@@ -7,12 +7,11 @@ use crate::rom::{Lorom, RomAddress};
 use actors::shaft::look::{AlternatingLook, FigureId};
 use actors::shaft::overlay::OverlayProgram;
 use actors::shaft::pad::PadProgram;
-use data::assets::shaft::{PlatformTile, ROTATION_SAMPLES, RotationSample, Shaft};
+use data::assets::shaft::{OVERLAY_TILES, PlatformTile, ROTATION_SAMPLES, RotationSample, Shaft};
 use data::spritemap::SpriteFigure;
 
 const OVERLAY_RADIUS: RomAddress = RomAddress::new(0xa0, 0xe247);
 const OVERLAY: RomAddress = RomAddress::new(0xb0, 0xc400);
-const OVERLAY_TILES: usize = 32;
 const DOOR_BANK: u8 = 0xa6;
 const OVERLAY_LIST: u16 = 0xf610;
 const OVERLAY_FIGURES: [(FigureId, u16, usize); 2] = [

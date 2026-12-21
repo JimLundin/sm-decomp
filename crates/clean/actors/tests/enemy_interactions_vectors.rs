@@ -2,7 +2,6 @@
 
 use serde::Deserialize;
 
-mod flag;
 mod vent_fixture;
 
 mod interactions {

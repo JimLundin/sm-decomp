@@ -1,0 +1,565 @@
+use camera::{
+    Camera, CameraTime, Frame, LeadChanges, Motion, MotionOutputs, RememberedPosition, Samus,
+};
+use serde::Serialize;
+use tilemap::{Meeting, OtherParts, Request, Run, ScreenChange, Touched};
+use types::{Facing, InsidePoint, Parts, Position, px};
+
+use super::{
+    Area, BTreeMap, Beam, CellKind, DISCOVERY_PICTURE, Deserialize, DoorRule, DoorwayId,
+    DoorwayPlan, Entrance, FIGHT_PICTURE, FIRST_RANDOM, FlashbackLoad, FlashbackLoadProgress,
+    FlashbackRooms, HazeColour, LoadPhase, LoadTurn, LoaderContent, Look, Mark, Pair, Palettes,
+    Phase, Picture, Place, Placement, PopulationReply, Progress, RandomNumber, RandomSequence,
+    RoomCell, RoomCells, RoomContent, RoomEntry, RoomId, RoomLoad, RoomLoadRequest, RoomPlan,
+    RoomStart, RoomView, SHAFT_ENTRY_VIEW, ScreenKind, ScreensAtStart, ScreensSize, Set,
+    StartPlace, VersionPlan, ViewPosition, Wrapping, calm, cell, faulty, heights, old_palette,
+    owner_sets, owners, plans, set_of,
+};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Seed {
+    preceding: Option<ScreenRun>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ScreenRun {
+    screens: Vec<String>,
+    below: Option<String>,
+}
+
+impl ScreenRun {
+    fn size(&self) -> ScreensSize {
+        let down = u8::try_from(self.screens.len()).unwrap();
+        let across = u8::try_from(self.screens[0].len()).unwrap();
+        assert!(
+            self.screens
+                .iter()
+                .all(|row| row.len() == usize::from(across))
+        );
+        ScreensSize::new(across, down).unwrap()
+    }
+
+    fn own(&self) -> impl Iterator<Item = ScreenKind> {
+        self.screens.iter().flat_map(|row| kinds(row))
+    }
+
+    fn starting(&self) -> ScreensAtStart {
+        let Some(below) = &self.below else {
+            return ScreensAtStart::Preset(self.own().collect());
+        };
+        ScreensAtStart::Table(
+            self.own()
+                .chain(kinds(below))
+                .collect::<Vec<_>>()
+                .try_into()
+                .unwrap(),
+        )
+    }
+}
+
+fn kinds(row: &str) -> impl Iterator<Item = ScreenKind> {
+    row.chars().map(screen_kind)
+}
+
+fn screen_kind(kind: char) -> ScreenKind {
+    match kind {
+        'C' => ScreenKind::Closed,
+        'O' => ScreenKind::Open,
+        'S' => ScreenKind::Short,
+        other => panic!("unknown screen kind {other}"),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Cut {
+    flashback: Option<RoomStart>,
+    mode: Option<ModeCut>,
+    load: Option<Load>,
+    placement: Option<ScrollPlacement>,
+    camera: Option<CameraPlacement>,
+    touch: Option<[u16; 2]>,
+    blocks: Option<Run>,
+    follow: Option<[u16; 2]>,
+    save: Option<String>,
+    restore: Option<String>,
+    expect: Expected,
+}
+
+#[derive(Deserialize)]
+enum ModeCut {
+    FlightToCeres,
+}
+
+#[derive(Deserialize, Clone, Copy)]
+enum Entry {
+    Start,
+    Passage,
+    ScopedStart,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Load {
+    entry: Entry,
+    screens: Vec<String>,
+    below: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ScrollPlacement {
+    cell: [u16; 2],
+    screen: [u16; 2],
+    becomes: char,
+}
+
+impl ScrollPlacement {
+    fn placement(&self) -> Placement {
+        Placement::Scroll {
+            cell: cell(self.cell),
+            changes: vec![ScreenChange {
+                screen: cell(self.screen),
+                becomes: screen_kind(self.becomes),
+            }],
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CameraPlacement {
+    corner: [u16; 2],
+    seen: [u16; 2],
+}
+
+impl CameraPlacement {
+    fn camera(&self) -> Camera {
+        Camera::initialise(
+            ViewPosition(position(self.corner)),
+            RememberedPosition(position(self.seen)),
+        )
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Expected {
+    flashback: Option<RoomStart>,
+    history: Option<History>,
+    screens: Option<Vec<String>>,
+    below: Option<String>,
+    touched: Option<Touched>,
+    held_place: Option<HeldPlace>,
+    view: Option<[u16; 2]>,
+    seen: Option<[u16; 2]>,
+}
+
+#[derive(Deserialize, PartialEq, Eq, Debug)]
+enum History {
+    Absent,
+}
+
+#[derive(Deserialize, PartialEq, Eq, Debug)]
+enum HeldPlace {
+    Free,
+    HeldUntilRun,
+}
+
+#[derive(Serialize, Deserialize)]
+struct Continuation {
+    room: Option<PlayableRoom>,
+    camera: Option<Camera>,
+    view: RoomView,
+    palettes: Palettes,
+    random: RandomSequence,
+}
+
+#[derive(Serialize, Deserialize)]
+struct PlayableRoom {
+    blocks: tilemap::State,
+    content: RoomContent,
+    geometry: camera::Room,
+    scroll_cell: Option<types::Cell>,
+}
+
+const HISTORY_ROOM: RoomId = RoomId(1);
+const HISTORY_DOORWAY: DoorwayId = DoorwayId(1);
+const ABOVE: [u16; 2] = [104, 150];
+
+fn layout(screens: &ScreenRun, placement: Option<&ScrollPlacement>) -> LoaderContent {
+    let size = screens.size();
+    let columns = size.across().strict_mul(16);
+    let rows = usize::from(size.down()).strict_mul(16);
+    let air = RoomCell {
+        kind: CellKind::Air,
+        look: Look::unflipped(Picture::new(0).unwrap()),
+        mark: Mark::Number(0),
+    };
+    let usual = VersionPlan {
+        cells: RoomCells::new(columns, vec![air; usize::from(columns).strict_mul(rows)]).unwrap(),
+        blocks: RoomContent {
+            reactions: BTreeMap::new(),
+            doors: Vec::new(),
+        },
+        screens: screens.starting(),
+        placements: placement
+            .into_iter()
+            .map(ScrollPlacement::placement)
+            .collect(),
+        species: Vec::new(),
+        population: Vec::new(),
+        ..calm("CalmCells")
+    };
+    let mut plans = plans();
+    plans.rooms = BTreeMap::from([(
+        HISTORY_ROOM,
+        RoomPlan {
+            size: Pair {
+                x: size.across(),
+                y: size.down(),
+            },
+            heights: heights(ABOVE),
+            area: Area::Ceres,
+            ..faulty(usual)
+        },
+    )]);
+    plans.doorways = BTreeMap::from([(
+        HISTORY_DOORWAY,
+        DoorwayPlan {
+            room: HISTORY_ROOM,
+            rule: DoorRule::Nothing,
+            items_dark: rooms::doors::ItemVisibility::Visible,
+        },
+    )]);
+    plans.prepare()
+}
+
+impl Continuation {
+    fn opening() -> Self {
+        Self {
+            room: None,
+            camera: None,
+            view: SHAFT_ENTRY_VIEW,
+            palettes: Palettes {
+                current: old_palette(),
+                target: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
+            },
+            random: RandomSequence {
+                number: RandomNumber(FIRST_RANDOM),
+            },
+        }
+    }
+
+    fn install(&mut self, entry: Entry, screens: &ScreenRun, placement: Option<&ScrollPlacement>) {
+        let load = match entry {
+            Entry::Start | Entry::ScopedStart => RoomLoad::Start {
+                request: RoomLoadRequest::Into {
+                    room: HISTORY_ROOM,
+                    entrance: Entrance::Place(StartPlace(0)),
+                },
+                preface: LoadPhase::Ready,
+            },
+            Entry::Passage => RoomLoad::Passage {
+                doorway: HISTORY_DOORWAY,
+                work_starts: Phase::POPULATION_WORK_STARTS,
+            },
+        };
+        let preceding = match entry {
+            Entry::Start => {
+                assert!(self.room.is_none());
+                None
+            }
+            Entry::Passage | Entry::ScopedStart => {
+                Some(self.room.as_ref().expect("a carried room"))
+            }
+        };
+        let plan = layout(screens, placement);
+        let mut run = Progress::default();
+        run.inventory.beams_switched_on = set_of([Beam::Wave]);
+        let turn = LoadTurn {
+            load,
+            content: &plan,
+            owner_sets: &owner_sets(),
+            run: &run,
+        };
+        let (parts, ()) = turn
+            .resolve(
+                (&self.palettes, self.random),
+                HazeColour::Blue,
+                |population| {
+                    assert_eq!(population.entries, Vec::<actors::PopulationEntry>::new());
+                    Some((
+                        (),
+                        PopulationReply {
+                            colours: Vec::new(),
+                            draws: 0,
+                            music: Vec::new(),
+                        },
+                    ))
+                },
+            )
+            .unwrap()
+            .unwrap();
+        let built = RoomEntry::build(parts, preceding.map(|room| &room.blocks.screens), self.view);
+        self.view = built.view;
+        self.palettes = built.arrival.palettes;
+        self.random = built.arrival.random;
+        self.room = Some(PlayableRoom {
+            blocks: built.blocks,
+            content: built.content,
+            geometry: built.camera,
+            scroll_cell: placement.map(|scroll| cell(scroll.cell)),
+        });
+    }
+
+    fn blocks_turn(&mut self, run: Run, touch: Option<[u16; 2]>) {
+        let room = self.room.as_mut().expect("a playable room");
+        let requests: Vec<_> = touch
+            .into_iter()
+            .map(|at| Request::Meets {
+                cell: cell(at),
+                meeting: Meeting::Inside(InsidePoint::Centre),
+            })
+            .collect();
+        let view = self
+            .camera
+            .map(|camera| pixels(camera.position()))
+            .unwrap_or_default();
+        room.blocks
+            .step(
+                &tilemap::Rules::default(),
+                &room.content,
+                tilemap::Frame {
+                    requests: &requests,
+                    moving: Set::default(),
+                    run,
+                    view: tilemap::View(cell(view)),
+                    others: &OtherParts {
+                        transfers_before: 0,
+                        draws: Vec::new(),
+                    },
+                },
+            )
+            .unwrap();
+    }
+
+    fn follow(&mut self, centre: [u16; 2]) {
+        let camera = self.camera.expect("a camera at its cut placement");
+        let room = self.room.as_ref().expect("a playable room");
+        self.camera = Some(camera.step(
+            &camera::Rules::REFERENCE,
+            &Frame {
+                samus: Samus {
+                    position: position(centre),
+                    facing: Facing::Right,
+                    motion: Motion::Runs(MotionOutputs {
+                        placed: None,
+                        turns: camera::TurnsRound::default(),
+                        leap: camera::Travel::WithFacing,
+                        ascent: camera::Ascent::NotRising,
+                    }),
+                },
+                room: &room.geometry,
+                screens: &room.blocks.screens.kinds,
+                lead: LeadChanges::NONE,
+                time: CameraTime::Running,
+            },
+        ));
+    }
+}
+
+fn position([x, y]: [u16; 2]) -> Position {
+    Pair {
+        x: px(Wrapping(x)),
+        y: px(Wrapping(y)),
+    }
+}
+
+fn pixels(position: Position) -> [u16; 2] {
+    assert_eq!([position.x.sub(), position.y.sub()], [0, 0]);
+    [position.x.pixel().0, position.y.pixel().0]
+}
+
+fn flashback_load(start: RoomStart, rooms: &FlashbackRooms) -> RoomStart {
+    let mut load = FlashbackLoad::new(start);
+    let mut her = owners().intro_her;
+    let grid = load.turn(rooms, &mut her).expect("the flashback opens");
+    assert_eq!(load.done, FlashbackLoadProgress::Placed);
+    assert!(load.turn(rooms, &mut her).is_none());
+    let (opened, centre) = match grid.cells[0].look.picture.index() {
+        FIGHT_PICTURE => (RoomStart::Fight, [155, 115]),
+        DISCOVERY_PICTURE => (RoomStart::Discovery, [376, 147]),
+        other => panic!("unexpected flashback picture {other}"),
+    };
+    assert_eq!(pixels(her.centre), centre);
+    opened
+}
+
+impl Expected {
+    fn check(&self, state: &Continuation, flashback: Option<RoomStart>, at: &str) {
+        assert_eq!(self.flashback, flashback, "{at}: flashback");
+        if self.history == Some(History::Absent) {
+            assert!(state.room.is_none(), "{at}: screen history");
+        }
+        if let Some(room) = &state.room {
+            self.check_blocks(room, at);
+        } else {
+            assert!(
+                self.screens.is_none()
+                    && self.below.is_none()
+                    && self.touched.is_none()
+                    && self.held_place.is_none(),
+                "{at}: a playable room"
+            );
+        }
+        if let Some(view) = self.view {
+            assert_eq!(pixels(state.camera.unwrap().position()), view, "{at}: view");
+        }
+        if let Some(seen) = self.seen {
+            assert_eq!(pixels(state.camera.unwrap().seen()), seen, "{at}: seen");
+        }
+    }
+
+    fn check_blocks(&self, room: &PlayableRoom, at: &str) {
+        let blocks = &room.blocks;
+        let screens = &blocks.screens;
+        let own = usize::from(screens.size.across()).strict_mul(usize::from(screens.size.down()));
+        if let Some(rows) = &self.screens {
+            let width = rows.first().expect("an expected screen row").len();
+            assert!(
+                rows.iter().all(|row| row.len() == width),
+                "{at}: expected row widths"
+            );
+            assert_eq!(usize::from(screens.size.across()), width, "{at}: width");
+            assert_eq!(usize::from(screens.size.down()), rows.len(), "{at}: height");
+            let kinds = rows.iter().flat_map(|row| kinds(row)).collect::<Vec<_>>();
+            assert_eq!(screens.kinds[..own], kinds, "{at}: own screens");
+        }
+        if let Some(below) = &self.below {
+            assert_eq!(
+                screens.kinds[own..],
+                kinds(below).collect::<Vec<_>>(),
+                "{at}: below"
+            );
+        }
+        if let Some(touched) = self.touched {
+            assert_eq!(scroll_touched(room), Some(touched), "{at}: touched");
+        }
+        if let Some(held) = &self.held_place {
+            let expected = match held {
+                HeldPlace::Free => 0,
+                HeldPlace::HeldUntilRun => 1,
+            };
+            let reservations = blocks
+                .places
+                .0
+                .iter()
+                .filter(|place| matches!(place, Place::HeldUntilRun))
+                .count();
+            assert_eq!(reservations, expected, "{at}: held-until-run places");
+        }
+    }
+}
+
+fn scroll_touched(room: &PlayableRoom) -> Option<Touched> {
+    let cell = room.scroll_cell?;
+    let mut reactions = room.blocks.places.0.iter().filter_map(|place| {
+        let Place::Scroll(reaction) = place else {
+            return None;
+        };
+        if reaction.cell == cell {
+            return Some(reaction.touched);
+        }
+        None
+    });
+    let touched = reactions.next();
+    assert_eq!(
+        reactions.next(),
+        None,
+        "one scroll reaction per authored cell"
+    );
+    touched
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct HistoryCase {
+    id: String,
+    source: String,
+    covers: Vec<String>,
+    start: Seed,
+    cut: Vec<Cut>,
+}
+
+#[test]
+fn every_screen_history_cut_passes() {
+    let flashbacks = plans().flashbacks;
+    vector_file::for_each_case(super::load_cases().history, |case| {
+        vector_file::check_source(&case.id, &case.source);
+        assert_ne!(case.covers.len(), 0, "{}: no covered entries", case.id);
+        assert_ne!(case.cut.len(), 0, "{}: no cuts", case.id);
+        check_continuation(&case.id, case.start, case.cut, &flashbacks);
+    });
+}
+
+fn check_continuation(id: &str, start: Seed, cuts: Vec<Cut>, flashbacks: &FlashbackRooms) {
+    let mut state = Continuation::opening();
+    if let Some(preceding) = start.preceding {
+        state.install(Entry::Start, &preceding, None);
+    }
+    let mut saved = BTreeMap::<String, String>::new();
+    for (index, mut cut) in cuts.into_iter().enumerate() {
+        let at = format!("{id} cut {}", index.strict_add(1));
+        if let Some(name) = &cut.restore {
+            state = toml::from_str(&saved[name]).unwrap();
+        }
+        let flashback = apply_cut(&mut state, &mut cut, flashbacks, &at);
+        if let Some(name) = cut.save {
+            assert!(
+                saved
+                    .insert(name, toml::to_string(&state).unwrap())
+                    .is_none(),
+                "{at}: unique save"
+            );
+        }
+        cut.expect.check(&state, flashback, &at);
+    }
+}
+
+fn apply_cut(
+    state: &mut Continuation,
+    cut: &mut Cut,
+    flashbacks: &FlashbackRooms,
+    at: &str,
+) -> Option<RoomStart> {
+    if matches!(cut.mode, Some(ModeCut::FlightToCeres)) {
+        assert!(
+            cut.load.is_none() && cut.blocks.is_none() && cut.follow.is_none(),
+            "{at}: a mode cut"
+        );
+    }
+    if let Some(load) = cut.load.take() {
+        let screens = ScreenRun {
+            screens: load.screens,
+            below: load.below,
+        };
+        state.install(load.entry, &screens, cut.placement.as_ref());
+    } else {
+        assert!(cut.placement.is_none(), "{at}: placement needs a load");
+    }
+    if let Some(placement) = &cut.camera {
+        state.camera = Some(placement.camera());
+    }
+    if let Some(run) = cut.blocks {
+        state.blocks_turn(run, cut.touch);
+    } else {
+        assert!(cut.touch.is_none(), "{at}: touch needs a block turn");
+    }
+    if let Some(centre) = cut.follow {
+        state.follow(centre);
+    }
+    cut.flashback.map(|start| flashback_load(start, flashbacks))
+}

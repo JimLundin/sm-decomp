@@ -1,7 +1,6 @@
 use super::{MapCells, map_cell_word, map_cells, map_squares, map_word_cell, queue_overlay};
-use crate::state::video::{NmiBatch, VramSource, VramStep, VramTransfer, VramWord};
+use crate::state::video::{NmiBatch, VramStep, VramTransfer, VramWord};
 use data::assets::art::Cell;
-use data::dma::HUD_TILEMAP_BUFFER;
 
 #[test]
 fn prepared_cells_preserve_words_without_flips() {
@@ -20,17 +19,14 @@ fn explored_cells_round_trip_through_squares() {
 }
 
 #[test]
-fn the_overlays_rows_go_up_in_one_upload_from_the_huds_buffer() {
+fn hud_rows_publish_together_in_order() {
     let mut batch = NmiBatch::default();
     let cells: Vec<_> = (0..96).map(Cell::from_tilemap_word).collect();
     queue_overlay(&mut batch, 1, &cells);
     let upload = VramTransfer {
         to: VramWord(0x5820),
         step: VramStep::Row,
-        source: VramSource::Words {
-            from: HUD_TILEMAP_BUFFER,
-            words: (0..96).collect(),
-        },
+        words: (0..96).collect(),
     };
     assert_eq!(batch.vram, [upload]);
 }

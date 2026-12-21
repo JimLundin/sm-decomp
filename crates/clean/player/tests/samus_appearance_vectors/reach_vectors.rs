@@ -57,7 +57,7 @@ impl RecoilVector {
             ..VectorInputs::default()
         };
         let mut frame = frame(&given, set_of([FramePart::Movement, FramePart::Drawing]));
-        frame.inputs.moves[MoveEvent::ForcedRecoil] = true;
+        frame.inputs.moves.insert(MoveEvent::ForcedRecoil);
         let clip = held_clip(self.hold);
         let content = VectorContent {
             clips: Vec::from([
@@ -81,7 +81,7 @@ impl RecoilVector {
         let spin_ended = asked(&outputs) == [CueId::SpinEnded];
         assert_eq!(
             spin_ended,
-            bool::from(self.spin_ends),
+            self.spin_ends == Presence::Present,
             "{id} ({source}): the spin's end"
         );
     }

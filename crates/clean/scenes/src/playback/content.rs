@@ -31,8 +31,8 @@ impl ScenePad {
             && place
                 .last
                 .pressed
-                .iter()
-                .all(|(action, pressed)| !*pressed || place.last.held[action])
+                .members()
+                .all(|action| place.last.held.contains(action))
     }
 }
 

@@ -1,9 +1,9 @@
-# Each step advances the encounter unless advance is false. The optional steps list
+# Each step advances the encounter unless beat is "Held". The optional steps list
 # replaces inputs with consecutive steps that carry State. The case checks the last
-# step's State and output. A start with advance false admits pending_start and Y.
+# step's State and output. A held beat with start_at sets pending_start and Y.
 # State fields
 # omitted from before take their absent or zero defaults. Inputs omitted take defaults:
-# advance true, start false, start_offset 8 px, odd false, return_zero false,
+# beat "Advances", no start_at, parity "Even", dissolve "Continuing",
 # samus_x 155 px and shots empty. Shots are listed highest precedence first.
 # expect.state and expect.output name the fields the case checks. "none" denotes absence.
 # A ring's x and y count 1/65536 px. Draw entries are [name, x, y, picture, palette].
@@ -21,12 +21,11 @@ entries = ["EncounterStarts", "EncounterBeats"]
 # any-intro-2219 cut 0
 
 [vector.inputs]
-start = true
-start_offset = 8
-advance = false
+start_at = 8
+beat = "Held"
 
 [vector.expect.state]
-pending_start = true
+pending_start = "Pending"
 brain = "none"
 offset = 8
 pair = "none"
@@ -41,11 +40,11 @@ entries = ["EncounterStarts", "EncounterBeats", "BackgroundBobs"]
 # any-intro-2219 cut 1
 
 [vector.before]
-pending_start = true
+pending_start = "Pending"
 offset = 8
 
 [vector.expect.state]
-pending_start = false
+pending_start = "Clear"
 brain = { phase = "endures", progress = 0, flash = 0, step = 0, hold = 16 }
 offset = 8
 pair = { which = "first", hold = 74 }
@@ -177,7 +176,7 @@ first_across = { x = 12582912, y = 3670016, step = 3, hold = 10, rank = 2 }
 first_toward = { x = 7340032, y = 4718592, step = 3, hold = 10, rank = 1 }
 
 [vector.inputs]
-advance = false
+beat = "Held"
 
 [vector.expect.state]
 brain = { phase = "endures", progress = 0, flash = 0, step = 2, hold = 8 }
@@ -189,7 +188,7 @@ first_toward = { x = 7340032, y = 4718592, step = 3, hold = 10, rank = 1 }
 
 [vector.expect.output]
 impact = "none"
-cue = false
+cue = "NoPageTwo"
 
 [[vector]]
 id = "R-ring-moves"
@@ -312,7 +311,7 @@ first_across = { x = 11829248, y = 4423680, step = 5, hold = 7, rank = 2 }
 first_toward = { x = 8093696, y = 5472256, step = 5, hold = 7, rank = 1 }
 
 [vector.inputs]
-advance = false
+beat = "Held"
 
 [vector.expect.state]
 brain = { phase = "endures", progress = 1, flash = 0, step = 3, hold = 1 }
@@ -324,7 +323,7 @@ first_toward = { x = 8093696, y = 5472256, step = 5, hold = 7, rank = 1 }
 
 [vector.expect.output]
 impact = "none"
-cue = false
+cue = "NoPageTwo"
 
 [[vector]]
 id = "R-second-contact"
@@ -456,7 +455,7 @@ second_toward = { x = 13434880, y = 8192000, step = 6, hold = 6, rank = 1 }
 [vector.inputs]
 shots = [{ id = 0, kind = "missile", x = 83 }]
 samus_x = 148
-odd = false
+parity = "Even"
 
 [vector.expect.state]
 brain = { phase = "shaking", progress = 0, flash = 8, step = 0, hold = 13 }
@@ -509,7 +508,7 @@ small_low = { x = 40, y = 115, step = -1, hold = 8, rank = 4 }
 small_near = { x = 72, y = 111, step = -1, hold = 1, rank = 0 }
 
 [vector.inputs]
-odd = true
+parity = "Odd"
 samus_x = 148
 
 [vector.expect.state]
@@ -548,7 +547,7 @@ first_across = { x = 3309568, y = 12943360, step = 3, hold = 7, rank = 2 }
 second_toward = { x = 13467648, y = 8224768, step = 6, hold = 5, rank = 1 }
 
 [vector.inputs]
-odd = true
+parity = "Odd"
 samus_x = 148
 
 [vector.expect.state]
@@ -605,7 +604,7 @@ small_low = { x = 40, y = 115, step = 3, hold = 2, rank = 4 }
 small_near = { x = 72, y = 111, step = 5, hold = 1, rank = 0 }
 
 [vector.inputs]
-odd = true
+parity = "Odd"
 
 [vector.expect.state]
 brain = { phase = "shaking", progress = 19, flash = 0, step = 1, hold = 10 }
@@ -669,13 +668,13 @@ entries = ["ReturnToPage"]
 brain = { phase = "shaking", progress = 126, flash = 0, step = 0, hold = 15 }
 
 [vector.inputs]
-odd = true
+parity = "Odd"
 
 [vector.expect.state]
 brain = { phase = "shaking", progress = 127, flash = 0, step = 0, hold = 14 }
 
 [vector.expect.output]
-cue = false
+cue = "NoPageTwo"
 
 [[vector]]
 id = "R-cue"
@@ -688,14 +687,14 @@ brain = { phase = "shaking", progress = 127, flash = 0, step = 0, hold = 14 }
 offset = 4
 
 [vector.inputs]
-odd = false
+parity = "Even"
 
 [vector.expect.state]
 brain = { phase = "returning", flash = 0, step = 0, hold = 16 }
 offset = 8
 
 [vector.expect.output]
-cue = true
+cue = "CuePageTwo"
 
 [[vector]]
 id = "R-setup-long-before"
@@ -708,14 +707,14 @@ brain = { phase = "returning", flash = 0, step = 0, hold = 16 }
 offset = 8
 
 [vector.inputs]
-advance = false
+beat = "Held"
 
 [vector.expect.state]
 brain = { phase = "returning", flash = 0, step = 0, hold = 16 }
 offset = 8
 
 [vector.expect.output]
-cue = false
+cue = "NoPageTwo"
 
 [[vector]]
 id = "R-return-first"
@@ -728,14 +727,14 @@ brain = { phase = "returning", flash = 0, step = 0, hold = 16 }
 offset = 8
 
 [vector.inputs]
-odd = true
+parity = "Odd"
 
 [vector.expect.state]
 brain = { phase = "returning", flash = 0, step = 0, hold = 15 }
 offset = 4
 
 [vector.expect.output]
-cue = false
+cue = "NoPageTwo"
 palette = "none"
 flash_row = {}
 
@@ -760,8 +759,8 @@ small_low = { x = 40, y = 115, step = 3, hold = 3, rank = 4 }
 small_near = { x = 72, y = 111, step = 5, hold = 2, rank = 0 }
 
 [vector.inputs]
-return_zero = true
-odd = false
+dissolve = "ReachesZero"
+parity = "Even"
 
 [vector.expect.state]
 brain = "none"
@@ -769,8 +768,8 @@ bursts = {}
 offset = 8
 
 [vector.expect.output]
-hide = true
-cue = false
+cue = "HideSamus"
+page_two = "NoPageTwo"
 draw = []
 
 [[vector]]
@@ -783,14 +782,14 @@ entries = ["BackgroundBobs"]
 offset = 8
 
 [vector.inputs]
-odd = true
+parity = "Odd"
 
 [vector.expect.state]
 brain = "none"
 offset = 8
 
 [vector.expect.output]
-hide = false
+cue = "NoHideSamus"
 
 [[vector]]
 id = "C-start-impact"
@@ -798,8 +797,7 @@ source = "constructed"
 entries = ["EncounterStarts", "BrainEndures"]
 
 [vector.inputs]
-start = true
-start_offset = 12
+start_at = 12
 shots = [{ id = 0, kind = "missile", x = 80 }]
 
 [vector.expect.state]
@@ -815,10 +813,10 @@ flash_row = {}
 id = "C-start-resume"
 source = "constructed"
 entries = ["EncounterStarts", "EncounterBeats", "BrainEndures"]
-steps = [{ start = true, start_offset = 12, advance = false }, { shots = [{ id = 0, kind = "missile", x = 80 }] }]
+steps = [{ start_at = 12, beat = "Held" }, { shots = [{ id = 0, kind = "missile", x = 80 }] }]
 
 [vector.expect.state]
-pending_start = false
+pending_start = "Clear"
 brain = { phase = "endures", flash = 8, step = 0, hold = 16, progress = 1 }
 offset = 12
 pair = { which = "first", hold = 74 }
@@ -910,7 +908,7 @@ brain = { phase = "returning", flash = 6, step = 0, hold = 5 }
 brain = { phase = "returning", flash = 6, step = 0, hold = 4 }
 
 [vector.expect.output]
-cue = false
+cue = "NoPageTwo"
 palette = "none"
 flash_row = {}
 
@@ -1039,7 +1037,7 @@ first_toward = { x = 9240576, y = 5242880, rank = 1, step = 3, hold = 7 }
 large_center = { x = 56, y = 111, step = 0, hold = 5, rank = 2 }
 
 [vector.inputs]
-return_zero = true
+dissolve = "ReachesZero"
 
 [vector.expect.state]
 brain = "none"
@@ -1051,7 +1049,7 @@ offset = 8
 first_toward = { x = 9273344, y = 5275648, rank = 1, step = 3, hold = 6 }
 
 [vector.expect.output]
-hide = true
+cue = "HideSamus"
 ring_hit = "none"
 draw = [["first_toward", 141, 80, 2, 7]]
 
@@ -1059,7 +1057,7 @@ draw = [["first_toward", 141, 80, 2, 7]]
 id = "C-rings-after-hide"
 source = "constructed"
 entries = ["ReturnToPage", "FightPictures", "RingsAppear", "RingsSweep"]
-steps = [{ return_zero = true }, {}]
+steps = [{ dissolve = "ReachesZero" }, {}]
 
 [vector.before]
 brain = { phase = "returning", flash = 0, step = 0, hold = 5 }
@@ -1083,7 +1081,7 @@ second_toward = { x = 8388608, y = 3145728, rank = 2, step = 0, hold = 10 }
 second_across = { x = 15204352, y = 5242880, rank = 3, step = 0, hold = 10 }
 
 [vector.expect.output]
-hide = false
+cue = "NoHideSamus"
 ring_hit = { direction = "right", invincible = 11, knockback = 11 }
 draw = [["second_toward", 128, 48, 1, 7], ["second_across", 232, 80, 1, 7]]
 
@@ -1134,7 +1132,7 @@ brain = { phase = "shaking", flash = 0, step = 0, hold = 5, progress = 0 }
 offset = 8
 
 [vector.inputs]
-odd = true
+parity = "Odd"
 
 [vector.expect.state]
 offset = 2
@@ -1152,7 +1150,7 @@ brain = { phase = "shaking", flash = 1, step = 0, hold = 5, progress = 2 }
 brain = { phase = "returning", flash = 0, step = 0, hold = 16 }
 
 [vector.expect.output]
-cue = true
+cue = "CuePageTwo"
 palette = "base"
 flash_row = { sprite = 7, source = "normal", colours = 16 }
 
@@ -1229,8 +1227,8 @@ id = "C-program-breath"
 source = "constructed"
 restore_after = 2
 entries = ["EncounterStarts", "BrainBreathes", "EncounterBeats", "FightPictures"]
-before = { pending_start = true, offset = 3 }
-steps = [{}, {}, { advance = false }, {}, {}, {}, {}]
+before = { pending_start = "Pending", offset = 3 }
+steps = [{}, {}, { beat = "Held" }, {}, {}, {}, {}]
 brain = [[0, 2, 9], [0, 1, 9], [0, 1, 9], [1, 3, 4], [1, 2, 4], [1, 1, 4], [0, 2, 9]]
 
 [[picture_program]]
@@ -1250,7 +1248,7 @@ restore_after = 3
 entries = ["RingsAppear", "RingsSweep", "EncounterBeats", "FightPictures"]
 before = { pair = { which = "first", hold = 1 } }
 ring_name = "first_toward"
-steps = [{}, {}, {}, { advance = false }, {}, {}, {}, {}]
+steps = [{}, {}, {}, { beat = "Held" }, {}, {}, {}, {}]
 ring = [
   [0, 2, 6, 112, 0, 72, 0],
   [0, 1, 6, 112, 0, 72, 0],
@@ -1270,7 +1268,7 @@ entries = ["BurstsPulse", "EncounterBeats", "FightPictures", "BrainEndures"]
 before = { brain = { phase = "endures", progress = 3, flash = 0, step = 0, hold = 2 }, offset = 3 }
 steps = [
   { shots = [{ id = 3, kind = "missile", x = 75 }] },
-  {}, {}, {}, {}, {}, {}, { advance = false }, {}, {}, {}, {}, {}, {}, {},
+  {}, {}, {}, {}, {}, {}, { beat = "Held" }, {}, {}, {}, {}, {}, {}, {},
 ]
 # Check the Low burst's non-unit initial delay, blank expiry, and first picture again.
 small_low = [
@@ -1290,7 +1288,7 @@ id = "C-program-burst-hide"
 source = "constructed"
 restore_after = 0
 entries = ["BurstsPulse", "ReturnToPage", "FightPictures"]
-steps = [{ advance = false, return_zero = true }, { return_zero = true }, {}]
+steps = [{ beat = "Held", dissolve = "ReachesZero" }, { dissolve = "ReachesZero" }, {}]
 hide_on = [1]
 draw = [
   [["large_center", 80, 90, 12, 5], ["brain", 56, 111, 4, 7]],
@@ -1311,7 +1309,7 @@ id = "C-program-shaking-zero"
 source = "constructed"
 restore_after = 0
 entries = ["BurstsPulse", "ReturnToPage", "FightPictures"]
-steps = [{ return_zero = true }, { advance = false, return_zero = true }, { return_zero = true }]
+steps = [{ dissolve = "ReachesZero" }, { beat = "Held", dissolve = "ReachesZero" }, { dissolve = "ReachesZero" }]
 brain = [[0, 1, 9], [0, 1, 9], [1, 3, 4]]
 small_low = [[0, 2, 7], [0, 2, 7], [0, 1, 7]]
 large_center = [[0, 3, 12], [0, 3, 12], [0, 2, 12]]

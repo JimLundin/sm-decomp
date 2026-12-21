@@ -97,8 +97,8 @@ start, last pause and status bar report respectively.
   screens-flight rule). The arrival's `ANewGameBegins` report replaces game's own start State. Her
   place, her prior centre (`0B10`/`0B14`, equal to her place at cut 3), the view, her remembered
   place and the station come from the report. The flight hands on the brightness alone; the goal is
-  world-doors' palette as it stands, carried unchanged (gap G2; all 0 in every record: the evidence
-  for N1, with C-begins-goal pinning that a non-black goal is carried). The report carries her
+  world-doors' palette as it stands (N1). The fresh-entry and scoped-seed rules are under
+  [First-room colours](#first-room-colours). The report carries her
   place, her prior centre and her facing: the integrator hands them to samus-movement's
   `NewlyCreated` (#1060), which makes her movement State, and the arrival crate takes no dependency
   on it. Her look is samus-appearance's initialization (`Appearance::initialized`, its §1.6). Her
@@ -138,31 +138,24 @@ start, last pause and status bar report respectively.
   so the arrival's mini-map write changes nothing.
 
 The row is `any-ceres-arrival` (seed `any-opening:6`, movie frame 8,315, 223 cuts). The played
-runner refuses it at cut 0 today. What it needs, as one admission of this row:
+runner uses this row as a standalone Arrival seed and as the continuation of the preceding
+opening rows. The Arrival checks are:
 
-1. **Admission from the start, not from ordinary play.** The seed is the intro's last record
-   (game state `1Fh`, room 0000, her place and handlers the intro's, an unset actor roster, which
-   `seed_doors`/`movement::roster_slots` read as a DataFailure). Build State from the start
-   instead: the arrival's stage Preparing with the seed's brightness (blanked, level 0) and count;
-   the start's room (`DF45`, the shaft) loaded by `room_loading` as a passage loads a room, with
-   its two Ceres doors (slots 0 and 1, parameters 2 and 1, `RoomStart`) and the shaft's overlay;
-   a fresh Samus (standing at rest, pose facing forward, no speed: every field `$91:E00D`
-   clears); a fresh HUD; the new file's progress (energy 99, no items or ammunition, play time 0,
-   stage Calm), which the seed already holds.
-2. **Cuts 1-191 (the setup): a borrowed span that counts as played.** "The start ready" is a
-   declared borrowed input, owned by R2/C1's loading with T1's lag; the setup's fixed waits
-   (the seven passes of enemy setup with a wait for NMI each, cuts 185-191) are part of that
-   length. The input is read from the record's game state (`0998` turning `1Fh` to 7 between
-   N−1 and N, so cut 192), the same field the stage maps to: the stage's change earns no
-   evidence there; the evidence at 192 is her place, the pad and cover, the colours and the HUD.
-   Compare at every cut of the span: the stage, the brightness, and the random number from
-   cut 2 (one draw at cut 1 → 2, the main loop's draw for the frame of work that runs the
-   setup, 588Eh from AB19h; then none until 193). The other owners' fields are the setup's own
-   working values, with nothing in the loop that produces them yet: her place (`0AF6`/`0AFA`
-   written at 3), the colours (the setup's working palette), the HUD (its buffer written at 184),
-   the enemy and projectile slots (doors placed at 191), the fade's count (written at 184). The
-   finished-frames count rises on the setup's own NMI waits (cuts 1, 86-105, 107-122, 150-153,
-   164-189, 191): borrowed, as the lag is.
+1. **Admission at the start.** At movie cut 8,315 the running game carries its active
+   file, frame counts, health, controls, room quake, enemy staging and outgoing Flight
+   picture. The starting room is built from the named station. A standalone run admits
+   its own light, colours, counts and other declared seed values. In either case the
+   old room and actor slots in the recording belong to the preceding scene.
+2. **Cuts 1 to 191.** The declared opportunities in `played_witnesses.preparation` describe
+   the setup. The observer locates the final music wait from the caller at 164. It finds
+   readiness when the scene changes from preparation to fade-in at 192, eight frames
+   after the status bar. The replay reads the declared cuts. Its separate observer
+   checks all 222 advances against the native recording. This proves agreement with the
+   schedule only. The stage change itself cannot independently prove readiness.
+   The preparation spends one draw at the first opportunity (cut 1 to 2, AB19h to
+   588Eh), then none until 193. During setup, compare the light, stage and carried
+   sequence. The starting position is written at 3, the status bar at 184 and the
+   doors at 191. The visible palette stays on the outgoing picture until 192.
 3. **Cut 192 (the arrival).** Compare from here every field the runner compares in play: her
    place `(0080, 0000)` and pose; the doors; the pad and cover as `PadPlaced` leaves them; the
    colours (screen = goal but 192-207 her suit's and 223 black; the goal 0-191 and 208-255 as
@@ -226,6 +219,93 @@ them from the start's content.
   placing from it as an input, §5 there, and names F4 and P2 as the arrival's owners), so it has
   its own spec and file; the brightness fade is shared with every scene that fades in (the
   title, the intro's pages, the flights), which F2 and F4's later pieces may read from here.
+
+## First-room colours
+
+### Sources and readers
+
+- **`ANewGameBegins`.** The future palette at `$7E:C200..C3FF` is cleared during the settled
+  cold start. Its last entries clear at `any-power-on:257`. The observed title and file menus,
+  all four Intro rows and all 803 Flight cuts leave it clear. For the fresh-file path, the
+  first room can take the empty goal at its first load. Nothing needs to carry a dormant
+  palette through the fresh opening. A scoped LastPages, Flight or direct Arrival start can
+  admit its own goal once at the declared seed. Preserve that admitted goal when its next
+  room begins. [Boot source](screens-boot.decode.md#settling-framescounted)
+- The Flight setup uses the full imported art palette. Its effects still change the working
+  current palette on Arrival cut 1, under blanking. By cut 3, `$82:8054` calls `$82:82C5`
+  to replace all 256 current colours with the standard palette from `$9A:8000`.
+  `$91:E128` sets the beam colours on the same cut. This changes 232 entries from the Flight's
+  values. These writes are transient preparation under blanking. The live Arrival path has no
+  gameplay or presentation reader of the Flight's working current. A shown picture in a
+  constructed case uses the renderer's previous publication while preparation is pending.
+  [Flight sources](screens-flight.decode.md#the-colours-at-the-hand-on)
+- **`RoomLoadColours` and `TheStatusBarGoesUp`.** The tileset supplies all backgrounds by cut
+  86. The loader supplies flashing, common, beam and Ceres-door species colours by 106. The
+  status bar supplies the start's suit goal at 184. Calm doors and the shaft overlay have
+  supplied their family's shared set by 191. The shown colours of sprite sets 1 and 3 keep
+  their previous goal. They have no drawing consumer in the first rooms of the recorded route.
+  The first door passage computes a new dark goal. The species and the baby's family supply
+  sets 1 and 3 at `chain-any-0005-E06B:180` and `:184`, before that room draws from them.
+  Transparent sprite entries supply no picture evidence.
+- **`ArrivesAtTheTop`.** At cut 192 bank 82 copies the loaded goal to current in full and adds
+  the suit and common-colour overlays. The original publishes the ready palette while the
+  light still blanks the screen. At 193 the shaft beacon supplies six background colours.
+  `PictureBrightens` first shows the room on 194 (movie 8,509). The prepared palette under
+  blanking locates the native writers. The selected visible result below checks the picture
+  consequence separately from the room's goal.
+
+### Production controls
+
+Use the established `render::Palette`, the normal loading and Arrival calls, and independently
+specified colours in the assertions. `R-begins` and `C-begins-goal` give the two starting
+conditions. `C-begins-lit-goal` combines a shown light with a supplied goal.
+`C-arrival-picture-pending` checks held light and goal and an absent `ArrivalReport::arrival`.
+`C-arrival-picture-ready` checks a separately built ready turn after the bar is up. The light
+is unchanged and `ArrivalReport::arrival` supplies the room colours with the specified
+overlays. The paired ready vectors check a clear versus retained goal. These vectors test
+scene reports and caller-supplied goal colours. The outgoing picture is outside the vectors.
+
+| Pair | Construction and observation | First failing outcome |
+| --- | --- | --- |
+| `ArrivalColoursUseTheirOrigin` | Take a fresh file through the opening without a palette seed. For the scoped route admit two separately chosen nonblack colours at that route's first cut. Load the same invented room, leaving those colours unfilled while laying a third distinct colour. In the new room check those three shown colour positions on a drawing or at the renderer's typed ready input. Run one restored continuation through the same assertions. | The first room colour output has a nonblack inherited colour on the fresh route, or the scoped route loses one of its supplied colours. The loaded third colour is equal in both. |
+| `ArrivalColoursPublishAtReady` | Hold the same nonblack goal and room content in two scoped shown runs. Vary their outgoing pictures using colours distinct from the room goal and from a changed preparation beam colour. On a pending turn eligible to publish, compare the outgoing samples at the same light and the absent arrival report. Arrange for the loader to have prepared the changed beam colour on or before this turn. On the first eligible publication from the ready report, compare the changed picture with the same light and the selected room colours. Repeat under blanking through the first shown turn, and vary one loaded colour as a positive control. | A pending write of the prepared beam colour or of the whole new room changes a shown outgoing sample. Copying the outgoing colours into the goal changes the room. Dropping the loaded colour fails the positive control. |
+| Receiving record absent from the offer | Run the normal and scheduled power-on paths, the long Flight and LastPages continuations, and standalone Arrival. At a continuous hand-on the verifier supplies only previously declared timing and controller inputs relevant to the step, with no colour input sampled from that receiving record. Compare existing outcomes and the room's rendered palette result independently. | A hand-on that retries the old colour loan fails through the normal receiving entry. A legitimate scoped origin remains able to restore its goal. |
+
+At `ArrivalColoursPublishAtReady` check actual publication from one carried production state,
+including a checkpoint before readiness. Use invented drawings whose opaque samples select
+the colour positions under test, including the beam position in the outgoing picture, or
+project the displayed colours at declared opaque samples through the renderer's publication
+interface. This projection belongs in the integration brief. A scene report supplies the ready
+palette and light, while only the display control can prove the pending picture was held. Use
+an unfilled shown sprite colour for the origin proof and a separate loaded colour for the
+positive control. The original shaft draws from neither unfilled set.
+
+The observer's native display witness is the common sprite sample at screen point `(136, 93)`
+on cut 194. On this line the highest-ranked common sprite contributes the only opaque
+sprite sample at that position. The line's drawing-mode selection, enabled layers, absence of
+window masking and disabled colour blending leave that sample in front. The first shown light
+makes the sample black with the ready colours. The earlier Flight colours, the preparatory
+colours from cut 191 and the goal before its common-colour overlay would each make it nonblack.
+The proof uses captured art,
+placements, the selected colour and line display conditions. It covers one selected point and
+does not depend on a raw palette comparison as acceptance. The unfilled-goal and lit pending
+controls are separately constructed.
+
+The ready and first-lit comparisons are cuts 192 and 194 of `any-ceres-arrival`, 995 and 997
+of `any-fly-to-ceres`, 2495 and 2497 from the `any-intro-6012` continuation, and movie 8,507
+and 8,509 on `any-power-on`. The short Flight run ends at 802 before admitting Arrival. The
+short LastPages run ends before Flight. The existing ready and ordinary-room comparisons and
+reviewed endpoints still apply. The saved-file Arrival has its separate entry contract below.
+
+The observer reference agrees on 33 of 33 Arrival vectors. It reconstructs the loaded goal from
+the start content, the calm shaft's tileset, beam, common and flashing sets, the enemy species
+and family colours, and the status bar's suit block. It uses the resulting goal, the equipped
+suit and the beacon cycle to agree on all 29 shown Arrival cuts. Holding Flight's published
+palette agrees on none of them. The brightness agrees on 222 of 222 turns, against 207 of
+222 for holding the previous brightness. The paired reference controls detect a wiped scoped
+goal, outgoing-picture substitution, early whole-room or beam-only publication, dropped loaded
+colours and a second read at Arrival. These are reference results. The production comparisons
+above follow the integration.
 
 ## Saved Ceres entry
 

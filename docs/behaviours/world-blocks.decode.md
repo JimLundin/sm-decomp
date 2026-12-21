@@ -212,7 +212,7 @@ against `$0C18`'s bits 8-11 (0, 5, none, 1, 3, 2).
 | Input | RAM or source | Decode |
 | --- | --- | --- |
 | the frame's requests | one list, in the game's order: Samus's current state handler (`$90:E695`) runs the inside handling (`$94:9B60`), then the grapple's block collision (`$90:DCF8` → `$90:DD6F` → `$9B:C490` → `$94:A85B`), then the projectiles (`$90:DD00` → `$90:AECE`); the enemies run next (`$82:8B58`..`$82:8B69`); her movement and pose updates in the new state handler (`$90:E731`, the pose-change looks `$91:EB88` from `$90:E745` after her moves); the enemy projectiles; then the PLM handler (`$82:8B71`). Other parts' spawns in each phase take their places there (plants `$9A26`, quicksand `$9A86` inside; quicksand and stations among the touches). After the PLM handler come the enemy projectile / Samus and enemy projectile / projectile collisions (`$82:8B7E`, `$8B82` → `$A0:9894`, `$A0:996C`), the enemy power bomb interaction (`$8B86` → `$A0:A306`) and the room's main ASM (`$82:8BA8` → `$8F:E8BD`): their spawns are seen at the commit, and come at the head of the next frame's list, in their order; no slot is freed between the PLM handler and the next frame's inside handling | built by the bridge from each domain's report, in that order |
-| inside | samus-movement's model: its inside report, which the original makes in Samus block inside handling (`$94:9B60`), the point in `$1E73` (`$94:9B72` bottom, `$94:9BA4` centre, `$94:9BD9` top); stand-ins followed (`$94:9B40` → `$9411`, `$9447`) | the point must be added to samus-movement's output (spec Header) |
+| inside | samus-movement's model: its inside report, which the original makes in Samus block inside handling (`$94:9B60`), the point in `$1E73` (`$94:9B72` bottom, `$94:9BA4` centre, `$94:9BD9` top); stand-ins followed (`$94:9B40` → `$9411`, `$9447`) | the point is carried by samus-movement's `TouchedCells` receipt |
 | touch | samus-movement's model: `TouchedCells`, with the collision direction `$0B02` low nybble (0 left, 1 right, 2 up, 3 down) set by the move (`$94:8355`..`$94:8470`) and Fh by the wall-jump test (`$94:9683`) and the pose-change looks (`$94:96E9`) | `Look` is Fh |
 | how she moves | dashing: speed boosting, `$0B3E & 0F00h = 0400h`; shinesparking: pose `$0A1C` in C9h..CEh; screw attacking: pose 81h or 82h | the three `bool`s, from the record until their domains exist |
 | hit | W1's model, when it exists (the projectiles are handled in Samus's current state handler `$90:E6C0`, after the inside handling `$90:E6BC` and before her movement, which runs in the new state handler `$90:E731`, so hits come before her touches): the block shot reactions (`$94:A1B5`, `$94:A1D6`, through `$A175`/`$A195`), the bomb's five cells (`$94:9CF4`: the cell, above, right, left, below) and the power bomb's box edges (`$94:A06A`), each through Block bombed reaction `$94:A052`; S6's for the grapple (Block grapple reaction pointers `$94:A83B`: shootable `$9E55`/`$9E73`, bombable `$9FD6`/`$9FF4`, special air and block none) | the weapon from the projectile type `$0C18,x` bits 8-11 at `$0DDE`; `Grapple` from the grapple beam's collision (`$94:A85B`), which doesn't set `$0DDE` |
@@ -396,6 +396,32 @@ delete themselves at the next pass (`$84:AAE3`), so they hold a place until it a
 | WhatTheScreenRedraws | Draw PLM `$84:8DAA` from `$84:861A` and `$84:8B50` only; the setups write level data without drawing |
 | Sounds | the queue sound instructions `$84:8C10`, `$84:8C46`, `$84:8C7C` (`$80:90CB`, `$80:90B7`, `$80:90C1`) |
 
+**Boost sampled at a movement query.** Both setups test the live word
+`$0B3E & 0F00h = 0400h`. They never read the ordinary momentum flag `$0B3C`
+or the extra run speed. The shinespark poses are independently accepted by both.
+The two active screw attack poses are independently accepted by the bomb setup.
+The initial reaction also depends on a free place, as `FullPlacesLetHerThrough`
+describes. A bomb or power bomb hit uses the separate hit setup.
+
+Ordinary travel and its wall-jump look run under `$90:E731`, before animation at
+`$90:E73B` can advance the boost stage. The later aim look (`$91:EB48`), pose-fit
+looks (`$91:FDAE`) and shrink look (`$91:ECDA`) run under the pose update at
+`$90:E745`. Each reaches the same block reaction tables. A pose fit can already
+have the proposed pose when its look touches. A wall stop at `$90:E5E9` or an
+earlier action can cancel boost before a subsequent question. A later pose
+command can cancel it after a look. The shinespark windup independently sets
+the stage to 4 at `$90:D00F`.
+
+In `chain-any-0001-DF45` local cut 231 (movie cut 8769), the unequipped run
+sets the momentum flag. The original's horizontal movement span and
+after-animation aim span both see boost stage 0. The flag is cleared again
+before the cut returns. In `samus-shinespark-left` local cut 51, ordinary travel
+sees stage 3 and animation reaches stage 4. In a private variation of that
+row, Samus releases the direction while holding Run. On the same cut the aim
+look queries at stage 4 and the later let-go clears it, leaving stage 0 at the
+end. These traces verify the sites' timing. They do not claim a breakable
+block was touched at any of those queried cells.
+
 `cleanroom mirror` finds 1 of 18 entries (5 %) single-routine, `PatternCells`, marked *: its
 content is the draw routine's, which the format names by what each cell becomes.
 
@@ -501,6 +527,22 @@ content is the draw routine's, which the format names by what each cell becomes.
   cell (area-brinstar 92 to 123, one or two a frame), not only when the screens change: the update
   rewrites screens that already have their kinds. A second touch of a touched reaction in the frame
   runs `$84:B393` and skips the trigger (79 times).
+- **Movement-derived scroll receipts.** Locked `area-brinstar` cuts 92 and 391
+  each hit the scroll setup twice with no centre-dispatch hit. Each cut writes
+  one change at screen-run position 13 (zero based), Closed to Open and Open to
+  Closed respectively. The locked `item-charge-beam` cuts 141 and 816 each hit
+  the centre dispatch and scroll setup once, with the affected kinds already in
+  force. The ordinary game's block pass follows the movement handler and
+  precedes the camera (`$82:8B69`, `$82:8B71`, `$82:8B8A`). The disabled
+  pass returns independently of that camera call (`$84:85BA`).
+- **Paused controls.** Neither of those Brinstar rows reaches a paused
+  same-room ordinary work cut. Native X-Ray disables and enables the block
+  pass separately (`$91:E235`, `$91:E347`); its entry and exit remain their
+  own scope. Supply the constructed room's block opportunity explicitly. A
+  selected turn with the block pass held still accepts the player receipts,
+  and `RL-scroll-cell-held` supplies a separate camera sample. A Flow mode
+  that withholds play sends no such turn.
+
 - **A scroll cell with no scroll PLM.** The touch's search for the scroll PLM on its block finds
   none and loops for ever (`$84:B3A6`). No room of the game has one (§The importer's scan), so the
   spec leaves it to the room's loading, which refuses such a room
@@ -759,7 +801,15 @@ doorways are #1022's.
 | StandIns | `$94:9411`: BTS 0 → carry clear (air); otherwise the block index plus the sign-extended BTS, a 16-bit add, so it runs on across a row's end; `$94:9447`: the index plus or minus the room width, BTS times. The cell at the new index then reacts as its own type (a chain) |
 | PastTheEdges | `$94:9543` (and `$959E`, `$95F5`): the row, the boundary `>> 4`, low byte, times the room width's low byte (`$4202`/`$4203`, 8 by 8 bits), plus the column (the boundary `>> 4`, 0 to FFFh), then `ASL` into a 16-bit byte offset into `$7F:0002`: so the count wraps at 8000h cells. That is the span's first cell only: each later cell steps the offset in X from the one before, `INX INX` left to right (`$959E`, `$95E4`..`$95EC`), `DEX DEX` right to left (`$95F5`, `$9645`), and `CLC`, `ADC $07A5` twice down a column (`$9543`, `$958D`..`$9595`), so the count never starts again where x or y wraps (the adversary's finding 1 on #1021). The width's low byte (`$4203`) is the width for a room of 1 to 255 cells across, the spec's range. Down a column the second `ADC` takes the first's carry: a step whose first half passes FFFFh leaves an odd byte offset, a word that straddles two cells; the spec's count drops that carry (`docs/behaviours/world-blocks.gaps.md`, "A span that steps past the level's last word"). The level holds 3200h cells; past the room's `w × h` it holds what earlier rooms left, and past 3200h the BTS table and other memory, none of it the room's content: hence outside. The 48 rooms of the cached rows are at most 192 cells across and 192 down, so the low bytes are the room's whole size |
 | DrawsByPlace | the PLM handler's one pass from slot 4Eh down (`$84:85C5`..`$85D5`): a slot is a place, and another part's draw is made by its own slot's Process PLM, so the original never gives two draws for one place or one for a place it doesn't hold. Refusing such a frame is the caller's contract (#1011's round gate, 3b) |
-| RoomStart (screens) | world-camera's decode notes, `BelowTheRoom`: `$82:EA73`; a room with a scroll pointer copies 32h bytes (`$82:EB28`..`$EB39`), a preset room fills `w × h` (`$82:EB3D`..`$EB67`) and leaves the rest as the last room left it |
+| RoomStart (screens) | [Room loading's screen history](world-room-loader.decode.md#screen-history-and-the-camera) gives the cold start, explicit table and preset sources. The retained run feeds the camera and a later preset. |
+
+The reached contact's room cell follows the actual counted element of a movement span. The
+producer must preserve that identity between the room answer and the reaction request. Looking
+up the legacy geometric coordinate again can select a different cell after a span crosses its
+coordinate wrap. `C-scroll-touch-across-wrap` keeps the two coordinates observable independently.
+The original inside sample at `$94:9C1D` computes the room count from coordinates below
+4,096 px. `C-scroll-centre-across-edge` stays within that range while crossing the room's
+own right edge. The wider outside-coordinate and earlier-room memory limits stay in the gap notes.
 
 ### RAM mapping
 

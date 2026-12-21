@@ -14,14 +14,26 @@ use import::rom::Rom;
 pub(crate) use observe::actual;
 use oracle_record::{Cut, NmiKind};
 
-pub(crate) const MEMORY: &str = "blackout.memory";
-pub(crate) const NAMES: [&str; 6] = [
+pub(crate) const PLATFORM_TILES: &str = "blackout.platform-tiles";
+pub(crate) const NAMES: [&str; 18] = [
     "blackout.scene",
     "blackout.room",
+    "blackout.frozen-clock",
     "blackout.timer-drawing",
+    "blackout.timer-colours",
     "blackout.battery",
     "blackout.requests",
-    MEMORY,
+    "blackout.sprite-view",
+    "blackout.standing",
+    "blackout.overlay",
+    "blackout.room-sprite-colours",
+    "blackout.backdrop",
+    PLATFORM_TILES,
+    "blackout.platform-pending",
+    "blackout.hud-grid",
+    "blackout.hud-transfer",
+    "blackout.beacon",
+    "blackout.prepared-room-sprites",
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -32,19 +44,9 @@ pub(crate) enum Entry {
 
 impl From<Origin> for Entry {
     fn from(origin: Origin) -> Self {
-        Self::from(matches!(
-            origin,
-            Origin::Suspended | Origin::SuspendedStanding
-        ))
-    }
-}
-
-impl From<bool> for Entry {
-    fn from(suspended: bool) -> Self {
-        if suspended {
-            Self::Suspended
-        } else {
-            Self::Ordinary
+        match origin {
+            Origin::Suspended | Origin::SuspendedStanding => Self::Suspended,
+            Origin::Standing | Origin::Reach | Origin::Locked => Self::Ordinary,
         }
     }
 }
@@ -61,29 +63,33 @@ fn standing_body(case: &Case) -> bool {
 
 fn origin(case: &Case, record: &oracle_record::FrameRecord) -> Result<Origin, Outcome> {
     let bad = || data_failure(Some(record.index), "blackout elevator origin");
-    if !elevator_room(record)? {
+    if elevator_room(record)? != Room::Elevator {
         return Err(bad());
     }
-    let memory = !standing_body(case) && case.declares(&NAMES, MEMORY)?;
+    if standing_body(case) {
+        return match super::played::explosion::shaft_starts(record)? {
+            Some(Entry::Ordinary) => Ok(Origin::Standing),
+            Some(Entry::Suspended) => Ok(Origin::SuspendedStanding),
+            None => Err(bad()),
+        };
+    }
+    let expected = if case.checked_expectations(&NAMES)?.declares(PLATFORM_TILES) {
+        Entry::Suspended
+    } else {
+        Entry::Ordinary
+    };
     if word(&record.wram, 0x998)? == 8
         && word(&record.wram, 0x93f)? & 0x8000 != 0
         && matches!(record.cut, Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested)
-        && !standing_body(case)
-        && !memory
+        && expected == Entry::Ordinary
     {
         return Ok(Origin::Reach);
     }
-    let late = super::played::explosion::shaft_interrupted(record)?;
-    if !super::played::explosion::shaft_starts(record)? || (!standing_body(case) && memory != late)
-    {
-        return Err(bad());
+    match super::played::explosion::shaft_starts(record)? {
+        Some(Entry::Suspended) if expected == Entry::Suspended => Ok(Origin::Suspended),
+        Some(Entry::Ordinary) if expected == Entry::Ordinary => Ok(Origin::Locked),
+        Some(_) | None => Err(bad()),
     }
-    Ok(match (standing_body(case), late) {
-        (true, true) => Origin::SuspendedStanding,
-        (true, false) => Origin::Standing,
-        (false, true) => Origin::Suspended,
-        (false, false) => Origin::Locked,
-    })
 }
 
 pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
@@ -112,17 +118,13 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             (rom.lorom(), &places.samus_standing_sources),
             entry,
         )?;
-        Some(game::content::StandingArt {
-            art: assets.standing_samus,
-            observed_source: places.samus_standing_sources.clone(),
-        })
+        Some(assets.standing_samus)
     } else {
         None
     };
     let content = game::production::SceneContent::Blackout(Box::new(blackout::Content {
         figures: assets.looks.clock,
         format,
-        graphics: data::dma::Graphics::default(),
         standing: art,
         hud: None,
         ordinary: Some(seed::ordinary(&previous)?),
@@ -165,7 +167,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             input.standing = Some(look.drawing(&previous)?);
         }
         inputs.push(input);
-        expected.push(if body {
+        expected.push(if standing_body(case) {
             standing::expected(&current, rom.lorom())?
         } else {
             observe::expected(&previous, &current, entry)?
@@ -179,16 +181,26 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         inputs: InputReader::Blackout(CutTape::new(first, inputs)),
         expected: ExpectedReader::RecordedCuts(CutTape::new(first, expected)),
         actual: if body {
-            ActualReader::StandingBody(places.samus_standing_sources.into())
+            ActualReader::StandingBody
         } else {
             ActualReader::Blackout(entry)
         },
     })
 }
 
-pub(crate) fn elevator_room(record: &oracle_record::FrameRecord) -> Result<bool, Outcome> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Room {
+    Elevator,
+    Elsewhere,
+}
+
+pub(crate) fn elevator_room(record: &oracle_record::FrameRecord) -> Result<Room, Outcome> {
     let room = data::room::RoomKey::from_room_pointer(word(&record.wram, 0x079b)?);
-    Ok(import::world::id(room) == Some(data::assets::world::rooms::CERES_ELEVATOR_ROOM))
+    if import::world::id(room) == Some(data::assets::world::rooms::CERES_ELEVATOR_ROOM) {
+        Ok(Room::Elevator)
+    } else {
+        Ok(Room::Elsewhere)
+    }
 }
 
 const FINAL_ROOM_WAIT: u32 = 0x0080_82ce;
@@ -225,7 +237,7 @@ pub(crate) fn work(
     Ok(blackout::Cut {
         work,
         publication: if nmi.kind == NmiKind::Requested {
-            blackout::Publication::Requested
+            blackout::Publication::Publishes
         } else {
             blackout::Publication::Held
         },

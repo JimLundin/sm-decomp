@@ -18,29 +18,16 @@ impl CeresDefeat {
     #[must_use]
     pub fn outcome(self, defeated: &EnumMap<Area, Set<BossKind>>) -> RidleyOutcome {
         let (area, boss) = self.boss();
-        defeated[area][boss].into()
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
-pub enum RidleyOutcome {
-    Undefeated,
-    Defeated,
-}
-
-impl From<bool> for RidleyOutcome {
-    fn from(beaten: bool) -> Self {
-        if beaten {
-            Self::Defeated
+        if defeated[area].contains(boss) {
+            RidleyOutcome::Defeated
         } else {
-            Self::Undefeated
+            RidleyOutcome::Undefeated
         }
     }
 }
 
-impl From<RidleyOutcome> for bool {
-    fn from(outcome: RidleyOutcome) -> Self {
-        outcome == RidleyOutcome::Defeated
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RidleyOutcome {
+    Undefeated,
+    Defeated,
 }

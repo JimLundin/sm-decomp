@@ -60,8 +60,8 @@ const fn fresh_direction(direction: MoveDirection) -> Binding {
 
 fn no_gear() -> Gear {
     Gear {
-        items: EnumMap::default(),
-        beams: EnumMap::default(),
+        items: types::Set::default(),
+        beams: types::Set::default(),
         unnamed: UnnamedParts::NONE,
     }
 }
@@ -88,7 +88,7 @@ fn fresh_profile(working: &PlayerProfile) -> PlayerProfile {
 
 fn fresh_progress(pass_through: RetainedWords) -> Progress {
     Progress {
-        events: EnumMap::default(),
+        events: types::Set::default(),
         bosses: EnumMap::default(),
         item_count: 0,
         items: ContentFlags::default(),
@@ -96,7 +96,7 @@ fn fresh_progress(pass_through: RetainedWords) -> Progress {
         doors: ContentFlags::default(),
         stations: ContentFlags::default(),
         elevators: ContentFlags::default(),
-        maps_collected: EnumMap::default(),
+        maps_collected: types::Set::default(),
         pass_through,
     }
 }

@@ -86,31 +86,22 @@ impl Dash {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum DashDuringMoves {
     Off,
     On,
 }
 
-types::stored_choice!(DashDuringMoves, false => Off, true => On);
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum DashStart {
     Kept,
     Began,
 }
 
-types::stored_choice!(DashStart, false => Kept, true => Began);
-
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum DashEnd {
     Kept,
     Lost,
 }
-
-types::stored_choice!(DashEnd, false => Kept, true => Lost);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct DashReport {
@@ -134,34 +125,36 @@ impl DashReport {
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum Submersion {
     #[default]
     AboveLiquid,
     Submerged,
 }
 
-types::stored_choice!(Submersion, false => AboveLiquid, true => Submerged);
-
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum ButtonHold {
     #[default]
     Released,
     Held,
 }
 
-types::stored_choice!(ButtonHold, false => Released, true => Held);
+impl ButtonHold {
+    #[must_use]
+    pub const fn of(held: types::Buttons, binding: types::Buttons) -> Self {
+        if held.any(binding) {
+            Self::Held
+        } else {
+            Self::Released
+        }
+    }
+}
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum DrawVerticalHeading {
     #[default]
     UpOrStill,
     Down,
 }
-
-types::stored_choice!(DrawVerticalHeading, false => UpOrStill, true => Down);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct Liquid {

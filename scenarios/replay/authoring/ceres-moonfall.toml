@@ -23,7 +23,7 @@ responsibilities = ["movement"]
 content = "player-rom-import"
 inputs = "preceding-cut-movement-inputs"
 expectations = { provider = "pinned-record-cache", fields = ["movement.pose", "movement.position.y"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["Only ordinary movement runs. Preceding cuts supply its frame stimuli and animation boundary.", "Compare the pose and vertical position from the moonwalk input through the first six-pixel descent."]
 
 [[case.borrowed]]

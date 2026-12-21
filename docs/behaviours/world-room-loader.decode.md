@@ -40,10 +40,24 @@ screen is dark (the beam's) are compared with the palette, not masked.
 The room's music is a version content comparison. The scoped publication witness for
 world-doors compares the ordered music changes separately. Older
 plays borrow the music readiness and compare no requests. The
-families' draws (#1451): the integrator compares `$05E5` and each vent's wait `$0FAE` at the first
-record after `$E4A9` runs (`$099C` = `$E659`) on `chain-any-0008-E021`, `chain-any-0009-DFD7` and
-`chain-any-0010-DF8D` (records 220, 287 and 235), so the oracle claim of `RoomLoadPlacesActors` is a
-replay check.
+families' draws (#1451, #1153): compare the carried `$05E5` throughout the passage,
+including before placement, and each installed vent's wait `$0FAE` from placement.
+The 5, 11 and 11 placement draws occur on interrupted cuts `chain-any-0008-E021`
+180, `chain-any-0009-DFD7` 247 and `chain-any-0010-DF8D` 225. The placement
+sequence and all waits hold through slide retirement on 220, 287 and 235.
+Take `ContentsProgress` from independently observed completion of family placement,
+with `$82:E4DC` as the after-initialization indicator. This timing is the
+platform's (#1049). The whole sequence and each wait remain expected observations.
+The native tests watched the random routine's return and identified the vent
+placement call as its caller, independently of that timing indicator.
+Across ten pinned Ceres crossings, the caller and per-cut records show only
+the three common openings from the end of `Building` to the family's
+starting word. All 27 draws are on the three placement cuts above. The
+projection checks 368 cuts in those ten intervals, carrying the load's
+number and comparing each draw and cut independently. The prepared seed
+therefore assumes the carried word between load and placement. An authored
+load can take a supplied opening word. A later supplied word or additional
+draw needs a separate admission rule.
 
 **Cuts between the load and the end of the original's work.** The engine makes the whole room
 on the frame the passage's load is ready: the record whose door function has just run `$E36E`.
@@ -62,8 +76,9 @@ borrowed timing). From the load's cut until `$E4A9`'s work ends (by 234, the sli
 - where the work has not reached `$82:EB6C`: the placements, the setup's cells, the view the
   entrance's rule or the setup leaves (mode request, affine bit, matrix, pivot, rotation seed,
   split; `rS1` 296 to 324, the exit setup landing at 325) and the old belongings let go;
-- until the work has done them, after `$82:EB6C`: the shared random number after the families'
-  draws, the station's stage, her shots cleared and the door cap behind her.
+- until the work has done them, after `$82:EB6C`: the station's stage, her shots
+  cleared and the door cap behind her. The shared random comparison includes this
+  interval and expects the family draws at `Population`.
 
 On `rS2` the work has reached `$82:EB6C` at 222: the setup's sealed cells, the placement and
 both line programs, which world-shaft-entry's R-entry-setup compares there.
@@ -167,9 +182,9 @@ spec has no such type: the population's giving clears the old room's actors, all
   shaft's entry rule `$E4E0`); the layer 1 place `(0, 0)`, the view's place; her place `x = 0 +
   0 + 80h`, `y = 48h + 0`, so `(80h, 48h)` = (128, 72) px, which `any-ceres-arrival` cut 3 shows
   (screens-arrival's decode, `0AF6`/`0AFA`). `$82:E7D3` then runs `$AB58`'s door code: the start
-  runs the shaft's entry rule. The importer's `crates/import/src/start.rs` reads the same entry
-  for `data::assets::start::NewGame` (room, view, her place) but not its door word (offset 2);
-  the loader's start places need it. The Landing Site's named start is Crateria's entry 12h
+  runs the shaft's entry rule. The importer in `crates/import/src/start.rs` reads
+  the starting room, door word (offset 2), view and Samus's place together.
+  The Landing Site's named start is Crateria's entry 12h
   (`91F8, 88FE, 0000, 0400, 0000, 0080, 0000`, "Gunship landing sequence"), which
   `$82:8032..803B` selects (screens-departure's decode, EntryDoorForgotten).
 - The owners' refusals. `camera::Room::new` refuses a side of 0 (`NoScreens`), a side past 256
@@ -291,3 +306,63 @@ no request. A room with an unnamed set and named track writes its track at cut 3
 vectors cover both controls. The passage witness interprets a queued track under the
 destination version's named set. The current track uses the current set. The two
 identities can differ when the room names a track without naming a set.
+
+## Screen history and the camera
+
+The play room's screen kinds are at `$7E:CD20` through `$7E:CD51`. The old
+camera treats 0 as Closed, 1 as Short and every other byte as Open. For the
+source of the read sites and the index, see [camera decoding](world-camera.decode.md).
+The trace below compares semantic observations. Early emulator fill and bytes
+past the run have no scope in the first-room rule.
+
+| Boundary | Original source | Observation |
+| --- | --- | --- |
+| Power-on | The common boot clear `$80:8493..84AD`, store `$80:84A5`. | All 50 become Closed in `any-power-on` cut 255. Neither cached stream shows a subsequent change until the first preset writes its own kinds. An opening with no preceding play room has no use of those positions before the first load. |
+| Fight and discovery | `$8B:AEB8` and `$8B:AF6C`, [intro room decoding](world-intro-rooms.decode.md). | The fight and discovery installs at movie 2219 and 3517 open their collision rooms. The continuous movie has zero writes or camera reads of the play room screen run through menus, Intro, and Flight. The composition vectors also exercise both flashback entries with play history held. |
+| First play preset | `$82:E88D..E8B7` (preset start), `$82:E878..E889` (table start). | At `any-ceres-arrival:164`, movie 8479, this preset replaces all three in-room entries. The suffix survives. The first camera read is at movie 8508. Its first retained read is at movie 8766 at the bottom of the shaft. |
+| Passage | `$82:EB3D..EB67` (preset), `$82:EB28..EB39` (table). | The narrower hall reads a Short
+retained after its two in-room entries at movie 8950. Ridley's one-screen room reads the Short
+immediately after its own at movie 10162. The initial fourth entry is read 262 times. Initially
+held entries 1 to 3 in one-based numbering are overwritten before any camera reads, and entries 5
+to 50 have no semantic read on this path. |
+| Changed kinds | The block reaction sites `$84:8B71` and `$84:8BAF` write the kinds. [World blocks](world-blocks.decode.md) describes the scroll controls. | The Ceres trace has no scroll-cell writes. At `area-brinstar:92` the scroll cell opens an in-room screen before the camera reads that same Open kind. Cut 391 closes it before the camera reads Closed. At cut 414 the camera reads below the last row. The paired Closed and Open controls give view tops of 507 and 511 px, respectively. Open reproduces the untouched recording. |
+
+The table lists independent lsnes observations from the locked caches and a
+continuous validation run, 15,196 matched cuts through movie 15,195. The
+initial fourth kind was changed to Open after the boot clear in a separate
+original run. Its mode, room sizes and camera positions, including subpixel
+parts, matched on all 15,196 cuts while the camera read the changed kind
+262 times. The camera distinguishes only Closed from the other kinds at
+those read sites. Scoped Short and Open controls agree in the first shaft.
+The whole movie therefore tests the handoff and its boundary, but needs the
+separate viewport controls to distinguish a missing live screen run. The
+first Landing Site cut at movie 15,196 preserves the history. The later
+table-form load is beyond this proof.
+
+### Handoff and restore checks
+
+- Observe loaded room kinds only after the original writes them. The geometry
+  and gameplay comparisons use the named views when their owners act.
+  The observer proof uses the original's values for comparisons. At live
+  power-on the ordinary first room has no previous play run to admit.
+- A scoped seed that starts with a play run may admit that run at its
+  boundary. Each next cut uses the resulting live run. A camera comparison
+  must never provide the next expected kinds to the production step.
+- Use the [screen history continuations](../../scenarios/vectors/world-room-loader.toml)
+  for the paired cold preset and table, prior open and closed kinds across
+  the same smaller preset, table replacement, both independent flashbacks,
+  a live versus held block turn, and restored view and held touch. In
+  `RL-scroll-kept-by-smaller-preset`, the block owner changes a screen before
+  passage. Carrying the outgoing room's entry snapshot loses the change at
+  zero-based cut 2 and leaves the destination view at 248 px at cut 3. Carrying
+  the live kinds gives 254 px. The camera positions use [C-below-closed and
+  C-below-open](../../scenarios/vectors/world-camera.toml).
+  The scoped fixture supplies the same camera follow input to each member
+  of a pair. Block-level controls use [world-blocks
+  vectors](../../scenarios/vectors/world-blocks.toml).
+- A separately scoped camera given a run already proves camera consumption.
+  The continuation proof must get its camera room from the load and live
+  block owner. A test of the current duplicate camera run can therefore
+  pass its isolated camera vector while failing the cross-domain view.
+  A held touch checked after restoring then needs to act on its next
+  unpaused turn without a second touch.

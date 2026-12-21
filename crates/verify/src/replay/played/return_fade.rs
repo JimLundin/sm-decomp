@@ -1,7 +1,10 @@
+use super::colours::visible;
 use super::return_timing::CutTiming;
 use super::rows::{Playback, Turn};
-use super::{Sources, colours, frame, movement};
+use super::{Sources, frame, movement};
 use crate::replay::result::Outcome;
+use game::state::video::CgramWord;
+use oracle_record::FrameRecord;
 use rooms::doors::{Activity, Doors, FadeTime, PassageWork, Phase};
 
 macro_rules! check {
@@ -55,6 +58,15 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
                 restored = Some(run.restore_room(turn.cut)?);
             }
             compare(&turn, &run, (&direct.1.doors, timing), fade)?;
+            if turn.cut == 1618 {
+                let view = run.view()?;
+                colour_controls(
+                    &turn,
+                    &view.state.palette,
+                    &view.video.video.memory.cgram,
+                    timing,
+                )?;
+            }
             prepared = prepared.saturating_add(usize::from(
                 turn.cut >= first_palette && (ready || publishes),
             ));
@@ -70,7 +82,11 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
 fn observed_timing(run: &super::Run<'_>, turn: &Turn<'_>) -> Result<CutTiming, Outcome> {
     let passage = &run.view()?.state.passage;
     let mut timing = run.return_timing;
-    Ok(timing.cut(passage.held(), &passage.doors, turn.current))
+    let work = timing.room_work(&passage.doors, turn, &run.witnesses.passages)?;
+    Ok(CutTiming {
+        ready: work.contents.ready,
+        publishes: work.publishes,
+    })
 }
 
 fn compare(
@@ -124,32 +140,88 @@ fn compare(
         return check!(
             cut,
             "doors.timer-draw",
-            report.runs[Activity::Timer] == (cut == fade.timer_draw),
+            report.runs.contains(Activity::Timer) == (cut == fade.timer_draw),
         );
     }
-    let expected = colours::palette(&current.wram)?;
-    check!(
+    let view = run.view()?;
+    compare_colours(
         cut,
-        "doors.colours.goal",
-        run.view()?.state.palette.target == expected.target,
-    )?;
+        current,
+        (&view.state.palette, &view.video.video.memory.cgram),
+        timing,
+    )
+}
+
+fn compare_colours(
+    cut: u64,
+    current: &FrameRecord,
+    (palette, physical): (&render::Palettes, &[CgramWord; render::PALETTE_SLOTS]),
+    timing: CutTiming,
+) -> Result<(), Outcome> {
+    let shown = visible::shown(current)?;
+    let visible =
+        |palette: &render::Palette| visible::rgb(&shown, palette.0.map(render::Colour::bits));
+    if super::shaft_native::word(current, 0x099c)? == 0xe2db {
+        check!(
+            cut,
+            "doors.colours.goal",
+            visible(&palette.target).eq(visible::rgb(&shown, native_colours(current, 0xc200)?)),
+        )?;
+    }
     if timing.ready == PassageWork::Ready || timing.publishes.publishes() {
         check!(
             cut,
             "doors.colours.screen",
-            run.view()?.state.palette.current == expected.current,
+            visible(&palette.current).eq(visible::rgb(&shown, native_colours(current, 0xc000)?)),
         )?;
     }
     check!(
         cut,
         "doors.colours.published",
-        run.view()?
-            .video
-            .video
-            .memory
-            .cgram
-            .iter()
-            .map(|word| word.0)
-            .eq(current.cgram.iter().copied()),
+        visible::rgb(&shown, physical.map(|word| word.0))
+            .eq(visible::rgb(&shown, current.cgram.iter().copied())),
     )
+}
+
+fn native_colours(
+    record: &FrameRecord,
+    first: usize,
+) -> Result<impl Iterator<Item = u16> + '_, Outcome> {
+    let words = record
+        .wram
+        .get(first..)
+        .and_then(|bank| bank.as_chunks::<2>().0.get(..render::PALETTE_SLOTS))
+        .ok_or_else(|| super::data_failure(Some(record.index), "return fade colours"))?;
+    Ok(words.iter().copied().map(u16::from_le_bytes))
+}
+
+fn colour_controls(
+    turn: &Turn<'_>,
+    palette: &render::Palettes,
+    physical: &[CgramWord; render::PALETTE_SLOTS],
+    timing: CutTiming,
+) -> Result<(), Outcome> {
+    assert!(timing.publishes.publishes());
+    let shown = visible::shown(turn.current)?;
+    let mut unused = *physical;
+    let spare = shown
+        .iter()
+        .enumerate()
+        .find(|&(slot, present)| {
+            *present == visible::Sample::Unused && slot > 128 && slot % 16 != 0
+        })
+        .unwrap()
+        .0;
+    unused[spare].0 ^= 1;
+    compare_colours(turn.cut, turn.current, (palette, &unused), timing)?;
+
+    let stale = std::array::from_fn(|slot| CgramWord(turn.previous.cgram[slot]));
+    assert_eq!(
+        compare_colours(turn.cut, turn.current, (palette, &stale), timing),
+        Err(Outcome::Difference {
+            cut: turn.cut,
+            field: "doors.colours.published".into(),
+        }),
+    );
+    Ok(())
 }

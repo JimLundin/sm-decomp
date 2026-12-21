@@ -127,11 +127,11 @@ before = { Contact = ["Land"], Ambient = ["ShaftExplosion"] }
 before_lines = { Action = "PlainSpin" }
 before_progress = { Action = "PlainSpin" }
 steps = [
-  { hold = true },
-  { release = true },
+  { hold = "Hold" },
+  { release = "Release" },
   { cue = "Door" },
   { service = "Contact" },
-  { hold = true },
+  { hold = "Hold" },
   { cue = "Door", occasion = "Touchdown" },
 ]
 refusal = "UnknownOccasion"
@@ -148,7 +148,7 @@ bank = "opening"
 before = { Ambient = ["ShaftExplosion", "BackgroundSilence"] }
 before_lines = { Ambient = "ShaftExplosion" }
 before_progress = { Ambient = "ShaftExplosion" }
-steps = [{ restore = true }, { cue = "BackgroundSilence" }]
+steps = [{ restore = "Restore" }, { cue = "BackgroundSilence" }]
 reports = [["BackgroundSilence", "Usual", "Ambient", 15, 2, "Enabled", "Joined"]]
 after = { Ambient = ["ShaftExplosion", "BackgroundSilence*2"] }
 after_lines = { Ambient = "ShaftExplosion" }
@@ -355,13 +355,13 @@ entries = ["EffectJoins", "PassagePermission"]
 bank = "opening"
 before_permission = "Disabled"
 steps = [
-  { demo = true, explosion = true },
+  { demo = "Active", explosion = "Active" },
   { cue = "Door" },
-  { release = true },
+  { release = "Release" },
   { cue = "Door" },
-  { demo = false },
+  { demo = "Inactive" },
   { cue = "Door" },
-  { explosion = false },
+  { explosion = "Inactive" },
   { cue = "Door" },
 ]
 reports = [
@@ -448,7 +448,7 @@ bank = "opening"
 steps = [
   { cue = "SamusSilence" },
   { cue = "BackgroundSilence" },
-  { hold = true },
+  { hold = "Hold" },
   { cue = "ShaftExplosion" },
 ]
 reports = [
@@ -468,7 +468,7 @@ before_permission = "Disabled"
 before = { Action = ["PlainSpin*8"] }
 steps = [
   { cue = "ShaftExplosion" },
-  { release = true },
+  { release = "Release" },
   { restart_figure = { action = "WallJumping", sprite = "Plain", step = 11, equipped = "SpaceJump", sections = [3, 6, 11] }, offers = [{ cue = "ScrewAttack", occasion = "PassageSpinRestart" }] },
   { cue = "ShaftExplosion" },
 ]
@@ -486,7 +486,7 @@ source = "constructed"
 entries = ["PassagePermission", "OffersBeforeService"]
 bank = "opening"
 before = { Ambient = ["BackgroundSilence", "ShaftExplosion"] }
-steps = [{ hold = true }, {}, { service = "Ambient" }]
+steps = [{ hold = "Hold" }, {}, { service = "Ambient" }]
 reports = []
 delivered = [["Ambient", "BackgroundSilence"]]
 after = { Ambient = ["ShaftExplosion"] }
@@ -520,7 +520,7 @@ id = "C-service-contact-silence"
 source = "constructed"
 entries = ["SenderResumes", "EffectJoins", "OffersBeforeService"]
 bank = "opening"
-steps = [{ cue = "ContactSilence", occasion = "Blackout" }, { restore = true }, { service = "Contact" }]
+steps = [{ cue = "ContactSilence", occasion = "Blackout" }, { restore = "Restore" }, { service = "Contact" }]
 reports = [["ContactSilence", "Blackout", "Contact", 15, 0, "Enabled", "Joined"]]
 delivered = [["Contact", "ContactSilence"]]
 after = {}
@@ -545,7 +545,7 @@ after_progress = { Ambient = "BackgroundSilence" }
 # queue is empty, an omitted line is absent, and an omitted phase is Ready.
 # AwaitCue names its cue. ClearDelay and ResetDelay carry remaining services.
 # Each service gives an opportunity and optional borrowed replies by group.
-# An omitted reply is absent. If restore is true, resume from the preceding cut
+# An omitted reply is absent. With `restore = "Restore"`, resume from the preceding cut
 # before stepping. after gives the retained group states. writes is a list in
 # Action, Ambient, Contact order, with an explicit entry for every group.
 # "NoWrite" leaves the line alone. "Absent" and any named cue write the line.
@@ -634,7 +634,7 @@ writes = ["NoWrite", "NoWrite", "NoWrite"]
 
 [[vector.service]]
 opportunity = "Ordinary"
-restore = true
+restore = "Restore"
 after = { Action = { phase = "ClearDelay", left = 2 } }
 writes = ["NoWrite", "NoWrite", "NoWrite"]
 

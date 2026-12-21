@@ -16,7 +16,6 @@ pub struct Settings {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum SpecialSetting {
     #[default]
     Off,
@@ -32,8 +31,6 @@ impl SpecialSetting {
         }
     }
 }
-
-crate::stored_choice!(SpecialSetting, false => Off, true => On);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FileBegins {

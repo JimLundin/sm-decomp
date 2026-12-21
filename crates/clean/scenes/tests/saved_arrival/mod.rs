@@ -208,21 +208,18 @@ struct BeginRow {
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
-#[serde(from = "bool")]
 enum Light {
     BelowFull,
     Full,
 }
 
-impl From<bool> for Light {
-    fn from(full: bool) -> Self {
-        if full { Self::Full } else { Self::BelowFull }
-    }
-}
-
 impl Light {
     fn of(screen: ScreenLight) -> Self {
-        (screen == ScreenLight::FULL).into()
+        if screen == ScreenLight::FULL {
+            Self::Full
+        } else {
+            Self::BelowFull
+        }
     }
 }
 
@@ -230,7 +227,7 @@ impl Light {
 #[serde(deny_unknown_fields)]
 struct CompletionInput {
     cut: u32,
-    full_light: Light,
+    light: Light,
 }
 
 #[derive(Deserialize)]
@@ -256,8 +253,8 @@ struct CompletionRow {
     _requests: OwnedElsewhere,
     #[serde(rename = "receipts")]
     _receipts: OwnedElsewhere,
-    #[serde(rename = "pending_write")]
-    _pending_write: OwnedElsewhere,
+    #[serde(rename = "save_write")]
+    _save_write: OwnedElsewhere,
     #[serde(rename = "battery")]
     _battery: OwnedElsewhere,
     work_count: u32,
@@ -266,20 +263,9 @@ struct CompletionRow {
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
-#[serde(from = "bool")]
-enum Held {
-    Consumed,
+enum ArrivalWork {
+    Idle,
     Pending,
-}
-
-impl From<bool> for Held {
-    fn from(pending: bool) -> Self {
-        if pending {
-            Self::Pending
-        } else {
-            Self::Consumed
-        }
-    }
 }
 
 #[derive(Deserialize)]
@@ -288,7 +274,7 @@ struct CutRow {
     cut: u32,
     #[serde(rename = "owner")]
     _owner: OwnedElsewhere,
-    pending: Held,
+    arrival_work: ArrivalWork,
     work_count: u32,
     #[serde(rename = "battery_writes")]
     _battery_writes: OwnedElsewhere,
@@ -317,8 +303,8 @@ const LONGEST_ARRIVAL: usize = 1_000;
 
 fn no_gear() -> Gear {
     Gear {
-        items: EnumMap::default(),
-        beams: EnumMap::default(),
+        items: types::Set::default(),
+        beams: types::Set::default(),
         unnamed: UnnamedParts::NONE,
     }
 }
@@ -633,9 +619,9 @@ fn loading_news(state: ArrivalState) -> Set<LoadingNews> {
     let mut news = Set::default();
     match (state.stage, state.status_bar) {
         (ArrivalStage::Preparing, StatusBarWait::NotBegun) => {
-            news[LoadingNews::MusicPauseBegins] = true;
+            news.insert(LoadingNews::MusicPauseBegins);
         }
-        (ArrivalStage::Preparing, StatusBarWait::Up) => news[LoadingNews::StartReady] = true,
+        (ArrivalStage::Preparing, StatusBarWait::Up) => news.insert(LoadingNews::StartReady),
         _ => {}
     }
     news
@@ -693,15 +679,10 @@ fn check_progression(vector: &SavedVector, begun: &SavedArrivalBegun, work_count
         .expect("completion inputs");
     let playing = inputs
         .iter()
-        .position(|input| input.full_light == Light::Full)
+        .position(|input| input.light == Light::Full)
         .expect("a full-light cut");
     for (input, light) in inputs[..playing].iter().rev().zip(fading.iter().rev()) {
-        assert_eq!(
-            Light::of(*light),
-            input.full_light,
-            "{id}: cut {}",
-            input.cut
-        );
+        assert_eq!(Light::of(*light), input.light, "{id}: cut {}", input.cut);
     }
     let [handon] = row.handons.as_slice() else {
         panic!("{id}: one room hand-on");
@@ -739,8 +720,12 @@ impl Receiver {
     }
 
     fn check_row(&self, id: &str, row: &CutRow) {
-        let held = Held::from(self.pending.is_some());
-        assert_eq!(held, row.pending, "{id}: cut {} pending", row.cut);
+        let work = if self.pending.is_some() {
+            ArrivalWork::Pending
+        } else {
+            ArrivalWork::Idle
+        };
+        assert_eq!(work, row.arrival_work, "{id}: cut {} arrival work", row.cut);
         assert_eq!(
             self.work_count, row.work_count,
             "{id}: cut {} work",

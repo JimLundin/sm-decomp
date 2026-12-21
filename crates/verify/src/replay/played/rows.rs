@@ -65,11 +65,15 @@ pub(crate) struct Rows<'a> {
     cache: &'a Path,
     opened: Vec<Cache>,
     required_watch: Option<u32>,
+    borrowed: Vec<&'static str>,
+    masked: Vec<&'static str>,
     checkpoint_next: Option<u64>,
     lag_schedule: Option<&'a Schedule>,
     lag_work: Option<&'a mut BTreeMap<u64, ModelWork>>,
     #[cfg(test)]
     pub(crate) clock_cuts: Vec<u64>,
+    #[cfg(test)]
+    pub(super) samples: BTreeMap<u64, Option<super::tests::Handoff>>,
 }
 
 pub(crate) struct SeededCuts {
@@ -193,6 +197,35 @@ impl<'a> Rows<'a> {
         Ok(state)
     }
 
+    pub(super) fn admit(&mut self, borrowed: &[&'static str], masked: &[&'static str]) {
+        for (items, seen) in [(borrowed, &mut self.borrowed), (masked, &mut self.masked)] {
+            for item in items {
+                if !seen.contains(item) {
+                    seen.push(item);
+                }
+            }
+        }
+    }
+
+    pub(super) fn report(
+        &self,
+        row: &str,
+        start: u64,
+        seed_held: &'static [&'static str],
+        held: u64,
+        stop: super::Stop,
+    ) -> super::Report {
+        super::Report {
+            row: row.to_owned(),
+            start,
+            held,
+            stop,
+            seed_held,
+            borrowed: self.borrowed.clone(),
+            masked: self.masked.clone(),
+        }
+    }
+
     pub(crate) fn open(
         lock: &'a Lock,
         root: &'a Path,
@@ -204,11 +237,15 @@ impl<'a> Rows<'a> {
             cache,
             opened: Vec::new(),
             required_watch: None,
+            borrowed: Vec::new(),
+            masked: Vec::new(),
             checkpoint_next: None,
             lag_schedule: None,
             lag_work: None,
             #[cfg(test)]
             clock_cuts: Vec::new(),
+            #[cfg(test)]
+            samples: BTreeMap::new(),
         })
     }
 
@@ -257,10 +294,19 @@ impl<'a> Rows<'a> {
         }
     }
 
-    pub(super) fn extra_finished(&self, row: &str) -> Result<Vec<u64>, Outcome> {
+    pub(super) fn extra_finished(&self) -> Result<Vec<u64>, Outcome> {
+        let (_, start) = self
+            .chain
+            .reached
+            .first()
+            .ok_or_else(|| data_failure(None, "missing starting row"))?;
         Ok(match self.lag_schedule {
             Some(schedule) => schedule.extra_completions().to_vec(),
-            None => self.witnesses()?.front_end()?.extra_finished(row).to_vec(),
+            None => self
+                .witnesses()?
+                .front_end()?
+                .extra_finished(&start.id.0)
+                .to_vec(),
         })
     }
 

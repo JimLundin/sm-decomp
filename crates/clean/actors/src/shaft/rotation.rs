@@ -17,27 +17,13 @@ pub enum TiltDirection {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum ShaftRotationMode {
     Still,
     Turning,
 }
 
-impl From<bool> for ShaftRotationMode {
-    fn from(turning: bool) -> Self {
-        if turning { Self::Turning } else { Self::Still }
-    }
-}
-
-impl From<ShaftRotationMode> for bool {
-    fn from(mode: ShaftRotationMode) -> Self {
-        matches!(mode, ShaftRotationMode::Turning)
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ShaftRotation {
-    #[serde(rename = "active")]
     pub mode: ShaftRotationMode,
     pub next: usize,
     pub direction: TiltDirection,

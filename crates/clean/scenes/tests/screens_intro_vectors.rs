@@ -13,13 +13,14 @@ use scenes::intro::state::{
     RoomTurnCheckpoint, ScriptPlace, StageWait, TextPlace,
 };
 use scenes::intro::{
-    DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, EncounterReplies, FightReply,
-    FlashbackRequest, FrameInputs, IndexedColour, IntroContent, IntroEvent, IntroReport,
-    LENT_EQUIPMENT, Letter, PictureLayout, PictureName, RETURNED_EQUIPMENT, RoomTurnAwaited, Rules,
-    ScenePicture, ScriptContext, Shows, Signal, Step, TextTiles, begin_frame, step,
+    AdvancePress, DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, EncounterReplies,
+    FightReply, FlashbackRequest, FrameInputs, IndexedColour, IntroContent, IntroEvent,
+    IntroReport, LENT_EQUIPMENT, Letter, PictureLayout, PictureName, RETURNED_EQUIPMENT,
+    RoomTurnAwaited, Rules, ScenePicture, ScriptContext, Shows, Signal, Step, TextTiles,
+    begin_frame, step,
 };
-use serde::{Deserialize, Deserializer, Serialize};
-use sound::{CueId, EffectOffer, MusicHeard, MusicReply, MusicRequest};
+use serde::{Deserialize, Serialize};
+use sound::{CueId, EffectOffer, MusicHeard, MusicReply, MusicRequest, MusicWaiting};
 use types::Pair;
 use types::program::{At, Cursor, Frames, Program, StepIndex, Times};
 
@@ -90,18 +91,12 @@ struct Part {
     colours: Option<BTreeMap<String, [[u16; 3]; 2]>>,
     pan: Option<u16>,
     height: Option<i16>,
-    #[serde(
-        default,
-        rename = "fight_visible",
-        deserialize_with = "fight_visibility"
-    )]
     fight: Option<FightVisibility>,
     baby: Option<Placed>,
     page: Option<Placed>,
     eyes: Option<Placed>,
     caret: Option<Placed>,
     glows: Option<Vec<[u16; 4]>>,
-    #[serde(default, deserialize_with = "click_turn")]
     click: Option<ClickTurn>,
     level: Option<u8>,
     screen: Option<ScreenRow>,
@@ -122,10 +117,10 @@ struct Placed {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Inputs {
-    press: Option<bool>,
-    track_waits: Option<bool>,
-    return_to_text: Option<bool>,
-    discovery_ready: Option<bool>,
+    press: Option<AdvancePress>,
+    track_waits: Option<MusicWaiting>,
+    fight: Option<FightReply>,
+    discovery: Option<DiscoveryReply>,
     scene: Option<Scene>,
 }
 
@@ -156,6 +151,35 @@ struct SetsOfDissolve {
     brightens: Vec<u8>,
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+enum ScriptControl {
+    End,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+enum TextClear {
+    Cleared,
+    Kept,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+enum CaretPublication {
+    Shown,
+    Hidden,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+enum EquipmentReport {
+    Lent,
+    Returned,
+    ReturnNotOffered,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+enum FightLights {
+    Begin,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct StepPart {
@@ -168,7 +192,7 @@ struct StepPart {
     repeat: Option<usize>,
     times: Option<u16>,
     signal: Option<String>,
-    end: Option<bool>,
+    control: Option<ScriptControl>,
 }
 
 #[derive(Deserialize)]
@@ -177,15 +201,14 @@ struct Output {
     shown: Option<BTreeMap<String, String>>,
     typed: Option<Vec<Typed>>,
     clicks: Option<usize>,
-    cleared: Option<bool>,
-    caret_shown: Option<bool>,
-    equipment_returned: Option<bool>,
-    equipment_lent: Option<bool>,
+    text_clear: Option<TextClear>,
+    caret: Option<CaretPublication>,
+    equipment: Option<EquipmentReport>,
     music: Option<Vec<MusicRequest>>,
     encounter: Option<Encounter>,
     picture: Option<Picture>,
-    fight_lights: Option<bool>,
-    text_updates: Option<bool>,
+    fight_lights: Option<FightLights>,
+    text_updates: Option<TextTiles>,
     discovery: Option<DiscoveryAsked>,
     scene_selected: Option<Selected>,
 }
@@ -329,24 +352,6 @@ fn glow([column, row, next, left]: [u16; 4]) -> Glow {
     }
 }
 
-fn click_turn<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<ClickTurn>, D::Error> {
-    Ok(Some(if bool::deserialize(deserializer)? {
-        ClickTurn::On
-    } else {
-        ClickTurn::Off
-    }))
-}
-
-fn fight_visibility<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<FightVisibility>, D::Error> {
-    Ok(Some(if bool::deserialize(deserializer)? {
-        FightVisibility::InFront
-    } else {
-        FightVisibility::Hidden
-    }))
-}
-
 fn colours(part: &Part) -> FadingColours {
     let mut colours = FadingColours::still_black();
     for (key, [levels, steps]) in part.colours.iter().flatten() {
@@ -448,7 +453,7 @@ fn script_step(part: &StepPart) -> Step {
     if let Some(name) = &part.signal {
         return Step::Signal(signal(name));
     }
-    if part.end == Some(true) {
+    if part.control == Some(ScriptControl::End) {
         return Step::End;
     }
     Step::Show {
@@ -667,13 +672,12 @@ fn check_after(failures: &mut Failures, after: &Part, state: &IntroState) {
 
 fn check_gone(failures: &mut Failures, gone: &[Gone], state: &IntroState) {
     for part in gone {
-        let (name, there) = match part {
-            Gone::Baby => ("baby", state.baby.is_some()),
-            Gone::Page => ("page", state.page.is_some()),
-            Gone::Eyes => ("eyes", state.eyes.is_some()),
-            Gone::Caret => ("caret", state.caret.is_some()),
-        };
-        failures.check(&format!("{name} gone"), Some(false), there);
+        match part {
+            Gone::Baby => failures.check("baby gone", Some(None), state.baby),
+            Gone::Page => failures.check("page gone", Some(None), state.page),
+            Gone::Eyes => failures.check("eyes gone", Some(None), state.eyes),
+            Gone::Caret => failures.check("caret gone", Some(None), state.caret),
+        }
     }
 }
 
@@ -718,13 +722,34 @@ fn check_output(failures: &mut Failures, output: &Output, report: &IntroReport) 
         false
     });
     failures.check("clicks", output.clicks, clicks.count());
-    let cleared = happened(report, IntroEvent::TextCleared);
-    failures.check("cleared", output.cleared, cleared);
-    failures.check("caret shown", output.caret_shown, report.caret.is_some());
-    let returned = happened(report, IntroEvent::EquipmentSet(RETURNED_EQUIPMENT));
-    failures.check("equipment returned", output.equipment_returned, returned);
-    let lent = happened(report, IntroEvent::EquipmentSet(LENT_EQUIPMENT));
-    failures.check("equipment lent", output.equipment_lent, lent);
+    let text_clear = if happened(report, IntroEvent::TextCleared) {
+        TextClear::Cleared
+    } else {
+        TextClear::Kept
+    };
+    failures.check("text_clear", output.text_clear, text_clear);
+    let caret = if report.caret.is_some() {
+        CaretPublication::Shown
+    } else {
+        CaretPublication::Hidden
+    };
+    failures.check("caret", output.caret, caret);
+    if let Some(expected) = output.equipment {
+        let actual = match expected {
+            EquipmentReport::Lent if happened(report, IntroEvent::EquipmentSet(LENT_EQUIPMENT)) => {
+                Some(EquipmentReport::Lent)
+            }
+            EquipmentReport::Returned | EquipmentReport::ReturnNotOffered => Some(
+                if happened(report, IntroEvent::EquipmentSet(RETURNED_EQUIPMENT)) {
+                    EquipmentReport::Returned
+                } else {
+                    EquipmentReport::ReturnNotOffered
+                },
+            ),
+            EquipmentReport::Lent => None,
+        };
+        failures.check("equipment", Some(Some(expected)), actual);
+    }
     failures.check("music", output.music.as_ref(), &report.music);
     check_flashback(failures, output, report);
 }
@@ -783,11 +808,15 @@ fn check_flashback(failures: &mut Failures, output: &Output, report: &IntroRepor
         }])
     });
     failures.check("scene selected", expected.as_ref(), &selections(report));
-    let lights = happened(report, IntroEvent::FlashingLightsBegin);
-    failures.check("fight lights", output.fight_lights, lights);
+    let lights = if happened(report, IntroEvent::FlashingLightsBegin) {
+        Some(FightLights::Begin)
+    } else {
+        None
+    };
+    failures.check("fight lights", output.fight_lights.map(Some), lights);
     let tiles = report.events.iter().find_map(|event| {
         if let IntroEvent::TextUpdates(tiles) = event {
-            Some(*tiles == TextTiles::Resumed)
+            Some(*tiles)
         } else {
             None
         }
@@ -825,18 +854,20 @@ fn selections(report: &IntroReport) -> Vec<ScenePicture> {
 
 fn check_absent(failures: &mut Failures, absent: &[OutputField], report: &IntroReport) {
     for field in absent {
-        let (name, there) = match field {
-            OutputField::Discovery => ("discovery", !discovery_requests(report).is_empty()),
-            OutputField::SceneSelected => ("scene selected", !selections(report).is_empty()),
-            OutputField::Picture => (
-                "picture",
-                report
-                    .events
-                    .iter()
-                    .any(|event| matches!(event, IntroEvent::Layout(_))),
-            ),
+        let name = match field {
+            OutputField::Discovery => "discovery",
+            OutputField::SceneSelected => "scene selected",
+            OutputField::Picture => "picture",
         };
-        failures.check(&format!("{name} absent"), Some(false), there);
+        let reported = report.events.iter().find(|event| {
+            matches!(
+                (field, event),
+                (OutputField::Discovery, IntroEvent::Discovery(_))
+                    | (OutputField::SceneSelected, IntroEvent::PictureSelected(_))
+                    | (OutputField::Picture, IntroEvent::Layout(_))
+            )
+        });
+        failures.check(&format!("{name} absent"), Some(None), reported);
     }
 }
 
@@ -872,25 +903,24 @@ fn rules(vector: &Vector) -> Rules {
 }
 
 fn frame_inputs(inputs: Option<&Inputs>) -> FrameInputs {
-    let given = |read: fn(&Inputs) -> Option<bool>| inputs.and_then(read).unwrap_or(false);
     FrameInputs {
-        pressed: given(|inputs| inputs.press).into(),
+        pressed: inputs
+            .and_then(|inputs| inputs.press)
+            .unwrap_or(AdvancePress::None),
         music: MusicReply {
-            waiting: sound::MusicWaiting::from(given(|inputs| inputs.track_waits)),
+            waiting: inputs
+                .and_then(|inputs| inputs.track_waits)
+                .unwrap_or(MusicWaiting::Ready),
             set: None,
             track: MusicHeard::Silence,
         },
         encounters: EncounterReplies {
-            fight: if given(|inputs| inputs.return_to_text) {
-                FightReply::ReadyToReturn
-            } else {
-                FightReply::Fighting
-            },
-            discovery: if given(|inputs| inputs.discovery_ready) {
-                DiscoveryReply::ReadyForPageThree
-            } else {
-                DiscoveryReply::Playing
-            },
+            fight: inputs
+                .and_then(|inputs| inputs.fight)
+                .unwrap_or(FightReply::Fighting),
+            discovery: inputs
+                .and_then(|inputs| inputs.discovery)
+                .unwrap_or(DiscoveryReply::Playing),
         },
     }
 }

@@ -72,8 +72,16 @@ fn sample(held: u16, pressed: u16) -> Option<PadSample> {
     }
     let mut sample = PadSample::neutral();
     for (bit, action) in bindings {
-        sample.held[action] = held & bit != 0;
-        sample.pressed[action] = pressed & bit != 0;
+        if held & bit != 0 {
+            sample.held.insert(action);
+        } else {
+            sample.held.remove(action);
+        }
+        if pressed & bit != 0 {
+            sample.pressed.insert(action);
+        } else {
+            sample.pressed.remove(action);
+        }
     }
     Some(sample)
 }

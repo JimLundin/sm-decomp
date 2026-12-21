@@ -1,0 +1,259 @@
+use super::{Capture, Pad, Streams, step_request, stream_request};
+use crate::record::lsnes::{RawError, blank, decode, decode_selected, read};
+use crate::record::{
+    ApuAccess, ApuAccessKind, Beam, CpuMode, Cut, Nmi, NmiKind, PadPoll, ScanHeight,
+};
+use std::io::{ErrorKind, Write as _};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+
+pub(crate) struct Sandbox(PathBuf);
+
+impl Sandbox {
+    pub(crate) fn new() -> Self {
+        let tmp = std::env::temp_dir();
+        let process = std::process::id();
+        for attempt in 0.. {
+            let directory = tmp.join(format!("oracle-protocol-{process}-{attempt}"));
+            match std::fs::create_dir(&directory) {
+                Ok(()) => return Self(directory),
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => (),
+                Err(error) => panic!("create protocol test directory: {error}"),
+            }
+        }
+        unreachable!()
+    }
+
+    pub(crate) fn path(&self) -> &Path {
+        &self.0
+    }
+
+    pub(crate) fn run_lua(
+        &self,
+        (lua_script, scenario): (&str, &str),
+        requests: &[String],
+        configure: impl FnOnce(&mut Command),
+    ) -> Output {
+        let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let mut command = Command::new("lua");
+        command
+            .arg(crate_dir.join("src/lsnes/protocol_tests.lua"))
+            .arg(crate_dir.join(lua_script))
+            .arg(scenario)
+            .env_clear()
+            .env("OH_TEST_DIR", &self.0)
+            .env("OH_RECORD", self.0.join("raw"))
+            .env("OH_LOG", self.0.join("errors"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        configure(&mut command);
+        let mut process = command.spawn().expect("Lua 5.2 or later");
+        let mut input = process.stdin.take().expect("stdin is piped");
+        for request in requests {
+            writeln!(input, "{request}").unwrap();
+        }
+        drop(input);
+        process.wait_with_output().unwrap()
+    }
+
+    fn server(
+        &self,
+        scenario: &str,
+        requests: &[String],
+        configure: impl FnOnce(&mut Command),
+    ) -> String {
+        let output = self.run_lua(
+            ("../../tools/oracle/lsnes_server.lua", scenario),
+            requests,
+            configure,
+        );
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8(output.stdout).unwrap()
+    }
+
+    fn record(&self, name: &str) -> Vec<u8> {
+        std::fs::read(self.0.join(format!("{name}.record"))).unwrap()
+    }
+}
+
+impl Drop for Sandbox {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+#[ignore = "requires Lua 5.2 or later"]
+fn lua_capture_and_stream_choices_match_the_rust_reader() {
+    for capture in [Capture::Registers, Capture::Full] {
+        for streams in [None, Some(Streams::Ppu), Some(Streams::PpuAndApuLog)] {
+            check_lua_capture(capture, streams);
+        }
+    }
+}
+
+fn check_lua_capture(capture: Capture, streams: Option<Streams>) {
+    let sandbox = Sandbox::new();
+    let requests: Vec<_> = streams
+        .map(|choice| stream_request(choice).to_owned())
+        .into_iter()
+        .chain([step_request(capture, Pad(0x8000), None), "Q".into()])
+        .collect();
+    let answer = sandbox.server("capture", &requests, |_| {});
+    let bytes = sandbox.record("first");
+    assert_eq!(answer, format!("R {}\n", bytes.len()));
+    let mut record = blank();
+    decode_selected(&bytes, &mut record, capture, streams).unwrap();
+    assert_eq!(record.cut, Cut::VblankWithoutNmi);
+    assert_eq!(record.video_frame, 1);
+    assert_eq!(record.pad, Pad(0x8000));
+    assert_eq!(record.cpu.mode, CpuMode::Emulation);
+    assert_eq!(record.cpu.a, 0x1234);
+    assert_eq!(record.scan, ScanHeight::Standard);
+    assert_eq!(record.wait_entry, None);
+    match capture {
+        Capture::Registers => {
+            assert_eq!(record.wram[0], 0);
+            assert!(matches!(read(&bytes), Err(RawError::ShortOfMemories(_))));
+        }
+        Capture::Full => {
+            let full = read(&bytes).unwrap();
+            assert_eq!(full.wram[0], 1);
+            assert_eq!(full.vram[0], 0x0202);
+            assert_eq!(full.cgram[0], 0x0303);
+            assert_eq!(full.oam[0], 4);
+            assert_eq!(full.sram[0], 5);
+            assert!(matches!(
+                read(&bytes[..43]),
+                Err(RawError::ShortOfMemories(43))
+            ));
+        }
+    }
+    if streams.is_some() {
+        assert_eq!(record.ppu.inidisp, 11);
+        assert_eq!(record.ppu.bgmode, 3);
+        assert_eq!(record.ppu.setini, 0x40);
+        assert_eq!(record.ppu.dma[7][10], 0x9A);
+    } else {
+        assert_eq!(record.ppu, Default::default());
+    }
+    if streams == Some(Streams::PpuAndApuLog) {
+        assert_eq!(
+            record.apu_log,
+            [
+                ApuAccess {
+                    kind: ApuAccessKind::CpuWrite,
+                    port: 1,
+                    value: 0x33
+                },
+                ApuAccess {
+                    kind: ApuAccessKind::CpuRead,
+                    port: 3,
+                    value: 0x56
+                },
+            ]
+        );
+    } else {
+        assert!(record.apu_log.is_empty());
+    }
+}
+
+#[test]
+#[ignore = "requires Lua 5.2 or later"]
+fn lua_boundary_reports_an_unfinished_nmi_when_no_pad_was_previewed() {
+    let sandbox = Sandbox::new();
+    sandbox.server(
+        "running",
+        &[step_request(Capture::Registers, Pad(0), None), "Q".into()],
+        |_| {},
+    );
+    let mut record = blank();
+    decode(&sandbox.record("first"), &mut record).unwrap();
+    assert_eq!(
+        record.cut,
+        Cut::NmiStillRunning {
+            interrupted_pc: 0x80_8343
+        }
+    );
+    assert_eq!(record.joypad_reads, 1);
+}
+
+#[test]
+#[ignore = "requires Lua 5.2 or later"]
+fn lua_resumed_nmi_delivers_at_the_return_and_keeps_the_announced_pad() {
+    let sandbox = Sandbox::new();
+    let reply = sandbox.server(
+        "resumed",
+        &[
+            "W 123 5678".into(),
+            "V next.lss".into(),
+            step_request(Capture::Registers, Pad(0x8000), Some(Pad(0x4000))),
+            step_request(Capture::Full, Pad(0x4000), None),
+            "Q".into(),
+        ],
+        |command| {
+            command.env("OH_START", sandbox.0.join("start.lss"));
+        },
+    );
+    assert_eq!(reply.lines().count(), 2);
+    let mut first = blank();
+    decode(&sandbox.record("first"), &mut first).unwrap();
+    assert_eq!(
+        first.cut,
+        Cut::NmiReturn(Nmi {
+            kind: NmiKind::Requested,
+            interrupted_pc: 0x80_8343,
+            pad_poll: PadPoll::Read,
+        })
+    );
+    assert_eq!(first.video_frame, 10);
+    assert_eq!(first.pad, Pad(0x8000));
+    assert_eq!(first.joypad_reads, 2);
+    assert_eq!(first.wait_entry, Some(Beam { v: 224, h: 1330 }));
+    assert_eq!(
+        (first.cpu.mode, first.cpu.pc, first.cpu.s, first.cpu.x),
+        (CpuMode::Native, 0x8343, 0x1FF4, 0x00CD)
+    );
+    let second = read(&sandbox.record("second")).unwrap();
+    assert_eq!(second.video_frame, 11);
+    assert_eq!(second.pad, Pad(0x4000));
+    assert_eq!(second.joypad_reads, 0);
+    assert_eq!(second.nmi().unwrap().pad_poll, PadPoll::Skipped);
+    assert_eq!(second.wait_entry, None);
+}
+
+#[test]
+#[ignore = "requires Lua 5.2 or later"]
+fn lua_rejects_retired_and_unknown_requests_and_late_apu_registration() {
+    for (request, expected) in [
+        ("S 0000 1", "bad request"),
+        ("S 0000 other", "bad request"),
+        ("S 0000 fullffff", "bad request"),
+        ("S 10000 full", "bad request"),
+        ("S 0000 registers 10000", "bad request"),
+        ("T 0 1", "bad streams request"),
+        ("T apu", "bad streams request"),
+        ("T", "bad request"),
+        ("W 0000 null", "bad write"),
+    ] {
+        let sandbox = Sandbox::new();
+        let answer = sandbox.server("refuse", &[request.into(), "S 0000 full".into()], |_| {});
+        assert!(answer.contains(expected), "{answer}");
+        assert!(!answer.starts_with("R "));
+    }
+    let sandbox = Sandbox::new();
+    let answer = sandbox.server(
+        "late-stream",
+        &[
+            step_request(Capture::Registers, Pad(0), None),
+            stream_request(Streams::PpuAndApuLog).into(),
+        ],
+        |_| {},
+    );
+    assert!(answer.contains("APU log asked for after the first step"));
+}

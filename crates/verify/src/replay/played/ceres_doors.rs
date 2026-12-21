@@ -32,14 +32,20 @@ pub(crate) fn seed(
         .collect()
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Roster {
+    CeresDoors,
+    HeldBoxes,
+}
+
 pub(crate) fn seed_with_roster(
     seed: &[u8],
     native_boxes: &[Hitbox],
     return_fetch: Option<&super::seed::ReturnFetch>,
     content: &game::production::RoomAdmission,
-) -> Result<(Vec<actors::door::CeresDoor>, bool), Outcome> {
+) -> Result<(Vec<actors::door::CeresDoor>, Roster), Outcome> {
     let rules = &content.rules().ceres;
-    let program = &content.door_program;
+    let program = &content.content().door_program;
     let slots = ceres::doors(seed)?;
     let roster = movement::roster_slots(seed)?;
     let refuse = |dependency: &str| Outcome::Unsupported {
@@ -49,7 +55,8 @@ pub(crate) fn seed_with_roster(
     let owns_roster = slots.iter().any(|slot| roster.contains(&slot.index()));
     let first_door = slots.iter().map(|slot| slot.index()).min();
     if owns_roster {
-        if (return_fetch.is_none() && super::passage::passing(seed)?)
+        if (return_fetch.is_none()
+            && super::passage::observed(seed)? == super::passage::Observed::Passing)
             || roster
                 .iter()
                 .any(|&index| !slots.iter().any(|slot| slot.index() == index))
@@ -79,7 +86,12 @@ pub(crate) fn seed_with_roster(
             "played seed Ceres door boxes differ from the roster",
         ));
     }
-    Ok((doors, owns_roster))
+    let roster = if owns_roster {
+        Roster::CeresDoors
+    } else {
+        Roster::HeldBoxes
+    };
+    Ok((doors, roster))
 }
 
 pub(crate) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {

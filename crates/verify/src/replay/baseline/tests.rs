@@ -62,7 +62,7 @@ responsibilities = ["blocks"]
 content = "player-rom-import"
 inputs = "unavailable"
 expectations = { provider = "pinned-record-cache", fields = [], outputs = [] }
-checkpoints = false
+checkpoints = "omitted"
 limits = ["invented scope A"]
 "#;
     let text_b = text_a.replace("invented scope A", "invented scope B");

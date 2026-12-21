@@ -16,10 +16,11 @@ pub struct State {
     pub preparation: Begun,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
 pub enum Readiness {
     NotYet,
-    StandardBackground { accepted: u16 },
+    StandardBackground,
     StandardObjectsFinished,
     BeamGraphics,
     RoomEffects,
@@ -53,9 +54,13 @@ impl State {
         }
     }
 
+    pub(super) const fn room_preparation(&self) -> types::RoomPreparation {
+        self.arrival.room_preparation()
+    }
+
     #[must_use]
-    pub fn preparing(&self) -> bool {
-        self.arrival.stage == ArrivalStage::Preparing
+    pub const fn preparing(&self) -> bool {
+        matches!(self.room_preparation(), types::RoomPreparation::Preparing)
     }
 
     pub(super) fn prepare_frame(
@@ -66,7 +71,7 @@ impl State {
     ) -> frame::State {
         let random = if passing.timing.work_begun.began() && self.preparation == Begun::Not {
             self.preparation = Begun::UnderWay;
-            frame::draw(passing.admitted.random.unwrap_or(frame.random))
+            frame::draw(frame.random)
         } else {
             frame.random
         };
@@ -224,31 +229,31 @@ impl super::State {
         content: &Content,
     ) -> Result<(), Fault> {
         match readiness {
-            Readiness::StandardBackground { accepted } => {
+            Readiness::StandardBackground => {
                 let graphics = content
                     .graphics
-                    .as_deref()
+                    .as_ref()
                     .map(|graphics| &graphics.standard)
                     .ok_or(Fault::ArrivalGraphics)?;
                 room_video
-                    .standard_graphics_with_display(graphics, (accepted, display))
+                    .standard_graphics_with_display(graphics, display)
                     .ok_or(Fault::ArrivalGraphics)?;
                 display.stage(|| reset_arrival_sprites(room_video));
             }
             Readiness::StandardObjectsFinished => {
                 let graphics = content
                     .graphics
-                    .as_deref()
+                    .as_ref()
                     .map(|graphics| &graphics.standard)
                     .ok_or(Fault::ArrivalGraphics)?;
                 room_video
-                    .finish_standard_objects_with_display((&graphics.sprites, &[]), display)
+                    .finish_standard_objects_with_display(&graphics.sprites, display)
                     .ok_or(Fault::ArrivalGraphics)?;
             }
             Readiness::BeamGraphics if timing.work_done.is_ready() => {
                 let beam = content
                     .graphics
-                    .as_deref()
+                    .as_ref()
                     .map(|graphics| &graphics.beam)
                     .ok_or(Fault::ArrivalGraphics)?;
                 room_video
@@ -258,9 +263,8 @@ impl super::State {
             }
             Readiness::RoomEffects => {
                 room_video
-                    .prepare_enemy_tiles()
+                    .prepare_enemy_tiles(content.rooms.world.enemy_sheets())
                     .ok_or(Fault::ArrivalGraphics)?;
-                room_video.initialize_effects();
             }
             Readiness::EnemyGraphics if timing.work_done.is_ready() => {
                 room_video
@@ -290,7 +294,7 @@ impl super::State {
         }
         let overlay = &content
             .graphics
-            .as_deref()
+            .as_ref()
             .ok_or(Fault::ArrivalGraphics)?
             .shaft
             .overlay;
@@ -308,10 +312,13 @@ fn reset_arrival_sprites(room_video: &mut RoomVideo) {
 }
 
 fn news(readiness: Readiness) -> types::Set<LoadingNews> {
-    let mut news = types::Set::default();
-    news[LoadingNews::MusicPauseBegins] = readiness == Readiness::FinalMusicWait;
-    news[LoadingNews::StartReady] = readiness == Readiness::Ready;
-    news
+    types::Set::from_fn(|event| {
+        matches!(
+            (readiness, event),
+            (Readiness::FinalMusicWait, LoadingNews::MusicPauseBegins)
+                | (Readiness::Ready, LoadingNews::StartReady)
+        )
+    })
 }
 
 #[must_use]

@@ -1,13 +1,17 @@
 use super::{ExpectedCut, Outcome, data_failure, digits, word};
-use crate::replay::compare::Observation;
+use crate::replay::compare::{Observation, encode};
+use crate::replay::light::ObservedLight;
+#[cfg(test)]
+use crate::replay::sprites::{CGRAM_OBJECT_FIRST, read_tile};
+use crate::replay::sprites::{SpritePicture, oam_bytes};
 use game::production::{
     Production,
     blackout::{Output, Request, RoomWork},
 };
 use game::state::video::Oam;
 use oracle_record::{Cut, FrameRecord, NmiKind};
-use render::light::ScreenLight;
 use scenes::blackout::{BlackoutPhase, ShaftStage, TimerActivity, WorkPass};
+use scenes::zebes::content::SubtitleChoice;
 
 fn field(name: &str, bytes: Vec<u8>) -> Observation {
     Observation {
@@ -18,22 +22,73 @@ fn field(name: &str, bytes: Vec<u8>) -> Observation {
 fn words(values: impl IntoIterator<Item = u16>) -> Vec<u8> {
     values.into_iter().flat_map(u16::to_le_bytes).collect()
 }
-fn light(value: ScreenLight) -> u16 {
-    match value {
-        ScreenLight::Blank(_) => 128,
-        ScreenLight::Lit(l) => u16::from(l.get()),
+#[derive(Clone, Copy, serde::Serialize)]
+enum SceneStage {
+    Shaft,
+    Hold,
+    Fade,
+    AwaitBlank,
+    Saving,
+    Explosion,
+    Dispatched,
+}
+
+impl SceneStage {
+    const fn setup_prepared(self) -> bool {
+        matches!(self, Self::Saving | Self::Explosion | Self::Dispatched)
+    }
+
+    const fn setup_published(self) -> bool {
+        matches!(self, Self::Explosion | Self::Dispatched)
     }
 }
 
-fn phase_and_wait(phase: BlackoutPhase) -> (u16, u16) {
+fn phase_and_wait(phase: BlackoutPhase) -> (SceneStage, u16) {
     match phase {
-        BlackoutPhase::Shaft => (0, 0),
-        BlackoutPhase::Hold(left) => (1, u16::from(left.get())),
-        BlackoutPhase::Fade => (2, 0),
-        BlackoutPhase::AwaitBlank => (3, 0),
-        BlackoutPhase::Saving(_) => (4, 0),
-        BlackoutPhase::Explosion(_) => (5, 0),
-        BlackoutPhase::Dispatched(_) => (6, 0),
+        BlackoutPhase::Shaft => (SceneStage::Shaft, 0),
+        BlackoutPhase::Hold(left) => (SceneStage::Hold, u16::from(left.get())),
+        BlackoutPhase::Fade => (SceneStage::Fade, 0),
+        BlackoutPhase::AwaitBlank => (SceneStage::AwaitBlank, 0),
+        BlackoutPhase::Saving(_) => (SceneStage::Saving, 0),
+        BlackoutPhase::Explosion(_) => (SceneStage::Explosion, 0),
+        BlackoutPhase::Dispatched(_) => (SceneStage::Dispatched, 0),
+    }
+}
+
+#[derive(Clone, Copy, serde::Serialize)]
+enum PassStage {
+    Finished,
+    Prepared,
+}
+
+#[derive(serde::Serialize)]
+struct SceneReading {
+    phase: SceneStage,
+    wait: u16,
+    prepared_light: ObservedLight,
+    published_light: ObservedLight,
+    display_light: ObservedLight,
+    finished_frames: u16,
+    pass: PassStage,
+    shaft: ShaftStage,
+    timer: TimerActivity,
+}
+
+impl PassStage {
+    fn recorded(cut: Cut) -> Self {
+        match cut {
+            Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Overrun => Self::Prepared,
+            Cut::NmiReturn(_) | Cut::VblankWithoutNmi | Cut::NmiStillRunning { .. } => {
+                Self::Finished
+            }
+        }
+    }
+
+    const fn carried(pass: &WorkPass) -> Self {
+        match pass {
+            WorkPass::Finished => Self::Finished,
+            WorkPass::Prepared(_) => Self::Prepared,
+        }
     }
 }
 
@@ -66,54 +121,74 @@ pub(crate) fn live_scene(
     video: &game::state::video::Video,
     (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
 ) -> Result<(), Outcome> {
-    let lamp = |raw| {
-        if raw & 128 != 0 {
-            128
-        } else {
-            u16::from(raw & 15)
-        }
-    };
     let display_mirror = super::byte(&r.wram, 0x51)?;
-    let prepared_light = lamp(display_mirror);
+    let prepared_light = ObservedLight::recorded(display_mirror);
     let phase = match word(&r.wram, 0x998)? {
-        8 => 0,
-        32 => 1,
-        33 if prepared_light < 128 => 2,
-        33 => 3,
+        8 => SceneStage::Shaft,
+        32 => SceneStage::Hold,
+        33 if matches!(prepared_light, ObservedLight::Lit(_)) => SceneStage::Fade,
+        33 => SceneStage::AwaitBlank,
         _ => return Err(data_failure(Some(r.index), "live blackout phase")),
     };
     let (carried_phase, wait) = phase_and_wait(scene.phase);
-    let display = |registers: &game::state::video::Registers| {
-        u16::from(registers.brightness.0) | if registers.is_forced_blank() { 128 } else { 0 }
-    };
     for (name, observed, carried) in [
-        ("phase", phase, carried_phase),
-        ("wait", word(&r.wram, 0xaa0)?, wait),
-        ("prepared-light", prepared_light, light(scene.light)),
+        (
+            "phase",
+            encode("blackout.phase", &phase)?,
+            encode("blackout.phase", &carried_phase)?,
+        ),
+        ("wait", words([word(&r.wram, 0xaa0)?]), words([wait])),
+        (
+            "prepared-light",
+            encode("blackout.prepared-light", &prepared_light)?,
+            encode(
+                "blackout.prepared-light",
+                &ObservedLight::carried(scene.light),
+            )?,
+        ),
         (
             "published-light",
-            lamp(r.ppu.inidisp),
-            light(scene.published.light),
+            encode(
+                "blackout.published-light",
+                &ObservedLight::recorded(r.ppu.inidisp),
+            )?,
+            encode(
+                "blackout.published-light",
+                &ObservedLight::carried(scene.published.light),
+            )?,
         ),
-        ("finished", word(&r.wram, 0x5b6)?, clock.finished_frames),
+        (
+            "finished",
+            words([word(&r.wram, 0x5b6)?]),
+            words([clock.finished_frames]),
+        ),
         (
             "prepared-pass",
-            u16::from(matches!(r.cut, Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Overrun)),
-            u16::from(matches!(scene.pass, WorkPass::Prepared(_))),
+            encode("blackout.prepared-pass", &PassStage::recorded(r.cut))?,
+            encode("blackout.prepared-pass", &PassStage::carried(&scene.pass))?,
         ),
         (
             "video-prepared-light",
-            u16::from(display_mirror & 0x8f),
-            display(&video.batch.registers),
+            encode("blackout.video-prepared-light", &prepared_light)?,
+            encode(
+                "blackout.video-prepared-light",
+                &ObservedLight::committed(&video.batch.registers),
+            )?,
         ),
         (
             "video-published-light",
-            u16::from(r.ppu.inidisp & 0x8f),
-            display(&video.committed),
+            encode(
+                "blackout.video-published-light",
+                &ObservedLight::recorded(r.ppu.inidisp),
+            )?,
+            encode(
+                "blackout.video-published-light",
+                &ObservedLight::committed(&video.committed),
+            )?,
         ),
     ] {
-        expected.push(field(name, words([observed])));
-        actual.push(field(name, words([carried])));
+        expected.push(field(name, observed));
+        actual.push(field(name, carried));
     }
     expected.push(field("frozen-clock", digits(&r.wram)?.to_le_bytes().into()));
     actual.push(field(
@@ -122,97 +197,105 @@ pub(crate) fn live_scene(
     ));
     Ok(())
 }
-pub(crate) fn oam_bytes(o: &Oam) -> Vec<u8> {
-    o.low
-        .iter()
-        .flat_map(|e| [e.x, e.y, e.tile, e.attributes])
-        .chain(o.high.iter().copied())
-        .collect()
+pub(super) const TIMER_END: usize = 17;
+pub(super) const BODY_END: usize = 24;
+const HUD_GRID: core::ops::Range<usize> = 0x5820..0x5880;
+const PLATFORM_ROW: core::ops::Range<usize> = 0x060e..0x0612;
+const BEACON_FIRST: usize = data::assets::actors::BeaconColours::FIRST;
+const BEACON_COLOURS: core::ops::Range<usize> = BEACON_FIRST..BEACON_FIRST + 6;
+#[derive(serde::Serialize)]
+enum Composition {
+    Gameplay,
+    FirstBackground,
+    SecondBackground,
+    ThirdBackground,
+    Objects,
+    MaskedObjects,
+    BlendedObjectsOrBackdrop,
+    Clipped,
 }
-fn ids(low: &[u8]) -> Vec<u8> {
-    low.as_chunks::<4>()
-        .0
-        .iter()
-        .take(17)
-        .flat_map(|e| [e[2], e[3]])
-        .collect()
-}
-fn timer_oam(raw: &[u8]) -> Result<Vec<u8>, Outcome> {
-    let bad = || data_failure(None, "timer OAM projection");
-    let mut bytes = raw.get(..68).ok_or_else(bad)?.to_vec();
-    bytes.extend_from_slice(raw.get(512..516).ok_or_else(bad)?);
-    bytes.push(raw.get(516).ok_or_else(bad)? & 3);
-    Ok(bytes)
-}
-const COLOUR_BYTES: usize = 2;
-const VRAM_BYTES: usize = game::state::video::VRAM_WORDS * COLOUR_BYTES;
-const CGRAM_BYTES: usize = render::PALETTE_SLOTS * COLOUR_BYTES;
-const OAM_BYTES: usize = game::state::video::OAM_SPRITES * 4 + game::state::video::OAM_HIGH_BYTES;
-const LATE_WORDS_BYTES: usize = 4;
-const DISPATCH_COLOURS: usize = VRAM_BYTES + CGRAM_BYTES + OAM_BYTES + LATE_WORDS_BYTES;
-const SPRITE_SETS_AT: usize = 8 * render::ROW_COLOURS * COLOUR_BYTES;
-const SET_BYTES: usize = render::ROW_COLOURS * COLOUR_BYTES;
-const SPRITE_SETS: usize = 8;
 
-pub(crate) fn sprite_firsts_unseen(fields: &mut [Observation]) {
-    let sprite_firsts = || {
-        [VRAM_BYTES, DISPATCH_COLOURS]
-            .into_iter()
-            .flat_map(|colours| {
-                (colours.saturating_add(SPRITE_SETS_AT)..)
-                    .step_by(SET_BYTES)
-                    .take(SPRITE_SETS)
-            })
+fn sprite_view(registers: &game::state::video::Registers) -> Vec<Composition> {
+    use game::state::video::Layer;
+    const GAMEPLAY_MODE: u8 = 1;
+    const MODE: u8 = 0x07;
+    const OBJECT_OR_BACKDROP_MATH: u8 = 0x30;
+    let object_window = registers.windows.select[2].0 & 0x0a != 0;
+    let colour_window = registers.windows.select[2].0 & 0xa0 != 0;
+    let clips = match registers.colour_math.select.0 >> 6 {
+        0 => false,
+        2 => colour_window,
+        _ => true,
     };
-    for observed in fields
-        .iter_mut()
-        .filter(|observed| observed.field == super::MEMORY)
-    {
-        for first in sprite_firsts() {
-            clear_colour(&mut observed.bytes, first);
-        }
-    }
-}
-
-fn clear_colour(bytes: &mut [u8], first: usize) {
-    if let Some(colour) = bytes.get_mut(first..first.saturating_add(COLOUR_BYTES)) {
-        colour.fill(0);
-    }
-}
-
-fn memory(vram: &[u16], cgram: impl IntoIterator<Item = u16>, oam: &[u8]) -> Vec<u8> {
-    let mut data = words(vram.iter().copied().chain(cgram));
-    data.extend_from_slice(oam);
-    data
-}
-
-const fn register_bytes(r: &game::state::video::Registers) -> [u8; 7] {
+    let active = registers.main_screen;
     [
-        r.mode.0,
-        r.main_screen.bits.to_le_bytes()[0],
-        r.sub_screen.bits.to_le_bytes()[0],
-        r.main_window_mask.bits.to_le_bytes()[0],
-        r.sub_window_mask.bits.to_le_bytes()[0],
-        r.colour_math.select.0,
-        r.colour_math.layers.0,
+        (registers.mode.0 & MODE == GAMEPLAY_MODE).then_some(Composition::Gameplay),
+        active
+            .contains(Layer::Bg1)
+            .then_some(Composition::FirstBackground),
+        active
+            .contains(Layer::Bg2)
+            .then_some(Composition::SecondBackground),
+        active
+            .contains(Layer::Bg3)
+            .then_some(Composition::ThirdBackground),
+        active
+            .contains(Layer::Objects)
+            .then_some(Composition::Objects),
+        (object_window && registers.main_window_mask.contains(Layer::Objects))
+            .then_some(Composition::MaskedObjects),
+        (registers.colour_math.layers.0 & OBJECT_OR_BACKDROP_MATH != 0)
+            .then_some(Composition::BlendedObjectsOrBackdrop),
+        clips.then_some(Composition::Clipped),
     ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
-fn recorded_setup(phase: u16, r: &FrameRecord) -> Result<Vec<u8>, Outcome> {
-    let mut bytes = if phase >= 4 {
-        [0x55, 0x69, 0x6b, 0x6d, 0x6e, 0x70, 0x71]
-            .into_iter()
-            .map(|at| super::byte(&r.wram, at))
-            .collect::<Result<Vec<_>, _>>()?
-    } else {
-        Vec::new()
+fn recorded_view(record: &FrameRecord) -> Result<Vec<Composition>, Outcome> {
+    use game::state::video::{BgMode, ColourMathLayers, ColourMathSelect, Layers, Registers};
+    let ram = &record.wram;
+    let layers = |at| {
+        Ok(Layers {
+            bits: u32::from(super::byte(ram, at)?),
+            ..Layers::default()
+        })
     };
-    if phase >= 5 {
-        bytes.push(r.ppu.bgmode);
-        bytes.extend(r.ppu.screens);
-        bytes.extend([r.ppu.cgwsel, r.ppu.cgadsub]);
-    }
-    Ok(bytes)
+    Ok(sprite_view(&Registers {
+        mode: BgMode(super::byte(ram, 0x55)?),
+        main_screen: layers(0x69)?,
+        main_window_mask: layers(0x6d)?,
+        colour_math: game::state::video::ColourMath {
+            select: ColourMathSelect(super::byte(ram, 0x70)?),
+            layers: ColourMathLayers(super::byte(ram, 0x71)?),
+            ..Default::default()
+        },
+        windows: crate::ppu::registers(&record.ppu).windows,
+        ..Registers::default()
+    }))
+}
+
+fn pending_oam(record: &FrameRecord) -> Result<&[u8], Outcome> {
+    crate::source::OAM
+        .read(&record.wram)
+        .map_err(|_| data_failure(Some(record.index), "prepared shaft drawings"))
+}
+
+fn platform_tiles(vram: &[u16]) -> Result<Vec<u8>, Outcome> {
+    Ok(vram
+        .get(PLATFORM_ROW)
+        .ok_or_else(|| data_failure(None, "shaft platform tiles"))?
+        .iter()
+        .map(|word| word.to_le_bytes()[0])
+        .collect())
+}
+
+fn hud_grid(vram: &[u16]) -> Result<Vec<u8>, Outcome> {
+    let grid = vram
+        .get(HUD_GRID)
+        .ok_or_else(|| data_failure(None, "shaft HUD grid"))?;
+    Ok(words(grid.iter().copied()))
 }
 
 pub(crate) fn actual(
@@ -239,29 +322,20 @@ pub(crate) fn actual(
     let scene = &o.scene;
     let (phase, wait) = phase_and_wait(scene.phase);
     let regs = &video.committed;
-    let prepared = matches!(scene.pass, WorkPass::Prepared(_));
-    let mut shape = words([
-        phase,
-        wait,
-        light(scene.light),
-        light(scene.published.light),
-        if regs.is_forced_blank() {
-            128
-        } else {
-            u16::from(regs.brightness.0)
+    let shape = encode(
+        "blackout.scene",
+        &SceneReading {
+            phase,
+            wait,
+            prepared_light: ObservedLight::carried(scene.light),
+            published_light: ObservedLight::carried(scene.published.light),
+            display_light: ObservedLight::committed(regs),
+            finished_frames: clock.finished_frames,
+            pass: PassStage::carried(&scene.pass),
+            shaft: scene.shaft,
+            timer: scene.timer.activity,
         },
-        clock.finished_frames,
-        u16::from(prepared),
-        u16::from(scene.shaft == ShaftStage::Rotating),
-        u16::from(scene.timer.activity == TimerActivity::Active),
-    ]);
-    shape.extend(scene.timer.time.0.to_le_bytes());
-    if phase >= 4 {
-        shape.extend(register_bytes(&video.batch.registers));
-    }
-    if phase >= 5 {
-        shape.extend(register_bytes(regs));
-    }
+    )?;
     let play_time = o.run.profile.play_time;
     let room = words([
         u16::from(play_time.frames.get()),
@@ -272,45 +346,223 @@ pub(crate) fn actual(
         o.health.energy.whole.get(),
         capacity,
     ]);
-    let raw = oam_bytes(&video.memory.oam);
-    let mut drawing = timer_oam(&raw)?;
-    drawing.extend(words(scene.published.timer_sprites.iter().map(|p| p.0)));
-    if let WorkPass::Prepared(p) = &scene.pass {
-        drawing.extend(words(p.timer_sprites.iter().map(|p| p.0)));
-    }
+    let (oam, colours) = published_objects(video, out);
+    let live = SpritePicture::read(&oam_bytes(oam), regs.objects.0)?;
+    let vram = &video.memory.vram;
+    let drawing = live.drawing(0..TIMER_END, vram)?;
     let mut fields = Vec::from([
         field("scene", shape),
         field("room", room),
+        field("frozen-clock", scene.timer.time.0.to_le_bytes().into()),
         field("timer-drawing", drawing),
+        timer_colours(&live, vram, &colours)?,
         field(
             "battery",
             prod.battery()
                 .ok_or_else(|| data_failure(None, "blackout cartridge"))?
                 .into(),
         ),
-        field("requests", requests(out, capacity)?),
+        requests(out, capacity)?,
+        field(
+            "sprite-view",
+            view(phase, || Ok(sprite_view(&video.batch.registers)), regs)?,
+        ),
     ]);
     if entry == super::Entry::Suspended {
-        let mut bytes = memory(
-            &video.memory.vram,
-            video.memory.cgram.iter().map(|c| c.0),
-            &raw,
-        );
-        bytes.extend(words([
-            u16::try_from(video.batch.vram.len())
-                .map_err(|_| data_failure(None, "regular room transfer count"))?,
-            u16::from(state.platform.is_some()),
-        ]));
-        if let Some(dispatch) = &out.dispatch {
-            bytes.extend(memory(
-                &[],
-                dispatch.colours.0.iter().map(|c| c.bits()),
-                &oam_bytes(&dispatch.oam),
-            ));
-        }
-        fields.push(field("memory", bytes));
+        fields.extend(actual_picture((state, video), (&live, &colours), out)?);
     }
     Ok(fields)
+}
+
+fn published_objects<'a>(
+    video: &'a game::state::video::Video,
+    out: &'a Output,
+) -> (&'a Oam, [u16; render::PALETTE_SLOTS]) {
+    if let Some(dispatch) = &out.dispatch {
+        return (&dispatch.oam, dispatch.colours.0.map(render::Colour::bits));
+    }
+    (&video.memory.oam, video.memory.cgram.map(|colour| colour.0))
+}
+
+fn view(
+    phase: SceneStage,
+    prepared: impl FnOnce() -> Result<Vec<Composition>, Outcome>,
+    published: &game::state::video::Registers,
+) -> Result<Vec<u8>, Outcome> {
+    let pending = if phase.setup_prepared() {
+        Some(prepared()?)
+    } else {
+        None
+    };
+    let visible = if phase.setup_published() {
+        Some(sprite_view(published))
+    } else {
+        None
+    };
+    encode("blackout.sprite-view", &(pending, visible))
+}
+
+fn beacon(cgram: &[u16]) -> Result<Observation, Outcome> {
+    let colours = cgram
+        .get(BEACON_COLOURS)
+        .ok_or_else(|| data_failure(None, "shaft beacon"))?;
+    Ok(field(
+        "beacon",
+        words(colours.iter().map(|rgb| rgb & 0x7fff)),
+    ))
+}
+
+fn timer_colours(
+    live: &SpritePicture,
+    vram: &[u16],
+    cgram: &[u16],
+) -> Result<Observation, Outcome> {
+    Ok(field(
+        "timer-colours",
+        live.colours(0..TIMER_END, vram, cgram)?,
+    ))
+}
+
+fn backdrop(cgram: &[u16]) -> Result<Observation, Outcome> {
+    let rgb = cgram
+        .first()
+        .ok_or_else(|| data_failure(None, "shaft backdrop"))?;
+    Ok(field("backdrop", words([rgb & 0x7fff])))
+}
+
+#[derive(Clone, Copy, serde::Serialize)]
+enum PlatformUpdate {
+    Held,
+    Pending,
+}
+
+#[derive(serde::Serialize)]
+enum HudUpdate {
+    Pending,
+    Published,
+}
+
+struct ShaftPicture<'a> {
+    live: &'a SpritePicture,
+    prepared: Option<SpritePicture>,
+    vram: &'a [u16],
+    cgram: &'a [u16],
+}
+
+impl ShaftPicture<'_> {
+    fn fields(
+        &self,
+        platform: PlatformUpdate,
+        hud: &[HudUpdate],
+    ) -> Result<Vec<Observation>, Outcome> {
+        let objects = game::state::video::OAM_SPRITES;
+        let prepared = self
+            .prepared
+            .iter()
+            .flat_map(|picture| picture.placements(0..objects))
+            .collect();
+        Ok(Vec::from([
+            field(
+                "standing",
+                self.live.drawing(TIMER_END..BODY_END, self.vram)?,
+            ),
+            field("overlay", self.live.drawing(BODY_END..objects, self.vram)?),
+            field(
+                "room-sprite-colours",
+                self.live
+                    .colours(TIMER_END..objects, self.vram, self.cgram)?,
+            ),
+            field("platform-tiles", platform_tiles(self.vram)?),
+            Observation::encoded("blackout.platform-pending", &platform)?,
+            field("hud-grid", hud_grid(self.vram)?),
+            Observation::encoded("blackout.hud-transfer", hud)?,
+            beacon(self.cgram)?,
+            backdrop(self.cgram)?,
+            field("prepared-room-sprites", prepared),
+        ]))
+    }
+}
+
+fn actual_picture(
+    (state, video): (
+        &game::production::blackout::State,
+        &game::state::video::Video,
+    ),
+    (live, cgram): (&SpritePicture, &[u16]),
+    out: &Output,
+) -> Result<Vec<Observation>, Outcome> {
+    let prepared = if matches!(state.owners.scene.pass, WorkPass::Prepared(_)) {
+        Some(SpritePicture::read(
+            &oam_bytes(&video.batch.oam),
+            video.batch.registers.objects.0,
+        )?)
+    } else {
+        None
+    };
+    ShaftPicture {
+        live,
+        prepared,
+        vram: &video.memory.vram,
+        cgram,
+    }
+    .fields(
+        match state.platform {
+            Some(_) => PlatformUpdate::Pending,
+            None => PlatformUpdate::Held,
+        },
+        &hud_transfer(video, out),
+    )
+}
+
+fn hud_transfer(video: &game::state::video::Video, out: &Output) -> Vec<HudUpdate> {
+    use game::state::video::VramStep;
+    let is_hud = |transfer: &game::state::video::VramTransfer| {
+        usize::from(transfer.to.0) == HUD_GRID.start
+            && transfer.step == VramStep::Row
+            && transfer.words.len() == HUD_GRID.len()
+    };
+    let mut updates = Vec::new();
+    if video.batch.vram.iter().any(is_hud) {
+        updates.push(HudUpdate::Pending);
+    }
+    if out.regular_publication.iter().any(is_hud) {
+        updates.push(HudUpdate::Published);
+    }
+    updates
+}
+
+fn expected_picture(
+    prior: Option<&FrameRecord>,
+    record: &FrameRecord,
+    live: &SpritePicture,
+) -> Result<Vec<Observation>, Outcome> {
+    let prepared = if matches!(record.cut, Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Overrun) {
+        Some(SpritePicture::read(pending_oam(record)?, record.ppu.obsel)?)
+    } else {
+        None
+    };
+    let hud: &[HudUpdate] = if word(&record.wram, 0x330)? != 0 {
+        &[HudUpdate::Pending]
+    } else if let Some(before) = prior
+        && word(&before.wram, 0x330)? != 0
+    {
+        &[HudUpdate::Published]
+    } else {
+        &[]
+    };
+    ShaftPicture {
+        live,
+        prepared,
+        vram: &record.vram,
+        cgram: &record.cgram,
+    }
+    .fields(
+        match word(&record.wram, 0x334)? {
+            0 => PlatformUpdate::Held,
+            _ => PlatformUpdate::Pending,
+        },
+        hud,
+    )
 }
 
 fn stop_delay(request: &sound::MusicRequest) -> Result<u8, Outcome> {
@@ -320,40 +572,104 @@ fn stop_delay(request: &sound::MusicRequest) -> Result<u8, Outcome> {
     u8::try_from(delay).map_err(|_| data_failure(None, "blackout music delay"))
 }
 
-fn requests(out: &Output, capacity: u16) -> Result<Vec<u8>, Outcome> {
+#[derive(serde::Serialize)]
+enum ObservedRequest {
+    OrdinaryRoomPass,
+    LockedRoomPass,
+    StandAndLock,
+    DisableShaftInterrupts,
+    PrepareSpriteOnly,
+    CaptureEscapeSave,
+    MusicStop(u8),
+    SamusSilence,
+    BackgroundSilence,
+    ContactSilence,
+    FinishSaveWrite,
+    PrepareStationExplosion,
+    DispatchExplosion,
+}
+
+#[derive(serde::Serialize)]
+struct Dispatch {
+    finished_frames: u16,
+    energy: u16,
+    capacity: u16,
+    subtitles: SubtitleChoice,
+}
+
+fn requests(out: &Output, capacity: u16) -> Result<Observation, Outcome> {
+    use ObservedRequest as Observed;
+
     let mut req = Vec::new();
     for r in &out.requests {
-        match r {
-            Request::RoomPass(pass) => req.push(match pass.work {
-                RoomWork::Ordinary => 13,
-                RoomWork::Locked(_) => 2,
-            }),
-            Request::StandAndLock => req.push(1),
-            Request::DisableShaftInterrupts => req.push(3),
-            Request::PrepareSpriteOnly => req.push(4),
-            Request::CaptureEscapeSave(_) => req.push(5),
-            Request::Music(request) => req.extend([6, stop_delay(request)?]),
-            Request::Effect(offer) => req.push(match (offer.cue, offer.occasion) {
-                (sound::CueId::SamusSilence, sound::EffectOccasion::Usual) => 7,
-                (sound::CueId::BackgroundSilence, sound::EffectOccasion::Usual) => 8,
-                (sound::CueId::ContactSilence, sound::EffectOccasion::Blackout) => 9,
+        let observed = match r {
+            Request::RoomPass(pass) => match pass.work {
+                RoomWork::Ordinary => Observed::OrdinaryRoomPass,
+                RoomWork::Locked(_) => Observed::LockedRoomPass,
+            },
+            Request::StandAndLock => Observed::StandAndLock,
+            Request::DisableShaftInterrupts => Observed::DisableShaftInterrupts,
+            Request::PrepareSpriteOnly => Observed::PrepareSpriteOnly,
+            Request::CaptureEscapeSave(_) => Observed::CaptureEscapeSave,
+            Request::Music(request) => Observed::MusicStop(stop_delay(request)?),
+            Request::Effect(offer) => match (offer.cue, offer.occasion) {
+                (sound::CueId::SamusSilence, sound::EffectOccasion::Usual) => {
+                    Observed::SamusSilence
+                }
+                (sound::CueId::BackgroundSilence, sound::EffectOccasion::Usual) => {
+                    Observed::BackgroundSilence
+                }
+                (sound::CueId::ContactSilence, sound::EffectOccasion::Blackout) => {
+                    Observed::ContactSilence
+                }
                 _ => return Err(data_failure(None, "unexpected blackout effect")),
-            }),
-            Request::FinishSaveWrite => req.push(12),
-            Request::PrepareStationExplosion(_) => req.push(10),
-            Request::DispatchExplosion(_) => req.push(11),
-        }
+            },
+            Request::FinishSaveWrite => Observed::FinishSaveWrite,
+            Request::PrepareStationExplosion(_) => Observed::PrepareStationExplosion,
+            Request::DispatchExplosion(_) => Observed::DispatchExplosion,
+        };
+        req.push(observed);
     }
-    if let Some(dispatch) = &out.dispatch {
-        let run = &dispatch.run;
-        req.extend(words([
-            run.finished.0,
-            dispatch.health.energy.whole.get(),
-            capacity,
-            u16::from(run.subtitles == scenes::zebes::content::SubtitleChoice::WithJapanese),
-        ]));
-    }
-    Ok(req)
+    let dispatch = out.dispatch.as_ref().map(|dispatch| Dispatch {
+        finished_frames: dispatch.run.finished.0,
+        energy: dispatch.health.energy.whole.get(),
+        capacity,
+        subtitles: dispatch.run.subtitles,
+    });
+    Observation::unframed("blackout.requests", &(req, dispatch))
+}
+
+fn recorded_shape(
+    boundary: &FrameRecord,
+    phase: SceneStage,
+    pass: PassStage,
+) -> Result<Vec<u8>, Outcome> {
+    let ram = &boundary.wram;
+    let shaft = if word(ram, 0x93f)? & 0x8000 == 0 {
+        ShaftStage::Cleared
+    } else {
+        ShaftStage::Rotating
+    };
+    let activity = if word(ram, 0x943)? == 0 {
+        TimerActivity::Retired
+    } else {
+        TimerActivity::Active
+    };
+    let published_light = ObservedLight::recorded(boundary.ppu.inidisp);
+    encode(
+        "blackout.scene",
+        &SceneReading {
+            phase,
+            wait: word(ram, 0xaa0)?,
+            prepared_light: ObservedLight::recorded(super::byte(ram, 0x51)?),
+            published_light,
+            display_light: published_light,
+            finished_frames: word(ram, 0x5b6)?,
+            pass,
+            shaft,
+            timer: activity,
+        },
+    )
 }
 
 pub(crate) fn expected(
@@ -361,6 +677,8 @@ pub(crate) fn expected(
     current: &FrameRecord,
     entry: super::Entry,
 ) -> Result<ExpectedCut, Outcome> {
+    use ObservedRequest as Observed;
+
     let last = &prior.wram;
     let now = &current.wram;
     let previous_flow = word(last, 0x998)?;
@@ -372,30 +690,16 @@ pub(crate) fn expected(
     let boundary = if dispatched { prior } else { current };
     let ram = &boundary.wram;
     let phase = match (flow, station, dispatched) {
-        (8, _, _) => 0,
-        (32, _, _) => 1,
-        (33, _, _) if super::byte(now, 0x51)? & 128 == 0 => 2,
-        (33, _, _) => 3,
-        (34, false, _) => 4,
-        (34, true, false) => 5,
-        (34, true, true) => 6,
+        (8, _, _) => SceneStage::Shaft,
+        (32, _, _) => SceneStage::Hold,
+        (33, _, _) if super::byte(now, 0x51)? & 128 == 0 => SceneStage::Fade,
+        (33, _, _) => SceneStage::AwaitBlank,
+        (34, false, _) => SceneStage::Saving,
+        (34, true, false) => SceneStage::Explosion,
+        (34, true, true) => SceneStage::Dispatched,
         _ => return Err(data_failure(Some(current.index), "escape phase")),
     };
-    let prepared = matches!(current.cut,Cut::NmiReturn(nmi) if nmi.kind==NmiKind::Overrun);
-    let lamp = |l: u8| if l & 128 != 0 { 128 } else { u16::from(l & 15) };
-    let mut shape = words([
-        phase,
-        word(ram, 0xaa0)?,
-        lamp(super::byte(ram, 0x51)?),
-        lamp(boundary.ppu.inidisp),
-        lamp(boundary.ppu.inidisp),
-        word(ram, 0x5b6)?,
-        u16::from(prepared),
-        u16::from(word(ram, 0x93f)? & 0x8000 != 0),
-        u16::from(word(ram, 0x943)? != 0),
-    ]);
-    shape.extend(digits(ram)?.to_le_bytes());
-    shape.extend(recorded_setup(phase, boundary)?);
+    let shape = recorded_shape(boundary, phase, PassStage::recorded(current.cut))?;
     let room = words([
         word(ram, 0x9da)?,
         word(ram, 0x9dc)?,
@@ -405,76 +709,91 @@ pub(crate) fn expected(
         word(ram, 0x9c2)?,
         word(ram, 0x9c4)?,
     ]);
-    let mut drawing = timer_oam(&boundary.oam)?;
-    drawing.extend(ids(&boundary.oam));
-    if prepared {
-        drawing.extend(ids(crate::source::OAM_LOW_TABLE
-            .read(ram)
-            .map_err(|_| data_failure(None, "prepared timer entries"))?));
-    }
-    let req = if dispatched {
-        let mut r = Vec::from([11]);
-        r.extend(words([
-            word(last, 0x5b6)?,
-            word(last, 0x9c2)?,
-            word(last, 0x9c4)?,
-            u16::from(word(last, 0x9e2)? != 0),
-        ]));
-        r
+    let live = SpritePicture::read(&boundary.oam, boundary.ppu.obsel)?;
+    let drawing = live.drawing(0..TIMER_END, &boundary.vram)?;
+    let (req, dispatch) = if dispatched {
+        let subtitles = if word(last, 0x9e2)? == 0 {
+            SubtitleChoice::EnglishOnly
+        } else {
+            SubtitleChoice::WithJapanese
+        };
+        (
+            Vec::from([Observed::DispatchExplosion]),
+            Some(Dispatch {
+                finished_frames: word(last, 0x5b6)?,
+                energy: word(last, 0x9c2)?,
+                capacity: word(last, 0x9c4)?,
+                subtitles,
+            }),
+        )
     } else if station {
-        let mut r = Vec::from([12]);
-        r.extend(audio(last, now, current.index)?);
-        r
+        (explosion_requests(last, now, current.index)?, None)
     } else if flow == 34 && previous_flow == 33 {
-        Vec::from([3, 4, 5])
+        (
+            Vec::from([
+                Observed::DisableShaftInterrupts,
+                Observed::PrepareSpriteOnly,
+                Observed::CaptureEscapeSave,
+            ]),
+            None,
+        )
     } else if previous_flow == 8 && flow == 32 {
-        Vec::from([13, 1])
+        (
+            Vec::from([Observed::OrdinaryRoomPass, Observed::StandAndLock]),
+            None,
+        )
     } else if matches!(previous_flow, 32 | 33) {
-        Vec::from([2])
+        (Vec::from([Observed::LockedRoomPass]), None)
     } else {
-        Vec::new()
+        (Vec::new(), None)
     };
     let mut fields = Vec::from([
         field("scene", shape),
         field("room", room),
+        field("frozen-clock", digits(ram)?.to_le_bytes().into()),
         field("timer-drawing", drawing),
+        timer_colours(&live, &boundary.vram, &boundary.cgram)?,
         field("battery", boundary.sram.to_vec()),
-        field("requests", req),
+        Observation::unframed("blackout.requests", &(req, dispatch))?,
+        field(
+            "sprite-view",
+            view(
+                phase,
+                || recorded_view(boundary),
+                &crate::ppu::registers(&boundary.ppu),
+            )?,
+        ),
     ]);
     if entry == super::Entry::Suspended {
-        let mut bytes = memory(
-            &boundary.vram,
-            boundary.cgram.iter().copied(),
-            &boundary.oam,
-        );
-        bytes.extend(words([word(ram, 0x330)? / 7, word(ram, 0x334)? / 9]));
-        if dispatched {
-            bytes.extend(memory(&[], boundary.cgram.iter().copied(), &boundary.oam));
-        }
-        fields.push(field("memory", bytes));
+        let preceding_work = if dispatched { None } else { Some(prior) };
+        fields.extend(expected_picture(preceding_work, boundary, &live)?);
     }
     Ok(ExpectedCut {
-        semantics: fields.iter().take(2).cloned().collect(),
-        semantic_count: 2,
-        output_count: fields.len().saturating_sub(2),
+        semantics: fields.iter().take(3).cloned().collect(),
+        semantic_count: 3,
+        output_count: fields.len().saturating_sub(3),
         replies: 0,
         fields,
     })
 }
 
-fn audio(last: &[u8], now: &[u8], cut: u64) -> Result<Vec<u8>, Outcome> {
+fn explosion_requests(last: &[u8], now: &[u8], cut: u64) -> Result<Vec<ObservedRequest>, Outcome> {
+    use ObservedRequest as Observed;
+
     let requests = super::super::music_request::queued_since(last, now)?;
     let [[0, delay]] = requests.as_slice() else {
         return Err(data_failure(Some(cut), "station music queue"));
     };
     let mut r = Vec::from([
-        6,
-        u8::try_from(*delay).map_err(|_| data_failure(Some(cut), "station music delay"))?,
+        Observed::FinishSaveWrite,
+        Observed::MusicStop(
+            u8::try_from(*delay).map_err(|_| data_failure(Some(cut), "station music delay"))?,
+        ),
     ]);
     for (cursor, base, cue, intent) in [
-        (0x646, 0x656_usize, 2, 7),
-        (0x647, 0x666, 113, 8),
-        (0x648, 0x676, 1, 9),
+        (0x646, 0x656_usize, 2, Observed::SamusSilence),
+        (0x647, 0x666, 113, Observed::BackgroundSilence),
+        (0x648, 0x676, 1, Observed::ContactSilence),
     ] {
         if super::byte(now, cursor)? != (super::byte(last, cursor)?.wrapping_add(1) & 15)
             || super::byte(
@@ -486,32 +805,89 @@ fn audio(last: &[u8], now: &[u8], cut: u64) -> Result<Vec<u8>, Outcome> {
         }
         r.push(intent);
     }
-    r.push(10);
+    r.push(Observed::PrepareStationExplosion);
     Ok(r)
 }
 
 #[test]
-fn shaft_comparison_hides_only_the_first_colour_of_each_sprite_row() {
-    let vram = vec![0x1111; game::state::video::VRAM_WORDS];
-    let colours = [0x2222; render::PALETTE_SLOTS];
-    let oam = vec![0x33; OAM_BYTES];
-    let mut raw = memory(&vram, colours, &oam);
-    raw.extend(words([7, 9]));
-    let dispatched = [0x4444; render::PALETTE_SLOTS];
-    raw.extend(memory(&[], dispatched, &oam));
-    let mut observations = [field("memory", raw.clone()), field("room", raw.clone())];
-    sprite_firsts_unseen(&mut observations);
+#[ignore = "pinned record cache"]
+fn suspended_picture_uses_only_reachable_colours_and_geometry() -> Result<(), Outcome> {
+    let sources = crate::replay::played::tests::sources();
+    let mut cache = crate::replay::row_cache(&sources, "chain-any-0011-DF45", 241)?;
+    let seed = super::record(&mut cache, 239)?;
+    let saved = super::record(&mut cache, 240)?;
+    let published = super::record(&mut cache, 241)?;
+    let compare = |previous: &FrameRecord, current: &FrameRecord, changed: &FrameRecord| {
+        let before = expected(previous, current, super::Entry::Suspended)?;
+        let after = expected(previous, changed, super::Entry::Suspended)?;
+        crate::replay::compared(current.index, &before.fields, &after.fields)
+    };
+    let difference = |cut, field: &str| {
+        Err(Outcome::Difference {
+            cut,
+            field: field.into(),
+        })
+    };
 
-    let mut expected = raw.clone();
-    for (start, value) in [(VRAM_BYTES, 0x22), (DISPATCH_COLOURS, 0x44)] {
-        let palette = start..start + CGRAM_BYTES;
-        assert!(raw[palette.clone()].iter().all(|&byte| byte == value));
-        let (rows, rest) = expected[palette].as_chunks_mut::<SET_BYTES>();
-        assert_eq!(rest, []);
-        for row in rows.iter_mut().skip(8) {
-            row[..COLOUR_BYTES].fill(0);
+    let mut harmless = saved.clone();
+    let hidden = 127 * 4;
+    harmless.oam[hidden + 2] ^= 1;
+    harmless.oam[hidden + 3] ^= 0x80;
+    for row in 0..8 {
+        harmless.cgram[CGRAM_OBJECT_FIRST + row * render::ROW_COLOURS] ^= 1;
+    }
+    harmless.wram[0x55] ^= 8;
+    harmless.wram[0x71] ^= 4;
+    harmless.vram[PLATFORM_ROW.start] ^= 0x0100;
+    assert_eq!(compare(&seed, &saved, &harmless), Ok(()));
+
+    let mut hidden_timer = saved.clone();
+    hidden_timer.oam[1] = 240;
+    assert_eq!(
+        compare(&seed, &saved, &hidden_timer),
+        difference(240, "blackout.timer-drawing")
+    );
+
+    let mut no_objects = saved.clone();
+    no_objects.wram[0x69] ^= 16;
+    assert_eq!(
+        compare(&seed, &saved, &no_objects),
+        difference(240, "blackout.sprite-view")
+    );
+
+    let mut used_colour = saved.clone();
+    let picture = SpritePicture::read(&saved.oam, saved.ppu.obsel)?;
+    let mut used = None;
+    for tile in picture.tiles(0..TIMER_END) {
+        if let Some(colour) = tile
+            .pixels(&read_tile(&saved.vram, tile.address)?)
+            .find(|&pixel| pixel != 0)
+        {
+            used = Some(tile.palette_start() + usize::from(colour));
+            break;
         }
     }
-    assert_eq!(observations[0].bytes, expected);
-    assert_eq!(observations[1].bytes, raw);
+    used_colour.cgram[used.ok_or_else(|| data_failure(Some(240), "timer colour control"))?] ^= 1;
+    assert_eq!(
+        compare(&seed, &saved, &used_colour),
+        difference(240, "blackout.timer-colours")
+    );
+
+    let mut platform_still_held = published.clone();
+    platform_still_held.vram[PLATFORM_ROW].copy_from_slice(&saved.vram[PLATFORM_ROW]);
+    assert_eq!(
+        compare(&saved, &published, &platform_still_held),
+        difference(241, "blackout.platform-tiles")
+    );
+    let arrived = super::record(&mut cache, 164)?;
+    let waiting = super::record(&mut cache, 165)?;
+    let mut counted = waiting.clone();
+    counted.wram[0x945] ^= 1;
+    let expected_clock = expected(&arrived, &waiting, super::Entry::Ordinary)?;
+    let counted_clock = expected(&arrived, &counted, super::Entry::Ordinary)?;
+    assert_eq!(
+        crate::replay::compared(165, &expected_clock.fields, &counted_clock.fields),
+        difference(165, "blackout.frozen-clock"),
+    );
+    Ok(())
 }

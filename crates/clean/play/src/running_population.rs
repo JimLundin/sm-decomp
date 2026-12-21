@@ -20,7 +20,7 @@ pub trait EncounteredPlayerTurn {
     fn turn(
         self,
         encounter: &PopulationEncounter,
-        sound: Option<&mut EffectBatch>,
+        sound: &mut EffectBatch,
     ) -> Result<Self::Candidate, Self::Refusal>;
 }
 
@@ -57,11 +57,7 @@ pub struct RunningCut<A, P> {
 }
 
 impl<A: PopulationTurn, P: EncounteredPlayerTurn> RunningCut<A, P> {
-    pub fn run(
-        self,
-        mut inputs: A::Inputs,
-        mut sound: Option<&mut RoomSound>,
-    ) -> RunningOutcome<A, P> {
+    pub fn run(self, mut inputs: A::Inputs, sound: &mut RoomSound) -> RunningOutcome<A, P> {
         let offer = PopulationOffer {
             opportunity: PopulationOpportunity::BeforePlayer,
             view: PopulationView {
@@ -75,9 +71,7 @@ impl<A: PopulationTurn, P: EncounteredPlayerTurn> RunningCut<A, P> {
                     .turn(offer, &mut inputs)
                     .map_err(RunningRefusal::Population)?;
                 sound
-                    .as_mut()
-                    .map(|sound| sound.population(receipt.sounds))
-                    .transpose()
+                    .population(receipt.sounds)
                     .map_err(RunningRefusal::Sound)?;
                 (Some(receipt.owner), receipt.encounter)
             }
@@ -86,7 +80,7 @@ impl<A: PopulationTurn, P: EncounteredPlayerTurn> RunningCut<A, P> {
         let player = match self.player {
             ScheduledTurn::Admitted(player) => Some(
                 player
-                    .turn(&encounter, sound.map(RoomSound::player))
+                    .turn(&encounter, sound.player())
                     .map_err(RunningRefusal::Player)?,
             ),
             ScheduledTurn::Held => None,

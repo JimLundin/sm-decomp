@@ -37,8 +37,7 @@ pub fn foot_contact(
     } else {
         None
     };
-    let quiet =
-        at_start.stage == BoostStage::Boosting || inputs.activities.values().any(|&active| active);
+    let quiet = at_start.stage == BoostStage::Boosting || !inputs.activities.is_empty();
     let sound = if contact.is_some() && !quiet {
         Some(EffectOffer::usual(CueId::Footstep))
     } else {
@@ -61,7 +60,7 @@ pub fn spin_start(inputs: &Inputs) -> Option<EffectOffer> {
     let quiet = match spin {
         Spin::SpaceJump => false,
         Spin::ScrewAttack => already_spinning,
-        Spin::Plain => already_spinning || inputs.activities[Activity::Cinematic],
+        Spin::Plain => already_spinning || inputs.activities.contains(Activity::Cinematic),
     };
     if quiet {
         None

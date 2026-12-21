@@ -37,22 +37,23 @@ Positions and radii are whole pixels, unsigned 16-bit words; fractions do not af
 
 | Quantity | Domain type and meaning | Read by |
 | --- | --- | --- |
-| actor updates enabled | bool, the frame processes actors | ContactAllowed |
-| interactions enabled | bool, contact is not globally suppressed | ContactAllowed |
-| Samus time stopped | bool, her stopped-time condition | ContactAllowed |
-| enemies stopped in time | bool, the enemies' stopped-time condition | ContactAllowed |
-| processing membership | bool, this actor belongs to the actual current processing receipt | ContactAllowed |
+| actor updates | `ActorUpdates`, `Enabled` when the frame processes actors, `Disabled` otherwise | ContactAllowed |
+| interactions | `Interactions`, `Enabled` when contact is allowed globally, `Disabled` otherwise | ContactAllowed |
+| Samus time | `ContactTime`, `Running` or `Stopped` for Samus | ContactAllowed |
+| enemies time | `ContactTime`, `Running` or `Stopped` for enemies | ContactAllowed |
+| processing membership | `ProcessingMembership`, `Present` for actors in the current processing receipt, `Absent` otherwise | ContactAllowed |
 | protection remaining | `ProtectionFrames`, unsigned 16-bit count of frames as they stood at the start of this contact opportunity | ContactAllowed |
 | door contact | `DoorContact`: Passable, WithoutFigure or Box with centre and radii; visibility alone does not make a door passable | ContactAllowed, BoxOverlap |
 | shot count | `ShotCount`, unsigned 16-bit number of owned shots | ContactAllowed |
-| shots | W1's five stable `ShotSlot` values, each Free, Impact or Power with centre, radii and consumed bool | FirstPowerShot |
+| shots | W1's five stable `ShotSlot` values, each Free, Impact or Power. Power gives its centre, radii and `ShotConsumption` (`Available` or `Consumed`) | FirstPowerShot |
 | consumption | optional `ShotSlot`, the shot this door spends | W1 EndingShot; output |
 
-The model combines these named conditions itself. The framework supplies facts, not an opaque
-permission. It owns protection countdown, but supplies the protection remaining at the start
-of this opportunity: an initial value of one suppresses this contact even if the caller reduces
-it to zero later. `WithoutFigure` means no contact figure, not merely hidden drawing. A hidden
-tangible shaft wall with a contact figure remains a Box.
+Vectors and scoped replay inputs store each condition by case name. The framework supplies
+the individual conditions, and the model combines them. The framework owns the protection
+countdown and supplies the remaining frames at the start of this opportunity. An initial value
+of one suppresses this contact even if the caller reduces it to zero later.
+`WithoutFigure` indicates that the door lacks a contact figure. A hidden tangible shaft wall
+with a contact figure remains a Box.
 
 ## Behaviours
 

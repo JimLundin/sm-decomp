@@ -11,17 +11,17 @@ lazy from std.collections import ReadableSequence
 
 ROW: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 DEFAULT_ROM: Final = "rom/sm.smc"
-ASSET: Final = "replay-data-48dbc7ccc1f9a605.tar.xz.enc"
+ASSET: Final = "replay-data-26d6661431deb759.tar.xz.enc"
 ASSET_SHA256: Final = (
-    "13ae1c5340eee4f8a68446ae08af78163880dfffff5331353739173e8ecfe828"
+    "fe2fcb74ad01679297895c9a13d12fd535575c8cbb52335108248a32aaae0ee4"
 )
 FILE_MANIFEST_SHA256: Final = (
-    "89ff384130f699e44f5e520e5526cdc88becb5426937915f0793c5b8358f54d0"
+    "365e91d843f6c17f4b15080090b5af84cf1a84a23c269e182254973ea6b0477b"
 )
 ROM_SHA256: Final = (
     "12b77c4bc9c1832cee8881244659065ee1d84c70c3d29e6eaf92e6798cc2ca72"
 )
-CACHE_FORMAT: Final = "# sm-decomp record cache lean 2"
+CACHE_FORMAT: Final = "# sm-decomp record cache lean 3"
 RELEASE: Final = (
     "https://github.com/JimLundin/sm-decomp/releases/download/ci-data/"
 )

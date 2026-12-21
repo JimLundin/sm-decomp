@@ -36,11 +36,8 @@ fn last_draw(wram: &[u8]) -> Result<player::movement::JumpButton, Outcome> {
     })
 }
 
-fn last_draw_observation(jump: player::movement::JumpButton) -> Observation {
-    Observation::quantity(
-        "movement.last-draw-jump",
-        i64::from(jump == player::movement::JumpButton::Held),
-    )
+fn last_draw_observation(jump: player::movement::JumpButton) -> Result<Observation, Outcome> {
+    Observation::encoded("movement.last-draw-jump", &jump)
 }
 
 pub(crate) fn expected(
@@ -72,10 +69,10 @@ pub(crate) fn expected(
         seeded.vertical.phase = phase_after_push(&before, &seeded, run);
     }
     let mut fields = parts(&seeded)?;
-    fields.push(last_draw_observation(last_draw(wram)?));
+    fields.push(last_draw_observation(last_draw(wram)?)?);
     fields.extend(movement::expected(wram, &movement::POSITION)?);
     let (state, playing) = appearance::animation_owner(wram, content)?;
-    fields.extend(appearance::initial(state, content));
+    fields.extend(appearance::initial(state, content)?);
     fields.push(appearance::hurt_observation(appearance::hurt_count(wram)?));
     fields.push(appearance::drawn_energy_observation(
         appearance::drawn_energy(wram)?,
@@ -90,12 +87,12 @@ pub(crate) fn actual(
 ) -> Result<Vec<Observation>, Outcome> {
     let samus = &state.movement;
     let mut fields = parts(samus)?;
-    fields.push(last_draw_observation(state.last_draw_jump));
+    fields.push(last_draw_observation(state.last_draw_jump)?);
     fields.extend([
         Observation::quantity("movement.position.x", i64::from(samus.position.x.0)),
         Observation::quantity("movement.position.y", i64::from(samus.position.y.0)),
     ]);
-    fields.extend(appearance::actual(&state.appearance, content));
+    fields.extend(appearance::actual(&state.appearance, content)?);
     fields.push(appearance::hurt_observation(state.appearance.hurt_count));
     fields.push(appearance::drawn_energy_observation(
         state.appearance.drawn_energy,

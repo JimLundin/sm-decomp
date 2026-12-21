@@ -36,7 +36,6 @@ pub mod warning;
 pub mod warning_drawing;
 pub mod zebes;
 
-pub use crate::content::{ImportFault, RoomIntake};
 pub use crate::exact::encode::display::{FrontScrollSink, RoomDisplay};
 pub use crate::exact::encode::room::shaft::ShaftBackground;
 pub use crate::exact::encode::sprites::RidleyBodySink;
@@ -93,14 +92,11 @@ pub struct Inputs {
     pub pressed: Buttons,
     pub items: player::equipment::Equipment,
     pub parity: Parity,
-    pub energy: types::WholeEnergy,
     pub liquid: player::appearance::Liquid,
-    pub sounds_waiting: sound::SoundsWaiting,
     pub activities: Set<player::appearance::Activity>,
     pub charge: player::appearance::Charge,
     pub suit: Suit,
     pub grapple: player::appearance::GrappleActivity,
-    pub geometry: crate::production::world::MovementWorld,
     pub camera_frame: CameraFrame,
 }
 
@@ -109,7 +105,7 @@ pub struct Content {
     pub effect_bank: sound::EffectBank,
     pub cartridge_format: crate::exact::save_files::Format,
     pub clock_figures: data::assets::countdown::Figures,
-    pub standing: Option<crate::content::StandingArt>,
+    pub standing: Option<data::assets::samus::body::Standing>,
     #[serde(serialize_with = "serialize_track")]
     pub shaft_track: Option<shaft::Track>,
     pub graphics: Option<std::sync::Arc<data::assets::RoomGraphics>>,
@@ -122,7 +118,7 @@ pub struct Content {
     pub shaft_burst_art: Option<shaft::BurstArt>,
     pub movement: MovementContent,
     pub appearance: AppearanceContent,
-    pub samus_uploads: Option<crate::content::SamusUploads>,
+    pub samus_uploads: Option<std::sync::Arc<[data::assets::samus::TileUpload]>>,
     #[serde(with = "serde_big_array::BigArray")]
     pub colour_groups: [ColourGroup; PALETTE_SLOTS],
     #[serde(serialize_with = "serialize_rooms")]
@@ -236,6 +232,8 @@ impl Outputs {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fault {
     Player(player::Unplayed<tilemap::MotionRefusal>),
+    Blocks(tilemap::ScrollRefusal),
+    ScrollPlayer(play::ScrollPlayerUnsupported),
     CameraRoom,
     CameraTurn,
     ProgressTurn,
@@ -342,7 +340,7 @@ impl State {
         (content, rules, sinks): (&Content, &Rules, PictureSinks),
     ) -> Result<Outputs, Fault> {
         let passing = frame.passing;
-        let turn = play::RoomTurn::of(self.arrival.preparing().into(), &self.passage.doors);
+        let turn = play::RoomTurn::of(self.arrival.room_preparation(), &self.passage.doors);
         let mut output = turn.run(frame::RoomWork {
             state: self,
             owners: (&mut *room_video, clock, progress),
@@ -405,7 +403,9 @@ impl State {
     ) -> Result<Outputs, Fault> {
         let inputs = turn.inputs;
         let Passing { timing, admitted } = turn.passing;
-        let room = self.ordinary_room(inputs)?;
+        let Suit::Power = inputs.items.suit() else {
+            return Err(Fault::Suit);
+        };
         let (candidates, sound) =
             self.play_actors_and_samus((turn, *clock, progress), (content, rules))?;
         let (candidate, random, uploads) = self.prepare_ordinary_candidate(candidates, content)?;
@@ -414,7 +414,6 @@ impl State {
             turn,
             clock: *clock,
             progress,
-            room: &room,
             content,
             rules,
         };
@@ -646,8 +645,8 @@ impl State {
     ) -> Result<(OrdinaryCandidates, play::RoomSound), Fault> {
         let mut sound = play::RoomSound::new(self.effect_sender(content)?);
         let admission = play::RoomPlayerAdmission {
-            lock: self.elevator_locked().into(),
-            pad: self.station.pad_and_cover.holds_her().into(),
+            lock: self.elevator_lock().room_lock(),
+            pad: self.station.pad_and_cover.pad_hold(),
         };
         let turn = admission
             .running_cut(
@@ -669,10 +668,10 @@ impl State {
             )
             .run(
                 station::OwnerInputs {
-                    random: clock.drawn(passing.timing, passing.admitted.random),
+                    random: clock.drawn(passing.timing),
                     palette: self.palette.clone(),
                 },
-                Some(&mut sound),
+                &mut sound,
             )?;
         let enemies = station::Enemies::from_turn(turn.population, self.quake);
         let player =
@@ -729,13 +728,6 @@ impl State {
         Ok(Some(lock))
     }
 
-    fn ordinary_room(&self, inputs: &Inputs) -> Result<::camera::Room, Fault> {
-        let Suit::Power = inputs.items.suit() else {
-            return Err(Fault::Suit);
-        };
-        Ok(self.passage.room.camera.clone())
-    }
-
     fn pass(
         &mut self,
         (room_video, clock, progress): (&mut RoomVideo, &mut frame::State, &mut Progress),
@@ -754,6 +746,7 @@ impl State {
                     mut palette,
                 },
         } = self.passage_population(passing, (*clock, progress), (content, rules))?;
+        shared_random::advance_random_by(&mut random, exports.report.population_draws);
         let view = exports.scene.camera;
         let visit = play::passage_jump_history(
             &self.passage.doors,
@@ -868,7 +861,7 @@ impl State {
             },
         }
         .run(station::OwnerInputs {
-            random: clock.drawn(passing.timing, passing.admitted.random),
+            random: clock.drawn(passing.timing),
             palette: self.palette.clone(),
         })
         .map_err(|refusal| match refusal {
@@ -901,4 +894,4 @@ impl State {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

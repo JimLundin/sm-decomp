@@ -1,19 +1,7 @@
 use super::*;
 use rooms::doors::FadeTime;
 
-fn passing(phase: Phase) -> Doors {
-    Doors::Passing(Passage {
-        phase,
-        door: rooms::doors::Door {
-            doorway: types::DoorwayId(0),
-            items_dark: rooms::doors::ItemVisibility::Visible,
-        },
-        arrival: None,
-        slide_frames: 0,
-        contents: rooms::doors::ContentsProgress::BeforeSet,
-        pending_music: Vec::new(),
-    })
-}
+use crate::production::played::tests::doors_at as passing;
 
 #[test]
 fn the_passage_fade_is_the_doors_phase_and_none_outside_a_fade() {

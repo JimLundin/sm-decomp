@@ -6,9 +6,9 @@ use super::data_failure;
 use super::result::Outcome;
 use game::production::played::explosion::{Cut, State};
 use game::state::video::{Oam, OamEntry};
-use oracle_record::{Cut as RecordCut, FrameRecord, NmiKind};
+use oracle_record::FrameRecord;
 
-pub(crate) use drawing::{HeldPlane, actual, visible};
+pub(crate) use drawing::actual;
 pub(crate) use projections::Observed;
 
 const STAGE: usize = 0x1f51;
@@ -21,25 +21,74 @@ const DARK_FRAMES: u16 = 9;
 const EFFECT_IDS: usize = 0x1e7d;
 const LIGHT_PLACE: usize = 0x1e8b;
 const NAVIGATION_LIGHT: u16 = 0xe1b8;
-const STOP_CODE: u16 = 8;
-const START_CODE: u16 = 9;
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize)]
+enum Stage {
+    Pending,
+    WaitingForMusic,
+    Revealing,
+    Station,
+    Departing,
+    Holding,
+    Dimming,
+    Complete,
+}
+
+impl Stage {
+    const fn carried(stage: scenes::explosion::state::ExplosionStage) -> Self {
+        use scenes::explosion::state::ExplosionStage;
+        match stage {
+            ExplosionStage::Pending(_) => Self::Pending,
+            ExplosionStage::WaitingForMusic => Self::WaitingForMusic,
+            ExplosionStage::Revealing => Self::Revealing,
+            ExplosionStage::Station => Self::Station,
+            ExplosionStage::Departing => Self::Departing,
+            ExplosionStage::Holding(_) => Self::Holding,
+            ExplosionStage::Dimming => Self::Dimming,
+            ExplosionStage::Complete => Self::Complete,
+        }
+    }
+}
+
+#[derive(serde::Serialize)]
+enum Request {
+    InstallArt,
+    ReplaceSpacePalette,
+    Music(sound::MusicSelection, u16),
+    Flash { x: u16, y: u16 },
+    UpperMap,
+    LowerMap,
+    BeginFlight,
+    StopColours,
+    StartColours,
+}
+
+impl Request {
+    fn music([command, delay]: [u16; 2]) -> Result<Self, Outcome> {
+        Ok(Self::Music(
+            super::music_request::selection(command)?,
+            delay,
+        ))
+    }
+}
 
 fn dark_left(now: &FrameRecord, requested: u16) -> Result<u16, Outcome> {
     Ok(DARK_FRAMES.saturating_sub(word(now, FINISHED)?.wrapping_sub(requested)))
 }
 
-fn colour_requests(prior: &FrameRecord, now: &FrameRecord) -> Result<Vec<u16>, Outcome> {
+fn colour_requests(prior: &FrameRecord, now: &FrameRecord) -> Result<Vec<Request>, Outcome> {
     let mut requests = Vec::new();
-    let mut others = false;
+    let mut other_effect = None;
     for slot in (0..16).step_by(2) {
         let at = EFFECT_IDS.saturating_add(slot);
-        others |= at != LIGHT_PLACE && word(now, at)? != 0;
+        if at != LIGHT_PLACE {
+            other_effect = core::num::NonZeroU16::new(word(now, at)?).or(other_effect);
+        }
     }
-    if !others {
-        requests.push(STOP_CODE);
+    if other_effect.is_none() {
+        requests.push(Request::StopColours);
     }
     if word(prior, LIGHT_PLACE)? == 0 && word(now, LIGHT_PLACE)? == NAVIGATION_LIGHT {
-        requests.push(START_CODE);
+        requests.push(Request::StartColours);
     }
     Ok(requests)
 }
@@ -58,15 +107,31 @@ pub(crate) fn word(record: &FrameRecord, at: usize) -> Result<u16, Outcome> {
     ]))
 }
 
-pub(crate) fn pending(seed: &FrameRecord) -> Result<bool, Outcome> {
-    Ok(word(seed, FLOW)? == 0x22
-        && word(seed, STAGE)? == PENDING
-        && word(seed, DESTINATION)? == 0x22
-        && byte(seed, 0x51)? & 0x80 != 0)
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Opening {
+    Pending,
+    Elsewhere,
 }
 
-pub(crate) fn enters_from(before: &FrameRecord) -> Result<bool, Outcome> {
-    Ok(word(before, STAGE)? != PENDING)
+pub(crate) fn opening(seed: &FrameRecord) -> Result<Opening, Outcome> {
+    Ok(
+        if word(seed, FLOW)? == 0x22
+            && opening_pointer(seed)? == Opening::Pending
+            && word(seed, DESTINATION)? == 0x22
+            && byte(seed, 0x51)? & 0x80 != 0
+        {
+            Opening::Pending
+        } else {
+            Opening::Elsewhere
+        },
+    )
+}
+
+pub(crate) fn opening_pointer(record: &FrameRecord) -> Result<Opening, Outcome> {
+    Ok(match word(record, STAGE)? {
+        PENDING => Opening::Pending,
+        _ => Opening::Elsewhere,
+    })
 }
 
 pub(crate) fn seed_state(
@@ -117,12 +182,8 @@ pub(crate) fn seed_state(
     })
 }
 
-pub(crate) fn finished(record: &FrameRecord) -> bool {
-    matches!(record.cut, RecordCut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested)
-}
-
 pub(crate) fn timing(previous: &FrameRecord, record: &FrameRecord) -> Result<Cut, Outcome> {
-    if !finished(record) {
+    if !super::played::platform::finished(record) {
         return Ok(Cut::Unfinished);
     }
     let music = super::music_request::reply(&record.wram)?;

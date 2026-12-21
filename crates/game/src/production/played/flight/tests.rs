@@ -178,8 +178,8 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
     let owners = checkpoint::Continuation {
         journey: Journey::start(),
         opening: OpeningMusicState::POWER_ON,
+        goal: checkpoint::RoomGoal::Fresh,
         arrival: checkpoint::ArrivalCarry {
-            screens: [types::ScreenKind::Open; tilemap::SCREEN_COUNT],
             play_time: initial.play_time,
             language: types::options::Language::English,
             health: initial.health,
@@ -226,7 +226,7 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
         Err(AdmissionFault::RulesChanged)
     );
     let mut unselected = saved.clone();
-    unselected.selection[System::Scene] = false;
+    unselected.selection.remove(System::Scene);
     assert_eq!(
         live.restore_from(&unselected),
         Err(AdmissionFault::WrongScope)

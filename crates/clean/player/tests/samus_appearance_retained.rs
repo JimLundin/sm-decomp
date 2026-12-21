@@ -304,21 +304,24 @@ impl player::HerPoses for Floor {
 impl types::World for Floor {
     type Reason = core::convert::Infallible;
 
-    fn span(&self, span: types::Span) -> impl FnMut() -> Result<types::Block, Self::Reason> {
-        let mut row = span.first.y();
-        let step = u16::from(span.way == types::SpanWay::Down);
+    fn span(&self, span: types::Span) -> impl FnMut() -> Result<types::SpanCell, Self::Reason> {
+        let mut cells = span.geometric_cells();
         move || {
+            let cell: types::Cell = cells.next().unwrap().into();
             let block = match self.solid_from_row {
-                Some(first) if row >= first => types::Block::Solid,
+                Some(first) if cell.y >= first => types::Block::Solid,
                 _ => types::Block::Air,
             };
-            row = row.wrapping_add(step);
-            Ok(block)
+            Ok(types::SpanCell { cell, block })
         }
     }
 
-    fn lets_through(&self, _: types::Cell, _: types::Way) -> Result<bool, Self::Reason> {
-        Ok(false)
+    fn lets_through(
+        &self,
+        _: types::Cell,
+        _: types::Way,
+    ) -> Result<types::TouchPassage, Self::Reason> {
+        Ok(types::TouchPassage::Blocked)
     }
 
     fn solid_enemies(&self) -> &[types::Hitbox] {
@@ -326,14 +329,13 @@ impl types::World for Floor {
     }
 }
 
-fn player_frame(given: Inputs, boost_waiting: SoundsWaiting) -> player::PlayerFrame {
+fn player_frame(given: Inputs) -> player::PlayerFrame {
     player::PlayerFrame {
         held: types::button::RIGHT,
         pressed: types::Buttons::default(),
         items: given.items,
         parity: types::Parity::Even,
         liquid: given.liquid,
-        boost_waiting,
         activities: given.activities,
         charge: given.charge,
         hurt: PulseObservations {
@@ -361,10 +363,9 @@ fn played_frame_reports_the_graphical_contact_from_its_start() {
     let floor = Floor {
         solid_from_row: None,
     };
-    let boost_waiting = SoundsWaiting::NONE;
     let frame = player::PlayerFrame {
         activities: set_of([Activity::Boss]),
-        ..player_frame(given, boost_waiting)
+        ..player_frame(given)
     };
     let clip = OneClip::of(stride_clip());
     let rules = player::movement::MovementRules::default();
@@ -378,7 +379,13 @@ fn played_frame_reports_the_graphical_contact_from_its_start() {
         figure: state.figure,
         progress: state.appearance.animation.progress,
     };
-    let played = state.frame((&frame, None), &floor, content).unwrap();
+    let played = state
+        .frame(
+            (&frame, BoostSound::Observed(SoundsWaiting::NONE)),
+            &floor,
+            content,
+        )
+        .unwrap();
 
     assert_eq!(played.contact, Some(expected));
     assert!(played.sound_offers.stride.is_none());
@@ -396,11 +403,10 @@ fn a_player_turn_uses_the_same_spin_for_its_figure_and_offer() {
     state.figure = running;
     state.movement.pose = running.pose;
     state.movement.run.speed = types::fixed(Wrapping(2), 0xc000);
-    let boost_waiting = SoundsWaiting::NONE;
     let frame = player::PlayerFrame {
         held: types::Buttons(types::button::RIGHT.0 | types::button::JUMP.0),
         pressed: types::button::JUMP,
-        ..player_frame(inputs(running, running), boost_waiting)
+        ..player_frame(inputs(running, running))
     };
     let floor = Floor {
         solid_from_row: Some(10),
@@ -430,7 +436,13 @@ fn a_player_turn_uses_the_same_spin_for_its_figure_and_offer() {
             items: items.into(),
             ..frame
         };
-        let played = state.frame((&frame, None), &floor, content).unwrap();
+        let played = state
+            .frame(
+                (&frame, BoostSound::Observed(SoundsWaiting::NONE)),
+                &floor,
+                content,
+            )
+            .unwrap();
         assert_eq!(played.figure.pose.action, Action::Spinning);
         assert_eq!(played.figure.sprite, sprite);
         assert_eq!(
@@ -511,8 +523,8 @@ fn appearance_inputs_select_suit_and_spin_from_the_saved_items() {
         toml::to_string(&switched_on).unwrap()
     );
     let mut changed_items = switched_on;
-    changed_items[Item::ScrewAttack] = false;
-    changed_items[Item::GravitySuit] = false;
+    changed_items.remove(Item::ScrewAttack);
+    changed_items.remove(Item::GravitySuit);
     let saved_items = toml::to_string(&changed_items).unwrap();
     let reloaded: Equipment = toml::from_str(&saved_items).unwrap();
     assert_eq!(reloaded.switched_on(), &changed_items);
@@ -532,20 +544,21 @@ fn appearance_inputs_select_suit_and_spin_from_the_saved_items() {
 
 #[test]
 fn contact_suppressor_combinations_keep_graphics() {
-    let combinations = [false, true]
-        .into_iter()
-        .flat_map(|a| [false, true].map(|b| (a, b)))
-        .flat_map(|(a, b)| [false, true].map(|c| (a, b, c)));
-    for (cinematic, boss, colours) in combinations {
+    use Activity::{Boss, Cinematic, SpecialColourTime};
+
+    for activities in [
+        Set::default(),
+        set_of([SpecialColourTime]),
+        set_of([Boss]),
+        set_of([Boss, SpecialColourTime]),
+        set_of([Cinematic]),
+        set_of([Cinematic, SpecialColourTime]),
+        set_of([Cinematic, Boss]),
+        set_of([Cinematic, Boss, SpecialColourTime]),
+    ] {
         let running = upright(Action::Running);
         let mut given = inputs(running, running);
-        given.activities = [
-            (Activity::Cinematic, cinematic),
-            (Activity::Boss, boss),
-            (Activity::SpecialColourTime, colours),
-        ]
-        .into_iter()
-        .collect();
+        given.activities = activities;
         let before = appearance(on_contact(BoostStage::Stage3, LapsLeft::WithoutBooster));
         let (_, outputs) = play(before, &frame(given, [FramePart::Movement]));
         let contact = outputs.contact.expect("expected a graphical contact");
@@ -553,8 +566,7 @@ fn contact_suppressor_combinations_keep_graphics() {
             contact.progress, before.animation.progress,
             "expected the contact's progress as she starts the frame"
         );
-        let quiet = cinematic || boss || colours;
-        let footstep = if quiet { None } else { Some(CueId::Footstep) };
+        let footstep = activities.is_empty().then_some(CueId::Footstep);
         assert_eq!(
             asked(&outputs),
             footstep.into_iter().collect::<Vec<_>>(),
@@ -789,7 +801,7 @@ fn the_pushs_poses_start_their_clips_as_any_pose_does() {
         upright(Action::Leaping),
     );
     let mut pushed = inputs(running, recoiling);
-    pushed.moves[MoveEvent::PushStarted] = true;
+    pushed.moves.insert(MoveEvent::PushStarted);
     let before = Appearance {
         hurt_count: HurtCount::NONE,
         ..appearance(on_contact(BoostStage::Stage0, LapsLeft::WithoutBooster))

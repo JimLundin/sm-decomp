@@ -85,7 +85,9 @@ equal to it mod 65,536.
 ## Memory and boundary
 
 The draw list keeps no State of its own between frames. Within a frame it steps the budget's
-slots used, which the budget's spec lists as State.
+slots used, which the budget's spec lists as State. Vectors spell the two sinking clips
+`sinks` and `sinks_with_column_carry` and record admission and publication checks as
+`Yes` or `No`.
 
 | Quantity | Units and domain type | Read by |
 | --- | --- | --- |

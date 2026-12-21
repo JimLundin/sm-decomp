@@ -3,6 +3,7 @@ use crate::source::WramWord;
 use actors::shaft::look::AlternatingLook;
 use actors::shaft::pad::wait::PadWait;
 use actors::shaft::pad::{Cover, Pad, PadAndCover, PadProgram};
+use actors::shaft::picture::ElevatorAtStart;
 use core::num::Wrapping;
 use types::Pair;
 use types::program::{At, Cursor, Frames, StepIndex};
@@ -90,20 +91,8 @@ fn pad(wram: &[u8], slot: u16) -> Result<(Pad, Option<AlternatingLook>), Outcome
     ))
 }
 
-#[derive(Clone, Copy)]
-pub(crate) enum ElevatorHold {
-    Absent,
-    Present,
-}
-
-impl From<bool> for ElevatorHold {
-    fn from(held: bool) -> Self {
-        if held { Self::Present } else { Self::Absent }
-    }
-}
-
 pub(crate) fn pad_and_cover(wram: &[u8], program: &PadProgram) -> Result<PadAndCover, Outcome> {
-    let (state, look) = read(wram, ElevatorHold::Absent)?;
+    let (state, look) = read(wram, ElevatorAtStart::Unlocked)?;
     if !state.admitted_by(program) || shown(&state, program) != look {
         return Err(unsupported("Ceres pad's imported picture"));
     }
@@ -112,7 +101,7 @@ pub(crate) fn pad_and_cover(wram: &[u8], program: &PadProgram) -> Result<PadAndC
 
 fn read(
     wram: &[u8],
-    elevator: ElevatorHold,
+    elevator: ElevatorAtStart,
 ) -> Result<(PadAndCover, Option<AlternatingLook>), Outcome> {
     let (pad, look) = slot(wram, PAD)?
         .map(|slot| pad(wram, slot))
@@ -121,8 +110,9 @@ fn read(
     let cover = slot(wram, COVER)?
         .map(|slot| position(wram, slot).map(|position| Cover { position }))
         .transpose()?;
-    let held = word(wram, SAMUS_NEW_STATE_HANDLER)? == HELD_HANDLER;
-    if held != (pad.is_some() || matches!(elevator, ElevatorHold::Present)) {
+    if (word(wram, SAMUS_NEW_STATE_HANDLER)? == HELD_HANDLER)
+        != (pad.is_some() || elevator.is_locked())
+    {
         return Err(unsupported(
             "her lock without the Ceres pad, or the pad without her lock",
         ));
@@ -130,7 +120,10 @@ fn read(
     Ok((PadAndCover { pad, cover }, look.flatten()))
 }
 
-pub(crate) fn expected(wram: &[u8], elevator: ElevatorHold) -> Result<[Observation; 2], Outcome> {
+pub(crate) fn expected(
+    wram: &[u8],
+    elevator: ElevatorAtStart,
+) -> Result<[Observation; 2], Outcome> {
     let (state, look) = read(wram, elevator)?;
     observations(&state, look)
 }

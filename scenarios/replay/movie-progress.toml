@@ -2,9 +2,10 @@
 # frame cuts, and the stretches being worked, which are display intervals. Only a run from
 # power-on advances the frontier: a stretch names frames and proves nothing.
 #
-# [[run]]: a lock row of scenarios/locks/lsnes.toml played by the engine alone from a seed cut,
-# with the movie's pads and nothing fed back, compared at every frame cut
-# (verify::replay::played). The dashboard turns the runs into its progress in movie frames, and
+# A run begins at power-on or at a seed in scenarios/locks/lsnes.toml. The runner
+# compares play and named pictures and sounds at each cut. Its receipt lists the
+# external inputs and limits for the phases it actually visited.
+# The dashboard turns the runs into progress in movie frames, and
 # verify's lock test fails when a run disagrees with the lock. An
 # integrator whose work moves a run changes it here, and the root reviews it at landing.
 #
@@ -37,7 +38,7 @@ row = "any-power-on"
 start = 0
 end = 15197
 held = 15196
-outcome = { status = "unsupported", cut = 15197, dependency = "Landing Site sprite DMA needs the live source after the ROM bank wraps" }
+outcome = { status = "unsupported", cut = 15197, dependency = "Landing Site room entry and player placement" }
 seed_frame = 0
 frames = [1, 15196]
 origin = "power-on"
@@ -334,13 +335,13 @@ frames = [14077, 15195]
 origin = "seeded"
 
 # The completed elevator exit plays both cinematics and opens the Landing Site
-# loader. On the next cut the sprite DMA needs the live source beyond its ROM bank.
+# loader. The next cut needs room entry and Samus’s placement.
 [[run]]
 row = "chain-any-0011-DF45"
 start = 241
 end = 2125
 held = 1883
-outcome = { status = "unsupported", cut = 2125, dependency = "Landing Site sprite DMA needs the live source after the ROM bank wraps" }
+outcome = { status = "unsupported", cut = 2125, dependency = "Landing Site room entry and player placement" }
 seed_frame = 13313
 frames = [13314, 15196]
 origin = "seeded"
@@ -353,7 +354,7 @@ row = "chain-any-0011-DF45"
 start = 239
 end = 2125
 held = 1885
-outcome = { status = "unsupported", cut = 2125, dependency = "Landing Site sprite DMA needs the live source after the ROM bank wraps" }
+outcome = { status = "unsupported", cut = 2125, dependency = "Landing Site room entry and player placement" }
 seed_frame = 13311
 frames = [13312, 15196]
 origin = "seeded"
@@ -382,57 +383,72 @@ origin = "seeded"
 
 [[admitted]]
 kind = "borrowed"
-item = "lag: whether each cut's frame of work finished"
+item = "timing of controller polls"
 issues = [1049]
 
 [[admitted]]
 kind = "borrowed"
-item = "lag: the return doorway darkening turn's completed-work interrupt site before frame publication"
+item = "timing of the first room's graphics and actor setup"
 issues = [1049]
 
 [[admitted]]
 kind = "borrowed"
-item = "lag: the interrupted escape-shaft population clear and its slot cursor"
+item = "ambient sound acknowledgements on the escape route"
+issues = [1050]
+
+[[admitted]]
+kind = "borrowed"
+item = "Discovery's page change in a seeded delivery scene"
+issues = [1153]
+
+[[admitted]]
+kind = "seed-held"
+item = "arrival light, health, quake, play time, language, control bindings, charge and enemy graphics in progress"
+issues = [1153]
+
+[[admitted]]
+kind = "seed-held"
+item = "frames and random sequence at room entry"
+issues = [1153]
+
+[[admitted]]
+kind = "seed-held"
+item = "the camera position, occupants and last controller poll at room entry"
+issues = [1153]
+
+[[admitted]]
+kind = "borrowed"
+item = "extra completion during station setup"
 issues = [1049]
 
 [[admitted]]
 kind = "borrowed"
-item = "lag: completed shaft background work during the interrupted contents fetch"
+item = "frame completion and publication timing"
 issues = [1049]
 
 [[admitted]]
 kind = "borrowed"
-item = "lag: the contents' fetch done on its first frame, within the slide"
+item = "whether the previous turn completed before work began"
 issues = [1049]
 
 [[admitted]]
 kind = "borrowed"
-item = "lag: whether a frame of work begins, the last one's done, when the random number is drawn"
+item = "boot timing and waits between finished turns"
 issues = [1049]
 
 [[admitted]]
 kind = "borrowed"
-item = "lag: whether a frame of work begins, the last one's done"
+item = "opening screen timing and extra completed work between polls"
 issues = [1049]
 
 [[admitted]]
 kind = "borrowed"
-item = "lag: whether each cut's frame of work finished, a vblank without NMI as not finished"
+item = "Intro work, room advancement and picture publication opportunities"
 issues = [1049]
 
 [[admitted]]
 kind = "borrowed"
-item = "lag from the title on: how many frames of work finished in the interval, from the cut kind and the indexed extra requested NMI inside an interval; the total interrupt count must cover the work"
-issues = [1049]
-
-[[admitted]]
-kind = "borrowed"
-item = "Intro work, room advance and picture publication opportunities from the indexed cut declarations"
-issues = [1017]
-
-[[admitted]]
-kind = "borrowed"
-item = "T1 work completion"
+item = "departure timing and frame completion"
 issues = [1049]
 
 [[admitted]]
@@ -442,57 +458,47 @@ issues = [1049]
 
 [[admitted]]
 kind = "borrowed"
-item = "T1 accepted and selected bytes during direct DMA"
+item = "Landing Site sprite load progress"
 issues = [1049]
 
 [[admitted]]
 kind = "borrowed"
-item = "Landing Site: accepted and selected bytes during direct DMA"
+item = "shaft departure timing for the save and publication"
 issues = [1049]
 
 [[admitted]]
 kind = "borrowed"
-item = "shaft departure: vblank end, staged save and publication timing"
+item = "start of the first room's final music service"
 issues = [1049]
 
 [[admitted]]
 kind = "borrowed"
-item = "the beginning of the prepared room's final music service (R2 and C1's loading, T1's lag)"
+item = "the first room's opening work completes"
 issues = [1049]
 
 [[admitted]]
 kind = "borrowed"
-item = "the start ready: the frame a new game's start is made ready (R2 and C1's loading, T1's lag)"
+item = "passage timing: work starts, graphics, room population and early fade completions"
 issues = [1049]
 
 [[admitted]]
 kind = "borrowed"
-item = "the random number through a passage, except the draws held from placing the room's vents to the end of that frame"
-issues = [1049]
-
-[[admitted]]
-kind = "borrowed"
-item = "the random number as a passage's frame begins: no owner here draws it through a passage"
-issues = [1049]
-
-[[admitted]]
-kind = "borrowed"
-item = "the boot's driver upload ended in the frame (CPU and audio timing until T1), from the interval's APU port writes: looked for at every cut, and an end outside the sound's load is bad data"
+item = "end of the boot sound upload"
 issues = [1049, 1050]
 
 [[admitted]]
 kind = "borrowed"
-item = "audio: whether a track waits in the queue of tracks as the frame of work begins"
+item = "passage music queue and current song at the start of work"
 issues = [1050]
 
 [[admitted]]
 kind = "borrowed"
-item = "audio: whether every sound request has been sent as the frame of work begins"
+item = "passage sound queue readiness at the start of work"
 issues = [1050]
 
 [[admitted]]
 kind = "borrowed"
-item = "opening timing: the indexed opportunities for music set loads to return and menu work to end early"
+item = "opportunities for menu work and music loading to finish"
 issues = [1049]
 
 [[admitted]]
@@ -502,18 +508,8 @@ issues = [1049]
 
 [[admitted]]
 kind = "borrowed"
-item = "lag: the opportunity for the flight music set load to return"
+item = "opportunities for the flight music to finish loading"
 issues = [1049]
-
-[[admitted]]
-kind = "borrowed"
-item = "arrival and rooms: whether a track waits in the queue as work begins"
-issues = [1050]
-
-[[admitted]]
-kind = "borrowed"
-item = "audio from the intro on: the sound count read by Samus at the start of her playable turn"
-issues = [1050]
 
 [[admitted]]
 kind = "borrowed"
@@ -521,23 +517,8 @@ item = "post-service music queue reply"
 issues = [1050]
 
 [[admitted]]
-kind = "borrowed"
-item = "flight and Ceres: NMI work boundaries, room setup readiness and passage fetch timing"
-issues = [1049]
-
-[[admitted]]
-kind = "borrowed"
-item = "Intro exit: retained camera screens for the first room"
-issues = [1153]
-
-[[admitted]]
-kind = "borrowed"
-item = "sound queue occupancy at Intro exit, held for Ceres room turns"
-issues = [1050, 1153]
-
-[[admitted]]
-kind = "borrowed"
-item = "Arrival entry: current and target palettes"
+kind = "seed-held"
+item = "the first room colour goal at the scoped start"
 issues = [1153]
 
 [[admitted]]
@@ -552,21 +533,6 @@ issues = [1153]
 
 [[admitted]]
 kind = "borrowed"
-item = "Ceres arrival and rooms: audio queue replies; station and departure flight: T1 work completion and post-service music queue reply"
-issues = [1049, 1050]
-
-[[admitted]]
-kind = "borrowed"
-item = "room passages: the random number at frame start"
-issues = [1049, 1153]
-
-[[admitted]]
-kind = "borrowed"
-item = "the initial platform battery; its startup scan finishes when the boot hands over to the title"
-issues = [1153]
-
-[[admitted]]
-kind = "borrowed"
 item = "Zebes encounter: the independently located expiry of its explosion hold"
 issues = [1153]
 
@@ -577,7 +543,7 @@ issues = [1153]
 
 [[admitted]]
 kind = "seed-held"
-item = "time running"
+item = "running time at room entry"
 issues = [1153]
 
 [[admitted]]
@@ -612,17 +578,12 @@ issues = [1153]
 
 [[admitted]]
 kind = "seed-held"
-item = "sound queue occupancy"
+item = "movement constraints at room entry"
 issues = [1153]
 
 [[admitted]]
 kind = "seed-held"
-item = "the owners active at her stride: a cinematic and a boss"
-issues = [1153]
-
-[[admitted]]
-kind = "seed-held"
-item = "her shot's charge, which no frame of play reads"
+item = "Samus's shot charge at room entry"
 issues = [1153]
 
 [[admitted]]
@@ -632,22 +593,17 @@ issues = [1153]
 
 [[admitted]]
 kind = "seed-held"
-item = "the seed room's geometry and the boxes of its actors other than the Ceres doors"
+item = "initial room geometry and actor hitboxes outside the Ceres doors"
 issues = [1153]
 
 [[admitted]]
 kind = "seed-held"
-item = "the seed room's camera screens, size, scrollers and lead"
+item = "initial camera screens, room size and tracking limits"
 issues = [1153]
 
 [[admitted]]
 kind = "seed-held"
-item = "the seed room's current and target palettes"
-issues = [1153]
-
-[[admitted]]
-kind = "seed-held"
-item = "retained camera screens for the first room from the seed"
+item = "displayed, current and target colours at room entry"
 issues = [1153]
 
 [[admitted]]
@@ -657,7 +613,7 @@ issues = [1153]
 
 [[admitted]]
 kind = "seed-held"
-item = "Ceres station stage, but where Ridley's placing sets it"
+item = "initial station stage where placement does not determine it"
 issues = [1153]
 
 [[admitted]]
@@ -667,7 +623,7 @@ issues = [1153]
 
 [[admitted]]
 kind = "seed-held"
-item = "from a new game's seed: the platform's counts of finished frames and the random number, which run on through the preparation"
+item = "finished frames, random sequence and last controller poll at arrival"
 issues = [1153]
 
 [[admitted]]
@@ -677,12 +633,12 @@ issues = [1153]
 
 [[admitted]]
 kind = "seed-held"
-item = "health, item controls, room quake, sound queue occupancy and shot charge from the flight's seed"
+item = "health, item controls, room quake and shot charge from the flight's seed"
 issues = [1153]
 
 [[admitted]]
 kind = "seed-held"
-item = "from inside the last pages, the intro's State as the seed's work RAM holds it: the stage, the dissolve's count, the colours' levels and steps and the colours shown, the picture's height, the baby, the page, the eyes, the caret, the glows, the click turn and the brightness; as the intro begins, only that it begins"
+item = "the Intro stage at entry and, for a later start, the page, dissolve, colours, picture height, baby, eyes, caret, glows, click timing and brightness"
 issues = [1153]
 
 [[admitted]]
@@ -707,7 +663,7 @@ issues = [1153]
 
 [[admitted]]
 kind = "seed-held"
-item = "Samus's health, the player's saved item bindings, shot charge, sound occupancy and room quake"
+item = "Samus's health, the player's saved item bindings, shot charge and room quake"
 issues = [1153]
 
 [[admitted]]
@@ -784,59 +740,38 @@ issue = 757
 
 [[admitted]]
 kind = "masked"
-item = "room tiles, sprite pixels, non-weapon sprite attributes and layer mirrors (E1, E2, E3 and E4)"
+item = "room art, sprite details and layer composition outside the sampled picture (E1, E2, E3, E4)"
 tags = ["E1", "E2", "E3", "E4"]
 
 [[admitted]]
 kind = "masked"
-item = "partly written palette, text and sprite shadow buffers inside an interrupted stage or drawing pass (T1)"
+item = "partly drawn colours, text and sprites on interrupted frames (T1)"
 issues = [1049]
 
 [[admitted]]
 kind = "masked"
-item = "the unproduced retained tail of room memory and the opening palette transfers (T1)"
+item = "opening palette timing and retained room art outside the visible picture (T1)"
 issues = [1049]
 
 [[admitted]]
 kind = "masked"
-item = "flight sprites, station lettering, layer mirrors and preparation transfers outside the current rendering checks"
-tags = ["E1", "E2", "E4", "R2"]
-
-[[admitted]]
-kind = "masked"
-item = "the random number at lag cuts during flight (T1)"
-issues = [1049]
-
-[[admitted]]
-kind = "masked"
-item = "departure cinematics: in-progress setup transfers, flash scanline composition and retained HDMA channels 2 and 3"
-tags = ["E3"]
-issues = [1049]
-
-[[admitted]]
-kind = "masked"
-item = "CGRAM: the flight's colours as the setup loads them at cut 32 (T1), and the colours that cycle from the turn on (R4)"
+item = "flight colours during setup and the colour cycle after the turn (T1, R4)"
 tags = ["R4"]
 issues = [1049]
 
 [[admitted]]
 kind = "masked"
-item = "before the turn, the low OAM lanes past those the frame drew, which keep what earlier frames left (E1)"
-tags = ["E1"]
-
-[[admitted]]
-kind = "masked"
-item = "VRAM's mode 7 tilemap and tiles, with the picture's swap at the turn (E4)"
+item = "the rotating background art and picture change at the turn (E4)"
 tags = ["E4"]
 
 [[admitted]]
 kind = "masked"
-item = "the BG1 tilemap but for the letters the label types: its emptying at the station, and each letter's palette, priority and flips (E2)"
+item = "flight label styling and the background cleared at the station (E2)"
 tags = ["E2"]
 
 [[admitted]]
 kind = "masked"
-item = "the layers beyond main-screen selection and colour math at the turn (E4)"
+item = "layer blending at the turn (E4)"
 tags = ["E4"]
 
 [[admitted]]
@@ -851,19 +786,24 @@ tags = ["P2"]
 
 [[admitted]]
 kind = "masked"
-item = "the preparation's transient room, palettes and actors before their publication (R2, C1)"
+item = "the first visible results of room preparation outside the sampled colours and actors (R2, C1)"
 tags = ["R2", "C1"]
 
 [[admitted]]
 kind = "masked"
-item = "partial setup writes during lag (E2 and T1)"
+item = "interrupted setup frames (E2, T1)"
 tags = ["E2"]
 issues = [1049]
 
 [[admitted]]
 kind = "masked"
-item = "off-screen OAM retention and composited pixels"
+item = "the composed scene outside the sampled pixels"
 tags = ["E1"]
+
+[[admitted]]
+kind = "masked"
+item = "Ceres haze bands, the shaft's HUD and room scanline split, and Ridley's room scanline layer selection (E3, E4)"
+tags = ["E3", "E4"]
 
 [[admitted]]
 kind = "masked"
@@ -872,69 +812,58 @@ tags = ["R2"]
 
 [[admitted]]
 kind = "masked"
-item = "in-progress cinematic setup transfers"
+item = "interrupted cinematic setup frames"
 issues = [1049]
 
 [[admitted]]
 kind = "masked"
-item = "E3 flash scanline composition and retained HDMA channels 2 and 3"
+item = "flash scanline composition (E3)"
 tags = ["E3"]
 
 [[admitted]]
 kind = "masked"
-item = "VRAM: the intro's tiles, the opening's words, page 1's letters and the eyes (E2)"
+item = "opening art, text on the first page and eyes (E2)"
 tags = ["E2"]
 
 [[admitted]]
 kind = "masked"
-item = "CGRAM: the opening's and page 1's colours, the intro's palettes as its setup loads them (content through T1's load)"
+item = "opening and first-page colours during setup (T1)"
 issues = [1049]
 
 [[admitted]]
 kind = "masked"
-item = "OAM: the caret (E1)"
+item = "the opening caret (E1)"
 tags = ["E1"]
 
 [[admitted]]
 kind = "masked"
-item = "the PPU mirrors the stages write: the layers and scrolls (E3, E4)"
+item = "scroll and layering during the opening (E3, E4)"
 tags = ["E3", "E4"]
 
 [[admitted]]
 kind = "masked"
-item = "what the intro's first frame sets outside it: her State and her drawing, the equipment lent and the button bindings, the area, the room's size, the door, layer 1's place, the line program and the colour effects (their owners', none in the loop before the battle on Zebes)"
+item = "Samus, the room and colour effects before the encounter on Zebes"
 tags = ["S5", "R2", "E3", "R4"]
 
 [[admitted]]
 kind = "masked"
-item = "VRAM: the scene's tiles, page 5's, and the eyes' and the letters' tile words (E2)"
+item = "last-page art, eyes and lettering (E2)"
 tags = ["E2"]
 
 [[admitted]]
 kind = "masked"
-item = "OAM: the baby and the caret (E1)"
+item = "the baby and the caret on the last page (E1)"
 tags = ["E1"]
 
 [[admitted]]
 kind = "masked"
-item = "the colour blend's bands while a dissolve runs, the HDMA object (E3)"
+item = "the colour blend's bands while a dissolve runs (E3)"
 tags = ["E3"]
 
 [[admitted]]
 kind = "masked"
-item = "the PPU mirrors the stages write: the layers and colour math (E3)"
+item = "layer blending on the last page (E3)"
 tags = ["E3"]
-
-[[admitted]]
-kind = "masked"
-item = "during flight: cycling colours, mode 7 art, sprite pictures, label tile attributes and the random draw during lag"
-tags = ["R4", "E4", "E1", "E2"]
-issues = [1049]
-
-[[admitted]]
-kind = "masked"
-item = "during arrival: the cartridge write and intermediate room setup before HUD publication"
-tags = ["P2", "R2"]
 
 [[admitted]]
 kind = "masked"
@@ -943,5 +872,5 @@ tags = ["F2", "S1", "W1", "C1"]
 
 [[admitted]]
 kind = "masked"
-item = "the encounter's shake, palette effects, renderers' VRAM, OAM and CGRAM and layer mirrors"
+item = "the encounter's camera shake, palette effects, sprites, backgrounds and layer composition"
 tags = ["R3", "R4", "E1", "E2", "E3"]

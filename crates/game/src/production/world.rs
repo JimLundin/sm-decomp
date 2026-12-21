@@ -1,7 +1,9 @@
-use tilemap::{MotionRefusal, RoomContent, RoomWorld};
-use types::{Block, Cell, GridCell, Hitbox, Pair, Span, Way, World};
+#[cfg(test)]
+use tilemap::MotionRefusal;
+use tilemap::{RoomContent, RoomWorld};
+use types::{Block, Cell, GridCell, Hitbox, Pair, Span, World};
 
-pub type Room<'a> = RoomWorld<'a, fn(Cell, Way) -> Result<bool, MotionRefusal>>;
+pub type Room<'a> = RoomWorld<'a>;
 
 #[must_use]
 pub const fn room<'a>(
@@ -13,12 +15,7 @@ pub const fn room<'a>(
         cells,
         content,
         enemies,
-        answer_touch: unanswered,
     }
-}
-
-const fn unanswered(cell: Cell, _: Way) -> Result<bool, MotionRefusal> {
-    Err(MotionRefusal::MissingTouchAnswer(cell))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,7 +81,10 @@ impl MovementWorld {
             (0..width).filter_map(move |x| Some((Pair { x, y }, GridCell::new(x, y)?)))
         });
         let next = |at, _| match room.span(Span::one(at))() {
-            Ok(Block::StandsFor(Some(next))) => Some(next),
+            Ok(types::SpanCell {
+                block: Block::StandsFor(Some(next)),
+                ..
+            }) => Some(next),
             Ok(_) | Err(_) => None,
         };
         if let Some((start, _)) = cells.find(|&(_, at)| (0..=count).try_fold(at, next).is_some()) {
@@ -108,6 +108,11 @@ impl MovementWorld {
         &self.content
     }
 
+    #[must_use]
+    pub fn into_geometry(self) -> (tilemap::RoomCells, Vec<Hitbox>) {
+        (self.cells, self.enemies)
+    }
+
     pub fn set_enemies(&mut self, enemies: Vec<Hitbox>) {
         self.enemies = enemies;
     }
@@ -122,7 +127,7 @@ impl MovementWorld {
 impl MovementWorld {
     pub(crate) fn one(&self, at: Cell) -> Result<Block, MotionRefusal> {
         let cell = GridCell::new(at.x, at.y).ok_or(MotionRefusal::Outside)?;
-        self.room().span(Span::one(cell))()
+        self.room().span(Span::one(cell))().map(|answer| answer.block)
     }
 }
 

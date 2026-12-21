@@ -47,7 +47,7 @@ fn palette_words((row, high_bits): &(RowColours, u16)) -> ColourWords {
 fn palette_row(row: ColourWords) -> (RowColours, u16) {
     let mut high_bits = 0;
     for (slot, word) in row.iter().enumerate() {
-        high_bits |= u16::from(word & HIGH_BIT != 0) << slot;
+        high_bits |= ((word & HIGH_BIT) >> HIGH_BIT.trailing_zeros()) << slot;
     }
     let colours = row.map(|word| Colour::from_channels([word, word >> 5, word >> 10]));
     (RowColours(colours), high_bits)
@@ -98,7 +98,6 @@ pub struct Cell {
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[serde(from = "bool", into = "bool")]
 pub enum BackgroundPriority {
     #[default]
     Behind,
@@ -115,8 +114,6 @@ impl BackgroundPriority {
         }
     }
 }
-
-types::stored_choice!(BackgroundPriority, false => Behind, true => Front);
 
 const TILE_BITS: u16 = 0x03FF;
 const PALETTE_SHIFT: u16 = 10;

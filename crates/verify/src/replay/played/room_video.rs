@@ -1,8 +1,11 @@
 #[cfg(test)]
 use crate::replay::played::rows::Playback;
 
+mod picture;
 mod witnesses;
-use crate::replay::blackout::{observe::oam_bytes, standing::packed_oam};
+#[cfg(test)]
+use crate::replay::sprites::{oam_bytes, packed_oam};
+use game::production::played::room_video::StandardObjects;
 pub(crate) use witnesses::{Lane, Picture, RoomVideoWitnesses};
 
 #[cfg(test)]
@@ -16,9 +19,14 @@ use import::rom::Rom;
 use oracle_record::FrameRecord;
 
 use super::{Observation, Outcome};
+use data::assets::shaft::PlatformTile;
 #[cfg(test)]
 use game::production::played::room_video::ShaftOverlay;
 use game::state::video::Video;
+use picture::{
+    ArtBank, ShaftDraw, ShaftSprite, compare_arrival_hud, compare_borrowed_draw_art,
+    compare_shaft_backdrop,
+};
 
 type Fields<'a> = (
     &'a mut Vec<super::Observation>,
@@ -89,6 +97,79 @@ fn arrival_sprite_strips_match_rom_and_native_publication() -> Result<(), Outcom
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
+fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<(), Outcome> {
+    use super::rows::Turn;
+    use game::production::RoomAdmission;
+    use std::sync::Arc;
+
+    const CUT: u64 = 86;
+    const FIELD: &str = "room-video.beam-tiles";
+    let fixture = super::tests::RoomFixture::load()?;
+    let (mut run, mut rows, seed) = fixture.start("any-ceres-arrival", 0)?;
+    let controller = seed_controller(&seed)?;
+    assert_eq!(
+        run.through(&mut rows, Playback::new(seed, controller, 1..=CUT - 1))?,
+        (CUT - 1, Stop::End),
+    );
+    let previous = rows.record(CUT - 1)?;
+    let current = rows.record(CUT)?;
+    let (row, local) = rows.place(CUT)?;
+    let turn = Turn {
+        controller: seed_controller(&previous)?,
+        previous: &previous,
+        current: &current,
+        cut: CUT,
+        place: (&row, local),
+    };
+    let mut alternate = run.clone();
+    let mut faulty = run.clone();
+    let baseline = turn.fields(&mut run)?;
+    compare_beam_upload(&run.view()?.video.video, &current, CUT)?;
+
+    let mut with_residue = current.clone();
+    with_residue.ppu.dma[1][2] ^= 1;
+    let with_residue = Turn {
+        current: &with_residue,
+        ..turn
+    };
+    let fields = with_residue.fields(&mut alternate)?;
+    assert!(
+        fields == baseline,
+        "same observations with a different channel byte"
+    );
+    assert!(Turn::same_room(&alternate, &run));
+
+    let mut changed = faulty.played.content().clone();
+    let graphics = Arc::make_mut(changed.graphics.as_mut().unwrap());
+    graphics.beam.0[0].0[0][0] ^= 1;
+    faulty.played = RoomAdmission::new(changed, faulty.played.rules().clone()).unwrap();
+    let snapshot = RoomAdmission::into_room(faulty.production).unwrap();
+    faulty.production = faulty.played.admit(snapshot).unwrap();
+    turn.fields(&mut faulty)?;
+    assert_eq!(
+        compare_beam_upload(&faulty.view()?.video.video, &current, CUT),
+        Err(Outcome::Difference {
+            cut: CUT,
+            field: FIELD.into()
+        }),
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+fn compare_beam_upload(video: &Video, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
+    let beam = 0x6300..0x6380;
+    if video.memory.vram.get(beam.clone()) != record.vram.get(beam) {
+        return Err(Outcome::Difference {
+            cut,
+            field: "room-video.beam-tiles".into(),
+        });
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
 fn shaft_overlay_placement_publishes_its_complete_strip() {
     let sources = sources();
     let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
@@ -137,201 +218,53 @@ pub(crate) fn compare(
     (expected, actual): Fields<'_>,
 ) -> Result<(), super::Outcome> {
     let trace = frame.witnesses.room_video()?;
-    let passing = frame.passing;
-    let overlay_due = trace.overlay_placement.contains(frame.place);
-    if overlay_due && !station.shaft_overlay() {
+    if trace.overlay_placement.contains(frame.place) && !station.shaft_overlay() {
         return Err(super::Outcome::Difference {
             cut: frame.cut,
             field: "room-video.shaft-overlay-placement".into(),
         });
     }
-    if overlay_due {
-        compare_live_overlay(&room.video, frame, (expected, actual))?;
-    }
     compare_shaft_picture(room, frame, trace, (expected, actual))?;
-    compare_shaft_sheet(room, frame, trace)?;
-    if let Some(field) = if trace
-        .ridley_dma
-        .iter()
-        .any(|window| window.contains(frame.place))
-    {
-        Some("room-video.ridley-main-screen-dma")
-    } else if trace.ridley_reset.contains(frame.place) {
-        Some("room-video.ridley-main-screen-reset")
-    } else {
-        None
-    } {
-        compare_ridley_hdma(room, frame.current, field, frame.cut)?;
+    if trace.shaft_backdrop.contains(frame.place) {
+        compare_shaft_backdrop(&room.video, frame.current, frame.cut)?;
     }
-    if matches!(passing.admitted.start, Readiness::StandardBackground { .. })
-        || (trace.departure_layout.contains(frame.place) && room.standard_bg3().is_some())
-    {
-        compare_gameplay_tile_layout(room, frame.current, frame.cut)?;
-    }
-    if trace.shaft_transform.contains(frame.place) && room.standard_bg3().is_some() {
-        compare_shaft_affine(room, frame.current, frame.cut)?;
-        compare_shaft_bg2_scroll(&room.video, frame.current, frame.cut)?;
-    }
-    compare_shaft_raster(room, frame.current, expected, actual);
-    if passing.admitted.enemy_tiles
-        == game::production::played::passage::EnemyTileTransfer::Published
-    {
-        compare_door_enemy_tiles(room, frame.current, expected, actual)?;
-    }
-    compare_arrival(room, passing.admitted.start, frame, (expected, actual))
-}
-
-fn compare_live_overlay(
-    video: &Video,
-    frame: &super::Frame<'_>,
-    observed: Fields<'_>,
-) -> Result<(), super::Outcome> {
-    let cut = frame.cut;
-    let strip = 0x7000..0x7200;
-    let expected = frame
-        .current
-        .vram
-        .get(strip.clone())
-        .ok_or_else(|| super::data_failure(Some(cut), "shaft overlay VRAM"))?;
-    let field = "room-video.shaft-overlay-strip";
-    let actual = video
-        .memory
-        .vram
-        .get(strip)
-        .ok_or_else(|| super::Outcome::Difference {
-            cut,
-            field: field.into(),
-        })?;
-    let bytes = |words: &[u16]| words.iter().copied().flat_map(u16::to_le_bytes).collect();
-    record_pair(cut, field, (bytes(expected), bytes(actual)), observed)
-}
-
-fn compare_door_enemy_tiles(
-    video: &RoomVideo,
-    record: &FrameRecord,
-    expected: &mut Vec<Observation>,
-    actual: &mut Vec<Observation>,
-) -> Result<(), Outcome> {
-    let native = record
-        .vram
-        .get(0x6d00..0x8000)
-        .ok_or_else(|| super::data_failure(None, "Ridley doorway object tiles"))?;
-    let field = |words: &[u16]| Observation {
-        field: "room-video.door-enemy-tiles".into(),
-        bytes: words.iter().copied().flat_map(u16::to_le_bytes).collect(),
-    };
-    expected.push(field(native));
-    let played = match video.video.memory.vram.get(0x6d00..0x8000) {
-        Some(played) => played,
-        None => &[],
-    };
-    actual.push(field(played));
-    Ok(())
-}
-
-fn compare_ridley_hdma(
-    video: &RoomVideo,
-    record: &FrameRecord,
-    scope: &str,
-    cut: u64,
-) -> Result<(), Outcome> {
-    if video.idle_hdma().is_some()
-        && crate::replay::landing_site::io_bytes(video.video.dma()[4]) != record.ppu.dma[4]
-    {
-        return Err(Outcome::Difference {
-            cut,
-            field: scope.into(),
-        });
-    }
-    Ok(())
-}
-
-fn compare_gameplay_tile_layout(
-    room: &RoomVideo,
-    record: &FrameRecord,
-    cut: u64,
-) -> Result<(), Outcome> {
-    let project = |registers: &game::state::video::Registers| {
-        let [bg1, bg2, bg3, bg4] = registers.tilemaps;
-        let [tiles12, tiles34] = registers.tile_bases;
-        [
-            registers.objects.0,
-            bg1.0,
-            bg2.0,
-            bg3.0,
-            bg4.0,
-            tiles12.0,
-            tiles34.0,
-        ]
-    };
-    let [bg1, bg2, bg3, bg4] = record.ppu.bg_sc;
-    let expected = [
-        record.ppu.obsel,
-        bg1,
-        bg2,
-        bg3,
-        bg4,
-        record.ppu.bg12nba,
-        record.ppu.bg34nba,
-    ];
-    let wram = record
-        .wram
-        .get(..0x5f)
-        .ok_or_else(|| super::data_failure(Some(cut), "gameplay tile mirrors"))?;
-    let mirrors = [0x52, 0x58, 0x59, 0x5a, 0x5c, 0x5d, 0x5e].map(|offset| match wram.get(offset) {
-        Some(&value) => value,
-        None => 0,
-    });
-    for (actual, expected, field) in [
-        (
-            project(&room.video.committed),
-            expected,
-            "room-video.gameplay-tile-layout",
-        ),
-        (
-            project(&room.video.batch.registers),
-            mirrors,
-            "room-video.gameplay-tile-mirrors",
-        ),
-    ] {
-        if actual != expected {
-            return Err(Outcome::Difference {
-                cut,
-                field: field.into(),
-            });
+    if trace.shaft_transform.contains(frame.place) {
+        let (native, published) =
+            crate::replay::shaft_entry::affine_publication(frame.current, &room.video.committed)?;
+        expected.push(native);
+        actual.push(published);
+        if room.standard_objects().is_some() {
+            compare_shaft_bg2_scroll(&room.video, frame.current, frame.cut)?;
         }
     }
-    Ok(())
-}
-
-fn compare_shaft_affine(room: &RoomVideo, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
-    let [aa, ab, ba, bb, x, y] = record.ppu.m7;
-    let live = room.video.committed.mode7;
-    if live.matrix != [aa, ab, ba, bb] || live.centre != [x, y] {
-        return Err(Outcome::Difference {
-            cut,
-            field: "room-video.shaft-affine".into(),
-        });
+    if frame.witnesses.front_end()?.hud_visible(frame.place) {
+        compare_arrival_hud(&room.video, frame.current, frame.cut)?;
     }
-    let mirrors =
-        crate::source::REG_M7.map(|mirror| mirror.read(&record.wram).ok().map(u16::cast_signed));
-    let pending = room.video.batch.registers.mode7;
-    let matches = pending
-        .matrix
-        .into_iter()
-        .chain(pending.centre)
-        .zip(mirrors)
-        .all(|(actual, expected)| expected == Some(actual));
-    if mirrors.contains(&None) {
-        return Err(super::data_failure(Some(cut), "shaft affine mirrors"));
+    if room.standard_objects() == Some(StandardObjects::Published) {
+        if trace.calm_sprites.contains(frame.place) {
+            let sheets = &[
+                ("room-video.arrival-beam-art", 0x6300..0x6380),
+                ("room-video.arrival-enemy-art", 0x6c00..0x7000),
+                ("room-video.arrival-overlay-art", 0x7000..0x7200),
+                ("room-video.arrival-enemy-art", 0x7200..0x8000),
+            ];
+            compare_borrowed_draw_art(
+                &room.video,
+                frame.current,
+                frame.cut,
+                (sheets, ArtBank::Carried(room.video.committed.objects)),
+            )?;
+        } else if trace.ridley_sprites.contains(frame.place) {
+            let sheets = &[("room-video.ridley-doorway-art", 0x6d00..0x8000)];
+            compare_borrowed_draw_art(
+                &room.video,
+                frame.current,
+                frame.cut,
+                (sheets, ArtBank::Recorded),
+            )?;
+        }
     }
-    if !matches {
-        return Err(Outcome::Difference {
-            cut,
-            field: "room-video.shaft-affine-mirrors".into(),
-        });
-    }
-    Ok(())
+    compare_arrival(room, frame, (expected, actual))
 }
 
 pub(crate) fn compare_shaft_bg2_scroll(
@@ -340,20 +273,25 @@ pub(crate) fn compare_shaft_bg2_scroll(
     cut: u64,
 ) -> Result<(), Outcome> {
     let pending = video.batch.registers.scroll[1];
-    if [pending.x, pending.y] != prepared_back_scroll(record)? {
+    if shaft_back_offset([pending.x, pending.y]) != shaft_back_offset(prepared_back_scroll(record)?)
+    {
         return Err(Outcome::Difference {
             cut,
-            field: "room-video.shaft-bg2-scroll-mirrors".into(),
+            field: "room-video.shaft-bg2-prepared".into(),
         });
     }
     let live = video.committed.scroll[1];
-    if [live.x, live.y] != record.ppu.bg_scroll[1] {
+    if shaft_back_offset([live.x, live.y]) != shaft_back_offset(record.ppu.bg_scroll[1]) {
         return Err(Outcome::Difference {
             cut,
             field: "room-video.shaft-bg2-scroll".into(),
         });
     }
     Ok(())
+}
+
+pub(super) const fn shaft_back_offset([x, y]: [u16; 2]) -> [u16; 2] {
+    [x % 512, y % 256]
 }
 
 pub(crate) fn prepared_back_scroll(record: &FrameRecord) -> Result<[u16; 2], Outcome> {
@@ -369,143 +307,86 @@ pub(crate) fn prepared_back_scroll(record: &FrameRecord) -> Result<[u16; 2], Out
     Ok([x?, y?])
 }
 
+#[derive(serde::Serialize)]
+enum GraphicsProgress {
+    Waiting,
+    Ready,
+}
+
+fn arrival_graphics(
+    room: &RoomVideo,
+    start: Readiness,
+) -> Option<(&'static str, GraphicsProgress)> {
+    use GraphicsProgress::{Ready, Waiting};
+    let path = match start {
+        Readiness::StandardBackground => (
+            "room-video.common-background-ready",
+            if room.standard_objects() == Some(StandardObjects::Loading) {
+                Ready
+            } else {
+                Waiting
+            },
+        ),
+        Readiness::StandardObjectsFinished => (
+            "room-video.common-objects-ready",
+            if room.standard_objects() == Some(StandardObjects::Published) {
+                Ready
+            } else {
+                Waiting
+            },
+        ),
+        Readiness::RoomEffects => (
+            "room-video.enemy-art-staged",
+            if room.staged_enemy_tiles().is_some() {
+                Ready
+            } else {
+                Waiting
+            },
+        ),
+        Readiness::NotYet
+        | Readiness::BeamGraphics
+        | Readiness::EnemyGraphics
+        | Readiness::EnemyActors
+        | Readiness::FinalMusicWait
+        | Readiness::Ready => return None,
+    };
+    Some(path)
+}
+
 fn compare_arrival(
-    video: &RoomVideo,
-    readiness: Readiness,
+    room: &RoomVideo,
     frame: &super::Frame<'_>,
     (expected, actual): Fields<'_>,
 ) -> Result<(), Outcome> {
     let super::Frame {
-        previous, current, ..
+        previous,
+        current,
+        cut,
+        passing,
+        ..
     } = *frame;
-    compare_idle_hdma(video, current, expected, actual);
-    if readiness == Readiness::RoomEffects {
-        let field = |bytes: &[u8]| Observation {
-            field: "room-video.enemy-staging".into(),
-            bytes: bytes.to_vec(),
-        };
-        let native = current
-            .wram
-            .get(ENEMY_STAGING_WRAM)
-            .ok_or_else(|| super::data_failure(None, "enemy tile staging buffer"))?;
-        expected.push(field(native));
-        actual.push(field(video.staged_enemy_tiles().unwrap_or_default()));
+    if let Some((field, progress)) = arrival_graphics(room, passing.admitted.start) {
+        let expected_progress = crate::replay::compare::framed(field, &GraphicsProgress::Ready)?;
+        let actual_progress = crate::replay::compare::framed(field, &progress)?;
+        record_pair(
+            cut,
+            field,
+            (expected_progress, actual_progress),
+            (expected, actual),
+        )?;
     }
-    let strip = if readiness == Readiness::BeamGraphics {
-        Some((
-            "room-video.beam-tiles",
-            "room-video.beam-tile-dma",
-            0x6300..0x6380,
-        ))
-    } else if readiness == Readiness::EnemyActors {
-        Some((
-            "room-video.arrival-overlay",
-            "room-video.arrival-overlay-dma",
-            0x7000..0x7200,
-        ))
-    } else {
-        None
-    };
-    if let Some((tiles, descriptor, range)) = strip {
-        let field = |words: &[u16]| Observation {
-            field: tiles.into(),
-            bytes: words.iter().copied().flat_map(u16::to_le_bytes).collect(),
-        };
-        let native = current
-            .vram
-            .get(range.clone())
-            .ok_or_else(|| super::data_failure(None, "startup beam tile area"))?;
-        expected.push(field(native));
-        let played = match video.video.memory.vram.get(range) {
-            Some(played) => played,
-            None => &[],
-        };
-        actual.push(field(played));
-        let dma = |channel: [u8; 11]| Observation {
-            field: descriptor.into(),
-            bytes: channel[..7].to_vec(),
-        };
-        expected.push(dma(current.ppu.dma[1]));
-        actual.push(dma(crate::replay::landing_site::io_bytes(
-            video.video.dma()[1],
-        )));
-    }
-    compare_background(video, current, expected, actual)?;
     if let Some(words) = super::arrival::enemy_tiles_written(previous, current)? {
-        compare_enemy_tiles(video, current, words, (expected, actual))?;
-    }
-    Ok(())
-}
-
-fn compare_idle_hdma(
-    video: &RoomVideo,
-    record: &oracle_record::FrameRecord,
-    expected: &mut Vec<super::Observation>,
-    actual: &mut Vec<super::Observation>,
-) {
-    let Some([channel5, channel6]) = video.idle_hdma() else {
-        return;
-    };
-    for (field, physical, native) in [
-        ("video.dma[5]", channel5, record.ppu.dma[5]),
-        ("video.dma[6]", channel6, record.ppu.dma[6]),
-    ] {
-        expected.push(super::Observation {
-            field: field.into(),
-            bytes: native.to_vec(),
-        });
-        actual.push(super::Observation {
-            field: field.into(),
-            bytes: crate::replay::landing_site::io_bytes(physical).to_vec(),
-        });
-    }
-}
-
-fn compare_background(
-    video: &RoomVideo,
-    record: &oracle_record::FrameRecord,
-    expected: &mut Vec<super::Observation>,
-    actual: &mut Vec<super::Observation>,
-) -> Result<(), super::Outcome> {
-    if let Some(words) = video.standard_bg3() {
-        let native = record
-            .vram
-            .get(0x4000..0x4800)
-            .ok_or_else(|| super::data_failure(None, "standard BG3 tile area"))?;
-        let field = |cells: &[u16]| super::Observation {
-            field: "room-video.standard-bg3".into(),
-            bytes: cells.iter().copied().flat_map(u16::to_le_bytes).collect(),
+        let uploads = |words: usize| {
+            Observation::quantity(
+                "room-video.enemy-art-upload-progress",
+                i64::try_from(words / 0x400).unwrap_or_default(),
+            )
         };
-        expected.push(field(native));
-        actual.push(field(words));
+        expected.push(uploads(words));
+        actual.push(uploads(
+            room.uploaded_enemy_tiles().unwrap_or_default().len(),
+        ));
     }
-    Ok(())
-}
-
-fn compare_enemy_tiles(
-    video: &RoomVideo,
-    current: &oracle_record::FrameRecord,
-    words: usize,
-    (expected, actual): Fields<'_>,
-) -> Result<(), super::Outcome> {
-    let native = current
-        .vram
-        .get(0x6c00..0x6c00_usize.saturating_add(words))
-        .ok_or_else(|| super::data_failure(None, "startup enemy tile area"))?;
-    let field = |cells: &[u16]| super::Observation {
-        field: "room-video.enemy-tiles".into(),
-        bytes: cells.iter().copied().flat_map(u16::to_le_bytes).collect(),
-    };
-    expected.push(field(native));
-    actual.push(field(video.uploaded_enemy_tiles().unwrap_or_default()));
-    let dma = |channel: [u8; 11]| super::Observation {
-        field: "room-video.enemy-tile-dma".into(),
-        bytes: channel[..7].to_vec(),
-    };
-    expected.push(dma(current.ppu.dma[1]));
-    actual.push(dma(crate::replay::landing_site::io_bytes(
-        video.video.dma()[1],
-    )));
     Ok(())
 }
 
@@ -534,14 +415,7 @@ fn arrival_produces_standard_background_before_hud() {
     let matches = written == sampled.vram[0x4000..0x4800];
     assert!(matches, "standard BG3 native words");
     let video = run.view().unwrap().video;
-    let transfer = video.standard_objects().unwrap();
-    assert_eq!((transfer.accepted, transfer.committed), (5_881, 5_880));
-    assert!(transfer.pending.is_some() && transfer.selected.is_some());
-    let dma = crate::replay::landing_site::io_bytes(video.video.dma()[1]);
-    assert_eq!(dma[..7], sampled.ppu.dma[1][..7]);
-    let prefix = 0x6000..0x6000_usize.saturating_add(usize::from(transfer.committed / 2));
-    let matches = video.video.memory.vram[prefix.clone()] == sampled.vram[prefix];
-    assert!(matches, "interrupted standard object upload");
+    assert_eq!(video.standard_objects(), Some(StandardObjects::Loading));
 
     let controller = seed_controller(&sampled).unwrap();
     assert_eq!(
@@ -550,10 +424,8 @@ fn arrival_produces_standard_background_before_hud() {
         (83, Stop::End)
     );
     let video = run.view().unwrap().video;
-    let transfer = video.standard_objects().unwrap();
-    assert_eq!((transfer.accepted, transfer.committed), (11_776, 11_776));
-    assert!(transfer.pending.is_none() && transfer.selected.is_none());
-    let prefix = 0x6000..0x6000_usize.saturating_add(usize::from(transfer.committed / 2));
+    assert_eq!(video.standard_objects(), Some(StandardObjects::Published));
+    let prefix = 0x6000..0x7700;
     let retained = rows.record(85).unwrap();
     let matches = video.video.memory.vram[prefix.clone()] == retained.vram[prefix];
     assert!(
@@ -570,62 +442,42 @@ fn arrival_produces_standard_background_before_hud() {
     assert!(matches, "standard BG3 retained");
 }
 
-fn compare_shaft_sheet(
-    room: &RoomVideo,
-    frame: &super::Frame<'_>,
-    trace: &RoomVideoWitnesses,
-) -> Result<(), super::Outcome> {
-    let super::Frame {
-        current: record,
-        cut,
-        place,
-        ..
-    } = *frame;
-    let sheet = ..0x4000;
-    if trace.shaft_sheet.contains(place) {
-        let expected = record
-            .vram
-            .get(sheet)
-            .ok_or_else(|| super::data_failure(Some(cut), "shaft sheet VRAM"))?;
-        if room.video.memory.vram.get(sheet) != Some(expected) {
-            return Err(super::Outcome::Difference {
-                cut,
-                field: "room-video.shaft-sheet".into(),
-            });
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn return_hall_publishes_the_complete_shaft_sheet() -> Result<(), Outcome> {
+    let fixture = super::tests::RoomFixture::load()?;
+    let (mut run, mut rows, seed) = fixture.start("chain-any-0010-DF8D", 0)?;
+    let controller = seed_controller(&seed)?;
+    assert_eq!(
+        run.through(&mut rows, Playback::new(seed, controller, 1..=220))?,
+        (220, Stop::End)
+    );
+    let start = rows.record(220)?;
+    let controller = seed_controller(&start)?;
+    rows.replay(Playback::new(start, controller, 221..=278), (), |(), turn, _| {
+        turn.fields(&mut run)?;
+        let room = run.view()?.video;
+        if turn.cut <= 224 {
+            assert!(
+                room.video.memory.vram[..0x4000] == turn.current.vram[..0x4000],
+                "shaft tileset layout at hall cut {}", turn.cut
+            );
         }
-    }
-    if trace.bg2_shadow.contains(place) {
         let shadow = crate::source::BG2_TILEMAP_BUFFER
-            .read(&record.wram)
-            .map_err(|_| super::data_failure(Some(cut), "shaft BG2 shadow extent"))?;
+            .read(&turn.current.wram)
+            .map_err(|_| super::data_failure(Some(turn.cut), "shaft BG2 shadow extent"))?;
         let expected = shadow
             .as_chunks::<2>()
             .0
             .iter()
             .copied()
             .map(u16::from_le_bytes);
-        if !matches!(room.shaft_bg2_shadow(), Some(words) if words.iter().copied().eq(expected)) {
-            return Err(super::Outcome::Difference {
-                cut,
-                field: "room-video.shaft-bg2-shadow".into(),
-            });
-        }
-    }
-    Ok(())
-}
-
-#[test]
-#[ignore = "pinned record cache and player ROM"]
-fn return_hall_publishes_the_complete_shaft_sheet() {
-    let row = "chain-any-0010-DF8D";
-    let fixture = super::tests::RoomFixture::load().unwrap();
-    let (mut run, mut rows, seed) = fixture.start(row, 0).unwrap();
-    let controller = seed_controller(&seed).unwrap();
-    assert_eq!(
-        run.through(&mut rows, Playback::new(seed, controller, 1..=224))
-            .unwrap(),
-        (224, Stop::End)
-    );
+        assert!(
+            matches!(room.shaft_bg2_shadow(), Some(words) if words.iter().copied().eq(expected)),
+            "shaft tileset shadow at hall cut {}", turn.cut
+        );
+        Ok(())
+    })
 }
 
 #[test]
@@ -643,18 +495,51 @@ fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome>
     for cut in 170..=233 {
         let current = rows.record(cut)?;
         let (row, local) = rows.place(cut)?;
-        let (_, outputs) = run.step_with_outputs(&super::rows::Turn {
+        let turn = super::rows::Turn {
             controller,
             previous: &previous,
             current: &current,
             cut,
             place: (&row, local),
-        })?;
-        compare_shaft_bg2_scroll(&run.view().unwrap().video.video, &current, cut)?;
-        if cut == 172 {
+        };
+        let restored = if cut == 172 {
+            Some(run.restore_room(171)?)
+        } else {
+            None
+        };
+        let direct = run.step_with_outputs(&turn)?;
+        let room = run.view()?.video;
+        compare_shaft_bg2_scroll(&room.video, &current, cut)?;
+        let prepared = room.picture.prepared;
+        assert_eq!(
+            shaft_back_offset([prepared.x.0, prepared.y.0]),
+            shaft_back_offset(prepared_back_scroll(&current)?),
+            "model-prepared back offset at {cut}",
+        );
+        if let Some(mut restored) = restored {
+            turn.check_continuation(&mut restored, &run, &direct)?;
             assert_eq!(current.nmi().unwrap().kind, oracle_record::NmiKind::Overrun);
-            let expected: [game::state::video::VramTransfer; 0] = [];
-            assert_eq!(outputs.serviced_vram, expected);
+            assert_eq!(direct.1.serviced_vram.len(), 0);
+
+            let mut wrapped = (*room.video).clone();
+            let pending = &mut wrapped.batch.registers.scroll[1];
+            pending.x = pending.x.wrapping_add(512);
+            pending.y = pending.y.wrapping_add(256);
+            let live = &mut wrapped.committed.scroll[1];
+            live.x = live.x.wrapping_add(512);
+            live.y = live.y.wrapping_add(256);
+            compare_shaft_bg2_scroll(&wrapped, &current, cut)?;
+
+            let [x, y] = previous.ppu.bg_scroll[1];
+            wrapped.committed.scroll[1] = game::state::video::Scroll { x, y };
+            assert_eq!(
+                compare_shaft_bg2_scroll(&wrapped, &current, cut),
+                Err(Outcome::Difference {
+                    cut,
+                    field: "room-video.shaft-bg2-scroll".into()
+                }),
+                "a missed latch changes the back picture",
+            );
         }
         controller = controller.read(&current);
         previous = current;
@@ -662,33 +547,9 @@ fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome>
     Ok(())
 }
 
-fn compare_shaft_raster(
-    video: &RoomVideo,
-    record: &oracle_record::FrameRecord,
-    expected: &mut Vec<super::Observation>,
-    actual: &mut Vec<super::Observation>,
-) {
-    if !video.shaft_raster_finished() {
-        return;
-    }
-    for (index, (channel, native)) in video.video.dma().iter().zip(&record.ppu.dma).enumerate() {
-        if matches!(index, 2 | 3 | 7) {
-            let field = format!("video.dma[{index}]");
-            expected.push(super::Observation {
-                field: field.clone(),
-                bytes: native.to_vec(),
-            });
-            actual.push(super::Observation {
-                field,
-                bytes: crate::replay::landing_site::io_bytes(*channel).to_vec(),
-            });
-        }
-    }
-}
-
 #[test]
 #[ignore = "pinned record cache and player ROM"]
-fn arrival_object_upload_reads_through_the_source_wrap() {
+fn arrival_publishes_common_sprites_when_the_load_resumes() {
     use game::production::played::arrival::Readiness;
 
     let sources = sources();
@@ -704,36 +565,43 @@ fn arrival_object_upload_reads_through_the_source_wrap() {
     let interrupted = rows.record(2).unwrap();
     let finished = rows.record(3).unwrap();
 
-    let Readiness::StandardBackground { accepted } =
-        super::arrival::start(&prior, &interrupted).unwrap()
-    else {
-        panic!("the interrupted record has selected its next object read");
-    };
+    assert_eq!(
+        super::arrival::start(&prior, &interrupted),
+        Ok(Readiness::StandardBackground)
+    );
     assert_eq!(
         super::arrival::start(&interrupted, &finished),
         Ok(Readiness::StandardObjectsFinished)
     );
+    let mut unrelated = finished.clone();
+    unrelated.ppu.dma[1].fill(0);
+    assert_eq!(
+        super::arrival::start(&interrupted, &unrelated),
+        Ok(Readiness::StandardObjectsFinished)
+    );
     let mut video = RoomVideo::default();
     video.video.memory.vram.fill(0x1234);
-    assert_eq!(video.standard_graphics(graphics, accepted), Some(()));
-    let mapped_ram = interrupted.wram.get(..0x1200).unwrap();
-    assert_eq!(
-        video.finish_standard_objects(&graphics.sprites, mapped_ram),
-        Some(())
-    );
-    let transfer = video.standard_objects().unwrap();
-    assert_eq!((transfer.accepted, transfer.committed), (0x4000, 0x4000));
-    assert!(transfer.pending.is_none() && transfer.selected.is_none());
-    let matches = video.video.memory.vram[0x6000..] == finished.vram[0x6000..];
+    assert_eq!(video.standard_graphics(graphics), Some(()));
     assert!(
-        matches,
-        "complete standard object upload with the mapped source"
+        video.video.memory.vram[0x6000..]
+            .iter()
+            .all(|&word| word == 0x1234)
+    );
+    assert_eq!(video.finish_standard_objects(&graphics.sprites), Some(()));
+    assert_eq!(
+        video.video.memory.vram[0x6000..0x7700],
+        finished.vram[0x6000..0x7700]
+    );
+    assert!(
+        video.video.memory.vram[0x7700..]
+            .iter()
+            .all(|&word| word == 0x1234)
     );
 }
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
-fn arrival_stages_enemies_and_initializes_idle_hdma() {
+fn arrival_stages_enemy_tiles_before_publication() {
     use super::{Run, ordinary};
     use game::production::played::room_video::EnemyStaging;
 
@@ -758,7 +626,6 @@ fn arrival_stages_enemies_and_initializes_idle_hdma() {
             .unwrap(),
         (105, Stop::End)
     );
-    assert!(run.view().unwrap().video.idle_hdma().is_none());
     assert!(run.view().unwrap().video.staged_enemy_tiles().is_none());
 
     let prior = rows.record(105).unwrap();
@@ -768,7 +635,6 @@ fn arrival_stages_enemies_and_initializes_idle_hdma() {
             .unwrap(),
         (1, Stop::End)
     );
-    assert!(run.view().unwrap().video.idle_hdma().is_some());
     assert!(run.view().unwrap().video.staged_enemy_tiles().is_some());
     let prior = rows.record(106).unwrap();
     let controller = seed_controller(&prior).unwrap();
@@ -789,46 +655,45 @@ fn arrival_stages_enemies_and_initializes_idle_hdma() {
     let controller = seed_controller(&prior).unwrap();
     let mut occupied = run.clone();
     occupied.edit_room(|(_, room, ..)| room.video.memory.vram[0x6c00..0x8000].fill(u16::MAX));
-    for candidate in [&mut run, &mut occupied] {
-        assert_eq!(
-            candidate
-                .through(
-                    &mut rows,
-                    Playback::new(prior.clone(), controller, 184..=188)
-                )
-                .unwrap(),
-            (5, Stop::End)
-        );
-        assert_eq!(
-            candidate
-                .view()
-                .unwrap()
-                .video
-                .uploaded_enemy_tiles()
-                .map(<[_]>::len),
-            Some(0x1400)
-        );
-    }
+    rows.replay(
+        Playback::new(prior, controller, 184..=188),
+        None,
+        |mut restored, turn, _| {
+            turn.fields(&mut run)?;
+            turn.fields(&mut occupied)?;
+            let end = usize::try_from(turn.cut - 183).unwrap() * 0x400;
+            let native = &turn.current.vram[0x6c00..0x6c00 + end];
+            for candidate in [&run, &occupied] {
+                let sampled = candidate.view()?.video.uploaded_enemy_tiles();
+                assert!(
+                    sampled == Some(native),
+                    "encoded enemy art at cut {}",
+                    turn.cut
+                );
+            }
+            if let Some(restored) = &mut restored {
+                turn.fields(restored)?;
+                assert!(
+                    super::rows::Turn::same_room(restored, &run),
+                    "restore preserved the staged source"
+                );
+            } else if turn.cut == 185 {
+                restored = Some(run.restore_room(turn.cut)?);
+            }
+            Ok(restored)
+        },
+    )
+    .unwrap();
 }
 
-fn overlay_prefix(raw: &[u8], pieces: u8, cut: u64) -> Result<Vec<u8>, Outcome> {
-    let bad = || super::data_failure(Some(cut), "shaft overlay OAM prefix");
-    let (low, high) = raw.split_at_checked(512).ok_or_else(bad)?;
-    let count = usize::from(pieces);
-    let mut prefix = low.get(..count.saturating_mul(4)).ok_or_else(bad)?.to_vec();
-    let flags = high.get(..count.div_ceil(4)).ok_or_else(bad)?;
-    prefix.extend(flags);
-    let used = (pieces % 4).wrapping_mul(2);
-    if used != 0
-        && let Some(last) = prefix.last_mut()
-    {
-        *last &= (1_u8 << used).wrapping_sub(1);
-    }
-    Ok(prefix)
-}
+const PLATFORM_CELLS: core::ops::Range<usize> = 0x060e..0x0612;
 
-fn platform_low(words: &[u16]) -> Vec<u8> {
-    words.iter().map(|word| word.to_le_bytes()[0]).collect()
+fn platform_tiles(vram: &[u16], cut: u64) -> Result<[PlatformTile; 4], Outcome> {
+    let cells = vram
+        .get(PLATFORM_CELLS)
+        .and_then(<[_]>::first_chunk::<4>)
+        .ok_or_else(|| super::data_failure(Some(cut), "shaft platform picture"))?;
+    Ok(cells.map(|word| PlatformTile(word.to_le_bytes()[0])))
 }
 
 fn compare_shaft_picture(
@@ -867,79 +732,61 @@ fn compare_shaft_picture(
                 "room-video.shaft-overlay-after-effects",
             ),
         };
-        let (oam, native) = match lane {
-            Lane::Prepared => (
-                &room.video.batch.oam,
-                record
-                    .wram
-                    .get(super::super::ridley_warning_native::SHADOW_OAM)
-                    .ok_or_else(|| super::data_failure(Some(cut), "shaft shadow OAM"))?,
-            ),
-            Lane::Published => (&room.video.memory.oam, record.oam.as_ref()),
+        let start = usize::from(slot);
+        let draw = ShaftDraw {
+            field,
+            lane,
+            slots: start..start.saturating_add(usize::from(pieces)),
+            kind: if matches!(picture, Picture::FirstEffect { .. }) {
+                ShaftSprite::Effect
+            } else {
+                ShaftSprite::Overlay
+            },
         };
-        let produced = oam_bytes(oam);
+        draw.compare(room, frame, (expected, actual))?;
         if matches!(picture, Picture::Prepare | Picture::Publish) {
-            record_pair(
-                cut,
-                field,
-                (
-                    overlay_prefix(native, pieces, cut)?,
-                    overlay_prefix(&produced, pieces, cut)?,
-                ),
-                (expected, actual),
-            )?;
-            record_pair(
-                cut,
-                "room-video.shaft-platform-pending",
-                (
-                    Vec::from([u8::from(matches!(picture, Picture::Prepare))]),
-                    Vec::from([u8::from(room.pending_platform().is_some())]),
-                ),
-                (expected, actual),
-            )?;
-        } else {
-            let start = usize::from(slot);
-            let span = start..start.saturating_add(usize::from(pieces));
-            compare_packed_picture(cut, field, span, (native, &produced))?;
+            platform_publication(cut, picture, room, (expected, actual))?;
         }
     }
     if trace.platform.iter().any(|window| window.contains(place)) {
-        let span = 0x060e..0x0612;
-        let native = record
-            .vram
-            .get(span.clone())
-            .ok_or_else(|| super::data_failure(Some(cut), "shaft platform VRAM"))?;
-        let played = room
-            .video
-            .memory
-            .vram
-            .get(span)
-            .ok_or_else(|| super::data_failure(Some(cut), "played platform VRAM"))?;
-        record_pair(
-            cut,
-            "room-video.shaft-platform-low",
-            (platform_low(native), platform_low(played)),
-            (expected, actual),
-        )?;
+        const FIELD: &str = "room-video.shaft-platform-look";
+        expected.push(Observation::encoded(
+            FIELD,
+            &platform_tiles(&record.vram, cut)?,
+        )?);
+        actual.push(Observation::encoded(
+            FIELD,
+            &platform_tiles(&room.video.memory.vram, cut)?,
+        )?);
     }
+
     Ok(())
 }
 
-fn compare_packed_picture(
+fn platform_publication(
     cut: u64,
-    field: &str,
-    span: core::ops::Range<usize>,
-    (native, produced): (&[u8], &[u8]),
+    picture: Picture,
+    room: &RoomVideo,
+    fields: Fields<'_>,
 ) -> Result<(), Outcome> {
-    let observed = packed_oam(native, span.clone())
-        .ok_or_else(|| super::data_failure(Some(cut), "shaft native OAM span"))?;
-    if packed_oam(produced, span).as_ref() != Some(&observed) {
-        return Err(Outcome::Difference {
-            cut,
-            field: field.into(),
-        });
+    #[derive(serde::Serialize)]
+    enum PlatformPublication {
+        Pending,
+        Clear,
     }
-    Ok(())
+    let queued = if matches!(picture, Picture::Prepare) {
+        PlatformPublication::Pending
+    } else {
+        PlatformPublication::Clear
+    };
+    let pending = match room.pending_platform() {
+        Some(_) => PlatformPublication::Pending,
+        None => PlatformPublication::Clear,
+    };
+    let field = "room-video.shaft-platform-pending";
+    let native = crate::replay::compare::framed(field, &queued)?;
+    let produced = crate::replay::compare::framed(field, &pending)?;
+    record_pair(cut, field, (native, produced), fields)
 }
 
 fn record_pair(
@@ -994,13 +841,19 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
     let clocks = |run: &super::Run| {
         super::shaft_native::clocks(&run.view().unwrap().state.station.actors).collect::<Vec<_>>()
     };
+    let pending_platform = run.view().unwrap().video.pending_platform().unwrap();
+    let restored_platform = restored.view().unwrap().video.pending_platform().unwrap();
+    assert!(
+        pending_platform == restored_platform,
+        "restore retains the prepared platform look"
+    );
     let before_clocks = clocks(&run);
     let interrupted = rows.record(239).unwrap();
     let native_count = super::super::blackout::word(&interrupted.wram, 0x0590).unwrap();
     assert_eq!(pending.sprites.0 * 4, native_count);
     let owned = 0..usize::from(pending.sprites.0);
-    let sprites = super::super::blackout::standing::packed_oam;
-    let oam = super::super::blackout::observe::oam_bytes;
+    let sprites = super::super::sprites::packed_oam;
+    let oam = super::super::sprites::oam_bytes;
     let native = interrupted
         .wram
         .get(super::super::ridley_warning_native::SHADOW_OAM)
@@ -1034,6 +887,10 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
     );
     assert_eq!(video.batch.sprites.0, 0);
     let native = rows.record(240).unwrap();
+    assert!(
+        pending_platform.tiles == platform_tiles(&native.vram, 240).unwrap(),
+        "the next picture consumes the prepared platform look",
+    );
     assert!(
         sprites(&oam(&video.memory.oam), owned.clone()) == sprites(&native.oam, owned),
         "complete published prefix at hall 240"
@@ -1075,13 +932,16 @@ fn compare_published_passage_prefix(
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
+    use super::super::blackout::standing::compare_live;
+
     let fixture = super::tests::RoomFixture::load()?;
-    let (mut run, mut rows, seed) = fixture.start("chain-any-0010-DF8D", 0)?;
+    let (mut run, mut rows, seed) = fixture.start("any-ceres-arrival", 0)?;
     let content = run.content;
+    let art = (content.rom.lorom(), &content.assets.standing_samus);
     let mut controller = seed_controller(&seed)?;
     let mut previous = seed;
-    let first_locked = 444;
-    let final_overrun = 518;
+    let first_locked = 4922;
+    let final_overrun = 4996;
     let vents = &content.assets.looks.shaft_vents.figures;
     let mut retained = 24;
     for cut in 1..=final_overrun {
@@ -1094,15 +954,22 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
             cut,
             place: (&row, local),
         })?;
+        if cut == first_locked {
+            let mut wrong = (*run.view()?.video.video).clone();
+            wrong.committed.objects.0 ^= 1;
+            assert_eq!(
+                compare_live(&wrong, &current, art, local),
+                Err(super::Outcome::Difference {
+                    cut: local,
+                    field: "live-shaft.timer-published-oam".into()
+                }),
+            );
+        }
         if cut >= first_locked {
             assert_eq!(row, "chain-any-0011-DF45");
             assert_eq!(local, cut - first_locked + 165);
-            super::super::blackout::standing::compare_live(
-                &run.view().unwrap().video.video,
-                &current,
-                (content.rom.lorom(), &content.standing_sources),
-                local,
-            )?;
+            let video = &run.view()?.video.video;
+            compare_live(video, &current, art, local)?;
             super::steam::mounted_picture::compare_live_written(
                 (&previous, &current),
                 &run.view().unwrap().video.video,
@@ -1117,7 +984,7 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
         matches!(&run.view().unwrap().state.blackout, Some(blackout) if blackout.awaits_blank())
     );
     super::tests::diagnostic(format_args!(
-        "LOCKED_SHAFT hall=0..{final_overrun} shaft=165..239 cuts={}",
+        "LOCKED_SHAFT arrival=0..{final_overrun} shaft=165..239 cuts={}",
         final_overrun - first_locked + 1
     ));
     Ok(())
@@ -1199,24 +1066,16 @@ fn arrival_display_events_match_native_cuts() {
     let sources = sources();
     let lock = read_lock(&sources).unwrap();
     let mut rows = open_rows(&sources, &lock, "any-ceres-arrival").unwrap();
-    let events = [
-        (86, Readiness::BeamGraphics),
-        (106, Readiness::RoomEffects),
-        (184, Readiness::EnemyGraphics),
-        (185, Readiness::EnemyGraphics),
-        (186, Readiness::EnemyGraphics),
-        (187, Readiness::EnemyGraphics),
-        (188, Readiness::EnemyGraphics),
-        (191, Readiness::EnemyActors),
-    ];
-    for (cut, event) in events {
-        let before = rows.record(cut - 1).unwrap();
-        let after = rows.record(cut).unwrap();
+    let preparation = rows.witnesses().unwrap().preparation;
+    let mut before = rows.record(0).unwrap();
+    for cut in 1..=222 {
+        let after = rows.joined(cut, &before).unwrap();
         assert_eq!(
+            preparation.at(("any-ceres-arrival", cut), cut),
             super::arrival::start(&before, &after),
-            Ok(event),
             "cut {cut}"
         );
+        before = after;
     }
 }
 

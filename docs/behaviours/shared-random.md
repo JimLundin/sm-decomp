@@ -73,13 +73,17 @@ Here `div` is whole-number division and `mod` is the nonnegative remainder.
 ### PassageWorkStarts
 
 - kind: mechanic.
-- summary: the shared sequence advances as the work of each passage frame starts.
+- summary: a passage's room work opens with one shared draw.
 - params: none.
 - switch: none.
-- A new passage work frame starts → take one shared draw before the room and actors
-  read the number [R-passage-start].
-- A cut continues the same work → keep the number, except for the draws of any admitted
-  consumers [R-passage-continues].
+- [RoomClock](room-work.md#roomclock) admits new room work for the passage
+  (`session::modes::WorkStart` is `Began`) → take one shared draw before the
+  room and actors read the number [R-passage-start].
+- RoomClock admits a continuation → keep the number through the opening.
+  Admitted consumers can then draw [R-passage-continues].
+- The passage's room opening follows RoomClock's work permission. The
+  platform supplies its physical timing, including waits before or after
+  the opening draw (T1).
 - checked: oracle (the passage into Ridley's room and the placement numbers on the
   seventeen cached passages); constructed.
 

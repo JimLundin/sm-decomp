@@ -19,7 +19,7 @@ pub struct SpriteRef {
     pub palette: PaletteRef,
 }
 
-#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub struct Track {
     leading: Vec<Offset>,
     last: Offset,
@@ -50,7 +50,7 @@ impl Track {
     }
 }
 
-#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub struct FragmentContent {
     pub sprite: SpriteRef,
     pub anchor: RoomPoint,
@@ -58,14 +58,14 @@ pub struct FragmentContent {
     pub track: Track,
 }
 
-#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub struct DropletContent {
     pub sprite: SpriteRef,
     pub drift: Offset,
     pub track: Track,
 }
 
-#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub struct ShellPictures {
     pub closed: SpriteRef,
     pub hatch: PictureShow,
@@ -74,7 +74,7 @@ pub struct ShellPictures {
     pub release_at: u16,
 }
 
-#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub struct DiscoveryScene {
     pub home: RoomPoint,
     pub shell: ShellPictures,

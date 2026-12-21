@@ -8,7 +8,9 @@ use std::fmt::Debug;
 use enum_map::enum_map;
 
 use session::progress::{Asked, Condition, EnteredRoom, Progress, Rules, Version, WholeEnergy};
-use support::{Answers, Asks, Check, Named, State, Vector, VectorFile};
+use support::{
+    Answers, Asks, Check, DoorMemory, ItemLocation, MapKnowledge, Named, State, Vector, VectorFile,
+};
 use types::{Area, DoorwayId};
 
 fn read(text: &str) -> Result<VectorFile, toml::de::Error> {
@@ -30,6 +32,27 @@ fn answer(asks: &Asks, progress: &Progress, area: Area, rules: &Rules) -> Answer
             Version::Conditional(index) => index,
             Version::Default => conditional.len(),
         };
+    let item_at = |location| {
+        if progress.emptied.contains(location) {
+            ItemLocation::Emptied
+        } else {
+            ItemLocation::Stocked
+        }
+    };
+    let remembered_door = |door| {
+        if progress.opened.contains(door) {
+            DoorMemory::Opened
+        } else {
+            DoorMemory::Unopened
+        }
+    };
+    let map_knowledge = |&Named(area): &Named<Area>| {
+        if progress.maps[area].is_known() {
+            MapKnowledge::Known
+        } else {
+            MapKnowledge::Unknown
+        }
+    };
     Answers {
         room_state: asks.room_states().map(room_state),
         percentage: if asks.percentage == support::AskFor::Read {
@@ -37,19 +60,14 @@ fn answer(asks: &Asks, progress: &Progress, area: Area, rules: &Rules) -> Answer
         } else {
             None
         },
-        emptied: asks.emptied().map(|q| {
-            q.into_iter()
-                .map(|l| progress.emptied.contains(l))
-                .collect()
-        }),
+        emptied: asks.emptied().map(|q| q.into_iter().map(item_at).collect()),
         opened: asks
             .opened()
-            .map(|q| q.into_iter().map(|d| progress.opened.contains(d)).collect()),
-        map_known: asks.map_known.as_ref().map(|q| {
-            q.iter()
-                .map(|&Named(a)| progress.maps[a].is_known())
-                .collect()
-        }),
+            .map(|q| q.into_iter().map(remembered_door).collect()),
+        map_known: asks
+            .map_known
+            .as_ref()
+            .map(|q| q.iter().map(map_knowledge).collect()),
         zebetites: if asks.zebetites == support::AskFor::Read {
             Some(progress.zebetites.get())
         } else {

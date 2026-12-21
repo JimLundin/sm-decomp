@@ -169,27 +169,25 @@ fn state(x: u16, radius: u8) -> beam::State {
 }
 
 #[test]
-fn flying_shot_retains_the_saved_consumption_byte() {
-    #[derive(serde::Serialize)]
-    enum SavedShot<'a> {
-        Free,
-        Flying {
-            body: &'a beam::ShotBody,
-            consumed: bool,
-        },
-    }
+fn flying_shot_retains_the_saved_consumption_tags() {
+    use beam::ShotConsumption;
 
-    let _ = SavedShot::Free;
     let state = state(128, 2);
     let body = state.slots[beam::ShotSlot::Slot0].body().unwrap();
-    for consumed in [false, true] {
-        let saved = canonical::try_to_bytes(&SavedShot::Flying { body, consumed }).unwrap();
+    let mut saved = vec![1];
+    saved.extend(canonical::try_to_bytes(body).unwrap());
+    for (tag, consumed) in [
+        (0, ShotConsumption::Available),
+        (1, ShotConsumption::Consumed),
+    ] {
         let flying = beam::ShotState::Flying {
             body: body.clone(),
-            consumed: beam::ShotConsumption::from(consumed),
+            consumed,
         };
+        saved.push(tag);
         assert_eq!(canonical::try_to_bytes(&flying).unwrap(), saved);
         assert_eq!(canonical::from_bytes(&saved), Ok(flying));
+        saved.pop();
     }
 }
 
@@ -237,10 +235,11 @@ fn ordinary_world(bottom: data::level::BlockKind) -> QuietBeamWorld {
 
 #[test]
 fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
+    use beam::{ContactResponse, ShotState};
     use data::level::{BlockKind, Bts};
-    for (bottom, impact) in [
-        (BlockKind::default(), false),
-        (BlockKind::Solid(Bts(0)), true),
+    for (bottom, response) in [
+        (BlockKind::default(), ContactResponse::Passes),
+        (BlockKind::Solid(Bts(0)), ContactResponse::Blocks),
     ] {
         let world = ordinary_world(bottom);
         let input = input();
@@ -259,14 +258,9 @@ fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
             panic!("projectile contact")
         };
         let held = production.world().projectiles.as_deref().unwrap();
-        assert_eq!(
-            matches!(
-                held.slots[beam::ShotSlot::Slot0],
-                beam::ShotState::Impact { .. }
-            ),
-            impact
-        );
-        if impact {
+        let first = &held.slots[beam::ShotSlot::Slot0];
+        if response == ContactResponse::Blocks {
+            assert!(matches!(first, ShotState::Impact { .. }));
             assert!(matches!(
                 output.events.as_slice(),
                 [
@@ -278,6 +272,7 @@ fn actual_solid_cells_block_only_when_every_contact_cell_blocks() {
                 ]
             ));
         } else {
+            assert!(matches!(first, ShotState::Flying { .. }));
             assert!(matches!(
                 output.events.as_slice(),
                 [beam::Event::Trail { .. }]
@@ -502,11 +497,11 @@ fn opportunity(occurrence: usize, door: collision::DoorContact) -> DoorOpportuni
         occurrence: ActorOccurrence(occurrence),
         actor: ActorSlotIdentity(u8::try_from(occurrence).unwrap()),
         conditions: collision::ContactConditions {
-            actor_updates_enabled: true,
-            interactions_enabled: true,
-            samus_time_stopped: false,
-            enemies_stopped_in_time: false,
-            processing_membership: true,
+            actor_updates: collision::ActorUpdates::Enabled,
+            interactions: collision::Interactions::Enabled,
+            samus_time: collision::ContactTime::Running,
+            enemies_time: collision::ContactTime::Running,
+            processing_membership: collision::ProcessingMembership::Present,
             protection_remaining: collision::ProtectionFrames(0),
         },
         door,

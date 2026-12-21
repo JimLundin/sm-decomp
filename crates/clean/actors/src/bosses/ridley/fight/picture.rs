@@ -71,16 +71,10 @@ pub enum FightColours {
     Hurt,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum TailPicture {
     Shown,
     Hidden,
-}
-
-impl From<bool> for TailPicture {
-    fn from(shown: bool) -> Self {
-        if shown { Self::Shown } else { Self::Hidden }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -205,20 +199,10 @@ pub enum RoomLayerOrder {
     After,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum BabyPicture {
     WithRidley,
     Separate,
-}
-
-impl From<bool> for BabyPicture {
-    fn from(with_ridley: bool) -> Self {
-        if with_ridley {
-            Self::WithRidley
-        } else {
-            Self::Separate
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

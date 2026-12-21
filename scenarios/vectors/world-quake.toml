@@ -5,13 +5,13 @@
 #   kind = { reach = "Whole" | "Back" | "Front" | "Scenery", size = 1..3,
 #            direction = "Diagonal" | "Sideways" | "UpAndDown" }.
 # Inputs, each optional:
-#   `start = { kind = {...}, frames = 0..65535 }`, or `stop = true`: another part of the game
-#     starts or stops a shake before the frame's update (spec, Order that matters);
+#   orders run before the update, each { order = "Start", kind = {...}, frames = 0..65535 }
+#     or { order = "Stop" } (spec, Order that matters);
 #   `opportunity = "Absent"`: the scheduler skips the update (a passage); default ordinary;
 #   `time = "Held"`: time is stopped this frame; default running.
 # `drawn = { x, y }`: Drawing's query for an actor's projectile, after the inputs and before
 #   the update; omitted where a recorded vector cannot observe it.
-# `effects`: what the update publishes, `front` and `back` offsets `{ x, y }` and `actors`
+# `effects`: what the update publishes, `front` and `back` offsets `{ x, y }` and `actor_shake`
 #   (every actor the room runs is asked to shake); omitted when there is no opportunity.
 # An independent start uses its own full State. A continuation (`continues`) starts from the
 # full result of the vector it names, carried through a fresh restoration.
@@ -22,7 +22,7 @@ id = "R-quiet-frame"
 source = "recorded"
 entries = ["QuietQuakePhase"]
 before = { remaining = 0, phase = 402 }
-effects = { front = { x = 0, y = 0 }, back = { x = 0, y = 0 }, actors = false }
+effects = { front = { x = 0, y = 0 }, back = { x = 0, y = 0 }, actor_shake = "Unasked" }
 after = { remaining = 0, phase = 403 }
 
 [[vector]]
@@ -30,7 +30,7 @@ id = "C-other-phase"
 source = "constructed"
 entries = ["QuietQuakePhase"]
 before = { remaining = 0, phase = 290 }
-effects = { front = { x = 0, y = 0 }, back = { x = 0, y = 0 }, actors = false }
+effects = { front = { x = 0, y = 0 }, back = { x = 0, y = 0 }, actor_shake = "Unasked" }
 after = { remaining = 0, phase = 291 }
 
 [[vector]]
@@ -39,7 +39,7 @@ source = "constructed"
 entries = ["QuietQuakePhase"]
 before = { remaining = 0, phase = 32767 }
 drawn = { x = 0, y = 0 }
-effects = { front = { x = 0, y = 0 }, back = { x = 0, y = 0 }, actors = false }
+effects = { front = { x = 0, y = 0 }, back = { x = 0, y = 0 }, actor_shake = "Unasked" }
 after = { remaining = 0, phase = 32768 }
 
 [[vector]]
@@ -47,7 +47,7 @@ id = "C-wrap"
 source = "constructed"
 entries = ["QuietQuakePhase"]
 before = { remaining = 0, phase = 65535 }
-effects = { front = { x = 0, y = 0 }, back = { x = 0, y = 0 }, actors = false }
+effects = { front = { x = 0, y = 0 }, back = { x = 0, y = 0 }, actor_shake = "Unasked" }
 after = { remaining = 0, phase = 0 }
 
 [[vector]]
@@ -56,7 +56,7 @@ source = "constructed"
 entries = ["QuietQuakePhase"]
 continues = "C-wrap"
 before = { remaining = 0, phase = 0 }
-effects = { front = { x = 0, y = 0 }, back = { x = 0, y = 0 }, actors = false }
+effects = { front = { x = 0, y = 0 }, back = { x = 0, y = 0 }, actor_shake = "Unasked" }
 after = { remaining = 0, phase = 1 }
 
 [[vector]]
@@ -65,7 +65,7 @@ source = "constructed"
 entries = ["QuietQuakePhase"]
 continues = "C-other-phase"
 before = { remaining = 0, phase = 291 }
-effects = { front = { x = 0, y = 0 }, back = { x = 0, y = 0 }, actors = false }
+effects = { front = { x = 0, y = 0 }, back = { x = 0, y = 0 }, actor_shake = "Unasked" }
 after = { remaining = 0, phase = 292 }
 
 [[vector]]
@@ -75,7 +75,7 @@ entries = ["QuietQuakePhase", "ShakenActors"]
 time = "Held"
 before = { remaining = 0, phase = 77 }
 drawn = { x = 0, y = 0 }
-effects = { front = { x = 0, y = 0 }, back = { x = 0, y = 0 }, actors = false }
+effects = { front = { x = 0, y = 0 }, back = { x = 0, y = 0 }, actor_shake = "Unasked" }
 after = { remaining = 0, phase = 78 }
 
 # The doors' small escape shake in room 5: started and spent over two frames.
@@ -85,8 +85,8 @@ id = "R-small-starts"
 source = "recorded"
 entries = ["ShakeStarts", "ShakeCountsDown", "ShakenLayers", "ShakenActors"]
 before = { remaining = 0, phase = 2396 }
-start = { kind = { reach = "Whole", size = 1, direction = "Diagonal" }, frames = 2 }
-effects = { front = { x = -1, y = -1 }, back = { x = -1, y = -1 }, actors = true }
+orders = [{ order = "Start", kind = { reach = "Whole", size = 1, direction = "Diagonal" }, frames = 2 }]
+effects = { front = { x = -1, y = -1 }, back = { x = -1, y = -1 }, actor_shake = "Asked" }
 after = { remaining = 1, phase = 2397, kind = { reach = "Whole", size = 1, direction = "Diagonal" } }
 
 [[vector]]
@@ -94,7 +94,7 @@ id = "R-small-ends"
 source = "recorded"
 entries = ["ShakeCountsDown", "ShakenLayers", "ShakenActors"]
 before = { remaining = 1, phase = 2397, kind = { reach = "Whole", size = 1, direction = "Diagonal" } }
-effects = { front = { x = 1, y = 1 }, back = { x = 1, y = 1 }, actors = true }
+effects = { front = { x = 1, y = 1 }, back = { x = 1, y = 1 }, actor_shake = "Asked" }
 after = { remaining = 0, phase = 2398 }
 
 # The doors' strong escape shake in room 5: four frames.
@@ -104,8 +104,8 @@ id = "R-strong-starts"
 source = "recorded"
 entries = ["ShakeStarts", "ShakeCountsDown", "ShakenLayers", "ShakenActors"]
 before = { remaining = 0, phase = 2400 }
-start = { kind = { reach = "Whole", size = 3, direction = "Diagonal" }, frames = 4 }
-effects = { front = { x = 3, y = 3 }, back = { x = 3, y = 3 }, actors = true }
+orders = [{ order = "Start", kind = { reach = "Whole", size = 3, direction = "Diagonal" }, frames = 4 }]
+effects = { front = { x = 3, y = 3 }, back = { x = 3, y = 3 }, actor_shake = "Asked" }
 after = { remaining = 3, phase = 2401, kind = { reach = "Whole", size = 3, direction = "Diagonal" } }
 
 [[vector]]
@@ -113,7 +113,7 @@ id = "R-strong-second"
 source = "recorded"
 entries = ["ShakeCountsDown", "ShakenLayers", "ShakenActors"]
 before = { remaining = 3, phase = 2401, kind = { reach = "Whole", size = 3, direction = "Diagonal" } }
-effects = { front = { x = -3, y = -3 }, back = { x = -3, y = -3 }, actors = true }
+effects = { front = { x = -3, y = -3 }, back = { x = -3, y = -3 }, actor_shake = "Asked" }
 after = { remaining = 2, phase = 2402, kind = { reach = "Whole", size = 3, direction = "Diagonal" } }
 
 [[vector]]
@@ -121,7 +121,7 @@ id = "R-strong-third"
 source = "recorded"
 entries = ["ShakeCountsDown", "ShakenLayers", "ShakenActors"]
 before = { remaining = 2, phase = 2402, kind = { reach = "Whole", size = 3, direction = "Diagonal" } }
-effects = { front = { x = -3, y = -3 }, back = { x = -3, y = -3 }, actors = true }
+effects = { front = { x = -3, y = -3 }, back = { x = -3, y = -3 }, actor_shake = "Asked" }
 after = { remaining = 1, phase = 2403, kind = { reach = "Whole", size = 3, direction = "Diagonal" } }
 
 [[vector]]
@@ -129,7 +129,7 @@ id = "R-strong-ends"
 source = "recorded"
 entries = ["ShakeCountsDown", "ShakenLayers", "ShakenActors"]
 before = { remaining = 1, phase = 2403, kind = { reach = "Whole", size = 3, direction = "Diagonal" } }
-effects = { front = { x = 3, y = 3 }, back = { x = 3, y = 3 }, actors = true }
+effects = { front = { x = 3, y = 3 }, back = { x = 3, y = 3 }, actor_shake = "Asked" }
 after = { remaining = 0, phase = 2404 }
 
 # A passage: the next room's building stops the shake, and a door of the next room starts one
@@ -141,7 +141,7 @@ source = "recorded"
 entries = ["ShakeStarts", "ShakeCountsDown"]
 opportunity = "Absent"
 before = { remaining = 1, phase = 2491, kind = { reach = "Whole", size = 1, direction = "Diagonal" } }
-stop = true
+orders = [{ order = "Stop" }]
 after = { remaining = 0, phase = 2491 }
 
 [[vector]]
@@ -150,7 +150,7 @@ source = "recorded"
 entries = ["ShakeStarts", "ShakeCountsDown"]
 opportunity = "Absent"
 before = { remaining = 0, phase = 2491 }
-start = { kind = { reach = "Whole", size = 1, direction = "Diagonal" }, frames = 2 }
+orders = [{ order = "Start", kind = { reach = "Whole", size = 1, direction = "Diagonal" }, frames = 2 }]
 after = { remaining = 2, phase = 2491, kind = { reach = "Whole", size = 1, direction = "Diagonal" } }
 
 # Ridley's room: the getaway's long shake of the back layer, its last frame, and the small shake
@@ -161,8 +161,8 @@ id = "R-getaway-starts"
 source = "recorded"
 entries = ["ShakeStarts", "ShakeCountsDown", "ShakenLayers", "ShakenActors"]
 before = { remaining = 0, phase = 2045 }
-start = { kind = { reach = "Back", size = 3, direction = "Diagonal" }, frames = 64 }
-effects = { front = { x = 0, y = 0 }, back = { x = 3, y = 3 }, actors = true }
+orders = [{ order = "Start", kind = { reach = "Back", size = 3, direction = "Diagonal" }, frames = 64 }]
+effects = { front = { x = 0, y = 0 }, back = { x = 3, y = 3 }, actor_shake = "Asked" }
 after = { remaining = 63, phase = 2046, kind = { reach = "Back", size = 3, direction = "Diagonal" } }
 
 [[vector]]
@@ -170,7 +170,7 @@ id = "R-back-ends"
 source = "recorded"
 entries = ["ShakeCountsDown", "ShakenLayers", "ShakenActors"]
 before = { remaining = 1, phase = 2108, kind = { reach = "Back", size = 3, direction = "Diagonal" } }
-effects = { front = { x = 0, y = 0 }, back = { x = 3, y = 3 }, actors = true }
+effects = { front = { x = 0, y = 0 }, back = { x = 3, y = 3 }, actor_shake = "Asked" }
 after = { remaining = 0, phase = 2109 }
 
 [[vector]]
@@ -178,8 +178,8 @@ id = "R-back-small-starts"
 source = "recorded"
 entries = ["ShakeStarts", "ShakeCountsDown", "ShakenLayers", "ShakenActors"]
 before = { remaining = 0, phase = 2389 }
-start = { kind = { reach = "Back", size = 1, direction = "Diagonal" }, frames = 2 }
-effects = { front = { x = 0, y = 0 }, back = { x = -1, y = -1 }, actors = true }
+orders = [{ order = "Start", kind = { reach = "Back", size = 1, direction = "Diagonal" }, frames = 2 }]
+effects = { front = { x = 0, y = 0 }, back = { x = -1, y = -1 }, actor_shake = "Asked" }
 after = { remaining = 1, phase = 2390, kind = { reach = "Back", size = 1, direction = "Diagonal" } }
 
 # Reaches, sizes and directions no Ceres record shows.
@@ -190,7 +190,7 @@ source = "constructed"
 entries = ["ShakeCountsDown", "ShakenLayers", "ShakenActors"]
 before = { remaining = 5, phase = 10, kind = { reach = "Front", size = 2, direction = "Sideways" } }
 drawn = { x = 0, y = 0 }
-effects = { front = { x = 2, y = 0 }, back = { x = 0, y = 0 }, actors = false }
+effects = { front = { x = 2, y = 0 }, back = { x = 0, y = 0 }, actor_shake = "Unasked" }
 after = { remaining = 4, phase = 11, kind = { reach = "Front", size = 2, direction = "Sideways" } }
 
 [[vector]]
@@ -199,7 +199,7 @@ source = "constructed"
 entries = ["ShakeCountsDown", "ShakenLayers", "ShakenActors"]
 before = { remaining = 7, phase = 1200, kind = { reach = "Scenery", size = 3, direction = "UpAndDown" } }
 drawn = { x = 0, y = 0 }
-effects = { front = { x = 0, y = -3 }, back = { x = 0, y = -3 }, actors = false }
+effects = { front = { x = 0, y = -3 }, back = { x = 0, y = -3 }, actor_shake = "Unasked" }
 after = { remaining = 6, phase = 1201, kind = { reach = "Scenery", size = 3, direction = "UpAndDown" } }
 
 [[vector]]
@@ -208,7 +208,7 @@ source = "constructed"
 entries = ["ShakeCountsDown", "ShakenLayers", "ShakenActors"]
 before = { remaining = 6, phase = 4000, kind = { reach = "Whole", size = 2, direction = "Sideways" } }
 drawn = { x = -2, y = 0 }
-effects = { front = { x = -2, y = 0 }, back = { x = -2, y = 0 }, actors = true }
+effects = { front = { x = -2, y = 0 }, back = { x = -2, y = 0 }, actor_shake = "Asked" }
 after = { remaining = 5, phase = 4001, kind = { reach = "Whole", size = 2, direction = "Sideways" } }
 
 [[vector]]
@@ -217,7 +217,7 @@ source = "constructed"
 entries = ["ShakeCountsDown", "ShakenLayers", "ShakenActors"]
 before = { remaining = 4, phase = 61, kind = { reach = "Back", size = 1, direction = "UpAndDown" } }
 drawn = { x = 0, y = 1 }
-effects = { front = { x = 0, y = 0 }, back = { x = 0, y = 1 }, actors = true }
+effects = { front = { x = 0, y = 0 }, back = { x = 0, y = 1 }, actor_shake = "Asked" }
 after = { remaining = 3, phase = 62, kind = { reach = "Back", size = 1, direction = "UpAndDown" } }
 
 [[vector]]
@@ -226,7 +226,7 @@ source = "constructed"
 entries = ["ShakeCountsDown", "ShakenLayers", "ShakenActors"]
 before = { remaining = 3, phase = 800, kind = { reach = "Whole", size = 3, direction = "Diagonal" } }
 drawn = { x = -3, y = -3 }
-effects = { front = { x = -3, y = -3 }, back = { x = -3, y = -3 }, actors = true }
+effects = { front = { x = -3, y = -3 }, back = { x = -3, y = -3 }, actor_shake = "Asked" }
 after = { remaining = 2, phase = 801, kind = { reach = "Whole", size = 3, direction = "Diagonal" } }
 
 # Starts and stops.
@@ -236,9 +236,9 @@ id = "C-start-replaces"
 source = "constructed"
 entries = ["ShakeStarts", "ShakeCountsDown", "ShakenLayers", "ShakenActors"]
 before = { remaining = 40, phase = 300, kind = { reach = "Back", size = 3, direction = "Diagonal" } }
-start = { kind = { reach = "Whole", size = 1, direction = "Diagonal" }, frames = 2 }
+orders = [{ order = "Start", kind = { reach = "Whole", size = 1, direction = "Diagonal" }, frames = 2 }]
 drawn = { x = -1, y = -1 }
-effects = { front = { x = -1, y = -1 }, back = { x = -1, y = -1 }, actors = true }
+effects = { front = { x = -1, y = -1 }, back = { x = -1, y = -1 }, actor_shake = "Asked" }
 after = { remaining = 1, phase = 301, kind = { reach = "Whole", size = 1, direction = "Diagonal" } }
 
 [[vector]]
@@ -248,7 +248,7 @@ entries = ["ShakeCountsDown", "ShakenLayers", "ShakenActors"]
 continues = "C-start-replaces"
 before = { remaining = 1, phase = 301, kind = { reach = "Whole", size = 1, direction = "Diagonal" } }
 drawn = { x = 1, y = 1 }
-effects = { front = { x = 1, y = 1 }, back = { x = 1, y = 1 }, actors = true }
+effects = { front = { x = 1, y = 1 }, back = { x = 1, y = 1 }, actor_shake = "Asked" }
 after = { remaining = 0, phase = 302 }
 
 [[vector]]
@@ -256,9 +256,9 @@ id = "C-start-long"
 source = "constructed"
 entries = ["ShakeStarts", "ShakeCountsDown", "ShakenLayers", "ShakenActors"]
 before = { remaining = 0, phase = 65535 }
-start = { kind = { reach = "Front", size = 3, direction = "Sideways" }, frames = 65535 }
+orders = [{ order = "Start", kind = { reach = "Front", size = 3, direction = "Sideways" }, frames = 65535 }]
 drawn = { x = 0, y = 0 }
-effects = { front = { x = -3, y = 0 }, back = { x = 0, y = 0 }, actors = false }
+effects = { front = { x = -3, y = 0 }, back = { x = 0, y = 0 }, actor_shake = "Unasked" }
 after = { remaining = 65534, phase = 0, kind = { reach = "Front", size = 3, direction = "Sideways" } }
 
 [[vector]]
@@ -267,7 +267,7 @@ source = "constructed"
 entries = ["ShakeCountsDown", "ShakenLayers"]
 continues = "C-start-long"
 before = { remaining = 65534, phase = 0, kind = { reach = "Front", size = 3, direction = "Sideways" } }
-effects = { front = { x = -3, y = 0 }, back = { x = 0, y = 0 }, actors = false }
+effects = { front = { x = -3, y = 0 }, back = { x = 0, y = 0 }, actor_shake = "Unasked" }
 after = { remaining = 65533, phase = 1, kind = { reach = "Front", size = 3, direction = "Sideways" } }
 
 [[vector]]
@@ -276,7 +276,7 @@ source = "constructed"
 entries = ["ShakeStarts"]
 opportunity = "Absent"
 before = { remaining = 37, phase = 5150, kind = { reach = "Back", size = 3, direction = "Diagonal" } }
-stop = true
+orders = [{ order = "Stop" }]
 drawn = { x = 0, y = 0 }
 after = { remaining = 0, phase = 5150 }
 
@@ -286,7 +286,7 @@ source = "constructed"
 entries = ["ShakeStarts"]
 opportunity = "Absent"
 before = { remaining = 12, phase = 640, kind = { reach = "Scenery", size = 2, direction = "Sideways" } }
-start = { kind = { reach = "Whole", size = 3, direction = "Diagonal" }, frames = 0 }
+orders = [{ order = "Start", kind = { reach = "Whole", size = 3, direction = "Diagonal" }, frames = 0 }]
 drawn = { x = 0, y = 0 }
 after = { remaining = 0, phase = 640 }
 
@@ -299,7 +299,7 @@ entries = ["ShakeCountsDown", "ShakenActors"]
 time = "Held"
 before = { remaining = 3, phase = 500, kind = { reach = "Whole", size = 3, direction = "Diagonal" } }
 drawn = { x = 0, y = 0 }
-effects = { front = { x = 0, y = 0 }, back = { x = 0, y = 0 }, actors = false }
+effects = { front = { x = 0, y = 0 }, back = { x = 0, y = 0 }, actor_shake = "Unasked" }
 after = { remaining = 3, phase = 501, kind = { reach = "Whole", size = 3, direction = "Diagonal" } }
 
 [[vector]]

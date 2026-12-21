@@ -3,7 +3,8 @@ use rooms::doors::{Activity, Doors, Report};
 use session::modes::WorkStart;
 use sound::EffectOffer;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, types::serde::Deserialize)]
+#[serde(crate = "types::serde")]
 pub enum JumpHistoryVisit {
     Offered,
     Held,
@@ -24,7 +25,7 @@ pub fn passage_jump_history(doors: &Doors, work: WorkStart, report: &Report) -> 
     let offered = if doors.brightening() {
         work.began()
     } else {
-        report.runs[Activity::Drawn]
+        report.runs.contains(Activity::Drawn)
     };
     if offered {
         JumpHistoryVisit::Offered

@@ -54,7 +54,7 @@ struct After {
     #[serde(default)]
     music: Vec<MusicRequest>,
     #[serde(default)]
-    unsupported: Support,
+    support: Support,
 }
 
 fn vectors() -> Vec<Vector> {
@@ -135,7 +135,7 @@ fn frame_end(vector: &Vector) -> FrameEnd {
             .get(frame)
             .into_iter()
             .flatten()
-            .map(|name| (button(name), true))
+            .map(|name| button(name))
             .collect()
     };
     assert!(
@@ -158,7 +158,7 @@ fn mismatches(vector: &Vector) -> Vec<String> {
     };
     let outcome = end_frame(before, rules(&vector.rules), &frame_end(vector));
     let after = &vector.after;
-    let report = match (outcome, after.unsupported) {
+    let report = match (outcome, after.support) {
         (Err(UnsupportedStage), Support::Unsupported) => return Vec::new(),
         (Ok(report), Support::Supported) => report,
         (outcome, _) => return Vec::from([format!("outcome {outcome:?}")]),

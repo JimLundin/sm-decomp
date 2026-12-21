@@ -34,7 +34,7 @@ pub use her_control::MovedBy;
 pub use inputs::{
     AreaMap, CancelButton, ClickContext, Controls, Dropped, FrameCount, FrameInputs, MiniMapInputs,
     MiniMapTurn, MiniMapWake, MotherBrainFall, NewArea, OutOfPlayInputs, Room, SelectButton,
-    StockAtStart,
+    StockAtStart, bound_item_controls,
 };
 pub use map::{HerMap, MapCellSet, MapPictures};
 pub use mini_map::{OpeningPreview, PreviewCell};

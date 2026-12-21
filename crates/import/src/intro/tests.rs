@@ -3,7 +3,9 @@ use crate::reader::{Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use data::assets::intro::GridSize;
 use data::level::Block;
-use scenes::intro::state::{Letter, PictureName, Shows, Signal, TextPlace};
+use scenes::intro::state::{
+    BabyScript, CaretScript, EyesScript, Letter, PageScript, PictureName, Shows, Signal, TextPlace,
+};
 use types::program::{At, Frames, Step, StepIndex, Times};
 
 struct Image(Vec<u8>);
@@ -63,10 +65,10 @@ fn scene() -> Image {
 #[test]
 fn the_scripts_are_read_from_their_lists() {
     let image = scene();
-    let scene = import(Lorom::new(&image.0)).unwrap();
+    let scene = import(Lorom::new(&image.0)).unwrap().scene;
     let places = super::list_places(Lorom::new(&image.0)).unwrap();
     assert_eq!(
-        scene.page_five.0,
+        scene.pages[PageScript::Five].0,
         [
             Step::Show {
                 shows: Shows::Nothing,
@@ -84,30 +86,36 @@ fn the_scripts_are_read_from_their_lists() {
         ]
     );
     assert_eq!(
-        scene.baby.0.get(2),
+        scene.baby[BabyScript::Examination].0.get(2),
         Some(&Step::Repeat {
             from: StepIndex(0),
             times: Times::new(3).unwrap()
         })
     );
-    assert_eq!(scene.baby.0.get(3), Some(&Step::Signal(Signal::PageFive)));
-    assert_eq!(scene.baby.0.get(5), Some(&Step::Goto(StepIndex(4))));
     assert_eq!(
-        scene.caret_steady.0.get(1),
+        scene.baby[BabyScript::Examination].0.get(3),
+        Some(&Step::Signal(Signal::PageFive))
+    );
+    assert_eq!(
+        scene.baby[BabyScript::Examination].0.get(5),
+        Some(&Step::Goto(StepIndex(4)))
+    );
+    assert_eq!(
+        scene.caret[CaretScript::Steady].0.get(1),
         Some(&Step::Show {
             shows: Shows::Nothing,
             hold: Frames::new(5).unwrap()
         })
     );
     assert_eq!(
-        scene.eyes_staring.0.first(),
+        scene.eyes[EyesScript::Staring].0.first(),
         Some(&Step::Show {
             shows: Shows::Image(PictureName("EyesOpen".into())),
             hold: Frames::new(0x40).unwrap()
         })
     );
     assert_eq!(
-        scene.page_one.0,
+        scene.pages[PageScript::One].0,
         [
             Step::Show {
                 shows: Shows::Nothing,

@@ -126,9 +126,10 @@ impl<'e, 'o> ser::Serializer for &'e mut Encoder<'o> {
         serialize_u64: u64, serialize_u128: u128,
     );
 
-    fn serialize_bool(self, value: bool) -> Result<(), Error> {
-        self.out.push(u8::from(value));
-        Ok(())
+    fn serialize_bool(self, _value: bool) -> Result<(), Error> {
+        Err(Error::Custom(String::from(
+            "canonical encoding does not support Boolean values",
+        )))
     }
 
     fn serialize_f32(self, value: f32) -> Result<(), Error> {

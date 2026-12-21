@@ -1,0 +1,449 @@
+use super::super::background::{HEIGHT, TiledLayer, WIDTH};
+use super::{Fields, Lane, Outcome, RoomVideo, record_pair};
+use crate::replay::played::cinematic::lit;
+use crate::replay::sprites::{SpriteInk, SpritePicture, SpriteTile, oam_bytes, read_tile};
+use crate::replay::{compare::encode, data_failure, shaft_entry::small_tiled_room};
+use data::assets::art::{BackgroundPriority, TILE_SIDE};
+use game::state::video::{BgMode, Layer, OAM_SPRITES, ObjectSelect, Registers, Video};
+use oracle_record::FrameRecord;
+use std::collections::BTreeMap;
+
+const SHAFT_HUD_LINES: usize = 31;
+const AFFINE_SIDE: usize = 1024;
+const ROOM_PLANE_MODE: usize = 0x07ec;
+const OVERLAY_ART: core::ops::Range<usize> = 0x7000..0x7200;
+
+#[derive(Clone, Copy)]
+pub(super) enum ShaftSprite {
+    Overlay,
+    Effect,
+}
+
+pub(super) struct ShaftDraw {
+    pub(super) field: &'static str,
+    pub(super) lane: Lane,
+    pub(super) kind: ShaftSprite,
+    pub(super) slots: core::ops::Range<usize>,
+}
+
+impl ShaftDraw {
+    pub(super) fn compare(
+        &self,
+        room: &RoomVideo,
+        frame: &super::super::Frame<'_>,
+        fields: Fields<'_>,
+    ) -> Result<(), Outcome> {
+        let record = frame.current;
+        let video = &room.video;
+        let view = crate::ppu::registers(&record.ppu);
+        let native_shadow;
+        let (native, produced) = match self.lane {
+            Lane::Published => (
+                (&record.oam[..], &record.cgram[..], None),
+                (
+                    &video.memory.oam,
+                    video.memory.cgram.map(|word| word.0),
+                    None,
+                ),
+            ),
+            Lane::Prepared => {
+                native_shadow = crate::source::PALETTE_BUFFER
+                    .read(&record.wram)
+                    .map_err(|_| data_failure(Some(frame.cut), "shaft prepared colours"))?
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .copied()
+                    .map(u16::from_le_bytes)
+                    .collect::<Vec<_>>();
+                let shadow = record
+                    .wram
+                    .get(crate::replay::ridley_warning_native::SHADOW_OAM)
+                    .ok_or_else(|| data_failure(Some(frame.cut), "shaft prepared draw"))?;
+                (
+                    (
+                        shadow,
+                        native_shadow.as_slice(),
+                        Some(prepared_sprite_count(record)?),
+                    ),
+                    (
+                        &video.batch.oam,
+                        video.batch.cgram.map(|word| word.0),
+                        Some(usize::from(video.batch.sprites.0)),
+                    ),
+                )
+            }
+        };
+        let before = Art {
+            vram: &record.vram,
+            cgram: native.1,
+        };
+        let after = Art {
+            vram: &video.memory.vram,
+            cgram: &produced.1,
+        };
+        record_pair(
+            frame.cut,
+            self.field,
+            (
+                self.drawing(&view, (native.0, native.2), before)?,
+                self.drawing(&view, (&oam_bytes(produced.0), produced.2), after)?,
+            ),
+            fields,
+        )
+    }
+
+    fn drawing(
+        &self,
+        view: &Registers,
+        (oam, count): (&[u8], Option<usize>),
+        art: Art<'_>,
+    ) -> Result<Vec<u8>, Outcome> {
+        let picture = match count {
+            Some(count) => SpritePicture::prepared(oam, count, view)?,
+            None => SpritePicture::published(oam, view)?,
+        };
+        let placements = picture.placements(self.slots.clone());
+        let tiles = picture
+            .tiles(self.slots.clone())
+            .iter()
+            .map(|tile| self.tile(tile, art))
+            .collect::<Result<Vec<_>, _>>()?;
+        encode(self.field, &(placements, tiles))
+    }
+
+    fn tile(&self, tile: &SpriteTile, art: Art<'_>) -> Result<TilePicture, Outcome> {
+        let address = tile.address;
+        let palette = tile.palette_start();
+        let content = if matches!(self.kind, ShaftSprite::Effect) || !OVERLAY_ART.contains(&address)
+        {
+            let [address_lo, address_hi, palette_lo, palette_hi] = tile.selection()?;
+            TileContent::Borrowed {
+                address: u16::from_le_bytes([address_lo, address_hi]),
+                palette: u16::from_le_bytes([palette_lo, palette_hi]),
+            }
+        } else {
+            let pattern = read_tile(art.vram, address)?;
+            let pixels = tile
+                .pixels(&pattern)
+                .map(|index| ink(art.cgram, palette, index))
+                .collect::<Result<_, _>>()?;
+            TileContent::Painted(pixels)
+        };
+        Ok(TilePicture {
+            coverage: tile.coverage(),
+            content,
+        })
+    }
+}
+
+#[derive(serde::Serialize)]
+struct TilePicture {
+    coverage: [u8; 4],
+    content: TileContent,
+}
+
+#[derive(serde::Serialize)]
+enum TileContent {
+    Borrowed { address: u16, palette: u16 },
+    Painted(Vec<Option<render::Colour>>),
+}
+
+#[derive(Clone, Copy)]
+struct Art<'a> {
+    vram: &'a [u16],
+    cgram: &'a [u16],
+}
+
+fn ink(palette: &[u16], row: usize, index: u8) -> Result<Option<render::Colour>, Outcome> {
+    if index == 0 {
+        return Ok(None);
+    }
+    palette
+        .get(row.strict_add(usize::from(index)))
+        .and_then(|&rgb| render::Colour::new(rgb & 0x7fff))
+        .map(Some)
+        .ok_or_else(|| data_failure(None, "room art colour"))
+}
+
+fn prepared_sprite_count(record: &FrameRecord) -> Result<usize, Outcome> {
+    let count = crate::source::WramWord {
+        name: "prepared room draw cursor",
+        offset: 0x0590,
+    }
+    .read(&record.wram)
+    .map_err(|_| data_failure(Some(record.index), "prepared room draw cursor"))?;
+    Ok(usize::from(count) / 4)
+}
+
+pub(super) fn compare_arrival_hud(
+    video: &Video,
+    record: &FrameRecord,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let view = crate::ppu::registers(&record.ppu);
+    if !lit(&view) || !view.sub_screen.contains(Layer::Bg3) {
+        return Ok(());
+    }
+    let colours = video.memory.cgram.map(|word| word.0);
+    let native = Art {
+        vram: &record.vram,
+        cgram: &record.cgram,
+    };
+    let played = Art {
+        vram: &video.memory.vram,
+        cgram: &colours,
+    };
+    let hud = TiledLayer::from_screen(&view, 2)?;
+    let actual = TiledLayer::at(&video.committed, 2, view.scroll[2])?;
+    let shown = (1..=SHAFT_HUD_LINES).flat_map(|y| (0..WIDTH).map(move |x| [x, y]));
+    for point in shown {
+        let expected = hud
+            .pixel(point, (native.vram, native.cgram))?
+            .map(|(_, c)| c);
+        let displayed = actual
+            .pixel(point, (played.vram, played.cgram))?
+            .map(|(_, c)| c);
+        if expected != displayed {
+            return Err(Outcome::Difference {
+                cut,
+                field: "room-video.arrival-hud-glyphs".into(),
+            });
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn compare_shaft_backdrop(
+    video: &Video,
+    record: &FrameRecord,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let view = crate::ppu::registers(&record.ppu);
+    let room_mode = record.wram.get(ROOM_PLANE_MODE).copied().map(BgMode);
+    if !matches!(room_mode, Some(mode) if mode.is_mode7()) || !view.main_screen.contains(Layer::Bg1)
+    {
+        return Ok(());
+    }
+    let origin = picture_origin(&view).ok_or_else(|| data_failure(Some(cut), "hall shaft view"))?;
+    let colours = video.memory.cgram.map(|word| word.0);
+    let native = Art {
+        vram: &record.vram,
+        cgram: &record.cgram,
+    };
+    let played = Art {
+        vram: &video.memory.vram,
+        cgram: &colours,
+    };
+    compare_affine_plane(native, played, origin, cut)
+}
+
+fn picture_origin(view: &Registers) -> Option<[usize; 2]> {
+    let [scroll, ..] = view.scroll;
+    if view.mode7.matrix != [256, 0, 0, 256] || view.mode7.select.0 & 0x83 != 0 {
+        return None;
+    }
+    Some([usize::from(scroll.x), usize::from(scroll.y)])
+}
+
+fn compare_affine_plane(
+    native: Art<'_>,
+    produced: Art<'_>,
+    [x0, y0]: [usize; 2],
+    cut: u64,
+) -> Result<(), Outcome> {
+    let viewport = (SHAFT_HUD_LINES.saturating_add(1)..=HEIGHT).flat_map(|y| {
+        (0..WIDTH).map(move |x| {
+            [
+                x0.strict_add(x) % AFFINE_SIDE,
+                y0.strict_add(y) % AFFINE_SIDE,
+            ]
+        })
+    });
+    for point in viewport {
+        if texel(native, point)? != texel(produced, point)? {
+            return Err(Outcome::Difference {
+                cut,
+                field: "room-video.shaft-affine-art".into(),
+            });
+        }
+    }
+    Ok(())
+}
+
+fn texel(art: Art<'_>, [x, y]: [usize; 2]) -> Result<Option<render::Colour>, Outcome> {
+    let bad = || data_failure(None, "shaft affine art");
+    let pixel = texel_address(art.vram, [x, y]).ok_or_else(bad)?;
+    let index = art.vram.get(pixel).ok_or_else(bad)?.to_le_bytes()[1];
+    ink(art.cgram, 0, index)
+}
+
+fn texel_address(art: &[u16], [x, y]: [usize; 2]) -> Option<usize> {
+    let width = AFFINE_SIDE / TILE_SIDE;
+    let entry = (y / TILE_SIDE).strict_mul(width).strict_add(x / TILE_SIDE);
+    let tile = usize::from(art.get(entry)?.to_le_bytes()[0]);
+    let row = tile.strict_mul(TILE_SIDE).strict_add(y % TILE_SIDE);
+    Some(row.strict_mul(TILE_SIDE).strict_add(x % TILE_SIDE))
+}
+
+type Sheets<'a> = &'a [(&'a str, core::ops::Range<usize>)];
+
+fn sheet_field(sheets: Sheets<'_>, address: usize) -> Option<&str> {
+    sheets
+        .iter()
+        .find(|(_, span)| span.contains(&address))
+        .map(|&(field, _)| field)
+}
+
+pub(super) enum ArtBank {
+    Carried(ObjectSelect),
+    Recorded,
+}
+
+pub(super) fn compare_borrowed_draw_art(
+    video: &Video,
+    record: &FrameRecord,
+    cut: u64,
+    (sheets, bank): (Sheets<'_>, ArtBank),
+) -> Result<(), Outcome> {
+    let view = crate::ppu::registers(&record.ppu);
+    if !lit(&view) || !view.main_screen.contains(Layer::Objects) {
+        return Ok(());
+    }
+    let draws = SpritePicture::published(&record.oam, &view)?;
+    if let ArtBank::Carried(bank) = bank
+        && small_tiled_room(view.mode)
+    {
+        return compare_banked_art(record, video, (&view, &draws), (sheets, bank, cut));
+    }
+    for tile in draws.tiles(0..OAM_SPRITES) {
+        let Some(field) = sheet_field(sheets, tile.address) else {
+            continue;
+        };
+        let native = read_tile(&record.vram, tile.address)?;
+        let produced = read_tile(&video.memory.vram, tile.address)?;
+        if !tile.pixels(&native).eq(tile.pixels(&produced)) {
+            return Err(Outcome::Difference {
+                cut,
+                field: field.into(),
+            });
+        }
+    }
+    Ok(())
+}
+
+fn compare_banked_art(
+    record: &FrameRecord,
+    video: &Video,
+    (view, draws): (&Registers, &SpritePicture),
+    (sheets, banks, cut): (Sheets<'_>, ObjectSelect, u64),
+) -> Result<(), Outcome> {
+    let mut shown = BTreeMap::<_, (Option<SpriteInk>, Option<SpriteInk>)>::new();
+    for ink in draws.ink(&record.vram)? {
+        shown.entry([ink.x, ink.y]).or_default().0 = Some(ink);
+    }
+    let produced = draws.ink_from(banks, |native, actual| {
+        if sheet_field(sheets, native).is_some() {
+            read_tile(&video.memory.vram, actual)
+        } else {
+            read_tile(&record.vram, native)
+        }
+    })?;
+    for ink in produced {
+        shown.entry([ink.x, ink.y]).or_default().1 = Some(ink);
+    }
+    let plane = |index, layer| {
+        if view.main_screen.contains(layer) {
+            return TiledLayer::from_screen(view, index).map(Some);
+        }
+        Ok(None)
+    };
+    let front = plane(0, Layer::Bg1)?;
+    let back = plane(1, Layer::Bg2)?;
+    let art = (&record.vram[..], &record.cgram[..]);
+    for ([x, y], (native, actual)) in shown {
+        let Some(field) = native
+            .as_ref()
+            .and_then(|ink| sheet_field(sheets, ink.address))
+            .or_else(|| {
+                actual
+                    .as_ref()
+                    .and_then(|ink| sheet_field(sheets, ink.address))
+            })
+        else {
+            continue;
+        };
+        let point = [usize::from(x), usize::from(y).strict_add(1)];
+        let sample = |plane: Option<TiledLayer>| {
+            plane
+                .map(|plane| plane.pixel(point, art))
+                .transpose()
+                .map(Option::flatten)
+        };
+        let background = match (sample(front)?, sample(back)?) {
+            (None, back)
+            | (
+                Some((BackgroundPriority::Behind, _)),
+                back @ Some((BackgroundPriority::Front, _)),
+            ) => back,
+            (front, _) => front,
+        };
+        let colour = |ink| tiled_object_colour(art.1, background, ink);
+        if colour(native)? != colour(actual)? {
+            return Err(Outcome::Difference {
+                cut,
+                field: field.into(),
+            });
+        }
+    }
+    Ok(())
+}
+
+#[derive(Clone, Copy)]
+enum ObjectOrder {
+    BehindBackgrounds,
+    AheadOfLowTiles,
+    AheadOfBackgrounds,
+}
+
+impl ObjectOrder {
+    const fn from_ink(ink: SpriteInk) -> Self {
+        match ink.priority {
+            3 => Self::AheadOfBackgrounds,
+            2 => Self::AheadOfLowTiles,
+            _ => Self::BehindBackgrounds,
+        }
+    }
+}
+
+fn tiled_object_colour(
+    palette: &[u16],
+    background: Option<(BackgroundPriority, render::Colour)>,
+    object: Option<SpriteInk>,
+) -> Result<render::Colour, Outcome> {
+    let slot = match (object, background) {
+        (Some(object), None) => object.slot,
+        (Some(object), Some(_))
+            if matches!(
+                ObjectOrder::from_ink(object),
+                ObjectOrder::AheadOfBackgrounds
+            ) =>
+        {
+            object.slot
+        }
+        (Some(object), Some((BackgroundPriority::Behind, _)))
+            if matches!(ObjectOrder::from_ink(object), ObjectOrder::AheadOfLowTiles) =>
+        {
+            object.slot
+        }
+        (_, Some((_, colour))) => return Ok(colour),
+        (None, None) => 0,
+    };
+    palette
+        .get(slot)
+        .and_then(|rgb| render::Colour::new(rgb & 0x7fff))
+        .ok_or_else(|| data_failure(None, "room art colour"))
+}
+
+#[cfg(test)]
+mod controls;

@@ -13,7 +13,7 @@ pub fn turn(
     pressed: Set<MenuAction>,
 ) -> FileSelectReport {
     menu.phase = match turn_left.counted_down() {
-        Some(left) if !pressed[MenuAction::Choose] => MenuPhase::Confirming {
+        Some(left) if !pressed.contains(MenuAction::Choose) => MenuPhase::Confirming {
             chosen,
             turn_left: left,
         },

@@ -1,54 +1,33 @@
+pub use render::Palette;
 use render::sprite::{SpriteColourRow, SpriteFigure};
-pub use render::{Colour, Palette};
 use rooms::intro_rooms::state::CollisionGrid;
 pub use rooms::intro_rooms::state::GridSize;
-use scenes::intro::state::Script;
 use types::room_cell::{Mark, RoomCell};
 
 use crate::level::cell;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DissolveSets {
-    pub dims: Vec<u8>,
-    pub brightens: Vec<u8>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Scene {
-    pub page_one: Script,
-    pub page_two: Script,
-    pub page_three: Script,
-    pub page_four: Script,
-    pub page_five: Script,
-    pub page_six: Script,
-    pub eyes_blinking: Script,
-    pub eyes_staring: Script,
-    pub baby: Script,
-    pub delivery: Script,
-    pub caret_steady: Script,
-    pub caret_blinking: Script,
-    pub full: Palette,
-    pub into_fight: DissolveSets,
-    pub out_of_fight: DissolveSets,
-    pub to_scene: DissolveSets,
-    pub to_text: DissolveSets,
-    pub text: Vec<u8>,
-    pub caret_colours: Vec<(u8, Colour)>,
-    pub caret_figure: SpriteFigure,
-    pub caret_home: [u16; 2],
-}
+pub type Scene = super::Scene<scenes::intro::IntroContent, SpriteFigure>;
 
 pub const CARET_COLOUR_ROW: SpriteColourRow = SpriteColourRow::of::<6>();
 
 pub const BACKED_CELLS: usize = 512;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct IntroRoom {
     pub size: GridSize,
     pub cells: Vec<crate::level::Block>,
 }
 
 impl IntroRoom {
+    #[must_use]
+    pub fn fits_grid(&self) -> bool {
+        let columns = usize::from(self.size.columns);
+        columns != 0
+            && self.cells.len().is_multiple_of(columns)
+            && self.cells.len() <= columns.saturating_mul(usize::from(self.size.rows))
+            && self.cells.len() <= BACKED_CELLS
+    }
+
     #[must_use]
     pub fn content(&self) -> Option<CollisionGrid> {
         Some(CollisionGrid {
@@ -71,10 +50,27 @@ pub fn loaded_cell(block: crate::level::Block, mark: u8) -> Option<RoomCell> {
     })
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RoomCells {
     pub fight: IntroRoom,
     pub discovery: IntroRoom,
+}
+
+impl RoomCells {
+    pub(crate) fn validate(&self) -> Result<(), super::InvalidContent> {
+        use rooms::intro_rooms::state::RoomStart;
+
+        if let Some((start, _)) = [
+            (RoomStart::Fight, &self.fight),
+            (RoomStart::Discovery, &self.discovery),
+        ]
+        .into_iter()
+        .find(|(_, room)| !room.fits_grid() || room.content().is_none())
+        {
+            return Err(super::InvalidContent::IntroRoom(start));
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]

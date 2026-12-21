@@ -1,6 +1,7 @@
 use crate::reader::{Reader, Refused};
 use crate::rom::{Lorom, RomAddress};
 use data::level::slope::{COLUMNS, Shape, Slopes, Square, Surface};
+use types::Quarter;
 
 const SHAPES: usize = 32;
 const SQUARE_SHAPES: usize = 5;
@@ -29,7 +30,7 @@ pub fn load(rom: Lorom<'_>) -> Result<Slopes, Refused> {
 fn decode(squares: &[u8], surfaces: &[u8], factors: &[u8]) -> Slopes {
     let squares = squares.as_chunks::<4>().0.iter().map(|quadrants| {
         Shape::Square(Square {
-            solid: quadrants.map(|byte| byte & SOLID != 0),
+            quarters: quadrants.map(quarter),
         })
     });
     let factors = factors.as_chunks::<FACTOR_BYTES>().0;
@@ -46,6 +47,14 @@ fn decode(squares: &[u8], surfaces: &[u8], factors: &[u8]) -> Slopes {
             })
         });
     Slopes::from_shapes(squares.chain(surfaces).collect())
+}
+
+const fn quarter(byte: u8) -> Quarter {
+    if byte & SOLID == 0 {
+        Quarter::Open
+    } else {
+        Quarter::Solid
+    }
 }
 
 #[cfg(test)]

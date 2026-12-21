@@ -34,7 +34,7 @@ impl WarningTerminalRest {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct WarningEnglishProgram {
     pub cells: Program<Clip<WarningEnglishCell>>,
     pub terminal_rest: WarningTerminalRest,
@@ -61,10 +61,36 @@ impl WarningEnglishProgram {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "WarningSubtitleRows")]
 pub struct WarningSubtitle {
     delay: Frames,
     rows: Program<Clip<Vec<PositionedGlyph>>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename = "WarningSubtitle")]
+struct WarningSubtitleRows {
+    delay: Frames,
+    rows: Program<Clip<Vec<PositionedGlyph>>>,
+}
+
+impl TryFrom<WarningSubtitleRows> for WarningSubtitle {
+    type Error = &'static str;
+
+    fn try_from(subtitle: WarningSubtitleRows) -> Result<Self, Self::Error> {
+        if matches!(
+            subtitle.rows.0.as_slice(),
+            [Step::Show { hold, .. }] if *hold == Frames::ONE
+        ) {
+            Ok(Self {
+                delay: subtitle.delay,
+                rows: subtitle.rows,
+            })
+        } else {
+            Err("invalid warning subtitle program")
+        }
+    }
 }
 
 impl WarningSubtitle {

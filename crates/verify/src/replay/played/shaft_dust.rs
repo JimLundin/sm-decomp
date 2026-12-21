@@ -1,13 +1,11 @@
 use core::ops::Range;
 use data::spritemap::SpriteAttributes;
-use enum_map::Enum;
 use game::state::video::{OAM_HIGH_BYTES, OAM_SPRITES};
 use oracle_record::FrameRecord;
+use player::appearance::DustLook;
 
 use super::{PictureScope, Run};
-use crate::replay::{
-    blackout::observe::oam_bytes, compare::Observation, data_failure, result::Outcome,
-};
+use crate::replay::{compare::Observation, data_failure, result::Outcome, sprites::oam_bytes};
 
 use super::shaft_native::word;
 
@@ -34,12 +32,18 @@ fn expected(
         0 if kind_and_look == 0 => None,
         WALL_JUMP_DUST => {
             let [look, _] = kind_and_look.to_le_bytes();
-            if looks.get(usize::from(look)).is_none() {
-                return Err(data_failure(
-                    Some(record.index),
-                    "native wall-jump dust look",
-                ));
-            }
+            let look = match look {
+                0 => DustLook::First,
+                1 => DustLook::Second,
+                2 => DustLook::Third,
+                3 => DustLook::Fourth,
+                _ => {
+                    return Err(data_failure(
+                        Some(record.index),
+                        "native wall-jump dust look",
+                    ));
+                }
+            };
             Some((
                 word(record, SLOT_3_X)?,
                 word(record, SLOT_3_Y)?,
@@ -61,7 +65,7 @@ fn expected(
         .ok_or_else(|| data_failure(Some(record.index), "native prepared dust OAM"))?;
     let published = picture(PUBLISHED, &record.oam, looks)
         .ok_or_else(|| data_failure(Some(record.index), "native published dust OAM"))?;
-    Ok([state_observation(state), prepared, published])
+    Ok([state_observation(state)?, prepared, published])
 }
 
 fn actual(run: &Run<'_>, looks: &[SpriteAttributes; 4]) -> Result<[Observation; 3], Outcome> {
@@ -69,7 +73,7 @@ fn actual(run: &Run<'_>, looks: &[SpriteAttributes; 4]) -> Result<[Observation; 
         (
             dust.centre.x.0,
             dust.centre.y.0,
-            u8::try_from(dust.look.into_usize()).unwrap_or_default(),
+            dust.look,
             dust.visits_left.get(),
         )
     });
@@ -78,21 +82,11 @@ fn actual(run: &Run<'_>, looks: &[SpriteAttributes; 4]) -> Result<[Observation; 
         .ok_or_else(|| data_failure(None, "produced prepared dust OAM"))?;
     let published = picture(PUBLISHED, &oam_bytes(&video.memory.oam), looks)
         .ok_or_else(|| data_failure(None, "produced published dust OAM"))?;
-    Ok([state_observation(state), prepared, published])
+    Ok([state_observation(state)?, prepared, published])
 }
 
-fn state_observation(state: Option<(u16, u16, u8, u16)>) -> Observation {
-    let mut bytes = Vec::new();
-    if let Some((x, y, look, clock)) = state {
-        bytes.extend(x.to_le_bytes());
-        bytes.extend(y.to_le_bytes());
-        bytes.push(look);
-        bytes.extend(clock.to_le_bytes());
-    }
-    Observation {
-        field: STATE.into(),
-        bytes,
-    }
+fn state_observation(state: Option<(u16, u16, DustLook, u16)>) -> Result<Observation, Outcome> {
+    Observation::encoded(STATE, &state)
 }
 
 fn picture(field: &str, bytes: &[u8], looks: &[SpriteAttributes; 4]) -> Option<Observation> {
@@ -167,6 +161,7 @@ fn following_vent(slot: usize, prepared: &[u8], published: &[u8]) -> Result<Obse
 
 fn looks<'r>(run: &'r Run<'_>) -> Result<&'r [SpriteAttributes; 4], Outcome> {
     run.played
+        .content()
         .wall_jump_dust_art
         .as_ref()
         .map(|art| &art.looks)

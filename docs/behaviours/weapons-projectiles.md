@@ -66,7 +66,7 @@ signed comparisons below define unusual values too.
 | damage | `Damage`, 0..32767 hit points | `HoldingShoot`; C1 output |
 | trail countdown | `FrameWord`, retained even in a free slot | `BeamTrail`; output |
 | retained fraction in a free slot | x,y `PixelFraction`, 1/65536 px | `MuzzleContact` |
-| consumed | bool, flying shot hit an actor | `EndingShot`; output |
+| consumed | `ShotConsumption`, `Available` or `Consumed` for a flying shot | `EndingShot`; output |
 | clip and next frame | `ClipId`, checked `ClipFrame` index including the end | `BeamPictures`; output |
 | remaining hold | `FrameWord`, updates | `BeamPictures`; output |
 | visible picture and trail appearance | optional `PictureId`, optional `TrailAppearanceId` | `BeamTrail`, `BeamVisibility`; drawing output |
@@ -135,8 +135,10 @@ Cells: hold, picture, radius, trail appearance
 Frame inputs also give update mode `CannonAndShots` or `ShotsOnly`, the cannon clock, `shoot`,
 `new_press`, `previous_new_press`, the current and previous muzzle descriptors, `muzzle_motion`,
 `pending_aim`, her centre, left/right/up/down movement distances as whole and fractional words,
-camera position and camera vertical fractional speed. Pending aim consumption is returned as an
-output; the caller remembers shoot history. `shoot` means held shoot after weapon and pose
+camera position and camera vertical fractional speed. Vector and scoped replay inputs record
+`shoot` as `Up` or `Held`, and each press as `None` or `New`. Drawing records the flicker phase
+as `Even` or `Odd`. The output reports pending aim consumption, and the caller remembers shoot
+history. `shoot` means held shoot after weapon and pose
 eligibility: standing, running, jumping without spinning, crouching, falling, moonwalking or
 stopped by a wall may fire this power beam; spin jump, wall jump cannot fire. Knockback cannot
 fire. A pose change's input is eligible when it is a crouch/stand transition or an aiming

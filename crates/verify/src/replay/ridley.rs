@@ -11,7 +11,7 @@ use actors::bosses::ridley::roar::RidleyLook;
 use actors::bosses::ridley::tail::TailCurl;
 use actors::bosses::ridley::tail::flight::{
     FlightTail, LagCount, SwingLag, SwingPace, SwingWay, SwishRuns, TailAngle, TailLength,
-    TailMark, TailSegment,
+    TailMark, TailSegment, TailStretch, TailSwing,
 };
 use actors::bosses::ridley::wait::RidleyWait;
 use actors::bosses::ridley::waking::{ReadyWait, RidleyContent, RoarWait};
@@ -94,7 +94,7 @@ fn slot_word(wram: &[u8], slot: u16, field: SlotField) -> Result<u16, Outcome> {
         .map_err(|_| data_failure(None, "Ceres Ridley observation"))
 }
 
-fn slot(wram: &[u8]) -> Result<Option<u16>, Outcome> {
+pub(super) fn slot(wram: &[u8]) -> Result<Option<u16>, Outcome> {
     for slot in 0..SLOTS {
         if slot_word(wram, slot, source::ENEMY_SPECIES)? == SPECIES {
             return Ok(Some(slot));
@@ -103,24 +103,50 @@ fn slot(wram: &[u8]) -> Result<Option<u16>, Outcome> {
     Ok(None)
 }
 
-pub(crate) fn placed(wram: &[u8]) -> Result<bool, Outcome> {
-    Ok(slot(wram)?.is_some())
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Shows {
-    tangible: u8,
-    moving: u8,
-    roaring: u8,
+    contact: BodyContact,
+    motion: BodyMotion,
+    roar: RoarActivity,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+enum BodyContact {
+    Intangible,
+    Tangible,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+enum BodyMotion {
+    Still,
+    Moving,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+enum RoarActivity {
+    Quiet,
+    Roaring,
 }
 
 impl Shows {
     fn of(ridley: &CeresRidley, content: &RidleyContent) -> Self {
         let phase = ridley.phase;
         Self {
-            tangible: u8::from(phase.tangible() || flyby_holds_body(phase)),
-            moving: u8::from(phase.moving() || flyby_holds_body(phase)),
-            roaring: u8::from(ridley.roaring(content)),
+            contact: if phase.tangible() || flyby_holds_body(phase) {
+                BodyContact::Tangible
+            } else {
+                BodyContact::Intangible
+            },
+            motion: if phase.moving() || flyby_holds_body(phase) {
+                BodyMotion::Moving
+            } else {
+                BodyMotion::Still
+            },
+            roar: if ridley.roaring(content) {
+                RoarActivity::Roaring
+            } else {
+                RoarActivity::Quiet
+            },
         }
     }
 }
@@ -277,9 +303,21 @@ fn presentation(
         .transpose()?;
     Ok(Presentation {
         flags: Shows {
-            tangible: u8::from(slot_word(wram, slot, source::ENEMY_PROPERTIES)? & INTANGIBLE == 0),
-            moving: u8::from(read(wram, MOVING)? == 1),
-            roaring: u8::from(read(wram, ROARING)? != 0),
+            contact: if slot_word(wram, slot, source::ENEMY_PROPERTIES)? & INTANGIBLE == 0 {
+                BodyContact::Tangible
+            } else {
+                BodyContact::Intangible
+            },
+            motion: if read(wram, MOVING)? == 1 {
+                BodyMotion::Moving
+            } else {
+                BodyMotion::Still
+            },
+            roar: if read(wram, ROARING)? == 0 {
+                RoarActivity::Quiet
+            } else {
+                RoarActivity::Roaring
+            },
         },
         look: read_look(wram, slot)?,
         picture,
@@ -394,13 +432,17 @@ fn flight_tail(wram: &[u8]) -> Result<FlightTail, Outcome> {
             if length > cap {
                 return Err(bad());
             }
-            let stretching = match get(8)? {
-                0 => false,
-                3072 => true,
+            let stretch = match get(8)? {
+                0 => TailStretch::Restoring,
+                3072 => TailStretch::Growing,
                 _ => return Err(bad()),
             };
             Ok(TailSegment {
-                swing: (get(0)?.cast_signed() < 0).into(),
+                swing: if get(0)?.cast_signed() < 0 {
+                    TailSwing::Swinging
+                } else {
+                    TailSwing::Holding
+                },
                 lag,
                 way: if get(4)?.cast_signed() < 0 {
                     SwingWay::Ahead
@@ -408,7 +450,7 @@ fn flight_tail(wram: &[u8]) -> Result<FlightTail, Outcome> {
                     SwingWay::Back
                 },
                 length: TailLength::new(length).ok_or_else(bad)?,
-                stretch: stretching.into(),
+                stretch,
                 angle: TailAngle(get(10)?),
                 place: Pair {
                     x: Wrapping(get(12)?),
@@ -630,34 +672,44 @@ fn baby_figure(wram: &[u8]) -> Result<Option<(BabyFigure, u16)>, Outcome> {
     Ok(Some((figure, read(wram, BABY_RUNS)?)))
 }
 
-fn phase_code(phase: RidleyPhase) -> (i64, u16, u8, u16) {
+#[derive(serde::Serialize)]
+enum PhaseKind {
+    Holding,
+    Waiting,
+    Awake,
+    EyeFading,
+    BodyFading,
+    ReadyToRoar,
+    Roaring,
+    InFlight(FlightPhase),
+    Attacking(Attack),
+    Retreating,
+    FakeRetreat,
+    CoastingAbove,
+    GetawayReady,
+    FlyingPast,
+    WarningReady,
+}
+
+fn phase_fields(phase: RidleyPhase) -> (PhaseKind, u16, u8, u16) {
+    use actors::bosses::ridley::getaway::progress::GetawayState;
+
     match phase {
-        RidleyPhase::Holding => (0, 0, 0, 0),
-        RidleyPhase::Waiting { wait } => (1, 0, 0, wait.runs()),
-        RidleyPhase::Awake => (2, 0, 0, 0),
-        RidleyPhase::EyeFading { steps } => (3, steps.get(), 0, 0),
-        RidleyPhase::BodyFading { sets, runs } => (4, sets, runs, 0),
-        RidleyPhase::ReadyToRoar { wait } => (5, 0, 0, u16::from(wait.runs())),
-        RidleyPhase::Roaring { wait } => (6, 0, 0, u16::from(wait.runs())),
-        RidleyPhase::InFlight(FlightPhase::TakingOff) => (7, 0, 0, 0),
-        RidleyPhase::InFlight(FlightPhase::Rising) => (8, 0, 0, 0),
-        RidleyPhase::InFlight(FlightPhase::Slowing) => (9, 0, 0, 0),
-        RidleyPhase::InFlight(FlightPhase::Hovering) => (10, 0, 0, 0),
-        RidleyPhase::Attacking(Attack::Fireballs) => (11, 0, 0, 0),
-        RidleyPhase::Attacking(Attack::Lunge) => (12, 0, 0, 0),
-        RidleyPhase::Attacking(Attack::Swoop) => (13, 0, 0, 0),
-        RidleyPhase::Retreating => (14, 0, 0, 0),
-        RidleyPhase::FakeRetreat => (15, 0, 0, 0),
-        RidleyPhase::CoastingAbove(runs) => (16, 0, runs.runs(), 0),
-        RidleyPhase::Getaway(
-            actors::bosses::ridley::getaway::progress::GetawayState::GetawayReady(_),
-        ) => (17, 0, 0, 0),
-        RidleyPhase::Getaway(
-            actors::bosses::ridley::getaway::progress::GetawayState::FlyingPast(_),
-        ) => (18, 0, 0, 0),
-        RidleyPhase::Getaway(
-            actors::bosses::ridley::getaway::progress::GetawayState::WarningReady,
-        ) => (19, 0, 0, 0),
+        RidleyPhase::Holding => (PhaseKind::Holding, 0, 0, 0),
+        RidleyPhase::Waiting { wait } => (PhaseKind::Waiting, 0, 0, wait.runs()),
+        RidleyPhase::Awake => (PhaseKind::Awake, 0, 0, 0),
+        RidleyPhase::EyeFading { steps } => (PhaseKind::EyeFading, steps.get(), 0, 0),
+        RidleyPhase::BodyFading { sets, runs } => (PhaseKind::BodyFading, sets, runs, 0),
+        RidleyPhase::ReadyToRoar { wait } => (PhaseKind::ReadyToRoar, 0, 0, u16::from(wait.runs())),
+        RidleyPhase::Roaring { wait } => (PhaseKind::Roaring, 0, 0, u16::from(wait.runs())),
+        RidleyPhase::InFlight(flight) => (PhaseKind::InFlight(flight), 0, 0, 0),
+        RidleyPhase::Attacking(attack) => (PhaseKind::Attacking(attack), 0, 0, 0),
+        RidleyPhase::Retreating => (PhaseKind::Retreating, 0, 0, 0),
+        RidleyPhase::FakeRetreat => (PhaseKind::FakeRetreat, 0, 0, 0),
+        RidleyPhase::CoastingAbove(runs) => (PhaseKind::CoastingAbove, 0, runs.runs(), 0),
+        RidleyPhase::Getaway(GetawayState::GetawayReady(_)) => (PhaseKind::GetawayReady, 0, 0, 0),
+        RidleyPhase::Getaway(GetawayState::FlyingPast(_)) => (PhaseKind::FlyingPast, 0, 0, 0),
+        RidleyPhase::Getaway(GetawayState::WarningReady) => (PhaseKind::WarningReady, 0, 0, 0),
     }
 }
 
@@ -670,14 +722,35 @@ struct Presentation {
     baby_position: Option<Pair<Px>>,
 }
 
+#[derive(serde::Serialize)]
+pub(super) enum Placement {
+    Absent,
+    Placed,
+}
+
+impl Placement {
+    pub(super) const fn of<T>(actor: Option<&T>) -> Self {
+        match actor {
+            None => Self::Absent,
+            Some(_) => Self::Placed,
+        }
+    }
+
+    pub(super) fn observation(&self) -> Result<Observation, Outcome> {
+        Observation::encoded("ridley.placed", self)
+    }
+}
+
 pub(crate) fn expected(wram: &[u8], content: &RidleyContent) -> Result<Vec<Observation>, Outcome> {
-    let Some(slot) = slot(wram)? else {
-        return Ok(absent());
+    let slot = slot(wram)?;
+    let placed = Placement::of(slot.as_ref()).observation()?;
+    let Some(slot) = slot else {
+        return Ok(vec![placed]);
     };
     let cut = Cut::read(wram, slot)?;
     let seen = presentation(wram, slot, cut.phase, content)?;
     let tail = tail_segments(wram, cut.phase)?;
-    let mut fields = observations(&cut, seen, &tail);
+    let mut fields = observations(placed, &cut, seen, &tail)?;
     if (cut.phase.tail_at_rest() || cut.phase.moving())
         && let Some(flight) = cut.flight_tail
     {
@@ -686,9 +759,13 @@ pub(crate) fn expected(wram: &[u8], content: &RidleyContent) -> Result<Vec<Obser
     Ok(fields)
 }
 
-pub(crate) fn actual(ridley: Option<&CeresRidley>, content: &RidleyContent) -> Vec<Observation> {
+pub(crate) fn actual(
+    ridley: Option<&CeresRidley>,
+    content: &RidleyContent,
+) -> Result<Vec<Observation>, Outcome> {
+    let placed = Placement::of(ridley).observation()?;
     let Some(ridley) = ridley else {
-        return absent();
+        return Ok(vec![placed]);
     };
     let picture = ridley.picture.and_then(|picture| {
         let (figure, runs) = content
@@ -713,139 +790,102 @@ pub(crate) fn actual(ridley: Option<&CeresRidley>, content: &RidleyContent) -> V
         baby_position: baby.position,
     };
     observations(
+        placed,
         &Cut::of(ridley),
         presentation,
         &modelled_tail_segments(ridley),
     )
 }
 
-fn absent() -> Vec<Observation> {
-    vec![Observation::quantity("ridley.placed", 0)]
-}
-
-fn observations(cut: &Cut, seen: Presentation, tail: &[Tail]) -> Vec<Observation> {
-    let mut fields = Vec::from([Observation::quantity("ridley.placed", 1)]);
-    let (phase, count, runs, wait) = phase_code(cut.phase);
-    let picture_code = |program| {
-        seen.picture
-            .filter(|picture| picture.program == program)
-            .map(|picture| {
-                (
-                    i64::try_from(picture.figure).unwrap_or(i64::MAX),
-                    picture.runs.unwrap_or(0),
-                )
-            })
-            .unwrap_or_default()
-    };
-    let (figure, figure_runs) = picture_code(PictureProgramKind::Roar);
-    let (takeoff, takeoff_runs) = picture_code(PictureProgramKind::Takeoff);
-    let look = match seen.look {
-        None => 0,
-        Some(RidleyLook::Rest) => 1,
-        Some(RidleyLook::Open) => 2,
-        Some(RidleyLook::Wide) => 3,
-        Some(RidleyLook::TakeOff1) => 4,
-        Some(RidleyLook::TakeOff2) => 5,
-    };
-    let (routine, baby_runs) = match seen.baby_figure {
-        None => (0, 0),
-        Some((BabyFigure::Fidget(index), runs)) => (index.saturating_add(10), runs),
-        Some((BabyFigure::Glow(index), runs)) => (index.saturating_add(20), runs),
-    };
-    let place = |position: Option<Pair<Px>>| {
-        let Some(at) = position else { return -1 };
-        (i64::from(at.x.0) << 16) | i64::from(at.y.0)
-    };
-    fields.extend(
-        [
-            ("ridley.phase", phase),
-            ("ridley.count", i64::from(count)),
-            ("ridley.runs", i64::from(runs)),
-            ("ridley.wait", i64::from(wait)),
-            ("ridley.figure", figure),
-            ("ridley.figure.runs", i64::from(figure_runs)),
-            ("ridley.look", look),
-            ("ridley.tangible", i64::from(seen.flags.tangible)),
-            ("ridley.moving", i64::from(seen.flags.moving)),
-            ("ridley.roaring", i64::from(seen.flags.roaring)),
-            ("ridley.position", place(Some(cut.position))),
-            (
-                "ridley.fraction",
-                (i64::from(cut.fraction.x) << 8) | i64::from(cut.fraction.y),
-            ),
-            ("ridley.speed.x", i64::from(cut.speed.x.0)),
-            ("ridley.speed.y", i64::from(cut.speed.y.0)),
-            ("ridley.takeoff.figure", takeoff),
-            ("ridley.takeoff.runs", i64::from(takeoff_runs)),
-            ("ridley.hover.runs", i64::from(cut.hover_runs.get())),
-            (
-                "ridley.baby.routine",
-                i64::try_from(routine).unwrap_or(i64::MAX),
-            ),
-            ("ridley.baby.runs", i64::from(baby_runs)),
-            ("ridley.baby.position", place(seen.baby_position)),
-            ("ridley.tail.curl", i64::from(cut.curl.get())),
-        ]
-        .map(|(field, value)| Observation::quantity(field, value)),
-    );
-    fields.extend(
-        tail.iter().enumerate().map(|(segment, &at)| {
-            Observation::quantity(format!("ridley.tail.{segment}"), place(at))
-        }),
-    );
-    if let Some(tail) = &cut.flight_tail {
-        observe_flight_tail(&mut fields, tail);
-    }
-    fields
-}
-
-fn mark_angle(tail: &FlightTail) -> i64 {
-    let Some(mark) = tail.mark else { return -1 };
-    i64::from(mark.angle().0)
-}
-
-fn observe_flight_tail(fields: &mut Vec<Observation>, tail: &FlightTail) {
-    let swing_pace = match tail.pace {
-        SwingPace::Slow => 1,
-        SwingPace::Quick => 2,
-        SwingPace::Whip => 8,
-    };
+fn observations(
+    placed: Observation,
+    cut: &Cut,
+    seen: Presentation,
+    tail: &[Tail],
+) -> Result<Vec<Observation>, Outcome> {
+    let mut fields = Vec::from([placed]);
+    let (phase, count, runs, wait) = phase_fields(cut.phase);
+    let picture = |program| seen.picture.filter(|picture| picture.program == program);
+    let roar = picture(PictureProgramKind::Roar);
+    let takeoff = picture(PictureProgramKind::Takeoff);
+    let routine = seen.baby_figure.map(|(figure, _)| figure);
+    let baby_runs = seen.baby_figure.map(|(_, runs)| runs).unwrap_or_default();
+    let quantity = Observation::quantity;
     fields.extend([
-        Observation::quantity("ridley.tail.pace", swing_pace),
-        Observation::quantity("ridley.tail.mark", mark_angle(tail)),
+        Observation::encoded("ridley.phase", &phase)?,
+        quantity("ridley.count", i64::from(count)),
+        quantity("ridley.runs", i64::from(runs)),
+        quantity("ridley.wait", i64::from(wait)),
+        Observation::encoded("ridley.figure", &roar.map(|picture| picture.figure))?,
+        quantity(
+            "ridley.figure.runs",
+            i64::from(roar.and_then(|picture| picture.runs).unwrap_or_default()),
+        ),
+        Observation::encoded("ridley.look", &seen.look)?,
+        Observation::encoded("ridley.tangible", &seen.flags.contact)?,
+        Observation::encoded("ridley.moving", &seen.flags.motion)?,
+        Observation::encoded("ridley.roaring", &seen.flags.roar)?,
+        quantity("ridley.position", position(cut.position)),
+        quantity(
+            "ridley.fraction",
+            (i64::from(cut.fraction.x) << 8) | i64::from(cut.fraction.y),
+        ),
+        quantity("ridley.speed.x", i64::from(cut.speed.x.0)),
+        quantity("ridley.speed.y", i64::from(cut.speed.y.0)),
+        Observation::encoded(
+            "ridley.takeoff.figure",
+            &takeoff.map(|picture| picture.figure),
+        )?,
+        quantity(
+            "ridley.takeoff.runs",
+            i64::from(takeoff.and_then(|picture| picture.runs).unwrap_or_default()),
+        ),
+        quantity("ridley.hover.runs", i64::from(cut.hover_runs.get())),
+        Observation::encoded("ridley.baby.routine", &routine)?,
+        quantity("ridley.baby.runs", i64::from(baby_runs)),
+        Observation::encoded("ridley.baby.position", &seen.baby_position)?,
+        quantity("ridley.tail.curl", i64::from(cut.curl.get())),
+    ]);
+    for (segment, at) in tail.iter().enumerate() {
+        fields.push(Observation::encoded(&format!("ridley.tail.{segment}"), at)?);
+    }
+    if let Some(tail) = &cut.flight_tail {
+        observe_flight_tail(&mut fields, tail)?;
+    }
+    Ok(fields)
+}
+
+fn position(Pair { x, y }: Pair<Px>) -> i64 {
+    (i64::from(x.0) << 16) | i64::from(y.0)
+}
+
+fn observe_flight_tail(fields: &mut Vec<Observation>, tail: &FlightTail) -> Result<(), Outcome> {
+    fields.extend([
+        Observation::encoded("ridley.tail.pace", &tail.pace)?,
+        Observation::encoded("ridley.tail.mark", &tail.mark)?,
         Observation::quantity("ridley.tail.swish", i64::from(tail.swish.get())),
     ]);
     for (index, segment) in tail.segments.iter().enumerate() {
-        let lag = match segment.lag {
-            SwingLag::Passed => -1,
-            SwingLag::Counting(count) => i64::from(count.get()),
-        };
-        fields.extend(
-            [
-                ("swinging", i64::from(bool::from(segment.swing))),
-                ("lag", lag),
-                ("ahead", i64::from(segment.way == SwingWay::Ahead)),
-                ("length", i64::from(segment.length.subpixels())),
-                ("stretching", i64::from(bool::from(segment.stretch))),
-                ("angle", i64::from(segment.angle.0)),
-                ("offset.x", i64::from(segment.offset.x)),
-                ("offset.y", i64::from(segment.offset.y)),
-            ]
-            .map(|(field, value)| {
-                Observation::quantity(format!("ridley.tail.{index}.{field}"), value)
-            }),
-        );
+        let field = |name| format!("ridley.tail.{index}.{name}");
+        fields.extend([
+            Observation::encoded(&field("swinging"), &segment.swing)?,
+            Observation::encoded(&field("lag"), &segment.lag)?,
+            Observation::encoded(&field("ahead"), &segment.way)?,
+            Observation::quantity(field("length"), i64::from(segment.length.subpixels())),
+            Observation::encoded(&field("stretching"), &segment.stretch)?,
+            Observation::quantity(field("angle"), i64::from(segment.angle.0)),
+            Observation::quantity(field("offset.x"), i64::from(segment.offset.x)),
+            Observation::quantity(field("offset.y"), i64::from(segment.offset.y)),
+        ]);
     }
+    Ok(())
 }
 
 pub(crate) fn places(
     published: &[Pair<Px>; actors::bosses::ridley::tail::flight::TAIL_SEGMENTS],
 ) -> impl Iterator<Item = Observation> + '_ {
-    published.iter().enumerate().map(|(index, Pair { x, y })| {
-        Observation::quantity(
-            format!("ridley.tail.place.{index}"),
-            (i64::from(x.0) << 16) | i64::from(y.0),
-        )
+    published.iter().copied().enumerate().map(|(index, at)| {
+        Observation::quantity(format!("ridley.tail.place.{index}"), position(at))
     })
 }
 

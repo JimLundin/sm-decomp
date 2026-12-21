@@ -1,15 +1,24 @@
-use types::{Parity, PushFrames};
+use types::{Parity, PushFrames, Set};
 
+use crate::appearance::inputs::Activity;
 use crate::health::ProtectionFrames;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum TimedSpecialColour {
     Inactive,
     Active,
 }
 
-types::stored_choice!(TimedSpecialColour, false => Inactive, true => Active);
+impl TimedSpecialColour {
+    #[must_use]
+    pub fn during(activities: &Set<Activity>) -> Self {
+        if activities.contains(Activity::SpecialColourTime) {
+            Self::Active
+        } else {
+            Self::Inactive
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OrdinaryBodyDraw {

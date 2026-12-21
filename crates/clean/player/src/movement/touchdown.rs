@@ -1,3 +1,4 @@
+use crate::appearance::TouchdownGraphics;
 use crate::movement::rules::Bounces;
 use crate::movement::tick::{MovementCinematic, MovementFrame};
 use crate::pose::{Action, Sprite};
@@ -34,9 +35,12 @@ pub fn opportunities(
     contact: TouchdownContact,
     prior_action: Action,
     frame: &MovementFrame,
-) -> (Vec<EffectOffer>, bool) {
+) -> (Vec<EffectOffer>, TouchdownGraphics) {
     if contact == TouchdownContact::WallKick {
-        return (vec![EffectOffer::usual(CueId::Land)], false);
+        return (
+            vec![EffectOffer::usual(CueId::Land)],
+            TouchdownGraphics::Held,
+        );
     }
     let Some(response) = response.filter(|r| {
         matches!(
@@ -47,7 +51,7 @@ pub fn opportunities(
                 | FloorResponseKind::Rebound(_)
         )
     }) else {
-        return (Vec::new(), false);
+        return (Vec::new(), TouchdownGraphics::Held);
     };
     let speed = response.speed.0;
     let cue = if speed.pixel().0 >= HARD_SPEED {
@@ -57,7 +61,11 @@ pub fn opportunities(
     } else {
         None
     };
-    let graphics = cue.is_some();
+    let graphics = if cue.is_some() {
+        TouchdownGraphics::Published
+    } else {
+        TouchdownGraphics::Held
+    };
     if frame.cinematic == MovementCinematic::Active {
         return (Vec::new(), graphics);
     }

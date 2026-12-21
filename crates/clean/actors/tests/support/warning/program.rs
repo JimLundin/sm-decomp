@@ -21,7 +21,6 @@ use super::{
     GlyphRow, REFERENCE_REST, WarningEffectsRow, WarningLanguage, cell_progress, effects_row,
     foreground, glow_palettes, look,
 };
-use crate::flag::RecordedFlag;
 use crate::support::source::Source;
 
 #[derive(Deserialize)]
@@ -52,15 +51,21 @@ pub struct ProgramVector {
 }
 
 #[derive(Deserialize)]
-struct CellRow(u16, u16, String, Frames, RecordedFlag);
+enum Stroke {
+    NoStroke,
+    Stroke,
+}
+
+#[derive(Deserialize)]
+struct CellRow(u16, u16, String, Frames, Stroke);
 
 impl CellRow {
     fn show<'a>(&'a self, names: &mut Vec<&'a str>) -> Step<clip::Clip<WarningEnglishCell>> {
         let Self(x, y, name, hold, stroke) = self;
         let cell = Pair { x: *x, y: *y };
         let stroke = match stroke {
-            RecordedFlag::Clear => None,
-            RecordedFlag::Set => Some(WarningStroke),
+            Stroke::NoStroke => None,
+            Stroke::Stroke => Some(WarningStroke),
         };
         if name == "blank" {
             assert_eq!(stroke, None);
@@ -242,7 +247,11 @@ impl ProgramVector {
             self.language_after_heading.unwrap_or(self.language)
         };
         WarningInputs {
-            mode: WarningTurnMode::from(!self.held.contains(&cut)),
+            mode: if self.held.contains(&cut) {
+                WarningTurnMode::Held
+            } else {
+                WarningTurnMode::Playing
+            },
             finished: GameFrames(cut),
             fade_steps: FadeSteps::new(self.fade_steps).unwrap(),
             language: language.into(),

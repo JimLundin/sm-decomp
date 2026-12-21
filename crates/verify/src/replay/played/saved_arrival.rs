@@ -13,20 +13,6 @@ use scenes::options::{OptionsItem, OptionsStage};
 use std::sync::Arc;
 use types::{ControllerButton, Set};
 
-struct Platform;
-
-impl front_end::Platform for Platform {
-    fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_> {
-        flow::modes::IntroCutTiming::Ordinary
-    }
-    fn sounds_waiting(&self) -> sound::SoundsWaiting {
-        sound::SoundsWaiting::new(0).unwrap()
-    }
-    fn hurt(&self) -> Option<player::appearance::PulseObservations> {
-        None
-    }
-}
-
 fn front(production: &Production) -> &front_end::State {
     let Some(ModeState::FrontEnd(front)) = &production.state().mode else {
         panic!("front-end scope");
@@ -48,7 +34,7 @@ fn cartridge(production: &Production) -> &front_end::Cartridge {
 fn buttons(button: Option<ControllerButton>) -> Set<ControllerButton> {
     let mut pressed = Set::default();
     if let Some(button) = button {
-        pressed[button] = true;
+        pressed.insert(button);
     }
     pressed
 }
@@ -166,7 +152,7 @@ fn opening_cut(work: scenes::menu::FrameEnd, upload: DriverUpload) -> SceneFrame
                 Set::default()
             }
         },
-        platform: &Platform,
+        intro: flow::modes::IntroCutTiming::Ordinary,
     })
 }
 
@@ -206,29 +192,31 @@ fn split_dispatch(production: &Production, first: FirstCut<'_>, end: SceneFrame<
 }
 
 fn passing(start: Readiness, work_done: rooms::doors::PassageWork) -> passage::Passing {
+    use rooms::doors::{PassagePublication, PassageSounds, PassageWork};
     passage::Passing {
         timing: passage::Timing {
-            work_begun: true.into(),
+            work_begun: session::modes::WorkStart::Began,
             work_done,
-            publishes: work_done.is_ready().into(),
-            shaft_slide_latch: false.into(),
+            publishes: match work_done {
+                PassageWork::Ready => PassagePublication::Publishes,
+                PassageWork::Pending => PassagePublication::Held,
+            },
+            shaft_slide_latch: PassagePublication::Held,
         },
         admitted: passage::Admitted {
+            blocks: tilemap::Run::Runs,
             contents: rooms::doors::ContentsProgress::BeforeSet,
             enemy_tiles: passage::EnemyTileTransfer::Waiting,
             shaft_background: played::ShaftBackground::Pending,
-            shaft_raster: passage::ShaftRaster::Pending,
-            room_hdma: passage::RoomHdma::Hold,
             audio: passage::PassageAudio {
                 service: passage::RoomSoundService::All(sound::EffectService::Withheld),
-                sounds_sent: false.into(),
+                sounds_sent: PassageSounds::Pending,
                 music: sound::MusicReply {
                     waiting: sound::MusicWaiting::Ready,
                     set: None,
                     track: sound::MusicHeard::Silence,
                 },
             },
-            random: None,
             start,
         },
     }
@@ -246,8 +234,8 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() {
     let imported = ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = witnesses::indexed().unwrap();
     let borrowed = Run::from_record(&native, &imported, &witnesses).unwrap();
-    let opening_scenes = game::production::played::intro::content(&imported.assets.scenes.intro);
-    let content = Arc::new((*borrowed.played).clone());
+    let opening_scenes = imported.assets.scenes.intro.scene.clone();
+    let content = Arc::new(borrowed.played.content().clone());
     let rules = Arc::new(borrowed.played.rules().clone());
     let battery = ::save_files::BatteryImage::new(native.sram.to_vec()).unwrap();
     let (slot, original) = exercise(
@@ -266,10 +254,13 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() {
     invented.profile.controls[types::save_files::Control::Shoot] =
         types::save_files::Binding::Button(ControllerButton::Y);
     invented.profile.play_time.minutes = types::PlayMinutes::new(12).unwrap();
-    invented.profile.owned.items[types::Item::MorphBall] = true;
-    invented.profile.in_use.items[types::Item::MorphBall] = true;
+    invented.profile.owned.items.insert(types::Item::MorphBall);
+    invented.profile.in_use.items.insert(types::Item::MorphBall);
     invented.progress.stations.0.insert(2);
-    invented.progress.maps_collected[types::Area::Crateria] = true;
+    invented
+        .progress
+        .maps_collected
+        .insert(types::Area::Crateria);
     let mut writer = front_end::Cartridge::power_on(&content.cartridge_format, &battery);
     writer.state.active = Some(slot);
     writer.state.run = Some(invented.clone());
@@ -299,11 +290,20 @@ fn exercise(
     (battery, language): (&::save_files::BatteryImage, LanguageChoice),
 ) -> (types::file_select::Slot, ::save_files::RunSnapshot) {
     let mut production = boot(content, opening_scenes, battery);
-    let input = borrowed.room.inputs.at_seed(&native.wram).unwrap();
-    let hud = super::hud::frame(&borrowed.room.hud, super::seed_controller(native).unwrap());
+    let input = borrowed
+        .room
+        .as_ref()
+        .unwrap()
+        .inputs
+        .at_seed(&native.wram)
+        .unwrap();
+    let hud = super::hud::frame(
+        &borrowed.room.as_ref().unwrap().hud,
+        super::seed_controller(native).unwrap(),
+    );
     let owners = (&input, &hud);
     let first = passing(
-        Readiness::StandardBackground { accepted: 1 },
+        Readiness::StandardBackground,
         rooms::doors::PassageWork::Pending,
     );
     let first_cut = FirstCut {
@@ -592,6 +592,43 @@ fn check_first_room(
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ArrivalHud {
+    Waiting,
+    Published,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum RoomsHandoff {
+    Waiting,
+    Sent,
+}
+
+fn assert_idle_cartridge(
+    production: &Production,
+    (content, saved): (&played::Content, &Selected),
+    work: Option<&(::save_files::FrameOfWork, ::save_files::SaveWork)>,
+    cut: usize,
+) {
+    assert_eq!(
+        work,
+        Some(&(
+            ::save_files::FrameOfWork::Arrival,
+            ::save_files::SaveWork::Nothing
+        )),
+        "saved cartridge request and receipt at room cut {cut}"
+    );
+    assert_eq!(
+        cartridge(production).state.pending,
+        ::save_files::PendingAction::Idle,
+        "saved pending cartridge work at {cut}"
+    );
+    assert!(
+        cartridge(production).image(&content.cartridge_format) == saved.battery,
+        "saved battery at {cut}"
+    );
+}
+
 fn continue_in_rooms(
     (production, mut restored): (&mut Production, Production),
     (input, hud): (&played::Inputs, &played::HudFrame),
@@ -599,8 +636,8 @@ fn continue_in_rooms(
     saved: &Selected,
 ) {
     let before_hud = room(production).hud.explored;
-    let mut hud_seen = false;
-    let mut handoff = false;
+    let mut hud_seen = ArrivalHud::Waiting;
+    let mut handoff = RoomsHandoff::Waiting;
     let readiness = [
         Readiness::StandardObjectsFinished,
         Readiness::BeamGraphics,
@@ -615,7 +652,8 @@ fn continue_in_rooms(
         .take(180)
         .enumerate()
     {
-        let readiness = if hud_seen && room(production).arrival.preparing() {
+        let readiness = if hud_seen == ArrivalHud::Published && room(production).arrival.preparing()
+        {
             Readiness::Ready
         } else {
             start
@@ -647,25 +685,14 @@ fn continue_in_rooms(
             "saved arrival produced blackout work at {cut}"
         );
         let out = out.room;
-        assert_eq!(
-            out.cartridge_work,
-            Some((
-                ::save_files::FrameOfWork::Arrival,
-                ::save_files::SaveWork::Nothing
-            )),
-            "saved cartridge request and receipt at room cut {cut}"
-        );
-        assert_eq!(
-            cartridge(production).state.pending,
-            ::save_files::PendingAction::Idle,
-            "saved pending cartridge work at {cut}"
-        );
-        assert!(
-            cartridge(production).image(&content.cartridge_format) == saved.battery,
-            "saved battery at {cut}"
+        assert_idle_cartridge(
+            production,
+            (content, saved),
+            out.cartridge_work.as_ref(),
+            cut,
         );
         if out.opening_hud.is_some() {
-            hud_seen = true;
+            hud_seen = ArrivalHud::Published;
             assert_eq!(room(production).hud.explored, before_hud, "saved Ceres map");
             assert_eq!(
                 room(production).hud.shown.energy,
@@ -674,7 +701,7 @@ fn continue_in_rooms(
             );
             tests::diagnostic(format_args!("SAVED ARRIVAL hud room cut {cut}"));
         }
-        if handoff {
+        if handoff == RoomsHandoff::Sent {
             assert!(out.next_mode.is_none(), "saved Rooms handoff occurs once");
             assert_ne!(
                 room(production).play_time,
@@ -690,10 +717,16 @@ fn continue_in_rooms(
                 Some(render::light::ScreenLight::FULL),
                 "saved final physical light at room cut {cut}"
             );
-            handoff = true;
+            handoff = RoomsHandoff::Sent;
             tests::diagnostic(format_args!("SAVED ARRIVAL Rooms handoff room cut {cut}"));
         }
     }
-    assert!(hud_seen, "saved profile reached the HUD");
-    assert!(handoff, "saved Arrival reached ordinary Rooms");
+    assert!(
+        hud_seen == ArrivalHud::Published,
+        "saved profile reached the HUD"
+    );
+    assert!(
+        handoff == RoomsHandoff::Sent,
+        "saved Arrival reached ordinary Rooms"
+    );
 }

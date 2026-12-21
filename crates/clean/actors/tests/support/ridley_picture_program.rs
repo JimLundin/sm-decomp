@@ -22,7 +22,8 @@ use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
 use types::{Pair, Px};
 
 use super::source::Source;
-use crate::{flag::RecordedFlag, ridley_fixture};
+use crate::{Admission, Roaring, ridley_fixture};
+use actors::clock::Participation;
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
 pub enum RidleyPhaseName {
@@ -101,7 +102,7 @@ struct Snapshot {
     show: Option<ShowRow>,
     other_look: Option<RidleyLook>,
     look: Option<RidleyLook>,
-    roaring: Option<bool>,
+    roaring: Option<Roaring>,
     events: Option<Vec<PictureEvent>>,
     parts_anchor: Option<[u16; 2]>,
 }
@@ -109,7 +110,7 @@ struct Snapshot {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TurnRow {
-    advance: Option<bool>,
+    advance: Option<Participation>,
     random: Option<u16>,
     fight: Option<Fight>,
     after: Snapshot,
@@ -171,7 +172,7 @@ struct PictureEdit {
     move_hop_from: Option<RowName>,
     row: Option<RowName>,
     presence: Option<RoarPresence>,
-    admitted: RecordedFlag,
+    admitted: Admission,
 }
 
 impl PictureEdit {
@@ -203,7 +204,7 @@ impl PictureEdit {
         }
         assert_eq!(
             RidleyPictures::new(roar, takeoff).is_some(),
-            self.admitted.is_set(),
+            self.admitted == Admission::Admitted,
             "{self:?}"
         );
     }
@@ -493,7 +494,11 @@ impl Snapshot {
             "{id} turn {step}: body draw"
         );
         assert_eq!(
-            Some(ridley.roaring(content)),
+            Some(if ridley.roaring(content) {
+                Roaring::Roaring
+            } else {
+                Roaring::Quiet
+            }),
             self.roaring,
             "{id} turn {step}: roaring"
         );
@@ -681,7 +686,7 @@ impl TurnRow {
         step: usize,
         content: (&RidleyContent, &Rules, &DoorProgram),
     ) -> (CeresRidley, Option<RidleyRun>) {
-        if !self.advance.unwrap_or(true) {
+        if self.advance == Some(Participation::Skipped) {
             return (ridley, None);
         }
         let run = ridley.run(

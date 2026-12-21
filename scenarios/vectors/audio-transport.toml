@@ -33,7 +33,7 @@
 # Song families without their own mix use fixture_mix; effect_history and effect_echo
 # keep the first progress vector's song with fixture_mix (their own echo membership).
 schema = "audio-transport-frames-v1"
-fixture_mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = false, timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
+fixture_mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = "Disabled", timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
 
 [[sender]]
 id = "S-empty"
@@ -268,16 +268,16 @@ after_first_ramp_remaining = 1
 
 
 tracks = [{ note = 1, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 3 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Ramp", turns = 2, target = 14 }, { kind = "Timing", duration = 5 }, { kind = "Tone", pitch = 24 }, { kind = "CompletePhrase" }]] }, { note = 17, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 3584, position = { phrase = 1, cursor = 0 }, repeat = { kind = "Active", count = 6, return_cursor = 3 }, ramp = { kind = "Active", remaining = 4, target = 9, delta = 1 }, phrases = [[{ kind = "Timing", duration = 7 }, { kind = "Tone", pitch = 25 }, { kind = "RepeatPhrase", phrase = 1, count = 6 }, { kind = "CompletePhrase" }], [{ kind = "Sustain" }, { kind = "CompletePhrase" }]] }]
-mix = { percussion_set = 0, master_loudness = 17920, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = false, timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
+mix = { percussion_set = 0, master_loudness = 17920, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = "Disabled", timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
 
 [[offer]]
 id = "Q-accept"
 queue = [7]
 cue = 9
 allowance = 3
-enabled = true
-demo = false
-exploding = false
+sounds = "Enabled"
+demo = "Inactive"
+power_bomb = "Inactive"
 after_queue = [7, 9]
 
 [[offer]]
@@ -285,9 +285,9 @@ id = "Q-full"
 queue = [7]
 cue = 9
 allowance = 1
-enabled = true
-demo = false
-exploding = false
+sounds = "Enabled"
+demo = "Inactive"
+power_bomb = "Inactive"
 after_queue = [7]
 
 [[offer]]
@@ -295,9 +295,9 @@ id = "Q-disabled"
 queue = []
 cue = 9
 allowance = 3
-enabled = false
-demo = false
-exploding = false
+sounds = "Disabled"
+demo = "Inactive"
+power_bomb = "Inactive"
 after_queue = []
 
 [[offer]]
@@ -305,9 +305,9 @@ id = "Q-demo"
 queue = []
 cue = 9
 allowance = 3
-enabled = true
-demo = true
-exploding = false
+sounds = "Enabled"
+demo = "Active"
+power_bomb = "Inactive"
 after_queue = []
 
 [[offer]]
@@ -315,9 +315,9 @@ id = "Q-explosion"
 queue = []
 cue = 9
 allowance = 3
-enabled = true
-demo = false
-exploding = true
+sounds = "Enabled"
+demo = "Inactive"
+power_bomb = "Active"
 after_queue = []
 
 [[offer]]
@@ -326,9 +326,9 @@ group = "Ambient"
 queue = [8, 8, 8, 8, 8]
 cue = 8
 allowance = 6
-enabled = true
-demo = false
-exploding = false
+sounds = "Enabled"
+demo = "Inactive"
+power_bomb = "Inactive"
 after_queue = [8, 8, 8, 8, 8, 8]
 
 [[offer]]
@@ -337,9 +337,9 @@ group = "Ambient"
 queue = [8, 8, 8, 8, 8, 8]
 cue = 8
 allowance = 6
-enabled = true
-demo = false
-exploding = false
+sounds = "Enabled"
+demo = "Inactive"
+power_bomb = "Inactive"
 after_queue = [8, 8, 8, 8, 8, 8]
 
 [[offer]]
@@ -348,9 +348,9 @@ group = "Ambient"
 queue = []
 cue = 8
 allowance = 6
-enabled = false
-demo = false
-exploding = false
+sounds = "Disabled"
+demo = "Inactive"
+power_bomb = "Inactive"
 after_queue = []
 
 [[progress]]
@@ -381,7 +381,7 @@ tracks = [{ note = 1, release = 0, duration = 5, articulation = 128, pitch = 24,
 id = "D-new"
 handled = "Absent"
 staged = "Footstep"
-protected = false
+protection = "Interruptible"
 decision = "Prepare"
 after_handled = "Footstep"
 after_reply = "Footstep"
@@ -390,7 +390,7 @@ after_reply = "Footstep"
 id = "D-same"
 handled = "Footstep"
 staged = "Footstep"
-protected = false
+protection = "Interruptible"
 decision = "Continue"
 after_handled = "Footstep"
 after_reply = "Footstep"
@@ -399,7 +399,7 @@ after_reply = "Footstep"
 id = "D-absence"
 handled = "Footstep"
 staged = "Absent"
-protected = false
+protection = "Interruptible"
 decision = "Continue"
 after_handled = "Absent"
 after_reply = "Absent"
@@ -408,7 +408,7 @@ after_reply = "Absent"
 id = "D-protected"
 handled = "Door"
 staged = "Footstep"
-protected = true
+protection = "Protected"
 decision = "Continue"
 after_handled = "Footstep"
 after_reply = "Footstep"
@@ -417,7 +417,7 @@ after_reply = "Footstep"
 id = "D-after-absence"
 handled = "Absent"
 staged = "Footstep"
-protected = false
+protection = "Interruptible"
 decision = "Prepare"
 after_handled = "Footstep"
 after_reply = "Footstep"
@@ -454,7 +454,7 @@ after_value = 4352
 
 
 tracks = [{ note = 1, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "MasterLoudness", value = 17 }, { kind = "Tone", pitch = 24 }, { kind = "CompletePhrase" }]] }, { note = 5, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Sustain" }, { kind = "CompletePhrase" }]] }]
-mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = false, timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
+mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = "Disabled", timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
 
 [[control]]
 id = "M-timbre"
@@ -464,7 +464,7 @@ after_value = 0
 
 
 tracks = [{ note = 1, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Timbre", identity = 0 }, { kind = "Tone", pitch = 24 }, { kind = "CompletePhrase" }]] }, { note = 5, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Sustain" }, { kind = "CompletePhrase" }]] }]
-mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = false, timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
+mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = "Disabled", timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
 
 [[control]]
 id = "M-offset"
@@ -474,7 +474,7 @@ after_value = 0
 
 
 tracks = [{ note = 1, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "PitchOffset", fraction = 0 }, { kind = "Tone", pitch = 24 }, { kind = "CompletePhrase" }]] }, { note = 5, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Sustain" }, { kind = "CompletePhrase" }]] }]
-mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = false, timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
+mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = "Disabled", timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
 
 [[control]]
 id = "M-strength"
@@ -486,7 +486,7 @@ after_value = 96
 
 
 tracks = [{ note = 1, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Timing", duration = 3, articulation = { ratio = 64, strength = 96 } }, { kind = "Tone", pitch = 24 }, { kind = "CompletePhrase" }]] }, { note = 5, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Sustain" }, { kind = "CompletePhrase" }]] }]
-mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = false, timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
+mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = "Disabled", timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
 
 [[control]]
 id = "M-percussion"
@@ -496,7 +496,7 @@ after_value = 5
 
 
 tracks = [{ note = 1, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Percussion", identity = 5 }, { kind = "Tone", pitch = 24 }, { kind = "CompletePhrase" }]] }, { note = 5, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Sustain" }, { kind = "CompletePhrase" }]] }]
-mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = false, timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
+mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = "Disabled", timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
 
 [[control]]
 id = "M-echo-mix"
@@ -506,11 +506,11 @@ left = 17
 right = 21
 after_left = 4352
 after_right = 5376
-after_enabled = true
+after_enabled = "Enabled"
 
 
 tracks = [{ note = 1, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "EchoMix", voices = [2, 5], left = 17, right = 21 }, { kind = "Tone", pitch = 24 }, { kind = "CompletePhrase" }]] }, { note = 5, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Sustain" }, { kind = "CompletePhrase" }]] }]
-mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = false, timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
+mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = "Disabled", timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
 
 [[control]]
 id = "M-echo-space"
@@ -524,7 +524,7 @@ after_filter = 3
 
 
 tracks = [{ note = 1, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "EchoSpace", delay = 2, feedback = 19, filter = 3 }, { kind = "Tone", pitch = 24 }, { kind = "CompletePhrase" }]] }, { note = 5, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Sustain" }, { kind = "CompletePhrase" }]] }]
-mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = false, timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
+mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = "Disabled", timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
 
 [[effect]]
 id = "E-door-deferred"
@@ -590,7 +590,7 @@ id = "E-second-part"
 group = "Contact"
 pitch = 24
 duration = 20
-first_finished = true
+first_part = "Finished"
 release = [1]
 turns = 1
 after_instruction = 20
@@ -677,7 +677,7 @@ second_delta = 32767
 music_turns = 320
 
 tracks = [{ note = 1, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Timing", duration = 4 }, { kind = "Tone", pitch = 24 }, { kind = "RepeatPhrase", phrase = 1, count = 2 }, { kind = "CompletePhrase" }], [{ kind = "Ramp", turns = 3, target = 10 }, { kind = "Timing", duration = 3 }, { kind = "Sustain" }, { kind = "CompletePhrase" }]] }, { note = 1, release = 1, duration = 8, articulation = 128, pitch = 25, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Timing", duration = 100 }, { kind = "Tone", pitch = 25 }, { kind = "CompletePhrase" }]] }]
-mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = false, timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
+mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = "Disabled", timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
 
 [[control]]
 id = "M-immediate"
@@ -691,7 +691,7 @@ after_ramp_remaining = 0
 
 
 tracks = [{ note = 1, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Loudness", value = 15 }, { kind = "Tone", pitch = 24 }, { kind = "CompletePhrase" }]] }, { note = 5, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Sustain" }, { kind = "CompletePhrase" }]] }]
-mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = false, timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
+mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = "Disabled", timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
 
 [[control]]
 id = "M-immediate-under-ramp"
@@ -705,40 +705,40 @@ after_ramp_remaining = 1
 
 
 tracks = [{ note = 1, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Active", remaining = 2, target = 14, delta = 341 }, phrases = [[{ kind = "Loudness", value = 15 }, { kind = "Tone", pitch = 24 }, { kind = "CompletePhrase" }]] }, { note = 5, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Sustain" }, { kind = "CompletePhrase" }]] }]
-mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = false, timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
+mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = "Disabled", timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
 
 # Invented admission cases: validate event-zero root introduction, not saved cursor.
 [[content_admission]]
 id = "A-root-empty"
 root = [{kind="CompletePhrase"}]
-admitted = false
+admission = "Refused"
 
 [[content_admission]]
 id = "A-root-scalar-only"
 root = [{kind="Loudness",value=10},{kind="CompletePhrase"}]
-admitted = false
+admission = "Refused"
 
 [[content_admission]]
 id = "A-root-unreachable-tone"
 root = [{kind="CompletePhrase"},{kind="Tone",pitch=24},{kind="CompletePhrase"}]
-admitted = false
+admission = "Refused"
 
 [[content_admission]]
 id = "A-root-early-repeat"
 root = [{kind="RepeatPhrase",phrase=1,count=2},{kind="Tone",pitch=24},{kind="CompletePhrase"}]
 repeated = [{kind="Tone",pitch=25},{kind="CompletePhrase"}]
-admitted = false
+admission = "Refused"
 
 [[content_admission]]
 id = "A-root-no-repeat"
 root = [{kind="Loudness",value=10},{kind="Timing",duration=4},{kind="Tone",pitch=24},{kind="CompletePhrase"}]
-admitted = true
+admission = "Admitted"
 
 [[content_admission]]
 id = "A-root-timed-before-repeat"
 root = [{kind="Sustain"},{kind="RepeatPhrase",phrase=1,count=2},{kind="CompletePhrase"}]
 repeated = [{kind="Tone",pitch=25},{kind="CompletePhrase"}]
-admitted = true
+admission = "Admitted"
 
 # Complete invented echo choice; external effect reservations remain owned independently.
 [[control]]
@@ -749,9 +749,9 @@ left = 11
 right = 23
 after_left = 2816
 after_right = 5888
-after_enabled = true
+after_enabled = "Enabled"
 tracks = [{ note = 1, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "EchoMix", voices = [0, 1, 2, 3, 4, 5, 6, 7], left = 11, right = 23 }, { kind = "Tone", pitch = 24 }, { kind = "CompletePhrase" }]] }, { note = 5, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Sustain" }, { kind = "CompletePhrase" }]] }]
-mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [2, 5], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = false, timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
+mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [2, 5], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = "Disabled", timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
 reserved_voices = [2, 5]
 after_reserved_voices = [2, 5]
 
@@ -760,7 +760,7 @@ id = "R-resident-alpha"
 resident_identity = "R-resident-alpha"
 resident_reply_alias = 11
 tracks = [{ note = 1, release = 1, duration = 2, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Tone", pitch = 24 }, { kind = "CompletePhrase" }]] }, { note = 1, release = 1, duration = 2, articulation = 128, pitch = 25, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Tone", pitch = 25 }, { kind = "CompletePhrase" }]] }]
-mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = false, timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
+mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = "Disabled", timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
 music_turns = 5
 expected_reply_aliases = [11, 11, 11, 11, 11]
 after_restarts = 2
@@ -771,7 +771,7 @@ id = "R-resident-beta"
 resident_identity = "R-resident-beta"
 resident_reply_alias = 23
 tracks = [{ note = 1, release = 1, duration = 2, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Tone", pitch = 24 }, { kind = "CompletePhrase" }]] }, { note = 1, release = 1, duration = 2, articulation = 128, pitch = 25, loudness = 2560, position = { phrase = 0, cursor = 0 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Tone", pitch = 25 }, { kind = "CompletePhrase" }]] }]
-mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = false, timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
+mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = "Disabled", timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
 music_turns = 5
 expected_reply_aliases = [23, 23, 23, 23, 23]
 after_restarts = 2
@@ -859,8 +859,8 @@ reselect_echo = [0, 1, 7]
 # frame runs one sound group through successive frames from the declared sender progress,
 # queue, request line, staged and handled requests and reply. Each frames entry is one frame:
 # its queue offers (allowance three, sound enabled, outside demo and explosion suppression),
-# its effect turns before and after the sender service, whether it runs a service, and its
-# music turns (zero unless given). Each expect entry is the state at that frame's cut.
+# cadence is AroundService with effect turns before and after, or WithoutService with a
+# turn count. Music turns default to zero. Each expect entry is the state at that cut.
 # progress is Ready, AwaitCue:<cue>, ClearDelay:<turns>, AwaitClear or ResetDelay:<turns>.
 # Cues are typed; each cue's clip is one invented part of one 20-turn span at pitch 24,
 # timbre 0. Other groups stay Ready with empty queues and Absent lines; all effect voices
@@ -876,13 +876,13 @@ staged = "Absent"
 handled = "Absent"
 reply = "Absent"
 frames = [
-  { offers = [], before = 0, service = true, after = 1 },
-  { offers = [], before = 0, service = true, after = 1 },
-  { offers = [], before = 0, service = true, after = 1 },
-  { offers = [], before = 0, service = true, after = 1 },
-  { offers = [], before = 0, service = true, after = 1 },
-  { offers = [], before = 0, service = true, after = 1 },
-  { offers = [], before = 0, service = true, after = 1 },
+  { offers = [], cadence = { kind = "AroundService", before = 0, after = 1 } },
+  { offers = [], cadence = { kind = "AroundService", before = 0, after = 1 } },
+  { offers = [], cadence = { kind = "AroundService", before = 0, after = 1 } },
+  { offers = [], cadence = { kind = "AroundService", before = 0, after = 1 } },
+  { offers = [], cadence = { kind = "AroundService", before = 0, after = 1 } },
+  { offers = [], cadence = { kind = "AroundService", before = 0, after = 1 } },
+  { offers = [], cadence = { kind = "AroundService", before = 0, after = 1 } },
 ]
 expect = [
   { progress = "AwaitCue:Footstep", queue = [], request = "Footstep", staged = "Footstep", reply = "Absent" },
@@ -904,8 +904,8 @@ staged = "Absent"
 handled = "Absent"
 reply = "Absent"
 frames = [
-  { offers = [], before = 0, service = true, after = 1 },
-  { offers = [], before = 1, service = true, after = 0 },
+  { offers = [], cadence = { kind = "AroundService", before = 0, after = 1 } },
+  { offers = [], cadence = { kind = "AroundService", before = 1, after = 0 } },
 ]
 expect = [
   { progress = "AwaitCue:Footstep", queue = [], request = "Footstep", staged = "Footstep", reply = "Absent" },
@@ -922,10 +922,10 @@ staged = "Absent"
 handled = "Absent"
 reply = "Absent"
 frames = [
-  { offers = [], before = 0, service = true, after = 0 },
-  { offers = [], before = 0, service = true, after = 1 },
-  { offers = [], before = 0, service = true, after = 1 },
-  { offers = [], before = 0, service = true, after = 1 },
+  { offers = [], cadence = { kind = "AroundService", before = 0, after = 0 } },
+  { offers = [], cadence = { kind = "AroundService", before = 0, after = 1 } },
+  { offers = [], cadence = { kind = "AroundService", before = 0, after = 1 } },
+  { offers = [], cadence = { kind = "AroundService", before = 0, after = 1 } },
 ]
 expect = [
   { progress = "AwaitCue:Footstep", queue = [], request = "Footstep", staged = "Absent", reply = "Absent" },
@@ -944,9 +944,9 @@ staged = "Absent"
 handled = "Absent"
 reply = "Absent"
 frames = [
-  { offers = [], before = 0, service = true, after = 1 },
-  { offers = [], before = 0, service = false, after = 1 },
-  { offers = [], before = 0, service = true, after = 1 },
+  { offers = [], cadence = { kind = "AroundService", before = 0, after = 1 } },
+  { offers = [], cadence = { kind = "WithoutService", turns = 1 } },
+  { offers = [], cadence = { kind = "AroundService", before = 0, after = 1 } },
 ]
 expect = [
   { progress = "AwaitCue:Footstep", queue = [], request = "Footstep", staged = "Footstep", reply = "Absent" },
@@ -964,8 +964,8 @@ staged = "Absent"
 handled = "Absent"
 reply = "Absent"
 frames = [
-  { offers = ["Footstep"], before = 0, service = true, after = 1 },
-  { offers = ["Land"], before = 0, service = true, after = 1 },
+  { offers = ["Footstep"], cadence = { kind = "AroundService", before = 0, after = 1 } },
+  { offers = ["Land"], cadence = { kind = "AroundService", before = 0, after = 1 } },
 ]
 expect = [
   { progress = "AwaitCue:Footstep", queue = [], request = "Footstep", staged = "Footstep", reply = "Absent" },
@@ -983,9 +983,9 @@ staged = "Absent"
 handled = "Absent"
 reply = "Absent"
 frames = [
-  { offers = ["Beam"], before = 1, service = true, after = 0 },
-  { offers = [], before = 1, service = true, after = 1 },
-  { offers = [], before = 0, service = true, after = 1 },
+  { offers = ["Beam"], cadence = { kind = "AroundService", before = 1, after = 0 } },
+  { offers = [], cadence = { kind = "AroundService", before = 1, after = 1 } },
+  { offers = [], cadence = { kind = "AroundService", before = 0, after = 1 } },
 ]
 expect = [
   { progress = "AwaitCue:Beam", queue = [], request = "Beam", staged = "Absent", reply = "Absent" },
@@ -1004,10 +1004,10 @@ staged = "Absent"
 handled = "Absent"
 reply = "Absent"
 frames = [
-  { offers = ["Spin"], before = 1, service = true, after = 0 },
-  { offers = [], before = 1, service = true, after = 0 },
-  { offers = [], before = 0, service = true, after = 1 },
-  { offers = [], before = 1, service = true, after = 0 },
+  { offers = ["Spin"], cadence = { kind = "AroundService", before = 1, after = 0 } },
+  { offers = [], cadence = { kind = "AroundService", before = 1, after = 0 } },
+  { offers = [], cadence = { kind = "AroundService", before = 0, after = 1 } },
+  { offers = [], cadence = { kind = "AroundService", before = 1, after = 0 } },
 ]
 expect = [
   { progress = "AwaitCue:Spin", queue = [], request = "Spin", staged = "Absent", reply = "Absent" },
@@ -1030,9 +1030,9 @@ reply = "Absent"
 resident_reply_alias = 11
 music_reply = 0
 frames = [
-  { offers = [], before = 0, service = true, after = 1, music = 2 },
-  { offers = [], before = 0, service = true, after = 1, music = 1 },
-  { offers = [], before = 0, service = true, after = 1, music = 0 },
+  { offers = [], cadence = { kind = "AroundService", before = 0, after = 1 }, music = 2 },
+  { offers = [], cadence = { kind = "AroundService", before = 0, after = 1 }, music = 1 },
+  { offers = [], cadence = { kind = "AroundService", before = 0, after = 1 }, music = 0 },
 ]
 expect = [
   { progress = "Ready", queue = [], request = "Absent", staged = "Absent", reply = "Absent", notes = [6, 4], music_reply = 11 },
@@ -1040,4 +1040,4 @@ expect = [
   { progress = "Ready", queue = [], request = "Absent", staged = "Absent", reply = "Absent", notes = [5, 3], music_reply = 11 },
 ]
 tracks = [{ note = 8, release = 1, duration = 8, articulation = 128, pitch = 24, loudness = 2560, position = { phrase = 0, cursor = 1 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Tone", pitch = 24 }, { kind = "CompletePhrase" }]] }, { note = 6, release = 1, duration = 8, articulation = 128, pitch = 25, loudness = 2560, position = { phrase = 0, cursor = 1 }, repeat = { kind = "Inactive" }, ramp = { kind = "Inactive" }, phrases = [[{ kind = "Tone", pitch = 25 }, { kind = "CompletePhrase" }]] }]
-mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = false, timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }
+mix = { percussion_set = 0, master_loudness = 25600, echo_voices = [], echo_left = 0, echo_right = 0, echo_delay = 2, feedback = 0, filter_set = 0, echo_writes_enabled = "Disabled", timbres = [0, 1], tone_offsets = [0, 0], note_strengths = [64, 64] }

@@ -27,8 +27,8 @@ impl Discovery {
     pub fn new(scene: assets::Scene) -> Result<Self, &'static str> {
         scene.validate_pictures()?;
         Ok(Self {
-            encounter: Encounter::new(scene.content),
-            maps: scene.drawings,
+            encounter: Encounter::new(scene.scene),
+            maps: scene.art,
         })
     }
 

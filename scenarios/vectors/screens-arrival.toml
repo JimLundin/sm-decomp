@@ -12,14 +12,15 @@
 #   status bar's wait, "NotBegun", "Pausing" or "Up", absent meaning "Up"; paused, with bar =
 #   "Pausing" only, the frames of the pause so far, 1 to 20.
 # - begins (in place of before, ANewGameBegins only): the flight hands on this frame, with the
-#   brightness it leaves: level, 0 to 15; screen, "Blanked" or "Shown". The goal colours as they
-#   stand (world-doors' palette) are inputs' colours (all 0000 where inputs has none). There is
-#   no arrival State before it.
-# - inputs (optional; absent means the preparation is not done): start_ready, bool; arrival_x, her x
+#   brightness it leaves: level, 0 to 15; screen, "Blanked" or "Shown". Inputs' colours are the
+#   goal the opening or scoped start supplies (all 0000 where inputs has none). The renderer's
+#   previous picture is outside this vector input. There is no arrival State before it.
+# - inputs (optional; absent means the preparation is not done): start_loading, "Ready" or "Pending"; arrival_x, her x
 #   across the start room, 16-bit px in hex, read where no start is given (begins vectors give
-#   the start's x); suit, the 15 colours her suit shows, in order (render lays them at 193 to 207);
+#   the start's x); suit, the 15 colours her suit shows, in order (render lays them at 193 to 207).
+#   A shorter list gives black for its remaining colours;
 #   colours, the screen's goal colours, given as default = { goal } for every colour not listed
-#   and at = [{ index, goal }] for the listed ones; pause_begins (optional, absent false), bool,
+#   and at = [{ index, goal }] for the listed ones; music_pause (optional), "Starts" or "Unchanged",
 #   the loader begins the room's music pause this frame; own (optional), the start's own sixteen
 #   goal colours for her block, in order; start (begins only), the start: place = [x, y] and
 #   view = [x, y], 16-bit px in hex, and station, a number. Colours are 15-bit, in hex. The
@@ -27,8 +28,7 @@
 # - output (optional; absent means none but the brightness, which is after's level and screen):
 #   arrives = [x, y], her place as she arrives, 16-bit px in hex, standing still and facing the
 #   screen; pad = [x, y], the place the arrival hands the pad (boss-ceres-ridley PadPlaced);
-#   map_shown, bool; play_begins, bool; status_bar_up (absent false), bool, the status bar goes
-#   up this frame;
+#   play, "Begins" or "Waiting"; status_bar, "Raised" or "Unchanged";
 #   colours (only where inputs has colours): now = [{ index, now }] for the listed colours and
 #   others = "goal", every colour not listed shows its goal now; goal = "kept", the goal
 #   colours as they were; goal_at = [{ index, goal }], the listed goal colours now, every goal
@@ -50,7 +50,7 @@ id = "R-begins"
 source = "recorded"
 entries = ["ANewGameBegins"]
 begins = { level = 0, screen = "Blanked" }
-inputs = { start_ready = false, arrival_x = "0140", start = { place = ["0140", "0058"], view = ["0020", "0000"], station = 3 } }
+inputs = { start_loading = "Pending", arrival_x = "0140", start = { place = ["0140", "0058"], view = ["0020", "0000"], station = 3 } }
 after = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "NotBegun" }
 output = { start = { place = ["0140", "0058"], prior = ["0140", "0058"], facing = "Screen", view = ["0020", "0000"], remembers = ["0140", "0058"], station = 3, goal = "kept" } }
 
@@ -59,7 +59,7 @@ id = "C-begins-lit"
 source = "constructed"
 entries = ["ANewGameBegins"]
 begins = { level = 9, screen = "Shown" }
-inputs = { start_ready = false, arrival_x = "FFF0", start = { place = ["FFF0", "0100"], view = ["0F00", "0200"], station = 7 } }
+inputs = { start_loading = "Pending", arrival_x = "FFF0", start = { place = ["FFF0", "0100"], view = ["0F00", "0200"], station = 7 } }
 after = { stage = "Preparing", level = 9, screen = "Shown", count = 0, bar = "NotBegun" }
 output = { start = { place = ["FFF0", "0100"], prior = ["FFF0", "0100"], facing = "Screen", view = ["0F00", "0200"], remembers = ["FFF0", "0100"], station = 7, goal = "kept" } }
 
@@ -68,7 +68,7 @@ id = "C-begins-edge"
 source = "constructed"
 entries = ["ANewGameBegins"]
 begins = { level = 15, screen = "Blanked" }
-inputs = { start_ready = false, arrival_x = "0000", start = { place = ["0000", "FFFF"], view = ["FFFF", "0000"], station = 0 } }
+inputs = { start_loading = "Pending", arrival_x = "0000", start = { place = ["0000", "FFFF"], view = ["FFFF", "0000"], station = 0 } }
 after = { stage = "Preparing", level = 15, screen = "Blanked", count = 0, bar = "NotBegun" }
 output = { start = { place = ["0000", "FFFF"], prior = ["0000", "FFFF"], facing = "Screen", view = ["FFFF", "0000"], remembers = ["0000", "FFFF"], station = 0, goal = "kept" } }
 
@@ -80,7 +80,7 @@ begins = { level = 0, screen = "Blanked" }
 after = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "NotBegun" }
 
 [vector.inputs]
-start_ready = false
+start_loading = "Pending"
 arrival_x = "0140"
 start = { place = ["0140", "0058"], view = ["0020", "0000"], station = 3 }
 
@@ -101,6 +101,23 @@ goal_at = [
     { index = 255, goal = "7FFF" },
 ]
 
+[[vector]]
+id = "C-begins-lit-goal"
+source = "constructed"
+entries = ["ANewGameBegins"]
+begins = { level = 9, screen = "Shown" }
+after = { stage = "Preparing", level = 9, screen = "Shown", count = 0, bar = "NotBegun" }
+
+[vector.inputs]
+start_loading = "Pending"
+arrival_x = "FFF0"
+start = { place = ["FFF0", "0100"], view = ["0F00", "0200"], station = 7 }
+colours = { default = { goal = "0000" }, at = [{ index = 145, goal = "2A51" }, { index = 177, goal = "5086" }] }
+
+[vector.output]
+start = { place = ["FFF0", "0100"], prior = ["FFF0", "0100"], facing = "Screen", view = ["0F00", "0200"], remembers = ["FFF0", "0100"], station = 7, goal = "kept" }
+goal_at = [{ index = 145, goal = "2A51" }, { index = 177, goal = "5086" }]
+
 # The status bar goes up in the dark, after the music's pause.
 
 [[vector]]
@@ -108,7 +125,7 @@ id = "R-before-pause"
 source = "recorded"
 entries = ["TheStatusBarGoesUp", "StartsInTheDark"]
 before = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "NotBegun" }
-inputs = { start_ready = false, arrival_x = "0140", pause_begins = false }
+inputs = { start_loading = "Pending", arrival_x = "0140", music_pause = "Unchanged" }
 after = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "NotBegun" }
 
 [[vector]]
@@ -116,7 +133,7 @@ id = "R-pause-begins"
 source = "recorded"
 entries = ["TheStatusBarGoesUp", "StartsInTheDark"]
 before = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "NotBegun" }
-inputs = { start_ready = false, arrival_x = "0140", pause_begins = true }
+inputs = { start_loading = "Pending", arrival_x = "0140", music_pause = "Starts" }
 after = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "Pausing", paused = 1 }
 
 [[vector]]
@@ -124,7 +141,7 @@ id = "C-pause-begins-lit"
 source = "constructed"
 entries = ["TheStatusBarGoesUp", "StartsInTheDark"]
 before = { stage = "Preparing", level = 6, screen = "Shown", count = 4, bar = "NotBegun" }
-inputs = { start_ready = false, arrival_x = "0038", pause_begins = true }
+inputs = { start_loading = "Pending", arrival_x = "0038", music_pause = "Starts" }
 after = { stage = "Preparing", level = 6, screen = "Shown", count = 4, bar = "Pausing", paused = 1 }
 
 [[vector]]
@@ -132,7 +149,7 @@ id = "R-pausing"
 source = "recorded"
 entries = ["TheStatusBarGoesUp", "StartsInTheDark"]
 before = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "Pausing", paused = 7 }
-inputs = { start_ready = false, arrival_x = "0140" }
+inputs = { start_loading = "Pending", arrival_x = "0140" }
 after = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "Pausing", paused = 8 }
 
 [[vector]]
@@ -140,7 +157,7 @@ id = "R-pause-last"
 source = "recorded"
 entries = ["TheStatusBarGoesUp", "StartsInTheDark"]
 before = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "Pausing", paused = 19 }
-inputs = { start_ready = false, arrival_x = "0140" }
+inputs = { start_loading = "Pending", arrival_x = "0140" }
 after = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "Pausing", paused = 20 }
 
 [[vector]]
@@ -148,7 +165,7 @@ id = "C-pause-again"
 source = "constructed"
 entries = ["TheStatusBarGoesUp"]
 before = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "Pausing", paused = 5 }
-inputs = { start_ready = false, arrival_x = "0140", pause_begins = true }
+inputs = { start_loading = "Pending", arrival_x = "0140", music_pause = "Starts" }
 after = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = "Pausing", paused = 6 }
 
 [[vector]]
@@ -156,7 +173,7 @@ id = "C-up-pause"
 source = "constructed"
 entries = ["TheStatusBarGoesUp"]
 before = { stage = "Preparing", level = 0, screen = "Blanked", count = 1 }
-inputs = { start_ready = false, arrival_x = "0140", pause_begins = true }
+inputs = { start_loading = "Pending", arrival_x = "0140", music_pause = "Starts" }
 after = { stage = "Preparing", level = 0, screen = "Blanked", count = 1 }
 
 [[vector]]
@@ -168,7 +185,7 @@ after = { stage = "Preparing", level = 0, screen = "Blanked", count = 1, bar = "
 continues = "R-pause-last"
 
 [vector.inputs]
-start_ready = false
+start_loading = "Pending"
 arrival_x = "0140"
 own = ["0000", "0421", "0842", "0C63", "1084", "14A5", "18C6", "1CE7", "2108", "2529", "294A", "2D6B", "318C", "35AD", "39CE", "3DEF"]
 
@@ -183,7 +200,7 @@ at = [
 ]
 
 [vector.output]
-status_bar_up = true
+status_bar = "Raised"
 goal_at = [
     { index = 0, goal = "7C00" },
     { index = 191, goal = "0C1D" },
@@ -215,9 +232,9 @@ before = { stage = "Preparing", level = 3, screen = "Shown", count = 7, bar = "P
 after = { stage = "Preparing", level = 3, screen = "Shown", count = 3, bar = "Up" }
 
 [vector.inputs]
-start_ready = false
+start_loading = "Pending"
 arrival_x = "0140"
-pause_begins = true
+music_pause = "Starts"
 own = ["7FFF", "7FFE", "7FFD", "7FFC", "7FFB", "7FFA", "7FF9", "7FF8", "0007", "0006", "0005", "0004", "0003", "0002", "0001", "0000"]
 
 [vector.inputs.colours]
@@ -230,7 +247,7 @@ at = [
 ]
 
 [vector.output]
-status_bar_up = true
+status_bar = "Raised"
 goal_at = [
     { index = 0, goal = "2108" },
     { index = 176, goal = "1234" },
@@ -263,7 +280,7 @@ before = { stage = "Preparing", level = 0, screen = "Blanked", count = 0, bar = 
 after = { stage = "FadingIn", level = 0, screen = "Blanked", count = 1, bar = "Up" }
 
 [vector.inputs]
-start_ready = true
+start_loading = "Ready"
 arrival_x = "0238"
 own = ["1100", "1101", "1102", "1103", "1104", "1105", "1106", "1107", "1108", "1109", "110A", "110B", "110C", "110D", "110E", "110F"]
 suit = ["2201", "2202", "2203", "2204", "2205", "2206", "2207", "2208", "2209", "220A", "220B", "220C", "220D", "220E", "220F"]
@@ -278,11 +295,10 @@ at = [
 ]
 
 [vector.output]
-status_bar_up = true
+status_bar = "Raised"
 arrives = ["0238", "0000"]
 pad = ["0238", "0000"]
-map_shown = true
-play_begins = false
+play = "Waiting"
 others = "goal"
 goal_at = [
     { index = 0, goal = "7C00" },
@@ -343,8 +359,30 @@ id = "C-setup-lit"
 source = "constructed"
 entries = ["StartsInTheDark"]
 before = { stage = "Preparing", level = 9, screen = "Shown", count = 4 }
-inputs = { start_ready = false, arrival_x = "0140" }
+inputs = { start_loading = "Pending", arrival_x = "0140" }
 after = { stage = "Preparing", level = 9, screen = "Shown", count = 4 }
+
+# The selected room colours are present before readiness. The scene has no arrival report on
+# the pending turn, and reports the complete room colours at the same light on the ready turn.
+# The renderer's outgoing picture is exercised by ArrivalColoursPublishAtReady separately.
+
+[[vector]]
+id = "C-arrival-picture-pending"
+source = "constructed"
+entries = ["StartsInTheDark"]
+continues = "C-begins-lit-goal"
+before = { stage = "Preparing", level = 9, screen = "Shown", count = 0, bar = "NotBegun" }
+after = { stage = "Preparing", level = 9, screen = "Shown", count = 0, bar = "NotBegun" }
+
+[vector.inputs]
+start_loading = "Pending"
+arrival_x = "FFF0"
+suit = ["1985", "0512"]
+colours = { default = { goal = "0000" }, at = [{ index = 33, goal = "35A0" }, { index = 145, goal = "2A51" }, { index = 177, goal = "5086" }, { index = 193, goal = "17B3" }, { index = 223, goal = "5E42" }] }
+
+[vector.output]
+goal = "kept"
+play = "Waiting"
 
 # The arrival.
 
@@ -353,9 +391,9 @@ id = "R-arrival"
 source = "recorded"
 entries = ["ArrivesAtTheTop"]
 before = { stage = "Preparing", level = 0, screen = "Blanked", count = 1 }
-inputs = { start_ready = true, arrival_x = "0140" }
+inputs = { start_loading = "Ready", arrival_x = "0140" }
 after = { stage = "FadingIn", level = 0, screen = "Blanked", count = 1 }
-output = { arrives = ["0140", "0000"], pad = ["0140", "0000"], map_shown = true, play_begins = false }
+output = { arrives = ["0140", "0000"], pad = ["0140", "0000"], play = "Waiting" }
 
 [[vector]]
 id = "C-arrival-adjusted"
@@ -363,18 +401,45 @@ source = "constructed"
 entries = ["ArrivesAtTheTop"]
 rules = { rhythm = 3 }
 before = { stage = "Preparing", level = 0, screen = "Blanked", count = 0 }
-inputs = { start_ready = true, arrival_x = "0038" }
+inputs = { start_loading = "Ready", arrival_x = "0038" }
 after = { stage = "FadingIn", level = 0, screen = "Blanked", count = 3 }
-output = { arrives = ["0038", "0000"], pad = ["0038", "0000"], map_shown = true, play_begins = false }
+output = { arrives = ["0038", "0000"], pad = ["0038", "0000"], play = "Waiting" }
 
 [[vector]]
 id = "C-arrival-lit"
 source = "constructed"
 entries = ["ArrivesAtTheTop"]
 before = { stage = "Preparing", level = 6, screen = "Shown", count = 9 }
-inputs = { start_ready = true, arrival_x = "FFF0" }
+inputs = { start_loading = "Ready", arrival_x = "FFF0" }
 after = { stage = "FadingIn", level = 6, screen = "Shown", count = 1 }
-output = { arrives = ["FFF0", "0000"], pad = ["FFF0", "0000"], map_shown = true, play_begins = false }
+output = { arrives = ["FFF0", "0000"], pad = ["FFF0", "0000"], play = "Waiting" }
+
+[[vector]]
+id = "C-arrival-picture-ready"
+source = "constructed"
+entries = ["ArrivesAtTheTop"]
+before = { stage = "Preparing", level = 9, screen = "Shown", count = 1 }
+after = { stage = "FadingIn", level = 9, screen = "Shown", count = 1 }
+
+[vector.inputs]
+start_loading = "Ready"
+arrival_x = "FFF0"
+suit = ["1985", "0512"]
+colours = { default = { goal = "0000" }, at = [{ index = 33, goal = "35A0" }, { index = 145, goal = "2A51" }, { index = 177, goal = "5086" }, { index = 193, goal = "17B3" }, { index = 223, goal = "5E42" }] }
+
+[vector.output]
+arrives = ["FFF0", "0000"]
+pad = ["FFF0", "0000"]
+others = "goal"
+goal = "kept"
+now = [
+    { index = 33, now = "35A0" },
+    { index = 145, now = "2A51" },
+    { index = 177, now = "5086" },
+    { index = 193, now = "1985" },
+    { index = 194, now = "0512" },
+    { index = 223, now = "0000" },
+]
 
 [[vector]]
 id = "C-arrival-colours"
@@ -384,7 +449,7 @@ before = { stage = "Preparing", level = 0, screen = "Blanked", count = 1 }
 after = { stage = "FadingIn", level = 0, screen = "Blanked", count = 1 }
 
 [vector.inputs]
-start_ready = true
+start_loading = "Ready"
 arrival_x = "0140"
 suit = ["7FFF", "1111", "2222", "3333", "4444", "5555", "6666", "0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008"]
 
@@ -405,8 +470,7 @@ at = [
 [vector.output]
 arrives = ["0140", "0000"]
 pad = ["0140", "0000"]
-map_shown = true
-play_begins = false
+play = "Waiting"
 others = "goal"
 goal = "kept"
 now = [
@@ -436,13 +500,70 @@ now = [
 
 # The fade in.
 
+# The same invented load leaves two shown sprite colours alone in both cases.
+# It lays the same background colour and the same suit-block and common goals.
+
+[[vector]]
+id = "C-arrival-clear-goal"
+source = "constructed"
+entries = ["ArrivesAtTheTop"]
+before = { stage = "Preparing", level = 0, screen = "Blanked", count = 1 }
+after = { stage = "FadingIn", level = 0, screen = "Blanked", count = 1 }
+
+[vector.inputs]
+start_loading = "Ready"
+arrival_x = "0140"
+suit = ["1985", "0512"]
+colours = { default = { goal = "0000" }, at = [{ index = 33, goal = "35A0" }, { index = 193, goal = "17B3" }, { index = 223, goal = "5E42" }] }
+
+[vector.output]
+arrives = ["0140", "0000"]
+pad = ["0140", "0000"]
+others = "goal"
+goal = "kept"
+now = [
+    { index = 33, now = "35A0" },
+    { index = 145, now = "0000" },
+    { index = 177, now = "0000" },
+    { index = 193, now = "1985" },
+    { index = 194, now = "0512" },
+    { index = 223, now = "0000" },
+]
+
+[[vector]]
+id = "C-arrival-retained-goal"
+source = "constructed"
+entries = ["ArrivesAtTheTop"]
+before = { stage = "Preparing", level = 0, screen = "Blanked", count = 1 }
+after = { stage = "FadingIn", level = 0, screen = "Blanked", count = 1 }
+
+[vector.inputs]
+start_loading = "Ready"
+arrival_x = "0140"
+suit = ["1985", "0512"]
+colours = { default = { goal = "0000" }, at = [{ index = 33, goal = "35A0" }, { index = 145, goal = "2A51" }, { index = 177, goal = "5086" }, { index = 193, goal = "17B3" }, { index = 223, goal = "5E42" }] }
+
+[vector.output]
+arrives = ["0140", "0000"]
+pad = ["0140", "0000"]
+others = "goal"
+goal = "kept"
+now = [
+    { index = 33, now = "35A0" },
+    { index = 145, now = "2A51" },
+    { index = 177, now = "5086" },
+    { index = 193, now = "1985" },
+    { index = 194, now = "0512" },
+    { index = 223, now = "0000" },
+]
+
 [[vector]]
 id = "R-first-frame"
 source = "recorded"
 entries = ["PictureBrightens", "PlayBegins", "TheStatusBarGoesUp"]
 before = { stage = "FadingIn", level = 0, screen = "Blanked", count = 1 }
 after = { stage = "FadingIn", level = 0, screen = "Blanked", count = 0 }
-output = { play_begins = false }
+output = { play = "Waiting" }
 
 [[vector]]
 id = "R-first-step"
@@ -450,7 +571,7 @@ source = "recorded"
 entries = ["PictureBrightens", "PlayBegins"]
 before = { stage = "FadingIn", level = 0, screen = "Blanked", count = 0 }
 after = { stage = "FadingIn", level = 1, screen = "Shown", count = 1 }
-output = { play_begins = false }
+output = { play = "Waiting" }
 continues = "R-first-frame"
 
 [[vector]]
@@ -459,7 +580,7 @@ source = "recorded"
 entries = ["PictureBrightens", "PlayBegins"]
 before = { stage = "FadingIn", level = 7, screen = "Shown", count = 0 }
 after = { stage = "FadingIn", level = 8, screen = "Shown", count = 1 }
-output = { play_begins = false }
+output = { play = "Waiting" }
 
 [[vector]]
 id = "R-last-step"
@@ -467,7 +588,7 @@ source = "recorded"
 entries = ["PictureBrightens", "PlayBegins"]
 before = { stage = "FadingIn", level = 14, screen = "Shown", count = 0 }
 after = { stage = "Playing", level = 15, screen = "Shown", count = 0 }
-output = { play_begins = true }
+output = { play = "Begins" }
 
 [[vector]]
 id = "C-count-adjusted"
@@ -476,7 +597,7 @@ entries = ["PictureBrightens", "PlayBegins"]
 rules = { rhythm = 3 }
 before = { stage = "FadingIn", level = 4, screen = "Shown", count = 3 }
 after = { stage = "FadingIn", level = 4, screen = "Shown", count = 2 }
-output = { play_begins = false }
+output = { play = "Waiting" }
 
 [[vector]]
 id = "C-step-adjusted"
@@ -485,7 +606,7 @@ entries = ["PictureBrightens", "PlayBegins"]
 rules = { rhythm = 3 }
 before = { stage = "FadingIn", level = 4, screen = "Shown", count = 0 }
 after = { stage = "FadingIn", level = 5, screen = "Shown", count = 3 }
-output = { play_begins = false }
+output = { play = "Waiting" }
 
 [[vector]]
 id = "C-step-from-shown"
@@ -494,7 +615,7 @@ entries = ["PictureBrightens", "PlayBegins"]
 rules = { rhythm = 0 }
 before = { stage = "FadingIn", level = 0, screen = "Shown", count = 0 }
 after = { stage = "FadingIn", level = 1, screen = "Shown", count = 0 }
-output = { play_begins = false }
+output = { play = "Waiting" }
 
 [[vector]]
 id = "C-full-shown"
@@ -502,7 +623,7 @@ source = "constructed"
 entries = ["PictureBrightens", "PlayBegins"]
 before = { stage = "FadingIn", level = 15, screen = "Shown", count = 0 }
 after = { stage = "Playing", level = 15, screen = "Shown", count = 0 }
-output = { play_begins = true }
+output = { play = "Begins" }
 
 [[vector]]
 id = "C-full-blanked"
@@ -510,7 +631,7 @@ source = "constructed"
 entries = ["PictureBrightens", "PlayBegins"]
 before = { stage = "FadingIn", level = 15, screen = "Blanked", count = 0 }
 after = { stage = "FadingIn", level = 15, screen = "Blanked", count = 1 }
-output = { play_begins = false }
+output = { play = "Waiting" }
 
 [[vector]]
 id = "C-playing"
@@ -518,7 +639,7 @@ source = "constructed"
 entries = ["PlayBegins", "TheStatusBarGoesUp"]
 before = { stage = "Playing", level = 15, screen = "Shown", count = 0 }
 after = { stage = "Playing", level = 15, screen = "Shown", count = 0 }
-output = { play_begins = true }
+output = { play = "Begins" }
 
 # Saved receiver vectors use report, selected and cuts in place of before and after.
 # Saved receiver cases project the full typed payload and owners. Values of the
@@ -531,12 +652,12 @@ entries = ["ASavedArrivalBegins"]
 report = "CeresBegins"
 selected = "CeresArrival"
 saved_location = { area = "Ceres", station = 7 }
-stored_settings = { language = "English", moonwalk = false }
-final_settings = { language = "English", moonwalk = true }
+stored_settings = { language = "English", moonwalk = "Off" }
+final_settings = { language = "English", moonwalk = "On" }
 profile = { energy = 61 }
 live = { frame = 16, random = 17, slot = "B", video_marker = 13 }
-expected_pending = { owner = "Arrival", admission = "ReportCut", first_work = "FollowingCut", restart = { area = "Ceres", station = 7 }, stored_settings = { language = "English", moonwalk = false }, final_settings = { language = "English", moonwalk = true }, profile = { energy = 61 }, live = { frame = 16, random = 17, slot = "B", video_marker = 13 } }
-cuts = [{ cut = 0, owner = "Arrival", pending = true, work_count = 0, battery_writes = 0 }]
+expected_pending = { owner = "Arrival", admission = "ReportCut", first_work = "FollowingCut", restart = { area = "Ceres", station = 7 }, stored_settings = { language = "English", moonwalk = "Off" }, final_settings = { language = "English", moonwalk = "On" }, profile = { energy = 61 }, live = { frame = 16, random = 17, slot = "B", video_marker = 13 } }
+cuts = [{ cut = 0, owner = "Arrival", arrival_work = "Pending", work_count = 0, battery_writes = 0 }]
 
 [[saved_vector]]
 id = "C-saved-mismatch"
@@ -544,9 +665,9 @@ source = "constructed"
 entries = ["ASavedArrivalBegins"]
 report = "CeresBegins"
 selected = "Intro"
-prior = { options = { stage = "Leaving", level = 1, moonwalk = true }, cartridge = { active = "C", image = [3, 6, 2], pending_write = false }, clock = 57, video_marker = 29 }
-expected_refused = { options = { stage = "Leaving", level = 1, moonwalk = true }, cartridge = { active = "C", image = [3, 6, 2], pending_write = false }, clock = 57, video_marker = 29 }
-cuts = [{ cut = 0, owner = "Options", pending = false, work_count = 0, battery_writes = 0 }]
+prior = { options = { stage = "Leaving", level = 1, moonwalk = "On" }, cartridge = { active = "C", image = [3, 6, 2], save_write = "Idle" }, clock = 57, video_marker = 29 }
+expected_refused = { options = { stage = "Leaving", level = 1, moonwalk = "On" }, cartridge = { active = "C", image = [3, 6, 2], save_write = "Idle" }, clock = 57, video_marker = 29 }
+cuts = [{ cut = 0, owner = "Options", arrival_work = "Idle", work_count = 0, battery_writes = 0 }]
 
 [[saved_vector]]
 id = "C-saved-first-work"
@@ -555,18 +676,18 @@ entries = ["ASavedArrivalBegins"]
 report = "CeresBegins"
 selected = "CeresArrival"
 saved_location = { area = "Ceres", station = 4 }
-stored_settings = { language = "English", moonwalk = false, weapon_reset = false }
-final_settings = { language = "Japanese", moonwalk = true, weapon_reset = false }
+stored_settings = { language = "English", moonwalk = "Off", weapon_reset = "Off" }
+final_settings = { language = "Japanese", moonwalk = "On", weapon_reset = "Off" }
 profile = { energy = 37, energy_capacity = 199, missiles = 4, missiles_capacity = 10, jump = "Y", play_time = [0, 3, 27, 19], retained_word = 12 }
 progress = { item_count = 1, remembered_area = "Crateria", remembered_cells = [3] }
 live = { frame = 40, random = 11, slot = "B", video_marker = 25 }
 cuts = [
-    { cut = 0, owner = "Arrival", pending = true, work_count = 0, battery_writes = 0 },
-    { cut = 1, owner = "Arrival", pending = false, work_count = 1, battery_writes = 0 },
+    { cut = 0, owner = "Arrival", arrival_work = "Pending", work_count = 0, battery_writes = 0 },
+    { cut = 1, owner = "Arrival", arrival_work = "Idle", work_count = 1, battery_writes = 0 },
 ]
 begin = { stage = "Preparing", screen = "Blanked", level = 0, count = 0, bar = "NotBegun", area = "Ceres", station = 0, start = "StationStart", countdown = "Dormant", picture = "GameplayPreparation" }
 retained_restart = { area = "Ceres", station = 4 }
-installed_settings = { language = "Japanese", moonwalk = true, weapon_reset = false }
+installed_settings = { language = "Japanese", moonwalk = "On", weapon_reset = "Off" }
 installed_profile = { energy = 37, energy_capacity = 199, missiles = 4, missiles_capacity = 10, jump = "Y", play_time = [0, 3, 27, 19] }
 installed_progress = { item_count = 1, remembered_area = "Crateria", remembered_cells = [3] }
 carried = { frame = 40, random = 11, slot = "B", video_marker = 25, retained_word = 12 }
@@ -579,31 +700,31 @@ report = "CeresBegins"
 selected = "CeresArrival"
 restore_after = 0
 saved_location = { area = "Ceres", station = 8 }
-stored_settings = { language = "Japanese", moonwalk = false, weapon_reset = false }
-final_settings = { language = "English", moonwalk = false, weapon_reset = true }
+stored_settings = { language = "Japanese", moonwalk = "Off", weapon_reset = "Off" }
+final_settings = { language = "English", moonwalk = "Off", weapon_reset = "On" }
 profile = { energy = 72, energy_capacity = 99, jump = "X", play_time = [0, 0, 9, 3] }
 live = { frame = 71, random = 31, slot = "C", video_marker = 89 }
 retained_restart = { area = "Ceres", station = 8 }
-installed_settings = { language = "English", moonwalk = false, weapon_reset = true }
+installed_settings = { language = "English", moonwalk = "Off", weapon_reset = "On" }
 installed_profile = { energy = 72, energy_capacity = 99, jump = "X", play_time = [0, 0, 9, 3] }
 carried = { frame = 71, random = 31, slot = "C", video_marker = 89 }
 cuts = [
-    { cut = 0, owner = "Arrival", pending = true, work_count = 0, battery_writes = 0 },
-    { cut = 1, owner = "Arrival", pending = false, work_count = 1, battery_writes = 0 },
-    { cut = 2, owner = "Arrival", pending = false, work_count = 1, battery_writes = 0 },
+    { cut = 0, owner = "Arrival", arrival_work = "Pending", work_count = 0, battery_writes = 0 },
+    { cut = 1, owner = "Arrival", arrival_work = "Idle", work_count = 1, battery_writes = 0 },
+    { cut = 2, owner = "Arrival", arrival_work = "Idle", work_count = 1, battery_writes = 0 },
 ]
 
 [[saved_vector]]
 id = "C-saved-no-write"
-completion_inputs = [{ cut = 3, full_light = false }, { cut = 4, full_light = true }, { cut = 5, full_light = true }]
+completion_inputs = [{ cut = 3, light = "BelowFull" }, { cut = 4, light = "Full" }, { cut = 5, light = "Full" }]
 battery = [5, 11, 4]
-completion = { handons = [{ cut = 4, owner = "Rooms", admission = "ReportCut", first_work = "FollowingCut", room = "StationStart" }], first_room_work = [5], requests = [], receipts = [], pending_write = false, battery = [5, 11, 4], work_count = 1, battery_writes = 0 }
+completion = { handons = [{ cut = 4, owner = "Rooms", admission = "ReportCut", first_work = "FollowingCut", room = "StationStart" }], first_room_work = [5], requests = [], receipts = [], save_write = "Idle", battery = [5, 11, 4], work_count = 1, battery_writes = 0 }
 source = "constructed"
 entries = ["ASavedArrivalBegins"]
 report = "CeresBegins"
 selected = "CeresArrival"
 cuts = [
-    { cut = 0, owner = "Arrival", pending = true, work_count = 0, battery_writes = 0 },
-    { cut = 1, owner = "Arrival", pending = false, work_count = 1, battery_writes = 0 },
-    { cut = 2, owner = "Arrival", pending = false, work_count = 1, battery_writes = 0 },
+    { cut = 0, owner = "Arrival", arrival_work = "Pending", work_count = 0, battery_writes = 0 },
+    { cut = 1, owner = "Arrival", arrival_work = "Idle", work_count = 1, battery_writes = 0 },
+    { cut = 2, owner = "Arrival", arrival_work = "Idle", work_count = 1, battery_writes = 0 },
 ]

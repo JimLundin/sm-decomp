@@ -1,11 +1,11 @@
 use serde::{Deserialize, Serialize};
 use types::supplies::Ammo;
-use types::{Area, BossKind, DoorwayId, Event, Item, Members, Set};
+use types::{Area, BossKind, DoorwayId, Event, Item, Set};
 
 use crate::progress::state::Progress;
 use crate::progress::supply::{Capacity, Supply};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Condition {
     Happened(Event),
     Defeated(Set<BossKind>),
@@ -26,11 +26,11 @@ impl Condition {
         let inventory = &progress.inventory;
         let has_capacity = |ammo| inventory.supplies.capacity(Supply::Ammo(ammo)) != 0;
         match self {
-            Self::Happened(event) => progress.events[event],
+            Self::Happened(event) => progress.events.contains(event),
             Self::Defeated(kinds) => progress.defeated[room.area].intersects(&kinds),
-            Self::Has(item) => inventory.items[item],
+            Self::Has(item) => inventory.items.contains(item),
             Self::MorphBallAndMissiles => {
-                inventory.items[Item::MorphBall] && has_capacity(Ammo::Missiles)
+                inventory.items.contains(Item::MorphBall) && has_capacity(Ammo::Missiles)
             }
             Self::PowerBombs => has_capacity(Ammo::PowerBombs),
             Self::EnteredBy(entrance) => room.entered_by == Some(entrance),

@@ -14,8 +14,6 @@ use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ArrivalCarry {
-    #[serde(with = "serde_big_array::BigArray")]
-    pub screens: [types::ScreenKind; tilemap::SCREEN_COUNT],
     pub play_time: types::PlayTime,
     pub language: types::options::Language,
     pub health: player::health::State,
@@ -24,10 +22,26 @@ pub struct ArrivalCarry {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RoomGoal {
+    Fresh,
+    Seeded(Box<render::Palette>),
+}
+
+impl RoomGoal {
+    pub(super) fn colours(&self) -> render::Palette {
+        match self {
+            Self::Fresh => render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),
+            Self::Seeded(goal) => (**goal).clone(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Continuation {
     pub journey: flight::Journey,
     pub opening: flow::modes::OpeningMusicState,
     pub arrival: ArrivalCarry,
+    pub goal: RoomGoal,
 }
 
 impl Continuation {
@@ -36,7 +50,6 @@ impl Continuation {
         front: &front_end::State,
         handoff: &flow::modes::HandOn<()>,
         cartridge: &front_end::Cartridge,
-        screens: [types::ScreenKind; tilemap::SCREEN_COUNT],
     ) -> Option<(Self, types::save_files::ControlBindings)> {
         if handoff.owner != front_end::Mode::FlightToCeres {
             return None;
@@ -55,7 +68,6 @@ impl Continuation {
         }
         let journey = flight::Journey::after_intro(&intro.scene)?;
         let arrival = ArrivalCarry {
-            screens,
             play_time: cartridge.started()?.profile.play_time,
             language: intro.actors.entry.settings.language,
             health: intro.actors.rooms.as_ref()?.actor.health,
@@ -66,6 +78,7 @@ impl Continuation {
             Self {
                 journey,
                 arrival,
+                goal: RoomGoal::Fresh,
                 opening: opening.clone(),
             },
             *intro.actors.buttons(),
@@ -77,6 +90,13 @@ impl Continuation {
 pub struct Rules {
     pub scene: scenes::flight::Rules,
     pub sprites: render::budget::Rules,
+}
+
+impl Rules {
+    pub const REFERENCE: Self = Self {
+        scene: scenes::flight::Rules::REFERENCE,
+        sprites: render::budget::Rules::REFERENCE,
+    };
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,6 +112,17 @@ pub struct Cut {
     pub work: Option<flight::WorkStart>,
     pub end: scenes::menu::FrameEnd,
     pub load: flow::modes::MusicLoadTiming,
+}
+
+impl Cut {
+    pub(in crate::production) const fn finishing(self) -> rooms::doors::Finishing {
+        match self.end {
+            scenes::menu::FrameEnd::NoneFinished => rooms::doors::Finishing::Overrun,
+            scenes::menu::FrameEnd::OneFinished(_) | scenes::menu::FrameEnd::TwoFinished(_) => {
+                rooms::doors::Finishing::Finished
+            }
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -231,13 +262,27 @@ pub const fn save_work(before: flight::Stage, after: flight::Stage) -> ::save_fi
     }
 }
 
+impl super::Context {
+    pub(super) fn for_flight(&self, flight: Arc<CheckpointContent>) -> (Content, ProductionRules) {
+        let rules = ProductionRules {
+            front_end: None,
+            ceres_flight: Some(flight.rules()),
+            ..self.rules.clone()
+        };
+        let content = Content {
+            scene: Some(SceneContent::CeresFlight(flight)),
+            ..self.content.clone()
+        };
+        (content, rules)
+    }
+}
+
 impl Production {
     pub fn enter_flight(
         &mut self,
         handoff: &flow::modes::HandOn<()>,
-        screens: [types::ScreenKind; tilemap::SCREEN_COUNT],
         flight: Arc<CheckpointContent>,
-    ) -> Result<types::save_files::ControlBindings, AdmissionFault> {
+    ) -> Result<(), AdmissionFault> {
         let Some(SceneContent::FrontEnd(opening)) = &self.context.content.scene else {
             return Err(AdmissionFault::WrongScope);
         };
@@ -252,22 +297,20 @@ impl Production {
                 .cartridge
                 .as_deref()
                 .ok_or(AdmissionFault::WrongScope)?,
-            screens,
         )
         .ok_or(AdmissionFault::WrongScope)?;
         let mut world = self.state.clone();
+        world
+            .cartridge
+            .as_mut()
+            .and_then(|cartridge| cartridge.state.run.as_mut())
+            .ok_or(AdmissionFault::WrongScope)?
+            .profile
+            .controls = buttons;
         world.mode = Some(crate::ModeState::CeresFlight(Box::new(owners)));
-        let rules = ProductionRules {
-            front_end: None,
-            ceres_flight: Some(flight.rules()),
-            ..self.context.rules.clone()
-        };
-        let content = Content {
-            scene: Some(SceneContent::CeresFlight(flight)),
-            ..self.context.content.clone()
-        };
+        let (content, rules) = self.context.for_flight(flight);
         *self = Self::admit((world, self.selection), content, rules)?;
-        Ok(buttons)
+        Ok(())
     }
 
     pub fn seed_flight(

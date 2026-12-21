@@ -2,6 +2,7 @@ pub mod wait;
 
 use core::num::Wrapping;
 
+use serde::Deserialize;
 use types::program::clip::{self, Clip};
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
 use types::{Fixed, Pair, Parts, Px};
@@ -17,10 +18,25 @@ const ONE_PIXEL: Px = Wrapping(1);
 const FIRST_ROW: StepIndex = StepIndex(0);
 const SECOND_ROW: StepIndex = StepIndex(1);
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
-pub struct PadProgram(Program<Clip<AlternatingLook>>);
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct PadProgram(
+    #[serde(deserialize_with = "PadProgram::read_rows")] Program<Clip<AlternatingLook>>,
+);
 
 impl PadProgram {
+    fn read_rows<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Program<Clip<AlternatingLook>>, D::Error> {
+        let rows = Program::deserialize(deserializer)?;
+        if let Some((Step::Goto(FIRST_ROW), shows @ [_, ..])) = rows.0.split_last()
+            && shows.iter().all(|row| matches!(row, Step::Show { .. }))
+        {
+            Ok(rows)
+        } else {
+            Err(serde::de::Error::custom("invalid pad program"))
+        }
+    }
+
     #[must_use]
     pub fn new(
         first: (AlternatingLook, Frames),
@@ -237,6 +253,14 @@ impl PadAndCover {
 
     #[must_use]
     pub const fn holds_her(&self) -> bool {
-        self.pad.is_some()
+        matches!(self.pad_hold(), types::PadHold::Holding)
+    }
+
+    #[must_use]
+    pub const fn pad_hold(&self) -> types::PadHold {
+        match &self.pad {
+            Some(_) => types::PadHold::Holding,
+            None => types::PadHold::Released,
+        }
     }
 }

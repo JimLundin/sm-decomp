@@ -4,8 +4,8 @@ use core::num::Wrapping;
 use player::movement::{MovementFrame, MovementRules, Outcome, Refused, Samus, Unmoved};
 use player::pose::{Pose, Sprite};
 use types::{
-    Block, Buttons, Cell, Facing, Hitbox, Pair, Parity, Position, Radius, Set, Span, SpanLength,
-    Way, World,
+    Block, Buttons, Cell, Facing, GridCell, Hitbox, Pair, Parity, Position, Radius, Set, Span,
+    SpanCell, SpanLength, Way, World,
 };
 
 const WHOLE_ROW: u16 = 4_096;
@@ -20,34 +20,38 @@ enum Overread {
     Row(Span),
 }
 
-fn answer(span: Span, answered: &mut u16, whole_row_limit: Option<u16>) -> Result<Block, Overread> {
-    if *answered >= span.length.get() {
-        return Err(Overread::Span(span));
-    }
-    if matches!(whole_row_limit, Some(limit) if *answered >= limit) {
-        return Err(Overread::Row(span));
-    }
-    *answered = answered.wrapping_add(1);
-    Ok(Block::Solid)
-}
-
 impl World for SolidRoom {
     type Reason = Overread;
-    fn span(&self, span: Span) -> impl FnMut() -> Result<Block, Overread> {
+    fn span(&self, span: Span) -> impl FnMut() -> Result<SpanCell, Overread> {
         let whole_row_limit = if span.length == SpanLength::new(WHOLE_ROW).unwrap() {
             Some(u16::from(self.one_cell_row == Some(span)))
         } else {
             None
         };
-        let mut answered = 0;
-        move || answer(span, &mut answered, whole_row_limit)
+        let mut cells = span.geometric_cells().enumerate();
+        move || answer(span, cells.next(), whole_row_limit)
     }
-    fn lets_through(&self, _: Cell, _: Way) -> Result<bool, Overread> {
-        Ok(false)
+    fn lets_through(&self, _: Cell, _: Way) -> Result<types::TouchPassage, Overread> {
+        Ok(types::TouchPassage::Blocked)
     }
     fn solid_enemies(&self) -> &[Hitbox] {
         &[]
     }
+}
+
+fn answer(
+    span: Span,
+    read: Option<(usize, GridCell)>,
+    whole_row_limit: Option<u16>,
+) -> Result<SpanCell, Overread> {
+    let (number, cell) = read.ok_or(Overread::Span(span))?;
+    if matches!(whole_row_limit, Some(limit) if number >= usize::from(limit)) {
+        return Err(Overread::Row(span));
+    }
+    Ok(SpanCell {
+        cell: cell.into(),
+        block: Block::Solid,
+    })
 }
 
 fn first_step(room: &SolidRoom) -> Result<Outcome, Unmoved<Overread>> {

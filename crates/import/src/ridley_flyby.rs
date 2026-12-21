@@ -1,7 +1,9 @@
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use data::assets::art::{AffineTileIndex, Colour};
-use data::assets::ridley_flyby::{Art, Flyby, MAP_SIDE, MapPatch, PathPicture};
+use data::assets::ridley_flyby::{
+    Art, BABY_PATCHES, Flyby, MAP_SIDE, MapPatch, PathPicture, WING_PATCHES,
+};
 use data::assets::world::Pair;
 
 const BANK: u8 = 0xa6;
@@ -51,8 +53,8 @@ pub fn import(rom: Lorom<'_>) -> Result<Flyby, Refused> {
         path,
         body,
         art: Art {
-            baby: looks(read.record("Ceres flyby baby"), BABY, 2)?,
-            wings: looks(read.record("Ceres flyby wings"), WINGS, 6)?,
+            baby: looks(read.record("Ceres flyby baby"), BABY, BABY_PATCHES)?,
+            wings: looks(read.record("Ceres flyby wings"), WINGS, WING_PATCHES)?,
         },
     })
 }

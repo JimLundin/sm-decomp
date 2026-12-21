@@ -40,16 +40,22 @@ enum DrawName {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Step {
-    begin: Option<bool>,
-    draw: Option<DrawName>,
-    pieces: Option<u16>,
-    placed: Option<Vec<Run>>,
-    unshown: Option<u16>,
-    refused: Option<bool>,
-    finish: Option<bool>,
-    hidden: Option<HiddenRow>,
+#[serde(tag = "kind", deny_unknown_fields)]
+enum Step {
+    Begin {},
+    Draw {
+        draw: DrawName,
+        pieces: Option<u16>,
+        placed: Option<Vec<Run>>,
+        unshown: Option<u16>,
+    },
+    RefusedDraw {
+        draw: DrawName,
+        pieces: Option<u16>,
+    },
+    Finish {
+        hidden: HiddenRow,
+    },
 }
 
 #[derive(Deserialize)]
@@ -103,29 +109,30 @@ fn as_placed(placement: Placement) -> Placed {
     }
 }
 
-fn run_draw(rules: Rules, used: &mut SlotsUsed, step: &Step, name: DrawName) -> Result<(), String> {
-    let pieces = Pieces(step.pieces.unwrap_or(0));
-    let the_draw = match name {
+fn named_draw(name: DrawName, pieces: Option<u16>) -> Draw {
+    let pieces = Pieces(pieces.unwrap_or(0));
+    match name {
         DrawName::Wrapping => Draw::Wrapping(pieces),
         DrawName::Capped => Draw::Capped(pieces),
         DrawName::Lone => Draw::Lone,
-    };
-    let answer = draw(rules, used, the_draw);
-    if step.refused == Some(true) {
-        let Ok(drawn) = answer else {
-            return Ok(());
-        };
-        return Err(format!("{the_draw:?}: expected refused, got {drawn:?}"));
     }
-    let drawn = answer.map_err(|_| format!("{the_draw:?}: refused"))?;
+}
+
+fn run_draw(
+    rules: Rules,
+    used: &mut SlotsUsed,
+    the_draw: Draw,
+    expected: (&[Run], u16),
+) -> Result<(), String> {
+    let drawn = draw(rules, used, the_draw).map_err(|_| format!("{the_draw:?}: refused"))?;
     let placed: Vec<Placed> = drawn.placements.into_iter().map(as_placed).collect();
-    let expected = expected_placements(step.placed.as_deref().unwrap_or_default());
+    let (runs, unshown) = expected;
+    let expected = expected_placements(runs);
     if placed != expected {
         return Err(format!(
             "{the_draw:?}: placed {placed:?}, expected {expected:?}"
         ));
     }
-    let unshown = step.unshown.unwrap_or(0);
     if drawn.unshown != Pieces(unshown) {
         return Err(format!(
             "{the_draw:?}: unshown {:?}, expected {unshown}",
@@ -145,15 +152,34 @@ fn run_finish(rules: Rules, used: &mut SlotsUsed, hidden: &HiddenRow) -> Result<
     }
 }
 
+fn run_refused_draw(rules: Rules, used: &mut SlotsUsed, request: Draw) -> Result<(), String> {
+    let Ok(drawn) = draw(rules, used, request) else {
+        return Ok(());
+    };
+    Err(format!("{request:?}: expected refused, got {drawn:?}"))
+}
+
 fn run_step(rules: Rules, used: &mut SlotsUsed, step: &Step) -> Result<(), String> {
-    match (step.begin, step.draw, step.finish, step.hidden.as_ref()) {
-        (Some(true), None, None, None) => {
+    match step {
+        Step::Begin {} => {
             begin_frame(used);
             Ok(())
         }
-        (None, Some(name), None, None) => run_draw(rules, used, step, name),
-        (None, None, Some(true), Some(hidden)) => run_finish(rules, used, hidden),
-        _ => Err("a step is a begin, a draw or a finish".to_owned()),
+        Step::Draw {
+            draw: name,
+            pieces,
+            placed,
+            unshown,
+        } => run_draw(
+            rules,
+            used,
+            named_draw(*name, *pieces),
+            (placed.as_deref().unwrap_or_default(), unshown.unwrap_or(0)),
+        ),
+        Step::RefusedDraw { draw: name, pieces } => {
+            run_refused_draw(rules, used, named_draw(*name, *pieces))
+        }
+        Step::Finish { hidden } => run_finish(rules, used, hidden),
     }
 }
 

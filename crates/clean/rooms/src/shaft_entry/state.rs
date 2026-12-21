@@ -30,8 +30,6 @@ pub enum RotationDirection {
     Counterclockwise,
 }
 
-types::stored_choice!(RotationDirection, false => Clockwise, true => Counterclockwise);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HoldTurns(pub u16);
 
@@ -43,7 +41,6 @@ pub struct RotationSeed {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum AffineView {
     Off,
     On,
@@ -55,8 +52,6 @@ impl AffineView {
         matches!(self, Self::On)
     }
 }
-
-types::stored_choice!(AffineView, false => Off, true => On);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomView {

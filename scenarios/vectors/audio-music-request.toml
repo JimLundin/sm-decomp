@@ -11,7 +11,8 @@
 # is absent. The default order is one service, set load completion if needed,
 # work, then the effect step. `no_service` and `no_effect_step` omit those steps
 # on the listed passes. Work makes each offer in `asks` at its pass, in order.
-# Demo is inactive when absent. `dispositions` lists every result in offer order.
+# Offers use `demo` with "Active" or default "Inactive".
+# `dispositions` lists every result in offer order.
 # `changes` lists every selection with its pass. `waiting` and `held` are inclusive
 # pass ranges for the reply after work and the hold at the effect step.
 #
@@ -21,19 +22,23 @@
 # Each cut gives the observed reply, hold, any selection and any offer results.
 # When `requested` is given it must yield the listed admitted `opportunities`.
 # A suspended set withholds service, work and effects until it completes.
+# A reply gives `waiting` as "Ready" or "Pending".
 # `during_work` pins replies read before or after an offer, or carried from the
 # start of still-suspended work. `work` lists the sample and offers for each
 # Work when a cut admits more than one. `effect_results` lists each effect
 # outcome when a cut admits more than one effect step.
 #
 # Before and after give the queue state. `active` holds an already started
-# change with `remaining` services or `loading` the current set. The waiting list
+# change with `remaining` services or the current set with `loading = "LoadingSet"`.
+# The waiting list
 # follows that change. Waiting entries still need their complete delay.
 # An omitted set means no set has loaded. An omitted track means silence.
-# `set_loading` on a cut requires a pending load at that cut. `restore` round-trips
+# `set_loading = "LoadingSet"` requires a pending load at that cut.
+# `restore = "Restore"` round-trips
 # the state and any work sample before taking this cut.
 # A present `track` in state and reply is the selection identity. `track_label`
 # checks lookup of the selected track against the cut's current set.
+# `track_label_visibility = "Unlabelled"` expects no label.
 # Unadmitted bank content and offers use `bank_refused` and `offer_refused`.
 # A checked state rejection gives `before` and the expected `refused` result.
 # All content and cut plans in these vectors are constructed. These vectors use
@@ -68,7 +73,7 @@ id = "C-demo-ignored"
 source = "constructed"
 entries = ["RequestsWaitInOrder"]
 before = { waiting = [], set = "alpha", track = { Shared = "one" }, hold = 0 }
-asks = [{ pass = 0, demo = true, requests = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "two" }, delay = 14, admission = "KeepAtSeven" }] }]
+asks = [{ pass = 0, demo = "Active", requests = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Track = "two" }, delay = 14, admission = "KeepAtSeven" }] }]
 dispositions = ["IgnoredInDemo", "IgnoredInDemo"]
 changes = []
 waiting = []
@@ -380,7 +385,7 @@ after = { waiting = [], left_behind = 7, set = "alpha", track = { Shared = "one"
 id = "C-power-on"
 source = "constructed"
 entries = ["MusicStateAtACut"]
-power_on = true
+power_on = "PowerOn"
 before = { waiting = [], hold = 0 }
 changes = []
 waiting = []
@@ -418,7 +423,7 @@ id = "C-full-demo-ignored"
 source = "constructed"
 entries = ["RequestsWaitInOrder"]
 before = { waiting = [{ change = { Track = { Shared = "two" } }, delay = 8 }, { change = { Track = { Shared = "three" } }, delay = 8 }, { change = { Track = { Shared = "one" } }, delay = 8 }, { change = { Track = { Shared = "two" } }, delay = 8 }, { change = { Track = { Shared = "three" } }, delay = 8 }, { change = "Silence", delay = 8 }, { change = { Set = "beta" }, delay = 8 }], active = { change = { Track = { Shared = "one" } }, remaining = 5 }, set = "alpha", track = { Shared = "one" }, hold = 0 }
-asks = [{ pass = 0, demo = true, requests = [{ change = { Track = "two" }, delay = 14, admission = "KeepAtSeven" }] }]
+asks = [{ pass = 0, demo = "Active", requests = [{ change = { Track = "two" }, delay = 14, admission = "KeepAtSeven" }] }]
 dispositions = ["IgnoredInDemo"]
 changes = []
 waiting = [[0, 0]]
@@ -480,27 +485,27 @@ after = { waiting = [{ change = { Set = "beta" }, delay = 8 }], set = "alpha", t
 [[vector.cut]]
 opportunities = ["Service"]
 selection = { Track = { Shared = "two" } }
-reply = { waiting = false, set = "alpha", track = { Shared = "two" } }
+reply = { waiting = "Ready", set = "alpha", track = { Shared = "two" } }
 hold = 8
 
 [[vector.cut]]
 opportunities = ["Work"]
-during_work = { waiting = false, set = "alpha", track = { Shared = "two" } }
+during_work = { waiting = "Ready", set = "alpha", track = { Shared = "two" } }
 offers = [{ change = { Set = "beta" }, delay = 8, admission = "DropAtSeven" }]
 dispositions = ["Joined"]
-reply = { waiting = true, set = "alpha", track = { Shared = "two" } }
+reply = { waiting = "Pending", set = "alpha", track = { Shared = "two" } }
 hold = 8
 
 [[vector.cut]]
 opportunities = []
-restore = true
-during_work = { waiting = false, set = "alpha", track = { Shared = "two" } }
-reply = { waiting = true, set = "alpha", track = { Shared = "two" } }
+restore = "Restore"
+during_work = { waiting = "Ready", set = "alpha", track = { Shared = "two" } }
+reply = { waiting = "Pending", set = "alpha", track = { Shared = "two" } }
 hold = 8
 
 [[vector.cut]]
 opportunities = ["Effects"]
-reply = { waiting = true, set = "alpha", track = { Shared = "two" } }
+reply = { waiting = "Pending", set = "alpha", track = { Shared = "two" } }
 effects = "Held"
 hold = 7
 
@@ -514,28 +519,28 @@ after = { waiting = [], active = { change = { Track = { Shared = "two" } }, rema
 [[vector.cut]]
 opportunities = ["Service"]
 selection = { Set = "beta" }
-reply = { waiting = true, set = "beta" }
-set_loading = true
+reply = { waiting = "Pending", set = "beta" }
+set_loading = "LoadingSet"
 hold = 2
 
 [[vector.cut]]
 opportunities = []
-restore = true
-reply = { waiting = true, set = "beta" }
-set_loading = true
+restore = "Restore"
+reply = { waiting = "Pending", set = "beta" }
+set_loading = "LoadingSet"
 hold = 2
 
 [[vector.cut]]
 requested = ["Service", "Work", "Effects", "SetLoaded", "Work", "Effects"]
 opportunities = ["SetLoaded", "Work", "Effects"]
-during_work = { waiting = true, set = "beta" }
-reply = { waiting = true, set = "beta" }
+during_work = { waiting = "Pending", set = "beta" }
+reply = { waiting = "Pending", set = "beta" }
 effects = "Held"
 hold = 7
 
 [[vector.cut]]
 opportunities = ["Service", "Work", "Effects"]
-reply = { waiting = true, set = "beta" }
+reply = { waiting = "Pending", set = "beta" }
 effects = "Held"
 hold = 6
 
@@ -549,16 +554,16 @@ after = { waiting = [{ change = { Track = { Shared = "two" } }, delay = 8 }], se
 [[vector.cut]]
 opportunities = ["Service"]
 selection = { Set = "beta" }
-reply = { waiting = true, set = "beta" }
-set_loading = true
+reply = { waiting = "Pending", set = "beta" }
+set_loading = "LoadingSet"
 hold = 0
 
 [[vector.cut]]
 opportunities = ["SetLoaded", "Work", "Effects"]
-during_work = { waiting = false, set = "beta" }
+during_work = { waiting = "Ready", set = "beta" }
 offers = [{ change = { Track = "two" }, delay = 8, admission = "DropAtSeven" }]
 dispositions = ["Joined"]
-reply = { waiting = true, set = "beta" }
+reply = { waiting = "Pending", set = "beta" }
 effects = "Held"
 hold = 7
 
@@ -572,22 +577,22 @@ after = { waiting = [], set = "alpha", hold = 7 }
 
 [[vector.cut]]
 opportunities = ["Service", "Work", "Effects"]
-during_work = { waiting = true, set = "alpha", track = { Shared = "one" } }
-reply = { waiting = true, set = "alpha", track = { Shared = "one" } }
+during_work = { waiting = "Pending", set = "alpha", track = { Shared = "one" } }
+reply = { waiting = "Pending", set = "alpha", track = { Shared = "one" } }
 effects = "Held"
 hold = 0
 
 [[vector.cut]]
 opportunities = []
-restore = true
-reply = { waiting = true, set = "alpha", track = { Shared = "one" } }
+restore = "Restore"
+reply = { waiting = "Pending", set = "alpha", track = { Shared = "one" } }
 hold = 0
 
 [[vector.cut]]
 opportunities = ["Service", "Work", "Effects"]
 selection = "Silence"
-during_work = { waiting = false, set = "alpha" }
-reply = { waiting = false, set = "alpha" }
+during_work = { waiting = "Ready", set = "alpha" }
+reply = { waiting = "Ready", set = "alpha" }
 effects = "Held"
 hold = 7
 
@@ -595,7 +600,7 @@ hold = 7
 id = "C-refuse-load-without-set"
 source = "constructed"
 entries = ["MusicStateAtACut"]
-before = { waiting = [], active = { loading = true }, hold = 0 }
+before = { waiting = [], active = { loading = "LoadingSet" }, hold = 0 }
 refused = "LoadingWithoutCurrentSet"
 
 # The in-flight set remains one of the eight places until it finishes loading.
@@ -603,20 +608,20 @@ refused = "LoadingWithoutCurrentSet"
 id = "C-restore-full-load"
 source = "constructed"
 entries = ["MusicStateAtACut", "SetTakesEffect"]
-before = { waiting = [{ change = { Track = { Shared = "one" } }, delay = 8 }, { change = { Track = { Shared = "two" } }, delay = 8 }, { change = { Track = { Shared = "three" } }, delay = 8 }, { change = { Track = { Shared = "one" } }, delay = 8 }, { change = { Track = { Shared = "two" } }, delay = 8 }, { change = { Track = { Shared = "three" } }, delay = 8 }, { change = "Silence", delay = 8 }], active = { loading = true }, set = "beta", hold = 0 }
+before = { waiting = [{ change = { Track = { Shared = "one" } }, delay = 8 }, { change = { Track = { Shared = "two" } }, delay = 8 }, { change = { Track = { Shared = "three" } }, delay = 8 }, { change = { Track = { Shared = "one" } }, delay = 8 }, { change = { Track = { Shared = "two" } }, delay = 8 }, { change = { Track = { Shared = "three" } }, delay = 8 }, { change = "Silence", delay = 8 }], active = { loading = "LoadingSet" }, set = "beta", hold = 0 }
 after = { waiting = [{ change = { Track = { Shared = "one" } }, delay = 8 }, { change = { Track = { Shared = "two" } }, delay = 8 }, { change = { Track = { Shared = "three" } }, delay = 8 }, { change = { Track = { Shared = "one" } }, delay = 8 }, { change = { Track = { Shared = "two" } }, delay = 8 }, { change = { Track = { Shared = "three" } }, delay = 8 }, { change = "Silence", delay = 8 }], set = "beta", hold = 8 }
 
 [[vector.cut]]
 requested = ["Service", "Work", "Effects"]
 opportunities = []
-restore = true
-reply = { waiting = true, set = "beta" }
-set_loading = true
+restore = "Restore"
+reply = { waiting = "Pending", set = "beta" }
+set_loading = "LoadingSet"
 hold = 0
 
 [[vector.cut]]
 opportunities = ["SetLoaded"]
-reply = { waiting = true, set = "beta" }
+reply = { waiting = "Pending", set = "beta" }
 hold = 8
 
 # Before service, fill all eight places, then replace seven of the stranded
@@ -693,7 +698,7 @@ after = { waiting = [], set = "beta", track = { Place = 2 }, hold = 8 }
 [[vector.cut]]
 opportunities = ["Service"]
 selection = { Track = { Place = 2 } }
-reply = { waiting = false, set = "beta", track = { Place = 2 } }
+reply = { waiting = "Ready", set = "beta", track = { Place = 2 } }
 track_label = "two"
 hold = 8
 
@@ -707,14 +712,14 @@ after = { waiting = [], set = "beta", track = { Place = 2 }, hold = 8 }
 
 [[vector.cut]]
 opportunities = []
-reply = { waiting = true, set = "alpha", track = { Place = 2 } }
+reply = { waiting = "Pending", set = "alpha", track = { Place = 2 } }
 track_label = "one"
 hold = 0
 
 [[vector.cut]]
 opportunities = ["Service", "SetLoaded"]
 selection = { Set = "beta" }
-reply = { waiting = false, set = "beta", track = { Place = 2 } }
+reply = { waiting = "Ready", set = "beta", track = { Place = 2 } }
 track_label = "two"
 hold = 8
 
@@ -728,15 +733,15 @@ after = { waiting = [], set = "beta", track = { Place = 2 }, hold = 8 }
 
 [[vector.cut]]
 opportunities = []
-reply = { waiting = true, set = "alpha", track = { Place = 2 } }
+reply = { waiting = "Pending", set = "alpha", track = { Place = 2 } }
 track_label = "one"
 hold = 0
 
 [[vector.cut]]
 opportunities = ["Service", "SetLoaded"]
 selection = { Set = "beta" }
-reply = { waiting = false, set = "beta", track = { Place = 2 } }
-no_track_label = true
+reply = { waiting = "Ready", set = "beta", track = { Place = 2 } }
+track_label_visibility = "Unlabelled"
 hold = 8
 
 [[vector]]
@@ -749,15 +754,15 @@ after = { waiting = [], set = "beta", track = { Place = 2 }, hold = 8 }
 
 [[vector.cut]]
 opportunities = []
-reply = { waiting = true, track = { Place = 2 } }
-no_track_label = true
+reply = { waiting = "Pending", track = { Place = 2 } }
+track_label_visibility = "Unlabelled"
 hold = 0
 
 [[vector.cut]]
 opportunities = ["Service", "SetLoaded"]
 selection = { Set = "beta" }
-reply = { waiting = false, set = "beta", track = { Place = 2 } }
-no_track_label = true
+reply = { waiting = "Ready", set = "beta", track = { Place = 2 } }
+track_label_visibility = "Unlabelled"
 hold = 8
 
 [[vector]]
@@ -784,13 +789,13 @@ after = { waiting = [], set = "beta", track = { Shared = "chime" }, hold = 8 }
 
 [[vector.cut]]
 opportunities = []
-reply = { waiting = true, set = "alpha", track = { Shared = "chime" } }
+reply = { waiting = "Pending", set = "alpha", track = { Shared = "chime" } }
 hold = 0
 
 [[vector.cut]]
 opportunities = ["Service", "SetLoaded"]
 selection = { Set = "beta" }
-reply = { waiting = false, set = "beta", track = { Shared = "chime" } }
+reply = { waiting = "Ready", set = "beta", track = { Shared = "chime" } }
 hold = 8
 
 [[vector]]
@@ -833,21 +838,21 @@ after = { waiting = [{ change = { Track = { Shared = "one" } }, delay = 8 }], ac
 
 [[vector.cut]]
 opportunities = ["Service"]
-reply = { waiting = false }
+reply = { waiting = "Ready" }
 hold = 0
 
 [[vector.cut]]
 opportunities = ["Work", "Effects", "Service", "Work", "Effects"]
 work = [
-    { during_work = { waiting = false }, offers = [
+    { during_work = { waiting = "Ready" }, offers = [
         { change = { Set = "beta" }, delay = 8, admission = "DropAtSeven" },
         { change = { Track = "one" }, delay = 8, admission = "DropAtSeven" },
     ] },
-    { during_work = { waiting = true } },
+    { during_work = { waiting = "Pending" } },
 ]
 dispositions = ["Joined", "Joined"]
 effect_results = ["Unheld", "Unheld"]
-reply = { waiting = true }
+reply = { waiting = "Pending" }
 hold = 0
 
 [[vector]]

@@ -17,6 +17,7 @@ use game::{
 use hud::Selection;
 use oracle_record::FrameRecord;
 use projectiles as w1;
+use scenes::intro::state::FightVisibility;
 use types::supplies::Stock;
 
 pub(crate) use expected::{Expected, WeaponState};
@@ -56,14 +57,17 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let observations = Expected::load(rom)?;
     let mut expected = Vec::with_capacity(schedule.len());
     let mut previous = None;
-    let mut ended = false;
+    let mut boundary = BattleBoundary::Ongoing;
     for record in std::iter::once(Ok(origin)).chain(schedule.iter().skip(1).copied().map(read)) {
         let frame = record?;
-        if ended {
+        if matches!(boundary, BattleBoundary::Ended) {
             return Err(data_failure(Some(frame.index), "missile battle ended"));
         }
-        if let Some(prior) = previous.as_ref() {
-            ended = inputs::hidden(prior)? && inputs::hidden(&frame)?;
+        if let Some(prior) = previous.as_ref()
+            && inputs::visibility(prior)? == FightVisibility::Hidden
+            && inputs::visibility(&frame)? == FightVisibility::Hidden
+        {
+            boundary = BattleBoundary::Ended;
         }
         inputs.read(previous.as_ref(), &frame, &content)?;
         expected.push(observations.read(previous.as_ref(), &frame)?);
@@ -90,13 +94,13 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     })
 }
 
+enum BattleBoundary {
+    Ongoing,
+    Ended,
+}
+
 fn seed(frame: &FrameRecord) -> Result<game::State, Outcome> {
-    if !inputs::starts_demo(frame)? || word(frame, 0x0ccc)? != 0 || word(frame, 0x0cce)? != 0 {
-        return Err(data_failure(
-            Some(frame.index),
-            "missile battle demo origin",
-        ));
-    }
+    inputs::check_demo_origin(frame)?;
     let mut fractions = enum_map::EnumMap::from_fn(|_| types::Pair {
         x: w1::PixelFraction(0),
         y: w1::PixelFraction(0),
@@ -113,10 +117,10 @@ fn seed(frame: &FrameRecord) -> Result<game::State, Outcome> {
         fraction.x = w1::PixelFraction(w(0x0b8c)?);
         fraction.y = w1::PixelFraction(w(0x0ba0)?);
     }
-    let selection = match (word(frame, 0x09d2)?, word(frame, 0x0a04)? != 0) {
-        (0, false) => Selection::None,
-        (1, false) => Selection::Item(ITEM),
-        (1, true) => Selection::OneShot(ITEM),
+    let selection = match (word(frame, 0x09d2)?, word(frame, 0x0a04)?) {
+        (0, 0) => Selection::None,
+        (1, 0) => Selection::Item(ITEM),
+        (1, _) => Selection::OneShot(ITEM),
         _ => {
             return Err(data_failure(
                 Some(frame.index),
@@ -152,8 +156,8 @@ pub(crate) fn actual(
         return Err(missing());
     };
     let mut observations =
-        observe::weapon_state(weapons, (state.stock, state.selection, state.protection));
-    observations.extend(observe::actual_output(output));
+        observe::weapon_state(weapons, (state.stock, state.selection, state.protection))?;
+    observations.extend(observe::actual_output(output)?);
     Ok(observations)
 }
 

@@ -15,7 +15,7 @@ pub mod zebes;
 
 use super::played::{discovery, flashback, intro, intro_rooms};
 use crate::{IntroState, ModeState, State};
-use enum_map::{Enum, EnumMap};
+use enum_map::Enum;
 use player::appearance;
 use player::movement::MovementRules;
 
@@ -32,7 +32,17 @@ pub enum System {
     Scene,
 }
 
-pub type Selection = EnumMap<System, bool>;
+pub type Selection = types::Set<System>;
+
+pub(super) fn intro_press(
+    pressed: &types::Set<types::ControllerButton>,
+) -> scenes::intro::AdvancePress {
+    if pressed.is_empty() {
+        scenes::intro::AdvancePress::None
+    } else {
+        scenes::intro::AdvancePress::Any
+    }
+}
 
 pub(super) fn scene_selection() -> Selection {
     Selection::from_fn(|system| system == System::Scene)
@@ -47,7 +57,7 @@ pub(super) fn check_scope(actual: Selection, expected: Selection) -> Result<(), 
 
 fn selected_frame(selection: Selection) -> flow::SelectedFrame<System> {
     let selected = |system| {
-        if selection[system] {
+        if selection.contains(system) {
             Some(system)
         } else {
             None
@@ -166,6 +176,10 @@ pub enum SceneFrame<'a> {
     Zebes(flight::Cut),
     LandingSite(landing_site::Work),
     Played(super::RoomCut<'a>),
+    Station {
+        pad: player::controls::ControllerSample,
+        passing: &'a played::passage::Passing,
+    },
     RidleyFlyby(&'a played::passage::Passing),
     FrontEnd(front_end::Cut<'a>),
     Blackout(blackout::Cut),
@@ -315,6 +329,7 @@ impl<'a> From<&'a [session::progress::Report]> for super::AdvanceInput<'a> {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Bus {
+    pub outgoing: Option<super::Production>,
     pub movement: Option<player::movement::Outcome>,
     pub touchdown: Option<super::movement_touchdown::Publications>,
     pub appearance: Option<player::appearance::FrameOutputs>,
@@ -324,38 +339,47 @@ pub struct Bus {
     pub scene: Option<SceneOutputs>,
 }
 
+fn require<S, C>(
+    system: System,
+    state: Option<S>,
+    content: Option<C>,
+) -> Result<(), AdmissionFault> {
+    state.ok_or(AdmissionFault::MissingSystemState(system))?;
+    content.ok_or(AdmissionFault::MissingSystemContent(system))?;
+    Ok(())
+}
+
 pub(super) fn validate(
     world: &State,
     selection: Selection,
     content: &Content,
     rules: &Rules,
 ) -> Result<(), AdmissionFault> {
-    if !selection.iter().any(|(_, &selected)| selected) {
+    if selection.is_empty() {
         return Err(AdmissionFault::EmptySelection);
     }
-    for (system, &selected) in &selection {
-        if !selected {
-            continue;
-        }
-        let (has_state, has_content) = match system {
-            System::Movement => (world.movement.is_some(), content.movement.is_some()),
-            System::Appearance => (world.appearance.is_some(), content.appearance.is_some()),
-            System::Camera => (world.camera.is_some(), true),
-            System::Progress => (world.progress.is_some(), true),
-            System::Audio => (world.audio.is_some(), content.audio.is_some()),
-            System::Projectiles => (world.projectiles.is_some(), content.projectiles.is_some()),
-            System::Scene => (world.mode.is_some(), content.scene.is_some()),
-        };
-        if !has_state {
-            return Err(AdmissionFault::MissingSystemState(system));
-        }
-        if !has_content {
-            return Err(AdmissionFault::MissingSystemContent(system));
-        }
+    for system in selection.members() {
+        match system {
+            System::Movement => require(system, world.movement.as_ref(), content.movement.as_ref()),
+            System::Appearance => require(
+                system,
+                world.appearance.as_ref(),
+                content.appearance.as_ref(),
+            ),
+            System::Camera => require(system, world.camera.as_ref(), Some(())),
+            System::Progress => require(system, world.progress.as_ref(), Some(())),
+            System::Audio => require(system, world.audio.as_ref(), content.audio.as_ref()),
+            System::Projectiles => require(
+                system,
+                world.projectiles.as_ref(),
+                content.projectiles.as_ref(),
+            ),
+            System::Scene => require(system, world.mode.as_ref(), content.scene.as_ref()),
+        }?;
     }
     if let Some(movement) = content.movement.as_deref()
         && let Some(samus) = world.movement
-        && selection[System::Movement]
+        && selection.contains(System::Movement)
     {
         movement.validate()?;
         if movement.pose(samus.pose).is_none() {
@@ -364,17 +388,17 @@ pub(super) fn validate(
     }
     if let Some(content) = content.audio.as_deref()
         && let Some(state) = world.audio.as_deref()
-        && selection[System::Audio]
+        && selection.contains(System::Audio)
     {
         super::audio::validate(state, content)?;
     }
     if let Some(content) = content.projectiles.as_ref()
         && let Some(state) = world.projectiles.as_deref()
-        && selection[System::Projectiles]
+        && selection.contains(System::Projectiles)
     {
         content.validate(state, world.mode.as_ref())?;
     }
-    if selection[System::Scene] {
+    if selection.contains(System::Scene) {
         validate_scene(world, selection, content, rules)?;
     }
     if let Some(figure) = world.figure
@@ -383,7 +407,7 @@ pub(super) fn validate(
         let movement = world
             .movement
             .ok_or(AdmissionFault::MissingSystemState(System::Movement))?;
-        if !selection[System::Movement] || !selection[System::Audio] {
+        if !selection.contains(System::Movement) || !selection.contains(System::Audio) {
             return Err(AdmissionFault::WrongScope);
         }
         if figure.pose != movement.pose {
@@ -394,7 +418,8 @@ pub(super) fn validate(
 }
 
 fn intro_room_selected(selection: Selection, mode: Option<&ModeState>) -> bool {
-    selection[System::Scene] && matches!(mode, Some(ModeState::Intro(IntroState::Rooms(_))))
+    selection.contains(System::Scene)
+        && matches!(mode, Some(ModeState::Intro(IntroState::Rooms(_))))
 }
 
 fn validate_intro_room(
@@ -402,7 +427,7 @@ fn validate_intro_room(
     selection: Selection,
     content: &Content,
 ) -> Result<(), AdmissionFault> {
-    if selection[System::Movement] || selection[System::Appearance] {
+    if selection.contains(System::Movement) || selection.contains(System::Appearance) {
         return Err(AdmissionFault::WrongScope);
     }
     if world.movement.is_none() || world.figure.is_none() {
@@ -447,7 +472,7 @@ fn validate_scene(
         (
             Some(ModeState::Intro(IntroState::Flashback(state))),
             Some(SceneContent::Flashback(art)),
-        ) if scenes::flashback::admits(state, &art.programs) => Ok(()),
+        ) if scenes::flashback::admits(state, &art.scene) => Ok(()),
         (Some(ModeState::Intro(IntroState::Discovery(_))), Some(SceneContent::Discovery(_))) => {
             Ok(())
         }
@@ -879,7 +904,7 @@ impl<'a> FrameWork<'a> {
             }
             System::Camera => {
                 let (state, rules) = self.camera.take().ok_or(ProductionFault::WrongScope)?;
-                super::camera_semantic::step(state, rules, borrowed.camera.ok_or(missing)?);
+                *state = state.step(rules, borrowed.camera.ok_or(missing)?);
             }
             System::Progress => {
                 let (state, rules) = self.progress.as_mut().ok_or(ProductionFault::WrongScope)?;
@@ -1080,6 +1105,7 @@ impl super::Production {
             state: Box::new(world),
             selection,
             context: Arc::new(context),
+            journey: None,
         })
     }
 

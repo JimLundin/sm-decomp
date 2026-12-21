@@ -4,15 +4,15 @@ use core::num::Wrapping;
 use enum_map::EnumMap;
 use play::{EarlyMiniMap, Player, PlayerTurn, RunningFrame};
 use player::appearance::{
-    AppearanceContent, AppearanceProgram, AppearanceRules, BoostStage, Charge, Clip, ClipMarks,
-    ClipProgress, Control, Figure, Frames, Hold, Laps, LapsLeft, Liquid, Pace, Paces, PulseColours,
-    PulseObservations, Reading, Step,
+    AppearanceContent, AppearanceProgram, AppearanceRules, BoostSound, BoostStage, Charge, Clip,
+    ClipMarks, ClipProgress, Control, Figure, Frames, Hold, Laps, LapsLeft, Liquid, Pace, Paces,
+    PulseColours, PulseObservations, Reading, Step,
 };
 use player::movement::{Dashing, FloorResponse, FloorResponseKind, GetawaySlowdown, MovementRules};
 use player::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Pose, Sprite};
 use player::{PlayerContent, PlayerFrame, PlayerReport, State, Unplayed};
 use render::{Colour, RowColours};
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use sound::{
     CueAllowance, CueId, EffectBank, EffectBankRow, EffectDisposition, EffectOccasion, EffectOffer,
     EffectSender, OfferCurrent, SoundGroup, SoundsWaiting,
@@ -41,20 +41,17 @@ enum RunningVector {
 #[serde(deny_unknown_fields)]
 struct Recorded {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "row")]
-    _row: String,
+    entries: Vec<String>,
+    source: String,
+    row: String,
     first: u32,
     last: u32,
-    map_observed: Option<bool>,
+    map_observed: Option<MapObservation>,
     holds: Option<u32>,
     advances: Option<u32>,
     contact: Option<u32>,
     wrap: Option<u32>,
-    map_position_differs: Option<bool>,
+    map_position_differs: Option<MapPositionComparison>,
     map_cells: Option<u32>,
 }
 
@@ -62,14 +59,11 @@ struct Recorded {
 #[serde(deny_unknown_fields)]
 struct Constructed {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    #[serde(rename = "source")]
-    _source: String,
+    entries: Vec<String>,
+    source: String,
     previous_position: [u16; 2],
     early_position: Option<[u16; 2]>,
     completed_position: Option<[u16; 2]>,
-    #[serde(deserialize_with = "early_mini_map")]
     map: EarlyMiniMap,
     map_position: Option<[u16; 2]>,
     camera_position_input: Option<[u16; 2]>,
@@ -81,25 +75,22 @@ struct Constructed {
     candidate: Candidate,
 }
 
-fn early_mini_map<'de, D: Deserializer<'de>>(wire: D) -> Result<EarlyMiniMap, D::Error> {
-    bool::deserialize(wire).map(EarlyMiniMap::from)
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum MapObservation {
+    Masked,
+    Compared,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
+enum MapPositionComparison {
+    Different,
+    Equal,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum Candidate {
     Installs,
     Withheld,
-}
-
-impl From<bool> for Candidate {
-    fn from(installs: bool) -> Self {
-        if installs {
-            Self::Installs
-        } else {
-            Self::Withheld
-        }
-    }
 }
 
 const EARLY_FRACTION: u16 = 0x4000;
@@ -131,18 +122,42 @@ fn recorded_windows_keep_their_roles_and_masks() {
                 row.id.as_str(),
                 row.map_observed,
                 row.map_position_differs,
-                ordinary.map(|field| field.is_some()),
-                row.map_cells.is_some(),
+                ordinary.map(|field| field.map(|_| ())),
+                row.map_cells.map(|_| ()),
             )
         })
         .collect();
     assert_eq!(
         shapes,
         [
-            ("R-running", Some(false), None, [true; 4], false),
-            ("R-running-release", Some(false), None, [false; 4], false),
-            ("R-map-distinct", Some(true), Some(true), [false; 4], true),
-            ("R-map-equal", Some(true), Some(false), [false; 4], true),
+            (
+                "R-running",
+                Some(MapObservation::Masked),
+                None,
+                [Some(()); 4],
+                None
+            ),
+            (
+                "R-running-release",
+                Some(MapObservation::Masked),
+                None,
+                [None; 4],
+                None
+            ),
+            (
+                "R-map-distinct",
+                Some(MapObservation::Compared),
+                Some(MapPositionComparison::Different),
+                [None; 4],
+                Some(())
+            ),
+            (
+                "R-map-equal",
+                Some(MapObservation::Compared),
+                Some(MapPositionComparison::Equal),
+                [None; 4],
+                Some(())
+            ),
         ],
         "labels, masks, distinctions and the fields each window carries"
     );
@@ -175,7 +190,11 @@ fn recorded_windows_keep_their_roles_and_masks() {
     );
 
     for cut in [distinct, equal] {
-        assert_eq!(cut.first, cut.last, "{}: one consecutive cut", cut.id);
+        assert_eq!(
+            cut.first, cut.last,
+            "{} ({}, entries {:?}) has one cut in {}",
+            cut.id, cut.source, cut.entries, cut.row
+        );
     }
     assert_ne!(
         distinct.first, equal.first,
@@ -281,18 +300,13 @@ impl AppearanceContent for Clips {
     }
 }
 
-const OPEN_FLOOR: Floor = Floor {
-    solid_from_row: None,
-};
-
-fn running_right(boost_waiting: SoundsWaiting) -> PlayerFrame {
+fn running_right() -> PlayerFrame {
     PlayerFrame {
         held: types::button::RIGHT,
         pressed: Buttons::default(),
         items: Set::default().into(),
         parity: types::Parity::Even,
         liquid: Liquid::NONE,
-        boost_waiting,
         activities: Set::default(),
         charge: Charge::new(0).expect("expected no charge in range"),
         hurt: PulseObservations {
@@ -312,12 +326,13 @@ fn player<'a>(
     state: &'a State,
     clips: &'a Clips,
     rules: &'a MovementRules,
-) -> Player<'a, Floor, Floor, Clips> {
+    (floor, world): (&'a Floor, &'a tilemap::RoomWorld<'a>),
+) -> Player<'a, tilemap::RoomWorld<'a>, Floor, Clips> {
     Player {
         state,
-        world: &OPEN_FLOOR,
+        world,
         content: PlayerContent {
-            movement: &OPEN_FLOOR,
+            movement: floor,
             appearance: clips,
             movement_rules: rules,
             appearance_rules: &AppearanceRules::VANILLA,
@@ -336,7 +351,7 @@ impl<T: PlayerTurn> PlayerTurn for CountedPlayerTurn<'_, T> {
     fn turn(
         self,
         inputs: &PlayerFrame,
-        sound: Option<&mut sound::EffectBatch>,
+        sound: BoostSound<'_>,
     ) -> Result<PlayerReport, Self::Refusal> {
         *self.player_turns = self.player_turns.wrapping_add(1);
         self.turn.turn(inputs, sound)
@@ -348,11 +363,7 @@ struct ReportedTurn(PlayerReport);
 impl PlayerTurn for ReportedTurn {
     type Refusal = core::convert::Infallible;
 
-    fn turn(
-        self,
-        _: &PlayerFrame,
-        _: Option<&mut sound::EffectBatch>,
-    ) -> Result<PlayerReport, Self::Refusal> {
+    fn turn(self, _: &PlayerFrame, _: BoostSound<'_>) -> Result<PlayerReport, Self::Refusal> {
         Ok(self.0)
     }
 }
@@ -360,8 +371,9 @@ impl PlayerTurn for ReportedTurn {
 fn reported(state: &State, early: Position, completed: Position) -> PlayerReport {
     let clips = Clips::striding();
     let rules = MovementRules::default();
-    let mut report = player(state, &clips, &rules)
-        .turn(&running_right(SoundsWaiting::NONE), None)
+    let floor = Floor::new(None);
+    let mut report = player(state, &clips, &rules, (&floor, &floor.world()))
+        .turn(&running_right(), BoostSound::Observed(SoundsWaiting::NONE))
         .expect("expected her turn on open floor");
     report.samus.position = completed;
     report
@@ -393,10 +405,14 @@ fn admitted_frames_route_the_exact_early_and_completed_samples() {
             map: row.map,
         };
         let running = frame
-            .run(&running_right(SoundsWaiting::NONE), None)
+            .run(&running_right(), BoostSound::Observed(SoundsWaiting::NONE))
             .unwrap();
 
-        assert_eq!(player_turns, 1, "{id}: one player turn");
+        assert_eq!(
+            player_turns, 1,
+            "{id} ({}, entries {:?}) gets one player turn",
+            row.source, row.entries
+        );
         let map = row.map_position.map(|place| at(place, EARLY_FRACTION));
         assert_eq!(
             running.mini_map(),
@@ -423,20 +439,29 @@ fn a_refused_player_candidate_supplies_nothing() {
         .filter(|row| row.candidate == Candidate::Withheld)
     {
         let id = &row.id;
-        assert_eq!(row.player_refusal.as_deref(), Some("carried clip"), "{id}");
+        assert_eq!(
+            row.player_refusal.as_deref(),
+            Some("carried clip"),
+            "{id} ({}, entries {:?}) expects a carried clip refusal",
+            row.source,
+            row.entries
+        );
         let state = upright_from(at(row.previous_position, 0), Action::Running);
         let clips = Clips::missing();
         let rules = MovementRules::default();
         let mut player_turns = 0;
+        let floor = Floor::new(None);
+        let world = floor.world();
         let frame = RunningFrame {
             player: CountedPlayerTurn {
-                turn: player(&state, &clips, &rules),
+                turn: player(&state, &clips, &rules, (&floor, &world)),
                 player_turns: &mut player_turns,
             },
             map: row.map,
         };
 
-        let Err(Unplayed::Clip(figure)) = frame.run(&running_right(SoundsWaiting::NONE), None)
+        let Err(Unplayed::Clip(figure)) =
+            frame.run(&running_right(), BoostSound::Observed(SoundsWaiting::NONE))
         else {
             panic!("{id}: expected the carried clip refusal");
         };
@@ -451,17 +476,23 @@ fn the_real_player_turn_gives_the_appearance_candidate() {
         let state = upright_from(at([22, 17], 0), Action::Running);
         let clips = Clips::striding();
         let rules = MovementRules::default();
-        let inputs = running_right(SoundsWaiting::NONE);
-        let expected = player(&state, &clips, &rules).turn(&inputs, None).unwrap();
+        let inputs = running_right();
+        let floor = Floor::new(None);
+        let world = floor.world();
+        let expected = player(&state, &clips, &rules, (&floor, &world))
+            .turn(&inputs, BoostSound::Observed(SoundsWaiting::NONE))
+            .unwrap();
         let mut player_turns = 0;
         let frame = RunningFrame {
             player: CountedPlayerTurn {
-                turn: player(&state, &clips, &rules),
+                turn: player(&state, &clips, &rules, (&floor, &world)),
                 player_turns: &mut player_turns,
             },
             map,
         };
-        let running = frame.run(&inputs, None).unwrap();
+        let running = frame
+            .run(&inputs, BoostSound::Observed(SoundsWaiting::NONE))
+            .unwrap();
 
         assert_eq!(player_turns, 1, "{map:?}: one player turn");
         let early = match map {
@@ -528,9 +559,8 @@ fn touchdown_and_drawing_keep_separate_spin_end_allowances() {
     let clips = Clips::striding();
     let rules = MovementRules::default();
     let bank = spin_bank();
-    let platform = Floor {
-        solid_from_row: Some(12),
-    };
+    let platform = Floor::new(Some(12));
+    let air = Floor::new(None);
     let state = falling_spinner(energy());
 
     for (waiting, touchdown_added, landing_added, airborne_added) in
@@ -545,15 +575,12 @@ fn touchdown_and_drawing_keep_separate_spin_end_allowances() {
         let mut landing_sender = airborne_sender.clone();
         let inputs = PlayerFrame {
             held: Buttons::default(),
-            ..running_right(SoundsWaiting::NONE)
+            ..running_right()
         };
 
-        let landing = Player {
-            world: &platform,
-            ..player(&state, &clips, &rules)
-        }
-        .turn(&inputs, None)
-        .unwrap();
+        let landing = player(&state, &clips, &rules, (&platform, &platform.world()))
+            .turn(&inputs, BoostSound::Observed(SoundsWaiting::NONE))
+            .unwrap();
         let movement = landing.outcome.as_ref().unwrap();
         assert_eq!(
             landing.figure.pose.action,
@@ -590,7 +617,9 @@ fn touchdown_and_drawing_keep_separate_spin_end_allowances() {
             pressed: types::button::SHOOT,
             ..inputs
         };
-        let airborne = player(&state, &clips, &rules).turn(&unspin, None).unwrap();
+        let airborne = player(&state, &clips, &rules, (&air, &air.world()))
+            .turn(&unspin, BoostSound::Observed(SoundsWaiting::NONE))
+            .unwrap();
         let movement = airborne.outcome.as_ref().unwrap();
         assert_eq!(airborne.figure.pose.action, Action::Jumping);
         assert_eq!(movement.floor_response, None);
@@ -655,32 +684,32 @@ fn running_frame_uses_the_measured_count_or_the_queue_at_the_boost_offer() {
     clips.paces.boosted[BoostStage::Stage3] = Pace(vec![stage_three_hold, hold(3)]);
     let rules = MovementRules::default();
 
-    let floor = Floor {
-        solid_from_row: Some(10),
-    };
+    let floor = Floor::new(Some(10));
+    let world = floor.world();
     let mut state = falling_runner(energy());
     state.movement.run.dashing = Dashing::On;
     state.appearance.animation.stage = BoostStage::Stage3;
     state.appearance.animation.laps_left = LapsLeft::WithBooster(Laps::ONE);
     state.appearance.animation.progress = ClipProgress::new(contact, Frames::LAST);
     let frame = || RunningFrame {
-        player: Player {
-            world: &floor,
-            ..player(&state, &clips, &rules)
-        },
+        player: player(&state, &clips, &rules, (&floor, &world)),
         map: EarlyMiniMap::Absent,
     };
-    let observed_input = PlayerFrame {
+    let inputs = PlayerFrame {
         held: Buttons(types::button::RIGHT.0 | types::button::RUN.0),
         items: set_of([Item::SpeedBooster]).into(),
-        ..running_right(SoundsWaiting::new(2).unwrap())
+        ..running_right()
     };
-    let observed = frame().run(&observed_input, None).unwrap().into_candidate();
+    let measured = SoundsWaiting::new(2).unwrap();
+    let observed = frame()
+        .run(&inputs, BoostSound::Observed(measured))
+        .unwrap()
+        .into_candidate();
     assert_boost(&observed, stage_two_hold, Laps::ONE);
 
     let mut sound = sender.clone().batch();
     let live = frame()
-        .run(&observed_input, Some(&mut sound))
+        .run(&inputs, BoostSound::Live(&mut sound))
         .unwrap()
         .into_candidate();
 

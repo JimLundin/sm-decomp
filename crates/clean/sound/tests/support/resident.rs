@@ -13,7 +13,9 @@ pub fn resident_vector(row: &ResidentRow, mix: &MixFixture) {
     let mut aliases = Vec::new();
     let mut restarted = 0u64;
     for _ in 0..row.music_turns {
-        restarted = restarted.saturating_add(u64::from(restarts(&state.song)));
+        if restarts(&state.song) {
+            restarted = restarted.saturating_add(1);
+        }
         play(&mut state, &content, &[], ONE_MUSIC_TURN);
         assert_eq!(state.music_reply, resident);
         assert_eq!(state.resident_music_reply, resident);

@@ -1,9 +1,66 @@
-use crate::replay::played::rows::Playback;
+use crate::replay::played::{rows::Playback, seed_controller, tests::RoomFixture};
 
 use super::*;
 use PassagePublication::{Held, Publishes};
 use data::assets::world::doorways::ESCAPE_58_TO_RIDLEY;
 use rooms::doors::FadeTime;
+
+const CONTENTS_ROW: &str = "chain-any-0005-E06B";
+
+#[test]
+fn a_published_slide_and_an_interrupted_music_transfer_hold_room_work() {
+    let mut timing = PassageTiming {
+        room_set: 12,
+        population: 14,
+        ready: 17,
+        slide_end: 29,
+        enemy_sheets: None,
+        shaft_effects: None,
+        service: Some(33..38),
+        early_fade: vec![3],
+    };
+    assert!(timing.valid());
+    assert_eq!(timing.work_start(11, WorkStart::Began), WorkStart::Began);
+    assert_eq!(
+        timing.work_start(29, WorkStart::Began),
+        WorkStart::Continues
+    );
+    assert_eq!(
+        timing.work_start(33, WorkStart::Began),
+        WorkStart::Continues
+    );
+    assert_eq!(
+        timing.work_start(37, WorkStart::Continues),
+        WorkStart::Continues
+    );
+    assert_eq!(
+        timing.work_start(38, WorkStart::Continues),
+        WorkStart::Began
+    );
+    assert_eq!(timing.contents(11).progress, ContentsProgress::BeforeSet);
+    assert_eq!(timing.contents(12).progress, ContentsProgress::RoomSet);
+    assert_eq!(
+        timing.contents(14),
+        ContentsWork {
+            progress: ContentsProgress::Population,
+            ready: PassageWork::Pending
+        }
+    );
+    assert_eq!(timing.contents(17).ready, PassageWork::Ready);
+    timing.service = Some(30..30);
+    assert!(!timing.valid());
+    timing.service = Some(29..34);
+    assert!(!timing.valid());
+    timing.service = None;
+    assert!(timing.valid());
+    timing.early_fade = vec![3, 3];
+    assert!(!timing.valid());
+    timing.early_fade = vec![12];
+    assert!(!timing.valid());
+    timing.early_fade.clear();
+    timing.ready = 13;
+    assert!(!timing.valid());
+}
 
 const START: Passage = Passage::through(rooms::doors::Door {
     doorway: types::DoorwayId(RIDLEY_TO_ESCAPE_58.0),
@@ -47,68 +104,31 @@ fn native_contents_readiness_takes_precedence_over_generic_work_readiness() {
 
 #[test]
 fn return_work_precedes_publication_once() {
+    use PassageWork::{Pending, Ready};
     let mut timing = ReturnTiming::default();
     let darkening = Doors::Passing(Passage {
         phase: Phase::Darkening(FadeTime::START),
         ..START
     });
-    let site = Some(0x0090_c5df);
-    let ready = |timing: &mut ReturnTiming, door, doors: &Doors, publication, interrupted_pc| {
-        timing
-            .at(
-                Some(door),
-                doors,
-                NativeCut {
-                    publication,
-                    interrupted_pc,
-                },
-            )
-            .ready
-            == PassageWork::Ready
-    };
-    let return_door = RIDLEY_TO_ESCAPE_58;
     let normal = Doors::Passing(START);
-    assert!(!ready(&mut timing, return_door, &normal, Held, site));
-    assert!(!ready(
-        &mut timing,
-        ESCAPE_58_TO_RIDLEY,
-        &darkening,
-        Held,
-        site
-    ));
-    assert!(!ready(
-        &mut timing,
-        return_door,
-        &darkening,
-        Held,
-        Some(0x0082_da3d)
-    ));
-    assert!(ready(&mut timing, return_door, &darkening, Held, site));
-    let checkpoint = timing;
-    assert!(!ready(&mut timing, return_door, &darkening, Held, site));
-    assert!(!ready(
-        &mut timing,
-        return_door,
-        &darkening,
-        Publishes,
-        None
-    ));
-    assert!(ready(&mut timing, return_door, &darkening, Publishes, None));
-    let mut restored = checkpoint;
-    assert!(!ready(
-        &mut restored,
-        return_door,
-        &darkening,
-        Publishes,
-        None
-    ));
-    assert!(ready(
-        &mut restored,
-        return_door,
-        &darkening,
-        Publishes,
-        None
-    ));
+    let other = Doors::Passing(Passage {
+        phase: Phase::Darkening(FadeTime::START),
+        door: rooms::doors::Door {
+            doorway: ESCAPE_58_TO_RIDLEY,
+            ..START.door
+        },
+        ..START
+    });
+    assert_eq!(timing.at(&normal, Held, Ready).ready, Pending);
+    assert_eq!(timing.at(&other, Held, Ready).ready, Pending);
+    assert_eq!(timing.at(&darkening, Held, Pending).ready, Pending);
+    assert_eq!(timing.at(&darkening, Held, Ready).ready, Ready);
+    let mut restored = timing;
+    assert_eq!(timing.at(&darkening, Held, Ready).ready, Pending);
+    for seen in [&mut timing, &mut restored] {
+        assert_eq!(seen.at(&darkening, Publishes, Pending).ready, Pending);
+        assert_eq!(seen.at(&darkening, Publishes, Pending).ready, Ready);
+    }
 }
 
 #[test]
@@ -116,14 +136,9 @@ fn return_work_precedes_publication_once() {
 fn the_room_set_checkpoint_keeps_population_placement_pending() {
     use rooms::doors::ContentsOpportunity::{Population, RoomSet};
 
-    let sources = super::super::tests::sources();
-    let lock = super::super::read_lock(&sources).unwrap();
-    let mut rows = super::super::open_rows(&sources, &lock, CONTENTS_ROW).unwrap();
-    let seed = rows.record(0).unwrap();
-    let controller = super::super::seed_controller(&seed).unwrap();
-    let content = super::super::ordinary::Content::load(&sources.rom).unwrap();
-    let witnesses = rows.witnesses().unwrap();
-    let mut live = super::super::Run::from_record(&seed, &content, &witnesses).unwrap();
+    let fixture = RoomFixture::load().unwrap();
+    let (mut live, mut rows, seed) = fixture.start(CONTENTS_ROW, 0).unwrap();
+    let controller = seed_controller(&seed).unwrap();
     rows.replay(
         Playback::new(seed, controller, 1..=279),
         None,
@@ -171,4 +186,89 @@ fn the_room_set_checkpoint_keeps_population_placement_pending() {
         },
     )
     .unwrap();
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn each_vent_population_spends_its_pending_draws_once() -> Result<(), crate::replay::result::Outcome>
+{
+    let fixture = RoomFixture::load()?;
+    for (row, loaded, placement, count, end) in [
+        ("chain-any-0008-E021", 154, 180, 5, 263),
+        ("chain-any-0009-DFD7", 221, 247, 11, 330),
+        ("chain-any-0010-DF8D", 169, 225, 11, 278),
+    ] {
+        check_vent(&fixture, row, (loaded, placement, count), end)?;
+    }
+    Ok(())
+}
+
+fn check_vent(
+    fixture: &RoomFixture,
+    row: &str,
+    (loaded, placement, count): (u64, u64, u16),
+    end: u64,
+) -> Result<(), crate::replay::result::Outcome> {
+    let (mut live, mut rows, seed) = fixture.start(row, 0)?;
+    let controller = seed_controller(&seed)?;
+    rows.replay(
+        Playback::new(seed, controller, 1..=end),
+        (),
+        |(), turn, _| {
+            let output = if turn.cut == placement {
+                turn.advance_checked(&mut live)?
+            } else {
+                turn.advance(&mut live)?.1
+            };
+            let state = live.view()?;
+            let pending = match &state.state.passage.doors {
+                Doors::Passing(passage) => passage.pending_draws,
+                Doors::Play => 0,
+            };
+            assert_eq!(
+                output.doors.load.is_some(),
+                turn.cut == loaded,
+                "{row} cut {}",
+                turn.cut
+            );
+            let expected = if (loaded..placement).contains(&turn.cut) {
+                count
+            } else {
+                0
+            };
+            let spent = if turn.cut == placement { count } else { 0 };
+            assert_eq!(
+                (pending, output.doors.population_draws),
+                (expected, spent),
+                "{row} cut {}",
+                turn.cut
+            );
+            Ok(())
+        },
+    )?;
+    Ok(())
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn an_unlisted_passage_has_no_default_timing() {
+    use crate::replay::result::Outcome;
+    let fixture = RoomFixture::load().unwrap();
+    let (mut live, mut rows, seed) = fixture.start(CONTENTS_ROW, 0).unwrap();
+    let mut witnesses = live.witnesses.clone();
+    witnesses.passages.remove(CONTENTS_ROW);
+    live.witnesses = &witnesses;
+    let controller = seed_controller(&seed).unwrap();
+    let result = rows.replay(
+        Playback::new(seed, controller, 1..=95),
+        (),
+        |(), turn, _| turn.advance(&mut live).map(|_| ()),
+    );
+    assert_eq!(
+        result,
+        Err(Outcome::Unsupported {
+            cut: Some(95),
+            dependency: format!("passage work timing for {CONTENTS_ROW}"),
+        })
+    );
 }

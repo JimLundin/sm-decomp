@@ -172,11 +172,11 @@ pub(super) fn actual(
 
 pub(in crate::replay::played) fn compare(
     frame: &super::Frame<'_>,
-    (station, program, report, preparing): (
+    (station, program, report, stage): (
         &station::State,
         &OverlayProgram,
         &station::Report,
-        bool,
+        scenes::arrival::state::ArrivalStage,
     ),
     (expected, actual_fields): (&mut Vec<Observation>, &mut Vec<Observation>),
 ) -> Result<(), Outcome> {
@@ -185,7 +185,7 @@ pub(in crate::replay::played) fn compare(
     let recorded = slot(current)?;
     let shaft_cut = frame.witnesses.shaft()?.actors(frame.place);
     if !shaft_cut
-        && (preparing && recorded.is_none()
+        && (stage == scenes::arrival::state::ArrivalStage::Preparing && recorded.is_none()
             || super::super::platform::room_load_left(frame.current)?.is_some())
     {
         return Ok(());
@@ -320,7 +320,7 @@ mod tests {
             let seed = rows.record(0)?;
             let controller = seed_controller(&seed)?;
             let mut run = Run::from_record(&seed, &content, &witnesses)?;
-            let mut changed = (*run.played).clone();
+            let mut changed = run.played.content().clone();
             changed.overlay_program = program;
             run.played = RoomAdmission::new(changed, run.played.rules().clone()).unwrap();
             let room = RoomAdmission::into_room(run.production).unwrap();

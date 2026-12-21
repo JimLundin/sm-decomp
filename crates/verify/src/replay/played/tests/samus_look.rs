@@ -1,0 +1,498 @@
+use core::ops::Range;
+
+use data::assets::samus::looks::{FIGURES, NamedStep, Pack, Replacement};
+use game::production::{Production, RoomAdmission, played as engine};
+use game::state::video::{NmiBatch, Oam, OamEntry, SamusTileUploads, Video};
+use player::appearance::{BodyLook, Step};
+use render::budget::{Rules, SlotsUsed};
+use rooms::doors::{Doors, PassagePublication};
+
+use crate::replay::played::{
+    self, Outcome, Run,
+    rows::{Playback, Turn},
+};
+
+use super::{RoomFixture, diagnostic};
+
+const ROW: &str = "chain-any-0006-E0B5";
+const SEED: u64 = 606;
+const LOOK_CUT: u64 = 608;
+const SAMUS_TILES: Range<usize> = 0x6000..0x6200;
+const CROUCHING: &str = "samus.crouching.right";
+const STANDING: &str = "samus.standing.right";
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn named_look_changes_the_pending_and_published_played_body() -> Result<(), Outcome> {
+    let fixture = RoomFixture::load()?;
+    let (mut base, mut rows, seed) = fixture.start(ROW, SEED)?;
+    base.edit_room(|(_, video, ..)| {
+        video.video.memory.vram[SAMUS_TILES].copy_from_slice(&seed.vram[SAMUS_TILES]);
+    });
+    let (plain, mounted, pack) = installations(&fixture.content.assets);
+    let plain = plain.station().unwrap().clone();
+    let mounted = mounted.station().unwrap();
+    base.production = plain
+        .admit(RoomAdmission::into_room(base.production).unwrap())
+        .unwrap();
+    base.played = plain;
+    let controller = played::seed_controller(&seed)?;
+    let mut pending = None;
+    rows.replay(
+        Playback::new(
+            seed,
+            controller,
+            SEED.saturating_add(1)..=LOOK_CUT.saturating_add(1),
+        ),
+        (),
+        |(), turn, _| {
+            if turn.cut == LOOK_CUT {
+                pending = Some(compare_look(&mut base, mounted, &pack, turn)?);
+                return Ok(());
+            }
+            turn.advance(&mut base)?;
+            if let Some((plain, mounted)) = &mut pending {
+                continue_pending(plain, mounted, turn)?;
+            }
+            Ok(())
+        },
+    )?;
+    diagnostic(format_args!(
+        "PLAYED SAMUS LOOK row={ROW} seed={SEED} target={LOOK_CUT} continued={}",
+        LOOK_CUT.saturating_add(1)
+    ));
+    Ok(())
+}
+
+fn installations(assets: &data::assets::Content) -> (Production, Production, Pack) {
+    let directory = tempfile::tempdir().unwrap();
+    let base = directory.path().join("station.sm-content");
+    let look = directory.path().join("standing.sm-look");
+    std::fs::write(&base, data::cache::encode(assets).unwrap()).unwrap();
+    let step = |figure: &str| NamedStep {
+        figure: figure.to_owned(),
+        step: Step::FIRST,
+    };
+    let pack = Pack {
+        name: "Standing Samus".to_owned(),
+        replacements: vec![Replacement {
+            target: step(CROUCHING),
+            hold: 10,
+            picture: step(STANDING),
+        }],
+    };
+    std::fs::write(&look, canonical::try_to_bytes(&pack).unwrap()).unwrap();
+    (
+        Production::load(&base, None).unwrap(),
+        Production::load(&base, Some(&look)).unwrap(),
+        pack,
+    )
+}
+
+pub(crate) fn check_receivers(
+    fixture: &RoomFixture,
+    rows: &played::rows::Rows<'_>,
+) -> Result<Production, Outcome> {
+    use data::assets::samus::looks::Fault;
+    use game::production::{AdmissionFault, SceneContent};
+
+    let (plain, mut mounted, pack) = installations(&fixture.content.assets);
+    let at = |cut| &rows.samples[&cut].as_ref().unwrap().saved;
+    assert_eq!(plain.save().unwrap(), mounted.save().unwrap());
+    let mut wrong = engine::front_end::Rules::REFERENCE;
+    wrong.power_on.fade_step = render::light::Levels::new(2).unwrap();
+    let wrong = Production::start(&fixture.content.assets, wrong).unwrap();
+    let mut later = plain.restore_from(at(13_311)).unwrap();
+    assert!(later.blackout().is_some());
+    for cut in [13_311, 8506, 8315, 8314, 7512, 568] {
+        let saved = at(cut);
+        assert_eq!(
+            wrong.restore_from(saved).err(),
+            Some(AdmissionFault::RulesChanged)
+        );
+        let cold = plain.restore_from(saved).unwrap();
+        later = later.restore_from(saved).unwrap();
+        assert!(cold == later, "restore backwards at {cut}");
+        assert!(cold.save().unwrap() == *saved, "fresh receiver at {cut}");
+    }
+
+    let saved = at(8315);
+    let mut active = plain.restore_from(saved).unwrap();
+    let shown = |run: &Production| {
+        let Some(SceneContent::Played(room)) = &run.content().scene else {
+            panic!("not in the station")
+        };
+        let current = run.station().unwrap().content();
+        assert!(std::ptr::eq(room.as_ref(), current));
+        current.appearance.frame(look(CROUCHING)).unwrap().clone()
+    };
+    let original = shown(&active);
+    let expected = plain
+        .station()
+        .unwrap()
+        .content()
+        .appearance
+        .frame(look(STANDING))
+        .unwrap()
+        .clone();
+    assert_ne!(original, expected);
+    assert_eq!(shown(&mounted.restore_from(saved).unwrap()), expected);
+    active.switch_look(Some(&pack)).unwrap();
+    assert_eq!(shown(&active), expected);
+    assert_eq!(active.save().unwrap(), *saved);
+    let mut invalid = pack.clone();
+    invalid.replacements[0].hold = 11;
+    assert_eq!(
+        active.switch_look(Some(&invalid)),
+        Err(Fault::ChangedHold(invalid.replacements[0].target.clone()))
+    );
+    assert_eq!(shown(&active), expected);
+    assert_eq!(shown(&active.restore_from(saved).unwrap()), expected);
+    active.switch_look(None).unwrap();
+    assert_eq!(shown(&active), original);
+    mounted.switch_look(None).unwrap();
+    assert_eq!(shown(&mounted.restore_from(saved).unwrap()), original);
+    assert_eq!(active.save().unwrap(), *saved);
+    check_station_picture(fixture, &plain.restore_from(at(10_769)).unwrap(), &pack)?;
+    Ok(active)
+}
+
+fn check_station_picture(
+    fixture: &RoomFixture,
+    origin: &Production,
+    pack: &Pack,
+) -> Result<(), Outcome> {
+    use game::production::SceneFrame;
+    let (mut run, mut rows, previous) = fixture.start(ROW, SEED)?;
+    let controller = played::seed_controller(&previous)?;
+    let mut plain = origin.clone();
+    let mut switched = origin.clone();
+    switched.switch_look(Some(pack)).unwrap();
+    let mut invalid = pack.clone();
+    invalid.replacements[0].hold = 11;
+    assert!(switched.switch_look(Some(&invalid)).is_err());
+    let mut restored = switched.restore_from(&plain.save().unwrap()).unwrap();
+    rows.replay(
+        Playback::new(previous, controller, SEED + 1..=LOOK_CUT + 1),
+        (),
+        |(), turn, _| {
+            if turn.cut < LOOK_CUT {
+                return Ok(());
+            }
+            run.production = plain.clone();
+            let passing = run.room_work(&turn)?;
+            let input = SceneFrame::Station {
+                pad: turn.controller.pad(),
+                passing: &passing,
+            };
+            plain.advance(input.into()).unwrap();
+            let changed = switched.advance(input.into()).unwrap();
+            assert_eq!(changed, restored.advance(input.into()).unwrap());
+            assert_eq!(switched, restored);
+            let base = played::room(&plain)?;
+            let other = played::room(&switched)?;
+            assert_eq!(base.clock, other.clock);
+            assert_eq!(
+                base.state.samus.held().body_look(),
+                other.state.samus.held().body_look()
+            );
+            let base = &base.video.video;
+            let other = &other.video.video;
+            if turn.cut == LOOK_CUT {
+                assert!(vram(base) != vram(other), "station body tiles");
+                assert!(base.memory.oam != other.memory.oam, "station picture");
+                let saved = switched.save().unwrap();
+                restored = restored.restore_from(&saved).unwrap();
+                assert_eq!(plain.restore_from(&saved).unwrap().save().unwrap(), saved);
+            } else {
+                assert!(base.memory.oam == other.memory.oam, "next station picture");
+            }
+            Ok(())
+        },
+    )
+}
+
+fn compare_look<'a>(
+    base: &mut Run<'a>,
+    admission: &RoomAdmission,
+    pack: &Pack,
+    turn: Turn<'_>,
+) -> Result<(Run<'a>, Run<'a>), Outcome> {
+    let origin = base.clone();
+    let saved = origin.production.save().unwrap();
+    let mut mounted = origin.clone();
+    mounted.production = admission
+        .admit(RoomAdmission::into_room(origin.production.clone()).unwrap())
+        .unwrap();
+    assert!(
+        saved == mounted.production.save().unwrap(),
+        "the mounted look changed the checkpoint"
+    );
+    let mut switched = origin.production.clone();
+    switched.switch_look(Some(pack)).unwrap();
+    assert!(
+        switched == mounted.production,
+        "in-place switch differs from the installed look"
+    );
+    assert!(
+        switched.save().unwrap() == saved,
+        "in-place switch changes stored world"
+    );
+    mounted.production = switched.restore_from(&saved).unwrap();
+
+    let (recorded, base_output) = turn.advance(base)?;
+    assert!(
+        recorded
+            .iter()
+            .any(|field| field.field == "samus-oam.prepared")
+    );
+    let base_span = base_output
+        .samus_body
+        .clone()
+        .expect("body span in the recorded cut");
+    assert_eq!(base.view()?.state.samus.held().body_look(), look(CROUCHING));
+    assert!(
+        vram(video(base)?) == &turn.current.vram[SAMUS_TILES],
+        "recorded Samus VRAM at cut {LOOK_CUT}"
+    );
+
+    let mut plain_pending = origin.clone();
+    let mut mounted_pending = mounted.clone();
+    assert_eq!(origin.view()?.state.passage.doors, Doors::Play);
+    let inputs = origin.room_inputs(&turn, &Doors::Play)?;
+    let mut passing = plain_pending.room_work(&turn)?;
+    let hud = played::hud::frame(&origin.room.as_ref().unwrap().hud, turn.controller);
+    assert!(passing.timing.publishes());
+    let (mut published, handoff) = mounted.advance_room(
+        engine::Frame {
+            inputs: &inputs,
+            passing: &passing,
+            hud: &hud,
+        },
+        &turn,
+    )?;
+    assert!(handoff.is_none());
+    let published_span = published.samus_body.take().unwrap();
+    published.samus_body.clone_from(&base_output.samus_body);
+    published
+        .station
+        .attached_ridley_door
+        .clone_from(&base_output.station.attached_ridley_door);
+    assert!(base_output == published, "events at cut {LOOK_CUT}");
+    same_gameplay(base, &mounted, LOOK_CUT);
+
+    passing.timing.publishes = PassagePublication::Held;
+    let prepare = engine::Frame {
+        inputs: &inputs,
+        passing: &passing,
+        hud: &hud,
+    };
+    plain_pending.advance_room(prepare, &turn)?;
+    let (prepared, _) = mounted_pending.advance_room(prepare, &turn)?;
+    assert_eq!(prepared.samus_body.as_ref(), Some(&published_span));
+    same_gameplay(&plain_pending, &mounted_pending, LOOK_CUT);
+    check_oam(
+        base,
+        &mounted,
+        &mounted_pending,
+        (base_span, published_span),
+    )?;
+    check_vram(&origin, base, &mounted, (&plain_pending, &mounted_pending))?;
+
+    check_published_restore(&base.production, &mounted.production);
+    let pending = mounted_pending.production.save().unwrap();
+    mounted_pending.production = mounted_pending.production.restore_from(&pending).unwrap();
+    let plain_restore = origin.production.restore_from(&pending).unwrap();
+    mounted_pending.production.switch_look(None).unwrap();
+    assert!(
+        mounted_pending.production == plain_restore,
+        "switching off changed the saved pending picture"
+    );
+    assert!(
+        mounted_pending.production.save().unwrap() == pending,
+        "restore lost the saved pending picture"
+    );
+
+    let mut returned = origin;
+    returned.production = mounted_pending.production.restore_from(&saved).unwrap();
+    let (fields, output) = turn.advance(&mut returned)?;
+    assert!(fields == recorded && output == base_output);
+    assert!(
+        Turn::same_room(&returned, base),
+        "return to base at cut {LOOK_CUT}"
+    );
+    Ok((plain_pending, mounted_pending))
+}
+
+fn check_published_restore(
+    base: &game::production::Production,
+    mounted: &game::production::Production,
+) {
+    let post_publication = mounted.save().unwrap();
+    let with_look = mounted.restore_from(&post_publication).unwrap();
+    let without_look = base.restore_from(&post_publication).unwrap();
+    for restored in [with_look, without_look] {
+        assert!(
+            restored.world() == mounted.world(),
+            "published look changes on restore"
+        );
+        assert!(
+            restored.save().unwrap() == post_publication,
+            "published checkpoint changes on restore"
+        );
+    }
+}
+
+fn check_oam(
+    base: &Run<'_>,
+    mounted: &Run<'_>,
+    pending: &Run<'_>,
+    (base_span, mounted_span): (Range<usize>, Range<usize>),
+) -> Result<(), Outcome> {
+    let live = base.view()?;
+    let mut drawing = live
+        .state
+        .samus
+        .held()
+        .body_drawing(live.state.camera.position(), None);
+    drawing.look = look(STANDING);
+    let mut expected = NmiBatch {
+        sprites: SlotsUsed::restore(Rules::REFERENCE, u16::try_from(base_span.start).unwrap())
+            .unwrap(),
+        ..NmiBatch::default()
+    };
+    for group in drawing.picture(base.played.content()).unwrap() {
+        expected
+            .append_sprite_request(&group.sprite_group().unwrap().request())
+            .unwrap();
+    }
+    let span = base_span.start..usize::from(expected.sprites.0);
+    let expected_pieces = || pieces(&expected.oam, span.clone());
+    assert!(
+        !expected_pieces().eq(pieces(&live.video.video.batch.oam, base_span)),
+        "the replacement must change the Samus body"
+    );
+    assert_eq!(
+        mounted_span, span,
+        "replacement pending Samus OAM span at cut {LOOK_CUT}"
+    );
+    assert!(
+        expected_pieces().eq(pieces(&video(pending)?.batch.oam, span.clone())),
+        "replacement pending Samus OAM at cut {LOOK_CUT}"
+    );
+    assert!(
+        expected_pieces().eq(pieces(&video(mounted)?.memory.oam, span)),
+        "replacement published Samus OAM at cut {LOOK_CUT}"
+    );
+    Ok(())
+}
+
+fn check_vram(
+    origin: &Run<'_>,
+    base: &Run<'_>,
+    mounted: &Run<'_>,
+    (plain_pending, mounted_pending): (&Run<'_>, &Run<'_>),
+) -> Result<(), Outcome> {
+    let tiles = base
+        .played
+        .content()
+        .appearance
+        .frame(look(STANDING))
+        .unwrap()
+        .tiles
+        .unwrap();
+    let expected_upload = SamusTileUploads {
+        top: Some(tiles.top),
+        bottom: tiles.bottom,
+    };
+    let pending = video(mounted_pending)?;
+    assert_eq!(
+        pending.batch.samus_tiles, expected_upload,
+        "replacement pending Samus tiles at cut {LOOK_CUT}"
+    );
+    assert_ne!(
+        pending.batch.samus_tiles,
+        video(plain_pending)?.batch.samus_tiles
+    );
+    let live_before = video(origin)?;
+    assert!(
+        pending.memory.oam == live_before.memory.oam && vram(pending) == vram(live_before),
+        "the held cut published Samus art"
+    );
+
+    let mut expected = live_before.clone();
+    expected.batch.samus_tiles = expected_upload;
+    expected
+        .transfer_samus_tiles(base.played.content().samus_uploads.as_ref().unwrap())
+        .unwrap();
+    assert!(
+        vram(&expected) != vram(video(base)?),
+        "the replacement must change Samus tiles"
+    );
+    let published = video(mounted)?;
+    assert!(
+        vram(published) == vram(&expected),
+        "replacement published Samus VRAM at cut {LOOK_CUT}"
+    );
+    assert_eq!(
+        published.batch.samus_tiles,
+        SamusTileUploads::default(),
+        "stale Samus tiles at cut {LOOK_CUT}"
+    );
+    Ok(())
+}
+
+fn continue_pending(
+    plain: &mut Run<'_>,
+    mounted: &mut Run<'_>,
+    turn: Turn<'_>,
+) -> Result<(), Outcome> {
+    assert!(
+        turn.advance(plain)? == turn.advance(mounted)?,
+        "continued outputs at cut {}",
+        turn.cut
+    );
+    same_gameplay(plain, mounted, turn.cut);
+    let (plain, mounted) = (video(plain)?, video(mounted)?);
+    assert!(
+        plain.memory.oam == mounted.memory.oam && vram(plain) == vram(mounted),
+        "stale pending Samus art at cut {}",
+        turn.cut
+    );
+    assert_eq!(mounted.batch.samus_tiles, SamusTileUploads::default());
+    Ok(())
+}
+
+fn look(figure: &str) -> BodyLook {
+    BodyLook {
+        figure: FIGURES.id(figure).unwrap(),
+        step: Step::FIRST,
+    }
+}
+
+fn video<'a>(run: &'a Run<'_>) -> Result<&'a Video, Outcome> {
+    Ok(&run.view()?.video.video)
+}
+
+fn pieces(oam: &Oam, span: Range<usize>) -> impl Iterator<Item = (OamEntry, u8)> + '_ {
+    span.map(|slot| {
+        let shift = (slot % 4).wrapping_mul(2);
+        (oam.low[slot], (oam.high[slot / 4] >> shift) & 3)
+    })
+}
+
+fn vram(video: &Video) -> &[u16] {
+    &video.memory.vram[SAMUS_TILES]
+}
+
+fn same_gameplay(base: &Run<'_>, other: &Run<'_>, cut: u64) {
+    let without_video = |run: &Run<'_>| {
+        let mut world = run.production.world().clone();
+        world.video = None;
+        world
+    };
+    assert!(
+        without_video(base) == without_video(other),
+        "gameplay, animation or frame clock at cut {cut}"
+    );
+}

@@ -19,7 +19,7 @@ multiple-versions = "allow"
 deny = [
   { crate = "serde_json", wrappers = [], reason = "JSON is a tooling boundary, and the tooling is Python" },
   # The engine.
-  { crate = "data", wrappers = ["import", "game", "app", "oracle", "verify"], reason = "tools/ledgers/crate-dependencies.toml: only these crates depend on data" },
+  { crate = "data", wrappers = ["import", "game", "app", "verify"], reason = "tools/ledgers/crate-dependencies.toml: only these crates depend on data" },
   { crate = "game", wrappers = ["app", "verify"], reason = "rule 2: nothing below app or verify depends on game" },
   # Only the importer knows the ROM's layout: game and data never reach it.
   { crate = "import", wrappers = ["verify"], reason = "rule 2: game, data and app do not depend on import" },

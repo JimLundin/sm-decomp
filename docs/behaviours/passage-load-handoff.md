@@ -9,7 +9,8 @@ Mechanisms: none
 The door export can request room loading. Rooms owns the request, the
 matching completion and the readiness stages that later release room
 and population activity. The loader owns the room and population result.
-This entry concerns delivery of its completion.
+[RoomLoadPlacesActors](world-room-loader.md#roomloadplacesactors) specifies
+its pending draw count. This entry concerns delivery of the completion.
 
 ### PassageLoadHandoff
 
@@ -25,9 +26,9 @@ This entry concerns delivery of its completion.
 - Pass the returned completion to the same pending Rooms request.
   Rooms owns distinct refusals for a missing completion and for a reply
   to another doorway. A matching reply installs the placement music and
-  returns the contents state to BeforeSet. Do not
-  hand the loader's result further until Rooms accepts
-  [C-missing-reply, C-foreign-reply].
+  pending draw count and returns the contents state to `BeforeSet`.
+  A missing or foreign reply keeps the prior count. Rooms' acceptance
+  releases the loader's result [C-one-load, C-missing-reply, C-foreign-reply].
 - A loader refusal reaches the caller directly. There is no completion
   receipt to deliver [C-load-refused].
 - checked: constructed (C-no-load, C-one-load, C-missing-reply,

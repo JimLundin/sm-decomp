@@ -2,19 +2,12 @@
 mod playback;
 pub use playback::{Playback, ScriptCut, ScriptTurn};
 
-use data::assets::intro::{self as asset, Scene};
-use enum_map::enum_map;
 use render::{Colour, Palette};
 use scenes::intro::state::{
-    BabyScript, ClickTurn, FadingColours, FightVisibility, Glows, IntroStage, IntroState, Pan,
-    StageWait,
+    ClickTurn, FadingColours, FightVisibility, Glows, IntroStage, IntroState, Pan, StageWait,
 };
-use scenes::intro::{
-    Dissolve, DissolveSets, FightReply, IndexedColour, IntroContent, Language, UnsupportedLanguage,
-    plays,
-};
+use scenes::intro::{FightReply, Language, UnsupportedLanguage, plays};
 use serde::{Deserialize, Serialize};
-use types::Pair;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FightInput {
@@ -32,7 +25,7 @@ pub enum Fault {
     IntroRoom(super::intro_rooms::Fault),
     ActorUnstarted,
     IntroControls,
-    HurtNeighbours,
+    UnsupportedEquipment,
     IntroWeapon(crate::weapons_projectiles_bridge::Fault),
     IntroShotContact,
     IntroRoomTurn,
@@ -80,51 +73,6 @@ pub fn admit(
 }
 
 pub use scenes::intro::{AdvancePress, EncounterReplies};
-
-#[must_use]
-pub fn content(scene: &Scene) -> IntroContent {
-    let sets = |sets: &asset::DissolveSets| DissolveSets {
-        dims: sets.dims.clone(),
-        brightens: sets.brightens.clone(),
-    };
-    let [x, y] = scene.caret_home;
-    IntroContent {
-        pages: enum_map! {
-            scenes::intro::state::PageScript::One => scene.page_one.clone(),
-            scenes::intro::state::PageScript::Two => scene.page_two.clone(),
-            scenes::intro::state::PageScript::Three => scene.page_three.clone(),
-            scenes::intro::state::PageScript::Four => scene.page_four.clone(),
-            scenes::intro::state::PageScript::Five => scene.page_five.clone(),
-            scenes::intro::state::PageScript::Six => scene.page_six.clone(),
-        },
-        eyes: enum_map! {
-            scenes::intro::state::EyesScript::Blinking => scene.eyes_blinking.clone(),
-            scenes::intro::state::EyesScript::Staring => scene.eyes_staring.clone(),
-        },
-        baby: enum_map! { BabyScript::Examination => scene.baby.clone(), BabyScript::Delivery => scene.delivery.clone() },
-        caret: enum_map! {
-            scenes::intro::state::CaretScript::Steady => scene.caret_steady.clone(),
-            scenes::intro::state::CaretScript::Blinking => scene.caret_blinking.clone(),
-        },
-        full: scene.full.clone(),
-        sets: enum_map! {
-            Dissolve::IntoFight => sets(&scene.into_fight),
-            Dissolve::OutOfFight => sets(&scene.out_of_fight),
-            Dissolve::ToScene => sets(&scene.to_scene),
-            Dissolve::ToText => sets(&scene.to_text),
-        },
-        text: scene.text.clone(),
-        caret_colours: scene
-            .caret_colours
-            .iter()
-            .map(|&(index, colour)| IndexedColour { index, colour })
-            .collect(),
-        caret_home: Pair {
-            x: core::num::Wrapping(x),
-            y: core::num::Wrapping(y),
-        },
-    }
-}
 
 #[cfg(test)]
 mod tests;

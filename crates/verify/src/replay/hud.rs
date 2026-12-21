@@ -3,104 +3,21 @@ use enum_map::enum_map;
 use game::production::hud::TilemapFault;
 use hud::{
     Ammo, BegunCountdown, CancelButton, ColourSet, Countdown, CountdownAge, CountdownPlace,
-    CountdownRuns, Flip, FrameCount, HerMap, HudGrid, HudPictures, HudState, Icons, Look,
-    MapCellSet, MapPictures, MiniMapPower, Pair, Picture, Place, Room, SelectButton, Selectable,
-    Selection, Shown, StockAtStart, Tile,
+    CountdownRuns, Flip, FrameCount, HerMap, HudGrid, HudState, Look, MapCellSet, MiniMapPower,
+    Pair, Picture, Place, Room, SelectButton, Selectable, Selection, Shown, StockAtStart, Tile,
 };
-#[cfg(test)]
-use std::path::Path;
 use types::Facing;
 #[cfg(test)]
 use types::WholeEnergy;
 #[cfg(test)]
 use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
 
-#[derive(Clone)]
-pub struct Content {
-    pub pictures: HudPictures,
-    maps: Vec<(data::room::Area, HerMap)>,
-}
-impl Content {
-    #[cfg(test)]
-    pub fn load(path: &Path) -> Result<Self, Outcome> {
-        Self::from_screens(&super::cartridge::load(path)?.screens)
-    }
-
-    pub(crate) fn from_screens(screens: &data::assets::Screens) -> Result<Self, Outcome> {
-        let p = screens.hud;
-        let [super_missiles, power_bombs, grapple_beam, x_ray_scope] = p.icons.other;
-        let pictures = HudPictures {
-            blank: p.blank,
-            digits: p.digits,
-            full_tank: p.full_tank,
-            empty_tank: p.empty_tank,
-            reserve_sign: p.reserve_sign,
-            icons: Icons {
-                missiles: p.icons.missiles,
-                super_missiles,
-                power_bombs,
-                grapple_beam,
-                x_ray_scope,
-            },
-            map_blank: p.map_blank,
-            diagonal: p.diagonal,
-        };
-        let maps = screens
-            .maps
-            .0
-            .iter()
-            .map(|map| Ok((map.area, imported_map(map)?)))
-            .collect::<Result<_, Outcome>>()?;
-        Ok(Self { pictures, maps })
-    }
-    pub(crate) fn map(&self, wram: &[u8]) -> Result<&HerMap, Outcome> {
-        let area =
-            u8::try_from(word(wram, 0x079f)?).map_err(|_| data_failure(None, "HUD area width"))?;
-        self.map_area(area)
-    }
-
-    pub(crate) fn map_area(&self, area: u8) -> Result<&HerMap, Outcome> {
-        self.map_of(data::room::Area::try_from(area).map_err(|_| data_failure(None, "HUD area"))?)
-    }
-
-    fn map_of(&self, area: data::room::Area) -> Result<&HerMap, Outcome> {
-        self.maps
-            .iter()
-            .find(|(each, _)| *each == area)
-            .map(|(_, map)| map)
-            .ok_or_else(|| data_failure(None, "HUD mapped area"))
-    }
-
-    pub(crate) fn map_in(&self, area: types::Area) -> Result<&HerMap, Outcome> {
-        self.maps
-            .iter()
-            .find(|(each, _)| types::Area::try_from(*each) == Ok(area))
-            .map(|(_, map)| map)
-            .ok_or_else(|| data_failure(None, "HUD mapped area"))
-    }
-}
-fn imported_map(map: &data::map::AreaMap) -> Result<HerMap, Outcome> {
-    let mut pictures = MapPictures::default();
-    for (x, y) in (0_usize..32).flat_map(|y| (0_usize..66).map(move |x| (x, y))) {
-        let index = (x / 32)
-            .saturating_mul(0x400)
-            .saturating_add(y.saturating_mul(32))
-            .saturating_add(x % 32);
-        let value = if index < 0x800 {
-            map.tiles.get(index)
-        } else {
-            map.beyond.get(index.saturating_sub(0x800))
-        }
-        .ok_or_else(|| data_failure(None, "HUD imported map cell"))?;
-        pictures.set(place(x, y), look(*value)?);
-    }
-    let mut charted = MapCellSet::default();
-    for (y, row) in map.station.0.iter().enumerate() {
-        for x in 0..64 {
-            charted.set(place(x, y), (row & (1_u64 << x)) != 0);
-        }
-    }
-    Ok(HerMap { pictures, charted })
+pub(crate) fn map(screens: &data::assets::Screens, wram: &[u8]) -> Result<HerMap, Outcome> {
+    let number =
+        u8::try_from(word(wram, 0x079f)?).map_err(|_| data_failure(None, "HUD area width"))?;
+    let area = data::room::Area::try_from(number).map_err(|_| data_failure(None, "HUD area"))?;
+    let area = types::Area::try_from(area).map_err(|_| data_failure(None, "HUD mapped area"))?;
+    game::content::area_map(&screens.maps, area).map_err(|_| data_failure(None, "HUD mapped area"))
 }
 
 fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
@@ -147,17 +64,14 @@ fn bitmap(wram: &[u8]) -> Result<MapCellSet, Outcome> {
         .map_err(|_| data_failure(None, "HUD explored bitmap"))?;
     let mut set = MapCellSet::default();
     for (index, byte) in bytes.iter().enumerate() {
-        for bit in 0..8 {
-            set.set(
-                place(
-                    (index / 128)
-                        .saturating_mul(32)
-                        .saturating_add((index % 4).saturating_mul(8))
-                        .saturating_add(bit),
-                    (index % 128) / 4,
-                ),
-                (byte & (0x80 >> bit)) != 0,
-            );
+        for bit in (0..8).filter(|&bit| byte & (0x80 >> bit) != 0) {
+            set.insert(place(
+                (index / 128)
+                    .saturating_mul(32)
+                    .saturating_add((index % 4).saturating_mul(8))
+                    .saturating_add(bit),
+                (index % 128) / 4,
+            ));
         }
     }
     Ok(set)
@@ -252,6 +166,13 @@ pub(crate) fn finished_frames(start: &[u8]) -> Result<hud::FinishedFrames, Outco
     Ok(hud::FinishedFrames(word(start, FINISHED_FRAMES)?))
 }
 
+fn mini_map_power(wram: &[u8]) -> Result<MiniMapPower, Outcome> {
+    Ok(match word(wram, 0x05f7)? {
+        0 => MiniMapPower::On,
+        _ => MiniMapPower::Off,
+    })
+}
+
 pub fn decode_state(wram: &[u8]) -> Result<HudState, Outcome> {
     let first = word(wram, 0xc608)?;
     let mut grid = HudGrid::filled(Tile::new(
@@ -285,11 +206,7 @@ pub fn decode_state(wram: &[u8]) -> Result<HudState, Outcome> {
         grid,
         selection,
         explored: bitmap(wram)?,
-        mini_map: if word(wram, 0x05f7)? == 0 {
-            MiniMapPower::On
-        } else {
-            MiniMapPower::Off
-        },
+        mini_map: mini_map_power(wram)?,
         shown: Shown {
             energy: word(wram, 0x0a06)?,
             ammo: enum_map! {
@@ -302,13 +219,20 @@ pub fn decode_state(wram: &[u8]) -> Result<HudState, Outcome> {
 
 pub(crate) fn stock_at_start(start: &[u8]) -> Result<StockAtStart, Outcome> {
     let equipment = word(start, 0x09a2)?;
+    let mut equipped = types::Set::default();
+    if equipment & 0x4000 != 0 {
+        equipped.insert(types::Item::GrappleBeam);
+    }
+    if equipment & 0x8000 != 0 {
+        equipped.insert(types::Item::XRayScope);
+    }
     Ok(StockAtStart {
         counts: enum_map! {
             Ammo::Missiles => word(start, 0x09c6)?,
             Ammo::SuperMissiles => word(start, 0x09ca)?,
             Ammo::PowerBombs => word(start, 0x09ce)?,
         },
-        equipped: enum_map::enum_map! { types::Item::GrappleBeam => equipment & 0x4000 != 0, types::Item::XRayScope => equipment & 0x8000 != 0, _ => false },
+        equipped,
     })
 }
 
@@ -346,12 +270,12 @@ pub(crate) fn status(end: &[u8]) -> Result<(WholeEnergy, Supplies), Outcome> {
     ))
 }
 
-pub(crate) fn time_stopped(wram: &[u8]) -> Result<bool, Outcome> {
-    Ok(word(wram, 0x0a78)? != 0)
-}
-
-pub(crate) fn map_collected(wram: &[u8]) -> Result<bool, Outcome> {
-    Ok(word(wram, 0x0789)? != 0)
+pub(crate) fn map_collection(wram: &[u8]) -> Result<hud::AreaMap, Outcome> {
+    Ok(if word(wram, 0x0789)? == 0 {
+        hud::AreaMap::Uncollected
+    } else {
+        hud::AreaMap::Collected
+    })
 }
 
 pub(crate) fn facing(start: &[u8]) -> Result<Facing, Outcome> {
@@ -427,10 +351,6 @@ pub(crate) fn room_from_words([x, y]: [u16; 2], [width, height]: [u16; 2]) -> Ro
     }
 }
 
-pub fn expected(wram: &[u8], _content: &Content) -> Result<Vec<Observation>, Outcome> {
-    native_fields(wram)
-}
-
 pub(crate) fn native_fields(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
     let mut fields = Vec::from([
         Observation {
@@ -453,9 +373,6 @@ pub(crate) fn native_fields(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
         ("missiles", 0x0a08),
         ("supers", 0x0a0a),
         ("bombs", 0x0a0c),
-        ("highlighted", 0x0a0e),
-        ("selected", 0x09d2),
-        ("one-shot", 0x0a04),
     ];
     fields.extend(
         counters
@@ -468,22 +385,26 @@ pub(crate) fn native_fields(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
             })
             .collect::<Result<Vec<_>, Outcome>>()?,
     );
-    fields.push(Observation::quantity(
-        "hud.map-off",
-        i64::from(word(wram, 0x05f7)? != 0),
-    ));
+    fields.extend(selection_fields(
+        item(word(wram, 0x0a0e)?)?,
+        item(word(wram, 0x09d2)?)?,
+        item(word(wram, 0x0a04)?)?,
+    )?);
+    fields.push(Observation::encoded("hud.map-off", &mini_map_power(wram)?)?);
     Ok(fields)
 }
-const fn item_code(item: Option<Selectable>) -> u16 {
-    match item {
-        None => 0,
-        Some(Selectable::Ammo(Ammo::Missiles)) => 1,
-        Some(Selectable::Ammo(Ammo::SuperMissiles)) => 2,
-        Some(Selectable::Ammo(Ammo::PowerBombs)) => 3,
-        Some(Selectable::GrappleBeam) => 4,
-        Some(Selectable::XRayScope) => 5,
-    }
+fn selection_fields(
+    highlighted: Option<Selectable>,
+    selected: Option<Selectable>,
+    one_shot: Option<Selectable>,
+) -> Result<[Observation; 3], Outcome> {
+    Ok([
+        Observation::encoded("hud.highlighted", &highlighted)?,
+        Observation::encoded("hud.selected", &selected)?,
+        Observation::encoded("hud.one-shot", &one_shot)?,
+    ])
 }
+
 pub(crate) fn explored_bitmap(state: &HudState) -> Vec<u8> {
     let mut explored = Vec::new();
     for index in 0_usize..256 {
@@ -502,10 +423,6 @@ pub(crate) fn explored_bitmap(state: &HudState) -> Vec<u8> {
         explored.push(byte);
     }
     explored
-}
-
-pub fn initial(state: &HudState, _content: &Content) -> Result<Vec<Observation>, Outcome> {
-    state_fields(state)
 }
 
 pub(crate) fn tilemap(state: &HudState) -> Result<Vec<u8>, TilemapFault> {
@@ -533,19 +450,19 @@ pub(crate) fn state_fields(state: &HudState) -> Result<Vec<Observation>, Outcome
             ("missiles", state.shown.ammo[Ammo::Missiles]),
             ("supers", state.shown.ammo[Ammo::SuperMissiles]),
             ("bombs", state.shown.ammo[Ammo::PowerBombs]),
-            ("highlighted", item_code(state.shown.highlighted)),
-            ("selected", item_code(state.selection.item())),
-            ("one-shot", item_code(state.selection.one_shot())),
         ]
         .map(|(name, value)| Observation::quantity(format!("hud.{name}"), i64::from(value))),
     );
-    fields.push(Observation::quantity(
-        "hud.map-off",
-        i64::from(state.mini_map == MiniMapPower::Off),
-    ));
+    fields.extend(selection_fields(
+        state.shown.highlighted,
+        state.selection.item(),
+        state.selection.one_shot(),
+    )?);
+    fields.push(Observation::encoded("hud.map-off", &state.mini_map)?);
     Ok(fields)
 }
 
+#[cfg(test)]
 pub(crate) fn countdown_drawn(
     figures: &data::assets::countdown::Figures,
     clock: hud::BegunCountdown,

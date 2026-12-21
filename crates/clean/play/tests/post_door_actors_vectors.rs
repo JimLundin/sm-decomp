@@ -5,6 +5,9 @@ use rooms::doors::{Activity, Door, Doors, FadeTime, ItemVisibility, Passage, Pha
 use serde::Deserialize;
 use types::DoorwayId;
 
+mod passage_vectors;
+use passage_vectors::{CutCompletion, vector_context};
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
@@ -22,44 +25,30 @@ enum PostDoorVector {
 #[serde(deny_unknown_fields)]
 struct Recorded {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    #[serde(rename = "source")]
-    _source: String,
-    #[serde(rename = "row")]
-    _row: String,
-    #[serde(rename = "first")]
-    _first: u32,
-    shade_changes: Vec<bool>,
+    entries: Vec<String>,
+    source: String,
+    row: String,
+    first: u32,
+    shade_changes: Vec<ShadeChange>,
     actor_increments: Vec<u32>,
-    finished: Vec<bool>,
+    finished: Vec<CutCompletion>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Constructed {
     id: String,
-    #[serde(rename = "entries")]
-    _entries: Vec<String>,
-    #[serde(rename = "source")]
-    _source: String,
+    entries: Vec<String>,
+    source: String,
     phase: CarriedPhase,
     report: ReportedActors,
-    after_door: ExpectedActors,
+    after_door: ActorsAfterDoor,
 }
 
-#[derive(Clone, Copy, Deserialize)]
-#[serde(from = "bool")]
-struct ExpectedActors(ActorsAfterDoor);
-
-impl From<bool> for ExpectedActors {
-    fn from(after_door: bool) -> Self {
-        Self(if after_door {
-            ActorsAfterDoor::Opportunity
-        } else {
-            ActorsAfterDoor::Held
-        })
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum ShadeChange {
+    Held,
+    Changed,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -102,8 +91,12 @@ fn carried(phase: CarriedPhase) -> Doors {
 
 fn report(actors: ReportedActors) -> Report {
     let mut report = Report::play();
-    report.runs[Activity::Drawn] = true;
-    report.runs[Activity::Enemies] = matches!(actors, ReportedActors::Admits);
+    report.runs.insert(Activity::Drawn);
+    if matches!(actors, ReportedActors::Admits) {
+        report.runs.insert(Activity::Enemies);
+    } else {
+        report.runs.remove(Activity::Enemies);
+    }
     report
 }
 
@@ -112,7 +105,8 @@ fn the_carried_phase_and_the_door_report_admit_the_after_door_actors() {
     let (_, constructed) = vectors();
     for row in &constructed {
         let admitted = actors_after_door_report(&carried(row.phase), &report(row.report));
-        assert_eq!(admitted, row.after_door.0, "{}", row.id);
+        let case = vector_context(&row.id, &row.source, &row.entries);
+        assert_eq!(admitted, row.after_door, "{case}");
     }
 }
 
@@ -120,17 +114,19 @@ fn the_carried_phase_and_the_door_report_admit_the_after_door_actors() {
 fn selected_darkening_records_align_actor_and_shade_changes() {
     let (recorded, _) = vectors();
     for row in &recorded {
-        let id = &row.id;
+        let id = vector_context(&row.id, &row.source, &row.entries);
         let cuts = row.shade_changes.len();
         assert_eq!(
             [row.actor_increments.len(), row.finished.len()],
             [cuts; 2],
-            "{id}: aligned cuts"
+            "{id} has aligned cuts in {} from frame {}",
+            row.row,
+            row.first
         );
         let observed = row.shade_changes.iter().zip(&row.actor_increments);
         for (cut, (&shade_changed, &increment)) in observed.enumerate() {
             assert!(
-                increment == 0 || shade_changed,
+                increment == 0 || shade_changed == ShadeChange::Changed,
                 "{id} cut {cut}: the actor increment shares the shade-change cut"
             );
         }

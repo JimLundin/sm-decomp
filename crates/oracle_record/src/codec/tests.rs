@@ -8,16 +8,16 @@ fn sample() -> FrameRecord {
         cut: Cut::NmiReturn(Nmi {
             kind: NmiKind::Overrun,
             interrupted_pc: 0x85_846D,
-            polled: true,
+            pad_poll: crate::PadPoll::Read,
         }),
         joypad_reads: 3,
         wait_entry: Some(Beam { v: 200, h: 1000 }),
-        overscan: false,
+        scan: crate::ScanHeight::Standard,
         cpu: CpuRegisters {
             a: 1,
             s: 0x1FF0,
             k: 0x85,
-            emulation: false,
+            mode: crate::CpuMode::Native,
             ..CpuRegisters::default()
         },
         wram: vec![0x55; 0x2_0000].into_boxed_slice(),
@@ -61,11 +61,9 @@ fn same(a: &FrameRecord, b: &FrameRecord) -> bool {
         b.cut,
         b.joypad_reads,
         b.wait_entry,
-    ) && (
-        a.overscan, a.cpu, &a.wram, &a.vram, &a.cgram, &a.oam, &a.sram,
-    ) == (
-        b.overscan, b.cpu, &b.wram, &b.vram, &b.cgram, &b.oam, &b.sram,
-    ) && (a.ppu, &a.apu_log, &a.hits) == (b.ppu, &b.apu_log, &b.hits)
+    ) && (a.scan, a.cpu, &a.wram, &a.vram, &a.cgram, &a.oam, &a.sram)
+        == (b.scan, b.cpu, &b.wram, &b.vram, &b.cgram, &b.oam, &b.sram)
+        && (a.ppu, &a.apu_log, &a.hits) == (b.ppu, &b.apu_log, &b.hits)
 }
 
 #[test]
@@ -73,10 +71,7 @@ fn a_record_decodes_to_itself() {
     let record = sample();
     let mut bytes = Vec::new();
     encode(&record, &mut bytes);
-    assert_eq!(
-        decode(&bytes).map(|decoded| same(&decoded, &record)),
-        Ok(true)
-    );
+    assert!(same(&decode(&bytes).expect("record decodes"), &record));
 }
 
 #[test]
@@ -88,4 +83,37 @@ fn short_and_long_bytes_are_refused() {
     bytes.push(0);
     assert_eq!(decode(&bytes).map(|_| ()), Err(CodecError::Trailing(1)));
     assert_eq!(decode(b"NOPE").map(|_| ()), Err(CodecError::BadMagic));
+    bytes[4] = 2;
+    assert_eq!(decode(&bytes).map(|_| ()), Err(CodecError::BadVersion(2)));
+}
+
+#[test]
+fn named_frame_tags_and_apu_ports_are_checked() {
+    let mut record = sample();
+    record.hits.clear();
+    let mut bytes = Vec::new();
+    encode(&record, &mut bytes);
+    let nmi_kind = 20;
+    let pad_poll = 25;
+    let scan = 35;
+    let cpu = 51;
+    let apu_kind = bytes.len() - 7;
+    for (offset, field, encoded, candidates) in [
+        (nmi_kind, "nmi kind", b'O', [0, 1, b'?']),
+        (pad_poll, "pad poll", b'R', [0, 1, b'?']),
+        (scan, "scan", b'S', [0, 1, b'?']),
+        (cpu, "cpu mode", b'N', [0, 1, b'?']),
+        (apu_kind, "apu kind", b'W', [0, 1, b'?']),
+        (apu_kind + 1, "apu port", 1, [4, 5, b'?']),
+    ] {
+        assert_eq!(bytes[offset], encoded, "{field}");
+        for tag in candidates {
+            let mut malformed = bytes.clone();
+            malformed[offset] = tag;
+            assert_eq!(
+                decode(&malformed).map(|_| ()),
+                Err(CodecError::BadTag { field, tag }),
+            );
+        }
+    }
 }

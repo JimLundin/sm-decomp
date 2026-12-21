@@ -15,7 +15,7 @@ pub struct IntroWorkTiming {
     pub work: OpeningWorkTiming,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum FirstIntroWork {
     Eligible,
     NotYet,

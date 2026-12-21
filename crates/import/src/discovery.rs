@@ -320,7 +320,7 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
         cry_sound,
     };
     Ok(Scene {
-        content,
-        drawings: read.drawings.finish().0.sprites,
+        scene: content,
+        art: read.drawings.finish().0.sprites,
     })
 }

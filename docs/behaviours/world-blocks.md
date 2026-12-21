@@ -10,7 +10,8 @@ of the blocks a step draws reach the screen, and what her motion meets of each o
 cells. Written behaviour first, from the oracle's
 records over time. Vectors:
 [`scenarios/vectors/world-blocks.toml`](../../scenarios/vectors/world-blocks.toml); the drawing
-entries of §6 have their own section at its end.
+entries of §6 have their own section at its end. The room-load and camera continuations use
+the [screen history vectors](../../scenarios/vectors/world-room-loader.toml).
 
 ## Header
 
@@ -53,24 +54,20 @@ and orientation in world-blocks' `motion::slope`. The room's `door_cells` suppli
 from that same grid.
 
 **The room answers her motion (#1458).** Her motion's question is a `types::Span`, and the room
-answers it as `types::World`, area crate `tilemap`: a `types::Block` for each of the span's cells,
-in its order, or the room's refusal. Outside the room is the one reason the room gives for a span's
-cell (`PastTheEdges`); a door mark past the room's list is solid to her (`DoorCells`). This replaces
+answers it as `types::World`, area crate `tilemap`, with the corresponding room cell and
+the `types::Block` it meets in each `types::SpanCell` answer, in span order. Outside the room is
+the one reason it refuses a span cell (`PastTheEdges`); a door mark past the room's list is solid
+to her (`DoorCells`). This replaces
 world-blocks' second answer to the same question, `RoomCells::meets` with its span types `SpanStart`
 and `BodySpan` and its answer `CellMet`, and the door refusal of the room's span answer. In game it
 replaces `crates/game/src/production/world.rs`' `Terrain` span answer with its refusals
 `PastTheCells` and `PastTheSpan`.
 
-**What samus-movement must add.** One output: each cell she is inside (`TouchedCells`) comes with
-its point, her top edge, her centre or her bottom edge, a stand-in already resolved to the cell it
-stands for. Every point is read: a scroll cell reacts only to her centre (`ScrollCells`), and a cell
-that holds a place when she is inside it holds one for each point (`BlocksMarkedNothing`). Its
-report today gives those cells in order but not their points, and the order alone can't tell them
-apart: a cell in her bottom edge's row that her centre shares is her bottom edge's, and the next
-cell may be her centre's or her top edge's (samus-movement's gaps, 36).
-Its other outputs are read as it exports them: the cells her moves and looks reach, in order, with
-their ways. Her motion asks this domain how each reacting cell meets it (`AnswersToHerMotion`); the
-answer is per touch, in order, and may differ from one touch of a cell to the next.
+**What samus-movement supplies.** [TouchedCells](samus-movement.md#touchedcells) gives the
+ordered `types::InsideTouch` and `types::ReachedTouch` reports. The requests use the room cells
+that answered those spans, after resolving stand-ins. Her motion also asks how each reacting cell
+meets it (`AnswersToHerMotion`). The answer is
+per touch and may differ from one touch of a cell to the next.
 
 **What her weapons must export** (the beams, missiles and bombs domain, W1): each frame, the cells
 her weapons reach, in the order they reach them, each with its weapon: a beam, a missile, a super
@@ -85,8 +82,13 @@ reaches, in order, each as a hit by `Grapple`, a stand-in already resolved.
 a request in the frame's order (§7): the plants and the quicksand she is inside, the stations and
 the quicksand she touches, the blocks the enemies break.
 
-**What the room's loading and the doors must export** (R1, R2): each frame, whether the run is
-paused (`TheScriptsRun`), as it is while a room starts and while she passes a door.
+**What the room schedule supplies.** Ordinary play gives `tilemap::Run` to
+`TheScriptsRun` through [Play](selected-room-continuation.md). Room loading and doors
+(R1, R2) supply the block opportunities of their own visits. A play room's version supplies
+`tilemap::ScreensAtStart`. At the turn that installs that room, `RoomStart` receives
+the preceding `tilemap::Screens` as live state. The round adds a start input that can
+also express its absence. The camera receives its existing `camera::Room` with the
+screen kinds the blocks hold when it follows.
 
 **What the camera must export** (C): each frame, the view the run draws against: the top-left of
 the screen in the room, in pixels, as the camera left it at the end of the frame before
@@ -106,7 +108,7 @@ the frame's other parts.
 in the screen's memory, and how its transfers are laid out there (the tile encoder, E2); the
 lines of blocks the camera brings into view as it scrolls (the camera, C); the sound queue and what
 happens to a request it can't hold (audio, U1); the room's loading, which supplies its cells,
-marks and placements (R2), and decides when the run is paused (R1, R2).
+marks and placements (R2), and supplies the block opportunities of its own visits.
 
 **Notation.** A cell is one 16 px square of the room, at `(x, y)` counted in cells from the room's
 top-left, x rightward, y downward. A look is the picture a cell shows: one of the room's tileset's
@@ -131,9 +133,14 @@ and the flips.
 | the frames it still holds, its wait | frames, 1 to 65,535: no frame ends with a hold of 0. The game's content gives holds of 1 to 32,767 (§2), so a running reaction of the game's holds no more | when the next picture comes | `TheScriptsRun` |
 | the count left of a repeat it is in | a count, 1 to 65,535, or none | how many more times a stretch of its script plays | `TheScriptsRun` |
 | what it grows back as | one of the six reacting kinds (`BombAir`, `BombBlock`, `ShotAir`, `ShotBlock`, `TouchAir`, `TouchBlock`; §9.1), for a reaction whose script has a `Regrow` step: the kind its cell had when it started, kept for as long as it runs; none for a script without one | whether the regrown block stops her | `Regrowing` |
-| a scroll reaction | its cell `(x, y)`; its changes: a list of screens `(x, y)`, each with the `ScreenKind` it takes; whether it is touched: a `bool` | which screens open or close when she touches the cell, and when | `ScrollCells` |
-| a hold until the run | nothing: it only takes its place | which place a later start in the frame takes | `Places`, `TheScriptsRun` |
-| the room's screens | 50 screens of `ScreenKind` (`Closed`, `Open`, `Short`): the camera's grid, `w` across and `h` down, then the run after the room's last screen to the 50th (world-camera's `BelowTheRoom`) | what the view may show | the camera; `ScrollCells` writes them; `RoomStart` sets them |
+| a scroll reaction | its cell `(x, y)`, its changes to the kinds of listed screens, and `tilemap::Touched`. `Yes` means a touch is waiting for a run. `No` means no touch is waiting. | which screens open or close when she touches the cell, and when | `ScrollCells` |
+| a place held until the run | `tilemap::Place::HeldUntilRun`. It becomes `tilemap::Place::Free` on the next `Runs` turn. | which place a later start in the frame takes | `Places`, `TheScriptsRun` |
+| the room's screens | `tilemap::Screens`, with the checked size `tilemap::ScreensSize` and 50 positions of `types::ScreenKind`, the capacity of a complete room screen table. The room's own rows come first, followed by the run after the last screen ([BelowTheRoom](world-camera.md#belowtheroom)). | what the view may show | the camera and the next `RoomStart`; `ScrollCells` changes them |
+
+`tilemap::ScreensSize` takes the room's width and height in whole screens. Both are at
+least one, and together they cover at most 50 screen positions. Room loading compares
+those dimensions with the version's screen content under its
+[Boundary](world-room-loader.md#header).
 
 **Cell kinds**, listed alphabetically (the order means nothing). The entries of §§2 to 7 read a
 cell's kind as one of these; §9.1 lists every kind the room holds, and which of these each is. A
@@ -213,11 +220,12 @@ The blocks' content repeats nothing, so the count is none in every vector.
 
 | Input | Type | Read by |
 | --- | --- | --- |
-| the frame's requests | one list, in the frame's order (§7); each is one of: **inside**, a cell she is inside and its point, `Top`, `Centre` or `Bottom` (her top edge, her centre, her bottom edge, listed top to bottom; the point samus-movement must add); **touch**, a cell her move or look reaches and its way, `Down`, `Left`, `Look`, `Right` or `Up` (samus-movement's `TouchedCells`); **hit**, a cell and what reaches it, `Beam`, `Bomb` (a bomb's blast), `Grapple` (the grapple beam), `Missile`, `PowerBomb` (a power bomb's blast) or `SuperMissile`; **another part's start**. A cell is the one a stand-in stands for, already resolved, and always a cell of the room: a cell past its edge refuses her motion's frame (samus-movement's `TheRoomRefuses`), and what her weapons meet there is theirs (§8) | `Places`, every block entry, `ScrollCells`, `AnswersToHerMotion`, `BlocksMarkedNothing` |
-| how she moves | three `bool`s: dashing (at the speed booster's full speed), shinesparking, and screw attacking, which is spinning in a screw attack, not every pose in which the screw attack hurts (her other domains) | `SpeedBlocks`, `BombBlocks` |
-| the run paused | `bool`, from the room's loading and the doors (R1, R2) | `TheScriptsRun` |
+| the frame's requests | one list of `tilemap::Request` values in the frame's order (§7). Each request may be **inside**, `types::InsideTouch` from samus-movement; **touch**, from the room cell and way in samus-movement's `types::ReachedTouch`; **hit**, a cell and what reaches it, `Beam`, `Bomb` (a bomb's blast), `Grapple` (the grapple beam), `Missile`, `PowerBomb` (a power bomb's blast) or `SuperMissile`; **another part's start**. A movement request names the answered room cell, following stand-ins and the counting rule of `PastTheEdges`. Motion refusals remain with samus-movement's `TheRoomRefuses`. What her weapons meet is theirs (§8) | `Places`, every block entry, `ScrollCells`, `AnswersToHerMotion`, `BlocksMarkedNothing` |
+| how she moves | a set of `tilemap::Motion` values at the touch: `Dashing` means [appearance's boost stage](samus-appearance.md#1-what-the-player-can-tell-about-her-animation) is 4. `Shinesparking` and `ScrewAttacking` are the active shinespark and screw attack poses | `SpeedBlocks`, `BombBlocks` |
+| whether block reactions run | `tilemap::Run::{Runs, Paused}`, as supplied by the room schedule. A scoped room cut may supply this opportunity separately from player work and camera follow | `TheScriptsRun` |
 | the room's placements | when the room starts, in the room's order: scroll cells with their changes, stand-ins with their way and reach, and the other parts' placements | `RoomStart` |
-| the room's screens at its start | when the room starts, its size in screens, `w` across and `h` down, and either a **table** of 50 screens, the room's own and the run after them, or the room's own `w × h` screens alone (a **preset** room) | `RoomStart` |
+| the version's screens | `tilemap::ScreensAtStart`. A **table** supplies all 50 screen kinds. A **preset** supplies the room's own `w × h` kinds for the prepared `tilemap::ScreensSize`. | `RoomStart` |
+| the screens before a start | the preceding live `tilemap::Screens`, or absence before a playable room has left them, supplied for the installation turn | `RoomStart` |
 | the reactions | the imported reactions (§2), one per mark that names a reaction | every block entry, `TheScriptsRun` |
 | the view | the screen's top-left in the room, `(x, y)` in pixels, 0 or more, as the camera left it the frame before | `LinesInView` |
 | the other parts' transfers | a count: the transfers the frame's other parts queue before the run | `QueueLimits` |
@@ -235,8 +243,8 @@ The blocks' content repeats nothing, so the count is none in every vector.
 | the cells written | in order, each cell `(x, y)` a step wrote, whether or not its look changed (`WhatTheScreenRedraws`) | output: the harness |
 | the lines drawn | each frame, the lines its run draws, in order, the other parts' kept lines included at their places: each line's first cell `(x, y)`, its way, and its cells' looks, first cell first (`ShownAtTheFramesEnd`) | output: the tile encoder (E2), which places each in the screen's memory |
 | the sounds asked for | in order, each a sound (the script's) and its queue limit, a count (`Sounds`) | output: audio (U1) |
-| the screens | as in §1's table, after `ScrollCells` | the camera, in the same frame |
-| what her motion meets of a span | for each of its cells, in its order, one of: air; solid; answered per touch; a stepped cell, its four quarters each solid or open; a sloped floor or ceiling, its 16 depths and its walk factor; a stand-in, with the cell `(x, y)` it stands for or none; or the room's refusal, outside the room (§9). A `types::Block` per cell of a `types::Span`, through `types::World`: one answer for each of the span's cells, its length in all; her motion asks for none past its last | samus-movement, whenever it asks |
+| the screens | the carried `tilemap::Screens` after this turn's `ScrollCells`. The camera receives these live kinds with its prepared `camera::Room` | the camera, in the same frame |
+| what her motion meets of a span | for each of its cells, in its order, one of: air; solid; answered per touch; a stepped cell, its four quarters each solid or open; a sloped floor or ceiling, its 16 depths and its walk factor; a stand-in, with the cell `(x, y)` it stands for or none. `types::World` gives a `types::SpanCell` with that `types::Block` and its corresponding room cell for each accepted span element, up to the requested length. It refuses any cell whose count is outside the room (§9) | samus-movement, whenever it asks |
 
 ---
 
@@ -466,7 +474,10 @@ form the vector file's header states.
 - The run paused → every running reaction keeps where its script stands, its hold and its count,
   and each place held until the run, and each scroll reaction touched, stays so until the next run
   that isn't paused; the requests start reactions and take places as on any frame [C-run-paused,
-  C-scroll-paused, C-scroll-after-pause]
+  C-scroll-paused, C-scroll-after-pause, RL-scroll-cell-held].
+- A `Runs` turn with a touched scroll cell → the change takes effect under `ScrollCells`
+  and the place held by the touch is freed
+  [C-scroll-after-pause, RL-scroll-cell-runs, RL-scroll-kept-by-smaller-preset].
 - So a crumble block she lands on stays solid for those frames, then shows the crumble pictures as
   air (C-place-highest, C-run-sound-then-show), and two reactions that show in one frame write
   their cells highest place first (C-run-order). The count stays as a script holds or stays, so a
@@ -603,12 +614,21 @@ stands on no step; step 1 is the family's own step, not a show.
   its reach, and its place is free
   again at once [C-room-stand-in, C-room-down]
 - Another part's placement → it holds its place, as its part says [C-room-others]
-- A room whose screens come as a table → its 50 screens take the table's kinds, the run after the
-  room's own included [C-room-screens-table]
-- A preset room → its own `w × h` screens take their kinds, and the screens after them, to the
-  50th, keep the kinds the last room left [C-room-screens-preset]
-- checked: constructed (no recorded row starts a room inside the frames the harness runs; the
-  room's loading is R2's; the screens' two arms: world-camera's `BelowTheRoom`).
+- A room whose screens come as a table → all 50 positions take the table's kinds
+  [C-room-screens-table, RL-first-table, RL-table-replaces-history].
+- A preset room when no playable room has left screen kinds → its own `w × h` screens
+  take the preset's kinds, and every following position through the 50th is Closed
+  [RL-first-preset, RL-scroll-cell-runs, RL-scroll-cell-held].
+- A preset room with preceding screen kinds → its own `w × h` screens take the preset's
+  kinds. Each following position through the 50th keeps the kind at the same position
+  in the preceding run. Keep the positions in order when the room gets narrower,
+  including screens that were within the old room and now lie beyond the new room
+  [C-room-screens-preset, C-room-smaller-preset, RL-smaller-preset-open,
+  RL-smaller-preset-closed, RL-flashbacks-keep-history, RL-scroll-kept-by-smaller-preset].
+- A continuation with saved screen kinds → a subsequent preset start uses the saved run
+  as its preceding run. Following in a restored room uses its carried kinds after any
+  changes from the current block turn [RL-retained-room-resume, RL-scroll-cell-held].
+- checked: constructed (the block vectors and the room-loader screen history vectors).
 
 ---
 
@@ -628,7 +648,8 @@ stands on no step; step 1 is the family's own step, not a show.
 - A scroll cell touched with every place taken → it isn't touched [C-scroll-full]
 - A touched scroll reaction, in the next run that isn't paused → each of its changes sets its
   screen's kind, in the order the changes are listed, and it is no longer touched [C-scroll-move,
-  C-scroll-after-pause, C-scroll-list-order]
+  C-scroll-after-pause, C-scroll-list-order, C-scroll-opens-below,
+  RL-scroll-cell-runs, RL-scroll-cell-held, RL-scroll-kept-by-smaller-preset].
 - So a second touch of a scroll cell before its run leaves it touched, and the run sets its
   screens as for one touch (C-scroll-twice, C-scroll-paused); one touched on every frame she stays
   in it sets screens that already have their kinds, which shows nothing; and of two scroll cells
@@ -993,8 +1014,14 @@ the camera brings the cell into view again.
   nothing frees a place between the run and that frame's first request.
 - A start changes its cell at once, so a later request in the frame meets the changed cell
   (C-crumble-twice).
-- The run comes before the camera's turn, so a scroll cell's screens change before the camera reads
-  them in the same frame, and the run draws against the view the camera left the frame before.
+- Speed and bomb blocks read the boost stage and active pose when each touch happens.
+  Ordinary travel can touch before the clip advances. A later pose or aim look reads the
+  stage as it stands after that advance. A boost lost before a touch is already gone
+  when that touch is answered. `C-speed-look` checks that a look can break a speed block.
+- The run comes before the camera's turn, so the camera reads the changed kinds in the same
+  turn. A scoped camera sample while the block run is paused reads the kinds already
+  there. The run draws against the view the camera left the frame before
+  [C-scroll-opens-below, C-scroll-holds-below, RL-scroll-cell-runs, RL-scroll-cell-held].
 - The steps draw in the run's order, from the highest place down, each its lines in the pattern's
   order; another part's reaction takes its place in that order: first the transfers it queues
   there other than its lines, then its lines, each weighed as a step's line is (`LinesInView`,
@@ -1031,7 +1058,8 @@ the camera brings the cell into view again.
   order; a room with a scroll cell no scroll placement covers, a reacting cell whose patterns reach
   past its edge, a reacting cell that isn't one mark to every asker, or a mark that names no
   reaction of the room, is refused there.
-- **Room loading and the doors (R1, R2):** when the run is paused; whether each door leads to
+- **Room loading and the doors (R1, R2):** block opportunities during their respective turns;
+whether each door leads to
   another room.
 - **Room loading (R2), §9:** resolved terrain geometry. A room whose terrain cell names no shape,
   whose stand-in names a cell outside it or whose stand-ins loop, is refused there. A room that
@@ -1205,9 +1233,10 @@ the rule below, and the gaps record that no observation tells it from `Air`.
   `x` or `y` passes the edge of its range [C-span-left-edge-right, C-span-left-edge-left,
   C-span-left-past-zero, C-span-top-edge-down, C-span-top-wraps-down]
 - A count below `width × height` → she meets the room's cell at that count, `(count mod width,
-  count div width)`, and the room never refuses it: one cell past the right edge is the next
-  row's first [C-past-right, C-span-past-the-row], and one left of the room can be a cell far
-  below [C-past-left-far]
+  count div width)`. The room's answer identifies that cell for `TouchedCells`. One cell past
+  the right edge is the next row's first [C-past-right, C-span-past-the-row,
+  C-scroll-centre-across-edge], and one left of the room can be a cell far below
+  [C-past-left-far, C-scroll-touch-across-wrap].
 - A count of `width × height` or more → the cell is outside the room: this domain reports it
   outside, and the room refuses it, so her frame is refused ([samus-movement](samus-movement.md)'s
   `TheRoomRefuses`) [C-past-left, C-past-top, C-past-bottom]

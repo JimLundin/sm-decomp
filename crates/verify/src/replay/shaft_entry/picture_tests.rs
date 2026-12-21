@@ -1,0 +1,142 @@
+use super::*;
+use crate::replay::compare::{CompareFault, compare};
+use game::state::video::Brightness;
+use oracle_record::{
+    cache::Cache,
+    lock::{Frame, Lock, RowId},
+};
+use std::path::PathBuf;
+
+fn controls_aperture() -> Aperture {
+    Aperture::read(&Registers {
+        brightness: Brightness(15),
+        main_screen: [Layer::Bg1, Layer::Bg2, Layer::Objects]
+            .into_iter()
+            .collect(),
+        sub_screen: std::iter::once(Layer::Bg3).collect(),
+        ..Registers::default()
+    })
+}
+
+#[test]
+fn dormant_room_mode_and_transform_leave_the_unsplit_picture_alone() -> Result<(), Outcome> {
+    let aperture = controls_aperture();
+    let modes = PictureModes {
+        hud: BgMode::TILED,
+        room: BgMode::TILED,
+    };
+    let expected = view_fields(
+        (modes, ViewSplit::Unsplit, AffineView::Off),
+        Mode7::default(),
+        &aperture,
+    )?;
+    let dormant = view_fields(
+        (
+            PictureModes {
+                hud: BgMode(modes.hud.0 ^ 0x88),
+                room: BgMode::AFFINE,
+            },
+            ViewSplit::Unsplit,
+            AffineView::Off,
+        ),
+        Mode7 {
+            matrix: [123, -64, 64, 123],
+            centre: [10, 12],
+            select: Mode7Select(0xff),
+        },
+        &aperture,
+    )?;
+    assert_eq!(compare(&expected, &dormant), Ok(()));
+    let visible = view_fields(
+        (
+            PictureModes {
+                hud: BgMode(modes.hud.0 ^ 0x20),
+                ..modes
+            },
+            ViewSplit::Unsplit,
+            AffineView::Off,
+        ),
+        Mode7::default(),
+        &aperture,
+    )?;
+    assert_eq!(
+        compare(&expected, &visible),
+        Err(CompareFault::Difference(
+            "shaft-entry.picture-layout".into()
+        ))
+    );
+    Ok(())
+}
+
+#[test]
+fn a_changed_hud_band_reports_the_split() -> Result<(), Outcome> {
+    let aperture = controls_aperture();
+    let modes = PictureModes {
+        hud: BgMode::TILED,
+        room: BgMode::AFFINE,
+    };
+    let project = |split| {
+        view_fields(
+            (modes, ViewSplit::HudAbove(split), AffineView::On),
+            Mode7::default(),
+            &aperture,
+        )
+    };
+    let expected = project(HUD_LINES)?;
+    let early = project(ScreenLines(HUD_LINES.0.strict_sub(1)))?;
+    assert_eq!(
+        compare(&expected, &early),
+        Err(CompareFault::Difference("shaft-entry.split".into()))
+    );
+    Ok(())
+}
+
+fn native(row: &str, cut: u64) -> FrameRecord {
+    let path = |name| PathBuf::from(std::env::var_os(name).unwrap());
+    let lock = Lock::parse(&std::fs::read_to_string(path("SM_LOCK")).unwrap()).unwrap();
+    let row = lock.row(&RowId(row.into())).unwrap();
+    Cache::open(&path("SM_CACHE"), row)
+        .unwrap()
+        .record(Frame(cut))
+        .unwrap()
+}
+
+#[test]
+#[ignore = "pinned record cache"]
+fn the_affine_reader_uses_the_lower_split_and_physical_publication() -> Result<(), Outcome> {
+    let hall = "chain-any-0010-DF8D";
+    let before = native(hall, 221);
+    let entry = native(hall, 222);
+    let shaft = native("chain-any-0011-DF45", 96);
+    assert!(!BgMode(entry.ppu.bgmode).is_mode7());
+    assert!(!BgMode(shaft.ppu.bgmode).is_mode7());
+
+    for record in [&before, &entry, &shaft] {
+        let live = crate::ppu::registers(&record.ppu);
+        let (expected, actual) = affine_publication(record, &live)?;
+        assert!(expected == actual, "reference at {}", record.index);
+        let stale = Registers {
+            mode7: Mode7 {
+                matrix: [0; 4],
+                ..live.mode7
+            },
+            ..live
+        };
+        let (expected, stale) = affine_publication(record, &stale)?;
+        assert_eq!(expected == stale, record.index == 221);
+    }
+
+    let mut repeated = crate::ppu::registers(&entry.ppu);
+    repeated.mode7.centre = [4, 6];
+    let (expected, repeated) = affine_publication(&entry, &repeated)?;
+    assert!(expected == repeated, "a wrapped identity ignores its pivot");
+
+    let mut live = crate::ppu::registers(&shaft.ppu);
+    live.mode7.centre = live.mode7.centre.map(|axis| axis ^ 0x6000);
+    let (expected, actual) = affine_publication(&shaft, &live)?;
+    assert!(expected == actual, "unused physical pivot bits");
+    live.mode7.centre = live.mode7.centre.map(|axis| axis ^ 0x0020);
+    let (expected, actual) = affine_publication(&shaft, &live)?;
+    assert!(expected != actual, "an active tilted pivot");
+    Ok(())
+}

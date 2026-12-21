@@ -2,20 +2,21 @@ use crate::appearance::{
     AppearanceMoves, DashReport, DrawVerticalHeading, Figure, MoveEvent, TouchdownGraphics,
 };
 use crate::equipment::{Equipment, Spin};
-use crate::movement::chart::{Choice, Moment};
+use crate::movement::chart::{Choice, Moment, PoseSupport};
 use crate::movement::collide::{Bounds, Moved, Probe, Stop};
 use crate::movement::getaway::{DeferredMotion, Getaway};
 use crate::movement::jump_held::JumpHeld;
 use crate::movement::knockback::{Knockback, PushStart};
 use crate::movement::pending::PendingProposal;
 use crate::movement::rows::AnimationHandover;
-use crate::movement::run::Run;
+use crate::movement::run::{Run, Skid};
 use crate::movement::situation::UnknownPose;
 use crate::movement::tick::{MovementFrame, MovementTurn};
 use crate::movement::vertical::Vertical;
 use crate::pose::{Action, Pose, Sprite};
+use types::motion::{Ascent, MotionOutputs, PlacementY, Travel, TurnsRound};
 use types::suit::Suit;
-use types::{Buttons, Cell, Facing, Fixed, Hit, Item, Parts, Position};
+use types::{Buttons, Cell, Facing, Fixed, Hit, InsideTouch, Item, Parts, Position, ReachedTouch};
 use types::{Set, Touch, World, ZERO, button::SHOOT};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
@@ -87,24 +88,6 @@ pub(crate) fn sprite(pose: Pose, equipment: &Equipment) -> Sprite {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(from = "bool", into = "bool")]
-pub enum Skid {
-    NoSkid,
-    Skidding,
-}
-
-types::stored_choice!(Skid, false => NoSkid, true => Skidding);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(from = "bool", into = "bool")]
-pub enum Rise {
-    NotRising,
-    Rising,
-}
-
-types::stored_choice!(Rise, false => NotRising, true => Rising);
-
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Outcome {
     pub pose_change: Option<Pose>,
@@ -119,11 +102,11 @@ pub struct Outcome {
     pub standing_animation: StandingAnimation,
     pub sprite: Sprite,
     pub skidding: Skid,
-    pub reached: Vec<Touch>,
-    pub inside: Vec<Cell>,
+    pub reached: Vec<ReachedTouch>,
+    pub inside: Vec<InsideTouch>,
     pub placed: Option<Fixed>,
     pub position_after_moves: Position,
-    pub rising: Rise,
+    pub rising: Ascent,
     pub dash: DashReport,
     pub handed_over: AnimationHandover,
     pub heading_down: DrawVerticalHeading,
@@ -132,6 +115,42 @@ pub struct Outcome {
 }
 
 impl Outcome {
+    pub fn reached_touches(&self) -> impl Iterator<Item = Touch> {
+        self.reached.iter().map(|reached| reached.touch)
+    }
+
+    pub fn inside_cells(&self) -> impl Iterator<Item = Cell> {
+        self.inside.iter().map(|inside| inside.cell)
+    }
+
+    #[must_use]
+    pub fn completed_motion(&self, current: &Samus) -> MotionOutputs {
+        MotionOutputs {
+            placed: self.placed.map(|placed| PlacementY(placed.pixel().0)),
+            turns: TurnsRound {
+                skid: match self.skidding {
+                    Skid::Skidding => Travel::Backwards,
+                    Skid::NoSkid => Travel::WithFacing,
+                },
+                moonwalk: if current.pose.action == Action::Moonwalking {
+                    Travel::Backwards
+                } else {
+                    Travel::WithFacing
+                },
+                push: match current.knockback.push {
+                    Some(_) => Travel::Backwards,
+                    None => Travel::WithFacing,
+                },
+            },
+            leap: if current.pose.action == Action::Leaping {
+                Travel::Backwards
+            } else {
+                Travel::WithFacing
+            },
+            ascent: self.rising,
+        }
+    }
+
     #[must_use]
     pub const fn is_skidding(&self) -> bool {
         matches!(self.skidding, Skid::Skidding)
@@ -139,18 +158,18 @@ impl Outcome {
 
     #[must_use]
     pub const fn is_rising(&self) -> bool {
-        matches!(self.rising, Rise::Rising)
+        matches!(self.rising, Ascent::Rising)
     }
 
     #[must_use]
     pub fn appearance_moves(&self) -> Set<MoveEvent> {
-        let mut moves = Set::default();
-        moves[MoveEvent::StandingRestart] = self.standing_animation == StandingAnimation::Restarts;
-        moves[MoveEvent::WallJumpReadied] = self.wall_test == WallTest::Readied;
-        moves[MoveEvent::HandedOver] = self.handed_over == AnimationHandover::HandedOver;
-        moves[MoveEvent::PushStarted] = self.push_started == PushStart::Started;
-        moves[MoveEvent::ForcedRecoil] = self.deferred_motion == DeferredMotion::Clear;
-        moves
+        Set::from_fn(|event| match event {
+            MoveEvent::StandingRestart => self.standing_animation == StandingAnimation::Restarts,
+            MoveEvent::WallJumpReadied => self.wall_test == WallTest::Readied,
+            MoveEvent::HandedOver => self.handed_over == AnimationHandover::HandedOver,
+            MoveEvent::PushStarted => self.push_started == PushStart::Started,
+            MoveEvent::ForcedRecoil => self.deferred_motion == DeferredMotion::Clear,
+        })
     }
 
     #[must_use]
@@ -202,7 +221,11 @@ impl Samus {
             items,
             animation_ends: None,
             speed: self.run.speed,
-            support: (!self.vertical.on_ground()).into(),
+            support: if self.vertical.on_ground() {
+                PoseSupport::Grounded
+            } else {
+                PoseSupport::Airborne
+            },
             met: None,
         };
         let proposal = moment.ordinary_proposal(self.pose)?;

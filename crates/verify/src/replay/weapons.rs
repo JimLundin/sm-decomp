@@ -1,4 +1,5 @@
 use super::{compare::Observation, data_failure, result::Outcome};
+use collision::{ActorUpdates, ContactTime, Interactions};
 use data::assets::projectile as asset;
 use enum_map::EnumMap;
 use game::production::weapons::ActorSlotIdentity;
@@ -36,21 +37,6 @@ fn unsupported(dependency: &str) -> Outcome {
     Outcome::Unsupported {
         cut: None,
         dependency: dependency.to_owned(),
-    }
-}
-
-const fn heading_name(heading: FiringDirection) -> &'static str {
-    match heading {
-        FiringDirection::DownLeft => "DownLeft",
-        FiringDirection::DownRight => "DownRight",
-        FiringDirection::DownFacingLeft => "DownFacingLeft",
-        FiringDirection::DownFacingRight => "DownFacingRight",
-        FiringDirection::Left => "Left",
-        FiringDirection::Right => "Right",
-        FiringDirection::UpLeft => "UpLeft",
-        FiringDirection::UpRight => "UpRight",
-        FiringDirection::UpFacingLeft => "UpFacingLeft",
-        FiringDirection::UpFacingRight => "UpFacingRight",
     }
 }
 
@@ -141,11 +127,26 @@ pub(crate) fn ordinary_input(
     };
     let update = beam::UpdateInput {
         mode: types::weapons::UpdateMode::CannonAndShots,
-        clock: beam::CannonClock::from(word(wram, 0x0a78)? != 0),
+        clock: match word(wram, 0x0a78)? {
+            0 => beam::CannonClock::Running,
+            _ => beam::CannonClock::Stopped,
+        },
         cannon: beam::CannonInput {
-            shoot: beam::ShootButton::from(word(wram, 0x008b)? & binding != 0),
-            new_press: beam::ShootPress::from(word(wram, 0x008f)? & binding != 0),
-            previous_new_press: beam::ShootPress::from(word(wram, 0x0e00)? & binding != 0),
+            shoot: if word(wram, 0x008b)? & binding != 0 {
+                beam::ShootButton::Held
+            } else {
+                beam::ShootButton::Up
+            },
+            new_press: if word(wram, 0x008f)? & binding != 0 {
+                beam::ShootPress::New
+            } else {
+                beam::ShootPress::None
+            },
+            previous_new_press: if word(wram, 0x0e00)? & binding != 0 {
+                beam::ShootPress::New
+            } else {
+                beam::ShootPress::None
+            },
             muzzle: content
                 .weapons
                 .muzzle(pose)
@@ -155,7 +156,10 @@ pub(crate) fn ordinary_input(
                 .muzzle(previous_pose)
                 .map_err(|_| data_failure(None, "previous muzzle content"))?
                 .aim,
-            muzzle_motion: beam::MuzzleMotion::from(movement == 1),
+            muzzle_motion: match movement {
+                1 => beam::MuzzleMotion::Moving,
+                _ => beam::MuzzleMotion::Stationary,
+            },
             pending_aim: if pending == 0 {
                 None
             } else {
@@ -261,11 +265,23 @@ fn opportunity(
         actor: ActorSlotIdentity(u8::try_from(slot).map_err(|_| data_failure(None, "actor slot"))?),
         door,
         conditions: collision::ContactConditions {
-            actor_updates_enabled: word(wram, 0x0e4c)? != 0,
-            interactions_enabled: word(wram, 0x0e12)? == 0,
-            samus_time_stopped: word(wram, 0x0a78)? != 0,
-            enemies_stopped_in_time: word(wram, 0x185e)? != 0,
-            processing_membership: true,
+            actor_updates: match word(wram, 0x0e4c)? {
+                0 => ActorUpdates::Disabled,
+                _ => ActorUpdates::Enabled,
+            },
+            interactions: match word(wram, 0x0e12)? {
+                0 => Interactions::Enabled,
+                _ => Interactions::Disabled,
+            },
+            samus_time: match word(wram, 0x0a78)? {
+                0 => ContactTime::Running,
+                _ => ContactTime::Stopped,
+            },
+            enemies_time: match word(wram, 0x185e)? {
+                0 => ContactTime::Running,
+                _ => ContactTime::Stopped,
+            },
+            processing_membership: collision::ProcessingMembership::Present,
             protection_remaining: collision::ProtectionFrames(w(0x0fa0)?),
         },
     })
@@ -363,7 +379,11 @@ fn observed_slot(
     Ok(match id {
         asset::ClipId::Flight(_) => beam::ShotState::Flying {
             body,
-            consumed: beam::ShotConsumption::from(direction & 16 != 0),
+            consumed: if direction & 16 != 0 {
+                beam::ShotConsumption::Consumed
+            } else {
+                beam::ShotConsumption::Available
+            },
         },
         asset::ClipId::Impact => {
             if direction & 16 != 0 {
@@ -377,66 +397,83 @@ fn observed_slot(
 }
 
 pub fn expected(wram: &[u8], content: &Content) -> Result<Vec<Observation>, Outcome> {
-    Ok(project(&decode(wram, content)?))
+    project(&decode(wram, content)?)
 }
 
-pub fn actual(state: &beam::State, _outputs: &WeaponsOutputs) -> Vec<Observation> {
+pub fn actual(state: &beam::State, _outputs: &WeaponsOutputs) -> Result<Vec<Observation>, Outcome> {
     project(state)
 }
-pub fn initial(state: &beam::State) -> Vec<Observation> {
+pub fn initial(state: &beam::State) -> Result<Vec<Observation>, Outcome> {
     project(state)
 }
 
-fn project(state: &beam::State) -> Vec<Observation> {
-    let mut bytes = Vec::new();
-    bytes.extend(state.cooldown.0.to_le_bytes());
-    bytes.extend(state.count.0.to_le_bytes());
-    let mut markers = Vec::new();
-    for shot in state.slots.values() {
-        let (phase, marker) = match shot {
-            beam::ShotState::Free { .. } => (0_u8, false),
-            beam::ShotState::Flying { consumed, .. } => (1, bool::from(*consumed)),
-            beam::ShotState::Impact { .. } => (2, false),
-        };
-        bytes.push(phase);
-        markers.push(u8::from(marker));
-        match shot {
-            beam::ShotState::Free {
-                trail,
-                retained_fraction,
-            } => {
-                bytes.extend(trail.0.to_le_bytes());
-                bytes.extend(retained_fraction.x.0.to_le_bytes());
-                bytes.extend(retained_fraction.y.0.to_le_bytes());
-            }
-            beam::ShotState::Flying { body, .. } | beam::ShotState::Impact { body } => {
-                bytes.extend(body.position.x.0.to_le_bytes());
-                bytes.extend(body.position.y.0.to_le_bytes());
-                bytes.extend(body.speed.x.0.to_le_bytes());
-                bytes.extend(body.speed.y.0.to_le_bytes());
-                bytes.extend([body.radius.x.0, body.radius.y.0]);
-                bytes.extend(body.damage.get().to_le_bytes());
-                bytes.extend(body.trail.0.to_le_bytes());
-                bytes.extend(body.remaining_hold.0.to_le_bytes());
-                bytes.extend(body.next_frame.index().to_string().as_bytes());
-                bytes.push(0);
-                bytes.extend(heading_name(body.heading).as_bytes());
-                bytes.push(0);
-                bytes.extend(body.clip.0.as_bytes());
-                bytes.push(0);
-                bytes.extend(body.picture.iter().flat_map(|picture| picture.0.bytes()));
-                bytes.push(0);
-            }
+#[derive(serde::Serialize)]
+struct RecordedBeam {
+    position: types::Pair<beam::FixedPosition>,
+    heading: FiringDirection,
+    speed: types::Pair<beam::BeamSpeed>,
+    radius: types::Pair<beam::Radius>,
+    damage: beam::Damage,
+    trail: beam::FrameWord,
+    clip: beam::ClipId,
+    next_frame: beam::ClipFrame,
+    remaining_hold: beam::FrameWord,
+    picture: Option<beam::PictureId>,
+}
+
+impl From<&beam::ShotBody> for RecordedBeam {
+    fn from(body: &beam::ShotBody) -> Self {
+        Self {
+            position: body.position,
+            heading: body.heading,
+            speed: body.speed,
+            radius: body.radius,
+            damage: body.damage,
+            trail: body.trail,
+            clip: body.clip.clone(),
+            next_frame: body.next_frame,
+            remaining_hold: body.remaining_hold,
+            picture: body.picture.clone(),
         }
     }
-    Vec::from([
-        Observation {
-            field: "weapons.state".to_owned(),
-            bytes,
-        },
-        Observation {
-            field: "contact.consumed-markers".to_owned(),
-            bytes: markers,
-        },
-    ])
+}
+
+#[derive(serde::Serialize)]
+enum Slot {
+    Free {
+        trail: beam::FrameWord,
+        retained_fraction: types::Pair<beam::PixelFraction>,
+    },
+    Flying(RecordedBeam),
+    Impact(RecordedBeam),
+}
+
+fn project(state: &beam::State) -> Result<Vec<Observation>, Outcome> {
+    let (slots, markers): (Vec<_>, Vec<_>) = state
+        .slots
+        .values()
+        .map(|shot| {
+            let available = beam::ShotConsumption::Available;
+            match shot {
+                beam::ShotState::Free {
+                    trail,
+                    retained_fraction,
+                } => (
+                    Slot::Free {
+                        trail: *trail,
+                        retained_fraction: *retained_fraction,
+                    },
+                    available,
+                ),
+                beam::ShotState::Flying { body, consumed } => {
+                    (Slot::Flying(body.into()), *consumed)
+                }
+                beam::ShotState::Impact { body } => (Slot::Impact(body.into()), available),
+            }
+        })
+        .unzip();
+    Ok(Vec::from([
+        Observation::encoded("weapons.state", &(state.cooldown, state.count, slots))?,
+        Observation::encoded("contact.consumed-markers", &markers)?,
+    ]))
 }

@@ -9,7 +9,7 @@ enum Vertical {
     Grounded,
     Rising(Speed),
     Falling { speed: Speed, since: u8 },
-    Knocked(Speed, bool),
+    Knocked(Speed, Direction),
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,7 +61,7 @@ fn sample() -> State {
         frames: Vec::from([
             Vertical::Grounded,
             Vertical::Rising(Speed(5)),
-            Vertical::Knocked(Speed(9), true),
+            Vertical::Knocked(Speed(9), Direction::Down),
         ]),
         marker: Marker,
     }
@@ -116,7 +116,7 @@ fn encoding_is_byte_exact() {
         [0xfe, 0xff, 2, 0x23, 0x01, 4]
     );
     assert_eq!(
-        try_to_bytes(&Vec::from([Some(true), None])).unwrap(),
+        try_to_bytes(&Vec::from([Some(Direction::Down), None])).unwrap(),
         [2, 0, 0, 0, 1, 1, 0]
     );
     assert_eq!(try_to_bytes(&Marker).unwrap(), [0u8; 0]);
@@ -188,7 +188,6 @@ fn decode_rejects_bad_bytes() {
             tag: 4
         })
     );
-    assert_eq!(from_bytes::<bool>(&[2]), Err(DecodeError::InvalidBool(2)));
     assert_eq!(from_bytes::<u16>(&[1]), Err(DecodeError::UnexpectedEnd));
     assert_eq!(
         from_bytes::<u8>(&[1, 2]),
@@ -200,13 +199,27 @@ fn decode_rejects_bad_bytes() {
     );
 }
 
+#[test]
+fn booleans_are_refused() {
+    assert!(try_to_bytes(&false).is_err());
+    assert!(try_to_bytes(&true).is_err());
+    assert!(try_identity_bytes(&false).is_err());
+    assert!(try_identity_bytes(&true).is_err());
+    for byte in [0, 1, 2] {
+        assert_eq!(
+            from_bytes::<bool>(&[byte]),
+            Err(DecodeError::BooleanUnsupported)
+        );
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 struct Lift {
     floor: Floor,
     phase: Phase,
     riders: Vec<u16>,
     waiting: Option<Call>,
-    lights: [bool; 3],
+    lights: [Lamp; 3],
     load: (i8, u32),
 }
 
@@ -219,10 +232,23 @@ enum Phase {
     Parked,
     Moving(Direction),
     Doors {
-        open: bool,
+        doors: Doors,
         wait: u16,
     },
     Stuck(Floor, Option<Call>),
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Lamp {
+    #[default]
+    Dark,
+    Lit,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum Doors {
+    Closed,
+    Open,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -248,7 +274,7 @@ fn busy() -> Lift {
     Lift {
         floor: Floor(3),
         phase: Phase::Doors {
-            open: true,
+            doors: Doors::Open,
             wait: 0x1234,
         },
         riders: Vec::from([7, 0xbeef]),
@@ -257,7 +283,7 @@ fn busy() -> Lift {
             to: Floor(9),
             urgent: Urgency::Fire,
         }),
-        lights: [true, false, true],
+        lights: [Lamp::Lit, Lamp::Dark, Lamp::Lit],
         load: (-2, 0x0102_0304),
     }
 }
@@ -295,7 +321,10 @@ fn bytes_that_dont_hold_the_state_are_refused_by_the_codecs_errors() {
     encoding[2] = 2;
     assert_eq!(
         from_bytes::<Lift>(&encoding),
-        Err(DecodeError::InvalidBool(2))
+        Err(DecodeError::UnknownVariant {
+            type_name: "Doors",
+            tag: 2,
+        })
     );
     encoding[2] = 1;
     let short = encoding.len() - 1;

@@ -18,7 +18,7 @@ id = "C-vent-clock-wrap"
 source = "constructed"
 entries = ["ActorShake", "PictureWindow"]
 actor = { count = 65535, shake = 1 }
-vents = [{ position = 2, ran = true, figure = 301, mount = [0, 100], offset = [-3, 2] }]
+vents = [{ position = 2, participation = "Ran", figure = 301, mount = [0, 100], offset = [-3, 2] }]
 draw_view = [65535, 50]
 after = { actor = { count = 0, shake = 0 }, draw = [[301, -1, 52]] }
 
@@ -27,8 +27,8 @@ id = "C-vent-clock-skip"
 source = "constructed"
 entries = ["ShaftActorDraw", "ActorShake"]
 actor = { count = 61, shake = 1 }
-vents = [{ position = 2, ran = false, figure = 301, mount = [35, 20], offset = [0, 0] }]
-refresh = true
+vents = [{ position = 2, participation = "Skipped", figure = 301, mount = [35, 20], offset = [0, 0] }]
+refresh = "Refresh"
 draw_view = [0, 0]
 after = { actor = { count = 61, shake = 1 }, draw = [] }
 
@@ -37,8 +37,8 @@ id = "C-vent-hidden-refresh"
 source = "constructed"
 entries = ["ShaftActorDraw", "ActorShake"]
 actor = { count = 12, shake = 1 }
-vents = [{ position = 2, ran = true }]
-refresh = true
+vents = [{ position = 2, participation = "Ran" }]
+refresh = "Refresh"
 draw_view = [0, 0]
 after = { actor = { count = 13, shake = 2 }, draw = [] }
 
@@ -47,7 +47,7 @@ id = "C-vent-clipped-spends"
 source = "constructed"
 entries = ["ShaftActorDraw", "ActorShake", "PictureWindow"]
 actor = { count = 1, shake = 1 }
-vents = [{ position = 2, ran = true, figure = 302, mount = [0, 100], offset = [-128, 0] }]
+vents = [{ position = 2, participation = "Ran", figure = 302, mount = [0, 100], offset = [-128, 0] }]
 draw_view = [0, 0]
 after = { actor = { count = 2, shake = 0 }, draw = [] }
 
@@ -56,7 +56,7 @@ id = "C-vent-unshaken"
 source = "constructed"
 entries = ["ActorShake", "PictureWindow"]
 actor = { count = 2, shake = 0 }
-vents = [{ position = 2, ran = true, figure = 303, mount = [100, 0], offset = [-3, 2] }]
+vents = [{ position = 2, participation = "Ran", figure = 303, mount = [100, 0], offset = [-3, 2] }]
 draw_view = [30, 130]
 after = { actor = { count = 3, shake = 0 }, draw = [[303, 67, -128]] }
 
@@ -66,8 +66,8 @@ source = "constructed"
 entries = ["ShaftActorDraw", "ActorShake", "PictureWindow", "ShaftPictureOrder"]
 observation = "chain-any-0011-DF45, cut 166, vent 4. Translated art and origin."
 actor = { count = 86, shake = 2 }
-vents = [{ position = 4, ran = true, figure = 304, mount = [30, 40], offset = [-5, 5] }]
-refresh = true
+vents = [{ position = 4, participation = "Ran", figure = 304, mount = [30, 40], offset = [-5, 5] }]
+refresh = "Refresh"
 draw_view = [5, 10]
 after = { actor = { count = 87, shake = 2 }, draw = [[304, 19, 35]] }
 
@@ -174,7 +174,7 @@ source = "constructed"
 entries = ["ShaftPictureOrder"]
 clips = { Smoke = [[231, 5]], SmallExplosion = [[235, 3]] }
 effects = [{ slot = 1, kind = "Smoke", centre = [10, 10], frame = 0, remaining = 2 }, { slot = 12, kind = "SmallExplosion", centre = [12, 11], frame = 0, remaining = 2 }]
-vents = [{ position = 5, ran = true, figure = 307, mount = [55, 65], offset = [0, 0] }, { position = 2, ran = true, figure = 306, mount = [45, 70], offset = [0, 0] }]
+vents = [{ position = 5, participation = "Ran", figure = 307, mount = [55, 65], offset = [0, 0] }, { position = 2, participation = "Ran", figure = 306, mount = [45, 70], offset = [0, 0] }]
 overlay = [495, 33, 35]
 samus = [500, 10, 11]
 draw_view = [0, 0]
@@ -185,7 +185,7 @@ id = "C-overlay-left-edge"
 source = "constructed"
 entries = ["ShaftActorDraw", "ActorShake", "PictureWindow"]
 actor = { count = 1, shake = 2 }
-overlay_actor = { ran = true, figure = 610, centre = [50, 90], radius = 20 }
+overlay_actor = { participation = "Ran", figure = 610, centre = [50, 90], radius = 20 }
 lifetime_view = [70, 50]
 draw_view = [71, 56]
 after = { actor = { count = 2, shake = 1 }, draw = [[610, -22, 34]] }
@@ -195,7 +195,7 @@ id = "C-overlay-beyond"
 source = "constructed"
 entries = ["ShaftActorDraw", "ActorShake"]
 actor = { count = 1, shake = 2 }
-overlay_actor = { ran = true, figure = 611, centre = [49, 90], radius = 20 }
+overlay_actor = { participation = "Ran", figure = 611, centre = [49, 90], radius = 20 }
 lifetime_view = [70, 50]
 draw_view = [48, 50]
 after = { actor = { count = 2, shake = 2 }, draw = [] }
@@ -206,8 +206,8 @@ source = "constructed"
 entries = ["ShaftActorDraw", "ActorShake", "PictureWindow"]
 observation = "chain-any-0011-DF45, cut 1. Translated art and origin."
 actor = { count = 16, shake = 2 }
-overlay_actor = { ran = true, figure = 612, centre = [60, 80], radius = 20 }
-refresh = true
+overlay_actor = { participation = "Ran", figure = 612, centre = [60, 80], radius = 20 }
+refresh = "Refresh"
 lifetime_view = [50, 50]
 draw_view = [51, 50]
 after = { actor = { count = 17, shake = 2 }, draw = [[612, 10, 30]] }
@@ -218,8 +218,8 @@ source = "constructed"
 entries = ["ShaftActorDraw", "ActorShake"]
 observation = "chain-any-0011-DF45, cut 29. Translated art and distances."
 actor = { count = 44, shake = 2 }
-overlay_actor = { ran = true, figure = 613, centre = [40, 60], radius = 20 }
-refresh = true
+overlay_actor = { participation = "Ran", figure = 613, centre = [40, 60], radius = 20 }
+refresh = "Refresh"
 lifetime_view = [61, 50]
 draw_view = [61, 50]
 after = { actor = { count = 45, shake = 2 }, draw = [] }
@@ -292,7 +292,7 @@ id = "C-overlay-right-edge"
 source = "constructed"
 entries = ["ShaftActorDraw", "ActorShake", "PictureWindow"]
 actor = { count = 1, shake = 2 }
-overlay_actor = { ran = true, figure = 614, centre = [346, 90], radius = 20 }
+overlay_actor = { participation = "Ran", figure = 614, centre = [346, 90], radius = 20 }
 lifetime_view = [70, 50]
 draw_view = [70, 50]
 after = { actor = { count = 2, shake = 1 }, draw = [[614, 275, 40]] }
@@ -302,7 +302,7 @@ id = "C-overlay-right-beyond"
 source = "constructed"
 entries = ["ShaftActorDraw", "ActorShake", "PictureWindow"]
 actor = { count = 1, shake = 2 }
-overlay_actor = { ran = true, figure = 614, centre = [347, 90], radius = 20 }
+overlay_actor = { participation = "Ran", figure = 614, centre = [347, 90], radius = 20 }
 lifetime_view = [70, 50]
 draw_view = [70, 50]
 after = { actor = { count = 2, shake = 2 }, draw = [] }
@@ -312,7 +312,7 @@ id = "C-overlay-top-edge"
 source = "constructed"
 entries = ["ShaftActorDraw", "ActorShake", "PictureWindow"]
 actor = { count = 1, shake = 2 }
-overlay_actor = { ran = true, figure = 614, centre = [120, 42], radius = 20 }
+overlay_actor = { participation = "Ran", figure = 614, centre = [120, 42], radius = 20 }
 lifetime_view = [70, 50]
 draw_view = [70, 50]
 after = { actor = { count = 2, shake = 1 }, draw = [[614, 49, -8]] }
@@ -322,7 +322,7 @@ id = "C-overlay-top-beyond"
 source = "constructed"
 entries = ["ShaftActorDraw", "ActorShake", "PictureWindow"]
 actor = { count = 1, shake = 2 }
-overlay_actor = { ran = true, figure = 614, centre = [120, 41], radius = 20 }
+overlay_actor = { participation = "Ran", figure = 614, centre = [120, 41], radius = 20 }
 lifetime_view = [70, 50]
 draw_view = [70, 50]
 after = { actor = { count = 2, shake = 2 }, draw = [] }
@@ -332,7 +332,7 @@ id = "C-overlay-lower-edge"
 source = "constructed"
 entries = ["ShaftActorDraw", "ActorShake", "PictureWindow"]
 actor = { count = 1, shake = 2 }
-overlay_actor = { ran = true, figure = 614, centre = [120, 298], radius = 20 }
+overlay_actor = { participation = "Ran", figure = 614, centre = [120, 298], radius = 20 }
 lifetime_view = [70, 50]
 draw_view = [70, 50]
 after = { actor = { count = 2, shake = 1 }, draw = [[614, 49, 248]] }
@@ -342,7 +342,7 @@ id = "C-overlay-lower-beyond"
 source = "constructed"
 entries = ["ShaftActorDraw", "ActorShake", "PictureWindow"]
 actor = { count = 1, shake = 2 }
-overlay_actor = { ran = true, figure = 614, centre = [120, 299], radius = 20 }
+overlay_actor = { participation = "Ran", figure = 614, centre = [120, 299], radius = 20 }
 lifetime_view = [70, 50]
 draw_view = [70, 50]
 after = { actor = { count = 2, shake = 2 }, draw = [] }
@@ -367,102 +367,102 @@ after = { draw = [[230, 33, -128], [230, 33, 383]] }
 # (the population's order, boss-ceres-ridley §22) and its draw. An ordered row may contain one or more sprite pieces.
 # dust_visit reports the offer to Appearance, independent of its returned placement.
 # publishes describes the scheduler input. A held cut does not prepare even if it publishes.
-# An empty order with prepare = true starts a fresh empty picture.
+# An empty order with prepare = "Prepare" starts a fresh empty picture.
 
 [[shaft_picture]]
 id = "C-shaft-all-ordinary"
 source = "constructed"
 entries = ["ShaftPictureOrder", "ShaftPictureOpportunity"]
-input = { route = "Play", work = true, overlay_turn = true, timer = "time", effects = [[4, "near"], [12, "far"]], overlay = "wall", dust = "puff", body = "moving", vents = [[7, "upper"], [2, "lower"]], held = "held" }
-after = { dust_visit = true, prepare = true, order = ["time", "far", "near", "wall", "puff", "moving", "lower", "upper"] }
+input = { route = "Play", work = "Continued", overlay_turn = "Visited", timer = "time", effects = [[4, "near"], [12, "far"]], overlay = "wall", dust = "puff", body = "moving", vents = [[7, "upper"], [2, "lower"]], held = "held" }
+after = { dust_visit = "Visited", prepare = "Prepare", order = ["time", "far", "near", "wall", "puff", "moving", "lower", "upper"] }
 
 [[shaft_picture]]
 id = "C-shaft-locked"
 source = "constructed"
 entries = ["ShaftPictureOrder"]
-input = { route = "Play", work = true, overlay_turn = true, locked = true, timer = "time", body = "moving", standing = "still", vents = [[3, "steam"]] }
-after = { dust_visit = true, prepare = true, order = ["time", "still", "steam"] }
+input = { route = "Play", work = "Continued", overlay_turn = "Visited", elevator_at_start = "Locked", timer = "time", body = "moving", standing = "still", vents = [[3, "steam"]] }
+after = { dust_visit = "Visited", prepare = "Prepare", order = ["time", "still", "steam"] }
 
 [[shaft_picture]]
 id = "C-shaft-passage"
 source = "constructed"
 entries = ["ShaftPictureOrder", "ShaftPictureOpportunity"]
-input = { route = "Passage", work = true, overlay_turn = true, timer = "time", effects = [[1, "burst"]], overlay = "wall", dust = "puff", body = "ordinary", vents = [[0, "steam"]], held = "held" }
-after = { dust_visit = false, prepare = true, order = ["burst", "wall", "ordinary", "steam", "held"] }
+input = { route = "Passage", work = "Continued", overlay_turn = "Visited", timer = "time", effects = [[1, "burst"]], overlay = "wall", dust = "puff", body = "ordinary", vents = [[0, "steam"]], held = "held" }
+after = { dust_visit = "Skipped", prepare = "Prepare", order = ["burst", "wall", "ordinary", "steam", "held"] }
 
 [[shaft_picture]]
 id = "C-shaft-passage-flicker"
 source = "constructed"
 entries = ["ShaftPictureOrder"]
-input = { route = "Passage", work = true, overlay_turn = true, vents = [[3, "steam"]], held = "held" }
-after = { dust_visit = false, prepare = true, order = ["steam", "held"] }
+input = { route = "Passage", work = "Continued", overlay_turn = "Visited", vents = [[3, "steam"]], held = "held" }
+after = { dust_visit = "Skipped", prepare = "Prepare", order = ["steam", "held"] }
 
 [[shaft_picture]]
 id = "C-shaft-no-work"
 source = "constructed"
 entries = ["ShaftPictureOrder", "ShaftPictureOpportunity"]
-input = { route = "Play", work = false, overlay_turn = true, overlay = "wall", dust = "puff" }
-after = { dust_visit = false, prepare = false, order = [] }
+input = { route = "Play", work = "Held", overlay_turn = "Visited", overlay = "wall", dust = "puff" }
+after = { dust_visit = "Skipped", prepare = "Hold", order = [] }
 
 [[shaft_picture]]
 id = "C-shaft-no-overlay-turn"
 source = "constructed"
 entries = ["ShaftPictureOpportunity"]
-input = { route = "Passage", work = true, overlay_turn = false, held = "held" }
-after = { dust_visit = false, prepare = false, order = [] }
+input = { route = "Passage", work = "Continued", overlay_turn = "Skipped", held = "held" }
+after = { dust_visit = "Skipped", prepare = "Hold", order = [] }
 
 [[shaft_picture]]
 id = "C-shaft-empty"
 source = "constructed"
 entries = ["ShaftPictureOrder", "ShaftPictureOpportunity"]
-input = { route = "Play", work = true, overlay_turn = true }
-after = { dust_visit = true, prepare = true, order = [] }
+input = { route = "Play", work = "Continued", overlay_turn = "Visited" }
+after = { dust_visit = "Visited", prepare = "Prepare", order = [] }
 
 [[shaft_picture]]
 id = "R-shaft-prepare"
 source = "chain-any-0010-DF8D:239"
 entries = ["ShaftPictureOpportunity"]
-input = { route = "Passage", work = true, overlay_turn = true, publishes = false }
-after = { dust_visit = false, prepare = true }
+input = { route = "Passage", work = "Continued", overlay_turn = "Visited", publishes = "Held" }
+after = { dust_visit = "Skipped", prepare = "Prepare" }
 
 [[shaft_picture]]
 id = "R-shaft-publish"
 source = "chain-any-0010-DF8D:240"
 entries = ["ShaftPictureOpportunity"]
-input = { route = "Passage", work = false, overlay_turn = false, publishes = true }
-after = { dust_visit = false, prepare = false, order = [] }
+input = { route = "Passage", work = "Held", overlay_turn = "Skipped", publishes = "Publishes" }
+after = { dust_visit = "Skipped", prepare = "Hold", order = [] }
 
 [[shaft_picture]]
 id = "R-shaft-locked"
 source = "chain-any-0011-DF45:166"
 entries = ["ShaftPictureOrder"]
-input = { route = "Play", work = true, overlay_turn = true, locked = true, timer = "time", standing = "still", vents = [[4, "steam"]], publishes = true }
-after = { dust_visit = true, prepare = true, order = ["time", "still", "steam"] }
+input = { route = "Play", work = "Continued", overlay_turn = "Visited", elevator_at_start = "Locked", timer = "time", standing = "still", vents = [[4, "steam"]], publishes = "Publishes" }
+after = { dust_visit = "Visited", prepare = "Prepare", order = ["time", "still", "steam"] }
 
 [[shaft_picture]]
 id = "R-shaft-passage-order"
 source = "chain-any-0010-DF8D:278"
 entries = ["ShaftPictureOrder"]
-input = { route = "Passage", work = true, overlay_turn = true, effects = [[17, "first"], [16, "second"], [15, "third"]], overlay = "wall", body = "held-look", vents = [[10, "steam"]], held = "held-look", publishes = true }
-after = { dust_visit = false, prepare = true, order = ["first", "second", "third", "wall", "held-look", "steam", "held-look"] }
+input = { route = "Passage", work = "Continued", overlay_turn = "Visited", effects = [[17, "first"], [16, "second"], [15, "third"]], overlay = "wall", body = "held-look", vents = [[10, "steam"]], held = "held-look", publishes = "Publishes" }
+after = { dust_visit = "Skipped", prepare = "Prepare", order = ["first", "second", "third", "wall", "held-look", "steam", "held-look"] }
 
 [[shaft_picture]]
 id = "C-shaft-dust-horizontal"
 source = "constructed"
 entries = ["ShaftPictureOrder"]
-input = { route = "Play", work = true, overlay_turn = true, timer = "time", dust = "horizontal-only", body = "moving" }
-after = { dust_visit = true, prepare = true, order = ["time", "horizontal-only", "moving"] }
+input = { route = "Play", work = "Continued", overlay_turn = "Visited", timer = "time", dust = "horizontal-only", body = "moving" }
+after = { dust_visit = "Visited", prepare = "Prepare", order = ["time", "horizontal-only", "moving"] }
 
 [[shaft_picture]]
 id = "R-shaft-reach"
 source = "chain-any-0011-DF45:164"
 entries = ["ShaftPictureOrder"]
-input = { route = "Play", work = true, overlay_turn = true, locked = false, timer = "time", overlay = "wall", standing = "still", publishes = true }
-after = { dust_visit = true, prepare = true, order = ["time", "wall"] }
+input = { route = "Play", work = "Continued", overlay_turn = "Visited", elevator_at_start = "Unlocked", timer = "time", overlay = "wall", standing = "still", publishes = "Publishes" }
+after = { dust_visit = "Visited", prepare = "Prepare", order = ["time", "wall"] }
 
 [[shaft_picture]]
 id = "R-shaft-ordinary"
 source = "chain-any-0011-DF45:17"
 entries = ["ShaftPictureOrder"]
-input = { route = "Play", work = true, overlay_turn = true, timer = "time", effects = [[11, "g"], [12, "f"], [13, "e"], [14, "d"], [15, "c"], [16, "b"], [17, "a"]], overlay = "wall", dust = "dust", body = "moving", vents = [[11, "near"], [12, "far"]], publishes = true }
-after = { dust_visit = true, prepare = true, order = ["time", "a", "b", "c", "d", "e", "f", "g", "wall", "dust", "moving", "near", "far"] }
+input = { route = "Play", work = "Continued", overlay_turn = "Visited", timer = "time", effects = [[11, "g"], [12, "f"], [13, "e"], [14, "d"], [15, "c"], [16, "b"], [17, "a"]], overlay = "wall", dust = "dust", body = "moving", vents = [[11, "near"], [12, "far"]], publishes = "Publishes" }
+after = { dust_visit = "Visited", prepare = "Prepare", order = ["time", "a", "b", "c", "d", "e", "f", "g", "wall", "dust", "moving", "near", "far"] }

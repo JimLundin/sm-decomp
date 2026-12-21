@@ -134,10 +134,26 @@ impl program::Family for DoorFamily {
     type Own = DoorChoice;
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "DoorProgramRows")]
 pub struct DoorProgram {
     entries: EnumMap<DoorVariant, StepIndex>,
     rows: Program<DoorFamily>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename = "DoorProgram")]
+struct DoorProgramRows {
+    entries: EnumMap<DoorVariant, StepIndex>,
+    rows: Program<DoorFamily>,
+}
+
+impl TryFrom<DoorProgramRows> for DoorProgram {
+    type Error = &'static str;
+
+    fn try_from(program: DoorProgramRows) -> Result<Self, Self::Error> {
+        Self::new(program.entries, program.rows).ok_or("invalid door program")
+    }
 }
 
 impl DoorProgram {

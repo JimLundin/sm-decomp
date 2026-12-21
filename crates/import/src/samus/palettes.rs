@@ -42,7 +42,11 @@ pub fn import(rom: Lorom<'_>) -> Result<SamusPalettes, Refused> {
 fn beams(bits: u8) -> Set<Beam> {
     let mut on = Set::default();
     for (place, beam) in BEAM_BITS.into_iter().enumerate() {
-        on[beam] = bits >> place & 1 != 0;
+        if bits >> place & 1 != 0 {
+            on.insert(beam);
+        } else {
+            on.remove(beam);
+        }
     }
     on
 }

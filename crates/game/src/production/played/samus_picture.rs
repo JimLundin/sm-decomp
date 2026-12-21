@@ -32,9 +32,7 @@ impl DrawFrame {
         Self {
             camera,
             parity: inputs.parity,
-            timed_special_colour: inputs.activities
-                [player::appearance::Activity::SpecialColourTime]
-                .into(),
+            timed_special_colour: TimedSpecialColour::during(&inputs.activities),
         }
     }
 }

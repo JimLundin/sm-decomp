@@ -24,6 +24,12 @@ impl WarningSound {
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Admission {
+    Supported,
+    Unsupported,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Vectors {
@@ -47,7 +53,7 @@ struct Vector {
     rules: Option<RuleOverrides>,
     continues: Option<String>,
     evidence_kind: Option<EvidenceKind>,
-    unsupported: Option<bool>,
+    unsupported: Option<Admission>,
 }
 
 #[derive(Deserialize)]
@@ -325,7 +331,7 @@ fn integration_admission_metadata_is_not_model_coverage() -> TestResult {
             vector.evidence_kind,
             Some(EvidenceKind::IntegrationAdmission)
         );
-        assert_eq!(vector.unsupported, Some(true));
+        assert_eq!(vector.unsupported, Some(Admission::Unsupported));
         assert_eq!(vector.entries, Vec::<String>::new());
         assert!(vector.after.is_none());
         assert!(vector.sound.is_none());

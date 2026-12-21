@@ -13,6 +13,7 @@ mod contact_box_offsets;
 pub use contact_box_offsets::ContactBoxOffsets;
 pub mod file_select;
 pub mod item_controls;
+pub mod motion;
 pub mod options;
 pub mod program;
 pub mod quake;
@@ -21,26 +22,6 @@ pub mod save_files;
 pub mod suit;
 pub mod supplies;
 pub mod weapons;
-
-#[macro_export]
-macro_rules! stored_choice {
-    ($choice:ident, false => $off:ident, true => $on:ident) => {
-        impl From<bool> for $choice {
-            fn from(value: bool) -> Self {
-                if value { Self::$on } else { Self::$off }
-            }
-        }
-
-        impl From<$choice> for bool {
-            fn from(choice: $choice) -> Self {
-                match choice {
-                    $choice::$off => false,
-                    $choice::$on => true,
-                }
-            }
-        }
-    };
-}
 
 pub type Fixed = Wrapping<u32>;
 
@@ -389,6 +370,26 @@ impl Span {
             length: SpanLength::ONE,
         }
     }
+
+    pub fn geometric_cells(self) -> impl Iterator<Item = GridCell> {
+        core::iter::successors(Some(self.first), move |at| {
+            Some(match self.way {
+                SpanWay::Down => GridCell {
+                    y: at.y.wrapping_add(1) & LAST_CELL,
+                    ..*at
+                },
+                SpanWay::Left => GridCell {
+                    x: at.x.wrapping_sub(1) & LAST_CELL,
+                    ..*at
+                },
+                SpanWay::Right => GridCell {
+                    x: at.x.wrapping_add(1) & LAST_CELL,
+                    ..*at
+                },
+            })
+        })
+        .take(usize::from(self.length.get()))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -404,13 +405,45 @@ pub struct Touch {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ReachedTouch {
+    pub touch: Touch,
+    pub room_cell: Cell,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum InsidePoint {
+    Top,
+    Centre,
+    Bottom,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct InsideTouch {
+    pub cell: Cell,
+    pub room_cell: Cell,
+    pub point: InsidePoint,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Quarter {
+    Open,
+    Solid,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Block {
     Air,
     Solid,
     Answered,
     Slope(Slope),
-    Stepped([[bool; 2]; 2]),
+    Stepped([[Quarter; 2]; 2]),
     StandsFor(Option<GridCell>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SpanCell {
+    pub cell: Cell,
+    pub block: Block,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
@@ -441,36 +474,135 @@ pub struct Hitbox {
     pub radius: Radius,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TouchPassage {
+    Blocked,
+    Open,
+}
+
 pub trait World {
     type Reason;
-    fn span(&self, span: Span) -> impl FnMut() -> Result<Block, Self::Reason>;
-    fn lets_through(&self, cell: Cell, way: Way) -> Result<bool, Self::Reason>;
+    fn span(&self, span: Span) -> impl FnMut() -> Result<SpanCell, Self::Reason>;
+
+    fn inside_sample(&self, cell: GridCell) -> Result<SpanCell, Self::Reason> {
+        (self.span(Span::one(cell)))()
+    }
+
+    fn lets_through(&self, cell: Cell, way: Way) -> Result<TouchPassage, Self::Reason>;
     fn solid_enemies(&self) -> &[Hitbox];
 }
 
-pub type Set<K> = EnumMap<K, bool>;
-
-#[must_use]
-pub fn set_of<K: Enum, const N: usize>(members: [K; N]) -> Set<K> {
-    members.into_iter().map(|member| (member, true)).collect()
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+pub enum RoomPreparation {
+    Ready,
+    Preparing,
 }
 
-pub trait Members {
-    fn intersects(&self, other: &Self) -> bool;
-    fn count(&self) -> Wrapping<u16>;
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+pub enum RoomLock {
+    Open,
+    Locked,
 }
 
-impl<K: Enum> Members for Set<K> {
-    fn intersects(&self, other: &Self) -> bool {
-        self.values().zip(other.values()).any(|(&a, &b)| a && b)
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+pub enum PadHold {
+    Released,
+    Holding,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Membership {
+    #[default]
+    Absent,
+    Present,
+}
+
+#[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Set<K: Enum>(EnumMap<K, Membership>);
+
+impl<K: Enum> Default for Set<K> {
+    fn default() -> Self {
+        Self(EnumMap::default())
+    }
+}
+
+impl<K: Enum> Clone for Set<K> {
+    fn clone(&self) -> Self {
+        Self(EnumMap::from_fn(|member| self.0[member]))
+    }
+}
+
+impl<K: Enum> Copy for Set<K> where K::Array<Membership>: Copy {}
+
+fn membership<K>(member: K, includes: &mut impl FnMut(K) -> bool) -> Membership {
+    if includes(member) {
+        Membership::Present
+    } else {
+        Membership::Absent
+    }
+}
+
+impl<K: Enum> Set<K> {
+    pub fn from_fn(mut includes: impl FnMut(K) -> bool) -> Self {
+        Self(EnumMap::from_fn(|member| membership(member, &mut includes)))
     }
 
-    fn count(&self) -> Wrapping<u16> {
-        self.values()
-            .filter(|&&is_in| is_in)
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.0.values().all(|&member| member == Membership::Absent)
+    }
+
+    #[must_use]
+    pub fn contains(&self, member: K) -> bool {
+        self.0[member] == Membership::Present
+    }
+
+    pub fn insert(&mut self, member: K) {
+        self.0[member] = Membership::Present;
+    }
+
+    pub fn remove(&mut self, member: K) {
+        self.0[member] = Membership::Absent;
+    }
+
+    #[must_use]
+    pub fn intersects(&self, other: &Self) -> bool {
+        self.0
+            .values()
+            .zip(other.0.values())
+            .any(|(&a, &b)| a == Membership::Present && b == Membership::Present)
+    }
+
+    #[must_use]
+    pub fn count(&self) -> Wrapping<u16> {
+        self.0
+            .values()
+            .filter(|&&member| member == Membership::Present)
             .map(|_| Wrapping(1))
             .sum()
     }
+
+    pub fn members(&self) -> impl Iterator<Item = K> + '_ {
+        self.0
+            .iter()
+            .filter(|(_, member)| **member == Membership::Present)
+            .map(|(key, _)| key)
+    }
+}
+
+impl<K: Enum> FromIterator<K> for Set<K> {
+    fn from_iter<T: IntoIterator<Item = K>>(members: T) -> Self {
+        let mut set = Self(EnumMap::default());
+        for member in members {
+            set.insert(member);
+        }
+        set
+    }
+}
+
+#[must_use]
+pub fn set_of<K: Enum, const N: usize>(members: [K; N]) -> Set<K> {
+    members.into_iter().collect()
 }
 
 #[must_use]
@@ -663,26 +795,6 @@ pub enum Flip {
     Across,
     Down,
     Both,
-}
-
-impl Flip {
-    #[must_use]
-    pub const fn from_axes(axes: Pair<bool>) -> Self {
-        match (axes.x, axes.y) {
-            (false, false) => Self::None,
-            (true, false) => Self::Across,
-            (false, true) => Self::Down,
-            (true, true) => Self::Both,
-        }
-    }
-
-    #[must_use]
-    pub const fn axes(self) -> Pair<bool> {
-        Pair {
-            x: matches!(self, Self::Across | Self::Both),
-            y: matches!(self, Self::Down | Self::Both),
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]

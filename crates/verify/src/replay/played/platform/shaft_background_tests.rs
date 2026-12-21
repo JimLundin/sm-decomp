@@ -1,5 +1,8 @@
 use super::*;
 use crate::lock::Lock;
+use crate::replay::sprites::TILE_WORDS;
+use data::assets::art::Cell;
+use game::state::video::Video;
 use rooms::doors::Door;
 use std::path::Path;
 use types::DoorwayId;
@@ -27,6 +30,7 @@ fn shaft_background_carries_across_native_fetch_cuts() {
         arrival: None,
         slide_frames: 0,
         contents: rooms::doors::ContentsProgress::BeforeSet,
+        pending_draws: 0,
         pending_music: Vec::new(),
     });
     let witnesses = rows.witnesses().unwrap();
@@ -59,7 +63,7 @@ fn shaft_background_carries_across_native_fetch_cuts() {
                 )
                 .unwrap();
         }
-        compare_shaft_background(trace, (background, &video), &current, cut).unwrap();
+        exact_background_layout(trace, (background, &video), &current, cut);
         if before != background
             && background == game::production::played::ShaftBackground::EffectsTransferred
         {
@@ -91,4 +95,146 @@ fn shaft_background_carries_across_native_fetch_cuts() {
             assert!(words.iter().skip(split).all(|&word| word == 0x0338));
         }
     }
+}
+
+fn exact_background_layout(
+    trace: &super::super::witnesses::shaft::Background,
+    (state, video): (ShaftBackground, &Video),
+    record: &FrameRecord,
+    cut: u64,
+) {
+    if cut >= trace.effects_from && !trace.interrupted_shadow.contains(&cut) {
+        let shadow = source::BG_TILEMAP_BUFFER.read(&record.wram).unwrap();
+        let words = shadow
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .copied()
+            .map(u16::from_le_bytes);
+        let value = state.shadow_word().unwrap();
+        assert!(
+            words.into_iter().all(|word| word == value),
+            "shaft staging at {cut}"
+        );
+    }
+    if cut >= trace.effects_from {
+        let span = 0x5880..0x6000;
+        let matches = video.memory.vram.get(span.clone()) == record.vram.get(span);
+        assert!(matches, "shaft effect encoding at {cut}");
+    }
+    if cut >= trace.tiles_from {
+        let span = 0x4800..0x5000;
+        let matches = video.memory.vram.get(span.clone()) == record.vram.get(span);
+        assert!(matches, "shaft backdrop layout at {cut}");
+    }
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn shaft_backdrop_reads_the_published_upper_picture() -> Result<(), Outcome> {
+    use crate::replay::played::{Stop, rows::Playback, seed_controller, tests::RoomFixture};
+
+    let fixture = RoomFixture::load()?;
+    let (mut run, mut rows, seed) = fixture.start("chain-any-0010-DF8D", 0)?;
+    let controller = seed_controller(&seed)?;
+    let cut = 228;
+    assert_eq!(
+        run.through(&mut rows, Playback::new(seed, controller, 1..=cut))?,
+        (cut, Stop::End)
+    );
+    let state = run.view()?.state.room_tiles;
+    let mut room = run.view()?.video.clone();
+    assert!(room.standard_objects().is_none());
+    let mut sample = rows.record(cut)?;
+    let witnesses = rows.witnesses()?;
+    let trace = &witnesses.shaft()?.background;
+    let display = crate::ppu::registers(&sample.ppu);
+    let backdrop = TiledLayer::at(&display, BACK_LAYER, display.scroll[BACK_LAYER])?;
+    let foreground = TiledLayer::at(&display, FRONT_LAYER, display.scroll[FRONT_LAYER])?;
+    let palette = (&sample.vram[..], &sample.cgram[..]);
+    let point = (1..=31)
+        .flat_map(|y| (0..SCREEN_COLUMNS).map(move |x| [x, y]))
+        .find(|&point| {
+            visible_backdrop(
+                backdrop.pixel(point, palette).unwrap(),
+                foreground.pixel(point, palette).unwrap(),
+            )
+            .is_some()
+        })
+        .unwrap();
+    let sampled = backdrop.square(point).0;
+    let cell = Cell::from_tilemap_word(sample.vram[sampled]);
+    let pattern = backdrop.tile_address(cell.tile);
+    compare_shaft_background(trace, (state, &room), &sample, cut)?;
+
+    room.video.committed.tilemaps[BACK_LAYER].0 = 0;
+    room.video.committed.tile_bases[0].0 ^= 0x10;
+    room.video.memory.vram[0x5fff] ^= u16::MAX;
+    room.video.memory.vram[0x4bff] ^= u16::MAX;
+    sample.wram[usize::try_from(source::BG_TILEMAP_BUFFER.offset).unwrap()] ^= u8::MAX;
+    compare_shaft_background(trace, (state, &room), &sample, cut)?;
+
+    room.video.memory.vram[pattern..pattern.strict_add(TILE_WORDS)].fill(0);
+    assert_eq!(
+        compare_shaft_background(trace, (state, &room), &sample, cut),
+        Err(Outcome::Difference {
+            cut,
+            field: "shaft-entry.hud-backdrop".into()
+        }),
+    );
+    assert_eq!(
+        compare_shaft_background(
+            trace,
+            (ShaftBackground::EffectsTransferred, &room),
+            &sample,
+            cut
+        ),
+        Err(Outcome::Difference {
+            cut,
+            field: "shaft-entry.background-readiness".into()
+        }),
+    );
+    Ok(())
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn carried_shaft_backdrop_reads_the_published_map_and_bank() -> Result<(), Outcome> {
+    use crate::replay::played::{Stop, rows::Playback, seed_controller, tests::RoomFixture};
+
+    let fixture = RoomFixture::load()?;
+    let (mut run, mut rows, seed) = fixture.start("any-ceres-arrival", 0)?;
+    let controller = seed_controller(&seed)?;
+    let cut = 4706;
+    assert_eq!(
+        run.through(&mut rows, Playback::new(seed, controller, 1..=cut))?,
+        (cut, Stop::End)
+    );
+    assert_eq!(rows.place(cut)?, ("chain-any-0010-DF8D".to_owned(), 228));
+    let room = run.view()?.video;
+    assert!(room.standard_objects().is_some());
+    let sample = rows.record(cut)?;
+    let mut wrong_map = room.clone();
+    wrong_map.video.committed.tilemaps[BACK_LAYER].0 = 0;
+    let mut wrong_bank = room.clone();
+    wrong_bank.video.committed.tile_bases[0].0 ^= 0x10;
+    for wrong in [&wrong_map, &wrong_bank] {
+        assert_eq!(
+            compare_shaft_hud_backdrop(wrong, &sample, 228),
+            Err(Outcome::Difference {
+                cut: 228,
+                field: "shaft-entry.hud-backdrop".into()
+            })
+        );
+    }
+    let mut equivalent = room.clone();
+    let backdrop = TiledLayer::from_screen(&room.video.committed, BACK_LAYER)?;
+    equivalent
+        .video
+        .memory
+        .vram
+        .copy_within(backdrop.map(), 0x6800);
+    equivalent.video.committed.tilemaps[BACK_LAYER].0 = 0x69;
+    compare_shaft_hud_backdrop(&equivalent, &sample, 228)?;
+    Ok(())
 }

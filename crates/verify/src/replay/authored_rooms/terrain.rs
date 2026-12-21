@@ -8,8 +8,8 @@ use player::movement::{Choices, Phase, Samus};
 use player::pose::{Action, Body, LandedFrom, Pose, Turn};
 use serde::Deserialize;
 use types::{
-    Block, Facing, Fixed, GridCell, Pair, Position, Radius, Side, Slope, SlopeFaces, SlopeFactor,
-    Span, World, ZERO,
+    Block, Facing, Fixed, Flip, GridCell, Pair, Position, Quarter, Radius, Side, Slope, SlopeFaces,
+    SlopeFactor, Span, World, ZERO,
 };
 
 use tilemap::{SlopeShape, SlopeShapes};
@@ -18,27 +18,17 @@ use types::room_cell::{RoomMarkFlag, ShapeNumber};
 use super::movement::{Pad, PoseChange, advance, fixed_value};
 
 #[derive(Clone, Copy, Default, Deserialize)]
-#[serde(from = "bool")]
 enum LoadExpectation {
     #[default]
     Admitted,
     Refused,
 }
 
-impl From<bool> for LoadExpectation {
-    fn from(refused: bool) -> Self {
-        if refused {
-            Self::Refused
-        } else {
-            Self::Admitted
-        }
-    }
-}
-
 #[derive(Deserialize)]
 pub(crate) struct Terrain {
     size: [u16; 2],
-    version: String,
+    #[serde(rename = "version")]
+    _version: TerrainVersion,
     #[serde(rename = "terrain")]
     shapes: Vec<Shape>,
     cells: Vec<Placement>,
@@ -52,7 +42,12 @@ pub(crate) struct Terrain {
     #[serde(default)]
     stage: Vec<Stage>,
     #[serde(default)]
-    refused: LoadExpectation,
+    load: LoadExpectation,
+}
+
+#[derive(Deserialize)]
+enum TerrainVersion {
+    HallOpen,
 }
 
 #[derive(Deserialize)]
@@ -66,7 +61,7 @@ struct Shape {
 #[serde(untagged)]
 enum ShapeForm {
     Surface { depths: [u8; 16], factor: u16 },
-    Square { square: [bool; 4] },
+    Square { square: [Quarter; 4] },
 }
 
 #[derive(Deserialize)]
@@ -93,7 +88,7 @@ enum Orientation {
 enum Geometry {
     Floor { floor: [u16; 16], factor: u16 },
     Ceiling { ceiling: [u16; 16], factor: u16 },
-    Stepped { stepped: [bool; 4] },
+    Stepped { stepped: [Quarter; 4] },
 }
 
 impl Geometry {
@@ -117,16 +112,9 @@ fn slope(faces: SlopeFaces, depth: [u16; 16], factor: u16) -> Block {
 }
 
 #[derive(Clone, Copy, Deserialize)]
-#[serde(from = "bool")]
 enum MovementCheck {
     Compare,
     Skip,
-}
-
-impl From<bool> for MovementCheck {
-    fn from(compared: bool) -> Self {
-        if compared { Self::Compare } else { Self::Skip }
-    }
 }
 
 #[derive(Deserialize)]
@@ -150,7 +138,7 @@ enum StageAction {
 #[derive(Deserialize)]
 struct Replacement {
     at: [u16; 2],
-    stepped: [bool; 4],
+    stepped: [Quarter; 4],
 }
 
 #[derive(Deserialize)]
@@ -297,7 +285,9 @@ fn assert_movement(samus: &Samus, after: &After) {
 }
 
 fn block_at(world: &MovementWorld, [x, y]: [u16; 2]) -> Block {
-    world.room().span(Span::one(GridCell::new(x, y).unwrap()))().unwrap()
+    world.room().span(Span::one(GridCell::new(x, y).unwrap()))()
+        .unwrap()
+        .block
 }
 
 fn load(
@@ -307,8 +297,9 @@ fn load(
     let [width, height] = case.size;
     let mut rooms = assets.rooms.clone();
     let mut room = super::authored_room(&rooms, width, height);
-    assert_eq!(case.version, "HallOpen");
-    let blank = LevelShape::Square(Square::default());
+    let blank = LevelShape::Square(Square {
+        quarters: [Quarter::Open; 4],
+    });
     let slots = case
         .shapes
         .iter()
@@ -325,7 +316,7 @@ fn load(
                 tops: depths,
                 factor,
             }),
-            ShapeForm::Square { square } => LevelShape::Square(Square { solid: square }),
+            ShapeForm::Square { square } => LevelShape::Square(Square { quarters: square }),
         };
     }
 
@@ -335,12 +326,14 @@ fn load(
             .checked_mul(stride)
             .and_then(|row| row.checked_add(usize::from(x)))
             .unwrap();
-        room.default.level[index].kind = BlockKind::Slope(LevelSlope {
-            shape,
-            bit5: types::room_cell::RoomMarkFlag::Clear,
-            x_flip: matches!(flip, Orientation::Across | Orientation::Both).into(),
-            y_flip: matches!(flip, Orientation::Down | Orientation::Both).into(),
-        });
+        let axes = match flip {
+            Orientation::Plain => Flip::None,
+            Orientation::Across => Flip::Across,
+            Orientation::Down => Flip::Down,
+            Orientation::Both => Flip::Both,
+        };
+        room.default.level[index].kind =
+            BlockKind::Slope(LevelSlope::packed(shape, axes, RoomMarkFlag::Clear));
     };
     for placement in &case.cells {
         place(placement.at, placement.shape, placement.flip);
@@ -374,7 +367,7 @@ fn replace_terrain(world: &MovementWorld, replace: &Replacement) -> MovementWorl
 pub(crate) fn run(case: &Terrain) {
     let assets = super::assets();
     let loaded = load(case, &assets);
-    if matches!(case.refused, LoadExpectation::Refused) {
+    if matches!(case.load, LoadExpectation::Refused) {
         assert!(matches!(
             loaded,
             Err(game::production::played::Fault::Load(LoadFault::Content(
@@ -442,33 +435,15 @@ struct RestoreStage {
 }
 
 #[derive(Clone, Copy, Deserialize)]
-#[serde(from = "bool")]
 enum SaveCheck {
     Saved,
     Omitted,
 }
 
-impl From<bool> for SaveCheck {
-    fn from(saved: bool) -> Self {
-        if saved { Self::Saved } else { Self::Omitted }
-    }
-}
-
 #[derive(Clone, Copy, Deserialize)]
-#[serde(from = "bool")]
 enum RestoreCheck {
     Requested,
     Omitted,
-}
-
-impl From<bool> for RestoreCheck {
-    fn from(restore: bool) -> Self {
-        if restore {
-            Self::Requested
-        } else {
-            Self::Omitted
-        }
-    }
 }
 
 impl TerrainReplay {

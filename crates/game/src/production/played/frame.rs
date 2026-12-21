@@ -43,14 +43,10 @@ impl State {
         )
     }
 
-    pub(super) fn drawn(
-        self,
-        timing: Timing,
-        supplied: Option<shared_random::RandomSequence>,
-    ) -> shared_random::RandomSequence {
+    pub(super) fn drawn(self, timing: Timing) -> shared_random::RandomSequence {
         RoomSequences {
             carried: self.random,
-            supplied,
+            supplied: None,
         }
         .opening(timing.work_begun)
     }
@@ -74,7 +70,7 @@ impl State {
 }
 
 #[must_use]
-pub(super) const fn parity(count: u16) -> types::Parity {
+pub(in crate::production) const fn parity(count: u16) -> types::Parity {
     if count & 1 == 0 {
         types::Parity::Even
     } else {
@@ -150,13 +146,23 @@ pub(super) struct OrdinaryCandidate {
 }
 
 pub(super) struct OrdinaryReceivers<'a, 'input> {
-    pub state: &'a PlayedState,
+    pub state: &'a mut PlayedState,
     pub turn: Frame<'input>,
     pub clock: State,
     pub progress: &'a Progress,
-    pub room: &'a camera::Room,
     pub content: &'a Content,
     pub rules: &'a Rules,
+}
+
+const fn camera_subject(
+    current: &player::movement::Samus,
+    motion: camera::Motion,
+) -> camera::Samus {
+    camera::Samus {
+        position: current.position,
+        facing: current.pose.facing,
+        motion,
+    }
 }
 
 impl play::OrdinaryRoom for OrdinaryReceivers<'_, '_> {
@@ -181,17 +187,57 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_, '_> {
         );
     }
 
+    fn player_report<'a>(&self, candidate: &'a OrdinaryCandidate) -> &'a player::PlayerReport {
+        &candidate.player.report
+    }
+
+    fn block_opportunity(&self) -> tilemap::Run {
+        self.turn.passing.admitted.blocks
+    }
+
+    fn previous_camera(&self) -> camera::Camera {
+        self.state.camera
+    }
+
+    fn blocks(
+        &mut self,
+        _: &mut OrdinaryCandidate,
+        frame: tilemap::Frame<'_>,
+    ) -> Result<tilemap::Screens, Fault> {
+        let room = &mut self.state.passage.room;
+        room.blocks
+            .step_scroll(&tilemap::Rules::default(), &room.content, frame)
+            .cloned()
+            .map_err(Fault::Blocks)
+    }
+
     fn completed_camera_subject(&self, candidate: &OrdinaryCandidate) -> Option<camera::Samus> {
-        candidate.player.camera
+        let completed = &candidate.player.report;
+        let outcome = completed.outcome.as_ref()?;
+        let motion = camera::Motion::Runs(outcome.completed_motion(&completed.samus));
+        Some(camera_subject(&completed.samus, motion))
     }
 
     fn held_camera_subject(&self, candidate: &OrdinaryCandidate) -> camera::Samus {
-        super::super::camera_semantic::subject(&candidate.movement, None)
+        camera_subject(&candidate.movement, camera::Motion::Held)
     }
 
-    fn camera(&mut self, subject: camera::Samus) -> Result<camera::Camera, Fault> {
-        let frame =
-            super::super::camera_semantic::frame(subject, self.room, self.turn.inputs.camera_frame);
+    fn camera(
+        &mut self,
+        samus: camera::Samus,
+        screens: &tilemap::Screens,
+    ) -> Result<camera::Camera, Fault> {
+        let inputs = self.turn.inputs.camera_frame;
+        let frame = camera::Frame {
+            samus,
+            room: &self.state.passage.room.camera,
+            screens: &screens.kinds,
+            lead: camera::LeadChanges {
+                room_build: camera::RoomBuild::Unchanged,
+                boss_sets: inputs.lead_set,
+            },
+            time: inputs.time,
+        };
         super::camera::follow(self.state.camera, &self.rules.camera, &frame)
     }
 
@@ -333,7 +379,7 @@ impl PlayedState {
             drawing: visit.drawing_sound(&self.samus),
             appearance: Some(play::PassageSoundAppearance {
                 held: &self.samus,
-                shoot_held: inputs.held.any(types::button::SHOOT).into(),
+                shoot_held: player::appearance::ButtonHold::of(inputs.held, types::button::SHOOT),
                 charge: inputs.charge,
                 content: &content.appearance,
             }),

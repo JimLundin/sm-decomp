@@ -6,6 +6,7 @@ use data::{assets::world, room::RoomKey};
 use game::production::{played, room_loading};
 use game::{exact::save_files::Format, production::save_files};
 use import::rom::RomAddress;
+use rooms::doors::ItemVisibility;
 
 pub(crate) struct Battery {
     format: Format,
@@ -63,8 +64,11 @@ pub(crate) fn room_picture(
     room: &played::passage::Room,
     stage: actors::population::stage::Stage,
 ) -> Result<(), Outcome> {
-    use game::state::video::Scroll;
+    use game::state::video::{CgramWord, Scroll};
     use render::level_lines::{BackgroundPicture, FrontAlignment, ShaftAnchor};
+    video.video.memory.cgram = <[u16; render::PALETTE_SLOTS]>::try_from(seed.cgram.as_ref())
+        .map_err(|_| data_failure(Some(seed.index), "seed room displayed colours"))?
+        .map(CgramWord);
 
     let words = |[x, y]: [u16; 2], name| {
         [x, y].map(|offset| word(&seed.wram, source::WramWord { name, offset }))
@@ -146,7 +150,7 @@ pub(crate) fn room(
     let seed = &record.wram;
     let unsupported = word(seed, source::CINEMATIC_ACTIVE)? != 0
         || word(seed, source::ELEVATOR_STATUS)? != 0
-        || crate::replay::hud::time_stopped(seed)?;
+        || crate::replay::camera::time(seed)? == ::camera::CameraTime::Stopped;
     if unsupported {
         return Err(Outcome::Unsupported {
             cut: None,
@@ -161,13 +165,8 @@ pub(crate) fn room(
         None => movement::borrowed(seed, seed, content)?.world,
     };
     let room = imported_room(seed, world)?;
-    let geometry = game::production::world::MovementWorld::new(
-        geometry.cells().clone(),
-        game::content::loader::room_content(room),
-        geometry.enemies().to_vec(),
-    )
-    .map_err(|_| data_failure(None, "played room geometry"))?;
-    let inputs = ordinary::HeldTurn::seed(seed, items, geometry)?;
+    let (cells, enemies) = geometry.into_geometry();
+    let inputs = ordinary::HeldTurn::seed(seed, items)?;
     let area = types::Area::try_from(room.place.area)
         .map_err(|_| data_failure(None, "played room area"))?;
     let map = (game::content::loader::room_map(room), area);
@@ -188,12 +187,12 @@ pub(crate) fn room(
         tileset,
         entry: crate::replay::shaft_entry::seeded(record)?,
         blocks: tilemap::State {
-            cells: inputs.geometry.cells().clone(),
+            cells,
             places: tilemap::Places::default(),
             screens: screens(seed)?,
         },
-        content: inputs.geometry.content().clone(),
-        enemies: inputs.geometry.enemies().to_vec(),
+        content: game::content::loader::room_content(room),
+        enemies,
         camera: ordinary::camera_room(seed)?,
         music: played::passage::NO_MUSIC_NAMED,
     };
@@ -326,7 +325,11 @@ pub(crate) fn return_fetch(
     }
     let door = rooms::doors::Door {
         doorway: types::DoorwayId(RIDLEY_TO_ESCAPE_58.0),
-        items_dark: ((read(0x07b3)? | read(0x07b1)?) & 1 != 0).into(),
+        items_dark: if (read(0x07b3)? | read(0x07b1)?) & 1 == 0 {
+            ItemVisibility::Visible
+        } else {
+            ItemVisibility::Dark
+        },
     };
     let arrival = room_loading::arrival(world, RIDLEY_TO_ESCAPE_58).map_err(|_| bad())?;
     let passage = Passage {
@@ -335,6 +338,7 @@ pub(crate) fn return_fetch(
         arrival: Some(arrival),
         slide_frames,
         contents: rooms::doors::ContentsProgress::BeforeSet,
+        pending_draws: 0,
         pending_music: Vec::new(),
     };
     Ok(Some(ReturnFetch {

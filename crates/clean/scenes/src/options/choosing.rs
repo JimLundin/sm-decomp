@@ -18,10 +18,10 @@ pub fn choose(
         return state.stage;
     };
     let cursor = cursor::moved(cursor, actions, sounds);
-    if actions[MenuAction::Back] {
+    if actions.contains(MenuAction::Back) {
         return OptionsStage::Returning(cursor);
     }
-    if !actions[MenuAction::Choose] {
+    if !actions.contains(MenuAction::Choose) {
         return OptionsStage::Choosing(cursor);
     }
     sounds.push(EffectOffer::usual(CueId::MenuSelected));

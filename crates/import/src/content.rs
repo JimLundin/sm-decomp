@@ -31,7 +31,6 @@ pub struct Places {
     pub projectile: projectile::Places,
     pub samus_poses: samus::rom_tables::records::Poses,
     pub samus_clips: samus::clips::Clips,
-    pub samus_graphics: data::dma::Graphics,
     pub samus_sources: std::sync::Arc<[data::dma::GraphicsRef]>,
     pub samus_standing_sources: data::dma::StandingStripSources,
     pub samus_tile_pointers: Vec<u16>,
@@ -73,6 +72,7 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
             demo: playback::import(rom)?,
         },
         samus_body: samus_art.body,
+        samus_poses: samus::pose_content(&samus.poses)?,
         standing_samus: samus_art.standing,
         ceres: Ceres {
             graphics: std::sync::Arc::new(RoomGraphics {
@@ -80,8 +80,6 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
                 beam: start::beam_tiles(rom)?,
                 shaft: shaft::import(rom)?,
                 shaft_effects: countdown::shaft_effects(rom)?,
-                shaft_raster: countdown::shaft_raster(rom)?,
-                ridley_main_screen: countdown::ridley_main_screen(rom)?,
             }),
             wall_jump_dust: samus::dust::import(rom)?,
             shaft_burst: room_effects::shaft_burst(rom)?,
@@ -102,6 +100,9 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
             ridley_ribs: ridley_ribs::import(rom)?,
         },
     };
+    content
+        .validate()
+        .map_err(|why| Refused::new(&format!("content {why:?}"), Why::Layout))?;
     Ok((
         content,
         Places {
@@ -109,7 +110,6 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
             projectile,
             samus_poses: samus.poses,
             samus_clips: samus_art.clips,
-            samus_graphics: samus.graphics,
             samus_sources: samus
                 .tiles
                 .definitions()
@@ -130,6 +130,70 @@ mod tests {
     use actors::door::DoorVariant;
     use actors::vent::puff::VentFacing;
     use types::program::Step;
+
+    #[test]
+    #[ignore = "player ROM"]
+    fn pinned_rom_content_round_trips_through_the_runtime_codec() {
+        use data::assets::Content;
+
+        let image = Rom::new(std::fs::read(test_rom_path()).unwrap()).unwrap();
+        let (imported, _) = content(&image).unwrap();
+        imported.validate().unwrap();
+        let encoded = canonical::try_to_bytes(&imported).unwrap();
+        let decoded = canonical::from_bytes::<Content>(&encoded).unwrap();
+        decoded.validate().unwrap();
+        assert!(
+            decoded == imported,
+            "decoded runtime content differs from direct import"
+        );
+        assert!(
+            canonical::try_to_bytes(&decoded).unwrap() == encoded,
+            "the runtime content has a different canonical encoding after reading"
+        );
+        assert_eq!(
+            canonical::from_bytes::<Content>(&encoded[..encoded.len() - 1]).err(),
+            Some(canonical::DecodeError::UnexpectedEnd),
+        );
+
+        let mut damaged = decoded;
+        damaged.rooms.actors.species.swap(0, 1);
+        assert_eq!(
+            damaged.validate(),
+            Err(data::assets::InvalidContent::Species(
+                data::assets::actors::MORPH_BALL_EYE
+            )),
+        );
+        damaged.rooms.actors.species.swap(0, 1);
+        let strip = *damaged.standing_samus.uploads.keys().next().unwrap();
+        damaged.standing_samus.uploads.remove(&strip);
+        let damaged = canonical::try_to_bytes(&damaged).unwrap();
+        assert_eq!(
+            canonical::from_bytes::<Content>(&damaged)
+                .unwrap()
+                .validate(),
+            Err(data::assets::InvalidContent::StandingStrip(strip)),
+        );
+    }
+
+    #[test]
+    #[ignore = "player ROM"]
+    fn pinned_rom_samus_art_round_trips_through_the_runtime_codec() {
+        use crate::samus;
+        use data::assets::samus::body::{Body, Standing};
+
+        let image = Rom::new(std::fs::read(test_rom_path()).unwrap()).unwrap();
+        let lorom = image.lorom();
+        let tables = samus::read_tables(lorom).unwrap();
+        let paces = samus::rom_tables::animation::paces(lorom).unwrap();
+        let samus::ImportedArt { body, standing, .. } =
+            samus::art_from_tables(&tables, &paces).unwrap();
+        let encoded = canonical::try_to_bytes(&(&body, &standing)).unwrap();
+        let decoded: (Body, Standing) = canonical::from_bytes(&encoded).unwrap();
+        assert!(
+            decoded == (body, standing),
+            "decoded Samus art differs from direct import"
+        );
+    }
 
     #[test]
     #[ignore = "player ROM"]

@@ -6,10 +6,9 @@
 # A before with omitted fields means MosaicPage, blanked, block 1, beat/fade/age/hold 0, zero
 # pose and no pictures. Omitted content means the sample scene below. The names in pictures
 # belong to that sample scene. output checks caption events, install (the E2 graphics references), palette_replace (the
-# R4 effect reference and starting-palette policy), restore_full_energy and begin_landing_site_load
-# (independent outputs published on the same cut), matrix (four signed values in 256ths) and
+# R4 effect reference and starting-palette policy), handoff, matrix (four signed values in 256ths) and
 # scroll (two signed whole pixels). A per-vector last_field overrides the sample scene marker.
-# subtitle defaults to false. rules.hold_frames defaults to 64 and belongs to PlanetHolds.
+# subtitles defaults to "EnglishOnly". rules.hold_frames defaults to 64 and belongs to PlanetHolds.
 # All content here is invented. Recorded vectors compare RAM observations, with source cuts
 # listed in the replay evidence. Where the recorded drawing needs original content,
 # the same rule is checked independently by the recorded scene replay.
@@ -29,7 +28,7 @@ source = "constructed"
 entries = ["GunshipAppears"]
 before = { stage = "Pending", level = 4 }
 after = { stage = "Revealing", view = "MosaicPage", level = 0, block = 9, beat = 1, fade = 1, pose = [0, 256, 0, 0], pictures = {} }
-output = { install = { flat_map = "Grid", flat_tiles = "FlatTiles", ship_map = "Scout", ship_tiles = "ShipTiles", sprite_graphics = "NightSky" }, palette_replace = { effect = "AmberPulse", retain_colours = true }, matrix = [256, 0, 0, 256], scroll = [0, 0] }
+output = { install = { flat_map = "Grid", flat_tiles = "FlatTiles", ship_map = "Scout", ship_tiles = "ShipTiles", sprite_graphics = "NightSky" }, palette_replace = { effect = "AmberPulse", starting_palette = "ColoursOnScreen" }, matrix = [256, 0, 0, 256], scroll = [0, 0] }
 
 [[vector]]
 id = "R-fade-waits"
@@ -94,7 +93,7 @@ output = { events = ["CaptionBrightens"] }
 id = "C-subtitle"
 source = "constructed"
 entries = ["PlanetIsNamed"]
-subtitle = true
+subtitles = "WithJapanese"
 before = { stage = "Caption", age = 6, pictures = { English = [100, 168, 0] } }
 after = { stage = "Caption", age = 7, pictures = { English = [100, 168, 0], Japanese = [102, 181, 0] } }
 output = { events = [] }
@@ -103,7 +102,7 @@ output = { events = [] }
 id = "C-english"
 source = "constructed"
 entries = ["PlanetIsNamed"]
-subtitle = false
+subtitles = "EnglishOnly"
 before = { stage = "Caption", age = 6, pictures = { English = [100, 168, 0] } }
 after = { stage = "Caption", age = 7, pictures = { English = [100, 168, 0] } }
 output = { events = [] }
@@ -112,7 +111,7 @@ output = { events = [] }
 id = "C-caption-holds"
 source = "constructed"
 entries = ["PlanetIsNamed"]
-subtitle = true
+subtitles = "WithJapanese"
 before = { stage = "Caption", view = "ShipAndSprites", level = 15, age = 7, pictures = { English = [100, 168, 0], Japanese = [102, 181, 0] } }
 after = { stage = "Caption", view = "ShipAndSprites", level = 15, age = 8, pictures = { English = [100, 168, 0], Japanese = [102, 181, 0] } }
 output = { events = [] }
@@ -121,7 +120,7 @@ output = { events = [] }
 id = "C-caption-dims"
 source = "constructed"
 entries = ["PlanetIsNamed"]
-subtitle = true
+subtitles = "WithJapanese"
 before = { stage = "Caption", age = 10, pictures = { English = [100, 168, 0], Japanese = [102, 181, 0] } }
 after = { stage = "Caption", age = 11, pictures = { English = [100, 168, 0] } }
 output = { events = ["CaptionDims"] }
@@ -270,7 +269,7 @@ source = "recorded"
 entries = ["LandingSiteLoadBegins"]
 before = { stage = "Leaving", view = "SpritesOnly", level = 15, pose = [224, 8208, -106.75, -42.625] }
 after = { stage = "Complete", view = "SpritesOnly", level = 0, pose = [0, 0, 0, 0], pictures = {} }
-output = { restore_full_energy = true, begin_landing_site_load = true, matrix = [0, 0, 0, 0], scroll = [0, 0] }
+output = { handoff = "LoadingLandingSite", matrix = [0, 0, 0, 0], scroll = [0, 0] }
 
 [[vector]]
 id = "C-handoff"
@@ -278,7 +277,7 @@ source = "constructed"
 entries = ["LandingSiteLoadBegins"]
 before = { stage = "Leaving", view = "SpritesOnly", level = 15, pose = [128, 481, 5.25, 6.5], pictures = { UpperRight = [219, 30.875, 32] } }
 after = { stage = "Complete", view = "SpritesOnly", level = 0, pose = [0, 0, 0, 0], pictures = {} }
-output = { restore_full_energy = true, begin_landing_site_load = true, matrix = [0, 0, 0, 0], scroll = [0, 0] }
+output = { handoff = "LoadingLandingSite", matrix = [0, 0, 0, 0], scroll = [0, 0] }
 
 [[vector]]
 id = "C-complete"
@@ -286,4 +285,4 @@ source = "constructed"
 entries = ["LandingSiteLoadBegins"]
 before = { stage = "Complete", view = "SpritesOnly" }
 after = { stage = "Complete", view = "SpritesOnly", level = 0, pose = [0, 0, 0, 0], pictures = {} }
-output = { restore_full_energy = false, begin_landing_site_load = false }
+output = { handoff = "InFlight" }

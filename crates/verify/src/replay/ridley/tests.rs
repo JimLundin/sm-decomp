@@ -1,4 +1,4 @@
-use super::{Shows, actual, expected, presentation, seed, tail_segments};
+use super::{RoarActivity, Shows, actual, expected, presentation, seed, tail_segments};
 use crate::replay::compare::Observation;
 use actors::bosses::ridley::baby::BabyFigure;
 use actors::bosses::ridley::flyby::FlybyZoom;
@@ -79,7 +79,9 @@ fn his_take_off_decodes_from_his_slot_and_his_hovers_word() {
         }) if cursor.hold.get() == 299
     ));
     let fields = expected(&wram, &content).unwrap();
-    assert!(fields.contains(&Observation::quantity("ridley.takeoff.figure", 2)));
+    assert!(
+        fields.contains(&Observation::encoded("ridley.takeoff.figure", &Some(2_usize)).unwrap())
+    );
     assert!(fields.contains(&Observation::quantity("ridley.takeoff.runs", 2)));
     assert_eq!(flying.fraction, Pair { x: 0x40, y: 0 });
     assert_eq!(flying.speed.y, Wrapping(-352));
@@ -135,7 +137,9 @@ fn ridley_and_the_baby_decode_from_his_slot_and_its_words() {
     assert_eq!(tail, vec![None; 7]);
     let fields = expected(&wram, &content).unwrap();
     assert_eq!(fields.len(), 29);
-    assert!(fields.contains(&Observation::quantity("ridley.baby.routine", 22)));
+    assert!(fields.contains(
+        &Observation::encoded("ridley.baby.routine", &Some(BabyFigure::Glow(2))).unwrap()
+    ));
     assert!(fields.contains(&Observation::quantity("ridley.baby.runs", 3)));
     write(&mut wram, 0x201E, 24);
     assert!(seed(&wram, &content).is_err());
@@ -146,21 +150,25 @@ fn ridley_and_the_baby_decode_from_his_slot_and_its_words() {
 
     check_fading_tail(&mut wram, slot, &content);
 
+    check_roar_and_removal(&mut wram, slot, &content);
+}
+
+fn check_roar_and_removal(wram: &mut [u8], slot: usize, content: &RidleyContent) {
     for (at, value) in [
-        (slot + 0x0E, 0),
-        (slot + 0x16, 0xE9E9),
-        (slot + 0x1A, 0xE6A2),
-        (slot + 0x1C, 90),
-        (slot + 0x30, 0xA478),
-        (slot + 0x3A, 200),
+        (slot.strict_add(0x0E), 0),
+        (slot.strict_add(0x16), 0xE9E9),
+        (slot.strict_add(0x1A), 0xE6A2),
+        (slot.strict_add(0x1C), 90),
+        (slot.strict_add(0x30), 0xA478),
+        (slot.strict_add(0x3A), 200),
         (0x7804, 1),
         (0x781E, 0x59),
     ] {
-        write(&mut wram, at, value);
+        write(wram, at, value);
     }
-    let ridley = seed(&wram, &content).unwrap().unwrap();
-    let seen = presentation(&wram, 2, ridley.phase, &content).unwrap();
-    assert_eq!(ridley.look(&content), Some(RidleyLook::Wide));
+    let ridley = seed(wram, content).unwrap().unwrap();
+    let seen = presentation(wram, 2, ridley.phase, content).unwrap();
+    assert_eq!(ridley.look(content), Some(RidleyLook::Wide));
     assert!(matches!(ridley.phase, RidleyPhase::Roaring { wait } if wait.runs() == 200));
     assert!(matches!(
         ridley.picture,
@@ -169,24 +177,32 @@ fn ridley_and_the_baby_decode_from_his_slot_and_its_words() {
             progress: PictureProgress::Timed(cursor),
         }) if cursor.hold.get() == 90
     ));
-    assert_eq!(seen.flags, Shows::of(&ridley, &content));
+    assert_eq!(seen.flags, Shows::of(&ridley, content));
     assert_eq!(seen.picture.unwrap().runs, Some(7));
-    write(&mut wram, slot + 0x1C, 97);
-    assert!(seed(&wram, &content).is_err());
+    write(wram, slot.strict_add(0x1C), 97);
+    assert!(seed(wram, content).is_err());
 
-    write(&mut wram, slot + 0x1C, 90);
-    write(&mut wram, slot + 0x16, 0xE983);
-    write(&mut wram, 0x781E, 0);
-    let fields = expected(&wram, &content).unwrap();
-    assert!(fields.contains(&Observation::quantity("ridley.look", 1)));
-    assert!(fields.contains(&Observation::quantity("ridley.roaring", 0)));
-    let fields = actual(Some(&ridley), &content);
-    assert!(fields.contains(&Observation::quantity("ridley.look", 3)));
-    assert!(fields.contains(&Observation::quantity("ridley.roaring", 1)));
+    write(wram, slot.strict_add(0x1C), 90);
+    write(wram, slot.strict_add(0x16), 0xE983);
+    write(wram, 0x781E, 0);
+    let fields = expected(wram, content).unwrap();
+    assert!(
+        fields.contains(&Observation::encoded("ridley.look", &Some(RidleyLook::Rest)).unwrap())
+    );
+    assert!(
+        fields.contains(&Observation::encoded("ridley.roaring", &RoarActivity::Quiet).unwrap())
+    );
+    let fields = actual(Some(&ridley), content).unwrap();
+    assert!(
+        fields.contains(&Observation::encoded("ridley.look", &Some(RidleyLook::Wide)).unwrap())
+    );
+    assert!(
+        fields.contains(&Observation::encoded("ridley.roaring", &RoarActivity::Roaring).unwrap())
+    );
 
-    write(&mut wram, slot + 0x1A, 0xE6AC);
-    write(&mut wram, slot + 0x1C, u16::MAX);
-    let ridley = seed(&wram, &content).unwrap().unwrap();
+    write(wram, slot.strict_add(0x1A), 0xE6AC);
+    write(wram, slot.strict_add(0x1C), u16::MAX);
+    let ridley = seed(wram, content).unwrap().unwrap();
     assert_eq!(
         ridley.picture,
         Some(RidleyPicture {
@@ -194,12 +210,12 @@ fn ridley_and_the_baby_decode_from_his_slot_and_its_words() {
             progress: PictureProgress::Settled,
         })
     );
-    let fields = expected(&wram, &content).unwrap();
-    assert!(fields.contains(&Observation::quantity("ridley.figure", 5)));
+    let fields = expected(wram, content).unwrap();
+    assert!(fields.contains(&Observation::encoded("ridley.figure", &Some(5_usize)).unwrap()));
     assert!(fields.contains(&Observation::quantity("ridley.figure.runs", 0)));
 
-    write(&mut wram, slot, 0);
-    assert_eq!(seed(&wram, &content).unwrap(), None);
+    write(wram, slot, 0);
+    assert_eq!(seed(wram, content).unwrap(), None);
 }
 
 fn check_fading_tail(wram: &mut [u8], slot: usize, content: &RidleyContent) {

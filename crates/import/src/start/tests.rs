@@ -1,6 +1,7 @@
 use crate::rom::{Lorom, Rom};
 use data::assets::start::StartKey;
-use data::room::{Area, DoorKey, RoomKey};
+use data::assets::world::{doorways::FALLING_TILE_TO_ELEVATOR, rooms::CERES_ELEVATOR_ROOM};
+use data::room::Area;
 use types::NamedStart;
 
 fn rom() -> Option<Rom> {
@@ -85,12 +86,12 @@ fn each_area_but_debug_lists_its_start_places_up_to_the_next_list() {
             number: 0x12
         }
     );
-    assert_eq!(landing.room, RoomKey::from_room_pointer(0x9012));
-    assert_eq!(landing.doorway, Some(DoorKey::from_door_pointer(0x8812)));
+    assert_eq!(landing.room, None);
+    assert_eq!(landing.doorway, None);
     assert_eq!(landing.view, (0x1200, 0));
     assert_eq!(landing.her, (0x1200 + 0x80 + 0x10, 0x48));
     let station = starts.named(NamedStart::StationStart).unwrap();
-    assert_eq!(station.room, RoomKey::from_room_pointer(0x9600));
+    assert_eq!(station.room, None);
     assert_eq!(station.view, (0, 0x0600));
     let second = starts
         .place(StartKey {
@@ -126,13 +127,13 @@ fn the_named_starts_are_the_landing_site_and_ceres_elevator_shaft() {
     };
     let starts = super::starts(cartridge.lorom()).unwrap();
     let station = starts.named(NamedStart::StationStart).unwrap();
-    assert_eq!(station.room, RoomKey::from_room_pointer(0xdf45));
-    assert_eq!(station.doorway, Some(DoorKey::from_door_pointer(0xab58)));
+    assert_eq!(station.room, Some(CERES_ELEVATOR_ROOM));
+    assert_eq!(station.doorway, Some(FALLING_TILE_TO_ELEVATOR));
     assert_eq!(station.view, (0, 0));
     assert_eq!(station.her, (128, 72));
     let landing = starts.named(NamedStart::LandingSite).unwrap();
-    assert_eq!(landing.room, RoomKey::from_room_pointer(0x91f8));
-    assert_eq!(landing.doorway, Some(DoorKey::from_door_pointer(0x88fe)));
+    assert_eq!(landing.room, None);
+    assert_eq!(landing.doorway, None);
     assert_eq!(landing.view, (0x0400, 0));
     assert_eq!(landing.her, (0x0480, 0x0080));
 }

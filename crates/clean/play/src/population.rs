@@ -8,20 +8,11 @@ pub enum PopulationOpportunity {
     AfterExport,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, types::serde::Deserialize)]
+#[serde(crate = "types::serde")]
 pub enum ContactGeometry {
     Available,
     Withheld,
-}
-
-impl From<bool> for ContactGeometry {
-    fn from(available: bool) -> Self {
-        if available {
-            Self::Available
-        } else {
-            Self::Withheld
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

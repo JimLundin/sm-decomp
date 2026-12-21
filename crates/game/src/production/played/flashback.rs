@@ -9,18 +9,18 @@ pub use scenes::flashback::{
 use types::{Pair, Px};
 
 #[must_use]
-pub fn draw(state: &EncounterState, art: &Scene, camera: Pair<Px>) -> SpriteDraw {
+pub fn draw(state: &EncounterState, content: &Scene, camera: Pair<Px>) -> SpriteDraw {
     let mut draw = SpriteDraw::default();
-    for picture in scenes::flashback::pictures(state, &art.programs) {
+    for picture in scenes::flashback::pictures(state, &content.scene) {
         let clip = match picture.art {
-            Art::MotherBrain => art.brain.as_slice(),
-            Art::Ring(_) => art.ring.as_slice(),
+            Art::MotherBrain => content.art.brain.as_slice(),
+            Art::Ring(_) => content.art.ring.as_slice(),
             Art::FlashbackBurst { size, .. } => match size {
-                BurstSize::Small => art.small_burst.as_slice(),
-                BurstSize::Large => art.large_burst.as_slice(),
+                BurstSize::Small => content.art.small_burst.as_slice(),
+                BurstSize::Large => content.art.large_burst.as_slice(),
             },
         };
-        let Some(map) = clip.get(usize::from(picture.image.0).wrapping_sub(1)) else {
+        let Some(map) = data::assets::flashback::picture(clip, picture.image) else {
             continue;
         };
         let next = draw.pieces.len();
@@ -64,7 +64,7 @@ pub struct Publication {
 
 pub(in crate::production) fn advance(
     state: &mut EncounterState,
-    art: &Scene,
+    content: &Scene,
     rules: Rules,
     cut: Cut<'_>,
 ) -> Publication {
@@ -73,12 +73,12 @@ pub(in crate::production) fn advance(
             scenes::flashback::admit_start(state, y);
             None
         }
-        Phase::Turn(cut) => Some(scenes::flashback::beat(state, rules, cut, &art.programs)),
+        Phase::Turn(cut) => Some(scenes::flashback::beat(state, rules, cut, &content.scene)),
         Phase::Held => None,
     };
     Publication {
         effects,
-        draw: cut.drawing.map(|camera| draw(state, art, camera)),
+        draw: cut.drawing.map(|camera| draw(state, content, camera)),
         background_y: cut.drawing.map(|_| state.background_y),
     }
 }

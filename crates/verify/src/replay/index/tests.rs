@@ -218,7 +218,7 @@ fn a_misspelled_flag_name_fails_the_reader_that_checks_it() {
         (
             "blackout/pending-room-publication",
             &blackout::NAMES[..],
-            blackout::MEMORY,
+            blackout::PLATFORM_TILES,
         ),
         (
             "ridley/alternate-offscreen-retreat",
@@ -237,7 +237,7 @@ fn a_misspelled_flag_name_fails_the_reader_that_checks_it() {
             .find(|case| case.id.0 == id)
             .unwrap()
             .clone();
-        assert_eq!(case.declares(known, flag), Ok(true));
+        assert!(case.checked_expectations(known).unwrap().declares(flag));
         let expectations = &mut case.expectations;
         for name in expectations
             .fields
@@ -248,11 +248,11 @@ fn a_misspelled_flag_name_fails_the_reader_that_checks_it() {
             *name = format!("{name}s");
         }
         assert_eq!(
-            case.declares(known, flag),
-            Err(Outcome::DataFailure {
+            case.checked_expectations(known).unwrap_err(),
+            Outcome::DataFailure {
                 cut: None,
                 source: format!("declared field {flag}s is unknown to its reader"),
-            })
+            }
         );
     }
 }

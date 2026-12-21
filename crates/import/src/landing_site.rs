@@ -1,4 +1,4 @@
-use crate::reader::{Depth, Reader, Refused};
+use crate::reader::{Depth, Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use data::assets::landing_site::{BACKGROUND_TILES, Fills, Graphics, OBJECT_TILES};
 
@@ -10,13 +10,14 @@ pub fn import(rom: Lorom<'_>) -> Result<Graphics, Refused> {
     let sprites =
         read.record("Landing Site sprite graphics")
             .sheet(SPRITES, Depth::Four, OBJECT_TILES)?;
+    let tile = |number| types::Picture::new(number).ok_or_else(|| read.refused(Why::Layout));
     Ok(Graphics {
         background,
         sprites,
         fills: Fills {
-            top_band: 0x00f,
-            first_blank: 0x06f,
-            second_blank: 0x000,
+            top_band: tile(0x00f)?,
+            first_blank: tile(0x06f)?,
+            second_blank: tile(0x000)?,
         },
     })
 }

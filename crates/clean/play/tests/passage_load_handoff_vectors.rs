@@ -1,20 +1,21 @@
 #![cfg(test)]
 
+mod passage_fixture;
+
 use core::num::Wrapping;
 use std::borrow::Cow;
 
 use play::{LoadedPassageRoom, PassageLoadRefusal, passage_load_handoff};
-use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
 use rooms::doors::{
-    Arrival, ColourGroup, ContentsProgress, Door, Doors, EscapeContext, EscapeRoute, Exports,
-    FrameOfPlay, Inputs, ItemVisibility, Passage, PassageWork, Phase, RoomLoadCompletion,
-    RoomLoadCompletionRefusal, RoomMusic, Rules, Scene,
+    Arrival, ContentsProgress, Door, Doors, EscapeRoute, Exports, ItemVisibility, Passage,
+    PassagePublication, PassageWork, Phase, RoomLoadCompletion, RoomLoadCompletionRefusal, Rules,
+    Scene,
 };
 use serde::Deserialize;
-use sound::{
-    MusicChange, MusicHeard, MusicReply, MusicRequest, MusicSet, MusicTrack, MusicWaiting,
-};
+use sound::{MusicChange, MusicRequest, MusicSet, MusicTrack};
 use types::{DoorwayId, Heading, Pair, fixed};
+
+use crate::passage_fixture::{dark_palettes, quiet_passage_inputs};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -63,7 +64,6 @@ struct LoadHandoffVector {
     _entries: Vec<String>,
     #[serde(rename = "source")]
     _source: String,
-    #[serde(rename = "pending")]
     turn_ready: PassageWork,
     doorway: Option<DoorwayCase>,
     loader_receives: Option<DoorwayCase>,
@@ -72,6 +72,9 @@ struct LoadHandoffVector {
     result: ResultCase,
     placement_music: Option<PlacementMusicCase>,
     contents_after: Option<ContentsAfter>,
+    pending_before: u16,
+    offered_draws: Option<u16>,
+    pending_after: u16,
 }
 
 const REQUESTED: DoorwayId = DoorwayId(5);
@@ -98,6 +101,7 @@ fn earlier_music() -> Vec<MusicRequest> {
 
 struct Loader<'v> {
     completion: Option<CompletionCase>,
+    offered_draws: Option<u16>,
     visits: &'v mut Vec<DoorwayId>,
 }
 
@@ -108,6 +112,7 @@ impl Loader<'_> {
             Some(RoomLoadCompletion {
                 doorway,
                 placement_music: sentinel_music(),
+                pending_draws: self.offered_draws.expect("the completion's pending draws"),
             })
         };
         let completion = match self.completion {
@@ -136,7 +141,7 @@ fn at(x: u16, y: u16) -> types::Position {
     }
 }
 
-fn building(doorway: DoorwayId) -> Doors {
+fn building(doorway: DoorwayId, pending_draws: u16) -> Doors {
     Doors::Passing(Passage {
         phase: Phase::BUILDING,
         door: Door {
@@ -156,36 +161,16 @@ fn building(doorway: DoorwayId) -> Doors {
         slide_frames: 0,
         contents: ContentsProgress::Population,
         pending_music: earlier_music(),
+        pending_draws,
     })
 }
 
-fn door_step(turn_ready: PassageWork) -> Exports {
-    let reply = MusicReply {
-        waiting: MusicWaiting::Ready,
-        set: None,
-        track: MusicHeard::Silence,
-    };
-    let room_music = RoomMusic {
-        set: None,
-        track: None,
-    };
-    let inputs = Inputs {
-        play: FrameOfPlay {
-            reached: &[],
-            door_cells: &[],
-            here_dark: ItemVisibility::Visible,
-        },
+fn door_step(turn_ready: PassageWork, pending_draws: u16) -> Exports {
+    let inputs = quiet_passage_inputs(
         turn_ready,
-        publishes: true.into(),
-        sounds_sent: true.into(),
-        timer_running: false.into(),
-        doorway: None,
-        groups: [ColourGroup::Other; PALETTE_SLOTS],
-        music_reply: &reply,
-        room_music: &room_music,
-        contents: ContentsProgress::Population,
-        escape: EscapeContext::NoEscape,
-    };
+        PassagePublication::Publishes,
+        ContentsProgress::Population,
+    );
     let scene = Scene {
         her: at(0xEC, 0x194),
         seen: Pair {
@@ -193,12 +178,9 @@ fn door_step(turn_ready: PassageWork) -> Exports {
             y: Wrapping(0x194),
         },
         camera: at(0, 0x100),
-        palettes: Palettes {
-            current: Palette([Colour::BLACK; PALETTE_SLOTS]),
-            target: Palette([Colour::BLACK; PALETTE_SLOTS]),
-        },
+        palettes: dark_palettes(),
     };
-    building(REQUESTED).step(scene, &inputs, &Rules::default())
+    building(REQUESTED, pending_draws).step(scene, &inputs, &Rules::default())
 }
 
 fn passage(doors: &Doors) -> &Passage {
@@ -272,8 +254,13 @@ fn a_refusal_folds_into_the_callers_own_variants() {
 fn each_door_export_hands_its_load_to_the_requesting_doorway() {
     for row in vectors() {
         let id = &row.id;
-        let mut exports = door_step(row.turn_ready);
+        let mut exports = door_step(row.turn_ready, row.pending_before);
         let staged = exports.doors().clone();
+        assert_eq!(
+            passage(&staged).pending_draws,
+            row.pending_before,
+            "{id}: staged draws"
+        );
         if let Some(case) = row.doorway {
             assert_eq!(
                 staged.doorway(),
@@ -284,6 +271,7 @@ fn each_door_export_hands_its_load_to_the_requesting_doorway() {
         let mut visits = Vec::new();
         let loader = Loader {
             completion: row.completion,
+            offered_draws: row.offered_draws,
             visits: &mut visits,
         };
         let outcome = passage_load_handoff(exports.room_load(), |doorway| loader.load(doorway));
@@ -298,6 +286,10 @@ fn each_door_export_hands_its_load_to_the_requesting_doorway() {
         assert!(exports.room_load().is_none(), "{id}: no request remains");
 
         let after = passage(exports.doors());
+        assert_eq!(
+            after.pending_draws, row.pending_after,
+            "{id}: pending draws"
+        );
         match row.placement_music {
             Some(PlacementMusicCase::Sentinel) => {
                 assert_eq!(

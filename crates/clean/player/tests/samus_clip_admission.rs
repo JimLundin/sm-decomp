@@ -75,11 +75,13 @@ fn row_count_and_starting_positions_follow_the_figure() {
     assert!(!clip([show()]).admits(BASE, &paces));
     assert!(!clip([AGAIN, AGAIN]).admits(BASE, &paces));
     assert!(!clip([show(), show()]).admits(BASE, &paces));
-    for (shown, admitted) in [(255, true), (256, false)] {
+    let with_shows = |shown| {
         let mut rows = vec![show(); shown];
         rows.push(AGAIN);
-        assert_eq!(clip(rows).admits(BASE, &paces), admitted);
-    }
+        clip(rows)
+    };
+    assert!(with_shows(255).admits(BASE, &paces));
+    assert!(!with_shows(256).admits(BASE, &paces));
 }
 
 #[test]
@@ -256,4 +258,56 @@ fn the_report_uses_one_look_for_the_selected_figure_and_step() {
     assert_eq!(look.figure, BASE);
     assert_eq!(look.step, Step::SECOND);
     assert_eq!(report.body_drawing(position, None).look, look);
+}
+
+#[test]
+fn reading_a_clip_keeps_marks_and_art_at_both_kinds_of_frame() {
+    let art = MountedFrame {
+        picture: None,
+        tiles: Some(player::appearance::FrameTiles {
+            top: player::appearance::TilesId(3),
+            bottom: Some(player::appearance::TilesId(4)),
+        }),
+    };
+    let mut clip = clip([show(), Row::Family(Control::Rest), show(), AGAIN]);
+    clip.marks.contacts.insert(Step::FIRST);
+    clip.marks.rising = Some(Step(2));
+    clip.mount_frame(Step::FIRST, art.clone()).unwrap();
+    clip.mount_frame(Step::SECOND, art).unwrap();
+
+    let saved = toml::to_string(&clip).unwrap();
+    assert_eq!(toml::from_str::<Clip>(&saved).unwrap(), clip);
+}
+
+#[test]
+fn reading_a_clip_rejects_control_art_at_non_control_positions() {
+    #[derive(serde::Serialize)]
+    struct ClipRows {
+        program: Program<AppearanceProgram>,
+        marks: ClipMarks,
+        control_frames: std::collections::BTreeMap<Step, MountedFrame>,
+    }
+
+    let art = MountedFrame {
+        picture: None,
+        tiles: Some(player::appearance::FrameTiles {
+            top: player::appearance::TilesId(3),
+            bottom: None,
+        }),
+    };
+    for step in [Step::FIRST, Step(2), Step(3)] {
+        let saved = toml::to_string(&ClipRows {
+            program: Program(vec![show(), AGAIN, Row::End]),
+            marks: ClipMarks::default(),
+            control_frames: [(step, art.clone())].into(),
+        })
+        .unwrap();
+        let error = toml::from_str::<Clip>(&saved).unwrap_err();
+        assert!(
+            error
+                .message()
+                .contains("mounted control frame must name an appearance control"),
+            "{error}"
+        );
+    }
 }

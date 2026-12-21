@@ -1,10 +1,10 @@
 use super::*;
 use crate::exact::enemy_tiles::{ENEMY_SHEET_BYTES, ENEMY_UPLOAD_BYTES};
 use crate::exact::vram_map::index;
-use crate::state::video::Scroll;
-use data::assets::art::{TILE_SIDE, Tile};
+use crate::state::video::{Scroll, VramStep, VramWord};
+use data::assets::actors::EnemyTileSource;
+use data::assets::art::{TILE_SIDE, Tile, TileRef};
 use data::assets::landing_site::{BACKGROUND_TILES, Fills, OBJECT_TILES};
-use data::dma::BusAddress;
 
 fn restore(room: RoomVideo) -> RoomVideo {
     let bytes = canonical::try_to_bytes(&room).unwrap();
@@ -13,14 +13,14 @@ fn restore(room: RoomVideo) -> RoomVideo {
 }
 
 #[test]
-fn room_video_restore_continues_the_selected_standard_object_read() {
+fn restored_arrival_publishes_the_sprite_sheet_once() {
     let mut graphics = StandardGraphics {
         background: TileSheet(vec![Tile([[1; TILE_SIDE]; TILE_SIDE]); BACKGROUND_TILES]),
         sprites: TileSheet(vec![Tile::default(); OBJECT_TILES]),
         fills: Fills {
-            top_band: 0,
-            first_blank: 0,
-            second_blank: 0,
+            top_band: types::Picture::default(),
+            first_blank: types::Picture::default(),
+            second_blank: types::Picture::default(),
         },
     };
     graphics.sprites.0[0].0[0] = [1, 2, 0, 0, 0, 0, 0, 0];
@@ -32,57 +32,61 @@ fn room_video_restore_continues_the_selected_standard_object_read() {
     let mut invalid = graphics.clone();
     invalid.background.0[1].0[2][3] = 4;
     let before = room.clone();
-    assert!(room.standard_graphics(&invalid, 2).is_none());
+    assert!(room.standard_graphics(&invalid).is_none());
     assert_eq!(room, before);
     invalid = graphics.clone();
     invalid.sprites.0.last_mut().unwrap().0[7][7] = 16;
-    assert!(room.standard_graphics(&invalid, 2).is_none());
+    assert!(room.standard_graphics(&invalid).is_none());
     assert_eq!(room, before);
-    room.standard_graphics(&graphics, 2).unwrap();
+    room.standard_graphics(&graphics).unwrap();
     let mut room = restore(room);
-    let transfer = room.standard_objects().unwrap();
-    assert_eq!(
-        transfer.selected,
-        Some(BusAddress {
-            bank: 0x9a,
-            offset: 0xd202
-        })
-    );
-    assert_eq!(transfer.pending.unwrap().value, 0x40);
-    assert_eq!(room.video.memory.vram[start], 0xbe80);
+    assert_eq!(room.standard_objects(), Some(StandardObjects::Loading));
+    assert_eq!(room.video.memory.vram[start], 0xbeef);
     assert_eq!(room.standard_bg3().unwrap(), vec![0x00ff; 0x800]);
     assert_eq!(room.video.memory.vram[0x4800], 0x4567);
-    room.finish_standard_objects(&graphics.sprites, &[])
-        .unwrap();
+    room.finish_standard_objects(&graphics.sprites).unwrap();
     assert_eq!(&room.video.memory.vram[start..][..2], &[0x4080, 0x8040]);
-    assert_eq!(room.standard_objects().unwrap().committed, 0x2e00);
+    assert_eq!(room.standard_objects(), Some(StandardObjects::Published));
+    let before = room.clone();
+    assert!(room.finish_standard_objects(&graphics.sprites).is_none());
+    assert_eq!(room, before);
 }
 
 #[test]
 fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
+    let mut first = Tile::default();
+    first.0[0] = [1, 2, 3, 0, 1, 2, 3, 0];
+    let mut last = Tile::default();
+    last.0[7] = [4, 8, 12, 0, 4, 8, 12, 0];
+    let common = EnemyTileSource::Common;
+    let doors = EnemyTileSource::Species(data::assets::actors::CERES_DOOR);
+    let sheets = EnemySheets::from([
+        (common, TileSheet(vec![first])),
+        (doors, TileSheet(vec![last])),
+    ]);
     let mut room = RoomVideo::default();
     room.offer_enemy_tiles(
         Some(EnemyStaging::Cleared),
         vec![
             EnemyTilePatch {
-                offset: 0,
-                bytes: vec![0x12, 0x34],
+                first_sheet_tile: TileRef(0),
+                source: common,
             },
             EnemyTilePatch {
-                offset: ENEMY_SHEET_BYTES - 2,
-                bytes: vec![0x56, 0x78],
+                first_sheet_tile: TileRef(319),
+                source: doors,
             },
         ],
     );
     let mut room = restore(room);
     assert!(room.staged_enemy_tiles().is_none());
-    room.prepare_enemy_tiles().unwrap();
+    room.prepare_enemy_tiles(&sheets).unwrap();
     room.queue_enemy_tiles().unwrap();
 
     let mut room = restore(room);
     assert_eq!(room.uploaded_enemy_tiles().unwrap()[0], 0);
     assert_eq!(room.video.batch.vram.len(), 1);
-    assert_eq!(&room.staged_enemy_tiles().unwrap()[..2], &[0x12, 0x34]);
+    assert_eq!(&room.staged_enemy_tiles().unwrap()[..2], &[0xaa, 0x66]);
     for _ in 1..ENEMY_SHEET_BYTES / ENEMY_UPLOAD_BYTES {
         room.queue_enemy_tiles().unwrap();
     }
@@ -97,8 +101,19 @@ fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
         .unwrap();
     assert_eq!(serviced.len(), ENEMY_SHEET_BYTES / ENEMY_UPLOAD_BYTES);
     let sheet = room.uploaded_enemy_tiles().unwrap();
-    assert_eq!(sheet[0], 0x3412);
-    assert_eq!(sheet.last(), Some(&0x7856));
+    for (transfer, cut) in serviced.iter().zip(0u16..) {
+        assert_eq!(transfer.to, VramWord(0x6c00 + cut * 0x400));
+        assert_eq!(transfer.step, VramStep::Row);
+        assert_eq!(transfer.words.len(), ENEMY_UPLOAD_BYTES / 2);
+        let start = usize::from(cut) * ENEMY_UPLOAD_BYTES / 2;
+        assert_eq!(
+            transfer.words,
+            &sheet[start..start + ENEMY_UPLOAD_BYTES / 2]
+        );
+    }
+    assert_eq!(sheet[0], 0x66aa);
+    assert!(sheet[1..sheet.len() - 1].iter().all(|&word| word == 0));
+    assert_eq!(sheet.last(), Some(&0x66aa));
     assert_eq!(room.video.batch.vram, Vec::<VramTransfer>::new());
 }
 
@@ -113,12 +128,14 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
         super::super::RoomDisplay::Encode,
     )
     .unwrap();
+    let mut tile = Tile::default();
+    tile.0[0] = [1, 2, 4, 8, 3, 12, 0, 0];
+    let source = EnemyTileSource::Species(data::assets::actors::CERES_DOOR);
+    let sheets = EnemySheets::from([(source, TileSheet(vec![tile]))]);
     room.room_loaded(vec![DoorEnemyTiles {
-        to: enemy_sheet,
-        words: vec![0x4567],
+        first_sprite_tile: TileRef(192),
+        source,
     }]);
-    room.initialize_effects();
-    room.shaft_raster = ShaftRaster::Installed;
     room.picture = BackgroundPicture {
         alignment: render::level_lines::FrontAlignment(Scroll { x: 1, y: 2 }.pixels()),
         anchor: Some(render::level_lines::ShaftAnchor(
@@ -139,15 +156,13 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
     room.video.memory.vram[shadow.clone()].fill(0);
 
     let mut room = restore(room);
-    assert!(room.shaft_raster_finished());
-    assert!(room.idle_hdma().is_some());
     assert_eq!(room.picture, picture);
     assert_eq!(room.shaft_bg2_shadow().unwrap()[0], 0x00ff);
     assert_eq!(room.video.memory.vram[shadow.start], 0);
     assert_eq!(room.video.memory.oam.low[0].x, 0);
     assert_eq!(room.video.committed.scroll[1], Scroll::default());
 
-    room.install_door_enemy_tiles(super::super::RoomDisplay::Encode)
+    room.install_door_enemy_tiles(&sheets, super::super::RoomDisplay::Encode)
         .unwrap();
     room.publish_room(None, super::super::RoomDisplay::Encode)
         .unwrap();
@@ -159,7 +174,8 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
         PassagePublication::Publishes,
     );
     room.publish_sprites().unwrap();
-    assert_eq!(room.video.memory.vram[enemy_sheet], 0x4567);
+    assert_eq!(room.video.memory.vram[enemy_sheet], 0x4888);
+    assert_eq!(room.video.memory.vram[enemy_sheet + TILE_SIDE], 0x1424);
     assert_eq!(room.video.memory.vram[shadow.start], 0);
     assert_eq!(room.shaft_bg2_shadow().unwrap()[0], 0x00ff);
     assert_eq!(room.video.committed.scroll[1], Scroll { x: 5, y: 6 });

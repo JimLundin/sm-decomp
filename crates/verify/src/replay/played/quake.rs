@@ -4,7 +4,7 @@ use crate::replay::compare::Observation;
 use crate::replay::result::Outcome;
 use crate::source::{self, WramByte, WramWord};
 use effects::quake::{
-    Effects, Offset, QuakeDirection, QuakeKind, QuakeReach, QuakeSize, Shake, State,
+    ActorShake, Effects, Offset, QuakeDirection, QuakeKind, QuakeReach, QuakeSize, Shake, State,
 };
 use game::production::played;
 use oracle_record::FrameRecord;
@@ -91,11 +91,6 @@ fn kind(code: u16) -> Result<QuakeKind, Outcome> {
     })
 }
 
-fn updated(previous: &FrameRecord, current: &FrameRecord) -> Result<bool, Outcome> {
-    let state = word(&previous.wram, source::GAME_STATE)?;
-    Ok(finished(previous) && finished(current) && matches!(state, PLAY_FADING_IN | PLAY))
-}
-
 #[derive(Clone, Copy)]
 pub(crate) enum FrontLayer {
     Quake,
@@ -124,9 +119,10 @@ pub(crate) fn expected(
         phase_observation(word(wram, PHASE)?),
     ]);
     if remaining != 0 {
-        fields.push(kind_observation(Some(kind(word(wram, KIND)?)?)));
+        fields.push(kind_observation(Some(kind(word(wram, KIND)?)?))?);
     }
-    if !updated(previous, current)? {
+    let state = word(&previous.wram, source::GAME_STATE)?;
+    if !(finished(previous) && finished(current) && matches!(state, PLAY_FADING_IN | PLAY)) {
         return Ok(fields);
     }
     if matches!(front_layer, FrontLayer::Quake) {
@@ -138,7 +134,7 @@ pub(crate) fn expected(
     ));
     let before = word(&previous.wram, REMAINING)?;
     if (remaining != 0 || before != 0) && word(wram, KIND)? >= REACHES_ACTORS {
-        fields.push(actors_observation(Some(every_door_asked(wram)?)));
+        fields.push(actors_observation(Some(door_shake(wram)?))?);
     }
     Ok(fields)
 }
@@ -198,28 +194,31 @@ fn past(wram: &[u8], scroll: WramWord, place: WramWord, offset: WramWord) -> Res
     Ok(word(wram, scroll)?.wrapping_sub(placed).cast_signed())
 }
 
-fn every_door_asked(wram: &[u8]) -> Result<bool, Outcome> {
+fn door_shake(wram: &[u8]) -> Result<ActorShake, Outcome> {
     for slot in crate::replay::ceres::doors(wram)? {
         let timer = source::ENEMY_DATA
             .word(source::ENEMY_SHAKE_TIMER, slot.index())
             .and_then(|field| field.read(wram))
             .map_err(|_| crate::replay::data_failure(None, "played quake actors"))?;
         if timer != ASKED {
-            return Ok(false);
+            return Ok(ActorShake::Unasked);
         }
     }
-    Ok(true)
+    Ok(ActorShake::Asked)
 }
 
-pub(crate) fn actual(state: &played::State, update: Option<Effects>) -> Vec<Observation> {
+pub(crate) fn actual(
+    state: &played::State,
+    update: Option<Effects>,
+) -> Result<[Observation; 6], Outcome> {
     let quake = state.quake;
-    Vec::from([
+    Ok([
         remaining_observation(quake.remaining().0),
         phase_observation(quake.phase.0),
-        kind_observation(quake.shake.map(|shake| shake.kind)),
+        kind_observation(quake.shake.map(|shake| shake.kind))?,
         offset_observation("quake.front", update.map(|effects| effects.front)),
         offset_observation("quake.back", update.map(|effects| effects.back)),
-        actors_observation(update.map(|effects| effects.actor_shake.asked())),
+        actors_observation(update.map(|effects| effects.actor_shake))?,
     ])
 }
 
@@ -231,27 +230,8 @@ fn phase_observation(phase: u16) -> Observation {
     Observation::quantity("quake.phase", i64::from(phase))
 }
 
-fn kind_observation(kind: Option<QuakeKind>) -> Observation {
-    let bytes = kind
-        .map(|kind| {
-            let reach = match kind.reach {
-                QuakeReach::Whole => 0,
-                QuakeReach::Back => 1,
-                QuakeReach::Front => 2,
-                QuakeReach::Scenery => 3,
-            };
-            let direction = match kind.direction {
-                QuakeDirection::Diagonal => 0,
-                QuakeDirection::Sideways => 1,
-                QuakeDirection::UpAndDown => 2,
-            };
-            Vec::from([reach, kind.size.pixels(), direction])
-        })
-        .unwrap_or_default();
-    Observation {
-        field: "quake.kind".into(),
-        bytes,
-    }
+fn kind_observation(kind: Option<QuakeKind>) -> Result<Observation, Outcome> {
+    Observation::encoded("quake.kind", &kind)
 }
 
 fn offset_observation(field: &str, offset: Option<Offset>) -> Observation {
@@ -263,11 +243,8 @@ fn offset_observation(field: &str, offset: Option<Offset>) -> Observation {
     }
 }
 
-fn actors_observation(asked: Option<bool>) -> Observation {
-    Observation {
-        field: "quake.actors".into(),
-        bytes: asked.into_iter().map(u8::from).collect(),
-    }
+fn actors_observation(asked: Option<ActorShake>) -> Result<Observation, Outcome> {
+    Observation::encoded("quake.actors", &asked)
 }
 
 #[cfg(test)]

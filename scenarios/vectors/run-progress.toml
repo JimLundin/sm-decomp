@@ -74,11 +74,11 @@
 #     { when = "MorphBallAndMissiles" }, { when = "PowerBombs" } or
 #     { when = "EnteredBy", entrance }. An entrance is the way she came into the room, a whole
 #     number from 0 in a space of its own: it is never one of opened's door ids.
-#   - percentage = true: answers percentage, the item percentage (ItemPercentage).
-#   - emptied = [location ids], opened = [door ids]: answers a list of bools, one per id asked;
+#   - percentage = "Read": answers percentage, the item percentage (ItemPercentage).
+#   - emptied = [location ids], opened = [door ids]: answers "Emptied" or "Stocked", and "Opened" or "Unopened", one per id asked;
 #     nothing is asked about an item or a door placed without an id (spec §1.2).
-#   - map_known = [areas]: answers a list of bools.
-#   - zebetites = true: answers zebetites.
+#   - map_known = [areas]: answers "Known" or "Unknown" for each area.
+#   - zebetites = "Read": answers zebetites.
 # - Recorded vectors (R): from the cached rows, holding only what the record shows of progress and
 #   reports that carry none of the game's content (a boss's kind, the gunship's station, an
 #   event); their before is record N-1's progress and their after record N's. Row ids r01 and
@@ -149,7 +149,7 @@ source = "constructed"
 entries = ["ZebetitesCounted"]
 area = "Tourian"
 before = { zebetites = 2 }
-asks = { zebetites = true }
+asks = { zebetites = "Read" }
 answers = { zebetites = 2 }
 
 [[vector]]
@@ -210,7 +210,7 @@ entries = ["EmptiedLocations"]
 area = "Brinstar"
 before = { emptied = [0, 12] }
 asks = { emptied = [12, 13, 0] }
-answers = { emptied = [true, false, true] }
+answers = { emptied = ["Emptied", "Stocked", "Emptied"] }
 
 [[vector]]
 # spazer taken with plasma on: plasma switches off
@@ -394,7 +394,7 @@ entries = ["DoorsStayOpen"]
 area = "Brinstar"
 before = { opened = [17] }
 asks = { opened = [17, 18, 16] }
-answers = { opened = [true, false, false] }
+answers = { opened = ["Opened", "Unopened", "Unopened"] }
 
 [[vector]]
 # the map station: the map of the frame's area is downloaded
@@ -478,7 +478,7 @@ entries = ["MapsByArea", "MapOnArrival"]
 area = "Tourian"
 before = { maps = { Tourian = "OnArrival", Norfair = "Downloaded" } }
 asks = { map_known = ["Tourian", "Norfair", "Maridia"] }
-answers = { map_known = [true, true, false] }
+answers = { map_known = ["Known", "Known", "Unknown"] }
 
 [[vector]]
 # a second save station in the area
@@ -770,7 +770,7 @@ source = "constructed"
 entries = ["ItemPercentage"]
 area = "Crateria"
 before = {  }
-asks = { percentage = true }
+asks = { percentage = "Read" }
 answers = { percentage = 0 }
 
 [[vector]]
@@ -782,7 +782,7 @@ source = "constructed"
 entries = ["ItemPercentage"]
 area = "Crateria"
 before = { items = ["Bombs", "GrappleBeam", "GravitySuit", "HiJumpBoots", "MorphBall", "ScrewAttack", "SpaceJump", "SpeedBooster", "SpringBall", "VariaSuit", "XRayScope"], beams = ["Charge", "Ice", "Plasma", "Spazer", "Wave"], capacity = { energy = 999, reserve = 250, missiles = 101, super_missiles = 7, power_bombs = 23 } }
-asks = { percentage = true }
+asks = { percentage = "Read" }
 answers = { percentage = 52 }
 
 [[vector]]
@@ -792,7 +792,7 @@ source = "constructed"
 entries = ["ItemPercentage"]
 area = "Crateria"
 before = { items = ["Bombs", "MorphBall"], beams = ["Charge"], capacity = { energy = 299, missiles = 24, super_missiles = 5 } }
-asks = { percentage = true }
+asks = { percentage = "Read" }
 answers = { percentage = 10 }
 
 [[vector]]
@@ -804,7 +804,7 @@ source = "constructed"
 entries = ["ItemPercentage"]
 area = "Tourian"
 before = { beams = ["Charge", "Ice", "Spazer", "Wave"], beams_equipped = ["Charge", "Plasma", "Wave"] }
-asks = { percentage = true }
+asks = { percentage = "Read" }
 answers = { percentage = 4 }
 
 [[vector]]
@@ -900,7 +900,7 @@ entries = ["ItemPercentage"]
 rules = { divisors = { energy = 50, reserve = 200, missiles = 10, super_missiles = 2, power_bombs = 3 } }
 area = "Crateria"
 before = { items = ["Bombs", "MorphBall"], beams = ["Charge"], capacity = { energy = 299, reserve = 400, missiles = 45, super_missiles = 7, power_bombs = 10 } }
-asks = { percentage = true }
+asks = { percentage = "Read" }
 answers = { percentage = 20 }
 
 [[vector]]

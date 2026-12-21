@@ -36,7 +36,9 @@ fn pieces(count: u16, placing: intent::Placing) -> SpriteDraw {
 #[test]
 fn a_picture_reaches_the_table_end_from_its_last_slot_on() {
     let reaches = |count| from(100).reaches_the_table_end(&pieces(count, SMALL));
-    assert_eq!([reaches(27), reaches(28), reaches(29)], [false, true, true]);
+    assert!(!reaches(27));
+    assert!(reaches(28));
+    assert!(reaches(29));
     assert!(from(128).reaches_the_table_end(&pieces(0, SMALL)));
 }
 

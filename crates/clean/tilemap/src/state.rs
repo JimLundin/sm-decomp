@@ -1,17 +1,17 @@
 use types::room_cell::{
     CellKind, Inside, Mark, MarkMeaning, OtherMetAs, ReactingBody, ReactingKind, ReactingMark,
-    ReactsTo,
+    ReactsTo, RoomCell,
 };
 use types::serde::{Deserialize, Serialize};
-use types::{MetAs, Set};
+use types::{Cell, InsidePoint, MetAs, Set};
 
 use crate::cells::RoomCells;
 use crate::content::RoomContent;
 use crate::drawing::Drawing;
 use crate::frame::{Frame, Refused};
-use crate::inputs::{Meeting, Motion, Placement, Point, Request, Run};
-use crate::motion::by_kind;
-use crate::places::{Place, Places, Room, Running, ScrollReaction, Touched};
+use crate::inputs::{Meeting, Motion, Placement, Request, Run};
+use crate::motion::{ROWS_COUNTED, by_kind};
+use crate::places::{Place, PlaceNumber, Places, Room, Running, ScrollReaction, Touched};
 use crate::report::{Answer, Report};
 use crate::rules::{HoldUntilRun, ReactionContact, Rules};
 use crate::screens::{Screens, ScreensAtStart, ScreensSize};
@@ -31,7 +31,7 @@ const SCROLL_AIR: CellKind = CellKind::Reacting(ReactingKind {
 
 impl State {
     pub fn start_screens(&mut self, size: ScreensSize, screens: &ScreensAtStart) {
-        self.screens.lay_at_room_start(size, screens);
+        self.screens = Screens::at_room_start(size, screens, Some(&self.screens));
     }
 
     pub fn start_placements(&mut self, placements: &[Placement]) -> Result<(), Refused> {
@@ -88,17 +88,30 @@ impl State {
         if let Some(refused) = frame.refusal(&self.cells, &self.places) {
             return Err(refused);
         }
+        self.apply_frame(rules, content, frame)
+    }
+
+    fn apply_frame(
+        &mut self,
+        rules: &Rules,
+        content: &RoomContent,
+        frame: Frame<'_>,
+    ) -> Result<Report, Refused> {
         let mut report = Report::default();
         for &request in frame.requests {
             let answer = answer_request(self, (rules, content), request, frame.moving)?;
-            let touch = matches!(
-                request,
+            let reply = match request {
                 Request::Meets {
                     meeting: Meeting::Touch(_),
                     ..
+                } => answer,
+                Request::Meets {
+                    meeting: Meeting::Inside(_) | Meeting::Hit(_),
+                    ..
                 }
-            );
-            report.answers.extend(answer.filter(|_| touch));
+                | Request::OtherPart => None,
+            };
+            report.answers.extend(reply);
         }
         if frame.run == Run::Runs {
             let drawing = Drawing::new(rules.limits, frame.view, frame.others.transfers_before);
@@ -115,6 +128,223 @@ impl State {
         }
         Ok(report)
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScrollRefusal {
+    Refused(Refused),
+    Unsupported(ScrollUnsupported),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScrollUnsupported {
+    Movement,
+    Request(Request),
+    OtherTransfers,
+    ReactionContent,
+    Cell(Cell),
+    Place(PlaceNumber),
+    StandIn(Cell),
+    StandInCycle(Cell),
+    StandInOutside(Cell),
+    DuplicatePlacement(Cell),
+    PendingPlacement,
+}
+
+impl State {
+    pub fn admit_scroll(&self, content: &RoomContent) -> Result<(), ScrollUnsupported> {
+        if let Some(unsupported) = self.unsupported_scroll_state(content) {
+            return Err(unsupported);
+        }
+        admit_scroll_places(&self.places)?;
+        admit_scroll_stand_ins(&self.cells)?;
+        let unsupported = self
+            .cells
+            .cells()
+            .iter()
+            .enumerate()
+            .filter(|(_, cell)| reacting(cell))
+            .find_map(|(count, cell)| {
+                let at = self.cells.cell_at(count)?;
+                self.unsupported_scroll_cell(at, cell)
+            });
+        if let Some(unsupported) = unsupported {
+            return Err(unsupported);
+        }
+        Ok(())
+    }
+
+    pub fn step_scroll(
+        &mut self,
+        rules: &Rules,
+        content: &RoomContent,
+        frame: Frame<'_>,
+    ) -> Result<&Screens, ScrollRefusal> {
+        self.admit_scroll_frame(content, &frame)?;
+        self.apply_frame(rules, content, frame)
+            .map_err(ScrollRefusal::Refused)?;
+        Ok(&self.screens)
+    }
+
+    fn admit_scroll_frame(
+        &self,
+        content: &RoomContent,
+        frame: &Frame<'_>,
+    ) -> Result<(), ScrollRefusal> {
+        if !frame.moving.is_empty() {
+            return Err(ScrollRefusal::Unsupported(ScrollUnsupported::Movement));
+        }
+        if frame.others.transfers_before != 0 || !frame.others.draws.is_empty() {
+            return Err(ScrollRefusal::Unsupported(
+                ScrollUnsupported::OtherTransfers,
+            ));
+        }
+        if let Some(unsupported) = self.unsupported_scroll_state(content) {
+            return Err(ScrollRefusal::Unsupported(unsupported));
+        }
+        for &request in frame.requests {
+            self.admit_scroll_request(request)?;
+        }
+        Ok(())
+    }
+
+    fn admit_scroll_request(&self, request: Request) -> Result<(), ScrollRefusal> {
+        let Request::Meets {
+            cell,
+            meeting: Meeting::Inside(_) | Meeting::Touch(_),
+        } = request
+        else {
+            return Err(ScrollRefusal::Unsupported(ScrollUnsupported::Request(
+                request,
+            )));
+        };
+        let tile = self
+            .cells
+            .get(cell)
+            .ok_or(ScrollRefusal::Refused(Refused::OutsideTheRoom(cell)))?;
+        if reacting(tile)
+            && let Some(unsupported) = self.unsupported_scroll_cell(cell, tile)
+        {
+            return Err(ScrollRefusal::Unsupported(unsupported));
+        }
+        Ok(())
+    }
+
+    fn unsupported_scroll_state(&self, content: &RoomContent) -> Option<ScrollUnsupported> {
+        if content.reactions.is_empty() {
+            self.unsupported_scroll_place()
+        } else {
+            Some(ScrollUnsupported::ReactionContent)
+        }
+    }
+
+    fn unsupported_scroll_cell(&self, at: Cell, cell: &RoomCell) -> Option<ScrollUnsupported> {
+        let mounted = self
+            .places
+            .0
+            .iter()
+            .any(|place| matches!(place, Place::Scroll(scroll) if scroll.cell == at));
+        if is_scroll(cell) && mounted {
+            None
+        } else {
+            Some(ScrollUnsupported::Cell(at))
+        }
+    }
+
+    fn unsupported_scroll_place(&self) -> Option<ScrollUnsupported> {
+        let unsupported = self.places.0.iter().position(|place| match place {
+            Place::Free | Place::HeldUntilRun => false,
+            Place::Scroll(scroll) => {
+                !matches!(self.cells.get(scroll.cell), Some(cell) if is_scroll(cell))
+            }
+            Place::OtherPart | Place::Running(_) => true,
+        })?;
+        PlaceNumber::new(unsupported).map(ScrollUnsupported::Place)
+    }
+}
+
+fn admit_scroll_places(places: &Places) -> Result<(), ScrollUnsupported> {
+    let mut mounted = Vec::new();
+    let mut pending = 0_usize;
+    let mut reserved = 0_usize;
+    for place in &places.0 {
+        if *place == Place::HeldUntilRun {
+            reserved = reserved.saturating_add(1);
+        }
+        let Place::Scroll(scroll) = place else {
+            continue;
+        };
+        if mounted.contains(&scroll.cell) {
+            return Err(ScrollUnsupported::DuplicatePlacement(scroll.cell));
+        }
+        mounted.push(scroll.cell);
+        pending = pending.saturating_add(usize::from(scroll.touched == Touched::Yes));
+    }
+    if pending > reserved || pending == 0 && reserved != 0 {
+        return Err(ScrollUnsupported::PendingPlacement);
+    }
+    Ok(())
+}
+
+fn admit_scroll_stand_ins(cells: &RoomCells) -> Result<(), ScrollUnsupported> {
+    let mut visited = vec![None; cells.cells().len()];
+    for (origin, tile) in cells.cells().iter().enumerate() {
+        if matches!(tile.kind, CellKind::StandIn(_))
+            && let Some(unsupported) = stand_in_refusal(cells, origin, &mut visited)
+        {
+            return Err(unsupported);
+        }
+    }
+    Ok(())
+}
+
+fn stand_in_refusal(
+    cells: &RoomCells,
+    origin: usize,
+    visited: &mut [Option<usize>],
+) -> Option<ScrollUnsupported> {
+    let mut count = origin;
+    loop {
+        let visit = visited.get_mut(count)?;
+        if *visit == Some(origin) {
+            return Some(ScrollUnsupported::StandInCycle(cells.cell_at(count)?));
+        }
+        if visit.is_some() {
+            return None;
+        }
+        *visit = Some(origin);
+        let tile = cells.cells().get(count)?;
+        let CellKind::StandIn(way) = tile.kind else {
+            return None;
+        };
+        let target = match cells.stands_for(count, way, &tile.mark) {
+            Some(target) => target,
+            None if matches!(tile.mark, Mark::Reach(reach) if reach != 0) => {
+                return Some(ScrollUnsupported::StandInOutside(cells.cell_at(count)?));
+            }
+            None => return None,
+        };
+        if target.y >= ROWS_COUNTED {
+            return Some(ScrollUnsupported::StandIn(target));
+        }
+        count = cells.count_of(target)?;
+    }
+}
+
+const fn reacting(cell: &RoomCell) -> bool {
+    matches!(cell.kind, CellKind::Reacting(_)) || matches!(cell.mark, Mark::Reacting(_))
+}
+
+fn is_scroll(cell: &RoomCell) -> bool {
+    cell.kind == SCROLL_AIR
+        && matches!(
+            cell.mark,
+            Mark::Reacting(ReactingMark {
+                means: MarkMeaning::Scroll,
+                inside: Inside::HoldsNoPlace,
+                ..
+            })
+        )
 }
 
 fn answer_request(
@@ -135,7 +365,7 @@ fn answer_request(
     let (CellKind::Reacting(reacting), Mark::Reacting(ReactingMark { means, inside, .. })) =
         (tile.kind, &tile.mark)
     else {
-        return Ok(Some(Answer::by_motion(by_motion)));
+        return Ok(Some(Answer::by_motion(by_motion.block)));
     };
     let body = reacting.body;
     let contact = match meeting {
@@ -152,7 +382,7 @@ fn answer_request(
             places.hold_until_run();
             Answer::by_body(body)
         }
-        (Meeting::Inside(Point::Centre) | Meeting::Touch(_), MarkMeaning::Scroll) => {
+        (Meeting::Inside(InsidePoint::Centre) | Meeting::Touch(_), MarkMeaning::Scroll) => {
             places.touch_scroll(cell);
             Answer::by_body(body)
         }

@@ -138,7 +138,15 @@ named boundary, failing explicitly if the owner or bytes are missing.
 
 | Row and cuts | Independent input and output proof | Production obligation |
 | --- | --- | --- |
-| `any-power-on:0..271` | Cut 0 supplies the movie battery. Cuts 263–267 expose the mapping diagnostic. At 268 the backup has been restored and the first invalid slot is partly cleared. Clears span 268–271. At 271 all three payloads are zero, all checks, spare words and the selected-slot record come from the initial image, and the incomplete mark is present. Demo count is three | Carry the initialized cartridge into title. Capture the boot completion receipt and the full persistent image. At busy cuts the timing component supplies diagnostic and erase progress to reconstruct the interrupted image. Declare any durable-only startup comparison explicitly and keep full-cut comparison as the milestone obligation |
+| `any-power-on:0..271` | Cut 0 confirms the erased battery supplied by the platform for a fresh
+game. Cuts 263 to 267 expose the mapping diagnostic. At 268 the backup has been restored and the
+first invalid slot is partly cleared. Clears span 268 to 271. At 271 all three payloads are zero,
+all checks, spare words and the selected-slot record come from the initial image, and the
+incomplete mark is present. Demo count is three | Carry the initialized cartridge into title.
+Capture the boot completion receipt and the full persistent image. At busy cuts the timing
+component supplies diagnostic and erase progress to reconstruct the interrupted image. Declare any
+durable-only startup comparison explicitly and keep full-cut comparison as the milestone
+obligation |
 | `any-power-on:396..400,431..433` | At 400 all slot answers are empty and the menu cursor is A. At 432 only two bytes change, both in the chosen-slot word. At 433 the working profile shows the fresh defaults, all named progress and ordinary maps are empty. The cartridge is unchanged from 432 through 567 | Drive the menu from the live battery. Confirm through the file-select controller path. Compare selection bytes independently of the returned active slot and fresh profile. Keep settings and slot through the options handoff |
 | `any-intro-0568:0` through `any-fly-to-ceres:802` | The battery is carried with no writes. The chosen slot persists. Fresh profile plus options changes supply the arrival's inputs. The options case observes moonwalk on at `any-power-on:519`. The earlier default is off | The options-to-flight route must preserve active slot and profile. Movie-mode intro/demos must leave the actual run ready for arrival |
 | `any-fly-to-ceres:802`, `any-ceres-arrival:0..1` | The preceding cut provides profile and progress. Capture the new destination, Ceres area and station 0. At 0 (`O`, movie sample 8,315) the payload is visible. At 1 (`R`) exactly the eight check bytes change. Arrival saves full energy, empty acquired gear and zero play time, with the options settings retained | On the flight handoff produce the snapshot and the pending write, then finish both checks with no oracle reseed. Ceres Arrival consumes the continued live fresh run. Compare all selected and unselected image bytes on both cuts |

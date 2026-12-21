@@ -21,7 +21,7 @@ const NO_MAP: u16 = 0x8000;
 
 pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
     (0..18)
-        .map(|index| decode_slot(record, index).map(|slot| observation(index, slot)))
+        .map(|index| observation(index, decode_slot(record, index)?))
         .collect()
 }
 
@@ -64,38 +64,26 @@ fn decode_slot(record: &FrameRecord, index: usize) -> Result<Option<ObservedEffe
     )))
 }
 
-fn observation(index: usize, effect: Option<ObservedEffect>) -> Observation {
-    let mut bytes = Vec::new();
-    if let Some((burst, shown)) = effect {
-        bytes.push(match burst.kind {
-            BurstKind::Smoke => 0,
-            BurstKind::SmallExplosion => 1,
-        });
-        bytes.extend(burst.centre.x.to_le_bytes());
-        bytes.extend(burst.centre.y.to_le_bytes());
-        if let Some((frame, remaining)) = shown {
-            bytes.extend(u16::try_from(frame).unwrap_or(u16::MAX).to_le_bytes());
-            bytes.extend(remaining.to_le_bytes());
-        }
-    }
-    Observation {
-        field: format!("shaft-effects.slot-{index}"),
-        bytes,
-    }
+fn observation(index: usize, effect: Option<ObservedEffect>) -> Result<Observation, Outcome> {
+    Observation::encoded(&format!("shaft-effects.slot-{index}"), &effect)
 }
 
-pub(crate) fn actual(pool: &EffectSlots) -> impl Iterator<Item = Observation> + '_ {
-    let places = pool.places();
-    places.iter().copied().enumerate().map(|(index, effect)| {
-        let projected = effect.map(|effect| {
-            let shown = match effect.cursor.at {
-                At::Before(_) => None,
-                At::On(StepIndex(frame)) => Some((frame, effect.cursor.hold.get())),
-            };
-            (effect.burst, shown)
-        });
-        observation(index, projected)
-    })
+pub(crate) fn actual(pool: &EffectSlots) -> Result<Vec<Observation>, Outcome> {
+    pool.places()
+        .iter()
+        .copied()
+        .enumerate()
+        .map(|(index, effect)| {
+            let projected = effect.map(|effect| {
+                let shown = match effect.cursor.at {
+                    At::Before(_) => None,
+                    At::On(StepIndex(frame)) => Some((frame, effect.cursor.hold.get())),
+                };
+                (effect.burst, shown)
+            });
+            observation(index, projected)
+        })
+        .collect()
 }
 
 #[test]
@@ -214,7 +202,7 @@ fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::R
             assert!(slots.places().iter().all(Option::is_none));
         }
         restored
-            .restore_effects(&bytes, run.played.shaft_burst_art.as_ref())
+            .restore_effects(&bytes, run.played.content().shaft_burst_art.as_ref())
             .unwrap();
         assert_eq!(restored.effects, shaft.effects, "restored pool at {cut}");
         let video = &mut room.video;

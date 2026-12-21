@@ -1,9 +1,11 @@
+use crate::appearance::DrawVerticalHeading;
 use crate::movement::collide::{Moved, vertical_heading};
 use crate::movement::rows::{Doing, Footing, Met};
 use crate::movement::rules::{Bounce, Bounces, MovementRules};
 use crate::movement::tick::MovementTurn;
 use crate::movement::touchdown::{FloorResponse, FloorResponseKind};
 use types::button::JUMP;
+use types::motion::Ascent;
 use types::{Buttons, Fixed, Heading, Item, Parts, VerticalSpeed, World, ZERO};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
@@ -74,19 +76,23 @@ impl Vertical {
         self.speed != ZERO || self.phase == Phase::GroundFalling
     }
 
-    pub(crate) fn rising(self) -> bool {
+    pub(crate) fn ascent(self) -> Ascent {
         match self.phase {
-            Phase::Rising => true,
-            Phase::Ground => self.speed.negative(),
-            Phase::GroundFalling | Phase::Falling | Phase::Moonfall => false,
+            Phase::Rising => Ascent::Rising,
+            Phase::Ground if self.speed.negative() => Ascent::Rising,
+            Phase::Ground | Phase::GroundFalling | Phase::Falling | Phase::Moonfall => {
+                Ascent::NotRising
+            }
         }
     }
 
-    pub(crate) fn heading_down(self) -> bool {
+    pub(crate) fn drawing_heading(self) -> DrawVerticalHeading {
         match self.phase {
-            Phase::Falling | Phase::GroundFalling => true,
-            Phase::Ground => !self.speed.negative() && self.speed != ZERO,
-            Phase::Rising | Phase::Moonfall => false,
+            Phase::Falling | Phase::GroundFalling => DrawVerticalHeading::Down,
+            Phase::Ground if !self.speed.negative() && self.speed != ZERO => {
+                DrawVerticalHeading::Down
+            }
+            Phase::Ground | Phase::Rising | Phase::Moonfall => DrawVerticalHeading::UpOrStill,
         }
     }
 
@@ -146,7 +152,7 @@ impl Vertical {
         if self.phase == Phase::Falling
             && doing == Doing::Spinning
             && f.pressed.any(JUMP)
-            && f.items.switched_on()[Item::SpaceJump]
+            && f.items.switched_on().contains(Item::SpaceJump)
             && r.space_jump.contains(&self.speed.to_8_8().0)
         {
             self.jump(dash, t);

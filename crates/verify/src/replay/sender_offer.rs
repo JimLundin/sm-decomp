@@ -74,6 +74,7 @@ impl SenderPacket {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Header {
     schema: u8,
     source_row: String,
@@ -94,21 +95,36 @@ impl Header {
     }
 }
 
-#[derive(Deserialize)]
-struct Inputs {
-    #[serde(flatten)]
-    header: Header,
-    offer: Vec<NativeOffer>,
+fn recording<T: serde::de::DeserializeOwned>(
+    mut tape: toml::Table,
+    member: &str,
+) -> Result<(Header, Vec<T>), Outcome> {
+    let invalid = || data_failure(None, "sender fixture schema");
+    let rows = tape.remove(member).ok_or_else(invalid)?;
+    let header = tape.try_into().map_err(|_| invalid())?;
+    Ok((header, rows.try_into().map_err(|_| invalid())?))
+}
+
+impl SenderPacket {
+    fn offers(&self, path: &Path) -> Result<Vec<NativeOffer>, Outcome> {
+        let (header, offers) = recording(self.inputs.read(path)?, "offer")?;
+        if !header.valid(self) || offers.len() != self.windows {
+            return Err(data_failure(None, "native Contact ingress header"));
+        }
+        Ok(offers)
+    }
 }
 
 #[derive(Deserialize)]
-struct Expected {
-    #[serde(flatten)]
-    header: Header,
-    fifo: Vec<Fifo>,
+#[serde(remote = "OfferCurrent", deny_unknown_fields)]
+struct RecordedCurrent {
+    sounds: Sounds,
+    demo: DemoPlayback,
+    power_bomb: ExplosionSuppression,
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct NativeOffer {
     source_id: usize,
     cut: u64,
@@ -119,41 +135,17 @@ struct NativeOffer {
     permission: OfferPermission,
     prefetch_master_ticks: u64,
     exec_master_ticks: u64,
-    #[serde(rename = "disabled", deserialize_with = "sounds")]
-    sounds: Sounds,
-    #[serde(deserialize_with = "demo")]
-    demo: DemoPlayback,
-    #[serde(rename = "exploding", deserialize_with = "explosion")]
-    explosion: ExplosionSuppression,
+    #[serde(with = "RecordedCurrent")]
+    current: OfferCurrent,
     previous_group_service_id: Option<u64>,
     previous_group_service_end_master_ticks: Option<u64>,
     seed: Seed,
 }
 
-fn sounds<'de, D: serde::Deserializer<'de>>(value: D) -> Result<Sounds, D::Error> {
-    let disabled = bool::deserialize(value)?;
-    Ok(Sounds::from(!disabled))
-}
-
-fn demo<'de, D: serde::Deserializer<'de>>(value: D) -> Result<DemoPlayback, D::Error> {
-    bool::deserialize(value).map(DemoPlayback::from)
-}
-
-fn explosion<'de, D: serde::Deserializer<'de>>(value: D) -> Result<ExplosionSuppression, D::Error> {
-    bool::deserialize(value).map(ExplosionSuppression::from)
-}
-
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
 enum Service {
     Pending,
     Idle,
-}
-
-impl From<bool> for Service {
-    fn from(pending: bool) -> Self {
-        if pending { Self::Pending } else { Self::Idle }
-    }
 }
 
 #[derive(Deserialize, PartialEq)]
@@ -163,71 +155,54 @@ enum StartBoundary {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Seed {
     now_master_ticks: u64,
     boundary: StartBoundary,
     cut: Option<u64>,
-    service_pending: Service,
+    service: Service,
     #[serde(deserialize_with = "fixture_cue::queue")]
     queue: VecDeque<CueId>,
-    #[serde(flatten)]
-    progress: RecordedProgress,
+    #[serde(with = "RecordedProgress")]
+    progress: SenderProgress,
 }
 
 #[derive(Deserialize)]
+enum FifoBoundary {
+    NextSelectedGroupServiceEntry,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Fifo {
     source_id: usize,
-    boundary: String,
+    #[serde(rename = "boundary")]
+    _boundary: FifoBoundary,
     group_service_id: u64,
     master_ticks: u64,
     #[serde(deserialize_with = "fixture_cue::queue")]
     queue: VecDeque<CueId>,
-    #[serde(flatten)]
-    progress: RecordedProgress,
+    #[serde(with = "RecordedProgress")]
+    progress: SenderProgress,
 }
 
 #[derive(Deserialize)]
-struct RecordedProgress {
-    progress: ProgressKind,
-    #[serde(default, deserialize_with = "fixture_cue::optional")]
-    progress_cue: Option<CueId>,
-    progress_remaining_turns: Option<NonZeroU8>,
-}
-
-#[derive(Deserialize)]
-enum ProgressKind {
+#[serde(remote = "SenderProgress")]
+pub(super) enum RecordedProgress {
     Ready,
-    AwaitCue,
-    ClearDelay,
+    AwaitCue(#[serde(deserialize_with = "fixture_cue::cue")] CueId),
+    ClearDelay(NonZeroU8),
     AwaitClear,
-    ResetDelay,
-}
-
-impl RecordedProgress {
-    fn decode(self) -> Result<SenderProgress, Outcome> {
-        use ProgressKind::{AwaitClear, AwaitCue, ClearDelay, Ready, ResetDelay};
-        match (
-            self.progress,
-            self.progress_cue,
-            self.progress_remaining_turns,
-        ) {
-            (Ready, None, None) => Ok(SenderProgress::Ready),
-            (AwaitCue, Some(cue), None) => Ok(SenderProgress::AwaitCue(cue)),
-            (ClearDelay, None, Some(turns)) => Ok(SenderProgress::ClearDelay(turns)),
-            (AwaitClear, None, None) => Ok(SenderProgress::AwaitClear),
-            (ResetDelay, None, Some(turns)) => Ok(SenderProgress::ResetDelay(turns)),
-            _ => Err(data_failure(None, "sender progress payload")),
-        }
-    }
+    ResetDelay(NonZeroU8),
+    AwaitInterruptedClear,
 }
 
 impl NativeOffer {
-    const fn current(&self) -> OfferCurrent {
-        OfferCurrent {
-            sounds: self.sounds,
-            demo: self.demo,
-            power_bomb: self.explosion,
+    fn checked_current(&self, cut: u64) -> Result<OfferCurrent, Outcome> {
+        if self.current.permission() != self.permission {
+            return Err(data_failure(Some(cut), "sender offer suppression priority"));
         }
+        Ok(self.current)
     }
 
     fn valid_seed(&self) -> bool {
@@ -244,7 +219,7 @@ impl NativeOffer {
             }
         };
         at_cut
-            && seed.service_pending == Service::Idle
+            && seed.service == Service::Idle
             && seed.now_master_ticks < self.prefetch_master_ticks
             && self.prefetch_master_ticks.checked_add(2) == Some(self.exec_master_ticks)
     }
@@ -260,10 +235,7 @@ impl NativeOffer {
             (None, None) => true,
             _ => false,
         };
-        self.valid_seed()
-            && prior_service
-            && self.exec_master_ticks < after.master_ticks
-            && after.boundary == "NextSelectedGroupServiceEntry"
+        self.valid_seed() && prior_service && self.exec_master_ticks < after.master_ticks
     }
 }
 
@@ -355,30 +327,26 @@ fn native_records(
         cut,
         scope,
     } = selected;
-    let inputs: Inputs = packet.inputs.read(path)?;
-    let expected: Expected = packet.expected.read(path)?;
-    if !inputs.header.valid(packet)
-        || !expected.header.valid(packet)
-        || inputs.offer.len() != packet.windows
-        || expected.fifo.len() != packet.windows
-        || inputs.offer.windows(2).any(|pair| {
+    let offers = packet.offers(path)?;
+    let (header, fifos) = recording::<Fifo>(packet.expected.read(path)?, "fifo")?;
+    if !header.valid(packet) || fifos.len() != packet.windows
+        || offers.windows(2).any(|pair| {
             matches!(pair, [first, second] if first.exec_master_ticks >= second.exec_master_ticks || first.cut > second.cut)
         })
-        || !inputs.offer.iter().zip(&expected.fifo).enumerate().all(|(id, (offer, fifo))| {
+        || !offers.iter().zip(&fifos).enumerate().all(|(id, (offer, fifo))| {
             id == offer.source_id && id == fifo.source_id && offer.valid_bracket(fifo)
         })
-        || !packet.cross_group_order(&inputs.offer)
+        || !packet.cross_group_order(&offers)
     {
         return Err(data_failure(None, "sender offer source order or bracket"));
     }
     if matches!(scope, ReplayCut::UninterruptedContact) {
-        let (offer, fifo) = inputs
-            .offer
+        let (offer, fifo) = offers
             .get(source_id)
-            .zip(expected.fifo.get(source_id))
+            .zip(fifos.get(source_id))
             .ok_or_else(|| data_failure(Some(cut), "native Contact offer bracket"))?;
         if offer.group != SoundGroup::Contact
-            || inputs.offer.iter().any(|later| {
+            || offers.iter().any(|later| {
                 later.group == SoundGroup::Contact
                     && later.exec_master_ticks > offer.exec_master_ticks
                     && later.prefetch_master_ticks < fifo.master_ticks
@@ -390,10 +358,9 @@ fn native_records(
             ));
         }
     }
-    inputs
-        .offer
+    offers
         .into_iter()
-        .zip(expected.fifo)
+        .zip(fifos)
         .nth(source_id)
         .filter(|(offer, _)| offer.cut == cut)
         .ok_or_else(|| data_failure(Some(cut), "sender offer source identity"))
@@ -418,10 +385,10 @@ fn native(
         group: offer.group,
         work: Vec::from([EffectWork::SampledOffer {
             offer: EffectOffer::usual(offer.cue),
-            current: offer.current(),
+            current: offer.checked_current(cut)?,
         }]),
         seed: offer.seed.decode(cut)?,
-        expected: observations(&fifo.queue, &fifo.progress.decode()?),
+        expected: observations(&fifo.queue, &fifo.progress)?,
         observed_offer: Some(ObservedOffer {
             cue: offer.cue,
             allowance: offer.allowance,
@@ -435,7 +402,7 @@ impl Seed {
         Ok(SenderState {
             queue: CueQueue::try_from(self.queue)
                 .map_err(|_| data_failure(Some(cut), "sender seed queue length"))?,
-            progress: self.progress.decode()?,
+            progress: self.progress,
         })
     }
 }
@@ -452,15 +419,15 @@ pub(crate) fn contact_ingress(
     cut: u64,
     seed_master_ticks: u64,
 ) -> Result<ContactIngress, Outcome> {
-    let inputs: Inputs = packet.inputs.read(path)?;
-    if !inputs.header.valid(packet) || inputs.offer.len() != packet.windows {
-        return Err(data_failure(None, "native Contact ingress header"));
-    }
-    let mut matching = inputs.offer.into_iter().enumerate().filter(|(_, offer)| {
-        offer.group == SoundGroup::Contact
-            && offer.cut == cut
-            && offer.seed.now_master_ticks == seed_master_ticks
-    });
+    let mut matching = packet
+        .offers(path)?
+        .into_iter()
+        .enumerate()
+        .filter(|(_, offer)| {
+            offer.group == SoundGroup::Contact
+                && offer.cut == cut
+                && offer.seed.now_master_ticks == seed_master_ticks
+        });
     let (Some((id, offer)), None) = (matching.next(), matching.next()) else {
         return Err(data_failure(Some(cut), "native Contact ingress identity"));
     };
@@ -470,10 +437,7 @@ pub(crate) fn contact_ingress(
     {
         return Err(data_failure(Some(cut), "native Contact ingress bracket"));
     }
-    let current = offer.current();
-    if current.permission() != offer.permission {
-        return Err(data_failure(Some(cut), "sender offer suppression priority"));
-    }
+    let current = offer.checked_current(cut)?;
     Ok(ContactIngress {
         seed: offer.seed.decode(cut)?,
         source_id: offer.source_id,
@@ -507,11 +471,11 @@ pub(crate) fn contact_fifo(
         ingress_prefetch: offer.prefetch_master_ticks,
         service_master_ticks: fifo.master_ticks,
         queue: fifo.queue,
-        progress: fifo.progress.decode()?,
+        progress: fifo.progress,
     })
 }
 
-fn constructed(control: &SenderOfferControl) -> Window {
+fn constructed(control: &SenderOfferControl) -> Result<Window, Outcome> {
     let mut current = OfferCurrent::ENABLED;
     match control.permission {
         OfferPermission::Enabled => {}
@@ -519,7 +483,7 @@ fn constructed(control: &SenderOfferControl) -> Window {
         OfferPermission::Demo => current.demo = DemoPlayback::Active,
         OfferPermission::Explosion => current.power_bomb = ExplosionSuppression::Active,
     }
-    Window {
+    Ok(Window {
         seed: SenderState {
             queue: control.seed.clone(),
             progress: SenderProgress::Ready,
@@ -533,9 +497,9 @@ fn constructed(control: &SenderOfferControl) -> Window {
                 current,
             })
             .collect(),
-        expected: observations(control.expected.cues(), &SenderProgress::Ready),
+        expected: observations(control.expected.cues(), &SenderProgress::Ready)?,
         observed_offer: None,
-    }
+    })
 }
 
 fn native_bank(path: &Path) -> Result<EffectBank, Outcome> {
@@ -566,7 +530,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             native_bank(&sources.rom)?,
         ),
         Start::ConstructedSenderOffer { ref control } => {
-            (constructed(control), constructed_bank(control, cut)?)
+            (constructed(control)?, constructed_bank(control, cut)?)
         }
         Start::NativeOpportunity { .. }
         | Start::PlayedContinuation { .. }
@@ -618,7 +582,7 @@ pub(crate) fn actual(
         .transport()
         .ok_or_else(|| data_failure(None, "sender offer projection scope"))?;
     let sender = &state.sender.senders[group];
-    Ok(observations(sender.queue.cues(), &sender.progress))
+    observations(sender.queue.cues(), &sender.progress)
 }
 
 impl ObservedOffer {
@@ -657,68 +621,20 @@ pub(crate) fn verify_report(
     Ok(())
 }
 
-pub(crate) const fn cue_tag(cue: CueId) -> u8 {
-    match cue {
-        CueId::Footstep => 0,
-        CueId::PlainSpin => 1,
-        CueId::SpinEnded => 2,
-        CueId::Land => 3,
-        CueId::Beam => 4,
-        CueId::SamusSilence => 5,
-        CueId::BackgroundSilence => 6,
-        CueId::Door => 7,
-        CueId::ShaftExplosion => 8,
-        CueId::SpaceJump => 9,
-        CueId::ScrewAttack => 10,
-        CueId::ScrewAttackEnded => 11,
-        CueId::ContactSilence => 12,
-        CueId::Boosting => 13,
-        CueId::Hurt => 14,
-        CueId::HardLand => 15,
-        CueId::LowEnergyWarning => 16,
-        CueId::BeamImpact => 17,
-        CueId::MenuCursor => 18,
-        CueId::FileChosen => 19,
-        CueId::MenuSelected => 20,
-        CueId::ItemSwitchClick => 21,
-        CueId::IntroClick => 22,
-        CueId::DiscoveryHatch => 23,
-        CueId::DiscoveryCry => 24,
-        CueId::RidleyRoar => 25,
-        CueId::CeresBabyCry => 26,
-        CueId::TailSwish => 27,
-        CueId::RidleyGetaway => 28,
-        CueId::WarningStroke => 29,
-        CueId::BlockCrumbles => 30,
-        CueId::BlockBreaksOnContact => 31,
-    }
+pub(crate) fn observations(
+    queue: &VecDeque<CueId>,
+    progress: &SenderProgress,
+) -> Result<Vec<Observation>, Outcome> {
+    Ok(Vec::from([
+        Observation::encoded("sender.queue", queue)?,
+        Observation::encoded("sender.progress", progress)?,
+    ]))
 }
 
-fn progress_bytes(progress: &SenderProgress) -> Vec<u8> {
-    match *progress {
-        SenderProgress::Ready => Vec::from([0]),
-        SenderProgress::AwaitCue(cue) => Vec::from([1, cue_tag(cue)]),
-        SenderProgress::ClearDelay(turns) => Vec::from([2, turns.get()]),
-        SenderProgress::AwaitClear => Vec::from([3]),
-        SenderProgress::ResetDelay(turns) => Vec::from([4, turns.get()]),
-        SenderProgress::AwaitInterruptedClear => Vec::from([5]),
-    }
-}
-
-pub(crate) fn observations(queue: &VecDeque<CueId>, progress: &SenderProgress) -> Vec<Observation> {
-    Vec::from([
-        Observation {
-            field: "sender.queue".to_owned(),
-            bytes: queue.iter().copied().map(cue_tag).collect(),
-        },
-        Observation {
-            field: "sender.progress".to_owned(),
-            bytes: progress_bytes(progress),
-        },
-    ])
-}
-
-pub(crate) fn opening(bank: &EffectBank, offer: EffectOffer) -> Result<(u8, u8, u16), Outcome> {
+pub(crate) fn opening(
+    bank: &EffectBank,
+    offer: EffectOffer,
+) -> Result<(SoundGroup, u8, sound::CueAllowance), Outcome> {
     const NUMBERS: &[(CueId, u8)] = &[
         (CueId::ContactSilence, 0x01),
         (CueId::MenuCursor, 0x37),
@@ -739,14 +655,50 @@ pub(crate) fn opening(bank: &EffectBank, offer: EffectOffer) -> Result<(u8, u8, 
     let (group, allowance) = bank
         .resolve(offer)
         .map_err(|_| data_failure(None, "opening effect bank"))?;
-    let queue = match group {
-        SoundGroup::Action => 1,
-        SoundGroup::Ambient => 2,
-        SoundGroup::Contact => 3,
-    };
     let &(_, byte) = NUMBERS
         .iter()
         .find(|(cue, _)| *cue == offer.cue)
         .ok_or_else(|| data_failure(None, "unobserved opening cue"))?;
-    Ok((queue, byte, u16::from(allowance.cues())))
+    Ok((group, byte, allowance))
+}
+
+#[test]
+fn named_sender_permission_rejects_a_legacy_disable_flag() {
+    #[derive(Deserialize)]
+    struct Offer {
+        #[serde(with = "RecordedCurrent")]
+        current: OfferCurrent,
+    }
+    let input = r#"
+        [current]
+        sounds = "Enabled"
+        demo = "Inactive"
+        power_bomb = "Inactive"
+    "#;
+    assert_eq!(
+        toml::from_str::<Offer>(input).unwrap().current,
+        OfferCurrent::ENABLED
+    );
+    assert!(toml::from_str::<Offer>(&format!("{input}\ndisabled = true")).is_err());
+}
+
+#[test]
+fn both_sender_recordings_reject_extra_header_fields() {
+    let header = r#"
+        schema = 1
+        source_row = "row"
+        source_ciphertext_sha256 = "capture"
+        time_unit = "CpuMasterTicks"
+        origin = "LockedRoomEntry"
+        scope = "ScopedSingleOffer"
+    "#;
+    for member in ["offer", "fifo"] {
+        let read = |extra: &str| {
+            let text = format!("{header}\n{member} = []\n{extra}");
+            recording::<u8>(toml::from_str(&text).unwrap(), member)
+        };
+        assert!(read("").is_ok());
+        assert!(read("disabled = true").is_err());
+        assert!(read("unknown = 0").is_err());
+    }
 }

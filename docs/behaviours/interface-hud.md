@@ -1,6 +1,6 @@
 # The HUD, and the mini-map: behaviour spec
 
-Mechanisms: render::palette, render::budget, types::supplies, types::whole_energy
+Mechanisms: types::button, render::palette, render::budget, types::supplies, types::whole_energy
 
 What the player sees in the status bar at the top of the screen while playing: the energy, its
 tanks, the ammunition counts, the sign that says the reserve tanks refill on their own, which item
@@ -13,7 +13,13 @@ time. Vectors: [`scenarios/vectors/interface-hud.toml`](../../scenarios/vectors/
 Draw list: the countdown's draw is a row of [the sprite draw list](sprite-draw-list.md), in
 `Countdown`.
 
-**Exchanges.** It reads her supplies as `types::supplies::Supplies`: her energy capacity, her
+**Exchanges.** The new-file Station handoff shares `player::controls::ControllerSample`
+(add in Player) and
+`types::save_files::ControlBindings` with Player. The item requests are
+`hud::SelectButton` and `hud::CancelButton`. A refused assignment names its
+`types::save_files::Control`.
+
+It reads her supplies as `types::supplies::Supplies`: her energy capacity, her
 reserve tanks (`types::supplies::Reserve`, with its `types::supplies::ReserveMode`) and each
 ammunition's `types::supplies::Stock`. It reads her energy now as `types::WholeEnergy` and which
 way she faces as `types::Facing`. The items it selects are `types::supplies::Selectable`, with
@@ -153,6 +159,28 @@ owned by the load flow. The pause screen draws the status bar on its own frames 
 The remaining frames with a HUD are steps outside play (`OutOfPlay`), including the rest of
 room setup, door passages and cinematics. The opening's demo can run the isolated item controls
 on one of these turns. Its countdown, map and status bar stay outside that opportunity.
+
+### BoundItemControls
+- summary: a press on the assigned select or cancel button follows the player's map.
+- kind: mechanic.
+- switch: none.
+- params: none.
+- New-file Station turn → use the same sample and bindings as
+  [BoundActions](samus-movement.md#boundactions). The held and pressed sets are independent
+  subsets of the twelve `types::ControllerButton` values. A shared button requests both
+  actions. [C-bound-items-shared, C-bound-shared]
+- Select pressed → report `hud::SelectButton::Pressed`. Otherwise, including a held
+  button without a press → report `NotPressed`. [C-bound-items-swap, C-bound-items]
+- Cancel pressed, including while held → report `hud::CancelButton::Pressed`.
+  [C-bound-items]
+- Cancel held without a press → report `Held`. [C-bound-items-swap]
+- Neither → report `NotPressed`. [C-bound-items-shared]
+- Unrecognised item binding → refuse with the affected `types::save_files::Control`.
+  The Station caller runs no part of a refused turn. [C-bound-items-refuse]
+- **Order that matters.** Both item bindings unrecognised → report ItemSelect before
+  ItemCancel. A movement refusal takes precedence at the caller. [C-bound-items-both,
+  C-bound-mixed]
+- checked: constructed (the bound item cases).
 
 ### 1.4 The HUD's pictures
 

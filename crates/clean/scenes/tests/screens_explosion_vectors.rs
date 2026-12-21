@@ -30,7 +30,7 @@ use scenes::explosion::{
 };
 use scenes::zebes::HandOn as ZebesHandOn;
 use scenes::zebes::content::SubtitleChoice;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use sound::{MusicHeard, MusicReply, MusicRequest, MusicWaiting};
 use types::NamedStart;
 use types::program::clip;
@@ -53,15 +53,41 @@ struct Vector {
     source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    #[serde(default, deserialize_with = "waiting")]
-    music_busy: Option<MusicWaiting>,
-    advance: Option<bool>,
-    begin: Option<bool>,
+    music: Option<MusicWaiting>,
+    cut: Option<CutEnd>,
+    entry: Option<Entry>,
     rules: Option<RulesRow>,
     scene: Option<SceneRow>,
     before: Snapshot,
     after: Snapshot,
     output: Output,
+}
+
+#[derive(Deserialize, PartialEq, Eq)]
+enum Entry {
+    StationExplosionBegins,
+    SavedState,
+}
+
+#[derive(Deserialize)]
+enum FlightHandoff {
+    BeginZebesFlight,
+    StayWithStation,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum Admission {
+    Accepted,
+    Refused,
+}
+
+impl Admission {
+    const fn of<T, E>(result: &Result<T, E>) -> Self {
+        match result {
+            Ok(_) => Self::Accepted,
+            Err(_) => Self::Refused,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -102,7 +128,7 @@ struct Snapshot {
     level: Option<u8>,
     fade: Option<u8>,
     age: Option<u32>,
-    sky: Option<(f64, f64, u8)>,
+    sky: Option<(f64, f64, BackdropFrame)>,
     bursts: Option<Vec<BurstRow>>,
     view: Option<String>,
     hold: Option<u16>,
@@ -119,10 +145,10 @@ struct Output {
     music: Option<Vec<MusicRequest>>,
     flash: Option<FlashRow>,
     map_writes: Option<Vec<(String, String)>>,
-    begin_zebes: Option<bool>,
+    handoff: Option<FlightHandoff>,
     effects: Option<Vec<Vec<String>>>,
     picture: Option<String>,
-    refused: Option<bool>,
+    outcome: Option<Admission>,
     described: Option<Vec<DrawRow>>,
     described_burst: Option<Vec<DescribedBurst>>,
 }
@@ -136,7 +162,7 @@ struct FlashRow {
 
 impl Vector {
     fn advance<'a>(&self, music: &'a MusicReply) -> FrameAdvance<'a> {
-        if self.advance.unwrap_or(true) {
+        if self.cut.unwrap_or(CutEnd::Finished) == CutEnd::Finished {
             finished_cut(music)
         } else {
             FrameAdvance::Unfinished
@@ -162,7 +188,7 @@ fn model(scene: &ExplosionScene, rules: Rules) -> Explosion<'_> {
 
 impl Vector {
     fn music(&self) -> MusicReply {
-        music_reply(self.music_busy.unwrap_or(MusicWaiting::Pending))
+        music_reply(self.music.unwrap_or(MusicWaiting::Pending))
     }
 }
 
@@ -480,7 +506,7 @@ fn burst_of(row: &BurstRow, scene: &ExplosionScene) -> Burst {
 }
 
 fn start_of(vector: &Vector, scene: &ExplosionScene) -> ExplosionState {
-    if vector.begin == Some(true) {
+    if vector.entry == Some(Entry::StationExplosionBegins) {
         return ExplosionState::begun();
     }
     state_of(&vector.before, scene)
@@ -526,17 +552,10 @@ fn sample_number(track: &BurstTrack, cursor: program::Cursor) -> usize {
     }
 }
 
-fn backdrop_number(frame: BackdropFrame) -> u8 {
-    match frame {
-        BackdropFrame::First => 0,
-        BackdropFrame::Second => 1,
-    }
-}
-
 fn picture_readings(
     state: &ExplosionState,
     scene: &ExplosionScene,
-) -> ((Fixed, Fixed, u8), Vec<BurstReading>) {
+) -> ((Fixed, Fixed, BackdropFrame), Vec<BurstReading>) {
     let bursts = state
         .bursts
         .iter()
@@ -548,7 +567,7 @@ fn picture_readings(
     let sky = (
         state.asteroids[AsteroidField::Large],
         state.asteroids[AsteroidField::Small],
-        backdrop_number(backdrop_frame(state.age)),
+        backdrop_frame(state.age),
     );
     (sky, bursts)
 }
@@ -696,7 +715,7 @@ fn described_bursts(draws: &[SceneDrawDescription]) -> Vec<DescribedBurst> {
         .collect()
 }
 
-fn expected_sky((large, small, frame): (f64, f64, u8)) -> (Fixed, Fixed, u8) {
+fn expected_sky((large, small, frame): (f64, f64, BackdropFrame)) -> (Fixed, Fixed, BackdropFrame) {
     (subpixels(large), subpixels(small), frame)
 }
 
@@ -704,10 +723,6 @@ fn expected_bursts(rows: &[BurstRow], scene: &ExplosionScene) -> Vec<BurstReadin
     rows.iter()
         .map(|row| (burst_of(row, scene), usize::from(row.4)))
         .collect()
-}
-
-fn waiting<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<MusicWaiting>, D::Error> {
-    bool::deserialize(deserializer).map(|waiting| Some(waiting.into()))
 }
 
 const fn music_reply(waiting: MusicWaiting) -> MusicReply {
@@ -769,10 +784,10 @@ fn expected_events(output: &Output) -> Vec<SceneEvent> {
             other => panic!("unknown colour effect request {other:?}"),
         }
     });
-    let handoff = output
-        .begin_zebes
-        .filter(|begins| *begins)
-        .map(|_| SceneEvent::BeginZebesFlight);
+    let handoff = match output.handoff {
+        Some(FlightHandoff::BeginZebesFlight) => Some(SceneEvent::BeginZebesFlight),
+        Some(FlightHandoff::StayWithStation) | None => None,
+    };
     setup
         .chain(palette)
         .chain(effects)
@@ -881,8 +896,11 @@ fn every_vector_passes() {
         let music = vector.music();
         let result = explosion.step(&mut station, &mut finished, vector.advance(&music));
         check_after(&mut gaps, vector, &station.scene, scene);
-        let refused = vector.output.refused.unwrap_or(false);
-        gaps.check("refused", &refused, &result.is_err());
+        gaps.check(
+            "outcome",
+            &vector.output.outcome.unwrap_or(Admission::Accepted),
+            &Admission::of(&result),
+        );
         let events = match result {
             Ok(report) => {
                 check_draws(&mut gaps, vector, &report);
@@ -1216,7 +1234,7 @@ struct EntryAfter {
     events: Option<Vec<String>>,
     picture: Option<String>,
     admission: Option<AdmissionRow>,
-    refused: Option<bool>,
+    outcome: Option<Admission>,
     incoming: Option<CarriedRow>,
     observation: Option<String>,
     flight: Option<CarriedRow>,
@@ -1509,7 +1527,7 @@ fn check_admission(
     no_rows(gaps, "admission pages", &admission.pages);
     gaps.check("admission picture", &"none", &admission.picture.as_str());
     let Some(station) = &run.station else {
-        gaps.check("admitted", &true, &false);
+        gaps.check("outcome", &Admission::Accepted, &Admission::Refused);
         return;
     };
     let mut station = station.clone();
@@ -1533,9 +1551,12 @@ fn check_publication(gaps: &mut Mismatches, after: &EntryAfter, run: &EntryRun) 
 
 fn check_refusal(gaps: &mut Mismatches, after: &EntryAfter, run: &EntryRun) {
     gaps.check(
-        "refused",
-        &after.refused.unwrap_or(false),
-        &run.refusal.is_some(),
+        "outcome",
+        &after.outcome.unwrap_or(Admission::Accepted),
+        &match run.refusal {
+            Some(_) => Admission::Refused,
+            None => Admission::Accepted,
+        },
     );
     let (Some(incoming), Some(refusal)) = (&after.incoming, &run.refusal) else {
         return;
@@ -1766,15 +1787,7 @@ fn restore_station(age: u32, bursts: Vec<Burst>) -> Station {
 
 #[derive(Clone, Copy, Deserialize)]
 #[serde(transparent)]
-struct RestoredCutEnd(#[serde(deserialize_with = "cut_end")] CutEnd);
-
-fn cut_end<'de, D: Deserializer<'de>>(deserializer: D) -> Result<CutEnd, D::Error> {
-    Ok(if bool::deserialize(deserializer)? {
-        CutEnd::Finished
-    } else {
-        CutEnd::Unfinished
-    })
-}
+struct RestoredCutEnd(CutEnd);
 
 impl RestoredCutEnd {
     const fn advance(self, music: &MusicReply) -> FrameAdvance<'_> {
@@ -1786,15 +1799,14 @@ impl RestoredCutEnd {
 }
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
-#[serde(from = "bool")]
 enum Retention {
     Retained,
     Changed,
 }
 
-impl From<bool> for Retention {
-    fn from(retained: bool) -> Self {
-        if retained {
+impl Retention {
+    fn comparing<T: PartialEq>(before: &T, after: &T) -> Self {
+        if before == after {
             Self::Retained
         } else {
             Self::Changed
@@ -1913,19 +1925,19 @@ fn check_duplicate(vector: &DuplicateVector, explosion: &Explosion<'_>) {
             .unwrap_or(&previously_displayed);
         assert_eq!(
             vector.state_retained,
-            Retention::from(station == before),
+            Retention::comparing(&before, &station),
             "{}",
             vector.id
         );
         assert_eq!(
             vector.completed_retained,
-            Retention::from(finished == before_finished),
+            Retention::comparing(&before_finished, &finished),
             "{}",
             vector.id
         );
         assert_eq!(
             vector.display_retained,
-            Retention::from(display == &previously_displayed),
+            Retention::comparing(&previously_displayed, display),
             "{}",
             vector.id
         );

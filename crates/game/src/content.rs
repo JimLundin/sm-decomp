@@ -1,36 +1,28 @@
-use crate::production::played::{Content, arrival, shaft, warning};
-use crate::production::{AppearanceContent, MovementContent, ridley};
-use data::assets::samus::body::Standing;
-use data::dma::{GraphicsRef, StandingStripSources};
-use hud::{HerMap, HudPictures};
-use rooms::doors::ColourGroup;
+use crate::production::played::{Content, Rules, arrival, shaft, warning};
+use crate::production::{
+    AdmissionFault, AppearanceContent, MovementContent, RoomAdmission, ridley,
+};
+use hud::{HerMap, HudPictures, Icons, MapCellSet, MapPictures};
 use std::sync::Arc;
-use types::options::Language;
+use types::{Area, Pair, options::Language};
 
 pub mod loader;
+mod power_on;
+pub(crate) use power_on::NewGameContent;
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
-pub struct SamusUploads {
-    pub art: Arc<[data::assets::samus::TileUpload]>,
-    pub observed_source: Arc<[GraphicsRef]>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
-pub struct StandingArt {
-    pub art: Standing,
-    pub observed_source: StandingStripSources,
-}
-
+#[derive(Clone, Copy)]
 pub struct RoomIntake {
-    pub samus_sources: Arc<[GraphicsRef]>,
-    pub standing_sources: StandingStripSources,
-    pub movement: MovementContent,
-    pub colour_groups: [ColourGroup; render::PALETTE_SLOTS],
-    pub hud: HudPictures,
-    pub map: HerMap,
+    pub area: Area,
     pub language: Language,
     pub opening_hud: OpeningHud,
-    pub room_of: loader::RoomOf,
+}
+
+impl RoomIntake {
+    pub const STATION: Self = Self {
+        area: Area::Ceres,
+        language: Language::English,
+        opening_hud: OpeningHud::Load,
+    };
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,9 +31,15 @@ pub enum OpeningHud {
     Omit,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum ImportFault {
+    Music,
+    Discovery,
+    Missiles,
+    Weapons(crate::weapons_projectiles_bridge::Fault),
     Hud,
+    AreaMap(Area),
+    Admission(AdmissionFault),
     Ridley,
     Start,
     Warning,
@@ -49,8 +47,54 @@ pub enum ImportFault {
     Loader(loader::ContentFault),
 }
 
-impl Content {
+#[derive(Debug, PartialEq, Eq)]
+pub enum LoadFault {
+    Base(data::cache::Fault),
+    Pack(data::cache::Fault),
+    Content(ImportFault),
+    Look(data::assets::samus::looks::Fault),
+}
+
+impl crate::production::played::departure::Content {
+    #[must_use]
+    pub fn from_cartridge(assets: &data::assets::Content) -> Self {
+        let data::assets::Scenes {
+            explosion, zebes, ..
+        } = &assets.scenes;
+        let graphics = &assets.ceres.graphics;
+        Self {
+            station: explosion.clone(),
+            flight: zebes.clone(),
+            landing: graphics.standard.clone(),
+        }
+    }
+}
+
+impl RoomAdmission {
     pub fn from_cartridge(
+        assets: &data::assets::Content,
+        intake: RoomIntake,
+    ) -> Result<Self, ImportFault> {
+        use player::{appearance::AppearanceRules, health::HealthRules, movement::MovementRules};
+        use rooms::doors::Rules as DoorRules;
+        use scenes::arrival::Rules as ArrivalRules;
+        let content = Content::from_cartridge(assets, intake)?;
+        let rules = Rules {
+            movement: MovementRules::default(),
+            appearance: AppearanceRules::VANILLA,
+            camera: camera::Rules::REFERENCE,
+            doors: DoorRules::default(),
+            health: HealthRules::REFERENCE,
+            hud: hud::Rules::reference(),
+            ceres: assets.rooms.actors.population_rules(),
+            arrival: ArrivalRules::REFERENCE,
+        };
+        Self::new(content, rules).map_err(ImportFault::Admission)
+    }
+}
+
+impl Content {
+    fn from_cartridge(
         assets: &data::assets::Content,
         intake: RoomIntake,
     ) -> Result<Self, ImportFault> {
@@ -74,11 +118,8 @@ impl Content {
             effect_bank: assets.sound.content.effect_bank.clone(),
             cartridge_format: crate::exact::save_files::Format(assets.save.clone()),
             clock_figures: looks.clock.clone(),
-            standing: Some(StandingArt {
-                art: assets.standing_samus.clone(),
-                observed_source: intake.standing_sources,
-            }),
-            graphics: Some(ceres.graphics.clone()),
+            standing: Some(assets.standing_samus.clone()),
+            graphics: Some(Arc::clone(&ceres.graphics)),
             shaft_track: Some(shaft::track(shaft)),
             wall_jump_dust_art: Some(ceres.wall_jump_dust),
             depths: looks.depths,
@@ -90,29 +131,25 @@ impl Content {
                 shaft::BurstArt::new(ceres.shaft_burst.clone())
                     .map_err(|_| ImportFault::ShaftBurstEncoding)?,
             ),
-            movement: intake.movement,
+            movement: MovementContent::from_cartridge(assets).map_err(ImportFault::Admission)?,
             appearance: AppearanceContent::from_cartridge(assets),
-            samus_uploads: Some(SamusUploads {
-                art: assets.samus_body.uploads.clone(),
-                observed_source: intake.samus_sources,
-            }),
+            samus_uploads: Some(Arc::clone(&assets.samus_body.uploads)),
             ridley_picture: Some(looks.ridley.ordinary.clone()),
-            colour_groups: intake.colour_groups,
+            colour_groups: data::assets::hud::passage_colour_groups(),
             loader: loader::loader_content(
                 &assets.rooms,
                 loader::flashback_rooms(&assets.scenes.intro_rooms).map_err(ImportFault::Loader)?,
-                intake.room_of,
             )
             .map_err(ImportFault::Loader)?,
             owner_sets: loader::owner_sets().map_err(ImportFault::Loader)?,
             ceres_colours: loader::ceres_colours(&assets.rooms.actors),
             rooms: assets.rooms.clone(),
-            hud: intake.hud,
+            hud: hud_pictures(assets.screens.hud),
             opening_hud: match intake.opening_hud {
                 OpeningHud::Load => Some(opening(&assets.screens.opening)?),
                 OpeningHud::Omit => None,
             },
-            map: intake.map,
+            map: area_map(&assets.screens.maps, intake.area)?,
             start: arrival::start(
                 &assets.start,
                 assets
@@ -127,6 +164,63 @@ impl Content {
             warning,
         })
     }
+}
+
+#[must_use]
+pub const fn hud_pictures(pictures: data::assets::hud::HudPictures) -> HudPictures {
+    let [super_missiles, power_bombs, grapple_beam, x_ray_scope] = pictures.icons.other;
+    HudPictures {
+        blank: pictures.blank,
+        digits: pictures.digits,
+        full_tank: pictures.full_tank,
+        empty_tank: pictures.empty_tank,
+        reserve_sign: pictures.reserve_sign,
+        icons: Icons {
+            missiles: pictures.icons.missiles,
+            super_missiles,
+            power_bombs,
+            grapple_beam,
+            x_ray_scope,
+        },
+        map_blank: pictures.map_blank,
+        diagonal: pictures.diagonal,
+    }
+}
+
+pub fn area_map(maps: &data::map::AreaMaps, area: Area) -> Result<HerMap, ImportFault> {
+    use data::map::{MAP_PICTURE_COLUMNS, MAP_ROWS};
+
+    let fault = || ImportFault::AreaMap(area);
+    let map = maps
+        .0
+        .iter()
+        .find(|map| map.area == data::room::Area::from(area))
+        .ok_or_else(fault)?;
+    let columns = usize::from(MAP_PICTURE_COLUMNS);
+    if map.pictures.len() != columns.wrapping_mul(usize::from(MAP_ROWS)) {
+        return Err(fault());
+    }
+    let mut pictures = MapPictures::default();
+    let looks = (0..)
+        .zip(map.pictures.chunks_exact(columns))
+        .flat_map(|(y, row)| (0..).zip(row).map(move |(x, &look)| (Pair { x, y }, look)));
+    for (place, look) in looks {
+        pictures.set(place, look);
+    }
+    Ok(HerMap {
+        pictures,
+        charted: map_cells(&map.station),
+    })
+}
+
+pub(crate) fn map_cells(cells: &data::map::MapCells) -> MapCellSet {
+    let mut marked = MapCellSet::default();
+    for (y, row) in (0..).zip(cells.0) {
+        for x in (0..i32::from(data::map::MAP_COLUMNS)).filter(|x| row & (1_u64 << x) != 0) {
+            marked.insert(Pair { x, y });
+        }
+    }
+    marked
 }
 
 fn opening(

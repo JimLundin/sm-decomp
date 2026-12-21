@@ -31,7 +31,7 @@
 #   frame, in the order asked: "PlainSpin", "SpaceJump", "ScrewAttack", "Boosting".
 # - ahead: what is known from the frame's start alone, from before and the clip of her pose:
 #   end (default "None"; "End" or "EndUnlessJump"), the end her clip reaches this frame
-#   (ClipEnds), and turned_far (default false), whether her spin has turned far (SpinTurnedFar).
+#   (ClipEnds), and turned_far, "FarEnough" or "NotFarEnough" (default; SpinTurnedFar).
 # - inputs (spec §1.3): the frame's inputs, one name for each fact in every kind of case below.
 #   pose, "BODY ACTION FACING AIM", then "Drawn" for the gun drawn,
 #   "Striding" for the legs, and "ScrewAttack", "SpaceJump" or "OtherSuit" for the sprite
@@ -40,15 +40,15 @@
 #   pose_after and clip_after (optional, default the same): the pose she ends the frame in and
 #   its clip. energy (default 99); items (default none): "SpeedBooster", "SpaceJump",
 #   "ScrewAttack"; dash (default "Off"), the dash this frame (spec §1.3): "Off", "On", "Began",
-#   "Lost", "BeganAndLost" or "Stopped"; submerged, run_held, handed_over, standing_restarts,
-#   wall_jump_readied, heading_down (each default false); step_slowdown (the slowdown of each step
+#   "Lost", "BeganAndLost" or "Stopped"; submerged defaults to "AboveLiquid", run_held to "Released",
+#   handed_over to "NoHandover", standing_restarts and wall_jump_readied to "Absent", heading_down to "UpOrStill"; step_slowdown (the slowdown of each step
 #   her clip moves on to), start_slowdown (the slowdown of the first step of the pose she takes),
 #   each default 0; sounds_waiting (default 0 in this file only: the caller supplies it on every
 #   frame);
 #   vertical_speed (default "+0000.0000"): her vertical speed, a signed P.S quantity "+PPPP.SSSS"
 #   or "-PPPP.SSSS", the pixel part and the subpixel part both hex, downward positive;
-#   cinematic, boss, special_colours, shoot_held (each default false); charge (default 0);
-#   prepared (default false): the frame's work is prepared (spec §1.3's parts). A [[vector]]
+#   cinematic, boss and special_colours default to "Inactive", shoot_held to "Released"; charge defaults to 0;
+#   prepared, "Waiting" (default) or "Prepared" (spec §1.3's parts). A [[vector]]
 #   frame has her moves, with none of the other parts.
 # - Every vector holds RAM values and invented content only: no clip or pace of the game. The
 #   constructed vectors (C) work each rule on the invented clips. The recorded vectors (R) are
@@ -162,7 +162,7 @@ id = "C-next"
 source = "constructed"
 entries = ["ClipPlays"]
 before = { step = 2, left = 1 }
-inputs = { pose = "Upright Jumping Right Forward", clip = "jump", heading_down = true }
+inputs = { pose = "Upright Jumping Right Forward", clip = "jump", heading_down = "Down" }
 after = { step = 3, left = 6, stage = 0, laps = 0 }
 
 # on a rest with no time left, the clip moves on the next frame: step 2, held 6
@@ -180,7 +180,7 @@ id = "C-slow-show"
 source = "constructed"
 entries = ["ClipPlays"]
 before = { step = 2, left = 1 }
-inputs = { pose = "Upright Jumping Right Forward", clip = "jump", step_slowdown = 3, heading_down = true }
+inputs = { pose = "Upright Jumping Right Forward", clip = "jump", step_slowdown = 3, heading_down = "Down" }
 after = { step = 3, left = 9, stage = 0, laps = 0 }
 
 # moving on to "again 1" goes on from step 1, held 9
@@ -189,7 +189,7 @@ id = "C-again"
 source = "constructed"
 entries = ["ClipControls"]
 before = { step = 4, left = 1 }
-ahead = { turned_far = true }
+ahead = { turned_far = "FarEnough" }
 inputs = { pose = "Upright Spinning Right Forward", clip = "spin" }
 after = { step = 1, left = 9, stage = 0, laps = 0 }
 
@@ -199,7 +199,7 @@ id = "C-slow-again"
 source = "constructed"
 entries = ["ClipControls"]
 before = { step = 4, left = 1 }
-ahead = { turned_far = true }
+ahead = { turned_far = "FarEnough" }
 inputs = { pose = "Upright Spinning Right Forward", clip = "spin", step_slowdown = 2 }
 after = { step = 1, left = 11, stage = 0, laps = 0 }
 
@@ -255,7 +255,7 @@ source = "constructed"
 entries = ["ClipEnds", "StartingClip"]
 before = { step = 3, left = 1 }
 ahead = { end = "End" }
-inputs = { pose = "Crouched Crouching Right Forward", clip = "fold", pose_after = "Crouched Still Right Forward", clip_after = "stand", handed_over = true }
+inputs = { pose = "Crouched Crouching Right Forward", clip = "fold", pose_after = "Crouched Still Right Forward", clip_after = "stand", handed_over = "HandedOver" }
 after = { step = 0, left = 7, stage = 0, laps = 0 }
 
 # a turn reaches an end unless a jump; samus-movement takes the standing pose it hands over: step 0, held 7
@@ -265,7 +265,7 @@ source = "constructed"
 entries = ["ClipEnds", "StartingClip"]
 before = { step = 3, left = 1 }
 ahead = { end = "EndUnlessJump" }
-inputs = { pose = "Upright Turning(Ground) Left Forward", clip = "turn", pose_after = "Upright Still Left Forward", clip_after = "stand", handed_over = true }
+inputs = { pose = "Upright Turning(Ground) Left Forward", clip = "turn", pose_after = "Upright Still Left Forward", clip_after = "stand", handed_over = "HandedOver" }
 after = { step = 0, left = 7, stage = 0, laps = 0 }
 
 # a turn reaches an end unless a jump, and the pad's jump is taken (no hand-over): the jump starts on step 0
@@ -329,7 +329,7 @@ id = "C-branch-submerged"
 source = "constructed"
 entries = ["WallJumpBranch"]
 before = { step = 0, left = 1 }
-inputs = { pose = "Upright WallJumping Right Forward", clip = "walljump", items = ["ScrewAttack"], submerged = true, step_slowdown = 1 }
+inputs = { pose = "Upright WallJumping Right Forward", clip = "walljump", items = ["ScrewAttack"], submerged = "Submerged", step_slowdown = 1 }
 after = { step = 2, left = 8, stage = 0, laps = 0, sounds = ["PlainSpin"] }
 
 # a clip ends under water: the next pose's first hold is 7 + 3 (the start's) + 3
@@ -339,7 +339,7 @@ source = "constructed"
 entries = ["HandOverSlowdown", "ClipEnds", "StartingClip"]
 before = { step = 3, left = 1 }
 ahead = { end = "End" }
-inputs = { pose = "Crouched Crouching Right Forward", clip = "fold", pose_after = "Crouched Still Right Forward", clip_after = "stand", step_slowdown = 3, start_slowdown = 3, handed_over = true }
+inputs = { pose = "Crouched Crouching Right Forward", clip = "fold", pose_after = "Crouched Still Right Forward", clip_after = "stand", step_slowdown = 3, start_slowdown = 3, handed_over = "HandedOver" }
 after = { step = 0, left = 13, stage = 0, laps = 0 }
 
 # another pose that no end brought, under water: 5 + 3, once
@@ -367,7 +367,7 @@ source = "constructed"
 entries = ["HandOverSlowdown", "StartingClip"]
 before = { step = 3, left = 1 }
 ahead = { end = "End" }
-inputs = { pose = "Crouched Crouching Right Forward", clip = "fold", pose_after = "Crouched Still Right Forward", clip_after = "stand", step_slowdown = 3, start_slowdown = 0, handed_over = true }
+inputs = { pose = "Crouched Crouching Right Forward", clip = "fold", pose_after = "Crouched Still Right Forward", clip_after = "stand", step_slowdown = 3, start_slowdown = 0, handed_over = "HandedOver" }
 after = { step = 0, left = 10, stage = 0, laps = 0 }
 
 # at a surface: the pose she takes has its feet under it (3) while the one she leaves did not slow her (0): 5 + 3
@@ -394,7 +394,7 @@ id = "C-start-after-count"
 source = "constructed"
 entries = ["StartingClip", "ClipPlays"]
 before = { step = 3, left = 6 }
-inputs = { pose = "Upright Jumping Right Forward Striding", clip = "jump", pose_after = "Upright Falling Right Forward", clip_after = "fall", heading_down = true }
+inputs = { pose = "Upright Jumping Right Forward Striding", clip = "jump", pose_after = "Upright Falling Right Forward", clip_after = "fall", heading_down = "Down" }
 after = { step = 0, left = 9, stage = 0, laps = 0 }
 
 # running to running aimed up-forward: step 2 and the time left kept, after the time ran down
@@ -439,7 +439,7 @@ id = "C-spin-from-spin"
 source = "constructed"
 entries = ["StartingClip"]
 before = { step = 2, left = 2 }
-ahead = { turned_far = true }
+ahead = { turned_far = "FarEnough" }
 inputs = { pose = "Upright Spinning Right Forward", clip = "spin", pose_after = "Upright Spinning Left Forward", clip_after = "spin" }
 after = { step = 1, left = 9, stage = 0, laps = 0 }
 
@@ -449,7 +449,7 @@ id = "C-spin-from-walljump"
 source = "constructed"
 entries = ["StartingClip"]
 before = { step = 9, left = 1 }
-ahead = { turned_far = true }
+ahead = { turned_far = "FarEnough" }
 inputs = { pose = "Upright WallJumping Right Forward", clip = "walljump", pose_after = "Upright Spinning Right Forward ScrewAttack", clip_after = "spin" }
 after = { step = 1, left = 9, stage = 0, laps = 0 }
 
@@ -514,7 +514,7 @@ source = "constructed"
 entries = ["StartingClip"]
 before = { step = 3, left = 1 }
 ahead = { end = "EndUnlessJump" }
-inputs = { pose = "Upright Turning(Jump) Left Up", clip = "turn", pose_after = "Upright Jumping Right Up", clip_after = "aimed", handed_over = true }
+inputs = { pose = "Upright Turning(Jump) Left Up", clip = "turn", pose_after = "Upright Jumping Right Up", clip_after = "aimed", handed_over = "HandedOver" }
 after = { step = 0, left = 5, stage = 0, laps = 0 }
 
 # crouched still aimed up from a crouched turn aimed up: not crouching down, so step 0, held 5
@@ -524,7 +524,7 @@ source = "constructed"
 entries = ["StartingClip"]
 before = { step = 3, left = 1 }
 ahead = { end = "EndUnlessJump" }
-inputs = { pose = "Crouched Turning(Ground) Left Up", clip = "turn", pose_after = "Crouched Still Right Up", clip_after = "aimed", handed_over = true }
+inputs = { pose = "Crouched Turning(Ground) Left Up", clip = "turn", pose_after = "Crouched Still Right Up", clip_after = "aimed", handed_over = "HandedOver" }
 after = { step = 0, left = 5, stage = 0, laps = 0 }
 
 # in acid with the gravity suit: the clip slows by 2, the start by 0, so a hand-over holds 7 + 0 + 2
@@ -534,7 +534,7 @@ source = "constructed"
 entries = ["HandOverSlowdown", "StartingClip"]
 before = { step = 3, left = 1 }
 ahead = { end = "End" }
-inputs = { pose = "Crouched Crouching Right Forward", clip = "fold", pose_after = "Crouched Still Right Forward", clip_after = "stand", step_slowdown = 2, start_slowdown = 0, handed_over = true }
+inputs = { pose = "Crouched Crouching Right Forward", clip = "fold", pose_after = "Crouched Still Right Forward", clip_after = "stand", step_slowdown = 2, start_slowdown = 0, handed_over = "HandedOver" }
 after = { step = 0, left = 9, stage = 0, laps = 0 }
 
 # a spin whose sprite alone changes, to the screw attack's: another pose, from step 1 of its clip, held 11
@@ -543,7 +543,7 @@ id = "C-spin-sprite-only"
 source = "constructed"
 entries = ["StartingClip"]
 before = { step = 2, left = 3 }
-ahead = { turned_far = true }
+ahead = { turned_far = "FarEnough" }
 inputs = { pose = "Upright Spinning Right Forward", clip = "spin", pose_after = "Upright Spinning Right Forward ScrewAttack", clip_after = "twirl" }
 after = { step = 1, left = 11, stage = 0, laps = 0 }
 
@@ -562,7 +562,7 @@ id = "C-restart"
 source = "constructed"
 entries = ["StandingRestart"]
 before = { step = 4, left = 1 }
-inputs = { pose = "Upright Still Right Forward", clip = "stand", standing_restarts = true, step_slowdown = 3 }
+inputs = { pose = "Upright Still Right Forward", clip = "stand", standing_restarts = "Present", step_slowdown = 3 }
 after = { step = 0, left = 15, stage = 0, laps = 0 }
 
 # an adjusted game whose restart shows step 0 for 24 frames: the frame ends on step 0 with 24 left
@@ -572,7 +572,7 @@ source = "constructed"
 entries = ["StandingRestart"]
 rules = { restart_frames = 24 }
 before = { step = 3, left = 6 }
-inputs = { pose = "Upright Still Right Forward", clip = "stand", standing_restarts = true }
+inputs = { pose = "Upright Still Right Forward", clip = "stand", standing_restarts = "Present" }
 after = { step = 0, left = 24, stage = 0, laps = 0 }
 
 # readied on step 0: the step before the kick, 1 left; the clip moves on to the kick step 2, held 7; not turned far as the frame starts, turned far from the next frame (C-far-at-kick)
@@ -581,7 +581,7 @@ id = "C-ready"
 source = "constructed"
 entries = ["WallJumpReady", "SpinTurnedFar"]
 before = { step = 0, left = 3 }
-inputs = { pose = "Upright Spinning Right Forward", clip = "spin", wall_jump_readied = true }
+inputs = { pose = "Upright Spinning Right Forward", clip = "spin", wall_jump_readied = "Present" }
 after = { step = 2, left = 7, stage = 0, laps = 0 }
 
 # readied in the wall jump, whose kick step is an again: it goes on from step 2, held 7; not turned far
@@ -590,7 +590,7 @@ id = "C-ready-walljump"
 source = "constructed"
 entries = ["WallJumpReady"]
 before = { step = 2, left = 2 }
-inputs = { pose = "Upright WallJumping Right Forward", clip = "walljump", wall_jump_readied = true }
+inputs = { pose = "Upright WallJumping Right Forward", clip = "walljump", wall_jump_readied = "Present" }
 after = { step = 2, left = 7, stage = 0, laps = 0 }
 
 # past the kick step: turned far
@@ -599,7 +599,7 @@ id = "C-far"
 source = "constructed"
 entries = ["SpinTurnedFar"]
 before = { step = 3, left = 4 }
-ahead = { turned_far = true }
+ahead = { turned_far = "FarEnough" }
 inputs = { pose = "Upright Spinning Right Forward", clip = "spin" }
 after = { step = 3, left = 3, stage = 0, laps = 0 }
 
@@ -627,7 +627,7 @@ id = "C-far-at-kick"
 source = "constructed"
 entries = ["SpinTurnedFar"]
 before = { step = 2, left = 4 }
-ahead = { turned_far = true }
+ahead = { turned_far = "FarEnough" }
 inputs = { pose = "Upright Spinning Right Forward", clip = "spin" }
 after = { step = 2, left = 3, stage = 0, laps = 0 }
 
@@ -646,8 +646,8 @@ id = "C-far-leaving"
 source = "constructed"
 entries = ["SpinTurnedFar", "StartingClip"]
 before = { step = 3, left = 1 }
-ahead = { turned_far = true }
-inputs = { pose = "Upright Spinning Right Forward", clip = "spin", pose_after = "Upright Falling Right Forward", clip_after = "tumble", heading_down = true }
+ahead = { turned_far = "FarEnough" }
+inputs = { pose = "Upright Spinning Right Forward", clip = "spin", pose_after = "Upright Falling Right Forward", clip_after = "tumble", heading_down = "Down" }
 after = { step = 0, left = 8, stage = 0, laps = 0 }
 
 # in the wall jump on step 6, the space jump branch, numbered past the kick step 4: turned far
@@ -656,7 +656,7 @@ id = "C-far-later-branch"
 source = "constructed"
 entries = ["SpinTurnedFar"]
 before = { step = 6, left = 3 }
-ahead = { turned_far = true }
+ahead = { turned_far = "FarEnough" }
 inputs = { pose = "Upright WallJumping Right Forward", clip = "walljump", items = ["SpaceJump"] }
 after = { step = 6, left = 2, stage = 0, laps = 0 }
 
@@ -666,7 +666,7 @@ id = "C-fast-fall"
 source = "constructed"
 entries = ["FastFall"]
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "+0005.0000", heading_down = true }
+inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "+0005.0000", heading_down = "Down" }
 after = { step = 2, left = 7, stage = 0, laps = 0 }
 
 # an adjusted game whose fall jumps on at 3.0000 px a frame and shows the fast fall step for 11 frames: falling at 3.8000 px a frame on step 1 with 3 left: the frame ends on the fast fall step 2 with 11 left
@@ -676,7 +676,7 @@ source = "constructed"
 entries = ["FastFall"]
 rules = { fast_fall_speed = "0003.0000", fast_fall_frames = 11 }
 before = { step = 1, left = 3 }
-inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "+0003.8000", heading_down = true }
+inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "+0003.8000", heading_down = "Down" }
 after = { step = 2, left = 11, stage = 0, laps = 0 }
 
 # falling at 4.FFFF px a frame, just short of 5: the clip plays on, to step 2 with its own 11
@@ -685,7 +685,7 @@ id = "C-fast-fall-slow"
 source = "constructed"
 entries = ["FastFall", "ClipPlays"]
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "+0004.FFFF", heading_down = true }
+inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "+0004.FFFF", heading_down = "Down" }
 after = { step = 2, left = 11, stage = 0, laps = 0 }
 
 # on step 3, past the fast fall step: plays on
@@ -694,7 +694,7 @@ id = "C-fast-fall-past"
 source = "constructed"
 entries = ["FastFall"]
 before = { step = 3, left = 3 }
-inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "+0007.0000", heading_down = true }
+inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "+0007.0000", heading_down = "Down" }
 after = { step = 3, left = 2, stage = 0, laps = 0 }
 
 # on the fast fall step itself at 6 px a frame: plays on, 3 left become 2
@@ -703,7 +703,7 @@ id = "C-fast-fall-on"
 source = "constructed"
 entries = ["FastFall"]
 before = { step = 2, left = 3 }
-inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "+0006.4000", heading_down = true }
+inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "+0006.4000", heading_down = "Down" }
 after = { step = 2, left = 2, stage = 0, laps = 0 }
 
 # falling at 5 px a frame on step 0 with 5 left: any step before the fast fall step jumps to it, 8 left, run down to 7
@@ -712,7 +712,7 @@ id = "C-fast-fall-early"
 source = "constructed"
 entries = ["FastFall"]
 before = { step = 0, left = 5 }
-inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "+0005.0000", heading_down = true }
+inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "+0005.0000", heading_down = "Down" }
 after = { step = 2, left = 7, stage = 0, laps = 0 }
 
 # the fast fall with a slowdown of 2: still 8 left, run down to 7
@@ -721,7 +721,7 @@ id = "C-fast-fall-liquid"
 source = "constructed"
 entries = ["FastFall"]
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "+0005.0000", heading_down = true, step_slowdown = 2 }
+inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "+0005.0000", heading_down = "Down", step_slowdown = 2 }
 after = { step = 2, left = 7, stage = 0, laps = 0 }
 
 # in a fall pose but rising at 5 px a frame on step 1: its size counts, so the fast fall step 2, 8 left, run down to 7
@@ -776,7 +776,7 @@ id = "C-rising-down"
 source = "constructed"
 entries = ["RisingHold", "ClipPlays"]
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Jumping Right Forward", clip = "jump", heading_down = true }
+inputs = { pose = "Upright Jumping Right Forward", clip = "jump", heading_down = "Down" }
 after = { step = 2, left = 12, stage = 0, laps = 0 }
 
 # dashing, no booster: step 2 held the plain pace's 10, not the clip's 5
@@ -785,7 +785,7 @@ id = "C-pace-plain"
 source = "constructed"
 entries = ["RunPace"]
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = true }
+inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held" }
 after = { step = 2, left = 10, stage = 0, laps = 0 }
 
 # dashing, the booster at stage 3: step 2 held stage 3's 4, plus slowdown 1
@@ -794,7 +794,7 @@ id = "C-pace-boost"
 source = "constructed"
 entries = ["RunPace"]
 before = { step = 1, left = 1, stage = 3, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = true, items = ["SpeedBooster"], step_slowdown = 1 }
+inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"], step_slowdown = 1 }
 after = { step = 2, left = 5, stage = 3, laps = 1 }
 
 # dashing, run held, no booster, at the lap's end: step 0 held the plain pace's 11 + 2 slowdown
@@ -803,7 +803,7 @@ id = "C-lap-plain"
 source = "constructed"
 entries = ["RunPace"]
 before = { step = 4, left = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = true, step_slowdown = 2 }
+inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", step_slowdown = 2 }
 after = { step = 0, left = 13, stage = 0, laps = 0 }
 
 # dashing, run let go, at the lap's end: the clip's again, step 0 held the clip's 6
@@ -821,7 +821,7 @@ id = "C-lap-again-mid"
 source = "constructed"
 entries = ["RunPace"]
 before = { step = 4, left = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "stride", dash = "On", run_held = true }
+inputs = { pose = "Upright Running Right Forward", clip = "stride", dash = "On", run_held = "Held" }
 after = { step = 0, left = 11, stage = 0, laps = 0 }
 
 # dashing, run held, moving on to a rest: that control ends the lap too, step 0 held the plain pace's 11
@@ -830,7 +830,7 @@ id = "C-lap-at-rest"
 source = "constructed"
 entries = ["RunPace"]
 before = { step = 0, left = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "pause", dash = "On", run_held = true }
+inputs = { pose = "Upright Running Right Forward", clip = "pause", dash = "On", run_held = "Held" }
 after = { step = 0, left = 11, stage = 0, laps = 0 }
 
 # the dash lost at stage 2 as the clip moves on: step 2 held stage 2's 7, then stage 0 with 0 laps
@@ -839,7 +839,7 @@ id = "C-dash-lost-moving-on"
 source = "constructed"
 entries = ["RunPace", "BoostStages"]
 before = { step = 1, left = 1, stage = 2, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "Lost", run_held = true, items = ["SpeedBooster"] }
+inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "Lost", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 2, left = 7, stage = 0, laps = 0 }
 
 # a dash begins with the booster and is lost later in the frame as she slows in the same running
@@ -849,7 +849,7 @@ id = "C-dash-began-and-lost"
 source = "constructed"
 entries = ["BoostStages", "RunPace"]
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "BeganAndLost", run_held = true, items = ["SpeedBooster"] }
+inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "BeganAndLost", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 2, left = 13, stage = 0, laps = 0 }
 
 # dashing at stage 2, her moves stop the dash (she runs into a wall) before the clip moves on:
@@ -859,7 +859,7 @@ id = "C-dash-stopped"
 source = "constructed"
 entries = ["BoostStages", "RunPace"]
 before = { step = 1, left = 1, stage = 2, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "Stopped", run_held = true, items = ["SpeedBooster"] }
+inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "Stopped", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 2, left = 5, stage = 0, laps = 0 }
 
 # not dashing: step 2 held the clip's 5
@@ -868,7 +868,7 @@ id = "C-not-dashing"
 source = "constructed"
 entries = ["RunPace"]
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", run_held = true }
+inputs = { pose = "Upright Running Right Forward", clip = "run", run_held = "Held" }
 after = { step = 2, left = 5, stage = 0, laps = 0 }
 
 # dashing in a jump, not running: step 3 held the clip's own 6, not a pace's
@@ -877,7 +877,7 @@ id = "C-dash-jump"
 source = "constructed"
 entries = ["RunPace"]
 before = { step = 2, left = 1, stage = 2, laps = 1 }
-inputs = { pose = "Upright Jumping Right Forward", clip = "jump", dash = "On", run_held = true, items = ["SpeedBooster"], heading_down = true }
+inputs = { pose = "Upright Jumping Right Forward", clip = "jump", dash = "On", run_held = "Held", items = ["SpeedBooster"], heading_down = "Down" }
 after = { step = 3, left = 6, stage = 2, laps = 1 }
 
 # a dash begins with the booster: stage 0 with its 1 lap; the step moves on at stage 0's pace, 11
@@ -886,7 +886,7 @@ id = "C-began-booster"
 source = "constructed"
 entries = ["BoostStages"]
 before = { step = 0, left = 1, stage = 2, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "Began", run_held = true, items = ["SpeedBooster"] }
+inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "Began", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 1, left = 11, stage = 0, laps = 1 }
 
 # a dash begins without it: stage 0, 0 laps
@@ -895,7 +895,7 @@ id = "C-began-plain"
 source = "constructed"
 entries = ["BoostStages"]
 before = { step = 0, left = 3, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "Began", run_held = true }
+inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "Began", run_held = "Held" }
 after = { step = 0, left = 2, stage = 0, laps = 0 }
 
 # at stage 4 with 2 laps left, the lap's end: 1 lap left, and the clip's again: step 0 held the clip's 6
@@ -904,7 +904,7 @@ id = "C-lap-count"
 source = "constructed"
 entries = ["CountedLapHold", "BoostStages", "ClipControls"]
 before = { step = 4, left = 1, stage = 4, laps = 2 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = true, items = ["SpeedBooster"] }
+inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 0, left = 6, stage = 4, laps = 1 }
 
 # boosting with 2 laps left, the lap's end at a rest: 1 lap left, and the clip's rest: step 1, 0 left
@@ -913,7 +913,7 @@ id = "C-lap-count-rest"
 source = "constructed"
 entries = ["CountedLapHold", "BoostStages", "ClipControls"]
 before = { step = 0, left = 1, stage = 4, laps = 2 }
-inputs = { pose = "Upright Running Right Forward", clip = "pause", dash = "On", run_held = true, items = ["SpeedBooster"] }
+inputs = { pose = "Upright Running Right Forward", clip = "pause", dash = "On", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 1, left = 0, stage = 4, laps = 1 }
 
 # the same with run let go: the laps stay 2, and the clip's again
@@ -931,7 +931,7 @@ id = "C-stage-up"
 source = "constructed"
 entries = ["BoostStages"]
 before = { step = 4, left = 1, stage = 1, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = true, items = ["SpeedBooster"], step_slowdown = 1 }
+inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"], step_slowdown = 1 }
 after = { step = 0, left = 9, stage = 2, laps = 1 }
 
 # an adjusted game whose stages last 3, 2, 4, 1 and 3 laps: stage 1, 1 lap left, the lap's end: stage 2 with its 4 laps, step 0 held stage 2's 8
@@ -941,7 +941,7 @@ source = "constructed"
 entries = ["BoostStages"]
 rules = { laps_per_stage = [3, 2, 4, 1, 3] }
 before = { step = 4, left = 1, stage = 1, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = true, items = ["SpeedBooster"] }
+inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 0, left = 8, stage = 2, laps = 4 }
 
 # the same adjusted game: boosting with 1 lap left, the lap's end: stage 4 with its 3 laps, step 0 held the boosting pace's 4
@@ -951,7 +951,7 @@ source = "constructed"
 entries = ["BoostStages"]
 rules = { laps_per_stage = [3, 2, 4, 1, 3] }
 before = { step = 4, left = 1, stage = 4, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = true, items = ["SpeedBooster"] }
+inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 0, left = 4, stage = 4, laps = 3 }
 
 # the same adjusted game: a dash begins with the booster: stage 0 with its 3 laps; the step moves on at stage 0's pace, 11
@@ -961,7 +961,7 @@ source = "constructed"
 entries = ["BoostStages"]
 rules = { laps_per_stage = [3, 2, 4, 1, 3] }
 before = { step = 0, left = 1, stage = 2, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "Began", run_held = true, items = ["SpeedBooster"] }
+inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "Began", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 1, left = 11, stage = 0, laps = 3 }
 
 # boosting, 1 lap left, the lap's end, slowdown 2: its 2 laps, step 0 held the boosting pace's 4 + 2
@@ -970,7 +970,7 @@ id = "C-boosting-lap"
 source = "constructed"
 entries = ["BoostStages"]
 before = { step = 4, left = 1, stage = 4, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = true, items = ["SpeedBooster"], step_slowdown = 2 }
+inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"], step_slowdown = 2 }
 after = { step = 0, left = 6, stage = 4, laps = 2 }
 
 # the dash lost while boosting: stage 0, 0 laps
@@ -997,7 +997,7 @@ id = "C-boost-quirk-0"
 source = "constructed"
 entries = ["BoostingLap", "BoostStages"]
 before = { step = 4, left = 1, stage = 3, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = true, items = ["SpeedBooster"] }
+inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 0, left = 14, stage = 4, laps = 1, sounds = ["Boosting"] }
 
 # with 2 waiting: stage 2's pace, 8, and its 1 lap
@@ -1006,7 +1006,7 @@ id = "C-boost-quirk-2"
 source = "constructed"
 entries = ["BoostingLap"]
 before = { step = 4, left = 1, stage = 3, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = true, items = ["SpeedBooster"], sounds_waiting = 2 }
+inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"], sounds_waiting = 2 }
 after = { step = 0, left = 8, stage = 4, laps = 1, sounds = ["Boosting"] }
 
 # with 4 waiting: stage 4's pace, 4, and its 2 laps
@@ -1015,7 +1015,7 @@ id = "C-boost-quirk-4"
 source = "constructed"
 entries = ["BoostingLap"]
 before = { step = 4, left = 1, stage = 3, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = true, items = ["SpeedBooster"], sounds_waiting = 4 }
+inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"], sounds_waiting = 4 }
 after = { step = 0, left = 4, stage = 4, laps = 2, sounds = ["Boosting"] }
 
 # the first boosting lap (stage 4, 1 lap left) moving on to step 1: the boosting pace's 7, not stage 0's 11
@@ -1024,7 +1024,7 @@ id = "C-boosting-first-lap"
 source = "constructed"
 entries = ["BoostingLap", "RunPace"]
 before = { step = 0, left = 1, stage = 4, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = true, items = ["SpeedBooster"] }
+inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 1, left = 7, stage = 4, laps = 1 }
 
 # Five waiting cues use the retained first hold and laps of stage 3.
@@ -1033,7 +1033,7 @@ id = "C-boost-quirk-5"
 source = "constructed"
 entries = ["BoostingLap"]
 before = { step = 4, left = 1, stage = 3, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = true, items = ["SpeedBooster"], sounds_waiting = 5 }
+inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"], sounds_waiting = 5 }
 after = { step = 0, left = 7, stage = 4, laps = 1, sounds = ["Boosting"] }
 
 # with 6 waiting: stage 3's pace, 7, and its 1 lap
@@ -1042,7 +1042,7 @@ id = "C-boost-quirk-6"
 source = "constructed"
 entries = ["BoostingLap"]
 before = { step = 4, left = 1, stage = 3, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = true, items = ["SpeedBooster"], sounds_waiting = 6 }
+inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"], sounds_waiting = 6 }
 after = { step = 0, left = 7, stage = 4, laps = 1, sounds = ["Boosting"] }
 
 # facing the screen, 8 left becomes 7
@@ -1060,7 +1060,7 @@ id = "R-restart-a"
 source = "area-maridia:387"
 entries = ["StandingRestart"]
 before = { step = 0, left = 1 }
-inputs = { pose = "Upright Still Left Forward", clip = "long", standing_restarts = true, items = ["SpeedBooster", "ScrewAttack"] }
+inputs = { pose = "Upright Still Left Forward", clip = "long", standing_restarts = "Present", items = ["SpeedBooster", "ScrewAttack"] }
 after = { step = 0, left = 15, stage = 0, laps = 0 }
 
 # standing right with 7 left: step 0, 15 left
@@ -1069,7 +1069,7 @@ id = "R-restart-b"
 source = "boss-phantoon:1052"
 entries = ["StandingRestart"]
 before = { step = 0, left = 7 }
-inputs = { pose = "Upright Still Right Forward", clip = "long", standing_restarts = true, items = ["SpeedBooster"] }
+inputs = { pose = "Upright Still Right Forward", clip = "long", standing_restarts = "Present", items = ["SpeedBooster"] }
 after = { step = 0, left = 15, stage = 0, laps = 0 }
 
 # running left, a dash begins with the booster: stage 0 with 1 lap; 2 left run down to 1
@@ -1078,7 +1078,7 @@ id = "R-began"
 source = "boss-phantoon:351"
 entries = ["BoostStages"]
 before = { step = 0, left = 2 }
-inputs = { pose = "Upright Running Left Forward", clip = "run", dash = "Began", run_held = true, items = ["SpeedBooster"] }
+inputs = { pose = "Upright Running Left Forward", clip = "run", dash = "Began", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 0, left = 1, stage = 0, laps = 1 }
 
 # jumping left aimed down-forward and heading down, the dash lost while boosting: stage 0, 0 laps; 15 left become 14
@@ -1087,7 +1087,7 @@ id = "R-lost-a"
 source = "chain-0100-B07A:3"
 entries = ["BoostStages"]
 before = { step = 1, left = 15, stage = 4, laps = 2 }
-inputs = { pose = "Upright Jumping Left DownForward", clip = "long", dash = "Lost", items = ["SpeedBooster"], heading_down = true, vertical_speed = "+0000.FC00" }
+inputs = { pose = "Upright Jumping Left DownForward", clip = "long", dash = "Lost", items = ["SpeedBooster"], heading_down = "Down", vertical_speed = "+0000.FC00" }
 after = { step = 1, left = 14, stage = 0, laps = 0 }
 
 # falling left, the dash lost at stage 3: stage 0, 0 laps; 2 left become 1
@@ -1096,7 +1096,7 @@ id = "R-lost-b"
 source = "chain-0314-DAE1:108"
 entries = ["BoostStages"]
 before = { step = 0, left = 2, stage = 3, laps = 1 }
-inputs = { pose = "Upright Falling Left Forward", clip = "long", dash = "Lost", items = ["SpeedBooster", "SpaceJump", "ScrewAttack"], heading_down = true, vertical_speed = "+0000.C400" }
+inputs = { pose = "Upright Falling Left Forward", clip = "long", dash = "Lost", items = ["SpeedBooster", "SpaceJump", "ScrewAttack"], heading_down = "Down", vertical_speed = "+0000.C400" }
 after = { step = 0, left = 1, stage = 0, laps = 0 }
 
 # Each [[opportunity]] checks one rule of the frame's sounds (spec section 9): kind Contact (the
@@ -1125,8 +1125,8 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 3, left = 0, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = false, boss = false, special_colours = false }
-expected = { sounds = ["Footstep"], contact = true }
+inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
+expected = { sounds = ["Footstep"], contact = "Present" }
 
 [[opportunity]]
 id = "C-contact-cinematic"
@@ -1135,8 +1135,8 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 3, left = 0, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = true, boss = false, special_colours = false }
-expected = { sounds = [], contact = true }
+inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = "Active", boss = "Inactive", special_colours = "Inactive" }
+expected = { sounds = [], contact = "Present" }
 
 [[opportunity]]
 id = "C-contact-boss"
@@ -1145,8 +1145,8 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 3, left = 0, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = false, boss = true, special_colours = false }
-expected = { sounds = [], contact = true }
+inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = "Inactive", boss = "Active", special_colours = "Inactive" }
+expected = { sounds = [], contact = "Present" }
 
 [[opportunity]]
 id = "C-contact-colours"
@@ -1155,8 +1155,8 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 3, left = 0, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = false, boss = false, special_colours = true }
-expected = { sounds = [], contact = true }
+inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Active" }
+expected = { sounds = [], contact = "Present" }
 
 [[opportunity]]
 id = "C-contact-boost"
@@ -1165,8 +1165,8 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 2, left = 1, stage = 4, laps = 2 }
 after = { step = 3, left = 0, stage = 4, laps = 2 }
-inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = false, boss = false, special_colours = false }
-expected = { sounds = [], contact = true }
+inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
+expected = { sounds = [], contact = "Present" }
 
 [[opportunity]]
 id = "C-contact-other"
@@ -1175,8 +1175,8 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 3, left = 0, stage = 0, laps = 0 }
-inputs = { pose = "Upright Jumping Right Forward", clip = "invented_stride", cinematic = false, boss = false, special_colours = false }
-expected = { sounds = [], contact = false }
+inputs = { pose = "Upright Jumping Right Forward", clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
+expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
 id = "C-contact-early"
@@ -1185,8 +1185,8 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 2, left = 2, stage = 0, laps = 0 }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = false, boss = false, special_colours = false }
-expected = { sounds = [], contact = false }
+inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
+expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
 id = "C-contact-zero"
@@ -1195,8 +1195,8 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 2, left = 0, stage = 0, laps = 0 }
 after = { step = 3, left = 0, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = false, boss = false, special_colours = false }
-expected = { sounds = [], contact = false }
+inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
+expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
 id = "C-contact-unmarked"
@@ -1205,8 +1205,8 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 1, left = 1, stage = 0, laps = 0 }
 after = { step = 2, left = 7, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = false, boss = false, special_colours = false }
-expected = { sounds = [], contact = false }
+inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
+expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
 id = "R-contact"
@@ -1215,8 +1215,8 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 3, left = 0, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = false, boss = false, special_colours = false }
-expected = { sounds = ["Footstep"], contact = true }
+inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
+expected = { sounds = ["Footstep"], contact = "Present" }
 
 [[opportunity]]
 id = "C-start-plain"
@@ -1225,8 +1225,8 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 0, left = 6, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", submerged = false, cinematic = false }
-expected = { sounds = ["PlainSpin"], contact = false }
+inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", submerged = "AboveLiquid", cinematic = "Inactive" }
+expected = { sounds = ["PlainSpin"], contact = "Absent" }
 
 [[opportunity]]
 id = "C-start-continued"
@@ -1235,8 +1235,8 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 1, left = 11, stage = 0, laps = 0 }
-inputs = { pose = "Upright Spinning Right Forward", pose_after = "Upright Spinning Left Forward", clip = "spin", clip_after = "twirl", submerged = false, cinematic = false }
-expected = { sounds = [], contact = false }
+inputs = { pose = "Upright Spinning Right Forward", pose_after = "Upright Spinning Left Forward", clip = "spin", clip_after = "twirl", submerged = "AboveLiquid", cinematic = "Inactive" }
+expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
 id = "C-start-wall"
@@ -1245,8 +1245,8 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 1, left = 9, stage = 0, laps = 0 }
-inputs = { pose = "Upright WallJumping Right Forward", pose_after = "Upright Spinning Right Forward", clip = "walljump", clip_after = "spin", submerged = false, cinematic = false }
-expected = { sounds = [], contact = false }
+inputs = { pose = "Upright WallJumping Right Forward", pose_after = "Upright Spinning Right Forward", clip = "walljump", clip_after = "spin", submerged = "AboveLiquid", cinematic = "Inactive" }
+expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
 id = "C-start-cinematic"
@@ -1255,8 +1255,8 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 0, left = 6, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", submerged = false, cinematic = true }
-expected = { sounds = [], contact = false }
+inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", submerged = "AboveLiquid", cinematic = "Active" }
+expected = { sounds = [], contact = "Absent" }
 
 # her pose after the same spinning pose: no selection sounds, though a changed spin with the
 # space jump would (C-start-space-continued)
@@ -1267,8 +1267,8 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 3, left = 5, stage = 0, laps = 0 }
-inputs = { pose = "Upright Spinning Right Forward", pose_after = "Upright Spinning Right Forward", clip = "spin", items = ["SpaceJump"], submerged = false, cinematic = false }
-expected = { sounds = [], contact = false }
+inputs = { pose = "Upright Spinning Right Forward", pose_after = "Upright Spinning Right Forward", clip = "spin", items = ["SpaceJump"], submerged = "AboveLiquid", cinematic = "Inactive" }
+expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
 id = "C-start-other"
@@ -1277,8 +1277,8 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 3, left = 9, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Running Left Forward", clip = "run", submerged = false, cinematic = false }
-expected = { sounds = [], contact = false }
+inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Running Left Forward", clip = "run", submerged = "AboveLiquid", cinematic = "Inactive" }
+expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
 id = "C-start-submerged"
@@ -1287,8 +1287,8 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 0, left = 9, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", submerged = true, cinematic = false, step_slowdown = 3, start_slowdown = 3 }
-expected = { sounds = [], contact = false }
+inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", submerged = "Submerged", cinematic = "Inactive", step_slowdown = 3, start_slowdown = 3 }
+expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
 id = "C-start-space"
@@ -1297,8 +1297,8 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 0, left = 6, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", items = ["SpaceJump"], submerged = false, cinematic = false }
-expected = { sounds = ["SpaceJump"], contact = false }
+inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", items = ["SpaceJump"], submerged = "AboveLiquid", cinematic = "Inactive" }
+expected = { sounds = ["SpaceJump"], contact = "Absent" }
 
 [[opportunity]]
 id = "C-start-space-continued"
@@ -1307,8 +1307,8 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 1, left = 11, stage = 0, laps = 0 }
-inputs = { pose = "Upright Spinning Right Forward", pose_after = "Upright Spinning Left Forward", clip = "spin", clip_after = "twirl", items = ["SpaceJump"], submerged = false, cinematic = false }
-expected = { sounds = ["SpaceJump"], contact = false }
+inputs = { pose = "Upright Spinning Right Forward", pose_after = "Upright Spinning Left Forward", clip = "spin", clip_after = "twirl", items = ["SpaceJump"], submerged = "AboveLiquid", cinematic = "Inactive" }
+expected = { sounds = ["SpaceJump"], contact = "Absent" }
 
 [[opportunity]]
 id = "C-start-space-cinematic"
@@ -1317,8 +1317,8 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 0, left = 6, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", items = ["SpaceJump"], submerged = false, cinematic = true }
-expected = { sounds = ["SpaceJump"], contact = false }
+inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", items = ["SpaceJump"], submerged = "AboveLiquid", cinematic = "Active" }
+expected = { sounds = ["SpaceJump"], contact = "Absent" }
 
 [[opportunity]]
 id = "C-start-screw"
@@ -1327,8 +1327,8 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 0, left = 6, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", items = ["ScrewAttack"], submerged = false, cinematic = false }
-expected = { sounds = ["ScrewAttack"], contact = false }
+inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", items = ["ScrewAttack"], submerged = "AboveLiquid", cinematic = "Inactive" }
+expected = { sounds = ["ScrewAttack"], contact = "Absent" }
 
 [[opportunity]]
 id = "C-start-both"
@@ -1337,8 +1337,8 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 0, left = 6, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", items = ["SpaceJump", "ScrewAttack"], submerged = false, cinematic = false }
-expected = { sounds = ["ScrewAttack"], contact = false }
+inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", items = ["SpaceJump", "ScrewAttack"], submerged = "AboveLiquid", cinematic = "Inactive" }
+expected = { sounds = ["ScrewAttack"], contact = "Absent" }
 
 [[opportunity]]
 id = "C-start-screw-cinematic"
@@ -1347,8 +1347,8 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 0, left = 6, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", items = ["ScrewAttack"], submerged = false, cinematic = true }
-expected = { sounds = ["ScrewAttack"], contact = false }
+inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", items = ["ScrewAttack"], submerged = "AboveLiquid", cinematic = "Active" }
+expected = { sounds = ["ScrewAttack"], contact = "Absent" }
 
 [[opportunity]]
 id = "C-start-screw-continued"
@@ -1357,8 +1357,8 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 1, left = 9, stage = 0, laps = 0 }
-inputs = { pose = "Upright WallJumping Right Forward", pose_after = "Upright Spinning Right Forward", clip = "walljump", clip_after = "spin", items = ["ScrewAttack"], submerged = false, cinematic = false }
-expected = { sounds = [], contact = false }
+inputs = { pose = "Upright WallJumping Right Forward", pose_after = "Upright Spinning Right Forward", clip = "walljump", clip_after = "spin", items = ["ScrewAttack"], submerged = "AboveLiquid", cinematic = "Inactive" }
+expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
 id = "R-start"
@@ -1367,8 +1367,8 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 0, left = 6, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", submerged = false, cinematic = false }
-expected = { sounds = ["PlainSpin"], contact = false }
+inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", submerged = "AboveLiquid", cinematic = "Inactive" }
+expected = { sounds = ["PlainSpin"], contact = "Absent" }
 
 [[opportunity]]
 id = "C-end-spin"
@@ -1378,7 +1378,7 @@ entries = ["SpinEnds"]
 before = { step = 2, left = 1, stage = 0, laps = 0, kept = "Spinning" }
 after = { step = 2, left = 1, stage = 0, laps = 0, kept = "Spinning" }
 inputs = { pose = "Upright Falling Right Forward" }
-expected = { sounds = ["SpinEnded"], contact = false }
+expected = { sounds = ["SpinEnded"], contact = "Absent" }
 
 [[opportunity]]
 id = "C-end-wall"
@@ -1388,7 +1388,7 @@ entries = ["SpinEnds"]
 before = { step = 2, left = 1, stage = 0, laps = 0, kept = "WallJumping" }
 after = { step = 2, left = 1, stage = 0, laps = 0, kept = "WallJumping" }
 inputs = { pose = "Upright Running Right Forward" }
-expected = { sounds = ["SpinEnded"], contact = false }
+expected = { sounds = ["SpinEnded"], contact = "Absent" }
 
 [[opportunity]]
 id = "C-end-frozen"
@@ -1398,7 +1398,7 @@ entries = ["SpinEnds"]
 before = { step = 2, left = 1, stage = 0, laps = 0, kept = "Spinning" }
 after = { step = 2, left = 1, stage = 0, laps = 0, kept = "Spinning" }
 inputs = { pose = "Upright Running Right Forward" }
-expected = { sounds = ["SpinEnded"], contact = false }
+expected = { sounds = ["SpinEnded"], contact = "Absent" }
 
 [[opportunity]]
 id = "C-end-neither"
@@ -1408,7 +1408,7 @@ entries = ["SpinEnds"]
 before = { step = 2, left = 1, stage = 0, laps = 0, kept = "Running" }
 after = { step = 2, left = 1, stage = 0, laps = 0, kept = "Running" }
 inputs = { pose = "Upright Falling Right Forward" }
-expected = { sounds = [], contact = false }
+expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
 id = "C-end-spin-spin"
@@ -1418,7 +1418,7 @@ entries = ["SpinEnds"]
 before = { step = 2, left = 1, stage = 0, laps = 0, kept = "Spinning" }
 after = { step = 2, left = 1, stage = 0, laps = 0, kept = "Spinning" }
 inputs = { pose = "Upright Spinning Right Forward" }
-expected = { sounds = [], contact = false }
+expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
 id = "C-end-spin-wall"
@@ -1428,7 +1428,7 @@ entries = ["SpinEnds"]
 before = { step = 2, left = 1, stage = 0, laps = 0, kept = "Spinning" }
 after = { step = 2, left = 1, stage = 0, laps = 0, kept = "Spinning" }
 inputs = { pose = "Upright WallJumping Right Forward" }
-expected = { sounds = [], contact = false }
+expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
 id = "C-end-wall-spin"
@@ -1438,7 +1438,7 @@ entries = ["SpinEnds"]
 before = { step = 2, left = 1, stage = 0, laps = 0, kept = "WallJumping" }
 after = { step = 2, left = 1, stage = 0, laps = 0, kept = "WallJumping" }
 inputs = { pose = "Upright Spinning Right Forward" }
-expected = { sounds = [], contact = false }
+expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
 id = "C-end-wall-wall"
@@ -1448,7 +1448,7 @@ entries = ["SpinEnds"]
 before = { step = 2, left = 1, stage = 0, laps = 0, kept = "WallJumping" }
 after = { step = 2, left = 1, stage = 0, laps = 0, kept = "WallJumping" }
 inputs = { pose = "Upright WallJumping Right Forward" }
-expected = { sounds = [], contact = false }
+expected = { sounds = [], contact = "Absent" }
 
 # a prepared frame replaces a kept spin with her running: drawing asks for nothing
 [[opportunity]]
@@ -1458,8 +1458,8 @@ kind = "NormalDraw"
 entries = ["SpinEnds"]
 before = { step = 2, left = 1, stage = 0, laps = 0, kept = "Spinning" }
 after = { step = 2, left = 1, stage = 0, laps = 0, kept = "Running" }
-inputs = { prepared = true, pose = "Upright Running Right Forward" }
-expected = { sounds = [], contact = false }
+inputs = { prepared = "Prepared", pose = "Upright Running Right Forward" }
+expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
 id = "C-door-spin"
@@ -1468,8 +1468,8 @@ kind = "PassageEntry"
 entries = ["AtTheDoor"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
-inputs = { pose = "Upright Spinning Right Forward", shoot_held = true, charge = 23 }
-expected = { sounds = ["SpinEnded"], contact = false }
+inputs = { pose = "Upright Spinning Right Forward", shoot_held = "Held", charge = 23 }
+expected = { sounds = ["SpinEnded"], contact = "Absent" }
 
 [[opportunity]]
 id = "C-door-wall"
@@ -1478,8 +1478,8 @@ kind = "PassageEntry"
 entries = ["AtTheDoor"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
-inputs = { pose = "Upright WallJumping Right Forward", shoot_held = false, charge = 0 }
-expected = { sounds = ["SpinEnded"], contact = false }
+inputs = { pose = "Upright WallJumping Right Forward", shoot_held = "Released", charge = 0 }
+expected = { sounds = ["SpinEnded"], contact = "Absent" }
 
 [[opportunity]]
 id = "C-door-quiet"
@@ -1488,8 +1488,8 @@ kind = "PassageEntry"
 entries = ["AtTheDoor"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", shoot_held = false, charge = 0 }
-expected = { sounds = ["SamusSilence"], contact = false }
+inputs = { pose = "Upright Running Right Forward", shoot_held = "Released", charge = 0 }
+expected = { sounds = ["SamusSilence"], contact = "Absent" }
 
 [[opportunity]]
 id = "C-door-below"
@@ -1498,8 +1498,8 @@ kind = "PassageEntry"
 entries = ["AtTheDoor"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", shoot_held = false, charge = 15 }
-expected = { sounds = ["SamusSilence"], contact = false }
+inputs = { pose = "Upright Running Right Forward", shoot_held = "Released", charge = 15 }
+expected = { sounds = ["SamusSilence"], contact = "Absent" }
 
 [[opportunity]]
 id = "C-door-held"
@@ -1508,8 +1508,8 @@ kind = "PassageEntry"
 entries = ["AtTheDoor"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", shoot_held = true, charge = 0 }
-expected = { sounds = [], contact = false }
+inputs = { pose = "Upright Running Right Forward", shoot_held = "Held", charge = 0 }
+expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
 id = "C-door-threshold"
@@ -1518,8 +1518,8 @@ kind = "PassageEntry"
 entries = ["AtTheDoor"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", shoot_held = false, charge = 16 }
-expected = { sounds = [], contact = false }
+inputs = { pose = "Upright Running Right Forward", shoot_held = "Released", charge = 16 }
+expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
 id = "C-door-above"
@@ -1528,8 +1528,8 @@ kind = "PassageEntry"
 entries = ["AtTheDoor"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", shoot_held = false, charge = 17 }
-expected = { sounds = [], contact = false }
+inputs = { pose = "Upright Running Right Forward", shoot_held = "Released", charge = 17 }
+expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
 id = "R-door"
@@ -1538,8 +1538,8 @@ kind = "PassageEntry"
 entries = ["AtTheDoor"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", shoot_held = false, charge = 0 }
-expected = { sounds = ["SamusSilence"], contact = false }
+inputs = { pose = "Upright Running Right Forward", shoot_held = "Released", charge = 0 }
+expected = { sounds = ["SamusSilence"], contact = "Absent" }
 
 # An [[appearance_work]] is one whole frame that combines rules checked alone above: parts
 # lists the parts it has (spec §1.3: "initialization", "movement", "preparation", "drawing"),
@@ -1558,7 +1558,7 @@ parts = ["initialization"]
 before = { step = 4, left = 9, stage = 3, laps = 1, kept = "Spinning", cannon_delay = 0, visor_delay = 7, visor_step = 5, charge_glow_position = 2 }
 inputs = { pose = "Upright Spinning Right Forward", clip = "spin" }
 sounds = []
-contact = false
+contact = "Absent"
 after = { step = 0, left = 0, stage = 0, laps = 0, kept = "Still", cannon_delay = 2, visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 
 # her wall jump's clip branches to the plain spin as her moves take her out of it into a fall:
@@ -1571,7 +1571,7 @@ parts = ["movement", "preparation", "drawing"]
 before = { step = 0, left = 1, kept = "WallJumping" }
 inputs = { pose = "Upright WallJumping Right Forward", clip = "walljump", pose_after = "Upright Falling Right Forward", clip_after = "fall" }
 sounds = ["PlainSpin", "SpinEnded"]
-contact = false
+contact = "Absent"
 after = { step = 0, left = 9, stage = 0, laps = 0, kept = "WallJumping" }
 
 # the frame's preparation keeps her spin, her moves take her out of it into a fall, and drawing
@@ -1585,7 +1585,7 @@ parts = ["movement", "preparation", "drawing"]
 before = { step = 2, left = 1, kept = "Spinning" }
 inputs = { pose = "Upright Spinning Right Forward", clip = "spin", pose_after = "Upright Falling Right Forward", clip_after = "fall" }
 sounds = ["SpinEnded"]
-contact = false
+contact = "Absent"
 after = { step = 0, left = 9, stage = 0, laps = 0, kept = "Spinning" }
 
 # a prepared frame keeps the spin she starts it in over her kept run, then her moves take her
@@ -1598,7 +1598,7 @@ parts = ["movement", "preparation", "drawing"]
 before = { step = 2, left = 1, kept = "Running" }
 inputs = { pose = "Upright Spinning Right Forward", clip = "spin", pose_after = "Upright Falling Right Forward", clip_after = "fall" }
 sounds = ["SpinEnded"]
-contact = false
+contact = "Absent"
 after = { step = 0, left = 9, stage = 0, laps = 0, kept = "Spinning" }
 
 # the last frame of a running contact picture, then she takes a spin: the footstep, then the
@@ -1611,7 +1611,7 @@ parts = ["movement", "preparation"]
 before = { step = 2, left = 1, kept = "Running" }
 inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", pose_after = "Upright Spinning Right Forward", clip_after = "spin" }
 sounds = ["Footstep", "PlainSpin"]
-contact = true
+contact = "Present"
 after = { step = 0, left = 6, stage = 0, laps = 0, kept = "Running" }
 
 [[opportunity]]
@@ -1621,8 +1621,8 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 2, left = 1, stage = 3, laps = 1 }
 after = { step = 3, left = 0, stage = 3, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = false, boss = false, special_colours = false }
-expected = { sounds = ["Footstep"], contact = true }
+inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
+expected = { sounds = ["Footstep"], contact = "Present" }
 
 [[opportunity]]
 id = "C-start-submerged-both"
@@ -1631,8 +1631,8 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 0, left = 9, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", items = ["SpaceJump", "ScrewAttack"], submerged = true, cinematic = false, step_slowdown = 3, start_slowdown = 3 }
-expected = { sounds = [], contact = false }
+inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", items = ["SpaceJump", "ScrewAttack"], submerged = "Submerged", cinematic = "Inactive", step_slowdown = 3, start_slowdown = 3 }
+expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
 id = "C-start-continued-cinematic"
@@ -1641,8 +1641,8 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 1, left = 11, stage = 0, laps = 0 }
-inputs = { pose = "Upright Spinning Right Forward", pose_after = "Upright Spinning Left Forward", clip = "spin", clip_after = "twirl", submerged = false, cinematic = true }
-expected = { sounds = [], contact = false }
+inputs = { pose = "Upright Spinning Right Forward", pose_after = "Upright Spinning Left Forward", clip = "spin", clip_after = "twirl", submerged = "AboveLiquid", cinematic = "Active" }
+expected = { sounds = [], contact = "Absent" }
 
 # running to running aimed up-forward as the clip moves on to step 2: kept, with the hold the
 # running clip gave it (5), not the ball clip's step 2 hold (9)
@@ -1672,10 +1672,10 @@ source = "constructed"
 entries = ["CannonItemDelay"]
 initial_delay = 0
 steps = [
-  { kind = "controls", item_before = "None", item_after = "Missiles", eligible = true, expected_delay = 1, expected_may_follow = false },
-  { kind = "draw", expected_delay = 1, expected_may_follow = false },
-  { kind = "controls", item_before = "Missiles", item_after = "Missiles", eligible = true, expected_delay = 0, expected_may_follow = true },
-  { kind = "draw", expected_delay = 0, expected_may_follow = true },
+  { kind = "controls", item_before = "None", item_after = "Missiles", eligibility = "CanSwitch", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "draw", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "controls", item_before = "Missiles", item_after = "Missiles", eligibility = "CanSwitch", expected_delay = 0, expected_may_follow = "Ready" },
+  { kind = "draw", expected_delay = 0, expected_may_follow = "Ready" },
 ]
 
 [[cannon_readiness]]
@@ -1684,10 +1684,10 @@ source = "constructed"
 entries = ["CannonItemDelay"]
 initial_delay = 0
 steps = [
-  { kind = "controls", item_before = "Missiles", item_after = "None", eligible = true, switched = true, expected_delay = 1, expected_may_follow = false },
-  { kind = "draw", expected_delay = 1, expected_may_follow = false },
-  { kind = "controls", item_before = "None", item_after = "None", eligible = true, expected_delay = 0, expected_may_follow = true },
-  { kind = "draw", expected_delay = 0, expected_may_follow = true },
+  { kind = "controls", item_before = "Missiles", item_after = "None", eligibility = "CanSwitch", switched = "Switched", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "draw", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "controls", item_before = "None", item_after = "None", eligibility = "CanSwitch", expected_delay = 0, expected_may_follow = "Ready" },
+  { kind = "draw", expected_delay = 0, expected_may_follow = "Ready" },
 ]
 
 [[cannon_readiness]]
@@ -1696,10 +1696,10 @@ source = "constructed"
 entries = ["CannonItemDelay"]
 initial_delay = 0
 steps = [
-  { kind = "controls", item_before = "None", item_after = "Missiles", eligible = true, expected_delay = 1, expected_may_follow = false },
-  { kind = "controls", item_before = "Missiles", item_after = "SuperMissiles", eligible = true, expected_delay = 1, expected_may_follow = false },
-  { kind = "controls", item_before = "SuperMissiles", item_after = "PowerBombs", eligible = true, expected_delay = 1, expected_may_follow = false },
-  { kind = "controls", item_before = "PowerBombs", item_after = "PowerBombs", eligible = true, expected_delay = 0, expected_may_follow = true },
+  { kind = "controls", item_before = "None", item_after = "Missiles", eligibility = "CanSwitch", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "controls", item_before = "Missiles", item_after = "SuperMissiles", eligibility = "CanSwitch", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "controls", item_before = "SuperMissiles", item_after = "PowerBombs", eligibility = "CanSwitch", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "controls", item_before = "PowerBombs", item_after = "PowerBombs", eligibility = "CanSwitch", expected_delay = 0, expected_may_follow = "Ready" },
 ]
 
 [[cannon_readiness]]
@@ -1708,8 +1708,8 @@ source = "constructed"
 entries = ["CannonItemDelay"]
 initial_delay = 1
 steps = [
-  { kind = "controls", item_before = "None", item_after = "None", eligible = true, switched = true, expected_delay = 0, expected_may_follow = true },
-  { kind = "draw", expected_delay = 0, expected_may_follow = true },
+  { kind = "controls", item_before = "None", item_after = "None", eligibility = "CanSwitch", switched = "Switched", expected_delay = 0, expected_may_follow = "Ready" },
+  { kind = "draw", expected_delay = 0, expected_may_follow = "Ready" },
 ]
 
 [[cannon_readiness]]
@@ -1718,8 +1718,8 @@ source = "constructed"
 entries = ["CannonItemDelay"]
 initial_delay = 1
 steps = [
-  { kind = "controls", item_before = "Missiles", item_after = "Missiles", eligible = true, one_shot_before = true, one_shot_after = false, switched = true, expected_delay = 0, expected_may_follow = true },
-  { kind = "controls", item_before = "Missiles", item_after = "Missiles", eligible = true, one_shot_before = false, one_shot_after = true, expected_delay = 0, expected_may_follow = true },
+  { kind = "controls", item_before = "Missiles", item_after = "Missiles", eligibility = "CanSwitch", one_shot_before = "OneShot", one_shot_after = "Ordinary", switched = "Switched", expected_delay = 0, expected_may_follow = "Ready" },
+  { kind = "controls", item_before = "Missiles", item_after = "Missiles", eligibility = "CanSwitch", one_shot_before = "Ordinary", one_shot_after = "OneShot", expected_delay = 0, expected_may_follow = "Ready" },
 ]
 
 [[cannon_readiness]]
@@ -1728,9 +1728,9 @@ source = "constructed"
 entries = ["CannonItemDelay"]
 initial_delay = 0
 steps = [
-  { kind = "controls", item_before = "Grapple", item_after = "Grapple", eligible = true, switched = true, expected_delay = 0, expected_may_follow = true },
-  { kind = "controls", item_before = "Xray", item_after = "Xray", eligible = true, expected_delay = 0, expected_may_follow = true },
-  { kind = "draw", expected_delay = 0, expected_may_follow = true },
+  { kind = "controls", item_before = "Grapple", item_after = "Grapple", eligibility = "CanSwitch", switched = "Switched", expected_delay = 0, expected_may_follow = "Ready" },
+  { kind = "controls", item_before = "Xray", item_after = "Xray", eligibility = "CanSwitch", expected_delay = 0, expected_may_follow = "Ready" },
+  { kind = "draw", expected_delay = 0, expected_may_follow = "Ready" },
 ]
 
 [[cannon_readiness]]
@@ -1739,8 +1739,8 @@ source = "constructed"
 entries = ["CannonItemDelay"]
 initial_delay = 1
 steps = [
-  { kind = "controls", item_before = "Missiles", item_after = "Missiles", eligible = false, expected_delay = 1, expected_may_follow = false },
-  { kind = "draw", expected_delay = 1, expected_may_follow = false },
+  { kind = "controls", item_before = "Missiles", item_after = "Missiles", eligibility = "CannotSwitch", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "draw", expected_delay = 1, expected_may_follow = "Waiting" },
 ]
 
 [[cannon_readiness]]
@@ -1749,10 +1749,10 @@ source = "constructed"
 entries = ["CannonReadinessReset", "CannonItemDelay"]
 initial_delay = 2
 steps = [
-  { kind = "skip", expected_delay = 2, expected_may_follow = false },
-  { kind = "draw", expected_delay = 2, expected_may_follow = false },
-  { kind = "skip", expected_delay = 2, expected_may_follow = false },
-  { kind = "draw", expected_delay = 2, expected_may_follow = false },
+  { kind = "skip", expected_delay = 2, expected_may_follow = "Waiting" },
+  { kind = "draw", expected_delay = 2, expected_may_follow = "Waiting" },
+  { kind = "skip", expected_delay = 2, expected_may_follow = "Waiting" },
+  { kind = "draw", expected_delay = 2, expected_may_follow = "Waiting" },
 ]
 
 [[cannon_readiness]]
@@ -1760,12 +1760,12 @@ id = "C-cannon-item-controls-without-animation"
 source = "constructed"
 entries = ["CannonItemDelay"]
 initial_delay = 2
-preserve_other_appearance = true
+preserve_other_appearance = "Preserve"
 steps = [
-  { kind = "early_controls", item_before = "Missiles", item_after = "Missiles", eligible = true, expected_delay = 1, expected_may_follow = false },
-  { kind = "early_controls", item_before = "Missiles", item_after = "Missiles", eligible = false, expected_delay = 1, expected_may_follow = false },
-  { kind = "skip", expected_delay = 1, expected_may_follow = false },
-  { kind = "early_controls", item_before = "Missiles", item_after = "Missiles", eligible = true, expected_delay = 0, expected_may_follow = true },
+  { kind = "early_controls", item_before = "Missiles", item_after = "Missiles", eligibility = "CanSwitch", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "early_controls", item_before = "Missiles", item_after = "Missiles", eligibility = "CannotSwitch", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "skip", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "early_controls", item_before = "Missiles", item_after = "Missiles", eligibility = "CanSwitch", expected_delay = 0, expected_may_follow = "Ready" },
 ]
 
 [[cannon_readiness]]
@@ -1774,8 +1774,8 @@ source = "constructed"
 entries = ["CannonItemDelay"]
 initial_delay = 1
 steps = [
-  { kind = "controls", item_before = "None", item_after = "None", eligible = false, world_paused = true, expected_delay = 1, expected_may_follow = false },
-  { kind = "controls", item_before = "None", item_after = "None", eligible = true, world_paused = true, expected_delay = 0, expected_may_follow = true },
+  { kind = "controls", item_before = "None", item_after = "None", eligibility = "CannotSwitch", world_paused = "Paused", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "controls", item_before = "None", item_after = "None", eligibility = "CanSwitch", world_paused = "Paused", expected_delay = 0, expected_may_follow = "Ready" },
 ]
 
 [[cannon_readiness]]
@@ -1784,12 +1784,12 @@ source = "constructed"
 entries = ["CannonReadinessReset", "CannonItemDelay"]
 initial_delay = 0
 steps = [
-  { kind = "initialize", expected_delay = 2, expected_may_follow = false },
-  { kind = "draw", expected_delay = 2, expected_may_follow = false },
-  { kind = "controls", item_before = "None", item_after = "None", eligible = true, expected_delay = 1, expected_may_follow = false },
-  { kind = "draw", expected_delay = 1, expected_may_follow = false },
-  { kind = "controls", item_before = "None", item_after = "None", eligible = true, expected_delay = 0, expected_may_follow = true },
-  { kind = "draw", expected_delay = 0, expected_may_follow = true },
+  { kind = "initialize", expected_delay = 2, expected_may_follow = "Waiting" },
+  { kind = "draw", expected_delay = 2, expected_may_follow = "Waiting" },
+  { kind = "controls", item_before = "None", item_after = "None", eligibility = "CanSwitch", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "draw", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "controls", item_before = "None", item_after = "None", eligibility = "CanSwitch", expected_delay = 0, expected_may_follow = "Ready" },
+  { kind = "draw", expected_delay = 0, expected_may_follow = "Ready" },
 ]
 
 [[cannon_readiness]]
@@ -1798,9 +1798,9 @@ source = "constructed"
 entries = ["CannonReadinessReset", "CannonItemDelay"]
 initial_delay = 1
 steps = [
-  { kind = "initialize", expected_delay = 2, expected_may_follow = false },
-  { kind = "controls", item_before = "None", item_after = "Missiles", eligible = true, expected_delay = 1, expected_may_follow = false },
-  { kind = "controls", item_before = "Missiles", item_after = "Missiles", eligible = true, expected_delay = 0, expected_may_follow = true },
+  { kind = "initialize", expected_delay = 2, expected_may_follow = "Waiting" },
+  { kind = "controls", item_before = "None", item_after = "Missiles", eligibility = "CanSwitch", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "controls", item_before = "Missiles", item_after = "Missiles", eligibility = "CanSwitch", expected_delay = 0, expected_may_follow = "Ready" },
 ]
 
 [[cannon_readiness]]
@@ -1809,11 +1809,11 @@ source = "constructed"
 entries = ["CannonReadinessReset", "CannonItemDelay"]
 initial_delay = 1
 steps = [
-  { kind = "unrelated", event = "PoseChange", expected_delay = 1, expected_may_follow = false },
-  { kind = "unrelated", event = "ClipChange", expected_delay = 1, expected_may_follow = false },
-  { kind = "unrelated", event = "PassageWithoutInitialization", expected_delay = 1, expected_may_follow = false },
-  { kind = "draw", expected_delay = 1, expected_may_follow = false },
-  { kind = "draw", expected_delay = 1, expected_may_follow = false },
+  { kind = "unrelated", event = "PoseChange", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "unrelated", event = "ClipChange", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "unrelated", event = "PassageWithoutInitialization", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "draw", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "draw", expected_delay = 1, expected_may_follow = "Waiting" },
 ]
 
 [[cannon_readiness]]
@@ -1822,9 +1822,9 @@ source = "constructed"
 entries = ["CannonItemDelay"]
 initial_delay = 0
 steps = [
-  { kind = "outside_selection", item_before = "Missiles", item_after = "None", expected_delay = 0, expected_may_follow = true },
-  { kind = "draw", expected_delay = 0, expected_may_follow = true },
-  { kind = "controls", item_before = "None", item_after = "None", eligible = true, expected_delay = 0, expected_may_follow = true },
+  { kind = "outside_selection", item_before = "Missiles", item_after = "None", expected_delay = 0, expected_may_follow = "Ready" },
+  { kind = "draw", expected_delay = 0, expected_may_follow = "Ready" },
+  { kind = "controls", item_before = "None", item_after = "None", eligibility = "CanSwitch", expected_delay = 0, expected_may_follow = "Ready" },
 ]
 
 [[cannon_readiness]]
@@ -1833,9 +1833,9 @@ source = "constructed"
 entries = ["CannonItemDelay"]
 initial_delay = 0
 steps = [
-  { kind = "controls", item_before = "None", item_after = "Missiles", eligible = true, expected_delay = 1, expected_may_follow = false },
-  { kind = "outside_selection", item_before = "Missiles", item_after = "None", expected_delay = 1, expected_may_follow = false },
-  { kind = "draw", expected_delay = 1, expected_may_follow = false },
+  { kind = "controls", item_before = "None", item_after = "Missiles", eligibility = "CanSwitch", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "outside_selection", item_before = "Missiles", item_after = "None", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "draw", expected_delay = 1, expected_may_follow = "Waiting" },
 ]
 
 [[cannon_readiness]]
@@ -1844,8 +1844,8 @@ source = "chain-0059-A293:428"
 entries = ["CannonItemDelay"]
 initial_delay = 0
 steps = [
-  { kind = "controls", item_before = "None", item_after = "Missiles", eligible = true, switched = true, expected_delay = 1, expected_may_follow = false },
-  { kind = "draw", expected_delay = 1, expected_may_follow = false },
+  { kind = "controls", item_before = "None", item_after = "Missiles", eligibility = "CanSwitch", switched = "Switched", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "draw", expected_delay = 1, expected_may_follow = "Waiting" },
 ]
 
 [[cannon_readiness]]
@@ -1854,8 +1854,8 @@ source = "chain-0059-A293:429"
 entries = ["CannonItemDelay"]
 initial_delay = 1
 steps = [
-  { kind = "controls", item_before = "Missiles", item_after = "Missiles", eligible = true, switched = false, expected_delay = 0, expected_may_follow = true },
-  { kind = "draw", expected_delay = 0, expected_may_follow = true },
+  { kind = "controls", item_before = "Missiles", item_after = "Missiles", eligibility = "CanSwitch", switched = "Kept", expected_delay = 0, expected_may_follow = "Ready" },
+  { kind = "draw", expected_delay = 0, expected_may_follow = "Ready" },
 ]
 
 [[cannon_readiness]]
@@ -1864,8 +1864,8 @@ source = "chain-0059-A293:20"
 entries = ["CannonItemDelay"]
 initial_delay = 0
 steps = [
-  { kind = "controls", item_before = "None", item_after = "None", eligible = true, switched = true, expected_delay = 0, expected_may_follow = true },
-  { kind = "draw", expected_delay = 0, expected_may_follow = true },
+  { kind = "controls", item_before = "None", item_after = "None", eligibility = "CanSwitch", switched = "Switched", expected_delay = 0, expected_may_follow = "Ready" },
+  { kind = "draw", expected_delay = 0, expected_may_follow = "Ready" },
 ]
 
 [[cannon_readiness]]
@@ -1874,8 +1874,8 @@ source = "boss-kraid-defeated:800"
 entries = ["CannonItemDelay"]
 initial_delay = 1
 steps = [
-  { kind = "skip", expected_delay = 1, expected_may_follow = false },
-  { kind = "draw", expected_delay = 1, expected_may_follow = false },
+  { kind = "skip", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "draw", expected_delay = 1, expected_may_follow = "Waiting" },
 ]
 
 [[cannon_readiness]]
@@ -1884,8 +1884,8 @@ source = "area-maridia:255"
 entries = ["CannonItemDelay"]
 initial_delay = 0
 steps = [
-  { kind = "controls", item_before = "Grapple", item_after = "None", eligible = true, switched = true, expected_delay = 1, expected_may_follow = false },
-  { kind = "draw", expected_delay = 1, expected_may_follow = false },
+  { kind = "controls", item_before = "Grapple", item_after = "None", eligibility = "CanSwitch", switched = "Switched", expected_delay = 1, expected_may_follow = "Waiting" },
+  { kind = "draw", expected_delay = 1, expected_may_follow = "Waiting" },
 ]
 
 # Ordinary dry palette histories (spec section 11). Each history is one frame's palette
@@ -1915,15 +1915,15 @@ steps = [
 [ordinary_dry_colours.observations]
 completed_suit = "Power"
 room_colours = "Standard"
-water_present = false
-lava_present = false
+water_present = "Absent"
+lava_present = "Absent"
 grapple = "Dormant"
-stored_glow = false
-weapon_charging = false
-override_colours = false
-special_colours = false
-speed_glow = false
-hit_colour_pulse = false
+stored_glow = "Absent"
+weapon_charging = "Absent"
+override_colours = "Absent"
+special_colours = "Absent"
+speed_glow = "Absent"
+hit_colour_pulse = "Absent"
 
 [ordinary_dry_colours.invented_palettes]
 current = 1
@@ -2178,15 +2178,15 @@ replacements = [
     { completed_suit = "Varia" },
     { room_colours = "RedBackground" },
     { room_colours = "OrangeBackground" },
-    { water_present = true },
-    { lava_present = true },
+    { water_present = "Present" },
+    { lava_present = "Present" },
     { grapple = "Busy" },
-    { stored_glow = true },
-    { weapon_charging = true },
-    { override_colours = true },
-    { special_colours = true },
-    { speed_glow = true },
-    { hit_colour_pulse = true },
+    { stored_glow = "Present" },
+    { weapon_charging = "Present" },
+    { override_colours = "Present" },
+    { special_colours = "Present" },
+    { speed_glow = "Present" },
+    { hit_colour_pulse = "Present" },
 ]
 
 [[ordinary_dry_colours.boundary]]
@@ -2200,11 +2200,11 @@ replacements = [
     { items = ["ScrewAttack"], pose_after = "Upright Spinning Right Forward ScrewAttack" },
     { completed_suit = "Varia" },
     { room_colours = "OrangeBackground" },
-    { water_present = true },
+    { water_present = "Present" },
     { grapple = "Busy" },
-    { weapon_charging = true },
-    { speed_glow = true },
-    { hit_colour_pulse = true },
+    { weapon_charging = "Present" },
+    { speed_glow = "Present" },
+    { hit_colour_pulse = "Present" },
 ]
 
 [[ordinary_dry_colours.boundary]]
@@ -2227,7 +2227,7 @@ replacements = [
 # before.count, the hurt count as the frame starts (0 to 59); energy_fell, whether her energy as
 # the frame leaves Health is below the energy her drawing keeps as her normal drawing finds it
 # ([[drawn_energy]] below gives that energy); push_started, samus-movement's PushStarts
-# this frame. cinematic defaults to false. pose_after defaults to upright Running with the
+# this frame. `cinematic` defaults to "Inactive". `pose_after` defaults to upright Running with the
 # Plain sprite, items to none and grapple to "Dormant".
 # completed_suit and pulse_suit are independent readings. Each defaults to "Power" and can
 # be "Unavailable". The reset and pulse share the grapple observation.
@@ -2246,8 +2246,8 @@ source = "chain-any-0006-E0B5:609"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 0 }
-energy_fell = true
-push_started = true
+energy_fell = "Fell"
+push_started = "Started"
 after = { count = 2, row = "hurt", sounds = [] }
 
 [[hurt_colours]]
@@ -2256,8 +2256,8 @@ source = "chain-any-0006-E0B5:610"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 2 }
-energy_fell = false
-push_started = false
+energy_fell = "Kept"
+push_started = "NoPush"
 pose_after = { body = "Upright", action = "Recoiling" }
 after = { count = 3, row = "suit", sounds = ["Hurt"] }
 
@@ -2267,8 +2267,8 @@ source = "constructed"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 2 }
-energy_fell = false
-push_started = false
+energy_fell = "Kept"
+push_started = "NoPush"
 completed_suit = "Power"
 pulse_suit = "Varia"
 after = { count = 3, row = "varia", sounds = ["Hurt"] }
@@ -2279,8 +2279,8 @@ source = "constructed"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 2 }
-energy_fell = false
-push_started = false
+energy_fell = "Kept"
+push_started = "NoPush"
 completed_suit = "Power"
 pulse_suit = "Gravity"
 after = { count = 3, row = "gravity", sounds = ["Hurt"] }
@@ -2291,8 +2291,8 @@ source = "chain-any-0006-E0B5:611"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 3 }
-energy_fell = false
-push_started = false
+energy_fell = "Kept"
+push_started = "NoPush"
 pose_after = { body = "Upright", action = "Leaping" }
 after = { count = 4, row = "hurt", sounds = [] }
 
@@ -2302,8 +2302,8 @@ source = "chain-any-0006-E0B5:647"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 39 }
-energy_fell = false
-push_started = false
+energy_fell = "Kept"
+push_started = "NoPush"
 after = { count = 40, row = "before", sounds = [] }
 
 [[hurt_colours]]
@@ -2312,8 +2312,8 @@ source = "chain-any-0006-E0B5:667"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 59 }
-energy_fell = false
-push_started = false
+energy_fell = "Kept"
+push_started = "NoPush"
 after = { count = 0, row = "before", sounds = [] }
 
 [[hurt_colours]]
@@ -2322,8 +2322,8 @@ source = "constructed"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 0 }
-energy_fell = true
-push_started = false
+energy_fell = "Fell"
+push_started = "NoPush"
 pose_after = { body = "Upright", action = "Turning" }
 after = { count = 1, row = "before", sounds = [] }
 
@@ -2333,9 +2333,9 @@ source = "constructed"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 2 }
-energy_fell = false
-push_started = false
-cinematic = true
+energy_fell = "Kept"
+push_started = "NoPush"
+cinematic = "Active"
 after = { count = 3, row = "grey", sounds = [] }
 
 [[hurt_colours]]
@@ -2344,8 +2344,8 @@ source = "constructed"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 39 }
-energy_fell = false
-push_started = false
+energy_fell = "Kept"
+push_started = "NoPush"
 pose_after = { body = "Upright", action = "Spinning" }
 after = { count = 40, row = "before", sounds = ["PlainSpin"] }
 
@@ -2356,8 +2356,8 @@ source = "constructed"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 39 }
-energy_fell = false
-push_started = false
+energy_fell = "Kept"
+push_started = "NoPush"
 pose_after = { body = "Upright", action = "Spinning" }
 items = ["ScrewAttack"]
 after = { count = 40, row = "before", sounds = ["ScrewAttack"], allowances = [6] }
@@ -2368,8 +2368,8 @@ source = "constructed"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 20 }
-energy_fell = false
-push_started = true
+energy_fell = "Kept"
+push_started = "Started"
 after = { count = 2, row = "hurt", sounds = [] }
 
 [[hurt_colours]]
@@ -2378,8 +2378,8 @@ source = "constructed"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 0 }
-energy_fell = false
-push_started = false
+energy_fell = "Kept"
+push_started = "NoPush"
 after = { count = 0, row = "before", sounds = [] }
 
 [[hurt_colours]]
@@ -2388,8 +2388,8 @@ source = "chain-any-0006-E0B5:613"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 5 }
-energy_fell = false
-push_started = false
+energy_fell = "Kept"
+push_started = "NoPush"
 after = { count = 6, row = "hurt", sounds = [] }
 
 [[hurt_colours]]
@@ -2398,8 +2398,8 @@ source = "chain-any-0006-E0B5:614"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 6 }
-energy_fell = false
-push_started = false
+energy_fell = "Kept"
+push_started = "NoPush"
 after = { count = 7, row = "suit", sounds = [] }
 
 [[hurt_colours]]
@@ -2408,8 +2408,8 @@ source = "chain-any-0006-E0B5:615"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 7 }
-energy_fell = false
-push_started = false
+energy_fell = "Kept"
+push_started = "NoPush"
 after = { count = 8, row = "before", sounds = [] }
 
 [[hurt_colours]]
@@ -2418,8 +2418,8 @@ source = "constructed"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 20 }
-energy_fell = true
-push_started = false
+energy_fell = "Fell"
+push_started = "NoPush"
 after = { count = 21, row = "before", sounds = [] }
 
 # The energy her drawing keeps (spec §1.6 and §12, `HurtColours`). Each [[drawn_energy]] is one
@@ -2427,7 +2427,7 @@ after = { count = 21, row = "before", sounds = [] }
 # frame's parts as [[appearance_work]] and [[hurt_colours]] name them, of which
 # "initialization", "movement", "palette" and "drawing" are read here, [] for a frame with none; before = { drawn_energy, count }, the
 # energy her drawing keeps (a WholeEnergy count, 0 to 32767) and the hurt count as the frame
-# starts; energy, her energy as the frame leaves Health; push_started (default false), as in
+# starts; energy, her energy as the frame leaves Health; push_started (default "NoPush"), as in
 # [[hurt_colours]]; after = { drawn_energy, count }, both as the frame leaves them. A frame
 # without "palette" holds the count; one without "drawing" judges no fall and keeps the energy. The rest of her
 # State is §1.6's at an initialization and otherwise not read.
@@ -2483,7 +2483,7 @@ entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { drawn_energy = 99, count = 0 }
 energy = 84
-push_started = true
+push_started = "Started"
 after = { drawn_energy = 84, count = 2 }
 
 # the energy her drawing keeps is 24 from her last drawing; undrawn frames took her to 99 and a hit
@@ -2559,8 +2559,8 @@ source = "constructed"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 3 }
-energy_fell = false
-push_started = false
+energy_fell = "Kept"
+push_started = "NoPush"
 completed_suit = "Unavailable"
 unavailable = ["room_colours", "levels", "effects"]
 after = { count = 4, row = "hurt", sounds = [] }
@@ -2573,8 +2573,8 @@ source = "constructed"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 2 }
-energy_fell = false
-push_started = false
+energy_fell = "Kept"
+push_started = "NoPush"
 pulse_suit = "Unavailable"
 outcome = "Unrecognized"
 after = { count = 2, row = "before", sounds = [] }
@@ -2587,9 +2587,9 @@ source = "constructed"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 2 }
-energy_fell = false
-push_started = false
-cinematic = true
+energy_fell = "Kept"
+push_started = "NoPush"
+cinematic = "Active"
 pulse_suit = "Unavailable"
 after = { count = 3, row = "grey", sounds = [] }
 
@@ -2600,8 +2600,8 @@ source = "constructed"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 39 }
-energy_fell = false
-push_started = false
+energy_fell = "Kept"
+push_started = "NoPush"
 pose_after = { body = "Upright", action = "Spinning" }
 unavailable = ["grapple"]
 outcome = "Unrecognized"
@@ -2613,8 +2613,8 @@ source = "constructed"
 entries = ["HurtColours"]
 parts = ["movement", "palette", "drawing"]
 before = { count = 39 }
-energy_fell = false
-push_started = false
+energy_fell = "Kept"
+push_started = "NoPush"
 pose_after = { body = "Upright", action = "Still" }
 unavailable = ["grapple"]
 outcome = "Unrecognized"
@@ -2625,7 +2625,7 @@ after = { count = 39, row = "before", sounds = [] }
 # Forward, cannon stowed and legs together. Both constructed drawings share one art set.
 # The admission case lists pose parts as [body, action, facing, aim, gun, legs]
 # with a displayed step of zero. Missing looks use the same art set.
-# Each piece is [x, y, tile, palette, size, priority, flip_x, flip_y]. The
+# Each piece is [x, y, tile, palette, size, priority, flip]. The
 # drawing adds the projected origin and keeps each piece's other properties.
 # The simulated publisher reserves four rows: UpperFirst, UpperSecond,
 # LowerFirst and LowerSecond. The constructed sequence checks preparation,
@@ -2642,12 +2642,12 @@ pivot = [130, 94]
 camera = [9, 21]
 view = [250, -13]
 vertical_displacement = -2
-upper = [[-2, -7, 15, 5, "Large", 1, true, false], [1, -6, 62, 1, "Small", 2, false, true]]
-lower = [[-4, 10, 29, 6, "Small", 3, true, true]]
+upper = [[-2, -7, 15, 5, "Large", 1, "Across"], [1, -6, 62, 1, "Small", 2, "Down"]]
+lower = [[-4, 10, 29, 6, "Small", 3, "Both"]]
 upper_rows = ["LeftTop", "LeftTopNext"]
 lower_rows = ["LeftBottom", "LeftBottomNext"]
 origin = [112, 41]
-picture = [[110, 34, 15, 5, "Large", 1, true, false], [113, 35, 62, 1, "Small", 2, false, true], [108, 51, 29, 6, "Small", 3, true, true]]
+picture = [[110, 34, 15, 5, "Large", 1, "Across"], [113, 35, 62, 1, "Small", 2, "Down"], [108, 51, 29, 6, "Small", 3, "Both"]]
 rows = ["LeftTop", "LeftTopNext", "LeftBottom", "LeftBottomNext"]
 
 [[elevator_body]]
@@ -2660,12 +2660,12 @@ pivot = [80, 64]
 camera = [21, 0]
 view = [256, 0]
 vertical_displacement = 3
-upper = [[1, -5, 83, 0, "Small", 3, false, true]]
-lower = [[-2, 7, 102, 7, "Large", 0, true, false], [-3, 8, 106, 4, "Small", 1, false, false]]
+upper = [[1, -5, 83, 0, "Small", 3, "Down"]]
+lower = [[-2, 7, 102, 7, "Large", 0, "Across"], [-3, 8, 106, 4, "Small", 1, "None"]]
 upper_rows = ["RightTop", "RightTopNext"]
 lower_rows = ["RightBottom"]
 origin = [27, 23]
-picture = [[28, 18, 83, 0, "Small", 3, false, true], [25, 30, 102, 7, "Large", 0, true, false], [24, 31, 106, 4, "Small", 1, false, false]]
+picture = [[28, 18, 83, 0, "Small", 3, "Down"], [25, 30, 102, 7, "Large", 0, "Across"], [24, 31, 106, 4, "Small", 1, "None"]]
 rows = ["RightTop", "RightTopNext", "RightBottom"]
 
 [[elevator_body]]
@@ -2700,30 +2700,30 @@ missing_looks = [["Left", 3], ["Right", 0]]
 id = "C-elevator-body-suspended"
 source = "constructed"
 entries = ["ElevatorStandingPicture"]
-live_picture = [[22, 14, 3, 2, "Small", 1, false, true]]
+live_picture = [[22, 14, 3, 2, "Small", 1, "Down"]]
 live_rows = { UpperFirst = "OldTop", UpperSecond = "OldTopNext", LowerFirst = "OldBottom", LowerSecond = "OldBottomNext" }
-drawing = [[31, 46, 45, 5, "Large", 3, true, false], [39, 52, 60, 0, "Small", 2, false, true]]
+drawing = [[31, 46, 45, 5, "Large", 3, "Across"], [39, 52, 60, 0, "Small", 2, "Down"]]
 strips = { UpperFirst = "NewTop", LowerFirst = "NewBottom", LowerSecond = "NewBottomNext" }
 
 [[elevator_body.cut]]
 opportunity = "Prepare"
-submitted = true
-pending = true
-live_picture = [[22, 14, 3, 2, "Small", 1, false, true]]
+submitted = "Submitted"
+pending = "Present"
+live_picture = [[22, 14, 3, 2, "Small", 1, "Down"]]
 live_rows = { UpperFirst = "OldTop", UpperSecond = "OldTopNext", LowerFirst = "OldBottom", LowerSecond = "OldBottomNext" }
 
 [[elevator_body.cut]]
 opportunity = "Suspend"
-submitted = false
-pending = true
-live_picture = [[22, 14, 3, 2, "Small", 1, false, true]]
+submitted = "Skipped"
+pending = "Present"
+live_picture = [[22, 14, 3, 2, "Small", 1, "Down"]]
 live_rows = { UpperFirst = "OldTop", UpperSecond = "OldTopNext", LowerFirst = "OldBottom", LowerSecond = "OldBottomNext" }
 
 [[elevator_body.cut]]
 opportunity = "Publish"
-submitted = false
-pending = false
-live_picture = [[31, 46, 45, 5, "Large", 3, true, false], [39, 52, 60, 0, "Small", 2, false, true]]
+submitted = "Skipped"
+pending = "Absent"
+live_picture = [[31, 46, 45, 5, "Large", 3, "Across"], [39, 52, 60, 0, "Small", 2, "Down"]]
 live_rows = { UpperFirst = "NewTop", UpperSecond = "OldTopNext", LowerFirst = "NewBottom", LowerSecond = "NewBottomNext" }
 
 [[elevator_body]]
@@ -2739,7 +2739,7 @@ piece_counts = [4, 3]
 id = "R-elevator-body-suspended"
 source = "chain-any-0011-DF45:240"
 entries = ["ElevatorStandingPicture"]
-suspended = true
+suspended = "Suspended"
 look = ["Left", 0]
 centre = [144, 75]
 origin = [237, 75]
@@ -2752,9 +2752,9 @@ source = "constructed"
 entries = ["ProtectionFlicker"]
 protection_while_drawn = 1
 push_time = 0
-timed_special_colour = false
+timed_special_colour = "Inactive"
 parity = "Odd"
-body_drawn = false
+body_drawn = "Hidden"
 
 [[protection_flicker]]
 id = "C-protection-even"
@@ -2762,9 +2762,9 @@ source = "constructed"
 entries = ["ProtectionFlicker"]
 protection_while_drawn = 1
 push_time = 0
-timed_special_colour = false
+timed_special_colour = "Inactive"
 parity = "Even"
-body_drawn = true
+body_drawn = "Drawn"
 
 [[protection_flicker]]
 id = "C-protection-spent"
@@ -2772,9 +2772,9 @@ source = "constructed"
 entries = ["ProtectionFlicker"]
 protection_while_drawn = 0
 push_time = 0
-timed_special_colour = false
+timed_special_colour = "Inactive"
 parity = "Odd"
-body_drawn = true
+body_drawn = "Drawn"
 
 [[protection_flicker]]
 id = "C-protection-push"
@@ -2782,9 +2782,9 @@ source = "constructed"
 entries = ["ProtectionFlicker"]
 protection_while_drawn = 1
 push_time = 1
-timed_special_colour = false
+timed_special_colour = "Inactive"
 parity = "Odd"
-body_drawn = true
+body_drawn = "Drawn"
 
 [[protection_flicker]]
 id = "C-protection-colour-effect"
@@ -2792,9 +2792,9 @@ source = "constructed"
 entries = ["ProtectionFlicker"]
 protection_while_drawn = 1
 push_time = 0
-timed_special_colour = true
+timed_special_colour = "Active"
 parity = "Odd"
-body_drawn = true
+body_drawn = "Drawn"
 
 [[protection_flicker]]
 id = "R-protection-hidden"
@@ -2802,9 +2802,9 @@ source = "chain-any-0006-E0B5:701"
 entries = ["ProtectionFlicker"]
 protection_while_drawn = 4
 push_time = 0
-timed_special_colour = false
+timed_special_colour = "Inactive"
 parity = "Odd"
-body_drawn = false
+body_drawn = "Hidden"
 
 [[protection_flicker]]
 id = "R-protection-visible"
@@ -2812,9 +2812,9 @@ source = "chain-any-0006-E0B5:702"
 entries = ["ProtectionFlicker"]
 protection_while_drawn = 3
 push_time = 0
-timed_special_colour = false
+timed_special_colour = "Inactive"
 parity = "Even"
-body_drawn = true
+body_drawn = "Drawn"
 
 [[protection_flicker]]
 id = "R-protection-new-push"
@@ -2822,9 +2822,9 @@ source = "chain-any-0006-E0B5:609"
 entries = ["ProtectionFlicker"]
 protection_while_drawn = 96
 push_time = 5
-timed_special_colour = false
+timed_special_colour = "Inactive"
 parity = "Odd"
-body_drawn = true
+body_drawn = "Drawn"
 
 [[protection_flicker]]
 id = "R-protection-last-push"
@@ -2832,9 +2832,9 @@ source = "chain-any-0006-E0B5:613"
 entries = ["ProtectionFlicker"]
 protection_while_drawn = 92
 push_time = 1
-timed_special_colour = false
+timed_special_colour = "Inactive"
 parity = "Odd"
-body_drawn = true
+body_drawn = "Drawn"
 
 [[protection_flicker]]
 id = "R-protection-first-visible"
@@ -2842,9 +2842,9 @@ source = "chain-any-0006-E0B5:614"
 entries = ["ProtectionFlicker"]
 protection_while_drawn = 91
 push_time = 0
-timed_special_colour = false
+timed_special_colour = "Inactive"
 parity = "Even"
-body_drawn = true
+body_drawn = "Drawn"
 
 [[protection_flicker]]
 id = "R-protection-first-hidden"
@@ -2852,9 +2852,9 @@ source = "chain-any-0006-E0B5:615"
 entries = ["ProtectionFlicker"]
 protection_while_drawn = 90
 push_time = 0
-timed_special_colour = false
+timed_special_colour = "Inactive"
 parity = "Odd"
-body_drawn = false
+body_drawn = "Hidden"
 
 # Wall-jump dust vectors. Default inputs have new ordinary work and an absent arrival.
 # The source names the resulting cut. Recorded placements carry position and look
@@ -2868,7 +2868,7 @@ id = "R-dust-first-left"
 source = "chain-any-0011-DF45:10"
 entries = ["WallJumpDust", "WallJumpDustPicture"]
 before = {}
-inputs = { view = [0, 464], fresh = true, arrival = "WallJump", facing = "Left", centre = [204, 598], half_height = 19 }
+inputs = { view = [0, 464], fresh = "Fresh", arrival = "WallJump", facing = "Left", centre = [204, 598], half_height = 19 }
 after = { centre = [210, 615], look = "First", visits_left = 2 }
 placement = { left = 206, top = 147, look = "First" }
 
@@ -2877,7 +2877,7 @@ id = "R-dust-second"
 source = "chain-any-0011-DF45:12"
 entries = ["WallJumpDust", "WallJumpDustPicture"]
 before = { centre = [210, 614], look = "First", visits_left = 1 }
-inputs = { view = [0, 453], fresh = true }
+inputs = { view = [0, 453], fresh = "Fresh" }
 after = { centre = [210, 613], look = "Second", visits_left = 3 }
 placement = { left = 206, top = 156, look = "Second" }
 
@@ -2886,7 +2886,7 @@ id = "R-dust-third"
 source = "chain-any-0011-DF45:15"
 entries = ["WallJumpDust", "WallJumpDustPicture"]
 before = { centre = [210, 611], look = "Second", visits_left = 1 }
-inputs = { view = [0, 437], fresh = true }
+inputs = { view = [0, 437], fresh = "Fresh" }
 after = { centre = [210, 610], look = "Third", visits_left = 4 }
 placement = { left = 206, top = 169, look = "Third" }
 
@@ -2895,7 +2895,7 @@ id = "R-dust-fourth"
 source = "chain-any-0011-DF45:19"
 entries = ["WallJumpDust", "WallJumpDustPicture"]
 before = { centre = [210, 607], look = "Third", visits_left = 1 }
-inputs = { view = [0, 417], fresh = true }
+inputs = { view = [0, 417], fresh = "Fresh" }
 after = { centre = [210, 606], look = "Fourth", visits_left = 5 }
 placement = { left = 206, top = 185, look = "Fourth" }
 
@@ -2904,7 +2904,7 @@ id = "R-dust-expiry"
 source = "chain-any-0011-DF45:24"
 entries = ["WallJumpDust", "WallJumpDustPicture"]
 before = { centre = [210, 602], look = "Fourth", visits_left = 1 }
-inputs = { view = [0, 395], fresh = true }
+inputs = { view = [0, 395], fresh = "Fresh" }
 after = {}
 placement = {}
 
@@ -2913,7 +2913,7 @@ id = "R-dust-first-right"
 source = "chain-any-0011-DF45:35"
 entries = ["WallJumpDust", "WallJumpDustPicture"]
 before = {}
-inputs = { view = [0, 362], fresh = true, arrival = "WallJump", facing = "Right", centre = [171, 519], half_height = 19 }
+inputs = { view = [0, 362], fresh = "Fresh", arrival = "WallJump", facing = "Right", centre = [171, 519], half_height = 19 }
 after = { centre = [165, 536], look = "First", visits_left = 2 }
 placement = { left = 161, top = 170, look = "First" }
 
@@ -2922,7 +2922,7 @@ id = "R-dust-dry-clear"
 source = "chain-any-0011-DF45:45"
 entries = ["WallJumpDust", "WallJumpDustPicture"]
 before = { centre = [165, 527], look = "Fourth", visits_left = 5 }
-inputs = { view = [0, 326], fresh = true, arrival = "DryTouchdown" }
+inputs = { view = [0, 326], fresh = "Fresh", arrival = "DryTouchdown" }
 after = {}
 placement = {}
 
@@ -2931,7 +2931,7 @@ id = "R-dust-held"
 source = "chain-any-0011-DF45:240"
 entries = ["WallJumpDust", "WallJumpDustPicture"]
 before = {}
-inputs = { view = [0, 0], fresh = false }
+inputs = { view = [0, 0], fresh = "Skipped" }
 after = {}
 placement = {}
 
@@ -2940,7 +2940,7 @@ id = "R-dust-publish"
 source = "chain-any-0011-DF45:241"
 entries = ["WallJumpDust", "WallJumpDustPicture"]
 before = {}
-inputs = { view = [0, 0], fresh = false }
+inputs = { view = [0, 0], fresh = "Skipped" }
 after = {}
 placement = {}
 
@@ -3004,7 +3004,7 @@ id = "C-dust-held"
 source = "constructed"
 entries = ["WallJumpDust", "WallJumpDustPicture"]
 before = { centre = [40, 40], look = "First", visits_left = 2 }
-inputs = { fresh = false, view = [0, 0] }
+inputs = { fresh = "Skipped", view = [0, 0] }
 after = { centre = [40, 40], look = "First", visits_left = 2 }
 placement = {}
 
@@ -3061,7 +3061,7 @@ before = { centre = [259, 5], look = "Third", visits_left = 3 }
 inputs = { view = [0, 0] }
 after = { centre = [259, 4], look = "Third", visits_left = 2 }
 placement = { left = 255, top = 0, look = "Third" }
-restore = true
+restore = "Restore"
 
 [[wall_jump_dust]]
 id = "C-dust-bottom-edge"
@@ -3094,12 +3094,12 @@ placement = { left = 0, top = 0, look = "First" }
 # "BODY ACTION FACING AIM", then "Drawn", "Striding" and a sprite as in [[vector]]'s pose.
 # art lists the invented step pictures the vector's content has, each with its look,
 # displacement (signed whole pixels, positive below her centre), and optional upper, chest and
-# lower. A map piece is [x, y, tile, palette, size, priority, flip_x, flip_y], its offset from
-# the art origin. The chest is { left, up, tile, palette, priority, flip_x, flip_y }, its
+# lower. A map piece is [x, y, tile, palette, size, priority, flip], its offset from
+# the art origin. The chest is { left, up, tile, palette, priority, flip }, its
 # offset left of and above her centre. centre and camera are room pixels; rotating (optional)
 # is { pivot, view = [diagonal, cross] }, the view carried into the turn. draws is the
 # picture: each draw's placing ("Wrapping" or "Lone") and its pieces in screen pixels, a chest
-# piece with size "Small". missing = true reports the missing look with no draws. The
+# piece with size "Small". missing = "Missing" reports the missing look with no draws. The
 # recorded cases carry the record's centre, camera, pivot and view; their single invented
 # piece per map sits at offset 0, so its position is the record's art origin, and the
 # displacement and the chest offset are the ones the record's own positions imply.
@@ -3111,10 +3111,10 @@ entries = ["OrdinaryBodyPicture"]
 look = ["Upright Running Right Forward", 1]
 centre = [120, 300]
 camera = [16, 200]
-art = [{ look = ["Upright Running Right Forward", 1], displacement = -3, upper = [[-8, -16, 1, 4, "Large", 2, false, false], [0, -16, 2, 4, "Small", 2, true, false]], lower = [[-8, 0, 3, 4, "Large", 2, false, false]] }]
+art = [{ look = ["Upright Running Right Forward", 1], displacement = -3, upper = [[-8, -16, 1, 4, "Large", 2, "None"], [0, -16, 2, 4, "Small", 2, "Across"]], lower = [[-8, 0, 3, 4, "Large", 2, "None"]] }]
 draws = [
-    { placing = "Wrapping", pieces = [[96, 81, 1, 4, "Large", 2, false, false], [104, 81, 2, 4, "Small", 2, true, false]] },
-    { placing = "Wrapping", pieces = [[96, 97, 3, 4, "Large", 2, false, false]] },
+    { placing = "Wrapping", pieces = [[96, 81, 1, 4, "Large", 2, "None"], [104, 81, 2, 4, "Small", 2, "Across"]] },
+    { placing = "Wrapping", pieces = [[96, 97, 3, 4, "Large", 2, "None"]] },
 ]
 
 [[body_picture]]
@@ -3124,8 +3124,8 @@ entries = ["OrdinaryBodyPicture"]
 look = ["Upright Spinning Left Forward", 4]
 centre = [40, 60]
 camera = [0, 0]
-art = [{ look = ["Upright Spinning Left Forward", 4], displacement = 5, lower = [[-4, -4, 9, 2, "Small", 1, false, true]] }]
-draws = [{ placing = "Wrapping", pieces = [[36, 61, 9, 2, "Small", 1, false, true]] }]
+art = [{ look = ["Upright Spinning Left Forward", 4], displacement = 5, lower = [[-4, -4, 9, 2, "Small", 1, "Down"]] }]
+draws = [{ placing = "Wrapping", pieces = [[36, 61, 9, 2, "Small", 1, "Down"]] }]
 
 [[body_picture]]
 id = "C-body-chest"
@@ -3134,11 +3134,11 @@ entries = ["OrdinaryBodyPicture"]
 look = ["Upright Still Screen Forward", 0]
 centre = [128, 40]
 camera = [0, 20]
-art = [{ look = ["Upright Still Screen Forward", 0], displacement = -8, upper = [[-8, -24, 5, 4, "Large", 3, false, false]], chest = { left = 7, up = 17, tile = 33, palette = 4, priority = 3, flip_x = false, flip_y = false }, lower = [[-8, -8, 6, 4, "Large", 3, false, false]] }]
+art = [{ look = ["Upright Still Screen Forward", 0], displacement = -8, upper = [[-8, -24, 5, 4, "Large", 3, "None"]], chest = { left = 7, up = 17, tile = 33, palette = 4, priority = 3, flip = "None" }, lower = [[-8, -8, 6, 4, "Large", 3, "None"]] }]
 draws = [
-    { placing = "Wrapping", pieces = [[120, -12, 5, 4, "Large", 3, false, false]] },
-    { placing = "Lone", pieces = [[121, 3, 33, 4, "Small", 3, false, false]] },
-    { placing = "Wrapping", pieces = [[120, 4, 6, 4, "Large", 3, false, false]] },
+    { placing = "Wrapping", pieces = [[120, -12, 5, 4, "Large", 3, "None"]] },
+    { placing = "Lone", pieces = [[121, 3, 33, 4, "Small", 3, "None"]] },
+    { placing = "Wrapping", pieces = [[120, 4, 6, 4, "Large", 3, "None"]] },
 ]
 
 [[body_picture]]
@@ -3149,11 +3149,11 @@ look = ["Upright Still Screen Forward", 0]
 centre = [140, 80]
 camera = [0, 0]
 rotating = { pivot = [128, 100], view = [240, 32] }
-art = [{ look = ["Upright Still Screen Forward", 0], displacement = -8, upper = [[-8, -24, 5, 4, "Large", 3, false, false]], chest = { left = 7, up = 17, tile = 33, palette = 4, priority = 3, flip_x = true, flip_y = false }, lower = [[-8, -8, 6, 4, "Large", 3, false, false]] }]
+art = [{ look = ["Upright Still Screen Forward", 0], displacement = -8, upper = [[-8, -24, 5, 4, "Large", 3, "None"]], chest = { left = 7, up = 17, tile = 33, palette = 4, priority = 3, flip = "Across" }, lower = [[-8, -8, 6, 4, "Large", 3, "None"]] }]
 draws = [
-    { placing = "Wrapping", pieces = [[133, 52, 5, 4, "Large", 3, false, false]] },
-    { placing = "Lone", pieces = [[133, 63, 33, 4, "Small", 3, true, false]] },
-    { placing = "Wrapping", pieces = [[133, 68, 6, 4, "Large", 3, false, false]] },
+    { placing = "Wrapping", pieces = [[133, 52, 5, 4, "Large", 3, "None"]] },
+    { placing = "Lone", pieces = [[133, 63, 33, 4, "Small", 3, "Across"]] },
+    { placing = "Wrapping", pieces = [[133, 68, 6, 4, "Large", 3, "None"]] },
 ]
 
 [[body_picture]]
@@ -3164,10 +3164,10 @@ look = ["Upright Running Left DownForward", 2]
 centre = [60, 900]
 camera = [0, 860]
 rotating = { pivot = [128, 1008], view = [250, -13] }
-art = [{ look = ["Upright Running Left DownForward", 2], displacement = 2, upper = [[-8, -16, 1, 0, "Large", 0, false, false]], lower = [[-8, 0, 2, 0, "Small", 1, true, true]] }]
+art = [{ look = ["Upright Running Left DownForward", 2], displacement = 2, upper = [[-8, -16, 1, 0, "Large", 0, "None"]], lower = [[-8, 0, 2, 0, "Small", 1, "Both"]] }]
 draws = [
-    { placing = "Wrapping", pieces = [[47, 33, 1, 0, "Large", 0, false, false]] },
-    { placing = "Wrapping", pieces = [[47, 49, 2, 0, "Small", 1, true, true]] },
+    { placing = "Wrapping", pieces = [[47, 33, 1, 0, "Large", 0, "None"]] },
+    { placing = "Wrapping", pieces = [[47, 49, 2, 0, "Small", 1, "Both"]] },
 ]
 
 [[body_picture]]
@@ -3177,8 +3177,8 @@ entries = ["OrdinaryBodyPicture"]
 look = ["Upright Jumping Right Forward Striding", 0]
 centre = [5, 10]
 camera = [65530, 65500]
-art = [{ look = ["Upright Jumping Right Forward Striding", 0], displacement = 0, upper = [[-16, -8, 7, 1, "Large", 2, false, false]] }]
-draws = [{ placing = "Wrapping", pieces = [[-5, 38, 7, 1, "Large", 2, false, false]] }]
+art = [{ look = ["Upright Jumping Right Forward Striding", 0], displacement = 0, upper = [[-16, -8, 7, 1, "Large", 2, "None"]] }]
+draws = [{ placing = "Wrapping", pieces = [[-5, 38, 7, 1, "Large", 2, "None"]] }]
 
 [[body_picture]]
 id = "C-body-missing-figure"
@@ -3187,8 +3187,8 @@ entries = ["OrdinaryBodyPicture"]
 look = ["Upright Running Left Forward", 0]
 centre = [100, 100]
 camera = [0, 0]
-art = [{ look = ["Upright Running Right Forward", 0], displacement = 0, upper = [[0, 0, 1, 0, "Small", 0, false, false]] }]
-missing = true
+art = [{ look = ["Upright Running Right Forward", 0], displacement = 0, upper = [[0, 0, 1, 0, "Small", 0, "None"]] }]
+missing = "Missing"
 
 [[body_picture]]
 id = "C-body-missing-step"
@@ -3198,10 +3198,10 @@ look = ["Upright Running Right Forward", 2]
 centre = [100, 100]
 camera = [0, 0]
 art = [
-    { look = ["Upright Running Right Forward", 0], displacement = 0, upper = [[0, 0, 1, 0, "Small", 0, false, false]] },
-    { look = ["Upright Running Right Forward", 1], displacement = 0, upper = [[0, 0, 2, 0, "Small", 0, false, false]] },
+    { look = ["Upright Running Right Forward", 0], displacement = 0, upper = [[0, 0, 1, 0, "Small", 0, "None"]] },
+    { look = ["Upright Running Right Forward", 1], displacement = 0, upper = [[0, 0, 2, 0, "Small", 0, "None"]] },
 ]
-missing = true
+missing = "Missing"
 
 [[body_picture]]
 id = "R-body-fight"
@@ -3210,10 +3210,10 @@ entries = ["OrdinaryBodyPicture"]
 look = ["Upright Recoiling Right Forward", 0]
 centre = [216, 187]
 camera = [0, 0]
-art = [{ look = ["Upright Recoiling Right Forward", 0], displacement = -6, upper = [[0, 0, 1, 0, "Large", 2, false, false]], lower = [[0, 0, 2, 0, "Large", 2, false, false]] }]
+art = [{ look = ["Upright Recoiling Right Forward", 0], displacement = -6, upper = [[0, 0, 1, 0, "Large", 2, "None"]], lower = [[0, 0, 2, 0, "Large", 2, "None"]] }]
 draws = [
-    { placing = "Wrapping", pieces = [[216, 181, 1, 0, "Large", 2, false, false]] },
-    { placing = "Wrapping", pieces = [[216, 181, 2, 0, "Large", 2, false, false]] },
+    { placing = "Wrapping", pieces = [[216, 181, 1, 0, "Large", 2, "None"]] },
+    { placing = "Wrapping", pieces = [[216, 181, 2, 0, "Large", 2, "None"]] },
 ]
 
 [[body_picture]]
@@ -3223,11 +3223,11 @@ entries = ["OrdinaryBodyPicture"]
 look = ["Upright Still Screen Forward", 0]
 centre = [128, 0]
 camera = [0, 0]
-art = [{ look = ["Upright Still Screen Forward", 0], displacement = -8, upper = [[0, 0, 1, 0, "Large", 2, false, false]], chest = { left = 7, up = 17, tile = 2, palette = 0, priority = 2, flip_x = false, flip_y = false }, lower = [[0, 0, 3, 0, "Large", 2, false, false]] }]
+art = [{ look = ["Upright Still Screen Forward", 0], displacement = -8, upper = [[0, 0, 1, 0, "Large", 2, "None"]], chest = { left = 7, up = 17, tile = 2, palette = 0, priority = 2, flip = "None" }, lower = [[0, 0, 3, 0, "Large", 2, "None"]] }]
 draws = [
-    { placing = "Wrapping", pieces = [[128, -8, 1, 0, "Large", 2, false, false]] },
-    { placing = "Lone", pieces = [[121, -17, 2, 0, "Small", 2, false, false]] },
-    { placing = "Wrapping", pieces = [[128, -8, 3, 0, "Large", 2, false, false]] },
+    { placing = "Wrapping", pieces = [[128, -8, 1, 0, "Large", 2, "None"]] },
+    { placing = "Lone", pieces = [[121, -17, 2, 0, "Small", 2, "None"]] },
+    { placing = "Wrapping", pieces = [[128, -8, 3, 0, "Large", 2, "None"]] },
 ]
 
 [[body_picture]]
@@ -3238,10 +3238,10 @@ look = ["Upright Running Left DownForward", 2]
 centre = [155, 75]
 camera = [0, 0]
 rotating = { pivot = [128, 1008], view = [255, 18] }
-art = [{ look = ["Upright Running Left DownForward", 2], displacement = -6, upper = [[0, 0, 1, 0, "Large", 2, false, false]], lower = [[0, 0, 2, 0, "Large", 2, false, false]] }]
+art = [{ look = ["Upright Running Left DownForward", 2], displacement = -6, upper = [[0, 0, 1, 0, "Large", 2, "None"]], lower = [[0, 0, 2, 0, "Large", 2, "None"]] }]
 draws = [
-    { placing = "Wrapping", pieces = [[219, 75, 1, 0, "Large", 2, false, false]] },
-    { placing = "Wrapping", pieces = [[219, 75, 2, 0, "Large", 2, false, false]] },
+    { placing = "Wrapping", pieces = [[219, 75, 1, 0, "Large", 2, "None"]] },
+    { placing = "Wrapping", pieces = [[219, 75, 2, 0, "Large", 2, "None"]] },
 ]
 
 # The push time her drawing reads (spec §17, PushAtTheDraw). start is her push time as the
@@ -3289,8 +3289,8 @@ entries = ["PassageBody"]
 protection = 0
 push = 0
 parity = "Odd"
-ordinary = true
-held = true
+ordinary = "Visible"
+held = "Visible"
 
 [[passage_body]]
 id = "C-passage-shown"
@@ -3299,8 +3299,8 @@ entries = ["PassageBody"]
 protection = 12
 push = 0
 parity = "Even"
-ordinary = true
-held = true
+ordinary = "Visible"
+held = "Visible"
 
 [[passage_body]]
 id = "C-passage-hidden"
@@ -3309,8 +3309,8 @@ entries = ["PassageBody"]
 protection = 12
 push = 0
 parity = "Odd"
-ordinary = false
-held = true
+ordinary = "Hidden"
+held = "Visible"
 
 # Her clip at a forced recoil (spec §18, RecoilRestart). figure and figure_after as in
 # [[body_picture]]; before is her step, time left and kept action; hold is the step-0 hold of
@@ -3329,7 +3329,7 @@ before = { step = 1, left = 1, kept = "Jumping" }
 hold = 2
 start_slowdown = 0
 after = { step = 0, left = 1, kept = "Jumping" }
-spin_ends = false
+spin_ends = "Absent"
 
 [[recoil_restart]]
 id = "C-recoil-slowed"
@@ -3341,7 +3341,7 @@ before = { step = 3, left = 5, kept = "Running" }
 hold = 2
 start_slowdown = 3
 after = { step = 0, left = 4, kept = "Running" }
-spin_ends = false
+spin_ends = "Absent"
 
 [[recoil_restart]]
 id = "C-recoil-kept"
@@ -3353,7 +3353,7 @@ before = { step = 6, left = 2, kept = "Still" }
 hold = 7
 start_slowdown = 0
 after = { step = 0, left = 6, kept = "Spinning" }
-spin_ends = true
+spin_ends = "Present"
 
 # The elevator's reach (spec §18, ElevatorReachStance). reach is absent, or { side, clip }
 # with clip "Starts" or "Keeps"; hold is the step-0 hold of the standing clip (invented);
@@ -3420,72 +3420,72 @@ after = { step = 1, left = 3 }
 id = "C-dash-stopped"
 source = "constructed"
 entries = ["DashFromMoves"]
-dashing_after_moves = false
-began = false
-lost = true
+dashing_after_moves = "Off"
+began = "Kept"
+lost = "Lost"
 dash = "Stopped"
 
 [[dash_from_moves]]
 id = "C-dash-began-stopped"
 source = "constructed"
 entries = ["DashFromMoves"]
-dashing_after_moves = false
-began = true
-lost = true
+dashing_after_moves = "Off"
+began = "Began"
+lost = "Lost"
 dash = "Stopped"
 
 [[dash_from_moves]]
 id = "C-dash-off"
 source = "constructed"
 entries = ["DashFromMoves"]
-dashing_after_moves = false
-began = false
-lost = false
+dashing_after_moves = "Off"
+began = "Kept"
+lost = "Kept"
 dash = "Off"
 
 [[dash_from_moves]]
 id = "C-dash-began-off"
 source = "constructed"
 entries = ["DashFromMoves"]
-dashing_after_moves = false
-began = true
-lost = false
+dashing_after_moves = "Off"
+began = "Began"
+lost = "Kept"
 dash = "Off"
 
 [[dash_from_moves]]
 id = "C-dash-began-and-lost"
 source = "constructed"
 entries = ["DashFromMoves"]
-dashing_after_moves = true
-began = true
-lost = true
+dashing_after_moves = "On"
+began = "Began"
+lost = "Lost"
 dash = "BeganAndLost"
 
 [[dash_from_moves]]
 id = "C-dash-began"
 source = "constructed"
 entries = ["DashFromMoves"]
-dashing_after_moves = true
-began = true
-lost = false
+dashing_after_moves = "On"
+began = "Began"
+lost = "Kept"
 dash = "Began"
 
 [[dash_from_moves]]
 id = "C-dash-lost"
 source = "constructed"
 entries = ["DashFromMoves"]
-dashing_after_moves = true
-began = false
-lost = true
+dashing_after_moves = "On"
+began = "Kept"
+lost = "Lost"
 dash = "Lost"
 
 [[dash_from_moves]]
 id = "C-dash-on"
 source = "constructed"
 entries = ["DashFromMoves"]
-dashing_after_moves = true
-began = false
-lost = false
+dashing_after_moves = "On"
+began = "Kept"
+lost = "Kept"
 dash = "On"
 
 # What her moves bring the dust (spec §20, DustArrives). moves is absent while the pad holds
@@ -3497,7 +3497,7 @@ dash = "On"
 id = "R-dust-arrival-wall"
 source = "chain-any-0011-DF45:10"
 entries = ["DustArrives"]
-moves = { pose_change = "Upright WallJumping Left Forward", centre = [204, 598], touchdown = false }
+moves = { pose_change = "Upright WallJumping Left Forward", centre = [204, 598], touchdown = "Held" }
 half_heights = [["Upright WallJumping Left Forward", 19]]
 arrival = { WallJump = { facing = "Left", centre = [204, 598], half_height = 19 } }
 
@@ -3505,7 +3505,7 @@ arrival = { WallJump = { facing = "Left", centre = [204, 598], half_height = 19 
 id = "R-dust-arrival-touchdown"
 source = "chain-any-0011-DF45:45"
 entries = ["DustArrives"]
-moves = { pose_change = "Upright Landing(Jump) Left Forward", centre = [163, 475], touchdown = true }
+moves = { pose_change = "Upright Landing(Jump) Left Forward", centre = [163, 475], touchdown = "Published" }
 half_heights = [["Upright Landing(Jump) Left Forward", 20]]
 arrival = "DryTouchdown"
 
@@ -3513,7 +3513,7 @@ arrival = "DryTouchdown"
 id = "C-dust-arrival-both"
 source = "constructed"
 entries = ["DustArrives"]
-moves = { pose_change = "Upright WallJumping Right Forward", centre = [70, 300], touchdown = true }
+moves = { pose_change = "Upright WallJumping Right Forward", centre = [70, 300], touchdown = "Published" }
 half_heights = [["Upright WallJumping Right Forward", 13]]
 arrival = { WallJump = { facing = "Right", centre = [70, 300], half_height = 13 } }
 
@@ -3521,7 +3521,7 @@ arrival = { WallJump = { facing = "Right", centre = [70, 300], half_height = 13 
 id = "C-dust-arrival-none"
 source = "constructed"
 entries = ["DustArrives"]
-moves = { pose_change = "Upright Spinning Left Forward", centre = [70, 300], touchdown = false }
+moves = { pose_change = "Upright Spinning Left Forward", centre = [70, 300], touchdown = "Held" }
 half_heights = [["Upright Spinning Left Forward", 13]]
 arrival = "None"
 
@@ -3540,7 +3540,7 @@ arrival = "Skipped"
 id = "R-touchdown-dry"
 source = "chain-any-0011-DF45:45"
 entries = ["TouchdownAtmosphere"]
-touchdown = true
+touchdown = "Published"
 air = "Dry"
 figure = "Upright Landing(Jump) Left Forward"
 report = { Cleared = "Upright Landing(Jump) Left Forward" }
@@ -3549,7 +3549,7 @@ report = { Cleared = "Upright Landing(Jump) Left Forward" }
 id = "C-touchdown-dry"
 source = "constructed"
 entries = ["TouchdownAtmosphere"]
-touchdown = true
+touchdown = "Published"
 air = "Dry"
 figure = "Crouched Still Right Forward"
 report = { Cleared = "Crouched Still Right Forward" }
@@ -3558,7 +3558,7 @@ report = { Cleared = "Crouched Still Right Forward" }
 id = "C-touchdown-other-air"
 source = "constructed"
 entries = ["TouchdownAtmosphere"]
-touchdown = true
+touchdown = "Published"
 air = "Other"
 figure = "Crouched Still Right Forward"
 report = "Unsupported"
@@ -3567,7 +3567,7 @@ report = "Unsupported"
 id = "C-touchdown-none"
 source = "constructed"
 entries = ["TouchdownAtmosphere"]
-touchdown = false
+touchdown = "Held"
 air = "Dry"
 figure = "Upright Running Right Forward"
 report = "None"
@@ -3699,8 +3699,8 @@ plane_positions = [[509, 16], [255, 254], [504, 1], [255, 19]]
 groups = ["Wrapping", "Lone", "Wrapping"]
 group_counts = [2, 1, 1]
 sizes = ["Large", "Small", "Small", "Large"]
-# Picture, palette, priority and flip bits each expressed at their source values.
-looks = [[33, 2, 1, 0], [34, 3, 2, 1], [35, 4, 0, 2], [36, 5, 3, 3]]
+# Picture, palette, priority, and flip.
+looks = [[33, 2, 1, "None"], [34, 3, 2, "Across"], [35, 4, 0, "Down"], [36, 5, 3, "Both"]]
 existing_settings = [0, 0, 1, 0]
 introduced_settings = [3, 0, 0, 2]
 final_settings = [3, 0, 1, 2]
@@ -3733,8 +3733,8 @@ cases = [
 id = "C-ordinary-append-malformed"
 entries = ["OrdinaryBodyAppends"]
 start = 13
-raw_look = [1025, 15, 7, 1]
-normalized_look = [1, 7, 3, 1]
+raw_look = [1025, 15, 7, "Across"]
+normalized_look = [1, 7, 3, "Across"]
 attributes_byte = 126
 cases = [
   { art = "OversizedUpper", group_counts = [65536], refusal = "Pieces", next = 13 },
@@ -3771,8 +3771,8 @@ span = "NoResult"
 id = "C-ordinary-append-missing-step"
 entries = ["OrdinaryBodyAppends"]
 cases = [
-  { missing = "SelectedFigure", refusal = "SamusBody", opens_picture = false },
-  { missing = "SelectedStep", refusal = "SamusBody", opens_picture = false },
+  { missing = "SelectedFigure", refusal = "SamusBody", opens_picture = "Unread" },
+  { missing = "SelectedStep", refusal = "SamusBody", opens_picture = "Unread" },
 ]
 start = 13
 next = 13
@@ -3805,7 +3805,7 @@ id = "C-program-position-limit"
 source = "constructed"
 entries = ["ClipPlays", "AppearanceProgram"]
 before = { step = 255, left = 0 }
-ahead = { end = "None", turned_far = false }
+ahead = { end = "None", turned_far = "NotFarEnough" }
 inputs = { pose = "Upright Falling Right Forward", clip = "blink" }
 after = { step = 255, left = 0, stage = 0, laps = 0 }
 
@@ -3819,7 +3819,7 @@ source = "constructed"
 entries = ["AppearanceProgram", "HandOverSlowdown", "ClipEnds", "StartingClip"]
 before = { step = 3, left = 1 }
 ahead = { end = "End" }
-inputs = { pose = "Crouched Crouching Right Forward", clip = "fold", pose_after = "Crouched Still Right Forward", clip_after = "program_handover", step_slowdown = 3, start_slowdown = 3, handed_over = true }
+inputs = { pose = "Crouched Crouching Right Forward", clip = "fold", pose_after = "Crouched Still Right Forward", clip_after = "program_handover", step_slowdown = 3, start_slowdown = 3, handed_over = "HandedOver" }
 after = { step = 0, left = 133, stage = 0, laps = 0 }
 
 # The backward jump, wait, rest, held frame and next show use the selected position.
@@ -3844,7 +3844,7 @@ step_1 = { body = "stationary", tiles = "heels" }
 [[program_look.cut]]
 parts = ["movement"]
 inputs = { pose = "Upright Falling Right Forward", clip = "blink" }
-ahead = { end = "None", turned_far = false }
+ahead = { end = "None", turned_far = "NotFarEnough" }
 after = { step = 0, left = 2, stage = 0, laps = 0 }
 sounds = []
 base = { body = "lowered", tiles = "legs" }
@@ -3853,7 +3853,7 @@ look = { body = "kneeling", tiles = "knees" }
 [[program_look.cut]]
 parts = ["movement"]
 inputs = { pose = "Upright Falling Right Forward", clip = "blink" }
-ahead = { end = "None", turned_far = false }
+ahead = { end = "None", turned_far = "NotFarEnough" }
 after = { step = 0, left = 1, stage = 0, laps = 0 }
 sounds = []
 base = { body = "lowered", tiles = "legs" }
@@ -3862,7 +3862,7 @@ look = { body = "kneeling", tiles = "knees" }
 [[program_look.cut]]
 parts = ["movement"]
 inputs = { pose = "Upright Falling Right Forward", clip = "blink", step_slowdown = 3 }
-ahead = { end = "None", turned_far = false }
+ahead = { end = "None", turned_far = "NotFarEnough" }
 after = { step = 1, left = 0, stage = 0, laps = 0 }
 sounds = []
 base = { body = "paused", tiles = "boot" }
@@ -3871,7 +3871,7 @@ look = { body = "stationary", tiles = "heels" }
 [[program_look.cut]]
 parts = []
 inputs = { pose = "Upright Falling Right Forward", clip = "blink" }
-ahead = { end = "None", turned_far = false }
+ahead = { end = "None", turned_far = "NotFarEnough" }
 after = { step = 1, left = 0, stage = 0, laps = 0 }
 sounds = []
 base = { body = "paused", tiles = "boot" }
@@ -3880,7 +3880,7 @@ look = { body = "stationary", tiles = "heels" }
 [[program_look.cut]]
 parts = ["movement"]
 inputs = { pose = "Upright Falling Right Forward", clip = "blink" }
-ahead = { end = "None", turned_far = false }
+ahead = { end = "None", turned_far = "NotFarEnough" }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
 sounds = []
 base = { body = "raised", tiles = "arm" }
@@ -3912,7 +3912,7 @@ step_0 = { body = "uncoiling", tiles = "elbows" }
 [[program_look.cut]]
 parts = ["movement"]
 inputs = { pose = "Upright WallJumping Right Forward", clip = "vault", items = ["ScrewAttack", "SpaceJump"] }
-ahead = { end = "None", turned_far = false }
+ahead = { end = "None", turned_far = "NotFarEnough" }
 after = { step = 6, left = 2, stage = 0, laps = 0 }
 sounds = ["ScrewAttack"]
 base = { body = "spinning", tiles = "shoulders" }
@@ -3921,7 +3921,7 @@ look = { body = "somersaulting", tiles = "sleeves" }
 [[program_look.cut]]
 parts = ["movement"]
 inputs = { pose = "Upright WallJumping Right Forward", clip = "vault", items = ["ScrewAttack", "SpaceJump"] }
-ahead = { end = "None", turned_far = true }
+ahead = { end = "None", turned_far = "FarEnough" }
 after = { step = 6, left = 1, stage = 0, laps = 0 }
 sounds = []
 base = { body = "spinning", tiles = "shoulders" }
@@ -3930,7 +3930,7 @@ look = { body = "somersaulting", tiles = "sleeves" }
 [[program_look.cut]]
 parts = ["movement"]
 inputs = { pose = "Upright WallJumping Right Forward", clip = "vault", items = ["ScrewAttack", "SpaceJump"] }
-ahead = { end = "None", turned_far = true }
+ahead = { end = "None", turned_far = "FarEnough" }
 after = { step = 0, left = 3, stage = 0, laps = 0 }
 sounds = []
 base = { body = "coiled", tiles = "boots" }
@@ -3939,7 +3939,7 @@ look = { body = "coiled", tiles = "boots" }
 [[program_look.cut]]
 parts = ["movement"]
 inputs = { pose = "Upright WallJumping Right Forward", clip = "vault", items = ["ScrewAttack", "SpaceJump"] }
-ahead = { end = "None", turned_far = false }
+ahead = { end = "None", turned_far = "NotFarEnough" }
 after = { step = 0, left = 2, stage = 0, laps = 0 }
 sounds = []
 base = { body = "coiled", tiles = "boots" }
@@ -3948,7 +3948,7 @@ look = { body = "coiled", tiles = "boots" }
 [[program_look.cut]]
 parts = ["movement"]
 inputs = { pose = "Upright WallJumping Right Forward", clip = "vault", items = ["ScrewAttack", "SpaceJump"] }
-ahead = { end = "None", turned_far = false }
+ahead = { end = "None", turned_far = "NotFarEnough" }
 after = { step = 0, left = 1, stage = 0, laps = 0 }
 sounds = []
 base = { body = "coiled", tiles = "boots" }
@@ -3958,7 +3958,7 @@ look = { body = "coiled", tiles = "boots" }
 [[program_look.cut]]
 parts = ["preparation", "movement", "drawing"]
 inputs = { pose = "Upright WallJumping Right Forward", clip = "vault", pose_after = "Upright Falling Right Forward", clip_after = "fall", items = ["ScrewAttack", "SpaceJump"] }
-ahead = { end = "None", turned_far = false }
+ahead = { end = "None", turned_far = "NotFarEnough" }
 after = { step = 0, left = 9, stage = 0, laps = 0, kept = "WallJumping" }
 sounds = ["ScrewAttack", "SpinEnded"]
 base = { body = "falling", tiles = "arms" }
@@ -3989,7 +3989,7 @@ step_0 = { body = "leaping", tiles = "heels" }
 [[program_look.cut]]
 parts = ["movement"]
 inputs = { pose = "Upright Turning(Ground) Left Forward", clip = "turn" }
-ahead = { end = "None", turned_far = false }
+ahead = { end = "None", turned_far = "NotFarEnough" }
 after = { step = 0, left = 1, stage = 0, laps = 0 }
 sounds = []
 base = { body = "turning", tiles = "legs" }
@@ -3998,7 +3998,7 @@ look = { body = "pivoting", tiles = "knees" }
 [[program_look.cut]]
 parts = ["movement"]
 inputs = { pose = "Upright Turning(Ground) Left Forward", clip = "turn", pose_after = "Upright TakingOff Left Forward", clip_after = "jump", step_slowdown = 2, start_slowdown = 3 }
-ahead = { end = "EndUnlessJump", turned_far = false }
+ahead = { end = "EndUnlessJump", turned_far = "NotFarEnough" }
 after = { step = 0, left = 8, stage = 0, laps = 0 }
 sounds = []
 base = { body = "lifting", tiles = "boots" }
@@ -4031,7 +4031,7 @@ step_2 = { body = "pointing", tiles = "sleeve" }
 [[program_look.cut]]
 parts = ["movement"]
 inputs = { pose = "Upright Running Right Forward", clip = "run", pose_after = "Upright Running Right UpForward", clip_after = "aimed" }
-ahead = { end = "None", turned_far = false }
+ahead = { end = "None", turned_far = "NotFarEnough" }
 after = { step = 2, left = 2, stage = 0, laps = 0 }
 sounds = []
 base = { body = "aiming", tiles = "arm" }
@@ -4040,7 +4040,7 @@ look = { body = "pointing", tiles = "sleeve" }
 [[program_look.cut]]
 parts = ["movement"]
 inputs = { pose = "Upright Running Right UpForward", clip = "aimed" }
-ahead = { end = "None", turned_far = false }
+ahead = { end = "None", turned_far = "NotFarEnough" }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
 sounds = []
 base = { body = "aiming", tiles = "arm" }
@@ -4049,7 +4049,7 @@ look = { body = "pointing", tiles = "sleeve" }
 [[program_look.cut]]
 parts = ["movement"]
 inputs = { pose = "Upright Running Right UpForward", clip = "aimed" }
-ahead = { end = "None", turned_far = false }
+ahead = { end = "None", turned_far = "NotFarEnough" }
 after = { step = 3, left = 9, stage = 0, laps = 0 }
 sounds = []
 base = { body = "lowering", tiles = "sleeves" }
@@ -4080,7 +4080,7 @@ step_0 = { body = "pointing", tiles = "sleeve" }
 [[program_look.cut]]
 parts = ["movement"]
 inputs = { pose = "Upright Running Right Forward", clip = "run", pose_after = "Upright Running Right UpForward", clip_after = "short" }
-ahead = { end = "None", turned_far = false }
+ahead = { end = "None", turned_far = "NotFarEnough" }
 after = { step = 2, left = 2, stage = 0, laps = 0 }
 sounds = []
 base = { body = "MissingLook", tiles = "SamusTiles" }
@@ -4089,7 +4089,7 @@ look = { body = "MissingLook", tiles = "SamusTiles" }
 [[program_look.cut]]
 parts = ["movement"]
 inputs = { pose = "Upright Running Right UpForward", clip = "short" }
-ahead = { end = "None", turned_far = false }
+ahead = { end = "None", turned_far = "NotFarEnough" }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
 sounds = []
 base = { body = "MissingLook", tiles = "SamusTiles" }
@@ -4098,7 +4098,7 @@ look = { body = "MissingLook", tiles = "SamusTiles" }
 [[program_look.cut]]
 parts = ["movement"]
 inputs = { pose = "Upright Running Right UpForward", clip = "short" }
-ahead = { end = "None", turned_far = false }
+ahead = { end = "None", turned_far = "NotFarEnough" }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
 sounds = []
 base = { body = "MissingLook", tiles = "SamusTiles" }
@@ -4107,7 +4107,7 @@ look = { body = "MissingLook", tiles = "SamusTiles" }
 [[program_look.cut]]
 parts = ["movement"]
 inputs = { pose = "Upright Running Right UpForward", clip = "short", pose_after = "Upright Still Right Forward", clip_after = "stand" }
-ahead = { end = "None", turned_far = false }
+ahead = { end = "None", turned_far = "NotFarEnough" }
 after = { step = 0, left = 7, stage = 0, laps = 0 }
 sounds = []
 base = { body = "standing", tiles = "shoulders" }
@@ -4130,7 +4130,7 @@ step_4 = { body = "crouched", tiles = "elbows" }
 [[program_look.cut]]
 parts = []
 inputs = { pose = "Crouched Crouching Right Forward", clip = "fold" }
-ahead = { end = "None", turned_far = false }
+ahead = { end = "None", turned_far = "NotFarEnough" }
 after = { step = 4, left = 0, stage = 0, laps = 0 }
 sounds = []
 base = { body = "folded", tiles = "arms" }
@@ -4139,7 +4139,7 @@ look = { body = "crouched", tiles = "elbows" }
 [[program_look.cut]]
 parts = ["movement"]
 inputs = { pose = "Crouched Crouching Right Forward", clip = "fold" }
-ahead = { end = "None", turned_far = false }
+ahead = { end = "None", turned_far = "NotFarEnough" }
 after = { step = 4, left = 0, stage = 0, laps = 0 }
 sounds = []
 base = { body = "folded", tiles = "arms" }

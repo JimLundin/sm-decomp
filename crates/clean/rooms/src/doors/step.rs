@@ -109,12 +109,24 @@ impl Passage {
         let (held, reached) = self.contents.advance(observed);
         self.contents = held;
         report.contents = reached;
-        for opportunity in reached {
-            match opportunity {
-                ContentsOpportunity::RoomSet => report
-                    .music
-                    .extend(inputs.room_music.set_requests(inputs.music_reply)),
-                ContentsOpportunity::Population => report.music.append(&mut self.pending_music),
+        for &opportunity in reached {
+            self.offer_contents(opportunity, report, inputs);
+        }
+    }
+
+    fn offer_contents(
+        &mut self,
+        opportunity: ContentsOpportunity,
+        report: &mut Report,
+        inputs: &Inputs,
+    ) {
+        match opportunity {
+            ContentsOpportunity::RoomSet => report
+                .music
+                .extend(inputs.room_music.set_requests(inputs.music_reply)),
+            ContentsOpportunity::Population => {
+                report.music.append(&mut self.pending_music);
+                report.population_draws = std::mem::take(&mut self.pending_draws);
             }
         }
     }
@@ -268,10 +280,15 @@ fn leave(palettes: &mut Palettes, report: &mut Report, door: Door, inputs: &Inpu
 }
 
 fn kept_lit(door: Door, timer_running: PassageTimer) -> Set<ColourGroup> {
-    let mut kept = set_of([ColourGroup::Lit]);
-    kept[ColourGroup::Icon] = !door.items_dark.is_dark();
-    kept[ColourGroup::Timer] = !door.items_dark.is_dark() && timer_running == PassageTimer::Running;
-    kept
+    match (door.items_dark, timer_running) {
+        (ItemVisibility::Dark, _) => set_of([ColourGroup::Lit]),
+        (ItemVisibility::Visible, PassageTimer::Dormant) => {
+            set_of([ColourGroup::Lit, ColourGroup::Icon])
+        }
+        (ItemVisibility::Visible, PassageTimer::Running) => {
+            set_of([ColourGroup::Lit, ColourGroup::Icon, ColourGroup::Timer])
+        }
+    }
 }
 
 fn arrive(
@@ -365,8 +382,9 @@ impl Phase {
             | Self::Music { .. }
             | Self::Squaring => Set::default(),
         };
-        runs[Activity::Timer] =
-            timer_running == PassageTimer::Running && self.draws_timer(door.items_dark);
+        if timer_running == PassageTimer::Running && self.draws_timer(door.items_dark) {
+            runs.insert(Activity::Timer);
+        }
         runs
     }
 

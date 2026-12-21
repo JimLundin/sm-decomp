@@ -226,12 +226,14 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
     );
     Ok(Station {
         scene,
-        station_map,
-        ship_front: region(0..0x300)?,
-        empty_map: region(0xc00..0xf00)?,
-        plane_tiles,
-        sprite_tiles,
-        palette,
-        effects: EffectContent::from([(light, navigation)]),
+        art: data::assets::explosion::Art {
+            station_map,
+            ship_front: region(0..0x300)?,
+            empty_map: region(0xc00..0xf00)?,
+            plane_tiles,
+            sprite_tiles,
+            palette,
+            effects: EffectContent::from([(light, navigation)]),
+        },
     })
 }

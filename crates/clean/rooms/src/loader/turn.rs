@@ -2,7 +2,7 @@ use actors::{Population, PopulationReply};
 use effects::haze::HazeColour;
 use render::{Colour, ColourOwner, OwnerSets, Palette, Palettes};
 use session::progress::Progress;
-use shared_random::{RandomNumber, RandomSequence, advance_random, work_start_draw};
+use shared_random::{RandomNumber, RandomSequence, advance_random_by};
 use types::suit::Suit;
 
 use crate::doors::{DoorRule, RoomLoadCompletion};
@@ -75,15 +75,16 @@ impl<'c> LoadTurn<'c> {
             .chain([(ColourOwner::Suit, suit_colours.0.as_slice())]);
         let target = self.with_colours_laid(&before_families.target, families_then_suit)?;
 
-        for _ in 0..reply.draws {
-            advance_random(&mut random);
-        }
         let completion = match self.load {
             RoomLoad::Passage { doorway, .. } => Some(RoomLoadCompletion {
                 doorway,
                 placement_music: reply.music,
+                pending_draws: reply.draws,
             }),
-            RoomLoad::Start { .. } => None,
+            RoomLoad::Start { .. } => {
+                advance_random_by(&mut random, reply.draws);
+                None
+            }
         };
         let arrival = RoomArrival {
             destination: chosen.destination,
@@ -91,7 +92,7 @@ impl<'c> LoadTurn<'c> {
             tileset: chosen.plan.tileset,
             patches: chosen.plan.patches.clone(),
             haze: match chosen.plan.haze {
-                HazePlacement::Place => Some(haze_colour),
+                HazePlacement::Ceres => Some(haze_colour),
                 HazePlacement::None => None,
             },
             population,
@@ -118,9 +119,7 @@ impl<'c> LoadTurn<'c> {
         let RoomLoad::Passage { work_starts, .. } = self.load else {
             return random.number;
         };
-        for _ in 0..work_starts.get() {
-            work_start_draw(&mut random);
-        }
+        advance_random_by(&mut random, work_starts.get());
         random.number
     }
 

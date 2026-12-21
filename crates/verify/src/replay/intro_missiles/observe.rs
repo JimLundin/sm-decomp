@@ -1,6 +1,7 @@
 use super::data_failure;
 use crate::replay::weapons::word;
 use crate::replay::{compare::Observation, result::Outcome};
+use data::spritemap::SpriteSize;
 use game::{
     exact::oam::HIDDEN_Y,
     production::{
@@ -32,110 +33,165 @@ pub(crate) fn field(name: &str, values: impl IntoIterator<Item = u16>) -> Observ
     }
 }
 
-fn id(picture: Option<&w1::PictureId>) -> u16 {
+fn id(picture: Option<&w1::PictureId>) -> Result<Option<u16>, Outcome> {
     picture
-        .and_then(|picture| picture.0.parse::<u16>().ok())
-        .unwrap_or(u16::MAX)
+        .map(|picture| {
+            picture
+                .0
+                .parse()
+                .map_err(|_| data_failure(None, "intro missile picture identifier"))
+        })
+        .transpose()
+}
+
+#[test]
+fn picture_absence_and_the_largest_identifier_are_distinct() {
+    assert_eq!(id(None).unwrap(), None);
+    let picture = |value: &str| id(Some(&w1::PictureId(value.to_owned())));
+    assert_eq!(picture("65535").unwrap(), Some(u16::MAX));
+    assert!(picture("65536").is_err());
+    assert!(picture("invalid").is_err());
+    assert!(index(usize::from(u16::MAX) + 1).is_err());
+}
+
+#[derive(serde::Serialize)]
+pub(super) enum Arming {
+    NoMissile,
+    Missile,
+    OneShotMissile,
+    OneShotOther,
+}
+
+pub(super) fn stock(count: u16, arming: Arming, protection: u16) -> Result<Observation, Outcome> {
+    Observation::encoded(STOCK, &(count, arming, protection))
 }
 
 pub(crate) fn weapon_state(
     weapons: &w1::State,
-    (stock, selection, protection): (Stock, Selection, u16),
-) -> Vec<Observation> {
-    let mut fields = Vec::from([field(
-        STOCK,
-        [
-            stock.count,
-            u16::from(selection.item() == Some(ITEM)),
-            u16::from(matches!(selection, Selection::OneShot(_))),
-            protection,
-        ],
-    )]);
-    fields.extend(shots(weapons));
-    fields
+    (ammo, selection, protection): (Stock, Selection, u16),
+) -> Result<Vec<Observation>, Outcome> {
+    let arming = match selection {
+        Selection::Item(item) if item == ITEM => Arming::Missile,
+        Selection::OneShot(item) if item == ITEM => Arming::OneShotMissile,
+        Selection::OneShot(_) => Arming::OneShotOther,
+        Selection::None | Selection::Item(_) => Arming::NoMissile,
+    };
+    let mut fields = Vec::from([stock(ammo.count, arming, protection)?]);
+    fields.extend(shots(weapons)?);
+    Ok(fields)
 }
 
-pub(crate) fn shots(weapons: &w1::State) -> [Observation; 3] {
+#[derive(serde::Serialize)]
+pub(super) enum Shot {
+    Free([u16; 3]),
+    Flying(Body, w1::ShotConsumption),
+    Impact(Body),
+}
+
+#[derive(serde::Serialize)]
+pub(super) struct Body {
+    pub words: [u16; 14],
+    pub picture: Option<u16>,
+    pub kind: w1::ShotKind,
+    pub exhaust_picture: ExhaustPicture,
+}
+
+#[derive(serde::Serialize)]
+pub(super) enum ExhaustPicture {
+    Unassigned,
+    Assigned,
+}
+
+#[derive(serde::Serialize)]
+pub(super) enum Exhaust {
+    Free,
+    Puff([u16; 4], Option<u16>),
+}
+
+pub(crate) fn shots(weapons: &w1::State) -> Result<[Observation; 3], Outcome> {
     let w1::State {
         count,
         cooldown,
         slots,
         exhaust,
     } = weapons;
-    let slots = slots.values().flat_map(parts);
-    let exhaust = exhaust.iter().flat_map(|exhaust| match exhaust {
-        w1::ExhaustSlot::Free => Vec::from([0]),
-        w1::ExhaustSlot::Puff(puff) => Vec::from([
-            1,
-            puff.position.x,
-            puff.position.y,
-            index(puff.next_frame.index()),
-            puff.remaining_hold.0,
-            id(puff.picture.as_ref()),
-        ]),
-    });
-    [
+    let slots = slots.values().map(shot).collect::<Result<Vec<_>, _>>()?;
+    let exhaust = exhaust
+        .iter()
+        .map(|exhaust| match exhaust {
+            w1::ExhaustSlot::Free => Ok(Exhaust::Free),
+            w1::ExhaustSlot::Puff(puff) => Ok(Exhaust::Puff(
+                [
+                    puff.position.x,
+                    puff.position.y,
+                    index(puff.next_frame.index())?,
+                    puff.remaining_hold.0,
+                ],
+                id(puff.picture.as_ref())?,
+            )),
+        })
+        .collect::<Result<Vec<_>, Outcome>>()?;
+    Ok([
         field(CLOCK, [cooldown.0, count.0]),
-        field(SLOTS, slots),
-        field(EXHAUST, exhaust),
-    ]
-}
-
-fn index(value: usize) -> u16 {
-    u16::try_from(value).unwrap_or(u16::MAX)
-}
-
-fn parts(shot: &w1::ShotState) -> Vec<u16> {
-    use w1::ShotState::{Flying, Free, Impact};
-
-    let (body, phase, consumed) = match shot {
-        Free {
-            trail,
-            retained_fraction,
-        } => return Vec::from([0, trail.0, retained_fraction.x.0, retained_fraction.y.0]),
-        Flying { body, consumed } => (body, 1, u16::from(bool::from(*consumed))),
-        Impact { body } => (body, 2, 0),
-    };
-    let axes = body.heading.axes();
-    let kind = match body.kind {
-        w1::ShotKind::Beam => 0,
-        w1::ShotKind::Missile(w1::MissileLaunch::Pending) => 1,
-        w1::ShotKind::Missile(w1::MissileLaunch::Launched) => 2,
-    };
-    Vec::from([
-        phase,
-        body.trail.0,
-        body.position.x.fraction().0,
-        body.position.y.fraction().0,
-        body.position.x.integer(),
-        body.position.y.integer(),
-        body.speed.x.0.cast_unsigned(),
-        body.speed.y.0.cast_unsigned(),
-        axes.x.cast_unsigned(),
-        axes.y.cast_unsigned(),
-        u16::from(body.radius.x.0),
-        u16::from(body.radius.y.0),
-        body.damage.get(),
-        body.remaining_hold.0,
-        index(body.next_frame.index()),
-        id(body.picture.as_ref()),
-        kind,
-        consumed,
-        u16::from(body.trail_appearance.is_some()),
+        Observation::encoded(SLOTS, &slots)?,
+        Observation::encoded(EXHAUST, &exhaust)?,
     ])
 }
 
-pub(crate) fn actual_output(output: Option<&Output>) -> Vec<Observation> {
+fn index(value: usize) -> Result<u16, Outcome> {
+    u16::try_from(value).map_err(|_| data_failure(None, "intro missile index or count"))
+}
+
+fn shot(shot: &w1::ShotState) -> Result<Shot, Outcome> {
+    Ok(match shot {
+        w1::ShotState::Free {
+            trail,
+            retained_fraction,
+        } => Shot::Free([trail.0, retained_fraction.x.0, retained_fraction.y.0]),
+        w1::ShotState::Flying { body, consumed } => Shot::Flying(observe_body(body)?, *consumed),
+        w1::ShotState::Impact { body } => Shot::Impact(observe_body(body)?),
+    })
+}
+
+fn observe_body(body: &w1::ShotBody) -> Result<Body, Outcome> {
+    let axes = body.heading.axes();
+    Ok(Body {
+        words: [
+            body.trail.0,
+            body.position.x.fraction().0,
+            body.position.y.fraction().0,
+            body.position.x.integer(),
+            body.position.y.integer(),
+            body.speed.x.0.cast_unsigned(),
+            body.speed.y.0.cast_unsigned(),
+            axes.x.cast_unsigned(),
+            axes.y.cast_unsigned(),
+            u16::from(body.radius.x.0),
+            u16::from(body.radius.y.0),
+            body.damage.get(),
+            body.remaining_hold.0,
+            index(body.next_frame.index())?,
+        ],
+        picture: id(body.picture.as_ref())?,
+        kind: body.kind,
+        exhaust_picture: if body.trail_appearance.is_some() {
+            ExhaustPicture::Assigned
+        } else {
+            ExhaustPicture::Unassigned
+        },
+    })
+}
+
+pub(crate) fn actual_output(output: Option<&Output>) -> Result<Vec<Observation>, Outcome> {
     let turn = output.and_then(|out| out.turn.as_ref());
     let events = turn.into_iter().flat_map(|turn| &turn.events);
-    let debit = u16::try_from(
+    let debit = index(
         events
             .clone()
             .filter(|event| **event == w1::Event::MissileDebit)
             .count(),
-    )
-    .unwrap_or(u16::MAX);
-    let sound = u16::try_from(
+    )?;
+    let sound = index(
         events
             .clone()
             .filter(|event| {
@@ -145,8 +201,7 @@ pub(crate) fn actual_output(output: Option<&Output>) -> Vec<Observation> {
                 )
             })
             .count(),
-    )
-    .unwrap_or(u16::MAX);
+    )?;
     let puffs = events
         .filter_map(|event| match event {
             w1::Event::PuffRequest { slot, centre, .. } => {
@@ -162,7 +217,12 @@ pub(crate) fn actual_output(output: Option<&Output>) -> Vec<Observation> {
         })
         .flatten();
     let contacts = output.map(|out| out.point_contacts).unwrap_or_default();
-    Vec::from([
+    let sprites = output
+        .and_then(|out| out.sprites.as_ref())
+        .into_iter()
+        .flat_map(actual_oam)
+        .collect::<Vec<_>>();
+    Ok(Vec::from([
         field(DEBIT, [debit]),
         field(
             IMPACT,
@@ -177,20 +237,21 @@ pub(crate) fn actual_output(output: Option<&Output>) -> Vec<Observation> {
                 .flat_map(|turn| turn.candidates.iter())
                 .flat_map(|shot| [u16::from(slot_id(shot.slot)), shot.whole_x]),
         ),
-        field(WORLD, [index(contacts)]),
+        field(WORLD, [index(contacts)?]),
         field(SOUND, [sound]),
-        field(
-            OAM,
-            output
-                .and_then(|out| out.sprites.as_ref())
-                .into_iter()
-                .flat_map(actual_oam)
-                .flatten(),
-        ),
-    ])
+        Observation::encoded(OAM, &sprites)?,
+    ]))
 }
 
-pub(crate) fn pieces(low: impl IntoIterator<Item = [u8; 4]>, high: &[u8]) -> Vec<[u16; 4]> {
+#[derive(PartialEq, Eq, serde::Serialize)]
+pub(super) struct OamPiece {
+    pub x: u16,
+    pub y: u16,
+    pub attributes: u16,
+    pub size: SpriteSize,
+}
+
+pub(super) fn pieces(low: impl IntoIterator<Item = [u8; 4]>, high: &[u8]) -> Vec<OamPiece> {
     low.into_iter()
         .enumerate()
         .filter_map(|(i, [x, y, tile, attrs])| {
@@ -198,17 +259,21 @@ pub(crate) fn pieces(low: impl IntoIterator<Item = [u8; 4]>, high: &[u8]) -> Vec
                 return None;
             }
             let bits = high.get(i / 4)? >> ((i % 4).saturating_mul(2));
-            Some([
-                (u16::from(bits & 1) << 8) | u16::from(x),
-                u16::from(y),
-                u16::from_le_bytes([tile, attrs]),
-                u16::from((bits >> 1) & 1),
-            ])
+            Some(OamPiece {
+                x: (u16::from(bits & 1) << 8) | u16::from(x),
+                y: u16::from(y),
+                attributes: u16::from_le_bytes([tile, attrs]),
+                size: if bits & 2 == 0 {
+                    SpriteSize::Small
+                } else {
+                    SpriteSize::Large
+                },
+            })
         })
         .collect()
 }
 
-pub(crate) fn actual_oam(oam: &Oam) -> Vec<[u16; 4]> {
+pub(super) fn actual_oam(oam: &Oam) -> Vec<OamPiece> {
     pieces(
         oam.low
             .iter()

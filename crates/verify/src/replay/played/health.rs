@@ -46,20 +46,17 @@ pub(super) fn compare(
     cut: u64,
 ) -> Result<(), Outcome> {
     let expected = health_tail::decode(wram, Some(cut))?;
-    crate::replay::compared(cut, &parts(&expected), &parts(actual))
+    crate::replay::compared(cut, &parts(&expected)?, &parts(actual)?)
 }
 
-pub(crate) fn parts(health: &player::health::State) -> [Observation; 6] {
-    [
-        ("health.energy.whole", health.energy.whole.get()),
-        ("health.energy.fraction", health.energy.fraction),
-        ("health.pending.whole", health.pending_loss.whole.get()),
-        ("health.pending.fraction", health.pending_loss.fraction),
-        (
-            "health.warning",
-            u16::from(health.warning == player::health::Warning::On),
-        ),
-        ("health.protection", u16::from(health.protection.get())),
-    ]
-    .map(|(field, value)| Observation::quantity(field, i64::from(value)))
+pub(crate) fn parts(health: &player::health::State) -> Result<[Observation; 6], Outcome> {
+    let quantity = |field, value| Observation::quantity(field, i64::from(value));
+    Ok([
+        quantity("health.energy.whole", health.energy.whole.get()),
+        quantity("health.energy.fraction", health.energy.fraction),
+        quantity("health.pending.whole", health.pending_loss.whole.get()),
+        quantity("health.pending.fraction", health.pending_loss.fraction),
+        Observation::encoded("health.warning", &health.warning)?,
+        quantity("health.protection", u16::from(health.protection.get())),
+    ])
 }

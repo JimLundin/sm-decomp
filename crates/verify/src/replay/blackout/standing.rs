@@ -1,12 +1,18 @@
+use super::observe::{BODY_END, TIMER_END};
 use super::{ExpectedCut, Outcome, data_failure, word};
 use crate::replay::compare::Observation;
+use crate::replay::sprites::{
+    SpritePicture, SpriteTile, TILE_WORDS, decode_tile, oam_bytes, read_tile,
+};
+use data::assets::art::Tile;
+use data::assets::samus::body::Standing;
 use data::assets::samus::body::StandingStripId;
 use data::assets::samus::map::key_of;
-use data::dma::{GraphicsRef, StandingStripSources};
+use data::dma::{GraphicsRef, RomWords, StandingStripSources};
 use data::pose::PoseId;
 use game::production::Production;
 use game::production::blackout::{Output, StandingFrame};
-use game::state::video::{RomWords, StandingStrips};
+use game::state::video::StandingStrips;
 use import::rom::{Lorom, RomAddress};
 use import::samus::clips::Clips;
 use import::samus::rom_tables::records::animation::AnimationFrame;
@@ -22,9 +28,15 @@ const OUTPUT_FIELDS: usize = 6;
 type NativeStrips = [Option<RomWords>; 4];
 
 const OTHER_SUITS: u16 = 0x21;
-const OAM_START: usize = 17;
-const OAM_COUNT: usize = 7;
-const OAM_END: usize = OAM_START + OAM_COUNT;
+const STRIPS: [(&str, usize); 4] = [
+    ("upper-first", 0x6000),
+    ("upper-second", 0x6100),
+    ("lower-first", 0x6080),
+    ("lower-second", 0x6180),
+];
+const STRIP_WORDS: usize = 0x80;
+const BODY_SLOTS: core::ops::Range<usize> = TIMER_END..BODY_END;
+type StripArt = [Option<Vec<Tile>>; 4];
 
 pub(crate) struct LockedLook {
     pose: Pose,
@@ -166,142 +178,169 @@ fn pending(record: &FrameRecord, rom: Lorom<'_>) -> Result<NativeStrips, Outcome
     Ok([upper_first, upper_second, lower_first, lower_second])
 }
 
-fn native_strips(
-    strips: StandingStrips,
-    sources: &StandingStripSources,
-) -> Result<NativeStrips, Outcome> {
-    let source = |id: Option<StandingStripId>| {
-        id.map(|id| {
-            sources
+fn native_art(strips: NativeStrips, rom: Lorom<'_>) -> Result<StripArt, Outcome> {
+    let bad = || data_failure(None, "native standing body art");
+    let mut art = StripArt::default();
+    for (target, source) in art.iter_mut().zip(strips) {
+        let Some(strip) = source else { continue };
+        let address = RomAddress::new(strip.from.bank, strip.from.offset);
+        let bytes = rom
+            .read(address, usize::from(strip.words) * 2)
+            .map_err(|_| bad())?;
+        let words: Vec<_> = bytes
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .copied()
+            .map(u16::from_le_bytes)
+            .collect();
+        let (tiles, rest) = words.as_chunks::<TILE_WORDS>();
+        if !rest.is_empty() {
+            return Err(bad());
+        }
+        *target = Some(
+            tiles
+                .iter()
+                .map(|tile| decode_tile(tile).ok_or_else(bad))
+                .collect::<Result<_, _>>()?,
+        );
+    }
+    Ok(art)
+}
+
+const fn strips(s: StandingStrips) -> [Option<StandingStripId>; 4] {
+    [s.upper_first, s.upper_second, s.lower_first, s.lower_second]
+}
+
+fn prepared_art(batch: StandingStrips, art: &Standing) -> Result<StripArt, Outcome> {
+    let mut prepared = StripArt::default();
+    for (target, id) in prepared.iter_mut().zip(strips(batch)) {
+        if let Some(id) = id {
+            let strip = art
+                .uploads
                 .get(&id)
-                .copied()
-                .ok_or_else(|| data_failure(None, "standing body strip source"))
-        })
-        .transpose()
-    };
-    Ok([
-        source(strips.upper_first)?,
-        source(strips.upper_second)?,
-        source(strips.lower_first)?,
-        source(strips.lower_second)?,
-    ])
+                .ok_or_else(|| data_failure(None, "production standing body art"))?;
+            *target = Some(strip.tiles().0.clone());
+        }
+    }
+    Ok(prepared)
 }
 
-fn strip_bytes(strips: NativeStrips) -> Vec<u8> {
-    strips
-        .into_iter()
-        .flat_map(|strip| {
-            strip
-                .map(|strip| {
-                    let [lo, hi] = strip.from.offset.to_le_bytes();
-                    let [words_lo, words_hi] = strip.words.to_le_bytes();
-                    [1, strip.from.bank, lo, hi, words_lo, words_hi]
-                })
-                .unwrap_or_default()
-        })
-        .collect()
+#[derive(PartialEq, Eq, serde::Serialize)]
+enum StripUpdate {
+    Retain,
+    Replace(Vec<u8>),
 }
 
-pub(crate) fn packed_oam(raw: &[u8], slots: core::ops::Range<usize>) -> Option<Vec<u8>> {
-    let (low, high) = raw.split_at_checked(512)?;
-    let entries = low
-        .get(slots.start.wrapping_mul(4)..slots.end.wrapping_mul(4))?
-        .as_chunks::<4>()
-        .0;
-    entries
+#[derive(Clone, Copy, serde::Serialize)]
+enum Publication {
+    Held,
+    Published,
+}
+
+fn strip_pixels(tiles: &[SpriteTile], base: usize, art: Option<&[Tile]>) -> Vec<StripUpdate> {
+    let wanted = base..base.wrapping_add(STRIP_WORDS);
+    tiles
         .iter()
-        .zip(slots)
-        .flat_map(|(entry, slot)| {
-            let bits = high
-                .get(slot / 4)
-                .map(|byte| (byte >> ((slot % 4).wrapping_mul(2))) & 3);
-            entry.iter().copied().map(Some).chain([bits])
+        .filter(|tile| wanted.contains(&tile.address))
+        .map(|tile| {
+            let piece = tile.address.wrapping_sub(base) / TILE_WORDS;
+            let Some(art) = art.and_then(|row| row.get(piece)) else {
+                return StripUpdate::Retain;
+            };
+            StripUpdate::Replace(tile.pixels(art).collect())
         })
         .collect()
 }
 
-#[derive(Clone, Copy)]
-struct StandingVideo<'a> {
-    oam: &'a [u8],
-    strips: NativeStrips,
+fn prepared_pixels(tiles: &[SpriteTile], art: &StripArt) -> Vec<StripUpdate> {
+    STRIPS
+        .iter()
+        .zip(art)
+        .flat_map(|(&(_, base), art)| strip_pixels(tiles, base, art.as_deref()))
+        .collect()
+}
+
+fn published_pixels(tiles: &[SpriteTile], base: usize, vram: &[u16]) -> Result<Vec<u8>, Outcome> {
+    let mut pixels = Vec::new();
+    for tile in tiles
+        .iter()
+        .filter(|tile| (base..base.wrapping_add(STRIP_WORDS)).contains(&tile.address))
+    {
+        pixels.extend(tile.pixels(&read_tile(vram, tile.address)?));
+    }
+    Ok(pixels)
 }
 
 fn observe(
-    pending: StandingVideo<'_>,
-    published: StandingVideo<'_>,
+    (pending, published): (SpritePicture, SpritePicture),
+    art: &StripArt,
+    serviced: [Publication; 4],
     vram: &[u16],
 ) -> Result<Vec<Observation>, Outcome> {
-    let bad = || data_failure(None, "standing body video");
     let field = |name, bytes| Observation {
         field: format!("standing-body.{name}"),
         bytes,
     };
+    let prepared_tiles = pending.tiles(BODY_SLOTS);
+    let published_tiles = published.tiles(BODY_SLOTS);
     let mut observations = Vec::from([
-        field(
-            "pending-oam",
-            packed_oam(pending.oam, OAM_START..OAM_END).ok_or_else(bad)?,
-        ),
-        field("pending-strips", strip_bytes(pending.strips)),
-        field(
-            "published-oam",
-            packed_oam(published.oam, OAM_START..OAM_END).ok_or_else(bad)?,
-        ),
-        field("publication", strip_bytes(published.strips)),
+        field("pending-oam", pending.placements(BODY_SLOTS)),
+        Observation::encoded(
+            "standing-body.pending-strips",
+            &prepared_pixels(&prepared_tiles, art),
+        )?,
+        field("published-oam", published.placements(BODY_SLOTS)),
+        Observation::encoded("standing-body.publication", &serviced)?,
     ]);
-    for (name, start) in [
-        ("upper-first", 0x6000_usize),
-        ("upper-second", 0x6100),
-        ("lower-first", 0x6080),
-        ("lower-second", 0x6180),
-    ] {
-        let row = vram.get(start..start.wrapping_add(0x80)).ok_or_else(bad)?;
-        observations.push(field(
-            name,
-            row.iter().flat_map(|word| word.to_le_bytes()).collect(),
-        ));
+    for (name, base) in STRIPS {
+        observations.push(field(name, published_pixels(&published_tiles, base, vram)?));
     }
     Ok(observations)
 }
 
-pub(crate) fn actual(
-    prod: &Production,
-    out: &Output,
-    sources: &StandingStripSources,
-) -> Result<Vec<Observation>, Outcome> {
-    let video = prod
-        .video()
-        .ok_or_else(|| data_failure(None, "standing body continuation"))?;
+pub(crate) fn actual(prod: &Production, out: &Output) -> Result<Vec<Observation>, Outcome> {
+    let bad = || data_failure(None, "standing body continuation");
+    let video = prod.video().ok_or_else(bad)?;
+    let Some(game::production::SceneContent::Blackout(content)) = &prod.content().scene else {
+        return Err(bad());
+    };
+    let art = content.standing.as_ref().ok_or_else(bad)?;
     observe(
-        StandingVideo {
-            oam: &super::observe::oam_bytes(&video.batch.oam),
-            strips: native_strips(video.batch.standing_strips, sources)?,
-        },
-        StandingVideo {
-            oam: &super::observe::oam_bytes(&video.memory.oam),
-            strips: native_strips(out.standing_publication, sources)?,
-        },
+        (
+            SpritePicture::read(
+                &oam_bytes(&video.batch.oam),
+                video.batch.registers.objects.0,
+            )?,
+            SpritePicture::read(&oam_bytes(&video.memory.oam), video.committed.objects.0)?,
+        ),
+        &prepared_art(video.batch.standing_strips, art)?,
+        strips(out.standing_publication).map(|strip| match strip {
+            Some(_) => Publication::Published,
+            None => Publication::Held,
+        }),
         &video.memory.vram,
     )
 }
 
 pub(crate) fn expected(record: &FrameRecord, rom: Lorom<'_>) -> Result<ExpectedCut, Outcome> {
     let pending = pending(record, rom)?;
-    let serviced = if matches!(record.cut, Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested) {
-        pending
-    } else {
-        NativeStrips::default()
+    let publication = match record.cut {
+        Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested => Publication::Published,
+        Cut::NmiReturn(_) | Cut::VblankWithoutNmi | Cut::NmiStillRunning { .. } => {
+            Publication::Held
+        }
     };
+    let shadow = crate::source::OAM
+        .read(&record.wram)
+        .map_err(|_| data_failure(Some(record.index), "standing body OAM buffer"))?;
     let fields = observe(
-        StandingVideo {
-            oam: crate::source::OAM
-                .read(&record.wram)
-                .map_err(|_| data_failure(Some(record.index), "standing body OAM buffer"))?,
-            strips: pending,
-        },
-        StandingVideo {
-            oam: &record.oam,
-            strips: serviced,
-        },
+        (
+            SpritePicture::read(shadow, record.ppu.obsel)?,
+            SpritePicture::read(&record.oam, record.ppu.obsel)?,
+        ),
+        &native_art(pending, rom)?,
+        pending.map(|strip| strip.map_or(Publication::Held, |_| publication)),
         &record.vram,
     )?;
     Ok(ExpectedCut {
@@ -317,43 +356,41 @@ pub(crate) fn expected(record: &FrameRecord, rom: Lorom<'_>) -> Result<ExpectedC
 pub(crate) fn compare_live(
     video: &game::state::video::Video,
     record: &FrameRecord,
-    (rom, sources): (Lorom<'_>, &StandingStripSources),
+    (rom, art): (Lorom<'_>, &Standing),
     cut: u64,
 ) -> Result<(), Outcome> {
     let bad = || data_failure(Some(cut), "live locked OAM");
     let shadow = crate::source::OAM.read(&record.wram).map_err(|_| bad())?;
-    let batch = super::observe::oam_bytes(&video.batch.oam);
-    let live = super::observe::oam_bytes(&video.memory.oam);
+    let native_pending = SpritePicture::read(shadow, record.ppu.obsel)?;
+    let native_live = SpritePicture::read(&record.oam, record.ppu.obsel)?;
+    let pending = SpritePicture::read(
+        &oam_bytes(&video.batch.oam),
+        video.batch.registers.objects.0,
+    )?;
+    let published = SpritePicture::read(&oam_bytes(&video.memory.oam), video.committed.objects.0)?;
+    let images = (&record.vram[..], &video.memory.vram[..]);
+    compare_draws((&native_pending, &pending), images, "pending", cut)?;
+    compare_draws((&native_live, &published), images, "published", cut)?;
     let different = |field: &str| Outcome::Difference {
         cut,
         field: field.into(),
     };
-    for (stage, expected, actual) in [
-        ("pending", shadow, batch.as_slice()),
-        ("published", &record.oam[..], live.as_slice()),
-    ] {
-        compare_oam(expected, actual, stage, cut)?;
-    }
     if super::word(&record.wram, 0x0590)? != video.batch.sprites.0.saturating_mul(4) {
         return Err(different("live-shaft.oam-cursor"));
     }
-    let strips = pending(record, rom)?;
-    if strips != native_strips(video.batch.standing_strips, sources)? {
+    let native_tiles = native_pending.tiles(BODY_SLOTS);
+    let pending_tiles = pending.tiles(BODY_SLOTS);
+    let observed = native_art(self::pending(record, rom)?, rom)?;
+    let prepared = prepared_art(video.batch.standing_strips, art)?;
+    if prepared_pixels(&native_tiles, &observed) != prepared_pixels(&pending_tiles, &prepared) {
         return Err(different("live-shaft.standing-strips"));
     }
-    for ((name, start), strip) in [
-        ("upper-first", 0x6000_usize),
-        ("upper-second", 0x6100),
-        ("lower-first", 0x6080),
-        ("lower-second", 0x6180),
-    ]
-    .into_iter()
-    .zip(strips)
-    {
-        let Some(strip) = strip else { continue };
-        let end = start.wrapping_add(usize::from(strip.words));
-        let range = start..end;
-        if video.memory.vram.get(range.clone()) != record.vram.get(range) {
+    let native_live = native_live.tiles(BODY_SLOTS);
+    let live_tiles = published.tiles(BODY_SLOTS);
+    for (name, base) in STRIPS {
+        if published_pixels(&live_tiles, base, &video.memory.vram)?
+            != published_pixels(&native_live, base, &record.vram)?
+        {
             return Err(different(&format!("live-shaft.standing-{name}")));
         }
     }
@@ -365,17 +402,23 @@ pub(crate) fn compare_live(
 }
 
 #[cfg(test)]
-fn compare_oam(expected: &[u8], actual: &[u8], stage: &str, cut: u64) -> Result<(), Outcome> {
-    let bad = || data_failure(Some(cut), "live locked OAM");
-    for (draw, slots) in [("timer", 0..OAM_START), ("standing", OAM_START..OAM_END)] {
-        if packed_oam(expected, slots.clone()).ok_or_else(bad)?
-            != packed_oam(actual, slots).ok_or_else(bad)?
-        {
-            return Err(Outcome::Difference {
-                cut,
-                field: format!("live-shaft.{draw}-{stage}-oam"),
-            });
-        }
+fn compare_draws(
+    (expected, actual): (&SpritePicture, &SpritePicture),
+    (native_vram, produced_vram): (&[u16], &[u16]),
+    stage: &str,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let different = |draw| Outcome::Difference {
+        cut,
+        field: format!("live-shaft.{draw}-{stage}-oam"),
+    };
+    if expected.drawing(0..TIMER_END, native_vram)?
+        != actual.drawing(0..TIMER_END, produced_vram)?
+    {
+        return Err(different("timer"));
+    }
+    if expected.placements(BODY_SLOTS) != actual.placements(BODY_SLOTS) {
+        return Err(different("standing"));
     }
     Ok(())
 }

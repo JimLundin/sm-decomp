@@ -5,14 +5,11 @@ use crate::appearance::state::Appearance;
 use types::program;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum SpinTurn {
     #[default]
     NotFarEnough,
     FarEnough,
 }
-
-types::stored_choice!(SpinTurn, false => NotFarEnough, true => FarEnough);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Ahead {
@@ -35,9 +32,11 @@ impl Ahead {
         };
         Ok(Self {
             end,
-            spin_turn: SpinTurn::from(
-                matches!(clip.marks.kick, Some(kick) if progress.step() >= kick),
-            ),
+            spin_turn: if matches!(clip.marks.kick, Some(kick) if progress.step() >= kick) {
+                SpinTurn::FarEnough
+            } else {
+                SpinTurn::NotFarEnough
+            },
         })
     }
 }

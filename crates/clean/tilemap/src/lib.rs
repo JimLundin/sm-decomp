@@ -26,8 +26,8 @@ pub use content::{
 pub use door_cells::{DoorContact, DoorRefusal};
 pub use drawing::{DrawLimits, Line, View};
 pub use frame::{Frame, Refused};
-pub use inputs::{HitBy, Meeting, Motion, Placement, Point, Request, Run, ScreenChange};
-pub use motion::{MotionRefusal, RoomWorld, SpanWay};
+pub use inputs::{HitBy, Meeting, Motion, Placement, Request, Run, ScreenChange};
+pub use motion::{MotionRefusal, RoomWorld, SpanWay, admit_scroll_inside};
 pub use places::{
     OtherDraw, OtherParts, PLACE_COUNT, Place, PlaceNumber, Places, Running, ScrollReaction,
     Touched,
@@ -37,4 +37,4 @@ pub use rules::{
     Bodies, Change, FirstStep, HitRule, HoldUntilRun, List, Row, Rules, Start, Starter, TouchRule,
 };
 pub use screens::{SCREEN_COUNT, Screens, ScreensAtStart, ScreensSize};
-pub use state::State;
+pub use state::{ScrollRefusal, ScrollUnsupported, State};

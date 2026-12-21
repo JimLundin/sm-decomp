@@ -12,7 +12,7 @@ use scenes::options::{
     BlockSize, DissolveCursor, Dissolving, LoadStep, OptionsItem, OptionsStage, SpecialItem, WayOut,
 };
 use scenes::options::{FileStart, LoadWorkEnd, MenuBegins, begin, end_load_work, step};
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use sound::EffectOffer;
 use support::Support;
 use types::file_select::Slot;
@@ -47,20 +47,9 @@ struct WorkCut {
 }
 
 #[derive(Deserialize)]
-#[serde(from = "bool")]
 enum LoadOpportunity {
     EndAdmitted,
     Holds,
-}
-
-impl From<bool> for LoadOpportunity {
-    fn from(admitted: bool) -> Self {
-        if admitted {
-            Self::EndAdmitted
-        } else {
-            Self::Holds
-        }
-    }
 }
 
 #[derive(Deserialize)]
@@ -83,28 +72,39 @@ struct Vector {
 #[serde(deny_unknown_fields)]
 struct After {
     #[serde(default)]
-    unsupported: Support,
-    begun: Option<bool>,
+    support: Support,
+    beginning: Option<OptionsBeginning>,
     #[serde(default)]
     requests: Vec<String>,
     stage: Option<String>,
-    load_step: Option<u8>,
+    load_step: Option<LoadStep>,
     screen: Option<(String, u8)>,
     cursor: Option<String>,
     mosaic: Option<u8>,
     begins: Option<String>,
-    #[serde(default, rename = "japanese", deserialize_with = "optional_language")]
     language: Option<Language>,
     moonwalk: Option<SpecialSetting>,
     weapon_reset: Option<SpecialSetting>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+enum OptionsBeginning {
+    Begun,
+    FileSelectStays,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+enum StartRequest {
+    Starts,
+    NoWay,
 }
 
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct Input {
     begins: Option<String>,
-    start: Option<bool>,
-    #[serde(default, rename = "japanese", deserialize_with = "language")]
+    start: Option<StartRequest>,
+    #[serde(default)]
     language: Language,
     #[serde(default)]
     moonwalk: SpecialSetting,
@@ -116,12 +116,12 @@ struct Input {
 #[serde(deny_unknown_fields)]
 struct Before {
     stage: String,
-    load_step: Option<u8>,
+    load_step: Option<LoadStep>,
     screen: (String, u8),
     cursor: Option<String>,
     mosaic: Option<u8>,
     begins: Option<String>,
-    #[serde(default, rename = "japanese", deserialize_with = "language")]
+    #[serde(default)]
     language: Language,
     #[serde(default)]
     moonwalk: SpecialSetting,
@@ -250,7 +250,7 @@ fn reported_begins(input: &Input) -> FileBegins {
 }
 
 fn file_start(input: &Input) -> FileStart {
-    if input.start == Some(false) {
+    if input.start == Some(StartRequest::NoWay) {
         return FileStart::NoWay;
     }
     FileStart::Starts(Settings {
@@ -258,20 +258,6 @@ fn file_start(input: &Input) -> FileStart {
         weapon_reset: input.weapon_reset,
         moonwalk: input.moonwalk,
     })
-}
-
-fn language<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Language, D::Error> {
-    Ok(if bool::deserialize(deserializer)? {
-        Language::Japanese
-    } else {
-        Language::English
-    })
-}
-
-fn optional_language<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<Language>, D::Error> {
-    language(deserializer).map(Some)
 }
 
 fn file_select_stage(name: &str) -> FileSelectStage {
@@ -297,7 +283,7 @@ fn pressed(names: Option<&Vec<String>>) -> Set<ControllerButton> {
             let Some(button) = ControllerButton::from_name(name) else {
                 panic!("unknown button {name}");
             };
-            (button, true)
+            button
         })
         .collect()
 }
@@ -338,11 +324,7 @@ fn before_stage(before: &Before) -> OptionsStage {
             .expect("a block size 0 to 15"),
     };
     match before.stage.as_str() {
-        "loading" => OptionsStage::Loading(match before.load_step.unwrap_or(0) {
-            0 => LoadStep::First,
-            1 => LoadStep::Second,
-            other => panic!("unknown load step {other}"),
-        }),
+        "loading" => OptionsStage::Loading(before.load_step.unwrap_or(LoadStep::First)),
         "brightening" => OptionsStage::Brightening(options_item(cursor())),
         "choosing" => OptionsStage::Choosing(options_item(cursor())),
         "special" => OptionsStage::Special(special_item(cursor())),
@@ -372,10 +354,7 @@ fn observed(state: OptionsState) -> After {
     };
     let (stage_name, cursor) = match state.stage {
         OptionsStage::Loading(load_step) => {
-            after.load_step = Some(match load_step {
-                LoadStep::First => 0,
-                LoadStep::Second => 1,
-            });
+            after.load_step = Some(load_step);
             ("loading", None)
         }
         OptionsStage::Brightening(item) => ("brightening", Some(options_item_name(item))),
@@ -453,24 +432,24 @@ fn outcome(vector: &Vector) -> Outcome {
 
 fn differences(vector: &Vector) -> Vec<String> {
     let after = &vector.after;
-    let unsupported = after.unsupported;
-    let not_begun = after.begun == Some(false);
-    let (state, sounds) = match (outcome(vector), unsupported, not_begun) {
-        (Outcome::Unsupported, Support::Unsupported, false)
-        | (Outcome::NotBegun, Support::Supported, true) => {
+    let support = after.support;
+    let beginning = after.beginning.unwrap_or(OptionsBeginning::Begun);
+    let (state, sounds) = match (outcome(vector), support, beginning) {
+        (Outcome::Unsupported, Support::Unsupported, OptionsBeginning::Begun)
+        | (Outcome::NotBegun, Support::Supported, OptionsBeginning::FileSelectStays) => {
             return Vec::new();
         }
-        (Outcome::Played(state, sounds), Support::Supported, false) => (state, sounds),
+        (Outcome::Played(state, sounds), Support::Supported, OptionsBeginning::Begun) => {
+            (state, sounds)
+        }
         (Outcome::Played(state, _), ..) => {
             return Vec::from([format!(
-                "support {unsupported:?}, begun {}, got the State {state:?}",
-                !not_begun
+                "support {support:?}, beginning {beginning:?}, got the State {state:?}"
             )]);
         }
         (Outcome::Unsupported | Outcome::NotBegun, ..) => {
             return Vec::from([format!(
-                "support {unsupported:?}, begun {}, got neither",
-                !not_begun
+                "support {support:?}, beginning {beginning:?}, got neither"
             )]);
         }
     };
@@ -557,13 +536,18 @@ fn every_vector_names_its_entries() {
 
 #[test]
 fn saved_special_settings_preserve_each_switch() {
-    for (weapon_reset, moonwalk) in [(false, false), (false, true), (true, false), (true, true)] {
+    for (weapon_reset, moonwalk) in [
+        (SpecialSetting::Off, SpecialSetting::Off),
+        (SpecialSetting::Off, SpecialSetting::On),
+        (SpecialSetting::On, SpecialSetting::Off),
+        (SpecialSetting::On, SpecialSetting::On),
+    ] {
         let settings: Settings = toml::from_str(&format!(
-            "language = 'English'\nweapon_reset = {weapon_reset}\nmoonwalk = {moonwalk}"
+            "language = 'English'\nweapon_reset = '{weapon_reset:?}'\nmoonwalk = '{moonwalk:?}'"
         ))
         .expect("saved player settings");
-        assert_eq!(settings.weapon_reset == SpecialSetting::On, weapon_reset);
-        assert_eq!(settings.moonwalk == SpecialSetting::On, moonwalk);
+        assert_eq!(settings.weapon_reset, weapon_reset);
+        assert_eq!(settings.moonwalk, moonwalk);
         let saved = toml::to_string(&settings).expect("both switches save");
         assert_eq!(
             toml::from_str::<Settings>(&saved).expect("both switches load"),

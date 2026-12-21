@@ -33,10 +33,15 @@ fn frame(
         timing: Timing {
             work_begun,
             work_done,
-            publishes: (work_done == rooms::doors::PassageWork::Ready).into(),
+            publishes: if work_done == rooms::doors::PassageWork::Ready {
+                rooms::doors::PassagePublication::Publishes
+            } else {
+                rooms::doors::PassagePublication::Held
+            },
             shaft_slide_latch: rooms::doors::PassagePublication::Held,
         },
         admitted: Admitted {
+            blocks: tilemap::Run::Runs,
             start,
             ..passing().admitted
         },
@@ -66,14 +71,20 @@ fn the_preparation_draws_the_random_number_once_and_its_own_waits_count_as_finis
     frame(
         &mut dark,
         (&mut room_video, &mut clock, &mut progress),
-        (false.into(), true.into()),
+        (
+            session::modes::WorkStart::Continues,
+            rooms::doors::PassageWork::Ready,
+        ),
         Readiness::NotYet,
     );
     assert_eq!(clock.random, initial_random);
     frame(
         &mut dark,
         (&mut room_video, &mut clock, &mut progress),
-        (true.into(), false.into()),
+        (
+            session::modes::WorkStart::Began,
+            rooms::doors::PassageWork::Pending,
+        ),
         Readiness::NotYet,
     );
     let drawn = clock.random;
@@ -81,7 +92,10 @@ fn the_preparation_draws_the_random_number_once_and_its_own_waits_count_as_finis
     frame(
         &mut dark,
         (&mut room_video, &mut clock, &mut progress),
-        (true.into(), true.into()),
+        (
+            session::modes::WorkStart::Began,
+            rooms::doors::PassageWork::Ready,
+        ),
         Readiness::NotYet,
     );
     assert_eq!(clock.random, drawn);
@@ -246,7 +260,10 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
         frame(
             &mut arriving,
             (&mut room_video, &mut clock, &mut progress),
-            (true.into(), true.into()),
+            (
+                session::modes::WorkStart::Began,
+                rooms::doors::PassageWork::Ready,
+            ),
             Readiness::NotYet,
         );
     }
@@ -258,7 +275,10 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     frame(
         &mut arriving,
         (&mut room_video, &mut clock, &mut progress),
-        (true.into(), true.into()),
+        (
+            session::modes::WorkStart::Began,
+            rooms::doors::PassageWork::Ready,
+        ),
         Readiness::NotYet,
     );
     assert_eq!(arriving.arrival.arrival.stage, ArrivalStage::Playing);

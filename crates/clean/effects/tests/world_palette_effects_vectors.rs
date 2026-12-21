@@ -40,15 +40,12 @@ struct SampleRow {
     colours: Vec<Colour>,
 }
 
-#[derive(Clone, Copy, Default, Deserialize)]
-#[serde(from = "bool")]
-enum Admission {
-    #[default]
-    Supported,
-    Unsupported,
+#[derive(Deserialize)]
+#[serde(tag = "outcome", deny_unknown_fields)]
+enum Expected {
+    Applied { state: Snapshot },
+    Unsupported {},
 }
-
-types::stored_choice!(Admission, false => Supported, true => Unsupported);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -63,10 +60,8 @@ struct Vector {
     #[serde(default = "one_frame")]
     frames: u8,
     rules: Option<RulesRow>,
-    #[serde(default)]
-    unsupported: Admission,
     before: Snapshot,
-    after: Option<Snapshot>,
+    expected: Expected,
 }
 
 const fn one_frame() -> u8 {
@@ -80,11 +75,11 @@ struct RulesRow {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RequestRow {
-    start: Option<String>,
-    stop: Option<bool>,
-    replace: Option<String>,
+#[serde(tag = "kind", deny_unknown_fields)]
+enum RequestRow {
+    Start { effect: String },
+    StopAll {},
+    ReplaceActive { effect: String },
 }
 
 #[derive(Deserialize)]
@@ -160,11 +155,10 @@ impl Effects {
     }
 
     fn request(&self, row: &RequestRow) -> Request {
-        match (&row.start, row.stop, &row.replace) {
-            (Some(name), None, None) => Request::Start(self.reference(name)),
-            (None, Some(true), None) => Request::StopAll,
-            (None, None, Some(name)) => Request::ReplaceActive(self.reference(name)),
-            _ => panic!("a request sets one of start, stop or replace"),
+        match row {
+            RequestRow::Start { effect } => Request::Start(self.reference(effect)),
+            RequestRow::StopAll {} => Request::StopAll,
+            RequestRow::ReplaceActive { effect } => Request::ReplaceActive(self.reference(effect)),
         }
     }
 }
@@ -219,22 +213,23 @@ fn run(effects: &Effects, vector: &Vector) -> Result<(), String> {
             finished_frames: vector.frames,
         },
     );
-    let (want_state, want_palette, want_refused) =
-        match (&vector.after, bool::from(vector.unsupported)) {
-            (Some(after), false) => (
+    let (want_state, want_palette) = match &vector.expected {
+        Expected::Applied { state: after } => {
+            result.map_err(|why| format!("cut refused: {why:?}"))?;
+            check_state(&before_state, &effects.content, rules)
+                .map_err(|why| format!("before: a valid State refused, {why:?}"))?;
+            (
                 effects.state(after, rules),
                 colours(&after.palette, before_palette),
-                false,
-            ),
-            (None, true) => (before_state.clone(), before_palette, true),
-            _ => return Err("a vector has an after or is unsupported, not both".into()),
-        };
-    if result.is_err() != want_refused {
-        return Err(format!("refused: want {want_refused}, got {result:?}"));
-    }
-    if !want_refused && let Err(why) = check_state(&before_state, &effects.content, rules) {
-        return Err(format!("before: a valid State refused, {why:?}"));
-    }
+            )
+        }
+        Expected::Unsupported {} => {
+            if result.is_ok() {
+                return Err(format!("cut should have been refused, got {result:?}"));
+            }
+            (before_state, before_palette)
+        }
+    };
     if state != want_state {
         return Err(format!(
             "places: want {:?}, got {:?}",

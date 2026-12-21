@@ -27,9 +27,9 @@ pub fn moved<I: CursorRing>(
     actions: Set<MenuAction>,
     sounds: &mut Vec<EffectOffer>,
 ) -> I {
-    let step = if actions[MenuAction::Up] {
+    let step = if actions.contains(MenuAction::Up) {
         CursorStep::Up
-    } else if actions[MenuAction::Down] {
+    } else if actions.contains(MenuAction::Down) {
         CursorStep::Down
     } else {
         return cursor;

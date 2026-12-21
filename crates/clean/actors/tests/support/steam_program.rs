@@ -40,8 +40,9 @@ use super::figure_vectors::{PuffRow, VENT_STYLE, drawn_point, puff_figures};
 use super::population::{PALETTE_OWNERS, colour_sets};
 use super::shaft::reference_overlay_program;
 use super::source::Source;
-use crate::flag::RecordedFlag;
+use crate::support::population::VentPlacement;
 use crate::vent_fixture::visible_vent_shows;
+use crate::{Admission, ProgramAdvance};
 use crate::{HerRow, HitRow, hit_row, point, ridley_content, stand_in_content};
 
 #[derive(Deserialize)]
@@ -88,7 +89,7 @@ struct SavedVent {
     row: Option<usize>,
     legacy_figure: Option<PuffFigure>,
     #[serde(default)]
-    mounted: RecordedFlag,
+    mounted: VentPlacement,
     clock: Option<u16>,
     offset: Option<[i32; 2]>,
 }
@@ -123,7 +124,7 @@ impl SavedVent {
         .restore(programs)
         .unwrap();
         let mut occupants = Vec::new();
-        if self.mounted.is_set() {
+        if self.mounted == VentPlacement::Shaft {
             let overlay = ShaftOverlay {
                 phase: ShaftOverlayPhase::Hidden,
                 picture: None,
@@ -142,7 +143,11 @@ impl SavedVent {
             .door;
             occupants.push(StationActor::Room(RoomActor::Door(door)));
         }
-        let actor = match (self.mounted.is_set(), self.clock, self.offset) {
+        let actor = match (
+            self.mounted == VentPlacement::Shaft,
+            self.clock,
+            self.offset,
+        ) {
             (true, Some(count), Some([x, y])) => RoomActor::MountedVent(MountedVent {
                 vent,
                 offset: VentDrawOffset(Pair { x, y }),
@@ -160,7 +165,7 @@ impl SavedVent {
 #[serde(deny_unknown_fields)]
 struct TurnRow {
     camera: Option<[u16; 2]>,
-    advance: Option<RecordedFlag>,
+    advance: Option<ProgramAdvance>,
     steam_rest: Option<NonZeroU8>,
     her: Option<HerRow>,
     view: Option<ViewRow>,
@@ -308,7 +313,7 @@ impl Room {
     }
 
     fn receive_view(&mut self, step: &TurnRow) {
-        if step.advance != Some(RecordedFlag::Clear)
+        if step.advance != Some(ProgramAdvance::Skipped)
             && let Some(view) = &step.view
         {
             self.rotation.as_mut().expect("the shaft is turning").view = view.view();
@@ -401,7 +406,7 @@ impl Room {
             return observed;
         }
         let camera = point(row.camera.unwrap());
-        if row.advance == Some(RecordedFlag::Clear) {
+        if row.advance == Some(ProgramAdvance::Skipped) {
             return Observed::new(self.vent(), &content.programs, Opportunity::Held);
         }
         self.offer(row, camera, content)
@@ -538,7 +543,7 @@ struct TaggedRestore {
     program: VentFacing,
     row: usize,
     hold: Frames,
-    admitted: RecordedFlag,
+    admitted: Admission,
     figure: Option<PuffFigure>,
 }
 
@@ -549,7 +554,11 @@ impl TaggedRestore {
             .puff_cursor(self.row, self.hold)
             .unwrap();
         let admitted = programs.restore_cursor(self.facing, self.program, cursor);
-        assert_eq!(admitted.is_some(), self.admitted.is_set(), "{self:?}");
+        assert_eq!(
+            admitted.is_some(),
+            self.admitted == Admission::Admitted,
+            "{self:?}"
+        );
         let selected = admitted.map(|cursor| {
             let vent = Vent {
                 facing: self.facing,
@@ -763,7 +772,7 @@ impl SteamProgramVector {
         (steps, restores): (&[TurnRow], &[usize]),
         content: &VentContent,
     ) {
-        let first_vent_slot = u8::from(before.mounted.is_set());
+        let first_vent_slot = u8::from(before.mounted == VentPlacement::Shaft);
         let at = steps
             .iter()
             .find_map(|step| {
@@ -778,7 +787,7 @@ impl SteamProgramVector {
         let mut room = Room {
             actors,
             station: StationProgress {
-                stage: if before.mounted.is_set() {
+                stage: if before.mounted == VentPlacement::Shaft {
                     Stage::Escape
                 } else {
                     Stage::Calm
@@ -808,7 +817,7 @@ impl SteamProgramVector {
         );
     }
     fn rotation(before: &SavedVent, steps: &[TurnRow]) -> Option<ShaftRotation> {
-        if !before.mounted.is_set() {
+        if before.mounted == VentPlacement::Floor {
             return None;
         }
         let identity = ShaftView {

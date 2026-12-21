@@ -53,3 +53,21 @@ pub(crate) fn seed(
         stage,
     })
 }
+
+#[derive(serde::Serialize)]
+pub(super) enum ObservedStage {
+    Known(actors::population::stage::Stage),
+    Unrecognized(u16),
+}
+
+impl ObservedStage {
+    pub(super) const fn read(word: u16) -> Self {
+        use actors::population::stage::Stage;
+        match word {
+            0 => Self::Known(Stage::Calm),
+            1 => Self::Known(Stage::Getaway),
+            2 => Self::Known(Stage::Escape),
+            other => Self::Unrecognized(other),
+        }
+    }
+}

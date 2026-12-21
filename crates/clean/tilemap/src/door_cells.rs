@@ -45,9 +45,14 @@ impl RoomCells {
         for (door, at) in footprint_cells {
             let cell = self.get_mut(at).ok_or(DoorRefusal::Outside(at))?;
             cell.kind = CellKind::Door;
-            let flag = RoomMarkFlag::from(
-                matches!(cell.mark, Mark::Door(mark) if mark.door == door && mark.flag == RoomMarkFlag::Set),
-            );
+            let flag = match cell.mark {
+                Mark::Door(mark) if mark.door == door => mark.flag,
+                Mark::Number(_)
+                | Mark::Door(_)
+                | Mark::Slope(_)
+                | Mark::Reach(_)
+                | Mark::Reacting(_) => RoomMarkFlag::Clear,
+            };
             cell.mark = Mark::Door(DoorMark { door, flag });
         }
         Ok(())

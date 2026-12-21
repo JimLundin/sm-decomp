@@ -1,0 +1,209 @@
+use super::{native, played};
+use crate::replay::sprites::{SpritePicture, oam_bytes, packed_oam};
+use crate::replay::{compare::Observation, data_failure, result::Outcome};
+use game::state::video::{Layer, OAM_SPRITES, Oam, OamEntry, Registers};
+use oracle_record::FrameRecord;
+
+const CLOCK_PALETTE: u8 = 5;
+const HIDDEN: Piece = [0, 240, 0, 0, 0];
+type Piece = [u8; 5];
+
+#[derive(Clone, Copy)]
+enum Drawing {
+    Prepared,
+    Published,
+}
+
+impl Drawing {
+    const fn field(self) -> &'static str {
+        match self {
+            Self::Prepared => "ridley.warning.clock.prepared",
+            Self::Published => "ridley.warning.clock.published",
+        }
+    }
+}
+
+pub(super) fn fields(
+    record: &FrameRecord,
+    room_video: &played::room_video::RoomVideo,
+    (clock, publication): (hud::BegunCountdown, rooms::doors::PassagePublication),
+) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+    let bad = || data_failure(Some(record.index), "Ceres countdown drawing");
+    let display = crate::ppu::registers(&record.ppu);
+    if display.is_forced_blank()
+        || display.brightness.0 == 0
+        || !display.main_screen.contains(Layer::Objects)
+    {
+        return Ok((Vec::new(), Vec::new()));
+    }
+
+    let area = Bounds::from_clock(clock);
+    let clock = &room_video.clock_picture;
+    let context = ClockScene {
+        display: &display,
+        area,
+        graphics: (&record.vram, &room_video.video.memory.vram),
+        palettes: (
+            &record.cgram,
+            room_video.video.memory.cgram.map(|word| word.0),
+        ),
+    };
+    let (mut expected, mut actual) =
+        context.draws(Drawing::Published, &record.oam, &clock.published)?;
+    if !publication.publishes() {
+        let shadow = record.wram.get(native::SHADOW_OAM).ok_or_else(bad)?;
+        let (native, produced) = context.draws(Drawing::Prepared, shadow, &clock.prepared)?;
+        expected.extend(native);
+        actual.extend(produced);
+    }
+    Ok((expected, actual))
+}
+
+struct ClockScene<'a> {
+    display: &'a Registers,
+    area: Bounds,
+    graphics: (&'a [u16], &'a [u16]),
+    palettes: (&'a [u16], [u16; render::PALETTE_SLOTS]),
+}
+
+impl ClockScene<'_> {
+    fn draws(
+        &self,
+        phase: Drawing,
+        image: &[u8],
+        result: &[Piece],
+    ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+        let pieces = packed(image)?;
+        let slots = attributed(&pieces, self.area);
+        let expected = project(
+            phase,
+            (image, &slots),
+            self.display,
+            (self.graphics.0, self.palettes.0),
+        )?;
+        let (scene, selected) = compose(pieces, &slots, result)?;
+        let actual = project(
+            phase,
+            (&scene, &selected),
+            self.display,
+            (self.graphics.1, &self.palettes.1),
+        )?;
+        Ok((expected, actual))
+    }
+}
+
+fn project(
+    phase: Drawing,
+    (image, slots): (&[u8], &[usize]),
+    display: &Registers,
+    (vram, cgram): (&[u16], &[u16]),
+) -> Result<Vec<Observation>, Outcome> {
+    let scene = SpritePicture::published(image, display)?;
+    let mut art = Vec::new();
+    let mut colours = Vec::new();
+    for &at in slots {
+        let slot = at..at.strict_add(1);
+        let drawing = scene.drawing(slot.clone(), vram)?;
+        if drawing.is_empty() {
+            continue;
+        }
+        art.extend(drawing);
+        if matches!(phase, Drawing::Published) {
+            colours.extend(scene.colours(slot, vram, cgram)?);
+        }
+    }
+    let mut fields = vec![Observation {
+        field: phase.field().into(),
+        bytes: art,
+    }];
+    if matches!(phase, Drawing::Published) {
+        fields.push(Observation {
+            field: "ridley.warning.clock.colours".into(),
+            bytes: colours,
+        });
+    }
+    Ok(fields)
+}
+
+#[derive(Clone, Copy)]
+struct Bounds {
+    x: i16,
+    y: u8,
+}
+
+impl Bounds {
+    const fn from_clock(clock: hud::BegunCountdown) -> Self {
+        let types::Pair { x, y } = clock.place.whole_pixels().pixels();
+        Self {
+            x: x.cast_signed(),
+            y: y.to_le_bytes()[0],
+        }
+    }
+
+    fn contains(self, [x, y, _, attributes, high]: Piece) -> bool {
+        let x = i16::from(x).wrapping_sub(i16::from(high & 1) << 8);
+        let y = i16::from(y.wrapping_sub(self.y).cast_signed());
+        (attributes >> 1) & 7 == CLOCK_PALETTE
+            && (-48..48).contains(&x.wrapping_sub(self.x))
+            && (-24..24).contains(&y)
+    }
+}
+
+fn attributed(pieces: &[Piece], area: Bounds) -> Vec<usize> {
+    pieces
+        .iter()
+        .copied()
+        .enumerate()
+        .filter(|&(_, piece)| area.contains(piece))
+        .map(|(at, _)| at)
+        .collect()
+}
+
+fn packed(image: &[u8]) -> Result<Vec<Piece>, Outcome> {
+    let bytes = packed_oam(image, 0..OAM_SPRITES)
+        .ok_or_else(|| data_failure(None, "Ceres countdown object table"))?;
+    Ok(bytes.as_chunks::<5>().0.to_vec())
+}
+
+fn compose(
+    mut context: Vec<Piece>,
+    original: &[usize],
+    result: &[Piece],
+) -> Result<(Vec<u8>, Vec<usize>), Outcome> {
+    let bad = || data_failure(None, "Ceres countdown object slot");
+    let mut selected = Vec::new();
+    let mut pieces = result.iter().copied();
+    for &slot in original {
+        let target = context.get_mut(slot).ok_or_else(bad)?;
+        if let Some(piece) = pieces.next() {
+            *target = piece;
+            selected.push(slot);
+        } else {
+            *target = HIDDEN;
+        }
+    }
+
+    let after = original
+        .last()
+        .map(|slot| slot.strict_add(1))
+        .unwrap_or_default();
+    let extra = pieces.len().min(OAM_SPRITES.saturating_sub(after));
+    context.splice(after..after, pieces.take(extra));
+    selected.extend(after..after.strict_add(extra));
+    Ok((encode(context)?, selected))
+}
+
+fn encode(pieces: Vec<Piece>) -> Result<Vec<u8>, Outcome> {
+    let bad = || data_failure(None, "Ceres countdown object slot");
+    let mut oam = Oam::default();
+    for (slot, [x, y, tile, attributes, bits]) in pieces.into_iter().take(OAM_SPRITES).enumerate() {
+        *oam.low.get_mut(slot).ok_or_else(bad)? = OamEntry {
+            x,
+            y,
+            tile,
+            attributes,
+        };
+        *oam.high.get_mut(slot / 4).ok_or_else(bad)? |= (bits & 3) << ((slot % 4).strict_mul(2));
+    }
+    Ok(oam_bytes(&oam))
+}

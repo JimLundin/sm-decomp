@@ -1,10 +1,15 @@
+# A passage clock cut can give WorkStart, publication, and its finishing report
+# together. random_before/random_after are whole shared numbers. For a combined
+# row, give published to the named passage phase and check its finishing report.
+# Carry the opening result while applying that report to the counts. These
+# cuts have no additional consumer draws.
 [[frame_room]]
 id = "R-arrival-prepares"
 source = "recorded: Ceres arrival"
 entries = ["RoomWork"]
 cut = 184
-arriving = true
-crossing = false
+arriving = "Preparing"
+crossing = "Play"
 turn = "Preparation"
 
 [[frame_room]]
@@ -12,8 +17,8 @@ id = "R-return-crossing"
 source = "recorded: Ceres return fade"
 entries = ["RoomWork"]
 cut = 1617
-arriving = false
-crossing = true
+arriving = "Ready"
+crossing = "Passage"
 turn = "Passage"
 
 [[frame_room]]
@@ -21,8 +26,8 @@ id = "R-magnet-stairs-play"
 source = "recorded: Ceres running"
 entries = ["RoomWork"]
 cut = 10
-arriving = false
-crossing = false
+arriving = "Ready"
+crossing = "Play"
 turn = "Play"
 
 [[frame_clock]]
@@ -31,17 +36,17 @@ source = "recorded: Ceres return fade"
 entries = ["RoomClock"]
 cuts = [1613, 1615, 1619, 1623, 1627, 1631]
 room_turn = "Passage"
-work_begins = true
+work_begins = "Began"
 draws_per_cut = 1
-completed = false
+completed = "Overrun"
 
 [[frame_clock]]
 id = "R-return-ready"
 source = "recorded: Ceres return fade"
 entries = ["RoomClock"]
 cuts = [1617, 1621, 1625, 1629, 1633]
-prepared = true
-published = false
+prepared = "Prepared"
+published = "Held"
 count_steps_per_cut = 0
 
 [[frame_clock]]
@@ -49,8 +54,8 @@ id = "R-return-publish"
 source = "recorded: Ceres return fade"
 entries = ["RoomClock"]
 cuts = [1618, 1622, 1626, 1630, 1634]
-prepared = false
-published = true
+prepared = "Unprepared"
+published = "Publishes"
 count_steps_per_cut = 1
 
 [[frame_clock]]
@@ -67,7 +72,7 @@ source = "recorded: Ceres hall"
 entries = ["RoomClock"]
 cuts = [241, 256, 271]
 draws_per_cut = 2
-offer_admitted = false
+offer_admitted = "Refused"
 permission_restored = 278
 
 [[frame_clock]]
@@ -76,7 +81,7 @@ source = "recorded: Ceres last shaft"
 entries = ["RoomClock"]
 cuts = [1, 6, 11, 16, 21, 26, 31]
 draws_per_cut = 2
-offer_admitted = true
+offer_admitted = "Admitted"
 first_presentation = 1
 
 [[frame_clock]]
@@ -84,7 +89,7 @@ id = "C-forced-restart"
 source = "constructed: passage restart while the picture is held"
 entries = ["RoomClock"]
 completion = "Restart"
-published = false
+published = "Held"
 before = [65535, 7]
 after = [0, 1]
 
@@ -93,17 +98,78 @@ id = "C-passage-continues"
 source = "constructed: established passage with a supplied sequence continues"
 entries = ["RoomClock"]
 room_turn = "Passage"
-work_begins = false
-supplied_starting_sequence = true
+work_begins = "Continues"
+supplied_starting_sequence = "Supplied"
 draws_per_cut = 0
-retain_supplied_sequence = true
+retain_supplied_sequence = "Retained"
+
+[[frame_clock]]
+id = "C-passage-opening-held"
+source = "constructed: opening room work while the picture is held"
+entries = ["RoomClock"]
+room_turn = "Passage"
+work_begins = "Began"
+passage_phase = "Darkening"
+published = "Held"
+completion = "Overrun"
+before = [42, 7]
+after = [42, 7]
+random_before = 97
+random_after = 758
+draws_per_cut = 1
+
+[[frame_clock]]
+id = "C-passage-slide-publishes"
+source = "constructed: an internal slide publication while work continues"
+entries = ["RoomClock"]
+room_turn = "Passage"
+work_begins = "Continues"
+passage_phase = "Arriving"
+published = "Publishes"
+completion = "Restart"
+before = [42, 7]
+after = [43, 1]
+random_before = 758
+random_after = 758
+draws_per_cut = 0
+
+[[frame_clock]]
+id = "C-passage-service-held"
+source = "constructed: preliminary service still holds the opening"
+entries = ["RoomClock"]
+room_turn = "Passage"
+work_begins = "Continues"
+passage_phase = "Music"
+published = "Held"
+completion = "Restart"
+before = [43, 1]
+after = [44, 1]
+random_before = 65535
+random_after = 65535
+draws_per_cut = 0
+
+[[frame_clock]]
+id = "C-passage-service-returns"
+source = "constructed: the opening resumes when preliminary service returns"
+entries = ["RoomClock"]
+continues = "C-passage-service-held"
+room_turn = "Passage"
+work_begins = "Began"
+passage_phase = "Music"
+published = "Publishes"
+completion = "Restart"
+before = [44, 1]
+after = [45, 1]
+random_before = 65535
+random_after = 269
+draws_per_cut = 1
 
 [[frame_room]]
 id = "C-preparation-crossing"
 source = "constructed"
 entries = ["RoomWork"]
-arriving = true
-crossing = true
+arriving = "Preparing"
+crossing = "Passage"
 turn = "Preparation"
 
 [[frame_clock]]
@@ -111,7 +177,7 @@ id = "C-ordinary-start"
 source = "constructed"
 entries = ["RoomClock"]
 room_turn = "Play"
-work_begins = true
+work_begins = "Began"
 draws_per_cut = 1
 
 [[frame_clock]]
@@ -136,8 +202,8 @@ id = "C-opening-from-supplied"
 source = "constructed"
 entries = ["RoomClock"]
 room_turn = "Passage"
-work_begins = true
-supplied_starting_sequence = true
+work_begins = "Began"
+supplied_starting_sequence = "Supplied"
 draws_per_cut = 1
 
 [[frame_clock]]
@@ -145,5 +211,5 @@ id = "C-continuing-from-carried"
 source = "constructed"
 entries = ["RoomClock"]
 room_turn = "Play"
-work_begins = false
+work_begins = "Continues"
 draws_per_cut = 0

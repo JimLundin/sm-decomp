@@ -158,6 +158,19 @@ fn entries_that_are_not_names_are_refused() {
 }
 
 #[test]
+fn citation_scanning_refuses_boolean_values() {
+    for input in [
+        "field = true",
+        "[[vector]]\nentries = [false]",
+        "[[vector]]\n[vector.start]\nfield = [true]",
+        "entries = { ignored = [true] }",
+    ] {
+        assert!(cited(input).is_err(), "{input}");
+    }
+    assert_eq!(cited("entries = { ignored = [1] }"), Ok(Vec::new()));
+}
+
+#[test]
 fn every_behaviour_spec_reads() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let folder = root.join("docs/behaviours");

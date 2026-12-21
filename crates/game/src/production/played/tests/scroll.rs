@@ -1,0 +1,390 @@
+use super::*;
+use crate::production::{
+    AdmissionFault, Production, ProductionFault, RoomAdmission, RoomSnapshot, SceneFrame,
+    SceneOutputs, Unsupported,
+};
+use actors::shaft::pad::PadAndCover;
+use tilemap::{Place, Placement, Run, ScreenChange, ScreensAtStart, Touched};
+use types::ScreenKind::{Closed, Open, Short};
+use types::{Parts, Position, ScreenKind, px};
+
+fn at(x: u16, y: u16) -> Position {
+    Pair {
+        x: px(Wrapping(x)),
+        y: px(Wrapping(y)),
+    }
+}
+
+fn admission(width: u8) -> RoomAdmission {
+    let (room, _, mut content) = supplementary_fixture(None);
+    let mut plans = content.loader.into_plans();
+    let plan = plans.rooms.get_mut(&room.passage.room.id).unwrap();
+    plan.size = Pair { x: width, y: 2 };
+    plan.heights = ::camera::Heights {
+        while_not_rising: Wrapping(if width == 2 { 106 } else { 104 }),
+        while_rising: Wrapping(150),
+    };
+    let cells = width.strict_mul(16);
+    let version = &mut plan.usual;
+    version.cells = crate::production::tests::terrain_cells(
+        cells,
+        std::iter::repeat_n(types::room_cell::CellKind::Air, usize::from(cells) * 32),
+    );
+    version.screens = if width == 2 {
+        version.placements.push(Placement::Scroll {
+            cell: Pair { x: 7, y: 23 },
+            changes: vec![ScreenChange {
+                screen: Pair { x: 0, y: 1 },
+                becomes: Open,
+            }],
+        });
+        ScreensAtStart::Preset(vec![Open, Short, Closed, Short])
+    } else {
+        ScreensAtStart::Preset(vec![Open, Open])
+    };
+    content.loader = plans.prepare();
+    RoomAdmission::new(content, rules()).unwrap()
+}
+
+fn start() -> RoomSnapshot {
+    (
+        state(Vec::new()),
+        Box::default(),
+        None,
+        clock(),
+        Progress::default(),
+    )
+}
+
+fn install(mut snapshot: RoomSnapshot, width: u8, her_y: u16, top: u16) -> Production {
+    let entry = admission(width);
+    let (room, video, _, clock, progress) = &mut snapshot;
+    room.load_whole_at_seed(
+        (video, *clock, progress),
+        types::DoorwayId(0),
+        (entry.content(), entry.rules()),
+    )
+    .unwrap();
+    let her = at(128, her_y);
+    room.samus.movement = fixtures::samus();
+    room.samus.movement.position = her;
+    room.samus.movement.vertical.speed = px(Wrapping(5));
+    room.samus.figure = figure();
+    room.station.pad_and_cover = crate::production::shaft::GONE;
+    let view = ViewPosition(at(0, top));
+    room.camera = ::camera::Camera::initialise(view, RememberedPosition(her));
+    room.exposure = ::camera::ExposureState::filled(view);
+    entry.admit(snapshot).unwrap()
+}
+
+fn advance(game: &mut Production, blocks: Run) -> Outputs {
+    let mut turn = passing();
+    turn.admitted.blocks = blocks;
+    let frame = Frame {
+        inputs: &inputs(types::Buttons::default()),
+        passing: &turn,
+        hud: &hud_frame(),
+    };
+    let Some(SceneOutputs::Played(out)) = game
+        .advance(SceneFrame::Played(frame.into()).into())
+        .unwrap()
+        .scene
+    else {
+        panic!("expected room turn");
+    };
+    out.room
+}
+
+fn current(game: &Production) -> &State {
+    let Some(crate::ModeState::Played(room)) = &game.state().mode else {
+        panic!("room play")
+    };
+    room
+}
+
+fn check(game: &Production, third: ScreenKind, corner: Position, reservations: usize) {
+    let room = current(game);
+    let blocks = &room.passage.room.blocks;
+    assert_eq!(room.camera.position(), corner);
+    assert_eq!(blocks.screens.kinds[2], third);
+    assert_eq!(
+        blocks
+            .places
+            .0
+            .iter()
+            .filter(|p| matches!(p, Place::HeldUntilRun))
+            .count(),
+        reservations
+    );
+    assert_eq!(
+        blocks
+            .places
+            .0
+            .iter()
+            .filter(|p| matches!(p, Place::Scroll(s) if s.touched == Touched::Yes))
+            .count(),
+        reservations
+    );
+}
+
+fn smaller(game: Production, kind: ScreenKind, top: u16) {
+    let mut carried = install(RoomAdmission::into_room(game).unwrap(), 1, 353, 250);
+    advance(&mut carried, Run::Runs);
+    check(&carried, kind, at(0, top), 0);
+}
+
+fn touched_corner(game: &Production) -> (i32, i32) {
+    use crate::intent::on_screen;
+    let front = game.video().unwrap().batch.registers.scroll[0];
+    (on_screen(112, front.x), on_screen(368, front.y))
+}
+
+#[test]
+fn a_downward_contact_changes_this_view_and_the_next_room() {
+    let mut game = install(start(), 2, 355, 240);
+    let movement = advance(&mut game, Run::Runs).movement.unwrap();
+    let touch = movement.reached_touches().next().unwrap();
+    assert_eq!(touch.cell, Pair { x: 7, y: 23 });
+    assert_eq!(touch.way, types::Way::Move(types::Heading::Down));
+    assert_eq!(current(&game).camera.seen(), at(128, 360));
+    check(&game, Open, at(0, 246), 0);
+    assert_eq!(touched_corner(&game), (112, 122));
+    smaller(game, Open, 254);
+}
+
+#[test]
+fn a_restored_scroll_can_open_while_the_pad_holds_her() {
+    let mut game = install(start(), 2, 355, 240);
+    advance(&mut game, Run::Paused);
+    check(&game, Closed, at(3, 238), 1);
+    assert_eq!(touched_corner(&game), (109, 130));
+    let saved = game.save().unwrap();
+    drop(game);
+    let entry = admission(2);
+    for (opportunity, kind, x, y, waiting, top) in [
+        (Run::Paused, Closed, 6, 235, 1, 248),
+        (Run::Runs, Open, 3, 238, 0, 254),
+    ] {
+        let mut snapshot = entry.restore(&saved).unwrap();
+        let room = &mut snapshot.0;
+        let pos = room.samus.movement.position;
+        room.station.pad_and_cover = PadAndCover::arrival(
+            Pair {
+                x: pos.x.pixel(),
+                y: pos.y.pixel(),
+            },
+            &entry.rules().ceres,
+        )
+        .pad_and_cover;
+        let mut restored = entry.admit(snapshot).unwrap();
+        assert_eq!(advance(&mut restored, opportunity).movement, None);
+        check(&restored, kind, at(x, y), waiting);
+        smaller(restored, kind, top);
+    }
+}
+
+#[test]
+fn room_entry_and_restore_require_the_grid_to_span_the_same_screens_as_the_camera() {
+    let entry = admission(2);
+    let game = install(start(), 2, 355, 240);
+    let valid = game.save().unwrap();
+    for (width, count) in [(16, 256), (16, 1024), (32, 512)] {
+        let mut snapshot = entry.restore(&valid).unwrap();
+        let blocks = &mut snapshot.0.passage.room.blocks;
+        blocks.cells = terrain_cells(
+            width,
+            std::iter::repeat_n(types::room_cell::CellKind::Air, count),
+        );
+        blocks.places = tilemap::Places::default();
+        rejected(&entry, snapshot, &AdmissionFault::Played(Fault::CameraTurn));
+    }
+    let mut restored = entry.admit(entry.restore(&valid).unwrap()).unwrap();
+    assert_eq!(restored.save().unwrap(), valid);
+    advance(&mut restored, Run::Runs);
+}
+
+fn invalid_snapshot(
+    entry: &RoomAdmission,
+    snapshot: RoomSnapshot,
+    reason: tilemap::ScrollUnsupported,
+) {
+    let expected =
+        AdmissionFault::Played(Fault::Blocks(tilemap::ScrollRefusal::Unsupported(reason)));
+    rejected(entry, snapshot, &expected);
+}
+
+fn rejected(entry: &RoomAdmission, snapshot: RoomSnapshot, expected: &AdmissionFault) {
+    let (state, video, cartridge, clock, progress) = &snapshot;
+    let saved = entry
+        .save((state, video, cartridge.as_deref(), *clock, progress))
+        .unwrap();
+    assert_eq!(&entry.restore(&saved).unwrap_err(), expected);
+    assert_eq!(&entry.admit(snapshot).unwrap_err(), expected);
+}
+
+#[test]
+fn room_entry_and_restore_reject_an_untouched_cycle_and_broken_reservations() {
+    use tilemap::ScrollUnsupported;
+    use types::room_cell::StandInWay;
+    let entry = admission(2);
+    let mut game = install(start(), 2, 355, 240);
+    let mut cycle = RoomAdmission::into_room(game.clone()).unwrap();
+    let origin = Pair { x: 0, y: 22 };
+    cycle
+        .0
+        .passage
+        .room
+        .blocks
+        .start_placements(&[
+            Placement::StandIn {
+                cell: origin,
+                way: StandInWay::Across,
+                reach: 1,
+            },
+            Placement::StandIn {
+                cell: Pair { x: 1, y: 22 },
+                way: StandInWay::Across,
+                reach: -1,
+            },
+        ])
+        .unwrap();
+    invalid_snapshot(&entry, cycle, ScrollUnsupported::StandInCycle(origin));
+
+    let mut orphan = RoomAdmission::into_room(game.clone()).unwrap();
+    let free = orphan
+        .0
+        .passage
+        .room
+        .blocks
+        .places
+        .0
+        .iter_mut()
+        .find(|place| **place == Place::Free)
+        .unwrap();
+    *free = Place::HeldUntilRun;
+    invalid_snapshot(&entry, orphan, ScrollUnsupported::PendingPlacement);
+
+    advance(&mut game, Run::Paused);
+    let mut pending = RoomAdmission::into_room(game).unwrap();
+    let places = &mut pending.0.passage.room.blocks.places.0;
+    let scroll = places
+        .iter()
+        .find(|place| matches!(place, Place::Scroll(_)))
+        .unwrap()
+        .clone();
+    let held = places
+        .iter_mut()
+        .find(|place| **place == Place::HeldUntilRun)
+        .unwrap();
+    *held = Place::Free;
+    invalid_snapshot(&entry, pending.clone(), ScrollUnsupported::PendingPlacement);
+    let free = pending
+        .0
+        .passage
+        .room
+        .blocks
+        .places
+        .0
+        .iter_mut()
+        .find(|place| **place == Place::Free)
+        .unwrap();
+    *free = scroll;
+    invalid_snapshot(
+        &entry,
+        pending,
+        ScrollUnsupported::DuplicatePlacement(Pair { x: 7, y: 23 }),
+    );
+}
+
+fn refused(game: &mut Production, inputs: &Inputs, hud: &HudFrame) -> Fault {
+    let before = game.save().unwrap();
+    let mut turn = passing();
+    turn.admitted.blocks = Run::Runs;
+    let frame = Frame {
+        inputs,
+        hud,
+        passing: &turn,
+    };
+    let Err(ProductionFault::Unsupported(Unsupported::Played(reason))) =
+        game.advance(SceneFrame::Played(frame.into()).into())
+    else {
+        panic!("expected a room refusal")
+    };
+    assert_eq!(game.save().unwrap(), before);
+    reason
+}
+
+#[test]
+fn refused_player_inputs_preserve_the_turn_and_an_ordinary_retry_still_touches() {
+    use play::ScrollPlayerUnsupported::{ScrewAttack, SpeedBooster};
+    let mut game = install(start(), 2, 355, 240);
+    for (item, reason) in [
+        (types::Item::ScrewAttack, ScrewAttack),
+        (types::Item::SpeedBooster, SpeedBooster),
+    ] {
+        let mut input = inputs(types::Buttons::default());
+        input.items = Set::from_fn(|candidate| candidate == item).into();
+        assert_eq!(
+            refused(&mut game, &input, &hud_frame()),
+            Fault::ScrollPlayer(reason)
+        );
+    }
+    let mut hud = hud_frame();
+    hud.stock_at_start.equipped.insert(types::Item::GrappleBeam);
+    assert_eq!(
+        refused(&mut game, &inputs(types::Buttons::default()), &hud),
+        Fault::HudInput(UnproducedInput::GrappleBeam)
+    );
+    check(&game, Closed, at(0, 240), 0);
+    advance(&mut game, Run::Runs);
+    check(&game, Open, at(0, 246), 0);
+}
+
+#[test]
+fn a_large_inside_sample_is_refused_before_it_can_alias_room_cells() {
+    let mut snapshot = RoomAdmission::into_room(install(start(), 2, 355, 240)).unwrap();
+    snapshot.0.samus.movement.position = at(4096, 355);
+    let mut game = admission(2).admit(snapshot).unwrap();
+    let reason = refused(&mut game, &inputs(types::Buttons::default()), &hud_frame());
+    let Fault::Player(player::Unplayed::Refused(player::movement::Refused {
+        reason: tilemap::MotionRefusal::OutsideInsidePoint(cell),
+        ..
+    })) = reason
+    else {
+        panic!("unexpected refusal {reason:?}");
+    };
+    assert_eq!(cell.x(), 256);
+}
+
+#[test]
+fn a_passage_refuses_a_grid_smaller_than_its_destination_before_replacing_the_room() {
+    let mut snapshot = RoomAdmission::into_room(install(start(), 2, 355, 240)).unwrap();
+    snapshot.0.passage.doors = doors_at(rooms::doors::Phase::BUILDING);
+    let entry = admission(2);
+    let mut content = entry.content().clone();
+    let mut plans = content.loader.into_plans();
+    let plan = plans.rooms.get_mut(&snapshot.0.passage.room.id).unwrap();
+    plan.usual.cells = terrain_cells(
+        16,
+        std::iter::repeat_n(types::room_cell::CellKind::Air, 256),
+    );
+    plan.usual.placements.clear();
+    content.loader = plans.prepare();
+    content
+        .rooms
+        .tilesets
+        .sets
+        .push(data::assets::tilesets::Tileset {
+            sheet: data::assets::art::TileSheet(vec![Tile([[1; TILE_SIDE]; TILE_SIDE]); 192]),
+            ..data::assets::tilesets::Tileset::default()
+        });
+    let inconsistent = RoomAdmission::new(content, entry.rules().clone()).unwrap();
+    let mut live = inconsistent.admit(snapshot).unwrap();
+    let source = live.save().unwrap();
+    assert!(live.restore_from(&source).is_ok(), "source is restorable");
+    assert_eq!(
+        refused(&mut live, &inputs(types::Buttons::default()), &hud_frame()),
+        Fault::CameraTurn,
+    );
+    assert!(live.restore_from(&source).is_ok());
+}

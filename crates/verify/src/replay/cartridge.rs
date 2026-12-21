@@ -16,9 +16,36 @@ pub(crate) fn load(path: &Path) -> Result<Content, Outcome> {
 }
 
 pub(crate) fn from_rom(rom: &Rom) -> Result<Content, Outcome> {
+    if let Some(file) = std::env::var_os("SM_CONTENT") {
+        return installed(Path::new(&file));
+    }
     with_places(rom).map(|(records, _)| records)
 }
 
 pub(crate) fn with_places(rom: &Rom) -> Result<(Content, Places), Outcome> {
-    import::content(rom).map_err(|refused| data_failure(None, &refused.record))
+    let (assets, places) =
+        import::content(rom).map_err(|refused| data_failure(None, &refused.record))?;
+    let Some(file) = std::env::var_os("SM_CONTENT") else {
+        return Ok((assets, places));
+    };
+    let loaded = installed(Path::new(&file))?;
+    if loaded != assets {
+        return Err(data_failure(
+            None,
+            "installed content disagrees with the cartridge",
+        ));
+    }
+    Ok((loaded, places))
 }
+
+fn installed(file: &Path) -> Result<Content, Outcome> {
+    data::cache::load(file).map_err(|fault| {
+        data_failure(
+            None,
+            &format!("installed content {}", super::failure_text(&fault)),
+        )
+    })
+}
+
+#[cfg(test)]
+pub(crate) mod pages;

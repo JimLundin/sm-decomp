@@ -3,7 +3,7 @@ use super::{
     result::Outcome,
 };
 use player::movement::Direction;
-use serde::de::{DeserializeOwned, IgnoredAny};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -30,16 +30,14 @@ struct Reached {
     way: Way,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
 enum MovementSkip {
     Absent,
     Present,
 }
 
-impl From<bool> for MovementSkip {
-    fn from(present: bool) -> Self {
-        if present { Self::Present } else { Self::Absent }
-    }
+#[derive(Deserialize)]
+enum SkipReason {
+    FacingPlayer,
 }
 
 #[derive(Deserialize)]
@@ -50,17 +48,21 @@ struct Receipt {
     source_start: u64,
     source_completion: u64,
     video_frame: u64,
-    movement_skip_present: MovementSkip,
-    #[serde(default)]
-    movement_skip: Option<IgnoredAny>,
-    #[serde(rename = "work")]
-    _work: IgnoredAny,
-    #[serde(default, rename = "collision_tests")]
-    _collision_tests: Option<IgnoredAny>,
+    movement_skip_status: MovementSkip,
+    movement_skip: Option<SkipReason>,
     #[serde(default)]
     reached: Vec<Reached>,
     inside: Vec<Xy<u16>>,
 }
+impl Receipt {
+    const fn skip_agrees(&self) -> bool {
+        matches!(
+            (self.movement_skip_status, &self.movement_skip),
+            (MovementSkip::Absent, None) | (MovementSkip::Present, Some(_))
+        )
+    }
+}
+
 struct Body {
     reached: Vec<Reached>,
     inside: Vec<Xy<u16>>,
@@ -106,14 +108,13 @@ impl Body {
 pub(crate) fn actual(value: &player::movement::Outcome) -> Result<Vec<Observation>, Outcome> {
     Body {
         reached: value
-            .reached
-            .iter()
+            .reached_touches()
             .map(|touch| Reached {
                 cell: cell(touch.cell),
                 way: way(touch.way),
             })
             .collect(),
-        inside: value.inside.iter().copied().map(cell).collect(),
+        inside: value.inside_cells().map(cell).collect(),
     }
     .observations()
 }
@@ -151,7 +152,7 @@ pub(crate) fn expected(
         || receipt.source_start != coordinates.source_start_index
         || receipt.source_completion != coordinates.source_completion_index
         || receipt.video_frame != coordinates.video_frame
-        || receipt.movement_skip_present != MovementSkip::from(receipt.movement_skip.is_some())
+        || !receipt.skip_agrees()
     {
         return Err(data_failure(None, "touched cells expectation coordinates"));
     }
@@ -218,3 +219,6 @@ fn first_difference<T: DeserializeOwned>(
             differs(expected, actual).map(|path| format!("[{index}]{path}"))
         })
 }
+
+#[cfg(test)]
+mod tests;

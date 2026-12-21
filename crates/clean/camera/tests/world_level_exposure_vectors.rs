@@ -23,10 +23,16 @@ enum TurnShape {
     Start,
 }
 
+#[derive(Clone, Copy, Deserialize)]
+enum Checkpoint {
+    Carried,
+    Restored,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Cut {
-    restore: Option<bool>,
+    restore: Option<Checkpoint>,
     turn: Option<TurnShape>,
     direction: Option<HorizontalTravel>,
     service_view: Option<Whole>,
@@ -65,7 +71,7 @@ fn run_cut(
     cut: &Cut,
 ) -> (ExposureState, Option<LevelLines>) {
     let mut state = state.map(|state| {
-        if cut.restore == Some(true) {
+        if matches!(cut.restore, Some(Checkpoint::Restored)) {
             toml::from_str(&toml::to_string(&state).unwrap()).unwrap()
         } else {
             state

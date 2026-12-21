@@ -1,16 +1,4 @@
 [[exception]]
-path = "crates/clean/collision/src/lib.rs"
-rule = "clippy::struct_excessive_bools"
-count = 1
-reason = "the spec declares five independent boolean facts"
-
-[[exception]]
-path = "crates/clean/collision/tests/contact_vectors.rs"
-rule = "clippy::struct_excessive_bools"
-count = 1
-reason = "vector mirrors five independent facts"
-
-[[exception]]
 path = "crates/clean/hud/tests/interface_hud_persistence.rs"
 rule = "clippy::drop_non_drop"
 reason = "tests assert known invented ranges and serialized shapes, and explicitly discard the original State"

@@ -1,4 +1,5 @@
-use super::{AudioPacket, InputTape, aliases_match, encode};
+use super::super::index::valid_hash;
+use super::{AudioPacket, InputTape, NativeAudioArm, aliases_match, encode};
 use crate::lock::{Lock, RowId, Sha256};
 use crate::replay::{Outcome, Sources, data_failure, read_lock};
 use data::assets::audio::CueAliases;
@@ -10,6 +11,7 @@ use sound::{
 };
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Groups<T> {
     action: T,
     ambient: T,
@@ -17,7 +19,8 @@ struct Groups<T> {
 }
 
 #[derive(Deserialize)]
-struct Packet {
+#[serde(deny_unknown_fields)]
+pub(crate) struct Origin {
     schema: String,
     room: String,
     locked_seed_sha256: String,
@@ -28,10 +31,11 @@ struct Packet {
     sender: Groups<SenderState>,
 }
 
-impl Packet {
-    fn load(
+impl Origin {
+    pub(crate) fn load(
         sources: &Sources,
         declaration: &AudioPacket,
+        arm: NativeAudioArm,
         current_tape: &str,
     ) -> Result<Self, Outcome> {
         let packet: Self = declaration.origin.read(&sources.native)?;
@@ -46,12 +50,21 @@ impl Packet {
             .and_then(|row| row.seed_record);
         let seed_identity = Sha256::try_from(packet.locked_seed_sha256.as_str())
             .map_err(|_| data_failure(None, "opening Ceres locked seed identity"))?;
+        let selected_tape = match arm {
+            NativeAudioArm::Control => &packet.control_sha256,
+            NativeAudioArm::Expiry => &packet.expiry_sha256,
+        };
         if packet.schema != "opening-ceres-audio-v1"
             || packet.room != "magnet-stairs"
             || Some(seed_identity) != locked
-            || (packet.control_sha256 != current_tape && packet.expiry_sha256 != current_tape)
+            || !valid_hash(&packet.control_sha256)
+            || !valid_hash(&packet.expiry_sha256)
+            || packet.control_sha256 == packet.expiry_sha256
         {
             return Err(data_failure(None, "opening Ceres audio origin lineage"));
+        }
+        if selected_tape != current_tape {
+            return Err(data_failure(None, "opening Ceres audio origin arm"));
         }
         Ok(packet)
     }
@@ -63,9 +76,8 @@ fn by_group<T>(groups: Groups<T>) -> enum_map::EnumMap<SoundGroup, T> {
 
 pub(crate) fn admit(
     sources: &Sources,
-    declaration: &AudioPacket,
+    origin: Origin,
     tape: &InputTape,
-    tape_hash: &str,
 ) -> Result<(State, audio::Content, CueAliases), Outcome> {
     let image = std::fs::read(&sources.rom).map_err(|_| data_failure(None, "opening Ceres ROM"))?;
     let rom = import::rom::Rom::new(image)
@@ -88,10 +100,9 @@ pub(crate) fn admit(
             "ROM-selected audio and native graph disagree",
         ));
     }
-    let packet = Packet::load(sources, declaration, tape_hash)?;
-    let request_lines = enum_map::EnumMap::from_array(packet.requests);
-    let history = by_group(packet.history);
-    let senders = by_group(packet.sender);
+    let request_lines = enum_map::EnumMap::from_array(origin.requests);
+    let history = by_group(origin.history);
+    let senders = by_group(origin.sender);
     let seed = &tape.seed;
     let loaded = senders
         .values()

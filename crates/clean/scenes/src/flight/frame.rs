@@ -67,7 +67,7 @@ pub struct FlightReport {
     pub completion: Completion,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum Completion {
     Flying,
     Arrived,

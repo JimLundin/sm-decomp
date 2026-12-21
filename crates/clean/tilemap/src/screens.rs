@@ -144,6 +144,32 @@ impl ScreensAtStart {
 }
 
 impl Screens {
+    #[must_use]
+    pub fn at_room_start(
+        size: ScreensSize,
+        at_start: &ScreensAtStart,
+        preceding: Option<&Self>,
+    ) -> Self {
+        let own = match at_start {
+            ScreensAtStart::Table(kinds) => {
+                return Self {
+                    size,
+                    kinds: *kinds,
+                };
+            }
+            ScreensAtStart::Preset(own) => own,
+        };
+        let mut kinds = [ScreenKind::Closed; SCREEN_COUNT];
+        if let Some(screens) = preceding {
+            kinds.copy_from_slice(&screens.kinds);
+        }
+        let own_screens = size.count();
+        for (slot, kind) in kinds.iter_mut().take(own_screens).zip(own) {
+            *slot = *kind;
+        }
+        Self { size, kinds }
+    }
+
     pub(crate) fn set(&mut self, screen: Screen, kind: ScreenKind) {
         let across = usize::from(self.size.across);
         let x = usize::from(screen.x);
@@ -155,20 +181,6 @@ impl Screens {
             .and_then(|row| row.checked_add(x));
         if let Some(slot) = count.and_then(|count| self.kinds.get_mut(count)) {
             *slot = kind;
-        }
-    }
-
-    pub(crate) fn lay_at_room_start(&mut self, size: ScreensSize, at_start: &ScreensAtStart) {
-        self.size = size;
-        let own = match at_start {
-            ScreensAtStart::Table(kinds) => {
-                self.kinds = *kinds;
-                return;
-            }
-            ScreensAtStart::Preset(own) => own,
-        };
-        for (slot, kind) in self.kinds.iter_mut().zip(own).take(size.count()) {
-            *slot = *kind;
         }
     }
 }

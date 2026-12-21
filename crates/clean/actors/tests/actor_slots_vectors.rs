@@ -3,10 +3,6 @@ use std::collections::BTreeMap;
 use actors::slots::{Family, Placement, Slots, TurnOrder, Turned};
 use serde::Deserialize;
 
-mod flag;
-
-use flag::RecordedFlag;
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Suite {
@@ -55,18 +51,32 @@ struct Pass {
     #[serde(default)]
     arrivals: Vec<String>,
     #[serde(default)]
-    held: RecordedFlag,
+    work: SlotPass,
     #[serde(default)]
     turns: BTreeMap<String, Scripted>,
     visits: Vec<String>,
     after: Vec<String>,
 }
 
+#[derive(Default, PartialEq, Eq, Deserialize)]
+enum SlotPass {
+    #[default]
+    Runs,
+    Held,
+}
+
+#[derive(Default, PartialEq, Eq, Deserialize)]
+enum OccupantDisposition {
+    #[default]
+    Stays,
+    Leaves,
+}
+
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Scripted {
     #[serde(default)]
-    leaves: RecordedFlag,
+    occupant: OccupantDisposition,
     #[serde(default)]
     becomes: Option<String>,
     #[serde(default)]
@@ -136,7 +146,7 @@ impl Pass {
         }
         pool.place(self.arrivals.iter().cloned());
         let mut visits = Vec::new();
-        if self.held.is_set() {
+        if self.work == SlotPass::Held {
             assert!(self.arrivals.is_empty(), "a held pass has no arrivals");
             return visits;
         }
@@ -156,9 +166,8 @@ fn scripted_turn(occupant: String, script: Option<&Scripted>) -> Turned<String, 
             arrivals: Vec::new(),
         };
     };
-    let leaves = script.leaves.is_set();
-    assert!(!(leaves && script.becomes.is_some()));
-    let stays = if leaves {
+    assert!(script.occupant != OccupantDisposition::Leaves || script.becomes.is_none());
+    let stays = if script.occupant == OccupantDisposition::Leaves {
         None
     } else {
         Some(script.becomes.clone().unwrap_or(occupant))
@@ -188,7 +197,7 @@ fn every_vector_runs_through_the_store() -> Result<(), Box<dyn std::error::Error
 
 #[test]
 fn vector_schema_rejects_unknown_keys() {
-    assert!(toml::from_str::<Suite>("vector = []\nunknown = true").is_err());
+    assert!(toml::from_str::<Suite>("vector = []\nunknown = 1").is_err());
 }
 
 #[test]

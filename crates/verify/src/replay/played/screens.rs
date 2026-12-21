@@ -1,16 +1,17 @@
 use super::platform::Controller;
 use super::word;
 use crate::replay::compare::Observation;
+use crate::replay::light::ObservedLight;
 use crate::replay::{data_failure, result::Outcome};
 use crate::source;
-use game::production::played::front_end::{Mode, Platform, Screen, Screens, Sound};
+use game::production::played::front_end::{Mode, Screen, Screens, Sound};
 use oracle_record::FrameRecord;
 use scenes::file_select::{FileSelectStage, MenuState};
 use scenes::file_select::{MenuItem, MenuPhase, WayOut as FileSelectWayOut};
 use scenes::options::{DissolveCursor, OptionsItem, OptionsStage, SpecialItem, WayOut};
 use scenes::title::TitleStage;
-use types::file_select::Slot;
-use types::options::{Language, Settings};
+use sound::SoundGroup;
+use types::options::{Language, Settings, SpecialSetting};
 use types::{ControllerButton, Set};
 
 const GAME_STATE: source::WramWord = source::WramWord {
@@ -49,21 +50,18 @@ const OPTIONS: u16 = 0x02;
 const FILE_SELECT: u16 = 0x04;
 const INTRO: u16 = 0x1E;
 
-const BLANK: u8 = 0x80;
-const LEVEL: u8 = 0x0F;
-
 const LIBRARY_ONE: Library = Library {
-    tag: 1,
+    group: SoundGroup::Action,
     end: 0x0646,
     entries: 0x0656,
 };
 const LIBRARY_TWO: Library = Library {
-    tag: 2,
+    group: SoundGroup::Ambient,
     end: 0x0647,
     entries: 0x0666,
 };
 const LIBRARY_THREE: Library = Library {
-    tag: 3,
+    group: SoundGroup::Contact,
     end: 0x0648,
     entries: 0x0676,
 };
@@ -71,15 +69,13 @@ const RING: usize = 16;
 
 #[derive(Clone, Copy)]
 struct Library {
-    tag: u8,
+    group: SoundGroup,
     end: usize,
     entries: usize,
 }
 
 pub(crate) fn pressed(controller: Controller) -> Set<ControllerButton> {
-    game::exact::pad::bits()
-        .map(|(button, bit)| (button, controller.pressed & bit != 0))
-        .collect()
+    controller.pad().pressed
 }
 
 pub(super) fn frame_end(
@@ -114,43 +110,8 @@ pub(crate) fn finished_frames(
     }
 }
 
-pub(crate) struct Borrowed {
-    appearance: game::production::played::front_end::AppearanceObservations,
-    declarations: Option<Vec<scenes::intro::CutPermissions>>,
-}
-
-impl Borrowed {
-    pub(crate) fn read(
-        began: &FrameRecord,
-        declarations: Option<Vec<scenes::intro::CutPermissions>>,
-    ) -> Result<Self, Outcome> {
-        Ok(Self {
-            declarations,
-            appearance: game::production::played::front_end::AppearanceObservations {
-                waiting: crate::replay::appearance::sounds_waiting(&began.wram)?,
-                hurt: crate::replay::appearance::hurt(&began.wram).ok(),
-            },
-        })
-    }
-}
-
-impl Platform for Borrowed {
-    fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_> {
-        let Some(cuts) = &self.declarations else {
-            return flow::modes::IntroCutTiming::Ordinary;
-        };
-        flow::modes::IntroCutTiming::Exceptional(cuts)
-    }
-    fn sounds_waiting(&self) -> sound::SoundsWaiting {
-        self.appearance.waiting
-    }
-    fn hurt(&self) -> Option<player::appearance::PulseObservations> {
-        self.appearance.hurt
-    }
-}
-
 #[derive(Clone)]
-pub(crate) struct Queues {
+pub(super) struct Queues {
     ends: [u8; 3],
 }
 
@@ -164,18 +125,18 @@ impl Queues {
         })
     }
 
-    pub(crate) fn added(
+    pub(super) fn added(
         &self,
         record: &FrameRecord,
         queues: SoundQueues,
-    ) -> Result<Vec<[u8; 3]>, Outcome> {
+    ) -> Result<Vec<QueuedSound>, Outcome> {
         let now = Self::read(record)?;
         let effects = [LIBRARY_ONE, LIBRARY_TWO, LIBRARY_THREE]
             .into_iter()
             .zip(self.ends)
             .zip(now.ends)
             .filter(|((library, _), _)| {
-                library.tag != LIBRARY_TWO.tag || queues == SoundQueues::All
+                library.group != SoundGroup::Ambient || queues == SoundQueues::All
             })
             .flat_map(|((library, before), after)| queue_entries(record, library, before, after));
         let mut added = effects.collect::<Result<Vec<_>, _>>()?;
@@ -185,7 +146,7 @@ impl Queues {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum SoundQueues {
+pub(super) enum SoundQueues {
     Common,
     All,
 }
@@ -195,7 +156,7 @@ fn queue_entries(
     library: Library,
     before: u8,
     after: u8,
-) -> impl Iterator<Item = Result<[u8; 3], Outcome>> {
+) -> impl Iterator<Item = Result<QueuedSound, Outcome>> {
     let count = usize::from(after.wrapping_sub(before)) % RING;
     (0..count).map(move |step| {
         let slot = usize::from(before).wrapping_add(step) % RING;
@@ -204,24 +165,28 @@ fn queue_entries(
             .get(library.entries.wrapping_add(slot))
             .copied()
             .ok_or_else(|| data_failure(None, "played sound queues"))?;
-        Ok(code(library.tag, u16::from(entry)))
+        Ok(QueuedSound {
+            group: library.group,
+            number: entry,
+        })
     })
 }
 
-const fn code(queue: u8, number: u16) -> [u8; 3] {
-    let [low, high] = number.to_le_bytes();
-    [queue, low, high]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
+pub(super) struct QueuedSound {
+    pub(super) group: SoundGroup,
+    pub(super) number: u8,
 }
 
-pub(crate) fn opening_sounds(
+pub(super) fn opening_sounds(
     effects: &sound::EffectBank,
     report: &[Sound],
-    sounds: &mut Vec<[u8; 3]>,
+    sounds: &mut Vec<QueuedSound>,
 ) -> Result<(), Outcome> {
     for request in report {
         if let Sound::Effect(offer) = request {
-            let (queue, number, _) = crate::replay::sender_offer::opening(effects, *offer)?;
-            sounds.push(code(queue, u16::from(number)));
+            let (group, number, _) = crate::replay::sender_offer::opening(effects, *offer)?;
+            sounds.push(QueuedSound { group, number });
         }
     }
     Ok(())
@@ -239,54 +204,65 @@ impl Pairs {
         self.actual.push(Observation::quantity(field, actual));
     }
 
-    fn push_bytes(&mut self, field: &str, expected: Vec<u8>, actual: Vec<u8>) {
-        self.expected.push(Observation {
-            field: field.into(),
-            bytes: expected,
-        });
-        self.actual.push(Observation {
-            field: field.into(),
-            bytes: actual,
-        });
+    fn push_named<T: serde::Serialize>(
+        &mut self,
+        field: &str,
+        expected: &T,
+        actual: &T,
+    ) -> Result<(), Outcome> {
+        let expected = Observation::encoded(field, expected)?;
+        let actual = Observation::encoded(field, actual)?;
+        self.expected.push(expected);
+        self.actual.push(actual);
+        Ok(())
     }
 }
 
-pub(crate) struct Asked {
-    pub(crate) expected: Vec<[u8; 3]>,
-    pub(crate) played: Vec<[u8; 3]>,
+pub(super) struct Asked {
+    pub(super) expected: Vec<QueuedSound>,
+    pub(super) played: Vec<QueuedSound>,
+}
+
+const fn recorded_mode(raw: u16) -> Option<Mode> {
+    match raw {
+        TITLE => Some(Mode::Title),
+        FILE_SELECT => Some(Mode::FileSelect),
+        OPTIONS => Some(Mode::Options),
+        INTRO => Some(Mode::Intro),
+        _ => None,
+    }
 }
 
 pub(crate) fn expected_mode(wram: &[u8], previous: Mode) -> Result<Mode, Outcome> {
-    let mode = match word(wram, GAME_STATE)? {
-        TITLE => Mode::Title,
-        FILE_SELECT => Mode::FileSelect,
-        OPTIONS => Mode::Options,
-        INTRO if super::flight::starts(wram)? => Mode::FlightToCeres,
-        INTRO => Mode::Intro,
-        _ if previous == Mode::PowerOn => Mode::PowerOn,
-        _ => return Err(data_failure(None, "recorded front-end mode")),
-    };
-    Ok(mode)
+    match recorded_mode(word(wram, GAME_STATE)?) {
+        Some(Mode::Intro) if super::flight::start(wram)? == super::flight::Start::Begins => {
+            Ok(Mode::FlightToCeres)
+        }
+        Some(mode) => Ok(mode),
+        None if previous == Mode::PowerOn => Ok(Mode::PowerOn),
+        None => Err(data_failure(None, "recorded front-end mode")),
+    }
 }
 
-pub(crate) fn compared(
+pub(super) fn compared(
     record: &FrameRecord,
     (screens, clock): (&Screens, game::production::played::frame::State),
     asked: Option<Asked>,
 ) -> Result<Pairs, Outcome> {
     let wram = &record.wram;
     let mut pairs = Pairs::default();
-    pairs.push(
+    pairs.push_named(
         "front-end.screen",
-        i64::from(record.ppu.inidisp & (BLANK | LEVEL)),
-        i64::from(screen(&screens.screen)),
-    );
+        &ObservedLight::recorded(record.ppu.inidisp),
+        &screen(&screens.screen),
+    )?;
     if let Some(state) = game_state(&screens.screen) {
-        pairs.push(
+        let raw = word(wram, GAME_STATE)?;
+        pairs.push_named(
             "front-end.game-state",
-            i64::from(word(wram, GAME_STATE)?),
-            i64::from(state),
-        );
+            &RecordedChoice::read(raw, recorded_mode(raw)),
+            &RecordedChoice::Recognized(state),
+        )?;
     }
     pairs.push(
         "front-end.finished-frames",
@@ -312,67 +288,92 @@ pub(crate) fn compared(
         i64::from(clock.random.number.0),
     );
     if let Some(asked) = asked {
-        pairs.push_bytes(
-            "front-end.sounds",
-            asked.expected.concat(),
-            asked.played.concat(),
-        );
+        pairs.push_named("front-end.sounds", &asked.expected, &asked.played)?;
     }
     match &screens.screen {
         Screen::Title(_) | Screen::Intro(_) => {}
         Screen::SavedArrival(pending) => settings(&mut pairs, wram, pending.start.settings)?,
         Screen::FileSelect(file_select) => {
             if let FileSelectStage::Menu(MenuState { cursor, .. }) = file_select.menu.stage {
-                pairs.push(
-                    "file-select.cursor",
-                    i64::from(word(wram, FILE_SELECT_CURSOR)?),
-                    file_select_cursor(cursor),
+                let raw = word(wram, FILE_SELECT_CURSOR)?;
+                let recorded = RecordedChoice::read(
+                    raw,
+                    MenuItem::TOP_TO_BOTTOM.get(usize::from(raw)).copied(),
                 );
+                pairs.push_named(
+                    "file-select.cursor",
+                    &recorded,
+                    &RecordedChoice::Recognized(cursor),
+                )?;
             }
         }
         Screen::Options(options) => {
             let menu = options.menu;
             if let Some(cursor) = options_cursor(menu.stage) {
-                pairs.push(
+                let raw = word(wram, OPTIONS_CURSOR)?;
+                pairs.push_named(
                     "options.cursor",
-                    i64::from(word(wram, OPTIONS_CURSOR)?),
-                    cursor,
-                );
+                    &cursor.recorded(raw),
+                    &RecordedChoice::Recognized(cursor),
+                )?;
             }
             let mosaic = wram
                 .get(MOSAIC)
                 .copied()
                 .ok_or_else(|| data_failure(None, "played mosaic"))?;
             let recorded = if mosaic & MOSAIC_ON == MOSAIC_ON {
-                i64::from(mosaic >> 4)
+                Some(mosaic >> 4)
             } else {
-                -1
+                None
             };
-            pairs.push("options.blocks", recorded, blocks(menu.stage));
+            pairs.push_named("options.blocks", &recorded, &blocks(menu.stage))?;
             settings(&mut pairs, wram, menu.settings)?;
         }
     }
     Ok(pairs)
 }
 
+#[derive(serde::Serialize)]
+enum RecordedChoice<T> {
+    Recognized(T),
+    Unrecognized(u16),
+}
+
+impl<T> RecordedChoice<T> {
+    fn read(raw: u16, setting: Option<T>) -> Self {
+        let Some(setting) = setting else {
+            return Self::Unrecognized(raw);
+        };
+        Self::Recognized(setting)
+    }
+}
+
 fn settings(pairs: &mut Pairs, wram: &[u8], settings: Settings) -> Result<(), Outcome> {
-    let japanese = settings.language == Language::Japanese;
-    for (field, at, on) in [
-        ("options.japanese", JAPANESE_TEXT, japanese),
-        (
-            "options.weapon-reset",
-            WEAPON_RESET,
-            settings.weapon_reset.into(),
-        ),
-        ("options.moonwalk", MOONWALK, settings.moonwalk.into()),
+    let language = match word(wram, JAPANESE_TEXT)? {
+        0 => RecordedChoice::Recognized(Language::English),
+        1 => RecordedChoice::Recognized(Language::Japanese),
+        raw => RecordedChoice::Unrecognized(raw),
+    };
+    pairs.push_named(
+        "options.japanese",
+        &language,
+        &RecordedChoice::Recognized(settings.language),
+    )?;
+    for (field, at, actual) in [
+        ("options.weapon-reset", WEAPON_RESET, settings.weapon_reset),
+        ("options.moonwalk", MOONWALK, settings.moonwalk),
     ] {
-        let observed = word(wram, at)?;
-        pairs.push(field, i64::from(observed), i64::from(on));
+        let observed = match word(wram, at)? {
+            0 => RecordedChoice::Recognized(SpecialSetting::Off),
+            1 => RecordedChoice::Recognized(SpecialSetting::On),
+            raw => RecordedChoice::Unrecognized(raw),
+        };
+        pairs.push_named(field, &observed, &RecordedChoice::Recognized(actual))?;
     }
     Ok(())
 }
 
-fn screen(screen: &Screen) -> u8 {
+fn screen(screen: &Screen) -> ObservedLight {
     let light = match screen {
         Screen::Title(title) => title.screen,
         Screen::FileSelect(file_select) => file_select.menu.screen,
@@ -383,10 +384,10 @@ fn screen(screen: &Screen) -> u8 {
     super::power_on::display(light)
 }
 
-const fn game_state(screen: &Screen) -> Option<u16> {
+const fn game_state(screen: &Screen) -> Option<Mode> {
     match screen {
         Screen::Title(title) => match title.stage {
-            TitleStage::FileSelectBegins => Some(FILE_SELECT),
+            TitleStage::FileSelectBegins => Some(Mode::FileSelect),
             TitleStage::OpeningPlays | TitleStage::DemoBegins => None,
             TitleStage::Begun
             | TitleStage::Loading
@@ -394,20 +395,20 @@ const fn game_state(screen: &Screen) -> Option<u16> {
             | TitleStage::Preparing
             | TitleStage::Brightening
             | TitleStage::TitleScreen { .. }
-            | TitleStage::Leaving { .. } => Some(TITLE),
+            | TitleStage::Leaving { .. } => Some(Mode::Title),
         },
         Screen::FileSelect(file_select) => match file_select.menu.stage {
             FileSelectStage::Menu(MenuState {
                 phase: MenuPhase::Out(FileSelectWayOut::OptionsBegin),
                 ..
-            }) => Some(OPTIONS),
+            }) => Some(Mode::Options),
             FileSelectStage::Menu(MenuState {
                 phase: MenuPhase::Out(_),
                 ..
             }) => None,
-            FileSelectStage::Menu(_) | FileSelectStage::Loading(_) => Some(FILE_SELECT),
+            FileSelectStage::Menu(_) | FileSelectStage::Loading(_) => Some(Mode::FileSelect),
         },
-        Screen::Intro(_) => Some(INTRO),
+        Screen::Intro(_) => Some(Mode::Intro),
         Screen::SavedArrival(_) => None,
         Screen::Options(options) => match options.menu.stage {
             OptionsStage::HandedOn(
@@ -425,54 +426,65 @@ const fn game_state(screen: &Screen) -> Option<u16> {
             | OptionsStage::DissolvingOut(_)
             | OptionsStage::DissolvingIn(_)
             | OptionsStage::Leaving { .. }
-            | OptionsStage::Returning(_) => Some(OPTIONS),
+            | OptionsStage::Returning(_) => Some(Mode::Options),
         },
     }
 }
 
-const fn file_select_cursor(cursor: MenuItem) -> i64 {
-    match cursor {
-        MenuItem::File(Slot::First) => 0,
-        MenuItem::File(Slot::Second) => 1,
-        MenuItem::File(Slot::Third) => 2,
-        MenuItem::Copy => 3,
-        MenuItem::Clear => 4,
-        MenuItem::Exit => 5,
+#[derive(Clone, Copy, serde::Serialize)]
+enum OptionsCursor {
+    Main(OptionsItem),
+    Special(SpecialItem),
+}
+
+impl OptionsCursor {
+    fn recorded(self, raw: u16) -> RecordedChoice<Self> {
+        use OptionsItem::{
+            ControllerSettings, EnglishText, JapaneseText, SpecialSettings, StartGame,
+        };
+        use SpecialItem::{End, Moonwalk, WeaponReset};
+        let item = match self {
+            Self::Main(_) => [
+                StartGame,
+                EnglishText,
+                JapaneseText,
+                ControllerSettings,
+                SpecialSettings,
+            ]
+            .get(usize::from(raw))
+            .copied()
+            .map(Self::Main),
+            Self::Special(_) => [WeaponReset, Moonwalk, End]
+                .get(usize::from(raw))
+                .copied()
+                .map(Self::Special),
+        };
+        RecordedChoice::read(raw, item)
     }
 }
 
-const fn options_cursor(stage: OptionsStage) -> Option<i64> {
+const fn options_cursor(stage: OptionsStage) -> Option<OptionsCursor> {
     match stage {
         OptionsStage::Brightening(item)
         | OptionsStage::Choosing(item)
         | OptionsStage::Returning(item)
-        | OptionsStage::Leaving { cursor: item, .. } => Some(match item {
-            OptionsItem::StartGame => 0,
-            OptionsItem::EnglishText => 1,
-            OptionsItem::JapaneseText => 2,
-            OptionsItem::ControllerSettings => 3,
-            OptionsItem::SpecialSettings => 4,
-        }),
-        OptionsStage::Special(item) => Some(match item {
-            SpecialItem::WeaponReset => 0,
-            SpecialItem::Moonwalk => 1,
-            SpecialItem::End => 2,
-        }),
+        | OptionsStage::Leaving { cursor: item, .. } => Some(OptionsCursor::Main(item)),
+        OptionsStage::Special(item) => Some(OptionsCursor::Special(item)),
         OptionsStage::DissolvingOut(dissolving) | OptionsStage::DissolvingIn(dissolving) => {
-            Some(match dissolving.cursor {
-                DissolveCursor::StartGame => 0,
-                DissolveCursor::ControllerSettings => 3,
-                DissolveCursor::SpecialSettings => 4,
-            })
+            Some(OptionsCursor::Main(match dissolving.cursor {
+                DissolveCursor::StartGame => OptionsItem::StartGame,
+                DissolveCursor::ControllerSettings => OptionsItem::ControllerSettings,
+                DissolveCursor::SpecialSettings => OptionsItem::SpecialSettings,
+            }))
         }
         OptionsStage::Loading(_) | OptionsStage::HandedOn(_) => None,
     }
 }
 
-fn blocks(stage: OptionsStage) -> i64 {
+const fn blocks(stage: OptionsStage) -> Option<u8> {
     match stage {
         OptionsStage::DissolvingOut(dissolving) | OptionsStage::DissolvingIn(dissolving) => {
-            i64::from(dissolving.blocks.get())
+            Some(dissolving.blocks.get())
         }
         OptionsStage::Loading(_)
         | OptionsStage::Brightening(_)
@@ -480,6 +492,6 @@ fn blocks(stage: OptionsStage) -> i64 {
         | OptionsStage::Special(_)
         | OptionsStage::Leaving { .. }
         | OptionsStage::Returning(_)
-        | OptionsStage::HandedOn(_) => -1,
+        | OptionsStage::HandedOn(_) => None,
     }
 }

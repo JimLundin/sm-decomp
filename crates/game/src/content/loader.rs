@@ -11,14 +11,13 @@ use data::assets::world::{self, Door};
 use data::level::slope::{Shape, Slopes};
 use data::level::{BlockKind, ScrollArea};
 use data::plm::{PlmKind, PlmPopulation};
-use data::room::RoomKey;
 use enum_map::{Enum, EnumMap, enum_map};
 use render::{
     ActorOwner, ActorSet, ColourOwner, OwnerSets, SeenColours, SpriteSet, TileColours, TileSet,
 };
 use rooms::loader::{
     BeamColours, ConditionalVersion, DoorwayPlan, EachSuitColours, FlashbackRooms, HazePlacement,
-    HerColours, LoaderContent, LoaderPlans, NamedPlace, RoomId, RoomPlan, SpeciesRow, StartPlace,
+    HerColours, LoaderContent, LoaderPlans, NamedPlace, RoomPlan, SpeciesRow, StartPlace,
     StartPlacePlan, TilePatchId, Tileset, TilesetId, VersionPlan, VersionSetup,
 };
 use rooms::shaft_entry::door::ShaftVersion;
@@ -40,12 +39,9 @@ pub enum ContentFault {
     FlashbackRoom,
 }
 
-pub type RoomOf = fn(RoomKey) -> Option<RoomId>;
-
 pub fn loader_content(
     rooms: &Rooms,
     flashbacks: FlashbackRooms,
-    room_of: RoomOf,
 ) -> Result<LoaderContent, ContentFault> {
     let slope_shapes = slope_shapes(&rooms.slopes)?;
     let mut plans = rooms
@@ -55,8 +51,9 @@ pub fn loader_content(
         .collect::<Result<BTreeMap<_, _>, ContentFault>>()?;
     let mut named_starts = EnumMap::default();
     for place in &rooms.starts.places {
-        let Some((room, plan)) =
-            room_of(place.room).and_then(|room| plans.get_mut(&room).map(|plan| (room, plan)))
+        let Some((room, plan)) = place
+            .room
+            .and_then(|room| plans.get_mut(&room).map(|plan| (room, plan)))
         else {
             continue;
         };
@@ -183,6 +180,16 @@ fn start_place(place: &data::assets::start::StartPlace) -> StartPlacePlan {
     }
 }
 
+pub(crate) const fn item_visibility(
+    lighting: Option<world::ItemLighting>,
+) -> rooms::doors::ItemVisibility {
+    use rooms::doors::ItemVisibility;
+    match lighting {
+        Some(world::ItemLighting::Lit) | None => ItemVisibility::Visible,
+        Some(world::ItemLighting::Dark) => ItemVisibility::Dark,
+    }
+}
+
 fn doorways(world: &world::World) -> BTreeMap<types::DoorwayId, DoorwayPlan> {
     world
         .doorways()
@@ -191,7 +198,7 @@ fn doorways(world: &world::World) -> BTreeMap<types::DoorwayId, DoorwayPlan> {
             let plan = DoorwayPlan {
                 room: doorway.room,
                 rule: doorway.rule,
-                items_dark: (lighting == Some(world::ItemLighting::Dark)).into(),
+                items_dark: item_visibility(lighting),
             };
             (doorway.id, plan)
         })
@@ -321,7 +328,7 @@ fn version_plan(
         haze: match version.setup {
             world::RoomSetup::CeresHaze
             | world::RoomSetup::CeresHazeDoorShut { .. }
-            | world::RoomSetup::CeresRidleyHaze => HazePlacement::Place,
+            | world::RoomSetup::CeresRidleyHaze => HazePlacement::Ceres,
             world::RoomSetup::Nothing => HazePlacement::None,
         },
         setup: match version.setup.closing_anchor() {

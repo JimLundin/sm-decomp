@@ -22,27 +22,15 @@ struct PassageWork {
     source: Source,
     entries: Vec<String>,
     before: RandomSequence,
-    #[serde(rename = "work_begun")]
     turn: PassageTurn,
     after: RandomSequence,
     continues: Option<String>,
 }
 
 #[derive(Deserialize)]
-#[serde(from = "bool")]
 enum PassageTurn {
     StartWork,
     Continue,
-}
-
-impl From<bool> for PassageTurn {
-    fn from(work_begun: bool) -> Self {
-        if work_begun {
-            Self::StartWork
-        } else {
-            Self::Continue
-        }
-    }
 }
 
 #[derive(Deserialize)]

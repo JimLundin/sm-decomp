@@ -105,9 +105,12 @@ pub(crate) fn room_region(region: RoomRegion) -> Range<usize> {
         RoomRegion::ShaftBg2Staging => 0x0800..0x0c00,
         RoomRegion::StandardBg3 => index(VideoLayout::Room(RoomTarget::StandardBg3))..0x4800,
         RoomRegion::OpeningHud => 0x5800..0x5880,
-        RoomRegion::ShaftOverlay => index(VideoLayout::Room(RoomTarget::ShaftOverlay))..0x7200,
+        RoomRegion::ShaftOverlay => {
+            let start = index(VideoLayout::Room(RoomTarget::ShaftOverlay));
+            start..start.strict_add(data::assets::shaft::OVERLAY_TILES * super::art::TILE_WORDS)
+        }
         RoomRegion::EffectsPreparation => 0x5880..0x6000,
-        RoomRegion::EffectsTransfer => 0x5be0..0x6000,
+        RoomRegion::EffectsTransfer => 0x6000 - data::assets::shaft::EFFECT_CELLS..0x6000,
         RoomRegion::ShaftBackground => 0x4800..0x5000,
     }
 }

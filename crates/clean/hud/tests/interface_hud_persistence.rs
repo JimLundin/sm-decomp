@@ -68,12 +68,12 @@ fn state() -> HudState {
     );
     let mut explored = MapCellSet::default();
     for y in 0_i32..32 {
-        for x in 0_i32..64 {
-            explored.set(at(x, y), x.wrapping_mul(3).wrapping_add(y) % 5 == 0);
+        for x in (0_i32..64).filter(|x| x.wrapping_mul(3).wrapping_add(y) % 5 == 0) {
+            explored.insert(at(x, y));
         }
     }
     for cell in [at(31, 30), at(32, 31), at(63, 31)] {
-        explored.set(cell, true);
+        explored.insert(cell);
     }
     HudState {
         grid,
@@ -149,7 +149,9 @@ fn fixture_map() -> HerMap {
                     Flip::Both,
                 ),
             );
-            map.charted.set(at(x, y), x.wrapping_add(y) % 3 == 0);
+        }
+        for x in (0_i32..66).filter(|x| x.wrapping_add(y) % 3 == 0) {
+            map.charted.insert(at(x, y));
         }
     }
     map
@@ -166,7 +168,7 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
         frame: FrameCount(17),
         stock_at_start: StockAtStart {
             counts: enum_map! { Ammo::Missiles => 999, Ammo::SuperMissiles => 99, Ammo::PowerBombs => 0 },
-            equipped: enum_map::enum_map! { types::Item::GrappleBeam => true, types::Item::XRayScope => true, _ => false },
+            equipped: types::set_of([types::Item::GrappleBeam, types::Item::XRayScope]),
         },
         moved_by: MovedBy::Player,
         controls: Controls {
@@ -456,20 +458,37 @@ fn generic_grid_retains_copy_full_extents_and_outside_behavior() {
         restored.set(place, 42);
     }
     assert_eq!(restored, grid);
-    let empty = Grid::<bool, 0, 0>::default();
-    let decoded: Grid<bool, 0, 0> = toml::from_str(&toml::to_string(&empty).unwrap()).unwrap();
+    let empty = Grid::<u16, 0, 0>::default();
+    let decoded: Grid<u16, 0, 0> = toml::from_str(&toml::to_string(&empty).unwrap()).unwrap();
     assert_eq!(decoded, empty);
+}
+
+#[test]
+fn saved_grid_membership_requires_named_cases() {
+    use types::Membership;
+
+    let membership: Grid<Membership, 2, 1> =
+        toml::from_str(r#"rows = [["Absent", "Present"]]"#).unwrap();
+    assert!(!membership.contains(at(0, 0)));
+    assert!(membership.contains(at(1, 0)));
+    assert!(!membership.contains(at(2, 0)));
+    assert_eq!(
+        toml::from_str::<Grid<Membership, 2, 1>>(&toml::to_string(&membership).unwrap()).unwrap(),
+        membership
+    );
+    assert!(toml::from_str::<Grid<Membership, 2, 1>>("rows = [[false, true]]").is_err());
 }
 
 #[test]
 fn saved_item_eligibility_keeps_the_selection_independent() {
     use hud::{ItemControlAnswer, ItemSwitchEligibility};
 
-    for (wire, eligibility) in [
-        (false, ItemSwitchEligibility::CannotSwitch),
-        (true, ItemSwitchEligibility::CanSwitch),
+    for eligibility in [
+        ItemSwitchEligibility::CannotSwitch,
+        ItemSwitchEligibility::CanSwitch,
     ] {
-        let answer: ItemControlAnswer = toml::from_str(&format!("eligible = {wire}")).unwrap();
+        let answer: ItemControlAnswer =
+            toml::from_str(&format!("eligibility = \"{eligibility:?}\"")).unwrap();
         assert_eq!(
             answer,
             ItemControlAnswer {
@@ -479,7 +498,8 @@ fn saved_item_eligibility_keeps_the_selection_independent() {
             }
         );
         let saved = toml::to_string(&answer).unwrap();
-        let fields: std::collections::BTreeMap<String, bool> = toml::from_str(&saved).unwrap();
-        assert_eq!(fields.get("eligible"), Some(&wire));
+        assert_eq!(toml::from_str::<ItemControlAnswer>(&saved).unwrap(), answer);
     }
+    assert!(toml::from_str::<ItemControlAnswer>("eligibility = false").is_err());
+    assert!(toml::from_str::<ItemControlAnswer>("eligible = true").is_err());
 }

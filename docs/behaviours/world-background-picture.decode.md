@@ -101,7 +101,7 @@ same publication gate would still miss the latch progression at 172.
 A new focused witness should start independently before the departure, carry a fixed
 anchor and the service view through the slide, and compare three fields in
 `chain-any-0010-DF8D`. Suggested first field is the departure offer on 170, followed by
-`room-video.shaft-bg2-scroll-mirrors` for the prepared pair and
+`room-video.shaft-bg2-prepared` for the prepared pair and
 `room-video.shaft-bg2-scroll` for the physical latch. The first change from the base's
 missing preparation is cut 170. The first hold and first overrun progression are 171
 and 172. A requested-only publisher must fail at 172 even if it prepares correctly.

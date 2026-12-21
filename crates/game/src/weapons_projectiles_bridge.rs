@@ -93,23 +93,24 @@ impl PowerContent {
         {
             return Err(Fault::Applicability);
         }
-        let mut flying = false;
         for shot in state.slots.values() {
-            flying |= self.validate_shot(shot)?;
+            self.validate_shot(shot)?;
         }
-        if flying && state.count.0 == 0 {
+        let flying = state
+            .slots
+            .values()
+            .find(|shot| matches!(shot, beam::ShotState::Flying { .. }));
+        if let (beam::ShotCount(0), Some(_)) = (state.count, flying) {
             return Err(Fault::Applicability);
         }
         Ok(())
     }
 
-    fn validate_shot(&self, shot: &beam::ShotState) -> Result<bool, Fault> {
-        let (body, expected, flying) = match shot {
-            beam::ShotState::Flying { body, .. } => {
-                (body, &self.model.flying_clips[body.heading], true)
-            }
-            beam::ShotState::Impact { body } => (body, &self.model.impact_clip, false),
-            beam::ShotState::Free { .. } => return Ok(false),
+    fn validate_shot(&self, shot: &beam::ShotState) -> Result<(), Fault> {
+        let (body, expected) = match shot {
+            beam::ShotState::Flying { body, .. } => (body, &self.model.flying_clips[body.heading]),
+            beam::ShotState::Impact { body } => (body, &self.model.impact_clip),
+            beam::ShotState::Free { .. } => return Ok(()),
         };
         if body.kind != beam::ShotKind::Beam {
             return Err(Fault::Applicability);
@@ -127,7 +128,7 @@ impl PowerContent {
         if let Some(appearance) = &body.trail_appearance {
             self.trail(appearance)?;
         }
-        Ok(flying)
+        Ok(())
     }
 
     fn trail(&self, id: &beam::TrailAppearanceId) -> Result<asset::TrailOffsets, Fault> {

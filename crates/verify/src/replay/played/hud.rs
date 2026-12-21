@@ -17,7 +17,7 @@ pub(crate) fn held(seed: &[u8]) -> Result<Held, Outcome> {
     Ok(Held {
         bindings: hud::bindings(seed)?,
         stock_at_start: hud::stock_at_start(seed)?,
-        map_collected: hud::map_collected(seed)?.into(),
+        map_collected: hud::map_collection(seed)?,
     })
 }
 
@@ -28,29 +28,8 @@ pub(crate) fn fresh(bindings: hud::Bindings) -> Held {
             counts: enum_map::EnumMap::default(),
             equipped: types::Set::default(),
         },
-        map_collected: false.into(),
+        map_collected: ::hud::AreaMap::Uncollected,
     }
-}
-
-pub(crate) fn video_observations(vram: &[u16]) -> Result<[Observation; 2], Outcome> {
-    const TOP: usize = 0x5800;
-    const LOWER: usize = TOP + 32;
-    const END: usize = LOWER + 96;
-    let words = |range: core::ops::Range<usize>| {
-        vram.get(range)
-            .map(|words| words.iter().flat_map(|word| word.to_le_bytes()).collect())
-            .ok_or_else(|| crate::replay::data_failure(None, "played HUD VRAM"))
-    };
-    Ok([
-        Observation {
-            field: "hud.upper-row".into(),
-            bytes: words(TOP..LOWER)?,
-        },
-        Observation {
-            field: "hud.video-grid".into(),
-            bytes: words(LOWER..END)?,
-        },
-    ])
 }
 
 pub(crate) const fn frame(held: &Held, controller: Controller) -> played::HudFrame {
@@ -65,35 +44,38 @@ pub(crate) const fn frame(held: &Held, controller: Controller) -> played::HudFra
 const TIME_UP: u16 = 0x23;
 const EXPIRY_FIELD: &str = "hud.countdown.expiry";
 
-pub(crate) fn countdown(countdown: Countdown) -> Vec<Observation> {
-    let (begun, time, age, place) = match countdown {
-        Countdown::Dormant => (false, 0, 0, ::hud::Pair { x: 0, y: 0 }),
+pub(crate) fn countdown(countdown: Countdown) -> Result<Vec<Observation>, Outcome> {
+    use rooms::doors::PassageTimer;
+    let (timer, time, age, place) = match countdown {
+        Countdown::Dormant => (PassageTimer::Dormant, 0, 0, ::hud::Pair { x: 0, y: 0 }),
         Countdown::Begun(begun) => (
-            true,
+            PassageTimer::Running,
             begun.time_left.hundredths(),
             begun.age.frames(),
             begun.place.subpixels(),
         ),
     };
-    Vec::from([
-        Observation::quantity("hud.countdown.begun", i64::from(begun)),
+    Ok(Vec::from([
+        Observation::encoded("hud.countdown.begun", &timer)?,
         Observation::quantity("hud.countdown.time", i64::from(time)),
         Observation::quantity("hud.countdown.age", i64::from(age)),
         Observation::quantity("hud.countdown.x", i64::from(place.x)),
         Observation::quantity("hud.countdown.y", i64::from(place.y)),
-    ])
+    ]))
 }
 
 pub(crate) fn expiry_expected(wram: &[u8]) -> Result<Observation, Outcome> {
     let state = super::word(wram, source::GAME_STATE)?;
-    Ok(Observation::quantity(
-        EXPIRY_FIELD,
-        i64::from(state == TIME_UP),
-    ))
+    let expiry = if state == TIME_UP {
+        CountdownExpiry::Expired
+    } else {
+        CountdownExpiry::NoExpiry
+    };
+    Observation::encoded(EXPIRY_FIELD, &expiry)
 }
 
-pub(crate) fn expiry_actual(answer: CountdownExpiry) -> Observation {
-    Observation::quantity(EXPIRY_FIELD, i64::from(answer == CountdownExpiry::Expired))
+pub(crate) fn expiry_actual(answer: CountdownExpiry) -> Result<Observation, Outcome> {
+    Observation::encoded(EXPIRY_FIELD, &answer)
 }
 
 const MAP: [&str; 2] = ["hud.map-window", "hud.map-off"];

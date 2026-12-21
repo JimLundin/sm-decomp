@@ -1,5 +1,6 @@
 use super::{Slot, expected};
 use crate::replay::compare::Observation;
+use actors::door::{Solidity, Visibility};
 
 fn write(wram: &mut [u8], at: usize, value: u16) {
     wram[at..at.saturating_add(2)].copy_from_slice(&value.to_le_bytes());
@@ -20,12 +21,18 @@ fn captured_door() -> Vec<u8> {
 }
 
 #[test]
-fn expected_flags_and_figure_are_observed_independently_of_phase() {
+fn expected_flags_and_figure_are_observed_independently_of_phase()
+-> Result<(), crate::replay::result::Outcome> {
     let mut wram = captured_door();
     write(&mut wram, 0x0F8E, 0xFA13);
     write(&mut wram, 0x0F86, 0x8000);
     let observed = expected(&wram, Slot::try_from(0).unwrap()).unwrap();
-    assert!(observed.contains(&Observation::quantity("ceres.figure", 11)));
-    assert!(observed.contains(&Observation::quantity("ceres.shown", 1)));
-    assert!(observed.contains(&Observation::quantity("ceres.solid", 1)));
+    let closed = super::Figure {
+        facing: types::Side::Right,
+        look: super::FigureLook::Closed,
+    };
+    assert!(observed.contains(&Observation::encoded("ceres.figure", &Some(closed))?));
+    assert!(observed.contains(&Observation::encoded("ceres.shown", &Visibility::Shown)?));
+    assert!(observed.contains(&Observation::encoded("ceres.solid", &Solidity::Solid)?));
+    Ok(())
 }

@@ -32,7 +32,7 @@ fn each_picture_list_checks_its_own_shows_and_back_edge() {
         );
     }
     assert!(change_word(&rom, RING.end - 2, RING.start).is_err());
-    let rows = &scene.programs.ring.0;
+    let rows = &scene.scene.ring.0;
     let Step::Goto(first) = rows.last().unwrap() else {
         panic!("missing movement loop")
     };
@@ -56,7 +56,7 @@ fn each_picture_list_checks_its_own_shows_and_back_edge() {
             ..
         }
     ));
-    for burst in [scene.programs.small_burst, scene.programs.large_burst] {
+    for burst in [scene.scene.small_burst, scene.scene.large_burst] {
         assert!(matches!(
             burst.0.as_slice(),
             [

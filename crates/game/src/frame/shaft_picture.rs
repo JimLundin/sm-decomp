@@ -67,7 +67,7 @@ pub fn encode(
     draws: Vec<ShaftDraw<'_>>,
     content: &Content,
 ) -> Result<(), Fault> {
-    let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
+    let art = &content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
     let effects = content.shaft_burst_art.as_ref().ok_or(Fault::Escape)?;
     for draw in draws {
         let draw = match draw {
@@ -95,8 +95,7 @@ pub fn encode(
                     .standing
                     .as_ref()
                     .ok_or(Fault::StandingPicture(blackout::Fault::StandingArt))?;
-                blackout::body::prepare(batch, standing, &body.art)
-                    .map_err(Fault::StandingPicture)?;
+                blackout::body::prepare(batch, standing, body).map_err(Fault::StandingPicture)?;
             }
             ShaftSprite::Body(body) => batch.append_body(&body).map_err(Fault::Sprites)?,
             ShaftSprite::Vent(request) => batch
@@ -164,24 +163,5 @@ pub const fn direction(
     match tilt {
         TiltDirection::Forward => RotationDirection::Clockwise,
         TiltDirection::Backward => RotationDirection::Counterclockwise,
-    }
-}
-
-pub mod saved_direction {
-    use rooms::shaft_entry::state::RotationDirection;
-    use serde::{Deserialize, Deserializer, Serialize, Serializer};
-
-    pub fn serialize<S: Serializer, T: Copy + Into<bool>>(
-        value: &T,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error> {
-        (*value).into().serialize(serializer)
-    }
-
-    pub fn deserialize<'de, D: Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<RotationDirection, D::Error> {
-        let reverse = bool::deserialize(deserializer)?;
-        Ok(RotationDirection::from(reverse))
     }
 }

@@ -9,6 +9,7 @@ use game::production::{
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
 use projectiles as w1;
+use scenes::{cut::CutEnd, intro::state::FightVisibility};
 
 const DRAW_GATE: usize = 0x1a57;
 const BEAT: usize = 0x1a51;
@@ -51,35 +52,60 @@ fn demo_entry(rom: Lorom<'_>, address: RomAddress) -> Result<([u16; 2], usize), 
     ))
 }
 
-pub(crate) fn hidden(frame: &FrameRecord) -> Result<bool, Outcome> {
-    Ok(word(frame, DRAW_GATE)? == 0)
+pub(crate) fn visibility(frame: &FrameRecord) -> Result<FightVisibility, Outcome> {
+    Ok(match word(frame, DRAW_GATE)? {
+        0 => FightVisibility::Hidden,
+        _ => FightVisibility::InFront,
+    })
 }
 
-pub(crate) fn starts_demo(frame: &FrameRecord) -> Result<bool, Outcome> {
-    Ok(word(frame, DRAW_GATE)? != 0
-        && word(frame, 0x0a88)? == 0x8000
-        && word(frame, 0x0a7e)? == DEMO_FIRST
-        && word(frame, 0x0a7c)? == 1)
+pub(crate) fn check_demo_origin(frame: &FrameRecord) -> Result<(), Outcome> {
+    if visibility(frame)? == FightVisibility::Hidden
+        || word(frame, 0x0a88)? != 0x8000
+        || word(frame, 0x0a7e)? != DEMO_FIRST
+        || word(frame, 0x0a7c)? != 1
+        || word(frame, 0x0ccc)? != 0
+        || word(frame, 0x0cce)? != 0
+    {
+        return Err(data_failure(
+            Some(frame.index),
+            "missile battle demo origin",
+        ));
+    }
+    Ok(())
 }
 
-fn opportunity(
-    prior: Option<&FrameRecord>,
+fn opportunity<'a>(
+    prior: Option<&'a FrameRecord>,
     frame: &FrameRecord,
-) -> Result<(bool, Presentation), Outcome> {
+) -> Result<(Option<&'a FrameRecord>, Presentation), Outcome> {
     let Some(prior) = prior else {
-        return Ok((false, Presentation::Hold));
+        return Ok((None, Presentation::Hold));
     };
-    let turn = word(prior, DRAW_GATE)? != 0 && word(prior, BEAT)? != word(frame, BEAT)?;
-    let complete = finished(frame);
-    let publish = complete && (turn || !finished(prior));
-    let drawing = match (turn, complete, word(frame, DRAW_GATE)? != 0) {
-        (true, true, true) => Presentation::DrawAndPublish(view(frame)?),
-        (true, false, true) => Presentation::Prepare(view(frame)?),
-        (true, true, false) => Presentation::Hidden,
-        (false, true, _) if publish => Presentation::Publish,
+    let work = if visibility(prior)? == FightVisibility::InFront
+        && word(prior, BEAT)? != word(frame, BEAT)?
+    {
+        Some(prior)
+    } else {
+        None
+    };
+    let ending = if finished(frame) {
+        CutEnd::Finished
+    } else {
+        CutEnd::Unfinished
+    };
+    let drawing = match (work, ending, visibility(frame)?) {
+        (Some(_), CutEnd::Finished, FightVisibility::InFront) => {
+            Presentation::DrawAndPublish(view(frame)?)
+        }
+        (Some(_), CutEnd::Unfinished, FightVisibility::InFront) => {
+            Presentation::Prepare(view(frame)?)
+        }
+        (Some(_), CutEnd::Finished, FightVisibility::Hidden) => Presentation::Hidden,
+        (None, CutEnd::Finished, _) if !finished(prior) => Presentation::Publish,
         _ => Presentation::Hold,
     };
-    Ok((turn, drawing))
+    Ok((work, drawing))
 }
 
 #[derive(Clone, Copy)]
@@ -129,14 +155,10 @@ impl Inputs {
         frame: &FrameRecord,
         content: &Content,
     ) -> Result<(), Outcome> {
-        let (turn, drawing) = opportunity(prior, frame)?;
-        let work = if turn {
-            let prior =
-                prior.ok_or_else(|| data_failure(Some(frame.index), "weapon work origin"))?;
-            Some(self.read_work(prior, frame, content)?)
-        } else {
-            None
-        };
+        let (prior_work, drawing) = opportunity(prior, frame)?;
+        let work = prior_work
+            .map(|prior| self.read_work(prior, frame, content))
+            .transpose()?;
         self.tape.push(Cut { work, drawing });
         Ok(())
     }
@@ -173,15 +195,18 @@ impl Inputs {
         let input = self.tape.at(cut)?;
         let contact = |candidates: &[w1::MissileCandidate]| {
             let work = input.work.as_ref()?;
-            let endures = matches!(work.target, Target::Enduring);
-            candidates
-                .first()
-                .filter(|shot| endures && shot.whole_x.cast_signed() < 84)
-                .map(|shot| shot.slot)
+            let shot = candidates.first()?;
+            match work.target {
+                Target::Enduring if shot.whole_x.cast_signed() < 84 => Some(shot.slot),
+                Target::Enduring | Target::Inactive => None,
+            }
         };
         let turn = input.work.as_ref().map(|work| Turn {
             update: &work.update,
-            release: matches!(work.eligible, ShotPermission::Fire).into(),
+            release: match work.eligible {
+                ShotPermission::Fire => w1::MissileRelease::Allowed,
+                ShotPermission::Held => w1::MissileRelease::Held,
+            },
             world: &self.grid,
             contact: &contact,
         });
@@ -236,14 +261,32 @@ fn cannon(
     };
     let update = w1::UpdateInput {
         mode,
-        clock: w1::CannonClock::from(at(0x0a78)? != 0),
+        clock: match at(0x0a78)? {
+            0 => w1::CannonClock::Running,
+            _ => w1::CannonClock::Stopped,
+        },
         cannon: w1::CannonInput {
-            shoot: w1::ShootButton::from(held & binding != 0),
-            new_press: w1::ShootPress::from(fresh & binding != 0),
-            previous_new_press: w1::ShootPress::from(at(0x0e00)? & binding != 0),
+            shoot: if held & binding != 0 {
+                w1::ShootButton::Held
+            } else {
+                w1::ShootButton::Up
+            },
+            new_press: if fresh & binding != 0 {
+                w1::ShootPress::New
+            } else {
+                w1::ShootPress::None
+            },
+            previous_new_press: if at(0x0e00)? & binding != 0 {
+                w1::ShootPress::New
+            } else {
+                w1::ShootPress::None
+            },
             muzzle: lookup(at(0x0a1c)?)?,
             previous_muzzle: lookup(at(0x0a24)?)?.aim,
-            muzzle_motion: w1::MuzzleMotion::from(movement == 1),
+            muzzle_motion: match movement {
+                1 => w1::MuzzleMotion::Moving,
+                _ => w1::MuzzleMotion::Stationary,
+            },
             pending_aim: if pending == 0 {
                 None
             } else {

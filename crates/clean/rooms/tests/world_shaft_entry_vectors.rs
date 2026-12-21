@@ -110,7 +110,7 @@ struct ViewRecord {
     matrix: [i16; 4],
     pivot: [u16; 2],
     outside: Option<String>,
-    mirrors: Option<[bool; 2]>,
+    mirrors: Option<Flip>,
     scroll: Option<[u16; 2]>,
     rotation_sample: RotationSample,
     next_direction: RotationDirection,
@@ -168,7 +168,7 @@ struct CellRecord {
     at: [u16; 2],
     kind: CellKind,
     look: u16,
-    flips: [bool; 2],
+    flip: Flip,
     mark: MarkRecord,
 }
 
@@ -181,17 +181,11 @@ enum MarkRecord {
 
 impl CellRecord {
     fn cell(&self) -> RoomCell {
-        let flip = match self.flips {
-            [false, false] => Flip::None,
-            [true, false] => Flip::Across,
-            [false, true] => Flip::Down,
-            [true, true] => Flip::Both,
-        };
         RoomCell {
             kind: self.kind,
             look: Look {
                 picture: Picture::new(self.look).expect("a picture"),
-                flip,
+                flip: self.flip,
             },
             mark: match &self.mark {
                 MarkRecord::Number(number) => Mark::Number(*number),
@@ -210,15 +204,17 @@ struct DoorRecord {
 }
 
 #[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
-#[serde(from = "bool")]
 enum PlacementPresence {
     Absent,
-    Present,
+    Pending,
 }
 
-impl From<bool> for PlacementPresence {
-    fn from(placed: bool) -> Self {
-        if placed { Self::Present } else { Self::Absent }
+impl PlacementPresence {
+    const fn of(placement: DoorPlacement) -> Self {
+        match placement {
+            DoorPlacement::Absent => Self::Absent,
+            DoorPlacement::Pending(_) => Self::Pending,
+        }
     }
 }
 
@@ -286,7 +282,7 @@ fn run_view(vector: &Vector) {
 fn run_door(vector: &Vector) {
     let (before, after) = (vector.before.as_door(), vector.after.as_door());
     let mut grid = grid_of(&before.cells);
-    let mut placement = if before.placement == PlacementPresence::Present {
+    let mut placement = if before.placement == PlacementPresence::Pending {
         DoorPlacement::Pending(cell(before.cells[0].at))
     } else {
         DoorPlacement::Absent
@@ -322,8 +318,8 @@ fn run_door(vector: &Vector) {
     }
     assert_eq!(grid, grid_of(&after.cells), "{} cells", vector.id);
     assert_eq!(
-        matches!(placement, DoorPlacement::Pending(_)),
-        after.placement == PlacementPresence::Present,
+        PlacementPresence::of(placement),
+        after.placement,
         "{} placement",
         vector.id
     );
@@ -372,7 +368,7 @@ struct Observation {
     rotation_sample: RotationSample,
     hold: u16,
     sealed_cells: Option<Vec<[u16; 2]>>,
-    placement: Option<bool>,
+    placement: Option<PlacementPresence>,
     haze: Option<HazeRecord>,
 }
 
@@ -467,12 +463,8 @@ fn every_observation_holds() {
         if let Some(sealed) = &record.sealed_cells {
             assert_eq!(&shaft.solid(), sealed, "{id}");
         }
-        if let Some(pending) = record.placement {
-            assert_eq!(
-                matches!(placement, DoorPlacement::Pending(_)),
-                pending,
-                "{id}"
-            );
+        if let Some(expected) = record.placement {
+            assert_eq!(PlacementPresence::of(placement), expected, "{id}");
         }
         if let Some(expected) = record.haze {
             assert_eq!(haze, expected, "{id}");

@@ -6,28 +6,34 @@ use serde::Deserialize;
 pub(crate) struct Content {
     pub movement: game::production::MovementContent,
     pub appearance: appearance::Content,
-    pub samus_sources: std::sync::Arc<[data::dma::GraphicsRef]>,
-    pub standing_sources: data::dma::StandingStripSources,
     pub assets: data::assets::Content,
     pub rom: import::rom::Rom,
 }
 
 impl Content {
     pub(crate) fn load(path: &std::path::Path) -> Result<Self, Outcome> {
+        Self::with_intro(path).map(|(content, _)| content)
+    }
+
+    pub(crate) fn with_intro(
+        path: &std::path::Path,
+    ) -> Result<(Self, import::intro::Places), Outcome> {
         let rom = super::cartridge::open(path)?;
         let (assets, places) = super::cartridge::with_places(&rom)?;
-        Ok(Self {
-            movement: movement::from_poses(&places.samus_poses)?,
-            appearance: appearance::Content::from_import(
-                &assets,
-                places.samus_clips,
-                places.samus_poses,
-            ),
-            samus_sources: places.samus_sources,
-            standing_sources: places.samus_standing_sources,
-            assets,
-            rom,
-        })
+        Ok((
+            Self {
+                movement: game::production::MovementContent::from_cartridge(&assets)
+                    .map_err(|_| data_failure(None, "movement content relation"))?,
+                appearance: appearance::Content::from_import(
+                    &assets,
+                    places.samus_clips,
+                    places.samus_poses,
+                ),
+                assets,
+                rom,
+            },
+            places.intro,
+        ))
     }
 }
 
@@ -41,16 +47,6 @@ fn word(bytes: &[u8], at: usize) -> Result<u16, Outcome> {
 }
 
 pub(crate) fn camera_room(bytes: &[u8]) -> Result<::camera::Room, Outcome> {
-    let run = crate::source::SCROLLS
-        .read(bytes)
-        .map_err(|_| data_failure(None, "played camera screens"))?
-        .iter()
-        .map(|value| match value {
-            0 => types::ScreenKind::Closed,
-            1 => types::ScreenKind::Short,
-            _ => types::ScreenKind::Open,
-        })
-        .collect();
     let size = types::Pair {
         x: usize::from(word(bytes, 0x07a9)?),
         y: usize::from(word(bytes, 0x07ab)?),
@@ -59,7 +55,8 @@ pub(crate) fn camera_room(bytes: &[u8]) -> Result<::camera::Room, Outcome> {
         while_not_rising: core::num::Wrapping(word(bytes, 0x07ad)?),
         while_rising: core::num::Wrapping(word(bytes, 0x07af)?),
     };
-    ::camera::Room::new(run, size, heights).map_err(|_| data_failure(None, "played camera room"))
+    ::camera::Room::new(tilemap::SCREEN_COUNT, size, heights)
+        .map_err(|_| data_failure(None, "played camera room"))
 }
 
 fn lead(bytes: &[u8]) -> Result<::camera::LeadSetting, Outcome> {
@@ -74,10 +71,9 @@ fn lead(bytes: &[u8]) -> Result<::camera::LeadSetting, Outcome> {
 
 pub(crate) fn camera_frame(before: &[u8], after: &[u8]) -> Result<CameraFrame, Outcome> {
     let changed = word(before, 0x0941)? != word(after, 0x0941)?;
-    let time_stopped = word(after, 0x0a78)? != 0;
     let lead_set = if changed { Some(lead(after)?) } else { None };
     Ok(CameraFrame {
-        time: time_stopped.into(),
+        time: camera::time(after)?,
         lead_set,
     })
 }
@@ -100,36 +96,20 @@ fn dry_and_bound(controller: &[u8], animation: &[u8], late: &[u8]) -> Result<(),
     Ok(())
 }
 
-pub(crate) fn seed_inputs(
-    seed: &[u8],
-    items: types::Set<types::Item>,
-    geometry: game::production::world::MovementWorld,
-) -> Result<Inputs, Outcome> {
-    HeldTurn::seed(seed, items, geometry)?.at_seed(seed)
-}
-
 #[derive(Clone)]
 pub(crate) struct HeldTurn {
-    pub energy: types::WholeEnergy,
     pub items: types::Set<types::Item>,
     pub activities: types::Set<player::appearance::Activity>,
-    pub geometry: game::production::world::MovementWorld,
-    pub appearance: AppearanceInputs,
+    pub charge: player::appearance::Charge,
 }
 
 impl HeldTurn {
-    pub(crate) fn seed(
-        seed: &[u8],
-        items: types::Set<types::Item>,
-        geometry: game::production::world::MovementWorld,
-    ) -> Result<Self, Outcome> {
+    pub(crate) fn seed(seed: &[u8], items: types::Set<types::Item>) -> Result<Self, Outcome> {
         dry_and_bound(seed, seed, seed)?;
         Ok(Self {
-            energy: appearance::energy(seed)?,
             items,
             activities: appearance::activities(seed)?,
-            geometry,
-            appearance: AppearanceInputs::seed(seed)?,
+            charge: appearance::charge(seed)?,
         })
     }
 
@@ -150,31 +130,13 @@ impl HeldTurn {
             pressed: types::Buttons::default(),
             items: self.items.into(),
             parity: types::Parity::Even,
-            energy: self.energy,
             liquid: player::appearance::Liquid::NONE,
-            sounds_waiting: self.appearance.waiting,
             activities: self.activities,
-            charge: self.appearance.charge,
+            charge: self.charge,
             suit,
             grapple,
-            geometry: self.geometry.clone(),
             camera_frame,
         }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub(crate) struct AppearanceInputs {
-    pub(crate) waiting: sound::SoundsWaiting,
-    pub(crate) charge: player::appearance::Charge,
-}
-
-impl AppearanceInputs {
-    pub(crate) fn seed(wram: &[u8]) -> Result<Self, Outcome> {
-        Ok(Self {
-            waiting: appearance::sounds_waiting(wram)?,
-            charge: appearance::charge(wram)?,
-        })
     }
 }
 
@@ -263,7 +225,7 @@ pub(crate) fn expected(
     )?]);
     fields.extend(movement::expected(bytes, &movement::POSITION)?);
     let (state, playing) = appearance::running_animation(bytes, content)?;
-    fields.extend(appearance::initial(state, content));
+    fields.extend(appearance::initial(state, content)?);
     fields.push(playing_observation(playing)?);
     fields.extend(camera::expected(bytes)?);
     fields.extend(movement::expected(bytes, &movement::TRAVELS)?);
@@ -281,7 +243,7 @@ pub(crate) fn played_observations(
         Observation::quantity("movement.position.x", i64::from(samus.position.x.0)),
         Observation::quantity("movement.position.y", i64::from(samus.position.y.0)),
     ]);
-    fields.extend(appearance::actual(&state.samus.appearance, content));
+    fields.extend(appearance::actual(&state.samus.appearance, content)?);
     fields.push(playing_observation(state.samus.figure)?);
     fields.extend(camera::initial(&state.camera));
     fields.extend(

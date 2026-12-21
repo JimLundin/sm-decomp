@@ -62,7 +62,7 @@ fn camera_checkpoint_refuses_changed_unselected_movement_content() {
 
 fn camera_room() -> camera::Room {
     camera::Room::new(
-        vec![types::ScreenKind::Open; 4],
+        4,
         Pair { x: 2, y: 2 },
         camera::Heights {
             while_not_rising: Wrapping(112),
@@ -88,6 +88,7 @@ fn stopped_camera<'a>(camera: &camera::Camera, room: &'a camera::Room) -> camera
             }),
         },
         room,
+        screens: &[types::ScreenKind::Open; 4],
         lead: camera::LeadChanges::NONE,
         time: camera::CameraTime::Stopped,
     }
@@ -233,7 +234,7 @@ fn animation() -> (
         charge: animation::Charge::new(0).unwrap(),
     };
     let mut parts = types::Set::default();
-    parts[animation::FramePart::Movement] = true;
+    parts.insert(animation::FramePart::Movement);
     let frame = animation::AppearanceFrame {
         inputs,
         parts,

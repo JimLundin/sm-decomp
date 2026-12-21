@@ -32,7 +32,7 @@ impl std::error::Error for EncodeError {}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DecodeError {
     UnexpectedEnd,
-    InvalidBool(u8),
+    BooleanUnsupported,
     UnknownVariant { type_name: &'static str, tag: u8 },
     TrailingBytes(usize),
     Refused,
@@ -42,7 +42,9 @@ impl fmt::Display for DecodeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnexpectedEnd => write!(f, "the bytes end inside a value"),
-            Self::InvalidBool(byte) => write!(f, "bool byte {byte:#04x} is neither 0 nor 1"),
+            Self::BooleanUnsupported => {
+                f.write_str("canonical encoding does not support Boolean values")
+            }
             Self::UnknownVariant { type_name, tag } => {
                 write!(f, "{type_name} has no variant {tag}")
             }

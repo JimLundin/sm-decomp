@@ -4,7 +4,7 @@ use std::fmt;
 pub use crate::cut_vectors::parse as cut_vectors;
 
 use serde::Deserializer;
-use serde::de::{DeserializeSeed, IgnoredAny, MapAccess, SeqAccess, Visitor};
+use serde::de::{DeserializeSeed, MapAccess, SeqAccess, Visitor};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -86,9 +86,20 @@ struct Citations<'n> {
     place: CitationPlace,
 }
 
+#[derive(Clone, Copy)]
 enum CitationPlace {
     Value,
     ArrayItem,
+    OutsideCitations,
+}
+
+impl CitationPlace {
+    const fn item(self) -> Self {
+        match self {
+            Self::Value | Self::ArrayItem => Self::ArrayItem,
+            Self::OutsideCitations => Self::OutsideCitations,
+        }
+    }
 }
 
 impl Citations<'_> {
@@ -101,8 +112,11 @@ impl Citations<'_> {
             (CitationPlace::ArrayItem, "entries") => {
                 self.names.extend(table.next_value::<Vec<String>>()?);
             }
-            (CitationPlace::Value, "entries") => {
-                table.next_value::<IgnoredAny>()?;
+            (CitationPlace::Value, "entries") | (CitationPlace::OutsideCitations, _) => {
+                table.next_value_seed(Citations {
+                    names: self.names,
+                    place: CitationPlace::OutsideCitations,
+                })?;
             }
             (_, _) => table.next_value_seed(Citations {
                 names: self.names,
@@ -132,7 +146,7 @@ impl<'de> Visitor<'de> for Citations<'_> {
         while items
             .next_element_seed(Citations {
                 names: self.names,
-                place: CitationPlace::ArrayItem,
+                place: self.place.item(),
             })?
             .is_some()
         {}
@@ -143,10 +157,6 @@ impl<'de> Visitor<'de> for Citations<'_> {
         while let Some(key) = table.next_key::<String>()? {
             self.read_value(&key, &mut table)?;
         }
-        Ok(())
-    }
-
-    fn visit_bool<E>(self, _: bool) -> Result<(), E> {
         Ok(())
     }
 
@@ -223,14 +233,14 @@ impl<'a> Block<'a> {
 fn blocks(spec: &str) -> Vec<Block<'_>> {
     let mut blocks: Vec<Block<'_>> = Vec::new();
     let mut place = Place::Outside;
-    let mut fenced = false;
+    let mut fence = Fence::Prose;
     for (line, text) in (1..).zip(spec.lines()) {
         if text.trim_start().starts_with("```") {
-            fenced = !fenced;
+            fence = fence.crossed();
             place = place.closed();
             continue;
         }
-        if fenced {
+        if matches!(fence, Fence::Code) {
             continue;
         }
         let mut block = blocks.last_mut().filter(|_| place != Place::Outside);
@@ -264,6 +274,20 @@ fn blocks(spec: &str) -> Vec<Block<'_>> {
         }
     }
     blocks
+}
+
+enum Fence {
+    Prose,
+    Code,
+}
+
+impl Fence {
+    const fn crossed(self) -> Self {
+        match self {
+            Self::Prose => Self::Code,
+            Self::Code => Self::Prose,
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

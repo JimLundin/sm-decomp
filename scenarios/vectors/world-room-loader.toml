@@ -4,6 +4,8 @@
 # - Each [[vector]] runs one load from `before` through its turns and states some fields
 #   afterwards: id; source ("constructed" or "recorded"); entries (the spec's entries it
 #   exercises); before; after. Unlisted fields are outside the case's assertion.
+# - For passage loads, pending_draws is the count in RoomLoadCompletion. The
+#   random field is the carried number as the load leaves it, after its opening.
 # - Content, which every vector reads. The rooms are invented; the rules they use are the
 #   engine's own: run-progress's conditions, world-shaft-entry's entry rule and escape setup,
 #   and boss-ceres-ridley's vent draw.
@@ -156,28 +158,28 @@ id = "RL-start-entered-by"
 source = "constructed"
 entries = ["RoomLoadChoosesVersion", "RoomLoadResetsView", "StartLoad"]
 before = { kind = "Start", room = "Hall", entrance = "FromVault", preface = "Ready" }
-after = { version = "Back", cells = "BackCells", view = { affine = false, split = "Unsplit" } }
+after = { version = "Back", cells = "BackCells", view = { affine = "Off", split = "Unsplit" } }
 
 [[vector]]
 id = "RL-start-place"
 source = "constructed"
 entries = ["RoomLoadChoosesVersion"]
 before = { kind = "Start", room = "Hall", entrance = { place = 0 }, preface = "Ready" }
-after = { version = "Back", cells = "BackCells", view = { affine = false, split = "Unsplit" } }
+after = { version = "Back", cells = "BackCells", view = { affine = "Off", split = "Unsplit" } }
 
 [[vector]]
 id = "RL-start-place-plain"
 source = "constructed"
 entries = ["RoomLoadChoosesVersion"]
 before = { kind = "Start", room = "Hall", entrance = { place = 1 }, preface = "Ready" }
-after = { version = "Calm", cells = "CalmCells", view = { affine = false, split = "Unsplit" } }
+after = { version = "Calm", cells = "CalmCells", view = { affine = "Off", split = "Unsplit" } }
 
 [[vector]]
 id = "RL-start-place-rule"
 source = "constructed"
 entries = ["RoomLoadSetsUp"]
 before = { kind = "Start", room = "Hall", entrance = { place = 2 }, preface = "Ready" }
-after = { version = "Calm", view = { affine = true, split = "HudAbove" } }
+after = { version = "Calm", view = { affine = "On", split = "HudAbove" } }
 
 [[vector]]
 id = "RL-passage-whole"
@@ -186,14 +188,14 @@ entries = ["RoomLoadLetsGo", "RoomLoadSetsUp", "RoomLoadAsksMusic", "RoomLoadCol
   "RoomLoadLaysOutCells", "RoomLoadMapsRoom", "RoomLoadResetsView", "RoomLoadPlacesActors", "PassageLoad",
   "RoomLoadOrder"]
 before = { kind = "Passage", doorway = "IntoShaft" }
-after = { done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadColours", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadPlacesActors", "RoomLoadResetsView", "RoomLoadSetsUp"], let_go = ["AnimatedTiles", "BlockPlaces", "ColourEffects", "Projectiles", "Shots"], view = { affine = true, split = "HudAbove" }, placements = [], door_placement = "None", cap_placed = true, drawn_from = 10838, random = 19, music = { set = "None", track = "None" }, heading = { tiles = "Steel", flashing = "Flash", Drone = "DroneColours", suit = "PowerSuit", common = "Common", beam = "WaveBeam" }, showing = { tiles = "Old", suit = "Old", beam = "WaveBeam" } }
+after = { done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadColours", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadPlacesActors", "RoomLoadResetsView", "RoomLoadSetsUp"], let_go = ["AnimatedTiles", "BlockPlaces", "ColourEffects", "Projectiles", "Shots"], view = { affine = "On", split = "HudAbove" }, placements = [], door_placement = "None", cap = "Placed", drawn_from = 10838, random = 19, music = { set = "None", track = "None" }, heading = { tiles = "Steel", flashing = "Flash", Drone = "DroneColours", suit = "PowerSuit", common = "Common", beam = "WaveBeam" }, showing = { tiles = "Old", suit = "Old", beam = "WaveBeam" } }
 
 [[vector]]
 id = "RL-screens-table"
 source = "constructed"
 entries = ["RoomLoadLaysOutCells", "PassageLoad"]
 before = { kind = "Passage", doorway = "FromVault", defeated = ["CeresRidley"] }
-after = { version = "Escape", screens = { table = "EscapeScreens" }, placements = [["Scroll", [3, 4]], ["StandIn", [31, 8]]], camera = { size = [2, 1], heights = [40, 64], built = true } }
+after = { version = "Escape", screens = { table = "EscapeScreens" }, placements = [["Scroll", [3, 4]], ["StandIn", [31, 8]]], camera = { size = [2, 1], heights = [40, 64], built = "Built" } }
 
 [[vector]]
 id = "RL-screens-preset"
@@ -207,7 +209,7 @@ id = "RL-setup-order"
 source = "constructed"
 entries = ["RoomLoadSetsUp", "RoomLoadOrder"]
 before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"] }
-after = { version = "Escape", placements = [["Scroll", [3, 4]], ["StandIn", [31, 8]]], view = { affine = true, split = "HudAbove" }, sealed = [[31, 8], [31, 9], [31, 10], [31, 11]], kind_at = { cell = [31, 8], kind = "Solid" }, door_placement = "Pending", cap_placed = true }
+after = { version = "Escape", placements = [["Scroll", [3, 4]], ["StandIn", [31, 8]]], view = { affine = "On", split = "HudAbove" }, sealed = [[31, 8], [31, 9], [31, 10], [31, 11]], kind_at = { cell = [31, 8], kind = "Solid" }, door_placement = "Pending", cap = "Placed" }
 
 [[vector]]
 id = "RL-colours-layered"
@@ -235,7 +237,7 @@ id = "RL-actors-order"
 source = "constructed"
 entries = ["RoomLoadPlacesActors", "RoomLoadOrder"]
 before = { kind = "Passage", doorway = "IntoShaft", defeated = ["CeresRidley"] }
-after = { actors = { old = "Gone", placed = ["Vent", "Vent", "Drone", "Lamp"] }, drawn_from = 10838, random = 2113 }
+after = { actors = { old = "Gone", placed = ["Vent", "Vent", "Drone", "Lamp"] }, drawn_from = 10838, random = 19, pending_draws = 2 }
 
 [[vector]]
 id = "RL-population-work-starts"
@@ -244,26 +246,80 @@ entries = ["RoomLoadPlacesActors"]
 before = { kind = "Passage", doorway = "IntoShaft", population_work_starts = 1 }
 after = { drawn_from = 368, random = 19 }
 
+# Each population_cuts sequence carries the named passage work phases, the live
+# shared number, and the loader's RoomLoadCompletion. WorkStart, PassageWork,
+# and ContentsProgress are separate inputs. The named phases use world-doors'
+# work count from Building to Population. Before applying the population's
+# draw count, population_seed reads the live sequence that its families would
+# receive. It also matches the separate seed the actual loader gave to the
+# prepared population through actors::Population.random. opportunities lists
+# the new ordered contents reports, and spent is the draw count they yield.
+# restore_before loads the previous passage and clock from a fresh checkpoint.
+# named_field_restore gives the historical fields relevant to the check; the
+# passage uses the ordinary horizontal arrival fixture for its other fields.
+# rules supplies the Sliding adjustment using world-doors' vector notation.
+[[population_cuts]]
+id = "RL-population-commit-held"
+source = "constructed"
+entries = ["RoomLoadPlacesActors", "PassageLoad"]
+continues = "RL-actors-order"
+rules = { slide = { across = 7 } }
+load = { vector = "RL-actors-order", phase = "Building", ready = "Ready", way = "Right", work_starts = 3, population_seed = 10838, random = 19, pending_draws = 2, family_first_waits = [32, 13] }
+cuts = [
+  { phase = "SettingOff", work_begins = "Began", ready = "Ready", contents = "BeforeSet", after = { phase = "Arriving", n = 0, random = 368, pending_draws = 2, opportunities = [], spent = 0 } },
+  { phase = "Arriving", n = 0, work_begins = "Began", ready = "Pending", contents = "BeforeSet", after = { phase = "Arriving", n = 0, random = 2113, pending_draws = 2, opportunities = [], spent = 0 } },
+  { phase = "Arriving", n = 0, work_begins = "Continues", ready = "Ready", contents = "BeforeSet", after = { phase = "Arriving", n = 1, random = 2113, pending_draws = 2, opportunities = [], spent = 0 } },
+  { phase = "Arriving", n = 1, work_begins = "Began", ready = "Pending", contents = "RoomSet", after = { phase = "Arriving", n = 1, random = 10838, pending_draws = 2, opportunities = ["RoomSet"], spent = 0 } },
+  { phase = "Arriving", n = 1, work_begins = "Continues", ready = "Pending", contents = "Population", restore_before = "Restore", after = { phase = "Arriving", n = 1, population_seed = 10838, random = 10444, pending_draws = 0, opportunities = ["Population"], spent = 2 } },
+  { phase = "Arriving", n = 1, work_begins = "Continues", ready = "Pending", contents = "Population", restore_before = "Restore", after = { phase = "Arriving", n = 1, random = 10444, pending_draws = 0, opportunities = [], spent = 0 } },
+  { phase = "Arriving", n = 1, work_begins = "Continues", ready = "Ready", contents = "Population", after = { phase = "Arriving", n = 2, random = 10444, pending_draws = 0, opportunities = [], spent = 0 } },
+  { phase = "Arriving", n = 2, work_begins = "Continues", ready = "Pending", contents = "Population", after = { phase = "Landing", n = 0, slide_frames = 7, random = 10444, pending_draws = 0, opportunities = [], spent = 0 } },
+  { phase = "Landing", n = 0, work_begins = "Began", ready = "Ready", contents = "Population", after = { phase = "Landing", n = 1, random = 52493, pending_draws = 0, opportunities = [], spent = 0 } },
+]
+
+[[population_cuts]]
+id = "RL-population-commit-same-cut"
+source = "constructed"
+entries = ["RoomLoadPlacesActors", "PassageLoad"]
+load = { phase = "Building", ready = "Ready", way = "Right", before = { kind = "Passage", doorway = "IntoShaft", items = ["MorphBall"] }, carried = 19, supplied = 97, work_begins = "Began", work_starts = 3, population_seed = 37677, random = 758, pending_draws = 1, family_first_waits = [19] }
+cuts = [
+  { phase = "SettingOff", work_begins = "Began", ready = "Ready", contents = "BeforeSet", after = { phase = "Arriving", n = 0, random = 4063, pending_draws = 1, opportunities = [], spent = 0 } },
+  { phase = "Arriving", n = 0, work_begins = "Began", ready = "Ready", contents = "BeforeSet", after = { phase = "Arriving", n = 1, random = 20588, pending_draws = 1, opportunities = [], spent = 0 } },
+  { phase = "Arriving", n = 1, work_begins = "Began", ready = "Pending", contents = "Population", restore_before = "Restore", after = { phase = "Arriving", n = 1, population_seed = 37677, random = 57586, pending_draws = 0, opportunities = ["RoomSet", "Population"], spent = 1 } },
+  { phase = "Arriving", n = 1, work_begins = "Continues", ready = "Ready", contents = "Population", restore_before = "Restore", after = { phase = "Arriving", n = 2, random = 57586, pending_draws = 0, opportunities = [], spent = 0 } },
+]
+
+[[population_cuts]]
+id = "RL-population-legacy-ready"
+source = "constructed"
+entries = ["RoomLoadPlacesActors"]
+# The old loader advanced the sequence at Building. Two further openings ran
+# before restoring this named-field state. The pending_draws field is absent.
+named_field_restore = { phase = "Arriving", n = 1, placed = "Placed", slide_frames = 2, contents = "BeforeSet", random = 54463 }
+cuts = [
+  { phase = "Arriving", n = 1, work_begins = "Began", ready = "Ready", contents = "BeforeSet", after = { phase = "Arriving", n = 2, random = 10444, pending_draws = 0, opportunities = ["RoomSet", "Population"], spent = 0 } },
+]
+
 [[vector]]
 id = "RL-start-whole"
 source = "constructed"
 entries = ["StartLoad", "RoomLoadLetsGo", "RoomLoadLaysOutCells", "RoomLoadFetchesTiles", "RoomLoadSetsUp", "RoomLoadAsksMusic", "RoomLoadMapsRoom", "RoomLoadPlacesActors"]
 before = { kind = "Start", room = "Hall", entrance = "IntoShaft", preface = "Ready" }
-after = { version = "Calm", done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadColours", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadPlacesActors", "RoomLoadResetsView", "RoomLoadSetsUp"], let_go = ["AnimatedTiles", "BlockPlaces", "ColourEffects", "LineEffects", "Projectiles", "Shots"], view = { affine = true, split = "HudAbove" }, cells = "CalmCells", screens = { own = ["Open", "Closed"], rest = "Kept" }, camera = { size = [2, 1], heights = [40, 64], built = true }, map = { cell = [3, 5], blocks = [32, 16], area = "Ceres" }, door_placement = "None", cap_placed = false, actors = { old = "Gone", placed = ["Drone"] }, drawn_from = 19, random = 19, music = { set = "None", track = "None" }, heading = { tiles = "Steel", flashing = "Flash", Drone = "DroneColours", suit = "PowerSuit", common = "Common", beam = "WaveBeam" }, showing = { tiles = "Old", beam = "WaveBeam" } }
+after = { version = "Calm", done = ["RoomLoadAsksMusic", "RoomLoadChoosesVersion", "RoomLoadColours", "RoomLoadFetchesTiles", "RoomLoadLaysOutCells", "RoomLoadLetsGo", "RoomLoadMapsRoom", "RoomLoadPlacesActors", "RoomLoadResetsView", "RoomLoadSetsUp"], let_go = ["AnimatedTiles", "BlockPlaces", "ColourEffects", "LineEffects", "Projectiles", "Shots"], view = { affine = "On", split = "HudAbove" }, cells = "CalmCells", screens = { own = ["Open", "Closed"], rest = "Kept" }, camera = { size = [2, 1], heights = [40, 64], built = "Built" }, map = { cell = [3, 5], blocks = [32, 16], area = "Ceres" }, door_placement = "None", cap = "Absent", actors = { old = "Gone", placed = ["Drone"] }, drawn_from = 19, random = 19, music = { set = "None", track = "None" }, heading = { tiles = "Steel", flashing = "Flash", Drone = "DroneColours", suit = "PowerSuit", common = "Common", beam = "WaveBeam" }, showing = { tiles = "Old", beam = "WaveBeam" } }
 
 [[vector]]
 id = "RL-start-waits"
 source = "constructed"
 entries = ["StartLoad"]
 before = { kind = "Start", room = "Hall", entrance = "IntoShaft", preface = "Sprites" }
-after = { done = [], cells = "Old", heading = "Old", view = { affine = true, split = "Split" }, let_go = [] }
+after = { done = [], cells = "Old", heading = "Old", view = { affine = "On", split = "Split" }, let_go = [] }
 
 [[vector]]
 id = "RL-refuse-doorway"
 source = "constructed"
 entries = ["RoomLoadRefuses"]
 before = { kind = "Passage", doorway = "Nowhere" }
-after = { refused = "UnknownDoorway", done = [], let_go = [], view = { affine = true, split = "Split" } }
+after = { refused = "UnknownDoorway", done = [], let_go = [], view = { affine = "On", split = "Split" } }
 
 [[vector]]
 id = "RL-refuse-room"
@@ -284,7 +340,7 @@ id = "RL-refuse-tileset"
 source = "constructed"
 entries = ["RoomLoadRefuses"]
 before = { kind = "Start", room = "BadTiles", entrance = { place = 0 }, preface = "Ready" }
-after = { refused = "UnknownTileset", done = [], let_go = [], cells = "Old", heading = "Old", view = { affine = true, split = "Split" } }
+after = { refused = "UnknownTileset", done = [], let_go = [], cells = "Old", heading = "Old", view = { affine = "On", split = "Split" } }
 
 [[vector]]
 id = "RL-refuse-species"
@@ -363,14 +419,14 @@ id = "RL-refuse-passage-room"
 source = "constructed"
 entries = ["RoomLoadRefuses"]
 before = { kind = "Passage", doorway = "IntoAttic" }
-after = { refused = "UnknownRoom", done = [], let_go = [], view = { affine = true, split = "Split" } }
+after = { refused = "UnknownRoom", done = [], let_go = [], view = { affine = "On", split = "Split" } }
 
 [[vector]]
 id = "RL-refuse-passage-version"
 source = "constructed"
 entries = ["RoomLoadRefuses"]
 before = { kind = "Passage", doorway = "IntoVast" }
-after = { refused = "ScreensNotHeld", done = [], let_go = [], cells = "Old", view = { affine = true, split = "Split" } }
+after = { refused = "ScreensNotHeld", done = [], let_go = [], cells = "Old", view = { affine = "On", split = "Split" } }
 
 [[vector]]
 id = "RL-refuse-start-doorway"
@@ -398,14 +454,14 @@ id = "RL-start-named"
 source = "constructed"
 entries = ["RoomLoadChoosesVersion", "StartLoad"]
 before = { kind = "Start", start = "LandingSite", preface = "Ready" }
-after = { refused = "None", version = "Calm", cells = "CalmCells", view = { affine = false, split = "Unsplit" } }
+after = { refused = "None", version = "Calm", cells = "CalmCells", view = { affine = "Off", split = "Unsplit" } }
 
 [[vector]]
 id = "RL-flashback-fight"
 source = "constructed"
 entries = ["FlashbackLoad"]
 before = { kind = "Flashback", flashback = "Fight" }
-after = { cells = "Fight", let_go = [], view = { affine = true, split = "Split" }, screens = "Old", placements = [], heading = "Old", actors = { old = "Kept", placed = [] } }
+after = { cells = "Fight", let_go = [], view = { affine = "On", split = "Split" }, screens = "Old", placements = [], heading = "Old", actors = { old = "Kept", placed = [] } }
 
 [[vector]]
 id = "RL-flashback-discovery"
@@ -468,7 +524,7 @@ id = "RL-start-station"
 source = "constructed"
 entries = ["StartLoad", "RoomLoadChoosesVersion", "RoomLoadSetsUp"]
 before = { kind = "Start", start = "StationStart", preface = "Ready" }
-after = { refused = "None", version = "Calm", cells = "CalmCells", view = { affine = true, split = "HudAbove" } }
+after = { refused = "None", version = "Calm", cells = "CalmCells", view = { affine = "On", split = "HudAbove" } }
 
 [[vector]]
 id = "RL-family-unsupported"
@@ -547,49 +603,49 @@ after = { placement_requests = [{ change = "Silence", delay = 8, admission = "Dr
 id = "RL-haze-blue"
 source = "recorded"
 entries = ["RoomLoadSetsUp"]
-before = { kind = "Start", room = "Hazy", entrance = { place = 0 }, preface = "Ready", haze_setup = { places_haze = true } }
+before = { kind = "Start", room = "Hazy", entrance = { place = 0 }, preface = "Ready", haze_setup = { places_haze = "Ceres" } }
 after = { haze = "blue", sealed = [], door_placement = "None" }
 
 [[vector]]
 id = "RL-haze-red"
 source = "recorded"
 entries = ["RoomLoadSetsUp"]
-before = { kind = "Passage", doorway = "IntoHazy", defeated = ["CeresRidley"], haze_setup = { places_haze = true, seal_top = [4, 3] } }
+before = { kind = "Passage", doorway = "IntoHazy", defeated = ["CeresRidley"], haze_setup = { places_haze = "Ceres", seal_top = [4, 3] } }
 after = { haze = "red", sealed = [[4, 3], [4, 4], [4, 5], [4, 6]], door_placement = "Pending" }
 
 [[vector]]
 id = "RL-haze-unsealed"
 source = "constructed"
 entries = ["RoomLoadSetsUp"]
-before = { kind = "Passage", doorway = "IntoHazy", defeated = ["CeresRidley"], haze_setup = { places_haze = true } }
+before = { kind = "Passage", doorway = "IntoHazy", defeated = ["CeresRidley"], haze_setup = { places_haze = "Ceres" } }
 after = { haze = "red", sealed = [], door_placement = "None" }
 
 [[vector]]
 id = "RL-haze-sealed"
 source = "constructed"
 entries = ["RoomLoadSetsUp"]
-before = { kind = "Start", room = "Hazy", entrance = { place = 0 }, preface = "Ready", haze_setup = { places_haze = true, seal_top = [4, 3] } }
+before = { kind = "Start", room = "Hazy", entrance = { place = 0 }, preface = "Ready", haze_setup = { places_haze = "Ceres", seal_top = [4, 3] } }
 after = { haze = "blue", sealed = [[4, 3], [4, 4], [4, 5], [4, 6]], door_placement = "Pending" }
 
 [[vector]]
 id = "RL-haze-none"
 source = "constructed"
 entries = ["RoomLoadSetsUp"]
-before = { kind = "Passage", doorway = "IntoHazy", haze_setup = { places_haze = false } }
+before = { kind = "Passage", doorway = "IntoHazy", haze_setup = { places_haze = "None" } }
 after = { haze = "none", sealed = [], door_placement = "None" }
 
 [[vector]]
 id = "RL-haze-none-defeated"
 source = "constructed"
 entries = ["RoomLoadSetsUp"]
-before = { kind = "Start", room = "Hazy", entrance = { place = 0 }, preface = "Ready", defeated = ["CeresRidley"], haze_setup = { places_haze = false } }
+before = { kind = "Start", room = "Hazy", entrance = { place = 0 }, preface = "Ready", defeated = ["CeresRidley"], haze_setup = { places_haze = "None" } }
 after = { haze = "none", sealed = [], door_placement = "None" }
 
 [[vector]]
 id = "RL-haze-seal-only"
 source = "constructed"
 entries = ["RoomLoadSetsUp"]
-before = { kind = "Passage", doorway = "IntoHazy", defeated = ["CeresRidley"], haze_setup = { places_haze = false, seal_top = [4, 3] } }
+before = { kind = "Passage", doorway = "IntoHazy", defeated = ["CeresRidley"], haze_setup = { places_haze = "None", seal_top = [4, 3] } }
 after = { haze = "none", sealed = [[4, 3], [4, 4], [4, 5], [4, 6]], door_placement = "Pending" }
 
 
@@ -622,3 +678,274 @@ target_tile = [14000, 14001, 14002, 14003, 14004, 14005, 14006, 14007, 14008, 14
 target_sprite = [13100, 16001, 16002, 16003, 15003, 15004, 15005, 15006, 15007, 15008, 15009, 15010, 15011, 15012, 15013, 15014]
 current_tile = [11000, 11001, 11002, 11003, 11004, 11005, 11006, 11007, 11008, 11009, 11010, 11011, 11012, 11013, 11014, 11015]
 current_sprite = [12000, 12001, 12002, 12003, 12004, 12005, 12006, 12007, 12008, 12009, 12010, 12011, 12012, 12013, 12014, 12015]
+
+# Constructed continuations for world-room-loader's RoomLoadLaysOutCells and
+# FlashbackLoad, world-blocks' RoomStart and ScrollCells, and world-camera's
+# BelowTheRoom. They use invented rooms. The ordinary vectors for each domain
+# keep their existing single-domain inputs and checks.
+#
+# Each vector starts with no preceding play room unless start.preceding gives
+# the saved room. Play-room screens are in rows, top to bottom, with C Closed,
+# O Open and S Short. A load with below supplies a full table of 50 kinds,
+# including the room's own rows. Without below it supplies a preset.
+# Load entry is Start, Passage, or ScopedStart from carried room state.
+# Flashback cuts exercise the independent room loads and check which collision
+# scene opened and whether play-room history survived. Mode::FlightToCeres
+# and save and restore cuts sample the caller's carried state. The flight's
+# own turns use its scene vectors. A save or restore names a complete continuation.
+# A camera placement sets its left corner and the last centre it saw, in whole
+# pixels. Each follow receives her centre, then advances the carried camera.
+# These views use invented aim heights 104 and 150 px. The camera is at x=0
+# in the one-screen-wide destination and her centre is at x=128.
+# A scroll placement gives its cell and one screen to change. A touch names
+# that cell at her centre. The block turn is Runs or Paused. A follow on a
+# paused block cut is a scoped camera sample with the held screen kinds.
+# That sample supplies a moving centre as in the other camera controls.
+# The scroll reaction uses Touched cases No and Yes. Its request place is
+# Free or HeldUntilRun.
+# Expected screen runs include all positions. Expected view and seen are in
+# whole pixels for these turns with zero subpixel parts. A state restored for
+# the next cut includes the saved view or the touched scroll cell and its held place.
+#
+# The history cases cite entries across domains in covers. Camera positions have the same
+# turns as C-below-closed/open, with their room supplied by this sequence.
+
+[[history]]
+id = "RL-first-preset"
+source = "constructed"
+covers = ["RoomLoadLaysOutCells", "FlashbackLoad", "RoomStart", "BelowTheRoom"]
+start = {}
+
+[[history.cut]]
+flashback = "Fight"
+expect = { flashback = "Fight", history = "Absent" }
+
+[[history.cut]]
+flashback = "Discovery"
+expect = { flashback = "Discovery", history = "Absent" }
+
+[[history.cut]]
+mode = "FlightToCeres"
+expect = { history = "Absent" }
+
+[[history.cut]]
+load = { entry = "Start", screens = ["O", "O"] }
+expect = { screens = ["O", "O"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC" }
+
+[[history.cut]]
+camera = { corner = [0, 250], seen = [128, 352] }
+follow = [128, 358]
+expect = { view = [0, 248], seen = [128, 358] }
+
+[[history]]
+id = "RL-first-table"
+source = "constructed"
+covers = ["RoomLoadLaysOutCells", "RoomStart", "BelowTheRoom"]
+start = {}
+
+[[history.cut]]
+load = { entry = "Start", screens = ["O", "O"], below = "OCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC" }
+expect = { screens = ["O", "O"], below = "OCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC" }
+
+[[history.cut]]
+camera = { corner = [0, 250], seen = [128, 352] }
+follow = [128, 358]
+expect = { view = [0, 254], seen = [128, 358] }
+
+[[history]]
+id = "RL-smaller-preset-open"
+source = "constructed"
+covers = ["RoomLoadLaysOutCells", "RoomStart", "BelowTheRoom"]
+start = {}
+
+[[history.cut]]
+load = { entry = "Start", screens = ["OS", "OS"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO" }
+expect = { screens = ["OS", "OS"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO" }
+
+[[history.cut]]
+load = { entry = "Passage", screens = ["O", "O"] }
+expect = { screens = ["O", "O"], below = "OSCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO" }
+
+[[history.cut]]
+camera = { corner = [0, 250], seen = [128, 352] }
+follow = [128, 358]
+expect = { view = [0, 254], seen = [128, 358] }
+
+[[history]]
+id = "RL-smaller-preset-closed"
+source = "constructed"
+covers = ["RoomLoadLaysOutCells", "RoomStart", "BelowTheRoom"]
+start = {}
+
+[[history.cut]]
+load = { entry = "Start", screens = ["OS", "CS"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO" }
+expect = { screens = ["OS", "CS"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO" }
+
+[[history.cut]]
+load = { entry = "Passage", screens = ["O", "O"] }
+expect = { screens = ["O", "O"], below = "CSCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO" }
+
+[[history.cut]]
+camera = { corner = [0, 250], seen = [128, 352] }
+follow = [128, 358]
+expect = { view = [0, 248], seen = [128, 358] }
+
+[[history]]
+id = "RL-table-replaces-history"
+source = "constructed"
+covers = ["RoomLoadLaysOutCells", "RoomStart", "BelowTheRoom"]
+start = { preceding = { screens = ["OS", "OS"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO" } }
+
+[[history.cut]]
+load = { entry = "Passage", screens = ["O", "O"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC" }
+expect = { screens = ["O", "O"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC" }
+
+[[history.cut]]
+camera = { corner = [0, 250], seen = [128, 352] }
+follow = [128, 358]
+expect = { view = [0, 248], seen = [128, 358] }
+
+[[history]]
+id = "RL-flashbacks-keep-history"
+source = "constructed"
+covers = ["FlashbackLoad", "RoomLoadLaysOutCells", "RoomStart", "BelowTheRoom"]
+start = { preceding = { screens = ["OS", "OS"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO" } }
+
+# The two independent flashback loads are exercised with a playable room held
+# in the fixture. The fixture calls the two room owners at their own boundary.
+[[history.cut]]
+flashback = "Fight"
+expect = { flashback = "Fight", screens = ["OS", "OS"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO" }
+
+[[history.cut]]
+flashback = "Discovery"
+expect = { flashback = "Discovery", screens = ["OS", "OS"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO" }
+
+[[history.cut]]
+mode = "FlightToCeres"
+expect = { screens = ["OS", "OS"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO" }
+
+[[history.cut]]
+load = { entry = "ScopedStart", screens = ["O", "O"] }
+expect = { screens = ["O", "O"], below = "OSCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO" }
+
+[[history.cut]]
+camera = { corner = [0, 250], seen = [128, 352] }
+follow = [128, 358]
+expect = { view = [0, 254], seen = [128, 358] }
+
+[[history]]
+id = "RL-scroll-cell-runs"
+source = "constructed"
+covers = ["RoomLoadLaysOutCells", "RoomStart", "ScrollCells", "TheScriptsRun", "BelowTheRoom"]
+start = {}
+
+[[history.cut]]
+load = { entry = "Start", screens = ["O", "O"] }
+placement = { cell = [8, 22], screen = [0, 2], becomes = "O" }
+expect = { screens = ["O", "O"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC", touched = "No", held_place = "Free" }
+
+[[history.cut]]
+camera = { corner = [0, 250], seen = [128, 352] }
+touch = [8, 22]
+blocks = "Runs"
+follow = [128, 358]
+expect = { below = "OCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC", touched = "No", held_place = "Free", view = [0, 254], seen = [128, 358] }
+
+[[history]]
+id = "RL-scroll-cell-held"
+source = "constructed"
+covers = ["RoomLoadLaysOutCells", "RoomStart", "ScrollCells", "TheScriptsRun", "BelowTheRoom"]
+start = {}
+
+[[history.cut]]
+load = { entry = "Start", screens = ["O", "O"] }
+placement = { cell = [8, 22], screen = [0, 2], becomes = "O" }
+expect = { screens = ["O", "O"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC", touched = "No", held_place = "Free" }
+
+[[history.cut]]
+camera = { corner = [0, 250], seen = [128, 352] }
+touch = [8, 22]
+blocks = "Paused"
+save = "HeldTouch"
+expect = { below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC", touched = "Yes", held_place = "HeldUntilRun", view = [0, 250], seen = [128, 352] }
+
+[[history.cut]]
+blocks = "Paused"
+follow = [128, 358]
+expect = { below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC", touched = "Yes", held_place = "HeldUntilRun", view = [0, 248], seen = [128, 358] }
+
+[[history.cut]]
+restore = "HeldTouch"
+expect = { below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC", touched = "Yes", held_place = "HeldUntilRun", view = [0, 250], seen = [128, 352] }
+
+[[history.cut]]
+blocks = "Runs"
+follow = [128, 358]
+expect = { below = "OCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC", touched = "No", held_place = "Free", view = [0, 254], seen = [128, 358] }
+
+[[history]]
+id = "RL-scroll-kept-by-smaller-preset"
+source = "constructed"
+covers = ["RoomLoadLaysOutCells", "RoomStart", "ScrollCells", "TheScriptsRun", "BelowTheRoom"]
+start = {}
+
+# The third screen is the bottom left of the preceding room. At the
+# destination the same position is immediately below its own screens.
+[[history.cut]]
+load = { entry = "Start", screens = ["OS", "CS"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO" }
+placement = { cell = [8, 22], screen = [0, 1], becomes = "O" }
+expect = { screens = ["OS", "CS"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO", touched = "No", held_place = "Free" }
+
+[[history.cut]]
+touch = [8, 22]
+blocks = "Runs"
+expect = { screens = ["OS", "OS"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO", touched = "No", held_place = "Free" }
+
+[[history.cut]]
+load = { entry = "Passage", screens = ["O", "O"] }
+expect = { screens = ["O", "O"], below = "OSCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO" }
+
+[[history.cut]]
+camera = { corner = [0, 250], seen = [128, 352] }
+follow = [128, 358]
+expect = { view = [0, 254], seen = [128, 358] }
+
+[[history]]
+id = "RL-retained-room-resume"
+source = "constructed"
+covers = ["RoomLoadLaysOutCells", "RoomStart", "BelowTheRoom"]
+start = { preceding = { screens = ["OS", "OS"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO" } }
+
+[[history.cut]]
+save = "BeforeStart"
+expect = { screens = ["OS", "OS"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO" }
+
+[[history.cut]]
+load = { entry = "ScopedStart", screens = ["O", "O"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC" }
+expect = { screens = ["O", "O"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC" }
+
+[[history.cut]]
+restore = "BeforeStart"
+expect = { screens = ["OS", "OS"], below = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO" }
+
+[[history.cut]]
+load = { entry = "ScopedStart", screens = ["O", "O"] }
+expect = { screens = ["O", "O"], below = "OSCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO" }
+
+[[history.cut]]
+camera = { corner = [0, 250], seen = [128, 352] }
+save = "BeforeFollowing"
+expect = { view = [0, 250], seen = [128, 352] }
+
+[[history.cut]]
+follow = [128, 358]
+expect = { view = [0, 254], seen = [128, 358] }
+
+[[history.cut]]
+restore = "BeforeFollowing"
+expect = { below = "OSCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO", view = [0, 250], seen = [128, 352] }
+
+[[history.cut]]
+follow = [128, 358]
+expect = { view = [0, 254], seen = [128, 358] }

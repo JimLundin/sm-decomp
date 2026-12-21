@@ -4,11 +4,12 @@ use game::state::video::{Oam, OamEntry, Video};
 use oracle_record::FrameRecord;
 
 use crate::replay::index::PlayedWindow;
+use crate::replay::sprites::{SpritePicture, oam_bytes};
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 
 const DOOR_CURSOR: &str = "ridley.ordinary.door-cursor";
-pub(crate) const PREPARED: &str = "ridley.ordinary.prepared-oam";
-const PHYSICAL: &str = "ridley.ordinary.physical-oam";
+pub(crate) const PREPARED: &str = "ridley.ordinary.prepared-draws";
+const PUBLISHED: &str = "ridley.ordinary.published-draws";
 const SHADOW: Range<usize> = 0x0370..0x0590;
 const LOW_BYTES: usize = 512;
 
@@ -19,12 +20,24 @@ fn image(field: &str, bytes: Vec<u8>) -> Observation {
     }
 }
 
-fn packed(oam: &Oam) -> Vec<u8> {
-    oam.low
-        .iter()
-        .flat_map(|entry| [entry.x, entry.y, entry.tile, entry.attributes])
-        .chain(oam.high)
-        .collect()
+fn picture(field: &str, raw: &[u8], objects: u8) -> Result<Observation, Outcome> {
+    Ok(image(field, SpritePicture::read(raw, objects)?.draws()))
+}
+
+fn produced(video: &Video, cursor: Option<usize>) -> Result<[Observation; 3], Outcome> {
+    Ok([
+        Observation::encoded(DOOR_CURSOR, &cursor)?,
+        picture(
+            PREPARED,
+            &oam_bytes(&video.batch.oam),
+            video.batch.registers.objects.0,
+        )?,
+        picture(
+            PUBLISHED,
+            &oam_bytes(&video.memory.oam),
+            video.committed.objects.0,
+        )?,
+    ])
 }
 
 pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome> {
@@ -59,22 +72,14 @@ pub(crate) fn observations(
         .wram
         .get(SHADOW)
         .ok_or_else(|| data_failure(Some(record.index), PREPARED))?;
-    let cursor = |start: i64| Observation::quantity(DOOR_CURSOR, start);
-    let observed_cursor = door
-        .filter(|span| span.len() == 8)
-        .and_then(|span| i64::try_from(span.start).ok())
-        .unwrap_or(-1);
+    let observed_cursor = door.filter(|span| span.len() == 8).map(|span| span.start);
     Ok((
         [
-            cursor(i64::from(expected_cursor)),
-            image(PREPARED, prepared.to_vec()),
-            image(PHYSICAL, record.oam.to_vec()),
+            Observation::encoded(DOOR_CURSOR, &Some(usize::from(expected_cursor)))?,
+            picture(PREPARED, prepared, record.ppu.obsel)?,
+            picture(PUBLISHED, &record.oam, record.ppu.obsel)?,
         ],
-        [
-            cursor(observed_cursor),
-            image(PREPARED, packed(&video.batch.oam)),
-            image(PHYSICAL, packed(&video.memory.oam)),
-        ],
+        produced(video, observed_cursor)?,
     ))
 }
 
@@ -100,13 +105,7 @@ pub(crate) fn run(
             turn.fields(run)
         };
         let video = &run.view()?.video.video;
-        let held = append.map(|_| {
-            [
-                Observation::quantity(DOOR_CURSOR, -1),
-                image(PREPARED, packed(&video.batch.oam)),
-                image(PHYSICAL, packed(&video.memory.oam)),
-            ]
-        });
+        let held = append.map(|_| produced(video, None)).transpose()?;
         let checkpoint = if append.is_some() {
             Some(restored(run, cut)?)
         } else {
@@ -167,7 +166,7 @@ fn record_picture(
     use crate::replay::readers::{ExpectedCut, FieldRole};
     let observed = ExpectedCut::select(fields, |field| match field {
         DOOR_CURSOR => Some(FieldRole::Semantic),
-        PREPARED | PHYSICAL => Some(FieldRole::Output),
+        PREPARED | PUBLISHED => Some(FieldRole::Output),
         _ => None,
     });
     if observed.semantic_count != 1 || observed.output_count != 2 {
@@ -205,4 +204,25 @@ fn ordinary_fight_image_reaches_both_native_door_cursors() {
         result.observation_sha256,
     )
     .unwrap();
+}
+
+#[test]
+fn hidden_entries_and_spare_slots_do_not_change_the_fight_picture() {
+    let mut oam = Oam::default();
+    for sprite in &mut oam.low {
+        sprite.y = game::exact::oam::HIDDEN_Y;
+    }
+    oam.low[0].y = 12;
+    oam.low[0].tile = 6;
+    oam.low[2].y = 12;
+    let shown = |oam: &Oam| picture(PUBLISHED, &oam_bytes(oam), 0).unwrap();
+    let expected = shown(&oam);
+    oam.low[1].attributes ^= 0x40;
+    oam.low.swap(0, 1);
+    assert_eq!(shown(&oam), expected);
+    oam.low.swap(1, 2);
+    assert_ne!(shown(&oam), expected);
+    oam.low.swap(1, 2);
+    oam.low[1].x = 3;
+    assert_ne!(shown(&oam), expected);
 }

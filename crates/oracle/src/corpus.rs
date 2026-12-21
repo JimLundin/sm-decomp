@@ -1,5 +1,5 @@
 use crate::lock::{Row, Sha256, Start as LockStart};
-use crate::lsnes::{Lsnes, NativeSeed};
+use crate::lsnes::{Capture, Lsnes, NativeSeed};
 use crate::record::{Cut, FrameRecord, NmiKind, Pad};
 use crate::{OracleError, Start, Streams};
 use std::path::Path;
@@ -99,7 +99,7 @@ pub struct Observe<'a> {
     pub streams: Option<Streams>,
     pub watch: &'a [u32],
     pub peek: Option<u32>,
-    pub lean: bool,
+    pub capture: Capture,
 }
 
 pub fn run_row_with(
@@ -119,7 +119,7 @@ pub fn run_row_with(
     if let Some(seed) = &sources.seed {
         seed.apply(&mut oracle)?;
     }
-    oracle.memories = !observing.lean;
+    oracle.capture = observing.capture;
     if let Some(streams) = observing.streams {
         oracle.record_streams(streams)?;
     }

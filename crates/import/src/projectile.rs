@@ -112,58 +112,21 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
 }
 
 pub fn validate(content: &Content) -> Result<(), Refused> {
-    let power = &content.power;
-    for heading in FLIGHT_HEADINGS {
-        validate_clip(
-            power,
-            &power.flight[heading],
-            &format!("power beam flight {heading:?}"),
-        )?;
-    }
-    validate_clip(power, &power.impact, "power beam impact")?;
-    if power.impact.end != ClipEnding::Remove {
-        return Err(Refused::new("power beam impact", Why::Layout));
-    }
-    for (index, muzzle) in content.muzzles.iter().enumerate() {
-        if content
-            .muzzles
-            .iter()
-            .take(index)
-            .any(|previous| previous.pose == muzzle.pose)
-        {
-            return Err(Refused::new("power beam muzzle", Why::Layout));
+    use data::assets::projectile::Invalid;
+    content.validate().map_err(|error| {
+        let (id, why) = match error {
+            Invalid::ClipLayout(id) => (id, Why::Layout),
+            Invalid::ClipLink(id) => (id, Why::Unknown),
+            Invalid::RepeatedMuzzle(_) => return Refused::new("power beam muzzle", Why::Layout),
+            Invalid::UnknownMuzzle(_) | Invalid::MissingMuzzle(_) => {
+                return Refused::new("power beam muzzle", Why::Unknown);
+            }
+        };
+        match id {
+            ClipId::Flight(heading) => Refused::new(&format!("power beam flight {heading:?}"), why),
+            ClipId::Impact => Refused::new("power beam impact", why),
         }
-        if !map::MAP.iter().any(|entry| entry.key == muzzle.pose) {
-            return Err(Refused::new("power beam muzzle", Why::Unknown));
-        }
-    }
-    if map::MAP
-        .iter()
-        .any(|entry| content.muzzle(entry.key).is_none())
-    {
-        return Err(Refused::new("power beam muzzle", Why::Unknown));
-    }
-    Ok(())
-}
-
-fn validate_clip(power: &PowerBeam, clip: &Clip, record: &str) -> Result<(), Refused> {
-    if clip.frames.is_empty() {
-        return Err(Refused::new(record, Why::Layout));
-    }
-    if !clip.end.fits(clip.frames.len()) {
-        return Err(Refused::new(record, Why::Unknown));
-    }
-    for frame in &clip.frames {
-        if power.sheet.sprite(frame.picture).is_none()
-            || power
-                .trails
-                .get(usize::from(frame.trail_appearance.0))
-                .is_none()
-        {
-            return Err(Refused::new(record, Why::Unknown));
-        }
-    }
-    Ok(())
+    })
 }
 
 fn headings<T>(

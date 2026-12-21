@@ -1,10 +1,11 @@
-use crate::replay::compare::Observation;
+pub(super) mod visible;
+
 use crate::replay::data_failure;
 use crate::replay::result::Outcome;
 use render::Palettes;
-use rooms::doors::ColourGroup;
 
-use super::platform::RoomLoadLeft;
+use game::state::video::CgramWord;
+use oracle_record::FrameRecord;
 
 const SCREEN_COLOURS: usize = 0xc000;
 const GOAL_COLOURS: usize = 0xc200;
@@ -12,18 +13,12 @@ const GOAL_COLOURS: usize = 0xc200;
 pub(crate) fn palette(wram: &[u8]) -> Result<Palettes, Outcome> {
     Ok(Palettes {
         current: render::Palette(colours(wram, SCREEN_COLOURS)?),
-        target: render::Palette(colours(wram, GOAL_COLOURS)?),
+        target: goal(wram)?,
     })
 }
 
-pub(crate) fn groups() -> [ColourGroup; render::PALETTE_SLOTS] {
-    std::array::from_fn(|index| match index {
-        9 | 10 | 13 | 14 | 17..=19 | 29 => ColourGroup::Lit,
-        20..=23 | 28 => ColourGroup::Icon,
-        209 | 210 | 212 | 221 => ColourGroup::Timer,
-        196 => ColourGroup::Visor,
-        _ => ColourGroup::Other,
-    })
+pub(super) fn goal(wram: &[u8]) -> Result<render::Palette, Outcome> {
+    Ok(render::Palette(colours(wram, GOAL_COLOURS)?))
 }
 
 fn colours(wram: &[u8], at: usize) -> Result<[render::Colour; render::PALETTE_SLOTS], Outcome> {
@@ -45,46 +40,30 @@ pub(crate) const fn shown(slot: usize) -> bool {
     !matches!(slot.checked_sub(SPRITE_COLOURS), Some(sprite) if sprite % render::ROW_COLOURS == 0)
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Cut {
-    Finished,
-    Partial,
-}
-
-pub(crate) fn observations(
-    palette: &Palettes,
-    load: Option<RoomLoadLeft>,
-    cut: Cut,
-) -> [Observation; 2] {
-    use data::assets::actors::SpriteRow;
-    let beam = usize::from(SpriteRow::BEAM.get());
-    let laid_first = [SpriteRow::BEAM, SpriteRow::FLASH, SpriteRow::COMMON];
-    let contents_under_way = load == Some(RoomLoadLeft::Contents) && cut == Cut::Partial;
-    let seen = |slot: usize, target: bool| {
-        let Some(sprite) = slot.checked_sub(SPRITE_COLOURS) else {
-            return !(target && load == Some(RoomLoadLeft::Tiles));
-        };
-        let set = sprite / render::ROW_COLOURS;
-        let laid = contents_under_way && laid_first.iter().any(|row| usize::from(row.get()) == set);
-        let part_way = load.is_some() && (target || set == beam) && !laid;
-        shown(slot) && !part_way
-    };
-    let bytes = |colours: &[render::Colour], target: bool| {
-        colours
-            .iter()
-            .enumerate()
-            .filter(|&(slot, _)| seen(slot, target))
-            .flat_map(|(_, colour)| colour.bits().to_le_bytes())
-            .collect()
-    };
-    [
-        Observation {
-            field: "doors.colours.screen".into(),
-            bytes: bytes(&palette.current.0, false),
-        },
-        Observation {
-            field: "doors.colours.goal".into(),
-            bytes: bytes(&palette.target.0, true),
-        },
-    ]
+pub(super) fn compare_publication(
+    current: &FrameRecord,
+    published: &[CgramWord; render::PALETTE_SLOTS],
+    cut: u64,
+) -> Result<(), Outcome> {
+    let native = current.cgram.iter().copied();
+    let actual = published.iter().map(|rgb| rgb.0);
+    if current.cgram.len() != published.len() {
+        return Err(data_failure(Some(cut), "displayed room colours"));
+    }
+    if native
+        .clone()
+        .zip(actual.clone())
+        .enumerate()
+        .all(|(slot, (a, b))| !shown(slot) || a & 0x7fff == b & 0x7fff)
+    {
+        return Ok(());
+    }
+    let seen = visible::shown(current)?;
+    if !visible::rgb(&seen, native).eq(visible::rgb(&seen, actual)) {
+        return Err(Outcome::Difference {
+            cut,
+            field: "doors.colours.published".into(),
+        });
+    }
+    Ok(())
 }

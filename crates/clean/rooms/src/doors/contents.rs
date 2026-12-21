@@ -10,7 +10,7 @@ pub enum ContentsProgress {
     Population,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
 pub enum ContentsOpportunity {
     RoomSet,
     Population,

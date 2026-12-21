@@ -1,25 +1,26 @@
-use super::{data_failure, word};
+use super::{colours::Reached, data_failure, word};
 use crate::replay::{compare::Observation, readers::ExpectedCut, result::Outcome};
+use actors::clock::Participation;
 use core::num::Wrapping;
 use game::production::sprite_budget::Refusal;
 use game::{
     exact::oam::HIDDEN_Y,
     intent::SpriteDraw,
-    production::played::flashback::{Effects, FightCue, ShotId},
+    production::played::flashback::{Effects, FightCue, RingKnockback, ShotId},
     state::video::NmiBatch,
 };
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
 use render::budget::Placing;
-use render::{Colour, RowColours};
 use scenes::flashback::{
-    Brain, BrainPhase, BurstPlace, DrawRank, EncounterState, FlashBeats, FlashContents, FlashRow,
-    FlashbackBurst, ImagePalette, PairSchedule, PendingStart, PriorHits, Ring, RingPair, RingPath,
+    Brain, BrainPhase, BurstPlace, DrawRank, EncounterState, FlashBeats, FlashContents,
+    FlashbackBurst, PairSchedule, PendingStart, PriorHits, Ring, RingPair, RingPath,
     RoomBackgroundY, ShakeBeats,
 };
+use scenes::intro::{FightReply, state::FightHide};
 use std::collections::BTreeSet;
 use types::program::{At, Cursor, Frames, StepIndex};
-use types::{Pair, Parts, Side, fixed};
+use types::{Pair, Side, fixed};
 
 const BACKGROUND_Y: usize = 0x1997;
 const BOSS_FLASH: usize = 0x1add;
@@ -29,11 +30,8 @@ const PICTURE: usize = 0x1a5d;
 const STAGE: usize = 0x1f51;
 const DRAW_SAMUS: usize = 0x1a57;
 const PAGE_TWO_PENDING: u16 = 0xb35f;
-const FLASH_MIRROR: usize = 0xc1e0;
-const FLASH_CGRAM: usize = 240;
 const OAM_LOW_BYTES: usize = 512;
 
-const RING_PAIRS: [RingPair; 2] = [RingPair::First, RingPair::Second];
 const RING_PATHS: [RingPath; 4] = [
     RingPath::FirstToward,
     RingPath::FirstAcross,
@@ -56,6 +54,7 @@ const RING_IMAGES: [u16; 7] = [0x8c8d, 0x8ca3, 0x8cb9, 0x8ca3, 0x8c8d, 0x8ca3, 0
 const SMALL_IMAGES: [u16; 8] = [0, 0x97f7, 0x97fe, 0x9805, 0x981b, 0x9831, 0x9847, 0];
 const LARGE_IMAGES: [u16; 8] = [0, 0x985d, 0x9864, 0x987a, 0x9890, 0x98a6, 0x98bc, 0];
 
+#[derive(Clone)]
 pub(crate) struct Expectations {
     encounter_tiles: BTreeSet<u16>,
 }
@@ -83,12 +82,12 @@ impl Expectations {
         Ok(Self { encounter_tiles })
     }
 
-    pub(crate) fn read_record(
+    pub(super) fn read_record(
         &self,
         previous: &FrameRecord,
         current: &FrameRecord,
         cut: u64,
-    ) -> Result<ExpectedCut, Outcome> {
+    ) -> Result<(ExpectedCut, Option<Reached>), Outcome> {
         let bad = || data_failure(Some(cut), "flashback encounter record");
         let start = pending_start(current);
         let observed = decode(current, start).ok_or_else(bad)?;
@@ -101,16 +100,25 @@ impl Expectations {
             } else {
                 finished
             };
-        let semantics = state(&observed);
+        let semantics = state(&observed)?;
         let mut fields = semantics.clone();
         let events = if acted {
             Some(observed_effects(previous, current).ok_or_else(bad)?)
         } else {
             None
         };
-        fields.extend(effects(events));
+        fields.extend(effect_fields(events)?);
 
-        fields.extend(palette(checked_palette(current, events, cut)?));
+        let reached = if matches!(events, Some(effects) if effects.flash != Flash::None)
+            && finished
+            && objects_exposed(current)
+        {
+            let reached = Reached::read(current)?;
+            fields.push(reached.recorded(current, super::colours::FIELD)?);
+            Some(reached)
+        } else {
+            None
+        };
         let (drawing, y) = if finished {
             (
                 Some(self.oam(&current.oam).ok_or_else(bad)?),
@@ -119,18 +127,21 @@ impl Expectations {
         } else {
             (None, None)
         };
-        fields.push(oam(drawing));
-        fields.push(background(y));
-        Ok(ExpectedCut {
-            semantic_count: semantics.len(),
-            output_count: fields.len().saturating_sub(semantics.len()),
-            fields,
-            semantics,
-            replies: 0,
-        })
+        fields.push(oam(drawing.as_deref())?);
+        fields.push(background(y)?);
+        Ok((
+            ExpectedCut {
+                semantic_count: semantics.len(),
+                output_count: fields.len().saturating_sub(semantics.len()),
+                fields,
+                semantics,
+                replies: 0,
+            },
+            reached,
+        ))
     }
 
-    fn oam(&self, oam: &[u8]) -> Option<Vec<u8>> {
+    pub(crate) fn oam(&self, oam: &[u8]) -> Option<Vec<u8>> {
         let (low, high) = oam.split_at_checked(OAM_LOW_BYTES)?;
         let bytes = oam_pieces(low.as_chunks::<4>().0.iter().copied(), high, |attrs| {
             self.encounter_tiles.contains(&attrs)
@@ -162,28 +173,18 @@ fn extend_picture(
     Ok(())
 }
 
-fn checked_palette(
-    current: &FrameRecord,
-    events: Option<Effects>,
-    cut: u64,
-) -> Result<Option<[u16; 16]>, Outcome> {
-    let Some(flash) = events.and_then(|events| events.palette) else {
-        return Ok(None);
+const fn objects_exposed(current: &FrameRecord) -> bool {
+    const OBJECTS: u8 = 1 << 4;
+    const BLEND_SUBSCREEN: u8 = 1 << 1;
+    let [main, sub, ..] = current.ppu.screens;
+    let subscreen = if current.ppu.cgwsel & BLEND_SUBSCREEN != 0 {
+        sub
+    } else {
+        0
     };
-    let bad = || data_failure(Some(cut), "flashback encounter record");
-    let mirror = std::array::from_fn(|index| {
-        word(
-            current,
-            FLASH_MIRROR.saturating_add(index.saturating_mul(2)),
-        )
-    });
-    let cgram = current.cgram.get(FLASH_CGRAM..).ok_or_else(bad)?;
-    if mirror != cgram
-        || (matches!(flash.colours, FlashContents::Fill(_)) && mirror != [0x7fff; 16])
-    {
-        return Err(bad());
-    }
-    Ok(Some(mirror))
+    current.ppu.inidisp & 0x80 == 0
+        && current.ppu.inidisp & 0x0f != 0
+        && (main | subscreen) & OBJECTS != 0
 }
 
 pub(crate) fn pending_start(record: &FrameRecord) -> PendingStart {
@@ -345,7 +346,22 @@ const fn shown(step: usize, hold: Frames) -> Cursor {
     }
 }
 
-fn observed_effects(previous: &FrameRecord, current: &FrameRecord) -> Option<Effects> {
+#[derive(Clone, Copy)]
+struct EffectFields {
+    missile_impact: Option<ShotId>,
+    ring_knockback: Option<RingKnockback>,
+    flash: Flash,
+    intro: Option<FightCue>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize)]
+enum Flash {
+    None,
+    White,
+    Normal,
+}
+
+fn observed_effects(previous: &FrameRecord, current: &FrameRecord) -> Option<EffectFields> {
     let p = |address| word(previous, address);
     let c = |address| word(current, address);
     let impact = |kind: u16| kind & 0x0fff == 0x0800;
@@ -370,221 +386,109 @@ fn observed_effects(previous: &FrameRecord, current: &FrameRecord) -> Option<Eff
     } else {
         None
     };
-    let flash = if c(SCRIPT) != 0 && (1..8).contains(&c(BOSS_FLASH)) {
-        Some(c(BOSS_FLASH) & 1 == 1)
-    } else if p(SCRIPT) != 0 && p(BOSS_FLASH) == 1 && c(SCRIPT) != 0 {
-        Some(false)
+    let remaining = c(BOSS_FLASH);
+    let flash = if c(SCRIPT) == 0 {
+        Flash::None
+    } else if (1..8).contains(&remaining) && remaining & 1 == 1 {
+        Flash::White
+    } else if (1..8).contains(&remaining) || (p(SCRIPT) != 0 && p(BOSS_FLASH) == 1) {
+        Flash::Normal
     } else {
-        None
-    };
-    let palette = match flash {
-        None => None,
-        Some(true) => Some(FlashRow {
-            sprite: ImagePalette(7),
-            colours: FlashContents::Fill(Colour::new(0x7fff)?),
-        }),
-        Some(false) => Some(FlashRow {
-            sprite: ImagePalette(7),
-            colours: FlashContents::Normal(RowColours(normal_palette(c)?)),
-        }),
+        Flash::None
     };
 
-    let cue = c(STAGE) == PAGE_TWO_PENDING && p(STAGE) != PAGE_TWO_PENDING;
-    let hide = p(SCRIPT) != 0 && p(DRAW_SAMUS) != 0 && c(DRAW_SAMUS) == 0;
-    let intro = match (cue, hide) {
+    let intro = match (
+        c(STAGE) == PAGE_TWO_PENDING && p(STAGE) != PAGE_TWO_PENDING,
+        p(SCRIPT) != 0 && p(DRAW_SAMUS) != 0 && c(DRAW_SAMUS) == 0,
+    ) {
         (true, false) => Some(FightCue::CuePageTwo),
         (false, true) => Some(FightCue::HideSamus),
         (false, false) => None,
         (true, true) => return None,
     };
-    Some(Effects {
+    Some(EffectFields {
         missile_impact,
         ring_knockback,
-        palette,
+        flash,
         intro,
     })
 }
 
-fn normal_palette(word: impl Fn(usize) -> u16) -> Option<[Colour; 16]> {
-    let mut row = [Colour::BLACK; 16];
-    for (index, colour) in row.iter_mut().enumerate() {
-        *colour = Colour::new(word(FLASH_MIRROR.saturating_add(index.saturating_mul(2))))?;
-    }
-    Some(row)
-}
-
-fn field(name: &str, bytes: Vec<u8>) -> Observation {
-    Observation {
-        field: name.to_owned(),
-        bytes,
-    }
-}
-
-fn ordinal<T: PartialEq>(values: &[T], element: &T) -> u16 {
-    values
-        .iter()
-        .position(|value| value == element)
-        .and_then(|index| u16::try_from(index).ok())
-        .unwrap_or(u16::MAX)
-}
-
-fn step(cursor: Cursor) -> u16 {
-    match cursor.at {
-        At::On(step) => u16::try_from(step.0).unwrap_or(u16::MAX),
-        At::Before(_) => u16::MAX,
-    }
-}
-
-fn words(values: impl IntoIterator<Item = u16>) -> Vec<u8> {
-    values.into_iter().flat_map(u16::to_le_bytes).collect()
-}
-
-pub(crate) fn state(state: &EncounterState) -> Vec<Observation> {
+pub(crate) fn state(state: &EncounterState) -> Result<Vec<Observation>, Outcome> {
     let brain = state
         .brain
-        .map(|brain| {
-            let (phase, count) = match brain.phase {
-                BrainPhase::Endures { hits } => (0, u16::from(hits.0)),
-                BrainPhase::Shaking { elapsed } => (1, elapsed.0),
-                BrainPhase::Returning => (2, 0),
-            };
-            words([
-                phase,
-                count,
-                u16::from(brain.flash.get()),
-                step(brain.breath),
-                brain.breath.hold.get(),
-            ])
-        })
-        .unwrap_or_default();
-    let pair = state
-        .next_pair
-        .map(|pair| words([ordinal(&RING_PAIRS, &pair.pair), pair.hold.get()]))
-        .unwrap_or_default();
-    let rings = words(
-        state
-            .rings
-            .values()
-            .flat_map(|ring| ring_words(ring.as_ref())),
-    );
-    let bursts = words(
-        state
-            .bursts
-            .values()
-            .flat_map(|burst| burst_words(burst.as_ref())),
-    );
-    Vec::from([
-        Observation::quantity(
-            "flashback.pending-start",
-            i64::from(state.start == PendingStart::Pending),
-        ),
+        .map(|brain| (brain.phase, brain.flash, brain.breath.at, brain.breath.hold));
+    let rings: Vec<_> = state
+        .rings
+        .values()
+        .map(|ring| ring.map(|ring| (ring.position, ring.clip.at, ring.clip.hold, ring.rank)))
+        .collect();
+    let bursts: Vec<_> = state
+        .bursts
+        .values()
+        .map(|burst| burst.map(|burst| (burst.at, burst.clip.at, burst.clip.hold, burst.rank)))
+        .collect();
+    Ok(Vec::from([
+        Observation::encoded("flashback.pending-start", &state.start)?,
         Observation::quantity("flashback.background-y", i64::from(state.background_y.0)),
-        field("flashback.brain", brain),
-        field("flashback.pair-schedule", pair),
-        field("flashback.rings", rings),
-        field("flashback.bursts", bursts),
-    ])
+        Observation::encoded("flashback.brain", &brain)?,
+        Observation::encoded("flashback.pair-schedule", &state.next_pair)?,
+        Observation::encoded("flashback.rings", &rings)?,
+        Observation::encoded("flashback.bursts", &bursts)?,
+    ]))
 }
 
-fn ring_words(ring: Option<&Ring>) -> [u16; 8] {
-    let Some(ring) = ring else {
-        return [0; 8];
-    };
-    let (x, fx) = ring.position.x.words();
-    let (y, fy) = ring.position.y.words();
-    [
-        1,
-        x,
-        fx,
-        y,
-        fy,
-        step(ring.clip),
-        ring.clip.hold.get(),
-        u16::from(ring.rank.0),
-    ]
-}
-
-fn burst_words(burst: Option<&FlashbackBurst>) -> [u16; 6] {
-    let Some(burst) = burst else {
-        return [0; 6];
-    };
-    [
-        1,
-        burst.at.x.0,
-        burst.at.y.0,
-        match burst.clip.at {
-            At::Before(_) => 0,
-            At::On(_) => step(burst.clip).saturating_add(1),
+pub(crate) fn effects(events: Option<Effects>) -> Result<Vec<Observation>, Outcome> {
+    effect_fields(events.map(|event| EffectFields {
+        missile_impact: event.missile_impact,
+        ring_knockback: event.ring_knockback,
+        flash: match event.palette.map(|palette| palette.colours) {
+            None => Flash::None,
+            Some(FlashContents::Fill(_)) => Flash::White,
+            Some(FlashContents::Normal(_)) => Flash::Normal,
         },
-        burst.clip.hold.get(),
-        u16::from(burst.rank.0),
-    ]
+        intro: event.intro,
+    }))
 }
 
-pub(crate) fn effects(events: Option<Effects>) -> Vec<Observation> {
-    let shot = events
-        .and_then(|event| event.missile_impact)
-        .into_iter()
-        .map(|id| id.0)
-        .collect();
-    let push = events
-        .and_then(|event| event.ring_knockback)
-        .into_iter()
-        .flat_map(|push| {
-            [
-                u8::from(push.direction == Side::Right),
-                push.invincible_beats,
-                push.knockback_beats,
-            ]
-        })
-        .collect();
-    let flash = match events
-        .and_then(|event| event.palette)
-        .map(|flash| flash.colours)
-    {
-        None => 0,
-        Some(FlashContents::Fill(_)) => 1,
-        Some(FlashContents::Normal(_)) => 2,
+fn effect_fields(events: Option<EffectFields>) -> Result<Vec<Observation>, Outcome> {
+    let (shot, push, flash, participation, intro) = match events {
+        Some(EffectFields {
+            missile_impact,
+            ring_knockback,
+            flash,
+            intro,
+        }) => (
+            missile_impact.map(|id| id.0),
+            ring_knockback
+                .map(|push| (push.direction, push.invincible_beats, push.knockback_beats)),
+            flash,
+            Participation::Ran,
+            intro,
+        ),
+        None => (None, None, Flash::None, Participation::Skipped, None),
     };
-    let intro = events.and_then(|event| event.intro);
-    Vec::from([
-        Observation::quantity("flashback.turn", i64::from(events.is_some())),
-        field("flashback.missile-impact", shot),
-        field("flashback.ring-knockback", push),
-        Observation::quantity("flashback.flash", flash),
-        Observation::quantity(
-            "flashback.page-two",
-            i64::from(intro == Some(FightCue::CuePageTwo)),
-        ),
-        Observation::quantity(
-            "flashback.hide",
-            i64::from(intro == Some(FightCue::HideSamus)),
-        ),
-    ])
+    let (reply, hide) = match intro {
+        Some(FightCue::CuePageTwo) => (FightReply::ReadyToReturn, FightHide::NotAsked),
+        Some(FightCue::HideSamus) => (FightReply::Fighting, FightHide::Asked),
+        None => (FightReply::Fighting, FightHide::NotAsked),
+    };
+    Ok(Vec::from([
+        Observation::encoded("flashback.turn", &participation)?,
+        Observation::encoded("flashback.missile-impact", &shot)?,
+        Observation::encoded("flashback.ring-knockback", &push)?,
+        Observation::encoded("flashback.flash", &flash)?,
+        Observation::encoded("flashback.page-two", &reply)?,
+        Observation::encoded("flashback.hide", &hide)?,
+    ]))
 }
 
-pub(crate) fn palette(row: Option<[u16; 16]>) -> [Observation; 2] {
-    let bytes = words(row.into_iter().flatten());
-    [
-        field("flashback.palette-mirror", bytes.clone()),
-        field("flashback.cgram", bytes),
-    ]
+pub(crate) fn oam(drawn: Option<&[u8]>) -> Result<Observation, Outcome> {
+    Observation::encoded("flashback.oam", &drawn)
 }
 
-pub(crate) fn oam(drawn: Option<Vec<u8>>) -> Observation {
-    let mut bytes = Vec::new();
-    if let Some(pieces) = drawn {
-        bytes.push(1);
-        bytes.extend(pieces);
-    }
-    field("flashback.oam", bytes)
-}
-
-pub(crate) fn background(y: Option<i16>) -> Observation {
-    field(
-        "flashback.bg1-y",
-        y.into_iter().flat_map(i16::to_le_bytes).collect(),
-    )
+pub(crate) fn background(y: Option<i16>) -> Result<Observation, Outcome> {
+    Observation::encoded("flashback.bg1-y", &y)
 }
 
 pub(crate) fn draw(draw: &SpriteDraw) -> Result<Vec<u8>, Refusal> {
@@ -615,4 +519,73 @@ fn oam_pieces(
         })
         .flatten()
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::replay::{Sources, compare::Observation, index::Index, readers::Projection};
+
+    #[test]
+    #[ignore = "pinned record cache and player ROM"]
+    fn first_flash_compares_exposed_obj_rgb() {
+        const FIRST_FLASH: u64 = 111;
+        const FIRST_USED: usize = 1;
+        const UNFETCHED: usize = 14;
+        let sources = crate::replay::played::tests::sources();
+        let lock = crate::replay::read_lock(&sources).unwrap();
+        let mut rows = crate::replay::played::open_rows(&sources, &lock, "any-intro-2219").unwrap();
+        let previous = rows.record(FIRST_FLASH - 1).unwrap();
+        let mut current = rows.record(FIRST_FLASH).unwrap();
+        let rom = crate::replay::cartridge::open(&sources.rom).unwrap();
+        let reader = super::Expectations::new(rom.lorom()).unwrap();
+        let actual = played_through(&sources, FIRST_FLASH);
+        let row = super::super::colours::FLASH_CGRAM;
+        current.cgram[row] ^= 1;
+        current.cgram[row + UNFETCHED] ^= 1;
+        let (benign, _) = reader
+            .read_record(&previous, &current, FIRST_FLASH)
+            .unwrap();
+        crate::replay::compared(FIRST_FLASH, &benign.fields, &actual).unwrap();
+
+        current.cgram[row + FIRST_USED] ^= 1;
+        let (visible, _) = reader
+            .read_record(&previous, &current, FIRST_FLASH)
+            .unwrap();
+        assert_eq!(
+            crate::replay::compared(FIRST_FLASH, &visible.fields, &actual),
+            Err(crate::replay::Outcome::Difference {
+                cut: FIRST_FLASH,
+                field: "flashback.cgram".into(),
+            })
+        );
+    }
+
+    fn played_through(sources: &Sources, stop: u64) -> Vec<Observation> {
+        let index =
+            Index::parse(include_str!("../../../../../scenarios/replay/index.toml")).unwrap();
+        let case = index
+            .cases
+            .iter()
+            .find(|case| case.id.0 == "flashback/zebes-encounter")
+            .unwrap();
+        let mut scope = super::super::admit(case, sources).unwrap();
+        let outputs = scope
+            .schedule
+            .into_iter()
+            .take_while(|&cut| cut <= stop)
+            .map(|cut| scope.inputs.advance(&mut scope.production, cut).unwrap())
+            .last()
+            .unwrap();
+        scope
+            .actual
+            .accept(
+                &scope.inputs,
+                Projection {
+                    production: &scope.production,
+                    outputs,
+                    cut: stop,
+                },
+            )
+            .unwrap()
+    }
 }

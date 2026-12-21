@@ -1,3 +1,26 @@
+mod samus_look;
+pub(super) use samus_look::check_receivers;
+
+pub(super) struct Handoff {
+    pub saved: game::production::SavedProduction,
+    pub outgoing: Option<game::production::Production>,
+}
+
+impl super::rows::Rows<'_> {
+    pub(super) fn sample(
+        &mut self,
+        cut: u64,
+        live: &game::production::Production,
+        outgoing: Option<&game::production::Production>,
+    ) {
+        if let Some(requested) = self.samples.get_mut(&cut) {
+            *requested = Some(Handoff {
+                saved: live.save().unwrap(),
+                outgoing: outgoing.cloned(),
+            });
+        }
+    }
+}
 mod station_slots;
 
 use crate::replay::played::rows::Playback;
@@ -21,6 +44,26 @@ fn a_refused_write_cannot_restore_as_a_valid_empty_checkpoint() {
     );
 }
 
+#[test]
+#[ignore = "player ROM"]
+fn decoded_cartridge_and_import_admit_the_same_production_inputs() {
+    use game::content::RoomIntake;
+    use game::production::RoomAdmission;
+
+    let path = std::env::var_os("SM_ROM").unwrap();
+    let rom = crate::replay::cartridge::open(std::path::Path::new(&path)).unwrap();
+    let (assets, _) = import::content(&rom).unwrap();
+    let admit = |content| RoomAdmission::from_cartridge(content, RoomIntake::STATION).unwrap();
+    let imported = admit(&assets);
+    let loaded = data::cache::decode(&data::cache::encode(&assets).unwrap()).unwrap();
+    let restored = admit(&loaded);
+    assert!(
+        restored.content().eq(imported.content()),
+        "decoded room content differs from the initial admission"
+    );
+    assert_eq!(restored.rules(), imported.rules());
+}
+
 pub(crate) fn diagnostic(args: std::fmt::Arguments<'_>) {
     use std::io::Write as _;
     writeln!(std::io::stdout().lock(), "{args}").unwrap();
@@ -42,7 +85,7 @@ pub(crate) fn sources() -> super::Sources {
 pub(super) struct RoomFixture {
     sources: super::Sources,
     lock: crate::lock::Lock,
-    content: super::ordinary::Content,
+    pub(super) content: super::ordinary::Content,
     witnesses: super::witnesses::Witnesses,
 }
 
@@ -224,7 +267,13 @@ fn restore_stopped_station(sources: &super::Sources, row: &str) {
     let boxes = movement::enemy_roster(&stopped.wram).unwrap();
     let (doors, _) =
         ceres_doors::seed_with_roster(&stopped.wram, &boxes, None, &run.played).unwrap();
-    let station = station::seed(&stopped.wram, doors, carried.station.stage, &run.played).unwrap();
+    let station = station::seed(
+        &stopped.wram,
+        doors,
+        carried.station.stage,
+        run.played.content(),
+    )
+    .unwrap();
     run.edit_room(|(state, ..)| state.station = station);
     assert_eq!(run.view().unwrap().state.station, carried.station);
     let controller = super::seed_controller(&stopped).unwrap();
@@ -304,11 +353,11 @@ fn warning_defeat_is_carried_by_production() {
         let before = run.view().unwrap().progress.clone();
         let native_before = crate::replay::progress::decode(&ready.wram).unwrap();
         let native_after = crate::replay::progress::decode(&active.wram).unwrap();
-        assert!(!native_before.defeated[Area::Ceres][BossKind::MainBoss]);
-        assert!(native_after.defeated[Area::Ceres][BossKind::MainBoss]);
-        assert!(!before.defeated[Area::Ceres][BossKind::MainBoss]);
+        assert!(!native_before.defeated[Area::Ceres].contains(BossKind::MainBoss));
+        assert!(native_after.defeated[Area::Ceres].contains(BossKind::MainBoss));
+        assert!(!before.defeated[Area::Ceres].contains(BossKind::MainBoss));
         let mut expected = before;
-        expected.defeated[Area::Ceres][BossKind::MainBoss] = true;
+        expected.defeated[Area::Ceres].insert(BossKind::MainBoss);
 
         assert_eq!(
             run.view().unwrap().state.hud.countdown,
@@ -417,8 +466,8 @@ fn review_run(
     use super::{Outcome, Stop};
     let report = played.as_ref().ok();
     let observed_held = report.map(|report| report.held);
-    let borrowed = report.map(|report| report.borrowed);
-    let masked = report.map(|report| report.masked);
+    let borrowed = report.map(|report| report.borrowed.as_slice());
+    let masked = report.map(|report| report.masked.as_slice());
     let seed_held = report.map(|report| report.seed_held).unwrap_or_default();
     let unowned = [
         listed.unowned(Admits::Borrowed, borrowed.unwrap_or_default()),
@@ -435,6 +484,9 @@ fn review_run(
         Some(report) if report.held == run.held && report.stop == expected => Verdict::Held,
         Some(_) | None => Verdict::Deviated,
     };
+    let labels = |items: &[&str]| items.iter().copied().map(str::to_owned).collect::<Vec<_>>();
+    let borrowed = borrowed.map(labels);
+    let masked = masked.map(labels);
     let observed_outcome = match played {
         Ok(super::Report {
             stop: Stop::End, ..
@@ -450,7 +502,6 @@ fn review_run(
     } else {
         Verdict::Deviated
     };
-    let labels = |items: &[&str]| items.iter().copied().map(str::to_owned).collect::<Vec<_>>();
     ReviewedRun {
         row: run.row.clone(),
         start: run.start,
@@ -465,8 +516,8 @@ fn review_run(
         observed_outcome,
         unowned: labels(&unowned),
         seed_held: labels(seed_held),
-        borrowed: borrowed.map(labels),
-        masked: masked.map(labels),
+        borrowed,
+        masked,
         verdict,
     }
 }
@@ -532,8 +583,8 @@ fn a_stop_at_the_seed_precedes_the_first_unplayed_cut() {
             dependency: "a power-on run from a later cut".into(),
         }),
         seed_held: &[],
-        borrowed: &[],
-        masked: &[],
+        borrowed: vec![],
+        masked: vec![],
     };
     let reviewed = review_run(&listed, run, Ok(played));
     let wire = serialized_run(reviewed);
@@ -558,8 +609,8 @@ fn the_first_changed_boundary_precedes_a_later_stop() {
         held: run.held,
         stop: Stop::At(run.outcome.clone()),
         seed_held: &[],
-        borrowed: &[],
-        masked: &[],
+        borrowed: vec![],
+        masked: vec![],
     };
     let same = review_run(&listed, run, Ok(played.clone()));
     assert_eq!(same.verdict, Verdict::Held);
@@ -613,15 +664,15 @@ fn the_receipt_names_only_the_inputs_reported_by_this_run() {
         held: run.held,
         stop: Stop::End,
         seed_held: &[],
-        borrowed: &["reply"],
-        masked: &["palette"],
+        borrowed: vec!["reply"],
+        masked: vec!["palette"],
     };
     let admitted = review_run(&listed, run, Ok(played.clone()));
     assert_eq!(admitted.verdict, Verdict::Held);
     let wire = serialized_run(admitted);
     assert_eq!(wire.borrowed.unwrap(), ["reply"]);
     assert_eq!(wire.masked.unwrap(), ["palette"]);
-    played.borrowed = &["unknown"];
+    played.borrowed = vec!["unknown"];
     let other = review_run(&listed, run, Ok(played));
     assert_eq!(other.verdict, Verdict::Deviated);
     assert_eq!(other.unowned, ["unknown"]);
@@ -639,8 +690,8 @@ fn a_stop_with_no_error_is_still_different_from_reaching_the_end() {
         held: run.held,
         stop: Stop::At(Outcome::Pass),
         seed_held: &[],
-        borrowed: &[],
-        masked: &[],
+        borrowed: vec![],
+        masked: vec![],
     };
     let observed = review_run(&listed, run, Ok(played));
     assert_eq!(observed.verdict, Verdict::Deviated);
@@ -731,6 +782,26 @@ fn reviewed_runs_hold() {
     );
 }
 
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn a_report_only_borrows_inputs_reached_in_its_window() {
+    let sources = sources();
+    let flight = super::play(&sources, "any-fly-to-ceres", 0, 802).unwrap();
+    assert_eq!(flight.stop, super::Stop::End);
+    assert_eq!(flight.borrowed, super::flight::BORROWED);
+    assert!(!flight.masked.contains(&super::ROOM_SCANLINES));
+
+    for end in [163, 164, 192] {
+        let room = super::play(&sources, "any-ceres-arrival", 0, end).unwrap();
+        assert_eq!(room.stop, super::Stop::End);
+        assert!(room.borrowed.contains(&super::PREPARATION));
+        assert_eq!(room.borrowed.contains(&super::FINAL_MUSIC), end >= 164);
+        assert_eq!(room.borrowed.contains(&super::ROOM_READY), end == 192);
+        assert!(!room.borrowed.contains(&super::PASSAGE_TIMING));
+        assert!(!room.borrowed.contains(&super::AMBIENT));
+    }
+}
+
 fn room_with_queue(
     run: &super::Run<'_>,
 ) -> (
@@ -739,7 +810,7 @@ fn room_with_queue(
     game::production::Rules,
 ) {
     use game::production::Rules;
-    let (world, content) = queued_audio(&run.production);
+    let (world, content) = queued_audio(run.outgoing.as_ref().unwrap_or(&run.production));
     let mut rules = Rules {
         played: Some(std::sync::Arc::new(run.played.rules().clone())),
         ..Rules::default()
@@ -778,28 +849,17 @@ pub(super) fn queued_audio(
 
 pub(super) fn restored_shaft(
     run: &super::Run<'_>,
-    controller: super::Controller,
-    shaft: &game::production::Production,
+    departure: &game::production::played::departure::Content,
     cut: u64,
 ) -> game::production::Production {
-    use game::production::played::{departure, front_end::Cartridge};
+    use game::production::played::front_end::Cartridge;
     use game::production::{Production, SceneContent, Selection, ShaftAdmissionFault, System};
 
-    let Some(SceneContent::Escape(assets)) = &shaft.content().scene else {
-        panic!("missing shaft context at cut {cut}");
-    };
-    let (hud, _) = run.view().unwrap().state.locked_hud(
-        &run.played,
-        run.played.rules(),
-        &super::hud::frame(&run.room.hud, controller),
-    );
     let (world, mut content, mut rules) = room_with_queue(run);
     let admit = |selection| {
         Production::admit_world(world.clone(), selection, content.clone(), rules.clone()).unwrap()
     };
-    let enter = |production: &mut Production| {
-        production.enter_shaft(hud.clone(), *assets.clone(), departure::Rules::REFERENCE)
-    };
+    let enter = |production: &mut Production| production.enter_shaft(departure);
     let mut selected_audio = admit(Selection::from_fn(|system| {
         matches!(system, System::Scene | System::Audio)
     }));
@@ -835,6 +895,10 @@ pub(super) fn restored_shaft(
         "shaft controls at cut {cut}"
     );
 
+    let Some(SceneContent::Escape(assets)) = &carried.content().scene else {
+        panic!("missing shaft context at cut {cut}");
+    };
+    assert_eq!(&assets.departure, departure);
     content.scene = Some(SceneContent::Escape(assets.clone()));
     rules.played = None;
     let resumed = Production::restore(&carried.save().unwrap(), content, rules)
@@ -864,6 +928,9 @@ fn every_masked_field_names_its_owner() {
     let listed = Listed::read(root).unwrap();
     let masked = [
         super::power_on::MASKED,
+        super::ROOM_MASKED,
+        super::START_MASKED,
+        super::flight::SEED_MASKED,
         super::flight::MASKED,
         super::zebes::MASKED,
         super::explosion::MASKED,
@@ -922,6 +989,7 @@ fn first_spin(
     let mut restored = run.restore_room(turn.cut.saturating_sub(1))?;
     let state = run.view()?.state;
     let before = state.samus.clone();
+    let energy = state.health.energy.whole;
     let inputs = run.room_inputs(&turn, &state.passage.doors)?;
     let direct = turn.advance(run)?;
     turn.check_continuation(&mut restored, run, &direct)?;
@@ -943,17 +1011,15 @@ fn first_spin(
     );
     assert!(outputs.sound_offers.offers().eq([offer(Sound::PlainSpin)]));
     let movement = outputs.movement.as_ref().unwrap();
-    let mut frame = game::production::played::samus::frame_inputs(&inputs, None, inputs.energy);
+    let mut frame = game::production::played::samus::frame_inputs(&inputs, None, energy);
+    let waiting = crate::replay::appearance::sounds_waiting(&turn.previous.wram)?;
     let cues = |frame: &player::PlayerFrame| {
         let observed = player::appearance_inputs(before.figure, after, movement, frame);
         let turn = player::appearance::AppearanceFrame::of_play(observed, Some(frame.hurt));
         player::appearance::update(
             before.appearance,
-            (
-                &turn,
-                player::appearance::BoostSound::Observed(frame.boost_waiting),
-            ),
-            &run.played.appearance,
+            (&turn, player::appearance::BoostSound::Observed(waiting)),
+            &run.played.content().appearance,
             &run.played.rules().appearance,
         )
         .unwrap()
@@ -966,7 +1032,7 @@ fn first_spin(
         "spin cue at movie cut 8641"
     );
     let mut changed = *frame.items.switched_on();
-    changed[types::Item::ScrewAttack] = true;
+    changed.insert(types::Item::ScrewAttack);
     frame.items = changed.into();
     assert_eq!(
         cues(&frame),
@@ -1087,8 +1153,7 @@ fn every_any_power_on_cut_resumes() {
         report.stop,
         super::Stop::At(super::Outcome::Unsupported {
             cut: Some(LAST + 1),
-            dependency: "Landing Site sprite DMA needs the live source after the ROM bank wraps"
-                .into(),
+            dependency: "Landing Site room entry and player placement".into(),
         }),
     );
     assert_eq!(rows.checkpoints_checked(), Some(LAST + 1));

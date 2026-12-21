@@ -24,6 +24,14 @@ fn word(wram: &[u8], offset: u16) -> Result<u16, Outcome> {
     .read(wram)
     .map_err(|_| data_failure(None, "camera record word"))
 }
+
+pub(crate) fn time(wram: &[u8]) -> Result<CameraTime, Outcome> {
+    Ok(match word(wram, 0x0a78)? {
+        0 => CameraTime::Running,
+        _ => CameraTime::Stopped,
+    })
+}
+
 fn unsupported(dependency: &str) -> Outcome {
     Outcome::Unsupported {
         cut: None,
@@ -56,12 +64,28 @@ fn outputs(wram: &[u8]) -> Result<MotionOutputs, Outcome> {
     Ok(MotionOutputs {
         placed: None,
         turns: TurnsRound {
-            skid: (word(wram, 0x0b4a)? == 1).into(),
-            moonwalk: (word(wram, 0x0a1e)?.to_le_bytes()[1] == 0x10).into(),
-            push: (word(wram, 0x0a52)? != 0).into(),
+            skid: if word(wram, 0x0b4a)? == 1 {
+                Travel::Backwards
+            } else {
+                Travel::WithFacing
+            },
+            moonwalk: if word(wram, 0x0a1e)?.to_le_bytes()[1] == 0x10 {
+                Travel::Backwards
+            } else {
+                Travel::WithFacing
+            },
+            push: if word(wram, 0x0a52)? != 0 {
+                Travel::Backwards
+            } else {
+                Travel::WithFacing
+            },
         },
         leap: Travel::WithFacing,
-        ascent: (word(wram, 0x0b36)? == 1).into(),
+        ascent: if word(wram, 0x0b36)? == 1 {
+            camera::Ascent::Rising
+        } else {
+            camera::Ascent::NotRising
+        },
     })
 }
 
@@ -72,11 +96,12 @@ pub fn seed(wram: &[u8], _content: &Content) -> Result<Camera, Outcome> {
         VerticalFraction(word(wram, VERTICAL_FRACTION)?),
         lead(wram)?,
     )
-    .with_reading(outputs(wram)?.reading()))
+    .with_reading(camera::motion_reading(outputs(wram)?)))
 }
 
 pub struct OwnedInput {
     room: Room,
+    screens: Vec<ScreenKind>,
     samus: Samus,
     time: CameraTime,
 }
@@ -84,6 +109,7 @@ impl OwnedInput {
     pub const fn frame(&self) -> Frame<'_> {
         Frame {
             room: &self.room,
+            screens: self.screens.as_slice(),
             samus: self.samus,
             lead: LeadChanges::NONE,
             time: self.time,
@@ -132,15 +158,9 @@ pub fn input(prior: &[u8], _content: &Content) -> Result<OwnedInput, Outcome> {
         8 => Facing::Right,
         _ => return Err(data_failure(None, "camera facing observation")),
     };
+    let screen_kinds = super::played::seed::screen_kinds(prior)?;
     let room = Room::new(
-        screens(prior)?
-            .iter()
-            .map(|value| match value {
-                0 => ScreenKind::Closed,
-                1 => ScreenKind::Short,
-                _ => ScreenKind::Open,
-            })
-            .collect(),
+        screen_kinds.len(),
         Pair {
             x: usize::from(word(prior, 0x07a9)?),
             y: usize::from(word(prior, 0x07ab)?),
@@ -153,12 +173,13 @@ pub fn input(prior: &[u8], _content: &Content) -> Result<OwnedInput, Outcome> {
     .map_err(|_| data_failure(None, "camera room relation"))?;
     Ok(OwnedInput {
         room,
+        screens: screen_kinds,
         samus: Samus {
             position: position(prior, (0x0af6, 0x0af8), (0x0afa, 0x0afc))?,
             facing,
             motion: Motion::Runs(outputs(prior)?),
         },
-        time: (word(prior, 0x0a78)? != 0).into(),
+        time: time(prior)?,
     })
 }
 

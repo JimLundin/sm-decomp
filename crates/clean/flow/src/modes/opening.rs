@@ -80,6 +80,12 @@ pub fn take_opening_cut(
     })
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OpeningMusicWork {
+    Available,
+    WaitingForSet,
+}
+
 struct CutRun<'a> {
     state: OpeningMusicState,
     context: OpeningMusicContext<'a>,
@@ -197,7 +203,7 @@ impl CutRun<'_> {
 
     fn advance(&mut self, cut: OpeningCut<'_>, frame: FrameEnd) -> Result<(), OpeningCutRefusal> {
         let intro = self.intro_permissions(cut, frame.cut())?;
-        if !self.service(cut.load, frame.cut())? {
+        if self.service(cut.load, frame.cut())? == OpeningMusicWork::WaitingForSet {
             return Ok(());
         }
         let request = self.scene_work(cut, frame, intro);
@@ -422,14 +428,14 @@ impl CutRun<'_> {
         &mut self,
         timing: MusicLoadTiming,
         completion: CutEnd,
-    ) -> Result<bool, OpeningCutRefusal> {
+    ) -> Result<OpeningMusicWork, OpeningCutRefusal> {
         if self.state.continuation == Continuation::Ready {
             self.state.continuation = Continuation::Open;
             self.events
                 .push(OpeningEvent::Service(self.state.music.service()));
         }
         let Some(set) = self.state.music.set_loading().cloned() else {
-            return Ok(true);
+            return Ok(OpeningMusicWork::Available);
         };
         match (timing, completion) {
             (MusicLoadTiming::MayReturn, _) => {
@@ -438,9 +444,9 @@ impl CutRun<'_> {
                     .complete_set_load()
                     .map_err(|_| OpeningCutRefusal::InvalidContinuation)?;
                 self.events.push(OpeningEvent::LoadReturned(set));
-                Ok(true)
+                Ok(OpeningMusicWork::Available)
             }
-            (MusicLoadTiming::NoReturn, CutEnd::Unfinished) => Ok(false),
+            (MusicLoadTiming::NoReturn, CutEnd::Unfinished) => Ok(OpeningMusicWork::WaitingForSet),
             (MusicLoadTiming::NoReturn, CutEnd::Finished) => Err(OpeningCutRefusal::TimingCoverage),
         }
     }

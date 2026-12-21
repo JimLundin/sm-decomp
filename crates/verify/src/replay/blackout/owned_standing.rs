@@ -54,13 +54,9 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
     compared(
         165,
         &standing::expected(&current, rom)?.fields,
-        &standing::actual(&production, &output, &places.samus_standing_sources)?,
+        &standing::actual(&production, &output)?,
     )?;
-    compared(
-        165,
-        &hud::expected(&prior, &current)?,
-        &hud::actual(&production, &output.regular_publication)?,
-    )
+    compared(165, &hud::expected(&current)?, &hud::actual(&production)?)
 }
 
 fn first_owners(
@@ -68,16 +64,13 @@ fn first_owners(
     image: &Rom,
     position: types::Position,
 ) -> Result<(game::State, blackout::Content), Outcome> {
-    let (assets, places) = crate::replay::cartridge::with_places(image)?;
+    let assets = crate::replay::cartridge::from_rom(image)?;
     let format = game::exact::save_files::Format(assets.save.clone());
     let rom = image.lorom();
     let (mut state, video, cartridge, clock) =
         seed::read(prior, rom, &format, super::Entry::Ordinary)?;
     let hud = carried_hud(prior, &assets.screens, &mut state)?;
-    let standing = game::content::StandingArt {
-        art: assets.standing_samus.clone(),
-        observed_source: places.samus_standing_sources,
-    };
+    let standing = assets.standing_samus.clone();
     Ok((
         game::State {
             mode: Some(game::ModeState::Blackout(Box::new(state))),
@@ -88,7 +81,6 @@ fn first_owners(
         },
         blackout::Content {
             figures: assets.looks.clock.clone(),
-            graphics: data::dma::Graphics::default(),
             format,
             standing: Some(standing),
             hud: Some(hud),
@@ -110,23 +102,70 @@ fn carried_hud(
     state: &mut blackout::State,
 ) -> Result<blackout::HudContent, Outcome> {
     let wram = &prior.wram;
-    let assets = crate::replay::hud::Content::from_screens(screens)?;
-    let map = assets.map(wram)?.clone();
+    let map = crate::replay::hud::map(screens, wram)?;
     let map_room = crate::replay::hud::room_from_words(
         [word(wram, 0x07a1)?, word(wram, 0x07a3)?],
         [word(wram, 0x07a5)?, word(wram, 0x07a7)?],
     );
-    let ordinary = played::hud::frame(
-        &played::hud::held(wram)?,
-        played::platform::Controller::seeded(wram)?,
-    );
     let (model, assets) = blackout::LockedHud::from_ordinary(
         &crate::replay::hud::decode_state(wram)?,
-        (assets.pictures, map, map_room),
+        (game::content::hud_pictures(screens.hud), map, map_room),
         ::hud::Rules::reference(),
-        &ordinary,
+        (
+            crate::replay::hud::stock_at_start(wram)?,
+            crate::replay::hud::map_collection(wram)?,
+        ),
     );
     state.hud = Some(model);
     state.owners.countdown = ::hud::Countdown::Dormant;
     Ok(assets)
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn suspended_body_ignores_strip_tails_and_keeps_visible_art() -> Result<(), Outcome> {
+    let sources = played::tests::sources();
+    let mut cache = crate::replay::row_cache(&sources, "chain-any-0011-DF45", 241)?;
+    let published = record(&mut cache, 241)?;
+    let image = crate::replay::cartridge::open(&sources.rom)?;
+    let rom = image.lorom();
+    let before = standing::expected(&published, rom)?.fields;
+
+    let mut harmless = published.clone();
+    harmless.vram[0x607f] ^= 0x0100;
+    compared(241, &before, &standing::expected(&harmless, rom)?.fields)?;
+
+    let mut changed = published;
+    changed.vram[0x6000] ^= 0x0080;
+    assert_eq!(
+        compared(241, &before, &standing::expected(&changed, rom)?.fields),
+        Err(Outcome::Difference {
+            cut: 241,
+            field: "standing-body.upper-first".into(),
+        })
+    );
+    Ok(())
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn standing_lower_second_fault_changes_a_sampled_pixel() -> Result<(), Outcome> {
+    let sources = played::tests::sources();
+    let mut cache = crate::replay::row_cache(&sources, "chain-any-0011-DF45", 241)?;
+    let seed = record(&mut cache, 164)?;
+    let image = crate::replay::cartridge::open(&sources.rom)?;
+    let rom = image.lorom();
+    let lower_second = 0x6180..0x6200;
+    let current = record(&mut cache, 165)?;
+    let before = standing::expected(&current, rom)?.fields;
+    let mut held = current;
+    held.vram[lower_second.clone()].copy_from_slice(&seed.vram[lower_second]);
+    assert_eq!(
+        compared(165, &before, &standing::expected(&held, rom)?.fields),
+        Err(Outcome::Difference {
+            cut: 165,
+            field: "standing-body.lower-second".into(),
+        })
+    );
+    Ok(())
 }

@@ -187,9 +187,21 @@ pub struct RidleyDrawing {
     pub tail: Option<Pair<Px>>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+pub enum RidleyVisibility {
+    Shown,
+    Hidden,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+pub enum RidleySolidity {
+    Passable,
+    Solid,
+}
+
 impl CeresRidley {
-    pub const SHOWN: bool = true;
-    pub const SOLID: bool = false;
+    pub const VISIBILITY: RidleyVisibility = RidleyVisibility::Shown;
+    pub const SOLIDITY: RidleySolidity = RidleySolidity::Passable;
 
     #[must_use]
     pub const fn place(outcome: RidleyOutcome) -> Option<RidleyPlacing> {

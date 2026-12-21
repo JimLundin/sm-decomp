@@ -1,6 +1,5 @@
-use super::{carry, departure_content};
+use super::carry;
 use crate::replay::{blackout, compared, data_failure, explosion, result::Outcome};
-use data::assets::countdown::IndirectHdmaStart;
 use game::exact::save_files::Format;
 use game::production::SceneContent;
 use game::production::played::landing_site;
@@ -9,23 +8,30 @@ use game::production::{
     escape_departure::{Content, Shaft, State},
 };
 
-use game::state::video::{DMA_CHANNELS, DmaChannel, Scroll};
-use import::rom::{Lorom, RomAddress};
+use game::state::video::Scroll;
 use oracle_record::{Cut, FrameRecord, NmiKind};
 use std::path::Path;
 
-pub(crate) fn starts(record: &FrameRecord) -> Result<bool, Outcome> {
+pub(crate) fn starts(record: &FrameRecord) -> Result<Option<blackout::Entry>, Outcome> {
     let flow = explosion::word(record, 0x998)?;
-    let locked = matches!(flow, 32 | 33)
-        && matches!(record.cut, Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested);
-    Ok(explosion::word(record, 0x93f)? & 0x8000 != 0 && (locked || interrupted(record)?))
+    if explosion::word(record, 0x93f)? & 0x8000 == 0 {
+        return Ok(None);
+    }
+    Ok(entry_at(flow, record.cut))
 }
 
-pub(crate) fn interrupted(record: &FrameRecord) -> Result<bool, Outcome> {
-    Ok(explosion::word(record, 0x998)? == 33
-        && matches!(record.cut,
-            Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Overrun
-                && nmi.interrupted_pc == 0x0080_82ce))
+fn entry_at(flow: u16, cut: Cut) -> Option<blackout::Entry> {
+    match (flow, cut) {
+        (32 | 33, Cut::NmiReturn(nmi)) if nmi.kind == NmiKind::Requested => {
+            Some(blackout::Entry::Ordinary)
+        }
+        (33, Cut::NmiReturn(nmi))
+            if nmi.kind == NmiKind::Overrun && nmi.interrupted_pc == 0x0080_82ce =>
+        {
+            Some(blackout::Entry::Suspended)
+        }
+        _ => None,
+    }
 }
 
 pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Content), Outcome> {
@@ -34,7 +40,8 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Co
     let rom = image.lorom();
     let format = Format(assets.save.clone());
     let figures = assets.looks.clock.clone();
-    let entry = blackout::Entry::from(interrupted(record)?);
+    let entry =
+        entry_at(explosion::word(record, 0x998)?, record.cut).unwrap_or(blackout::Entry::Ordinary);
     let (mut blackout, mut video, cartridge, clock) =
         blackout::seed::read(record, rom, &format, entry)?;
     let hud = blackout::hud::admit(record, &assets.screens, &mut blackout)?;
@@ -44,18 +51,9 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Co
         (rom, &places.samus_standing_sources),
         entry,
     )?;
-    let standing = game::content::StandingArt {
-        art: assets.standing_samus.clone(),
-        observed_source: places.samus_standing_sources,
-    };
-    video = Box::new(game::exact::encode::dma::with_snapshot(
-        *video,
-        record.ppu.dma.map(crate::replay::landing_site::channel),
-    ));
     video.batch.fixed_colour =
         crate::replay::landing_site::queued_colour(record)?.map(game::state::video::ColourWrite);
     setup_scroll(&mut video.batch.registers.scroll, record)?;
-    let raster_opening = raster_opening(record, video.dma(), rom)?;
     let (placement, entry_door, area, maps, shadow) = carry::room(record)?;
     let shaft = Shaft {
         blackout,
@@ -67,14 +65,12 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Co
         shaft: owner::Content {
             figures,
             format,
-            graphics: data::dma::Graphics::default(),
-            standing: Some(standing),
+            standing: Some(assets.standing_samus.clone()),
             hud: Some(hud),
             ordinary: Some(blackout::seed::ordinary(record)?),
             scoped_supplies: None,
         },
-        raster_opening,
-        departure: departure_content(&assets),
+        departure: game::production::played::departure::Content::from_cartridge(&assets),
     };
     Ok((
         world(
@@ -134,26 +130,6 @@ fn setup_scroll(scroll: &mut [Scroll; 4], record: &FrameRecord) -> Result<(), Ou
     Ok(())
 }
 
-fn raster_opening(
-    record: &FrameRecord,
-    dma: &[DmaChannel; DMA_CHANNELS],
-    rom: Lorom<'_>,
-) -> Result<[Option<IndirectHdmaStart>; DMA_CHANNELS], Outcome> {
-    const HDMA_ENABLE_MIRROR: usize = 0x85;
-    let mask = explosion::byte(record, HDMA_ENABLE_MIRROR)?;
-    let mut opening = [None; DMA_CHANNELS];
-    for (i, (slot, channel)) in opening.iter_mut().zip(dma).enumerate() {
-        if mask & (1 << i) != 0 {
-            let source = RomAddress::new(channel.source_bank, channel.source);
-            *slot = Some(
-                import::countdown::indirect_hdma_start(rom, source)
-                    .map_err(|_| data_failure(Some(record.index), "shaft HDMA table"))?,
-            );
-        }
-    }
-    Ok(opening)
-}
-
 pub(crate) fn check(
     production: &Production,
     output: &owner::Output,
@@ -167,46 +143,20 @@ pub(crate) fn check(
     let video = production
         .video()
         .ok_or_else(|| data_failure(Some(cut), "shaft publication"))?;
-    if explosion::pending(current)? || explosion::pending(previous)? {
+    if explosion::opening(current)? == explosion::Opening::Pending
+        || explosion::opening(previous)? == explosion::Opening::Pending
+    {
         super::super::room_video::compare_shaft_bg2_scroll(video, current, cut)?;
     }
-    let disable_interrupts = output
-        .requests
-        .contains(&owner::Request::DisableShaftInterrupts);
-    if disable_interrupts {
-        let actual = video.memory.vram.as_slice();
-        let native = current.vram.as_ref();
-        let mut words = (0x6060..0x6080).chain(0x60e0..0x6100).chain(0x6140..0x6180);
-        if let Some(word) = words.find(|&word| actual.get(word) != native.get(word)) {
-            return Err(Outcome::Difference {
-                cut,
-                field: format!("room-video.samus-strips[{word:04x}]"),
-            });
-        }
-    }
-    let mut expected =
+    let expected =
         blackout::observe::expected(previous, current, blackout::Entry::Suspended)?.fields;
-    let mut actual = blackout::actual(production, output, blackout::Entry::Suspended)?;
-    blackout::observe::sprite_firsts_unseen(&mut expected);
-    blackout::observe::sprite_firsts_unseen(&mut actual);
+    let actual = blackout::actual(production, output, blackout::Entry::Suspended)?;
     compared(cut, &expected, &actual)?;
     compared(
         cut,
-        &blackout::hud::expected(previous, current)?,
-        &blackout::hud::actual(production, &output.regular_publication)?,
+        &blackout::hud::expected(current)?,
+        &blackout::hud::actual(production)?,
     )?;
-    if disable_interrupts
-        && let Some(i) = video
-            .dma()
-            .iter()
-            .zip(current.ppu.dma.map(crate::replay::landing_site::channel))
-            .position(|(actual, expected)| *actual != expected)
-    {
-        return Err(Outcome::Difference {
-            cut,
-            field: format!("blackout.dma[{i}]"),
-        });
-    }
     Ok(())
 }
 

@@ -118,42 +118,10 @@ pub enum TailStretch {
     Restoring,
 }
 
-impl From<bool> for TailStretch {
-    fn from(enabled: bool) -> Self {
-        if enabled {
-            Self::Growing
-        } else {
-            Self::Restoring
-        }
-    }
-}
-
-impl From<TailStretch> for bool {
-    fn from(mode: TailStretch) -> Self {
-        mode == TailStretch::Growing
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum TailSwing {
     Swinging,
     Holding,
-}
-
-impl From<bool> for TailSwing {
-    fn from(enabled: bool) -> Self {
-        if enabled {
-            Self::Swinging
-        } else {
-            Self::Holding
-        }
-    }
-}
-
-impl From<TailSwing> for bool {
-    fn from(mode: TailSwing) -> Self {
-        mode == TailSwing::Swinging
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -391,12 +359,18 @@ impl TailSegment {
 
     fn resize(&mut self, rest: TailLength, cap: TailLength) {
         let length = self.length.subpixels();
-        if self.stretch == TailStretch::Growing {
-            self.stretch = (length <= STRETCH_THRESHOLD).into();
-            self.length = TailLength(Bounded::clamped(length.saturating_add(GROWTH))).min(cap);
-        } else if self.length > rest {
-            self.length = TailLength(Bounded::clamped(length.saturating_sub(SHRINKAGE)));
+        match self.stretch {
+            TailStretch::Restoring if self.length > rest => {
+                self.length = TailLength(Bounded::clamped(length.saturating_sub(SHRINKAGE)));
+                return;
+            }
+            TailStretch::Restoring => return,
+            TailStretch::Growing => {}
         }
+        if length > STRETCH_THRESHOLD {
+            self.stretch = TailStretch::Restoring;
+        }
+        self.length = TailLength(Bounded::clamped(length.saturating_add(GROWTH))).min(cap);
     }
 }
 

@@ -191,7 +191,7 @@ entries = []
 before = { energy_whole = 99, energy_fraction = 0, pending_whole = 2, pending_fraction = 0, warning = "Off", protection = 0 }
 inputs = { time = "Stopped", suit = "NeitherSuit" }
 evidence_kind = "IntegrationAdmission"
-unsupported = true
+unsupported = "Unsupported"
 
 [[vector]]
 id = "C-varia-missing"
@@ -200,7 +200,7 @@ entries = []
 before = { energy_whole = 99, energy_fraction = 0, pending_whole = 2, pending_fraction = 0, warning = "Off", protection = 0 }
 inputs = { time = "Running", suit = "VariaSuit" }
 evidence_kind = "IntegrationAdmission"
-unsupported = true
+unsupported = "Unsupported"
 
 [[vector]]
 id = "C-gravity-missing"
@@ -209,7 +209,7 @@ entries = []
 before = { energy_whole = 99, energy_fraction = 0, pending_whole = 2, pending_fraction = 0, warning = "Off", protection = 0 }
 inputs = { time = "Running", suit = "GravitySuit" }
 evidence_kind = "IntegrationAdmission"
-unsupported = true
+unsupported = "Unsupported"
 
 [[vector]]
 id = "R-tail-hit"

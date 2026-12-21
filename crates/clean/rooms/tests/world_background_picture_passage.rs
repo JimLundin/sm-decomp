@@ -42,6 +42,7 @@ fn setting_off() -> Doors {
         slide_frames: 0,
         contents: ContentsProgress::BeforeSet,
         pending_music: Vec::new(),
+        pending_draws: 0,
     })
 }
 
@@ -61,10 +62,10 @@ fn departure_cut(escape: EscapeContext) -> Report {
             door_cells: &[],
             here_dark: ItemVisibility::Visible,
         },
-        turn_ready: true.into(),
-        publishes: true.into(),
-        sounds_sent: true.into(),
-        timer_running: false.into(),
+        turn_ready: rooms::doors::PassageWork::Ready,
+        publishes: rooms::doors::PassagePublication::Publishes,
+        sounds_sent: rooms::doors::PassageSounds::Sent,
+        timer_running: rooms::doors::PassageTimer::Dormant,
         doorway: None,
         groups: [ColourGroup::Other; PALETTE_SLOTS],
         music_reply: &reply,

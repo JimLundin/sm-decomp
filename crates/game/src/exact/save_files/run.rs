@@ -3,7 +3,7 @@ use ::save_files::{
     RestartPoint, RetainedWords, RunSnapshot, Stored, StoredArea, UnnamedParts, blank_maps,
 };
 use enum_map::{Enum, EnumMap};
-use types::options::{Language, Settings};
+use types::options::{Language, Settings, SpecialSetting};
 use types::save_files::{Binding, Control, OpaqueValue};
 use types::supplies::{Ammo, ReserveMode, Selectable, Stock};
 use types::{
@@ -117,14 +117,18 @@ fn word(value: OpaqueValue) -> u16 {
 fn bits<K: Enum + Copy>(raw: u16, table: &[(u16, K)]) -> Set<K> {
     let mut set = Set::default();
     for &(mask, key) in table {
-        set[key] = raw & mask != 0;
+        if raw & mask != 0 {
+            set.insert(key);
+        } else {
+            set.remove(key);
+        }
     }
     set
 }
 
 fn overlay<K: Enum + Copy>(raw: u16, table: &[(u16, K)], set: &Set<K>) -> u16 {
     table.iter().fold(raw, |raw, &(mask, key)| {
-        (raw & !mask) | if set[key] { mask } else { 0 }
+        (raw & !mask) | if set.contains(key) { mask } else { 0 }
     })
 }
 
@@ -228,6 +232,14 @@ fn write<T>(raw: &mut [T], index: usize, value: T) {
     }
 }
 
+const fn special_setting(word: u16) -> SpecialSetting {
+    if word == 0 {
+        SpecialSetting::Off
+    } else {
+        SpecialSetting::On
+    }
+}
+
 fn decode_profile(raw: &[u16]) -> PlayerProfile {
     let gear = |offset: usize| {
         let (items, beams) = (read(raw, offset), read(raw, offset.wrapping_add(2)));
@@ -253,8 +265,8 @@ fn decode_profile(raw: &[u16]) -> PlayerProfile {
             } else {
                 Language::Japanese
             },
-            moonwalk: (read(raw, 33) != 0).into(),
-            weapon_reset: (read(raw, 36) != 0).into(),
+            moonwalk: special_setting(read(raw, 33)),
+            weapon_reset: special_setting(read(raw, 36)),
         },
         energy: supply(16, 17),
         reserves: supply(26, 25),
@@ -367,13 +379,21 @@ fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unenco
             write(raw, index, u16::from(value));
         }
     }
+    let language = match profile.settings.language {
+        Language::English => 0,
+        Language::Japanese => 1,
+    };
+    let special_word = |setting| match setting {
+        SpecialSetting::Off => 0,
+        SpecialSetting::On => 1,
+    };
     for (index, value) in [
-        (32, profile.settings.language == Language::Japanese),
-        (33, profile.settings.moonwalk.into()),
-        (36, profile.settings.weapon_reset.into()),
+        (32, language),
+        (33, special_word(profile.settings.moonwalk)),
+        (36, special_word(profile.settings.weapon_reset)),
     ] {
-        if value != (read(raw, index) != 0) {
-            write(raw, index, u16::from(value));
+        if (value != 0) != (read(raw, index) != 0) {
+            write(raw, index, value);
         }
     }
     write(raw, 34, profile.placement_disabled);
@@ -390,12 +410,9 @@ fn window<T>(raw: &[T], range: std::ops::Range<usize>) -> &[T] {
 
 fn content(bytes: &[u8]) -> ContentFlags {
     ContentFlags(
-        bytes
-            .iter()
-            .flat_map(|&byte| (0..8).map(move |bit| byte & (1 << bit) != 0))
-            .zip(0..=u16::MAX)
-            .filter(|&(set, _)| set)
-            .map(|(_, index)| index)
+        (0..=u16::MAX)
+            .take(bytes.len().saturating_mul(8))
+            .filter(|&index| read(bytes, usize::from(index / 8)) & (1 << (index % 8)) != 0)
             .collect(),
     )
 }
@@ -412,8 +429,13 @@ fn write_content(bytes: &mut [u8], flags: &ContentFlags) {
 fn decode_progress(raw: &[u8], item_count: u16, packed: &[u8]) -> Progress {
     let mut events = Set::default();
     for number in 0..64 {
-        if let Some(event) = data::room::event(number) {
-            events[event] = read(raw, usize::from(number / 8)) & (1 << (number % 8)) != 0;
+        let Some(event) = data::room::event(number) else {
+            continue;
+        };
+        if read(raw, usize::from(number / 8)) & (1 << (number % 8)) != 0 {
+            events.insert(event);
+        } else {
+            events.remove(event);
         }
     }
     let mut bosses = EnumMap::default();
@@ -422,7 +444,9 @@ fn decode_progress(raw: &[u8], item_count: u16, packed: &[u8]) -> Progress {
     let mut elevators = Vec::new();
     for (index, area) in AREAS.into_iter().enumerate() {
         bosses[area] = bits(u16::from(read(raw, 8_usize.wrapping_add(index))), &BOSSES);
-        maps_collected[area] = read(raw, 232_usize.wrapping_add(index)) != 0;
+        if read(raw, 232_usize.wrapping_add(index)) != 0 {
+            maps_collected.insert(area);
+        }
         stations.push(read(raw, 216_usize.wrapping_add(index.wrapping_mul(2))));
         elevators.push(read(raw, 217_usize.wrapping_add(index.wrapping_mul(2))));
     }
@@ -495,15 +519,20 @@ fn write_progress_event(progress: &Progress, raw: &mut [u8], number: u8) {
         && let Some(byte) = raw.get_mut(usize::from(number / 8))
     {
         let mask = 1 << (number % 8);
-        *byte = (*byte & !mask) | if progress.events[event] { mask } else { 0 };
+        *byte = (*byte & !mask)
+            | if progress.events.contains(event) {
+                mask
+            } else {
+                0
+            };
     }
 }
 
 fn write_collected_map(progress: &Progress, raw: &mut [u8], index: usize, area: Area) {
     if let Some(map) = raw.get_mut(232_usize.wrapping_add(index))
-        && progress.maps_collected[area] != (*map != 0)
+        && progress.maps_collected.contains(area) != (*map != 0)
     {
-        *map = if progress.maps_collected[area] {
+        *map = if progress.maps_collected.contains(area) {
             u8::MAX
         } else {
             0

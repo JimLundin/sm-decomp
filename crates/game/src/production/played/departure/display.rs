@@ -27,10 +27,13 @@ pub(super) fn station(video: &mut Video, state: &explosion::State, out: &explosi
     );
 }
 
-pub(super) fn flight(video: &mut Video, state: &zebes::State, out: &zebes::Output) {
-    let picture = &out.scene.picture;
-    display::write_zebes(&mut video.batch.registers, picture);
-    if out.scene.requests.pages.is_some() {
+pub(in crate::production::played) fn flight(
+    video: &mut Video,
+    state: &zebes::State,
+    scene: &scenes::zebes::ZebesReport,
+) {
+    display::write_zebes(&mut video.batch.registers, &scene.picture);
+    if scene.requests.pages.is_some() {
         display::setup_flight(video);
     }
     publish(video, &state.colours.palette, &state.oam);

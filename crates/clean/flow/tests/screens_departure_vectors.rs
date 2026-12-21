@@ -2,7 +2,7 @@
 
 mod departure_checks;
 
-use departure_checks::{SEED, StageName, cut_end, owner_of, station_underway};
+use departure_checks::{SEED, StageName, owner_of, station_underway};
 use flow::modes::{
     Admission, CutEnd, CutOwner, CutTaken, DepartureScene, DepartureState, FirstWork, LoadAsk,
     LoadStage, LoaderWork, Mode, ModeEnd, NextCut, Publication, RandomDraw, SceneObservation,
@@ -17,7 +17,7 @@ use rooms::LandingLoadEntry;
 use scenes::blackout::FinishedPasses;
 use scenes::zebes::HandOn;
 use scenes::zebes::content::SubtitleChoice;
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use shared_random::{RandomSequence, advance_random};
 use types::NamedStart;
 use types::{DoorwayId, WholeEnergy};
@@ -81,20 +81,19 @@ enum PlacesName {
 #[serde(deny_unknown_fields)]
 struct Before {
     scene: SceneName,
-    first: Option<bool>,
-    #[serde(default, rename = "new_work", deserialize_with = "next_cut")]
+    station_cuts: Option<StationCuts>,
     next_cut: Option<NextCut>,
     door: Option<DoorName>,
     destination: Option<NamedStart>,
-    load_opened: Option<bool>,
+    load: Option<LoadStage>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Take {
-    finished: Option<bool>,
+    cut_end: Option<CutEnd>,
     station: Option<StageName>,
-    load_asked: Option<bool>,
+    load_request: Option<LoadAsk>,
     hands_on: Option<HandsOn>,
     loader: Option<LoaderName>,
 }
@@ -128,16 +127,21 @@ struct OpenedFor {
     door: DoorName,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum LoadOpening {
+    Opened,
+    Unopened,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct After {
     scene: Option<SceneName>,
-    first: Option<bool>,
-    #[serde(default, rename = "new_work", deserialize_with = "next_cut")]
+    station_cuts: Option<StationCuts>,
     next_cut: Option<NextCut>,
     door: Option<DoorName>,
     destination: Option<NamedStart>,
-    load_opened: Option<bool>,
+    load_opening: Option<LoadOpening>,
     draws: usize,
     turns: Vec<TurnName>,
     flight: Option<FlightExpected>,
@@ -163,30 +167,16 @@ fn door_name(door: Option<DoorwayId>) -> DoorName {
     DoorName::Entered
 }
 
-fn next_cut<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<NextCut>, D::Error> {
-    Ok(Some(if bool::deserialize(deserializer)? {
-        NextCut::BeginsNewWork
-    } else {
-        NextCut::ContinuesWork
-    }))
-}
-
 fn before_state(before: &Before) -> DepartureState {
     let destination = before.destination.unwrap_or(NamedStart::LandingSite);
     let scene = match before.scene {
-        SceneName::Station => DepartureScene::Station(if before.first.unwrap_or(false) {
-            StationCuts::FirstToCome
-        } else {
-            StationCuts::Underway
-        }),
+        SceneName::Station => {
+            DepartureScene::Station(before.station_cuts.unwrap_or(StationCuts::Underway))
+        }
         SceneName::Flight => DepartureScene::Flight(destination),
         SceneName::Loading => DepartureScene::Loading {
             destination,
-            load: if before.load_opened.unwrap_or(false) {
-                LoadStage::Opened
-            } else {
-                LoadStage::Waiting
-            },
+            load: before.load.unwrap_or(LoadStage::Waiting),
         },
     };
     DepartureState {
@@ -242,7 +232,7 @@ enum Offered {
 fn offered(take: &Take) -> Offered {
     if let Some(loader) = take.loader {
         assert!(
-            take.finished.is_none() && take.station.is_none(),
+            take.cut_end.is_none() && take.station.is_none(),
             "a loader's cut"
         );
         return Offered::Loader(match loader {
@@ -250,15 +240,17 @@ fn offered(take: &Take) -> Offered {
             LoaderName::Continue => LoaderWork::Continue,
         });
     }
-    let end = cut_end(take.finished);
-    Offered::Scene(observation(take), work_done(end, take.load_asked))
+    let end = take.cut_end.expect("a scene cut says whether it finished");
+    Offered::Scene(observation(take), work_done(end, take.load_request))
 }
 
-fn work_done(end: CutEnd, load_asked: Option<bool>) -> WorkDone {
-    match (end, load_asked.unwrap_or(false)) {
-        (CutEnd::Finished, true) => WorkDone::Finished(LoadAsk::Asked),
-        (CutEnd::Unfinished, true) => panic!("the flight asks only on a cut that finishes"),
-        (_, false) => WorkDone::without_request(end),
+fn work_done(end: CutEnd, load_request: Option<LoadAsk>) -> WorkDone {
+    match (end, load_request.unwrap_or(LoadAsk::NotAsked)) {
+        (CutEnd::Finished, LoadAsk::Asked) => WorkDone::Finished(LoadAsk::Asked),
+        (CutEnd::Unfinished, LoadAsk::Asked) => {
+            panic!("the flight asks only on a cut that finishes")
+        }
+        (_, LoadAsk::NotAsked) => WorkDone::without_request(end),
     }
 }
 
@@ -331,14 +323,14 @@ fn check_state(id: &str, after: &After, state: DepartureState) {
     if let Some(scene) = after.scene {
         assert_eq!(scene_name(state.scene), scene, "{id}: scene");
     }
-    if let Some(first) = after.first {
+    if let Some(expected) = after.station_cuts {
         let DepartureScene::Station(cuts) = state.scene else {
-            panic!("{id}: first is the station's");
+            panic!("{id}: only a station scene has station cuts");
         };
-        assert_eq!(cuts == StationCuts::FirstToCome, first, "{id}: first");
+        assert_eq!(cuts, expected, "{id}: station cuts");
     }
     if let Some(next_cut) = after.next_cut {
-        assert_eq!(state.next_cut, next_cut, "{id}: new_work");
+        assert_eq!(state.next_cut, next_cut, "{id}: next cut");
     }
     if let Some(door) = after.door {
         assert_eq!(door_name(state.entry_door), door, "{id}: door");
@@ -350,15 +342,17 @@ fn check_state(id: &str, after: &After, state: DepartureState) {
             "{id}: destination"
         );
     }
-    if let Some(opened) = after.load_opened {
-        let open = matches!(
-            state.scene,
+    if let Some(expected) = after.load_opening {
+        let opening = match state.scene {
             DepartureScene::Loading {
                 load: LoadStage::Opened,
                 ..
-            }
-        );
-        assert_eq!(open, opened, "{id}: load_opened");
+            } => LoadOpening::Opened,
+            DepartureScene::Station(_)
+            | DepartureScene::Flight(_)
+            | DepartureScene::Loading { .. } => LoadOpening::Unopened,
+        };
+        assert_eq!(opening, expected, "{id}: load opening");
     }
 }
 

@@ -9,20 +9,10 @@ use crate::bosses::ridley::waking::{
 };
 use crate::population::rules::Rules;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum RidleyPassage {
     Clear,
     UnderWay,
-}
-
-impl From<bool> for RidleyPassage {
-    fn from(under_way: bool) -> Self {
-        if under_way {
-            Self::UnderWay
-        } else {
-            Self::Clear
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

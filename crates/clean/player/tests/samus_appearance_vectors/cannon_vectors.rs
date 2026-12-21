@@ -4,7 +4,7 @@ use player::appearance::{
 };
 use player::pose::Action;
 use serde::{Deserialize, Deserializer};
-use types::item_controls::{ItemControlAnswer, ItemControlOutcome};
+use types::item_controls::{ItemControlAnswer, ItemControlOutcome, ItemSwitchEligibility};
 use types::supplies::{Ammo, Selectable};
 use types::{Set, set_of};
 
@@ -45,17 +45,35 @@ enum UnrelatedEvent {
     PassageWithoutInitialization,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum ShotMode {
+    Ordinary,
+    OneShot,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum SelectionMovement {
+    Kept,
+    Switched,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum WorldTime {
+    Running,
+    Paused,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct HistoryStep {
     kind: Operation,
     item_before: Option<SelectionName>,
     item_after: Option<SelectionName>,
-    eligible: Option<bool>,
-    one_shot_before: Option<bool>,
-    one_shot_after: Option<bool>,
-    switched: Option<bool>,
-    world_paused: Option<bool>,
+    eligibility: Option<ItemSwitchEligibility>,
+    one_shot_before: Option<ShotMode>,
+    one_shot_after: Option<ShotMode>,
+    switched: Option<SelectionMovement>,
+    world_paused: Option<WorldTime>,
     event: Option<UnrelatedEvent>,
     expected_delay: u8,
     expected_may_follow: CannonReadiness,
@@ -104,9 +122,8 @@ impl HistoryStep {
                 .expect("expected the identity the controls leave")
                 .0,
             eligibility: self
-                .eligible
-                .expect("expected whether the controls may switch")
-                .into(),
+                .eligibility
+                .expect("expected whether the controls may switch"),
         }
     }
 
@@ -116,20 +133,18 @@ impl HistoryStep {
         let fields = "expected each field only on the operations that give it";
         assert_eq!(self.item_before.is_some(), identities, "{fields}: {self:?}");
         assert_eq!(self.item_after.is_some(), identities, "{fields}: {self:?}");
-        assert_eq!(self.eligible.is_some(), controls, "{fields}: {self:?}");
+        assert_eq!(self.eligibility.is_some(), controls, "{fields}: {self:?}");
         assert_eq!(
             self.event.is_some(),
             self.kind == Operation::Unrelated,
             "{fields}: {self:?}"
         );
-        let controls_only = [
-            self.one_shot_before,
-            self.one_shot_after,
-            self.switched,
-            self.world_paused,
-        ];
         assert!(
-            controls || controls_only.iter().all(Option::is_none),
+            controls
+                || (self.one_shot_before.is_none()
+                    && self.one_shot_after.is_none()
+                    && self.switched.is_none()
+                    && self.world_paused.is_none()),
             "{fields}: {self:?}"
         );
         assert!(
@@ -260,7 +275,7 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
             && appearance.kept_action != fresh.kept_action,
         "{id}: expected a clip, palette and kept action other than a fresh Samus's"
     );
-    let mut drawn = appearance.cannon.may_follow();
+    let mut drawn = appearance.cannon;
     for (at, step) in history.steps.iter().enumerate() {
         step.validate();
         if history.preserve_other_appearance == Preservation::Preserve {
@@ -282,7 +297,7 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
                 outputs.offers().count() <= 1,
                 "{id} step {at}: expected a passage's sound at most"
             );
-            drawn = after.cannon.may_follow();
+            drawn = after.cannon;
             appearance = after;
         } else {
             appearance = kept(appearance);
@@ -295,13 +310,13 @@ fn run_history(history: &CannonHistory, file: &VectorFile, library: &Library) {
         );
         assert_eq!(
             delay.may_follow(),
-            bool::from(step.expected_may_follow),
+            step.expected_may_follow == CannonReadiness::Ready,
             "{id} step {at}: expected readiness as `expected_may_follow` gives it"
         );
         if step.kind == Operation::Draw {
             assert_eq!(
-                drawn,
-                bool::from(step.expected_may_follow),
+                drawn.may_follow(),
+                step.expected_may_follow == CannonReadiness::Ready,
                 "{id} step {at}: expected the picture to read readiness as the frame left it"
             );
         }
@@ -323,7 +338,7 @@ fn every_cannon_history() {
 
 #[test]
 fn strict_cannon_parser_rejects_unknown_fields_and_names() {
-    let text = "id='test'\nsource='constructed'\nentries=[]\ninitial_delay=0\nsteps=[{kind='draw',expected_delay=0,expected_may_follow=true}]";
+    let text = "id='test'\nsource='constructed'\nentries=[]\ninitial_delay=0\nsteps=[{kind='draw',expected_delay=0,expected_may_follow='Ready'}]";
     let refused = "expected the parser to refuse it";
     assert!(
         toml::from_str::<CannonHistory>(text).is_ok(),

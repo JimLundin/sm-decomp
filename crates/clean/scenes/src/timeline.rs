@@ -2,7 +2,7 @@ use render::light::{FadeCount, FadeRow, Progress, ScreenLight};
 use serde::{Deserialize, Serialize};
 use sound::{MusicReply, MusicRequest, MusicWaiting};
 use types::program::{self, At, Cursor, Flow, Frames, StepIndex};
-use types::{ControllerButton, Members, Set};
+use types::{ControllerButton, Set};
 
 use crate::cut::CutEnd;
 use crate::fading::fades;

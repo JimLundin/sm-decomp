@@ -2,18 +2,21 @@ mod door;
 pub(crate) use door::LEFT_CLOSED_FIGURE;
 pub use door::door_program;
 
+use crate::art::Depth;
 use crate::enemy::SpeciesKey;
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use data::assets::actors::{
     Actors, BLUE_BRINSTAR_FACE_BLOCK, BeaconColours, CERES_DOOR, CERES_RIDLEY, CeresRidleyColours,
-    DoorEnemyTiles, ELEVATOR, EnemyGraphics, EnemyTilePatch, EyeShades, GEEGA, Getaway,
-    MORPH_BALL_EYE, ROACH, SIDEHOPPER, SUPER_SIDEHOPPER, Species, SpriteRow, ZOOMER,
+    DoorEnemyTiles, ELEVATOR, EnemyGraphics, EnemySheets, EnemyTilePatch, EnemyTileSource,
+    EyeShades, GEEGA, Getaway, MORPH_BALL_EYE, ROACH, SIDEHOPPER, SUPER_SIDEHOPPER, Species,
+    SpriteRow, ZOOMER,
 };
-use data::assets::art::{Colour, ROW_COLOURS};
+use data::assets::art::{Colour, ROW_COLOURS, TileRef};
 use data::assets::world::{self, ActorFamily, Pair, PopulationEntry, Side, VentFacing, VentMount};
 use data::id::SpeciesId;
 use data::spritemap::Spritemap;
+use std::collections::btree_map::Entry;
 use std::num::Wrapping;
 
 const PLACES: [(SpeciesId, u16); 10] = [
@@ -38,6 +41,13 @@ const PALETTE_BANK: usize = 0x0c;
 const END_OF_SET: u16 = 0xffff;
 const ENTRY_BYTES: usize = 4;
 const COMMON: RomAddress = RomAddress::new(0x9a, 0x81a0);
+const COMMON_TILES: RomAddress = RomAddress::new(0x9a, 0xea00);
+const COMMON_TILE_COUNT: usize = 16;
+const FIXED_TILE_PLACEMENT: u16 = 0x8000;
+const TILE_BYTES: u16 = 32;
+const TILE_WORDS: usize = Depth::Four.tile_bytes() / size_of::<u16>();
+const FIRST_PACKED_ENEMY_BYTE: u16 = 0x800;
+const FIRST_PACKED_SPRITE_TILE: usize = 0x100;
 const FLASH: RomAddress = RomAddress::new(0x9a, 0xfc00);
 const BEACON: RomAddress = RomAddress::new(0xa6, 0xf871);
 const RIDLEY_ROOM: RomAddress = RomAddress::new(0xa6, 0xe16f);
@@ -241,34 +251,38 @@ pub fn graphics_set(rom: Lorom<'_>, at: RomAddress) -> Result<Vec<EnemyGraphics>
     }
 }
 
-pub fn starting_enemy_tiles(
+pub(crate) fn starting_enemy_tiles(
     rom: Lorom<'_>,
     at: RomAddress,
+    sheets: &mut EnemySheets,
 ) -> Result<Vec<EnemyTilePatch>, Refused> {
     let read = Reader::new(rom, "starting enemy tile set");
-    let common = read.bytes(RomAddress::new(0x9a, 0xea00), 0x200)?;
+    if let Entry::Vacant(entry) = sheets.entry(EnemyTileSource::Common) {
+        entry.insert(read.sheet(COMMON_TILES, Depth::Four, COMMON_TILE_COUNT)?);
+    }
     let mut patches = Vec::from([EnemyTilePatch {
-        offset: 0,
-        bytes: common.to_vec(),
+        first_sheet_tile: TileRef(0),
+        source: EnemyTileSource::Common,
     }]);
-    let mut next = 0x800_u16;
+    let mut next = FIRST_PACKED_ENEMY_BYTE;
     let mut place = at;
     loop {
         let key = read.word(place)?;
         if key == END_OF_SET {
             return Ok(patches);
         }
-        let species = crate::enemy::species(rom, SpeciesKey(key))?;
+        let key = SpeciesKey(key);
+        let species = crate::enemy::species(rom, key)?;
         let row = read.word(read.advance(place, 2)?)?;
-        let size = usize::from(species.tile_bytes & 0x7fff);
-        let offset = if species.tile_bytes & 0x8000 == 0 {
-            next
-        } else {
+        let source = enemy_sheet(read, species, sheets)?;
+        let first_byte = if species.tile_bytes & FIXED_TILE_PLACEMENT != 0 {
             (row & 0x3000) >> 3
+        } else {
+            next
         };
         patches.push(EnemyTilePatch {
-            offset: usize::from(offset),
-            bytes: read.bytes(species.tiles, size)?.to_vec(),
+            first_sheet_tile: TileRef(first_byte / TILE_BYTES),
+            source,
         });
         next = next.wrapping_add(species.tile_bytes);
         place = read.advance(place, ENTRY_BYTES)?;
@@ -278,10 +292,11 @@ pub fn starting_enemy_tiles(
 pub(crate) fn door_enemy_tiles(
     rom: Lorom<'_>,
     at: RomAddress,
+    sheets: &mut EnemySheets,
 ) -> Result<Vec<DoorEnemyTiles>, Refused> {
     let read = Reader::new(rom, "door enemy tile set");
     let mut uploads = Vec::new();
-    let mut next = 0x7000_usize;
+    let mut next = FIRST_PACKED_SPRITE_TILE;
     let mut place = at;
     loop {
         let key = read.word(place)?;
@@ -289,24 +304,40 @@ pub(crate) fn door_enemy_tiles(
             return Ok(uploads);
         }
         let species = crate::enemy::species(rom, SpeciesKey(key))?;
-        let bytes = read.bytes(species.tiles, usize::from(species.tile_bytes & 0x7fff))?;
-        let (pairs, rest) = bytes.as_chunks::<2>();
-        if !rest.is_empty() {
-            return Err(read.refused(Why::Layout));
-        }
-        let to = if species.tile_bytes & 0x8000 == 0 {
-            let to = next;
-            next = next.saturating_add(pairs.len());
-            to
+        let source = enemy_sheet(read, species, sheets)?;
+        let first_tile = if species.tile_bytes & FIXED_TILE_PLACEMENT != 0 {
+            usize::from((read.word(read.advance(place, 2)?)? >> 4) & 0x0f00) / TILE_WORDS
         } else {
-            0x6000 | usize::from((read.word(read.advance(place, 2)?)? >> 4) & 0x0f00)
+            let first = next;
+            next = next.saturating_add(usize::from(species.tile_bytes / TILE_BYTES));
+            first
         };
         uploads.push(DoorEnemyTiles {
-            to,
-            words: pairs.iter().copied().map(u16::from_le_bytes).collect(),
+            first_sprite_tile: TileRef(
+                u16::try_from(first_tile).map_err(|_| read.refused(Why::Range))?,
+            ),
+            source,
         });
         place = read.advance(place, ENTRY_BYTES)?;
     }
+}
+
+fn enemy_sheet(
+    read: Reader<'_>,
+    species: crate::enemy::Species,
+    sheets: &mut EnemySheets,
+) -> Result<EnemyTileSource, Refused> {
+    let source = EnemyTileSource::Species(
+        species_id(species.key).ok_or_else(|| read.refused(Why::Unknown))?,
+    );
+    if let Entry::Vacant(sheet) = sheets.entry(source) {
+        let byte_count = usize::from(species.tile_bytes & !FIXED_TILE_PLACEMENT);
+        let bytes = read.bytes(species.tiles, byte_count)?;
+        sheet.insert(
+            crate::art::sheet(bytes, Depth::Four).ok_or_else(|| read.refused(Why::Layout))?,
+        );
+    }
+    Ok(source)
 }
 
 fn ceres_ridley_colours(rom: Lorom<'_>) -> Result<CeresRidleyColours, Refused> {

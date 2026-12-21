@@ -6,13 +6,10 @@ use types::{Parity, PushFrames};
 use super::read_file;
 
 #[derive(Clone, Copy, Deserialize)]
-#[serde(from = "bool")]
 enum ExpectedBody {
     Hidden,
     Drawn,
 }
-
-types::stored_choice!(ExpectedBody, false => Hidden, true => Drawn);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

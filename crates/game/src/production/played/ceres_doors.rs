@@ -32,6 +32,13 @@ pub(super) struct WithDoors<'a> {
 }
 
 impl<'a> WithDoors<'a> {
+    pub(super) fn movement(&self) -> Room<'_> {
+        Room {
+            enemies: &self.solid,
+            ..self.geometry
+        }
+    }
+
     pub(super) fn new(geometry: Room<'a>, blocking: &[Hitbox]) -> Self {
         Self {
             solid: geometry.enemies.iter().chain(blocking).copied().collect(),
@@ -43,11 +50,20 @@ impl<'a> WithDoors<'a> {
 impl types::World for WithDoors<'_> {
     type Reason = tilemap::MotionRefusal;
 
-    fn span(&self, span: types::Span) -> impl FnMut() -> Result<types::Block, Self::Reason> {
+    fn span(&self, span: types::Span) -> impl FnMut() -> Result<types::SpanCell, Self::Reason> {
         types::World::span(&self.geometry, span)
     }
 
-    fn lets_through(&self, cell: types::Cell, way: types::Way) -> Result<bool, Self::Reason> {
+    fn inside_sample(&self, cell: types::GridCell) -> Result<types::SpanCell, Self::Reason> {
+        tilemap::admit_scroll_inside(cell)?;
+        self.geometry.inside_sample(cell)
+    }
+
+    fn lets_through(
+        &self,
+        cell: types::Cell,
+        way: types::Way,
+    ) -> Result<types::TouchPassage, Self::Reason> {
         types::World::lets_through(&self.geometry, cell, way)
     }
 

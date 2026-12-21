@@ -48,13 +48,14 @@ impl TryFrom<String> for Room {
     type Error = String;
 
     fn try_from(text: String) -> Result<Self, String> {
-        let digits = text.len() == 4
-            && text
-                .bytes()
-                .all(|byte| byte.is_ascii_digit() || (b'A'..=b'F').contains(&byte));
         u32::from_str_radix(&text, 16)
             .ok()
-            .filter(|_| digits)
+            .filter(|_| {
+                text.len() == 4
+                    && text
+                        .bytes()
+                        .all(|byte| byte.is_ascii_digit() || (b'A'..=b'F').contains(&byte))
+            })
             .map(Self)
             .ok_or_else(|| format!("{text:?} is not four uppercase hexadecimal digits"))
     }

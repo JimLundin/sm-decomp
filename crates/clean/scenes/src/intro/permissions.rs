@@ -14,6 +14,7 @@ impl Offer {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CutPermissions {
     pub new_work: Offer,
     pub scene_work_end: Offer,

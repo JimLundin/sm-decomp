@@ -20,6 +20,7 @@ pub(crate) struct Shaft {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Background {
     pub(crate) effects_from: u64,
+    pub(crate) effects_transferred: u64,
     pub(crate) tiles_from: u64,
     pub(crate) interrupted_shadow: Vec<u64>,
 }
@@ -84,6 +85,8 @@ impl Shaft {
                 self.background.effects_from,
                 self.background.tiles_from,
             )
+            && (self.background.effects_from..self.background.tiles_from)
+                .contains(&self.background.effects_transferred)
             && self
                 .background
                 .interrupted_shadow

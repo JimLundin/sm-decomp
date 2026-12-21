@@ -1,16 +1,9 @@
 use super::AdmissionFault;
 use crate::exact::checkpoint_identity::Identity;
-use data::assets::samus::map::{MAP, shown_as};
+use data::assets::samus::{PoseContent, PoseContentFault};
 use player::pose::Pose;
 use types::Radius;
 use types::weapons::FiringDirection;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct PoseContent {
-    pub pose: Pose,
-    pub radius: Radius,
-    pub cannon_heading: Option<FiringDirection>,
-}
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MovementContent {
@@ -18,6 +11,10 @@ pub struct MovementContent {
 }
 
 impl MovementContent {
+    pub fn from_cartridge(assets: &data::assets::Content) -> Result<Self, AdmissionFault> {
+        Self::new(assets.samus_poses.clone())
+    }
+
     pub fn new(poses: Vec<PoseContent>) -> Result<Self, AdmissionFault> {
         let content = Self { poses };
         content.validate()?;
@@ -25,19 +22,10 @@ impl MovementContent {
     }
 
     pub(super) fn validate(&self) -> Result<(), AdmissionFault> {
-        let conflict = self.poses.iter().enumerate().find(|(index, entry)| {
-            self.poses
-                .iter()
-                .take(*index)
-                .any(|prior| prior.pose == entry.pose && prior != *entry)
-        });
-        if let Some((_, entry)) = conflict {
-            return Err(AdmissionFault::ConflictingPose(entry.pose));
-        }
-        if let Some(entry) = MAP.iter().find(|entry| self.pose(entry.key).is_none()) {
-            return Err(AdmissionFault::MissingPose(entry.key));
-        }
-        Ok(())
+        PoseContent::validate(&self.poses).map_err(|fault| match fault {
+            PoseContentFault::Conflicting(pose) => AdmissionFault::ConflictingPose(pose),
+            PoseContentFault::Missing(pose) => AdmissionFault::MissingPose(pose),
+        })
     }
 
     #[cfg(test)]
@@ -56,14 +44,11 @@ impl MovementContent {
     }
 
     pub(super) fn pose(&self, pose: Pose) -> Option<&PoseContent> {
-        self.poses
-            .iter()
-            .find(|entry| entry.pose == pose)
-            .or_else(|| self.poses.iter().find(|entry| entry.pose == shown_as(pose)))
+        PoseContent::select(&self.poses, pose)
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Context {
     pub content: super::Content,
     pub rules: super::Rules,

@@ -8,14 +8,15 @@ use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
 use rooms::doors::{
     Activity, Arrival, Axis, ColourGroup, ContentsOpportunity, ContentsProgress, Door, DoorCell,
     Doors, Exports, FadeTime, Finishing, FrameOfPlay, HerSound, Inputs, Leads, Passage,
-    PassageSoundPermission, Phase, RoomLoadCompletion, RoomLoadCompletionRefusal, RoomMusic, Rules,
-    Scene, SlideScreen, WorkFrames,
+    PassageLineEffects, PassageMiniMap, PassagePublication, PassageSoundPermission, PassageSounds,
+    PassageTimer, PassageWork, Phase, RoomLoadCompletion, RoomLoadCompletionRefusal, RoomMusic,
+    Rules, Scene, SlideScreen, WorkFrames,
 };
 use serde::de::{IgnoredAny, MapAccess, Visitor};
 use serde::{Deserialize, Serialize};
 use sound::{
     CueId, EffectOffer, MusicAdmission, MusicChange, MusicHeard, MusicPasses, MusicPlace,
-    MusicReply, MusicRequest, MusicSet, MusicTrack, MusicTrackSelection,
+    MusicReply, MusicRequest, MusicSet, MusicTrack, MusicTrackSelection, MusicWaiting,
 };
 use types::{Cell, DoorwayId, Fixed, Heading, Pair, Parts, Position, Px, Set, Touch, Way, fixed};
 
@@ -217,13 +218,12 @@ struct InputsRecord {
     #[serde(default)]
     doors: Vec<DoorCellRecord>,
     here_dark: Option<rooms::doors::ItemVisibility>,
-    done: Option<bool>,
-    turn_ready: Option<bool>,
-    publishes: Option<bool>,
-    sounds_sent: Option<bool>,
+    turn_ready: Option<PassageWork>,
+    publishes: Option<PassagePublication>,
+    sounds_sent: Option<PassageSounds>,
     music: Option<MusicReplyRecord>,
     room_music: Option<RoomMusicRecord>,
-    timer: Option<bool>,
+    timer: Option<PassageTimer>,
     doorway: Option<ArrivalRecord>,
     contents: Option<ContentsName>,
 }
@@ -231,7 +231,7 @@ struct InputsRecord {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MusicReplyRecord {
-    waiting: Option<bool>,
+    waiting: Option<MusicWaiting>,
     set: Option<String>,
     track: Option<HeardRecord>,
 }
@@ -288,14 +288,25 @@ struct DoorCellRecord {
     cell: [u16; 2],
     doorway: Option<u16>,
     items_dark: Option<rooms::doors::ItemVisibility>,
-    nowhere: Option<bool>,
+    nowhere: Option<NoExit>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum NoExit {
+    Nowhere,
+}
+
+#[derive(Debug, Deserialize)]
+enum LoadCompletion {
+    Completed,
+    Refused,
 }
 
 #[derive(Deserialize)]
 struct AfterRecord {
     #[serde(flatten)]
     passage: PassageRecord,
-    completed_load: Option<bool>,
+    completed_load: Option<LoadCompletion>,
     her: [String; 2],
     seen: [String; 2],
     camera: [String; 2],
@@ -303,7 +314,7 @@ struct AfterRecord {
     colours: Vec<GoalRecord>,
     runs: Vec<RunName>,
     load: Option<u16>,
-    lines_end: Option<bool>,
+    lines_end: Option<PassageLineEffects>,
     sounds: Vec<SoundName>,
     #[serde(default)]
     music: Vec<MusicRequest>,
@@ -311,7 +322,7 @@ struct AfterRecord {
     finished: rooms::doors::PassagePublication,
     restart: CountRestart,
     screen: Option<ScreenName>,
-    minimap_on: Option<bool>,
+    minimap_on: Option<PassageMiniMap>,
     #[serde(flatten)]
     unknown: UnknownKeys,
 }
@@ -481,6 +492,7 @@ fn passage_doors(record: &PassageRecord) -> Doors {
         slide_frames: record.slide.unwrap_or(0),
         contents: record.contents(),
         pending_music: record.pending_music(),
+        pending_draws: 0,
     })
 }
 
@@ -662,7 +674,9 @@ impl PlayRecords {
                                 .items_dark
                                 .unwrap_or(rooms::doors::ItemVisibility::Visible),
                         },
-                        (None, Some(true)) if door.items_dark.is_none() => Leads::Nowhere,
+                        (None, Some(NoExit::Nowhere)) if door.items_dark.is_none() => {
+                            Leads::Nowhere
+                        }
                         _ => panic!("a door cell leads to a doorway or nowhere"),
                     },
                 })
@@ -691,7 +705,7 @@ fn music_reply(record: Option<&MusicReplyRecord>) -> MusicReply {
             MusicPlace::new(2).unwrap(),
         )));
     MusicReply {
-        waiting: sound::MusicWaiting::from(waiting.unwrap_or(false)),
+        waiting: waiting.unwrap_or(MusicWaiting::Ready),
         set: set_named(set.unwrap_or(CURRENT_SET)),
         track: MusicHeard::from(track),
     }
@@ -711,11 +725,6 @@ fn inputs<'a>(
     play: &'a PlayRecords,
     groups: [ColourGroup; PALETTE_SLOTS],
 ) -> Inputs<'a> {
-    let (turn_ready, publishes) = match (record.done, record.turn_ready, record.publishes) {
-        (done, None, None) => (done.unwrap_or(true), done.unwrap_or(true)),
-        (None, Some(ready), Some(publishes)) => (ready, publishes),
-        _ => panic!("give either done or both turn_ready and publishes"),
-    };
     Inputs {
         play: FrameOfPlay {
             reached: &play.reached,
@@ -724,10 +733,10 @@ fn inputs<'a>(
                 .here_dark
                 .unwrap_or(rooms::doors::ItemVisibility::Visible),
         },
-        turn_ready: turn_ready.into(),
-        publishes: publishes.into(),
-        sounds_sent: record.sounds_sent.unwrap_or(true).into(),
-        timer_running: record.timer.unwrap_or(false).into(),
+        turn_ready: record.turn_ready.unwrap_or(PassageWork::Ready),
+        publishes: record.publishes.unwrap_or(PassagePublication::Publishes),
+        sounds_sent: record.sounds_sent.unwrap_or(PassageSounds::Sent),
+        timer_running: record.timer.unwrap_or(PassageTimer::Dormant),
         doorway: record.doorway.as_ref().map(arrival),
         groups,
         music_reply: &play.music_reply,
@@ -740,14 +749,14 @@ fn inputs<'a>(
 fn runs(names: &[RunName]) -> Set<Activity> {
     let mut set = Set::default();
     for &name in names {
-        set[match name {
+        set.insert(match name {
             RunName::Blocks => Activity::Blocks,
             RunName::Drawn => Activity::Drawn,
             RunName::Enemies => Activity::Enemies,
             RunName::Projectiles => Activity::Projectiles,
             RunName::Tiles => Activity::Tiles,
             RunName::Timer => Activity::Timer,
-        }] = true;
+        });
     }
     set
 }
@@ -777,18 +786,16 @@ fn her_sound(names: &[HerSoundName]) -> Option<HerSound> {
 }
 
 fn finishing(after: &AfterRecord) -> Finishing {
+    use rooms::doors::PassagePublication::{Held, Publishes};
+
     let screen = after.screen.map(|name| match name {
         ScreenName::FrontAndSprites => SlideScreen::FrontAndSprites,
         ScreenName::Sprites => SlideScreen::Sprites,
     });
-    match (
-        after.finished == rooms::doors::PassagePublication::Publishes,
-        after.restart,
-        screen,
-    ) {
-        (false, CountRestart::Continues, None) => Finishing::Overrun,
-        (true, CountRestart::Continues, None) => Finishing::Finished,
-        (true, CountRestart::Restarts, Some(screen)) => Finishing::Restarts(screen),
+    match (after.finished, after.restart, screen) {
+        (Held, CountRestart::Continues, None) => Finishing::Overrun,
+        (Publishes, CountRestart::Continues, None) => Finishing::Finished,
+        (Publishes, CountRestart::Restarts, Some(screen)) => Finishing::Restarts(screen),
         other => panic!("finished, restart and screen don't agree: {other:?}"),
     }
 }
@@ -829,10 +836,13 @@ impl Vector {
 
     fn step(&self, start: (Doors, Scene)) -> Stepped {
         let mut exports = self.step_alone(start);
-        let completed_load = self
-            .complete_load
-            .as_deref()
-            .map(|requests| complete(&mut exports, requests).is_ok());
+        let completed_load =
+            self.complete_load
+                .as_deref()
+                .map(|requests| match complete(&mut exports, requests) {
+                    Ok(()) => LoadCompletion::Completed,
+                    Err(_) => LoadCompletion::Refused,
+                });
         Stepped {
             exports,
             completed_load,
@@ -851,6 +861,7 @@ fn complete(exports: &mut Exports, requests: &[MusicRequest]) -> Result<(), NotC
     let completion = RoomLoadCompletion {
         doorway: pending.doorway(),
         placement_music: requests.to_vec(),
+        pending_draws: 0,
     };
     pending
         .loaded(Some(completion))
@@ -859,7 +870,7 @@ fn complete(exports: &mut Exports, requests: &[MusicRequest]) -> Result<(), NotC
 
 struct Stepped {
     exports: Exports,
-    completed_load: Option<bool>,
+    completed_load: Option<LoadCompletion>,
 }
 
 impl Stepped {
@@ -883,30 +894,57 @@ fn progress_differences(vector: &Vector, expected: &Doors, stepped: &Stepped) ->
     );
     let mut found = Vec::new();
     let (expected, actual) = (progress_of(expected), progress_of(stepped.exports.doors()));
-    let mut check = |field: &str, wanted: bool, expected: String, actual: String| {
-        if wanted && expected != actual {
+    let mut check = |field: &str, expected: String, actual: String| {
+        if expected != actual {
             found.push(format!("{field}: expected {expected}, got {actual}"));
         }
     };
-    check(
-        "contents",
-        after.passage.contents.is_some(),
-        format!("{:?}", expected.map(|(held, _)| held)),
-        format!("{:?}", actual.map(|(held, _)| held)),
-    );
-    check(
-        "pending_music",
-        after.passage.pending_music.is_some(),
-        format!("{:?}", expected.map(|(_, pending)| pending)),
-        format!("{:?}", actual.map(|(_, pending)| pending)),
-    );
-    check(
-        "completed_load",
-        after.completed_load.is_some(),
-        format!("{:?}", after.completed_load),
-        format!("{:?}", stepped.completed_load),
-    );
+    if after.passage.contents.is_some() {
+        check(
+            "contents",
+            format!("{:?}", expected.map(|(held, _)| held)),
+            format!("{:?}", actual.map(|(held, _)| held)),
+        );
+    }
+    if after.passage.pending_music.is_some() {
+        check(
+            "pending_music",
+            format!("{:?}", expected.map(|(_, pending)| pending)),
+            format!("{:?}", actual.map(|(_, pending)| pending)),
+        );
+    }
+    if after.completed_load.is_some() {
+        check(
+            "completed_load",
+            format!("{:?}", after.completed_load),
+            format!("{:?}", stepped.completed_load),
+        );
+    }
     found
+}
+
+fn check_colours(vector: &Vector, scene: &Scene, check: &mut impl FnMut(&str, String, String)) {
+    let after = &vector.after;
+    assert_eq!(
+        after.colours.len(),
+        vector.colours.len(),
+        "after gives each colour before gives"
+    );
+    for (i, record) in after.colours.iter().enumerate() {
+        check(
+            &format!("colour {i}"),
+            format!(
+                "{:04X} {:04X}",
+                colour(&record.now).bits(),
+                colour(&record.goal).bits()
+            ),
+            format!(
+                "{:04X} {:04X}",
+                scene.palettes.current.0[i].bits(),
+                scene.palettes.target.0[i].bits()
+            ),
+        );
+    }
 }
 
 fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<String> {
@@ -941,26 +979,7 @@ fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<
         format!("{:?}", pixels(&after.seen)),
         format!("{:?}", scene.seen),
     );
-    assert_eq!(
-        after.colours.len(),
-        vector.colours.len(),
-        "after gives each colour before gives"
-    );
-    for (i, record) in after.colours.iter().enumerate() {
-        check(
-            &format!("colour {i}"),
-            format!(
-                "{:04X} {:04X}",
-                colour(&record.now).bits(),
-                colour(&record.goal).bits()
-            ),
-            format!(
-                "{:04X} {:04X}",
-                scene.palettes.current.0[i].bits(),
-                scene.palettes.target.0[i].bits()
-            ),
-        );
-    }
+    check_colours(vector, scene, &mut check);
     check(
         "runs",
         format!("{:?}", runs(&after.runs)),
@@ -971,11 +990,13 @@ fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<
         format!("{:?}", after.load.map(DoorwayId)),
         format!("{:?}", report.load),
     );
-    let lines_end = report.lines_end == rooms::doors::PassageLineEffects::End;
     check(
         "lines_end",
-        after.lines_end.unwrap_or(false).to_string(),
-        lines_end.to_string(),
+        format!(
+            "{:?}",
+            after.lines_end.unwrap_or(PassageLineEffects::Continue)
+        ),
+        format!("{:?}", report.lines_end),
     );
     check(
         "music",
@@ -997,11 +1018,13 @@ fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<
         format!("{:?}", finishing(after)),
         format!("{:?}", report.finishing),
     );
-    let minimap_on = report.minimap_on.turns_on();
     check(
         "minimap_on",
-        after.minimap_on.unwrap_or(false).to_string(),
-        minimap_on.to_string(),
+        format!(
+            "{:?}",
+            after.minimap_on.unwrap_or(PassageMiniMap::Unchanged)
+        ),
+        format!("{:?}", report.minimap_on),
     );
     let passing = report.passing == rooms::doors::DoorActivity::Passing;
     check(
@@ -1018,6 +1041,26 @@ fn vector_file() -> VectorFile {
 
 fn vectors() -> Vec<Vector> {
     vector_file().vector
+}
+
+#[test]
+fn countdown_publication_takes_precedence_over_other_sprites() {
+    use hud::PassageDraws;
+    use types::set_of;
+
+    let mut report = rooms::doors::Report::play();
+    for (runs, draws) in [
+        (set_of([]), PassageDraws::Nothing),
+        (set_of([Activity::Drawn]), PassageDraws::OtherSprites),
+        (set_of([Activity::Timer]), PassageDraws::Countdown),
+        (
+            set_of([Activity::Timer, Activity::Drawn]),
+            PassageDraws::Countdown,
+        ),
+    ] {
+        report.runs = runs;
+        assert_eq!(play::passage_draws(&report), draws);
+    }
 }
 
 #[test]
@@ -1090,10 +1133,13 @@ fn interrupted_darkening_carries_phase_and_colours_to_publication() {
 #[test]
 fn independent_signals_preserve_the_slide_wait_and_restarts() {
     let vectors = vectors();
+    let ready = (PassageWork::Ready, PassagePublication::Held);
+    let held = (PassageWork::Pending, PassagePublication::Held);
+    let published = (PassageWork::Pending, PassagePublication::Publishes);
     for (id, signals) in [
-        ("slide-left", [(true, false), (false, true)]),
-        ("loading-done", [(true, false), (false, true)]),
-        ("forced-wait", [(false, false), (false, true)]),
+        ("slide-left", [ready, published]),
+        ("loading-done", [ready, published]),
+        ("forced-wait", [held, published]),
     ] {
         let vector = named_vector(&vectors, id);
         let (doors, scene) = vector.start();
@@ -1101,14 +1147,14 @@ fn independent_signals_preserve_the_slide_wait_and_restarts() {
         let play = vector.play();
         let mut input = vector.frame_inputs(&play);
         for (ready, publishes) in signals {
-            input.turn_ready = ready.into();
-            input.publishes = publishes.into();
+            input.turn_ready = ready;
+            input.publishes = publishes;
             let result = doors
                 .clone()
                 .step(scene.clone(), &input, &rules(vector.rules.as_ref()));
             assert_eq!(
                 result, expected,
-                "{id}: ready={ready}, publishes={publishes}"
+                "{id}: ready={ready:?}, publishes={publishes:?}"
             );
         }
     }
@@ -1125,65 +1171,27 @@ struct ContentsStep {
     observed: ContentsProgress,
     ready: rooms::doors::PassageWork,
     after: ContentsProgress,
-    offers: Vec<OpportunityName>,
+    offers: Vec<ContentsOpportunity>,
     set_music: ExpectedSetMusic,
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(from = "bool")]
 enum CountRestart {
     Continues,
     Restarts,
 }
 
-impl From<bool> for CountRestart {
-    fn from(restarts: bool) -> Self {
-        if restarts {
-            Self::Restarts
-        } else {
-            Self::Continues
-        }
-    }
-}
-
 #[derive(Deserialize, Default, PartialEq, Eq)]
-#[serde(from = "bool")]
 enum Continuation {
     #[default]
     Live,
     Restore,
 }
 
-impl From<bool> for Continuation {
-    fn from(restores: bool) -> Self {
-        if restores { Self::Restore } else { Self::Live }
-    }
-}
-
 #[derive(Deserialize, PartialEq, Eq)]
-#[serde(from = "bool")]
 enum ExpectedSetMusic {
     Quiet,
     Asked,
-}
-
-impl From<bool> for ExpectedSetMusic {
-    fn from(asked: bool) -> Self {
-        if asked { Self::Asked } else { Self::Quiet }
-    }
-}
-
-#[derive(Deserialize, Clone, Copy)]
-enum OpportunityName {
-    RoomSet,
-    Population,
-}
-
-const fn opportunity(name: OpportunityName) -> ContentsOpportunity {
-    match name {
-        OpportunityName::RoomSet => ContentsOpportunity::RoomSet,
-        OpportunityName::Population => ContentsOpportunity::Population,
-    }
 }
 
 const CONTENTS_ROOM_SET: &str = "Ridley";
@@ -1210,6 +1218,7 @@ fn arriving(n: u8, contents: ContentsProgress) -> Passage {
         slide_frames: CONTENTS_WORK_SLIDE,
         contents,
         pending_music: Vec::new(),
+        pending_draws: 0,
     }
 }
 
@@ -1236,7 +1245,11 @@ impl ContentsStep {
 
     fn inputs_record(&self) -> InputsRecord {
         InputsRecord {
-            done: Some(self.ready == rooms::doors::PassageWork::Ready),
+            turn_ready: Some(self.ready),
+            publishes: Some(match self.ready {
+                PassageWork::Ready => PassagePublication::Publishes,
+                PassageWork::Pending => PassagePublication::Held,
+            }),
             room_music: Some(RoomMusicRecord {
                 set: Some(CONTENTS_ROOM_SET.to_owned()),
                 track: None,
@@ -1269,11 +1282,16 @@ const fn held_contents(doors: &Doors) -> Option<ContentsProgress> {
 
 fn contents_differences(step: &ContentsStep, exports: &Exports) -> Vec<String> {
     let mut found = Vec::new();
-    let offers: Vec<_> = step.offers.iter().map(|&name| opportunity(name)).collect();
-    if exports.report.contents != offers.as_slice() {
+    if exports.report.contents != step.offers.as_slice() {
         found.push(format!(
-            "offers: expected {offers:?}, got {:?}",
-            exports.report.contents
+            "offers: expected {:?}, got {:?}",
+            step.offers, exports.report.contents
+        ));
+    }
+    if exports.report.population_draws != 0 {
+        found.push(format!(
+            "population draws: expected 0, got {}",
+            exports.report.population_draws
         ));
     }
     let held = held_contents(exports.doors());
@@ -1364,8 +1382,8 @@ camera = ["0000.0000", "0000.0000"]
 runs = []
 sounds = []
 her_sounds = []
-finished = true
-restart = false
+finished = "Publishes"
+restart = "Continues"
 stray = { nested = [1, 2] }
 "#,
     )
@@ -1501,6 +1519,7 @@ fn a_missing_or_mismatched_reply_is_refused() {
     let other = RoomLoadCompletion {
         doorway: DoorwayId(6),
         placement_music: vec![MusicRequest::stop()],
+        pending_draws: 0,
     };
     assert_eq!(
         pending.loaded(Some(other)),

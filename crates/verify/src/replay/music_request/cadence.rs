@@ -29,17 +29,6 @@ fn effects_underway(record: &FrameRecord) -> bool {
             .any(|site| matches!(site, [0x75 | 0x79 | 0x7d, 0x89, 0x82]))
 }
 
-fn effect_due(previous: &FrameRecord, current: &FrameRecord) -> Result<bool, Outcome> {
-    if effects_underway(previous) {
-        return Ok(false);
-    }
-    if interrupted(current).is_some() {
-        return Ok(effects_underway(current));
-    }
-    let return_address = usize::from(current.cpu.s).saturating_add(3);
-    Ok(word(&current.wram, return_address)? == 0x897d)
-}
-
 const ARRIVAL: OpeningEvent = OpeningEvent::Admitted(HandOn {
     owner: Mode::Arrival,
     opportunity: WorkOpportunity {
@@ -143,7 +132,14 @@ pub(super) fn compare(
             return Err(difference(cut, "music.return"));
         }
     }
-    if effect_due(previous, current)? {
+    let due = !effects_underway(previous)
+        && if interrupted(current).is_some() {
+            effects_underway(current)
+        } else {
+            let return_address = usize::from(current.cpu.s).saturating_add(3);
+            word(&current.wram, return_address)? == 0x897d
+        };
+    if due {
         let expected = if selects || returning {
             MusicEffects::Held
         } else {

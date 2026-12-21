@@ -1,15 +1,18 @@
 use std::num::Wrapping;
 
-use super::super::compare::{Observation, framed};
+use super::super::compare::{Observation, encode, framed};
+use super::super::light::ObservedLight;
 use super::super::{data_failure, result::Outcome};
+use super::{Request, Stage};
 use data::assets::explosion::Station;
 use game::production::Production;
-use game::production::played::explosion::{AffinePlane, Output, Pages};
-use render::light::{FadeCount, ScreenLight};
+use game::production::played::explosion::Output;
+use render::light::FadeCount;
 use scenes::explosion::state::{
     AsteroidField, BackdropFrame, Burst, BurstGroup, BurstShow, BurstTrack, ExplosionStage,
 };
 use scenes::explosion::{MapRegion, SceneEvent};
+use scenes::zebes::content::SubtitleChoice;
 use types::program::{At, Step, StepIndex};
 use types::{Fixed, fixed};
 
@@ -29,49 +32,77 @@ pub(crate) fn quantity(field: &str, value: impl Into<i64>) -> Observation {
     Observation::quantity(format!("explosion.{field}"), value.into())
 }
 
-pub(crate) fn visible(entries: impl IntoIterator<Item = [u8; 4]>, high: &[u8]) -> Vec<u8> {
-    let mut out = Vec::new();
-    for (index, [x, y, tile, attributes]) in entries.into_iter().enumerate() {
-        if y == game::exact::oam::HIDDEN_Y {
-            continue;
-        }
-        let bits = match high.get(index / 4) {
-            Some(&byte) => byte,
-            None => 0,
-        } >> ((index % 4).saturating_mul(2));
-        out.extend([
-            u8::try_from(index).unwrap_or_default(),
-            x,
-            y,
-            tile,
-            attributes,
-            bits & 3,
-        ]);
-    }
-    out
-}
-
-fn append_fixed(out: &mut Vec<u16>, value: Fixed) {
+const fn fixed_pair(value: Fixed) -> [u16; 2] {
     let [a, b, c, d] = value.0.to_le_bytes();
-    out.extend([u16::from_le_bytes([c, d]), u16::from_le_bytes([a, b])]);
+    [u16::from_le_bytes([c, d]), u16::from_le_bytes([a, b])]
 }
 
-pub(super) const fn group_id(group: BurstGroup) -> u16 {
-    match group {
-        BurstGroup::First => 1,
-        BurstGroup::Middle => 2,
-        BurstGroup::Last => 3,
-        BurstGroup::Final => 4,
-    }
+#[derive(serde::Serialize)]
+pub(super) struct ObservedBurst {
+    pub(super) group: BurstGroup,
+    pub(super) occurrence: u16,
+    pub(super) age: i16,
+    pub(super) picture: Option<u16>,
+    pub(super) position: [u16; 4],
 }
 
-#[derive(Default)]
-pub(crate) struct HeldPlane(Option<AffinePlane>);
+#[derive(serde::Serialize)]
+pub(super) enum StationHandoff {
+    InScene,
+    Complete,
+}
+
+#[derive(serde::Serialize)]
+pub(super) enum EscapeRoute {
+    LandingSite,
+    OtherDestination,
+}
+
+pub(super) struct Context {
+    pub(super) finished: u16,
+    pub(super) destination: EscapeRoute,
+    pub(super) maximum: u16,
+    pub(super) subtitles: SubtitleChoice,
+    pub(super) handoff: StationHandoff,
+}
+
+pub(super) fn context(
+    Context {
+        finished,
+        destination,
+        maximum,
+        subtitles,
+        handoff,
+    }: Context,
+) -> Result<Observation, Outcome> {
+    Observation::encoded(
+        "explosion.context",
+        &(finished, destination, maximum, subtitles, handoff),
+    )
+}
+
+#[derive(serde::Serialize)]
+pub(super) enum FadeSchedule {
+    NoWait,
+    Wait(u16),
+}
+
+pub(super) fn timers(age: u16, fade: FadeSchedule, hold: u16) -> Result<Observation, Outcome> {
+    Observation::encoded("explosion.timers", &(age, fade, hold))
+}
+
+pub(super) fn backdrop(sky: Vec<u16>, frame: BackdropFrame) -> Result<Observation, Outcome> {
+    let mut at = sky
+        .into_iter()
+        .flat_map(u16::to_le_bytes)
+        .collect::<Vec<_>>();
+    at.extend(encode("explosion.sky", &frame)?);
+    Ok(bytes("sky", at))
+}
 
 pub(crate) fn actual(
     production: &Production,
     output: Option<&Output>,
-    plane: &mut HeldPlane,
     content: &Station,
 ) -> Result<Vec<Observation>, Outcome> {
     let Some(run) = production.departure() else {
@@ -90,35 +121,30 @@ pub(crate) fn actual(
         .frame_clock
         .ok_or_else(|| data_failure(None, "station actual clock"))?;
     let scene = &state.model.scene;
-    let (phase, hold) = match scene.stage {
-        ExplosionStage::Pending(_) => (0, 0),
-        ExplosionStage::WaitingForMusic => (1, 0),
-        ExplosionStage::Revealing => (2, 0),
-        ExplosionStage::Station => (3, 0),
-        ExplosionStage::Departing => (4, 0),
-        ExplosionStage::Holding(hold) => (5, hold.get()),
-        ExplosionStage::Dimming => (6, 0),
-        ExplosionStage::Complete => (7, 0),
+    let hold = if let ExplosionStage::Holding(hold) = scene.stage {
+        hold.get()
+    } else {
+        0
     };
     let mut fields = Vec::from([
-        quantity("stage", phase),
-        quantity(
-            "light",
-            match scene.light {
-                ScreenLight::Blank(_) => 128,
-                ScreenLight::Lit(light) => light.get(),
+        Observation::encoded("explosion.stage", &Stage::carried(scene.stage))?,
+        Observation::encoded("explosion.light", &ObservedLight::carried(scene.light))?,
+        context(Context {
+            finished: clock.finished_frames,
+            destination: match state.model.carried.destination {
+                types::NamedStart::LandingSite => EscapeRoute::LandingSite,
+                types::NamedStart::StationStart | types::NamedStart::Elsewhere => {
+                    EscapeRoute::OtherDestination
+                }
             },
-        ),
-        words(
-            "context",
-            [
-                clock.finished_frames,
-                u16::from(state.model.carried.destination == types::NamedStart::LandingSite),
-                progress.inventory.supplies.energy_capacity.get(),
-                u16::from(state.subtitles_enabled()),
-                u16::from(scene.stage == ExplosionStage::Complete),
-            ],
-        ),
+            maximum: progress.inventory.supplies.energy_capacity.get(),
+            subtitles: state.subtitles(),
+            handoff: if scene.stage == ExplosionStage::Complete {
+                StationHandoff::Complete
+            } else {
+                StationHandoff::InScene
+            },
+        })?,
         bytes(
             "health",
             framed("explosion.health", &state.model.carried.health)?,
@@ -128,16 +154,12 @@ pub(crate) fn actual(
         fields.push(quantity("dark", dark.get()));
     }
     if let Some(output) = output {
-        if let Some(view) = output.plane() {
-            plane.0 = Some(view);
-        }
-        fields.extend(page_writes(production, &output.pages)?);
         if !matches!(scene.stage, ExplosionStage::Pending(_)) {
-            fields.extend(drawn(state, plane, hold, content)?);
+            fields.extend(drawn(state, hold, content)?);
         }
         fields.push(ordered_requests(&output.scene.events)?);
     } else {
-        fields.push(words("requests", []));
+        fields.push(ordered_requests(&[])?);
     }
     Ok(fields)
 }
@@ -145,79 +167,32 @@ pub(crate) fn actual(
 fn ordered_requests(source: &[SceneEvent]) -> Result<Observation, Outcome> {
     let mut events = Vec::new();
     for event in source {
-        match event {
-            SceneEvent::InstallArt(_) => events.push(1),
-            SceneEvent::ReplaceSpacePalette(_) => events.push(2),
+        events.push(match event {
+            SceneEvent::InstallArt(_) => Request::InstallArt,
+            SceneEvent::ReplaceSpacePalette(_) => Request::ReplaceSpacePalette,
             SceneEvent::Music(request) => {
-                events.push(3);
-                events.extend(super::super::music_request::words(request)?);
+                Request::music(super::super::music_request::words(request)?)?
             }
-            SceneEvent::StartStationFlash { center, .. } => events.extend([
-                4,
-                u16::try_from(center.x.0 >> 16)
+            SceneEvent::StartStationFlash { center, .. } => Request::Flash {
+                x: u16::try_from(center.x.0 >> 16)
                     .map_err(|_| data_failure(None, "station flash x"))?,
-                u16::try_from(center.y.0 >> 16)
+                y: u16::try_from(center.y.0 >> 16)
                     .map_err(|_| data_failure(None, "station flash y"))?,
-            ]),
-            SceneEvent::InstallMapDrawing { region, .. } => events.push(match region {
-                MapRegion::Upper => 5,
-                MapRegion::Lower => 6,
-            }),
-            SceneEvent::BeginZebesFlight => events.push(7),
-            SceneEvent::StopColourEffects => events.push(8),
-            SceneEvent::StartColourEffect(_) => events.push(9),
-        }
+            },
+            SceneEvent::InstallMapDrawing {
+                region: MapRegion::Upper,
+                ..
+            } => Request::UpperMap,
+            SceneEvent::InstallMapDrawing {
+                region: MapRegion::Lower,
+                ..
+            } => Request::LowerMap,
+            SceneEvent::BeginZebesFlight => Request::BeginFlight,
+            SceneEvent::StopColourEffects => Request::StopColours,
+            SceneEvent::StartColourEffect(_) => Request::StartColours,
+        });
     }
-    Ok(words("requests", events))
-}
-
-fn page_writes(production: &Production, pages: &[Pages]) -> Result<Vec<Observation>, Outcome> {
-    let mut fields = Vec::new();
-    for page in pages {
-        let vram = &production
-            .video()
-            .ok_or_else(|| data_failure(None, "station published video"))?
-            .memory
-            .vram;
-        fields.extend(published_page(vram, page)?);
-    }
-    Ok(fields)
-}
-
-fn published_page(vram: &[u16], page: &Pages) -> Result<Vec<Observation>, Outcome> {
-    let read = |range| {
-        vram.get(range)
-            .ok_or_else(|| data_failure(None, "station published drawing page"))
-    };
-    Ok(match page {
-        Pages::Station { .. } => {
-            let affine = read(0..0x4000)?;
-            vec![
-                bytes(
-                    "map",
-                    affine.iter().map(|&word| word.to_le_bytes()[0]).collect(),
-                ),
-                bytes(
-                    "plane-tiles",
-                    affine.iter().map(|&word| word.to_le_bytes()[1]).collect(),
-                ),
-                words("sprite-tiles", read(0x6000..0x8000)?.iter().copied()),
-            ]
-        }
-        Pages::Ship(region, _) => {
-            let (field, span) = match region {
-                MapRegion::Upper => ("ship-front", 0..0x300),
-                MapRegion::Lower => ("empty-lower", 0x300..0x600),
-            };
-            vec![bytes(
-                field,
-                read(span)?
-                    .iter()
-                    .map(|&word| word.to_le_bytes()[0])
-                    .collect(),
-            )]
-        }
-    })
+    Observation::encoded("explosion.requests", &events)
 }
 
 fn burst_sample(burst: &Burst, track: &BurstTrack) -> Result<Option<u16>, Outcome> {
@@ -279,87 +254,49 @@ const fn earlier_frames(index: usize, current: usize, frames: u32) -> u32 {
 
 fn drawn(
     state: &game::production::played::explosion::State,
-    plane: &HeldPlane,
     hold: u16,
     content: &Station,
 ) -> Result<Vec<Observation>, Outcome> {
     let mut fields = Vec::new();
     let scene = &state.model.scene;
     let mut pose = Vec::from([u16::from(scene.pose.angle.0), scene.pose.zoom.get()]);
-    append_fixed(&mut pose, scene.pose.scroll.x);
-    append_fixed(&mut pose, scene.pose.scroll.y);
+    pose.extend(fixed_pair(scene.pose.scroll.x));
+    pose.extend(fixed_pair(scene.pose.scroll.y));
     fields.push(words("pose", pose));
-    let Some((transform, pivot)) = plane.0 else {
-        return Err(data_failure(None, "station plane not yet handed over"));
+    let fade = if matches!(
+        scene.stage,
+        ExplosionStage::WaitingForMusic | ExplosionStage::Revealing | ExplosionStage::Dimming
+    ) && scene.fade == FadeCount::ONE
+    {
+        FadeSchedule::Wait(scene.fade.get())
+    } else {
+        FadeSchedule::NoWait
     };
-    let m = transform.matrix;
-    let scroll = transform.scroll;
-    fields.push(words(
-        "transform",
-        [m.a, m.b, m.c, m.d, scroll.x, scroll.y, pivot.x, pivot.y].map(i16::cast_unsigned),
-    ));
-    fields.push(words(
-        "timers",
-        [
-            u16::try_from(scene.age.0).map_err(|_| data_failure(None, "station picture age"))?,
-            u16::from(
-                matches!(
-                    scene.stage,
-                    ExplosionStage::WaitingForMusic
-                        | ExplosionStage::Revealing
-                        | ExplosionStage::Dimming
-                ) && scene.fade == FadeCount::ONE,
-            ),
-            hold,
-        ],
-    ));
+    fields.push(timers(
+        u16::try_from(scene.age.0).map_err(|_| data_failure(None, "station picture age"))?,
+        fade,
+        hold,
+    )?);
     let mut sky = Vec::new();
     for field in [AsteroidField::Large, AsteroidField::Small] {
-        append_fixed(&mut sky, scene.asteroids[field]);
+        sky.extend(fixed_pair(scene.asteroids[field]));
         let y = content.scene.sky.asteroids[field].start.y;
-        append_fixed(&mut sky, fixed(Wrapping(y.cast_unsigned()), 0));
+        sky.extend(fixed_pair(fixed(Wrapping(y.cast_unsigned()), 0)));
     }
-    sky.push(u16::from(
-        scenes::explosion::backdrop_frame(scene.age) == BackdropFrame::Second,
-    ));
-    fields.push(words("sky", sky));
+    fields.push(backdrop(sky, scenes::explosion::backdrop_frame(scene.age))?);
     let mut bursts = Vec::new();
     for burst in &scene.bursts {
         let track = &content.scene.tracks[burst.id.group];
-        let sample = burst_sample(burst, track)?.unwrap_or_default();
-        let age = burst_age(burst, track).ok_or_else(|| data_failure(None, "station burst age"))?;
-        bursts.extend([
-            group_id(burst.id.group),
-            u16::from(burst.id.occurrence.get()),
-            age.cast_unsigned(),
-            sample,
-        ]);
-        append_fixed(&mut bursts, burst.position.x);
-        append_fixed(&mut bursts, burst.position.y);
+        let [x, fine_x] = fixed_pair(burst.position.x);
+        let [y, fine_y] = fixed_pair(burst.position.y);
+        bursts.push(ObservedBurst {
+            group: burst.id.group,
+            occurrence: u16::from(burst.id.occurrence.get()),
+            age: burst_age(burst, track).ok_or_else(|| data_failure(None, "station burst age"))?,
+            picture: burst_sample(burst, track)?,
+            position: [x, fine_x, y, fine_y],
+        });
     }
-    fields.push(words("bursts", bursts));
-    fields.push(bytes(
-        "oam",
-        visible(
-            state
-                .model
-                .carried
-                .sprites
-                .low
-                .iter()
-                .map(|e| [e.x, e.y, e.tile, e.attributes]),
-            &state.model.carried.sprites.high,
-        ),
-    ));
-    fields.push(words(
-        "palette",
-        state
-            .model
-            .carried
-            .palette
-            .0
-            .iter()
-            .map(|colour| colour.bits()),
-    ));
+    fields.push(Observation::encoded("explosion.bursts", &bursts)?);
     Ok(fields)
 }

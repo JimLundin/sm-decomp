@@ -31,8 +31,28 @@ use types::{Pair, Px, Side};
 use super::figure_vectors::VENT_STYLE;
 use super::population::{PALETTE_OWNERS, colour_sets};
 use super::source::Source;
-use crate::flag::RecordedFlag;
 use crate::{point, ridley_content, stand_in_content};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+enum SpriteUpload {
+    #[default]
+    None,
+    Upload,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+enum FadeWork {
+    #[default]
+    Steady,
+    Fading,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+enum RotationStart {
+    #[default]
+    Idle,
+    Starts,
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -152,14 +172,14 @@ struct OverlayRow {
     clock: u16,
     picture: PictureRow,
     #[serde(default)]
-    upload: RecordedFlag,
+    upload: SpriteUpload,
     colours: Option<ColourSet>,
     door: Option<DoorName>,
     figure: Option<FigureName>,
     origin: Option<[u16; 2]>,
     finished: Option<u16>,
     #[serde(default)]
-    fading: RecordedFlag,
+    fading: FadeWork,
     drawn: Option<u16>,
     platform: Option<u8>,
     beacon: Option<u16>,
@@ -168,7 +188,7 @@ struct OverlayRow {
     sound_limit: Option<u8>,
     draws: Option<usize>,
     #[serde(default)]
-    rotation: RecordedFlag,
+    rotation: RotationStart,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -247,7 +267,7 @@ impl OverlayRow {
         assert_eq!(draws, self.draws.unwrap_or(0));
         assert_eq!(
             turn.and_then(|turn| turn.start_rotation).is_some(),
-            self.rotation.is_set()
+            self.rotation == RotationStart::Starts
         );
     }
 
@@ -375,7 +395,7 @@ fn place(
     let overlay = placement.shaft_placement;
     assert_eq!(
         overlay.map(|overlay| overlay.upload),
-        if row.upload.is_set() {
+        if row.upload == SpriteUpload::Upload {
             Some(OverlaySpriteUpload)
         } else {
             None
@@ -470,7 +490,7 @@ fn turn(
         lights: Some(LightsInputs {
             stage: progress.stage,
             finished_frames: row.finished.unwrap_or(0),
-            fade_steps_taken: FadeSteps::new(u8::from(row.fading.is_set())).unwrap(),
+            fade_steps_taken: FadeSteps::new(u8::from(row.fading == FadeWork::Fading)).unwrap(),
         }),
         camera: anchor,
         contact: None,

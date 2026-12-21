@@ -1,39 +1,44 @@
 use super::super::compare::{Observation, framed};
+use super::super::light::ObservedLight;
 use super::super::{data_failure, readers::ExpectedCut, result::Outcome};
-use super::drawing::{bytes, quantity, visible, words};
+use super::drawing::ObservedBurst;
+use super::drawing::{
+    Context, EscapeRoute, FadeSchedule, StationHandoff, backdrop, bytes, context, quantity, timers,
+    words,
+};
 use super::{DESTINATION, FINISHED, FLOW, PENDING, STAGE, byte, word};
+use super::{Request, Stage};
+use enum_map::EnumMap;
 use oracle_record::FrameRecord;
+use scenes::explosion::state::{BackdropFrame, BurstGroup};
+use scenes::zebes::content::SubtitleChoice;
 
 #[derive(Default)]
 pub(crate) struct Observed {
-    slots: [Option<(usize, u16)>; 13],
-    launched: [u16; 4],
+    slots: [Option<(BurstGroup, u16)>; 13],
+    launched: EnumMap<BurstGroup, u16>,
     requested: Option<u16>,
 }
 
-pub(crate) fn phase(record: &FrameRecord) -> Result<u8, Outcome> {
+pub(super) fn phase(record: &FrameRecord) -> Result<Stage, Outcome> {
     Ok(match word(record, STAGE)? {
-        PENDING => 0,
-        0xc2e4 => 1,
-        0xc2f1 => 2,
-        0xc345 => 3,
-        0xc5ca => 4,
-        0xc610 => 5,
-        0xc627 => 6,
-        0xc699 => 7,
+        PENDING => Stage::Pending,
+        0xc2e4 => Stage::WaitingForMusic,
+        0xc2f1 => Stage::Revealing,
+        0xc345 => Stage::Station,
+        0xc5ca => Stage::Departing,
+        0xc610 => Stage::Holding,
+        0xc627 => Stage::Dimming,
+        0xc699 => Stage::Complete,
         _ => return Err(data_failure(Some(record.index), "native station stage")),
     })
 }
 
-pub(crate) fn sample(group: usize, picture: u16) -> Option<u16> {
-    if picture == 0 {
-        return Some(0);
-    }
+pub(super) fn sample(group: BurstGroup, picture: u16) -> Option<u16> {
     let pictures: &[u16] = match group {
-        0 | 1 => &[0x97f7, 0x97fe, 0x9805, 0x981b, 0x9831, 0x9847],
-        2 => &[0x98d2, 0x98d9, 0x98e0, 0x98e7],
-        3 => &[0x98ee, 0x9904, 0x991a, 0x9930, 0x996e, 0x9998],
-        _ => return None,
+        BurstGroup::First | BurstGroup::Middle => &[0x97f7, 0x97fe, 0x9805, 0x981b, 0x9831, 0x9847],
+        BurstGroup::Last => &[0x98d2, 0x98d9, 0x98e0, 0x98e7],
+        BurstGroup::Final => &[0x98ee, 0x9904, 0x991a, 0x9930, 0x996e, 0x9998],
     };
     pictures
         .iter()
@@ -41,16 +46,16 @@ pub(crate) fn sample(group: usize, picture: u16) -> Option<u16> {
         .and_then(|index| u16::try_from(index.saturating_add(1)).ok())
 }
 
-pub(crate) fn track(pointer: u16, timer: u16, loops: u16) -> Option<(usize, i32)> {
+pub(super) fn track(pointer: u16, timer: u16, loops: u16) -> Option<(BurstGroup, i32)> {
     let (group, first, frames, pictures, pass_frames, passes, blank) = match pointer {
-        0xccdb => return Some((0, i32::from(timer).saturating_neg())),
-        0xccf5 => return Some((1, i32::from(timer).saturating_neg())),
-        0xcd1b => return Some((2, i32::from(timer).saturating_neg())),
-        0xce1b => return Some((3, i32::from(timer).saturating_neg())),
-        0xccdf..=0xccf3 => (0, 0xccdf, 3u16, 6u16, 0u16, None, 0u16),
-        0xccfd..=0xcd15 => (1, 0xccfd, 3, 6, 34, Some(6u16), 16),
-        0xcd23..=0xcd33 => (2, 0xcd23, 5, 4, 28, Some(7), 8),
-        0xce1f..=0xce33 => (3, 0xce1f, 5, 6, 0, None, 0),
+        0xccdb => return Some((BurstGroup::First, i32::from(timer).saturating_neg())),
+        0xccf5 => return Some((BurstGroup::Middle, i32::from(timer).saturating_neg())),
+        0xcd1b => return Some((BurstGroup::Last, i32::from(timer).saturating_neg())),
+        0xce1b => return Some((BurstGroup::Final, i32::from(timer).saturating_neg())),
+        0xccdf..=0xccf3 => (BurstGroup::First, 0xccdf, 3u16, 6u16, 0u16, None, 0u16),
+        0xccfd..=0xcd15 => (BurstGroup::Middle, 0xccfd, 3, 6, 34, Some(6u16), 16),
+        0xcd23..=0xcd33 => (BurstGroup::Last, 0xcd23, 5, 4, 28, Some(7), 8),
+        0xce1f..=0xce33 => (BurstGroup::Final, 0xce1f, 5, 6, 0, None, 0),
         _ => return None,
     };
     let index = pointer.checked_sub(first)?.checked_div(4)?;
@@ -78,13 +83,9 @@ impl Observed {
     fn bursts(&mut self, record: &FrameRecord) -> Result<Observation, Outcome> {
         let mut out = Vec::new();
         for (rank, slot) in self.slots.iter_mut().enumerate() {
-            out.extend(
-                burst_words(record, rank, slot, &mut self.launched)?
-                    .into_iter()
-                    .flatten(),
-            );
+            out.extend(observed_burst(record, rank, slot, &mut self.launched)?);
         }
-        Ok(words("bursts", out))
+        Observation::encoded("explosion.bursts", &out)
     }
 
     pub(crate) fn read(
@@ -100,26 +101,35 @@ impl Observed {
                 "station retained landing destination",
             ));
         }
-        if stage == 0 && (began != 0 || self.requested.is_none()) {
-            let request = match began {
-                0 => prior,
-                _ => now,
-            };
+        let request = if began == Stage::Pending { prior } else { now };
+        if stage == Stage::Pending && (began != Stage::Pending || self.requested.is_none()) {
             self.requested = Some(word(request, FINISHED)?);
         }
         let mut fields = Vec::from([
-            quantity("stage", stage),
-            quantity("light", byte(now, 0x51)?),
-            words(
-                "context",
-                [
-                    word(now, FINISHED)?,
-                    u16::from(word(now, DESTINATION)? == 0x22),
-                    word(now, 0x09c4)?,
-                    u16::from(word(now, 0x09e2)? != 0),
-                    u16::from(stage == 7),
-                ],
-            ),
+            Observation::encoded("explosion.stage", &stage)?,
+            Observation::encoded(
+                "explosion.light",
+                &ObservedLight::recorded(byte(now, 0x51)?),
+            )?,
+            context(Context {
+                finished: word(now, FINISHED)?,
+                destination: if word(now, DESTINATION)? == 0x22 {
+                    EscapeRoute::LandingSite
+                } else {
+                    EscapeRoute::OtherDestination
+                },
+                maximum: word(now, 0x09c4)?,
+                subtitles: if word(now, 0x09e2)? == 0 {
+                    SubtitleChoice::EnglishOnly
+                } else {
+                    SubtitleChoice::WithJapanese
+                },
+                handoff: if stage == Stage::Complete {
+                    StationHandoff::Complete
+                } else {
+                    StationHandoff::InScene
+                },
+            })?,
             bytes(
                 "health",
                 framed(
@@ -128,7 +138,7 @@ impl Observed {
                 )?,
             ),
         ]);
-        if stage == 0 {
+        if stage == Stage::Pending {
             fields.push(self.dark(now)?);
         } else {
             fields.extend(scene(now, stage)?);
@@ -154,12 +164,12 @@ impl Observed {
     }
 }
 
-fn burst_words(
+fn observed_burst(
     record: &FrameRecord,
     rank: usize,
-    slot: &mut Option<(usize, u16)>,
-    launched: &mut [u16; 4],
-) -> Result<Option<[u16; 8]>, Outcome> {
+    slot: &mut Option<(BurstGroup, u16)>,
+    launched: &mut EnumMap<BurstGroup, u16>,
+) -> Result<Option<ObservedBurst>, Outcome> {
     let offset = 14usize.saturating_sub(rank).saturating_mul(2);
     let pointer = word(record, 0x1b1dusize.saturating_add(offset))?;
     if matches!(pointer, 0 | 0xce39 | 0xce3f | 0xce47) {
@@ -172,45 +182,41 @@ fn burst_words(
         word(record, 0x1b7dusize.saturating_add(offset))?,
     )
     .ok_or_else(|| data_failure(Some(record.index), "native station burst track"))?;
-    let occurrence = burst_identity(slot, launched, group, record.index)?;
-    let age = i16::try_from(age)
-        .map_err(|_| data_failure(Some(record.index), "native burst age"))?
-        .cast_unsigned();
-    let picture = sample(group, word(record, 0x1a5dusize.saturating_add(offset))?)
-        .ok_or_else(|| data_failure(Some(record.index), "native burst picture"))?;
-    let [x, fine_x, y, fine_y] = native_point(record, offset)?;
-    Ok(Some([
-        u16::try_from(group.saturating_add(1)).unwrap_or_default(),
+    let occurrence = burst_identity(slot, launched, group);
+    let picture = match word(record, 0x1a5dusize.saturating_add(offset))? {
+        0 => None,
+        value => Some(
+            sample(group, value)
+                .ok_or_else(|| data_failure(Some(record.index), "native burst picture"))?,
+        ),
+    };
+    Ok(Some(ObservedBurst {
+        group,
         occurrence,
-        age,
+        age: i16::try_from(age)
+            .map_err(|_| data_failure(Some(record.index), "native burst age"))?,
         picture,
-        x,
-        fine_x,
-        y,
-        fine_y,
-    ]))
+        position: native_point(record, offset)?,
+    }))
 }
 
 fn burst_identity(
-    slot: &mut Option<(usize, u16)>,
-    launched: &mut [u16; 4],
-    group: usize,
-    cut: u64,
-) -> Result<u16, Outcome> {
+    slot: &mut Option<(BurstGroup, u16)>,
+    launched: &mut EnumMap<BurstGroup, u16>,
+    group: BurstGroup,
+) -> u16 {
     if let Some((previous, id)) = *slot
         && group == previous
     {
-        return Ok(id);
+        return id;
     }
-    let count = launched
-        .get_mut(group)
-        .ok_or_else(|| data_failure(Some(cut), "native burst group"))?;
+    let count = &mut launched[group];
     *count = count.saturating_add(1);
     *slot = Some((group, *count));
-    Ok(*count)
+    *count
 }
 
-fn scene(record: &FrameRecord, stage: u8) -> Result<[Observation; 4], Outcome> {
+fn scene(record: &FrameRecord, stage: Stage) -> Result<[Observation; 3], Outcome> {
     let pose = words(
         "pose",
         [
@@ -222,111 +228,64 @@ fn scene(record: &FrameRecord, stage: u8) -> Result<[Observation; 4], Outcome> {
             word(record, 0x1995)?,
         ],
     );
-    let transform = words(
-        "transform",
-        [
-            word(record, 0x78)?,
-            word(record, 0x7a)?,
-            word(record, 0x7c)?,
-            word(record, 0x7e)?,
-            word(record, 0xb1)?,
-            word(record, 0xb3)?,
-            word(record, 0x80)?,
-            word(record, 0x82)?,
-        ],
-    );
-    let timers = words(
-        "timers",
-        [
-            word(record, 0x1a51)?,
-            if matches!(stage, 1 | 2 | 6) {
-                word(record, 0x0725)?
-            } else {
-                0
-            },
-            if stage == 5 { word(record, 0x1a49)? } else { 0 },
-        ],
-    );
+    let fade = if matches!(
+        stage,
+        Stage::WaitingForMusic | Stage::Revealing | Stage::Dimming
+    ) {
+        match word(record, 0x0725)? {
+            0 => FadeSchedule::NoWait,
+            count => FadeSchedule::Wait(count),
+        }
+    } else {
+        FadeSchedule::NoWait
+    };
+    let timers = timers(
+        word(record, 0x1a51)?,
+        fade,
+        if stage == Stage::Holding {
+            word(record, 0x1a49)?
+        } else {
+            0
+        },
+    )?;
     let mut sky = Vec::from(native_point(record, 30)?);
     sky.extend(native_point(record, 2)?);
-    sky.push(match word(record, 0x1a5d)? {
-        0x8fe7 => 1,
-        0x93d1 => 0,
+    let frame = match word(record, 0x1a5d)? {
+        0x8fe7 => BackdropFrame::Second,
+        0x93d1 => BackdropFrame::First,
         _ => return Err(data_failure(Some(record.index), "native station backdrop")),
-    });
-    Ok([pose, transform, timers, words("sky", sky)])
+    };
+    Ok([pose, timers, backdrop(sky, frame)?])
 }
 
 fn outputs(
     prior: &FrameRecord,
     now: &FrameRecord,
-    began: u8,
-    stage: u8,
+    began: Stage,
+    stage: Stage,
 ) -> Result<Vec<Observation>, Outcome> {
-    let mut fields = Vec::new();
-    let setup = began == 0 && stage == 1;
+    let setup = began == Stage::Pending && stage == Stage::WaitingForMusic;
     let flash = word(prior, 0x18b4)? == 0 && word(now, 0x18b4)? != 0;
     let mut events = Vec::new();
     if setup {
-        events.extend([1, 2]);
+        events.extend([Request::InstallArt, Request::ReplaceSpacePalette]);
         events.extend(super::colour_requests(prior, now)?);
     }
-    for [song, delay] in super::super::music_request::queued_since(&prior.wram, &now.wram)? {
-        events.extend([3, song, delay]);
+    for command in super::super::music_request::queued_since(&prior.wram, &now.wram)? {
+        events.push(Request::music(command)?);
     }
     if flash {
-        events.extend([4, word(now, 0x0ce2)?, word(now, 0x0ce4)?, 5, 6]);
-        fields.push(map(now, "ship-front", 0..0x300)?);
-        fields.push(map(now, "empty-lower", 0x300..0x600)?);
+        events.extend([
+            Request::Flash {
+                x: word(now, 0x0ce2)?,
+                y: word(now, 0x0ce4)?,
+            },
+            Request::UpperMap,
+            Request::LowerMap,
+        ]);
     }
-    if stage == 7 && began != 7 {
-        events.push(7);
+    if stage == Stage::Complete && began != Stage::Complete {
+        events.push(Request::BeginFlight);
     }
-    if setup {
-        fields.push(map(now, "map", 0..0x4000)?);
-        fields.push(bytes(
-            "plane-tiles",
-            vram(now, 0..0x4000)?
-                .iter()
-                .map(|w| w.to_le_bytes()[1])
-                .collect(),
-        ));
-        fields.push(words(
-            "sprite-tiles",
-            vram(now, 0x6000..0x8000)?.iter().copied(),
-        ));
-    }
-    fields.push(words("requests", events));
-    if stage != 0 {
-        let (low, high) = now
-            .oam
-            .split_at_checked(512)
-            .ok_or_else(|| data_failure(Some(now.index), "station OAM"))?;
-        fields.push(bytes(
-            "oam",
-            visible(low.as_chunks::<4>().0.iter().copied(), high),
-        ));
-        fields.push(words("palette", now.cgram.iter().copied()));
-    }
-    Ok(fields)
-}
-
-fn vram(record: &FrameRecord, range: std::ops::Range<usize>) -> Result<&[u16], Outcome> {
-    record
-        .vram
-        .get(range)
-        .ok_or_else(|| data_failure(Some(record.index), "station drawing page"))
-}
-fn map(
-    record: &FrameRecord,
-    name: &str,
-    range: std::ops::Range<usize>,
-) -> Result<Observation, Outcome> {
-    Ok(bytes(
-        name,
-        vram(record, range)?
-            .iter()
-            .map(|w| w.to_le_bytes()[0])
-            .collect(),
-    ))
+    Ok(vec![Observation::encoded("explosion.requests", &events)?])
 }

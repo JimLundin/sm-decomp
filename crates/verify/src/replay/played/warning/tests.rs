@@ -1,0 +1,195 @@
+use super::{clock, native, sign, *};
+use crate::replay::compared;
+use crate::replay::played::{Stop, rows::Playback, seed_controller, tests::RoomFixture};
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn warning_sign_samples_the_ink_and_its_published_colours() -> Result<(), Outcome> {
+    let fixture = RoomFixture::load()?;
+    let (mut run, mut rows, ready) = fixture.start("samus-ceres-push", 1270)?;
+    let controller = seed_controller(&ready)?;
+    assert_eq!(
+        run.through(&mut rows, Playback::new(ready, controller, 1271..=1284))?,
+        (14, Stop::End)
+    );
+
+    let heading = rows.record(1284)?;
+    let native = native::state(&heading)?;
+    let picture = &run.warning_picture;
+    let live = &run.view()?.video.video;
+    let check = |video| {
+        let (expected, actual) = sign::compare(
+            &picture.footprint,
+            (picture.plane, native.phase),
+            &heading,
+            video,
+        )?;
+        compared(1284, &expected, &actual)
+    };
+    check(live)?;
+
+    let mut unused = live.clone();
+    unused.memory.cgram[96].0 ^= 1;
+    unused.memory.cgram[97].0 ^= 0x8000;
+    unused.memory.vram[0x7ef0] ^= u16::MAX;
+    check(&unused)?;
+
+    let mut glow = live.clone();
+    glow.memory.cgram[97].0 ^= 1;
+    assert_eq!(check(&glow), Err(difference(1284, "ridley.warning.text")));
+
+    let mut glyph = live.clone();
+    glyph.memory.vram[picture.footprint.heading.start] ^= 1;
+    assert_eq!(check(&glyph), Err(difference(1284, "ridley.warning.text")));
+
+    let mut restored = run.restore_room(1284)?;
+    let controller = seed_controller(&heading)?;
+    assert_eq!(
+        restored.through(&mut rows, Playback::new(heading, controller, 1285..=1413))?,
+        (129, Stop::End)
+    );
+    Ok(())
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn warning_clock_checks_visible_art_and_the_held_publication() -> Result<(), Outcome> {
+    let fixture = RoomFixture::load()?;
+    let (mut run, mut rows, ready) = fixture.start("chain-any-0006-E0B5", 1270)?;
+    let controller = seed_controller(&ready)?;
+    let carried = ready.vram[0x7ef0..0x7f00].to_vec();
+    assert_eq!(
+        run.through(&mut rows, Playback::new(ready, controller, 1271..=1603))?,
+        (333, Stop::End)
+    );
+    let exposure = rows.record(1603)?;
+    check_short_sheet(run.view()?.video, &exposure, &carried)?;
+    let controller = seed_controller(&exposure)?;
+    assert_eq!(
+        run.through(&mut rows, Playback::new(exposure, controller, 1604..=1610))?,
+        (7, Stop::End)
+    );
+    let before = rows.record(1610)?;
+    let pending = run.view()?.video.clock_picture.published.clone();
+    let countdown = begun(&before)?;
+    let check = |video| {
+        let (expected, actual) = clock::fields(
+            &before,
+            video,
+            (countdown, rooms::doors::PassagePublication::Publishes),
+        )?;
+        compared(1610, &expected, &actual)
+    };
+    let live = run.view()?.video;
+    check(live)?;
+
+    let mut unused = live.clone();
+    unused.video.memory.cgram[208].0 ^= 1;
+    unused.video.memory.vram[0x100] ^= 1;
+    unused.clock_picture.published.insert(0, [0, 240, 0, 0, 0]);
+    check(&unused)?;
+
+    let mut coloured = live.clone();
+    coloured.video.memory.cgram[209].0 ^= 1;
+    assert_eq!(
+        check(&coloured),
+        Err(difference(1610, "ridley.warning.clock.colours"))
+    );
+
+    let mut misplaced = live.clone();
+    misplaced.clock_picture.published[0][0] ^= 1;
+    assert_eq!(
+        check(&misplaced),
+        Err(difference(1610, "ridley.warning.clock.published"))
+    );
+
+    let mut resumed = run.restore_room(1610)?;
+    let controller = seed_controller(&before)?;
+    rows.replay(
+        Playback::new(before, controller, 1611..=1613),
+        (),
+        |(), turn, _| {
+            turn.advance_checked(&mut resumed)?;
+            if turn.cut == 1611 {
+                let countdown = begun(turn.current)?;
+                let mut stale = resumed.view()?.video.clone();
+                stale.clock_picture.published.clone_from(&pending);
+                let (expected, actual) = clock::fields(
+                    turn.current,
+                    &stale,
+                    (countdown, rooms::doors::PassagePublication::Publishes),
+                )?;
+                assert_eq!(
+                    compared(1611, &expected, &actual),
+                    Err(difference(1611, "ridley.warning.clock.published"))
+                );
+            }
+            if turn.cut == 1613 {
+                check_pending(resumed.view()?.video, turn.current)?;
+            }
+            Ok(())
+        },
+    )
+}
+
+fn check_pending(
+    video: &played::room_video::RoomVideo,
+    record: &oracle_record::FrameRecord,
+) -> Result<(), Outcome> {
+    use rooms::doors::PassagePublication::{Held, Publishes};
+
+    let countdown = begun(record)?;
+    let check = |video, at| {
+        let (expected, actual) = clock::fields(record, video, (countdown, at))?;
+        compared(record.index, &expected, &actual)
+    };
+    check(video, Held)?;
+
+    let mut stale = video.clone();
+    stale.clock_picture.prepared.clear();
+    check(&stale, Publishes)?;
+    assert_eq!(
+        check(&stale, Held),
+        Err(difference(1613, "ridley.warning.clock.prepared"))
+    );
+    Ok(())
+}
+
+fn check_short_sheet(
+    video: &played::room_video::RoomVideo,
+    record: &oracle_record::FrameRecord,
+    carried: &[u16],
+) -> Result<(), Outcome> {
+    let countdown = begun(record)?;
+    let check = |video| {
+        let (expected, actual) = clock::fields(
+            record,
+            video,
+            (countdown, rooms::doors::PassagePublication::Publishes),
+        )?;
+        compared(record.index, &expected, &actual)
+    };
+    check(video)?;
+
+    let mut missing = video.clone();
+    missing.video.memory.vram[0x7ef0..0x7f00].copy_from_slice(carried);
+    assert_eq!(
+        check(&missing),
+        Err(difference(1603, "ridley.warning.clock.published"))
+    );
+    Ok(())
+}
+
+fn begun(record: &oracle_record::FrameRecord) -> Result<hud::BegunCountdown, Outcome> {
+    match native::state(record)?.countdown {
+        hud::Countdown::Begun(clock) => Ok(clock),
+        hud::Countdown::Dormant => Err(data_failure(Some(record.index), "begun warning countdown")),
+    }
+}
+
+fn difference(cut: u64, field: &str) -> Outcome {
+    Outcome::Difference {
+        cut,
+        field: field.into(),
+    }
+}

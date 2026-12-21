@@ -9,33 +9,35 @@ use ::rooms::doors::EscapeRoute;
 use ::rooms::loader::{RoomId, TilesetId};
 pub use types::{BossKind, Event, Fixed, Heading, Item, Pair, Px, Set, Side};
 
-use crate::assets::actors::{DoorEnemyTiles, EnemyGraphics, EnemyTilePatch};
+use crate::assets::actors::{
+    DoorEnemyTiles, EnemyGraphics, EnemySheets, EnemyTilePatch, EnemyTileSource,
+};
 use crate::level::{Block, BlockKind, ScrollArea};
 use crate::plm::PlmPopulation;
 use crate::room::{Area, Screens, Scrollers};
 use types::DoorwayId;
 use types::room_cell::{DoorMark, DoorPlace, RoomMarkFlag};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Door {
     To(DoorwayId),
     Nowhere,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PlacedDoor {
     pub exit: Door,
     pub footprint: Vec<DoorCellPlacement>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DoorCellPlacement {
     pub version: usize,
     pub cell: types::Cell,
     pub flag: RoomMarkFlag,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Doorway {
     pub id: DoorwayId,
     pub room: RoomId,
@@ -54,7 +56,7 @@ impl Doorway {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RoomSetup {
     CeresHaze,
     CeresHazeDoorShut { top: [u16; 2] },
@@ -72,7 +74,7 @@ impl RoomSetup {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ScreenCoordinate(pub u8);
 
 impl ScreenCoordinate {
@@ -82,7 +84,7 @@ impl ScreenCoordinate {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Arrival {
     pub way: Heading,
     pub view: Pair<ScreenCoordinate>,
@@ -92,20 +94,20 @@ pub struct Arrival {
 
 pub use session::progress::Condition;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct MapPlace {
     pub area: Area,
     pub x: u8,
     pub y: u8,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Back {
     Level,
     Background,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Version {
     pub music: ::rooms::doors::RoomMusic,
     pub level: Vec<Block>,
@@ -120,19 +122,19 @@ pub struct Version {
     pub setup: RoomSetup,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Conditional {
     pub condition: Condition,
     pub version: Version,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ItemLighting {
     Lit,
     Dark,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Room {
     pub id: RoomId,
     pub place: MapPlace,
@@ -160,6 +162,20 @@ impl Room {
             return Some(&self.default);
         }
         self.conditional.get(place).map(|entry| &entry.version)
+    }
+
+    fn enemy_tile_sources(&self) -> impl Iterator<Item = EnemyTileSource> {
+        self.conditional
+            .iter()
+            .map(|entry| &entry.version)
+            .chain(std::iter::once(&self.default))
+            .flat_map(|version| {
+                version
+                    .starting_enemy_tiles
+                    .iter()
+                    .map(|patch| patch.source)
+                    .chain(version.door_enemy_tiles.iter().map(|patch| patch.source))
+            })
     }
 
     #[must_use]
@@ -196,10 +212,11 @@ impl Room {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct World {
     rooms: Vec<Room>,
     doorways: Vec<Doorway>,
+    enemy_sheets: EnemySheets,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -209,25 +226,43 @@ pub enum Inconsistent {
     MissingDoorway(RoomId),
     DoorFootprint(RoomId),
     DoorCapacity(RoomId),
+    MissingEnemySheet(RoomId, EnemyTileSource),
 }
 
-fn repeated<T, K: PartialEq>(items: &[T], key: impl Fn(&T) -> K) -> Option<K> {
-    items.iter().enumerate().find_map(|(place, item)| {
-        let own = key(item);
-        if items.iter().take(place).any(|earlier| key(earlier) == own) {
-            Some(own)
-        } else {
-            None
-        }
-    })
+fn repeated<T, K: Copy + Ord>(items: &[T], key: impl Fn(&T) -> K) -> Option<K> {
+    let mut seen = std::collections::BTreeSet::new();
+    items.iter().map(key).find(|id| !seen.insert(*id))
 }
 
 impl World {
     pub fn new(rooms: Vec<Room>, doorways: Vec<Doorway>) -> Result<Self, Inconsistent> {
-        if let Some(id) = repeated(&rooms, |room| room.id) {
+        Self::with_enemy_sheets(rooms, doorways, EnemySheets::new())
+    }
+
+    pub fn with_enemy_sheets(
+        rooms: Vec<Room>,
+        doorways: Vec<Doorway>,
+        enemy_sheets: EnemySheets,
+    ) -> Result<Self, Inconsistent> {
+        let world = Self {
+            rooms,
+            doorways,
+            enemy_sheets,
+        };
+        world.validate()?;
+        Ok(world)
+    }
+
+    pub(crate) fn validate(&self) -> Result<(), Inconsistent> {
+        let Self {
+            rooms,
+            doorways,
+            enemy_sheets,
+        } = self;
+        if let Some(id) = repeated(rooms, |room| room.id) {
             return Err(Inconsistent::RepeatedRoom(id));
         }
-        if let Some(id) = repeated(&doorways, |doorway| doorway.id) {
+        if let Some(id) = repeated(doorways, |doorway| doorway.id) {
             return Err(Inconsistent::RepeatedDoorway(id));
         }
         if let Some(room) = rooms
@@ -254,7 +289,21 @@ impl World {
         }) {
             return Err(Inconsistent::DoorFootprint(room.id));
         }
-        Ok(Self { rooms, doorways })
+        let missing_sheet = rooms.iter().find_map(|room| {
+            let source = room
+                .enemy_tile_sources()
+                .find(|source| !enemy_sheets.contains_key(source))?;
+            Some(Inconsistent::MissingEnemySheet(room.id, source))
+        });
+        if let Some(error) = missing_sheet {
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    #[must_use]
+    pub const fn enemy_sheets(&self) -> &EnemySheets {
+        &self.enemy_sheets
     }
 
     #[must_use]

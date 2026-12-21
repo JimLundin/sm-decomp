@@ -1,10 +1,12 @@
 #![cfg(test)]
 
+mod light_vectors;
 mod saved_arrival;
 
 use core::num;
 
-use render::light::{FadeCount, Level, ScreenLight};
+use light_vectors::{RulesRow, ScreenRow};
+use render::light::{FadeCount, Level};
 use render::{
     Colour, OwnerSets, PALETTE_SLOTS, Palette, ROW_COLOURS, RowColours, SEEN_COLOURS, SeenColours,
     SpriteSet,
@@ -44,27 +46,6 @@ struct Vector {
 enum Source {
     Recorded,
     Constructed,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RulesRow {
-    rhythm: FadeCount,
-}
-
-#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
-enum ScreenRow {
-    Blanked,
-    Shown,
-}
-
-impl ScreenRow {
-    const fn at(self, level: Level) -> ScreenLight {
-        match self {
-            Self::Blanked => ScreenLight::Blank(level),
-            Self::Shown => ScreenLight::Lit(level),
-        }
-    }
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -115,26 +96,37 @@ struct BeginsRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct InputsRow {
-    start_ready: StartLoading,
+    start_loading: StartLoading,
     arrival_x: String,
     suit: Option<Vec<String>>,
     colours: Option<GoalColoursRow>,
-    pause_begins: Option<bool>,
+    music_pause: Option<MusicPause>,
     own: Option<Vec<String>>,
     start: Option<StartRow>,
 }
 
+#[derive(Deserialize)]
+enum MusicPause {
+    Starts,
+    Unchanged,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum PlayArrival {
+    Waiting,
+    Begins,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum BarArrival {
+    Unchanged,
+    Raised,
+}
+
 #[derive(Deserialize, PartialEq, Eq)]
-#[serde(from = "bool")]
 enum StartLoading {
     Pending,
     Ready,
-}
-
-impl From<bool> for StartLoading {
-    fn from(ready: bool) -> Self {
-        if ready { Self::Ready } else { Self::Pending }
-    }
 }
 
 #[derive(Deserialize)]
@@ -170,9 +162,8 @@ struct IndexedGoal {
 struct OutputRow {
     arrives: Option<[String; 2]>,
     pad: Option<[String; 2]>,
-    map_shown: Option<bool>,
-    play_begins: Option<bool>,
-    status_bar_up: Option<bool>,
+    play: Option<PlayArrival>,
+    status_bar: Option<BarArrival>,
     others: Option<Others>,
     goal: Option<GoalAfter>,
     goal_at: Option<Vec<IndexedGoal>>,
@@ -304,8 +295,16 @@ fn start(inputs: Option<&InputsRow>) -> Start {
 fn news(inputs: Option<&InputsRow>) -> Set<LoadingNews> {
     let mut news = Set::default();
     if let Some(row) = inputs {
-        news[LoadingNews::MusicPauseBegins] = row.pause_begins.unwrap_or(false);
-        news[LoadingNews::StartReady] = row.start_ready == StartLoading::Ready;
+        if matches!(row.music_pause, Some(MusicPause::Starts)) {
+            news.insert(LoadingNews::MusicPauseBegins);
+        } else {
+            news.remove(LoadingNews::MusicPauseBegins);
+        }
+        if row.start_loading == StartLoading::Ready {
+            news.insert(LoadingNews::StartReady);
+        } else {
+            news.remove(LoadingNews::StartReady);
+        }
     }
     news
 }
@@ -318,9 +317,10 @@ fn output_mismatches(
     let mut wrong = Vec::new();
     let arrives = output.and_then(|o| o.arrives.as_ref()).map(place);
     let pad = output.and_then(|o| o.pad.as_ref()).map(place);
-    let map_shown = output.and_then(|o| o.map_shown).unwrap_or(false);
-    let play_begins = output.and_then(|o| o.play_begins).unwrap_or(false);
-    let status_bar_up = output.and_then(|o| o.status_bar_up).unwrap_or(false);
+    let play = output.and_then(|o| o.play).unwrap_or(PlayArrival::Waiting);
+    let bar = output
+        .and_then(|o| o.status_bar)
+        .unwrap_or(BarArrival::Unchanged);
     let place_now = report.arrival.as_ref().map(|a| a.place);
     if arrives != place_now {
         wrong.push(format!("arrives: expected {arrives:?}, got {place_now:?}"));
@@ -328,14 +328,11 @@ fn output_mismatches(
     if pad != place_now {
         wrong.push(format!("pad: expected {pad:?}, got {place_now:?}"));
     }
-    if map_shown != report.arrival.is_some() {
-        wrong.push(format!("map_shown: expected {map_shown}"));
+    if (play == PlayArrival::Begins) != report.play_begins() {
+        wrong.push(format!("play: expected {play:?}"));
     }
-    if play_begins != report.play_begins() {
-        wrong.push(format!("play_begins: expected {play_begins}"));
-    }
-    if status_bar_up != report.status_bar_up.is_some() {
-        wrong.push(format!("status_bar_up: expected {status_bar_up}"));
+    if (bar == BarArrival::Raised) != report.status_bar_up.is_some() {
+        wrong.push(format!("status_bar: expected {bar:?}"));
     }
     if let Some(arrival) = report.arrival.as_ref()
         && arrival.facing != Facing::Screen
@@ -412,7 +409,7 @@ fn run_begins(vector: &Vector, begins: &BeginsRow) -> Vec<String> {
         &expected_goal,
     ));
     assert!(
-        output.arrives.is_none() && output.status_bar_up.is_none() && output.now.is_none(),
+        output.arrives.is_none() && output.status_bar.is_none() && output.now.is_none(),
         "the new game's beginning reports only its start"
     );
     wrong

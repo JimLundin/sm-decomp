@@ -105,16 +105,9 @@ pub enum VersionSetup {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, serde::Serialize)]
-#[serde(from = "bool")]
 pub enum HazePlacement {
     None,
-    Place,
-}
-
-impl From<bool> for HazePlacement {
-    fn from(places_haze: bool) -> Self {
-        if places_haze { Self::Place } else { Self::None }
-    }
+    Ceres,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
@@ -167,7 +160,7 @@ impl RoomPlan {
 impl BeamColours {
     #[must_use]
     pub fn palette_key(mut switched_on: Set<Beam>) -> Set<Beam> {
-        switched_on[Beam::Charge] = false;
+        switched_on.remove(Beam::Charge);
         switched_on
     }
 }

@@ -1,0 +1,161 @@
+pub(super) mod art;
+mod visibility;
+
+use crate::replay::plane::{PlaneEdge, PublishedTransform};
+
+use crate::replay::compare::Observation;
+use game::state::video::{Layer, Registers, SCROLL_BITS};
+
+const OBJECT_LAYER: u32 = 0x10;
+const MODE_BITS: u8 = 7;
+const EXTRA_AFFINE_BACKGROUND: u8 = 0x40;
+const WIDE_BG1: u8 = 0x10;
+const FLIPS: u8 = 0b11;
+const SCREEN_OVERFLOW: u8 = 0x80;
+const FILL_FROM_TILE_ZERO: u8 = 0x40;
+
+use crate::replay::sprites::{SpritePicture, oam_bytes};
+
+pub(in crate::replay) fn zebes(
+    record: &oracle_record::FrameRecord,
+    video: &game::state::video::Video,
+    cut: u64,
+) -> Result<(), super::Outcome> {
+    departure(record, video, cut)?;
+    visibility::check(record, video, cut)
+}
+
+pub(in crate::replay) fn departure(
+    record: &oracle_record::FrameRecord,
+    video: &game::state::video::Video,
+    cut: u64,
+) -> Result<(), super::Outcome> {
+    let native = crate::ppu::registers(&record.ppu);
+    let (mut expected, mut actual) = (Vec::new(), Vec::new());
+    observe((&mut expected, &mut actual), record, &native, video)?;
+    crate::replay::compared(cut, &expected, &actual)?;
+    art::check((record, &native), video, cut)
+}
+
+pub(super) fn observe(
+    (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
+    record: &oracle_record::FrameRecord,
+    native: &Registers,
+    video: &game::state::video::Video,
+) -> Result<(), super::Outcome> {
+    plane((expected, actual), native, &video.committed)?;
+    if lit(native) && native.main_screen.contains(Layer::Objects) {
+        let field = |picture: SpritePicture| Observation {
+            field: "cinematic.sprites".into(),
+            bytes: picture.draws(),
+        };
+        expected.push(field(SpritePicture::published(&record.oam, native)?));
+        actual.push(field(SpritePicture::published(
+            &oam_bytes(&video.memory.oam),
+            &video.committed,
+        )?));
+    }
+    Ok(())
+}
+
+fn plane(
+    (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
+    native: &Registers,
+    committed: &Registers,
+) -> Result<(), super::Outcome> {
+    expected.push(light(native));
+    actual.push(light(committed));
+    if !lit(native) {
+        return Ok(());
+    }
+    let main = |registers| quantity("main", main_layers(registers).into());
+    expected.push(main(native));
+    actual.push(main(committed));
+    if native.main_screen.contains(Layer::Bg1) {
+        expected.extend(background(native));
+        actual.extend(background(committed));
+        if native.mode.is_mode7() {
+            expected.extend(affine(native)?);
+            actual.extend(affine(committed)?);
+        } else {
+            expected.push(tile_side(native));
+            actual.push(tile_side(committed));
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn light(registers: &Registers) -> Observation {
+    quantity(
+        "light",
+        i64::from(if registers.is_forced_blank() {
+            0
+        } else {
+            registers.brightness.0 & 0x0f
+        }),
+    )
+}
+
+pub(super) const fn lit(registers: &Registers) -> bool {
+    !registers.is_forced_blank() && registers.brightness.0 & 0x0f != 0
+}
+
+const fn main_layers(registers: &Registers) -> u32 {
+    let backgrounds = match registers.mode.0 & MODE_BITS {
+        0 => 0b1111,
+        1 => 0b0111,
+        6 => 0b0001,
+        7 if registers.settings.0 & EXTRA_AFFINE_BACKGROUND == 0 => 0b0001,
+        _ => 0b0011,
+    };
+    registers.main_screen.bits & (backgrounds | OBJECT_LAYER)
+}
+
+fn tile_side(registers: &Registers) -> Observation {
+    quantity(
+        "tile-side",
+        if registers.mode.0 & WIDE_BG1 == 0 {
+            8
+        } else {
+            16
+        },
+    )
+}
+
+fn background(registers: &Registers) -> [Observation; 3] {
+    let [bg1, ..] = registers.scroll;
+    let [map, ..] = registers.tilemaps;
+    let position = |value: u16, extra_page: u8| {
+        if registers.mode.is_mode7() {
+            return value & SCROLL_BITS;
+        }
+        let last_pixel = if map.0 & extra_page == 0 { 255 } else { 511 };
+        value & last_pixel
+    };
+    [
+        quantity("layout", i64::from(registers.mode.0 & MODE_BITS)),
+        quantity("scroll-x", i64::from(position(bg1.x, 1))),
+        quantity("scroll-y", i64::from(position(bg1.y, 2))),
+    ]
+}
+
+fn affine(registers: &Registers) -> Result<[Observation; 2], super::Outcome> {
+    let plane = registers.mode7;
+    let select = plane.select.0;
+    let mut effective = select & (FLIPS | SCREEN_OVERFLOW);
+    if select & SCREEN_OVERFLOW != 0 {
+        effective |= select & FILL_FROM_TILE_ZERO;
+    }
+    let transform = PublishedTransform::from_plane(plane, PlaneEdge::read(plane));
+    Ok([
+        Observation::unframed("cinematic.plane.transform", &transform)?,
+        quantity("orientation-and-edges", effective.into()),
+    ])
+}
+
+fn quantity(field: &str, value: i64) -> Observation {
+    Observation::quantity(format!("cinematic.plane.{field}"), value)
+}
+
+#[cfg(test)]
+mod tests;

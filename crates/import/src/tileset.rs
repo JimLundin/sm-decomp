@@ -71,16 +71,20 @@ pub fn import(rom: Lorom<'_>, world: &World) -> Result<Tilesets, Refused> {
 }
 
 fn block_source(world: &World, id: TilesetId) -> Result<BlockSource, Refused> {
-    let mut areas = world.rooms().filter_map(|room| {
-        let drawn = (0..=room.conditional.len())
-            .filter_map(|place| room.version(place))
-            .any(|version| version.tileset == id);
-        if drawn {
-            Some(BlockSource::from(room.place.area != Area::Ceres))
-        } else {
-            None
-        }
-    });
+    let mut areas = world
+        .rooms()
+        .filter(|room| {
+            (0..=room.conditional.len())
+                .filter_map(|place| room.version(place))
+                .any(|version| version.tileset == id)
+        })
+        .map(|room| {
+            if room.place.area == Area::Ceres {
+                BlockSource::Own
+            } else {
+                BlockSource::SharedThenOwn
+            }
+        });
     let first = areas
         .next()
         .ok_or_else(|| tileset_fault(id, "room use", Why::Unknown))?;

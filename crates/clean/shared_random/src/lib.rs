@@ -41,6 +41,12 @@ pub fn advance_random(sequence: &mut RandomSequence) -> RandomNumber {
     sequence.number
 }
 
+pub fn advance_random_by(sequence: &mut RandomSequence, draws: u16) {
+    for _ in 0..draws {
+        advance_random(sequence);
+    }
+}
+
 pub fn work_start_draw(sequence: &mut RandomSequence) -> RandomNumber {
     advance_random(sequence)
 }

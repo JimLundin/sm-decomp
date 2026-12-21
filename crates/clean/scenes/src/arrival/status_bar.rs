@@ -12,12 +12,6 @@ pub enum MusicPause {
     Begins,
 }
 
-impl From<bool> for MusicPause {
-    fn from(begins: bool) -> Self {
-        if begins { Self::Begins } else { Self::Waiting }
-    }
-}
-
 pub fn advance_wait(wait: &mut StatusBarWait, pause: MusicPause) -> Option<()> {
     match *wait {
         StatusBarWait::NotBegun if pause == MusicPause::Begins => {

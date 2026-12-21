@@ -25,7 +25,7 @@ use types::options::Settings;
 use types::program::{Frames, Program};
 use types::save_files::{Binding, Control, default_controls};
 use types::supplies::{Ammo, Stock};
-use types::{ControllerButton, Pair, Parity};
+use types::{ControllerButton, Pair, Parity, Set};
 
 const LONG_HOLD: u16 = 100;
 const PAGE_LETTER: char = 'A';
@@ -102,14 +102,60 @@ struct EntryPart {
 struct ExpectedEntry {
     binding: Control,
     durable_energy: u16,
-    waiting: Option<bool>,
-    dark: Option<bool>,
+    waiting: Option<WaitingForSamus>,
+    dark: Option<OpeningPicture>,
 }
 
-#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
-enum Pad {
-    Press,
-    Release,
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum WaitingForSamus {
+    Waiting,
+    Created,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum OpeningPicture {
+    Dark,
+    Visible,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum Checkpoint {
+    Restore,
+    Keep,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum RoomRefusal {
+    Refused,
+    NoRefusal,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum EquipmentLoan {
+    Lent,
+    Unchanged,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum TextClear {
+    Cleared,
+    Kept,
+}
+
+impl TextClear {
+    fn observed(report: &IntroReport) -> Self {
+        if report.events.contains(&IntroEvent::TextCleared) {
+            Self::Cleared
+        } else {
+            Self::Kept
+        }
+    }
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum WorkCompletion {
+    Completed,
+    Pending,
 }
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -140,7 +186,7 @@ enum Pending {
 #[serde(deny_unknown_fields)]
 struct Initial {
     next: Work,
-    pad: Option<Pad>,
+    pad: Option<AdvancePress>,
     #[serde(rename = "stage_sounds")]
     _stage_sounds: Option<Vec<String>>,
     room_sounds: Option<Vec<String>>,
@@ -152,22 +198,40 @@ struct Initial {
     stage: Option<IntroStage>,
     level: Option<Level>,
     fade: Option<FadeCount>,
-    track_waits: Option<bool>,
-    fight_visible: Option<bool>,
-    prior_parity: Option<u8>,
+    track_waits: Option<MusicWaiting>,
+    fight: Option<FightVisibility>,
+    prior_parity: Option<Parity>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CutPart {
-    offer: [bool; 3],
-    #[serde(default, deserialize_with = "offer")]
+    offer: CutOffers,
     scene_work_end: Option<Offer>,
-    restore: Option<bool>,
-    pad: Option<Pad>,
-    track_waits: Option<bool>,
+    restore: Option<Checkpoint>,
+    pad: Option<AdvancePress>,
+    track_waits: Option<MusicWaiting>,
     next_picture: Option<PictureRecord>,
     expect: Expect,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CutOffers {
+    new_work: Offer,
+    room_advance: Offer,
+    publication: Offer,
+}
+
+impl CutOffers {
+    const fn with_end(self, scene_work_end: Offer) -> CutPermissions {
+        CutPermissions {
+            new_work: self.new_work,
+            room_advance: self.room_advance,
+            publication: self.publication,
+            scene_work_end,
+        }
+    }
 }
 
 #[derive(Deserialize, Default, PartialEq)]
@@ -178,20 +242,20 @@ struct Expect {
     turn: Option<usize>,
     publish: Option<usize>,
     publication: Option<Publication>,
-    work_completed: Option<bool>,
+    work_completed: Option<WorkCompletion>,
     music: Option<Vec<MusicRequest>>,
-    sample: Option<Pad>,
+    sample: Option<AdvancePress>,
     order: Option<Vec<String>>,
     sounds: Option<Vec<String>>,
     pending: Option<Pending>,
     shown: Option<PictureRecord>,
-    refused: Option<bool>,
-    loan: Option<bool>,
+    refused: Option<RoomRefusal>,
+    loan: Option<EquipmentLoan>,
     actor: Option<usize>,
     weapons: Option<usize>,
     health: Option<usize>,
-    actor_picture: Option<bool>,
-    parity: Option<u8>,
+    actor_picture: Option<ActorPicture>,
+    parity: Option<Parity>,
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, Default, PartialEq)]
@@ -200,7 +264,7 @@ struct PictureRecord {
     colour: Option<u16>,
     sprite: Option<u16>,
     page: Option<u8>,
-    text_cleared: Option<bool>,
+    text_cleared: Option<TextClear>,
     stage: Option<IntroStage>,
     fade: Option<u16>,
 }
@@ -381,11 +445,11 @@ const fn work_stage(work: Work) -> (IntroStage, u16) {
     }
 }
 
-const fn work_pad(work: Work) -> Pad {
+const fn work_pad(work: Work) -> AdvancePress {
     match work {
-        Work::FightStart | Work::DiscoveryStart => Pad::Press,
+        Work::FightStart | Work::DiscoveryStart => AdvancePress::Any,
         Work::Opening | Work::Fight | Work::FightHide | Work::Text | Work::Discovery => {
-            Pad::Release
+            AdvancePress::None
         }
     }
 }
@@ -408,11 +472,7 @@ fn scene(initial: &Initial) -> IntroState {
         dissolve,
         pan: Pan::AT_REST,
         height: 0,
-        fight: if initial.fight_visible.unwrap_or(true) {
-            FightVisibility::InFront
-        } else {
-            FightVisibility::Hidden
-        },
+        fight: initial.fight.unwrap_or(FightVisibility::InFront),
         baby: None,
         page,
         eyes: None,
@@ -482,8 +542,8 @@ fn timing(initial: &Initial) -> Timing {
     let mut scene = scene(initial);
     let default_pad = work_pad(initial.next);
     let sample = IntroSample {
-        pressed: pressed(initial.pad.unwrap_or(default_pad)),
-        music: music(MusicWaiting::from(initial.track_waits.unwrap_or(false))),
+        pressed: initial.pad.unwrap_or(default_pad),
+        music: music(initial.track_waits.unwrap_or(MusicWaiting::Ready)),
     };
     if let (Work::Opening, Some(colour)) =
         (initial.next, initial.next_picture.and_then(|p| p.colour))
@@ -542,57 +602,11 @@ fn timing(initial: &Initial) -> Timing {
     }
 }
 
-fn offer<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<Offer>, D::Error> {
-    let offered = bool::deserialize(deserializer)?;
-    Ok(Some(if offered {
-        Offer::Offered
-    } else {
-        Offer::Withheld
-    }))
-}
-
-fn permissions(offer: [bool; 3], scene_work_end: Offer) -> CutPermissions {
-    let [new_work, room_advance, publication] = offer.map(|offered| {
-        if offered {
-            Offer::Offered
-        } else {
-            Offer::Withheld
-        }
-    });
-    CutPermissions {
-        new_work,
-        scene_work_end,
-        room_advance,
-        publication,
-    }
-}
-
-const fn pressed(pad: Pad) -> AdvancePress {
-    match pad {
-        Pad::Press => AdvancePress::Any,
-        Pad::Release => AdvancePress::None,
-    }
-}
-
-const fn pad_of(pressed: AdvancePress) -> Pad {
-    match pressed {
-        AdvancePress::Any => Pad::Press,
-        AdvancePress::None => Pad::Release,
-    }
-}
-
 const fn music(waiting: MusicWaiting) -> MusicReply {
     MusicReply {
         waiting,
         set: None,
         track: MusicHeard::Silence,
-    }
-}
-
-const fn parity_number(parity: Parity) -> u8 {
-    match parity {
-        Parity::Even => 0,
-        Parity::Odd => 1,
     }
 }
 
@@ -614,7 +628,7 @@ impl Shown {
                     .or_else(|| opening_marker(frame)),
                 sprite: frame.room.as_ref().and_then(art_of).map(|art| art.sprite),
                 page: frame.scene.page.map(|page| page_number(page.script)),
-                text_cleared: Some(frame.report.events.contains(&IntroEvent::TextCleared)),
+                text_cleared: Some(TextClear::observed(&frame.report)),
                 stage: Some(frame.scene.stage),
                 fade: Some(frame.scene.fade.get()),
             },
@@ -658,7 +672,7 @@ fn check_shown(failures: &mut Failures, expected: Option<PictureRecord>, shown: 
     failures.check(
         "shown text cleared",
         expected.text_cleared,
-        &actual.text_cleared.unwrap_or(false),
+        &actual.text_cleared.unwrap_or(TextClear::Kept),
     );
     failures.check("shown stage", expected.stage.map(Some), &actual.stage);
     failures.check("shown fade", expected.fade.map(Some), &actual.fade);
@@ -764,10 +778,10 @@ fn restored(state: &Timing, failures: &mut Failures) -> Timing {
 struct Run {
     state: Timing,
     room: Room,
-    pad: Pad,
+    pad: AdvancePress,
     track_waits: MusicWaiting,
     frame_count: Parity,
-    sample: Option<Pad>,
+    sample: Option<AdvancePress>,
     shown: Shown,
 }
 
@@ -802,30 +816,28 @@ fn run_cuts(
             heard: Vec::new(),
         },
         pad: initial.pad.unwrap_or(default_pad),
-        track_waits: MusicWaiting::from(initial.track_waits.unwrap_or(false)),
-        frame_count: if initial.prior_parity == Some(1) {
-            Parity::Odd
-        } else {
-            Parity::Even
-        },
+        track_waits: initial.track_waits.unwrap_or(MusicWaiting::Ready),
+        frame_count: initial.prior_parity.unwrap_or(Parity::Even),
         sample: None,
         shown: Shown::Prior(initial.prior_picture.unwrap_or_default()),
     };
     let mut taken_cuts = Vec::new();
     for cut in cuts {
-        if cut.restore == Some(true) {
+        if cut.restore == Some(Checkpoint::Restore) {
             run.state = restored(&run.state, failures);
         }
         run.pad = cut.pad.unwrap_or(run.pad);
         if let Some(waiting) = cut.track_waits {
-            run.track_waits = waiting.into();
+            run.track_waits = waiting;
         }
         if let Some(next) = EncounterArt::of(cut.next_picture) {
             run.room.art = next;
         }
         let taken = IntroCut {
-            permissions: permissions(cut.offer, cut.scene_work_end.unwrap_or(Offer::Withheld)),
-            pressed: pressed(run.pad),
+            permissions: cut
+                .offer
+                .with_end(cut.scene_work_end.unwrap_or(Offer::Withheld)),
+            pressed: run.pad,
             music: music(run.track_waits),
             frame_count: run.frame_count,
         };
@@ -873,7 +885,7 @@ fn check_calls(failures: &mut Failures, expect: &Expect, events: &[Event], calls
 fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &mut Run) {
     for event in events {
         if let IntroCutEvent::Sampled { pressed, .. } = event {
-            run.sample = Some(pad_of(*pressed));
+            run.sample = Some(*pressed);
         }
         if let IntroCutEvent::Published(frame) = event {
             run.shown = Shown::Published(frame.clone());
@@ -907,7 +919,11 @@ fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &m
     failures.check(
         "work completed",
         expect.work_completed,
-        &events.contains(&IntroCutEvent::WorkCompleted),
+        &if events.contains(&IntroCutEvent::WorkCompleted) {
+            WorkCompletion::Completed
+        } else {
+            WorkCompletion::Pending
+        },
     );
     let music: Vec<MusicRequest> = events
         .iter()
@@ -937,9 +953,19 @@ fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &m
     let refused = events
         .iter()
         .any(|event| matches!(event, IntroCutEvent::RoomRefused(_)));
-    failures.check("refused", expect.refused, &refused);
+    let refusal = if refused {
+        RoomRefusal::Refused
+    } else {
+        RoomRefusal::NoRefusal
+    };
+    failures.check("refused", expect.refused, &refusal);
     let lent = IntroCutEvent::Scene(IntroEvent::EquipmentSet(LENT_EQUIPMENT));
-    failures.check("loan", expect.loan, &events.contains(&lent));
+    let loan = if events.contains(&lent) {
+        EquipmentLoan::Lent
+    } else {
+        EquipmentLoan::Unchanged
+    };
+    failures.check("loan", expect.loan, &loan);
     let plays = count(events, samus_plays);
     failures.check("actor turns", expect.actor, &plays);
     failures.check("weapon turns", expect.weapons, &plays);
@@ -952,10 +978,10 @@ fn check_fight(failures: &mut Failures, expect: &Expect, events: &[Event], run: 
         let IntroCutEvent::RoomTurned(IntroRoomTurn::Fight { encounter, .. }) = event else {
             return None;
         };
-        Some(parity_number(*encounter))
+        Some(*encounter)
     });
     failures.check("encounter parity", expect.parity.map(Some), &parity);
-    let Some(expected) = expect.actor_picture.map(ActorPicture::from) else {
+    let Some(expected) = expect.actor_picture else {
         return;
     };
     if let IntroWork::AwaitingPublication(frame) = &run.state.work {
@@ -971,16 +997,10 @@ fn check_fight(failures: &mut Failures, expect: &Expect, events: &[Event], run: 
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 enum ActorPicture {
     Shown,
     Suppressed,
-}
-
-impl From<bool> for ActorPicture {
-    fn from(shown: bool) -> Self {
-        if shown { Self::Shown } else { Self::Suppressed }
-    }
 }
 
 impl ActorPicture {
@@ -1018,8 +1038,8 @@ fn check_contributions(
 
 fn profile(entry: &EntryPart) -> PlayerProfile {
     let no_gear = Gear {
-        items: EnumMap::default(),
-        beams: EnumMap::default(),
+        items: Set::default(),
+        beams: Set::default(),
         unnamed: UnnamedParts::NONE,
     };
     let mut controls = default_controls();
@@ -1065,15 +1085,25 @@ fn check_entry(failures: &mut Failures, entry: &EntryPart, expected: &ExpectedEn
         player::intro_entry::state::Presence::Waiting { energy } => Some(energy),
         player::intro_entry::state::Presence::Created { .. } => None,
     };
-    failures.check("waiting", expected.waiting, &waiting.is_some());
+    let presence = if waiting.is_some() {
+        WaitingForSamus::Waiting
+    } else {
+        WaitingForSamus::Created
+    };
+    failures.check("waiting", expected.waiting, &presence);
     failures.check(
         "durable energy",
         Some(Some(expected.durable_energy)),
         &waiting,
     );
-    let dark =
-        timing.scene.brightness == ScreenLight::BLACK && timing.scene.stage == IntroStage::Begins;
-    failures.check("dark", expected.dark, &dark);
+    let picture = if timing.scene.brightness == ScreenLight::BLACK
+        && timing.scene.stage == IntroStage::Begins
+    {
+        OpeningPicture::Dark
+    } else {
+        OpeningPicture::Visible
+    };
+    failures.check("dark", expected.dark, &picture);
     failures.check("work", Some(Pending::Nothing), &pending(&timing.work));
 }
 
@@ -1111,7 +1141,7 @@ fn every_timing_vector_passes() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-fn bare_cut(offer: [bool; 3]) -> CutPart {
+fn bare_cut(offer: CutOffers) -> CutPart {
     CutPart {
         offer,
         scene_work_end: None,
@@ -1136,7 +1166,16 @@ fn fight_start_on_one_cut(answer: Installation) -> (CutTaken, Vec<String>) {
         id: &start.id,
         found: Vec::new(),
     };
-    let mut taken = run_cuts(initial, &[bare_cut([true; 3])], answer, &mut failures);
+    let mut taken = run_cuts(
+        initial,
+        &[bare_cut(CutOffers {
+            new_work: Offer::Offered,
+            room_advance: Offer::Offered,
+            publication: Offer::Offered,
+        })],
+        answer,
+        &mut failures,
+    );
     (taken.remove(0), failures.found)
 }
 
@@ -1213,7 +1252,7 @@ fn a_mixed_case_is_refused() {
         source = "constructed"
         entries = []
         initial = { next = "text" }
-        cuts = [{ offer = [true, true, true], expect = { draw = 1 } }]
+        cuts = [{ offer = { new_work = "Offered", room_advance = "Offered", publication = "Offered" }, expect = { draw = 1 } }]
         entry = { binding = "Jump", durable_energy = 44, language = "English" }
         expected_entry = { binding = "Jump", durable_energy = 44 }
         "#,
@@ -1256,7 +1295,7 @@ fn take_whole_fight_cut(state: &mut Timing, room: &mut Room) -> Vec<Event> {
     let cut = IntroCut {
         permissions: CutPermissions::ALL,
         pressed: AdvancePress::Any,
-        music: music(MusicWaiting::from(false)),
+        music: music(MusicWaiting::Ready),
         frame_count: Parity::Even,
     };
     let script = ScriptContext {

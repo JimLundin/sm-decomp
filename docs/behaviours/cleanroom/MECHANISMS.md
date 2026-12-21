@@ -112,6 +112,7 @@ bounded_end_steps! {
 | `render::plane` | a turning plane pose and its transform | an angle, checked zoom and signed `Pair<Fixed>` scroll give a matrix and whole-pixel scroll | plane, screens-zebes, screens-flight, screens-explosion |
 | `render::level_lines` | room lines entering view, their placement in the front picture, and the shaft's prepared back scroll | a line gives its axis, first room block and edge distance, grouped by service view. Picture inputs give the destination form, passage offer and back preparation | world-level-exposure, world-background-picture |
 | `types::contact_box_offsets` | signed left, top, right and bottom offsets in a figure, with ordered bounds and point boxes allowed | which boxes belong to a figure, their order and the reactions they trigger | sprite-draw-list, boss-ceres-ridley |
+| `types::motion` | the completed movement, including placement, travel relative to facing and ascent | Movement reports the turn. Camera reads it when following Samus | samus-movement, world-camera |
 | `types::room_cell` | the room's cell: its kind, its mark and its look, as the room gives them | what a kind or a mark does, as each domain's own rule | world-blocks, world-room-loader |
 | `render::budget` | the draws a frame hands the sprite budget, in the order the frame makes them, the slots used so far, and where each piece lands in the frame's sprite table | the draws a domain makes each frame, in its order | boss-ceres-ridley, sprite-budget, interface-hud, samus-appearance, screens-explosion, screens-flight |
 | `render::sprite` | figures with ordered pieces and optional contact boxes, per-request outcomes, ordered writes and the resulting visible slots through `render::budget` | each frame’s layers and each request’s figure, place, rank, colours, art base, clipping, window and placing | sprite-draw-list, screens-explosion, screens-flight, screens-discovery, interface-hud, samus-appearance, boss-ceres-ridley |
@@ -122,7 +123,7 @@ bounded_end_steps! {
 | `types::suit` | the suit selected by the items Samus has switched on | which suits are equipped and which takes precedence | samus-equipment, samus-movement, samus-appearance, world-room-loader |
 | `types::whole_energy` (root) | `WholeEnergy`: whole units of her energy, a hit's worth, a capacity | an amount of energy | interface-hud, samus-appearance, samus-health, screens-departure |
 | `types::supplies` | stock counts and capacities, ammunition keys, reserve mode, and selectable items | which supplies a player holds and what each action does with them | interface-hud, save-files, samus-appearance, samus-intro-entry, screens-blackout, world-intro-rooms |
-| `types::button` (root) | the pad's buttons, each a set of one, joined by their bits | the buttons an action reads | samus-movement, screens-file-select, screens-intro, screens-options, screens-title |
+| `types::button` (root) | the pad's buttons, each a set of one, joined by their bits | the buttons an action reads | interface-hud, samus-movement, screens-file-select, screens-intro, screens-options, screens-title |
 
 The crate root holds the shapes below as well. They have no module of their own, so the check
 doesn't read them, but a model builds with them in the same way.

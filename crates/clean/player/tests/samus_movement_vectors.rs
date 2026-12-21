@@ -1,19 +1,23 @@
 #![cfg(test)]
 
 use core::num::Wrapping;
+use player::appearance::TouchdownGraphics;
+use player::controls::{ControllerSample, MovementActions};
 use player::movement::{
-    Bounces, Carry, Choices, Dashing, Direction, DirectionalTravels, DrawnJumpHistory, Effect,
-    FrameBefore, Getaway, Hit, JumpButton, JumpHeld, Knockback, Met, Moment, MovementFrame,
-    MovementRules, Outcome, Phase, Push, PushFrames, Question, Refused, Run, Samus, Seat, SpeedCap,
-    TravelDistance, TravelKind, TravelledDistances, Unmoved, Vertical, WallTest,
+    AimStep, AnimationHandover, Bounces, Carry, Choices, Dashing, Direction, DirectionalTravels,
+    DrawnJumpHistory, Effect, FrameBefore, Getaway, Hit, JumpButton, JumpHeld, Knockback, Met,
+    Moment, MovementFrame, MovementRules, Outcome, Phase, PoseSupport, Push, PushFrames, PushStart,
+    Question, Refused, Run, Samus, Seat, SpeedCap, TravelDistance, TravelKind, TravelledDistances,
+    Unmoved, Vertical, WallTest,
 };
 use player::pose::{Action, Aim, Body, ClipEnd, Gun, LandedFrom, Legs, Pose, Sprite, Turn};
 use serde::Deserialize;
 use sound::{CueId, EffectOccasion, EffectOffer};
+use types::save_files::{Binding, Control, default_controls};
 use types::{
-    Block, Buttons, Cell, Facing, Fixed, GridCell, Heading, Hitbox, Item, Pair, Parity, Parts,
-    Position, Px, Radius, Set, Side, Slope, SlopeFaces, Span, SpanWay, Touch, Way, World, ZERO,
-    button, fixed,
+    Block, Buttons, Cell, ControllerButton, Facing, Fixed, GridCell, Heading, Hitbox, InsidePoint,
+    Item, Pair, Parity, Parts, Position, Px, Radius, Set, Side, Slope, SlopeFaces, Span, SpanCell,
+    SpanWay, Touch, Way, World, ZERO, button, fixed,
 };
 
 fn receipt(vector: &Vector) -> (Samus, Outcome) {
@@ -81,7 +85,7 @@ fn animation_handover_bypasses_fit_at_every_supplied_target_height() {
         .unwrap();
     assert_eq!(run(vector), Vec::<String>::new());
     let (expected_state, expected_outcome) = receipt(vector);
-    assert!(bool::from(expected_outcome.handed_over));
+    assert_eq!(expected_outcome.handed_over, AnimationHandover::HandedOver);
     assert_eq!(expected_outcome.placed, None);
     for radius in [[0, 0], [5, 19], [5, 21], [u16::MAX, u16::MAX]] {
         vector.next_pose.as_mut().unwrap().radius = Some(radius);
@@ -141,79 +145,62 @@ fn push_started_is_reported_where_a_push_starts() {
     {
         let before = start(&vector.before, vector.pose.pose()).knockback.push;
         let (samus, outcome) = receipt(vector);
-        let expected = before.is_none() && samus.knockback.push.is_some();
-        assert_eq!(bool::from(outcome.push_started), expected, "{}", vector.id);
-        started += usize::from(expected);
+        let expected = if before.is_none() && samus.knockback.push.is_some() {
+            started += 1;
+            PushStart::Started
+        } else {
+            PushStart::NoPush
+        };
+        assert_eq!(outcome.push_started, expected, "{}", vector.id);
     }
     assert!(started > 0, "no vector starts a push");
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
 enum DrawFrame {
     Skipped,
     Drawn,
 }
 
-types::stored_choice!(DrawFrame, false => Skipped, true => Drawn);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
 enum JumpPress {
     NotPressed,
     Pressed,
 }
 
-types::stored_choice!(JumpPress, false => NotPressed, true => Pressed);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
-#[serde(from = "bool")]
 enum VerticalFall {
     #[default]
     Steady,
     Falling,
 }
 
-types::stored_choice!(VerticalFall, false => Steady, true => Falling);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
-#[serde(from = "bool")]
 enum VerticalPermission {
     #[default]
     MayMove,
     NoMotion,
 }
 
-types::stored_choice!(VerticalPermission, false => MayMove, true => NoMotion);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
 enum TravelRefresh {
     Kept,
     Refreshed,
 }
 
-types::stored_choice!(TravelRefresh, false => Kept, true => Refreshed);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
-#[serde(from = "bool")]
 enum GetawayRequest {
     #[default]
     Idle,
     Requested,
 }
 
-types::stored_choice!(GetawayRequest, false => Idle, true => Requested);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
-#[serde(from = "bool")]
 enum GetawayPose {
     #[default]
     Ordinary,
     Recoil,
 }
-
-types::stored_choice!(GetawayPose, false => Ordinary, true => Recoil);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -228,6 +215,23 @@ struct VectorFile {
     stood: Vec<StoodVector>,
     #[serde(default)]
     ring_push: Vec<RingPushVector>,
+    bound_actions: Vec<BoundActionsVector>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BoundActionsVector {
+    id: String,
+    source: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    #[serde(default)]
+    bindings: Vec<(Control, Binding)>,
+    held: Vec<ControllerButton>,
+    pressed: Vec<ControllerButton>,
+    movement: Option<Vec<ButtonName>>,
+    starts: Option<Vec<ButtonName>>,
+    refused: Option<Control>,
 }
 
 #[derive(Deserialize)]
@@ -270,9 +274,7 @@ struct JumpHistory {
 #[serde(deny_unknown_fields)]
 struct HistoryTable {
     frames: u16,
-    #[serde(deserialize_with = "stored")]
     last_draw_held: JumpButton,
-    #[serde(deserialize_with = "stored")]
     landed_or_ended: FrameBefore,
 }
 
@@ -288,10 +290,6 @@ impl HistoryTable {
     }
 }
 
-fn stored<'de, D: serde::Deserializer<'de>, T: From<bool>>(deserializer: D) -> Result<T, D::Error> {
-    bool::deserialize(deserializer).map(T::from)
-}
-
 const fn no_handover() -> FrameBefore {
     FrameBefore::Other
 }
@@ -300,9 +298,8 @@ const fn no_handover() -> FrameBefore {
 #[serde(deny_unknown_fields)]
 struct DrawInput {
     drawn: DrawFrame,
-    #[serde(deserialize_with = "stored")]
     held: JumpButton,
-    pressed: Option<bool>,
+    pressed: Option<JumpPress>,
 }
 
 #[derive(Deserialize)]
@@ -341,7 +338,7 @@ struct Vector {
 
 impl Vector {
     fn movement_frame(&self, step: Step) -> MovementFrame<'_> {
-        let items: Set<Item> = self.items.iter().map(|item| (item.model(), true)).collect();
+        let items: Set<Item> = self.items.iter().map(|item| item.model()).collect();
         MovementFrame {
             view_left: Wrapping(0),
             getaway_slowdown: player::movement::GetawaySlowdown::NONE,
@@ -461,7 +458,7 @@ struct PoseStep {
     #[serde(default)]
     pressed: Vec<ButtonName>,
     speed_x: Option<Signed>,
-    in_the_air: Option<bool>,
+    support: Option<PoseSupport>,
     met: MetName,
     ordinary: Option<OrdinaryTable>,
     after: StepAfter,
@@ -472,11 +469,11 @@ struct PoseStep {
 struct OrdinaryTable {
     pose: Option<PoseTable>,
     effects: Option<Vec<Effect>>,
-    aim_step: Option<bool>,
+    aim_step: Option<AimStep>,
 }
 
 impl OrdinaryTable {
-    fn expected(&self) -> Option<(Pose, Vec<Effect>, bool)> {
+    fn expected(&self) -> Option<(Pose, Vec<Effect>, AimStep)> {
         let pose = self.pose.as_ref()?.pose();
         let effects = self.effects.clone().expect("a proposal lists its effects");
         let aim_step = self.aim_step.expect("a proposal gives its aim step");
@@ -485,9 +482,9 @@ impl OrdinaryTable {
 }
 
 impl PoseStep {
-    fn in_the_air(&self, met: Option<Met>) -> bool {
-        if let Some(in_the_air) = self.in_the_air {
-            return in_the_air;
+    fn support(&self, met: Option<Met>) -> PoseSupport {
+        if let Some(support) = self.support {
+            return support;
         }
         let in_air_pose = matches!(
             self.pose.action,
@@ -496,7 +493,11 @@ impl PoseStep {
                 | ActionName::Falling
                 | ActionName::WallJumping
         );
-        met == Some(Met::NoFloor) || met != Some(Met::Floor) && in_air_pose
+        if met == Some(Met::NoFloor) || met != Some(Met::Floor) && in_air_pose {
+            PoseSupport::Airborne
+        } else {
+            PoseSupport::Grounded
+        }
     }
 }
 
@@ -630,21 +631,18 @@ struct SteppedTable {
 
 #[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(try_from = "String")]
-struct QuarterRow([bool; 2]);
+struct QuarterRow([types::Quarter; 2]);
 
 impl TryFrom<String> for QuarterRow {
     type Error = String;
 
     fn try_from(text: String) -> Result<Self, String> {
         let quarter = |c: char| match c {
-            '#' => Ok(true),
-            '.' => Ok(false),
+            '#' => Ok(types::Quarter::Solid),
+            '.' => Ok(types::Quarter::Open),
             other => Err(format!("{text:?}: {other:?} is neither \"#\" nor \".\"")),
         };
-        let solid = text
-            .chars()
-            .map(quarter)
-            .collect::<Result<Vec<bool>, String>>()?;
+        let solid = text.chars().map(quarter).collect::<Result<Vec<_>, _>>()?;
         match solid[..] {
             [left, right] => Ok(Self([left, right])),
             _ => Err(format!("{text:?} is no row of two quarters")),
@@ -682,26 +680,18 @@ struct Before {
     falling: VerticalFall,
     #[serde(default)]
     jump_held: u16,
-    #[serde(default = "no_handover", deserialize_with = "stored")]
+    #[serde(default = "no_handover")]
     landed_or_ended: FrameBefore,
-    #[serde(default = "dash_off", deserialize_with = "read_dash")]
+    #[serde(default = "dash_off")]
     dashing: Dashing,
     knockback: Option<KnockbackTable>,
     motion: Option<MotionName>,
     #[serde(default)]
-    no_vertical_motion: VerticalPermission,
+    vertical_motion: VerticalPermission,
 }
 
 const fn dash_off() -> Dashing {
     Dashing::Off
-}
-
-fn read_dash<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Dashing, D::Error> {
-    bool::deserialize(deserializer).map(|on| if on { Dashing::On } else { Dashing::Off })
-}
-
-fn read_seat<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Seat, D::Error> {
-    bool::deserialize(deserializer).map(|seated| if seated { Seat::Seated } else { Seat::Unseated })
 }
 
 impl Before {
@@ -716,10 +706,10 @@ impl Before {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct After {
-    seated: Option<bool>,
+    seated: Option<Seat>,
     floor_response: Option<ExpectedFloor>,
     touchdown_requests: Option<Vec<TouchdownCueName>>,
-    touchdown_graphics: Option<bool>,
+    touchdown_graphics: Option<TouchdownGraphics>,
     pending_aim: Option<PendingAim>,
     position: Option<[Quantity; 2]>,
     position_after_moves: Option<[Quantity; 2]>,
@@ -731,22 +721,22 @@ struct After {
     bounces: Option<u8>,
     pose: Option<PoseTable>,
     jump_held: Option<u16>,
-    landed_or_ended: Option<bool>,
+    landed_or_ended: Option<FrameBefore>,
     placed: Option<Placed>,
-    rising: Option<bool>,
-    skidding: Option<bool>,
+    rising: Option<types::motion::Ascent>,
+    skidding: Option<player::movement::Skid>,
     reached: Option<Vec<TouchTable>>,
-    inside: Option<Vec<[u16; 2]>>,
+    inside: Option<Vec<InsideTable>>,
     wall_test: Option<WallTestName>,
-    dashing: Option<bool>,
-    dashing_after_moves: Option<bool>,
-    dash_began: Option<bool>,
-    dash_lost: Option<bool>,
-    handed_over: Option<bool>,
-    heading_down: Option<bool>,
+    dashing: Option<Dashing>,
+    dashing_after_moves: Option<player::appearance::DashDuringMoves>,
+    dash_began: Option<player::appearance::DashStart>,
+    dash_lost: Option<player::appearance::DashEnd>,
+    handed_over: Option<player::movement::AnimationHandover>,
+    heading_down: Option<player::appearance::DrawVerticalHeading>,
     speed_y_after_moves: Option<Signed>,
     knockback: Option<AfterKnockback>,
-    falling: Option<bool>,
+    falling: Option<VerticalFall>,
     motion: Option<MotionName>,
     refused: Option<RefusedTable>,
 }
@@ -944,8 +934,8 @@ fn compared_new_outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
         ),
         (
             "touchdown_graphics",
-            after.touchdown_graphics.map(|b| b.to_string()),
-            bool::from(outcome.touchdown_graphics).to_string(),
+            after.touchdown_graphics.map(|choice| format!("{choice:?}")),
+            format!("{:?}", outcome.touchdown_graphics),
         ),
     ])
 }
@@ -955,6 +945,13 @@ fn compared_new_outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
 struct TouchTable {
     cell: [u16; 2],
     way: WayName,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct InsideTable {
+    cell: [u16; 2],
+    point: InsidePoint,
 }
 
 #[derive(Deserialize)]
@@ -1424,14 +1421,23 @@ impl LegsName {
 #[derive(Deserialize, Clone, Copy)]
 #[serde(rename_all = "snake_case")]
 enum ButtonName {
+    #[serde(alias = "AimDown")]
     AimDown,
+    #[serde(alias = "AimUp")]
     AimUp,
+    #[serde(alias = "Down")]
     Down,
+    #[serde(alias = "Jump")]
     Jump,
+    #[serde(alias = "Left")]
     Left,
+    #[serde(alias = "Right")]
     Right,
+    #[serde(alias = "Run")]
     Run,
+    #[serde(alias = "Shoot")]
     Shoot,
+    #[serde(alias = "Up")]
     Up,
 }
 
@@ -1730,37 +1736,25 @@ impl Room {
 impl World for Room {
     type Reason = Refusal;
 
-    fn span(&self, span: Span) -> impl FnMut() -> Result<Block, Refusal> {
-        let step = match span.way {
-            SpanWay::Down => Pair {
-                x: Wrapping(0),
-                y: Wrapping(16),
-            },
-            SpanWay::Left => Pair {
-                x: Wrapping(0_u16) - Wrapping(16),
-                y: Wrapping(0),
-            },
-            SpanWay::Right => Pair {
-                x: Wrapping(16),
-                y: Wrapping(0),
-            },
-        };
-        let first = span.first;
-        let mut at: Pair<Px> = px_pair([first.x() << 4, first.y() << 4]);
+    fn span(&self, span: Span) -> impl FnMut() -> Result<SpanCell, Refusal> {
+        let mut cells = span.geometric_cells();
         move || {
-            let cell = GridCell::holding(at);
-            at = Pair {
-                x: at.x + step.x,
-                y: at.y + step.y,
-            };
-            self.answer(cell)
+            let cell = cells.next().unwrap();
+            self.answer(cell).map(|block| SpanCell {
+                cell: cell.into(),
+                block,
+            })
         }
     }
-    fn lets_through(&self, cell: Cell, _: Way) -> Result<bool, Refusal> {
+    fn lets_through(&self, cell: Cell, _: Way) -> Result<types::TouchPassage, Refusal> {
         if self.unanswered.contains(&(cell.x, cell.y)) {
             return Err(Refusal::Unanswered);
         }
-        Ok(self.through.contains(&(cell.x, cell.y)))
+        Ok(if self.through.contains(&(cell.x, cell.y)) {
+            types::TouchPassage::Open
+        } else {
+            types::TouchPassage::Blocked
+        })
     }
     fn solid_enemies(&self) -> &[Hitbox] {
         &self.enemies
@@ -1905,7 +1899,7 @@ fn start(before: &Before, pose: Pose) -> Samus {
     let phase = if speed_y.sign == Sign::Negative && (airborne || pose.action == Action::Recoiling)
     {
         Phase::Rising
-    } else if before.no_vertical_motion == VerticalPermission::NoMotion {
+    } else if before.vertical_motion == VerticalPermission::NoMotion {
         Phase::Ground
     } else if airborne {
         Phase::Falling
@@ -2116,9 +2110,11 @@ fn run(vector: &Vector) -> Vec<String> {
                 return misses;
             }
         }
-        let expected = end
-            .map(|e| e.0)
-            .filter(|_| !(last && (after_pose.is_some() || refusal.is_some())));
+        let expected = if last && (after_pose.is_some() || refusal.is_some()) {
+            None
+        } else {
+            end.map(|e| e.0)
+        };
         if misses.is_empty() && matches!(expected, Some(e) if e != samus.pose) {
             misses.push(format!(
                 "{name}: frame {n} ends in pose {:?}, expected {expected:?}",
@@ -2191,14 +2187,14 @@ fn run_pose_step(step: &PoseStep) -> Option<String> {
     };
     let pressed = Buttons(buttons(&step.pressed).0 | jump.0);
     let (met, animation_ends) = step.met.model();
-    let items: Set<Item> = step.items.iter().map(|i| (i.model(), true)).collect();
+    let items: Set<Item> = step.items.iter().map(|i| i.model()).collect();
     let moment = Moment {
         pad: held,
         pressed,
         items,
         animation_ends,
         speed: step.speed_x.unwrap_or(STILL).size,
-        support: step.in_the_air(met).into(),
+        support: step.support(met),
         met,
     };
     let mut misses = Vec::new();
@@ -2226,12 +2222,8 @@ fn run_pose_step(step: &PoseStep) -> Option<String> {
     Some(misses.join("; "))
 }
 
-fn proposed(c: player::movement::Choice) -> (Pose, Vec<Effect>, bool) {
-    (
-        c.pose,
-        c.effects.to_vec(),
-        c.aim_step == player::movement::AimStep::StepsForward,
-    )
+fn proposed(c: player::movement::Choice) -> (Pose, Vec<Effect>, AimStep) {
+    (c.pose, c.effects.to_vec(), c.aim_step)
 }
 
 #[test]
@@ -2248,7 +2240,11 @@ fn the_discovery_release_keeps_the_ordinary_proposal_pending() {
         "the release reads a neutral pad"
     );
     let (met, _) = step.met.model();
-    assert!(!step.in_the_air(met), "she is released on the ground");
+    assert_eq!(
+        step.support(met),
+        PoseSupport::Grounded,
+        "she is released on the ground"
+    );
     let expected = step.ordinary.as_ref().expect("a proposal").expected();
     let pose = step.pose.pose();
     let speed = step.speed_x.expect("her running speed");
@@ -2278,7 +2274,7 @@ fn the_discovery_release_keeps_the_ordinary_proposal_pending() {
         ..fresh
     };
     let entered = samus;
-    let items: Set<Item> = step.items.iter().map(|i| (i.model(), true)).collect();
+    let items: Set<Item> = step.items.iter().map(|i| i.model()).collect();
 
     let held = buttons(&step.pad);
     let pressed = buttons(&step.pressed);
@@ -2383,12 +2379,12 @@ struct ExpectedState {
     dash: Option<Quantity>,
     speed_y: Option<Signed>,
     bounces: Option<u8>,
-    dashing: Option<bool>,
-    falling: Option<bool>,
+    dashing: Option<Dashing>,
+    falling: Option<VerticalFall>,
     motion: Option<MotionName>,
-    seated: Option<bool>,
+    seated: Option<Seat>,
     jump_held: Option<u16>,
-    landed_or_ended: Option<bool>,
+    landed_or_ended: Option<FrameBefore>,
     knockback_time: Option<PushTime>,
     knockback_side: Option<SideName>,
     knockback_push: Option<PushName>,
@@ -2414,11 +2410,15 @@ fn state_fields(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
 }
 
 fn her_motion(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
-    let falling = samus.vertical.speed == ZERO
-        && matches!(samus.vertical.phase, Phase::Falling | Phase::GroundFalling);
+    let falling = if samus.vertical.speed == ZERO
+        && matches!(samus.vertical.phase, Phase::Falling | Phase::GroundFalling)
+    {
+        VerticalFall::Falling
+    } else {
+        VerticalFall::Steady
+    };
     let motion = MotionName::of(&samus.run, Side::of(samus.pose.facing));
     let debug = |v: &dyn core::fmt::Debug| format!("{v:?}");
-    let text = |b: bool| b.to_string();
     Vec::from([
         part("position.x", e.x.map(|q| q.0), samus.position.x, show),
         part("position.y", e.y.map(|q| q.0), samus.position.y, show),
@@ -2434,10 +2434,10 @@ fn her_motion(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
         part("bounces", e.bounces, bounces(samus.vertical.bounces), |n| {
             n.to_string()
         }),
-        part("dashing", e.dashing, samus.run.dashing == Dashing::On, text),
-        part("falling", e.falling, falling, text),
+        part("dashing", e.dashing, samus.run.dashing, |d| debug(&d)),
+        part("falling", e.falling, falling, |f| debug(&f)),
         part("motion", e.motion, motion, |m| debug(&m)),
-        part("seated", e.seated, samus.seat == Seat::Seated, text),
+        part("seated", e.seated, samus.seat, |seat| debug(&seat)),
     ])
 }
 
@@ -2451,8 +2451,8 @@ fn her_memory(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
         part(
             "landed_or_ended",
             e.landed_or_ended,
-            samus.jump_held.before == FrameBefore::LandedOrEnded,
-            |b| b.to_string(),
+            samus.jump_held.before,
+            |previous| debug(&previous),
         ),
         part(
             "knockback.time",
@@ -2518,23 +2518,38 @@ fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
         ),
         (
             "rising",
-            after.rising.map(|b| b.to_string()),
-            bool::from(outcome.rising).to_string(),
+            after.rising.map(|choice| format!("{choice:?}")),
+            format!("{:?}", outcome.rising),
         ),
         (
             "skidding",
-            after.skidding.map(|b| b.to_string()),
-            bool::from(outcome.skidding).to_string(),
+            after.skidding.map(|choice| format!("{choice:?}")),
+            format!("{:?}", outcome.skidding),
         ),
         (
             "reached",
             after.reached.as_ref().map(|r| listed(r, touch)),
-            listed(&outcome.reached, |t| show_touch(*t)),
+            listed(&outcome.reached_touches().collect::<Vec<_>>(), |t| {
+                show_touch(*t)
+            }),
         ),
         (
             "inside",
-            after.inside.as_ref().map(|i| listed(i, cell)),
-            listed(&outcome.inside, |c| show_cell(*c)),
+            after
+                .inside
+                .as_ref()
+                .map(|i| listed(i, |visit| cell(&visit.cell))),
+            listed(&outcome.inside_cells().collect::<Vec<_>>(), |c| {
+                show_cell(*c)
+            }),
+        ),
+        (
+            "inside points",
+            after
+                .inside
+                .as_ref()
+                .map(|i| listed(i, |visit| format!("{:?}", visit.point))),
+            listed(&outcome.inside, |visit| format!("{:?}", visit.point)),
         ),
         (
             "wall_test",
@@ -2545,26 +2560,33 @@ fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
 }
 
 fn for_her_animation(after: &After, outcome: &Outcome) -> Vec<Compared> {
-    let flag = |name, expected: Option<bool>, actual: bool| {
-        (name, expected.map(|b| b.to_string()), actual.to_string())
-    };
     Vec::from([
-        flag(
+        (
             "dashing_after_moves",
-            after.dashing_after_moves,
-            outcome.dash.dashing_after_moves.into(),
+            after
+                .dashing_after_moves
+                .map(|choice| format!("{choice:?}")),
+            format!("{:?}", outcome.dash.dashing_after_moves),
         ),
-        flag("dash_began", after.dash_began, outcome.dash.began.into()),
-        flag("dash_lost", after.dash_lost, outcome.dash.lost.into()),
-        flag(
+        (
+            "dash_began",
+            after.dash_began.map(|choice| format!("{choice:?}")),
+            format!("{:?}", outcome.dash.began),
+        ),
+        (
+            "dash_lost",
+            after.dash_lost.map(|choice| format!("{choice:?}")),
+            format!("{:?}", outcome.dash.lost),
+        ),
+        (
             "handed_over",
-            after.handed_over,
-            bool::from(outcome.handed_over),
+            after.handed_over.map(|choice| format!("{choice:?}")),
+            format!("{:?}", outcome.handed_over),
         ),
-        flag(
+        (
             "heading_down",
-            after.heading_down,
-            bool::from(outcome.heading_down),
+            after.heading_down.map(|choice| format!("{choice:?}")),
+            format!("{:?}", outcome.heading_down),
         ),
         (
             "speed_y_after_moves",
@@ -2697,6 +2719,30 @@ fn every_vector() {
 }
 
 #[test]
+fn every_bound_actions_case_passes() {
+    vector_file::for_each_case(file().bound_actions, |case| {
+        vector_file::check_source(&case.id, &case.source);
+        let mut bindings = default_controls();
+        for (control, binding) in case.bindings {
+            bindings[control] = binding;
+        }
+        let sample = ControllerSample {
+            held: case.held.into_iter().collect(),
+            pressed: case.pressed.into_iter().collect(),
+        };
+        let expected = match (case.movement, case.starts, case.refused) {
+            (Some(held), Some(pressed), None) => Ok(MovementActions {
+                held: buttons(&held),
+                pressed: buttons(&pressed),
+            }),
+            (None, None, Some(control)) => Err(control),
+            _ => panic!("{}: give both action sets or a refusal", case.id),
+        };
+        assert_eq!(sample.movement_actions(&bindings), expected, "{}", case.id);
+    });
+}
+
+#[test]
 fn every_ring_push() {
     let vectors = file().ring_push;
     assert!(!vectors.is_empty(), "no ring push vectors");
@@ -2744,8 +2790,14 @@ fn every_pose_step() {
 #[test]
 fn stepped_quarters_are_hash_or_dot() {
     let read = |text: &str| QuarterRow::try_from(text.to_owned());
-    assert_eq!(read("#."), Ok(QuarterRow([true, false])));
-    assert_eq!(read(".#"), Ok(QuarterRow([false, true])));
+    assert_eq!(
+        read("#."),
+        Ok(QuarterRow([types::Quarter::Solid, types::Quarter::Open]))
+    );
+    assert_eq!(
+        read(".#"),
+        Ok(QuarterRow([types::Quarter::Open, types::Quarter::Solid]))
+    );
     for refused in ["#x", "# ", "X.", "o#", "##.", "#", ""] {
         assert!(read(refused).is_err(), "{refused:?} read as quarters");
     }
@@ -2759,7 +2811,7 @@ world = { floor_top = 288, wall_right = 256 }
 before = { position = ["00FA.0000", "010B.FFFF"], speed_x = "+0002.0000" }
 pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
 pad = ["right"]
-jump_pressed = false
+jump_pressed = "NotPressed"
 "#;
 
 const RULES_KEYS: [(&str, &str, &str); 18] = [
@@ -2829,16 +2881,16 @@ entries = ["Landing"]
 rules = { speed_cap = "Wordwise", dash_gain = "0000.1000", aim_step = "0001.0000", elevator_descent = "0001.0000", jump_speed = "0004.E000", ground_pull = "0001.0000", crouch_lowers = "0005.0000", gravity = "0000.1C00", wall_reach = "0008.0000", small_body = 8, bounce_threshold = 3, move_limit = 15, push_rise = "0005.0000", push_gain = "0001.8000", push_brake = "0000.8000", push_top = "0005.0000", leap_gain = "0000.C000", leap_top = "0005.0000"%0% }
 items = ["MorphBall"]
 world = { floor_top = 288, slope_floor = { block = [256, 272], surface = [16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16], factor = "1.00"%1% }, slope_ceiling = { block = [256, 0], surface = [17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17]%2% }, stepped = { block = [0, 0], quarters = ["..", ".."]%3% }, enemy = { centre = [8, 8], radius = [1, 1]%4% }, cells = [{ block = [16, 0], kind = "Spikes"%5% }]%6% }
-before = { position = ["0100.0000", "0100.0000"], speed_y = "+0000.0000", motion = "Follows", no_vertical_motion = false, knockback = { time = 0, side = "Right", push = "None"%16% }%7% }
+before = { position = ["0100.0000", "0100.0000"], speed_y = "+0000.0000", motion = "Follows", vertical_motion = "MayMove", knockback = { time = 0, side = "Right", push = "None"%16% }%7% }
 lead_in = [
-  { pose = { body = "Upright", action = "Still", facing = "Right", radius = [5, 21]%8% }, pad = [], jump_pressed = false, hit = { side = "Left", time = 5%17% }%9% },
+  { pose = { body = "Upright", action = "Still", facing = "Right", radius = [5, 21]%8% }, pad = [], jump_pressed = "NotPressed", hit = { side = "Left", time = 5%17% }%9% },
 ]
 pose = { body = "Upright", action = "Still", facing = "Right", radius = [5, 21]%10% }
 next_pose = { body = "Upright", action = "Still", facing = "Right", radius = [5, 21]%11% }
 hit = { side = "Left", time = 5%18% }
 pad = []
-jump_pressed = false
-after = { reached = [{ cell = [0, 0], way = "Down"%12% }], pose = { body = "Upright", action = "Still", facing = "Right"%13% }, travelled = { left = "+0000.0000", right = "+0000.0000", up = "+0000.0000", down = "+0000.0000"%15% }, knockback = { time = 4, side = "Left", push = "Up"%19% }, falling = false, motion = "Follows"%14% }
+jump_pressed = "NotPressed"
+after = { reached = [{ cell = [0, 0], way = "Down"%12% }], pose = { body = "Upright", action = "Still", facing = "Right"%13% }, travelled = { left = "+0000.0000", right = "+0000.0000", up = "+0000.0000", down = "+0000.0000"%15% }, knockback = { time = 4, side = "Left", push = "Up"%19% }, falling = "Steady", motion = "Follows"%14% }
 "#;
 
 const TABLES: usize = 20;
@@ -2849,9 +2901,9 @@ source = "constructed"
 entries = ["PadChart"]
 pose = { body = "Upright", action = "Still", facing = "Right"%0% }
 pad = []
-jump_pressed = false
+jump_pressed = "NotPressed"
 met = "nothing"
-ordinary = { pose = { body = "Upright", action = "Still", facing = "Right"%3% }, effects = ["AsRunning"], aim_step = false%4% }
+ordinary = { pose = { body = "Upright", action = "Still", facing = "Right"%3% }, effects = ["AsRunning"], aim_step = "KeepsPlace"%4% }
 after = { pose = { body = "Upright", action = "Still", facing = "Right"%1% }%2% }
 "#;
 
@@ -2903,8 +2955,8 @@ fn an_unknown_key_or_name_is_refused() {
         ("\"0100.0000\"", "\"100\""),
         ("pad = []", "pad = [\"select\"]"),
         (
-            "jump_pressed = false\nafter",
-            "animation_ends = \"Ends\"\njump_pressed = false\nafter",
+            "jump_pressed = \"NotPressed\"\nafter",
+            "animation_ends = \"Ends\"\njump_pressed = \"NotPressed\"\nafter",
         ),
         ("\"Follows\"", "\"Follow\""),
         ("push = \"None\"", "push = \"Nothing\""),
@@ -2922,7 +2974,7 @@ fn an_unknown_key_or_name_is_refused() {
     assert!(toml::from_str::<PoseStep>(&met).is_err(), "a met read");
 }
 
-const REFUSED_SPAN_TABLES: &str = r#"
+const REFUSED_TABLES: &str = r#"
 id = "refused-tables"
 source = "constructed"
 entries = ["TheRoomRefuses"]
@@ -2930,31 +2982,24 @@ world = { floor_top = 288, refused = [[256, 256]], cells = [{ block = [256, 240]
 before = { position = ["00FA.0000", "010B.FFFF"] }
 pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
 pad = []
-jump_pressed = false
-after = { refused = { span = { first = [16, 15], way = "Down", length = 3%2% }, cell = [16, 16], reason = "Outside"%3% }%4% }
+jump_pressed = "NotPressed"
 "#;
 
-const REFUSED_TOUCH_TABLES: &str = r#"
-id = "refused-tables"
-source = "constructed"
-entries = ["TheRoomRefuses"]
-world = { floor_top = 288, refused = [[256, 256]], cells = [{ block = [256, 240], kind = "ReactingBlock", answer = "Refused"%0% }]%1% }
-before = { position = ["00FA.0000", "010B.FFFF"] }
-pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
-pad = []
-jump_pressed = false
-after = { refused = { touch = { cell = [16, 15], way = "Right"%2% }, reason = "Unanswered"%3% }%4% }
+const REFUSED_SPAN_AFTER: &str = r#"after = { refused = { span = { first = [16, 15], way = "Down", length = 3%2% }, cell = [16, 16], reason = "Outside"%3% }%4% }
+"#;
+
+const REFUSED_TOUCH_AFTER: &str = r#"after = { refused = { touch = { cell = [16, 15], way = "Right"%2% }, reason = "Unanswered"%3% }%4% }
 "#;
 
 const REFUSED_MARKS: usize = 5;
 
 #[test]
 fn a_refusal_refuses_unknown_keys_and_names() {
-    for tables in [REFUSED_SPAN_TABLES, REFUSED_TOUCH_TABLES] {
-        assert!(refuses_every_unknown_key::<Vector>(tables, REFUSED_MARKS));
-    }
-    let span = with_unknown_key_in(REFUSED_SPAN_TABLES, REFUSED_MARKS, None);
-    let touch = with_unknown_key_in(REFUSED_TOUCH_TABLES, REFUSED_MARKS, None);
+    let [span, touch] = [REFUSED_SPAN_AFTER, REFUSED_TOUCH_AFTER].map(|after| {
+        let tables = format!("{REFUSED_TABLES}{after}");
+        assert!(refuses_every_unknown_key::<Vector>(&tables, REFUSED_MARKS));
+        with_unknown_key_in(&tables, REFUSED_MARKS, None)
+    });
     for (text, from, to) in [
         (&span, "way = \"Down\"", "way = \"Up\""),
         (&span, "\"Outside\"", "\"Elsewhere\""),
@@ -2977,7 +3022,7 @@ const HISTORY_TABLES: &str = r#"
 id = "history-tables"
 source = "constructed"
 entries = ["TravelledDistances"]
-refresh = false
+refresh = "Kept"
 before = { left = "-0000.4000", right = "+0003.E000", up = "-0002.8000", down = "+0001.2000"%0% }
 travels = [{ kind = "Walk", direction = "Left", accepted = "-0000.8000"%1% }]
 after = { left = "-0000.8000", right = "+0003.E000", up = "-0002.8000", down = "+0001.2000"%2% }
@@ -3043,7 +3088,7 @@ source = "r04:473"
 entries = ["PadChart"]
 pose = { body = "Upright", action = "Still", facing = "Right", radius = [5, 21] }
 pad = ["jump"]
-jump_pressed = true
+jump_pressed = "Pressed"
 met = "nothing"
 after = { pose = { body = "Upright", action = "TakingOff", facing = "Right" } }
 "#,
@@ -3188,7 +3233,7 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
     transport.push(later_request);
     assert_eq!(transport[0], *transport.last().unwrap());
     assert_eq!(transport.len(), outcome.touchdown_requests.len() + 1);
-    assert!(bool::from(outcome.touchdown_graphics));
+    assert_eq!(outcome.touchdown_graphics, TouchdownGraphics::Published);
     assert!(outcome.floor_response.is_some());
 }
 
@@ -3237,6 +3282,8 @@ fn new_output_tables_and_names_are_strict() {
     for field in [
         "sprite_before_movement = \"Unknown\"",
         "cinematic_active = \"false\"",
+        "cinematic_active = false",
+        "cinematic_active = true",
     ] {
         assert!(toml::from_str::<Vector>(&format!("{known}{field}\n")).is_err());
     }
@@ -3250,7 +3297,7 @@ world = { floor_top = 288 }
 before = { position = ["0100.0000", "010B.FFFF"] }
 pose = { body = "Upright", action = "Still", facing = "Right", radius = [5, 21] }
 pad = []
-jump_pressed = false
+jump_pressed = "NotPressed"
 after = { pose = { body = "Upright", action = "Still", facing = "Right", radius = [5, 21] } }
 "#;
 
@@ -3258,11 +3305,11 @@ const RIDES_ON: &str = r#"
 id = "choice-none"
 source = "constructed"
 entries = ["WallJump"]
-world = { floor_top = 288, elevator_moving = true }
+world = { floor_top = 288, elevator_moving = "Moving" }
 before = { position = ["0100.0000", "010B.FFFF"] }
 pose = { body = "Upright", action = "Still", facing = "Screen", radius = [5, 21] }
 pad = []
-jump_pressed = false
+jump_pressed = "NotPressed"
 after = { pose = { body = "Upright", action = "Still", facing = "Screen", radius = [5, 21] } }
 "#;
 
@@ -4319,16 +4366,12 @@ struct WholeState {
     dash: Quantity,
     speed_y: Signed,
     bounces: u8,
-    #[serde(deserialize_with = "read_dash")]
     dashing: Dashing,
     falling: VerticalFall,
     motion: MotionName,
-    #[serde(deserialize_with = "read_seat")]
     seated: Seat,
     jump_held: u16,
-    #[serde(deserialize_with = "stored")]
     landed_or_ended: FrameBefore,
-    #[serde(deserialize_with = "stored")]
     last_draw_held: JumpButton,
     knockback: KnockbackTable,
     getaway: GetawaySide,
@@ -4348,12 +4391,12 @@ impl WholeState {
             dash: Some(self.dash),
             speed_y: Some(self.speed_y),
             bounces: Some(self.bounces),
-            dashing: Some(self.dashing == Dashing::On),
-            falling: Some(self.falling.into()),
+            dashing: Some(self.dashing),
+            falling: Some(self.falling),
             motion: Some(self.motion),
-            seated: Some(self.seated == Seat::Seated),
+            seated: Some(self.seated),
             jump_held: Some(self.jump_held),
-            landed_or_ended: Some(self.landed_or_ended.into()),
+            landed_or_ended: Some(self.landed_or_ended),
             knockback_time: Some(self.knockback.time),
             knockback_side: Some(self.knockback.side),
             knockback_push: Some(self.knockback.push),
@@ -4377,7 +4420,7 @@ impl WholeState {
             dashing: self.dashing,
             knockback: Some(self.knockback),
             motion: Some(self.motion),
-            no_vertical_motion: VerticalPermission::MayMove,
+            vertical_motion: VerticalPermission::MayMove,
         };
         Samus {
             seat: self.seated,
@@ -4409,10 +4452,11 @@ impl WholeState {
         travels: &TravelledDistances,
     ) -> Vec<Compared> {
         let mut fields = state_fields(&self.expected(), samus);
-        fields.push((
+        fields.push(part(
             "last_draw_held",
-            Some(bool::from(self.last_draw_held).to_string()),
-            (last_draw == JumpButton::Held).to_string(),
+            Some(self.last_draw_held),
+            last_draw,
+            |jump| format!("{jump:?}"),
         ));
         fields.extend(compared_travels(Some(&self.travelled), &travels.travels));
         fields
@@ -4515,7 +4559,7 @@ fn every_stand() {
 fn marked_state(first: usize) -> String {
     let m = |n: usize| format!("%{}%", first.wrapping_add(n));
     format!(
-        r#"{{ position = ["0000.0000", "0000.0000"], pose = {{ body = "Upright", action = "Still", facing = "Right"{} }}, speed_x = "+0000.0000", dash = "0000.0000", speed_y = "+0000.0000", bounces = 0, dashing = false, falling = false, motion = "Follows", seated = false, jump_held = 0, landed_or_ended = false, last_draw_held = false, knockback = {{ time = 0, side = "Left", push = "None"{} }}, getaway = "Idle", release_speed = "none", choices = {{ latest = {{ body = "Upright", action = "Still", facing = "Right"{} }}, before = {{ body = "Upright", action = "Still", facing = "Left"{} }}{} }}, travelled = {{ left = "+0000.0000", right = "+0000.0000", up = "+0000.0000", down = "+0000.0000"{} }}{} }}"#,
+        r#"{{ position = ["0000.0000", "0000.0000"], pose = {{ body = "Upright", action = "Still", facing = "Right"{} }}, speed_x = "+0000.0000", dash = "0000.0000", speed_y = "+0000.0000", bounces = 0, dashing = "Off", falling = "Steady", motion = "Follows", seated = "Unseated", jump_held = 0, landed_or_ended = "Other", last_draw_held = "Up", knockback = {{ time = 0, side = "Left", push = "None"{} }}, getaway = "Idle", release_speed = "none", choices = {{ latest = {{ body = "Upright", action = "Still", facing = "Right"{} }}, before = {{ body = "Upright", action = "Still", facing = "Left"{} }}{} }}, travelled = {{ left = "+0000.0000", right = "+0000.0000", up = "+0000.0000", down = "+0000.0000"{} }}{} }}"#,
         m(0),
         m(1),
         m(2),
@@ -4585,8 +4629,8 @@ fn a_creation_or_a_stand_refuses_unknown_or_missing_parts() {
             "facing = \"Right\" } }",
             "facing = \"Right\", radius = [5, 21] } }",
         ),
-        (", last_draw_held = false", ""),
-        (", seated = false", ""),
+        (", last_draw_held = \"Up\"", ""),
+        (", seated = \"Unseated\"", ""),
     ] {
         let unknown = known.replacen(from, to, 1);
         assert_ne!(unknown, known, "{from} is in the creation");

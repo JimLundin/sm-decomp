@@ -3,8 +3,8 @@
 #
 # State: `stage` ("loading", "brightening", "choosing", "confirming", "leaving"), `load_step`
 # (the load's finished frames so far, 0 to 4, only while "loading"), `screen` (["blank" or "lit",
-# level 0 to 15]), `cursor` ("slot-a", "slot-b", "slot-c", "copy", "clear", "exit") and `offered`
-# (some slot holds a file, so copy and clear are offered), both from the load's fourth finished
+# level 0 to 15]), `cursor` ("slot-a", "slot-b", "slot-c", "copy", "clear", "exit") and `copy_and_clear`
+# (`Offered` when a slot holds a file, otherwise `NotOffered`), both from the load's fourth finished
 # frame, `fade_wait` (finished frames before the next level, from the load's fourth finished
 # frame), `chosen` (the slot chosen) and `turn_left` (frames of work left of the helmet's turn),
 # both only while "confirming".
@@ -15,15 +15,15 @@
 # finished frame: `last_slot` (the slot chosen last, absent when save memory holds none valid)
 # and `files` (the slots that hold a file).
 # `after` lists the fields the vector checks, and `requests`, the sounds asked for, oldest first
-# (none when absent): "menu-opens", "cursor-moved", "choice-made". `frame_goes_on = true` where
+# (none when absent): "menu-opens", "cursor-moved", "choice-made". `frame = "GoesOn"` where
 # the last finished frame's work goes on through the frame end, and, at a frame end that finished
-# two, `first_goes_on = true` where the first's work goes on into the second (each false when
-# absent). `stage` in `after` may be a way out: "options-begin", "title-returns", "copy-begins"
+# two, `first_frame = "GoesOn"` where the first's work goes on into the second (each defaults
+# to `Ends`). `stage` in `after` may be a way out: "options-begin", "title-returns", "copy-begins"
 # or "clear-begins".
 # A vector with `title` instead of `before` begins file select from the title: `title` is the
 # title's stage as the frame end comes ("file-select-begins" or another stage) and
-# `title_screen` its screen. `after.begun = false` means file select did not begin.
-# `unsupported = true` means the frame end, or its second finished frame, belongs to the piece
+# `title_screen` its screen. `after.beginning = "TitleStillOn"` means file select did not begin.
+# `support = "Unsupported"` means the frame end, or its second finished frame, belongs to the piece
 # after a way out. `rules` overrides `menu_pace` (finished frames per level, reference 2) and
 # `helmet_turn` (frames of work, reference 57).
 
@@ -33,7 +33,7 @@ source = "recorded"
 entries = ["MenuLoads"]
 before = { stage = "loading", load_step = 0, screen = ["blank", 0] }
 finished = 1
-after = { stage = "loading", load_step = 1, screen = ["blank", 0], frame_goes_on = true }
+after = { stage = "loading", load_step = 1, screen = ["blank", 0], frame = "GoesOn" }
 
 [[vector]]
 id = "R-load-busy"
@@ -66,7 +66,7 @@ entries = ["MenuLoads", "CursorStarts"]
 before = { stage = "loading", load_step = 3, screen = ["blank", 0] }
 finished = 1
 input = { files = [] }
-after = { stage = "loading", load_step = 4, screen = ["lit", 0], fade_wait = 1, cursor = "slot-a", offered = false, frame_goes_on = true }
+after = { stage = "loading", load_step = 4, screen = ["lit", 0], fade_wait = 1, cursor = "slot-a", copy_and_clear = "NotOffered", frame = "GoesOn" }
 
 [[vector]]
 id = "R-load-last"
@@ -80,7 +80,7 @@ after = { stage = "brightening", screen = ["lit", 0], fade_wait = 1 }
 id = "R-brighten-waits"
 source = "recorded"
 entries = ["MenuBrightens"]
-before = { stage = "brightening", screen = ["lit", 0], fade_wait = 1, cursor = "slot-a", offered = false }
+before = { stage = "brightening", screen = ["lit", 0], fade_wait = 1, cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 1
 after = { stage = "brightening", screen = ["lit", 0], fade_wait = 0 }
 
@@ -88,7 +88,7 @@ after = { stage = "brightening", screen = ["lit", 0], fade_wait = 0 }
 id = "R-brighten-step"
 source = "recorded"
 entries = ["MenuBrightens"]
-before = { stage = "brightening", screen = ["lit", 0], fade_wait = 0, cursor = "slot-a", offered = false }
+before = { stage = "brightening", screen = ["lit", 0], fade_wait = 0, cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 1
 after = { stage = "brightening", screen = ["lit", 1], fade_wait = 1 }
 
@@ -96,7 +96,7 @@ after = { stage = "brightening", screen = ["lit", 1], fade_wait = 1 }
 id = "R-brighten-full"
 source = "recorded"
 entries = ["MenuBrightens"]
-before = { stage = "brightening", screen = ["lit", 14], fade_wait = 0, cursor = "slot-a", offered = false }
+before = { stage = "brightening", screen = ["lit", 14], fade_wait = 0, cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 1
 after = { stage = "choosing", screen = ["lit", 15], fade_wait = 1 }
 
@@ -104,7 +104,7 @@ after = { stage = "choosing", screen = ["lit", 15], fade_wait = 1 }
 id = "R-start-new-file"
 source = "recorded"
 entries = ["ItemPressed", "MenuButtons"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 1
 pressed = [["Start"]]
 after = { stage = "confirming", chosen = "slot-a", cursor = "slot-a", screen = ["lit", 15], turn_left = 57, requests = ["choice-made"] }
@@ -113,7 +113,7 @@ after = { stage = "confirming", chosen = "slot-a", cursor = "slot-a", screen = [
 id = "R-confirm-press"
 source = "recorded"
 entries = ["HelmetTurns"]
-before = { stage = "confirming", chosen = "slot-a", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", offered = false, turn_left = 57 }
+before = { stage = "confirming", chosen = "slot-a", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", copy_and_clear = "NotOffered", turn_left = 57 }
 finished = 1
 pressed = [["A"]]
 after = { stage = "leaving", screen = ["lit", 15], fade_wait = 1 }
@@ -122,7 +122,7 @@ after = { stage = "leaving", screen = ["lit", 15], fade_wait = 1 }
 id = "R-leave-waits"
 source = "recorded"
 entries = ["MenuDims"]
-before = { stage = "leaving", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", offered = false }
+before = { stage = "leaving", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 1
 after = { stage = "leaving", screen = ["lit", 15], fade_wait = 0 }
 
@@ -130,7 +130,7 @@ after = { stage = "leaving", screen = ["lit", 15], fade_wait = 0 }
 id = "R-leave-step"
 source = "recorded"
 entries = ["MenuDims"]
-before = { stage = "leaving", screen = ["lit", 15], fade_wait = 0, cursor = "slot-a", offered = false }
+before = { stage = "leaving", screen = ["lit", 15], fade_wait = 0, cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 1
 after = { stage = "leaving", screen = ["lit", 14], fade_wait = 1 }
 
@@ -138,7 +138,7 @@ after = { stage = "leaving", screen = ["lit", 14], fade_wait = 1 }
 id = "R-leave-dark"
 source = "recorded"
 entries = ["MenuDims"]
-before = { stage = "leaving", screen = ["lit", 1], fade_wait = 0, cursor = "slot-a", offered = false }
+before = { stage = "leaving", screen = ["lit", 1], fade_wait = 0, cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 1
 after = { stage = "options-begin", screen = ["blank", 0] }
 
@@ -149,13 +149,13 @@ entries = ["CursorStarts"]
 before = { stage = "loading", load_step = 3, screen = ["blank", 0] }
 finished = 1
 input = { last_slot = "slot-c", files = ["slot-c"] }
-after = { stage = "loading", load_step = 4, cursor = "slot-c", offered = true, frame_goes_on = true }
+after = { stage = "loading", load_step = 4, cursor = "slot-c", copy_and_clear = "Offered", frame = "GoesOn" }
 
 [[vector]]
 id = "C-brighten-busy"
 source = "constructed"
 entries = ["MenuBrightens"]
-before = { stage = "brightening", screen = ["lit", 5], fade_wait = 0, cursor = "slot-a", offered = false }
+before = { stage = "brightening", screen = ["lit", 5], fade_wait = 0, cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 0
 after = { stage = "brightening", screen = ["lit", 5], fade_wait = 0 }
 
@@ -163,7 +163,7 @@ after = { stage = "brightening", screen = ["lit", 5], fade_wait = 0 }
 id = "C-up-no-files-wraps"
 source = "constructed"
 entries = ["CursorMoves"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 1
 pressed = [["Up"]]
 after = { stage = "choosing", cursor = "exit", requests = ["cursor-moved"] }
@@ -172,7 +172,7 @@ after = { stage = "choosing", cursor = "exit", requests = ["cursor-moved"] }
 id = "C-up-no-files-skips"
 source = "constructed"
 entries = ["CursorMoves"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "exit", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "exit", copy_and_clear = "NotOffered" }
 finished = 1
 pressed = [["Up"]]
 after = { stage = "choosing", cursor = "slot-c", requests = ["cursor-moved"] }
@@ -181,7 +181,7 @@ after = { stage = "choosing", cursor = "slot-c", requests = ["cursor-moved"] }
 id = "C-down-no-files-skips"
 source = "constructed"
 entries = ["CursorMoves"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-c", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-c", copy_and_clear = "NotOffered" }
 finished = 1
 pressed = [["Down"]]
 after = { stage = "choosing", cursor = "exit", requests = ["cursor-moved"] }
@@ -190,7 +190,7 @@ after = { stage = "choosing", cursor = "exit", requests = ["cursor-moved"] }
 id = "C-down-no-files-wraps"
 source = "constructed"
 entries = ["CursorMoves"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "exit", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "exit", copy_and_clear = "NotOffered" }
 finished = 1
 pressed = [["Down"]]
 after = { stage = "choosing", cursor = "slot-a", requests = ["cursor-moved"] }
@@ -199,7 +199,7 @@ after = { stage = "choosing", cursor = "slot-a", requests = ["cursor-moved"] }
 id = "C-down-files"
 source = "constructed"
 entries = ["CursorMoves", "MenuButtons"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-c", offered = true }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-c", copy_and_clear = "Offered" }
 finished = 1
 pressed = [["Down"]]
 after = { stage = "choosing", cursor = "copy", requests = ["cursor-moved"] }
@@ -208,7 +208,7 @@ after = { stage = "choosing", cursor = "copy", requests = ["cursor-moved"] }
 id = "C-down-files-wraps"
 source = "constructed"
 entries = ["CursorMoves"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "exit", offered = true }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "exit", copy_and_clear = "Offered" }
 finished = 1
 pressed = [["Down"]]
 after = { stage = "choosing", cursor = "slot-a", requests = ["cursor-moved"] }
@@ -217,7 +217,7 @@ after = { stage = "choosing", cursor = "slot-a", requests = ["cursor-moved"] }
 id = "C-up-files"
 source = "constructed"
 entries = ["CursorMoves", "MenuButtons"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "exit", offered = true }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "exit", copy_and_clear = "Offered" }
 finished = 1
 pressed = [["Up"]]
 after = { stage = "choosing", cursor = "clear", requests = ["cursor-moved"] }
@@ -226,7 +226,7 @@ after = { stage = "choosing", cursor = "clear", requests = ["cursor-moved"] }
 id = "C-up-files-wraps"
 source = "constructed"
 entries = ["CursorMoves"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", offered = true }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", copy_and_clear = "Offered" }
 finished = 1
 pressed = [["Up"]]
 after = { stage = "choosing", cursor = "exit", requests = ["cursor-moved"] }
@@ -235,7 +235,7 @@ after = { stage = "choosing", cursor = "exit", requests = ["cursor-moved"] }
 id = "C-press-beats-up"
 source = "constructed"
 entries = ["ItemPressed", "CursorMoves", "MenuButtons"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-b", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-b", copy_and_clear = "NotOffered" }
 finished = 1
 pressed = [["A", "Up"]]
 after = { stage = "confirming", chosen = "slot-b", cursor = "slot-b", turn_left = 57, requests = ["choice-made"] }
@@ -244,7 +244,7 @@ after = { stage = "confirming", chosen = "slot-b", cursor = "slot-b", turn_left 
 id = "C-up-beats-down"
 source = "constructed"
 entries = ["CursorMoves"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-b", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-b", copy_and_clear = "NotOffered" }
 finished = 1
 pressed = [["Up", "Down", "B"]]
 after = { stage = "choosing", cursor = "slot-a", requests = ["cursor-moved"] }
@@ -253,7 +253,7 @@ after = { stage = "choosing", cursor = "slot-a", requests = ["cursor-moved"] }
 id = "C-b-returns"
 source = "constructed"
 entries = ["CursorMoves", "MenuButtons"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-b", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-b", copy_and_clear = "NotOffered" }
 finished = 1
 pressed = [["B"]]
 after = { stage = "title-returns", requests = ["cursor-moved", "cursor-moved"] }
@@ -262,7 +262,7 @@ after = { stage = "title-returns", requests = ["cursor-moved", "cursor-moved"] }
 id = "C-exit-returns"
 source = "constructed"
 entries = ["ItemPressed"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "exit", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "exit", copy_and_clear = "NotOffered" }
 finished = 1
 pressed = [["Start"]]
 after = { stage = "title-returns" }
@@ -271,7 +271,7 @@ after = { stage = "title-returns" }
 id = "C-copy-begins"
 source = "constructed"
 entries = ["ItemPressed"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "copy", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "copy", copy_and_clear = "NotOffered" }
 finished = 1
 pressed = [["A"]]
 after = { stage = "copy-begins", requests = ["cursor-moved"] }
@@ -280,7 +280,7 @@ after = { stage = "copy-begins", requests = ["cursor-moved"] }
 id = "C-clear-begins"
 source = "constructed"
 entries = ["ItemPressed"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "clear", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "clear", copy_and_clear = "NotOffered" }
 finished = 1
 pressed = [["Start"]]
 after = { stage = "clear-begins", requests = ["cursor-moved"] }
@@ -289,7 +289,7 @@ after = { stage = "clear-begins", requests = ["cursor-moved"] }
 id = "C-other-buttons"
 source = "constructed"
 entries = ["CursorMoves", "MenuButtons"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-b", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-b", copy_and_clear = "NotOffered" }
 finished = 1
 pressed = [["X", "Y", "Left", "Right", "Select"]]
 after = { stage = "choosing", cursor = "slot-b" }
@@ -298,7 +298,7 @@ after = { stage = "choosing", cursor = "slot-b" }
 id = "C-helmet-turned"
 source = "constructed"
 entries = ["HelmetTurns"]
-before = { stage = "confirming", chosen = "slot-a", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", offered = false, turn_left = 1 }
+before = { stage = "confirming", chosen = "slot-a", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", copy_and_clear = "NotOffered", turn_left = 1 }
 finished = 1
 after = { stage = "leaving" }
 
@@ -306,7 +306,7 @@ after = { stage = "leaving" }
 id = "C-helmet-turning"
 source = "constructed"
 entries = ["HelmetTurns"]
-before = { stage = "confirming", chosen = "slot-a", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", offered = false, turn_left = 57 }
+before = { stage = "confirming", chosen = "slot-a", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", copy_and_clear = "NotOffered", turn_left = 57 }
 finished = 1
 pressed = [["B"]]
 after = { stage = "confirming", turn_left = 56 }
@@ -315,16 +315,16 @@ after = { stage = "confirming", turn_left = 56 }
 id = "C-after-options"
 source = "constructed"
 entries = ["MenuDims"]
-before = { stage = "options-begin", screen = ["blank", 0], cursor = "slot-a", offered = false }
+before = { stage = "options-begin", screen = ["blank", 0], cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 1
-after = { unsupported = true }
+after = { support = "Unsupported" }
 
 [[vector]]
 id = "A-pace-1-brightens"
 source = "constructed"
 entries = ["MenuBrightens"]
 rules = { menu_pace = 1 }
-before = { stage = "brightening", screen = ["lit", 3], fade_wait = 0, cursor = "slot-a", offered = false }
+before = { stage = "brightening", screen = ["lit", 3], fade_wait = 0, cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 1
 after = { stage = "brightening", screen = ["lit", 4], fade_wait = 0 }
 
@@ -335,14 +335,14 @@ entries = ["MenuLoads", "MenuBrightens"]
 rules = { menu_pace = 3 }
 before = { stage = "loading", load_step = 3, screen = ["blank", 0] }
 finished = 1
-after = { stage = "loading", load_step = 4, screen = ["lit", 0], fade_wait = 2, frame_goes_on = true }
+after = { stage = "loading", load_step = 4, screen = ["lit", 0], fade_wait = 2, frame = "GoesOn" }
 
 [[vector]]
 id = "A-pace-3-dims"
 source = "constructed"
 entries = ["MenuDims"]
 rules = { menu_pace = 3 }
-before = { stage = "leaving", screen = ["lit", 1], fade_wait = 0, cursor = "slot-a", offered = false }
+before = { stage = "leaving", screen = ["lit", 1], fade_wait = 0, cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 1
 after = { stage = "options-begin", screen = ["blank", 0], fade_wait = 2 }
 
@@ -351,7 +351,7 @@ id = "A-pace-3-waits"
 source = "constructed"
 entries = ["MenuDims"]
 rules = { menu_pace = 3 }
-before = { stage = "leaving", screen = ["lit", 15], fade_wait = 0, cursor = "slot-a", offered = false }
+before = { stage = "leaving", screen = ["lit", 15], fade_wait = 0, cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 1
 after = { stage = "leaving", screen = ["lit", 14], fade_wait = 2 }
 
@@ -359,7 +359,7 @@ after = { stage = "leaving", screen = ["lit", 14], fade_wait = 2 }
 id = "C-up-no-files-clear"
 source = "constructed"
 entries = ["CursorMoves"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "clear", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "clear", copy_and_clear = "NotOffered" }
 finished = 1
 pressed = [["Up"]]
 after = { stage = "choosing", cursor = "copy", requests = ["cursor-moved"] }
@@ -368,7 +368,7 @@ after = { stage = "choosing", cursor = "copy", requests = ["cursor-moved"] }
 id = "C-up-no-files-copy"
 source = "constructed"
 entries = ["CursorMoves"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "copy", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "copy", copy_and_clear = "NotOffered" }
 finished = 1
 pressed = [["Up"]]
 after = { stage = "choosing", cursor = "slot-c", requests = ["cursor-moved"] }
@@ -377,7 +377,7 @@ after = { stage = "choosing", cursor = "slot-c", requests = ["cursor-moved"] }
 id = "C-down-no-files-copy"
 source = "constructed"
 entries = ["CursorMoves"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "copy", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "copy", copy_and_clear = "NotOffered" }
 finished = 1
 pressed = [["Down"]]
 after = { stage = "choosing", cursor = "exit", requests = ["cursor-moved"] }
@@ -386,7 +386,7 @@ after = { stage = "choosing", cursor = "exit", requests = ["cursor-moved"] }
 id = "C-down-no-files-clear"
 source = "constructed"
 entries = ["CursorMoves"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "clear", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "clear", copy_and_clear = "NotOffered" }
 finished = 1
 pressed = [["Down"]]
 after = { stage = "choosing", cursor = "exit", requests = ["cursor-moved"] }
@@ -395,7 +395,7 @@ after = { stage = "choosing", cursor = "exit", requests = ["cursor-moved"] }
 id = "C-choosing-busy"
 source = "constructed"
 entries = ["ItemPressed", "CursorMoves"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-b", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-b", copy_and_clear = "NotOffered" }
 finished = 0
 after = { stage = "choosing", cursor = "slot-b" }
 
@@ -403,7 +403,7 @@ after = { stage = "choosing", cursor = "slot-b" }
 id = "C-leaving-busy"
 source = "constructed"
 entries = ["MenuDims"]
-before = { stage = "leaving", screen = ["lit", 7], fade_wait = 0, cursor = "slot-a", offered = false }
+before = { stage = "leaving", screen = ["lit", 7], fade_wait = 0, cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 0
 after = { stage = "leaving", screen = ["lit", 7], fade_wait = 0 }
 
@@ -411,7 +411,7 @@ after = { stage = "leaving", screen = ["lit", 7], fade_wait = 0 }
 id = "C-confirming-busy"
 source = "constructed"
 entries = ["HelmetTurns"]
-before = { stage = "confirming", chosen = "slot-a", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", offered = false, turn_left = 20 }
+before = { stage = "confirming", chosen = "slot-a", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", copy_and_clear = "NotOffered", turn_left = 20 }
 finished = 0
 after = { stage = "confirming", turn_left = 20 }
 
@@ -419,32 +419,32 @@ after = { stage = "confirming", turn_left = 20 }
 id = "C-after-title-returns"
 source = "constructed"
 entries = ["ItemPressed"]
-before = { stage = "title-returns", screen = ["lit", 15], cursor = "slot-a", offered = true }
+before = { stage = "title-returns", screen = ["lit", 15], cursor = "slot-a", copy_and_clear = "Offered" }
 finished = 1
-after = { unsupported = true }
+after = { support = "Unsupported" }
 
 [[vector]]
 id = "C-after-copy-begins"
 source = "constructed"
 entries = ["ItemPressed"]
-before = { stage = "copy-begins", screen = ["lit", 15], cursor = "slot-a", offered = true }
+before = { stage = "copy-begins", screen = ["lit", 15], cursor = "slot-a", copy_and_clear = "Offered" }
 finished = 1
-after = { unsupported = true }
+after = { support = "Unsupported" }
 
 [[vector]]
 id = "C-after-clear-begins"
 source = "constructed"
 entries = ["ItemPressed"]
-before = { stage = "clear-begins", screen = ["lit", 15], cursor = "slot-a", offered = true }
+before = { stage = "clear-begins", screen = ["lit", 15], cursor = "slot-a", copy_and_clear = "Offered" }
 finished = 1
-after = { unsupported = true }
+after = { support = "Unsupported" }
 
 [[vector]]
 id = "A-helmet-turn-3"
 source = "constructed"
 entries = ["ItemPressed", "HelmetTurns"]
 rules = { helmet_turn = 3 }
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-c", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-c", copy_and_clear = "NotOffered" }
 finished = 1
 pressed = [["A"]]
 after = { stage = "confirming", chosen = "slot-c", turn_left = 3, requests = ["choice-made"] }
@@ -454,7 +454,7 @@ id = "A-helmet-turn-2-ends"
 source = "constructed"
 entries = ["HelmetTurns"]
 rules = { helmet_turn = 2 }
-before = { stage = "confirming", chosen = "slot-c", screen = ["lit", 15], fade_wait = 1, cursor = "slot-c", offered = false, turn_left = 1 }
+before = { stage = "confirming", chosen = "slot-c", screen = ["lit", 15], fade_wait = 1, cursor = "slot-c", copy_and_clear = "NotOffered", turn_left = 1 }
 finished = 1
 after = { stage = "leaving" }
 
@@ -465,7 +465,7 @@ entries = ["MenuBegins", "MenuLoads"]
 title = "file-select-begins"
 title_screen = ["blank", 0]
 finished = 1
-after = { stage = "loading", load_step = 1, screen = ["blank", 0], frame_goes_on = true }
+after = { stage = "loading", load_step = 1, screen = ["blank", 0], frame = "GoesOn" }
 
 [[vector]]
 id = "C-begins-busy"
@@ -483,13 +483,13 @@ entries = ["MenuBegins"]
 title = "leaving"
 title_screen = ["lit", 3]
 finished = 1
-after = { begun = false }
+after = { beginning = "TitleStillOn" }
 
 [[vector]]
 id = "C-shoulder-buttons"
 source = "constructed"
 entries = ["MenuButtons"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-c", offered = true }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-c", copy_and_clear = "Offered" }
 finished = 1
 pressed = [["L", "R"]]
 after = { stage = "choosing", cursor = "slot-c" }
@@ -510,7 +510,7 @@ entries = ["MenuBegins", "MenuLoads"]
 title = "file-select-begins"
 title_screen = ["blank", 7]
 finished = 2
-after = { stage = "loading", load_step = 2, screen = ["blank", 0], requests = ["menu-opens"], first_goes_on = true }
+after = { stage = "loading", load_step = 2, screen = ["blank", 0], requests = ["menu-opens"], first_frame = "GoesOn" }
 
 [[vector]]
 id = "C-two-load-second-third"
@@ -527,7 +527,7 @@ entries = ["MenuLoads", "CursorStarts"]
 before = { stage = "loading", load_step = 2, screen = ["blank", 0] }
 finished = 2
 input = { files = ["slot-b"], last_slot = "slot-b" }
-after = { stage = "loading", load_step = 4, screen = ["lit", 0], fade_wait = 1, cursor = "slot-b", offered = true, frame_goes_on = true }
+after = { stage = "loading", load_step = 4, screen = ["lit", 0], fade_wait = 1, cursor = "slot-b", copy_and_clear = "Offered", frame = "GoesOn" }
 
 [[vector]]
 id = "C-two-load-unblanks-last"
@@ -536,13 +536,13 @@ entries = ["MenuLoads", "CursorStarts"]
 before = { stage = "loading", load_step = 3, screen = ["blank", 0] }
 finished = 2
 input = { files = [] }
-after = { stage = "brightening", screen = ["lit", 0], fade_wait = 1, cursor = "slot-a", offered = false, first_goes_on = true }
+after = { stage = "brightening", screen = ["lit", 0], fade_wait = 1, cursor = "slot-a", copy_and_clear = "NotOffered", first_frame = "GoesOn" }
 
 [[vector]]
 id = "C-two-load-last-brightens"
 source = "constructed"
 entries = ["MenuLoads", "MenuBrightens"]
-before = { stage = "loading", load_step = 4, screen = ["lit", 0], fade_wait = 1, cursor = "slot-a", offered = false }
+before = { stage = "loading", load_step = 4, screen = ["lit", 0], fade_wait = 1, cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 2
 after = { stage = "brightening", screen = ["lit", 0], fade_wait = 0 }
 
@@ -550,7 +550,7 @@ after = { stage = "brightening", screen = ["lit", 0], fade_wait = 0 }
 id = "C-two-brighten"
 source = "constructed"
 entries = ["MenuBrightens"]
-before = { stage = "brightening", screen = ["lit", 5], fade_wait = 1, cursor = "slot-a", offered = false }
+before = { stage = "brightening", screen = ["lit", 5], fade_wait = 1, cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 2
 pressed = [["A"], ["Down"]]
 after = { stage = "brightening", screen = ["lit", 6], fade_wait = 1, cursor = "slot-a" }
@@ -559,7 +559,7 @@ after = { stage = "brightening", screen = ["lit", 6], fade_wait = 1, cursor = "s
 id = "C-two-full-then-press"
 source = "constructed"
 entries = ["MenuBrightens", "CursorMoves"]
-before = { stage = "brightening", screen = ["lit", 14], fade_wait = 0, cursor = "slot-a", offered = false }
+before = { stage = "brightening", screen = ["lit", 14], fade_wait = 0, cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 2
 pressed = [["Down"], ["Down"]]
 after = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-b", requests = ["cursor-moved"] }
@@ -568,7 +568,7 @@ after = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slo
 id = "C-two-up-up"
 source = "constructed"
 entries = ["CursorMoves", "MenuButtons"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", offered = true }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", copy_and_clear = "Offered" }
 finished = 2
 pressed = [["Up"], ["Up"]]
 after = { stage = "choosing", cursor = "clear", requests = ["cursor-moved", "cursor-moved"] }
@@ -577,7 +577,7 @@ after = { stage = "choosing", cursor = "clear", requests = ["cursor-moved", "cur
 id = "C-two-none-then-down"
 source = "constructed"
 entries = ["CursorMoves", "MenuButtons"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-c", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-c", copy_and_clear = "NotOffered" }
 finished = 2
 pressed = [[], ["Down"]]
 after = { stage = "choosing", cursor = "exit", requests = ["cursor-moved"] }
@@ -586,7 +586,7 @@ after = { stage = "choosing", cursor = "exit", requests = ["cursor-moved"] }
 id = "C-two-up-then-choose"
 source = "constructed"
 entries = ["CursorMoves", "ItemPressed"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-b", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-b", copy_and_clear = "NotOffered" }
 finished = 2
 pressed = [["Up"], ["Start"]]
 after = { stage = "confirming", chosen = "slot-a", cursor = "slot-a", turn_left = 57, requests = ["cursor-moved", "choice-made"] }
@@ -595,7 +595,7 @@ after = { stage = "confirming", chosen = "slot-a", cursor = "slot-a", turn_left 
 id = "C-two-choose-then-confirm"
 source = "constructed"
 entries = ["ItemPressed", "HelmetTurns"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 2
 pressed = [["Start"], ["A"]]
 after = { stage = "leaving", screen = ["lit", 15], fade_wait = 1, requests = ["choice-made"] }
@@ -604,7 +604,7 @@ after = { stage = "leaving", screen = ["lit", 15], fade_wait = 1, requests = ["c
 id = "C-two-helmet-turning"
 source = "constructed"
 entries = ["HelmetTurns"]
-before = { stage = "confirming", chosen = "slot-a", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", offered = false, turn_left = 20 }
+before = { stage = "confirming", chosen = "slot-a", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", copy_and_clear = "NotOffered", turn_left = 20 }
 finished = 2
 after = { stage = "confirming", turn_left = 18 }
 
@@ -612,7 +612,7 @@ after = { stage = "confirming", turn_left = 18 }
 id = "C-two-helmet-turned"
 source = "constructed"
 entries = ["HelmetTurns"]
-before = { stage = "confirming", chosen = "slot-a", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", offered = false, turn_left = 2 }
+before = { stage = "confirming", chosen = "slot-a", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", copy_and_clear = "NotOffered", turn_left = 2 }
 finished = 2
 after = { stage = "leaving", screen = ["lit", 15], fade_wait = 1 }
 
@@ -620,7 +620,7 @@ after = { stage = "leaving", screen = ["lit", 15], fade_wait = 1 }
 id = "C-two-confirm-then-dims"
 source = "constructed"
 entries = ["HelmetTurns", "MenuDims"]
-before = { stage = "confirming", chosen = "slot-a", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", offered = false, turn_left = 20 }
+before = { stage = "confirming", chosen = "slot-a", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", copy_and_clear = "NotOffered", turn_left = 20 }
 finished = 2
 pressed = [["A"], ["A"]]
 after = { stage = "leaving", screen = ["lit", 15], fade_wait = 0 }
@@ -629,7 +629,7 @@ after = { stage = "leaving", screen = ["lit", 15], fade_wait = 0 }
 id = "C-two-dims"
 source = "constructed"
 entries = ["MenuDims"]
-before = { stage = "leaving", screen = ["lit", 7], fade_wait = 0, cursor = "slot-a", offered = false }
+before = { stage = "leaving", screen = ["lit", 7], fade_wait = 0, cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 2
 after = { stage = "leaving", screen = ["lit", 6], fade_wait = 0 }
 
@@ -637,7 +637,7 @@ after = { stage = "leaving", screen = ["lit", 6], fade_wait = 0 }
 id = "C-two-dark-second"
 source = "constructed"
 entries = ["MenuDims"]
-before = { stage = "leaving", screen = ["lit", 1], fade_wait = 1, cursor = "slot-a", offered = false }
+before = { stage = "leaving", screen = ["lit", 1], fade_wait = 1, cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 2
 after = { stage = "options-begin", screen = ["blank", 0] }
 
@@ -645,42 +645,42 @@ after = { stage = "options-begin", screen = ["blank", 0] }
 id = "C-two-dark-first"
 source = "constructed"
 entries = ["MenuDims"]
-before = { stage = "leaving", screen = ["lit", 1], fade_wait = 0, cursor = "slot-a", offered = false }
+before = { stage = "leaving", screen = ["lit", 1], fade_wait = 0, cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 2
-after = { unsupported = true }
+after = { support = "Unsupported" }
 
 [[vector]]
 id = "C-two-b-first"
 source = "constructed"
 entries = ["CursorMoves"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "slot-a", copy_and_clear = "NotOffered" }
 finished = 2
 pressed = [["B"], ["Down"]]
-after = { unsupported = true }
+after = { support = "Unsupported" }
 
 [[vector]]
 id = "C-two-exit-first"
 source = "constructed"
 entries = ["ItemPressed"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "exit", offered = false }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "exit", copy_and_clear = "NotOffered" }
 finished = 2
 pressed = [["A"], []]
-after = { unsupported = true }
+after = { support = "Unsupported" }
 
 [[vector]]
 id = "C-two-copy-first"
 source = "constructed"
 entries = ["ItemPressed"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "copy", offered = true }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "copy", copy_and_clear = "Offered" }
 finished = 2
 pressed = [["Start"], []]
-after = { unsupported = true }
+after = { support = "Unsupported" }
 
 [[vector]]
 id = "C-two-clear-first"
 source = "constructed"
 entries = ["ItemPressed"]
-before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "clear", offered = true }
+before = { stage = "choosing", screen = ["lit", 15], fade_wait = 1, cursor = "clear", copy_and_clear = "Offered" }
 finished = 2
 pressed = [["A"], ["A"]]
-after = { unsupported = true }
+after = { support = "Unsupported" }

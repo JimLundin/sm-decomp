@@ -21,10 +21,15 @@ use super::population::PALETTE_OWNERS;
 use super::ridley_baby_program::SavedBaby;
 use super::ridley_picture_program::{RidleyPhaseName, ShowRow, phase as ridley_phase};
 use crate::{
-    HeadActor, PhaseRow, RecordedFlag, RoomActor, Rules, SideName, Source, Stage, StationActor,
-    StationActors, compare, door_variant, door_vectors, frame, phase, point, swing_pace,
-    vent_fixture, wait,
+    HeadActor, PhaseRow, RoomActor, Rules, SideName, Source, Stage, StationActor, StationActors,
+    compare, door_variant, door_vectors, frame, phase, point, swing_pace, vent_fixture, wait,
 };
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum CheckpointUse {
+    Continue,
+    Restore,
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -32,7 +37,7 @@ pub struct StationEffectVector {
     pub id: String,
     pub source: Source,
     pub entries: Vec<String>,
-    restore: RecordedFlag,
+    restore: CheckpointUse,
     random: Option<u16>,
     her: Option<[u16; 2]>,
     ridley: Option<RidleyRow>,
@@ -124,7 +129,7 @@ impl StationEffectVector {
 
     fn restored(&self, content: &RidleyContent, doors: &DoorProgram) -> StationActors {
         assert!(
-            self.restore.is_set(),
+            self.restore == CheckpointUse::Restore,
             "{}: the turn starts from a restored roster",
             self.id
         );

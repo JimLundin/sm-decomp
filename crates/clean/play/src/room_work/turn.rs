@@ -1,20 +1,6 @@
 use rooms::doors::Doors;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RoomPreparation {
-    Ready,
-    Preparing,
-}
-
-impl From<bool> for RoomPreparation {
-    fn from(preparing: bool) -> Self {
-        if preparing {
-            Self::Preparing
-        } else {
-            Self::Ready
-        }
-    }
-}
+pub use types::RoomPreparation;
 
 pub trait RoomWork {
     type Outcome;

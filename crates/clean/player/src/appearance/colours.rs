@@ -133,7 +133,8 @@ const ADMITTED_WITHOUT_SCREW_ATTACK: PoseSet =
 
 fn admits_dry_movement(figure: Figure, items: &Set<Item>) -> bool {
     ADMITTED_DRY_MOVEMENTS.contains(figure.pose)
-        || (!items[Item::ScrewAttack] && ADMITTED_WITHOUT_SCREW_ATTACK.contains(figure.pose))
+        || (!items.contains(Item::ScrewAttack)
+            && ADMITTED_WITHOUT_SCREW_ATTACK.contains(figure.pose))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -172,19 +173,24 @@ impl PaletteObservations {
         figure: Figure,
         items: &Set<Item>,
         hurt: HurtCount,
-    ) -> Result<bool, Unrecognized> {
+    ) -> DryColourOutcome {
         let suit = self.completed_suit.read()?;
         let grapple = self.pulse.grapple.read()?;
         let room_colours = self.room_colours.read()?;
         let levels = self.levels.read()?;
         let effects = self.effects.read()?;
-        Ok(admits_dry_movement(figure, items)
+        if admits_dry_movement(figure, items)
             && !hurt.pulsing()
             && suit == Suit::Power
             && room_colours == RoomColours::Standard
-            && levels.values().all(|present| !present)
+            && levels.is_empty()
             && grapple == GrappleActivity::Dormant
-            && effects.values().all(|active| !active))
+            && effects.is_empty()
+        {
+            Ok(DryColourReset::Applied)
+        } else {
+            Ok(DryColourReset::Refused)
+        }
     }
 }
 
@@ -215,9 +221,12 @@ pub fn ordinary_dry_colours(
     let PaletteOpportunity::Observed(observed) = opportunity else {
         return (sequences, None);
     };
-    match observed.admit_ordinary_reset(inputs.figure_after, inputs.items.switched_on(), hurt) {
-        Ok(true) => (ORDINARY_READY, Some(Ok(DryColourReset::Applied))),
-        Ok(false) => (sequences, Some(Ok(DryColourReset::Refused))),
-        Err(unrecognized) => (sequences, Some(Err(unrecognized))),
-    }
+    let reset =
+        observed.admit_ordinary_reset(inputs.figure_after, inputs.items.switched_on(), hurt);
+    let sequences = if reset == Ok(DryColourReset::Applied) {
+        ORDINARY_READY
+    } else {
+        sequences
+    };
+    (sequences, Some(reset))
 }

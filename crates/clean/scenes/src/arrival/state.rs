@@ -40,6 +40,14 @@ pub struct ArrivalState {
 
 impl ArrivalState {
     #[must_use]
+    pub const fn room_preparation(&self) -> types::RoomPreparation {
+        match self.stage {
+            ArrivalStage::Preparing => types::RoomPreparation::Preparing,
+            ArrivalStage::FadingIn | ArrivalStage::Playing => types::RoomPreparation::Ready,
+        }
+    }
+
+    #[must_use]
     pub const fn new_game(brightness: ScreenLight) -> Self {
         Self {
             stage: ArrivalStage::Preparing,

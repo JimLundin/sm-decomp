@@ -40,7 +40,7 @@ pub(crate) fn words(request: &MusicRequest) -> Result<[u16; 2], Outcome> {
     Ok([command, request.delay.get()])
 }
 
-fn selection(command: u16) -> Result<MusicSelection, Outcome> {
+pub(super) fn selection(command: u16) -> Result<MusicSelection, Outcome> {
     match command {
         0xff01..=0xffff => set_at(command & 0xff).map(MusicSelection::Set),
         0x80 => Some(MusicSelection::Silence),
@@ -86,12 +86,18 @@ pub(crate) fn room_words(request: &MusicRequest) -> Result<[u16; 2], Outcome> {
 }
 
 #[derive(Clone, Copy)]
+pub(crate) enum MusicSample {
+    Sampled,
+    Unread,
+}
+
+#[derive(Clone, Copy)]
 pub(crate) enum Window {
     BootRelease,
     ExtraTitle,
     Menu(flow::modes::Mode),
     Intro(scenes::intro::CutPermissions),
-    Flight { reading: bool },
+    Flight { reading: MusicSample },
     Arrival,
 }
 
@@ -100,12 +106,16 @@ impl Window {
         use flow::modes::Mode;
         match self {
             Self::Intro(permissions) if permissions.new_work.offered() => Some(Mode::Intro),
-            Self::Flight { reading: true } => Some(Mode::FlightToCeres),
+            Self::Flight {
+                reading: MusicSample::Sampled,
+            } => Some(Mode::FlightToCeres),
             Self::BootRelease
             | Self::ExtraTitle
             | Self::Menu(_)
             | Self::Intro(_)
-            | Self::Flight { reading: false }
+            | Self::Flight {
+                reading: MusicSample::Unread,
+            }
             | Self::Arrival => None,
         }
     }
@@ -156,11 +166,12 @@ fn compare_sample(
 ) -> Result<(), Outcome> {
     let mut expected = reply(current)?;
     let start = cursor(previous, NEXT)?;
-    let mut waiting = false;
+    expected.waiting = sound::MusicWaiting::Ready;
     for offset in appended..CAPACITY {
-        waiting |= queued(current, start.wrapping_add(offset))?[1] != 0;
+        if queued(current, start.wrapping_add(offset))?[1] != 0 {
+            expected.waiting = sound::MusicWaiting::Pending;
+        }
     }
-    expected.waiting = waiting.into();
     if sample != &expected {
         return Err(difference(cut, "music.sample"));
     }
@@ -185,7 +196,11 @@ pub(crate) fn reply(wram: &[u8]) -> Result<MusicReply, Outcome> {
         .get(DELAYS..NEXT)
         .ok_or_else(|| data_failure(None, "music delays"))?;
     Ok(MusicReply {
-        waiting: delays.iter().any(|&byte| byte != 0).into(),
+        waiting: if delays.iter().any(|&byte| byte != 0) {
+            sound::MusicWaiting::Pending
+        } else {
+            sound::MusicWaiting::Ready
+        },
         set,
         track,
     })

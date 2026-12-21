@@ -1,9 +1,9 @@
 use crate::FrameRecord;
 use crate::codec::{self, CodecError};
 
-pub const LEAN_HEAD: &str = "# sm-decomp record cache lean 2";
+pub const LEAN_HEAD: &str = "# sm-decomp record cache lean 3";
 pub const MAGIC: [u8; 4] = *b"SMFL";
-pub const VERSION: u8 = 1;
+pub const VERSION: u8 = 2;
 pub const KEY_INTERVAL: usize = 256;
 
 const RUN_HEADER: usize = 8;
@@ -14,7 +14,33 @@ pub struct Memories {
     lengths: Option<[usize; 5]>,
 }
 
-pub fn encode(record: &FrameRecord, memories: &mut Memories, whole: bool, out: &mut Vec<u8>) {
+#[derive(Clone, Copy)]
+pub enum MemoryRecord {
+    Keyframe,
+    DeltaAllowed,
+}
+
+impl MemoryRecord {
+    #[must_use]
+    pub fn at(position: u64) -> Self {
+        match usize::try_from(position) {
+            Ok(position) if position.is_multiple_of(KEY_INTERVAL) => Self::Keyframe,
+            _ => Self::DeltaAllowed,
+        }
+    }
+}
+
+enum Encoding {
+    Whole,
+    Delta,
+}
+
+pub fn encode(
+    record: &FrameRecord,
+    memories: &mut Memories,
+    policy: MemoryRecord,
+    out: &mut Vec<u8>,
+) {
     let lengths = [
         record.wram.len(),
         record.vram.len().saturating_mul(2),
@@ -28,10 +54,16 @@ pub fn encode(record: &FrameRecord, memories: &mut Memories, whole: bool, out: &
     image.extend(record.cgram.iter().flat_map(|colour| colour.to_le_bytes()));
     image.extend_from_slice(&record.oam);
     image.extend_from_slice(&record.sram);
-    let changes = !whole && memories.lengths == Some(lengths);
+    let encoding = match policy {
+        MemoryRecord::DeltaAllowed if memories.lengths == Some(lengths) => Encoding::Delta,
+        MemoryRecord::Keyframe | MemoryRecord::DeltaAllowed => Encoding::Whole,
+    };
     out.extend_from_slice(&MAGIC);
     out.push(VERSION);
-    out.push(u8::from(changes));
+    out.push(match encoding {
+        Encoding::Whole => b'W',
+        Encoding::Delta => b'D',
+    });
     let rest = FrameRecord {
         wram: Box::default(),
         vram: Box::default(),
@@ -48,7 +80,7 @@ pub fn encode(record: &FrameRecord, memories: &mut Memories, whole: bool, out: &
     for length in lengths {
         push_len(out, length);
     }
-    if changes {
+    if matches!(encoding, Encoding::Delta) {
         let runs = runs(&memories.image, &image);
         push_len(out, runs.len());
         let mut end = 0;
@@ -105,9 +137,9 @@ fn decode_into(bytes: &[u8], memories: &mut Memories) -> Result<FrameRecord, Cod
     if version != VERSION {
         return Err(CodecError::BadVersion(version));
     }
-    let changes = match r.array("kind")? {
-        [0] => false,
-        [1] => true,
+    let encoding = match r.array("kind")? {
+        [b'W'] => Encoding::Whole,
+        [b'D'] => Encoding::Delta,
         [tag] => return Err(CodecError::BadTag { field: "kind", tag }),
     };
     let rest_len = r.len("rest")?;
@@ -116,7 +148,7 @@ fn decode_into(bytes: &[u8], memories: &mut Memories) -> Result<FrameRecord, Cod
     for length in &mut lengths {
         *length = r.len("lengths")?;
     }
-    if changes {
+    if matches!(encoding, Encoding::Delta) {
         if memories.lengths != Some(lengths) {
             return Err(CodecError::NoBase);
         }

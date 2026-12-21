@@ -36,10 +36,10 @@ impl Hatches {
         use types::program::{Program, Step};
 
         Discovery::new(Scene {
-            drawings: vec![Spritemap {
+            art: vec![Spritemap {
                 entries: vec![SpritemapEntry::default()],
             }],
-            content: DiscoveryScene {
+            scene: DiscoveryScene {
                 home: Pair {
                     x: Coord(0),
                     y: Coord(0),

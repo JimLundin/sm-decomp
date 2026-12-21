@@ -1,10 +1,10 @@
 use super::*;
+use crate::production::FigureClip;
 use crate::production::animation::AppearanceContent;
 use crate::production::content::MovementContent;
 use crate::production::played::{CameraFrame, Frame};
 use crate::production::room_loading::Rooms;
-use crate::production::tests::{empty_world, fixtures};
-use crate::production::{FigureClip, PoseContent};
+use crate::production::tests::{fixtures, terrain_cells};
 use ::camera::{RememberedPosition, ViewPosition};
 use ::hud;
 use actors::door::CeresDoor;
@@ -12,6 +12,7 @@ use actors::population::stage::Stage;
 use core::num::Wrapping;
 use data::assets::art::{TILE_SIDE, Tile};
 use data::assets::ridley_ribs::{Art as RibsArt, STRIP_TILES};
+use data::assets::samus::PoseContent;
 use hud::{
     CancelButton, CountdownRuns, FrameCount, HerMap, HudPictures, SelectButton, StockAtStart,
 };
@@ -90,15 +91,18 @@ fn room() -> passage::Room {
         tileset: None,
         entry: crate::production::shaft_entry::State::default(),
         blocks: tilemap::State {
-            cells: empty_world().cells().clone(),
+            cells: terrain_cells(
+                16,
+                std::iter::repeat_n(types::room_cell::CellKind::Air, 256),
+            ),
             places: tilemap::Places::default(),
             screens: crate::production::tests::screens(),
         },
         content: crate::production::tests::content(),
         enemies: Vec::new(),
         camera: ::camera::Room::new(
-            vec![types::ScreenKind::Open; 4],
-            types::Pair { x: 2, y: 2 },
+            tilemap::SCREEN_COUNT,
+            types::Pair { x: 1, y: 1 },
             ::camera::Heights {
                 while_not_rising: Wrapping(112),
                 while_rising: Wrapping(128),
@@ -211,14 +215,11 @@ pub(super) fn inputs(held: types::Buttons) -> Inputs {
         pressed: held,
         items: Set::default().into(),
         parity: types::Parity::Even,
-        energy: types::WholeEnergy::new(99).unwrap(),
         liquid: player::appearance::Liquid::NONE,
-        sounds_waiting: sound::SoundsWaiting::new(0).unwrap(),
         activities: Set::default(),
         suit: types::suit::Suit::Power,
         grapple: player::appearance::GrappleActivity::Dormant,
         charge: player::appearance::Charge::try_from(0).unwrap(),
-        geometry: empty_world(),
         camera_frame: CameraFrame {
             time: ::camera::CameraTime::Running,
             lead_set: None,
@@ -233,7 +234,7 @@ pub(super) fn hud_frame() -> HudFrame {
             counts: enum_map::EnumMap::from_fn(|_| 0),
             equipped: types::Set::default(),
         },
-        map_collected: false.into(),
+        map_collected: ::hud::AreaMap::Uncollected,
         countdown: CountdownRuns::MaintainCountdown,
     }
 }
@@ -250,8 +251,8 @@ pub(super) fn world() -> data::assets::world::World {
     let here = data::assets::world::rooms::CERES_ELEVATOR_ROOM;
     let version = Version {
         music: data::assets::music::room_music(0, 0).unwrap(),
-        level: Vec::new(),
-        scrolls: Vec::new(),
+        level: vec![data::level::Block::default(); 256],
+        scrolls: vec![data::level::ScrollArea::Green],
         tileset: rooms::loader::TilesetId(0),
         back: Back::Level,
         plms: data::plm::PlmPopulation {
@@ -275,7 +276,7 @@ pub(super) fn world() -> data::assets::world::World {
             width: 1,
             height: 1,
         },
-        scrollers: data::room::Scrollers { up: 0, down: 0 },
+        scrollers: data::room::Scrollers { up: 112, down: 128 },
         item_lighting: ItemLighting::Lit,
         doors: Vec::new(),
         conditional: Vec::new(),
@@ -310,11 +311,7 @@ fn loader(rooms: &Rooms) -> rooms::loader::LoaderContent {
         fight: no_room.clone(),
         discovery: no_room,
     };
-    let roomless = Rooms {
-        world: data::assets::world::World::new(Vec::new(), Vec::new()).unwrap(),
-        ..rooms.clone()
-    };
-    crate::content::loader::loader_content(&roomless, flashbacks, |_| None).unwrap()
+    crate::content::loader::loader_content(rooms, flashbacks).unwrap()
 }
 
 #[path = "../../../../clean/actors/tests/door_fixture/mod.rs"]
@@ -325,6 +322,7 @@ mod pad_fixture;
 mod ridley_content;
 #[path = "../../../../clean/actors/tests/ridley_fixture/mod.rs"]
 mod ridley_fixture;
+mod scroll;
 mod sound_admission;
 #[path = "../../../../clean/actors/tests/vent_fixture/mod.rs"]
 mod vent_fixture;
@@ -570,26 +568,34 @@ pub(super) fn play_with(
     )
 }
 
+pub(in crate::production) fn doors_at(phase: rooms::doors::Phase) -> Doors {
+    Doors::Passing(rooms::doors::Passage {
+        phase,
+        ..rooms::doors::Passage::through(rooms::doors::Door {
+            doorway: types::DoorwayId(0),
+            items_dark: rooms::doors::ItemVisibility::Visible,
+        })
+    })
+}
+
 pub(super) fn passing() -> Passing {
     Passing {
         timing: Timing {
-            work_begun: true.into(),
-            work_done: true.into(),
-            publishes: true.into(),
-            shaft_slide_latch: true.into(),
+            work_begun: session::modes::WorkStart::Began,
+            work_done: rooms::doors::PassageWork::Ready,
+            publishes: rooms::doors::PassagePublication::Publishes,
+            shaft_slide_latch: rooms::doors::PassagePublication::Publishes,
         },
         admitted: passage::Admitted {
+            blocks: tilemap::Run::Runs,
             enemy_tiles: crate::production::played::passage::EnemyTileTransfer::Waiting,
             shaft_background: super::ShaftBackground::Pending,
-            shaft_raster: crate::production::played::passage::ShaftRaster::Pending,
-            room_hdma: crate::production::played::passage::RoomHdma::Hold,
             contents: rooms::doors::ContentsProgress::BeforeSet,
             audio: passage::PassageAudio {
                 service: passage::RoomSoundService::All(sound::EffectService::Withheld),
-                sounds_sent: true.into(),
+                sounds_sent: rooms::doors::PassageSounds::Sent,
                 music: MUSIC_READY,
             },
-            random: None,
             start: arrival::Readiness::NotYet,
         },
     }
@@ -664,23 +670,13 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     let mut progress = Progress::default();
 
     let mut state = state(Vec::new());
-    state.passage.doors = Doors::Passing(rooms::doors::Passage {
-        phase: rooms::doors::Phase::Brightening(rooms::doors::FadeTime(14)),
-        door: rooms::doors::Door {
-            doorway: types::DoorwayId(0),
-            items_dark: rooms::doors::ItemVisibility::Visible,
-        },
-        arrival: None,
-        slide_frames: 0,
-        contents: rooms::doors::ContentsProgress::BeforeSet,
-        pending_music: Vec::new(),
-    });
+    state.passage.doors = doors_at(rooms::doors::Phase::Brightening(rooms::doors::FadeTime(14)));
     let content = content();
     let rules = rules();
     let mut passing = passing();
 
-    passing.timing.work_done = false.into();
-    passing.timing.publishes = false.into();
+    passing.timing.work_done = rooms::doors::PassageWork::Pending;
+    passing.timing.publishes = rooms::doors::PassagePublication::Held;
     state
         .step(
             (&mut room_video, &mut clock, &mut progress),
@@ -695,9 +691,9 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     assert!(matches!(state.passage.doors, Doors::Passing(_)));
     assert_eq!(state.samus.last_draw_jump, JumpButton::Up);
 
-    passing.timing.work_done = true.into();
-    passing.timing.publishes = true.into();
-    passing.timing.work_begun = false.into();
+    passing.timing.work_done = rooms::doors::PassageWork::Ready;
+    passing.timing.publishes = rooms::doors::PassagePublication::Publishes;
+    passing.timing.work_begun = session::modes::WorkStart::Continues;
     state
         .step(
             (&mut room_video, &mut clock, &mut progress),
@@ -713,7 +709,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     assert_eq!(state.samus.last_draw_jump, JumpButton::Up);
     assert_eq!(state.samus.movement.jump_held.frames.0, 0);
 
-    passing.timing.work_begun = true.into();
+    passing.timing.work_begun = session::modes::WorkStart::Began;
     let mut input = inputs(JUMP);
     input.pressed = Buttons::default();
     state
@@ -744,7 +740,7 @@ fn grounded() -> State {
     state.samus.figure.pose = samus.pose;
     state.samus.last_draw_jump = JumpButton::Held;
     let room = &mut state.passage.room;
-    room.blocks.cells = crate::production::tests::terrain_cells(
+    room.blocks.cells = terrain_cells(
         16,
         (0..16 * 16).map(|index| {
             if index < 16 * 8 {
@@ -822,6 +818,130 @@ fn armed_jump_is_spent_before_the_active_draw_counts() {
             before: FrameBefore::Other,
         }
     );
+}
+
+#[test]
+fn room_restore_binds_the_camera_and_screen_extent_to_the_admitted_room() {
+    use crate::production::{AdmissionFault, RoomAdmission};
+    let admission = RoomAdmission::new(content(), rules()).unwrap();
+    let mut room = state(Vec::new());
+    let video = super::room_video::RoomVideo::default();
+    let progress = Progress::default();
+    let restore = |room: &State| {
+        let saved = admission
+            .save((room, &video, None, clock(), &progress))
+            .unwrap();
+        admission.restore(&saved).map(|snapshot| snapshot.0)
+    };
+    let screens = &mut room.passage.room.blocks.screens;
+    screens.kinds[1] = types::ScreenKind::Open;
+    let saved_size = screens.size;
+    assert_eq!(restore(&room).unwrap(), room);
+    room.passage.room.blocks.screens.size = tilemap::ScreensSize::new(2, 1).unwrap();
+    assert_eq!(
+        restore(&room),
+        Err(AdmissionFault::Played(Fault::CameraTurn))
+    );
+    room.passage.room.blocks.screens.size = saved_size;
+    room.passage.room.camera = ::camera::Room::new(
+        tilemap::SCREEN_COUNT,
+        Pair { x: 1, y: 1 },
+        ::camera::Heights {
+            while_not_rising: Wrapping(128),
+            while_rising: Wrapping(112),
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        restore(&room),
+        Err(AdmissionFault::Played(Fault::CameraTurn))
+    );
+}
+
+#[test]
+fn station_rejects_scoped_cartridges_and_binds_movement_before_item_buttons() {
+    use crate::production::{ProductionFault, RoomAdmission, SceneFrame};
+    use player::controls::ControllerSample;
+    use player::movement::JumpButton;
+    use save_files::{EncodedRun, SaveFormat};
+    use types::ControllerButton::R;
+    use types::save_files::{Binding, Control, OpaqueValue, default_controls};
+
+    let entry = RoomAdmission::new(content(), rules()).unwrap();
+    let start = |controls| {
+        let format = &entry.content().cartridge_format;
+        let mut cartridge =
+            front_end::Cartridge::power_on(format, &crate::production::save_files::fresh_battery());
+        let mut file = format.decode(&EncodedRun::zeroed());
+        file.profile.controls = controls;
+        file.restart.destination = save_files::Destination::CeresArrival;
+        cartridge.state.active = Some(types::file_select::Slot::First);
+        cartridge.state.run = Some(file);
+        let mut room = state(Vec::new());
+        room.samus.movement.vertical.speed = Wrapping(0x1_4000);
+        entry
+            .admit((
+                room,
+                Box::default(),
+                Some(Box::new(cartridge)),
+                clock(),
+                Progress::default(),
+            ))
+            .unwrap()
+    };
+    let work = passing();
+    let mut pad = ControllerSample {
+        held: Set::default(),
+        pressed: Set::default(),
+    };
+    let mut controls = default_controls();
+    controls[Control::Jump] = Binding::Unrecognized(OpaqueValue::Word(222));
+    controls[Control::ItemCancel] = Binding::Unrecognized(OpaqueValue::Word(111));
+    for refused in [Control::Jump, Control::ItemCancel] {
+        let mut run = start(controls);
+        let before = run.save().unwrap();
+        let input = SceneFrame::Station {
+            pad,
+            passing: &work,
+        };
+        assert_eq!(
+            run.advance(input.into()).unwrap_err(),
+            ProductionFault::WrongScope,
+        );
+        assert_eq!(
+            run.station_turn(pad, &controls).err(),
+            Some(ProductionFault::UnrecognizedBinding(refused))
+        );
+        assert_eq!(run.save().unwrap(), before);
+        controls[refused] = Binding::Button(R);
+    }
+    pad.held.insert(R);
+    for (map, expected) in [
+        (controls, JumpButton::Held),
+        (default_controls(), JumpButton::Up),
+    ] {
+        let run = start(map);
+        let mut resumed = run.restore_from(&run.save().unwrap()).unwrap();
+        let (inputs, hud) = resumed.station_turn(pad, &map).unwrap();
+        assert_eq!(
+            hud.buttons.1,
+            if map == controls {
+                CancelButton::Held
+            } else {
+                CancelButton::NotPressed
+            }
+        );
+        let frame = Frame {
+            inputs: &inputs,
+            hud: &hud,
+            passing: &work,
+        };
+        resumed
+            .advance(SceneFrame::Played(frame.into()).into())
+            .unwrap();
+        let (room, ..) = RoomAdmission::into_room(resumed).unwrap();
+        assert_eq!(room.samus.last_draw_jump, expected);
+    }
 }
 
 #[test]
@@ -1121,8 +1241,8 @@ fn room_loading_uses_ceres_defeat_before_placing_actors_or_haze() {
     use types::{Area, BossKind};
 
     let mut progress = Progress::default();
-    progress.defeated[Area::Brinstar][BossKind::MainBoss] = true;
-    progress.defeated[Area::Ceres][BossKind::MiniBoss] = true;
+    progress.defeated[Area::Brinstar].insert(BossKind::MainBoss);
+    progress.defeated[Area::Ceres].insert(BossKind::MiniBoss);
     let ridley = actors::PopulationEntry {
         family: actors::ActorFamily::Ridley,
         place: Pair {
@@ -1148,18 +1268,18 @@ fn room_loading_uses_ceres_defeat_before_placing_actors_or_haze() {
         state
     };
 
-    let placed = load(Area::Ceres, HazePlacement::Place, Some(ridley), &progress);
+    let placed = load(Area::Ceres, HazePlacement::Ceres, Some(ridley), &progress);
     assert_eq!(placed.passage.room.entry.haze, Haze::Ordinary);
     assert_eq!(placed.station.stage, Stage::Calm);
     assert!(placed.station.actors.last_ridley().is_some());
 
-    let escaping = load(Area::Ceres, HazePlacement::Place, None, &progress);
+    let escaping = load(Area::Ceres, HazePlacement::Ceres, None, &progress);
     assert_eq!(escaping.passage.room.entry.haze, Haze::Ordinary);
     assert_eq!(escaping.station.stage, Stage::Escape);
 
     let mut defeated = progress.clone();
-    defeated.defeated[Area::Ceres][BossKind::MainBoss] = true;
-    let cleared = load(Area::Ceres, HazePlacement::Place, Some(ridley), &defeated);
+    defeated.defeated[Area::Ceres].insert(BossKind::MainBoss);
+    let cleared = load(Area::Ceres, HazePlacement::Ceres, Some(ridley), &defeated);
     assert_eq!(cleared.passage.room.entry.haze, Haze::Red);
     assert!(cleared.station.actors.last_ridley().is_none());
 
@@ -1173,20 +1293,7 @@ fn supplementary_fixture(
 ) -> (State, super::room_video::RoomVideo, Content) {
     let mut content = content();
     let mut room = grounded();
-    let world = &content.rooms.world;
-    let mut destination = world.room(room.passage.room.id).unwrap().clone();
-    destination.default.level = vec![data::level::Block::default(); 256];
-    destination.default.scrolls = vec![data::level::ScrollArea::Green];
-    content.rooms.world =
-        data::assets::world::World::new(vec![destination], world.doorways().copied().collect())
-            .unwrap();
-    let mut plans = crate::content::loader::loader_content(
-        &content.rooms,
-        content.loader.flashbacks.clone(),
-        |_| None,
-    )
-    .unwrap()
-    .into_plans();
+    let mut plans = content.loader.into_plans();
     plans.her.beams.push(rooms::loader::BeamColours {
         switched_on: types::Set::default(),
         colours: render::SeenColours([render::Colour::BLACK; render::SEEN_COLOURS]),

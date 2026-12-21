@@ -48,13 +48,9 @@ const PLAYED: [FramePart; 3] = [
 impl AppearanceFrame {
     #[must_use]
     pub fn of_play(inputs: Inputs, hurt: Option<PulseObservations>) -> Self {
-        let mut parts = Set::default();
-        for part in PLAYED {
-            parts[part] = true;
-        }
         Self {
             inputs,
-            parts,
+            parts: types::set_of(PLAYED),
             item_controls: ItemControlOutcome::Skipped,
             palette: played_palette(hurt),
         }
@@ -148,17 +144,17 @@ pub fn update(
     rules: &AppearanceRules,
 ) -> Result<(Appearance, FrameOutputs), AppearanceRefusal> {
     let (inputs, parts) = (&frame.inputs, &frame.parts);
-    let mut state = if parts[FramePart::Initialization] {
+    let mut state = if parts.contains(FramePart::Initialization) {
         Appearance::initialized(inputs.energy)
     } else {
         state
     }
     .after_item_controls(frame.item_controls);
     let cannon = state.cannon;
-    if parts[FramePart::Preparation] {
+    if parts.contains(FramePart::Preparation) {
         state.prepare_action(inputs.figure.pose.action);
     }
-    let (animation, contact, hurt_count, mut sounds) = if parts[FramePart::Movement] {
+    let (animation, contact, hurt_count, mut sounds) = if parts.contains(FramePart::Movement) {
         let moved = move_her(state.animation, (inputs, &mut sound), content, rules)?;
         (
             moved.animation,
@@ -179,12 +175,12 @@ pub fn update(
     let ((hurt_count, her_colours, hurt_sound), hurt_colours) =
         palette_pulse(hurt_count, frame.palette, inputs, content);
     sounds.palette = hurt_sound;
-    let passage_entry = if parts[FramePart::PassageEntry] {
+    let passage_entry = if parts.contains(FramePart::PassageEntry) {
         at_the_door(inputs.figure_after, inputs.shoot_held, inputs.charge)
     } else {
         None
     };
-    let (hurt_count, drawn_energy) = if parts[FramePart::Drawing] {
+    let (hurt_count, drawn_energy) = if parts.contains(FramePart::Drawing) {
         sounds.drawing = spin_end(state.kept_action, inputs.figure_after.pose.action);
         drawn(hurt_count, state.drawn_energy, inputs.energy)
     } else {
@@ -243,7 +239,7 @@ fn move_her(
     if let Some(offer) = footstep {
         sound.at_offer(offer).map_err(AppearanceRefusal::Sound)?;
     }
-    let (from, clip, at_start) = if inputs.moves[MoveEvent::ForcedRecoil] {
+    let (from, clip, at_start) = if inputs.moves.contains(MoveEvent::ForcedRecoil) {
         let restarted = at_start.with_progress(recoil_restart(inputs, clip_after));
         (inputs.figure_after, clip_after, restarted)
     } else {

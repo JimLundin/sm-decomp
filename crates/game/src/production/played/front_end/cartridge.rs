@@ -4,8 +4,8 @@ use super::{
 };
 use crate::exact::save_files::{Format, writable};
 use crate::production::save_files::{Input, Receipt, advance, image, power_on};
-use ::save_files::{BatteryImage, PendingAction, ReadReceipt, RunSnapshot, SaveFilesState};
-use player::appearance::PulseObservations;
+use ::save_files::{BatteryImage, PendingAction, RunSnapshot, SaveFilesState};
+use flow::modes::IntroCutTiming;
 use save_files::{
     BootReport, FileSelectFrame, FrameOfWork, Refusal, SaveFiles, SaveFrameEnd, SaveWork,
     file_begins,
@@ -13,7 +13,6 @@ use save_files::{
 use scenes::cut::CutEnd;
 use scenes::file_select::FileSelectStage;
 use scenes::file_select::MenuPhase;
-use sound::SoundsWaiting;
 use types::file_select::Slot;
 use types::{ControllerButton, Set};
 
@@ -57,6 +56,21 @@ impl Cartridge {
     #[must_use]
     pub const fn started(&self) -> Option<&RunSnapshot> {
         self.state.run.as_ref()
+    }
+
+    pub(in crate::production) fn new_file(&self) -> Option<&RunSnapshot> {
+        let save_files::SaveFilesState {
+            menu: save_files::MenuInspection::Inspected,
+            active: Some(slot),
+            pending: PendingAction::Idle,
+            run: Some(run),
+            ..
+        } = &self.state
+        else {
+            return None;
+        };
+        (!self.files.contains(*slot) && run.restart.destination == save_files::Destination::Intro)
+            .then_some(run)
     }
 
     #[must_use]
@@ -122,7 +136,7 @@ impl Cartridge {
             writable(&run.profile).map_err(|button| Fault::Cartridge(button.into()))?;
         }
         if let SaveWork::Inspected(report) = &work {
-            self.files = inspected_files(&report.receipts);
+            self.files = report.valid_files();
             self.cursor = Some(report.cursor);
         }
         self.state = owner.state;
@@ -136,14 +150,6 @@ fn cartridge_fault(refusal: Refusal) -> Fault {
     } else {
         Fault::Cartridge(refusal.into())
     }
-}
-
-fn inspected_files(receipts: &[ReadReceipt]) -> Set<Slot> {
-    let mut files = Set::default();
-    for receipt in receipts {
-        files[receipt.slot] = receipt.is_valid();
-    }
-    files
 }
 
 const fn ahead_of_screen(before: &State) -> Option<FrameOfWork> {
@@ -196,19 +202,13 @@ fn after_screen(before: &State, after: &State) -> Option<FrameOfWork> {
     Some(FrameOfWork::FileSelect(FileSelectFrame::Menu(chosen)))
 }
 
-pub trait Platform {
-    fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_>;
-    fn sounds_waiting(&self) -> sound::SoundsWaiting;
-    fn hurt(&self) -> Option<player::appearance::PulseObservations>;
-}
-
-struct LiveAnswers<'a, P: ?Sized> {
+struct LiveAnswers<'a> {
     cartridge: &'a Cartridge,
-    platform: &'a P,
+    intro: IntroCutTiming<'a>,
     pressed: Set<ControllerButton>,
 }
 
-impl<P: ?Sized> scenes::file_select::SaveMemory for LiveAnswers<'_, P> {
+impl scenes::file_select::SaveMemory for LiveAnswers<'_> {
     fn files(&self) -> Set<Slot> {
         self.cartridge.files
     }
@@ -218,31 +218,24 @@ impl<P: ?Sized> scenes::file_select::SaveMemory for LiveAnswers<'_, P> {
     }
 }
 
-impl<P: Platform + ?Sized> Answers for LiveAnswers<'_, P> {
+impl Answers for LiveAnswers<'_> {
     fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_> {
-        self.platform.intro_timing()
+        self.intro
     }
     fn pending_buttons(&self) -> Set<ControllerButton> {
         self.pressed
     }
-    fn sounds_waiting(&self) -> SoundsWaiting {
-        self.platform.sounds_waiting()
-    }
-    fn hurt(&self) -> Option<PulseObservations> {
-        self.platform.hurt()
-    }
-
     fn file(&self) -> Option<FileStart> {
         self.cartridge.file_start()
     }
 }
 
-pub struct CartridgeFrame<'a, P: ?Sized> {
+pub struct CartridgeFrame<'a> {
     pub end: FrameInput,
     pub in_flight: Set<ControllerButton>,
     pub rules: &'a Rules,
     pub content: &'a Content,
-    pub platform: &'a P,
+    pub intro: IntroCutTiming<'a>,
 }
 
 impl State {
@@ -250,17 +243,17 @@ impl State {
         &mut self,
         (cartridge, clock): (&mut Cartridge, &mut Option<FrameClock>),
         format: &Format,
-        frame: &CartridgeFrame<'_, impl Platform>,
+        frame: &CartridgeFrame<'_>,
     ) -> Result<Vec<super::Sound>, Fault> {
         self.step_with_cartridge_report((cartridge, clock), format, frame)
             .map(|report| report.sounds)
     }
 
-    pub fn step_with_cartridge_report<P: Platform + ?Sized>(
+    pub fn step_with_cartridge_report(
         &mut self,
         (cartridge, clock): (&mut Cartridge, &mut Option<FrameClock>),
         format: &Format,
-        frame: &CartridgeFrame<'_, P>,
+        frame: &CartridgeFrame<'_>,
     ) -> Result<FrameReport, Fault> {
         let mut next = self.clone();
         let mut next_clock = *clock;
@@ -273,7 +266,7 @@ impl State {
         }
         let answers = LiveAnswers {
             cartridge: &save,
-            platform: frame.platform,
+            intro: frame.intro,
             pressed: frame.in_flight,
         };
         let session = Session {

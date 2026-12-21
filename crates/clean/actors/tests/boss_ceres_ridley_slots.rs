@@ -411,6 +411,8 @@ fn a_lights_only_head_steps_its_lights() {
 
 #[test]
 fn shaft_support_follows_stage_overlay_and_mounted_vents() {
+    use types::Membership::{Absent, Present};
+
     let rotation = ShaftRotation {
         mode: ShaftRotationMode::Still,
         next: 0,
@@ -422,20 +424,24 @@ fn shaft_support_follows_stage_overlay_and_mounted_vents() {
         },
     };
     let cases = [
-        (vec![ordinary_door()], [true, false], [true, false]),
+        (vec![ordinary_door()], [Present, Absent], [Present, Absent]),
         (
             vec![head(&HeadActor::Lights)],
-            [true, false],
-            [false, false],
+            [Present, Absent],
+            [Absent, Absent],
         ),
-        (vec![head(&overlay())], [true, true], [false, true]),
+        (
+            vec![head(&overlay())],
+            [Present, Present],
+            [Absent, Present],
+        ),
         (
             vec![
                 head(&overlay()),
                 StationActor::Room(RoomActor::MountedVent(MOUNTED)),
             ],
-            [false, false],
-            [false, true],
+            [Absent, Absent],
+            [Absent, Present],
         ),
     ];
     for (roster, before_escape, escape) in cases {
@@ -445,9 +451,14 @@ fn shaft_support_follows_stage_overlay_and_mounted_vents() {
             (Stage::Getaway, before_escape),
             (Stage::Escape, escape),
         ] {
-            let actual =
-                [None, Some(&rotation)].map(|rotation| actors.accepts_shaft(stage, rotation));
-            assert_eq!(actual, expected, "{stage:?}, head {:?}", actors.head());
+            for (rotation, support) in [None, Some(&rotation)].into_iter().zip(expected) {
+                assert_eq!(
+                    actors.accepts_shaft(stage, rotation),
+                    support == Present,
+                    "{stage:?}, head {:?}, rotation {rotation:?}",
+                    actors.head()
+                );
+            }
         }
     }
 }
@@ -656,12 +667,15 @@ fn vent_turns_use_their_slots_among_other_actors() {
         .station
         .turns
         .iter()
-        .filter_map(|turn| {
-            turn.vent
-                .map(|vent| (turn.at.ordinal(), vent.mounted().is_some()))
-        })
+        .filter_map(|turn| turn.vent.map(|vent| (turn.at.ordinal(), vent)))
         .collect();
-    assert_eq!(slots, [(2, false), (4, true)]);
+    assert!(
+        matches!(
+            slots.as_slice(),
+            [(2, VentTurn::Unmounted { .. }), (4, VentTurn::Mounted(_))]
+        ),
+        "expected an unmounted vent in slot 2 and a mounted vent in slot 4, got {slots:?}"
+    );
     assert_eq!(
         actors
             .mounted_vents()

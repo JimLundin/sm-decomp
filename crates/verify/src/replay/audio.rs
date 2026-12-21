@@ -5,8 +5,8 @@ use data::assets::audio::{CueAliases, cue_name};
 use serde::{Deserialize, Serialize};
 use sound::frame::{EffectCadence, FrameCadence, TurnCount};
 use sound::{
-    CueId, EffectClip, EffectOffer, EffectWork, GroupState, Request, ResidentMusicReply, SongState,
-    SoundGroup, TrackContent,
+    CueId, EffectClip, EffectOffer, EffectWork, GroupState, MusicWaiting, Request,
+    ResidentMusicReply, SongState, SoundGroup, TrackContent,
 };
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
@@ -14,6 +14,24 @@ use std::path::Path;
 
 pub(crate) mod fixture_cue;
 pub(crate) mod room_load;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum NativeAudioArm {
+    Control,
+    Expiry,
+}
+
+impl TryFrom<&str> for NativeAudioArm {
+    type Error = super::Outcome;
+
+    fn try_from(row: &str) -> Result<Self, Self::Error> {
+        match row {
+            "native-control" => Ok(Self::Control),
+            "native-expire" => Ok(Self::Expiry),
+            _ => Err(super::data_failure(None, "native audio capture arm")),
+        }
+    }
+}
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -49,6 +67,7 @@ impl AudioPacket {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProviderFault {
     Admission(&'static str),
+    Observation(super::Outcome),
     Pin,
     Missing,
 }
@@ -132,19 +151,6 @@ struct Publication {
     at: Instant,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(from = "bool")]
-enum MusicReplyState {
-    Pending,
-    Clear,
-}
-
-impl From<bool> for MusicReplyState {
-    fn from(pending: bool) -> Self {
-        if pending { Self::Pending } else { Self::Clear }
-    }
-}
-
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Cut {
@@ -153,8 +159,8 @@ struct Cut {
     publications: usize,
     replies: [u8; 4],
     fields: Vec<SemanticObservation>,
-    #[serde(rename = "pending_music")]
-    _pending_music: MusicReplyState,
+    #[serde(rename = "music_waiting")]
+    _music_waiting: MusicWaiting,
 }
 
 #[derive(Deserialize)]
@@ -200,20 +206,9 @@ pub struct Seed {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
 enum ReplayExtent {
     ExpiryPrefix,
     Complete,
-}
-
-impl From<bool> for ReplayExtent {
-    fn from(expire: bool) -> Self {
-        if expire {
-            Self::ExpiryPrefix
-        } else {
-            Self::Complete
-        }
-    }
 }
 
 #[derive(Deserialize)]
@@ -240,7 +235,7 @@ struct Fixture {
     publications: Vec<Publication>,
     initial_replies: [u8; 4],
     cuts: Vec<Cut>,
-    expire: ReplayExtent,
+    extent: ReplayExtent,
     aliases: Vec<Alias>,
     source_writer_masks: usize,
     masks: Vec<WriterMask>,
@@ -322,29 +317,27 @@ fn read(path: &Path, hash: &str) -> Result<Fixture, ProviderFault> {
     }
     let text = std::str::from_utf8(&bytes)
         .map_err(|_| ProviderFault::Admission("native fixture encoding"))?;
-    toml::from_str(text)
-        .map(|Lenient::Fixture(fixture)| fixture)
-        .map_err(|_| ProviderFault::Admission("native fixture schema"))
+    let fixture: Fixture =
+        toml::from_str(text).map_err(|_| ProviderFault::Admission("native fixture schema"))?;
+    if fixture
+        .cuts
+        .iter()
+        .flat_map(|cut| &cut.fields)
+        .any(|field| !field.has_declared_value())
+    {
+        return Err(ProviderFault::Admission("native fixture schema"));
+    }
+    Ok(fixture)
 }
 
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum Lenient {
-    Fixture(Fixture),
-}
-
-pub fn load(
+pub(crate) fn load(
     path: &Path,
     hash: &str,
     end: u64,
-    packet: &AudioPacket,
+    (packet, arm): (&AudioPacket, NativeAudioArm),
 ) -> Result<(InputTape, ExpectedTape), ProviderFault> {
     let fixture = read(path, hash)?;
-    if fixture.expire == ReplayExtent::ExpiryPrefix && end > packet.expiry_prefix_end {
-        return Err(ProviderFault::Admission(
-            "expiry ends before the external repeat-count intervention",
-        ));
-    }
+    validate_extent(arm, fixture.extent, end, packet)?;
     validate_provenance(&fixture, packet)?;
     validate_order(&fixture)?;
     let writes = fixture
@@ -364,6 +357,30 @@ pub fn load(
         },
         expected,
     ))
+}
+
+fn validate_extent(
+    arm: NativeAudioArm,
+    extent: ReplayExtent,
+    end: u64,
+    packet: &AudioPacket,
+) -> Result<(), ProviderFault> {
+    let declared_extent = match arm {
+        NativeAudioArm::Control => ReplayExtent::Complete,
+        NativeAudioArm::Expiry => ReplayExtent::ExpiryPrefix,
+    };
+    if extent != declared_extent {
+        return Err(ProviderFault::Admission("native audio capture extent"));
+    }
+    if arm == NativeAudioArm::Expiry && end > packet.expiry_prefix_end {
+        return Err(ProviderFault::Admission(
+            "expiry ends before the external repeat-count intervention",
+        ));
+    }
+    if !matches!(usize::try_from(end), Ok(end) if end < packet.cuts) {
+        return Err(ProviderFault::Admission("audio comparison beyond capture"));
+    }
+    Ok(())
 }
 
 fn validate_provenance(fixture: &Fixture, packet: &AudioPacket) -> Result<(), ProviderFault> {
@@ -554,11 +571,12 @@ fn expected_cut(
             .count()
     };
     let complete = published(Line::Group(SoundGroup::Contact));
-    let mut fields: Vec<_> = cut
+    let mut fields = cut
         .fields
         .iter()
-        .map(|field| Observation::quantity(field.field.clone(), field.value))
-        .collect();
+        .map(SemanticObservation::observe)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(ProviderFault::Observation)?;
     let semantic_count = fields.len();
     let reply = |index: usize| match cut.replies.get(index) {
         Some(&reply) => reply,
@@ -633,10 +651,10 @@ pub(crate) fn actual(
     let state = production
         .transport()
         .ok_or_else(|| super::data_failure(None, "audio state scope"))?;
-    let mut fields: Vec<_> = super::audio_projection::project(state)
-        .into_iter()
-        .map(|field| Observation::quantity(field.field, field.value))
-        .collect();
+    let mut fields = super::audio_projection::project(state)
+        .iter()
+        .map(SemanticObservation::observe)
+        .collect::<Result<Vec<_>, _>>()?;
     fields.push(Observation::quantity(
         "audio.reply0",
         i64::from(state.music_reply.original_byte),
@@ -668,3 +686,6 @@ pub(crate) fn actual(
 
 #[cfg(test)]
 mod import_witness;
+
+#[cfg(test)]
+mod tests;

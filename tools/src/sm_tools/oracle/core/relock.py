@@ -21,6 +21,13 @@ lazy from std.collections import (
 )
 
 from sm_tools.core.collections import first_duplicate
+from sm_tools.oracle.core.raw_record import (
+    HEADER,
+    MEMORY_END,
+    WRAM,
+    Streams,
+    full_refusal,
+)
 from sm_tools.oracle.core.scenario_seeds import SCENARIOS, planned_words
 
 USAGE: Final = """usage: oracle relock plan NATIVE LADDERS
@@ -46,22 +53,21 @@ Environment: ORACLE, ROM, INPUTS (MOVIE.inputs per movie), LADDERS, CAPTURES (sp
 folders of <dir>/target/seeds/<capture>/NNNN-ROOM-wram.bin), JOBS, STAGGER.
 
 ppu-recut: re-cuts with the PPU tier the seed records of OLD, a decrypted relock-v2-lsnes/, that
-PLAN cuts (only those ROWs start from, given ROWs), checks each is the old record and then the PPU
-part alone and that its state equals the old outside rerecord history, then packs and encrypts
-WORK/relock-v2-lsnes with the old states and prints the lock's new `bundles` line."""
+PLAN cuts (only those ROWs start from, given ROWs). OLD must retain saved states from the
+authenticated source bundle. Available saved-state pins are checked before recutting.
+The reference must be a full OHR2 record without streams. The re-cut must match it with only the
+OHS2 PPU stream added, and its state must match outside rerecord history. Power-on cuts start the
+locked recording project with empty input. Resume cuts use the original LADDERS. The command packs and encrypts WORK/relock-v2-lsnes with
+reference states and prints the lock's new `bundles` line."""
 MOVIES: Final = FrozenOrderedDict.of({
     "100-": "100",
     "any-": "any",
     "low-": "low",
     "spore-": "spore",
 })
-HEADER: Final = 43
-WRAM: Final = 0x20000
 STACK: Final = range(0x1F00, 0x2000)
 ROOM_WORD: Final = 0x079B
 COUNTER_WORD: Final = 0x05B6
-PPU_PART: Final = 4 + 1 + 58 + 88
-PPU_PART_START: Final = b"OHS1\x04"
 BUNDLE: Final = "relock-v2-lsnes"
 PHASES: Final = FrozenList(("cut", "realign", "derive", "check"))
 ALL_PHASES: Final = "all"
@@ -546,18 +552,20 @@ def expected_counter(
         return seed.nmi
     return (
         int.from_bytes(captured[COUNTER_WORD : COUNTER_WORD + 2], "little")
-        if captured is not None
+        if captured is not None and len(captured) == WRAM
         else None
     )
 
 
-def realign_counter(record: bytes, *, expected: int | None) -> int | None:
-    if len(record) < HEADER + WRAM:
-        return None
+def realign_counter(
+    record: bytes, *, expected: int | None
+) -> Result[int | None, ValueError]:
+    if refusal := full_refusal(record):
+        return Err(ValueError(refusal))
     counter = word(record, offset=COUNTER_WORD)
     if expected is None or (counter + 1) % 0x10000 != expected:
-        return None
-    return counter
+        return Ok(None)
+    return Ok(counter)
 
 
 def realign_command(
@@ -589,10 +597,15 @@ def realign_done(cut: Cut, *, counter: int, expected: int) -> str:
 
 
 def seed_refusal(
-    cut: Cut, *, name: str, record: bytes, expected: int | None
+    cut: Cut,
+    *,
+    name: str,
+    record: bytes,
+    expected: int | None,
+    streams: Streams | None,
 ) -> str | None:
-    if len(record) < HEADER + WRAM or record[HEADER - 1 : HEADER] == b"\0":
-        return f"FAIL {name} record without memories ({len(record)} bytes)"
+    if refusal := full_refusal(record, streams=streams):
+        return f"FAIL {name} {refusal} ({len(record)} bytes)"
     room = f"{word(record, offset=ROOM_WORD):04X}"
     counter = word(record, offset=COUNTER_WORD)
     if room != cut.room:
@@ -622,6 +635,7 @@ def check_cut(
     record: bytes | None,
     expected: int | None,
     captured: Captured | None,
+    streams: Streams | None = None,
 ) -> Verdict:
     name = f"{cut.capture}:{cut.index}"
     if record is None:
@@ -630,8 +644,14 @@ def check_cut(
             compared=False,
             line=f"FAIL {name} missing ({cut.window})",
         )
+    if captured is not None and len(captured.wram) != WRAM:
+        return Verdict(
+            passed=False,
+            compared=False,
+            line=f"FAIL {name} capture {captured.path} has {len(captured.wram)} WRAM bytes, expected {WRAM}",
+        )
     if refusal := seed_refusal(
-        cut, name=name, record=record, expected=expected
+        cut, name=name, record=record, expected=expected, streams=streams
     ):
         return Verdict(passed=False, compared=False, line=refusal)
     at = f"{name} room {cut.room} frame {cut.frame}"
@@ -753,15 +773,14 @@ def recut_count(targets: ReadableSequence[tuple[str, str]]) -> str:
 
 
 def record_refusal(name: str, *, before: bytes, after: bytes) -> str | None:
-    if len(after) != len(before) + PPU_PART:
-        return f"FAIL {name} record of {len(after)} bytes, old {len(before)} + {PPU_PART}"
-    if after[: len(before)] != before:
+    if refusal := full_refusal(before, streams=Streams.NONE):
+        return f"FAIL {name} reference: {refusal}"
+    if refusal := full_refusal(after, streams=Streams.PPU):
+        return f"FAIL {name} re-cut: {refusal}"
+    if after[:MEMORY_END] != before:
         return (
-            f"FAIL {name} record differs from the old within its"
-            f" {len(before)} bytes"
+            f"FAIL {name} re-cut differs from the reference before the PPU part"
         )
-    if after[len(before) : len(before) + 5] != PPU_PART_START:
-        return f"FAIL {name} no PPU part after the memories"
     return None
 
 

@@ -53,7 +53,7 @@ pub struct WithItem {
 impl WithItem {
     #[must_use]
     pub fn of(self, items: &Set<Item>) -> Fixed {
-        if items[self.item] {
+        if items.contains(self.item) {
             self.with
         } else {
             self.without
@@ -76,13 +76,10 @@ pub struct Bounce {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum BoosterJumpLift {
     Unchanged,
     Lifts,
 }
-
-types::stored_choice!(BoosterJumpLift, false => Unchanged, true => Lifts);
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MovementRules {
@@ -252,7 +249,9 @@ impl MovementRules {
     #[must_use]
     pub fn rise_speed(&self, base: WithItem, items: &Set<Item>, dash: Fixed) -> Fixed {
         let speed = base.of(items);
-        if !(self.booster_lifts_jumps == BoosterJumpLift::Lifts && items[Item::SpeedBooster]) {
+        if !(self.booster_lifts_jumps == BoosterJumpLift::Lifts
+            && items.contains(Item::SpeedBooster))
+        {
             return speed;
         }
         let ((p, s), (d, e)) = (speed.words(), dash.words());

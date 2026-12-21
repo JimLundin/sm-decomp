@@ -25,7 +25,6 @@ struct VisitVector {
     phase: PhaseKind,
     work_start: Option<WorkStart>,
     reported_draw: Option<RoomDraw>,
-    #[serde(deserialize_with = "visit")]
     visit: JumpHistoryVisit,
 }
 
@@ -36,26 +35,9 @@ enum PhaseKind {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(from = "bool")]
 enum RoomDraw {
     Drawn,
     Held,
-}
-
-impl From<bool> for RoomDraw {
-    fn from(drawn: bool) -> Self {
-        if drawn { Self::Drawn } else { Self::Held }
-    }
-}
-
-fn visit<'de, D: serde::Deserializer<'de>>(wire: D) -> Result<JumpHistoryVisit, D::Error> {
-    bool::deserialize(wire).map(|offered| {
-        if offered {
-            JumpHistoryVisit::Offered
-        } else {
-            JumpHistoryVisit::Held
-        }
-    })
 }
 
 fn vectors() -> Vec<VisitVector> {

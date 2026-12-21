@@ -48,23 +48,17 @@ pub enum Sounds {
     Disabled,
 }
 
-types::stored_choice!(Sounds, false => Disabled, true => Enabled);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DemoPlayback {
     Inactive,
     Active,
 }
 
-types::stored_choice!(DemoPlayback, false => Inactive, true => Active);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ExplosionSuppression {
     Inactive,
     Active,
 }
-
-types::stored_choice!(ExplosionSuppression, false => Inactive, true => Active);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OfferCurrent {

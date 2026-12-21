@@ -1,7 +1,7 @@
-use super::departure_checks::{SEED, StageName, cut_end, owner_of, station_underway};
+use super::departure_checks::{SEED, StageName, owner_of, station_underway};
 use flow::modes::{
-    CutTaken, Publication, SceneObservation, StationObservation, StationOpening, StationStage,
-    WorkDone, finish_scene_cut, schedule_scene_cut,
+    CutEnd, CutTaken, Publication, SceneObservation, StationObservation, StationOpening,
+    StationStage, WorkDone, finish_scene_cut, schedule_scene_cut,
 };
 use render::CinematicView;
 use render::colour_effects::ColourEffectsState;
@@ -50,7 +50,7 @@ pub(super) struct DisplayVector {
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     station: StageName,
-    finished: Option<bool>,
+    cut_end: Option<CutEnd>,
     opening: Opening,
     previous_picture: PictureToken,
     published_picture: PictureToken,
@@ -87,7 +87,9 @@ fn published(publication: Publication<PictureToken>, previous: PictureToken) -> 
 
 pub(super) fn check_display(vector: &DisplayVector) {
     let id = &vector.id;
-    let end = cut_end(vector.finished);
+    let end = vector
+        .cut_end
+        .expect("a scene cut says whether it finished");
     let scene_picture = vector.scene_picture.unwrap_or(vector.previous_picture);
     let scheduled = schedule_scene_cut(&station_underway(), display_observation(vector));
     let display = scheduled

@@ -88,6 +88,11 @@ fn held_clean_states_round_trip() {
             } else {
                 rooms::doors::ContentsProgress::Population
             },
+            pending_draws: if phase == rooms::doors::Phase::CONTENTS_WORK {
+                11
+            } else {
+                0
+            },
             pending_music: if phase == rooms::doors::Phase::CONTENTS_WORK {
                 vec![sound::MusicRequest::stop()]
             } else {
@@ -112,28 +117,19 @@ fn work_frames_past_the_last_frame_are_refused() {
 }
 
 #[test]
-fn departure_choices_keep_their_boolean_checkpoint_encoding() {
-    use super::StoredSubtitles;
+fn departure_choices_keep_their_checkpoint_tags() {
     use rooms::landing_load::MapAvailability;
     use scenes::zebes::content::SubtitleChoice;
 
-    for (legacy, subtitles, map) in [
-        (
-            false,
-            SubtitleChoice::EnglishOnly,
-            MapAvailability::Unmapped,
-        ),
-        (true, SubtitleChoice::WithJapanese, MapAvailability::Mapped),
+    for (tag, subtitles, map) in [
+        (0, SubtitleChoice::EnglishOnly, MapAvailability::Unmapped),
+        (1, SubtitleChoice::WithJapanese, MapAvailability::Mapped),
     ] {
-        let bytes = canonical::try_to_bytes(&legacy).unwrap();
-        let subtitles = StoredSubtitles(subtitles);
+        let bytes = [tag];
         assert_eq!(canonical::try_to_bytes(&subtitles).unwrap(), bytes);
-        assert_eq!(
-            canonical::from_bytes::<StoredSubtitles>(&bytes),
-            Ok(subtitles)
-        );
+        assert_eq!(canonical::from_bytes(&bytes), Ok(subtitles));
         assert_eq!(canonical::try_to_bytes(&map).unwrap(), bytes);
-        assert_eq!(canonical::from_bytes::<MapAvailability>(&bytes), Ok(map));
+        assert_eq!(canonical::from_bytes(&bytes), Ok(map));
     }
 }
 

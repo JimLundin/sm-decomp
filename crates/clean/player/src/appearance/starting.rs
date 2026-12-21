@@ -133,7 +133,7 @@ fn rows_for(pose: Pose) -> impl Iterator<Item = &'static Row> {
 }
 
 fn hand_over_slowdown(inputs: &Inputs) -> ClipSlowdown {
-    if inputs.moves[MoveEvent::HandedOver] {
+    if inputs.moves.contains(MoveEvent::HandedOver) {
         inputs.liquid.step_slowdown
     } else {
         ClipSlowdown::NONE

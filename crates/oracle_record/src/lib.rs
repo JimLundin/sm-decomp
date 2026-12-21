@@ -14,13 +14,47 @@ pub struct Pad(pub u16);
 pub struct Nmi {
     pub kind: NmiKind,
     pub interrupted_pc: u32,
-    pub polled: bool,
+    pub pad_poll: PadPoll,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NmiKind {
     Requested,
     Overrun,
+}
+
+impl NmiKind {
+    const TAGS: [(u8, Self); 2] = [
+        (Self::Requested.tag(), Self::Requested),
+        (Self::Overrun.tag(), Self::Overrun),
+    ];
+
+    const fn tag(self) -> u8 {
+        match self {
+            Self::Requested => b'Q',
+            Self::Overrun => b'O',
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PadPoll {
+    Skipped,
+    Read,
+}
+
+impl PadPoll {
+    const TAGS: [(u8, Self); 2] = [
+        (Self::Skipped.tag(), Self::Skipped),
+        (Self::Read.tag(), Self::Read),
+    ];
+
+    const fn tag(self) -> u8 {
+        match self {
+            Self::Skipped => b'S',
+            Self::Read => b'R',
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -47,7 +81,28 @@ pub struct CpuRegisters {
     pub k: u8,
     pub db: u8,
     pub p: u8,
-    pub emulation: bool,
+    pub mode: CpuMode,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum CpuMode {
+    #[default]
+    Native,
+    Emulation,
+}
+
+impl CpuMode {
+    const TAGS: [(u8, Self); 2] = [
+        (Self::Native.tag(), Self::Native),
+        (Self::Emulation.tag(), Self::Emulation),
+    ];
+
+    const fn tag(self) -> u8 {
+        match self {
+            Self::Native => b'N',
+            Self::Emulation => b'E',
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -99,6 +154,40 @@ pub enum ApuAccessKind {
     CpuRead,
 }
 
+impl ApuAccessKind {
+    const TAGS: [(u8, Self); 2] = [
+        (Self::CpuWrite.tag(), Self::CpuWrite),
+        (Self::CpuRead.tag(), Self::CpuRead),
+    ];
+
+    const fn tag(self) -> u8 {
+        match self {
+            Self::CpuWrite => b'W',
+            Self::CpuRead => b'R',
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScanHeight {
+    Standard,
+    Overscan,
+}
+
+impl ScanHeight {
+    const TAGS: [(u8, Self); 2] = [
+        (Self::Standard.tag(), Self::Standard),
+        (Self::Overscan.tag(), Self::Overscan),
+    ];
+
+    const fn tag(self) -> u8 {
+        match self {
+            Self::Standard => b'S',
+            Self::Overscan => b'O',
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct FrameRecord {
     pub index: u64,
@@ -107,7 +196,7 @@ pub struct FrameRecord {
     pub cut: Cut,
     pub joypad_reads: u32,
     pub wait_entry: Option<Beam>,
-    pub overscan: bool,
+    pub scan: ScanHeight,
     pub cpu: CpuRegisters,
     pub wram: Box<[u8]>,
     pub vram: Box<[u16]>,
@@ -120,10 +209,39 @@ pub struct FrameRecord {
 }
 
 impl FrameRecord {
+    #[cfg(test)]
+    fn fixture(index: u64, wram: Vec<u8>, vram: Box<[u16]>, save_size: usize) -> Self {
+        FrameRecord {
+            index,
+            video_frame: 0,
+            pad: Pad(0),
+            cut: Cut::VblankWithoutNmi,
+            joypad_reads: 0,
+            wait_entry: None,
+            scan: crate::ScanHeight::Standard,
+            cpu: CpuRegisters::default(),
+            wram: wram.into_boxed_slice(),
+            vram,
+            cgram: vec![0x7FFF; 0x100].into_boxed_slice(),
+            oam: vec![1; 0x220].into_boxed_slice(),
+            sram: vec![2; save_size].into_boxed_slice(),
+            ppu: PpuRegisters::default(),
+            apu_log: Vec::new(),
+            hits: Vec::new(),
+        }
+    }
+
     pub fn nmi(&self) -> Option<Nmi> {
         match self.cut {
             Cut::NmiReturn(nmi) => Some(nmi),
             Cut::VblankWithoutNmi | Cut::NmiStillRunning { .. } => None,
         }
     }
+}
+
+fn tagged<T: Copy>(tag: u8, variants: &[(u8, T)]) -> Option<T> {
+    variants
+        .iter()
+        .find(|(code, _)| *code == tag)
+        .map(|&(_, value)| value)
 }

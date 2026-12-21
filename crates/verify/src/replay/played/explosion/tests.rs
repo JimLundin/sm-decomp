@@ -37,15 +37,8 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
     shaft_video.committed.scroll[1] = video.committed.scroll[1];
     shaft_video.batch.registers.scroll[1] = video.batch.registers.scroll[1];
     let mut movie = open_rows(&sources, &lock, "any-power-on").unwrap();
-    let cartridge = crate::replay::cartridge::open(&sources.rom).unwrap();
-    let object_rom = super::object_rom(cartridge.lorom()).unwrap();
     assert_eq!(
-        super::through_shaft(
-            (shaft, assets),
-            (&mut movie, object_rom),
-            (prepared, 13_312..=15_196),
-        )
-        .unwrap(),
+        super::through_shaft((shaft, assets), &mut movie, (prepared, 13_312..=15_196),).unwrap(),
         (1885, Stop::End)
     );
     let mut flight = open_rows(&sources, &lock, "chain-any-0011-DF45").unwrap();
@@ -65,18 +58,13 @@ fn owned_shaft_uses_the_existing_movie_coordinates() {
     );
     let previous = rows.record(13_311).unwrap();
     let (shaft, assets) = super::shaft::seed(&sources.rom, &previous).unwrap();
-    let rom = crate::replay::cartridge::open(&sources.rom).unwrap();
-    let (held, stop) = super::through_shaft(
-        (shaft, assets),
-        (&mut rows, super::object_rom(rom.lorom()).unwrap()),
-        (previous, 13_312..=15_197),
-    )
-    .unwrap();
+    let (held, stop) =
+        super::through_shaft((shaft, assets), &mut rows, (previous, 13_312..=15_197)).unwrap();
     assert_eq!(held, 1885);
     assert!(matches!(
         stop,
         super::Stop::At(super::Outcome::Unsupported { cut: Some(15_197), dependency })
-            if dependency == "Landing Site sprite DMA needs the live source after the ROM bank wraps"
+            if dependency == "Landing Site room entry and player placement"
     ));
 }
 
@@ -204,7 +192,7 @@ pub(super) fn check_native_publication_rollback(
     let Input::Shaft { work, .. } = input else {
         panic!("shaft cut {cut}");
     };
-    assert_eq!(work.publication, Publication::Requested);
+    assert_eq!(work.publication, Publication::Publishes);
     let Some(game::VideoState::Platform(video)) = &live.world().video else {
         panic!("shaft video at cut {cut}");
     };
@@ -251,12 +239,20 @@ pub(super) fn check_native_publication_rollback(
         Rules::default(),
     )
     .map_err(|_| super::Outcome::CheckpointFailure { cut })?;
-    let mut direct = Production::restore(&saved, live.content().clone(), Rules::default())
+    let mut direct = live
+        .restore_from(&saved)
         .map_err(|_| super::Outcome::CheckpointFailure { cut })?;
     let wanted = direct.advance(frame.into()).unwrap();
     let retried_output = retried.advance(frame.into()).unwrap();
     assert!(retried_output == wanted, "retried publication at {cut}");
-    assert_eq!(retried.save().map_err(fail)?, direct.save().map_err(fail)?);
+    assert!(retried.world() == direct.world(), "retried world at {cut}");
+    let checkpoint = retried.save().map_err(fail)?;
+    let resumed = Production::restore(&checkpoint, direct.content().clone(), Rules::default())
+        .map_err(|_| super::Outcome::CheckpointFailure { cut })?;
+    assert!(
+        resumed.world() == direct.world(),
+        "retried checkpoint at {cut}"
+    );
     let Some(game::production::escape_departure::Output::Blackout(output)) = wanted.escape() else {
         panic!("blackout publication at cut {cut}");
     };
@@ -282,7 +278,7 @@ fn navigation_light_progress_and_look_are_checked_at_both_checkpoint_boundaries(
     let (station, departure) = super::seed(&sources.rom, &row.record(241).unwrap()).unwrap();
     let (flight, zebes) =
         crate::replay::zebes::seed_state(&sources.rom, &row.record(1004).unwrap()).unwrap();
-    let navigation = zebes.navigation_light;
+    let navigation = zebes.art.navigation_light;
     assert_eq!(departure.station.scene.navigation_light, navigation);
     let show = StepIndex(13);
     let last = Cursor {
@@ -365,10 +361,10 @@ fn light_content(
 ) -> &mut render::colour_effects::EffectContent {
     use game::production::SceneContent;
     if let SceneContent::Departure(departure) = content {
-        return &mut departure.station.effects;
+        return &mut departure.station.art.effects;
     }
     let SceneContent::Zebes(flight) = content else {
         panic!("expected the Zebes flight");
     };
-    &mut flight.effects
+    &mut flight.art.effects
 }

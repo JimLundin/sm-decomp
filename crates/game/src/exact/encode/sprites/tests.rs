@@ -537,7 +537,7 @@ fn samus_keeps_the_completed_group_when_the_next_draw_exhausts_the_reach() {
                 palette: 0,
                 size: ObjectSize::Large,
                 priority: 0,
-                flips: Pair { x: false, y: false },
+                flip: types::Flip::None,
             },
         }],
     };

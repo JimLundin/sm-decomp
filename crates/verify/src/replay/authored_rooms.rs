@@ -148,7 +148,7 @@ fn loader(
         fight: no_room.clone(),
         discovery: no_room,
     };
-    game::content::loader::loader_content(rooms, flashbacks, |_| None)
+    game::content::loader::loader_content(rooms, flashbacks)
 }
 
 fn load_through(
@@ -181,10 +181,7 @@ fn load_through(
     };
     let destination = passage::load(
         &turn,
-        (
-            [types::ScreenKind::Closed; tilemap::SCREEN_COUNT],
-            game::production::shaft_entry::View::default(),
-        ),
+        (None, game::production::shaft_entry::View::default()),
         (&palettes, random),
         (
             &ceres_colours,

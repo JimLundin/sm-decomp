@@ -12,6 +12,8 @@ mod borrowed;
 mod camera;
 pub mod camera_reference;
 mod cartridge;
+#[cfg(test)]
+pub(crate) use cartridge::pages::CartridgePages;
 mod ceres;
 mod colour_effects;
 mod compare;
@@ -27,12 +29,14 @@ mod intro_missiles;
 mod intro_rooms;
 mod intro_sources;
 mod landing_site;
+mod light;
 mod movement;
 mod movement_touchdown;
 mod music_request;
 mod native_packets;
 mod native_search;
 mod ordinary;
+mod plane;
 mod playback;
 pub mod played;
 mod progress;
@@ -50,6 +54,7 @@ mod sender_offer;
 mod shaft;
 mod shaft_entry;
 mod shot_drawing;
+mod sprites;
 pub mod touchdown_reference;
 mod touched_cells;
 mod weapons;
@@ -170,6 +175,13 @@ fn production_failure(cut: u64, fault: game::production::ProductionFault) -> Out
         game::production::ProductionFault::RoomLoad(fault) => Outcome::Unsupported {
             cut: Some(cut),
             dependency: format!("room loading {}", failure_text(&fault)),
+        },
+        game::production::ProductionFault::UnrecognizedBinding(control) => Outcome::Unsupported {
+            cut: Some(cut),
+            dependency: format!(
+                "unrecognized controller binding for {}",
+                failure_text(&control)
+            ),
         },
         game::production::ProductionFault::WrongScope => {
             data_failure(Some(cut), "production input scope")

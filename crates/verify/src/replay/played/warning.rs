@@ -1,13 +1,17 @@
+use super::station::ObservedStage;
 use super::{Frame, played};
 use crate::replay::compare::Observation;
 use crate::replay::ridley_warning_native as native;
 use crate::replay::{data_failure, result::Outcome};
+use actors::bosses::ridley::outcome::{CeresDefeat, RidleyOutcome};
 use actors::warning::state::{WarningPhase, WarningTypingProgress};
 use game::exact::encode::tiles;
-use game::production::played::warning_drawing::TextColours;
 use session::progress::Progress;
 use std::ops::Range;
 use types::program::{At, Cursor, clip};
+
+mod clock;
+mod sign;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum WarningPlane {
@@ -17,10 +21,10 @@ pub(crate) enum WarningPlane {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Picture {
-    colours: TextColours,
     footprint: Footprint,
     plane: WarningPlane,
-    timer: data::assets::countdown::Figures,
+    last_sign: Vec<Observation>,
+    last_clock: Vec<Observation>,
 }
 
 impl Picture {
@@ -34,9 +38,10 @@ impl Picture {
                 video.video.memory.vram = super::warning_vram(seed)?;
                 WarningPlane::Admitted
             }
-            super::Start::Room(_) | super::Start::Fight(_) | super::Start::Preparing(..) => {
-                WarningPlane::Unadmitted
-            }
+            super::Start::Room(_)
+            | super::Start::Fight(_)
+            | super::Start::Preparing(..)
+            | super::Start::Live(..) => WarningPlane::Unadmitted,
         };
         Self::new(source, plane)
     }
@@ -48,10 +53,10 @@ impl Picture {
         let footprint = Footprint::new(source.rom.lorom())
             .ok_or_else(|| data_failure(None, "Ceres warning footprint"))?;
         Ok(Self {
-            colours: TextColours::default(),
             footprint,
             plane,
-            timer: source.assets.looks.clock.clone(),
+            last_sign: Vec::new(),
+            last_clock: Vec::new(),
         })
     }
 
@@ -76,82 +81,47 @@ impl Picture {
             (before.phase, expected.phase),
             outputs.station.warning.as_ref(),
         )?;
+        let defeat = match (before.ridley, expected.ridley) {
+            (RidleyOutcome::Undefeated, RidleyOutcome::Defeated) => Some(CeresDefeat::MainBoss),
+            _ => None,
+        };
         let mut fields = Vec::from([
-            phase(expected.phase),
+            outcome("phase", &expected.phase)?,
             named("glow", i64::from(expected.glow)),
-            named("stage", i64::from(expected.station)),
-            named("main-boss", i64::from(expected.main_boss())),
-            named(
-                "defeat-offer",
-                i64::from(!before.main_boss() && expected.main_boss()),
-            ),
-            named("music", native_music(native::music(previous, current)?)),
+            outcome("stage", &ObservedStage::read(expected.station))?,
+            outcome("main-boss", &expected.ridley)?,
+            outcome("defeat-offer", &defeat)?,
+            outcome("music", &native::music(previous, current)?)?,
             named("stroke", i64::from(native::strokes(previous, current)?)),
         ]);
-        self.colours
-            .advance(&room.palette, frame.passing.timing)
-            .map_err(|_| bad())?;
-        for (field, slots) in [("english", 81..84), ("heading", 97..100)] {
-            fields.push(words(
-                format!("ridley.warning.{field}.live"),
-                read_live_colours(current, slots.clone()).ok_or_else(bad)?,
-            ));
-            let published = current.cgram.get(slots).ok_or_else(bad)?;
-            fields.push(words(
-                format!("ridley.warning.{field}.published"),
-                published.iter().copied(),
-            ));
-        }
-        fields.extend(self.art(expected.phase, &current.vram).ok_or_else(bad)?);
-        let actual = self.produced(
-            (room, video, progress),
-            state,
-            outputs.station.warning.as_ref(),
+        let mut actual =
+            self.produced((room, progress), state, outputs.station.warning.as_ref())?;
+        let (native, played) = sign::compare(
+            &self.footprint,
+            (self.plane, expected.phase),
+            current,
+            video,
         )?;
+        self.last_sign.clone_from(&played);
+        fields.extend(native);
+        actual.extend(played);
         Ok((fields, actual))
     }
 
     fn produced(
         &self,
-        (room, video, progress): (&played::State, &game::state::video::Video, &Progress),
+        (room, progress): (&played::State, &Progress),
         state: actors::warning::state::WarningState,
         warning: Option<&played::warning::Output>,
     ) -> Result<Vec<Observation>, Outcome> {
         let current = self.footprint.model_phase(state.phase)?;
-        let mut fields = warning_activity(room, progress, (state, current), warning);
-        let (live, published) = self.colours.values();
-        for (field, (live, published)) in ["english", "heading"]
-            .into_iter()
-            .zip(live.into_iter().zip(published))
-        {
-            fields.push(words(
-                format!("ridley.warning.{field}.live"),
-                live.map(render::Colour::bits),
-            ));
-            fields.push(words(
-                format!("ridley.warning.{field}.published"),
-                published.map(render::Colour::bits),
-            ));
-        }
-        fields.extend(
-            self.art(current, &video.memory.vram)
-                .ok_or_else(|| data_failure(None, "Ceres warning picture"))?,
-        );
-        Ok(fields)
-    }
-
-    fn art(&self, phase: native::Phase, vram: &[u16]) -> Option<[Observation; 2]> {
-        let (sheets, text) = self.footprint.ranges(phase, self.plane);
-        Some([
-            art_words("ridley.warning.art", vram, sheets)?,
-            art_words("ridley.warning.text", vram, &text)?,
-        ])
+        warning_activity(room, progress, (state, current), warning)
     }
 
     pub(crate) fn held(
         &self,
         program: &actors::door::DoorProgram,
-        (room, video, clock, progress): (
+        (room, _, clock, progress): (
             &played::State,
             &played::room_video::RoomVideo,
             played::frame::State,
@@ -163,98 +133,36 @@ impl Picture {
             .actors
             .warning_for_turn()
             .ok_or_else(|| data_failure(None, "held warning state"))?;
-        let mut fields = self.produced((room, &video.video, progress), state, None)?;
+        let mut fields = self.produced((room, progress), state, None)?;
         fields.extend(super::ceres_doors::actual(&room.station, program)?);
-        fields.extend(super::quake::actual(room, None));
+        fields.extend(super::quake::actual(room, None)?);
         fields.extend(super::frame::actual(clock));
-        fields.extend(super::hud::countdown(room.hud.countdown));
-        fields.push(super::hud::expiry_actual(hud::CountdownExpiry::NoExpiry));
-        if let hud::Countdown::Begun(clock) = room.hud.countdown {
-            fields.extend(held_clock(&self.timer, &video.clock_picture, clock)?);
-        }
+        fields.extend(super::hud::countdown(room.hud.countdown)?);
+        fields.push(super::hud::expiry_actual(hud::CountdownExpiry::NoExpiry)?);
+        fields.extend(self.last_sign.iter().cloned());
+        fields.extend(self.last_clock.iter().cloned());
         Ok(fields)
     }
 
     pub(crate) fn clock(
-        &self,
+        &mut self,
         frame: &Frame<'_>,
-        picture: &played::clock_picture::ClockPicture,
+        room_video: &played::room_video::RoomVideo,
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
-        let Frame { current, cut, .. } = *frame;
-        let bad = || data_failure(Some(cut), "Ceres countdown drawing");
-        let (mut fields, mut actual) = (Vec::new(), Vec::new());
-        let hud::Countdown::Begun(clock) = crate::replay::hud::countdown_origin(&current.wram)?
+        let record = frame.current;
+        let hud::Countdown::Begun(countdown) = crate::replay::hud::countdown_origin(&record.wram)?
         else {
-            return Ok((fields, actual));
+            self.last_clock.clear();
+            return Ok((Vec::new(), Vec::new()));
         };
-        let (batch, pieces_drawn) =
-            crate::replay::hud::countdown_drawn(&self.timer, clock).ok_or_else(bad)?;
-        let shadow = native::contains_sprite_draw(
-            current.wram.get(native::SHADOW_OAM).ok_or_else(bad)?,
-            &batch,
-            pieces_drawn,
-        );
-        let published = native::contains_sprite_draw(&current.oam, &batch, pieces_drawn);
-        for (field, present, image, actual_pieces) in [
-            (
-                "clock.shadow",
-                shadow,
-                current.wram.get(native::SHADOW_OAM).ok_or_else(bad)?,
-                &picture.prepared,
-            ),
-            (
-                "clock.published",
-                published,
-                &current.oam,
-                &picture.published,
-            ),
-        ] {
-            fields.push(named(field, i64::from(present)));
-            let value = clock_pieces(image, actual_pieces, pieces_drawn);
-            actual.push(named(field, value));
-        }
-        Ok((fields, actual))
+        let (expected, actual) = clock::fields(
+            record,
+            room_video,
+            (countdown, frame.passing.timing.publishes),
+        )?;
+        self.last_clock.clone_from(&actual);
+        Ok((expected, actual))
     }
-}
-
-fn held_clock(
-    timer: &data::assets::countdown::Figures,
-    picture: &played::clock_picture::ClockPicture,
-    clock: hud::BegunCountdown,
-) -> Result<Vec<Observation>, Outcome> {
-    let (batch, pieces_drawn) = crate::replay::hud::countdown_drawn(timer, clock)
-        .ok_or_else(|| data_failure(None, "held countdown drawing"))?;
-    let expected = crate::replay::blackout::observe::oam_bytes(&batch.oam);
-    Ok([
-        ("clock.shadow", &picture.prepared),
-        ("clock.published", &picture.published),
-    ]
-    .into_iter()
-    .map(|(field, pieces)| {
-        named(
-            field,
-            i64::from(
-                !pieces.is_empty()
-                    && pieces.len() == pieces_drawn
-                    && contains_clock(&expected, pieces),
-            ),
-        )
-    })
-    .collect())
-}
-
-fn native_music(music: Option<u16>) -> i64 {
-    let Some(number) = music else {
-        return -1;
-    };
-    i64::from(number)
-}
-
-fn optional_music(warning: Option<&played::warning::Output>) -> i64 {
-    let Some(request) = warning.and_then(|warning| warning.music.as_ref()) else {
-        return -1;
-    };
-    i64::from(request.delay.get())
 }
 
 fn warning_activity(
@@ -262,86 +170,26 @@ fn warning_activity(
     progress: &Progress,
     (state, current): (actors::warning::state::WarningState, native::Phase),
     warning: Option<&played::warning::Output>,
-) -> Vec<Observation> {
-    Vec::from([
-        phase(current),
+) -> Result<Vec<Observation>, Outcome> {
+    let defeat = warning
+        .and_then(|warning| warning.activation)
+        .map(|activation| activation.defeat);
+    let music = warning
+        .and_then(|warning| warning.music.as_ref())
+        .map(|request| request.delay.get());
+    let strokes = warning.and_then(|warning| warning.stroke).iter().len();
+    Ok(Vec::from([
+        outcome("phase", &current)?,
         named("glow", i64::from(state.glow.get())),
-        named(
-            "stage",
-            match room.station.stage {
-                actors::population::stage::Stage::Calm => 0,
-                actors::population::stage::Stage::Getaway => 1,
-                actors::population::stage::Stage::Escape => 2,
-            },
-        ),
-        named(
+        outcome("stage", &ObservedStage::Known(room.station.stage))?,
+        outcome(
             "main-boss",
-            i64::from(progress.defeated[types::Area::Ceres][types::BossKind::MainBoss]),
-        ),
-        named(
-            "defeat-offer",
-            i64::from(
-                warning
-                    .and_then(played::warning::Output::progress_report)
-                    .is_some(),
-            ),
-        ),
-        named("music", optional_music(warning)),
-        named(
-            "stroke",
-            i64::from(matches!(warning, Some(warning) if warning.stroke.is_some())),
-        ),
-    ])
-}
-
-fn clock_pieces(image: &[u8], pieces: &[[u8; 5]], count: usize) -> i64 {
-    if pieces.is_empty() {
-        return 0;
-    }
-    if pieces.len() == count && contains_clock(image, pieces) {
-        return 1;
-    }
-    -1
-}
-
-fn contains_clock(image: &[u8], pieces: &[[u8; 5]]) -> bool {
-    let Some((low, high)) = image.split_at_checked(game::state::video::OAM_SPRITES * 4) else {
-        return false;
-    };
-    low.as_chunks::<4>()
-        .0
-        .windows(pieces.len())
-        .enumerate()
-        .any(|(start, window)| {
-            window
-                .iter()
-                .zip(pieces)
-                .enumerate()
-                .all(|(offset, (raw, piece))| {
-                    let at = start.saturating_add(offset);
-                    raw == &piece[..4] && packed_high_matches(high, at, piece[4])
-                })
-        })
-}
-
-fn packed_high_matches(high: &[u8], at: usize, expected: u8) -> bool {
-    matches!(high.get(at / 4), Some(byte) if (byte >> ((at % 4).wrapping_mul(2))) & 3 == expected)
-}
-
-fn phase(phase: native::Phase) -> Observation {
-    let parts = match phase {
-        native::Phase::Ready => [0_u16, 0, 0, 0],
-        native::Phase::Art(progress) => [1, progress, 0, 0],
-        native::Phase::Heading(left) => [2, left, 0, 0],
-        native::Phase::Typing {
-            consumed,
-            wait,
-            audible,
-        } => [3, consumed, wait, u16::from(audible)],
-        native::Phase::EscapeReady => [4, 0, 0, 0],
-        native::Phase::Escape => [5, 0, 0, 0],
-    };
-    words("ridley.warning.phase", parts)
+            &CeresDefeat::MainBoss.outcome(&progress.defeated),
+        )?,
+        outcome("defeat-offer", &defeat)?,
+        outcome("music", &music)?,
+        named("stroke", i64::try_from(strokes).unwrap_or(i64::MAX)),
+    ]))
 }
 
 impl Footprint {
@@ -378,38 +226,21 @@ impl Footprint {
         Some(native::Phase::Typing {
             consumed: u16::try_from(count).ok()?,
             wait: cursor.hold.get().checked_sub(1)?,
-            audible: printed % 2 == 1,
+            beat: if printed % 2 == 1 {
+                native::StrokeBeat::Audible
+            } else {
+                native::StrokeBeat::Silent
+            },
         })
     }
 }
 
+fn outcome<T: serde::Serialize>(field: &str, value: &T) -> Result<Observation, Outcome> {
+    Observation::encoded(&format!("ridley.warning.{field}"), value)
+}
+
 fn named(field: &str, value: i64) -> Observation {
     Observation::quantity(format!("ridley.warning.{field}"), value)
-}
-
-fn words(field: impl Into<String>, values: impl IntoIterator<Item = u16>) -> Observation {
-    Observation {
-        field: field.into(),
-        bytes: values.into_iter().flat_map(u16::to_le_bytes).collect(),
-    }
-}
-
-fn read_live_colours(
-    record: &oracle_record::FrameRecord,
-    slots: std::ops::Range<usize>,
-) -> Option<impl Iterator<Item = u16>> {
-    let start = 0xc000_usize.checked_add(slots.start.checked_mul(2)?)?;
-    let end = 0xc000_usize.checked_add(slots.end.checked_mul(2)?)?;
-    Some(
-        record
-            .wram
-            .get(start..end)?
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .copied()
-            .map(u16::from_le_bytes),
-    )
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -472,8 +303,8 @@ impl Footprint {
         let art = output
             .into_iter()
             .flat_map(|warning| &warning.art)
-            .map(tiles::warning_sheet_span);
-        if !art.eq(expected.iter().cloned().map(Some)) {
+            .map(|patch| tiles::warning_sheet_span(patch).map(|span| span.start));
+        if !art.eq(expected.iter().map(|span| Some(span.start))) {
             return Err(Outcome::Difference {
                 cut,
                 field: "ridley.warning.art".into(),
@@ -495,11 +326,11 @@ impl Footprint {
         Ok(())
     }
 
-    fn ranges(
-        &self,
-        phase: native::Phase,
-        plane: WarningPlane,
-    ) -> (&[Range<usize>], Vec<Range<usize>>) {
+    fn loaded_art(&self, phase: native::Phase) -> &[Range<usize>] {
+        self.sheets.get(..self.loaded(phase)).unwrap_or_default()
+    }
+
+    fn captions(&self, phase: native::Phase, plane: WarningPlane) -> Vec<usize> {
         let (heading, consumed) = match phase {
             native::Phase::Ready | native::Phase::Art(_) => (None, 0),
             native::Phase::Heading(_) => (Some(&self.heading), 0),
@@ -508,10 +339,10 @@ impl Footprint {
                 (Some(&self.heading), self.english.len())
             }
         };
-        let sheets = self.sheets.get(..self.loaded(phase)).unwrap_or_default();
-        let text = heading
+        heading
             .cloned()
             .into_iter()
+            .flatten()
             .chain(
                 self.english
                     .iter()
@@ -519,26 +350,13 @@ impl Footprint {
                     .filter_map(|cell| match cell {
                         native::TextCell::Blank(_) if plane == WarningPlane::Unadmitted => None,
                         native::TextCell::Letter(position) | native::TextCell::Blank(position) => {
-                            Some(*position..position.saturating_add(1))
+                            Some(*position)
                         }
                     }),
             )
-            .collect();
-        (sheets, text)
+            .collect()
     }
 }
 
-fn art_words(field: &str, vram: &[u16], spans: &[Range<usize>]) -> Option<Observation> {
-    let mut bytes = Vec::new();
-    for span in spans {
-        bytes.extend(
-            vram.get(span.clone())?
-                .iter()
-                .flat_map(|word| word.to_le_bytes()),
-        );
-    }
-    Some(Observation {
-        field: field.into(),
-        bytes,
-    })
-}
+#[cfg(test)]
+mod tests;

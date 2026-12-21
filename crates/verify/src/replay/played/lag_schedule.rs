@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 pub const ROW: &str = "any-power-on";
 pub const LAST: u64 = 15_196;
+const FORMAT: u32 = 2;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -104,6 +105,20 @@ impl ObservedWork {
     }
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub(super) enum RoomLoadRequest {
+    Requested,
+    NoRequest,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub(super) enum PagePublication {
+    Published,
+    NotPublished,
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(tag = "owner", rename_all = "kebab-case", deny_unknown_fields)]
 pub(super) enum ModelWork {
@@ -117,7 +132,7 @@ pub(super) enum ModelWork {
     },
     CeresRoom {
         vram_transfers_serviced: usize,
-        room_load_requested: bool,
+        room_load_request: RoomLoadRequest,
         contents_steps: usize,
         doors_stepped: usize,
         vents_live: usize,
@@ -132,7 +147,7 @@ pub(super) enum ModelWork {
     },
     FlightToZebes {
         sprites_drawn: usize,
-        pages_published: bool,
+        page_publication: PagePublication,
     },
     LandingLoad,
 }
@@ -161,7 +176,7 @@ impl Schedule {
     pub fn parse(text: &str) -> Result<Self, Outcome> {
         let schedule: Self =
             toml::from_str(text).map_err(|_| data_failure(None, "lag schedule schema"))?;
-        if schedule.format != 1
+        if schedule.format != FORMAT
             || schedule.row != ROW
             || schedule.through != LAST
             || !ordered_cuts(schedule.lag.iter().map(|cut| cut.frame))
@@ -260,7 +275,7 @@ pub fn census(sources: &Sources) -> Result<Schedule, Outcome> {
         return Err(data_failure(None, "lag census played coverage"));
     }
     let mut rows = super::open_rows(sources, &lock, ROW)?;
-    let extra_completions = rows.extra_finished(ROW)?;
+    let extra_completions = rows.extra_finished()?;
     let mut previous = rows.record(0)?;
     let mut lag = Vec::new();
     for frame in 1..=LAST {
@@ -280,7 +295,7 @@ pub fn census(sources: &Sources) -> Result<Schedule, Outcome> {
         previous = current;
     }
     Ok(Schedule {
-        format: 1,
+        format: FORMAT,
         row: ROW.to_owned(),
         through: LAST,
         extra_completions,

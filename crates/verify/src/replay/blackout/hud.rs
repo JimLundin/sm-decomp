@@ -1,13 +1,11 @@
 use super::{Outcome, data_failure, word};
 use crate::replay::{compare::Observation, hud};
-use crate::source::{VRAM_WRITE_QUEUE, VRAM_WRITE_QUEUE_TAIL};
+use crate::source::{HUD_TILEMAP, VRAM_WRITE_QUEUE_TAIL};
 use ::hud::Countdown;
 use game::production::Production;
 use game::production::blackout::{HudContent, LockedHud, State};
-use game::state::video::{VramSource, VramStep, VramTransfer};
-use oracle_record::{Cut, FrameRecord, NmiKind};
-
-const DESCRIPTOR: [u8; 7] = [0xc0, 0, 0x08, 0xc6, 0x7e, 0x20, 0x58];
+use game::state::video::{VramStep, VramTransfer};
+use oracle_record::FrameRecord;
 
 pub(crate) fn admit(
     record: &FrameRecord,
@@ -15,51 +13,41 @@ pub(crate) fn admit(
     state: &mut State,
 ) -> Result<HudContent, Outcome> {
     let ram = &record.wram;
-    let content = hud::Content::from_screens(screens)?;
-    let map = content.map(ram)?.clone();
+    let map = hud::map(screens, ram)?;
     state.hud = Some(LockedHud {
         model: hud::decode_state(ram)?,
     });
     state.owners.countdown = Countdown::Dormant;
     Ok(HudContent {
         rules: ::hud::Rules::reference(),
-        pictures: content.pictures,
+        pictures: game::content::hud_pictures(screens.hud),
         map,
         room: hud::room_from_words(
             [word(ram, 0x07a1)?, word(ram, 0x07a3)?],
             [word(ram, 0x07a5)?, word(ram, 0x07a7)?],
         ),
-        map_collected: hud::map_collected(ram)?.into(),
+        map_collected: hud::map_collection(ram)?,
         stock: hud::stock_at_start(ram)?,
     })
-}
-
-struct Transfers {
-    pending: Vec<u8>,
-    serviced: Vec<u8>,
 }
 
 fn fields(
     mut observed: Vec<Observation>,
     count: u8,
-    transfers: Transfers,
+    pending: Vec<u8>,
     vram: &[u16],
 ) -> Result<Vec<Observation>, Outcome> {
     let published = vram
         .get(0x5820..0x5880)
-        .ok_or_else(|| data_failure(None, "physical HUD grid"))?;
+        .ok_or_else(|| data_failure(None, "published HUD grid"))?;
     observed.extend([
         Observation::quantity("hud.frame-count", i64::from(count)),
         Observation {
-            field: "hud.pending-transfer".to_owned(),
-            bytes: transfers.pending,
+            field: "hud.pending-grid".into(),
+            bytes: pending,
         },
         Observation {
-            field: "hud.publication".to_owned(),
-            bytes: transfers.serviced,
-        },
-        Observation {
-            field: "hud.published-grid".to_owned(),
+            field: "hud.published-grid".into(),
             bytes: published
                 .iter()
                 .flat_map(|word| word.to_le_bytes())
@@ -69,102 +57,45 @@ fn fields(
     Ok(observed)
 }
 
-pub(crate) fn expected(
-    prior: &FrameRecord,
-    record: &FrameRecord,
-) -> Result<Vec<Observation>, Outcome> {
-    let pending = native_queue(record)?;
-    let serviced = if matches!(record.cut, Cut::NmiReturn(nmi) if nmi.kind == NmiKind::Requested) {
-        let expected_dma = [1, 0x18, 0xc8, 0xc6, 0x7e, 0, 0];
-        if !matches!(record.ppu.dma.get(1), Some(channel) if channel.starts_with(&expected_dma)) {
-            return Err(data_failure(Some(record.index), "native HUD DMA receipt"));
-        }
-        let prepared = native_queue(prior)?;
-        if prepared.is_empty() {
-            native_entry(record)?
-        } else {
-            prepared
-        }
-    } else {
-        Vec::new()
+pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
+    let bad = || data_failure(Some(record.index), "pending shaft HUD");
+    let pending = match VRAM_WRITE_QUEUE_TAIL
+        .read(&record.wram)
+        .map_err(|_| bad())?
+    {
+        0 => Vec::new(),
+        7 => HUD_TILEMAP.read(&record.wram).map_err(|_| bad())?.to_vec(),
+        _ => return Err(bad()),
     };
     fields(
         hud::native_fields(&record.wram)?,
         hud::frame_count(&record.wram)?.0,
-        Transfers { pending, serviced },
+        pending,
         &record.vram,
     )
 }
 
-fn native_queue(record: &FrameRecord) -> Result<Vec<u8>, Outcome> {
-    let tail = VRAM_WRITE_QUEUE_TAIL
-        .read(&record.wram)
-        .map_err(|_| data_failure(Some(record.index), "native regular HUD tail"))?;
-    match tail {
-        0 => Ok(Vec::new()),
-        7 => native_entry(record),
-        _ => Err(data_failure(Some(record.index), "native regular HUD queue")),
-    }
-}
-
-fn native_entry(record: &FrameRecord) -> Result<Vec<u8>, Outcome> {
-    let bad = || {
-        data_failure(
-            Some(record.index),
-            "native regular HUD descriptor and source",
-        )
-    };
-    let ram = &record.wram;
-    let descriptor = VRAM_WRITE_QUEUE
-        .read(ram)
-        .map_err(|_| bad())?
-        .first_chunk::<7>()
-        .filter(|&descriptor| *descriptor == DESCRIPTOR)
-        .ok_or_else(bad)?;
-    let source = crate::source::HUD_TILEMAP.read(ram).map_err(|_| bad())?;
-    Ok(descriptor.iter().chain(source).copied().collect())
-}
-
-pub(crate) fn actual(
-    production: &Production,
-    serviced: &[VramTransfer],
-) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcome> {
     let bad = || data_failure(None, "production locked HUD");
     let state = production.blackout().ok_or_else(bad)?;
     let hud = state.hud.as_ref().ok_or_else(bad)?;
     let video = production.video().ok_or_else(bad)?;
     let clock = production.world().frame_clock.ok_or_else(bad)?;
+    let pending = match video.batch.vram.as_slice() {
+        [] => Vec::new(),
+        [
+            VramTransfer {
+                to,
+                step: VramStep::Row,
+                words,
+            },
+        ] if to.0 == 0x5820 => words.iter().flat_map(|word| word.to_le_bytes()).collect(),
+        _ => return Err(bad()),
+    };
     fields(
         hud::state_fields(&hud.model)?,
         clock.count.0,
-        Transfers {
-            pending: queue_bytes(&video.batch.vram)?,
-            serviced: queue_bytes(serviced)?,
-        },
+        pending,
         &video.memory.vram,
     )
-}
-
-fn queue_bytes(transfers: &[VramTransfer]) -> Result<Vec<u8>, Outcome> {
-    let bad = || data_failure(None, "production regular HUD queue");
-    let mut queue = Vec::new();
-    for transfer in transfers {
-        let VramSource::Words { from, words } = &transfer.source else {
-            return Err(bad());
-        };
-        let bytes = u16::try_from(words.len())
-            .map_err(|_| bad())?
-            .checked_mul(2)
-            .ok_or_else(bad)?;
-        let to = match transfer.step {
-            VramStep::Row => transfer.to.0,
-            VramStep::Column => transfer.to.0 | 0x8000,
-        };
-        queue.extend(bytes.to_le_bytes());
-        queue.extend(from.offset.to_le_bytes());
-        queue.push(from.bank);
-        queue.extend(to.to_le_bytes());
-        queue.extend(words.iter().flat_map(|word| word.to_le_bytes()));
-    }
-    Ok(queue)
 }

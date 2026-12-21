@@ -262,7 +262,7 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
         turn.fields(&mut run)?;
         if let Some((video, station)) = prior {
             let selected = Selection::at(run.witnesses, &turn)?;
-            check_hall_publication((&video, &station), &run, cut, selected.writer)?;
+            check_hall_publication((&video, &station), &run, (cut, &current), selected.writer)?;
             let retained = usize::from(run.witnesses.shaft()?.locked_prefix);
             let (physical, _) = picture((run.view()?.video, &video), &turn, &selected, retained)?;
             checked_pictures = checked_pictures.saturating_add(physical.len());
@@ -429,11 +429,6 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
             assert_eq!(
                 right.video.staged_enemy_tiles(),
                 run.view()?.video.staged_enemy_tiles()
-            );
-            assert_eq!(
-                right.video.video.dma()[1],
-                run.view()?.video.video.dma()[1],
-                "Arrival transfer channel at {cut}"
             );
         }
         controller = controller.read(&current);

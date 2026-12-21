@@ -3,6 +3,7 @@
 
 
 [runtime_callers]
+"crates/game/src/exact/encode/light.rs" = ["publish", "held_or_published", "encode_live_blackout"]
 "crates/game/src/production/played/health.rs" = ["health_frame", "energy_the_hit_leaves"]
 "crates/game/src/production/played/frame.rs" = ["after"]
 
@@ -42,7 +43,7 @@ rule = "contact/ContactAllowed"
 responsibility = "contact"
 file = "crates/game/src/production/weapons.rs"
 before = '''opportunity.conditions,'''
-after = '''collision::ContactConditions { interactions_enabled: false, ..opportunity.conditions },'''
+after = '''collision::ContactConditions { interactions: collision::Interactions::Disabled, ..opportunity.conditions },'''
 case = "weapons-contact/M0-four-searches"
 
 [[fault]]
@@ -172,14 +173,8 @@ name = "running-camera-reads-carried-position"
 rule = "world-camera/FollowingHer"
 responsibility = "played"
 file = "crates/game/src/production/played/frame.rs"
-before = '''        let frame =
-            super::super::camera_semantic::frame(subject, self.room, self.turn.inputs.camera_frame);'''
-after = '''        let subject = camera::Samus {
-            position: self.state.samus.movement.position,
-            ..subject
-        };
-        let frame =
-            super::super::camera_semantic::frame(subject, self.room, self.turn.inputs.camera_frame);'''
+before = "        let frame = camera::Frame {\n            samus,"
+after = "        let frame = camera::Frame {\n            samus: camera::Samus { position: self.state.samus.movement.position, ..samus },"
 case = "chain-any-0003-DFD7/6-15"
 
 [[fault]]
@@ -243,9 +238,9 @@ case = "chain-any-0003-DFD7/0-142"
 name = "camera-centre-follow-omitted"
 rule = "world-camera/FollowingHer"
 responsibility = "camera"
-file = "crates/game/src/production/camera_semantic.rs"
-before = '''*state = state.step(rules, frame);'''
-after = '''let _ = (state, rules, frame);'''
+file = "crates/game/src/frame.rs"
+before = "*state = state.step(rules, borrowed.camera.ok_or(missing)?);"
+after = "let _ = (state, rules, borrowed.camera.ok_or(missing)?);"
 case = "camera/unchanged-centre-follow"
 
 [[fault]]
@@ -359,7 +354,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "doors: actor_number(SpriteRow::CERES_DOORS),"
 after = "doors: actor_number(SpriteRow::RIDLEY_DOOR),"
-case = "chain-any-0003-DFD7/0-301"
+case = "chain-any-0003-DFD7/0-354"
 
 [[fault]]
 name = "played-contents-doors-escape-set"
@@ -368,7 +363,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "SeenColours(actors.ceres_doors.calm),"
 after = "SeenColours(actors.ceres_doors.escape),"
-case = "chain-any-0003-DFD7/0-301"
+case = "chain-any-0003-DFD7/0-354"
 
 [[fault]]
 name = "played-contents-flash-is-common"
@@ -376,7 +371,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "flashing: set(SpriteRow::FLASH)?,"
 after = "flashing: set(SpriteRow::COMMON)?,"
-case = "chain-any-0003-DFD7/0-301"
+case = "chain-any-0003-DFD7/0-1581"
 
 [[fault]]
 name = "played-contents-common-is-flash"
@@ -384,7 +379,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "common: set(SpriteRow::COMMON)?,"
 after = "common: set(SpriteRow::FLASH)?,"
-case = "chain-any-0003-DFD7/0-301"
+case = "chain-any-0003-DFD7/0-1581"
 
 [[fault]]
 name = "played-contents-beam-not-shown"
@@ -392,7 +387,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "beam: set(SpriteRow::BEAM)?,"
 after = "beam: set(SpriteRow::SUIT)?,"
-case = "chain-any-0003-DFD7/0-300"
+case = "chain-any-0003-DFD7/0-306"
 
 [[fault]]
 name = "played-contents-species-wrong-row"
@@ -400,7 +395,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "owner: actor_owner(loaded.row),"
 after = "owner: actor_owner(SpriteRow::COMMON),"
-case = "chain-any-0003-DFD7/0-301"
+case = "chain-any-0003-DFD7/0-2516"
 
 [[fault]]
 name = "played-contents-suit-varia"
@@ -408,7 +403,7 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "power: samus.suits.power.seen(),"
 after = "power: samus.suits.varia.seen(),"
-case = "chain-any-0003-DFD7/0-301"
+case = "chain-any-0003-DFD7/0-309"
 
 [[fault]]
 name = "played-ridley-room-baby-wears-door-colours"
@@ -424,15 +419,15 @@ responsibility = "played"
 file = "crates/game/src/content/loader.rs"
 before = "let rows: Vec<_> = tileset.palettes.rows().copied().collect();"
 after = "let rows: Vec<_> = tileset.palettes.rows().skip(1).chain(tileset.palettes.rows().take(1)).copied().collect();"
-case = "chain-any-0003-DFD7/0-257"
+case = "chain-any-0003-DFD7/0-309"
 
 [[fault]]
 name = "played-contents-fetch-lag-read"
 responsibility = "played"
-file = "crates/verify/src/replay/played.rs"
-before = "work_done: contents.ready,"
-after = "work_done: platform.ready,"
-case = "chain-any-0003-DFD7/0-300"
+file = "crates/verify/src/replay/played/return_timing.rs"
+before = "contents: platform.contents_work(fetching, milestone),"
+after = "contents: ContentsWork { ready: platform.ready, ..platform.contents_work(fetching, milestone) },"
+case = "chain-any-0003-DFD7/0-301"
 
 [[fault]]
 name = "played-health-tail-lands"
@@ -496,7 +491,7 @@ before = '''        let health = self.health_frame(turn.encounter.hit, rules);''
 after = '''        let health = self.health_frame(turn.encounter.hit, rules);
         let mut enemies = enemies;
         let mut inputs = station::OwnerInputs {
-            random: clock.drawn(passing.timing, passing.admitted.random),
+            random: clock.drawn(passing.timing),
             palette: self.palette.clone(),
         };
         let moved = play::PopulationTurn::turn(
@@ -505,7 +500,7 @@ after = '''        let health = self.health_frame(turn.encounter.hit, rules);
                 opportunity: play::PopulationOpportunity::BeforePlayer,
                 view: play::PopulationView {
                     start: player.early_map_position,
-                    presence: play::PlayerPresence::Ordinary((!self.elevator_locked()).into()),
+                    presence: play::PlayerPresence::Ordinary(if self.elevator_locked() { play::ContactGeometry::Withheld } else { play::ContactGeometry::Available }),
                 },
             },
             &mut inputs,
@@ -559,7 +554,7 @@ before = """shaft::light_inputs(
             clock.finished_frames,"""
 after = """shaft::light_inputs(
             clock.finished_frames.wrapping_add(1),"""
-case = "chain-any-0001-DF45/0-41"
+case = "chain-any-0010-DF8D/0-315"
 
 [[fault]]
 name = "played-beacon-ignores-the-fade"
@@ -568,7 +563,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/shaft.rs"
 before = "&self.passage.doors,"
 after = "&rooms::doors::Doors::Play,"
-case = "chain-any-0001-DF45/0-300"
+case = "chain-any-0001-DF45/0-303"
 
 [[fault]]
 name = "played-finished-frames-count-overruns"
@@ -631,30 +626,30 @@ name = "played-tail-not-compared"
 responsibility = "played"
 file = "crates/verify/src/replay/played/ridley.rs"
 before = "ridley::actual(station.actors.last_ridley(), content)"
-after = """let mut fields = ridley::actual(station.actors.last_ridley(), content);
+after = """let mut fields = ridley::actual(station.actors.last_ridley(), content)?;
     for field in &mut fields {
         if field.field == "ridley.tail.0" {
             *field = Observation::quantity("ridley.tail.0", -1);
         }
     }
-    fields"""
+    Ok(fields)"""
 case = "chain-any-0006-E0B5/0-620"
 
 [[fault]]
 name = "played-ridley-slam-hold-one-longer"
 rule = "boss-ceres-ridley/SlamShut"
 responsibility = "played"
-file = "crates/verify/src/replay/played.rs"
-before = "ceres: actors.population_rules(),"
-after = "ceres: actors::population::rules::Rules { slam: types::program::Frames::new(3), ..actors.population_rules() },"
+file = "crates/game/src/content.rs"
+before = "ceres: assets.rooms.actors.population_rules(),"
+after = "ceres: actors::population::rules::Rules { slam: types::program::Frames::new(3), ..assets.rooms.actors.population_rules() },"
 case = "chain-any-0005-E06B/0-320"
 
 [[fault]]
 name = "played-ridley-waits-in-the-passage"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
-before = "matches!(self.presence, PlayerPresence::Passage).into()"
-after = "actors::bosses::ridley::phase::RidleyPassage::Clear"
+before = "PlayerPresence::Passage => (HerPresence::InPassage, RidleyPassage::UnderWay),"
+after = "PlayerPresence::Passage => (HerPresence::InPassage, RidleyPassage::Clear),"
 case = "chain-any-0005-E06B/0-320"
 
 [[fault]]
@@ -723,8 +718,8 @@ name = "played-power-on-upload-end-early"
 rule = "screens-boot/SoundLoads"
 responsibility = "played"
 file = "crates/verify/src/replay/played/power_on.rs"
-before = "let ended = matches!(before, front_end::State::PowerOn(_)) && upload_ended(&record.apu_log);"
-after = "let ended = cut == 252;"
+before = "if matches!(before, front_end::State::PowerOn(_)) && upload_ended(&record.apu_log) {"
+after = "if cut == 252 {"
 case = "any-power-on/0-567"
 
 [[fault]]
@@ -732,8 +727,8 @@ name = "played-power-on-hold-short"
 rule = "screens-boot/LogoHeld"
 responsibility = "played"
 file = "crates/verify/src/replay/played/power_on.rs"
-before = "Arc::clone(&admitted), RULES)"
-after = "Arc::clone(&admitted), Rules { power_on: scenes::boot::Rules { hold: scenes::boot::LogoHoldFrames(119), ..scenes::boot::Rules::REFERENCE }, ..Rules::REFERENCE })"
+before = "Production::start(assets, RULES)"
+after = "Production::start(assets, Rules { power_on: scenes::boot::Rules { hold: scenes::boot::LogoHoldFrames(119), ..scenes::boot::Rules::REFERENCE }, ..Rules::REFERENCE })"
 case = "any-power-on/0-567"
 
 [[fault]]
@@ -748,8 +743,8 @@ case = "any-power-on/0-567"
 name = "played-title-fast-step-3"
 responsibility = "played"
 file = "crates/verify/src/replay/played/power_on.rs"
-before = "Arc::clone(&admitted), RULES)"
-after = "Arc::clone(&admitted), Rules { title: scenes::title::Rules { fast_step: scenes::title::Levels::new(3).unwrap(), ..scenes::title::Rules::REFERENCE }, ..Rules::REFERENCE })"
+before = "Production::start(assets, RULES)"
+after = "Production::start(assets, Rules { title: scenes::title::Rules { fast_step: scenes::title::Levels::new(3).unwrap(), ..scenes::title::Rules::REFERENCE }, ..Rules::REFERENCE })"
 case = "any-power-on/0-567"
 
 [[fault]]
@@ -757,8 +752,8 @@ name = "played-file-select-menu-pace-3"
 rule = "screens-file-select/MenuBrightens"
 responsibility = "played"
 file = "crates/verify/src/replay/played/power_on.rs"
-before = "Arc::clone(&admitted), RULES)"
-after = "Arc::clone(&admitted), Rules { file_select: scenes::file_select::Rules { menu_pace: scenes::file_select::MenuPace::new(3).unwrap(), ..scenes::file_select::Rules::REFERENCE }, ..Rules::REFERENCE })"
+before = "Production::start(assets, RULES)"
+after = "Production::start(assets, Rules { file_select: scenes::file_select::Rules { menu_pace: scenes::file_select::MenuPace::new(3).unwrap(), ..scenes::file_select::Rules::REFERENCE }, ..Rules::REFERENCE })"
 case = "any-power-on/0-567"
 
 [[fault]]
@@ -767,7 +762,7 @@ rule = "screens-options/OptionsCursor"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/options.rs"
 before = "scenes::options::step(&mut options.menu, work, begins)"
-after = "scenes::options::step(&mut options.menu, match work { scenes::menu::FrameEnd::OneFinished(mut pressed) => { pressed[types::ControllerButton::Down] = pressed[types::ControllerButton::Up]; pressed[types::ControllerButton::Up] = false; scenes::menu::FrameEnd::OneFinished(pressed) } other => other }, begins)"
+after = "scenes::options::step(&mut options.menu, match work { scenes::menu::FrameEnd::OneFinished(mut pressed) => { if pressed.contains(types::ControllerButton::Up) { pressed.insert(types::ControllerButton::Down); } else { pressed.remove(types::ControllerButton::Down); } pressed.remove(types::ControllerButton::Up); scenes::menu::FrameEnd::OneFinished(pressed) } other => other }, begins)"
 case = "any-power-on/0-567"
 
 [[fault]]
@@ -799,15 +794,15 @@ rule = "screens-file-select/MenuButtons"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/file_select.rs"
 before = "scenes::file_select::frame_end(&mut menu, work, save, &rules)"
-after = "scenes::file_select::frame_end(&mut menu, match work { scenes::menu::FrameEnd::OneFinished(mut pressed) => { pressed[types::ControllerButton::Select] = pressed[types::ControllerButton::Start]; pressed[types::ControllerButton::Start] = false; scenes::menu::FrameEnd::OneFinished(pressed) } other => other }, save, &rules)"
+after = "scenes::file_select::frame_end(&mut menu, match work { scenes::menu::FrameEnd::OneFinished(mut pressed) => { if pressed.contains(types::ControllerButton::Start) { pressed.insert(types::ControllerButton::Select); } else { pressed.remove(types::ControllerButton::Select); } pressed.remove(types::ControllerButton::Start); scenes::menu::FrameEnd::OneFinished(pressed) } other => other }, save, &rules)"
 case = "any-power-on/0-567"
 
 [[fault]]
 name = "played-file-select-choice-sound-2b"
 responsibility = "played"
 file = "crates/verify/src/replay/played/screens.rs"
-before = "let (queue, number, _) = crate::replay::sender_offer::opening(effects, *offer)?;"
-after = '''let (queue, number, _) = crate::replay::sender_offer::opening(effects, *offer)?;
+before = "let (group, number, _) = crate::replay::sender_offer::opening(effects, *offer)?;"
+after = '''let (group, number, _) = crate::replay::sender_offer::opening(effects, *offer)?;
             let number = if offer.cue == sound::CueId::FileChosen { 0x2B } else { number };'''
 case = "any-power-on/0-567"
 
@@ -824,9 +819,9 @@ case = "any-ceres-arrival/0-222"
 name = "played-arrival-fade-rhythm-off-by-one"
 rule = "screens-arrival/PictureBrightens"
 responsibility = "played"
-file = "crates/verify/src/replay/played.rs"
-before = "arrival: scenes::arrival::Rules::REFERENCE,"
-after = "arrival: scenes::arrival::Rules { rhythm: render::light::FadeCount::ZERO },"
+file = "crates/game/src/content.rs"
+before = "arrival: ArrivalRules::REFERENCE,"
+after = "arrival: ArrivalRules { rhythm: render::light::FadeCount::ZERO },"
 case = "any-ceres-arrival/0-222"
 
 [[fault]]
@@ -902,12 +897,15 @@ after = "super::screens::frame_end(current, Controller { pressed: 0, ..controlle
 case = "any-intro-6012/1-1499"
 
 [[fault]]
-name = "played-doors-countdown-always-begun"
+name = "played-doors-countdown-offer-dropped"
 responsibility = "played"
-file = "crates/game/src/production/played/passage.rs"
-before = "super::hud::countdown_begun(&state.hud),"
-after = "rooms::doors::PassageTimer::Running,"
-case = "chain-any-0003-DFD7/0-300"
+file = "crates/game/src/production/played/hud.rs"
+before = "doors_draw: play::passage_draws(report),"
+after = '''doors_draw: match play::passage_draws(report) {
+            hud::PassageDraws::Countdown => hud::PassageDraws::Nothing,
+            other => other,
+        },'''
+case = "chain-any-0006-E0B5/0-1613"
 
 [[fault]]
 name = "played-countdown-start-every-frame"
@@ -940,16 +938,21 @@ name = "played-countdown-expiry-inverted"
 rule = "interface-hud/CountdownRunsOut"
 responsibility = "played"
 file = "crates/verify/src/replay/played/hud.rs"
-before = "i64::from(answer == CountdownExpiry::Expired)"
-after = "i64::from(answer != CountdownExpiry::Expired)"
+before = "Observation::encoded(EXPIRY_FIELD, &answer)"
+after = '''Observation::encoded(EXPIRY_FIELD, &match answer {
+        CountdownExpiry::Expired => CountdownExpiry::NoExpiry,
+        CountdownExpiry::NoExpiry => CountdownExpiry::Expired,
+    })'''
 case = "chain-any-0003-DFD7/0-41"
 
 [[fault]]
 name = "played-camera-leap-dropped"
 responsibility = "played"
-file = "crates/game/src/production/camera_semantic.rs"
-before = "leap: (current.pose.action == player::pose::Action::Leaping).into(),"
-after = "leap: camera::Travel::WithFacing,"
+file = "crates/game/src/production/played/frame.rs"
+before = "let motion = camera::Motion::Runs(outcome.completed_motion(&completed.samus));"
+after = '''let mut motion = outcome.completed_motion(&completed.samus);
+        motion.leap = camera::Travel::WithFacing;
+        let motion = camera::Motion::Runs(motion);'''
 case = "chain-any-0006-E0B5/0-727"
 
 [[fault]]
@@ -1080,8 +1083,8 @@ case = "chain-any-0007-E06B/0-258"
 name = "played-sounds-always-sent"
 responsibility = "played"
 file = "crates/verify/src/replay/played.rs"
-before = "sounds_sent: sounds_sent(&previous.wram)?.into(),"
-after = "sounds_sent: sounds_sent(&previous.wram).map(|_| true)?.into(),"
+before = "sounds_sent: passage_sounds(&previous.wram)?,"
+after = "sounds_sent: rooms::doors::PassageSounds::Sent,"
 case = "chain-any-0008-E021/0-263"
 
 [[fault]]
@@ -1089,17 +1092,17 @@ name = "played-opening-hud-pause-begins-at-the-enemy-actors"
 rule = "screens-arrival/TheStatusBarGoesUp"
 responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
-before = "news[LoadingNews::MusicPauseBegins] = readiness == Readiness::FinalMusicWait;"
-after = "news[LoadingNews::MusicPauseBegins] = readiness == Readiness::EnemyActors;"
+before = "(Readiness::FinalMusicWait, LoadingNews::MusicPauseBegins)"
+after = "(Readiness::EnemyActors, LoadingNews::MusicPauseBegins)"
 case = "any-ceres-arrival/0-222"
 
 [[fault]]
-name = "played-status-bar-leaves-her-block-goal"
+name = "played-status-bar-omits-opening-picture"
 rule = "screens-arrival/TheStatusBarGoesUp"
 responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
-before = "            self.palette.target.0 = up.goal.0;"
-after = "            let _ = up;"
+before = "            room_video.opening_hud(opening, display)?;"
+after = "            let _ = opening;"
 case = "any-ceres-arrival/0-222"
 
 [[fault]]
@@ -1175,11 +1178,11 @@ rule = "screens-flashback/BrainBreathes"
 responsibility = "flashback"
 file = "crates/game/src/production/played/flashback.rs"
 before = '''    let effects = match cut.phase {'''
-after = '''    let mut art = art.clone();
-    if let Some(types::program::Step::Show { hold, .. }) = art.programs.brain.0.first_mut() {
+after = '''    let mut content = content.clone();
+    if let Some(types::program::Step::Show { hold, .. }) = content.scene.brain.0.first_mut() {
         *hold = types::program::Frames::new(hold.get().saturating_add(1)).unwrap();
     }
-    let art = &art;
+    let content = &content;
     let effects = match cut.phase {'''
 case = "flashback/zebes-encounter"
 
@@ -1192,7 +1195,7 @@ before = '''    let effects = match cut.phase {'''
 after = '''    let place = scenes::flashback::BurstPlace::Low;
     if let Some(low) = &mut state.bursts[place]
         && let types::program::At::On(row) = low.clip.at
-        && row.0 + 2 == art.programs.small_burst.0.len()
+        && row.0 + 2 == content.scene.small_burst.0.len()
         && low.clip.hold == types::program::Frames::ONE
     {
         low.clip = types::program::Cursor { hold: types::program::Frames::of::<9>(), ..types::program::clip::START };
@@ -1208,8 +1211,8 @@ file = "crates/game/src/production/played/flashback.rs"
 before = '''    let effects = match cut.phase {'''
 after = '''    use scenes::flashback::{RingMotion, RingPath};
     use types::program::{At, Frames, Step};
-    let mut art = art.clone();
-    let rows = &mut art.programs.ring.0;
+    let mut content = content.clone();
+    let rows = &mut content.scene.ring.0;
     if let Some(ring) = state.rings[RingPath::FirstToward]
         && ring.clip.hold == Frames::ONE
         && let At::On(row) = ring.clip.at
@@ -1218,7 +1221,7 @@ after = '''    use scenes::flashback::{RingMotion, RingPath};
     {
         shows.motion = RingMotion::Moving;
     }
-    let art = &art;
+    let content = &content;
     let effects = match cut.phase {'''
 case = "flashback/zebes-encounter"
 
@@ -1227,11 +1230,11 @@ name = "flashback-contact-line-shifted"
 rule = "screens-flashback/BrainEndures"
 responsibility = "flashback"
 file = "crates/game/src/production/played/flashback.rs"
-before = '''scenes::flashback::beat(state, rules, cut, &art.programs)'''
+before = '''scenes::flashback::beat(state, rules, cut, &content.scene)'''
 after = '''{
     let mut rules = rules;
     rules.contact.limit.0 = rules.contact.limit.0.saturating_add(1);
-    scenes::flashback::beat(state, rules, cut, &art.programs)
+    scenes::flashback::beat(state, rules, cut, &content.scene)
 }'''
 case = "flashback/zebes-encounter"
 
@@ -1249,8 +1252,8 @@ name = "flashback-small-burst-draws-large-art"
 rule = "screens-flashback/FightPictures"
 responsibility = "flashback"
 file = "crates/game/src/production/played/flashback.rs"
-before = "BurstSize::Small => art.small_burst.as_slice(),"
-after = "BurstSize::Small => art.large_burst.as_slice(),"
+before = "BurstSize::Small => content.art.small_burst.as_slice(),"
+after = "BurstSize::Small => content.art.large_burst.as_slice(),"
 case = "flashback/zebes-encounter"
 
 [[fault]]
@@ -1258,14 +1261,14 @@ name = "playback-repress-during-hold-lost"
 rule = "screens-playback/DemoPlaysPad"
 responsibility = "playback"
 file = "crates/game/src/production/playback.rs"
-before = "scenes::playback::play_actor_turn(phase, &content.0, &Readings(x, fade))"
-after = '''let mut report = scenes::playback::play_actor_turn(phase, &content.0, &Readings(x, fade));
-if let Some(pad) = &mut report.pad {
-    for (action, fresh) in &mut pad.current.pressed {
-        *fresh &= !pad.previous.held[action];
+before = "scenes::playback::play_actor_turn(phase, &content.0, readings)"
+after = '''let mut report = scenes::playback::play_actor_turn(phase, &content.0, readings);
+    if let Some(pad) = &mut report.pad {
+        for action in pad.previous.held.members() {
+            pad.current.pressed.remove(action);
+        }
     }
-}
-report'''
+    report'''
 case = "screens-playback/intro-demos"
 
 [[fault]]
@@ -1361,7 +1364,7 @@ before = '''        let visit = play::passage_jump_history(
         );'''
 after = '''        let visit = play::passage_jump_history(
             &self.passage.doors,
-            passing.timing.work_done.is_ready().into(),
+            if passing.timing.work_done.is_ready() { session::modes::WorkStart::Began } else { session::modes::WorkStart::Continues },
             &exports.report,
         );'''
 case = "chain-any-0009-DFD7/0-330"
@@ -1445,27 +1448,20 @@ case = "chain-any-0006-E0B5/0-3149"
 name = "intro-caret-show-holds-one-frame-longer"
 rule = "screens-intro/ScriptSteps"
 responsibility = "intro"
-file = "crates/game/src/production/played/intro.rs"
-before = '''        caret: enum_map! {
-            scenes::intro::state::CaretScript::Steady => scene.caret_steady.clone(),
-            scenes::intro::state::CaretScript::Blinking => scene.caret_blinking.clone(),
-        },'''
-after = '''        caret: {
-            let hold_longer = |mut script: scenes::intro::state::Script| {
-                for step in &mut script.0 {
-                    if let types::program::Step::Show { hold, .. } = step
-                        && let Some(longer) = types::program::Frames::new(hold.get().saturating_add(1))
-                    {
-                        *hold = longer;
-                    }
+file = "crates/game/src/frame/intro_script.rs"
+before = "        let opening = cut.timing(&self.work)?;"
+after = '''        let opening = cut.timing(&self.work)?;
+        let mut longer = content.clone();
+        for script in longer.caret.values_mut() {
+            for step in &mut script.0 {
+                if let types::program::Step::Show { hold, .. } = step
+                    && let Some(next) = types::program::Frames::new(hold.get().saturating_add(1))
+                {
+                    *hold = next;
                 }
-                script
-            };
-            enum_map! {
-                scenes::intro::state::CaretScript::Steady => hold_longer(scene.caret_steady.clone()),
-                scenes::intro::state::CaretScript::Blinking => hold_longer(scene.caret_blinking.clone()),
             }
-        },'''
+        }
+        let content = &longer;'''
 case = "intro/discovery-through-examination"
 
 [[fault]]
@@ -1605,7 +1601,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_actor.rs"
 before = '''        let motion = room
             .actor_turn(
-                (pad, beat.parity),
+                (pad, parity),
                 rooms::RoomMotion {
                     content: &content.room.rooms,
                     motion: &motion,
@@ -1616,7 +1612,7 @@ after = '''        let mut discarded_actor = room.clone();
         let target = if room.pending() { &mut *room } else { &mut discarded_actor };
         let motion = target
             .actor_turn(
-                (pad, beat.parity),
+                (pad, parity),
                 rooms::RoomMotion {
                     content: &content.room.rooms,
                     motion: &motion,
@@ -1675,7 +1671,7 @@ case = "chain-any-0006-E0B5/0-3149"
 name = "played-intro-missile-release-skipped"
 rule = "weapons-projectiles/MissileRelease"
 responsibility = "played"
-file = "crates/game/src/production/played/front_end/intro_cannon.rs"
+file = "crates/game/src/frame/intro_cannon.rs"
 before = '''new_press: fire.press,'''
 after = '''new_press: w1::ShootPress::None,'''
 case = "any-power-on/0-2310"
@@ -1684,7 +1680,7 @@ case = "any-power-on/0-2310"
 name = "played-intro-missile-flight-state-discarded"
 rule = "weapons-projectiles/MissileTravel"
 responsibility = "played"
-file = "crates/game/src/production/played/front_end/intro_cannon.rs"
+file = "crates/game/src/frame/intro_cannon.rs"
 before = '''        let result = prepared
             .commit(
                 &mut actor.shots,
@@ -1758,7 +1754,7 @@ before = '''        let control = room
             .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
         let motion = room
             .actor_turn(
-                (pad, beat.parity),
+                (pad, parity),
                 rooms::RoomMotion {
                     content: &content.room.rooms,
                     motion: &motion,
@@ -1803,7 +1799,7 @@ after = '''        let control = room
             .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
         let motion = room
             .actor_turn(
-                (pad, beat.parity),
+                (pad, parity),
                 rooms::RoomMotion {
                     content: &content.room.rooms,
                     motion: &motion,
@@ -1894,7 +1890,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_actor.rs"
 before = '''        let motion = room
             .actor_turn(
-                (pad, beat.parity),
+                (pad, parity),
                 rooms::RoomMotion {
                     content: &content.room.rooms,
                     motion: &motion,
@@ -1909,7 +1905,7 @@ after = '''        let mut discarded_actor = room.clone();
         };
         let motion = target
             .actor_turn(
-                (pad, beat.parity),
+                (pad, parity),
                 rooms::RoomMotion {
                     content: &content.room.rooms,
                     motion: &motion,
@@ -1989,17 +1985,20 @@ case = "any-intro-6012/1-1532"
 name = "played-boot-intro-flight-waits-until-shown"
 rule = "screens-intro/IntroEnds"
 responsibility = "played"
-file = "crates/game/src/production/played/flight.rs"
-before = "if intro.intro.stage != scenes::intro::state::IntroStage::Done {"
-after = "if intro.intro.stage != scenes::intro::state::IntroStage::Done || intro.intro.brightness == render::light::ScreenLight::BLACK {"
+file = "crates/game/src/frame/front_end.rs"
+before = "music.events.iter().find_map(flight_handoff)"
+after = """music.events.iter().find_map(flight_handoff).filter(|_| {
+    !matches!(self, Self::Screens(Screens { screen: Screen::Intro(intro), .. })
+        if intro.scene.intro.brightness == render::light::ScreenLight::BLACK)
+})"""
 case = "any-power-on/0-7513"
 
 [[fault]]
 name = "played-room-keeps-the-stale-world"
 responsibility = "played"
 file = "crates/verify/src/replay/played.rs"
-before = "let output = self\n            .production\n            .advance("
-after = "let output = self\n            .production.clone()\n            .advance("
+before = "let output = self.production.advance(input.into())"
+after = "let output = self.production.clone().advance(input.into())"
 case = "any-ceres-arrival/0-222"
 
 [[fault]]
@@ -2066,9 +2065,9 @@ name = "blackout-early-live-blank"
 rule = "screens-blackout/PlatformWait"
 responsibility = "blackout"
 file = "crates/game/src/production/blackout.rs"
-before = '''        if !cut.publication.requested() {'''
+before = "        if !cut.publication.publishes() {"
 after = '''        if self.state.owners.scene.light == render::light::ScreenLight::BLACK { self.video.commit_registers(); }
-        if !cut.publication.requested() {'''
+        if !cut.publication.publishes() {'''
 case = "blackout/elevator-through-dispatch"
 
 [[fault]]
@@ -2145,8 +2144,8 @@ name = "colour-effects-lag-cut-advances"
 rule = "world-palette-effects/SampleShows"
 responsibility = "colour-effects"
 file = "crates/game/src/production/played/zebes.rs"
-before = "let frames = u8::from(frame.cut.finished());"
-after = "let frames = u8::from(frame.cut.finished()).max(1);"
+before = "finished_frames: frame.cut.finished_frames(),"
+after = "finished_frames: frame.cut.finished_frames().max(1),"
 case = "colour-effects/flight-to-zebes"
 
 [[fault]]
@@ -2217,7 +2216,7 @@ after = '''        shared_random::advance_random(random);
 case = "landing-site/receiving-prefix"
 
 [[fault]]
-name = "landing-checkpoint-corrupts-pending-high-byte"
+name = "landing-checkpoint-loses-load-progress"
 responsibility = "landing-site"
 file = "crates/game/src/exact/checkpoint.rs"
 before = "let (mut world, published_light) = decode_world(state)?;"
@@ -2225,9 +2224,9 @@ after = '''let (mut world, published_light) = decode_world(state)?;
             if let Some(crate::ModeState::Escape(state)) = &mut world.mode
                 && let crate::production::escape_departure::State::LandingSite(run) = state.as_mut()
                 && let crate::production::played::landing_site::State::Begun(begun) = &mut run.loader
-                && let Some(write) = &mut begun.transfer.pending
+                && let crate::production::played::landing_site::Phase::Sprites(upload) = &mut begun.load.phase
             {
-                write.value ^= 1;
+                upload.accepted.0 ^= 1;
             }'''
 case = "landing-site/receiving-prefix"
 
@@ -2277,9 +2276,13 @@ rule = "samus-movement/GetawayTravels"
 [[fault]]
 name = "departure-loses-flight-capacity"
 responsibility = "played"
-file = "crates/game/src/production/played/departure.rs"
-before = ".advance((video, content), (frame, clock), capacity)"
-after = ".advance((video, content), (frame, clock), flight.health.energy.whole)"
+file = "crates/game/src/frame/departure.rs"
+before = """(Scene::Flight(flight), CutOwner::Flight) => {
+                let out = flight
+                    .advance((video, &content.flight), (frame, clock), capacity)"""
+after = """(Scene::Flight(flight), CutOwner::Flight) => {
+                let out = flight
+                    .advance((video, &content.flight), (frame, clock), flight.health.energy.whole)"""
 case = "chain-any-0011-DF45/239-2124"
 
 
@@ -2343,11 +2346,11 @@ after = """Input::Scene(cut) => {
 case = "departure/dispatch-to-load"
 
 [[fault]]
-name = "departure-loader-disables-pad-reads"
+name = "departure-loader-loses-sprite-progress"
 responsibility = "played"
-file = "crates/game/src/exact/encode/display.rs"
-before = "matches!(self, Self::Loading)"
-after = "false"
+file = "crates/game/src/production/played/landing_site.rs"
+before = "        progress(&mut load, &supplied, bytes)?;"
+after = "        progress(&mut load, &supplied, Bytes(bytes.0.saturating_sub(1)))?;"
 case = "chain-any-0011-DF45/239-2124"
 
 [[fault]]
@@ -2361,11 +2364,11 @@ case = "chain-any-0011-DF45/239-2124"
 
 
 [[fault]]
-name = "played-shaft-loses-raster-opening"
+name = "played-departure-holds-previous-sprites"
 responsibility = "played"
-file = "crates/game/src/exact/encode/dma.rs"
-before = "!channel.restart_indirect_hdma(*header)"
-after = "!channel.restart_indirect_hdma(IndirectHdmaStart { lines: 1, ..*header })"
+file = "crates/game/src/production/played/departure/display.rs"
+before = "    video.batch.oam = *oam;"
+after = "    let _ = oam;"
 case = "chain-any-0011-DF45/239-2124"
 
 [[fault]]
@@ -2465,10 +2468,10 @@ name = "appearance-elevator-body-publishes-before-nmi"
 rule = "samus-appearance/ElevatorStandingPicture"
 responsibility = "appearance"
 file = "crates/game/src/production/blackout.rs"
-before = '''        if !cut.publication.requested() {
+before = '''        if !cut.publication.publishes() {
             return Ok(Default::default());
         }'''
-after = '''        if !cut.publication.requested() {
+after = '''        if !cut.publication.publishes() {
             let serviced = self.video.publish_standing_strips(content.standing.as_ref())?;
             return Ok((serviced, Vec::new()));
         }'''
@@ -2508,7 +2511,7 @@ name = "hud-locked-shaft-drops-pending-regular-upload"
 responsibility = "played"
 file = "crates/game/src/production/blackout.rs"
 before = '''        let (standing_publication, regular_publication) = self.publish(cut, content)?;'''
-after = '''        if !cut.publication.requested() {
+after = '''        if !cut.publication.publishes() {
             self.video.batch.vram.clear();
         }
         let (standing_publication, regular_publication) = self.publish(cut, content)?;'''
@@ -2519,12 +2522,12 @@ case = "any-power-on/0-15196"
 name = "hud-locked-shaft-drains-without-publishing"
 responsibility = "played"
 file = "crates/game/src/production/blackout.rs"
-before = '''        let regular = self.video.process_vram_writes(&content.graphics);'''
+before = '''        let regular = self.video.process_vram_writes();'''
 after = '''        let regular = if matches!(cut.work, Work::SaveCompleted) {
             self.video.batch.vram.clear();
             Vec::new()
         } else {
-            self.video.process_vram_writes(&content.graphics)
+            self.video.process_vram_writes()
         };'''
 case = "any-power-on/0-15196"
 
@@ -2547,8 +2550,12 @@ case = "audio-sender/shaft-bursts"
 name = "shaft-sound-service-before-offer"
 responsibility = "audio-sender"
 file = "crates/game/src/production/played.rs"
-before = '''        let room = self.ordinary_room(inputs)?;'''
-after = '''        let room = self.ordinary_room(inputs)?;
+before = '''        let Suit::Power = inputs.items.suit() else {
+            return Err(Fault::Suit);
+        };'''
+after = '''        let Suit::Power = inputs.items.suit() else {
+            return Err(Fault::Suit);
+        };
         let mut early = admitted.clone();
         if let play::RoomSoundService::Ambient(reply) = early.audio.service {
             early.audio.service = play::RoomSoundService::All(sound::EffectService::Withheld);
@@ -2833,9 +2840,9 @@ name = "discovery-hatch-repeats-after-end"
 rule = "screens-discovery/PageThreeApproaches"
 responsibility = "discovery"
 file = "crates/game/src/production/played/discovery.rs"
-before = "encounter: Encounter::new(scene.content),"
+before = "encounter: Encounter::new(scene.scene),"
 after = """encounter: Encounter::new({
-                let mut content = scene.content;
+                let mut content = scene.scene;
                 if let Some(end) = content.shell.hatch.0.last_mut() {
                     *end = types::program::Step::Goto(types::program::StepIndex(0));
                 }
@@ -2860,12 +2867,12 @@ after = "    registers.mode7.centre = [origin.x ^ 1, origin.y];"
 case = "any-fly-to-ceres/0-802"
 
 [[fault]]
-name = "encode-landing-display-changes-mode"
-rule = "world-landing-load/LandedViewPrepared"
+name = "encode-landing-reveals-picture-early"
+rule = "world-landing-load/LoadingStaysBlank"
 responsibility = "landing-site"
 file = "crates/game/src/exact/encode/display.rs"
-before = "    registers.set_gameplay_tile_layout();"
-after = "    registers.set_gameplay_tile_layout();\n    registers.mode.0 ^= 1;"
+before = "    write(live, &settings)?;"
+after = "    write(live, &settings)?;\n    live.forced_blank = crate::state::video::ForcedBlank::Inactive;\n    live.brightness.0 = 15;"
 case = "landing-site/receiving-prefix"
 
 [[fault]]
@@ -2978,21 +2985,21 @@ after = '''Rules::REFERENCE, SlotsUsed(1)'''
 case = "ridley/alternate-warning"
 
 [[fault]]
-name = "encode-blackout-sprite-view-loses-bg3-priority"
+name = "encode-blackout-sprite-view-hides-objects"
 rule = "screens-blackout/DepartureHandoff"
 responsibility = "blackout"
 file = "crates/game/src/exact/encode/display.rs"
-before = "    registers.mode = BgMode(1 | BG3_FRONT);"
-after = "    registers.mode = BgMode(1);"
+before = "    registers.main_screen = Layers::default();\n    registers.main_screen.insert(Layer::Objects);"
+after = "    registers.main_screen = Layers::default();"
 case = "blackout/elevator-through-dispatch"
 
 [[fault]]
-name = "encode-room-back-scroll-shifts"
+name = "published-room-back-scroll-shifts"
 rule = "world-background-picture/ShaftBackgroundTravels"
 responsibility = "camera"
-file = "crates/game/src/exact/encode/display.rs"
-before = "    video.batch.registers.scroll[1] = Scroll::from_pixels(pixels);"
-after = "    video.batch.registers.scroll[1] = Scroll::from_pixels(pixels);\n    video.batch.registers.scroll[1].x ^= 1;"
+file = "crates/game/src/production/played/room_video.rs"
+before = "            self.video.publish_back_scroll(publishable);"
+after = "            self.video.publish_back_scroll(publishable);\n            self.video.committed.scroll[1].x ^= 1;"
 case = "world-background-picture/shaft-slide-scroll"
 
 [[fault]]

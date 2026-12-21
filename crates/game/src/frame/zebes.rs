@@ -11,6 +11,10 @@ impl Cut {
     pub(crate) const fn finished(self) -> bool {
         matches!(self, Self::Finished)
     }
+
+    pub(crate) fn finished_frames(self) -> u8 {
+        u8::from(self.finished())
+    }
 }
 
 #[derive(Clone, Copy)]

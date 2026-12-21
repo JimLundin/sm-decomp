@@ -1,3 +1,4 @@
+use crate::Admission;
 use actors::ColourRun;
 use actors::bosses::ridley::baby::{
     Baby, BabyChoice, BabyColours, BabyFamily, BabyFigure, BabyLook, BabyProgram, BabySignal,
@@ -9,6 +10,7 @@ use actors::bosses::ridley::outcome::RidleyOutcome;
 use actors::bosses::ridley::phase::{CoastRuns, RidleyPassage, RidleyPhase};
 use actors::bosses::ridley::waking::RidleyContent;
 use actors::bosses::ridley::{CeresRidley, Drawn, RidleyRun};
+use actors::clock::Participation;
 use actors::door::DoorProgram;
 use actors::population::rules::Rules;
 use enum_map::enum_map;
@@ -266,7 +268,7 @@ impl BabyAfter {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Opportunity {
-    advance: Option<bool>,
+    advance: Option<Participation>,
     body: Option<[u16; 2]>,
     random: Option<u16>,
     after: BabyAfter,
@@ -279,7 +281,7 @@ impl Opportunity {
         cut: usize,
         (content, rules, doors): (&RidleyContent, &Rules, &DoorProgram),
     ) -> Option<RidleyRun> {
-        if self.advance == Some(false) {
+        if self.advance == Some(Participation::Skipped) {
             return None;
         }
         let random = self.random.unwrap_or_default();
@@ -477,25 +479,25 @@ enum BabyEdit {
         after: NamedRow,
         target: NamedRow,
         count: Times,
-        admitted: bool,
+        admitted: Admission,
     },
     End {
         after: NamedRow,
-        admitted: bool,
+        admitted: Admission,
     },
     OddChoice {
         target: NamedRow,
-        admitted: bool,
+        admitted: Admission,
     },
     EvenChoice {
         target: NamedRow,
-        admitted: bool,
+        admitted: Admission,
     },
     DuplicateName {
         routine: BabyRoutineName,
         step: usize,
         name: usize,
-        admitted: bool,
+        admitted: Admission,
     },
 }
 
@@ -540,7 +542,11 @@ impl BabyEdit {
                 admitted
             }
         };
-        assert_eq!(BabyProgram::new(rows).is_some(), admitted, "{self:?}");
+        assert_eq!(
+            BabyProgram::new(rows).is_some(),
+            admitted == Admission::Admitted,
+            "{self:?}"
+        );
     }
 }
 

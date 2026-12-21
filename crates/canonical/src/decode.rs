@@ -187,12 +187,8 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_, '_> {
         Err(undescribed())
     }
 
-    fn deserialize_bool<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
-        match self.tag()? {
-            0 => visitor.visit_bool(false),
-            1 => visitor.visit_bool(true),
-            byte => Err(Error::Decode(DecodeError::InvalidBool(byte))),
-        }
+    fn deserialize_bool<V: Visitor<'de>>(self, _visitor: V) -> Result<V::Value, Error> {
+        Err(DecodeError::BooleanUnsupported.into())
     }
 
     fn deserialize_f32<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {

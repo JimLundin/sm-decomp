@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use crate::{Look, MetAs, Slope};
+use crate::{Look, MetAs, Quarter, Slope};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomCell {
@@ -73,18 +73,15 @@ pub struct SlopeMark {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum RoomMarkFlag {
     #[default]
     Clear,
     Set,
 }
 
-crate::stored_choice!(RoomMarkFlag, false => Clear, true => Set);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TerrainGeometry {
-    Quarters([[bool; 2]; 2]),
+    Quarters([[Quarter; 2]; 2]),
     Surface(Slope),
 }
 

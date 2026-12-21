@@ -1,7 +1,7 @@
 use super::*;
 use crate::state::video::{ColourWrite, FixedColour};
 use data::assets::art::{TILE_SIDE, Tile, TileSheet};
-use data::assets::landing_site::OBJECT_TILES;
+use data::assets::landing_site::{BACKGROUND_TILES, OBJECT_TILES};
 
 #[test]
 fn opening_landing_publishes_background_and_keeps_queued_colour_writes() {
@@ -12,6 +12,12 @@ fn opening_landing_publishes_background_and_keeps_queued_colour_writes() {
         green: 3,
         blue: 4,
     };
+    video.committed.mode.0 = 0x17;
+    video
+        .batch
+        .registers
+        .main_screen
+        .insert(crate::state::video::Layer::Bg4);
     video.batch.fixed_colour = queued;
     let mut loader = State::new(
         Area::Ceres,
@@ -25,9 +31,9 @@ fn opening_landing_publishes_background_and_keeps_queued_colour_writes() {
         background: TileSheet(vec![Tile::default(); BACKGROUND_TILES]),
         sprites: TileSheet(vec![Tile::default(); OBJECT_TILES]),
         fills: data::assets::landing_site::Fills {
-            top_band: 0x00f,
-            first_blank: 0x06f,
-            second_blank: 0,
+            top_band: types::Picture::new(0x00f).unwrap(),
+            first_blank: types::Picture::new(0x06f).unwrap(),
+            second_blank: types::Picture::new(0).unwrap(),
         },
     };
     let mut random = RandomSequence {
@@ -44,7 +50,7 @@ fn opening_landing_publishes_background_and_keeps_queued_colour_writes() {
                 video: &mut video,
                 content: &graphics,
             },
-            Work::Open(TransferPosition::BetweenReads(0)),
+            Work::Open(Bytes(0)),
         )
         .unwrap();
     assert_eq!(video.committed.colour_math.fixed, FixedColour::default());

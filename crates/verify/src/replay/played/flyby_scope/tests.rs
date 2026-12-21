@@ -22,10 +22,7 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
                 seed,
                 cuts: 1158..=1270,
             },
-            |_, fields, held| {
-                history.check(&fields, held);
-                Ok(())
-            },
+            |_, fields, held| history.check(&fields, held),
         )
         .unwrap();
         assert!(history.turns_changed > 0);
@@ -113,7 +110,7 @@ struct HeldFlyby {
 }
 
 impl HeldFlyby {
-    fn check(&mut self, fields: &[Observation], held: &[Observation]) {
+    fn check(&mut self, fields: &[Observation], held: &[Observation]) -> Result<(), Outcome> {
         let find = |name| {
             fields
                 .iter()
@@ -129,9 +126,10 @@ impl HeldFlyby {
                 .turns_changed
                 .saturating_add(usize::from(*previous_turn != turn));
         }
-        assert!(held.contains(&Observation::quantity("ridley.flyby.sound", 0)));
-        assert!(held.contains(&Observation::quantity("ridley.flyby.push", 0)));
+        assert!(held.contains(&ridley::flyby::SoundOffer::Quiet.observation()?));
+        assert!(held.contains(&ridley::flyby::PushOffer::Unchanged.observation()?));
         self.previous = Some((find("ridley.flyby.tiles.0"), turn));
+        Ok(())
     }
 }
 

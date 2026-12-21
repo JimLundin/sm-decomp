@@ -31,30 +31,39 @@ pub(crate) fn word(record: &FrameRecord, at: usize) -> Result<u16, Outcome> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 enum Overlay {
     Opening,
-    Rumble { left: u16, wait: u16, next: u16 },
+    Rumble {
+        left: u16,
+        wait: u16,
+        next: BurstPoint,
+    },
     Hidden,
 }
 
 fn overlay(record: &FrameRecord) -> Result<Overlay, Outcome> {
-    let visible = word(record, 0x0f86)? & 0x100 == 0;
-    match (word(record, 0x0fa8)?, visible) {
-        (0xf7bd, true) => Ok(Overlay::Opening),
-        (0xf7dc, true) => {
-            let point = word(record, 0x0fb2)?;
+    let hidden_bit = word(record, 0x0f86)? & 0x100;
+    match (word(record, 0x0fa8)?, hidden_bit) {
+        (0xf7bd, 0) => Ok(Overlay::Opening),
+        (0xf7dc, 0) => {
+            let point = match 4_u16.wrapping_sub(word(record, 0x0fb2)?) % 4 {
+                0 => BurstPoint::First,
+                1 => BurstPoint::Second,
+                2 => BurstPoint::Third,
+                _ => BurstPoint::Fourth,
+            };
             Ok(Overlay::Rumble {
                 left: word(record, 0x0fae)?,
                 wait: word(record, 0x0fb0)?,
-                next: 4_u16.wrapping_sub(point) % 4,
+                next: point,
             })
         }
-        (0xf850, false) => Ok(Overlay::Hidden),
+        (0xf850, 0x100) => Ok(Overlay::Hidden),
         _ => Err(data_failure(Some(record.index), "shaft overlay phase")),
     }
 }
 
 pub(super) use actors::shaft::picture::ElevatorAtStart as ElevatorLock;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 struct Rotation {
     turning: ShaftRotationMode,
     sample: u16,
@@ -94,7 +103,11 @@ pub(crate) fn sound_visit(previous: &FrameRecord, current: &FrameRecord) -> Resu
 fn rotation(record: &FrameRecord) -> Result<Rotation, Outcome> {
     let track = word(record, 0x07e1)?;
     Ok(Rotation {
-        turning: (word(record, 0x093f)? & 0x8000 != 0).into(),
+        turning: if word(record, 0x093f)? & 0x8000 != 0 {
+            ShaftRotationMode::Turning
+        } else {
+            ShaftRotationMode::Still
+        },
         sample: track & 0x7fff,
         direction: if track & 0x8000 == 0 {
             TiltDirection::Forward
@@ -122,37 +135,20 @@ fn reach(before: &FrameRecord, after: &FrameRecord) -> Result<Option<[u16; 3]>, 
     Ok(None)
 }
 
-pub(crate) fn fetch_retires(
-    station: &game::production::played::station::State,
-    doors: &rooms::doors::Doors,
-) -> bool {
-    use rooms::doors::{Doors, Passage, Phase, WorkFrames};
-    station.escape_shaft.is_some()
-        && matches!(
-            doors,
-            Doors::Passing(Passage { phase: Phase::Landing(frame), .. })
-                if *frame == WorkFrames::LOWEST
-        )
+pub(super) fn elevator_lock(frame: &Frame<'_>) -> Result<ElevatorLock, Outcome> {
+    if matches!(word(frame.current, 0x0998)?, 32 | 33)
+        && crate::replay::blackout::elevator_room(frame.current)?
+            == crate::replay::blackout::Room::Elevator
+    {
+        Ok(ElevatorLock::Locked)
+    } else {
+        Ok(ElevatorLock::Unlocked)
+    }
 }
 
-pub(crate) fn in_elevator(frame: &Frame<'_>) -> Result<bool, Outcome> {
-    Ok(matches!(word(frame.current, 0x0998)?, 32 | 33)
-        && crate::replay::blackout::elevator_room(frame.current)?)
-}
-
-pub(crate) fn partial_palette(frame: &Frame<'_>, fade_steps: u8) -> bool {
-    use rooms::doors::{Doors, FadeTime, Passage, Phase};
-    matches!(
-        frame.doors_before,
-        Doors::Passing(Passage { phase: Phase::Brightening(FadeTime(step)), .. })
-            if (1..=u16::from(fade_steps).saturating_add(1)).contains(step)
-    )
-}
-
-const PLACED_PART: &str = "placed";
 pub(crate) const PLACED: &str = "shaft-actors.placed";
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize)]
 enum Placement {
     Retained,
     New,
@@ -175,13 +171,6 @@ fn fields(
         field: format!("shaft-actors.{name}"),
         bytes,
     };
-    let mut rotation_bytes = Vec::from([
-        u8::from(rotation.turning == ShaftRotationMode::Turning),
-        u8::from(rotation.direction == TiltDirection::Forward),
-    ]);
-    rotation_bytes.extend(rotation.sample.to_le_bytes());
-    rotation_bytes.extend(rotation.hold.to_le_bytes());
-    rotation_bytes.extend(rotation.matrix.into_iter().flat_map(i16::to_le_bytes));
     let offsets = mount_offsets
         .into_iter()
         .flat_map(|(slot, x, y)| {
@@ -191,27 +180,16 @@ fn fields(
                 .chain(y.to_le_bytes())
         })
         .collect();
-    let mut reach_bytes = Vec::from([u8::from(events.reach.is_some())]);
-    reach_bytes.extend(
-        events
-            .reach
-            .into_iter()
-            .flatten()
-            .flat_map(u16::to_le_bytes),
-    );
     Ok(Vec::from([
-        part(
-            PLACED_PART,
-            Vec::from([u8::from(events.placement == Placement::New)]),
-        ),
+        Observation::encoded(PLACED, &events.placement)?,
         part(
             "overlay",
             crate::replay::compare::framed("shaft-actors.overlay", &overlay)?,
         ),
         part("mounted-offsets", offsets),
-        part("rotation", rotation_bytes),
-        part("reach", reach_bytes),
-        part("locked", Vec::from([u8::from(bool::from(events.locked))])),
+        Observation::encoded("shaft-actors.rotation", &rotation)?,
+        Observation::encoded("shaft-actors.reach", &events.reach)?,
+        Observation::encoded("shaft-actors.locked", &events.locked)?,
     ]))
 }
 
@@ -240,7 +218,7 @@ pub(crate) fn expected(frame: &Frame<'_>) -> Result<Vec<Observation>, Outcome> {
         Events {
             placement: placed,
             reach: reach(frame.previous, current)?,
-            locked: in_elevator(frame)?.into(),
+            locked: elevator_lock(frame)?,
         },
     )?;
     observations.extend(effects::expected(frame, placed, after)?);
@@ -278,12 +256,7 @@ pub(crate) fn actual(
         } => Overlay::Rumble {
             left: u16::from(remaining.get()),
             wait: u16::from(wait.get()),
-            next: match point {
-                BurstPoint::First => 0,
-                BurstPoint::Second => 1,
-                BurstPoint::Third => 2,
-                BurstPoint::Fourth => 3,
-            },
+            next: point,
         },
     };
     let rotation = shaft.rotation;
@@ -326,7 +299,7 @@ pub(crate) fn actual(
             .map(|out| out.effects.as_slice())
             .unwrap_or_default(),
     )?);
-    observations.extend(effect_pool::actual(shaft.effects.slots()));
+    observations.extend(effect_pool::actual(shaft.effects.slots())?);
     observations.extend(clocks(actors).map(|(slot, actor)| clock(slot, actor.count, actor.shake)));
     Ok(observations)
 }
@@ -491,7 +464,7 @@ fn shaft_native_cuts_preserve_placement_and_reach() -> Result<(), Outcome> {
         Overlay::Rumble {
             left: 48,
             wait: 0,
-            next: 0
+            next: BurstPoint::First
         }
     );
 

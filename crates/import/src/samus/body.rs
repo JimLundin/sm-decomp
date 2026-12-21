@@ -36,7 +36,7 @@ fn chest_piece(chest: Chest) -> ChestPiece {
         tile: look.tile,
         palette: look.palette,
         priority: look.priority,
-        flips: look.flip.axes(),
+        flip: look.flip,
     }
 }
 
@@ -55,7 +55,7 @@ pub(super) fn body_piece(entry: &SpritemapEntry) -> BodyPiece {
                 SpriteSize::Large => ObjectSize::Large,
             },
             priority: attributes.priority,
-            flips: attributes.flip.axes(),
+            flip: attributes.flip,
         },
     }
 }

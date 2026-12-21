@@ -15,10 +15,9 @@ use tilemap::block_program::{
 use tilemap::{
     Answer, Bodies, Change, DoorLeads, Family, FirstStep, Frame, HitBy, HitRule, HoldUntilRun,
     Line, Meeting, Motion, MotionRefusal, OtherDraw, OtherParts, PLACE_COUNT, Place, PlaceNumber,
-    Placement, Places, Point, Refused, Report, Request, RoomCells, RoomContent, Row, Rules, Run,
-    Running, SCREEN_COUNT, ScreenChange, Screens, ScreensAtStart, ScreensSize, Script,
-    ScrollReaction, SlopeShape, SpanWay, Start, Starter, State, SurfaceDepth, TouchRule, Touched,
-    View,
+    Placement, Places, Refused, Report, Request, RoomCells, RoomContent, Row, Rules, Run, Running,
+    SCREEN_COUNT, ScreenChange, Screens, ScreensAtStart, ScreensSize, Script, ScrollReaction,
+    SlopeShape, SpanWay, Start, Starter, State, SurfaceDepth, TouchRule, Touched, View,
 };
 use types::program::{self, At, Cursor, Frames, Program, StepIndex};
 use types::room_cell::{
@@ -27,8 +26,8 @@ use types::room_cell::{
     StandInWay,
 };
 use types::{
-    Block, Cell, Flip, GridCell, Heading, Look, MetAs, Pair, Picture, ScreenKind, Set, Slope,
-    SlopeFaces, SlopeFactor, Span, SpanLength, Way, World,
+    Block, Cell, Flip, GridCell, Heading, InsidePoint, Look, MetAs, Pair, Picture, ScreenKind, Set,
+    Slope, SlopeFaces, SlopeFactor, Span, SpanLength, Way, World,
 };
 
 pub mod support {
@@ -92,8 +91,7 @@ enum StepRow {
     Sound(SoundRow),
     Show(ShowRow),
     ShowLines(ShowLinesRow),
-    Regrow(RegrowRow),
-    End(EndRow),
+    Action(StepAction),
 }
 
 #[derive(Deserialize)]
@@ -126,17 +124,9 @@ struct PatternLineRow {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RegrowRow {
-    #[serde(rename = "regrow")]
-    _regrow: True,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct EndRow {
-    #[serde(rename = "end")]
-    _end: True,
+enum StepAction {
+    Regrow,
+    End,
 }
 
 #[derive(Deserialize)]
@@ -260,10 +250,10 @@ struct CellRow {
     number: Option<u8>,
     reach: Option<i8>,
     door: Option<u16>,
-    flag: Option<bool>,
+    flag: Option<RoomMarkFlag>,
     shape: Option<String>,
     flip: Option<String>,
-    spare: Option<bool>,
+    spare: Option<RoomMarkFlag>,
 }
 
 #[derive(Deserialize)]
@@ -291,7 +281,7 @@ struct ScrollRow {
     place: usize,
     scroll: Vec<ChangeRow>,
     cell: (u16, u16),
-    touched: Option<bool>,
+    touched: Option<Touched>,
 }
 
 #[derive(Deserialize)]
@@ -304,9 +294,9 @@ struct ChangeRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FrameRow {
-    she: Option<SheRow>,
+    moving: Option<Vec<Motion>>,
     requests: Option<Vec<RequestRow>>,
-    paused: Option<True>,
+    run: Option<Run>,
     placements: Option<Vec<PlacementRow>>,
     room_screens: Option<RoomScreensRow>,
 }
@@ -321,20 +311,12 @@ struct RoomScreensRow {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SheRow {
-    dashing: Option<bool>,
-    shinesparking: Option<bool>,
-    screw_attacking: Option<bool>,
-}
-
-#[derive(Deserialize)]
 #[serde(untagged)]
 enum RequestRow {
     Inside(InsideRow),
     Touch(TouchRow),
     Hit(HitRow),
-    Other(OtherRow),
+    Other(OtherPart),
 }
 
 #[derive(Deserialize)]
@@ -359,10 +341,8 @@ struct HitRow {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct OtherRow {
-    #[serde(rename = "other")]
-    _other: True,
+enum OtherPart {
+    OtherPart,
 }
 
 #[derive(Deserialize)]
@@ -370,7 +350,7 @@ struct OtherRow {
 enum PlacementRow {
     Scroll(ScrollPlacementRow),
     StandIn(StandInRow),
-    Other(OtherRow),
+    Other(OtherPart),
 }
 
 #[derive(Deserialize)]
@@ -414,7 +394,7 @@ struct DrawFrameRow {
 #[serde(deny_unknown_fields)]
 struct PlacedDrawRow {
     place: usize,
-    other: Option<True>,
+    source: Option<OtherPart>,
     transfers: Option<u32>,
     lines: Option<Vec<LineRow>>,
 }
@@ -448,10 +428,21 @@ struct DrawnFrames {
 }
 
 #[derive(Deserialize)]
+#[serde(untagged)]
+enum DrawnRow {
+    Drawn(DrawnLines),
+    Refused(DrawRefusal),
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct DrawnRow {
-    drawn: Option<Vec<LineRow>>,
-    refused: Option<True>,
+struct DrawnLines {
+    drawn: Vec<LineRow>,
+}
+
+#[derive(Deserialize)]
+enum DrawRefusal {
+    Refused,
 }
 
 #[derive(Deserialize)]
@@ -471,7 +462,7 @@ struct MotionVector {
 struct MotionRoomRow {
     width: u8,
     height: u16,
-    doors: Option<Vec<bool>>,
+    doors: Option<Vec<DoorLeads>>,
     slopes: Option<BTreeMap<String, SlopeRow>>,
     cells: Vec<CellRow>,
 }
@@ -486,7 +477,7 @@ enum SlopeRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SquareRow {
-    square: [bool; 4],
+    square: [types::Quarter; 4],
 }
 
 #[derive(Deserialize)]
@@ -523,7 +514,7 @@ enum MetRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SteppedRow {
-    stepped: [bool; 4],
+    stepped: [types::Quarter; 4],
 }
 
 #[derive(Deserialize)]
@@ -551,18 +542,6 @@ struct StandsForRow {
 enum StandsForTarget {
     Cell((u16, u16)),
     Word(String),
-}
-
-struct True;
-
-impl<'de> Deserialize<'de> for True {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        if bool::deserialize(deserializer)? {
-            Ok(Self)
-        } else {
-            Err(D::Error::custom("this key is always true"))
-        }
-    }
 }
 
 struct ByBody;
@@ -714,11 +693,11 @@ fn screen_kind_named(name: &str) -> ScreenKind {
     }
 }
 
-fn point(name: &str) -> Point {
+fn point(name: &str) -> InsidePoint {
     match name {
-        "Top" => Point::Top,
-        "Centre" => Point::Centre,
-        "Bottom" => Point::Bottom,
+        "Top" => InsidePoint::Top,
+        "Centre" => InsidePoint::Centre,
+        "Bottom" => InsidePoint::Bottom,
         other => panic!("unknown point {other}"),
     }
 }
@@ -899,8 +878,8 @@ fn step(row: &StepRow) -> program::Step<Blocks> {
             shows: row.show_lines.iter().map(PatternLineRow::line).collect(),
             hold: Frames::new(row.frames).expect("a positive show hold"),
         },
-        StepRow::Regrow(_) => program::Step::Family(OwnStep::Regrow),
-        StepRow::End(_) => program::Step::End,
+        StepRow::Action(StepAction::Regrow) => program::Step::Family(OwnStep::Regrow),
+        StepRow::Action(StepAction::End) => program::Step::End,
     }
 }
 
@@ -1110,14 +1089,13 @@ fn slope_mark(names: &Names, row: &CellRow) -> Option<Mark> {
     let shape = row.shape.as_deref()?;
     Some(Mark::Slope(SlopeMark {
         geometry: names.shapes[shape].oriented(flip(row.flip.as_deref().unwrap_or_default())),
-        flag: RoomMarkFlag::from(row.spare.unwrap_or(false)),
+        flag: row.spare.unwrap_or_default(),
     }))
 }
 
 fn mark(names: &Names, row: &CellRow) -> Mark {
     let number = row.number.unwrap_or(0);
     let meaning = meaning(names, row);
-    let form = (meaning.is_some(), row.reach, row.door, row.shape.is_some());
     assert!(
         row.flag.is_none() || row.door.is_some(),
         "a flag is a door's, at {:?}",
@@ -1133,19 +1111,19 @@ fn mark(names: &Names, row: &CellRow) -> Mark {
         "inside is a reacting mark's, at {:?}",
         row.at
     );
-    match (form, meaning) {
-        ((true, None, None, false), Some(means)) => Mark::Reacting(ReactingMark {
+    match (meaning, row.reach, row.door, row.shape.as_deref()) {
+        (Some(means), None, None, None) => Mark::Reacting(ReactingMark {
             number,
             means,
             inside: inside(row.inside.as_deref()),
         }),
-        ((false, Some(reach), None, false), None) => Mark::Reach(reach),
-        ((false, None, Some(door), false), None) => Mark::Door(DoorMark {
+        (None, Some(reach), None, None) => Mark::Reach(reach),
+        (None, None, Some(door), None) => Mark::Door(DoorMark {
             door: DoorPlace(door),
-            flag: RoomMarkFlag::from(row.flag.unwrap_or(false)),
+            flag: row.flag.unwrap_or_default(),
         }),
-        ((false, None, None, true), None) => slope_mark(names, row).expect("a slope's shape"),
-        ((false, None, None, false), None) => Mark::Number(number),
+        (None, None, None, Some(_)) => slope_mark(names, row).expect("a slope's shape"),
+        (None, None, None, None) => Mark::Number(number),
         _ => panic!("a cell's mark the format doesn't give at {:?}", row.at),
     }
 }
@@ -1259,11 +1237,7 @@ fn scroll(row: &ScrollRow) -> Place {
     Place::Scroll(ScrollReaction {
         cell: cell(row.cell),
         changes: changes(&row.scroll),
-        touched: if row.touched.unwrap_or(false) {
-            Touched::Yes
-        } else {
-            Touched::No
-        },
+        touched: row.touched.unwrap_or(Touched::No),
     })
 }
 
@@ -1389,7 +1363,7 @@ fn request(row: &RequestRow) -> Request {
         RequestRow::Inside(row) => (row.inside, Meeting::Inside(point(&row.point))),
         RequestRow::Touch(row) => (row.touch, Meeting::Touch(way(&row.way))),
         RequestRow::Hit(row) => (row.hit, Meeting::Hit(hit_by(&row.by))),
-        RequestRow::Other(_) => return Request::OtherPart,
+        RequestRow::Other(OtherPart::OtherPart) => return Request::OtherPart,
     };
     Request::Meets {
         cell: cell(at),
@@ -1408,7 +1382,7 @@ fn placement(row: &PlacementRow) -> Placement {
             way: stand_in(&row.stand_in),
             reach: row.reach,
         },
-        PlacementRow::Other(_) => Placement::OtherPart,
+        PlacementRow::Other(OtherPart::OtherPart) => Placement::OtherPart,
     }
 }
 
@@ -1420,16 +1394,6 @@ fn screens_at_start(row: &RoomScreensRow) -> (ScreensSize, ScreensAtStart) {
         _ => panic!("room_screens gives a table or a preset"),
     };
     (size, screens)
-}
-
-fn moving(she: Option<&SheRow>) -> Set<Motion> {
-    let mut moving = Set::default();
-    if let Some(she) = she {
-        moving[Motion::Dashing] = she.dashing.unwrap_or(false);
-        moving[Motion::Shinesparking] = she.shinesparking.unwrap_or(false);
-        moving[Motion::ScrewAttacking] = she.screw_attacking.unwrap_or(false);
-    }
-    moving
 }
 
 const BLOCKS_VIEW: View = View(Pair { x: 0, y: 0 });
@@ -1478,10 +1442,8 @@ fn run_frame(
         start_room(state, frame);
         requests = frame.requests.iter().flatten().map(request).collect();
         given.requests = &requests;
-        given.moving = moving(frame.she.as_ref());
-        if frame.paused.is_some() {
-            given.run = Run::Paused;
-        }
+        given.moving = frame.moving.iter().flatten().copied().collect();
+        given.run = frame.run.unwrap_or(Run::Runs);
     }
     state
         .step(rules, content, given)
@@ -1512,18 +1474,17 @@ fn step_lines(frame: &DrawFrameRow) -> impl Iterator<Item = &LineRow> {
         .draws_by_place
         .iter()
         .flatten()
-        .filter(|draw| draw.other.is_none())
+        .filter(|draw| draw.source.is_none())
         .flat_map(|draw| draw.lines.as_deref().unwrap_or_default());
     in_order.chain(by_place)
 }
 
 fn labels(vector: &DrawingVector) -> Labels {
     let given = vector.frames.iter().flat_map(given_lines);
-    let expected = vector
-        .after
-        .frames
-        .iter()
-        .flat_map(|frame| frame.drawn.iter().flatten());
+    let expected = vector.after.frames.iter().flat_map(|frame| match frame {
+        DrawnRow::Drawn(row) => row.drawn.as_slice(),
+        DrawnRow::Refused(DrawRefusal::Refused) => &[],
+    });
     let mut labels = Labels::new();
     for label in given.chain(expected).flat_map(|row| &row.looks) {
         let next = u16::try_from(labels.len()).expect("few labels");
@@ -1674,7 +1635,7 @@ fn drawing_run(labels: &Labels, frame: &DrawFrameRow) -> DrawingRun {
     }
     for draw in frame.draws_by_place.iter().flatten() {
         let rows = draw.lines.as_deref().unwrap_or_default();
-        if draw.other.is_some() {
+        if draw.source.is_some() {
             run.others
                 .draws
                 .push(other_draw(labels, draw.place, draw.transfers, rows));
@@ -1727,10 +1688,9 @@ fn check_drawing(rules: &Rules, vector: &DrawingVector) -> Vec<String> {
     let mut out = Vec::new();
     for (number, (frame, expected)) in vector.frames.iter().zip(&vector.after.frames).enumerate() {
         let drawn = run_drawing_frame(rules, &labels, frame);
-        let expected = match (&expected.drawn, &expected.refused) {
-            (Some(rows), None) => Some(lines(&labels, rows)),
-            (None, Some(True)) => None,
-            _ => panic!("{}: a frame is drawn or refused", vector.id),
+        let expected = match expected {
+            DrawnRow::Drawn(row) => Some(lines(&labels, &row.drawn)),
+            DrawnRow::Refused(DrawRefusal::Refused) => None,
         };
         differ(
             &format!("frame {number} drawn"),
@@ -1767,17 +1727,9 @@ fn motion_content(
         .iter()
         .flatten()
         .enumerate()
-        .map(|(key, &leads)| {
-            let key = u16::try_from(key).expect("a room-local door key");
-            let exit = if leads {
-                DoorLeads::ToAnotherRoom(types::DoorwayId(key))
-            } else {
-                DoorLeads::Nowhere
-            };
-            tilemap::DoorExit {
-                key: DoorPlace(key),
-                exit,
-            }
+        .map(|(key, &exit)| tilemap::DoorExit {
+            key: DoorPlace(u16::try_from(key).expect("a room-local door key")),
+            exit,
         })
         .collect();
     let shapes = room
@@ -1855,7 +1807,9 @@ fn check_motion(reactions: &Reactions, vector: &MotionVector) -> Vec<String> {
     for (number, (ask, expected)) in vector.asks.iter().zip(&vector.after.meets).enumerate() {
         let span = span(ask);
         let mut answer = world.span(span);
-        let actual: Vec<_> = (0..span.length.get()).map(|_| answer()).collect();
+        let actual: Vec<_> = (0..span.length.get())
+            .map(|_| answer().map(|met| met.block))
+            .collect();
         let expected: Vec<_> = expected.iter().map(met).collect();
         differ(&format!("ask {number} meets"), &actual, &expected, &mut out);
     }
@@ -2076,4 +2030,47 @@ fn every_vector_passes() {
             .iter()
             .map(|vector| vector_file::case_result(vector.id(), &run_vector(vector, &reactions))),
     );
+}
+
+#[test]
+fn tall_span_answers_keep_room_coordinates_and_the_stand_in_limit() {
+    use types::SpanCell;
+
+    let from = GridCell::new(4095, 0).unwrap();
+    let mut tiles = vec![
+        RoomCell {
+            kind: CellKind::Air,
+            mark: Mark::Number(0),
+            look: Look::unflipped(Picture::new(0).unwrap()),
+        };
+        4097
+    ];
+    tiles[4095].kind = CellKind::StandIn(StandInWay::Down);
+    tiles[4095].mark = Mark::Reach(1);
+    let room = RoomCells::new(1, tiles).unwrap();
+    let content = RoomContent {
+        reactions: BTreeMap::new(),
+        doors: Vec::new(),
+    };
+    let world = authored::world(&room, &content);
+    let span = Span {
+        length: SpanLength::new(3).unwrap(),
+        ..Span::one(from)
+    };
+    let mut answer = world.span(span);
+    assert_eq!(
+        answer(),
+        Ok(SpanCell {
+            cell: Pair { x: 0, y: 4095 },
+            block: Block::StandsFor(None)
+        })
+    );
+    assert_eq!(
+        answer(),
+        Ok(SpanCell {
+            cell: Pair { x: 0, y: 4096 },
+            block: Block::Air
+        })
+    );
+    assert_eq!(answer(), Err(MotionRefusal::Outside));
 }

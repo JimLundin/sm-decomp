@@ -38,8 +38,6 @@ use types::{Flip, Pair, Px, Side};
 use super::population::{OwnerName, PALETTE_OWNERS};
 use super::source::Source;
 
-use crate::flag::RecordedFlag;
-
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum PieceRow {
@@ -179,8 +177,8 @@ struct PartsRow {
 #[serde(deny_unknown_fields)]
 struct DoorRow {
     position: [u16; 2],
-    before: RecordedFlag,
-    after: RecordedFlag,
+    before: DoorDraw,
+    after: DoorDraw,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -193,7 +191,7 @@ enum OpportunityName {
 #[serde(deny_unknown_fields)]
 struct OrderRow {
     opportunity: OpportunityName,
-    baby: RecordedFlag,
+    baby: actors::bosses::ridley::fight::picture::BabyPicture,
 }
 
 #[derive(Deserialize)]
@@ -519,7 +517,7 @@ impl PictureVector {
                     OpportunityName::Before => RoomLayerOrder::Before,
                     OpportunityName::After => RoomLayerOrder::After,
                 },
-                baby: order.baby.is_set().into(),
+                baby: order.baby,
             },
             body: self.body.as_ref().map(|body| Drawn {
                 look: ridley_look(body.look),
@@ -538,7 +536,7 @@ impl PictureVector {
             RoomLayerOrder::Before => door.before,
             RoomLayerOrder::After => door.after,
         };
-        if drawn.is_set() {
+        if drawn == DoorDraw::Drawn {
             Some(point(door.position))
         } else {
             None
@@ -773,4 +771,10 @@ fn shown_run(sets: &SetsRow, content: &RidleyContent) -> RidleyRun {
         getaway: flyby,
         ..crate::picture_turn(placed, FightPictureInputs::LEFT_UNHURT)
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum DoorDraw {
+    Omitted,
+    Drawn,
 }

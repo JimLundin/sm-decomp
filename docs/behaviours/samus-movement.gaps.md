@@ -13,23 +13,6 @@ test at `$91:F67F..F6B2`. A continued spin need not select a new pose on every c
 The first liquid round needs paired entries and continuations with a change in submersion,
 with and without Gravity. Compare the figure, movement and spin request independently.
 
-## Which point of her is inside each cell (filed by the blocks spec)
-
-36. **`TouchedCells`' cells she is inside need their point.** Every point is read: a scroll cell
-    reacts only to the cell at her centre, and a cell that holds a place when she is inside it
-    holds one at each point (`docs/behaviours/world-blocks.md`, `ScrollCells`, `BlocksMarkedNothing`,
-    its header's "What samus-movement must add"). The report gives the cells in order, bottom edge's
-    row first, then her centre's if its row differs, then her top edge's under the `xor` rule, but
-    not which point each is, and the order alone can't say: with her centre in her bottom edge's
-    row the one cell is her bottom edge's, not her centre's, and the cell after the first may be
-    her centre's or her top edge's. On record: item-charge-beam 139, 140, 141, 815 and 816, where
-    the oracle spawns the scroll touch from her centre's point (`$94:995E`) for the scroll cell
-    (61, 87). Asked: each inside cell comes with its point, `Top`, `Centre` or `Bottom` (listed top
-    to bottom), in the report's order, a cell reported twice once per point, and a stand-in already
-    resolved to the cell it stands for, as for her touches (the inside handling follows stand-ins,
-    `$94:9B40`). The blocks spec's vectors give `{ inside = [x, y], point }` requests in that
-    shape.
-
 ## The crouched turn aimed down-forward (filed by the observer, from Ceres's free run)
 
 37. **Which way the crouched turn aimed down-forward hands her over.** chain-any-0006-E0B5 534 to
@@ -152,3 +135,12 @@ origin at cut 926.
 - **Samus's motion in the demos.** The clean movement end-of-animation handover follows its
   play contract. The original demo handler can hand over regardless of a jump on the last
   frame. Demo integration and movement outside the model's poses remain unsupported.
+
+## Station controller scope
+
+For new-file Station turns the controller still uses the usual directions. The file
+retains separate direction assignments. Replaying a different direction map is outside
+this route. The replay supplies a press when a button was absent on the preceding
+held sample and appears now. The constructed cases also exercise independent press
+samples. A binding that names no supported button refuses the turn before movement.
+The priority of two refusals is a diagnostic convention.

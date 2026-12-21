@@ -352,7 +352,7 @@ impl Starter {
     pub fn starts(&self, way: Way, moving: Set<Motion>) -> bool {
         match self {
             Self::Way(starting) => *starting == way,
-            Self::Moving(motions) => motions.iter().any(|&motion| moving[motion]),
+            Self::Moving(motions) => motions.iter().any(|&motion| moving.contains(motion)),
             Self::Any => true,
         }
     }

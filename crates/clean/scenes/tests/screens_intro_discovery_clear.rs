@@ -157,11 +157,8 @@ fn the_closing_discovery_step_keeps_the_discovery_picture() {
 
 #[test]
 fn the_shared_choices_match_the_room_turn() {
-    assert_eq!(SamusTurn::from(FightVisibility::InFront), SamusTurn::Plays);
-    assert_eq!(
-        SamusTurn::from(FightVisibility::Hidden),
-        SamusTurn::Withheld
-    );
+    assert_eq!(SamusTurn::of(FightVisibility::InFront), SamusTurn::Plays);
+    assert_eq!(SamusTurn::of(FightVisibility::Hidden), SamusTurn::Withheld);
     assert_eq!(encounter_parity(Parity::Even), Parity::Odd);
     assert_eq!(encounter_parity(Parity::Odd), Parity::Even);
 }

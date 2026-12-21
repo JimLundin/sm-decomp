@@ -1,6 +1,7 @@
-use super::lag_log::LagFrame;
+use super::lag_log::{FrameInput, LagFrame};
+use super::requests::{LagComparison, SeedReport};
 use super::{RoomSeed, differing, word};
-use crate::FrameRecord;
+use crate::{FrameRecord, PadPoll};
 use std::path::PathBuf;
 use std::{collections::VecDeque, fmt::Write};
 
@@ -8,25 +9,42 @@ pub(super) fn lag_difference(
     frame: usize,
     record: &FrameRecord,
     row: &LagFrame,
-    positions_only: bool,
+    comparison: LagComparison,
 ) -> Option<String> {
     let w = |address| word(&record.wram, address);
-    let compared = if positions_only { 3 } else { 0 };
-    let lagged = u16::from(!matches!(record.nmi(), Some(nmi) if nmi.polled));
-    let fields = [
-        ("frame counter", w(0x05b6), row.frame_counter),
-        ("NMI counter", w(0x05b8), row.nmi_counter),
-        ("lag flag", lagged, u16::from(row.lagged)),
+    let input = match record.nmi().map(|nmi| nmi.pad_poll) {
+        Some(PadPoll::Read) => FrameInput::Read,
+        Some(PadPoll::Skipped) | None => FrameInput::Unread,
+    };
+    let positions = [
         ("game state", w(0x0998), row.game_state),
         ("room", w(0x079b), row.room),
         ("Samus X", w(0x0af6), row.x),
         ("Samus Y", w(0x0afa), row.y),
     ];
-    let differences: Vec<_> = fields
-        .into_iter()
-        .skip(compared)
-        .filter(|(_, actual, expected)| actual != expected)
-        .map(|(name, _, _)| name)
+    let timing = [
+        ("frame counter", w(0x05b6), row.frame_counter),
+        ("NMI counter", w(0x05b8), row.nmi_counter),
+    ];
+    let (timing, lag) = match comparison {
+        LagComparison::Full => {
+            let lag = if input != row.input {
+                Some("lag flag")
+            } else {
+                None
+            };
+            (timing.as_slice(), lag)
+        }
+        LagComparison::Positions => (&[][..], None),
+    };
+    let changed_word = |&(name, actual, expected)| {
+        if actual != expected { Some(name) } else { None }
+    };
+    let differences: Vec<_> = timing
+        .iter()
+        .filter_map(changed_word)
+        .chain(lag)
+        .chain(positions.iter().filter_map(changed_word))
         .collect();
     if differences.is_empty() {
         return None;
@@ -45,11 +63,11 @@ pub(super) struct SeedObserver {
     next: usize,
     matched: usize,
     checked: usize,
-    show_ranges: bool,
+    report_style: SeedReport,
 }
 
 impl SeedObserver {
-    pub(super) fn new(seeds: Vec<RoomSeed>, directory: PathBuf, show_ranges: bool) -> Self {
+    pub(super) fn new(seeds: Vec<RoomSeed>, directory: PathBuf, report_style: SeedReport) -> Self {
         Self {
             seeds,
             directory,
@@ -57,7 +75,7 @@ impl SeedObserver {
             next: 0,
             matched: 0,
             checked: 0,
-            show_ranges,
+            report_style,
         }
     }
 
@@ -79,10 +97,20 @@ impl SeedObserver {
                     history: &self.history,
                 },
                 &self.directory,
-                self.show_ranges,
+                self.report_style,
             );
-            self.checked += usize::from(matched.is_some());
-            self.matched += usize::from(matched == Some(true));
+            self.tally(matched);
+        }
+    }
+
+    fn tally(&mut self, room: Option<SeedRoom>) {
+        match room {
+            Some(SeedRoom::Same) => {
+                self.checked += 1;
+                self.matched += 1;
+            }
+            Some(SeedRoom::Different) => self.checked += 1,
+            None => (),
         }
     }
 
@@ -103,20 +131,26 @@ fn captured_seed(
     seed: &RoomSeed,
     observed: SeedFrame<'_>,
     directory: &std::path::Path,
-    show_ranges: bool,
-) -> Option<bool> {
+    report_style: SeedReport,
+) -> Option<SeedRoom> {
     let capture = crate::seed::capture_wram(directory, seed.room_index).ok()?;
-    let (matched, report) = seed_comparison(seed, observed, &capture, show_ranges);
+    let (matched, report) = seed_comparison(seed, observed, &capture, report_style);
     print!("{report}");
     Some(matched)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum SeedRoom {
+    Same,
+    Different,
 }
 
 pub(super) fn seed_comparison(
     seed: &RoomSeed,
     SeedFrame { frame, history }: SeedFrame<'_>,
     capture: &[u8],
-    show_ranges: bool,
-) -> (bool, String) {
+    report_style: SeedReport,
+) -> (SeedRoom, String) {
     let counts: Vec<usize> = history
         .iter()
         .map(|wram| differing(wram, capture))
@@ -131,9 +165,13 @@ pub(super) fn seed_comparison(
     let newest = history.len() - 1;
     let at = (frame - 1) as i64 - (newest - offset) as i64 - seed.movie_frame as i64;
     let wram = &history[offset];
-    let matched = u32::from(word(wram, 0x079b)) == seed.room.0;
+    let (matched, room) = if u32::from(word(wram, 0x079b)) == seed.room.0 {
+        (SeedRoom::Same, "match")
+    } else {
+        (SeedRoom::Different, "DIFFERS")
+    };
     let mut report = String::new();
-    if show_ranges {
+    if report_style == SeedReport::Ranges {
         writeln!(report, "  differing per frame, oldest first: {counts:?}").unwrap();
         let ranges = ranges(wram, capture);
         for &(start, end, count) in ranges.iter().take(60) {
@@ -144,9 +182,7 @@ pub(super) fn seed_comparison(
     writeln!(
         report,
         "seed {:4} frame {:6}: room {}; WRAM bytes differing {best} at frame offset {at:+}",
-        seed.room_index,
-        seed.movie_frame,
-        if matched { "match" } else { "DIFFERS" }
+        seed.room_index, seed.movie_frame, room
     )
     .unwrap();
     (matched, report)

@@ -1,18 +1,9 @@
-fn diagnostic(args: std::fmt::Arguments<'_>) {
-    use std::io::Write as _;
-    writeln!(std::io::stdout().lock(), "{args}").unwrap();
-}
+use super::super::tests::{diagnostic, sources};
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn the_intros_last_pages_played_alone() {
-    let path = |name| std::env::var_os(name).unwrap().into();
-    let sources = crate::replay::Sources {
-        cache: path("SM_CACHE"),
-        rom: path("SM_ROM"),
-        lock: path("SM_LOCK"),
-        ..Default::default()
-    };
+    let sources = sources();
     let report = super::super::play(&sources, "any-intro-6012", 1, 1499).unwrap();
     diagnostic(format_args!(
         "PLAYED_ALONE row={} start={} held={} stop={:?}",
@@ -24,17 +15,39 @@ fn the_intros_last_pages_played_alone() {
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn the_intros_opening_played_alone() {
-    let path = |name| std::env::var_os(name).unwrap().into();
-    let sources = crate::replay::Sources {
-        cache: path("SM_CACHE"),
-        rom: path("SM_ROM"),
-        lock: path("SM_LOCK"),
-        ..Default::default()
-    };
+    let sources = sources();
     let report = super::super::play(&sources, "any-intro-0568", 0, 1650).unwrap();
     diagnostic(format_args!(
         "PLAYED_ALONE row={} start={} held={} stop={:?}",
         report.row, report.start, report.held, report.stop
     ));
     assert_eq!((report.held, report.stop), (1650, super::Stop::End));
+}
+
+#[test]
+fn intro_publication_keeps_backdrop_and_nontransparent_sprite_colours() {
+    use super::{PaletteRows, published_palette};
+    use render::{Colour, PALETTE_SLOTS, Palette};
+
+    let black = Palette([Colour::BLACK; PALETTE_SLOTS]);
+    let mut changed = black.clone();
+    let colour = Colour::new(1).unwrap();
+    changed.0[128] = colour;
+    changed.0[240] = colour;
+    for rows in [PaletteRows::Main, PaletteRows::SpriteSeven] {
+        assert_eq!(
+            published_palette(&changed, rows),
+            published_palette(&black, rows)
+        );
+    }
+    changed.0[0] = colour;
+    assert_ne!(
+        published_palette(&changed, PaletteRows::Main),
+        published_palette(&black, PaletteRows::Main)
+    );
+    changed.0[241] = colour;
+    assert_ne!(
+        published_palette(&changed, PaletteRows::SpriteSeven),
+        published_palette(&black, PaletteRows::SpriteSeven)
+    );
 }

@@ -13,7 +13,6 @@ use scenes::file_select::{self, CopyAndClear, FileSelectStage, MenuItem, MenuPha
 use scenes::menu::FrameEnd;
 use scenes::options::{FileStart, MenuBegins, WayOut, begin};
 use serde::Deserialize;
-use serde::de::IgnoredAny;
 use station_display::{DisplayVector, check_display};
 use types::file_select::Slot;
 use types::options::FileBegins;
@@ -58,13 +57,25 @@ enum Target {
     Owner(Mode),
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+enum OptionsAdmission {
+    Admitted,
+    Refused,
+}
+
+#[derive(Deserialize)]
+enum EntryCoverage {
+    Implemented,
+    Unimplemented,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FileStartVector {
     id: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    admitted_options: Option<bool>,
+    options_admission: Option<OptionsAdmission>,
     route: Option<FileBegins>,
     menu_exit: MenuExit,
     report: Report,
@@ -73,8 +84,8 @@ struct FileStartVector {
     to: Target,
     #[serde(rename = "entry_kind")]
     _entry_kind: Option<String>,
-    #[serde(rename = "supported_entry")]
-    _supported_entry: IgnoredAny,
+    #[serde(rename = "entry_coverage")]
+    _entry_coverage: EntryCoverage,
     offered: Option<Entry>,
     received: Option<Entry>,
 }
@@ -179,7 +190,7 @@ fn check_routed(vector: &FileStartVector) {
 #[test]
 fn every_file_start_routes_to_its_owner() {
     for vector in handoffs_file().file_start {
-        if vector.admitted_options == Some(true) {
+        if vector.options_admission == Some(OptionsAdmission::Admitted) {
             check_routed(&vector);
         } else {
             check_refused(&vector);

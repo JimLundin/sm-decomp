@@ -25,9 +25,9 @@ struct Start {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Cut {
-    restore: Option<bool>,
+    checkpoint: Option<Checkpoint>,
     destination_form: FrontPicture,
-    old_front: Option<bool>,
+    passage: Option<PassagePicture>,
     service_view: Option<Whole>,
     lines: Option<Vec<(LineAxis, u8)>>,
     aligned_start: Option<Whole>,
@@ -36,14 +36,24 @@ struct Cut {
     back_slide_view: Option<Whole>,
     ordinary_view: Option<Whole>,
     quake_back: Option<[i16; 2]>,
-    publish: Option<bool>,
-    published: Option<Whole>,
+    publication: Option<Publication>,
     after_alignment: Option<Whole>,
     after_anchor: Option<Whole>,
     #[serde(default)]
     placed: Vec<(LineAxis, u16, u16)>,
     back: Option<Vec<i32>>,
     publishable: Option<Whole>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum Checkpoint {
+    Restore,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Publication {
+    scroll: Option<Whole>,
 }
 
 fn px(whole: i32) -> Px {
@@ -94,11 +104,7 @@ fn back_preparation(cut: &Cut) -> Option<BackPreparation> {
 fn picture_cut(cut: &Cut) -> PictureCut {
     PictureCut {
         form: cut.destination_form,
-        passage: if cut.old_front == Some(true) {
-            PassagePicture::KeepsOldFront
-        } else {
-            PassagePicture::FollowsDestination
-        },
+        passage: cut.passage.unwrap_or(PassagePicture::FollowsDestination),
         departure: cut
             .aligned_start
             .zip(cut.prior_front_scroll)
@@ -130,7 +136,7 @@ fn starting(start: &Start) -> BackgroundPicture {
 
 fn run_cut(id: &str, number: usize, picture: &mut BackgroundPicture, cut: &Cut) {
     let at = format!("{id} cut {number}");
-    if cut.restore == Some(true) {
+    if matches!(cut.checkpoint, Some(Checkpoint::Restore)) {
         *picture = restored(picture);
     }
     let request = picture.step(&picture_cut(cut));
@@ -159,10 +165,10 @@ fn run_cut(id: &str, number: usize, picture: &mut BackgroundPicture, cut: &Cut) 
         cut.publishable.map(pixels),
         "{at}: publishable"
     );
-    if cut.publish == Some(true) {
+    if let Some(publication) = &cut.publication {
         assert_eq!(
             request.back.publishable,
-            cut.published.map(pixels),
+            publication.scroll.map(pixels),
             "{at}: published"
         );
     }

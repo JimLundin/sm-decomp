@@ -54,8 +54,8 @@ impl Inventory {
         // Spec: TakingItems.
         match pickup {
             Pickup::Item(item) => {
-                self.items[item] = true;
-                self.items_switched_on[item] = true;
+                self.items.insert(item);
+                self.items_switched_on.insert(item);
             }
             Pickup::Beam(beam) => self.take_beam(beam, &switches_off[beam]),
             Pickup::Tank { supply, amount } => return self.take_tank(supply, amount),
@@ -65,10 +65,10 @@ impl Inventory {
 
     fn take_beam(&mut self, beam: Beam, switched_off: &[Beam]) {
         for &other in switched_off {
-            self.beams_switched_on[other] = false;
+            self.beams_switched_on.remove(other);
         }
-        self.beams[beam] = true;
-        self.beams_switched_on[beam] = true;
+        self.beams.insert(beam);
+        self.beams_switched_on.insert(beam);
     }
 
     fn take_tank(&mut self, supply: Supply, amount: u16) -> Option<WholeEnergy> {

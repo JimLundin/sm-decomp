@@ -1,0 +1,192 @@
+use crate::replay::{data_failure, result::Outcome};
+use data::assets::art::{BackgroundPriority, Cell, TILE_SIDE, TileRef};
+use game::state::video::{Registers, Scroll, VRAM_WORDS};
+use std::ops::Range;
+
+pub(super) const WIDTH: usize = 256;
+pub(super) const HEIGHT: usize = 224;
+const PAGE_SIDE: usize = 32;
+const PAGE_WORDS: usize = PAGE_SIDE * PAGE_SIDE;
+
+#[derive(Clone, Copy)]
+enum Colours {
+    Four,
+    Sixteen,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct TiledLayer {
+    base: usize,
+    columns: usize,
+    rows: usize,
+    bank: usize,
+    colours: Colours,
+    scroll: Scroll,
+}
+
+impl TiledLayer {
+    pub(super) fn from_screen(view: &Registers, layer: usize) -> Result<Self, Outcome> {
+        let scroll = *view
+            .scroll
+            .get(layer)
+            .ok_or_else(|| data_failure(None, "tiled scroll"))?;
+        Self::at(view, layer, scroll)
+    }
+
+    pub(super) fn at(view: &Registers, layer: usize, scroll: Scroll) -> Result<Self, Outcome> {
+        let bad = || data_failure(None, "tiled background");
+        let map = view.tilemaps.get(layer).ok_or_else(bad)?.0;
+        let banks = view.tile_bases.get(layer / 2).ok_or_else(bad)?.0;
+        let bank = (banks >> (layer % 2).strict_mul(4)) & 15;
+        Ok(Self {
+            base: usize::from(map & 0xfc) << 8,
+            columns: if map & 1 == 0 {
+                PAGE_SIDE
+            } else {
+                PAGE_SIDE * 2
+            },
+            rows: if map & 2 == 0 {
+                PAGE_SIDE
+            } else {
+                PAGE_SIDE * 2
+            },
+            bank: usize::from(bank) << 12,
+            colours: if layer == 2 {
+                Colours::Four
+            } else {
+                Colours::Sixteen
+            },
+            scroll,
+        })
+    }
+
+    pub(super) fn square(self, [x, y]: [usize; 2]) -> (usize, [usize; 2]) {
+        let x = x.strict_add(usize::from(self.scroll.x));
+        let y = y.strict_add(usize::from(self.scroll.y));
+        let row = (y / TILE_SIDE) & self.rows.strict_sub(1);
+        let column = (x / TILE_SIDE) & self.columns.strict_sub(1);
+        let page = (row / PAGE_SIDE)
+            .strict_mul(self.columns / PAGE_SIDE)
+            .strict_add(column / PAGE_SIDE);
+        let cell = self
+            .base
+            .strict_add(page.strict_mul(PAGE_WORDS))
+            .strict_add((row % PAGE_SIDE).strict_mul(PAGE_SIDE))
+            .strict_add(column % PAGE_SIDE)
+            & (VRAM_WORDS - 1);
+        (cell, [x % TILE_SIDE, y % TILE_SIDE])
+    }
+
+    pub(super) const fn map(self) -> Range<usize> {
+        self.base..self.base.strict_add(self.columns.strict_mul(self.rows))
+    }
+
+    pub(super) fn exposed(self, at: usize) -> Option<Clip> {
+        let offset = at.checked_sub(self.base)?;
+        let page = offset / PAGE_WORDS;
+        let across = self.columns / PAGE_SIDE;
+        let x = page
+            .checked_rem(across)?
+            .strict_mul(PAGE_SIDE)
+            .strict_add(offset % PAGE_SIDE);
+        let y = page
+            .checked_div(across)?
+            .strict_mul(PAGE_SIDE)
+            .strict_add((offset % PAGE_WORDS) / PAGE_SIDE);
+        Some(Clip {
+            columns: clip(x, self.scroll.x, self.columns, WIDTH)?,
+            rows: clip(y, self.scroll.y.wrapping_add(1), self.rows, HEIGHT)?,
+        })
+    }
+
+    pub(super) fn tile_address(self, tile: TileRef) -> usize {
+        let words = match self.colours {
+            Colours::Four => TILE_SIDE,
+            Colours::Sixteen => TILE_SIDE * 2,
+        };
+        self.bank.strict_add(usize::from(tile.0).strict_mul(words)) & (VRAM_WORDS - 1)
+    }
+
+    pub(super) fn ink(
+        self,
+        vram: &[u16],
+        cell: Cell,
+        [x, y]: [usize; 2],
+    ) -> Result<Option<usize>, Outcome> {
+        let bit = (TILE_SIDE - 1) ^ axis(x, cell.flip_x);
+        let row = self
+            .tile_address(cell.tile)
+            .strict_add(axis(y, cell.flip_y));
+        let pair = |at| {
+            let word: u16 = *vram
+                .get(at)
+                .ok_or_else(|| data_failure(None, "tiled picture row"))?;
+            let bits = word >> bit;
+            Ok::<_, Outcome>((bits & 1) | ((bits >> 7) & 2))
+        };
+        let low = pair(row)?;
+        let (stride, index) = match self.colours {
+            Colours::Four => (4, low),
+            Colours::Sixteen => (16, low | (pair(row.strict_add(TILE_SIDE))? << 2)),
+        };
+        if index == 0 {
+            return Ok(None);
+        }
+        let offset = usize::from(cell.palette.0).strict_mul(stride);
+        Ok(Some(offset.strict_add(usize::from(index))))
+    }
+
+    pub(super) fn sample(
+        self,
+        point: [usize; 2],
+        vram: &[u16],
+    ) -> Result<Option<(BackgroundPriority, usize)>, Outcome> {
+        let (at, offset) = self.square(point);
+        let cell = Cell::from_tilemap_word(
+            *vram
+                .get(at)
+                .ok_or_else(|| data_failure(None, "tiled picture map"))?,
+        );
+        Ok(self
+            .ink(vram, cell, offset)?
+            .map(|slot| (cell.priority, slot)))
+    }
+
+    pub(super) fn pixel(
+        self,
+        point: [usize; 2],
+        (vram, colours): (&[u16], &[u16]),
+    ) -> Result<Option<(BackgroundPriority, render::Colour)>, Outcome> {
+        let Some((priority, slot)) = self.sample(point, vram)? else {
+            return Ok(None);
+        };
+        let colour = colours
+            .get(slot)
+            .and_then(|rgb| render::Colour::new(rgb & 0x7fff))
+            .ok_or_else(|| data_failure(None, "background colour"))?;
+        Ok(Some((priority, colour)))
+    }
+}
+
+pub(super) struct Clip {
+    pub(super) columns: Range<usize>,
+    pub(super) rows: Range<usize>,
+}
+
+const fn axis(offset: usize, flip: data::level::AxisFlip) -> usize {
+    if flip.reversed() {
+        (TILE_SIDE - 1) ^ offset
+    } else {
+        offset
+    }
+}
+
+fn clip(tile: usize, scroll: u16, size: usize, extent: usize) -> Option<Range<usize>> {
+    let period = size.strict_mul(TILE_SIDE);
+    let start = tile.strict_mul(TILE_SIDE).wrapping_sub(usize::from(scroll)) & period.strict_sub(1);
+    if start > period.strict_sub(TILE_SIDE) {
+        return Some(period.strict_sub(start)..TILE_SIDE);
+    }
+    let end = extent.checked_sub(start)?.min(TILE_SIDE);
+    if end == 0 { None } else { Some(0..end) }
+}

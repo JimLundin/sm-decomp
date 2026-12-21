@@ -3,7 +3,7 @@ use render::light::ScreenLight;
 use crate::boot::state::{FinishedFrames, PowerOnState};
 use crate::cut::CutEnd;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum DriverUpload {
     Ended,
     Continuing,

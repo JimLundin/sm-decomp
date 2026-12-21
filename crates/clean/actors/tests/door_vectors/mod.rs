@@ -1,5 +1,7 @@
 use actors::bosses::ridley::fight::picture::FightPictureStage;
+use actors::bosses::ridley::outcome::RidleyOutcome;
 use actors::bosses::ridley::picture::{HisPicture, RoomAsDrawn};
+use actors::clock::Participation;
 use actors::door::figure::{Figure, FigureLook};
 use actors::door::phase::{Phase, Quarter};
 use actors::door::{
@@ -17,9 +19,9 @@ use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
 use types::{Hitbox, Pair, Px, Radius};
 
 use crate::{
-    After, DoorRow, PhaseName, PhaseRow, RecordedFlag, RoomActor, Rules, RulesRow, SideName,
-    Source, Stage, StationActor, StationActors, after, door_variant, hex, phase, point, position,
-    rules, wait,
+    Admission, After, DoorRow, PhaseName, PhaseRow, RoomActor, Rules, RulesRow, SideName, Source,
+    Stage, StationActor, StationActors, after, door_variant, hex, phase, point, position, rules,
+    wait,
 };
 
 fn show_index(
@@ -129,27 +131,6 @@ impl From<DoorContact> for PowerContactRow {
     }
 }
 
-pub(crate) fn opening_sound_flag<'de, D: Deserializer<'de>>(
-    fields: D,
-) -> Result<RecordedFlag, D::Error> {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum SoundRow {
-        Flag(RecordedFlag),
-        Cue(Cue),
-    }
-
-    #[derive(Deserialize)]
-    enum Cue {
-        OpeningSound,
-    }
-
-    SoundRow::deserialize(fields).map(|row| match row {
-        SoundRow::Flag(flag) => flag,
-        SoundRow::Cue(Cue::OpeningSound) => RecordedFlag::Set,
-    })
-}
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DoorProgramVector {
@@ -198,42 +179,42 @@ enum DoorEdit {
     EntryJump {
         variant: DoorVariant,
         target: Target,
-        admitted: bool,
+        admitted: Admission,
     },
     NearSuccessor {
         variant: DoorVariant,
         phase: PhaseName,
         target: Target,
-        admitted: bool,
+        admitted: Admission,
     },
     NearEntryLoop {
         variant: DoorVariant,
-        admitted: bool,
+        admitted: Admission,
     },
     StageDetour {
         variant: DoorVariant,
         first: DoorCondition,
         second: DoorCondition,
-        admitted: bool,
+        admitted: Admission,
     },
     RidleyDraw {
         variant: DoorVariant,
         phase: PhaseName,
-        with_ridley: bool,
-        admitted: bool,
+        ridley_draw: RidleyDraw,
+        admitted: Admission,
     },
     HoldRole {
         variant: DoorVariant,
         phase: PhaseName,
         step: Option<u8>,
         role: DoorHoldRole,
-        admitted: bool,
+        admitted: Admission,
     },
     OpeningSignals {
         variant: DoorVariant,
         phase: PhaseName,
         count: usize,
-        admitted: bool,
+        admitted: Admission,
     },
 }
 
@@ -297,11 +278,11 @@ impl DoorEdit {
             Self::RidleyDraw {
                 variant,
                 phase: name,
-                with_ridley,
+                ridley_draw,
                 admitted,
             } => {
                 let show = row_index(&rows, phase(name, None), |other| other == variant).unwrap();
-                edit_ridley_draw(&mut rows.0[show.0], with_ridley.into());
+                edit_ridley_draw(&mut rows.0[show.0], ridley_draw);
                 admitted
             }
             Self::HoldRole {
@@ -328,7 +309,7 @@ impl DoorEdit {
         };
         assert_eq!(
             DoorProgram::new(entries, rows).is_some(),
-            admitted,
+            admitted == Admission::Admitted,
             "{self:?}"
         );
     }
@@ -396,15 +377,11 @@ fn target_of_jump(row: &Step<DoorFamily>) -> StepIndex {
     *to
 }
 
-fn edit_ridley_draw(row: &mut Step<DoorFamily>, with_ridley: RecordedFlag) {
+fn edit_ridley_draw(row: &mut Step<DoorFamily>, ridley_draw: RidleyDraw) {
     let Step::Show { shows, .. } = row else {
         panic!("the edit names a show")
     };
-    shows.presentation.ridley_draw = if with_ridley.is_set() {
-        RidleyDraw::WithRidley
-    } else {
-        RidleyDraw::Separate
-    };
+    shows.presentation.ridley_draw = ridley_draw;
 }
 
 fn check_content_edits(edits: &[DoorEdit]) {
@@ -482,10 +459,10 @@ impl BorrowedArt {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Opportunity {
-    advance: Option<bool>,
+    advance: Option<Participation>,
     her: Option<[String; 2]>,
     stage: Option<Stage>,
-    beaten: Option<bool>,
+    ridley_outcome: Option<RidleyOutcome>,
     random: Option<String>,
     shaking: Option<u16>,
     after: After,
@@ -615,7 +592,7 @@ impl Opportunity {
         default_her: &[String; 2],
         rules: (&Rules, &DoorProgram),
     ) -> Run {
-        if !self.advance.unwrap_or(true) {
+        if self.advance == Some(Participation::Skipped) {
             return Run {
                 door: *actors.doors().next().unwrap(),
                 sounds: Vec::new(),
@@ -637,7 +614,7 @@ impl Opportunity {
             presence: HerPresence::InTheRoom,
             progress: StationProgress {
                 stage: self.stage.unwrap_or(Stage::Calm),
-                ridley: self.beaten.unwrap_or(false).into(),
+                ridley: self.ridley_outcome.unwrap_or(RidleyOutcome::Undefeated),
             },
             random: self.random.as_deref().map(hex).unwrap_or_default(),
             shake_frames_left: self.shaking.unwrap_or(0),
@@ -795,7 +772,7 @@ fn placement_can_enter_its_first_show_directly() {
         stage: Stage::Calm,
         random: 0,
         shake_frames_left: 0,
-        ridley: false.into(),
+        ridley: RidleyOutcome::Undefeated,
     };
     let rules = Rules::default();
     for (variant, expected) in first_shows {

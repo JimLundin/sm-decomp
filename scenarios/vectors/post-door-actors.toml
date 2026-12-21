@@ -6,9 +6,9 @@ entries = ["ActorsAfterDoorReport"]
 source = "recorded"
 row = "Ceres return passage"
 first = 1615
-shade_changes = [false, false, true, false, false, false, true, false, false, false, true, false, false, false, true, false, false, false, true, false]
+shade_changes = ["Held", "Held", "Changed", "Held", "Held", "Held", "Changed", "Held", "Held", "Held", "Changed", "Held", "Held", "Held", "Changed", "Held", "Held", "Held", "Changed", "Held"]
 actor_increments = [0, 0, 4, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0, 4, 0]
-finished = [false, false, false, true, false, false, false, true, false, false, false, true, false, false, false, true, false, false, false, true]
+finished = ["Overrun", "Overrun", "Overrun", "Finished", "Overrun", "Overrun", "Overrun", "Finished", "Overrun", "Overrun", "Overrun", "Finished", "Overrun", "Overrun", "Overrun", "Finished", "Overrun", "Overrun", "Overrun", "Finished"]
 
 [[post_door]]
 id = "R-ordinary-darkening"
@@ -16,9 +16,9 @@ entries = ["ActorsAfterDoorReport"]
 source = "recorded"
 row = "Ceres ordinary passage"
 first = 185
-shade_changes = [false, true, false, false, true]
+shade_changes = ["Held", "Changed", "Held", "Held", "Changed"]
 actor_increments = [0, 2, 0, 0, 2]
-finished = [false, true, false, false, true]
+finished = ["Overrun", "Finished", "Overrun", "Overrun", "Finished"]
 
 [[post_door]]
 id = "R-darkening-ends"
@@ -26,9 +26,9 @@ entries = ["ActorsAfterDoorReport"]
 source = "recorded"
 row = "Ceres ordinary passage"
 first = 223
-shade_changes = [true, true]
+shade_changes = ["Changed", "Changed"]
 actor_increments = [2, 0]
-finished = [true, true]
+finished = ["Finished", "Finished"]
 
 [[post_door]]
 id = "C-report-admits"
@@ -36,7 +36,7 @@ entries = ["ActorsAfterDoorReport"]
 source = "constructed"
 phase = "Darkening"
 report = "Admits"
-after_door = true
+after_door = "Opportunity"
 
 [[post_door]]
 id = "C-report-holds"
@@ -44,7 +44,7 @@ entries = ["ActorsAfterDoorReport"]
 source = "constructed"
 phase = "Darkening"
 report = "Holds"
-after_door = false
+after_door = "Held"
 
 [[post_door]]
 id = "C-brightening-report"
@@ -52,4 +52,4 @@ entries = ["ActorsAfterDoorReport"]
 source = "constructed"
 phase = "Brightening"
 report = "Admits"
-after_door = false
+after_door = "Held"

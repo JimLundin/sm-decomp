@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 pub use tilemap::{Family, Script};
+use types::room_cell::Inside;
 pub use types::{Flip, Look, MetAs, Pair, Picture};
 
 use crate::level::{BlockKind, BombableBts, PlmChoice};
@@ -12,13 +13,13 @@ const AREA_TABLE: u8 = 0x80;
 )]
 pub struct ReactionId(pub u16);
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Reaction {
-    pub name: &'static str,
+    pub name: String,
     pub rows: tilemap::block_program::Reaction,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Mark {
     Reaction(ReactionId),
     Scroll,
@@ -27,7 +28,7 @@ pub enum Mark {
     Other(OtherMetAs),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum OtherMetAs {
     NoFamily,
     Crumble,
@@ -40,19 +41,42 @@ pub enum Refused {
     Cell { kind: u8, bts: Option<u8> },
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Reactions {
     all: Vec<Reaction>,
     tables: Tables,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Tables {
+    #[serde(with = "table_rows")]
     pub special: Vec<[Option<Mark>; 256]>,
-    pub special_bombed: Vec<[bool; 256]>,
+    #[serde(with = "table_rows")]
+    pub special_bombed: Vec<[OtherMetAs; 256]>,
+    #[serde(with = "table_rows")]
     pub shootable: Vec<[Option<Mark>; 256]>,
-    pub inside: Vec<[bool; 256]>,
+    #[serde(with = "table_rows")]
+    pub inside: Vec<[Inside; 256]>,
     pub bombable: Vec<Mark>,
+}
+
+mod table_rows {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+    use serde_big_array::Array;
+
+    pub fn serialize<T: Copy + Serialize, S: Serializer>(
+        rows: &[[T; 256]],
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(rows.iter().copied().map(Array))
+    }
+
+    pub fn deserialize<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Vec<[T; 256]>, D::Error> {
+        Vec::<Array<T, 256>>::deserialize(deserializer)
+            .map(|rows| rows.into_iter().map(|row| row.0).collect())
+    }
 }
 
 const fn row(area: Area) -> usize {
@@ -88,6 +112,22 @@ impl Reactions {
     #[must_use]
     pub const fn new(all: Vec<Reaction>, tables: Tables) -> Self {
         Self { all, tables }
+    }
+
+    pub(crate) fn links_resolve(&self) -> bool {
+        let marked_reactions = self
+            .tables
+            .special
+            .iter()
+            .chain(&self.tables.shootable)
+            .flat_map(|row| row.iter().copied().flatten())
+            .chain(self.tables.bombable.iter().copied());
+        let mut names = std::collections::BTreeSet::new();
+        self.all.iter().all(|reaction| names.insert(&reaction.name))
+            && marked_reactions.into_iter().all(|mark| match mark {
+                Mark::Reaction(id) => self.get(id).is_some(),
+                Mark::Scroll | Mark::Nothing(_) | Mark::Inert | Mark::Other(_) => true,
+            })
     }
 
     #[must_use]
@@ -157,22 +197,25 @@ impl Reactions {
     }
 
     fn special_mark(&self, kind: BlockKind, area: Area, bts: u8) -> Mark {
-        let special = by_area(&self.tables.special, area, bts).flatten();
-        let blast_holds_place = matches!(kind, BlockKind::Special(_))
-            && by_area(&self.tables.special_bombed, area, bts).unwrap_or(false);
-        let fallback = if blast_holds_place {
-            OtherMetAs::Crumble
-        } else {
-            OtherMetAs::NoFamily
-        };
-        special.unwrap_or(Mark::Other(fallback))
+        if let Some(mark) = by_area(&self.tables.special, area, bts).flatten() {
+            return mark;
+        }
+        if matches!(kind, BlockKind::Special(_))
+            && let Some(mark) = by_area(&self.tables.special_bombed, area, bts)
+        {
+            return Mark::Other(mark);
+        }
+        Mark::Other(OtherMetAs::NoFamily)
     }
 
-    #[must_use]
-    pub fn holds_place_inside(&self, kind: BlockKind, area: Area) -> bool {
-        matches!(kind, BlockKind::SpecialAir(raw)
-            if raw.0 & AREA_TABLE != 0
-                && by_area(&self.tables.inside, area, raw.0).unwrap_or(false))
+    fn inside(&self, kind: BlockKind, area: Area) -> Inside {
+        if let BlockKind::SpecialAir(raw) = kind
+            && raw.0 & AREA_TABLE != 0
+            && let Some(inside) = by_area(&self.tables.inside, area, raw.0)
+        {
+            return inside;
+        }
+        Inside::HoldsNoPlace
     }
 
     pub fn room_cell(
@@ -181,7 +224,7 @@ impl Reactions {
         area: Area,
         slope: Option<types::room_cell::SlopeMark>,
     ) -> Result<types::room_cell::RoomCell, Refused> {
-        use types::room_cell::{Inside, MarkMeaning, ReactingMark, ReactionName};
+        use types::room_cell::{MarkMeaning, ReactingMark, ReactionName};
         let bts = block.kind.cartridge_bts();
         let refused = Refused::Cell {
             kind: block.kind.nybble(),
@@ -193,7 +236,7 @@ impl Reactions {
                 number: bts.ok_or(refused)?,
                 means: match mark {
                     Mark::Reaction(id) => MarkMeaning::Reaction(ReactionName(
-                        self.get(id).ok_or(refused)?.name.to_owned(),
+                        self.get(id).ok_or(refused)?.name.clone(),
                     )),
                     Mark::Scroll => MarkMeaning::Scroll,
                     Mark::Nothing(met_as) => MarkMeaning::Nothing(met_as),
@@ -205,11 +248,7 @@ impl Reactions {
                         MarkMeaning::Other(types::room_cell::OtherMetAs::Crumble)
                     }
                 },
-                inside: if self.holds_place_inside(block.kind, area) {
-                    Inside::HoldsPlace
-                } else {
-                    Inside::HoldsNoPlace
-                },
+                inside: self.inside(block.kind, area),
             }),
         };
         let supplied = reacting

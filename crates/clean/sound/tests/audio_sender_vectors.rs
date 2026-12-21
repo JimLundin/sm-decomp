@@ -95,18 +95,33 @@ struct BadSave {
 }
 
 #[derive(Deserialize)]
+enum Hold {
+    Hold,
+}
+
+#[derive(Deserialize)]
+enum Release {
+    Release,
+}
+
+#[derive(Deserialize)]
+enum Restore {
+    Restore,
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Step {
     cue: Option<CueId>,
     occasion: Option<EffectOccasion>,
     permission: Option<OfferPermission>,
-    hold: Option<bool>,
-    release: Option<bool>,
-    demo: Option<bool>,
-    explosion: Option<bool>,
+    hold: Option<Hold>,
+    release: Option<Release>,
+    demo: Option<DemoPlayback>,
+    explosion: Option<ExplosionSuppression>,
     service: Option<SoundGroup>,
     reply: Option<CueId>,
-    restore: Option<bool>,
+    restore: Option<Restore>,
     boost_at_lap_end: Option<BoostInput>,
     restart_figure: Option<RestartInput>,
     offers: Option<Vec<ComposedOffer>>,
@@ -324,14 +339,14 @@ const fn offer_work(offer: EffectOffer, permission: Option<OfferPermission>) -> 
 }
 
 fn work_step(step: &Step, work: &mut Vec<SenderWork>) {
-    if step.hold == Some(true) {
+    if matches!(step.hold, Some(Hold::Hold)) {
         work.push(EffectWork::Hold.into());
     }
     if let Some(demo) = step.demo {
-        work.push(EffectWork::Demo(DemoPlayback::from(demo)).into());
+        work.push(EffectWork::Demo(demo).into());
     }
     if let Some(explosion) = step.explosion {
-        work.push(EffectWork::Explosion(ExplosionSuppression::from(explosion)).into());
+        work.push(EffectWork::Explosion(explosion).into());
     }
     if let Some(cue) = step.cue {
         let offer = EffectOffer::new(cue, step.occasion.unwrap_or(EffectOccasion::Usual));
@@ -348,7 +363,7 @@ fn work_step(step: &Step, work: &mut Vec<SenderWork>) {
             .map(EffectWork::Offer)
             .map(SenderWork::from),
     );
-    if step.release == Some(true) {
+    if matches!(step.release, Some(Release::Release)) {
         work.push(EffectWork::Release.into());
     }
     if let Some(group) = step.service {
@@ -376,7 +391,7 @@ fn play_sender(
     let mut reports = Vec::new();
     let mut delivered = Vec::new();
     for step in &row.steps {
-        if step.restore == Some(true) {
+        if matches!(step.restore, Some(Restore::Restore)) {
             reports.extend(sender.apply(&pending).expect("work before restore"));
             pending.clear();
             sender = restored(bank, &sender);
@@ -576,7 +591,7 @@ struct ServiceStep {
     opportunity: Opportunity,
     #[serde(default)]
     replies: CuesByGroup,
-    restore: Option<bool>,
+    restore: Option<Restore>,
     after: SenderSeed,
     writes: [String; 3],
 }
@@ -621,7 +636,7 @@ fn check_services(row: &Vector, bank: &EffectBank) {
     }
     let mut sender = admitted.unwrap();
     for (cut, step) in row.service.iter().enumerate() {
-        if step.restore == Some(true) {
+        if matches!(step.restore, Some(Restore::Restore)) {
             sender = restored(bank, &sender);
         }
         let service = match step.opportunity {

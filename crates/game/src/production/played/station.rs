@@ -1,6 +1,7 @@
 use super::passage::{Passing, Timing};
 use super::{Content, Fault, Rules, ceres_doors, ridley, shaft, warning};
 use actors::bosses::ridley::outcome::CeresDefeat;
+use actors::bosses::ridley::phase::RidleyPassage;
 use actors::bosses::ridley::{RidleyPlacing, RidleyRun};
 use actors::clock::Participation;
 use actors::door::CeresDoor;
@@ -8,7 +9,7 @@ use actors::population::TurnInputs;
 use actors::population::contact::Her;
 use actors::population::roster::{
     ActorsFrame, FlybyRequests, FrameStart, HerPresence, ShownColours, StationActors,
-    StationProgress,
+    StationProgress, WarningGlowUpdate,
 };
 use actors::population::stage::Stage;
 use actors::shaft::lights::Lights;
@@ -42,9 +43,7 @@ pub enum FaultOwner {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ActorRefusal {
     Cursor,
-    Raster,
     EffectContent,
-    MainScreen,
     Attacks,
     Retreat,
     GetawayPush,
@@ -61,10 +60,8 @@ pub struct ActorFault {
 
 impl ActorFault {
     pub const SHAFT_CURSOR: Self = Self::new(FaultOwner::Shaft, ActorRefusal::Cursor);
-    pub const SHAFT_RASTER: Self = Self::new(FaultOwner::Shaft, ActorRefusal::Raster);
     pub const SHAFT_EFFECT_CONTENT: Self =
         Self::new(FaultOwner::Shaft, ActorRefusal::EffectContent);
-    pub const RIDLEY_MAIN_SCREEN: Self = Self::new(FaultOwner::Ridley, ActorRefusal::MainScreen);
     pub const RIDLEY_ATTACKS: Self = Self::new(FaultOwner::Ridley, ActorRefusal::Attacks);
     pub const RIDLEY_GIVES_UP: Self = Self::new(FaultOwner::Ridley, ActorRefusal::Retreat);
     pub const RIDLEY_GETAWAY_PUSH: Self = Self::new(FaultOwner::Ridley, ActorRefusal::GetawayPush);
@@ -148,19 +145,22 @@ struct Running {
 }
 
 impl Running {
-    const fn her_presence(self) -> HerPresence {
+    const fn passage(self) -> (HerPresence, RidleyPassage) {
         match self.presence {
-            PlayerPresence::Ordinary(_) => HerPresence::InTheRoom,
-            PlayerPresence::Passage => HerPresence::InPassage,
+            PlayerPresence::Ordinary(_) => (HerPresence::InTheRoom, RidleyPassage::Clear),
+            PlayerPresence::Passage => (HerPresence::InPassage, RidleyPassage::UnderWay),
         }
     }
 
-    fn ridley_passage(self) -> actors::bosses::ridley::phase::RidleyPassage {
-        matches!(self.presence, PlayerPresence::Passage).into()
-    }
-
-    fn warning_mode(self, timing: Timing) -> actors::warning::WarningTurnMode {
-        (matches!(self.presence, PlayerPresence::Ordinary(_)) && timing.work_begun.began()).into()
+    const fn warning_mode(self, timing: Timing) -> actors::warning::WarningTurnMode {
+        use actors::warning::WarningTurnMode;
+        if let (PlayerPresence::Ordinary(_), super::passage::WorkStart::Began) =
+            (self.presence, timing.work_begun)
+        {
+            WarningTurnMode::Playing
+        } else {
+            WarningTurnMode::Held
+        }
     }
 }
 
@@ -393,7 +393,7 @@ impl super::State {
 
     fn ridley_turn(
         &self,
-        (running, clock): (Running, super::frame::State),
+        (passage, contact, clock): (RidleyPassage, Option<&Her>, super::frame::State),
         random: shared_random::RandomSequence,
         (content, rules): (&Content, &Rules),
     ) -> Result<Option<RidleyRun>, Fault> {
@@ -404,14 +404,14 @@ impl super::State {
                 ridley::run(
                     ridley,
                     actors::bosses::ridley::RidleyFrame {
-                        passage: running.ridley_passage(),
+                        passage,
                         finished: actors::population::inputs::GameFrames(clock.finished_frames),
                         picture:
                             actors::bosses::ridley::fight::picture::FightPictureInputs::LEFT_UNHURT,
                     },
                     (
                         random,
-                        running.contact.as_ref(),
+                        contact,
                         actors::bosses::ridley::flight::Fight {
                             her_energy: self.health.energy.whole.get(),
                             hits_taken: 0,
@@ -435,17 +435,22 @@ impl super::State {
         (random, palette): (&mut shared_random::RandomSequence, &mut Palettes),
     ) -> Result<PopulationReceipt<Enemies, Deferred>, Fault> {
         let station = &self.station;
+        let (presence, ridley_passage) = running.passage();
         let start = FrameStart {
             her: Pair {
                 x: position.x.pixel(),
                 y: position.y.pixel(),
             },
-            presence: running.her_presence(),
+            presence,
             progress: progress_at(station.stage, progress),
             shake_frames_left: self.quake.remaining().0,
             random: random.number.0,
         };
-        let ridley = self.ridley_turn((running, clock), *random, (content, rules))?;
+        let ridley = self.ridley_turn(
+            (ridley_passage, running.contact.as_ref(), clock),
+            *random,
+            (content, rules),
+        )?;
         let warning = station
             .actors
             .warning_for_turn()
@@ -474,7 +479,11 @@ impl super::State {
                 .map(|output| actors::population::WarningTurn {
                     state: output.state,
                     defeat: output.activation.map(|activation| activation.defeat),
-                    glow: (!output.glow.is_empty()).into(),
+                    glow: if output.glow.is_empty() {
+                        WarningGlowUpdate::Keep
+                    } else {
+                        WarningGlowUpdate::Publish
+                    },
                     sound: output.stroke,
                 }),
             lights: self.shaft_lights(clock)?,
@@ -592,7 +601,7 @@ impl super::State {
         {
             return Err(Fault::Actor(ActorFault::RIDLEY_GETAWAY_PUSH));
         }
-        let mut random = clock.drawn(passing.timing, passing.admitted.random);
+        let mut random = clock.drawn(passing.timing);
         let mut palette = self.palette.clone();
         let population = self.enemies(
             (

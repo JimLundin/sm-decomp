@@ -277,13 +277,15 @@ fn the_morph_ball_room_decodes_as_the_bank_log_says() {
     kinds.sort_unstable();
     kinds.dedup();
     assert_eq!(kinds, [0x0, 0x1, 0x8, 0x9, 0xc, 0xd, 0xf]);
-    let leads: Vec<bool> = room
-        .doors
-        .doors
-        .iter()
-        .map(|door| matches!(door, Door::ToRoom(_)))
-        .collect();
-    assert_eq!(leads, [true, true, true, false]);
+    assert!(matches!(
+        room.doors.doors.as_slice(),
+        [
+            Door::ToRoom(_),
+            Door::ToRoom(_),
+            Door::ToRoom(_),
+            Door::Nowhere | Door::HeaderInRam(_),
+        ],
+    ));
     let (red, blue, green) = (ScrollArea::Red, ScrollArea::Blue, ScrollArea::Green);
     let mut areas = vec![red; 16];
     areas[5] = green;

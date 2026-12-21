@@ -22,14 +22,12 @@ const fn turns(count: u8) -> TurnCount {
     TurnCount::new(count).expect("at most two turns")
 }
 fn frame_cadence(step: &FrameStep) -> FrameCadence {
-    let effects = if step.service == SenderService::Run {
-        EffectCadence::AroundService {
-            before: turns(step.before),
-            after: turns(step.after),
-        }
-    } else {
-        assert_eq!(step.before, 0, "no turn falls before a missing service");
-        EffectCadence::WithoutService(turns(step.after))
+    let effects = match step.cadence {
+        Cadence::AroundService { before, after } => EffectCadence::AroundService {
+            before: turns(before),
+            after: turns(after),
+        },
+        Cadence::WithoutService { turns: count } => EffectCadence::WithoutService(turns(count)),
     };
     FrameCadence {
         effects,

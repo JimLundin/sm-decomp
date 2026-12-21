@@ -87,7 +87,7 @@ impl OpeningWorkReport {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum IntroCompletion {
     Pending,
     Completed,

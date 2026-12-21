@@ -12,21 +12,24 @@ fn rom() -> Option<Rom> {
 
 #[test]
 fn an_entry_is_four_little_endian_words_in_reading_order_each_a_cell() {
+    use AxisFlip::{Normal, Reversed};
+    use BackgroundPriority::{Behind, Front};
+
     let looks = looks(&[1, 0x20, 2, 0x44, 3, 0x88, 4, 0xdc, 9]);
-    let cell = |tile, palette, priority: bool, flip_x: bool, flip_y: bool| Cell {
+    let cell = |tile, palette, priority, flip_x, flip_y| Cell {
         tile: TileRef(tile),
         palette: PaletteRow(palette),
-        priority: priority.into(),
-        flip_x: flip_x.into(),
-        flip_y: flip_y.into(),
+        priority,
+        flip_x,
+        flip_y,
     };
     assert_eq!(
         looks,
         [BlockLook::from_cells([
-            cell(1, 0, true, false, false),
-            cell(2, 1, false, true, false),
-            cell(3, 2, false, false, true),
-            cell(4, 7, false, true, true),
+            cell(1, 0, Front, Normal, Normal),
+            cell(2, 1, Behind, Reversed, Normal),
+            cell(3, 2, Behind, Normal, Reversed),
+            cell(4, 7, Behind, Reversed, Reversed),
         ])]
     );
 }
@@ -68,11 +71,12 @@ fn every_registered_tileset_imports_from_the_rom() {
         assert_eq!(tileset.id, id);
         assert!(!tileset.sheet.0.is_empty(), "{id:?}");
         assert!(tileset.palettes.rows().next().is_some(), "{id:?}");
-        assert_eq!(
-            tileset.block_source,
-            BlockSource::from(id == BRINSTAR),
-            "{id:?}"
-        );
+        let expected = if id == BRINSTAR {
+            BlockSource::SharedThenOwn
+        } else {
+            BlockSource::Own
+        };
+        assert_eq!(tileset.block_source, expected, "{id:?}");
     }
     for number in 0..0x400 {
         assert!(tilesets.block(BRINSTAR, number).is_some());

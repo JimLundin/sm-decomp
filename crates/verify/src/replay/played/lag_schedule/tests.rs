@@ -1,8 +1,8 @@
 use super::{Cut, NmiKind, Outcome, Schedule, Wait};
-use oracle_record::Nmi;
+use oracle_record::{Nmi, PadPoll};
 
 const EXAMPLE: &str = r#"
-format = 1
+format = 2
 row = "any-power-on"
 through = 15196
 extra_completions = [308]
@@ -29,7 +29,7 @@ fn a_declared_wait_supplies_completion_without_changing_the_nmi_observations() {
     let nmi = Nmi {
         kind: NmiKind::Requested,
         interrupted_pc: 1,
-        polled: true,
+        pad_poll: PadPoll::Read,
     };
     let cut = Cut::NmiReturn(nmi);
     assert_eq!(schedule.wait(107), Some(Wait::Overrun));
@@ -64,4 +64,28 @@ fn a_schedule_refuses_unordered_waits() {
         Schedule::parse(&text),
         Err(Outcome::DataFailure { .. })
     ));
+}
+
+#[test]
+fn the_schedule_round_trips_named_room_load_requests_and_page_publication() {
+    let (prefix, _) = EXAMPLE.split_once("[lag.model_work]").unwrap();
+    let room = r#"owner = "ceres-room"
+vram_transfers_serviced = 0
+contents_steps = 0
+doors_stepped = 0
+vents_live = 0"#;
+    let flight = "owner = \"flight-to-zebes\"\nsprites_drawn = 0";
+    for (work, observation) in [
+        (room, "room_load_request = \"requested\""),
+        (room, "room_load_request = \"no-request\""),
+        (flight, "page_publication = \"published\""),
+        (flight, "page_publication = \"not-published\""),
+    ] {
+        let text = format!("{prefix}[lag.model_work]\n{work}\n{observation}\n");
+        let schedule = Schedule::parse(&text).unwrap();
+        let encoded = schedule.to_toml().unwrap();
+        assert!(encoded.contains(observation));
+        assert!(Schedule::parse(&encoded).is_ok());
+        assert!(Schedule::parse(&text.replace("format = 2", "format = 1")).is_err());
+    }
 }

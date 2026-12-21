@@ -1,8 +1,11 @@
 #![cfg(test)]
 
+mod light_vectors;
+
 use core::num::Wrapping;
 
 use enum_map::{EnumMap, enum_map};
+use light_vectors::{RulesRow, ScreenRow};
 use render::Colour;
 use render::budget::{self, Draw, Pieces, Placement, Placing};
 use render::light::{FadeCount, Level, ScreenLight};
@@ -18,8 +21,8 @@ use scenes::flight::state::{
     StarRush, TypedLetter, VortexLook, VortexProgram, VortexSprite,
 };
 use scenes::flight::{
-    Appearance, DrawnSprite, Flight, FlightReport, FlightView, PlaneOverflow, RandomDraws, Rules,
-    State, hands_on,
+    Appearance, Completion, DrawnSprite, Flight, FlightReport, FlightView, PlaneOverflow,
+    RandomDraws, Rules, State, hands_on,
 };
 use serde::{Deserialize, Deserializer};
 use sound::{MusicHeard, MusicReply, MusicRequest, MusicSet, MusicTrackSelection, MusicWaiting};
@@ -42,7 +45,7 @@ struct Vector {
     _source: Source,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    begins: Option<bool>,
+    entry: Option<FlightEntry>,
     rules: Option<RulesRow>,
     before: Option<StateRow>,
     inputs: Option<InputsRow>,
@@ -50,32 +53,10 @@ struct Vector {
     output: Option<OutputRow>,
 }
 
-#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
-enum ScreenRow {
-    Blanked,
-    Shown,
-}
-
-impl ScreenRow {
-    const fn at(self, level: Level) -> ScreenLight {
-        match self {
-            Self::Blanked => ScreenLight::Blank(level),
-            Self::Shown => ScreenLight::Lit(level),
-        }
-    }
-
-    const fn of(light: ScreenLight) -> Self {
-        match light {
-            ScreenLight::Blank(_) => Self::Blanked,
-            ScreenLight::Lit(_) => Self::Shown,
-        }
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RulesRow {
-    rhythm: FadeCount,
+#[derive(Deserialize, PartialEq, Eq)]
+enum FlightEntry {
+    FlightBegins,
+    Frame,
 }
 
 type PlaceRow = [(i16, String); 2];
@@ -98,14 +79,7 @@ struct StateRow {
 }
 
 #[derive(Deserialize)]
-struct DrifterRow(
-    i16,
-    String,
-    i16,
-    String,
-    i32,
-    #[serde(deserialize_with = "sprite_wrap")] SpriteWrap,
-);
+struct DrifterRow(i16, String, i16, String, i32, SpriteWrap);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -134,8 +108,7 @@ struct LabelRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct InputsRow {
-    #[serde(default, deserialize_with = "waiting")]
-    track_waits: Option<MusicWaiting>,
+    music: Option<MusicWaiting>,
     music_reply: Option<MusicReplyRow>,
     scene: Option<SceneRow>,
     #[serde(default, deserialize_with = "table_size")]
@@ -206,12 +179,7 @@ struct TurnRow {
 }
 
 #[derive(Deserialize)]
-struct PlacementRow(
-    i16,
-    i16,
-    i32,
-    #[serde(deserialize_with = "sprite_wrap")] SpriteWrap,
-);
+struct PlacementRow(i16, i16, i32, SpriteWrap);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -243,7 +211,7 @@ struct OutputRow {
     transform: Option<[i16; 4]>,
     scroll: Option<[i16; 2]>,
     typed: Option<Vec<TypedRow>>,
-    done: Option<bool>,
+    completion: Option<Completion>,
     hands_on: Option<HandsOnRow>,
     music: Option<Vec<MusicRequest>>,
     music_sample: Option<MusicSampleRow>,
@@ -260,7 +228,6 @@ struct OutputRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MusicReplyRow {
-    #[serde(deserialize_with = "music_waiting")]
     waiting: MusicWaiting,
     set: Option<MusicSet>,
     track: HeardRow,
@@ -404,14 +371,6 @@ fn whole(row: [i16; 2]) -> Pair<i16> {
         x: row[0],
         y: row[1],
     }
-}
-
-fn sprite_wrap<'de, D: Deserializer<'de>>(deserializer: D) -> Result<SpriteWrap, D::Error> {
-    Ok(if bool::deserialize(deserializer)? {
-        SpriteWrap::Wraps
-    } else {
-        SpriteWrap::RunsOn
-    })
 }
 
 fn drifting(DrifterRow(x, xf, y, yf, drift, wrap): &DrifterRow) -> DriftingSprite {
@@ -694,14 +653,6 @@ fn vectors() -> Vec<Vector> {
     vector_file::load_vectors("screens-flight").expect("the vector file reads")
 }
 
-fn waiting<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<MusicWaiting>, D::Error> {
-    music_waiting(deserializer).map(Some)
-}
-
-fn music_waiting<'de, D: Deserializer<'de>>(deserializer: D) -> Result<MusicWaiting, D::Error> {
-    bool::deserialize(deserializer).map(MusicWaiting::from)
-}
-
 const fn queue_status(waiting: MusicWaiting) -> MusicReply {
     MusicReply {
         waiting,
@@ -712,7 +663,7 @@ const fn queue_status(waiting: MusicWaiting) -> MusicReply {
 
 fn run(vector: &Vector) -> Vec<String> {
     let expected = state(&vector.after);
-    if vector.begins == Some(true) {
+    if vector.entry == Some(FlightEntry::FlightBegins) {
         assert!(
             vector.before.is_none() && vector.inputs.is_none() && vector.output.is_none(),
             "a vector of the State the flight begins with runs no frame"
@@ -774,7 +725,7 @@ fn supplied_music(inputs: Option<&InputsRow>) -> MusicReply {
     }
     queue_status(
         inputs
-            .and_then(|inputs| inputs.track_waits)
+            .and_then(|inputs| inputs.music)
             .unwrap_or(MusicWaiting::Ready),
     )
 }
@@ -841,13 +792,12 @@ fn hand_on_difference(output: &OutputRow, actual: &State) -> Option<String> {
 
 fn event_differences(output: &OutputRow, report: &FlightReport) -> Vec<String> {
     let mut differences = Vec::new();
-    if let Some(wanted) = output.done
-        && wanted != report.arrived()
+    if let Some(wanted) = output.completion
+        && wanted != report.completion
     {
         differences.push(format!(
-            "done: expected {:?}, got {}",
-            output.done,
-            report.arrived()
+            "completion: expected {wanted:?}, got {:?}",
+            report.completion
         ));
     }
     if let Some(typed) = output.typed.as_ref() {
@@ -1053,7 +1003,7 @@ fn check_picture(report: &FlightReport, view: FlightView, origin: Pair<i16>, bla
             report.view,
             report.origin,
             report.view.plane_overflow(),
-            ScreenRow::of(report.brightness)
+            ScreenRow::from(report.brightness)
         ),
         (view, origin, overflow, blanking),
     );

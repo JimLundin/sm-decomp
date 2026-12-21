@@ -32,13 +32,6 @@ impl Answers for Begins {
     fn pending_buttons(&self) -> Set<ControllerButton> {
         Set::default()
     }
-    fn sounds_waiting(&self) -> sound::SoundsWaiting {
-        NewGame.sounds_waiting()
-    }
-    fn hurt(&self) -> Option<player::appearance::PulseObservations> {
-        NewGame.hurt()
-    }
-
     fn file(&self) -> Option<FileStart> {
         self.0.map(|begins| file_start(begins, selected_run()))
     }
@@ -95,18 +88,6 @@ impl Answers for NewGame {
     fn pending_buttons(&self) -> Set<ControllerButton> {
         Set::default()
     }
-    fn sounds_waiting(&self) -> sound::SoundsWaiting {
-        sound::SoundsWaiting::new(0).unwrap()
-    }
-    fn hurt(&self) -> Option<player::appearance::PulseObservations> {
-        Some(player::appearance::PulseObservations {
-            suit: player::appearance::Reading::Read(types::suit::Suit::Power),
-            grapple: player::appearance::Reading::Read(
-                player::appearance::GrappleActivity::Dormant,
-            ),
-        })
-    }
-
     fn file(&self) -> Option<FileStart> {
         Some(file_start(FileBegins::Intro, selected_run()))
     }
@@ -471,7 +452,7 @@ fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
     let mut clock = Some(fixture_clock());
     let mut state = in_saved_arrival_options();
     let mut a = Set::default();
-    a[ControllerButton::A] = true;
+    a.insert(ControllerButton::A);
     step_with(
         &mut state,
         &mut clock,
@@ -571,7 +552,7 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
         enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
     });
     let mut up = Set::default();
-    up[ControllerButton::Up] = true;
+    up.insert(ControllerButton::Up);
     let sounds = step(
         &mut state,
         &mut clock,
@@ -663,7 +644,7 @@ fn two_frames_finished_in_the_options_play_in_turn_each_with_its_presses() {
         settings: Settings::default(),
     });
     let mut down = Set::default();
-    down[ControllerButton::Down] = true;
+    down.insert(ControllerButton::Down);
     let sounds = step_with(
         &mut state,
         &mut clock,
@@ -738,18 +719,6 @@ fn two_frames_finished_as_the_options_hand_on_are_refused_as_two() {
     assert_eq!(state, before, "a refused frame changes nothing");
 }
 
-impl super::Platform for NewGame {
-    fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_> {
-        Answers::intro_timing(self)
-    }
-    fn sounds_waiting(&self) -> sound::SoundsWaiting {
-        Answers::sounds_waiting(self)
-    }
-    fn hurt(&self) -> Option<player::appearance::PulseObservations> {
-        Answers::hurt(self)
-    }
-}
-
 #[test]
 fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
     use crate::exact::save_files::Format;
@@ -768,7 +737,7 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
     let mut state = in_saved_arrival_options();
     let content = content();
     let mut a = Set::default();
-    a[ControllerButton::A] = true;
+    a.insert(ControllerButton::A);
     for pressed in std::iter::once(a).chain(std::iter::repeat_n(Set::default(), 32)) {
         let report = state
             .step_with_cartridge_report(
@@ -779,7 +748,7 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
                     in_flight: pressed,
                     rules: &Rules::REFERENCE,
                     content: &content,
-                    platform: &NewGame,
+                    intro: flow::modes::IntroCutTiming::Ordinary,
                 },
             )
             .unwrap();
@@ -830,7 +799,7 @@ fn play_with_cartridge(
             in_flight: pressed,
             rules: &Rules::REFERENCE,
             content: &content(),
-            platform: &NewGame,
+            intro: flow::modes::IntroCutTiming::Ordinary,
         },
     )
 }
@@ -847,7 +816,7 @@ fn the_started_run_takes_a_setting_the_options_frame_switched() {
         settings: Settings::default(),
     });
     let mut a = Set::default();
-    a[ControllerButton::A] = true;
+    a.insert(ControllerButton::A);
     play_with_cartridge(&mut state, (&mut cartridge, &mut clock), &format, a).unwrap();
     let settings = cartridge.started().unwrap().profile.settings;
     assert_eq!(settings.language, Language::Japanese);
@@ -1056,10 +1025,10 @@ fn a_pending_checkpoint_requires_the_ceres_route_and_blank_level_zero() {
         saved.state = crate::exact::checkpoint::save_world(&world).unwrap();
         opening
             .restore_from(&saved)
-            .map(|restored| restored.front_end() == Some(&state.state))
+            .map(|restored| assert_eq!(restored.front_end(), Some(&state.state)))
     };
     let valid = pending_arrival(Destination::CeresArrival, ScreenLight::BLACK);
-    assert_eq!(restore(valid), Ok(true));
+    restore(valid).unwrap();
     for entry in refused_entries() {
         assert_eq!(
             restore(entry),

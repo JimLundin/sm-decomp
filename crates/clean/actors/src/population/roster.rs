@@ -147,12 +147,6 @@ pub enum WarningGlowUpdate {
     Publish,
 }
 
-impl From<bool> for WarningGlowUpdate {
-    fn from(publish: bool) -> Self {
-        if publish { Self::Publish } else { Self::Keep }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ActorTurn {
     pub at: Slot,

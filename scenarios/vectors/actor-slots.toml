@@ -39,7 +39,7 @@ visit = "ascending"
 before = ["old", "leaving"]
 [[vector.pass]]
 arrivals = ["lost"]
-turns = { leaving = { leaves = true } }
+turns = { leaving = { occupant = "Leaves" } }
 visits = ["old", "leaving"]
 after = ["old", ""]
 
@@ -51,7 +51,7 @@ take = "highest"
 visit = "descending"
 before = ["", "last", "parent"]
 [[vector.pass]]
-turns = { parent = { leaves = true, arrivals = ["child", "sibling", "lost"] } }
+turns = { parent = { occupant = "Leaves", arrivals = ["child", "sibling", "lost"] } }
 visits = ["parent", "last"]
 after = ["sibling", "last", "child"]
 [[vector.pass]]
@@ -81,8 +81,8 @@ take = "highest"
 visit = "descending"
 before = ["", "old"]
 [[vector.pass]]
-held = true
-turns = { old = { leaves = true } }
+work = "Held"
+turns = { old = { occupant = "Leaves" } }
 visits = []
 after = ["", "old"]
 
@@ -126,6 +126,6 @@ visit = "descending"
 before = ["old", ""]
 [[vector.pass]]
 arrivals = ["first", "second"]
-turns = { old = { leaves = true } }
+turns = { old = { occupant = "Leaves" } }
 visits = ["first", "old"]
 after = ["", "first"]

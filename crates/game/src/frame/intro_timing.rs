@@ -1,9 +1,7 @@
 use crate::production::played::front_end::intro::actors_content;
 use crate::production::played::front_end::{
     Actors, Answers, Content, DiscoveryRoom, Fault, IntroPicturePublication, PlayingIntro,
-    ScreenOutput, Session, Sound,
-    intro_actor::{ActorBeat, FightWork},
-    intro_discovery,
+    ScreenOutput, Session, Sound, intro_actor::FightWork, intro_discovery,
 };
 use crate::production::played::intro::{self, EncounterReplies};
 use flow::modes::IntroOpeningReport;
@@ -23,7 +21,7 @@ pub(in crate::production) struct TimedWork {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Picture {
-    colours: Option<render::Palette>,
+    colours: Option<(render::SpriteSet, render::RowColours)>,
     encounter: crate::intent::SpriteDraw,
     discovery: Option<crate::production::played::discovery::Publication>,
     weapons: crate::production::played::intro_missiles::WeaponDraws,
@@ -59,7 +57,7 @@ impl PlayingIntro {
                 pressed: Set::default(),
             }),
         };
-        let beat = ActorBeat::new(count, answers);
+        let parity = crate::production::played::frame::parity(count);
         let starting =
             matches!(work.timing.work, IntroWork::AtRest) && permissions.new_work.offered();
         if starting {
@@ -70,17 +68,16 @@ impl PlayingIntro {
         }
         let cut = IntroCut {
             permissions,
-            pressed: work.pressed.values().any(|&down| down).into(),
+            pressed: super::intro_press(&work.pressed),
             music: music.clone(),
-            frame_count: beat.parity,
+            frame_count: parity,
         };
         let mut recipient = Receiver {
             actors: &mut self.actors,
             assets: context.content,
-            beat,
+            parity,
             pressed: work.pressed,
             fault: None,
-            colours: &self.scene.colours,
         };
         let events = scenes::intro::take_cut(
             &mut work.timing,
@@ -98,9 +95,12 @@ impl PlayingIntro {
             scenes::intro::state::IntroRoom::Discovery,
         ));
         let report = IntroOpeningReport::from_events(&events, work.timing.publication());
-        output.draws = u16::from(events.contains(&IntroCutEvent::DrawAsked));
+        output.draws = 0;
         let mut published = None;
         for event in events {
+            if matches!(event, IntroCutEvent::DrawAsked) {
+                output.draws = output.draws.saturating_add(1);
+            }
             self.receive_event(event, &mut output.sounds, &mut published)?;
         }
         if discovery_installed && matches!(work.timing.work, IntroWork::AwaitingRoom { .. }) {
@@ -200,8 +200,11 @@ impl PlayingIntro {
         let Some(room) = room else {
             return;
         };
-        if let Some(colours) = room.encounter.colours {
-            self.scene.colours = colours;
+        if let Some((set, colours)) = room.encounter.colours {
+            self.scene.colours.replace_sprite_row(set, colours);
+        }
+        if let Some((set, colours)) = room.samus.and_then(|picture| picture.colours) {
+            self.scene.colours.lay_over_sprite_set(set, &colours.seen());
         }
         if let Some(discovery) = &mut self.actors.discovery {
             discovery.retain_publication(room.encounter.discovery);
@@ -219,10 +222,32 @@ impl PlayingIntro {
 struct Receiver<'a> {
     actors: &'a mut Actors,
     assets: &'a Content,
-    beat: ActorBeat,
+    parity: types::Parity,
     pressed: Set<ControllerButton>,
     fault: Option<intro::Fault>,
-    colours: &'a render::Palette,
+}
+
+pub(in crate::production) fn motion(
+    content: &super::front_end::ActorsContent,
+    items: types::Set<types::Item>,
+) -> Result<super::intro_rooms::Motion<'_>, intro::Fault> {
+    use player::appearance::{GrappleActivity, PulseObservations, Reading};
+    if items.contains(types::Item::SpeedBooster) || items.contains(types::Item::GrappleBeam) {
+        return Err(intro::Fault::UnsupportedEquipment);
+    }
+    Ok(super::intro_rooms::Motion {
+        movement: &content.room.movement,
+        appearance: &content.room.appearance,
+        movement_rules: &content.rules.movement,
+        appearance_rules: &content.rules.appearance,
+        items,
+        sounds_waiting: sound::SoundsWaiting::NONE,
+        charge: player::appearance::Charge::new(0).ok_or(intro::Fault::IntroControls)?,
+        hurt: PulseObservations {
+            suit: Reading::Unreadable,
+            grapple: Reading::Read(GrappleActivity::Dormant),
+        },
+    })
 }
 
 impl Receiver<'_> {
@@ -257,14 +282,19 @@ impl Receiver<'_> {
                 returning,
                 parity: encounter,
             },
-            (self.pressed, self.beat),
+            (self.pressed, self.parity),
             actors_content(self.assets)?,
         )?;
         let mut encounter_picture = Picture::default();
         if let Some(flash) = fight.flash {
-            let mut colours = self.colours.clone();
-            turn.report.publish_colours(&mut colours, Some(flash));
-            encounter_picture.colours = Some(colours);
+            let set = render::SpriteSet::new(flash.sprite.0).ok_or(intro::Fault::IntroRoomTurn)?;
+            encounter_picture.colours = Some((set, flash.row_colours()));
+        }
+        let mut samus = Picture::default();
+        if let Some(tint) = fight.suit {
+            let set = render::SpriteSet::new(data::assets::actors::SpriteRow::SUIT.get())
+                .ok_or(intro::Fault::IntroRoomTurn)?;
+            samus.colours = Some((set, tint));
         }
         let mut shots = Picture::default();
         if let (Some(battle), Some((encounter_before, weapons_before))) =
@@ -282,7 +312,7 @@ impl Receiver<'_> {
             sounds: fight.sounds,
             picture: scenes::intro::RoomContributions {
                 encounter: encounter_picture,
-                samus: Picture::default(),
+                samus,
                 shots,
             },
         })
@@ -302,9 +332,8 @@ impl Receiver<'_> {
             intro_discovery::Frame {
                 dissolve: turn.scene.dissolve,
                 finish,
-                parity: self.beat.parity,
+                parity: self.parity,
             },
-            self.beat,
             actors_content(self.assets)?,
         )?;
         let publication = self

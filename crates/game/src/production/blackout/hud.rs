@@ -32,7 +32,7 @@ impl LockedHud {
         model: &hud::HudState,
         (pictures, map, room): (HudPictures, HerMap, Room),
         rules: Rules,
-        frame: &crate::production::played::HudFrame,
+        (stock, map_collected): (StockAtStart, hud::AreaMap),
     ) -> (Self, HudContent) {
         (
             Self {
@@ -43,8 +43,8 @@ impl LockedHud {
                 pictures,
                 map,
                 room,
-                map_collected: frame.map_collected,
-                stock: frame.stock_at_start,
+                map_collected,
+                stock,
             },
         )
     }

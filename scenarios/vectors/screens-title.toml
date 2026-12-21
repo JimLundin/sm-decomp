@@ -10,7 +10,7 @@
 # absent).
 # `after` lists the fields the vector checks, and `music`, the tunes asked for in the frame
 # end, oldest first (none when absent). `stage` in `after` may be a way out: "opening-plays",
-# "demo-begins" or "file-select-begins". `unsupported = true` in `after` means the frame end
+# "demo-begins" or "file-select-begins". `support = "Unsupported"` in `after` means the frame end
 # belongs to the piece after a way out.
 # `rules` overrides the reference rules for the vector: `fast_step` (levels per frame,
 # reference 2), `demo_wait` (frames, reference 900) and `leave_pace` (frames per level,
@@ -293,7 +293,7 @@ source = "constructed"
 entries = ["TitleLeaves"]
 before = { stage = "file-select-begins", screen = ["blank", 0] }
 finished = 1
-after = { unsupported = true }
+after = { support = "Unsupported" }
 
 [[vector]]
 id = "A-fast-step-3-dims"

@@ -1,0 +1,286 @@
+use super::{
+    AdmissionFault, Bus, Context, FrameInput, Production, ProductionFault, RoomAdmission,
+    SavedProduction, SceneFrame, SceneOutputs,
+    played::{self, front_end},
+    systems,
+};
+use crate::content::{ImportFault, LoadFault, NewGameContent};
+use data::assets::samus::looks;
+use std::path::Path;
+use std::sync::Arc;
+use types::save_files::ControlBindings;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Journey {
+    opening: Arc<Context>,
+    cartridge: NewGameContent,
+    file: File,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum File {
+    Opening,
+    Flight,
+    Station,
+    Escape(Arc<Context>),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct SavedFile {
+    opening: super::Identity,
+    file: File,
+}
+
+impl Journey {
+    pub(super) fn save(&self) -> SavedFile {
+        SavedFile {
+            opening: self.opening.identity,
+            file: self.file.clone(),
+        }
+    }
+
+    fn context(&self) -> Result<Arc<Context>, AdmissionFault> {
+        Ok(match &self.file {
+            File::Opening => Arc::clone(&self.opening),
+            File::Flight => {
+                let (content, rules) = self.opening.for_flight(Arc::clone(&self.cartridge.flight));
+                let identity = super::Identity::new(&content, &rules)?;
+                Arc::new(Context {
+                    content,
+                    rules,
+                    identity,
+                })
+            }
+            File::Station => Arc::new(self.cartridge.rooms.context()),
+            File::Escape(escape) => Arc::clone(escape),
+        })
+    }
+
+    pub(super) fn switch_look(
+        &mut self,
+        pack: Option<&looks::Pack>,
+        context: &mut Arc<Context>,
+    ) -> Result<(), looks::Fault> {
+        self.cartridge.rooms.switch_look(pack)?;
+        if matches!(self.file, File::Station) {
+            *context = Arc::new(self.cartridge.rooms.context());
+        }
+        Ok(())
+    }
+}
+
+impl SavedProduction {
+    pub(super) const fn require_scoped(&self) -> Result<(), AdmissionFault> {
+        if self.file.is_some() {
+            return Err(AdmissionFault::WrongScope);
+        }
+        Ok(())
+    }
+}
+
+impl Production {
+    pub fn restore_from(&self, saved: &SavedProduction) -> Result<Self, AdmissionFault> {
+        let mut context = Arc::clone(&self.context);
+        let journey = match (&self.journey, &saved.file) {
+            (Some(live), Some(checkpoint)) => {
+                checkpoint
+                    .opening
+                    .check_content(live.opening.identity.content)?;
+                checkpoint
+                    .opening
+                    .check_rules(live.opening.identity.rules)?;
+                let run = Journey {
+                    file: checkpoint.file.clone(),
+                    ..live.clone()
+                };
+                if context.identity != saved.identity {
+                    context = run.context()?;
+                }
+                Some(run)
+            }
+            (None, None) => None,
+            _ => return Err(AdmissionFault::WrongScope),
+        };
+        Ok(Self {
+            state: Self::restore_admitted(saved, &context, self.selection)?,
+            selection: saved.selection,
+            context,
+            journey,
+        })
+    }
+
+    pub fn start(
+        assets: &data::assets::Content,
+        rules: front_end::Rules,
+    ) -> Result<Self, LoadFault> {
+        data::cache::verify_base(assets).map_err(LoadFault::Base)?;
+        Self::start_admitted(assets, rules)
+    }
+
+    pub fn load(file: &Path, look: Option<&Path>) -> Result<Self, LoadFault> {
+        let assets = data::cache::load(file).map_err(LoadFault::Base)?;
+        let mut run = Self::start_admitted(&assets, front_end::Rules::REFERENCE)?;
+        if let Some(path) = look {
+            let pack = data::cache::load_look(path).map_err(LoadFault::Pack)?;
+            run.switch_look(Some(&pack)).map_err(LoadFault::Look)?;
+        }
+        Ok(run)
+    }
+
+    fn start_admitted(
+        assets: &data::assets::Content,
+        rules: front_end::Rules,
+    ) -> Result<Self, LoadFault> {
+        let (opening, cartridge) = NewGameContent::load(assets).map_err(LoadFault::Content)?;
+        let mut run = Self::power_on(&super::save_files::fresh_battery(), opening, rules)
+            .map_err(|fault| LoadFault::Content(ImportFault::Admission(fault)))?;
+        run.journey = Some(Journey {
+            opening: Arc::clone(&run.context),
+            cartridge,
+            file: File::Opening,
+        });
+        Ok(run)
+    }
+
+    #[must_use]
+    pub fn station(&self) -> Option<&RoomAdmission> {
+        let journey = self.journey.as_ref()?;
+        Some(&journey.cartridge.rooms)
+    }
+
+    pub fn advance(&mut self, input: FrameInput<'_>) -> Result<Bus, ProductionFault> {
+        if let Some(SceneFrame::SavedArrival(cut)) = input.borrowed.scene {
+            if self.journey.is_some() {
+                return Err(ProductionFault::WrongScope);
+            }
+            return self.start_saved_arrival(input.borrowed, cut);
+        }
+        let (inputs, hud);
+        let mut borrowed = input.borrowed;
+        if let Some(SceneFrame::Station { pad, passing }) = borrowed.scene {
+            if !matches!(
+                self.journey.as_ref().map(|run| &run.file),
+                Some(File::Station)
+            ) {
+                return Err(ProductionFault::WrongScope);
+            }
+            let file = self
+                .state
+                .cartridge
+                .as_deref()
+                .and_then(front_end::Cartridge::started)
+                .ok_or(ProductionFault::WrongScope)?;
+            (inputs, hud) = self.station_turn(pad, &file.profile.controls)?;
+            borrowed.scene = Some(SceneFrame::Played(super::RoomCut {
+                frame: played::Frame {
+                    inputs: &inputs,
+                    hud: &hud,
+                    passing,
+                },
+                language: Some(file.profile.settings.language),
+                pictures: played::PictureSinks::ENCODE,
+            }));
+        } else if self.journey.is_some()
+            && matches!(self.state.mode, Some(crate::ModeState::Played(_)))
+        {
+            return Err(ProductionFault::WrongScope);
+        }
+        let mut candidate = self.clone();
+        let Context { content, rules, .. } = self.context.as_ref();
+        let mut bus = systems::FrameWork::systems(&mut candidate.state, content, rules)
+            .advance(self.selection, borrowed)?;
+        candidate.finish_scene(&mut bus)?;
+        *self = candidate;
+        Ok(bus)
+    }
+
+    fn finish_scene(&mut self, bus: &mut Bus) -> Result<(), ProductionFault> {
+        let Some(mut journey) = self.journey.take() else {
+            return Ok(());
+        };
+        let wrong = ProductionFault::WrongScope;
+        match bus.scene.as_ref() {
+            Some(SceneOutputs::FrontEnd(report)) => {
+                if let Some(hand_on) = &report.ceres_flight {
+                    self.state
+                        .cartridge
+                        .as_deref()
+                        .and_then(front_end::Cartridge::new_file)
+                        .ok_or(wrong)?;
+                    bus.outgoing = Some(self.clone());
+                    self.enter_flight(hand_on, Arc::clone(&journey.cartridge.flight))
+                        .map_err(|_| wrong)?;
+                    journey.file = File::Flight;
+                }
+            }
+            Some(SceneOutputs::CeresFlight(report))
+                if report.music.active == flow::modes::Mode::Arrival =>
+            {
+                bus.outgoing = Some(self.clone());
+                journey
+                    .cartridge
+                    .rooms
+                    .after_flight(self)
+                    .map_err(|_| wrong)?;
+                journey.file = File::Station;
+            }
+            Some(SceneOutputs::Played(report)) if report.blackout.is_some() => {
+                bus.outgoing = Some(self.clone());
+                self.enter_shaft(&journey.cartridge.departure)
+                    .map_err(|_| wrong)?;
+                journey.file = File::Escape(Arc::clone(&self.context));
+            }
+            _ => {}
+        }
+        self.journey = Some(journey);
+        Ok(())
+    }
+}
+
+impl Production {
+    pub(super) fn station_turn(
+        &self,
+        pad: player::controls::ControllerSample,
+        controls: &ControlBindings,
+    ) -> Result<(super::played::Inputs, super::played::HudFrame), ProductionFault> {
+        use super::played::{CameraFrame, HudFrame};
+        use hud::CountdownRuns;
+        let wrong = ProductionFault::WrongScope;
+        let Some(crate::ModeState::Played(room)) = self.state.mode.as_ref() else {
+            return Err(wrong);
+        };
+        let actions = pad
+            .movement_actions(controls)
+            .map_err(ProductionFault::UnrecognizedBinding)?;
+        let buttons = hud::bound_item_controls(&pad, controls)
+            .map_err(ProductionFault::UnrecognizedBinding)?;
+        let clock = self.state.frame_clock.ok_or(wrong)?;
+        let progress = self.state.progress.as_ref().ok_or(wrong)?;
+        let items = player::equipment::Equipment::from(progress.inventory.items_switched_on);
+        let inputs = played::Inputs {
+            held: actions.held,
+            pressed: actions.pressed,
+            parity: played::frame::parity(clock.finished_frames),
+            items,
+            suit: items.suit(),
+            grapple: player::appearance::GrappleActivity::Dormant,
+            activities: types::Set::default(),
+            liquid: player::appearance::Liquid::NONE,
+            charge: player::appearance::Charge::new(0).ok_or(wrong)?,
+            camera_frame: CameraFrame {
+                time: camera::CameraTime::Running,
+                lead_set: None,
+            },
+        };
+        let (stock_at_start, map_collected) = HudFrame::supplies(progress, room.passage.room.area);
+        Ok((
+            inputs,
+            HudFrame {
+                buttons,
+                stock_at_start,
+                map_collected,
+                countdown: CountdownRuns::MaintainCountdown,
+            },
+        ))
+    }
+}

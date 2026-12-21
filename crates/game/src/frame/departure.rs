@@ -29,7 +29,9 @@ impl Run {
             (CutTaken::LoaderContinues, DepartureScene::Loading { destination, .. }) => destination,
             _ => return Err(Fault::Timing),
         };
-        let pending = matches!(self.carry.landing.phase(), landing_site::Phase::Pending);
+        if !matches!(self.carry.landing.phase(), landing_site::Phase::Pending) {
+            return Err(Fault::LandingSiteStart);
+        }
         self.carry
             .landing
             .advance(
@@ -42,9 +44,6 @@ impl Run {
                 work,
             )
             .map_err(Fault::Landing)?;
-        if !pending {
-            return Err(Fault::LandingSiteStart);
-        }
         self.departure = departure;
         Ok(Output::LandingSite)
     }
@@ -84,50 +83,35 @@ impl Run {
                 CutEnd::Unfinished => zebes::Cut::BorrowedLag,
             },
         };
-        let (output, requested_load) = match (&mut self.scene, scheduled.owner()) {
+        let output = match (&mut self.scene, scheduled.owner()) {
             (Scene::Station(station), CutOwner::Station) => {
-                let display = opening.ok_or(Fault::Timing)?;
+                opening.ok_or(Fault::Timing)?;
                 let out = station
-                    .advance(
-                        &content.station,
-                        (rules.station, clock),
-                        (cut, display.opening),
-                    )
+                    .advance(&content.station, (rules.station, clock), cut)
                     .map_err(Fault::Station)?;
                 self.carry.station_pages(video, &out.pages)?;
-                (Output::Explosion(Box::new(out)), false)
+                Output::Explosion(Box::new(out))
             }
             (Scene::Station(_), CutOwner::Flight) => {
                 let entry = scheduled.flight_entry().ok_or(Fault::Timing)?;
                 let mut flight = flight(entry.clone());
                 flight.validate(&content.flight).map_err(Fault::Flight)?;
-                let out = super::Carry::flight_cut(
-                    (video, &content.flight),
-                    capacity,
-                    &mut flight,
-                    (frame, clock),
-                )?;
+                let out = flight
+                    .advance((video, &content.flight), (frame, clock), capacity)
+                    .map_err(Fault::Flight)?;
                 require_first_flight_cut(&out)?;
                 self.scene = Scene::Flight(Box::new(flight));
-                (Output::Zebes(Box::new(out)), false)
+                Output::Zebes(Box::new(out))
             }
             (Scene::Flight(flight), CutOwner::Flight) => {
-                let out = super::Carry::flight_cut(
-                    (video, &content.flight),
-                    capacity,
-                    flight,
-                    (frame, clock),
-                )?;
-                let requested_load = out.scene.requests.handoff.is_some();
-                (Output::Zebes(Box::new(out)), requested_load)
+                let out = flight
+                    .advance((video, &content.flight), (frame, clock), capacity)
+                    .map_err(Fault::Flight)?;
+                Output::Zebes(Box::new(out))
             }
             _ => return Err(Fault::Timing),
         };
-        let done = match (end, requested_load) {
-            (CutEnd::Finished, true) => WorkDone::Finished(LoadAsk::Asked),
-            (CutEnd::Unfinished, true) => return Err(Fault::Timing),
-            (_, false) => WorkDone::without_request(end),
-        };
+        let done = scene_work_done(&output, end)?;
         let taken = finish_scene_cut(&mut self.departure, &mut clock.random, scheduled, done);
         if matches!(taken, CutTaken::Refused) {
             return Err(Fault::Timing);
@@ -142,6 +126,18 @@ impl Run {
             video.published = video.committed;
         }
         Ok(output)
+    }
+}
+
+const fn scene_work_done(output: &Output, end: CutEnd) -> Result<WorkDone, Fault> {
+    match output {
+        Output::Zebes(out) if out.scene.requests.handoff.is_some() => match end {
+            CutEnd::Finished => Ok(WorkDone::Finished(LoadAsk::Asked)),
+            CutEnd::Unfinished => Err(Fault::Timing),
+        },
+        Output::Blackout(_) | Output::Explosion(_) | Output::Zebes(_) | Output::LandingSite => {
+            Ok(WorkDone::without_request(end))
+        }
     }
 }
 

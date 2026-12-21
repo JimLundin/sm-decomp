@@ -1,7 +1,6 @@
 use data::assets::art::{AffineTileIndex, TileSheet};
 use data::assets::explosion::{Station, StationMap};
 use effects::palette::Request;
-use flow::modes::StationOpening;
 use render::plane::PlaneTransform;
 use render::sprite::SpriteFrame;
 use scenes::blackout::{CompletedFrames, FinishedPasses};
@@ -9,12 +8,12 @@ use scenes::explosion::state::ExplosionStage;
 use scenes::explosion::{
     Explosion, ExplosionRefusal, ExplosionReport, FrameAdvance, MapRegion, SceneEvent, StationState,
 };
+use scenes::zebes::content::SubtitleChoice;
 use serde::{Deserialize, Serialize};
 use sound::MusicReply;
 use types::NamedStart;
 use types::Pair;
 
-use crate::exact::checkpoint::StoredSubtitles;
 use crate::state::video::{NmiBatch, Oam};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,7 +57,6 @@ pub enum Pages {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Output {
-    pub opening: StationOpening,
     pub scene: ExplosionReport,
     pub pages: Vec<Pages>,
     pivot: Pair<i16>,
@@ -92,8 +90,8 @@ struct EventEffects {
 
 impl State {
     #[must_use]
-    pub fn subtitles_enabled(&self) -> bool {
-        StoredSubtitles(self.model.carried.subtitles).into()
+    pub const fn subtitles(&self) -> SubtitleChoice {
+        self.model.carried.subtitles
     }
 
     pub(crate) fn validate(&self, content: &Station) -> Result<(), Fault> {
@@ -105,7 +103,7 @@ impl State {
             .map_err(Fault::Scene)?;
         effects::palette::check_state(
             &self.model.places,
-            &content.effects,
+            &content.art.effects,
             effects::palette::Rules::REFERENCE,
         )
         .map_err(Fault::ColourEffect)
@@ -115,7 +113,7 @@ impl State {
         &mut self,
         content: &Station,
         (rules, clock): (Rules, &mut super::frame::State),
-        (cut, opening): (&Cut, StationOpening),
+        cut: &Cut,
     ) -> Result<Output, Fault> {
         if self.model.scene.stage == ExplosionStage::Complete {
             return Err(Fault::ZebesFlight);
@@ -148,7 +146,7 @@ impl State {
             &mut next.model.places,
             &mut next.model.carried.palette,
             effects::palette::Cut {
-                content: &content.effects,
+                content: &content.art.effects,
                 rules: rules.effects,
                 requests: &effects.requests,
                 finished_frames: frames,
@@ -161,7 +159,6 @@ impl State {
         clock.finished_frames = finished.0;
         *self = next;
         Ok(Output {
-            opening,
             scene: report,
             pivot: content.scene.pivot,
             pages: effects.pages,
@@ -177,9 +174,9 @@ impl State {
         match event {
             SceneEvent::InstallArt(id) if id == &content.scene.art => {
                 effects.pages.push(Pages::Station {
-                    map: content.station_map.clone(),
-                    graphics: content.plane_tiles.clone(),
-                    sprites: content.sprite_tiles.clone(),
+                    map: content.art.station_map.clone(),
+                    graphics: content.art.plane_tiles.clone(),
+                    sprites: content.art.sprite_tiles.clone(),
                 });
             }
             SceneEvent::ReplaceSpacePalette(id) if id == &content.scene.space_palette => {
@@ -187,7 +184,7 @@ impl State {
                     .carried
                     .palette
                     .as_mut()
-                    .clone_from(&content.palette);
+                    .clone_from(&content.art.palette);
             }
             SceneEvent::StopColourEffects => effects.requests.push(Request::StopAll),
             SceneEvent::StartColourEffect(effect) => effects.requests.push(Request::Start(*effect)),
@@ -195,9 +192,10 @@ impl State {
                 drawing,
                 region: MapRegion::Upper,
             } if drawing == &content.scene.ship_front => {
-                effects
-                    .pages
-                    .push(Pages::Ship(MapRegion::Upper, content.ship_front.clone()));
+                effects.pages.push(Pages::Ship(
+                    MapRegion::Upper,
+                    content.art.ship_front.clone(),
+                ));
             }
             SceneEvent::InstallMapDrawing {
                 drawing,
@@ -205,7 +203,7 @@ impl State {
             } if drawing == &content.scene.empty_drawing => {
                 effects
                     .pages
-                    .push(Pages::Ship(MapRegion::Lower, content.empty_map.clone()));
+                    .push(Pages::Ship(MapRegion::Lower, content.art.empty_map.clone()));
             }
             SceneEvent::StartStationFlash { style, .. } if style == &content.scene.flash_style => {}
             SceneEvent::Music(_) | SceneEvent::BeginZebesFlight => {}

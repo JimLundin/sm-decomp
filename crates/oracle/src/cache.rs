@@ -69,11 +69,12 @@ impl Writer {
         if let Some(hits) = self.hits.as_mut() {
             write_hits(hits, self.frames, record);
         }
-        let whole = matches!(
-            usize::try_from(self.frames),
-            Ok(position) if position.is_multiple_of(lean::KEY_INTERVAL)
+        lean::encode(
+            record,
+            &mut self.memories,
+            lean::MemoryRecord::at(self.frames),
+            &mut self.scratch,
         );
-        lean::encode(record, &mut self.memories, whole, &mut self.scratch);
         self.records.write_all(&self.scratch)?;
         let entry = Entry {
             frame: Frame(self.frames),
@@ -117,5 +118,74 @@ impl Writer {
         }
         std::fs::write(self.directory.join("lean.txt"), text)?;
         Ok(self.offset)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lock::{RowId, Start};
+    use crate::lsnes::protocol_tests::Sandbox;
+    use crate::record::cache::{Cache, CutKind};
+    use crate::{Beam, CpuMode, Cut, Hit, Nmi, NmiKind, PadPoll, ScanHeight};
+
+    #[test]
+    fn the_writer_and_reader_agree_on_lean_v3_keys_deltas_and_pins() {
+        let sandbox = Sandbox::new();
+        let row = Row {
+            id: RowId("synthetic-row".into()),
+            start: Start::PowerOn,
+            seed_record: None,
+            seed_words: None,
+            pads: Sha256::of(b"synthetic pads"),
+            frames: FrameCount(2),
+        };
+        let lsnes = Sha256::of(b"synthetic recorder");
+        let path = sandbox.path();
+        let mut writer = Writer::create(path, &row.id.0)
+            .unwrap()
+            .watching(&[0x80_9000]);
+        let mut record = crate::record::lsnes::blank();
+        record.cpu.mode = CpuMode::Emulation;
+        writer.push(&record).unwrap();
+        record.index = 1;
+        record.wram[0x1234] = 0x5A;
+        record.scan = ScanHeight::Overscan;
+        record.cut = Cut::NmiReturn(Nmi {
+            kind: NmiKind::Requested,
+            interrupted_pc: 0x80_8343,
+            pad_poll: PadPoll::Read,
+        });
+        record.hits.push(Hit {
+            pc: 0x80_9000,
+            beam: Beam { v: 18, h: 20 },
+            peek: [1, 2, 3, 4],
+        });
+        writer.push(&record).unwrap();
+        let length = writer.finish(&row, lsnes).unwrap();
+        let root = path.join(&row.id.0);
+        let index = std::fs::read_to_string(root.join("lean.txt")).unwrap();
+        assert_eq!(
+            index.lines().next(),
+            Some("# sm-decomp record cache lean 3")
+        );
+        let mut cache = Cache::open(path, &row).unwrap();
+        assert_eq!(cache.recorder().server, crate::lsnes::server_sha256());
+        assert_eq!(cache.recorder().lsnes, lsnes);
+        assert_eq!(cache.watched(), [0x80_9000]);
+        assert_eq!(cache.bytes(), length);
+        assert_eq!(cache.entries()[1].cut, CutKind::Requested);
+        let data = std::fs::read(root.join("lean.bin")).unwrap();
+        assert_eq!(&data[..6], b"SMFL\x02W");
+        assert_eq!(&data[cache.entries()[1].offset..][..6], b"SMFL\x02D");
+        let delta = cache.record(Frame(1)).unwrap();
+        assert_eq!(delta.wram[0x1234], 0x5A);
+        assert_eq!(delta.cpu.mode, CpuMode::Emulation);
+        assert_eq!(delta.scan, ScanHeight::Overscan);
+        assert_eq!(delta.cut, record.cut);
+        assert_eq!(delta.hits, record.hits);
+        let first = cache.record(Frame(0)).unwrap();
+        assert_eq!(first.wram[0x1234], 0);
+        assert!(first.hits.is_empty());
     }
 }

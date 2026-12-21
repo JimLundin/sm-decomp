@@ -15,7 +15,7 @@ pub fn restore_seed(
         video.clock_picture = core::mem::take(&mut room.saved_clock_picture);
         video.published_light = published_light;
     }
-    if selection[System::Scene]
+    if selection.contains(System::Scene)
         && let Some(SceneContent::IntroRooms(content)) = &content.scene
         && let Some(ModeState::Intro(IntroState::Rooms(state))) = &mut world.mode
     {
@@ -27,7 +27,7 @@ pub fn restore_seed(
             .restore_movement(movement, content)
             .map_err(AdmissionFault::IntroRooms)?;
     }
-    if selection[System::Scene]
+    if selection.contains(System::Scene)
         && let Some(SceneContent::FrontEnd(content)) = &content.scene
         && let Some(ModeState::FrontEnd(state)) = &mut world.mode
     {
@@ -73,30 +73,6 @@ fn decode<S: serde::de::DeserializeOwned>(state: &[u8]) -> Result<S, AdmissionFa
 
 #[cfg(test)]
 mod tests;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(from = "bool", into = "bool")]
-pub(crate) struct StoredSubtitles(pub scenes::zebes::content::SubtitleChoice);
-
-impl From<bool> for StoredSubtitles {
-    fn from(enabled: bool) -> Self {
-        use scenes::zebes::content::SubtitleChoice;
-        Self(if enabled {
-            SubtitleChoice::WithJapanese
-        } else {
-            SubtitleChoice::EnglishOnly
-        })
-    }
-}
-
-impl From<StoredSubtitles> for bool {
-    fn from(subtitles: StoredSubtitles) -> Self {
-        matches!(
-            subtitles.0,
-            scenes::zebes::content::SubtitleChoice::WithJapanese
-        )
-    }
-}
 
 pub(crate) mod departure {
     use flow::modes::{DepartureScene, DepartureState, NextCut};

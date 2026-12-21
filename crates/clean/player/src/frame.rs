@@ -1,19 +1,19 @@
 use crate::appearance::{
     Activity, Appearance, AppearanceContent, AppearanceFrame, AppearanceMoves, AppearanceRefusal,
-    AppearanceRules, BodyLook, BoostSound, Charge, DustDrawing, DustPlacement, ElevatorReach,
-    Figure, GraphicalContact, Inputs, Liquid, MissingClip, PlayerSoundOffers, PulseObservations,
-    RotatingView,
+    AppearanceRules, BodyLook, BoostSound, ButtonHold, Charge, DustDrawing, DustPlacement,
+    ElevatorReach, Figure, GraphicalContact, Inputs, Liquid, MissingClip, PlayerSoundOffers,
+    PulseObservations, RotatingView,
 };
 use crate::equipment::Equipment;
 use crate::movement::{
-    Getaway, GetawaySlowdown, JumpButton, MovementFrame, MovementRules, Outcome, Refused, Samus,
-    TravelledDistances, UnknownPose, Unmoved,
+    Getaway, GetawaySlowdown, JumpButton, MovementCinematic, MovementFrame, MovementRules, Outcome,
+    Refused, Samus, TravelledDistances, UnknownPose, Unmoved,
 };
 use crate::pose::{Pose, Sprite};
 use core::num::Wrapping;
 use render::RowColours;
 use serde::{Deserialize, Serialize};
-use sound::{EffectBatch, EffectOffer, EffectRefusal, SoundsWaiting};
+use sound::{EffectOffer, EffectRefusal};
 use types::item_controls::ItemControlOutcome;
 use types::weapons::FiringDirection;
 use types::{
@@ -57,7 +57,6 @@ pub struct PlayerFrame {
     pub items: Equipment,
     pub parity: Parity,
     pub liquid: Liquid,
-    pub boost_waiting: SoundsWaiting,
     pub activities: Set<Activity>,
     pub charge: Charge,
     pub hurt: PulseObservations,
@@ -168,7 +167,7 @@ impl State {
 
     pub fn frame<W: World, P: HerPoses, A: AppearanceContent>(
         &self,
-        (inputs, sound): (&PlayerFrame, Option<&mut EffectBatch>),
+        (inputs, sound): (&PlayerFrame, BoostSound<'_>),
         world: &W,
         content: PlayerContent<'_, P, A>,
     ) -> Result<PlayerReport, Unplayed<W::Reason>> {
@@ -187,10 +186,6 @@ impl State {
             Some(inputs.hurt),
         );
         frame.item_controls = inputs.item_controls;
-        let sound = match (sound, inputs.boost_waiting) {
-            (Some(sound), _) => BoostSound::Live(sound),
-            (None, waiting) => BoostSound::Observed(waiting),
-        };
         let (appearance, shown) = crate::appearance::update(
             self.appearance,
             (&frame, sound),
@@ -223,7 +218,11 @@ impl State {
         let heading = |pose| content.movement.cannon_heading(pose);
         let frame = MovementFrame {
             sprite_before_movement: start.sprite,
-            cinematic: inputs.activities[Activity::Cinematic].into(),
+            cinematic: if inputs.activities.contains(Activity::Cinematic) {
+                MovementCinematic::Active
+            } else {
+                MovementCinematic::Inactive
+            },
             pad: inputs.held,
             pressed: inputs.pressed,
             items: inputs.items,
@@ -284,14 +283,14 @@ pub fn appearance_inputs(
         figure_after: after,
         moves: outcome.appearance_moves(),
         dash: outcome.dash.dash(),
-        run_held: inputs.held.any(types::button::RUN).into(),
+        run_held: ButtonHold::of(inputs.held, types::button::RUN),
         heading_down: outcome.heading_down,
         vertical_speed: outcome.vertical_speed_after_moves,
         energy: inputs.energy,
         items: inputs.items,
         liquid: inputs.liquid,
         activities: inputs.activities,
-        shoot_held: inputs.held.any(types::button::SHOOT).into(),
+        shoot_held: ButtonHold::of(inputs.held, types::button::SHOOT),
         charge: inputs.charge,
     }
 }

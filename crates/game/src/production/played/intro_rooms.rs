@@ -336,7 +336,7 @@ impl<Shots> State<Shots> {
             .ok_or(Fault::Order)?
             .room();
         let mut activities = types::Set::default();
-        activities[player::appearance::Activity::Cinematic] = true;
+        activities.insert(player::appearance::Activity::Cinematic);
         let energy = actor.health.energy.whole;
         if !matches!(
             actor.carry.selection.item(),
@@ -355,7 +355,6 @@ impl<Shots> State<Shots> {
                         activities,
                         items: motion.items.into(),
                         liquid: player::appearance::Liquid::NONE,
-                        boost_waiting: motion.sounds_waiting,
                         charge: motion.charge,
                         hurt: motion.hurt,
                         item_controls,
@@ -365,7 +364,7 @@ impl<Shots> State<Shots> {
                         hit: None,
                         energy,
                     },
-                    None,
+                    player::appearance::BoostSound::Observed(motion.sounds_waiting),
                 ),
                 &world,
                 TurnContent {

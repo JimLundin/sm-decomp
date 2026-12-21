@@ -1,10 +1,14 @@
 use core::num::Wrapping;
+use std::collections::BTreeMap;
+use std::iter::repeat_n;
 
 use player::State;
 use player::movement::Phase;
 use player::pose::{Action, Pose};
+use tilemap::{RoomCells, RoomContent, RoomWorld};
+use types::room_cell::{CellKind, Mark, RoomCell};
 use types::weapons::FiringDirection;
-use types::{Facing, Pair, Radius, WholeEnergy};
+use types::{Facing, Look, Pair, Picture, Radius, WholeEnergy};
 
 const RUNNER_FALL_FRACTION: u16 = 0x4000;
 const SPINNER_FALL_FRACTION: u16 = 58_368;
@@ -30,8 +34,42 @@ fn falling([x, y]: [u16; 2], action: Action, fall_fraction: u16, energy: WholeEn
     state
 }
 
-pub struct Floor {
-    pub solid_from_row: Option<u16>,
+pub struct Floor(RoomCells);
+
+const COLUMNS: u8 = 16;
+const ROWS: u16 = 260;
+static CONTENT: RoomContent = RoomContent {
+    reactions: BTreeMap::new(),
+    doors: Vec::new(),
+};
+
+impl Floor {
+    pub fn new(solid_from_row: Option<u16>) -> Self {
+        let cells = (0..ROWS).flat_map(|row| {
+            let cell = RoomCell {
+                kind: floor_kind(row, solid_from_row),
+                mark: Mark::Number(0),
+                look: Look::unflipped(Picture::new(0).unwrap()),
+            };
+            repeat_n(cell, usize::from(COLUMNS))
+        });
+        Self(RoomCells::new(COLUMNS, cells.collect()).unwrap())
+    }
+
+    pub const fn world(&self) -> RoomWorld<'_> {
+        RoomWorld {
+            cells: &self.0,
+            content: &CONTENT,
+            enemies: &[],
+        }
+    }
+}
+
+const fn floor_kind(row: u16, solid_from_row: Option<u16>) -> CellKind {
+    match solid_from_row {
+        Some(start) if row >= start => CellKind::Solid,
+        Some(_) | None => CellKind::Air,
+    }
 }
 
 impl player::HerPoses for Floor {
@@ -51,36 +89,5 @@ impl player::HerPoses for Floor {
 
     fn cannon_heading(&self, _: Pose) -> Option<FiringDirection> {
         None
-    }
-}
-
-impl Floor {
-    const fn block(&self, row: u16) -> types::Block {
-        match self.solid_from_row {
-            Some(start) if row >= start => types::Block::Solid,
-            _ => types::Block::Air,
-        }
-    }
-}
-
-impl types::World for Floor {
-    type Reason = core::convert::Infallible;
-
-    fn span(&self, span: types::Span) -> impl FnMut() -> Result<types::Block, Self::Reason> {
-        let mut row = Wrapping(span.first.y());
-        let row_step = Wrapping(u16::from(span.way == types::SpanWay::Down));
-        move || {
-            let block = self.block(row.0);
-            row += row_step;
-            Ok(block)
-        }
-    }
-
-    fn lets_through(&self, _: types::Cell, _: types::Way) -> Result<bool, Self::Reason> {
-        Ok(false)
-    }
-
-    fn solid_enemies(&self) -> &[types::Hitbox] {
-        &[]
     }
 }

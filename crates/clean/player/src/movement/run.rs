@@ -5,6 +5,12 @@ use crate::movement::vertical::{Contact, Vertical};
 use types::button::RUN;
 use types::{Buttons, Facing, Fixed, Parts, Side, World, ZERO, part_below};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Skid {
+    NoSkid,
+    Skidding,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Carry {
     FollowsPad,
@@ -61,8 +67,12 @@ impl Run {
         self.carry = Carry::FollowsPad;
     }
 
-    pub(crate) fn skids(&self, facing: Facing) -> bool {
-        self.carry == Carry::CarriesOn && self.way != Side::of(facing)
+    pub(crate) fn skid(&self, facing: Facing) -> Skid {
+        if self.carry == Carry::CarriesOn && self.way != Side::of(facing) {
+            Skid::Skidding
+        } else {
+            Skid::NoSkid
+        }
     }
 
     fn join_dash(&mut self) {
@@ -190,11 +200,13 @@ impl Run {
     ) -> Stride {
         let super::rows::BuildSpeed { gait, drift } = running;
         let (r, pad) = (t.rules, t.frame.pad);
-        let (ahead, carries) = (Side::of(facing), self.carry == Carry::CarriesOn);
-        if carries && (drift == Drift::Ground || self.way != ahead && drift != Drift::WallJump) {
+        let ahead = Side::of(facing);
+        if self.carry == Carry::CarriesOn
+            && (drift == Drift::Ground || self.way != ahead && drift != Drift::WallJump)
+        {
             return self.brake(drift, facing, t);
         }
-        let let_go = !carries && !pad.any(SIDES);
+        let let_go = self.carry != Carry::CarriesOn && !pad.any(SIDES);
         if let_go && drift == Drift::Air {
             self.speed = ZERO;
             return Stride::Nothing;

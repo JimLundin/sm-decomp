@@ -56,12 +56,6 @@ pub enum WarningTurnMode {
     PlayingThroughPassage,
 }
 
-impl From<bool> for WarningTurnMode {
-    fn from(ordinary: bool) -> Self {
-        if ordinary { Self::Playing } else { Self::Held }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WarningInputs {
     pub mode: WarningTurnMode,

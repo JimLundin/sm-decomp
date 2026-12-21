@@ -1,0 +1,243 @@
+use super::{Check, Kind, span, words};
+use std::collections::BTreeSet;
+
+use data::assets::{Content, samus::TilesId};
+use data::dma::StandingStripSources;
+use game::exact::art::planar_4bpp;
+use game::state::video::Video;
+use import::rom::Lorom;
+
+#[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
+struct Span {
+    bank: u8,
+    address: u16,
+    bytes: usize,
+}
+
+impl Span {
+    fn expected(self, image: Lorom<'_>) -> &[u8] {
+        span(image, self.bank, self.address, self.bytes)
+    }
+}
+
+fn definition(rom: Lorom<'_>, pointer: u16) -> (Span, Option<Span>) {
+    let &[lo, hi, bank, first_lo, first_hi, second_lo, second_hi] =
+        span(rom, 0x92, pointer, 7).first_chunk().unwrap();
+    let address = u16::from_le_bytes([lo, hi]);
+    let first = u16::from_le_bytes([first_lo, first_hi]);
+    let second = u16::from_le_bytes([second_lo, second_hi]);
+    (
+        Span {
+            bank,
+            address,
+            bytes: if first == 0 {
+                0x1_0000
+            } else {
+                usize::from(first)
+            },
+        },
+        if second == 0 {
+            None
+        } else {
+            Some(Span {
+                bank,
+                address: address.wrapping_add(first),
+                bytes: usize::from(second),
+            })
+        },
+    )
+}
+
+fn named_poses(check: &mut Check, rom: Lorom<'_>, content: &Content) {
+    for (name, pose) in [
+        ("samus.standing.right", 0x01),
+        ("samus.standing.left", 0x02),
+        ("samus.crouching.right", 0x27),
+        ("samus.crouching.left", 0x28),
+    ] {
+        named_frame(check, rom, content, (name, pose_word(rom, 0xd94e, pose)));
+    }
+}
+
+fn pose_word(rom: Lorom<'_>, table: u16, index: u8) -> u16 {
+    let at = table.strict_add(u16::from(index).strict_mul(2));
+    u16::from_le_bytes(*span(rom, 0x92, at, 2).first_chunk().unwrap())
+}
+
+fn named_frame(check: &mut Check, rom: Lorom<'_>, content: &Content, (name, start): (&str, u16)) {
+    use data::assets::samus::looks::FIGURES;
+    use player::appearance::{BodyLook, Step};
+    let body = &content.samus_body;
+    let look = BodyLook {
+        figure: FIGURES.id(name).unwrap(),
+        step: Step::FIRST,
+    };
+    let frame = body.clips.frame(look).unwrap().tiles.unwrap();
+    let &[upper, top, lower, bottom] = span(rom, 0x92, start, 4).first_chunk().unwrap();
+    for (table, list, index, selected, half) in [
+        (0xd91e, upper, top, Some(frame.top), "top"),
+        (0xd938, lower, bottom, frame.bottom, "bottom"),
+    ] {
+        let label = format!("{name} first frame {half}");
+        assert_eq!(selected.is_some(), list != 0xff, "{label} presence");
+        let Some(id) = selected else {
+            continue;
+        };
+        let descriptor = pose_word(rom, table, list).strict_add(u16::from(index).strict_mul(7));
+        let (first, second) = definition(rom, descriptor);
+        let actual = &body.uploads[usize::from(id.0)];
+        check.bytes(
+            (Kind::Planar4, &label),
+            planar_4bpp(actual.first.tiles()),
+            first.expected(rom),
+        );
+        assert_eq!(
+            actual.second.is_some(),
+            second.is_some(),
+            "{label} continuation"
+        );
+        if let Some((strip, source)) = actual.second.as_ref().zip(second) {
+            check.bytes(
+                (Kind::Planar4, &label),
+                planar_4bpp(strip.tiles()),
+                source.expected(rom),
+            );
+        }
+    }
+}
+
+pub(super) fn compare(
+    check: &mut Check,
+    rom: Lorom<'_>,
+    content: &Content,
+    places: &import::Places,
+) {
+    named_poses(check, rom, content);
+    let uploads = &content.samus_body.uploads;
+    let pointers = &places.samus_tile_pointers;
+    let mut video = Video::default();
+    assert_eq!(uploads.len(), pointers.len());
+    assert_eq!(uploads.len(), places.samus_sources.len());
+    let mut observed_spans = BTreeSet::new();
+    for (id, ((upload, &pointer), source)) in uploads
+        .iter()
+        .zip(pointers)
+        .zip(&places.samus_sources[..])
+        .enumerate()
+    {
+        let (first, second) = definition(rom, pointer);
+        assert!(
+            (source.bank, source.offset) == (first.bank, first.address),
+            "{} Samus ordinary source {id}",
+            check.path,
+        );
+        video.batch.samus_tiles.top = Some(TilesId(u16::try_from(id).unwrap()));
+        video.transfer_samus_tiles(uploads).unwrap();
+        check.bytes(
+            (Kind::Planar4, &format!("Samus ordinary first {id}")),
+            uploaded(&video, 0x6000, first, upload.first.tiles().0.len()),
+            first.expected(rom),
+        );
+        assert_eq!(
+            upload.second.is_some(),
+            second.is_some(),
+            "{} Samus ordinary second {id} presence",
+            check.path
+        );
+        observed_spans.insert(first);
+        if let Some((strip, source)) = upload.second.as_ref().zip(second) {
+            check.bytes(
+                (Kind::Planar4, &format!("Samus ordinary second {id}")),
+                uploaded(&video, 0x6100, source, strip.tiles().0.len()),
+                source.expected(rom),
+            );
+            observed_spans.insert(source);
+        }
+    }
+    standing(
+        check,
+        rom,
+        content,
+        (&places.samus_standing_sources, &observed_spans),
+    );
+    palettes(check, rom, content);
+}
+
+fn uploaded(video: &Video, start: usize, span: Span, tiles: usize) -> Vec<u8> {
+    assert_eq!(tiles.saturating_mul(32), span.bytes, "Samus upload length");
+    let end = start.checked_add(span.bytes / 2).unwrap();
+    words(video.memory.vram[start..end].iter().copied())
+}
+
+fn standing(
+    check: &mut Check,
+    rom: Lorom<'_>,
+    content: &Content,
+    (sources, observed_spans): (&StandingStripSources, &BTreeSet<Span>),
+) {
+    let uploads = &content.standing_samus.uploads;
+    assert_eq!(uploads.len(), sources.len());
+    for (id, strip) in uploads {
+        let entry = sources.get(id).expect("Samus standing source");
+        let source = Span {
+            bank: entry.from.bank,
+            address: entry.from.offset,
+            bytes: usize::from(entry.words).saturating_mul(2),
+        };
+        assert!(
+            observed_spans.contains(&source),
+            "{} Samus standing source {}",
+            check.path,
+            id.0
+        );
+        check.bytes(
+            (Kind::Planar4, &format!("Samus standing {}", id.0)),
+            planar_4bpp(strip.tiles()),
+            source.expected(rom),
+        );
+    }
+}
+
+fn palettes(check: &mut Check, rom: Lorom<'_>, content: &Content) {
+    let art = &content.rooms.samus;
+    for (name, source, row) in [
+        ("Samus power suit", 0x9400, art.suits.power),
+        ("Samus Varia suit", 0x9520, art.suits.varia),
+        ("Samus Gravity suit", 0x9800, art.suits.gravity),
+        ("Samus hurt", 0xa380, art.hurt),
+        ("Samus cinematic grey", 0xa3a0, art.cinematic_grey),
+    ] {
+        check.bytes(
+            (Kind::Palette, name),
+            row_bytes(row),
+            span(rom, 0x9b, source, 32),
+        );
+    }
+
+    assert_eq!(
+        art.beams.len(),
+        12,
+        "{} Samus beam palette count",
+        check.path
+    );
+    for (id, palette) in (0..12_u16).zip(&art.beams) {
+        let source = 0xc3c9_u16.wrapping_add(id.wrapping_mul(2));
+        let pointer = u16::from_le_bytes(*span(rom, 0x90, source, 2).first_chunk().unwrap());
+        check.bytes(
+            (Kind::Palette, &format!("Samus beam {id}")),
+            row_bytes(palette.palette),
+            span(rom, 0x90, pointer, 32),
+        );
+    }
+}
+
+fn row_bytes(row: render::RowColours) -> Vec<u8> {
+    let mut palette = render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]);
+    palette
+        .0
+        .first_chunk_mut::<{ render::ROW_COLOURS }>()
+        .unwrap()
+        .copy_from_slice(&row.0);
+    let encoded = game::exact::encode::colours::palette(&palette);
+    words(encoded.iter().take(render::ROW_COLOURS).map(|word| word.0))
+}

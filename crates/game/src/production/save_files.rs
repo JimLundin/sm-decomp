@@ -10,6 +10,13 @@ use types::save_files::ExploredCells;
 use crate::exact::save_files::{BootProgress, Format, Unencodable, writable};
 
 #[must_use]
+pub fn fresh_battery() -> BatteryImage {
+    let mut image = BatteryImage::zeroed();
+    image.as_mut_slice().fill(u8::MAX);
+    image
+}
+
+#[must_use]
 pub fn power_on(format: &Format, image: &BatteryImage) -> SaveFilesState {
     let run = format.decode(&EncodedRun::zeroed());
     SaveFilesState::power_on(

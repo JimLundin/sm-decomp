@@ -2,7 +2,7 @@ pub use types::{Beam, Set};
 
 use crate::assets::art::{BLACK_ROW, RowColours};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Suits {
     pub power: RowColours,
     pub varia: RowColours,
@@ -19,13 +19,13 @@ impl Default for Suits {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BeamPalette {
     pub beams: Set<Beam>,
     pub palette: RowColours,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SamusPalettes {
     pub suits: Suits,
     pub hurt: RowColours,

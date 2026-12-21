@@ -85,57 +85,15 @@ struct RequestRow {
     colours: Option<SpriteColours>,
     base: Option<SpriteArtBase>,
     placing: String,
-    clip: ClipRow,
+    clip: SpriteClip,
     window: Option<SpriteWindow>,
 }
 
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum ClipRow {
-    Clip(SpriteClip),
-    LegacySink(LegacySink),
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct LegacySink {
-    sinks: SinkChoice,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SinkChoice {
-    column_carry: FixtureCheck,
-}
-
-impl ClipRow {
-    const fn clip(&self) -> SpriteClip {
-        match self {
-            Self::Clip(clip) => *clip,
-            Self::LegacySink(LegacySink {
-                sinks:
-                    SinkChoice {
-                        column_carry: FixtureCheck::Yes,
-                    },
-            }) => SpriteClip::SinksWithColumnCarry,
-            Self::LegacySink(LegacySink {
-                sinks:
-                    SinkChoice {
-                        column_carry: FixtureCheck::No,
-                    },
-            }) => SpriteClip::Sinks,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Deserialize)]
-#[serde(from = "bool")]
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
 enum FixtureCheck {
     No,
     Yes,
 }
-
-types::stored_choice!(FixtureCheck, false => No, true => Yes);
 
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -292,7 +250,7 @@ fn request<'figure>(
         colours: row.colours.unwrap_or(SpriteColours::Own),
         art_base: row.base.unwrap_or(SpriteArtBase::ZERO),
         placing: named(&row.placing),
-        clip: row.clip.clip(),
+        clip: row.clip,
         window: row.window,
     }
 }

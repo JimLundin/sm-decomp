@@ -17,7 +17,7 @@ impl Production {
                         state: front_end::State::AT_POWER_ON,
                     },
                 ))),
-                video: Some(Box::new(crate::exact::encode::dma::power_on()).into()),
+                video: Some(Box::<crate::state::video::Video>::default().into()),
                 cartridge: Some(Box::new(front_end::Cartridge::power_on(
                     &content.format,
                     battery,

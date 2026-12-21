@@ -53,19 +53,19 @@ at that arrival. `ASavedArrivalBegins` states what changes at that entry.
   the power suit's at a new game: 15 colours over `render::palette::ColourOwner::Suit`, the
   colours its set shows (MECHANISMS' `render::palette` row, the seen colours), the same colours a
   room load lays over `Suit` (world-room-loader's `RoomLoadColours`).
-- **The screen's goal colours** (the door passage's palette, world-doors), as they stand: as
-  the new game begins (`ANewGameBegins`), then the room's as the start's loading writes them (R2),
-  and her block, 192 to 207, the start's own from the frame the status bar goes up
-  (`TheStatusBarGoesUp`).
+- **The first room's goal colours** (`render::Palette`, the door passage's palette from
+  world-doors): the opening's starting goal when the first room asks for it
+  (`ANewGameBegins`). The room load lays its own goal colours over it
+  ([`RoomLoadColours`](world-room-loader.md#roomloadcolours)). Her block, 192 to 207, takes the
+  start's own colours when the status bar goes up (`TheStatusBarGoesUp`). A scoped start can
+  supply its goal as it stands at that start.
 
 **What it hands the others as the new game begins** (§1.4): the new game's start, to the owners that
 hold it from then on: her place and her prior centre, both the start's place, and the way she faces
 as she is made, the screen (the shared `Facing`, `Screen`), to samus-movement, whose `NewlyCreated`
 makes her from them; the view's place and her place as the camera remembers it, to world-camera; the
 station she starts from, to the door passage (world-doors); the goal colours as they stand, kept,
-to world-doors' palette. The report carries her place, her prior centre and her facing
-only; the rest of her State, and every other domain's State at the new game, is the owning domain's
-(§5).
+to world-doors' palette. Each receiving owner keeps its part of the start report (§5).
 
 **What it hands the others as the status bar goes up** (§1.4): the moment, to interface-hud
 (`NewFileStatusBar`, `NewFileMiniMap`); her block's goal colours, to world-doors' palette.
@@ -89,6 +89,8 @@ the fade's step and says when play begins.
 **What it replaces:** the engine's own new game: the start State it builds as the flight hands
 on (her place and the way she faces as she is made, the view, the station, the goal colours), its
 count of the music pause before the status bar goes up, and its start colours for her block.
+At `scenes::arrival::NewGameStart` the new file takes its first-room goal. The renderer owns
+the previous picture's publication.
 
 **Notation.** Positions are whole pixels, x rightward and y downward, 16-bit, written in hex
 (`0080`). Colours are 15-bit colours in hex, each named by its index among the screen's 256
@@ -125,22 +127,22 @@ saved forms. The rhythm uses the same checked quantity as the fade count and is 
 
 | Input | Type | Read by |
 | --- | --- | --- |
-| the flight hands on | an event, with the screen's `ScreenLight` as the flight leaves it (screens-flight) | `ANewGameBegins` |
+| the flight hands on | `scenes::arrival::HandOn`, an event with the screen's `ScreenLight` as the flight leaves it (screens-flight) | `ANewGameBegins` |
 | the pause begins | `bool`: the loader begins the room's music pause this frame, the pause before the status bar goes up (the start's loading, R2, with T1's lag; borrowed) | `TheStatusBarGoesUp` |
 | the start ready | `bool`: the game has made the start ready this frame (the start's loading, R2 and C1, with T1's lag; borrowed) | `StartsInTheDark`, `ArrivesAtTheTop` |
 | the start | content: her place as the start loads her `(x, y)`, px, 16-bit; the view's place `(x, y)`, px, 16-bit; the station she starts from, a station of the start's area; the start's own goal colours for her block, sixteen 15-bit colours (the room is R2's) | `ANewGameBegins`, `TheStatusBarGoesUp`, `ArrivesAtTheTop` |
 | her suit's colours | the 15 colours her suit shows, 15-bit, over `Suit` (samus-appearance's content, her suit as it stands; `render::palette`'s seen colours) | `ArrivesAtTheTop` |
-| the screen's goal colours | 256 15-bit colours (world-doors' palette) as they stand: 192 to 207 the start's own from `TheStatusBarGoesUp`, the rest as the room's loading left them (R2) over the goal as it stood when the new game began (`ANewGameBegins`) | `TheStatusBarGoesUp`, `ArrivesAtTheTop` |
+| the room's goal colours | `render::Palette`, the door passage's goal. The opening or scoped start supplies it to `ANewGameBegins`. Room loading and `TheStatusBarGoesUp` write over it | `ANewGameBegins`, `TheStatusBarGoesUp`, `ArrivesAtTheTop` |
 
 ### 1.4 What it reports (Outputs)
 
 | Output | Type | Read by |
 | --- | --- | --- |
-| the new game's start | an event, as the new game begins only: her place, the start's `(x, y)`, px; her facing as she is made, `Facing`, `Screen`; the view's place, the start's, px; her place as the camera remembers it, the start's, px, with no fraction; the station, the start's; the goal colours as they stand, all 256 kept | samus-movement `NewlyCreated` (her place, her prior centre, the same place, and her facing: she is made standing still facing the screen); world-camera (the view and her remembered place); world-doors (the station; the goal colours) |
+| the new game's start | `scenes::arrival::NewGameStart`, as the new game begins only: her place, the start's `(x, y)`, px; her facing as she is made, `Facing`, `Screen`; the view's place, the start's, px; her place as the camera remembers it, the start's, px, with no fraction; the station, the start's; the goal colours as they stand, all 256 kept | samus-movement `NewlyCreated` (her place, her prior centre, the same place, and her facing: she is made standing still facing the screen); world-camera (the view and her remembered place); world-doors (the station; the goal colours) |
 | the status bar goes up | an event, on that frame only | interface-hud (`NewFileStatusBar`, `NewFileMiniMap`, with the frame count as it stands) |
 | her block's goal colours | colours 192 to 207 of the goal, on the frame the status bar goes up: the start's own sixteen, in order; the other goal colours left as they are | world-doors (the goal the arrival's colours and later fades read) |
 | she arrives | an event, on the arrival's frame only, with her place `(x, y)`, px, 16-bit, and her pose | samus-movement (her place; she stands still, facing the screen, with no speed); samus-appearance (her pose's look); boss-ceres-ridley (`PadPlaced`, with her place) |
-| the screen's colours | the 256 colours as they stand, on the arrival's frame (`ArrivesAtTheTop`); their goal is left as it is | output (the renderer); world-doors (the colours a later fade starts from) |
+| the room colours ready to publish | `scenes::arrival::Arrival::colours` (`render::Palette`), present through `scenes::arrival::ArrivalReport::arrival` on `ArrivesAtTheTop` | output (the renderer); world-doors (the colours a later fade starts from) |
 | the mini-map shown | an event, on the arrival's frame | interface-hud |
 | the screen's brightness | `ScreenLight` (§1.1), every frame | output (the renderer) |
 | play begins | `bool`: the stage is `Playing` | the caller: from the next frame the game plays as in any room |
@@ -156,17 +158,28 @@ saved forms. The rhythm uses the same checked quantity as the fade count and is 
   stays as the flight left it.
 - params: none.
 - switch: Fixed.
+- The new file reaches its first room from the settled opening → the first room starts with a
+  black goal in every set, available when the room asks for it. A scoped start that supplies
+  the room's own goal colours uses them as supplied [R-begins, C-begins-goal].
 - The flight hands on with the brightness `b`; the goal colours as they stand `g` (world-doors'
   palette); the start's place `(x, y)`, view `(vx, vy)` and station `s` → the stage `Preparing`, the
   brightness `b`, the fade's count 0, the status bar's wait `NotBegun`; the new game's start: her
   place `(x, y)`, her prior centre `(x, y)`, her facing `Screen`, the view's place `(vx, vy)`, her
   place as the camera remembers it `(x, y)` with no fraction, the station `s`, the goal colours `g`,
-  every one kept [R-begins, C-begins-lit, C-begins-edge, C-begins-goal]
-- So the screen shows nothing new until the fade's first step: a blanked screen stays blanked
-  through the preparation and the arrival, and the blank ends on that step
-  (`PictureBrightens`, R-first-step).
-- So the goal colours the room's loading doesn't write keep what they held as the new game
-  began (black in every record), and show that once the arrival puts the goal on the screen.
+  every one kept [R-begins, C-begins-lit, C-begins-edge, C-begins-goal, C-begins-lit-goal]
+- A blanked picture at hand-on → the display stays blanked through preparation and through
+  `ArrivesAtTheTop`. The first visible picture uses the ready room colours and any changes on
+  subsequent room turns through the turn `PictureBrightens` lifts the blank [R-begins,
+  R-first-step].
+- A scoped flown start with a shown picture at hand-on → keep its light. While the start is
+  pending, the renderer holds the outgoing published colours. On a turn that publishes the
+  ready `ArrivesAtTheTop` report, it takes the new room colours with the same light.
+  `C-begins-lit-goal`, `C-arrival-picture-pending` and `C-arrival-picture-ready` check light, goal
+  and the scene report. The renderer's held and ready colours are checked by
+  `ArrivalColoursPublishAtReady`.
+- A room colour whose goal the load leaves as it was → it keeps that goal. A drawing that
+  selects that colour takes it from `ArrivesAtTheTop` unless that rule lays another colour over
+  it [C-arrival-clear-goal, C-arrival-retained-goal].
 - checked: oracle (recorded case N1); constructed.
 
 ### ASavedArrivalBegins
@@ -211,9 +224,13 @@ saved forms. The rhythm uses the same checked quantity as the fade count and is 
   stays as dark as it was.
 - params: none.
 - switch: Fixed.
-- `Preparing`, the start not ready → the stage, the brightness and the fade's count are left as
-  they are; no output but the brightness and what `TheStatusBarGoesUp` reports [R-setup,
-  C-setup-lit]
+- `Preparing`, the start pending → keep the stage and brightness. `TheStatusBarGoesUp` can
+  change the fade's count and supply its goal and status bar.
+  `scenes::arrival::ArrivalReport::arrival`
+  is absent [R-setup, C-setup-lit, C-arrival-picture-pending, C-bar-up-colours].
+- While the flown start is pending, the loader's prepared room colours, including its beam
+  colours, belong to the pending room. `ArrivesAtTheTop` supplies the renderer's first room
+  colours [C-arrival-picture-pending, C-arrival-picture-ready].
 - checked: oracle (recorded case S1); constructed.
 
 ### TheStatusBarGoesUp
@@ -259,10 +276,12 @@ saved forms. The rhythm uses the same checked quantity as the fade count and is 
 - So the player sees the mini-map on from the moment the picture first shows: the status bar
   goes up with it on (interface-hud `NewFileMiniMap`), and the arrival's showing it changes
   nothing they can see.
-- The same arrival → every one of the screen's colours takes its goal, then her suit's colours
-  go over `Suit`, which `render` lays where her set shows them (193 to 207, in order), and colour
-  223 is black (`0000`); her set's first colour, 192, is never seen and keeps its goal; the goal
-  colours are left as they are [C-arrival-colours, C-bar-up-and-ready]
+- The same arrival → `scenes::arrival::ArrivalReport::arrival` is present with the first complete
+  room palette. Every colour takes the room's goal, then her suit's colours go over `Suit`,
+  which `render` lays where her set shows them (193 to 207, in order), and colour 223 is black
+  (`0000`). Her set's transparent first colour, 192, keeps its goal. This leaves the goal as it
+  is after `TheStatusBarGoesUp` [C-arrival-colours, C-bar-up-and-ready, C-arrival-clear-goal,
+  C-arrival-retained-goal, C-arrival-picture-ready].
 - So the colours her suit shows are her suit's even where the goal holds others, and colour 223
   is black on the screen while its goal holds what the room gave it: a later fade heads for the
   goal (world-doors).

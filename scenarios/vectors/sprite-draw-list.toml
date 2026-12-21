@@ -10,7 +10,7 @@
 # `requests`, in the order the domains give them, each `{ layer, figure, place = { x, y },
 #   placing, clip }` with `rank = 0`, `colours = "own"`, `base = 0` and no window unless given:
 #   placing "wrapping" | "capped" | "lone"; clip "wraps" | "parks" |
-#   { sinks = { column_carry = true | false } } | { leaves_out = { from = a, to = b } };
+#   "sinks" | "sinks_with_column_carry" | { leaves_out = { from = a, to = b } };
 #   colours "own" | { replaced = r } | { joined = r }; base an art base 0 to 511;
 #   window { rows = { from, to } } with `columns = { from, to }` when it bounds columns.
 # `sprites`: each placed piece in the order the frame places it, `{ request, at = s | beyond = k,
@@ -1109,22 +1109,22 @@ id = "C-span-admission"
 source = "constructed"
 entries = ["SpriteWindowKeepsTheRequest", "SpritePiecesLeftOut"]
 spans = [
-  { bounds = { from = -32768, to = 32767 }, accepted = true },
-  { bounds = { from = 3, to = 3 }, accepted = true },
-  { bounds = { from = 3, to = 2 }, accepted = false },
-  { bounds = { from = 3 }, accepted = false },
-  { bounds = { from = -32769, to = 32767 }, accepted = false },
+  { bounds = { from = -32768, to = 32767 }, accepted = "Yes" },
+  { bounds = { from = 3, to = 3 }, accepted = "Yes" },
+  { bounds = { from = 3, to = 2 }, accepted = "No" },
+  { bounds = { from = 3 }, accepted = "No" },
+  { bounds = { from = -32769, to = 32767 }, accepted = "No" },
 ]
 windows = [
-  { window = { rows = { from = 3, to = 3 } }, origin = [-100, 3], admitted = true },
-  { window = { rows = { from = 3, to = 3 }, columns = { from = 3, to = 3 } }, origin = [-100, 3], admitted = false },
-  { window = { rows = { from = 3, to = 3 }, columns = { from = 3, to = 2 } }, origin = [-100, 3], accepted = false },
-  { window = { rows = { from = 3, to = 2 } }, origin = [-100, 3], accepted = false },
+  { window = { rows = { from = 3, to = 3 } }, origin = [-100, 3], admitted = "Yes" },
+  { window = { rows = { from = 3, to = 3 }, columns = { from = 3, to = 3 } }, origin = [-100, 3], admitted = "No" },
+  { window = { rows = { from = 3, to = 3 }, columns = { from = 3, to = 2 } }, origin = [-100, 3], accepted = "No" },
+  { window = { rows = { from = 3, to = 2 } }, origin = [-100, 3], accepted = "No" },
 ]
 clips = [
-  { clip = { leaves_out = { from = 3, to = 3 } }, accepted = true },
-  { clip = { leaves_out = { from = 3, to = 2 } }, accepted = false },
-  { clip = { leaves_out = { to = 3 } }, accepted = false },
+  { clip = { leaves_out = { from = 3, to = 3 } }, accepted = "Yes" },
+  { clip = { leaves_out = { from = 3, to = 2 } }, accepted = "No" },
+  { clip = { leaves_out = { to = 3 } }, accepted = "No" },
 ]
 
 # Parse the expected hidden table through the Render fixture reader. An empty
@@ -1136,12 +1136,12 @@ source = "constructed"
 entries = ["SpriteFrameShowsEachPiece"]
 slots = 16
 cases = [
-  { range = {}, accepted = true },
-  { range = { from = 3, to = 3 }, accepted = true },
-  { range = { from = 3 }, accepted = false },
-  { range = { to = 3 }, accepted = false },
-  { range = { from = 4, to = 3 }, accepted = false },
-  { range = { from = 0, to = 16 }, accepted = false },
+  { range = {}, accepted = "Yes" },
+  { range = { from = 3, to = 3 }, accepted = "Yes" },
+  { range = { from = 3 }, accepted = "No" },
+  { range = { to = 3 }, accepted = "No" },
+  { range = { from = 4, to = 3 }, accepted = "No" },
+  { range = { from = 0, to = 16 }, accepted = "No" },
 ]
 
 [[contribution]]
@@ -1182,12 +1182,12 @@ id = "C-append-cursor-admission"
 source = "constructed"
 entries = ["SpriteOwnersShareTheNextSlot"]
 cursor = [
-  { slots = 16, start = 3, restore = true, finish = { hidden = [3, 15], next = 0 }, accepts_empty = true },
-  { slots = 16, start = 17, restore = true, finish = { hidden = [], next = 0 }, accepts_empty = true, lone_refusal = "PastTheReach" },
-  { slots = 16, start = 18, restore = false, finish = { refusal = "InvalidCursor", next = 18 }, accepts_empty = false, lone_refusal = "InvalidCursor" },
-  { slots = 16, start = 65535, restore = false, finish = { refusal = "InvalidCursor", next = 65535 }, accepts_empty = false, lone_refusal = "InvalidCursor" },
-  { slots = 128, start = 136, restore = true, finish = { hidden = [], next = 0 }, accepts_empty = true, lone_refusal = "PastTheReach" },
-  { slots = 128, start = 137, restore = false, finish = { refusal = "InvalidCursor", next = 137 }, accepts_empty = false, lone_refusal = "InvalidCursor" },
+  { slots = 16, start = 3, restore = "Yes", finish = { hidden = [3, 15], next = 0 }, accepts_empty = "Yes" },
+  { slots = 16, start = 17, restore = "Yes", finish = { hidden = [], next = 0 }, accepts_empty = "Yes", lone_refusal = "PastTheReach" },
+  { slots = 16, start = 18, restore = "No", finish = { refusal = "InvalidCursor", next = 18 }, accepts_empty = "No", lone_refusal = "InvalidCursor" },
+  { slots = 16, start = 65535, restore = "No", finish = { refusal = "InvalidCursor", next = 65535 }, accepts_empty = "No", lone_refusal = "InvalidCursor" },
+  { slots = 128, start = 136, restore = "Yes", finish = { hidden = [], next = 0 }, accepts_empty = "Yes", lone_refusal = "PastTheReach" },
+  { slots = 128, start = 137, restore = "No", finish = { refusal = "InvalidCursor", next = 137 }, accepts_empty = "No", lone_refusal = "InvalidCursor" },
 ]
 
 
@@ -1198,8 +1198,8 @@ id = "C-figure-content"
 source = "constructed"
 entries = ["SpriteFigureContent"]
 figures = [
-  { key = "mark", pieces = [{ x = 9, y = 10, picture = 41 }], boxes = [{ bounds = [-2, 1, 4, 3], accepted = true }, { bounds = [8, 9, 8, 9], accepted = true }, { bounds = [4, 1, -2, 3], accepted = false }, { bounds = [4, 3, 8, 1], accepted = false }] },
-  { key = "point", pieces = [], boxes = [{ bounds = [0, 0, 0, 0], accepted = true }] },
+  { key = "mark", pieces = [{ x = 9, y = 10, picture = 41 }], boxes = [{ bounds = [-2, 1, 4, 3], accepted = "Yes" }, { bounds = [8, 9, 8, 9], accepted = "Yes" }, { bounds = [4, 1, -2, 3], accepted = "No" }, { bounds = [4, 3, 8, 1], accepted = "No" }] },
+  { key = "point", pieces = [], boxes = [{ bounds = [0, 0, 0, 0], accepted = "Yes" }] },
   { key = "paint", pieces = [{ x = -1, y = 3, picture = 70 }], boxes = [] },
 ]
 replacement = { key = "mark", pieces = [{ x = 20, y = 2, picture = 17 }], expected_pictures = [17], expected_boxes = [[-2, 1, 4, 3], [8, 9, 8, 9]] }
@@ -1306,8 +1306,8 @@ before_settings = { "0" = 3, "127" = 2 }
 after_settings = { "0" = 0, "127" = 0 }
 final_rows = { "0" = 240, "63" = 240, "127" = 240 }
 display_rows = { "0" = 240, "63" = 240, "127" = 240 }
-display_retained = false
-prepared_retained = false
+display_retained = "No"
+prepared_retained = "No"
 cursor = 0
 
 [[publication]]
@@ -1317,9 +1317,9 @@ entries = ["SpritePicturePublication"]
 plan = "C-frame-empty-plan"
 start = 17
 before_settings = { "0" = 3 }
-publish = false
-display_retained = true
-prepared_retained = true
+publish = "No"
+display_retained = "Yes"
+prepared_retained = "Yes"
 cursor = 17
 
 [[publication]]
@@ -1331,8 +1331,8 @@ before_settings = { "127" = 3 }
 preclear = [[127]]
 refusal = "StrayWrite"
 cursor = 127
-prepared_retained = true
-display_retained = true
+prepared_retained = "Yes"
+display_retained = "Yes"
 
 [[publication]]
 id = "C-publish-beyond-settings"
@@ -1379,8 +1379,8 @@ start = 17
 before_settings = { "0" = 3, "127" = 2 }
 refusal = "PastTheReach"
 cursor = 17
-prepared_retained = true
-display_retained = true
+prepared_retained = "Yes"
+display_retained = "Yes"
 
 [[publication]]
 id = "C-publish-expanded-cleanup-refusal"
@@ -1391,8 +1391,8 @@ start = 17
 before_settings = { "0" = 3, "127" = 2 }
 refusal = "OutsideTheTable"
 cursor = 17
-prepared_retained = true
-display_retained = true
+prepared_retained = "Yes"
+display_retained = "Yes"
 
 [[publication]]
 id = "C-publish-overwrite-and-cleanup"

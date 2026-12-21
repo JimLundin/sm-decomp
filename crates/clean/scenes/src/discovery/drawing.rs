@@ -51,20 +51,17 @@ impl DiscoveryDrawing {
 
 #[must_use]
 pub fn drawings(state: &DiscoveryState, scene: &DiscoveryScene) -> Vec<DiscoveryDrawing> {
-    let unseen = matches!(
-        state.baby,
+    let shell = match state.baby {
         Some(Hatchling {
             pulse: Pulse::Unseen,
             ..
-        })
-    );
-    let shell = egg::picture(state.egg, &scene.shell)
-        .filter(|_| !unseen)
-        .map(|sprite| DiscoveryDrawing {
+        }) => None,
+        _ => egg::picture(state.egg, &scene.shell).map(|sprite| DiscoveryDrawing {
             figure: Figure::Shell,
             sprite,
             anchor: scene.home.whole(),
-        });
+        }),
+    };
     let baby = state.baby.and_then(|baby| {
         pulse::picture(baby.pulse, &scene.baby).map(|sprite| DiscoveryDrawing {
             figure: Figure::Baby,

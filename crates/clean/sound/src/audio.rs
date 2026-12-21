@@ -112,13 +112,10 @@ pub struct TrackState {
     pub strength: u8,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum EchoWrites {
     Disabled,
     Enabled,
 }
-
-types::stored_choice!(EchoWrites, false => Disabled, true => Enabled);
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SongMix {

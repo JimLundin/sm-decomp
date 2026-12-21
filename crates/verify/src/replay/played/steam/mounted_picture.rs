@@ -2,9 +2,12 @@
 use super::super::{open_rows, read_lock, tests::sources};
 use super::{Place, read_vent, slots};
 use crate::replay::blackout::word;
-#[cfg(test)]
-use crate::replay::blackout::{observe::oam_bytes, seed, standing::packed_oam};
 use crate::replay::{Outcome, data_failure};
+#[cfg(test)]
+use crate::replay::{
+    blackout::seed,
+    sprites::{oam_bytes, packed_oam},
+};
 use crate::source::{ENEMY_DATA, ENEMY_FRAME_COUNTER, ENEMY_SHAKE_TIMER, SlotField};
 use actors::vent::puff::{PuffFigure, VentFacing};
 #[cfg(test)]

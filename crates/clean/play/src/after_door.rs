@@ -1,6 +1,7 @@
 use rooms::doors::{Activity, Doors, Report};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, types::serde::Deserialize)]
+#[serde(crate = "types::serde")]
 pub enum ActorsAfterDoor {
     Opportunity,
     Held,
@@ -8,7 +9,7 @@ pub enum ActorsAfterDoor {
 
 #[must_use]
 pub fn actors_after_door_report(before_door: &Doors, report: &Report) -> ActorsAfterDoor {
-    if before_door.brightening() || !report.runs[Activity::Enemies] {
+    if before_door.brightening() || !report.runs.contains(Activity::Enemies) {
         ActorsAfterDoor::Held
     } else {
         ActorsAfterDoor::Opportunity

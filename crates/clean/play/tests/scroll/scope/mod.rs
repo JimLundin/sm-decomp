@@ -1,0 +1,675 @@
+use core::num::Wrapping;
+use play::{ScrollPlayerUnsupported, admit_scroll_player};
+use player::appearance::BoostStage;
+use player::movement::{Question, Refused};
+use player::pose::{Action, Sprite};
+use player::{PlayerFrame, PlayerReport, Unplayed};
+use serde::Deserialize;
+use tilemap::{MotionRefusal, Place, Placement, RoomWorld, Run, ScrollUnsupported, Touched};
+use types::room_cell::{CellKind, StandInWay};
+use types::{
+    Buttons, Cell, GridCell, InsidePoint, Item, Pair, Parity, Parts, ScreenKind, Set, Span,
+    SpanCell, Way, World, button,
+};
+
+use super::{
+    BodySize, Candidate, Carried, Contact, Installed, PlacementRow, PlayerVisit, Receivers,
+    Vector as ScrollVector, check_contacts, complete, movement_report, no_reactions, player_inputs,
+    position, start_running, vector, xy,
+};
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", deny_unknown_fields)]
+pub(crate) enum Vector {
+    Player(Scope<PlayerCase>),
+    Geometry(Scope<GeometryCase>),
+    Places(Scope<PlacesCase>),
+    Inside(Scope<InsideCase>),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Scope<T> {
+    id: String,
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    #[serde(rename = "source")]
+    _source: super::Source,
+    fixture: String,
+    cases: Vec<T>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PlayerCase {
+    fixture: Option<String>,
+    player: PlayerVisit,
+    pose: Option<Action>,
+    #[serde(default)]
+    pad: Vec<Pad>,
+    #[serde(default)]
+    switched_on: Vec<Item>,
+    boost: Option<BoostStage>,
+    figure: Option<Sprite>,
+    restore: Option<String>,
+    blocks: Option<Run>,
+    expect: Expect,
+}
+
+#[derive(Deserialize)]
+enum Pad {
+    Right,
+    Run,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct GeometryCase {
+    fixture: Option<String>,
+    origins: Vec<Origin>,
+    stand_ins: Vec<StandIn>,
+    #[serde(default)]
+    solid: Vec<[u16; 2]>,
+    scroll_cell: Option<[u16; 2]>,
+    expect: Expect,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+enum Origin {
+    Installed,
+    Restored,
+}
+
+impl Origin {
+    fn carry(self, carried: Carried) -> Carried {
+        match self {
+            Self::Installed => carried,
+            Self::Restored => toml::from_str(&toml::to_string(&carried).unwrap()).unwrap(),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StandIn {
+    cell: [u16; 2],
+    way: StandInWay,
+    reach: i8,
+}
+
+impl From<StandIn> for Placement {
+    fn from(value: StandIn) -> Self {
+        Self::StandIn {
+            cell: xy(value.cell),
+            way: value.way,
+            reach: value.reach,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PlacesCase {
+    origins: Vec<Origin>,
+    player: Option<PlayerVisit>,
+    blocks: Option<Run>,
+    scrolls: Vec<Scroll>,
+    reserved: usize,
+    expect: Expect,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Scroll {
+    cell: [u16; 2],
+    state: Pending,
+    change: ScreenKind,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum Pending {
+    Touched,
+    Untouched,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct InsideCase {
+    fixture: Option<String>,
+    screens: Option<Vec<String>>,
+    player_at: [u16; 2],
+    scroll_cell: Option<[u16; 2]>,
+    scroll_screen: Option<[u16; 2]>,
+    #[serde(default)]
+    stand_ins: Vec<StandIn>,
+    expect: Expect,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Expect {
+    result: ResultKind,
+    requests: Option<Vec<Contact>>,
+    motion: Option<Vec<tilemap::Motion>>,
+    third_kind: Option<ScreenKind>,
+    changed_kind: Option<ScreenKind>,
+    retained_kind: Option<ScreenKind>,
+    reserved: Option<usize>,
+    target: Option<[u16; 2]>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum ResultKind {
+    Visits,
+    Movement,
+    StandIn,
+    StandInCycle,
+    DuplicatePlacement,
+    PendingPlacement,
+    Inside,
+}
+
+impl Vector {
+    pub(crate) fn check(&self) {
+        match self {
+            Self::Player(row) => row.check(check_player),
+            Self::Geometry(row) => row.check(check_geometry),
+            Self::Places(row) => row.check(check_places),
+            Self::Inside(row) => row.check(check_inside),
+        }
+    }
+}
+
+impl<T> Scope<T> {
+    fn check(&self, check: impl Fn(&str, &str, &T)) {
+        for (number, case) in self.cases.iter().enumerate() {
+            let label = format!("{} case {}", self.id, number.saturating_add(1));
+            check(&label, &self.fixture, case);
+        }
+    }
+}
+
+fn room_world<'a>(carried: &'a Carried, content: &'a tilemap::RoomContent) -> RoomWorld<'a> {
+    RoomWorld {
+        cells: &carried.blocks.cells,
+        content,
+        enemies: &[],
+    }
+}
+
+struct SelectedWorld<'a>(RoomWorld<'a>);
+
+impl World for SelectedWorld<'_> {
+    type Reason = MotionRefusal;
+
+    fn span(&self, span: Span) -> impl FnMut() -> Result<SpanCell, MotionRefusal> {
+        self.0.span(span)
+    }
+
+    fn inside_sample(&self, cell: GridCell) -> Result<SpanCell, MotionRefusal> {
+        tilemap::admit_scroll_inside(cell)?;
+        self.0.inside_sample(cell)
+    }
+
+    fn lets_through(&self, cell: Cell, way: Way) -> Result<types::TouchPassage, MotionRefusal> {
+        self.0.lets_through(cell, way)
+    }
+
+    fn solid_enemies(&self) -> &[types::Hitbox] {
+        self.0.solid_enemies()
+    }
+}
+
+#[derive(Debug)]
+pub(super) enum VisitRefusal {
+    Player(ScrollPlayerUnsupported),
+    Motion(Unplayed<MotionRefusal>),
+}
+
+pub(super) fn report(
+    carried: &Carried,
+    body: &BodySize,
+    visit: PlayerVisit,
+    inputs: &PlayerFrame,
+) -> Result<PlayerReport, VisitRefusal> {
+    let PlayerVisit::Admitted = visit else {
+        return Ok(carried.player.held());
+    };
+    admit_scroll_player(&carried.player, &inputs.items).map_err(VisitRefusal::Player)?;
+    let content = no_reactions();
+    let room = SelectedWorld(room_world(carried, &content));
+    movement_report(&carried.player, body, inputs, &room).map_err(VisitRefusal::Motion)
+}
+
+fn visit(
+    receivers: &mut Receivers<'_>,
+    carried: Carried,
+    report: PlayerReport,
+    label: &str,
+) -> Carried {
+    let completed = complete(receivers, Candidate { carried, report }).expect(label);
+    assert_eq!(
+        receivers.visits,
+        [
+            super::super::Visit::Pad,
+            super::super::Visit::Blocks,
+            super::super::Visit::Camera
+        ],
+        "{label}"
+    );
+    assert_eq!(
+        completed.camera.seen(),
+        completed.player.movement.position,
+        "{label}"
+    );
+    completed
+}
+
+fn reserved_places(carried: &Carried) -> usize {
+    carried
+        .blocks
+        .places
+        .0
+        .iter()
+        .filter(|place| **place == Place::HeldUntilRun)
+        .count()
+}
+
+fn changed_kind(installed: &Installed, carried: &Carried) -> ScreenKind {
+    let change = installed.scroll.unwrap().1;
+    let index = usize::from(change.screen.y)
+        .saturating_mul(usize::from(carried.blocks.screens.size.across()))
+        .saturating_add(usize::from(change.screen.x));
+    carried.blocks.screens.kinds[index]
+}
+
+impl Expect {
+    fn completed(&self, label: &str, carried: &Carried, receivers: &Receivers<'_>) {
+        assert_eq!(self.result, ResultKind::Visits, "{label}");
+        if let Some(requests) = &self.requests {
+            check_contacts(label, requests, &receivers.requests);
+        }
+        if let Some(moving) = &self.motion {
+            assert_eq!(
+                receivers.moving,
+                moving.iter().copied().collect::<Set<_>>(),
+                "{label}"
+            );
+        }
+        if let Some(kind) = self.third_kind {
+            assert_eq!(carried.blocks.screens.kinds[2], kind, "{label}");
+        }
+        if let Some(kind) = self.changed_kind {
+            assert_eq!(changed_kind(receivers.installed, carried), kind, "{label}");
+        }
+        if let Some(count) = self.reserved {
+            assert_eq!(reserved_places(carried), count, "{label}");
+        }
+    }
+
+    fn retained(&self, label: &str, installed: &Installed, carried: &Carried) {
+        if let Some(kind) = self.retained_kind {
+            assert_eq!(changed_kind(installed, carried), kind, "{label}");
+        }
+    }
+}
+
+fn check_player(label: &str, default: &str, case: &PlayerCase) {
+    let fixture = vector(case.fixture.as_deref().unwrap_or(default));
+    let (installed, mut carried, body) = fixture.start();
+    if let Some(waiting) = &case.restore {
+        carried = waiting_checkpoint(&fixture, carried, (&installed, &body), waiting);
+    }
+    if let Some(pose) = case.pose {
+        assert_eq!(pose, Action::Running, "{label}");
+        start_running(&mut carried);
+    }
+    carried.player.appearance.animation.stage = case.boost.unwrap_or(BoostStage::Stage0);
+    carried.player.figure.sprite = case.figure.unwrap_or(Sprite::Plain);
+    let mut inputs = player_inputs(&carried, Parity::Even);
+    inputs.held = Buttons(
+        case.pad
+            .iter()
+            .fold(0, |bits, pad| bits | pad_button(pad).0),
+    );
+    inputs.items = case.switched_on.iter().copied().collect::<Set<_>>().into();
+    let mut receivers =
+        Receivers::new(&installed, carried.camera, case.blocks.unwrap_or(Run::Runs));
+    let prepared = report(&carried, &body, case.player, &inputs);
+    if case.expect.result == ResultKind::Visits {
+        let completed = visit(&mut receivers, carried, prepared.expect(label), label);
+        case.expect.completed(label, &completed, &receivers);
+        return;
+    }
+    assert_player_refusal(label, case, &prepared);
+    assert_eq!(receivers.visits, [], "{label}");
+    assert_eq!(
+        carried.blocks.screens.kinds[2],
+        ScreenKind::Closed,
+        "{label}"
+    );
+}
+
+fn pad_button(pad: &Pad) -> Buttons {
+    match pad {
+        Pad::Right => button::RIGHT,
+        Pad::Run => button::RUN,
+    }
+}
+
+fn assert_player_refusal(
+    label: &str,
+    case: &PlayerCase,
+    report: &Result<PlayerReport, VisitRefusal>,
+) {
+    assert_eq!(case.expect.result, ResultKind::Movement, "{label}");
+    let expected = match (case.switched_on.as_slice(), case.boost, case.figure) {
+        ([Item::SpeedBooster], _, _) => ScrollPlayerUnsupported::SpeedBooster,
+        ([Item::ScrewAttack], _, _) => ScrollPlayerUnsupported::ScrewAttack,
+        ([], Some(BoostStage::Boosting), _) => ScrollPlayerUnsupported::Boosting,
+        ([], _, Some(Sprite::ScrewAttack)) => ScrollPlayerUnsupported::ScrewAttackFigure,
+        _ => panic!("{label}: missing expected player restriction"),
+    };
+    assert!(
+        matches!(report, Err(VisitRefusal::Player(actual)) if *actual == expected),
+        "{label}: {report:?}"
+    );
+}
+
+fn waiting_checkpoint(
+    fixture: &ScrollVector,
+    carried: Carried,
+    (installed, body): (&Installed, &BodySize),
+    name: &str,
+) -> Carried {
+    let cut = fixture.cut.first().unwrap();
+    assert_eq!(cut.save.as_deref(), Some(name));
+    let inputs = player_inputs(&carried, cut.parity.unwrap());
+    let moved = report(&carried, body, cut.player, &inputs).unwrap();
+    let mut receivers = Receivers::new(installed, carried.camera, cut.blocks);
+    let waiting = visit(&mut receivers, carried, moved, name);
+    let restored = Origin::Restored.carry(waiting);
+    restored.blocks.admit_scroll(&no_reactions()).unwrap();
+    assert_eq!(reserved_places(&restored), 1);
+    restored
+}
+
+fn check_geometry(label: &str, default: &str, case: &GeometryCase) {
+    let mut fixture = vector(case.fixture.as_deref().unwrap_or(default));
+    if let Some(cell) = case.scroll_cell {
+        fixture.room.scroll.as_mut().unwrap().cell = cell;
+    }
+    for &origin in &case.origins {
+        check_geometry_origin(&format!("{label} {origin:?}"), &fixture, case, origin);
+    }
+}
+
+fn check_geometry_origin(label: &str, fixture: &ScrollVector, case: &GeometryCase, origin: Origin) {
+    let (installed, mut carried, body) = fixture.start();
+    let placements: Vec<_> = case
+        .stand_ins
+        .iter()
+        .copied()
+        .map(Placement::from)
+        .collect();
+    carried.blocks.start_placements(&placements).unwrap();
+    for &at in &case.solid {
+        carried.blocks.cells.get_mut(xy(at)).unwrap().kind = CellKind::Solid;
+    }
+    let carried = origin.carry(carried);
+    let admitted = carried.blocks.admit_scroll(&no_reactions());
+    match case.expect.result {
+        ResultKind::Visits => admitted.expect(label),
+        ResultKind::StandIn => {
+            assert_stand_in_refusal(label, case, admitted, &carried);
+            case.expect.retained(label, &installed, &carried);
+            return;
+        }
+        ResultKind::StandInCycle => {
+            assert!(
+                matches!(admitted, Err(ScrollUnsupported::StandInCycle(_))),
+                "{label}: {admitted:?}"
+            );
+            return;
+        }
+        other @ (ResultKind::Movement
+        | ResultKind::DuplicatePlacement
+        | ResultKind::PendingPlacement
+        | ResultKind::Inside) => panic!("{label}: unexpected geometry result {other:?}"),
+    }
+    if let Some(target) = case.expect.target {
+        check_stand_in_answer(label, &carried, case.stand_ins[0].cell, target);
+    }
+    let inputs = player_inputs(&carried, Parity::Even);
+    let report = report(&carried, &body, PlayerVisit::Admitted, &inputs).expect(label);
+    let mut receivers = Receivers::new(&installed, carried.camera, Run::Runs);
+    let completed = visit(&mut receivers, carried, report, label);
+    case.expect.completed(label, &completed, &receivers);
+}
+
+fn assert_stand_in_refusal(
+    label: &str,
+    case: &GeometryCase,
+    admitted: Result<(), ScrollUnsupported>,
+    carried: &Carried,
+) {
+    let target = case.expect.target.unwrap();
+    assert_eq!(
+        admitted,
+        Err(ScrollUnsupported::StandIn(xy(target))),
+        "{label}"
+    );
+    check_stand_in_answer(label, carried, case.stand_ins[0].cell, target);
+}
+
+fn check_stand_in_answer(label: &str, carried: &Carried, from: [u16; 2], target: [u16; 2]) {
+    if from[1] >= 256 {
+        return;
+    }
+    let content = no_reactions();
+    let room = room_world(carried, &content);
+    let first = GridCell::try_from(xy(from)).unwrap();
+    let answer = (room.span(Span::one(first)))().unwrap();
+    assert_eq!(
+        answer.block,
+        types::Block::StandsFor(Some(GridCell::try_from(xy(target)).unwrap())),
+        "{label}"
+    );
+}
+
+fn check_places(label: &str, default: &str, case: &PlacesCase) {
+    let mut fixture = vector(default);
+    let placement = fixture.room.scroll.take().unwrap();
+    for &origin in &case.origins {
+        check_places_origin(
+            &format!("{label} {origin:?}"),
+            &fixture,
+            case,
+            (origin, &placement),
+        );
+    }
+}
+
+fn check_places_origin(
+    label: &str,
+    fixture: &ScrollVector,
+    case: &PlacesCase,
+    (origin, placement): (Origin, &PlacementRow),
+) {
+    let (mut installed, mut carried, body) = fixture.start();
+    install_scroll_places(&mut carried, case, placement);
+    let change = tilemap::ScreenChange {
+        screen: xy(placement.screen),
+        becomes: placement.becomes,
+    };
+    installed.scroll = Some((xy(placement.cell), change));
+    let carried = origin.carry(carried);
+    let admitted = carried.blocks.admit_scroll(&no_reactions());
+    if case.expect.result != ResultKind::Visits {
+        assert_places_refusal(label, case, admitted);
+        case.expect.retained(label, &installed, &carried);
+        return;
+    }
+    admitted.expect(label);
+    let inputs = player_inputs(&carried, Parity::Even);
+    let report = report(
+        &carried,
+        &body,
+        case.player.unwrap_or(PlayerVisit::Admitted),
+        &inputs,
+    )
+    .expect(label);
+    let mut receivers =
+        Receivers::new(&installed, carried.camera, case.blocks.unwrap_or(Run::Runs));
+    let completed = visit(&mut receivers, carried, report, label);
+    case.expect.completed(label, &completed, &receivers);
+}
+
+fn install_scroll_places(carried: &mut Carried, case: &PlacesCase, placement: &PlacementRow) {
+    let scrolls: Vec<_> = case
+        .scrolls
+        .iter()
+        .map(|scroll| Placement::Scroll {
+            cell: xy(scroll.cell),
+            changes: vec![tilemap::ScreenChange {
+                screen: xy(placement.screen),
+                becomes: scroll.change,
+            }],
+        })
+        .collect();
+    carried.blocks.start_placements(&scrolls).unwrap();
+    let mounted = carried
+        .blocks
+        .places
+        .0
+        .iter_mut()
+        .rev()
+        .filter_map(|place| match place {
+            Place::Scroll(scroll) => Some(scroll),
+            Place::Free | Place::HeldUntilRun | Place::OtherPart | Place::Running(_) => None,
+        });
+    for (mounted, row) in mounted.zip(&case.scrolls) {
+        mounted.touched = match row.state {
+            Pending::Touched => Touched::Yes,
+            Pending::Untouched => Touched::No,
+        };
+    }
+    for place in carried
+        .blocks
+        .places
+        .0
+        .iter_mut()
+        .rev()
+        .filter(|place| **place == Place::Free)
+        .take(case.reserved)
+    {
+        *place = Place::HeldUntilRun;
+    }
+}
+
+fn assert_places_refusal(label: &str, case: &PlacesCase, actual: Result<(), ScrollUnsupported>) {
+    let expected = match case.expect.result {
+        ResultKind::DuplicatePlacement => {
+            ScrollUnsupported::DuplicatePlacement(xy(case.scrolls[0].cell))
+        }
+        ResultKind::PendingPlacement => ScrollUnsupported::PendingPlacement,
+        other @ (ResultKind::Visits
+        | ResultKind::Movement
+        | ResultKind::StandIn
+        | ResultKind::StandInCycle
+        | ResultKind::Inside) => panic!("{label}: unexpected place result {other:?}"),
+    };
+    assert_eq!(actual, Err(expected), "{label}");
+}
+
+fn check_inside(label: &str, default: &str, case: &InsideCase) {
+    let mut fixture = vector(case.fixture.as_deref().unwrap_or(default));
+    if let Some(screens) = &case.screens {
+        fixture.room.screens.clone_from(screens);
+    }
+    if let Some(cell) = case.scroll_cell {
+        fixture.room.scroll.as_mut().unwrap().cell = cell;
+    }
+    if let Some(screen) = case.scroll_screen {
+        fixture.room.scroll.as_mut().unwrap().screen = screen;
+    }
+    let (installed, mut carried, body) = fixture.start();
+    let placements: Vec<_> = case
+        .stand_ins
+        .iter()
+        .copied()
+        .map(Placement::from)
+        .collect();
+    carried.blocks.start_placements(&placements).unwrap();
+    carried.player.movement.position = position(case.player_at);
+    carried.camera = super::viewport(fixture.before.camera, case.player_at);
+    carried.blocks.admit_scroll(&no_reactions()).unwrap();
+    let inputs = player_inputs(&carried, Parity::Even);
+    check_movement_only_inside(label, &carried, case.expect.target);
+    let guarded = report(&carried, &body, PlayerVisit::Admitted, &inputs);
+    if case.expect.result == ResultKind::Inside {
+        assert_inside_refusal(label, &carried, &body, &guarded);
+        case.expect.retained(label, &installed, &carried);
+        return;
+    }
+    let mut receivers = Receivers::new(&installed, carried.camera, Run::Runs);
+    let completed = visit(&mut receivers, carried, guarded.expect(label), label);
+    case.expect.completed(label, &completed, &receivers);
+    let target = xy(case.expect.target.unwrap());
+    assert!(
+        receivers.requests.contains(&tilemap::Request::Meets {
+            cell: target,
+            meeting: tilemap::Meeting::Inside(InsidePoint::Centre)
+        }),
+        "{label}"
+    );
+}
+
+fn check_movement_only_inside(label: &str, carried: &Carried, expected: Option<[u16; 2]>) {
+    let position = carried.player.movement.position;
+    let original = GridCell::holding(Pair {
+        x: position.x.pixel(),
+        y: position.y.pixel(),
+    });
+    let content = no_reactions();
+    let world = room_world(carried, &content);
+    let mut answer = world.inside_sample(original);
+    while let Ok(SpanCell {
+        block: types::Block::StandsFor(Some(next)),
+        ..
+    }) = answer
+    {
+        answer = (world.span(Span::one(next)))();
+    }
+    assert_eq!(
+        answer.ok().map(|answer| answer.cell),
+        expected.map(xy),
+        "{label}: movement-only centre answer"
+    );
+}
+
+fn assert_inside_refusal(
+    label: &str,
+    carried: &Carried,
+    body: &BodySize,
+    actual: &Result<PlayerReport, VisitRefusal>,
+) {
+    let Err(VisitRefusal::Motion(Unplayed::Refused(Refused {
+        question: Question::Span { span, cell },
+        reason: MotionRefusal::OutsideInsidePoint(point),
+    }))) = actual
+    else {
+        panic!("{label}: {actual:?}");
+    };
+    assert_eq!(point, cell, "{label}");
+    assert_eq!(*span, Span::one(*cell), "{label}");
+    let bottom = carried.player.movement.position.y.pixel() + body.radius.y - Wrapping(1);
+    let first = GridCell::holding(Pair {
+        x: carried.player.movement.position.x.pixel(),
+        y: bottom,
+    });
+    assert_eq!(
+        *cell, first,
+        "{label}: first outside sample before any lookup"
+    );
+}

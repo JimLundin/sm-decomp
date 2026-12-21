@@ -1,14 +1,7 @@
 use enum_map::Enum;
 use types::room_cell::StandInWay;
 use types::serde::{Deserialize, Serialize};
-use types::{Cell, Screen, ScreenKind, Way};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Point {
-    Top,
-    Centre,
-    Bottom,
-}
+use types::{Cell, InsidePoint, InsideTouch, ReachedTouch, Screen, ScreenKind, Way};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
 pub enum HitBy {
@@ -20,7 +13,8 @@ pub enum HitBy {
     SuperMissile,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Deserialize)]
+#[serde(crate = "types::serde")]
 pub enum Motion {
     Dashing,
     Shinesparking,
@@ -33,14 +27,33 @@ pub enum Request {
     OtherPart,
 }
 
+impl From<InsideTouch> for Request {
+    fn from(inside: InsideTouch) -> Self {
+        Self::Meets {
+            cell: inside.room_cell,
+            meeting: Meeting::Inside(inside.point),
+        }
+    }
+}
+
+impl From<ReachedTouch> for Request {
+    fn from(reached: ReachedTouch) -> Self {
+        Self::Meets {
+            cell: reached.room_cell,
+            meeting: Meeting::Touch(reached.touch.way),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Meeting {
-    Inside(Point),
+    Inside(InsidePoint),
     Touch(Way),
     Hit(HitBy),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(crate = "types::serde")]
 pub enum Run {
     Runs,
     Paused,

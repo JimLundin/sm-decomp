@@ -6,7 +6,9 @@ from std.collections import FrozenList, FrozenOrderedDict
 from std.schema import TomlValue
 
 from sm_tools.ci.core.replay_data import ROW
+from sm_tools.oracle.core.raw_record import full_refusal
 from sm_tools.oracle.shell.recording import LockRow, Segment, write_lock
+from sm_tools.shell.io import ensure_directory, file_task, read_bytes
 from sm_tools.shell.repository_data import read, seed_start
 
 
@@ -57,12 +59,15 @@ def copy_pinned(
     source: Path, folder: Path, *, part: Path, digest: str, reason: str
 ) -> bytes:
     original = source / part
-    data = original.read_bytes()
+    data = read_bytes(original)
     if sha256(data).hexdigest() != digest:
         raise ValueError(reason)
+    if part.suffix == ".record" and (refusal := full_refusal(data)):
+        message = f"{part}: {refusal}"
+        raise ValueError(message)
     destination = folder / part
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    _ = destination.write_bytes(data)
+    ensure_directory(destination.parent)
+    _ = file_task(destination.write_bytes, data)
     return data
 
 
@@ -106,14 +111,14 @@ def copy_start(
         case pin:
             pass
     _ = copy_pinned(
-        source, segment.folder, part=seed, digest=pin, reason="seed_pin"
-    )
-    _ = copy_pinned(
         source,
         segment.folder,
         part=seed.with_suffix(".record"),
         digest=preceding,
         reason="seed_record_pin",
+    )
+    _ = copy_pinned(
+        source, segment.folder, part=seed, digest=pin, reason="seed_pin"
     )
 
 

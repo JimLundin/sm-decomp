@@ -38,6 +38,7 @@ serde = { workspace = true, features = ["derive"] }
 toml.workspace = true
 
 [dev-dependencies]
+tempfile.workspace = true
 rayon.workspace = true
 
 [lints]

@@ -71,10 +71,33 @@ pub struct RidleyPicture {
     pub progress: PictureProgress,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "RidleyPictureRows")]
 pub struct RidleyPictures {
     roar_picture: RidleyPictureProgram,
     takeoff_picture: RidleyPictureProgram,
+}
+
+#[derive(Deserialize)]
+#[serde(rename = "RidleyPictures")]
+struct RidleyPictureRows {
+    roar_picture: PictureRows,
+    takeoff_picture: PictureRows,
+}
+
+#[derive(Deserialize)]
+#[serde(rename = "RidleyPictureProgram")]
+struct PictureRows {
+    rows: Program<PictureFamily>,
+}
+
+impl TryFrom<RidleyPictureRows> for RidleyPictures {
+    type Error = &'static str;
+
+    fn try_from(pictures: RidleyPictureRows) -> Result<Self, Self::Error> {
+        Self::new(pictures.roar_picture.rows, pictures.takeoff_picture.rows)
+            .ok_or("invalid Ridley picture programs")
+    }
 }
 
 impl RidleyPictures {

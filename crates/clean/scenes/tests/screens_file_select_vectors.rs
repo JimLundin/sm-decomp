@@ -1,6 +1,7 @@
 #![cfg(test)]
 
 mod menu_offers;
+mod support;
 
 use render::light::{FadeCount, Level, ScreenLight};
 use scenes::file_select::{
@@ -11,7 +12,8 @@ use scenes::file_select::{CopyAndClear, HelmetTurn, MenuItem, MenuPhase, TurnLef
 use scenes::file_select::{FileSelectStage, FileSelectState, MenuPace, MenuState};
 use scenes::menu::FrameEnd;
 use scenes::title::{DemoCountdown, TitleStage, TitleState};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
+use support::Support;
 use types::file_select::{LoadStep, Slot};
 use types::{ControllerButton, Set};
 
@@ -50,7 +52,6 @@ struct Before {
     load_step: Option<u8>,
     screen: (String, u8),
     cursor: Option<String>,
-    #[serde(default, rename = "offered", deserialize_with = "copy_and_clear")]
     copy_and_clear: Option<CopyAndClear>,
     fade_wait: Option<u16>,
     chosen: Option<String>,
@@ -64,16 +65,22 @@ struct After {
     load_step: Option<u8>,
     screen: Option<(String, u8)>,
     cursor: Option<String>,
-    #[serde(default, rename = "offered", deserialize_with = "copy_and_clear")]
     copy_and_clear: Option<CopyAndClear>,
     fade_wait: Option<u16>,
     chosen: Option<String>,
     turn_left: Option<u8>,
     requests: Option<Vec<String>>,
-    frame_goes_on: Option<bool>,
-    first_goes_on: Option<bool>,
-    unsupported: Option<bool>,
-    begun: Option<bool>,
+    frame: Option<FrameOfWork>,
+    first_frame: Option<FrameOfWork>,
+    #[serde(default)]
+    support: Support,
+    beginning: Option<FileSelectBeginning>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum FileSelectBeginning {
+    TitleStillOn,
+    Begun,
 }
 
 #[derive(Deserialize, Default)]
@@ -85,7 +92,7 @@ struct SaveAnswer {
 
 impl SaveMemory for SaveAnswer {
     fn files(&self) -> Set<Slot> {
-        self.files.iter().map(|name| (slot(name), true)).collect()
+        self.files.iter().map(|name| slot(name)).collect()
     }
 
     fn last_chosen(&self) -> Option<Slot> {
@@ -173,16 +180,6 @@ const fn load_step_number(step: LoadStep) -> u8 {
         LoadStep::Step2 => 2,
         LoadStep::Step3 => 3,
     }
-}
-
-fn copy_and_clear<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<CopyAndClear>, D::Error> {
-    Ok(Some(if bool::deserialize(deserializer)? {
-        CopyAndClear::Offered
-    } else {
-        CopyAndClear::NotOffered
-    }))
 }
 
 fn way_out(name: &str) -> Option<WayOut> {
@@ -323,7 +320,7 @@ fn buttons(vector: &Vector, names: &[String]) -> Set<ControllerButton> {
             let Some(button) = ControllerButton::from_name(name) else {
                 panic!("{}: unknown button {name}", vector.id);
             };
-            (button, true)
+            button
         })
         .collect()
 }
@@ -375,11 +372,11 @@ fn compare<T: PartialEq + std::fmt::Debug>(
     }
 }
 
-fn goes_on(frame: Option<&FileSelectReport>) -> bool {
-    let Some(report) = frame else {
-        return false;
+fn reported_frame(report: Option<&FileSelectReport>) -> FrameOfWork {
+    let Some(report) = report else {
+        return FrameOfWork::Ends;
     };
-    report.frame == FrameOfWork::GoesOn
+    report.frame
 }
 
 fn check_reports(failures: &mut Vec<String>, after: &After, reports: &[FileSelectReport]) {
@@ -391,9 +388,9 @@ fn check_reports(failures: &mut Vec<String>, after: &After, reports: &[FileSelec
     compare(failures, "requests", Some(&expected), Some(&actual));
     compare(
         failures,
-        "frame_goes_on",
-        Some(&after.frame_goes_on.unwrap_or(false)),
-        Some(&goes_on(reports.last())),
+        "frame",
+        Some(&after.frame.unwrap_or(FrameOfWork::Ends)),
+        Some(&reported_frame(reports.last())),
     );
     let first = match reports {
         [first, _second] => Some(first),
@@ -401,9 +398,9 @@ fn check_reports(failures: &mut Vec<String>, after: &After, reports: &[FileSelec
     };
     compare(
         failures,
-        "first_goes_on",
-        Some(&after.first_goes_on.unwrap_or(false)),
-        Some(&goes_on(first)),
+        "first_frame",
+        Some(&after.first_frame.unwrap_or(FrameOfWork::Ends)),
+        Some(&reported_frame(first)),
     );
 }
 
@@ -429,7 +426,7 @@ fn check_state(failures: &mut Vec<String>, after: &After, state: &Flat) {
     );
     compare(
         failures,
-        "offered",
+        "copy_and_clear",
         after.copy_and_clear.as_ref(),
         state.copy_and_clear.as_ref(),
     );
@@ -467,11 +464,15 @@ fn run_from(vector: &Vector, before: &Before, save: &SaveAnswer) -> Vec<String> 
     let mut state = state(before);
     let result = frame_end(&mut state, frame_end_of(vector), save, &rules(vector));
     let mut failures = Vec::new();
-    match (result, vector.after.unsupported.unwrap_or(false)) {
-        (Err(UnsupportedWayOut(_)), true) => {}
-        (Err(UnsupportedWayOut(way)), false) => failures.push(format!("unsupported after {way:?}")),
-        (Ok(_), true) => failures.push("expected unsupported".to_owned()),
-        (Ok(reports), false) => check_played(&mut failures, &vector.after, &reports, state),
+    match (result, vector.after.support) {
+        (Err(UnsupportedWayOut(_)), Support::Unsupported) => {}
+        (Err(UnsupportedWayOut(way)), Support::Supported) => {
+            failures.push(format!("unsupported after {way:?}"));
+        }
+        (Ok(_), Support::Unsupported) => failures.push("expected unsupported".to_owned()),
+        (Ok(reports), Support::Supported) => {
+            check_played(&mut failures, &vector.after, &reports, state);
+        }
     }
     failures
 }
@@ -483,13 +484,18 @@ fn run_from_title(vector: &Vector, title: &str, save: &SaveAnswer) -> Vec<String
     };
     let beginning = begin_after_title(&title, frame_end_of(vector), save, &rules(vector));
     let mut failures = Vec::new();
-    match (beginning, vector.after.begun.unwrap_or(true)) {
-        (Beginning::TitleStillOn, false) => {}
-        (Beginning::TitleStillOn, true) => {
+    match (
+        beginning,
+        vector.after.beginning.unwrap_or(FileSelectBeginning::Begun),
+    ) {
+        (Beginning::TitleStillOn, FileSelectBeginning::TitleStillOn) => {}
+        (Beginning::TitleStillOn, FileSelectBeginning::Begun) => {
             failures.push("file select did not begin".to_owned());
         }
-        (Beginning::Begun { .. }, false) => failures.push("file select began".to_owned()),
-        (Beginning::Begun { state, reports }, true) => {
+        (Beginning::Begun { .. }, FileSelectBeginning::TitleStillOn) => {
+            failures.push("file select began".to_owned());
+        }
+        (Beginning::Begun { state, reports }, FileSelectBeginning::Begun) => {
             check_played(&mut failures, &vector.after, &reports, state);
         }
     }

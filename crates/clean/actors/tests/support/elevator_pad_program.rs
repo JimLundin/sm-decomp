@@ -10,9 +10,16 @@ use types::program::{At, Cursor, Frames, Step, StepIndex, Times};
 use types::{Fixed, Parts};
 
 use super::source::Source;
-use crate::flag::RecordedFlag;
 use crate::pad_fixture::REFERENCE_SHOWS;
 use crate::{DrawnRow, drawn_row, point, point_row};
+use crate::{PadHold, ProgramAdvance};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+enum PadRelease {
+    #[default]
+    Held,
+    Released,
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -61,11 +68,11 @@ struct AssemblyRow {
     her_y: u16,
     #[serde(default)]
     her_fraction: u16,
-    held: RecordedFlag,
+    held: PadHold,
     pad: Option<SavedPad>,
     cover: Option<[u16; 2]>,
     #[serde(default)]
-    released: RecordedFlag,
+    released: PadRelease,
     drawn: Option<DrawnRow>,
 }
 
@@ -125,7 +132,7 @@ impl SavedPad {
 #[serde(deny_unknown_fields)]
 struct TurnRow {
     arrival: Option<[u16; 2]>,
-    advance: Option<RecordedFlag>,
+    advance: Option<ProgramAdvance>,
     her_y: Option<u16>,
     after: AssemblyRow,
 }
@@ -143,8 +150,8 @@ impl Shaft {
                 position: point(position),
             }),
         };
-        assert_eq!(assembly.holds_her(), row.held.is_set());
-        assert!(row.drawn.is_none() && !row.released.is_set());
+        assert_eq!(assembly.holds_her(), row.held == PadHold::Holds);
+        assert!(row.drawn.is_none() && row.released == PadRelease::Held);
         Self {
             assembly,
             her_y: types::fixed(Wrapping(row.her_y), row.her_fraction),
@@ -170,13 +177,17 @@ impl Shaft {
         AssemblyRow {
             her_y: self.her_y.pixel().0,
             her_fraction: self.her_y.sub(),
-            held: held.into(),
+            held: if held { PadHold::Holds } else { PadHold::Free },
             pad: self
                 .assembly
                 .pad
                 .map(|pad| SavedPad::observed(pad, program)),
             cover: self.assembly.cover.map(|cover| point_row(cover.position)),
-            released: (was_held && !held).into(),
+            released: if was_held && !held {
+                PadRelease::Released
+            } else {
+                PadRelease::Held
+            },
             drawn,
         }
     }
@@ -193,7 +204,7 @@ impl Shaft {
         if let Some(y) = row.her_y {
             self.her_y = types::fixed(Wrapping(y), self.her_y.sub());
         }
-        if row.advance == Some(RecordedFlag::Clear) {
+        if row.advance == Some(ProgramAdvance::Skipped) {
             return None;
         }
         let step = self.assembly.run(self.her_y, rules, program);

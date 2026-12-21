@@ -31,13 +31,30 @@ pub struct ExploredMap {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum MapAvailability {
     Unmapped,
     Mapped,
 }
 
-types::stored_choice!(MapAvailability, false => Unmapped, true => Mapped);
+impl MapAvailability {
+    #[must_use]
+    pub const fn of(status: session::progress::MapStatus) -> Self {
+        if status.is_known() {
+            Self::Mapped
+        } else {
+            Self::Unmapped
+        }
+    }
+
+    #[must_use]
+    pub fn collected(maps: &Set<Area>, area: Area) -> Self {
+        if maps.contains(area) {
+            Self::Mapped
+        } else {
+            Self::Unmapped
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, Serialize, Deserialize)]
 pub enum UploadContent {
@@ -225,22 +242,16 @@ pub struct Mosaic {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum WindowMask {
     Clear,
     Applied,
 }
 
-types::stored_choice!(WindowMask, false => Clear, true => Applied);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum ColourBlending {
     Off,
     On,
 }
-
-types::stored_choice!(ColourBlending, false => Off, true => On);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DisplaySettings {

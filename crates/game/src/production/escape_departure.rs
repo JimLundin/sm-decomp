@@ -1,7 +1,6 @@
 use super::played::{departure, explosion, front_end::Cartridge, landing_site, zebes};
 use super::{AdmissionFault, ProductionFault, Unsupported, blackout};
-use crate::state::video::{DMA_CHANNELS, Video};
-use data::assets::countdown::IndirectHdmaStart;
+use crate::state::video::Video;
 use flow::modes::{Mode, ModeEnd, hand_on};
 use serde::{Deserialize, Serialize};
 use session::progress::Progress;
@@ -9,7 +8,6 @@ use session::progress::Progress;
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Content {
     pub shaft: blackout::Content,
-    pub raster_opening: [Option<IndirectHdmaStart>; DMA_CHANNELS],
     pub departure: departure::Content,
 }
 
@@ -92,14 +90,6 @@ impl State {
                 (&content.shaft, progress.inventory.supplies),
             )
             .map_err(|f| ProductionFault::Unsupported(Unsupported::Blackout(f)))?;
-        if out
-            .requests
-            .contains(&blackout::Request::DisableShaftInterrupts)
-        {
-            crate::exact::encode::dma::restart_indirect(video, &content.raster_opening)
-                .ok_or(blackout::Fault::Picture)
-                .map_err(|why| ProductionFault::Unsupported(Unsupported::Blackout(why)))?;
-        }
         let Some(dispatch) = out.dispatch else {
             return Ok(Output::Blackout(Box::new(out)));
         };

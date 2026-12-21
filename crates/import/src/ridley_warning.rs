@@ -226,10 +226,9 @@ fn caption(read: Reader<'_>, dest: u16, bytes: &[u8], palette: u8) -> Result<Lin
         .iter()
         .map(|&word| cell(u16::from_le_bytes(word)))
         .collect();
-    if !cells
-        .iter()
-        .all(|cell| bool::from(cell.priority) && cell.palette.0 == palette)
-    {
+    if !cells.iter().all(|cell| {
+        cell.priority == data::assets::art::BackgroundPriority::Front && cell.palette.0 == palette
+    }) {
         return Err(read.refused(Why::Layout));
     }
     Ok(Line { first, cells })

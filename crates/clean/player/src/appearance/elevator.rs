@@ -118,26 +118,26 @@ pub enum BodyRow {
     LowerSecond,
 }
 
-#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub struct BodyHalf<T> {
     pub pieces: Vec<BodyPiece>,
     pub first_strip: T,
     pub second_strip: Option<T>,
 }
 
-#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub struct StandingStepArt<T> {
     pub upper: BodyHalf<T>,
     pub lower: BodyHalf<T>,
 }
 
-#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub struct StandingPoseArt<T> {
     pub displacement: ArtDisplacement,
     pub steps: BTreeMap<Step, StandingStepArt<T>>,
 }
 
-#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub struct ElevatorArt<T> {
     pub left: StandingPoseArt<T>,
     pub right: StandingPoseArt<T>,

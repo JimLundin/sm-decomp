@@ -40,7 +40,7 @@ fn playback_admission_checks_the_saved_phase_against_its_content() {
     ));
 
     let mut invalid_pad = sample;
-    invalid_pad.pressed[PadAction::Fire] = true;
+    invalid_pad.pressed.insert(PadAction::Fire);
     assert!(matches!(
         admit(ScenePhase::Approach(TimelinePlace {
             last: invalid_pad,

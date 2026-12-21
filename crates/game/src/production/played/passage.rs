@@ -1,6 +1,5 @@
 use super::{Content, Fault, Rules};
 use crate::production::played::room_video::RoomVideo;
-use crate::production::played::station::ActorFault;
 use crate::production::room_loading::{self, LoadFault};
 use crate::production::shaft_entry;
 use actors::population::stage::Stage;
@@ -111,13 +110,11 @@ pub struct Timing {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Admitted {
+    pub blocks: tilemap::Run,
     pub contents: rooms::doors::ContentsProgress,
     pub enemy_tiles: EnemyTileTransfer,
     pub shaft_background: super::ShaftBackground,
-    pub shaft_raster: ShaftRaster,
-    pub room_hdma: RoomHdma,
     pub audio: PassageAudio,
-    pub random: Option<shared_random::RandomSequence>,
     pub start: super::arrival::Readiness,
 }
 
@@ -125,8 +122,8 @@ pub use play::RoomSoundService;
 pub use session::modes::WorkStart;
 
 impl Timing {
-    pub(super) fn ordinary_route(self) -> actors::shaft::picture::ShaftRoute {
-        actors::shaft::picture::ShaftRoute::Play(self.work_begun.began().into())
+    pub(super) const fn ordinary_route(self) -> actors::shaft::picture::ShaftRoute {
+        rooms::shaft_entry::play_route(self.work_begun)
     }
 
     #[must_use]
@@ -141,24 +138,22 @@ pub enum EnemyTileTransfer {
     Published,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ShaftRaster {
-    Pending,
-    Finished,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RoomHdma {
-    Hold,
-    Reset,
-    RidleyMainScreenComplete,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PassageAudio {
     pub service: RoomSoundService,
     pub sounds_sent: PassageSounds,
     pub music: sound::MusicReply,
+}
+
+impl PassageAudio {
+    #[must_use]
+    pub fn outside_passage(service: RoomSoundService) -> Self {
+        Self {
+            service,
+            sounds_sent: PassageSounds::Sent,
+            music: sound::MusicRequestState::POWER_ON.reply(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -232,12 +227,13 @@ impl State {
             &self.room.content,
         )
         .map_err(Fault::Load)?;
+        let reached: Vec<_> = her
+            .outcome
+            .iter()
+            .flat_map(player::movement::Outcome::reached_touches)
+            .collect();
         let play = FrameOfPlay {
-            reached: her
-                .outcome
-                .as_ref()
-                .map(|outcome| outcome.reached.as_slice())
-                .unwrap_or_default(),
+            reached: &reached,
             door_cells: &door_cells,
             here_dark: room_loading::items_dark(world, self.room.id).map_err(Fault::Load)?,
         };
@@ -284,32 +280,7 @@ impl super::State {
         (taken, admitted): (Option<&Taken>, &Admitted),
         (content, display): (&Content, super::RoomDisplay),
     ) -> Result<(), Fault> {
-        let graphics = content.graphics.as_deref();
-        let room = &self.passage.room;
-        match admitted.room_hdma {
-            RoomHdma::Reset => display.stage(|| room_video.reset_ridley_main_screen()),
-            RoomHdma::RidleyMainScreenComplete
-                if room.id == data::assets::world::rooms::CERES_RIDLEY_ROOM =>
-            {
-                let program = graphics
-                    .ok_or(Fault::Actor(ActorFault::RIDLEY_MAIN_SCREEN))?
-                    .ridley_main_screen;
-                display.stage(|| room_video.finish_ridley_main_screen(program));
-            }
-            RoomHdma::Hold | RoomHdma::RidleyMainScreenComplete => {}
-        }
-        let raster_needed = admitted.shaft_raster == ShaftRaster::Finished
-            && room.entry.haze == shaft_entry::Haze::Red
-            && room.entry.view.room.has_split();
-        let raster = if raster_needed {
-            Some(
-                &graphics
-                    .ok_or(Fault::Actor(ActorFault::SHAFT_RASTER))?
-                    .shaft_raster,
-            )
-        } else {
-            None
-        };
+        let graphics = content.graphics.as_ref();
         if let Some(tileset) = taken.map(|taken| taken.uploads) {
             self.publish_tileset(room_video, tileset, (content, display))?;
         } else {
@@ -323,11 +294,8 @@ impl super::State {
         }
         if admitted.enemy_tiles == EnemyTileTransfer::Published {
             room_video
-                .install_door_enemy_tiles(display)
+                .install_door_enemy_tiles(content.rooms.world.enemy_sheets(), display)
                 .ok_or(Fault::DoorEnemyGraphics)?;
-        }
-        if let Some(raster) = raster {
-            room_video.finish_shaft_hdma(display, raster);
         }
         Ok(())
     }
@@ -356,7 +324,7 @@ impl super::State {
         self.passage.doors = doors;
         let view = &mut self.passage.room.entry.view.room;
         *view = rooms::shaft_entry::view::after_passage_cut(*view, report);
-        if report.runs[rooms::doors::Activity::Blocks] {
+        if report.runs.contains(rooms::doors::Activity::Blocks) {
             self.passage.room.entry.run_blocks();
         }
     }
@@ -368,7 +336,7 @@ impl super::State {
         (content, rules): (&Content, &Rules),
     ) -> Result<(), Fault> {
         let ready = self.next_room(through, (progress, content), (&self.palette, clock.random))?;
-        if ready.loaded.arrival.random != clock.random {
+        if matches!(&ready.loaded.arrival.completion, Some(reply) if reply.pending_draws != 0) {
             return Err(Fault::FamiliesDrawAtSeed);
         }
         let mut enemies = super::station::Enemies::none(self.quake);
@@ -432,7 +400,7 @@ impl super::State {
         let here = &self.passage.room;
         let mut ready = load(
             &turn,
-            (here.blocks.screens.kinds, here.entry.view),
+            (Some(&here.blocks.screens), here.entry.view),
             carry,
             (
                 &content.ceres_colours,
@@ -473,7 +441,7 @@ impl State {
             .map(|_| super::shaft::EscapeShaft::place(&loaded.room.entry.view))
             .transpose()?;
         if placed.shaft_placement.is_some() {
-            let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
+            let art = &content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
             super::room_video::ShaftOverlay::install(&mut room_video.video, art, display)
                 .ok_or(Fault::Escape)?;
         }
@@ -498,10 +466,7 @@ pub struct LoadedRoom {
 
 pub fn load(
     turn: &LoadTurn<'_>,
-    (screens, mut view): (
-        [types::ScreenKind; tilemap::SCREEN_COUNT],
-        shaft_entry::View,
-    ),
+    (screens, mut view): (Option<&tilemap::Screens>, shaft_entry::View),
     carry: (&Palettes, shared_random::RandomSequence),
     (ceres_colours, door_program, stage): (
         &actors::population::placing::PopulationColourSets,
@@ -519,6 +484,7 @@ pub fn load(
         .map_err(Fault::RoomLoad)?
         .ok_or(Fault::NewGame)?;
     let built = play::RoomEntry::build(parts, screens, view.room);
+    admit_blocks(&built.blocks, &built.content)?;
     let arrival = built.arrival;
     view.room = built.view;
     let entry = shaft_entry::State::loaded(view, built.slopes, built.setup, arrival.haze)
@@ -540,6 +506,25 @@ pub fn load(
         arrival,
         placing,
     })
+}
+
+pub(crate) fn admit_blocks(
+    blocks: &tilemap::State,
+    content: &tilemap::RoomContent,
+) -> Result<(), Fault> {
+    let extent = data::room::Screens {
+        width: blocks.screens.size.across(),
+        height: blocks.screens.size.down(),
+    };
+    if u16::from(blocks.cells.width()) != extent.blocks_across()
+        || blocks.cells.cells().len() != extent.blocks()
+    {
+        return Err(Fault::CameraTurn);
+    }
+    blocks
+        .admit_scroll(content)
+        .map_err(tilemap::ScrollRefusal::Unsupported)
+        .map_err(Fault::Blocks)
 }
 
 pub(super) struct Taken {

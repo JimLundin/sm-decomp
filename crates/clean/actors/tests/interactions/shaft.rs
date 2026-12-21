@@ -7,9 +7,9 @@ use actors::population::rules::Rules;
 use actors::population::stage::Stage;
 use actors::shaft::overlay::{OverlayFigure, OverlayTurn, place_shaft_overlay};
 use actors::shaft::picture::{
-    BodyChoice, Displacement, DrawView, ElevatorAtStart, FigureId, FigureRequest, PreScrollView,
-    RoomPoint, ScreenPoint, ShaftContribution, ShaftPicture, ShaftPictureOpportunity,
-    ShaftPictureOrder, ShaftRoute,
+    BodyChoice, Displacement, DrawView, ElevatorAtStart, FigureId, FigureRequest, OverlayVisit,
+    PreScrollView, RoomPoint, ScreenPoint, ShaftContribution, ShaftPicture,
+    ShaftPictureOpportunity, ShaftPictureOrder, ShaftRoomWork, ShaftRoute,
 };
 use actors::shaft::{ActorDrawVisit, ActorPictures, ShaftDrawViews};
 use actors::vent::figures::VentDrawStyle;
@@ -28,9 +28,16 @@ use types::program::{At, Cursor, Frames, StepIndex, clip};
 use types::quake::ActorShake;
 use types::{Flip, Pair, Px};
 
-use crate::{Entry, Source, flag::RecordedFlag};
+use crate::{Entry, Source};
 
 type Picture = (u16, i16, i16);
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+enum ClockRefresh {
+    #[default]
+    Preserve,
+    Refresh,
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -44,7 +51,7 @@ pub struct Vector {
     vents: Vec<VentRow>,
     overlay_actor: Option<OverlayActor>,
     #[serde(default)]
-    refresh: RecordedFlag,
+    refresh: ClockRefresh,
     lifetime_view: Option<[u16; 2]>,
     draw_view: Option<[u16; 2]>,
     effect_shake: Option<[i16; 2]>,
@@ -88,7 +95,7 @@ impl From<Clock> for ActorClock {
 #[serde(deny_unknown_fields)]
 struct VentRow {
     position: usize,
-    ran: RecordedFlag,
+    participation: Participation,
     figure: Option<u16>,
     mount: Option<[u16; 2]>,
     offset: Option<[i16; 2]>,
@@ -97,7 +104,7 @@ struct VentRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct OverlayActor {
-    ran: RecordedFlag,
+    participation: Participation,
     figure: u16,
     centre: [u16; 2],
     radius: u16,
@@ -288,11 +295,7 @@ const fn pixels([x, y]: [u16; 2]) -> Pair<Px> {
 
 impl Vector {
     fn overlay_request(&self, actor: &OverlayActor) -> (ActorClock, Option<FigureRequest>) {
-        let participation = if actor.ran.is_set() {
-            Participation::Ran
-        } else {
-            Participation::Skipped
-        };
+        let participation = actor.participation;
         let mut clock = self.actor.map(ActorClock::from).unwrap_or_default();
         clock.advance(participation);
         let visit = ActorDrawVisit::schedule(
@@ -307,7 +310,7 @@ impl Vector {
         let request = visit
             .zip(self.draw_view)
             .map(|(visit, view)| visit.draw(&mut clock, DrawView(point(view))));
-        if self.refresh.is_set() {
+        if self.refresh == ClockRefresh::Refresh {
             clock.refresh(participation);
         }
         (clock, request)
@@ -336,7 +339,7 @@ impl Vector {
             });
         }
         let mut actors = StationActors::new(roster).unwrap();
-        let refresh = if self.refresh.is_set() {
+        let refresh = if self.refresh == ClockRefresh::Refresh {
             ActorShake::Asked
         } else {
             ActorShake::Unasked
@@ -388,7 +391,7 @@ impl VentRow {
             clock,
             ..MountedVent::new(vent)
         };
-        let camera = if self.ran.is_set() {
+        let camera = if self.participation == Participation::Ran {
             anchor
         } else {
             Pair {
@@ -401,10 +404,7 @@ impl VentRow {
             matrix: [256, 0, 0, 256],
         };
         let participation = mounted.run((camera, view), None, (content, &Rules::default()));
-        assert_eq!(
-            participation.participation() == Participation::Ran,
-            self.ran.is_set()
-        );
+        assert_eq!(participation.participation(), self.participation);
         let [x, y] = self.offset.unwrap_or_default().map(i32::from);
         mounted.offset = VentDrawOffset(Pair { x, y });
         (mounted, VentTurn::Mounted(participation))
@@ -492,8 +492,8 @@ fn check_picture(vector: &Vector, mut requests: Vec<(ShaftPictureOrder, Picture)
         draw,
     });
     let opportunity = ShaftPictureOpportunity::for_turn(
-        ShaftRoute::Play(true.into()),
-        true.into(),
+        ShaftRoute::Play(ShaftRoomWork::Continued),
+        OverlayVisit::Visited,
         ElevatorAtStart::Unlocked,
     );
     let composed = opportunity.compose(contributions.chain(body));

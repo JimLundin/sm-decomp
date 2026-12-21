@@ -1,10 +1,9 @@
 use crate::exact::art::{TILE_WORDS, cell_word, planar_words};
 use crate::exact::vram_map::{RoomRegion, RoomTarget, VideoLayout::Room, place, room_region};
-use crate::state::video::{NmiBatch, VRAM_WORDS, Video, VramSource, VramStep, VramTransfer};
+use crate::state::video::{NmiBatch, VRAM_WORDS, Video, VramStep, VramTransfer};
 use data::assets::art::{Cell, TileSheet};
-use data::dma::{BEAM_TILE_SOURCE, BusAddress, SHAFT_OVERLAY_TILE_SOURCE};
 
-const BEAM_WORDS: usize = 0x80;
+const BEAM_WORDS: usize = data::assets::landing_site::BEAM_TILES * TILE_WORDS;
 
 fn object_words(sheet: &TileSheet, words: usize) -> Option<Vec<u16>> {
     if sheet.0.len().checked_mul(TILE_WORDS)? != words || !sheet.fits_4bpp() {
@@ -14,35 +13,29 @@ fn object_words(sheet: &TileSheet, words: usize) -> Option<Vec<u16>> {
 }
 
 pub(crate) fn queue_beam(batch: &mut NmiBatch, sheet: &TileSheet) -> Option<()> {
-    queue_objects(
-        batch,
-        sheet,
-        (RoomTarget::BeamTiles, BEAM_TILE_SOURCE, BEAM_WORDS),
-    )
+    queue_objects(batch, sheet, RoomTarget::BeamTiles, BEAM_WORDS)
 }
 
 pub(crate) fn queue_overlay(batch: &mut NmiBatch, sheet: &TileSheet) -> Option<()> {
     queue_objects(
         batch,
         sheet,
-        (
-            RoomTarget::ShaftOverlay,
-            SHAFT_OVERLAY_TILE_SOURCE,
-            room_region(RoomRegion::ShaftOverlay).len(),
-        ),
+        RoomTarget::ShaftOverlay,
+        room_region(RoomRegion::ShaftOverlay).len(),
     )
 }
 
 fn queue_objects(
     batch: &mut NmiBatch,
     sheet: &TileSheet,
-    (target, from, count): (RoomTarget, BusAddress, usize),
+    target: RoomTarget,
+    count: usize,
 ) -> Option<()> {
     let words = object_words(sheet, count)?;
     batch.vram.push(VramTransfer {
         to: place(Room(target)),
         step: VramStep::Row,
-        source: VramSource::Words { from, words },
+        words,
     });
     Some(())
 }

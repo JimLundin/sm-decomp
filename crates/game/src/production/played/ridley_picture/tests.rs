@@ -57,7 +57,7 @@ fn without_ridley_only_her_picture_is_written() {
                 palette: 0,
                 size: player::appearance::ObjectSize::Small,
                 priority: 0,
-                flips: Pair { x: false, y: false },
+                flip: types::Flip::None,
             },
         }],
     }];

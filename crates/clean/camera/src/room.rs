@@ -22,13 +22,12 @@ pub enum RoomError {
 pub struct Room {
     width: usize,
     pub(crate) last: Pair<Px>,
-    run: Vec<ScreenKind>,
     pub(crate) heights: Heights,
 }
 
 impl Room {
     pub fn new(
-        run: Vec<ScreenKind>,
+        screen_count: usize,
         size: Pair<usize>,
         heights: Heights,
     ) -> Result<Self, RoomError> {
@@ -36,22 +35,21 @@ impl Room {
             x: last_edge(size.x)?,
             y: last_edge(size.y)?,
         };
-        if !matches!(size.x.checked_mul(size.y), Some(room) if room <= run.len()) {
+        if !matches!(size.x.checked_mul(size.y), Some(room) if room <= screen_count) {
             return Err(RoomError::MissingScreens);
         }
         Ok(Self {
             width: size.x,
             last,
-            run,
             heights,
         })
     }
 
-    pub(crate) fn screen(&self, at: Pair<Px>) -> ScreenKind {
+    pub(crate) fn screen(&self, screens: &[ScreenKind], at: Pair<Px>) -> ScreenKind {
         screen_number(at.y)
             .checked_mul(self.width)
             .and_then(|row| row.checked_add(screen_number(at.x)))
-            .and_then(|place| self.run.get(place).copied())
+            .and_then(|place| screens.get(place).copied())
             .unwrap_or(ScreenKind::Closed)
     }
 }

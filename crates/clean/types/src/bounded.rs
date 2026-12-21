@@ -82,9 +82,13 @@ impl<S: Holds<MIN> + Holds<MAX>, const MIN: u16, const MAX: u16> Bounded<S, MIN,
         (Some(lowest), Some(highest)) if MIN <= MAX => Some((lowest, highest)),
         _ => None,
     };
-    pub const HOLDS_VALUES: bool = Self::ENDS.is_some();
     pub const LOWEST: Self = Self::constant::<MIN>();
     pub const HIGHEST: Self = Self::constant::<MAX>();
+
+    #[must_use]
+    pub const fn holds_values() -> bool {
+        Self::ENDS.is_some()
+    }
 
     #[must_use]
     pub const fn constant<const N: u16>() -> Self
@@ -93,7 +97,7 @@ impl<S: Holds<MIN> + Holds<MAX>, const MIN: u16, const MAX: u16> Bounded<S, MIN,
     {
         const {
             match <S as Holds<N>>::VALUE {
-                Some(value) if Self::HOLDS_VALUES && MIN <= N && N <= MAX => Self(value),
+                Some(value) if Self::holds_values() && MIN <= N && N <= MAX => Self(value),
                 _ => panic!("a named constant lies outside its range"),
             }
         }
@@ -110,7 +114,7 @@ impl<S: Storage, const MIN: u16, const MAX: u16> Bounded<S, MIN, MAX> {
     {
         const {
             assert!(
-                Bounded::<S, WIDE_MIN, WIDE_MAX>::HOLDS_VALUES,
+                Bounded::<S, WIDE_MIN, WIDE_MAX>::holds_values(),
                 "the wider range fits its storage"
             );
             assert!(
@@ -203,7 +207,7 @@ impl<const MAX: u16> Bounded<u8, 0, MAX> {
     pub const fn joined(self, other: Self) -> Self {
         const {
             assert!(
-                Self::HOLDS_VALUES && (MAX & MAX.wrapping_add(1)) == 0,
+                Self::holds_values() && (MAX & MAX.wrapping_add(1)) == 0,
                 "joining requires a bound with all its low bits set"
             );
         };

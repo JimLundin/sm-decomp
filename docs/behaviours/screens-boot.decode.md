@@ -48,6 +48,11 @@ slots, sounds enabled, then the main game loop `$82:893D`, whose first finished 
 state 1, the title). The NMI handler `$80:9583` counts every NMI at `$05B8` and the requested
 ones at `$05B6`; the clear of bank `$7E` resets both.
 
+The same settling clear includes `$7E:C200..C3FF`, the future room colours. The store at
+`$80:84A5` covers the range. The last 133 colours clear on `any-power-on:257`. The observed
+opening leaves the goal clear until the first room takes it. The way this appears in the
+room and the scoped-seed boundary belong to [Arrival](screens-arrival.decode.md#first-room-colours).
+
 ## RAM mapping
 
 | Quantity | Source | Notes |
@@ -120,9 +125,12 @@ Not compared, and why:
 - The APU port contents: the upload is the audio side's, and only its end is borrowed.
 - The pad: the movie alternates Start and A from frame 0, and the game reads it from cut 18
   (`$8B`, `$8F`). No boot rule acts on it, and the soft-reset combination is never held.
-- The emulator's power-on fill: work RAM at cut 0 is 55h throughout, and SRAM is one value
-  throughout until cut 263. The engine reads none of it. SRAM at power-on is the movie's
-  starting save memory, which P2 reads at 262 to 270.
+- None of the four locked movies supplies a starting save or an initial memory image.
+  With no prior save, the platform starts with an erased battery. An independent
+  read-only run of the any% movie shows all 8,192 bytes at FFh before the first
+  save scan. The production run checks the starting image at cut 0 and the durable
+  result at the title handover. It does not claim the interrupted cartridge writes.
+  A returning player can still supply an existing image.
 
 Borrowed (named in the runner's `BORROWED`), both under MODEL decisions 35 and 37:
 - whether each frame's work finished (the existing lag input, extended to vblanks without NMI);

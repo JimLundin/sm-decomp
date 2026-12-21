@@ -12,9 +12,14 @@ from typing import Final, final
 from zipfile import ZipFile
 lazy from collections.abc import Callable, Iterator
 
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    grouped,
+)
 from std.record import record
-from std.result import Ok, catching, raised
+from std.result import Err, Ok, catching, raised
 lazy from std.collections import (
     OrderedMapping,
     OrderedSequence,
@@ -25,6 +30,7 @@ lazy from std.collections import (
 
 from sm_tools.ci.core.replay_data import CIPHER
 from sm_tools.ci.shell.replay_data import cipher_env, normalized, sha256
+from sm_tools.oracle.core.raw_record import Streams, full_refusal
 from sm_tools.oracle.core.relock import (
     ALL_PHASES,
     BUNDLE,
@@ -34,6 +40,7 @@ from sm_tools.oracle.core.relock import (
     Cut,
     Derivation,
     IndexedSeed,
+    Member,
     Player,
     Seed,
     TableSeed,
@@ -78,13 +85,34 @@ from sm_tools.oracle.core.relock import (
 )
 from sm_tools.shell import repository_data
 from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.io import file_task, read_bytes, text_output
+from sm_tools.shell.io import (
+    ensure_directory,
+    file_task,
+    is_file,
+    read_bytes,
+    temporary_directory,
+    text_output,
+)
 from sm_tools.shell.process import foreground, output, streamed
 from sm_tools.shell.repository_data import MovieSeeds
 
 LOCK: Final = ROOT / "scenarios/locks/lsnes.toml"
 MOVIE_TABLES: Final = ROOT / "movies"
 TABLE_PREFIX: Final = "room-seeds-"
+INITIAL_MOVIE_MEMBERS: Final = (
+    "authors",
+    "branchname.0",
+    "controlsversion",
+    "coreversion",
+    "gametype",
+    "projectid",
+    "rom.hint",
+    "rom.sha256",
+    "starttime.second",
+    "starttime.subsecond",
+    "subtitles",
+    "systemid",
+)
 
 type Tables = FrozenOrderedDict[str, FrozenOrderedDict[int, TableSeed]]
 
@@ -232,6 +260,7 @@ class Relock:
     windows: FrozenOrderedSet[str]
     environment: FrozenOrderedDict[str, str]
     tables: Tables
+    locked: Path | None = None
 
     def setting(self, name: str) -> str:
         value = self.environment.get(name)
@@ -270,13 +299,9 @@ class Relock:
         return Player(oracle=oracle, rom=rom, inputs=str(inputs))
 
     def native_table(
-        self, window: Window, *, capture: str, seeds: str
+        self, label: str, *, capture: str, seeds: str
     ) -> FrozenList[str]:
-        table = (
-            self.logs
-            / "tables"
-            / f"{window.movie}-{window.rung}-{capture}.toml"
-        )
+        table = self.logs / "tables" / f"{label}-{capture}.toml"
         _ = table.write_text(seeds)
         (self.out / capture).mkdir(parents=True, exist_ok=True)
         return FrozenList((
@@ -285,40 +310,67 @@ class Relock:
             str(self.out / capture),
         ))
 
-    def window_start(self, window: Window) -> FrozenList[str]:
+    def window_start(
+        self, window: Window, *, initial_movie: Path | None
+    ) -> FrozenList[str]:
+        if initial_movie is not None:
+            return FrozenList(("--initial-movie", str(initial_movie)))
         if window.rung <= 0:
             return FrozenList()
         ladders = Path(self.setting("LADDERS"))
         state = ladders / window.movie / f"{window.rung:06d}.lss"
         return FrozenList(("--from", str(state), str(window.rung)))
 
-    def window(self, window: Window) -> None:
+    def window(
+        self, window: Window, *, initial_movie: Path | None = None
+    ) -> None:
+        label = (
+            initial_movie.stem
+            if initial_movie
+            else f"{window.movie}-{window.rung}"
+        )
         tables = FrozenList(
-            self.native_table(window, capture=capture, seeds=seeds)
+            self.native_table(label, capture=capture, seeds=seeds)
             for capture, seeds in window_tables(window).items()
         )
         arguments = FrozenList((
             *(argument for table in tables for argument in table),
-            *self.window_start(window),
+            *self.window_start(window, initial_movie=initial_movie),
         ))
         command = movie_command(
             self.player(window.movie),
             frames=window_frames(window),
             arguments=arguments,
         )
-        log = self.logs / f"{window.movie}-{window.rung}.log"
+        log = self.logs / f"{label}.log"
         begun = monotonic()
         status = logged(command, log=log)
         seconds = round(monotonic() - begun)
         with log.open("a", encoding="utf-8") as output:
             _ = output.write(window_log(window, status=status, seconds=seconds))
         said(window_done(window, status=status, seconds=seconds))
+        if status != 0:
+            message = f"window {label} failed, see {log}"
+            raise ValueError(message)
+        for cut in window.cuts:
+            stem = seed_path(self.out, capture=cut.capture, index=cut.index)
+            if refusal := full_refusal(
+                recorded_bytes(stem, log=log), streams=Streams.PPU
+            ):
+                message = f"{stem}: {refusal}"
+                raise ValueError(message)
 
     def cut_phase(self) -> None:
         order = window_order(self.cuts())
         _ = (self.logs / "windows.txt").write_text(window_listing(order))
         self.staggered(
-            FrozenList(partial(self.window, window) for window in order)
+            FrozenList(
+                partial(self.window, window, initial_movie=initial_movie)
+                for group in order
+                for window, initial_movie in project_windows(
+                    group, locked=self.locked, logs=self.logs
+                )
+            )
         )
 
     def derive(self, derivation: Derivation) -> None:
@@ -360,45 +412,61 @@ class Relock:
         for cut in self.cuts():
             stem = seed_path(self.out, capture=cut.capture, index=cut.index)
             record = stem.with_suffix(".record")
-            if not record.is_file():
+            if not is_file(record):
                 continue
-            data = record.read_bytes()
             captured = captured_wram(
                 self.environment, capture=cut.capture, index=cut.index
             )
             expected = self.expected(cut, captured=captured)
-            match realign_counter(data, expected=expected), expected:
-                case int() as counter, int() as wanted:
+            match realign_counter(read_bytes(record), expected=expected):
+                case Ok(int() as counter) if expected is not None:
                     self.realign(
-                        cut, stem=stem, counter=counter, expected=wanted
+                        cut, stem=stem, counter=counter, expected=expected
                     )
-                case _:
+                case Ok():
                     pass
+                case Err(error):
+                    message = f"{cut.capture}:{cut.index}: {error}"
+                    raise ValueError(message)
 
     def realign(
         self, cut: Cut, *, stem: Path, counter: int, expected: int
     ) -> None:
         table = self.logs / "tables" / f"realign-{cut.capture}-{cut.index}.toml"
-        _ = table.write_text(
+        _ = file_task(
+            table.write_text,
             seed_toml(
                 cut.capture, index=cut.index, room=cut.room, frame=cut.frame + 1
-            )
+            ),
         )
-        realigned = self.logs / "realign"
-        realigned.mkdir(exist_ok=True)
-        command = realign_command(
-            self.player(cut.movie),
-            state=f"{stem}.lss",
-            cut=cut,
-            table_path=str(table),
-            realigned=str(realigned),
-        )
-        log = self.logs / f"realign-{cut.capture}-{cut.index}.log"
-        _ = logged(command, log=log, check=True)
-        for suffix in (".lss", ".record"):
-            _ = (realigned / f"{seed_name(cut.index)}{suffix}").replace(
-                stem.with_suffix(suffix)
+        with temporary_directory(
+            prefix="realign-", parent=stem.parent
+        ) as stage:
+            command = realign_command(
+                self.player(cut.movie),
+                state=f"{stem}.lss",
+                cut=cut,
+                table_path=str(table),
+                realigned=str(stage),
             )
+            log = self.logs / f"realign-{cut.capture}-{cut.index}.log"
+            _ = logged(command, log=log, check=True)
+            output = stage / seed_name(cut.index)
+            verdict = check_cut(
+                cut,
+                record=recorded_bytes(output, log=log),
+                expected=expected,
+                streams=Streams.PPU,
+                captured=captured_wram(
+                    self.environment, capture=cut.capture, index=cut.index
+                ),
+            )
+            if not verdict.passed:
+                raise ValueError(verdict.line)
+            for suffix in (".lss", ".record"):
+                _ = file_task(
+                    output.with_suffix(suffix).replace, stem.with_suffix(suffix)
+                )
         said(realign_done(cut, counter=counter, expected=expected))
 
     def check_cut(self, cut: Cut) -> Verdict:
@@ -461,6 +529,55 @@ class Relock:
         if "derive" in steps:
             self.derive_phase()
         return "check" not in steps or self.check_phase()
+
+
+def initial_movie_members(cut: Cut, *, locked: Path) -> FrozenList[Member]:
+    state = seed_path(locked / "seeds", capture=cut.capture, index=cut.index)
+    with ZipFile(state.with_suffix(".lss")) as archive:
+        names = FrozenOrderedSet(archive.namelist())
+        if len(archive.infolist()) != len(names):
+            message = f"{state}: duplicate saved state member"
+            raise ValueError(message)
+        if missing := FrozenOrderedSet(INITIAL_MOVIE_MEMBERS) - names:
+            message = (
+                f"{state}: missing initial movie members {', '.join(missing)}"
+            )
+            raise ValueError(message)
+        return FrozenList(
+            (name, archive.read(name)) for name in INITIAL_MOVIE_MEMBERS
+        )
+
+
+def project_windows(
+    window: Window, *, locked: Path | None, logs: Path
+) -> FrozenList[tuple[Window, Path | None]]:
+    if locked is None or window.rung > 0:
+        return FrozenList(((window, None),))
+    by_project = grouped(
+        window.cuts, by=partial(initial_movie_members, locked=locked)
+    )
+    jobs: list[tuple[Window, Path | None]] = []
+    for index, (metadata, project_cuts) in enumerate(by_project.items(), 1):
+        path = logs / f"{window.movie}-{window.rung}-{index}.lsmv"
+        with ZipFile(path, "w") as movie:
+            for name, content in metadata:
+                movie.writestr(name, content)
+            movie.writestr("input", b"")
+            movie.writestr("rerecords", b"0\n")
+            movie.writestr("rrdata", b"")
+        jobs.append((
+            Window(movie=window.movie, rung=window.rung, cuts=project_cuts),
+            path,
+        ))
+    return FrozenList(jobs)
+
+
+def recorded_bytes(stem: Path, *, log: Path) -> bytes:
+    state, record = stem.with_suffix(".lss"), stem.with_suffix(".record")
+    if not is_file(state) or not is_file(record):
+        message = f"{stem.name}: missing saved state or record, see {log}"
+        raise ValueError(message)
+    return read_bytes(record)
 
 
 def captured_wram(
@@ -545,20 +662,18 @@ def compared(old: Path, *, work: Path, capture: str, index: str) -> str:
 
 
 def recut_targets_of(
-    old: Path, *, rows: ReadableSequence[str]
+    records: ReadableSequence[Path], *, rows: ReadableSequence[str]
 ) -> OrderedSequence[tuple[str, str]]:
-    records = FrozenList(
-        (path.parent.name, path.stem)
-        for path in (old / "seeds").rglob("*.record")
-    )
+    names = FrozenList((path.parent.name, path.stem) for path in records)
     lock = repository_data.seed_starts(ROOT / LOCK)
     wanted = FrozenOrderedSet(
         raised(lock_start(lock, row=row, lock_path=str(LOCK))) for row in rows
     )
-    return recut_targets(records, wanted=wanted)
+    return recut_targets(names, wanted=wanted)
 
 
 def recut_seeds(
+    old: Path,
     plan_path: Path,
     *,
     work: Path,
@@ -579,6 +694,7 @@ def recut_seeds(
         windows=FrozenOrderedSet[str](),
         environment=FrozenOrderedDict(environment.items()),
         tables=FrozenOrderedDict(room_table_entries()),
+        locked=old,
     )
     _ = relock.run("cut")
     _ = relock.run("realign")
@@ -631,6 +747,25 @@ def replace_records(
     return tree
 
 
+def check_old_states(old: Path) -> None:
+    lock = repository_data.read(LOCK, schema=repository_data.ReplayLock)
+    for row in lock.get("row", FrozenList()):
+        pin = row.get("seed_record")
+        start = row.get("start")
+        if not isinstance(pin, str) or start == "power-on":
+            continue
+        capture, index = repository_data.seed_start(
+            LOCK, identity=row.get("id"), start=start
+        )
+        stem = seed_path(old / "seeds", capture=capture, index=index)
+        state = stem.with_suffix(".lss")
+        if not is_file(state) and not is_file(stem.with_suffix(".record")):
+            continue
+        if not is_file(state) or sha256(state) != pin:
+            message = f"{state}: saved state differs from the lock"
+            raise ValueError(message)
+
+
 def ppu_recut(
     old: Path,
     *,
@@ -639,11 +774,22 @@ def ppu_recut(
     rows: ReadableSequence[str],
     environment: ReadableMapping[str, str],
 ) -> bool:
-    (work / "logs").mkdir(parents=True, exist_ok=True)
-    targets = recut_targets_of(old, rows=rows)
+    records = file_task(sorted, file_task((old / "seeds").rglob, "*.record"))
+    targets = recut_targets_of(records, rows=rows)
+    if not targets:
+        message = "no seed records to re-cut"
+        raise ValueError(message)
+    for path in records:
+        selected = (path.parent.name, path.stem) in targets
+        expected = Streams.NONE if selected else None
+        if refusal := full_refusal(read_bytes(path), streams=expected):
+            message = f"{path}: {refusal}"
+            raise ValueError(message)
+    check_old_states(old)
+    ensure_directory(work / "logs")
     _ = sys.stdout.write(f"{recut_count(targets)}\n")
     relock = recut_seeds(
-        plan_path, work=work, targets=targets, environment=environment
+        old, plan_path, work=work, targets=targets, environment=environment
     )
     if failures := recut_failures(old, work=work, targets=targets):
         _ = sys.stderr.write("\n".join(failures) + "\n")

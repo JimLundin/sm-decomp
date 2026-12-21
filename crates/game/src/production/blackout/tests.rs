@@ -91,7 +91,6 @@ fn pending() -> (State, Video, Cartridge, Clock, Content) {
         },
         Content {
             format,
-            graphics: data::dma::Graphics::default(),
             standing: None,
             hud: None,
             ordinary: Some(ordinary()),
@@ -125,7 +124,7 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
         },
         new,
         Cut {
-            publication: Publication::Requested,
+            publication: Publication::Publishes,
             ..new
         },
     ] {
@@ -154,7 +153,7 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
                 (&mut video, &mut cartridge, &mut clock),
                 Cut {
                     work: Work::Interrupted,
-                    publication: Publication::Requested,
+                    publication: Publication::Publishes,
                     standing: None,
                 },
                 &content
@@ -204,7 +203,7 @@ fn a_checkpoint_restores_the_scene_and_the_carried_owners() {
     for (work, publication) in [
         (Work::VerticalEnded, Publication::Held),
         (Work::SaveCompleted, Publication::Held),
-        (Work::Interrupted, Publication::Requested),
+        (Work::Interrupted, Publication::Publishes),
         (Work::Fresh(ElevatorArrival::Continuing), Publication::Held),
     ] {
         state
@@ -252,30 +251,6 @@ fn an_unpublished_departure_cannot_be_admitted_as_finished() {
     );
 }
 
-fn standing_uploads() -> crate::content::StandingArt {
-    let art = standing_art();
-    let observed_source = art
-        .uploads
-        .keys()
-        .map(|&id| {
-            (
-                id,
-                data::dma::RomWords {
-                    from: data::dma::GraphicsRef {
-                        bank: 0x90,
-                        offset: 0x8000_u16.wrapping_add(id.0.wrapping_mul(32)),
-                    },
-                    words: 16,
-                },
-            )
-        })
-        .collect();
-    crate::content::StandingArt {
-        art,
-        observed_source,
-    }
-}
-
 fn standing_art() -> data::assets::samus::body::Standing {
     use data::assets::art::{Tile, TileSheet};
     use data::assets::samus::TileStrip;
@@ -300,7 +275,7 @@ fn standing_art() -> data::assets::samus::body::Standing {
             palette: 3,
             size: ObjectSize::Large,
             priority: 2,
-            flips: Pair { x: true, y: false },
+            flip: types::Flip::Across,
         },
     };
     let standing = StandingPoseArt {
@@ -374,7 +349,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
         &mut state,
         BlackoutPhase::Hold(WaitPasses::new(37).unwrap()),
     );
-    content.standing = Some(standing_uploads());
+    content.standing = Some(standing_art());
     video.memory.vram[0x6100] = 0x55;
     video.batch.oam.low[2] = OamEntry {
         x: 11,
@@ -425,11 +400,11 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     assert_eq!(held.standing_publication, StandingStrips::default());
 
     let publish = Cut {
-        publication: Publication::Requested,
+        publication: Publication::Publishes,
         ..suspended
     };
     let mut incomplete = content.clone();
-    incomplete.standing.as_mut().unwrap().art.uploads.clear();
+    incomplete.standing.as_mut().unwrap().uploads.clear();
     let saved = canonical::try_to_bytes(&(&state, &video, &cartridge, &clock)).unwrap();
     assert_eq!(
         state.advance(
@@ -453,8 +428,6 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     assert_eq!(video.memory.oam, expected_oam);
     assert_eq!(video.batch.sprites, SlotsUsed(0));
     assert_eq!(published.standing_publication, strips);
-    assert_eq!(video.dma()[1].source_bank, 0x90);
-    assert_eq!(video.dma()[1].source, 0x8060);
     for (word, expected) in [(0x6000, 1), (0x6100, 0x55), (0x6080, 3), (0x6180, 7)] {
         assert_eq!(video.memory.vram[word], expected);
     }
@@ -474,7 +447,7 @@ fn unsupported_standing_looks_leave_the_room_unchanged() {
         &mut state,
         BlackoutPhase::Hold(WaitPasses::new(37).unwrap()),
     );
-    content.standing = Some(standing_uploads());
+    content.standing = Some(standing_art());
     let before = state.clone();
     let frame = standing_frame();
     let wrong_aim = StandingFrame {
@@ -496,7 +469,7 @@ fn unsupported_standing_looks_leave_the_room_unchanged() {
             (&mut video, &mut cartridge, &mut clock),
             Cut {
                 work: Work::Fresh(ElevatorArrival::Continuing),
-                publication: Publication::Requested,
+                publication: Publication::Publishes,
                 standing: Some(standing),
             },
             &content,

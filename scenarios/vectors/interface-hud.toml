@@ -39,9 +39,9 @@
 # - before: hud (optional, default every cell the blank cell: the blank's picture in its
 #   colours, unflipped, spec SelectionHighlight); shown = { energy,
 #   missiles, super_missiles, power_bombs, selection } (optional, each default 0 or "None": the
-#   values the HUD last showed, spec §1); selection (optional, default "None"); one_shot
-#   (optional, default false): whether the selected item is the one-shot item, never true with
-#   "None" selected; mini_map_off (optional, default false): the mini-map is off (spec §1);
+#   values the HUD last showed, spec §1); selection (optional, default "None") gives "None",
+#   { Item = selectable }, or { OneShot = selectable }, with { Ammo = kind } for ammunition.
+#   mini_map gives "On" (default) or "Off" (spec §1);
 #   explored (optional, default none): the explored cells, [column, row] on her map.
 # - inputs (spec §1.3):
 #   - energy = [now, capacity]; reserve (optional, default 0): the energy in the reserve tanks;
@@ -71,13 +71,13 @@
 #   - new_area (an "OutOfPlay" step only, optional): { explored }, the step leads into another
 #     area, and explored is the cells Progress keeps for it, [column, row] (spec OutOfPlay).
 #   - collected (optional, default none): the item whose icon a pickup this frame draws.
-#   - mini_map (optional, default: the mini-map has nothing to do): runs (default true);
-#     turned_on (default false, a "Frame" or "OutOfPlay" step): the mini-map is turned on (spec
-#     `MiniMapStill`); mother_brain_falls (default false, a "Frame" step only): her first form
-#     falls this frame (spec `BossBlanksTheMap`); position = [x, y], her position in the room in
+#   - mini_map (optional, default: the mini-map has nothing to do): runs ("Runs" or "Held");
+#     turned_on ("TurnOn" or default "Unchanged", a "Frame" or "OutOfPlay" step, spec
+#     `MiniMapStill`); mother_brain_falls ("Falls" or default "NoFall", a "Frame" step only,
+#     spec `BossBlanksTheMap`); position = [x, y], her position in the room in
 #     pixels; room = { cell = [column, row], her room's top-left cell on her map, the map's top
 #     row counted as 0; blocks = [across, down], the room's size in 16 px blocks }; map = {
-#     collected, pictures, charted, beyond }: whether she has collected the map; the pictures of
+#     collected, pictures, charted, beyond }: "Collected" or default "Uncollected"; the pictures of
 #     the map's cells, "column,row" = picture (a cell not listed shows the map_blank); the cells
 #     the map charts, [column, row]; the beyond pictures (spec `LastColumnsShift`),
 #     "column,row" = picture, column from 0 (a picture not listed is the map_blank); boss (a
@@ -85,11 +85,10 @@
 #     "RidleyInNorfair" or "RidleyInCeres", the boss whose room the step enters.
 # - after: compared at the end of the step: changed (optional, default none), the HUD's cells
 #   that differ from before, "column,row" = cell, columns and rows from 0, every other cell as
-#   before; shown, selection, one_shot, mini_map_off and explored, as in before (a field left
-#   out is as before); events (default none), in the order raised: "Switched:<item>" (spec
-#   `Switching`) and "Click" (spec `SwitchClick`); and, a "Frame" step only, controls = {
-#   selection, one_shot }, the selection after the controls, before any drop (spec `Switching`):
-#   left out, the selection and one_shot after the step, so a frame with a drop gives it.
+#   before; shown, selection, mini_map and explored, as in before (a field left out is as before);
+#   events (default none), in the order raised: "Switched:<item>" (spec `Switching`) and "Click"
+#   (spec `SwitchClick`); and, a "Frame" step only, controls holds the selection after the controls,
+#   before any drop (spec `Switching`). If omitted it equals the selection after the step.
 # - Every vector holds RAM values and invented content only: no picture, map cell or room of the
 #   game. The frames the oracle recorded are the harness's cases; each has a twin here, named
 #   C-R and the case's number: its frame's counts, selection, frame count, position, room size and
@@ -139,7 +138,6 @@ hud = [
 ]
 shown = { energy = 333, missiles = 17, super_missiles = 7, power_bombs = 2, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[32, 20], [33, 19], [33, 20]]
 [vector.inputs]
 energy = [338, 399]
@@ -150,18 +148,17 @@ super_missiles = [7, 15]
 power_bombs = [2, 10]
 facing = "Left"
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [1807, 105]
 room = { cell = [25, 20], blocks = [128, 32] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "30,20" = "06Av", "30,21" = "1BAhv", "31,20" = "1DCh", "32,20" = "0DF", "33,19" = "0A7v", "33,20" = "1C8hv", "33,21" = "0C4" }
 charted = [[30, 20], [30, 21], [31, 20], [33, 20], [33, 21]]
 [vector.after]
 changed = { "7,2" = "055:3" }
 shown = { energy = 338, missiles = 17, super_missiles = 7, power_bombs = 2, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[32, 20], [33, 19], [33, 20]]
 
 [[vector]]
@@ -179,7 +176,6 @@ hud = [
 ]
 shown = { energy = 485, missiles = 17, super_missiles = 13, power_bombs = 0, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[22, 7], [23, 7], [24, 6], [24, 7], [25, 6], [26, 6]]
 [vector.inputs]
 energy = [505, 599]
@@ -192,18 +188,17 @@ equipped = ["XRayScope"]
 muted_by = "SpinJump"
 facing = "Left"
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [95, 149]
 room = { cell = [24, 6], blocks = [16, 32] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "22,7" = "1F1h", "23,7" = "06A", "24,6" = "075v", "24,7" = "1DChv", "25,6" = "0FEh", "26,6" = "0A7" }
 charted = [[22, 7], [23, 7], [24, 6], [26, 6]]
 [vector.after]
 changed = { "5,1" = "0A1:2", "6,2" = "097:3", "12,2" = "1AB:3", "15,2" = "110:3" }
 shown = { energy = 505, missiles = 19, super_missiles = 15, power_bombs = 0, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[22, 7], [23, 7], [24, 6], [24, 7], [25, 6], [26, 6]]
 
 [[vector]]
@@ -220,8 +215,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 097:3 097:3 0A3:3h 0CA:3 097:3 0DB:3 1AB:3 0B4:3 097:3 110:3 0B4:3 097:3 195:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 067:2 088:3h 088:3h 1DE:2h 0B4:3",
 ]
 shown = { energy = 1000, missiles = 29, super_missiles = 5, power_bombs = 7, selection = "GrappleBeam" }
-selection = "GrappleBeam"
-one_shot = false
+selection = { Item = "GrappleBeam" }
 explored = [[11, 14], [11, 15], [12, 14], [14, 13], [14, 14], [14, 15]]
 [vector.inputs]
 energy = [999, 1099]
@@ -232,18 +226,17 @@ super_missiles = [5, 35]
 power_bombs = [7, 35]
 equipped = ["GrappleBeam", "XRayScope"]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [182, 141]
 room = { cell = [12, 14], blocks = [96, 64] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "10,14" = "053", "10,15" = "0DCh", "11,14" = "1F1hv", "11,15" = "067", "12,14" = "06Av", "12,15" = "1BAhv", "13,14" = "1DCh", "13,15" = "0D4v", "14,13" = "0FEhv", "14,14" = "0DF", "14,15" = "1DEh" }
 charted = [[10, 14], [11, 15], [12, 14], [12, 15], [13, 14], [14, 13], [14, 15]]
 [vector.after]
 changed = { "3,0" = "0A2:5h", "6,2" = "1AB:3", "7,2" = "1AB:3" }
 shown = { energy = 999, missiles = 29, super_missiles = 5, power_bombs = 7, selection = "GrappleBeam" }
-selection = "GrappleBeam"
-one_shot = false
+selection = { Item = "GrappleBeam" }
 explored = [[11, 14], [11, 15], [12, 14], [14, 13], [14, 14], [14, 15]]
 
 [[vector]]
@@ -261,7 +254,6 @@ hud = [
 ]
 shown = { energy = 301, missiles = 32, super_missiles = 10, power_bombs = 10, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[32, 11], [32, 12], [33, 11], [33, 12], [34, 11]]
 [vector.inputs]
 energy = [300, 1099]
@@ -272,18 +264,17 @@ super_missiles = [10, 40]
 power_bombs = [10, 40]
 equipped = ["GrappleBeam", "XRayScope"]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [84, 109]
 room = { cell = [34, 11], blocks = [112, 32] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "32,10" = "06Av", "32,11" = "1BAhv", "32,12" = "087", "33,10" = "1DCh", "33,11" = "0D4v", "33,12" = "03Fhv", "34,10" = "0DF", "34,11" = "1DEh", "34,12" = "0FAv", "35,11" = "0C4", "35,12" = "0A9h", "36,11" = "0DAhv", "36,12" = "11D" }
 charted = [[32, 10], [32, 12], [33, 11], [33, 12], [34, 10], [34, 11], [35, 12], [36, 11], [36, 12]]
 [vector.after]
 changed = { "7,2" = "097:3" }
 shown = { energy = 300, missiles = 32, super_missiles = 10, power_bombs = 10, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[32, 11], [32, 12], [33, 11], [33, 12], [34, 11]]
 
 [[vector]]
@@ -301,7 +292,6 @@ hud = [
 ]
 shown = { energy = 99, missiles = 0, super_missiles = 0, power_bombs = 0, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[26, 13]]
 [vector.inputs]
 energy = [99, 99]
@@ -313,17 +303,16 @@ power_bombs = [0, 0]
 moved_by = "Held"
 facing = "Screen"
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [1408, 3]
 room = { cell = [21, 13], blocks = [128, 48] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "24,12" = "1BF", "24,13" = "0B9h", "24,14" = "044v", "26,12" = "184v", "26,13" = "07Fhv", "26,14" = "09D" }
 charted = [[24, 12], [24, 14], [26, 12], [26, 13]]
 [vector.after]
 shown = { energy = 99, missiles = 0, super_missiles = 0, power_bombs = 0, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[26, 13]]
 
 [[vector]]
@@ -340,8 +329,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 097:3 1A1:3 0A3:7h 0CA:7 097:3 061:3 0DB:3 0B4:3 097:3 1A1:3 0B4:3 097:3 1A1:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
 ]
 shown = { energy = 804, missiles = 12, super_missiles = 4, power_bombs = 4, selection = "GrappleBeam" }
-selection = "GrappleBeam"
-one_shot = false
+selection = { Item = "GrappleBeam" }
 explored = [[10, 23], [11, 23], [12, 23]]
 [vector.inputs]
 energy = [804, 899]
@@ -353,17 +341,16 @@ power_bombs = [4, 25]
 equipped = ["GrappleBeam", "XRayScope"]
 facing = "Left"
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [194, 395]
 room = { cell = [11, 22], blocks = [16, 48] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "9,23" = "07Av", "10,23" = "0AFh", "11,22" = "0B0hv", "11,23" = "075", "11,24" = "1DCh", "12,22" = "0D3v", "12,23" = "0FEhv", "12,24" = "0DF", "13,22" = "099h", "13,23" = "0A7v" }
 charted = [[9, 23], [10, 23], [11, 22], [11, 24], [12, 23], [12, 24], [13, 22], [13, 23]]
 [vector.after]
 shown = { energy = 804, missiles = 12, super_missiles = 4, power_bombs = 4, selection = "GrappleBeam" }
-selection = "GrappleBeam"
-one_shot = false
+selection = { Item = "GrappleBeam" }
 explored = [[10, 23], [11, 23], [12, 23]]
 
 [[vector]]
@@ -380,8 +367,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 195:3 1A1:3 0A3:3h 0CA:3 097:3 1F7:3 0DB:3 0B4:3 061:3 097:3 0B4:3 061:3 097:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
 ]
 shown = { energy = 174, missiles = 32, super_missiles = 10, power_bombs = 10, selection = "GrappleBeam" }
-selection = "GrappleBeam"
-one_shot = false
+selection = { Item = "GrappleBeam" }
 explored = [[38, 11], [39, 11], [40, 11]]
 [vector.inputs]
 energy = [174, 1099]
@@ -394,18 +380,17 @@ equipped = ["GrappleBeam", "XRayScope"]
 muted_by = "Grapple"
 facing = "Left"
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [1732, 133]
 room = { cell = [34, 11], blocks = [112, 32] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "38,11" = "059h", "38,12" = "0ABv", "39,11" = "0FB", "39,12" = "181h", "40,11" = "062hv", "40,12" = "07A", "41,11" = "064v", "41,12" = "0AFhv", "42,11" = "0B0h", "42,12" = "075v" }
 charted = [[38, 12], [39, 11], [39, 12], [40, 11], [41, 12], [42, 11], [42, 12]]
 [vector.after]
 changed = { "12,2" = "1A1:3" }
 shown = { energy = 174, missiles = 34, super_missiles = 10, power_bombs = 10, selection = "GrappleBeam" }
-selection = "GrappleBeam"
-one_shot = false
+selection = { Item = "GrappleBeam" }
 explored = [[38, 11], [39, 11], [40, 11]]
 
 [[vector]]
@@ -423,7 +408,6 @@ hud = [
 ]
 shown = { energy = 333, missiles = 17, super_missiles = 7, power_bombs = 1, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[32, 20], [33, 19], [33, 20]]
 [vector.inputs]
 energy = [333, 399]
@@ -434,18 +418,17 @@ super_missiles = [7, 15]
 power_bombs = [2, 10]
 facing = "Left"
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [1832, 116]
 room = { cell = [25, 20], blocks = [128, 32] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "30,20" = "06Av", "30,21" = "1BAhv", "31,20" = "1DCh", "32,20" = "0DF", "33,19" = "0A7v", "33,20" = "1C8hv", "33,21" = "0C4" }
 charted = [[30, 20], [30, 21], [31, 20], [33, 20], [33, 21]]
 [vector.after]
 changed = { "18,2" = "0DB:3" }
 shown = { energy = 333, missiles = 17, super_missiles = 7, power_bombs = 2, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[32, 20], [33, 19], [33, 20]]
 
 [[vector]]
@@ -463,7 +446,6 @@ hud = [
 ]
 shown = { energy = 804, missiles = 12, super_missiles = 4, power_bombs = 4, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[10, 23], [11, 23], [12, 23]]
 [vector.inputs]
 energy = [804, 899]
@@ -476,18 +458,17 @@ equipped = ["GrappleBeam", "XRayScope"]
 select = "Pressed"
 facing = "Left"
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [69, 144]
 room = { cell = [10, 23], blocks = [16, 16] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "9,23" = "07Av", "10,23" = "0AFh", "11,22" = "0B0hv", "11,23" = "075", "11,24" = "1DCh", "12,22" = "0D3v", "12,23" = "0FEhv", "12,24" = "0DF" }
 charted = [[9, 23], [10, 23], [11, 22], [11, 24], [12, 23], [12, 24]]
 [vector.after]
 changed = { "10,0" = "082:4", "11,0" = "1F0:4", "12,0" = "082:4h", "10,1" = "0AC:4", "11,1" = "0E5:4", "12,1" = "0AC:4h" }
 shown = { energy = 804, missiles = 12, super_missiles = 4, power_bombs = 4, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 explored = [[10, 23], [11, 23], [12, 23]]
 events = ["Switched:Missiles", "Click"]
 
@@ -506,7 +487,6 @@ hud = [
 ]
 shown = { energy = 485, missiles = 14, super_missiles = 13, power_bombs = 1, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[34, 7], [35, 7], [36, 7]]
 [vector.inputs]
 energy = [485, 599]
@@ -519,18 +499,17 @@ equipped = ["XRayScope"]
 select = "Pressed"
 muted_by = "SpinJump"
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [3051, 389]
 room = { cell = [25, 6], blocks = [192, 32] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "34,7" = "052h", "35,7" = "044", "36,7" = "084hv", "37,7" = "09Dv" }
 charted = [[34, 7], [35, 7], [37, 7]]
 [vector.after]
 changed = { "10,0" = "082:4", "11,0" = "1F0:4", "12,0" = "082:4h", "10,1" = "0AC:4", "11,1" = "0E5:4", "12,1" = "0AC:4h" }
 shown = { energy = 485, missiles = 14, super_missiles = 13, power_bombs = 1, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 explored = [[34, 7], [35, 7], [36, 7]]
 events = ["Switched:Missiles"]
 
@@ -548,8 +527,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 097:3 1A1:3 0A3:7h 0CA:7 097:3 061:3 0DB:3 0B4:3 097:3 1A1:3 0B4:3 097:3 1A1:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
 ]
 shown = { energy = 804, missiles = 12, super_missiles = 4, power_bombs = 4, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 explored = [[10, 23], [11, 23], [12, 23]]
 [vector.inputs]
 energy = [804, 899]
@@ -562,18 +540,17 @@ equipped = ["GrappleBeam", "XRayScope"]
 select = "Pressed"
 facing = "Left"
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [69, 144]
 room = { cell = [10, 23], blocks = [16, 16] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "9,23" = "07Av", "10,23" = "0AFh", "11,22" = "0B0hv", "11,23" = "075", "11,24" = "1DCh", "12,22" = "0D3v", "12,23" = "0FEhv", "12,24" = "0DF" }
 charted = [[9, 23], [10, 23], [11, 22], [11, 24], [12, 23], [12, 24]]
 [vector.after]
 changed = { "10,0" = "082:5", "11,0" = "1F0:5", "12,0" = "082:5h", "14,0" = "106:4", "15,0" = "106:4h", "10,1" = "0AC:5", "11,1" = "0E5:5", "12,1" = "0AC:5h", "14,1" = "0A8:4", "15,1" = "0A8:4h" }
 shown = { energy = 804, missiles = 12, super_missiles = 4, power_bombs = 4, selection = "SuperMissiles" }
-selection = "SuperMissiles"
-one_shot = false
+selection = { Item = { Ammo = "SuperMissiles" } }
 explored = [[10, 23], [11, 23], [12, 23]]
 events = ["Switched:SuperMissiles", "Click"]
 
@@ -591,8 +568,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 097:3 061:3 0A3:3h 0CA:3 097:3 0DB:3 097:3 0B4:3 097:3 061:3 0B4:3 097:3 195:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
 ]
 shown = { energy = 1, missiles = 20, super_missiles = 1, power_bombs = 7, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 explored = [[13, 17], [13, 18], [14, 17], [14, 18]]
 [vector.inputs]
 energy = [1, 999]
@@ -604,18 +580,17 @@ power_bombs = [7, 35]
 equipped = ["GrappleBeam", "XRayScope"]
 select = "Pressed"
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [356, 235]
 room = { cell = [13, 18], blocks = [64, 48] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "13,17" = "03D", "13,18" = "043h", "13,19" = "1BFv", "14,17" = "05Ahv", "14,18" = "066", "14,19" = "189h", "15,17" = "1D6v", "15,18" = "03Ehv", "15,19" = "184", "16,17" = "051h", "16,18" = "057v", "16,19" = "11Ehv" }
 charted = [[13, 17], [13, 19], [14, 18], [14, 19], [15, 17], [15, 18], [16, 17], [16, 19]]
 [vector.after]
 changed = { "10,0" = "082:5", "11,0" = "1F0:5", "12,0" = "082:5h", "14,0" = "106:4", "15,0" = "106:4h", "10,1" = "0AC:5", "11,1" = "0E5:5", "12,1" = "0AC:5h", "14,1" = "0A8:4", "15,1" = "0A8:4h" }
 shown = { energy = 1, missiles = 20, super_missiles = 1, power_bombs = 7, selection = "SuperMissiles" }
-selection = "SuperMissiles"
-one_shot = false
+selection = { Item = { Ammo = "SuperMissiles" } }
 explored = [[13, 17], [13, 18], [14, 17], [14, 18]]
 events = ["Switched:SuperMissiles", "Click"]
 
@@ -633,8 +608,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 195:3 0A3:3h 0CA:3 097:3 061:3 055:3 0B4:3 097:3 070:3h 0B4:3 097:3 0DB:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
 ]
 shown = { energy = 397, missiles = 18, super_missiles = 6, power_bombs = 2, selection = "SuperMissiles" }
-selection = "SuperMissiles"
-one_shot = false
+selection = { Item = { Ammo = "SuperMissiles" } }
 explored = [[29, 18], [30, 18], [31, 18]]
 [vector.inputs]
 energy = [397, 399]
@@ -645,18 +619,17 @@ super_missiles = [6, 15]
 power_bombs = [2, 10]
 cancel = "Pressed"
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [1278, 146]
 room = { cell = [27, 18], blocks = [96, 16] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "29,18" = "062h", "30,18" = "064", "31,18" = "0B0hv", "32,18" = "0D3v", "33,17" = "044", "33,18" = "099h", "33,19" = "0A7v" }
 charted = [[29, 18], [30, 18], [32, 18], [33, 17], [33, 18]]
 [vector.after]
 changed = { "14,0" = "106:5", "15,0" = "106:5h", "14,1" = "0A8:5", "15,1" = "0A8:5h" }
 shown = { energy = 397, missiles = 18, super_missiles = 6, power_bombs = 2, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[29, 18], [30, 18], [31, 18]]
 events = ["Switched:None", "Click"]
 
@@ -674,8 +647,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 195:3 0A3:3h 0CA:3 097:3 061:3 195:3 0B4:3 097:3 195:3 0B4:3 097:3 061:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
 ]
 shown = { energy = 397, missiles = 17, super_missiles = 7, power_bombs = 1, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 explored = [[32, 20], [33, 19], [33, 20]]
 [vector.inputs]
 energy = [397, 399]
@@ -687,18 +659,17 @@ power_bombs = [1, 10]
 cancel = "Pressed"
 facing = "Left"
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [2002, 139]
 room = { cell = [25, 20], blocks = [128, 32] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "30,20" = "06Av", "30,21" = "1BAhv", "31,20" = "1DCh", "32,20" = "0DF", "33,19" = "0A7v", "33,20" = "1C8hv", "33,21" = "0C4" }
 charted = [[30, 20], [30, 21], [31, 20], [33, 20], [33, 21]]
 [vector.after]
 changed = { "10,0" = "082:5", "11,0" = "1F0:5", "12,0" = "082:5h", "10,1" = "0AC:5", "11,1" = "0E5:5", "12,1" = "0AC:5h" }
 shown = { energy = 397, missiles = 17, super_missiles = 7, power_bombs = 1, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[32, 20], [33, 19], [33, 20]]
 events = ["Switched:None", "Click"]
 
@@ -716,8 +687,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 070:3h 0A3:3h 0CA:3 097:3 1F7:3 1A1:3 0B4:3 097:3 055:3 0B4:3 097:3 070:3h 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 053:2v 088:3h 088:3h 088:3h 088:3h 0B4:3",
 ]
 shown = { energy = 896, missiles = 34, super_missiles = 8, power_bombs = 6, selection = "XRayScope" }
-selection = "XRayScope"
-one_shot = false
+selection = { Item = "XRayScope" }
 explored = [[19, 15], [19, 17], [20, 15], [20, 16], [21, 16]]
 [vector.inputs]
 energy = [896, 1099]
@@ -730,18 +700,17 @@ equipped = ["GrappleBeam", "XRayScope"]
 select = "Pressed"
 muted_by = "TimeStopped"
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [275, 651]
 room = { cell = [20, 14], blocks = [96, 48] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "19,15" = "0FB", "19,16" = "181h", "19,17" = "053v", "20,15" = "062hv", "20,16" = "07A", "21,15" = "064v", "21,16" = "0AFhv", "21,17" = "06A", "22,15" = "0B0h", "22,16" = "075v", "22,17" = "1DChv", "23,15" = "0D3", "23,16" = "0FEh", "23,17" = "0DFv" }
 charted = [[19, 16], [19, 17], [20, 15], [20, 16], [21, 15], [21, 17], [22, 16], [22, 17], [23, 15], [23, 16]]
 [vector.after]
 changed = { "23,0" = "0F5:5", "24,0" = "1C9:5", "23,1" = "13A:5", "24,1" = "013:5" }
 shown = { energy = 896, missiles = 34, super_missiles = 8, power_bombs = 6, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[19, 15], [19, 17], [20, 15], [20, 16], [21, 16]]
 events = ["Switched:None"]
 
@@ -760,7 +729,6 @@ hud = [
 ]
 shown = { energy = 99, missiles = 0, super_missiles = 0, power_bombs = 0, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[26, 13]]
 [vector.inputs]
 energy = [99, 99]
@@ -772,18 +740,17 @@ power_bombs = [0, 0]
 moved_by = "Held"
 facing = "Screen"
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [1408, 257]
 room = { cell = [21, 13], blocks = [128, 48] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "24,13" = "0B9h", "24,14" = "044v", "24,15" = "099hv", "25,15" = "054v", "26,13" = "07Fhv", "26,14" = "09D", "26,15" = "185h", "27,15" = "0B2", "28,15" = "112hv" }
 charted = [[24, 14], [24, 15], [26, 13], [26, 15], [27, 15]]
 [vector.after]
 changed = { "28,0" = "07F:2hv" }
 shown = { energy = 99, missiles = 0, super_missiles = 0, power_bombs = 0, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[26, 13], [26, 14]]
 
 [[vector]]
@@ -801,7 +768,6 @@ hud = [
 ]
 shown = { energy = 99, missiles = 0, super_missiles = 0, power_bombs = 0, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[27, 6]]
 [vector.inputs]
 energy = [99, 99]
@@ -813,18 +779,17 @@ power_bombs = [0, 0]
 moved_by = "Held"
 facing = "Screen"
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [1152, 515]
 room = { cell = [23, 5], blocks = [144, 80] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "25,6" = "0FEh", "25,7" = "0DFv", "25,8" = "1DEhv", "26,6" = "0A7", "26,7" = "1C8h", "26,8" = "0C4v", "27,6" = "19Chv", "27,7" = "079", "27,8" = "0DAh", "28,6" = "1D8v", "28,7" = "094hv", "28,8" = "198", "29,6" = "1ACh", "29,7" = "0C1v", "29,8" = "059hv" }
 charted = [[25, 7], [25, 8], [26, 6], [26, 7], [27, 6], [27, 8], [28, 7], [28, 8], [29, 6], [29, 7]]
 [vector.after]
 changed = { "28,1" = "079:2" }
 shown = { energy = 99, missiles = 0, super_missiles = 0, power_bombs = 0, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[27, 6], [27, 7]]
 
 [[vector]]
@@ -842,8 +807,7 @@ hud = [
 ]
 shown = { energy = 99, missiles = 0, super_missiles = 0, power_bombs = 0, selection = "None" }
 selection = "None"
-one_shot = false
-mini_map_off = true
+mini_map = "Off"
 explored = [[18, 21], [19, 21]]
 [vector.inputs]
 energy = [99, 99]
@@ -853,17 +817,16 @@ missiles = [0, 0]
 super_missiles = [0, 0]
 power_bombs = [0, 0]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [48, 130]
 room = { cell = [20, 21], blocks = [16, 16] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "18,21" = "1DBhv", "19,21" = "0D2v", "20,21" = "1DAh" }
 charted = [[18, 21], [20, 21]]
 [vector.after]
 shown = { energy = 99, missiles = 0, super_missiles = 0, power_bombs = 0, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[18, 21], [19, 21]]
 
 
@@ -883,8 +846,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 097:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 0, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -894,8 +856,7 @@ select = "Pressed"
 [vector.after]
 changed = { "10,0" = "082:5", "11,0" = "1F0:5", "12,0" = "082:5h", "17,0" = "098:4", "18,0" = "09E:4", "10,1" = "0AC:5", "11,1" = "0E5:5", "12,1" = "0AC:5h", "17,1" = "074:4v", "18,1" = "18C:4" }
 shown = { energy = 299, missiles = 5, super_missiles = 0, power_bombs = 5, selection = "PowerBombs" }
-selection = "PowerBombs"
-one_shot = false
+selection = { Item = { Ammo = "PowerBombs" } }
 events = ["Switched:PowerBombs", "Click"]
 
 [[vector]]
@@ -912,8 +873,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "PowerBombs" }
-selection = "PowerBombs"
-one_shot = false
+selection = { Item = { Ammo = "PowerBombs" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -924,8 +884,7 @@ equipped = ["XRayScope"]
 [vector.after]
 changed = { "17,0" = "098:5", "18,0" = "09E:5", "23,0" = "0F5:4", "24,0" = "1C9:4", "17,1" = "074:5v", "18,1" = "18C:5", "23,1" = "13A:4", "24,1" = "013:4" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "XRayScope" }
-selection = "XRayScope"
-one_shot = false
+selection = { Item = "XRayScope" }
 events = ["Switched:XRayScope", "Click"]
 
 [[vector]]
@@ -943,7 +902,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 0, super_missiles = 0, power_bombs = 0, selection = "None" }
 selection = "None"
-one_shot = false
 [vector.inputs]
 energy = [299, 299]
 missiles = [0, 5]
@@ -953,7 +911,6 @@ select = "Pressed"
 [vector.after]
 shown = { energy = 299, missiles = 0, super_missiles = 0, power_bombs = 0, selection = "None" }
 selection = "None"
-one_shot = false
 events = ["Switched:None"]
 
 [[vector]]
@@ -970,7 +927,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -981,8 +937,7 @@ cancel = "Held"
 [vector.after]
 changed = { "10,0" = "082:4", "11,0" = "1F0:4", "12,0" = "082:4h", "10,1" = "0AC:4", "11,1" = "0E5:4", "12,1" = "0AC:4h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
+selection = { OneShot = { Ammo = "Missiles" } }
 events = ["Switched:Missiles", "Click"]
 
 [[vector]]
@@ -998,8 +953,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
+selection = { OneShot = { Ammo = "Missiles" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -1009,8 +963,7 @@ select = "Pressed"
 [vector.after]
 changed = { "10,0" = "082:5", "11,0" = "1F0:5", "12,0" = "082:5h", "14,0" = "106:4", "15,0" = "106:4h", "10,1" = "0AC:5", "11,1" = "0E5:5", "12,1" = "0AC:5h", "14,1" = "0A8:4", "15,1" = "0A8:4h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "SuperMissiles" }
-selection = "SuperMissiles"
-one_shot = false
+selection = { Item = { Ammo = "SuperMissiles" } }
 events = ["Switched:SuperMissiles", "Click"]
 
 [[vector]]
@@ -1026,8 +979,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "SuperMissiles" }
-selection = "SuperMissiles"
-one_shot = true
+selection = { OneShot = { Ammo = "SuperMissiles" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -1039,7 +991,6 @@ cancel = "Pressed"
 changed = { "14,0" = "106:5", "15,0" = "106:5h", "14,1" = "0A8:5", "15,1" = "0A8:5h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 events = ["Switched:None", "Click"]
 
 [[vector]]
@@ -1055,8 +1006,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -1066,8 +1016,7 @@ select = "Pressed"
 facing = "Screen"
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 
 [[vector]]
 # The weapons cancel the selection after a shot of the one-shot item
@@ -1082,8 +1031,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
+selection = { OneShot = { Ammo = "Missiles" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -1091,11 +1039,10 @@ super_missiles = [5, 5]
 power_bombs = [5, 5]
 dropped = { what = "Selection" }
 [vector.after]
-controls = { selection = "Missiles", one_shot = true }
+controls = { OneShot = { Ammo = "Missiles" } }
 changed = { "10,0" = "082:5", "11,0" = "1F0:5", "12,0" = "082:5h", "10,1" = "0AC:5", "11,1" = "0E5:5", "12,1" = "0AC:5h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 events = ["Click"]
 
 [[vector]]
@@ -1112,8 +1059,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
+selection = { OneShot = { Ammo = "Missiles" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -1122,11 +1068,10 @@ power_bombs = [5, 5]
 facing = "Screen"
 dropped = { what = "Selection" }
 [vector.after]
-controls = { selection = "Missiles", one_shot = true }
+controls = { OneShot = { Ammo = "Missiles" } }
 changed = { "10,0" = "082:5", "11,0" = "1F0:5", "12,0" = "082:5h", "10,1" = "0AC:5", "11,1" = "0E5:5", "12,1" = "0AC:5h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 events = ["Click"]
 
 [[vector]]
@@ -1142,8 +1087,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
+selection = { OneShot = { Ammo = "Missiles" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -1151,8 +1095,7 @@ super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
+selection = { OneShot = { Ammo = "Missiles" } }
 
 [[vector]]
 # The same, mod 32 under 16: plain, though it is the selected item
@@ -1167,8 +1110,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
+selection = { OneShot = { Ammo = "Missiles" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -1177,8 +1119,7 @@ power_bombs = [5, 5]
 [vector.after]
 changed = { "10,0" = "082:5", "11,0" = "1F0:5", "12,0" = "082:5h", "10,1" = "0AC:5", "11,1" = "0E5:5", "12,1" = "0AC:5h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
+selection = { OneShot = { Ammo = "Missiles" } }
 
 [[vector]]
 # A missile tank picked up while the missiles' icon is blank: the icon appears,
@@ -1204,7 +1145,6 @@ collected = "Missiles"
 changed = { "10,0" = "082:5", "11,0" = "1F0:5", "12,0" = "082:5h", "10,1" = "0AC:5", "11,1" = "0E5:5", "12,1" = "0AC:5h" }
 shown = { energy = 299, missiles = 5, super_missiles = 0, power_bombs = 0, selection = "None" }
 selection = "None"
-one_shot = false
 
 [[vector]]
 # A missile tank picked up while the icon's top-left cell shows the blank's picture in
@@ -1230,7 +1170,6 @@ collected = "Missiles"
 changed = { "10,0" = "082:5", "11,0" = "1F0:5", "12,0" = "082:5h", "10,1" = "0AC:5", "11,1" = "0E5:5", "12,1" = "0AC:5h" }
 shown = { energy = 299, missiles = 5, super_missiles = 0, power_bombs = 0, selection = "None" }
 selection = "None"
-one_shot = false
 
 [[vector]]
 # A missile tank picked up while the icon shows (highlighted): it is kept
@@ -1245,7 +1184,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
+selection = { Item = { Ammo = "Missiles" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [10, 10]
@@ -1255,8 +1194,7 @@ collected = "Missiles"
 [vector.after]
 changed = { "11,2" = "061:3", "12,2" = "097:3" }
 shown = { energy = 299, missiles = 10, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 
 [[vector]]
 # The grapple beam picked up: its icon appears
@@ -1281,7 +1219,6 @@ collected = "GrappleBeam"
 changed = { "20,0" = "040:5", "21,0" = "040:5h", "20,1" = "063:5", "21,1" = "063:5h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 
 [[vector]]
 # A count that changes while its capacity is 0 isn't drawn, and the count
@@ -1305,7 +1242,6 @@ power_bombs = [5, 5]
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 0, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 
 [[vector]]
 # Counts past what their cells hold: 1,234 missiles show 234 and 117 super
@@ -1330,7 +1266,6 @@ power_bombs = [5, 5]
 changed = { "10,2" = "0DB:3", "11,2" = "1F7:3", "12,2" = "1A1:3", "14,2" = "061:3", "15,2" = "195:3" }
 shown = { energy = 299, missiles = 1234, super_missiles = 117, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 
 [[vector]]
 # Energy 1,599 of 1,599: only fourteen tanks fit, and the digits show 99
@@ -1353,7 +1288,6 @@ power_bombs = [5, 5]
 [vector.after]
 shown = { energy = 1599, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 
 [[vector]]
 # Energy 99 of 299: both tanks empty, the digits 99
@@ -1377,7 +1311,6 @@ power_bombs = [5, 5]
 changed = { "1,1" = "0A2:5h", "2,1" = "0A2:5h" }
 shown = { energy = 99, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 
 [[vector]]
 # Energy 196 of 299: the first tank full, the second empty, the digits 96;
@@ -1402,7 +1335,6 @@ power_bombs = [5, 5]
 changed = { "2,1" = "0A2:5h", "7,2" = "070:3h" }
 shown = { energy = 196, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 
 [[vector]]
 # Selecting the grapple beam while its icon is blank: its cells stay
@@ -1418,8 +1350,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "PowerBombs" }
-selection = "PowerBombs"
-one_shot = false
+selection = { Item = { Ammo = "PowerBombs" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -1430,8 +1361,7 @@ equipped = ["GrappleBeam"]
 [vector.after]
 changed = { "17,0" = "098:5", "18,0" = "09E:5", "17,1" = "074:5v", "18,1" = "18C:5" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "GrappleBeam" }
-selection = "GrappleBeam"
-one_shot = false
+selection = { Item = "GrappleBeam" }
 events = ["Switched:GrappleBeam", "Click"]
 
 [[vector]]
@@ -1448,8 +1378,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 097:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 0, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -1459,8 +1388,7 @@ select = "Pressed"
 [vector.after]
 changed = { "10,0" = "082:5", "11,0" = "1F0:5", "12,0" = "082:5h", "17,0" = "0B4:4", "18,0" = "09E:4", "10,1" = "0AC:5", "11,1" = "0E5:5", "12,1" = "0AC:5h", "17,1" = "074:4v", "18,1" = "18C:4" }
 shown = { energy = 299, missiles = 5, super_missiles = 0, power_bombs = 5, selection = "PowerBombs" }
-selection = "PowerBombs"
-one_shot = false
+selection = { Item = { Ammo = "PowerBombs" } }
 events = ["Switched:PowerBombs", "Click"]
 
 [[vector]]
@@ -1479,8 +1407,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "PowerBombs" }
-selection = "PowerBombs"
-one_shot = false
+selection = { Item = { Ammo = "PowerBombs" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -1491,8 +1418,7 @@ equipped = ["GrappleBeam"]
 [vector.after]
 changed = { "17,0" = "098:5", "18,0" = "09E:5", "20,0" = "0B4:4v", "17,1" = "074:5v", "18,1" = "18C:5", "20,1" = "063:4", "21,1" = "063:4h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "GrappleBeam" }
-selection = "GrappleBeam"
-one_shot = false
+selection = { Item = "GrappleBeam" }
 events = ["Switched:GrappleBeam", "Click"]
 
 [[vector]]
@@ -1508,8 +1434,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -1520,8 +1445,7 @@ muted_by = "WallJump"
 [vector.after]
 changed = { "10,0" = "082:5", "11,0" = "1F0:5", "12,0" = "082:5h", "14,0" = "106:4", "15,0" = "106:4h", "10,1" = "0AC:5", "11,1" = "0E5:5", "12,1" = "0AC:5h", "14,1" = "0A8:4", "15,1" = "0A8:4h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "SuperMissiles" }
-selection = "SuperMissiles"
-one_shot = false
+selection = { Item = { Ammo = "SuperMissiles" } }
 events = ["Switched:SuperMissiles"]
 
 [[vector]]
@@ -1537,8 +1461,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -1549,8 +1472,7 @@ muted_by = "TimeStopped"
 [vector.after]
 changed = { "10,0" = "082:5", "11,0" = "1F0:5", "12,0" = "082:5h", "14,0" = "106:4", "15,0" = "106:4h", "10,1" = "0AC:5", "11,1" = "0E5:5", "12,1" = "0AC:5h", "14,1" = "0A8:4", "15,1" = "0A8:4h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "SuperMissiles" }
-selection = "SuperMissiles"
-one_shot = false
+selection = { Item = { Ammo = "SuperMissiles" } }
 events = ["Switched:SuperMissiles"]
 
 [[vector]]
@@ -1566,8 +1488,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -1578,8 +1499,7 @@ muted_by = "SpinJump"
 [vector.after]
 changed = { "10,0" = "082:5", "11,0" = "1F0:5", "12,0" = "082:5h", "14,0" = "106:4", "15,0" = "106:4h", "10,1" = "0AC:5", "11,1" = "0E5:5", "12,1" = "0AC:5h", "14,1" = "0A8:4", "15,1" = "0A8:4h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "SuperMissiles" }
-selection = "SuperMissiles"
-one_shot = false
+selection = { Item = { Ammo = "SuperMissiles" } }
 events = ["Switched:SuperMissiles"]
 
 [[vector]]
@@ -1595,8 +1515,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -1607,8 +1526,7 @@ muted_by = "Grapple"
 [vector.after]
 changed = { "10,0" = "082:5", "11,0" = "1F0:5", "12,0" = "082:5h", "14,0" = "106:4", "15,0" = "106:4h", "10,1" = "0AC:5", "11,1" = "0E5:5", "12,1" = "0AC:5h", "14,1" = "0A8:4", "15,1" = "0A8:4h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "SuperMissiles" }
-selection = "SuperMissiles"
-one_shot = false
+selection = { Item = { Ammo = "SuperMissiles" } }
 events = ["Switched:SuperMissiles"]
 
 [[vector]]
@@ -1635,7 +1553,6 @@ reserve = 50
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 
 [[vector]]
 # She has no reserve tank: the sign's cells keep what they show, as when
@@ -1661,7 +1578,6 @@ reserve = 0
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 
 [[vector]]
 # Reserve tanks on auto with energy in them, the sign shown dim: it lights
@@ -1687,7 +1603,6 @@ reserve = 50
 changed = { "8,0" = "182:7", "9,0" = "1A5:7", "8,1" = "18F:7", "9,1" = "0FF:7", "8,2" = "0A3:7h", "9,2" = "0CA:7" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 
 [[vector]]
 # Reserve tanks on auto and empty, the sign shown lit: it dims
@@ -1713,7 +1628,6 @@ reserve = 0
 changed = { "8,0" = "182:3", "9,0" = "1A5:3", "8,1" = "18F:3", "9,1" = "0FF:3", "8,2" = "0A3:3h", "9,2" = "0CA:3" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 
 [[vector]]
 # Her energy is the energy last shown, its cells showing other digits and an
@@ -1739,7 +1653,6 @@ reserve = 50
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 
 [[vector]]
 # The missiles' count is the one last shown, its cells showing other digits:
@@ -1765,7 +1678,6 @@ reserve = 50
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 
 [[vector]]
 # Her x past the room's blocks: the mini-map holds (no cell is explored,
@@ -1782,7 +1694,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[19, 10], [20, 10], [21, 9]]
 [vector.inputs]
 energy = [299, 299]
@@ -1790,16 +1701,15 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [256, 128]
 room = { cell = [20, 10], blocks = [16, 32] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "17,8" = "0BDh", "17,9" = "1AEv", "17,10" = "080hv", "17,11" = "0E9", "17,12" = "1F8h", "18,8" = "1CFv", "18,9" = "1A8hv", "18,10" = "02E", "18,11" = "08Ah", "18,12" = "0EDv", "19,8" = "02Fhv", "19,9" = "0F3", "19,10" = "1A4h", "19,11" = "0D4v", "19,12" = "1C8hv", "20,8" = "1FF", "20,9" = "196h", "20,10" = "0B2v", "20,11" = "1DBhv", "20,12" = "0F2", "21,8" = "197h", "21,9" = "087v", "21,10" = "1DEhv", "21,11" = "079", "21,12" = "1ACh", "22,8" = "1D8v", "22,9" = "112hv", "22,10" = "0D2", "22,11" = "0BCh", "22,12" = "0FAv", "23,8" = "03Fhv", "23,9" = "0C4", "23,10" = "094h", "23,11" = "1CBv", "23,12" = "1C2hv" }
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[19, 10], [20, 10], [21, 9]]
 
 [[vector]]
@@ -1816,7 +1726,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[19, 10], [20, 10], [21, 9]]
 [vector.inputs]
 energy = [299, 299]
@@ -1824,16 +1733,15 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [128, 528]
 room = { cell = [20, 10], blocks = [16, 32] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "17,8" = "0BDh", "17,9" = "1AEv", "17,10" = "080hv", "17,11" = "0E9", "17,12" = "1F8h", "18,8" = "1CFv", "18,9" = "1A8hv", "18,10" = "02E", "18,11" = "08Ah", "18,12" = "0EDv", "19,8" = "02Fhv", "19,9" = "0F3", "19,10" = "1A4h", "19,11" = "0D4v", "19,12" = "1C8hv", "20,8" = "1FF", "20,9" = "196h", "20,10" = "0B2v", "20,11" = "1DBhv", "20,12" = "0F2", "21,8" = "197h", "21,9" = "087v", "21,10" = "1DEhv", "21,11" = "079", "21,12" = "1ACh", "22,8" = "1D8v", "22,9" = "112hv", "22,10" = "0D2", "22,11" = "0BCh", "22,12" = "0FAv", "23,8" = "03Fhv", "23,9" = "0C4", "23,10" = "094h", "23,11" = "1CBv", "23,12" = "1C2hv" }
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[19, 10], [20, 10], [21, 9]]
 
 [[vector]]
@@ -1850,7 +1758,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[19, 10], [20, 10], [21, 9]]
 [vector.inputs]
 energy = [299, 299]
@@ -1858,16 +1765,15 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [65528, 128]
 room = { cell = [20, 10], blocks = [16, 32] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "17,8" = "0BDh", "17,9" = "1AEv", "17,10" = "080hv", "17,11" = "0E9", "17,12" = "1F8h", "18,8" = "1CFv", "18,9" = "1A8hv", "18,10" = "02E", "18,11" = "08Ah", "18,12" = "0EDv", "19,8" = "02Fhv", "19,9" = "0F3", "19,10" = "1A4h", "19,11" = "0D4v", "19,12" = "1C8hv", "20,8" = "1FF", "20,9" = "196h", "20,10" = "0B2v", "20,11" = "1DBhv", "20,12" = "0F2", "21,8" = "197h", "21,9" = "087v", "21,10" = "1DEhv", "21,11" = "079", "21,12" = "1ACh", "22,8" = "1D8v", "22,9" = "112hv", "22,10" = "0D2", "22,11" = "0BCh", "22,12" = "0FAv", "23,8" = "03Fhv", "23,9" = "0C4", "23,10" = "094h", "23,11" = "1CBv", "23,12" = "1C2hv" }
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[19, 10], [20, 10], [21, 9]]
 
 [[vector]]
@@ -1884,7 +1790,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[19, 10], [20, 10], [21, 9]]
 [vector.inputs]
 energy = [299, 299]
@@ -1892,16 +1797,15 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = false
+runs = "Held"
 position = [128, 128]
 room = { cell = [20, 10], blocks = [16, 32] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "17,8" = "0BDh", "17,9" = "1AEv", "17,10" = "080hv", "17,11" = "0E9", "17,12" = "1F8h", "18,8" = "1CFv", "18,9" = "1A8hv", "18,10" = "02E", "18,11" = "08Ah", "18,12" = "0EDv", "19,8" = "02Fhv", "19,9" = "0F3", "19,10" = "1A4h", "19,11" = "0D4v", "19,12" = "1C8hv", "20,8" = "1FF", "20,9" = "196h", "20,10" = "0B2v", "20,11" = "1DBhv", "20,12" = "0F2", "21,8" = "197h", "21,9" = "087v", "21,10" = "1DEhv", "21,11" = "079", "21,12" = "1ACh", "22,8" = "1D8v", "22,9" = "112hv", "22,10" = "0D2", "22,11" = "0BCh", "22,12" = "0FAv", "23,8" = "03Fhv", "23,9" = "0C4", "23,10" = "094h", "23,11" = "1CBv", "23,12" = "1C2hv" }
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[19, 10], [20, 10], [21, 9]]
 
 [[vector]]
@@ -1918,8 +1822,7 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
-mini_map_off = true
+mini_map = "Off"
 explored = [[19, 10], [20, 10], [21, 9]]
 [vector.inputs]
 energy = [299, 299]
@@ -1927,16 +1830,15 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [128, 128]
 room = { cell = [20, 10], blocks = [16, 32] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "17,8" = "0BDh", "17,9" = "1AEv", "17,10" = "080hv", "17,11" = "0E9", "17,12" = "1F8h", "18,8" = "1CFv", "18,9" = "1A8hv", "18,10" = "02E", "18,11" = "08Ah", "18,12" = "0EDv", "19,8" = "02Fhv", "19,9" = "0F3", "19,10" = "1A4h", "19,11" = "0D4v", "19,12" = "1C8hv", "20,8" = "1FF", "20,9" = "196h", "20,10" = "0B2v", "20,11" = "1DBhv", "20,12" = "0F2", "21,8" = "197h", "21,9" = "087v", "21,10" = "1DEhv", "21,11" = "079", "21,12" = "1ACh", "22,8" = "1D8v", "22,9" = "112hv", "22,10" = "0D2", "22,11" = "0BCh", "22,12" = "0FAv", "23,8" = "03Fhv", "23,9" = "0C4", "23,10" = "094h", "23,11" = "1CBv", "23,12" = "1C2hv" }
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[19, 10], [20, 10], [21, 9]]
 
 [[vector]]
@@ -1954,8 +1856,7 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
-mini_map_off = true
+mini_map = "Off"
 explored = [[19, 10], [20, 10], [21, 9]]
 [vector.inputs]
 energy = [299, 299]
@@ -1963,19 +1864,18 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
-turned_on = true
+runs = "Runs"
+turned_on = "TurnOn"
 position = [128, 128]
 room = { cell = [20, 10], blocks = [16, 32] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "17,8" = "0BDh", "17,9" = "1AEv", "17,10" = "080hv", "17,11" = "0E9", "17,12" = "1F8h", "18,8" = "1CFv", "18,9" = "1A8hv", "18,10" = "02E", "18,11" = "08Ah", "18,12" = "0EDv", "19,8" = "02Fhv", "19,9" = "0F3", "19,10" = "1A4h", "19,11" = "0D4v", "19,12" = "1C8hv", "20,8" = "1FF", "20,9" = "196h", "20,10" = "0B2v", "20,11" = "1DBhv", "20,12" = "0F2", "21,8" = "197h", "21,9" = "087v", "21,10" = "1DEhv", "21,11" = "079", "21,12" = "1ACh", "22,8" = "1D8v", "22,9" = "112hv", "22,10" = "0D2", "22,11" = "0BCh", "22,12" = "0FAv", "23,8" = "03Fhv", "23,9" = "0C4", "23,10" = "094h", "23,11" = "1CBv", "23,12" = "1C2hv" }
 [vector.after]
 changed = { "26,0" = "088:3h", "27,0" = "088:3h", "28,0" = "088:3h", "29,0" = "087:2v", "30,0" = "088:3h", "26,1" = "088:3h", "27,1" = "1A4:2h", "28,1" = "0B2:7v", "29,1" = "088:3h", "30,1" = "088:3h", "26,2" = "088:3h", "27,2" = "088:3h", "28,2" = "088:3h", "29,2" = "088:3h", "30,2" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
-mini_map_off = false
+mini_map = "On"
 explored = [[19, 10], [20, 10], [21, 9]]
 
 [[vector]]
@@ -1993,8 +1893,7 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
-mini_map_off = true
+mini_map = "Off"
 explored = [[19, 10], [20, 10], [21, 9]]
 [vector.inputs]
 energy = [299, 299]
@@ -2002,20 +1901,19 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
-turned_on = true
-mother_brain_falls = true
+runs = "Runs"
+turned_on = "TurnOn"
+mother_brain_falls = "Falls"
 position = [128, 128]
 room = { cell = [20, 10], blocks = [16, 32] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "17,8" = "0BDh", "17,9" = "1AEv", "17,10" = "080hv", "17,11" = "0E9", "17,12" = "1F8h", "18,8" = "1CFv", "18,9" = "1A8hv", "18,10" = "02E", "18,11" = "08Ah", "18,12" = "0EDv", "19,8" = "02Fhv", "19,9" = "0F3", "19,10" = "1A4h", "19,11" = "0D4v", "19,12" = "1C8hv", "20,8" = "1FF", "20,9" = "196h", "20,10" = "0B2v", "20,11" = "1DBhv", "20,12" = "0F2", "21,8" = "197h", "21,9" = "087v", "21,10" = "1DEhv", "21,11" = "079", "21,12" = "1ACh", "22,8" = "1D8v", "22,9" = "112hv", "22,10" = "0D2", "22,11" = "0BCh", "22,12" = "0FAv", "23,8" = "03Fhv", "23,9" = "0C4", "23,10" = "094h", "23,11" = "1CBv", "23,12" = "1C2hv" }
 [vector.after]
 changed = { "26,0" = "088:3h", "27,0" = "088:3h", "28,0" = "088:3h", "29,0" = "088:3h", "30,0" = "088:3h", "26,1" = "088:3h", "27,1" = "088:3h", "28,1" = "088:3h", "29,1" = "088:3h", "30,1" = "088:3h", "26,2" = "088:3h", "27,2" = "088:3h", "28,2" = "088:3h", "29,2" = "088:3h", "30,2" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
-mini_map_off = true
+mini_map = "Off"
 explored = [[19, 10], [20, 10], [21, 9], [21, 10], [22, 10], [23, 10]]
 
 [[vector]]
@@ -2033,8 +1931,7 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
-mini_map_off = true
+mini_map = "Off"
 explored = [[19, 10], [20, 10], [21, 9]]
 [vector.inputs]
 energy = [299, 299]
@@ -2042,18 +1939,17 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = false
-turned_on = true
+runs = "Held"
+turned_on = "TurnOn"
 position = [128, 128]
 room = { cell = [20, 10], blocks = [16, 32] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "17,8" = "0BDh", "17,9" = "1AEv", "17,10" = "080hv", "17,11" = "0E9", "17,12" = "1F8h", "18,8" = "1CFv", "18,9" = "1A8hv", "18,10" = "02E", "18,11" = "08Ah", "18,12" = "0EDv", "19,8" = "02Fhv", "19,9" = "0F3", "19,10" = "1A4h", "19,11" = "0D4v", "19,12" = "1C8hv", "20,8" = "1FF", "20,9" = "196h", "20,10" = "0B2v", "20,11" = "1DBhv", "20,12" = "0F2", "21,8" = "197h", "21,9" = "087v", "21,10" = "1DEhv", "21,11" = "079", "21,12" = "1ACh", "22,8" = "1D8v", "22,9" = "112hv", "22,10" = "0D2", "22,11" = "0BCh", "22,12" = "0FAv", "23,8" = "03Fhv", "23,9" = "0C4", "23,10" = "094h", "23,11" = "1CBv", "23,12" = "1C2hv" }
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
-mini_map_off = false
+mini_map = "On"
 explored = [[19, 10], [20, 10], [21, 9]]
 
 [[vector]]
@@ -2071,7 +1967,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[20, 9]]
 [vector.inputs]
 energy = [298, 299]
@@ -2079,19 +1974,18 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = false
-mother_brain_falls = true
+runs = "Held"
+mother_brain_falls = "Falls"
 position = [384, 128]
 room = { cell = [19, 9], blocks = [64, 16] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "17,8" = "0BDh", "17,9" = "1AEv", "17,10" = "080hv", "17,11" = "0E9", "17,12" = "1F8h", "18,8" = "1CFv", "18,9" = "1A8hv", "18,10" = "02E", "18,11" = "08Ah", "18,12" = "0EDv", "19,8" = "02Fhv", "19,9" = "0F3", "19,10" = "1A4h", "19,11" = "0D4v", "19,12" = "1C8hv", "20,8" = "1FF", "20,9" = "196h", "20,10" = "0B2v", "20,11" = "1DBhv", "20,12" = "0F2", "21,8" = "197h", "21,9" = "087v", "21,10" = "1DEhv", "21,11" = "079", "21,12" = "1ACh", "22,8" = "1D8v", "22,9" = "112hv", "22,10" = "0D2", "22,11" = "0BCh", "22,12" = "0FAv", "23,8" = "03Fhv", "23,9" = "0C4", "23,10" = "094h", "23,11" = "1CBv", "23,12" = "1C2hv" }
 [vector.after]
 changed = { "26,0" = "088:3h", "27,0" = "088:3h", "28,0" = "088:3h", "29,0" = "088:3h", "30,0" = "088:3h", "26,1" = "088:3h", "27,1" = "088:3h", "28,1" = "088:3h", "29,1" = "088:3h", "30,1" = "088:3h", "7,2" = "055:3", "26,2" = "088:3h", "27,2" = "088:3h", "28,2" = "088:3h", "29,2" = "088:3h", "30,2" = "088:3h" }
 shown = { energy = 298, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
-mini_map_off = true
+mini_map = "Off"
 explored = [[19, 9], [20, 9], [21, 9], [22, 9]]
 
 [[vector]]
@@ -2109,8 +2003,7 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
-mini_map_off = true
+mini_map = "Off"
 explored = [[20, 9]]
 [vector.inputs]
 energy = [298, 299]
@@ -2118,19 +2011,18 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
-mother_brain_falls = true
+runs = "Runs"
+mother_brain_falls = "Falls"
 position = [384, 128]
 room = { cell = [19, 9], blocks = [64, 16] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "17,8" = "0BDh", "17,9" = "1AEv", "17,10" = "080hv", "17,11" = "0E9", "17,12" = "1F8h", "18,8" = "1CFv", "18,9" = "1A8hv", "18,10" = "02E", "18,11" = "08Ah", "18,12" = "0EDv", "19,8" = "02Fhv", "19,9" = "0F3", "19,10" = "1A4h", "19,11" = "0D4v", "19,12" = "1C8hv", "20,8" = "1FF", "20,9" = "196h", "20,10" = "0B2v", "20,11" = "1DBhv", "20,12" = "0F2", "21,8" = "197h", "21,9" = "087v", "21,10" = "1DEhv", "21,11" = "079", "21,12" = "1ACh", "22,8" = "1D8v", "22,9" = "112hv", "22,10" = "0D2", "22,11" = "0BCh", "22,12" = "0FAv", "23,8" = "03Fhv", "23,9" = "0C4", "23,10" = "094h", "23,11" = "1CBv", "23,12" = "1C2hv" }
 [vector.after]
 changed = { "26,0" = "088:3h", "27,0" = "088:3h", "28,0" = "088:3h", "29,0" = "088:3h", "30,0" = "088:3h", "26,1" = "088:3h", "27,1" = "088:3h", "28,1" = "088:3h", "29,1" = "088:3h", "30,1" = "088:3h", "7,2" = "055:3", "26,2" = "088:3h", "27,2" = "088:3h", "28,2" = "088:3h", "29,2" = "088:3h", "30,2" = "088:3h" }
 shown = { energy = 298, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
-mini_map_off = true
+mini_map = "Off"
 explored = [[19, 9], [20, 9], [21, 9], [22, 9]]
 
 [[vector]]
@@ -2148,7 +2040,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[19, 10], [20, 10], [21, 9]]
 [vector.inputs]
 energy = [299, 299]
@@ -2156,18 +2047,17 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [128, 128]
 room = { cell = [20, 10], blocks = [16, 32] }
 [vector.inputs.mini_map.map]
-collected = true
+collected = "Collected"
 pictures = { "17,8" = "0BDh", "17,9" = "1AEv", "17,10" = "080hv", "17,11" = "0E9", "17,12" = "1F8h", "18,8" = "1CFv", "18,9" = "1A8hv", "18,10" = "02E", "18,11" = "08Ah", "18,12" = "0EDv", "19,8" = "02Fhv", "19,9" = "0F3", "19,10" = "1A4h", "19,11" = "0D4v", "19,12" = "1C8hv", "20,8" = "1FF", "20,9" = "196h", "20,10" = "0B2v", "20,11" = "1DBhv", "20,12" = "0F2", "21,8" = "197h", "21,9" = "087v", "21,10" = "1DEhv", "21,11" = "079", "21,12" = "1ACh", "22,8" = "1D8v", "22,9" = "112hv", "22,10" = "0D2", "22,11" = "0BCh", "22,12" = "0FAv", "23,8" = "03Fhv", "23,9" = "0C4", "23,10" = "094h", "23,11" = "1CBv", "23,12" = "1C2hv" }
 charted = [[18, 9], [19, 9], [22, 11], [21, 10]]
 [vector.after]
 changed = { "26,0" = "1A8:3hv", "27,0" = "0F3:3", "28,0" = "088:3h", "29,0" = "087:2v", "30,0" = "088:3h", "26,1" = "088:3h", "27,1" = "1A4:2h", "28,1" = "0B2:7v", "29,1" = "1DE:3hv", "30,1" = "088:3h", "26,2" = "088:3h", "27,2" = "088:3h", "28,2" = "088:3h", "29,2" = "088:3h", "30,2" = "0BC:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[19, 10], [20, 10], [21, 9]]
 
 [[vector]]
@@ -2184,7 +2074,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[19, 10], [20, 10], [21, 9]]
 [vector.inputs]
 energy = [299, 299]
@@ -2192,18 +2081,17 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [128, 128]
 room = { cell = [20, 10], blocks = [16, 32] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "17,8" = "0BDh", "17,9" = "1AEv", "17,10" = "080hv", "17,11" = "0E9", "17,12" = "1F8h", "18,8" = "1CFv", "18,9" = "1A8hv", "18,10" = "02E", "18,11" = "08Ah", "18,12" = "0EDv", "19,8" = "02Fhv", "19,9" = "0F3", "19,10" = "1A4h", "19,11" = "0D4v", "19,12" = "1C8hv", "20,8" = "1FF", "20,9" = "196h", "20,10" = "0B2v", "20,11" = "1DBhv", "20,12" = "0F2", "21,8" = "197h", "21,9" = "087v", "21,10" = "1DEhv", "21,11" = "079", "21,12" = "1ACh", "22,8" = "1D8v", "22,9" = "112hv", "22,10" = "0D2", "22,11" = "0BCh", "22,12" = "0FAv", "23,8" = "03Fhv", "23,9" = "0C4", "23,10" = "094h", "23,11" = "1CBv", "23,12" = "1C2hv" }
 charted = [[18, 9], [19, 9], [22, 11], [21, 10]]
 [vector.after]
 changed = { "26,0" = "088:3h", "27,0" = "088:3h", "28,0" = "088:3h", "29,0" = "087:2v", "30,0" = "088:3h", "26,1" = "088:3h", "27,1" = "1A4:2h", "28,1" = "0B2:2v", "29,1" = "088:3h", "30,1" = "088:3h", "26,2" = "088:3h", "27,2" = "088:3h", "28,2" = "088:3h", "29,2" = "088:3h", "30,2" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[19, 10], [20, 10], [21, 9]]
 
 [[vector]]
@@ -2221,7 +2109,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[19, 10]]
 [vector.inputs]
 energy = [299, 299]
@@ -2229,17 +2116,16 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [128, 128]
 room = { cell = [20, 10], blocks = [16, 32] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "17,8" = "0BDh", "17,9" = "1AEv", "17,10" = "080hv", "17,11" = "0E9", "17,12" = "1F8h", "18,8" = "1CFv", "18,9" = "1A8hv", "18,10" = "02E", "18,11" = "08Ah", "18,12" = "0EDv", "19,8" = "02Fhv", "19,9" = "0F3", "19,10" = "1A4h", "19,11" = "0D4v", "19,12" = "1C8hv", "20,8" = "1FF", "20,9" = "196h", "20,10" = "2E4h", "20,11" = "1DBhv", "20,12" = "0F2", "21,8" = "197h", "21,9" = "087v", "21,10" = "1DEhv", "21,11" = "079", "21,12" = "1ACh", "22,8" = "1D8v", "22,9" = "112hv", "22,10" = "0D2", "22,11" = "0BCh", "22,12" = "0FAv", "23,8" = "03Fhv", "23,9" = "0C4", "23,10" = "094h", "23,11" = "1CBv", "23,12" = "1C2hv" }
 [vector.after]
 changed = { "26,0" = "088:3h", "27,0" = "088:3h", "28,0" = "088:3h", "29,0" = "088:3h", "30,0" = "088:3h", "26,1" = "088:3h", "27,1" = "1A4:2h", "28,1" = "2E4:2h", "29,1" = "088:3h", "30,1" = "088:3h", "26,2" = "088:3h", "27,2" = "088:3h", "28,2" = "088:3h", "29,2" = "088:3h", "30,2" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[19, 10], [20, 9], [20, 10]]
 
 [[vector]]
@@ -2257,7 +2143,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = []
 [vector.inputs]
 energy = [299, 299]
@@ -2265,17 +2150,16 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [128, 128]
 room = { cell = [20, 10], blocks = [16, 32] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "17,8" = "0BDh", "17,9" = "1AEv", "17,10" = "080hv", "17,11" = "0E9", "17,12" = "1F8h", "18,8" = "1CFv", "18,9" = "1A8hv", "18,10" = "02E", "18,11" = "08Ah", "18,12" = "0EDv", "19,8" = "02Fhv", "19,9" = "0F3", "19,10" = "1A4h", "19,11" = "0D4v", "19,12" = "1C8hv", "20,8" = "1FF", "20,9" = "196h", "20,10" = "0E4", "20,11" = "1DBhv", "20,12" = "0F2", "21,8" = "197h", "21,9" = "087v", "21,10" = "1DEhv", "21,11" = "079", "21,12" = "1ACh", "22,8" = "1D8v", "22,9" = "112hv", "22,10" = "0D2", "22,11" = "0BCh", "22,12" = "0FAv", "23,8" = "03Fhv", "23,9" = "0C4", "23,10" = "094h", "23,11" = "1CBv", "23,12" = "1C2hv" }
 [vector.after]
 changed = { "26,0" = "088:3h", "27,0" = "088:3h", "28,0" = "088:3h", "29,0" = "088:3h", "30,0" = "088:3h", "26,1" = "088:3h", "27,1" = "088:3h", "28,1" = "0E4:2", "29,1" = "088:3h", "30,1" = "088:3h", "26,2" = "088:3h", "27,2" = "088:3h", "28,2" = "088:3h", "29,2" = "088:3h", "30,2" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[20, 9], [20, 10]]
 
 [[vector]]
@@ -2292,7 +2176,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = []
 [vector.inputs]
 energy = [299, 299]
@@ -2300,17 +2183,16 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [128, 128]
 room = { cell = [20, 10], blocks = [16, 32] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "17,8" = "0BDh", "17,9" = "1AEv", "17,10" = "080hv", "17,11" = "0E9", "17,12" = "1F8h", "18,8" = "1CFv", "18,9" = "1A8hv", "18,10" = "02E", "18,11" = "08Ah", "18,12" = "0EDv", "19,8" = "02Fhv", "19,9" = "0F3", "19,10" = "1A4h", "19,11" = "0D4v", "19,12" = "1C8hv", "20,8" = "1FF", "20,9" = "2E4", "20,10" = "0B2v", "20,11" = "1DBhv", "20,12" = "0F2", "21,8" = "197h", "21,9" = "087v", "21,10" = "1DEhv", "21,11" = "079", "21,12" = "1ACh", "22,8" = "1D8v", "22,9" = "112hv", "22,10" = "0D2", "22,11" = "0BCh", "22,12" = "0FAv", "23,8" = "03Fhv", "23,9" = "0C4", "23,10" = "094h", "23,11" = "1CBv", "23,12" = "1C2hv" }
 [vector.after]
 changed = { "26,0" = "088:3h", "27,0" = "088:3h", "28,0" = "088:3h", "29,0" = "088:3h", "30,0" = "088:3h", "26,1" = "088:3h", "27,1" = "088:3h", "28,1" = "0B2:2v", "29,1" = "088:3h", "30,1" = "088:3h", "26,2" = "088:3h", "27,2" = "088:3h", "28,2" = "088:3h", "29,2" = "088:3h", "30,2" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[20, 10]]
 
 [[vector]]
@@ -2329,7 +2211,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[19, 10], [20, 11], [21, 10]]
 [vector.inputs]
 energy = [299, 299]
@@ -2337,17 +2218,16 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [128, 128]
 room = { cell = [20, 10], blocks = [16, 32] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "17,8" = "0BDh", "17,9" = "1AEv", "17,10" = "080hv", "17,11" = "0E9", "17,12" = "1F8h", "18,8" = "1CFv", "18,9" = "1A8hv", "18,10" = "02E", "18,11" = "08Ah", "18,12" = "0EDv", "19,8" = "02Fhv", "19,9" = "0F3", "19,10" = "2E4", "19,11" = "0D4v", "19,12" = "1C8hv", "20,8" = "1FF", "20,9" = "196h", "20,10" = "1DBhv", "20,11" = "2E4h", "20,12" = "0F2", "21,8" = "197h", "21,9" = "087v", "21,10" = "2E4v", "21,11" = "079", "21,12" = "1ACh", "22,8" = "1D8v", "22,9" = "112hv", "22,10" = "0D2", "22,11" = "0BCh", "22,12" = "0FAv", "23,8" = "03Fhv", "23,9" = "0C4", "23,10" = "094h", "23,11" = "1CBv", "23,12" = "1C2hv" }
 [vector.after]
 changed = { "26,0" = "088:3h", "27,0" = "088:3h", "28,0" = "088:3h", "29,0" = "088:3h", "30,0" = "088:3h", "26,1" = "088:3h", "27,1" = "2E4:2", "28,1" = "1DB:2hv", "29,1" = "2E4:2v", "30,1" = "088:3h", "26,2" = "088:3h", "27,2" = "088:3h", "28,2" = "2E4:2h", "29,2" = "088:3h", "30,2" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[19, 10], [20, 10], [20, 11], [21, 10]]
 
 [[vector]]
@@ -2366,7 +2246,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[28, 11], [29, 10], [30, 9], [30, 12], [31, 11], [32, 10], [33, 9], [33, 12], [58, 9], [58, 11], [59, 8], [59, 10], [60, 9], [60, 11], [61, 8], [61, 10], [62, 11], [63, 8], [63, 10]]
 [vector.inputs]
 energy = [299, 299]
@@ -2374,11 +2253,11 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [128, 128]
 room = { cell = [62, 10], blocks = [16, 16] }
 [vector.inputs.mini_map.map]
-collected = true
+collected = "Collected"
 pictures = { "27,9" = "1F4", "27,10" = "0D1h", "27,11" = "08Bv", "27,12" = "096hv", "27,13" = "1CD", "28,9" = "137h", "28,10" = "0F1v", "28,11" = "0BDhv", "28,12" = "1AE", "28,13" = "080h", "29,9" = "0D7v", "29,10" = "128hv", "29,11" = "1CF", "29,12" = "1A8h", "29,13" = "02Ev", "30,9" = "03Chv", "30,10" = "0B7", "30,11" = "02Fh", "30,12" = "0F3v", "30,13" = "1A4hv", "31,9" = "0E9", "31,10" = "1F8h", "31,11" = "1FFv", "31,12" = "196hv", "31,13" = "0B2", "32,9" = "08Ah", "32,10" = "0EDv", "32,11" = "197hv", "32,12" = "087", "32,13" = "1DEh", "33,9" = "0D4v", "33,10" = "1C8hv", "33,11" = "1D8", "33,12" = "112h", "33,13" = "0D2v", "59,8" = "196hv", "59,9" = "0B2", "59,10" = "1DBh", "59,11" = "0F2v", "59,12" = "03Fhv", "60,8" = "087", "60,9" = "1DEh", "60,10" = "079v", "60,11" = "1AChv", "60,12" = "18B", "61,8" = "112h", "61,9" = "0D2v", "61,10" = "0BChv", "61,11" = "0FA", "61,12" = "0DAh", "62,8" = "0C4v", "62,9" = "094hv", "62,10" = "2E4", "62,11" = "1C2h", "62,12" = "060v", "63,8" = "1DAhv", "63,9" = "03D", "63,10" = "0A9h", "63,11" = "198v", "63,12" = "190hv" }
 charted = [[30, 11], [32, 11]]
 beyond = { "0,9" = "083", "0,10" = "0F7", "0,11" = "09F", "1,9" = "188", "1,10" = "095", "1,11" = "015" }
@@ -2386,7 +2265,6 @@ beyond = { "0,9" = "083", "0,10" = "0F7", "0,11" = "09F", "1,9" = "188", "1,10" 
 changed = { "26,0" = "088:3h", "27,0" = "0D2:2v", "28,0" = "088:3h", "29,0" = "088:3h", "30,0" = "083:2", "26,1" = "079:2v", "27,1" = "088:3h", "28,1" = "2E4:3", "29,1" = "0A9:2h", "30,1" = "0F7:3", "26,2" = "088:3h", "27,2" = "088:3h", "28,2" = "1C2:2h", "29,2" = "088:3h", "30,2" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[28, 11], [29, 10], [30, 9], [30, 12], [31, 11], [32, 10], [33, 9], [33, 12], [58, 9], [58, 11], [59, 8], [59, 10], [60, 9], [60, 11], [61, 8], [61, 10], [62, 10], [62, 11], [63, 8], [63, 10]]
 
 [[vector]]
@@ -2404,7 +2282,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[28, 11], [29, 10], [30, 9], [30, 11], [30, 12], [31, 11], [32, 10], [33, 9], [33, 12], [58, 9], [58, 11], [59, 8], [59, 10], [60, 9], [60, 11], [61, 8], [61, 10], [62, 11], [63, 8], [63, 10]]
 [vector.inputs]
 energy = [299, 299]
@@ -2412,11 +2289,11 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [128, 128]
 room = { cell = [62, 10], blocks = [16, 16] }
 [vector.inputs.mini_map.map]
-collected = true
+collected = "Collected"
 pictures = { "27,9" = "1F4", "27,10" = "0D1h", "27,11" = "08Bv", "27,12" = "096hv", "27,13" = "1CD", "28,9" = "137h", "28,10" = "0F1v", "28,11" = "0BDhv", "28,12" = "1AE", "28,13" = "080h", "29,9" = "0D7v", "29,10" = "128hv", "29,11" = "1CF", "29,12" = "1A8h", "29,13" = "02Ev", "30,9" = "03Chv", "30,10" = "0B7", "30,11" = "02Fh", "30,12" = "0F3v", "30,13" = "1A4hv", "31,9" = "0E9", "31,10" = "1F8h", "31,11" = "1FFv", "31,12" = "196hv", "31,13" = "0B2", "32,9" = "08Ah", "32,10" = "0EDv", "32,11" = "197hv", "32,12" = "087", "32,13" = "1DEh", "33,9" = "0D4v", "33,10" = "1C8hv", "33,11" = "1D8", "33,12" = "112h", "33,13" = "0D2v", "59,8" = "196hv", "59,9" = "0B2", "59,10" = "1DBh", "59,11" = "0F2v", "59,12" = "03Fhv", "60,8" = "087", "60,9" = "1DEh", "60,10" = "079v", "60,11" = "1AChv", "60,12" = "18B", "61,8" = "112h", "61,9" = "0D2v", "61,10" = "0BChv", "61,11" = "0FA", "61,12" = "0DAh", "62,8" = "0C4v", "62,9" = "094hv", "62,10" = "2E4", "62,11" = "1C2h", "62,12" = "060v", "63,8" = "1DAhv", "63,9" = "03D", "63,10" = "0A9h", "63,11" = "198v", "63,12" = "190hv" }
 charted = [[30, 11], [32, 11]]
 beyond = { "0,9" = "083", "0,10" = "0F7", "0,11" = "09F", "1,9" = "188", "1,10" = "095", "1,11" = "015" }
@@ -2424,7 +2301,6 @@ beyond = { "0,9" = "083", "0,10" = "0F7", "0,11" = "09F", "1,9" = "188", "1,10" 
 changed = { "26,0" = "088:3h", "27,0" = "0D2:2v", "28,0" = "088:3h", "29,0" = "088:3h", "30,0" = "083:2", "26,1" = "079:2v", "27,1" = "088:3h", "28,1" = "2E4:2", "29,1" = "0A9:2h", "30,1" = "0F7:3", "26,2" = "088:3h", "27,2" = "088:3h", "28,2" = "1C2:2h", "29,2" = "088:3h", "30,2" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[28, 11], [29, 10], [30, 9], [30, 11], [30, 12], [31, 11], [32, 10], [33, 9], [33, 12], [58, 9], [58, 11], [59, 8], [59, 10], [60, 9], [60, 11], [61, 8], [61, 10], [62, 9], [62, 10], [62, 11], [63, 8], [63, 10]]
 
 [[vector]]
@@ -2442,7 +2318,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[0, 9], [0, 11], [1, 8], [1, 10], [2, 9], [2, 11], [3, 8], [3, 10], [29, 10], [30, 9], [31, 8], [31, 11], [32, 10], [33, 9], [34, 8], [34, 11], [35, 10], [36, 9]]
 [vector.inputs]
 energy = [299, 299]
@@ -2450,18 +2325,17 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [128, 128]
 room = { cell = [0, 10], blocks = [16, 16] }
 [vector.inputs.mini_map.map]
-collected = true
+collected = "Collected"
 pictures = { "0,8" = "0C1", "0,9" = "105h", "0,10" = "0BBv", "0,11" = "0EAhv", "0,12" = "0CC", "1,8" = "05Ah", "1,9" = "01Av", "1,10" = "107hv", "1,11" = "1FD", "1,12" = "18Dh", "2,8" = "1F4v", "2,9" = "0D1hv", "2,10" = "08B", "2,11" = "096h", "2,12" = "1CDv", "3,8" = "137hv", "3,9" = "0F1", "3,10" = "0BDh", "3,11" = "1AEv", "3,12" = "080hv", "29,7" = "1FD", "29,8" = "18Dh", "29,9" = "0D7v", "29,10" = "128hv", "29,11" = "1CF", "30,7" = "096h", "30,8" = "1CDv", "30,9" = "03Chv", "30,10" = "0B7", "30,11" = "02Fh", "31,7" = "1AEv", "31,8" = "080hv", "31,9" = "0E9", "31,10" = "1F8h", "31,11" = "1FFv", "32,7" = "1A8hv", "32,8" = "02E", "32,9" = "08Ah", "32,10" = "0EDv", "32,11" = "197hv", "33,7" = "0F3", "33,8" = "1A4h", "33,9" = "0D4v", "33,10" = "1C8hv", "33,11" = "1D8", "34,7" = "196h", "34,8" = "0B2v", "34,9" = "1DBhv", "34,10" = "0F2", "34,11" = "03Fh", "35,7" = "087v", "35,8" = "1DEhv", "35,9" = "079", "35,10" = "1ACh", "35,11" = "18Bv" }
 charted = [[33, 9], [31, 10]]
 [vector.after]
 changed = { "26,0" = "088:3h", "27,0" = "080:2hv", "28,0" = "088:3h", "29,0" = "088:3h", "30,0" = "0B2:2v", "26,1" = "03C:2hv", "27,1" = "088:3h", "28,1" = "088:3h", "29,1" = "0D4:2v", "30,1" = "088:3h", "26,2" = "088:3h", "27,2" = "1F8:3h", "28,2" = "0ED:2v", "29,2" = "088:3h", "30,2" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[0, 9], [0, 10], [0, 11], [1, 8], [1, 10], [2, 9], [2, 11], [3, 8], [3, 10], [29, 10], [30, 9], [31, 8], [31, 11], [32, 10], [33, 9], [34, 8], [34, 11], [35, 10], [36, 9]]
 
 [[vector]]
@@ -2479,7 +2353,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[0, 9], [0, 11], [1, 8], [1, 10], [2, 9], [2, 11], [3, 8], [3, 10], [29, 10], [30, 9], [31, 8], [31, 11], [32, 10], [33, 9], [34, 8], [34, 11], [35, 10], [36, 9]]
 [vector.inputs]
 energy = [299, 299]
@@ -2487,18 +2360,17 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [128, 128]
 room = { cell = [1, 10], blocks = [16, 16] }
 [vector.inputs.mini_map.map]
-collected = true
+collected = "Collected"
 pictures = { "0,8" = "0C1", "0,9" = "105h", "0,10" = "0BBv", "0,11" = "0EAhv", "0,12" = "0CC", "1,8" = "05Ah", "1,9" = "01Av", "1,10" = "107hv", "1,11" = "1FD", "1,12" = "18Dh", "2,8" = "1F4v", "2,9" = "0D1hv", "2,10" = "08B", "2,11" = "096h", "2,12" = "1CDv", "3,8" = "137hv", "3,9" = "0F1", "3,10" = "0BDh", "3,11" = "1AEv", "3,12" = "080hv", "4,8" = "0D7", "4,9" = "128h", "4,10" = "1CFv", "4,11" = "1A8hv", "4,12" = "02E", "30,7" = "096h", "30,8" = "1CDv", "30,9" = "03Chv", "30,10" = "0B7", "30,11" = "02Fh", "31,7" = "1AEv", "31,8" = "080hv", "31,9" = "0E9", "31,10" = "1F8h", "31,11" = "1FFv", "32,7" = "1A8hv", "32,8" = "02E", "32,9" = "08Ah", "32,10" = "0EDv", "32,11" = "197hv", "33,7" = "0F3", "33,8" = "1A4h", "33,9" = "0D4v", "33,10" = "1C8hv", "33,11" = "1D8", "34,7" = "196h", "34,8" = "0B2v", "34,9" = "1DBhv", "34,10" = "0F2", "34,11" = "03Fh", "35,7" = "087v", "35,8" = "1DEhv", "35,9" = "079", "35,10" = "1ACh", "35,11" = "18Bv", "36,7" = "112hv", "36,8" = "0D2", "36,9" = "0BCh", "36,10" = "0FAv", "36,11" = "0DAhv" }
 charted = [[33, 9], [31, 10]]
 [vector.after]
 changed = { "26,0" = "080:2hv", "27,0" = "088:3h", "28,0" = "088:3h", "29,0" = "0B2:2v", "30,0" = "088:3h", "26,1" = "088:3h", "27,1" = "088:3h", "28,1" = "0D4:2v", "29,1" = "088:3h", "30,1" = "088:3h", "26,2" = "1F8:3h", "27,2" = "0ED:2v", "28,2" = "088:3h", "29,2" = "088:3h", "30,2" = "1AC:2h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[0, 9], [0, 11], [1, 8], [1, 10], [2, 9], [2, 11], [3, 8], [3, 10], [29, 10], [30, 9], [31, 8], [31, 11], [32, 10], [33, 9], [34, 8], [34, 11], [35, 10], [36, 9]]
 
 [[vector]]
@@ -2517,7 +2389,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[0, 9], [0, 11], [1, 8], [1, 10], [2, 9], [2, 11], [3, 8], [3, 10], [29, 10], [30, 9], [31, 8], [31, 11], [32, 10], [33, 9], [34, 8], [34, 11], [35, 10], [36, 9]]
 [vector.inputs]
 energy = [299, 299]
@@ -2525,18 +2396,17 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [384, 128]
 room = { cell = [63, 10], blocks = [32, 16] }
 [vector.inputs.mini_map.map]
-collected = true
+collected = "Collected"
 pictures = { "0,8" = "0C1", "0,9" = "105h", "0,10" = "0BBv", "0,11" = "0EAhv", "0,12" = "0CC", "1,8" = "05Ah", "1,9" = "01Av", "1,10" = "107hv", "1,11" = "1FD", "1,12" = "18Dh", "2,8" = "1F4v", "2,9" = "0D1hv", "2,10" = "08B", "2,11" = "096h", "2,12" = "1CDv", "3,8" = "137hv", "3,9" = "0F1", "3,10" = "0BDh", "3,11" = "1AEv", "3,12" = "080hv", "29,7" = "1FD", "29,8" = "18Dh", "29,9" = "0D7v", "29,10" = "128hv", "29,11" = "1CF", "30,7" = "096h", "30,8" = "1CDv", "30,9" = "03Chv", "30,10" = "0B7", "30,11" = "02Fh", "31,7" = "1AEv", "31,8" = "080hv", "31,9" = "0E9", "31,10" = "1F8h", "31,11" = "1FFv", "32,7" = "1A8hv", "32,8" = "02E", "32,9" = "08Ah", "32,10" = "0EDv", "32,11" = "197hv", "33,7" = "0F3", "33,8" = "1A4h", "33,9" = "0D4v", "33,10" = "1C8hv", "33,11" = "1D8", "34,7" = "196h", "34,8" = "0B2v", "34,9" = "1DBhv", "34,10" = "0F2", "34,11" = "03Fh", "35,7" = "087v", "35,8" = "1DEhv", "35,9" = "079", "35,10" = "1ACh", "35,11" = "18Bv" }
 charted = [[33, 9], [31, 10]]
 [vector.after]
 changed = { "26,0" = "088:3h", "27,0" = "080:2hv", "28,0" = "088:3h", "29,0" = "088:3h", "30,0" = "0B2:2v", "26,1" = "03C:2hv", "27,1" = "088:3h", "28,1" = "088:3h", "29,1" = "0D4:2v", "30,1" = "088:3h", "26,2" = "088:3h", "27,2" = "1F8:3h", "28,2" = "0ED:2v", "29,2" = "088:3h", "30,2" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[0, 9], [0, 10], [0, 11], [1, 8], [1, 10], [2, 9], [2, 11], [3, 8], [3, 10], [29, 10], [30, 9], [31, 8], [31, 11], [32, 10], [33, 9], [34, 8], [34, 11], [35, 10], [36, 9]]
 
 [[vector]]
@@ -2555,7 +2425,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[28, 11], [29, 10], [30, 9], [30, 12], [31, 11], [32, 10], [33, 9], [33, 12], [58, 9], [58, 11], [59, 8], [59, 10], [60, 9], [60, 11], [61, 8], [61, 10], [62, 9], [62, 11], [63, 8], [63, 10]]
 [vector.inputs]
 energy = [299, 299]
@@ -2563,11 +2432,11 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [128, 128]
 room = { cell = [62, 10], blocks = [16, 16] }
 [vector.inputs.mini_map.map]
-collected = true
+collected = "Collected"
 pictures = { "27,9" = "1F4", "27,10" = "0D1h", "27,11" = "08Bv", "27,12" = "096hv", "27,13" = "1CD", "28,9" = "137h", "28,10" = "0F1v", "28,11" = "0BDhv", "28,12" = "1AE", "28,13" = "080h", "29,9" = "0D7v", "29,10" = "128hv", "29,11" = "1CF", "29,12" = "1A8h", "29,13" = "02Ev", "30,9" = "03Chv", "30,10" = "0B7", "30,11" = "02Fh", "30,12" = "0F3v", "30,13" = "1A4hv", "31,9" = "0E9", "31,10" = "1F8h", "31,11" = "1FFv", "31,12" = "196hv", "31,13" = "0B2", "32,9" = "08Ah", "32,10" = "0EDv", "32,11" = "197hv", "32,12" = "087", "32,13" = "1DEh", "33,9" = "0D4v", "33,10" = "1C8hv", "33,11" = "1D8", "33,12" = "112h", "33,13" = "0D2v", "59,8" = "196hv", "59,9" = "0B2", "59,10" = "1DBh", "59,11" = "0F2v", "59,12" = "03Fhv", "60,8" = "087", "60,9" = "1DEh", "60,10" = "079v", "60,11" = "1AChv", "60,12" = "18B", "61,8" = "112h", "61,9" = "0D2v", "61,10" = "0BChv", "61,11" = "0FA", "61,12" = "0DAh", "62,8" = "0C4v", "62,9" = "094hv", "62,10" = "1CB", "62,11" = "1C2h", "62,12" = "060v", "63,8" = "1DAhv", "63,9" = "03D", "63,10" = "0A9h", "63,11" = "198v", "63,12" = "190hv" }
 charted = [[30, 11], [32, 11]]
 beyond = { "0,9" = "083", "0,10" = "0F7", "0,11" = "09F", "1,9" = "188", "1,10" = "095", "1,11" = "015" }
@@ -2575,7 +2444,6 @@ beyond = { "0,9" = "083", "0,10" = "0F7", "0,11" = "09F", "1,9" = "188", "1,10" 
 changed = { "26,0" = "088:3h", "27,0" = "0D2:2v", "28,0" = "088:3h", "29,0" = "088:3h", "30,0" = "083:2", "26,1" = "079:2v", "27,1" = "088:3h", "28,1" = "1CB:3", "29,1" = "0A9:2h", "30,1" = "0F7:3", "26,2" = "088:3h", "27,2" = "088:3h", "28,2" = "1C2:2h", "29,2" = "088:3h", "30,2" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[28, 11], [29, 10], [30, 9], [30, 12], [31, 11], [32, 10], [33, 9], [33, 12], [58, 9], [58, 11], [59, 8], [59, 10], [60, 9], [60, 11], [61, 8], [61, 10], [62, 9], [62, 10], [62, 11], [63, 8], [63, 10]]
 
 [[vector]]
@@ -2594,7 +2462,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[28, 11], [29, 10], [30, 9], [30, 12], [31, 11], [32, 10], [33, 9], [33, 12], [58, 9], [58, 11], [59, 8], [59, 10], [60, 9], [60, 11], [61, 8], [61, 10], [62, 9], [62, 11], [63, 8], [63, 10]]
 [vector.inputs]
 energy = [299, 299]
@@ -2602,11 +2469,11 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [128, 128]
 room = { cell = [63, 10], blocks = [16, 16] }
 [vector.inputs.mini_map.map]
-collected = true
+collected = "Collected"
 pictures = { "28,9" = "137h", "28,10" = "0F1v", "28,11" = "0BDhv", "28,12" = "1AE", "28,13" = "080h", "29,9" = "0D7v", "29,10" = "128hv", "29,11" = "1CF", "29,12" = "1A8h", "29,13" = "02Ev", "30,9" = "03Chv", "30,10" = "0B7", "30,11" = "02Fh", "30,12" = "0F3v", "30,13" = "1A4hv", "31,9" = "0E9", "31,10" = "1F8h", "31,11" = "1FFv", "31,12" = "196hv", "31,13" = "0B2", "32,9" = "08Ah", "32,10" = "0EDv", "32,11" = "197hv", "32,12" = "087", "32,13" = "1DEh", "33,9" = "0D4v", "33,10" = "1C8hv", "33,11" = "1D8", "33,12" = "112h", "33,13" = "0D2v", "34,9" = "1DBhv", "34,10" = "0F2", "34,11" = "03Fh", "34,12" = "0C4v", "34,13" = "094hv", "60,8" = "087", "60,9" = "1DEh", "60,10" = "079v", "60,11" = "1AChv", "60,12" = "18B", "61,8" = "112h", "61,9" = "0D2v", "61,10" = "0BChv", "61,11" = "0FA", "61,12" = "0DAh", "62,8" = "0C4v", "62,9" = "094hv", "62,10" = "1CB", "62,11" = "1C2h", "62,12" = "060v", "63,8" = "1DAhv", "63,9" = "03D", "63,10" = "0A9h", "63,11" = "198v", "63,12" = "190hv" }
 charted = [[30, 11], [32, 11]]
 beyond = { "0,9" = "083", "0,10" = "0F7", "0,11" = "09F", "1,9" = "188", "1,10" = "095", "1,11" = "015" }
@@ -2614,7 +2481,6 @@ beyond = { "0,9" = "083", "0,10" = "0F7", "0,11" = "09F", "1,9" = "188", "1,10" 
 changed = { "26,0" = "0D2:2v", "27,0" = "088:3h", "28,0" = "088:3h", "29,0" = "083:2", "30,0" = "088:3h", "26,1" = "088:3h", "27,1" = "1CB:3", "28,1" = "0A9:2h", "29,1" = "0F7:3", "30,1" = "088:3h", "26,2" = "088:3h", "27,2" = "1C2:2h", "28,2" = "088:3h", "29,2" = "088:3h", "30,2" = "015:2" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[28, 11], [29, 10], [30, 9], [30, 12], [31, 11], [32, 10], [33, 9], [33, 12], [58, 9], [58, 11], [59, 8], [59, 10], [60, 9], [60, 11], [61, 8], [61, 10], [62, 9], [62, 11], [63, 8], [63, 10]]
 
 [[vector]]
@@ -2633,7 +2499,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[20, 9]]
 [vector.inputs]
 energy = [298, 299]
@@ -2641,19 +2506,18 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
-mother_brain_falls = true
+runs = "Runs"
+mother_brain_falls = "Falls"
 position = [384, 128]
 room = { cell = [19, 9], blocks = [64, 16] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "17,8" = "0BDh", "17,9" = "1AEv", "17,10" = "080hv", "17,11" = "0E9", "17,12" = "1F8h", "18,8" = "1CFv", "18,9" = "1A8hv", "18,10" = "02E", "18,11" = "08Ah", "18,12" = "0EDv", "19,8" = "02Fhv", "19,9" = "0F3", "19,10" = "1A4h", "19,11" = "0D4v", "19,12" = "1C8hv", "20,8" = "1FF", "20,9" = "196h", "20,10" = "0B2v", "20,11" = "1DBhv", "20,12" = "0F2", "21,8" = "197h", "21,9" = "087v", "21,10" = "1DEhv", "21,11" = "079", "21,12" = "1ACh", "22,8" = "1D8v", "22,9" = "112hv", "22,10" = "0D2", "22,11" = "0BCh", "22,12" = "0FAv", "23,8" = "03Fhv", "23,9" = "0C4", "23,10" = "094h", "23,11" = "1CBv", "23,12" = "1C2hv" }
 [vector.after]
 changed = { "26,0" = "088:3h", "27,0" = "088:3h", "28,0" = "088:3h", "29,0" = "088:3h", "30,0" = "088:3h", "26,1" = "088:3h", "27,1" = "088:3h", "28,1" = "088:3h", "29,1" = "088:3h", "30,1" = "088:3h", "7,2" = "055:3", "26,2" = "088:3h", "27,2" = "088:3h", "28,2" = "088:3h", "29,2" = "088:3h", "30,2" = "088:3h" }
 shown = { energy = 298, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
-mini_map_off = true
+mini_map = "Off"
 explored = [[19, 9], [20, 9], [21, 9], [22, 9]]
 
 [[vector]]
@@ -2671,7 +2535,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = []
 [vector.inputs.mini_map]
 room = { cell = [60, 10] }
@@ -2680,8 +2543,7 @@ boss = "Crocomire"
 changed = { "26,0" = "088:3h", "27,0" = "088:3h", "28,0" = "088:3h", "29,0" = "088:3h", "30,0" = "088:3h", "26,1" = "088:3h", "27,1" = "088:3h", "28,1" = "088:3h", "29,1" = "088:3h", "30,1" = "088:3h", "26,2" = "088:3h", "27,2" = "088:3h", "28,2" = "088:3h", "29,2" = "088:3h", "30,2" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
-mini_map_off = true
+mini_map = "Off"
 explored = [[0, 10], [1, 10], [63, 10]]
 
 [[vector]]
@@ -2698,8 +2560,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
+selection = { OneShot = { Ammo = "Missiles" } }
 explored = [[20, 10], [20, 11], [21, 10]]
 [vector.inputs.mini_map]
 room = { cell = [19, 9] }
@@ -2707,9 +2568,8 @@ boss = "Kraid"
 [vector.after]
 changed = { "28,0" = "088:3h", "27,1" = "088:3h", "28,1" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
-mini_map_off = true
+selection = { OneShot = { Ammo = "Missiles" } }
+mini_map = "Off"
 explored = [[19, 9], [19, 10], [20, 9], [20, 10], [20, 11], [21, 10]]
 
 [[vector]]
@@ -2725,8 +2585,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
+selection = { OneShot = { Ammo = "Missiles" } }
 explored = [[20, 10], [20, 11], [21, 10]]
 [vector.inputs.mini_map]
 room = { cell = [19, 9] }
@@ -2734,9 +2593,8 @@ boss = "RidleyInCeres"
 [vector.after]
 changed = { "28,0" = "088:3h", "27,1" = "088:3h", "28,1" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
-mini_map_off = true
+selection = { OneShot = { Ammo = "Missiles" } }
+mini_map = "Off"
 explored = [[20, 10], [20, 11], [21, 10]]
 
 [[vector]]
@@ -2752,8 +2610,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
+selection = { OneShot = { Ammo = "Missiles" } }
 explored = [[41, 6]]
 [vector.inputs.mini_map]
 room = { cell = [40, 5] }
@@ -2761,9 +2618,8 @@ boss = "Draygon"
 [vector.after]
 changed = { "28,0" = "088:3h", "27,1" = "088:3h", "28,1" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
-mini_map_off = true
+selection = { OneShot = { Ammo = "Missiles" } }
+mini_map = "Off"
 explored = [[40, 5], [40, 6], [41, 5], [41, 6]]
 
 [[vector]]
@@ -2779,8 +2635,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
+selection = { OneShot = { Ammo = "Missiles" } }
 explored = [[13, 15]]
 [vector.inputs.mini_map]
 room = { cell = [12, 14] }
@@ -2788,9 +2643,8 @@ boss = "Phantoon"
 [vector.after]
 changed = { "28,0" = "088:3h", "27,1" = "088:3h", "28,1" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
-mini_map_off = true
+selection = { OneShot = { Ammo = "Missiles" } }
+mini_map = "Off"
 explored = [[12, 14], [13, 15]]
 
 [[vector]]
@@ -2806,8 +2660,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
+selection = { OneShot = { Ammo = "Missiles" } }
 explored = [[34, 21]]
 [vector.inputs.mini_map]
 room = { cell = [33, 20] }
@@ -2815,9 +2668,8 @@ boss = "RidleyInNorfair"
 [vector.after]
 changed = { "28,0" = "088:3h", "27,1" = "088:3h", "28,1" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
-mini_map_off = true
+selection = { OneShot = { Ammo = "Missiles" } }
+mini_map = "Off"
 explored = [[33, 20], [33, 21], [34, 21]]
 
 [[vector]]
@@ -2835,7 +2687,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[30, 9], [32, 10], [33, 11]]
 [vector.inputs]
 energy = [299, 299]
@@ -2843,17 +2694,16 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [128, 128]
 room = { cell = [31, 10], blocks = [16, 16] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "28,8" = "0CC", "28,9" = "137h", "28,10" = "0F1v", "28,11" = "0BDhv", "28,12" = "1AE", "29,8" = "18Dh", "29,9" = "0D7v", "29,10" = "128hv", "29,11" = "1CF", "29,12" = "1A8h", "30,8" = "1CDv", "30,9" = "03Chv", "30,10" = "0B7", "30,11" = "02Fh", "30,12" = "0F3v", "31,8" = "080hv", "31,9" = "0E9", "31,10" = "1F8h", "31,11" = "1FFv", "31,12" = "196hv", "32,8" = "02E", "32,9" = "08Ah", "32,10" = "0EDv", "32,11" = "197hv", "32,12" = "087", "33,8" = "1A4h", "33,9" = "0D4v", "33,10" = "1C8hv", "33,11" = "1D8", "33,12" = "112h", "34,8" = "0B2v", "34,9" = "1DBhv", "34,10" = "0F2", "34,11" = "03Fh", "34,12" = "0C4v" }
 [vector.after]
 changed = { "26,0" = "088:3h", "27,0" = "03C:2hv", "28,0" = "088:3h", "29,0" = "088:3h", "30,0" = "088:3h", "26,1" = "088:3h", "27,1" = "088:3h", "28,1" = "1F8:2h", "29,1" = "0ED:2v", "30,1" = "088:3h", "26,2" = "088:3h", "27,2" = "088:3h", "28,2" = "088:3h", "29,2" = "088:3h", "30,2" = "1D8:2" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[30, 9], [31, 10], [32, 10], [33, 11]]
 
 [[vector]]
@@ -2871,7 +2721,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[18, 30], [18, 31], [19, 30], [19, 31], [20, 30], [20, 31], [21, 30], [21, 31], [22, 30], [22, 31]]
 [vector.inputs]
 energy = [299, 299]
@@ -2879,18 +2728,17 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [128, 128]
 room = { cell = [20, 31], blocks = [16, 16] }
 [vector.inputs.mini_map.map]
-collected = true
+collected = "Collected"
 pictures = { "17,29" = "0D7v", "17,30" = "128hv", "17,31" = "1CF", "18,29" = "03Chv", "18,30" = "0B7", "18,31" = "02Fh", "19,29" = "0E9", "19,30" = "1F8h", "19,31" = "1FFv", "20,29" = "08Ah", "20,30" = "0EDv", "20,31" = "197hv", "21,29" = "0D4v", "21,30" = "1C8hv", "21,31" = "1D8", "22,29" = "1DBhv", "22,30" = "0F2", "22,31" = "03Fh", "23,29" = "079", "23,30" = "1ACh", "23,31" = "18Bv" }
 charted = [[19, 31]]
 [vector.after]
 changed = { "26,0" = "0B7:2", "27,0" = "1F8:2h", "28,0" = "0ED:2v", "29,0" = "1C8:2hv", "30,0" = "0F2:2", "26,1" = "02F:2h", "27,1" = "1FF:2v", "28,1" = "197:2hv", "29,1" = "1D8:2", "30,1" = "03F:2h", "26,2" = "088:3h", "27,2" = "088:3h", "28,2" = "088:3h", "29,2" = "088:3h", "30,2" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[18, 30], [18, 31], [19, 30], [19, 31], [20, 30], [20, 31], [21, 30], [21, 31], [22, 30], [22, 31]]
 
 [[vector]]
@@ -2908,7 +2756,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[0, 1], [1, 2], [30, 0], [30, 1], [31, 0], [31, 1], [32, 0], [32, 1], [33, 0], [33, 1], [34, 0], [34, 1]]
 [vector.inputs]
 energy = [299, 299]
@@ -2916,18 +2763,17 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [128, 128]
 room = { cell = [0, 1], blocks = [16, 16] }
 [vector.inputs.mini_map.map]
-collected = true
+collected = "Collected"
 pictures = { "0,0" = "0D4", "0,1" = "1C8h", "0,2" = "1D8v", "0,3" = "112hv", "1,0" = "1DBh", "1,1" = "0F2v", "1,2" = "03Fhv", "1,3" = "0C4", "2,0" = "079v", "2,1" = "1AChv", "2,2" = "18B", "2,3" = "1DAh", "3,0" = "0BChv", "3,1" = "0FA", "3,2" = "0DAh", "3,3" = "0C1v", "29,0" = "094h", "29,1" = "1CBv", "29,2" = "1C2hv", "30,0" = "03Dv", "30,1" = "0A9hv", "30,2" = "198", "31,0" = "105hv", "31,1" = "0BB", "31,2" = "0EAh", "32,0" = "01A", "32,1" = "107h", "32,2" = "1FDv", "33,0" = "0D1h", "33,1" = "08Bv", "33,2" = "096hv", "34,0" = "0F1v", "34,1" = "0BDhv", "34,2" = "1AE", "35,0" = "128hv", "35,1" = "1CF", "35,2" = "1A8h" }
 charted = [[33, 0]]
 [vector.after]
 changed = { "26,0" = "088:3h", "27,0" = "088:3h", "28,0" = "088:3h", "29,0" = "088:3h", "30,0" = "088:3h", "26,1" = "03D:2v", "27,1" = "105:2hv", "28,1" = "01A:2", "29,1" = "0D1:2h", "30,1" = "0F1:2v", "26,2" = "0A9:2hv", "27,2" = "0BB:2", "28,2" = "107:2h", "29,2" = "08B:2v", "30,2" = "0BD:2hv" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[0, 1], [1, 2], [30, 0], [30, 1], [31, 0], [31, 1], [32, 0], [32, 1], [33, 0], [33, 1], [34, 0], [34, 1]]
 
 [[vector]]
@@ -2945,7 +2791,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[28, 30], [28, 31], [29, 30], [29, 31], [30, 30], [30, 31], [31, 30], [31, 31], [32, 30], [32, 31], [33, 30], [33, 31], [62, 30]]
 [vector.inputs]
 energy = [299, 299]
@@ -2953,11 +2798,11 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [128, 128]
 room = { cell = [62, 30], blocks = [16, 16] }
 [vector.inputs.mini_map.map]
-collected = true
+collected = "Collected"
 pictures = { "27,29" = "0BB", "27,30" = "0EAh", "27,31" = "0CCv", "28,29" = "107h", "28,30" = "1FDv", "28,31" = "18Dhv", "29,29" = "08Bv", "29,30" = "096hv", "29,31" = "1CD", "30,29" = "0BDhv", "30,30" = "1AE", "30,31" = "080h", "31,29" = "1CF", "31,30" = "1A8h", "31,31" = "02Ev", "32,29" = "02Fh", "32,30" = "0F3v", "32,31" = "1A4hv", "33,29" = "1FFv", "33,30" = "196hv", "33,31" = "0B2", "59,28" = "08Ahv", "59,29" = "0ED", "59,30" = "197h", "59,31" = "087v", "60,28" = "0D4", "60,29" = "1C8h", "60,30" = "1D8v", "60,31" = "112hv", "61,28" = "1DBh", "61,29" = "0F2v", "61,30" = "03Fhv", "61,31" = "0C4", "62,28" = "079v", "62,29" = "1AChv", "62,30" = "18B", "62,31" = "1DAh", "63,28" = "0BChv", "63,29" = "0FA", "63,30" = "0DAh", "63,31" = "0C1v" }
 charted = [[30, 31]]
 beyond = { "0,29" = "083", "0,30" = "0F7", "0,31" = "09F", "1,29" = "188", "1,30" = "095", "1,31" = "015" }
@@ -2965,7 +2810,6 @@ beyond = { "0,29" = "083", "0,30" = "0F7", "0,31" = "09F", "1,29" = "188", "1,30
 changed = { "26,0" = "1C8:2h", "27,0" = "0F2:2v", "28,0" = "1AC:2hv", "29,0" = "0FA:2", "30,0" = "083:2", "26,1" = "1D8:2v", "27,1" = "03F:2hv", "28,1" = "18B:2", "29,1" = "0DA:2h", "30,1" = "0F7:2", "26,2" = "088:3h", "27,2" = "088:3h", "28,2" = "088:3h", "29,2" = "088:3h", "30,2" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[28, 30], [28, 31], [29, 30], [29, 31], [30, 30], [30, 31], [31, 30], [31, 31], [32, 30], [32, 31], [33, 30], [33, 31], [62, 30]]
 
 [[vector]]
@@ -2983,7 +2827,6 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[20, 31], [21, 31]]
 [vector.inputs]
 energy = [299, 299]
@@ -2991,17 +2834,16 @@ missiles = [5, 5]
 super_missiles = [5, 5]
 power_bombs = [5, 5]
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [128, 384]
 room = { cell = [20, 31], blocks = [16, 32] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "17,29" = "0D7v", "17,30" = "128hv", "17,31" = "1CF", "18,29" = "03Chv", "18,30" = "0B7", "18,31" = "02Fh", "19,29" = "0E9", "19,30" = "1F8h", "19,31" = "1FFv", "20,29" = "08Ah", "20,30" = "0EDv", "20,31" = "197hv", "21,29" = "0D4v", "21,30" = "1C8hv", "21,31" = "1D8", "22,29" = "1DBhv", "22,30" = "0F2", "22,31" = "03Fh", "23,29" = "079", "23,30" = "1ACh", "23,31" = "18Bv" }
 [vector.after]
 changed = { "26,0" = "088:3h", "27,0" = "088:3h", "28,0" = "197:2hv", "29,0" = "1D8:2", "30,0" = "088:3h", "26,1" = "088:3h", "27,1" = "088:3h", "28,1" = "088:3h", "29,1" = "088:3h", "30,1" = "088:3h", "26,2" = "088:3h", "27,2" = "088:3h", "28,2" = "088:3h", "29,2" = "088:3h", "30,2" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[20, 31], [21, 31]]
 
 [[vector]]
@@ -3018,15 +2860,13 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
-mini_map_off = true
+selection = { OneShot = { Ammo = "Missiles" } }
+mini_map = "Off"
 explored = [[20, 10], [20, 11], [21, 10]]
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
-mini_map_off = true
+selection = { OneShot = { Ammo = "Missiles" } }
+mini_map = "Off"
 explored = [[20, 10], [20, 11], [21, 10]]
 
 [[vector]]
@@ -3044,17 +2884,15 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
-mini_map_off = true
+selection = { OneShot = { Ammo = "Missiles" } }
+mini_map = "Off"
 explored = [[20, 10], [20, 11], [21, 10]]
 [vector.inputs.mini_map]
-turned_on = true
+turned_on = "TurnOn"
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
-mini_map_off = false
+selection = { OneShot = { Ammo = "Missiles" } }
+mini_map = "On"
 explored = [[20, 10], [20, 11], [21, 10]]
 
 [[vector]]
@@ -3072,8 +2910,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
+selection = { OneShot = { Ammo = "Missiles" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -3082,8 +2919,7 @@ power_bombs = [5, 5]
 [vector.after]
 changed = { "10,0" = "082:5", "11,0" = "1F0:5", "12,0" = "082:5h", "10,1" = "0AC:5", "11,1" = "0E5:5", "12,1" = "0AC:5h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
+selection = { OneShot = { Ammo = "Missiles" } }
 
 [[vector]]
 # HerBlink adjusted: 4 frames each way, on C-R16's frame. The frame count 187 is 3 into its 8,
@@ -3101,7 +2937,6 @@ hud = [
 ]
 shown = { energy = 99, missiles = 0, super_missiles = 0, power_bombs = 0, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[26, 13]]
 [vector.inputs]
 energy = [99, 99]
@@ -3113,18 +2948,17 @@ power_bombs = [0, 0]
 moved_by = "Held"
 facing = "Screen"
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [1408, 257]
 room = { cell = [21, 13], blocks = [128, 48] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "24,13" = "0B9h", "24,14" = "044v", "24,15" = "099hv", "25,15" = "054v", "26,13" = "07Fhv", "26,14" = "09D", "26,15" = "185h", "27,15" = "0B2", "28,15" = "112hv" }
 charted = [[24, 14], [24, 15], [26, 13], [26, 15], [27, 15]]
 [vector.after]
 changed = { "28,0" = "07F:2hv", "28,1" = "09D:7" }
 shown = { energy = 99, missiles = 0, super_missiles = 0, power_bombs = 0, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[26, 13], [26, 14]]
 
 [[vector]]
@@ -3143,8 +2977,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
+selection = { OneShot = { Ammo = "Missiles" } }
 explored = [[20, 10], [20, 11], [21, 10]]
 [vector.inputs.mini_map]
 room = { cell = [19, 9] }
@@ -3152,9 +2985,8 @@ boss = "Kraid"
 [vector.after]
 changed = { "28,0" = "088:3h", "27,1" = "088:3h", "28,1" = "088:3h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
-mini_map_off = true
+selection = { OneShot = { Ammo = "Missiles" } }
+mini_map = "Off"
 explored = [[19, 11], [20, 10], [20, 11], [21, 9], [21, 10]]
 
 [[vector]]
@@ -3173,16 +3005,14 @@ hud = [
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
-mini_map_off = true
+mini_map = "Off"
 explored = [[20, 10], [20, 11], [21, 10]]
 [vector.inputs.mini_map]
-turned_on = true
+turned_on = "TurnOn"
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
-mini_map_off = false
+mini_map = "On"
 explored = [[20, 10], [20, 11], [21, 10]]
 
 [[vector]]
@@ -3200,15 +3030,13 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 explored = [[20, 10], [20, 11], [21, 10]]
 [vector.inputs.new_area]
 explored = [[40, 5], [41, 5], [41, 6]]
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 explored = [[40, 5], [41, 5], [41, 6]]
 
 [[vector]]
@@ -3226,15 +3054,13 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = true
+selection = { OneShot = { Ammo = "Missiles" } }
 explored = [[20, 10], [20, 11], [21, 10]]
 [vector.inputs]
 dropped = { what = "Selection" }
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
 selection = "None"
-one_shot = false
 explored = [[20, 10], [20, 11], [21, 10]]
 
 [[vector]]
@@ -3252,8 +3078,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 097:3 097:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
 ]
 shown = { energy = 0, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "SuperMissiles" }
-selection = "SuperMissiles"
-one_shot = false
+selection = { Item = { Ammo = "SuperMissiles" } }
 explored = [[20, 10], [20, 11], [21, 10]]
 [vector.inputs]
 energy = [0, 299]
@@ -3262,12 +3087,11 @@ super_missiles = [5, 5]
 power_bombs = [5, 5]
 dropped = { what = "Selection", when = "AfterStatusBar" }
 [vector.inputs.mini_map]
-runs = false
+runs = "Held"
 [vector.after]
-controls = { selection = "SuperMissiles", one_shot = false }
+controls = { Item = { Ammo = "SuperMissiles" } }
 shown = { energy = 0, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "SuperMissiles" }
 selection = "None"
-one_shot = false
 
 [[vector]]
 # A frame of play whose selection is dropped before the status bar is drawn (an elevator
@@ -3284,8 +3108,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -3293,11 +3116,10 @@ super_missiles = [5, 5]
 power_bombs = [5, 5]
 dropped = { what = "Selection" }
 [vector.after]
-controls = { selection = "Missiles", one_shot = false }
+controls = { Item = { Ammo = "Missiles" } }
 changed = { "10,0" = "082:5", "11,0" = "1F0:5", "12,0" = "082:5h", "10,1" = "0AC:5", "11,1" = "0E5:5", "12,1" = "0AC:5h" }
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "None" }
 selection = "None"
-one_shot = false
 events = ["Click"]
 
 [[vector]]
@@ -3315,8 +3137,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 088:3h 088:3h 088:3h 088:3h 088:3h 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "GrappleBeam" }
-selection = "GrappleBeam"
-one_shot = true
+selection = { OneShot = "GrappleBeam" }
 [vector.inputs]
 energy = [299, 299]
 missiles = [0, 5]
@@ -3325,11 +3146,10 @@ power_bombs = [5, 5]
 equipped = ["GrappleBeam"]
 dropped = { what = "OneShot" }
 [vector.after]
-controls = { selection = "GrappleBeam", one_shot = true }
+controls = { OneShot = "GrappleBeam" }
 changed = { "12,2" = "097:3" }
 shown = { energy = 299, missiles = 0, super_missiles = 5, power_bombs = 5, selection = "GrappleBeam" }
-selection = "GrappleBeam"
-one_shot = false
+selection = { Item = "GrappleBeam" }
 
 # Select reads her stock as the frame begins (spec CyclingItems, Switching). Each frame's
 # `controls` is the selection after the controls, before any drop.
@@ -3357,7 +3177,7 @@ position = [256, 16]
 room = { cell = [10, 10], blocks = [64, 32] }
 map = { pictures = { "10,10" = "123v", "11,10" = "124h" } }
 [vector.after]
-selection = "Missiles"
+selection = { Item = { Ammo = "Missiles" } }
 shown = { energy = 107, super_missiles = 3, selection = "Missiles" }
 explored = [[11, 10]]
 changed = { "1,1" = "0A1:2", "6,2" = "097:3", "7,2" = "195:3", "14,2" = "097:3", "15,2" = "1F7:3", "26,0" = "088:3h", "27,0" = "088:3h", "28,0" = "088:3h", "29,0" = "088:3h", "30,0" = "088:3h", "26,1" = "088:3h", "27,1" = "088:3h", "28,1" = "124:2h", "29,1" = "088:3h", "30,1" = "088:3h", "26,2" = "088:3h", "27,2" = "088:3h", "28,2" = "088:3h", "29,2" = "088:3h", "30,2" = "088:3h" }
@@ -3381,7 +3201,7 @@ dropped = { what = "Selection", when = "BeforeStatusBar" }
 [vector.inputs.at_start]
 missiles = [1, 10]
 [vector.after]
-controls = { selection = "Missiles", one_shot = false }
+controls = { Item = { Ammo = "Missiles" } }
 shown = { missiles = 0 }
 changed = { "10,2" = "097:3", "11,2" = "097:3", "12,2" = "097:3" }
 events = ["Switched:Missiles"]
@@ -3400,7 +3220,7 @@ select = "Pressed"
 collected = "Missiles"
 dropped = { what = "Selection", when = "AfterStatusBar" }
 [vector.after]
-controls = { selection = "Missiles", one_shot = false }
+controls = { Item = { Ammo = "Missiles" } }
 shown = { missiles = 2, selection = "Missiles" }
 changed = { "10,0" = "082:4", "11,0" = "1F0:4", "12,0" = "082:4h", "10,1" = "0AC:4", "11,1" = "0E5:4", "12,1" = "0AC:4h", "10,2" = "097:3", "11,2" = "097:3", "12,2" = "0DB:3" }
 events = ["Switched:Missiles", "Click"]
@@ -3413,12 +3233,12 @@ id = "C-mm-turned-on-and-fall-origin"
 source = "constructed"
 entries = ["MiniMapStill", "BossBlanksTheMap"]
 [vector.before]
-mini_map_off = true
+mini_map = "Off"
 [vector.inputs]
 energy = [0, 0]
 [vector.inputs.mini_map]
-turned_on = true
-mother_brain_falls = true
+turned_on = "TurnOn"
+mother_brain_falls = "Falls"
 position = [256, 16]
 room = { cell = [10, 10], blocks = [64, 32] }
 [vector.after]
@@ -3433,7 +3253,7 @@ source = "constructed"
 entries = ["MiniMapStill", "EnergyGauge"]
 frame = 8
 [vector.before]
-mini_map_off = true
+mini_map = "Off"
 explored = [[10, 10]]
 [vector.inputs]
 energy = [107, 199]
@@ -3477,8 +3297,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -3488,8 +3307,7 @@ select = "Pressed"
 moved_by = "Held"
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 
 [[vector]]
 # Select while the station's elevator holds her: she can't switch, so nothing changes
@@ -3504,8 +3322,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -3515,8 +3332,7 @@ select = "Pressed"
 moved_by = "Elevator"
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 
 [[vector]]
 # Item cancel while someone else holds her: she can't switch, so the selection stays
@@ -3531,8 +3347,7 @@ hud = [
   "0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 1AB:3 1AB:3 0B4:3 0B4:3 097:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 097:3 110:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3 0B4:3",
 ]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 [vector.inputs]
 energy = [299, 299]
 missiles = [5, 5]
@@ -3542,8 +3357,7 @@ cancel = "Pressed"
 moved_by = "Held"
 [vector.after]
 shown = { energy = 299, missiles = 5, super_missiles = 5, power_bombs = 5, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 
 [[vector]]
 # C-R9's frame with a demo that plays by itself moving her: she can switch as the player
@@ -3560,7 +3374,6 @@ hud = [
 ]
 shown = { energy = 804, missiles = 12, super_missiles = 4, power_bombs = 4, selection = "None" }
 selection = "None"
-one_shot = false
 explored = [[10, 23], [11, 23], [12, 23]]
 [vector.inputs]
 energy = [804, 899]
@@ -3573,18 +3386,17 @@ equipped = ["GrappleBeam", "XRayScope"]
 select = "Pressed"
 moved_by = "Demo"
 [vector.inputs.mini_map]
-runs = true
+runs = "Runs"
 position = [69, 144]
 room = { cell = [10, 23], blocks = [16, 16] }
 [vector.inputs.mini_map.map]
-collected = false
+collected = "Uncollected"
 pictures = { "9,23" = "07Av", "10,23" = "0AFh", "11,22" = "0B0hv", "11,23" = "075", "11,24" = "1DCh", "12,22" = "0D3v", "12,23" = "0FEhv", "12,24" = "0DF" }
 charted = [[9, 23], [10, 23], [11, 22], [11, 24], [12, 23], [12, 24]]
 [vector.after]
 changed = { "10,0" = "082:4", "11,0" = "1F0:4", "12,0" = "082:4h", "10,1" = "0AC:4", "11,1" = "0E5:4", "12,1" = "0AC:4h" }
 shown = { energy = 804, missiles = 12, super_missiles = 4, power_bombs = 4, selection = "Missiles" }
-selection = "Missiles"
-one_shot = false
+selection = { Item = { Ammo = "Missiles" } }
 explored = [[10, 23], [11, 23], [12, 23]]
 events = ["Switched:Missiles", "Click"]
 
@@ -3607,10 +3419,8 @@ events = ["Switched:Missiles", "Click"]
 #   moved_by (optional, default "Player"): who moves her, as in [[vector]]'s inputs ("Elevator":
 #   the station's elevator holds her, spec CountdownShown).
 # - A frame with step = "OutOfPlay" is a step outside play instead (spec CountdownShown): it has
-#   no scene, finished, start, moved_by or answer; sprites (optional, default true): the doors
-#   draw the passage's sprites on this step; drawn (optional, default false): the doors draw the
-#   countdown on this step; and its picture, which may also be "Kept" (the doors draw nothing:
-#   nothing is drawn anew).
+#   no scene, finished, start, moved_by or answer. Its passage_draws is "Countdown",
+#   "OtherSprites" or "Nothing", and its picture may also be "Kept" when the doors draw nothing.
 # - The recorded cases (R) hold the records' values; the constructed ones (C) are worked from the spec's rules, each with its case in a comment.
 
 [[countdown]]
@@ -4804,11 +4614,11 @@ expected = "Pass"
 after = { time = [0, 56, 59], age = 96, place = [[220, 0], [48, 0]] }
 [[countdown.frames]]
 step = "OutOfPlay"
-drawn = true
+passage_draws = "Countdown"
 picture = { place = [220, 48], time = [0, 56, 59] }
 [[countdown.frames]]
 step = "OutOfPlay"
-drawn = true
+passage_draws = "Countdown"
 picture = { place = [220, 48], time = [0, 56, 59] }
 
 [[countdown]]
@@ -4892,10 +4702,11 @@ expected = "Pass"
 after = { time = [0, 41, 7], age = 96, place = [[150, 200], [95, 17]] }
 [[countdown.frames]]
 step = "OutOfPlay"
-drawn = true
+passage_draws = "Countdown"
 picture = { place = [150, 95], time = [0, 41, 7] }
 [[countdown.frames]]
 step = "OutOfPlay"
+passage_draws = "OtherSprites"
 picture = "Absent"
 
 [[countdown]]
@@ -4910,7 +4721,7 @@ expected = "Pass"
 after = { time = [1, 0, 0], age = 9, place = [[128, 0], [128, 0]] }
 [[countdown.frames]]
 step = "OutOfPlay"
-drawn = false
+passage_draws = "OtherSprites"
 picture = "Absent"
 
 [[countdown]]
@@ -4924,7 +4735,7 @@ expected = "Pass"
 after = "Dormant"
 [[countdown.frames]]
 step = "OutOfPlay"
-drawn = true
+passage_draws = "Countdown"
 picture = "Absent"
 
 [[countdown]]
@@ -4937,7 +4748,7 @@ expected = "Pass"
 after = { time = [0, 51, 89], age = 96, place = [[220, 0], [48, 0]] }
 [[countdown.frames]]
 step = "OutOfPlay"
-drawn = false
+passage_draws = "OtherSprites"
 picture = "Absent"
 
 [[countdown]]
@@ -4950,12 +4761,11 @@ expected = "Pass"
 after = { time = [0, 56, 59], age = 96, place = [[220, 0], [48, 0]] }
 [[countdown.frames]]
 step = "OutOfPlay"
-sprites = false
+passage_draws = "Nothing"
 picture = "Kept"
 [[countdown.frames]]
 step = "OutOfPlay"
-sprites = false
-drawn = true
+passage_draws = "Countdown"
 picture = { place = [220, 48], time = [0, 56, 59] }
 
 [[countdown]]
@@ -4970,11 +4780,11 @@ expected = "Pass"
 after = { time = [1, 0, 0], age = 9, place = [[128, 0], [128, 0]] }
 [[countdown.frames]]
 step = "OutOfPlay"
-sprites = false
+passage_draws = "Nothing"
 picture = "Kept"
 [[countdown.frames]]
 step = "OutOfPlay"
-sprites = false
+passage_draws = "Nothing"
 picture = "Kept"
 
 # [[countdown_layout]] cases (spec CountdownLayout): a countdown picture and the figures it is
@@ -5198,8 +5008,7 @@ after = 184
 held_through = 192
 shown = { energy = 99, missiles = 0, super_missiles = 0, power_bombs = 0, selection = "None" }
 selection = "None"
-one_shot = false
-mini_map_off = false
+mini_map = "On"
 explored = []
 countdown = "Dormant"
 preview_colours = [[2, 3, 3, 3, 2], [3, 3, 3, 3, 3], [2, 3, 3, 2, 3]]
@@ -5211,8 +5020,7 @@ before = 192
 after = 193
 shown = { energy = 99, missiles = 0, super_missiles = 0, power_bombs = 0, selection = "None" }
 selection = "None"
-one_shot = false
-mini_map_off = false
+mini_map = "On"
 explored = [[12, 14]]
 countdown = "Dormant"
 preview_colours = [[3, 3, 3, 3, 3], [3, 3, 7, 3, 3], [3, 3, 3, 3, 3]]
@@ -5227,11 +5035,10 @@ opening_fill = "300:6v"
 opening = { "0,0" = "301:1h", "31,3" = "302:0" }
 preview = { "1,0" = "200h", "2,1" = "201v", "4,2" = "202hv" }
 [startup.after]
-upper_row_equal = true
+upper_row = "Equal"
 shown = { energy = 237, missiles = 0, super_missiles = 0, power_bombs = 0, selection = "None" }
 selection = "None"
-one_shot = false
-mini_map_off = false
+mini_map = "On"
 explored = []
 countdown = "Dormant"
 [startup.after.replaced]
@@ -5267,11 +5074,10 @@ opening_fill = "300:6v"
 opening = { "1,2" = "301:1h", "6,3" = "302:0", "7,3" = "303:0" }
 preview = {}
 [startup.after]
-upper_row_equal = true
+upper_row = "Equal"
 shown = { energy = 0, missiles = 0, super_missiles = 0, power_bombs = 0, selection = "None" }
 selection = "None"
-one_shot = false
-mini_map_off = false
+mini_map = "On"
 explored = []
 countdown = "Dormant"
 [startup.after.replaced]
@@ -5306,11 +5112,11 @@ decision = "Skipped"
 moved_by = "Demo"
 facing = "Left"
 select = "Pressed"
-before = { item = "Missiles", mode = "OneShot" }
+before = { OneShot = { Ammo = "Missiles" } }
 stock = { SuperMissiles = 1 }
-after = { item = "Missiles", mode = "OneShot" }
+after = { OneShot = { Ammo = "Missiles" } }
 outcome = { kind = "Skipped" }
-switched = false
+switched = "Unchanged"
 
 [[item_controls]]
 id = "C-item-controls-demo-neutral"
@@ -5319,11 +5125,11 @@ entries = ["Switching", "CyclingItems", "OneShotItem"]
 decision = "Ran"
 moved_by = "Demo"
 facing = "Right"
-before = { item = "Missiles", mode = "OneShot" }
+before = { OneShot = { Ammo = "Missiles" } }
 stock = { Missiles = 1 }
-after = { item = "Missiles", mode = "OneShot" }
-outcome = { kind = "Ran", eligible = true, before = "Missiles", after = "Missiles" }
-switched = false
+after = { OneShot = { Ammo = "Missiles" } }
+outcome = { kind = "Ran", eligibility = "CanSwitch", before = "Missiles", after = "Missiles" }
+switched = "Unchanged"
 
 [[item_controls]]
 id = "C-item-controls-facing-screen"
@@ -5333,11 +5139,11 @@ decision = "Ran"
 moved_by = "Demo"
 facing = "Screen"
 cancel = "Pressed"
-before = { item = "Missiles" }
+before = { Item = { Ammo = "Missiles" } }
 stock = { Missiles = 1 }
-after = { item = "Missiles" }
-outcome = { kind = "Ran", eligible = false, before = "Missiles", after = "Missiles" }
-switched = false
+after = { Item = { Ammo = "Missiles" } }
+outcome = { kind = "Ran", eligibility = "CannotSwitch", before = "Missiles", after = "Missiles" }
+switched = "Unchanged"
 
 [[item_controls]]
 id = "C-item-controls-elevator"
@@ -5347,11 +5153,11 @@ decision = "Ran"
 moved_by = "Elevator"
 facing = "Left"
 select = "Pressed"
-before = {}
+before = "None"
 stock = { Missiles = 1 }
-after = {}
-outcome = { kind = "Ran", eligible = false }
-switched = false
+after = "None"
+outcome = { kind = "Ran", eligibility = "CannotSwitch" }
+switched = "Unchanged"
 
 [[item_controls]]
 id = "C-item-controls-cancel-wins"
@@ -5362,11 +5168,11 @@ moved_by = "Player"
 facing = "Right"
 select = "Pressed"
 cancel = "Pressed"
-before = { item = "Missiles", mode = "OneShot" }
+before = { OneShot = { Ammo = "Missiles" } }
 stock = { Missiles = 1, SuperMissiles = 1 }
-after = {}
-outcome = { kind = "Ran", eligible = true, before = "Missiles" }
-switched = true
+after = "None"
+outcome = { kind = "Ran", eligibility = "CanSwitch", before = "Missiles" }
+switched = "Switched"
 
 [[item_controls]]
 id = "C-item-controls-before-drop"
@@ -5377,13 +5183,13 @@ moved_by = "Demo"
 facing = "Left"
 select = "Pressed"
 cancel = "Held"
-before = {}
+before = "None"
 stock = { Missiles = 1 }
-after = { item = "Missiles", mode = "OneShot" }
+after = { OneShot = { Ammo = "Missiles" } }
 later_drop = "Selection"
-end_selection = {}
-outcome = { kind = "Ran", eligible = true, after = "Missiles" }
-switched = true
+end_selection = "None"
+outcome = { kind = "Ran", eligibility = "CanSwitch", after = "Missiles" }
+switched = "Switched"
 
 [[countdown_append]]
 id = "C-countdown-append-order"
@@ -5417,10 +5223,10 @@ entries = ["CountdownInTheSharedPicture"]
 prepared_before = "A"
 displayed_before = "B"
 cuts = [
-  { picture = "Kept", publishes = false, prepared = "A", displayed = "B" },
-  { picture = "Kept", publishes = true, prepared = "A", displayed = "A" },
-  { picture = "Absent", publishes = false, prepared = "", displayed = "A" },
-  { picture = "Absent", publishes = true, prepared = "", displayed = "" },
+  { picture = "Kept", publishes = "Held", prepared = "A", displayed = "B" },
+  { picture = "Kept", publishes = "Publishes", prepared = "A", displayed = "A" },
+  { picture = "Absent", publishes = "Held", prepared = "", displayed = "A" },
+  { picture = "Absent", publishes = "Publishes", prepared = "", displayed = "" },
 ]
 
 # Content counts list TIME first, then digits 0 through 9.
@@ -5445,7 +5251,7 @@ entries = ["CountdownInTheSharedPicture"]
 picture = "Absent"
 counts = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 65536]
 refusal = "Art"
-publishes = true
+publishes = "Publishes"
 prepared_before = "A"
 displayed_before = "B"
 prepared = "A"
@@ -5456,7 +5262,7 @@ id = "C-countdown-append-unread"
 entries = ["CountdownInTheSharedPicture"]
 picture = "Kept"
 counts = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 65536]
-publishes = true
+publishes = "Publishes"
 prepared_before = "A"
 displayed_before = "B"
 prepared = "A"
@@ -5470,3 +5276,51 @@ place = [128, 48]
 input_piece = { x = 511, y = 255, picture = 1025, colour = 7, priority = 7, size = "Large", flip = "Both" }
 normalized_offset = [-1, -1]
 output_piece = { column = 127, row = 47, picture = 1, colour = 5, priority = 3, size = "Large", flip = "Both" }
+
+# Each case starts with types::save_files::default_controls() before applying its overrides.
+[[bound_items]]
+id = "C-bound-items"
+source = "constructed"
+entries = ["BoundItemControls"]
+held = ["Y", "Select"]
+pressed = ["Y"]
+select = "NotPressed"
+cancel = "Pressed"
+
+[[bound_items]]
+id = "C-bound-items-swap"
+source = "constructed"
+entries = ["BoundItemControls"]
+bindings = [["ItemSelect", { Button = "Y" }], ["ItemCancel", { Button = "Select" }]]
+held = ["Select"]
+pressed = ["Y"]
+select = "Pressed"
+cancel = "Held"
+
+[[bound_items]]
+id = "C-bound-items-shared"
+source = "constructed"
+entries = ["BoundItemControls"]
+bindings = [["Shoot", { Button = "A" }], ["ItemSelect", { Button = "A" }]]
+held = ["Down", "A", "Start"]
+pressed = ["Up", "A"]
+select = "Pressed"
+cancel = "NotPressed"
+
+[[bound_items]]
+id = "C-bound-items-refuse"
+source = "constructed"
+entries = ["BoundItemControls"]
+bindings = [["ItemCancel", { Unrecognized = { Word = 111 } }]]
+held = ["B"]
+pressed = ["A"]
+refused = "ItemCancel"
+
+[[bound_items]]
+id = "C-bound-items-both"
+source = "constructed"
+entries = ["BoundItemControls"]
+bindings = [["ItemCancel", { Unrecognized = { Word = 111 } }], ["ItemSelect", { Unrecognized = { Word = 222 } }]]
+held = []
+pressed = []
+refused = "ItemSelect"

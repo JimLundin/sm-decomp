@@ -1,140 +1,57 @@
 use data::assets::samus::{TileStrip, TileUpload, TilesId};
-use data::dma::{Graphics, GraphicsRef};
 
 use crate::state::video::{
-    BBusRegister, Brightness, CgramWord, ColourWrite, DmaChannel, DmaControl, FixedColour,
-    Registers, RomWords, SamusTileUploads, Scroll, VRAM_WORDS, Video, VramSource, VramStep,
-    VramTransfer, VramWord,
+    Brightness, CgramWord, ColourWrite, FixedColour, Registers, SamusTileUploads, Scroll,
+    VRAM_WORDS, Video, VramStep, VramTransfer, VramWord,
 };
 
-fn words(words: Vec<u16>) -> VramSource {
-    VramSource::Words {
-        from: data::dma::ENEMY_TILE_BUFFER,
-        words,
-    }
-}
-
-fn transfer(to: u16, step: VramStep, source: VramSource) -> VramTransfer {
+fn transfer(to: u16, step: VramStep, words: Vec<u16>) -> VramTransfer {
     VramTransfer {
         to: VramWord(to),
         step,
-        source,
+        words,
     }
-}
-
-fn graphics() -> Graphics {
-    Graphics::new(vec![(0x9E, vec![1, 2, 3, 4, 5, 6, 7, 8])])
-}
-
-const fn at(offset: u16) -> GraphicsRef {
-    GraphicsRef { bank: 0x9E, offset }
 }
 
 #[test]
 fn the_queue_writes_in_order_and_empties() {
     let mut video = Video::default();
     video.batch.vram = vec![
-        transfer(0x10, VramStep::Row, words(vec![1, 2, 3])),
-        transfer(0x11, VramStep::Row, words(vec![9])),
+        transfer(0x10, VramStep::Row, vec![1, 2, 3]),
+        transfer(0x11, VramStep::Row, vec![9]),
     ];
-    video.process_vram_writes(&Graphics::default());
+    video.process_vram_writes();
     assert_eq!(video.memory.vram[0x10..0x13], [1, 9, 3]);
     assert_eq!(video.batch.vram, []);
-    assert_eq!(
-        video.dma()[1],
-        DmaChannel {
-            control: DmaControl::TO_TWO_REGISTERS,
-            destination: BBusRegister::VramData,
-            source: data::dma::ENEMY_TILE_BUFFER.advanced(2).offset,
-            source_bank: 0x7E,
-            count: 0,
-            ..DmaChannel::default()
-        }
-    );
 }
 
 #[test]
-fn an_empty_queue_leaves_channel_1_as_it_was() {
+fn an_empty_queue_keeps_the_picture() {
     let mut video = Video::default();
-    video.dma_mut()[1].source = 0x1234;
-    let before = video.dma()[1];
-    video.process_vram_writes(&Graphics::default());
-    assert_eq!(video.dma()[1], before);
+    video.memory.vram[3] = 0x1234;
+    let before = video.clone();
+    assert_eq!(video.process_vram_writes(), []);
+    assert_eq!(video, before);
 }
 
 #[test]
-fn oam_and_cgram_leave_channels_0_and_1_past_their_buffers() {
+fn sprite_and_palette_publication_take_the_pending_picture() {
     let mut video = Video::default();
-    video.dma_mut()[1].table = 0x1234;
+    video.batch.oam.high[0] = 0x80;
+    video.batch.cgram[7] = CgramWord(0x100);
     video.upload_oam_and_cgram();
-    assert_eq!(
-        video.dma()[0],
-        DmaChannel {
-            control: DmaControl::TO_ONE_REGISTER,
-            destination: BBusRegister::OamData,
-            source: 0x0590,
-            source_bank: 0x00,
-            ..DmaChannel::default()
-        }
-    );
-    assert_eq!(
-        video.dma()[1],
-        DmaChannel {
-            control: DmaControl::TO_ONE_REGISTER,
-            destination: BBusRegister::ColourData,
-            source: 0xC200,
-            source_bank: 0x7E,
-            table: 0x1234,
-            ..DmaChannel::default()
-        }
-    );
-}
-
-#[test]
-fn a_rom_upload_leaves_its_bank_and_the_bytes_past_it() {
-    let mut video = Video::default();
-    video.batch.vram = vec![transfer(
-        0x20,
-        VramStep::Row,
-        VramSource::Content(RomWords {
-            from: at(0x8002),
-            words: 2,
-        }),
-    )];
-    video.process_vram_writes(&graphics());
-    assert_eq!(
-        (video.dma()[1].source_bank, video.dma()[1].source),
-        (at(0x8006).bank, 0x8006)
-    );
+    assert_eq!(video.memory.oam, video.batch.oam);
+    assert_eq!(video.memory.cgram, video.batch.cgram);
 }
 
 #[test]
 fn a_column_upload_steps_a_row_of_the_tilemap_and_wraps() {
     let mut video = Video::default();
     let last = u16::try_from(VRAM_WORDS - 32).unwrap();
-    video.batch.vram = vec![transfer(last, VramStep::Column, words(vec![7, 8]))];
-    video.process_vram_writes(&Graphics::default());
+    video.batch.vram = vec![transfer(last, VramStep::Column, vec![7, 8])];
+    video.process_vram_writes();
     assert_eq!(video.memory.vram[VRAM_WORDS - 32], 7);
     assert_eq!(video.memory.vram[0], 8);
-}
-
-#[test]
-fn content_uploads_write_the_rom_graphics_the_content_holds() {
-    let mut video = Video::default();
-    let rom = |offset, words| {
-        VramSource::Content(RomWords {
-            from: at(offset),
-            words,
-        })
-    };
-    video.batch.vram = vec![
-        transfer(0x20, VramStep::Row, rom(0x8002, 2)),
-        transfer(0x30, VramStep::Row, rom(0x8006, 2)),
-    ];
-    video.process_vram_writes(&graphics());
-    assert_eq!(video.memory.vram[0x20..0x22], [0x0403, 0x0605]);
-    assert_eq!(video.memory.vram[0x30..0x32], [0, 0]);
-    assert_eq!(video.batch.vram, []);
 }
 
 fn samus_strip(pixel: u8) -> TileStrip {
@@ -143,23 +60,16 @@ fn samus_strip(pixel: u8) -> TileStrip {
     TileStrip::new(TileSheet(vec![Tile([[pixel; 8]; 8])])).unwrap()
 }
 
-fn samus_tiles(second: Option<u8>) -> crate::content::SamusUploads {
-    crate::content::SamusUploads {
-        art: [TileUpload {
-            first: samus_strip(1),
-            second: second.map(samus_strip),
-        }]
-        .into(),
-        observed_source: [at(0x8000)].into(),
-    }
+fn samus_tiles(second: Option<u8>) -> [TileUpload; 1] {
+    [TileUpload {
+        first: samus_strip(1),
+        second: second.map(samus_strip),
+    }]
 }
 
 #[test]
-fn samus_halves_upload_both_parts_through_dma_1() {
+fn samus_halves_publish_both_parts() {
     let mut video = Video::default();
-    video.dma_mut()[1].table = 0x1234;
-    video.dma_mut()[1].source_bank = 0x56;
-    video.dma_mut()[1].source = 0xabcd;
     video.batch.samus_tiles = SamusTileUploads {
         top: Some(TilesId(0)),
         bottom: Some(TilesId(0)),
@@ -169,34 +79,19 @@ fn samus_halves_upload_both_parts_through_dma_1() {
     assert_eq!(video.memory.vram[0x6100..0x6108], [0xff00; 8]);
     assert_eq!(video.memory.vram[0x6080..0x6088], [0xff; 8]);
     assert_eq!(video.memory.vram[0x6180..0x6188], [0xff00; 8]);
-    assert_eq!(
-        video.dma()[1],
-        DmaChannel {
-            control: DmaControl::TO_TWO_REGISTERS,
-            destination: BBusRegister::VramData,
-            count: 0,
-            source_bank: 0x9e,
-            source: 0x8040,
-            table: 0x1234,
-            ..DmaChannel::default()
-        }
-    );
     assert!(video.batch.samus_tiles.top.is_some());
 }
 
 #[test]
 fn an_absent_second_strip_and_an_empty_queue_transfer_nothing_more() {
     let mut video = Video::default();
+    let before = video.clone();
     video.transfer_samus_tiles(&samus_tiles(None)).unwrap();
-    assert_eq!(video.dma()[1], DmaChannel::default());
+    assert_eq!(video, before);
     video.batch.samus_tiles.top = Some(TilesId(0));
-    video.dma_mut()[1].count = 256;
     video.transfer_samus_tiles(&samus_tiles(None)).unwrap();
     assert_eq!(video.memory.vram[0x6000..0x6008], [0xff; 8]);
     assert_eq!(video.memory.vram[0x6100], 0);
-    assert_eq!(video.dma()[1].count, 0);
-    assert_eq!(video.dma()[1].source_bank, 0x9e);
-    assert_eq!(video.dma()[1].source, 0x8020);
 }
 
 #[test]
@@ -207,12 +102,11 @@ fn a_missing_samus_upload_refuses_the_whole_batch() {
         bottom: Some(TilesId(1)),
     };
     let before = video.clone();
-    let mut missing_source = samus_tiles(None);
-    missing_source.art = vec![missing_source.art[0].clone(); 2].into();
-    for incomplete in [samus_tiles(None), missing_source] {
-        assert_eq!(video.transfer_samus_tiles(&incomplete), Err(TilesId(1)));
-        assert_eq!(video, before);
-    }
+    assert_eq!(
+        video.transfer_samus_tiles(&samus_tiles(None)),
+        Err(TilesId(1))
+    );
+    assert_eq!(video, before);
 }
 
 #[test]
@@ -254,15 +148,13 @@ fn discarded_vram_writes_still_service_the_same_transfers() {
     use crate::exact::encode::display::RoomDisplay;
 
     let mut encoded = Video::default();
-    encoded.batch.vram = vec![transfer(0x10, VramStep::Row, words(vec![1, 2, 3]))];
+    encoded.batch.vram = vec![transfer(0x10, VramStep::Row, vec![1, 2, 3])];
     let mut discarded = encoded.clone();
     let before = discarded.memory.vram.clone();
-    let graphics = Graphics::default();
-    let expected = encoded.service_vram_writes(&graphics, RoomDisplay::Encode);
-    let actual = discarded.service_vram_writes(&graphics, RoomDisplay::Discard);
+    let expected = encoded.service_vram_writes(RoomDisplay::Encode);
+    let actual = discarded.service_vram_writes(RoomDisplay::Discard);
     assert_eq!(actual, expected);
     assert_eq!(discarded.batch.vram, []);
-    assert_eq!(discarded.dma(), encoded.dma());
     assert_eq!(discarded.memory.vram, before);
     assert_ne!(encoded.memory.vram, before);
 }

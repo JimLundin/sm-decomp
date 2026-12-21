@@ -8,148 +8,148 @@
 id = "C-shaft-view"
 source = "constructed"
 entries = ["ShaftViewStarts"]
-before = { hud_lines = "None", enabled = false, room_mode = "Tiled", hud_mode = "Tiled", matrix = [32, -3, 4, 128], pivot = [9, 17], outside = "Repeat", mirrors = [true, false], scroll = [8, 47], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 12 }
+before = { hud_lines = "None", enabled = "Off", room_mode = "Tiled", hud_mode = "Tiled", matrix = [32, -3, 4, 128], pivot = [9, 17], outside = "Repeat", mirrors = "Across", scroll = [8, 47], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 12 }
 input = { setup = "ShaftView" }
-after = { hud_lines = 31, enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [256, 0, 0, 256], pivot = [128, 1008], outside = "Repeat", mirrors = [true, false], scroll = [8, 47], rotation_sample = "Centre", next_direction = "Clockwise", hold = 60 }
+after = { hud_lines = 31, enabled = "On", room_mode = "Affine", hud_mode = "Tiled", matrix = [256, 0, 0, 256], pivot = [128, 1008], outside = "Repeat", mirrors = "Across", scroll = [8, 47], rotation_sample = "Centre", next_direction = "Clockwise", hold = 60 }
 
 [[vector]]
 id = "C-split-ends"
 source = "constructed"
 entries = ["ShaftViewEnds"]
-before = { hud_lines = 31, enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
+before = { hud_lines = 31, enabled = "On", room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 input = { setup = "LinesEnd" }
-after = { hud_lines = "None", enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
+after = { hud_lines = "None", enabled = "On", room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 
 [[vector]]
 id = "C-split-held"
 source = "constructed"
 entries = ["ShaftViewEnds"]
-before = { hud_lines = 31, enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
+before = { hud_lines = 31, enabled = "On", room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 input = { setup = "LinesHeld" }
-after = { hud_lines = 31, enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
+after = { hud_lines = 31, enabled = "On", room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 
 [[vector]]
 id = "C-start-split-ends"
 source = "constructed"
 entries = ["ShaftViewEnds"]
-before = { hud_lines = 31, enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
+before = { hud_lines = 31, enabled = "On", room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 input = { setup = "StartLinesEnd" }
-after = { hud_lines = "None", enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
+after = { hud_lines = "None", enabled = "On", room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 
 [[vector]]
 id = "C-view-across-build"
 source = "constructed"
 entries = ["ShaftViewEnds"]
-before = { hud_lines = "None", enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
+before = { hud_lines = "None", enabled = "On", room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 input = { setup = "RoomLoaded" }
-after = { hud_lines = "None", enabled = false, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
+after = { hud_lines = "None", enabled = "Off", room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 
 [[vector]]
 id = "C-shaft-exit"
 source = "constructed"
 entries = ["ShaftViewEnds"]
-before = { hud_lines = "None", enabled = true, room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
+before = { hud_lines = "None", enabled = "On", room_mode = "Affine", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 input = { setup = "ShaftExit" }
-after = { hud_lines = "None", enabled = false, room_mode = "Tiled", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
+after = { hud_lines = "None", enabled = "Off", room_mode = "Tiled", hud_mode = "Tiled", matrix = [181, -181, 181, 181], pivot = [100, 900], rotation_sample = "OffCentre", next_direction = "Counterclockwise", hold = 7 }
 
 [[vector]]
 id = "C-seal-door"
 source = "constructed"
 entries = ["ShaftDoorSeals"]
-before = { placement = false, haze = "None", cells = [
-    { at = [2, 0], kind = "Air", look = 17, flips = [false, true], mark = 2 },
-    { at = [2, 1], kind = "Door", look = 14, flips = [true, false], mark = 3 },
-    { at = [2, 2], kind = "Door", look = 15, flips = [false, false], mark = 3 },
-    { at = [2, 3], kind = "Air", look = 19, flips = [true, true], mark = 4 },
-    { at = [2, 4], kind = "Door", look = 22, flips = [false, true], mark = 2 },
-    { at = [2, 5], kind = "Door", look = 23, flips = [true, false], mark = 5 },
-    { at = [1, 4], kind = "Air", look = 20, flips = [true, true], mark = 1 },
-    { at = [3, 2], kind = "Door", look = 26, flips = [false, true], mark = 6 },
+before = { placement = "Absent", haze = "None", cells = [
+    { at = [2, 0], kind = "Air", look = 17, flip = "Down", mark = 2 },
+    { at = [2, 1], kind = "Door", look = 14, flip = "Across", mark = 3 },
+    { at = [2, 2], kind = "Door", look = 15, flip = "None", mark = 3 },
+    { at = [2, 3], kind = "Air", look = 19, flip = "Both", mark = 4 },
+    { at = [2, 4], kind = "Door", look = 22, flip = "Down", mark = 2 },
+    { at = [2, 5], kind = "Door", look = 23, flip = "Across", mark = 5 },
+    { at = [1, 4], kind = "Air", look = 20, flip = "Both", mark = 1 },
+    { at = [3, 2], kind = "Door", look = 26, flip = "Down", mark = 6 },
 ] }
 input = { setup = "SealEntrance", door_top = [2, 1] }
-after = { placement = true, haze = "Placed", cells = [
-    { at = [2, 0], kind = "Air", look = 17, flips = [false, true], mark = 2 },
-    { at = [2, 1], kind = "Solid", look = 14, flips = [true, false], mark = 3 },
-    { at = [2, 2], kind = "Solid", look = 15, flips = [false, false], mark = 3 },
-    { at = [2, 3], kind = "Solid", look = 19, flips = [true, true], mark = 4 },
-    { at = [2, 4], kind = "Solid", look = 22, flips = [false, true], mark = 2 },
-    { at = [2, 5], kind = "Door", look = 23, flips = [true, false], mark = 5 },
-    { at = [1, 4], kind = "Air", look = 20, flips = [true, true], mark = 1 },
-    { at = [3, 2], kind = "Door", look = 26, flips = [false, true], mark = 6 },
+after = { placement = "Pending", haze = "Placed", cells = [
+    { at = [2, 0], kind = "Air", look = 17, flip = "Down", mark = 2 },
+    { at = [2, 1], kind = "Solid", look = 14, flip = "Across", mark = 3 },
+    { at = [2, 2], kind = "Solid", look = 15, flip = "None", mark = 3 },
+    { at = [2, 3], kind = "Solid", look = 19, flip = "Both", mark = 4 },
+    { at = [2, 4], kind = "Solid", look = 22, flip = "Down", mark = 2 },
+    { at = [2, 5], kind = "Door", look = 23, flip = "Across", mark = 5 },
+    { at = [1, 4], kind = "Air", look = 20, flip = "Both", mark = 1 },
+    { at = [3, 2], kind = "Door", look = 26, flip = "Down", mark = 6 },
 ] }
 
 [[vector]]
 id = "C-seal-keeps-typed-marks"
 source = "constructed"
 entries = ["ShaftDoorSeals"]
-before = { placement = false, haze = "None", cells = [
-    { at = [2, 1], kind = { StandIn = "Across" }, look = 31, flips = [true, false], mark = { Reach = -2 } },
-    { at = [2, 2], kind = "Door", look = 32, flips = [false, true], mark = { Door = { door = 5, flag = true } } },
-    { at = [2, 3], kind = "GrappleBlock", look = 33, flips = [true, true], mark = 9 },
-    { at = [2, 4], kind = "Spikes", look = 34, flips = [false, false], mark = 7 },
-    { at = [3, 1], kind = { StandIn = "Down" }, look = 35, flips = [true, true], mark = { Reach = 3 } },
+before = { placement = "Absent", haze = "None", cells = [
+    { at = [2, 1], kind = { StandIn = "Across" }, look = 31, flip = "Across", mark = { Reach = -2 } },
+    { at = [2, 2], kind = "Door", look = 32, flip = "Down", mark = { Door = { door = 5, flag = "Set" } } },
+    { at = [2, 3], kind = "GrappleBlock", look = 33, flip = "Both", mark = 9 },
+    { at = [2, 4], kind = "Spikes", look = 34, flip = "None", mark = 7 },
+    { at = [3, 1], kind = { StandIn = "Down" }, look = 35, flip = "Both", mark = { Reach = 3 } },
 ] }
 input = { setup = "SealEntrance", door_top = [2, 1] }
-after = { placement = true, haze = "Placed", cells = [
-    { at = [2, 1], kind = "Solid", look = 31, flips = [true, false], mark = { Reach = -2 } },
-    { at = [2, 2], kind = "Solid", look = 32, flips = [false, true], mark = { Door = { door = 5, flag = true } } },
-    { at = [2, 3], kind = "Solid", look = 33, flips = [true, true], mark = 9 },
-    { at = [2, 4], kind = "Solid", look = 34, flips = [false, false], mark = 7 },
-    { at = [3, 1], kind = { StandIn = "Down" }, look = 35, flips = [true, true], mark = { Reach = 3 } },
+after = { placement = "Pending", haze = "Placed", cells = [
+    { at = [2, 1], kind = "Solid", look = 31, flip = "Across", mark = { Reach = -2 } },
+    { at = [2, 2], kind = "Solid", look = 32, flip = "Down", mark = { Door = { door = 5, flag = "Set" } } },
+    { at = [2, 3], kind = "Solid", look = 33, flip = "Both", mark = 9 },
+    { at = [2, 4], kind = "Solid", look = 34, flip = "None", mark = 7 },
+    { at = [3, 1], kind = { StandIn = "Down" }, look = 35, flip = "Both", mark = { Reach = 3 } },
 ] }
 
 [[vector]]
 id = "C-seal-placement-retires"
 source = "constructed"
 entries = ["ShaftDoorSeals"]
-before = { placement = true, haze = "Placed", cells = [
-    { at = [2, 1], kind = "Solid", look = 14, flips = [true, false], mark = 3 },
-    { at = [2, 2], kind = "Solid", look = 15, flips = [false, false], mark = 3 },
-    { at = [2, 3], kind = "Solid", look = 19, flips = [true, true], mark = 4 },
-    { at = [2, 4], kind = "Solid", look = 22, flips = [false, true], mark = 2 },
+before = { placement = "Pending", haze = "Placed", cells = [
+    { at = [2, 1], kind = "Solid", look = 14, flip = "Across", mark = 3 },
+    { at = [2, 2], kind = "Solid", look = 15, flip = "None", mark = 3 },
+    { at = [2, 3], kind = "Solid", look = 19, flip = "Both", mark = 4 },
+    { at = [2, 4], kind = "Solid", look = 22, flip = "Down", mark = 2 },
 ] }
 input = { setup = "RunBlockScripts" }
-after = { placement = false, haze = "Placed", cells = [
-    { at = [2, 1], kind = "Solid", look = 14, flips = [true, false], mark = 3 },
-    { at = [2, 2], kind = "Solid", look = 15, flips = [false, false], mark = 3 },
-    { at = [2, 3], kind = "Solid", look = 19, flips = [true, true], mark = 4 },
-    { at = [2, 4], kind = "Solid", look = 22, flips = [false, true], mark = 2 },
+after = { placement = "Absent", haze = "Placed", cells = [
+    { at = [2, 1], kind = "Solid", look = 14, flip = "Across", mark = 3 },
+    { at = [2, 2], kind = "Solid", look = 15, flip = "None", mark = 3 },
+    { at = [2, 3], kind = "Solid", look = 19, flip = "Both", mark = 4 },
+    { at = [2, 4], kind = "Solid", look = 22, flip = "Down", mark = 2 },
 ] }
 
 [[vector]]
 id = "C-seal-and-retire-same-turn"
 source = "constructed"
 entries = ["ShaftDoorSeals"]
-before = { placement = false, haze = "None", cells = [
-    { at = [4, 6], kind = "Door", look = 31, flips = [false, false], mark = 1 },
-    { at = [4, 7], kind = "Door", look = 32, flips = [true, false], mark = 1 },
-    { at = [4, 8], kind = "Door", look = 33, flips = [false, true], mark = 2 },
-    { at = [4, 9], kind = "Door", look = 34, flips = [true, true], mark = 2 },
+before = { placement = "Absent", haze = "None", cells = [
+    { at = [4, 6], kind = "Door", look = 31, flip = "None", mark = 1 },
+    { at = [4, 7], kind = "Door", look = 32, flip = "Across", mark = 1 },
+    { at = [4, 8], kind = "Door", look = 33, flip = "Down", mark = 2 },
+    { at = [4, 9], kind = "Door", look = 34, flip = "Both", mark = 2 },
 ] }
 input = { setup = "SealEntrance", door_top = [4, 6], then = "RunBlockScripts" }
-after = { placement = false, haze = "Placed", cells = [
-    { at = [4, 6], kind = "Solid", look = 31, flips = [false, false], mark = 1 },
-    { at = [4, 7], kind = "Solid", look = 32, flips = [true, false], mark = 1 },
-    { at = [4, 8], kind = "Solid", look = 33, flips = [false, true], mark = 2 },
-    { at = [4, 9], kind = "Solid", look = 34, flips = [true, true], mark = 2 },
+after = { placement = "Absent", haze = "Placed", cells = [
+    { at = [4, 6], kind = "Solid", look = 31, flip = "None", mark = 1 },
+    { at = [4, 7], kind = "Solid", look = 32, flip = "Across", mark = 1 },
+    { at = [4, 8], kind = "Solid", look = 33, flip = "Down", mark = 2 },
+    { at = [4, 9], kind = "Solid", look = 34, flip = "Both", mark = 2 },
 ] }
 
 [[vector]]
 id = "C-ordinary-keeps-door"
 source = "constructed"
 entries = ["ShaftDoorSeals"]
-before = { placement = false, cells = [
-    { at = [2, 1], kind = "Door", look = 14, flips = [true, false], mark = 3 },
-    { at = [2, 2], kind = "Door", look = 15, flips = [false, false], mark = 3 },
-    { at = [2, 3], kind = "Door", look = 19, flips = [true, true], mark = 4 },
-    { at = [2, 4], kind = "Door", look = 22, flips = [false, true], mark = 2 },
+before = { placement = "Absent", cells = [
+    { at = [2, 1], kind = "Door", look = 14, flip = "Across", mark = 3 },
+    { at = [2, 2], kind = "Door", look = 15, flip = "None", mark = 3 },
+    { at = [2, 3], kind = "Door", look = 19, flip = "Both", mark = 4 },
+    { at = [2, 4], kind = "Door", look = 22, flip = "Down", mark = 2 },
 ] }
 input = { setup = "OrdinaryVersion", door_top = [2, 1] }
-after = { placement = false, cells = [
-    { at = [2, 1], kind = "Door", look = 14, flips = [true, false], mark = 3 },
-    { at = [2, 2], kind = "Door", look = 15, flips = [false, false], mark = 3 },
-    { at = [2, 3], kind = "Door", look = 19, flips = [true, true], mark = 4 },
-    { at = [2, 4], kind = "Door", look = 22, flips = [false, true], mark = 2 },
+after = { placement = "Absent", cells = [
+    { at = [2, 1], kind = "Door", look = 14, flip = "Across", mark = 3 },
+    { at = [2, 2], kind = "Door", look = 15, flip = "None", mark = 3 },
+    { at = [2, 3], kind = "Door", look = 19, flip = "Both", mark = 4 },
+    { at = [2, 4], kind = "Door", look = 22, flip = "Down", mark = 2 },
 ] }
 
 [[observation]]
@@ -162,7 +162,7 @@ entries = ["ShaftViewStarts", "ShaftDoorSeals"]
 cut = "Interrupted"
 room_mode = "Affine"
 ppu_mode = "Tiled"
-enabled = true
+enabled = "On"
 hud_lines = 31
 requested_matrix = [256, 0, 0, 256]
 requested_pivot = [128, 1008]
@@ -171,7 +171,7 @@ published_pivot = [128, 1008]
 rotation_sample = "Centre"
 hold = 60
 sealed_cells = [[15, 38], [15, 39], [15, 40], [15, 41]]
-placement = true
+placement = "Pending"
 haze = "Placed"
 
 [[observation]]
@@ -181,7 +181,7 @@ entries = ["ShaftDoorSeals"]
 cut = "Complete"
 room_mode = "Affine"
 ppu_mode = "Tiled"
-enabled = true
+enabled = "On"
 hud_lines = 31
 requested_matrix = [256, 0, 0, 256]
 requested_pivot = [128, 1008]
@@ -190,7 +190,7 @@ published_pivot = [128, 1008]
 rotation_sample = "Centre"
 hold = 60
 sealed_cells = [[15, 38], [15, 39], [15, 40], [15, 41]]
-placement = false
+placement = "Absent"
 haze = "Placed"
 
 [[observation]]
@@ -200,7 +200,7 @@ entries = ["ShaftViewEnds"]
 cut = "Complete"
 room_mode = "Affine"
 ppu_mode = "Tiled"
-enabled = true
+enabled = "On"
 hud_lines = "None"
 requested_matrix = [256, 0, 0, 256]
 requested_pivot = [128, 1008]
@@ -218,7 +218,7 @@ source = "rS1:296"
 entries = ["ShaftViewEnds"]
 cut = "Interrupted"
 ppu_mode = "Tiled"
-enabled = false
+enabled = "Off"
 hud_lines = "None"
 requested_matrix = [256, 0, 0, 256]
 requested_pivot = [128, 1008]
@@ -234,7 +234,7 @@ entries = ["ShaftViewEnds"]
 cut = "Interrupted"
 room_mode = "Tiled"
 ppu_mode = "Tiled"
-enabled = false
+enabled = "Off"
 hud_lines = "None"
 requested_matrix = [256, 0, 0, 256]
 requested_pivot = [128, 1008]

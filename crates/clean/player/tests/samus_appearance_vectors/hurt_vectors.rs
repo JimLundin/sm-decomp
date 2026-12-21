@@ -236,7 +236,11 @@ fn hurt_inputs(
     let mut frame = frame(given, Set::default());
     frame.inputs.figure = figure;
     frame.inputs.figure_after = figure;
-    frame.inputs.moves[MoveEvent::PushStarted] = push == player::movement::PushStart::Started;
+    if push == player::movement::PushStart::Started {
+        frame.inputs.moves.insert(MoveEvent::PushStarted);
+    } else {
+        frame.inputs.moves.remove(MoveEvent::PushStarted);
+    }
     frame
 }
 
@@ -247,14 +251,17 @@ fn hurt_frame(
     palette: PaletteOpportunity,
 ) -> AppearanceFrame {
     for &part in parts {
-        let once = |had: &mut bool| {
-            assert!(!*had, "{id}: expected {part:?} once");
-            *had = true;
+        let mut once = |frame_part| {
+            assert!(
+                !frame.parts.contains(frame_part),
+                "{id}: expected {part:?} once"
+            );
+            frame.parts.insert(frame_part);
         };
         match part {
-            HurtPart::Initialization => once(&mut frame.parts[FramePart::Initialization]),
-            HurtPart::Movement => once(&mut frame.parts[FramePart::Movement]),
-            HurtPart::Drawing => once(&mut frame.parts[FramePart::Drawing]),
+            HurtPart::Initialization => once(FramePart::Initialization),
+            HurtPart::Movement => once(FramePart::Movement),
+            HurtPart::Drawing => once(FramePart::Drawing),
             HurtPart::Palette => {
                 assert_eq!(
                     frame.palette,

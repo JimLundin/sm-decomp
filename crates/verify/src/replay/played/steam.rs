@@ -204,7 +204,7 @@ pub(crate) fn expected_hit(previous: &[u8], current: &[u8]) -> Result<Observatio
     super::contact::expected("steam.hit", previous, current)
 }
 
-pub(crate) fn actual_hit(hit: Option<Hit>) -> Observation {
+pub(crate) fn actual_hit(hit: Option<Hit>) -> Result<Observation, Outcome> {
     super::contact::actual("steam.hit", hit)
 }
 

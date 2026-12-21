@@ -55,7 +55,7 @@ pub fn capture(
     run.progress.item_count = progress.items_placed.0;
     run.progress.items.0 = progress.emptied.0.iter().map(|place| place.0).collect();
     run.progress.doors.0 = progress.opened.0.iter().map(|door| door.0).collect();
-    run.progress.maps_collected = enum_map::EnumMap::from_fn(|area| progress.maps[area].is_known());
+    run.progress.maps_collected = types::Set::from_fn(|area| progress.maps[area].is_known());
 
     let live_map = explored(&room.hud).to_bitmap().to_vec();
     Some(Capture {

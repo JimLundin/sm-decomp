@@ -13,25 +13,53 @@ ribs = [
     { row = "any-power-on", first = 10162, last = 11776 },
 ]
 
+# Completion of work during the new file's first room load, in local cuts.
+[played_witnesses.preparation]
+row = "any-ceres-arrival"
+work = [
+    [2, "standard-background"], [3, "standard-objects-finished"],
+    [86, "beam-graphics"], [106, "room-effects"], [107, "beam-graphics"],
+    [164, "final-music-wait"],
+    [184, "enemy-graphics"], [185, "enemy-graphics"], [186, "enemy-graphics"],
+    [187, "enemy-graphics"], [188, "enemy-graphics"],
+    [191, "enemy-actors"], [192, "ready"],
+]
+
+# Row-local platform timing. The slide can publish before work returns.
+[played_witnesses.passages]
+chain-any-0001-DF45 = { room_set = 325, population = 328, ready = 332, slide_end = 368 }
+chain-any-0002-DF8D = { room_set = 195, population = 198, ready = 202, slide_end = 238 }
+chain-any-0003-DFD7 = { room_set = 258, population = 261, ready = 262, slide_end = 301 }
+chain-any-0004-E021 = { room_set = 177, population = 180, ready = 184, slide_end = 220 }
+chain-any-0005-E06B = { room_set = 179, population = 184, ready = 186, slide_end = 212, enemy_sheets = 178, service = { start = 229, end = 270 } }
+chain-any-0006-E0B5 = { room_set = 1690, population = 1693, ready = 1697, slide_end = 1733, early_fade = [1617, 1621, 1625, 1629, 1633] }
+chain-any-0007-E06B = { room_set = 172, population = 175, ready = 176, slide_end = 215 }
+chain-any-0008-E021 = { room_set = 177, population = 180, ready = 184, slide_end = 220 }
+chain-any-0009-DFD7 = { room_set = 244, population = 247, ready = 251, slide_end = 287 }
+chain-any-0010-DF8D = { room_set = 222, population = 225, ready = 228, slide_end = 235, shaft_effects = 227 }
+chain-0001-DF45 = { room_set = 326, population = 329, ready = 333, slide_end = 369 }
+chain-0002-DF8D = { room_set = 311, population = 314, ready = 318, slide_end = 354 }
+chain-0004-E021 = { room_set = 178, population = 181, ready = 185, slide_end = 221 }
+chain-0007-E06B = { room_set = 284, population = 287, ready = 288, slide_end = 327 }
+chain-0008-E021 = { room_set = 289, population = 292, ready = 296, slide_end = 332 }
+
 [played_witnesses.early_map]
 window = { row = "chain-any-0003-DFD7", first = 79, last = 80 }
 expected = { path = "movement-early-map-v1/expected.toml", sha256 = "d1d661d7948bd20c66beb1a1d7fc6cab4cb1741824387b2d55f8fb9b9db478f2" }
 
 [played_witnesses.health_tail]
 window = { row = "chain-any-0006-E0B5", first = 993, last = 994 }
-expected = { path = "ceres-health-tail-v1/expected.toml", sha256 = "813b6b8d06f6826b78925ae426278f288d7329f9167c8492d018667ebb9b6884" }
+expected = { path = "ceres-health-tail-v1/expected.toml", sha256 = "2ac1c47aa9f02c1b9ac9a94bc4f93b3935c241e17a0f382536bba503a8be3bf4" }
 
 [played_witnesses.room_video]
-ridley_dma = [
-    { row = "chain-any-0005-E06B", first = 214, last = 215 },
-    { row = "chain-any-0006-E0B5", first = 1659, last = 1660 },
-]
-ridley_reset = { row = "chain-any-0006-E0B5", first = 1661, last = 1664 }
-departure_layout = { row = "chain-any-0011-DF45", first = 239, last = 239 }
 shaft_transform = { row = "chain-any-0011-DF45", first = 0, last = 239 }
 overlay_placement = { row = "chain-any-0010-DF8D", first = 225, last = 225 }
-shaft_sheet = { row = "chain-any-0010-DF8D", first = 221, last = 224 }
-bg2_shadow = { row = "chain-any-0010-DF8D", first = 221, last = 278 }
+# The recorded aperture supplies sprite placement, sizes and surrounding colours.
+# Tiled calm rooms fetch the installed bank. Their affine cuts and the doorway
+# still borrow bank selection, as do room seeds before common setup.
+shaft_backdrop = { row = "chain-any-0010-DF8D", first = 239, last = 240 }
+calm_sprites = { row = "chain-any-0001-DF45", first = 117, last = 291 }
+ridley_sprites = { row = "chain-any-0006-E0B5", first = 0, last = 120 }
 platform = [
     { row = "chain-any-0010-DF8D", first = 240, last = 278 },
     { row = "chain-any-0011-DF45", first = 0, last = 163 },
@@ -50,7 +78,7 @@ pictures = [
 
 [played_witnesses.shaft]
 entry = { row = "chain-any-0010-DF8D", first = 222, last = 278 }
-background = { effects_from = 225, interrupted_shadow = [227], tiles_from = 228 }
+background = { effects_from = 225, effects_transferred = 227, interrupted_shadow = [227], tiles_from = 228 }
 hall = { row = "chain-any-0010-DF8D", first = 225, last = 278 }
 elevator = { row = "chain-any-0011-DF45", first = 0, last = 239 }
 following_vent = { cut = 17, slot = 63 }
@@ -93,7 +121,8 @@ acknowledged = [[3, 6], [9, 12], [16, 19], [22, 25], [28, 31], [34, 37], [39, 42
 
 [played_witnesses.front_end]
 opening_hud = { row = "any-ceres-arrival", first = 184, last = 222 }
-extra_finished = { any-power-on = [308] }
+# One interval includes two finished turns at station setup, 13,072 + 283.
+extra_finished = { any-power-on = [308, 13355], chain-any-0011-DF45 = [283] }
 music_load_returns = { any-power-on = [354, 673, 1004, 1342], any-fly-to-ceres = [69], any-intro-0568 = [105, 436, 774] }
 early_work_end = { any-power-on = [471] }
 
@@ -128,22 +157,22 @@ pieces = [0, 12, 0, 10, 0, 8, 0, 10, 0, 11, 0, 9, 0, 9, 0, 7, 0, 9, 0, 11, 0, 11
 
 [[fixture]]
 provider = "native-touchdown-inputs"
-inputs = { path = "movement-touchdown-v1/borrowed.toml", sha256 = "a617e94d7667b092ff9229f07095dc1806ca954479f6c88c29c4e9c91454d098" }
-expected = { path = "movement-touchdown-v1/expected.toml", sha256 = "8b1dfa663038a341182f48a84f6f46ee5ec7f32664bdd92f93b71874b77d9fb1" }
+inputs = { path = "movement-touchdown-v1/borrowed.toml", sha256 = "f390f35b9690e8012494678c857388fe08973ea83a3d1461cae2c819c7a7c954" }
+expected = { path = "movement-touchdown-v1/expected.toml", sha256 = "e9df747c3d586c589614b27f751909c8516a2ffe076bcf1f72a22c3a165efe46" }
 
 [[fixture]]
 provider = "scoped-shot-drawing-inputs"
 door_slots = [0, 1]
-inputs = { path = "shot-contact-v1/inputs.toml", sha256 = "a5373a6c1b02dee912465ac7b9ee58ba94e7f41bd3c36066f9f8b947b4420178" }
-expected = { path = "shot-contact-v1/expected.toml", sha256 = "1a4dccf4d4717546adbfd987de39a95cf730030e86bbbe9f5ae2908e11d8e9e1" }
+inputs = { path = "shot-contact-v1/inputs.toml", sha256 = "7c413bafddac45445dc89bf8fa557e50e2eb81e9bc10ef7272191b7abc94ad5a" }
+expected = { path = "shot-contact-v1/expected.toml", sha256 = "9f8ec0fedf7c40388d44436a5b2dc71babb6f939d9921ff268adddd60e6f9856" }
 
 [[native_packet]]
 kind = "sender"
 row = "chain-any-0003-DFD7"
-capture_sha256 = "deed3fab55b6d610429a7e74aa006d39e95189d1dfd031cf387323874ec5e629"
+capture_sha256 = "22a07a15d562695b64c55fa28c3398ac10b45dd283956499ad88583866f6f8f0"
 windows = 19
-inputs = { path = "sender-offers-v1/inputs.toml", sha256 = "5ba2872046c74d2f7fae52445d5ef1143a629cc53566d41f649217586c6b085c" }
-expected = { path = "sender-offers-v1/expected.toml", sha256 = "8dfedf3bc590683cfcaef8a0afcd9678aef23310d086b7ec8477f1224db5ceb8" }
+inputs = { path = "sender-offers-v1/inputs.toml", sha256 = "f464914091fb697c4af8789475f871d228f6e5cde5ea0ff7ca2ccaf56b07384e" }
+expected = { path = "sender-offers-v1/expected.toml", sha256 = "d4346198192d9f0d324fb53622abef2af74b519dfd8b43d58416d0f3eee21d45" }
 simultaneous = [
     { cut = 157, offers = [["Action", "Beam"], ["Contact", "Door"]] },
     { cut = 183, offers = [["Action", "SamusSilence"], ["Ambient", "BackgroundSilence"]] },
@@ -151,11 +180,11 @@ simultaneous = [
 
 [[native_packet]]
 kind = "audio"
-origin = { path = "opening-ceres-audio-v1/origin.toml", sha256 = "d9605917649a048cec3e66f1dd5debb703849b8095b54776d31fb88f87b94ed2" }
+origin = { path = "opening-ceres-audio-v1/origin.toml", sha256 = "c3bcb585128b863e48a7547bf9d626e547fa5799a456debb74add278066e4871" }
 seed_row = "chain-any-0003-DFD7"
-roster_sha256 = "7a9305e8f4a582254da3c91304e535523739617376cf98bb9874d1b04e1d6a60"
-roster_files = 7206
-pins = 27
+roster_sha256 = "39acf374f3c470213d301a5725bda53ba9c7027454a7e0f8b974cf61536699d3"
+roster_files = 1119
+pins = 1119
 cuts = 184
 publications = 764
 writer_masks = 77
@@ -357,15 +386,15 @@ phase = "suspended work and NMI return"
 [borrowed.loader-transfer-progress]
 readers = ["landing-site-timing"]
 dependency = "platform.work-and-transfer"
-provider = "pinned NMI and direct DMA channel receipts"
-fields = ["work-open", "accepted-byte-count", "selected-read"]
-phase = "work opening through the selected read before NMI-off vblank"
+provider = "pinned interruption of the sprite load"
+fields = ["work-open", "accepted-byte-count"]
+phase = "work through the first blank cut without NMI"
 
 [borrowed.prior-flight-and-shaft-owners]
 readers = ["landing-site-timing"]
 dependency = "prior-room-and-video"
-provider = "pinned shaft map storage and pinned flight departure OAM, placement, live registers and shadow tilemaps"
-fields = ["stored Crateria map", "active map", "physical OAM", "room", "player placement", "live display", "tilemap tails"]
+provider = "pinned shaft map storage, flight departure placement and prepared maps"
+fields = ["stored Crateria map", "active map", "room", "player placement", "tilemap tails"]
 phase = "before opening the receiving load"
 
 [borrowed.flight-finished-frames]
@@ -444,7 +473,7 @@ phase = "CPU sound service after actor turns"
 readers = ["played-shaft-sound"]
 dependency = "played.platform"
 provider = "locked movie pad and played work boundaries"
-fields = ["controller", "actor fetch", "lag and publication", "sound queue and music readiness", "passage random draws outside owned turns"]
+fields = ["controller", "actor fetch", "lag and publication", "sound queue and music readiness", "room-work and population timing"]
 phase = "played frame and suspended room work"
 
 [borrowed.shaft-picture-scheduling]
@@ -660,7 +689,7 @@ responsibilities = ["movement"]
 content = "player-rom-import"
 inputs = "preceding-cut-movement-inputs"
 expectations = { provider = "pinned-record-cache", fields = [], outputs = ["movement.travel.Left", "movement.travel.Right", "movement.travel.Up", "movement.travel.Down"] }
-checkpoints = true
+checkpoints = "required"
 limits = ["one-step travel witness", "upstream producers externally admitted", "prior-cut observed actor roster; current actor-selection update and request timing unproved", "movement receipts and downstream consumers outside declared comparisons", "pixel composition omitted"]
 
 [[case.borrowed]]
@@ -684,7 +713,7 @@ responsibilities = ["movement"]
 content = "player-rom-import"
 inputs = "preceding-cut-movement-inputs"
 expectations = { provider = "witnessed-record-cache", fields = ["movement.position.x", "movement.position.y", "movement.vertical_speed"], outputs = ["movement.wall_test", "movement.reached"], output_cut = 817 }
-checkpoints = true
+checkpoints = "required"
 limits = ["appearance feedback externally admitted", "upstream producers externally admitted", "prior-cut observed actor roster; current actor-selection update and request timing unproved", "camera and pixel composition omitted"]
 
 [case.ordinary_witness]
@@ -717,7 +746,7 @@ id = "audio/native-control"
 description = "Follow the opening room's song and sound service, comparing requests and replies as they are published."
 kind = "scoped"
 row = "native-control"
-start = { source = "native-seed", path = "control.local.toml", sha256 = "7b7eb9f99ad4e148889376e154aff5e8f30fe887d01f105ecb864c6c74d1aa52" }
+start = { source = "native-seed", path = "control.local.toml", sha256 = "f439722f1d2eebea28745e423b949efdfd049dea36423269ffab9f60529ee713" }
 end = { cut_inclusive = 183 }
 rules = ["audio-transport/MusicalProgress", "audio-transport/WholeArrangement", "audio-transport/FinitePhrases", "audio-transport/FrameCadence", "audio-transport/PublishedReplies", "audio-transport/StagedRequests", "audio-transport/RequestDelivery", "audio-transport/RequestRelease"]
 profile = "reference"
@@ -725,8 +754,8 @@ responsibilities = ["audio"]
 content = "opening-ceres-audio"
 inputs = "native-frame-inputs"
 expectations = { provider = "native-decoded-cuts", fields = ["audio.semantic"], outputs = ["audio.replies", "audio.request_lines"] }
-checkpoints = true
-limits = ["locked room-entry audio side and three ready, empty senders admitted", "each frame's offers are the cues the CPU newly presents in it; its audio cadence is the capture's port order", "an effect turn under way at a cut completes in the next frame; the replies it had already published there are T1's and are not compared", "sender queues and progress not compared: the capture records no CPU memory", "CPU frame timing, the audio clock and the audio waveform are unproved", "77 independently named source-writer exclusions"]
+checkpoints = "required"
+limits = ["locked room-entry audio side and three ready, empty senders admitted", "each frame's offers are the cues the CPU newly presents in it; its audio cadence is the capture's port order", "an effect turn under way at a cut completes in the next frame; the replies it had already published there are T1's and are not compared", "indexed CPU results cover request lines; sender queues and progress are outside this comparison", "CPU frame timing, the audio clock and the audio waveform are unproved", "77 independently named source-writer exclusions"]
 
 [[case.borrowed]]
 operation = "native-audio-frame"
@@ -736,7 +765,7 @@ id = "audio/native-expire-prefix"
 description = "Compare opening music and sound service up to the last cut before the recorded repeat-count intervention."
 kind = "scoped"
 row = "native-expire"
-start = { source = "native-seed", path = "expire.local.toml", sha256 = "45113c87404d46760293702be222f3efa53e1404df6a1c8367c7b7f0a00728b7" }
+start = { source = "native-seed", path = "expire.local.toml", sha256 = "322b6ca1016ff82b58580b917fa88e775eccbd497a540370d078db85b0e26105" }
 end = { cut_inclusive = 64 }
 rules = ["audio-transport/MusicalProgress", "audio-transport/FrameCadence", "audio-transport/PublishedReplies", "audio-transport/StagedRequests", "audio-transport/RequestDelivery", "audio-transport/RequestRelease"]
 profile = "reference"
@@ -744,8 +773,8 @@ responsibilities = ["audio"]
 content = "opening-ceres-audio"
 inputs = "native-frame-inputs"
 expectations = { provider = "native-decoded-cuts", fields = ["audio.semantic"], outputs = ["audio.replies", "audio.request_lines"] }
-checkpoints = true
-limits = ["locked room-entry audio side and three ready, empty senders admitted", "each frame's offers are the cues the CPU newly presents in it; its audio cadence is the capture's port order", "an effect turn under way at a cut completes in the next frame; the replies it had already published there are T1's and are not compared", "sender queues and progress not compared: the capture records no CPU memory", "CPU frame timing, the audio clock and the audio waveform are unproved", "ends before external repeat-count intervention"]
+checkpoints = "required"
+limits = ["locked room-entry audio side and three ready, empty senders admitted", "each frame's offers are the cues the CPU newly presents in it; its audio cadence is the capture's port order", "an effect turn under way at a cut completes in the next frame; the replies it had already published there are T1's and are not compared", "indexed CPU results cover request lines; sender queues and progress are outside this comparison", "CPU frame timing, the audio clock and the audio waveform are unproved", "ends before external repeat-count intervention"]
 
 [[case.borrowed]]
 operation = "native-audio-frame"
@@ -763,13 +792,13 @@ responsibilities = ["weapons", "contact"]
 content = "player-rom-import"
 inputs = "preceding-cut-weapons-contact-inputs"
 expectations = { provider = "witnessed-record-cache", fields = ["weapons.state"], outputs = ["contact.consumed-markers"] }
-checkpoints = true
+checkpoints = "required"
 limits = ["four-step scoped weapons/contact witness", "controller, movement inheritance, muzzle context, room geometry and actor opportunities externally admitted", "actor selection and AI not executed; watch validates preceding contact fields", "retained trail appearance, event consumers, OAM, pixels, door response and sound/shake effects uncompared", "occupied starts require independent retained appearance and are unsupported"]
 
 [case.ordinary_witness]
 kind = "door-visits"
 actors = [0, 1]
-inputs = { path = "shot-contact-v1/inputs.toml", sha256 = "a5373a6c1b02dee912465ac7b9ee58ba94e7f41bd3c36066f9f8b947b4420178" }
+inputs = { path = "shot-contact-v1/inputs.toml", sha256 = "7c413bafddac45445dc89bf8fa557e50e2eb81e9bc10ef7272191b7abc94ad5a" }
 
 [[case.borrowed]]
 operation = "preceding-cannon-and-world"
@@ -792,7 +821,7 @@ responsibilities = ["weapons", "contact"]
 content = "player-rom-import"
 inputs = "scoped-shot-drawing-inputs"
 expectations = { provider = "pinned-shot-drawing-observations", fields = ["weapons.state"], outputs = ["contact.consumed-markers", "weapons.update-events", "contact.receivers", "weapons.flying-pictures", "weapons.oam-insertion"] }
-checkpoints = true
+checkpoints = "required"
 limits = ["actual ordinary shot owner advances once from the vacant pool through removal", "Frame lacks live fire PRE, complete controller and cannon handoff, active actor progression and surrounding drawing production", "trail request and contact marker covered; trail allocation, door opening and receiver execution are excluded", "flying picture inserts through the exact sprite encoder at an observed incoming cursor; full OAM image, hardware transfer and pixels are excluded"]
 
 [[case.borrowed]]
@@ -820,7 +849,7 @@ responsibilities = ["camera"]
 content = "recorded-scroll-run"
 inputs = "preceding-cut-camera-inputs"
 expectations = { provider = "witnessed-record-cache", fields = ["camera.view.x.pixel", "camera.view.x.fraction", "camera.view.y.pixel", "camera.view.y.fraction", "camera.remembered.x.pixel", "camera.remembered.x.fraction", "camera.remembered.y.pixel", "camera.remembered.y.fraction", "camera.vertical-fraction"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["one ordinary follow externally scheduled", "movement centre and unchanged pose externally observed; no placement supplied", "scroll producer externally observed", "gameplay update scheduling and other room writers unproved", "screen reads past the captured 50-byte run unsupported", "downstream weapons receipt consumption and pixels omitted"]
 
 [case.ordinary_witness]
@@ -844,7 +873,7 @@ responsibilities = ["appearance"]
 content = "player-rom-import"
 inputs = "preceding-cut-appearance-inputs"
 expectations = { provider = "pinned-record-cache", fields = ["appearance.step", "appearance.time-left", "appearance.boost-stage", "appearance.laps-left"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["unchanged dry standing figure", "one ordinary animation update per advancing gameplay tick", "movement, equipment and liquid producers externally admitted", "appearance sound and drawing opportunities outside comparison", "her kept action, cannon delay and colour sequences decoded once from the start record, carried and not compared", "upstream timing and downstream pixels unproved"]
 
 [[case.borrowed]]
@@ -864,7 +893,7 @@ responsibilities = ["progress"]
 content = "player-rom-import"
 inputs = "observed-fixed-progress-events"
 expectations = { provider = "pinned-record-cache", fields = ["progress.events.PlanetAwake", "progress.events.MotherBrainTankBroken", "progress.events.PhantoonStatueGrey", "progress.events.RidleyStatueGrey", "progress.events.DraygonStatueGrey", "progress.events.KraidStatueGrey", "progress.events.TourianOpen", "progress.events.GlassTunnelBroken", "progress.events.AcidReceded", "progress.events.ShaktoolPath", "progress.events.TimeBombSet", "progress.events.AnimalsFreed", "progress.events.MetroidRoom1Empty", "progress.events.MetroidRoom2Empty", "progress.events.MetroidRoom3Empty", "progress.events.MetroidRoom4Empty", "progress.events.TourianRoomsUnset", "progress.events.LavaQuakeOutrun", "progress.zebetites"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["event-store comparison only; inventory, places and other Progress fields retained but unselected", "other report producers are outside this witness", "two observed fixed PlanetAwake setter visits; generic event arguments unavailable", "upstream trigger timing is externally observed"]
 
 [[case.borrowed]]
@@ -884,7 +913,7 @@ responsibilities = ["blocks"]
 content = "player-rom-import"
 inputs = "unavailable"
 expectations = { provider = "pinned-record-cache", fields = [], outputs = [] }
-checkpoints = false
+checkpoints = "omitted"
 limits = ["independent complete block seed and ordered reaction requests unavailable", "boundary holds unsupported; no behaviour Pass"]
 
 [[case]]
@@ -900,7 +929,7 @@ responsibilities = ["audio-sender"]
 content = "player-rom-import"
 inputs = "unavailable"
 expectations = { provider = "pinned-record-cache", fields = [], outputs = [] }
-checkpoints = false
+checkpoints = "omitted"
 limits = ["independent CPU sender seed and ordered queue/service inputs unavailable", "boundary holds unsupported; no behaviour Pass"]
 
 [[case]]
@@ -916,7 +945,7 @@ responsibilities = ["appearance"]
 content = "player-rom-import"
 inputs = "unavailable"
 expectations = { provider = "pinned-record-cache", fields = [], outputs = [] }
-checkpoints = false
+checkpoints = "omitted"
 limits = ["actual palette opportunities past the admitted opening returns unavailable: production carries the frame through cut 8, and this row declares every palette opportunity in cuts 9 to 182, one per cut", "they include Running at 9 to 15 and 158 to 182, the spin's steps at 16 to 28, the left spin at 80, Turning(Jump) in pose 30 at 106 to 111 and the landings at 57 and 124", "at every declared cut compare visor delay, visor step and charge-glow position before and after, the application count and both unchanged colour banks", "the first divergence to expect is the first Spinning, Jumping, Turning(Jump), Landing(Jump), Still or Moonwalking opportunity: cuts 16, 29, 36, 57, 156 and 157", "the screw attack is off at every opportunity, so this row never reaches a spin with the screw attack on", "the screw attack comes from the frame's equipment seeded once at the origin, not the live progress owner, so an item change mid-run would not be noticed", "boundary holds unsupported; no behaviour Pass"]
 
 [[case]]
@@ -932,7 +961,7 @@ responsibilities = ["movement", "audio"]
 content = "player-rom-import"
 inputs = "preceding-cut-movement-inputs"
 expectations = { provider = "pinned-record-cache", fields = ["movement.travel.Left", "movement.travel.Right", "movement.travel.Up", "movement.travel.Down"], outputs = [] }
-checkpoints = false
+checkpoints = "omitted"
 limits = ["complete production dependency closure unavailable", "boundary holds unsupported; no behaviour Pass"]
 
 [[case]]
@@ -940,20 +969,20 @@ id = "movement-native-occupied-first-search"
 description = "Compare the complete ordered reached and inside cells from a native movement search with occupied space."
 kind = "scoped"
 row = "chain-any-0003-DFD7"
-start = { source = "native-opportunity", path = "native-search-inputs-v1", sha256 = "2adee318fb765d39da0fcb85a16a326de3c84522946df2b37811fe52782a880c", video_frame = 9233, source_start_index = 424, source_completion_index = 4283 }
+start = { source = "native-opportunity", path = "native-search-inputs-v1", sha256 = "5694afce81c0b2aa653d31e38bfa9c9d97c4c8718916bd74e0905c28604c198f", video_frame = 9233, source_start_index = 424, source_completion_index = 4283 }
 end = { cut_inclusive = 9233 }
 rules = ["samus-movement/TouchedCells"]
 profile = "reference"
 responsibilities = ["movement"]
 content = "player-rom-import"
 inputs = "native-search-inputs"
-checkpoints = true
+checkpoints = "required"
 limits = [
   "Direct selector-time scoped seed at within-video9233 source index424; completion4283 is not an NMI cut or preceding-cut continuation.",
   "The complete ordered reached cells and the inside cells are compared. The original's work inside the step (motion, support and fit work, collision tests, the first request's enemy candidates, skip status) has no whole-frame counterpart and is not compared. Elapsed CPU timing remains unproved.",
   "Actor selection, Frame production, full dispatcher and played-alone production remain external; actual outside-grid queries reject before retained state or outputs change."
 ]
-expectations = { provider = "native-complete-movement-work", projection = { directory = "native-search-work-v2", sha256 = "00fdffb102bbf05fa184010538d66207c4cbf5f43375ecde123886d0e2945443", member = "baseline-expected.toml" }, fields = ["movement.reached.complete", "movement.inside"], outputs = [] }
+expectations = { provider = "native-complete-movement-work", projection = { directory = "native-search-work-v2", sha256 = "d93aa7b2ca61528f0d76b837ae41df7f9a9db05cd63addcb6ea9727d53962a80", member = "baseline-expected.toml" }, fields = ["movement.reached.complete", "movement.inside"], outputs = [] }
 qualifications = [
   "The seed and Frame snapshots come from selector 424. The World snapshot follows actor selection at 2189.",
   "The independent projection supplies the complete reached and inside cells after Movement advances.",
@@ -972,20 +1001,20 @@ id = "movement-native-enemy-stop-terrain-absence"
 description = "Compare which cells the movement search reaches and skips when an enemy stops the rightward move before the terrain search."
 kind = "scoped"
 row = "derived-chain-any-0003-touch"
-start = { source = "native-opportunity", path = "native-search-order-v1", sha256 = "e6e41959d1d4ee9b9f8c811642849a18bc23a6a1df91f0acbedda613d2b1de73", video_frame = 9233, source_start_index = 424, source_completion_index = 4052 }
+start = { source = "native-opportunity", path = "native-search-order-v1", sha256 = "1ca495823f77dc4cafd6f218450959033ba40a2bac4bb746ef269985159c58bf", video_frame = 9233, source_start_index = 424, source_completion_index = 4052 }
 end = { cut_inclusive = 9233 }
 rules = ["samus-movement/TouchedCells"]
 profile = "reference"
 responsibilities = ["movement"]
 content = "player-rom-import"
 inputs = "native-search-inputs"
-checkpoints = true
+checkpoints = "required"
 limits = [
   "Derived native seed changes exactly two actor centre words; unchanged private ROM and pads. Direct selector424 seed and complete opportunity4052 are within-video9233, not an NMI cut or preceding-cut continuation.",
   "The complete ordered reached cells and the inside cells are compared, as the enemy stop leaves them. The original's work inside the step (the ordinary-right terrain tests the stop skips, motion, support and fit work, the first request's enemy candidates, skip status) has no whole-frame counterpart and is not compared.",
   "Actor selection, Frame producers, full dispatcher, elapsed CPU timing and played-alone production remain external. Actual unadmitted grid queries reject atomically."
 ]
-expectations = { provider = "native-complete-movement-work", projection = { directory = "native-search-work-v2", sha256 = "00fdffb102bbf05fa184010538d66207c4cbf5f43375ecde123886d0e2945443", member = "intervention-expected.toml" }, fields = ["movement.reached.complete", "movement.inside"], outputs = [] }
+expectations = { provider = "native-complete-movement-work", projection = { directory = "native-search-work-v2", sha256 = "d93aa7b2ca61528f0d76b837ae41df7f9a9db05cd63addcb6ea9727d53962a80", member = "intervention-expected.toml" }, fields = ["movement.reached.complete", "movement.inside"], outputs = [] }
 qualifications = [
   "The seed and Frame snapshots come from selector 424. The World snapshot follows actor selection at 2215.",
   "The independent projection supplies the complete reached and inside cells after Movement advances.",
@@ -1012,7 +1041,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["independent start for one selected group", "producer and permission flags externally observed", "the frame's offers only: the bracket holds no service of the group, so no audio turn or service is played", "comparison at the first following service entry, before the frame's service", "the rest of the transport is a silent seed the frame never reads"]
 
 [[case.borrowed]]
@@ -1033,7 +1062,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["independent start for one selected group", "producer and permission flags externally observed", "the frame's offers only: the bracket holds no service of the group, so no audio turn or service is played", "comparison at the first following service entry, before the frame's service", "the rest of the transport is a silent seed the frame never reads"]
 
 [[case.borrowed]]
@@ -1054,7 +1083,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["independent start for one selected group", "producer and permission flags externally observed", "the frame's offers only: the bracket holds no service of the group, so no audio turn or service is played", "comparison at the first following service entry, before the frame's service", "the rest of the transport is a silent seed the frame never reads"]
 
 [[case.borrowed]]
@@ -1075,7 +1104,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["independent start for one selected group", "producer and permission flags externally observed", "the frame's offers only: the bracket holds no service of the group, so no audio turn or service is played", "comparison at the first following service entry, before the frame's service", "the rest of the transport is a silent seed the frame never reads"]
 
 [[case.borrowed]]
@@ -1096,7 +1125,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["independent start for one selected group", "producer and permission flags externally observed", "the frame's offers only: the bracket holds no service of the group, so no audio turn or service is played", "comparison at the first following service entry, before the frame's service", "the rest of the transport is a silent seed the frame never reads"]
 
 [[case.borrowed]]
@@ -1117,7 +1146,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["independent start for one selected group", "producer and permission flags externally observed", "the frame's offers only: the bracket holds no service of the group, so no audio turn or service is played", "comparison at the first following service entry, before the frame's service", "the rest of the transport is a silent seed the frame never reads"]
 
 [[case.borrowed]]
@@ -1138,7 +1167,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["independent start for one selected group", "producer and permission flags externally observed", "the frame's offers only: the bracket holds no service of the group, so no audio turn or service is played", "comparison at the first following service entry, before the frame's service", "the rest of the transport is a silent seed the frame never reads"]
 
 [[case.borrowed]]
@@ -1159,7 +1188,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["independent start for one selected group", "producer and permission flags externally observed", "the frame's offers only: the bracket holds no service of the group, so no audio turn or service is played", "comparison at the first following service entry, before the frame's service", "the rest of the transport is a silent seed the frame never reads"]
 
 [[case.borrowed]]
@@ -1180,7 +1209,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["independent start for one selected group", "producer and permission flags externally observed", "the frame's offers only: the bracket holds no service of the group, so no audio turn or service is played", "comparison at the first following service entry, before the frame's service", "the rest of the transport is a silent seed the frame never reads"]
 
 [[case.borrowed]]
@@ -1201,7 +1230,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["independent start for one selected group", "producer and permission flags externally observed", "the frame's offers only: the bracket holds no service of the group, so no audio turn or service is played", "comparison at the first following service entry, before the frame's service", "the rest of the transport is a silent seed the frame never reads"]
 
 [[case.borrowed]]
@@ -1222,7 +1251,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["independent start for one selected group", "producer and permission flags externally observed", "the frame's offers only: the bracket holds no service of the group, so no audio turn or service is played", "comparison at the first following service entry, before the frame's service", "the rest of the transport is a silent seed the frame never reads"]
 
 [[case.borrowed]]
@@ -1243,7 +1272,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["independent start for one selected group", "producer and permission flags externally observed", "the frame's offers only: the bracket holds no service of the group, so no audio turn or service is played", "comparison at the first following service entry, before the frame's service", "the rest of the transport is a silent seed the frame never reads"]
 
 [[case.borrowed]]
@@ -1264,7 +1293,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["independent start for one selected group", "producer and permission flags externally observed", "the frame's offers only: the bracket holds no service of the group, so no audio turn or service is played", "comparison at the first following service entry, before the frame's service", "the rest of the transport is a silent seed the frame never reads"]
 
 [[case.borrowed]]
@@ -1285,7 +1314,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["independent start for one selected group", "producer and permission flags externally observed", "the frame's offers only: the bracket holds no service of the group, so no audio turn or service is played", "comparison at the first following service entry, before the frame's service", "the rest of the transport is a silent seed the frame never reads"]
 
 [[case.borrowed]]
@@ -1306,7 +1335,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["independent start for one selected group", "producer and permission flags externally observed", "the frame's offers only: the bracket holds no service of the group, so no audio turn or service is played", "comparison at the first following service entry, before the frame's service", "the rest of the transport is a silent seed the frame never reads"]
 
 [[case.borrowed]]
@@ -1327,7 +1356,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["independent start for one selected group", "producer and permission flags externally observed", "the frame's offers only: the bracket holds no service of the group, so no audio turn or service is played", "comparison at the first following service entry, before the frame's service", "the rest of the transport is a silent seed the frame never reads"]
 
 [[case.borrowed]]
@@ -1348,7 +1377,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["independent start for one selected group", "producer and permission flags externally observed", "the frame's offers only: the bracket holds no service of the group, so no audio turn or service is played", "comparison at the first following service entry, before the frame's service", "the rest of the transport is a silent seed the frame never reads"]
 
 [[case.borrowed]]
@@ -1369,7 +1398,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["independent start for one selected group", "producer and permission flags externally observed", "the frame's offers only: the bracket holds no service of the group, so no audio turn or service is played", "comparison at the first following service entry, before the frame's service", "the rest of the transport is a silent seed the frame never reads"]
 
 [[case.borrowed]]
@@ -1390,7 +1419,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["independent start for one selected group", "producer and permission flags externally observed", "the frame's offers only: the bracket holds no service of the group, so no audio turn or service is played", "comparison at the first following service entry, before the frame's service", "the rest of the transport is a silent seed the frame never reads"]
 
 [[case.borrowed]]
@@ -1410,7 +1439,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["constructed queue control", "the frame's offers only: no audio turn, service or live producer", "the rest of the transport is a silent seed the frame never reads"]
 
 [case.start]
@@ -1440,7 +1469,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["constructed queue control", "the frame's offers only: no audio turn, service or live producer", "the rest of the transport is a silent seed the frame never reads"]
 
 [case.start]
@@ -1470,7 +1499,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["constructed queue control", "the frame's offers only: no audio turn, service or live producer", "the rest of the transport is a silent seed the frame never reads"]
 
 [case.start]
@@ -1500,7 +1529,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["constructed queue control", "the frame's offers only: no audio turn, service or live producer", "the rest of the transport is a silent seed the frame never reads"]
 
 [case.start]
@@ -1530,7 +1559,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["constructed queue control", "the frame's offers only: no audio turn, service or live producer", "the rest of the transport is a silent seed the frame never reads"]
 
 [case.start]
@@ -1560,7 +1589,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["constructed queue control", "the frame's offers only: no audio turn, service or live producer", "the rest of the transport is a silent seed the frame never reads"]
 
 [case.start]
@@ -1590,7 +1619,7 @@ responsibilities = ["audio-sender"]
 content = "sender-group"
 inputs = "sender-offers"
 expectations = { provider = "sender-offer-queue", fields = ["sender.queue", "sender.progress"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["constructed queue control", "the frame's offers only: no audio turn, service or live producer", "the rest of the transport is a silent seed the frame never reads"]
 
 [case.start]
@@ -1621,7 +1650,7 @@ responsibilities = ["movement", "appearance", "audio-sender"]
 content = "player-rom-import"
 inputs = "native-touchdown-inputs"
 expectations = { provider = "native-touchdown-observations", fields = ["movement.position.x", "movement.position.y", "movement.vertical_speed", "movement.touchdown.floor_clip", "movement.touchdown.body_fit", "movement.touchdown.floor_response", "sender.queue", "sender.progress"], outputs = ["sender.touchdown_offer", "appearance.touchdown_graphics"] }
-checkpoints = true
+checkpoints = "required"
 limits = ["one ordinary Movement opportunity through the Contact offer and separate Appearance publication", "Appearance publishes the clear command for the qualified dry arm with empty atmospheric slots", "the next native Contact service-entry snapshot corroborates the post-offer FIFO; the bracket has no intervening Contact offer or service", "the frame's offer only: no audio turn or service is played, and the rest of the transport is a silent seed the frame never reads", "no native actor candidate visitation or individual terrain cell identities compared"]
 
 [[case.borrowed]]
@@ -1647,7 +1676,7 @@ responsibilities = ["movement", "appearance", "audio-sender"]
 content = "player-rom-import"
 inputs = "native-touchdown-inputs"
 expectations = { provider = "native-touchdown-observations", fields = ["movement.position.x", "movement.position.y", "movement.vertical_speed", "movement.touchdown.floor_clip", "movement.touchdown.body_fit", "movement.touchdown.floor_response", "sender.queue", "sender.progress"], outputs = ["sender.touchdown_offer", "appearance.touchdown_graphics"] }
-checkpoints = true
+checkpoints = "required"
 limits = ["one ordinary Movement opportunity through the Contact offer and separate Appearance publication", "Appearance publishes the clear command for the qualified dry arm with empty atmospheric slots", "the next native Contact service-entry snapshot corroborates the post-offer FIFO; the bracket has no intervening Contact offer or service", "the frame's offer only: no audio turn or service is played, and the rest of the transport is a silent seed the frame never reads", "no native actor candidate visitation or individual terrain cell identities compared"]
 
 [[case.borrowed]]
@@ -1673,8 +1702,8 @@ responsibilities = ["intro"]
 content = "player-rom-import"
 inputs = "scoped-intro-inputs"
 expectations = { provider = "pinned-record-cache", fields = ["intro.state", "music.state"], outputs = ["intro.publications"] }
-checkpoints = true
-limits = ["The last finished cut of page 1 seeds the script, latched press and music queue. No set load returns here. Compare the carried requests, effect hold and reply at every cut. Production carries State through interrupted cut 1651 in the next record row.", "Compares the intro through the last finished cut of page 2. The fight room, demo, Samus, weapons, encounter and rendering need their own cases.", "The boss owns sprite palette 7 during its hurt flash. Intro palette comparison covers the other entries on those cuts."]
+checkpoints = "required"
+limits = ["The last finished cut of page 1 seeds the script, latched press and music queue. No set load returns here. Compare the carried requests, effect hold and reply at every cut. Production carries State through interrupted cut 1651 in the next record row.", "Compares the intro through the last finished cut of page 2. The fight room, demo, Samus, weapons, encounter and rendering need their own cases.", "The boss owns sprite palette 7 during its hurt flash. Intro compares the other effective entries, including the backdrop. Transparent sprite colours are excluded."]
 
 [[case.borrowed]]
 operation = "intro-work-completion"
@@ -1702,7 +1731,7 @@ content = "player-rom-import"
 inputs = "intro-room-join"
 intro_join = { kind = "room", scene = "fight", records = { row = "any-intro-2219", first = 0, last = 1 } }
 expectations = { provider = "pinned-record-cache", fields = ["intro-room.grid", "intro-room.actor", "intro-room.finished-frames"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["row-relative cuts 1651 and 1652 continue at any-intro-2219 cuts 0 and 1, movie 2219 and 2220", "opening actor and inherited room image admitted only at the one preceding text cut", "only the first quiet actor turn, with no eligible shot or hit", "room presentation and encounter progression are outside this join"]
 
 [[case.borrowed]]
@@ -1735,7 +1764,7 @@ content = "player-rom-import"
 inputs = "intro-room-join"
 intro_join = { kind = "room", scene = "discovery", records = { row = "any-intro-2219", first = 1298, last = 1299 } }
 expectations = { provider = "pinned-record-cache", fields = ["intro-room.grid", "intro-room.actor", "intro-room.finished-frames"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["scoped cuts 1298 and 1299 are movie 3517 and 3518", "preceding page-two actor and retained room image admitted once", "only the first quiet actor turn, with no eligible shot or hit", "room presentation and encounter progression are outside this join"]
 
 [[case.borrowed]]
@@ -1767,9 +1796,9 @@ responsibilities = ["flashback"]
 content = "player-rom-import"
 inputs = "flashback-segments"
 intro_join = { kind = "flashback", handoff = { row = "any-intro-0568", cut = 1650 }, segments = [{ row = "any-intro-2219", first = 0, last = 650 }] }
-expectations = { provider = "pinned-record-cache", fields = ["flashback.pending-start", "flashback.background-y", "flashback.brain", "flashback.pair-schedule", "flashback.rings", "flashback.bursts"], outputs = ["flashback.turn", "flashback.missile-impact", "flashback.ring-knockback", "flashback.flash", "flashback.page-two", "flashback.hide", "flashback.palette-mirror", "flashback.cgram", "flashback.oam", "flashback.bg1-y"] }
-checkpoints = true
-limits = ["Room collision, demo, Samus, weapons and intro are external in this witness", "The missile result ends at the encounter's requested slot. Weapons carries the impact State and cinematic sound policy.", "OAM compares visible encounter pieces at finished cuts and omits absolute slot placement among other owners' sprites", "Flash cuts compare the encounter's flash row to the WRAM mirror and CGRAM. The dissolve, palette effects and upload sequence need their own producers.", "The cue and hide compare to the observed intro stage and draw gate transition. Integrated scheduling requires the live consumers."]
+expectations = { provider = "pinned-record-cache", fields = ["flashback.pending-start", "flashback.background-y", "flashback.brain", "flashback.pair-schedule", "flashback.rings", "flashback.bursts"], outputs = ["flashback.turn", "flashback.missile-impact", "flashback.ring-knockback", "flashback.flash", "flashback.page-two", "flashback.hide", "flashback.cgram", "flashback.oam", "flashback.bg1-y"] }
+checkpoints = "required"
+limits = ["Room collision, demo, Samus, weapons and intro are external in this witness", "The missile result ends at the encounter's requested slot. Weapons carries the impact State and cinematic sound policy.", "OAM compares visible encounter pieces at finished cuts and omits absolute slot placement among other owners' sprites", "Finished, lit flashes compare the encounter's nontransparent colours at fetched pixels. The native art, draw order and viewport determine the sampled indices independently of the production draw and flash checks. The early dissolve blends them into the picture. The dissolve, palette effects and upload sequence have separate owners.", "The cue and hide compare to the observed intro stage and draw gate transition. Integrated scheduling requires the live consumers."]
 
 [[case.borrowed]]
 operation = "flashback-page-handoff"
@@ -1810,7 +1839,7 @@ responsibilities = ["playback"]
 content = "player-rom-import"
 inputs = "cinematic-actor-segments"
 intro_join = { kind = "playback", segments = [{ row = "any-intro-2219", first = 0, last = 2103 }, { row = "any-intro-4323", first = 0, last = 129 }] }
-checkpoints = true
+checkpoints = "required"
 limits = [
     "One carried playback state through any-intro-2219 and through cut 129 of any-intro-4323",
     "Actor scheduling and Samus's pre-motion whole X come from the records",
@@ -1848,7 +1877,7 @@ responsibilities = ["weapons"]
 content = "player-rom-import"
 inputs = "intro-missile-inputs"
 expectations = { provider = "pinned-record-cache", fields = ["weapons.intro-stock", "weapons.intro-spacing", "weapons.intro-slots", "weapons.intro-exhaust"], outputs = ["weapons.intro-release", "weapons.intro-impact", "weapons.intro-puffs", "weapons.intro-candidates", "weapons.intro-point-reads", "weapons.intro-sound", "weapons.intro-oam"] }
-checkpoints = true
+checkpoints = "required"
 limits = ["The scoped witness compares the intro battle's ordinary missiles and exhaust", "OAM is compared in encounter publication order among weapon pieces. Samus and encounter graphics remain external.", "The comparison checks silent weapon requests against the cinematic source rule. The receiving sound queue is outside this witness.", "The room has zero width in screens. This recording supplies no point-contact reaction."]
 
 [[case.borrowed]]
@@ -1884,7 +1913,7 @@ responsibilities = ["movement"]
 content = "player-rom-import"
 inputs = "preceding-cut-movement-inputs"
 expectations = { provider = "pinned-record-cache", fields = ["movement.pose"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["The fresh Down press and subsequent empty pad select and retain downward aim. A fresh Up press takes precedence, then releasing it returns the pose to forward.", "Only ordinary movement runs during the selected cuts."]
 
 [[case.borrowed]]
@@ -1907,7 +1936,7 @@ responsibilities = ["movement"]
 content = "player-rom-import"
 inputs = "preceding-cut-movement-inputs"
 expectations = { provider = "pinned-record-cache", fields = ["movement.pose"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["Releasing shoot retains the forward falling pose with the cannon drawn.", "Only ordinary movement runs during the selected cuts."]
 
 [[case.borrowed]]
@@ -1930,7 +1959,7 @@ responsibilities = ["movement"]
 content = "player-rom-import"
 inputs = "preceding-cut-movement-inputs"
 expectations = { provider = "pinned-record-cache", fields = ["movement.pose"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["Releasing Down retains the downward falling pose.", "Only ordinary movement runs during the selected cuts."]
 
 [[case.borrowed]]
@@ -1953,7 +1982,7 @@ responsibilities = ["movement"]
 content = "player-rom-import"
 inputs = "preceding-cut-movement-inputs"
 expectations = { provider = "pinned-record-cache", fields = ["movement.landing.pose", "movement.position.x", "movement.position.y", "movement.base-speed", "movement.vertical_speed", "movement.drawn-jump-held"], outputs = ["movement.landing.floor"] }
-checkpoints = true
+checkpoints = "required"
 limits = ["One grounded leap opportunity through the production floor and pose-fit path.", "The compared state covers the chosen pose, centre, base speeds and next active jump check."]
 
 [[case.borrowed]]
@@ -1975,9 +2004,9 @@ profile = "reference"
 responsibilities = ["ceres"]
 content = "player-rom-import"
 inputs = "scoped-ceres-fight-picture"
-expectations = { played = { kind = "fight-picture", appends = [{ cut = 682, cursor = 59 }, { cut = 702, cursor = 58 }] }, provider = "pinned-record-cache", fields = ["ridley.ordinary.door-cursor"], outputs = ["ridley.ordinary.prepared-oam", "ridley.ordinary.physical-oam"] }
-checkpoints = true
-limits = ["One admitted ordinary fight with carried gameplay and OAM. Door, baby, body, Samus, wings and tail write at the real shared cursor. Compare the complete prepared and physical pictures at cuts 682 and 702, where no weapon draws before the door.", "The other cuts advance the room. Cut 675 includes a native weapon append. Weapon appends, ongoing hit-phase colours, the getaway and later actors are outside the picture comparison. Canonical restores the incoming room at each compared cut. A separate continuation restores the pending sprite publication at cut 682 and continues through cut 702."]
+expectations = { played = { kind = "fight-picture", appends = [{ cut = 682, cursor = 59 }, { cut = 702, cursor = 58 }] }, provider = "pinned-record-cache", fields = ["ridley.ordinary.door-cursor"], outputs = ["ridley.ordinary.prepared-draws", "ridley.ordinary.published-draws"] }
+checkpoints = "required"
+limits = ["One admitted ordinary fight with carried gameplay and OAM. Door, baby, body, Samus, wings and tail write at the real shared cursor. Compare prepared and published sprite draws in order, clipped to the visible lines and sprite budget, at cuts 682 and 702. No weapon draws before the door at these cuts.", "The other cuts advance the room. Cut 675 includes a native weapon append. Weapon appends, ongoing hit-phase colours, the getaway and later actors are outside the picture comparison. Canonical restores the incoming room at each compared cut. A separate continuation restores the pending sprite publication at cut 682 and continues through cut 702."]
 
 [[case.borrowed]]
 operation = "fight-picture-boundaries"
@@ -1996,7 +2025,7 @@ responsibilities = ["ceres", "movement", "health"]
 content = "player-rom-import"
 inputs = "played-ceres-inputs"
 expectations = { provider = "pinned-record-cache", fields = ["ridley.tail.state", "movement.tail-reaction", "health.tail-reaction"], outputs = ["ridley.tail.places", "ridley.tail.hit", "ridley.tail.swish-request"] }
-checkpoints = true
+checkpoints = "required"
 limits = ["The ordinary played room carries its imported geometry, RNG and actor state. It borrows frame completion and the audio replies at the played platform boundary.", "The returned swish occurrence is compared with the native Library 3 append. Production channel routing, queue limits, audio transport and rendered sprites are outside the comparison.", "A later cut may be admitted from its complete observed flight-tail state.", "This window ends after the rising hit."]
 
 [[case.borrowed]]
@@ -2016,7 +2045,7 @@ responsibilities = ["ceres", "movement", "health"]
 content = "player-rom-import"
 inputs = "played-ceres-inputs"
 expectations = { provider = "pinned-record-cache", fields = ["ridley.tail.state", "movement.tail-reaction", "health.tail-reaction"], outputs = ["ridley.tail.places", "ridley.tail.hit", "ridley.tail.swish-request"] }
-checkpoints = true
+checkpoints = "required"
 limits = ["The ordinary played room carries its imported geometry, RNG and actor state. It borrows frame completion and the audio replies at the played platform boundary.", "The returned swish occurrence is compared with the native Library 3 append. Production channel routing, queue limits, audio transport and rendered sprites are outside the comparison.", "A later cut may be admitted from its complete observed flight-tail state.", "This separate airborne origin includes the swish and hovering hit."]
 
 [[case.borrowed]]
@@ -2036,8 +2065,8 @@ responsibilities = ["intro"]
 content = "player-rom-import"
 inputs = "scoped-intro-delivery-inputs"
 expectations = { provider = "pinned-record-cache", fields = ["intro.state", "music.state"], outputs = ["intro.publications"] }
-checkpoints = true
-limits = ["The last finished cut of page 2 seeds the script, latched press and music queue. No set load returns here. Compare the carried requests, effect hold and reply at every cut. The start publishes on movie cut 3517. Canonical restores the incoming script on every compared cut, including the staged state and pending room token before cut 3518.", "Other interrupted cuts compare brightness and music state. Encounter, room, movement, graphics and driver playback have separate owners."]
+checkpoints = "required"
+limits = ["The last finished cut of page 2 seeds the script, latched press and music queue. No set load returns here. Compare the carried requests, effect hold and reply at every cut. The start publishes on movie cut 3517. Canonical restores the incoming script on every compared cut, including the staged state and pending room token before cut 3518.", "Other interrupted cuts compare brightness and music state. The palette includes the backdrop and nontransparent sprite colours. Encounter, room, movement, graphics and driver playback have separate owners."]
 
 [[case.borrowed]]
 operation = "intro-delivery-work"
@@ -2064,8 +2093,8 @@ responsibilities = ["ceres", "movement", "health"]
 content = "player-rom-import"
 inputs = "played-ceres-inputs"
 expectations = { provider = "pinned-record-cache", fields = ["ridley.retreat.body", "ridley.tail.state", "movement.tail-reaction", "health.tail-reaction"], outputs = ["ridley.retreat.bound", "ridley.backdrop.walls", "ridley.backdrop.colours", "ridley.tail.places", "ridley.tail.hit", "ridley.tail.swish-request"] }
-checkpoints = true
-limits = ["Ordinary played Ceres admits the actors, Samus, health and RNG once at cut 993. Continuation from observed retreat states is checked separately.", "Both routes use movie controls and prove no new hit during retreat. The swish comparison ends at the returned request. The live palette producer is compared separately to each native current and CGRAM span on the stopped cut.", "The next cut requires the getaway picture and stage advance. The distinct fake-retreat branch and a live shot counter in this fight are outside these routes."]
+checkpoints = "required"
+limits = ["Ordinary played Ceres admits the actors, Samus, health and RNG once at cut 993. Continuation from observed retreat states is checked separately.", "Both routes use movie controls and prove no new hit during retreat. The swish comparison ends at the returned request. The stopped cut compares the wall colours reached by the room's background and object draws, using the live CGRAM publication.", "The next cut requires the getaway picture and stage advance. The distinct fake-retreat branch and a live shot counter in this fight are outside these routes."]
 
 [[case.borrowed]]
 operation = "played-boundaries"
@@ -2085,7 +2114,7 @@ content = "player-rom-import"
 inputs = "discovery-segments"
 intro_join = { kind = "discovery", segments = [{ row = "any-intro-2219", first = 1298, last = 2103 }, { row = "any-intro-4323", first = 0, last = 129 }] }
 expectations = { provider = "pinned-record-cache", fields = ["discovery.egg", "discovery.baby", "discovery.pulse", "discovery.fragments", "discovery.droplets", "discovery.order"], outputs = ["discovery.sounds", "discovery.page-three", "discovery.room-turn", "discovery.oam"] }
-checkpoints = true
+checkpoints = "required"
 limits = ["Run cut 2104 is any-intro-4323 cut 0. Both rows carry one encounter, from before setup through the return.", "OAM covers visible discovery pieces on finished cuts. An invented room piece exercises the production compositor against the native relative order. The caret, Samus and projectile art, tile graphics, palette installation and transfers belong to other owners.", "Sound queues witness the identity and order of the scene's offers. The allowance follows the observed call site; transport acceptance and playback are separate.", "The live intro, T1, demo, camera and Samus must supply the scoped dependencies for power-on play."]
 
 [[case.borrowed]]
@@ -2116,9 +2145,9 @@ profile = "reference"
 responsibilities = ["blackout"]
 content = "player-rom-import"
 inputs = "blackout"
-expectations = { provider = "pinned-record-cache", fields = ["blackout.scene", "blackout.room"], outputs = ["blackout.timer-drawing", "blackout.battery", "blackout.requests"] }
-checkpoints = true
-limits = ["The first room turn receives B8's elevator arrival. The following locked room turns run the HUD timer, play time and RNG. B8 geometry and rotation, movement and appearance, actor drawing, other room uploads and audio service are outside this scope.", "The station receives its carried scene on the final opportunity. Comparison ends at that dispatch, before its own work."]
+expectations = { provider = "pinned-record-cache", fields = ["blackout.scene", "blackout.room", "blackout.frozen-clock"], outputs = ["blackout.timer-drawing", "blackout.timer-colours", "blackout.battery", "blackout.requests", "blackout.sprite-view"] }
+checkpoints = "required"
+limits = ["The first room turn receives B8's elevator arrival. The following locked room turns run the HUD timer, play time and RNG. Compare the frozen countdown, its drawn glyphs and sampled colours, and when the sprite-only view is prepared and published. B8 geometry and rotation, movement and appearance, actor drawing, other room uploads and audio service are outside this scope.", "The station receives its carried scene on the final opportunity. Comparison ends at that dispatch, before its own work."]
 
 [[case.borrowed]]
 operation = "elevator-reach"
@@ -2140,9 +2169,9 @@ profile = "reference"
 responsibilities = ["blackout"]
 content = "player-rom-import"
 inputs = "blackout"
-expectations = { provider = "pinned-record-cache", fields = ["blackout.scene", "blackout.room"], outputs = ["blackout.timer-drawing", "blackout.battery", "blackout.requests", "blackout.memory"] }
-checkpoints = true
-limits = ["One seed inside the unfinished room pass admits its queued OAM, palette and platform transfer and the earlier live memories. Complete live memory is compared through the boundary where the station takes the scene.", "Per-line raster effects and the receiving station's own work are outside this scope."]
+expectations = { provider = "pinned-record-cache", fields = ["blackout.scene", "blackout.room", "blackout.frozen-clock"], outputs = ["blackout.timer-drawing", "blackout.timer-colours", "blackout.battery", "blackout.requests", "blackout.sprite-view", "blackout.standing", "blackout.overlay", "blackout.room-sprite-colours", "blackout.backdrop", "blackout.platform-tiles", "blackout.platform-pending", "blackout.hud-grid", "blackout.hud-transfer", "blackout.beacon", "blackout.prepared-room-sprites"] }
+checkpoints = "required"
+limits = ["One seed inside the unfinished room pass admits the prepared picture and earlier published display. Compare the platform's four tile choices, HUD grid, timer, visible standing and overlay draws, beacon and the colours sampled by the draws, with the platform and HUD transfers pending and publishing on their recorded cuts. At dispatch compare the picture the station inherits.", "Draw comparisons use clipped sprite samples in scanline budget and preserve draw order. Background compositing and the receiving station's own work are outside this scope."]
 
 [[case.borrowed]]
 operation = "suspended-room-work"
@@ -2160,9 +2189,9 @@ profile = "reference"
 responsibilities = ["ceres"]
 content = "player-rom-import"
 inputs = "scoped-ceres-flyby"
-expectations = { played = { kind = "flyby", first = 1158, output_fields = 4987 }, provider = "pinned-record-cache", fields = ["ridley.flyby.state"], outputs = ["ridley.flyby.plane", "ridley.flyby.colours", "ridley.flyby.tiles", "ridley.flyby.sound", "ridley.flyby.push", "ridley.flyby.room"] }
-checkpoints = true
-limits = ["The stopped retreat is reached inside ordinary play. The scope holds the carried Samus position from the backdrop and compares the boss, doors, clock and quake. At cut 1262 it checks the unserved shove request.", "The display comparison covers the dedicated exact publication consumer and sampled physical PPU, CGRAM and VRAM. Live renderer scheduling and pixel composition are outside this scope.", "The sound evidence compares the second queue append. Downstream audio service and queue limits are outside this run."]
+expectations = { played = { kind = "flyby", first = 1158, output_fields = 4534 }, provider = "pinned-record-cache", fields = ["ridley.flyby.state"], outputs = ["ridley.flyby.plane", "ridley.flyby.colours", "ridley.flyby.tiles", "ridley.flyby.sound", "ridley.flyby.push", "ridley.flyby.room"] }
+checkpoints = "required"
+limits = ["The stopped retreat is reached inside ordinary play. The scope holds the carried Samus position from the backdrop and compares the boss, doors, clock and quake. At cut 1262 it checks the unserved shove request.", "The display comparison follows the room's selected drawing plane and latched transform. It samples reachable baby and wing cells and the resulting body colour reads during the pass. Whole-layout encoder checks are separate. T1 scanline scheduling and layer composition have their own owners.", "The sound evidence compares the second queue append. Downstream audio service and queue limits are outside this run."]
 
 [[case.borrowed]]
 operation = "flyby-boundaries"
@@ -2181,7 +2210,7 @@ responsibilities = ["colour-effects"]
 content = "player-rom-import"
 inputs = "flight-finished-frames"
 expectations = { provider = "pinned-record-cache", fields = ["colour-effects.places"], outputs = ["colour-effects.palette"] }
-checkpoints = true
+checkpoints = "required"
 limits = ["The seed admits the running navigation light and the palette from the station blackout's record. The flight's scene makes the stop and starts on its own cuts.", "Each cut compares the eight places (effect, samples shown, frames held) and the 256 colours of the palette buffer. Showing the palette is outside this scope.", "No cut in the scope holds two finished frames; the two-frame rule is checked by vectors only."]
 
 [[case.borrowed]]
@@ -2205,8 +2234,8 @@ responsibilities = ["explosion"]
 content = "player-rom-import"
 inputs = "station-finished-frames"
 expectations = { provider = "pinned-record-cache", fields = ["explosion.stage", "explosion.dark"], outputs = ["explosion.colour-requests", "explosion.draws", "explosion.picture"] }
-checkpoints = true
-limits = ["The seed is the request cut, where the dark wait starts. Each cut compares the stage and the dark wait, counted from the request in finished frames, the colour effect requests against the light's place, the ordered draws (what each shows and its whole-pixel origin), and whether the cut publishes its picture (draws or none) and hands over the plane with it, each against whether the record's OAM low table changed.", "Only the light's start is evidenced. The stop is inferred from no other place running after the setup, which every place being free before it makes true with or without a stop (screens-explosion gaps G2). The adapter's forwarding of both requests is the played run's.", "The light's colours are world-palette-effects', and the encoded sprite bytes are the played run's. Showing the picture is outside this scope.", "The cut that completes the setup finishes two frames; that count is T1's (#1049), read from the record's finished-frame counter as an observed input with its timing unproved."]
+checkpoints = "required"
+limits = ["The seed is the request cut, where the dark wait starts. Each cut compares the stage and the dark wait, counted from the request in finished frames, the colour effect requests against the light's place, the ordered draws (what each shows and its whole-pixel origin), and whether an active stage publishes the picture and plane on a finished cut. This last expectation borrows the recorded completion opportunity. The played run checks the displayed result separately.", "Only the light's start is evidenced. The stop is inferred from no other place running after the setup, which every place being free before it makes true with or without a stop (screens-explosion gaps G2). The adapter's forwarding of both requests is the played run's.", "World palette effects own the light's colours. The played run checks visible sprite draws and their artwork.", "The cut that completes the setup finishes two frames; that count is T1's (#1049), read from the record's finished-frame counter as an observed input with its timing unproved."]
 
 [[case.borrowed]]
 operation = "station-finished-frames"
@@ -2233,7 +2262,7 @@ responsibilities = ["departure"]
 content = "player-rom-import"
 inputs = "departure-cuts"
 expectations = { provider = "pinned-record-cache", fields = ["departure.random", "departure.entry-door", "departure.loading"], outputs = [] }
-checkpoints = true
+checkpoints = "required"
 limits = ["The seed is the request cut. The blackout's dispatch hands the station cut 242 as its first; the station takes the cuts to its hand-off on 1004, the flight from 1005, and its load request on 2123 makes the scene Loading. Each cut compares the random number, the room's entry door and whether the scene is Loading against the game state the load sets.", "Production supplies the station's stage, its hand-on and the flight's load request; only each cut's completion, finished-frame count and music reply come from the record. The loader's arms are the vectors': no loader cut is in this scope."]
 
 [[case.borrowed]]
@@ -2250,7 +2279,7 @@ claim = "The seed's carried owners, the entry door among them, are read from the
 
 [[case]]
 id = "landing-site/receiving-prefix"
-description = "Check the opening Crateria load cuts for the carried state, layout, display and video transfers."
+description = "Check the opening Crateria load cuts for the carried state, prepared maps, blanking and loader progress."
 kind = "scoped"
 row = "chain-any-0011-DF45"
 start = { source = "cache-cut", frame = 2123 }
@@ -2260,24 +2289,24 @@ profile = "reference"
 responsibilities = ["landing-site"]
 content = "player-rom-import"
 inputs = "landing-site-timing"
-expectations = { provider = "pinned-record-cache", fields = ["landing.random", "landing.carried", "landing.map", "landing.pipeline"], outputs = ["landing.vram", "landing.cgram", "landing.oam", "landing.display.live", "landing.display.published", "landing.display.mirrors", "landing.dma", "landing.tilemaps"] }
-checkpoints = true
+expectations = { provider = "pinned-record-cache", fields = ["landing.random", "landing.carried", "landing.map", "landing.pipeline"], outputs = ["landing.light", "landing.tilemaps"] }
+checkpoints = "required"
 limits = [
     "Run cut 2124 is any-zebes-arrival cut 0 at movie 15196",
     "Run cut 2125 is a constructed continuation accepting two further sprite bytes within ROM",
     "T1 supplies work openings and transfer progress through the vblank without NMI",
-    "Full VRAM, CGRAM and physical OAM at the receiving cut, with departure OAM admitted as a scoped input",
-    "The receipt ends before mapped RAM, tilemap DMA and room initialization",
+    "The screen stays dark while the two maps are prepared. The preceding flight supplies the display.",
+    "The receipt ends before room entry, placement and the first visible Landing Site picture",
     "The carried energy compares the refill's whole energy. Health's start-of-play clears (samus-health PlayStarts) remain outside the comparison.",
 ]
 
 [[case.borrowed]]
 operation = "loader-transfer-progress"
-claim = "The record qualifies the work and bus progress. The movie alone does not determine those opportunities."
+claim = "The record supplies the opening and the amount of work accepted. The movie alone does not determine those opportunities."
 
 [[case.borrowed]]
 operation = "prior-flight-and-shaft-owners"
-claim = "VRAM, random state, palette, energy, destination and finished work are carried by the preceding flight, whose hand-off refills her energy to the recorded capacity through Health. The scope admits the other owners from their prior records."
+claim = "Video, random state, energy, destination and finished work are carried by the preceding flight, whose hand-off refills her energy to the recorded capacity through Health. The scope admits the other owners from their prior records."
 
 [[case]]
 id = "movement/getaway-shove-door"
@@ -2292,7 +2321,7 @@ responsibilities = ["movement", "appearance"]
 content = "player-rom-import"
 inputs = "scoped-getaway-inputs"
 expectations = { provider = "pinned-record-cache", fields = ["movement.getaway-phase", "movement.pose", "movement.position.x", "movement.position.y", "movement.base-speed", "movement.vertical_speed", "movement.getaway-latest-pose", "movement.getaway-older-pose", "movement.getaway-body-x", "movement.getaway-body-y", "appearance.step", "appearance.time-left"], outputs = ["movement.travel.Left", "movement.travel.Right", "movement.travel.Up", "movement.travel.Down"] }
-checkpoints = true
+checkpoints = "required"
 limits = ["The locked Ceres room door stops leftward travel. This window covers the first ordinary turn after release.", "Movement and Appearance carry their complete State from the preceding cut. The proof selects their turns within the flyby. Boss timing, the quake, the escape clock, camera ownership, drawing and weapon inheritance lie outside this scope."]
 
 [[case.borrowed]]
@@ -2316,7 +2345,7 @@ responsibilities = ["movement", "appearance"]
 content = "player-rom-import"
 inputs = "scoped-getaway-inputs"
 expectations = { provider = "pinned-record-cache", fields = ["movement.getaway-phase", "movement.pose", "movement.position.x", "movement.position.y", "movement.base-speed", "movement.vertical_speed", "movement.getaway-latest-pose", "movement.getaway-older-pose", "movement.getaway-body-x", "movement.getaway-body-y", "appearance.step", "appearance.time-left"], outputs = ["movement.travel.Left", "movement.travel.Right", "movement.travel.Up", "movement.travel.Down"] }
-checkpoints = true
+checkpoints = "required"
 limits = ["The floor limits the descent through several rightward turns before the solid blocks stop the shove.", "Movement and Appearance carry their complete State from the preceding cut. The proof selects their turns within the flyby. Boss timing, the quake, the escape clock, camera ownership, drawing and weapon inheritance lie outside this scope."]
 
 [[case.borrowed]]
@@ -2340,8 +2369,8 @@ responsibilities = ["ceres"]
 content = "player-rom-import"
 inputs = "scoped-ceres-warning"
 expectations = { provider = "pinned-record-cache", fields = ["ridley.warning.state"], outputs = ["ridley.warning.picture", "ridley.warning.audio", "ridley.warning.handoff"] }
-checkpoints = true
-limits = ["One English WarningReady room origin admits the displayed room and pad. Actual movement, actors, quake, run progress, and countdown advance through ordinary production. This movie stays in the room and ticks at its last cut.", "The comparison covers the carried warning writes and timed clock sprite bytes, without claiming full room pixel composition. Music and stroke offers are measured at their producer boundary."]
+checkpoints = "required"
+limits = ["One English WarningReady room origin admits the displayed room and pad. Actual movement, actors, quake, run progress, and countdown advance through ordinary production. This movie stays in the room and ticks at its last cut.", "The comparison follows ordered warning writes, visible foreground glyphs and loaded artwork, plus the digits, frame and colours of the countdown. The recorder supplies the surrounding draw order for clock competition. Final layer composition and scanline scheduling have separate witnesses. Music and stroke offers are measured at their producer boundary."]
 
 [[case.borrowed]]
 operation = "warning-boundaries"
@@ -2360,8 +2389,8 @@ responsibilities = ["appearance"]
 content = "player-rom-import"
 inputs = "blackout"
 expectations = { provider = "pinned-record-cache", fields = ["standing-body.pending-oam", "standing-body.pending-strips"], outputs = ["standing-body.published-oam", "standing-body.publication", "standing-body.upper-first", "standing-body.upper-second", "standing-body.lower-first", "standing-body.lower-second"] }
-checkpoints = true
-limits = ["Samus's picture uses the existing blackout room turn and NMI. Compare her slots in both OAM lanes, the pending tile sources, and each entire physical body strip row.", "The HUD grid, shaft actors and their other graphics, affine publication and played-alone continuity remain outside scope."]
+checkpoints = "required"
+limits = ["Samus's picture uses the existing blackout room turn and NMI. Compare the on-screen body placements and the parts of prepared and published art the sprites sample. The publication receipt identifies which prepared strips the NMI services.", "The HUD grid, shaft actors and their other graphics, affine publication and played-alone continuity remain outside scope."]
 
 [[case.borrowed]]
 operation = "locked-standing-draw"
@@ -2384,8 +2413,8 @@ responsibilities = ["appearance"]
 content = "player-rom-import"
 inputs = "blackout"
 expectations = { provider = "pinned-record-cache", fields = ["standing-body.pending-oam", "standing-body.pending-strips"], outputs = ["standing-body.published-oam", "standing-body.publication", "standing-body.upper-first", "standing-body.upper-second", "standing-body.lower-first", "standing-body.lower-second"] }
-checkpoints = true
-limits = ["Admit one prepared body and its earlier live picture at the already suspended room cut. Verify the pending sources hold through 240 and the next requested NMI services them on 241.", "The native body's final pending and live bytes coincide. The selected publication observes the strips that video services, independently of the byte equality."]
+checkpoints = "required"
+limits = ["Admit one prepared body and its earlier live picture at the already suspended room cut. Verify the prepared body art holds through 240 and the next requested NMI services it on 241.", "The final prepared body looks the same as the earlier live drawing. The selected publication also observes which prepared strips the NMI services."]
 
 [[case.borrowed]]
 operation = "suspended-room-work"
@@ -2404,7 +2433,7 @@ responsibilities = ["ceres", "audio-sender"]
 content = "player-rom-import"
 inputs = "played-shaft-sound"
 expectations = { provider = "pinned-record-cache", fields = ["sender.permission", "sender.queue", "sender.progress"], outputs = ["shaft-sound.offer", "sender.request"] }
-checkpoints = true
+checkpoints = "required"
 limits = ["The carried run reaches the hall and shaft from one return-room origin. It compares the seven shaft offers and three suppressed hall offers, the Ambient FIFO and CPU's delivery and release.", "The record captures CPU progress. Borrowed Ambient replies cover four earlier passage silences and the hall and shaft. Other groups, SPC publication, cadence and playback remain outside this witness."]
 
 [[case.borrowed]]
@@ -2417,7 +2446,7 @@ claim = "The carried passage drives sound permission and the shaft actor drives 
 
 [[case]]
 id = "enemy-interactions/shaft-actor-picture"
-description = "Follow hall and shaft actors through preparation and publication, comparing effect clocks, slots and sprite entries."
+description = "Follow hall and shaft actors through preparation and publication, comparing effect clocks, slots and ordered clipped sprite draws."
 kind = "integrated"
 row = "chain-any-0010-DF8D"
 start = { source = "played-continuation", seed = 0, frame = 224 }
@@ -2427,9 +2456,9 @@ profile = "reference"
 responsibilities = ["shaft-picture"]
 content = "player-rom-import"
 inputs = "shaft-pictures"
-expectations = { provider = "pinned-record-cache", fields = ["shaft-picture.clocks", "shaft-picture.effects", "shaft-actors.picture.cursor", "shaft-actors.picture.hold", "shaft-actors.picture.figure"], outputs = ["shaft-picture.oam", "shaft-actors.picture.shaft-turn"] }
-checkpoints = true
-limits = ["Advance from the return-hall origin through shaft cut 239 without reseeding. Compare stable actor clocks, effect slots, the overlay row, hold, picture and drawing receipt, the interrupted hall prefix and its publication, selected effect and overlay insertion spans, and the locked timer, Samus and mounted vent slots.", "Earlier retained OAM outside these spans, including ordinary shaft drawing, remains outside the comparison. Canonical checkpoints restore actor clocks, effect slots and the video publication, with other played owners carried by the runner.", "The frozen C1 origin has 18 empty effect slots and no live shaft actor clocks or C1 picture. Retained ordinary OAM from the hall seed is outside the null comparison."]
+expectations = { provider = "pinned-record-cache", fields = ["shaft-picture.clocks", "shaft-picture.effects", "shaft-actors.picture.cursor", "shaft-actors.picture.hold", "shaft-actors.picture.figure"], outputs = ["shaft-picture.selected-draws", "shaft-actors.picture.shaft-turn"] }
+checkpoints = "required"
+limits = ["Advance from the return-hall origin through shaft cut 239 without reseeding. Compare stable actor clocks, effect slots, the overlay row, hold, picture and drawing receipt, the interrupted hall prefix and its publication, selected effect and overlay insertion spans, and the locked timer, Samus and mounted vent slots.", "The recorded aperture and complete sprite list determine which selected draws survive clipping and line limits. They compare ordered coverage, art and palette selection for authored and inherited pieces. Other sprites contribute to competition only. Canonical checkpoints restore actor clocks, effect slots and the video publication, with other played owners carried by the runner.", "The frozen C1 origin has 18 empty effect slots and no live shaft actor clocks or C1 picture. Retained ordinary sprites from the hall seed are outside the null comparison.", "The played continuation samples the hall affine backdrop, the exposed upper tiled background and the visible contribution of the selected overlay sprites. Native cut layout gives the aperture. These comparisons cover the newly loaded art. Inherited common object tiles are outside the hall seed's art scope."]
 
 [[case.borrowed]]
 operation = "shaft-picture-scheduling"
@@ -2448,7 +2477,7 @@ responsibilities = ["doors", "ceres"]
 content = "player-rom-import"
 inputs = "played-room-outputs"
 expectations = { provider = "pinned-record-cache", fields = [], outputs = ["passage.music"] }
-checkpoints = true
+checkpoints = "required"
 limits = ["Admit the room once. Compare ordered music commands and delays from the music-set offer through the room-track offer, including the explicit silence command. Canonical restores the incoming room on every compared cut. The separate held passage continuation starts after the first compared cut. Playback is outside this comparison.", "Recorded interruption sites supply contents opportunities. The audio reply is borrowed."]
 
 [[case.borrowed]]
@@ -2467,9 +2496,9 @@ profile = "reference"
 responsibilities = ["doors", "camera"]
 content = "player-rom-import"
 inputs = "played-shaft-scroll"
-expectations = { provider = "pinned-record-cache", fields = [], outputs = ["room-video.shaft-bg2-scroll-mirrors", "room-video.shaft-bg2-scroll"] }
-checkpoints = true
-limits = ["Advance from the hall origin through the observed slide sequence. Compare prepared scroll from the record's shadow and physical scroll from the register latch on every cut.", "Cut 171 holds. Cut 172 latches the prepared scroll while frame completion remains pending. The null holds the origin's prepared and latched values."]
+expectations = { provider = "pinned-record-cache", fields = [], outputs = ["room-video.shaft-bg2-prepared", "room-video.shaft-bg2-scroll"] }
+checkpoints = "required"
+limits = ["Advance from the hall origin through the observed slide sequence. Compare the effective position within the repeating 512 by 256 back picture at preparation and publication on every cut.", "Cut 171 holds. Cut 172 latches the prepared scroll while frame completion remains pending. The null holds the origin's prepared and latched values."]
 
 [[case.borrowed]]
 operation = "shaft-scroll-timing"

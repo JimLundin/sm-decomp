@@ -361,39 +361,33 @@ fn out_of_range_values_are_refused() {
 }
 
 #[test]
-fn ordinary_hud_preserves_both_minimap_flags_in_saved_inputs() {
-    #[derive(serde::Deserialize)]
-    struct SavedMiniMap {
-        mini_map_runs: hud::MiniMapTurn,
-        #[serde(deserialize_with = "wire_power")]
-        mini_map_off: hud::MiniMapPower,
-    }
+fn saved_ordinary_hud_names_minimap_turn_and_power() {
+    use hud::{MiniMapPower, MiniMapTurn};
 
-    fn wire_power<'de, D: serde::Deserializer<'de>>(
-        deserializer: D,
-    ) -> Result<hud::MiniMapPower, D::Error> {
-        Ok(if serde::Deserialize::deserialize(deserializer)? {
-            hud::MiniMapPower::Off
-        } else {
-            hud::MiniMapPower::On
-        })
-    }
-
-    for turn in [hud::MiniMapTurn::Held, hud::MiniMapTurn::Runs] {
-        for power in [hud::MiniMapPower::On, hud::MiniMapPower::Off] {
-            let inputs = OrdinaryHudInputs {
-                mini_map_turn: turn,
-                mini_map_power: power,
-                ..ordinary_hud()
-            };
-            let encoded = toml::to_string(&inputs).unwrap();
-            let wire: SavedMiniMap = toml::from_str(&encoded).unwrap();
-            assert_eq!(wire.mini_map_runs, turn);
-            assert_eq!(wire.mini_map_off, power);
-            assert_eq!(
-                toml::from_str::<OrdinaryHudInputs>(&encoded).unwrap(),
-                inputs
-            );
+    for (mini_map_turn, mini_map_power) in [
+        (MiniMapTurn::Held, MiniMapPower::On),
+        (MiniMapTurn::Held, MiniMapPower::Off),
+        (MiniMapTurn::Runs, MiniMapPower::On),
+        (MiniMapTurn::Runs, MiniMapPower::Off),
+    ] {
+        let inputs = OrdinaryHudInputs {
+            mini_map_turn,
+            mini_map_power,
+            ..ordinary_hud()
+        };
+        let encoded = toml::to_string(&inputs).unwrap();
+        assert_eq!(
+            toml::from_str::<OrdinaryHudInputs>(&encoded).unwrap(),
+            inputs
+        );
+        for (field, value) in [
+            ("mini_map_turn", format!("{mini_map_turn:?}")),
+            ("mini_map_power", format!("{mini_map_power:?}")),
+        ] {
+            let named = format!("{field} = \"{value}\"");
+            assert!(encoded.contains(&named));
+            let former = encoded.replace(&named, &format!("{field} = true"));
+            assert!(toml::from_str::<OrdinaryHudInputs>(&former).is_err());
         }
     }
 }

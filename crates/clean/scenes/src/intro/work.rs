@@ -139,12 +139,6 @@ impl SamusTurn {
     }
 }
 
-impl From<FightVisibility> for SamusTurn {
-    fn from(visible: FightVisibility) -> Self {
-        Self::of(visible)
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum IntroRoomTurn {
     Fight { samus: SamusTurn, encounter: Parity },

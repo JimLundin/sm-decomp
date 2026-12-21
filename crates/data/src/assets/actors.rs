@@ -1,6 +1,7 @@
-use crate::assets::art::{BLACK_ROW, Colour, ROW_COLOURS, RowColours};
+use crate::assets::art::{BLACK_ROW, Colour, ROW_COLOURS, RowColours, TileRef, TileSheet};
 use crate::assets::registry::define_registry;
 use crate::id::SpeciesId;
+use std::collections::BTreeMap;
 
 define_registry! {
     SPECIES: SpeciesId {
@@ -17,7 +18,10 @@ define_registry! {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
+#[serde(try_from = "u8")]
 pub struct SpriteRow(u8);
 
 impl SpriteRow {
@@ -46,7 +50,15 @@ impl SpriteRow {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+impl TryFrom<u8> for SpriteRow {
+    type Error = &'static str;
+
+    fn try_from(row: u8) -> Result<Self, Self::Error> {
+        Self::new(row).ok_or("sprite row outside palette")
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DrawingDepths {
     pub overlay: render::sprite::SpriteActorDepth,
     pub vent: render::sprite::SpriteActorDepth,
@@ -56,25 +68,35 @@ pub struct DrawingDepths {
 pub const FLYBY_TILE_ROW: u8 = 5;
 pub const GETAWAY_WALLS_TILE_ROW: u8 = 2;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EnemyGraphics {
     pub species: SpeciesId,
     pub row: SpriteRow,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
+pub enum EnemyTileSource {
+    Common,
+    Species(SpeciesId),
+}
+
+pub type EnemySheets = BTreeMap<EnemyTileSource, TileSheet>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct EnemyTilePatch {
-    pub offset: usize,
-    pub bytes: Vec<u8>,
+    pub first_sheet_tile: TileRef,
+    pub source: EnemyTileSource,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DoorEnemyTiles {
-    pub to: usize,
-    pub words: Vec<u16>,
+    pub first_sprite_tile: TileRef,
+    pub source: EnemyTileSource,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Species {
     pub id: SpeciesId,
     pub palette: Option<RowColours>,
@@ -82,7 +104,7 @@ pub struct Species {
 
 pub type DoorShades = [Colour; ROW_COLOURS - 1];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CeresDoorColours {
     pub calm: DoorShades,
     pub escape: DoorShades,
@@ -99,7 +121,7 @@ impl Default for CeresDoorColours {
 
 pub type BeaconShades = [Colour; BeaconColours::SHADES];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BeaconColours {
     pub sets: [BeaconShades; Self::STEPS],
 }
@@ -124,7 +146,7 @@ pub type EyeShades = [Colour; 3];
 
 pub type BodyShades = [Colour; 11];
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CeresRidleyColours {
     pub door: RowColours,
     pub baby: RowColours,
@@ -153,7 +175,7 @@ impl Default for CeresRidleyColours {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Getaway {
     pub left_wall: types::Pair<types::Px>,
     pub right_wall: types::Pair<types::Px>,
@@ -176,7 +198,7 @@ impl Default for Getaway {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Actors {
     pub species: Vec<Species>,
     pub common: RowColours,
@@ -207,7 +229,7 @@ impl Actors {
     #[must_use]
     pub fn population_rules(&self) -> actors::population::rules::Rules {
         actors::population::rules::Rules {
-            door_radii: enum_map::enum_map! { _ => self.ceres_door_radius },
+            door_radii: enum_map::EnumMap::from_fn(|_| self.ceres_door_radius),
             ..actors::population::rules::Rules::default()
         }
     }

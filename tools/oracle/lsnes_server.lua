@@ -3,9 +3,10 @@
 --
 -- Requests arrive on stdin, one line each. The first is read at start and
 -- each later one right after the previous record:
---   S <pad hex> <memories 0|1> [<next pad hex>]
+--   S <pad hex> <registers|full> [<next pad hex>]
 --                                step: this frame's pad, then run to its cut;
 --                                the next step's pad, when the client knows it
+--   T <ppu|ppu-and-apu>         select the optional record streams
 --   V <path>                     save the state at the frame boundary that
 --                                ends the coming step: after its cut, or
 --                                inside its NMI, but before the next NMI
@@ -80,21 +81,22 @@ local function find_rti()
 end
 local NMI_RTI = find_rti()
 
-local pad, dump = 0, true
+local pad, capture_mode = 0, "full"
 -- The next step's pad, as announced; the pad committed ahead for the frame
 -- after a boundary inside an NMI; the save that waits for this step's boundary.
 local next_pad, committed, save_path = nil, nil, nil
 -- A resumed state saved inside an NMI returns from it first, with the counts
 -- of a step already recorded: they restart at that RTI.
-local dangling = os.getenv("OH_START") ~= nil
+local start = os.getenv("OH_START")
+local nmi = start and "resumed" or "outside"
 -- nmi_frame: the lsnes frame the running NMI began in, the record's frame
 -- even when the NMI returns in the next one.
-local nmi_s, nmi_pc, nmi_frame, in_nmi = nil, nil, nil, false
+local nmi_s, nmi_pc, nmi_frame
 local reads, nmi_reads = 0, 0
 local wait_entry = nil
 -- Work-RAM writes waiting for the start state: a load requested at start
 -- happens at the coming frame boundary, after the first requests are read.
-local loading, pending_writes = os.getenv("OH_START") ~= nil, {}
+local pending_writes = start and {}
 
 local function write_word(offset, value)
     memory.writeword(0x7E0000 + offset, value)
@@ -120,43 +122,47 @@ local function abort(message)
     exec("quit-emulator")
 end
 
--- The record's optional streams (request `T <apu log> <ppu>`, each 0|1),
--- appended after the memories as "OHS1", a flag byte (bit 1 APU log, bit 2
--- PPU registers) and the parts, PPU first:
+-- The record's optional streams (request `T <ppu|ppu-and-apu>`),
+-- appended after the memories as "OHS2", a stream tag and the parts, PPU first:
 --   PPU registers  the record's PpuRegisters bytes up to `setini`, rebuilt
 --                  from memory.getregisters() at the cut, then $43x0-$43xA
---   APU log        u32 count, then (kind 0 write | 1 read, port, value) for
+--   APU log        u32 count, then (W for write or R for read, port, value) for
 --                  each CPU access to $2140-$2143 in the interval
--- Without a T request the record is unchanged.
-local streams = {apu = false, ppu = false}
-local in_main, apu_registered = true, false
+-- Without a T request the record has no streams section.
+local streams = nil
+local registration = "pending"
 local apu_log, apu_cut, ppu_cut = {}, {}, ""
 
-local function set_streams(rest)
-    local a, q = rest:match("^(%d) (%d)$")
-    if a == nil then abort("bad streams request: " .. rest); return end
-    streams.apu, streams.ppu = a == "1", q == "1"
-    if streams.apu and not apu_registered then
-        -- Registered from the main chunk only, as with every callback here.
-        if not in_main then abort("APU log asked for after the first step"); return end
-        apu_registered = true
-        -- In every bank that maps the I/O page ($00-$3F, $80-$BF): the game
-        -- reaches the ports through its data bank too ($82, $85), not only
-        -- through $00 and $80.
-        for bank = 0x00, 0xBF do
-            for port = 0, 3 do
-                if bank < 0x40 or bank >= 0x80 then
-                    local address = BUS + bank * 0x10000 + 0x2140 + port
-                    memory.registerwrite(address, function(_, value)
-                        if streams.apu then apu_log[#apu_log + 1] = string.char(0, port, value) end
-                    end)
-                    memory.registerread(address, function(_, value)
-                        if streams.apu then apu_log[#apu_log + 1] = string.char(1, port, value) end
-                    end)
-                end
+local function set_streams(choice)
+    if choice ~= "ppu" and choice ~= "ppu-and-apu" then
+        abort("bad streams request: " .. choice)
+        return false
+    end
+    if choice == "ppu-and-apu" and registration == "closed" then
+        abort("APU log asked for after the first step")
+        return false
+    end
+    streams = choice
+    if choice == "ppu" or registration == "registered" then return true end
+    -- Registered from the main chunk only, as with every callback here.
+    registration = "registered"
+    -- In every bank that maps the I/O page ($00-$3F, $80-$BF): the game
+    -- reaches the ports through its data bank too ($82, $85), not only
+    -- through $00 and $80.
+    for bank = 0x00, 0xBF do
+        for port = 0, 3 do
+            if bank < 0x40 or bank >= 0x80 then
+                local address = BUS + bank * 0x10000 + 0x2140 + port
+                memory.registerwrite(address, function(_, value)
+                    if streams == "ppu-and-apu" then apu_log[#apu_log + 1] = "W" .. string.char(port, value) end
+                end)
+                memory.registerread(address, function(_, value)
+                    if streams == "ppu-and-apu" then apu_log[#apu_log + 1] = "R" .. string.char(port, value) end
+                end)
             end
         end
     end
+    return true
 end
 
 local function bit(value) return (value == true or value == 1) and 1 or 0 end
@@ -216,16 +222,14 @@ end
 
 -- At the cut: the PPU registers, and the APU accesses up to it.
 local function cut_streams(r)
-    if streams.ppu then ppu_cut = ppu_bytes(r) end
+    if streams then ppu_cut = ppu_bytes(r) end
     apu_cut, apu_log = apu_log, {}
 end
 
 local function send_streams()
-    if not (streams.apu or streams.ppu) then return "" end
-    local flags = (streams.apu and 2 or 0) + (streams.ppu and 4 or 0)
-    local parts = {"OHS1", u8(flags)}
-    if streams.ppu then parts[#parts + 1] = ppu_cut end
-    if streams.apu then
+    if not streams then return "" end
+    local parts = {"OHS2", streams == "ppu" and "P" or "A", ppu_cut}
+    if streams == "ppu-and-apu" then
         parts[#parts + 1] = u32(#apu_cut)
         parts[#parts + 1] = table.concat(apu_cut)
     end
@@ -236,54 +240,67 @@ local function read_request()
     while true do
         local line = io.stdin:read("*l")
         if line == nil or line == "Q" then exec("quit-emulator"); return end
-        local op, rest = line:match("^(%a) ?(.*)$")
+        local op, rest = line:match("^(%u) (.+)$")
         if op == "S" then
-            local hex, flag, ahead = rest:match("^(%x+) (%d) ?(%x*)$")
-            if hex == nil then abort("bad request: " .. line); return end
-            pad, dump = tonumber(hex, 16), flag == "1"
-            next_pad = ahead ~= "" and tonumber(ahead, 16) or nil
+            local hex, mode, ahead = rest:match("^(%x+) (%a+) (%x+)$")
+            if hex == nil then hex, mode = rest:match("^(%x+) (%a+)$") end
+            local requested = hex and tonumber(hex, 16)
+            local preview = ahead and tonumber(ahead, 16)
+            if not requested or requested > 0xFFFF or (preview and preview > 0xFFFF)
+                or (mode ~= "registers" and mode ~= "full") then
+                abort("bad request: " .. line)
+                return
+            end
+            pad, capture_mode = requested, mode
+            next_pad = preview
             if committed ~= nil and committed ~= pad then
                 abort(string.format("step pad %04x, announced %04x", pad, committed))
+                return
             end
             committed = nil
             return
         elseif op == "V" then
             save_path = rest
         elseif op == "T" then
-            set_streams(rest)
+            if not set_streams(rest) then return end
         elseif op == "W" then
             local offset, value = rest:match("^(%x+) (%x+)$")
-            offset, value = tonumber(offset, 16), tonumber(value, 16)
-            assert(offset and offset < 0x20000 - 1 and value < 0x10000, "bad write: " .. line)
-            if loading then
+            offset = offset and tonumber(offset, 16)
+            value = value and tonumber(value, 16)
+            if not offset or offset >= 0x20000 - 1 or not value or value >= 0x10000 then
+                abort("bad write: " .. line)
+                return
+            end
+            if pending_writes then
                 pending_writes[#pending_writes + 1] = {offset, value}
             else
                 write_word(offset, value)
             end
         else
-            error("bad request: " .. line)
+            abort("bad request: " .. line)
+            return
         end
     end
 end
 
--- The record of this step's cut, taken at the RTI and sent at the boundary;
--- owed: the boundary passed inside the NMI, so the RTI sends it.
-local captured, owed = nil, false
--- A record taken at the boundary, sent from on_frame.
-local boundary_send = false
+local captured
+local delivery = "pending"
 
--- kind: 0 NMI return, 1 vblank without NMI, 2 NMI still running.
 -- r: the CPU registers, as memory.getregisters() returns them.
+local cut_tags = {returned = 0, vblank = 1, running = 2}
+local cpu_modes = {[0] = "N", [1] = "E"}
 local function capture(kind, pc, r)
+    local mode = assert(cpu_modes[r.e], "invalid CPU mode")
+    -- The header preserves the recorder's standard scan observation. SETINI is in the PPU stream.
     local parts = {
-        "OHR1", u8(kind), u32(pc or 0), u8(nmi_reads > 0 and 1 or 0), u32(reads),
-        wait_entry and (u8(1) .. u16(wait_entry[1]) .. u16(wait_entry[2])) or (u8(0) .. u16(0) .. u16(0)),
-        u8(0), u32(kind == 1 and movie.currentframe() or nmi_frame), u16(pad),
+        "OHR2", u8(cut_tags[kind]), u32(pc), nmi_reads > 0 and "R" or "S", u32(reads),
+        wait_entry and ("W" .. u16(wait_entry[1]) .. u16(wait_entry[2])) or ("N" .. u16(0) .. u16(0)),
+        "S", u32(kind == "vblank" and movie.currentframe() or nmi_frame), u16(pad),
         u16(r.a), u16(r.x), u16(r.y), u16(r.s), u16(r.pc % 65536), u16(r.d),
-        u8(r.pb), u8(r.db), u8(r.p), u8(r.e),
-        u8(dump and 1 or 0),
+        u8(r.pb), u8(r.db), u8(r.p), mode,
+        capture_mode == "full" and "F" or "R",
     }
-    if dump then
+    if capture_mode == "full" then
         parts[#parts + 1] = region(0x7E0000, 0x20000)
         parts[#parts + 1] = region(0x10000, 0x10000)
         parts[#parts + 1] = region(0x21000, 0x200)
@@ -332,39 +349,39 @@ end
 -- PC is the interrupted instruction's address, the one the RTI returns to (an
 -- exec callback at that instruction would report one past it).
 memory.registerexec(BUS + NMI_RTI, function()
-    if dangling then
-        dangling, reads, wait_entry = false, 0, nil
+    if nmi == "resumed" then
+        nmi, reads, wait_entry = "outside", 0, nil
         return
     end
-    if not in_nmi then return end
+    if nmi ~= "running" then return end
     local r = memory.getregisters()
     if r.s ~= nmi_s then return end
-    in_nmi = false
+    nmi = "outside"
     if captured ~= nil then return end
     local p = stack_byte(nmi_s, 1)
     r.s, r.p = (nmi_s + 4) % 65536, p
     r.pc, r.pb = nmi_pc % 65536, math.floor(nmi_pc / 65536)
     if math.floor(p / 16) % 2 == 1 then r.x, r.y = r.x % 256, r.y % 256 end
-    capture(0, nmi_pc, r)
-    if owed then
-        owed = false
+    capture("returned", nmi_pc, r)
+    if delivery == "return" then
+        delivery = "pending"
         send()
     end
 end)
 
 memory.registerexec(BUS + NMI, function()
-    if in_nmi then return end
+    if nmi == "running" then return end
     local s = memory.getregisters().s
     nmi_s = s
     nmi_pc = stack_byte(s, 2) + stack_byte(s, 3) * 256 + stack_byte(s, 4) * 65536
-    in_nmi, nmi_reads, dangling = true, 0, false
+    nmi, nmi_reads = "running", 0
     nmi_frame = movie.currentframe()
 end)
 for _, bank in ipairs({0x00, 0x80}) do
     for address = 0x4218, 0x421F do
         memory.registerread(BUS + bank * 0x10000 + address, function()
             reads = reads + 1
-            if in_nmi then nmi_reads = nmi_reads + 1 end
+            if nmi == "running" then nmi_reads = nmi_reads + 1 end
         end)
     end
 end
@@ -389,23 +406,23 @@ on_frame_emulated = guarded(function()
         exec("save-state " .. save_path)
         save_path = nil
     end
-    if captured == nil and in_nmi and next_pad ~= nil then
-        owed, committed = true, next_pad
+    if captured == nil and nmi == "running" and next_pad ~= nil then
+        delivery, committed = "return", next_pad
         return
     end
     if captured == nil then
         local r = memory.getregisters()
-        if in_nmi then capture(2, nmi_pc, r) else capture(1, 0, r) end
+        if nmi == "running" then capture("running", nmi_pc, r) else capture("vblank", 0, r) end
     end
-    boundary_send = true
+    delivery = "boundary"
 end)
 
 -- lsnes runs on_frame after on_frame_emulated, before the next frame's
 -- on_input. A record due at the boundary is sent here; a record owed to the
 -- RTI is sent there, inside the next lsnes frame.
 on_frame = guarded(function()
-    if not boundary_send then return end
-    boundary_send = false
+    if delivery ~= "boundary" then return end
+    delivery = "pending"
     send()
 end)
 
@@ -414,10 +431,10 @@ end)
 -- boundary, and a save asked for here waits for the next one), so an edited
 -- seed is its base state plus these writes (crates/oracle/src/lsnes.rs).
 on_post_load = guarded(function()
-    if not loading then return end
-    loading = false
-    for _, write in ipairs(pending_writes) do write_word(write[1], write[2]) end
-    pending_writes = {}
+    local writes = pending_writes
+    if not writes then return end
+    pending_writes = nil
+    for _, write in ipairs(writes) do write_word(write[1], write[2]) end
 end)
 
 if trace_path ~= nil then
@@ -445,7 +462,6 @@ exec("set-speed turbo")
 -- match the ROM's (SNES) and lsnes hangs, so the script loads it: read-write,
 -- so on_input still sets the pads, at the coming frame boundary, before any
 -- frame is emulated.
-local start = os.getenv("OH_START")
 if start then exec("load-state " .. start) end
 read_request()
-in_main = false
+if registration == "pending" then registration = "closed" end

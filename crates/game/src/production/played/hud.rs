@@ -3,10 +3,9 @@ use crate::production::ridley;
 use actors::bosses::ridley::RidleyPlacing;
 use hud::{
     CancelButton, ClickContext, Controls, CountdownInputs, CountdownRuns, Dropped, FinishedFrames,
-    FrameInputs, FrameOutputs, MiniMapInputs, MovedBy, NewArea, OutOfPlayInputs, PassageDraws,
-    SelectButton, StartTime, StockAtStart,
+    FrameInputs, FrameOutputs, MiniMapInputs, MovedBy, NewArea, OutOfPlayInputs, SelectButton,
+    StartTime, StockAtStart,
 };
-use rooms::doors::Activity;
 use types::{Pair, Parts};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,10 +36,8 @@ pub(in crate::production) fn unproduced(
     }
 }
 
-const MINI_MAP_RUNS: bool = true;
-
-pub(super) fn countdown_begun(hud: &hud::HudState) -> rooms::doors::PassageTimer {
-    hud.countdown.begun().into()
+pub(super) const fn countdown_begun(hud: &hud::HudState) -> rooms::doors::PassageTimer {
+    play::passage_timer(&hud.countdown)
 }
 
 #[derive(Clone, Copy)]
@@ -79,11 +76,11 @@ impl super::State {
     }
 
     #[must_use]
-    pub fn locked_hud(
+    pub(in crate::production) fn locked_hud(
         &self,
         content: &Content,
         rules: &Rules,
-        frame: &HudFrame,
+        progress: &session::progress::Progress,
     ) -> (
         crate::production::blackout::LockedHud,
         crate::production::blackout::HudContent,
@@ -92,7 +89,7 @@ impl super::State {
             &self.hud,
             (content.hud, content.map.clone(), self.passage.map_room),
             rules.hud.clone(),
-            frame,
+            HudFrame::supplies(progress, self.passage.room.area),
         )
     }
 
@@ -115,7 +112,7 @@ impl super::State {
                     .to_bitmap()
                     .to_vec(),
             )?,
-            mini_map_turn: MINI_MAP_RUNS.into(),
+            mini_map_turn: hud::MiniMapTurn::Runs,
             mini_map_power: self.hud.mini_map,
         })
     }
@@ -139,13 +136,10 @@ impl super::State {
 
 pub(super) fn out_of_play(report: &rooms::doors::Report) -> OutOfPlayInputs<'static> {
     OutOfPlayInputs {
-        mini_map_turned_on: report.minimap_on.turns_on().into(),
+        mini_map_turned_on: play::passage_minimap(report.minimap_on),
         new_area: NewArea::SameArea,
         dropped: Dropped::Nothing,
-        doors_draw: PassageDraws::from_publications((
-            report.runs[Activity::Timer],
-            report.runs[Activity::Drawn],
-        )),
+        doors_draw: play::passage_draws(report),
     }
 }
 

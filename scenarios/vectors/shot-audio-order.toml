@@ -12,7 +12,7 @@ entries = ["ShotWork"]
 source = "recorded"
 row = "Magnet Stairs power shot"
 cuts = [157, 159]
-flying_picture = true
+flying_picture = "Visible"
 
 [[shot_work]]
 id = "R-power-consumed"
@@ -20,15 +20,15 @@ entries = ["ShotWork"]
 source = "recorded"
 row = "Magnet Stairs power shot"
 cut = 160
-actor_consumed_shot = true
-flying_picture = false
+actor_consumed_shot = "Consumed"
+flying_picture = "Absent"
 
 [[shot_work]]
 id = "C-contact-order"
 entries = ["ShotWork"]
 source = "constructed"
 contacts = [1, 0]
-draw = true
+draw = "Requested"
 visits = ["Update", "Contact1", "Contact0", "Draw"]
 
 [[shot_work]]
@@ -43,7 +43,7 @@ id = "C-refused-update"
 entries = ["ShotWork"]
 source = "constructed"
 contacts = [0]
-draw = true
+draw = "Requested"
 refusal = "Update"
 visits = ["Update"]
 
@@ -53,7 +53,7 @@ entries = ["RoomSoundWork"]
 source = "recorded"
 row = "Ceres hall"
 cuts = [241, 256, 271]
-offer_admitted = false
+offer_admitted = "Refused"
 permission_restored = 278
 
 [[room_sound_work]]
@@ -62,26 +62,26 @@ entries = ["RoomSoundWork"]
 source = "recorded"
 row = "Ceres last shaft"
 cuts = [1, 6, 11, 16, 21, 26, 31]
-offer_admitted = true
+offer_admitted = "Admitted"
 first_presentation = 1
 
 [[room_sound_work]]
 id = "C-service-only"
 entries = ["RoomSoundWork"]
 source = "constructed"
-cue = false
-service = true
+cue = "Quiet"
+service = "Service"
 visits = ["Sender"]
 
 [[room_sound_work]]
 id = "C-release-with-cue"
 entries = ["RoomSoundWork"]
 source = "constructed"
-permission_before = false
-cue = true
-release = true
-offer_admitted = false
-permission_after = true
+permission_before = "Disabled"
+cue = "Burst"
+release = "LetThrough"
+offer_admitted = "Refused"
+permission_after = "Enabled"
 
 # Room offer controls. Each opportunity supplies independently chosen owner
 # inputs. An offer is [cue, occasion, queue, allowance, waiting, permission, result].
@@ -174,7 +174,7 @@ source = "constructed"
 service_kind = "Withheld"
 before = { Contact = ["Land*2"] }
 actor_turn = [["Door", "Usual"]]
-boost = { marked_stride = false, first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
+boost = { marked_stride = "Unmarked", first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
 touchdown = "Land"
 offers = [
   ["Door", "Usual", "Contact", 6, 2, "Enabled", "Joined"],
@@ -191,7 +191,7 @@ entries = ["RoomSoundWork"]
 source = "constructed"
 service_kind = "Withheld"
 before = { Contact = ["Land*2"] }
-boost = { marked_stride = false, first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
+boost = { marked_stride = "Unmarked", first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
 touchdown = "Land"
 offers = [
   ["Boosting", "Usual", "Contact", 6, 2, "Enabled", "Joined"],
@@ -207,7 +207,7 @@ entries = ["RoomSoundWork"]
 source = "constructed"
 service_kind = "Withheld"
 before = { Contact = ["Land*2"] }
-boost = { marked_stride = true, first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
+boost = { marked_stride = "Marked", first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
 offers = [
   ["Footstep", "Usual", "Contact", 6, 2, "Enabled", "Joined"],
   ["Boosting", "Usual", "Contact", 6, 3, "Enabled", "Joined"],
@@ -222,7 +222,7 @@ entries = ["RoomSoundWork"]
 source = "constructed"
 service_kind = "Withheld"
 before = { Contact = ["Land*2"] }
-boost = { marked_stride = false, first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
+boost = { marked_stride = "Unmarked", first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
 offers = [
   ["Boosting", "Usual", "Contact", 6, 2, "Enabled", "Joined"],
 ]
@@ -236,7 +236,7 @@ entries = ["RoomSoundWork"]
 source = "constructed"
 service_kind = "Withheld"
 before = { Ambient = ["ShaftExplosion*2"] }
-boost = { marked_stride = false, first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
+boost = { marked_stride = "Unmarked", first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
 offers = [
   ["Boosting", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
 ]
@@ -250,7 +250,7 @@ entries = ["RoomSoundWork"]
 source = "constructed"
 service_kind = "Withheld"
 before = { Contact = ["Land*2"] }
-boost = { marked_stride = true, first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
+boost = { marked_stride = "Marked", first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
 touchdown = "Land"
 offers = [
   ["Footstep", "Usual", "Contact", 6, 2, "Enabled", "Joined"],
@@ -267,7 +267,7 @@ entries = ["RoomSoundWork"]
 source = "constructed"
 service_kind = "Withheld"
 before = { Contact = ["Land*6"] }
-boost = { marked_stride = false, first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
+boost = { marked_stride = "Unmarked", first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
 offers = [
   ["Boosting", "Usual", "Contact", 6, 6, "Enabled", "AtLimit"],
 ]
@@ -280,9 +280,9 @@ id = "C-warning-with-highlight"
 entries = ["RoomSoundWork"]
 source = "constructed"
 service_kind = "Withheld"
-low_energy = true
-drew_end_of_spin = true
-changed_item = true
+low_energy = "Low"
+drew_end_of_spin = "EndOfSpin"
+changed_item = "Changed"
 offers = [
   ["LowEnergyWarning", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
   ["SpinEnded", "Usual", "Action", 15, 0, "Enabled", "Joined"],
@@ -295,8 +295,8 @@ id = "C-warning-without-highlight"
 entries = ["RoomSoundWork"]
 source = "constructed"
 service_kind = "Withheld"
-low_energy = true
-drew_end_of_spin = true
+low_energy = "Low"
+drew_end_of_spin = "EndOfSpin"
 offers = [
   ["LowEnergyWarning", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
   ["SpinEnded", "Usual", "Action", 15, 0, "Enabled", "Joined"],
@@ -310,9 +310,9 @@ source = "constructed"
 service_kind = "Withheld"
 before = { Contact = ["Land*5"] }
 cry_at_picture = "ActorTurn"
-low_energy = true
-drew_end_of_spin = true
-changed_item = true
+low_energy = "Low"
+drew_end_of_spin = "EndOfSpin"
+changed_item = "Changed"
 offers = [
   ["CeresBabyCry", "Usual", "Contact", 6, 5, "Enabled", "Joined"],
   ["LowEnergyWarning", "Usual", "Contact", 6, 6, "Enabled", "AtLimit"],
@@ -328,9 +328,9 @@ source = "constructed"
 service_kind = "Withheld"
 before = { Contact = ["Land*5"] }
 cry_at_picture = "ActorPicture"
-low_energy = true
-drew_end_of_spin = true
-changed_item = true
+low_energy = "Low"
+drew_end_of_spin = "EndOfSpin"
+changed_item = "Changed"
 offers = [
   ["LowEnergyWarning", "Usual", "Contact", 6, 5, "Enabled", "Joined"],
   ["SpinEnded", "Usual", "Action", 15, 0, "Enabled", "Joined"],
@@ -346,10 +346,10 @@ source = "constructed"
 service_kind = "Withheld"
 before = { Contact = ["Land*5"] }
 cry_at_picture = "ActorPicture"
-discard_picture = true
-low_energy = true
-drew_end_of_spin = true
-changed_item = true
+discard_picture = "Discarded"
+low_energy = "Low"
+drew_end_of_spin = "EndOfSpin"
+changed_item = "Changed"
 offers = [
   ["LowEnergyWarning", "Usual", "Contact", 6, 5, "Enabled", "Joined"],
   ["SpinEnded", "Usual", "Action", 15, 0, "Enabled", "Joined"],
@@ -476,7 +476,7 @@ id = "C-actor-while-player-held"
 entries = ["RoomSoundWork"]
 source = "constructed"
 service_kind = "Withheld"
-player_held = true
+player_held = "Held"
 actor_turn = [["Door", "Usual"]]
 offers = [
   ["Door", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
@@ -531,8 +531,8 @@ entries = ["RoomSoundWork"]
 source = "constructed"
 service_kind = "Withheld"
 touchdown = "Land"
-hurt_palette = true
-low_energy = true
+hurt_palette = "Active"
+low_energy = "Low"
 offers = [
   ["Land", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
   ["Hurt", "Usual", "Action", 6, 0, "Enabled", "Joined"],
@@ -546,7 +546,7 @@ entries = ["RoomSoundWork"]
 source = "constructed"
 service_kind = "Withheld"
 touchdown = "Land"
-low_energy = true
+low_energy = "Low"
 offers = [
   ["Land", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
   ["LowEnergyWarning", "Usual", "Contact", 6, 1, "Enabled", "Joined"],
@@ -558,7 +558,7 @@ id = "C-getaway-with-highlight"
 entries = ["RoomSoundWork"]
 source = "constructed"
 service_kind = "Withheld"
-changed_item = true
+changed_item = "Changed"
 late_room = [["RidleyGetaway", "Usual"]]
 offers = [
   ["ItemSwitchClick", "Usual", "Action", 6, 0, "Enabled", "Joined"],

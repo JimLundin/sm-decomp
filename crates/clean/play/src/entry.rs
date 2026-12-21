@@ -5,7 +5,7 @@ use rooms::shaft_entry::door::{RoomSetup, start_room_setup};
 use rooms::shaft_entry::state::RoomView;
 use rooms::shaft_entry::view::{affine_off, after_door_setup, split_ended};
 use tilemap::{PackedSlopes, Places, RoomContent, Screens};
-use types::{Area, Pair, ScreenKind, Set, set_of};
+use types::{Area, Pair, Set, set_of};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, types::serde::Deserialize)]
 #[serde(crate = "types::serde")]
@@ -56,7 +56,7 @@ impl RoomEntry {
     #[must_use]
     pub fn build(
         parts: RoomParts<'_>,
-        kinds: [ScreenKind; tilemap::SCREEN_COUNT],
+        preceding_screens: Option<&Screens>,
         mut view: RoomView,
     ) -> Self {
         let RoomParts {
@@ -75,18 +75,14 @@ impl RoomEntry {
         ]);
         if arrival.completion.is_none() {
             view = split_ended(view);
-            let_go[Belonging::LineEffects] = true;
+            let_go.insert(Belonging::LineEffects);
         }
         view = affine_off(view);
         let mut blocks = tilemap::State {
             cells: geometry.cells.clone(),
             places: Places::default(),
-            screens: Screens {
-                size: geometry.size,
-                kinds,
-            },
+            screens: Screens::at_room_start(geometry.size, &plan.screens, preceding_screens),
         };
-        blocks.start_screens(geometry.size, &plan.screens);
         blocks.lay_placements(&plan.placements);
         if let Some(rule) = door {
             view = after_door_setup(view, rule);

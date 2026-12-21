@@ -10,7 +10,7 @@ pub enum SceneObservation<Health, Sprites> {
     Flight,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum LoadAsk {
     Asked,
     NotAsked,

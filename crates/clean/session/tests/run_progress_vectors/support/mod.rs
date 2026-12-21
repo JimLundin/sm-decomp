@@ -286,7 +286,7 @@ named_by!(
 );
 
 fn set<K: Enum + Copy>(names: &[Named<K>]) -> Set<K> {
-    names.iter().map(|&Named(member)| (member, true)).collect()
+    names.iter().map(|&Named(member)| member).collect()
 }
 
 fn per_member<K: Enum + Copy, T, V: Default>(
@@ -547,17 +547,10 @@ impl When {
 }
 
 #[derive(Deserialize, Default, PartialEq, Eq)]
-#[serde(from = "bool")]
 pub enum AskFor {
     #[default]
     Skip,
     Read,
-}
-
-impl From<bool> for AskFor {
-    fn from(asked: bool) -> Self {
-        if asked { Self::Read } else { Self::Skip }
-    }
 }
 
 #[derive(Deserialize, Default)]
@@ -595,13 +588,31 @@ impl Asks {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum ItemLocation {
+    Emptied,
+    Stocked,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum DoorMemory {
+    Opened,
+    Unopened,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum MapKnowledge {
+    Known,
+    Unknown,
+}
+
 #[derive(Deserialize, Debug, Default, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Answers {
     pub room_state: Option<usize>,
     pub percentage: Option<u32>,
-    pub emptied: Option<Vec<bool>>,
-    pub opened: Option<Vec<bool>>,
-    pub map_known: Option<Vec<bool>>,
+    pub emptied: Option<Vec<ItemLocation>>,
+    pub opened: Option<Vec<DoorMemory>>,
+    pub map_known: Option<Vec<MapKnowledge>>,
     pub zebetites: Option<u16>,
 }

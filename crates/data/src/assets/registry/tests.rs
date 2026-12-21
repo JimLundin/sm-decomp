@@ -23,4 +23,5 @@ fn stable_names_resolve_to_unique_dense_keys() {
     check_registry(&DOORWAYS);
     check_registry(&TILESETS);
     check_registry(&SPECIES);
+    check_registry(&crate::assets::samus::looks::FIGURES);
 }

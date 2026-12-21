@@ -1,6 +1,4 @@
-use flow::modes::{
-    CutEnd, CutOwner, CutTaken, DepartureScene, DepartureState, NextCut, StationCuts,
-};
+use flow::modes::{CutOwner, CutTaken, DepartureScene, DepartureState, NextCut, StationCuts};
 use serde::Deserialize;
 use shared_random::{RandomNumber, RandomSequence};
 
@@ -10,14 +8,6 @@ pub(super) enum StageName {
     Setup,
     Running,
     HandedOff,
-}
-
-pub(super) const fn cut_end(finished: Option<bool>) -> CutEnd {
-    if finished.expect("a scene cut says whether it finished") {
-        CutEnd::Finished
-    } else {
-        CutEnd::Unfinished
-    }
 }
 
 pub(super) const fn owner_of<Health, Sprites>(taken: &CutTaken<Health, Sprites>) -> CutOwner {

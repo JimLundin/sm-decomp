@@ -320,22 +320,11 @@ pub enum CountdownPicture {
     Kept,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum PassageDraws {
     Countdown,
     OtherSprites,
     Nothing,
-}
-
-impl PassageDraws {
-    #[must_use]
-    pub const fn from_publications((countdown, sprites): (bool, bool)) -> Self {
-        match (countdown, sprites) {
-            (true, _) => Self::Countdown,
-            (false, true) => Self::OtherSprites,
-            (false, false) => Self::Nothing,
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

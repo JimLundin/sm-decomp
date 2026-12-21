@@ -10,8 +10,7 @@
 #   in hex, never flipped, so a reader refuses a flip; absent for a shot block that keeps its
 #   own); first_wait (frames, 1 to 32,767); its scripts, each a list of steps: { sound,
 #   queue_limit }, { show = [[dx, dy, becomes, look], ...], frames (1 to 32,767) },
-#   { regrow = true },
-#   { end = true }; regrow and end are always true, and a reader refuses false. A pattern cell's
+#   "Regrow", or "End". A pattern cell's
 #   becomes is "Air", "BombBlock", "ShotBlock" or "TouchBlock" (that reacting block, whatever
 #   the cell was), "StandInAcross" or "StandInDown"; these vectors' reactions write their own
 #   family's block (a crumble or speed block's TouchBlock, a bomb block's BombBlock, a shot,
@@ -92,7 +91,7 @@
 #   (what it grows back as, the reacting kind its cell had when it started: "BombBlock",
 #   "ShotBlock", "TouchBlock", "BombAir", "ShotAir" or "TouchAir"; given for every running
 #   reaction whose script has a Regrow step, before and after that step, and for no other) }, or
-#   a scroll reaction { place, scroll = [{ screen = [x, y], becomes }], cell, touched (true while
+#   a scroll reaction { place, scroll = [{ screen = [x, y], becomes }], cell, touched ("Yes" while
 #   a touch waits for the run) }. Places not listed are free.
 # - other_parts: places held by reactions of the domain's other parts (the doors' caps, ...) and
 #   by W3's items: they take places and do nothing else here.
@@ -103,20 +102,19 @@
 # - screens_after (optional): the run of screens after the room's last screen to the 50th, one
 #   letter a screen as in screens (world-camera's BelowTheRoom); given where a room's start sets
 #   the screens.
-# - frame (optional): she = { dashing, shinesparking, screw_attacking } (absent is false);
+# - frame (optional): moving lists any of "Dashing", "Shinesparking" and "ScrewAttacking";
 #   requests, in the order the frame makes them, each one of { inside = [x, y], point } (point
 #   "Top", "Centre" or "Bottom"), { touch = [x, y], way } (way "Down", "Left", "Look", "Right" or
 #   "Up"), { hit = [x, y], by } (by "Beam", "Bomb", "Grapple", "Missile", "PowerBomb" or
-#   "SuperMissile") or { other = true } (another part's start; the comment says whose);
-#   paused = true (the run is paused this frame, TheScriptsRun); placements (a room's start,
-#   RoomStart): in order, { scroll = [...], cell }, { stand_in = "Across" | "Down", reach, cell }
-#   or { other = true } (another part's). other is always true, and a reader refuses false.
+#   "SuperMissile") or "OtherPart" (another part's start; the comment says whose);
+#   run = "Paused" (TheScriptsRun; default "Runs"); placements (a room's start, RoomStart):
+#   in order, { scroll = [...], cell }, { stand_in = "Across" | "Down", reach, cell } or "OtherPart".
 #   room_screens (optional; a room's start, RoomStart): { across, down, table } with table the
 #   50 screens' letters, the room's own row by row then the run after them, or { across, down,
 #   preset } with preset the room's own across x down letters, row by row. Absent, the screens
 #   stay as they were.
-#   Each form is told by the key only it has (inside, touch, hit, other; scroll, stand_in, other;
-#   sound, show, regrow, end), so a reader refuses an unknown key.
+#   Each table form has its own key (inside, touch, hit; scroll, stand_in; sound, show, show_lines),
+#   so a reader refuses an unknown key.
 # - A reader refuses:
 #   - a duplicate vector id;
 #   - screens rows of unequal length;
@@ -137,14 +135,14 @@ first_wait = 1
 touched = [
   { sound = "Shatter", queue_limit = 5 },
   { show = [[0, 0, "Air", "341"]], frames = 3 },
-  { regrow = true },
-  { end = true },
+  "Regrow",
+  "End",
 ]
 broken = [
   { sound = "Crack", queue_limit = 2 },
   { show = [[0, 0, "Air", "342"]], frames = 4 },
-  { regrow = true },
-  { end = true },
+  "Regrow",
+  "End",
 ]
 
 [reaction.bomb-quiet]
@@ -154,13 +152,13 @@ first_wait = 1
 touched = [
   { sound = "Shatter", queue_limit = 5 },
   { show = [[0, 0, "Air", "349"]], frames = 3 },
-  { regrow = true },
-  { end = true },
+  "Regrow",
+  "End",
 ]
 broken = [
   { show = [[0, 0, "Air", "34A"]], frames = 2 },
-  { regrow = true },
-  { end = true },
+  "Regrow",
+  "End",
 ]
 
 [reaction.crumble]
@@ -171,12 +169,12 @@ broken = [
   { sound = "Crack", queue_limit = 2 },
   { show = [[0, 0, "Air", "311"]], frames = 5 },
   { show = [[0, 0, "Air", "312:x"]], frames = 2 },
-  { regrow = true },
-  { end = true },
+  "Regrow",
+  "End",
 ]
 revealed = [
   { show = [[0, 0, "TouchBlock", "310"]], frames = 1 },
-  { end = true },
+  "End",
 ]
 
 [reaction.crumble-wide]
@@ -187,11 +185,11 @@ broken = [
   { sound = "Crack", queue_limit = 2 },
   { show = [[0, 0, "Air", "321"], [1, 0, "Air", "321:x"]], frames = 4 },
   { show = [[0, 0, "TouchBlock", "320"], [1, 0, "StandInAcross", "320:x"]], frames = 6 },
-  { end = true },
+  "End",
 ]
 revealed = [
   { show = [[0, 0, "TouchBlock", "320"], [1, 0, "StandInAcross", "320:x"]], frames = 1 },
-  { end = true },
+  "End",
 ]
 
 [reaction.power-bomb]
@@ -201,11 +199,11 @@ first_wait = 2
 broken = [
   { sound = "Crack", queue_limit = 2 },
   { show = [[0, 0, "Air", "371"], [0, 1, "Air", "371:y"]], frames = 2 },
-  { end = true },
+  "End",
 ]
 revealed = [
   { show = [[0, 0, "ShotBlock", "370"], [0, 1, "StandInDown", "370:y"]], frames = 1 },
-  { end = true },
+  "End",
 ]
 
 [reaction.power-bomb-with-looks]
@@ -222,11 +220,11 @@ broken = [
     { offset = [0, 0], direction = "Down", cells = [["Air", "371"], ["Air", "371:y"]] },
     { offset = [1, 0], direction = "Across", cells = [["StandInAcross", "373"]] },
   ], frames = 2 },
-  { end = true },
+  "End",
 ]
 revealed = [
   { show = [[0, 0, "ShotBlock", "370"], [0, 1, "StandInDown", "370:y"]], frames = 1 },
-  { end = true },
+  "End",
 ]
 
 [[look_rejection]]
@@ -259,7 +257,7 @@ broken = [
   { sound = "Pop", queue_limit = 4 },
   { show = [[0, 0, "Air", "351"]], frames = 2 },
   { show = [[0, 0, "Air", "3FF"]], frames = 1 },
-  { end = true },
+  "End",
 ]
 
 [reaction.shot-back]
@@ -269,8 +267,8 @@ first_wait = 1
 broken = [
   { sound = "Pop", queue_limit = 4 },
   { show = [[0, 0, "Air", "35D"]], frames = 6 },
-  { regrow = true },
-  { end = true },
+  "Regrow",
+  "End",
 ]
 
 [reaction.speed]
@@ -281,12 +279,12 @@ broken = [
   { sound = "Shatter", queue_limit = 5 },
   { show = [[0, 0, "Air", "331"]], frames = 2 },
   { show = [[0, 0, "Air", "3FF"]], frames = 7 },
-  { regrow = true },
-  { end = true },
+  "Regrow",
+  "End",
 ]
 revealed = [
   { show = [[0, 0, "TouchBlock", "330"]], frames = 1 },
-  { end = true },
+  "End",
 ]
 
 [reaction.super]
@@ -296,12 +294,12 @@ first_wait = 1
 broken = [
   { sound = "Pop", queue_limit = 4 },
   { show = [[0, 0, "Air", "361"]], frames = 3 },
-  { regrow = true },
-  { end = true },
+  "Regrow",
+  "End",
 ]
 revealed = [
   { show = [[0, 0, "ShotBlock", "360"]], frames = 1 },
-  { end = true },
+  "End",
 ]
 
 # The vectors.
@@ -819,7 +817,7 @@ places = [
 ]
 screens = ["OCC", "OOO"]
 [vector.frame]
-placements = [{ other = true }, { scroll = [{ screen = [1, 0], becomes = "Open" }], cell = [4, 7] }]
+placements = ["OtherPart", { scroll = [{ screen = [1, 0], becomes = "Open" }], cell = [4, 7] }]
 [vector.after]
 cells = [
   { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
@@ -1313,7 +1311,7 @@ cells = [
 places = [
 ]
 [vector.frame]
-she = { dashing = true }
+moving = ["Dashing"]
 requests = [{ touch = [4, 7], way = "Right" }]
 [vector.after]
 cells = [
@@ -1338,7 +1336,7 @@ cells = [
 places = [
 ]
 [vector.frame]
-she = { shinesparking = true }
+moving = ["Shinesparking"]
 requests = [{ touch = [4, 7], way = "Up" }]
 [vector.after]
 cells = [
@@ -1386,7 +1384,7 @@ cells = [
 places = [
 ]
 [vector.frame]
-she = { dashing = true }
+moving = ["Dashing"]
 requests = [{ touch = [4, 7], way = "Look" }]
 [vector.after]
 cells = [
@@ -1411,7 +1409,7 @@ cells = [
 places = [
 ]
 [vector.frame]
-she = { screw_attacking = true }
+moving = ["ScrewAttacking"]
 requests = [{ touch = [4, 7], way = "Right" }]
 [vector.after]
 cells = [
@@ -1435,7 +1433,7 @@ cells = [
 places = [
 ]
 [vector.frame]
-she = { screw_attacking = true }
+moving = ["ScrewAttacking"]
 requests = [{ touch = [4, 7], way = "Right" }]
 [vector.after]
 cells = [
@@ -1460,7 +1458,7 @@ cells = [
 places = [
 ]
 [vector.frame]
-she = { dashing = true }
+moving = ["Dashing"]
 requests = [{ touch = [4, 7], way = "Left" }]
 [vector.after]
 cells = [
@@ -1485,7 +1483,7 @@ cells = [
 places = [
 ]
 [vector.frame]
-she = { shinesparking = true }
+moving = ["Shinesparking"]
 requests = [{ touch = [4, 7], way = "Up" }]
 [vector.after]
 cells = [
@@ -1723,7 +1721,7 @@ cells = [
 places = [
 ]
 [vector.frame]
-she = { dashing = true, screw_attacking = true }
+moving = ["Dashing", "ScrewAttacking"]
 requests = [
   { touch = [4, 7], way = "Look" },
   { touch = [5, 7], way = "Look" },
@@ -2454,7 +2452,7 @@ requests = [
   { touch = [4, 8], way = "Right" },
   { touch = [4, 7], way = "Down" },
 ]
-paused = true
+run = "Paused"
 [vector.after]
 cells = [
   { at = [4, 7], kind = "Solid", look = "310", reaction = "crumble" },
@@ -2765,13 +2763,13 @@ requests = [
   { touch = [4, 7], way = "Right" },
   { touch = [4, 7], way = "Right" },
 ]
-paused = true
+run = "Paused"
 [vector.after]
 cells = [
   { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
-  { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7], touched = true },
+  { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7], touched = "Yes" },
 ]
 held_until_run = [38, 37]
 screens = ["OCC", "OOO"]
@@ -2789,7 +2787,7 @@ cells = [
   { at = [4, 7], kind = "TouchAir", look = "3FF", mark = "Scroll" },
 ]
 places = [
-  { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7], touched = true },
+  { place = 39, scroll = [{ screen = [1, 0], becomes = "Open" }, { screen = [2, 0], becomes = "Short" }], cell = [4, 7], touched = "Yes" },
 ]
 held_until_run = [38, 37]
 screens = ["OCC", "OOO"]
@@ -2842,7 +2840,7 @@ places = [
 [vector.frame]
 requests = [
   { hit = [4, 7], by = "Beam" },
-  { other = true },
+  "OtherPart",
   { touch = [4, 8], way = "Down" },
 ]
 [vector.after]
@@ -3058,7 +3056,7 @@ cells = [
 places = [
 ]
 [vector.frame]
-she = { screw_attacking = true }
+moving = ["ScrewAttacking"]
 requests = [{ touch = [4, 7], way = "Right" }]
 [vector.after]
 cells = [
@@ -3733,17 +3731,17 @@ after = { frames = [
 # Their format
 # - Each: id; source ("constructed"); entries; room; asks; after. A comment gives its case.
 # - room = { width, height, doors, slopes, cells }:
-#   - doors (default []): for each place among the room's doors, from 0, whether its door
-#     leads to another room.
+#   - doors (default []): for each place among the room's doors, from 0, "Nowhere" or
+#     { ToAnotherRoom = doorway }.
 #   - slopes (default {}): the room's slope shapes, invented, by name: { square = [upper left,
-#     upper right, lower left, lower right] } (each true where solid), or { depths = [16 depths,
+#     upper right, lower left, lower right] }, each "Open" or "Solid", or { depths = [16 depths,
 #     0 to 31, from the left], factor (1/256ths) }.
 #   - cells: the cells that aren't Air, each { at = [x, y], kind } with kind one of §9.1's, and
 #     its mark (spec §1, Marks): reaction or mark as in the main vectors, with number (the room's
 #     number, 0 to 255, default 0) (reacting kinds); door = a place in the room's doors, 0 to 127,
-#     and flag (default false) (Door); shape = a slopes name, flip = "", "x", "y" or "xy", and
-#     spare (default false) (Slope); reach, -128 to 127 (StandInAcross, StandInDown); number, 0
-#     to 255, default 0 (the other kinds). A cell not listed is Air with number 0.
+#     and flag ("Clear" or "Set", default "Clear") (Door); shape = a slopes name, flip = "",
+#     "x", "y" or "xy", and spare ("Clear" or "Set", default "Clear") (Slope); reach, -128 to 127
+#     (StandInAcross, StandInDown); number, 0 to 255, default 0 (other kinds). Unlisted cells are Air with number 0.
 # - width: 1 to 255; width x height at most 12,800.
 # - asks: her motion's questions, in order, each a span { at = [x, y] (its first cell, 0 to
 #   4,095), way ("Right", "Left" or "Down"), cells (its length, default 1) }.
@@ -3804,9 +3802,9 @@ after = { meets = [["Answered"], ["Answered"], ["Answered"]] }
 id = "C-door-leads"
 source = "constructed"
 entries = ["DoorCells", "WhatHerMotionMeets"]
-room = { width = 1, height = 2, doors = [false, true], cells = [
+room = { width = 1, height = 2, doors = ["Nowhere", { ToAnotherRoom = 1 }], cells = [
   { at = [0, 0], kind = "Door", door = 1 },
-  { at = [0, 1], kind = "Door", door = 1, flag = true },
+  { at = [0, 1], kind = "Door", door = 1, flag = "Set" },
 ] }
 asks = [{ at = [0, 0], way = "Right" }, { at = [0, 1], way = "Right" }]
 after = { meets = [["Air"], ["Air"]] }
@@ -3816,7 +3814,7 @@ after = { meets = [["Air"], ["Air"]] }
 id = "C-door-nowhere"
 source = "constructed"
 entries = ["DoorCells"]
-room = { width = 1, height = 1, doors = [false, true], cells = [{ at = [0, 0], kind = "Door", door = 0 }] }
+room = { width = 1, height = 1, doors = ["Nowhere", { ToAnotherRoom = 1 }], cells = [{ at = [0, 0], kind = "Door", door = 0 }] }
 asks = [{ at = [0, 0], way = "Right" }]
 after = { meets = [["Solid"]] }
 
@@ -3825,7 +3823,7 @@ after = { meets = [["Solid"]] }
 id = "C-door-past-the-list"
 source = "constructed"
 entries = ["DoorCells"]
-room = { width = 1, height = 1, doors = [true, true], cells = [{ at = [0, 0], kind = "Door", door = 2 }] }
+room = { width = 1, height = 1, doors = [{ ToAnotherRoom = 0 }, { ToAnotherRoom = 1 }], cells = [{ at = [0, 0], kind = "Door", door = 2 }] }
 asks = [{ at = [0, 0], way = "Right" }]
 after = { meets = [["Solid"]] }
 
@@ -3835,7 +3833,7 @@ after = { meets = [["Solid"]] }
 id = "C-door-past-the-list-span"
 source = "constructed"
 entries = ["DoorCells", "PastTheEdges"]
-room = { width = 3, height = 1, doors = [true], cells = [
+room = { width = 3, height = 1, doors = [{ ToAnotherRoom = 0 }], cells = [
   { at = [1, 0], kind = "Door", door = 1 },
   { at = [2, 0], kind = "Door", door = 0 },
 ] }
@@ -3849,12 +3847,12 @@ after = { meets = [["Air", "Solid", "Air", "Outside"]] }
 id = "C-slope-stepped"
 source = "constructed"
 entries = ["SlopeCells", "WhatHerMotionMeets"]
-room = { width = 1, height = 1, slopes = { step = { square = [false, false, false, true] } }, cells = [
-  { at = [0, 0], kind = "Slope", shape = "step", flip = "", spare = true },
+room = { width = 1, height = 1, slopes = { step = { square = ["Open", "Open", "Open", "Solid"] } }, cells = [
+  { at = [0, 0], kind = "Slope", shape = "step", flip = "", spare = "Set" },
 ] }
 asks = [{ at = [0, 0], way = "Right" }]
 after = { meets = [
-  [{ stepped = [false, false, false, true] }],
+  [{ stepped = ["Open", "Open", "Open", "Solid"] }],
 ] }
 
 # the same shape flipped across, down and both: the solid quarter moves to the mirrored place
@@ -3862,16 +3860,16 @@ after = { meets = [
 id = "C-slope-stepped-flipped"
 source = "constructed"
 entries = ["SlopeCells"]
-room = { width = 3, height = 1, slopes = { step = { square = [false, false, false, true] } }, cells = [
+room = { width = 3, height = 1, slopes = { step = { square = ["Open", "Open", "Open", "Solid"] } }, cells = [
   { at = [0, 0], kind = "Slope", shape = "step", flip = "x" },
   { at = [1, 0], kind = "Slope", shape = "step", flip = "y" },
   { at = [2, 0], kind = "Slope", shape = "step", flip = "xy" },
 ] }
 asks = [{ at = [0, 0], way = "Right" }, { at = [1, 0], way = "Right" }, { at = [2, 0], way = "Right" }]
 after = { meets = [
-  [{ stepped = [false, false, true, false] }],
-  [{ stepped = [false, true, false, false] }],
-  [{ stepped = [true, false, false, false] }],
+  [{ stepped = ["Open", "Open", "Solid", "Open"] }],
+  [{ stepped = ["Open", "Solid", "Open", "Open"] }],
+  [{ stepped = ["Solid", "Open", "Open", "Open"] }],
 ] }
 
 # a surface unflipped is a floor with its depths and factor
@@ -4124,9 +4122,9 @@ after = { meets = [["Solid", "Answered", "Air"]] }
 # as above, with one more form: draws_by_place replaces draws.
 # - holding (default []): the places that hold another part's reaction this frame.
 # - draws_by_place: the run's draws in any order, each { place, lines } (a step of this domain's
-#   reaction at that place) or { place, other = true, transfers, lines } (another part's draw at
-#   that place); the run draws them from the highest place down.
-# - after's frame is { drawn } as above, or { refused = true } for a frame the model refuses, of
+#   reaction at that place) or { place, source = "OtherPart", transfers, lines } (another part's
+#   draw at that place); the run draws them from the highest place down.
+# - after's frame is { drawn } as above, or "Refused" for a frame the model refuses, of
 #   which nothing changes.
 
 # another part's draw at place 38, listed first, is drawn after place 39's step and before 37's
@@ -4137,7 +4135,7 @@ entries = ["DrawsByPlace", "DrawBuffer"]
 rules = { buffer_blocks = 4 }
 frames = [
   { view = [0, 0], holding = [38], draws_by_place = [
-    { place = 38, other = true, lines = [{ at = [2, 2], way = "Across", looks = ["D01", "D02"] }] },
+    { place = 38, source = "OtherPart", lines = [{ at = [2, 2], way = "Across", looks = ["D01", "D02"] }] },
     { place = 37, lines = [{ at = [2, 3], way = "Across", looks = ["C01", "C02"] }] },
     { place = 39, lines = [{ at = [2, 1], way = "Across", looks = ["B01", "B02"] }] },
   ] },
@@ -4156,10 +4154,10 @@ source = "constructed"
 entries = ["DrawsByPlace"]
 frames = [
   { view = [0, 0], holding = [38], draws_by_place = [
-    { place = 37, other = true, lines = [{ at = [2, 2], way = "Across", looks = ["D01"] }] },
+    { place = 37, source = "OtherPart", lines = [{ at = [2, 2], way = "Across", looks = ["D01"] }] },
   ] },
 ]
-after = { frames = [{ refused = true }] }
+after = { frames = ["Refused"] }
 
 # another part's draw names place 39, where this domain's step draws: the frame is refused
 [[vector]]
@@ -4169,10 +4167,10 @@ entries = ["DrawsByPlace"]
 frames = [
   { view = [0, 0], holding = [38], draws_by_place = [
     { place = 39, lines = [{ at = [2, 1], way = "Across", looks = ["B01"] }] },
-    { place = 39, other = true, lines = [{ at = [2, 2], way = "Across", looks = ["D01"] }] },
+    { place = 39, source = "OtherPart", lines = [{ at = [2, 2], way = "Across", looks = ["D01"] }] },
   ] },
 ]
-after = { frames = [{ refused = true }] }
+after = { frames = ["Refused"] }
 
 # two draws name place 38: the frame is refused
 [[vector]]
@@ -4181,11 +4179,11 @@ source = "constructed"
 entries = ["DrawsByPlace"]
 frames = [
   { view = [0, 0], holding = [38], draws_by_place = [
-    { place = 38, other = true, transfers = 1 },
-    { place = 38, other = true, lines = [{ at = [2, 2], way = "Across", looks = ["D01"] }] },
+    { place = 38, source = "OtherPart", transfers = 1 },
+    { place = 38, source = "OtherPart", lines = [{ at = [2, 2], way = "Across", looks = ["D01"] }] },
   ] },
 ]
-after = { frames = [{ refused = true }] }
+after = { frames = ["Refused"] }
 
 # ----------------------------------------------------------------------------------------------
 # A room's start sets its screens: spec RoomStart (round #1021). In the main vectors' format.
@@ -4226,6 +4224,63 @@ places = []
 screens = ["CCC", "OOO"]
 screens_after = "OOSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSCSC"
 
+# The smaller preset replaces its own two positions. Its first two following
+# positions belonged to the preceding room. The far end keeps its two kinds.
+[[vector]]
+id = "C-room-smaller-preset"
+source = "constructed"
+entries = ["RoomStart"]
+[vector.before]
+cells = []
+places = []
+screens = ["OS", "OS"]
+screens_after = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO"
+[vector.frame]
+room_screens = { across = 1, down = 2, preset = "OO" }
+[vector.after]
+cells = []
+places = []
+screens = ["O", "O"]
+screens_after = "OSCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCSO"
+
+# The cell opens the first position below the room when its reaction runs.
+[[vector]]
+id = "C-scroll-opens-below"
+source = "constructed"
+entries = ["ScrollCells"]
+[vector.before]
+cells = [{ at = [8, 22], kind = "TouchAir", look = "310", mark = "Scroll" }]
+places = [{ place = 39, scroll = [{ screen = [0, 2], becomes = "Open" }], cell = [8, 22] }]
+screens = ["O", "O"]
+screens_after = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+[vector.frame]
+requests = [{ inside = [8, 22], point = "Centre" }]
+[vector.after]
+cells = [{ at = [8, 22], kind = "TouchAir", look = "310", mark = "Scroll" }]
+places = [{ place = 39, scroll = [{ screen = [0, 2], becomes = "Open" }], cell = [8, 22] }]
+screens = ["O", "O"]
+screens_after = "OCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+
+# On a paused turn the touched reaction and the Closed kind are both carried.
+[[vector]]
+id = "C-scroll-holds-below"
+source = "constructed"
+entries = ["ScrollCells", "TheScriptsRun"]
+[vector.before]
+cells = [{ at = [8, 22], kind = "TouchAir", look = "310", mark = "Scroll" }]
+places = [{ place = 39, scroll = [{ screen = [0, 2], becomes = "Open" }], cell = [8, 22] }]
+screens = ["O", "O"]
+screens_after = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+[vector.frame]
+requests = [{ inside = [8, 22], point = "Centre" }]
+run = "Paused"
+[vector.after]
+cells = [{ at = [8, 22], kind = "TouchAir", look = "310", mark = "Scroll" }]
+places = [{ place = 39, scroll = [{ screen = [0, 2], becomes = "Open" }], cell = [8, 22], touched = "Yes" }]
+held_until_run = [38]
+screens = ["O", "O"]
+screens_after = "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+
 # Authored rooms use the same vector catalogue. The kind selects the authored runner.
 # Keys are zero-based room or catalog entries. Unlisted keys are absent. NoPassage is an exit
 # of an existing placement. Each stage uses the selected version's loaded room content.
@@ -4263,7 +4318,7 @@ approaches = [
   { name = "Both", position = [282, 153], body = "Upright", action = "Running", radius = [5, 21] },
   { name = "NoPassage", position = [298, 120], body = "SpringBall", action = "Rolling", radius = [5, 7] },
 ]
-move = { speed_x = "+0002.0000", facing = "Right", pad = ["right"], jump_pressed = false }
+move = { speed_x = "+0002.0000", facing = "Right", pad = ["right"], jump_pressed = "Absent" }
 
 [[vector.stage]]
 transition = [
@@ -4278,7 +4333,7 @@ transition = [
   { approach = "Middle", reached = [[18, 7]], doorway = 73, room = "UpperHall", position = [112, 208], travel = "Up" },
   { approach = "Bottom", reached = [[18, 8]], doorway = 73, room = "UpperHall", position = [112, 208], travel = "Up" },
   { approach = "Both", reached = [[18, 8], [18, 9]], doorway = 41, room = "LiftLobby", position = [48, 128], travel = "Left" },
-  { approach = "NoPassage", reached = [[19, 7]], passage = false },
+  { approach = "NoPassage", reached = [[19, 7]], passage = "NoPassage" },
 ]
 
 [[vector.stage]]
@@ -4286,18 +4341,18 @@ seal = [18, 7]
 contacts = [["Air", 73], ["Solid"], ["Air", 73], ["Solid"], ["Air"]]
 transition = [
   { approach = "Top", reached = [[18, 6]], doorway = 73, room = "UpperHall", position = [112, 208], travel = "Up" },
-  { approach = "Middle", reached = [[18, 7]], passage = false },
+  { approach = "Middle", reached = [[18, 7]], passage = "NoPassage" },
   { approach = "Bottom", reached = [[18, 8]], doorway = 73, room = "UpperHall", position = [112, 208], travel = "Up" },
 ]
-save = true
+save = "Saved"
 
 [[vector.stage]]
 fresh = { contacts = [["Air", 73], ["Air", 73], ["Air", 73], ["Solid"], ["Air"]] }
-restore = true
+restore = "Requested"
 contacts = [["Air", 73], ["Solid"], ["Air", 73], ["Solid"], ["Air"]]
 transition = [
   { approach = "Top", reached = [[18, 6]], doorway = 73, room = "UpperHall", position = [112, 208], travel = "Up" },
-  { approach = "Middle", reached = [[18, 7]], passage = false },
+  { approach = "Middle", reached = [[18, 7]], passage = "NoPassage" },
   { approach = "Bottom", reached = [[18, 8]], doorway = 73, room = "UpperHall", position = [112, 208], travel = "Up" },
 ]
 
@@ -4317,7 +4372,7 @@ size = [22, 69]
 version = "HallOpen"
 terrain = [
   { key = 32, depths = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 193 },
-  { key = 5, square = [true, false, true, true] },
+  { key = 5, square = ["Solid", "Open", "Solid", "Solid"] },
 ]
 cells = [
   { at = [0, 0], shape = 32, flip = "" },
@@ -4338,10 +4393,10 @@ geometry = [
   { floor = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 193 },
   { ceiling = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 193 },
   { ceiling = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 193 },
-  { stepped = [true, false, true, true] },
-  { stepped = [false, true, true, true] },
-  { stepped = [true, true, true, false] },
-  { stepped = [true, true, false, true] },
+  { stepped = ["Solid", "Open", "Solid", "Solid"] },
+  { stepped = ["Open", "Solid", "Solid", "Solid"] },
+  { stepped = ["Solid", "Solid", "Solid", "Open"] },
+  { stepped = ["Solid", "Solid", "Open", "Solid"] },
 ]
 
 [[vector.probe]]
@@ -4351,7 +4406,7 @@ before = { position = ["0145.4000", "017F.3FFF"] }
 pose = { body = "Upright", action = "Turning", facing = "Right", radius = [5, 21], turn = "Ground" }
 pad = ["run", "right", "aim_down"]
 pressed = ["aim_down"]
-jump_pressed = false
+jump_pressed = "Absent"
 after = { x = "0145.D0C0", y = "0180.FFFF", speed_x = "+0000.C000" }
 
 [[vector.probe]]
@@ -4360,7 +4415,7 @@ at = [3, 67]
 before = { position = ["0040.7FFF", "044B.37FF"], speed_x = "-0001.6000", speed_y = "+0000.0000" }
 pose = { body = "Upright", action = "Spinning", facing = "Left", radius = [5, 12] }
 pad = ["left", "jump"]
-jump_pressed = false
+jump_pressed = "Absent"
 after = { x = "003F.1FFF", y = "044C.37FF", speed_y = "+0000.1C00" }
 
 # Movement starts at the cut before the downward move in samus-movement's C-step-down.
@@ -4370,21 +4425,21 @@ before = { position = ["0108.0000", "0100.8000"], speed_y = "+0005.0000" }
 pose = { body = "Upright", action = "Falling", facing = "Right", radius = [5, 21] }
 next_pose = { body = "Upright", action = "Landing", facing = "Right", radius = [5, 21], landed_from = "Jump" }
 pad = []
-jump_pressed = false
+jump_pressed = "Absent"
 after = { position = ["0108.0000", "0103.FFFF"], speed_x = "+0000.0000", speed_y = "+0000.0000" }
 
 [[vector.stage]]
-replace = { at = [16, 17], stepped = [false, false, true, true] }
-meets = { stepped = [false, false, true, true] }
-movement = true
-save = true
+replace = { at = [16, 17], stepped = ["Open", "Open", "Solid", "Solid"] }
+meets = { stepped = ["Open", "Open", "Solid", "Solid"] }
+movement = "Compare"
+save = "Saved"
 
 [[vector.stage]]
 fresh = { meets = { floor = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 193 } }
-restore = true
+restore = "Requested"
 at = [16, 17]
-meets = { stepped = [false, false, true, true] }
-movement = true
+meets = { stepped = ["Open", "Open", "Solid", "Solid"] }
+movement = "Compare"
 
 [[vector]]
 id = "C-terrain-missing"
@@ -4393,6 +4448,6 @@ kind = "AuthoredTerrain"
 entries = ["SlopeCells"]
 size = [1, 1]
 version = "HallOpen"
-terrain = [{ key = 32, square = [true, false, true, true] }]
+terrain = [{ key = 32, square = ["Solid", "Open", "Solid", "Solid"] }]
 cells = [{ at = [0, 0], shape = 33, flip = "" }]
-refused = true
+load = "Refused"

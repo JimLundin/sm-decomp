@@ -5,13 +5,11 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct RoomVideoWitnesses {
-    pub(crate) ridley_dma: Vec<RowWindow>,
-    pub(crate) ridley_reset: RowWindow,
-    pub(crate) departure_layout: RowWindow,
     pub(crate) shaft_transform: RowWindow,
     pub(crate) overlay_placement: RowWindow,
-    pub(crate) shaft_sheet: RowWindow,
-    pub(crate) bg2_shadow: RowWindow,
+    pub(crate) shaft_backdrop: RowWindow,
+    pub(crate) calm_sprites: RowWindow,
+    pub(crate) ridley_sprites: RowWindow,
     pub(crate) platform: Vec<RowWindow>,
     pub(crate) overlay_pieces: u8,
     pictures: Vec<Point>,
@@ -53,20 +51,17 @@ impl RoomVideoWitnesses {
         let count = usize::from(self.overlay_pieces);
         let mut positions = std::collections::BTreeSet::new();
         (1..=OAM_SPRITES).contains(&count)
-            && !self.ridley_dma.is_empty()
             && !self.platform.is_empty()
             && !self.pictures.is_empty()
             && self
-                .ridley_dma
+                .platform
                 .iter()
-                .chain(&self.platform)
                 .chain([
-                    &self.ridley_reset,
-                    &self.departure_layout,
                     &self.shaft_transform,
                     &self.overlay_placement,
-                    &self.shaft_sheet,
-                    &self.bg2_shadow,
+                    &self.shaft_backdrop,
+                    &self.calm_sprites,
+                    &self.ridley_sprites,
                 ])
                 .all(RowWindow::valid)
             && self.pictures.iter().all(|point| {

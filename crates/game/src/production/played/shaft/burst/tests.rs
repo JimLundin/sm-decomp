@@ -1,5 +1,6 @@
 use super::*;
 use crate::production::played::station::ActorFault;
+use data::spritemap::SpriteSize;
 
 #[test]
 fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
@@ -50,6 +51,13 @@ fn the_pool_codec_retains_waiting_and_showing_slots_and_rejects_stale_frames() {
         canonical::from_bytes(&canonical::try_to_bytes(&saved).unwrap()).unwrap();
     assert_eq!(restored, saved);
     assert_eq!(restored.validate(Some(&art)), Ok(()));
+    let wrong_art = Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT);
+    assert_eq!(restored.validate(None), Err(wrong_art));
+    let foreign = ShaftEffects {
+        art: Some(ContentFingerprint(art.fingerprint.0 ^ 1)),
+        ..restored
+    };
+    assert_eq!(foreign.validate(Some(&art)), Err(wrong_art));
 
     let too_long = Frames::new(2).unwrap();
     for cursor in [

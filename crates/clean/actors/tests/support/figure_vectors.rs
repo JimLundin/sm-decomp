@@ -32,7 +32,6 @@ use types::{ContactBoxOffsets, Flip, Hitbox, Pair, Side};
 
 use super::picture::empty_art;
 use super::source::Source;
-use crate::flag::RecordedFlag;
 use crate::vent_fixture::{vent_content, vent_figures};
 
 #[test]
@@ -322,11 +321,17 @@ struct DoorVector {
     reference_box: BoxRow,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum ShotOverlap {
+    Separate,
+    Overlaps,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ShotRow {
     centre: [u16; 2],
-    overlaps: RecordedFlag,
+    overlaps: ShotOverlap,
 }
 
 #[derive(Deserialize)]
@@ -394,10 +399,13 @@ impl DoorVector {
                 centre: crate::point(shot.centre),
                 radius: crate::point(self.shot_radius),
             };
-            assert_eq!(overlaps_door(figure, shot_target), shot.overlaps.is_set());
+            assert_eq!(
+                overlaps_door(figure, shot_target),
+                shot.overlaps == ShotOverlap::Overlaps
+            );
             assert_eq!(
                 wrapped_radii_overlap(figure, *movement_box),
-                shot.overlaps.is_set()
+                shot.overlaps == ShotOverlap::Overlaps
             );
         }
     }

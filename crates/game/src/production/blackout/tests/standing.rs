@@ -1,4 +1,4 @@
-use super::{Fault, standing_art, standing_frame, standing_uploads};
+use super::{Fault, standing_art, standing_frame};
 use crate::production::blackout::body::prepare;
 use crate::state::video::{NmiBatch, StandingStrips};
 use data::assets::samus::body::StandingStripId;
@@ -21,20 +21,16 @@ fn a_missing_upload_refuses_the_whole_picture_before_queuing_it() {
 }
 
 #[test]
-fn standing_strips_require_the_complete_source_span_before_publication() {
+fn a_missing_pending_strip_refuses_publication_before_writing_either_half() {
     let mut video = crate::state::video::Video::default();
-    let mut standing = standing_uploads();
-    prepare(&mut video.batch, standing_frame(), &standing.art).unwrap();
+    let mut art = standing_art();
+    prepare(&mut video.batch, standing_frame(), &art).unwrap();
     let last = video.batch.standing_strips.lower_second.unwrap();
     let before = video.clone();
-    let mut truncated = standing.clone();
-    truncated.observed_source.get_mut(&last).unwrap().words = 15;
-    standing.observed_source.remove(&last);
-    for incomplete in [truncated, standing] {
-        assert_eq!(
-            video.publish_standing_strips(Some(&incomplete)),
-            Err(Fault::StandingPicture)
-        );
-        assert_eq!(video, before);
-    }
+    art.uploads.remove(&last);
+    assert_eq!(
+        video.publish_standing_strips(Some(&art)),
+        Err(Fault::StandingPicture)
+    );
+    assert_eq!(video, before);
 }

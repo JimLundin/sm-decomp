@@ -1,4 +1,5 @@
 pub mod body;
+pub mod looks;
 pub mod map;
 pub mod palettes;
 
@@ -7,8 +8,55 @@ use crate::pose::PoseId;
 use crate::spritemap::{SpriteAttributes, Spritemap};
 use core::num::NonZeroU16;
 use player::appearance::Figure;
+use player::pose::Pose;
+use types::{Radius, weapons::FiringDirection};
 
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct PoseContent {
+    pub pose: Pose,
+    pub radius: Radius,
+    pub cannon_heading: Option<FiringDirection>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PoseContentFault {
+    Conflicting(Pose),
+    Missing(Pose),
+}
+
+impl PoseContent {
+    pub fn validate(entries: &[Self]) -> Result<(), PoseContentFault> {
+        let conflict = entries.iter().enumerate().find(|(index, entry)| {
+            entries
+                .iter()
+                .take(*index)
+                .any(|prior| prior.pose == entry.pose && prior != *entry)
+        });
+        if let Some((_, entry)) = conflict {
+            return Err(PoseContentFault::Conflicting(entry.pose));
+        }
+        if let Some(entry) = map::MAP
+            .iter()
+            .find(|entry| Self::select(entries, entry.key).is_none())
+        {
+            return Err(PoseContentFault::Missing(entry.key));
+        }
+        Ok(())
+    }
+
+    #[must_use]
+    pub fn select(entries: &[Self], pose: Pose) -> Option<&Self> {
+        entries.iter().find(|entry| entry.pose == pose).or_else(|| {
+            entries
+                .iter()
+                .find(|entry| entry.pose == map::shown_as(pose))
+        })
+    }
+}
+
+#[derive(
+    serde::Serialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Deserialize,
+)]
 pub struct SpriteId(pub u16);
 
 pub use player::appearance::{FrameTiles, TilesId};
@@ -50,7 +98,7 @@ impl TryFrom<TileSheet> for TileStrip {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Frame {
     pub top: Option<SpriteId>,
     pub bottom: Option<SpriteId>,
@@ -59,35 +107,49 @@ pub struct Frame {
     pub tiles: Option<FrameTiles>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum ChestLayer {
     Hidden,
     Shown,
 }
 
-#[derive(serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    serde::Serialize,
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Deserialize,
+)]
 pub struct FrameNumber(pub u16);
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PoseArt {
     pub figure: Figure,
     pub frames: Vec<Frame>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub struct Chest {
     pub left: u16,
     pub up: u16,
     pub attributes: SpriteAttributes,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct WallJumpDustArt {
     pub looks: [SpriteAttributes; 4],
     pub visits: [NonZeroU16; 4],
 }
 
-#[derive(serde::Serialize, Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, Clone, Debug, Default, PartialEq, Eq, Hash, serde::Deserialize)]
 pub struct SpriteSheet {
     pub sprites: Vec<Spritemap>,
     pub uploads: Vec<TileUpload>,
@@ -105,13 +167,13 @@ impl SpriteSheet {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Unkeyed {
     pub id: PoseId,
     pub frames: Vec<Frame>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SamusAssets {
     pub sheet: SpriteSheet,
     pub clips: Vec<PoseArt>,

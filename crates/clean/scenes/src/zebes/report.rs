@@ -40,7 +40,7 @@ pub struct ZebesPublication {
     pub sprites: Vec<SpriteDraw>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum StartingPalette {
     ColoursOnScreen,
 }

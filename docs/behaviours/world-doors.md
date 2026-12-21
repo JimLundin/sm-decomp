@@ -52,11 +52,14 @@ waits, and the set and track now current (`Arriving`, `Landing`).
 
 **What it reads from the room's loading (R2).** The room's music, `rooms::doors::RoomMusic`,
 which the round adds to this module: the set and track the next room's version names, handed
-over with the room built (world-room-loader's `RoomLoadAsksMusic`).
+over with the room built (world-room-loader's `RoomLoadAsksMusic`). The
+`rooms::doors::RoomLoadCompletion` also gives the population's pending draws
+(world-room-loader's `RoomLoadPlacesActors`).
 
-**What it reads from the platform (T1).** Whether the passage turn is ready to
-advance and whether the frame publishes the prepared picture and counts. The recorded
-timing supplies both until T1 owns them. The passage owns the counted turns, the waits,
+**What it reads from the platform (T1).** Its turn readiness,
+`rooms::doors::PassageWork`, its `rooms::doors::ContentsProgress`, and the
+frame's `rooms::doors::PassagePublication`. The recorded timing supplies them
+until T1 owns them. The passage owns the counted turns, the waits,
 the slide's wait and the forced finished frames (`PassageTime`, `FinishedFrames`).
 
 **What the other domains must carry unchanged across the passage.** Samus's State in
@@ -119,7 +122,12 @@ it and its `after` reads it.
 
 The passage also keeps the furthest contents opportunity reached. It starts before the
 room set and keeps that progress in the live passage checkpoint. Named-field passage data
-with the progress omitted also starts before the room set.
+with the progress omitted also starts before the room set. The passage carries the
+population's pending draw count with this progress until it first reports `Population`.
+Named-field passage data with the count omitted restores with zero pending draws
+and leaves the supplied shared sequence as it stands. That sequence already
+includes any placement draws committed by the earlier loader
+[RL-population-legacy-ready](../../scenarios/vectors/world-room-loader.toml).
 
 ### 1.3 What it reads (Inputs)
 
@@ -139,15 +147,16 @@ with the progress omitted also starts before the room set.
 | the music's reply | `sound::MusicReply`, as this frame of work finds it (U1): whether a request still waits; the current set (`sound::MusicSet`, or none); the current track (`sound::MusicHeard`). The music is ready when no request waits | `Arriving`, `Landing` |
 | the room's music | `rooms::doors::RoomMusic`, the next room's, from its load on: its set (`sound::MusicSet`, or none) and its track (`sound::MusicHeard`, or none) (R2's `RoomLoadAsksMusic`) | `Arriving`, `Landing` |
 | the population's placement requests | `sound::MusicRequest` in population order, given by the completed room load | `ArrivingMusic` |
-| the passage turn ready | `bool`: this frame reaches the passage turn's completed changes, once per turn (borrowed timing until T1) | `PassageTime` |
+| the passage turn ready | `rooms::doors::PassageWork`: `Pending` or `Ready` for a turn's completed changes, once per turn (borrowed timing until T1) | `PassageTime`, `Arriving` |
 | contents progress | `rooms::doors::ContentsProgress`: before the room set, the room set reached, or population placement reached (borrowed timing until T1) | `Arriving` |
-| frame publication | `bool`: this frame publishes the prepared picture, reads the pad and counts outside the slide's forced frames (borrowed timing until T1) | `FinishedFrames` |
+| frame publication | `rooms::doors::PassagePublication`: whether this frame publishes the prepared picture, reads the pad and counts outside the slide's forced frames (borrowed timing until T1) | `FinishedFrames` |
 
 ### 1.4 What it reports (Outputs)
 
 | Output | Type | Read by |
 | --- | --- | --- |
-| contents opportunities | ordered `rooms::doors::ContentsOpportunity` values for newly reached room set and population placement | room loader |
+| contents opportunities | ordered `rooms::doors::ContentsOpportunity` values for newly reached room set and population placement | `ArrivingMusic` and `RoomLoadPlacesActors` |
+| population draws due | the `u16` count of whole draws from `actors::PopulationReply::draws` (world-room-loader's `RoomLoadPlacesActors` bounds), reported once at `Population` | Play room work, which carries the resulting `shared_random::RandomSequence` |
 | passing | `bool`: from the frame after the touch to the last frame of `Brightening`; while it holds, her motion, the camera, the blocks' run (world-blocks' `TheScriptsRun` is paused), the HUD and play time don't run | every domain; output |
 | what runs | per frame of work: the enemies, their projectiles, the animated tiles, what is drawn, the escape's timer drawn, each a `bool` (`WhatRuns`) | C1, R4, samus-appearance, B8 |
 | a finished frame | `bool`, per frame (`FinishedFrames`) | the Tick |
@@ -471,14 +480,21 @@ Cells: phase, frames of work, next phase
   or pending → she is placed (`WhereSheLands`) and `placed` becomes true. This cut does
   not advance the slide [place-right, place-pending, C-authored-place-left, C-authored-place-up].
 - `Arriving`, `n` 0, its turn ready → `n` 1 [place-right]
-- `Arriving`, `n` 1, its turn ready → `n` 2 [loading-waits, music-set-same, music-set-none].
-- During `Arriving`'s second work turn (`n` 1), report each newly reached contents
-  opportunity once, the room set before population placement. A ready turn reaches both.
-  A cut reporting the held or an earlier stage gives no opportunity. Work can report either
-  opportunity before its turn is ready. Restoring after the room set keeps placement pending
-  [contents-set, contents-placement, contents-repeat, contents-regression, contents-ready].
-  The room music reads RoomSet and the pending placement music reads Population
-  (`ArrivingMusic`).
+- `Arriving`, `n` 1, `PassageWork::Pending` → hold `n` 1. Report each newly
+  reached `ContentsProgress` opportunity once, the room set before population
+  placement. Placement can be reached on a pending cut. A repeated or earlier
+  progress report keeps the held progress and gives no new opportunity. Restoring after
+  the room set keeps placement pending
+  [contents-set, contents-placement, contents-repeat, contents-regression].
+- `Arriving`, `n` 1, `PassageWork::Ready` → the contents work has completed, so
+  Population has already been reached or is reached on this cut. Report any
+  remaining contents opportunities in order, then advance to `n` 2. An authored
+  `Ready` with no earlier progress supplies both opportunities on that cut
+  [contents-ready, contents-ready-after-placement, loading-waits, music-set-same,
+  music-set-none].
+- The room music reads `RoomSet`. Pending placement music reads `Population`
+  (`ArrivingMusic`), as does the population's pending draw count
+  ([RoomLoadPlacesActors](world-room-loader.md#roomloadplacesactors)).
 - Other passage work reports no contents opportunity [contents-other-work].
 - The population placement opportunity is in `Arriving` with `n` 1. Give the loader
   the positive count of work starts after the load's `BeforeTheSlide(1)` through this

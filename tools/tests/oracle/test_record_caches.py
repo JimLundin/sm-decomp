@@ -79,13 +79,13 @@ def digest(data: bytes) -> str:
 
 
 def lean_record() -> bytes:
-    core = pack("<4sBQIHBI??", b"SMFR", 2, 0, 0, 0, 1, 0, 0, 0)
-    cpu = bytes(16)
+    core = pack("<4sBQIH BIBc", b"SMFR", 3, 0, 0, 0, 1, 0, 0, b"S")
+    cpu = bytes(15) + b"N"
     memories = bytes(5 * 4)
     ppu = bytes(153)
     events = bytes(4 + 4)
     frame = core + cpu + memories + ppu + events
-    return pack("<4sBBI", b"SMFL", 1, 0, len(frame)) + frame + memories
+    return pack("<4sBcI", b"SMFL", 2, b"W", len(frame)) + frame + memories
 
 
 @pytest.fixture(scope="module")
@@ -173,7 +173,7 @@ frames = 1
             )
         )
         index = (
-            "# sm-decomp record cache lean 2\nrow fixture\n"
+            "# sm-decomp record cache lean 3\nrow fixture\n"
             f"seed_record {state}\nseed_words -\n"
             f"pads {digest(self.pads)}\nframes 1\n"
             f"lsnes {digest(self.lsnes.read_bytes())}\n"
@@ -305,6 +305,33 @@ def test_truncated_and_stale_caches_are_regenerated(rig: Rig) -> None:
     rig.assert_recorded("stale")
     rig.assert_recorded("stale")
     assert rig.called() == ("stale",) * 5
+
+
+def test_cache_reader_refuses_retired_wire_versions_and_tags(rig: Rig) -> None:
+    row = "retired"
+    rig.add_pad(row)
+    rig.assert_recorded(row)
+    directory = rig.cache / row
+    index = directory / "lean.txt"
+    current = index.read_text()
+    _ = index.write_text(current.replace("lean 3", "lean 2"))
+    rig.assert_recorded(row)
+
+    records = directory / "lean.bin"
+    retired = (
+        (4, 1),  # SMFL version
+        (5, 0),  # whole-memory tag
+        (14, 2),  # SMFR version
+        (35, 0),  # scan tag
+        (51, 0),  # CPU mode
+    )
+    for offset, old in retired:
+        obsolete = (
+            rig.records[:offset] + bytes((old,)) + rig.records[offset + 1 :]
+        )
+        _ = records.write_bytes(obsolete)
+        rig.assert_recorded(row)
+    assert rig.called() == (row,) * 7
 
 
 def test_a_cache_from_another_lsnes_or_server_is_regenerated(rig: Rig) -> None:

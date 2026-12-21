@@ -313,3 +313,110 @@ fn malformed_entries_are_reported_in_population_order() {
         Err(Refused::new("Ceres steam vent direction", Why::Unknown))
     );
 }
+
+fn enemy_tile_fixture() -> Vec<u8> {
+    let at = RomAddress::new(SETS, 0x9000);
+    let mut image = vec![0; Rom::SIZE];
+    crate::rom::write_test_words(
+        &mut image,
+        at,
+        &[CERES_RIDLEY_PLACE, 1, CERES_DOOR_PLACE, 0x2002, END_OF_SET],
+    );
+    for (pointer, size, source) in [
+        (CERES_RIDLEY_PLACE, 0x20, 0x9000),
+        (CERES_DOOR_PLACE, 0x8020, 0x9100),
+    ] {
+        let mut header = [0; 32];
+        header[0] = size;
+        header[27] = source;
+        header[28] = 0x90;
+        crate::rom::write_test_words(&mut image, RomAddress::new(SPECIES_BANK, pointer), &header);
+    }
+    crate::rom::write_test_words(&mut image, RomAddress::new(0x90, 0x9000), &[0x4888]);
+    crate::rom::write_test_words(&mut image, RomAddress::new(0x90, 0x9010), &[0x1424]);
+    image
+}
+
+#[test]
+fn both_enemy_paths_reference_the_same_imported_species_sheets() {
+    let at = RomAddress::new(SETS, 0x9000);
+    let image = enemy_tile_fixture();
+    let mut sheets = EnemySheets::new();
+    let arrival = starting_enemy_tiles(Lorom::new(&image), at, &mut sheets).unwrap();
+    let door = door_enemy_tiles(Lorom::new(&image), at, &mut sheets).unwrap();
+    assert_eq!(sheets.len(), 3);
+    let ridley = EnemyTileSource::Species(CERES_RIDLEY);
+    let doors = EnemyTileSource::Species(CERES_DOOR);
+    assert_eq!(
+        arrival,
+        [
+            EnemyTilePatch {
+                first_sheet_tile: TileRef(0),
+                source: EnemyTileSource::Common
+            },
+            EnemyTilePatch {
+                first_sheet_tile: TileRef(64),
+                source: ridley
+            },
+            EnemyTilePatch {
+                first_sheet_tile: TileRef(32),
+                source: doors
+            },
+        ]
+    );
+    assert_eq!(
+        door,
+        [
+            DoorEnemyTiles {
+                first_sprite_tile: TileRef(256),
+                source: ridley
+            },
+            DoorEnemyTiles {
+                first_sprite_tile: TileRef(32),
+                source: doors
+            },
+        ]
+    );
+    let row = [1, 2, 4, 8, 3, 12, 0, 0];
+    assert_eq!(sheets[&ridley].0[0].0[0], row);
+
+    let mut changed = image;
+    crate::rom::write_test_words(&mut changed, RomAddress::new(0x90, 0x9000), &[0x4808]);
+    door_enemy_tiles(Lorom::new(&changed), at, &mut sheets).unwrap();
+    assert_eq!(sheets[&ridley].0[0].0[0], row);
+
+    let mut fresh = EnemySheets::new();
+    door_enemy_tiles(Lorom::new(&changed), at, &mut fresh).unwrap();
+    assert_eq!(fresh[&ridley].0[0].0[0], [0, 2, 4, 8, 3, 12, 0, 0]);
+}
+
+#[test]
+fn both_enemy_paths_refuse_incomplete_tiles_in_set_order() {
+    let at = RomAddress::new(SETS, 0x9000);
+    let mut image = enemy_tile_fixture();
+    let ridley = RomAddress::new(SPECIES_BANK, CERES_RIDLEY_PLACE);
+    let door_graphics = RomAddress::new(SPECIES_BANK, CERES_DOOR_PLACE + 54);
+    crate::rom::write_test_words(&mut image, ridley, &[34]);
+    crate::rom::write_test_words(&mut image, door_graphics, &[0]);
+    let arrival =
+        |image: &[u8]| starting_enemy_tiles(Lorom::new(image), at, &mut EnemySheets::new());
+    let door = |image: &[u8]| door_enemy_tiles(Lorom::new(image), at, &mut EnemySheets::new());
+    assert_eq!(
+        arrival(&image),
+        Err(Refused::new("starting enemy tile set", Why::Layout))
+    );
+    assert_eq!(
+        door(&image),
+        Err(Refused::new("door enemy tile set", Why::Layout))
+    );
+
+    crate::rom::write_test_words(&mut image, ridley, &[32]);
+    assert_eq!(
+        arrival(&image),
+        Err(Refused::new("starting enemy tile set", Why::Unknown))
+    );
+    assert_eq!(
+        door(&image),
+        Err(Refused::new("door enemy tile set", Why::Unknown))
+    );
+}

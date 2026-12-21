@@ -35,7 +35,7 @@ pub(crate) fn queue(
                         tile: style.tile,
                         palette: style.palette,
                         priority: style.priority,
-                        flip: types::Flip::from_axes(style.flips),
+                        flip: style.flip,
                     },
                     placing: Placing::Mapped(match style.size {
                         ObjectSize::Small => SpriteSize::Small,

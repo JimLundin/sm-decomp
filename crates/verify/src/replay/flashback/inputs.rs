@@ -1,4 +1,4 @@
-use super::{data_failure, word};
+use super::{colours::Reached, data_failure, word};
 use crate::replay::{readers::CutTape, result::Outcome};
 use core::num::Wrapping;
 use game::production::{
@@ -114,16 +114,14 @@ pub(crate) struct ActorTurn<'a> {
 
 pub(crate) struct Inputs {
     background_y: RoomBackgroundY,
-    tape: CutTape<Input>,
+    tape: CutTape<(Input, Option<Reached>)>,
 }
 
 impl Inputs {
     pub(crate) fn new(handoff: &FrameRecord, first: u64) -> Result<Self, Outcome> {
         if handoff.wram.len() != 0x2_0000
-            || !super::super::played::intro::waiting_for_room(
-                &handoff.wram,
-                game::production::played::intro_rooms::Start::Fight,
-            )?
+            || super::super::played::intro::waiting_room(&handoff.wram)?
+                != Some(game::production::played::intro_rooms::Start::Fight)
             || word(handoff, 0x008f) == 0
         {
             return Err(data_failure(Some(first), "flashback start press"));
@@ -134,11 +132,11 @@ impl Inputs {
         })
     }
 
-    pub(crate) fn read(
+    pub(super) fn read(
         &mut self,
         records: ActorTurn<'_>,
         timing: Timing,
-        cut: u64,
+        (cut, reached): (u64, Option<Reached>),
     ) -> Result<(), Outcome> {
         let ActorTurn { previous, current } = records;
         let work = match timing.permission {
@@ -168,8 +166,13 @@ impl Inputs {
             }),
             CutEnd::Unfinished => None,
         };
-        self.tape.push(Input { work, camera });
+        self.tape.push((Input { work, camera }, reached));
         Ok(())
+    }
+
+    pub(super) fn reached_colours(&self, cut: u64) -> Result<Option<Reached>, Outcome> {
+        let (_, reached) = self.tape.at(cut)?;
+        Ok(*reached)
     }
 
     pub(crate) fn advance(
@@ -177,7 +180,7 @@ impl Inputs {
         production: &mut Production,
         cut: u64,
     ) -> Result<ProductionOutputs, Outcome> {
-        let input = self.tape.at(cut)?;
+        let (input, _) = self.tape.at(cut)?;
         let phase = match &input.work {
             Work::Start(y) => Phase::Start(*y),
             Work::Held => Phase::Held,

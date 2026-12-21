@@ -1,5 +1,5 @@
 use crate::content::loader;
-use data::assets::world::{self, ItemLighting, World};
+use data::assets::world::{self, World};
 use rooms::doors::{DoorCell, ItemVisibility, Unlisted};
 use rooms::loader::{DoorwayPlan, LoaderContent, RoomId, RoomVersion};
 use types::DoorwayId;
@@ -37,7 +37,7 @@ pub fn door_cells(
 
 pub fn items_dark(world: &World, here: RoomId) -> Result<ItemVisibility, LoadFault> {
     let room = world.room(here).ok_or(LoadFault::NotInWorld(here))?;
-    Ok((room.item_lighting == ItemLighting::Dark).into())
+    Ok(loader::item_visibility(Some(room.item_lighting)))
 }
 
 fn entered(loader: &LoaderContent, through: DoorwayId) -> Result<&DoorwayPlan, LoadFault> {

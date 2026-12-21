@@ -3,7 +3,10 @@ use crate::replay::compare::Observation;
 use crate::replay::{data_failure, result::Outcome};
 use crate::source;
 use game::production::played::{self, front_end::Mode};
-use oracle_record::{Cut, FrameRecord};
+#[cfg(test)]
+use oracle_record::Cut;
+use oracle_record::FrameRecord;
+use played::arrival::Readiness;
 use render::light::{FadeCount, Level, ScreenLight};
 use scenes::arrival::state::{ArrivalStage, ArrivalState, StatusBarWait};
 
@@ -59,8 +62,11 @@ const HUD_FIRST_CELL: source::WramWord = source::WramWord {
     offset: 0xc608,
 };
 
-fn status_bar_up(wram: &[u8]) -> Result<bool, Outcome> {
-    Ok(word(wram, HUD_FIRST_CELL)? != 0)
+fn status_bar(wram: &[u8]) -> Result<StatusBarWait, Outcome> {
+    Ok(match word(wram, HUD_FIRST_CELL)? {
+        0 => StatusBarWait::NotBegun,
+        _ => StatusBarWait::Up,
+    })
 }
 
 fn arrival(wram: &[u8]) -> Result<ArrivalState, Outcome> {
@@ -69,11 +75,7 @@ fn arrival(wram: &[u8]) -> Result<ArrivalState, Outcome> {
         brightness: brightness(wram)?,
         count: FadeCount::new(word(wram, FADE_COUNTER)?)
             .ok_or_else(|| data_failure(None, "played fade count"))?,
-        status_bar: if status_bar_up(wram)? {
-            StatusBarWait::Up
-        } else {
-            StatusBarWait::NotBegun
-        },
+        status_bar: status_bar(wram)?,
     })
 }
 
@@ -89,18 +91,66 @@ pub(crate) fn seed(wram: &[u8]) -> Result<played::arrival::State, Outcome> {
     })
 }
 
+#[derive(Clone, Debug, serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Preparation {
+    row: String,
+    work: Vec<(u64, Readiness)>,
+}
+
+impl Preparation {
+    pub(super) fn valid(&self) -> bool {
+        const REQUIRED: [Readiness; 7] = [
+            Readiness::StandardBackground,
+            Readiness::StandardObjectsFinished,
+            Readiness::BeamGraphics,
+            Readiness::RoomEffects,
+            Readiness::FinalMusicWait,
+            Readiness::EnemyGraphics,
+            Readiness::EnemyActors,
+        ];
+        let Some((last, rest)) = self.work.split_last() else {
+            return false;
+        };
+        !self.row.is_empty()
+            && last.1 == Readiness::Ready
+            && REQUIRED
+                .iter()
+                .all(|needed| rest.iter().any(|(_, event)| event == needed))
+            && self.work.first().is_some_and(|(cut, _)| *cut > 0)
+            && self.work.is_sorted_by(|a, b| a.0 < b.0)
+            && rest
+                .iter()
+                .all(|(_, work)| !matches!(work, Readiness::Ready | Readiness::NotYet))
+    }
+
+    pub(super) fn at(&self, (row, local): (&str, u64), cut: u64) -> Result<Readiness, Outcome> {
+        if row != self.row {
+            return Err(Outcome::Unsupported {
+                cut: Some(cut),
+                dependency: format!("room preparation timing for {row}"),
+            });
+        }
+        Ok(self
+            .work
+            .iter()
+            .find(|entry| entry.0 == local)
+            .map_or(Readiness::NotYet, |entry| entry.1))
+    }
+}
+
+#[cfg(test)]
 pub(crate) fn start(
     previous: &FrameRecord,
     current: &FrameRecord,
 ) -> Result<played::arrival::Readiness, Outcome> {
-    use played::arrival::Readiness;
     if word(&previous.wram, source::GAME_STATE)? != PREPARING {
         return Ok(Readiness::NotYet);
     }
-    if let Some(accepted) = standard_objects_started(current) {
-        return Ok(Readiness::StandardBackground { accepted });
+    if standard_objects_started(current) {
+        return Ok(Readiness::StandardBackground);
     }
-    if standard_objects_started(previous).is_some() && standard_objects_finished(current) {
+    if standard_objects_started(previous) && matches!(current.cut, Cut::VblankWithoutNmi) {
         return Ok(Readiness::StandardObjectsFinished);
     }
     if startup_beam_published(previous, current) {
@@ -130,29 +180,12 @@ pub(crate) fn start(
     )
 }
 
-fn standard_objects_started(record: &FrameRecord) -> Option<u16> {
-    let [_, bus, from_lo, from_hi, bank, left_lo, left_hi, ..] = *record.ppu.dma.get(1)?;
-    let source = u16::from_le_bytes([from_lo, from_hi]);
-    let remaining = u16::from_le_bytes([left_lo, left_hi]);
-    let accepted = 0x4000_u16.checked_sub(remaining)?;
-    let started = matches!(record.cut, Cut::VblankWithoutNmi)
-        && record.cpu.k == 0x82
-        && record.cpu.pc == 0x8327
-        && bus == 0x18
-        && bank == 0x9a
-        && remaining != 0
-        && source == 0xd200_u16.checked_add(accepted)?.checked_add(1)?;
-    if started { Some(accepted) } else { None }
+#[cfg(test)]
+const fn standard_objects_started(record: &FrameRecord) -> bool {
+    matches!(record.cut, Cut::VblankWithoutNmi) && record.cpu.k == 0x82 && record.cpu.pc == 0x8327
 }
 
-fn standard_objects_finished(record: &FrameRecord) -> bool {
-    matches!(record.cut, Cut::VblankWithoutNmi)
-        && matches!(
-            record.ppu.dma.get(1),
-            Some([1, 0x18, 0, 0x48, 0x7e, 0, 0, ..])
-        )
-}
-
+#[cfg(test)]
 fn startup_beam_published(previous: &FrameRecord, current: &FrameRecord) -> bool {
     super::finished(current)
         && source::VRAM_WRITE_QUEUE_TAIL.read(&previous.wram) == Ok(7)
@@ -161,6 +194,7 @@ fn startup_beam_published(previous: &FrameRecord, current: &FrameRecord) -> bool
                 && queue.get(5..7) == Some(&0x6300_u16.to_le_bytes()))
 }
 
+#[cfg(test)]
 fn room_effects_initialized(record: &FrameRecord) -> bool {
     let stack_base = usize::from(record.cpu.s);
     let return_address = |offset: usize, address: u16| {
@@ -198,11 +232,18 @@ pub(crate) fn enemy_tiles_written(
     };
     let words = usize::from(next.saturating_sub(0x7000)) / 2;
     let to = word(&current.wram, DESTINATION)?;
-    let reached = to == 0x6c00_u16.saturating_add(u16::try_from(words).unwrap_or_default())
-        && word(&previous.wram, SOURCE)? == prior;
-    Ok(if reached { Some(words) } else { None })
+    Ok(
+        if to == 0x6c00_u16.saturating_add(u16::try_from(words).unwrap_or_default())
+            && word(&previous.wram, SOURCE)? == prior
+        {
+            Some(words)
+        } else {
+            None
+        },
+    )
 }
 
+#[cfg(test)]
 fn final_music_wait(record: &FrameRecord) -> bool {
     const WAIT_FOR_NMI: core::ops::RangeInclusive<u32> = 0x0080_8343..=0x0080_8346;
     const MUSIC_CALLER: u16 = 0xa119;
@@ -233,7 +274,7 @@ pub(crate) fn actual(state: played::arrival::State) -> Vec<Observation> {
     observations(state.arrival, counted(state))
 }
 
-pub(crate) fn counted(state: played::arrival::State) -> CountObservation {
+pub(crate) const fn counted(state: played::arrival::State) -> CountObservation {
     if state.preparing() {
         CountObservation::Omitted
     } else {
@@ -254,9 +295,13 @@ fn observations(arrival: ArrivalState, counted: CountObservation) -> Vec<Observa
     let mut fields = Vec::from([
         part("arrival.stage", stage.to_owned()),
         part("arrival.brightness", brightness_text(arrival.brightness)),
-        Observation::quantity(
+        part(
             "arrival.status-bar-up",
-            i64::from(arrival.status_bar == StatusBarWait::Up),
+            match arrival.status_bar {
+                StatusBarWait::Up => "Up",
+                StatusBarWait::NotBegun | StatusBarWait::Pausing(_) => "NotYet",
+            }
+            .to_owned(),
         ),
     ]);
     if counted == CountObservation::Included {

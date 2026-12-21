@@ -24,7 +24,14 @@ session = { path = "../clean/session" }
 scenes = { path = "../clean/scenes" }
 sound = { path = "../clean/sound" }
 tilemap = { path = "../clean/tilemap" }
-serde = { workspace = true, features = ["derive"] }
+serde = { workspace = true, features = ["derive", "rc"] }
+serde-big-array.workspace = true
+directories.workspace = true
+sha2.workspace = true
+serde_bytes.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
 
 [lints]
 workspace = true

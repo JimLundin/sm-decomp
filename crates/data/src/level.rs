@@ -14,7 +14,6 @@ const DOOR_FLAG: u8 = 0x80;
 pub struct TileNumber(pub u16);
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[serde(from = "bool", into = "bool")]
 pub enum AxisFlip {
     #[default]
     Normal,
@@ -45,8 +44,6 @@ impl AxisFlip {
         }
     }
 }
-
-types::stored_choice!(AxisFlip, false => Normal, true => Reversed);
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Tile {
@@ -123,13 +120,21 @@ impl Slope {
         let shape = u8::try_from(self.shape)
             .ok()
             .filter(|&shape| shape <= Self::SHAPE)?;
-        let flag = |set: bool, bit: u8| if set { bit } else { 0 };
-        Some(
-            shape
-                | flag(self.bit5.into(), Self::BIT5)
-                | flag(self.x_flip.reversed(), Self::X_FLIP)
-                | flag(self.y_flip.reversed(), Self::Y_FLIP),
-        )
+        let bit5 = match self.bit5 {
+            RoomMarkFlag::Clear => 0,
+            RoomMarkFlag::Set => Self::BIT5,
+        };
+        let x_flip = if self.x_flip.reversed() {
+            Self::X_FLIP
+        } else {
+            0
+        };
+        let y_flip = if self.y_flip.reversed() {
+            Self::Y_FLIP
+        } else {
+            0
+        };
+        Some(shape | bit5 | x_flip | y_flip)
     }
 }
 
@@ -140,7 +145,11 @@ pub(crate) fn door_bts(mark: DoorMark) -> Option<u8> {
     let place = u8::try_from(mark.door.0)
         .ok()
         .filter(|&place| place < DOOR_FLAG)?;
-    Some(place | if bool::from(mark.flag) { DOOR_FLAG } else { 0 })
+    let flag = match mark.flag {
+        RoomMarkFlag::Clear => 0,
+        RoomMarkFlag::Set => DOOR_FLAG,
+    };
+    Some(place | flag)
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash)]

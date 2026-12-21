@@ -1,11 +1,11 @@
 use crate::{
-    ApuAccess, ApuAccessKind, Beam, CpuRegisters, Cut, FrameRecord, Hit, Nmi, NmiKind, Pad,
-    PpuRegisters,
+    ApuAccess, ApuAccessKind, Beam, CpuMode, CpuRegisters, Cut, FrameRecord, Hit, Nmi, NmiKind,
+    Pad, PadPoll, PpuRegisters, ScanHeight,
 };
 use core::fmt;
 
 pub const MAGIC: [u8; 4] = *b"SMFR";
-pub const VERSION: u8 = 2;
+pub const VERSION: u8 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CodecError {
@@ -44,12 +44,9 @@ pub fn encode(record: &FrameRecord, out: &mut Vec<u8>) {
     match record.cut {
         Cut::NmiReturn(nmi) => {
             w.u8(0);
-            w.u8(match nmi.kind {
-                NmiKind::Requested => 0,
-                NmiKind::Overrun => 1,
-            });
+            w.u8(nmi.kind.tag());
             w.u32(nmi.interrupted_pc);
-            w.bool(nmi.polled);
+            w.u8(nmi.pad_poll.tag());
         }
         Cut::VblankWithoutNmi => w.u8(1),
         Cut::NmiStillRunning { interrupted_pc } => {
@@ -59,7 +56,7 @@ pub fn encode(record: &FrameRecord, out: &mut Vec<u8>) {
     }
     w.u32(record.joypad_reads);
     w.option(record.wait_entry.as_ref(), Writer::beam);
-    w.bool(record.overscan);
+    w.u8(record.scan.tag());
     w.cpu(&record.cpu);
     w.seq8(&record.wram);
     w.seq16(&record.vram);
@@ -69,10 +66,7 @@ pub fn encode(record: &FrameRecord, out: &mut Vec<u8>) {
     w.ppu(&record.ppu);
     w.len(record.apu_log.len());
     for access in &record.apu_log {
-        w.u8(match access.kind {
-            ApuAccessKind::CpuWrite => 0,
-            ApuAccessKind::CpuRead => 1,
-        });
+        w.u8(access.kind.tag());
         w.u8(access.port);
         w.u8(access.value);
     }
@@ -98,20 +92,11 @@ pub fn decode(bytes: &[u8]) -> Result<FrameRecord, CodecError> {
     let pad = Pad(r.u16("pad")?);
     let cut = match r.u8("cut")? {
         0 => {
-            let kind = match r.u8("nmi kind")? {
-                0 => NmiKind::Requested,
-                1 => NmiKind::Overrun,
-                tag => {
-                    return Err(CodecError::BadTag {
-                        field: "nmi kind",
-                        tag,
-                    });
-                }
-            };
+            let kind = r.tag("nmi kind", &NmiKind::TAGS)?;
             Cut::NmiReturn(Nmi {
                 kind,
                 interrupted_pc: r.u32("interrupted_pc")?,
-                polled: r.bool("polled")?,
+                pad_poll: r.tag("pad poll", &PadPoll::TAGS)?,
             })
         }
         1 => Cut::VblankWithoutNmi,
@@ -122,7 +107,7 @@ pub fn decode(bytes: &[u8]) -> Result<FrameRecord, CodecError> {
     };
     let joypad_reads = r.u32("joypad_reads")?;
     let wait_entry = r.option("wait_entry", Reader::beam)?;
-    let overscan = r.bool("overscan")?;
+    let scan = r.tag("scan", &ScanHeight::TAGS)?;
     let cpu = r.cpu()?;
     let wram = r.seq8("wram")?;
     let vram = r.seq16("vram")?;
@@ -131,19 +116,17 @@ pub fn decode(bytes: &[u8]) -> Result<FrameRecord, CodecError> {
     let sram = r.seq8("sram")?;
     let ppu = r.ppu()?;
     let apu_log = r.list("apu_log", |r| {
-        let kind = match r.u8("apu kind")? {
-            0 => ApuAccessKind::CpuWrite,
-            1 => ApuAccessKind::CpuRead,
-            tag => {
-                return Err(CodecError::BadTag {
-                    field: "apu kind",
-                    tag,
-                });
-            }
-        };
+        let kind = r.tag("apu kind", &ApuAccessKind::TAGS)?;
+        let port = r.u8("apu port")?;
+        if port > 3 {
+            return Err(CodecError::BadTag {
+                field: "apu port",
+                tag: port,
+            });
+        }
         Ok(ApuAccess {
             kind,
-            port: r.u8("apu port")?,
+            port,
             value: r.u8("apu value")?,
         })
     })?;
@@ -164,7 +147,7 @@ pub fn decode(bytes: &[u8]) -> Result<FrameRecord, CodecError> {
         cut,
         joypad_reads,
         wait_entry,
-        overscan,
+        scan,
         cpu,
         wram,
         vram,
@@ -186,10 +169,6 @@ impl Writer<'_> {
 
     fn u8(&mut self, value: u8) {
         self.0.push(value);
-    }
-
-    fn bool(&mut self, value: bool) {
-        self.u8(u8::from(value));
     }
 
     fn u16(&mut self, value: u16) {
@@ -246,13 +225,13 @@ impl Writer<'_> {
             k,
             db,
             p,
-            emulation,
+            mode,
         } = *cpu;
         for word in [a, x, y, s, pc, d] {
             self.u16(word);
         }
         self.bytes(&[k, db, p]);
-        self.bool(emulation);
+        self.u8(mode.tag());
     }
 
     fn ppu(&mut self, ppu: &PpuRegisters) {
@@ -325,12 +304,9 @@ impl Reader<'_> {
         self.array::<1>(field).map(u8::from_le_bytes)
     }
 
-    fn bool(&mut self, field: &'static str) -> Result<bool, CodecError> {
-        match self.u8(field)? {
-            0 => Ok(false),
-            1 => Ok(true),
-            tag => Err(CodecError::BadTag { field, tag }),
-        }
+    fn tag<T: Copy>(&mut self, field: &'static str, variants: &[(u8, T)]) -> Result<T, CodecError> {
+        let tag = self.u8(field)?;
+        crate::tagged(tag, variants).ok_or(CodecError::BadTag { field, tag })
     }
 
     fn u16(&mut self, field: &'static str) -> Result<u16, CodecError> {
@@ -418,7 +394,7 @@ impl Reader<'_> {
             k: self.u8("cpu k")?,
             db: self.u8("cpu db")?,
             p: self.u8("cpu p")?,
-            emulation: self.bool("cpu emulation")?,
+            mode: self.tag("cpu mode", &CpuMode::TAGS)?,
         })
     }
 

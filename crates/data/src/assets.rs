@@ -29,4 +29,6 @@ pub mod world;
 pub mod explosion;
 pub mod zebes;
 
-pub use content::{Ceres, Content, Looks, RoomGraphics, Rooms, Scenes, Screens};
+pub use content::{
+    Ceres, Content, InvalidContent, Looks, RoomGraphics, Rooms, Scene, Scenes, Screens,
+};

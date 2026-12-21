@@ -124,7 +124,7 @@ impl<'a> Line<'a> {
     }
 
     fn screen(&self, p: Px) -> ScreenKind {
-        self.frame.room.screen(self.view.at(p))
+        self.frame.room.screen(self.frame.screens, self.view.at(p))
     }
 
     fn looks_from(&self, m: Move) -> Px {

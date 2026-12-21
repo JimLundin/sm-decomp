@@ -1,5 +1,3 @@
-use types::Members;
-
 use crate::progress::inventory::Inventory;
 use crate::progress::rules::Rules;
 use crate::progress::supply::Capacity;

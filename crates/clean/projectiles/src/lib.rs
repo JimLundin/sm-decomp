@@ -367,10 +367,10 @@ impl ShotBody {
 type ContactResult<T, W> = Result<T, ContactRefusal<<W as World>::Refusal>>;
 
 impl Contact {
-    fn blocked<W: World>(&self, world: &mut W) -> ContactResult<bool, W> {
-        let mut blocked = true;
+    fn response<W: World>(&self, world: &mut W) -> ContactResult<ContactResponse, W> {
+        let mut response = ContactResponse::Blocks;
         for ordinal in 0..self.cell_count {
-            let response =
+            let cell =
                 world
                     .contact_cell(self, ordinal)
                     .map_err(|reason| ContactRefusal::Cell {
@@ -378,9 +378,11 @@ impl Contact {
                         ordinal,
                         reason,
                     })?;
-            blocked &= response == ContactResponse::Blocks;
+            if cell == ContactResponse::Passes {
+                response = ContactResponse::Passes;
+            }
         }
-        Ok(blocked)
+        Ok(response)
     }
 }
 pub fn burst(shot: &mut ShotState, slot: ShotSlot, impact_clip: &ClipId, events: &mut Vec<Event>) {
@@ -594,7 +596,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
             Axis::Horizontal | Axis::Vertical => return Ok(()),
         }
         if let Some(contact) = body.contact(slot, axis, self.input.room)
-            && contact.blocked(self.world)?
+            && contact.response(self.world)? == ContactResponse::Blocks
         {
             burst(shot, slot, &self.beam.impact_clip, &mut self.events);
         }
@@ -1048,13 +1050,14 @@ pub fn pictures(state: &State, phase: FlickerPhase, view: &DrawView) -> PictureI
         impact: Vec::new(),
     };
     for slot in ShotSlot::DESCENDING {
-        let Some((intent, impact)) = picture_for(&state.slots[slot], slot, phase, view) else {
+        let shot = &state.slots[slot];
+        let Some(intent) = picture_for(shot, slot, phase, view) else {
             continue;
         };
-        if impact {
-            intents.impact.push(intent);
-        } else {
-            intents.flying.push(intent);
+        match shot {
+            ShotState::Free { .. } => {}
+            ShotState::Flying { .. } => intents.flying.push(intent),
+            ShotState::Impact { .. } => intents.impact.push(intent),
         }
     }
     intents
@@ -1064,7 +1067,7 @@ fn picture_for(
     slot: ShotSlot,
     phase: FlickerPhase,
     view: &DrawView,
-) -> Option<(PictureIntent, bool)> {
+) -> Option<PictureIntent> {
     let body = shot.body()?;
     let picture = body.picture.as_ref()?;
     let impact = matches!(shot, ShotState::Impact { .. });
@@ -1081,14 +1084,11 @@ fn picture_for(
     if impact && matches!(view, DrawView::Normal(_)) && !screen.within_impact_width() {
         return None;
     }
-    Some((
-        PictureIntent {
-            slot,
-            picture: picture.clone(),
-            screen,
-        },
-        impact,
-    ))
+    Some(PictureIntent {
+        slot,
+        picture: picture.clone(),
+        screen,
+    })
 }
 
 #[cfg(test)]

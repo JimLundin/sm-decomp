@@ -13,7 +13,7 @@ use types::{Cell, Facing, Heading, Pair, Parts, Position, Touch};
 #[derive(Deserialize)]
 pub(crate) struct DoorCase {
     size: [u16; 2],
-    version: String,
+    version: HallVersion,
     placements: Vec<Placement>,
     arrivals: Vec<Arrival>,
     approaches: Vec<Approach>,
@@ -35,7 +35,7 @@ struct Motion {
 #[derive(Deserialize)]
 struct Placement {
     key: usize,
-    version: String,
+    version: HallVersion,
     footprint: Vec<[u16; 2]>,
     exit: Exit,
 }
@@ -44,19 +44,22 @@ struct Placement {
 #[serde(untagged)]
 enum Exit {
     To(u16),
-    NoPassage(String),
+    NoPassage(PassageOutcome),
 }
 
 impl Exit {
     fn door(&self) -> world::Door {
         match self {
             Self::To(id) => world::Door::To(DoorwayId(*id)),
-            Self::NoPassage(name) => {
-                assert_eq!(name, "NoPassage");
-                world::Door::Nowhere
-            }
+            Self::NoPassage(PassageOutcome::NoPassage) => world::Door::Nowhere,
         }
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+enum HallVersion {
+    HallOpen,
+    HallClosed,
 }
 
 #[derive(Deserialize)]
@@ -76,32 +79,22 @@ struct Approach {
     radius: [u16; 2],
 }
 
-#[derive(Clone, Copy, Default, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
-enum CheckpointStep {
-    Requested,
-    #[default]
-    Skipped,
+#[derive(Deserialize)]
+enum CheckpointSave {
+    Saved,
 }
 
-impl From<bool> for CheckpointStep {
-    fn from(requested: bool) -> Self {
-        if requested {
-            Self::Requested
-        } else {
-            Self::Skipped
-        }
-    }
+#[derive(Deserialize)]
+enum CheckpointRestore {
+    Requested,
 }
 
 #[derive(Deserialize)]
 struct Stage {
     redirect: Option<Redirect>,
     seal: Option<[u16; 2]>,
-    #[serde(default)]
-    save: CheckpointStep,
-    #[serde(default)]
-    restore: CheckpointStep,
+    save: Option<CheckpointSave>,
+    restore: Option<CheckpointRestore>,
     unseal: Option<[u16; 2]>,
     fresh: Option<Fresh>,
     contacts: Option<Vec<Contact>>,
@@ -132,6 +125,11 @@ struct Redirect {
     exit: u16,
 }
 
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+enum PassageOutcome {
+    NoPassage,
+}
+
 #[derive(Deserialize)]
 struct Transition {
     approach: String,
@@ -140,7 +138,7 @@ struct Transition {
     room: Option<String>,
     position: Option<[u16; 2]>,
     travel: Option<Heading>,
-    passage: Option<bool>,
+    passage: Option<PassageOutcome>,
 }
 
 fn position([x, y]: [u16; 2]) -> Position {
@@ -176,6 +174,7 @@ fn check_reversed_contacts(
 
 impl DoorCase {
     fn rooms(&self, mut rooms: Rooms, redirect: Option<&Redirect>) -> Rooms {
+        use HallVersion::{HallClosed, HallOpen};
         let [w, h] = self.size;
         let mut source = super::authored_room(&rooms, w, h);
         source.conditional.push(world::Conditional {
@@ -197,14 +196,19 @@ impl DoorCase {
             },
             n,
         ));
+        let versions = match self.version {
+            HallOpen => [HallOpen, HallClosed],
+            HallClosed => [HallClosed, HallOpen],
+        };
         for p in &self.placements {
+            let version = versions.iter().position(|&hall| hall == p.version).unwrap();
             let placed = &mut source.doors[p.key];
             placed.exit = p.exit.door();
             placed
                 .footprint
                 .extend(p.footprint.iter().map(|&at| world::DoorCellPlacement {
                     cell: cell(at),
-                    version: usize::from(p.version != self.version),
+                    version,
                     flag: types::room_cell::RoomMarkFlag::Clear,
                 }));
         }
@@ -240,7 +244,9 @@ impl DoorCase {
         assert_eq!(self.asks.len(), expected.len());
         for (&[x, y], expected) in self.asks.iter().zip(expected) {
             let at = GridCell::new(x, y).unwrap();
-            let block = super::geometry(live).room().span(Span::one(at))().unwrap();
+            let block = super::geometry(live).room().span(Span::one(at))()
+                .unwrap()
+                .block;
             let (material, exit) = match expected {
                 Contact::Exit((material, id)) => (*material, Some(*id)),
                 Contact::Cell([material]) => (*material, None),
@@ -308,11 +314,11 @@ impl DoorCase {
         };
         let inputs = rooms::doors::Inputs {
             play,
-            turn_ready: true.into(),
+            turn_ready: rooms::doors::PassageWork::Ready,
             contents: rooms::doors::ContentsProgress::BeforeSet,
-            publishes: true.into(),
-            sounds_sent: true.into(),
-            timer_running: false.into(),
+            publishes: rooms::doors::PassagePublication::Publishes,
+            sounds_sent: rooms::doors::PassageSounds::Sent,
+            timer_running: rooms::doors::PassageTimer::Dormant,
             doorway: None,
             escape: rooms::doors::EscapeContext::NoEscape,
             groups: [rooms::doors::ColourGroup::Other; render::PALETTE_SLOTS],
@@ -335,7 +341,7 @@ impl DoorCase {
         let rules = rooms::doors::Rules::default();
         let start = rooms::doors::Doors::Play.step(scene.clone(), &inputs, &rules);
         let Some(id) = expected.doorway else {
-            assert_eq!(expected.passage, Some(false));
+            assert_eq!(expected.passage, Some(PassageOutcome::NoPassage));
             assert_eq!(start.doors(), &rooms::doors::Doors::Play);
             return Vec::from([start]);
         };
@@ -490,10 +496,10 @@ pub(crate) fn run(case: &DoorCase) {
                 types::room_cell::CellKind::Solid,
             );
         }
-        if stage.save == CheckpointStep::Requested {
+        if stage.save.is_some() {
             checkpoint = Some(live.checkpoint().unwrap());
         }
-        if stage.restore == CheckpointStep::Requested {
+        if stage.restore.is_some() {
             let mut fresh = super::load(&rooms, program).unwrap();
             case.check_contacts(&rooms, &fresh, &stage.fresh.as_ref().unwrap().contacts);
             assert_ne!(fresh.blocks.cells, live.blocks.cells);
@@ -516,10 +522,10 @@ pub(crate) fn run(case: &DoorCase) {
             .iter()
             .map(|expected| case.observe((&rooms, program), &live, expected))
             .collect();
-        if stage.restore == CheckpointStep::Requested {
+        if stage.restore.is_some() {
             assert_eq!(saved_cuts.as_ref(), Some(&cuts));
         }
-        if stage.save == CheckpointStep::Requested {
+        if stage.save.is_some() {
             saved_cuts = Some(cuts);
         }
     }

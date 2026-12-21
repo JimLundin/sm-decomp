@@ -15,6 +15,7 @@ use game::production::{
         CutEnd, Discovery, DiscoveryOrder, DiscoveryRequest, DiscoveryState, Frame, Publication,
         RoomView,
     },
+    played::intro_rooms::Start,
 };
 
 use game::{IntroState, ModeState};
@@ -78,10 +79,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         Discovery::new(assets).map_err(|_| data_failure(None, "discovery scene admission"))?;
     let (rows, seed) = intro_sources::origin(case, sources, &lock)?;
     if seed.wram.len() != 0x2_0000
-        || !super::played::intro::waiting_for_room(
-            &seed.wram,
-            game::production::played::intro_rooms::Start::Discovery,
-        )?
+        || super::played::intro::waiting_room(&seed.wram)? != Some(Start::Discovery)
         || word(&seed, 0x1a57) != 0
         || word(&seed, 0x1b39) != 0
         || word(&seed, 0x1b37) != 0
@@ -107,6 +105,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
             expected.push(
                 native
                     .at(previous, current)
+                    .transpose()?
                     .ok_or_else(|| data_failure(Some(cut), "discovery native observations"))?,
             );
             Ok(())
@@ -120,7 +119,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     )
 }
 
-#[derive(Clone, Copy, serde::Deserialize)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub enum EggStage {
     Absent,
     Waiting,
@@ -156,7 +155,7 @@ pub fn replay_hatch(
             .iter()
             .copied()
             .map(HatchObservation::cut)
-            .collect(),
+            .collect::<Result<Vec<_>, _>>()?,
     )?;
     let mut receipt = super::runner::Receipt::default();
     super::runner::run_schedule(
@@ -210,6 +209,20 @@ pub(crate) struct NativeCut<'a> {
     pub current: &'a FrameRecord,
 }
 
+fn room_in_front(record: &FrameRecord) -> Result<Option<Start>, Outcome> {
+    if word(record, 0x1a57) == 0 {
+        return Ok(None);
+    }
+    let picture = super::played::intro::delivery::selected_picture(&record.wram)?;
+    Ok(Some(
+        if picture == Some(scenes::intro::ScenePicture::Discovery) {
+            Start::Discovery
+        } else {
+            Start::Fight
+        },
+    ))
+}
+
 #[derive(Clone, Default)]
 pub(crate) struct Played(observations::Native);
 
@@ -221,26 +234,24 @@ impl Played {
         end: CutEnd,
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
         let NativeCut { previous, current } = records;
-        let visible = |record: &FrameRecord| {
-            Ok::<_, Outcome>(
-                word(record, 0x1a57) != 0
-                    && super::played::intro::delivery::discovery_selected(&record.wram)?,
-            )
-        };
-        if !visible(previous)? && !visible(current)? {
+        if room_in_front(previous)? != Some(Start::Discovery)
+            && room_in_front(current)? != Some(Start::Discovery)
+        {
             return Ok((Vec::new(), Vec::new()));
         }
         let expected = self
             .0
             .compared_state(previous, current)
-            .ok_or_else(|| data_failure(None, "played discovery native observations"))?;
+            .ok_or_else(|| data_failure(None, "played discovery native observations"))?
+            .fields()?;
         if matches!(end, CutEnd::Unfinished) {
             return Ok((Vec::new(), Vec::new()));
         }
         let (state, scene) = encounter;
         let dormant = DiscoveryState::dormant();
         let actual = observations::state(state.unwrap_or(&dormant), scene.map(Discovery::scene))
-            .ok_or_else(|| data_failure(None, "played discovery picture position"))?;
+            .ok_or_else(|| data_failure(None, "played discovery picture position"))?
+            .fields()?;
         Ok((expected, actual))
     }
 }
@@ -261,12 +272,13 @@ pub(crate) fn actual(
         Projection::Full(bank) => actual_fields(state, scene, output, bank),
         Projection::Hatch => {
             let mut fields = observations::state(state, Some(scene.scene()))
-                .ok_or_else(|| data_failure(None, "discovery picture position"))?;
+                .ok_or_else(|| data_failure(None, "discovery picture position"))?
+                .fields()?;
             let Some(cut) = output else {
-                fields.push(observations::page_three(DiscoveryReply::Playing));
+                fields.push(observations::page_three(DiscoveryReply::Playing)?);
                 return Ok(fields);
             };
-            fields.push(observations::page_three(cut.reply));
+            fields.push(observations::page_three(cut.reply)?);
             Ok(fields)
         }
     }
@@ -279,14 +291,12 @@ fn actual_fields(
     bank: &sound::EffectBank,
 ) -> Result<Vec<Observation>, Outcome> {
     let mut fields = observations::state(state, Some(scene.scene()))
-        .ok_or_else(|| data_failure(None, "discovery picture position"))?;
+        .ok_or_else(|| data_failure(None, "discovery picture position"))?
+        .fields()?;
     let sounds = output
         .into_iter()
         .flat_map(|o| &o.sounds)
-        .map(|&offer| {
-            let (group, number, allowance) = super::sender_offer::opening(bank, offer)?;
-            Ok::<_, Outcome>((u16::from_be_bytes([group, number]), allowance))
-        })
+        .map(|&offer| super::sender_offer::opening(bank, offer))
         .collect::<Result<Vec<_>, _>>()?
         .into_iter();
     let Some(publication) = output else {
@@ -294,17 +304,17 @@ fn actual_fields(
             sounds,
             DiscoveryReply::Playing,
             actors::clock::Participation::Skipped,
-        ));
-        fields.push(observations::picture(None));
+        )?);
+        fields.push(observations::picture(None)?);
         return Ok(fields);
     };
     fields.extend(observations::effects(
         sounds,
         publication.reply,
         publication.room,
-    ));
+    )?);
     let drawing = observations::draw(publication)?;
-    fields.push(observations::picture(drawing));
+    fields.push(observations::picture(drawing.as_ref())?);
     Ok(fields)
 }
 
@@ -347,6 +357,7 @@ impl PlayedWitness {
         let expected = self
             .0
             .at(records.previous, records.current)
+            .transpose()?
             .ok_or_else(|| data_failure(Some(cut), "native discovery cut"))?;
         let actual = actual_fields(state, scene, publication, bank)?;
         super::compared(cut, &expected.fields, &actual)?;

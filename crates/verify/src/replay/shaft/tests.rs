@@ -35,7 +35,7 @@ fn the_pad_and_the_cover_are_read_from_their_slots_and_hold_her() {
     assert_eq!(pad.figure(&program).unwrap().look, AlternatingLook::Second);
     assert_eq!(
         actual(&read, &program).unwrap(),
-        expected(&wram, ElevatorHold::Absent).unwrap()
+        expected(&wram, ElevatorAtStart::Unlocked).unwrap()
     );
     write(&mut wram, HOLD + 0x22, 4);
     assert!(pad_and_cover(&wram, &program).is_err());
@@ -62,11 +62,14 @@ fn equal_art_does_not_hide_a_different_pad_row_or_hold() {
     let program = PadProgram::new(show, [show]);
     let held = pad_and_cover(&wram, &program).unwrap();
     let observed = actual(&held, &program).unwrap();
-    assert_eq!(observed, expected(&wram, ElevatorHold::Absent).unwrap());
+    assert_eq!(
+        observed,
+        expected(&wram, ElevatorAtStart::Unlocked).unwrap()
+    );
     for (address, value) in [(HOLD, 1), (INSTRUCTION, 0xa291)] {
         let mut changed = wram.clone();
         write(&mut changed, address, value);
-        let other = expected(&changed, ElevatorHold::Absent).unwrap();
+        let other = expected(&changed, ElevatorAtStart::Unlocked).unwrap();
         assert_ne!(observed[0], other[0]);
         assert_eq!(observed[1], other[1]);
     }

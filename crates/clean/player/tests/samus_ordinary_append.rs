@@ -30,6 +30,9 @@ enum Size {
     Large,
 }
 
+#[derive(Clone, Copy, Deserialize)]
+struct Look(u16, u16, u16, Flip);
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AppendVector {
@@ -51,9 +54,9 @@ struct AppendVector {
     groups: Option<Vec<Placing>>,
     group_counts: Option<Vec<usize>>,
     sizes: Option<Vec<Size>>,
-    looks: Option<Vec<[u16; 4]>>,
-    raw_look: Option<[u16; 4]>,
-    normalized_look: Option<[u16; 4]>,
+    looks: Option<Vec<Look>>,
+    raw_look: Option<Look>,
+    normalized_look: Option<Look>,
     first_lower_settings: Option<u8>,
     cases: Option<Vec<Case>>,
     refusal: Option<String>,
@@ -83,6 +86,12 @@ struct AppendVector {
     _after_settings: Option<IgnoredAny>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum PictureAccess {
+    Unread,
+    Opened,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Case {
@@ -92,7 +101,7 @@ struct Case {
     refusal: Option<String>,
     missing: Option<String>,
     #[serde(rename = "opens_picture")]
-    _opens_picture: Option<bool>,
+    _opens_picture: Option<PictureAccess>,
     #[serde(rename = "span")]
     _span: Option<IgnoredAny>,
     #[serde(rename = "next")]
@@ -159,14 +168,7 @@ const fn point([x, y]: [u16; 2]) -> Pair<Wrapping<u16>> {
     }
 }
 
-fn flips(bits: u16) -> Pair<bool> {
-    Pair {
-        x: bits & 1 != 0,
-        y: bits & 2 != 0,
-    }
-}
-
-fn style([picture, palette, priority, flip]: [u16; 4], size: Size) -> ObjectStyle {
+fn style(Look(picture, palette, priority, flip): Look, size: Size) -> ObjectStyle {
     ObjectStyle {
         tile: picture,
         palette: u8::try_from(palette).unwrap(),
@@ -175,11 +177,11 @@ fn style([picture, palette, priority, flip]: [u16; 4], size: Size) -> ObjectStyl
             Size::Large => ObjectSize::Large,
         },
         priority: u8::try_from(priority).unwrap(),
-        flips: flips(flip),
+        flip,
     }
 }
 
-fn sprite_look([picture, palette, priority, flip]: [u16; 4], size: Size) -> SpriteLook {
+fn sprite_look(Look(picture, palette, priority, flip): Look, size: Size) -> SpriteLook {
     SpriteLook {
         size: match size {
             Size::Small => SpriteSize::Small,
@@ -188,31 +190,31 @@ fn sprite_look([picture, palette, priority, flip]: [u16; 4], size: Size) -> Spri
         picture: SpritePicture::new(picture).unwrap(),
         colour_row: SpriteColourRow::new(u8::try_from(palette).unwrap()).unwrap(),
         priority: SpritePriority::new(u8::try_from(priority).unwrap()).unwrap(),
-        flip: Flip::from_axes(flips(flip)),
+        flip,
     }
 }
 
-fn map_piece([x, y]: [i32; 2], look: [u16; 4], size: Size) -> BodyPiece {
+fn map_piece([x, y]: [i32; 2], look: Look, size: Size) -> BodyPiece {
     BodyObject {
         position: Pair { x, y },
         style: style(look, size),
     }
 }
 
-fn chest([left, up]: [i32; 2], [picture, palette, priority, flip]: [u16; 4]) -> ChestPiece {
+fn chest([left, up]: [i32; 2], Look(picture, palette, priority, flip): Look) -> ChestPiece {
     ChestPiece {
         left,
         up,
         tile: picture,
         palette: u8::try_from(palette).unwrap(),
         priority: u8::try_from(priority).unwrap(),
-        flips: flips(flip),
+        flip,
     }
 }
 
 fn map_pieces(
     offsets: &[[i32; 2]],
-    styles: &mut impl Iterator<Item = ([u16; 4], Size)>,
+    styles: &mut impl Iterator<Item = (Look, Size)>,
 ) -> Vec<BodyPiece> {
     offsets
         .iter()
@@ -221,7 +223,7 @@ fn map_pieces(
         .collect()
 }
 
-const PLAIN_LOOK: [u16; 4] = [1, 0, 0, 0];
+const PLAIN_LOOK: Look = Look(1, 0, 0, Flip::None);
 
 fn plain_map(count: usize, size: Size) -> Vec<BodyPiece> {
     vec![map_piece([0, 0], PLAIN_LOOK, size); count]
@@ -295,7 +297,7 @@ impl Projected<'_> {
         self.vector.sizes.as_deref().unwrap()
     }
 
-    fn looks(&self) -> &[[u16; 4]] {
+    fn looks(&self) -> &[Look] {
         self.vector.looks.as_deref().unwrap()
     }
 
@@ -528,14 +530,14 @@ fn check_late_refusal(vector: &AppendVector) {
             Some(plain_map(counts[2], Size::Small)),
         ),
     );
-    let resolved: Vec<bool> = draws
-        .iter()
-        .map(|draw| draw.sprite_group().is_some())
-        .collect();
-    assert_eq!(
-        resolved,
-        [true, true, false],
-        "{id}: each group resolves on its own, the oversized lower alone refused"
+    let [upper, chest, lower] = draws.as_slice() else {
+        panic!("{id}: expected three groups");
+    };
+    assert!(upper.sprite_group().is_some(), "{id}: upper resolves");
+    assert!(chest.sprite_group().is_some(), "{id}: chest resolves");
+    assert!(
+        lower.sprite_group().is_none(),
+        "{id}: oversized lower is refused"
     );
     appended(&draws[..2], vector.start.unwrap());
 }

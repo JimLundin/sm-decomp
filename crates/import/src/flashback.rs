@@ -42,17 +42,19 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
             Some(image)
         })?;
     Ok(Scene {
-        programs: EncounterContent {
+        scene: EncounterContent {
             normal_palette,
             brain: brain.0,
             ring,
             small_burst,
             large_burst,
         },
-        brain: brain.1,
-        ring: ring_art,
-        small_burst: small_art,
-        large_burst: large_art,
+        art: data::assets::flashback::Art {
+            brain: brain.1,
+            ring: ring_art,
+            small_burst: small_art,
+            large_burst: large_art,
+        },
     })
 }
 

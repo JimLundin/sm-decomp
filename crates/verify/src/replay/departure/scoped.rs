@@ -3,42 +3,54 @@ use game::production::Production;
 use oracle_record::FrameRecord;
 
 const RANDOM: usize = 0x05e5;
-const ENTRY_DOOR: usize = 0x078d;
 const GAME_STATE: usize = 0x0998;
 const LOADING: u16 = 6;
 
-fn observed(random: u16, door: u16, loading: i64) -> Vec<Observation> {
-    Vec::from([
+#[derive(Clone, Copy, serde::Serialize)]
+enum RoomEntry {
+    Carried,
+    Loading,
+}
+
+fn observed(
+    random: u16,
+    door: Option<types::DoorwayId>,
+    entry: RoomEntry,
+) -> Result<Vec<Observation>, Outcome> {
+    Ok(Vec::from([
         Observation::quantity("departure.random", i64::from(random)),
-        Observation::quantity("departure.entry-door", i64::from(door)),
-        Observation::quantity("departure.loading", loading),
-    ])
+        Observation::encoded("departure.entry-door", &door)?,
+        Observation::encoded("departure.loading", &entry)?,
+    ]))
 }
 
 pub(crate) fn expected(now: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
-    Ok(observed(
+    observed(
         word(now, RANDOM)?,
-        word(now, ENTRY_DOOR)?,
-        i64::from(word(now, GAME_STATE)? == LOADING),
-    ))
+        crate::replay::landing_site::entry_door(now)?,
+        if word(now, GAME_STATE)? == LOADING {
+            RoomEntry::Loading
+        } else {
+            RoomEntry::Carried
+        },
+    )
 }
 
 pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcome> {
     let run = production
         .departure()
         .ok_or_else(|| data_failure(None, "departure scoped state"))?;
-    let door = match run.departure.entry_door {
-        None => 0,
-        Some(door) => import::world::doorway_pointer(door)
-            .ok_or_else(|| data_failure(None, "departure entry door"))?,
-    };
     let clock = production
         .world()
         .frame_clock
         .ok_or_else(|| data_failure(None, "departure clock"))?;
-    Ok(observed(
+    observed(
         clock.random.number.0,
-        door,
-        i64::from(run.loading()),
-    ))
+        run.departure.entry_door,
+        if run.loading() {
+            RoomEntry::Loading
+        } else {
+            RoomEntry::Carried
+        },
+    )
 }

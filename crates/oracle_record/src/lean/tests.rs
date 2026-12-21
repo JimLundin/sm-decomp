@@ -1,5 +1,5 @@
 use super::*;
-use crate::{CpuRegisters, Cut, Pad, PpuRegisters};
+use crate::Pad;
 
 fn record(index: u64, change: u8) -> FrameRecord {
     let mut wram = vec![0x55; 0x2_0000];
@@ -11,22 +11,10 @@ fn record(index: u64, change: u8) -> FrameRecord {
         *word = u16::from(change);
     }
     FrameRecord {
-        index,
         video_frame: 100,
         pad: Pad(0x8010),
-        cut: Cut::VblankWithoutNmi,
         joypad_reads: 1,
-        wait_entry: None,
-        overscan: false,
-        cpu: CpuRegisters::default(),
-        wram: wram.into_boxed_slice(),
-        vram,
-        cgram: vec![0x7FFF; 0x100].into_boxed_slice(),
-        oam: vec![1; 0x220].into_boxed_slice(),
-        sram: vec![2; 0x2000].into_boxed_slice(),
-        ppu: PpuRegisters::default(),
-        apu_log: Vec::new(),
-        hits: Vec::new(),
+        ..FrameRecord::fixture(index, wram, vram, 0x2000)
     }
 }
 
@@ -46,7 +34,7 @@ fn chain(records: &[FrameRecord]) -> Vec<Vec<u8>> {
             encode(
                 record,
                 &mut memories,
-                position.is_multiple_of(KEY_INTERVAL),
+                MemoryRecord::at(u64::try_from(position).unwrap()),
                 &mut bytes,
             );
             bytes
@@ -61,7 +49,7 @@ fn a_chain_decodes_to_its_records() {
     let mut memories = Memories::default();
     for (bytes, record) in encoded.iter().zip(&records) {
         let decoded = decode(bytes, &mut memories);
-        assert_eq!(decoded.map(|decoded| same(&decoded, record)), Ok(true));
+        assert!(same(&decoded.expect("record decodes"), record));
     }
     let whole = match encoded.first() {
         Some(bytes) => bytes.len(),
@@ -100,4 +88,32 @@ fn short_and_long_bytes_are_refused() {
         decode(&bytes, &mut Memories::default()).map(|_| ()),
         Err(CodecError::Trailing(1))
     );
+}
+
+#[test]
+fn retired_versions_and_unknown_memory_tags_are_refused() {
+    let encoded = chain(&[record(0, 0), record(1, 9)]);
+    assert_eq!(&encoded[0][..6], b"SMFL\x02W");
+    assert_eq!(&encoded[1][..6], b"SMFL\x02D");
+    assert_eq!(&encoded[0][10..15], b"SMFR\x03");
+    let mut retired = encoded[0].clone();
+    retired[4] = 1;
+    assert_eq!(
+        decode(&retired, &mut Memories::default()).map(|_| ()),
+        Err(CodecError::BadVersion(1))
+    );
+    let mut retired = encoded[0].clone();
+    retired[14] = 2;
+    assert_eq!(
+        decode(&retired, &mut Memories::default()).map(|_| ()),
+        Err(CodecError::BadVersion(2))
+    );
+    for tag in [0, 1, b'?'] {
+        let mut unknown = encoded[0].clone();
+        unknown[5] = tag;
+        assert_eq!(
+            decode(&unknown, &mut Memories::default()).map(|_| ()),
+            Err(CodecError::BadTag { field: "kind", tag })
+        );
+    }
 }

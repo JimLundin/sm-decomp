@@ -32,48 +32,44 @@ use types::program::{At, Cursor, Frames, Step, StepIndex, Times};
 use types::{Pair, Px};
 
 pub const OPENING_MASKED: &[&str] = &[
-    "VRAM: the intro's tiles, the opening's words, page 1's letters and the eyes (E2)",
-    "CGRAM: the opening's and page 1's colours, the intro's palettes as its setup loads them (content through T1's load)",
-    "OAM: the caret (E1)",
-    "the PPU mirrors the stages write: the layers and scrolls (E3, E4)",
-    "what the intro's first frame sets outside it: her State and her drawing, the equipment lent and the button bindings, the area, the room's size, the door, layer 1's place, the line program and the colour effects (their owners', none in the loop before the battle on Zebes)",
+    "opening art, text on the first page and eyes (E2)",
+    "opening and first-page colours during setup (T1)",
+    "the opening caret (E1)",
+    "scroll and layering during the opening (E3, E4)",
+    "Samus, the room and colour effects before the encounter on Zebes",
 ];
 
 pub const MASKED: &[&str] = &[
-    "VRAM: the scene's tiles, page 5's, and the eyes' and the letters' tile words (E2)",
-    "OAM: the baby and the caret (E1)",
-    "the colour blend's bands while a dissolve runs, the HDMA object (E3)",
-    "the PPU mirrors the stages write: the layers and colour math (E3)",
-    "during flight: cycling colours, mode 7 art, sprite pictures, label tile attributes and the random draw during lag",
-    "during arrival: the cartridge write and intermediate room setup before HUD publication",
+    "last-page art, eyes and lettering (E2)",
+    "the baby and the caret on the last page (E1)",
+    "the colour blend's bands while a dissolve runs (E3)",
+    "layer blending on the last page (E3)",
 ];
 
 const SEED_HELD: &[&str] = &[
-    "from inside the last pages, the intro's State as the seed's work RAM holds it: the stage, the dissolve's count, the colours' levels and steps and the colours shown, the picture's height, the baby, the page, the eyes, the caret, the glows, the click turn and the brightness; as the intro begins, only that it begins",
+    "the Intro stage at entry and, for a later start, the page, dissolve, colours, picture height, baby, eyes, caret, glows, click timing and brightness",
     "the music request queue at the seed and the language from the options",
     "the pad as the game last latched it, which the movie's presses follow",
 ];
 
 const LAST_PAGES_HELD: &[&str] = &[
+    super::start::ROOM_GOAL,
     "the last pages' stage, scripts, colours, brightness, and options language",
     "the pad latch, music request queue, both frame counts and the random sequence",
-    "Samus's health, the player's saved item bindings, shot charge, sound occupancy and room quake",
-    super::start::ARRIVAL_SCREENS,
+    "Samus's health, the player's saved item bindings, shot charge and room quake",
 ];
 
 const BORROWED: &[&str] = &[
-    "lag: whether each cut's frame of work finished",
+    super::FINISHED,
+    super::POLLS,
     "lag: when a music set upload can return",
 ];
-
-const FLASHBACK_BORROWED: &[&str] = &[
-    "lag: whether each cut's frame of work finished",
-    "Zebes encounter: the independently located expiry of its explosion hold",
-];
+const FLASHBACK: &str = "Zebes encounter: the independently located expiry of its explosion hold";
+const DISCOVERY: &str = "Discovery's page change in a seeded delivery scene";
 
 pub(crate) const FLASHBACK_MASKED: &[&str] = &[
     "Zebes room play: demo, collision, movement, equipment, weapons and encounter",
-    "the encounter's shake, palette effects, renderers' VRAM, OAM and CGRAM and layer mirrors",
+    "the encounter's camera shake, palette effects, sprites, backgrounds and layer composition",
 ];
 
 fn fight_reply(began: &FrameRecord, current: &FrameRecord) -> Result<FightReply, Outcome> {
@@ -122,20 +118,28 @@ const STAGES: [(u16, IntroStage); 23] = [
     (0xbca0, IntroStage::Done),
 ];
 
-pub(crate) fn active(wram: &[u8]) -> Result<bool, Outcome> {
-    Ok(word(wram, source::GAME_STATE)? == INTRO)
+pub(crate) fn intro_mode(
+    wram: &[u8],
+) -> Result<Option<game::production::played::front_end::Mode>, Outcome> {
+    use game::production::played::front_end::Mode;
+    Ok(match word(wram, source::GAME_STATE)? {
+        INTRO => Some(Mode::Intro),
+        _ => None,
+    })
 }
 
-pub(crate) fn waiting_for_room(
+pub(crate) fn waiting_room(
     wram: &[u8],
-    room: game::production::played::intro_rooms::Start,
-) -> Result<bool, Outcome> {
+) -> Result<Option<game::production::played::intro_rooms::Start>, Outcome> {
     use game::production::played::intro_rooms::Start;
-    let stage = match room {
-        Start::Fight => IntroStage::PageOneWaits,
-        Start::Discovery => IntroStage::PageTwoWaits,
-    };
-    Ok(active(wram)? && STAGES.contains(&(word(wram, source::CINEMATIC_ACTIVE)?, stage)))
+    if intro_mode(wram)?.is_none() {
+        return Ok(None);
+    }
+    Ok(match script_stage(word(wram, source::CINEMATIC_ACTIVE)?) {
+        Some(IntroStage::PageOneWaits) => Some(Start::Fight),
+        Some(IntroStage::PageTwoWaits) => Some(Start::Discovery),
+        _ => None,
+    })
 }
 
 const LANGUAGE: WramWord = wram("JAPANESE_TEXT", 0x09e2);
@@ -205,7 +209,7 @@ pub(crate) enum Part {
 }
 
 pub(crate) fn starts(wram: &[u8]) -> Result<Option<Part>, Outcome> {
-    if !active(wram)? {
+    if intro_mode(wram)?.is_none() {
         return Ok(None);
     }
     Ok(match word(wram, source::CINEMATIC_ACTIVE)? {
@@ -229,7 +233,7 @@ impl Scenes {
     }
 
     pub(crate) fn from_import(assets: &data::assets::Content, places: Places, part: Part) -> Self {
-        let content = intro::content(&assets.scenes.intro);
+        let content = assets.scenes.intro.scene.clone();
         Self {
             reading: Reading {
                 places,
@@ -262,12 +266,12 @@ impl Scenes {
             part: self.reading.part,
             state: &recorded,
             colours: &shown(&current.wram)?,
-        });
+        })?;
         let actual = observations(&View {
             part: self.reading.part,
             state: &state.intro,
             colours: &state.colours,
-        });
+        })?;
         Ok((expected, actual))
     }
 }
@@ -276,16 +280,18 @@ fn not_begun(
     current: &FrameRecord,
     state: &intro::State,
 ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
-    let mut expected = brightness(brightness_of(&current.wram)?);
-    let mut actual = brightness(state.intro.brightness);
+    let mut expected = brightness(brightness_of(&current.wram)?)?;
+    let mut actual = brightness(state.intro.brightness)?;
     if finished(current) {
         let function = word(&current.wram, source::CINEMATIC_ACTIVE)?;
-        let recorded = stage_observation(function);
-        expected.push(Observation::quantity("intro.stage", recorded));
-        actual.push(Observation::quantity(
+        expected.push(Observation::encoded(
             "intro.stage",
-            stage_code(state.intro.stage),
-        ));
+            &script_stage(function),
+        )?);
+        actual.push(Observation::encoded(
+            "intro.stage",
+            &Some(state.intro.stage),
+        )?);
     }
     Ok((expected, actual))
 }
@@ -295,13 +301,6 @@ fn script_stage(function: u16) -> Option<IntroStage> {
         .iter()
         .find(|(at, _)| *at == function)
         .map(|&(_, stage)| stage)
-}
-
-fn stage_observation(function: u16) -> i64 {
-    let Some(stage) = script_stage(function) else {
-        return -1;
-    };
-    stage_code(stage)
 }
 
 pub(crate) struct Origin<'a> {
@@ -322,26 +321,10 @@ pub(crate) fn play(
         content,
         mut reading,
     } = Scenes::import(rom, part)?;
-    let report = |held, stop| Report {
-        row: row.to_owned(),
-        start,
-        held,
-        stop,
-        seed_held: if part == Part::LastPages {
-            LAST_PAGES_HELD
-        } else {
-            SEED_HELD
-        },
-        borrowed: match part {
-            Part::Flashback => FLASHBACK_BORROWED,
-            Part::LastPages => super::flight::BORROWED,
-            Part::Opening | Part::Delivery => BORROWED,
-        },
-        masked: match part {
-            Part::Opening => OPENING_MASKED,
-            Part::Flashback | Part::Delivery => FLASHBACK_MASKED,
-            Part::LastPages => MASKED,
-        },
+    let seed_held = if part == Part::LastPages {
+        LAST_PAGES_HELD
+    } else {
+        SEED_HELD
     };
     let admitted = word(&seed.wram, LANGUAGE).and_then(|language| {
         let language = match language {
@@ -362,16 +345,32 @@ pub(crate) fn play(
     });
     let state = match admitted {
         Ok(state) => state,
-        Err(outcome) => return Ok(report(0, Stop::At(super::at(start, outcome)))),
+        Err(outcome) => {
+            return Ok(rows.report(
+                row,
+                start,
+                seed_held,
+                0,
+                Stop::At(super::at(start, outcome)),
+            ));
+        }
     };
     let controller = match Controller::seeded(&seed.wram) {
         Ok(controller) => controller,
-        Err(outcome) => return Ok(report(0, Stop::At(super::at(start, outcome)))),
+        Err(outcome) => {
+            return Ok(rows.report(
+                row,
+                start,
+                seed_held,
+                0,
+                Stop::At(super::at(start, outcome)),
+            ));
+        }
     };
     let script = playback(state, &seed)?;
     let run = match Run::admit(script, content, reading, start) {
         Ok(run) => run,
-        Err(outcome) => return Ok(report(0, Stop::At(outcome))),
+        Err(outcome) => return Ok(rows.report(row, start, seed_held, 0, Stop::At(outcome))),
     };
     let (held, stop) = through(
         run,
@@ -383,7 +382,7 @@ pub(crate) fn play(
             controller,
         },
     )?;
-    Ok(report(held, stop))
+    Ok(rows.report(row, start, seed_held, held, stop))
 }
 
 struct Playback {
@@ -411,6 +410,7 @@ fn through(
             super::frame::seed(&seed.wram)?,
             super::start::arrival(&seed.wram)?,
             super::start::ArrivalInputs::last_pages(&seed.wram)?,
+            Box::new(super::colours::goal(&seed.wram)?),
         ))
     } else {
         None
@@ -423,7 +423,9 @@ fn through(
         if current.video_frame != previous.video_frame.wrapping_add(1) {
             return Err(data_failure(Some(cut), "played rows join"));
         }
-        if last_pages.is_some() && super::flight::starts(&previous.wram)? {
+        if last_pages.is_some()
+            && super::flight::start(&previous.wram)? == super::flight::Start::Begins
+        {
             return Ok((
                 held,
                 Stop::At(Outcome::Difference {
@@ -431,6 +433,21 @@ fn through(
                     field: "flight.active".into(),
                 }),
             ));
+        }
+        match run.reading.part {
+            Part::Opening => rows.admit(BORROWED, OPENING_MASKED),
+            Part::LastPages => rows.admit(BORROWED, MASKED),
+            Part::Delivery | Part::Flashback => {
+                rows.admit(BORROWED, FLASHBACK_MASKED);
+                if finished(&current) {
+                    let reply = if run.reading.part == Part::Flashback {
+                        FLASHBACK
+                    } else {
+                        DISCOVERY
+                    };
+                    rows.admit(&[reply], &[]);
+                }
+            }
         }
         let input = InputCut {
             controller,
@@ -453,7 +470,7 @@ fn through(
             return Ok((held, Stop::At(outcome)));
         }
         if cut < end
-            && let Some((frame, arrival, input)) = last_pages
+            && let Some((frame, arrival, input, ref goal)) = last_pages
             && let Some(journey) =
                 game::production::played::flight::Journey::after_intro(&run.intro(cut)?.scene)
         {
@@ -462,6 +479,7 @@ fn through(
                 frame,
                 controller,
                 arrival,
+                goal: goal.clone(),
                 input,
             };
             let next = checkpoint.continue_flight(journey, cut)?;
@@ -482,11 +500,16 @@ fn advance_last_pages(
     frame: &mut game::production::played::frame::State,
     current: &FrameRecord,
 ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
-    let complete = finished(current);
-    *frame = frame.after_intro_frame(complete.into());
+    use rooms::doors::PassageWork;
+    let work = if finished(current) {
+        PassageWork::Ready
+    } else {
+        PassageWork::Pending
+    };
+    *frame = frame.after_intro_frame(work);
     let mut expected = super::frame::expected(&current.wram)?.to_vec();
     let mut actual = super::frame::actual(*frame).to_vec();
-    if complete {
+    if work == PassageWork::Ready {
         expected.push(super::frame::random_observation(super::frame::random(
             &current.wram,
         )?));
@@ -502,6 +525,7 @@ pub(crate) struct Departure {
     pub(crate) frame: game::production::played::frame::State,
     pub(crate) controller: Controller,
     pub(crate) arrival: game::production::flight_admission::ArrivalCarry,
+    pub(crate) goal: Box<render::Palette>,
     pub(crate) input: super::start::ArrivalInputs,
 }
 
@@ -519,6 +543,7 @@ impl Departure {
             owners: game::production::flight_admission::Continuation {
                 journey,
                 arrival: restored.arrival,
+                goal: game::production::flight_admission::RoomGoal::Seeded(restored.goal),
                 opening: restored.intro.opening,
             },
             frame: restored.frame,
@@ -651,21 +676,20 @@ fn actual(
     report: Option<&Frame>,
 ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
     let Some(report) = report else {
-        let semantics = brightness(state.intro.brightness);
-        let outputs = if part == Part::Flashback {
-            Vec::from([Observation::quantity("intro.frame-finished", 0)])
-        } else {
-            Vec::new()
-        };
+        let semantics = brightness(state.intro.brightness)?;
+        let outputs = lag_observations(part)?;
         return Ok((semantics, outputs));
     };
     let semantics = observations(&View {
         part,
         state: &state.intro,
         colours: &state.colours,
-    });
+    })?;
     let outputs = Reported {
-        caret: CaretVisibility::from(report.caret.is_some()),
+        caret: match report.caret {
+            Some(_) => CaretVisibility::Shown,
+            None => CaretVisibility::Hidden,
+        },
         clicks: count(
             report,
             IntroEvent::Effect(sound::EffectOffer::usual(sound::CueId::IntroClick)),
@@ -676,19 +700,18 @@ fn actual(
             .map(crate::replay::music_request::words)
             .map(|offer| offer.map(|pair| pair[0]))
             .collect::<Result<_, _>>()?,
-        equipment: ReturnedEquipment::from(
-            count(report, IntroEvent::EquipmentSet(RETURNED_EQUIPMENT)) > 0,
-        ),
+        equipment: if count(report, IntroEvent::EquipmentSet(RETURNED_EQUIPMENT)) > 0 {
+            ReturnedEquipment::Returned
+        } else {
+            ReturnedEquipment::Unchanged
+        },
     };
-    let mut outputs = outputs.observations();
+    let mut outputs = outputs.observations()?;
     if part == Part::Flashback {
         outputs.extend([
-            Observation::quantity("intro.frame-finished", 1),
-            event_observation(&report.events),
-            Observation::quantity(
-                "intro.palette-published",
-                i64::from(report.colours.is_some()),
-            ),
+            CutEnd::Finished.observation()?,
+            event_observation(&report.events)?,
+            PalettePublication::of(report.colours.as_ref()).observation()?,
         ]);
         if let Some(palette) = &report.colours {
             outputs.extend([
@@ -700,34 +723,42 @@ fn actual(
     Ok((semantics, outputs))
 }
 
-fn event_observation(events: &[IntroEvent]) -> Observation {
-    use FlashbackRequest::{HideFightSamusAndShots, StartZebesFight};
-    use PictureLayout::{PlainFight, PlainText, SplitBlend};
-    Observation {
-        field: "intro.events".into(),
-        bytes: events
-            .iter()
-            .filter_map(|event| {
-                Some(match event {
-                    IntroEvent::Flashback(StartZebesFight) => 1,
-                    IntroEvent::Layout(SplitBlend) => 2,
-                    IntroEvent::TextCleared => 3,
-                    IntroEvent::Layout(PlainFight) => 4,
-                    IntroEvent::FlashingLightsBegin => 5,
-                    IntroEvent::TextUpdates(TextTiles::Paused) => 6,
-                    IntroEvent::TextUpdates(TextTiles::Resumed) => 7,
-                    IntroEvent::Flashback(HideFightSamusAndShots) => 8,
-                    IntroEvent::Layout(PlainText) => 9,
-                    IntroEvent::Discovery(scenes::intro::DiscoveryRequest::StartDiscovery) => 10,
-                    IntroEvent::Discovery(scenes::intro::DiscoveryRequest::FinishDiscovery) => 11,
-                    IntroEvent::PictureSelected(scenes::intro::ScenePicture::Discovery) => 12,
-                    IntroEvent::PictureSelected(scenes::intro::ScenePicture::Delivery) => 13,
-                    IntroEvent::PictureSelected(scenes::intro::ScenePicture::Examination) => 14,
-                    IntroEvent::Layout(PictureLayout::PlainScene) => 15,
-                    IntroEvent::Effect(_) | IntroEvent::EquipmentSet(_) => return None,
-                })
-            })
-            .collect(),
+fn event_observation(events: &[IntroEvent]) -> Result<Observation, Outcome> {
+    let events: Vec<_> = events
+        .iter()
+        .filter(|event| !matches!(event, IntroEvent::Effect(_) | IntroEvent::EquipmentSet(_)))
+        .collect();
+    Observation::encoded("intro.events", &events)
+}
+
+#[derive(serde::Serialize)]
+enum CutEnd {
+    Unfinished,
+    Finished,
+}
+
+impl CutEnd {
+    fn observation(&self) -> Result<Observation, Outcome> {
+        Observation::encoded("intro.frame-finished", self)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize)]
+enum PalettePublication {
+    Held,
+    Published,
+}
+
+impl PalettePublication {
+    const fn of(palette: Option<&Palette>) -> Self {
+        match palette {
+            Some(_) => Self::Published,
+            None => Self::Held,
+        }
+    }
+
+    fn observation(self) -> Result<Observation, Outcome> {
+        Observation::encoded("intro.palette-published", &self)
     }
 }
 
@@ -742,50 +773,63 @@ fn published_palette(palette: &Palette, rows: PaletteRows) -> Observation {
         PaletteRows::Main => ("intro.palette", 0..240),
         PaletteRows::SpriteSeven => ("intro.palette-sprite7", 240..256),
     };
-    let colours = match palette.0.get(range) {
-        Some(colours) => colours,
-        None => &[],
-    };
     Observation {
         field: field.into(),
-        bytes: colours
-            .iter()
+        bytes: range
+            .filter(|&slot| super::colours::shown(slot))
+            .filter_map(|slot| palette.0.get(slot))
             .flat_map(|colour| colour.bits().to_le_bytes())
             .collect(),
     }
 }
 
+pub(super) fn suit_tint(record: &FrameRecord, colours: &Palette) -> Result<(), Outcome> {
+    use crate::replay::sprites::SpritePicture;
+    use game::state::video::Layer;
+    const SUIT: std::ops::Range<usize> = 192..208;
+    let display = crate::ppu::registers(&record.ppu);
+    let missing = || data_failure(Some(record.index), "Intro fight suit drawing");
+    if !super::cinematic::lit(&display) || !display.main_screen.contains(Layer::Objects) {
+        return Err(missing());
+    }
+    let picture = SpritePicture::published(&record.oam, &display)?;
+    let ink = picture.ink(&record.vram)?;
+    let mut suit = ink
+        .iter()
+        .map(|point| point.slot)
+        .filter(|slot| SUIT.contains(slot))
+        .peekable();
+    if suit.peek().is_none() {
+        return Err(missing());
+    }
+    for slot in suit {
+        let rgb = record.cgram.get(slot).ok_or_else(missing)?;
+        if colours.0.get(slot).copied().map(u16::from) != Some(rgb & 0x7fff) {
+            return Err(Outcome::Difference {
+                cut: record.index,
+                field: "intro.suit-tint".into(),
+            });
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn flashback_composite_row(
     current: &FrameRecord,
     colours: &Palette,
-) -> Result<Option<(Observation, Observation)>, Outcome> {
-    if !matches!(current.video_frame, 2331 | 2335) || !finished(current) {
-        return Ok(None);
-    }
-    let field = "intro.flashback-composite-sprite7";
-    let expected = Observation {
-        field: field.into(),
-        bytes: (240..256)
-            .map(|index| table(&current.wram, SHOWN_COLOURS, index))
-            .collect::<Result<Vec<_>, _>>()?
-            .into_iter()
-            .flat_map(u16::to_le_bytes)
-            .collect(),
-    };
-    let mut actual = published_palette(colours, PaletteRows::SpriteSeven);
-    actual.field = field.into();
-    Ok(Some((expected, actual)))
+) -> Result<(Observation, Observation), Outcome> {
+    crate::replay::flashback::composite_colours(current, colours, "intro.flashback-sprite7")
 }
 
 fn count(report: &Frame, event: IntroEvent) -> i64 {
     i64::try_from(report.events.iter().filter(|&&of| of == event).count()).unwrap_or(i64::MAX)
 }
 
-fn lag_observations(part: Part) -> Vec<Observation> {
+fn lag_observations(part: Part) -> Result<Vec<Observation>, Outcome> {
     if part == Part::Flashback {
-        Vec::from([Observation::quantity("intro.frame-finished", 0)])
+        Ok(Vec::from([CutEnd::Unfinished.observation()?]))
     } else {
-        Vec::new()
+        Ok(Vec::new())
     }
 }
 
@@ -804,14 +848,15 @@ fn repeat_times(content: &IntroContent) -> Option<u16> {
         })
 }
 
-fn caret_shown(state: &IntroState, content: &IntroContent) -> bool {
-    let Some(caret) = state.caret else {
-        return false;
-    };
-    matches!(
-        content.caret[caret.script.script].showing(caret.script.cursor),
-        Some(Shows::Image(_))
-    )
+fn caret_visibility(state: &IntroState, content: &IntroContent) -> CaretVisibility {
+    let picture = state
+        .caret
+        .and_then(|caret| content.caret[caret.script.script].showing(caret.script.cursor));
+    if matches!(picture, Some(Shows::Image(_))) {
+        CaretVisibility::Shown
+    } else {
+        CaretVisibility::Hidden
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -842,7 +887,10 @@ impl Reading {
         record: &FrameRecord,
         page: IntroStage,
     ) -> Result<intro::State, Outcome> {
-        if !finished(record) || !active(&record.wram)? || word(&record.wram, LANGUAGE)? != 0 {
+        if !finished(record)
+            || intro_mode(&record.wram)?.is_none()
+            || word(&record.wram, LANGUAGE)? != 0
+        {
             return Err(data_failure(None, "finished English intro seed"));
         }
         let state = self.state(&record.wram)?;
@@ -865,8 +913,8 @@ impl Reading {
         let (semantics, outputs) = if finished(current) {
             self.expected_finished(began, current, content)?
         } else {
-            let semantics = brightness(brightness_of(&current.wram)?);
-            let outputs = lag_observations(self.part);
+            let semantics = brightness(brightness_of(&current.wram)?)?;
+            let outputs = lag_observations(self.part)?;
             (semantics, outputs)
         };
         Ok(ExpectedCut {
@@ -891,14 +939,14 @@ impl Reading {
             part: self.part,
             state: &state,
             colours: &colours,
-        });
+        })?;
         let mut outputs = Reported {
-            caret: CaretVisibility::from(caret_shown(&state, content)),
+            caret: caret_visibility(&state, content),
             clicks: i64::from(clicks(began, current)?),
             music: music_requests(began, current)?,
-            equipment: ReturnedEquipment::from(returned(began, current)?),
+            equipment: returned(began, current)?,
         }
-        .observations();
+        .observations()?;
         if self.part == Part::Flashback {
             outputs.extend(flashback_outputs(prior, &state, &colours, began)?);
         }
@@ -1195,19 +1243,25 @@ fn music_requests(began: &FrameRecord, current: &FrameRecord) -> Result<Vec<u16>
     )
 }
 
-fn returned(began: &FrameRecord, current: &FrameRecord) -> Result<bool, Outcome> {
+fn returned(began: &FrameRecord, current: &FrameRecord) -> Result<ReturnedEquipment, Outcome> {
     let missiles = |record: &FrameRecord| -> Result<[u16; 2], Outcome> {
         Ok([
             word(&record.wram, source::SAMUS_MISSILES)?,
             word(&record.wram, source::SAMUS_MAX_MISSILES)?,
         ])
     };
-    let mut restored = true;
     for binding in 0..BINDING_COUNT {
-        restored &= table(&current.wram, BINDINGS, binding)?
-            == table(&current.wram, SAVED_BINDINGS, binding)?;
+        if table(&current.wram, BINDINGS, binding)?
+            != table(&current.wram, SAVED_BINDINGS, binding)?
+        {
+            return Ok(ReturnedEquipment::Unchanged);
+        }
     }
-    Ok(missiles(began)? != [0, 0] && missiles(current)? == [0, 0] && restored)
+    if missiles(began)? != [0, 0] && missiles(current)? == [0, 0] {
+        Ok(ReturnedEquipment::Returned)
+    } else {
+        Ok(ReturnedEquipment::Unchanged)
+    }
 }
 
 struct View<'a> {
@@ -1216,30 +1270,16 @@ struct View<'a> {
     colours: &'a Palette,
 }
 
+#[derive(serde::Serialize)]
 enum CaretVisibility {
     Shown,
     Hidden,
 }
 
-impl From<bool> for CaretVisibility {
-    fn from(shown: bool) -> Self {
-        if shown { Self::Shown } else { Self::Hidden }
-    }
-}
-
+#[derive(serde::Serialize)]
 enum ReturnedEquipment {
     Returned,
     Unchanged,
-}
-
-impl From<bool> for ReturnedEquipment {
-    fn from(returned: bool) -> Self {
-        if returned {
-            Self::Returned
-        } else {
-            Self::Unchanged
-        }
-    }
 }
 
 struct Reported {
@@ -1250,22 +1290,16 @@ struct Reported {
 }
 
 impl Reported {
-    fn observations(self) -> Vec<Observation> {
-        Vec::from([
-            Observation::quantity(
-                "intro.caret.shown",
-                i64::from(matches!(self.caret, CaretVisibility::Shown)),
-            ),
+    fn observations(self) -> Result<Vec<Observation>, Outcome> {
+        Ok(Vec::from([
+            Observation::encoded("intro.caret.shown", &self.caret)?,
             Observation::quantity("intro.clicks", self.clicks),
             Observation {
                 field: "intro.music-requests".into(),
                 bytes: self.music.into_iter().flat_map(u16::to_le_bytes).collect(),
             },
-            Observation::quantity(
-                "intro.equipment-returned",
-                i64::from(matches!(self.equipment, ReturnedEquipment::Returned)),
-            ),
-        ])
+            Observation::encoded("intro.equipment-returned", &self.equipment)?,
+        ]))
     }
 }
 
@@ -1305,10 +1339,11 @@ fn flashback_outputs(
         (before, state.stage),
         (PageOneWaits, IntoFight) | (PageTwoPending, OutOfFight)
     ) || matches!(before, IntoFight | OutOfFight) && count % 4 == 0;
+    let palette = if publishes { Some(colours) } else { None };
     let mut outputs = Vec::from([
-        Observation::quantity("intro.frame-finished", 1),
-        event_observation(events),
-        Observation::quantity("intro.palette-published", i64::from(publishes)),
+        CutEnd::Finished.observation()?,
+        event_observation(events)?,
+        PalettePublication::of(palette).observation()?,
     ]);
     if publishes {
         outputs.push(published_palette(colours, PaletteRows::Main));
@@ -1373,136 +1408,56 @@ const fn dissolve_compared(part: Part, stage: IntroStage) -> bool {
     }
 }
 
-fn brightness(brightness: ScreenLight) -> Vec<Observation> {
-    Vec::from([
+fn brightness(brightness: ScreenLight) -> Result<Vec<Observation>, Outcome> {
+    #[derive(serde::Serialize)]
+    enum Display {
+        Lit,
+        Blanked,
+    }
+    let display = match brightness {
+        ScreenLight::Lit(_) => Display::Lit,
+        ScreenLight::Blank(_) => Display::Blanked,
+    };
+    Ok(Vec::from([
         Observation::quantity(
             "intro.brightness.level",
             i64::from(brightness.level().get()),
         ),
-        Observation::quantity(
-            "intro.brightness.blanked",
-            i64::from(matches!(brightness, ScreenLight::Blank(_))),
-        ),
+        Observation::encoded("intro.brightness.blanked", &display)?,
+    ]))
+}
+
+fn place<S: Copy + serde::Serialize>(
+    name: &str,
+    script: Option<ScriptPlace<S>>,
+) -> Result<[Observation; 4], Outcome> {
+    let field = |part: &str| format!("intro.{name}.{part}");
+    let which = script.map(|place| place.script);
+    let cursor = script.map(|place| place.cursor);
+    let step = cursor.map(|cursor| match cursor.at {
+        At::Before(StepIndex(0)) => At::Before(StepIndex(0)),
+        At::Before(step) | At::On(step) => At::On(step),
+    });
+    let hold = cursor.map(|cursor| cursor.hold);
+    let repeat = cursor.and_then(|cursor| cursor.counter);
+    Ok([
+        Observation::encoded(&field("script"), &which)?,
+        Observation::encoded(&field("step"), &step)?,
+        Observation::encoded(&field("hold"), &hold)?,
+        Observation::encoded(&field("repeat"), &repeat)?,
     ])
 }
 
-fn place(name: &str, script: Option<(i64, Cursor)>) -> [Observation; 4] {
-    let field =
-        |part: &str, value: i64| Observation::quantity(format!("intro.{name}.{part}"), value);
-    let Some((which, progress)) = script else {
-        return [
-            field("script", -1),
-            field("step", -1),
-            field("hold", -1),
-            field("repeat", -1),
-        ];
-    };
-    let step = match progress.at {
-        At::Before(StepIndex(0)) => -2,
-        At::Before(StepIndex(at)) | At::On(StepIndex(at)) => i64::try_from(at).unwrap_or(i64::MAX),
-    };
-    let repeat = repeat_observation(progress.counter);
-    [
-        field("script", which),
-        field("step", step),
-        field("hold", i64::from(progress.hold.get())),
-        field("repeat", repeat),
+fn scripts(state: &IntroState) -> Result<Vec<Observation>, Outcome> {
+    Ok([
+        place("baby", state.baby.map(|baby| baby.script))?,
+        place("page", state.page)?,
+        place("eyes", state.eyes)?,
+        place("caret", state.caret.map(|caret| caret.script))?,
     ]
-}
-
-fn repeat_observation(count: Option<Times>) -> i64 {
-    let Some(count) = count else {
-        return -1;
-    };
-    i64::from(count.get())
-}
-
-const fn stage_code(stage: IntroStage) -> i64 {
-    match stage {
-        IntroStage::Begins => 10,
-        IntroStage::OpeningLoads => 11,
-        IntroStage::OpeningBrightens => 12,
-        IntroStage::OpeningPause => 13,
-        IntroStage::FirstTune => 14,
-        IntroStage::SecondTuneLoads => 15,
-        IntroStage::SecondTune => 16,
-        IntroStage::OpeningDarkens => 17,
-        IntroStage::PageOneMadeReady => 18,
-        IntroStage::PageOneLoads => 19,
-        IntroStage::PageOneBrightens => 20,
-        IntroStage::PageOneWaits => 21,
-        IntroStage::ToScene => 0,
-        IntroStage::Scene => 1,
-        IntroStage::ToPageFive => 2,
-        IntroStage::ToText => 3,
-        IntroStage::Text => 4,
-        IntroStage::WaitingForPress => 5,
-        IntroStage::FadingOut => 6,
-        IntroStage::Done => 7,
-        IntroStage::IntoFight => 22,
-        IntroStage::Fight => 23,
-        IntroStage::PageTwoPending => 24,
-        IntroStage::OutOfFight => 25,
-        IntroStage::PageTwoWaits => 26,
-        IntroStage::IntoDiscovery => 27,
-        IntroStage::Discovery => 28,
-        IntroStage::PageThreePending => 29,
-        IntroStage::OutOfDiscovery => 30,
-        IntroStage::PageThreeWaits => 31,
-        IntroStage::IntoDelivery => 32,
-        IntroStage::Delivery => 33,
-        IntroStage::PageFourPending => 34,
-        IntroStage::OutOfDelivery => 35,
-        IntroStage::PageFourWaits => 36,
-    }
-}
-
-fn scripts(state: &IntroState) -> Vec<Observation> {
-    let mut fields = Vec::new();
-    fields.extend(place(
-        "baby",
-        state.baby.map(|baby| {
-            (
-                i64::from(baby.script.script == BabyScript::Delivery),
-                baby.script.cursor,
-            )
-        }),
-    ));
-    fields.extend(place(
-        "page",
-        state.page.map(|page| {
-            let which = match page.script {
-                PageScript::One => 1,
-                PageScript::Two => 2,
-                PageScript::Three => 3,
-                PageScript::Four => 4,
-                PageScript::Five => 5,
-                PageScript::Six => 6,
-            };
-            (which, page.cursor)
-        }),
-    ));
-    fields.extend(place(
-        "eyes",
-        state.eyes.map(|eyes| {
-            let which = match eyes.script {
-                EyesScript::Blinking => 0,
-                EyesScript::Staring => 1,
-            };
-            (which, eyes.cursor)
-        }),
-    ));
-    fields.extend(place(
-        "caret",
-        state.caret.map(|caret| {
-            let which = match caret.script.script {
-                CaretScript::Steady => 0,
-                CaretScript::Blinking => 1,
-            };
-            (which, caret.script.cursor)
-        }),
-    ));
-    fields
+    .into_iter()
+    .flatten()
+    .collect())
 }
 
 fn glows_observed(glows: &Glows) -> Observation {
@@ -1529,34 +1484,30 @@ fn glows_observed(glows: &Glows) -> Observation {
     }
 }
 
-fn position(place: Option<Pair<Px>>) -> [i64; 2] {
+const fn position(place: Option<Pair<Px>>) -> [Option<Px>; 2] {
     let Some(place) = place else {
-        return [-1; 2];
+        return [None, None];
     };
-    [i64::from(place.x.0), i64::from(place.y.0)]
+    [Some(place.x), Some(place.y)]
 }
 
-fn observations(view: &View<'_>) -> Vec<Observation> {
+fn observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {
     let state = view.state;
     let quantity = Observation::quantity;
+    let wait = if holding(state.stage) {
+        Some(state.wait)
+    } else {
+        None
+    };
+    let dissolve = if dissolve_compared(view.part, state.stage) {
+        Some(state.dissolve)
+    } else {
+        None
+    };
     let mut fields = Vec::from([
-        quantity("intro.stage", stage_code(state.stage)),
-        quantity(
-            "intro.wait",
-            if holding(state.stage) {
-                i64::from(state.wait.frames())
-            } else {
-                -1
-            },
-        ),
-        quantity(
-            "intro.dissolve",
-            if dissolve_compared(view.part, state.stage) {
-                i64::from(state.dissolve)
-            } else {
-                -1
-            },
-        ),
+        Observation::encoded("intro.stage", &Some(state.stage))?,
+        Observation::encoded("intro.wait", &wait)?,
+        Observation::encoded("intro.dissolve", &dissolve)?,
     ]);
     if view.part != Part::Opening
         && !(view.part == Part::Flashback && state.stage == IntroStage::PageOneWaits)
@@ -1567,7 +1518,9 @@ fn observations(view: &View<'_>) -> Vec<Observation> {
                 .colours
                 .0
                 .iter()
-                .flat_map(|colour| colour.levels.into_iter().chain(colour.steps))
+                .enumerate()
+                .filter(|&(slot, _)| super::colours::shown(slot))
+                .flat_map(|(_, colour)| colour.levels.into_iter().chain(colour.steps))
                 .flat_map(u16::to_le_bytes)
                 .collect(),
         });
@@ -1579,48 +1532,42 @@ fn observations(view: &View<'_>) -> Vec<Observation> {
                 .colours
                 .0
                 .iter()
-                .flat_map(|colour| colour.bits().to_le_bytes())
+                .enumerate()
+                .filter(|&(slot, _)| super::colours::shown(slot))
+                .flat_map(|(_, colour)| colour.bits().to_le_bytes())
                 .collect(),
         });
     }
     fields.push(match view.part {
-        Part::Flashback => quantity(
-            "intro.fight-visible",
-            i64::from(state.fight == FightVisibility::InFront),
-        ),
+        Part::Flashback => Observation::encoded("intro.fight-visible", &state.fight)?,
         Part::Opening | Part::Delivery | Part::LastPages => {
             quantity("intro.height", i64::from(state.height))
         }
     });
     let [baby_x, baby_y] = position(state.baby.map(|baby| baby.place));
-    fields.push(quantity("intro.baby.y", baby_y));
+    fields.push(Observation::encoded("intro.baby.y", &baby_y)?);
     if view.part == Part::Delivery {
         fields.extend([
             quantity("intro.pan", i64::from(u16::from(state.pan))),
-            quantity("intro.baby.x", baby_x),
+            Observation::encoded("intro.baby.x", &baby_x)?,
         ]);
     }
-    fields.extend(scripts(state));
+    fields.extend(scripts(state)?);
     let [caret_x, caret_y] = position(state.caret.map(|caret| caret.place));
     fields.extend([
-        quantity("intro.caret.x", caret_x),
-        quantity("intro.caret.y", caret_y),
+        Observation::encoded("intro.caret.x", &caret_x)?,
+        Observation::encoded("intro.caret.y", &caret_y)?,
     ]);
     fields.push(glows_observed(&state.glows));
-    fields.push(quantity(
-        "intro.click-turn",
-        i64::from(state.click == ClickTurn::On),
-    ));
-    fields.extend(brightness(state.brightness));
-    fields.push(quantity(
-        "intro.fade-count",
-        if state.stage == IntroStage::FadingOut || slow_fading(state.stage) {
-            i64::from(state.fade.get())
-        } else {
-            -1
-        },
-    ));
-    fields
+    fields.push(Observation::encoded("intro.click-turn", &state.click)?);
+    fields.extend(brightness(state.brightness)?);
+    let fade = if state.stage == IntroStage::FadingOut || slow_fading(state.stage) {
+        Some(state.fade)
+    } else {
+        None
+    };
+    fields.push(Observation::encoded("intro.fade-count", &fade)?);
+    Ok(fields)
 }
 
 #[cfg(test)]

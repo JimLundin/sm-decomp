@@ -1,16 +1,18 @@
 use super::{
     AdvancePress, EncounterReplies, Fault, FightInput, Playback, ScriptCut, ScriptTurn, State,
-    admit, begins, content,
+    admit, begins,
 };
 use crate::production::{
     Production, ProductionFault, SceneContent, SceneFrame, SceneOutputs, Unsupported,
 };
 use crate::{IntroState as GameIntro, ModeState};
-use data::assets::intro::{Colour, DissolveSets, Palette, Scene};
+use enum_map::EnumMap;
+use render::{Colour, Palette};
 use scenes::intro::state::{
     ClickTurn, FadingColours, FightVisibility, Glows, IntroStage, IntroState, Shows, Signal,
     StageWait,
 };
+use scenes::intro::{DissolveSets, IntroContent};
 use scenes::intro::{
     FlashbackRequest, IntroEvent, LENT_EQUIPMENT, Language, RETURNED_EQUIPMENT, Rules,
     ScriptContext, begin_frame,
@@ -21,7 +23,7 @@ use sound::{MusicHeard, MusicReply};
 use render::light::{FadeCount, Level, ScreenLight};
 use types::program::{Frames, Program, Step};
 
-fn scene() -> Scene {
+fn scene() -> IntroContent {
     let none = || DissolveSets {
         dims: vec![],
         brightens: vec![],
@@ -34,28 +36,19 @@ fn scene() -> Scene {
         Step::Signal(Signal::Finish),
         Step::End,
     ]);
-    Scene {
-        page_one: wait.clone(),
-        page_two: wait.clone(),
-        page_three: wait.clone(),
-        page_four: wait.clone(),
-        page_five: wait.clone(),
-        page_six: wait.clone(),
-        eyes_blinking: wait.clone(),
-        eyes_staring: wait.clone(),
-        baby: wait.clone(),
-        delivery: wait.clone(),
-        caret_steady: wait.clone(),
-        caret_blinking: wait,
+    IntroContent {
+        pages: EnumMap::from_fn(|_| wait.clone()),
+        eyes: EnumMap::from_fn(|_| wait.clone()),
+        baby: EnumMap::from_fn(|_| wait.clone()),
+        caret: EnumMap::from_fn(|_| wait.clone()),
         full: Palette([Colour::BLACK; 256]),
-        into_fight: none(),
-        out_of_fight: none(),
-        to_scene: none(),
-        to_text: none(),
+        sets: EnumMap::from_fn(|_| none()),
         text: vec![],
         caret_colours: vec![],
-        caret_figure: render::sprite::SpriteFigure::EMPTY,
-        caret_home: [8, 24],
+        caret_home: types::Pair {
+            x: core::num::Wrapping(8),
+            y: core::num::Wrapping(24),
+        },
     }
 }
 
@@ -91,7 +84,7 @@ fn player(initial: State) -> Production {
     Production::admit_scene(
         ModeState::Intro(GameIntro::Script(Box::new(playback))),
         SceneContent::Intro(
-            Box::new(content(&scene())),
+            Box::new(scene()),
             data::assets::music::bank().unwrap().into(),
         ),
         crate::production::Rules {
@@ -118,7 +111,7 @@ fn a_pending_intro_end_cannot_resume_on_the_first_page() {
     let playback = Playback::new(state, opening);
     let result = Production::admit_scene(
         ModeState::Intro(GameIntro::Script(Box::new(playback))),
-        SceneContent::Intro(Box::new(content(&scene())), bank.into()),
+        SceneContent::Intro(Box::new(scene()), bank.into()),
         crate::production::Rules::default(),
     );
     assert!(result.is_err());
@@ -171,7 +164,7 @@ fn the_fight_start_requires_its_room_to_run() {
     let mut game = player(state);
     let before = game.clone();
     let mut pressed = types::Set::default();
-    pressed[types::ControllerButton::A] = true;
+    pressed.insert(types::ControllerButton::A);
     assert_eq!(
         play(&mut game, FrameEnd::OneFinished(pressed)),
         Err(ProductionFault::Unsupported(Unsupported::Intro(
@@ -186,7 +179,7 @@ fn the_fight_start_requires_its_room_to_run() {
 fn room_play_sees_the_start_and_the_last_visible_frame() {
     let mut state = fading();
     state.intro.stage = IntroStage::PageOneWaits;
-    let content = content(&scene());
+    let content = scene();
     let script = ScriptContext {
         content: &content,
         rules: Rules::REFERENCE,

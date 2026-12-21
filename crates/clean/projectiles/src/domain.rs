@@ -1,3 +1,4 @@
+pub use collision::ShotConsumption;
 pub use collision::ShotCount;
 use core::num;
 use enum_map::{Enum, EnumMap};
@@ -115,7 +116,7 @@ pub struct Frame {
     pub radius: Pair<Radius>,
     pub trail_appearance: Option<TrailAppearanceId>,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub enum ClipEnding {
     Remove,
     RepeatFrom(ClipFrame),
@@ -181,7 +182,7 @@ pub struct Offset {
     pub x: i64,
     pub y: i64,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub enum MuzzleAim {
     Forbidden,
     PreviousAim,
@@ -229,26 +230,24 @@ impl Inheritance {
         }
     }
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum ShootButton {
     Up,
     Held,
 }
-types::stored_choice!(ShootButton, false => Up, true => Held);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum ShootPress {
     None,
     New,
 }
-types::stored_choice!(ShootPress, false => None, true => New);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(Deserialize))]
 pub enum MuzzleMotion {
     Stationary,
     Moving,
 }
-types::stored_choice!(MuzzleMotion, false => Stationary, true => Moving);
 
 #[derive(Clone, Debug)]
 pub struct CannonInput {
@@ -275,16 +274,13 @@ impl CannonInput {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(Deserialize))]
 pub enum MissileRelease {
     Allowed,
     Held,
 }
-impl From<bool> for MissileRelease {
-    fn from(eligible: bool) -> Self {
-        if eligible { Self::Allowed } else { Self::Held }
-    }
-}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(Deserialize))]
 pub enum MissileSelection {
     Unselected,
     Selected,
@@ -307,7 +303,7 @@ pub struct MissileSupply {
     pub ammo: u16,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[cfg_attr(test, derive(Deserialize), serde(from = "bool"))]
+#[cfg_attr(test, derive(Deserialize))]
 pub enum CannonClock {
     #[default]
     Running,
@@ -317,15 +313,6 @@ impl CannonClock {
     #[must_use]
     pub const fn running(self) -> bool {
         matches!(self, Self::Running)
-    }
-}
-impl From<bool> for CannonClock {
-    fn from(stopped: bool) -> Self {
-        if stopped {
-            Self::Stopped
-        } else {
-            Self::Running
-        }
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -364,14 +351,6 @@ pub struct ShotBody {
     pub picture: Option<PictureId>,
     pub trail_appearance: Option<TrailAppearanceId>,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
-pub enum ShotConsumption {
-    Available,
-    Consumed,
-}
-types::stored_choice!(ShotConsumption, false => Available, true => Consumed);
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ShotState {
     Free {
@@ -409,7 +388,7 @@ impl ShotState {
                         y: num::Wrapping(u16::from(body.radius.y.0)),
                     },
                 },
-                consumed: bool::from(*consumed),
+                consumed: *consumed,
             },
         }
     }
@@ -496,16 +475,10 @@ pub struct Contact {
     pub cell_count: u16,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(test, derive(Deserialize), serde(from = "bool"))]
+#[cfg_attr(test, derive(Deserialize))]
 pub enum ContactResponse {
     Blocks,
     Passes,
-}
-#[cfg(test)]
-impl From<bool> for ContactResponse {
-    fn from(blocked: bool) -> Self {
-        if blocked { Self::Blocks } else { Self::Passes }
-    }
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ContactRefusal<R> {
@@ -579,7 +552,7 @@ pub struct IntroFightUpdate {
     pub events: Vec<Event>,
     pub candidates: Vec<MissileCandidate>,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum FlickerPhase {
     Even,
     Odd,

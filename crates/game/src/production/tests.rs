@@ -1,4 +1,5 @@
 use super::*;
+use data::assets::samus::PoseContent;
 
 use core::num::Wrapping;
 use player::pose::Sprite;
@@ -90,7 +91,7 @@ pub(super) fn cell(kind: types::room_cell::CellKind) -> types::room_cell::RoomCe
             flag: RoomMarkFlag::Clear,
         })),
         CellKind::Slope => Some(Mark::Slope(SlopeMark {
-            geometry: TerrainGeometry::Quarters([[true; 2]; 2]),
+            geometry: TerrainGeometry::Quarters([[types::Quarter::Solid; 2]; 2]),
             flag: RoomMarkFlag::Clear,
         })),
         CellKind::StandIn(_) => Some(Mark::Reach(0)),
@@ -344,8 +345,11 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
         assert_eq!(after.run.dash, dash);
         assert_eq!(after.run.dashing, dashing);
         assert_eq!(
-            bool::from(outputs.dash.lost),
-            dashing == player::movement::Dashing::Off
+            outputs.dash.lost,
+            match dashing {
+                player::movement::Dashing::Off => player::appearance::DashEnd::Lost,
+                player::movement::Dashing::On => player::appearance::DashEnd::Kept,
+            }
         );
     }
 }

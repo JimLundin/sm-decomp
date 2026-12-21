@@ -9,7 +9,7 @@ source = "recorded: Ceres running"
 row = "Ceres running"
 first = 7
 last = 15
-map_observed = false
+map_observed = "Masked"
 holds = 5
 advances = 4
 contact = 10
@@ -22,7 +22,7 @@ source = "recorded: Ceres running"
 row = "Ceres running"
 first = 127
 last = 142
-map_observed = false
+map_observed = "Masked"
 
 [[running_frame]]
 id = "R-map-distinct"
@@ -31,8 +31,8 @@ source = "recorded: Ceres running"
 row = "Ceres running"
 first = 79
 last = 79
-map_observed = true
-map_position_differs = true
+map_observed = "Compared"
+map_position_differs = "Different"
 map_cells = 15
 
 [[running_frame]]
@@ -42,8 +42,8 @@ source = "recorded: Ceres running"
 row = "Ceres running"
 first = 80
 last = 80
-map_observed = true
-map_position_differs = false
+map_observed = "Compared"
+map_position_differs = "Equal"
 map_cells = 15
 
 [[running_frame]]
@@ -53,12 +53,12 @@ source = "constructed: distinct frame positions"
 previous_position = [22, 17]
 early_position = [25, 17]
 completed_position = [26, 18]
-map = true
+map = "Present"
 map_position = [25, 17]
 camera_position_input = [26, 18]
 appearance_calls = 1
 camera_calls = 1
-candidate = true
+candidate = "Installs"
 
 [[running_frame]]
 id = "C-moving-without-map"
@@ -67,19 +67,19 @@ source = "constructed: distinct frame positions"
 previous_position = [34, 19]
 early_position = [32, 19]
 completed_position = [31, 19]
-map = false
+map = "Absent"
 camera_position_input = [31, 19]
 appearance_calls = 1
 camera_calls = 1
-candidate = true
+candidate = "Installs"
 
 [[running_frame]]
 id = "C-player-candidate-refused"
 entries = ["RunningFrame"]
 source = "constructed: missing carried clip"
 previous_position = [18, 39]
-map = true
+map = "Present"
 player_refusal = "carried clip"
 appearance_calls = 0
 camera_calls = 0
-candidate = false
+candidate = "Withheld"

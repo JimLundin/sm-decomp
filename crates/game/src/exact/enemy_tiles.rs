@@ -1,11 +1,14 @@
+use crate::exact::art::{TILE_WORDS, planar_words};
 use crate::exact::vram_map::{RoomTarget, VideoLayout::Room, index};
-use crate::state::video::{NmiBatch, Video, VramSource, VramStep, VramTransfer, VramWord};
-use data::assets::actors::{DoorEnemyTiles, EnemyTilePatch};
-use data::dma::ENEMY_TILE_BUFFER;
+use crate::state::video::{NmiBatch, Video, VramStep, VramTransfer, VramWord};
+use data::assets::actors::{DoorEnemyTiles, EnemySheets, EnemyTilePatch};
+use data::assets::art::{TileRef, TileSheet};
 use serde::{Deserialize, Serialize};
 
 pub(crate) const ENEMY_SHEET_BYTES: usize = 0x2800;
 pub(crate) const ENEMY_UPLOAD_BYTES: usize = 0x0800;
+const WORD_BYTES: usize = size_of::<u16>();
+const TILE_BYTES: usize = TILE_WORDS * WORD_BYTES;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum EnemyStaging {
@@ -28,16 +31,14 @@ impl EnemyUploads {
         }
     }
 
-    pub(crate) fn prepare(&mut self) -> Option<()> {
+    pub(crate) fn prepare(&mut self, sheets: &EnemySheets) -> Option<()> {
         let Self::Waiting(tiles) = self else {
             return None;
         };
         let mut source = vec![0; ENEMY_SHEET_BYTES];
         for patch in tiles {
-            let end = patch.offset.checked_add(patch.bytes.len())?;
-            source
-                .get_mut(patch.offset..end)?
-                .copy_from_slice(&patch.bytes);
+            let sheet = sheets.get(&patch.source)?;
+            write_arrival_sheet(&mut source, patch.first_sheet_tile, sheet)?;
         }
         *self = Self::Staged {
             source: source.into_boxed_slice(),
@@ -63,15 +64,11 @@ impl EnemyUploads {
         }
         let end = start.checked_add(ENEMY_UPLOAD_BYTES)?;
         let to = u16::try_from(index(Room(RoomTarget::EnemySheet)).checked_add(start / 2)?).ok()?;
-        let from = ENEMY_TILE_BUFFER.advanced(u16::try_from(start).ok()?);
         let words = source.get(start..end)?.as_chunks::<2>().0;
         batch.vram.push(VramTransfer {
             to: VramWord(to),
             step: VramStep::Row,
-            source: VramSource::Words {
-                from,
-                words: words.iter().copied().map(u16::from_le_bytes).collect(),
-            },
+            words: words.iter().copied().map(u16::from_le_bytes).collect(),
         });
         *queued = end;
         if end == ENEMY_SHEET_BYTES {
@@ -92,40 +89,64 @@ impl EnemyUploads {
     }
 }
 
+fn write_arrival_sheet(source: &mut [u8], first: TileRef, sheet: &TileSheet) -> Option<()> {
+    if !sheet.fits_4bpp() {
+        return None;
+    }
+    let start = usize::from(first.0).checked_mul(TILE_BYTES)?;
+    let end = start.checked_add(sheet.0.len().checked_mul(TILE_BYTES)?)?;
+    let words = source.get_mut(start..end)?.as_chunks_mut::<WORD_BYTES>().0;
+    for (word, encoded) in words.iter_mut().zip(planar_words(sheet)) {
+        *word = encoded.to_le_bytes();
+    }
+    Some(())
+}
+
 pub(crate) fn install_door_tiles(
     video: &mut Video,
     tiles: &[DoorEnemyTiles],
+    sheets: &EnemySheets,
     display: super::encode::display::RoomDisplay,
 ) -> Option<()> {
-    install_tiles(&mut video.memory.vram, tiles, display)
+    install_tiles(&mut video.memory.vram, tiles, sheets, display)
 }
 
 fn install_tiles(
     vram: &mut [u16],
     tiles: &[DoorEnemyTiles],
+    sheets: &EnemySheets,
     display: super::encode::display::RoomDisplay,
 ) -> Option<()> {
-    if tiles.is_empty()
-        || !tiles.iter().all(|tile| {
-            vram.get(tile.to..)
-                .and_then(|tail| tail.get(..tile.words.len()))
-                .is_some()
-        })
-    {
+    if tiles.is_empty() {
         return None;
     }
+    let sprite_page = index(Room(RoomTarget::SpritePage));
+    let mut uploads = Vec::with_capacity(tiles.len());
+    for tile in tiles {
+        let sheet = sheets.get(&tile.source)?;
+        if !sheet.fits_4bpp() {
+            return None;
+        }
+        let start = sprite_page
+            .checked_add(usize::from(tile.first_sprite_tile.0).checked_mul(TILE_WORDS)?)?;
+        let end = start.checked_add(sheet.0.len().checked_mul(TILE_WORDS)?)?;
+        vram.get(start..end)?;
+        uploads.push((start..end, sheet));
+    }
     display
-        .receive((), || write_door_tiles(vram, tiles).ok_or(()))
+        .receive((), || {
+            for (range, sheet) in uploads {
+                write_door_sheet(vram.get_mut(range).ok_or(())?, sheet);
+            }
+            Ok::<(), ()>(())
+        })
         .ok()
 }
 
-fn write_door_tiles(vram: &mut [u16], tiles: &[DoorEnemyTiles]) -> Option<()> {
-    for tile in tiles {
-        vram.get_mut(tile.to..)?
-            .get_mut(..tile.words.len())?
-            .copy_from_slice(&tile.words);
+fn write_door_sheet(words: &mut [u16], sheet: &TileSheet) {
+    for (word, encoded) in words.iter_mut().zip(planar_words(sheet)) {
+        *word = encoded;
     }
-    Some(())
 }
 
 #[cfg(test)]

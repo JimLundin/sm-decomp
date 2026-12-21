@@ -79,11 +79,19 @@ impl program::Family for BabyFamily {
     type Own = BabyChoice;
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct BabyProgram(Program<BabyFamily>);
+pub struct BabyProgram(#[serde(deserialize_with = "BabyProgram::read_rows")] Program<BabyFamily>);
 
 impl BabyProgram {
+    fn read_rows<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Program<BabyFamily>, D::Error> {
+        Self::new(Program::deserialize(deserializer)?)
+            .map(|program| program.0)
+            .ok_or_else(|| serde::de::Error::custom("invalid baby program"))
+    }
+
     #[must_use]
     pub fn new(rows: Program<BabyFamily>) -> Option<Self> {
         let program = Self(rows);

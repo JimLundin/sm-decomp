@@ -203,7 +203,7 @@ fn publish(
     (cut, display): (RoomCut, played::RoomDisplay),
 ) -> Result<(), Fault> {
     let mut counts = cut.counts();
-    if cut.publication.requested() {
+    if cut.publication.publishes() {
         scenes::blackout::advance(scene, &mut counts, Part::Published);
         if !matches!(scene.pass, WorkPass::Finished)
             || scene.published.timer_sprites != sprites(&room_video.clock_picture.published)
@@ -214,7 +214,7 @@ fn publish(
     if (counts.finished.0, counts.status_bar_frames.0) != (clock.finished_frames, clock.count.0) {
         return Err(Fault::State);
     }
-    let publication = cut.publication.requested().into();
+    let publication = cut.publication;
     crate::exact::encode::light::carry_room_publication(
         room_video,
         scene.published.light,

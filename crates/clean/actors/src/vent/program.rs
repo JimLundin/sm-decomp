@@ -39,7 +39,7 @@ impl program::Family for VentFamily {
     type Own = NoRow;
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct VentPrograms(EnumMap<VentFacing, VentProgram>);
 
 impl VentPrograms {
@@ -83,10 +83,39 @@ pub enum VentPicture {
     },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct VentProgram(Program<VentFamily>);
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VentProgram(#[serde(deserialize_with = "VentProgram::read_rows")] Program<VentFamily>);
 
 impl VentProgram {
+    fn read_rows<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Program<VentFamily>, D::Error> {
+        let rows = Program::deserialize(deserializer)?;
+        if let [
+            visible @ ..,
+            Step::Show {
+                shows: VentImage::Hidden,
+                hold: VentHold::Rest,
+            },
+            Step::Goto(FIRST_SHOW),
+        ] = rows.0.as_slice()
+            && visible.len() == PUFF_FIGURES
+            && visible.iter().all(|row| {
+                matches!(
+                    row,
+                    Step::Show {
+                        shows: VentImage::Puff(_),
+                        hold: VentHold::Authored(_),
+                    }
+                )
+            })
+        {
+            Ok(rows)
+        } else {
+            Err(serde::de::Error::custom("invalid vent program"))
+        }
+    }
+
     fn new(visible: [VentShow; PUFF_FIGURES]) -> Self {
         let mut rows: Vec<_> = visible
             .into_iter()

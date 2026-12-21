@@ -1,5 +1,5 @@
 use super::Controller;
-use oracle_record::{Cut, FrameRecord, Nmi, NmiKind, Pad};
+use oracle_record::{Cut, FrameRecord, Nmi, NmiKind, Pad, PadPoll};
 
 fn polled_pad(value: u16) -> FrameRecord {
     let mut record = oracle_record::lsnes::blank();
@@ -7,7 +7,7 @@ fn polled_pad(value: u16) -> FrameRecord {
     record.cut = Cut::NmiReturn(Nmi {
         kind: NmiKind::Requested,
         interrupted_pc: 0,
-        polled: true,
+        pad_poll: PadPoll::Read,
     });
     record
 }
@@ -39,7 +39,7 @@ fn a_lag_nmi_keeps_the_previous_read() {
     lagged.cut = Cut::NmiReturn(Nmi {
         kind: NmiKind::Overrun,
         interrupted_pc: 0,
-        polled: false,
+        pad_poll: PadPoll::Skipped,
     });
     assert_eq!(read.read(&lagged), read);
 }

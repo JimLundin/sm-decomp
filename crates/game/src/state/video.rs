@@ -1,8 +1,6 @@
 use data::assets::art::Cell;
 use data::assets::samus::TilesId;
 use data::assets::samus::body::StandingStripId;
-pub use data::dma::BusAddress;
-pub use data::dma::{GraphicsRef, RomWords};
 use serde::{Deserialize, Serialize};
 
 use super::video_flags::{Flag, FlagSet};
@@ -118,14 +116,11 @@ impl Scroll {
 pub struct Brightness(pub u8);
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[serde(from = "bool", into = "bool")]
 pub enum ForcedBlank {
     #[default]
     Inactive,
     Active,
 }
-
-types::stored_choice!(ForcedBlank, false => Inactive, true => Active);
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Registers {
@@ -267,280 +262,6 @@ impl FixedColour {
 pub const SCROLL_BITS: u16 = 0x03FF;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum DmaDirection {
-    #[default]
-    ToRegister,
-    FromRegister,
-}
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum DmaAddressStep {
-    #[default]
-    Increment,
-    Fixed,
-    Decrement,
-    FixedAgain,
-}
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum DmaPattern {
-    #[default]
-    OneRegister,
-    TwoRegisters,
-    WriteTwice,
-    TwoRegistersTwice,
-    FourRegisters,
-    TwoRegistersMirror,
-    WriteTwiceMirror,
-    TwoRegistersTwiceMirror,
-}
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[serde(from = "bool", into = "bool")]
-pub enum HdmaAddressing {
-    #[default]
-    Direct,
-    Indirect,
-}
-
-types::stored_choice!(HdmaAddressing, false => Direct, true => Indirect);
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[serde(from = "bool", into = "bool")]
-pub enum DmaUnusedBit {
-    #[default]
-    Clear,
-    Set,
-}
-
-types::stored_choice!(DmaUnusedBit, false => Clear, true => Set);
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct DmaControl {
-    pub direction: DmaDirection,
-    pub indirect: HdmaAddressing,
-    pub unused: DmaUnusedBit,
-    pub step: DmaAddressStep,
-    pub pattern: DmaPattern,
-}
-
-impl DmaControl {
-    pub const TO_ONE_REGISTER: Self = Self::to_register(DmaPattern::OneRegister);
-    pub const TO_TWO_REGISTERS: Self = Self::to_register(DmaPattern::TwoRegisters);
-    pub const HDMA_INDIRECT_WRITE_TWICE: Self = Self {
-        indirect: HdmaAddressing::Indirect,
-        ..Self::to_register(DmaPattern::WriteTwice)
-    };
-
-    const fn to_register(pattern: DmaPattern) -> Self {
-        Self {
-            direction: DmaDirection::ToRegister,
-            indirect: HdmaAddressing::Direct,
-            unused: DmaUnusedBit::Clear,
-            step: DmaAddressStep::Increment,
-            pattern,
-        }
-    }
-
-    #[must_use]
-    pub const fn from_byte(byte: u8) -> Self {
-        Self {
-            direction: if byte & 0x80 == 0 {
-                DmaDirection::ToRegister
-            } else {
-                DmaDirection::FromRegister
-            },
-            indirect: if byte & 0x40 == 0 {
-                HdmaAddressing::Direct
-            } else {
-                HdmaAddressing::Indirect
-            },
-            unused: if byte & 0x20 == 0 {
-                DmaUnusedBit::Clear
-            } else {
-                DmaUnusedBit::Set
-            },
-            step: match (byte >> 3) & 0b11 {
-                0 => DmaAddressStep::Increment,
-                1 => DmaAddressStep::Fixed,
-                2 => DmaAddressStep::Decrement,
-                _ => DmaAddressStep::FixedAgain,
-            },
-            pattern: match byte & 0b111 {
-                0 => DmaPattern::OneRegister,
-                1 => DmaPattern::TwoRegisters,
-                2 => DmaPattern::WriteTwice,
-                3 => DmaPattern::TwoRegistersTwice,
-                4 => DmaPattern::FourRegisters,
-                5 => DmaPattern::TwoRegistersMirror,
-                6 => DmaPattern::WriteTwiceMirror,
-                _ => DmaPattern::TwoRegistersTwiceMirror,
-            },
-        }
-    }
-
-    #[must_use]
-    pub const fn to_byte(self) -> u8 {
-        let direction = match self.direction {
-            DmaDirection::ToRegister => 0,
-            DmaDirection::FromRegister => 0x80,
-        };
-        let step = match self.step {
-            DmaAddressStep::Increment => 0,
-            DmaAddressStep::Fixed => 1,
-            DmaAddressStep::Decrement => 2,
-            DmaAddressStep::FixedAgain => 3,
-        };
-        let pattern = match self.pattern {
-            DmaPattern::OneRegister => 0,
-            DmaPattern::TwoRegisters => 1,
-            DmaPattern::WriteTwice => 2,
-            DmaPattern::TwoRegistersTwice => 3,
-            DmaPattern::FourRegisters => 4,
-            DmaPattern::TwoRegistersMirror => 5,
-            DmaPattern::WriteTwiceMirror => 6,
-            DmaPattern::TwoRegistersTwiceMirror => 7,
-        };
-        let indirect = match self.indirect {
-            HdmaAddressing::Direct => 0,
-            HdmaAddressing::Indirect => 0x40,
-        };
-        let unused = match self.unused {
-            DmaUnusedBit::Clear => 0,
-            DmaUnusedBit::Set => 0x20,
-        };
-        direction | indirect | unused | (step << 3) | pattern
-    }
-}
-
-impl From<u8> for DmaControl {
-    fn from(byte: u8) -> Self {
-        Self::from_byte(byte)
-    }
-}
-
-impl From<DmaControl> for u8 {
-    fn from(control: DmaControl) -> Self {
-        control.to_byte()
-    }
-}
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BBusRegister {
-    OamData,
-    Bg3VerticalScroll,
-    VramData,
-    ColourData,
-    VramDataRead,
-    Other(u8),
-}
-
-impl BBusRegister {
-    #[must_use]
-    pub const fn from_byte(byte: u8) -> Self {
-        match byte {
-            0x04 => Self::OamData,
-            0x12 => Self::Bg3VerticalScroll,
-            0x18 => Self::VramData,
-            0x22 => Self::ColourData,
-            0x39 => Self::VramDataRead,
-            other => Self::Other(other),
-        }
-    }
-
-    #[must_use]
-    pub const fn to_byte(self) -> u8 {
-        match self {
-            Self::OamData => 0x04,
-            Self::Bg3VerticalScroll => 0x12,
-            Self::VramData => 0x18,
-            Self::ColourData => 0x22,
-            Self::VramDataRead => 0x39,
-            Self::Other(byte) => byte,
-        }
-    }
-}
-
-impl Default for BBusRegister {
-    fn default() -> Self {
-        Self::from_byte(0)
-    }
-}
-
-impl From<u8> for BBusRegister {
-    fn from(byte: u8) -> Self {
-        Self::from_byte(byte)
-    }
-}
-
-impl From<BBusRegister> for u8 {
-    fn from(register: BBusRegister) -> Self {
-        register.to_byte()
-    }
-}
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct DmaChannel {
-    pub control: DmaControl,
-    pub destination: BBusRegister,
-    pub source: u16,
-    pub source_bank: u8,
-    pub count: u16,
-    pub indirect_bank: u8,
-    pub table: u16,
-    pub line_counter: u8,
-}
-
-impl DmaChannel {
-    pub const AT_POWER_ON: Self = Self {
-        control: DmaControl::from_byte(u8::MAX),
-        destination: BBusRegister::from_byte(u8::MAX),
-        source: u16::MAX,
-        source_bank: u8::MAX,
-        count: u16::MAX,
-        indirect_bank: u8::MAX,
-        table: u16::MAX,
-        line_counter: u8::MAX,
-    };
-
-    pub fn clear_room_effect(&mut self) {
-        *self = Self {
-            control: DmaControl::TO_ONE_REGISTER,
-            destination: BBusRegister::Other(0x13),
-            indirect_bank: self.indirect_bank,
-            line_counter: self.line_counter,
-            ..Self::default()
-        };
-    }
-
-    #[must_use]
-    pub const fn restart_indirect_hdma(
-        &mut self,
-        header: data::assets::countdown::IndirectHdmaStart,
-    ) -> bool {
-        if !matches!(self.control.indirect, HdmaAddressing::Indirect)
-            || self.source != header.source.offset
-            || self.source_bank != header.source.bank
-            || header.lines == 0
-        {
-            return false;
-        }
-        self.count = header.indirect_address;
-        self.table = self.source.wrapping_add(3);
-        self.line_counter = header.lines;
-        true
-    }
-}
-
-pub const DMA_CHANNELS: usize = 8;
-
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub enum VramSource {
-    Words { from: BusAddress, words: Vec<u16> },
-    Content(RomWords),
-}
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct StandingStrips {
     pub upper_first: Option<StandingStripId>,
     pub upper_second: Option<StandingStripId>,
@@ -627,15 +348,6 @@ pub struct LevelUploads {
     pub bg2: LayerUploads,
 }
 
-impl Default for VramSource {
-    fn default() -> Self {
-        Self::Words {
-            from: BusAddress::default(),
-            words: Vec::new(),
-        }
-    }
-}
-
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum VramStep {
     #[default]
@@ -657,7 +369,7 @@ impl VramStep {
 pub struct VramTransfer {
     pub to: VramWord,
     pub step: VramStep,
-    pub source: VramSource,
+    pub words: Vec<u16>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -701,23 +413,10 @@ impl Default for NmiBatch {
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[serde(from = "bool", into = "bool")]
 pub enum NmiRequest {
     #[default]
     Idle,
     Requested,
-}
-
-impl From<bool> for NmiRequest {
-    fn from(value: bool) -> Self {
-        if value { Self::Requested } else { Self::Idle }
-    }
-}
-
-impl From<NmiRequest> for bool {
-    fn from(value: NmiRequest) -> Self {
-        matches!(value, NmiRequest::Requested)
-    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
@@ -725,7 +424,6 @@ pub struct Video {
     pub memory: VideoMemory,
     pub committed: Registers,
     pub published: Registers,
-    dma: [DmaChannel; DMA_CHANNELS],
     pub batch: NmiBatch,
     pub nmi_requested: NmiRequest,
 }
@@ -741,55 +439,20 @@ impl Video {
     }
 
     #[must_use]
-    pub const fn dma(&self) -> &[DmaChannel; DMA_CHANNELS] {
-        &self.dma
+    pub fn seeded(memory: VideoMemory, committed: Registers, batch: NmiBatch) -> Self {
+        Self {
+            memory,
+            committed,
+            published: committed,
+            batch,
+            nmi_requested: NmiRequest::default(),
+        }
     }
-
-    pub(crate) const fn dma_mut(&mut self) -> &mut [DmaChannel; DMA_CHANNELS] {
-        &mut self.dma
-    }
-
-    pub(crate) const fn dma_parts(
-        &mut self,
-    ) -> (
-        &mut [DmaChannel; DMA_CHANNELS],
-        &mut VideoMemory,
-        &mut NmiBatch,
-    ) {
-        (&mut self.dma, &mut self.memory, &mut self.batch)
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) enum ShaftRaster {
-    Pending,
-    Installed,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) enum RoomEffects {
-    Uninitialized,
-    Initialized,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub(crate) enum Sprites {
     #[default]
     Published,
     Pending,
-}
-
-types::stored_choice!(Sprites, false => Published, true => Pending);
-
-impl ShaftRaster {
-    pub(crate) const fn installed(self) -> bool {
-        matches!(self, Self::Installed)
-    }
-}
-
-impl RoomEffects {
-    pub(crate) const fn initialized(self) -> bool {
-        matches!(self, Self::Initialized)
-    }
 }

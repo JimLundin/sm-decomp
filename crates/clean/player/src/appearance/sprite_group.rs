@@ -4,7 +4,7 @@ use render::sprite::{
     SpriteColourRow, SpriteDrawRequest, SpriteFigure, SpriteLayer, SpriteLook, SpritePicture,
     SpritePiece, SpritePriority, SpriteSize,
 };
-use types::{Flip, Pair};
+use types::Pair;
 
 use crate::appearance::art::ObjectSize;
 use crate::appearance::body::{BodyDraw, ScreenPiece};
@@ -53,7 +53,7 @@ fn sprite_piece(piece: &ScreenPiece) -> Option<SpritePiece> {
             picture: SpritePicture::new(style.tile.rem_euclid(SPRITE_PICTURES))?,
             colour_row: SpriteColourRow::new(style.palette.rem_euclid(SPRITE_COLOUR_ROWS))?,
             priority: SpritePriority::new(style.priority.rem_euclid(SPRITE_PRIORITIES))?,
-            flip: Flip::from_axes(style.flips),
+            flip: style.flip,
         },
     })
 }

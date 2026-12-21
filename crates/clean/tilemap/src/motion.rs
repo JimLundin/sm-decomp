@@ -2,13 +2,13 @@ pub use types::SpanWay;
 use types::room_cell::{
     CellKind, Mark, ReactingBody, ReactingKind, ReactsTo, StandInWay, TerrainGeometry,
 };
-use types::{Block, Cell, GridCell, Hitbox, Span, Way, World};
+use types::{Block, Cell, GridCell, Hitbox, Span, SpanCell, Way, World};
 
 use crate::cells::RoomCells;
 use crate::content::RoomContent;
 use crate::door_cells::{DoorContact, DoorRefusal};
 
-const ROWS_COUNTED: u32 = 256;
+pub(crate) const ROWS_COUNTED: u16 = 256;
 
 const COUNT_RANGE: u32 = 32_768;
 
@@ -16,7 +16,7 @@ const ONE_BACK: u32 = 32_767;
 
 impl RoomCells {
     fn span_counts(&self, span: Span) -> impl Iterator<Item = u32> + use<> {
-        let start = (u32::from(span.first.y()) % ROWS_COUNTED)
+        let start = u32::from(span.first.y() % ROWS_COUNTED)
             .saturating_mul(u32::from(self.width()))
             .saturating_add(u32::from(span.first.x()))
             % COUNT_RANGE;
@@ -31,9 +31,9 @@ impl RoomCells {
         .take(usize::from(span.length.get()))
     }
 
-    pub(crate) fn met(&self, content: &RoomContent, count: usize) -> Option<Block> {
+    pub(crate) fn met(&self, content: &RoomContent, count: usize) -> Option<SpanCell> {
         let cell = self.cells().get(count)?;
-        Some(match cell.kind {
+        let block = match cell.kind {
             CellKind::Door => match DoorContact::at(cell, content) {
                 Ok(DoorContact::Passage { .. }) => Block::Air,
                 Ok(DoorContact::NoPassage(_) | DoorContact::NotDoor) | Err(_) => Block::Solid,
@@ -58,10 +58,14 @@ impl RoomCells {
             | CellKind::Reacting(_)
             | CellKind::Solid
             | CellKind::Spikes => by_kind(cell.kind),
+        };
+        Some(SpanCell {
+            cell: self.cell_at(count)?,
+            block,
         })
     }
 
-    fn stands_for(&self, count: usize, way: StandInWay, mark: &Mark) -> Option<Cell> {
+    pub(crate) fn stands_for(&self, count: usize, way: StandInWay, mark: &Mark) -> Option<Cell> {
         let Mark::Reach(reach) = *mark else {
             return None;
         };
@@ -109,17 +113,24 @@ pub const fn by_kind(kind: CellKind) -> Block {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MotionRefusal {
     Outside,
+    OutsideInsidePoint(GridCell),
     MissingTouchAnswer(Cell),
 }
 
-pub struct RoomWorld<'a, F> {
+pub const fn admit_scroll_inside(cell: GridCell) -> Result<(), MotionRefusal> {
+    if cell.x() >= ROWS_COUNTED || cell.y() >= ROWS_COUNTED {
+        return Err(MotionRefusal::OutsideInsidePoint(cell));
+    }
+    Ok(())
+}
+
+pub struct RoomWorld<'a> {
     pub cells: &'a RoomCells,
     pub content: &'a RoomContent,
     pub enemies: &'a [Hitbox],
-    pub answer_touch: F,
 }
 
-impl<F> RoomWorld<'_, F> {
+impl RoomWorld<'_> {
     pub fn door_contacts(
         &self,
         reached: impl IntoIterator<Item = Cell>,
@@ -128,10 +139,10 @@ impl<F> RoomWorld<'_, F> {
     }
 }
 
-impl<F: Fn(Cell, Way) -> Result<bool, MotionRefusal>> World for RoomWorld<'_, F> {
+impl World for RoomWorld<'_> {
     type Reason = MotionRefusal;
 
-    fn span(&self, span: Span) -> impl FnMut() -> Result<Block, Self::Reason> {
+    fn span(&self, span: Span) -> impl FnMut() -> Result<SpanCell, Self::Reason> {
         let mut counts = self.cells.span_counts(span);
         move || {
             counts
@@ -142,8 +153,8 @@ impl<F: Fn(Cell, Way) -> Result<bool, MotionRefusal>> World for RoomWorld<'_, F>
         }
     }
 
-    fn lets_through(&self, cell: Cell, way: Way) -> Result<bool, Self::Reason> {
-        (self.answer_touch)(cell, way)
+    fn lets_through(&self, cell: Cell, _: Way) -> Result<types::TouchPassage, Self::Reason> {
+        Err(MotionRefusal::MissingTouchAnswer(cell))
     }
 
     fn solid_enemies(&self) -> &[Hitbox] {

@@ -65,7 +65,7 @@ struct CountdownVector {
     normalized_offset: Option<PieceOffset>,
     output_piece: Option<OutputPieceIn>,
     #[serde(rename = "publishes")]
-    _publication_is_the_adapters: Option<IgnoredAny>,
+    _publication_is_the_adapters: Option<Publication>,
     #[serde(rename = "displayed_before")]
     _displayed_before_is_the_adapters: Option<IgnoredAny>,
     #[serde(rename = "displayed")]
@@ -86,12 +86,18 @@ enum RefusalIn {
 }
 
 #[derive(Deserialize)]
+enum Publication {
+    Held,
+    Publishes,
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CutIn {
     picture: PictureKind,
     prepared: String,
     #[serde(rename = "publishes")]
-    _publication_is_the_adapters: IgnoredAny,
+    _publication_is_the_adapters: Publication,
     #[serde(rename = "displayed")]
     _displayed_is_the_adapters: String,
 }

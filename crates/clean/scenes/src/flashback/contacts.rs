@@ -1,6 +1,6 @@
 use types::{Parity, Px};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum ReturnDissolve {
     Continuing,
     ReachesZero,

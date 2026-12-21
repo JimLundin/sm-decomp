@@ -120,9 +120,11 @@ impl<T, const N: usize> Slots<T, N> {
         &mut self,
         mut turn: impl FnMut(Slot, T) -> Turned<T, A>,
     ) {
-        let present = self.places.each_ref().map(Option::is_some);
-        let listed = present.into_iter().zip(Self::slots());
-        let visits = listed.filter(|(present, _)| *present).map(|(_, slot)| slot);
+        let scheduled: [Option<Slot>; N] = {
+            let mut occupied = self.occupied().map(|(slot, _)| slot);
+            core::array::from_fn(|_| occupied.next())
+        };
+        let visits = scheduled.into_iter().flatten();
         match self.family.turns {
             TurnOrder::Ascending => self.visit(visits, &mut turn),
             TurnOrder::Descending => self.visit(visits.rev(), &mut turn),

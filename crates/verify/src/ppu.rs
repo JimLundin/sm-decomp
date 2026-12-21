@@ -4,8 +4,8 @@ use oracle_record::PpuRegisters;
 pub fn registers(ppu: &PpuRegisters) -> Registers {
     use game::state::video::{
         BgMode, Brightness, ColourMath, ColourMathLayers, ColourMathSelect, DisplaySettings,
-        FixedColour, Layers, Mode7, Mode7Select, Mosaic, ObjectSelect, Scroll, TileBases,
-        TilemapBase, WindowSettings, Windows,
+        FixedColour, ForcedBlank, Layers, Mode7, Mode7Select, Mosaic, ObjectSelect, Scroll,
+        TileBases, TilemapBase, WindowSettings, Windows,
     };
     let [tm, ts, tmw, tsw] = ppu.screens;
     let layer = |bits| Layers {
@@ -15,7 +15,11 @@ pub fn registers(ppu: &PpuRegisters) -> Registers {
     let [aa, ab, ba, bb, centre_x, centre_y] = ppu.m7;
     let [red, green, blue] = ppu.fixed_color;
     Registers {
-        forced_blank: (ppu.inidisp & 0x80 != 0).into(),
+        forced_blank: if ppu.inidisp & 0x80 == 0 {
+            ForcedBlank::Inactive
+        } else {
+            ForcedBlank::Active
+        },
         brightness: Brightness(ppu.inidisp & 15),
         objects: ObjectSelect(ppu.obsel),
         mode: BgMode(ppu.bgmode),

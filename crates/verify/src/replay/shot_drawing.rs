@@ -1,7 +1,9 @@
 use super::index::{Case, FixtureFile, InputProvider};
 use super::readers::CutTape;
 use super::{compare::Observation, data_failure, result::Outcome, weapons};
-use collision::{ContactConditions, DoorContact, ProtectionFrames};
+use collision::{
+    ActorUpdates, ContactConditions, ContactTime, DoorContact, Interactions, ProtectionFrames,
+};
 use game::{
     production::{
         ProjectileFrame,
@@ -11,15 +13,15 @@ use game::{
 };
 use projectiles as beam;
 use render::budget::SlotsUsed;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::num::Wrapping;
 use std::path::Path;
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Capture<T> {
     row: String,
     admission_cut: u64,
-    #[serde(alias = "opportunity")]
     cut: Vec<T>,
 }
 
@@ -52,48 +54,60 @@ fn load<T: serde::de::DeserializeOwned>(
 }
 
 #[derive(Deserialize)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "independently watched control and drawing facts"
-)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct InputCut {
     cut: u64,
-    shoot_held: bool,
-    shoot_new: bool,
-    shoot_previous_new: bool,
+    shoot: beam::ShootButton,
+    new_press: beam::ShootPress,
+    previous_new_press: beam::ShootPress,
     draw_camera: [u16; 2],
-    draw_flicker_odd: bool,
+    draw_phase: beam::FlickerPhase,
     scoped_insertion_cursor_bytes: u16,
-    actor: Vec<Actor>,
+    actor: Vec<DoorActor>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum BoxKind {
+    Other,
+    Normal,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum BoxState {
+    Inactive,
+    Live,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum Tangibility {
+    Passable,
+    Solid,
 }
 
 #[derive(Deserialize)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "independent contact permissions"
-)]
-struct Actor {
+#[serde(deny_unknown_fields)]
+struct DoorActor {
     kind: String,
     slot: u8,
     centre: [u16; 2],
     radius: [u16; 2],
-    normal_box: bool,
-    box_live: bool,
-    tangible: bool,
+    box_kind: BoxKind,
+    box_state: BoxState,
+    tangibility: Tangibility,
     protection_remaining: u16,
-    updates_enabled: bool,
-    interaction_enabled: bool,
-    samus_stopped: bool,
-    enemies_stopped: bool,
+    actor_updates: ActorUpdates,
+    interactions: Interactions,
+    samus_time: ContactTime,
+    enemies_time: ContactTime,
 }
 
-impl Actor {
+impl DoorActor {
     fn aligned(&self, actual: &game::production::weapons::DoorOpportunity) -> bool {
         let [x, y] = self.centre;
         let [rx, ry] = self.radius;
-        let door = if !self.tangible {
+        let door = if matches!(self.tangibility, Tangibility::Passable) {
             DoorContact::Passable
-        } else if !self.box_live {
+        } else if matches!(self.box_state, BoxState::Inactive) {
             DoorContact::WithoutFigure
         } else {
             DoorContact::Box(types::Hitbox {
@@ -108,16 +122,16 @@ impl Actor {
             })
         };
         self.kind == "CeresDoor"
-            && self.normal_box
+            && matches!(self.box_kind, BoxKind::Normal)
             && actual.actor.0 == self.slot
             && actual.door == door
             && actual.conditions
                 == ContactConditions {
-                    actor_updates_enabled: self.updates_enabled,
-                    interactions_enabled: self.interaction_enabled,
-                    samus_time_stopped: self.samus_stopped,
-                    enemies_stopped_in_time: self.enemies_stopped,
-                    processing_membership: true,
+                    actor_updates: self.actor_updates,
+                    interactions: self.interactions,
+                    samus_time: self.samus_time,
+                    enemies_time: self.enemies_time,
+                    processing_membership: collision::ProcessingMembership::Present,
                     protection_remaining: ProtectionFrames(self.protection_remaining),
                 }
     }
@@ -163,11 +177,9 @@ impl InputCut {
     ) -> Result<weapons::Input, Outcome> {
         let input =
             weapons::ordinary_input(wram, content, self.actor.iter().map(|actor| actor.slot))?;
-        if (
-            bool::from(input.update.cannon.shoot),
-            bool::from(input.update.cannon.new_press),
-            bool::from(input.update.cannon.previous_new_press),
-        ) != (self.shoot_held, self.shoot_new, self.shoot_previous_new)
+        if input.update.cannon.shoot != self.shoot
+            || input.update.cannon.new_press != self.new_press
+            || input.update.cannon.previous_new_press != self.previous_new_press
             || !input
                 .opportunities
                 .iter()
@@ -204,11 +216,7 @@ impl InputCut {
                         contacts: &input.opportunities,
                     },
                     drawing: Some(FlyingDraw {
-                        phase: if self.draw_flicker_odd {
-                            beam::FlickerPhase::Odd
-                        } else {
-                            beam::FlickerPhase::Even
-                        },
+                        phase: self.draw_phase,
                         view: &beam::DrawView::Normal(beam::ScreenOrigin(types::Pair { x, y })),
                         batch: &batch,
                     }),
@@ -220,6 +228,7 @@ impl InputCut {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct ExpectedCut {
     pub(crate) number: u64,
     events: Vec<Event>,
@@ -236,6 +245,7 @@ enum Event {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Sprite {
     shot_slot: u8,
     picture: u16,
@@ -243,6 +253,20 @@ struct Sprite {
     oam_index: u16,
     low: [u8; 4],
     high_pair: u8,
+}
+
+#[derive(Serialize)]
+enum Update {
+    FireSound,
+    Trail,
+    ImpactSound,
+    MissileDebit,
+    ClearSelection,
+    PuffRequest,
+}
+
+fn updates(events: impl Iterator<Item = Update>) -> Result<Observation, Outcome> {
+    Observation::encoded("weapons.update-events", &events.collect::<Vec<_>>())
 }
 
 fn field(name: &str, bytes: Vec<u8>) -> Observation {
@@ -302,17 +326,11 @@ impl ExpectedCut {
             (Vec::new(), Vec::new())
         };
         Ok(Vec::from([
-            field(
-                "weapons.update-events",
-                self.events
-                    .iter()
-                    .filter_map(|event| match event {
-                        Event::PowerBeamSpawn => Some(0),
-                        Event::Trail => Some(1),
-                        Event::Consume | Event::Remove => None,
-                    })
-                    .collect(),
-            ),
+            updates(self.events.iter().filter_map(|event| match event {
+                Event::PowerBeamSpawn => Some(Update::FireSound),
+                Event::Trail => Some(Update::Trail),
+                Event::Consume | Event::Remove => None,
+            }))?,
             field(
                 "contact.receivers",
                 self.hit_actor_and_shot.iter().flatten().copied().collect(),
@@ -333,18 +351,18 @@ const fn slot(slot: beam::ShotSlot) -> u8 {
     }
 }
 
-pub(crate) fn held(state: &beam::State) -> Vec<Observation> {
-    let mut observations = weapons::initial(state);
+pub(crate) fn held(state: &beam::State) -> Result<Vec<Observation>, Outcome> {
+    let mut observations = weapons::initial(state)?;
+    observations.push(updates(std::iter::empty())?);
     observations.extend(
         [
-            "weapons.update-events",
             "contact.receivers",
             "weapons.flying-pictures",
             "weapons.oam-insertion",
         ]
         .map(|name| field(name, Vec::new())),
     );
-    observations
+    Ok(observations)
 }
 
 pub(crate) fn actual(
@@ -352,7 +370,7 @@ pub(crate) fn actual(
     output: &ShotDrawingOutputs,
     cut: u64,
 ) -> Result<Vec<Observation>, Outcome> {
-    let mut fields = weapons::actual(state, &output.weapons);
+    let mut fields = weapons::actual(state, &output.weapons)?;
     let mut sprites = Vec::new();
     let first = usize::from(output.first_sprite);
     let end = usize::from(output.batch.sprites.0);
@@ -371,23 +389,21 @@ pub(crate) fn actual(
         ));
     }
     fields.extend([
-        field(
-            "weapons.update-events",
+        updates(
             output
                 .weapons
                 .events
                 .iter()
                 .filter_map(|event| match event {
-                    beam::Event::FireSound { .. } => Some(0),
-                    beam::Event::Trail { .. } => Some(1),
-                    beam::Event::ImpactSound { .. } => Some(2),
-                    beam::Event::MissileDebit => Some(3),
-                    beam::Event::ClearSelection => Some(4),
-                    beam::Event::PuffRequest { .. } => Some(5),
+                    beam::Event::FireSound { .. } => Some(Update::FireSound),
+                    beam::Event::Trail { .. } => Some(Update::Trail),
+                    beam::Event::ImpactSound { .. } => Some(Update::ImpactSound),
+                    beam::Event::MissileDebit => Some(Update::MissileDebit),
+                    beam::Event::ClearSelection => Some(Update::ClearSelection),
+                    beam::Event::PuffRequest { .. } => Some(Update::PuffRequest),
                     beam::Event::Protection(_) | beam::Event::PendingAimConsumed => None,
-                })
-                .collect(),
-        ),
+                }),
+        )?,
         field(
             "contact.receivers",
             output
@@ -416,3 +432,6 @@ pub(crate) fn actual(
     ]);
     Ok(fields)
 }
+
+#[cfg(test)]
+mod tests;

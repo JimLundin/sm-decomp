@@ -29,10 +29,10 @@ enum CutKind {
 #[serde(deny_unknown_fields)]
 struct AdmissionPart {
     active: Mode,
-    first_eligible: Eligibility,
+    first_work: FirstIntroWork,
     cut: CutKind,
-    completion: u8,
-    declarations: Option<Vec<[bool; 3]>>,
+    completion: CutEnd,
+    declarations: Option<Vec<WorkOffers>>,
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
@@ -44,79 +44,52 @@ enum Refusal {
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct ExpectedAdmission {
-    offer: Option<[bool; 3]>,
-    scene_work_end: Option<bool>,
-    completion: Option<u8>,
+    offer: Option<WorkOffers>,
+    scene_work_end: Option<Offer>,
+    completion: Option<CutEnd>,
     unsupported: Option<Refusal>,
 }
 
-#[derive(Deserialize, Clone, Copy)]
-#[serde(from = "bool")]
-enum Eligibility {
-    Eligible,
-    NotYet,
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct WorkOffers {
+    new_work: Offer,
+    room_advance: Offer,
+    publication: Offer,
 }
 
-impl From<bool> for Eligibility {
-    fn from(eligible: bool) -> Self {
-        if eligible {
-            Self::Eligible
-        } else {
-            Self::NotYet
+impl WorkOffers {
+    const fn permissions(self) -> CutPermissions {
+        CutPermissions {
+            new_work: self.new_work,
+            scene_work_end: Offer::Withheld,
+            room_advance: self.room_advance,
+            publication: self.publication,
         }
     }
-}
 
-fn permissions(offer: [bool; 3]) -> CutPermissions {
-    let [new_work, room_advance, publication] = offer.map(|offered| {
-        if offered {
-            Offer::Offered
-        } else {
-            Offer::Withheld
+    const fn from_permissions(permissions: CutPermissions) -> Self {
+        Self {
+            new_work: permissions.new_work,
+            room_advance: permissions.room_advance,
+            publication: permissions.publication,
         }
-    });
-    CutPermissions {
-        new_work,
-        scene_work_end: Offer::Withheld,
-        room_advance,
-        publication,
-    }
-}
-
-const fn offered(permissions: CutPermissions) -> [bool; 3] {
-    [
-        permissions.new_work.offered(),
-        permissions.room_advance.offered(),
-        permissions.publication.offered(),
-    ]
-}
-
-const fn completion(frames: u8) -> CutEnd {
-    if frames == 0 {
-        CutEnd::Unfinished
-    } else {
-        CutEnd::Finished
-    }
-}
-
-const fn frames(end: CutEnd) -> u8 {
-    match end {
-        CutEnd::Finished => 1,
-        CutEnd::Unfinished => 0,
     }
 }
 
 fn observed(admitted: AdmittedIntroCut) -> ExpectedAdmission {
     ExpectedAdmission {
         offer: match admitted.admission {
-            IntroAdmission::Admitted(permissions) => Some(offered(permissions)),
+            IntroAdmission::Admitted(permissions) => {
+                Some(WorkOffers::from_permissions(permissions))
+            }
             IntroAdmission::Withheld => None,
         },
         scene_work_end: match admitted.admission {
-            IntroAdmission::Admitted(permissions) => Some(permissions.scene_work_end.offered()),
+            IntroAdmission::Admitted(permissions) => Some(permissions.scene_work_end),
             IntroAdmission::Withheld => None,
         },
-        completion: Some(frames(admitted.completion)),
+        completion: Some(admitted.completion),
         unsupported: None,
     }
 }
@@ -127,22 +100,18 @@ fn admitted(part: &AdmissionPart) -> ExpectedAdmission {
         .iter()
         .flatten()
         .copied()
-        .map(permissions)
+        .map(WorkOffers::permissions)
         .collect();
     let timing = match part.cut {
         CutKind::Ordinary => IntroCutTiming::Ordinary,
         CutKind::Exceptional => IntroCutTiming::Exceptional(&declarations),
     };
-    let first_work = match part.first_eligible {
-        Eligibility::Eligible => FirstIntroWork::Eligible,
-        Eligibility::NotYet => FirstIntroWork::NotYet,
-    };
     let Ok(admission) = admit_intro_cut(
         part.active,
-        first_work,
+        part.first_work,
         timing,
         IntroWorkTiming {
-            completion: completion(part.completion),
+            completion: part.completion,
             work: OpeningWorkTiming::AtFrameEnd,
         },
     ) else {

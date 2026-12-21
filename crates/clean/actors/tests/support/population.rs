@@ -29,7 +29,7 @@ const BABY_BASE: u16 = 0x300;
 const DOOR_BASE: u16 = 0x400;
 const PLACE: u16 = 0x40;
 
-use crate::flag::RecordedFlag;
+use actors::bosses::ridley::outcome::RidleyOutcome;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -38,7 +38,7 @@ pub struct PopulationVector {
     pub source: Source,
     pub entries: Vec<String>,
     stage: StageName,
-    beaten: RecordedFlag,
+    ridley_outcome: RidleyOutcome,
     random: u16,
     population: Vec<EntryRow>,
     after: After,
@@ -87,7 +87,7 @@ struct EntryRow {
     facing: Option<Side>,
     side: Option<Side>,
     vent: Option<VentName>,
-    ridley: Option<bool>,
+    ridley: Option<RidleyEntry>,
 }
 
 impl EntryRow {
@@ -116,7 +116,11 @@ impl EntryRow {
             };
             return ActorFamily::Vent(mount);
         }
-        assert_eq!(self.ridley, Some(true), "an entry names its kind");
+        assert_eq!(
+            self.ridley,
+            Some(RidleyEntry::Ridley),
+            "an entry names its kind"
+        );
         ActorFamily::Ridley
     }
 }
@@ -128,8 +132,8 @@ struct PlacedRow {
     facing: Option<String>,
     phase: String,
     wait: Option<u16>,
-    mounted: Option<bool>,
-    upload: Option<bool>,
+    mounted: Option<VentPlacement>,
+    upload: Option<SpriteUpload>,
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -180,7 +184,7 @@ struct After {
     draws: Option<u16>,
     reply: Option<Vec<ReplyRow>>,
     #[serde(default)]
-    unsupported: RecordedFlag,
+    support: PopulationSupport,
     held: Vec<ActorName>,
 }
 
@@ -236,9 +240,9 @@ fn placed_row(actor: &StationActor, placement: &PopulationPlacement, id: &str) -
                 upload: None,
             }
         }
-        StationActor::Room(RoomActor::Vent(vent)) => vent_row(*vent, RecordedFlag::Clear),
+        StationActor::Room(RoomActor::Vent(vent)) => vent_row(*vent, VentPlacement::Floor),
         StationActor::Room(RoomActor::MountedVent(mounted)) => {
-            vent_row(mounted.vent, RecordedFlag::Set)
+            vent_row(mounted.vent, VentPlacement::Shaft)
         }
         StationActor::Head(head) => match **head {
             HeadActor::Overlay(overlay) => {
@@ -253,7 +257,7 @@ fn placed_row(actor: &StationActor, placement: &PopulationPlacement, id: &str) -
                     phase: name_of(&format!("{:?}", overlay.phase)),
                     wait: None,
                     mounted: None,
-                    upload: Some(true),
+                    upload: Some(SpriteUpload::Upload),
                 }
             }
             HeadActor::Ridley(ridley) => {
@@ -282,7 +286,7 @@ fn placed_row(actor: &StationActor, placement: &PopulationPlacement, id: &str) -
     }
 }
 
-fn vent_row(vent: actors::vent::Vent, mounted: RecordedFlag) -> PlacedRow {
+fn vent_row(vent: actors::vent::Vent, mounted: VentPlacement) -> PlacedRow {
     let wait = if let actors::vent::VentPhase::Placed(wait) = vent.phase {
         Some(u16::from(wait.get()))
     } else {
@@ -293,7 +297,7 @@ fn vent_row(vent: actors::vent::Vent, mounted: RecordedFlag) -> PlacedRow {
         facing: Some(format!("{:?}", vent.facing)),
         phase: name_of(&format!("{:?}", vent.phase)),
         wait,
-        mounted: Some(mounted.is_set()),
+        mounted: Some(mounted),
         upload: None,
     }
 }
@@ -333,7 +337,7 @@ impl PopulationVector {
         };
         let station = StationProgress {
             stage: self.stage.stage(),
-            ridley: self.beaten.is_set().into(),
+            ridley: self.ridley_outcome,
         };
         let placing = answer_population(
             &population,
@@ -341,7 +345,11 @@ impl PopulationVector {
             &sets,
             &crate::door_fixture::reference(),
         );
-        let unsupported = placing.is_none();
+        let support = if placing.is_some() {
+            PopulationSupport::Supported
+        } else {
+            PopulationSupport::Unsupported
+        };
         let (placed, stage, draws, held, colours) = match placing {
             Some((placement, reply)) => (
                 placement
@@ -362,9 +370,9 @@ impl PopulationVector {
         };
         let after = &self.after;
         differ(
-            "unsupported",
-            format!("{}", after.unsupported.is_set()),
-            format!("{unsupported}"),
+            "support",
+            format!("{:?}", after.support),
+            format!("{support:?}"),
         );
         differ(
             "placed",
@@ -395,4 +403,29 @@ fn difference(id: &str, what: &str, expected: &str, found: &str) -> Option<Strin
         return None;
     }
     Some(format!("{id}: {what}: expected {expected}, found {found}"))
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum RidleyEntry {
+    Absent,
+    Ridley,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+pub(super) enum VentPlacement {
+    #[default]
+    Floor,
+    Shaft,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum SpriteUpload {
+    Unchanged,
+    Upload,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+enum PopulationSupport {
+    #[default]
+    Supported,
+    Unsupported,
 }

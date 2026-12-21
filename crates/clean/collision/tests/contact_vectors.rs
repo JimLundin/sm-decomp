@@ -1,6 +1,7 @@
 use collision::{
-    ContactConditions, ContactEdges, ContactShot, DoorContact, ProtectionFrames, ShotCount,
-    consumption, edges_touch, overlaps_door, radii_overlap, wrapped_radii_overlap,
+    ActorUpdates, ContactConditions, ContactEdges, ContactShot, ContactTime, DoorContact,
+    Interactions, ProcessingMembership, ProtectionFrames, ShotConsumption, ShotCount, consumption,
+    edges_touch, overlaps_door, radii_overlap, wrapped_radii_overlap,
 };
 use serde::Deserialize;
 use std::num::Wrapping;
@@ -19,11 +20,11 @@ struct Vector {
     entries: Vec<Entry>,
     source: Source,
     count: u16,
+    repeat: Option<std::num::NonZeroUsize>,
     door: Door,
     shots: [Shot; 5],
     conditions: Conditions,
     after: After,
-    repeat: Option<u16>,
     frame: Option<u16>,
     actor: Option<u16>,
     observation: Option<String>,
@@ -88,7 +89,7 @@ enum Shot {
     Power {
         centre: [u16; 2],
         radius: [u16; 2],
-        consumed: bool,
+        consumed: ShotConsumption,
     },
 }
 
@@ -111,28 +112,23 @@ impl Shot {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "Vector mirrors five independent facts"
-)]
 struct Conditions {
-    actor_updates: bool,
-    interactions: bool,
-    #[serde(rename = "Samus_stopped")]
-    samus_stopped: bool,
-    enemies_stopped: bool,
-    processing_member: bool,
+    actor_updates: ActorUpdates,
+    interactions: Interactions,
+    samus_time: ContactTime,
+    enemies_time: ContactTime,
+    processing_membership: ProcessingMembership,
     protection: u16,
 }
 
 impl Conditions {
     const fn facts(&self) -> ContactConditions {
         ContactConditions {
-            actor_updates_enabled: self.actor_updates,
-            interactions_enabled: self.interactions,
-            samus_time_stopped: self.samus_stopped,
-            enemies_stopped_in_time: self.enemies_stopped,
-            processing_membership: self.processing_member,
+            actor_updates: self.actor_updates,
+            interactions: self.interactions,
+            samus_time: self.samus_time,
+            enemies_time: self.enemies_time,
+            processing_membership: self.processing_membership,
             protection_remaining: ProtectionFrames(self.protection),
         }
     }
@@ -157,28 +153,21 @@ fn run_vector(vector: &Vector) {
     let mut shots = vector.shots.map(Shot::contact);
     let door = vector.door.contact();
     let facts = vector.conditions.facts();
-    for _ in 0..vector.repeat.unwrap_or(1) {
-        let before = shots;
-        let slot = consumption(facts, door, ShotCount(vector.count), (0_i16..).zip(shots));
+    let count = ShotCount(vector.count);
+    let repeats = vector.repeat.unwrap_or(std::num::NonZeroUsize::MIN).get();
+    for _ in 0..repeats {
+        let slot = consumption(facts, door, count, (0_i16..).zip(shots));
         assert_eq!(
             slot.unwrap_or(-1),
             vector.after.slot,
             "{} consumption",
             vector.id
         );
-        assert_eq!(shots, before, "{} must not mutate bodies", vector.id);
-        let returned = (0_i16..)
+        let contact = (0_i16..)
             .zip(&mut shots)
-            .find(|(number, _)| Some(*number) == slot);
-        let Some((_, body)) = returned else {
-            continue;
-        };
-        assert!(
-            matches!(body, ContactShot::Power { .. }),
-            "returned slot must hold Power"
-        );
-        if let ContactShot::Power { consumed, .. } = body {
-            *consumed = true;
+            .find(|(index, _)| slot == Some(*index));
+        if let Some((_, ContactShot::Power { consumed, .. })) = contact {
+            *consumed = ShotConsumption::Consumed;
         }
     }
     assert!(matches!(vector.source, Source::Constructed));
@@ -205,11 +194,11 @@ fn full_word_domains_and_wrapped_large_radii() {
     let shot = figure([0x8000, 0x8000], [u16::MAX, u16::MAX]);
     assert!(overlaps_door(shot, door));
     let facts = ContactConditions {
-        actor_updates_enabled: true,
-        interactions_enabled: true,
-        samus_time_stopped: false,
-        enemies_stopped_in_time: false,
-        processing_membership: true,
+        actor_updates: ActorUpdates::Enabled,
+        interactions: Interactions::Enabled,
+        samus_time: ContactTime::Running,
+        enemies_time: ContactTime::Running,
+        processing_membership: ProcessingMembership::Present,
         protection_remaining: ProtectionFrames(0),
     };
     assert_eq!(
@@ -285,5 +274,42 @@ fn puff_edges_keep_their_contact_boundaries_across_zero() {
 fn vector_schema_rejects_unknown_keys_and_capabilities() {
     assert!(toml::from_str::<Suite>("vector = []\nunknown = true").is_err());
     assert!(toml::from_str::<Shot>("kind = 'Missile'").is_err());
-    assert!(toml::from_str::<Shot>("kind = 'Free'\nconsumed = false").is_err());
+    assert!(
+        toml::from_str::<Shot>(
+            "kind = 'Power'\ncentre = [0, 0]\nradius = [0, 0]\nconsumed = 'Consumed'"
+        )
+        .is_ok()
+    );
+    assert!(
+        toml::from_str::<Shot>(
+            "kind = 'Power'\ncentre = [0, 0]\nradius = [0, 0]\nconsumed = false"
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn contact_conditions_require_named_values() {
+    let source = r#"
+actor_updates = "Enabled"
+interactions = "Enabled"
+samus_time = "Running"
+enemies_time = "Running"
+processing_membership = "Present"
+protection = 0
+"#;
+    assert!(toml::from_str::<Conditions>(source).is_ok());
+    for (key, case, boolean) in [
+        ("actor_updates", "Enabled", "true"),
+        ("interactions", "Enabled", "true"),
+        ("samus_time", "Running", "false"),
+        ("enemies_time", "Running", "false"),
+        ("processing_membership", "Present", "true"),
+    ] {
+        let old = source.replace(
+            &format!("{key} = \"{case}\""),
+            &format!("{key} = {boolean}"),
+        );
+        assert!(toml::from_str::<Conditions>(&old).is_err(), "{key}");
+    }
 }

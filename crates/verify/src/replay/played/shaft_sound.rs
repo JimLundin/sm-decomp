@@ -55,43 +55,19 @@ fn observations(
     queue: &VecDeque<CueId>,
     progress: &SenderProgress,
     (offer, request): (Option<(CueId, CueAllowance, OfferPermission)>, Request),
-) -> ExpectedCut {
-    let mut semantics = Vec::from([Observation::quantity(
-        "sender.permission",
-        i64::from(permission == Sounds::Enabled),
-    )]);
-    semantics.extend(sender_offer::observations(queue, progress));
+) -> Result<ExpectedCut, Outcome> {
+    let mut semantics = Vec::from([Observation::encoded("sender.permission", &permission)?]);
+    semantics.extend(sender_offer::observations(queue, progress)?);
     let mut fields = semantics.clone();
-    fields.push(Observation {
-        field: "shaft-sound.offer".into(),
-        bytes: offer
-            .into_iter()
-            .flat_map(|(cue, allowance, permission)| {
-                let allowance = allowance.cues();
-                let permission = match permission {
-                    OfferPermission::Enabled => 1,
-                    OfferPermission::Disabled => 0,
-                    OfferPermission::Demo => 2,
-                    OfferPermission::Explosion => 3,
-                };
-                [sender_offer::cue_tag(cue), allowance, permission]
-            })
-            .collect(),
-    });
-    fields.push(Observation {
-        field: "sender.request".into(),
-        bytes: match request {
-            Request::Absent => Vec::new(),
-            Request::Cue(cue) => Vec::from([sender_offer::cue_tag(cue)]),
-        },
-    });
-    ExpectedCut {
+    fields.push(Observation::encoded("shaft-sound.offer", &offer)?);
+    fields.push(Observation::encoded("sender.request", &request)?);
+    Ok(ExpectedCut {
         semantic_count: semantics.len(),
         output_count: OUTPUTS,
         semantics,
         fields,
         replies: 0,
-    }
+    })
 }
 
 fn expected(wram: &[u8], visit: Visit, cut: u64) -> Result<ExpectedCut, Outcome> {
@@ -135,10 +111,10 @@ fn expected(wram: &[u8], visit: Visit, cut: u64) -> Result<ExpectedCut, Outcome>
         };
         Some((CueId::ShaftExplosion, CueAllowance::Six, permission))
     };
-    Ok(observations(sounds, &queue, &progress, (offer, request)))
+    observations(sounds, &queue, &progress, (offer, request))
 }
 
-fn actual(state: &SenderCheckpoint, offers: &[EffectOfferResult]) -> ExpectedCut {
+fn actual(state: &SenderCheckpoint, offers: &[EffectOfferResult]) -> Result<ExpectedCut, Outcome> {
     let ambient = &state.senders[SoundGroup::Ambient];
     let offer = offers
         .iter()
@@ -165,7 +141,7 @@ pub(crate) fn run(
     compared(
         seed,
         &expected(&room.seed.wram, Visit::None, seed)?.fields,
-        &actual(&room.run.view()?.state.sender, &[]).fields,
+        &actual(&room.run.view()?.state.sender, &[])?.fields,
     )?;
     room.replay(case, |live, turn, _| {
         let cut = turn.cut;
@@ -174,7 +150,7 @@ pub(crate) fn run(
         } else {
             None
         };
-        let null = actual(&live.view()?.state.sender, &[]);
+        let null = actual(&live.view()?.state.sender, &[])?;
         let outputs = turn.advance(live)?;
         let visit = if let Some(restored) = checkpoint.as_mut() {
             compare_sender((live, restored), turn, (&outputs, &null), result)?
@@ -228,7 +204,7 @@ fn compare_sender<'content>(
     compared(
         cut,
         &observed.fields,
-        &actual(&live.view()?.state.sender, &outputs.1.effects).fields,
+        &actual(&live.view()?.state.sender, &outputs.1.effects)?.fields,
     )?;
     turn.check_continuation(restored, live, outputs)
         .map_err(|_| Outcome::CheckpointFailure { cut })?;

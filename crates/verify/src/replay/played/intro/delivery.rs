@@ -22,8 +22,13 @@ pub(crate) fn next_part(part: super::Part, wram: &[u8]) -> Result<super::Part, O
     )
 }
 
-pub(crate) fn discovery_selected(wram: &[u8]) -> Result<bool, Outcome> {
-    Ok(word(wram, SCENE_TILEMAP)? & 0xff == 0x54)
+pub(crate) fn selected_picture(wram: &[u8]) -> Result<Option<ScenePicture>, Outcome> {
+    Ok(match word(wram, SCENE_TILEMAP)? & 0xff {
+        0x54 => Some(ScenePicture::Discovery),
+        0x58 => Some(ScenePicture::Delivery),
+        0x5c => Some(ScenePicture::Examination),
+        _ => None,
+    })
 }
 
 pub(crate) fn stage(wram: &[u8]) -> Result<IntroStage, Outcome> {
@@ -114,8 +119,8 @@ pub(crate) fn baby(
 }
 
 use super::{
-    Part, Scenes, View, brightness, brightness_of, event_observation, finished, intro,
-    observations, published_palette, shown,
+    PalettePublication, Part, Scenes, View, brightness, brightness_of, event_observation, finished,
+    intro, observations, published_palette, shown,
 };
 use crate::replay::compare::Observation;
 use crate::replay::index::{Case, Start};
@@ -158,7 +163,7 @@ const fn discovery_start() -> [IntroEvent; 3] {
     ]
 }
 
-fn events(before: (IntroStage, u16), stage: IntroStage) -> (Vec<IntroEvent>, bool) {
+fn events(before: (IntroStage, u16), stage: IntroStage) -> (Vec<IntroEvent>, PalettePublication) {
     use IntroStage::{
         Delivery, Discovery, IntoDelivery, IntoDiscovery, OutOfDelivery, OutOfDiscovery,
         PageFourPending, PageFourWaits, PageThreePending, PageThreeWaits, PageTwoWaits, Text,
@@ -205,7 +210,12 @@ fn events(before: (IntroStage, u16), stage: IntroStage) -> (Vec<IntroEvent>, boo
                 | (PageFourPending, OutOfDelivery)
                 | (PageFourWaits, ToScene)
         );
-    (events, publishes)
+    let publication = if publishes {
+        PalettePublication::Published
+    } else {
+        PalettePublication::Held
+    };
+    (events, publication)
 }
 
 fn confirm_publications(events: &[IntroEvent], wram: &[u8]) -> Result<(), Outcome> {
@@ -252,10 +262,13 @@ fn confirm_publications(events: &[IntroEvent], wram: &[u8]) -> Result<(), Outcom
     Ok(())
 }
 
-fn publications(events: &[IntroEvent], palette: Option<&render::Palette>) -> Vec<Observation> {
+fn publications(
+    events: &[IntroEvent],
+    palette: Option<&render::Palette>,
+) -> Result<Vec<Observation>, Outcome> {
     let mut result = Vec::from([
-        event_observation(events),
-        Observation::quantity("intro.palette-published", i64::from(palette.is_some())),
+        event_observation(events)?,
+        PalettePublication::of(palette).observation()?,
     ]);
     if let Some(palette) = palette {
         result.extend([
@@ -263,7 +276,7 @@ fn publications(events: &[IntroEvent], palette: Option<&render::Palette>) -> Vec
             published_palette(palette, super::PaletteRows::SpriteSeven),
         ]);
     }
-    result
+    Ok(result)
 }
 
 pub(crate) fn run(
@@ -327,8 +340,8 @@ pub(crate) fn run(
                 part: Part::Delivery,
                 state: &state.scene.intro,
                 colours: &state.scene.colours,
-            });
-            null.extend(publications(&[], None));
+            })?;
+            null.extend(publications(&[], None)?);
             null.push(super::indexed::music(state.opening.music())?);
             let output = advance_and_restore(&mut live, admission, input, cut)
                 .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
@@ -387,7 +400,13 @@ fn advance_and_restore(
     let mut restored = live.restore_from(&saved).map_err(|_| failure())?;
     let turn = match admission {
         Admission::Opening if !finished(input.current) => {
-            ScriptTurn::Interrupted((input.controller.pressed != 0).into())
+            use scenes::intro::AdvancePress;
+            let press = if input.controller.pressed == 0 {
+                AdvancePress::None
+            } else {
+                AdvancePress::Any
+            };
+            ScriptTurn::Interrupted(press)
         }
         Admission::Restoring if finished(input.current) => {
             ScriptTurn::Resume(reply(input.began, input.current)?)
@@ -441,8 +460,8 @@ fn project(
 ) -> Result<(ExpectedCut, Vec<Observation>), Outcome> {
     if admission != Admission::Opening && !finished(current) {
         return Ok((
-            expected_cut(brightness(brightness_of(&current.wram)?), Vec::new()),
-            brightness(actual.intro.brightness),
+            expected_cut(brightness(brightness_of(&current.wram)?)?, Vec::new()),
+            brightness(actual.intro.brightness)?,
         ));
     }
     let prior = reading
@@ -454,26 +473,26 @@ fn project(
         part: Part::Delivery,
         state: &expected,
         colours: &palette,
-    });
+    })?;
     let mut actual_fields = observations(&View {
         part: Part::Delivery,
         state: &actual.intro,
         colours: &actual.colours,
-    });
+    })?;
     let report = report.ok_or_else(|| data_failure(None, "delivery frame report"))?;
     let (events, palette_published) = if admission == Admission::Restoring {
-        (Vec::new(), false)
+        (Vec::new(), PalettePublication::Held)
     } else {
         events(prior, expected.stage)
     };
     confirm_publications(&events, &current.wram)?;
-    let published = if palette_published {
+    let published = if palette_published == PalettePublication::Published {
         Some(&palette)
     } else {
         None
     };
-    let mut expected_outputs = publications(&events, published);
-    let mut actual_outputs = publications(&report.events, report.colours.as_ref());
+    let mut expected_outputs = publications(&events, published)?;
+    let mut actual_outputs = publications(&report.events, report.colours.as_ref())?;
     if matches!(
         expected.stage,
         IntroStage::OutOfDiscovery

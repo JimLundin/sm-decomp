@@ -5,7 +5,7 @@ description = "Ordinary camera follow after a divergent Morph Ball input sequenc
 candidate_row = "camera-branch-4"
 cut = 1233
 predecessor_wram_sha256 = "0584c9c2075919ee6872e3871f359ac92adeeb5e255b2e05078a8fb645d5e3ee"
-preceding_record_sha256 = "846ee0f7523885b357e3f86ec918d0a5ed195fe10f841861f2b0217433c84a7b"
+preceding_record_sha256 = "b5adb7f6573c0d7284c635b04f8718789e924d9b18ccb20cc6f992b3c184b89c"
 candidate_pad_sha256 = "1cc900485697d38f41ac30062f5e82a39de084935afb6389d54f0dbe32b4832f"
 
 [criterion]

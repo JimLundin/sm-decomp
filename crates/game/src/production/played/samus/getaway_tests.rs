@@ -1,5 +1,6 @@
 use super::{GetawayInputs, GetawayPass, TurnContent, step_getaway};
 use crate::production::played::{Content, Fault, Rules, tests};
+use crate::production::tests::empty_world;
 use crate::production::world::MovementWorld;
 use core::num::Wrapping;
 use player::movement::{Direction, Getaway, Outcome};
@@ -8,6 +9,8 @@ use types::room_cell::CellKind;
 use types::{Parts, Side, ZERO, button, fixed};
 
 const NO_PASS: GetawayInputs = GetawayInputs {
+    energy: types::WholeEnergy::new(99).unwrap(),
+    waiting: sound::SoundsWaiting::NONE,
     view_left: Wrapping(0),
     pass: None,
     slowdown: player::movement::GetawaySlowdown::NONE,
@@ -35,7 +38,7 @@ fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position
     let mut ordinary = her.clone();
     let expected = step_getaway(
         &mut ordinary,
-        (&inputs, NO_PASS),
+        (&inputs, NO_PASS, &empty_world()),
         (&[], &rules.ceres, &content.door_program),
         turn,
     )
@@ -46,7 +49,7 @@ fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position
     };
     let armed = step_getaway(
         &mut her,
-        (&inputs, arm),
+        (&inputs, arm, &empty_world()),
         (&[], &rules.ceres, &content.door_program),
         turn,
     )
@@ -59,7 +62,7 @@ fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position
     let state = her.movement;
     let start = step_getaway(
         &mut her,
-        (&tests::inputs(button::LEFT), NO_PASS),
+        (&tests::inputs(button::LEFT), NO_PASS, &empty_world()),
         (&[], &rules.ceres, &content.door_program),
         turn,
     )
@@ -80,7 +83,7 @@ fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position
     ordinary.movement.request_getaway();
     step_getaway(
         &mut ordinary,
-        (&inputs, adjusted_view),
+        (&inputs, adjusted_view, &empty_world()),
         (&[], &rules.ceres, &content.door_program),
         turn,
     )
@@ -106,7 +109,7 @@ fn getaway_radii(previous: player::pose::Pose) -> crate::production::MovementCon
     crate::production::MovementContent::new(
         data::assets::samus::map::MAP
             .iter()
-            .map(|entry| crate::production::PoseContent {
+            .map(|entry| data::assets::samus::PoseContent {
                 pose: entry.key,
                 radius: types::Radius {
                     x: Wrapping(5),
@@ -123,10 +126,8 @@ fn getaway_radii(previous: player::pose::Pose) -> crate::production::MovementCon
 fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     let mut her = tests::state(Vec::new()).samus;
     her.movement.position.y = fixed(Wrapping(74), 0x8000);
-    let inputs = crate::production::played::Inputs {
-        geometry: floor_and_wall(),
-        ..tests::inputs(button::RIGHT)
-    };
+    let inputs = tests::inputs(button::RIGHT);
+    let geometry = floor_and_wall();
     let previous = her.movement.pose;
     let mut content = tests::content();
     content.movement = getaway_radii(previous);
@@ -134,7 +135,7 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     let advance = |her: &mut player::State| -> Outcome {
         step_getaway(
             her,
-            (&inputs, NO_PASS),
+            (&inputs, NO_PASS, &geometry),
             (&[], &rules.ceres, &content.door_program),
             turn(&content, &rules),
         )
@@ -151,7 +152,7 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     };
     step_getaway(
         &mut her,
-        (&at_arm, cue),
+        (&at_arm, cue, &geometry),
         (&[], &rules.ceres, &content.door_program),
         turn(&content, &rules),
     )
@@ -192,7 +193,7 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     adjusted_rules.movement.push.step = types::px(Wrapping(3));
     step_getaway(
         &mut adjusted,
-        (&inputs, NO_PASS),
+        (&inputs, NO_PASS, &geometry),
         (&[], &adjusted_rules.ceres, &content.door_program),
         turn(&content, &adjusted_rules),
     )
@@ -249,7 +250,7 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
     .unwrap();
     let fault = step_getaway(
         &mut her,
-        (&inputs, NO_PASS),
+        (&inputs, NO_PASS, &empty_world()),
         (&[], &rules.ceres, &content.door_program),
         TurnContent {
             appearance: &appearance,
@@ -263,7 +264,7 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
     assert!(
         step_getaway(
             &mut her,
-            (&inputs, NO_PASS),
+            (&inputs, NO_PASS, &empty_world()),
             (&[], &rules.ceres, &content.door_program),
             turn(&content, &rules)
         )
@@ -283,7 +284,7 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
     let turn = turn(&content, &rules);
     step_getaway(
         &mut her,
-        (&inputs, NO_PASS),
+        (&inputs, NO_PASS, &empty_world()),
         (&[], &rules.ceres, &content.door_program),
         turn,
     )
@@ -298,7 +299,7 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
     };
     let outcome = step_getaway(
         &mut her,
-        (&inputs, with_room_carry),
+        (&inputs, with_room_carry, &empty_world()),
         (&[], &rules.ceres, &content.door_program),
         turn,
     )
@@ -318,13 +319,10 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
             CellKind::Air
         }
     });
-    let blocked = crate::production::played::Inputs {
-        geometry: crate::production::tests::terrain(width, cells),
-        ..inputs
-    };
+    let blocked = crate::production::tests::terrain(width, cells);
     let output = step_getaway(
         &mut at_block,
-        (&blocked, with_room_carry),
+        (&inputs, with_room_carry, &blocked),
         (&[], &rules.ceres, &content.door_program),
         turn,
     )

@@ -12,11 +12,11 @@ const SAVED_RESERVE_CAPACITY: WholeEnergy = WholeEnergy::new(100).unwrap();
 fn populated_progress() -> Progress {
     let mut progress = Progress::default();
     let inventory = &mut progress.inventory;
-    inventory.items[Item::Bombs] = true;
-    inventory.items[Item::MorphBall] = true;
-    inventory.items_switched_on[Item::Bombs] = true;
-    inventory.beams[Beam::Ice] = true;
-    inventory.beams_switched_on[Beam::Plasma] = true;
+    inventory.items.insert(Item::Bombs);
+    inventory.items.insert(Item::MorphBall);
+    inventory.items_switched_on.insert(Item::Bombs);
+    inventory.beams.insert(Beam::Ice);
+    inventory.beams_switched_on.insert(Beam::Plasma);
     inventory.supplies.energy_capacity = WholeEnergy::MAX;
     inventory.supplies.reserve.energy = SAVED_RESERVE_ENERGY;
     inventory.supplies.reserve.capacity = SAVED_RESERVE_CAPACITY;
@@ -25,9 +25,9 @@ fn populated_progress() -> Progress {
     inventory.supplies.ammunition[Ammo::Missiles].capacity = 3;
     inventory.supplies.ammunition[Ammo::SuperMissiles].capacity = u16::MAX;
     inventory.supplies.ammunition[Ammo::PowerBombs].count = u16::MAX;
-    progress.events[Event::TourianOpen] = true;
+    progress.events.insert(Event::TourianOpen);
     progress.zebetites = ZebetiteCount::ALL;
-    progress.defeated[Area::Ceres][BossKind::MainBoss] = true;
+    progress.defeated[Area::Ceres].insert(BossKind::MainBoss);
     progress.emptied.0.extend([LocationId(15), LocationId(3)]);
     progress.opened.0.extend([DoorId(9), DoorId(4)]);
     progress.maps[Area::Tourian] = MapStatus::OnArrival;
@@ -51,24 +51,33 @@ fn the_whole_progress_checkpoints_in_deterministic_order() {
     assert_eq!(toml::to_string(&reordered).unwrap(), checkpoint);
 }
 
-fn with_integer(checkpoint: &str, tables: &[&str], key: &str, value: i64) -> (String, bool) {
+fn with_integer(checkpoint: &str, tables: &[&str], key: &str, value: i64) -> Option<String> {
     let header = format!("[{}]", tables.join("."));
     let prefix = format!("{key} = ");
-    let mut in_table = tables.is_empty();
-    let mut found = false;
-    let mut lines = Vec::new();
-    for line in checkpoint.lines() {
+    let mut current_table = None;
+    let target = checkpoint.lines().position(|line| {
         if line.starts_with('[') {
-            in_table = line == header;
+            current_table = Some(line);
         }
-        if in_table && !found && line.starts_with(&prefix) {
-            found = true;
-            lines.push(format!("{prefix}{value}"));
-        } else {
-            lines.push(line.to_owned());
+        if !line.starts_with(&prefix) {
+            return false;
         }
-    }
-    (lines.join("\n"), found)
+        current_table == Some(header.as_str()) || current_table.is_none() && tables.is_empty()
+    })?;
+    Some(
+        checkpoint
+            .lines()
+            .enumerate()
+            .map(|(index, line)| {
+                if index == target {
+                    format!("{prefix}{value}")
+                } else {
+                    line.to_owned()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n"),
+    )
 }
 
 #[test]
@@ -94,11 +103,9 @@ fn checkpoint_loading_checks_energy_and_zebetite_bounds() {
         ),
         (&[][..], "zebetites", above_zebetites),
     ] {
-        let (invalid, found) = with_integer(&checkpoint, tables, key, bound);
-        assert!(
-            found,
-            "no {tables:?} {key} in the checkpoint:\n{checkpoint}"
-        );
+        let Some(invalid) = with_integer(&checkpoint, tables, key, bound) else {
+            panic!("no {tables:?} {key} in the checkpoint:\n{checkpoint}");
+        };
         assert!(
             toml::from_str::<Progress>(&invalid).is_err(),
             "accepted {tables:?} {key}"

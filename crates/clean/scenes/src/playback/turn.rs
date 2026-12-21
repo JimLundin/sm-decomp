@@ -15,9 +15,10 @@ impl CrossfadeCount {
     pub const ZERO: Self = Self(0);
 }
 
-pub trait TurnReadings {
-    fn samus_x(&self) -> WholeX;
-    fn crossfade(&self) -> CrossfadeCount;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TurnReadings {
+    pub samus_x: WholeX,
+    pub crossfade: CrossfadeCount,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,7 +47,7 @@ pub struct TurnReport {
     pub pad: Option<DemoPad>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub enum Authority {
     Outside,
     Controlled,
@@ -81,7 +82,7 @@ pub fn play_turn(
     phase: &mut ScenePhase,
     scene_pad: &ScenePad,
     start: Option<SceneStart>,
-    actor_turn: Option<&dyn TurnReadings>,
+    actor_turn: Option<TurnReadings>,
 ) -> TurnReport {
     let mut handoffs = Vec::new();
     if let Some(start) = start {
@@ -99,7 +100,7 @@ pub fn play_turn(
 pub fn play_actor_turn(
     phase: &mut ScenePhase,
     scene_pad: &ScenePad,
-    readings: &dyn TurnReadings,
+    readings: TurnReadings,
 ) -> ActorTurn {
     let before = *phase;
     let issued = room_actor_turn(before, scene_pad, readings);
@@ -128,13 +129,13 @@ struct Issued {
 fn room_actor_turn(
     phase: ScenePhase,
     scene_pad: &ScenePad,
-    readings: &dyn TurnReadings,
+    readings: TurnReadings,
 ) -> Option<Issued> {
     match phase {
         ScenePhase::Off | ScenePhase::BattleLocked | ScenePhase::Released => None,
         ScenePhase::Battle(place) => Some(battle_turn(place, &scene_pad.battle)),
-        ScenePhase::Approach(place) => Some(approach_turn(place, scene_pad, readings.samus_x())),
-        ScenePhase::Watch(place) => Some(watch_turn(place, &scene_pad.watch, readings.crossfade())),
+        ScenePhase::Approach(place) => Some(approach_turn(place, scene_pad, readings.samus_x)),
+        ScenePhase::Watch(place) => Some(watch_turn(place, &scene_pad.watch, readings.crossfade)),
     }
 }
 

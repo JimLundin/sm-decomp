@@ -1,5 +1,5 @@
 use player::health::{State, Warning};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sound::{CueId, EffectOccasion, EffectOffer};
 
 use crate::replay::{
@@ -12,76 +12,77 @@ use crate::replay::{
 
 const GAUGE_WORDS: usize = 16;
 #[derive(Deserialize)]
-struct Health {
+#[serde(deny_unknown_fields)]
+struct Maintenance {
     energy_whole: u16,
     energy_fraction: u16,
     pending_whole: u16,
     pending_fraction: u16,
-    warning: u16,
+    warning: Warning,
+    warning_sound: WarningSound,
 }
 
-impl From<State> for Health {
-    fn from(state: State) -> Self {
+impl Maintenance {
+    const fn new(state: State, warning_sound: WarningSound) -> Self {
         Self {
             energy_whole: state.energy.whole.get(),
             energy_fraction: state.energy.fraction,
             pending_whole: state.pending_loss.whole.get(),
             pending_fraction: state.pending_loss.fraction,
-            warning: u16::from(state.warning == Warning::On),
+            warning: state.warning,
+            warning_sound,
         }
     }
 }
 
-#[derive(Deserialize)]
-struct Maintenance {
-    #[serde(flatten)]
-    health: Health,
-    #[serde(rename = "warning_enqueued", deserialize_with = "warning_sound")]
-    warning: Option<EffectOffer>,
+#[derive(Clone, Copy, Deserialize, Serialize)]
+enum WarningSound {
+    None,
+    Start,
+    Stop,
 }
 
-fn warning_sound<'de, D: serde::Deserializer<'de>>(
-    value: D,
-) -> Result<Option<EffectOffer>, D::Error> {
-    Ok(if bool::deserialize(value)? {
-        Some(EffectOffer::usual(CueId::LowEnergyWarning))
-    } else {
-        None
-    })
+impl TryFrom<Option<EffectOffer>> for WarningSound {
+    type Error = Outcome;
+
+    fn try_from(offer: Option<EffectOffer>) -> Result<Self, Outcome> {
+        match offer {
+            None => Ok(Self::None),
+            Some(EffectOffer {
+                cue: CueId::LowEnergyWarning,
+                occasion: EffectOccasion::Usual,
+            }) => Ok(Self::Start),
+            Some(EffectOffer {
+                cue: CueId::ContactSilence,
+                occasion: EffectOccasion::Usual,
+            }) => Ok(Self::Stop),
+            Some(_) => Err(data_failure(None, "unexpected Health warning offer")),
+        }
+    }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
+#[derive(Clone, Copy, Deserialize, Serialize)]
 enum GaugePublication {
     Redrawn,
     Held,
 }
 
-impl From<bool> for GaugePublication {
-    fn from(redrawn: bool) -> Self {
-        if redrawn { Self::Redrawn } else { Self::Held }
-    }
-}
-
 #[derive(Deserialize)]
-struct Drawing {
-    previous_energy_after: u16,
-}
-
-#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Status {
     shown_after: u16,
-    gauge_redrawn: GaugePublication,
+    gauge: GaugePublication,
     gauge_words: [u16; GAUGE_WORDS],
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct Expected {
     pub(crate) end_cut: u64,
     protection_after_impact: u8,
     protection_after_late_tick: u8,
     after_maintenance: Maintenance,
-    drawing: Drawing,
+    previous_energy_after: u16,
     status: Status,
 }
 
@@ -94,13 +95,16 @@ impl Expected {
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
         let expected = self.project()?;
         let actual = project(&Cut {
-            health: &state.health.into(),
+            health: &Maintenance::new(state.health, WarningSound::try_from(health.warning_sound)?),
             protection: state.health.protection.get(),
             protection_drawn: health.protection_drawn.get(),
             drawn_energy: state.samus.appearance.drawn_energy.get(),
             shown_energy: state.hud.shown.energy,
-            gauge_redrawn: GaugePublication::from(previous_shown != state.hud.shown.energy),
-            warning: health.warning_sound,
+            gauge: if previous_shown == state.hud.shown.energy {
+                GaugePublication::Held
+            } else {
+                GaugePublication::Redrawn
+            },
             gauge_words: gauge_words(&state.hud)?,
         })?;
         Ok((expected, actual))
@@ -108,26 +112,24 @@ impl Expected {
 
     fn project(&self) -> Result<Vec<Observation>, Outcome> {
         project(&Cut {
-            health: &self.after_maintenance.health,
+            health: &self.after_maintenance,
             protection: self.protection_after_late_tick,
             protection_drawn: self.protection_after_impact,
-            drawn_energy: self.drawing.previous_energy_after,
+            drawn_energy: self.previous_energy_after,
             shown_energy: self.status.shown_after,
-            gauge_redrawn: self.status.gauge_redrawn,
-            warning: self.after_maintenance.warning,
+            gauge: self.status.gauge,
             gauge_words: self.status.gauge_words,
         })
     }
 }
 
 struct Cut<'a> {
-    health: &'a Health,
+    health: &'a Maintenance,
     protection: u8,
     protection_drawn: u8,
     drawn_energy: u16,
     shown_energy: u16,
-    gauge_redrawn: GaugePublication,
-    warning: Option<EffectOffer>,
+    gauge: GaugePublication,
     gauge_words: [u16; GAUGE_WORDS],
 }
 
@@ -142,29 +144,15 @@ fn project(cut: &Cut<'_>) -> Result<Vec<Observation>, Outcome> {
             "health.pending.fraction",
             i64::from(health.pending_fraction),
         ),
-        Observation::quantity("health.warning", i64::from(health.warning)),
+        Observation::encoded("health.warning", &health.warning)?,
         Observation::quantity("appearance.drawing.energy", i64::from(cut.drawn_energy)),
         Observation::quantity("hud.gauge.shown", i64::from(cut.shown_energy)),
-        Observation::quantity(
-            "hud.gauge.redrawn",
-            i64::from(cut.gauge_redrawn == GaugePublication::Redrawn),
-        ),
+        Observation::encoded("hud.gauge.redrawn", &cut.gauge)?,
     ]);
-    fields.push(Observation::quantity(
+    fields.push(Observation::encoded(
         "health.warning.request",
-        match cut.warning {
-            None => 0,
-            Some(EffectOffer {
-                cue: CueId::LowEnergyWarning,
-                occasion: EffectOccasion::Usual,
-            }) => 1,
-            Some(EffectOffer {
-                cue: CueId::ContactSilence,
-                occasion: EffectOccasion::Usual,
-            }) => 2,
-            Some(_) => return Err(data_failure(None, "unexpected Health warning offer")),
-        },
-    ));
+        &health.warning_sound,
+    )?);
     fields.push(Observation::quantity(
         "health.protection_drawn",
         i64::from(cut.protection_drawn),
@@ -200,9 +188,11 @@ pub(super) fn gauge_words(hud: &hud::HudState) -> Result<[u16; GAUGE_WORDS], Out
 }
 
 #[derive(Deserialize)]
-pub(crate) struct ObservedTape {
+#[serde(deny_unknown_fields)]
+struct ObservedTape {
+    format: String,
     row: String,
-    pub(super) opportunity: Vec<Expected>,
+    opportunity: Vec<Expected>,
 }
 
 pub(crate) fn load(
@@ -211,7 +201,8 @@ pub(crate) fn load(
     window: &Window<'_>,
 ) -> Result<Vec<Expected>, Outcome> {
     let tape: ObservedTape = file.read(native)?;
-    if tape.row != window.row
+    if tape.format != "ceres-health-tail-expected-v3"
+        || tape.row != window.row
         || tape
             .opportunity
             .iter()
@@ -221,4 +212,26 @@ pub(crate) fn load(
         return Err(data_failure(None, "played Health tail observation window"));
     }
     Ok(tape.opportunity)
+}
+
+#[test]
+fn named_gauge_and_warning_reject_contradictory_flags() {
+    let gauge = format!(
+        "shown_after = 12\ngauge = \"Held\"\ngauge_words = {:?}",
+        [0; GAUGE_WORDS]
+    );
+    assert!(toml::from_str::<Status>(&gauge).is_ok());
+    assert!(toml::from_str::<Status>(&format!("{gauge}\ngauge_redrawn = true")).is_err());
+    let warning = r#"
+        energy_whole = 12
+        energy_fraction = 0
+        pending_whole = 0
+        pending_fraction = 0
+        warning = "On"
+        warning_sound = "Start"
+    "#;
+    assert!(toml::from_str::<Maintenance>(warning).is_ok());
+    assert!(
+        toml::from_str::<Maintenance>(&format!("{warning}\nwarning_enqueued = false")).is_err()
+    );
 }

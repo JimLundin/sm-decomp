@@ -1,5 +1,6 @@
 use crate::corpus::{InputPin, RowError};
 use crate::lock::Sha256;
+pub use crate::record::lsnes::Capture;
 use crate::record::{Beam, Cut, FrameRecord, Hit, Pad};
 use crate::{OracleError, OracleId, Start, Streams};
 use std::io::{BufRead, BufReader, Seek, SeekFrom, Write};
@@ -92,10 +93,35 @@ pub struct Lsnes {
     steps: u64,
     saves: u32,
     raw: Vec<u8>,
-    keep: bool,
-    pub memories: bool,
+    disposal: SessionDirectory,
+    pub capture: Capture,
+    streams: Option<Streams>,
     next_pad: Option<Pad>,
     trace: Option<Trace>,
+}
+
+fn step_request(capture: Capture, pad: Pad, next: Option<Pad>) -> String {
+    let capture = match capture {
+        Capture::Registers => "registers",
+        Capture::Full => "full",
+    };
+    match next {
+        Some(next) => format!("S {:04x} {capture} {:04x}", pad.0, next.0),
+        None => format!("S {:04x} {capture}", pad.0),
+    }
+}
+
+fn stream_request(streams: Streams) -> &'static str {
+    match streams {
+        Streams::Ppu => "T ppu",
+        Streams::PpuAndApuLog => "T ppu-and-apu",
+    }
+}
+
+#[derive(Clone, Copy)]
+enum SessionDirectory {
+    Remove,
+    Retain,
 }
 
 #[derive(Clone, Copy)]
@@ -415,15 +441,13 @@ fn announced_size(
             Err(RecvTimeoutError::Disconnected) => return Err(Cause::Exited),
             Err(RecvTimeoutError::Timeout) => return Err(Cause::Silent(waited)),
         };
-        let Some(size) = line
-            .strip_prefix("R ")
-            .and_then(|rest| rest.split(' ').next())
-        else {
-            continue;
+        let size = match line.strip_prefix("R ") {
+            Some(size) => size,
+            None if line == "R" => "",
+            None => continue,
         };
-        return size
-            .trim()
-            .parse()
+        return dec_uint::<_, _, ()>
+            .parse(size)
             .map_err(|_| Cause::Record(format!("announced {line}")));
     }
 }
@@ -458,8 +482,21 @@ impl Lsnes {
         std::fs::write(&rom_path, rom).map_err(|_| OracleError::Rom)?;
         std::fs::write(&script, SERVER).map_err(|_| OracleError::Rom)?;
         let mut command = Command::new(executable());
+        let rom_option = match &start {
+            Start::InitialMovie(_) => "--rom-a",
+            _ => "--rom",
+        };
         let trace_start = match start {
-            Start::PowerOn => TraceStart::FirstCut,
+            Start::PowerOn => {
+                command.env_remove("OH_START");
+                TraceStart::FirstCut
+            }
+            Start::InitialMovie(movie) => {
+                let path = directory.join("initial.lsmv");
+                std::fs::write(&path, movie).map_err(|_| OracleError::State)?;
+                command.arg(&path).env_remove("OH_START");
+                TraceStart::FirstCut
+            }
             Start::State(state) => {
                 let path = directory.join("start.lss");
                 std::fs::write(&path, state).map_err(|_| OracleError::State)?;
@@ -489,7 +526,7 @@ impl Lsnes {
             })
         };
         let mut child = command
-            .arg(format!("--rom={}", rom_path.display()))
+            .arg(format!("{rom_option}={}", rom_path.display()))
             .arg(format!("--lua={}", script.display()))
             .arg("--unpause")
             .current_dir(&directory)
@@ -518,8 +555,13 @@ impl Lsnes {
             steps: 0,
             saves: 0,
             raw: Vec::new(),
-            keep: std::env::var_os("SM_LSNES_KEEP").is_some(),
-            memories: true,
+            disposal: if std::env::var_os("SM_LSNES_KEEP").is_some() {
+                SessionDirectory::Retain
+            } else {
+                SessionDirectory::Remove
+            },
+            capture: Capture::Full,
+            streams: None,
             next_pad: None,
             trace,
         })
@@ -545,8 +587,9 @@ impl Lsnes {
     }
 
     pub fn record_streams(&mut self, streams: Streams) -> Result<(), OracleError> {
-        let apu_log = u8::from(streams == Streams::PpuAndApuLog);
-        self.send(&format!("T {apu_log} 1"))
+        self.send(stream_request(streams))?;
+        self.streams = Some(streams);
+        Ok(())
     }
 
     pub fn request_save(&mut self) -> Result<PathBuf, OracleError> {
@@ -588,7 +631,7 @@ impl Lsnes {
             tail(STDERR),
             tail("lsnes.log")
         );
-        self.keep = true;
+        self.disposal = SessionDirectory::Retain;
         report
     }
 
@@ -597,7 +640,7 @@ impl Lsnes {
     }
 
     fn decode(&mut self, bytes: &[u8]) -> Result<(), Cause> {
-        crate::record::lsnes::decode(bytes, &mut self.record)
+        crate::record::lsnes::decode_selected(bytes, &mut self.record, self.capture, self.streams)
             .map_err(|error| Cause::Record(error.to_string()))
     }
 
@@ -606,11 +649,7 @@ impl Lsnes {
     }
 
     pub fn step(&mut self, pad: Pad) -> Result<&FrameRecord, OracleError> {
-        let memories = u8::from(self.memories);
-        let request = match self.next_pad.take() {
-            Some(next) => format!("S {:04x} {memories} {:04x}", pad.0, next.0),
-            None => format!("S {:04x} {memories}", pad.0),
-        };
+        let request = step_request(self.capture, pad, self.next_pad.take());
         self.send(&request)?;
         let waited = if self.steps == 0 {
             START_TIMEOUT
@@ -651,7 +690,7 @@ impl Drop for Lsnes {
         }
         let _ = self.child.kill();
         let _ = self.child.wait();
-        if !self.keep {
+        if matches!(self.disposal, SessionDirectory::Remove) {
             let _ = std::fs::remove_dir_all(&self.directory);
         }
     }
@@ -663,3 +702,6 @@ pub fn server_sha256() -> Sha256 {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+pub(crate) mod protocol_tests;

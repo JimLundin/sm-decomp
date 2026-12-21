@@ -27,14 +27,14 @@
 #   1's stages: "Begins", "OpeningLoads", "OpeningBrightens", "OpeningPause", "FirstTune",
 #   "SecondTuneLoads", "SecondTune", "OpeningDarkens", "PageOneMadeReady", "PageOneLoads",
 #   "PageOneBrightens", "PageOneWaits". The flashback stages are "IntoFight", "Fight",
-#   "PageTwoPending", "OutOfFight" and "PageTwoWaits". fight_visible defaults to false.
-# - inputs (optional): press, bool (absent means false); track_waits, whether a track waits in
-#   the line of tunes still to load (absent means false); return_to_text, the encounter's
-#   reply after room play (absent means false); scene, the scene's content: scripts, a
+#   "PageTwoPending", "OutOfFight" and "PageTwoWaits". `fight` reads `Hidden` or `InFront`.
+# - inputs (optional): press, `None` or `Any` (default `None`); track_waits, `Ready` or
+#   `Pending` (default `Ready`); fight, the encounter's reply, `Fighting` or
+#   `ReadyToReturn` (default `Fighting`); scene, the scene's content: scripts, a
 #   table by name of step lists, each step one of { picture, hold }, { letter, column, row, hold }
 #   (a letter " " is a space), { hold } (shows nothing), { back = k },
 #   { repeat = k, times = n }, { signal } ("page5", "wait", "fight", "blink", "finish" or "wait_discovery") or
-#   { end = true }; a page is placed with "page1", "page2", "page5" or "page6", the eyes' page 6 script is
+#   { control = "End" }; a page is placed with "page1", "page2", "page5" or "page6", the eyes' page 6 script is
 #   "eyes_six", the caret's are "caret_steady" and "caret_blink"; sets = { to_scene = { dims,
 #   brightens }, to_text = { dims, brightens }, into_fight = { dims, brightens },
 #   out_of_fight = { dims, brightens }, text }, colour indices, text the colours page 5
@@ -42,17 +42,17 @@
 #   caret_colours, a table by colour index of 15-bit colours in hex; caret_home, [x, y] in
 #   pixels (the fixture uses [0, 0] when omitted).
 # - output (optional): shown, a table by colour index of the colours shown in hex; typed, the
-#   letters typed as [{ letter, column, row }]; clicks, the number of clicks asked; cleared, the
-#   text cleared; caret_shown, whether the caret shows;
-#   equipment_returned, the equipment returned; equipment_lent, the equipment lent; music, the
-#   ordered offers with change, delay in services and admission.
+#   letters typed as [{ letter, column, row }]; clicks, the number of clicks asked; text_clear,
+#   "Cleared" or "Kept"; caret, "Shown" or "Hidden"; equipment, its loan or return;
+#   music, the ordered offers with change, delay in services and admission.
 #   encounter, "start" for StartZebesFight or "end" for HideFightSamusAndShots;
-#   picture, "blend", "fight" or "text"; fight_lights and text_updates, boolean events.
+#   picture, "blend", "fight" or "text"; fight_lights, "Begin"; text_updates,
+#   "Paused" or "Resumed".
 #   gone (optional): the parts no longer there.
 # - Discovery and delivery stages include "IntoDiscovery", "Discovery", "PageThreePending",
 #   "OutOfDiscovery", "PageThreeWaits", "IntoDelivery", "Delivery", "PageFourPending",
-#   "OutOfDelivery" and "PageFourWaits". discovery_ready is the encounter's page 3 cue, bool,
-#   default false. New scripts are "page3", "page4" and "delivery", with signals "wait_delivery",
+#   "OutOfDelivery" and "PageFourWaits". The input discovery reply is `ReadyForPageThree`
+#   or `Playing` (default). New scripts are "page3", "page4" and "delivery", with signals "wait_delivery",
 #   "wait_examination" and "page4". The new output fields are discovery ("start" or "finish")
 #   and scene_selected ("discovery", "delivery" or "examination"). A layout can be "scene".
 # - Content is invented: no script, picture, letter, colour index, set, full colour or place of
@@ -131,10 +131,10 @@ id = "C-script-signals"
 source = "constructed"
 entries = ["ScriptSteps", "PageEnds", "CaretBlinks"]
 before = { stage = "Text", page = { script = "page6", step = -1, hold = 1 }, caret = { x = 30, y = 40, script = "caret_steady", step = 0, hold = 3 } }
-inputs = { scene = { scripts = { page6 = [{ signal = "wait" }, { signal = "finish" }, { end = true }], caret_steady = [{ picture = "a", hold = 3 }] } } }
+inputs = { scene = { scripts = { page6 = [{ signal = "wait" }, { signal = "finish" }, { control = "End" }], caret_steady = [{ picture = "a", hold = 3 }] } } }
 after = { stage = "FadingOut", count = 1, caret = { x = 30, y = 40, script = "caret_blink", step = -1, hold = 1 } }
 gone = ["page"]
-output = { caret_shown = false }
+output = { caret = "Hidden" }
 
 # The dissolves.
 
@@ -163,7 +163,7 @@ entries = ["PicturesDissolve", "DissolveEnds"]
 before = { stage = "ToScene", dissolve = 0, height = 8, colours = { 3 = [[0, 248, 0], [0, 248, 0]], 40 = [[7688, 7688, 7192], [248, 248, 232]] } }
 inputs = { scene = { sets = { to_scene = { dims = [3], brightens = [40] } } } }
 after = { stage = "Scene", dissolve = 65535, height = 8, colours = { 3 = [[0, 0, 0], [0, 248, 0]], 40 = [[7936, 7936, 7424], [248, 248, 232]] } }
-output = { shown = { 3 = "0000", 40 = "77FF" }, cleared = true }
+output = { shown = { 3 = "0000", 40 = "77FF" }, text_clear = "Cleared" }
 
 [[vector]]
 id = "R-to-text-step"
@@ -236,50 +236,50 @@ source = "recorded"
 entries = ["PageFiveBegins", "ScriptSteps"]
 before = { stage = "ToPageFive", dissolve = 65535, height = 8, colours = { 3 = [[0, 0, 0], [0, 248, 0]], 40 = [[7936, 7936, 7424], [248, 248, 232]] }, caret = { x = 8, y = 248, script = "caret_blink", step = 0, hold = 5 } }
 inputs = { scene = { sets = { text = [3] }, full = { 3 = [0, 31, 0], 40 = [31, 31, 29] }, caret_home = [8, 24], scripts = { page5 = [{ hold = 1 }, { letter = "Q", column = 1, row = 4, hold = 5 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
-after = { stage = "ToText", dissolve = 127, colours = { 3 = [[0, 0, 0], [0, 248, 0]], 40 = [[7936, 7936, 7424], [248, 248, 232]] }, caret = { x = 8, y = 24, script = "caret_steady", step = 0, hold = 5 }, page = { script = "page5", step = 0, hold = 1 }, click = false }
-output = { shown = { 3 = "0000", 40 = "77FF" }, caret_shown = true }
+after = { stage = "ToText", dissolve = 127, colours = { 3 = [[0, 0, 0], [0, 248, 0]], 40 = [[7936, 7936, 7424], [248, 248, 232]] }, caret = { x = 8, y = 24, script = "caret_steady", step = 0, hold = 5 }, page = { script = "page5", step = 0, hold = 1 }, click = "Off" }
+output = { shown = { 3 = "0000", 40 = "77FF" }, caret = "Shown" }
 
 [[vector]]
 id = "C-page-begins"
 source = "constructed"
 entries = ["PageFiveBegins"]
-before = { stage = "ToPageFive", dissolve = 50, click = true, colours = { 2 = [[10, 20, 30], [1, 1, 1]], 5 = [[0, 0, 0], [0, 0, 0]] } }
+before = { stage = "ToPageFive", dissolve = 50, click = "On", colours = { 2 = [[10, 20, 30], [1, 1, 1]], 5 = [[0, 0, 0], [0, 0, 0]] } }
 inputs = { scene = { sets = { text = [2] }, full = { 2 = [4, 5, 6], 5 = [10, 0, 31] }, caret_home = [40, 16], scripts = { page5 = [{ hold = 3 }], caret_steady = [{ picture = "caret", hold = 2 }, { back = 0 }] } } }
-after = { stage = "ToText", dissolve = 127, colours = { 2 = [[0, 0, 0], [32, 40, 48]], 5 = [[2560, 0, 7936], [80, 0, 248]] }, caret = { x = 40, y = 16, script = "caret_steady", step = 0, hold = 2 }, page = { script = "page5", step = 0, hold = 3 }, click = false }
+after = { stage = "ToText", dissolve = 127, colours = { 2 = [[0, 0, 0], [32, 40, 48]], 5 = [[2560, 0, 7936], [80, 0, 248]] }, caret = { x = 40, y = 16, script = "caret_steady", step = 0, hold = 2 }, page = { script = "page5", step = 0, hold = 3 }, click = "Off" }
 output = { shown = { 2 = "0000", 5 = "7C0A" } }
 
 [[vector]]
 id = "R-letter"
 source = "recorded"
 entries = ["LetterIsTyped", "LetterGlows", "CaretBlinks"]
-before = { stage = "ToText", dissolve = 127, page = { script = "page5", step = 0, hold = 1 }, caret = { x = 8, y = 24, script = "caret_steady", step = 0, hold = 5 }, click = false }
+before = { stage = "ToText", dissolve = 127, page = { script = "page5", step = 0, hold = 1 }, caret = { x = 8, y = 24, script = "caret_steady", step = 0, hold = 5 }, click = "Off" }
 inputs = { scene = { sets = { to_text = { dims = [], brightens = [] } }, scripts = { page5 = [{ hold = 1 }, { letter = "Q", column = 1, row = 4, hold = 5 }, { letter = "R", column = 2, row = 4, hold = 5 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
-after = { stage = "ToText", dissolve = 126, page = { step = 1, hold = 5 }, caret = { x = 16, y = 24, step = 0, hold = 4 }, click = true, glows = [[1, 4, 1, 5]] }
-output = { typed = [{ letter = "Q", column = 1, row = 4 }], clicks = 1, caret_shown = true }
+after = { stage = "ToText", dissolve = 126, page = { step = 1, hold = 5 }, caret = { x = 16, y = 24, step = 0, hold = 4 }, click = "On", glows = [[1, 4, 1, 5]] }
+output = { typed = [{ letter = "Q", column = 1, row = 4 }], clicks = 1, caret = "Shown" }
 
 [[vector]]
 id = "C-letter-space"
 source = "constructed"
 entries = ["LetterIsTyped"]
-before = { stage = "Text", page = { script = "page5", step = 0, hold = 1 }, click = false }
+before = { stage = "Text", page = { script = "page5", step = 0, hold = 1 }, click = "Off" }
 inputs = { scene = { scripts = { page5 = [{ hold = 1 }, { letter = " ", column = 3, row = 2, hold = 5 }, { letter = "R", column = 4, row = 2, hold = 5 }] } } }
-after = { stage = "Text", page = { step = 1, hold = 5 }, click = true, glows = [[3, 2, 1, 5]] }
+after = { stage = "Text", page = { step = 1, hold = 5 }, click = "On", glows = [[3, 2, 1, 5]] }
 output = { typed = [{ letter = " ", column = 3, row = 2 }], clicks = 0 }
 
 [[vector]]
 id = "C-letter-glows-full"
 source = "constructed"
 entries = ["LetterIsTyped", "LetterGlows"]
-before = { stage = "Text", page = { script = "page5", step = 0, hold = 1 }, click = true, glows = [[1, 1, 1, 3], [2, 1, 1, 3], [3, 1, 1, 3], [4, 1, 1, 3], [5, 1, 1, 3], [6, 1, 1, 3], [7, 1, 1, 3], [8, 1, 1, 3]] }
+before = { stage = "Text", page = { script = "page5", step = 0, hold = 1 }, click = "On", glows = [[1, 1, 1, 3], [2, 1, 1, 3], [3, 1, 1, 3], [4, 1, 1, 3], [5, 1, 1, 3], [6, 1, 1, 3], [7, 1, 1, 3], [8, 1, 1, 3]] }
 inputs = { scene = { scripts = { page5 = [{ hold = 1 }, { letter = "K", column = 9, row = 1, hold = 5 }, { letter = "R", column = 10, row = 1, hold = 5 }] } } }
-after = { stage = "Text", page = { step = 1, hold = 5 }, click = false, glows = [[1, 1, 1, 2], [2, 1, 1, 2], [3, 1, 1, 2], [4, 1, 1, 2], [5, 1, 1, 2], [6, 1, 1, 2], [7, 1, 1, 2], [8, 1, 1, 2]] }
+after = { stage = "Text", page = { step = 1, hold = 5 }, click = "Off", glows = [[1, 1, 1, 2], [2, 1, 1, 2], [3, 1, 1, 2], [4, 1, 1, 2], [5, 1, 1, 2], [6, 1, 1, 2], [7, 1, 1, 2], [8, 1, 1, 2]] }
 output = { clicks = 0 }
 
 [[vector]]
 id = "C-letter-last"
 source = "constructed"
 entries = ["LetterIsTyped"]
-before = { stage = "Text", page = { script = "page5", step = 0, hold = 1 }, caret = { x = 0, y = 0, script = "caret_steady", step = 0, hold = 9 }, click = false }
+before = { stage = "Text", page = { script = "page5", step = 0, hold = 1 }, caret = { x = 0, y = 0, script = "caret_steady", step = 0, hold = 9 }, click = "Off" }
 inputs = { scene = { scripts = { page5 = [{ hold = 1 }, { letter = "Z", column = 6, row = 9, hold = 5 }, { signal = "blink" }, { hold = 4 }], caret_steady = [{ picture = "caret", hold = 9 }, { back = 0 }] } } }
 after = { stage = "Text", page = { step = 1, hold = 5 }, caret = { x = 8, y = 80, hold = 8 } }
 output = { clicks = 1 }
@@ -314,7 +314,7 @@ entries = ["CaretBlinks", "ScriptSteps"]
 before = { stage = "FadingOut", level = 14, count = 1, caret = { x = 8, y = 56, script = "caret_blink", step = 1, hold = 1 } }
 inputs = { scene = { scripts = { caret_blink = [{ picture = "caret", hold = 5 }, { hold = 5 }, { back = 0 }] } } }
 after = { stage = "FadingOut", level = 14, count = 0, caret = { x = 8, y = 56, script = "caret_blink", step = 0, hold = 5 } }
-output = { caret_shown = true }
+output = { caret = "Shown" }
 
 [[vector]]
 id = "C-caret-steady"
@@ -323,14 +323,14 @@ entries = ["CaretBlinks"]
 before = { stage = "Text", caret = { x = 30, y = 40, script = "caret_blink", step = 0, hold = 1 } }
 inputs = { scene = { scripts = { caret_blink = [{ picture = "caret", hold = 3 }, { hold = 2 }, { back = 0 }] } } }
 after = { stage = "Text", caret = { x = 30, y = 40, script = "caret_blink", step = 1, hold = 2 } }
-output = { caret_shown = false }
+output = { caret = "Hidden" }
 
 [[vector]]
 id = "R-page5-end"
 source = "recorded"
 entries = ["ScriptSteps", "PageEnds", "CaretBlinks"]
 before = { stage = "Text", dissolve = 65535, page = { script = "page5", step = 1, hold = 1 }, caret = { x = 8, y = 120, script = "caret_steady", step = 0, hold = 5 } }
-inputs = { scene = { scripts = { page5 = [{ hold = 1 }, { letter = "Q", column = 1, row = 14, hold = 5 }, { signal = "wait" }, { end = true }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
+inputs = { scene = { scripts = { page5 = [{ hold = 1 }, { letter = "Q", column = 1, row = 14, hold = 5 }, { signal = "wait" }, { control = "End" }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
 after = { stage = "WaitingForPress", caret = { x = 8, y = 120, script = "caret_blink", step = -1, hold = 1 } }
 gone = ["page"]
 
@@ -339,25 +339,25 @@ id = "C-wait"
 source = "constructed"
 entries = ["PressTurnsThePage"]
 before = { stage = "WaitingForPress", dissolve = 65535, caret = { x = 8, y = 120, script = "caret_blink", step = 0, hold = 3 } }
-inputs = { press = false, scene = { scripts = { caret_blink = [{ picture = "caret", hold = 5 }, { hold = 5 }, { back = 0 }] } } }
+inputs = { press = "None", scene = { scripts = { caret_blink = [{ picture = "caret", hold = 5 }, { hold = 5 }, { back = 0 }] } } }
 after = { stage = "WaitingForPress", dissolve = 65535, caret = { x = 8, y = 120, step = 0, hold = 2 } }
-output = { cleared = false, music = [] }
+output = { text_clear = "Kept", music = [] }
 
 [[vector]]
 id = "R-page6-begins"
 source = "recorded"
 entries = ["PressTurnsThePage", "ScriptSteps"]
 before = { stage = "WaitingForPress", dissolve = 65535, eyes = { script = "eyes", step = 0, hold = 34 }, caret = { x = 8, y = 120, script = "caret_blink", step = -1, hold = 1 }, glows = [[21, 14, 2, 5], [20, 14, 3, 5]] }
-inputs = { press = true, scene = { caret_home = [8, 24], scripts = { eyes = [{ picture = "o", hold = 128 }], eyes_six = [{ picture = "s", hold = 64 }, { picture = "h", hold = 8 }, { picture = "t", hold = 16 }, { back = 2 }], page6 = [{ hold = 1 }, { letter = "C", column = 1, row = 4, hold = 5 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
-after = { stage = "Text", page = { script = "page6", step = 0, hold = 1 }, eyes = { script = "eyes_six", step = 0, hold = 64 }, caret = { x = 8, y = 24, script = "caret_steady", step = 0, hold = 5 }, click = false, glows = [[21, 14, 2, 4], [20, 14, 3, 4]] }
-output = { cleared = true, music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }] }
+inputs = { press = "Any", scene = { caret_home = [8, 24], scripts = { eyes = [{ picture = "o", hold = 128 }], eyes_six = [{ picture = "s", hold = 64 }, { picture = "h", hold = 8 }, { picture = "t", hold = 16 }, { back = 2 }], page6 = [{ hold = 1 }, { letter = "C", column = 1, row = 4, hold = 5 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
+after = { stage = "Text", page = { script = "page6", step = 0, hold = 1 }, eyes = { script = "eyes_six", step = 0, hold = 64 }, caret = { x = 8, y = 24, script = "caret_steady", step = 0, hold = 5 }, click = "Off", glows = [[21, 14, 2, 4], [20, 14, 3, 4]] }
+output = { text_clear = "Cleared", music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }] }
 
 [[vector]]
 id = "R-page6-caret"
 source = "recorded"
 entries = ["CaretBlinks", "ScriptSteps"]
 before = { stage = "Text", dissolve = 65535, page = { script = "page6", step = 1, hold = 1 }, caret = { x = 8, y = 56, script = "caret_steady", step = 0, hold = 5 } }
-inputs = { scene = { scripts = { page6 = [{ hold = 1 }, { letter = "Q", column = 8, row = 6, hold = 5 }, { signal = "blink" }, { hold = 128 }, { signal = "finish" }, { end = true }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
+inputs = { scene = { scripts = { page6 = [{ hold = 1 }, { letter = "Q", column = 8, row = 6, hold = 5 }, { signal = "blink" }, { hold = 128 }, { signal = "finish" }, { control = "End" }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
 after = { stage = "Text", page = { step = 3, hold = 128 }, caret = { x = 8, y = 56, script = "caret_blink", step = -1, hold = 1 } }
 
 [[vector]]
@@ -365,7 +365,7 @@ id = "R-page6-end"
 source = "recorded"
 entries = ["PageEnds", "ScriptSteps"]
 before = { stage = "Text", dissolve = 65535, page = { script = "page6", step = 3, hold = 1 } }
-inputs = { scene = { scripts = { page6 = [{ hold = 1 }, { letter = "Q", column = 8, row = 6, hold = 5 }, { signal = "blink" }, { hold = 128 }, { signal = "finish" }, { end = true }] } } }
+inputs = { scene = { scripts = { page6 = [{ hold = 1 }, { letter = "Q", column = 8, row = 6, hold = 5 }, { signal = "blink" }, { hold = 128 }, { signal = "finish" }, { control = "End" }] } } }
 after = { stage = "FadingOut", level = 15, screen = "Shown", count = 1 }
 gone = ["page"]
 
@@ -375,7 +375,7 @@ source = "constructed"
 entries = ["PageEnds", "PictureDarkens"]
 rules = { rhythm = 4 }
 before = { stage = "Text", page = { script = "page6", step = 0, hold = 1 }, level = 12 }
-inputs = { scene = { scripts = { page6 = [{ hold = 6 }, { hold = 2 }, { signal = "finish" }, { end = true }] } } }
+inputs = { scene = { scripts = { page6 = [{ hold = 6 }, { hold = 2 }, { signal = "finish" }, { control = "End" }] } } }
 after = { stage = "Text", level = 12, page = { step = 1, hold = 2 } }
 
 [[vector]]
@@ -384,7 +384,7 @@ source = "constructed"
 entries = ["PageEnds", "PictureDarkens"]
 rules = { rhythm = 4 }
 before = { stage = "Text", page = { script = "page6", step = 1, hold = 1 }, level = 12 }
-inputs = { scene = { scripts = { page6 = [{ hold = 6 }, { hold = 2 }, { signal = "finish" }, { end = true }] } } }
+inputs = { scene = { scripts = { page6 = [{ hold = 6 }, { hold = 2 }, { signal = "finish" }, { control = "End" }] } } }
 after = { stage = "FadingOut", level = 12, count = 4 }
 gone = ["page"]
 
@@ -418,16 +418,16 @@ source = "constructed"
 entries = ["PictureDarkens", "IntroEnds"]
 before = { stage = "FadingOut", level = 0, screen = "Shown", count = 0 }
 after = { stage = "FadingOut", level = 0, screen = "Shown", count = 1 }
-output = { equipment_returned = false }
+output = { equipment = "ReturnNotOffered" }
 
 [[vector]]
 id = "R-fade-last"
 source = "recorded"
 entries = ["PictureDarkens", "IntroEnds"]
-before = { stage = "FadingOut", height = 8, level = 1, screen = "Shown", count = 0, eyes = { script = "eyes_six", step = 2, hold = 15 }, caret = { x = 8, y = 56, script = "caret_blink", step = 1, hold = 4 }, click = true }
+before = { stage = "FadingOut", height = 8, level = 1, screen = "Shown", count = 0, eyes = { script = "eyes_six", step = 2, hold = 15 }, caret = { x = 8, y = 56, script = "caret_blink", step = 1, hold = 4 }, click = "On" }
 inputs = { scene = { scripts = { eyes_six = [{ picture = "s", hold = 64 }, { picture = "h", hold = 8 }, { picture = "t", hold = 16 }, { back = 2 }], caret_blink = [{ picture = "caret", hold = 5 }, { hold = 5 }, { back = 0 }] } } }
-after = { stage = "Done", dissolve = 0, pan = 0, height = 0, level = 0, screen = "Blanked", count = 0, click = false }
-output = { equipment_returned = true }
+after = { stage = "Done", dissolve = 0, pan = 0, height = 0, level = 0, screen = "Blanked", count = 0, click = "Off" }
+output = { equipment = "Returned" }
 gone = ["eyes", "page", "baby", "caret"]
 
 # The opening.
@@ -437,18 +437,18 @@ id = "R-begins"
 source = "recorded"
 entries = ["IntroBegins"]
 before = { stage = "Begins", level = 0, screen = "Blanked", count = 0 }
-after = { stage = "OpeningLoads", dissolve = 0, height = 0, level = 0, screen = "Blanked", count = 3, click = false }
-output = { music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Set = "opening_first" }, delay = 8, admission = "DropAtSeven" }], equipment_lent = true }
+after = { stage = "OpeningLoads", dissolve = 0, height = 0, level = 0, screen = "Blanked", count = 3, click = "Off" }
+output = { music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Set = "opening_first" }, delay = 8, admission = "DropAtSeven" }], equipment = "Lent" }
 gone = ["page", "eyes", "caret", "baby"]
 
 [[vector]]
 id = "C-begins-clears"
 source = "constructed"
 entries = ["IntroBegins"]
-before = { stage = "Begins", dissolve = 40, pan = 14, height = 3, level = 9, screen = "Shown", click = true, eyes = { script = "eyes", step = 0, hold = 7 }, glows = [[2, 3, 1, 4]] }
+before = { stage = "Begins", dissolve = 40, pan = 14, height = 3, level = 9, screen = "Shown", click = "On", eyes = { script = "eyes", step = 0, hold = 7 }, glows = [[2, 3, 1, 4]] }
 inputs = { scene = { scripts = { eyes = [{ picture = "a", hold = 9 }] } } }
-after = { stage = "OpeningLoads", dissolve = 0, pan = 0, height = 0, level = 0, screen = "Blanked", click = false, glows = [] }
-output = { equipment_lent = true }
+after = { stage = "OpeningLoads", dissolve = 0, pan = 0, height = 0, level = 0, screen = "Blanked", click = "Off", glows = [] }
+output = { equipment = "Lent" }
 gone = ["eyes"]
 
 [[vector]]
@@ -456,7 +456,7 @@ id = "R-opening-loads"
 source = "recorded"
 entries = ["OpeningUnfolds"]
 before = { stage = "OpeningLoads", level = 0, screen = "Blanked", count = 3 }
-inputs = { track_waits = true }
+inputs = { track_waits = "Pending" }
 after = { stage = "OpeningLoads", level = 0, screen = "Blanked", count = 3 }
 output = { music = [] }
 
@@ -465,7 +465,7 @@ id = "R-opening-loaded"
 source = "recorded"
 entries = ["OpeningUnfolds"]
 before = { stage = "OpeningLoads", level = 0, screen = "Blanked", count = 3 }
-inputs = { track_waits = false }
+inputs = { track_waits = "Ready" }
 after = { stage = "OpeningBrightens", level = 0, screen = "Blanked", count = 2 }
 
 [[vector]]
@@ -541,7 +541,7 @@ id = "R-second-loaded"
 source = "recorded"
 entries = ["OpeningUnfolds"]
 before = { stage = "SecondTuneLoads", level = 15, screen = "Shown" }
-inputs = { track_waits = false }
+inputs = { track_waits = "Ready" }
 after = { stage = "SecondTune", level = 15, screen = "Shown", wait = 240 }
 
 [[vector]]
@@ -549,7 +549,7 @@ id = "C-second-loading"
 source = "constructed"
 entries = ["OpeningUnfolds"]
 before = { stage = "SecondTuneLoads", level = 15, screen = "Shown", wait = 0 }
-inputs = { track_waits = true }
+inputs = { track_waits = "Pending" }
 after = { stage = "SecondTuneLoads", level = 15, screen = "Shown", wait = 0 }
 
 [[vector]]
@@ -603,7 +603,7 @@ entries = ["PageOneIsMadeReady", "ScriptSteps"]
 before = { stage = "PageOneMadeReady", level = 0, screen = "Blanked" }
 inputs = { scene = { caret_home = [8, 24], scripts = { eyes = [{ picture = "o", hold = 128 }, { picture = "h", hold = 10 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
 after = { stage = "PageOneLoads", dissolve = 127, height = 8, level = 0, screen = "Blanked", eyes = { script = "eyes", step = 0, hold = 128 }, caret = { x = 8, y = 24, script = "caret_steady", step = 0, hold = 5 } }
-output = { cleared = true, music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Set = "intro_pages" }, delay = 8, admission = "DropAtSeven" }, { change = { Track = "pages_theme" }, delay = 14, admission = "KeepAtSeven" }], caret_shown = true }
+output = { text_clear = "Cleared", music = [{ change = "Silence", delay = 8, admission = "DropAtSeven" }, { change = { Set = "intro_pages" }, delay = 8, admission = "DropAtSeven" }, { change = { Track = "pages_theme" }, delay = 14, admission = "KeepAtSeven" }], caret = "Shown" }
 gone = ["page"]
 
 [[vector]]
@@ -611,7 +611,7 @@ id = "R-page1-loads"
 source = "recorded"
 entries = ["PageOneBegins"]
 before = { stage = "PageOneLoads", dissolve = 127, height = 8, level = 0, screen = "Blanked", eyes = { script = "eyes", step = 0, hold = 98 }, caret = { x = 8, y = 24, script = "caret_steady", step = 0, hold = 5 } }
-inputs = { track_waits = true, scene = { scripts = { eyes = [{ picture = "o", hold = 128 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
+inputs = { track_waits = "Pending", scene = { scripts = { eyes = [{ picture = "o", hold = 128 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
 after = { stage = "PageOneLoads", dissolve = 127, eyes = { step = 0, hold = 97 }, caret = { step = 0, hold = 4 } }
 
 [[vector]]
@@ -619,33 +619,33 @@ id = "R-page1-begins"
 source = "recorded"
 entries = ["PageOneBegins", "ScriptSteps"]
 before = { stage = "PageOneLoads", dissolve = 127, height = 8, level = 0, screen = "Blanked", eyes = { script = "eyes", step = 0, hold = 97 }, caret = { x = 8, y = 24, script = "caret_steady", step = 0, hold = 4 } }
-inputs = { track_waits = false, scene = { scripts = { page1 = [{ hold = 1 }, { letter = "Q", column = 1, row = 4, hold = 5 }], eyes = [{ picture = "o", hold = 128 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
-after = { stage = "PageOneBrightens", level = 0, screen = "Blanked", count = 2, click = false, page = { script = "page1", step = 0, hold = 1 }, eyes = { step = 0, hold = 96 }, caret = { x = 8, y = 24, hold = 3 }, glows = [] }
+inputs = { track_waits = "Ready", scene = { scripts = { page1 = [{ hold = 1 }, { letter = "Q", column = 1, row = 4, hold = 5 }], eyes = [{ picture = "o", hold = 128 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
+after = { stage = "PageOneBrightens", level = 0, screen = "Blanked", count = 2, click = "Off", page = { script = "page1", step = 0, hold = 1 }, eyes = { step = 0, hold = 96 }, caret = { x = 8, y = 24, hold = 3 }, glows = [] }
 output = { clicks = 0, typed = [] }
 
 [[vector]]
 id = "C-page1-click-off"
 source = "constructed"
 entries = ["PageOneBegins"]
-before = { stage = "PageOneLoads", level = 0, screen = "Blanked", click = true }
+before = { stage = "PageOneLoads", level = 0, screen = "Blanked", click = "On" }
 inputs = { scene = { scripts = { page1 = [{ hold = 3 }, { letter = "K", column = 2, row = 2, hold = 5 }] } } }
-after = { stage = "PageOneBrightens", count = 2, click = false, page = { script = "page1", step = 0, hold = 3 } }
+after = { stage = "PageOneBrightens", count = 2, click = "Off", page = { script = "page1", step = 0, hold = 3 } }
 
 [[vector]]
 id = "R-page1-text"
 source = "recorded"
 entries = ["SlowFade", "PageOneBegins", "LetterIsTyped"]
-before = { stage = "PageOneBrightens", dissolve = 127, height = 8, level = 14, screen = "Shown", count = 1, page = { script = "page1", step = 6, hold = 2 }, caret = { x = 56, y = 24, script = "caret_steady", step = 0, hold = 4 }, click = false, glows = [[4, 4, 3, 2], [5, 4, 2, 2], [6, 4, 1, 2]] }
+before = { stage = "PageOneBrightens", dissolve = 127, height = 8, level = 14, screen = "Shown", count = 1, page = { script = "page1", step = 6, hold = 2 }, caret = { x = 56, y = 24, script = "caret_steady", step = 0, hold = 4 }, click = "Off", glows = [[4, 4, 3, 2], [5, 4, 2, 2], [6, 4, 1, 2]] }
 inputs = { scene = { scripts = { page1 = [{ hold = 1 }, { letter = "A", column = 1, row = 4, hold = 5 }, { letter = "B", column = 2, row = 4, hold = 5 }, { letter = "C", column = 3, row = 4, hold = 5 }, { letter = "D", column = 4, row = 4, hold = 5 }, { letter = "E", column = 5, row = 4, hold = 5 }, { letter = "F", column = 6, row = 4, hold = 5 }, { letter = "G", column = 7, row = 4, hold = 5 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
-after = { stage = "Text", level = 15, screen = "Shown", count = 0, page = { step = 6, hold = 1 }, caret = { x = 56, y = 24, hold = 3 }, click = false, glows = [[4, 4, 3, 1], [5, 4, 2, 1], [6, 4, 1, 1]] }
+after = { stage = "Text", level = 15, screen = "Shown", count = 0, page = { step = 6, hold = 1 }, caret = { x = 56, y = 24, hold = 3 }, click = "Off", glows = [[4, 4, 3, 1], [5, 4, 2, 1], [6, 4, 1, 1]] }
 
 [[vector]]
 id = "R-page1-end"
 source = "recorded"
 entries = ["ScriptSteps", "PageEnds", "CaretBlinks", "LetterGlows"]
 before = { stage = "Text", dissolve = 127, height = 8, page = { script = "page1", step = 2, hold = 1 }, eyes = { script = "eyes", step = 0, hold = 22 }, caret = { x = 8, y = 136, script = "caret_steady", step = 0, hold = 3 }, glows = [[22, 16, 3, 1], [23, 16, 2, 1], [24, 16, 1, 1]] }
-inputs = { scene = { scripts = { page1 = [{ hold = 1 }, { letter = "X", column = 23, row = 16, hold = 5 }, { letter = "Y", column = 24, row = 16, hold = 5 }, { signal = "fight" }, { end = true }], eyes = [{ picture = "o", hold = 128 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
-after = { stage = "PageOneWaits", dissolve = 127, height = 8, eyes = { step = 0, hold = 21 }, caret = { x = 8, y = 136, script = "caret_blink", step = -1, hold = 1 }, click = false, glows = [[23, 16, 3, 5], [24, 16, 2, 5]] }
+inputs = { scene = { scripts = { page1 = [{ hold = 1 }, { letter = "X", column = 23, row = 16, hold = 5 }, { letter = "Y", column = 24, row = 16, hold = 5 }, { signal = "fight" }, { control = "End" }], eyes = [{ picture = "o", hold = 128 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
+after = { stage = "PageOneWaits", dissolve = 127, height = 8, eyes = { step = 0, hold = 21 }, caret = { x = 8, y = 136, script = "caret_blink", step = -1, hold = 1 }, click = "Off", glows = [[23, 16, 3, 5], [24, 16, 2, 5]] }
 gone = ["page"]
 
 [[vector]]
@@ -655,7 +655,7 @@ entries = ["PageEnds"]
 before = { stage = "PageOneWaits", dissolve = 127, height = 8, caret = { x = 8, y = 136, script = "caret_blink", step = 0, hold = 4 } }
 inputs = { scene = { scripts = { caret_blink = [{ picture = "caret", hold = 5 }, { hold = 5 }, { back = 0 }] } } }
 after = { stage = "PageOneWaits", dissolve = 127, height = 8, caret = { x = 8, y = 136, step = 0, hold = 3 } }
-output = { cleared = false, music = [] }
+output = { text_clear = "Kept", music = [] }
 
 # The flashback.
 
@@ -664,8 +664,8 @@ id = "R-battle-start"
 source = "recorded"
 entries = ["BattleBegins", "ScriptSteps"]
 before = { stage = "PageOneWaits", dissolve = 127, height = 8, eyes = { script = "eyes", step = 0, hold = 21 }, caret = { x = 8, y = 136, script = "caret_blink", step = -1, hold = 1 } }
-inputs = { press = true, scene = { scripts = { caret_blink = [{ picture = "caret", hold = 5 }], eyes = [{ picture = "open", hold = 30 }] } } }
-after = { stage = "IntoFight", dissolve = 127, height = 8, fight_visible = true, eyes = { step = 0, hold = 20 }, caret = { x = 8, y = 248, script = "caret_blink", step = 0, hold = 5 } }
+inputs = { press = "Any", scene = { scripts = { caret_blink = [{ picture = "caret", hold = 5 }], eyes = [{ picture = "open", hold = 30 }] } } }
+after = { stage = "IntoFight", dissolve = 127, height = 8, fight = "InFront", eyes = { step = 0, hold = 20 }, caret = { x = 8, y = 248, script = "caret_blink", step = 0, hold = 5 } }
 output = { encounter = "start", picture = "blend" }
 
 [[vector]]
@@ -673,132 +673,132 @@ id = "C-battle-palette"
 source = "constructed"
 entries = ["BattleBegins"]
 before = { stage = "PageOneWaits", dissolve = 9, colours = { "2" = [[0, 0, 0], [0, 0, 0]] } }
-inputs = { press = true, scene = { full = { "2" = [4, 2, 1], "3" = [3, 2, 1] }, sets = { into_fight = { dims = [2], brightens = [3] } } } }
-after = { stage = "IntoFight", dissolve = 127, fight_visible = true, colours = { "2" = [[1024, 512, 256], [32, 16, 8]], "3" = [[0, 0, 0], [24, 16, 8]] } }
+inputs = { press = "Any", scene = { full = { "2" = [4, 2, 1], "3" = [3, 2, 1] }, sets = { into_fight = { dims = [2], brightens = [3] } } } }
+after = { stage = "IntoFight", dissolve = 127, fight = "InFront", colours = { "2" = [[1024, 512, 256], [32, 16, 8]], "3" = [[0, 0, 0], [24, 16, 8]] } }
 output = { shown = { "2" = "0444", "3" = "0000" }, encounter = "start", picture = "blend" }
 
 [[vector]]
 id = "R-battle-hold"
 source = "recorded"
 entries = ["BattleDissolves"]
-before = { stage = "IntoFight", dissolve = 127, fight_visible = true }
-after = { stage = "IntoFight", dissolve = 126, fight_visible = true }
+before = { stage = "IntoFight", dissolve = 127, fight = "InFront" }
+after = { stage = "IntoFight", dissolve = 126, fight = "InFront" }
 output = { shown = {} }
 
 [[vector]]
 id = "C-battle-step"
 source = "constructed"
 entries = ["BattleDissolves", "PicturesDissolve"]
-before = { stage = "IntoFight", dissolve = 124, fight_visible = true, colours = { "2" = [[1024, 512, 256], [32, 16, 8]], "3" = [[0, 0, 0], [24, 16, 8]] } }
+before = { stage = "IntoFight", dissolve = 124, fight = "InFront", colours = { "2" = [[1024, 512, 256], [32, 16, 8]], "3" = [[0, 0, 0], [24, 16, 8]] } }
 inputs = { scene = { sets = { into_fight = { dims = [2], brightens = [3] } } } }
-after = { stage = "IntoFight", dissolve = 123, fight_visible = true, colours = { "2" = [[992, 496, 248], [32, 16, 8]], "3" = [[24, 16, 8], [24, 16, 8]] } }
+after = { stage = "IntoFight", dissolve = 123, fight = "InFront", colours = { "2" = [[992, 496, 248], [32, 16, 8]], "3" = [[24, 16, 8], [24, 16, 8]] } }
 output = { shown = { "2" = "0023", "3" = "0000" } }
 
 [[vector]]
 id = "R-battle-full"
 source = "recorded"
 entries = ["BattleDissolves"]
-before = { stage = "IntoFight", dissolve = 0, fight_visible = true }
-after = { stage = "Fight", dissolve = 65535, fight_visible = true }
-output = { cleared = true, picture = "fight", fight_lights = true }
+before = { stage = "IntoFight", dissolve = 0, fight = "InFront" }
+after = { stage = "Fight", dissolve = 65535, fight = "InFront" }
+output = { text_clear = "Cleared", picture = "fight", fight_lights = "Begin" }
 
 [[vector]]
 id = "C-battle-full-palette"
 source = "constructed"
 entries = ["BattleDissolves"]
-before = { stage = "IntoFight", dissolve = 0, fight_visible = true, colours = { "2" = [[8, 0, 0], [8, 0, 0]], "3" = [[248, 0, 0], [8, 0, 0]] } }
+before = { stage = "IntoFight", dissolve = 0, fight = "InFront", colours = { "2" = [[8, 0, 0], [8, 0, 0]], "3" = [[248, 0, 0], [8, 0, 0]] } }
 inputs = { scene = { sets = { into_fight = { dims = [2], brightens = [3] } } } }
-after = { stage = "Fight", dissolve = 65535, fight_visible = true, colours = { "2" = [[0, 0, 0], [8, 0, 0]], "3" = [[256, 0, 0], [8, 0, 0]] } }
-output = { shown = { "2" = "0000", "3" = "0001" }, cleared = true, picture = "fight", fight_lights = true }
+after = { stage = "Fight", dissolve = 65535, fight = "InFront", colours = { "2" = [[0, 0, 0], [8, 0, 0]], "3" = [[256, 0, 0], [8, 0, 0]] } }
+output = { shown = { "2" = "0000", "3" = "0001" }, text_clear = "Cleared", picture = "fight", fight_lights = "Begin" }
 
 [[vector]]
 id = "R-battle-waits"
 source = "recorded"
 entries = ["PageTwoBegins", "ScriptSteps"]
-before = { stage = "Fight", dissolve = 65535, fight_visible = true, eyes = { script = "eyes", step = 0, hold = 31 } }
-inputs = { return_to_text = false, scene = { scripts = { eyes = [{ picture = "open", hold = 40 }] } } }
-after = { stage = "Fight", dissolve = 65535, fight_visible = true, eyes = { step = 0, hold = 30 } }
-output = { shown = {}, cleared = false }
+before = { stage = "Fight", dissolve = 65535, fight = "InFront", eyes = { script = "eyes", step = 0, hold = 31 } }
+inputs = { fight = "Fighting", scene = { scripts = { eyes = [{ picture = "open", hold = 40 }] } } }
+after = { stage = "Fight", dissolve = 65535, fight = "InFront", eyes = { step = 0, hold = 30 } }
+output = { shown = {}, text_clear = "Kept" }
 gone = ["page"]
 
 [[vector]]
 id = "R-battle-signal"
 source = "recorded"
 entries = ["PageTwoBegins"]
-before = { stage = "Fight", dissolve = 65535, fight_visible = true }
-inputs = { return_to_text = true }
-after = { stage = "PageTwoPending", dissolve = 65535, fight_visible = true }
-output = { text_updates = false }
+before = { stage = "Fight", dissolve = 65535, fight = "InFront" }
+inputs = { fight = "ReadyToReturn" }
+after = { stage = "PageTwoPending", dissolve = 65535, fight = "InFront" }
+output = { text_updates = "Paused" }
 gone = ["page"]
 
 [[vector]]
 id = "R-page2-start"
 source = "recorded"
 entries = ["PageTwoBegins", "ScriptSteps"]
-before = { stage = "PageTwoPending", dissolve = 65535, fight_visible = true, eyes = { script = "eyes", step = 0, hold = 29 }, caret = { x = 8, y = 248, script = "caret_blink", step = 1, hold = 5 } }
+before = { stage = "PageTwoPending", dissolve = 65535, fight = "InFront", eyes = { script = "eyes", step = 0, hold = 29 }, caret = { x = 8, y = 248, script = "caret_blink", step = 1, hold = 5 } }
 inputs = { scene = { caret_home = [8, 24], scripts = { page2 = [{ hold = 1 }, { letter = "Q", column = 3, row = 6, hold = 5 }], eyes = [{ picture = "open", hold = 30 }], caret_steady = [{ picture = "caret", hold = 5 }] } } }
-after = { stage = "OutOfFight", dissolve = 127, fight_visible = true, page = { script = "page2", step = 0, hold = 1 }, eyes = { step = 0, hold = 28 }, caret = { x = 8, y = 24, script = "caret_steady", step = 0, hold = 5 }, click = false }
-output = { picture = "blend", text_updates = true, typed = [], clicks = 0 }
+after = { stage = "OutOfFight", dissolve = 127, fight = "InFront", page = { script = "page2", step = 0, hold = 1 }, eyes = { step = 0, hold = 28 }, caret = { x = 8, y = 24, script = "caret_steady", step = 0, hold = 5 }, click = "Off" }
+output = { picture = "blend", text_updates = "Resumed", typed = [], clicks = 0 }
 
 [[vector]]
 id = "C-page2-palette"
 source = "constructed"
 entries = ["PageTwoBegins"]
-before = { stage = "PageTwoPending", dissolve = 65535, fight_visible = true, click = true }
+before = { stage = "PageTwoPending", dissolve = 65535, fight = "InFront", click = "On" }
 inputs = { scene = { full = { "2" = [4, 2, 1], "3" = [3, 2, 1] }, sets = { out_of_fight = { dims = [3], brightens = [2] } }, caret_home = [24, 56], scripts = { page2 = [{ hold = 1 }], caret_steady = [{ picture = "caret", hold = 5 }] } } }
-after = { stage = "OutOfFight", dissolve = 127, fight_visible = true, caret = { x = 24, y = 56 }, click = false, colours = { "2" = [[0, 0, 0], [32, 16, 8]], "3" = [[768, 512, 256], [24, 16, 8]] } }
-output = { shown = { "2" = "0000", "3" = "0443" }, picture = "blend", text_updates = true }
+after = { stage = "OutOfFight", dissolve = 127, fight = "InFront", caret = { x = 24, y = 56 }, click = "Off", colours = { "2" = [[0, 0, 0], [32, 16, 8]], "3" = [[768, 512, 256], [24, 16, 8]] } }
+output = { shown = { "2" = "0000", "3" = "0443" }, picture = "blend", text_updates = "Resumed" }
 
 [[vector]]
 id = "R-page2-letter"
 source = "recorded"
 entries = ["PageTwoBegins", "BattleDissolves", "LetterIsTyped", "LetterGlows"]
-before = { stage = "OutOfFight", dissolve = 127, fight_visible = true, page = { script = "page2", step = 0, hold = 1 }, caret = { x = 8, y = 24, script = "caret_steady", step = 0, hold = 5 } }
+before = { stage = "OutOfFight", dissolve = 127, fight = "InFront", page = { script = "page2", step = 0, hold = 1 }, caret = { x = 8, y = 24, script = "caret_steady", step = 0, hold = 5 } }
 inputs = { scene = { scripts = { page2 = [{ hold = 1 }, { letter = "Q", column = 3, row = 6, hold = 5 }, { letter = "X", column = 4, row = 6, hold = 5 }], caret_steady = [{ picture = "caret", hold = 5 }] } } }
-after = { stage = "OutOfFight", dissolve = 126, fight_visible = true, page = { step = 1, hold = 5 }, caret = { x = 32, y = 40, hold = 4 }, click = true, glows = [[3, 6, 1, 5]] }
+after = { stage = "OutOfFight", dissolve = 126, fight = "InFront", page = { step = 1, hold = 5 }, caret = { x = 32, y = 40, hold = 4 }, click = "On", glows = [[3, 6, 1, 5]] }
 output = { typed = [{ letter = "Q", column = 3, row = 6 }], clicks = 1 }
 
 [[vector]]
 id = "C-battle-return-step"
 source = "constructed"
 entries = ["BattleDissolves", "PicturesDissolve"]
-before = { stage = "OutOfFight", dissolve = 124, fight_visible = true, colours = { "2" = [[0, 0, 0], [32, 16, 8]], "3" = [[768, 512, 256], [24, 16, 8]] } }
+before = { stage = "OutOfFight", dissolve = 124, fight = "InFront", colours = { "2" = [[0, 0, 0], [32, 16, 8]], "3" = [[768, 512, 256], [24, 16, 8]] } }
 inputs = { scene = { sets = { out_of_fight = { dims = [3], brightens = [2] } } } }
-after = { stage = "OutOfFight", dissolve = 123, fight_visible = true, colours = { "2" = [[32, 16, 8], [32, 16, 8]], "3" = [[744, 496, 248], [24, 16, 8]] } }
+after = { stage = "OutOfFight", dissolve = 123, fight = "InFront", colours = { "2" = [[32, 16, 8], [32, 16, 8]], "3" = [[744, 496, 248], [24, 16, 8]] } }
 output = { shown = { "2" = "0000", "3" = "0022" } }
 
 [[vector]]
 id = "R-battle-hide"
 source = "recorded"
 entries = ["BattleDissolves"]
-before = { stage = "OutOfFight", dissolve = 1, fight_visible = true }
-after = { stage = "OutOfFight", dissolve = 0, fight_visible = false }
+before = { stage = "OutOfFight", dissolve = 1, fight = "InFront" }
+after = { stage = "OutOfFight", dissolve = 0, fight = "Hidden" }
 output = { encounter = "end", shown = {} }
 
 [[vector]]
 id = "R-battle-text"
 source = "recorded"
 entries = ["BattleDissolves", "ScriptSteps"]
-before = { stage = "OutOfFight", dissolve = 0, fight_visible = false, page = { script = "page2", step = 0, hold = 4 } }
-after = { stage = "Text", dissolve = 65535, fight_visible = false, page = { step = 0, hold = 3 } }
+before = { stage = "OutOfFight", dissolve = 0, fight = "Hidden", page = { script = "page2", step = 0, hold = 4 } }
+after = { stage = "Text", dissolve = 65535, fight = "Hidden", page = { step = 0, hold = 3 } }
 output = { picture = "text" }
 
 [[vector]]
 id = "C-battle-text-palette"
 source = "constructed"
 entries = ["BattleDissolves"]
-before = { stage = "OutOfFight", dissolve = 0, fight_visible = false, colours = { "2" = [[0, 496, 0], [0, 16, 0]], "3" = [[0, 16, 0], [0, 16, 0]] } }
+before = { stage = "OutOfFight", dissolve = 0, fight = "Hidden", colours = { "2" = [[0, 496, 0], [0, 16, 0]], "3" = [[0, 16, 0], [0, 16, 0]] } }
 inputs = { scene = { sets = { out_of_fight = { dims = [3], brightens = [2] } } } }
-after = { stage = "Text", dissolve = 65535, fight_visible = false, colours = { "2" = [[0, 512, 0], [0, 16, 0]], "3" = [[0, 0, 0], [0, 16, 0]] } }
+after = { stage = "Text", dissolve = 65535, fight = "Hidden", colours = { "2" = [[0, 512, 0], [0, 16, 0]], "3" = [[0, 0, 0], [0, 16, 0]] } }
 output = { shown = { "2" = "0040", "3" = "0000" }, picture = "text" }
 
 [[vector]]
 id = "R-page2-end"
 source = "recorded"
 entries = ["PageTwoEnds", "ScriptSteps", "CaretBlinks"]
-before = { stage = "Text", dissolve = 65535, page = { script = "page2", step = 0, hold = 1 }, caret = { x = 8, y = 120, script = "caret_steady", step = 0, hold = 5 }, click = true }
-inputs = { scene = { scripts = { page2 = [{ letter = "Q", column = 3, row = 6, hold = 5 }, { signal = "wait_discovery" }, { end = true }], caret_steady = [{ picture = "caret", hold = 5 }] } } }
-after = { stage = "PageTwoWaits", dissolve = 65535, caret = { x = 8, y = 120, script = "caret_blink", step = -1, hold = 1 }, click = true }
+before = { stage = "Text", dissolve = 65535, page = { script = "page2", step = 0, hold = 1 }, caret = { x = 8, y = 120, script = "caret_steady", step = 0, hold = 5 }, click = "On" }
+inputs = { scene = { scripts = { page2 = [{ letter = "Q", column = 3, row = 6, hold = 5 }, { signal = "wait_discovery" }, { control = "End" }], caret_steady = [{ picture = "caret", hold = 5 }] } } }
+after = { stage = "PageTwoWaits", dissolve = 65535, caret = { x = 8, y = 120, script = "caret_blink", step = -1, hold = 1 }, click = "On" }
 gone = ["page"]
 
 [[vector]]
@@ -808,7 +808,7 @@ entries = ["PageTwoEnds", "CaretBlinks"]
 before = { stage = "PageTwoWaits", dissolve = 65535, caret = { x = 8, y = 120, script = "caret_blink", step = 0, hold = 1 } }
 inputs = { scene = { scripts = { caret_blink = [{ picture = "caret", hold = 5 }, { hold = 5 }, { back = 0 }] } } }
 after = { stage = "PageTwoWaits", dissolve = 65535, caret = { step = 1, hold = 5 } }
-output = { caret_shown = false }
+output = { caret = "Hidden" }
 
 # Discovery, delivery and examination join.
 
@@ -816,9 +816,9 @@ output = { caret_shown = false }
 id = "R-discovery-start"
 source = "recorded"
 entries = ["DiscoveryBegins"]
-before = { stage = "PageTwoWaits", dissolve = 65535, height = 8, click = true, caret = { script = "caret_blink", step = -1, hold = 1, x = 8, y = 120 } }
-inputs = { press = true, scene = { scripts = { caret_blink = [{ picture = "caret", hold = 5 }, { hold = 5 }, { back = 0 }] } } }
-after = { stage = "IntoDiscovery", dissolve = 127, height = 8, pan = 0, click = true, caret = { script = "caret_blink", step = 0, hold = 5, x = 8, y = 248 } }
+before = { stage = "PageTwoWaits", dissolve = 65535, height = 8, click = "On", caret = { script = "caret_blink", step = -1, hold = 1, x = 8, y = 120 } }
+inputs = { press = "Any", scene = { scripts = { caret_blink = [{ picture = "caret", hold = 5 }, { hold = 5 }, { back = 0 }] } } }
+after = { stage = "IntoDiscovery", dissolve = 127, height = 8, pan = 0, click = "On", caret = { script = "caret_blink", step = 0, hold = 5, x = 8, y = 248 } }
 output = { discovery = "start", scene_selected = "discovery", picture = "blend" }
 
 [[vector]]
@@ -826,9 +826,9 @@ id = "R-discovery-pending"
 source = "recorded"
 entries = ["DiscoveryBegins"]
 phase = "setup"
-before = { stage = "PageTwoWaits", dissolve = 65535, height = 8, click = true, eyes = { script = "eyes", step = 0, hold = 38 }, caret = { script = "caret_blink", step = -1, hold = 1, x = 8, y = 120 }, glows = [[23, 14, 3, 5], [24, 14, 2, 5]] }
-inputs = { press = true, scene = { scripts = { eyes = [{ picture = "eyes", hold = 40 }], caret_blink = [{ picture = "caret", hold = 5 }, { hold = 5 }, { back = 0 }] } } }
-after = { stage = "IntoDiscovery", dissolve = 127, height = 8, pan = 0, click = true, eyes = { step = 0, hold = 38 }, caret = { script = "caret_blink", step = -1, hold = 1, x = 8, y = 248 }, glows = [[23, 14, 3, 5], [24, 14, 2, 5]] }
+before = { stage = "PageTwoWaits", dissolve = 65535, height = 8, click = "On", eyes = { script = "eyes", step = 0, hold = 38 }, caret = { script = "caret_blink", step = -1, hold = 1, x = 8, y = 120 }, glows = [[23, 14, 3, 5], [24, 14, 2, 5]] }
+inputs = { press = "Any", scene = { scripts = { eyes = [{ picture = "eyes", hold = 40 }], caret_blink = [{ picture = "caret", hold = 5 }, { hold = 5 }, { back = 0 }] } } }
+after = { stage = "IntoDiscovery", dissolve = 127, height = 8, pan = 0, click = "On", eyes = { step = 0, hold = 38 }, caret = { script = "caret_blink", step = -1, hold = 1, x = 8, y = 248 }, glows = [[23, 14, 3, 5], [24, 14, 2, 5]] }
 output = { discovery = "start", scene_selected = "discovery", picture = "blend" }
 
 [[vector]]
@@ -836,7 +836,7 @@ id = "R-discovery-resumes"
 source = "recorded"
 entries = ["DiscoveryBegins", "ScriptSteps", "LetterGlows"]
 continues = "R-discovery-pending"
-after = { stage = "IntoDiscovery", dissolve = 127, height = 8, pan = 0, click = true, eyes = { step = 0, hold = 37 }, caret = { script = "caret_blink", step = 0, hold = 5, x = 8, y = 248 }, glows = [[23, 14, 3, 4], [24, 14, 2, 4]] }
+after = { stage = "IntoDiscovery", dissolve = 127, height = 8, pan = 0, click = "On", eyes = { step = 0, hold = 37 }, caret = { script = "caret_blink", step = 0, hold = 5, x = 8, y = 248 }, glows = [[23, 14, 3, 4], [24, 14, 2, 4]] }
 absent_output = ["discovery", "scene_selected", "picture"]
 output = { shown = {}, clicks = 0 }
 
@@ -846,7 +846,7 @@ source = "recorded"
 entries = ["DissolveEnds"]
 before = { stage = "IntoDiscovery", dissolve = 0 }
 after = { stage = "Discovery", dissolve = 65535 }
-output = { cleared = true, picture = "scene" }
+output = { text_clear = "Cleared", picture = "scene" }
 
 [[vector]]
 id = "C-discovery-holds"
@@ -861,18 +861,18 @@ id = "R-discovery-cue"
 source = "recorded"
 entries = ["DiscoveryReturns"]
 before = { stage = "Discovery", dissolve = 65535 }
-inputs = { discovery_ready = true }
+inputs = { discovery = "ReadyForPageThree" }
 after = { stage = "PageThreePending", dissolve = 65535 }
-output = { text_updates = false }
+output = { text_updates = "Paused" }
 
 [[vector]]
 id = "R-page3-start"
 source = "recorded"
 entries = ["DiscoveryReturns", "ScriptSteps"]
-before = { stage = "PageThreePending", click = true }
+before = { stage = "PageThreePending", click = "On" }
 inputs = { scene = { caret_home = [8, 24], scripts = { page3 = [{ hold = 1 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
-after = { stage = "OutOfDiscovery", dissolve = 127, click = false, page = { script = "page3", step = 0, hold = 1 }, caret = { script = "caret_steady", step = 0, hold = 5, x = 8, y = 24 } }
-output = { picture = "blend", text_updates = true, clicks = 0 }
+after = { stage = "OutOfDiscovery", dissolve = 127, click = "Off", page = { script = "page3", step = 0, hold = 1 }, caret = { script = "caret_steady", step = 0, hold = 5, x = 8, y = 24 } }
+output = { picture = "blend", text_updates = "Resumed", clicks = 0 }
 
 [[vector]]
 id = "R-discovery-hide"
@@ -895,9 +895,9 @@ output = { picture = "text", shown = { 71 = "0000" } }
 id = "R-delivery-start"
 source = "recorded"
 entries = ["DeliveryBegins", "ScriptSteps"]
-before = { stage = "PageThreeWaits", height = 8, caret = { script = "caret_blink", step = -1, hold = 1, x = 8, y = 104 }, click = true }
-inputs = { press = true, scene = { scripts = { delivery = [{ picture = "q", hold = 10 }, { picture = "r", hold = 10 }, { picture = "t", hold = 10 }, { picture = "r", hold = 10 }, { repeat = 0, times = 10 }, { signal = "page4" }, { picture = "q", hold = 10 }, { picture = "r", hold = 10 }, { picture = "t", hold = 10 }, { picture = "r", hold = 10 }, { back = 6 }], caret_blink = [{ picture = "caret", hold = 5 }, { hold = 5 }, { back = 0 }] } } }
-after = { stage = "IntoDelivery", dissolve = 127, pan = 32, height = 8, baby = { script = "delivery", step = 0, hold = 10, x = 84, y = 139 }, caret = { script = "caret_blink", step = 0, hold = 5, x = 8, y = 248 }, click = true }
+before = { stage = "PageThreeWaits", height = 8, caret = { script = "caret_blink", step = -1, hold = 1, x = 8, y = 104 }, click = "On" }
+inputs = { press = "Any", scene = { scripts = { delivery = [{ picture = "q", hold = 10 }, { picture = "r", hold = 10 }, { picture = "t", hold = 10 }, { picture = "r", hold = 10 }, { repeat = 0, times = 10 }, { signal = "page4" }, { picture = "q", hold = 10 }, { picture = "r", hold = 10 }, { picture = "t", hold = 10 }, { picture = "r", hold = 10 }, { back = 6 }], caret_blink = [{ picture = "caret", hold = 5 }, { hold = 5 }, { back = 0 }] } } }
+after = { stage = "IntoDelivery", dissolve = 127, pan = 32, height = 8, baby = { script = "delivery", step = 0, hold = 10, x = 84, y = 139 }, caret = { script = "caret_blink", step = 0, hold = 5, x = 8, y = 248 }, click = "On" }
 output = { scene_selected = "delivery", picture = "blend" }
 
 [[vector]]
@@ -927,7 +927,7 @@ source = "recorded"
 entries = ["DissolveEnds"]
 before = { stage = "IntoDelivery", dissolve = 0, pan = 0, baby = { script = "delivery", step = 0, hold = 3, x = 116, y = 139, count = 7 } }
 after = { stage = "Delivery", dissolve = 65535, pan = 0, baby = { script = "delivery", step = 0, hold = 2, x = 116, y = 139, count = 7 } }
-output = { picture = "scene", cleared = true }
+output = { picture = "scene", text_clear = "Cleared" }
 
 [[vector]]
 id = "R-delivery-cue"
@@ -936,16 +936,16 @@ entries = ["PageFourBegins", "ScriptSteps"]
 before = { stage = "Delivery", dissolve = 65535, baby = { script = "delivery", step = 3, hold = 1, x = 116, y = 139, count = 1 } }
 inputs = { scene = { scripts = { delivery = [{ picture = "q", hold = 10 }, { picture = "r", hold = 10 }, { picture = "t", hold = 10 }, { picture = "r", hold = 10 }, { repeat = 0, times = 10 }, { signal = "page4" }, { picture = "q", hold = 10 }, { picture = "r", hold = 10 }, { picture = "t", hold = 10 }, { picture = "r", hold = 10 }, { back = 6 }] } } }
 after = { stage = "PageFourPending", dissolve = 65535, baby = { script = "delivery", step = 6, hold = 10, x = 116, y = 139 } }
-output = { text_updates = false }
+output = { text_updates = "Paused" }
 
 [[vector]]
 id = "R-page4-start"
 source = "recorded"
 entries = ["PageFourBegins", "ScriptSteps"]
-before = { stage = "PageFourPending", click = true, baby = { script = "delivery", step = 6, hold = 10, x = 116, y = 139 } }
+before = { stage = "PageFourPending", click = "On", baby = { script = "delivery", step = 6, hold = 10, x = 116, y = 139 } }
 inputs = { scene = { caret_home = [8, 24], scripts = { page4 = [{ hold = 1 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
-after = { stage = "OutOfDelivery", dissolve = 127, click = false, page = { script = "page4", step = 0, hold = 1 }, baby = { script = "delivery", step = 6, hold = 9, x = 116, y = 139 }, caret = { script = "caret_steady", step = 0, hold = 5, x = 8, y = 24 } }
-output = { picture = "blend", text_updates = true, clicks = 0 }
+after = { stage = "OutOfDelivery", dissolve = 127, click = "Off", page = { script = "page4", step = 0, hold = 1 }, baby = { script = "delivery", step = 6, hold = 9, x = 116, y = 139 }, caret = { script = "caret_steady", step = 0, hold = 5, x = 8, y = 24 } }
+output = { picture = "blend", text_updates = "Resumed", clicks = 0 }
 
 [[vector]]
 id = "R-delivery-baby-leaves"
@@ -970,16 +970,16 @@ source = "recorded"
 entries = ["LetterIsTyped", "LetterGlows"]
 before = { stage = "OutOfDiscovery", dissolve = 127, page = { script = "page3", step = 0, hold = 1 }, caret = { script = "caret_steady", step = 0, hold = 5, x = 8, y = 24 } }
 inputs = { scene = { scripts = { page3 = [{ hold = 1 }, { letter = "Z", column = 1, row = 4, hold = 5 }, { letter = "Q", column = 2, row = 4, hold = 5 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
-after = { stage = "OutOfDiscovery", dissolve = 126, page = { script = "page3", step = 1, hold = 5 }, caret = { script = "caret_steady", step = 0, hold = 4, x = 16, y = 24 }, glows = [[1, 4, 1, 5]], click = true }
+after = { stage = "OutOfDiscovery", dissolve = 126, page = { script = "page3", step = 1, hold = 5 }, caret = { script = "caret_steady", step = 0, hold = 4, x = 16, y = 24 }, glows = [[1, 4, 1, 5]], click = "On" }
 output = { clicks = 1, typed = [{ letter = "Z", column = 1, row = 4 }] }
 
 [[vector]]
 id = "R-page3-end"
 source = "recorded"
 entries = ["DiscoveryAndDeliveryPagesEnd", "CaretBlinks"]
-before = { stage = "Text", dissolve = 65535, page = { script = "page3", step = 0, hold = 1 }, click = true, caret = { script = "caret_steady", step = 0, hold = 5, x = 8, y = 104 } }
-inputs = { scene = { scripts = { page3 = [{ hold = 1 }, { signal = "wait_delivery" }, { end = true }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
-after = { stage = "PageThreeWaits", dissolve = 65535, caret = { script = "caret_blink", step = -1, hold = 1, x = 8, y = 104 }, click = true }
+before = { stage = "Text", dissolve = 65535, page = { script = "page3", step = 0, hold = 1 }, click = "On", caret = { script = "caret_steady", step = 0, hold = 5, x = 8, y = 104 } }
+inputs = { scene = { scripts = { page3 = [{ hold = 1 }, { signal = "wait_delivery" }, { control = "End" }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
+after = { stage = "PageThreeWaits", dissolve = 65535, caret = { script = "caret_blink", step = -1, hold = 1, x = 8, y = 104 }, click = "On" }
 gone = ["page"]
 
 [[vector]]
@@ -996,16 +996,16 @@ source = "recorded"
 entries = ["LetterIsTyped", "LetterGlows"]
 before = { stage = "OutOfDelivery", dissolve = 127, page = { script = "page4", step = 0, hold = 1 }, caret = { script = "caret_steady", step = 0, hold = 5, x = 8, y = 24 } }
 inputs = { scene = { scripts = { page4 = [{ hold = 1 }, { letter = "Z", column = 1, row = 4, hold = 5 }, { letter = "Q", column = 2, row = 4, hold = 5 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
-after = { stage = "OutOfDelivery", dissolve = 126, page = { script = "page4", step = 1, hold = 5 }, caret = { script = "caret_steady", step = 0, hold = 4, x = 16, y = 24 }, glows = [[1, 4, 1, 5]], click = true }
+after = { stage = "OutOfDelivery", dissolve = 126, page = { script = "page4", step = 1, hold = 5 }, caret = { script = "caret_steady", step = 0, hold = 4, x = 16, y = 24 }, glows = [[1, 4, 1, 5]], click = "On" }
 output = { clicks = 1, typed = [{ letter = "Z", column = 1, row = 4 }] }
 
 [[vector]]
 id = "R-page4-end"
 source = "recorded"
 entries = ["DiscoveryAndDeliveryPagesEnd", "CaretBlinks"]
-before = { stage = "Text", dissolve = 65535, page = { script = "page4", step = 0, hold = 1 }, click = true, caret = { script = "caret_steady", step = 0, hold = 5, x = 8, y = 104 } }
-inputs = { scene = { scripts = { page4 = [{ hold = 1 }, { signal = "wait_examination" }, { end = true }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
-after = { stage = "PageFourWaits", dissolve = 65535, caret = { script = "caret_blink", step = -1, hold = 1, x = 8, y = 104 }, click = true }
+before = { stage = "Text", dissolve = 65535, page = { script = "page4", step = 0, hold = 1 }, click = "On", caret = { script = "caret_steady", step = 0, hold = 5, x = 8, y = 104 } }
+inputs = { scene = { scripts = { page4 = [{ hold = 1 }, { signal = "wait_examination" }, { control = "End" }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
+after = { stage = "PageFourWaits", dissolve = 65535, caret = { script = "caret_blink", step = -1, hold = 1, x = 8, y = 104 }, click = "On" }
 gone = ["page"]
 
 [[vector]]
@@ -1020,9 +1020,9 @@ after = { stage = "PageFourWaits", dissolve = 65535, caret = { script = "caret_b
 id = "R-examination-start"
 source = "recorded"
 entries = ["ExaminationBegins", "ScriptSteps", "LetterGlows"]
-before = { stage = "PageFourWaits", height = 8, glows = [[28, 12, 3, 5], [29, 12, 2, 5]], click = true, caret = { script = "caret_blink", step = -1, hold = 1, x = 8, y = 104 } }
-inputs = { press = true, scene = { scripts = { baby = [{ picture = "l", hold = 10 }, { picture = "m", hold = 10 }, { picture = "n", hold = 10 }, { picture = "l", hold = 10 }], caret_blink = [{ picture = "caret", hold = 5 }, { hold = 5 }, { back = 0 }] } } }
-after = { stage = "ToScene", dissolve = 127, pan = 0, height = -24, glows = [[28, 12, 3, 4], [29, 12, 2, 4]], click = true, baby = { script = "baby", step = 0, hold = 10, x = 112, y = 111 }, caret = { script = "caret_blink", step = 0, hold = 5, x = 8, y = 248 } }
+before = { stage = "PageFourWaits", height = 8, glows = [[28, 12, 3, 5], [29, 12, 2, 5]], click = "On", caret = { script = "caret_blink", step = -1, hold = 1, x = 8, y = 104 } }
+inputs = { press = "Any", scene = { scripts = { baby = [{ picture = "l", hold = 10 }, { picture = "m", hold = 10 }, { picture = "n", hold = 10 }, { picture = "l", hold = 10 }], caret_blink = [{ picture = "caret", hold = 5 }, { hold = 5 }, { back = 0 }] } } }
+after = { stage = "ToScene", dissolve = 127, pan = 0, height = -24, glows = [[28, 12, 3, 4], [29, 12, 2, 4]], click = "On", baby = { script = "baby", step = 0, hold = 10, x = 112, y = 111 }, caret = { script = "caret_blink", step = 0, hold = 5, x = 8, y = 248 } }
 output = { scene_selected = "examination", picture = "blend" }
 
 [[vector]]
@@ -1030,7 +1030,7 @@ id = "C-discovery-prepare"
 source = "constructed"
 entries = ["DiscoveryBegins"]
 before = { stage = "PageTwoWaits", colours = { 70 = [[256, 0, 0], [8, 0, 0]], 71 = [[0, 256, 0], [0, 8, 0]] } }
-inputs = { press = true, scene = { full = { 70 = [3, 0, 0], 71 = [0, 4, 0] }, sets = { into_fight = { dims = [70], brightens = [71] } }, scripts = {} } }
+inputs = { press = "Any", scene = { full = { 70 = [3, 0, 0], 71 = [0, 4, 0] }, sets = { into_fight = { dims = [70], brightens = [71] } }, scripts = {} } }
 after = { stage = "IntoDiscovery", dissolve = 127, colours = { 70 = [[768, 0, 0], [24, 0, 0]], 71 = [[0, 0, 0], [0, 32, 0]] } }
 output = { shown = { 70 = "0003", 71 = "0000" } }
 
@@ -1039,7 +1039,7 @@ id = "C-delivery-prepare"
 source = "constructed"
 entries = ["DeliveryBegins"]
 before = { stage = "PageThreeWaits", colours = { 70 = [[256, 0, 0], [8, 0, 0]], 71 = [[0, 256, 0], [0, 8, 0]] } }
-inputs = { press = true, scene = { full = { 70 = [3, 0, 0], 71 = [0, 4, 0] }, sets = { to_scene = { dims = [70], brightens = [71] } }, scripts = { delivery = [{ picture = "q", hold = 10 }, { picture = "r", hold = 10 }, { picture = "t", hold = 10 }, { picture = "r", hold = 10 }, { repeat = 0, times = 10 }, { signal = "page4" }, { picture = "q", hold = 10 }, { picture = "r", hold = 10 }, { picture = "t", hold = 10 }, { picture = "r", hold = 10 }, { back = 6 }] } } }
+inputs = { press = "Any", scene = { full = { 70 = [3, 0, 0], 71 = [0, 4, 0] }, sets = { to_scene = { dims = [70], brightens = [71] } }, scripts = { delivery = [{ picture = "q", hold = 10 }, { picture = "r", hold = 10 }, { picture = "t", hold = 10 }, { picture = "r", hold = 10 }, { repeat = 0, times = 10 }, { signal = "page4" }, { picture = "q", hold = 10 }, { picture = "r", hold = 10 }, { picture = "t", hold = 10 }, { picture = "r", hold = 10 }, { back = 6 }] } } }
 after = { stage = "IntoDelivery", dissolve = 127, colours = { 70 = [[768, 0, 0], [24, 0, 0]], 71 = [[0, 0, 0], [0, 32, 0]] } }
 output = { shown = { 70 = "0003", 71 = "0000" } }
 
@@ -1048,7 +1048,7 @@ id = "C-examination-prepare"
 source = "constructed"
 entries = ["ExaminationBegins"]
 before = { stage = "PageFourWaits", colours = { 70 = [[256, 0, 0], [8, 0, 0]], 71 = [[0, 256, 0], [0, 8, 0]] } }
-inputs = { press = true, scene = { full = { 70 = [3, 0, 0], 71 = [0, 4, 0] }, sets = { to_scene = { dims = [70], brightens = [71] } }, scripts = { baby = [{ picture = "l", hold = 10 }, { picture = "m", hold = 10 }, { picture = "n", hold = 10 }, { picture = "l", hold = 10 }] } } }
+inputs = { press = "Any", scene = { full = { 70 = [3, 0, 0], 71 = [0, 4, 0] }, sets = { to_scene = { dims = [70], brightens = [71] } }, scripts = { baby = [{ picture = "l", hold = 10 }, { picture = "m", hold = 10 }, { picture = "n", hold = 10 }, { picture = "l", hold = 10 }] } } }
 after = { stage = "ToScene", dissolve = 127, colours = { 70 = [[768, 0, 0], [24, 0, 0]], 71 = [[0, 0, 0], [0, 32, 0]] } }
 output = { shown = { 70 = "0003", 71 = "0000" } }
 
@@ -1057,7 +1057,7 @@ id = "C-page3-prepare"
 source = "constructed"
 entries = ["DiscoveryReturns"]
 before = { stage = "PageThreePending", colours = { 70 = [[256, 0, 0], [8, 0, 0]], 71 = [[0, 256, 0], [0, 8, 0]] } }
-inputs = { press = false, scene = { full = { 70 = [3, 0, 0], 71 = [0, 4, 0] }, sets = { out_of_fight = { dims = [70], brightens = [71] } }, scripts = { page3 = [{ hold = 1 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
+inputs = { press = "None", scene = { full = { 70 = [3, 0, 0], 71 = [0, 4, 0] }, sets = { out_of_fight = { dims = [70], brightens = [71] } }, scripts = { page3 = [{ hold = 1 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
 after = { stage = "OutOfDiscovery", dissolve = 127, colours = { 70 = [[768, 0, 0], [24, 0, 0]], 71 = [[0, 0, 0], [0, 32, 0]] } }
 output = { shown = { 70 = "0003", 71 = "0000" } }
 
@@ -1066,7 +1066,7 @@ id = "C-page4-prepare"
 source = "constructed"
 entries = ["PageFourBegins"]
 before = { stage = "PageFourPending", colours = { 70 = [[256, 0, 0], [8, 0, 0]], 71 = [[0, 256, 0], [0, 8, 0]] } }
-inputs = { press = false, scene = { full = { 70 = [3, 0, 0], 71 = [0, 4, 0] }, sets = { to_text = { dims = [70], brightens = [71] } }, scripts = { page4 = [{ hold = 1 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
+inputs = { press = "None", scene = { full = { 70 = [3, 0, 0], 71 = [0, 4, 0] }, sets = { to_text = { dims = [70], brightens = [71] } }, scripts = { page4 = [{ hold = 1 }], caret_steady = [{ picture = "caret", hold = 5 }, { back = 0 }] } } }
 after = { stage = "OutOfDelivery", dissolve = 127, colours = { 70 = [[768, 0, 0], [24, 0, 0]], 71 = [[0, 0, 0], [0, 32, 0]] } }
 output = { shown = { 70 = "0003", 71 = "0000" } }
 
@@ -1126,10 +1126,12 @@ output = { picture = "text", shown = { 70 = "0001", 71 = "1234" } }
 
 # Timing projection for screens-intro.md §14. Each vector contains one or
 # more sequential cuts. State is fresh per vector. Each cut names the offered
-# begin, room and publication opportunities in `offer`. The separate
-# `scene_work_end` permission defaults to false. A cut can reload the
+# `new_work`, `room_advance` and `publication` opportunities in `offer`. Each
+# is "Offered" or "Withheld". The separate `scene_work_end` permission defaults
+# to "Withheld". A cut can reload the
 # preceding checkpoint. `expect.music` gives the ordered typed offers delivered
-# on the cut. `expect.work_completed` checks the typed work-completion event.
+# on the cut. `expect.work_completed` is "Completed" when the work-completion
+# event occurs on that cut, or "Pending" when it is absent.
 # `expect.publication` observes the retained picture or its actual publication.
 # The final-fade fixture supplies its starting brightness and fade count.
 # "next" supplies invented work and a sampled pad only
@@ -1147,25 +1149,25 @@ id = "C-entry"
 source = "constructed"
 entries = ["IntroWorkBegins"]
 entry = { binding = "Jump", durable_energy = 44, language = "English" }
-expected_entry = { binding = "Jump", durable_energy = 44, waiting = true, dark = true }
+expected_entry = { binding = "Jump", durable_energy = 44, waiting = "Waiting", dark = "Dark" }
 
 [[timing_vector]]
 id = "C-uninterrupted"
 source = "constructed"
 entries = ["IntroWorkBegins", "IntroPicturePublishes"]
-initial = { next = "fight-start", pad = "Press", room_sounds = ["actor", "encounter"], text_sounds = ["click"] }
+initial = { next = "fight-start", pad = "Any", room_sounds = ["actor", "encounter"], text_sounds = ["click"] }
 cuts = [
-  { offer = [true, true, true], expect = { draw = 1, install = "fight", turn = 1, publish = 1, sample = "Press", order = ["sample", "draw", "install", "turn", "publish"], sounds = ["actor", "encounter", "click"] } },
+  { offer = { new_work = "Offered", room_advance = "Offered", publication = "Offered" }, expect = { draw = 1, install = "fight", turn = 1, publish = 1, sample = "Any", order = ["sample", "draw", "install", "turn", "publish"], sounds = ["actor", "encounter", "click"] } },
 ]
 
 [[timing_vector]]
 id = "C-hold"
 source = "constructed"
 entries = ["IntroWorkBegins"]
-initial = { next = "fight-start", pad = "Press" }
+initial = { next = "fight-start", pad = "Any" }
 cuts = [
-  { offer = [true, false, false], expect = { install = "fight", sample = "Press", draw = 1 } },
-  { offer = [true, false, false], pad = "Release", expect = { install = "", sample = "Press", draw = 0, turn = 0, publish = 0 } },
+  { offer = { new_work = "Offered", room_advance = "Withheld", publication = "Withheld" }, expect = { install = "fight", sample = "Any", draw = 1 } },
+  { offer = { new_work = "Offered", room_advance = "Withheld", publication = "Withheld" }, pad = "None", expect = { install = "", sample = "Any", draw = 0, turn = 0, publish = 0 } },
 ]
 
 [[timing_vector]]
@@ -1174,8 +1176,8 @@ source = "constructed"
 entries = ["IntroWorkBegins", "IntroRoomAdvances"]
 initial = { next = "text" }
 cuts = [
-  { offer = [false, true, true], expect = { draw = 0, turn = 0, publish = 0 } },
-  { offer = [true, false, true], scene_work_end = true, expect = { draw = 1, turn = 0, work_completed = true, publish = 1 } },
+  { offer = { new_work = "Withheld", room_advance = "Offered", publication = "Offered" }, expect = { draw = 0, turn = 0, publish = 0 } },
+  { offer = { new_work = "Offered", room_advance = "Withheld", publication = "Offered" }, scene_work_end = "Offered", expect = { draw = 1, turn = 0, work_completed = "Completed", publish = 1 } },
 ]
 
 [[timing_vector]]
@@ -1184,7 +1186,7 @@ source = "constructed"
 entries = ["IntroRoomAdvances"]
 initial = { next = "fight" }
 cuts = [
-  { offer = [true, true, true], expect = { refused = true, turn = 0, publish = 0, pending = "room" } },
+  { offer = { new_work = "Offered", room_advance = "Offered", publication = "Offered" }, expect = { refused = "Refused", turn = 0, publish = 0, pending = "room" } },
 ]
 
 [[timing_vector]]
@@ -1193,18 +1195,18 @@ source = "constructed"
 entries = ["IntroPicturePublishes"]
 initial = { next = "fight", installed = "fight" }
 cuts = [
-  { offer = [true, false, true], expect = { draw = 1, turn = 0, publish = 0, pending = "room" } },
+  { offer = { new_work = "Offered", room_advance = "Withheld", publication = "Offered" }, expect = { draw = 1, turn = 0, publish = 0, pending = "room" } },
 ]
 
 [[timing_vector]]
 id = "C-restore-installed"
 source = "constructed"
 entries = ["IntroPicturePublishes"]
-initial = { next = "discovery-start", pad = "Press", prior_picture = { colour = 39, sprite = 5 }, next_picture = { colour = 70, sprite = 9 } }
+initial = { next = "discovery-start", pad = "Any", prior_picture = { colour = 39, sprite = 5 }, next_picture = { colour = 70, sprite = 9 } }
 cuts = [
-  { offer = [true, false, false], expect = { install = "discovery", turn = 0, publish = 0, pending = "room", shown = { colour = 39, sprite = 5 } } },
-  { offer = [false, true, true], restore = true, pad = "Release", expect = { install = "", draw = 0, turn = 1, publish = 1, pending = "", shown = { colour = 70, sprite = 9 } } },
-  { offer = [false, true, true], expect = { turn = 0, publish = 0, shown = { colour = 70, sprite = 9 } } },
+  { offer = { new_work = "Offered", room_advance = "Withheld", publication = "Withheld" }, expect = { install = "discovery", turn = 0, publish = 0, pending = "room", shown = { colour = 39, sprite = 5 } } },
+  { offer = { new_work = "Withheld", room_advance = "Offered", publication = "Offered" }, restore = "Restore", pad = "None", expect = { install = "", draw = 0, turn = 1, publish = 1, pending = "", shown = { colour = 70, sprite = 9 } } },
+  { offer = { new_work = "Withheld", room_advance = "Offered", publication = "Offered" }, expect = { turn = 0, publish = 0, shown = { colour = 70, sprite = 9 } } },
 ]
 
 [[timing_vector]]
@@ -1213,9 +1215,9 @@ source = "constructed"
 entries = ["IntroPicturePublishes"]
 initial = { next = "fight", installed = "fight", room_sounds = ["encounter"], prior_picture = { colour = 17, sprite = 4 }, next_picture = { colour = 83, sprite = 8 } }
 cuts = [
-  { offer = [true, true, false], expect = { draw = 1, turn = 1, publish = 0, pending = "picture", sounds = ["encounter"], shown = { colour = 17, sprite = 4 } } },
-  { offer = [false, true, true], restore = true, next_picture = { colour = 135, sprite = 12 }, expect = { draw = 0, turn = 0, publish = 1, pending = "", sounds = [], shown = { colour = 83, sprite = 8 } } },
-  { offer = [false, false, true], expect = { publish = 0, shown = { colour = 83, sprite = 8 } } },
+  { offer = { new_work = "Offered", room_advance = "Offered", publication = "Withheld" }, expect = { draw = 1, turn = 1, publish = 0, pending = "picture", sounds = ["encounter"], shown = { colour = 17, sprite = 4 } } },
+  { offer = { new_work = "Withheld", room_advance = "Offered", publication = "Offered" }, restore = "Restore", next_picture = { colour = 135, sprite = 12 }, expect = { draw = 0, turn = 0, publish = 1, pending = "", sounds = [], shown = { colour = 83, sprite = 8 } } },
+  { offer = { new_work = "Withheld", room_advance = "Withheld", publication = "Offered" }, expect = { publish = 0, shown = { colour = 83, sprite = 8 } } },
 ]
 
 [[timing_vector]]
@@ -1224,48 +1226,48 @@ source = "constructed"
 entries = ["IntroEnds", "IntroPicturePublishes"]
 initial = { next = "text", stage = "FadingOut", level = 1, fade = 0, prior_picture = { stage = "FadingOut" } }
 cuts = [
-  { offer = [true, false, false], scene_work_end = true, expect = { draw = 1, work_completed = true, publication = "Pending", music = [], publish = 0, shown = { stage = "FadingOut" } } },
-  { offer = [false, false, true], restore = true, expect = { draw = 0, work_completed = false, publication = "Published", music = [], publish = 1, shown = { stage = "Done" } } },
-  { offer = [false, false, true], expect = { draw = 0, work_completed = false, publication = "None", music = [], publish = 0, shown = { stage = "Done" } } },
+  { offer = { new_work = "Offered", room_advance = "Withheld", publication = "Withheld" }, scene_work_end = "Offered", expect = { draw = 1, work_completed = "Completed", publication = "Pending", music = [], publish = 0, shown = { stage = "FadingOut" } } },
+  { offer = { new_work = "Withheld", room_advance = "Withheld", publication = "Offered" }, restore = "Restore", expect = { draw = 0, work_completed = "Pending", publication = "Published", music = [], publish = 1, shown = { stage = "Done" } } },
+  { offer = { new_work = "Withheld", room_advance = "Withheld", publication = "Offered" }, expect = { draw = 0, work_completed = "Pending", publication = "None", music = [], publish = 0, shown = { stage = "Done" } } },
 ]
 
 [[timing_vector]]
 id = "C-held-press-clears-text"
 source = "constructed"
 entries = ["IntroWorkBegins", "IntroPicturePublishes"]
-initial = { next = "text", stage = "WaitingForPress", pad = "Press", prior_picture = { page = 5 } }
+initial = { next = "text", stage = "WaitingForPress", pad = "Any", prior_picture = { page = 5 } }
 cuts = [
-  { offer = [true, false, false], expect = { draw = 1, work_completed = false, publish = 0, shown = { page = 5 } } },
-  { offer = [false, false, true], scene_work_end = true, restore = true, pad = "Release", expect = { draw = 0, work_completed = true, publish = 1, shown = { page = 6, text_cleared = true, stage = "Text" } } },
+  { offer = { new_work = "Offered", room_advance = "Withheld", publication = "Withheld" }, expect = { draw = 1, work_completed = "Pending", publish = 0, shown = { page = 5 } } },
+  { offer = { new_work = "Withheld", room_advance = "Withheld", publication = "Offered" }, scene_work_end = "Offered", restore = "Restore", pad = "None", expect = { draw = 0, work_completed = "Completed", publish = 1, shown = { page = 6, text_cleared = "Cleared", stage = "Text" } } },
 ]
 
 [[timing_vector]]
 id = "C-held-music-delays-brightening"
 source = "constructed"
 entries = ["IntroWorkBegins", "IntroPicturePublishes"]
-initial = { next = "text", stage = "OpeningLoads", track_waits = true, prior_picture = { stage = "OpeningLoads" } }
+initial = { next = "text", stage = "OpeningLoads", track_waits = "Pending", prior_picture = { stage = "OpeningLoads" } }
 cuts = [
-  { offer = [true, false, false], expect = { draw = 1, publish = 0 } },
-  { offer = [false, false, true], scene_work_end = true, restore = true, track_waits = false, expect = { draw = 0, publish = 1, shown = { stage = "OpeningLoads" } } },
-  { offer = [true, false, true], scene_work_end = true, track_waits = false, expect = { draw = 1, publish = 1, shown = { stage = "OpeningBrightens", fade = 2 } } },
+  { offer = { new_work = "Offered", room_advance = "Withheld", publication = "Withheld" }, expect = { draw = 1, publish = 0 } },
+  { offer = { new_work = "Withheld", room_advance = "Withheld", publication = "Offered" }, scene_work_end = "Offered", restore = "Restore", track_waits = "Ready", expect = { draw = 0, publish = 1, shown = { stage = "OpeningLoads" } } },
+  { offer = { new_work = "Offered", room_advance = "Withheld", publication = "Offered" }, scene_work_end = "Offered", track_waits = "Ready", expect = { draw = 1, publish = 1, shown = { stage = "OpeningBrightens", fade = 2 } } },
 ]
 
 [[timing_vector]]
 id = "C-hide"
 source = "constructed"
 entries = ["VisibleFightTurn"]
-initial = { next = "fight-hide", installed = "fight", fight_visible = true, prior_parity = 0 }
+initial = { next = "fight-hide", installed = "fight", fight = "InFront", prior_parity = "Even" }
 cuts = [
-  { offer = [true, true, true], expect = { actor = 1, weapons = 1, health = 1, actor_picture = false, parity = 1 } },
+  { offer = { new_work = "Offered", room_advance = "Offered", publication = "Offered" }, expect = { actor = 1, weapons = 1, health = 1, actor_picture = "Suppressed", parity = "Odd" } },
 ]
 
 [[timing_vector]]
 id = "C-already-hidden"
 source = "constructed"
 entries = ["VisibleFightTurn"]
-initial = { next = "fight", installed = "fight", fight_visible = false, prior_parity = 1 }
+initial = { next = "fight", installed = "fight", fight = "Hidden", prior_parity = "Odd" }
 cuts = [
-  { offer = [true, true, true], expect = { actor = 0, weapons = 0, health = 0, actor_picture = false, parity = 0, turn = 1 } },
+  { offer = { new_work = "Offered", room_advance = "Offered", publication = "Offered" }, expect = { actor = 0, weapons = 0, health = 0, actor_picture = "Suppressed", parity = "Even", turn = 1 } },
 ]
 
 [[timing_vector]]
@@ -1273,7 +1275,7 @@ id = "R-opening-loan"
 source = "recorded"
 entries = ["IntroWorkBegins", "IntroOpeningSetupCompletes"]
 initial = { next = "opening" }
-cuts = [{ offer = [true, false, false], expect = { loan = true, draw = 1, publish = 0, work_completed = false, music = [] } }]
+cuts = [{ offer = { new_work = "Offered", room_advance = "Withheld", publication = "Withheld" }, expect = { loan = "Lent", draw = 1, publish = 0, work_completed = "Pending", music = [] } }]
 
 [[timing_vector]]
 id = "R-opening-publishes"
@@ -1281,7 +1283,7 @@ source = "recorded"
 entries = ["IntroOpeningSetupCompletes", "IntroPicturePublishes"]
 initial = { pending = "opening_setup", next = "opening" }
 cuts = [
-  { offer = [false, false, true], scene_work_end = true, expect = { draw = 0, loan = false, publish = 1, work_completed = true, music = [
+  { offer = { new_work = "Withheld", room_advance = "Withheld", publication = "Offered" }, scene_work_end = "Offered", expect = { draw = 0, loan = "Unchanged", publish = 1, work_completed = "Completed", music = [
     { change = "Silence", delay = 8, admission = "DropAtSeven" },
     { change = { Set = "opening_first" }, delay = 8, admission = "DropAtSeven" },
   ] } },
@@ -1293,13 +1295,13 @@ source = "constructed"
 entries = ["IntroWorkBegins", "IntroOpeningSetupCompletes", "IntroPicturePublishes"]
 initial = { next = "opening", prior_picture = { colour = 21 }, next_picture = { colour = 42 } }
 cuts = [
-  { offer = [true, false, false], expect = { loan = true, draw = 1, publish = 0, work_completed = false, music = [], pending = "opening_setup", shown = { colour = 21 } } },
-  { offer = [false, false, true], expect = { loan = false, draw = 0, publish = 0, work_completed = false, music = [], pending = "opening_setup", shown = { colour = 21 } } },
-  { offer = [false, false, false], scene_work_end = true, restore = true, expect = { loan = false, draw = 0, publish = 0, work_completed = true, pending = "picture", shown = { colour = 21 }, music = [
+  { offer = { new_work = "Offered", room_advance = "Withheld", publication = "Withheld" }, expect = { loan = "Lent", draw = 1, publish = 0, work_completed = "Pending", music = [], pending = "opening_setup", shown = { colour = 21 } } },
+  { offer = { new_work = "Withheld", room_advance = "Withheld", publication = "Offered" }, expect = { loan = "Unchanged", draw = 0, publish = 0, work_completed = "Pending", music = [], pending = "opening_setup", shown = { colour = 21 } } },
+  { offer = { new_work = "Withheld", room_advance = "Withheld", publication = "Withheld" }, scene_work_end = "Offered", restore = "Restore", expect = { loan = "Unchanged", draw = 0, publish = 0, work_completed = "Completed", pending = "picture", shown = { colour = 21 }, music = [
     { change = "Silence", delay = 8, admission = "DropAtSeven" },
     { change = { Set = "opening_first" }, delay = 8, admission = "DropAtSeven" },
   ] } },
-  { offer = [false, false, true], scene_work_end = true, restore = true, expect = { loan = false, draw = 0, publish = 1, work_completed = false, music = [], pending = "", shown = { colour = 42 } } },
+  { offer = { new_work = "Withheld", room_advance = "Withheld", publication = "Offered" }, scene_work_end = "Offered", restore = "Restore", expect = { loan = "Unchanged", draw = 0, publish = 1, work_completed = "Pending", music = [], pending = "", shown = { colour = 42 } } },
 ]
 
 [[timing_vector]]
@@ -1308,7 +1310,7 @@ source = "constructed"
 entries = ["IntroBegins", "IntroOpeningSetupCompletes", "IntroPicturePublishes"]
 initial = { next = "opening" }
 cuts = [
-  { offer = [true, true, true], scene_work_end = true, expect = { loan = true, draw = 1, publish = 1, work_completed = true, pending = "", music = [
+  { offer = { new_work = "Offered", room_advance = "Offered", publication = "Offered" }, scene_work_end = "Offered", expect = { loan = "Lent", draw = 1, publish = 1, work_completed = "Completed", pending = "", music = [
     { change = "Silence", delay = 8, admission = "DropAtSeven" },
     { change = { Set = "opening_first" }, delay = 8, admission = "DropAtSeven" },
   ] } },
@@ -1319,74 +1321,74 @@ id = "R-fight-install"
 source = "recorded"
 entries = ["IntroWorkBegins"]
 initial = { next = "fight-start" }
-cuts = [{ offer = [true, false, false], expect = { install = "fight", draw = 1, turn = 0, publish = 0 } }]
+cuts = [{ offer = { new_work = "Offered", room_advance = "Withheld", publication = "Withheld" }, expect = { install = "fight", draw = 1, turn = 0, publish = 0 } }]
 
 [[timing_vector]]
 id = "R-fight-first-turn"
 source = "recorded"
 entries = ["IntroRoomAdvances"]
-initial = { next = "fight", installed = "fight", pending = "room", prior_parity = 0, fight_visible = true }
-cuts = [{ offer = [false, true, true], expect = { draw = 0, turn = 1, work_completed = true, publish = 1, parity = 1 } }]
+initial = { next = "fight", installed = "fight", pending = "room", prior_parity = "Even", fight = "InFront" }
+cuts = [{ offer = { new_work = "Withheld", room_advance = "Offered", publication = "Offered" }, expect = { draw = 0, turn = 1, work_completed = "Completed", publish = 1, parity = "Odd" } }]
 
 [[timing_vector]]
 id = "R-advanced-held"
 source = "recorded"
 entries = ["IntroRoomAdvances", "IntroPicturePublishes"]
-initial = { next = "fight", installed = "fight", prior_parity = 0, fight_visible = true }
-cuts = [{ offer = [true, true, false], expect = { draw = 1, turn = 1, work_completed = true, publish = 0, parity = 1 } }]
+initial = { next = "fight", installed = "fight", prior_parity = "Even", fight = "InFront" }
+cuts = [{ offer = { new_work = "Offered", room_advance = "Offered", publication = "Withheld" }, expect = { draw = 1, turn = 1, work_completed = "Completed", publish = 0, parity = "Odd" } }]
 
 [[timing_vector]]
 id = "R-display-resumes"
 source = "recorded"
 entries = ["IntroPicturePublishes"]
 initial = { next = "fight", installed = "fight", pending = "picture" }
-cuts = [{ offer = [false, false, true], expect = { draw = 0, turn = 0, work_completed = false, publish = 1 } }]
+cuts = [{ offer = { new_work = "Withheld", room_advance = "Withheld", publication = "Offered" }, expect = { draw = 0, turn = 0, work_completed = "Pending", publish = 1 } }]
 
 [[timing_vector]]
 id = "R-text-held"
 source = "recorded"
 entries = ["IntroRoomAdvances"]
 initial = { next = "fight", installed = "fight" }
-cuts = [{ offer = [true, false, false], expect = { draw = 1, turn = 0, publish = 0, pending = "room" } }]
+cuts = [{ offer = { new_work = "Offered", room_advance = "Withheld", publication = "Withheld" }, expect = { draw = 1, turn = 0, publish = 0, pending = "room" } }]
 
 [[timing_vector]]
 id = "R-text-resume"
 source = "recorded"
 entries = ["IntroRoomAdvances"]
-initial = { next = "fight", installed = "fight", pending = "room", prior_parity = 0, fight_visible = true }
-cuts = [{ offer = [false, true, true], expect = { draw = 0, turn = 1, publish = 1, parity = 1 } }]
+initial = { next = "fight", installed = "fight", pending = "room", prior_parity = "Even", fight = "InFront" }
+cuts = [{ offer = { new_work = "Withheld", room_advance = "Offered", publication = "Offered" }, expect = { draw = 0, turn = 1, publish = 1, parity = "Odd" } }]
 
 [[timing_vector]]
 id = "R-return-held"
 source = "recorded"
 entries = ["IntroRoomAdvances"]
 initial = { next = "fight", installed = "fight" }
-cuts = [{ offer = [true, false, false], expect = { draw = 1, turn = 0, publish = 0, pending = "room" } }]
+cuts = [{ offer = { new_work = "Offered", room_advance = "Withheld", publication = "Withheld" }, expect = { draw = 1, turn = 0, publish = 0, pending = "room" } }]
 
 [[timing_vector]]
 id = "R-return-resume"
 source = "recorded"
 entries = ["IntroRoomAdvances"]
-initial = { next = "fight", installed = "fight", pending = "room", prior_parity = 0, fight_visible = true }
-cuts = [{ offer = [false, true, true], expect = { draw = 0, turn = 1, publish = 1, parity = 1 } }]
+initial = { next = "fight", installed = "fight", pending = "room", prior_parity = "Even", fight = "InFront" }
+cuts = [{ offer = { new_work = "Withheld", room_advance = "Offered", publication = "Offered" }, expect = { draw = 0, turn = 1, publish = 1, parity = "Odd" } }]
 
 [[timing_vector]]
 id = "R-last-visible-turn"
 source = "recorded"
 entries = ["VisibleFightTurn"]
-initial = { next = "fight-hide", installed = "fight", prior_parity = 1, fight_visible = true }
-cuts = [{ offer = [true, true, true], expect = { turn = 1, actor_picture = false, parity = 0 } }]
+initial = { next = "fight-hide", installed = "fight", prior_parity = "Odd", fight = "InFront" }
+cuts = [{ offer = { new_work = "Offered", room_advance = "Offered", publication = "Offered" }, expect = { turn = 1, actor_picture = "Suppressed", parity = "Even" } }]
 
 [[timing_vector]]
 id = "R-discovery-install"
 source = "recorded"
 entries = ["IntroWorkBegins"]
 initial = { next = "discovery-start" }
-cuts = [{ offer = [true, false, false], expect = { install = "discovery", turn = 0, draw = 1, publish = 0 } }]
+cuts = [{ offer = { new_work = "Offered", room_advance = "Withheld", publication = "Withheld" }, expect = { install = "discovery", turn = 0, draw = 1, publish = 0 } }]
 
 [[timing_vector]]
 id = "R-discovery-first-turn"
 source = "recorded"
 entries = ["IntroRoomAdvances"]
 initial = { next = "discovery", installed = "discovery", pending = "room" }
-cuts = [{ offer = [false, true, true], expect = { draw = 0, turn = 1, publish = 1 } }]
+cuts = [{ offer = { new_work = "Withheld", room_advance = "Offered", publication = "Offered" }, expect = { draw = 0, turn = 1, publish = 1 } }]

@@ -1,3 +1,4 @@
+use super::super::station::ObservedStage;
 use crate::replay::compare::Observation;
 use crate::replay::result::Outcome;
 use crate::replay::{ceres, data_failure};
@@ -5,23 +6,14 @@ use actors::bosses::ridley::RidleyRun;
 use actors::bosses::ridley::flight::Bound;
 use actors::bosses::ridley::phase::RidleyPhase;
 use actors::door::DoorKind;
-use actors::population::stage::Stage;
 use game::production::played;
+use game::state::video::Video;
 use oracle_record::FrameRecord;
 use types::program::At;
 
-const PALETTES: [(&str, &str, std::ops::Range<usize>); 3] = [
-    ("ridley.backdrop.body", "ridley.backdrop.cgram.body", 81..96),
-    (
-        "ridley.backdrop.bg-walls",
-        "ridley.backdrop.cgram.bg-walls",
-        33..41,
-    ),
-    (
-        "ridley.backdrop.sprite-walls",
-        "ridley.backdrop.cgram.sprite-walls",
-        241..249,
-    ),
+const WALL_COLOURS: [(&str, std::ops::Range<usize>); 2] = [
+    ("ridley.backdrop.bg-walls", 33..41),
+    ("ridley.backdrop.sprite-walls", 241..249),
 ];
 
 fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
@@ -54,41 +46,35 @@ pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome
         .into_iter()
         .map(|slot| ceres::placed_wall(wram, slot))
         .collect::<Result<Vec<_>, _>>()?;
-    let mut fields = state(word(wram, 0x093f)?, word(wram, 0x2000)?);
-    fields.extend(wall_fields(walls.into_iter().flatten()));
-    fields.push(Observation::quantity(
+    let tail = match word(wram, 0x2000)? {
+        0 => RetreatTail::Resting,
+        1 => RetreatTail::Swinging,
+        other => RetreatTail::Unrecognized(other),
+    };
+    let stage = ObservedStage::read(word(wram, 0x093f)?);
+    let mut fields = state(&stage, &tail)?;
+    fields.extend(wall_fields(walls.into_iter().flatten())?);
+    fields.push(Observation::encoded(
         "ridley.retreat.bound",
-        i64::from(word(wram, 0x783e)?),
-    ));
-    for (current, physical, range) in PALETTES {
-        let (colours, cgram) = if phase == 0xaa11 {
-            native_palette(record, range)?
-        } else {
-            (Vec::new(), Vec::new())
-        };
-        fields.push(Observation {
-            field: current.into(),
-            bytes: colours,
-        });
-        fields.push(Observation {
-            field: physical.into(),
-            bytes: cgram,
-        });
-    }
+        &RetreatBound::read(word(wram, 0x783e)?),
+    )?);
     Ok(fields)
 }
 
-pub(crate) fn actual(own: &played::State, run: Option<&RidleyRun>) -> Vec<Observation> {
+pub(crate) fn actual(
+    own: &played::State,
+    run: Option<&RidleyRun>,
+) -> Result<Vec<Observation>, Outcome> {
     if matches!(run, Some(run) if !retreat_phase(run.ridley.phase)) {
-        return Vec::new();
+        return Ok(Vec::new());
     }
-    let stage = match own.station.stage {
-        Stage::Calm => 0,
-        Stage::Getaway => 1,
-        Stage::Escape => 2,
-    };
     let backdrop = backdrop(own, run);
-    let mut fields = state(stage, u16::from(!backdrop));
+    let tail = if backdrop {
+        RetreatTail::Resting
+    } else {
+        RetreatTail::Swinging
+    };
+    let mut fields = state(&ObservedStage::Known(own.station.stage), &tail)?;
     fields.extend(wall_fields(
         own.station
             .doors()
@@ -96,40 +82,16 @@ pub(crate) fn actual(own: &played::State, run: Option<&RidleyRun>) -> Vec<Observ
                 door.kind() == DoorKind::GetawayWall && matches!(door.cursor.at, At::Before(_))
             })
             .map(|door| (door.facing(), door.position)),
-    ));
-    fields.push(Observation::quantity(
-        "ridley.retreat.bound",
-        match run.and_then(|run| run.bound) {
-            None => 0,
-            Some(Bound::Left) => 1,
-            Some(Bound::Right) => 2,
-            Some(Bound::Top) => 4,
-            Some(Bound::Bottom) => 8,
-        },
-    ));
-    for (current, physical, range) in PALETTES {
-        let colours = if backdrop {
-            match own.palette.current.0.get(range) {
-                Some(colours) => colours,
-                None => &[],
-            }
-        } else {
-            &[]
-        };
-        let bytes: Vec<_> = colours
-            .iter()
-            .flat_map(|colour| colour.bits().to_le_bytes())
-            .collect();
-        fields.push(Observation {
-            field: physical.into(),
-            bytes: bytes.clone(),
-        });
-        fields.push(Observation {
-            field: current.into(),
-            bytes,
-        });
-    }
-    fields
+    )?);
+    let bound = match run.and_then(|run| run.bound) {
+        None => RetreatBound::Unreached,
+        Some(Bound::Left) => RetreatBound::Left,
+        Some(Bound::Right) => RetreatBound::Right,
+        Some(Bound::Top) => RetreatBound::Top,
+        Some(Bound::Bottom) => RetreatBound::Bottom,
+    };
+    fields.push(Observation::encoded("ridley.retreat.bound", &bound)?);
+    Ok(fields)
 }
 
 fn backdrop(own: &played::State, run: Option<&RidleyRun>) -> bool {
@@ -139,48 +101,108 @@ fn backdrop(own: &played::State, run: Option<&RidleyRun>) -> bool {
     run.backdrop.is_some()
 }
 
-fn native_palette(
+pub(crate) fn colours(
     record: &FrameRecord,
-    range: core::ops::Range<usize>,
-) -> Result<(Vec<u8>, Vec<u8>), Outcome> {
-    let (mut colours, mut cgram) = (Vec::new(), Vec::new());
-    for index in range {
-        let colour = word(
-            &record.wram,
-            0xc000_usize.saturating_add(index.saturating_mul(2)),
-        )?;
-        colours.extend(colour.to_le_bytes());
-        cgram.extend(
-            record
-                .cgram
-                .get(index)
-                .ok_or_else(|| data_failure(None, "Ridley backdrop CGRAM"))?
-                .to_le_bytes(),
-        );
+    video: &Video,
+    (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
+) -> Result<(), Outcome> {
+    if word(&record.wram, 0x0fa8)? != 0xaa11 || word(&record.wram, 0x0f78)? != 0xe13f {
+        return Ok(());
     }
-    Ok((colours, cgram))
+    let room = |mode: game::state::video::BgMode| {
+        let view = if mode.is_mode7() {
+            BackdropView::Flyby
+        } else {
+            BackdropView::Room
+        };
+        Observation::encoded("ridley.backdrop.room-view", &view)
+    };
+    let [mode, _] = word(&record.wram, 0x07ec)?.to_le_bytes();
+    expected.push(room(game::state::video::BgMode(mode))?);
+    actual.push(room(video.committed.mode)?);
+
+    let shown = crate::replay::played::colours::visible::shown(record)?;
+    for (name, row) in WALL_COLOURS {
+        let bad = || data_failure(Some(record.index), name);
+        let slots = shown.get(row.clone()).ok_or_else(bad)?;
+        let native = record.cgram.get(row.clone()).ok_or_else(bad)?;
+        let played = video.memory.cgram.get(row).ok_or_else(bad)?;
+        let field = |bytes: Vec<u8>| Observation {
+            field: name.into(),
+            bytes,
+        };
+        expected.push(field(
+            crate::replay::played::colours::visible::rgb(slots, native.iter().copied())
+                .flat_map(u16::to_le_bytes)
+                .collect(),
+        ));
+        actual.push(field(
+            crate::replay::played::colours::visible::rgb(slots, played.iter().map(|word| word.0))
+                .flat_map(u16::to_le_bytes)
+                .collect(),
+        ));
+    }
+    Ok(())
 }
 
-fn state(stage: u16, swings: u16) -> Vec<Observation> {
-    Vec::from([
-        Observation::quantity("ridley.retreat.station-stage", i64::from(stage)),
-        Observation::quantity("ridley.retreat.tail-active", i64::from(swings)),
-    ])
+#[derive(serde::Serialize)]
+enum BackdropView {
+    Room,
+    Flyby,
+}
+
+#[derive(serde::Serialize)]
+enum RetreatTail {
+    Resting,
+    Swinging,
+    Unrecognized(u16),
+}
+
+#[derive(serde::Serialize)]
+enum RetreatBound {
+    Unreached,
+    Left,
+    Right,
+    Top,
+    Bottom,
+    Unrecognized(u16),
+}
+
+impl RetreatBound {
+    const fn read(word: u16) -> Self {
+        match word {
+            0 => Self::Unreached,
+            1 => Self::Left,
+            2 => Self::Right,
+            4 => Self::Top,
+            8 => Self::Bottom,
+            other => Self::Unrecognized(other),
+        }
+    }
+}
+
+fn state(stage: &ObservedStage, tail: &RetreatTail) -> Result<Vec<Observation>, Outcome> {
+    Ok(Vec::from([
+        Observation::encoded("ridley.retreat.station-stage", stage)?,
+        Observation::encoded("ridley.retreat.tail-active", tail)?,
+    ]))
 }
 
 fn wall_fields(
     walls: impl Iterator<Item = (types::Side, types::Pair<types::Px>)>,
-) -> [Observation; 2] {
-    let [mut left, mut right] = [-1, -1];
+) -> Result<[Observation; 2], Outcome> {
+    let [mut left, mut right] = [None, None];
     for (side, position) in walls {
         let entry = match side {
             types::Side::Left => &mut left,
             types::Side::Right => &mut right,
         };
-        *entry = (i64::from(position.x.0) << 16) | i64::from(position.y.0);
+        *entry = Some(position);
     }
-    [
-        Observation::quantity("ridley.backdrop.left-wall", left),
-        Observation::quantity("ridley.backdrop.right-wall", right),
-    ]
+    Ok([
+        Observation::encoded("ridley.backdrop.left-wall", &left)?,
+        Observation::encoded("ridley.backdrop.right-wall", &right)?,
+    ])
 }
+#[cfg(test)]
+mod tests;

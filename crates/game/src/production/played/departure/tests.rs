@@ -152,19 +152,19 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
     let content = zebes::tests::bare_content();
     for (_, mut flying) in flights {
         let mut clock = crate::production::played::tests::clock();
-        let out = Carry::flight_cut(
-            (&mut video, &content),
-            progress.inventory.supplies.energy_capacity,
-            &mut flying,
-            (
-                zebes::Frame {
-                    rules: Rules::REFERENCE.flight,
-                    cut: zebes::Cut::Finished,
-                },
-                &mut clock,
-            ),
-        )
-        .unwrap();
+        let out = flying
+            .advance(
+                (&mut video, &content),
+                (
+                    zebes::Frame {
+                        rules: Rules::REFERENCE.flight,
+                        cut: zebes::Cut::Finished,
+                    },
+                    &mut clock,
+                ),
+                progress.inventory.supplies.energy_capacity,
+            )
+            .unwrap();
         assert!(out.scene.requests.handoff.is_some());
         assert_eq!(
             flying.flow,

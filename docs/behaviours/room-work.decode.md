@@ -17,8 +17,19 @@ of `chain-any-0011-DF45`. Compare the count at $05B6, HUD count at $05B5, and sh
 random at $05E5. The native return-fade witness covers 24 cuts, eight completed,
 and five prepared-but-unpublished colors. $82:894F enters the shared draw before
 room dispatch. The same opening route is shared by production room play and passage.
-Keep the admitted passage sequence when the passage supplies one. The scheduling
+The clock still accepts an explicitly supplied starting sequence for authored
+inputs. Played Ceres passages carry the sequence from their seed. The scheduling
 rule leaves preparation's first draw and other scene clocks to their owners.
+
+For the Ceres passage clock, Requested cuts at `$80:8343..8346` can return to the
+main wait's caller at `$82:897D` or the contents' internal wait at `$82:E543`.
+Read the active long return on the stack. The internal wait publishes but
+starts no room work. A new turn may be held in music service before its draw:
+the upload is at `$80:8024..810F` with the common prefix's return `$82:894E`
+on the live stack. It holds the draw until it leaves the service.
+The independent draw watch at `$80:8145` confirms every timing observation.
+The timing adapter admits `session::modes::WorkStart`; Play uses that permission
+and Rooms' finishing report. Full timing remains #1049.
 The three hall bursts and all seven shaft bursts match two draws
 on their own cuts. The actor's contribution is already owned by its actor turn.
 The suspended picture on shaft cuts 239 through 241 holds both counts at 240.

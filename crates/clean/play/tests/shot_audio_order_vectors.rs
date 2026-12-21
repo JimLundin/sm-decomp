@@ -71,12 +71,12 @@ struct ShotVector {
     #[serde(rename = "cuts")]
     _cuts: Option<Vec<u32>>,
     #[serde(rename = "actor_consumed_shot")]
-    _actor_consumed_shot: Option<bool>,
+    _actor_consumed_shot: Option<ActorShot>,
     #[serde(rename = "flying_picture")]
-    _flying_picture: Option<bool>,
+    _flying_picture: Option<FlyingPicture>,
     #[serde(default)]
     contacts: Vec<u8>,
-    draw: Option<bool>,
+    draw: Option<ShotDraw>,
     refusal: Option<Refused>,
     #[serde(default)]
     visits: Vec<String>,
@@ -97,14 +97,64 @@ struct RoomSoundVector {
     _permission_restored: Option<u32>,
     #[serde(rename = "first_presentation")]
     _first_presentation: Option<u32>,
-    permission_before: Option<bool>,
-    cue: Option<bool>,
-    release: Option<bool>,
-    service: Option<bool>,
-    offer_admitted: Option<bool>,
-    permission_after: Option<bool>,
+    permission_before: Option<Sounds>,
+    cue: Option<RoomCue>,
+    release: Option<SoundRelease>,
+    service: Option<SoundService>,
+    offer_admitted: Option<OfferAdmission>,
+    permission_after: Option<Sounds>,
     #[serde(rename = "visits")]
     _visits: Option<Vec<String>>,
+}
+
+#[derive(Deserialize)]
+enum ActorShot {
+    Consumed,
+}
+
+#[derive(Deserialize)]
+enum FlyingPicture {
+    Visible,
+    Absent,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+enum ShotDraw {
+    Requested,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+enum RoomCue {
+    Quiet,
+    Burst,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+enum SoundRelease {
+    LetThrough,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+enum SoundService {
+    Service,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum OfferAdmission {
+    Admitted,
+    Refused,
+}
+
+impl OfferAdmission {
+    const fn of(result: EffectDisposition) -> Self {
+        match result {
+            EffectDisposition::Joined => Self::Admitted,
+            EffectDisposition::AtLimit
+            | EffectDisposition::Disabled
+            | EffectDisposition::Demo
+            | EffectDisposition::Explosion => Self::Refused,
+        }
+    }
 }
 
 type OfferRow = (CueId, EffectOccasion);
@@ -148,26 +198,59 @@ enum Progress {
     AwaitInterruptedClear,
 }
 
-#[derive(Clone, Copy, Debug, Default, Deserialize)]
-#[serde(from = "bool")]
-enum CaseFlag {
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+enum StrideMark {
     #[default]
-    Off,
-    On,
+    Unmarked,
+    Marked,
 }
 
-types::stored_choice!(CaseFlag, false => Off, true => On);
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+enum ActorPicture {
+    #[default]
+    Kept,
+    Discarded,
+}
 
-impl CaseFlag {
-    const fn is_set(self) -> bool {
-        matches!(self, Self::On)
-    }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+enum RoomEnergy {
+    #[default]
+    Usual,
+    Low,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+enum PlayerPicture {
+    #[default]
+    Other,
+    EndOfSpin,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+enum ItemChange {
+    #[default]
+    Unchanged,
+    Changed,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+enum PlayerWork {
+    #[default]
+    Running,
+    Held,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+enum HurtPalette {
+    #[default]
+    Inactive,
+    Active,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Boost {
-    marked_stride: CaseFlag,
+    marked_stride: StrideMark,
     first_holds: [u8; 5],
     laps: [u8; 5],
 }
@@ -202,7 +285,7 @@ struct RoomOrderVector {
     late_room: Vec<OfferRow>,
     cry_at_picture: Option<ActorMoment>,
     #[serde(default)]
-    discard_picture: CaseFlag,
+    discard_picture: ActorPicture,
     touchdown: Option<CueId>,
     doorway_sound: Option<CueId>,
     held_spin: Option<CueId>,
@@ -210,15 +293,15 @@ struct RoomOrderVector {
     first_hold: Option<u8>,
     laps_left: Option<u8>,
     #[serde(default)]
-    low_energy: CaseFlag,
+    low_energy: RoomEnergy,
     #[serde(default)]
-    drew_end_of_spin: CaseFlag,
+    drew_end_of_spin: PlayerPicture,
     #[serde(default)]
-    changed_item: CaseFlag,
+    changed_item: ItemChange,
     #[serde(default)]
-    player_held: CaseFlag,
+    player_held: PlayerWork,
     #[serde(default)]
-    hurt_palette: CaseFlag,
+    hurt_palette: HurtPalette,
     #[serde(default)]
     replies: std::collections::BTreeMap<SoundGroup, String>,
     #[serde(default)]
@@ -347,7 +430,7 @@ fn each_constructed_shot_visits_update_contacts_in_order_then_draw() {
         .filter(|row| row.source == Source::Constructed)
     {
         let id = &row.id;
-        let draw = if row.draw == Some(true) {
+        let draw = if row.draw == Some(ShotDraw::Requested) {
             Some(())
         } else {
             None
@@ -366,7 +449,7 @@ fn each_constructed_shot_visits_update_contacts_in_order_then_draw() {
             })
             .collect();
         assert_eq!(report.contacts, receipts, "{id}: contact receipts in order");
-        let drawing = if row.draw == Some(true) {
+        let drawing = if row.draw == Some(ShotDraw::Requested) {
             Some(Drawing {
                 after: owner.consumed.clone(),
             })
@@ -438,11 +521,11 @@ fn sender_before(bank: &EffectBank, row: &RoomSoundVector) -> EffectSender {
     let mut sender = EffectSender::new(
         bank,
         OfferCurrent {
-            sounds: Sounds::from(row.permission_before.unwrap_or(true)),
+            sounds: row.permission_before.unwrap_or(Sounds::Enabled),
             ..OfferCurrent::ENABLED
         },
     );
-    if row.service == Some(true) {
+    if row.service == Some(SoundService::Service) {
         sender.offer(SHAFT).unwrap();
     }
     sender
@@ -450,7 +533,7 @@ fn sender_before(bank: &EffectBank, row: &RoomSoundVector) -> EffectSender {
 
 fn rooms_report(row: &RoomSoundVector) -> Report {
     let mut report = Report::play();
-    if row.release == Some(true) {
+    if row.release == Some(SoundRelease::LetThrough) {
         report.sound_permission = Some(PassageSoundPermission::Release);
     }
     report
@@ -488,9 +571,13 @@ fn each_constructed_room_sound_turn_goes_to_the_carried_sender() {
         let id = &row.id;
         let sender = sender_before(&bank, row);
         let queued_before = sender.waiting(CueId::ShaftExplosion).unwrap().get();
-        let offers: &[_] = if row.cue == Some(true) { &[SHAFT] } else { &[] };
+        let offers: &[_] = if row.cue == Some(RoomCue::Burst) {
+            &[SHAFT]
+        } else {
+            &[]
+        };
         let room = rooms_report(row);
-        let service = if row.service == Some(true) {
+        let service = if row.service == Some(SoundService::Service) {
             AMBIENT_SERVICE
         } else {
             NO_SERVICE
@@ -503,19 +590,15 @@ fn each_constructed_room_sound_turn_goes_to_the_carried_sender() {
         assert_eq!(reports.len(), offers.len(), "{id}: offers generated");
         if let Some(admitted) = row.offer_admitted {
             assert_eq!(
-                reports.first().unwrap().result == EffectDisposition::Joined,
+                OfferAdmission::of(reports.first().unwrap().result),
                 admitted,
                 "{id}: offer admitted"
             );
         }
         if let Some(after) = row.permission_after {
-            assert_eq!(
-                sender.state().current.sounds,
-                Sounds::from(after),
-                "{id}: permission"
-            );
+            assert_eq!(sender.state().current.sounds, after, "{id}: permission");
         }
-        if row.service == Some(true) {
+        if row.service == Some(SoundService::Service) {
             assert_eq!(
                 sender.state().request_lines[SoundGroup::Ambient],
                 Request::Cue(CueId::ShaftExplosion),
@@ -563,7 +646,7 @@ fn the_recorded_hall_hold_and_shaft_release_reach_the_sender() {
         let shaft = report.offers.last().unwrap();
         assert_eq!(shaft.cue, CueId::ShaftExplosion);
         assert_eq!(
-            shaft.result == EffectDisposition::Joined,
+            OfferAdmission::of(shaft.result),
             row.offer_admitted.unwrap()
         );
     }

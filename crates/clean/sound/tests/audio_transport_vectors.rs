@@ -384,9 +384,9 @@ fn offer_vector(row: &OfferRow) {
     bank_row.allowance = row.allowance;
     let bank = EffectBank::new(rows).unwrap();
     let mut before = SenderCheckpoint::new(OfferCurrent {
-        sounds: row.enabled,
+        sounds: row.sounds,
         demo: row.demo,
-        power_bomb: row.exploding,
+        power_bomb: row.power_bomb,
     });
     before.senders[group].queue = alias_queue(&row.queue);
     let mut sender = EffectSender::restore(&bank, before).unwrap();
@@ -634,11 +634,7 @@ fn check_control(row: &ControlRow, song: &SongState) {
             assert_eq!(song.mix.echo_voices, voices(selected), "{id}");
             assert_eq!(Some(song.mix.echo_left), row.after_left, "{id}");
             assert_eq!(Some(song.mix.echo_right), row.after_right, "{id}");
-            assert_eq!(
-                Some(bool::from(song.mix.echo_enabled)),
-                row.after_enabled,
-                "{id}"
-            );
+            assert_eq!(Some(song.mix.echo_enabled), row.after_enabled, "{id}");
         }
         ControlKind::EchoSpace => {
             assert_eq!(Some(song.mix.echo_delay), row.after_delay, "{id}");
@@ -738,14 +734,19 @@ fn inactive_vector(row: &InactiveRampRow, fixture_mix: &MixFixture) {
     let content = content(BTreeMap::new(), graphs);
     let mut first = fresh_state(song.clone());
     let mut second = fresh_state(song);
-    let mut ramps_seen = false;
-    for _ in 0..row.music_turns {
+    let mut last_ramp_turn = None;
+    for turn in 0..row.music_turns {
         play(&mut first, &content, &[], ONE_MUSIC_TURN);
         play(&mut second, &content, &[], ONE_MUSIC_TURN);
         assert_eq!(first.song, second.song);
-        ramps_seen |= first.song.tracks.iter().any(|t| t.ramp.is_some());
+        if first.song.tracks.iter().any(|track| track.ramp.is_some()) {
+            last_ramp_turn = Some(turn);
+        }
     }
-    assert!(ramps_seen, "the songs start and finish ramps along the way");
+    assert!(
+        last_ramp_turn.is_some(),
+        "the songs start and finish ramps along the way"
+    );
 }
 fn admission_vector(row: &AdmissionRow) {
     let root: Vec<_> = row.root.iter().map(event).collect();
@@ -762,12 +763,12 @@ fn admission_vector(row: &AdmissionRow) {
         first_boundary,
         Some(MusicEvent::Tone(_) | MusicEvent::Sustain)
     );
-    assert_eq!(
-        AdmissionExpected::from(admitted),
-        row.admitted,
-        "{}",
-        row.id
-    );
+    let admission = if admitted {
+        AdmissionExpected::Admitted
+    } else {
+        AdmissionExpected::Refused
+    };
+    assert_eq!(admission, row.admission, "{}", row.id);
 }
 fn each<'a, R>(
     seen: &mut BTreeSet<&'a str>,

@@ -4,7 +4,6 @@ pub(in crate::replay::played) mod paired;
 use super::{overlay_picture, word};
 use crate::replay::played::room_video::{Lane, Picture};
 use crate::replay::{
-    blackout::{observe::oam_bytes, standing::packed_oam},
     compare::Observation,
     data_failure,
     index::{Case, Start},
@@ -12,8 +11,11 @@ use crate::replay::{
     readers::ExpectedCut,
     result::Outcome,
     runner,
+    sprites::{SpritePicture, oam_bytes},
 };
 use game::production::played::{room_video::RoomVideo, station};
+use game::state::video::{OAM_SPRITES, Oam, Registers, Video};
+use oracle_record::FrameRecord;
 
 fn c1_field(field: &Observation) -> bool {
     field.field.starts_with("shaft-effects.slot-")
@@ -37,34 +39,85 @@ macro_rules! held {
     };
 }
 
-fn packed(
-    place: (u64, &str),
-    native: &[u8],
-    oam: OamTransition<'_>,
-    slots: core::ops::Range<usize>,
-) -> Result<(Observation, Observation), Outcome> {
-    let (cut, field) = place;
-    let bad = || data_failure(Some(cut), "shaft picture OAM span");
-    let expected = packed_oam(native, slots.clone()).ok_or_else(bad)?;
-    let actual = packed_oam(&oam_bytes(oam.produced), slots.clone()).ok_or_else(bad)?;
-    let prior = packed_oam(&oam_bytes(oam.previous), slots).ok_or_else(bad)?;
-    held!(cut, field, expected == actual)?;
-    Ok((
-        Observation {
-            field: field.into(),
-            bytes: expected,
-        },
-        Observation {
-            field: field.into(),
-            bytes: prior,
-        },
-    ))
+struct DrawComparison {
+    native: SpritePicture,
+    produced: SpritePicture,
+    held: SpritePicture,
 }
 
-#[derive(Clone, Copy)]
-struct OamTransition<'a> {
-    produced: &'a game::state::video::Oam,
-    previous: &'a game::state::video::Oam,
+impl DrawComparison {
+    fn at(
+        (room, prior): (&RoomVideo, &RoomVideo),
+        turn: &Turn<'_>,
+        lane: Lane,
+    ) -> Result<Self, Outcome> {
+        let record = turn.current;
+        let display = crate::ppu::registers(&record.ppu);
+        Ok(match lane {
+            Lane::Published => Self {
+                native: SpritePicture::published(&record.oam, &display)?,
+                produced: physical_sprites(&room.video, &display)?,
+                held: physical_sprites(&prior.video, &display)?,
+            },
+            Lane::Prepared => Self {
+                native: SpritePicture::prepared(
+                    recorded_shadow(record, turn.cut)?,
+                    usize::from(word(record, 0x0590)?) / 4,
+                    &display,
+                )?,
+                produced: prepared_video(&room.video, &display)?,
+                held: prepared_video(&prior.video, &display)?,
+            },
+        })
+    }
+
+    fn compare(&self, cut: u64, field: &str, slots: Span) -> Result<OamPair, Outcome> {
+        let expected = selected_draws(&self.native, slots.clone())?;
+        let actual = selected_draws(&self.produced, slots.clone())?;
+        held!(cut, field, expected == actual)?;
+        Ok((
+            Observation {
+                field: field.into(),
+                bytes: expected,
+            },
+            Observation {
+                field: field.into(),
+                bytes: selected_draws(&self.held, slots)?,
+            },
+        ))
+    }
+}
+
+fn recorded_shadow(record: &FrameRecord, cut: u64) -> Result<&[u8], Outcome> {
+    record
+        .wram
+        .get(crate::replay::ridley_warning_native::SHADOW_OAM)
+        .ok_or_else(|| data_failure(Some(cut), "shaft prepared sprites"))
+}
+
+fn selected_draws(picture: &SpritePicture, slots: Span) -> Result<Vec<u8>, Outcome> {
+    let placements = picture.placements(slots.clone());
+    let length = u16::try_from(placements.len())
+        .map_err(|_| data_failure(None, "shaft object drawing length"))?;
+    let mut shown = length.to_le_bytes().to_vec();
+    shown.extend(placements);
+    for tile in picture.tiles(slots) {
+        shown.extend(tile.coverage());
+        shown.extend(tile.selection()?);
+    }
+    Ok(shown)
+}
+
+fn prepared_video(video: &Video, display: &Registers) -> Result<SpritePicture, Outcome> {
+    SpritePicture::prepared(
+        &oam_bytes(&video.batch.oam),
+        usize::from(video.batch.sprites.0),
+        display,
+    )
+}
+
+fn physical_sprites(video: &Video, display: &Registers) -> Result<SpritePicture, Outcome> {
+    SpritePicture::published(&oam_bytes(&video.memory.oam), display)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -128,33 +181,11 @@ fn picture(
 ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
     let Turn { current, cut, .. } = *turn;
     let video = &room.video;
-    let shadow = || {
-        current
-            .wram
-            .get(super::super::super::ridley_warning_native::SHADOW_OAM)
-            .ok_or_else(|| data_failure(Some(cut), "shaft shadow OAM"))
-    };
     let pending = |name: &str, slots: Span| {
-        packed(
-            (cut, name),
-            shadow()?,
-            OamTransition {
-                produced: &video.batch.oam,
-                previous: &prior.video.batch.oam,
-            },
-            slots,
-        )
+        DrawComparison::at((room, prior), turn, Lane::Prepared)?.compare(cut, name, slots)
     };
     let published = |name: &str, slots: Span| {
-        packed(
-            (cut, name),
-            &current.oam,
-            OamTransition {
-                produced: &video.memory.oam,
-                previous: &prior.video.memory.oam,
-            },
-            slots,
-        )
+        DrawComparison::at((room, prior), turn, Lane::Published)?.compare(cut, name, slots)
     };
     let prefix = usize::from(selected.prepared_prefix);
     Ok(match selected.writer {
@@ -243,14 +274,14 @@ pub(in crate::replay::played) fn check_vent_offers(
     report: &station::Report,
 ) -> Result<(), Outcome> {
     use crate::source::{ENEMY_DATA, ENEMY_FRAME_COUNTER};
-    use actors::vent::MountedVentParticipation::Ran;
+    use actors::clock::Participation;
 
     let Some(pass) = &report.actor_pass else {
         return Ok(());
     };
     let mut offered = pass.turns.iter().filter_map(|actor| {
         let result = actor.vent?.mounted()?;
-        Some((u16::from(actor.at.ordinal()), matches!(result, Ran { .. })))
+        Some((u16::from(actor.at.ordinal()), result.participation()))
     });
     for slot in super::super::steam::slots(&turn.current.wram)? {
         let count = |record: &oracle_record::FrameRecord| {
@@ -259,11 +290,15 @@ pub(in crate::replay::played) fn check_vent_offers(
                 .and_then(|field| field.read(&record.wram))
                 .map_err(|_| data_failure(Some(turn.cut), "mounted vent clock"))
         };
-        let ran = count(turn.previous)? != count(turn.current)?;
+        let participation = if count(turn.previous)? == count(turn.current)? {
+            Participation::Skipped
+        } else {
+            Participation::Ran
+        };
         held!(
             turn.cut,
             "ceres.station.mounted-vent-offers",
-            offered.next() == Some((slot, ran)),
+            offered.next() == Some((slot, participation)),
         )?;
     }
     held!(
@@ -276,23 +311,38 @@ pub(in crate::replay::played) fn check_vent_offers(
 fn check_hall_publication(
     (before, previous_station): (&RoomVideo, &station::State),
     after: &Run<'_>,
-    cut: u64,
+    (cut, record): (u64, &FrameRecord),
     writer: Option<&Picture>,
 ) -> Result<(), Outcome> {
     let previous = &before.video;
-    let published = &after.view()?.video.video.memory;
+    let room = after.view()?.video;
+    let video = &room.video;
+    let display = crate::ppu::registers(&record.ppu);
     if matches!(writer, Some(Picture::Prepare)) {
+        let prior = live_picture(previous, &previous.memory.oam, &display)?;
+        let shown = live_picture(video, &video.memory.oam, &display)?;
+        held!(cut, "shaft-picture.physical-hold", prior == shown)?;
+        let platform = room
+            .pending_platform()
+            .ok_or_else(|| data_failure(Some(cut), "shaft prepared platform"))?;
         held!(
             cut,
-            "shaft-picture.physical-hold",
-            &previous.memory == published,
+            "shaft-picture.platform-hold",
+            platform_tiles(previous, platform.start)? == platform_tiles(video, platform.start)?,
         )?;
     }
     if matches!(writer, Some(Picture::Publish)) {
+        let Some(platform) = before.pending_platform() else {
+            return Err(Outcome::Difference {
+                cut,
+                field: "shaft-picture.pending-publication".into(),
+            });
+        };
         held!(
             cut,
             "shaft-picture.pending-publication",
-            before.pending_platform().is_some(),
+            room.pending_platform().is_none()
+                && platform_tiles(video, platform.start)? == platform.tiles,
         )?;
         let mut batch = previous.batch.clone();
         batch
@@ -301,7 +351,8 @@ fn check_hall_publication(
         held!(
             cut,
             "shaft-picture.publish-held-batch",
-            batch.oam == published.oam,
+            live_picture(video, &batch.oam, &display)?
+                == live_picture(video, &video.memory.oam, &display)?,
         )?;
         let current_station = &after.view()?.state.station;
         let (Some(prior), Some(continued)) = (
@@ -322,6 +373,32 @@ fn check_hall_publication(
         )?;
     }
     Ok(())
+}
+
+fn platform_tiles(
+    video: &Video,
+    start: game::state::video::VramWord,
+) -> Result<[data::assets::shaft::PlatformTile; 4], Outcome> {
+    let cells = video
+        .memory
+        .vram
+        .get(usize::from(start.0)..)
+        .and_then(<[_]>::first_chunk::<4>)
+        .ok_or_else(|| data_failure(None, "shaft platform cells"))?;
+    Ok(cells.map(|word| data::assets::shaft::PlatformTile(word.to_le_bytes()[0])))
+}
+
+fn live_picture(
+    video: &Video,
+    oam: &Oam,
+    display: &Registers,
+) -> Result<(Vec<u8>, Vec<u8>), Outcome> {
+    let picture = SpritePicture::published(&oam_bytes(oam), display)?;
+    let colours = video.memory.cgram.map(|word| word.0);
+    Ok((
+        picture.drawing(0..OAM_SPRITES, &video.memory.vram)?,
+        picture.colours(0..OAM_SPRITES, &video.memory.vram, &colours)?,
+    ))
 }
 
 pub(crate) fn run(
@@ -355,14 +432,14 @@ pub(crate) fn run(
         check_hall_publication(
             (restored.view()?.video, &restored.view()?.state.station),
             run,
-            cut,
+            (cut, current),
             selected.writer,
         )?;
         if matches!(
             selected.elevator,
             ElevatorCut::Locked | ElevatorCut::LockedAndSuspended
         ) {
-            let art = &run.played.vent_content.figures;
+            let art = &run.played.content().vent_content.figures;
             retained = retained.max(super::super::steam::mounted_picture::live_end(
                 previous, current, art,
             )?);
@@ -370,7 +447,7 @@ pub(crate) fn run(
         let mut frozen = super::actual(restored.view()?.state, None)?;
         frozen.extend(overlay_picture::actual(
             restored.view()?.state.station.actors.overlay(),
-            &restored.played.overlay_program,
+            &restored.played.content().overlay_program,
             None,
         )?);
         let (mut outputs, held_picture) = picture(
@@ -413,3 +490,6 @@ pub(crate) fn run(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod controls;

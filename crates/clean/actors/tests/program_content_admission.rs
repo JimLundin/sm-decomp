@@ -1,0 +1,164 @@
+#![cfg(test)]
+
+mod door_fixture;
+mod pad_fixture;
+mod ridley_fixture;
+mod vent_fixture;
+
+use actors::bosses::ridley::baby::BabyProgram;
+use actors::bosses::ridley::picture_program::{PictureProgramKind, PictureSignal, RidleyPictures};
+use actors::door::DoorProgram;
+use actors::shaft::look::FigureId;
+use actors::shaft::overlay::OverlayProgram;
+use actors::shaft::pad::PadProgram;
+use actors::vent::program::{VentHold, VentProgram};
+use actors::vent::puff::VentFacing;
+use enum_map::EnumMap;
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use types::program::{Frames, Step, StepIndex};
+
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Stored<T> {
+    content: T,
+}
+
+fn round_trip<T: std::fmt::Debug + PartialEq + Serialize + DeserializeOwned>(content: T) {
+    let stored = Stored { content };
+    let saved = toml::to_string(&stored).unwrap();
+    assert_eq!(toml::from_str::<Stored<T>>(&saved).unwrap(), stored);
+}
+
+fn rejected<T: DeserializeOwned>(content: impl Serialize, reason: &str) {
+    let saved = toml::to_string(&Stored { content }).unwrap();
+    let Err(error) = toml::from_str::<Stored<T>>(&saved) else {
+        panic!("admitted {saved}");
+    };
+    assert!(error.message().contains(reason), "{error}");
+}
+
+#[test]
+fn reading_a_baby_program_checks_its_continuations() {
+    round_trip(ridley_fixture::baby_program());
+    let mut rows = ridley_fixture::baby_rows();
+    let choice = rows
+        .0
+        .iter_mut()
+        .find_map(|row| {
+            if let Step::Family(choice) = row {
+                Some(choice)
+            } else {
+                None
+            }
+        })
+        .unwrap();
+    choice.even = choice.odd;
+    rejected::<BabyProgram>(rows, "invalid baby program");
+}
+
+#[test]
+fn reading_ridley_pictures_rebuilds_the_lift_show_and_checks_each_program() {
+    #[derive(Serialize)]
+    struct PictureRows<T> {
+        rows: T,
+    }
+
+    #[derive(Serialize)]
+    struct Pictures<T> {
+        roar_picture: PictureRows<T>,
+        takeoff_picture: PictureRows<T>,
+    }
+
+    round_trip(ridley_fixture::pictures());
+    let roar = || ridley_fixture::rows(PictureProgramKind::Roar);
+    let takeoff = || ridley_fixture::rows(PictureProgramKind::Takeoff);
+    let mut missing_lift = takeoff();
+    missing_lift
+        .0
+        .retain(|row| !matches!(row, Step::Signal(PictureSignal::Lift(_))));
+    for (roar, takeoff) in [(takeoff(), takeoff()), (roar(), missing_lift)] {
+        rejected::<RidleyPictures>(
+            Pictures {
+                roar_picture: PictureRows { rows: roar },
+                takeoff_picture: PictureRows { rows: takeoff },
+            },
+            "invalid Ridley picture programs",
+        );
+    }
+}
+
+#[test]
+fn reading_a_door_program_checks_the_opening_cue() {
+    #[derive(Serialize)]
+    struct DoorRows<E, R> {
+        entries: E,
+        rows: R,
+    }
+
+    let reference = door_fixture::reference();
+    let entries = EnumMap::from_fn(|variant| reference.entry(variant));
+    let mut rows = reference.rows().clone();
+    for (index, row) in rows.0.iter_mut().enumerate() {
+        if matches!(row, Step::Signal(_)) {
+            *row = Step::Goto(StepIndex(index).next());
+        }
+    }
+    rejected::<DoorProgram>(DoorRows { entries, rows }, "invalid door program");
+}
+
+#[test]
+fn reading_a_pad_requires_ordered_shows_and_a_return() {
+    round_trip(pad_fixture::reference());
+    let [first, second] = pad_fixture::REFERENCE_SHOWS;
+    let custom = PadProgram::new((second.0, Frames::of::<7>()), [first, second]);
+    round_trip(custom.clone());
+
+    let mut rows = custom.rows().clone();
+    rows.0.insert(1, Step::Goto(StepIndex(0)));
+    rejected::<PadProgram>(rows, "invalid pad program");
+    let mut rows = custom.rows().clone();
+    *rows.0.last_mut().unwrap() = Step::Goto(StepIndex(1));
+    rejected::<PadProgram>(rows, "invalid pad program");
+}
+
+#[test]
+fn reading_an_overlay_requires_one_show_and_its_return() {
+    let overlay = OverlayProgram::new(FigureId(101), Frames::of::<3>());
+    round_trip(overlay.clone());
+
+    let mut rows = overlay.rows().clone();
+    rows.0.insert(0, rows.0[0].clone());
+    rejected::<OverlayProgram>(rows, "invalid overlay program");
+    let mut rows = overlay.rows().clone();
+    rows.0.pop();
+    rejected::<OverlayProgram>(rows, "invalid overlay program");
+}
+
+#[test]
+fn reading_a_vent_requires_authored_puffs_followed_by_rest_and_return() {
+    let content = vent_fixture::vent_content();
+    round_trip(content.clone());
+
+    let mut rows = content.programs[VentFacing::Down].rows().clone();
+    rows.0.remove(0);
+    rejected::<VentProgram>(rows, "invalid vent program");
+
+    let mut rows = content.programs[VentFacing::Up].rows().clone();
+    let authored_hold = rows
+        .0
+        .iter_mut()
+        .find_map(|row| {
+            if let Step::Show { hold, .. } = row {
+                Some(hold)
+            } else {
+                None
+            }
+        })
+        .unwrap();
+    *authored_hold = VentHold::Rest;
+    rejected::<VentProgram>(rows, "invalid vent program");
+
+    let mut rows = content.programs[VentFacing::Left].rows().clone();
+    *rows.0.last_mut().unwrap() = Step::Goto(StepIndex(1));
+    rejected::<VentProgram>(rows, "invalid vent program");
+}

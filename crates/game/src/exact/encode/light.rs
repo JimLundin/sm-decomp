@@ -2,16 +2,19 @@ use crate::state::video::{Brightness, ForcedBlank, Registers, Video};
 use render::light::{Level, ScreenLight};
 use rooms::doors::PassagePublication;
 
-pub fn write(registers: &mut Registers, light: ScreenLight) {
-    registers.forced_blank = ForcedBlank::from(matches!(light, ScreenLight::Blank(_)));
+pub const fn write(registers: &mut Registers, light: ScreenLight) {
+    registers.forced_blank = match light {
+        ScreenLight::Blank(_) => ForcedBlank::Active,
+        ScreenLight::Lit(_) => ForcedBlank::Inactive,
+    };
     registers.brightness = Brightness(light.level().get());
 }
 
-pub(crate) fn publish(video: &mut Video, light: ScreenLight) {
+pub(crate) const fn publish(video: &mut Video, light: ScreenLight) {
     write(&mut video.committed, light);
 }
 
-pub(crate) fn held_or_published(
+pub(crate) const fn held_or_published(
     video: &mut Video,
     light: ScreenLight,
     publication: PassagePublication,
@@ -42,7 +45,7 @@ pub(crate) const fn carry_room_publication(
     }
 }
 
-pub(crate) fn encode_live_blackout(
+pub(crate) const fn encode_live_blackout(
     video: &mut Video,
     light: ScreenLight,
     (publication, published): (PassagePublication, ScreenLight),

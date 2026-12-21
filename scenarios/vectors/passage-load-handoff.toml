@@ -1,16 +1,20 @@
+# The controlled counts are whole draws in the prior passage, the received
+# completion, and the passage after Rooms accepts or refuses it.
 [[load_handoff]]
 id = "C-no-load"
 entries = ["PassageLoadHandoff"]
 source = "constructed"
-pending = false
+turn_ready = "Pending"
 loader_calls = 0
 result = "NoLoad"
+pending_before = 2
+pending_after = 2
 
 [[load_handoff]]
 id = "C-one-load"
 entries = ["PassageLoadHandoff"]
 source = "constructed"
-pending = true
+turn_ready = "Ready"
 doorway = "Requested"
 loader_receives = "Requested"
 completion = "Matching"
@@ -18,38 +22,48 @@ loader_calls = 1
 result = "Released"
 placement_music = "Sentinel"
 contents_after = "BeforeSet"
+pending_before = 1
+offered_draws = 2
+pending_after = 2
 
 [[load_handoff]]
 id = "C-missing-reply"
 entries = ["PassageLoadHandoff"]
 source = "constructed"
-pending = true
+turn_ready = "Ready"
 doorway = "Requested"
 loader_receives = "Requested"
 completion = "Missing"
 loader_calls = 1
 result = "MissingCompletion"
 contents_after = "Unchanged"
+pending_before = 2
+pending_after = 2
 
 [[load_handoff]]
 id = "C-foreign-reply"
 entries = ["PassageLoadHandoff"]
 source = "constructed"
-pending = true
+turn_ready = "Ready"
 doorway = "Requested"
 loader_receives = "Requested"
 completion = "Foreign"
 loader_calls = 1
 result = "OtherDoorway"
 contents_after = "Unchanged"
+pending_before = 2
+offered_draws = 1
+pending_after = 2
 
 [[load_handoff]]
 id = "C-load-refused"
 entries = ["PassageLoadHandoff"]
 source = "constructed"
-pending = true
+turn_ready = "Ready"
 doorway = "Requested"
 loader_receives = "Requested"
 completion = "LoaderRefused"
 loader_calls = 1
 result = "LoaderRefused"
+pending_before = 2
+pending_after = 2

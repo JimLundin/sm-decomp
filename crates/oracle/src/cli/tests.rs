@@ -1,8 +1,8 @@
-use super::lag_log::{self, LagFrame};
-use super::requests::{CorpusRequest, MovieRequest, RequestError};
+use super::lag_log::{self, FrameInput, LagFrame};
+use super::requests::{CorpusRequest, LagComparison, MovieRequest, RequestError, SeedReport};
 use super::{RoomSeed, movie, save_due};
 use crate::record::room_seeds::Room;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const fn room_seed(room_index: u32, room: u32, movie_frame: u64) -> RoomSeed {
     RoomSeed {
@@ -15,7 +15,7 @@ const fn room_seed(room_index: u32, room: u32, movie_frame: u64) -> RoomSeed {
 
 fn lag_log_bytes(records: &[[u16; 7]]) -> Vec<u8> {
     let mut bytes = b"SMLAGLOG".to_vec();
-    bytes.extend(1u16.to_le_bytes());
+    bytes.extend(2u16.to_le_bytes());
     for (record, frame) in records.iter().zip(1u32..) {
         bytes.extend(frame.to_le_bytes());
         bytes.extend(record.iter().flat_map(|word| word.to_le_bytes()));
@@ -85,8 +85,9 @@ fn movie_options_parse_without_opening_paths() {
     );
     assert_eq!(request.cutting, Some((30, PathBuf::from("ladder"))));
     assert_eq!(request.native.len(), 1);
-    assert!(!request.memories);
-    assert!(request.positions_only && request.ranges);
+    assert_eq!(request.capture, crate::lsnes::Capture::Registers);
+    assert_eq!(request.lag_comparison, LagComparison::Positions);
+    assert_eq!(request.seed_report, SeedReport::Ranges);
     assert_eq!(request.streams, Some(crate::Streams::PpuAndApuLog));
 }
 
@@ -178,6 +179,7 @@ fn movie_missing_and_malformed_operands_return_errors() {
         &["--native-seeds", "table"],
         &["--from", "state"],
         &["--from", "state", "no"],
+        &["--initial-movie"],
         &["--ladder", "0", "dir"],
         &["--ladder", "1"],
         &["--from-ladder"],
@@ -198,6 +200,39 @@ fn movie_missing_and_malformed_operands_return_errors() {
             Err(RequestError::Invalid(_))
         ));
     }
+}
+
+#[test]
+fn movie_initial_movie_starts_at_power_on_and_cannot_resume_a_ladder() {
+    let opts = [
+        "missing.rom",
+        "missing.inputs",
+        "--initial-movie",
+        "initial.lsmv",
+    ];
+    let request = MovieRequest::parse(&args(&opts)).unwrap();
+    assert_eq!(
+        request.start,
+        super::requests::MovieStart::InitialMovie(PathBuf::from("initial.lsmv"))
+    );
+    let mut resume = opts.to_vec();
+    resume.extend_from_slice(&["--from", "start.lss", "100"]);
+    assert!(matches!(
+        movie(&args(&resume)),
+        Err(RequestError::Compatibility)
+    ));
+    let mut opts = opts.to_vec();
+    opts.extend_from_slice(&[
+        "--native-seeds",
+        "native.toml",
+        "native",
+        "--from-ladder",
+        "ladder",
+    ]);
+    assert!(matches!(
+        movie(&args(&opts)),
+        Err(RequestError::Compatibility)
+    ));
 }
 
 #[test]
@@ -314,8 +349,8 @@ fn corpus_missing_operands_and_compatibility_are_rejected() {
 #[test]
 fn a_lag_log_reads_a_record_a_movie_frame() {
     let log = lag_log::parse(&lag_log_bytes(&[
-        [1, 2, 1, 4, 5, 6, 7],
-        [8, 9, 0, 11, 12, 13, 14],
+        [1, 2, u16::from_le_bytes(*b"LG"), 4, 5, 6, 7],
+        [8, 9, u16::from_le_bytes(*b"RD"), 11, 12, 13, 14],
     ]))
     .unwrap();
     assert_eq!(
@@ -324,7 +359,7 @@ fn a_lag_log_reads_a_record_a_movie_frame() {
             LagFrame {
                 frame_counter: 1,
                 nmi_counter: 2,
-                lagged: true,
+                input: FrameInput::Unread,
                 game_state: 4,
                 room: 5,
                 x: 6,
@@ -333,7 +368,7 @@ fn a_lag_log_reads_a_record_a_movie_frame() {
             LagFrame {
                 frame_counter: 8,
                 nmi_counter: 9,
-                lagged: false,
+                input: FrameInput::Read,
                 game_state: 11,
                 room: 12,
                 x: 13,
@@ -345,24 +380,45 @@ fn a_lag_log_reads_a_record_a_movie_frame() {
 
 #[test]
 fn a_lag_log_of_another_version_order_or_length_is_refused_without_its_contents() {
-    let good = lag_log_bytes(&[[41267, 0, 0, 0, 0, 0, 0], [0; 7]]);
+    let good = lag_log_bytes(&[
+        [41267, 0, u16::from_le_bytes(*b"RD"), 0, 0, 0, 0],
+        [0, 0, u16::from_le_bytes(*b"RD"), 0, 0, 0, 0],
+    ]);
     let mut version = good.clone();
-    version[8] = 2;
+    version[8] = 1;
     let mut order = good.clone();
     order[10] = 7;
     let mut lag = good.clone();
     lag[18] = 2;
     let short = &good[..good.len() - 1];
+    let mut surplus = good.clone();
+    surplus.push(0);
+    let mut retired_tags = good.clone();
+    retired_tags[18..20].copy_from_slice(&[1, 0]);
     for (bytes, expected) in [
         (&good[1..], "not an lsnes lag log"),
-        (&version[..], "lag log version 2, this oracle reads 1"),
+        (&version[..], "lag log version 1, this oracle reads 2"),
         (&order[..], "record 1: not movie frame 1"),
-        (&lag[..], "record 1: lag flag is neither 0 nor 1"),
+        (&lag[..], "record 1: unknown input tag"),
+        (&retired_tags[..], "record 1: unknown input tag"),
         (short, "17 bytes after the last whole record"),
+        (&surplus[..], "1 bytes after the last whole record"),
         (&good[..10], "no frames"),
     ] {
         assert_eq!(lag_log::parse(bytes).unwrap_err(), expected);
     }
+}
+
+#[test]
+fn a_lag_log_covers_the_requested_movie_frames() {
+    assert_eq!(lag_log::check_coverage(4, 0..4), Ok(()));
+    assert_eq!(lag_log::check_coverage(5, 0..4), Ok(()));
+    assert_eq!(lag_log::check_coverage(5, 3..5), Ok(()));
+    assert_eq!(
+        lag_log::check_coverage(3, 2..4),
+        Err("lag log ends at movie frame 3, need frame 4".into())
+    );
+    assert_eq!(lag_log::check_coverage(1, 4..4), Ok(()));
 }
 
 #[test]
@@ -383,33 +439,45 @@ fn movie_lag_log_and_positions_only_report_the_compared_fields() {
     record.wram[0x05b6..0x05b8].copy_from_slice(&41267_u16.to_le_bytes());
     record.wram[0x0af6..0x0af8].copy_from_slice(&54128_u16.to_le_bytes());
     record.wait_entry = Some(Beam { v: 283, h: 1179 });
-    let row = lag_log::parse(&lag_log_bytes(&[[49712, 0, 1, 0, 0, 31805, 0]])).unwrap()[0];
+    let row = lag_log::parse(&lag_log_bytes(&[[
+        49712,
+        0,
+        u16::from_le_bytes(*b"LG"),
+        0,
+        0,
+        31805,
+        0,
+    ]]))
+    .unwrap()[0];
     let payloads = ["41267", "54128", "49712", "31805", "283", "1179"];
 
-    for positions_only in [false, true] {
+    for comparison in [LagComparison::Full, LagComparison::Positions] {
         let mut command = args(&["rom", "inputs", "--lag-log", "lag.log"]);
-        if positions_only {
+        if comparison == LagComparison::Positions {
             command.push("--positions-only".to_owned());
         }
         let request = MovieRequest::parse(&command).unwrap();
         assert!(request.lag_log.is_some());
-        let report = lag_difference(47, &record, &row, request.positions_only).unwrap();
+        let report = lag_difference(47, &record, &row, request.lag_comparison).unwrap();
         assert!(report.contains("frame 47"));
         assert!(report.contains("Samus X"));
-        assert_eq!(report.contains("frame counter"), !positions_only);
+        assert_eq!(
+            report.contains("frame counter"),
+            comparison == LagComparison::Full
+        );
         assert_omits(&report, &payloads);
         let mut same_position = row;
         same_position.x = 54128;
         assert_eq!(
-            lag_difference(47, &record, &same_position, request.positions_only).is_none(),
-            positions_only
+            lag_difference(47, &record, &same_position, request.lag_comparison).is_none(),
+            comparison == LagComparison::Positions
         );
     }
 }
 
 #[test]
 fn movie_seed_comparisons_report_room_status_and_optional_range_locations() {
-    use super::movie_report::{SeedFrame, seed_comparison};
+    use super::movie_report::{SeedFrame, SeedRoom, seed_comparison};
     use std::collections::VecDeque;
 
     let seed = room_seed(17, 0xadbe, 10);
@@ -423,9 +491,9 @@ fn movie_seed_comparisons_report_room_status_and_optional_range_locations() {
     later[0x12] = 1;
     let history = VecDeque::from([earlier, later]);
 
-    for ranges in [false, true] {
+    for style in [SeedReport::Summary, SeedReport::Ranges] {
         let mut command = args(&["rom", "inputs", "--seeds", "rooms.toml", "captures"]);
-        if ranges {
+        if style == SeedReport::Ranges {
             command.push("--ranges".to_owned());
         }
         let request = MovieRequest::parse(&command).unwrap();
@@ -437,9 +505,9 @@ fn movie_seed_comparisons_report_room_status_and_optional_range_locations() {
                 history: &history,
             },
             &capture,
-            request.ranges,
+            request.seed_report,
         );
-        assert!(!matched);
+        assert_eq!(matched, SeedRoom::Different);
         let seed_line = report
             .lines()
             .find(|line| line.starts_with("seed"))
@@ -451,10 +519,16 @@ fn movie_seed_comparisons_report_room_status_and_optional_range_locations() {
         assert!(seed_line.contains("room DIFFERS"));
         assert!(seed_line.contains("differing 4"));
         assert!(seed_line.contains("+2"));
-        assert_eq!(report.contains("[4, 5]"), ranges);
-        assert_eq!(report.contains("2 ranges"), ranges);
-        assert_eq!(report.contains("00040-00041 2 bytes"), ranges);
-        assert_eq!(report.contains("0079B-0079C 2 bytes"), ranges);
+        assert_eq!(report.contains("[4, 5]"), style == SeedReport::Ranges);
+        assert_eq!(report.contains("2 ranges"), style == SeedReport::Ranges);
+        assert_eq!(
+            report.contains("00040-00041 2 bytes"),
+            style == SeedReport::Ranges
+        );
+        assert_eq!(
+            report.contains("0079B-0079C 2 bytes"),
+            style == SeedReport::Ranges
+        );
         assert_omits(
             &report,
             &["adbe", "cefa", "b2, a1", "d4, c3", "be, ad", "fa, ce"],
@@ -471,7 +545,7 @@ fn assert_omits(text: &str, payloads: &[&str]) {
 
 #[test]
 fn derived_seed_write_comparison_reports_offset_and_status_without_words() {
-    use super::seed_write_report;
+    use super::{SeedWrite, seed_write_report};
     use crate::lsnes::WramWord;
 
     let word = WramWord {
@@ -480,14 +554,179 @@ fn derived_seed_write_comparison_reports_offset_and_status_without_words() {
     };
     let plain = [0, 0, 0x1d, 0xb0];
     for (derived, expected) in [
-        ([0, 0, 0xce, 0xfa], true),
-        ([0, 0, 0x6a, 0xd2], true),
-        (plain, false),
+        ([0, 0, 0xce, 0xfa], SeedWrite::Kept),
+        ([0, 0, 0x6a, 0xd2], SeedWrite::Kept),
+        (plain, SeedWrite::Lost),
     ] {
         let (kept, report) = seed_write_report(word, &plain, &derived);
         assert_eq!(kept, expected);
         assert!(report.contains("$00002"));
-        assert_eq!(report.contains("LOST"), !expected);
+        assert_eq!(report.contains("LOST"), expected == SeedWrite::Lost);
         assert_omits(&report, &["face", "b01d", "d26a"]);
     }
+}
+
+#[test]
+#[ignore = "requires Lua 5.2 or later"]
+fn lua_lag_and_seed_callbacks_match_the_rust_readers() {
+    use crate::lsnes::protocol_tests::Sandbox;
+    use crate::record::room_seeds::RoomSeeds;
+
+    for mode in [None, Some("room"), Some("form")] {
+        let sandbox = Sandbox::new();
+        let path = sandbox.path().join("lag.bin");
+        let output = sandbox.run_lua(("../../tools/lsnes_lag_log.lua", "lag"), &[], |command| {
+            command.env("SM_LSNES_LOG", &path);
+            lag_seed_mode(command, sandbox.path(), mode);
+        });
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let bytes = std::fs::read(&path).unwrap();
+        let log = lag_log::parse(&bytes).unwrap();
+        assert_eq!(
+            log,
+            [
+                LagFrame {
+                    frame_counter: 1,
+                    nmi_counter: 11,
+                    input: FrameInput::Unread,
+                    game_state: 7,
+                    room: 0xDD58,
+                    x: 21,
+                    y: 31
+                },
+                LagFrame {
+                    frame_counter: 2,
+                    nmi_counter: 12,
+                    input: FrameInput::Read,
+                    game_state: 8,
+                    room: 0xDD58,
+                    x: 22,
+                    y: 32
+                },
+                LagFrame {
+                    frame_counter: 3,
+                    nmi_counter: 13,
+                    input: FrameInput::Unread,
+                    game_state: 8,
+                    room: 0xDD58,
+                    x: 23,
+                    y: 33
+                },
+                LagFrame {
+                    frame_counter: 4,
+                    nmi_counter: 14,
+                    input: FrameInput::Read,
+                    game_state: 8,
+                    room: 0x1234,
+                    x: 24,
+                    y: 34
+                },
+            ]
+        );
+        let table = sandbox.path().join("rooms.toml");
+        let expected_frames: &[u64] = match mode {
+            None => {
+                assert!(!table.exists());
+                continue;
+            }
+            Some("form") => &[2, 3],
+            Some(_) => &[2],
+        };
+        let seeds = RoomSeeds::read_for(&table, sandbox.path()).unwrap();
+        assert_eq!(seeds.seed.len(), expected_frames.len());
+        for (index, (seed, &frame)) in seeds.seed.iter().zip(expected_frames).enumerate() {
+            let index = u32::try_from(index + 1).unwrap();
+            assert_eq!(seed.room_index, index);
+            assert_eq!(seed.room, Room(0xDD58));
+            assert_eq!(seed.movie_frame, frame);
+            assert_eq!(seed.nmi, Some(u16::try_from(frame).unwrap()));
+            let wram = crate::seed::capture_wram(sandbox.path(), index).unwrap();
+            assert_eq!(wram.len(), 0x20000);
+            assert!(wram.iter().all(|&byte| byte == 1));
+            check_lag_seed_memories(sandbox.path(), index);
+        }
+    }
+}
+
+fn lag_seed_mode(command: &mut std::process::Command, directory: &Path, mode: Option<&str>) {
+    if let Some(mode) = mode {
+        command
+            .env("SM_LSNES_SEEDS", directory)
+            .env("SM_LSNES_MB_PHASE_SEEDS", mode);
+    }
+}
+
+fn check_lag_seed_memories(directory: &Path, index: u32) {
+    for (region, size, fill) in [
+        ("vram", 0x10000, 2),
+        ("cgram", 0x200, 3),
+        ("oam", 0x220, 4),
+        ("sram", 0x2000, 5),
+        ("apuram", 0x10000, 6),
+    ] {
+        let sample = directory.join(format!("{index:04}-DD58-{region}.bin"));
+        assert_eq!(std::fs::read(sample).unwrap(), vec![fill; size]);
+    }
+}
+
+#[test]
+#[ignore = "requires Lua 5.2 or later"]
+fn lua_rejects_retired_and_unknown_seed_modes_before_opening_the_log() {
+    use crate::lsnes::protocol_tests::Sandbox;
+
+    for mode in ["0", "1", "phase"] {
+        let sandbox = Sandbox::new();
+        let path = sandbox.path().join("lag.bin");
+        let output = sandbox.run_lua(("../../tools/lsnes_lag_log.lua", "lag"), &[], |command| {
+            command
+                .env("SM_LSNES_LOG", &path)
+                .env("SM_LSNES_MB_PHASE_SEEDS", mode);
+        });
+        assert!(!output.status.success());
+        assert!(String::from_utf8_lossy(&output.stderr).contains("must be room or form"));
+        assert!(!path.exists());
+    }
+}
+
+#[test]
+fn a_ladder_refuses_retired_or_registers_only_records() {
+    use crate::ladder::Ladder;
+    use crate::lsnes::protocol_tests::Sandbox;
+
+    let sandbox = Sandbox::new();
+    let mut ladder = Ladder::open(sandbox.path(), Path::new("pads")).unwrap();
+    let state = sandbox.path().join("state");
+    std::fs::write(&state, []).unwrap();
+    let mut record = vec![0; 0x3_244b];
+    record[..4].copy_from_slice(b"OHR2");
+    record[4] = 1;
+    record[9] = b'S';
+    record[14] = b'N';
+    record[19] = b'S';
+    record[41] = b'N';
+    record[42] = b'F';
+    ladder.add(10, &record, &state).unwrap();
+    ladder.add(20, &record, &state).unwrap();
+    assert_eq!(ladder.resume_path(10), Ok(ladder.state_path(10)));
+
+    record[..4].copy_from_slice(b"OHR1");
+    std::fs::write(ladder.record_path(10), &record).unwrap();
+    let error = ladder.resume_path(10).unwrap_err();
+    assert!(error.contains("manifest lists"));
+    ladder.add(10, &record, &state).unwrap();
+    let error = super::check_rung(&[], &[], &ladder, 10..20).unwrap_err();
+    assert!(error.starts_with("rung 10's record: no header"));
+
+    record[..4].copy_from_slice(b"OHR2");
+    ladder.add(10, &record, &state).unwrap();
+    record[42] = b'R';
+    ladder.add(20, &record[..43], &state).unwrap();
+    assert_eq!(
+        super::check_rung(&[], &[], &ladder, 10..20),
+        Err("rung 20's record: 43 bytes, short of the memories".into())
+    );
 }

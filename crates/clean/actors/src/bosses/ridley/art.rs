@@ -13,26 +13,26 @@ pub use crate::bosses::ridley::fight::picture::TIP_LOOKS;
 
 static EMPTY_FIGURE: SpriteFigure = SpriteFigure::EMPTY;
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BodyPart {
     pub offset: Pair<i16>,
     pub figure: SpriteFigure,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, serde::Serialize, serde::Deserialize)]
 pub enum LinkFigure {
     Base,
     Middle,
     Outer,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct WingFigures {
     pub left: [SpriteFigure; WING_BEATS],
     pub right: [SpriteFigure; WING_BEATS],
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RidleyArt {
     pub tips: [SpriteFigure; TIP_LOOKS],
     pub links: EnumMap<LinkFigure, SpriteFigure>,

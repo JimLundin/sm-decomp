@@ -5,7 +5,7 @@ pub use requests::watch_pc;
 #[cfg(test)]
 mod tests;
 
-use crate::lsnes::Lsnes;
+use crate::lsnes::{Capture, Lsnes};
 use crate::record::room_seeds::{RoomSeed, RoomSeeds};
 use crate::{FrameRecord, NmiKind, Start, Streams};
 use std::path::{Path, PathBuf};
@@ -147,6 +147,28 @@ fn show_trace(frame: usize, record: &FrameRecord) {
     }
 }
 
+#[derive(Default)]
+struct MovieTiming {
+    lag: u64,
+    overrun: u64,
+    no_nmi: u64,
+}
+
+impl MovieTiming {
+    fn observe(&mut self, record: &FrameRecord) {
+        let Some(nmi) = record.nmi() else {
+            self.no_nmi += 1;
+            return;
+        };
+        if matches!(nmi.pad_poll, oracle_record::PadPoll::Skipped) {
+            self.lag += 1;
+        }
+        if nmi.kind == NmiKind::Overrun {
+            self.overrun += 1;
+        }
+    }
+}
+
 fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
     let requests::MovieRequest {
         rom,
@@ -154,13 +176,13 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
         frames,
         seeds,
         streams,
-        ranges,
+        seed_report,
         lag_log,
         watch,
         trace,
-        positions_only,
+        lag_comparison,
         native,
-        memories,
+        capture,
         start,
         cutting,
         from_ladder,
@@ -169,16 +191,16 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
     let pads = or_exit(crate::inputs::read(&inputs));
     let frames = frames.unwrap_or(pads.len());
     let mut seeds = seeds.map(|(table, directory)| {
-        movie_report::SeedObserver::new(room_seeds(&table, &directory), directory, ranges)
+        movie_report::SeedObserver::new(room_seeds(&table, &directory), directory, seed_report)
     });
     let native: Vec<_> = native
         .into_iter()
         .map(|(table, directory)| (room_seeds(&table, &directory), directory))
         .collect();
-    let lag_log = lag_log.map(|path| read_lag_log(&path));
     let mut lag_mismatches = 0;
     let (mut start, mut first) = match start {
         requests::MovieStart::PowerOn => (Start::PowerOn, 0),
+        requests::MovieStart::InitialMovie(movie) => (Start::InitialMovie(read_file(&movie)), 0),
         requests::MovieStart::Saved { state, frame } => (Start::State(read_file(&state)), frame),
     };
     let mut cutting = cutting.map(|(every, directory)| {
@@ -198,7 +220,7 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
         let ladder = or_exit(crate::ladder::Ladder::open(directory, &inputs));
         match ladder.nearest(target) {
             Some(rung) => {
-                let path = ladder.state_path(rung);
+                let path = or_exit(ladder.resume_path(rung));
                 start = Start::State(read_file(&path));
                 first = or_exit(usize::try_from(rung).map_err(|_| "rung past the movie"));
                 println!("from rung {} for step {target}", path.display());
@@ -206,6 +228,8 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
             None => println!("no rung at or before step {target}: from power-on"),
         }
     }
+    let end = frames.min(pads.len());
+    let lag_log = lag_log.map(|path| read_lag_log(&path, first..end));
     let mut oracle = or_exit(match &trace {
         Some((_, _, pcs)) => Lsnes::open_measuring(&rom, start, pcs, 0x099c),
         None => Lsnes::open(&rom, start),
@@ -214,14 +238,14 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
     if let Some(streams) = streams {
         or_exit(oracle.record_streams(streams));
     }
-    let (mut lag, mut overrun, mut no_nmi) = (0u64, 0u64, 0u64);
+    let mut timing = MovieTiming::default();
     let started = Instant::now();
-    let run = u64::try_from(frames.min(pads.len())).unwrap_or(u64::MAX);
+    let run = u64::try_from(end).unwrap_or(u64::MAX);
     for (frame, &pad) in pads.iter().enumerate().take(frames).skip(first) {
         let step = u64::try_from(frame).unwrap_or(u64::MAX);
         let mut requested = None;
         let save = save_due(&native, cutting.as_ref(), (step, run));
-        oracle.memories = memories || save;
+        oracle.capture = if save { Capture::Full } else { capture };
         if save {
             requested = Some(or_exit(oracle.request_save()));
         }
@@ -242,16 +266,10 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
                 (requested, &mut pending_save),
             );
         }
-        match record.nmi() {
-            Some(nmi) => {
-                lag += u64::from(!nmi.polled);
-                overrun += u64::from(nmi.kind == NmiKind::Overrun);
-            }
-            None => no_nmi += 1,
-        }
+        timing.observe(record);
         if let Some(log) = &lag_log
-            && let Some(row) = log.get(frame)
-            && let Some(line) = movie_report::lag_difference(frame, record, row, positions_only)
+            && let Some(line) =
+                movie_report::lag_difference(frame, record, &log[frame], lag_comparison)
         {
             show_lag(&mut lag_mismatches, &line);
         }
@@ -281,6 +299,11 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
             seeds.observe(frame as u64 + 1, record);
         }
     }
+    let MovieTiming {
+        lag,
+        overrun,
+        no_nmi,
+    } = timing;
     let seconds = started.elapsed().as_secs_f64();
     println!(
         "frames {frames} in {seconds:.2}s: {:.0} frames/s; NMIs without a joypad read {lag}, overrun NMIs {overrun}, frames without NMI {no_nmi}",
@@ -324,7 +347,7 @@ fn derive_seed(arguments: &[String]) {
     for word in &seed.words {
         let (kept, report) = seed_write_report(*word, &plain, &derived);
         println!("{report}");
-        if !kept {
+        if kept == SeedWrite::Lost {
             fail(format!("${:05X} did not keep its write", word.offset));
         }
     }
@@ -335,10 +358,23 @@ fn derive_seed(arguments: &[String]) {
     );
 }
 
-fn seed_write_report(word: crate::lsnes::WramWord, plain: &[u8], derived: &[u8]) -> (bool, String) {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SeedWrite {
+    Kept,
+    Lost,
+}
+
+fn seed_write_report(
+    word: crate::lsnes::WramWord,
+    plain: &[u8],
+    derived: &[u8],
+) -> (SeedWrite, String) {
     let (before, after) = (word.read(plain), word.read(derived));
-    let kept = after == word.value || after != before;
-    let status = if kept { "kept at load" } else { "LOST" };
+    let (kept, status) = if after == word.value || after != before {
+        (SeedWrite::Kept, "kept at load")
+    } else {
+        (SeedWrite::Lost, "LOST")
+    };
     (kept, format!("${:05X}: {status}", word.offset))
 }
 
@@ -429,27 +465,28 @@ fn check_rung(
         start: from,
         end: to,
     } = frames;
-    let read = |path: PathBuf| {
-        std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))
-    };
-    let stored = read(ladder.record_path(to))?;
-    let sha = crate::ladder::hex(&<sha2::Sha256 as sha2::Digest>::digest(&stored));
-    if ladder.record_sha256(to) != Some(sha.as_str()) {
-        return Err(format!(
-            "rung {to}'s record is not the one its manifest lists"
-        ));
-    }
-    let state = read(ladder.state_path(from))?;
-    let mut lsnes = Lsnes::open(rom, Start::State(state)).map_err(|error| error.to_string())?;
+    let path = ladder.resume_path(from)?;
+    let (stored, streams) = ladder.read_record(to)?;
+    let state = std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
     let steps = usize::try_from(from)
         .ok()
         .zip(usize::try_from(to).ok())
         .and_then(|(from, to)| pads.get(from..to))
         .ok_or_else(|| format!("rungs {from}..{to} lie past the movie's end"))?;
+    let mut lsnes = Lsnes::open(rom, Start::State(state)).map_err(|error| error.to_string())?;
+    if let Some(streams) = streams {
+        lsnes
+            .record_streams(streams)
+            .map_err(|error| error.to_string())?;
+    }
     let last = steps.len().saturating_sub(1);
     let after = usize::try_from(to).ok().and_then(|to| pads.get(to));
     for (step, &pad) in steps.iter().enumerate() {
-        lsnes.memories = step == last;
+        lsnes.capture = if step == last {
+            Capture::Full
+        } else {
+            Capture::Registers
+        };
         if let Some(&next) = steps.get(step + 1).or(after) {
             lsnes.preview(next);
         }
@@ -468,16 +505,23 @@ fn ladder_rung(arguments: &[String]) {
         Path::new(inputs),
     ));
     match ladder.nearest(frame) {
-        Some(rung) => println!("{rung} {}", ladder.state_path(rung).display()),
+        Some(rung) => {
+            let path = or_exit(ladder.resume_path(rung));
+            println!("{rung} {}", path.display());
+        }
         None => fail(format!("no rung at or before frame {frame}")),
     }
 }
 
-fn read_lag_log(path: &Path) -> Vec<lag_log::LagFrame> {
+fn read_lag_log(path: &Path, frames: std::ops::Range<usize>) -> Vec<lag_log::LagFrame> {
     or_exit(
         std::fs::read(path)
             .map_err(|error| error.to_string())
             .and_then(|bytes| lag_log::parse(&bytes))
+            .and_then(|log| {
+                lag_log::check_coverage(log.len(), frames)?;
+                Ok(log)
+            })
             .map_err(|error| format!("{}: {error}", path.display())),
     )
 }
@@ -568,7 +612,7 @@ fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
         shard,
         watched,
         watched_pcs,
-        lean,
+        capture,
         cache,
     } = requests::CorpusRequest::parse(arguments)?;
     let rom = read_file(&rom);
@@ -587,7 +631,7 @@ fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
     let observing = crate::corpus::Observe {
         streams: cache.as_ref().map(|_| Streams::PpuAndApuLog),
         watch: &watched_pcs,
-        lean,
+        capture,
         ..Default::default()
     };
     let (mut rows, mut failed) = (0u32, 0u32);

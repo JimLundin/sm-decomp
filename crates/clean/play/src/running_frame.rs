@@ -1,18 +1,12 @@
-use player::appearance::AppearanceContent;
+use player::appearance::{AppearanceContent, BoostSound};
 use player::{HerPoses, PlayerContent, PlayerFrame, PlayerReport, State, Unplayed};
-use sound::EffectBatch;
 use types::{Position, World};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, types::serde::Deserialize)]
+#[serde(crate = "types::serde")]
 pub enum EarlyMiniMap {
     Absent,
     Present,
-}
-
-impl From<bool> for EarlyMiniMap {
-    fn from(present: bool) -> Self {
-        if present { Self::Present } else { Self::Absent }
-    }
 }
 
 pub trait PlayerTurn {
@@ -21,7 +15,7 @@ pub trait PlayerTurn {
     fn turn(
         self,
         inputs: &PlayerFrame,
-        sound: Option<&mut EffectBatch>,
+        sound: BoostSound<'_>,
     ) -> Result<PlayerReport, Self::Refusal>;
 }
 
@@ -37,7 +31,7 @@ impl<W: World, P: HerPoses, A: AppearanceContent> PlayerTurn for Player<'_, W, P
     fn turn(
         self,
         inputs: &PlayerFrame,
-        sound: Option<&mut EffectBatch>,
+        sound: BoostSound<'_>,
     ) -> Result<PlayerReport, Self::Refusal> {
         self.state.frame((inputs, sound), self.world, self.content)
     }
@@ -49,11 +43,7 @@ pub struct RunningFrame<T> {
 }
 
 impl<T: PlayerTurn> RunningFrame<T> {
-    pub fn run(
-        self,
-        inputs: &PlayerFrame,
-        sound: Option<&mut EffectBatch>,
-    ) -> Result<Running, T::Refusal> {
+    pub fn run(self, inputs: &PlayerFrame, sound: BoostSound<'_>) -> Result<Running, T::Refusal> {
         let report = self.player.turn(inputs, sound)?;
         let mini_map = match self.map {
             EarlyMiniMap::Present => Some(report.after_moves()),

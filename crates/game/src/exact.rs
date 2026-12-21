@@ -1,7 +1,6 @@
 pub mod art;
 pub(crate) mod checkpoint;
 pub(crate) mod checkpoint_identity;
-pub mod direct_dma;
 pub mod encode;
 pub use encode::{light, plane, sprites as oam};
 pub(crate) mod enemy_tiles;

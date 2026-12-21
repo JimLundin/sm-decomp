@@ -9,7 +9,7 @@ use types::room_cell::{
     TerrainGeometry,
 };
 use types::serde::{Deserialize, Serialize};
-use types::{Cell, DoorwayId, Flip, Slope, SlopeFaces, SlopeFactor, bounded_quantity};
+use types::{Cell, DoorwayId, Flip, Quarter, Slope, SlopeFaces, SlopeFactor, bounded_quantity};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(crate = "types::serde")]
@@ -39,7 +39,7 @@ pub struct SlopeShapes(pub BTreeMap<ShapeNumber, SlopeShape>);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(crate = "types::serde")]
 pub enum SlopeShape {
-    Square([[bool; 2]; 2]),
+    Square([[Quarter; 2]; 2]),
     Surface {
         depths: [SurfaceDepth; 16],
         factor: SlopeFactor,
@@ -166,10 +166,10 @@ impl SlopeShape {
     }
 }
 
-const fn orient_quarters<T: Copy>(
-    [[top_left, top_right], [bottom_left, bottom_right]]: [[T; 2]; 2],
+const fn orient_quarters(
+    [[top_left, top_right], [bottom_left, bottom_right]]: [[Quarter; 2]; 2],
     flip: Flip,
-) -> [[T; 2]; 2] {
+) -> [[Quarter; 2]; 2] {
     match flip {
         Flip::None => [[top_left, top_right], [bottom_left, bottom_right]],
         Flip::Across => [[top_right, top_left], [bottom_right, bottom_left]],

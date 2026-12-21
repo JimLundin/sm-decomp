@@ -175,7 +175,7 @@ fn projection_failures_after_a_join_use_the_run_cut() {
     let mut record = rows.record(join).unwrap();
     record.wram = Box::default();
     assert_eq!(
-        zebes::starts(&record).unwrap_err(),
-        data_failure(Some(join), "flight WRAM byte")
+        zebes::entry(&record).err(),
+        Some(data_failure(Some(join), "flight WRAM byte"))
     );
 }

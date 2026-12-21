@@ -45,7 +45,7 @@ pub(crate) fn initial(production: &Production) -> Result<Vec<Observation>, Outco
         part: Part::Flashback,
         state: &state.scene.intro,
         colours: &state.scene.colours,
-    });
+    })?;
     fields.extend(super::actual(Part::Flashback, &state.scene, None)?.1);
     fields.push(music(state.opening.music())?);
     Ok(fields)

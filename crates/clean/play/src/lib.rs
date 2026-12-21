@@ -4,6 +4,7 @@ mod after_door;
 mod brightening;
 mod entry;
 mod late_reach;
+mod passage_hud;
 mod passage_jump;
 mod passage_load;
 mod passage_population;
@@ -21,6 +22,7 @@ pub use after_door::{ActorsAfterDoor, actors_after_door_report};
 pub use brightening::{BrighteningTurn, admitted_brightening_turns};
 pub use entry::{Belonging, RoomEntry, room_map};
 pub use late_reach::{LateReachReceiver, LateRoomReach, late_room_reach};
+pub use passage_hud::{passage_draws, passage_minimap, passage_timer};
 pub use passage_jump::{JumpHistoryVisit, passage_jump_history};
 pub use passage_load::{LoadedPassageRoom, PassageLoadRefusal, passage_load_handoff};
 pub use passage_population::{
@@ -46,8 +48,9 @@ pub use running_population::{
 };
 pub use save_files::SavedStart;
 pub use selected_continuation::{
-    OrdinaryDoors, OrdinaryRoom, OrdinarySamples, PassageRoom, PassageSamples, ordinary_doors,
-    ordinary_samples, passage_samples,
+    OrdinaryDoors, OrdinaryRoom, OrdinarySamples, PassageRoom, PassageSamples,
+    ScrollPlayerUnsupported, admit_scroll_player, ordinary_doors, ordinary_samples,
+    passage_samples,
 };
 pub use shot_audio::{ShotOwner, ShotWork, ShotWorkReport};
 pub use touchdown::{TouchdownPublication, TouchdownReceivers};

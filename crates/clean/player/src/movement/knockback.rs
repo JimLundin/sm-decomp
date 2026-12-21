@@ -2,14 +2,11 @@ use crate::pose::{Action, Aim, Body, Gun, Legs, Pose};
 use types::{Facing, Hit, PushFrames, Side};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum PushStart {
     #[default]
     NoPush,
     Started,
 }
-
-types::stored_choice!(PushStart, false => NoPush, true => Started);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize, serde::Deserialize)]
 pub enum Push {

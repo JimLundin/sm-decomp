@@ -9,6 +9,7 @@ use crate::doors::passage::Passage;
 pub struct RoomLoadCompletion {
     pub doorway: DoorwayId,
     pub placement_music: Vec<MusicRequest>,
+    pub pending_draws: u16,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,6 +53,7 @@ impl PendingRoomLoad<'_> {
             });
         }
         self.passage.pending_music = completion.placement_music;
+        self.passage.pending_draws = completion.pending_draws;
         self.passage.contents = ContentsProgress::BeforeSet;
         Ok(())
     }

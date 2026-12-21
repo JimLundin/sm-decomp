@@ -1,22 +1,72 @@
-use serde::Deserialize;
-use sound::{PitchOffset, SoundGroup, State, TrackPosition};
+use super::{Outcome, compare::Observation};
+use serde::{Deserialize, Serialize};
+use sound::{EchoWrites, PitchOffset, ReleaseMemory, SoundGroup, State, TrackPosition};
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct SemanticObservation {
-    pub field: String,
-    pub value: i64,
+const RELEASE_ACTIVE: &str = ".release_active";
+const ECHO_VOICE: &str = "mix.echo_voice";
+const ECHO_ENABLED: &str = "mix.echo_enabled";
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum SemanticValue {
+    Quantity(i64),
+    ReleasePhase(ReleasePhase),
+    EchoInput(EchoInput),
+    EchoWrites(EchoWrites),
 }
 
-fn observation(out: &mut Vec<SemanticObservation>, field: String, value: impl Into<i64>) {
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+enum ReleasePhase {
+    Inactive,
+    Active,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+enum EchoInput {
+    Included,
+    Excluded,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct SemanticObservation {
+    field: String,
+    value: SemanticValue,
+}
+
+impl SemanticObservation {
+    pub(super) fn has_declared_value(&self) -> bool {
+        if self.field.starts_with("effect.") && self.field.ends_with(RELEASE_ACTIVE) {
+            matches!(self.value, SemanticValue::ReleasePhase(_))
+        } else if self.field.starts_with(ECHO_VOICE) {
+            matches!(self.value, SemanticValue::EchoInput(_))
+        } else if self.field == ECHO_ENABLED {
+            matches!(self.value, SemanticValue::EchoWrites(_))
+        } else {
+            matches!(self.value, SemanticValue::Quantity(_))
+        }
+    }
+
+    pub(super) fn observe(&self) -> Result<Observation, Outcome> {
+        let field = self.field.as_str();
+        match self.value {
+            SemanticValue::Quantity(value) => Ok(Observation::quantity(field, value)),
+            SemanticValue::ReleasePhase(phase) => Observation::encoded(field, &phase),
+            SemanticValue::EchoInput(input) => Observation::encoded(field, &input),
+            SemanticValue::EchoWrites(writes) => Observation::encoded(field, &writes),
+        }
+    }
+}
+
+fn quantity(out: &mut Vec<SemanticObservation>, field: String, value: i64) {
     out.push(SemanticObservation {
         field,
-        value: value.into(),
+        value: SemanticValue::Quantity(value),
     });
 }
 
 #[must_use]
-pub fn project(state: &State) -> Vec<SemanticObservation> {
+pub(super) fn project(state: &State) -> Vec<SemanticObservation> {
     let mut out = Vec::new();
     for (group, saved) in &state.groups {
         let name = match group {
@@ -25,15 +75,18 @@ pub fn project(state: &State) -> Vec<SemanticObservation> {
             SoundGroup::Contact => "Contact",
         };
         for (part, release) in saved.history.iter().enumerate() {
-            observation(
-                &mut out,
-                format!("effect.{name}.part{part}.release_active"),
-                u8::from(matches!(release, sound::ReleaseMemory::Active(_))),
-            );
-            observation(
+            let phase = match release {
+                ReleaseMemory::Inactive => ReleasePhase::Inactive,
+                ReleaseMemory::Active(_) => ReleasePhase::Active,
+            };
+            out.push(SemanticObservation {
+                field: format!("effect.{name}.part{part}{RELEASE_ACTIVE}"),
+                value: SemanticValue::ReleasePhase(phase),
+            });
+            quantity(
                 &mut out,
                 format!("effect.{name}.part{part}.release_remaining"),
-                release.remaining(),
+                i64::from(release.remaining()),
             );
         }
     }
@@ -67,18 +120,26 @@ pub fn project(state: &State) -> Vec<SemanticObservation> {
             ("offset", i64::from(offset)),
             ("strength", i64::from(track.strength)),
         ] {
-            observation(&mut out, format!("track{index}.{name}"), value);
+            quantity(&mut out, format!("track{index}.{name}"), value);
         }
         if let Some(ramp) = &track.ramp {
-            observation(&mut out, format!("track{index}.ramp_target"), ramp.target);
-            observation(
+            quantity(
+                &mut out,
+                format!("track{index}.ramp_target"),
+                i64::from(ramp.target),
+            );
+            quantity(
                 &mut out,
                 format!("track{index}.ramp_increment"),
-                ramp.increment,
+                i64::from(ramp.increment),
             );
         }
     }
-    let mix = &state.song.mix;
+    mix_fields(&state.song.mix, &mut out);
+    out
+}
+
+fn mix_fields(mix: &sound::SongMix, out: &mut Vec<SemanticObservation>) {
     for (index, voice) in [
         sound::VoiceId::FirstMusic,
         sound::VoiceId::SecondMusic,
@@ -92,17 +153,20 @@ pub fn project(state: &State) -> Vec<SemanticObservation> {
     .iter()
     .enumerate()
     {
-        observation(
-            &mut out,
-            format!("mix.echo_voice{index}"),
-            u8::from(mix.echo_voices.contains(voice)),
-        );
+        let input = if mix.echo_voices.contains(voice) {
+            EchoInput::Included
+        } else {
+            EchoInput::Excluded
+        };
+        out.push(SemanticObservation {
+            field: format!("{ECHO_VOICE}{index}"),
+            value: SemanticValue::EchoInput(input),
+        });
     }
-    observation(
-        &mut out,
-        String::from("mix.echo_enabled"),
-        u8::from(bool::from(mix.echo_enabled)),
-    );
+    out.push(SemanticObservation {
+        field: String::from(ECHO_ENABLED),
+        value: SemanticValue::EchoWrites(mix.echo_enabled),
+    });
     for (name, value) in [
         ("percussion", mix.percussion),
         ("master", mix.master.0),
@@ -112,7 +176,9 @@ pub fn project(state: &State) -> Vec<SemanticObservation> {
         ("feedback", u16::from(mix.feedback)),
         ("filter", mix.filter),
     ] {
-        observation(&mut out, format!("mix.{name}"), value);
+        quantity(out, format!("mix.{name}"), i64::from(value));
     }
-    out
 }
+
+#[cfg(test)]
+mod tests;

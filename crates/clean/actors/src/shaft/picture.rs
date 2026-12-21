@@ -114,15 +114,20 @@ pub enum BodyChoice {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum ElevatorAtStart {
     Unlocked,
     Locked,
 }
 
-types::stored_choice!(ElevatorAtStart, false => Unlocked, true => Locked);
-
 impl ElevatorAtStart {
+    #[must_use]
+    pub const fn room_lock(self) -> types::RoomLock {
+        match self {
+            Self::Unlocked => types::RoomLock::Open,
+            Self::Locked => types::RoomLock::Locked,
+        }
+    }
+
     #[must_use]
     pub const fn is_locked(self) -> bool {
         matches!(self, Self::Locked)
@@ -158,34 +163,24 @@ impl ShaftRoute {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum ShaftRoomWork {
     Continued,
     Held,
 }
 
-impl From<bool> for ShaftRoomWork {
-    fn from(new_work: bool) -> Self {
-        if new_work {
-            Self::Continued
-        } else {
-            Self::Held
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum OverlayVisit {
     Visited,
     Skipped,
 }
 
-impl From<bool> for OverlayVisit {
-    fn from(visited: bool) -> Self {
-        if visited {
-            Self::Visited
-        } else {
-            Self::Skipped
+impl OverlayVisit {
+    #[must_use]
+    pub const fn from_turn(turn: Option<super::overlay::OverlayTurn>) -> Self {
+        match turn {
+            Some(_) => Self::Visited,
+            None => Self::Skipped,
         }
     }
 }

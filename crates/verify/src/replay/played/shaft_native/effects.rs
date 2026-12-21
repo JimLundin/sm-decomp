@@ -14,7 +14,7 @@ const PROJECTILE_X: usize = 0x1a4b;
 const PROJECTILE_Y: usize = 0x1a93;
 const PROJECTILE_CLIP: usize = 0x1b47;
 const DUST_OR_EXPLOSION: u16 = 0xe509;
-const SOUND_LIMIT: u8 = 6;
+const SOUND_LIMIT: sound::CueAllowance = sound::CueAllowance::Six;
 
 fn fresh_particle(frame: &Frame<'_>) -> Result<Option<(RumbleParticle, Pair<Px>)>, Outcome> {
     let mut particle = None;
@@ -75,7 +75,13 @@ fn burst(
     let (particle, centre) = match (visit, fresh_particle(frame)?) {
         (super::Visit::Burst | super::Visit::FinalBurst, Some(spawn)) => spawn,
         (super::Visit::FinalBurst, None)
-            if matches!(before, Some(Overlay::Rumble { next: 1, .. })) =>
+            if matches!(
+                before,
+                Some(Overlay::Rumble {
+                    next: actors::shaft::overlay::BurstPoint::Second,
+                    ..
+                })
+            ) =>
         {
             culled_particle(frame)?
         }
@@ -109,7 +115,7 @@ fn lights(before: &FrameRecord) -> Result<Lights, Outcome> {
 
 fn observations(
     burst: Option<RumbleBurst>,
-    limit: Option<u8>,
+    limit: Option<sound::CueAllowance>,
     lights: Option<Lights>,
 ) -> Result<[Observation; 3], Outcome> {
     Ok([
@@ -157,7 +163,7 @@ pub(crate) fn actual(
         .find(|offer| {
             offer.cue == sound::CueId::ShaftExplosion && offer.queue == sound::SoundGroup::Ambient
         })
-        .map(|offer| offer.allowance.cues());
+        .map(|offer| offer.allowance);
     observations(burst, limit, turn.and_then(|t| t.lights))
 }
 

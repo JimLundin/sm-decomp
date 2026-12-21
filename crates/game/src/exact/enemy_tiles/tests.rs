@@ -1,19 +1,49 @@
 use super::*;
+use crate::exact::encode::display::RoomDisplay;
+use data::assets::actors::{CERES_DOOR, EnemyTileSource};
+use data::assets::art::Tile;
+
+const COMMON: EnemyTileSource = EnemyTileSource::Common;
+const DOORS: EnemyTileSource = EnemyTileSource::Species(CERES_DOOR);
+
+fn sheets() -> EnemySheets {
+    let mut common = Tile::default();
+    common.0[0] = [1, 2, 4, 8, 3, 12, 0, 0];
+    let mut doors = Tile::default();
+    doors.0[7] = [4, 8, 12, 0, 4, 8, 12, 0];
+    EnemySheets::from([
+        (COMMON, TileSheet(vec![common])),
+        (DOORS, TileSheet(vec![doors])),
+    ])
+}
 
 #[test]
 fn rejects_invalid_arrival_preparation_atomically() {
-    let mut uploads = EnemyUploads::Waiting(vec![
-        EnemyTilePatch {
-            offset: 0,
-            bytes: vec![0x12, 0x34],
-        },
-        EnemyTilePatch {
-            offset: ENEMY_SHEET_BYTES - 1,
-            bytes: vec![0x56, 0x78],
-        },
-    ]);
+    let patches = |first_sheet_tile| {
+        EnemyUploads::Waiting(vec![
+            EnemyTilePatch {
+                first_sheet_tile: TileRef(0),
+                source: COMMON,
+            },
+            EnemyTilePatch {
+                first_sheet_tile,
+                source: DOORS,
+            },
+        ])
+    };
+    let mut sheets = sheets();
+    let mut uploads = patches(TileRef(320));
     let before = uploads.clone();
-    assert_eq!(uploads.prepare(), None);
+    assert_eq!(uploads.prepare(&sheets), None);
+    assert_eq!(uploads, before);
+
+    let mut uploads = patches(TileRef(319));
+    let before = uploads.clone();
+    sheets.get_mut(&DOORS).unwrap().0[0].0[0][0] = 16;
+    assert_eq!(uploads.prepare(&sheets), None);
+    assert_eq!(uploads, before);
+    sheets.remove(&DOORS);
+    assert_eq!(uploads.prepare(&sheets), None);
     assert_eq!(uploads, before);
 }
 
@@ -33,33 +63,45 @@ fn rejects_an_invalid_restored_transfer_cursor_without_queueing() {
 
 #[test]
 fn validates_every_door_tile_range_before_installing() {
-    let mut vram = [0; 4];
-    let tiles = [
+    let mut vram = vec![0x9876; 0x6020];
+    let mut sheets = sheets();
+    let mut tiles = [
         DoorEnemyTiles {
-            to: 1,
-            words: vec![0x0102],
+            first_sprite_tile: TileRef(1),
+            source: COMMON,
         },
         DoorEnemyTiles {
-            to: 3,
-            words: vec![0x0304, 0x0506],
+            first_sprite_tile: TileRef(2),
+            source: DOORS,
         },
     ];
+    for display in [RoomDisplay::Encode, RoomDisplay::Discard] {
+        assert_eq!(install_tiles(&mut vram, &tiles, &sheets, display), None);
+    }
+    tiles[1].first_sprite_tile = TileRef(0);
+    sheets.get_mut(&DOORS).unwrap().0[0].0[0][0] = 16;
     assert_eq!(
-        install_tiles(
-            &mut vram,
-            &tiles,
-            super::super::encode::display::RoomDisplay::Encode
-        ),
+        install_tiles(&mut vram, &tiles, &sheets, RoomDisplay::Encode),
         None
     );
-    assert_eq!(vram, [0; 4]);
+    sheets.remove(&DOORS);
     assert_eq!(
-        install_tiles(
-            &mut vram,
-            &tiles[..1],
-            super::super::encode::display::RoomDisplay::Encode
-        ),
+        install_tiles(&mut vram, &tiles, &sheets, RoomDisplay::Encode),
+        None
+    );
+    assert!(vram.iter().all(|word| *word == 0x9876));
+    assert_eq!(
+        install_tiles(&mut vram, &tiles[..1], &sheets, RoomDisplay::Discard),
         Some(())
     );
-    assert_eq!(vram, [0, 0x0102, 0, 0]);
+    assert!(vram.iter().all(|word| *word == 0x9876));
+    assert_eq!(
+        install_tiles(&mut vram, &tiles[..1], &sheets, RoomDisplay::Encode),
+        Some(())
+    );
+    assert!(vram[..0x6010].iter().all(|word| *word == 0x9876));
+    assert_eq!(
+        vram[0x6010..],
+        [0x4888, 0, 0, 0, 0, 0, 0, 0, 0x1424, 0, 0, 0, 0, 0, 0, 0]
+    );
 }

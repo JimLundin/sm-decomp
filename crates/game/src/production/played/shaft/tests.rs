@@ -4,7 +4,7 @@ use crate::production::tests::fixtures;
 use actors::population::stage::Stage;
 use actors::shaft::pad::PadAndCover;
 use core::num::Wrapping;
-use rooms::doors::{Doors, FadeTime, Passage};
+use rooms::doors::FadeTime;
 use types::{Pair, Parts};
 
 fn on_the_pad(wait: u16) -> PadAndCover {
@@ -157,17 +157,7 @@ fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_
             &mut shaft.station.actors,
             &actors::population::roster::HeadActor::Lights,
         );
-        shaft.passage.doors = Doors::Passing(Passage {
-            phase,
-            door: rooms::doors::Door {
-                doorway: types::DoorwayId(0),
-                items_dark: rooms::doors::ItemVisibility::Visible,
-            },
-            arrival: None,
-            slide_frames: 0,
-            contents: rooms::doors::ContentsProgress::BeforeSet,
-            pending_music: Vec::new(),
-        });
+        shaft.passage.doors = crate::production::played::tests::doors_at(phase);
         let outputs = play_with(
             (&mut shaft, &mut crate::production::played::tests::clock()),
             &content,

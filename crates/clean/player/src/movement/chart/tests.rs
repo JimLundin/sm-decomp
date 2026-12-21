@@ -232,7 +232,7 @@ fn moments() -> Vec<Moment> {
         .flat_map(|motion| ITEMS_READ.map(|item| (motion, item)));
     motions
         .flat_map(|((support, speed), item)| {
-            let items: Set<Item> = item.iter().map(|&i| (i, true)).collect();
+            let items: Set<Item> = item.iter().copied().collect();
             EVERY_MET.map(|met| Moment {
                 pad: Buttons(0),
                 pressed: Buttons(0),

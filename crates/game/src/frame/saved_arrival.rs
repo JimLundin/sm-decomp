@@ -2,14 +2,14 @@ use std::sync::Arc;
 
 use super::played::{self, front_end};
 use super::{
-    Borrowed, Bus, Content, Context, FrameInput, Identity, Production, ProductionFault, RoomOutput,
+    Borrowed, Bus, Content, Context, Identity, Production, ProductionFault, RoomOutput,
     SceneContent, SceneFrame, SceneOutputs, System, Unsupported, systems,
 };
 use crate::{ModeState, VideoState};
 use scenes::arrival::{SavedArrivalBegun, SavedArrivalStation};
 use session::progress::{DoorId, Inventory, LocationId, MapStatus, Progress, Remembered};
+use types::WholeEnergy;
 use types::supplies::{Reserve, Supplies};
-use types::{Pair, WholeEnergy};
 
 #[derive(Clone, Copy, Debug)]
 pub struct FirstCut<'a> {
@@ -25,18 +25,6 @@ pub struct Started {
 }
 
 impl Production {
-    pub fn advance(&mut self, input: FrameInput<'_>) -> Result<Bus, ProductionFault> {
-        if let Some(SceneFrame::SavedArrival(cut)) = input.borrowed.scene {
-            return self.start_saved_arrival(input.borrowed, cut);
-        }
-        let mut candidate = self.state.clone();
-        let Context { content, rules, .. } = self.context.as_ref();
-        let bus = systems::FrameWork::systems(&mut candidate, content, rules)
-            .advance(self.selection, input.borrowed)?;
-        self.state = candidate;
-        Ok(bus)
-    }
-
     pub(super) fn start_saved_arrival<'a>(
         &mut self,
         mut input: Borrowed<'a>,
@@ -52,7 +40,7 @@ impl Production {
         {
             return Err(wrong);
         }
-        if !self.selection[System::Scene] {
+        if !self.selection.contains(System::Scene) {
             return Err(wrong);
         }
         let Some(ModeState::FrontEnd(front)) = candidate.mode.take() else {
@@ -127,6 +115,7 @@ impl Production {
             room,
         })));
         self.state = candidate;
+        self.journey = None;
         self.context = Arc::new(Context {
             content,
             rules,
@@ -164,7 +153,7 @@ fn owners(begun: &SavedArrivalBegun) -> Option<(Progress, hud::HudState, WholeEn
         emptied: Remembered(stored.items.0.iter().copied().map(LocationId).collect()),
         opened: Remembered(stored.doors.0.iter().copied().map(DoorId).collect()),
         maps: enum_map::EnumMap::from_fn(|area| {
-            if stored.maps_collected[area] {
+            if stored.maps_collected.contains(area) {
                 MapStatus::Downloaded
             } else {
                 MapStatus::Unmapped
@@ -176,13 +165,7 @@ fn owners(begun: &SavedArrivalBegun) -> Option<(Progress, hud::HudState, WholeEn
     };
     let area = begun.station.area;
     let bitmap = run.maps[area].as_slice().try_into().ok()?;
-    let data::map::MapCells(rows) = data::map::MapCells::from_bitmap(bitmap);
-    let mut explored = hud::MapCellSet::default();
-    for (y, row) in (0..).zip(rows) {
-        for x in 0..i32::from(data::map::MAP_COLUMNS) {
-            explored.set(Pair { x, y }, row & (1u64 << x) != 0);
-        }
-    }
+    let explored = crate::content::map_cells(&data::map::MapCells::from_bitmap(bitmap));
     let hud = hud::HudState::before_opening(begun.countdown, &explored);
     Some((progress, hud, WholeEnergy::new(profile.energy.count)?))
 }

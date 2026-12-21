@@ -1,4 +1,4 @@
-use super::{Approach, CheckpointStep, DoorCase, Motion, Transition, cell, position, replace};
+use super::{Approach, DoorCase, Motion, Transition, cell, position, replace};
 use crate::replay::authored_rooms::{load, loader};
 use game::production::played::room_video::RoomVideo;
 use game::production::played::{self, Inputs, frame::State as FrameClock};
@@ -18,16 +18,18 @@ struct Scenario {
 impl Scenario {
     fn fresh(&self) -> played::State {
         let mut state = self.source.clone();
-        state.passage.room = load(&self.admitted.rooms, &self.admitted.door_program).unwrap();
+        let content = self.admitted.content();
+        state.passage.room = load(&content.rooms, &content.door_program).unwrap();
         state
     }
 
-    fn enter(&self, state: &mut played::State, approach: &Approach, motion: &Motion) {
+    fn enter(state: &mut played::State, approach: &Approach, motion: &Motion) {
         let samus = approach.samus(motion);
         state.samus.movement = samus;
         state.samus.figure.pose = samus.pose;
         state.samus.figure.sprite = player::pose::Sprite::Plain;
-        state.samus.appearance = player::appearance::Appearance::initialized(self.input.energy);
+        state.samus.appearance =
+            player::appearance::Appearance::initialized(state.health.energy.whole);
         let [x, y] = approach.position;
         let below = y
             .checked_add(approach.radius[1])
@@ -77,7 +79,8 @@ impl Scenario {
 
     fn restore(&self, state: &played::State) -> played::State {
         let mut fresh = state.clone();
-        fresh.passage.room = load(&self.admitted.rooms, &self.admitted.door_program).unwrap();
+        let content = self.admitted.content();
+        fresh.passage.room = load(&content.rooms, &content.door_program).unwrap();
         fresh.passage.doors = Doors::Play;
         fresh.passage.station = self.source.passage.station;
         fresh.passage.map_room = self.source.passage.map_room;
@@ -102,8 +105,7 @@ impl Scenario {
         let output = self.step(state, (&mut room_video, &mut clock, &mut progress));
         let movement = output.movement.unwrap();
         let reached: Vec<_> = movement
-            .reached
-            .iter()
+            .reached_touches()
             .filter(|touch| touch.way == types::Way::Move(Heading::Right))
             .map(|touch| [touch.cell.x, touch.cell.y])
             .filter(|point| watched_footprint(case, *point))
@@ -261,23 +263,21 @@ fn passing() -> played::passage::Passing {
     use played::{ShaftBackground, arrival, passage};
     passage::Passing {
         timing: passage::Timing {
-            work_begun: true.into(),
-            work_done: true.into(),
-            publishes: true.into(),
-            shaft_slide_latch: true.into(),
+            work_begun: passage::WorkStart::Began,
+            work_done: rooms::doors::PassageWork::Ready,
+            publishes: rooms::doors::PassagePublication::Publishes,
+            shaft_slide_latch: rooms::doors::PassagePublication::Publishes,
         },
         admitted: passage::Admitted {
+            blocks: tilemap::Run::Runs,
             contents: rooms::doors::ContentsProgress::BeforeSet,
             enemy_tiles: passage::EnemyTileTransfer::Waiting,
             shaft_background: ShaftBackground::Pending,
-            shaft_raster: passage::ShaftRaster::Pending,
-            room_hdma: passage::RoomHdma::Hold,
             audio: passage::PassageAudio {
                 service: passage::RoomSoundService::All(sound::EffectService::Withheld),
-                sounds_sent: true.into(),
+                sounds_sent: rooms::doors::PassageSounds::Sent,
                 music: crate::replay::music_request::READY_IN_SILENCE,
             },
-            random: None,
             start: arrival::Readiness::NotYet,
         },
     }
@@ -311,7 +311,7 @@ pub(crate) fn run(case: &DoorCase) {
 
     for stage in &case.stage {
         if let Some(redirect) = &stage.redirect {
-            let mut content = (*scenario.admitted).clone();
+            let mut content = scenario.admitted.content().clone();
             content.rooms = case.rooms(content.rooms, Some(redirect));
             content.loader = loader(&content.rooms).unwrap();
             scenario.admitted =
@@ -325,10 +325,10 @@ pub(crate) fn run(case: &DoorCase) {
                 types::room_cell::CellKind::Solid,
             );
         }
-        if stage.save == CheckpointStep::Requested {
+        if stage.save.is_some() {
             saved = Some(origin.passage_checkpoint().unwrap());
         }
-        if stage.restore == CheckpointStep::Requested {
+        if stage.restore.is_some() {
             let mut fresh = scenario.fresh();
             check(
                 case,
@@ -356,7 +356,11 @@ pub(crate) fn run(case: &DoorCase) {
 }
 
 fn check(case: &DoorCase, scenario: &Scenario, live: &played::State, contacts: &[super::Contact]) {
-    case.check_contacts(&scenario.admitted.rooms, &live.passage.room, contacts);
+    case.check_contacts(
+        &scenario.admitted.content().rooms,
+        &live.passage.room,
+        contacts,
+    );
 }
 
 impl Scenario {
@@ -367,7 +371,7 @@ impl Scenario {
             .iter()
             .find(|a| a.name == expected.approach)
             .unwrap();
-        self.enter(&mut live, approach, &case.motion);
+        Self::enter(&mut live, approach, &case.motion);
         let mut restored = self.restore(&live);
         self.observe(case, &mut live, expected);
         self.observe(case, &mut restored, expected);

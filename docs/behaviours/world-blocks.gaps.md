@@ -10,10 +10,11 @@ motion's questions; the rows below are the inputs it lacks or stands in for.
 | What she meets outside the room | Above and below the room, and past its cells, the original reads earlier memory (`PastTheEdges`). No production producer supplies it: a question the model answers as outside is typed Unsupported once her movement step returns (`MotionRefusal::Outside`). |
 | An item's cell | A `TouchBlock` marked `Other` that is an item's has no producer until W3 ([domain plan](../architecture/domains.toml), W3). Her touch of it is typed Unsupported, as every touch of an answered cell is (below). A room that places an item is refused already (above). The replay case movement/W15 meets the Morph Ball's item cell at cut 817 and holds there as a boundary: W3's. W15 was the only indexed case of her wall jump (samus-movement); its wall test and reached cells at 817 are uncompared until W3 gives the item cell a producer. |
 | Her touches of answered cells | What a bomb block or a touch block answers her touch (`AnswersToHerMotion`) is the blocks' step's, and no request sender hands it her touches (#1023): a touch of one is typed Unsupported once her movement step returns (`MissingTouchAnswer`). |
+| Motion for live block replies | The selected scroll continuation admits ordinary run momentum. Its player scope excludes enabled Speed Booster and Screw Attack, a carried full boost or Screw Attack figure, and active shinespark. A held player adds no movement. Standalone block vectors supply a set of motion modes for the frame. Live speed and bomb block replies need the stage and pose at each query, including looks after the clip advances and queries after a boost loss. A turn can gain and lose full boost between its start and end. The ordinary player model has no shinespark pose or stored charge. The live exchange remains outside the scroll continuation. |
 | The spans her motion asks about | samus-movement asks about one cell at a time, so the caller hands in each question as a span of one cell. Spans past the room's left and top edges reach production once samus-movement asks about spans (#1062). |
-| The room's reactions in its content | The importer's reactions show a pattern as cells, not the spec's lines (§2), so the room's content holds none until the importer gives lines. Nothing in play steps the blocks (#1023), so no reaction is read. |
-| The places at a room's start | Play builds a room's places free: clearing them as a room loads is R2's. Nothing in play steps the blocks (#1023). A played seed's places aren't decoded from the record. |
-| The screens before the first room | A preset room's screens past its own keep what memory held. Before the new game's first room no production owner holds them, so the played runs read them from the record at the start's seed, their producer and timing unproved. |
+| The room's reactions in its content | The room's content holds no breakable-block reaction programs. The scoped scroll step reads the room's installed scroll placements. The wider gameplay reactions still need a live request sender and their authored programs (#1023). |
+| The places at a room's start | RoomStart clears the preceding places and installs this room's placements. General played seeds do not decode native pending places. A constructed scroll continuation must carry its places in the production checkpoint. |
+| The screens before the first room | [RoomStart](world-blocks.md#roomstart) fills unused preset screens with Closed when no room preceded the start. A scoped room seed supplies its own screen history. The checkpoint carries later edits. [Observation and controls](world-room-loader.decode.md#screen-history-and-the-camera) |
 
 ## Content and comparison limits
 
@@ -26,10 +27,19 @@ motion's questions; the rows below are the inputs it lacks or stands in for.
   placement in valid room content; the original can search forever without one. The clean
   model does not reproduce that hang or report the missing placement as an error. Required
   room-content validation and integrated handling of that invalid room remain unproved.
-- **A stand-in chain that loops.** Level import and bounded movement reject extension cycles.
-  The original can follow such a chain forever. This covers imported or independently
-  admitted movement geometry; validation of cycles introduced by a running block reaction
-  still needs the integrated Blocks-to-Movement path.
+- **A stand-in chain that loops.** Level import rejects extension cycles.
+  Scroll room admission refuses a cycle in installed or restored geometry before any
+  movement query. The original can follow such a chain forever. Validation of cycles
+  introduced by a running block reaction still needs the integrated Blocks-to-Movement path.
+- **More than one scroll placement at a cell.** A native touch of a duplicated nonzero cell
+  selects one installed placement. The generic Blocks model can mark both pending. The
+  selected scroll continuation refuses this state on install and restore. It accepts
+  repeated reservations for a single pending placement.
+- **A pending scroll without its reserved place.** The selected scroll continuation refuses
+  an installed or restored state with too few reserved places to cover its pending scrolls.
+  It also refuses a reservation when no scroll is pending. These checks apply
+  to a held player with no new requests. The generic Blocks step assumes that
+  its pending scrolls follow the reservation rule in [ScrollCells](world-blocks.md#scrollcells).
 - **Reacting cells whose tables end before their mark.** The content importer accepts only
   its defined reaction tables and named tolerated entries. The original can read the next
   table or code bytes as a reaction. See the
@@ -40,6 +50,21 @@ motion's questions; the rows below are the inputs it lacks or stands in for.
 - **Patterns past the room's edge.** The blocks contract requires patterns to stay inside
   the admitted room. The original's linear addressing can wrap them into another row or
   write beyond the room. Room-loading support for arbitrary custom patterns is unavailable.
+- **A stand-in whose target is on row 256 or later.** The original follows the target as a
+  room cell. The current movement re-asks through a geometric span whose first row wraps at
+  256. The selected scroll continuation gives typed Unsupported for such a target in an
+  installed or restored room. Its admitted stand-ins and direct counted spans still work,
+  including the direct span whose count reaches room row 279. Movement-only replay
+  retains its existing projection. The live follow-up that preserves the addressed row
+  remains outside this scope.
+- **An inside sample outside the original's coordinate range.** The original's inside-cell
+  lookup yields no addressed room cell when either coordinate falls outside 0 through
+  4,095 px. Any subsequent read outside the room depends on other memory.
+  The selected scroll continuation returns typed Unsupported for such a point before
+  applying any scroll change, even if movement would count to an inside cell or follow a
+  stand-in. It admits the original's in-range right-edge alias. Movement-only replay
+  retains its existing projection, and the selected scope leaves general handling of
+  skipped inside samples to a later movement and block exchange.
 - **A span that steps past the level's last word.** The blocks contract counts each next
   cell of a span down a column from the one before, mod 32,768. The original adds the room's
   width twice to a byte offset, the second add taking the first's carry, so a step whose first

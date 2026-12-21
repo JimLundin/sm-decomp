@@ -25,10 +25,6 @@ use sound::{
 };
 use types::{Pair, Px, Side};
 
-mod flag;
-
-use flag::RecordedFlag;
-
 const PLACE: Pair<Px> = Pair {
     x: Wrapping(0x80),
     y: Wrapping(0x60),
@@ -104,6 +100,12 @@ enum Seen {
     Unplaced(Unplaced),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum ShutterBlocking {
+    Clear,
+    Blocks,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Vector {
@@ -114,7 +116,7 @@ struct Vector {
     source: Source,
     takes: Vec<Take>,
     states: Vec<Seen>,
-    blocking: Vec<RecordedFlag>,
+    blocking: Vec<ShutterBlocking>,
     clicks: Vec<usize>,
     #[serde(default)]
     proposed_clicks: Option<Vec<usize>>,
@@ -127,7 +129,7 @@ struct Vector {
 #[derive(Debug, PartialEq, Eq)]
 struct Observed {
     state: Seen,
-    blocking: RecordedFlag,
+    blocking: ShutterBlocking,
     clicks: usize,
     proposed: usize,
 }
@@ -170,8 +172,12 @@ fn seen(actors: &SupplementaryActors) -> Seen {
     }
 }
 
-fn flag(boxes: &[types::Hitbox]) -> RecordedFlag {
-    RecordedFlag::from(!boxes.is_empty())
+fn shutter_blocking(boxes: &[types::Hitbox]) -> ShutterBlocking {
+    if boxes.is_empty() {
+        ShutterBlocking::Clear
+    } else {
+        ShutterBlocking::Blocks
+    }
 }
 
 impl Room {
@@ -187,7 +193,7 @@ impl Room {
     fn standing(&self) -> Observed {
         Observed {
             state: seen(&self.actors),
-            blocking: flag(&self.actors.blocking()),
+            blocking: shutter_blocking(&self.actors.blocking()),
             clicks: 0,
             proposed: 0,
         }
@@ -201,7 +207,7 @@ impl Room {
             }
             None => Observed {
                 state: Seen::Unplaced(Unplaced::Refused),
-                blocking: RecordedFlag::Clear,
+                blocking: ShutterBlocking::Clear,
                 clicks: 0,
                 proposed: 0,
             },
@@ -237,7 +243,7 @@ impl Room {
         self.actors = turn.candidate;
         Observed {
             state: seen(&self.actors),
-            blocking: flag(&turn.blocking),
+            blocking: shutter_blocking(&turn.blocking),
             clicks,
             proposed,
         }
@@ -257,7 +263,7 @@ impl Room {
         assert_eq!(sender.into_state(), before);
         Observed {
             state: seen(&self.actors),
-            blocking: flag(&turn.blocking),
+            blocking: shutter_blocking(&turn.blocking),
             clicks: 0,
             proposed: turn.deferred.len(),
         }

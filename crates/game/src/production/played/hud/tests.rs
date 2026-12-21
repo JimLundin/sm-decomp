@@ -1,6 +1,6 @@
 use super::super::State;
 use super::super::tests::{clock, content, hud_frame, inputs, passing, rules, state};
-use super::{HudFrame, UnproducedInput, countdown_begun};
+use super::{HudFrame, UnproducedInput};
 use crate::production::played::room_video::RoomVideo;
 use hud::{
     BegunCountdown, Countdown, CountdownAge, CountdownPlace, FrameOutputs, StartTime, TimeLeft,
@@ -32,11 +32,20 @@ fn frame_of_play(
 
 #[test]
 fn the_doors_read_the_countdown_started_by_the_hud() {
+    use super::super::tests::play;
+    use actors::population::stage::Stage;
+    use rooms::doors::{Activity, Door, Doors, ItemVisibility, Passage};
+
     let played = state(Vec::new());
-    assert_eq!(
-        countdown_begun(&played.hud),
-        rooms::doors::PassageTimer::Dormant
-    );
+    let offers_clock = |mut room: State| {
+        room.passage.doors = Doors::Passing(Passage::through(Door {
+            doorway: types::DoorwayId(0),
+            items_dark: ItemVisibility::Visible,
+        }));
+        let turn = play(&mut room, types::Buttons::default(), Stage::Calm).unwrap();
+        turn.doors.runs.contains(Activity::Timer)
+    };
+    assert!(!offers_clock(played.clone()));
     let mut after = post_move(&played, &played.samus.movement);
     after.countdown_start = StartTime::new(1, 0);
     let (hud, _) = played
@@ -46,7 +55,7 @@ fn the_doors_read_the_countdown_started_by_the_hud() {
             (&content(), &rules()),
         )
         .unwrap();
-    assert_eq!(countdown_begun(&hud), rooms::doors::PassageTimer::Running);
+    assert!(offers_clock(State { hud, ..played }));
 }
 
 #[test]
@@ -102,6 +111,7 @@ fn the_switch_reads_her_facing_as_the_frame_begins() {
 
 #[test]
 fn the_shafts_lock_passes_the_elevator_as_who_moves_her() {
+    use actors::shaft::picture::ElevatorAtStart;
     use actors::shaft::rotation::{ShaftRotation, ShaftRotationMode, TiltDirection};
     use types::ceres_shaft::ShaftView;
 
@@ -123,15 +133,11 @@ fn the_shafts_lock_passes_the_elevator_as_who_moves_her() {
             },
         },
         effects: crate::production::played::shaft::ShaftEffects::default(),
-        locked: if locked {
-            actors::shaft::picture::ElevatorAtStart::Locked
-        } else {
-            actors::shaft::picture::ElevatorAtStart::Unlocked
-        },
+        locked,
     };
     for (locked, moved_by) in [
-        (false, hud::MovedBy::Player),
-        (true, hud::MovedBy::Elevator),
+        (ElevatorAtStart::Unlocked, hud::MovedBy::Player),
+        (ElevatorAtStart::Locked, hud::MovedBy::Elevator),
     ] {
         played.station.escape_shaft = Some(shaft(locked));
         assert_eq!(inputs_after(&played, &after).moved_by, moved_by);
@@ -168,7 +174,7 @@ fn a_frame_with_a_selection_a_drop_could_clear_is_refused() {
 fn a_frame_with_the_grapple_beam_on_is_refused() {
     let played = state(Vec::new());
     let mut hud = hud_frame();
-    hud.stock_at_start.equipped[types::Item::GrappleBeam] = true;
+    hud.stock_at_start.equipped.insert(types::Item::GrappleBeam);
     assert_eq!(
         hud_frame_of(&played, &hud),
         Err(super::super::Fault::HudInput(UnproducedInput::GrappleBeam))
@@ -176,11 +182,34 @@ fn a_frame_with_the_grapple_beam_on_is_refused() {
 }
 
 #[test]
+fn locked_hud_takes_stock_and_the_current_map_from_live_progress() {
+    use session::progress::{MapStatus, Progress};
+    use types::supplies::Ammo;
+
+    let room = state(Vec::new());
+    let mut progress = Progress::default();
+    let (_, empty) = room.locked_hud(&content(), &rules(), &progress);
+    assert_eq!(empty.map_collected, hud::AreaMap::Uncollected);
+    assert_eq!(empty.stock, hud_frame().stock_at_start);
+    progress
+        .inventory
+        .items_switched_on
+        .insert(types::Item::VariaSuit);
+    progress.inventory.supplies.ammunition[Ammo::Missiles].count = 3;
+    progress.maps[room.passage.room.area] = MapStatus::Downloaded;
+    let (_, loaded) = room.locked_hud(&content(), &rules(), &progress);
+    assert_eq!(loaded.map_collected, hud::AreaMap::Collected);
+    assert_eq!(loaded.stock.counts[Ammo::Missiles], 3);
+    assert_eq!(loaded.stock.equipped, progress.inventory.items_switched_on);
+}
+
+#[test]
 fn the_locked_hud_refuses_a_frame_with_a_selection() {
     use crate::production::blackout::Fault;
     let content = content();
     let prepare = |played: &State| {
-        let (mut locked, assets) = played.locked_hud(&content, &rules(), &hud_frame());
+        let (mut locked, assets) =
+            played.locked_hud(&content, &rules(), &session::progress::Progress::default());
         locked
             .prepare(
                 &assets,

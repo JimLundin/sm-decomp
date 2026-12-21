@@ -1,5 +1,7 @@
 use enum_map::EnumMap;
+use player::controls::{ControllerSample, bound_button};
 use player::pose::Action;
+use types::save_files::{Control, ControlBindings};
 use types::supplies::{Ammo, Selectable, Supplies};
 use types::{Facing, Item, Pair, Set, WholeEnergy};
 
@@ -22,23 +24,44 @@ impl StockAtStart {
     pub fn has(&self, item: Selectable) -> bool {
         match item {
             Selectable::Ammo(ammo) => self.counts[ammo] != 0,
-            Selectable::GrappleBeam => self.equipped[Item::GrappleBeam],
-            Selectable::XRayScope => self.equipped[Item::XRayScope],
+            Selectable::GrappleBeam => self.equipped.contains(Item::GrappleBeam),
+            Selectable::XRayScope => self.equipped.contains(Item::XRayScope),
         }
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Deserialize)]
 pub enum SelectButton {
     NotPressed,
     Pressed,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Deserialize)]
 pub enum CancelButton {
     NotPressed,
     Pressed,
     Held,
+}
+
+pub fn bound_item_controls(
+    sample: &ControllerSample,
+    bindings: &ControlBindings,
+) -> Result<(SelectButton, CancelButton), Control> {
+    let select = bound_button(bindings, Control::ItemSelect)?;
+    let cancel = bound_button(bindings, Control::ItemCancel)?;
+    let select = if sample.pressed.contains(select) {
+        SelectButton::Pressed
+    } else {
+        SelectButton::NotPressed
+    };
+    let cancel = if sample.pressed.contains(cancel) {
+        CancelButton::Pressed
+    } else if sample.held.contains(cancel) {
+        CancelButton::Held
+    } else {
+        CancelButton::NotPressed
+    };
+    Ok((select, cancel))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -63,37 +86,28 @@ pub struct Room {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum MiniMapTurn {
     Held,
     Runs,
 }
 
-types::stored_choice!(MiniMapTurn, false => Held, true => Runs);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum MiniMapWake {
     Unchanged,
     TurnOn,
 }
 
-types::stored_choice!(MiniMapWake, false => Unchanged, true => TurnOn);
-
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AreaMap {
     Uncollected,
     Collected,
 }
 
-types::stored_choice!(AreaMap, false => Uncollected, true => Collected);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum MotherBrainFall {
     NoFall,
     Falls,
 }
-
-types::stored_choice!(MotherBrainFall, false => NoFall, true => Falls);
 
 #[derive(Clone, Copy, Debug)]
 pub struct MiniMapInputs {

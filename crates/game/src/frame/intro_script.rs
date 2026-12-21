@@ -1,4 +1,4 @@
-use super::{AdvancePress, EncounterReplies, Fault, FightInput, IntroContent, State};
+use super::{AdvancePress, EncounterReplies, Fault, FightInput, State};
 use flow::modes::{
     IntroCutTiming, IntroOpeningReport, Mode, MusicLoadTiming, OpeningCut, OpeningCutRefusal,
     OpeningMusicContext, OpeningMusicPass, OpeningMusicState, OpeningRecipient, OpeningSceneWork,
@@ -6,9 +6,9 @@ use flow::modes::{
 };
 use scenes::intro::state::{IntroRoom, IntroStage};
 use scenes::intro::{
-    CutPermissions, Installation, IntroCut, IntroCutEvent, IntroInstallation, IntroReport,
-    IntroRoomContext, IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, IntroTiming, IntroWork, Offer,
-    Publication, RoomContributions, Rules, ScriptContext, take_cut,
+    CutPermissions, Installation, IntroContent, IntroCut, IntroCutEvent, IntroInstallation,
+    IntroReport, IntroRoomContext, IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, IntroTiming,
+    IntroWork, Offer, Publication, RoomContributions, Rules, ScriptContext, take_cut,
 };
 use scenes::menu::FrameEnd;
 use serde::{Deserialize, Serialize};
@@ -164,7 +164,7 @@ impl ScriptTurn {
         match self {
             Self::Interrupted(pressed) => pressed,
             Self::Frame(FrameEnd::OneFinished(pressed), _) => {
-                pressed.values().any(|&pressed| pressed).into()
+                crate::production::systems::intro_press(&pressed)
             }
             Self::Frame(_, _) | Self::Resume(_) => AdvancePress::None,
         }

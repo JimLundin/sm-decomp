@@ -11,13 +11,10 @@ pub struct FlashbackLoad {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum FlashbackLoadProgress {
     Waiting,
     Placed,
 }
-
-types::stored_choice!(FlashbackLoadProgress, false => Waiting, true => Placed);
 
 impl FlashbackLoad {
     #[must_use]

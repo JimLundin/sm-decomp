@@ -212,13 +212,13 @@ fn brightening_draws_once_at_work_start_and_releases_on_completion() {
     });
     let mut game = begin(room);
     let mut overrun = passing();
-    overrun.timing.work_done = false.into();
-    overrun.timing.publishes = false.into();
+    overrun.timing.work_done = rooms::doors::PassageWork::Pending;
+    overrun.timing.publishes = rooms::doors::PassagePublication::Held;
     let draw = advance(&mut game, &overrun, RoomDisplay::Discard).unwrap();
     assert_eq!(draw.effects, [suppressed_spin(0)]);
     assert_eq!(sender(&game).current.sounds, Sounds::Disabled);
     let mut completion = passing();
-    completion.timing.work_begun = false.into();
+    completion.timing.work_begun = session::modes::WorkStart::Continues;
     let resumed = advance(&mut game, &completion, RoomDisplay::Discard).unwrap();
     assert_eq!(resumed.effects, []);
     assert_eq!(sender(&game).current.sounds, Sounds::Enabled);

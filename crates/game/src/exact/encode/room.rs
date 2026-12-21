@@ -1,40 +1,21 @@
-use crate::exact::art::{cell_word, planar_2bpp, planar_4bpp, planar_words};
-use crate::exact::direct_dma::{Transfer, TransferPosition};
-use crate::exact::encode::dma;
+use crate::exact::art::{cell_word, planar_2bpp, planar_words};
 use crate::exact::vram_map::{
     RoomRegion, RoomTarget, VideoLayout::Room, index, place, room_region,
 };
 use crate::state::video::{VRAM_WORDS, Video, VramWord};
 use data::assets::art::{Cell, TILE_SIDE, TileSheet};
-use data::assets::landing_site::Graphics;
+use data::assets::landing_site::{Graphics, OBJECT_TILES};
 use data::assets::shaft::PlatformTile;
-use data::dma::STANDARD_OBJECT_SOURCE;
 use rooms::landing_load::Bytes;
 
 pub(crate) const STANDARD_OBJECT_LENGTH: u16 = 0x4000;
 
-pub(crate) const fn standard_object_transfer(to: VramWord, length: u16) -> Transfer {
-    Transfer::new(STANDARD_OBJECT_SOURCE, to, length)
-}
-
-pub(crate) fn standard_object_bytes(sheet: &TileSheet) -> Option<Vec<u8>> {
-    if !sheet.fits_4bpp() {
-        return None;
-    }
-    let encoded = planar_4bpp(sheet);
-    let rom_bytes = usize::from(STANDARD_OBJECT_SOURCE.offset.wrapping_neg());
-    if encoded.len() == rom_bytes {
-        Some(encoded)
-    } else {
-        None
-    }
-}
-
 pub(crate) fn standard_graphics(
     video: &mut Video,
     graphics: &Graphics,
-    (accepted, display): (u16, super::display::RoomDisplay),
-) -> Option<Transfer> {
+    display: super::display::RoomDisplay,
+) -> Option<()> {
+    graphics.validate().ok()?;
     let background = StandardBackground::prepare(
         &graphics.background,
         (
@@ -42,23 +23,12 @@ pub(crate) fn standard_graphics(
             super::tiles::word_bytes(room_region(RoomRegion::StandardBg3).len())?,
         ),
     )?;
-    let source = standard_object_bytes(&graphics.sprites)?;
-    let mut transfer =
-        standard_object_transfer(place(Room(RoomTarget::SpritePage)), STANDARD_OBJECT_LENGTH);
-    transfer
-        .advance_with_display(
-            &mut video.memory.vram,
-            &source,
-            (TransferPosition::ReadSelected(accepted), display),
-        )
-        .ok()?;
     background.install(video, display);
-    dma::project_vram_channel(video, &transfer);
     display.stage(|| {
         video.committed.set_gameplay_tile_layout();
         video.batch.registers.set_gameplay_tile_layout();
     });
-    Some(transfer)
+    Some(())
 }
 
 pub(crate) struct StandardBackground {
@@ -130,26 +100,14 @@ pub(crate) fn opening_hud(
 
 pub(crate) fn finish_standard_objects(
     video: &mut Video,
-    transfer: &mut Transfer,
-    (sheet, mapped_ram): (&TileSheet, &[u8]),
+    sheet: &TileSheet,
     display: super::display::RoomDisplay,
 ) -> Option<()> {
-    let mut source = standard_object_bytes(sheet)?;
-    let available = u16::try_from(source.len().checked_add(mapped_ram.len())?).ok()?;
-    if available > transfer.length {
+    if sheet.0.len() != OBJECT_TILES || !sheet.fits_4bpp() || video.memory.vram.len() != VRAM_WORDS
+    {
         return None;
     }
-    source.extend_from_slice(mapped_ram);
-    transfer
-        .advance_with_display(
-            &mut video.memory.vram,
-            &source,
-            (TransferPosition::BetweenReads(available), display),
-        )
-        .ok()?;
-    transfer
-        .retire_with_display(&mut video.memory.vram, display)
-        .ok()?;
+    display.stage(|| video.install_row(place(Room(RoomTarget::SpritePage)), planar_words(sheet)));
     Some(())
 }
 

@@ -1,6 +1,6 @@
 use core::num::Wrapping;
 
-use actors::clock::ActorClock;
+use actors::clock::{ActorClock, Participation};
 use actors::passage_fade::FadeSteps;
 use actors::population::contact::Her;
 use actors::population::rules::Rules;
@@ -28,8 +28,6 @@ use types::{Facing, Hit, Pair, PushFrames, Px, Side, VerticalSpeed};
 
 use super::source::Source;
 use crate::vent_fixture::vent_content;
-
-use crate::flag::RecordedFlag;
 
 #[test]
 fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
@@ -152,7 +150,7 @@ impl OverlayPhaseRow {
 #[serde(deny_unknown_fields)]
 struct OverlayInput {
     #[serde(default)]
-    place: RecordedFlag,
+    operation: OverlayOperation,
     anchor: [u16; 2],
     stage: Option<Stage>,
     count: Option<u16>,
@@ -182,17 +180,17 @@ enum DoorColoursRow {
 #[serde(deny_unknown_fields)]
 struct OverlayOutput {
     #[serde(default)]
-    upload: RecordedFlag,
+    upload: OverlayUpload,
     door_colours: Option<DoorColoursRow>,
     #[serde(default)]
-    figure: RecordedFlag,
+    figure: OverlayFigure,
     beacon: Option<u16>,
     platform: Option<PlatformRow>,
     particle: Option<ParticleRow>,
     centre: Option<[u16; 2]>,
     sound_limit: Option<u8>,
     #[serde(default)]
-    start_rotation: RecordedFlag,
+    start_rotation: RotationRequest,
 }
 
 impl OverlayVector {
@@ -202,25 +200,24 @@ impl OverlayVector {
 
     pub fn check(&self) {
         let anchor = point(self.input.anchor);
-        let (overlay, actual) = if self.input.place.is_set() {
+        let (overlay, actual) = if self.input.operation == OverlayOperation::Place {
             self.place(anchor)
         } else {
             self.turn(anchor)
         };
+        let phase = self.after.phase();
+        let (count, picture) = match (self.input.operation, phase) {
+            (OverlayOperation::Place, _) => (0, Some(clip::START)),
+            (OverlayOperation::Turn, ShaftOverlayPhase::Hidden) => (1, None),
+            (OverlayOperation::Turn, _) => (1, Some(reference_show())),
+        };
         assert_eq!(
             overlay,
             ShaftOverlay {
-                clock: ActorClock {
-                    count: u16::from(!self.input.place.is_set()),
-                    shake: 0
-                },
+                clock: ActorClock { count, shake: 0 },
                 anchor,
-                phase: self.after.phase(),
-                picture: match (self.input.place.is_set(), self.after.phase()) {
-                    (true, _) => Some(clip::START),
-                    (false, ShaftOverlayPhase::Hidden) => None,
-                    (false, _) => Some(reference_show()),
-                },
+                phase,
+                picture,
             },
             "{}: overlay state",
             self.id
@@ -236,7 +233,7 @@ impl OverlayVector {
         (
             placed.overlay,
             OverlayOutput {
-                upload: RecordedFlag::Set,
+                upload: OverlayUpload::Upload,
                 door_colours: Some(match placed.door_colours.colours {
                     ColourSet::Calm => DoorColoursRow::Calm,
                     ColourSet::Escape => DoorColoursRow::Escape,
@@ -282,7 +279,11 @@ impl OverlayVector {
         (
             overlay,
             OverlayOutput {
-                figure: turn.figure.is_some().into(),
+                figure: if turn.figure.is_some() {
+                    OverlayFigure::Drawn
+                } else {
+                    OverlayFigure::Omitted
+                },
                 beacon: turn
                     .lights
                     .and_then(|lights| lights.beacon)
@@ -304,7 +305,11 @@ impl OverlayVector {
                     assert_eq!(result.queue, sound::SoundGroup::Ambient);
                     result.allowance.cues()
                 }),
-                start_rotation: turn.start_rotation.is_some().into(),
+                start_rotation: if turn.start_rotation.is_some() {
+                    RotationRequest::Starts
+                } else {
+                    RotationRequest::Unchanged
+                },
                 ..OverlayOutput::default()
             },
         )
@@ -331,7 +336,7 @@ pub struct RotationVector {
     pub entries: Vec<String>,
     track: Vec<TiltRow>,
     #[serde(default)]
-    start: RecordedFlag,
+    start: RotationRequest,
     before: RotationRow,
     after: RotationRow,
 }
@@ -347,9 +352,9 @@ struct TiltRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RotationRow {
-    active: RecordedFlag,
+    mode: ShaftRotationMode,
     next: usize,
-    forward: RecordedFlag,
+    direction: TiltDirection,
     hold: u16,
     matrix: [i16; 4],
 }
@@ -357,13 +362,9 @@ struct RotationRow {
 impl RotationRow {
     fn state(&self) -> ShaftRotation {
         ShaftRotation {
-            mode: self.active.is_set().into(),
+            mode: self.mode,
             next: self.next,
-            direction: if self.forward.is_set() {
-                TiltDirection::Forward
-            } else {
-                TiltDirection::Backward
-            },
+            direction: self.direction,
             hold: self.hold,
             view: ShaftView {
                 pivot: point([123, 231]),
@@ -388,7 +389,7 @@ impl RotationVector {
         let saved = self.before.state();
         let mut state = restore(&saved);
         assert_eq!(state, saved);
-        let start = if self.start.is_set() {
+        let start = if self.start == RotationRequest::Starts {
             Some(StartShaftRotation)
         } else {
             None
@@ -413,8 +414,8 @@ pub struct ReachVector {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ReachInput {
-    active: RecordedFlag,
-    ordinary_play: RecordedFlag,
+    mode: ShaftRotationMode,
+    play: ReachOpportunity,
     whole_centre: [u16; 2],
     speed: i32,
     facing: Facing,
@@ -478,12 +479,12 @@ impl ReachVector {
                 EarlierPoseRow::StandingRight => EarlierShaftPose::Standing(Side::Right),
             },
         };
-        let placement = if self.input.ordinary_play.is_set() {
+        let placement = if self.input.play == ReachOpportunity::Ordinary {
             Some(placement)
         } else {
             None
         };
-        let actual = elevator_reached(self.input.active.is_set().into(), placement);
+        let actual = elevator_reached(self.input.mode, placement);
         assert_eq!(
             actual,
             self.arrival.as_ref().map(ArrivalRow::lock),
@@ -507,7 +508,7 @@ pub struct ProjectionVector {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ProjectionInput {
-    ran: RecordedFlag,
+    participation: Participation,
     anchor: [u16; 2],
     pivot: [u16; 2],
     diagonal: i16,
@@ -525,20 +526,20 @@ impl ProjectionVector {
             diagonal,
             cross,
             pivot,
-            ran,
+            participation: expected_participation,
             ..
         } = self.input;
         let view = ShaftView {
             pivot: point(pivot),
             matrix: [diagonal, cross, cross.wrapping_neg(), diagonal],
         };
-        let camera = if ran.is_set() {
+        let camera = if expected_participation == Participation::Ran {
             anchor
         } else {
             point([1000, 1000])
         };
         let participation = vent.run((camera, view), None, (&vent_content(), &Rules::default()));
-        let expected = if ran.is_set() {
+        let expected = if expected_participation == Participation::Ran {
             MountedVentParticipation::Ran { touch: None }
         } else {
             MountedVentParticipation::Skipped
@@ -552,7 +553,7 @@ impl ProjectionVector {
                 vent.vent.phase,
                 actors::vent::VentPhase::AwaitingFirstPuff(_)
             ),
-            ran.is_set()
+            expected_participation == Participation::Ran
         );
     }
 }
@@ -570,7 +571,7 @@ pub struct MountedVentVector {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct MountedVentInput {
-    offered: RecordedFlag,
+    offer: VentOffer,
     mount: Option<[u16; 2]>,
     camera: Option<[u16; 2]>,
     phase: Option<MountedVentPhase>,
@@ -593,8 +594,8 @@ enum ParticipationRow {
 #[serde(deny_unknown_fields)]
 struct MountedVentAfter {
     participation: Option<ParticipationRow>,
-    shown: Option<bool>,
-    touch: Option<bool>,
+    shown: Option<VentVisibility>,
+    touch: Option<VentTouch>,
 }
 
 fn identity_view(pivot: Pair<Px>) -> ShaftView {
@@ -608,16 +609,16 @@ impl MountedVentInput {
     fn run(&self) -> MountedVentAfter {
         let (mount, camera, phase, remaining) =
             (self.mount, self.camera, &self.phase, self.remaining);
-        let (mount, camera, phase, remaining) =
-            match (self.offered.is_set(), mount, camera, phase, remaining) {
-                (false, None, None, None, None) => return MountedVentAfter::default(),
-                (true, Some(mount), Some(camera), Some(phase), Some(remaining)) => {
-                    (point(mount), point(camera), phase, remaining)
-                }
-                _ => panic!(
-                    "only an offered turn specifies a mount, camera, phase and remaining count"
-                ),
-            };
+        let (mount, camera, phase, remaining) = match (self.offer, mount, camera, phase, remaining)
+        {
+            (VentOffer::Withheld, None, None, None, None) => return MountedVentAfter::default(),
+            (VentOffer::Offered, Some(mount), Some(camera), Some(phase), Some(remaining)) => {
+                (point(mount), point(camera), phase, remaining)
+            }
+            _ => {
+                panic!("only an offered turn specifies a mount, camera, phase and remaining count")
+            }
+        };
         let content = vent_content();
         let phase = match phase {
             MountedVentPhase::Placed => VentPhase::Placed(FirstPuffWait::new(remaining).unwrap()),
@@ -642,8 +643,16 @@ impl MountedVentInput {
                 MountedVentParticipation::Ran { .. } => ParticipationRow::Ran,
                 MountedVentParticipation::Skipped => ParticipationRow::Skipped,
             }),
-            shown: Some(vent.vent.shown(&content.programs)),
-            touch: Some(VentTurn::Mounted(turn).touch().is_some()),
+            shown: Some(if vent.vent.shown(&content.programs) {
+                VentVisibility::Shown
+            } else {
+                VentVisibility::Hidden
+            }),
+            touch: Some(if VentTurn::Mounted(turn).touch().is_some() {
+                VentTouch::Touches
+            } else {
+                VentTouch::Clear
+            }),
         }
     }
 }
@@ -688,4 +697,56 @@ fn mounted_vent_keeps_touch_at_its_mount_even_when_hidden_and_projected() {
     );
     assert!(!vent.vent.shown(&vent_content().programs));
     assert_eq!(vent.offset, VentDrawOffset(Pair { x: -50, y: -45 }));
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+enum OverlayOperation {
+    #[default]
+    Turn,
+    Place,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+enum OverlayUpload {
+    #[default]
+    Unchanged,
+    Upload,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+enum OverlayFigure {
+    #[default]
+    Omitted,
+    Drawn,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+enum RotationRequest {
+    #[default]
+    Unchanged,
+    Starts,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum ReachOpportunity {
+    OutsidePlay,
+    Ordinary,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum VentOffer {
+    Withheld,
+    Offered,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum VentVisibility {
+    Hidden,
+    Shown,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum VentTouch {
+    Clear,
+    Touches,
 }

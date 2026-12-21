@@ -5,6 +5,7 @@ use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use crate::room::{self, BossBits, RoomState};
 use crate::tileset::TilesetIndex;
+use data::assets::actors::EnemySheets;
 use data::assets::start::Starts;
 use data::assets::tilesets::{
     BRINSTAR, CERES, CERES_ELEVATOR, CERES_ELEVATOR_ESCAPE, CERES_ESCAPE, CERES_RIDLEY,
@@ -17,6 +18,7 @@ use data::assets::world::doorways::{
     MORPH_BALL_TO_CONSTRUCTION, MORPH_BALL_TO_ELEVATOR, MORPH_BALL_TO_GREEN_HILL,
     RIDLEY_TO_ESCAPE_58,
 };
+pub use data::assets::world::rooms::LOADED;
 use data::assets::world::rooms::{
     BLUE_BRINSTAR_ELEVATOR_ROOM, CERES_ELEVATOR_ROOM, CERES_RIDLEY_ROOM, CONSTRUCTION_ZONE,
     DEAD_SCIENTIST_ROOM, ESCAPE_ROOM_58, FALLING_TILE_ROOM, GREEN_HILL_ZONE, MAGNET_STAIRS_ROOM,
@@ -70,16 +72,6 @@ const TILESETS: [(TilesetId, TilesetIndex); 7] = [
     (CERES_ELEVATOR_ESCAPE, TilesetIndex(18)),
     (CERES_RIDLEY, TilesetIndex(19)),
     (CERES_RIDLEY_ESCAPE, TilesetIndex(20)),
-];
-
-pub const LOADED: [RoomId; 7] = [
-    MORPH_BALL_ROOM,
-    CERES_ELEVATOR_ROOM,
-    FALLING_TILE_ROOM,
-    MAGNET_STAIRS_ROOM,
-    DEAD_SCIENTIST_ROOM,
-    ESCAPE_ROOM_58,
-    CERES_RIDLEY_ROOM,
 ];
 
 #[must_use]
@@ -146,11 +138,19 @@ fn decode(rom: Lorom<'_>, id: RoomId) -> Result<room::Room, Refused> {
 
 pub fn import(rom: Lorom<'_>, ids: &[RoomId]) -> Result<World, Refused> {
     let mut doorways = BTreeMap::new();
+    let mut enemy_sheets = EnemySheets::new();
     let rooms = ids
         .iter()
-        .map(|&id| from_decoded(rom, id, decode(rom, id)?, &mut doorways))
+        .map(|&id| {
+            from_decoded(
+                rom,
+                id,
+                decode(rom, id)?,
+                (&mut doorways, &mut enemy_sheets),
+            )
+        })
         .collect::<Result<Vec<_>, _>>()?;
-    World::new(rooms, doorways.into_values().collect())
+    World::with_enemy_sheets(rooms, doorways.into_values().collect(), enemy_sheets)
         .map_err(|error| Refused::new(&format!("world {error:?}"), Why::Layout))
 }
 
@@ -196,11 +196,11 @@ fn arrival(read: Reader<'_>, at: RomAddress) -> Result<Arrival, Refused> {
         speed_low,
         speed_high,
     ] = read.array(at)?;
-    let way = match (direction & 1 != 0, direction & 2 != 0) {
-        (false, false) => Heading::Right,
-        (true, false) => Heading::Left,
-        (false, true) => Heading::Down,
-        (true, true) => Heading::Up,
+    let way = match direction & 3 {
+        0 => Heading::Right,
+        1 => Heading::Left,
+        2 => Heading::Down,
+        _ => Heading::Up,
     };
     let speed = i16::from_le_bytes([speed_low, speed_high]);
     Ok(Arrival {
@@ -220,7 +220,7 @@ fn from_decoded(
     rom: Lorom<'_>,
     id: RoomId,
     decoded: room::Room,
-    doorways: &mut BTreeMap<DoorwayId, Doorway>,
+    (doorways, enemy_sheets): (&mut BTreeMap<DoorwayId, Doorway>, &mut EnemySheets),
 ) -> Result<Room, Refused> {
     let mut doors = decoded
         .doors
@@ -275,11 +275,11 @@ fn from_decoded(
         .map(|entry| {
             Ok(Conditional {
                 condition: condition(id, entry.condition)?,
-                version: version(rom, id, decoded.size, entry.state)?,
+                version: version(rom, (id, decoded.size), entry.state, enemy_sheets)?,
             })
         })
         .collect::<Result<Vec<_>, _>>()?;
-    let mut default = version(rom, id, decoded.size, decoded.default)?;
+    let mut default = version(rom, (id, decoded.size), decoded.default, enemy_sheets)?;
     let width = usize::from(decoded.size.blocks_across());
     for (place, version) in conditional
         .iter_mut()
@@ -362,9 +362,9 @@ fn condition(room: RoomId, condition: room::Condition) -> Result<world::Conditio
 
 fn version(
     image: Lorom<'_>,
-    room: RoomId,
-    size: Screens,
+    (room, size): (RoomId, Screens),
     state: RoomState,
+    enemy_sheets: &mut EnemySheets,
 ) -> Result<Version, Refused> {
     let index = TilesetIndex(state.tileset);
     let tileset = TILESETS
@@ -398,12 +398,14 @@ fn version(
         plms: state.plms,
         enemies: crate::actors::graphics_set(image, state.enemy_set).map_err(in_room)?,
         starting_enemy_tiles: if room == CERES_ELEVATOR_ROOM {
-            crate::actors::starting_enemy_tiles(image, state.enemy_set).map_err(in_room)?
+            crate::actors::starting_enemy_tiles(image, state.enemy_set, enemy_sheets)
+                .map_err(in_room)?
         } else {
             Vec::new()
         },
         door_enemy_tiles: if room == CERES_RIDLEY_ROOM {
-            crate::actors::door_enemy_tiles(image, state.enemy_set).map_err(in_room)?
+            crate::actors::door_enemy_tiles(image, state.enemy_set, enemy_sheets)
+                .map_err(in_room)?
         } else {
             Vec::new()
         },
@@ -423,10 +425,11 @@ pub fn check_mounted_vents(world: &World, starts: &Starts) -> Result<(), Refused
         {
             return Err(refused());
         }
-        let key = key(room.id).ok_or_else(refused)?;
-        if !starts.entering(key).all(|place| {
-            matches!(place.doorway.and_then(|door| doorway(door.0)), Some(door) if turns(door))
-        }) {
+        if key(room.id).is_none()
+            || !starts
+                .entering(room.id)
+                .all(|place| matches!(place.doorway, Some(door) if turns(door)))
+        {
             return Err(refused());
         }
     }

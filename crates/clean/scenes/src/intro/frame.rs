@@ -79,12 +79,6 @@ pub enum AdvancePress {
     Any,
 }
 
-impl From<bool> for AdvancePress {
-    fn from(pressed: bool) -> Self {
-        if pressed { Self::Any } else { Self::None }
-    }
-}
-
 impl AdvancePress {
     #[must_use]
     pub const fn pressed(self) -> bool {

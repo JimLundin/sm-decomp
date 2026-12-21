@@ -71,7 +71,7 @@ mod end {
     use crate::menu::FrameEnd;
     use crate::title::state::{DemoCountdown, TitleStage, TitleState};
     use render::light::{FadeCount, Progress, ScreenLight, fade};
-    use types::{ControllerButton, Members, Set, set_of};
+    use types::{ControllerButton, Set, set_of};
 
     use crate::title::frame::{TitleReport, UnsupportedStage};
     use crate::title::rules::Rules;

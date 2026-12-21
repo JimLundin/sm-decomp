@@ -1,3 +1,6 @@
+mod arrival;
+mod picture;
+
 fn diagnostic(args: std::fmt::Arguments<'_>) {
     use std::io::Write as _;
     writeln!(std::io::stdout().lock(), "{args}").unwrap();
@@ -37,20 +40,11 @@ struct DisplayVectors {
     vector: Vec<DisplayVector>,
 }
 
-#[derive(Clone, Copy, serde::Deserialize)]
-#[serde(from = "bool")]
-enum Blank {
-    Lit,
-    Forced,
-}
-
-types::stored_choice!(Blank, false => Lit, true => Forced);
-
 #[derive(serde::Deserialize)]
 struct DisplayVector {
     scene_origin: Option<[i16; 2]>,
     origin: [i16; 2],
-    blank: Blank,
+    forced_blank: game::state::video::ForcedBlank,
 }
 
 fn an_adjusted_origin_reaches_the_station_tiles(rom: &std::path::Path) {
@@ -96,7 +90,7 @@ fn an_adjusted_origin_reaches_the_station_tiles(rom: &std::path::Path) {
     assert_eq!(video.committed.mode7.centre, case.origin);
     assert_eq!(video.committed.mode, BgMode(1));
     assert_eq!(video.committed.mode7.select, Mode7Select(0));
-    assert_eq!(video.committed.is_forced_blank(), bool::from(case.blank));
+    assert_eq!(video.committed.forced_blank, case.forced_blank);
 }
 
 #[test]

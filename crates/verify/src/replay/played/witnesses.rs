@@ -9,7 +9,9 @@ use serde::{Deserialize, Serialize};
 pub(crate) struct Witnesses {
     room_video: Option<super::room_video::RoomVideoWitnesses>,
     shaft: Option<shaft::Shaft>,
+    pub(super) passages: std::collections::BTreeMap<String, super::return_timing::PassageTiming>,
     front_end: Option<FrontEnd>,
+    pub(super) preparation: super::arrival::Preparation,
     samus_body: Vec<BodyTrace>,
     pub(crate) ribs: Vec<RowWindow>,
     pub(super) health_tail: super::health::TailWitness,
@@ -60,6 +62,18 @@ pub(crate) struct FrontEnd {
     early_work_end: std::collections::BTreeMap<String, Vec<u64>>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub(super) enum HudPublication {
+    Held,
+    Published,
+}
+
+impl HudPublication {
+    pub(super) fn observation(self) -> Result<crate::replay::compare::Observation, Outcome> {
+        crate::replay::compare::Observation::encoded("hud.setup-publish", &self)
+    }
+}
+
 impl FrontEnd {
     fn valid(&self) -> bool {
         self.opening_hud.valid()
@@ -104,11 +118,13 @@ impl FrontEnd {
         }
     }
 
-    pub(crate) fn hud_publication(&self, (row, cut): (&str, u64)) -> Option<bool> {
-        if row == self.opening_hud.row {
-            Some(cut == self.opening_hud.first)
-        } else {
+    pub(super) fn hud_publication(&self, (row, cut): (&str, u64)) -> Option<HudPublication> {
+        if row != self.opening_hud.row {
             None
+        } else if cut == self.opening_hud.first {
+            Some(HudPublication::Published)
+        } else {
+            Some(HudPublication::Held)
         }
     }
 
@@ -172,6 +188,12 @@ impl Witnesses {
         matches!(&self.room_video, Some(witnesses) if witnesses.valid())
             && matches!(&self.shaft, Some(witnesses) if witnesses.valid())
             && matches!(&self.front_end, Some(witnesses) if witnesses.valid())
+            && self.preparation.valid()
+            && !self.passages.is_empty()
+            && self
+                .passages
+                .iter()
+                .all(|(row, timing)| !row.is_empty() && timing.valid())
             && self.ribs.iter().all(RowWindow::valid)
             && self.health_tail.valid()
             && !self.ordinary.is_empty()

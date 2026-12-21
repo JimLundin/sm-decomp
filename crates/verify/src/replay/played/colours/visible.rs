@@ -1,0 +1,142 @@
+use super::super::background::{HEIGHT, TiledLayer, WIDTH};
+use crate::replay::{data_failure, result::Outcome, sprites};
+use game::state::video::{Layer, OAM_SPRITES, Registers};
+use oracle_record::FrameRecord;
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(in crate::replay::played) enum Sample {
+    #[default]
+    Unused,
+    Fetched,
+}
+
+type Shown = [Sample; render::PALETTE_SLOTS];
+
+const HUD_LINES: usize = 31;
+
+pub(in crate::replay::played) fn shown(record: &FrameRecord) -> Result<Shown, Outcome> {
+    let mut seen = [Sample::Unused; render::PALETTE_SLOTS];
+    let display = crate::ppu::registers(&record.ppu);
+    if !super::super::cinematic::lit(&display) {
+        return Ok(seen);
+    }
+    if let Some(backdrop) = seen.first_mut() {
+        *backdrop = Sample::Fetched;
+    }
+    let affine = matches!(record.wram.get(0x07ec),Some(mode) if mode & 7 == 7);
+    let rows = if affine { HUD_LINES } else { HEIGHT };
+    for (index, layer, from) in [
+        (0, Layer::Bg1, rows),
+        (1, Layer::Bg2, rows),
+        (2, Layer::Bg3, HUD_LINES),
+    ] {
+        if display.main_screen.contains(layer)
+            || (layer == Layer::Bg3 && display.sub_screen.contains(layer))
+        {
+            background(record, &display, (index, from), &mut seen)?;
+        }
+    }
+    if display.main_screen.contains(Layer::Objects) {
+        let picture = sprites::SpritePicture::published(&record.oam, &display)?;
+        for tile in picture.tiles(0..OAM_SPRITES) {
+            object(record, &tile, &mut seen)?;
+        }
+    }
+    Ok(seen)
+}
+
+fn object(
+    record: &FrameRecord,
+    tile: &sprites::SpriteTile,
+    seen: &mut Shown,
+) -> Result<(), Outcome> {
+    let art = sprites::read_tile(&record.vram, tile.address)?;
+    for index in tile.pixels(&art) {
+        mark(seen, tile.palette_start(), u16::from(index));
+    }
+    Ok(())
+}
+
+fn mark(seen: &mut Shown, start: usize, index: u16) {
+    if index != 0
+        && let Some(shown) = seen.get_mut(start.strict_add(usize::from(index)))
+    {
+        *shown = Sample::Fetched;
+    }
+}
+
+fn background(
+    record: &FrameRecord,
+    display: &Registers,
+    (layer, rows): (usize, usize),
+    seen: &mut Shown,
+) -> Result<(), Outcome> {
+    let plane = TiledLayer::from_screen(display, layer)?;
+    let coords = (1..=rows).flat_map(|line| (0..WIDTH).map(move |column| [column, line]));
+    for point in coords {
+        if let Some((_, slot)) = plane.sample(point, &record.vram)? {
+            *seen
+                .get_mut(slot)
+                .ok_or_else(|| data_failure(Some(record.index), "room colour"))? = Sample::Fetched;
+        }
+    }
+    Ok(())
+}
+
+pub(in crate::replay::played) fn rgb(
+    shown: &[Sample],
+    colours: impl IntoIterator<Item = u16>,
+) -> impl Iterator<Item = u16> {
+    colours
+        .into_iter()
+        .zip(shown.iter().copied())
+        .filter(|&(_, shown)| shown == Sample::Fetched)
+        .map(|(colour, _)| colour & 0x7fff)
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn held_room_colours_compare_light_from_fetched_slots() -> Result<(), Outcome> {
+    use super::super::{open_rows, read_lock, tests::sources};
+    use game::state::video::CgramWord;
+
+    let sources = sources();
+    let lock = read_lock(&sources)?;
+    let mut rows = open_rows(&sources, &lock, "chain-any-0006-E0B5")?;
+    for cut in [1618, 1690] {
+        let record = rows.record(cut)?;
+        let original = std::array::from_fn(|slot| CgramWord(record.cgram[slot]));
+        let check = |published: &_| super::compare_publication(&record, published, cut);
+        check(&original)?;
+        let seen = shown(&record)?;
+        let mut changed = original;
+        let spare = seen
+            .iter()
+            .enumerate()
+            .find(|&(slot, sample)| *sample == Sample::Unused && slot > 128 && slot % 16 != 0)
+            .unwrap()
+            .0;
+        changed[spare].0 ^= 1;
+        check(&changed)?;
+        let Some((slot, _)) = seen
+            .iter()
+            .enumerate()
+            .skip(1)
+            .find(|&(_, &sample)| sample == Sample::Fetched)
+        else {
+            assert_eq!(cut, 1690);
+            continue;
+        };
+        changed[slot].0 ^= 0x8000;
+        check(&changed)?;
+        changed[slot].0 ^= 1;
+        assert_eq!(
+            check(&changed),
+            Err(Outcome::Difference {
+                cut,
+                field: "doors.colours.published".into()
+            })
+        );
+    }
+    Ok(())
+}

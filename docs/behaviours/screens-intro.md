@@ -717,7 +717,10 @@ The new `scenes::intro::CutPermissions::scene_work_end` uses the same typed oppo
 other permissions. Flow checks the active
 recipient and first-work eligibility under [IntroCutAdmission](modes.md#introcutadmission)
 before admitting that payload. The current completion
-input stays separate. The Intro decides the effects of admitted work from its state and input.
+input stays separate. Timing vectors name `new_work`, `room_advance` and `publication` in
+`offer`. They give `scene_work_end` separately. Each permission is `Offered` or `Withheld`.
+The sampled pad is `Any` or `None` and parity is `Even` or `Odd`. The Intro decides the effects
+of admitted work from its state and input.
 Rendering, room loading, audio queues, playback, health and projectile mechanics retain the
 responsibilities named in the Intro and encounter specs.
 

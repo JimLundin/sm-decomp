@@ -114,13 +114,13 @@ fn check_admission(live: &Run<'_>) {
     let current = live.view().unwrap();
     let saved = live.production.save().unwrap();
     let admit = |content, rules| RoomAdmission::new(content, rules).unwrap();
-    let mut content = (*live.played).clone();
+    let mut content = live.played.content().clone();
     content.shaft_track.as_mut().unwrap().reverse();
     assert_eq!(
         admit(content, live.played.rules().clone()).restore(&saved),
         Err(AdmissionFault::ContentChanged)
     );
-    let mut content = (*live.played).clone();
+    let mut content = live.played.content().clone();
     let graphics = std::sync::Arc::make_mut(content.graphics.as_mut().unwrap());
     graphics.shaft.overlay.0.first_mut().unwrap().0[0][0] ^= 1;
     assert_eq!(
@@ -130,12 +130,12 @@ fn check_admission(live: &Run<'_>) {
     let mut rules = live.played.rules().clone();
     rules.ceres.reach = rules.ceres.reach.saturating_add(1);
     assert_eq!(
-        admit((*live.played).clone(), rules).restore(&saved),
+        admit(live.played.content().clone(), rules).restore(&saved),
         Err(AdmissionFault::RulesChanged)
     );
     let mut corrupt = current.state.clone();
     corrupt.station.escape_shaft.as_mut().unwrap().rotation.next =
-        live.played.shaft_track.as_ref().unwrap().len();
+        live.played.content().shaft_track.as_ref().unwrap().len();
     let saved = live
         .played
         .save((

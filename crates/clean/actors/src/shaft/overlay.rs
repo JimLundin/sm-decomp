@@ -18,10 +18,23 @@ const RUMBLE_LENGTH: u16 = 48;
 const TURNS_BETWEEN_BURSTS: u16 = 4;
 const SHOW_ROW: StepIndex = StepIndex(0);
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct OverlayProgram(Program<Clip<FigureId>>);
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OverlayProgram(
+    #[serde(deserialize_with = "OverlayProgram::read_rows")] Program<Clip<FigureId>>,
+);
 
 impl OverlayProgram {
+    fn read_rows<'de, D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Program<Clip<FigureId>>, D::Error> {
+        let rows = Program::deserialize(deserializer)?;
+        if matches!(rows.0.as_slice(), [Step::Show { .. }, Step::Goto(SHOW_ROW)]) {
+            Ok(rows)
+        } else {
+            Err(serde::de::Error::custom("invalid overlay program"))
+        }
+    }
+
     #[must_use]
     pub fn new(figure: FigureId, hold: Frames) -> Self {
         Self(Program(vec![

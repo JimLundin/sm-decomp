@@ -114,22 +114,32 @@ impl Tracks<'_> {
             at: start,
         };
         let mut events = Vec::new();
-        let mut timed = false;
-        while events.last() != Some(&MusicEvent::Complete) {
-            let targets = targets.as_deref_mut().filter(|_| timed);
-            let event = self.event(
-                &mut reader,
-                targets.map(|targets| PhraseCalls { start, targets }),
-                resources,
-            )?;
-            timed |= follows_timing(events.last(), &event)?;
+        while !matches!(
+            events.last(),
+            Some(MusicEvent::Tone(_) | MusicEvent::Sustain | MusicEvent::Complete)
+        ) {
+            let event = self.event(&mut reader, None, resources)?;
+            check_timing(events.last(), &event)?;
             events.push(event);
         }
-        if !timed
-            || self
-                .used
-                .iter()
-                .any(|old| start < old.end && old.start < reader.at)
+        if events.last() == Some(&MusicEvent::Complete) {
+            return Err(track_fault());
+        }
+        while events.last() != Some(&MusicEvent::Complete) {
+            let event = self.event(
+                &mut reader,
+                targets
+                    .as_deref_mut()
+                    .map(|targets| PhraseCalls { start, targets }),
+                resources,
+            )?;
+            check_timing(events.last(), &event)?;
+            events.push(event);
+        }
+        if self
+            .used
+            .iter()
+            .any(|old| start < old.end && old.start < reader.at)
         {
             return Err(track_fault());
         }
@@ -239,12 +249,12 @@ struct PhraseCalls<'a> {
     targets: &'a mut Vec<usize>,
 }
 
-fn follows_timing(last: Option<&MusicEvent>, event: &MusicEvent) -> Result<bool, Refused> {
-    let sounding = matches!(event, MusicEvent::Tone(_) | MusicEvent::Sustain);
-    if matches!(last, Some(MusicEvent::Timing { .. })) && !sounding {
-        return Err(track_fault());
+fn check_timing(last: Option<&MusicEvent>, event: &MusicEvent) -> Result<(), Refused> {
+    match (last, event) {
+        (_, MusicEvent::Tone(_) | MusicEvent::Sustain) => Ok(()),
+        (Some(MusicEvent::Timing { .. }), _) => Err(track_fault()),
+        _ => Ok(()),
     }
-    Ok(sounding)
 }
 
 fn repeat(reader: &mut Reader<'_>, calls: Option<PhraseCalls<'_>>) -> Result<MusicEvent, Refused> {

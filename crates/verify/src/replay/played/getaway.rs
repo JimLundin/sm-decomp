@@ -15,13 +15,14 @@ use game::production::played;
 use game::production::played::Inputs;
 use game::production::played::samus::{GetawayInputs, GetawayPass, TurnContent};
 use player::movement::Getaway;
-use types::{Parts, Side};
+use types::Parts;
 
 fn field(wram: &[u8], name: &'static str, offset: u16) -> Result<u16, Outcome> {
     word(wram, WramWord { name, offset })
 }
 
 struct Opportunity {
+    geometry: game::production::world::MovementWorld,
     samus: Inputs,
     getaway: GetawayInputs,
     doors: Vec<actors::door::CeresDoor>,
@@ -32,7 +33,7 @@ fn input(wram: &[u8], content: &ordinary::Content) -> Result<Opportunity, Outcom
     if borrowed.in_cinematic() || borrowed.riding_elevator() {
         return Err(data_failure(None, "scoped dry room movement"));
     }
-    let mut inputs = ordinary::seed_inputs(wram, borrowed.items, borrowed.world)?;
+    let mut inputs = ordinary::HeldTurn::seed(wram, borrowed.items)?.at_seed(wram)?;
     inputs.held = borrowed.held;
     inputs.pressed = borrowed.pressed;
     inputs.parity = borrowed.parity;
@@ -47,8 +48,11 @@ fn input(wram: &[u8], content: &ordinary::Content) -> Result<Opportunity, Outcom
         field(wram, "Samus horizontal room carry fraction", 0x0b56)?,
     );
     Ok(Opportunity {
+        geometry: borrowed.world,
         samus: inputs,
         getaway: GetawayInputs {
+            energy: appearance::energy(wram)?,
+            waiting: appearance::sounds_waiting(wram)?,
             view_left: Wrapping(field(wram, "front layer view left", 0x0911)?),
             pass: if flying && picture_cursor == 2 * 104 {
                 Some(GetawayPass)
@@ -62,16 +66,8 @@ fn input(wram: &[u8], content: &ordinary::Content) -> Result<Opportunity, Outcom
     })
 }
 
-fn phase(mode: Getaway) -> Observation {
-    Observation::quantity(
-        "movement.getaway-phase",
-        match mode {
-            Getaway::Idle => 0,
-            Getaway::Pending => 1,
-            Getaway::Travelling(Side::Left) => 2,
-            Getaway::Travelling(Side::Right) => 3,
-        },
-    )
+fn phase(mode: Getaway) -> Result<Observation, Outcome> {
+    Observation::encoded("movement.getaway-phase", &mode)
 }
 
 fn appearance_fields(fields: Vec<Observation>) -> impl Iterator<Item = Observation> {
@@ -104,7 +100,7 @@ fn body_fields(x: u16, y: u16) -> [Observation; 2] {
 }
 
 fn expected(wram: &[u8], content: &appearance::Content) -> Result<ExpectedCut, Outcome> {
-    let mut semantics = Vec::from([phase(movement::getaway(wram)?)]);
+    let mut semantics = Vec::from([phase(movement::getaway(wram)?)?]);
     semantics.extend(movement::expected(
         wram,
         &[
@@ -134,7 +130,7 @@ fn expected(wram: &[u8], content: &appearance::Content) -> Result<ExpectedCut, O
         field(wram, "Samus sampled half-height", 0x0b00)?,
     ));
     let (animation, _) = appearance::animation_owner(wram, content)?;
-    semantics.extend(appearance_fields(appearance::initial(animation, content)));
+    semantics.extend(appearance_fields(appearance::initial(animation, content)?));
     let mut fields = semantics.clone();
     fields.extend(movement::expected(wram, &movement::TRAVELS)?);
     Ok(ExpectedCut {
@@ -165,7 +161,7 @@ fn actual(
     let falling = her.vertical.speed.size();
     let speed = her.getaway.downward_speed().unwrap_or(falling);
     let mut fields = Vec::from([
-        phase(her.getaway),
+        phase(her.getaway)?,
         movement::movement_pose(her.pose)?,
         Observation::quantity("movement.position.x", i64::from(her.position.x.0)),
         Observation::quantity("movement.position.y", i64::from(her.position.y.0)),
@@ -178,7 +174,7 @@ fn actual(
     fields.extend(appearance_fields(appearance::actual(
         &state.appearance,
         content,
-    )));
+    )?));
     fields.extend(state.travelled.travels.iter().map(|(direction, distance)| {
         Observation::quantity(movement::travel_field(direction), i64::from(distance.0.0))
     }));
@@ -197,7 +193,7 @@ fn advance(
 ) -> Result<player::movement::Outcome, Outcome> {
     played::samus::step_getaway(
         state,
-        (&input.samus, input.getaway),
+        (&input.samus, input.getaway, &input.geometry),
         (&input.doors, doors, program),
         content,
     )

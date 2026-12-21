@@ -35,119 +35,77 @@ use types::{Fixed, Item, Set, WholeEnergy};
 use types::{fixed, set_of};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
-#[serde(from = "bool")]
 enum Presence {
     #[default]
     Absent,
     Present,
 }
 
-types::stored_choice!(Presence, false => Absent, true => Present);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
-#[serde(from = "bool")]
 enum ActivityState {
     #[default]
     Inactive,
     Active,
 }
 
-types::stored_choice!(ActivityState, false => Inactive, true => Active);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
 enum Drawn {
     Hidden,
     Visible,
 }
 
-types::stored_choice!(Drawn, false => Hidden, true => Visible);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
-enum SpriteFlip {
-    Normal,
-    Mirrored,
-}
-
-types::stored_choice!(SpriteFlip, false => Normal, true => Mirrored);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
-#[serde(from = "bool")]
 enum Preservation {
     #[default]
     AllowChange,
     Preserve,
 }
 
-types::stored_choice!(Preservation, false => AllowChange, true => Preserve);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
 enum CannonReadiness {
     Waiting,
     Ready,
 }
 
-types::stored_choice!(CannonReadiness, false => Waiting, true => Ready);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
-#[serde(from = "bool")]
 enum CheckpointRestore {
     #[default]
     Keep,
     Restore,
 }
 
-types::stored_choice!(CheckpointRestore, false => Keep, true => Restore);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
-#[serde(from = "bool")]
 enum BodyLookup {
     #[default]
     Found,
     Missing,
 }
 
-types::stored_choice!(BodyLookup, false => Found, true => Missing);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
 enum Submission {
     Skipped,
     Submitted,
 }
 
-types::stored_choice!(Submission, false => Skipped, true => Submitted);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
-#[serde(from = "bool")]
 enum DrawingPass {
     #[default]
     Continues,
     Suspended,
 }
 
-types::stored_choice!(DrawingPass, false => Continues, true => Suspended);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
-#[serde(from = "bool")]
 enum Preparation {
     #[default]
     Waiting,
     Prepared,
 }
 
-types::stored_choice!(Preparation, false => Waiting, true => Prepared);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
 enum EnergyChange {
     Kept,
     Fell,
 }
-
-types::stored_choice!(EnergyChange, false => Kept, true => Fell);
 
 #[expect(
     clippy::print_stdout,
@@ -743,7 +701,9 @@ fn after_state(given: &After, before: Appearance) -> Appearance {
 }
 
 fn frame(given: &VectorInputs, mut parts: Set<FramePart>) -> AppearanceFrame {
-    parts[FramePart::Preparation] |= bool::from(given.prepared);
+    if given.prepared == Preparation::Prepared {
+        parts.insert(FramePart::Preparation);
+    }
     AppearanceFrame {
         inputs: inputs(given),
         parts,
@@ -864,18 +824,22 @@ const PARAMETERS: [&str; 5] = [
 
 fn inputs(given: &VectorInputs) -> Inputs {
     let start = figure(&given.pose);
-    let mut moves = Set::<MoveEvent>::default();
-    moves[MoveEvent::StandingRestart] = given.standing_restarts.into();
-    moves[MoveEvent::WallJumpReadied] = given.wall_jump_readied.into();
-    moves[MoveEvent::HandedOver] = given.handed_over.into();
-    let mut items = Set::<Item>::default();
-    for item in &given.items {
-        items[named::<Item>(item)] = true;
-    }
-    let mut activities = Set::<Activity>::default();
-    activities[Activity::Cinematic] = given.cinematic.into();
-    activities[Activity::Boss] = given.boss.into();
-    activities[Activity::SpecialColourTime] = given.special_colours.into();
+    let moves = Set::from_fn(|event| match event {
+        MoveEvent::StandingRestart => given.standing_restarts == Presence::Present,
+        MoveEvent::WallJumpReadied => given.wall_jump_readied == Presence::Present,
+        MoveEvent::HandedOver => {
+            given.handed_over == player::movement::AnimationHandover::HandedOver
+        }
+        MoveEvent::PushStarted | MoveEvent::ForcedRecoil => false,
+    });
+    let items: Set<Item> = given.items.iter().map(|item| named(item)).collect();
+    let activities = Set::from_fn(|activity| match activity {
+        Activity::Cinematic => given.cinematic == player::movement::MovementCinematic::Active,
+        Activity::Boss => given.boss == ActivityState::Active,
+        Activity::SpecialColourTime => {
+            given.special_colours == player::appearance::TimedSpecialColour::Active
+        }
+    });
     let pose_after = given.pose_after.as_deref().map(figure);
     Inputs {
         figure: start,
@@ -981,22 +945,21 @@ fn run(vector: &Vector, library: &Library) -> Result<(), String> {
         sounds(&vector.after.sounds),
         None,
         None,
-        before.cannon.may_follow(),
     );
-    let actual = (
-        after,
-        asked(&outputs),
-        outputs.contact,
-        outputs.dry_colours,
-        after.cannon.may_follow(),
-    );
-    if expected == actual {
-        return Ok(());
+    let actual = (after, asked(&outputs), outputs.contact, outputs.dry_colours);
+    if expected != actual {
+        return Err(format!(
+            "{} ({}):\n  expected {expected:?}\n  actual   {actual:?}",
+            vector.id, vector.source
+        ));
     }
-    Err(format!(
-        "{} ({}):\n  expected {expected:?}\n  actual   {actual:?}",
-        vector.id, vector.source
-    ))
+    if before.cannon.may_follow() != after.cannon.may_follow() {
+        return Err(format!(
+            "{} ({}): movement changed cannon readiness from {:?} to {:?}",
+            vector.id, vector.source, before.cannon, after.cannon
+        ));
+    }
+    Ok(())
 }
 
 #[test]
@@ -1125,7 +1088,7 @@ fn run_opportunity(vector: &OpportunityVector, library: &Library) {
     );
     assert_eq!(
         outputs.contact.is_some(),
-        bool::from(vector.expected.contact),
+        vector.expected.contact == Presence::Present,
         "{id}: expected the graphical contact as `expected` gives it"
     );
     assert_eq!(
@@ -1163,8 +1126,8 @@ fn frame_parts(names: &[PartName], id: &str) -> Set<FramePart> {
     let mut parts = Set::<FramePart>::default();
     for &name in names {
         let part = frame_part(name);
-        assert!(!parts[part], "{id}: expected {part:?} once");
-        parts[part] = true;
+        assert!(!parts.contains(part), "{id}: expected {part:?} once");
+        parts.insert(part);
     }
     parts
 }
@@ -1202,7 +1165,7 @@ fn run_work(work: &AppearanceWork, library: &Library) {
     );
     assert_eq!(
         outputs.contact.is_some(),
-        bool::from(work.contact),
+        work.contact == Presence::Present,
         "{id}: expected the graphical contact `contact` gives"
     );
     check_contact(&outputs, &frame, before.animation, id);

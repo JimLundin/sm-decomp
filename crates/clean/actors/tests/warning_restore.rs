@@ -270,3 +270,38 @@ fn warning_content_serialization_includes_program_timing() {
         toml::to_string(&changed).unwrap()
     );
 }
+
+#[test]
+fn reading_a_subtitle_requires_one_single_run_show() {
+    #[derive(serde::Serialize)]
+    struct SubtitleRows {
+        delay: Frames,
+        rows: Program<clip::Clip<Vec<PositionedGlyph>>>,
+    }
+
+    let delay = Frames::of::<3>();
+    for cells in [vec![LETTER], vec![]] {
+        let subtitle = WarningSubtitle::new(delay, cells);
+        let stored = toml::to_string(&subtitle).unwrap();
+        assert_eq!(
+            toml::from_str::<WarningSubtitle>(&stored).unwrap(),
+            subtitle
+        );
+    }
+    for rows in [
+        vec![],
+        vec![clip::show(vec![LETTER], Frames::of::<2>())],
+        vec![clip::show(vec![LETTER], Frames::ONE), Step::End],
+    ] {
+        let saved = toml::to_string(&SubtitleRows {
+            delay,
+            rows: Program(rows),
+        })
+        .unwrap();
+        let error = toml::from_str::<WarningSubtitle>(&saved).unwrap_err();
+        assert!(
+            error.message().contains("invalid warning subtitle program"),
+            "{error}"
+        );
+    }
+}

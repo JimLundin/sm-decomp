@@ -3,6 +3,7 @@ mod address_map;
 mod art;
 pub mod audio;
 pub mod blocks;
+pub mod cache;
 mod compression;
 mod content;
 pub mod countdown;

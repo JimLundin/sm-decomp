@@ -8,16 +8,14 @@ use crate::movement::rows::{
 use crate::movement::rules::Lowers;
 use crate::movement::situation::{UnknownPose, classify};
 use crate::pose::{Action, Aim, ClipEnd, Pose};
+use core::cmp::Ordering;
 use types::{Buttons, Fixed, Item, Set, Side, ZERO};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum PoseSupport {
     Grounded,
     Airborne,
 }
-
-types::stored_choice!(PoseSupport, false => Grounded, true => Airborne);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Moment {
@@ -91,14 +89,27 @@ fn gives_way(end: ClipEnd, pad_chart: Pose) -> bool {
     end == ClipEnd::EndUnlessJump && jumps
 }
 
-fn rank(row: &Row) -> (bool, usize) {
-    let needs = row.needs.iter();
-    (
-        needs.clone().any(|t| matches!(t, Test::Pressed(_))),
-        needs
-            .filter(|t| matches!(t, Test::Held(_) | Test::Pressed(_)))
-            .count(),
-    )
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum PadRank {
+    HeldOnly(usize),
+    FreshPress(usize),
+}
+
+fn rank(row: &Row) -> PadRank {
+    let count = row
+        .needs
+        .iter()
+        .filter(|test| matches!(test, Test::Held(_) | Test::Pressed(_)))
+        .count();
+    if row
+        .needs
+        .iter()
+        .any(|test| matches!(test, Test::Pressed(_)))
+    {
+        PadRank::FreshPress(count)
+    } else {
+        PadRank::HeldOnly(count)
+    }
 }
 
 impl Moment {
@@ -142,22 +153,22 @@ struct Reading<'a> {
 }
 
 impl Reading<'_> {
-    fn says(&self, a: &Row, b: &Row) -> Option<bool> {
+    fn precedence(&self, a: &Row, b: &Row) -> Ordering {
         if a.beats.contains(&b.id) {
-            return Some(true);
+            return Ordering::Greater;
         }
-        let clause = a.beats_unless.iter().find(|c| c.row == b.id)?;
-        Some(!clause.unless.iter().any(|tests| self.fits(tests)))
+        match a.beats_unless.iter().find(|clause| clause.row == b.id) {
+            Some(clause) if clause.unless.iter().any(|tests| self.fits(tests)) => Ordering::Less,
+            Some(_) => Ordering::Greater,
+            None => Ordering::Equal,
+        }
     }
 
     fn beats(&self, a: &Row, b: &Row) -> bool {
-        if let Some(a_wins) = self.says(a, b) {
-            return a_wins;
-        }
-        if let Some(b_wins) = self.says(b, a) {
-            return !b_wins;
-        }
-        rank(a) > rank(b)
+        self.precedence(a, b)
+            .then_with(|| self.precedence(b, a).reverse())
+            .then_with(|| rank(a).cmp(&rank(b)))
+            .is_gt()
     }
 
     fn passes(&self, test: &Test) -> bool {
@@ -173,7 +184,7 @@ impl Reading<'_> {
             Test::Action(actions) => actions.contains(&p.action),
             Test::Doing(doings) => doings.contains(&self.situation.doing),
             Test::Airborne => m.support == PoseSupport::Airborne,
-            Test::With(items) => items.iter().any(|&i| m.items[i]),
+            Test::With(items) => items.iter().any(|&i| m.items.contains(i)),
             Test::Moving => m.speed != ZERO,
             Test::Met(met) => m.met == Some(met),
         }

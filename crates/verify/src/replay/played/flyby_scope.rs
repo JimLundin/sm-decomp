@@ -6,6 +6,8 @@ use super::{
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use game::production::{SceneFrame, SceneOutputs};
 use oracle_record::FrameRecord;
+use rooms::doors::{PassagePublication, PassageSounds, PassageWork};
+use session::modes::WorkStart;
 
 impl Run<'_> {
     pub(crate) fn flyby_scope(
@@ -25,17 +27,17 @@ impl Run<'_> {
             .ok_or_else(|| data_failure(Some(start), "flyby origin"))?;
         let previous = self.prepare_flyby_origin(rows, previous, ready)?;
         let view = self.view()?;
-        let mut held = ridley::flyby::origin(view.state, &view.video.video)?;
+        let mut held = ridley::flyby::origin(view.state, &view.video.video, &previous)?;
         held.extend(ceres_doors::actual(
             &self.view()?.state.station,
-            &self.played.door_program,
+            &self.played.content().door_program,
         )?);
         held.extend(ridley::actual(
             &self.view()?.state.station,
-            &self.played.ridley,
-        ));
+            &self.played.content().ridley,
+        )?);
         held.extend(frame::actual(self.view()?.clock));
-        hold_flyby_outputs(self.view()?.state, &mut held);
+        hold_flyby_outputs(self.view()?.state, &mut held)?;
         let controller = super::Controller::seeded(&previous.wram)?;
         rows.replay(
             Playback::new(previous, controller, cuts),
@@ -47,7 +49,7 @@ impl Run<'_> {
                 let (expected, actual) = compared;
                 record(turn.cut, expected, &held)?;
                 held = actual;
-                hold_flyby_outputs(self.view()?.state, &mut held);
+                hold_flyby_outputs(self.view()?.state, &mut held)?;
                 Ok(())
             },
         )
@@ -103,23 +105,21 @@ impl Run<'_> {
         }
         let passing = played::passage::Passing {
             timing: played::passage::Timing {
-                work_begun: true.into(),
-                work_done: true.into(),
-                publishes: true.into(),
-                shaft_slide_latch: true.into(),
+                work_begun: WorkStart::Began,
+                work_done: PassageWork::Ready,
+                publishes: PassagePublication::Publishes,
+                shaft_slide_latch: PassagePublication::Publishes,
             },
             admitted: played::passage::Admitted {
+                blocks: tilemap::Run::Runs,
                 contents: rooms::doors::ContentsProgress::BeforeSet,
                 enemy_tiles: played::passage::EnemyTileTransfer::Waiting,
                 shaft_background: played::ShaftBackground::Pending,
-                shaft_raster: played::passage::ShaftRaster::Pending,
-                room_hdma: played::passage::RoomHdma::Hold,
                 audio: played::passage::PassageAudio {
                     service: played::passage::RoomSoundService::All(sound::EffectService::Withheld),
-                    sounds_sent: true.into(),
+                    sounds_sent: PassageSounds::Sent,
                     music: crate::replay::music_request::READY_IN_SILENCE,
                 },
-                random: None,
                 start: played::arrival::Readiness::NotYet,
             },
         };
@@ -133,8 +133,15 @@ impl Run<'_> {
         let Some(SceneOutputs::RidleyFlyby(effects)) = output.scene else {
             return Err(Outcome::CheckpointFailure { cut });
         };
-        let mut expected = ridley::flyby::expected(previous, current)?;
-        expected.extend(ridley::expected(&current.wram, &self.played.ridley)?);
+        let live = super::room(&self.production)?;
+        let (mut expected, mut actual) = ridley::flyby::observations(
+            (previous, current),
+            (live.state, &live.video.video, Some(effects.picture)),
+        )?;
+        expected.extend(ridley::expected(
+            &current.wram,
+            &self.played.content().ridley,
+        )?);
         expected.extend(ceres_doors::expected(&current.wram)?);
         expected.extend(quake::expected(
             previous,
@@ -143,21 +150,22 @@ impl Run<'_> {
         )?);
         expected.extend(frame::expected(&current.wram)?);
 
-        let live = super::room(&self.production)?;
-        let mut actual = ridley::flyby::actual(live.state, &live.video.video, effects.picture)?;
-        actual.extend(ridley::actual(&live.state.station, &self.played.ridley));
+        actual.extend(ridley::actual(
+            &live.state.station,
+            &self.played.content().ridley,
+        )?);
         actual.extend(ceres_doors::actual(
             &live.state.station,
-            &self.played.door_program,
+            &self.played.content().door_program,
         )?);
-        actual.extend(quake::actual(live.state, Some(effects.quake)));
+        actual.extend(quake::actual(live.state, Some(effects.quake))?);
         actual.extend(frame::actual(live.clock));
         compare(&expected, &actual).map_err(|fault| comparison_failure(cut, fault))?;
         Ok((expected, actual))
     }
 }
 
-fn hold_flyby_outputs(room: &played::State, fields: &mut Vec<Observation>) {
+fn hold_flyby_outputs(room: &played::State, fields: &mut Vec<Observation>) -> Result<(), Outcome> {
     fields.retain(|field| {
         !matches!(
             field.field.as_str(),
@@ -165,10 +173,11 @@ fn hold_flyby_outputs(room: &played::State, fields: &mut Vec<Observation>) {
         ) && !field.field.starts_with("quake.")
     });
     fields.extend([
-        Observation::quantity("ridley.flyby.sound", 0),
-        Observation::quantity("ridley.flyby.push", 0),
+        ridley::flyby::SoundOffer::Quiet.observation()?,
+        ridley::flyby::PushOffer::Unchanged.observation()?,
     ]);
-    fields.extend(quake::actual(room, None));
+    fields.extend(quake::actual(room, None)?);
+    Ok(())
 }
 
 #[cfg(test)]

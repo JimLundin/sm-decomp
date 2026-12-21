@@ -56,7 +56,7 @@ fn native_control_production_receipt() {
         .unwrap();
     assert_eq!(result.outcome, Outcome::Pass);
     assert_eq!(result.counts.cuts, 184);
-    assert_eq!(result.counts.fields, 7157);
+    assert_eq!(result.counts.fields, 8629);
     assert_eq!(result.counts.replies, 724);
     assert_eq!(result.counts.outputs, 1276);
     assert_eq!(result.counts.restorations, 184);

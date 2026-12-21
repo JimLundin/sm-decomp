@@ -5,9 +5,10 @@ use game::production::played::zebes::{Colours, Flow, Output, SceneSeed, State};
 use game::production::{Production, ProductionFault, ProductionOutputs, Unsupported};
 use game::production::{SceneContent, SceneFrame};
 
+use super::light::ObservedLight;
 use game::state::video::{NmiBatch, Oam, VideoMemory};
 use oracle_record::FrameRecord;
-use render::light::{FadeCount, ScreenLight};
+use render::light::FadeCount;
 use scenes::zebes::content::{StarField, SubtitleChoice};
 use scenes::zebes::{ColourEffectRequest, ZebesPicture, ZebesStage, ZebesView};
 use types::Fixed;
@@ -60,10 +61,23 @@ const PICTURES: [(ZebesPicture, usize, u16, &str); 7] = [
     (ZebesPicture::Japanese, 18, 0x968d, "motion.Japanese"),
 ];
 
-pub(crate) fn starts(seed: &FrameRecord) -> Result<bool, Outcome> {
-    Ok(word(seed, GAME_FLOW)? == SCENE_FLOW
-        && word(seed, SCENE)? == 0xc699
-        && byte(seed, 0x0051)? & 0x80 != 0)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Entry {
+    BlankHandoff,
+    Elsewhere,
+}
+
+pub(crate) fn entry(seed: &FrameRecord) -> Result<Entry, Outcome> {
+    Ok(
+        if word(seed, GAME_FLOW)? == SCENE_FLOW
+            && word(seed, SCENE)? == 0xc699
+            && byte(seed, 0x0051)? & 0x80 != 0
+        {
+            Entry::BlankHandoff
+        } else {
+            Entry::Elsewhere
+        },
+    )
 }
 
 pub(crate) fn content(rom: &std::path::Path) -> Result<data::assets::zebes::Zebes, Outcome> {
@@ -74,7 +88,7 @@ pub(crate) fn seed_state(
     rom: &std::path::Path,
     seed: &FrameRecord,
 ) -> Result<(game::State, data::assets::zebes::Zebes), Outcome> {
-    if !starts(seed)? {
+    if entry(seed)? != Entry::BlankHandoff {
         return Err(data_failure(
             Some(seed.index),
             "blank station-to-Zebes landing context",
@@ -124,14 +138,13 @@ pub(crate) fn seed_state(
     progress.inventory.supplies.energy_capacity = capacity;
     let display = crate::ppu::registers(&seed.ppu);
     let cgram = flight.colours.cgram();
-    let video = game::exact::encode::dma::seeded(
+    let video = game::state::video::Video::seeded(
         VideoMemory {
             vram: seed.vram.to_vec(),
             oam,
             cgram,
         },
         display,
-        seed.ppu.dma.map(super::landing_site::channel),
         NmiBatch {
             registers: display,
             cgram,
@@ -251,6 +264,49 @@ fn state(production: &Production) -> Result<(&State, types::WholeEnergy), Outcom
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize)]
+enum Stage {
+    Pending,
+    Revealing,
+    Caption,
+    Rightward,
+    Banking,
+    Leftward,
+    Still,
+    Sliding,
+    Leaving,
+    Complete,
+}
+
+#[derive(serde::Serialize)]
+enum Request {
+    None,
+    ReplaceActive,
+    CaptionBrightens,
+    CaptionDims,
+    Handoff,
+}
+
+#[derive(serde::Serialize)]
+enum Route {
+    Flight,
+    Loading,
+}
+
+#[derive(serde::Serialize)]
+enum Counter {
+    Idle,
+    Reveal { wait: RevealWait, beat: u16 },
+    CaptionAge(u16),
+    StillHold(u16),
+}
+
+#[derive(serde::Serialize)]
+enum RevealWait {
+    NoWait,
+    Wait(u16),
+}
+
 pub(crate) fn actual(
     production: &Production,
     output: &Output,
@@ -262,41 +318,15 @@ pub(crate) fn actual(
         .ok_or_else(|| data_failure(None, "flight actual clock"))?;
     let owned = &state.scene;
     let picture = &output.scene.picture;
-    let (phase, counter, beat) = match owned.stage {
-        ZebesStage::Pending => (0, 0, 0),
-        ZebesStage::Revealing { fade, beat } => {
-            (1, u16::from(fade == FadeCount::ONE), u16::from(beat.get()))
-        }
-        ZebesStage::Caption { age } => (2, age.0, 0),
-        ZebesStage::Rightward => (3, 0, 0),
-        ZebesStage::Banking => (4, 0, 0),
-        ZebesStage::Leftward => (5, 0, 0),
-        ZebesStage::Still { hold } => (6, hold.get(), 0),
-        ZebesStage::Sliding => (7, 0, 0),
-        ZebesStage::Leaving => (8, 0, 0),
-        ZebesStage::Complete => (9, 0, 0),
-    };
+    let (phase, counter) = counter_of(owned.stage);
     let [x_whole, x_fraction] = fixed_words(owned.pose.scroll.x);
     let [y_whole, y_fraction] = fixed_words(owned.pose.scroll.y);
     let mut fields = Vec::from([
-        quantity("stage", phase),
-        quantity(
-            "light",
-            match picture.light {
-                ScreenLight::Blank(_) => 0x80,
-                ScreenLight::Lit(level) => level.get(),
-            },
-        ),
+        Observation::encoded("zebes.stage", &phase)?,
+        Observation::encoded("zebes.light", &ObservedLight::carried(picture.light))?,
         quantity("mosaic", picture.mosaic.get()),
-        quantity(
-            "view",
-            match picture.view {
-                ZebesView::MosaicPage => 0,
-                ZebesView::ShipAndSprites => 1,
-                ZebesView::SpritesOnly => 2,
-            },
-        ),
-        packed("counter", [counter, beat]),
+        Observation::encoded("zebes.view", &picture.view)?,
+        Observation::encoded("zebes.counter", &counter)?,
         packed(
             "pose",
             [
@@ -308,28 +338,17 @@ pub(crate) fn actual(
                 y_fraction,
             ],
         ),
-        packed(
-            "scroll",
-            [
-                picture.plane.scroll.x.cast_unsigned(),
-                picture.plane.scroll.y.cast_unsigned(),
-            ],
-        ),
-        packed(
-            "matrix",
-            [
-                picture.plane.matrix.a,
-                picture.plane.matrix.b,
-                picture.plane.matrix.c,
-                picture.plane.matrix.d,
-            ]
-            .map(i16::cast_unsigned),
-        ),
         quantity("energy", state.health.energy.whole.get()),
         quantity("maximum", capacity.get()),
         quantity("finished", clock.finished_frames),
-        quantity("flow", flow_word(state.flow)),
-        quantity("destination", destination_word(state.flow.destination())?),
+        Observation::encoded(
+            "zebes.flow",
+            &match state.flow {
+                Flow::Flight(_) => Route::Flight,
+                Flow::Loading(_) => Route::Loading,
+            },
+        )?,
+        Observation::encoded("zebes.destination", &state.flow.destination())?,
     ]);
     for (which, _, _, field) in PICTURES {
         let at = owned.pictures[which].map(|motion| {
@@ -339,59 +358,42 @@ pub(crate) fn actual(
         });
         fields.push(packed(field, at.into_iter().flatten()));
     }
-    fields.extend(actual_outputs(production, state, output)?);
-    Ok(fields)
-}
-
-fn actual_outputs(
-    production: &Production,
-    state: &State,
-    output: &Output,
-) -> Result<Vec<Observation>, Outcome> {
-    let mut fields = Vec::new();
     let request = match (
         output.scene.requests.colour_effect,
-        output.scene.requests.handoff.is_some(),
+        &output.scene.requests.handoff,
     ) {
-        (Some(ColourEffectRequest::ReplaceActive { .. }), _) => 1,
-        (Some(ColourEffectRequest::CaptionBrightens(_)), _) => 2,
-        (Some(ColourEffectRequest::CaptionDims(_)), _) => 3,
-        (None, true) => 4,
-        (None, false) => 0,
+        (Some(ColourEffectRequest::ReplaceActive { .. }), _) => Request::ReplaceActive,
+        (Some(ColourEffectRequest::CaptionBrightens(_)), _) => Request::CaptionBrightens,
+        (Some(ColourEffectRequest::CaptionDims(_)), _) => Request::CaptionDims,
+        (None, Some(_)) => Request::Handoff,
+        (None, None) => Request::None,
     };
-    fields.push(quantity("request", request));
-    if output.scene.requests.pages.is_some() {
-        let video = production
-            .video()
-            .ok_or_else(|| data_failure(None, "flight published video"))?;
-        fields.extend(page_observations(&video.memory.vram)?);
-        fields.push(packed(
-            "palette.setup",
-            state.colours.palette.0.iter().map(|colour| colour.bits()),
-        ));
-    }
-    fields.push(packed(
-        "palette",
-        state.colours.palette.0.iter().map(|colour| colour.bits()),
-    ));
-    fields.push(bytes(
-        "oam",
-        oam_bytes(
-            state
-                .oam
-                .low
-                .iter()
-                .map(|entry| [entry.x, entry.y, entry.tile, entry.attributes]),
-            &state.oam.high,
-        ),
-    ));
+    fields.push(Observation::encoded("zebes.request", &request)?);
     Ok(fields)
 }
 
-pub(crate) const fn flow_word(flow: Flow) -> u16 {
-    match flow {
-        Flow::Flight(_) => SCENE_FLOW,
-        Flow::Loading(_) => LOADING_FLOW,
+fn counter_of(stage: ZebesStage) -> (Stage, Counter) {
+    match stage {
+        ZebesStage::Pending => (Stage::Pending, Counter::Idle),
+        ZebesStage::Revealing { fade, beat } => (
+            Stage::Revealing,
+            Counter::Reveal {
+                wait: if fade == FadeCount::ONE {
+                    RevealWait::Wait(fade.get())
+                } else {
+                    RevealWait::NoWait
+                },
+                beat: u16::from(beat.get()),
+            },
+        ),
+        ZebesStage::Caption { age } => (Stage::Caption, Counter::CaptionAge(age.0)),
+        ZebesStage::Rightward => (Stage::Rightward, Counter::Idle),
+        ZebesStage::Banking => (Stage::Banking, Counter::Idle),
+        ZebesStage::Leftward => (Stage::Leftward, Counter::Idle),
+        ZebesStage::Still { hold } => (Stage::Still, Counter::StillHold(hold.get())),
+        ZebesStage::Sliding => (Stage::Sliding, Counter::Idle),
+        ZebesStage::Leaving => (Stage::Leaving, Counter::Idle),
+        ZebesStage::Complete => (Stage::Complete, Counter::Idle),
     }
 }
 
@@ -403,42 +405,12 @@ pub(crate) const fn destination(word: u16) -> Option<NamedStart> {
     }
 }
 
-pub(crate) fn destination_word(destination: NamedStart) -> Result<u16, Outcome> {
-    match destination {
-        NamedStart::LandingSite => Ok(LANDING_SITE),
-        NamedStart::StationStart => Ok(CERES_START),
-        NamedStart::Elsewhere => Err(data_failure(None, "a destination without a word")),
-    }
-}
-
 const fn fixed_words(position: Fixed) -> [u16; 2] {
     let [fraction_low, fraction_high, whole_low, whole_high] = position.0.to_le_bytes();
     [
         u16::from_le_bytes([whole_low, whole_high]),
         u16::from_le_bytes([fraction_low, fraction_high]),
     ]
-}
-
-fn oam_bytes(entries: impl IntoIterator<Item = [u8; 4]>, high: &[u8]) -> Vec<u8> {
-    let mut visible = Vec::new();
-    for (index, [x, y, tile, attributes]) in entries.into_iter().enumerate() {
-        if y == game::exact::oam::HIDDEN_Y {
-            continue;
-        }
-        let bits = match high.get(index / 4) {
-            Some(&byte) => byte,
-            None => 0,
-        } >> (index % 4).wrapping_mul(2);
-        visible.extend([
-            u8::try_from(index).unwrap_or_default(),
-            x,
-            y,
-            tile,
-            attributes,
-            bits & 3,
-        ]);
-    }
-    visible
 }
 
 pub(crate) fn expected(
@@ -456,21 +428,20 @@ pub(crate) fn expected(
         FlightTurn::Advance
     };
     let stage = stage(current, flow)?;
-    let raw_light = b(0x0051)?;
-    let mut semantics = Vec::from([quantity(
-        "light",
-        if raw_light & 0x80 != 0 {
-            0x80
-        } else {
-            raw_light & 15
-        },
-    )]);
-    semantics.extend([
+    let route = match flow {
+        SCENE_FLOW => Route::Flight,
+        LOADING_FLOW => Route::Loading,
+        _ => return Err(data_failure(Some(current.index), "flight observed route")),
+    };
+    let start = destination(w(DESTINATION)?)
+        .ok_or_else(|| data_failure(Some(current.index), "flight observed destination"))?;
+    let mut semantics = Vec::from([
+        Observation::encoded("zebes.light", &ObservedLight::recorded(b(0x0051)?))?,
         quantity("energy", w(ENERGY)?),
         quantity("maximum", w(ENERGY_CAPACITY)?),
         quantity("finished", w(FINISHED)?),
-        quantity("flow", w(GAME_FLOW)?),
-        quantity("destination", w(DESTINATION)?),
+        Observation::encoded("zebes.flow", &route)?,
+        Observation::encoded("zebes.destination", &start)?,
     ]);
     if !matches!(turn, FlightTurn::Held) {
         semantics.extend(expected_picture(current, stage)?);
@@ -488,30 +459,30 @@ pub(crate) fn expected(
     })
 }
 
-fn stage(current: &FrameRecord, flow: u16) -> Result<i32, Outcome> {
+fn stage(current: &FrameRecord, flow: u16) -> Result<Stage, Outcome> {
     Ok(if flow == LOADING_FLOW {
-        9
+        Stage::Complete
     } else {
         match word(current, SCENE)? {
-            0xc699 => 0,
-            0xc79c | 0xc7ca => 1,
-            0xa38f => 2,
-            0xc9f9 => 3,
-            0xca36 => 4,
-            0xca85 => 5,
-            0xcad0 => 6,
-            0xcade => 7,
-            0xcadf => 8,
+            0xc699 => Stage::Pending,
+            0xc79c | 0xc7ca => Stage::Revealing,
+            0xa38f => Stage::Caption,
+            0xc9f9 => Stage::Rightward,
+            0xca36 => Stage::Banking,
+            0xca85 => Stage::Leftward,
+            0xcad0 => Stage::Still,
+            0xcade => Stage::Sliding,
+            0xcadf => Stage::Leaving,
             _ => return Err(data_failure(Some(current.index), "flight observed stage")),
         }
     })
 }
 
-fn expected_picture(current: &FrameRecord, stage: i32) -> Result<Vec<Observation>, Outcome> {
+fn expected_picture(current: &FrameRecord, stage: Stage) -> Result<Vec<Observation>, Outcome> {
     let w = |at| word(current, at);
     let b = |at| byte(current, at);
     let mut semantics = Vec::new();
-    let caption_age = if stage == 2 {
+    let caption_age = if stage == Stage::Caption {
         let end = match w(0x1b31)? {
             0xccbf => 64u16,
             0xccc5 => 96,
@@ -530,34 +501,41 @@ fn expected_picture(current: &FrameRecord, stage: i32) -> Result<Vec<Observation
         0
     };
     let counter = match stage {
-        1 => [w(0x0725)?, w(0x1a51)? & 3],
-        2 => [caption_age, 0],
-        6 => [w(0x1a49)?, 0],
-        _ => [0, 0],
+        Stage::Revealing => Counter::Reveal {
+            wait: match w(0x0725)? {
+                0 => RevealWait::NoWait,
+                count => RevealWait::Wait(count),
+            },
+            beat: w(0x1a51)? & 3,
+        },
+        Stage::Caption => Counter::CaptionAge(caption_age),
+        Stage::Still => Counter::StillHold(w(0x1a49)?),
+        Stage::Pending
+        | Stage::Rightward
+        | Stage::Banking
+        | Stage::Leftward
+        | Stage::Sliding
+        | Stage::Leaving
+        | Stage::Complete => Counter::Idle,
     };
     semantics.extend([
-        quantity("stage", stage),
+        Observation::encoded("zebes.stage", &stage)?,
         quantity("mosaic", (b(0x0057)? >> 4).saturating_add(1)),
-        quantity(
-            "view",
-            if b(0x0055)? == 1 {
-                0
+        Observation::encoded(
+            "zebes.view",
+            &if b(0x0055)? == 1 {
+                ZebesView::MosaicPage
             } else if b(0x0069)? == 17 {
-                1
+                ZebesView::ShipAndSprites
             } else {
-                2
+                ZebesView::SpritesOnly
             },
-        ),
-        packed("counter", counter),
+        )?,
+        Observation::encoded("zebes.counter", &counter)?,
         packed(
             "pose",
             words_at(current, [0x198d, 0x198f, 0x1993, 0x1991, 0x1997, 0x1995])?,
         ),
-        packed(
-            "matrix",
-            words_at(current, [0x0078, 0x007a, 0x007c, 0x007e])?,
-        ),
-        packed("scroll", words_at(current, [0x00b1, 0x00b3])?),
     ]);
     for (_, slot, picture, field) in PICTURES {
         let word = w(0x1a5dusize.saturating_add(slot))?;
@@ -592,80 +570,35 @@ fn expected_outputs(
     turn: FlightTurn,
 ) -> Result<Vec<Observation>, Outcome> {
     let setup = matches!(turn, FlightTurn::Setup);
-    let active = |name| has_effect(current, name);
-    let incoming = |name| has_effect(previous, name);
-    let request = if setup && active(0xe1a8)? && incoming(0xe1b8)? {
-        1
-    } else if active(0xe1b0)? && !incoming(0xe1b0)? {
-        2
-    } else if active(0xe1b4)? && !incoming(0xe1b4)? {
-        3
+    let active = |name| effect_slot(current, name);
+    let incoming = |name| effect_slot(previous, name);
+    let request = if setup && active(0xe1a8)?.is_some() && incoming(0xe1b8)?.is_some() {
+        Request::ReplaceActive
+    } else if active(0xe1b0)?.is_some() && incoming(0xe1b0)?.is_none() {
+        Request::CaptionBrightens
+    } else if active(0xe1b4)?.is_some() && incoming(0xe1b4)?.is_none() {
+        Request::CaptionDims
     } else if word(current, GAME_FLOW)? == LOADING_FLOW
         && word(previous, GAME_FLOW)? != LOADING_FLOW
     {
-        4
+        Request::Handoff
     } else {
-        0
+        Request::None
     };
-    let mut outputs = Vec::from([quantity("request", request)]);
-    if setup {
-        outputs.extend(page_observations(&current.vram)?);
-        outputs.push(packed("palette.setup", previous.cgram.iter().copied()));
-    }
-    if !matches!(turn, FlightTurn::Held) {
-        let low = current
-            .oam
-            .get(..512)
-            .ok_or_else(|| data_failure(Some(current.index), "flight record OAM"))?;
-        let high = current
-            .oam
-            .get(512..544)
-            .ok_or_else(|| data_failure(Some(current.index), "flight record high OAM"))?;
-        outputs.push(bytes(
-            "oam",
-            oam_bytes(low.as_chunks::<4>().0.iter().copied(), high),
-        ));
-        outputs.push(packed("palette", current.cgram.iter().copied()));
-    }
-    Ok(outputs)
+    Ok(vec![Observation::encoded("zebes.request", &request)?])
 }
 
-fn has_effect(record: &FrameRecord, id: u16) -> Result<bool, Outcome> {
+fn effect_slot(record: &FrameRecord, id: u16) -> Result<Option<usize>, Outcome> {
     for address in (0x1e7d..0x1e8d).step_by(2) {
         if word(record, address)? == id {
-            return Ok(true);
+            return Ok(Some(address));
         }
     }
-    Ok(false)
+    Ok(None)
 }
 
 fn words_at<const N: usize>(record: &FrameRecord, at: [usize; N]) -> Result<Vec<u16>, Outcome> {
     at.into_iter().map(|index| word(record, index)).collect()
-}
-
-fn page_observations(vram: &[u16]) -> Result<[Observation; 4], Outcome> {
-    let read = |range| {
-        vram.get(range)
-            .ok_or_else(|| data_failure(None, "flight drawing pages"))
-    };
-    Ok([
-        bytes(
-            "pages.ship",
-            read(0..0x300)?
-                .iter()
-                .map(|&word| word.to_le_bytes()[0])
-                .collect(),
-        ),
-        bytes(
-            "pages.ship-tiles",
-            read(0..0x4000)?
-                .iter()
-                .map(|&word| word.to_le_bytes()[1])
-                .collect(),
-        ),
-        packed("pages.flat", read(0x5c00..0x6000)?.iter().copied()),
-        packed("pages.tiles", read(0x6000..0x8000)?.iter().copied()),
-    ])
 }
 
 pub(crate) fn play_cut(
@@ -682,7 +615,11 @@ pub(crate) fn play_cut(
         cut,
         &expected(previous, current)?.fields,
         &actual(production, output)?,
-    )
+    )?;
+    let video = production
+        .video()
+        .ok_or_else(|| data_failure(Some(cut), "flight picture"))?;
+    super::played::cinematic::zebes(current, video, cut)
 }
 
 #[cfg(test)]
@@ -720,9 +657,13 @@ pub(crate) fn assert_checkpoint_holds_the_admitted_picture(
     let Some(EscapeOutput::Zebes(held)) = held.escape() else {
         panic!("Zebes returns its held picture");
     };
-    let picture_held = held.scene.picture == finished.scene.picture;
-    assert!(picture_held, "the lag cut holds its finished picture");
+    assert!(
+        held.scene.picture == finished.scene.picture,
+        "the lag cut holds its finished picture"
+    );
     assert_eq!(held.scene.requests, scenes::zebes::Requests::NONE);
-    let state_held = restored.state() == live.state();
-    assert!(state_held, "the lag cut holds its finished state");
+    assert!(
+        restored.state() == live.state(),
+        "the lag cut holds its finished state"
+    );
 }

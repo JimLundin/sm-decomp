@@ -6,12 +6,10 @@ use data::assets::samus::map;
 use super::ordinary::Content;
 use data::pose::PoseId;
 use game::production::world::MovementWorld;
-use game::production::{MovementContent, PoseContent};
-use import::samus::rom_tables::records::Shot;
 use import::samus::rom_tables::records::animation::AnimationFrame;
 use player::movement::{
-    Bounces, Carry, Choices, Dashing, FrameBefore, JumpHeld, Knockback, Phase, Push, PushFrames,
-    Run, Samus, Seat, Vertical,
+    Bounces, Carry, Choices, Dashing, FloorResponseKind, FrameBefore, JumpHeld, Knockback, Phase,
+    Push, PushFrames, Run, Samus, Seat, Vertical,
 };
 use player::pose::{Action, Pose, Turn};
 use types::{Buttons, Fixed, Item, Parity, Position, Radius, Set, Side, ZERO};
@@ -29,31 +27,6 @@ fn unsupported(dependency: &str) -> Outcome {
         cut: None,
         dependency: dependency.to_owned(),
     }
-}
-
-pub(super) fn from_poses(
-    poses: &import::samus::rom_tables::records::Poses,
-) -> Result<MovementContent, Outcome> {
-    let entries = map::MAP
-        .iter()
-        .map(|entry| {
-            let definition = poses
-                .get(entry.id)
-                .ok_or_else(|| data_failure(None, "selectable pose content"))?;
-            Ok(PoseContent {
-                pose: entry.key,
-                radius: Radius {
-                    x: Wrapping(5),
-                    y: Wrapping(u16::from(definition.y_radius)),
-                },
-                cannon_heading: match definition.shot {
-                    Shot::Fires(direction) => Some(direction),
-                    Shot::Withheld(_) => None,
-                },
-            })
-        })
-        .collect::<Result<Vec<_>, Outcome>>()?;
-    MovementContent::new(entries).map_err(|_| data_failure(None, "movement content relation"))
 }
 
 pub fn seed(wram: &[u8]) -> Result<Samus, Outcome> {
@@ -281,7 +254,11 @@ pub(crate) fn items(value: u16) -> Set<Item> {
         (0x0200, Item::SpaceJump),
         (0x2000, Item::SpeedBooster),
     ] {
-        items[item] = value & bit != 0;
+        if value & bit != 0 {
+            items.insert(item);
+        } else {
+            items.remove(item);
+        }
     }
     items
 }
@@ -315,8 +292,16 @@ pub(crate) fn borrowed(
         held: pad(word(current, source::JOYPAD1_LASTKEYS)?),
         pressed: pad(word(current, source::JOYPAD1_NEWKEYS)?),
         items: items(word(current, source::EQUIPPED_ITEMS)?),
-        cinematic: Cinematic::from(word(current, source::CINEMATIC_ACTIVE)? != 0),
-        elevator: Elevator::from(word(current, source::ELEVATOR_STATUS)? != 0),
+        cinematic: if word(current, source::CINEMATIC_ACTIVE)? != 0 {
+            Cinematic::Active
+        } else {
+            Cinematic::Inactive
+        },
+        elevator: if word(current, source::ELEVATOR_STATUS)? != 0 {
+            Elevator::Moving
+        } else {
+            Elevator::Held
+        },
         parity: if word(current, source::NMI_FRAME_COUNTER_WORD)? & 1 == 0 {
             Parity::Even
         } else {
@@ -378,12 +363,20 @@ pub(crate) fn input_at(
             .map_err(|_| unsupported("actual movement pose animation content"))?;
     Ok(Input {
         sprite: observed_figure.figure.sprite,
-        cinematic: Cinematic::from(word(wram, source::CINEMATIC_ACTIVE)? != 0),
+        cinematic: if word(wram, source::CINEMATIC_ACTIVE)? != 0 {
+            Cinematic::Active
+        } else {
+            Cinematic::Inactive
+        },
         pad: pad(word(wram, source::JOYPAD1_LASTKEYS)?),
         pressed: pad(word(wram, source::JOYPAD1_NEWKEYS)?),
         items: items(word(wram, source::EQUIPPED_ITEMS)?),
         ahead,
-        elevator: Elevator::from(word(wram, source::ELEVATOR_STATUS)? != 0),
+        elevator: if word(wram, source::ELEVATOR_STATUS)? != 0 {
+            Elevator::Moving
+        } else {
+            Elevator::Held
+        },
         parity: if word(wram, source::NMI_FRAME_COUNTER_WORD)? & 1 == 0 {
             Parity::Even
         } else {
@@ -471,6 +464,7 @@ pub(crate) fn refused(refused: &player::movement::Refused<tilemap::MotionRefusal
     let place = match refused.reason {
         MotionRefusal::MissingTouchAnswer(_) => "Touch",
         MotionRefusal::Outside => "Outside",
+        MotionRefusal::OutsideInsidePoint(_) => "Inside",
     };
     format!("blocks: {place}({}, {})", cell.x, cell.y)
 }
@@ -587,8 +581,8 @@ impl Expected {
         };
         for output in &self.selection.outputs {
             match output.as_str() {
-                WALL_TEST => fields.push(self::wall(*wall)),
-                REACHED => fields.push(self::reached(reached)),
+                WALL_TEST => fields.push(self::wall(*wall)?),
+                REACHED => fields.push(self::reached(reached.iter().copied())?),
                 _ => fields.extend(expected(wram, std::slice::from_ref(output))?),
             }
         }
@@ -668,13 +662,17 @@ fn expected_field(
             let pose = map::key_of(raw).ok_or_else(|| unsupported("movement pose observation"))?;
             pose_observation(field, pose)
         }
-        "movement.drawn-jump-held" => Ok(jump_part(jump_held(wram)?)),
+        "movement.drawn-jump-held" => jump_part(jump_held(wram)?),
         LANDING_FLOOR => {
             let response = crate::source::WramWord {
                 name: "landing floor result",
                 offset: 0x0a2e,
             };
-            quantity(i64::from(word(wram, response)? == 5))
+            let floor = match word(wram, response)? {
+                5 => Some(FloorResponseKind::UprightTouchdown),
+                _ => None,
+            };
+            landing_floor(floor)
         }
         _ => Err(data_failure(None, "movement observation scope")),
     }
@@ -684,13 +682,13 @@ pub(crate) fn landing_pose(pose: Pose) -> Result<Observation, Outcome> {
     pose_observation("movement.landing.pose", pose)
 }
 
-pub(crate) fn jump_part(held: JumpHeld) -> Observation {
-    let mut bytes = held.frames.0.to_le_bytes().to_vec();
-    bytes.push(u8::from(held.before == FrameBefore::LandedOrEnded));
-    Observation {
-        field: "movement.drawn-jump-held".to_owned(),
-        bytes,
-    }
+pub(crate) fn landing_floor(response: Option<FloorResponseKind>) -> Result<Observation, Outcome> {
+    let touchdown = response.filter(|kind| *kind == FloorResponseKind::UprightTouchdown);
+    Observation::encoded(LANDING_FLOOR, &touchdown)
+}
+
+pub(crate) fn jump_part(held: JumpHeld) -> Result<Observation, Outcome> {
+    Observation::encoded("movement.drawn-jump-held", &held)
 }
 
 pub(crate) fn movement_pose(pose: Pose) -> Result<Observation, Outcome> {
@@ -701,33 +699,12 @@ pub(crate) fn pose_observation(field: &str, pose: Pose) -> Result<Observation, O
     Observation::encoded(field, &pose)
 }
 
-pub(crate) fn wall(result: player::movement::WallTest) -> Observation {
-    let number = match result {
-        player::movement::WallTest::Neither => 0,
-        player::movement::WallTest::Readied => 1,
-        player::movement::WallTest::Kicked => 2,
-    };
-    Observation::quantity("movement.wall_test", number)
+pub(crate) fn wall(result: player::movement::WallTest) -> Result<Observation, Outcome> {
+    Observation::encoded(WALL_TEST, &result)
 }
 
-pub(crate) fn reached(cells: &[types::Touch]) -> Observation {
-    let mut bytes = Vec::new();
-    for touch in cells {
-        let way = match touch.way {
-            types::Way::Look => 0,
-            types::Way::Move(types::Heading::Left) => 1,
-            types::Way::Move(types::Heading::Right) => 2,
-            types::Way::Move(types::Heading::Up) => 3,
-            types::Way::Move(types::Heading::Down) => 4,
-        };
-        bytes.extend(touch.cell.x.wrapping_mul(16).to_le_bytes());
-        bytes.extend(touch.cell.y.wrapping_mul(16).to_le_bytes());
-        bytes.push(way);
-    }
-    Observation {
-        field: "movement.reached".to_owned(),
-        bytes,
-    }
+pub(crate) fn reached(cells: impl Iterator<Item = types::Touch>) -> Result<Observation, Outcome> {
+    Observation::encoded(REACHED, &cells.collect::<Vec<_>>())
 }
 
 #[cfg(test)]

@@ -1,7 +1,6 @@
 use super::*;
 use data::assets::art::{TILE_SIDE, Tile};
 use data::assets::ridley_ribs::STRIP_TILES;
-use data::dma::Graphics;
 
 #[test]
 fn restored_ribs_queue_publishes_two_complete_strips() {
@@ -19,7 +18,7 @@ fn restored_ribs_queue_publishes_two_complete_strips() {
         assert_eq!(&restored.memory.vram[span], &[0; 32]);
     }
 
-    let serviced = restored.process_vram_writes(&Graphics::default());
+    let serviced = restored.process_vram_writes();
     assert_eq!(
         serviced.iter().map(|write| write.to.0).collect::<Vec<_>>(),
         [0x7220, 0x7320]

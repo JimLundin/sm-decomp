@@ -6,13 +6,10 @@ use crate::appearance::dust::{DustArrival, DustClip, DustDrawing, RoomPoint};
 use crate::appearance::inputs::Figure;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum TouchdownGraphics {
     Held,
     Published,
 }
-
-types::stored_choice!(TouchdownGraphics, false => Held, true => Published);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AppearanceMoves {

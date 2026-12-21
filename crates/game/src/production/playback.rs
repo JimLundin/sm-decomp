@@ -91,19 +91,11 @@ pub(super) fn actor_turn(
     x: WholeX,
     fade: CrossfadeCount,
 ) -> TurnReport {
-    scenes::playback::play_actor_turn(phase, &content.0, &Readings(x, fade))
-}
-
-struct Readings(WholeX, CrossfadeCount);
-
-impl TurnReadings for Readings {
-    fn samus_x(&self) -> WholeX {
-        self.0
-    }
-
-    fn crossfade(&self) -> CrossfadeCount {
-        self.1
-    }
+    let readings = TurnReadings {
+        samus_x: x,
+        crossfade: fade,
+    };
+    scenes::playback::play_actor_turn(phase, &content.0, readings)
 }
 
 #[must_use]
@@ -117,7 +109,7 @@ pub fn buttons(actions: Set<PadAction>) -> Buttons {
     Buttons(
         bindings
             .into_iter()
-            .filter(|(action, _)| actions[*action])
+            .filter(|(action, _)| actions.contains(*action))
             .fold(0, |bits, (_, button)| bits | button.0),
     )
 }

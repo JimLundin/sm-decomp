@@ -6,20 +6,19 @@ use core::fmt::Write as _;
 
 use enum_map::EnumMap;
 use save_files::{
-    BatteryImage, Cartridge, CheckPair, Destination, EncodedRun, IMAGE_BYTES, MoveDirection,
-    PAYLOAD_WORDS, PendingAction, PlayerProfile, RETAINED_BYTES, RememberedSelection,
-    RetainedBytes, RetainedCartridgeData, RunSnapshot, SPARE_WORDS, SaveFilesState, SlotRecord,
-    Stored, StoredArea, UnnamedParts, WorkingRun,
+    BatteryImage, Cartridge, CheckPair, Destination, EncodedRun, IMAGE_BYTES, MenuInspection,
+    MoveDirection, PAYLOAD_WORDS, PendingAction, PlayerProfile, RETAINED_BYTES,
+    RememberedSelection, RetainedBytes, RetainedCartridgeData, RunSnapshot, SPARE_WORDS,
+    SaveFilesState, SlotRecord, Stored, StoredArea, UnnamedParts, WorkingRun,
 };
 use save_files::{
     ChoiceProgress, ChoiceStage, FileSelectFrame, FlightFrame, FrameOfWork, LiveRun, ReadOutcome,
     ReadReceipt, Refusal, SaveCut, SaveFiles, SaveFormat, SaveWork, StartData, WriteStage,
-    selection_of,
 };
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use types::file_select::{LoadStep, Slot};
-use types::options::{FileBegins, Language, Settings};
+use types::options::{FileBegins, Language, Settings, SpecialSetting};
 use types::save_files::{Binding, ExploredCells, OpaqueValue};
 use types::supplies::ReserveMode;
 use types::{Area, ControllerButton, StationId};
@@ -47,7 +46,7 @@ struct RunFields {
     directions: Option<Vec<String>>,
     reserve_mode: Option<String>,
     spare_supply_word: Option<u16>,
-    unnamed_gear: Option<bool>,
+    unnamed_gear: Option<UnnamedGear>,
 }
 
 impl RunFields {
@@ -74,11 +73,67 @@ impl RunFields {
         if let Some(word) = self.spare_supply_word {
             profile.spare_supply_word = word;
         }
-        if self.unnamed_gear == Some(true) {
-            profile.owned.unnamed = UnnamedParts(1);
-            profile.in_use.unnamed = UnnamedParts(1);
+        if let Some(gear) = self.unnamed_gear {
+            profile.owned.unnamed = gear.owned;
+            profile.in_use.unnamed = gear.in_use;
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UnnamedGear {
+    owned: UnnamedParts,
+    in_use: UnnamedParts,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum SlotRead {
+    Decoded,
+    Empty,
+}
+
+impl SlotRead {
+    const fn of(receipt: &ReadReceipt) -> Self {
+        match &receipt.outcome {
+            ReadOutcome::Decoded(_) => Self::Decoded,
+            ReadOutcome::Empty { .. } => Self::Empty,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum CartridgeImage {
+    Preserved,
+    Changed,
+}
+
+impl CartridgeImage {
+    fn compare(before: &Cartridge, after: &Cartridge) -> Self {
+        if before == after {
+            Self::Preserved
+        } else {
+            Self::Changed
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum CheckWords {
+    Preserved,
+    Changed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum ResumedRun {
+    MatchesUninterrupted,
+    Diverges,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum ReencodedPayload {
+    MatchesRead,
+    DiffersFromRead,
 }
 
 #[derive(Clone, Default, Deserialize)]
@@ -121,18 +176,18 @@ macro_rules! facts {
 }
 
 facts! { Facts {
-    present: Vec<bool>,
+    slot_reads: Vec<SlotRead>,
     cursor: String,
     slot: String,
     selection: [u16; 2],
     energy: u16,
     capacity: u16,
     destination: Code,
-    valid: bool,
-    unchanged: bool,
+    read: SlotRead,
+    cartridge_image: CartridgeImage,
     cleared: Vec<String>,
-    checks_preserved: bool,
-    second_valid: bool,
+    check_words: CheckWords,
+    second_read: SlotRead,
     inspected: Vec<String>,
     mark: String,
     demos: u8,
@@ -147,7 +202,7 @@ facts! { Facts {
     play_time: [u8; 4],
     placement_disabled: u16,
     startup_word: u16,
-    map_collected: bool,
+    maps_collected: Vec<Area>,
     pending_primary: [u16; 2],
     pending_mirror: [u16; 2],
     pending_digest: String,
@@ -155,21 +210,21 @@ facts! { Facts {
     working_profile: u16,
     working_map: u16,
     choice_digest: String,
-    choice_saved: bool,
-    run_ready_at_selection: bool,
-    same_as_continuous: bool,
-    round_trip: bool,
+    pending_selection: [u16; 2],
+    choice_stage: ChoiceStage,
+    resumed_run: ResumedRun,
+    reencoded_payload: ReencodedPayload,
     settings: Vec<String>,
     begins: String,
     directions: Vec<String>,
     reserve_mode: String,
     spare_supply_word: u16,
-    unnamed_gear: bool,
+    unnamed_gear: UnnamedGear,
 }}
 
 facts! { FrameFacts {
-    inspected: bool,
-    present: Vec<bool>,
+    menu: MenuInspection,
+    slot_reads: Vec<SlotRead>,
     cursor: String,
     cleared: Vec<String>,
     selection: [u16; 2],
@@ -182,19 +237,25 @@ facts! { FrameFacts {
     destination: Code,
     area: Code,
     station: u16,
-    unchanged: bool,
+    cartridge_image: CartridgeImage,
     begins: String,
 }}
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct FrameSpec {
-    screen: String,
-    stage: Option<String>,
-    load_step: Option<u8>,
-    chosen: Option<String>,
-    settings: Option<Vec<String>>,
-    hands_on: Option<bool>,
+#[serde(tag = "screen", rename_all = "kebab-case", deny_unknown_fields)]
+enum FrameSpec {
+    FileSelect {
+        stage: String,
+        load_step: Option<u8>,
+        chosen: Option<String>,
+    },
+    Options {
+        settings: Vec<String>,
+    },
+    Flight {
+        phase: Option<FlightFrame>,
+    },
+    Arrival {},
 }
 
 #[derive(Deserialize)]
@@ -301,6 +362,13 @@ fn reserve_mode_name(mode: Stored<ReserveMode>) -> String {
 
 fn settings_named(names: &[String]) -> Settings {
     let on = |wanted: &str| names.iter().any(|name| name == wanted);
+    let special = |name| {
+        if on(name) {
+            SpecialSetting::On
+        } else {
+            SpecialSetting::Off
+        }
+    };
     for name in names {
         assert!(
             ["japanese", "weapon_reset", "moonwalk"].contains(&name.as_str()),
@@ -313,21 +381,23 @@ fn settings_named(names: &[String]) -> Settings {
         } else {
             Language::English
         },
-        weapon_reset: on("weapon_reset").into(),
-        moonwalk: on("moonwalk").into(),
+        weapon_reset: special("weapon_reset"),
+        moonwalk: special("moonwalk"),
     }
 }
 
 fn settings_names(settings: Settings) -> Vec<String> {
-    [
-        (settings.language == Language::Japanese, "japanese"),
-        (settings.weapon_reset.into(), "weapon_reset"),
-        (settings.moonwalk.into(), "moonwalk"),
-    ]
-    .into_iter()
-    .filter(|&(on, _)| on)
-    .map(|(_, name)| name.to_owned())
-    .collect()
+    let mut names = Vec::new();
+    if settings.language == Language::Japanese {
+        names.push("japanese".to_owned());
+    }
+    if settings.weapon_reset == SpecialSetting::On {
+        names.push("weapon_reset".to_owned());
+    }
+    if settings.moonwalk == SpecialSetting::On {
+        names.push("moonwalk".to_owned());
+    }
+    names
 }
 
 fn begins_name(begins: Option<FileBegins>) -> String {
@@ -545,7 +615,7 @@ fn observe_run(facts: &mut Facts, run: &RunSnapshot) {
     ]);
     facts.placement_disabled = Some(profile.placement_disabled);
     facts.startup_word = Some(profile.startup_word);
-    facts.map_collected = Some(run.progress.maps_collected.values().any(|&taken| taken));
+    facts.maps_collected = Some(run.progress.maps_collected.members().collect());
     facts.settings = Some(settings_names(profile.settings));
     facts.directions = Some(
         [
@@ -559,9 +629,10 @@ fn observe_run(facts: &mut Facts, run: &RunSnapshot) {
     );
     facts.reserve_mode = Some(reserve_mode_name(profile.reserve_mode));
     facts.spare_supply_word = Some(profile.spare_supply_word);
-    facts.unnamed_gear = Some(
-        profile.owned.unnamed != UnnamedParts::NONE || profile.in_use.unnamed != UnnamedParts::NONE,
-    );
+    facts.unnamed_gear = Some(UnnamedGear {
+        owned: profile.owned.unnamed,
+        in_use: profile.in_use.unnamed,
+    });
 }
 
 fn trimmed(payload: &EncodedRun) -> Vec<u16> {
@@ -584,18 +655,23 @@ fn cleared_slots(before: &Cartridge, after: &Cartridge) -> Vec<String> {
         .collect()
 }
 
-fn checks_preserved(before: &Cartridge, after: &Cartridge) -> bool {
-    before
+fn check_words(before: &Cartridge, after: &Cartridge) -> CheckWords {
+    if before
         .slots
         .iter()
         .zip(after.slots.iter())
         .all(|(was, is)| was.1.primary == is.1.primary && was.1.mirror == is.1.mirror)
+    {
+        CheckWords::Preserved
+    } else {
+        CheckWords::Changed
+    }
 }
 
 fn observe_cartridge(facts: &mut Facts, before: &Cartridge, after: &Cartridge) {
-    facts.unchanged = Some(before == after);
+    facts.cartridge_image = Some(CartridgeImage::compare(before, after));
     facts.cleared = Some(cleared_slots(before, after));
-    facts.checks_preserved = Some(checks_preserved(before, after));
+    facts.check_words = Some(check_words(before, after));
     facts.selection = Some([after.selection.slot_word, after.selection.check_word]);
     facts.image_digest = Some(digest(after));
 }
@@ -611,7 +687,7 @@ fn observe_start(facts: &mut Facts, owner: &SaveFiles<Fixture>, start: &StartDat
     let slot = owner.state.active.expect("a choice sets the active slot");
     let record = &owner.state.cartridge.slots[slot];
     facts.slot = Some(slot_name(slot));
-    facts.valid = Some(start.receipt.is_valid());
+    facts.read = Some(SlotRead::of(&start.receipt));
     facts.begins = Some(begins_name(start.begins()));
     facts.copied_words = Some(trimmed(&start.receipt.copied));
     facts.primary = Some(pair_words(record.primary));
@@ -626,10 +702,16 @@ fn read(vector: &Vector, times: usize) -> Facts {
         .collect();
     let receipt = &receipts[0];
     let mut facts = Facts {
-        valid: Some(receipt.is_valid()),
-        second_valid: receipts.get(1).map(ReadReceipt::is_valid),
+        read: Some(SlotRead::of(receipt)),
+        second_read: receipts.get(1).map(SlotRead::of),
         copied_words: Some(trimmed(&receipt.copied)),
-        round_trip: Some(Fixture.encode(&Fixture.decode(&receipt.copied)) == receipt.copied),
+        reencoded_payload: Some(
+            if Fixture.encode(&Fixture.decode(&receipt.copied)) == receipt.copied {
+                ReencodedPayload::MatchesRead
+            } else {
+                ReencodedPayload::DiffersFromRead
+            },
+        ),
         ..Facts::default()
     };
     match &receipt.outcome {
@@ -665,7 +747,7 @@ fn boot(vector: &Vector) -> Facts {
 fn menu_facts(owner: &mut SaveFiles<Fixture>, facts: &mut Facts) {
     let report = owner.menu_files().unwrap();
     facts.cursor = Some(slot_name(report.cursor));
-    facts.present = Some(report.receipts.iter().map(ReadReceipt::is_valid).collect());
+    facts.slot_reads = Some(report.receipts.iter().map(SlotRead::of).collect());
 }
 
 fn menu(vector: &Vector) -> Facts {
@@ -788,7 +870,11 @@ fn save(vector: &Vector, path: SavePath) -> Facts {
             WriteStage::ChecksWritten,
         )
         .unwrap();
-    facts.same_as_continuous = Some(owner == continuous);
+    facts.resumed_run = Some(if owner == continuous {
+        ResumedRun::MatchesUninterrupted
+    } else {
+        ResumedRun::Diverges
+    });
     observe_cartridge(&mut facts, &before, &owner.state.cartridge);
     observe_saved(&mut facts, &owner, slot);
     facts
@@ -804,8 +890,12 @@ fn resume_choice(vector: &Vector) -> Facts {
     let progress = owner
         .choose_file(slot, ChoiceStage::SelectionWritten)
         .unwrap();
-    facts.run_ready_at_selection = Some(matches!(progress, ChoiceProgress::Loaded(_)));
-    facts.choice_saved = Some(owner.state.cartridge.selection == selection_of(slot));
+    facts.choice_stage = Some(match progress {
+        ChoiceProgress::SelectionWritten => ChoiceStage::SelectionWritten,
+        ChoiceProgress::Loaded(_) => ChoiceStage::ChoiceLoaded,
+    });
+    let saved_selection = owner.state.cartridge.selection;
+    facts.pending_selection = Some([saved_selection.slot_word, saved_selection.check_word]);
     facts.pending_digest = Some(digest(&owner.state.cartridge));
     let mut owner = restored(&owner);
     let start = owner.continue_choice().unwrap();
@@ -814,7 +904,11 @@ fn resume_choice(vector: &Vector) -> Facts {
             .choose_file(slot, ChoiceStage::ChoiceLoaded)
             .unwrap(),
     );
-    facts.same_as_continuous = Some(owner == continuous && start == whole);
+    facts.resumed_run = Some(if owner == continuous && start == whole {
+        ResumedRun::MatchesUninterrupted
+    } else {
+        ResumedRun::Diverges
+    });
     observe_cartridge(&mut facts, &before, &owner.state.cartridge);
     observe_start(&mut facts, &owner, &start);
     facts
@@ -873,7 +967,7 @@ fn oracle(vector: &Vector) -> Facts {
         panic!("{}: the fourth frame of work inspects", vector.id);
     };
     facts.cursor = Some(slot_name(report.cursor));
-    facts.present = Some(report.receipts.iter().map(ReadReceipt::is_valid).collect());
+    facts.slot_reads = Some(report.receipts.iter().map(SlotRead::of).collect());
     if stop == OracleStop::Menu {
         return facts;
     }
@@ -937,27 +1031,27 @@ fn load_step(step: u8) -> LoadStep {
     }
 }
 
-fn file_select_frame(spec: &FrameSpec) -> FileSelectFrame {
-    match (spec.stage.as_deref(), spec.load_step) {
-        (Some("loading"), Some(step)) => {
-            assert!(spec.chosen.is_none(), "no file is chosen while loading");
+fn file_select_frame(stage: &str, step: Option<u8>, chosen: Option<&str>) -> FileSelectFrame {
+    match (stage, step) {
+        ("loading", Some(step)) => {
+            assert!(chosen.is_none(), "no file is chosen while loading");
             FileSelectFrame::Loading(load_step(step))
         }
-        (Some("choosing"), None) => FileSelectFrame::Menu(spec.chosen.as_deref().map(slot_named)),
+        ("choosing", None) => FileSelectFrame::Menu(chosen.map(slot_named)),
         (stage, step) => panic!("no file select stage {stage:?} at step {step:?}"),
     }
 }
 
 fn frame_of(spec: &FrameSpec) -> FrameOfWork {
-    match spec.screen.as_str() {
-        "file-select" => FrameOfWork::FileSelect(file_select_frame(spec)),
-        "options" => FrameOfWork::Options(settings_named(
-            spec.settings.as_deref().expect("the options' settings"),
-        )),
-        "flight" if spec.hands_on == Some(true) => FrameOfWork::Flight(FlightFrame::HandsOn),
-        "flight" => FrameOfWork::Flight(FlightFrame::Continues),
-        "arrival" => FrameOfWork::Arrival,
-        other => panic!("unknown screen {other}"),
+    match spec {
+        FrameSpec::FileSelect {
+            stage,
+            load_step,
+            chosen,
+        } => FrameOfWork::FileSelect(file_select_frame(stage, *load_step, chosen.as_deref())),
+        FrameSpec::Options { settings } => FrameOfWork::Options(settings_named(settings)),
+        FrameSpec::Flight { phase } => FrameOfWork::Flight(phase.unwrap_or(FlightFrame::Continues)),
+        FrameSpec::Arrival {} => FrameOfWork::Arrival,
     }
 }
 
@@ -981,7 +1075,7 @@ fn observe_frame(owner: &SaveFiles<Fixture>, before: &Cartridge, done: &SaveWork
     let state = &owner.state;
     let after = &state.cartridge;
     let mut facts = FrameFacts {
-        inspected: Some(state.menu == save_files::MenuInspection::Inspected),
+        menu: Some(state.menu),
         cleared: Some(cleared_slots(before, after)),
         selection: Some([after.selection.slot_word, after.selection.check_word]),
         active: Some(active_name(state.active)),
@@ -997,13 +1091,13 @@ fn observe_frame(owner: &SaveFiles<Fixture>, before: &Cartridge, done: &SaveWork
             .run
             .as_ref()
             .map(|run| settings_names(run.profile.settings)),
-        unchanged: Some(before == after),
+        cartridge_image: Some(CartridgeImage::compare(before, after)),
         ..FrameFacts::default()
     };
     match done {
         SaveWork::Inspected(report) => {
             facts.cursor = Some(slot_name(report.cursor));
-            facts.present = Some(report.receipts.iter().map(ReadReceipt::is_valid).collect());
+            facts.slot_reads = Some(report.receipts.iter().map(SlotRead::of).collect());
         }
         SaveWork::Started(start) => facts.begins = Some(begins_name(start.begins())),
         SaveWork::Nothing

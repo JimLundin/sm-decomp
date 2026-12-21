@@ -1,4 +1,5 @@
 use crate::Streams;
+use crate::lsnes::Capture;
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
 
@@ -46,21 +47,34 @@ impl Shard {
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum MovieStart {
     PowerOn,
+    InitialMovie(PathBuf),
     Saved { state: PathBuf, frame: usize },
 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum SeedReport {
+    Summary,
+    Ranges,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum LagComparison {
+    Full,
+    Positions,
+}
+
 pub(super) struct MovieRequest {
     pub rom: PathBuf,
     pub inputs: PathBuf,
     pub frames: Option<usize>,
     pub seeds: Option<(PathBuf, PathBuf)>,
     pub streams: Option<Streams>,
-    pub ranges: bool,
+    pub seed_report: SeedReport,
     pub lag_log: Option<PathBuf>,
     pub watch: Option<(usize, usize)>,
     pub trace: Option<(usize, usize, Vec<u32>)>,
-    pub positions_only: bool,
+    pub lag_comparison: LagComparison,
     pub native: Vec<(PathBuf, PathBuf)>,
-    pub memories: bool,
+    pub capture: Capture,
     pub start: MovieStart,
     pub cutting: Option<(u64, PathBuf)>,
     pub from_ladder: Option<PathBuf>,
@@ -74,7 +88,7 @@ pub(super) struct CorpusRequest {
     pub shard: Shard,
     pub watched: Vec<usize>,
     pub watched_pcs: Vec<u32>,
-    pub lean: bool,
+    pub capture: Capture,
     pub cache: Option<PathBuf>,
 }
 type Options<'a> = std::slice::Iter<'a, String>;
@@ -129,7 +143,7 @@ fn trace_cut(options: &mut Options<'_>) -> Result<(usize, usize, Vec<u32>), Requ
 impl MovieRequest {
     pub(super) fn parse(arguments: &[String]) -> Result<Self, RequestError> {
         let [rom, inputs, rest @ ..] = arguments else {
-            return Err(RequestError::Invalid("movie ROM INPUTS [--frames N] [--seeds TABLE DIR] [--ranges] [--lag-log LOG] [--watch FROM EVERY] [--trace FROM TO PC,...] [--positions-only] [--streams] [--ppu] [--native-seeds TABLE DIR]... [--no-memories] [--from STATE FRAME] [--ladder N DIR] [--from-ladder DIR]".to_owned()));
+            return Err(RequestError::Invalid("movie ROM INPUTS [--frames N] [--seeds TABLE DIR] [--ranges] [--lag-log LOG] [--watch FROM EVERY] [--trace FROM TO PC,...] [--positions-only] [--streams] [--ppu] [--native-seeds TABLE DIR]... [--no-memories] [--from STATE FRAME | --initial-movie LSMV] [--ladder N DIR] [--from-ladder DIR]".to_owned()));
         };
         let mut request = Self {
             rom: rom.into(),
@@ -137,13 +151,13 @@ impl MovieRequest {
             frames: None,
             seeds: None,
             streams: None,
-            ranges: false,
+            seed_report: SeedReport::Summary,
             lag_log: None,
             watch: None,
             trace: None,
-            positions_only: false,
+            lag_comparison: LagComparison::Full,
             native: Vec::new(),
-            memories: true,
+            capture: Capture::Full,
             start: MovieStart::PowerOn,
             cutting: None,
             from_ladder: None,
@@ -152,7 +166,9 @@ impl MovieRequest {
         while let Some(option) = options.next() {
             request.option(option, &mut options)?;
         }
-        if request.from_ladder.is_some() && request.native.is_empty() {
+        if request.from_ladder.is_some()
+            && (request.native.is_empty() || matches!(request.start, MovieStart::InitialMovie(_)))
+        {
             return Err(RequestError::Compatibility);
         }
         Ok(request)
@@ -165,7 +181,14 @@ impl MovieRequest {
             "--native-seeds" => self
                 .native
                 .push(paths(options, "--native-seeds TABLE DIR")?),
-            "--from" => self.start = movie_start(options)?,
+            "--from" if !matches!(self.start, MovieStart::InitialMovie(_)) => {
+                self.start = movie_start(options)?;
+            }
+            "--initial-movie" if !matches!(self.start, MovieStart::Saved { .. }) => {
+                self.start =
+                    MovieStart::InitialMovie(required(options, "--initial-movie LSMV")?.into());
+            }
+            "--from" | "--initial-movie" => return Err(RequestError::Compatibility),
             "--ladder" => self.cutting = Some(ladder_cut(options)?),
             "--from-ladder" => {
                 self.from_ladder = Some(required(options, "--from-ladder DIR")?.into())
@@ -174,9 +197,9 @@ impl MovieRequest {
             "--ppu" => {
                 self.streams.get_or_insert(Streams::Ppu);
             }
-            "--no-memories" => self.memories = false,
-            "--ranges" => self.ranges = true,
-            "--positions-only" => self.positions_only = true,
+            "--no-memories" => self.capture = Capture::Registers,
+            "--ranges" => self.seed_report = SeedReport::Ranges,
+            "--positions-only" => self.lag_comparison = LagComparison::Positions,
             "--watch" => {
                 const USAGE: &str = "--watch FROM EVERY";
                 self.watch = Some((number(options, USAGE)?, number(options, USAGE)?));
@@ -252,14 +275,16 @@ impl CorpusRequest {
             shard: Shard::default(),
             watched: Vec::new(),
             watched_pcs: Vec::new(),
-            lean: false,
+            capture: Capture::Full,
             cache: None,
         };
         let mut options = rest.iter();
         while let Some(option) = options.next() {
             request.option(option, &mut options)?;
         }
-        if request.lean && (request.cache.is_some() || !request.watched.is_empty()) {
+        if request.capture == Capture::Registers
+            && (request.cache.is_some() || !request.watched.is_empty())
+        {
             return Err(RequestError::Compatibility);
         }
         Ok(request)
@@ -278,7 +303,7 @@ impl CorpusRequest {
                 &mut self.watched_pcs,
             )?,
             "--limit" => self.limit = number(options, "--limit N")?,
-            "--no-memories" => self.lean = true,
+            "--no-memories" => self.capture = Capture::Registers,
             "--cache" => self.cache = Some(required(options, "--cache DIR")?.into()),
             other => return Err(RequestError::Invalid(format!("unknown option {other}"))),
         }

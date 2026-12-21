@@ -34,7 +34,7 @@ fn compare(
             cut,
             joypad_reads,
             wait_entry,
-            overscan,
+            scan,
             cpu,
             wram,
             vram,

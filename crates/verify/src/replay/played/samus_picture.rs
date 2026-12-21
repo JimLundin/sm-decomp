@@ -106,15 +106,21 @@ fn native_picture(record: &FrameRecord, slots: Range<usize>) -> Result<[Observat
             "ordinary body physical OAM rectangle",
         ));
     }
-    Ok(picture(slots, |slot| {
+    picture(slots, |slot| {
         (
             native_piece(prepared, slot),
             native_piece(&record.oam, slot),
         )
-    }))
+    })
 }
 
 type Piece = ([u8; 4], u8);
+
+#[derive(serde::Serialize)]
+enum BodyPicture {
+    Hidden,
+    Visible,
+}
 
 fn append_piece(bytes: &mut Vec<u8>, piece: Option<Piece>) {
     if let Some((low, high)) = piece {
@@ -126,10 +132,15 @@ fn append_piece(bytes: &mut Vec<u8>, piece: Option<Piece>) {
 fn picture(
     span: Range<usize>,
     mut entries: impl FnMut(usize) -> (Option<Piece>, Option<Piece>),
-) -> [Observation; 4] {
+) -> Result<[Observation; 4], Outcome> {
     let mut prepared = Vec::new();
     let mut physical = Vec::new();
-    let visible = Observation::quantity("samus-oam.visible", i64::from(!span.is_empty()));
+    let body = if span.is_empty() {
+        BodyPicture::Hidden
+    } else {
+        BodyPicture::Visible
+    };
+    let visible = Observation::encoded("samus-oam.visible", &body)?;
     let count = Observation::quantity(
         "samus-oam.piece-count",
         i64::try_from(span.len()).unwrap_or_default(),
@@ -139,7 +150,7 @@ fn picture(
         append_piece(&mut prepared, batch);
         append_piece(&mut physical, memory);
     }
-    [
+    Ok([
         visible,
         count,
         Observation {
@@ -150,7 +161,7 @@ fn picture(
             field: "samus-oam.physical".into(),
             bytes: physical,
         },
-    ]
+    ])
 }
 
 #[test]

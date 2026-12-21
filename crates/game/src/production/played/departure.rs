@@ -1,5 +1,5 @@
 use crate::exact::encode::tiles;
-mod display;
+pub(super) mod display;
 #[path = "../../frame/departure.rs"]
 mod frame;
 use serde::{Deserialize, Serialize};
@@ -10,6 +10,7 @@ use crate::production::escape_departure::Output;
 use crate::state::video::Video;
 use ::save_files::RunSnapshot;
 use flow::modes::{DepartureScene, DepartureState};
+use rooms::landing_load::MapAvailability;
 use types::DoorwayId;
 use types::Parts;
 
@@ -53,11 +54,14 @@ impl super::State {
             landing_site::AreaMaps {
                 active: landing_site::ExploredMap {
                     cells: super::save_snapshot::explored(&self.hud),
-                    available: progress.maps[area].is_known().into(),
+                    available: MapAvailability::of(progress.maps[area]),
                 },
                 crateria: landing_site::ExploredMap {
                     cells: data::map::MapCells::from_bitmap(stored),
-                    available: selected.progress.maps_collected[types::Area::Crateria].into(),
+                    available: MapAvailability::collected(
+                        &selected.progress.maps_collected,
+                        types::Area::Crateria,
+                    ),
                 },
             },
         ))
@@ -184,21 +188,6 @@ impl Run {
 }
 
 impl Carry {
-    fn flight_cut(
-        (video, content): (&mut Video, &data::assets::zebes::Zebes),
-        capacity: types::WholeEnergy,
-        flight: &mut zebes::State,
-        (frame, clock): (zebes::Frame, &mut super::frame::State),
-    ) -> Result<zebes::Output, Fault> {
-        let out = flight
-            .advance((video, content), (frame, clock), capacity)
-            .map_err(Fault::Flight)?;
-        if frame.cut.finished() {
-            display::flight(video, flight, &out);
-        }
-        Ok(out)
-    }
-
     fn station_page(&mut self, video: &mut Video, page: &explosion::Pages) -> Result<(), Fault> {
         match page {
             explosion::Pages::Station {

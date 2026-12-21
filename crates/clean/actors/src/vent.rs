@@ -86,7 +86,7 @@ impl VentPhase {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct VentContent {
     pub programs: VentPrograms,
     pub figures: VentFigures,

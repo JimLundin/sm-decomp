@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 use std::collections::VecDeque;
 
-use serde::{Deserialize, Deserializer, Serialize, de::DeserializeOwned};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use sound::{
     ActiveMusicChange, DemoPlayback, MusicAdmission, MusicBank, MusicBankRow, MusicChange,
     MusicEffectHold, MusicEffects, MusicHeard, MusicOfferResult, MusicPasses, MusicPassesLeft,
@@ -26,6 +26,26 @@ enum Evidence {
 }
 
 #[derive(Deserialize)]
+enum PowerOn {
+    PowerOn,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum Loading {
+    LoadingSet,
+}
+
+#[derive(Deserialize)]
+enum Restore {
+    Restore,
+}
+
+#[derive(Deserialize)]
+enum TrackLabelVisibility {
+    Unlabelled,
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
@@ -34,7 +54,7 @@ struct Vector {
     before: Option<StateRow>,
     after: Option<StateRow>,
     refused: Option<String>,
-    power_on: Option<bool>,
+    power_on: Option<PowerOn>,
     passes: Option<usize>,
     #[serde(default)]
     asks: Vec<Ask>,
@@ -75,7 +95,7 @@ struct StateRow {
 struct ActiveRow {
     change: Option<MusicSelection>,
     remaining: Option<MusicPassesLeft>,
-    loading: Option<bool>,
+    loading: Option<Loading>,
 }
 
 impl TryFrom<ActiveRow> for ActiveMusicChange {
@@ -84,7 +104,7 @@ impl TryFrom<ActiveRow> for ActiveMusicChange {
     fn try_from(row: ActiveRow) -> Result<Self, Self::Error> {
         match (row.change, row.remaining, row.loading) {
             (Some(change), Some(remaining), None) => Ok(Self::Counting { change, remaining }),
-            (None, None, Some(true)) => Ok(Self::LoadingSet),
+            (None, None, Some(Loading::LoadingSet)) => Ok(Self::LoadingSet),
             (None, Some(_), None) => Err("CountdownWithoutChange"),
             _ => Err("InvalidActiveProgress"),
         }
@@ -156,7 +176,7 @@ fn bank(rows: Option<&[BankRow]>) -> Result<MusicBank, String> {
 struct Ask {
     pass: usize,
     requests: Vec<MusicRequest>,
-    demo: Option<bool>,
+    demo: Option<DemoPlayback>,
 }
 
 #[derive(Debug, PartialEq, Eq, Deserialize)]
@@ -179,13 +199,13 @@ enum Opportunity {
 struct Cut {
     opportunities: Vec<Opportunity>,
     requested: Option<Vec<Opportunity>>,
-    restore: Option<bool>,
+    restore: Option<Restore>,
     selection: Option<MusicSelection>,
-    set_loading: Option<bool>,
+    set_loading: Option<Loading>,
     reply: ReplyRow,
     hold: MusicEffectHold,
     track_label: Option<MusicTrack>,
-    no_track_label: Option<bool>,
+    track_label_visibility: Option<TrackLabelVisibility>,
     during_work: Option<ReplyRow>,
     #[serde(default)]
     offers: Vec<MusicRequest>,
@@ -207,14 +227,9 @@ struct Work {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ReplyRow {
-    #[serde(deserialize_with = "read_waiting")]
     waiting: MusicWaiting,
     set: Option<MusicSet>,
     track: Option<MusicTrackSelection>,
-}
-
-fn read_waiting<'de, D: Deserializer<'de>>(deserializer: D) -> Result<MusicWaiting, D::Error> {
-    bool::deserialize(deserializer).map(MusicWaiting::from)
 }
 
 impl From<&ReplyRow> for MusicReply {
@@ -296,7 +311,7 @@ fn run_passes(vector: &Vector, music: &mut MusicRequestState, bank: &MusicBank) 
                 music,
                 bank,
                 &ask.requests,
-                DemoPlayback::from(ask.demo.unwrap_or(false)),
+                ask.demo.unwrap_or(DemoPlayback::Inactive),
             ));
         }
         if music.reply().waiting.is_waiting() {
@@ -362,7 +377,7 @@ fn run_cut(
     sample: &mut Option<MusicReply>,
     bank: &MusicBank,
 ) -> CutResult {
-    if cut.restore == Some(true) {
+    if matches!(cut.restore, Some(Restore::Restore)) {
         let restored = round_trip(music);
         assert_eq!(*music, restored);
         *music = restored;
@@ -418,11 +433,16 @@ fn check_cut_reply(cut: &Cut, music: &MusicRequestState, bank: &MusicBank, at: &
     assert_eq!(reply, MusicReply::from(&cut.reply), "{at}: live reply");
     assert_eq!(
         music.set_loading().is_some(),
-        cut.set_loading.unwrap_or(false),
+        matches!(cut.set_loading, Some(Loading::LoadingSet)),
         "{at}: set load"
     );
     assert_eq!(music.checkpoint().hold, cut.hold, "{at}: effect hold");
-    if cut.track_label.is_none() && cut.no_track_label != Some(true) {
+    if cut.track_label.is_none()
+        && !matches!(
+            cut.track_label_visibility,
+            Some(TrackLabelVisibility::Unlabelled)
+        )
+    {
         return;
     }
     let MusicHeard::Track(choice) = &reply.track else {
@@ -484,7 +504,7 @@ fn run(vector: &Vector) {
         return;
     }
     let mut music = before.expect("an admitted starting state");
-    if vector.power_on == Some(true) {
+    if matches!(vector.power_on, Some(PowerOn::PowerOn)) {
         assert_eq!(music, MusicRequestState::POWER_ON);
         music = MusicRequestState::POWER_ON;
     }

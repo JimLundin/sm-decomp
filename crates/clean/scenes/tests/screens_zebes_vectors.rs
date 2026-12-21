@@ -16,7 +16,7 @@ use scenes::zebes::{
     QuarterBeat, Rules, StartingPalette, UpwardSpeed, ZebesPicture, ZebesReport, ZebesStage,
     ZebesState, ZebesView,
 };
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use types::program::Frames;
 use types::{Fixed, Pair, Parts};
 
@@ -94,7 +94,7 @@ struct Vector {
     before: Snapshot,
     after: Snapshot,
     output: Option<Output>,
-    subtitle: Option<bool>,
+    subtitles: Option<SubtitleChoice>,
     rules: Option<VectorRules>,
     last_field: Option<String>,
 }
@@ -126,29 +126,22 @@ struct Output {
     events: Option<Vec<String>>,
     install: Option<PageNames>,
     palette_replace: Option<PaletteReplace>,
-    restore_full_energy: Option<bool>,
-    begin_landing_site_load: Option<bool>,
+    handoff: Option<LandingHandoff>,
     matrix: Option<[i32; 4]>,
     scroll: Option<[i16; 2]>,
+}
+
+#[derive(Deserialize, Debug, PartialEq, Eq)]
+enum LandingHandoff {
+    LoadingLandingSite,
+    InFlight,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PaletteReplace {
     effect: String,
-    #[serde(rename = "retain_colours", deserialize_with = "starting_palette")]
     starting_palette: StartingPalette,
-}
-
-fn starting_palette<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<StartingPalette, D::Error> {
-    if bool::deserialize(deserializer)? {
-        return Ok(StartingPalette::ColoursOnScreen);
-    }
-    Err(serde::de::Error::custom(
-        "only carried colours are modelled",
-    ))
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -428,14 +421,13 @@ fn check_requests(id: &str, output: &Output, report: &ZebesReport, scene: &Zebes
             "{id}: palette"
         );
     }
-    let handoff = report.requests.handoff.is_some();
-    for (expected, field) in [
-        (output.restore_full_energy, "restore_full_energy"),
-        (output.begin_landing_site_load, "begin_landing_site_load"),
-    ] {
-        if let Some(expected) = expected {
-            assert_eq!(handoff, expected, "{id}: {field}");
-        }
+    if let Some(expected) = &output.handoff {
+        let handoff = if report.requests.handoff.is_some() {
+            LandingHandoff::LoadingLandingSite
+        } else {
+            LandingHandoff::InFlight
+        };
+        assert_eq!(&handoff, expected, "{id}: handoff");
     }
 }
 
@@ -557,11 +549,7 @@ fn run(sample: &SampleScene, vector: &Vector) {
     if let Some(adjusted) = &vector.rules {
         rules.hold_frames = Frames::new(adjusted.hold_frames).unwrap();
     }
-    let subtitles = if vector.subtitle == Some(true) {
-        SubtitleChoice::WithJapanese
-    } else {
-        SubtitleChoice::EnglishOnly
-    };
+    let subtitles = vector.subtitles.unwrap_or(SubtitleChoice::EnglishOnly);
     let mut state = state(&vector.before);
     let report = scenes::zebes::step(
         &mut state,

@@ -28,7 +28,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let window = case.cache_window()?;
     let first = *window.cuts.start();
     let origin = window.origin;
-    if !super::played::intro::active(&prior.wram)?
+    if super::played::intro::intro_mode(&prior.wram)?.is_none()
         || Phase::native(&prior.wram)? != Phase::Off
         || Pad::retained(&prior.wram)? != Pad::NEUTRAL
         || word(&prior.wram, 0x1a57)? != 0
@@ -85,8 +85,19 @@ pub(crate) fn room_entry_phase(ram: &[u8]) -> Result<ScenePhase, Outcome> {
 }
 
 #[cfg(test)]
-pub(crate) fn discovery_released(before: &[u8], after: &[u8]) -> Result<bool, Outcome> {
-    Ok(Phase::native(before)? == Phase::Watch && Phase::native(after)? == Phase::Released)
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DiscoveryExit {
+    Released,
+    NoRelease,
+}
+
+#[cfg(test)]
+pub(crate) fn discovery_exit(before: &[u8], after: &[u8]) -> Result<DiscoveryExit, Outcome> {
+    if Phase::native(before)? == Phase::Watch && Phase::native(after)? == Phase::Released {
+        Ok(DiscoveryExit::Released)
+    } else {
+        Ok(DiscoveryExit::NoRelease)
+    }
 }
 
 #[cfg(test)]
@@ -111,10 +122,6 @@ fn word(ram: &[u8], at: usize) -> Result<u16, Outcome> {
     Ok(u16::from_le_bytes(*bytes))
 }
 
-fn actor_reached(before: &[u8], after: &[u8]) -> Result<bool, Outcome> {
-    Ok(word(before, 0x1a57)? != 0 && word(before, 0x1a51)? != word(after, 0x1a51)?)
-}
-
 fn stimulus(before: &[u8], after: &[u8]) -> Result<Cut, Outcome> {
     let start = if word(before, 0x1a57)? == 0 && word(after, 0x1a57)? != 0 {
         match word(after, 0x0af6)? {
@@ -125,7 +132,7 @@ fn stimulus(before: &[u8], after: &[u8]) -> Result<Cut, Outcome> {
     } else {
         None
     };
-    let actor = if actor_reached(before, after)? {
+    let actor = if word(before, 0x1a57)? != 0 && word(before, 0x1a51)? != word(after, 0x1a51)? {
         Some((
             WholeX(word(before, 0x0af6)?),
             CrossfadeCount(word(after, 0x1a4b)?),
@@ -144,10 +151,6 @@ struct Pad {
 
 impl Pad {
     const NEUTRAL: Self = Self { held: 0, fresh: 0 };
-    const ABSENT: Self = Self {
-        held: -1,
-        fresh: -1,
-    };
 
     fn actual(sample: PadSample) -> Self {
         Self {
@@ -187,7 +190,7 @@ fn native_buttons(word: u16) -> Result<i64, Outcome> {
         .sum())
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize)]
 enum Phase {
     Off,
     Battle,
@@ -218,17 +221,6 @@ impl Phase {
                 None,
                 "native playback admission and authority",
             )),
-        }
-    }
-
-    const fn code(self) -> i64 {
-        match self {
-            Self::Off => 0,
-            Self::Battle => 1,
-            Self::Approach => 2,
-            Self::Watch => 3,
-            Self::Locked => 4,
-            Self::Released => 5,
         }
     }
 }
@@ -316,10 +308,10 @@ impl NativeTimelines {
         let phase = Phase::native(after)?;
         let prior = Phase::native(before)?;
         let progress = match phase {
-            Phase::Battle => self.battle.progress(after)?,
-            Phase::Approach => self.approach.progress(after)?,
-            Phase::Watch => self.watch.progress(after)?,
-            Phase::Off | Phase::Locked | Phase::Released => -1,
+            Phase::Battle => Some(self.battle.progress(after)?),
+            Phase::Approach => Some(self.approach.progress(after)?),
+            Phase::Watch => Some(self.watch.progress(after)?),
+            Phase::Off | Phase::Locked | Phase::Released => None,
         };
         let mut hits = record.hits.iter().filter(|hit| hit.pc == SAMUS_POSE_UPDATE);
         let pose_updated = hits.next().is_some();
@@ -332,8 +324,8 @@ impl NativeTimelines {
         let last = Pad::retained(after)?;
         let mut publication = Publication::EMPTY;
         match (prior, phase, progress) {
-            (Phase::Off, Phase::Battle, 0) => publication.start = Some(Handoff::StartBattle),
-            (Phase::Locked, Phase::Approach, 0) => {
+            (Phase::Off, Phase::Battle, Some(0)) => publication.start = Some(Handoff::StartBattle),
+            (Phase::Locked, Phase::Approach, Some(0)) => {
                 publication.start = Some(Handoff::StartDiscovery);
             }
             (Phase::Battle, Phase::Locked, _) => {
@@ -366,11 +358,11 @@ impl NativeTimelines {
         if publication.finish.is_some()
             || (publication.authority == Some(Authority::Controlled) && phase.active())
         {
-            publication.current = last;
-            publication.previous = Pad::retained(before)?;
+            publication.current = Some(last);
+            publication.previous = Some(Pad::retained(before)?);
         }
-        let semantics = state_fields(phase, progress, last);
-        let outputs = publication.fields();
+        let semantics = state_fields(phase, progress, last)?;
+        let outputs = publication.fields()?;
         let semantic_count = semantics.len();
         let output_count = outputs.len();
         let mut fields = semantics.clone();
@@ -385,19 +377,23 @@ impl NativeTimelines {
     }
 }
 
-fn state_fields(phase: Phase, progress: i64, last: Pad) -> Vec<Observation> {
-    fields([
-        ("playback.phase", phase.code()),
-        ("playback.progress", progress),
-        ("playback.last.held", last.held),
-        ("playback.last.fresh", last.fresh),
-    ])
+fn state_fields(
+    phase: Phase,
+    progress: Option<i64>,
+    last: Pad,
+) -> Result<Vec<Observation>, Outcome> {
+    Ok(Vec::from([
+        Observation::encoded("playback.phase", &phase)?,
+        Observation::encoded("playback.progress", &progress)?,
+        Observation::quantity("playback.last.held", last.held),
+        Observation::quantity("playback.last.fresh", last.fresh),
+    ]))
 }
 
 struct Publication {
     start: Option<Handoff>,
-    current: Pad,
-    previous: Pad,
+    current: Option<Pad>,
+    previous: Option<Pad>,
     finish: Option<Handoff>,
     authority: Option<Authority>,
 }
@@ -405,8 +401,8 @@ struct Publication {
 impl Publication {
     const EMPTY: Self = Self {
         start: None,
-        current: Pad::ABSENT,
-        previous: Pad::ABSENT,
+        current: None,
+        previous: None,
         finish: None,
         authority: None,
     };
@@ -422,49 +418,25 @@ impl Publication {
         publication.finish = turn.handoff;
         publication.authority = Some(turn.authority);
         if let Some(pad) = turn.pad {
-            publication.current = Pad::actual(pad.current);
-            publication.previous = Pad::actual(pad.previous);
+            publication.current = Some(Pad::actual(pad.current));
+            publication.previous = Some(Pad::actual(pad.previous));
         }
         publication
     }
 
-    fn fields(&self) -> Vec<Observation> {
-        fields([
-            ("playback.start", handoff_code(self.start)),
-            ("playback.current.held", self.current.held),
-            ("playback.current.fresh", self.current.fresh),
-            ("playback.previous.held", self.previous.held),
-            ("playback.previous.fresh", self.previous.fresh),
-            ("playback.finish", handoff_code(self.finish)),
-            ("playback.authority", authority_code(self.authority)),
+    fn fields(&self) -> Result<[Observation; 7], Outcome> {
+        Ok([
+            Observation::encoded("playback.start", &self.start)?,
+            Observation::encoded("playback.current.held", &self.current.map(|pad| pad.held))?,
+            Observation::encoded("playback.current.fresh", &self.current.map(|pad| pad.fresh))?,
+            Observation::encoded("playback.previous.held", &self.previous.map(|pad| pad.held))?,
+            Observation::encoded(
+                "playback.previous.fresh",
+                &self.previous.map(|pad| pad.fresh),
+            )?,
+            Observation::encoded("playback.finish", &self.finish)?,
+            Observation::encoded("playback.authority", &self.authority)?,
         ])
-    }
-}
-
-fn fields<const N: usize>(values: [(&str, i64); N]) -> Vec<Observation> {
-    values
-        .into_iter()
-        .map(|(name, value)| Observation::quantity(name, value))
-        .collect()
-}
-
-const fn handoff_code(handoff: Option<Handoff>) -> i64 {
-    match handoff {
-        Some(Handoff::StartBattle) => 1,
-        Some(Handoff::StartDiscovery) => 2,
-        Some(Handoff::StandLeft) => 3,
-        Some(Handoff::Release) => 4,
-        None => -1,
-    }
-}
-
-const fn authority_code(authority: Option<Authority>) -> i64 {
-    match authority {
-        Some(Authority::Outside) => 0,
-        Some(Authority::Controlled) => 1,
-        Some(Authority::BattleLocked) => 2,
-        Some(Authority::Releasing) => 3,
-        None => -1,
     }
 }
 
@@ -485,16 +457,16 @@ pub(crate) fn actual(
         ScenePhase::Released => (Phase::Released, None),
     };
     let (progress, last) = place_fields(place);
-    let mut fields = state_fields(phase, progress, last);
-    fields.extend(Publication::actual(report).fields());
+    let mut fields = state_fields(phase, progress, last)?;
+    fields.extend(Publication::actual(report).fields()?);
     Ok(fields)
 }
 
-fn place_fields(place: Option<TimelinePlace>) -> (i64, Pad) {
+fn place_fields(place: Option<TimelinePlace>) -> (Option<i64>, Pad) {
     let Some(TimelinePlace { progress, last }) = place else {
-        return (-1, Pad::NEUTRAL);
+        return (None, Pad::NEUTRAL);
     };
-    (i64::from(progress.0), Pad::actual(last))
+    (Some(i64::from(progress.0)), Pad::actual(last))
 }
 
 pub(crate) fn initial(production: &Production) -> Result<Vec<Observation>, Outcome> {
@@ -536,7 +508,11 @@ fn holding_a_started_scene_keeps_its_phase_without_reissuing_the_handoff() {
         )
         .unwrap();
     let held = reader.held(&production).unwrap();
-    assert!(started.contains(&Observation::quantity("playback.start", 1)));
-    assert!(held.contains(&Observation::quantity("playback.phase", 1)));
-    assert!(held.contains(&Observation::quantity("playback.start", -1)));
+    assert!(
+        started.contains(
+            &Observation::encoded("playback.start", &Some(Handoff::StartBattle)).unwrap()
+        )
+    );
+    assert!(held.contains(&Observation::encoded("playback.phase", &Phase::Battle).unwrap()));
+    assert!(held.contains(&Observation::encoded("playback.start", &None::<Handoff>).unwrap()));
 }

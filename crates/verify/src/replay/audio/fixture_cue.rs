@@ -21,9 +21,3 @@ pub(crate) fn queue<'de, D: Deserializer<'de>>(
     VecDeque::<Cue>::deserialize(deserializer)
         .map(|queue| queue.into_iter().map(|cue| cue.0).collect())
 }
-
-pub(crate) fn optional<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<Option<CueId>, D::Error> {
-    Option::<Cue>::deserialize(deserializer).map(|cue| cue.map(|cue| cue.0))
-}

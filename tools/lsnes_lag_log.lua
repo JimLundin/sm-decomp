@@ -1,8 +1,9 @@
 -- lsnes rr2-beta23: read-only per-frame observations, never change input/state.
--- Flat NMI counters include boot/reset and coroutine waits: this log does not classify lag.
+-- The game counters include boot/reset and coroutine waits. The input tag is lsnes's lag observation.
 local path = assert(os.getenv("SM_LSNES_LOG"), "set SM_LSNES_LOG to a new output path")
-local limit = tonumber(os.getenv("SM_LSNES_FRAMES"))
-assert(limit == nil or (limit > 0 and limit == math.floor(limit)), "invalid frame limit")
+local limit_text = os.getenv("SM_LSNES_FRAMES")
+local limit = limit_text and tonumber(limit_text)
+assert(not limit_text or (limit and limit > 0 and limit == math.floor(limit)), "invalid frame limit")
 for _, suffix in ipairs({"", ".error.txt"}) do
     local existing = io.open(path .. suffix, "rb")
     if existing then
@@ -11,10 +12,12 @@ for _, suffix in ipairs({"", ".error.txt"}) do
     end
 end
 -- The format crates/oracle/src/cli/lag_log.rs reads: a magic and a version, then per movie
--- frame its number and the words after it, little-endian.
+-- frame its number, counters, RD/LG input tag and room and position words, little-endian.
 local function word(value) return string.char(value % 256, math.floor(value / 256) % 256) end
+local seed_mode = os.getenv("SM_LSNES_MB_PHASE_SEEDS") or "room"
+assert(seed_mode == "room" or seed_mode == "form", "SM_LSNES_MB_PHASE_SEEDS must be room or form")
 local log = assert(io.open(path, "wb"))
-log:write("SMLAGLOG", word(1))
+log:write("SMLAGLOG", word(2))
 local declared_frames = movie.framecount()
 local rows = 0
 local last_frame = 0
@@ -22,11 +25,9 @@ local last_frame = 0
 local seed_dir = os.getenv("SM_LSNES_SEEDS")
 local seeds = nil
 local seed_room = nil
-local seed_mb_phases = os.getenv("SM_LSNES_MB_PHASE_SEEDS") == "1"
 local seed_mb_form = nil
-local seed_pending = false
+local pending_seed
 local seed_count = 0
-local seed_origin_frame = nil
 local seed_regions = {{"wram", 0x7E0000, 0x20000}, {"sram", 0x10000000, 0x2000},
     {"vram", 0x10000, 0x10000}, {"cgram", 0x21000, 0x200},
     {"oam", 0x20000, 0x220}, {"apuram", 0, 0x10000}}
@@ -35,27 +36,29 @@ if seed_dir then
     if existing then existing:close(); error("seed directory already has rooms.toml") end
     seeds = assert(io.open(seed_dir .. "/rooms.toml", "wb"))
 end
-local function capture_room(frame, boundary)
+local function capture_room(frame, cut)
     if not seeds then return end
     local room = memory.readword(0x7E079B)
     if room ~= seed_room then
-        seed_room = room; seed_pending = true; seed_origin_frame = nil
+        seed_room = room
+        pending_seed = {}
         seed_mb_form = nil
     end
-    if seed_mb_phases and room == 0xDD58 then
+    if seed_mode == "form" and room == 0xDD58 then
         -- $7E7800 is Mother Brain's form (bank A9:B507), not her attack cycle.
         local form = memory.readword(0x7E7800)
         if form ~= seed_mb_form then
-            seed_mb_form = form; seed_pending = true; seed_origin_frame = nil
+            seed_mb_form = form
+            pending_seed = {}
         end
     end
-    if not seed_pending or memory.readword(0x7E0998) ~= 8 then return end
-    if not boundary then
-        if not seed_origin_frame then seed_origin_frame = frame end
+    if not pending_seed or memory.readword(0x7E0998) ~= 8 then return end
+    if cut == "frame" then
+        pending_seed.origin = pending_seed.origin or frame
         return
     end
-    if not seed_origin_frame then return end
-    frame = seed_origin_frame
+    if not pending_seed.origin then return end
+    frame = pending_seed.origin
     assert(movie.readonly(), "seed capture must remain read-only")
     seed_count = seed_count + 1
     -- This is after the first gameplay frame; frame is the next zero-based input.
@@ -77,17 +80,16 @@ local function capture_room(frame, boundary)
         seed_count, room, frame, memory.readword(0x7E05B6)))
     seeds:flush()
     print(string.format("Seed %d: room $%04X after movie frame %d", seed_count, room, frame))
-    seed_pending = false
-    seed_origin_frame = nil
+    pending_seed = nil
 end
 function on_frame_emulated()
     assert(movie.readonly(), "recording movie must remain read-only")
     local frame = movie.currentframe()
     assert(frame == last_frame + 1, "nonsequential movie frame")
-    capture_room(frame)
+    capture_room(frame, "frame")
     log:write(word(frame % 65536), word(math.floor(frame / 65536)),
         word(memory.readword(0x7E05B6)), word(memory.readword(0x7E05B8)),
-        word(memory.get_lag_flag() and 1 or 0), word(memory.readword(0x7E0998)),
+        memory.get_lag_flag() and "LG" or "RD", word(memory.readword(0x7E0998)),
         word(memory.readword(0x7E079B)), word(memory.readword(0x7E0AF6)),
         word(memory.readword(0x7E0AFA)))
     rows = rows + 1
@@ -120,7 +122,7 @@ if seed_dir then
     -- The video callback can suspend in the middle of a CPU opcode. Observe
     -- the next normal wait's PLB fetch instead, before its stack effects.
     memory.registerexec(0x1808348, guarded(function()
-        capture_room(movie.currentframe(), true)
+        capture_room(movie.currentframe(), "wait")
     end))
 end
 exec("set-speed turbo")

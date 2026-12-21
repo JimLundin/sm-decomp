@@ -1,7 +1,11 @@
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
-use data::assets::intro::{BACKED_CELLS, DissolveSets, GridSize, Palette, Scene};
+use core::num::Wrapping;
+use data::assets::intro::{GridSize, Palette, Scene};
+use enum_map::{EnumMap, enum_map};
 use scenes::intro::state::{IntroPictures, Letter, PictureName, Script, Shows, Signal, TextPlace};
+use scenes::intro::{Dissolve, DissolveSets, IndexedColour, IntroContent};
+use types::Pair;
 use types::program::{At, Frames, Program, Step, StepIndex, Times};
 
 const SPRITES: u8 = 0x8b;
@@ -201,6 +205,7 @@ pub(super) fn import_with_places(rom: Lorom<'_>) -> Result<(Scene, Places), Refu
             read.record("intro caret colours")
                 .colours::<CARET_COLOUR_COUNT>(Place::new(TEXT, CARET_COLOURS))?,
         )
+        .map(|(index, colour)| IndexedColour { index, colour })
         .collect();
     let caret = read.record("intro caret figure");
     let caret_figure = caret
@@ -210,43 +215,48 @@ pub(super) fn import_with_places(rom: Lorom<'_>) -> Result<(Scene, Places), Refu
     let indices = |ranges: &[core::ops::Range<u8>]| -> Vec<u8> {
         ranges.iter().flat_map(Clone::clone).collect()
     };
-    let fight: Vec<_> = FIGHT_COLOURS.iter().flat_map(Clone::clone).collect();
-    let scene = Scene {
-        page_one,
-        page_two,
-        page_three,
-        page_four,
-        page_five,
-        page_six,
-        eyes_blinking,
-        eyes_staring,
-        baby,
-        delivery,
-        caret_steady,
-        caret_blinking,
+    let fight = || FIGHT_COLOURS.into_iter().flatten().collect();
+    let [x, y] = CARET_HOME;
+    let scene = IntroContent {
+        pages: EnumMap::from_array([
+            page_one, page_two, page_three, page_four, page_five, page_six,
+        ]),
+        eyes: EnumMap::from_array([eyes_blinking, eyes_staring]),
+        baby: EnumMap::from_array([delivery, baby]),
+        caret: EnumMap::from_array([caret_steady, caret_blinking]),
         full,
-        into_fight: DissolveSets {
+        sets: enum_map! {
+            Dissolve::IntoFight => DissolveSets {
             dims: indices(&TEXT_AND_FRAME),
-            brightens: fight.clone(),
+            brightens: fight(),
         },
-        out_of_fight: DissolveSets {
-            dims: fight,
+            Dissolve::OutOfFight => DissolveSets {
+            dims: fight(),
             brightens: indices(&TEXT_COLOURS),
         },
-        to_scene: DissolveSets {
+            Dissolve::ToScene => DissolveSets {
             dims: indices(&TEXT_AND_FRAME),
             brightens: indices(&PICTURE_COLOURS),
         },
-        to_text: DissolveSets {
+            Dissolve::ToText => DissolveSets {
             dims: indices(&PICTURE_COLOURS),
             brightens: indices(&TEXT_COLOURS),
         },
+        },
         text: indices(&TEXT_COLOURS),
         caret_colours,
-        caret_figure,
-        caret_home: CARET_HOME,
+        caret_home: Pair {
+            x: Wrapping(x),
+            y: Wrapping(y),
+        },
     };
-    Ok((scene, places))
+    Ok((
+        Scene {
+            scene,
+            art: caret_figure,
+        },
+        places,
+    ))
 }
 
 pub fn room_cells(rom: Lorom<'_>) -> Result<data::assets::intro::RoomCells, Refused> {
@@ -272,13 +282,11 @@ fn room(
     size: GridSize,
     cells: Vec<data::level::Block>,
 ) -> Result<data::assets::intro::IntroRoom, Refused> {
-    let columns = usize::from(size.columns);
-    let whole_rows = columns != 0 && cells.len().is_multiple_of(columns);
-    let within_grid = cells.len() <= columns.saturating_mul(usize::from(size.rows));
-    if !whole_rows || !within_grid || cells.len() > BACKED_CELLS {
+    let room = data::assets::intro::IntroRoom { size, cells };
+    if !room.fits_grid() {
         return Err(Refused::new(record, Why::Layout));
     }
-    Ok(data::assets::intro::IntroRoom { size, cells })
+    Ok(room)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

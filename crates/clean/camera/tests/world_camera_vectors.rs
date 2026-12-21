@@ -34,7 +34,7 @@ struct Vector {
     #[serde(default)]
     lead_set: Option<LeadSetting>,
     #[serde(default)]
-    time_stopped: CameraTime,
+    time: CameraTime,
     before: State,
     samus: SamusShape,
     after: State,
@@ -99,7 +99,7 @@ struct LeadVector {
     _entries: Vec<String>,
     before: LeadSetting,
     #[serde(default)]
-    room_built: RoomBuild,
+    room_build: RoomBuild,
     #[serde(default)]
     lead_set: Option<LeadSetting>,
     after: LeadSetting,
@@ -157,23 +157,7 @@ struct State {
     #[serde(default)]
     vertical_fraction: u16,
     #[serde(default)]
-    last: Option<Last>,
-}
-
-#[derive(Deserialize, Clone, Copy)]
-#[serde(deny_unknown_fields)]
-struct Last {
-    backwards: Travel,
-    rising: Ascent,
-}
-
-impl From<Last> for Reading {
-    fn from(last: Last) -> Self {
-        Self {
-            travel: last.backwards,
-            ascent: last.rising,
-        }
-    }
+    last: Option<Reading>,
 }
 
 impl State {
@@ -184,7 +168,7 @@ impl State {
             VerticalFraction(self.vertical_fraction),
             lead,
         )
-        .with_reading(self.last.map(Reading::from).unwrap_or_default())
+        .with_reading(self.last.unwrap_or_default())
     }
 }
 
@@ -202,25 +186,18 @@ struct SamusShape {
     #[serde(default)]
     leap: Travel,
     #[serde(default)]
-    held: MotionGate,
+    motion: MotionGate,
     #[serde(default)]
-    rising: Ascent,
+    ascent: Ascent,
     #[serde(default)]
     placed: Option<u16>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Deserialize)]
-#[serde(from = "bool")]
 enum MotionGate {
     #[default]
-    Running,
+    Runs,
     Held,
-}
-
-impl From<bool> for MotionGate {
-    fn from(held: bool) -> Self {
-        if held { Self::Held } else { Self::Running }
-    }
 }
 
 impl SamusShape {
@@ -233,12 +210,12 @@ impl SamusShape {
                 push: self.push,
             },
             leap: self.leap,
-            ascent: self.rising,
+            ascent: self.ascent,
         };
         Samus {
             position: pair(self.position),
             facing: self.facing,
-            motion: if self.held == MotionGate::Held {
+            motion: if self.motion == MotionGate::Held {
                 Motion::Held
             } else {
                 Motion::Runs(outputs)
@@ -247,18 +224,22 @@ impl SamusShape {
     }
 
     fn reading(&self, before: Reading) -> Reading {
-        if self.held == MotionGate::Held {
+        if self.motion == MotionGate::Held {
             return before;
         }
-        let turned = bool::from(self.skid) || bool::from(self.moonwalk) || bool::from(self.push);
+        let turned = [self.skid, self.moonwalk, self.push].contains(&Travel::Backwards);
         let backwards = if self.leap == Travel::Backwards {
             !turned
         } else {
             turned
         };
         Reading {
-            travel: Travel::from(backwards),
-            ascent: self.rising,
+            travel: if backwards {
+                Travel::Backwards
+            } else {
+                Travel::WithFacing
+            },
+            ascent: self.ascent,
         }
     }
 }
@@ -286,7 +267,7 @@ const fn pair([x, y]: [Ps; 2]) -> Pair<Fixed> {
 }
 
 impl RoomShape {
-    fn room(self) -> Room {
+    fn room(self) -> (Room, Vec<ScreenKind>) {
         let width = match self.screens.as_slice() {
             [first, ..] => first.0.len(),
             [] => 0,
@@ -300,13 +281,21 @@ impl RoomShape {
             y: self.screens.len(),
         };
         let below = self.below.map(|b| b.0).unwrap_or_default();
-        let run = self.screens.into_iter().flat_map(|row| row.0).chain(below);
+        let screens: Vec<_> = self
+            .screens
+            .into_iter()
+            .flat_map(|row| row.0)
+            .chain(below)
+            .collect();
         let [while_not_rising, while_rising] = self.heights;
         let heights = Heights {
             while_not_rising: num::Wrapping(while_not_rising),
             while_rising: num::Wrapping(while_rising),
         };
-        Room::new(run.collect(), size, heights).expect("a valid room")
+        (
+            Room::new(screens.len(), size, heights).expect("a valid room"),
+            screens,
+        )
     }
 }
 
@@ -327,7 +316,7 @@ fn run(v: Vector) -> (String, Result<(), String>) {
         room,
         lead,
         lead_set,
-        time_stopped,
+        time,
         before,
         samus,
         after,
@@ -337,15 +326,16 @@ fn run(v: Vector) -> (String, Result<(), String>) {
         matches!(source, Source::Constructed),
         "{id}: full frames are constructed"
     );
-    let room = room.room();
+    let (room, screens) = room.room();
     let frame = Frame {
         samus: samus.samus(),
         room: &room,
+        screens: &screens,
         lead: LeadChanges {
             room_build: RoomBuild::Unchanged,
             boss_sets: lead_set,
         },
-        time: time_stopped,
+        time,
     };
     let before = before.camera(lead);
     let got = before.step(&rules.rules(), &frame);
@@ -354,7 +344,7 @@ fn run(v: Vector) -> (String, Result<(), String>) {
         let Some(last) = after.last else {
             break 'expected samus.reading(before.last_read());
         };
-        Reading::from(last)
+        last
     };
     let mut wrong = Vec::new();
     if got.lead() != lead_after {
@@ -431,7 +421,7 @@ fn run_distance(v: DistanceVector) -> (String, Result<(), String>) {
     let got = match v.operation {
         Operation::Follow => {
             let room = Room::new(
-                Vec::from([ScreenKind::Open]),
+                1,
                 Pair { x: 1, y: 1 },
                 Heights {
                     while_not_rising: num::Wrapping(0),
@@ -457,6 +447,7 @@ fn run_distance(v: DistanceVector) -> (String, Result<(), String>) {
                         }),
                     },
                     room: &room,
+                    screens: &[ScreenKind::Open],
                     lead: LeadChanges::NONE,
                     time: CameraTime::Running,
                 },
@@ -493,7 +484,7 @@ fn run_lead(v: LeadVector) -> (String, Result<(), String>) {
     );
     let got = camera
         .change_lead(LeadChanges {
-            room_build: v.room_built,
+            room_build: v.room_build,
             boss_sets: v.lead_set,
         })
         .lead();
@@ -545,11 +536,18 @@ fn a_key_or_a_name_the_shape_doesnt_know_fails_the_read() {
         ("\"constructed\"", "\"unknown\""),
         ("[\"O\"]", "[\"X\"]"),
         ("\"Right\"", "\"Up\""),
-        ("facing = \"Right\"", "facing = \"Right\", backwards = true"),
+        (
+            "facing = \"Right\"",
+            "facing = \"Right\", backwards = \"Backwards\"",
+        ),
+        (
+            "facing = \"Right\"",
+            "facing = \"Right\", skid = [\"Backwards\"]",
+        ),
         ("facing = \"Right\"", "facing = \"Right\", skid = \"yes\""),
         (
             "after = { camera",
-            "after = { last = { backwards = true }, camera",
+            "after = { last = { travel = \"Backwards\" }, camera",
         ),
         ("source", "lead_set = \"Far\"\nsource"),
         ("source", "lead = \"Far\"\nsource"),
@@ -572,17 +570,15 @@ fn a_key_or_a_name_the_shape_doesnt_know_fails_the_read() {
 
 #[test]
 fn a_room_is_built_only_from_a_run_that_holds_it() {
-    use types::ScreenKind::Open;
     let heights = Heights {
         while_not_rising: num::Wrapping(112),
         while_rising: num::Wrapping(160),
     };
-    let build =
-        |run: Vec<ScreenKind>, x: usize, y: usize| Room::new(run, Pair { x, y }, heights).err();
-    assert_eq!(build(vec![Open], 0, 1), Some(RoomError::NoScreens));
-    assert_eq!(build(vec![Open], 1, 0), Some(RoomError::NoScreens));
-    assert_eq!(build(vec![Open; 3], 2, 2), Some(RoomError::MissingScreens));
-    assert_eq!(build(vec![Open; 257], 257, 1), Some(RoomError::TooLarge));
-    assert_eq!(build(vec![Open; 257], 1, 257), Some(RoomError::TooLarge));
-    assert_eq!(build(vec![Open; 257], 256, 1), None);
+    let build = |count, x, y| Room::new(count, Pair { x, y }, heights).err();
+    assert_eq!(build(1, 0, 1), Some(RoomError::NoScreens));
+    assert_eq!(build(1, 1, 0), Some(RoomError::NoScreens));
+    assert_eq!(build(3, 2, 2), Some(RoomError::MissingScreens));
+    assert_eq!(build(257, 257, 1), Some(RoomError::TooLarge));
+    assert_eq!(build(257, 1, 257), Some(RoomError::TooLarge));
+    assert_eq!(build(257, 256, 1), None);
 }

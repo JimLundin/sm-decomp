@@ -18,6 +18,8 @@ first, from the oracle's records over time. Vectors:
 
 ## Header
 
+**Area crate.** `scenes::flight`.
+
 **Scope: a piece of the cinematics (the plan's F4), the flight to Ceres.** The flight's own
 State: where the scene has got to, the turning plane that shows the gunship (its angle, its zoom
 and its position across the screen), the sprites (their places and motion), the white flash,
@@ -56,9 +58,8 @@ colour blend; its ordered admitted `scenes::flight::DrawnSprite` references and
 the tile writing; the screen's brightness, to the renderer; one draw of the game's random
 number, to shared-random. On the first finished frame it asks audio to load and play the Ceres
 flight tune. `scenes::flight::FlightReport::music_sample` (add, `Option<sound::MusicReply>`)
-reports the actual readiness read to Flow and replay. The flight reports when it is done,
-and from then hands on what the new game
-begins with: the screen's brightness as the flight left it, to the new game (screens-arrival).
+reports the actual readiness read to Flow and replay. After reporting completion, the flight
+hands `scenes::arrival::HandOn` to the new game with the screen's brightness as it stands.
 Its next frame of work is the new game's.
 
 **What it leaves.** The colours that cycle while it plays (the gunship's engine, the station's
@@ -501,9 +502,10 @@ Draw list: these sprites are rows of [the sprite draw list](sprite-draw-list.md)
 - **The new game (P2, screens-arrival):** saving the file and the arrival, from the frame after
   the flight is done; the arrival's own State, which the new game builds from the brightness the
   flight hands on.
-- **The screen's colours and their goal at the hand-on:** the colours are the flight's content as
-  the platform loads them (T1) and the colour cycles leave them (R4); the goal is the door
-  passage's palette (world-doors), which the flight leaves as it found it.
+- **The outgoing picture:** its published colours belong to the renderer. Flight hands on the
+  light in `scenes::arrival::HandOn`. The first room takes its own goal from
+  [the Arrival entry](screens-arrival.md#anewgamebegins), and its display takes the room's colours
+  from the ready report in [ArrivesAtTheTop](screens-arrival.md#arrivesatthetop).
 - **The budget of pieces (#1012):** which of the frame's pieces the screen has room for,
   taken in the flight's order; the flight's are `Capped`.
 - **The engine's encoding:** a piece's picture, flips, size and colour row written into the

@@ -318,7 +318,7 @@ impl CursorRow {
         let restored = SlotsUsed::restore(rules, self.start);
         assert_eq!(
             restored,
-            if bool::from(self.restore) {
+            if self.restore == FixtureCheck::Yes {
                 Ok(start)
             } else {
                 Err(InvalidCursor)
@@ -343,7 +343,7 @@ impl CursorRow {
         let layer = SpriteLayer::SceneObjects;
         let order = SpriteFrameOrder::only(layer);
         let empty = contribution(rules, &order, start, &[]);
-        if bool::from(self.accepts_empty) {
+        if self.accepts_empty == FixtureCheck::Yes {
             let empty = empty.unwrap();
             assert!(empty.writes.is_empty() && empty.outcomes.is_empty(), "{id}");
             assert_eq!(empty.next, start, "{id}");

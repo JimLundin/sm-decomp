@@ -1,9 +1,9 @@
-use super::StoredSubtitles;
 use crate::state::video::Oam;
 use render::Palette;
 use render::colour_effects::ColourEffectsState;
 use scenes::explosion::state::ExplosionState;
 use scenes::explosion::{HandOn, StationState};
+use scenes::zebes::content::SubtitleChoice;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use types::NamedStart;
 
@@ -20,7 +20,7 @@ struct StoredStation<Scene, Sprites, Palette, Effects> {
     scene: Scene,
     destination: NamedStart,
     health: Health,
-    japanese_subtitles: StoredSubtitles,
+    subtitles: SubtitleChoice,
     oam: Sprites,
     colours: Colours<Palette, Effects>,
 }
@@ -34,7 +34,7 @@ pub(crate) fn serialize<S: Serializer>(
         scene: &state.scene,
         destination: carried.destination,
         health: carried.health,
-        japanese_subtitles: StoredSubtitles(carried.subtitles),
+        subtitles: carried.subtitles,
         oam: &carried.sprites,
         colours: Colours {
             palette: &*carried.palette,
@@ -51,7 +51,7 @@ pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
         scene,
         destination,
         health,
-        japanese_subtitles,
+        subtitles,
         oam,
         colours,
     } = StoredStation::<ExplosionState, Oam, Palette, ColourEffectsState>::deserialize(
@@ -61,7 +61,7 @@ pub(crate) fn deserialize<'de, D: Deserializer<'de>>(
         scene,
         carried: HandOn {
             health,
-            subtitles: japanese_subtitles.0,
+            subtitles,
             palette: Box::new(colours.palette),
             sprites: oam,
             destination,

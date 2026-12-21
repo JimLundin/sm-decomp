@@ -1,5 +1,13 @@
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
+use actors::bosses::ridley::getaway::progress::{FlybyBabyBeat, FlybyWingBeat};
+use data::assets::ridley_flyby::MAP_SIDE;
+use game::state::video::{BgMode, Registers, SCROLL_BITS, Video};
 use oracle_record::FrameRecord;
+
+mod picture;
+pub(super) use picture::Picture;
+
+const FLYBY_COLOURS: std::ops::Range<usize> = 81..96;
 
 const PHASE: usize = 0x0fa8;
 const READY: u16 = 0xaa11;
@@ -19,156 +27,265 @@ const TILES: [(usize, usize); 8] = [
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum State {
+pub(super) enum State {
     Ready {
-        baby: u16,
-        wings: u16,
+        baby: BabyBeat,
+        wings: WingBeat,
     },
     Flying {
         shown: u16,
         scroll: [i16; 2],
         turn: u16,
-        baby: u16,
-        wings: u16,
+        baby: BabyBeat,
+        wings: WingBeat,
     },
     Warning,
 }
 
-pub(crate) fn state(record: &FrameRecord) -> Result<Option<State>, Outcome> {
+pub(super) fn state(record: &FrameRecord) -> Result<Option<State>, Outcome> {
     let read = |at| word(&record.wram, at);
     Ok(match read(PHASE)? {
         READY => Some(State::Ready {
-            baby: read(0x802c)?,
-            wings: read(0x802e)?,
+            baby: BabyBeat::read(read(0x802c)?),
+            wings: WingBeat::read(read(0x802e)?),
         }),
         FLYING => Some(State::Flying {
             shown: read(0x8026)? / 2,
             scroll: [signed(read(0x8028)?), signed(read(0x802a)?)],
             turn: read(0x7814)?,
-            baby: read(0x802c)?,
-            wings: read(0x802e)?,
+            baby: BabyBeat::read(read(0x802c)?),
+            wings: WingBeat::read(read(0x802e)?),
         }),
         WARNING if read(WARNING_PHASE)? == 0 => Some(State::Warning),
         _ => None,
     })
 }
 
-pub(crate) fn expected(
+pub(super) fn expected(
     previous: &FrameRecord,
     current: &FrameRecord,
+    own: State,
+    (display, picture): (&Registers, &Picture),
 ) -> Result<Vec<Observation>, Outcome> {
-    let own = state(current)?;
-    if !matches!(own, Some(State::Flying { .. } | State::Warning)) {
-        return Ok(Vec::new());
-    }
     let read = |at| word(&current.wram, at);
-    let active = matches!(own, Some(State::Flying { .. }));
-    let mut fields = Vec::new();
-    if let Some(own) = own {
-        fields.extend(owned(own));
-    }
-    fields.extend(geometry(
-        u16::from(byte(&current.wram, 0x56)?),
-        u16::from(byte(&current.wram, 0x5f)?),
-        [signed(read(0xb1)?), signed(read(0xb3)?)],
-        [
-            signed(read(0x78)?),
-            signed(read(0x7a)?),
-            signed(read(0x7c)?),
-            signed(read(0x7e)?),
-            signed(read(0x80)?),
-            signed(read(0x82)?),
-        ],
-    ));
-    fields.extend(physical(
-        current.ppu.bgmode,
-        current.ppu.m7sel,
-        current.ppu.bg_scroll.first().copied().unwrap_or_default(),
-        current.ppu.m7,
-    ));
-    if active {
+    let mut fields = owned(own)?;
+    fields.extend(plane(display, affine_scroll(current)?)?);
+    if matches!(own, State::Flying { .. }) {
         fields.push(Observation::quantity(
             "ridley.flyby.zoom",
             i64::from(read(0x8020)?),
         ));
-        let colours = (0..15_u16)
-            .map(|index| read(0xc0a2_usize.saturating_add(usize::from(index.saturating_mul(2)))))
-            .collect::<Result<Vec<_>, _>>()?;
-        let cgram = current
-            .cgram
-            .get(81..96)
-            .ok_or_else(|| data_failure(None, "Ridley flyby CGRAM"))?;
-        fields.push(words("ridley.flyby.body.current", colours));
-        fields.push(words("ridley.flyby.body.cgram", cgram.iter().copied()));
     }
-    let armed = read(0x0a5a)? == 0xe12e && word(&previous.wram, 0x0a5a)? != 0xe12e;
-    fields.push(Observation::quantity("ridley.flyby.push", i64::from(armed)));
-    fields.extend(tile_fields(&current.vram)?);
+    let push = if read(0x0a5a)? == 0xe12e && word(&previous.wram, 0x0a5a)? != 0xe12e {
+        PushOffer::Push
+    } else {
+        PushOffer::Unchanged
+    };
+    fields.push(push.observation()?);
+    fields.extend(picture.tiles(&current.vram)?);
+    fields.push(picture.colours(&current.cgram)?);
     let before = byte(&previous.wram, 0x0647)?;
     let after = byte(&current.wram, 0x0647)?;
-    let appended = before != after
+    let sound = if before != after
         && byte(
             &current.wram,
             0x0666_usize.saturating_add(usize::from(before)),
-        )? == 0x4e;
-    fields.push(Observation::quantity(
-        "ridley.flyby.sound",
-        i64::from(appended),
-    ));
+        )? == 0x4e
+    {
+        SoundOffer::Flyby
+    } else {
+        SoundOffer::Quiet
+    };
+    fields.push(sound.observation()?);
     Ok(fields)
 }
 
-pub(crate) fn owned(state: State) -> Vec<Observation> {
+pub(super) fn display(record: &FrameRecord) -> Result<Registers, Outcome> {
+    let mut display = crate::ppu::registers(&record.ppu);
+    display.mode = BgMode(byte(&record.wram, 0x07ec)?);
+    Ok(display)
+}
+
+#[derive(serde::Serialize)]
+pub(in crate::replay::played) enum PushOffer {
+    Unchanged,
+    Push,
+}
+
+impl PushOffer {
+    pub(in crate::replay::played) fn observation(&self) -> Result<Observation, Outcome> {
+        Observation::encoded("ridley.flyby.push", self)
+    }
+}
+
+#[derive(serde::Serialize)]
+pub(in crate::replay::played) enum SoundOffer {
+    Quiet,
+    Flyby,
+}
+
+impl SoundOffer {
+    pub(in crate::replay::played) fn observation(&self) -> Result<Observation, Outcome> {
+        Observation::encoded("ridley.flyby.sound", self)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub(super) enum BabyBeat {
+    Beat(FlybyBabyBeat),
+    Unrecognized(u16),
+}
+
+impl BabyBeat {
+    const fn read(word: u16) -> Self {
+        match word {
+            0 => Self::Beat(FlybyBabyBeat::First),
+            1 => Self::Beat(FlybyBabyBeat::ToThird),
+            2 => Self::Beat(FlybyBabyBeat::Third),
+            3 => Self::Beat(FlybyBabyBeat::ToFirst),
+            other => Self::Unrecognized(other),
+        }
+    }
+}
+
+#[derive(serde::Serialize)]
+enum Phase {
+    Ready,
+    Flying,
+    Warning,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub(super) enum WingBeat {
+    Beat(FlybyWingBeat),
+    Unrecognized(u16),
+}
+
+impl WingBeat {
+    const fn read(word: u16) -> Self {
+        match word {
+            0 => Self::Beat(FlybyWingBeat::First),
+            1 => Self::Beat(FlybyWingBeat::Second),
+            other => Self::Unrecognized(other),
+        }
+    }
+}
+
+pub(super) fn owned(state: State) -> Result<Vec<Observation>, Outcome> {
     let (phase, shown, scroll, turn, baby, wings) = match state {
-        State::Ready { baby, wings } => (0, 0, [0, 0], 0, baby, wings),
+        State::Ready { baby, wings } => (Phase::Ready, 0, [0, 0], 0, baby, wings),
         State::Flying {
             shown,
             scroll,
             turn,
             baby,
             wings,
-        } => (1, shown, scroll, turn, baby, wings),
-        State::Warning => (2, 0, [0, 0], 0, 0, 0),
+        } => (Phase::Flying, shown, scroll, turn, baby, wings),
+        State::Warning => (
+            Phase::Warning,
+            0,
+            [0, 0],
+            0,
+            BabyBeat::Beat(FlybyBabyBeat::First),
+            WingBeat::Beat(FlybyWingBeat::First),
+        ),
     };
-    Vec::from([
-        Observation::quantity("ridley.flyby.phase", phase),
+    Ok(Vec::from([
+        Observation::encoded("ridley.flyby.phase", &phase)?,
         Observation::quantity("ridley.flyby.shown", i64::from(shown)),
         words("ridley.flyby.position", scroll.map(bits)),
         Observation::quantity("ridley.flyby.turn", i64::from(turn)),
-        Observation::quantity("ridley.flyby.baby", i64::from(baby)),
-        Observation::quantity("ridley.flyby.wings", i64::from(wings)),
-    ])
+        Observation::encoded("ridley.flyby.baby", &baby)?,
+        Observation::encoded("ridley.flyby.wings", &wings)?,
+    ]))
 }
 
-pub(crate) fn geometry(
-    plane: u16,
-    outside: u16,
-    scroll: [i16; 2],
-    matrix_and_pivot: [i16; 6],
-) -> [Observation; 4] {
-    [
-        Observation::quantity("ridley.flyby.plane", i64::from(plane)),
-        Observation::quantity("ridley.flyby.overflow", i64::from(outside)),
-        words("ridley.flyby.scroll", scroll.map(bits)),
-        words("ridley.flyby.matrix-and-pivot", matrix_and_pivot.map(bits)),
-    ]
+fn affine_scroll(record: &FrameRecord) -> Result<[u16; 2], Outcome> {
+    Ok([word(&record.wram, 0xb1)?, word(&record.wram, 0xb3)?])
 }
 
-pub(crate) fn physical(
-    mode: u8,
-    outside: u8,
-    scroll: [u16; 2],
-    matrix_and_pivot: [i16; 6],
-) -> [Observation; 4] {
-    [
-        Observation::quantity("ridley.flyby.ppu.mode", i64::from(mode)),
-        Observation::quantity("ridley.flyby.ppu.overflow", i64::from(outside)),
-        words("ridley.flyby.ppu.scroll", scroll),
-        words(
-            "ridley.flyby.ppu.matrix-and-pivot",
-            matrix_and_pivot.map(bits),
-        ),
-    ]
+#[derive(serde::Serialize)]
+enum RoomPicture {
+    Flyby,
+    Room,
+    Unrecognized(u8),
+}
+
+impl RoomPicture {
+    const fn read(mode: BgMode) -> Self {
+        if mode.is_mode7() {
+            return Self::Flyby;
+        }
+        match mode.0 & 15 {
+            value if value == BgMode::TILED.0 => Self::Room,
+            other => Self::Unrecognized(other),
+        }
+    }
+}
+
+#[derive(serde::Serialize)]
+enum OutsidePicture {
+    Wrap,
+    Transparent,
+    TileZero,
+}
+
+#[derive(serde::Serialize)]
+struct Aperture {
+    outside: OutsidePicture,
+    flip: types::Flip,
+}
+
+impl Aperture {
+    const fn read(select: u8) -> Self {
+        let outside = match select & 0xc0 {
+            0x80 => OutsidePicture::Transparent,
+            0xc0 => OutsidePicture::TileZero,
+            _ => OutsidePicture::Wrap,
+        };
+        let flip = match select & 3 {
+            1 => types::Flip::Across,
+            2 => types::Flip::Down,
+            3 => types::Flip::Both,
+            _ => types::Flip::None,
+        };
+        Self { outside, flip }
+    }
+}
+
+fn plane(display: &Registers, affine_scroll: [u16; 2]) -> Result<Vec<Observation>, Outcome> {
+    let picture = RoomPicture::read(display.mode);
+    let [scroll, ..] = display.scroll;
+    let mut position = vec![scroll.x & SCROLL_BITS, scroll.y & SCROLL_BITS];
+    let mut fields = vec![Observation::encoded("ridley.flyby.plane", &picture)?];
+    if matches!(picture, RoomPicture::Flyby) {
+        position.extend(offsets(affine_scroll, display.mode7.centre).map(bits));
+        fields.extend([
+            Observation::encoded(
+                "ridley.flyby.aperture",
+                &Aperture::read(display.mode7.select.0),
+            )?,
+            words(
+                "ridley.flyby.pivot",
+                display.mode7.centre.map(|axis| bits(axis) & 0x1fff),
+            ),
+            words("ridley.flyby.coefficients", display.mode7.matrix.map(bits)),
+        ]);
+    }
+    fields.push(words("ridley.flyby.scroll", position));
+    Ok(fields)
+}
+
+pub(super) fn latched_plane(video: &Video) -> Result<Vec<Observation>, Outcome> {
+    let [scroll, ..] = video.batch.registers.scroll;
+    plane(&video.committed, [scroll.x, scroll.y])
+}
+
+pub(super) fn published(video: &Video, picture: &Picture) -> Result<Vec<Observation>, Outcome> {
+    let mut fields = latched_plane(video)?;
+    fields.extend(picture.tiles(&video.memory.vram)?);
+    fields.push(picture.colours(&video.memory.cgram.map(|word| word.0))?);
+    Ok(fields)
 }
 
 pub(super) fn seed_tiles(vram: &mut [u16], seed: &FrameRecord) -> Result<(), Outcome> {
@@ -182,20 +299,18 @@ pub(super) fn seed_tiles(vram: &mut [u16], seed: &FrameRecord) -> Result<(), Out
     Ok(())
 }
 
-pub(crate) fn tile_fields(vram: &[u16]) -> Result<Vec<Observation>, Outcome> {
-    TILES
-        .iter()
-        .enumerate()
-        .map(|(index, &(start, count))| {
-            let span = vram
-                .get(start..start.saturating_add(count))
-                .ok_or_else(|| data_failure(None, "Ridley flyby VRAM"))?;
-            Ok(Observation {
-                field: format!("ridley.flyby.tiles.{index}"),
-                bytes: span.iter().map(|word| word.to_le_bytes()[0]).collect(),
-            })
-        })
-        .collect()
+fn offsets(scroll: [u16; 2], centre: [i16; 2]) -> [i16; 2] {
+    let clip = |scroll: u16, centre: i16| {
+        let difference = ((scroll << 3).cast_signed() >> 3).wrapping_sub((centre << 3) >> 3);
+        if difference & 0x2000 == 0 {
+            difference & 0x03ff
+        } else {
+            difference | !0x03ff
+        }
+    };
+    let [x, y] = scroll;
+    let [centre_x, centre_y] = centre;
+    [clip(x, centre_x), clip(y, centre_y)]
 }
 
 pub(crate) fn words(field: &str, values: impl IntoIterator<Item = u16>) -> Observation {

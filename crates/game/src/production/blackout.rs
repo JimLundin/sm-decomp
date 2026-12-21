@@ -5,7 +5,6 @@ mod hud;
 mod live_room;
 mod picture;
 use super::save_files;
-use crate::content::StandingArt;
 use crate::exact::encode::display;
 use crate::exact::save_files::Format;
 use crate::state::video::{Oam, StandingStrips, Video, VramTransfer};
@@ -13,6 +12,7 @@ use ::hud::{Countdown, CountdownInputs, CountdownPicture, FinishedFrames};
 use ::save_files::{PendingAction, RunSnapshot};
 pub use body::StandingFrame;
 use data::assets::countdown::Figures;
+use data::assets::samus::body::Standing;
 pub use hud::{HudContent, LockedHud};
 pub use live_room::{LiveRoom, ReadyForBlank, RoomCut, TransferFault};
 pub use picture::Platform;
@@ -35,9 +35,8 @@ use types::{Area, StationId};
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Content {
     pub figures: Figures,
-    pub graphics: data::dma::Graphics,
     pub format: Format,
-    pub standing: Option<StandingArt>,
+    pub standing: Option<Standing>,
     pub hud: Option<HudContent>,
     pub ordinary: Option<OrdinaryHudInputs>,
     pub scoped_supplies: Option<Supplies>,
@@ -74,18 +73,7 @@ pub enum ElevatorArrival {
     Reached,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Publication {
-    Held,
-    Requested,
-}
-
-impl Publication {
-    #[must_use]
-    pub const fn requested(self) -> bool {
-        matches!(self, Self::Requested)
-    }
-}
+pub use rooms::doors::PassagePublication as Publication;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Cut {
@@ -464,7 +452,7 @@ impl Step<'_> {
             return Ok(None);
         };
         let frame = standing.ok_or(Fault::StandingPicture)?;
-        body::prepare(&mut self.video.batch, frame, &art.art)?;
+        body::prepare(&mut self.video.batch, frame, art)?;
         Ok(Some(frame))
     }
 
@@ -474,7 +462,7 @@ impl Step<'_> {
         content: &Content,
     ) -> Result<(StandingStrips, Vec<VramTransfer>), Fault> {
         let unpublished = matches!(self.state.owners.scene.pass, WorkPass::Prepared(_));
-        if !cut.publication.requested() {
+        if !cut.publication.publishes() {
             return Ok(Default::default());
         }
         self.scene_cut(Part::Published);
@@ -487,7 +475,7 @@ impl Step<'_> {
         let serviced = self
             .video
             .publish_standing_strips(content.standing.as_ref())?;
-        let regular = self.video.process_vram_writes(&content.graphics);
+        let regular = self.video.process_vram_writes();
         if let Some(platform) = self.state.platform.take() {
             platform.publish(self.video)?;
         }

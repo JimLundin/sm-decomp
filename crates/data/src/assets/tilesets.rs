@@ -21,14 +21,11 @@ pub struct Tileset {
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[serde(from = "bool", into = "bool")]
 pub enum BlockSource {
     #[default]
     Own,
     SharedThenOwn,
 }
-
-types::stored_choice!(BlockSource, false => Own, true => SharedThenOwn);
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tilesets {

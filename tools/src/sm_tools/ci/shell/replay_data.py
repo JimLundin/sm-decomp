@@ -22,6 +22,7 @@ lazy from std.result import Result
 from sm_tools.ci.core.replay_data import (
     ASSET,
     ASSET_HELP,
+    CACHE_FORMAT,
     CHECK_HELP,
     DEFAULT_ROM,
     DESCRIPTION,
@@ -66,6 +67,8 @@ from sm_tools.shell.io import (
 )
 from sm_tools.shell.process import streamed
 
+CACHE_HEADER: Final = CACHE_FORMAT.encode("ascii")
+ROW_INDEX_PATTERN: Final = f"cache/*/{ROW_INDEX}"
 FILE_DIGESTS: Final = "files.sha256"
 LOCK_FILE: Final = ".replay-data.lock"
 
@@ -233,13 +236,24 @@ def normalized(info: TarInfo) -> TarInfo:
 
 def archive_manifest(path: Path) -> str:
     with tarfile.open(path, "r:xz") as archive:
+        members = FrozenList(
+            member
+            for member in checked(archive).getmembers()
+            if member.isfile()
+        )
+        if not any(lean_index(member) for member in members):
+            message = "the replay data has no record cache indexes"
+            raise SystemExit(message)
         return manifest(
             FrozenList(
                 (PurePosixPath(member.name), member_digest(archive, member))
-                for member in checked(archive).getmembers()
-                if member.isfile()
+                for member in members
             )
         )
+
+
+def lean_index(member: TarInfo) -> bool:
+    return PurePosixPath(member.name).full_match(ROW_INDEX_PATTERN)
 
 
 def member_digest(archive: TarFile, member: TarInfo) -> str:
@@ -248,6 +262,12 @@ def member_digest(archive: TarFile, member: TarInfo) -> str:
         raise OSError(member.name)
     digest = hashlib.sha256()
     with file:
+        if lean_index(member):
+            head = file.readline(len(CACHE_HEADER) + 3)
+            if head.removesuffix(b"\n").removesuffix(b"\r") != CACHE_HEADER:
+                message = f"{member.name}: expected {CACHE_FORMAT!r}"
+                raise SystemExit(message)
+            digest.update(head)
         while block := file.read(1024 * 1024):
             digest.update(block)
     return digest.hexdigest()
@@ -326,7 +346,7 @@ def extracted(plain: Path, *, install: Path, pins: Pins) -> None:
         checked(archive).extractall(install, filter="data")
     heads = FrozenList(
         first_line(index.read_text(encoding="utf-8"))
-        for index in install.glob(f"cache/*/{ROW_INDEX}")
+        for index in install.glob(ROW_INDEX_PATTERN)
     )
     if refusal := other_format(heads, pins.cache):
         raise SystemExit(refusal)

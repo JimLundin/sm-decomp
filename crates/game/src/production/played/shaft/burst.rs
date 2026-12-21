@@ -15,7 +15,7 @@ use data::assets::{
     fingerprint::ContentFingerprint,
     room_effects::{Picture, ShaftBurst},
 };
-use data::spritemap::{SpriteSize, Spritemap};
+use data::spritemap::Spritemap;
 use render::budget::Placing;
 use serde::{Deserialize, Serialize};
 use types::{Pair, Px, program::Frames};
@@ -41,7 +41,7 @@ impl BurstArt {
             BurstKind::Smoke => effect_clip(0, smoke, smoke_rest),
             BurstKind::SmallExplosion => effect_clip(explosion_start, explosion, explosion_rest),
         };
-        let fingerprint = fingerprint(&art)?;
+        let fingerprint = ContentFingerprint::of(&art).map_err(|_| BurstArtEncoding)?;
         Ok(Self {
             art,
             clips,
@@ -89,29 +89,6 @@ fn effect_clip(mut next: u16, first: &Picture, rest: &[Picture]) -> EffectClip {
         )
     };
     EffectClip::showing(show(first), rest.iter().map(show))
-}
-
-fn fingerprint(art: &ShaftBurst) -> Result<ContentFingerprint, BurstArtEncoding> {
-    let mut bytes = Vec::new();
-    for picture in art.smoke.iter().chain(&art.small_explosion) {
-        bytes.extend(picture.hold.get().to_le_bytes());
-        let len = u64::try_from(picture.sprites.entries.len()).map_err(|_| BurstArtEncoding)?;
-        bytes.extend(len.to_le_bytes());
-        for entry in &picture.sprites.entries {
-            bytes.extend(entry.x.to_le_bytes());
-            bytes.push(entry.y);
-            bytes.push(u8::from(entry.size == SpriteSize::Large));
-            bytes.extend(entry.attributes.tile.to_le_bytes());
-            let axes = entry.attributes.flip.axes();
-            bytes.extend([
-                entry.attributes.palette,
-                entry.attributes.priority,
-                u8::from(axes.x),
-                u8::from(axes.y),
-            ]);
-        }
-    }
-    ContentFingerprint::of(&bytes).map_err(|_| BurstArtEncoding)
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]

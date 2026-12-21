@@ -1,17 +1,21 @@
 use game::production::{Production, movement_touchdown::Publication};
-use player::appearance::Figure;
+use player::appearance::{Figure, TouchdownGraphics};
 use player::movement::Samus;
 
 use super::Outputs;
 use player::movement::{Direction, FloorResponseKind};
 use player::pose::Action;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sound::{CueAllowance, CueId, SenderProgress, SoundGroup};
 use std::collections::VecDeque;
 
 use super::super::{
-    audio::fixture_cue, compare::Observation, data_failure, readers::ExpectedCut, result::Outcome,
-    sender_offer,
+    audio::fixture_cue,
+    compare::Observation,
+    data_failure,
+    readers::ExpectedCut,
+    result::Outcome,
+    sender_offer::{self, RecordedProgress},
 };
 
 const CLIP: &str = "movement.touchdown.floor_clip";
@@ -20,27 +24,48 @@ const RESPONSE: &str = "movement.touchdown.floor_response";
 const OFFER: &str = "sender.touchdown_offer";
 const GRAPHICS: &str = "appearance.touchdown_graphics";
 
-#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
-enum Graphics {
-    Published,
-    Held,
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+enum SelectedAction {
+    Landing,
+    Other,
 }
 
-impl From<bool> for Graphics {
-    fn from(published: bool) -> Self {
-        if published {
-            Self::Published
-        } else {
-            Self::Held
-        }
-    }
+#[derive(Clone, Copy, Deserialize, Serialize)]
+enum GraphicsPlacement {
+    ClearAtmosphericSlots2And3,
+}
+
+#[derive(Serialize)]
+struct FloorEvidence {
+    action: SelectedAction,
+    response: FloorResponseKind,
+    speed: i64,
+}
+
+#[derive(Serialize)]
+struct ContactPublication {
+    index: usize,
+    cue: CueId,
+    allowance: CueAllowance,
+}
+
+#[derive(Serialize)]
+enum FigurePublication {
+    MatchesShown,
+    DifferentFigure,
+}
+
+#[derive(Serialize)]
+struct GraphicsPublication {
+    index: usize,
+    figure: FigurePublication,
+    placement: GraphicsPlacement,
 }
 
 #[derive(Deserialize)]
 pub(crate) struct Captured {
     pub(crate) cut: u64,
-    selected_action: String,
+    selected_action: SelectedAction,
     movement_floor_clipped_down_fp16: i64,
     body_before_fit_x_fp16: i64,
     body_before_fit_y_fp16: i64,
@@ -52,10 +77,11 @@ pub(crate) struct Captured {
     cue: CueId,
     group: SoundGroup,
     allowance: CueAllowance,
-    touchdown_graphics: Graphics,
-    graphics_placement: String,
+    touchdown_graphics: TouchdownGraphics,
+    graphics_placement: GraphicsPlacement,
     #[serde(deserialize_with = "fixture_cue::queue")]
     contact_service_queue: VecDeque<CueId>,
+    #[serde(with = "RecordedProgress")]
     contact_service_progress: SenderProgress,
     contact_service_master_ticks: u64,
     observed: Markers,
@@ -81,10 +107,8 @@ impl Captured {
         self,
         fifo: &sender_offer::ContactFifo,
     ) -> Result<ExpectedCut, Outcome> {
-        let graphics_arm = self.graphics_placement == "ClearAtmosphericSlots2And3";
-        if self.selected_action != "Landing"
-            || self.touchdown_graphics != Graphics::Published
-            || !graphics_arm
+        if self.selected_action != SelectedAction::Landing
+            || self.touchdown_graphics != TouchdownGraphics::Published
             || self.group != SoundGroup::Contact
             || fifo.ingress_prefetch != self.observed.contact_ingress.master_ticks
             || self.observed.contact_ingress.master_ticks
@@ -105,14 +129,24 @@ impl Captured {
                 "touchdown independent consumer bracket",
             ));
         }
-        let semantics = self.fields(fifo);
+        let semantics = self.fields(fifo)?;
         let mut fields = semantics.clone();
-        fields.push(offer([
-            0,
-            i64::from(sender_offer::cue_tag(self.cue)),
-            i64::from(self.allowance.cues()),
-        ]));
-        fields.push(graphics([1, 1, i64::from(graphics_arm)]));
+        fields.push(Observation::encoded(
+            OFFER,
+            std::slice::from_ref(&ContactPublication {
+                index: 0,
+                cue: self.cue,
+                allowance: self.allowance,
+            }),
+        )?);
+        fields.push(Observation::encoded(
+            GRAPHICS,
+            std::slice::from_ref(&GraphicsPublication {
+                index: 1,
+                figure: FigurePublication::MatchesShown,
+                placement: self.graphics_placement,
+            }),
+        )?);
         Ok(ExpectedCut {
             fields,
             semantic_count: semantics.len(),
@@ -122,23 +156,23 @@ impl Captured {
         })
     }
 
-    fn fields(&self, fifo: &sender_offer::ContactFifo) -> Vec<Observation> {
+    fn fields(&self, fifo: &sender_offer::ContactFifo) -> Result<Vec<Observation>, Outcome> {
         let mut fields = body(self.body_after_fit_x_fp16, self.body_after_fit_y_fp16, 0);
         fields.push(sequence(CLIP, [self.movement_floor_clipped_down_fp16]));
         fields.push(sequence(
             FIT,
             [self.body_before_fit_x_fp16, self.body_before_fit_y_fp16],
         ));
-        fields.push(sequence(
+        fields.push(Observation::encoded(
             RESPONSE,
-            [
-                1,
-                floor_response(self.accepted_floor),
-                self.pulled_speed_before_response_fp16,
-            ],
-        ));
-        fields.extend(sender_offer::observations(&fifo.queue, &fifo.progress));
-        fields
+            &Some(FloorEvidence {
+                action: self.selected_action,
+                response: self.accepted_floor,
+                speed: self.pulled_speed_before_response_fp16,
+            }),
+        )?);
+        fields.extend(sender_offer::observations(&fifo.queue, &fifo.progress)?);
+        Ok(fields)
     }
 }
 
@@ -157,26 +191,6 @@ fn sequence(field: &str, values: impl IntoIterator<Item = i64>) -> Observation {
     }
 }
 
-fn offer(values: impl IntoIterator<Item = i64>) -> Observation {
-    sequence(OFFER, values)
-}
-
-fn graphics(values: impl IntoIterator<Item = i64>) -> Observation {
-    sequence(GRAPHICS, values)
-}
-
-const fn floor_response(kind: FloorResponseKind) -> i64 {
-    match kind {
-        FloorResponseKind::UprightTouchdown => 1,
-        FloorResponseKind::BallSettles
-        | FloorResponseKind::SpringHop
-        | FloorResponseKind::Rebound(_)
-        | FloorResponseKind::ChangingBodyStops
-        | FloorResponseKind::TurningStops
-        | FloorResponseKind::GroundedBallStops => 0,
-    }
-}
-
 fn state(owner: &Production) -> Result<(&Samus, Figure, &sound::State), Outcome> {
     let missing = || data_failure(None, "touchdown projection scope");
     let world = owner.world();
@@ -187,9 +201,17 @@ fn state(owner: &Production) -> Result<(&Samus, Figure, &sound::State), Outcome>
     ))
 }
 
+fn figure_publication(figure: Figure, shown: Figure) -> FigurePublication {
+    if figure == shown {
+        FigurePublication::MatchesShown
+    } else {
+        FigurePublication::DifferentFigure
+    }
+}
+
 pub(crate) fn actual(owner: &Production, outputs: &Outputs) -> Result<Vec<Observation>, Outcome> {
     let (samus, shown_figure, audio) = state(owner)?;
-    let mut fields = state_fields(samus, audio);
+    let mut fields = state_fields(samus, audio)?;
     let movement = &outputs.movement;
     fields.push(sequence(
         CLIP,
@@ -202,54 +224,52 @@ pub(crate) fn actual(owner: &Production, outputs: &Outputs) -> Result<Vec<Observ
             i64::from(movement.position_after_moves.y.0),
         ],
     ));
-    let landing = matches!(shown_figure.pose.action, Action::Landing(_));
-    fields.push(sequence(
-        RESPONSE,
-        outputs
-            .movement
-            .floor_response
-            .map(|response| {
-                [
-                    i64::from(landing),
-                    floor_response(response.kind),
-                    i64::from(response.speed.0.0),
-                ]
-            })
-            .into_iter()
-            .flatten(),
-    ));
+    let response = movement.floor_response.map(|response| FloorEvidence {
+        action: if matches!(shown_figure.pose.action, Action::Landing(_)) {
+            SelectedAction::Landing
+        } else {
+            SelectedAction::Other
+        },
+        response: response.kind,
+        speed: i64::from(response.speed.0.0),
+    });
+    fields.push(Observation::encoded(RESPONSE, &response)?);
     let (mut offers, mut graphics_calls) = (Vec::new(), Vec::new());
-    for (index, publication) in (0_i64..).zip(&outputs.publications.ordered) {
+    for (index, publication) in outputs.publications.ordered.iter().enumerate() {
         match *publication {
-            Publication::Effect(report) => offers.extend([
+            Publication::Effect(report) => offers.push(ContactPublication {
                 index,
-                i64::from(sender_offer::cue_tag(report.cue)),
-                i64::from(report.allowance.cues()),
-            ]),
+                cue: report.cue,
+                allowance: report.allowance,
+            }),
             Publication::Graphics(player::appearance::LandingAtmosphereCleared(figure)) => {
-                graphics_calls.extend([index, i64::from(figure == shown_figure), 1]);
+                graphics_calls.push(GraphicsPublication {
+                    index,
+                    figure: figure_publication(figure, shown_figure),
+                    placement: GraphicsPlacement::ClearAtmosphericSlots2And3,
+                });
             }
         }
     }
-    fields.push(offer(offers));
-    fields.push(graphics(graphics_calls));
+    fields.push(Observation::encoded(OFFER, &offers)?);
+    fields.push(Observation::encoded(GRAPHICS, &graphics_calls)?);
     Ok(fields)
 }
 
 pub(crate) fn initial(owner: &Production) -> Result<Vec<Observation>, Outcome> {
     let (samus, _, audio) = state(owner)?;
-    let mut fields = state_fields(samus, audio);
+    let mut fields = state_fields(samus, audio)?;
     fields.extend([
         sequence(CLIP, []),
         sequence(FIT, []),
-        sequence(RESPONSE, []),
-        offer([]),
-        graphics([]),
+        Observation::encoded(RESPONSE, &None::<FloorEvidence>)?,
+        Observation::encoded(OFFER, &Vec::<ContactPublication>::new())?,
+        Observation::encoded(GRAPHICS, &Vec::<GraphicsPublication>::new())?,
     ]);
     Ok(fields)
 }
 
-fn state_fields(samus: &Samus, audio: &sound::State) -> Vec<Observation> {
+fn state_fields(samus: &Samus, audio: &sound::State) -> Result<Vec<Observation>, Outcome> {
     let mut fields = body(
         i64::from(samus.position.x.0),
         i64::from(samus.position.y.0),
@@ -259,6 +279,6 @@ fn state_fields(samus: &Samus, audio: &sound::State) -> Vec<Observation> {
     fields.extend(sender_offer::observations(
         contact.queue.cues(),
         &contact.progress,
-    ));
-    fields
+    )?);
+    Ok(fields)
 }

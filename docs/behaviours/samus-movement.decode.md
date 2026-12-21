@@ -414,6 +414,21 @@ a type 8 block; `slope_ceiling` a non-square slope with BTS bit 7; `frame` the p
 | PoseFitAfterMoves | `$90:E725` (movement `$90:E94B`, then `$91:E8B6`, then `$91:EB88`), `$91:F404` (`$91:FDAE` pose fit, then `$91:F433` initialise, then `$91:FBBB` the jump transition with `$91:FC8A` the 10 px lift); the push itself `$91:FDAE`..`$91:FFED` with `$94:96AB` and `$A0:A8F0`; the camera: `$91:FF42`, `$91:FF6F`, `$91:FF89`, `$91:FF98` and `$91:FFE9` write `0B14` = `0AFA` after the push (not `0B16`); `$91:FF87` (nothing found) and a refusal write nothing; `$90:96FF` makes the camera's speed from `0B14`.`0B16`, and `$90:957A` sets them to her y at the frame's end | `$91:EADE` (the aim step) runs before `$91:F404` |
 | ShrinkingLowersHer | `$91:F758` (transition poses set command 7), `$91:ECDA` with its table `$91:ED36` and `$94:96AB` (the look, result ignored); the placement: `$91:ED0E` writes `0B14` after the lowering for the poses below DBh (35h-38h lowered, 3Bh-3Eh by 0) and F1h-F6h (5 px, `$91:ED2D`); F7h-FCh (standing up aimed) and the rest from DBh return at `$91:ED26`/`$91:ED2B` with no write | runs after `$91:F404` only when the pose stands (`$91:EBEE`) |
 
+**The inside point (gap 36).** Read the point write before each inside dispatch:
+`$94:9B72` sets bottom, whose y is Samus y + radius − 1, `$94:9BA4` sets centre,
+and `$94:9BD9` sets top, whose y is Samus y − radius. The branches at
+`$94:9BB0`, `$94:9BE9` and `$94:9BF1` omit points as `TouchedCells` specifies.
+The inside dispatch follows extensions (`$94:9B40`); the point survives that lookup.
+The scroll dispatch accepts only centre (`$94:9956..9965`). In the locked
+`item-charge-beam` cache, cuts 141 and 816 each visit the centre dispatch and
+the scroll touch once, with no additional reached scroll touch on those cuts.
+The kinds on those two cuts were already set. The existing `C-touch-inside-twice`
+now checks the labels of two reports of one cell. The added constructed rows
+check centre and bottom sharing a row, suppression of top when `1 xor 2 xor 3`
+is zero, and a centre sampled through a stand-in. Indexed `movement.inside`
+receipts currently compare the ordered cells. Preserve that projection and its
+digests when the production receipt gains the point.
+
 Recorded vectors: S1 is samus-input-poses record 511 → 512 (block at column 6, row 12, BTS 54h:
 14h x-flipped); S2 is r01 record 716 → 717 (BTS 12h, first frame of a fall, `0B2E`.`0B2C` = 0).
 The surfaces are `$94:8B2B` rows 14h (flipped) and 12h; 10h in that table is a column with no solid

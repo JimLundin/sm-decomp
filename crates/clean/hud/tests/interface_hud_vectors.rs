@@ -4,57 +4,31 @@ mod shape {
 
     use std::collections::BTreeMap;
 
-    use hud::{ColourSet, Flip, HudEvent, Look, Pair, Picture, Place, Selectable, Tile};
+    use hud::{
+        AreaMap, CancelButton, ColourSet, Flip, HudEvent, ItemSwitchEligibility, Look,
+        MiniMapPower, MiniMapTurn, MiniMapWake, MotherBrainFall, Pair, Picture, Place,
+        SelectButton, Selectable, Selection, Tile,
+    };
     use serde::Deserialize;
+    use types::save_files::{Binding, Control};
     use types::supplies::ReserveMode;
-    use types::{Facing, WholeEnergy};
+    use types::{ControllerButton, Facing, WholeEnergy};
 
     pub type HudPlaceIn = PlaceIn<32, 3>;
     pub type MapPlaceIn = PlaceIn<64, 32>;
     pub type BeyondPlaceIn = PlaceIn<2, 32>;
 
-    #[derive(Clone, Copy, Debug, Default, Deserialize)]
-    #[serde(from = "bool")]
-    pub enum Shot {
-        #[default]
-        Ordinary,
-        OneShot,
-    }
-    types::stored_choice!(Shot, false => Ordinary, true => OneShot);
-
-    #[derive(Clone, Copy, Debug, Default, Deserialize)]
-    #[serde(from = "bool")]
-    pub enum Power {
-        #[default]
-        On,
-        Off,
-    }
-    types::stored_choice!(Power, false => On, true => Off);
-
-    #[derive(Clone, Copy, Debug, Deserialize)]
-    #[serde(from = "bool")]
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
     pub enum UpperRow {
         Different,
         Equal,
     }
-    types::stored_choice!(UpperRow, false => Different, true => Equal);
 
     #[derive(Clone, Copy, Deserialize)]
-    #[serde(from = "bool")]
     pub enum Switch {
         Unchanged,
         Switched,
     }
-    types::stored_choice!(Switch, false => Unchanged, true => Switched);
-
-    #[derive(Clone, Copy, Default, Deserialize)]
-    #[serde(from = "bool")]
-    pub enum MapPossession {
-        #[default]
-        Uncollected,
-        Collected,
-    }
-    types::stored_choice!(MapPossession, false => Uncollected, true => Collected);
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -69,6 +43,24 @@ mod shape {
         pub startup_observed: Vec<StartupObservedIn>,
         pub startup: Vec<StartupIn>,
         pub item_controls: Vec<ItemControlsIn>,
+        pub bound_items: Vec<BoundItemsIn>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    pub struct BoundItemsIn {
+        pub id: String,
+        #[serde(rename = "source")]
+        pub _source: Source,
+        #[serde(rename = "entries")]
+        pub _entries: Vec<String>,
+        #[serde(default)]
+        pub bindings: Vec<(Control, Binding)>,
+        pub held: Vec<ControllerButton>,
+        pub pressed: Vec<ControllerButton>,
+        pub select: Option<SelectButton>,
+        pub cancel: Option<CancelButton>,
+        pub refused: Option<Control>,
     }
 
     #[derive(Deserialize)]
@@ -85,25 +77,12 @@ mod shape {
         pub select: Option<SelectIn>,
         pub cancel: Option<CancelIn>,
         pub stock: BTreeMap<hud::Ammo, u16>,
-        pub before: SelectionIn,
-        pub after: SelectionIn,
+        pub before: Selection,
+        pub after: Selection,
         pub later_drop: Option<DropWhatIn>,
-        pub end_selection: Option<SelectionIn>,
+        pub end_selection: Option<Selection>,
         pub outcome: ItemOutcomeIn,
         pub switched: Switch,
-    }
-
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    pub struct SelectionIn {
-        pub item: Option<ItemName>,
-        pub mode: Option<SelectionModeIn>,
-    }
-
-    #[derive(Deserialize)]
-    pub enum SelectionModeIn {
-        Ordinary,
-        OneShot,
     }
 
     #[derive(Deserialize)]
@@ -111,7 +90,7 @@ mod shape {
     pub enum ItemOutcomeIn {
         Skipped,
         Ran {
-            eligible: bool,
+            eligibility: ItemSwitchEligibility,
             before: Option<ItemName>,
             after: Option<ItemName>,
         },
@@ -140,11 +119,10 @@ mod shape {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct StartupAfterIn {
-        pub upper_row_equal: UpperRow,
+        pub upper_row: UpperRow,
         pub shown: ShownIn,
-        pub selection: ItemName,
-        pub one_shot: Shot,
-        pub mini_map_off: Power,
+        pub selection: Selection,
+        pub mini_map: MiniMapPower,
         pub explored: Vec<[i32; 2]>,
         pub countdown: CurrentCountdownIn,
         pub replaced: BTreeMap<HudPlaceIn, TileIn>,
@@ -160,9 +138,8 @@ mod shape {
         pub after: u32,
         pub held_through: Option<u32>,
         pub shown: ShownIn,
-        pub selection: ItemName,
-        pub one_shot: Shot,
-        pub mini_map_off: Power,
+        pub selection: Selection,
+        pub mini_map: MiniMapPower,
         pub explored: Vec<[i32; 2]>,
         pub countdown: CurrentCountdownIn,
         pub preview_colours: [[ColourSet; 5]; 3],
@@ -332,8 +309,7 @@ mod shape {
         pub finished: Option<u16>,
         pub start: Option<[u8; 2]>,
         pub moved_by: Option<MovedByIn>,
-        pub sprites: Option<bool>,
-        pub drawn: Option<bool>,
+        pub passage_draws: Option<hud::PassageDraws>,
         pub answer: Option<hud::CountdownExpiry>,
         pub picture: Option<CountdownPictureIn>,
     }
@@ -420,12 +396,8 @@ mod shape {
         pub hud: Option<[HudRowIn; 3]>,
         #[serde(default)]
         pub shown: ShownIn,
-        #[serde(default)]
-        pub selection: ItemName,
-        #[serde(default)]
-        pub one_shot: Shot,
-        #[serde(default)]
-        pub mini_map_off: Power,
+        pub selection: Option<Selection>,
+        pub mini_map: Option<MiniMapPower>,
         #[serde(default)]
         pub explored: Vec<[i32; 2]>,
     }
@@ -436,20 +408,12 @@ mod shape {
         #[serde(default)]
         pub changed: BTreeMap<HudPlaceIn, TileIn>,
         pub shown: Option<ShownAfterIn>,
-        pub selection: Option<ItemName>,
-        pub one_shot: Option<Shot>,
-        pub mini_map_off: Option<Power>,
+        pub selection: Option<Selection>,
+        pub mini_map: Option<MiniMapPower>,
         pub explored: Option<Vec<[i32; 2]>>,
         #[serde(default)]
         pub events: Vec<EventIn>,
-        pub controls: Option<ControlsAfterIn>,
-    }
-
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    pub struct ControlsAfterIn {
-        pub selection: ItemName,
-        pub one_shot: Shot,
+        pub controls: Option<Selection>,
     }
 
     #[derive(Deserialize, Default)]
@@ -530,9 +494,9 @@ mod shape {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct MiniMapIn {
-        pub runs: Option<bool>,
-        pub turned_on: Option<bool>,
-        pub mother_brain_falls: Option<bool>,
+        pub runs: Option<MiniMapTurn>,
+        pub turned_on: Option<MiniMapWake>,
+        pub mother_brain_falls: Option<MotherBrainFall>,
         pub position: Option<[u16; 2]>,
         pub room: Option<RoomIn>,
         pub map: Option<MapIn>,
@@ -549,8 +513,7 @@ mod shape {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct MapIn {
-        #[serde(default)]
-        pub collected: MapPossession,
+        pub collected: Option<AreaMap>,
         #[serde(default)]
         pub pictures: BTreeMap<MapPlaceIn, PictureIn>,
         #[serde(default)]
@@ -622,6 +585,14 @@ mod shape {
         }
     }
 
+    fn check_place<const COLUMNS: i32, const ROWS: i32>(column: i32, row: i32) -> Option<()> {
+        if (0..COLUMNS).contains(&column) && (0..ROWS).contains(&row) {
+            Some(())
+        } else {
+            None
+        }
+    }
+
     impl<const COLUMNS: i32, const ROWS: i32> TryFrom<String> for PlaceIn<COLUMNS, ROWS> {
         type Error = String;
         fn try_from(text: String) -> Result<Self, String> {
@@ -629,10 +600,8 @@ mod shape {
             let (column, row) = text.split_once(',').ok_or_else(bad)?;
             let column: i32 = column.trim().parse().map_err(|_| bad())?;
             let row: i32 = row.trim().parse().map_err(|_| bad())?;
-            match ((0..COLUMNS).contains(&column), (0..ROWS).contains(&row)) {
-                (true, true) => Ok(Self { column, row }),
-                _ => Err(bad()),
-            }
+            check_place::<COLUMNS, ROWS>(column, row).ok_or_else(bad)?;
+            Ok(Self { column, row })
         }
     }
 
@@ -759,19 +728,18 @@ mod convert {
         CountdownRuns, Digit, Draw, Dropped, Figure, FigurePieces, FinishedFrames, FrameCount,
         FrameInputs, FrameOutputs, HerMap, HudEvent, HudGrid, HudPictures, HudState, Icons, Look,
         MapCellSet, MapPictures, MiniMapInputs, MiniMapPower, MovedBy, NewArea, NewFileHud,
-        OpeningFrame, OpeningPreview, OutOfPlayInputs, Pair, PassageDraws, PicturePlace, Pieces,
-        Place, PlacedFigure, PreviewCell, Room, Rules, Screen, SelectButton, Selectable, Selection,
-        Shown, StartTime, StockAtStart, Tile, TimeLeft,
+        OpeningFrame, OpeningPreview, OutOfPlayInputs, Pair, PicturePlace, Pieces, Place,
+        PlacedFigure, PreviewCell, Room, Rules, Screen, SelectButton, Selectable, Selection, Shown,
+        StartTime, StockAtStart, Tile, TimeLeft,
     };
-    use hud::{ItemControlAnswer, ItemControlOutcome};
+    use hud::{
+        AreaMap, ItemControlAnswer, ItemControlOutcome, MiniMapTurn, MiniMapWake, MotherBrainFall,
+    };
     use serde::de::DeserializeOwned;
     use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
     use types::{Facing, WholeEnergy};
 
-    use super::shape::{
-        ItemControlsIn, ItemOutcomeIn, MapPossession, Power, SelectionIn, SelectionModeIn, Shot,
-        Switch,
-    };
+    use super::shape::{ItemControlsIn, ItemOutcomeIn, Switch, UpperRow};
 
     use super::shape::{
         AfterIn, AtStartIn, BeforeIn, BegunIn, BossName, BossScreensIn, CancelIn,
@@ -919,11 +887,11 @@ mod convert {
             let expected = expected_state(&self.after, &before)?;
             let expected_events: Vec<HudEvent> = self.after.events.iter().map(|e| e.0).collect();
             let mut problems = differences(&expected, &after, &expected_events, &events);
-            let expected_controls = match (after_controls, self.after.controls.as_ref()) {
+            let expected_controls = match (after_controls, self.after.controls) {
                 (None, Some(_)) => return Err("only a Frame step has controls".to_owned()),
                 (None, None) => None,
                 (Some(_), None) => Some(expected.selection),
-                (Some(_), Some(given)) => Some(selection(given.selection.item(), given.one_shot)?),
+                (Some(_), Some(given)) => Some(given),
             };
             match after_controls {
                 same if same == expected_controls => (),
@@ -967,6 +935,13 @@ mod convert {
         }
     }
 
+    fn require_next_frame(status: CountdownExpected, index: usize) -> Result<(), String> {
+        match status {
+            CountdownExpected::Unsupported => Err(format!("frame {index} follows a refused frame")),
+            CountdownExpected::Pass => Ok(()),
+        }
+    }
+
     fn play_frames(
         case: &CountdownIn,
         hud: &mut HudState,
@@ -985,14 +960,17 @@ mod convert {
         };
         let mut inputs = frame_inputs(FrameCount(0), &energy_inputs)?;
         let mut problems = Vec::new();
-        let mut refused = false;
+        let mut status = CountdownExpected::Pass;
         for (index, frame) in case.frames.iter().enumerate() {
-            let played = match (refused, frame.step) {
-                (true, _) => return Err(format!("frame {index} follows a refused frame")),
-                (false, None) => play_frame(hud, frame, &mut inputs, (pictures, &map))?,
-                (false, Some(CountdownStepIn::OutOfPlay)) => Some(passage_step(hud, frame)?),
+            require_next_frame(status, index)?;
+            let played = match frame.step {
+                None => play_frame(hud, frame, &mut inputs, (pictures, &map))?,
+                Some(CountdownStepIn::OutOfPlay) => Some(passage_step(hud, frame)?),
             };
-            refused = played.is_none();
+            status = match &played {
+                None => CountdownExpected::Unsupported,
+                Some(_) => CountdownExpected::Pass,
+            };
             let expected = frame_outputs(frame)?;
             match played {
                 same if same == expected => (),
@@ -1001,8 +979,8 @@ mod convert {
                 )),
             }
         }
-        if refused != (case.expected == CountdownExpected::Unsupported) {
-            problems.push(format!("expected {:?}, refused: {refused}", case.expected));
+        if status != case.expected {
+            problems.push(format!("expected {:?}, got {status:?}", case.expected));
         }
         Ok(problems)
     }
@@ -1030,20 +1008,33 @@ mod convert {
             let expected = HudState {
                 grid: with_cells(opening.lower_rows, &after.replaced),
                 shown: shown(&after.shown),
-                selection: selection(after.selection.item(), after.one_shot)?,
+                selection: after.selection,
                 explored: cell_set(&after.explored)?,
-                mini_map: power(after.mini_map_off),
+                mini_map: after.mini_map,
                 countdown: current_countdown(&after.countdown)?,
             };
             let mut problems = differences(&expected, &state, &[], &[]);
-            match upper_row {
-                row if (row == opening.upper_row) == bool::from(after.upper_row_equal) => (),
-                row => problems.push(format!(
-                    "upper row: expected equal {}, got {row:?}",
-                    bool::from(after.upper_row_equal)
-                )),
-            }
+            problems.extend(upper_row_problem(
+                &upper_row,
+                &opening.upper_row,
+                after.upper_row,
+            ));
             Ok(problems)
+        }
+    }
+
+    fn upper_row_problem(observed: &[Tile], expected: &[Tile], wanted: UpperRow) -> Option<String> {
+        let row = if observed == expected {
+            UpperRow::Equal
+        } else {
+            UpperRow::Different
+        };
+        if row == wanted {
+            None
+        } else {
+            Some(format!(
+                "upper row: expected {wanted:?}, got {row:?} ({observed:?})"
+            ))
         }
     }
 
@@ -1135,9 +1126,9 @@ mod convert {
             Ok(HudState {
                 grid: *grid,
                 shown: shown(&self.shown),
-                selection: selection(self.selection.item(), self.one_shot)?,
+                selection: self.selection,
                 explored: cell_set(&self.explored)?,
-                mini_map: power(self.mini_map_off),
+                mini_map: self.mini_map,
                 countdown: current_countdown(&self.countdown)?,
             })
         }
@@ -1226,7 +1217,7 @@ mod convert {
     ) -> Result<HudState, String> {
         let rules = Rules::reference();
         let mut preview = [[PreviewCell::Empty; 5]; 3];
-        let mut lit = false;
+        let mut frame = FrameCount(rules.her_blink.frames_each_way);
         let cells = preview
             .iter_mut()
             .zip(&setup.preview_colours)
@@ -1235,15 +1226,10 @@ mod convert {
             match colour.number() {
                 EXPLORED_COLOURS => *cell = PreviewCell::Shows(pictures.map_blank),
                 CHARTED_COLOURS => (),
-                BLINK_COLOURS => lit = true,
+                BLINK_COLOURS => frame = FrameCount(0),
                 other => return Err(format!("{}: no window colours {other}", setup.id)),
             }
         }
-        let frame = if lit {
-            FrameCount(0)
-        } else {
-            FrameCount(rules.her_blink.frames_each_way)
-        };
         let blank = pictures.blank_cell();
         let opening = OpeningFrame {
             upper_row: [blank; 32],
@@ -1275,8 +1261,8 @@ mod convert {
         inputs: &mut FrameInputs,
         (pictures, map): (&HudPictures, &HerMap),
     ) -> Result<Option<StepOutputs>, String> {
-        if frame.sprites.is_some() || frame.drawn.is_some() {
-            return Err("only a step outside play has sprites or drawn".to_owned());
+        if frame.passage_draws.is_some() {
+            return Err("only a step outside play has passage_draws".to_owned());
         }
         let scene = frame.scene.ok_or("a frame of play has a scene")?;
         inputs.moved_by = moved_by(frame.moved_by);
@@ -1321,14 +1307,13 @@ mod convert {
             finished: None,
             start: None,
             moved_by: None,
-            sprites,
-            drawn,
+            passage_draws: Some(draws),
             answer: None,
             picture: _,
         } = frame
         else {
             return Err(
-                "a step outside play has no scene, finished, start, moved_by or answer".to_owned(),
+                "a step outside play needs passage_draws and has no scene, finished, start, moved_by or answer".to_owned(),
             );
         };
         let before = hud.clone();
@@ -1336,16 +1321,12 @@ mod convert {
             mini_map_turned_on: hud::MiniMapWake::Unchanged,
             new_area: NewArea::SameArea,
             dropped: Dropped::Nothing,
-            doors_draw: doors_draw(*sprites, *drawn),
+            doors_draw: *draws,
         });
         if *hud != before {
             return Err("a step outside play changed the State".to_owned());
         }
         Ok((None, picture))
-    }
-
-    fn doors_draw(sprites: Option<bool>, drawn: Option<bool>) -> PassageDraws {
-        PassageDraws::from_publications((drawn.unwrap_or(false), sprites.unwrap_or(true)))
     }
 
     const fn moved_by(given: Option<MovedByIn>) -> MovedBy {
@@ -1422,6 +1403,33 @@ mod convert {
 
     type Laid = Option<(Vec<PlacedFigure>, u8, Draw)>;
 
+    fn check_layout(
+        picture: Option<CountdownPicture>,
+        status: CountdownExpected,
+        expected: &Laid,
+        pieces: &FigurePieces,
+    ) -> Result<Vec<String>, String> {
+        let (picture, mut problems) = match (picture, status, expected) {
+            (None, _, Some(_)) => return Err("a refused picture has no figures".into()),
+            (None, CountdownExpected::Unsupported, None) => return Ok(Vec::new()),
+            (None, CountdownExpected::Pass, None) => {
+                return Ok(vec!["the picture was refused".to_owned()]);
+            }
+            (Some(picture), CountdownExpected::Unsupported, _) => {
+                (picture, vec!["expected the picture refused".into()])
+            }
+            (Some(picture), CountdownExpected::Pass, _) => (picture, Vec::new()),
+        };
+        let laid: Laid = picture
+            .layout(pieces)
+            .map(|laid| (laid.figures.to_vec(), laid.colours.number(), laid.draw));
+        match laid {
+            same if &same == expected => (),
+            different => problems.push(format!("expected {expected:?}, got {different:?}")),
+        }
+        Ok(problems)
+    }
+
     impl LayoutIn {
         pub fn run(&self, file_pieces: &FigurePieces) -> Result<Vec<String>, String> {
             let pieces = match (&self.figure_pieces, file_pieces) {
@@ -1429,23 +1437,13 @@ mod convert {
                 (None, &file_pieces) => file_pieces,
             };
             let expected = self.expected_layout()?;
-            let refusal_expected = self.expected == Some(CountdownExpected::Unsupported);
-            let picture = picture_if_placed(&self.picture)?;
-            let (picture, mut problems) = match (picture, refusal_expected, &expected) {
-                (None, _, Some(_)) => return Err("a refused picture has no figures".into()),
-                (None, true, None) => return Ok(Vec::new()),
-                (None, false, None) => return Ok(vec!["the picture was refused".to_owned()]),
-                (Some(picture), true, _) => (picture, vec!["expected the picture refused".into()]),
-                (Some(picture), false, _) => (picture, Vec::new()),
-            };
-            let laid: Laid = picture
-                .layout(&pieces)
-                .map(|laid| (laid.figures.to_vec(), laid.colours.number(), laid.draw));
-            match laid {
-                same if same == expected => (),
-                different => problems.push(format!("expected {expected:?}, got {different:?}")),
-            }
-            Ok(problems)
+            let status = self.expected.unwrap_or(CountdownExpected::Pass);
+            check_layout(
+                picture_if_placed(&self.picture)?,
+                status,
+                &expected,
+                &pieces,
+            )
         }
 
         fn expected_layout(&self) -> Result<Laid, String> {
@@ -1537,7 +1535,7 @@ mod convert {
             Pair { x: 32, y: 31 },
             Pair { x: 63, y: 31 },
         ] {
-            hud.explored.set(cell, true);
+            hud.explored.insert(cell);
         }
         hud.mini_map = MiniMapPower::Off;
         Ok(hud)
@@ -1661,7 +1659,7 @@ mod convert {
             return Err(refused());
         };
         let mini_map_turned_on = match mini_map {
-            None => false,
+            None => MiniMapWake::Unchanged,
             Some(MiniMapIn {
                 runs: None,
                 turned_on,
@@ -1670,7 +1668,7 @@ mod convert {
                 room: None,
                 map: None,
                 boss: None,
-            }) => turned_on.unwrap_or(false),
+            }) => turned_on.unwrap_or(MiniMapWake::Unchanged),
             Some(_) => return Err(refused()),
         };
         let dropped = match dropped {
@@ -1679,10 +1677,10 @@ mod convert {
             Some(DroppedIn { when: Some(_), .. }) => return Err(refused()),
         };
         Ok(OutOfPlayInputs {
-            mini_map_turned_on: mini_map_turned_on.into(),
+            mini_map_turned_on,
             new_area: new_area_of(new_area),
             dropped,
-            doors_draw: doors_draw(None, None),
+            doors_draw: hud::PassageDraws::Nothing,
         })
     }
 
@@ -1758,7 +1756,7 @@ mod convert {
             moved_by: moved_by(inputs.moved_by),
             controls: controls(inputs),
             mini_map,
-            mother_brain_falls: mother_brain_falls.into(),
+            mother_brain_falls,
             energy: now,
             supplies,
             collected: inputs.collected.unwrap_or(ItemName::None).item(),
@@ -1793,8 +1791,8 @@ mod convert {
         let mut equipped = types::Set::default();
         for equipment in inputs.equipped.iter().flatten() {
             match equipment {
-                Equipment::GrappleBeam => equipped[types::Item::GrappleBeam] = true,
-                Equipment::XRayScope => equipped[types::Item::XRayScope] = true,
+                Equipment::GrappleBeam => equipped.insert(types::Item::GrappleBeam),
+                Equipment::XRayScope => equipped.insert(types::Item::XRayScope),
             }
         }
         StockAtStart {
@@ -1831,9 +1829,11 @@ mod convert {
         }
     }
 
-    fn mini_map_inputs(mini_map: Option<&MiniMapIn>) -> Result<(MiniMapInputs, bool), String> {
+    fn mini_map_inputs(
+        mini_map: Option<&MiniMapIn>,
+    ) -> Result<(MiniMapInputs, MotherBrainFall), String> {
         let idle = MiniMapIn {
-            runs: Some(false),
+            runs: Some(MiniMapTurn::Held),
             turned_on: None,
             mother_brain_falls: None,
             position: None,
@@ -1845,38 +1845,37 @@ mod convert {
         if mini_map.boss.is_some() {
             return Err("a Frame step names no boss".to_owned());
         }
-        let runs = mini_map.runs.unwrap_or(true);
-        let falls = mini_map.mother_brain_falls.unwrap_or(false);
+        let runs = mini_map.runs.unwrap_or(MiniMapTurn::Runs);
+        let falls = mini_map
+            .mother_brain_falls
+            .unwrap_or(MotherBrainFall::NoFall);
         let no_room = RoomIn {
             cell: [0, 0],
             blocks: None,
         };
         let room = mini_map.room.as_ref();
         let &RoomIn { cell, blocks } = room.unwrap_or(&no_room);
-        if runs && (!matches!((mini_map.position, blocks), (Some(_), Some(_)))) {
+        if runs == MiniMapTurn::Runs && !matches!((mini_map.position, blocks), (Some(_), Some(_))) {
             return Err("a running mini-map has a position and a room's blocks".to_owned());
         }
-        if falls && room.is_none() {
+        if falls == MotherBrainFall::Falls && room.is_none() {
             return Err("Mother Brain's fall reads her room's cell".to_owned());
         }
         let [x, y] = mini_map.position.unwrap_or([0, 0]);
         let [across, down] = blocks.unwrap_or([0, 0]);
         let inputs = MiniMapInputs {
-            runs: runs.into(),
-            turned_on: mini_map.turned_on.unwrap_or(false).into(),
+            runs,
+            turned_on: mini_map.turned_on.unwrap_or(MiniMapWake::Unchanged),
             position: Pair { x, y },
             room: Room {
                 cell: point(cell),
                 blocks: Pair { x: across, y: down },
             },
-            map_collected: matches!(
-                mini_map.map,
-                Some(MapIn {
-                    collected: MapPossession::Collected,
-                    ..
-                })
-            )
-            .into(),
+            map_collected: mini_map
+                .map
+                .as_ref()
+                .and_then(|map| map.collected)
+                .unwrap_or(AreaMap::Uncollected),
         };
         Ok((inputs, falls))
     }
@@ -1933,9 +1932,9 @@ mod convert {
         Ok(HudState {
             grid,
             shown: shown(&before.shown),
-            selection: selection(before.selection.item(), before.one_shot)?,
+            selection: before.selection.unwrap_or(Selection::None),
             explored: cell_set(&before.explored)?,
-            mini_map: power(before.mini_map_off),
+            mini_map: before.mini_map.unwrap_or(MiniMapPower::On),
             countdown: hud::Countdown::Dormant,
         })
     }
@@ -1949,30 +1948,25 @@ mod convert {
 
     fn expected_state(after: &AfterIn, before: &HudState) -> Result<HudState, String> {
         let grid = with_cells(before.grid, &after.changed);
-        let item = item_after(after.selection, before.selection.item());
-        let one_shot_before = before.selection.one_shot().is_some().into();
-        let one_shot = after.one_shot.unwrap_or(one_shot_before);
         let shown = shown_after(after.shown.as_ref(), before.shown);
-        let selection = selection(item, one_shot)?;
+        let selection = after.selection.unwrap_or(before.selection);
         let explored = match &after.explored {
             Some(cells) => cell_set(cells)?,
             None => before.explored,
         };
-        let mini_map_before = (before.mini_map == MiniMapPower::Off).into();
-        let mini_map_off = after.mini_map_off.unwrap_or(mini_map_before);
         Ok(HudState {
             grid,
             shown,
             selection,
             explored,
-            mini_map: power(mini_map_off),
+            mini_map: after.mini_map.unwrap_or(before.mini_map),
             countdown: before.countdown,
         })
     }
 
     impl ItemControlsIn {
         pub fn check(&self) -> Result<(), String> {
-            let mut selected = self.before.selection()?;
+            let mut selected = self.before;
             let stock = StockAtStart {
                 counts: EnumMap::from_fn(|ammo| match self.stock.get(&ammo) {
                     Some(&count) => count,
@@ -1988,7 +1982,7 @@ mod convert {
                 ),
                 stock,
             );
-            let after = self.after.selection()?;
+            let after = self.after;
             let item = after.item();
             let expected_event = match self.switched {
                 Switch::Switched => Some(HudEvent::Switched { item }),
@@ -2008,22 +2002,8 @@ mod convert {
                 _ => return Err("a later drop and its end selection must be given together".into()),
             };
             selected.apply_drop(drop_of(drop));
-            assert_eq!(
-                *selected,
-                end.selection()?,
-                "{}: selection after drop",
-                self.id
-            );
+            assert_eq!(*selected, *end, "{}: selection after drop", self.id);
             Ok(())
-        }
-    }
-
-    impl SelectionIn {
-        fn selection(&self) -> Result<Selection, String> {
-            selection(
-                self.item.unwrap_or(ItemName::None).item(),
-                matches!(self.mode, Some(SelectionModeIn::OneShot)).into(),
-            )
         }
     }
 
@@ -2032,32 +2012,15 @@ mod convert {
             match *self {
                 Self::Skipped => ItemControlOutcome::Skipped,
                 Self::Ran {
-                    eligible,
+                    eligibility,
                     before,
                     after,
                 } => ItemControlOutcome::Ran(ItemControlAnswer {
-                    eligibility: eligible.into(),
+                    eligibility,
                     before: before.unwrap_or(ItemName::None).item(),
                     after: after.unwrap_or(ItemName::None).item(),
                 }),
             }
-        }
-    }
-
-    fn selection(item: Option<Selectable>, one_shot: Shot) -> Result<Selection, String> {
-        match (item, one_shot) {
-            (None, Shot::Ordinary) => Ok(Selection::None),
-            (None, Shot::OneShot) => Err("one_shot with none selected".to_owned()),
-            (Some(item), Shot::Ordinary) => Ok(Selection::Item(item)),
-            (Some(item), Shot::OneShot) => Ok(Selection::OneShot(item)),
-        }
-    }
-
-    const fn power(off: Power) -> MiniMapPower {
-        if matches!(off, Power::Off) {
-            MiniMapPower::Off
-        } else {
-            MiniMapPower::On
         }
     }
 
@@ -2185,6 +2148,10 @@ mod convert {
     }
 }
 
+use hud::bound_item_controls;
+use player::controls::ControllerSample;
+use types::save_files::default_controls;
+
 use crate::convert::{
     check_startup_observed, figure_pieces, load, load_changed, pictures, setup_then_quiet_frame,
 };
@@ -2229,8 +2196,8 @@ const UNKNOWN: [(&str, &str); 52] = [
         "id = \"C-new-file-energy\"\nspeed = 1",
     ),
     (
-        "[startup.after]\nupper_row_equal = true\nshown = { energy = 237",
-        "[startup.after]\nspeed = 1\nupper_row_equal = true\nshown = { energy = 237",
+        "[startup.after]\nupper_row = \"Equal\"\nshown = { energy = 237",
+        "[startup.after]\nspeed = 1\nupper_row = \"Equal\"\nshown = { energy = 237",
     ),
     (
         "id = \"R-new-file-hud\"",
@@ -2250,12 +2217,12 @@ const UNKNOWN: [(&str, &str); 52] = [
         "[vector.inputs.at_start]\nmissiles = [2, 10]\nspeed = 1",
     ),
     (
-        "controls = { selection = \"SuperMissiles\", one_shot = false }",
-        "controls = { selection = \"SuperMissiles\", one_shot = false, speed = 1 }",
+        "controls = { Item = { Ammo = \"SuperMissiles\" } }",
+        "controls = { Item = { Ammo = \"SuperMissiles\" }, speed = 1 }",
     ),
     (
-        "controls = { selection = \"SuperMissiles\", one_shot = false }",
-        "controls = { selection = \"Bombs\", one_shot = false }",
+        "controls = { Item = { Ammo = \"SuperMissiles\" } }",
+        "controls = { Item = { Ammo = \"Bombs\" } }",
     ),
     (
         "rules = { one_shot_flash = 4 }",
@@ -2284,14 +2251,17 @@ const UNKNOWN: [(&str, &str); 52] = [
     ("facing = \"Screen\"", "facing = \"Screen\"\nspeed = 1"),
     (
         "facing = \"Screen\"",
-        "facing = \"Screen\"\nshot_cancels = true",
+        "facing = \"Screen\"\nshot_cancels = \"Cancels\"",
     ),
-    ("facing = \"Screen\"", "can_switch = true"),
+    ("facing = \"Screen\"", "can_switch = \"Ready\""),
     ("facing = \"Left\"", "facing = \"Away\""),
     ("reserve_mode = \"Manual\"", "reserve_mode = \"Auto\""),
-    ("runs = true", "runs = true\nspeed = 1"),
+    ("runs = \"Runs\"", "runs = \"Runs\"\nspeed = 1"),
     ("blocks = [128, 32] }", "blocks = [128, 32], speed = 1 }"),
-    ("collected = false", "collected = false\nspeed = 1"),
+    (
+        "collected = \"Uncollected\"",
+        "collected = \"Uncollected\"\nspeed = 1",
+    ),
     (
         "changed = { \"7,2\" = \"055:3\" }",
         "changed = { \"7,2\" = \"055:3\" }\nspeed = 1",
@@ -2344,7 +2314,7 @@ const MISPLACED: [(&str, &str); 6] = [
     (
         "[vector.inputs]\ndropped = { what = \"Selection\" }\n[vector.after]",
         "[vector.inputs]\ndropped = { what = \"Selection\" }\n[vector.after]\n\
-             controls = { selection = \"None\", one_shot = false }",
+             controls = \"None\"",
     ),
     (
         "[vector.inputs]\ndropped = { what = \"Selection\" }",
@@ -2355,8 +2325,8 @@ const MISPLACED: [(&str, &str); 6] = [
         "[vector.inputs]\nenergy = [1, 1]\ndropped = { what = \"Selection\" }",
     ),
     (
-        "[vector.inputs.mini_map]\nturned_on = true\n[vector.after]",
-        "[vector.inputs.mini_map]\nturned_on = true\nruns = true\n[vector.after]",
+        "[vector.inputs.mini_map]\nturned_on = \"TurnOn\"\n[vector.after]",
+        "[vector.inputs.mini_map]\nturned_on = \"TurnOn\"\nruns = \"Runs\"\n[vector.after]",
     ),
     (
         "muted_by = \"SpinJump\"\n[vector.inputs.mini_map]",
@@ -2432,7 +2402,8 @@ fn countdown_unknown_fields_and_names_are_rejected() {
         ("moved_by = \"Elevator\"", "moved_by = \"Gunship\""),
         ("step = \"OutOfPlay\"", "step = \"Pause\""),
         ("picture = \"Kept\"", "picture = \"Held\""),
-        ("sprites = false", "sprites = \"no\""),
+        ("passage_draws = \"Nothing\"", "passage_draws = \"Kept\""),
+        ("passage_draws = \"Countdown\"", "drawn = \"Drawn\""),
         ("[countdown_figures]", "[countdown_figures]\nspeed = 1"),
         (
             "id = \"R-layout-start\"",
@@ -2481,20 +2452,20 @@ const OUT_OF_RANGE: [(&str, &str); 9] = [
         "scene = \"Unknown\"\nanswer = \"NoExpiry\"",
     ),
     (
-        "step = \"OutOfPlay\"\ndrawn = true",
-        "step = \"OutOfPlay\"\nscene = \"MaintainCountdown\"\ndrawn = true",
+        "step = \"OutOfPlay\"\npassage_draws = \"Countdown\"",
+        "step = \"OutOfPlay\"\nscene = \"MaintainCountdown\"\npassage_draws = \"Countdown\"",
     ),
     (
-        "step = \"OutOfPlay\"\ndrawn = true",
-        "step = \"OutOfPlay\"\nanswer = \"NoExpiry\"\ndrawn = true",
+        "step = \"OutOfPlay\"\npassage_draws = \"Countdown\"",
+        "step = \"OutOfPlay\"\nanswer = \"NoExpiry\"\npassage_draws = \"Countdown\"",
     ),
     (
-        "step = \"OutOfPlay\"\ndrawn = true",
-        "step = \"OutOfPlay\"\nmoved_by = \"Elevator\"\ndrawn = true",
+        "step = \"OutOfPlay\"\npassage_draws = \"Countdown\"",
+        "step = \"OutOfPlay\"\nmoved_by = \"Elevator\"\npassage_draws = \"Countdown\"",
     ),
     (
         "scene = \"PresentationOnly\"\nmoved_by = \"Elevator\"",
-        "scene = \"PresentationOnly\"\ndrawn = true\nmoved_by = \"Elevator\"",
+        "scene = \"PresentationOnly\"\npassage_draws = \"Countdown\"\nmoved_by = \"Elevator\"",
     ),
 ];
 
@@ -2566,6 +2537,32 @@ fn every_item_controls_case_passes() {
 }
 
 #[test]
+fn every_bound_item_controls_case_passes() {
+    let file = load().unwrap();
+    vector_file::for_each_case(file.bound_items, |case| {
+        let sample = ControllerSample {
+            held: case.held.into_iter().collect(),
+            pressed: case.pressed.into_iter().collect(),
+        };
+        let mut bindings = default_controls();
+        for (control, binding) in case.bindings {
+            bindings[control] = binding;
+        }
+        let expected = match (case.select, case.cancel, case.refused) {
+            (Some(select), Some(cancel), None) => Ok((select, cancel)),
+            (None, None, Some(control)) => Err(control),
+            _ => panic!("{}: give both item requests or a refusal", case.id),
+        };
+        assert_eq!(
+            bound_item_controls(&sample, &bindings),
+            expected,
+            "{}",
+            case.id
+        );
+    });
+}
+
+#[test]
 fn ids_are_unique() {
     let file = load().unwrap();
     let mut ids = std::collections::BTreeSet::new();
@@ -2576,7 +2573,8 @@ fn ids_are_unique() {
         .chain(file.countdown.iter().map(|v| &v.id))
         .chain(file.countdown_layout.iter().map(|v| &v.id))
         .chain(file.startup.iter().map(|v| &v.id))
-        .chain(file.item_controls.iter().map(|v| &v.id));
+        .chain(file.item_controls.iter().map(|v| &v.id))
+        .chain(file.bound_items.iter().map(|v| &v.id));
     for record in &file.startup_observed {
         assert!(ids.insert(&record.id), "{} appears twice", record.id);
     }

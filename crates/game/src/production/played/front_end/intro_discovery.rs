@@ -4,7 +4,7 @@ use crate::exact::checkpoint::discovery::Publication as ArchivedPublication;
 use crate::production::playback::{self, Playback};
 use player::movement::UnknownPose;
 use scenes::intro::DiscoveryReply;
-use scenes::playback::{PadAction, ScenePhase};
+use scenes::playback::ScenePhase;
 use types::supplies::Ammo;
 use types::{Pair, Parity, Parts};
 
@@ -159,7 +159,7 @@ fn advance_room(
         held: playback::buttons(sample.current.held),
         pressed: playback::buttons(sample.current.pressed),
     };
-    let previous = sample.previous.pressed[PadAction::Fire].into();
+    let previous = RecordedFire::pressed_in(playback::buttons(sample.previous.pressed));
     match (turn.handoff, frame.finish) {
         (Some(playback::Handoff::Release), Some(discovery::DiscoveryRequest::FinishDiscovery)) => {
             room.actor = release(

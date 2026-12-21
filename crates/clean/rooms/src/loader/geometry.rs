@@ -101,7 +101,7 @@ fn build(
         x: usize::from(across),
         y: usize::from(down),
     };
-    let camera = camera::Room::new(plan.screens.kinds().to_vec(), size, room.heights)
+    let camera = camera::Room::new(plan.screens.kinds().len(), size, room.heights)
         .map_err(RoomLoadRefusal::CameraRoom)?;
     let held = ScreensSize::new(across, down).ok_or(RoomLoadRefusal::ScreensNotHeld)?;
     plan.cells

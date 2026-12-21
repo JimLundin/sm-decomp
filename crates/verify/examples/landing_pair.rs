@@ -1,5 +1,6 @@
-use oracle_record::NmiKind;
-use serde::{Deserialize, Serialize, Serializer};
+use oracle_record::{Cut, NmiKind};
+use serde::{Deserialize, Serialize};
+use std::cmp::Ordering;
 use std::error::Error;
 use std::io::{self, Write};
 use std::path::Path;
@@ -107,9 +108,7 @@ fn observe(source: &mut Source, cache: &mut Cache, server: Sha256) -> Result<(),
         .filter(|pc| !watched.contains(pc))
         .collect();
     source.watched = Some(watched.to_vec());
-    let has_coverage = missing_watch.is_empty();
-    source.missing_watch = Some(missing_watch);
-    if !has_coverage {
+    if !source.missing_watch.insert(missing_watch).is_empty() {
         source.failure = Some(Failure::MissingWatch);
         return Ok(());
     }
@@ -133,7 +132,14 @@ fn observe(source: &mut Source, cache: &mut Cache, server: Sha256) -> Result<(),
                 .map(|hit| hit.pc)
                 .filter(|pc| REQUIRED_WATCH.contains(pc))
                 .collect(),
-            requested: Fact::from(record.nmi().map(|nmi| nmi.kind) == Some(NmiKind::Requested)),
+            completion: match record.cut {
+                Cut::NmiReturn(nmi) => match nmi.kind {
+                    NmiKind::Requested => CutCompletion::RequestedNmi,
+                    NmiKind::Overrun => CutCompletion::OverrunNmi,
+                },
+                Cut::VblankWithoutNmi => CutCompletion::VblankWithoutNmi,
+                Cut::NmiStillRunning { .. } => CutCompletion::NmiStillRunning,
+            },
         };
         source.failure = landing.failure(source.expected_cut);
         source.landing = Some(landing);
@@ -143,22 +149,13 @@ fn observe(source: &mut Source, cache: &mut Cache, server: Sha256) -> Result<(),
     Ok(())
 }
 
-#[derive(PartialEq, Eq)]
-enum Fact {
-    True,
-    False,
-}
-
-impl From<bool> for Fact {
-    fn from(observed: bool) -> Self {
-        if observed { Self::True } else { Self::False }
-    }
-}
-
-impl Serialize for Fact {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_bool(*self == Self::True)
-    }
+#[derive(PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum CutCompletion {
+    RequestedNmi,
+    OverrunNmi,
+    VblankWithoutNmi,
+    NmiStillRunning,
 }
 
 #[derive(Serialize)]
@@ -167,7 +164,7 @@ struct Landing {
     #[serde(skip_serializing)]
     whole_pixel_x: u16,
     events: Vec<u32>,
-    requested: Fact,
+    completion: CutCompletion,
 }
 
 impl Landing {
@@ -176,7 +173,7 @@ impl Landing {
             Some(Failure::HardOffer)
         } else if self.events != ORDERED_EVENTS {
             Some(Failure::EventOrder)
-        } else if self.requested == Fact::False {
+        } else if self.completion != CutCompletion::RequestedNmi {
             Some(Failure::CutNotRequested)
         } else if self.cut != expected_cut {
             Some(Failure::UnexpectedCut)
@@ -187,6 +184,49 @@ impl Landing {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum KnownCase {
+    Reproduced,
+    NotReproduced,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Trajectory {
+    Diverged,
+    Matched,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum CandidateTiming {
+    Earlier,
+    SameCut,
+    Later,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+enum LandingX {
+    Same,
+    Different,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Criterion {
+    Satisfied,
+    Refused,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum FailureSide {
+    Control,
+    Candidate,
+}
+
+#[derive(Serialize)]
 struct Receipt {
     case: String,
     predicate: &'static str,
@@ -194,13 +234,13 @@ struct Receipt {
     required_watch: [u32; 4],
     required_sequence: [u32; 3],
     oracle_server_sha256: String,
-    known_case_reproduced: Fact,
-    trajectory_diverged: Option<bool>,
-    candidate_earlier: Option<bool>,
-    landing_x_differs: Option<bool>,
-    criterion_satisfied: Fact,
+    known_case: KnownCase,
+    trajectory: Option<Trajectory>,
+    candidate_timing: Option<CandidateTiming>,
+    landing_x: Option<LandingX>,
+    criterion: Criterion,
     first_failure: Option<Failure>,
-    failure_side: Option<&'static str>,
+    failure_side: Option<FailureSide>,
     control: Source,
     candidate: Source,
 }
@@ -211,11 +251,16 @@ fn compare(root: &Path, lock: &Lock, recipe: Recipe) -> Result<Receipt, Box<dyn 
     let candidate_row = row(recipe.candidate_row)?;
     let mut control = Source::new(control_row, recipe.event.control_cut);
     let mut candidate = Source::new(candidate_row, recipe.event.candidate_cut);
-    let canonical = recipe.event.predicate == PREDICATE
+    let definition_failure = if recipe.event.predicate == PREDICATE
         && recipe.event.watch == REQUIRED_WATCH
-        && recipe.event.sequence == ORDERED_EVENTS;
+        && recipe.event.sequence == ORDERED_EVENTS
+    {
+        None
+    } else {
+        Some(Failure::PredicateDefinition)
+    };
 
-    if canonical {
+    if definition_failure.is_none() {
         let server = lock.header.oracle.server;
         observe(&mut control, &mut Cache::open(root, control_row)?, server)?;
         observe(
@@ -224,38 +269,67 @@ fn compare(root: &Path, lock: &Lock, recipe: Recipe) -> Result<Receipt, Box<dyn 
             server,
         )?;
     }
-    let same_start = control_row.start == candidate_row.start
+    let start_failure = if control_row.start == candidate_row.start
         && control_row.seed_record == candidate_row.seed_record
-        && control_row.seed_words == candidate_row.seed_words;
+        && control_row.seed_words == candidate_row.seed_words
+    {
+        None
+    } else {
+        Some(Failure::DifferentStart)
+    };
     let landings = control.landing.as_ref().zip(candidate.landing.as_ref());
-    let candidate_earlier = landings
-        .filter(|_| same_start)
-        .map(|(control, candidate)| candidate.cut < control.cut);
-    let landing_x_differs =
-        landings.map(|(control, candidate)| candidate.whole_pixel_x != control.whole_pixel_x);
-    let trajectory_diverged = landings.filter(|_| same_start).map(|(control, candidate)| {
-        candidate.cut != control.cut || candidate.whole_pixel_x != control.whole_pixel_x
+    let candidate_timing =
+        landings
+            .filter(|_| start_failure.is_none())
+            .map(
+                |(control, candidate)| match candidate.cut.cmp(&control.cut) {
+                    Ordering::Less => CandidateTiming::Earlier,
+                    Ordering::Equal => CandidateTiming::SameCut,
+                    Ordering::Greater => CandidateTiming::Later,
+                },
+            );
+    let landing_x = landings.map(|(control, candidate)| {
+        if candidate.whole_pixel_x == control.whole_pixel_x {
+            LandingX::Same
+        } else {
+            LandingX::Different
+        }
     });
-    let (first_failure, failure_side) = if !canonical {
-        (Some(Failure::PredicateDefinition), None)
+    let trajectory = candidate_timing
+        .zip(landing_x)
+        .map(|comparison| match comparison {
+            (CandidateTiming::SameCut, LandingX::Same) => Trajectory::Matched,
+            _ => Trajectory::Diverged,
+        });
+    let (first_failure, failure_side) = if let Some(failure) = definition_failure {
+        (Some(failure), None)
     } else if let Some(failure) = control.failure {
-        (Some(failure), Some("control"))
+        (Some(failure), Some(FailureSide::Control))
     } else if let Some(failure) = candidate.failure {
-        (Some(failure), Some("candidate"))
-    } else if !same_start {
-        (Some(Failure::DifferentStart), None)
-    } else if candidate_earlier != Some(true) {
+        (Some(failure), Some(FailureSide::Candidate))
+    } else if let Some(failure) = start_failure {
+        (Some(failure), None)
+    } else if candidate_timing != Some(CandidateTiming::Earlier) {
         (Some(Failure::CandidateNotEarlier), None)
-    } else if landing_x_differs != Some(true) {
+    } else if landing_x != Some(LandingX::Different) {
         (Some(Failure::LandingXEqual), None)
     } else {
         (None, None)
     };
-    let known_case_reproduced = canonical
+    let known_case = if definition_failure.is_none()
         && control.failure.is_none()
         && recipe.case == KNOWN_CASE
         && control.expected_cut == KNOWN_CUT
-        && known_row(control_row)?;
+    {
+        known_case_for_row(control_row)?
+    } else {
+        KnownCase::NotReproduced
+    };
+    let criterion = if first_failure.is_none() {
+        Criterion::Satisfied
+    } else {
+        Criterion::Refused
+    };
     Ok(Receipt {
         case: recipe.case,
         predicate: PREDICATE,
@@ -263,11 +337,11 @@ fn compare(root: &Path, lock: &Lock, recipe: Recipe) -> Result<Receipt, Box<dyn 
         required_watch: REQUIRED_WATCH,
         required_sequence: ORDERED_EVENTS,
         oracle_server_sha256: lock.header.oracle.server.to_string(),
-        known_case_reproduced: Fact::from(known_case_reproduced),
-        trajectory_diverged,
-        candidate_earlier,
-        landing_x_differs,
-        criterion_satisfied: Fact::from(first_failure.is_none()),
+        known_case,
+        trajectory,
+        candidate_timing,
+        landing_x,
+        criterion,
         first_failure,
         failure_side,
         control,
@@ -275,12 +349,16 @@ fn compare(root: &Path, lock: &Lock, recipe: Recipe) -> Result<Receipt, Box<dyn 
     })
 }
 
-fn known_row(control: &Row) -> Result<bool, Box<dyn Error>> {
+fn known_case_for_row(control: &Row) -> Result<KnownCase, Box<dyn Error>> {
     if control.id.0 != KNOWN_ROW {
-        return Ok(false);
+        return Ok(KnownCase::NotReproduced);
     }
     let stock = Lock::parse(include_str!("../../../scenarios/locks/lsnes.toml"))?;
-    Ok(stock.row(&control.id) == Some(control))
+    Ok(if stock.row(&control.id) == Some(control) {
+        KnownCase::Reproduced
+    } else {
+        KnownCase::NotReproduced
+    })
 }
 
 fn main() -> Result<ExitCode, Box<dyn Error>> {
@@ -294,7 +372,7 @@ fn main() -> Result<ExitCode, Box<dyn Error>> {
     io::stdout()
         .lock()
         .write_all(toml::to_string_pretty(&receipt)?.as_bytes())?;
-    Ok(if receipt.criterion_satisfied == Fact::True {
+    Ok(if matches!(receipt.criterion, Criterion::Satisfied) {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE

@@ -28,13 +28,13 @@ pub enum ItemPlm {
 )]
 pub struct ScrollChangesId(pub u16);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct ScrollChange {
     pub screen: u8,
     pub area: ScrollArea,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum PlmKind {
     Scroll(ScrollChangesId),
     Extension(Extension),
@@ -57,14 +57,14 @@ impl PlmKind {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct PlmEntry {
     pub kind: PlmKind,
     pub x: u8,
     pub y: u8,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PlmPopulation {
     pub entries: Vec<PlmEntry>,
     pub scroll_changes: Vec<Vec<ScrollChange>>,

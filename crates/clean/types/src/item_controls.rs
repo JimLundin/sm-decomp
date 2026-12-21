@@ -15,17 +15,14 @@ pub enum ItemControlOutcome {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum ItemSwitchEligibility {
     CanSwitch,
     CannotSwitch,
 }
 
-crate::stored_choice!(ItemSwitchEligibility, false => CannotSwitch, true => CanSwitch);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ItemControlAnswer {
-    #[serde(rename = "eligible")]
     pub eligibility: ItemSwitchEligibility,
     pub before: Option<Selectable>,
     pub after: Option<Selectable>,

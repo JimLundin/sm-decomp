@@ -3,14 +3,12 @@ use super::{
     AdmissionFault, Content, Context, Identity, Production, ProductionContent, ProductionRules,
     Rules, SavedProduction, SceneContent, played, systems,
 };
-use crate::production::blackout::{
-    LiveRoom, Publication, ReadyForBlank, RoomCut as ReachCut, StandingFrame,
-};
+use crate::production::blackout::{LiveRoom, ReadyForBlank, RoomCut as ReachCut, StandingFrame};
 use crate::production::played::station::ActorFault;
+use data::assets::samus::looks;
 use played::front_end;
 use scenes::blackout::{FinishedPasses, RoomName, StatusBarFrames, StatusBarStock};
 use session::progress::Progress;
-use std::ops::Deref;
 use std::sync::Arc;
 
 pub type RoomSnapshot = (
@@ -44,14 +42,36 @@ pub struct RoomOutput {
     pub blackout: Option<ReadyForBlank>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RoomAdmission {
     content: Arc<played::Content>,
     rules: Arc<played::Rules>,
     identity: Identity,
 }
 
+impl Production {
+    pub fn switch_look(&mut self, pack: Option<&looks::Pack>) -> Result<(), looks::Fault> {
+        if let Some(journey) = &mut self.journey {
+            return journey.switch_look(pack, &mut self.context);
+        }
+        let content = &mut Arc::make_mut(&mut self.context).content;
+        let appearance = match (&mut content.appearance, &mut content.scene) {
+            (Some(clips), None) => clips.as_mut(),
+            (None, Some(SceneContent::Played(room))) => &mut Arc::make_mut(room).appearance,
+            _ => return Err(looks::Fault::NoAppearance),
+        };
+        appearance.switch_look(pack)
+    }
+}
+
 impl RoomAdmission {
+    pub(super) fn switch_look(&mut self, pack: Option<&looks::Pack>) -> Result<(), looks::Fault> {
+        let mut appearance = self.content.appearance.clone();
+        appearance.switch_look(pack)?;
+        Arc::make_mut(&mut self.content).appearance = appearance;
+        Ok(())
+    }
+
     pub fn new(content: played::Content, rules: played::Rules) -> Result<Self, AdmissionFault> {
         let content = Arc::new(content);
         let rules = Arc::new(rules);
@@ -64,6 +84,11 @@ impl RoomAdmission {
             rules,
             identity,
         })
+    }
+
+    #[must_use]
+    pub fn content(&self) -> &played::Content {
+        &self.content
     }
 
     #[must_use]
@@ -81,19 +106,21 @@ impl RoomAdmission {
             super::flight_admission::ArrivalCarry,
             render::light::ScreenLight,
         ),
-        colours: render::Palettes,
+        (colours, displayed): (render::Palettes, &render::Palette),
         mut clock: played::frame::State,
     ) -> Result<Production, AdmissionFault> {
-        let (room, video) = played::State::new_game(&self.content, initial, colours, &mut clock)
-            .map_err(AdmissionFault::Played)?;
+        let (room, mut video) =
+            played::State::new_game(&self.content, initial, colours, &mut clock)
+                .map_err(AdmissionFault::Played)?;
+        video.video.batch.cgram = crate::exact::encode::colours::palette(displayed);
+        video.video.upload_cgram();
+        crate::exact::light::write(&mut video.video.batch.registers, initial.1);
+        video.video.commit_registers();
+        video.published_light = Some(initial.1);
         self.admit((room, Box::new(video), None, clock, Progress::default()))
     }
 
-    pub fn after_flight(
-        &self,
-        flight: &mut Production,
-        colours: render::Palettes,
-    ) -> Result<(), AdmissionFault> {
+    pub fn after_flight(&self, flight: &mut Production) -> Result<(), AdmissionFault> {
         use crate::{ModeState, VideoState};
         let Some(SceneContent::CeresFlight(content)) = &flight.context.content.scene else {
             return Err(AdmissionFault::WrongScope);
@@ -103,9 +130,15 @@ impl RoomAdmission {
             return Err(AdmissionFault::WrongScope);
         };
         systems::check_scope(flight.selection, systems::scene_selection())?;
-        if content.format() != &self.cartridge_format {
+        if content.format() != &self.content.cartridge_format {
             return Err(AdmissionFault::WrongScope);
         }
+        let outgoing = flight.video().ok_or(AdmissionFault::WrongScope)?;
+        let colours = render::Palettes {
+            current: crate::exact::encode::colours::read_palette(&outgoing.memory.cgram)
+                .ok_or(AdmissionFault::WrongScope)?,
+            target: state.goal.colours(),
+        };
         let mut clock = flight.state.frame_clock.ok_or(AdmissionFault::WrongScope)?;
         let (room, mut video) = played::State::new_game(
             &self.content,
@@ -120,6 +153,7 @@ impl RoomAdmission {
             .take()
             .and_then(VideoState::into_platform)
             .ok_or(AdmissionFault::WrongScope)?;
+        video.published_light = Some(brightness);
         world.video = Some(VideoState::Room(Box::new(video)));
         world.mode = Some(ModeState::Played(Box::new(room)));
         world.frame_clock = Some(clock);
@@ -141,7 +175,7 @@ impl RoomAdmission {
         room_snapshot(*production.state)
     }
 
-    fn context(&self) -> Context {
+    pub(super) fn context(&self) -> Context {
         Context {
             content: context_content(Arc::clone(&self.content)),
             rules: context_rules(Arc::clone(&self.rules)),
@@ -172,6 +206,7 @@ impl RoomAdmission {
     }
 
     pub fn restore(&self, saved: &SavedProduction) -> Result<RoomSnapshot, AdmissionFault> {
+        saved.require_scoped()?;
         let world =
             Production::restore_admitted(saved, &self.context(), systems::scene_selection())?;
         room_snapshot(*world)
@@ -191,9 +226,7 @@ pub enum ShaftAdmissionFault {
 impl Production {
     pub fn enter_shaft(
         &mut self,
-        hud: super::blackout::LockedHud,
-        content: super::escape_departure::Content,
-        departure: played::departure::Rules,
+        departure: &played::departure::Content,
     ) -> Result<(), ShaftAdmissionFault> {
         use super::escape_departure::{Shaft, State as Escape};
         use crate::{ModeState, VideoState};
@@ -223,6 +256,23 @@ impl Production {
             .departure_shadows(&video)
             .ok_or(ShaftAdmissionFault::Shadows)?;
         let live = room.blackout.take().ok_or(ShaftAdmissionFault::Scope)?;
+        let (Some(SceneContent::Played(assets)), Some(rules)) =
+            (&self.context.content.scene, &self.context.rules.played)
+        else {
+            return Err(ShaftAdmissionFault::Scope);
+        };
+        let (hud, pictures) = room.locked_hud(assets, rules, progress);
+        let content = super::escape_departure::Content {
+            shaft: super::blackout::Content {
+                figures: assets.clock_figures.clone(),
+                format: assets.cartridge_format.clone(),
+                standing: assets.standing.clone(),
+                hud: Some(pictures),
+                ordinary: Some(live.ordinary().clone()),
+                scoped_supplies: None,
+            },
+            departure: departure.clone(),
+        };
         let (blackout, video) = live
             .into_blackout((&mut room, &mut video, progress), cartridge, hud)
             .map_err(ShaftAdmissionFault::Transfer)?;
@@ -239,7 +289,6 @@ impl Production {
             ..self.context.content.clone()
         };
         let rules = ProductionRules {
-            departure,
             played: None,
             ..self.context.rules.clone()
         };
@@ -284,6 +333,26 @@ type Owners<'a> = (
     &'a mut Progress,
 );
 
+impl played::HudFrame {
+    #[must_use]
+    pub(in crate::production) fn supplies(
+        progress: &Progress,
+        area: types::Area,
+    ) -> (hud::StockAtStart, hud::AreaMap) {
+        let inventory = &progress.inventory;
+        let stock = hud::StockAtStart {
+            counts: enum_map::EnumMap::from_fn(|kind| inventory.supplies.ammunition[kind].count),
+            equipped: inventory.items_switched_on,
+        };
+        let map = if progress.maps[area].is_known() {
+            hud::AreaMap::Collected
+        } else {
+            hud::AreaMap::Uncollected
+        };
+        (stock, map)
+    }
+}
+
 const fn equipment_at_start(
     progress: &Progress,
     selected: Option<&::save_files::RunSnapshot>,
@@ -319,11 +388,7 @@ pub(super) fn advance_room(
         let receipt = cartridge.arrival_published(&content.cartridge_format);
         output.cartridge_work = Some(receipt.map_err(cartridge_fault).map_err(played_fault)?);
     }
-    let publication = if timing.publishes() {
-        Publication::Requested
-    } else {
-        Publication::Held
-    };
+    let publication = timing.publishes;
     let reach = ReachCut {
         finished_before_work: FinishedPasses(before.finished_frames),
         status_bar_before_work: StatusBarFrames(before.count.0),
@@ -365,7 +430,7 @@ pub(super) fn advance_room(
             )
             .map_err(blackout_fault)?
         }
-        (Some(live), None, _) if publication.requested() && live.pending_publication() => {
+        (Some(live), None, _) if publication.publishes() && live.pending_publication() => {
             room.publish_blackout((video, *clock), (reach, cut.pictures.display))
                 .map_err(blackout_fault)?;
             None
@@ -400,14 +465,6 @@ fn context_rules(rules: Arc<played::Rules>) -> ProductionRules {
     }
 }
 
-impl Deref for RoomAdmission {
-    type Target = played::Content;
-
-    fn deref(&self) -> &Self::Target {
-        &self.content
-    }
-}
-
 pub(super) fn validate(
     state: &played::State,
     video: &RoomVideo,
@@ -415,6 +472,21 @@ pub(super) fn validate(
 ) -> Result<(), AdmissionFault> {
     use played::Fault;
     content.movement.validate()?;
+    let room = &state.passage.room;
+    played::passage::admit_blocks(&room.blocks, &room.content).map_err(AdmissionFault::Played)?;
+    let screens = &room.blocks.screens;
+    let geometry = || AdmissionFault::Played(Fault::CameraTurn);
+    let plan = content.loader.rooms.get(&room.id).ok_or_else(geometry)?;
+    let size = types::Pair {
+        x: usize::from(plan.size.x),
+        y: usize::from(plan.size.y),
+    };
+    if screens.size.across() != plan.size.x
+        || screens.size.down() != plan.size.y
+        || camera::Room::new(screens.kinds.len(), size, plan.heights).as_ref() != Ok(&room.camera)
+    {
+        return Err(geometry());
+    }
     state
         .sender
         .check(&content.effect_bank)
@@ -473,14 +545,27 @@ mod equipment_tests {
     #[test]
     fn blackout_entry_takes_live_items_and_only_the_selected_unnamed_bits() {
         let mut progress = Progress::default();
-        progress.inventory.items_switched_on[types::Item::VariaSuit] = true;
-        progress.inventory.beams_switched_on[types::Beam::Ice] = true;
+        progress
+            .inventory
+            .items_switched_on
+            .insert(types::Item::VariaSuit);
+        progress
+            .inventory
+            .beams_switched_on
+            .insert(types::Beam::Ice);
         let mut selected = Format::test_format().decode(&EncodedRun::zeroed());
-        selected.profile.in_use.items[types::Item::SpringBall] = true;
+        selected
+            .profile
+            .in_use
+            .items
+            .insert(types::Item::SpringBall);
         selected.profile.in_use.unnamed = UnnamedParts(1);
         selected.profile.owned.unnamed = UnnamedParts(2);
         let snapshot = equipment_at_start(&progress, Some(&selected));
-        progress.inventory.items_switched_on[types::Item::VariaSuit] = false;
+        progress
+            .inventory
+            .items_switched_on
+            .remove(types::Item::VariaSuit);
         let current = equipment_at_start(&progress, Some(&selected));
         let scoped = equipment_at_start(&progress, None);
         assert_eq!(gear_words(&snapshot), [0x11, 2]);

@@ -16,6 +16,16 @@ define_registry! {
     }
 }
 
+pub const LOADED: [RoomId; 7] = [
+    MORPH_BALL_ROOM,
+    CERES_ELEVATOR_ROOM,
+    FALLING_TILE_ROOM,
+    MAGNET_STAIRS_ROOM,
+    DEAD_SCIENTIST_ROOM,
+    ESCAPE_ROOM_58,
+    CERES_RIDLEY_ROOM,
+];
+
 #[must_use]
 pub fn name(id: RoomId) -> Option<&'static str> {
     ROOMS.name(id.0)

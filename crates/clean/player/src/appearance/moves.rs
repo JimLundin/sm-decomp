@@ -20,7 +20,7 @@ pub fn standing_restart(
     inputs: &Inputs,
     rules: &AppearanceRules,
 ) -> ClipProgress {
-    if !inputs.moves[MoveEvent::StandingRestart] {
+    if !inputs.moves.contains(MoveEvent::StandingRestart) {
         return progress;
     }
     ClipProgress::new(Step::FIRST, rules.restart_frames.before_the_run_down())
@@ -30,7 +30,7 @@ pub fn standing_restart(
 pub fn wall_jump_ready(progress: ClipProgress, inputs: &Inputs, clip: &Clip) -> ClipProgress {
     let before_kick = clip.marks.kick.and_then(Step::before);
     match before_kick {
-        Some(step) if inputs.moves[MoveEvent::WallJumpReadied] => {
+        Some(step) if inputs.moves.contains(MoveEvent::WallJumpReadied) => {
             ClipProgress::new(step, Frames::LAST)
         }
         Some(_) | None => progress,

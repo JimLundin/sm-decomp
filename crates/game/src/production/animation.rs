@@ -6,14 +6,16 @@ use player::appearance::{
 };
 use types::suit::Suit;
 
-use data::assets::samus::body::Clips;
 pub use data::assets::samus::body::FigureClip;
+use data::assets::samus::{body::Clips, looks};
 use std::sync::Arc;
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct AppearanceContent {
     clips: Arc<Clips>,
     pulse: PulseColours,
+    #[serde(skip)]
+    pictures: looks::Pictures,
 }
 
 impl AppearanceContent {
@@ -22,6 +24,7 @@ impl AppearanceContent {
         Self {
             clips: Arc::clone(&assets.samus_body.clips),
             pulse: pulse_colours(&assets.rooms.samus),
+            pictures: looks::Pictures::default(),
         }
     }
 
@@ -34,6 +37,7 @@ impl AppearanceContent {
         Ok(Self {
             clips: clips.into(),
             pulse,
+            pictures: looks::Pictures::default(),
         })
     }
 
@@ -42,7 +46,12 @@ impl AppearanceContent {
         &self,
         look: player::appearance::BodyLook,
     ) -> Option<&player::appearance::MountedFrame> {
-        self.clips.frame(look)
+        self.clips.frame(self.pictures.shown(look))
+    }
+
+    pub(super) fn switch_look(&mut self, pack: Option<&looks::Pack>) -> Result<(), looks::Fault> {
+        self.pictures = looks::Pictures::resolve(&self.clips, pack)?;
+        Ok(())
     }
 
     #[must_use]

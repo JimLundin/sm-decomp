@@ -1,8 +1,13 @@
+use super::background::TiledLayer;
 use super::word;
 use crate::replay::{data_failure, result::Outcome};
 use crate::source;
-use oracle_record::{Cut, FrameRecord, NmiKind};
-use rooms::doors::{Doors, Passage, Phase, WorkFrames};
+use data::assets::art::BackgroundPriority;
+use game::production::played::{ShaftBackground, room_video::RoomVideo};
+use game::state::video::{BgMode, Layer};
+use oracle_record::{Cut, FrameRecord, NmiKind, PadPoll};
+use rooms::doors::{Doors, Passage, PassageSounds, PassageWork, Phase, WorkFrames};
+use rooms::shaft_entry::state::{ScreenLines, ViewSplit};
 use types::Parity;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -12,6 +17,15 @@ pub(crate) struct Controller {
 }
 
 impl Controller {
+    pub(crate) fn pad(self) -> player::controls::ControllerSample {
+        let buttons =
+            |word: u16| types::Set::from_fn(|button| word & game::exact::pad::bit(button) != 0);
+        player::controls::ControllerSample {
+            held: buttons(self.held),
+            pressed: buttons(self.pressed),
+        }
+    }
+
     pub(crate) fn seeded(wram: &[u8]) -> Result<Self, Outcome> {
         Ok(Self {
             held: word(wram, source::JOYPAD1_LASTKEYS)?,
@@ -54,7 +68,7 @@ pub(crate) const fn parity(counter: u16) -> Parity {
 }
 
 pub(crate) const fn polled(record: &FrameRecord) -> bool {
-    matches!(record.cut, Cut::NmiReturn(nmi) if nmi.polled)
+    matches!(record.cut, Cut::NmiReturn(nmi) if matches!(nmi.pad_poll, PadPoll::Read))
 }
 
 pub(crate) const fn finished(record: &FrameRecord) -> bool {
@@ -113,6 +127,7 @@ pub(crate) fn actor_fetch(record: &FrameRecord) -> ActorFetch {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn door_enemy_tiles(
     previous: &FrameRecord,
     current: &FrameRecord,
@@ -137,8 +152,11 @@ pub(crate) fn door_enemy_tiles(
     }
 }
 
-pub(crate) fn fetching_contents(doors: &Doors) -> bool {
-    matches!(arriving(doors), Some(n) if n.successor() == Some(WorkFrames::HIGHEST))
+pub(crate) fn contents_readiness(doors: &Doors) -> PassageWork {
+    match arriving(doors) {
+        Some(n) if n.successor() == Some(WorkFrames::HIGHEST) => PassageWork::Ready,
+        Some(_) | None => PassageWork::Pending,
+    }
 }
 
 pub(crate) fn fetch_under_way(doors: &Doors) -> bool {
@@ -166,7 +184,7 @@ const MUSIC_TIMER: source::WramWord = source::WramWord {
 };
 const MUSIC_ENTRIES: usize = 8;
 
-fn music_ready(wram: &[u8]) -> Result<bool, Outcome> {
+fn music_waiting(wram: &[u8]) -> Result<sound::MusicWaiting, Outcome> {
     let bad = || data_failure(None, "played music queue");
     let mut timers = wram
         .get(MUSIC_TIMERS..)
@@ -181,12 +199,16 @@ fn music_ready(wram: &[u8]) -> Result<bool, Outcome> {
             *leaving = 0;
         }
     }
-    Ok(timers.iter().all(|&timer| timer == 0))
+    Ok(if timers.iter().all(|&timer| timer == 0) {
+        sound::MusicWaiting::Ready
+    } else {
+        sound::MusicWaiting::Pending
+    })
 }
 
 pub(crate) fn music_reply(wram: &[u8]) -> Result<sound::MusicReply, Outcome> {
     Ok(sound::MusicReply {
-        waiting: sound::MusicWaiting::from(!music_ready(wram)?),
+        waiting: music_waiting(wram)?,
         ..crate::replay::music_request::reply(wram)?
     })
 }
@@ -195,7 +217,7 @@ const SOUND_QUEUE_STARTS: usize = 0x0643;
 const SOUND_QUEUE_NEXTS: usize = 0x0646;
 const SOUND_LIBRARIES: usize = 3;
 
-pub(crate) fn sounds_sent(wram: &[u8]) -> Result<bool, Outcome> {
+pub(crate) fn passage_sounds(wram: &[u8]) -> Result<PassageSounds, Outcome> {
     let bad = || data_failure(None, "played sound queues");
     let starts = wram
         .get(SOUND_QUEUE_STARTS..SOUND_QUEUE_STARTS + SOUND_LIBRARIES)
@@ -203,74 +225,24 @@ pub(crate) fn sounds_sent(wram: &[u8]) -> Result<bool, Outcome> {
     let nexts = wram
         .get(SOUND_QUEUE_NEXTS..SOUND_QUEUE_NEXTS + SOUND_LIBRARIES)
         .ok_or_else(bad)?;
-    Ok(starts
-        .iter()
-        .zip(nexts)
-        .all(|(start, next)| next.wrapping_sub(*start) % 16 == 0))
+    Ok(
+        if starts
+            .iter()
+            .zip(nexts)
+            .all(|(start, next)| next.wrapping_sub(*start) % 16 == 0)
+        {
+            PassageSounds::Sent
+        } else {
+            PassageSounds::Pending
+        },
+    )
 }
 
 #[cfg(test)]
 mod tests;
 
-pub(crate) fn shaft_raster(
-    previous: &FrameRecord,
-    current: &FrameRecord,
-) -> Result<game::production::played::passage::ShaftRaster, Outcome> {
-    use game::production::played::passage::ShaftRaster;
-    const HANDLER: source::WramWord = source::WramWord {
-        name: "door transition handler",
-        offset: 0x099c,
-    };
-    const POSITION_AFTER_SCROLL: u16 = 0xe6a2;
-    const FADE_IN: u16 = 0xe737;
-    if finished(current)
-        && word(&previous.wram, HANDLER)? == POSITION_AFTER_SCROLL
-        && word(&current.wram, HANDLER)? == FADE_IN
-    {
-        Ok(ShaftRaster::Finished)
-    } else {
-        Ok(ShaftRaster::Pending)
-    }
-}
-
-pub(crate) fn room_hdma(
-    previous: &FrameRecord,
-    current: &FrameRecord,
-) -> Result<game::production::played::passage::RoomHdma, Outcome> {
-    use game::production::played::passage::RoomHdma;
-
-    const HANDLER: source::WramWord = source::WramWord {
-        name: "door transition handler",
-        offset: 0x099c,
-    };
-    const BUILD_ROOM: u16 = 0xe36e;
-    const CHANNEL_FOUR_TABLE: source::WramWord = source::WramWord {
-        name: "channel four HDMA object's table",
-        offset: 0x18dc,
-    };
-    const RIDLEY_MAIN_SCREEN_TABLE: u16 = 0xd8fd;
-    let level_decode = matches!(
-        current.cut,
-        Cut::NmiReturn(nmi) if (0x0082_ea73..=0x0082_eb0f).contains(&nmi.interrupted_pc)
-    );
-    if level_decode && finished(previous) && word(&previous.wram, HANDLER)? == BUILD_ROOM {
-        return Ok(RoomHdma::Reset);
-    }
-    let armed = matches!(source::REG_HDMAEN.read(&previous.wram), Ok(mask) if mask & 0x10 != 0);
-    if finished(current)
-        && armed
-        && word(&previous.wram, CHANNEL_FOUR_TABLE)? == RIDLEY_MAIN_SCREEN_TABLE
-    {
-        return Ok(RoomHdma::RidleyMainScreenComplete);
-    }
-    Ok(RoomHdma::Hold)
-}
-
-pub(crate) fn shaft_background(
-    record: &FrameRecord,
-    doors: &Doors,
-) -> game::production::played::ShaftBackground {
-    use game::production::played::ShaftBackground;
+#[cfg(test)]
+pub(crate) fn shaft_background(record: &FrameRecord, doors: &Doors) -> ShaftBackground {
     if !fetch_under_way(doors) {
         return ShaftBackground::Pending;
     }
@@ -291,53 +263,107 @@ pub(crate) fn shaft_background(
 
 pub(crate) fn compare_shaft_background(
     trace: &super::witnesses::shaft::Background,
-    (state, video): (
-        game::production::played::ShaftBackground,
-        &game::state::video::Video,
-    ),
+    (state, room): (ShaftBackground, &RoomVideo),
     record: &FrameRecord,
     cut: u64,
 ) -> Result<(), Outcome> {
-    let difference = |field| Outcome::Difference {
-        cut,
-        field: format!("shaft-entry.{field}"),
-    };
-    if cut >= trace.effects_from && !trace.interrupted_shadow.contains(&cut) {
-        let shadow = source::BG_TILEMAP_BUFFER
-            .read(&record.wram)
-            .map_err(|_| data_failure(Some(cut), "shaft background shadow"))?;
-        let words = shadow
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .copied()
-            .map(u16::from_le_bytes);
-        let Some(value) = state.shadow_word() else {
-            return Err(difference("bg1-shadow"));
-        };
-        if words.into_iter().any(|word| word != value) {
-            return Err(difference("bg1-shadow"));
-        }
+    let expected = expected_shaft_background(trace, cut);
+    if expected != state {
+        return Err(Outcome::Difference {
+            cut,
+            field: "shaft-entry.background-readiness".into(),
+        });
     }
-    if cut >= trace.effects_from {
-        let expected = record
-            .vram
-            .get(0x5880..0x6000)
-            .ok_or_else(|| data_failure(Some(cut), "shaft effects VRAM"))?;
-        if video.memory.vram.get(0x5880..0x6000) != Some(expected) {
-            return Err(difference("effects"));
-        }
+    if state == ShaftBackground::BackgroundTransferred {
+        compare_shaft_hud_backdrop(room, record, cut)?;
     }
+    Ok(())
+}
+
+const fn expected_shaft_background(
+    trace: &super::witnesses::shaft::Background,
+    cut: u64,
+) -> ShaftBackground {
     if cut >= trace.tiles_from {
-        let expected = record
-            .vram
-            .get(0x4800..0x5000)
-            .ok_or_else(|| data_failure(Some(cut), "shaft background VRAM"))?;
-        if video.memory.vram.get(0x4800..0x5000) != Some(expected) {
-            return Err(difference("background"));
+        ShaftBackground::BackgroundTransferred
+    } else if cut >= trace.effects_transferred {
+        ShaftBackground::EffectsTransferred
+    } else if cut >= trace.effects_from {
+        ShaftBackground::EffectsPrepared
+    } else {
+        ShaftBackground::Pending
+    }
+}
+
+const FRONT_LAYER: usize = 0;
+const BACK_LAYER: usize = 1;
+const SCREEN_COLUMNS: usize = 256;
+const HUD_DRAW_MODE: source::WramByte = source::WramByte {
+    name: "published shaft HUD mode",
+    offset: 0x07eb,
+};
+
+fn compare_shaft_hud_backdrop(
+    room: &RoomVideo,
+    record: &FrameRecord,
+    cut: u64,
+) -> Result<(), Outcome> {
+    let video = &room.video;
+    let setup = crate::replay::shaft_entry::observed(record)?.view;
+    let display = crate::ppu::registers(&record.ppu);
+    if !super::cinematic::lit(&display) || !display.main_screen.contains(Layer::Bg2) {
+        return Ok(());
+    }
+    let ViewSplit::HudAbove(ScreenLines(rows)) = setup.room.split else {
+        return Err(data_failure(Some(cut), "shaft HUD backdrop aperture"));
+    };
+    let mode = HUD_DRAW_MODE
+        .read(&record.wram)
+        .map_err(|_| data_failure(Some(cut), "shaft published HUD mode"))?;
+    if !crate::replay::shaft_entry::small_tiled_room(BgMode(mode)) {
+        return Err(data_failure(Some(cut), "shaft tiled HUD backdrop"));
+    }
+    let back = TiledLayer::from_screen(&display, BACK_LAYER)?;
+    let front = display.main_screen.contains(Layer::Bg1);
+    let viewport = (1..=usize::from(rows)).flat_map(|y| (0..SCREEN_COLUMNS).map(move |x| [x, y]));
+    let colours = video.memory.cgram.map(|word| word.0);
+    let layout = if room.standard_objects().is_some() {
+        &video.committed
+    } else {
+        &display
+    };
+    let painted = TiledLayer::at(layout, BACK_LAYER, video.committed.scroll[BACK_LAYER])?;
+    let foreground = TiledLayer::from_screen(&display, FRONT_LAYER)?;
+    let native = (&record.vram[..], &record.cgram[..]);
+    let actual = (&video.memory.vram[..], colours.as_slice());
+    for point in viewport {
+        let foreground = if front {
+            foreground.pixel(point, native)?
+        } else {
+            None
+        };
+        let expected = visible_backdrop(back.pixel(point, native)?, foreground);
+        let actual = visible_backdrop(painted.pixel(point, actual)?, foreground);
+        if expected != actual {
+            return Err(Outcome::Difference {
+                cut,
+                field: "shaft-entry.hud-backdrop".into(),
+            });
         }
     }
     Ok(())
+}
+
+type LayerPixel = Option<(BackgroundPriority, render::Colour)>;
+
+const fn visible_backdrop(back: LayerPixel, front: LayerPixel) -> Option<render::Colour> {
+    match (back, front) {
+        (Some((_, colour)), None)
+        | (Some((BackgroundPriority::Front, colour)), Some((BackgroundPriority::Behind, _))) => {
+            Some(colour)
+        }
+        _ => None,
+    }
 }
 
 #[cfg(test)]

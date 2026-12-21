@@ -1,0 +1,285 @@
+use super::{Check, Kind, span, words};
+use crate::replay::CartridgePages;
+use data::assets::Content;
+use data::assets::explosion::Station;
+use data::assets::ridley_warning::Art;
+use data::assets::zebes::Zebes;
+use game::exact::{
+    art,
+    encode::{colours, tiles},
+};
+use game::production::played::room_video::RoomVideo;
+use game::state::video::{NmiBatch, Video};
+use import::{reader::Reader, rom::Lorom};
+use render::sprite::{SpriteDrawRequest, SpriteFigure, SpriteLayer};
+use scenes::explosion::MapRegion;
+use types::Pair;
+
+const AFFINE_PAGE: usize = 0x4000;
+const SPRITES: std::ops::Range<usize> = 0x6000..0x8000;
+const SHIP_MAP: std::ops::Range<usize> = 0..0x300;
+const LOWER_MAP: std::ops::Range<usize> = 0x300..0x600;
+
+pub(super) fn compare(check: &mut Check, rom: Lorom<'_>, content: &Content) {
+    standard(check, rom, content);
+    let scenes = &content.scenes;
+    let mut video = Video::default();
+    let expected = CartridgePages::read(Reader::new(rom, "departure art sources"));
+    station(check, &mut video, &scenes.explosion, (rom, &expected));
+    zebes(check, &mut video, &scenes.zebes, (rom, &expected));
+    check.bytes(
+        (Kind::Palette, "Intro colours"),
+        words(colours::palette(&scenes.intro.scene.full).map(|word| word.0)),
+        span(rom, 0x8c, 0xe3e9, 0x200),
+    );
+    descriptors(check, rom, (0x8d68, "Intro caret"), &scenes.intro.art);
+    warning(check, rom, &content.ceres.warning);
+}
+
+fn standard(check: &mut Check, rom: Lorom<'_>, content: &Content) {
+    let standard = &content.ceres.graphics.standard;
+    let background = span(rom, 0x9a, 0xb200, 0x2000);
+    check.bytes(
+        (Kind::Planar2, "standard BG3"),
+        words(art::planar_2bpp(&standard.background.0).unwrap()),
+        background,
+    );
+    let mut view = RoomVideo::default();
+    view.standard_graphics(standard).unwrap();
+    check.bytes(
+        (Kind::Planar2, "standard BG3 installed"),
+        words(view.standard_bg3().unwrap().iter().copied()),
+        &background[..0x1000],
+    );
+    view.finish_standard_objects(&standard.sprites).unwrap();
+    check.bytes(
+        (Kind::Planar4, "standard objects"),
+        words(view.video.memory.vram[0x6000..0x7700].iter().copied()),
+        span(rom, 0x9a, 0xd200, 0x2e00),
+    );
+}
+
+fn lane(words: &[u16], byte: usize) -> Vec<u8> {
+    words.iter().map(|word| word.to_le_bytes()[byte]).collect()
+}
+
+fn station(
+    check: &mut Check,
+    video: &mut Video,
+    station: &Station,
+    (rom, expected): (Lorom<'_>, &CartridgePages),
+) {
+    tiles::station_pages(
+        video,
+        &station.art.station_map,
+        &station.art.plane_tiles,
+        &station.art.sprite_tiles,
+    )
+    .unwrap();
+    let [map, pixels, sprites] = &expected.station;
+    let vram = &video.memory.vram;
+    check.bytes(
+        (Kind::AffineMap, "station map"),
+        lane(&vram[..AFFINE_PAGE], 0),
+        &map.bytes,
+    );
+    check.bytes(
+        (Kind::AffinePixels, "station tiles"),
+        lane(&vram[..AFFINE_PAGE], 1),
+        &pixels.bytes,
+    );
+    check.bytes(
+        (Kind::Planar4, "station sprites"),
+        words(vram[SPRITES].iter().copied()),
+        &sprites.bytes,
+    );
+    check.bytes(
+        (Kind::Palette, "station colours"),
+        words(colours::palette(&station.art.palette).map(|word| word.0)),
+        span(rom, 0x8c, 0xe5e9, 0x200),
+    );
+
+    let [ship, empty] = &expected.flash;
+    tiles::station_drawing(video, MapRegion::Upper, &station.art.ship_front).unwrap();
+    tiles::station_drawing(video, MapRegion::Lower, &station.art.empty_map).unwrap();
+    let vram = &video.memory.vram;
+    check.bytes(
+        (Kind::AffineMap, "station draw ship"),
+        lane(&vram[SHIP_MAP], 0),
+        &ship.bytes,
+    );
+    check.bytes(
+        (Kind::AffineMap, "station draw blank lower map"),
+        lane(&vram[LOWER_MAP], 0),
+        &empty.bytes,
+    );
+    check.bytes(
+        (Kind::AffinePixels, "station redraw preserves pixels"),
+        lane(&vram[..AFFINE_PAGE], 1),
+        &pixels.bytes,
+    );
+}
+
+fn zebes(
+    check: &mut Check,
+    video: &mut Video,
+    zebes: &Zebes,
+    (rom, expected): (Lorom<'_>, &CartridgePages),
+) {
+    let [ship, pixels, flat, graphics] = &expected.zebes;
+    tiles::zebes_pages(video, &zebes.art).unwrap();
+    let vram = &video.memory.vram;
+    check.bytes(
+        (Kind::AffineMap, "Zebes ship map"),
+        lane(&vram[SHIP_MAP], 0),
+        &ship.bytes,
+    );
+    check.bytes(
+        (Kind::TilemapWord, "Zebes flat map"),
+        words(vram[0x5c00..0x6000].iter().copied()),
+        &flat.bytes,
+    );
+    check.bytes(
+        (Kind::Planar4, "Zebes tiles"),
+        words(vram[SPRITES].iter().copied()),
+        &graphics.bytes,
+    );
+    check.bytes(
+        (Kind::AffinePixels, "Zebes map upload preserves pixels"),
+        lane(&vram[..AFFINE_PAGE], 1),
+        &pixels.bytes,
+    );
+
+    let original_references = [0xccad, 0xcd85, 0xcd8d, 0xcd95, 0xcd9d, 0xccc3, 0xccd7];
+    assert_eq!(zebes.art.pictures.len(), original_references.len());
+    for (id, ((reference, drawing), original)) in
+        (1..).zip(zebes.art.pictures.iter().zip(original_references))
+    {
+        assert_eq!(reference.0, id, "{} Zebes picture id", check.path);
+        let pointer = u16::from_le_bytes(*span(rom, 0x8b, original, 2).first_chunk().unwrap());
+        descriptors(
+            check,
+            rom,
+            (pointer, &format!("Zebes spritemap {id}")),
+            &drawing.wrapping_figure().unwrap(),
+        );
+    }
+}
+
+fn descriptors(
+    check: &mut Check,
+    rom: Lorom<'_>,
+    (pointer, name): (u16, &str),
+    figure: &SpriteFigure,
+) {
+    let mut batch = NmiBatch::default();
+    batch
+        .append_sprite_request(&SpriteDrawRequest::unclipped(
+            SpriteLayer::SceneObjects,
+            figure,
+            Pair { x: 0, y: 0 },
+            render::budget::Placing::Wrapping,
+        ))
+        .unwrap();
+    let count = u16::from_le_bytes(*span(rom, 0x8c, pointer, 2).first_chunk().unwrap());
+    let source = span(
+        rom,
+        0x8c,
+        pointer.wrapping_add(2),
+        usize::from(count).saturating_mul(5),
+    );
+    let expected: Vec<_> = source
+        .as_chunks::<5>()
+        .0
+        .iter()
+        .flat_map(|&[x, x_size, y, tile, attributes]| {
+            [x, y, tile, attributes, (x_size & 1) | ((x_size >> 6) & 2)]
+        })
+        .collect();
+    let slots = usize::from(batch.sprites.0);
+    assert_eq!(
+        slots,
+        usize::from(count),
+        "{} {name} OAM slot count",
+        check.path
+    );
+    let actual = batch.oam.low[..slots]
+        .iter()
+        .enumerate()
+        .flat_map(|(slot, entry)| {
+            let high = (batch.oam.high[slot / 4] >> ((slot % 4).saturating_mul(2))) & 3;
+            [entry.x, entry.y, entry.tile, entry.attributes, high]
+        })
+        .collect();
+    check.bytes((Kind::SpriteDescriptor, name), actual, &expected);
+}
+
+struct Transfer<'a> {
+    start: usize,
+    bytes: &'a [u8],
+}
+
+fn warning_transfer(rom: Lorom<'_>, pointer: u16) -> Transfer<'_> {
+    let &[
+        count_lo,
+        count_hi,
+        source_lo,
+        source_hi,
+        bank,
+        start_lo,
+        start_hi,
+    ] = span(rom, 0xa6, pointer, 7).first_chunk().unwrap();
+    Transfer {
+        start: usize::from(u16::from_le_bytes([start_lo, start_hi])),
+        bytes: span(
+            rom,
+            bank,
+            u16::from_le_bytes([source_lo, source_hi]),
+            usize::from(u16::from_le_bytes([count_lo, count_hi])),
+        ),
+    }
+}
+
+fn warning(check: &mut Check, rom: Lorom<'_>, warning: &Art) {
+    let mut vram = Video::default().memory.vram;
+    for (origin, name, patches) in [
+        (
+            0xc4cb_u16,
+            "warning sprites",
+            warning.sprites.iter().collect::<Vec<_>>(),
+        ),
+        (
+            0xc4fe_u16,
+            "warning foreground",
+            warning.foreground.iter().map(|item| &item.patch).collect(),
+        ),
+    ] {
+        for (id, patch) in (0..).zip(patches) {
+            let address = origin.wrapping_add(u16::wrapping_mul(id, 7));
+            let transfer = warning_transfer(rom, address);
+            let written = tiles::warning_sheet(&mut vram, patch).unwrap();
+            assert_eq!(
+                written.start, transfer.start,
+                "{} {name} {id} destination",
+                check.path
+            );
+            check.bytes(
+                (Kind::Planar4, &format!("{name} {id}")),
+                words(vram[written].iter().copied()),
+                transfer.bytes,
+            );
+        }
+    }
+    let transfer = warning_transfer(rom, 0xc15d);
+    let written = tiles::warning_line(&mut vram, &warning.heading).unwrap();
+    assert_eq!(
+        written.start, transfer.start,
+        "{} warning heading destination",
+        check.path
+    );
+    check.bytes(
+        (Kind::TilemapWord, "warning heading"),
+        words(vram[written].iter().copied()),
+        transfer.bytes,
+    );
+}

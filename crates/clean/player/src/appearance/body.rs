@@ -158,7 +158,7 @@ fn place_chest(chest: ChestPiece, centre: RoomPoint) -> ScreenPiece {
             palette: chest.palette,
             size: ObjectSize::Small,
             priority: chest.priority,
-            flips: chest.flips,
+            flip: chest.flip,
         },
     }
 }

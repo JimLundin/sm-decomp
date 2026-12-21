@@ -17,10 +17,16 @@ fn require_pin(path: &Path, expected: Sha256) -> Result<(), String> {
     Ok(())
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum WatchReport {
+    Frames,
+    Addresses,
+}
+
 fn require_watches(
     captured: &mut Vec<u32>,
     requested: &str,
-    carry_watches: bool,
+    report: WatchReport,
     id: &str,
 ) -> Result<(), String> {
     if requested.is_empty() {
@@ -32,7 +38,7 @@ fn require_watches(
         if captured.contains(&pc) {
             continue;
         }
-        if !carry_watches {
+        if report == WatchReport::Frames {
             return Err(format!("{id}: cache did not watch {pc:06x}"));
         }
         captured.push(pc);
@@ -47,10 +53,10 @@ fn run(args: &[String]) -> Result<String, String> {
     let [lock_path, bundle, root, id, options @ ..] = args else {
         return Err(USAGE.to_owned());
     };
-    let (requested, carry_watches) = match options {
-        [] => ("", false),
-        [list] => (list.as_str(), false),
-        [option, list] if option == "--carry-watches" => (list.as_str(), true),
+    let (requested, report) = match options {
+        [] => ("", WatchReport::Frames),
+        [list] => (list.as_str(), WatchReport::Frames),
+        [option, list] if option == "--carry-watches" => (list.as_str(), WatchReport::Addresses),
         _ => return Err(USAGE.to_owned()),
     };
     let lock = Lock::read(Path::new(lock_path))?;
@@ -91,7 +97,7 @@ fn run(args: &[String]) -> Result<String, String> {
         return Err(format!("{id}: recorded by another server"));
     }
     let mut captured = cache.watched().to_vec();
-    require_watches(&mut captured, requested, carry_watches, id)?;
+    require_watches(&mut captured, requested, report, id)?;
     let end = match cache.entries().last() {
         Some(entry) => entry.offset.saturating_add(entry.length),
         None => 0,
@@ -105,7 +111,7 @@ fn run(args: &[String]) -> Result<String, String> {
     for record in cache.records() {
         record.map_err(invalid)?;
     }
-    if carry_watches {
+    if report == WatchReport::Addresses {
         let addresses: Vec<_> = captured.iter().map(|pc| format!("{pc:06x}")).collect();
         return Ok(format!("{}\n", addresses.join(",")));
     }

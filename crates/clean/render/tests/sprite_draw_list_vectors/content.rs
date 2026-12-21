@@ -46,8 +46,8 @@ struct SpanRow {
 struct WindowRow {
     window: WindowInput,
     origin: (i16, i16),
-    admitted: Option<bool>,
-    accepted: Option<bool>,
+    admitted: Option<FixtureCheck>,
+    accepted: Option<FixtureCheck>,
 }
 
 #[derive(Deserialize)]
@@ -104,7 +104,7 @@ impl SpanVector {
             assert_eq!(built, decoded, "{}: {:?}", self.id, row.bounds);
             assert_eq!(
                 decoded.is_some(),
-                bool::from(row.accepted),
+                row.accepted == FixtureCheck::Yes,
                 "{}: {:?}",
                 self.id,
                 row.bounds
@@ -117,7 +117,7 @@ impl SpanVector {
             let decoded = decode::<SpriteClip>(&row.clip);
             assert_eq!(
                 decoded.is_ok(),
-                bool::from(row.accepted),
+                row.accepted == FixtureCheck::Yes,
                 "{}: {:?}",
                 self.id,
                 row.clip
@@ -135,7 +135,7 @@ impl WindowRow {
         let decoded = decode::<SpriteWindow>(&self.window);
         assert_eq!(
             decoded.is_ok(),
-            self.accepted.unwrap_or(true),
+            self.accepted.unwrap_or(FixtureCheck::Yes) == FixtureCheck::Yes,
             "{id}: {:?}",
             self.window
         );
@@ -150,7 +150,7 @@ impl WindowRow {
             ..SpriteDrawRequest::unclipped(layer, &empty, Pair { x, y }, Placing::Capped)
         };
         let plan = frame(Rules::REFERENCE, &SpriteFrameOrder::only(layer), &[request]);
-        let expected = if self.admitted.unwrap() {
+        let expected = if self.admitted.unwrap() == FixtureCheck::Yes {
             counts(0, 0, 0, 0)
         } else {
             SpriteRequestOutcome::OutsideWindow
@@ -296,7 +296,12 @@ fn every_cleanup_fixture_admission_vector_passes() {
     for vector in &rows {
         for row in &vector.cases {
             let bounds = row.range.range(rules(Some(vector.slots)).slots);
-            assert_eq!(bounds.is_ok(), bool::from(row.accepted), "{}", vector.id);
+            assert_eq!(
+                bounds.is_ok(),
+                row.accepted == FixtureCheck::Yes,
+                "{}",
+                vector.id
+            );
         }
     }
 }
@@ -361,7 +366,7 @@ impl FigureRow {
             assert_eq!(built, decoded, "{id}: {:?}", row.bounds);
             assert_eq!(
                 decoded.is_some(),
-                bool::from(row.accepted),
+                row.accepted == FixtureCheck::Yes,
                 "{id}: {:?}",
                 row.bounds
             );

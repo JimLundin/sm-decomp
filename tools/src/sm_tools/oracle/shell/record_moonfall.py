@@ -19,6 +19,7 @@ from sm_tools.oracle.core.moonfall import (
     observations,
 )
 from sm_tools.oracle.core.movie_inputs import combined, inputs_text, pressed_bit
+from sm_tools.oracle.core.raw_record import Streams, full_refusal
 from sm_tools.oracle.shell.movie_inputs import load
 from sm_tools.oracle.shell.native_pair import Lock
 from sm_tools.oracle.shell.recording import (
@@ -33,7 +34,7 @@ from sm_tools.oracle.shell.recording import (
 )
 from sm_tools.repository.shell.progress import read_movie
 from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.io import ensure_directory, file_task
+from sm_tools.shell.io import ensure_directory, file_task, is_file, read_bytes
 from sm_tools.shell.process import foreground
 from sm_tools.shell.repository_data import (
     BaselineRow,
@@ -150,7 +151,18 @@ def checkpoints(
         temp=run.folder,
         row=run.row,
     )
-    return folder / "0000.lss", folder / "0001.lss"
+    source, target = folder / "0000.lss", folder / "0001.lss"
+    for seed in (source, target):
+        if not is_file(seed):
+            message = f"{seed}: missing saved checkpoint"
+            raise ValueError(message)
+        path = seed.with_suffix(".record")
+        if refusal := full_refusal(
+            read_bytes(path), streams=Streams.PPU_AND_APU
+        ):
+            message = f"{path}: {refusal}"
+            raise ValueError(message)
+    return source, target
 
 
 def segment(

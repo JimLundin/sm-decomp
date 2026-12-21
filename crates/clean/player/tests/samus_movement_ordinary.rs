@@ -1,6 +1,7 @@
 #![cfg(test)]
 use core::convert::Infallible;
 use core::num::Wrapping;
+use player::appearance::TouchdownGraphics;
 use player::movement::{
     Direction, DrawnJumpHistory, FrameBefore, Getaway, JumpButton, JumpHeld, MovementFrame,
     MovementRules, Samus, TravelDistance, TravelledDistances,
@@ -9,7 +10,7 @@ use player::pose::{Action, Body, LandedFrom, Pose, Sprite};
 use serde::{Deserialize, Serialize};
 use types::weapons::FiringDirection;
 use types::{
-    Block, Buttons, Cell, Hitbox, Pair, Parity, Radius, Set, Side, Span, SpanWay, Way, World,
+    Block, Buttons, Cell, Hitbox, Pair, Parity, Radius, Set, Side, Span, SpanCell, Way, World,
     button,
 };
 
@@ -33,22 +34,24 @@ impl Content {
         self.upright
     }
 }
-fn floor_row(row: &mut u16, way: SpanWay) -> Block {
-    let block = if *row >= 12 { Block::Solid } else { Block::Air };
-    if way == SpanWay::Down {
-        *row = row.wrapping_add(1);
-    }
-    block
+fn floor(row: u16) -> Block {
+    if row >= 12 { Block::Solid } else { Block::Air }
 }
 
 impl World for Content {
     type Reason = Infallible;
-    fn span(&self, span: Span) -> impl FnMut() -> Result<Block, Infallible> {
-        let mut row = span.first.y();
-        move || Ok(floor_row(&mut row, span.way))
+    fn span(&self, span: Span) -> impl FnMut() -> Result<SpanCell, Infallible> {
+        let mut cells = span.geometric_cells();
+        move || {
+            let cell: Cell = cells.next().unwrap().into();
+            Ok(SpanCell {
+                cell,
+                block: floor(cell.y),
+            })
+        }
     }
-    fn lets_through(&self, _at: Cell, _way: Way) -> Result<bool, Infallible> {
-        Ok(false)
+    fn lets_through(&self, _at: Cell, _way: Way) -> Result<types::TouchPassage, Infallible> {
+        Ok(types::TouchPassage::Blocked)
     }
     fn solid_enemies(&self) -> &[Hitbox] {
         &self.eligible
@@ -102,7 +105,7 @@ fn complete_ordinary_call_and_publication_lifetimes() {
         .unwrap();
     assert_eq!(moves.position_after_moves().x, Wrapping(0x002B_4000));
     let outcome = caller.samus.react(moves, None).unwrap();
-    assert!(!bool::from(outcome.push_started));
+    assert_eq!(outcome.push_started, player::movement::PushStart::NoPush);
     caller.travels.travels = outcome.travelled;
     if let Some(aim) = outcome.pending_aim {
         caller.pending_aim = Some(aim);
@@ -118,16 +121,17 @@ fn complete_ordinary_call_and_publication_lifetimes() {
     assert_eq!(sound_reads.as_slice(), []);
     let appearance_reads = (
         outcome.floor_response,
-        bool::from(outcome.touchdown_graphics),
+        outcome.touchdown_graphics,
         outcome.vertical_speed_after_moves,
-        bool::from(outcome.handed_over),
+        outcome.handed_over,
     );
     assert_eq!(appearance_reads.0, None);
+    assert_eq!(appearance_reads.1, TouchdownGraphics::Held);
     let camera_reads = (
         caller.samus.position,
         outcome.placed,
-        bool::from(outcome.rising),
-        bool::from(outcome.skidding),
+        outcome.rising,
+        outcome.skidding,
     );
     assert_eq!(camera_reads.1, None);
     let retained = (caller.travels, caller.pending_aim);

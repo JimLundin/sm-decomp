@@ -188,11 +188,41 @@ pub struct ClipMarks {
     pub contacts: BTreeSet<Step>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "ClipRows")]
 pub struct Clip {
     program: Program<AppearanceProgram>,
     pub marks: ClipMarks,
     control_frames: BTreeMap<Step, MountedFrame>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename = "Clip")]
+struct ClipRows {
+    program: Program<AppearanceProgram>,
+    marks: ClipMarks,
+    control_frames: BTreeMap<Step, MountedFrame>,
+}
+
+impl TryFrom<ClipRows> for Clip {
+    type Error = &'static str;
+
+    fn try_from(rows: ClipRows) -> Result<Self, Self::Error> {
+        let clip = Self {
+            program: rows.program,
+            marks: rows.marks,
+            control_frames: rows.control_frames,
+        };
+        if clip
+            .control_frames
+            .keys()
+            .all(|&step| clip.is_control(step))
+        {
+            Ok(clip)
+        } else {
+            Err("mounted control frame must name an appearance control")
+        }
+    }
 }
 
 impl Clip {
@@ -224,13 +254,18 @@ impl Clip {
         }
     }
 
+    fn is_control(&self, step: Step) -> bool {
+        matches!(self.at(step), Some(program::Step::Family(_)))
+    }
+
     pub fn mount_frame(&mut self, step: Step, frame: MountedFrame) -> Result<(), Step> {
-        match self.program.0.get_mut(step.index()) {
-            Some(program::Step::Show { shows, .. }) => *shows = Some(frame),
-            Some(program::Step::Family(_)) => {
-                self.control_frames.insert(step, frame);
-            }
-            _ => return Err(step),
+        if self.is_control(step) {
+            self.control_frames.insert(step, frame);
+        } else if let Some(program::Step::Show { shows, .. }) = self.program.0.get_mut(step.index())
+        {
+            *shows = Some(frame);
+        } else {
+            return Err(step);
         }
         Ok(())
     }

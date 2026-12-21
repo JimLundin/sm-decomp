@@ -46,7 +46,6 @@ struct Case {
     id: String,
     source: String,
     entries: Vec<String>,
-    #[serde(deserialize_with = "restart_opportunity")]
     restart: PassageSpinOpportunity,
     action: Action,
     sprite: Sprite,
@@ -74,17 +73,6 @@ impl Case {
             .offer
             .map(|(cue, occasion)| EffectOffer::new(cue, occasion)))
     }
-}
-
-fn restart_opportunity<'de, D: serde::Deserializer<'de>>(
-    deserializer: D,
-) -> Result<PassageSpinOpportunity, D::Error> {
-    let restart = bool::deserialize(deserializer)?;
-    Ok(if restart {
-        PassageSpinOpportunity::Restart
-    } else {
-        PassageSpinOpportunity::Held
-    })
 }
 
 impl AuthoredClip {
@@ -191,9 +179,11 @@ fn check(case: &Case, authored: &AuthoredClip) {
     state.appearance = Appearance::initialized(WholeEnergy::ZERO);
     state.appearance.animation.progress = ClipProgress::new(case.step, case.hold);
     let before = state.clone();
-    let mut equipped = Set::default();
-    equipped[Item::SpaceJump] = case.equipped == Spin::SpaceJump;
-    equipped[Item::ScrewAttack] = case.equipped == Spin::ScrewAttack;
+    let equipped = match case.equipped {
+        Spin::Plain => Set::default(),
+        Spin::SpaceJump => types::set_of([Item::SpaceJump]),
+        Spin::ScrewAttack => types::set_of([Item::ScrewAttack]),
+    };
     let equipped = player::equipment::Equipment::from(equipped);
     assert_eq!(equipped.spin(), case.equipped, "{id}");
     let actual = passage_spin_restart(

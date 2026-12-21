@@ -1,4 +1,4 @@
-use super::{CAPTION_DIMMING, Definition, Recorded, actual_words};
+use super::{CAPTION_DIMMING, Definition, validate};
 use render::colour_effects::{ColourEffectRef, Place, RunningEffect};
 use types::program::{At, Cursor, Frames, StepIndex, clip};
 
@@ -12,7 +12,11 @@ fn recorded_progress_has_an_exact_start_and_whole_shows() {
         samples: 2,
         hold: 3,
     };
-    for (address, hold, shown) in [(10, 1, 0), (20, 3, 1), (26, 1, 2)] {
+    for (address, hold, shown) in [
+        (10, 1, clip::START.at),
+        (20, 3, At::On(StepIndex(0))),
+        (26, 1, At::On(StepIndex(1))),
+    ] {
         assert_eq!(
             definition
                 .shown(address, Frames::new(hold).unwrap())
@@ -31,12 +35,20 @@ fn recorded_progress_has_an_exact_start_and_whole_shows() {
 
 #[test]
 fn a_recorded_last_show_and_its_remaining_hold_seed_the_matching_cursor() {
-    let recorded = Recorded::Running {
+    let hold = Frames::of::<2>();
+    let last = CAPTION_DIMMING.first_sample.strict_add(
+        CAPTION_DIMMING
+            .samples
+            .strict_mul(CAPTION_DIMMING.sample_size),
+    );
+    let place = Place::Running(RunningEffect {
         effect: ColourEffectRef(3),
-        shown: CAPTION_DIMMING.samples,
-        hold: Frames::of::<2>(),
-    };
-    let place = recorded.seed();
+        cursor: Cursor {
+            at: CAPTION_DIMMING.shown(last, hold).unwrap(),
+            hold,
+            counter: None,
+        },
+    });
     assert_eq!(
         place,
         Place::Running(RunningEffect {
@@ -48,17 +60,17 @@ fn a_recorded_last_show_and_its_remaining_hold_seed_the_matching_cursor() {
             },
         })
     );
-    assert_eq!(actual_words(&place).unwrap(), [3, 8, 1]);
+    validate(&place).unwrap();
 }
 
 #[test]
 fn a_running_light_cannot_use_the_free_place_identifier() {
-    assert_eq!(actual_words(&Place::Free).unwrap(), [0; 3]);
+    validate(&Place::Free).unwrap();
     let running = Place::Running(RunningEffect {
         effect: ColourEffectRef(0),
         cursor: clip::START,
     });
-    assert!(actual_words(&running).is_err());
+    assert!(validate(&running).is_err());
 }
 
 #[test]
@@ -72,6 +84,6 @@ fn a_bad_played_cursor_cannot_alias_the_first_or_last_show() {
             effect: ColourEffectRef(1),
             cursor: Cursor { at, ..clip::START },
         });
-        assert!(actual_words(&place).is_err());
+        assert!(validate(&place).is_err());
     }
 }

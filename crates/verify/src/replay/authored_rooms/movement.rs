@@ -1,27 +1,15 @@
 use core::num::Wrapping;
-use game::production::{
-    MovementContent, MovementFrame, MovementInputs, PoseContent, world::MovementWorld,
-};
+use data::assets::samus::PoseContent;
+use game::production::{MovementContent, MovementFrame, MovementInputs, world::MovementWorld};
 use player::movement::Samus;
 use player::pose::Pose;
 use serde::Deserialize;
 use types::{Buttons, Fixed, Radius, Touch, ZERO, button, fixed};
 
 #[derive(Clone, Copy, Deserialize)]
-#[serde(from = "bool")]
 enum JumpPress {
-    Released,
+    Absent,
     Pressed,
-}
-
-impl From<bool> for JumpPress {
-    fn from(pressed: bool) -> Self {
-        if pressed {
-            Self::Pressed
-        } else {
-            Self::Released
-        }
-    }
 }
 
 #[derive(Deserialize)]
@@ -124,5 +112,5 @@ pub(crate) fn advance(
         .unwrap();
     let outcome = bus.movement.expect("movement output");
     let samus = owner.world().movement.expect("movement owner");
-    (samus, outcome.reached)
+    (samus, outcome.reached_touches().collect())
 }

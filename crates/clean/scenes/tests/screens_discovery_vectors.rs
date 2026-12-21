@@ -90,9 +90,9 @@ struct Fields {
     hover: Option<u8>,
     cry: Option<u8>,
     baby_age: Option<i32>,
-    drops_shed: Option<bool>,
+    slime: Option<Slime>,
     sound: Option<Vec<String>>,
-    cue: Option<bool>,
+    reply: Option<DiscoveryReply>,
     fragments: Option<Vec<Piece>>,
     drops: Option<Vec<Piece>>,
     room_work: Option<Vec<RoomWork>>,
@@ -196,9 +196,8 @@ struct Piece {
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct Inputs {
-    start: Option<bool>,
-    finish: Option<bool>,
-    finished: Option<bool>,
+    request: Option<DiscoveryRequest>,
+    work: Option<CutEnd>,
     centre: Option<[i32; 2]>,
 }
 
@@ -377,11 +376,7 @@ fn restore(fields: &Fields, scene: &DiscoveryScene) -> DiscoveryState {
         Some("inside") => Some(BabyMotion::Inside),
         Some("rising") => Some(BabyMotion::Rising {
             vertical: velocity.y,
-            slime: if fields.drops_shed == Some(true) {
-                Slime::Shed
-            } else {
-                Slime::Clinging
-            },
+            slime: fields.slime.unwrap_or(Slime::Clinging),
         }),
         Some("hover") => Some(BabyMotion::Hovering {
             left: fields.hover.unwrap_or(0),
@@ -530,12 +525,12 @@ fn observe(
         baby_age: state
             .baby
             .map(|baby| observed_pulse(&scene.baby, baby.pulse)),
-        drops_shed: match motion {
-            Some(BabyMotion::Rising { slime, .. }) => Some(slime == Slime::Shed),
+        slime: match motion {
+            Some(BabyMotion::Rising { slime, .. }) => Some(slime),
             _ => None,
         },
         sound: Some(report.sounds.iter().copied().map(sound_name).collect()),
-        cue: Some(report.reply == DiscoveryReply::ReadyForPageThree),
+        reply: Some(report.reply),
         fragments: Some(fragments.collect()),
         drops: Some(drops.collect()),
         room_work: None,
@@ -558,25 +553,16 @@ fn mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
     )*};
 }
     compare!(
-        phase, hatch_age, baby_phase, draw, egg, baby, x, y, vx, vy, hover, cry, baby_age,
-        drops_shed, sound, cue, fragments, drops, room_work, picture
+        phase, hatch_age, baby_phase, draw, egg, baby, x, y, vx, vy, hover, cry, baby_age, slime,
+        sound, reply, fragments, drops, room_work, picture
     );
     found
 }
 
 fn inputs(inputs: &Inputs) -> (Pair<i32>, Option<DiscoveryRequest>, CutEnd) {
     let centre = inputs.centre.unwrap_or(DEFAULT_CENTRE);
-    let request = match (inputs.start == Some(true), inputs.finish == Some(true)) {
-        (false, false) => None,
-        (true, false) => Some(DiscoveryRequest::StartDiscovery),
-        (false, true) => Some(DiscoveryRequest::FinishDiscovery),
-        (true, true) => panic!("a frame starts or finishes the discovery, not both"),
-    };
-    let cut = if inputs.finished == Some(false) {
-        CutEnd::Unfinished
-    } else {
-        CutEnd::Finished
-    };
+    let request = inputs.request;
+    let cut = inputs.work.unwrap_or(CutEnd::Finished);
     (
         Pair {
             x: centre[0],
@@ -754,10 +740,10 @@ fn run_recorded(
         observed.room_work = played.room_work;
         observed.picture = played.picture;
         observed.sound = played.sound;
-        observed.cue = played.cue;
+        observed.reply = played.reply;
     } else {
         expected.sound = None;
-        expected.cue = None;
+        expected.reply = None;
     }
     found.extend(mismatches(&expected, &observed));
     found
@@ -766,7 +752,7 @@ fn run_recorded(
 fn implied_baby_phase(observed: &Fields) -> Option<String> {
     let phase = if observed.cry.is_some() || observed.vx.is_some() {
         "following"
-    } else if observed.drops_shed.is_some() || observed.vy.is_some() {
+    } else if observed.slime.is_some() || observed.vy.is_some() {
         "rising"
     } else if observed.x.is_some() || observed.y.is_some() || observed.baby_age.is_some() {
         "inside"

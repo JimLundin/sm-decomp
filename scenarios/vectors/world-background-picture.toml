@@ -1,7 +1,7 @@
 # Test vectors for docs/behaviours/world-background-picture.md.
 #
 # Position pairs are whole pixels. Signed inputs denote wraps.
-# old_front is the passage offer to keep the old tiled front. It defaults to false.
+# passage is "KeepsOldFront" or defaults to "FollowsDestination".
 # service_view belongs to the front lines. back_slide_view is a qualifying passage movement.
 # An ordinary turn supplies ordinary_view and quake_back when its quake output is present.
 # An ordinary view alone carries no preparation offer. aligned_start and prior_front_scroll
@@ -10,9 +10,8 @@
 # picture-space block coordinates. Alignment, anchor and prepared back scroll default to
 # zero, absent, and zero. back denotes a new preparation and publishable is the scroll
 # available if the publisher chooses to publish on this cut.
-# Each vector.cut sequence carries the three starting quantities. A cut marked restore
-# round-trips the carried picture before it runs. A cut with publish = true checks
-# what the caller publishes from the prepared offer.
+# Each vector.cut sequence carries the three starting quantities. The Restore checkpoint
+# round-trips the carried picture before the cut. Publication checks the caller's scroll.
 
 [[vector]]
 id = "P-left-record"
@@ -30,7 +29,7 @@ shaft_departure = [256, 512]
 after_anchor = [256, 512]
 back = [65532, 0]
 destination_form = "Turning"
-old_front = true
+passage = "KeepsOldFront"
 service_view = [252, 512]
 aligned_start = [256, 512]
 prior_front_scroll = [256, 512]
@@ -50,7 +49,7 @@ after_alignment = [4096, 8448]
 lines = [["Column", 16]]
 placed = [["Column", 256, 544]]
 destination_form = "Tiled"
-old_front = true
+passage = "KeepsOldFront"
 service_view = [-252, 256]
 aligned_start = [-256, 256]
 prior_front_scroll = [3840, 8704]
@@ -70,7 +69,7 @@ back = [65516, 0]
 destination_form = "Turning"
 back_slide_view = [236, 512]
 publishable = [65516, 0]
-old_front = true
+passage = "KeepsOldFront"
 service_view = [236, 512]
 lines = [["Column", 0]]
 placed = [["Column", 14, 32]]
@@ -86,7 +85,7 @@ after_alignment = [65527, 65528]
 lines = [["Column", 0]]
 placed = [["Column", 0, 1]]
 destination_form = "Tiled"
-old_front = true
+passage = "KeepsOldFront"
 service_view = [12, 32]
 aligned_start = [16, 32]
 prior_front_scroll = [7, 24]
@@ -128,7 +127,7 @@ after_alignment = [0, 0]
 lines = [["Column", 16]]
 placed = [["Column", 17, 0]]
 destination_form = "Turning"
-old_front = true
+passage = "KeepsOldFront"
 service_view = [16, 0]
 
 [[vector]]
@@ -142,7 +141,7 @@ after_alignment = [0, 0]
 lines = [["Column", 16]]
 placed = [["Column", 17, 0]]
 destination_form = "Turning"
-old_front = true
+passage = "KeepsOldFront"
 service_view = [16, 0]
 
 [[vector]]
@@ -210,7 +209,7 @@ start = {}
 after_alignment = [0, 0]
 back = []
 destination_form = "Turning"
-old_front = true
+passage = "KeepsOldFront"
 aligned_start = [16, 32]
 prior_front_scroll = [16, 32]
 ordinary_view = [12, 32]
@@ -229,7 +228,7 @@ after_alignment = [0, 0]
 lines = [["Column", 0]]
 placed = [["Column", 3, 32]]
 destination_form = "Turning"
-old_front = true
+passage = "KeepsOldFront"
 service_view = [60, 512]
 after_anchor = [256, 512]
 back_slide_view = [60, 512]
@@ -286,7 +285,7 @@ start = { alignment = [19, 65520], anchor = [256, 512], prepared = [65532, 1] }
 
 [[vector.cut]]
 destination_form = "Turning"
-old_front = true
+passage = "KeepsOldFront"
 service_view = [240, 527]
 lines = [["Column", 0]]
 back_slide_view = [240, 527]
@@ -297,17 +296,16 @@ back = [65520, 15]
 publishable = [65520, 15]
 
 [[vector.cut]]
-restore = true
+checkpoint = "Restore"
 destination_form = "Turning"
 after_alignment = [19, 65520]
 after_anchor = [256, 512]
 publishable = [65520, 15]
-publish = true
-published = [65520, 15]
+publication = { scroll = [65520, 15] }
 
 [[vector.cut]]
 destination_form = "Turning"
-old_front = true
+passage = "KeepsOldFront"
 service_view = [236, 528]
 lines = [["Row", 15]]
 back_slide_view = [236, 528]
@@ -354,7 +352,7 @@ start = { anchor = [256, 512], prepared = [65532, 0] }
 
 [[vector.cut]]
 destination_form = "Turning"
-old_front = true
+passage = "KeepsOldFront"
 after_anchor = [256, 512]
 publishable = [65532, 0]
 after_alignment = [0, 0]

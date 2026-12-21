@@ -1,9 +1,7 @@
 use core::num;
 use std::collections::BTreeMap;
 
-use crate::{
-    MetRow, SlopeRow, SquareRow, SurfaceRow, True, cell, differ, flip, met, plain, slope_shape,
-};
+use crate::{MetRow, SlopeRow, SquareRow, SurfaceRow, cell, differ, flip, met, plain, slope_shape};
 use player::pose::{Body, LandedFrom, Turn};
 use serde::{Deserialize, Serialize};
 use tilemap::{
@@ -14,21 +12,14 @@ use types::room_cell::{
     CellKind, DoorPlace, Mark, RoomCell, RoomMarkFlag, ShapeNumber, SlopeMark, TerrainGeometry,
 };
 use types::{
-    Block, Cell, DoorwayId, Fixed, GridCell, Heading, Pair, Parts, Span, SpanLength, SpanWay, Way,
+    Block, Cell, DoorwayId, Fixed, GridCell, Heading, Pair, Parts, Span, SpanLength, SpanWay,
     World, ZERO, fixed,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
 enum JumpPress {
     Pressed,
     Absent,
-}
-
-impl From<bool> for JumpPress {
-    fn from(pressed: bool) -> Self {
-        if pressed { Self::Pressed } else { Self::Absent }
-    }
 }
 
 type At = (u16, u16);
@@ -179,9 +170,9 @@ struct DoorStage {
     contacts: Option<Vec<ContactRow>>,
     transition: Vec<TransitionRow>,
     seal: Option<At>,
-    save: Option<True>,
+    save: Option<CheckpointSave>,
     fresh: Option<FreshDoors>,
-    restore: Option<True>,
+    restore: Option<CheckpointRestore>,
     unseal: Option<At>,
 }
 
@@ -207,7 +198,12 @@ pub struct TransitionRow {
     pub room: Option<String>,
     pub position: Option<At>,
     pub travel: Option<Heading>,
-    pub passage: Option<bool>,
+    pub passage: Option<PassageOutcome>,
+}
+
+#[derive(Deserialize)]
+pub enum PassageOutcome {
+    NoPassage,
 }
 
 struct Reach {
@@ -234,21 +230,17 @@ fn empty(size: (u8, u16)) -> RoomCells {
     .unwrap()
 }
 
-pub(crate) fn world<'a>(
-    cells: &'a RoomCells,
-    content: &'a RoomContent,
-) -> RoomWorld<'a, impl Fn(Cell, Way) -> Result<bool, MotionRefusal> + 'a> {
+pub(crate) fn world<'a>(cells: &'a RoomCells, content: &'a RoomContent) -> RoomWorld<'a> {
     RoomWorld {
         cells,
         content,
         enemies: &[],
-        answer_touch: |at, _| Err(MotionRefusal::MissingTouchAnswer(at)),
     }
 }
 
 fn live_block(cells: &RoomCells, content: &RoomContent, at: At) -> Result<Block, MotionRefusal> {
     let room = world(cells, content);
-    room.span(Span::one(GridCell::try_from(cell(at)).unwrap()))()
+    room.span(Span::one(GridCell::try_from(cell(at)).unwrap()))().map(|met| met.block)
 }
 
 #[derive(Serialize, Deserialize)]
@@ -332,12 +324,7 @@ impl DoorsRow {
         }
     }
 
-    fn contacts(
-        &self,
-        live: &RoomWorld<'_, impl Fn(Cell, Way) -> Result<bool, MotionRefusal>>,
-        expected: &[ContactRow],
-        out: &mut Vec<String>,
-    ) {
+    fn contacts(&self, live: &RoomWorld<'_>, expected: &[ContactRow], out: &mut Vec<String>) {
         assert_eq!(self.asks.len(), expected.len());
         for (&at, want) in self.asks.iter().zip(expected) {
             differ(
@@ -372,7 +359,7 @@ impl DoorsRow {
         let live = world(cells, &unlisted);
         let span = Span::one(GridCell::try_from(at).unwrap());
         let refusal = DoorRefusal::Unlisted(key);
-        assert_eq!(live.span(span)(), Ok(Block::Solid));
+        assert_eq!(live.span(span)().map(|met| met.block), Ok(Block::Solid));
         assert_eq!(cells.door_contact(&unlisted, at), Err(refusal));
         let outside = cell((u16::from(self.size.0), 0));
         assert_eq!(live.door_contacts([outside, at]), Err(refusal));
@@ -426,7 +413,10 @@ impl DoorsRow {
                 x: span.first.x(),
                 y: span.first.y().checked_add(offset).unwrap(),
             });
-            reach.end = match answer().expect("an approach within the authored room") {
+            reach.end = match answer()
+                .expect("an approach within the authored room")
+                .block
+            {
                 Block::Air => ApproachEnd::Clear,
                 Block::Solid => ApproachEnd::Blocked,
                 other @ (Block::Answered
@@ -440,7 +430,7 @@ impl DoorsRow {
 
     fn approaches(
         &self,
-        live: &RoomWorld<'_, impl Fn(Cell, Way) -> Result<bool, MotionRefusal>>,
+        live: &RoomWorld<'_>,
         (rows, expected): (&[TransitionRow], &[ContactRow]),
         observe: &mut impl FnMut(&[DoorContact], &TransitionRow),
     ) -> Vec<String> {
@@ -617,6 +607,26 @@ impl<'r> DoorRun<'r> {
 }
 
 #[derive(Deserialize)]
+enum TerrainLoad {
+    Refused,
+}
+
+#[derive(Deserialize)]
+enum TerrainMovement {
+    Compare,
+}
+
+#[derive(Deserialize)]
+enum CheckpointSave {
+    Saved,
+}
+
+#[derive(Deserialize)]
+enum CheckpointRestore {
+    Requested,
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TerrainRoomRow {
     id: String,
@@ -632,7 +642,7 @@ pub struct TerrainRoomRow {
     asks: Vec<At>,
     #[serde(default)]
     geometry: Vec<MetRow>,
-    refused: Option<True>,
+    load: Option<TerrainLoad>,
     #[serde(default)]
     probe: Vec<ProbeRow>,
     movement: Option<TerrainMove>,
@@ -651,7 +661,7 @@ enum TerrainRow {
 #[serde(deny_unknown_fields)]
 struct TerrainSquare {
     key: u16,
-    square: [bool; 4],
+    square: [types::Quarter; 4],
 }
 
 #[derive(Deserialize)]
@@ -692,10 +702,10 @@ struct TerrainStage {
     replace: Option<ReplaceTerrain>,
     at: Option<At>,
     meets: MetRow,
-    movement: Option<True>,
-    save: Option<True>,
+    movement: Option<TerrainMovement>,
+    save: Option<CheckpointSave>,
     fresh: Option<FreshTerrain>,
-    restore: Option<True>,
+    restore: Option<CheckpointRestore>,
 }
 
 #[derive(Deserialize)]
@@ -708,7 +718,7 @@ struct FreshTerrain {
 #[serde(deny_unknown_fields)]
 struct ReplaceTerrain {
     at: At,
-    stepped: [bool; 4],
+    stepped: [types::Quarter; 4],
 }
 
 #[derive(Deserialize)]
@@ -796,7 +806,7 @@ impl TerrainRoomRow {
 
     fn check(&self) -> Vec<String> {
         let room = self.prepare();
-        if self.refused.is_some() {
+        if self.load.is_some() {
             assert_eq!(
                 room.unwrap_err(),
                 MissingShape(ShapeNumber(self.cells[0].shape))
@@ -953,7 +963,7 @@ impl TerrainMove {
             usize::from(x.pixel().0 % 16 / 8),
             usize::from(foot.pixel().0 % 16 / 8),
         );
-        assert!(quarters[row][column]);
+        assert_eq!(quarters[row][column], types::Quarter::Solid);
         let surface = foot.pixel().0 & !7;
         let landing = fixed(
             num::Wrapping(surface) - num::Wrapping(self.pose.radius.1),

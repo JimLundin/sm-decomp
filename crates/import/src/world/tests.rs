@@ -201,7 +201,7 @@ fn a_door_to_an_unregistered_room_is_refused() {
 fn a_condition_names_progress_terms_and_refuses_what_has_no_id() {
     let room = CERES_RIDLEY_ROOM;
     let mut main = Set::default();
-    main[BossKind::MainBoss] = true;
+    main.insert(BossKind::MainBoss);
     assert_eq!(
         condition(room, room::Condition::MainAreaBossDead),
         Ok(world::Condition::Defeated(main))
@@ -332,7 +332,7 @@ fn imported_room_lighting_survives_unrelated_header_flags() {
             cartridge.lorom(),
             CERES_ELEVATOR_ROOM,
             room,
-            &mut BTreeMap::new(),
+            (&mut BTreeMap::new(), &mut EnemySheets::new()),
         )
         .unwrap()
     };
@@ -372,7 +372,13 @@ fn a_version_short_of_blocks_or_scroll_areas_or_with_unknown_setup_code_is_refus
     let import = |change: fn(&mut RoomState)| {
         let mut state = decoded.default.clone();
         change(&mut state);
-        version(cartridge.lorom(), id, decoded.size, state).map(|version| version.setup)
+        version(
+            cartridge.lorom(),
+            (id, decoded.size),
+            state,
+            &mut EnemySheets::new(),
+        )
+        .map(|version| version.setup)
     };
     assert_eq!(import(|_| {}), Ok(RoomSetup::CeresHaze));
     assert_eq!(
@@ -473,7 +479,7 @@ fn shaft(escape: world::VentMount, ways_in: &[(DoorwayId, DoorRule)]) -> World {
     World::new(Vec::from([room]), ways_in.iter().map(doorway).collect()).unwrap()
 }
 
-fn starts_by(door: Option<u16>) -> data::assets::start::Starts {
+fn starts_by(door: Option<DoorwayId>) -> data::assets::start::Starts {
     let key = data::assets::start::StartKey {
         area: data::room::Area::Ceres,
         number: 0,
@@ -481,8 +487,8 @@ fn starts_by(door: Option<u16>) -> data::assets::start::Starts {
     data::assets::start::Starts {
         places: Vec::from([data::assets::start::StartPlace {
             key,
-            room: RoomKey::from_room_pointer(0xdf45),
-            doorway: door.map(data::room::DoorKey::from_door_pointer),
+            room: Some(CERES_ELEVATOR_ROOM),
+            doorway: door,
             view: (0, 0),
             her: (0x80, 0x48),
         }]),
@@ -495,7 +501,7 @@ fn a_room_with_mounted_vents_is_entered_only_by_the_shafts_entry_rule() {
     let entry = (FALLING_TILE_TO_ELEVATOR, DoorRule::ToCeresElevatorShaft);
     let by_rule = shaft(world::VentMount::ShaftLeft, &[entry]);
     assert_eq!(
-        check_mounted_vents(&by_rule, &starts_by(Some(0xab58))),
+        check_mounted_vents(&by_rule, &starts_by(Some(FALLING_TILE_TO_ELEVATOR))),
         Ok(())
     );
     let refused = Err(room_refusal(
@@ -508,16 +514,16 @@ fn a_room_with_mounted_vents_is_entered_only_by_the_shafts_entry_rule() {
         &[entry, (ELEVATOR_TO_FALLING_TILE, DoorRule::Nothing)],
     );
     assert_eq!(
-        check_mounted_vents(&by_other_door, &starts_by(Some(0xab58))),
+        check_mounted_vents(&by_other_door, &starts_by(Some(FALLING_TILE_TO_ELEVATOR))),
         refused
     );
     assert_eq!(check_mounted_vents(&by_rule, &starts_by(None)), refused);
     assert_eq!(
-        check_mounted_vents(&by_rule, &starts_by(Some(0xab4c))),
+        check_mounted_vents(&by_rule, &starts_by(Some(ELEVATOR_TO_FALLING_TILE))),
         refused
     );
     assert_eq!(
-        check_mounted_vents(&by_rule, &starts_by(Some(0x1234))),
+        check_mounted_vents(&by_rule, &starts_by(Some(DoorwayId(0x1234)))),
         refused
     );
 }

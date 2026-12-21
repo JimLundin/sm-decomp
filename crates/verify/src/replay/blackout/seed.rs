@@ -179,11 +179,10 @@ pub(crate) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, Outcome> {
         },
         room,
         map: capture.live_map,
-        mini_map_turn: matches!(
-            word(ram, 0x0a44)?,
-            0xe725 | 0xe7f5 | 0xe86a | 0xe8dc | 0xe8ec | 0xe8aa
-        )
-        .into(),
+        mini_map_turn: match word(ram, 0x0a44)? {
+            0xe725 | 0xe7f5 | 0xe86a | 0xe8dc | 0xe8ec | 0xe8aa => ::hud::MiniMapTurn::Runs,
+            _ => ::hud::MiniMapTurn::Held,
+        },
         mini_map_power: if word(ram, 0x05f7)? == 0 {
             ::hud::MiniMapPower::On
         } else {
@@ -194,7 +193,7 @@ pub(crate) fn ordinary(r: &FrameRecord) -> Result<OrdinaryHudInputs, Outcome> {
 
 fn uploads(record: &FrameRecord) -> Result<Vec<game::state::video::VramTransfer>, Outcome> {
     use crate::source::{VRAM_WRITE_QUEUE, VRAM_WRITE_QUEUE_TAIL};
-    use game::state::video::{BusAddress, VramSource, VramStep, VramTransfer};
+    use game::state::video::{VramStep, VramTransfer};
     let bad = || data_failure(Some(record.index), "pending regular room transfer");
     let ram = &record.wram;
     let length = VRAM_WRITE_QUEUE_TAIL.read(ram).map_err(|_| bad())?;
@@ -231,10 +230,7 @@ fn uploads(record: &FrameRecord) -> Result<Vec<game::state::video::VramTransfer>
                 } else {
                     VramStep::Column
                 },
-                source: VramSource::Words {
-                    from: BusAddress { bank, offset },
-                    words: pairs.iter().copied().map(u16::from_le_bytes).collect(),
-                },
+                words: pairs.iter().copied().map(u16::from_le_bytes).collect(),
             })
         })
         .collect()

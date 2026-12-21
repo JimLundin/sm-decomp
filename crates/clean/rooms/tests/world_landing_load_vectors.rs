@@ -2,7 +2,7 @@
 
 use enum_map::{EnumMap, enum_map};
 use render::Colour;
-use render::light::{Level, ScreenLight};
+use render::light::ScreenLight;
 use rooms::landing_load::{
     BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourBlending, ColourRow, Colours, Display,
     DisplaySettings, ExploredMap, FillTile, LandingContent, LandingLoadState, LandingView, Layer,
@@ -28,16 +28,11 @@ struct Vector {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Before {
-    opens: Option<bool>,
+    #[serde(default)]
+    work: Vec<LoadWork>,
     target: Option<String>,
     queued_colour: Option<[u16; 3]>,
     readable: Option<u32>,
-    accepts: Option<u32>,
-    drains: Option<bool>,
-    restores: Option<bool>,
-    reopens: Option<bool>,
-    continues: Option<u32>,
-    redrains: Option<bool>,
     area: Option<String>,
     entrance: Option<String>,
     room: Option<String>,
@@ -50,6 +45,15 @@ struct Before {
     sprite_length: Option<u32>,
 }
 
+#[derive(Clone, Copy, Deserialize)]
+enum LoadWork {
+    Open,
+    LeavePending,
+    Accept(u32),
+    Drain,
+    Restore,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct StoredRecord {
@@ -60,49 +64,17 @@ struct StoredRecord {
 #[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct DisplayRecord {
-    blank: ScreenBlanking,
-    brightness: u8,
+    light: ScreenLight,
     mode: u8,
-    #[serde(deserialize_with = "bg3_placement")]
-    bg3_priority: Bg3Placement,
+    bg3: Bg3Placement,
     tiles: String,
     object_sizes: [u8; 2],
     primary: Vec<String>,
     secondary: Vec<String>,
     windows: WindowMask,
     blending: ColourBlending,
-    #[serde(deserialize_with = "scanning")]
-    interlace: Scanning,
+    scanning: Scanning,
     mosaic: (u8, Vec<String>),
-}
-
-#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(from = "bool")]
-enum ScreenBlanking {
-    Lit,
-    Blanked,
-}
-
-impl From<bool> for ScreenBlanking {
-    fn from(blanked: bool) -> Self {
-        if blanked { Self::Blanked } else { Self::Lit }
-    }
-}
-
-fn bg3_placement<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Bg3Placement, D::Error> {
-    Ok(if bool::deserialize(de)? {
-        Bg3Placement::Front
-    } else {
-        Bg3Placement::Usual
-    })
-}
-
-fn scanning<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Scanning, D::Error> {
-    Ok(if bool::deserialize(de)? {
-        Scanning::Interlaced
-    } else {
-        Scanning::Noninterlaced
-    })
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -267,26 +239,21 @@ fn layer_name(member: Layer) -> &'static str {
     }
 }
 
-fn layers(names: &[String]) -> EnumMap<Layer, bool> {
-    names.iter().map(|name| (layer(name), true)).collect()
+fn layers(names: &[String]) -> types::Set<Layer> {
+    names.iter().map(|name| layer(name)).collect()
 }
 
-fn layer_names(set: EnumMap<Layer, bool>) -> Vec<String> {
-    set.iter()
-        .filter(|&(_, &shown)| shown)
-        .map(|(member, _)| layer_name(member).to_owned())
+fn layer_names(set: types::Set<Layer>) -> Vec<String> {
+    set.members()
+        .map(|member| layer_name(member).to_owned())
         .collect()
 }
 
 fn settings(record: &DisplayRecord) -> DisplaySettings {
     DisplaySettings {
-        brightness: if record.blank == ScreenBlanking::Blanked {
-            ScreenLight::Blank(Level::new(record.brightness).unwrap())
-        } else {
-            ScreenLight::Lit(Level::new(record.brightness).unwrap())
-        },
+        brightness: record.light,
         mode: BackgroundMode(record.mode),
-        bg3: record.bg3_priority,
+        bg3: record.bg3,
         tiles: match record.tiles.as_str() {
             "Small" => TileSize::Small,
             "Large" => TileSize::Large,
@@ -300,7 +267,7 @@ fn settings(record: &DisplayRecord) -> DisplaySettings {
         secondary: layers(&record.secondary),
         windows: record.windows,
         blending: record.blending,
-        scanning: record.interlace,
+        scanning: record.scanning,
         mosaic: Mosaic {
             size: MosaicSize::new(record.mosaic.0).unwrap(),
             layers: layers(&record.mosaic.1),
@@ -310,17 +277,16 @@ fn settings(record: &DisplayRecord) -> DisplaySettings {
 
 fn record_of(settings: &DisplaySettings) -> DisplayRecord {
     DisplayRecord {
-        blank: matches!(settings.brightness, ScreenLight::Blank(_)).into(),
-        brightness: settings.brightness.level().get(),
+        light: settings.brightness,
         mode: settings.mode.0,
-        bg3_priority: settings.bg3,
+        bg3: settings.bg3,
         tiles: format!("{:?}", settings.tiles),
         object_sizes: [settings.object_sizes.small, settings.object_sizes.large],
         primary: layer_names(settings.primary),
         secondary: layer_names(settings.secondary),
         windows: settings.windows,
         blending: settings.blending,
-        interlace: settings.scanning,
+        scanning: settings.scanning,
         mosaic: (
             settings.mosaic.size.get(),
             layer_names(settings.mosaic.layers),
@@ -337,17 +303,16 @@ fn starting_display(record: Option<&DisplayRecord>) -> DisplaySettings {
 
 fn base_display() -> DisplayRecord {
     DisplayRecord {
-        blank: ScreenBlanking::Blanked,
-        brightness: 0,
+        light: ScreenLight::BLACK,
         mode: 7,
-        bg3_priority: Bg3Placement::Usual,
+        bg3: Bg3Placement::Usual,
         tiles: "Large".to_owned(),
         object_sizes: [16, 32],
         primary: Vec::from(["BG1".to_owned(), "Objects".to_owned()]),
         secondary: Vec::from(["BG1".to_owned()]),
         windows: WindowMask::Applied,
         blending: ColourBlending::On,
-        interlace: Scanning::Interlaced,
+        scanning: Scanning::Interlaced,
         mosaic: (3, Vec::from(["BG1".to_owned()])),
     }
 }
@@ -355,17 +320,16 @@ fn base_display() -> DisplayRecord {
 fn loading_display(view: LandingView) -> DisplaySettings {
     match view {
         LandingView::Loading => settings(&DisplayRecord {
-            blank: ScreenBlanking::Blanked,
-            brightness: 0,
+            light: ScreenLight::BLACK,
             mode: 1,
-            bg3_priority: Bg3Placement::Front,
+            bg3: Bg3Placement::Front,
             tiles: "Small".to_owned(),
             object_sizes: [8, 16],
             primary: ["BG1", "BG2", "BG3", "Objects"].map(str::to_owned).to_vec(),
             secondary: Vec::new(),
             windows: WindowMask::Clear,
             blending: ColourBlending::Off,
-            interlace: Scanning::Noninterlaced,
+            scanning: Scanning::Noninterlaced,
             mosaic: (0, Vec::new()),
         }),
     }
@@ -521,26 +485,14 @@ impl Run {
     }
 
     fn apply(&mut self, before: &Before) {
-        if before.opens == Some(true) {
-            self.opening();
-        }
-        if let Some(bytes) = before.accepts {
-            self.accepting(bytes);
-        }
-        if before.drains == Some(true) {
-            self.draining();
-        }
-        if before.restores == Some(true) {
-            self.restoring();
-        }
-        if before.reopens == Some(true) {
-            self.opening();
-        }
-        if let Some(bytes) = before.continues {
-            self.accepting(bytes);
-        }
-        if before.redrains == Some(true) {
-            self.draining();
+        for step in &before.work {
+            match *step {
+                LoadWork::Open => self.opening(),
+                LoadWork::Accept(bytes) => self.accepting(bytes),
+                LoadWork::Drain => self.draining(),
+                LoadWork::Restore => self.restoring(),
+                LoadWork::LeavePending => (),
+            }
         }
     }
 }

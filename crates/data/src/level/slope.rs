@@ -1,13 +1,15 @@
+use types::Quarter;
+
 pub const COLUMNS: usize = 16;
-#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Square {
-    pub solid: [bool; 4],
+    pub quarters: [Quarter; 4],
 }
 
 impl Square {
     #[must_use]
-    pub const fn quarters(self) -> [[bool; 2]; 2] {
-        let [top_left, top_right, bottom_left, bottom_right] = self.solid;
+    pub const fn quarters(self) -> [[Quarter; 2]; 2] {
+        let [top_left, top_right, bottom_left, bottom_right] = self.quarters;
         [[top_left, top_right], [bottom_left, bottom_right]]
     }
 }
@@ -62,7 +64,12 @@ mod tests {
             factor: 193,
         });
         let step = Shape::Square(Square {
-            solid: [true, false, true, true],
+            quarters: [
+                Quarter::Solid,
+                Quarter::Open,
+                Quarter::Solid,
+                Quarter::Solid,
+            ],
         });
         let mut shapes = vec![surface; 32];
         shapes.push(step);

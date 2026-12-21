@@ -14,7 +14,7 @@ use render::sprite::{SpriteActorDepth, SpriteArtBase, SpriteClip, SpriteColourRo
 
 use actors::shaft::look::AlternatingLook;
 use actors::shaft::picture::{
-    BodyChoice, DrawView, PreScrollView, ShaftContribution, ShaftPictureOpportunity,
+    BodyChoice, DrawView, OverlayVisit, PreScrollView, ShaftContribution, ShaftPictureOpportunity,
     ShaftPictureOrder, ShaftPreparation, ShaftRoute,
 };
 use effects::quake::ActorShake;
@@ -51,14 +51,14 @@ struct SampledPicture<'art> {
 }
 
 impl State {
-    fn shaft_picture_opportunity(
+    const fn shaft_picture_opportunity(
         &self,
         route: ShaftRoute,
         enemies: &Enemies,
     ) -> ShaftPictureOpportunity {
         ShaftPictureOpportunity::for_turn(
             route,
-            enemies.shaft_actors.is_some().into(),
+            OverlayVisit::from_turn(enemies.shaft_actors),
             self.elevator_lock(),
         )
     }
@@ -160,7 +160,7 @@ impl State {
     ) -> Result<SampledPicture<'art>, Fault> {
         let shaft = enemies.shaft.as_mut().ok_or(Fault::Escape)?;
         let turn = enemies.shaft_actors.ok_or(Fault::Escape)?;
-        let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
+        let art = &content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
         let effects = content.shaft_burst_art.as_ref().ok_or(Fault::Escape)?;
         let view = Pair {
             x: frame.view.x.pixel(),

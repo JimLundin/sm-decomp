@@ -1,3 +1,4 @@
+use crate::Streams;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -53,6 +54,25 @@ impl Ladder {
         self.rungs.get(&frame).map(String::as_str)
     }
 
+    pub(crate) fn read_record(&self, frame: u64) -> Result<(Vec<u8>, Option<Streams>), String> {
+        let path = self.record_path(frame);
+        let bytes = std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
+        let sha = hex(&Sha256::digest(&bytes));
+        if self.record_sha256(frame) != Some(sha.as_str()) {
+            return Err(format!(
+                "rung {frame}'s record is not the one its manifest lists"
+            ));
+        }
+        let (_, streams) = crate::record::lsnes::read_with_streams(&bytes)
+            .map_err(|error| format!("rung {frame}'s record: {error}"))?;
+        Ok((bytes, streams))
+    }
+
+    pub(crate) fn resume_path(&self, frame: u64) -> Result<PathBuf, String> {
+        self.read_record(frame)?;
+        Ok(self.state_path(frame))
+    }
+
     pub fn nearest(&self, frame: u64) -> Option<u64> {
         self.rungs
             .range(..=frame)
@@ -84,18 +104,20 @@ impl Ladder {
     }
 }
 
-const PARTS: [(&str, usize, usize); 11] = [
+const PLAIN_END: usize = 0x3_244b;
+const PARTS: [(&str, usize, usize); 12] = [
     ("magic", 0, 4),
     ("cut", 4, 20),
     ("frame", 20, 24),
     ("pad", 24, 26),
     ("cpu", 26, 42),
-    ("dumped", 42, 43),
+    ("capture", 42, 43),
     ("wram", 43, 0x2_002b),
     ("vram", 0x2_002b, 0x3_002b),
     ("cgram", 0x3_002b, 0x3_022b),
     ("oam", 0x3_022b, 0x3_044b),
-    ("sram", 0x3_044b, 0x3_244b),
+    ("sram", 0x3_044b, PLAIN_END),
+    ("streams", PLAIN_END, usize::MAX),
 ];
 
 pub fn differences(left: &[u8], right: &[u8]) -> Vec<(&'static str, usize)> {

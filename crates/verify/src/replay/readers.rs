@@ -39,7 +39,7 @@ pub(crate) enum ExpectedReader {
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) enum ActualReader {
     Blackout(super::blackout::Entry),
-    StandingBody(std::rc::Rc<data::dma::StandingStripSources>),
+    StandingBody,
     Intro,
     IntroRooms {
         missiles: u16,
@@ -212,7 +212,7 @@ fn movement_state_fields(state: &player::movement::Samus) -> Result<Vec<Observat
     Ok(Vec::from([
         movement::landing_pose(state.pose)?,
         movement::movement_pose(state.pose)?,
-        movement::jump_part(state.jump_held),
+        movement::jump_part(state.jump_held)?,
         Observation::quantity("movement.base-speed", i64::from(state.run.speed.0)),
         Observation::quantity("movement.position.x", i64::from(state.position.x.0)),
         Observation::quantity("movement.position.y", i64::from(state.position.y.0)),
@@ -235,15 +235,11 @@ fn movement_actual(
     actual.extend(outputs.travelled.iter().map(|(direction, travel)| {
         Observation::quantity(movement::travel_field(direction), i64::from(travel.0.0))
     }));
-    actual.push(movement::wall(outputs.wall_test));
-    actual.push(movement::reached(&outputs.reached));
-    actual.push(Observation::quantity(
-        "movement.landing.floor",
-        i64::from(matches!(
-            outputs.floor_response,
-            Some(floor) if floor.kind == player::movement::FloorResponseKind::UprightTouchdown
-        )),
-    ));
+    actual.push(movement::wall(outputs.wall_test)?);
+    actual.push(movement::reached(outputs.reached_touches())?);
+    actual.push(movement::landing_floor(
+        outputs.floor_response.map(|floor| floor.kind),
+    )?);
     Ok(actual)
 }
 
@@ -270,8 +266,8 @@ impl ActualReader {
                 InputReader::IntroRooms(_),
                 SceneOutputs::IntroRooms(_),
             ) => super::intro_rooms::actual(production, *missiles),
-            (Self::Flashback, InputReader::Flashback(_), SceneOutputs::Flashback(output)) => {
-                super::flashback::actual(production, &output, Some(cut))
+            (Self::Flashback, InputReader::Flashback(inputs), SceneOutputs::Flashback(output)) => {
+                super::flashback::actual(production, &output, Some((inputs, cut)))
             }
             (Self::Playback, InputReader::Playback(_), SceneOutputs::Playback(output)) => {
                 super::playback::actual(production, output)
@@ -286,11 +282,9 @@ impl ActualReader {
                 InputReader::LandingSite(_),
                 SceneOutputs::Escape(game::production::escape_departure::Output::LandingSite),
             ) => super::landing_site::actual(production),
-            (
-                Self::StandingBody(sources),
-                InputReader::Blackout(_),
-                SceneOutputs::Blackout(out),
-            ) => super::blackout::standing::actual(production, &out, sources),
+            (Self::StandingBody, InputReader::Blackout(_), SceneOutputs::Blackout(out)) => {
+                super::blackout::standing::actual(production, &out)
+            }
             (Self::Blackout(entry), InputReader::Blackout(_), SceneOutputs::Blackout(out)) => {
                 super::blackout::actual(production, &out, *entry)
             }
@@ -360,10 +354,9 @@ impl ActualReader {
             Self::Playback => super::playback::initial(production),
             Self::IntroMissiles => super::intro_missiles::actual(production, None),
             Self::Discovery(projection) => super::discovery::actual(production, projection, None),
-            Self::StandingBody(sources) => super::blackout::standing::actual(
+            Self::StandingBody => super::blackout::standing::actual(
                 production,
                 &game::production::blackout::Output::default(),
-                sources,
             ),
             Self::Blackout(entry) => super::blackout::actual(
                 production,
@@ -398,12 +391,9 @@ fn movement_null(production: &Production) -> Result<Vec<Observation>, Outcome> {
     };
     let mut null = movement_state_fields(state)?;
     null.extend(movement::TRAVELS.map(|field| Observation::quantity(field, 0)));
-    null.push(Observation::quantity("movement.landing.floor", 0));
-    null.push(Observation::quantity("movement.wall_test", 0));
-    null.push(Observation {
-        field: "movement.reached".to_owned(),
-        bytes: Vec::new(),
-    });
+    null.push(movement::landing_floor(None)?);
+    null.push(movement::wall(player::movement::WallTest::Neither)?);
+    null.push(movement::reached(std::iter::empty())?);
     Ok(null)
 }
 

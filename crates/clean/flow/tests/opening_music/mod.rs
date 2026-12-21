@@ -15,7 +15,7 @@ use scenes::intro::{CutPermissions, Offer, Publication};
 use scenes::menu::FrameEnd;
 use scenes::options::{self, LoadStep, LoadWorkEnd, NextPiece, OptionsStage};
 use scenes::title::{TitleReport, TitleStage, TitleState};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use sound::{
     ActiveMusicChange, DemoPlayback, MusicBank, MusicBankRow, MusicEffectHold, MusicHeard,
     MusicPassesLeft, MusicQueueSize, MusicReply, MusicRequest, MusicRequestCheckpoint,
@@ -57,13 +57,24 @@ struct Before {
 struct Active {
     change: Option<MusicSelection>,
     remaining: Option<MusicPassesLeft>,
-    loading: Option<bool>,
+    loading: Option<SetLoad>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+enum SetLoad {
+    Ready,
+    LoadingSet,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+enum ContinuationRestore {
+    Restore,
 }
 
 impl Active {
     fn state(&self) -> ActiveMusicChange {
         match (&self.change, self.remaining, self.loading) {
-            (None, None, Some(true)) => ActiveMusicChange::LoadingSet,
+            (None, None, Some(SetLoad::LoadingSet)) => ActiveMusicChange::LoadingSet,
             (Some(change), Some(remaining), None) => ActiveMusicChange::Counting {
                 change: change.clone(),
                 remaining,
@@ -82,7 +93,7 @@ struct Cut {
     #[serde(default)]
     work_timing: OpeningWorkTiming,
     intro: Option<IntroTiming>,
-    restore: Option<bool>,
+    restore: Option<ContinuationRestore>,
     #[serde(default)]
     work: Vec<Work>,
     schedule: Vec<String>,
@@ -143,7 +154,7 @@ struct Work {
     carried_sample: Option<Sample>,
     music_sample: Option<Sample>,
     #[serde(rename = "work_completed")]
-    completed: Option<bool>,
+    completed: Option<IntroCompletion>,
     #[serde(default)]
     offers: Vec<MusicRequest>,
 }
@@ -190,7 +201,6 @@ enum Permissions {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Sample {
-    #[serde(deserialize_with = "waiting")]
     waiting: MusicWaiting,
     set: Option<MusicSet>,
     track: Option<MusicTrackSelection>,
@@ -233,18 +243,18 @@ struct Expected {
     pass: OpeningMusicPass,
     hand_on: Option<Mode>,
     pending_end: Option<ModeEnd>,
-    publication_pending: Option<bool>,
+    publication_pending: Option<Publication>,
     way_out: Option<WayOut>,
     options_stage: Option<OptionsStart>,
     options_way_out: Option<options::WayOut>,
     light: Option<Light>,
     hold: MusicEffectHold,
-    waiting: Option<bool>,
+    waiting: Option<MusicWaiting>,
     set: Option<MusicSet>,
     track: Option<MusicTrackSelection>,
     countdown: Option<u16>,
     queued: Option<usize>,
-    loading: Option<bool>,
+    loading: Option<SetLoad>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -349,10 +359,6 @@ fn intro_timing(declaration: Option<&CutPermissions>) -> IntroCutTiming<'_> {
     IntroCutTiming::Exceptional(core::slice::from_ref(permissions))
 }
 
-fn waiting<'de, D: Deserializer<'de>>(deserializer: D) -> Result<MusicWaiting, D::Error> {
-    bool::deserialize(deserializer).map(MusicWaiting::from)
-}
-
 fn bank() -> MusicBank {
     let named = |name: &'static str| std::borrow::Cow::Borrowed(name);
     MusicBank::new(
@@ -376,11 +382,12 @@ impl OpeningVector {
         let bank = bank();
         let checkpoint = self.before.checkpoint();
         let active = self.before.mode;
-        let checkpoint = if self.cut.first().and_then(|cut| cut.restore) == Some(true) {
-            round_trip(&checkpoint)
-        } else {
-            checkpoint
-        };
+        let checkpoint =
+            if self.cut.first().and_then(|cut| cut.restore) == Some(ContinuationRestore::Restore) {
+                round_trip(&checkpoint)
+            } else {
+                checkpoint
+            };
         let state = match OpeningMusicState::admit(checkpoint.clone(), active, &bank) {
             Ok(state) => state,
             Err(refusal) => return self.check_invalid(&checkpoint, refusal),
@@ -406,7 +413,7 @@ impl OpeningVector {
             "{}",
             self.id
         );
-        assert_eq!(cut.restore, Some(true));
+        assert_eq!(cut.restore, Some(ContinuationRestore::Restore));
         assert!(cut.schedule.is_empty() && cut.work.is_empty());
         assert_eq!(cut.expected.mode, self.before.mode);
         assert_eq!(cut.expected.pass, checkpoint.pass);
@@ -418,7 +425,7 @@ impl OpeningVector {
 
 impl Cut {
     fn check(&self, journey: &mut Journey, bank: &MusicBank, at: &str) {
-        if self.restore == Some(true) {
+        if self.restore == Some(ContinuationRestore::Restore) {
             let restored = round_trip(journey);
             *journey = restored;
         }
@@ -662,11 +669,7 @@ impl Work {
             Publication::Published | Publication::None => Publication::None,
             Publication::Pending => Publication::Pending,
         };
-        let completed = if self.completed == Some(true) {
-            IntroCompletion::Completed
-        } else {
-            IntroCompletion::Pending
-        };
+        let completed = self.completed.unwrap_or(IntroCompletion::Pending);
         OpeningWorkReport::Intro(IntroOpeningReport {
             completed,
             publication,
@@ -731,11 +734,7 @@ impl Expected {
     fn check_scene(&self, journey: &Journey, at: &str) {
         let scene = &journey.scene;
         if let Some(pending) = self.publication_pending {
-            assert_eq!(
-                scene.intro == Publication::Pending,
-                pending,
-                "{at}: retained publication"
-            );
+            assert_eq!(scene.intro, pending, "{at}: retained publication");
         }
         if let Some(way_out) = self.way_out {
             assert_eq!(
@@ -762,7 +761,7 @@ impl Expected {
         assert_eq!(*reply, music.reply(), "{at}: live music reply");
         assert_eq!(state.hold, self.hold, "{at}: hold");
         if let Some(waiting) = self.waiting {
-            assert_eq!(reply.waiting, MusicWaiting::from(waiting), "{at}: waiting");
+            assert_eq!(reply.waiting, waiting, "{at}: waiting");
         }
         if let Some(set) = &self.set {
             assert_eq!(reply.set.as_ref(), Some(set), "{at}: set");
@@ -785,8 +784,13 @@ impl Expected {
                 "{at}: queue"
             );
         }
+        let actual_loading = if music.set_loading().is_some() {
+            SetLoad::LoadingSet
+        } else {
+            SetLoad::Ready
+        };
         if let Some(loading) = self.loading {
-            assert_eq!(music.set_loading().is_some(), loading, "{at}: loading");
+            assert_eq!(actual_loading, loading, "{at}: loading");
         }
     }
 }

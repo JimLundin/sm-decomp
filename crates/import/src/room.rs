@@ -74,11 +74,13 @@ impl BossBits {
         if self.0 & !known != 0 {
             return None;
         }
-        let mut kinds = Set::default();
-        for &(bit, kind) in &BOSS_KINDS {
-            kinds[kind] = self.0 & bit != 0;
-        }
-        Some(kinds)
+        Some(
+            BOSS_KINDS
+                .into_iter()
+                .filter(|&(bit, _)| self.0 & bit != 0)
+                .map(|(_, kind)| kind)
+                .collect(),
+        )
     }
 }
 

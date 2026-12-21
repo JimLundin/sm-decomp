@@ -36,10 +36,12 @@ fn round_trip<T: Serialize + DeserializeOwned + Debug + PartialEq>(value: T) -> 
 }
 
 #[test]
-fn room_marks_keep_the_saved_boolean_flag() {
-    for (flag, boolean) in [(RoomMarkFlag::Clear, false), (RoomMarkFlag::Set, true)] {
-        let door: DoorMark =
-            toml::from_str(&format!("door = 128\nflag = {boolean}")).expect("the saved door loads");
+fn room_marks_save_named_choices() {
+    use types::Quarter::{Open, Solid};
+
+    for (flag, name) in [(RoomMarkFlag::Clear, "Clear"), (RoomMarkFlag::Set, "Set")] {
+        let door: DoorMark = toml::from_str(&format!("door = 128\nflag = \"{name}\""))
+            .expect("the saved door loads");
         assert_eq!(
             door,
             DoorMark {
@@ -49,9 +51,9 @@ fn room_marks_keep_the_saved_boolean_flag() {
         );
         assert_eq!(round_trip(door), door);
 
-        let quarters = [[false, true], [true, false]];
+        let quarters = [[Open, Solid], [Solid, Open]];
         let slope: SlopeMark = toml::from_str(&format!(
-            "geometry.Quarters = [[false, true], [true, false]]\nflag = {boolean}"
+            "geometry.Quarters = [[\"Open\", \"Solid\"], [\"Solid\", \"Open\"]]\nflag = \"{name}\""
         ))
         .expect("the saved slope loads");
         assert_eq!(
@@ -66,16 +68,41 @@ fn room_marks_keep_the_saved_boolean_flag() {
 }
 
 #[test]
-fn packed_slopes_read_and_write_the_saved_boolean_flag() {
-    for (flag, boolean) in [(RoomMarkFlag::Clear, false), (RoomMarkFlag::Set, true)] {
-        let saved = format!("shape = 4\nflip = \"None\"\nflag = {boolean}\n[at]\nx = 1\ny = 2");
+fn packed_slopes_save_named_flags() {
+    for (flag, name) in [(RoomMarkFlag::Clear, "Clear"), (RoomMarkFlag::Set, "Set")] {
+        let saved = format!("shape = 4\nflip = \"None\"\nflag = \"{name}\"\n[at]\nx = 1\ny = 2");
         let slope: PackedSlope = toml::from_str(&saved).unwrap();
         assert_eq!(slope.flag, flag);
         let written = toml::to_string(&slope).unwrap();
         assert!(
             written
                 .lines()
-                .any(|line| line == format!("flag = {boolean}"))
+                .any(|line| line == format!("flag = \"{name}\""))
+        );
+    }
+}
+
+#[test]
+fn saved_terrain_rejects_boolean_quarters_and_flags() {
+    for boolean in ["false", "true"] {
+        assert!(toml::from_str::<DoorMark>(&format!("door = 128\nflag = {boolean}")).is_err());
+        assert!(
+            toml::from_str::<SlopeMark>(&format!(
+                "geometry.Quarters = [[{boolean}, \"Solid\"], [\"Solid\", \"Open\"]]\nflag = \"Clear\""
+            ))
+            .is_err()
+        );
+        assert!(
+            toml::from_str::<SlopeMark>(&format!(
+                "geometry.Quarters = [[\"Open\", \"Solid\"], [\"Solid\", \"Open\"]]\nflag = {boolean}"
+            ))
+            .is_err()
+        );
+        assert!(
+            toml::from_str::<PackedSlope>(&format!(
+                "shape = 4\nflip = \"None\"\nflag = {boolean}\n[at]\nx = 1\ny = 2"
+            ))
+            .is_err()
         );
     }
 }

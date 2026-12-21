@@ -68,7 +68,11 @@ impl FrameOfPlay<'_> {
         let (doorway, dark_there) = self.last_doorway_reached()?;
         Some(Door {
             doorway,
-            items_dark: (self.here_dark.is_dark() || dark_there.is_dark()).into(),
+            items_dark: if self.here_dark.is_dark() || dark_there.is_dark() {
+                ItemVisibility::Dark
+            } else {
+                ItemVisibility::Visible
+            },
         })
     }
 

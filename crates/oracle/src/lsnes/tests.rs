@@ -7,7 +7,7 @@ fn nmi_return() -> Cut {
     Cut::NmiReturn(Nmi {
         kind: NmiKind::Requested,
         interrupted_pc: 0x80_8343,
-        polled: true,
+        pad_poll: crate::PadPoll::Read,
     })
 }
 
@@ -88,6 +88,21 @@ fn a_watch_outside_the_bus_is_refused_before_starting_the_emulator() {
         Lsnes::open_watching(&[], Start::PowerOn, &[0xff_ffff, 0x100_0000]),
         Err(OracleError::Watch)
     ));
+}
+
+#[test]
+fn a_record_announcement_has_one_decimal_size() {
+    let (sender, replies) = mpsc::channel();
+    sender.send(Ok("lsnes startup".to_owned())).unwrap();
+    sender.send(Ok("R 43".to_owned())).unwrap();
+    assert_eq!(announced_size(&replies, Duration::ZERO).unwrap(), 43);
+    for invalid in ["R", "R ", "R +43", "R 43 ", "R 43 trailing"] {
+        sender.send(Ok(invalid.to_owned())).unwrap();
+        assert!(matches!(
+            announced_size(&replies, Duration::ZERO),
+            Err(Cause::Record(_))
+        ));
+    }
 }
 
 #[test]

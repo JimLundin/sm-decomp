@@ -15,12 +15,15 @@ use data::assets::samus::map;
 use data::level::{Block, cell};
 use data::pose::PoseId;
 use game::production::{
-    Production, Rules, SceneContent, Selection as Systems, System, played::intro_rooms as rooms,
+    Production, Rules, SceneContent, Selection as Systems, System,
+    played::{front_end::Actors, intro_rooms as rooms},
 };
 
 use hud::{Ammo, Selectable, Selection};
 use player::pose::Pose;
 use projectiles as beam;
+use scenes::intro::state::FightVisibility;
+use types::options::SpecialSetting;
 use types::{Pair, Position};
 
 const ACTOR_FIELDS: usize = 18;
@@ -29,7 +32,7 @@ fn expected(record: &oracle_record::FrameRecord) -> Result<ExpectedCut, Outcome>
     let wram = &record.wram;
     let (size, cells) = recorded_grid(wram)?;
     let mut fields = grid_fields(size, cells);
-    fields.extend(ActorView::read(wram)?.observations());
+    fields.extend(ActorView::read(wram)?.observations()?);
     fields.push(clock(word(wram, source::NMI_FRAME_COUNTER_WORD)?));
     Ok(ExpectedCut {
         semantics: fields.clone(),
@@ -58,7 +61,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let last = records.qualify(&mut rows, first)?;
     let pending = rows.record(first)?;
     let done = rows.record(last)?;
-    if !super::played::intro::waiting_for_room(&seed.wram, start)?
+    if super::played::intro::waiting_room(&seed.wram)? != Some(start)
         || !finished(&seed)
         || finished(&pending)
         || !finished(&done)
@@ -137,8 +140,8 @@ pub(crate) fn room_content(assets: &data::assets::Content) -> Result<rooms::Cont
     let bad = || data_failure(None, "intro room collision content");
     let intro = &assets.scenes.intro_rooms;
     let flashbacks = game::content::loader::flashback_rooms(intro).map_err(|_| bad())?;
-    let loader = game::content::loader::loader_content(&assets.rooms, flashbacks, |_| None)
-        .map_err(|_| bad())?;
+    let loader =
+        game::content::loader::loader_content(&assets.rooms, flashbacks).map_err(|_| bad())?;
     Ok(rooms::Content::new(&loader))
 }
 
@@ -179,17 +182,18 @@ pub(crate) fn actor(wram: &[u8], content: &appearance::Content) -> Result<rooms:
         shots: Box::new(shots),
         carry: rooms::ActorCarry {
             selection: match observed.selected {
-                0 => Selection::None,
-                1 => Selection::Item(Selectable::Ammo(Ammo::Missiles)),
-                _ => return Err(data_failure(None, "intro room prior item selection")),
+                ObservedSelection::Recognized(selection) => selection,
+                ObservedSelection::Unrecognized(_) => {
+                    return Err(data_failure(None, "intro room prior item selection"));
+                }
             },
             demo: observed.demo,
         },
         turns: player::intro_turns::IntroTurnsState {
             radius: observed.radius,
             poses: player::intro_turns::PoseHistory {
-                last: pose(observed.prior_pose)?,
-                older: pose(observed.older_pose)?,
+                last: observed.prior_pose,
+                older: observed.older_pose,
             },
             previous_centre: observed.previous,
         },
@@ -216,12 +220,6 @@ fn byte(wram: &[u8], at: usize) -> Result<u8, Outcome> {
 
 fn pose(id: u16) -> Result<Pose, Outcome> {
     map::key_of(PoseId(id)).ok_or_else(|| data_failure(None, "intro room prior pose"))
-}
-
-fn pose_id(pose: Pose) -> Result<u16, Outcome> {
-    map::id_of(pose, player::pose::Sprite::Plain)
-        .map(|id| id.0)
-        .ok_or_else(|| data_failure(None, "intro room played pose"))
 }
 
 fn recorded_grid(wram: &[u8]) -> Result<(GridSize, impl Iterator<Item = (u16, u8)> + '_), Outcome> {
@@ -292,16 +290,32 @@ fn clock(count: u16) -> Observation {
     Observation::quantity("intro-room.finished-frames", i64::from(count))
 }
 
+#[derive(serde::Serialize)]
+enum ObservedSelection {
+    Recognized(Selection),
+    Unrecognized(u16),
+}
+
+impl ObservedSelection {
+    const fn recorded(word: u16) -> Self {
+        match word {
+            0 => Self::Recognized(Selection::None),
+            1 => Self::Recognized(Selection::Item(Selectable::Ammo(Ammo::Missiles))),
+            value => Self::Unrecognized(value),
+        }
+    }
+}
+
 struct ActorView {
     centre: Position,
     previous: Position,
-    pose: u16,
-    prior_pose: u16,
-    older_pose: u16,
+    pose: Pose,
+    prior_pose: Pose,
+    older_pose: Pose,
     radius: types::Radius,
     step: u16,
     hold: u16,
-    selected: u16,
+    selected: ObservedSelection,
     missiles: u16,
     energy: u16,
     demo: rooms::DemoPad,
@@ -321,16 +335,16 @@ impl ActorView {
         Ok(Self {
             centre: position(0x0af6)?,
             previous: position(0x0b10)?,
-            pose: w(0x0a1c)?,
-            prior_pose: w(0x0a20)?,
-            older_pose: w(0x0a24)?,
+            pose: pose(w(0x0a1c)?)?,
+            prior_pose: pose(w(0x0a20)?)?,
+            older_pose: pose(w(0x0a24)?)?,
             radius: Pair {
                 x: Wrapping(w(0x0afe)?),
                 y: Wrapping(w(0x0b00)?),
             },
             step: w(0x0a96)?,
             hold: w(0x0a94)?,
-            selected: w(0x09d2)?,
+            selected: ObservedSelection::recorded(w(0x09d2)?),
             missiles: w(0x09c6)?,
             energy: w(0x09c2)?,
             demo: rooms::DemoPad {
@@ -342,28 +356,29 @@ impl ActorView {
         })
     }
 
-    fn observations(&self) -> [Observation; ACTOR_FIELDS] {
-        [
-            ("centre.x", i64::from(self.centre.x.0)),
-            ("centre.y", i64::from(self.centre.y.0)),
-            ("previous.x", i64::from(self.previous.x.0)),
-            ("previous.y", i64::from(self.previous.y.0)),
-            ("pose", i64::from(self.pose)),
-            ("prior-pose", i64::from(self.prior_pose)),
-            ("older-pose", i64::from(self.older_pose)),
-            ("radius.x", i64::from(self.radius.x.0)),
-            ("radius.y", i64::from(self.radius.y.0)),
-            ("clip-step", i64::from(self.step)),
-            ("clip-hold", i64::from(self.hold)),
-            ("selected", i64::from(self.selected)),
-            ("missiles", i64::from(self.missiles)),
-            ("energy", i64::from(self.energy)),
-            ("demo-held", i64::from(self.demo.held.0)),
-            ("demo-pressed", i64::from(self.demo.pressed.0)),
-            ("shot-cooldown", i64::from(self.cooldown)),
-            ("shot-count", i64::from(self.shots)),
-        ]
-        .map(|(field, value)| Observation::quantity(format!("intro-room.actor.{field}"), value))
+    fn observations(&self) -> Result<[Observation; ACTOR_FIELDS], Outcome> {
+        let quantity =
+            |field, value| Observation::quantity(format!("intro-room.actor.{field}"), value);
+        Ok([
+            quantity("centre.x", i64::from(self.centre.x.0)),
+            quantity("centre.y", i64::from(self.centre.y.0)),
+            quantity("previous.x", i64::from(self.previous.x.0)),
+            quantity("previous.y", i64::from(self.previous.y.0)),
+            Observation::encoded("intro-room.actor.pose", &self.pose)?,
+            Observation::encoded("intro-room.actor.prior-pose", &self.prior_pose)?,
+            Observation::encoded("intro-room.actor.older-pose", &self.older_pose)?,
+            quantity("radius.x", i64::from(self.radius.x.0)),
+            quantity("radius.y", i64::from(self.radius.y.0)),
+            quantity("clip-step", i64::from(self.step)),
+            quantity("clip-hold", i64::from(self.hold)),
+            Observation::encoded("intro-room.actor.selected", &self.selected)?,
+            quantity("missiles", i64::from(self.missiles)),
+            quantity("energy", i64::from(self.energy)),
+            quantity("demo-held", i64::from(self.demo.held.0)),
+            quantity("demo-pressed", i64::from(self.demo.pressed.0)),
+            quantity("shot-cooldown", i64::from(self.cooldown)),
+            quantity("shot-count", i64::from(self.shots)),
+        ])
     }
 }
 
@@ -409,18 +424,19 @@ fn actor_fields(
 ) -> Result<[Observation; ACTOR_FIELDS], Outcome> {
     let progress = appearance.animation.progress;
     let selected = match carry.selection {
-        Selection::None => 0,
-        Selection::Item(Selectable::Ammo(Ammo::Missiles)) => 1,
+        selected @ (Selection::None | Selection::Item(Selectable::Ammo(Ammo::Missiles))) => {
+            ObservedSelection::Recognized(selected)
+        }
         Selection::Item(_) | Selection::OneShot(_) => {
             return Err(data_failure(None, "intro room played item selection"));
         }
     };
-    Ok(ActorView {
+    ActorView {
         centre: movement.position,
         previous: turns.previous_centre,
-        pose: pose_id(movement.pose)?,
-        prior_pose: pose_id(turns.poses.last)?,
-        older_pose: pose_id(turns.poses.older)?,
+        pose: movement.pose,
+        prior_pose: turns.poses.last,
+        older_pose: turns.poses.older,
         radius: turns.radius,
         step: u16::from(progress.step().0),
         hold: u16::from(progress.time_left().0),
@@ -431,27 +447,37 @@ fn actor_fields(
         cooldown: shots.cooldown.0,
         shots: shots.count.0,
     }
-    .observations())
+    .observations()
+}
+
+#[derive(serde::Serialize)]
+enum ActorAdmission {
+    Waiting,
+    Admitted,
 }
 
 pub(crate) fn opening_fields(
-    actors: &game::production::played::front_end::Actors,
+    actors: &Actors,
     wram: &[u8],
 ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
     use types::supplies::Ammo;
 
     let raw = |address| raw_word(wram, address, "intro actor entry");
     let quantity = Observation::quantity;
-    let started = raw(0x0a44)? != 0;
-    let mut expected = Vec::from([quantity("intro-actor.started", i64::from(started))]);
-    let mut actual = Vec::from([quantity(
-        "intro-actor.started",
-        i64::from(actors.rooms.is_some()),
-    )]);
-    if started {
+    let recorded = match raw(0x0a44)? {
+        0 => ActorAdmission::Waiting,
+        _ => ActorAdmission::Admitted,
+    };
+    let played = match &actors.rooms {
+        None => ActorAdmission::Waiting,
+        Some(_) => ActorAdmission::Admitted,
+    };
+    let mut expected = Vec::from([Observation::encoded("intro-actor.started", &recorded)?]);
+    let mut actual = Vec::from([Observation::encoded("intro-actor.started", &played)?]);
+    if matches!(recorded, ActorAdmission::Admitted) {
         expected.push(quantity("intro-actor.protection", i64::from(raw(0x18a8)?)));
         expected.push(quantity("intro-actor.push-hold", i64::from(raw(0x18aa)?)));
-        expected.extend(ActorView::read(wram)?.observations());
+        expected.extend(ActorView::read(wram)?.observations()?);
         expected.push(quantity(
             "intro-actor.cannon-delay",
             2_i64.saturating_sub(i64::from(raw(0x0aaa)?)),
@@ -463,32 +489,7 @@ pub(crate) fn opening_fields(
         )?);
     }
     if let Some(room) = &actors.rooms {
-        actual.push(quantity(
-            "intro-actor.protection",
-            i64::from(room.actor.health.protection.get()),
-        ));
-        actual.push(quantity(
-            "intro-actor.push-hold",
-            i64::from(room.actor.samus.movement.knockback.time_left.get()),
-        ));
-        actual.extend(actor_fields(
-            (
-                &room.actor.samus.movement,
-                &room.actor.samus.appearance,
-                room.actor.health.energy.whole,
-            ),
-            (&room.actor.carry, &room.actor.turns),
-            &room.actor.shots,
-            actors.ammunition(Ammo::Missiles).count,
-        )?);
-        actual.push(quantity(
-            "intro-actor.cannon-delay",
-            i64::from(room.actor.samus.appearance.cannon.remaining()),
-        ));
-        let kept = actors
-            .players_map()
-            .ok_or_else(|| data_failure(None, "intro actor without the player's kept map"))?;
-        actual.push(played_controls("intro-actor.saved-buttons", kept)?);
+        played_active_actor(actors, room, &mut actual)?;
     }
     let health = actors
         .energy()
@@ -526,17 +527,53 @@ pub(crate) fn opening_fields(
         expected.push(quantity(field, i64::from(raw(address)?)));
         actual.push(quantity(field, i64::from(value)));
     }
-    expected.push(quantity(
+    let moonwalk = match raw(0x09e4)? {
+        0 => SpecialSetting::Off,
+        _ => SpecialSetting::On,
+    };
+    expected.push(Observation::encoded("intro-actor.moonwalk", &moonwalk)?);
+    actual.push(Observation::encoded(
         "intro-actor.moonwalk",
-        i64::from(raw(0x09e4)? != 0),
-    ));
-    actual.push(quantity(
-        "intro-actor.moonwalk",
-        i64::from(bool::from(actors.entry.settings.moonwalk)),
-    ));
+        &actors.entry.settings.moonwalk,
+    )?);
     expected.push(recorded_controls(wram, "intro-actor.buttons", 0x09b2)?);
     actual.push(played_controls("intro-actor.buttons", actors.buttons())?);
     Ok((expected, actual))
+}
+
+fn played_active_actor(
+    actors: &Actors,
+    room: &rooms::State,
+    fields: &mut Vec<Observation>,
+) -> Result<(), Outcome> {
+    let quantity = Observation::quantity;
+    fields.push(quantity(
+        "intro-actor.protection",
+        i64::from(room.actor.health.protection.get()),
+    ));
+    fields.push(quantity(
+        "intro-actor.push-hold",
+        i64::from(room.actor.samus.movement.knockback.time_left.get()),
+    ));
+    fields.extend(actor_fields(
+        (
+            &room.actor.samus.movement,
+            &room.actor.samus.appearance,
+            room.actor.health.energy.whole,
+        ),
+        (&room.actor.carry, &room.actor.turns),
+        &room.actor.shots,
+        actors.ammunition(Ammo::Missiles).count,
+    )?);
+    fields.push(quantity(
+        "intro-actor.cannon-delay",
+        i64::from(room.actor.samus.appearance.cannon.remaining()),
+    ));
+    let kept = actors
+        .players_map()
+        .ok_or_else(|| data_failure(None, "intro actor without the player's kept map"))?;
+    fields.push(played_controls("intro-actor.saved-buttons", kept)?);
+    Ok(())
 }
 
 fn recorded_controls(wram: &[u8], name: &str, address: usize) -> Result<Observation, Outcome> {
@@ -561,8 +598,12 @@ fn played_controls(
     })
 }
 
-pub(crate) fn fight_shown(wram: &[u8]) -> Result<bool, Outcome> {
-    Ok(raw_word(wram, 0x1a57, "intro fight visibility")? != 0)
+pub(crate) fn fight_visibility(wram: &[u8]) -> Result<FightVisibility, Outcome> {
+    if raw_word(wram, 0x1a57, "intro fight visibility")? == 0 {
+        Ok(FightVisibility::Hidden)
+    } else {
+        Ok(FightVisibility::InFront)
+    }
 }
 
 pub(crate) fn populated(
@@ -572,11 +613,18 @@ pub(crate) fn populated(
     native_room: Option<rooms::Start>,
 ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
     let quantity = Observation::quantity;
-    let mut expected = Vec::from([quantity(
+    let visibility = |room: Option<rooms::Start>| match room {
+        Some(_) => FightVisibility::InFront,
+        None => FightVisibility::Hidden,
+    };
+    let mut expected = Vec::from([Observation::encoded(
         "intro-actor.shown",
-        i64::from(native_room.is_some()),
-    )]);
-    let mut actual = Vec::from([quantity("intro-actor.shown", i64::from(room.is_some()))]);
+        &visibility(native_room),
+    )?]);
+    let mut actual = Vec::from([Observation::encoded(
+        "intro-actor.shown",
+        &visibility(room),
+    )?]);
     if let Some(native_room) = native_room {
         let width = word(wram, source::ROOM_WIDTH_IN_BLOCKS)?;
         let height = word(wram, source::ROOM_HEIGHT_IN_BLOCKS)?;

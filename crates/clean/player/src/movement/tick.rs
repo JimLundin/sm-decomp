@@ -4,27 +4,21 @@ use crate::movement::getaway::GetawaySlowdown;
 use crate::movement::rules::MovementRules;
 use crate::pose::{ClipEnd, Pose};
 use serde::{Deserialize, Serialize};
-use types::{Buttons, Fixed, Parity, Radius, Touch, World};
+use types::{Buttons, Fixed, Parity, Radius, ReachedTouch, World};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum MovementCinematic {
     Active,
     #[default]
     Inactive,
 }
 
-types::stored_choice!(MovementCinematic, false => Inactive, true => Active);
-
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum ElevatorMotion {
     Moving,
     #[default]
     Held,
 }
-
-types::stored_choice!(ElevatorMotion, false => Held, true => Moving);
 
 impl ElevatorMotion {
     #[must_use]
@@ -54,7 +48,7 @@ pub struct MovementTurn<'a, W> {
     pub(crate) body: &'a mut dyn FnMut(Pose) -> Radius,
     pub(crate) world: &'a W,
     pub(crate) rules: &'a MovementRules,
-    pub(crate) reached: Vec<Touch>,
+    pub(crate) reached: Vec<ReachedTouch>,
 }
 
 impl<'a, W: World> MovementTurn<'a, W> {

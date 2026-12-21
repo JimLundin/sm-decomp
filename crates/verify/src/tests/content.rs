@@ -1,3 +1,5 @@
+mod art_round_trip;
+
 use data::plm::{PlmEntry, PlmKind};
 use data::room::RoomKey;
 use import::rom::{Lorom, Rom, RomAddress};
@@ -17,112 +19,86 @@ fn player_rom() -> Rom {
 #[test]
 #[ignore = "requires the player's ROM"]
 fn the_pinned_cartridge_supplies_the_required_content() {
-    assert_eq!(import::content(&player_rom()).err(), None);
-}
+    use data::assets::InvalidContent;
+    use data::cache::{Fault, encode};
 
-#[test]
-#[ignore = "requires the player's ROM"]
-fn standard_background_round_trips_the_rom_sheet() {
-    let rom = player_rom();
-    let image = rom.lorom();
-    let (assets, _) = import::content(&rom).unwrap();
-    let graphics = &assets.ceres.graphics.standard;
-    let encoded = game::exact::art::planar_2bpp(&graphics.background.0).unwrap();
-    let expected = image.read(RomAddress::new(0x9a, 0xb200), 0x2000).unwrap();
-    assert!(
-        encoded
-            .into_iter()
-            .flat_map(u16::to_le_bytes)
-            .eq(expected.iter().copied()),
-        "standard BG3 ROM bytes"
+    use game::content::LoadFault;
+    use game::production::Production;
+    type Envelope = ([u8; 8], [u8; 32], [u8; 32], u32, Vec<u8>);
+
+    let (content, _) = import::content(&player_rom()).unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("base.sm-content");
+    let mut envelope: Envelope = canonical::from_bytes(&encode(&content).unwrap()).unwrap();
+    let mut installed = |trial: &data::assets::Content| {
+        envelope.4 = canonical::try_to_bytes(trial).unwrap();
+        std::fs::write(&path, canonical::try_to_bytes(&envelope).unwrap()).unwrap();
+        Production::load(&path, None).err()
+    };
+    assert_eq!(installed(&content), None);
+    let mut changed = content.clone();
+    std::sync::Arc::make_mut(&mut changed.ceres.graphics).beam.0[0].0[0][0] ^= 1;
+    assert_eq!(
+        installed(&changed),
+        Some(LoadFault::Base(Fault::Fingerprint))
     );
-}
-
-#[test]
-#[ignore = "requires the player's ROM"]
-fn standard_objects_round_trip_the_rom_sheet() {
-    use game::production::played::room_video::RoomVideo;
-
-    let rom = player_rom();
-    let image = rom.lorom();
-    let (assets, _) = import::content(&rom).unwrap();
-    let graphics = &assets.ceres.graphics.standard;
-    let expected = image.read(RomAddress::new(0x9a, 0xd200), 0x2e00).unwrap();
-    let mut video = RoomVideo::default();
-    video.standard_graphics(graphics, 0).unwrap();
-    video
-        .finish_standard_objects(&graphics.sprites, &[])
-        .unwrap();
-    let words = video
-        .video
-        .memory
-        .vram
-        .get(0x6000..0x6000_usize.saturating_add(expected.len() / 2))
-        .unwrap();
-    assert_eq!(words.len().saturating_mul(2), expected.len());
-    let difference = words
-        .iter()
-        .flat_map(|word| word.to_le_bytes())
-        .zip(expected)
-        .position(|(actual, &expected)| actual != expected);
-    assert_eq!(difference, None, "standard object ROM byte offset");
-}
-
-#[test]
-#[ignore = "requires the player's ROM"]
-fn samus_strips_encode_the_independent_cartridge_spans() {
-    use data::assets::samus::TileStrip;
-    use game::exact::art::planar_4bpp;
-
-    let image = player_rom();
-    let rom = image.lorom();
-    let (assets, places) = import::content(&image).unwrap();
-    let compare = |strip: &TileStrip, source, count, family, id| {
-        let expected = rom.read(source, count).unwrap();
-        assert!(
-            planar_4bpp(strip.tiles()) == expected,
-            "Samus {family} strip {id} differs"
+    let mut reject = |edit: fn(&mut data::assets::Content), expected| {
+        let mut trial = content.clone();
+        edit(&mut trial);
+        assert_eq!(encode(&trial), Err(Fault::Content(expected)));
+        assert_eq!(
+            installed(&trial),
+            Some(LoadFault::Base(Fault::Content(expected)))
         );
     };
-    let uploads = &assets.samus_body.uploads;
-    assert_eq!(uploads.len(), places.samus_tile_pointers.len());
-    assert_eq!(uploads.len(), places.samus_sources.len());
-    for (index, upload) in uploads.iter().enumerate() {
-        let pointer = places.samus_tile_pointers[index];
-        let &[lo, hi, bank, first_lo, first_hi, second_lo, second_hi] = rom
-            .read(RomAddress::new(0x92, pointer), 7)
-            .unwrap()
-            .first_chunk::<7>()
-            .unwrap();
-        let offset = u16::from_le_bytes([lo, hi]);
-        let first = u16::from_le_bytes([first_lo, first_hi]);
-        let second = u16::from_le_bytes([second_lo, second_hi]);
-        let first_count = if first == 0 {
-            0x1_0000
-        } else {
-            usize::from(first)
-        };
-        let source = RomAddress::new(bank, offset);
-        assert_eq!(places.samus_sources[index], source.into());
-        compare(&upload.first, source, first_count, "ordinary first", index);
-        assert_eq!(upload.second.is_some(), second != 0);
-        if let Some(strip) = &upload.second {
-            let source = RomAddress::new(bank, offset.wrapping_add(first));
-            compare(strip, source, usize::from(second), "ordinary second", index);
-        }
-    }
-    let uploads = &assets.standing_samus.uploads;
-    assert_eq!(uploads.len(), places.samus_standing_sources.len());
-    for (&id, strip) in uploads {
-        let source = places.samus_standing_sources.get(&id).unwrap();
-        compare(
-            strip,
-            RomAddress::new(source.from.bank, source.from.offset),
-            usize::from(source.words).wrapping_mul(2),
-            "standing",
-            usize::from(id.0),
-        );
-    }
+    reject(
+        |c| {
+            std::sync::Arc::make_mut(&mut c.ceres.graphics)
+                .shaft
+                .overlay
+                .0
+                .clear();
+        },
+        InvalidContent::ShaftOverlayTiles,
+    );
+    reject(
+        |c| {
+            std::sync::Arc::make_mut(&mut c.ceres.graphics)
+                .shaft_effects
+                .clear();
+        },
+        InvalidContent::ShaftEffects,
+    );
+    reject(
+        |c| c.ceres.flyby.art.baby[1].clear(),
+        InvalidContent::FlybyBaby(1),
+    );
+    reject(
+        |c| c.ceres.flyby.art.wings[0][1].tiles.clear(),
+        InvalidContent::FlybyWings(0),
+    );
+    reject(
+        |c| c.scenes.flashback.art.brain.clear(),
+        InvalidContent::FlashbackBrain(scenes::flashback::ClipImage(1)),
+    );
+    reject(
+        |c| {
+            std::sync::Arc::make_mut(&mut c.ceres.graphics)
+                .beam
+                .0
+                .clear();
+        },
+        InvalidContent::ArrivalBeam,
+    );
+
+    let planet = content.scenes.zebes.scene.planet.planet.picture;
+    reject(
+        |c| {
+            let planet = c.scenes.zebes.scene.planet.planet.picture;
+            c.scenes.zebes.art.pictures.retain(|(id, _)| *id != planet);
+        },
+        InvalidContent::ZebesPicture(planet),
+    );
 }
 
 #[test]

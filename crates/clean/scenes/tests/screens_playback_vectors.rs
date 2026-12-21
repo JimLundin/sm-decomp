@@ -165,16 +165,9 @@ struct InputRecord {
 }
 
 #[derive(Clone, Copy, Deserialize)]
-#[serde(from = "bool")]
 enum ActorTurn {
     Ran,
     Held,
-}
-
-impl From<bool> for ActorTurn {
-    fn from(ran: bool) -> Self {
-        if ran { Self::Ran } else { Self::Held }
-    }
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -220,7 +213,7 @@ const fn action(name: ActionName) -> PadAction {
 }
 
 fn set(names: &[ActionName]) -> Set<PadAction> {
-    names.iter().map(|&name| (action(name), true)).collect()
+    names.iter().map(|&name| action(name)).collect()
 }
 
 fn sample(record: &SampleRecord) -> PadSample {
@@ -297,31 +290,6 @@ fn scene_pad(vector: &Vector, invented: &HashMap<String, ContentRecord>) -> Scen
     }
 }
 
-struct VectorReadings<'a> {
-    id: &'a str,
-    x: Option<u16>,
-    crossfade: Option<u16>,
-}
-
-impl TurnReadings for VectorReadings<'_> {
-    fn samus_x(&self) -> WholeX {
-        let Some(x) = self.x else {
-            panic!("{}: read x, which the vector doesn't supply", self.id);
-        };
-        WholeX(x)
-    }
-
-    fn crossfade(&self) -> CrossfadeCount {
-        let Some(crossfade) = self.crossfade else {
-            panic!(
-                "{}: read crossfade, which the vector doesn't supply",
-                self.id
-            );
-        };
-        CrossfadeCount(crossfade)
-    }
-}
-
 fn vectors() -> Vec<Vector> {
     vector_file::load_vectors("screens-playback").expect("the vector file reads")
 }
@@ -337,6 +305,29 @@ const fn in_timeline(phase: PhaseName) -> bool {
     )
 }
 
+fn readings(vector: &Vector, start: Option<SceneStart>) -> Option<TurnReadings> {
+    if matches!(vector.input.actor_turn, ActorTurn::Held) {
+        return None;
+    }
+    let phase = match start {
+        Some(SceneStart::Battle) => PhaseName::Battle,
+        Some(SceneStart::Discovery) => PhaseName::Approach,
+        None => vector.before.phase,
+    };
+    let x = match (phase, vector.input.x) {
+        (PhaseName::Approach, None) => panic!("{}: approach requires x", vector.id),
+        (_, x) => x.unwrap_or_default(),
+    };
+    let crossfade = match (phase, vector.input.crossfade) {
+        (PhaseName::Watch, None) => panic!("{}: watch requires crossfade", vector.id),
+        (_, crossfade) => crossfade.unwrap_or_default(),
+    };
+    Some(TurnReadings {
+        samus_x: WholeX(x),
+        crossfade: CrossfadeCount(crossfade),
+    })
+}
+
 fn run(vector: &Vector, invented: &HashMap<String, ContentRecord>) -> Vec<String> {
     let id = &vector.id;
     let scene_pad = scene_pad(vector, invented);
@@ -345,16 +336,24 @@ fn run(vector: &Vector, invented: &HashMap<String, ContentRecord>) -> Vec<String
         StartName::Battle => SceneStart::Battle,
         StartName::Approach => SceneStart::Discovery,
     });
-    let readings = VectorReadings {
-        id,
-        x: vector.input.x,
-        crossfade: vector.input.crossfade,
-    };
-    let actor_turn: Option<&dyn TurnReadings> = match vector.input.actor_turn {
-        ActorTurn::Ran => Some(&readings),
-        ActorTurn::Held => None,
-    };
+    let actor_turn = readings(vector, start);
+    let before = state;
     let report = play_turn(&mut state, &scene_pad, start, actor_turn);
+    if let Some(readings) = actor_turn {
+        let alternate = TurnReadings {
+            samus_x: WholeX(vector.input.x.unwrap_or(u16::MAX)),
+            crossfade: CrossfadeCount(vector.input.crossfade.unwrap_or(u16::MAX)),
+        };
+        if alternate != readings {
+            let mut from_same_place = before;
+            let again = play_turn(&mut from_same_place, &scene_pad, start, Some(alternate));
+            assert_eq!(again, report, "{id}: output depends on an absent reading");
+            assert_eq!(
+                from_same_place, state,
+                "{id}: phase depends on an absent reading"
+            );
+        }
+    }
 
     let mut failures = Vec::new();
     let after = phase(id, &vector.after);
@@ -443,8 +442,8 @@ fn check_content(id: &str, scene_pad: &ScenePad) {
             let pressed_held = hold
                 .sample
                 .pressed
-                .iter()
-                .all(|(action, &pressed)| !pressed || hold.sample.held[action]);
+                .members()
+                .all(|action| hold.sample.held.contains(action));
             assert!(pressed_held, "{id}: a fresh press not held");
         }
     }

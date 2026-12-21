@@ -2,6 +2,7 @@ use super::{
     DiscoveryOrder, DiscoveryState, EggStage, ExpectedCut, FrameRecord, HatchObservation,
     Observation, Pair, word,
 };
+use crate::replay::result::Outcome;
 use actors::clock::Participation;
 use game::state::video::NmiBatch;
 use render::budget::Placing;
@@ -10,6 +11,7 @@ use render::sprite::{
     SpriteColourRow, SpriteDrawRequest, SpriteFigure, SpriteLayer, SpritePicture, SpritePiece,
     SpritePriority, SpriteSize,
 };
+use rooms::doors::PassagePublication;
 use scenes::clip;
 use scenes::discovery::{
     DiscoveryReply,
@@ -40,45 +42,66 @@ impl Native {
         &mut self,
         previous: &FrameRecord,
         current: &FrameRecord,
-    ) -> Option<Vec<Observation>> {
+    ) -> Option<Snapshot> {
         self.semantic(current, &sounds(previous, current)?)
     }
 
-    pub(crate) fn at(&mut self, prev: &FrameRecord, r: &FrameRecord) -> Option<ExpectedCut> {
-        let finished = crate::replay::played::platform::finished(r);
+    pub(crate) fn at(
+        &mut self,
+        prev: &FrameRecord,
+        r: &FrameRecord,
+    ) -> Option<Result<ExpectedCut, Outcome>> {
+        let publication = if crate::replay::played::platform::finished(r) {
+            PassagePublication::Publishes
+        } else {
+            PassagePublication::Held
+        };
         let offers = sounds(prev, r)?;
         let semantics = self.semantic(r, &offers)?;
-        let mut fields = semantics.clone();
         let reply = if word(r, 0x1f51) == 0xb370 && word(prev, 0x1f51) != 0xb370 {
             DiscoveryReply::ReadyForPageThree
         } else {
             DiscoveryReply::Playing
         };
-        let room = if finished && word(prev, 0x1a57) != 0 {
+        let room = if publication == PassagePublication::Publishes && word(prev, 0x1a57) != 0 {
             Participation::Ran
         } else {
             Participation::Skipped
         };
-        fields.extend(effects(offers.into_iter(), reply, room));
-        fields.push(picture(if finished { Some(native_oam(r)?) } else { None }));
-        Some(ExpectedCut {
-            semantic_count: semantics.len(),
-            output_count: fields.len().checked_sub(semantics.len())?,
-            fields,
-            semantics,
-            replies: 0,
-        })
+        let drawing = match publication {
+            PassagePublication::Publishes => Some(native_oam(r)?),
+            PassagePublication::Held => None,
+        };
+        Some(
+            effects(offers.into_iter(), reply, room).and_then(|effects| {
+                let semantics = semantics.fields()?;
+                let output_count = effects.len().saturating_add(1);
+                let mut fields = semantics.clone();
+                fields.extend(effects);
+                fields.push(picture(drawing.as_ref())?);
+                Ok(ExpectedCut {
+                    semantic_count: semantics.len(),
+                    output_count,
+                    fields,
+                    semantics,
+                    replies: 0,
+                })
+            }),
+        )
     }
 
-    fn semantic(&mut self, r: &FrameRecord, offers: &[(u16, u16)]) -> Option<Vec<Observation>> {
-        if offers.iter().any(|(id, _)| *id == 0x0323) {
+    fn semantic(&mut self, r: &FrameRecord, offers: &[Sound]) -> Option<Snapshot> {
+        if offers
+            .iter()
+            .any(|&(group, id, _)| group == sound::SoundGroup::Contact && id == 35)
+        {
             self.slime = Slime::Shed;
         }
-        let egg = self.egg(r)?.bytes();
-        let [baby, pulse] = if word(r, 0x1b37) == 0 {
-            [Vec::new(), Vec::new()]
+        let egg = self.egg(r)?;
+        let baby = if word(r, 0x1b37) == 0 {
+            None
         } else {
-            hatchling(r, self.slime)?
+            Some(hatchling(r, self.slime)?)
         };
         let [fragments, droplets] = particles(r)?;
         let order = match word(r, 0x1a57) {
@@ -87,10 +110,13 @@ impl Native {
             0xffff => DiscoveryOrder::SamusFirst,
             _ => return None,
         };
-        Some(semantic_fields(
-            [egg, baby, pulse, fragments, droplets],
+        Some(Snapshot {
+            egg,
+            baby,
+            fragments,
+            droplets,
             order,
-        ))
+        })
     }
     fn egg(&mut self, r: &FrameRecord) -> Option<EggStage> {
         if word(r, 0x1b39) == 0 {
@@ -109,31 +135,20 @@ impl Native {
     }
 }
 
-impl EggStage {
-    fn bytes(self) -> Vec<u8> {
-        match self {
-            Self::Absent => vec![0],
-            Self::Waiting => vec![1],
-            Self::Hatching(age) => hatching(age),
-            Self::Spent => vec![3],
-        }
-    }
-}
-
 impl HatchObservation {
-    pub(super) fn cut(self) -> ExpectedCut {
-        let egg = field("egg", self.egg.bytes());
-        ExpectedCut {
-            fields: vec![egg.clone(), page_three(self.reply)],
+    pub(super) fn cut(self) -> Result<ExpectedCut, Outcome> {
+        let egg = Observation::encoded("discovery.egg", &self.egg)?;
+        Ok(ExpectedCut {
+            fields: vec![egg.clone(), page_three(self.reply)?],
             semantics: vec![egg],
             semantic_count: 1,
             output_count: 1,
             replies: 0,
-        }
+        })
     }
 }
 
-fn hatchling(r: &FrameRecord, slime: Slime) -> Option<[Vec<u8>; 2]> {
+fn hatchling(r: &FrameRecord, slime: Slime) -> Option<Baby> {
     let motion = match word(r, 0x1b57) {
         0xba5e => BabyMotion::Inside,
         0xba73 => BabyMotion::Rising {
@@ -161,7 +176,11 @@ fn hatchling(r: &FrameRecord, slime: Slime) -> Option<[Vec<u8>; 2]> {
         ),
         _ => return None,
     };
-    Some([baby(position(r, 13), motion), age_bytes(pulse)])
+    Some(Baby {
+        place: position(r, 13),
+        motion,
+        pulse,
+    })
 }
 
 fn speed(record: &FrameRecord, at: usize) -> Option<Speed> {
@@ -172,7 +191,7 @@ fn speed(record: &FrameRecord, at: usize) -> Option<Speed> {
     i8::try_from(value / 32).ok().map(Speed)
 }
 
-fn particles(r: &FrameRecord) -> Option<[Vec<u8>; 2]> {
+fn particles(r: &FrameRecord) -> Option<[Vec<Particle>; 2]> {
     let mut fragments = Vec::new();
     let mut drops = Vec::new();
     for slot in 0_usize..13 {
@@ -183,15 +202,15 @@ fn particles(r: &FrameRecord) -> Option<[Vec<u8>; 2]> {
         let place = position(r, slot);
         match word(r, 0x1a5d_usize.saturating_add(at)) {
             0x8f7e | 0x8f85 | 0x8f8c | 0x8f93 | 0x8f9a | 0x8fa1 if steps <= 38 => {
-                fragments.push(particle(identity, place, None, steps));
+                fragments.push(particle(identity, place, ParticleAge::Fragment(steps)));
             }
-            0x8fa8 => drops.push(particle(identity, place, Some(false), steps)),
+            0x8fa8 => drops.push(particle(identity, place, ParticleAge::Falling(steps))),
             ptr @ (0x8faf | 0x8fb6 | 0x8fbd | 0x8fc4) => {
                 let step = (ptr.checked_sub(0x8faf)? / 7).checked_mul(10)?;
                 let age = step
                     .checked_add(10)?
                     .checked_sub(word(r, 0x1b5d_usize.saturating_add(at)))?;
-                drops.push(particle(identity, place, Some(true), age));
+                drops.push(particle(identity, place, ParticleAge::Splashing(age)));
             }
             _ => {}
         }
@@ -199,10 +218,9 @@ fn particles(r: &FrameRecord) -> Option<[Vec<u8>; 2]> {
     if fragments.len() > MOST_FRAGMENTS || drops.len() > MOST_DROPLETS {
         return None;
     }
-    Some([fragments, drops].map(|mut pieces| {
-        pieces.sort_by_key(|row| row.first().copied());
-        pieces.into_iter().flatten().collect()
-    }))
+    fragments.sort_by_key(|part| part.identity);
+    drops.sort_by_key(|part| part.identity);
+    Some([fragments, drops])
 }
 
 fn position(r: &FrameRecord, slot: usize) -> RoomPoint {
@@ -223,23 +241,25 @@ fn position(r: &FrameRecord, slot: usize) -> RoomPoint {
 struct Queue {
     end: usize,
     slots: usize,
-    library: u8,
+    library: sound::SoundGroup,
     code: u8,
 }
 
-fn sounds(prev: &FrameRecord, r: &FrameRecord) -> Option<Vec<(u16, u16)>> {
+type Sound = (sound::SoundGroup, u8, sound::CueAllowance);
+
+fn sounds(prev: &FrameRecord, r: &FrameRecord) -> Option<Vec<Sound>> {
     let mut events = Vec::new();
     for queue in [
         Queue {
             end: 0x647,
             slots: 0x666,
-            library: 2,
+            library: sound::SoundGroup::Ambient,
             code: 11,
         },
         Queue {
             end: 0x648,
             slots: 0x676,
-            library: 3,
+            library: sound::SoundGroup::Contact,
             code: 35,
         },
     ] {
@@ -252,7 +272,7 @@ fn collect_queue_sounds(
     previous: &FrameRecord,
     current: &FrameRecord,
     queue: Queue,
-    events: &mut Vec<(u16, u16)>,
+    events: &mut Vec<Sound>,
 ) -> Option<()> {
     let mut head = *previous.wram.get(queue.end)?;
     let stop = *current.wram.get(queue.end)?;
@@ -265,153 +285,133 @@ fn collect_queue_sounds(
             .get(queue.slots.checked_add(usize::from(head))?)?
             == queue.code
         {
-            events.push((u16::from_be_bytes([queue.library, queue.code]), 6));
+            events.push((queue.library, queue.code, sound::CueAllowance::Six));
         }
         head = head.wrapping_add(1) % 16;
     }
     Some(())
 }
 
-fn field(name: &str, bytes: Vec<u8>) -> Observation {
-    Observation {
-        field: format!("discovery.{name}"),
-        bytes,
+pub(super) struct Snapshot {
+    egg: EggStage,
+    baby: Option<Baby>,
+    fragments: Vec<Particle>,
+    droplets: Vec<Particle>,
+    order: DiscoveryOrder,
+}
+
+struct Baby {
+    place: RoomPoint,
+    motion: BabyMotion,
+    pulse: Option<u16>,
+}
+
+impl Snapshot {
+    pub(super) fn fields(self) -> Result<Vec<Observation>, Outcome> {
+        let pulse = self.baby.as_ref().and_then(|baby| baby.pulse);
+        let baby = self.baby.map(|baby| (baby.place, baby.motion));
+        Ok(Vec::from([
+            Observation::encoded("discovery.egg", &self.egg)?,
+            Observation::encoded("discovery.baby", &baby)?,
+            Observation::encoded("discovery.pulse", &pulse)?,
+            Observation::encoded("discovery.fragments", &self.fragments)?,
+            Observation::encoded("discovery.droplets", &self.droplets)?,
+            Observation::encoded("discovery.order", &self.order)?,
+        ]))
     }
 }
 
-fn point(place: RoomPoint, bytes: &mut Vec<u8>) {
-    bytes.extend_from_slice(&place.x.0.to_le_bytes());
-    bytes.extend_from_slice(&place.y.0.to_le_bytes());
-}
-
-const fn rank(order: DiscoveryOrder) -> u8 {
-    match order {
-        DiscoveryOrder::Hidden => 0,
-        DiscoveryOrder::SceneFirst => 1,
-        DiscoveryOrder::SamusFirst => 2,
-    }
-}
-
-fn hatching(age: u16) -> Vec<u8> {
-    let [lo, hi] = age.to_le_bytes();
-    Vec::from([2, lo, hi])
-}
-
-pub(crate) fn state(
-    owner: &DiscoveryState,
-    scene: Option<&DiscoveryScene>,
-) -> Option<Vec<Observation>> {
+pub(crate) fn state(owner: &DiscoveryState, scene: Option<&DiscoveryScene>) -> Option<Snapshot> {
     let egg = match owner.egg {
-        Egg::Absent => Vec::from([0]),
-        Egg::Waiting => Vec::from([1]),
-        Egg::Hatching { age, .. } => hatching(age),
-        Egg::Spent => Vec::from([3]),
+        Egg::Absent => EggStage::Absent,
+        Egg::Waiting => EggStage::Waiting,
+        Egg::Hatching { age, .. } => EggStage::Hatching(age),
+        Egg::Spent => EggStage::Spent,
     };
-    let [baby, pulse] = if let Some(hatchling) = owner.baby {
-        let age = match hatchling.pulse {
+    let baby = if let Some(hatchling) = owner.baby {
+        let pulse = match hatchling.pulse {
             Pulse::Unseen => None,
             Pulse::Showing(cursor) => Some(clip::age(cursor, &scene?.baby)?),
         };
-        [baby(hatchling.place, hatchling.motion), age_bytes(age)]
+        Some(Baby {
+            place: hatchling.place,
+            motion: hatchling.motion,
+            pulse,
+        })
     } else {
-        [Vec::new(), Vec::new()]
+        None
     };
     let fragments = owner
         .fragments
         .as_slice()
         .iter()
-        .flat_map(|part| particle(part.identity.0, part.place, None, part.steps))
+        .map(|part| {
+            particle(
+                part.identity.0,
+                part.place,
+                ParticleAge::Fragment(part.steps),
+            )
+        })
         .collect();
     let mut droplets = Vec::new();
     for drop in owner.droplets.as_slice() {
-        let (splashing, age) = match drop.stage {
-            DropletStage::Falling { steps } => (false, steps),
-            DropletStage::Splashing { show } => (true, clip::age(show, &scene?.splash)?),
+        let age = match drop.stage {
+            DropletStage::Falling { steps } => ParticleAge::Falling(steps),
+            DropletStage::Splashing { show } => {
+                ParticleAge::Splashing(clip::age(show, &scene?.splash)?)
+            }
         };
-        droplets.extend(particle(drop.identity.0, drop.place, Some(splashing), age));
+        droplets.push(particle(drop.identity.0, drop.place, age));
     }
-    Some(semantic_fields(
-        [egg, baby, pulse, fragments, droplets],
-        owner.order,
-    ))
+    Some(Snapshot {
+        egg,
+        baby,
+        fragments,
+        droplets,
+        order: owner.order,
+    })
 }
 
-fn age_bytes(age: Option<u16>) -> Vec<u8> {
-    age.into_iter().flat_map(u16::to_le_bytes).collect()
+#[derive(serde::Serialize)]
+enum ParticleAge {
+    Fragment(u16),
+    Falling(u16),
+    Splashing(u16),
 }
 
-fn particle(identity: u8, place: RoomPoint, splashing: Option<bool>, age: u16) -> Vec<u8> {
-    let mut bytes = Vec::from([identity]);
-    point(place, &mut bytes);
-    bytes.extend(splashing.map(u8::from));
-    bytes.extend(age.to_le_bytes());
-    bytes
+#[derive(serde::Serialize)]
+struct Particle {
+    identity: u8,
+    place: RoomPoint,
+    age: ParticleAge,
 }
 
-fn baby(place: RoomPoint, motion: BabyMotion) -> Vec<u8> {
-    let mut baby = Vec::new();
-    point(place, &mut baby);
-    match motion {
-        BabyMotion::Inside => baby.push(0),
-        BabyMotion::Rising { vertical, slime } => baby.extend([
-            1,
-            vertical.0.cast_unsigned(),
-            u8::from(slime == Slime::Shed),
-        ]),
-        BabyMotion::Hovering { left } => baby.extend([2, left]),
-        BabyMotion::Following { velocity, cry } => baby.extend([
-            3,
-            velocity.x.0.cast_unsigned(),
-            velocity.y.0.cast_unsigned(),
-            cry,
-        ]),
+const fn particle(identity: u8, place: RoomPoint, age: ParticleAge) -> Particle {
+    Particle {
+        identity,
+        place,
+        age,
     }
-    baby
 }
 
-fn semantic_fields(bytes: [Vec<u8>; 5], order: DiscoveryOrder) -> Vec<Observation> {
-    ["egg", "baby", "pulse", "fragments", "droplets"]
-        .into_iter()
-        .zip(bytes)
-        .map(|(name, value)| field(name, value))
-        .chain(core::iter::once(field("order", Vec::from([rank(order)]))))
-        .collect()
-}
-
-pub(super) fn page_three(reply: DiscoveryReply) -> Observation {
-    field(
-        "page-three",
-        vec![u8::from(reply == DiscoveryReply::ReadyForPageThree)],
-    )
+pub(super) fn page_three(reply: DiscoveryReply) -> Result<Observation, Outcome> {
+    Observation::encoded("discovery.page-three", &reply)
 }
 
 pub(crate) fn effects(
-    sounds: impl Iterator<Item = (u16, u16)>,
+    sounds: impl Iterator<Item = Sound>,
     reply: DiscoveryReply,
     room: Participation,
-) -> [Observation; 3] {
-    let mut offers = Vec::new();
-    for (sound, allowance) in sounds {
-        offers.extend(sound.to_le_bytes());
-        offers.extend(allowance.to_le_bytes());
-    }
-    [
-        field("sounds", offers),
-        page_three(reply),
-        field(
-            "room-turn",
-            Vec::from([u8::from(room == Participation::Ran)]),
-        ),
-    ]
+) -> Result<[Observation; 3], Outcome> {
+    Ok([
+        Observation::encoded("discovery.sounds", &sounds.collect::<Vec<_>>())?,
+        page_three(reply)?,
+        Observation::encoded("discovery.room-turn", &room)?,
+    ])
 }
 
-pub(crate) fn picture(oam: Option<(DiscoveryOrder, Vec<u8>)>) -> Observation {
-    let mut bytes = Vec::new();
-    if let Some((order, pieces)) = oam {
-        bytes.push(rank(order));
-        bytes.extend(pieces);
-    }
-    field("oam", bytes)
+pub(crate) fn picture(oam: Option<&(DiscoveryOrder, Vec<u8>)>) -> Result<Observation, Outcome> {
+    Observation::encoded("discovery.oam", &oam)
 }
 
 fn native_oam(r: &FrameRecord) -> Option<(DiscoveryOrder, Vec<u8>)> {
@@ -531,18 +531,27 @@ pub(crate) fn check_caret(
     let native_high = crate::source::OAM_HIGH_TABLE
         .read(&native.wram)
         .map_err(|_| super::data_failure(Some(cut), "native discovery caret settings"))?;
-    let expected = caret_projection(native_low.as_chunks::<4>().0.iter().copied(), native_high);
+    let expected = caret_projection(native_low.as_chunks::<4>().0.iter().copied(), native_high)?;
     let written = batch
         .oam
         .low
         .iter()
         .map(|e| [e.x, e.y, e.tile, e.attributes]);
-    let actual = caret_projection(written, &batch.oam.high);
+    let actual = caret_projection(written, &batch.oam.high)?;
     super::super::compared(cut, &expected, &actual)
 }
 
 #[cfg(test)]
-fn caret_projection(entries: impl Iterator<Item = [u8; 4]>, high: &[u8]) -> [Observation; 2] {
+fn caret_projection(
+    entries: impl Iterator<Item = [u8; 4]>,
+    high: &[u8],
+) -> Result<[Observation; 2], Outcome> {
+    #[derive(PartialEq, serde::Serialize)]
+    enum Layer {
+        Caret,
+        Scene,
+        Room,
+    }
     let mut caret = Vec::new();
     let mut order = Vec::new();
     for (slot, sprite) in entries.enumerate() {
@@ -555,14 +564,20 @@ fn caret_projection(entries: impl Iterator<Item = [u8; 4]>, high: &[u8]) -> [Obs
                 caret.extend(sprite);
                 let settings = high[slot / 4] >> (slot % 4).strict_mul(2);
                 caret.push(settings & 3);
-                6
+                Layer::Caret
             }
-            7 => 7,
-            _ => 0,
+            7 => Layer::Scene,
+            _ => Layer::Room,
         };
         if order.last() != Some(&cohort) {
             order.push(cohort);
         }
     }
-    [field("caret", caret), field("caret-order", order)]
+    Ok([
+        Observation {
+            field: "discovery.caret".to_owned(),
+            bytes: caret,
+        },
+        Observation::encoded("discovery.caret-order", &order)?,
+    ])
 }

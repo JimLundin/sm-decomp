@@ -196,20 +196,17 @@ pub struct Beat {
     pub unless: &'static [&'static [Test]],
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum AimStep {
     KeepsPlace,
     StepsForward,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum AnimationHandover {
     NoHandover,
     HandedOver,
 }
-
-types::stored_choice!(AnimationHandover, false => NoHandover, true => HandedOver);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RowPlace {

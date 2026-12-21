@@ -102,17 +102,17 @@ impl Samus {
     ) -> Asked<MovesMade, W> {
         let mut made = MovesMade::still(*self);
         self.vertical.end_rise(situation.doing, t.frame.pad);
-        let walled = if self.rides_the_elevator(t.frame) {
+        let stop = if self.rides_the_elevator(t.frame) {
             self.ride_down(&mut made, t)?;
-            false
+            None
         } else if self.pose.facing == Facing::Screen {
-            false
+            None
         } else {
             self.move_as_posed(situation, &mut made, t)?
         };
         made.left = *self;
         self.vertical.meet_in_moves(made.met);
-        if walled && self.pose.action == Action::Running {
+        if stop.is_some() && self.pose.action == Action::Running {
             made.met = Some(Met::Wall);
         }
         Ok(made)
@@ -144,7 +144,7 @@ impl Samus {
         s: &Situation,
         made: &mut MovesMade,
         t: &mut MovementTurn<W>,
-    ) -> Asked<bool, W> {
+    ) -> Asked<Option<Stop>, W> {
         let moves = self.motion(s);
         made.run_button_dash = self.run.dash_for_moves(moves, t);
         let stride = self.run.stride(moves, (self.pose.facing, self.vertical), t);
@@ -155,7 +155,11 @@ impl Samus {
             to: self.moving_to(moves),
             speed,
         };
-        let walled = stride != Stride::Nothing && self.walk(walk, &mut made.travelled, t)?;
+        let stop = if stride == Stride::Nothing {
+            None
+        } else {
+            self.walk(walk, &mut made.travelled, t)?
+        };
         if matches!(
             s.doing,
             Doing::Standing | Doing::AgainstWall | Doing::Turning
@@ -179,7 +183,7 @@ impl Samus {
             made.met = met;
             made.floor_stop = floor_stop;
         }
-        Ok(walled)
+        Ok(stop)
     }
 
     fn vertical_move<W: World>(
@@ -220,10 +224,10 @@ impl Samus {
         t: &mut MovementTurn<W>,
     ) -> Asked<(), W> {
         let (push, by) = travelled_push;
-        let stopped = self.vertical_step(by, travelled, t)?;
+        let stop = self.vertical_step(by, travelled, t)?;
         if push == Push::Up {
             self.vertical.grow(t.rules);
-        } else if stopped {
+        } else if stop.is_some() {
             self.vertical.stand();
             self.run.stop();
         }
@@ -239,7 +243,7 @@ impl Samus {
         self.run.way = Side::of(self.pose.facing);
         let pull_speed = self.getaway_release_speed.unwrap_or(amount);
         let by = self.pull(pull_speed, t);
-        Ok(if self.vertical_step(by, travelled, t)? {
+        Ok(if self.vertical_step(by, travelled, t)?.is_some() {
             Met::Floor
         } else {
             Met::NoFloor
@@ -259,11 +263,11 @@ impl Samus {
         by: Fixed,
         travelled: &mut DirectionalTravels,
         t: &mut MovementTurn<W>,
-    ) -> Asked<bool, W> {
+    ) -> Asked<Option<Stop>, W> {
         let moved = self.move_up_or_down(by, t)?;
         travelled[vertical_heading(by)] = moved.accepted;
         self.take_result(&moved);
-        Ok(moved.stop.is_some())
+        Ok(moved.stop)
     }
 
     fn walk<W: World>(
@@ -271,7 +275,7 @@ impl Samus {
         walk: Walking,
         travelled: &mut DirectionalTravels,
         t: &mut MovementTurn<W>,
-    ) -> Asked<bool, W> {
+    ) -> Asked<Option<Stop>, W> {
         let by = if walk.stride == Stride::SpeedAndDash {
             walk.speed
         } else {
@@ -291,7 +295,7 @@ impl Samus {
             self.run.dashing = Dashing::Off;
         }
         self.slope_checks(t)?;
-        Ok(stopped)
+        Ok(moved.stop)
     }
 
     fn slope_checks<W: World>(&mut self, t: &mut MovementTurn<W>) -> Asked<(), W> {

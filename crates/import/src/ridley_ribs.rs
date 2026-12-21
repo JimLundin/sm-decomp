@@ -2,7 +2,10 @@ use crate::art::Depth;
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use data::assets::ridley_ribs::{Art, STRIP_TILES, Strip, Strips};
-use data::dma;
+const RIBS_TILE_BANK: u8 = 0xb0;
+const RIBS_CLOSED: [u16; 2] = [0x9840, 0x9a40];
+const RIBS_PARTLY_OPEN: [u16; 2] = [0xb800, 0xb900];
+const RIBS_WIDE: [u16; 2] = [0xb840, 0xb940];
 
 const TABLE: Place = Place::new(0xa6, 0xda71);
 
@@ -22,14 +25,14 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
         closed: strips(
             read.record("Ceres Ridley ribs closed"),
             *closed,
-            dma::RIBS_CLOSED,
+            RIBS_CLOSED,
         )?,
         partly_open: strips(
             read.record("Ceres Ridley ribs partly open"),
             *opening,
-            dma::RIBS_PARTLY_OPEN,
+            RIBS_PARTLY_OPEN,
         )?,
-        wide: strips(read.record("Ceres Ridley ribs wide"), *wide, dma::RIBS_WIDE)?,
+        wide: strips(read.record("Ceres Ridley ribs wide"), *wide, RIBS_WIDE)?,
     })
 }
 
@@ -47,14 +50,10 @@ fn strips(
 }
 
 fn strip(read: Reader<'_>, offset: u16) -> Result<Strip, Refused> {
-    read.sheet(
-        Place::new(dma::RIBS_TILE_BANK, offset),
-        Depth::Four,
-        STRIP_TILES,
-    )?
-    .0
-    .try_into()
-    .map_err(|_| read.refused(Why::Layout))
+    read.sheet(Place::new(RIBS_TILE_BANK, offset), Depth::Four, STRIP_TILES)?
+        .0
+        .try_into()
+        .map_err(|_| read.refused(Why::Layout))
 }
 
 #[cfg(test)]

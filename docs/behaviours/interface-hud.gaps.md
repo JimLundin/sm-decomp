@@ -7,9 +7,13 @@ producer in some of those callers. Where game can see that the other value is ab
 the absent value and refuses the frame otherwise (`UnproducedInput`); where it can't, the value
 is a named stand-in, whose producers #1000 item 11 assigns.
 
+The Health gauge check compares the remembered energy and all 16 displayed words.
+It cannot distinguish a held word from an identical rewrite or establish the time of
+that write.
+
 | Model input | Engine owner or missing prerequisite |
 | --- | --- |
-| who moves her | Played loop: the elevator while the shaft's lock holds her, which the shaft's turn sets; otherwise the player. No producer names a demo or someone else holding her, so a played frame under any other handler isn't detected: a stand-in. Blackout: its phase, the shaft until she reaches the elevator and the elevator after. Early map: record N's handler. Health tail: the tape's `can_switch`, read at N+1, can't tell the player from a demo or give the facing as the frame begins. Its controls are released, so both switch alike, and a frame that can't switch is refused. The tape should carry `0A42` and `0A1C` of record N, a new native fixture for the root to upload |
+| who moves her | Played loop: the elevator while the shaft's lock holds her, which the shaft's turn sets; otherwise the player. No producer names a demo or someone else holding her, so a played frame under any other handler isn't detected: a stand-in. Blackout: its phase, the shaft until she reaches the elevator and the elevator after. Early map: record N's handler. Health tail supplies `item_switch` at N+1. Only `CanSwitch` is admitted. Released controls give the same answer for player and demo movement. Identifying the caller still requires the movement handler and facing at N. |
 | she faces the screen | Played loop: samus-movement's pose as the last frame left it. Locked HUD: her pose as the lock found her, carried. Early map: record N's pose. Health tail: taken as away, as above. No indexed case presses item select on a frame she turns (the decode notes' finding 1) |
 | both drops | Played loop and locked HUD: fed as nothing while nothing is selected after the controls, where a drop changes nothing; a frame with a selection is refused (`UnproducedInput::Drop`). Health tail: its tape |
 | the grapple beam in `muted_by` | Played loop and locked HUD: fed as absent while she doesn't have the grapple beam on; a frame where she has it is refused (`UnproducedInput::GrappleBeam`). Health tail: its tape |
@@ -34,3 +38,10 @@ has no map room (the decode notes' finding 4), a stand-in.
   [the HUD input domain](interface-hud.md#15-the-inputs-domain).
   The model also applies a map turn-on before a boss blanks the map; the original's result
   follows actor order when both happen together. No vanilla room holds both actors.
+
+## Station controller scope
+
+Station checks item bindings after the movement bindings. An unrecognised select
+or cancel binding refuses the whole turn, including a neutral sample. The order of
+multiple refusals only selects the diagnostic. The ordinary item rules still decide
+whether to act on a valid press.

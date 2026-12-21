@@ -3,7 +3,7 @@ use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use data::assets::art::{Cell, TileSheet};
 use data::assets::start::{NewGame, StartKey, StartPlace, Starts};
-use data::room::{Area, DoorKey, RoomKey};
+use data::room::{Area, RoomKey};
 use types::NamedStart;
 
 const AREAS: RomAddress = RomAddress::new(0x80, 0xc4b5);
@@ -82,10 +82,10 @@ fn place(read: Reader<'_>, key: StartKey, list: u16) -> Result<StartPlace, Refus
     let [room, door, _, view_x, view_y, offset_y, offset_x] = read.word_array(at)?;
     Ok(StartPlace {
         key,
-        room: RoomKey::from_room_pointer(room),
+        room: crate::world::id(RoomKey::from_room_pointer(room)),
         doorway: match door {
             NO_DOOR => None,
-            door => Some(DoorKey::from_door_pointer(door)),
+            door => crate::world::doorway(RomAddress::new(data::room::DOOR_BANK, door)),
         },
         view: (view_x, view_y),
         her: (
@@ -97,12 +97,11 @@ fn place(read: Reader<'_>, key: StartKey, list: u16) -> Result<StartPlace, Refus
 
 pub fn beam_tiles(rom: Lorom<'_>) -> Result<TileSheet, Refused> {
     let read = Reader::new(rom, "new game beam tiles");
-    let observed_source = data::dma::BEAM_TILE_SOURCE;
-    if read.word(RomAddress::new(0x90, 0xc3b1))? != observed_source.offset {
+    let source = RomAddress::new(0x9a, 0xf200);
+    if read.word(RomAddress::new(0x90, 0xc3b1))? != source.offset {
         return Err(read.refused(Why::Layout));
     }
-    let source = RomAddress::new(observed_source.bank, observed_source.offset);
-    read.sheet(source, Depth::Four, 8)
+    read.sheet(source, Depth::Four, data::assets::landing_site::BEAM_TILES)
 }
 
 #[cfg(test)]
@@ -112,8 +111,10 @@ pub fn hud(
     rom: Lorom<'_>,
     start: &StartPlace,
 ) -> Result<Option<data::assets::start::Hud>, Refused> {
-    let loaded =
-        crate::room::decode(rom, start.room).map_err(|error| error.in_record("opening HUD"))?;
+    let Some(key) = start.room.and_then(crate::world::key) else {
+        return Ok(None);
+    };
+    let loaded = crate::room::decode(rom, key).map_err(|error| error.in_record("opening HUD"))?;
     if loaded.area != data::room::Area::Ceres {
         return Ok(None);
     }
@@ -202,12 +203,7 @@ fn preview(
         if x >= columns || y >= usize::from(MAP_ROWS) {
             return Err(read.refused(Why::Layout));
         }
-        let index = y.saturating_mul(columns).saturating_add(x);
-        let look = map
-            .tiles
-            .get(index)
-            .and_then(|&value| crate::hud::look(value))
-            .ok_or_else(|| read.refused(Why::Layout))?;
+        let look = map.picture(x, y).ok_or_else(|| read.refused(Why::Layout))?;
         *cell = Some(look);
     }
     Ok(preview)
@@ -216,7 +212,10 @@ fn preview(
 fn opening_frame(read: Reader<'_>) -> Result<[[Cell; 32]; 4], Refused> {
     const FRAME: RomAddress = RomAddress::new(0x80, 0x988b);
     let cells = read.cells(FRAME, 4 * 32)?;
-    if cells.iter().any(|cell| !bool::from(cell.priority)) {
+    if cells
+        .iter()
+        .any(|cell| cell.priority != data::assets::art::BackgroundPriority::Front)
+    {
         return Err(read.refused(Why::Layout));
     }
     let (rows, _) = cells.as_chunks::<32>();

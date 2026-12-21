@@ -170,14 +170,15 @@ struct Records {
 
 impl Records {
     fn read(&mut self, entry: &Entry, bytes: &mut Vec<u8>) -> Result<FrameRecord, CacheError> {
-        let within = matches!(
-            entry.offset.checked_add(entry.length),
-            Some(end) if end <= self.length
-        );
-        let start = u64::try_from(entry.offset)
-            .ok()
-            .filter(|_| within)
-            .ok_or(CacheError::OutOfRange(entry.frame))?;
+        let range = CacheError::OutOfRange(entry.frame);
+        if entry
+            .offset
+            .checked_add(entry.length)
+            .is_none_or(|end| end > self.length)
+        {
+            return Err(range);
+        }
+        let start = u64::try_from(entry.offset).map_err(|_| range)?;
         bytes.resize(entry.length, 0);
         self.file
             .seek(SeekFrom::Start(start))
@@ -349,7 +350,7 @@ impl<'a> IndexLines<'a> {
         let version = self.next().ok_or_else(|| self.malformed())?;
         match version {
             LEAN_HEAD => {}
-            "# sm-decomp record cache lean 1" => {
+            "# sm-decomp record cache lean 1" | "# sm-decomp record cache lean 2" => {
                 return Err(CacheError::OlderFormat(self.path.to_owned()));
             }
             _ => return Err(self.malformed()),

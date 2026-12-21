@@ -1,6 +1,5 @@
 use super::*;
 use crate::lock::Start;
-use crate::{CpuRegisters, Pad, PpuRegisters};
 use std::fmt::Write as _;
 
 const SHA: &str = "36f9967524b6959d84129fe8fc770ce83127c08b51bfaf8dd066208e9383a172";
@@ -20,24 +19,7 @@ fn frame(index: u64) -> FrameRecord {
     if let Some(word) = vram.get_mut(0x40) {
         *word = u16::from(count);
     }
-    FrameRecord {
-        index,
-        video_frame: 0,
-        pad: Pad(0),
-        cut: Cut::VblankWithoutNmi,
-        joypad_reads: 0,
-        wait_entry: None,
-        overscan: false,
-        cpu: CpuRegisters::default(),
-        wram: wram.into_boxed_slice(),
-        vram,
-        cgram: vec![0x7FFF; 0x100].into_boxed_slice(),
-        oam: vec![1; 0x220].into_boxed_slice(),
-        sram: vec![2; 0x20].into_boxed_slice(),
-        ppu: PpuRegisters::default(),
-        apu_log: Vec::new(),
-        hits: Vec::new(),
-    }
+    FrameRecord::fixture(index, wram, vram, 0x20)
 }
 
 fn row(frames: u64) -> Option<Row> {
@@ -62,11 +44,12 @@ fn lean_tier(root: &Path, row: &Row, frames: u64) -> std::io::Result<()> {
     );
     for number in 0..frames {
         let offset = records.len();
-        let whole = matches!(
-            usize::try_from(number),
-            Ok(position) if position.is_multiple_of(lean::KEY_INTERVAL)
+        lean::encode(
+            &frame(number),
+            &mut memories,
+            lean::MemoryRecord::at(number),
+            &mut records,
         );
-        lean::encode(&frame(number), &mut memories, whole, &mut records);
         let length = records.len().saturating_sub(offset);
         let _ = writeln!(index, "{number} {offset} {length} V");
     }
@@ -226,13 +209,18 @@ fn a_malformed_index_names_its_line() {
 
 #[test]
 fn an_index_of_an_older_layout_version_is_refused_as_older() {
-    let older = index("2").replacen(LEAN_HEAD, "# sm-decomp record cache lean 1", 1);
-    let parsed = parse_index(Path::new("lean.txt"), &older);
-    assert!(matches!(parsed, Err(CacheError::OlderFormat(_))));
+    for older in [
+        "# sm-decomp record cache lean 1",
+        "# sm-decomp record cache lean 2",
+    ] {
+        let text = index("2").replacen(LEAN_HEAD, older, 1);
+        let parsed = parse_index(Path::new("lean.txt"), &text);
+        assert!(matches!(parsed, Err(CacheError::OlderFormat(_))));
+    }
     for unknown in [
-        "# sm-decomp record cache lean 3",
+        "# sm-decomp record cache lean 4",
         "# sm-decomp record cache lean",
-        "# sm-decomp record cache lean 2 extra",
+        "# sm-decomp record cache lean 3 extra",
     ] {
         let wrong = index("2").replacen(LEAN_HEAD, unknown, 1);
         let parsed = parse_index(Path::new("lean.txt"), &wrong);

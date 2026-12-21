@@ -38,8 +38,8 @@ fn room_transfer_does_not_offer_the_cleared_ceres_population() {
         let wram = &turn.current.wram;
         let native_empty = ceres::doors(wram)?.is_empty()
             && crate::replay::played::steam::slots(wram)?.is_empty()
-            && !crate::replay::ridley::placed(wram)?
-            && !ceres::shaft_overlay(wram)?;
+            && crate::replay::ridley::slot(wram)?.is_none()
+            && ceres::shaft_overlay_slot(wram)?.is_none();
         if native_empty && outputs.station.actor_pass.is_none() {
             Ok(())
         } else {
@@ -113,7 +113,7 @@ fn the_added_shutter_opens_once_during_ordinary_replay() {
         |mut run, mut records, playback| {
             use data::assets::world::rooms::CERES_RIDLEY_ROOM;
             use game::production::RoomAdmission;
-            let mut content = (*run.played).clone();
+            let mut content = run.played.content().clone();
             let mut plans = content.loader.into_plans();
             let room = plans.rooms.get_mut(&CERES_RIDLEY_ROOM).unwrap();
             let shutter = toml::from_str(include_str!(
@@ -184,7 +184,7 @@ fn room_population(run: &Run<'_>, turn: rows::Turn<'_>, change: u64) -> Result<(
         .map(|slot| {
             Ok((
                 slot.index(),
-                RoomActor::Door(ceres::seed(wram, slot, &run.played.door_program)?),
+                RoomActor::Door(ceres::seed(wram, slot, &run.played.content().door_program)?),
             ))
         })
         .collect::<Result<Vec<_>, Outcome>>()?;
@@ -193,18 +193,19 @@ fn room_population(run: &Run<'_>, turn: rows::Turn<'_>, change: u64) -> Result<(
             .into_iter()
             .zip(crate::replay::played::steam::decode(
                 wram,
-                &run.played.vent_content.programs,
+                &run.played.content().vent_content.programs,
             )?)
             .map(|(slot, vent)| (slot, RoomActor::Vent(vent))),
     );
     expected.sort_by_key(|(slot, _)| *slot);
-    let head = if let Some(ridley) = crate::replay::ridley::seed(wram, &run.played.ridley)? {
-        Some(HeadActor::Ridley(ridley))
-    } else if ceres::shaft_overlay(wram)? {
-        Some(HeadActor::Lights)
-    } else {
-        None
-    };
+    let head =
+        if let Some(ridley) = crate::replay::ridley::seed(wram, &run.played.content().ridley)? {
+            Some(HeadActor::Ridley(ridley))
+        } else if ceres::shaft_overlay_slot(wram)?.is_some() {
+            Some(HeadActor::Lights)
+        } else {
+            None
+        };
     let expected = head
         .into_iter()
         .map(|actor| (0, StationActor::Head(Box::new(actor))))
@@ -232,7 +233,7 @@ fn wall_slots(run: &Run<'_>, turn: rows::Turn<'_>) -> Result<(), Outcome> {
         let expected = ceres::seed(
             &turn.current.wram,
             ceres::Slot(slot),
-            &run.played.door_program,
+            &run.played.content().door_program,
         )?;
         let actual = u8::try_from(slot)
             .ok()

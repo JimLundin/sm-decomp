@@ -1,6 +1,7 @@
 pub mod address;
 pub mod assets;
 pub mod blocks;
+pub mod cache;
 pub mod digest;
 pub mod dma;
 pub mod id;

@@ -3,12 +3,12 @@ mod native;
 use super::super::played;
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use actors::bosses::ridley::flyby::{GetawayEffects, GetawayView};
-use actors::bosses::ridley::getaway::progress::{FlybyBabyBeat, FlybyWingBeat, GetawayState};
+use actors::bosses::ridley::getaway::progress::GetawayState;
 use actors::bosses::ridley::phase::RidleyPhase;
-use game::state::video::{Registers, Video};
+use game::state::video::Video;
 use oracle_record::FrameRecord;
 
-pub(crate) use self::native::expected;
+pub(in crate::replay::played) use native::{PushOffer, SoundOffer};
 
 pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome> {
     native::seed_tiles(&mut video.memory.vram, seed)?;
@@ -18,101 +18,91 @@ pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome
         registers.mode7 = physical.mode7;
         registers.scroll[0] = physical.scroll[0];
     }
+    if native::state(seed)?.is_some() {
+        video.committed.mode = native::display(seed)?.mode;
+    }
     Ok(())
 }
 
-pub(crate) fn actual(
+pub(crate) fn observations(
+    (previous, current): (&FrameRecord, &FrameRecord),
+    (room, video, effects): (&played::State, &Video, Option<GetawayEffects>),
+) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+    let Some(state @ (native::State::Flying { .. } | native::State::Warning)) =
+        native::state(current)?
+    else {
+        return Ok((Vec::new(), Vec::new()));
+    };
+    let display = native::display(current)?;
+    let picture = native::Picture::read(current, &display)?;
+    let expected = native::expected(previous, current, state, (&display, &picture))?;
+    let actual = effects
+        .map(|effects| actual(room, video, effects, &picture))
+        .transpose()?
+        .unwrap_or_default();
+    Ok((expected, actual))
+}
+
+fn actual(
     room: &played::State,
     video: &Video,
     effects: GetawayEffects,
+    picture: &native::Picture,
 ) -> Result<Vec<Observation>, Outcome> {
     let bad = || data_failure(None, "Ridley flyby publication");
     let RidleyPhase::Getaway(state) = room.station.actors.last_ridley().ok_or_else(bad)?.phase
     else {
         return Err(bad());
     };
-    let mut fields = native::owned(owned(state));
-    let prepared = &video.batch.registers;
-    fields.extend(native::geometry(
-        u16::from(prepared.mode.0),
-        u16::from(prepared.mode7.select.0),
-        scroll(prepared).map(u16::cast_signed),
-        matrix_and_pivot(prepared),
-    ));
-    fields.extend(published(video)?);
+    let mut fields = native::owned(owned(state))?;
+    fields.extend(native::published(video, picture)?);
     if let GetawayView::Flyby { zoom, .. } = effects.view {
-        let shades = room.palette.current.0.get(81..96).ok_or_else(bad)?;
-        let cgram = video.memory.cgram.get(81..96).ok_or_else(bad)?;
         fields.push(Observation::quantity(
             "ridley.flyby.zoom",
             i64::from(zoom.units()),
         ));
-        fields.push(native::words(
-            "ridley.flyby.body.current",
-            shades.iter().map(|colour| colour.bits()),
-        ));
-        fields.push(native::words(
-            "ridley.flyby.body.cgram",
-            cgram.iter().map(|word| word.0),
-        ));
     }
-    fields.push(Observation::quantity(
-        "ridley.flyby.sound",
-        i64::from(effects.sound.is_some()),
-    ));
-    fields.push(Observation::quantity(
-        "ridley.flyby.push",
-        i64::from(effects.push.is_some()),
-    ));
+    let sound = match effects.sound {
+        Some(_) => SoundOffer::Flyby,
+        None => SoundOffer::Quiet,
+    };
+    let push = match effects.push {
+        Some(_) => PushOffer::Push,
+        None => PushOffer::Unchanged,
+    };
+    fields.extend([sound.observation()?, push.observation()?]);
     Ok(fields)
 }
 
-pub(crate) fn published(video: &Video) -> Result<Vec<Observation>, Outcome> {
-    let registers = &video.published;
-    let mut fields = Vec::from(native::physical(
-        registers.mode.0,
-        registers.mode7.select.0,
-        scroll(registers),
-        matrix_and_pivot(registers),
-    ));
-    fields.extend(native::tile_fields(&video.memory.vram)?);
-    Ok(fields)
+#[cfg(test)]
+pub(crate) fn published(
+    video: &Video,
+) -> Result<(game::state::video::Registers, Vec<Observation>), Outcome> {
+    let tiles = native::Picture::complete_patches().tiles(&video.memory.vram)?;
+    Ok((video.published, tiles))
 }
 
-pub(crate) fn origin(room: &played::State, video: &Video) -> Result<Vec<Observation>, Outcome> {
-    let mut fields = published(video)?;
+pub(crate) fn origin(
+    room: &played::State,
+    video: &Video,
+    record: &FrameRecord,
+) -> Result<Vec<Observation>, Outcome> {
+    let picture = native::Picture::read(record, &native::display(record)?)?;
+    let mut fields = native::published(video, &picture)?;
     if let Some(RidleyPhase::Getaway(state)) =
         room.station.actors.last_ridley().map(|ridley| ridley.phase)
     {
-        fields.extend(native::owned(owned(state)));
+        fields.extend(native::owned(owned(state))?);
     }
     Ok(fields)
-}
-
-const fn scroll(registers: &Registers) -> [u16; 2] {
-    let [front, ..] = registers.scroll;
-    [front.x, front.y]
-}
-
-const fn matrix_and_pivot(registers: &Registers) -> [i16; 6] {
-    let [aa, bb, cc, dd] = registers.mode7.matrix;
-    let [pivot_x, pivot_y] = registers.mode7.centre;
-    [aa, bb, cc, dd, pivot_x, pivot_y]
 }
 
 fn owned(state: GetawayState) -> native::State {
     let beats = |beats: actors::bosses::ridley::getaway::progress::FlybyBeats| {
-        let baby = match beats.baby {
-            FlybyBabyBeat::First => 0,
-            FlybyBabyBeat::ToThird => 1,
-            FlybyBabyBeat::Third => 2,
-            FlybyBabyBeat::ToFirst => 3,
-        };
-        let wings = match beats.wings {
-            FlybyWingBeat::First => 0,
-            FlybyWingBeat::Second => 1,
-        };
-        (baby, wings)
+        (
+            native::BabyBeat::Beat(beats.baby),
+            native::WingBeat::Beat(beats.wings),
+        )
     };
     match state {
         GetawayState::GetawayReady(state) => {

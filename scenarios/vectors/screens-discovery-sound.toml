@@ -17,8 +17,8 @@ id = "C-hatch-default"
 source = "constructed"
 entries = ["DiscoverySoundChoices"]
 before = { hatch_age = 1, baby = "Inside" }
-finished = true
-after = { hatch_age = 2, shown = "Quiver", baby = "Inside", fragments_placed = true, offered = ["DiscoveryHatch"] }
+finished = "Finished"
+after = { hatch_age = 2, shown = "Quiver", baby = "Inside", fragments_placed = "Placed", offered = ["DiscoveryHatch"] }
 queues = { Ambient = ["DiscoveryHatch"] }
 
 [[vector]]
@@ -26,8 +26,8 @@ id = "C-hatch-changed"
 source = "constructed"
 entries = ["DiscoverySoundChoices"]
 before = { hatch_age = 1, baby = "Inside" }
-finished = true
-after = { hatch_age = 2, shown = "Quiver", baby = "Inside", fragments_placed = true, offered = ["DiscoveryCry"] }
+finished = "Finished"
+after = { hatch_age = 2, shown = "Quiver", baby = "Inside", fragments_placed = "Placed", offered = ["DiscoveryCry"] }
 queues = { Contact = ["DiscoveryCry"] }
 [vector.rules]
 hatch_sound = "DiscoveryCry"
@@ -37,8 +37,8 @@ id = "C-hatch-waits"
 source = "constructed"
 entries = ["DiscoverySoundChoices"]
 before = { hatch_age = 1, baby = "Inside" }
-finished = false
-after = { hatch_age = 1, baby = "Inside", fragments_placed = false, offered = [] }
+finished = "Unfinished"
+after = { hatch_age = 1, baby = "Inside", fragments_placed = "Missing", offered = [] }
 queues = {}
 
 [[vector]]
@@ -46,8 +46,8 @@ id = "C-cry-changed"
 source = "constructed"
 entries = ["DiscoverySoundChoices"]
 before = { hatch_age = 2, baby = "Rising", baby_y = 145, samus_y = 149, speed = -2 }
-finished = true
-after = { hatch_age = 3, shown = "Quiver", baby = "Rising", fragments_placed = false, offered = ["DiscoveryHatch"] }
+finished = "Finished"
+after = { hatch_age = 3, shown = "Quiver", baby = "Rising", fragments_placed = "Missing", offered = ["DiscoveryHatch"] }
 queues = { Ambient = ["DiscoveryHatch"] }
 [vector.rules]
 cry_sound = "DiscoveryHatch"

@@ -195,6 +195,15 @@ pub struct Expectations {
     pub output_cut: Option<u64>,
 }
 
+impl Expectations {
+    pub(crate) fn declares(&self, field: &str) -> bool {
+        self.fields
+            .iter()
+            .chain(&self.outputs)
+            .any(|name| name == field)
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub(crate) enum PlayedWindow {
@@ -341,27 +350,11 @@ pub struct Case<Input = Borrowed> {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(from = "bool", into = "bool")]
+#[serde(rename_all = "kebab-case")]
 pub enum Checkpoints {
     #[default]
     Omitted,
     Required,
-}
-
-impl From<bool> for Checkpoints {
-    fn from(required: bool) -> Self {
-        if required {
-            Self::Required
-        } else {
-            Self::Omitted
-        }
-    }
-}
-
-impl From<Checkpoints> for bool {
-    fn from(checkpoints: Checkpoints) -> Self {
-        checkpoints == Checkpoints::Required
-    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -671,26 +664,22 @@ impl Case {
         }
     }
 
-    pub(crate) fn declares(
+    pub(crate) fn checked_expectations(
         &self,
         known: &[&str],
-        flag: &str,
-    ) -> Result<bool, super::result::Outcome> {
+    ) -> Result<&Expectations, super::result::Outcome> {
         let mut declared = self
             .expectations
             .fields
             .iter()
             .chain(&self.expectations.outputs);
-        if let Some(unknown) = declared
-            .clone()
-            .find(|name| !known.contains(&name.as_str()))
-        {
+        if let Some(unknown) = declared.find(|name| !known.contains(&name.as_str())) {
             return Err(super::data_failure(
                 None,
                 &format!("declared field {unknown} is unknown to its reader"),
             ));
         }
-        Ok(declared.any(|name| name == flag))
+        Ok(&self.expectations)
     }
 
     pub(crate) fn fixture_pair(&self) -> Result<&FixturePair, super::result::Outcome> {
@@ -725,7 +714,7 @@ impl Case {
         ) {
             return Err(IndexFault::InvalidCase(case.id.clone()));
         }
-        if case.inputs == InputProvider::NativeFrameInputs && case.audio_packet().is_err() {
+        if case.inputs == InputProvider::NativeFrameInputs && case.audio_declaration().is_err() {
             return Err(IndexFault::InvalidCase(case.id.clone()));
         }
         if matches!(case.intro_join.as_ref(), Some(join) if !join.valid(case)) {

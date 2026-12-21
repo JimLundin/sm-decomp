@@ -3,11 +3,12 @@ mod cartridge;
 mod continuation;
 #[path = "../../frame/front_end.rs"]
 mod schedule;
-pub use cartridge::{Cartridge, CartridgeFrame, Platform};
+pub use cartridge::{Cartridge, CartridgeFrame};
 pub use continuation::{CheckpointContent, Continuation, Cut};
 mod file_select;
 pub(in crate::production) mod intro;
 pub(in crate::production) mod intro_actor;
+#[path = "../../frame/intro_cannon.rs"]
 mod intro_cannon;
 pub(in crate::production) mod intro_discovery;
 
@@ -114,17 +115,9 @@ pub struct ActorsContent {
     pub pad: crate::production::playback::Content,
 }
 
-#[derive(Clone, Copy)]
-pub struct AppearanceObservations {
-    pub waiting: sound::SoundsWaiting,
-    pub hurt: Option<player::appearance::PulseObservations>,
-}
-
 pub trait Answers: SaveMemory {
     fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_>;
     fn pending_buttons(&self) -> Set<ControllerButton>;
-    fn sounds_waiting(&self) -> sound::SoundsWaiting;
-    fn hurt(&self) -> Option<player::appearance::PulseObservations>;
     fn file(&self) -> Option<FileStart>;
 }
 

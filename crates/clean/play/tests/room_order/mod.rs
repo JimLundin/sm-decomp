@@ -15,19 +15,19 @@ use play::{
     RunningFrame, ScheduledTurn,
 };
 use player::appearance::{
-    AppearanceContent, AppearanceProgram, AppearanceRules, BoostStage, ButtonHold, Charge, Clip,
-    ClipMarks, ClipProgress, Control, Figure, Frames, Hold, HurtCount, Laps, LapsLeft, Liquid,
-    Pace, Paces, PulseColours, PulseObservations, Reading, Step,
+    AppearanceContent, AppearanceProgram, AppearanceRules, BoostSound, BoostStage, ButtonHold,
+    Charge, Clip, ClipMarks, ClipProgress, Control, Figure, Frames, Hold, HurtCount, Laps,
+    LapsLeft, Liquid, Pace, Paces, PulseColours, PulseObservations, Reading, Step,
 };
 use player::health::{self, HealthRules, Impact};
 use player::movement::{Dashing, GetawaySlowdown, MovementRules};
-use player::{PlayerContent, PlayerFrame, State, Unplayed};
+use player::{PlayerContent, PlayerFrame, PlayerReport, State, Unplayed};
 use render::{Colour, RowColours};
 use rooms::doors::{Doors, PassageSounds, PassageWork};
 use sound::{
     CueAllowance, CueId, CueQueue, EffectBank, EffectBankRow, EffectBatch, EffectOccasion,
     EffectOffer, EffectRefusal, EffectSender, EffectService, OfferCurrent, PopulationSoundOffers,
-    Request, SenderCheckpoint, SenderProgress, SoundGroup, Sounds, SoundsWaiting,
+    Request, SenderCheckpoint, SenderProgress, SoundGroup, Sounds,
 };
 use types::item_controls::ItemControlOutcome;
 use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies};
@@ -195,17 +195,17 @@ struct Motion<'a> {
 
 impl EncounteredPlayerTurn for Motion<'_> {
     type Candidate = Running;
-    type Refusal = Unplayed<Infallible>;
+    type Refusal = Unplayed<tilemap::MotionRefusal>;
 
     fn turn(
         self,
         encounter: &PopulationEncounter,
-        sound: Option<&mut EffectBatch>,
+        sound: &mut EffectBatch,
     ) -> Result<Running, Self::Refusal> {
         RunningFrame {
             player: Player {
                 state: self.state,
-                world: self.floor,
+                world: &self.floor.world(),
                 content: PlayerContent {
                     movement: self.floor,
                     appearance: self.clips,
@@ -220,7 +220,7 @@ impl EncounteredPlayerTurn for Motion<'_> {
                 hit: encounter.hit.map(|hit| hit.hit),
                 ..self.inputs
             },
-            sound,
+            BoostSound::Live(sound),
         )
     }
 }
@@ -236,7 +236,7 @@ impl Clips {
         let hold = |n| Hold::new(n).unwrap();
         let shown = || AppearanceProgram::show(hold(1), None);
         let mut marks = ClipMarks::default();
-        if matches!(boost, Some(boost) if boost.marked_stride.is_set()) {
+        if matches!(boost, Some(boost) if boost.marked_stride == super::StrideMark::Marked) {
             marks.contacts.insert(Step(1));
         }
         let clip = Clip::new(
@@ -280,7 +280,7 @@ impl AppearanceContent for Clips {
 }
 
 fn motion(row: &RoomOrderVector, energy: WholeEnergy) -> (State, Floor, PlayerFrame) {
-    let (mut state, held, pressed) = if row.drew_end_of_spin.is_set() {
+    let (mut state, held, pressed) = if row.drew_end_of_spin == super::PlayerPicture::EndOfSpin {
         (
             falling_spinner(energy),
             types::button::SHOOT,
@@ -301,18 +301,16 @@ fn motion(row: &RoomOrderVector, energy: WholeEnergy) -> (State, Floor, PlayerFr
     };
     let mut held = held;
     let mut items = types::Set::default();
-    let floor = Floor {
-        solid_from_row: row.touchdown.map(|_| 10),
-    };
+    let floor = Floor::new(row.touchdown.map(|_| 10));
     if row.boost.is_some() {
         state.movement.run.dashing = Dashing::On;
         state.appearance.animation.stage = BoostStage::Stage3;
         state.appearance.animation.laps_left = LapsLeft::WithBooster(Laps::ONE);
         state.appearance.animation.progress = ClipProgress::new(Step(1), Frames::LAST);
         held = Buttons(types::button::RIGHT.0 | types::button::RUN.0);
-        items[Item::SpeedBooster] = true;
+        items.insert(Item::SpeedBooster);
     }
-    if row.hurt_palette.is_set() {
+    if row.hurt_palette == super::HurtPalette::Active {
         state.appearance.hurt_count = HurtCount::new(2).unwrap();
     }
     let inputs = PlayerFrame {
@@ -321,8 +319,7 @@ fn motion(row: &RoomOrderVector, energy: WholeEnergy) -> (State, Floor, PlayerFr
         items: items.into(),
         parity: Parity::Even,
         liquid: Liquid::NONE,
-        boost_waiting: SoundsWaiting::NONE,
-        activities: EnumMap::default(),
+        activities: types::Set::default(),
         charge: Charge::new(0).unwrap(),
         hurt: PulseObservations {
             suit: Reading::Read(types::suit::Suit::Power),
@@ -364,7 +361,7 @@ fn hud_events(select: SelectButton, energy: WholeEnergy) -> Vec<hud::HudEvent> {
         frame: FrameCount(0),
         stock_at_start: StockAtStart {
             counts,
-            equipped: EnumMap::default(),
+            equipped: types::Set::default(),
         },
         moved_by: MovedBy::Player,
         controls: Controls {
@@ -426,7 +423,7 @@ fn hud_events(select: SelectButton, energy: WholeEnergy) -> Vec<hud::HudEvent> {
 }
 
 fn actor_drawing(row: &RoomOrderVector) -> Option<()> {
-    if row.discard_picture.is_set() {
+    if row.discard_picture == super::ActorPicture::Discarded {
         None
     } else {
         Some(())
@@ -437,7 +434,12 @@ fn ordinary(
     row: &RoomOrderVector,
     sender: &EffectSender,
 ) -> Result<RoomSoundReport, EffectRefusal> {
-    let energy = WholeEnergy::new(if row.low_energy.is_set() { 30 } else { 99 }).unwrap();
+    let energy = WholeEnergy::new(if row.low_energy == super::RoomEnergy::Low {
+        30
+    } else {
+        99
+    })
+    .unwrap();
     let (state, floor, inputs) = motion(row, energy);
     let clips = Clips::new(row.boost.as_ref());
     let mut appearance_rules = AppearanceRules::VANILLA;
@@ -453,8 +455,10 @@ fn ordinary(
         appearance_rules: &appearance_rules,
         inputs,
     };
-    let ready = row.boost.is_some() || row.touchdown.is_some() || row.drew_end_of_spin.is_set();
-    assert!(!row.player_held.is_set() || !ready);
+    let ready = row.boost.is_some()
+        || row.touchdown.is_some()
+        || row.drew_end_of_spin == super::PlayerPicture::EndOfSpin;
+    assert!(row.player_held != super::PlayerWork::Held || !ready);
     let mut actors = actor_offers(row);
     let late = PopulationSoundOffers {
         late_room: core::mem::take(&mut actors.late_room),
@@ -475,41 +479,13 @@ fn ordinary(
         start: state.movement.position,
         contact_geometry: ContactGeometry::Available,
     }
-    .run((), Some(&mut sound));
+    .run((), &mut sound);
     let cut = match cut {
         Ok(cut) => cut,
         Err(error) => panic!("{}: {error:?}", row.id),
     };
     let report = cut.player.map(Running::into_candidate);
-    if let Some(expected) = row.touchdown {
-        assert_eq!(
-            report
-                .as_ref()
-                .unwrap()
-                .outcome
-                .as_ref()
-                .unwrap()
-                .touchdown_requests,
-            [EffectOffer::usual(expected)],
-            "{}: touchdown",
-            row.id,
-        );
-    }
-    if let Some(boost) = row.first_hold {
-        let animation = report.as_ref().unwrap().appearance.animation;
-        assert_eq!(
-            animation.progress.time_left(),
-            Hold::new(boost).unwrap().frames(),
-            "{}: first hold",
-            row.id
-        );
-        assert_eq!(
-            animation.laps_left,
-            LapsLeft::WithBooster(Laps::new(row.laps_left.unwrap()).unwrap()),
-            "{}: pace laps",
-            row.id
-        );
-    }
+    assert_motion(row, report.as_ref());
     let warning = health::State::start_of_play(energy)
         .play_frame(Impact::Absent, &HealthRules::REFERENCE)
         .warning_sound;
@@ -519,7 +495,7 @@ fn ordinary(
         "{}: deferred picture publication",
         row.id,
     );
-    let select = if row.changed_item.is_set() {
+    let select = if row.changed_item == super::ItemChange::Changed {
         SelectButton::Pressed
     } else {
         SelectButton::NotPressed
@@ -534,6 +510,32 @@ fn ordinary(
         },
         service(row),
     )
+}
+
+fn assert_motion(row: &RoomOrderVector, report: Option<&PlayerReport>) {
+    if let Some(expected) = row.touchdown {
+        assert_eq!(
+            report.unwrap().outcome.as_ref().unwrap().touchdown_requests,
+            [EffectOffer::usual(expected)],
+            "{}: touchdown",
+            row.id,
+        );
+    }
+    if let Some(boost) = row.first_hold {
+        let animation = report.unwrap().appearance.animation;
+        assert_eq!(
+            animation.progress.time_left(),
+            Hold::new(boost).unwrap().frames(),
+            "{}: first hold",
+            row.id
+        );
+        assert_eq!(
+            animation.laps_left,
+            LapsLeft::WithBooster(Laps::new(row.laps_left.unwrap()).unwrap()),
+            "{}: pace laps",
+            row.id
+        );
+    }
 }
 
 fn crossing(row: &RoomOrderVector, cut: PassageCut, sender: &EffectSender) -> RoomSoundReport {
@@ -730,8 +732,8 @@ fn recorded_receipts_run_with_their_stated_owner_opportunities() {
                 ordinary(&row, &sender).unwrap()
             }
             "R-warning-before-drawing" => {
-                row.low_energy = true.into();
-                row.drew_end_of_spin = true.into();
+                row.low_energy = super::RoomEnergy::Low;
+                row.drew_end_of_spin = super::PlayerPicture::EndOfSpin;
                 ordinary(&row, &sender).unwrap()
             }
             "R-door-quieting" => {

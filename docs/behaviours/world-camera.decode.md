@@ -769,3 +769,15 @@ or whole-engine credit.
 Source: [bank 82](https://patrickjohnston.org/bank/82),
 [bank 90](https://patrickjohnston.org/bank/90) and
 [bank B4](https://patrickjohnston.org/bank/B4).
+
+## Room screen history in played scopes
+
+[Room loading's screen history](world-room-loader.decode.md#screen-history-and-the-camera)
+identifies the boot clear, Intro and Flight boundaries, the first preset and later
+retained reads. Compare the camera's position from the room and block owner that
+the production follow actually used. A scoped camera seed may already give the
+current run as part of its initial state. In a continued room, a content-only
+copy drops a preset's retained kinds and misses the scroll cell's current write.
+`area-brinstar:414` is the positive original viewport control and the
+[screen history continuations](../../scenarios/vectors/world-room-loader.toml)
+cover room, reaction and restoration choices with invented content.

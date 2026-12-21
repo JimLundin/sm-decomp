@@ -88,7 +88,7 @@ impl<'a> Labels<'a> {
                         palette: 0,
                         size: ObjectSize::Small,
                         priority: 0,
-                        flips: Pair { x: false, y: false },
+                        flip: types::Flip::None,
                     },
                 }]),
                 chest: None,

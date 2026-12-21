@@ -15,7 +15,8 @@ and scene clocks keep their existing opportunities.
 | --- | --- |
 | Arrival preparation | add `play::RoomPreparation` with `Preparing` and `Ready` |
 | Carried passage phase | Rooms' `rooms::doors::Doors` |
-| Work begins or continues | `session::modes::WorkStart` |
+| Work begins or continues | the platform's `session::modes::WorkStart` (T1) |
+| Passage screen publication | `rooms::doors::PassagePublication`; the passage's counted finish follows [FinishedFrames](world-doors.md#finishedframes) |
 | Shared draw state | `shared_random::RandomSequence`, with an optional explicitly supplied starting sequence of the same type |
 | Work finishes | Rooms' `rooms::doors::Finishing` |
 | HUD count | `hud::FrameCount`, eight-bit wrapping |
@@ -44,13 +45,18 @@ and scene clocks keep their existing opportunities.
 - kind: timing
 - summary: room work starts the shared draw, and its completion advances the counts.
 - switch: none
-- An ordinary or passage opportunity starts new work → take one opening
-  draw before gameplay consumes the sequence [R-return-opening, R-hall-bursts,
-  R-shaft-bursts, C-ordinary-start, C-opening-from-supplied]. Start from the explicitly admitted
-  sequence when supplied, or the carried sequence.
-- A continuation supplies the same sequence to its consumers without an
-  opening draw [C-passage-continues, C-continuing-from-carried]. An admitted consumer can still request
-  its own draw. The resulting sequence carries the outcome of any such draw.
+- An ordinary or passage opportunity `Began` → take one opening draw before
+  gameplay consumes the sequence. Start from the explicitly supplied sequence when
+  admitted, or the carried sequence [R-return-opening, R-hall-bursts, R-shaft-bursts,
+  C-ordinary-start, C-opening-from-supplied, C-passage-opening-held,
+  C-passage-service-returns].
+- An opportunity `Continues` → carry its opening number to the consumers
+  [C-passage-continues, C-continuing-from-carried]. An admitted consumer's own
+  draw still advances the resulting sequence.
+- The platform admits a continuation while preliminary service is held or
+  while the slide's internal wait publishes → the opening number holds.
+  The passage's separate finishing report determines which counts advance
+  [C-passage-service-held, C-passage-slide-publishes].
 - Rooms reports a finish → advance the total finished count modulo 65,536.
   Advance the HUD count modulo 256 on `Finished`. On `Restarts`, the new HUD count
   is 1 [R-return-publish, C-forced-restart, C-finished-wrap].
@@ -61,12 +67,17 @@ and scene clocks keep their existing opportunities.
 - checked: oracle (R-return-opening, R-return-ready, R-return-publish,
   R-hall-bursts, R-shaft-bursts, R-shaft-suspended); constructed
   (C-ordinary-start, C-passage-continues, C-forced-restart, C-finished-wrap,
-  C-overrun, C-opening-from-supplied, C-continuing-from-carried).
+  C-overrun, C-opening-from-supplied, C-continuing-from-carried,
+  C-passage-opening-held, C-passage-service-held, C-passage-service-returns,
+  C-passage-slide-publishes).
 
 ## Order that matters
 
 The opening draw happens first within the selected ordinary or passage
-turn. The final shared sequence includes draws from those owners. Counts
+turn. The population projection additionally requires the carried sequence
+from the passage load to placement under
+[RoomLoadPlacesActors](world-room-loader.md#roomloadplacesactors).
+The final shared sequence includes draws from those owners. Counts
 update from the final Rooms report after that work. A continuation
 can later finish a frame without another opening draw. The existing
 checkpoint carries the HUD count, total count and shared sequence across

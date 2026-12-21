@@ -11,10 +11,14 @@ license = "MIT"
 publish = false
 
 [workspace.dependencies]
+directories = "=6.0.0"
+libc = "=0.2.191"
 enum-map = "=3.1.0"
 rayon = "=1.12.0"
 serde = "=1.0.229"
 serde-big-array = "=0.5.1"
+serde_bytes = "=0.11.19"
+tempfile = "=3.27.0"
 sha2 = { version = "=0.11.0", default-features = false }
 toml = "=1.2.1"
 winnow = { version = "=1.0.5", default-features = false, features = ["ascii"] }

@@ -54,7 +54,9 @@ fn span(x: u16, y: u16, way: types::SpanWay, cells: u16) -> Span {
 fn answers(world: &MovementWorld, span: Span) -> Vec<Result<Block, MotionRefusal>> {
     let room = world.room();
     let mut cells = room.span(span);
-    (0..span.length.get()).map(|_| cells()).collect()
+    (0..span.length.get())
+        .map(|_| cells().map(|answer| answer.block))
+        .collect()
 }
 
 #[test]
@@ -76,7 +78,13 @@ fn a_span_past_a_rows_end_reads_the_next_rows_and_past_the_cells_is_refused() {
         answers(&world, down),
         [Ok(Block::Solid), Err(MotionRefusal::Outside)]
     );
-    assert_eq!(world.room().span(down)(), Ok(Block::Solid));
+    assert_eq!(
+        world.room().span(down)().unwrap(),
+        types::SpanCell {
+            cell: Pair { x: 0, y: 1 },
+            block: Block::Solid
+        }
+    );
 }
 
 #[test]
@@ -89,7 +97,7 @@ fn a_touch_of_an_answered_cell_is_refused() {
     let at = Pair { x: 0, y: 0 };
     assert_eq!(world.one(at), Ok(Block::Answered));
     assert_eq!(
-        world.room().lets_through(at, Way::Look),
+        world.room().lets_through(at, types::Way::Look),
         Err(MotionRefusal::MissingTouchAnswer(at))
     );
 }

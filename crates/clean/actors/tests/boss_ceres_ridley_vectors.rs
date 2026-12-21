@@ -2,18 +2,13 @@
 
 mod door_fixture;
 mod door_vectors;
-mod flag;
 mod pad_fixture;
 mod ridley_fixture;
 #[cfg(test)]
 mod support;
 mod vent_fixture;
 
-use crate::flag::RecordedFlag;
-
-use crate::door_vectors::{
-    DoorProgramVector, MovementContactRow, PowerContactRow, opening_sound_flag,
-};
+use crate::door_vectors::{DoorProgramVector, MovementContactRow, PowerContactRow};
 use crate::support::elevator_pad_program::ElevatorPadProgramVector;
 use crate::support::fade::FadeStepsVector;
 use crate::support::figure_vectors::{
@@ -50,8 +45,8 @@ use actors::bosses::ridley::colours::RidleyColours;
 use actors::bosses::ridley::fight::RibLook;
 use actors::bosses::ridley::fight::WingBeat;
 use actors::bosses::ridley::fight::picture::{
-    FightColours, FightFacing, FightFlash, FightParts, FightPictureInputs, FlashHalf,
-    RoomLayerOrder, TailIntent,
+    BabyPicture, FightColours, FightFacing, FightFlash, FightParts, FightPictureInputs, FlashHalf,
+    RoomLayerOrder, TailIntent, TailPicture,
 };
 use actors::bosses::ridley::fight::ribs::{FightRibs, RibBeat, RibWait};
 use actors::bosses::ridley::fight::wings::{FightWings, WingCount};
@@ -59,25 +54,26 @@ use actors::bosses::ridley::flight::Speed;
 use actors::bosses::ridley::flight::{Bound, Fight, HoverRuns};
 use actors::bosses::ridley::flyby::QuakeRequest;
 use actors::bosses::ridley::flyby::{
-    FlybyBabyLook, FlybyContent, FlybyFrame, FlybyPath, FlybyZoom, GetawayView,
+    FlybyBabyLook, FlybyColourUpdate, FlybyContent, FlybyFrame, FlybyPath, FlybyZoom, GetawayView,
 };
 use actors::bosses::ridley::getaway::GetawayContent;
 use actors::bosses::ridley::getaway::progress::{
     FlybyBabyBeat, FlybyBeats, FlybyProgress, FlybyTurn, FlybyWingBeat, GetawayState, OutOfTheWay,
 };
-use actors::bosses::ridley::phase::{Attack, CoastRuns, FlightPhase, RidleyPhase};
+use actors::bosses::ridley::outcome::{CeresDefeat, RidleyOutcome};
+use actors::bosses::ridley::phase::{Attack, CoastRuns, FlightPhase, RidleyPassage, RidleyPhase};
 use actors::bosses::ridley::picture_program::{PictureProgramKind, RidleyPicture};
 use actors::bosses::ridley::roar::RidleyLook;
 use actors::bosses::ridley::tail::TailCurl;
 use actors::bosses::ridley::tail::flight::{
     FlightTail, LagCount, SwingLag, SwingPace, SwingWay, SwishRuns, TAIL_SEGMENTS, TailAngle,
-    TailLength, TailMark, TailSegment,
+    TailLength, TailMark, TailSegment, TailStretch, TailSwing,
 };
 use actors::bosses::ridley::wait::{RidleyWait, WakeWait};
 use actors::bosses::ridley::waking::{
     BodyColours, EyeColours, FadeSets, ReadyWait, RidleyContent, RoarWait,
 };
-use actors::bosses::ridley::{CeresRidley, RidleyRun};
+use actors::bosses::ridley::{CeresRidley, RidleyRun, RidleySolidity, RidleyVisibility};
 use actors::door::figure::Figure;
 use actors::door::phase::{Phase, Quarter};
 use actors::door::{CeresDoor, DoorKind, DoorVariant, RidleyDraw, Solidity, Visibility};
@@ -106,6 +102,7 @@ use actors::vent::VentTurn;
 use actors::vent::program::{VentPicture, VentPrograms};
 use actors::vent::puff::{PuffFigure, VentFacing};
 use actors::vent::{FirstPuffWait, Vent, VentContent, VentPhase, run_vents};
+use actors::warning::WarningTurnMode;
 use actors::warning::state::{WarningGlow, WarningState};
 use enum_map::{Enum, enum_map};
 use render::{Colour, SeenColours};
@@ -333,13 +330,13 @@ impl VectorFile {
 struct Vector {
     id: String,
     #[serde(default)]
-    placing: RecordedFlag,
+    placing: PlacementVisit,
     source: Source,
     entries: Vec<String>,
     #[serde(default)]
     rules: RulesRow,
     random: Option<String>,
-    beaten: Option<bool>,
+    ridley_outcome: Option<RidleyOutcome>,
     door: Option<DoorRow>,
     before: Option<PhaseRow>,
     her: Option<HerField>,
@@ -347,10 +344,10 @@ struct Vector {
     shaking: Option<u16>,
     after: Option<After>,
     #[serde(default)]
-    ridley_placing: RecordedFlag,
+    ridley_placing: PlacementVisit,
     ridley: Option<RidleyRow>,
     baby: Option<BabyRow>,
-    passing: Option<bool>,
+    passing: Option<RidleyPassage>,
     content: Option<ContentRow>,
     energy: Option<u16>,
     hits_taken: Option<u16>,
@@ -366,10 +363,10 @@ struct Vector {
     warning: Option<WarningRow>,
     warning_after: Option<WarningRow>,
     warning_effects: Option<WarningEffectsRow>,
-    ordinary: Option<bool>,
+    ordinary: Option<WarningWork>,
     language: Option<WarningLanguage>,
     fade_steps: Option<u8>,
-    passage: Option<bool>,
+    passage: Option<WarningPassage>,
     art: Option<Vec<Vec<String>>>,
     text: Option<Vec<EnglishCellRow>>,
     arrival: Option<[u16; 2]>,
@@ -381,7 +378,7 @@ struct Vector {
     lights: Option<LightsRow>,
     lights_after: Option<LightsAfter>,
     #[serde(default)]
-    steam_placing: RecordedFlag,
+    steam_placing: PlacementVisit,
     vent: Option<VentPlaceRow>,
     vents: Option<Vec<VentRow>>,
     camera: Option<[u16; 2]>,
@@ -420,7 +417,7 @@ impl Vector {
     }
 
     const fn names_ridley_own(&self) -> bool {
-        self.ridley_placing.is_set()
+        matches!(self.ridley_placing, PlacementVisit::Place)
             || self.ridley.is_some()
             || self.baby.is_some()
             || self.passing.is_some()
@@ -433,7 +430,7 @@ impl Vector {
     }
 
     const fn names_steam(&self) -> bool {
-        self.steam_placing.is_set()
+        matches!(self.steam_placing, PlacementVisit::Place)
             || self.vent.is_some()
             || self.vents.is_some()
             || self.camera.is_some()
@@ -485,7 +482,7 @@ impl Vector {
     }
 
     const fn names_shared(&self) -> bool {
-        self.random.is_some() || self.beaten.is_some()
+        self.random.is_some() || self.ridley_outcome.is_some()
     }
 
     fn random(&self) -> u16 {
@@ -525,7 +522,7 @@ struct ShaftAfter {
     her_y: u16,
     #[serde(default)]
     her_fraction: u16,
-    held: RecordedFlag,
+    held: PadHold,
     pad: Option<PadRow>,
     cover: Option<[u16; 2]>,
     drawn: Option<DrawnRow>,
@@ -608,17 +605,21 @@ struct After {
     step: Option<u8>,
     wait: u16,
     figure: Option<Figure>,
-    shown: RecordedFlag,
-    solid: RecordedFlag,
-    #[serde(default, deserialize_with = "opening_sound_flag")]
-    sound: RecordedFlag,
+    visibility: Visibility,
+    solidity: Solidity,
+    #[serde(default)]
+    sound: DoorAudio,
     shake: Option<ShakeRow>,
     movement_contact: Option<MovementContactRow>,
     power_contact: Option<PowerContactRow>,
     colours: Option<ColoursName>,
     over: Option<DoorOwner>,
-    #[serde(default)]
-    drawn_with_ridley: RecordedFlag,
+    #[serde(default = "separate_door_draw")]
+    ridley_draw: RidleyDraw,
+}
+
+const fn separate_door_draw() -> RidleyDraw {
+    RidleyDraw::Separate
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -911,15 +912,19 @@ fn after(
         step,
         wait: door.cursor.hold.get(),
         figure: door.figure(program),
-        shown: (show.visibility == Visibility::Shown).into(),
-        solid: (show.solidity == Solidity::Solid).into(),
-        sound: (!sounds.is_empty()).into(),
+        visibility: show.visibility,
+        solidity: show.solidity,
+        sound: if sounds.is_empty() {
+            DoorAudio::Quiet
+        } else {
+            DoorAudio::Opening
+        },
         shake: shake.map(shake_row),
         movement_contact: None,
         power_contact: None,
         colours: None,
         over: None,
-        drawn_with_ridley: (show.ridley_draw == RidleyDraw::WithRidley).into(),
+        ridley_draw: show.ridley_draw,
     }
 }
 
@@ -959,7 +964,7 @@ fn run(vector: &Vector) -> After {
         stage: door_stage(vector),
         random: vector.random(),
         shake_frames_left: vector.shaking.unwrap_or(0),
-        ridley: vector.beaten.unwrap_or(false).into(),
+        ridley: vector.ridley_outcome.unwrap_or(RidleyOutcome::Undefeated),
     };
     let program = &door_fixture::reference();
     let answer = door(door_row(vector), before)
@@ -975,7 +980,7 @@ fn check_door(vector: &Vector, expected: &After) -> Option<String> {
             && !vector.names_ridley()
             && !vector.names_steam()
     );
-    let (actual, expected) = if vector.placing.is_set() {
+    let (actual, expected) = if matches!(vector.placing, PlacementVisit::Place) {
         let expected = After {
             over: Some(expected.over.unwrap_or(DoorOwner::Doors)),
             ..*expected
@@ -1056,7 +1061,7 @@ fn pad_and_cover(vector: &Vector, program: &PadProgram) -> PadAndCover {
 
 fn pad_step(vector: &Vector, program: &PadProgram) -> PadAndCoverStep {
     let rules = rules(&vector.rules);
-    if vector.placing.is_set() {
+    if matches!(vector.placing, PlacementVisit::Place) {
         assert!(vector.pad.is_none() && vector.cover.is_none() && vector.her_y.is_none());
         assert!(vector.her_fraction.is_none());
         let arrival = vector.arrival.expect("a placing names the arrival");
@@ -1083,7 +1088,11 @@ fn check_pad(vector: &Vector, expected: &ShaftAfter) -> Option<String> {
     let actual = ShaftAfter {
         her_y: step.her_y.pixel().0,
         her_fraction: step.her_y.sub(),
-        held: state.holds_her().into(),
+        held: if state.holds_her() {
+            PadHold::Holds
+        } else {
+            PadHold::Free
+        },
         pad: state.pad.map(|pad| pad_row(pad, &program)),
         cover: state.cover.map(|cover| point_row(cover.position)),
         drawn: expected.drawn.as_ref().map(|_| drawn_row(step.figures)),
@@ -1113,7 +1122,7 @@ fn check_lights(vector: &Vector, expected: &LightsAfter) -> Option<String> {
             && !vector.names_ridley()
             && !vector.names_steam()
             && !vector.names_shared()
-            && !vector.placing.is_set()
+            && vector.placing != PlacementVisit::Place
     );
     let row = vector
         .lights
@@ -1207,7 +1216,7 @@ struct BabyAfter {
 #[derive(Deserialize, Debug, PartialEq, Eq, Default)]
 #[serde(deny_unknown_fields)]
 struct RidleyAfter {
-    present: Option<bool>,
+    present: Option<RidleyPresence>,
     phase: Option<RidleyPhaseName>,
     wait: Option<u16>,
     steps: Option<u16>,
@@ -1218,22 +1227,22 @@ struct RidleyAfter {
     look: Option<RidleyLookName>,
     position: Option<[u16; 2]>,
     baby: Option<BabyAfter>,
-    shown: Option<bool>,
-    solid: Option<bool>,
-    boss: Option<bool>,
-    music_stops: Option<bool>,
-    shake_stops: Option<bool>,
-    stage_calm: Option<bool>,
-    room_colours: Option<bool>,
-    cry: Option<bool>,
+    visibility: Option<RidleyVisibility>,
+    solidity: Option<RidleySolidity>,
+    boss: Option<BossMark>,
+    music_stops: Option<PlacementMusic>,
+    shake_stops: Option<PlacementShake>,
+    stage_calm: Option<PlacementStage>,
+    room_colours: Option<PlacementColours>,
+    cry: Option<BabyAudio>,
     colours: Option<RidleyColoursRow>,
     walls: Option<[SideName; 2]>,
     coast_runs: Option<u8>,
-    tangible: Option<bool>,
-    moving: Option<bool>,
-    roaring: Option<bool>,
-    music: Option<bool>,
-    roar: Option<bool>,
+    tangible: Option<ContactBody>,
+    moving: Option<Motion>,
+    roaring: Option<Roaring>,
+    music: Option<BodyFadeMusic>,
+    roar: Option<RoarAudio>,
     eye_colours: Option<u16>,
     body_colours: Option<u16>,
     curl: Option<u8>,
@@ -1245,9 +1254,45 @@ struct RidleyAfter {
     speed: Option<[i16; 2]>,
     hover_runs: Option<u8>,
     held: Option<[u16; 2]>,
-    whip: Option<bool>,
+    whip: Option<TailAudio>,
     bound: Option<BoundName>,
     shake: Option<FlightShakeRow>,
+}
+
+impl RidleyAfter {
+    fn with_run_observations(self, run: &RidleyRun, content: &RidleyContent) -> Self {
+        let ridley = run.ridley;
+        Self {
+            tangible: Some(if ridley.phase.tangible() {
+                ContactBody::Touchable
+            } else {
+                ContactBody::Untouchable
+            }),
+            moving: Some(if ridley.phase.moving() {
+                Motion::Moving
+            } else {
+                Motion::Still
+            }),
+            roaring: Some(if ridley.roaring(content) {
+                Roaring::Roaring
+            } else {
+                Roaring::Quiet
+            }),
+            music: Some(if run.music.as_ref() == Some(&BODY_FADES_IN_MUSIC) {
+                BodyFadeMusic::Theme
+            } else {
+                BodyFadeMusic::Quiet
+            }),
+            roar: Some(
+                if run.sounds.contains(&EffectOffer::usual(CueId::RidleyRoar)) {
+                    RoarAudio::Roars
+                } else {
+                    RoarAudio::Quiet
+                },
+            ),
+            ..self
+        }
+    }
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
@@ -1571,8 +1616,8 @@ fn ridley_after(ridley: CeresRidley, content: &RidleyContent) -> RidleyAfter {
             .map(ridley_look_name),
         position: Some(point_row(ridley.position)),
         baby: Some(baby_after(ridley.baby, &content.baby_program)),
-        shown: Some(CeresRidley::SHOWN),
-        solid: Some(CeresRidley::SOLID),
+        visibility: Some(CeresRidley::VISIBILITY),
+        solidity: Some(CeresRidley::SOLIDITY),
         ..RidleyAfter::default()
     }
 }
@@ -1588,24 +1633,38 @@ fn ridley_placed(vector: &Vector) -> RidleyAfter {
         vector.random.is_none(),
         "the placing reads no random number"
     );
-    let Some(placing) = CeresRidley::place(vector.beaten.unwrap_or(false).into()) else {
+    let Some(placing) =
+        CeresRidley::place(vector.ridley_outcome.unwrap_or(RidleyOutcome::Undefeated))
+    else {
         return RidleyAfter {
-            present: Some(false),
-            boss: Some(false),
-            music_stops: Some(false),
-            shake_stops: Some(false),
-            stage_calm: Some(false),
-            room_colours: Some(false),
+            present: Some(RidleyPresence::Absent),
+            boss: Some(BossMark::Unmarked),
+            music_stops: Some(PlacementMusic::Unchanged),
+            shake_stops: Some(PlacementShake::Continues),
+            stage_calm: Some(PlacementStage::Unchanged),
+            room_colours: Some(PlacementColours::Unchanged),
             ..RidleyAfter::default()
         };
     };
     RidleyAfter {
-        present: Some(true),
-        boss: Some(placing.boss == Boss::CeresRidley),
-        music_stops: Some(placing.music == RIDLEY_PLACED_MUSIC),
-        shake_stops: Some(true),
-        stage_calm: Some(placing.stage == Stage::Calm),
-        room_colours: Some(true),
+        present: Some(RidleyPresence::Present),
+        boss: Some(if placing.boss == Boss::CeresRidley {
+            BossMark::CeresRidley
+        } else {
+            BossMark::Unmarked
+        }),
+        music_stops: Some(if placing.music == RIDLEY_PLACED_MUSIC {
+            PlacementMusic::Silence
+        } else {
+            PlacementMusic::Unchanged
+        }),
+        shake_stops: Some(PlacementShake::Stops),
+        stage_calm: Some(if placing.stage == Stage::Calm {
+            PlacementStage::Calm
+        } else {
+            PlacementStage::Unchanged
+        }),
+        room_colours: Some(PlacementColours::Applied),
         curl: if vector.names_tail() {
             Some(placing.ridley.curl.get())
         } else {
@@ -1720,12 +1779,14 @@ fn ridley(vector: &Vector, content: &RidleyContent) -> CeresRidley {
 fn flight_after(run: &RidleyRun, vector: &Vector, content: &RidleyContent) -> RidleyAfter {
     let ridley = run.ridley;
     let (phase, cells) = ridley_phase_row(ridley.phase);
-    let retreat = vector.flight_tail_after.is_some()
-        && matches!(
-            ridley.phase,
-            RidleyPhase::Retreating | RidleyPhase::CoastingAbove(_) | RidleyPhase::GETAWAY_START
-        );
-    if !retreat
+    let tail_damage = match (vector.flight_tail_after.as_ref(), ridley.phase) {
+        (
+            Some(_),
+            RidleyPhase::Retreating | RidleyPhase::CoastingAbove(_) | RidleyPhase::GETAWAY_START,
+        ) => Some(actors::bosses::ridley::tail::TAIL_DAMAGE),
+        _ => None,
+    };
+    if tail_damage.is_none()
         && matches!(
             ridley.phase,
             RidleyPhase::FakeRetreat | RidleyPhase::Retreating
@@ -1752,24 +1813,18 @@ fn flight_after(run: &RidleyRun, vector: &Vector, content: &RidleyContent) -> Ri
         speed: Some([ridley.speed.x.0, ridley.speed.y.0]),
         hover_runs: Some(ridley.hover_runs.get()),
         curl: Some(ridley.curl.get()),
-        tangible: Some(ridley.phase.tangible()),
-        moving: Some(ridley.phase.moving()),
-        roaring: Some(ridley.roaring(content)),
-        music: Some(run.music.as_ref() == Some(&BODY_FADES_IN_MUSIC)),
-        roar: Some(run.sounds.contains(&EffectOffer::usual(CueId::RidleyRoar))),
         held: ridley.baby.position.map(point_row),
         bound: run.bound.map(bound_name),
         shake: run.shake.map(flight_shake_row),
-        whip: vector
-            .flight_tail_after
-            .as_ref()
-            .map(|_| run.sounds.contains(&EffectOffer::usual(CueId::TailSwish))),
-        hit: run.hit.map(|hit| HitRow {
-            worth: if retreat {
-                Some(actors::bosses::ridley::tail::TAIL_DAMAGE)
+        whip: vector.flight_tail_after.as_ref().map(|_| {
+            if run.sounds.contains(&EffectOffer::usual(CueId::TailSwish)) {
+                TailAudio::Swish
             } else {
-                None
-            },
+                TailAudio::Quiet
+            }
+        }),
+        hit: run.hit.map(|hit| HitRow {
+            worth: tail_damage,
             ..hit_row(hit)
         }),
         coast_runs: cells.coast_runs,
@@ -1788,6 +1843,7 @@ fn flight_after(run: &RidleyRun, vector: &Vector, content: &RidleyContent) -> Ri
         }),
         ..RidleyAfter::default()
     }
+    .with_run_observations(run, content)
 }
 
 fn check_backdrop(
@@ -1816,14 +1872,14 @@ fn check_backdrop(
 
 fn ridley_run(vector: &Vector) -> RidleyAfter {
     assert!(
-        vector.beaten.is_none(),
+        vector.ridley_outcome.is_none(),
         "a run reads nothing of his being beaten"
     );
     let stand_in = stand_in_content();
     let content = ridley_content(vector.content.as_ref().unwrap_or(&stand_in));
     let run = ridley(vector, &content).run(
         actors::bosses::ridley::RidleyFrame {
-            passage: vector.passing.unwrap_or(false).into(),
+            passage: vector.passing.unwrap_or(RidleyPassage::Clear),
             finished: GameFrames(0),
             picture: FightPictureInputs::LEFT_UNHURT,
         },
@@ -1844,20 +1900,20 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
         return flight_after(&run, vector, &content);
     }
     let part_3 = RidleyAfter {
-        cry: Some(run.baby_cry == Some(EffectOffer::usual(CueId::CeresBabyCry))),
+        cry: Some(
+            if run.baby_cry == Some(EffectOffer::usual(CueId::CeresBabyCry)) {
+                BabyAudio::Cries
+            } else {
+                BabyAudio::Quiet
+            },
+        ),
         colours: run.colours.map(RidleyColoursRow::Baby),
         ..ridley_after(run.ridley, &content)
     };
     if vector.content.is_none() {
         return part_3;
     }
-    let phase = run.ridley.phase;
     let part_4a = RidleyAfter {
-        tangible: Some(phase.tangible()),
-        moving: Some(phase.moving()),
-        roaring: Some(run.ridley.roaring(&content)),
-        music: Some(run.music.as_ref() == Some(&BODY_FADES_IN_MUSIC)),
-        roar: Some(run.sounds.contains(&EffectOffer::usual(CueId::RidleyRoar))),
         eye_colours: run
             .eye_colours
             .map(|EyeColours([colour, ..])| colour.bits()),
@@ -1865,7 +1921,8 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
             .body_colours
             .map(|BodyColours([colour, ..])| colour.bits()),
         ..part_3
-    };
+    }
+    .with_run_observations(&run, &content);
     if !vector.names_tail() {
         assert!(vector.hitter_her().is_none(), "the tail's her is part 4b's");
         return part_4a;
@@ -1886,10 +1943,10 @@ fn check_ridley(vector: &Vector, expected: &RidleyAfter) -> Option<String> {
             && !vector.names_steam()
     );
     assert!(
-        !vector.placing.is_set(),
+        vector.placing != PlacementVisit::Place,
         "Ridley's placing is ridley_placing"
     );
-    let actual = if vector.ridley_placing.is_set() {
+    let actual = if matches!(vector.ridley_placing, PlacementVisit::Place) {
         ridley_placed(vector)
     } else {
         ridley_run(vector)
@@ -1917,10 +1974,10 @@ struct FlightTailRow {
 struct TailSegmentRow {
     angle: u16,
     way: WayRow,
-    swinging: RecordedFlag,
+    swing: TailSwing,
     lag: LagRow,
     length: u16,
-    stretching: RecordedFlag,
+    stretch: TailStretch,
     offset: [i16; 2],
     place: [u16; 2],
 }
@@ -1974,13 +2031,13 @@ impl TailSegmentRow {
                 WayRow::Ahead => SwingWay::Ahead,
                 WayRow::Back => SwingWay::Back,
             },
-            swing: self.swinging.is_set().into(),
+            swing: self.swing,
             lag: match self.lag {
                 LagRow::Counting(n) => SwingLag::Counting(LagCount::new(n).expect("lag 0 to 30")),
                 LagRow::Passed(PassedRow::Passed) => SwingLag::Passed,
             },
             length: TailLength::new(self.length).expect("length at most 24 px"),
-            stretch: self.stretching.is_set().into(),
+            stretch: self.stretch,
             offset: Pair { x, y },
             place: point(self.place),
         }
@@ -2060,7 +2117,7 @@ struct VentAfter {
     wait: Option<u8>,
     figure: Option<u8>,
     runs: Option<u8>,
-    shown: RecordedFlag,
+    shown: Visibility,
 }
 
 fn first_puff_wait(runs: Option<u8>) -> FirstPuffWait {
@@ -2140,12 +2197,16 @@ fn vent_after(vent: Vent, programs: &VentPrograms) -> VentAfter {
         wait,
         figure,
         runs,
-        shown: vent.shown(programs).into(),
+        shown: if vent.shown(programs) {
+            Visibility::Shown
+        } else {
+            Visibility::Hidden
+        },
     }
 }
 
 fn steam_step(vector: &Vector, content: &VentContent) -> (Vec<Vent>, Option<Hit>) {
-    if vector.steam_placing.is_set() {
+    if matches!(vector.steam_placing, PlacementVisit::Place) {
         assert!(
             vector.vents.is_none() && vector.camera.is_none() && vector.her.is_none(),
             "a placed vent's facing, position and wait come from its vent row and the value \
@@ -2187,8 +2248,8 @@ fn check_steam(vector: &Vector, expected: &[VentAfter]) -> Option<String> {
             && !vector.names_pad()
             && !vector.names_lights()
             && !vector.names_ridley_own()
-            && vector.beaten.is_none()
-            && !vector.placing.is_set()
+            && vector.ridley_outcome.is_none()
+            && vector.placing != PlacementVisit::Place
     );
     let content = VentContent {
         figures: puff_figures(vector.puff_figures.as_deref().unwrap_or_default()),
@@ -2516,12 +2577,10 @@ fn check_warning(
     reference: &WarningReference,
 ) -> Option<String> {
     let inputs = actors::warning::WarningInputs {
-        mode: if !vector.ordinary.unwrap_or(true) {
-            actors::warning::WarningTurnMode::Held
-        } else if vector.passage.unwrap_or(false) {
-            actors::warning::WarningTurnMode::PlayingThroughPassage
-        } else {
-            actors::warning::WarningTurnMode::Playing
+        mode: match (vector.ordinary, vector.passage) {
+            (Some(WarningWork::Held), _) => WarningTurnMode::Held,
+            (_, Some(WarningPassage::Through)) => WarningTurnMode::PlayingThroughPassage,
+            _ => WarningTurnMode::Playing,
         },
         finished: GameFrames(vector.finished.unwrap_or(1)),
         fade_steps: FadeSteps::new(vector.fade_steps.unwrap_or(0))
@@ -2683,7 +2742,7 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
         her: point([0, 0]),
         random: 0,
         shake_frames_left: 0,
-        ridley: false.into(),
+        ridley: RidleyOutcome::Undefeated,
     };
     for placement in [backdrop.left_wall, backdrop.right_wall] {
         let turn = placement.door.run(&inputs, &rules, program).unwrap();
@@ -2714,9 +2773,9 @@ struct FightPictureVector {
     source: Source,
     entries: Vec<String>,
     #[serde(default)]
-    placed: RecordedFlag,
+    placed: PlacementVisit,
     #[serde(default)]
-    takeoff: RecordedFlag,
+    takeoff: PictureTakeoff,
     before: Option<[u8; 2]>,
     after: Option<[u8; 2]>,
     speed: Option<[i16; 2]>,
@@ -2725,8 +2784,7 @@ struct FightPictureVector {
     body_after: Option<PictureBody>,
     facing: Option<PictureFacing>,
     anchor: Option<[u16; 2]>,
-    #[serde(default)]
-    tail_hidden: RecordedFlag,
+    tail: Option<TailPicture>,
     rest: Option<[u16; 2]>,
     angles: Option<[u16; 2]>,
     places: Option<[[u16; 2]; TAIL_SEGMENTS]>,
@@ -2736,7 +2794,7 @@ struct FightPictureVector {
     refreshed: Option<u16>,
     looks: Option<PictureLooks>,
     stage: Option<PictureStage>,
-    attached: Option<bool>,
+    attached: Option<RidleyDraw>,
     order: Option<PictureOrderRow>,
 }
 
@@ -2826,8 +2884,8 @@ enum OrderOpportunity {
 #[serde(deny_unknown_fields)]
 struct PictureOrderRow {
     opportunity: OrderOpportunity,
-    baby: RecordedFlag,
-    door: RecordedFlag,
+    baby: BabyPicture,
+    door: RidleyDraw,
 }
 
 fn picture_speed([x, y]: [i16; 2]) -> Pair<Speed> {
@@ -2853,7 +2911,7 @@ impl FightPictureVector {
                 PictureFacing::Front => FightFacing::Front,
                 PictureFacing::Right => FightFacing::Right,
             },
-            tail: (!self.tail_hidden.is_set()).into(),
+            tail: self.tail.unwrap_or(TailPicture::Shown),
             flash: FightFlash {
                 remaining,
                 accepted_shots: self.hits.unwrap_or_default(),
@@ -2907,7 +2965,7 @@ impl FightPictureVector {
             self.check_body_after(&run);
             return (run.ridley.wings, run.parts, run.hurt_refresh);
         }
-        if self.takeoff.is_set() {
+        if self.takeoff == PictureTakeoff::Takeoff {
             restored.phase = RidleyPhase::Roaring {
                 wait: RoarWait::new(0).unwrap(),
             };
@@ -2922,7 +2980,7 @@ impl FightPictureVector {
             assert_eq!(run.ridley.speed, restored.speed);
             return (run.ridley.wings, None, run.hurt_refresh);
         }
-        if self.placed.is_set() {
+        if matches!(self.placed, PlacementVisit::Place) {
             assert!(self.before.is_none());
             return (restored.wings, None, None);
         }
@@ -3055,7 +3113,7 @@ impl FightPictureVector {
             PictureStage::Getaway => RidleyPhase::Getaway(GetawayState::WarningReady),
         };
         let program = &door_fixture::reference();
-        let phase = if self.attached.unwrap() {
+        let phase = if self.attached.unwrap() == RidleyDraw::WithRidley {
             Phase::Slammed
         } else {
             Phase::Lingering
@@ -3072,9 +3130,12 @@ impl FightPictureVector {
                 RoomLayerOrder::Before => OrderOpportunity::Before,
                 RoomLayerOrder::After => OrderOpportunity::After,
             },
-            baby: (order.baby == actors::bosses::ridley::fight::picture::BabyPicture::WithRidley)
-                .into(),
-            door: door.position_beside_ridley(program).is_some().into(),
+            baby: order.baby,
+            door: if door.position_beside_ridley(program).is_some() {
+                RidleyDraw::WithRidley
+            } else {
+                RidleyDraw::Separate
+            },
         };
         assert_eq!(Some(actual), self.order, "{}: draw order", self.id);
     }
@@ -3423,11 +3484,11 @@ struct StationVector {
     _frame: Option<u32>,
     entries: Vec<String>,
     stage: Option<StageName>,
-    beaten: Option<bool>,
+    ridley_outcome: Option<RidleyOutcome>,
     shaking: Option<u16>,
     random: Option<String>,
     her: Option<[String; 2]>,
-    runs: Option<bool>,
+    runs: Option<StationWork>,
     actors: Vec<ActorRow>,
     after: StationAfter,
 }
@@ -3436,7 +3497,7 @@ struct StationVector {
 #[serde(deny_unknown_fields)]
 struct ActorRow {
     actor: ActorName,
-    warning_ready: Option<bool>,
+    warning_ready: Option<WarningHandoff>,
     turn: Option<OwnTurnRow>,
     door: Option<DoorRow>,
     before: Option<PhaseRow>,
@@ -3454,7 +3515,7 @@ impl ActorRow {
         };
         if let StationActor::Head(head) = &mut actor
             && let HeadActor::Ridley(ridley) = head.as_mut()
-            && self.warning_ready == Some(true)
+            && self.warning_ready == Some(WarningHandoff::Ready)
         {
             ridley.phase = RidleyPhase::Getaway(GetawayState::WarningReady);
         }
@@ -3468,11 +3529,11 @@ struct OwnTurnRow {
     shake: Option<ShakeStartRow>,
     hit: Option<HitRow>,
     stage: Option<StageName>,
-    walls: Option<bool>,
+    walls: Option<WallPlacement>,
     colours: Option<Vec<ShownName>>,
     flyby: Option<FlybyRow>,
-    escape: Option<bool>,
-    burst: Option<bool>,
+    escape: Option<EscapeStart>,
+    burst: Option<RumbleBurstOffer>,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -3488,9 +3549,9 @@ struct ShakeStartRow {
 #[derive(Deserialize, Clone, Copy)]
 #[serde(deny_unknown_fields)]
 struct FlybyRow {
-    push: Option<bool>,
+    push: Option<FlybyPush>,
     shake: Option<ShakeStartRow>,
-    colours: Option<bool>,
+    colours: Option<FlybyColourUpdate>,
 }
 
 #[derive(Deserialize)]
@@ -3502,7 +3563,7 @@ struct StationAfter {
     started: Option<Vec<usize>>,
     random: Option<String>,
     stage: Option<StageName>,
-    beaten: Option<bool>,
+    ridley_outcome: Option<RidleyOutcome>,
     hit: Option<FrameHitRow>,
     blocking: Option<Vec<BoxRow>>,
     actors: Option<Vec<ActorName>>,
@@ -3538,8 +3599,8 @@ struct TurnRow {
     shake: Option<SizeRow>,
     drew: Option<String>,
     stage: Option<StageName>,
-    beaten: Option<bool>,
-    hit: Option<bool>,
+    ridley_outcome: Option<RidleyOutcome>,
+    hit: Option<ActorHit>,
     placed: Option<usize>,
     colours: Option<Vec<ShownName>>,
 }
@@ -3574,7 +3635,7 @@ struct RoomsVector {
     _frame: Option<u32>,
     entries: Vec<String>,
     stage: Option<StageName>,
-    beaten: Option<bool>,
+    ridley_outcome: Option<RidleyOutcome>,
     actors: Vec<ActorName>,
     next: Option<Vec<ActorName>>,
     placing_stage: Option<StageName>,
@@ -3586,7 +3647,7 @@ struct RoomsVector {
 struct RoomsAfter {
     actors: Vec<ActorName>,
     stage: Option<StageName>,
-    beaten: Option<bool>,
+    ridley_outcome: Option<RidleyOutcome>,
 }
 
 fn compare<T: PartialEq + core::fmt::Debug>(
@@ -3656,7 +3717,7 @@ const fn shake_start(row: ShakeStartRow) -> ShakeStart {
 
 fn flyby_requests(row: FlybyRow) -> FlybyRequests {
     FlybyRequests {
-        push: if row.push == Some(true) {
+        push: if row.push == Some(FlybyPush::Push) {
             Some(OutOfTheWay)
         } else {
             None
@@ -3676,7 +3737,7 @@ fn flyby_requests(row: FlybyRow) -> FlybyRequests {
             },
             duration: QuakeDuration(shake.frames),
         }),
-        body_colours: row.colours.unwrap_or(false).into(),
+        body_colours: row.colours.unwrap_or(FlybyColourUpdate::Keep),
     }
 }
 
@@ -3717,8 +3778,8 @@ fn vector_turn(
                 });
                 turn.stage = row.stage.map(stage);
                 turn.placed = match row.walls {
-                    Some(true) => Some(placed_walls()),
-                    Some(false) | None => None,
+                    Some(WallPlacement::Place) => Some(placed_walls()),
+                    Some(WallPlacement::Unchanged) | None => None,
                 };
                 turn.flyby = row.flyby.map(flyby_requests);
             }
@@ -3730,8 +3791,8 @@ fn vector_turn(
                         .all(|&name| name == ShownName::Glow)
                 );
                 turn.defeat = match row.escape {
-                    Some(true) => Some(actors::bosses::ridley::outcome::CeresDefeat::MainBoss),
-                    Some(false) | None => None,
+                    Some(EscapeStart::Starts) => Some(CeresDefeat::MainBoss),
+                    Some(EscapeStart::Unchanged) | None => None,
                 };
             }
             HeadActor::Lights | HeadActor::Overlay(_) => {
@@ -3742,8 +3803,8 @@ fn vector_turn(
                         .all(|&name| name == ShownName::Beacon)
                 );
                 turn.drew = match row.burst {
-                    Some(true) => Some(drew()),
-                    Some(false) | None => None,
+                    Some(RumbleBurstOffer::Bursts) => Some(drew()),
+                    Some(RumbleBurstOffer::Quiet) | None => None,
                 };
             }
         },
@@ -3777,7 +3838,7 @@ fn any_door() -> RoomActor {
 
 fn named_actor(name: ActorName) -> StationActor {
     let ridley = || {
-        CeresRidley::place(false.into())
+        CeresRidley::place(RidleyOutcome::Undefeated)
             .expect("Ridley is undefeated")
             .ridley
     };
@@ -3845,8 +3906,8 @@ fn turn_row(turn: &ActorTurn) -> TurnRow {
         shake: turn.shake.map(size_row),
         drew: turn.drew.map(|number| format!("{number:04X}")),
         stage: turn.stage.map(stage_name),
-        beaten: turn.defeat.map(|_| true),
-        hit: turn.hit.map(|_| true),
+        ridley_outcome: turn.defeat.map(|_| RidleyOutcome::Defeated),
+        hit: turn.hit.map(|_| ActorHit::Hit),
         placed: turn.placed.map(|_| 2),
         colours: if colours.is_empty() {
             None
@@ -3898,7 +3959,7 @@ impl StationVector {
             presence: HerPresence::InPassage,
             progress: StationProgress {
                 stage: stage(self.stage.unwrap_or_default()),
-                ridley: self.beaten.unwrap_or(false).into(),
+                ridley: self.ridley_outcome.unwrap_or(RidleyOutcome::Undefeated),
             },
             shake_frames_left: self.shaking.unwrap_or(0),
             random: self.random.as_deref().map(hex).unwrap_or_default(),
@@ -3915,7 +3976,7 @@ impl StationVector {
     }
 
     fn run(&self, actors: &mut StationActors, start: &FrameStart) -> Option<ActorsFrame> {
-        if self.runs == Some(false) {
+        if self.runs == Some(StationWork::Held) {
             return None;
         }
         let after_draw = self.after.random.as_deref().map(hex);
@@ -4035,12 +4096,12 @@ impl StationVector {
         if let Some(expected) = after.stage {
             compare(failures, (id, "stage"), &stage(expected), &progress.stage);
         }
-        if let Some(expected) = after.beaten {
+        if let Some(expected) = after.ridley_outcome {
             compare(
                 failures,
-                (id, "beaten"),
+                (id, "ridley_outcome"),
                 &expected,
-                &bool::from(progress.ridley),
+                &progress.ridley,
             );
         }
         if let Some(expected) = after.random.as_deref() {
@@ -4098,7 +4159,7 @@ impl RoomsVector {
         let mut actors = station_actors(self.actors.iter().copied().map(named_actor));
         let mut progress = StationProgress {
             stage: stage(self.stage.unwrap_or_default()),
-            ridley: self.beaten.unwrap_or(false).into(),
+            ridley: self.ridley_outcome.unwrap_or(RidleyOutcome::Undefeated),
         };
         actors.leave();
         if let Some(next) = &self.next {
@@ -4121,12 +4182,12 @@ impl RoomsVector {
                 &progress.stage,
             );
         }
-        if let Some(expected) = self.after.beaten {
+        if let Some(expected) = self.after.ridley_outcome {
             compare(
                 &mut failures,
-                (id, "beaten"),
+                (id, "ridley_outcome"),
                 &expected,
-                &bool::from(progress.ridley),
+                &progress.ridley,
             );
         }
         failures
@@ -4246,4 +4307,174 @@ fn elevator_pad_program_carries_and_restores_its_shows() {
     for vector in vectors {
         vector.source.check(|| vector.check());
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum RidleyPresence {
+    Absent,
+    Present,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum BossMark {
+    Unmarked,
+    CeresRidley,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum PlacementMusic {
+    Unchanged,
+    Silence,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum PlacementShake {
+    Continues,
+    Stops,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum PlacementStage {
+    Unchanged,
+    Calm,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum PlacementColours {
+    Unchanged,
+    Applied,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum BabyAudio {
+    Quiet,
+    Cries,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum ContactBody {
+    Untouchable,
+    Touchable,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Motion {
+    Still,
+    Moving,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Roaring {
+    Quiet,
+    Roaring,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum BodyFadeMusic {
+    Quiet,
+    Theme,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum RoarAudio {
+    Quiet,
+    Roars,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum TailAudio {
+    Quiet,
+    Swish,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+enum PlacementVisit {
+    #[default]
+    Turn,
+    Place,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum PadHold {
+    Free,
+    Holds,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+enum DoorAudio {
+    #[default]
+    Quiet,
+    Opening,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum WarningWork {
+    Held,
+    Playing,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum WarningPassage {
+    Clear,
+    Through,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
+enum PictureTakeoff {
+    #[default]
+    Ordinary,
+    Takeoff,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum StationWork {
+    Held,
+    Runs,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum WallPlacement {
+    Unchanged,
+    Place,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum EscapeStart {
+    Unchanged,
+    Starts,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum RumbleBurstOffer {
+    Quiet,
+    Bursts,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum FlybyPush {
+    Unchanged,
+    Push,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum ActorHit {
+    Clear,
+    Hit,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum WarningHandoff {
+    Ready,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Admission {
+    Admitted,
+    Refused,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum ProgramAdvance {
+    Advanced,
+    Skipped,
 }

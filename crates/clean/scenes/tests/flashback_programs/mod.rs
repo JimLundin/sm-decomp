@@ -252,11 +252,11 @@ impl ProgramTrace {
             .zip(cuts)
             .zip(previous)
             .enumerate()
-            .filter(|(_, ((inputs, _), _))| inputs.advance == Some(false));
+            .filter(|(_, ((inputs, _), _))| inputs.beat == Some(super::EncounterBeat::Held));
         for (index, ((_, cut), _)) in held.clone() {
             assert_eq!(cut.effects, None, "{} held cut {index}", self.id);
         }
-        let no_setup = held.filter(|(_, ((inputs, _), _))| inputs.start != Some(true));
+        let no_setup = held.filter(|(_, ((inputs, _), _))| inputs.start_at.is_none());
         for (index, ((_, cut), prior)) in no_setup {
             assert_eq!(&cut.state, prior, "{} held state at cut {index}", self.id);
         }
@@ -356,39 +356,37 @@ fn active_brain_and_rings_require_shows_within_their_holds() {
     let content = vectors().picture_programs.content();
     let mut state = EncounterState::before_encounter(RoomBackgroundY(0));
     assert!(admits(&state, &content));
-    for (breath, admitted) in [
-        (cursor(0, 2), true),
-        (cursor(0, 3), false),
-        (cursor(2, 1), false),
-        (START, false),
-    ] {
-        state.brain = Some(Brain {
-            phase: BrainPhase::Endures {
-                hits: PriorHits::NONE,
-            },
-            flash: FlashBeats::NONE,
-            breath,
-        });
-        assert_eq!(admits(&state, &content), admitted, "brain {breath:?}");
-    }
+    let admitted_brain: Vec<_> = [cursor(0, 2), cursor(0, 3), cursor(2, 1), START]
+        .into_iter()
+        .filter(|&breath| {
+            state.brain = Some(Brain {
+                phase: BrainPhase::Endures {
+                    hits: PriorHits::NONE,
+                },
+                flash: FlashBeats::NONE,
+                breath,
+            });
+            admits(&state, &content)
+        })
+        .collect();
+    assert_eq!(admitted_brain, [cursor(0, 2)], "brain cursors");
 
     state.brain = None;
-    for (clip, admitted) in [
-        (cursor(1, 3), true),
-        (cursor(1, 4), false),
-        (cursor(4, 1), false),
-        (START, false),
-    ] {
-        state.rings[RingPath::FirstToward] = Some(Ring {
-            position: Pair {
-                x: Wrapping(0),
-                y: Wrapping(0),
-            },
-            clip,
-            rank: DrawRank::FOREMOST,
-        });
-        assert_eq!(admits(&state, &content), admitted, "ring {clip:?}");
-    }
+    let admitted_ring: Vec<_> = [cursor(1, 3), cursor(1, 4), cursor(4, 1), START]
+        .into_iter()
+        .filter(|&clip| {
+            state.rings[RingPath::FirstToward] = Some(Ring {
+                position: Pair {
+                    x: Wrapping(0),
+                    y: Wrapping(0),
+                },
+                clip,
+                rank: DrawRank::FOREMOST,
+            });
+            admits(&state, &content)
+        })
+        .collect();
+    assert_eq!(admitted_ring, [cursor(1, 3)], "ring cursors");
 }
 
 #[test]
@@ -398,23 +396,22 @@ fn burst_cursors_use_their_places_delay_and_program() {
         hold: hold(beats),
         ..START
     };
-    for (place, clip, admitted) in [
-        (BurstPlace::Low, waiting(8), true),
-        (BurstPlace::Near, waiting(8), false),
-        (BurstPlace::Low, waiting(9), false),
-        (BurstPlace::Low, cursor(0, 2), true),
-        (BurstPlace::Low, cursor(0, 3), false),
-        (BurstPlace::Centre, cursor(0, 3), true),
-        (BurstPlace::Centre, cursor(1, 2), true),
-        (BurstPlace::Centre, cursor(1, 3), false),
-        (BurstPlace::Centre, cursor(2, 1), false),
+    let admitted: Vec<_> = [
+        (BurstPlace::Low, waiting(8)),
+        (BurstPlace::Near, waiting(8)),
+        (BurstPlace::Low, waiting(9)),
+        (BurstPlace::Low, cursor(0, 2)),
+        (BurstPlace::Low, cursor(0, 3)),
+        (BurstPlace::Centre, cursor(0, 3)),
+        (BurstPlace::Centre, cursor(1, 2)),
+        (BurstPlace::Centre, cursor(1, 3)),
+        (BurstPlace::Centre, cursor(2, 1)),
         (
             BurstPlace::Low,
             Cursor {
                 at: At::Before(StepIndex(1)),
                 ..START
             },
-            false,
         ),
         (
             BurstPlace::Low,
@@ -422,9 +419,10 @@ fn burst_cursors_use_their_places_delay_and_program() {
                 counter: Times::new(1),
                 ..START
             },
-            false,
         ),
-    ] {
+    ]
+    .into_iter()
+    .filter(|&(place, clip)| {
         let mut state = EncounterState::before_encounter(RoomBackgroundY(0));
         state.bursts[place] = Some(FlashbackBurst {
             at: Pair {
@@ -434,10 +432,16 @@ fn burst_cursors_use_their_places_delay_and_program() {
             clip,
             rank: DrawRank::FOREMOST,
         });
-        assert_eq!(
-            admits(&state, &content),
-            admitted,
-            "burst {place:?} {clip:?}"
-        );
-    }
+        admits(&state, &content)
+    })
+    .collect();
+    assert_eq!(
+        admitted,
+        [
+            (BurstPlace::Low, waiting(8)),
+            (BurstPlace::Low, cursor(0, 2)),
+            (BurstPlace::Centre, cursor(0, 3)),
+            (BurstPlace::Centre, cursor(1, 2)),
+        ]
+    );
 }

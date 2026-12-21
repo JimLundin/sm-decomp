@@ -27,8 +27,10 @@ fn admission_ignores_animation_owned_outputs_but_rejects_producer_changes() {
     ));
 }
 
-use crate::replay::{played, readers::record, row_cache};
+use crate::replay::{cartridge, played, readers::record, row_cache};
+use data::assets::samus::looks::{FIGURES, Fault, NamedStep, Pack, Replacement};
 use game::production::{Borrowed, FrameInput, Production, Rules, Selection, System};
+use player::appearance::Step;
 use player::appearance::{Ahead, AppearanceContent as _, BodyLook, Clip, Figure, MountedFrame};
 
 fn standing_run(state: Appearance, clips: AppearanceContent) -> Production {
@@ -74,6 +76,112 @@ fn one_figure(content: &Content, figure: Figure, clip: Clip) -> AppearanceConten
     .unwrap()
 }
 
+fn standing_pack() -> Pack {
+    Pack {
+        name: "Crouching Samus".to_owned(),
+        replacements: vec![Replacement {
+            target: NamedStep {
+                figure: "samus.standing.right".to_owned(),
+                step: Step::FIRST,
+            },
+            hold: 10,
+            picture: NamedStep {
+                figure: "samus.crouching.right".to_owned(),
+                step: Step::FIRST,
+            },
+        }],
+    }
+}
+
+fn installed_appearance(rom: &std::path::Path) -> (AppearanceContent, Pack) {
+    let rom = cartridge::open(rom).unwrap();
+    let assets = cartridge::from_rom(&rom).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let base = dir.path().join("base.sm-content");
+    let look = dir.path().join("crouching.sm-look");
+    std::fs::write(&base, data::cache::encode(&assets).unwrap()).unwrap();
+    let pack = standing_pack();
+    std::fs::write(&look, canonical::try_to_bytes(&pack).unwrap()).unwrap();
+    let plain = Production::load(&base, None).unwrap();
+    let mounted = Production::load(&base, Some(&look)).unwrap();
+    let plain = plain.station().unwrap().content();
+    let mounted = mounted.station().unwrap().content();
+    assert!(plain.standing.as_ref().unwrap().eq(&assets.standing_samus));
+    assert!(
+        plain
+            .samus_uploads
+            .as_ref()
+            .unwrap()
+            .eq(&assets.samus_body.uploads)
+    );
+    assert_eq!(plain.appearance.paces(), &assets.samus_body.clips.paces);
+    let named = |step: &NamedStep| BodyLook {
+        figure: FIGURES.id(&step.figure).unwrap(),
+        step: step.step,
+    };
+    let [change] = pack.replacements.as_slice() else {
+        panic!("one substitution")
+    };
+    let to = named(&change.target);
+    assert_eq!(
+        mounted.appearance.frame(to),
+        plain.appearance.frame(named(&change.picture))
+    );
+    assert_eq!(
+        mounted.appearance.get(to.figure),
+        plain.appearance.get(to.figure)
+    );
+    let mut wrong = pack.clone();
+    for hold in [0, 11, 128, u8::MAX] {
+        wrong.replacements[0].hold = hold;
+        std::fs::write(&look, canonical::try_to_bytes(&wrong).unwrap()).unwrap();
+        assert_eq!(
+            Production::load(&base, Some(&look)).err(),
+            Some(game::content::LoadFault::Look(Fault::ChangedHold(
+                change.target.clone()
+            )))
+        );
+    }
+    let clip = plain.appearance.get(to.figure).unwrap();
+    let row = (0..=u8::MAX)
+        .map(Step)
+        .find(|&step| matches!(clip.at(step), Some(types::program::Step::Family(_))))
+        .expect("imported standing clip has a control row");
+    let mut control = pack.clone();
+    control.replacements[0].target.step = row;
+    std::fs::write(&look, canonical::try_to_bytes(&control).unwrap()).unwrap();
+    assert_eq!(
+        Production::load(&base, Some(&look)).err(),
+        Some(game::content::LoadFault::Look(Fault::ControlStep(
+            control.replacements[0].target.clone()
+        )))
+    );
+    (plain.appearance.clone(), pack)
+}
+
+fn reject_pack_edits(run: &mut Production, pack: &Pack) {
+    let before = run.clone();
+    let mut wrong = pack.clone();
+    let change = wrong.replacements[0].clone();
+    wrong.replacements[0].hold = 11;
+    assert_eq!(
+        run.switch_look(Some(&wrong)),
+        Err(Fault::ChangedHold(change.target.clone()))
+    );
+    wrong.replacements[0] = change.clone();
+    wrong.replacements.push(change.clone());
+    assert_eq!(
+        run.switch_look(Some(&wrong)),
+        Err(Fault::Duplicate(change.target))
+    );
+    wrong.replacements[0].picture.figure = "missing".into();
+    assert_eq!(
+        run.switch_look(Some(&wrong)),
+        Err(Fault::UnknownFigure("missing".into()))
+    );
+    assert!(*run == before, "a refused pack changed the admitted game");
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
@@ -87,32 +195,34 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
     assert!(initial.animation.progress.time_left() > Frames::LAST);
     let base = content.model.get(figure).unwrap();
     let original = base.frame(step).unwrap();
-    let replacement = data::assets::samus::map::MAP
-        .iter()
-        .filter_map(|entry| {
-            content
-                .model
-                .get(entry.figure())?
-                .frame(player::appearance::Step::FIRST)
-        })
-        .find(|frame| {
-            frame.picture.is_some()
-                && frame.tiles.is_some()
-                && frame.picture != original.picture
-                && frame.tiles != original.tiles
-        })
-        .unwrap();
+    let (loaded, pack) = installed_appearance(&sources.rom);
+    assert!(loaded.eq(&content.model));
+    assert_eq!(figure, FIGURES.id("samus.standing.right").unwrap());
+    assert_eq!(step, Step::FIRST);
+    let replacement = loaded
+        .get(FIGURES.id("samus.crouching.right").unwrap())
+        .unwrap()
+        .frame(Step::FIRST)
+        .unwrap()
+        .clone();
+    assert_ne!(replacement.picture, original.picture);
+    assert_ne!(replacement.tiles, original.tiles);
     let mut changed = base.clone();
     assert_eq!(
         changed.replace_frame(step, replacement.clone()).as_ref(),
         Some(original)
     );
-    let mut plain = standing_run(initial, one_figure(&content, figure, base.clone()));
-    let mut other = standing_run(initial, one_figure(&content, figure, changed));
+    let unmodified = standing_run(initial, one_figure(&content, figure, base.clone()));
+    let changed = standing_run(initial, one_figure(&content, figure, changed));
     assert_eq!(
-        other.restore_from(&plain.save().unwrap()),
+        changed.restore_from(&unmodified.save().unwrap()),
         Err(game::production::AdmissionFault::ContentChanged)
     );
+    let mut plain = standing_run(initial, loaded);
+    let mut other = plain.clone();
+    other.switch_look(Some(&pack)).unwrap();
+    reject_pack_edits(&mut other, &pack);
+    assert_eq!(plain.save().unwrap(), other.save().unwrap());
     let mut differences = 0;
     for cut in 435..=450 {
         let now = record(&mut cache, cut).unwrap();
@@ -125,12 +235,18 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
             },
         };
         plain = plain.restore_from(&plain.save().unwrap()).unwrap();
-        other = other.restore_from(&other.save().unwrap()).unwrap();
+        other = Production::restore(
+            &plain.save().unwrap(),
+            other.content().clone(),
+            Rules::default(),
+        )
+        .unwrap();
+        assert_eq!(plain.save().unwrap(), other.save().unwrap());
         let (state, ahead, art) = at_step(&plain, figure);
         let (paired, next, mounted) = at_step(&other, figure);
         assert_eq!((state, ahead), (paired, next));
         if state.animation.progress.step() == step {
-            assert_eq!((art, mounted), (original, replacement));
+            assert_eq!((art, mounted), (original, &replacement));
             differences += 1;
         } else {
             assert_eq!(art, mounted);
@@ -138,11 +254,13 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
         assert_eq!(plain.advance(turn).unwrap(), other.advance(turn).unwrap());
         assert_eq!(plain.state(), other.state());
         assert_eq!(
-            actual(&plain.state().appearance.unwrap(), &content),
+            actual(&plain.state().appearance.unwrap(), &content).unwrap(),
             expected(&now.wram, &content).unwrap(),
             "cut {cut}"
         );
         prior = now;
     }
     assert!((1..16).contains(&differences));
+    other.switch_look(None).unwrap();
+    assert!(other == plain, "switching back must restore the base look");
 }

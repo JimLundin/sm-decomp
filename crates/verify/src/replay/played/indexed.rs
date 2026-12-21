@@ -1,5 +1,6 @@
 use crate::replay::played::rows::Playback;
 
+use super::room_video::shaft_back_offset;
 use super::{Run, Stop, contact, fight_picture, open_rows, read_lock, ridley, seed_controller};
 use crate::replay::{
     Sources,
@@ -173,11 +174,11 @@ const ROOM_OUTPUTS: &[OutputReader] = &[
         quiet: |field, _| Observation::encoded(field, &Vec::<[u16; 2]>::new()),
     },
     OutputReader {
-        field: "room-video.shaft-bg2-scroll-mirrors",
+        field: "room-video.shaft-bg2-prepared",
         recorded: |field, turn| prepared_scroll(field, turn.current),
         actual: |field, run, _| {
-            let scroll = run.view()?.video.video.batch.registers.scroll[1];
-            Observation::encoded(field, &[scroll.x, scroll.y])
+            let prepared = run.view()?.video.picture.prepared;
+            Observation::encoded(field, &shaft_back_offset([prepared.x.0, prepared.y.0]))
         },
         quiet: prepared_scroll,
     },
@@ -186,7 +187,7 @@ const ROOM_OUTPUTS: &[OutputReader] = &[
         recorded: |field, turn| latched_scroll(field, turn.current),
         actual: |field, run, _| {
             let scroll = run.view()?.video.video.committed.scroll[1];
-            Observation::encoded(field, &[scroll.x, scroll.y])
+            Observation::encoded(field, &shaft_back_offset([scroll.x, scroll.y]))
         },
         quiet: latched_scroll,
     },
@@ -197,14 +198,14 @@ fn prepared_scroll(
     record: &oracle_record::FrameRecord,
 ) -> Result<Observation, Outcome> {
     super::room_video::prepared_back_scroll(record)
-        .and_then(|scroll| Observation::encoded(field, &scroll))
+        .and_then(|scroll| Observation::encoded(field, &shaft_back_offset(scroll)))
 }
 
 fn latched_scroll(
     field: &str,
     record: &oracle_record::FrameRecord,
 ) -> Result<Observation, Outcome> {
-    Observation::encoded(field, &record.ppu.bg_scroll[1])
+    Observation::encoded(field, &shaft_back_offset(record.ppu.bg_scroll[1]))
 }
 
 fn room_outputs(
@@ -306,7 +307,10 @@ fn tail(
     result: &mut runner::Receipt,
 ) -> Result<(), Outcome> {
     let start = room.origin;
-    let retreat = if case.declares(&TAIL_NAMES, RETREAT_BODY)? {
+    let retreat = if case
+        .checked_expectations(&TAIL_NAMES)?
+        .declares(RETREAT_BODY)
+    {
         TailCoverage::Retreat
     } else {
         TailCoverage::TailOnly
@@ -341,12 +345,12 @@ fn tail(
 
 fn tail_held(run: &Run<'_>, retreat: TailCoverage) -> Result<Vec<Observation>, Outcome> {
     let mut held = super::samus::actual(&run.view()?.state.samus, &run.content.appearance)?;
-    held.extend(super::health::parts(&run.view()?.state.health));
+    held.extend(super::health::parts(&run.view()?.state.health)?);
     held.extend(ridley::actual(
         &run.view()?.state.station,
-        &run.played.ridley,
-    ));
-    held.push(contact::actual("ridley.tail.hit", None));
+        &run.played.content().ridley,
+    )?);
+    held.push(contact::actual("ridley.tail.hit", None)?);
     held.extend(ridley::sounds(None));
     if let Some(tail) = run
         .view()?
@@ -359,7 +363,7 @@ fn tail_held(run: &Run<'_>, retreat: TailCoverage) -> Result<Vec<Observation>, O
         held.extend(ridley::places(&tail.places()));
     }
     if retreat == TailCoverage::Retreat {
-        held.extend(ridley::retreat::actual(run.view()?.state, None));
+        held.extend(ridley::retreat::actual(run.view()?.state, None)?);
     }
     Ok(held)
 }
@@ -425,7 +429,7 @@ fn warning(
     room.replay(case, |run, turn, _| {
         let cut = turn.cut;
         let held = run.warning_picture.held(
-            &run.played.door_program,
+            &run.played.content().door_program,
             (
                 run.view()?.state,
                 run.view()?.video,

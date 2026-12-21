@@ -39,28 +39,48 @@ pub enum DoorContact {
     Box(Hitbox),
 }
 
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "The spec declares five independent boolean facts"
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum ActorUpdates {
+    Disabled,
+    Enabled,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum Interactions {
+    Disabled,
+    Enabled,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum ContactTime {
+    Running,
+    Stopped,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum ProcessingMembership {
+    Absent,
+    Present,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ContactConditions {
-    pub actor_updates_enabled: bool,
-    pub interactions_enabled: bool,
-    pub samus_time_stopped: bool,
-    pub enemies_stopped_in_time: bool,
-    pub processing_membership: bool,
+    pub actor_updates: ActorUpdates,
+    pub interactions: Interactions,
+    pub samus_time: ContactTime,
+    pub enemies_time: ContactTime,
+    pub processing_membership: ProcessingMembership,
     pub protection_remaining: ProtectionFrames,
 }
 
 impl ContactConditions {
     #[must_use]
     pub const fn allowed_box(self, door: DoorContact, count: ShotCount) -> Option<Hitbox> {
-        if !self.actor_updates_enabled
-            || !self.interactions_enabled
-            || self.samus_time_stopped
-            || self.enemies_stopped_in_time
-            || !self.processing_membership
+        if !matches!(self.actor_updates, ActorUpdates::Enabled)
+            || !matches!(self.interactions, Interactions::Enabled)
+            || matches!(self.samus_time, ContactTime::Stopped)
+            || matches!(self.enemies_time, ContactTime::Stopped)
+            || !matches!(self.processing_membership, ProcessingMembership::Present)
             || self.protection_remaining.0 != 0
             || count.0 == 0
         {
@@ -73,11 +93,20 @@ impl ContactConditions {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ShotConsumption {
+    Available,
+    Consumed,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ContactShot {
     Free,
     Impact,
-    Power { figure: Hitbox, consumed: bool },
+    Power {
+        figure: Hitbox,
+        consumed: ShotConsumption,
+    },
 }
 
 #[must_use]
@@ -94,10 +123,7 @@ pub fn consumption<Slot>(
 ) -> Option<Slot> {
     let door_box = conditions.allowed_box(door, count)?;
     shots.into_iter().find_map(|(slot, body)| match body {
-        ContactShot::Power {
-            figure,
-            consumed: _,
-        } => {
+        ContactShot::Power { figure, .. } => {
             if overlaps_door(figure, door_box) {
                 Some(slot)
             } else {

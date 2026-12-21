@@ -14,7 +14,7 @@ use scenes::discovery::state::{
 use scenes::discovery::{
     Cut, CutEnd, DiscoveryRoom, Encounter, Figure, PictureGroup, Publication, RoomView,
 };
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use sound::{
     CueAllowance, CueId, EffectBank, EffectBankRow, EffectDisposition, EffectOccasion, EffectOffer,
     EffectSender, OfferCurrent, SoundGroup,
@@ -70,7 +70,6 @@ struct Vector {
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     before: Before,
-    #[serde(deserialize_with = "cut_end")]
     finished: CutEnd,
     #[serde(default)]
     rules: SoundChoices,
@@ -106,13 +105,10 @@ struct After {
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(from = "bool")]
 enum FragmentPlacement {
     Missing,
     Placed,
 }
-
-types::stored_choice!(FragmentPlacement, false => Missing, true => Placed);
 
 struct Room {
     samus_y: i32,
@@ -133,14 +129,6 @@ impl DiscoveryRoom for Room {
     }
 
     fn figures(&mut self) -> Self::Figures {}
-}
-
-fn cut_end<'de, D: Deserializer<'de>>(de: D) -> Result<CutEnd, D::Error> {
-    Ok(if bool::deserialize(de)? {
-        CutEnd::Finished
-    } else {
-        CutEnd::Unfinished
-    })
 }
 
 const fn sprite(drawing: u16) -> SpriteRef {
@@ -338,7 +326,11 @@ fn check_vector(scene: &Scene, bank: &EffectBank, vector: &Vector) {
         vector.id
     );
     assert_eq!(
-        FragmentPlacement::from(!state.fragments.as_slice().is_empty()),
+        if state.fragments.as_slice().is_empty() {
+            FragmentPlacement::Missing
+        } else {
+            FragmentPlacement::Placed
+        },
         after.fragments_placed,
         "{}: fragments placed",
         vector.id

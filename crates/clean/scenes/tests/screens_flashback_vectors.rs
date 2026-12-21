@@ -60,13 +60,18 @@ struct ContactDoc {
 #[derive(Deserialize, Default, Clone)]
 #[serde(deny_unknown_fields)]
 struct InputsDoc {
-    advance: Option<bool>,
-    start: Option<bool>,
-    start_offset: Option<i16>,
-    odd: Option<bool>,
-    return_zero: Option<bool>,
+    beat: Option<EncounterBeat>,
+    start_at: Option<i16>,
+    parity: Option<Parity>,
+    dissolve: Option<ReturnDissolve>,
     samus_x: Option<u16>,
     shots: Option<Vec<ShotDoc>>,
+}
+
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
+enum EncounterBeat {
+    Advances,
+    Held,
 }
 
 #[derive(Deserialize, Clone)]
@@ -98,7 +103,7 @@ fn maybe<T>(value: Option<T>) -> Maybe<T> {
 #[derive(Deserialize, Debug, PartialEq, Eq, Default)]
 #[serde(deny_unknown_fields)]
 struct StateDoc {
-    pending_start: Option<bool>,
+    pending_start: Option<PendingStart>,
     brain: Option<Maybe<BrainDoc>>,
     offset: Option<i16>,
     pair: Option<Maybe<PairDoc>>,
@@ -164,15 +169,50 @@ struct FlashRowDoc {
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
-struct OutputDoc {
+struct OutputDoc<Cue = CueExpectation> {
     draw: Option<Vec<DrawDoc>>,
     impact: Option<Maybe<u8>>,
     palette: Option<String>,
     flash_row: Option<FlashRowDoc>,
     burst_art: Option<Vec<BurstArtDoc>>,
-    cue: Option<bool>,
-    hide: Option<bool>,
+    cue: Option<Cue>,
+    page_two: Option<PageTwo>,
     ring_hit: Option<Maybe<RingHitDoc>>,
+}
+
+#[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
+enum CueExpectation {
+    CuePageTwo,
+    NoPageTwo,
+    HideSamus,
+    NoHideSamus,
+}
+
+impl CueExpectation {
+    fn matches(self, cue: Option<FightCue>) -> bool {
+        match self {
+            Self::CuePageTwo => cue == Some(FightCue::CuePageTwo),
+            Self::NoPageTwo => cue != Some(FightCue::CuePageTwo),
+            Self::HideSamus => cue == Some(FightCue::HideSamus),
+            Self::NoHideSamus => cue != Some(FightCue::HideSamus),
+        }
+    }
+}
+
+#[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
+enum PageTwo {
+    CuePageTwo,
+    NoPageTwo,
+}
+
+impl PageTwo {
+    fn from_cue(cue: Option<FightCue>) -> Self {
+        if cue == Some(FightCue::CuePageTwo) {
+            Self::CuePageTwo
+        } else {
+            Self::NoPageTwo
+        }
+    }
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone)]
@@ -307,9 +347,7 @@ fn burst_step_of(cursor: Cursor) -> i8 {
 
 fn state_of(doc: &StateDoc) -> EncounterState {
     let mut state = EncounterState::before_encounter(RoomBackgroundY(doc.offset.unwrap_or(0)));
-    if doc.pending_start == Some(true) {
-        state.start = PendingStart::Pending;
-    }
+    state.start = doc.pending_start.unwrap_or(PendingStart::Clear);
     if let Some(Maybe::Value(brain)) = &doc.brain {
         state.brain = Some(brain_of(brain));
     }
@@ -397,7 +435,7 @@ fn doc_of(state: &EncounterState) -> StateDoc {
         })
         .collect();
     StateDoc {
-        pending_start: Some(state.start == PendingStart::Pending),
+        pending_start: Some(state.start),
         brain: Some(maybe(state.brain.as_ref().map(brain_doc))),
         offset: Some(state.background_y.0),
         pair: Some(maybe(pair)),
@@ -480,7 +518,7 @@ fn output_doc(
     effects: Option<Effects>,
     state: &EncounterState,
     content: &EncounterContent,
-) -> OutputDoc {
+) -> OutputDoc<FightCue> {
     let write = effects.and_then(|effects| effects.palette);
     let palette = match write.map(|write| write.colours) {
         None => "none",
@@ -497,8 +535,8 @@ fn output_doc(
             effects.and_then(|effects| effects.missile_impact.map(|shot| shot.0)),
         )),
         palette: Some(palette.to_owned()),
-        cue: Some(intro == Some(FightCue::CuePageTwo)),
-        hide: Some(intro == Some(FightCue::HideSamus)),
+        cue: intro,
+        page_two: Some(PageTwo::from_cue(intro)),
         ring_hit: Some(maybe(
             effects.and_then(|effects| effects.ring_knockback.map(knockback_doc)),
         )),
@@ -525,22 +563,14 @@ fn run_step(
     inputs: &InputsDoc,
     content: &EncounterContent,
 ) -> Option<Effects> {
-    if inputs.start == Some(true) {
-        admit_start(state, RoomBackgroundY(inputs.start_offset.unwrap_or(8)));
+    if let Some(offset) = inputs.start_at {
+        admit_start(state, RoomBackgroundY(offset));
     }
-    if inputs.advance == Some(false) {
+    if inputs.beat == Some(EncounterBeat::Held) {
         return None;
     }
-    let parity = if inputs.odd == Some(true) {
-        Parity::Odd
-    } else {
-        Parity::Even
-    };
-    let dissolve = if inputs.return_zero == Some(true) {
-        ReturnDissolve::ReachesZero
-    } else {
-        ReturnDissolve::Continuing
-    };
+    let parity = inputs.parity.unwrap_or(Parity::Even);
+    let dissolve = inputs.dissolve.unwrap_or(ReturnDissolve::Continuing);
     let play = RoomPlay {
         samus_x: num::Wrapping(inputs.samus_x.unwrap_or(155)),
         shots: inputs.shots.iter().flatten().map(shot_of).collect(),
@@ -620,7 +650,15 @@ fn check(vector: &Vector, content: &EncounterContent) -> Result<(), String> {
     }
     if let Some(expected) = &vector.expect.output {
         let actual = output_doc(effects, &state, content);
-        fields!(mismatches, expected, actual; draw, impact, palette, flash_row, burst_art, cue, hide, ring_hit);
+        fields!(mismatches, expected, actual; draw, impact, palette, flash_row, burst_art, page_two, ring_hit);
+        let cue = actual.cue;
+        if let Some(expected) = expected.cue
+            && !expected.matches(cue)
+        {
+            mismatches
+                .found
+                .push(format!("cue: expected {expected:?}, got {cue:?}"));
+        }
     }
     vector_file::case_result(&vector.id, &mismatches.found)
 }

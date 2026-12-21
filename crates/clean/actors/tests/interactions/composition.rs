@@ -1,14 +1,12 @@
 use std::cmp::Reverse;
 
 use actors::shaft::picture::{
-    BodyChoice, EffectSlot, ElevatorAtStart, ShaftContribution, ShaftPicture,
-    ShaftPictureOpportunity, ShaftPictureOrder, ShaftRoute,
+    BodyChoice, EffectSlot, ElevatorAtStart, OverlayVisit, ShaftContribution, ShaftPicture,
+    ShaftPictureOpportunity, ShaftPictureOrder, ShaftRoomWork, ShaftRoute,
 };
 use serde::Deserialize;
 
 use crate::Entry;
-
-use crate::flag::RecordedFlag;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -30,12 +28,11 @@ enum Route {
 #[serde(deny_unknown_fields)]
 struct Input {
     route: Route,
-    work: RecordedFlag,
-    overlay_turn: RecordedFlag,
-    #[serde(default)]
-    locked: RecordedFlag,
+    work: ShaftRoomWork,
+    overlay_turn: OverlayVisit,
+    elevator_at_start: Option<ElevatorAtStart>,
     #[serde(rename = "publishes")]
-    _publishes: Option<bool>,
+    _publishes: Option<PicturePublication>,
     timer: Option<String>,
     #[serde(default)]
     effects: Vec<(usize, String)>,
@@ -49,10 +46,28 @@ struct Input {
 }
 
 #[derive(Deserialize)]
+enum PicturePublication {
+    Held,
+    Publishes,
+}
+
+#[derive(Deserialize, Debug, PartialEq, Eq)]
+enum PicturePlan {
+    Hold,
+    Prepare,
+}
+
+#[derive(Deserialize, Debug, PartialEq, Eq)]
+enum DustVisit {
+    Skipped,
+    Visited,
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct After {
-    dust_visit: RecordedFlag,
-    prepare: RecordedFlag,
+    dust_visit: DustVisit,
+    prepare: PicturePlan,
     order: Option<Vec<String>>,
 }
 
@@ -63,15 +78,11 @@ const fn sprite<T, H>(order: ShaftPictureOrder, draw: T) -> ShaftContribution<T,
 impl Input {
     fn opportunity(&self) -> ShaftPictureOpportunity {
         let route = match self.route {
-            Route::Play => ShaftRoute::Play(bool::from(self.work).into()),
+            Route::Play => ShaftRoute::Play(self.work),
             Route::Passage => ShaftRoute::Passage,
         };
-        let elevator = if bool::from(self.locked) {
-            ElevatorAtStart::Locked
-        } else {
-            ElevatorAtStart::Unlocked
-        };
-        ShaftPictureOpportunity::for_turn(route, bool::from(self.overlay_turn).into(), elevator)
+        let elevator = self.elevator_at_start.unwrap_or(ElevatorAtStart::Unlocked);
+        ShaftPictureOpportunity::for_turn(route, self.overlay_turn, elevator)
     }
 
     fn contributions(&self) -> impl Iterator<Item = ShaftContribution<&str>> {
@@ -123,22 +134,20 @@ impl Vector {
         assert!(!self.entries.is_empty(), "{} entries", self.id);
         let opportunity = self.input.opportunity();
         let dust_visit = match opportunity {
-            ShaftPictureOpportunity::Hold => false,
-            ShaftPictureOpportunity::Prepare(preparation) => preparation.dust_visit(),
+            ShaftPictureOpportunity::Prepare(preparation) if preparation.dust_visit() => {
+                DustVisit::Visited
+            }
+            ShaftPictureOpportunity::Hold | ShaftPictureOpportunity::Prepare(_) => {
+                DustVisit::Skipped
+            }
         };
         let picture = opportunity.compose(self.input.contributions());
-        assert_eq!(
-            dust_visit,
-            bool::from(self.after.dust_visit),
-            "{} dust_visit",
-            self.id
-        );
-        assert_eq!(
-            matches!(picture, ShaftPicture::Prepare(_)),
-            bool::from(self.after.prepare),
-            "{} prepare",
-            self.id
-        );
+        assert_eq!(dust_visit, self.after.dust_visit, "{} dust_visit", self.id);
+        let plan = match &picture {
+            ShaftPicture::Hold => PicturePlan::Hold,
+            ShaftPicture::Prepare(_) => PicturePlan::Prepare,
+        };
+        assert_eq!(plan, self.after.prepare, "{} prepare", self.id);
         if let Some(expected) = &self.after.order {
             let rows = match &picture {
                 ShaftPicture::Hold => &[][..],
@@ -159,8 +168,8 @@ impl Vector {
 #[test]
 fn same_row_keeps_owner_order_and_budget() {
     let opportunity = ShaftPictureOpportunity::for_turn(
-        ShaftRoute::Play(true.into()),
-        true.into(),
+        ShaftRoute::Play(ShaftRoomWork::Continued),
+        OverlayVisit::Visited,
         ElevatorAtStart::Unlocked,
     );
     let body = ShaftPictureOrder::Body(BodyChoice::Ordinary);
@@ -178,7 +187,7 @@ fn same_row_keeps_owner_order_and_budget() {
 fn passage_selects_the_starting_lock_and_hold_does_not_visit_contributors() {
     let opportunity = ShaftPictureOpportunity::for_turn(
         ShaftRoute::Passage,
-        true.into(),
+        OverlayVisit::Visited,
         ElevatorAtStart::Locked,
     );
     let ShaftPictureOpportunity::Prepare(preparation) = opportunity else {
@@ -193,7 +202,7 @@ fn passage_selects_the_starting_lock_and_hold_does_not_visit_contributors() {
 
     let held = ShaftPictureOpportunity::for_turn(
         ShaftRoute::Passage,
-        false.into(),
+        OverlayVisit::Skipped,
         ElevatorAtStart::Locked,
     );
     let draws = std::iter::from_fn::<ShaftContribution<()>, _>(|| panic!("hold requested a draw"));

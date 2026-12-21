@@ -7,7 +7,7 @@ use save_files::{
     Stored, StoredArea, UnnamedParts, blank_maps,
 };
 use types::file_select::Slot;
-use types::options::{Language, Settings};
+use types::options::{Language, Settings, SpecialSetting};
 use types::save_files::{Binding, ExploredCells, OpaqueValue};
 use types::supplies::{Selectable, Stock};
 use types::{Area, BossKind, Event, Set, StationId};
@@ -105,13 +105,13 @@ fn area_of(code: u16) -> StoredArea {
 }
 
 fn members_word<K: Enum + Copy>(set: &Set<K>) -> u16 {
-    set.iter()
-        .filter(|&(member, &is_in)| is_in && member.into_usize() < WORD_BITS)
-        .fold(0, |word, (member, _)| word | 1 << member.into_usize())
+    set.members()
+        .filter(|&member| member.into_usize() < WORD_BITS)
+        .fold(0, |word, member| word | 1 << member.into_usize())
 }
 
 fn word_members<K: Enum>(word: u16) -> Set<K> {
-    EnumMap::from_fn(|member: K| {
+    Set::from_fn(|member: K| {
         let bit = member.into_usize();
         bit < WORD_BITS && word >> bit & 1 == 1
     })
@@ -126,16 +126,14 @@ fn defeat_flag(area: Area, kind: BossKind) -> usize {
 fn bosses_word(bosses: &EnumMap<Area, Set<BossKind>>) -> u16 {
     bosses
         .iter()
-        .flat_map(|(area, kinds)| kinds.iter().map(move |(kind, &is_in)| (area, kind, is_in)))
-        .filter(|&(area, kind, is_in)| is_in && defeat_flag(area, kind) < WORD_BITS)
-        .fold(0, |word, (area, kind, _)| {
-            word | 1 << defeat_flag(area, kind)
-        })
+        .flat_map(|(area, kinds)| kinds.members().map(move |kind| (area, kind)))
+        .filter(|&(area, kind)| defeat_flag(area, kind) < WORD_BITS)
+        .fold(0, |word, (area, kind)| word | 1 << defeat_flag(area, kind))
 }
 
 fn word_bosses(word: u16) -> EnumMap<Area, Set<BossKind>> {
     EnumMap::from_fn(|area| {
-        EnumMap::from_fn(|kind| {
+        Set::from_fn(|kind| {
             let flag = defeat_flag(area, kind);
             flag < WORD_BITS && word >> flag & 1 == 1
         })
@@ -144,32 +142,42 @@ fn word_bosses(word: u16) -> EnumMap<Area, Set<BossKind>> {
 
 fn no_gear() -> Gear {
     Gear {
-        items: EnumMap::default(),
-        beams: EnumMap::default(),
+        items: Set::default(),
+        beams: Set::default(),
         unnamed: UnnamedParts::NONE,
     }
 }
 
 fn settings_word(settings: Settings) -> u16 {
-    [
-        (settings.language == Language::Japanese, JAPANESE),
-        (settings.weapon_reset.into(), WEAPON_RESET),
-        (settings.moonwalk.into(), MOONWALK),
-    ]
-    .into_iter()
-    .filter(|&(on, _)| on)
-    .fold(0, |word, (_, part)| word | part)
+    let language = match settings.language {
+        Language::English => 0,
+        Language::Japanese => JAPANESE,
+    };
+    let setting_bit = |setting, mask| match setting {
+        SpecialSetting::Off => 0,
+        SpecialSetting::On => mask,
+    };
+    language
+        | setting_bit(settings.weapon_reset, WEAPON_RESET)
+        | setting_bit(settings.moonwalk, MOONWALK)
 }
 
 fn settings_of(word: u16) -> Settings {
+    let special = |mask| {
+        if word & mask == 0 {
+            SpecialSetting::Off
+        } else {
+            SpecialSetting::On
+        }
+    };
     Settings {
         language: if word & JAPANESE == 0 {
             Language::English
         } else {
             Language::Japanese
         },
-        weapon_reset: (word & WEAPON_RESET != 0).into(),
-        moonwalk: (word & MOONWALK != 0).into(),
+        weapon_reset: special(WEAPON_RESET),
+        moonwalk: special(MOONWALK),
     }
 }
 
@@ -211,7 +219,7 @@ fn progress_of(words: &[u16]) -> Progress {
         doors: ContentFlags::default(),
         stations: ContentFlags::default(),
         elevators: ContentFlags::default(),
-        maps_collected: EnumMap::default(),
+        maps_collected: Set::default(),
         pass_through: RetainedWords(Vec::new()),
     }
 }

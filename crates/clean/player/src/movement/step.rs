@@ -1,4 +1,4 @@
-use crate::appearance::DashReport;
+use crate::appearance::{DashDuringMoves, DashEnd, DashReport, DashStart};
 use crate::movement::change::{PoseChange, Selection};
 use crate::movement::chart::{Choice, Decider};
 use crate::movement::getaway::{DeferredMotion, Getaway};
@@ -16,7 +16,7 @@ use crate::movement::touchdown::{TouchdownContact, opportunities};
 use crate::movement::vertical::Contact;
 use crate::pose::{Action, Pose};
 use core::num;
-use types::{Cell, Hit, Parts, Position, Px, Side, World, px};
+use types::{Hit, InsideTouch, Parts, Position, Px, Side, World, px};
 
 const VIEW_CENTRE: Px = num::Wrapping(128);
 const FIT_HEIGHT: Px = num::Wrapping(21);
@@ -34,7 +34,7 @@ pub struct MovementMoves<'a, W> {
     her: Samus,
     made: MovesMade,
     selection: Selection,
-    inside: Vec<Cell>,
+    inside: Vec<InsideTouch>,
 }
 
 impl<W> MovementMoves<'_, W> {
@@ -160,7 +160,7 @@ impl Samus {
             deferred_motion,
             floor_response: change.floor_response,
             touchdown_requests,
-            touchdown_graphics: touchdown_graphics.into(),
+            touchdown_graphics,
             pending_aim: change.pending_aim,
             travelled: made.travelled,
             wall_test: made.wall_test,
@@ -171,21 +171,32 @@ impl Samus {
                 StandingAnimation::PlaysOn
             },
             sprite: sprite(self.pose, &frame.items),
-            skidding: self.run.skids(self.pose.facing).into(),
+            skidding: self.run.skid(self.pose.facing),
             reached: tick.reached,
             inside,
             placed: change.placed,
             position_after_moves: made.left.position,
-            rising: self.vertical.rising().into(),
+            rising: self.vertical.ascent(),
             dash: DashReport {
-                dashing_after_moves: (made.left.run.dashing == Dashing::On).into(),
-                began: (start.run.dashing == Dashing::Off
-                    && made.run_button_dash == RunButtonDash::Gained)
-                    .into(),
-                lost: (dashed && self.run.dashing == Dashing::Off).into(),
+                dashing_after_moves: match made.left.run.dashing {
+                    Dashing::On => DashDuringMoves::On,
+                    Dashing::Off => DashDuringMoves::Off,
+                },
+                began: if start.run.dashing == Dashing::Off
+                    && made.run_button_dash == RunButtonDash::Gained
+                {
+                    DashStart::Began
+                } else {
+                    DashStart::Kept
+                },
+                lost: if dashed && self.run.dashing == Dashing::Off {
+                    DashEnd::Lost
+                } else {
+                    DashEnd::Kept
+                },
             },
             handed_over: change.handed_over,
-            heading_down: made.left.vertical.heading_down().into(),
+            heading_down: made.left.vertical.drawing_heading(),
             vertical_speed_after_moves: made
                 .left
                 .getaway

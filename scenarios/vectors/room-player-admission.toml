@@ -30,11 +30,11 @@ id = "C-passage-pad"
 entries = ["RoomPlayerAdmission"]
 source = "constructed"
 projectiles = "Admitted"
-pad_visit = true
+pad_visit = "Visited"
 
 [[admission]]
 id = "C-passage-held"
 entries = ["RoomPlayerAdmission"]
 source = "constructed"
 projectiles = "Held"
-pad_visit = false
+pad_visit = "Carried"

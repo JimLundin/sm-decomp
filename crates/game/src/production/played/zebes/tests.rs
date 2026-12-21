@@ -54,12 +54,14 @@ pub(in crate::production::played) fn bare_content() -> Zebes {
             caption: label,
             engine_accent: ColourEffectRef(0),
         },
-        ship_map: Vec::new(),
-        flat_map: Vec::new(),
-        zebes_tiles: data::assets::art::TileSheet::default(),
-        pictures: Vec::new(),
-        effects: EffectContent::new(),
-        navigation_light: ColourEffectRef(0),
+        art: data::assets::zebes::Art {
+            ship_map: Vec::new(),
+            flat_map: Vec::new(),
+            zebes_tiles: data::assets::art::TileSheet::default(),
+            pictures: Vec::new(),
+            effects: EffectContent::new(),
+            navigation_light: ColourEffectRef(0),
+        },
     }
 }
 

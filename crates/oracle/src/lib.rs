@@ -5,14 +5,15 @@ pub use oracle_record::game;
 pub use oracle_record::inputs;
 pub mod ladder;
 pub use oracle_record::lock;
+pub use oracle_record::lsnes::Streams;
 pub mod lsnes;
 pub mod measure;
 pub use oracle_record as record;
 pub mod seed;
 
 pub use record::{
-    ApuAccess, ApuAccessKind, Beam, CpuRegisters, Cut, FrameRecord, Hit, Nmi, NmiKind, Pad,
-    PpuRegisters,
+    ApuAccess, ApuAccessKind, Beam, CpuMode, CpuRegisters, Cut, FrameRecord, Hit, Nmi, NmiKind,
+    Pad, PadPoll, PpuRegisters, ScanHeight,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,13 +27,8 @@ pub struct OracleId {
 #[derive(Clone, Debug)]
 pub enum Start {
     PowerOn,
+    InitialMovie(Vec<u8>),
     State(Vec<u8>),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Streams {
-    Ppu,
-    PpuAndApuLog,
 }
 
 #[derive(Debug)]

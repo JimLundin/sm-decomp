@@ -29,8 +29,8 @@ struct Vector {
     #[serde(default)]
     rules: RulesRecord,
     before: StateRecord,
-    finished: Option<Finish>,
-    upload_ended: Option<Upload>,
+    work: Option<CutEnd>,
+    upload: Option<DriverUpload>,
     after: Option<AfterRecord>,
     #[serde(default)]
     steps: Vec<Opportunity>,
@@ -39,9 +39,8 @@ struct Vector {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Opportunity {
-    finished: Finish,
-    #[serde(default)]
-    upload_ended: Upload,
+    work: CutEnd,
+    upload: Option<DriverUpload>,
     after: AfterRecord,
 }
 
@@ -109,7 +108,7 @@ struct HandoffVector {
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     before: StateRecord,
-    finished: Finish,
+    work: CutEnd,
     handoff: HandoffRecord,
     #[serde(rename = "after")]
     _after: TitleAfter,
@@ -235,42 +234,11 @@ fn stage_at(position: Cursor, hold_left: Option<LogoHoldFrames>) -> StageRecord 
     }
 }
 
-#[derive(Clone, Copy, Deserialize)]
-#[serde(from = "bool")]
-struct Finish(CutEnd);
-
-impl From<bool> for Finish {
-    fn from(finished: bool) -> Self {
-        Self(if finished {
-            CutEnd::Finished
-        } else {
-            CutEnd::Unfinished
-        })
+fn frame(work: CutEnd, upload: Option<DriverUpload>) -> PowerOnFrame {
+    PowerOnFrame {
+        work,
+        upload: upload.unwrap_or(DriverUpload::Continuing),
     }
-}
-
-#[derive(Clone, Copy, Deserialize)]
-#[serde(from = "bool")]
-struct Upload(DriverUpload);
-
-impl From<bool> for Upload {
-    fn from(ended: bool) -> Self {
-        Self(if ended {
-            DriverUpload::Ended
-        } else {
-            DriverUpload::Continuing
-        })
-    }
-}
-
-impl Default for Upload {
-    fn default() -> Self {
-        Self(DriverUpload::Continuing)
-    }
-}
-
-const fn frame(Finish(work): Finish, Upload(upload): Upload) -> PowerOnFrame {
-    PowerOnFrame { work, upload }
 }
 
 fn vectors() -> VectorFile {
@@ -282,21 +250,15 @@ fn every_vector_passes() {
     vector_file::for_each_case(vectors().vector, |vector| {
         let rules = rules(&vector.rules);
         let restored = state(&vector.before, rules);
-        if let (Some(finished), Some(after), []) = (
-            vector.finished,
-            vector.after.as_ref(),
-            vector.steps.as_slice(),
-        ) {
-            let actual = step(
-                rules,
-                restored,
-                frame(finished, vector.upload_ended.unwrap_or_default()),
-            );
+        if let (Some(finished), Some(after), []) =
+            (vector.work, vector.after.as_ref(), vector.steps.as_slice())
+        {
+            let actual = step(rules, restored, frame(finished, vector.upload));
             check_outcome(actual, after, rules, &vector.id);
             return;
         }
         assert!(
-            vector.finished.is_none() && vector.upload_ended.is_none() && vector.after.is_none(),
+            vector.work.is_none() && vector.upload.is_none() && vector.after.is_none(),
             "{}: a series keeps each opportunity under steps",
             vector.id
         );
@@ -307,11 +269,7 @@ fn every_vector_passes() {
 
 fn check_series(id: &str, rules: Rules, mut restored: PowerOnState, steps: Vec<Opportunity>) {
     for opportunity in steps {
-        let actual = step(
-            rules,
-            restored,
-            frame(opportunity.finished, opportunity.upload_ended),
-        );
+        let actual = step(rules, restored, frame(opportunity.work, opportunity.upload));
         check_outcome(actual, &opportunity.after, rules, id);
         let Outcome::PowerOn(state) = actual else {
             panic!("the vector must stay in boot");
@@ -328,12 +286,12 @@ fn handoff_carries_the_power_on_values() {
             receiver: Receiver::Title,
             ..
         } = record.handoff;
-        assert_eq!(record.finished.0, CutEnd::Finished, "{}", record.id);
+        assert_eq!(record.work, CutEnd::Finished, "{}", record.id);
         let rules = Rules::REFERENCE;
         let outcome = step(
             rules,
             state(&record.before, rules),
-            frame(record.finished, Upload::default()),
+            frame(record.work, None),
         );
         let Outcome::TitleBegins {
             screen: light,

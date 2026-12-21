@@ -2,17 +2,36 @@ use crate::assets::art::TileSheet;
 
 pub const BACKGROUND_TILES: usize = 512;
 pub const OBJECT_TILES: usize = 368;
+pub const BEAM_TILES: usize = 8;
 
-#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 pub struct Graphics {
     pub background: TileSheet,
     pub sprites: TileSheet,
     pub fills: Fills,
 }
 
-#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub struct Fills {
-    pub top_band: u16,
-    pub first_blank: u16,
-    pub second_blank: u16,
+    pub top_band: types::Picture,
+    pub first_blank: types::Picture,
+    pub second_blank: types::Picture,
+}
+
+impl Graphics {
+    pub fn validate(&self) -> Result<(), super::InvalidContent> {
+        if self.background.0.len() != BACKGROUND_TILES
+            || self
+                .background
+                .0
+                .iter()
+                .any(|tile| tile.0.iter().flatten().any(|&pixel| pixel > 3))
+        {
+            return Err(super::InvalidContent::StandardBackground);
+        }
+        if self.sprites.0.len() != OBJECT_TILES || !self.sprites.fits_4bpp() {
+            return Err(super::InvalidContent::StandardSprites);
+        }
+        Ok(())
+    }
 }

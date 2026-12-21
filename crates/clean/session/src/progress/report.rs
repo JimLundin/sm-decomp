@@ -48,9 +48,9 @@ impl Progress {
 
     fn record(&mut self, rules: &Rules, report: Report) -> Option<WholeEnergy> {
         match report {
-            Report::Happened(event) => self.events[event] = true,
+            Report::Happened(event) => self.events.insert(event),
             Report::ZebetiteDestroyed => self.zebetites = self.zebetites.destroyed_one(),
-            Report::Defeated { boss, area } => self.defeated[area][boss] = true,
+            Report::Defeated { boss, area } => self.defeated[area].insert(boss),
             Report::Taken { pickup, location } => {
                 self.emptied.remember(location);
                 return self.inventory.take(pickup, &rules.switches_off);

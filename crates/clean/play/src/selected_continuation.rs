@@ -1,6 +1,40 @@
 use hud::{FrameOutputs, HudState};
+use player::appearance::BoostStage;
+use player::equipment::Equipment;
 use player::movement::Samus;
+use player::pose::Sprite;
+use player::{PlayerReport, State};
 use rooms::doors::{Exports, Report};
+use tilemap::{Frame, OtherParts, Request, Run, Screens, View};
+use types::{Item, Pair, Parts, Set};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScrollPlayerUnsupported {
+    SpeedBooster,
+    ScrewAttack,
+    Boosting,
+    ScrewAttackFigure,
+}
+
+pub fn admit_scroll_player(
+    state: &State,
+    equipment: &Equipment,
+) -> Result<(), ScrollPlayerUnsupported> {
+    let on = equipment.switched_on();
+    if on.contains(Item::SpeedBooster) {
+        return Err(ScrollPlayerUnsupported::SpeedBooster);
+    }
+    if on.contains(Item::ScrewAttack) {
+        return Err(ScrollPlayerUnsupported::ScrewAttack);
+    }
+    if state.appearance.animation.stage == BoostStage::Boosting {
+        return Err(ScrollPlayerUnsupported::Boosting);
+    }
+    if state.figure.sprite == Sprite::ScrewAttack {
+        return Err(ScrollPlayerUnsupported::ScrewAttackFigure);
+    }
+    Ok(())
+}
 
 pub trait OrdinaryRoom {
     type Candidate;
@@ -14,9 +48,21 @@ pub trait OrdinaryRoom {
     type Refusal;
 
     fn pad(&mut self, candidate: &mut Self::Candidate);
+    fn player_report<'a>(&self, candidate: &'a Self::Candidate) -> &'a PlayerReport;
+    fn block_opportunity(&self) -> Run;
+    fn previous_camera(&self) -> camera::Camera;
+    fn blocks(
+        &mut self,
+        candidate: &mut Self::Candidate,
+        frame: Frame<'_>,
+    ) -> Result<Screens, Self::Refusal>;
     fn completed_camera_subject(&self, candidate: &Self::Candidate) -> Option<Self::CameraSubject>;
     fn held_camera_subject(&self, candidate: &Self::Candidate) -> Self::CameraSubject;
-    fn camera(&mut self, subject: Self::CameraSubject) -> Result<Self::Camera, Self::Refusal>;
+    fn camera(
+        &mut self,
+        subject: Self::CameraSubject,
+        screens: &Screens,
+    ) -> Result<Self::Camera, Self::Refusal>;
     fn body(
         &mut self,
         candidate: &Self::Candidate,
@@ -75,10 +121,10 @@ pub fn ordinary_samples<R: OrdinaryRoom>(
 ) -> Result<OrdinarySamples<R>, R::Refusal> {
     room.pad(&mut candidate);
     let camera = if let Some(completed) = room.completed_camera_subject(&candidate) {
-        room.camera(completed)
+        ordinary_camera(room, &mut candidate, completed)
     } else {
         let held = room.held_camera_subject(&candidate);
-        room.camera(held)
+        ordinary_camera(room, &mut candidate, held)
     }?;
     let body = room.body(&candidate, &camera)?;
     let (hud_state, hud_outputs) = room.hud(&candidate)?;
@@ -89,6 +135,43 @@ pub fn ordinary_samples<R: OrdinaryRoom>(
         hud_state,
         hud_outputs,
     })
+}
+
+fn ordinary_camera<R: OrdinaryRoom>(
+    room: &mut R,
+    candidate: &mut R::Candidate,
+    subject: R::CameraSubject,
+) -> Result<R::Camera, R::Refusal> {
+    let requests = block_contacts(room.player_report(candidate));
+    let previous = room.previous_camera().position();
+    let frame = Frame {
+        requests: &requests,
+        moving: Set::default(),
+        run: room.block_opportunity(),
+        view: View(Pair {
+            x: previous.x.pixel().0,
+            y: previous.y.pixel().0,
+        }),
+        others: &OtherParts {
+            transfers_before: 0,
+            draws: Vec::new(),
+        },
+    };
+    let screens = room.blocks(candidate, frame)?;
+    room.camera(subject, &screens)
+}
+
+fn block_contacts(report: &PlayerReport) -> Vec<Request> {
+    let Some(moved) = &report.outcome else {
+        return Vec::new();
+    };
+    moved
+        .inside
+        .iter()
+        .copied()
+        .map(Request::from)
+        .chain(moved.reached.iter().copied().map(Request::from))
+        .collect()
 }
 
 pub fn ordinary_doors<R: OrdinaryRoom>(

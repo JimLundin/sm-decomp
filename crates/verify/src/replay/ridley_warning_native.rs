@@ -1,4 +1,5 @@
 use super::{data_failure, result::Outcome};
+use actors::bosses::ridley::outcome::RidleyOutcome;
 use oracle_record::FrameRecord;
 
 const ROUTINE: usize = 0x0fa8;
@@ -24,7 +25,13 @@ const CURRENT_TRACK: usize = 0x07f5;
 const STROKE_TAIL: usize = 0x0647;
 const STROKE_IDS: usize = 0x0666;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub(crate) enum StrokeBeat {
+    Silent,
+    Audible,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub(crate) enum Phase {
     Ready,
     Art(u16),
@@ -32,7 +39,7 @@ pub(crate) enum Phase {
     Typing {
         consumed: u16,
         wait: u16,
-        audible: bool,
+        beat: StrokeBeat,
     },
     EscapeReady,
     Escape,
@@ -43,16 +50,10 @@ pub(crate) struct Cut {
     pub(crate) phase: Phase,
     pub(crate) glow: u16,
     pub(crate) station: u16,
-    defeated: Boss,
+    pub(crate) ridley: RidleyOutcome,
     door: Door,
-    walls_hidden: [bool; 2],
+    walls: [WallVisibility; 2],
     pub(crate) countdown: hud::Countdown,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Boss {
-    Standing,
-    Defeated,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -61,9 +62,16 @@ enum Door {
     Locked,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum WallVisibility {
+    Shown,
+    Hidden,
+}
+
 impl Cut {
-    pub(crate) const fn main_boss(&self) -> bool {
-        matches!(self.defeated, Boss::Defeated)
+    #[cfg(test)]
+    const fn main_boss(&self) -> bool {
+        matches!(self.ridley, RidleyOutcome::Defeated)
     }
 
     #[cfg(test)]
@@ -178,7 +186,11 @@ fn phase(wram: &[u8]) -> Result<Phase, Outcome> {
         (WARNING, 10) => Phase::Typing {
             consumed: consumed(word(wram, CURSOR)?).ok_or_else(bad)?,
             wait: word(wram, WAIT)?,
-            audible: word(wram, AUDIBLE)? != 0,
+            beat: match word(wram, AUDIBLE)? {
+                0 => StrokeBeat::Silent,
+                1 => StrokeBeat::Audible,
+                _ => return Err(data_failure(None, "native warning stroke selector")),
+            },
         },
         (WARNING, 12) => Phase::EscapeReady,
         (ESCAPE, 0) => Phase::Escape,
@@ -189,22 +201,29 @@ fn phase(wram: &[u8]) -> Result<Phase, Outcome> {
 pub(crate) fn state(record: &FrameRecord) -> Result<Cut, Outcome> {
     let wram = &record.wram;
     let [left, right] = WALLS;
-    let hidden = |slot| word(wram, slot).map(|flags| flags & 0x0100 != 0);
+    let wall = |slot| -> Result<WallVisibility, Outcome> {
+        let flags = word(wram, slot)?;
+        Ok(if flags & 0x0100 == 0 {
+            WallVisibility::Shown
+        } else {
+            WallVisibility::Hidden
+        })
+    };
     Ok(Cut {
         phase: phase(wram)?,
         glow: word(wram, GLOW)?,
         station: word(wram, STATION)?,
-        defeated: if byte(wram, BOSS_PROGRESS)? & 1 == 0 {
-            Boss::Standing
+        ridley: if byte(wram, BOSS_PROGRESS)? & 1 == 0 {
+            RidleyOutcome::Undefeated
         } else {
-            Boss::Defeated
+            RidleyOutcome::Defeated
         },
         door: if word(wram, DOOR_LOCK)? == 0 {
             Door::Unlocked
         } else {
             Door::Locked
         },
-        walls_hidden: [hidden(left)?, hidden(right)?],
+        walls: [wall(left)?, wall(right)?],
         countdown: super::hud::countdown_origin(wram)?,
     })
 }
@@ -289,6 +308,16 @@ fn warning_native_admits_both_room_origins() {
             state(&record(1412)).unwrap().phase,
             Phase::Typing { consumed: 0, .. }
         ));
+        let mut unknown_beat = record(1412);
+        unknown_beat
+            .wram
+            .get_mut(AUDIBLE..AUDIBLE + 2)
+            .unwrap()
+            .copy_from_slice(&2_u16.to_le_bytes());
+        assert_eq!(
+            phase(&unknown_beat.wram),
+            Err(data_failure(None, "native warning stroke selector")),
+        );
         let mut prior = record(1412);
         let mut count = 0u16;
         for number in 1413..=1584 {
@@ -306,7 +335,7 @@ fn warning_native_admits_both_room_origins() {
             Phase::Typing {
                 consumed: 58,
                 wait: 0,
-                audible: false,
+                beat: StrokeBeat::Silent,
             }
         );
         assert_eq!(state(&record(1585)).unwrap().phase, Phase::EscapeReady);
@@ -321,18 +350,15 @@ fn warning_native_admits_both_room_origins() {
         );
         assert_eq!(activated.phase, Phase::Escape);
         assert!(activated.main_boss() && !activated.locked());
-        assert_eq!(activated.walls_hidden, [true; 2]);
+        assert_eq!(activated.walls, [WallVisibility::Hidden; 2]);
         assert!(matches!(activated.countdown, hud::Countdown::Begun(_)));
     }
 }
 
 pub(crate) const SHADOW_OAM: std::ops::Range<usize> = 0x0370..0x0590;
 
-pub(crate) fn contains_sprite_draw(
-    image: &[u8],
-    batch: &game::state::video::NmiBatch,
-    count: usize,
-) -> bool {
+#[cfg(test)]
+fn contains_sprite_draw(image: &[u8], batch: &game::state::video::NmiBatch, count: usize) -> bool {
     use game::state::video::OAM_SPRITES;
     let Some((low, high)) = image.split_at_checked(OAM_SPRITES.saturating_mul(4)) else {
         return false;
@@ -359,6 +385,7 @@ pub(crate) fn contains_sprite_draw(
             })
 }
 
+#[cfg(test)]
 fn oam_sprite_bits(table: &[u8], index: usize) -> Option<u8> {
     table
         .get(index / 4)
@@ -379,17 +406,16 @@ fn assert_clock_sprite(
     clock: hud::BegunCountdown,
     expected: ClockDraw,
 ) {
-    let expected_draw = matches!(expected, ClockDraw::Present);
     let (batch, pieces_drawn) = crate::replay::hud::countdown_drawn(figures, clock).unwrap();
     assert_eq!(
         contains_sprite_draw(record.wram.get(SHADOW_OAM).unwrap(), &batch, pieces_drawn,),
-        expected_draw,
+        matches!(expected, ClockDraw::Present),
         "native clock shadow OAM at cut {}",
         record.index
     );
     assert_eq!(
         contains_sprite_draw(&record.oam, &batch, pieces_drawn),
-        expected_draw,
+        matches!(expected, ClockDraw::Present),
         "native physical clock OAM at cut {}",
         record.index
     );

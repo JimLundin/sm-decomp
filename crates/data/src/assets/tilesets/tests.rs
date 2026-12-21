@@ -39,33 +39,28 @@ fn a_tileset_with_the_shared_elements_draws_them_first_and_its_own_from_100h() {
 }
 
 #[test]
-fn tileset_and_cell_encodings_preserve_boolean_fields() {
-    for set in [false, true] {
+fn tileset_and_cell_encodings_round_trip_named_fields() {
+    use crate::assets::art::BackgroundPriority::{Behind, Front};
+    use crate::level::AxisFlip::{Normal, Reversed};
+    for (priority, flip_x, flip_y, block_source) in [
+        (Behind, Reversed, Normal, BlockSource::Own),
+        (Front, Normal, Reversed, BlockSource::SharedThenOwn),
+    ] {
         let cell = Cell {
             tile: TileRef(42),
             palette: PaletteRow(3),
-            priority: set.into(),
-            flip_x: (!set).into(),
-            flip_y: set.into(),
+            priority,
+            flip_x,
+            flip_y,
         };
-        let old_cell = canonical::try_to_bytes(&(42_u16, 3_u8, set, !set, set)).unwrap();
-        assert_eq!(canonical::try_to_bytes(&cell).unwrap(), old_cell);
-        assert_eq!(canonical::from_bytes(&old_cell), Ok(cell));
-
+        let bytes = canonical::try_to_bytes(&cell).unwrap();
+        assert_eq!(canonical::from_bytes(&bytes), Ok(cell));
         let tileset = Tileset {
             id: BRINSTAR,
-            block_source: set.into(),
+            block_source,
             ..Tileset::default()
         };
-        let old_tileset = canonical::try_to_bytes(&(
-            tileset.id,
-            &tileset.sheet,
-            &tileset.looks,
-            &tileset.palettes,
-            set,
-        ))
-        .unwrap();
-        assert_eq!(canonical::try_to_bytes(&tileset).unwrap(), old_tileset);
-        assert_eq!(canonical::from_bytes(&old_tileset), Ok(tileset));
+        let bytes = canonical::try_to_bytes(&tileset).unwrap();
+        assert_eq!(canonical::from_bytes(&bytes), Ok(tileset));
     }
 }

@@ -11,7 +11,7 @@ use crate::vent::puff::{PUFF_FIGURES, PuffFigure, VentFacing};
 
 static EMPTY_FIGURE: SpriteFigure = SpriteFigure::EMPTY;
 
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct VentFigures {
     pub placed: SpriteFigure,
     pub placed_reactions: Option<FigureContactReactions>,

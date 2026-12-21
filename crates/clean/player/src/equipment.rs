@@ -36,9 +36,9 @@ impl Equipment {
 
 impl From<Set<Item>> for Equipment {
     fn from(switched_on: Set<Item>) -> Self {
-        let spin = if switched_on[Item::ScrewAttack] {
+        let spin = if switched_on.contains(Item::ScrewAttack) {
             Spin::ScrewAttack
-        } else if switched_on[Item::SpaceJump] {
+        } else if switched_on.contains(Item::SpaceJump) {
             Spin::SpaceJump
         } else {
             Spin::Plain

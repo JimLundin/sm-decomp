@@ -14,12 +14,12 @@ pub fn special_settings(
     sounds: &mut Vec<EffectOffer>,
 ) -> OptionsStage {
     let cursor = cursor::moved(cursor, actions, sounds);
-    let switches = actions[MenuAction::Choose] || actions[MenuAction::Sideways];
-    if !actions[MenuAction::Back] && !switches {
+    let switches = actions.contains(MenuAction::Choose) || actions.contains(MenuAction::Sideways);
+    if !actions.contains(MenuAction::Back) && !switches {
         return OptionsStage::Special(cursor);
     }
     sounds.push(EffectOffer::usual(CueId::MenuSelected));
-    if actions[MenuAction::Back] {
+    if actions.contains(MenuAction::Back) {
         return back_to_options();
     }
     match cursor {

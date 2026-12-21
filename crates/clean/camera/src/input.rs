@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
-use types::{DoorwayId, Facing, Position};
+pub use types::motion::{Ascent, MotionOutputs, PlacementY, Travel, TurnsRound};
+use types::{DoorwayId, Facing, Position, ScreenKind};
 
 use crate::room::Room;
 
@@ -13,17 +14,10 @@ pub enum LeadSetting {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Deserialize)]
-#[serde(from = "bool")]
 pub enum RoomBuild {
     #[default]
     Unchanged,
     Built,
-}
-
-impl From<bool> for RoomBuild {
-    fn from(built: bool) -> Self {
-        if built { Self::Built } else { Self::Unchanged }
-    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -39,9 +33,15 @@ impl LeadChanges {
     };
 
     #[must_use]
-    pub fn after_passage(room_load: Option<DoorwayId>, boss_sets: Option<LeadSetting>) -> Self {
+    pub const fn after_passage(
+        room_load: Option<DoorwayId>,
+        boss_sets: Option<LeadSetting>,
+    ) -> Self {
         Self {
-            room_build: room_load.is_some().into(),
+            room_build: match room_load {
+                Some(_) => RoomBuild::Built,
+                None => RoomBuild::Unchanged,
+            },
             boss_sets,
         }
     }
@@ -56,57 +56,17 @@ impl LeadChanges {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
-pub enum Travel {
-    #[default]
-    WithFacing,
-    Backwards,
-}
-
-types::stored_choice!(Travel, false => WithFacing, true => Backwards);
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub struct TurnsRound {
-    pub skid: Travel,
-    pub moonwalk: Travel,
-    pub push: Travel,
-}
-
-impl TurnsRound {
-    fn any(self) -> bool {
-        [self.skid, self.moonwalk, self.push].contains(&Travel::Backwards)
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PlacementY(pub u16);
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
-pub enum Ascent {
-    #[default]
-    NotRising,
-    Rising,
-}
-
-types::stored_choice!(Ascent, false => NotRising, true => Rising);
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct MotionOutputs {
-    pub placed: Option<PlacementY>,
-    pub turns: TurnsRound,
-    pub leap: Travel,
-    pub ascent: Ascent,
-}
-
-impl MotionOutputs {
-    #[must_use]
-    pub fn reading(self) -> Reading {
-        Reading {
-            travel: Travel::from(self.turns.any() != (self.leap == Travel::Backwards)),
-            ascent: self.ascent,
-        }
+#[must_use]
+pub fn motion_reading(outputs: MotionOutputs) -> Reading {
+    let turns = outputs.turns;
+    let turns_backwards = [turns.skid, turns.moonwalk, turns.push].contains(&Travel::Backwards);
+    Reading {
+        travel: if turns_backwards == (outputs.leap == Travel::Backwards) {
+            Travel::WithFacing
+        } else {
+            Travel::Backwards
+        },
+        ascent: outputs.ascent,
     }
 }
 
@@ -119,7 +79,7 @@ pub enum Motion {
 impl Motion {
     pub(crate) fn reading(self, last: Reading) -> Reading {
         match self {
-            Self::Runs(outputs) => outputs.reading(),
+            Self::Runs(outputs) => motion_reading(outputs),
             Self::Held => last,
         }
     }
@@ -133,10 +93,9 @@ impl Motion {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Reading {
-    #[serde(rename = "backwards")]
     pub travel: Travel,
-    #[serde(rename = "rising")]
     pub ascent: Ascent,
 }
 
@@ -148,33 +107,17 @@ pub struct Samus {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
-#[serde(from = "bool", into = "bool")]
 pub enum CameraTime {
     #[default]
     Running,
     Stopped,
 }
 
-impl From<bool> for CameraTime {
-    fn from(stopped: bool) -> Self {
-        if stopped {
-            Self::Stopped
-        } else {
-            Self::Running
-        }
-    }
-}
-
-impl From<CameraTime> for bool {
-    fn from(time: CameraTime) -> Self {
-        time == CameraTime::Stopped
-    }
-}
-
 #[derive(Clone, Copy, Debug)]
 pub struct Frame<'a> {
     pub samus: Samus,
     pub room: &'a Room,
+    pub screens: &'a [ScreenKind],
     pub lead: LeadChanges,
     pub time: CameraTime,
 }

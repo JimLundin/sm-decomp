@@ -50,20 +50,14 @@ fn copy(packet: &Path, id: &str) -> PathBuf {
     let root =
         std::env::temp_dir().join(format!("search-input-contract-{}-{id}", std::process::id()));
     std::fs::create_dir_all(root.join("inputs")).unwrap();
-    std::fs::create_dir_all(root.join("expectations")).unwrap();
     for file in [
         "packet-pins.txt",
         "input-inventory.toml",
         "inputs/seed.bin",
         "inputs/frame.bin",
         "inputs/world.bin",
-        "expectations/completed-request.toml",
     ] {
         std::fs::copy(packet.join(file), root.join(file)).unwrap();
-    }
-    let enemy = packet.join("expectations/enemy-stage.toml");
-    if enemy.exists() {
-        std::fs::copy(enemy, root.join("expectations/enemy-stage.toml")).unwrap();
     }
     root
 }
@@ -92,6 +86,11 @@ fn native_search_contract() {
     .unwrap();
 }
 fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &str) {
+    enum CompletionFault {
+        Missing,
+        Malformed,
+    }
+
     let case = named_case(packet, case_id);
     let sources = Sources {
         rom,
@@ -109,7 +108,10 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
         case.end.cut_inclusive,
     )
     .unwrap();
-    for (id, remove) in [("complete-missing", true), ("complete-altered", false)] {
+    for (id, fault) in [
+        ("complete-missing", CompletionFault::Missing),
+        ("complete-altered", CompletionFault::Malformed),
+    ] {
         let root = copy(packet, &format!("{case_id}-{id}"));
         let case = named_case(&root, case_id);
         let work_root = root.join("native-search-work-v2");
@@ -131,10 +133,9 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
             ..Sources::default()
         };
         let path = work_root.join(complete_name);
-        if remove {
-            std::fs::remove_file(path).unwrap();
-        } else {
-            std::fs::write(path, "format = 0\n").unwrap();
+        match fault {
+            CompletionFault::Missing => std::fs::remove_file(path).unwrap(),
+            CompletionFault::Malformed => std::fs::write(path, "format = 0\n").unwrap(),
         }
         let mut admitted = admission::admit(&case, &mutation_sources).unwrap();
         let failure = runner::CutReader {

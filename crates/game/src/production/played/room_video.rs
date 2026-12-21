@@ -1,23 +1,21 @@
 use super::{Content, Fault};
-use crate::exact::direct_dma::Transfer;
-use crate::exact::encode::{display, dma, ridley, room, tiles};
+use crate::exact::encode::{display, ridley, room, tiles};
 pub use crate::exact::enemy_tiles::EnemyStaging;
 use crate::exact::enemy_tiles::{self, EnemyUploads};
 use crate::exact::vram_map::{RoomRegion, RoomTarget, VideoLayout::Room, place, room_region};
 use crate::production::blackout::Platform;
 use crate::production::hud;
 use crate::production::systems::shaft_picture::{self, ShaftDraw};
-use crate::state::video::{DmaChannel, VRAM_WORDS, Video, VramTransfer};
-use crate::state::video::{RoomEffects, ShaftRaster, Sprites};
+use crate::state::video::Sprites;
+use crate::state::video::{VRAM_WORDS, Video, VramTransfer};
 use ::hud::HudState;
 use actors::bosses::ridley::flyby::GetawayView;
 use actors::shaft::look::AlternatingLook;
-use data::assets::actors::{DoorEnemyTiles, EnemyTilePatch};
+use data::assets::actors::{DoorEnemyTiles, EnemySheets, EnemyTilePatch};
 use data::assets::art::TileSheet;
 use data::assets::landing_site::Graphics as StandardGraphics;
 use data::assets::ridley_flyby::Art as FlybyArt;
 use data::assets::shaft::Shaft;
-use data::dma::Graphics;
 use render::level_lines::{BackScroll, BackgroundPicture};
 use rooms::doors::PassagePublication;
 use serde::{Deserialize, Serialize};
@@ -29,6 +27,12 @@ const fn flyby_fault() -> Fault {
 }
 
 pub struct ShaftOverlay;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StandardObjects {
+    Loading,
+    Published,
+}
 
 impl ShaftOverlay {
     #[must_use]
@@ -52,34 +56,28 @@ pub struct RoomVideo {
     pub published_light: Option<render::light::ScreenLight>,
     #[serde(skip)]
     pub clock_picture: super::clock_picture::ClockPicture,
-    standard_objects: Option<Transfer>,
+    standard_objects: Option<StandardObjects>,
     pending_platform: Option<Platform>,
     sprite_pending: Sprites,
     pub picture: BackgroundPicture,
-    shaft_raster: ShaftRaster,
     shaft_bg2: Option<Box<[u16]>>,
     enemy_uploads: Option<EnemyUploads>,
-    effects: RoomEffects,
     door_enemy_tiles: Vec<DoorEnemyTiles>,
     flyby: Option<ridley::FlybyBatch>,
 }
 
 impl Default for RoomVideo {
     fn default() -> Self {
-        let mut video = Box::<Video>::default();
-        dma::prepare_room(&mut video);
         Self {
-            video,
+            video: Box::default(),
             published_light: None,
             clock_picture: super::clock_picture::ClockPicture::default(),
             picture: BackgroundPicture::fresh(crate::state::video::Scroll::default().pixels()),
             standard_objects: None,
             pending_platform: None,
             sprite_pending: Sprites::Published,
-            shaft_raster: ShaftRaster::Pending,
             shaft_bg2: None,
             enemy_uploads: None,
-            effects: RoomEffects::Uninitialized,
             door_enemy_tiles: Vec::new(),
             flyby: None,
         }
@@ -124,14 +122,6 @@ impl RoomVideo {
         ridley::publish_flyby(&mut self.video, &mut self.flyby).ok_or_else(flyby_fault)
     }
 
-    pub(super) fn reset_ridley_main_screen(&mut self) {
-        dma::reset_ridley_main_screen(&mut self.video);
-    }
-
-    pub(super) fn finish_ridley_main_screen(&mut self, raster: data::dma::DirectHdmaProgram) {
-        dma::finish_ridley_main_screen(&mut self.video, raster);
-    }
-
     #[must_use]
     pub const fn pending_platform(&self) -> Option<Platform> {
         self.pending_platform
@@ -143,7 +133,7 @@ impl RoomVideo {
         draws: Vec<ShaftDraw<'_>>,
         content: &Content,
     ) -> Result<(), Fault> {
-        let art = &content.graphics.as_deref().ok_or(Fault::Escape)?.shaft;
+        let art = &content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
         if self.video.memory.vram.len() != VRAM_WORDS {
             return Err(Fault::Escape);
         }
@@ -166,34 +156,6 @@ impl RoomVideo {
         Ok(())
     }
 
-    pub(super) fn finish_shaft_hdma(
-        &mut self,
-        display: super::RoomDisplay,
-        programs: &[data::assets::countdown::IndirectHdmaProgram; 3],
-    ) {
-        display.stage(|| self.video.finish_shaft_hdma(programs));
-        self.shaft_raster = ShaftRaster::Installed;
-    }
-
-    #[must_use]
-    pub const fn shaft_raster_finished(&self) -> bool {
-        self.shaft_raster.installed()
-    }
-
-    pub(super) fn initialize_effects(&mut self) {
-        self.video.reset_room_hdma();
-        self.effects = RoomEffects::Initialized;
-    }
-
-    #[must_use]
-    pub const fn idle_hdma(&self) -> Option<[DmaChannel; 2]> {
-        if self.effects.initialized() {
-            Some([self.video.dma()[5], self.video.dma()[6]])
-        } else {
-            None
-        }
-    }
-
     pub(super) fn offer_enemy_tiles(
         &mut self,
         staging: Option<EnemyStaging>,
@@ -204,8 +166,8 @@ impl RoomVideo {
         }
     }
 
-    pub(super) fn prepare_enemy_tiles(&mut self) -> Option<()> {
-        self.enemy_uploads.as_mut()?.prepare()
+    pub(super) fn prepare_enemy_tiles(&mut self, sheets: &EnemySheets) -> Option<()> {
+        self.enemy_uploads.as_mut()?.prepare(sheets)
     }
 
     #[must_use]
@@ -236,28 +198,29 @@ impl RoomVideo {
         self.door_enemy_tiles = door_enemy_tiles;
     }
 
-    pub(super) fn install_door_enemy_tiles(&mut self, display: super::RoomDisplay) -> Option<()> {
-        enemy_tiles::install_door_tiles(&mut self.video, &self.door_enemy_tiles, display)
+    pub(super) fn install_door_enemy_tiles(
+        &mut self,
+        sheets: &EnemySheets,
+        display: super::RoomDisplay,
+    ) -> Option<()> {
+        enemy_tiles::install_door_tiles(&mut self.video, &self.door_enemy_tiles, sheets, display)
     }
 
     #[must_use]
-    pub fn standard_graphics(&mut self, graphics: &StandardGraphics, accepted: u16) -> Option<()> {
-        self.standard_graphics_with_display(graphics, (accepted, super::RoomDisplay::Encode))
+    pub fn standard_graphics(&mut self, graphics: &StandardGraphics) -> Option<()> {
+        self.standard_graphics_with_display(graphics, super::RoomDisplay::Encode)
     }
 
     pub(super) fn standard_graphics_with_display(
         &mut self,
         graphics: &StandardGraphics,
-        (accepted, display): (u16, super::RoomDisplay),
+        display: super::RoomDisplay,
     ) -> Option<()> {
         if self.standard_objects.is_some() {
             return None;
         }
-        self.standard_objects = Some(room::standard_graphics(
-            &mut self.video,
-            graphics,
-            (accepted, display),
-        )?);
+        room::standard_graphics(&mut self.video, graphics, display)?;
+        self.standard_objects = Some(StandardObjects::Loading);
         Some(())
     }
 
@@ -314,20 +277,18 @@ impl RoomVideo {
 
     pub(super) fn publish_room(
         &mut self,
-        standing: Option<&crate::content::StandingArt>,
+        standing: Option<&data::assets::samus::body::Standing>,
         display: super::RoomDisplay,
     ) -> Result<Vec<VramTransfer>, Fault> {
         display.receive((), || self.publish_picture(standing))?;
-        let serviced = self
-            .video
-            .service_vram_writes(&Graphics::default(), display);
+        let serviced = self.video.service_vram_writes(display);
         display.stage(|| tiles::commit_exposures(&mut self.video));
         Ok(serviced)
     }
 
     fn publish_picture(
         &mut self,
-        standing: Option<&crate::content::StandingArt>,
+        standing: Option<&data::assets::samus::body::Standing>,
     ) -> Result<(), Fault> {
         self.video
             .publish_standing_strips(standing)
@@ -341,24 +302,26 @@ impl RoomVideo {
     }
 
     #[must_use]
-    pub fn finish_standard_objects(&mut self, sheet: &TileSheet, mapped_ram: &[u8]) -> Option<()> {
-        self.finish_standard_objects_with_display((sheet, mapped_ram), super::RoomDisplay::Encode)
+    pub fn finish_standard_objects(&mut self, sheet: &TileSheet) -> Option<()> {
+        self.finish_standard_objects_with_display(sheet, super::RoomDisplay::Encode)
     }
 
     pub(super) fn finish_standard_objects_with_display(
         &mut self,
-        source: (&TileSheet, &[u8]),
+        sheet: &TileSheet,
         display: super::RoomDisplay,
     ) -> Option<()> {
-        let mut transfer = self.standard_objects?;
-        room::finish_standard_objects(&mut self.video, &mut transfer, source, display)?;
-        self.standard_objects = Some(transfer);
+        let Some(StandardObjects::Loading) = self.standard_objects else {
+            return None;
+        };
+        room::finish_standard_objects(&mut self.video, sheet, display)?;
+        self.standard_objects = Some(StandardObjects::Published);
         Some(())
     }
 
     #[must_use]
-    pub const fn standard_objects(&self) -> Option<&Transfer> {
-        self.standard_objects.as_ref()
+    pub const fn standard_objects(&self) -> Option<StandardObjects> {
+        self.standard_objects
     }
 
     #[must_use]

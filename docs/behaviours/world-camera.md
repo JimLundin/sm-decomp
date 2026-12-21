@@ -6,6 +6,8 @@ What the player sees the screen do as Samus moves through a room: how the view f
 and down, how far ahead of her it looks, how fast it moves, and how the room keeps it from showing
 what it may not. Written behaviour first, from the oracle's records over time. Vectors:
 [`scenarios/vectors/world-camera.toml`](../../scenarios/vectors/world-camera.toml).
+The [screen history vectors](../../scenarios/vectors/world-room-loader.toml)
+exercise the camera after a room load, a block reaction, and a restore.
 
 ## Header
 
@@ -26,9 +28,12 @@ push's (§5). Going backwards is the camera's to work out (`GoingBackwards`) fro
 samus-movement gives: the skid (its output), the moonwalk (her pose), the push under way (`Push`,
 its §12) and her backward leap (`Leaping`), which keeps her facing while she travels against it.
 
-**What it reads from the room's loading and the doors.** That a room is built (the doors' the
-passage's `load`): the lead setting goes back to `Ahead` (`TheLeadSetting`). On a frame her motion
-doesn't run, that it doesn't (`HeldFrames`).
+**What it reads from the room's loading and the doors.** When a room is built,
+`camera::RoomBuild::Built` resets the lead to `Ahead` (`TheLeadSetting`). The existing
+`camera::Room` supplies the chosen room's size and aim heights and the screen kinds held
+by [world-blocks](world-blocks.md#roomstart). Each `camera::Frame` reads that room after
+the turn's [ScrollCells](world-blocks.md#scrollcells). On a frame her motion is
+held, the camera follows `HeldFrames`.
 
 **Not in this spec** (each an input where it feeds us, §1.3; §5 names who supplies each): a door's
 passage, which places the view in the next room; the cells that open and close screens as she
@@ -87,7 +92,7 @@ until the next frame her motion runs.
 | a push moves her | `Travel`: `Backwards` while a knockback's push is under way (samus-movement's `Push`, its §12) | `GoingBackwards` |
 | she is in her backward leap | `Travel`: `Backwards` while her motion is `Leaping` | `GoingBackwards` |
 | rising | `Ascent`: `Rising` from the rise's start until it ends, a rise at 0 and the frame that spends the rise included: samus-movement's output (`RisingAndFalling`), or the knockback's while one moves her (§5) | `AimingHeight` |
-| the room's screens | a grid of the shared `ScreenKind` (`types`, the kind the blocks' scroll cells write), so many screens across (`w`) and down (`h`), and the run of screens the room's loading left after its last screen (`BelowTheRoom`) | `ClosedScreens`, `ShortScreens`, `Settling`, `RoomEdges`, `ScreensRunOn` |
+| the room's screens | the current `camera::Room` has the kinds the blocks hold in `types::ScreenKind`, including the run after its own rows ([BelowTheRoom](#belowtheroom)) | `ClosedScreens`, `ShortScreens`, `Settling`, `RoomEdges`, `ScreensRunOn`, `BelowTheRoom` |
 | the aim heights | the room's two distances in px: while she isn't rising, and while she rises | `AimingHeight` |
 | a room built | `RoomBuild::Built` on a frame the room's loading builds a room (the doors' `load`) | `TheLeadSetting` |
 | a lead set | a `LeadSetting`, on a frame a boss sets one (the enemies'), or none | `TheLeadSetting` |
@@ -524,10 +529,8 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
 - So in C-ahead she falls 6 px, the move crosses into the screen above a closed one, the aim stops
   it 2 px short of the crossing, and it backs up 2 px from where it was: the view rises as she
   falls.
-- checked: constructed (C-ahead, C-below-closed, C-below-short-row); no recorded frame decides
-  it: two harness cases cross into the room's last row (area-brinstar:414 and r01:655, their twins
-  C-down-into-last-row and C-down-into-last-row-moving-left), but either read stops the view on its
-  aim there.
+- checked: oracle (area-brinstar:414, with paired Closed and Open kinds below the last row);
+  constructed (C-ahead, C-below-closed, C-below-short-row).
 
 ### ScreensRunOn
 - kind: quirk.
@@ -546,26 +549,38 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
 
 ### BelowTheRoom
 - kind: quirk.
-- summary: below the room's last row, the view reads the screens the room's loading left after
-  the room's last screen.
+- summary: below the room's last row, the view reads the current kinds that follow the room's
+  last screen.
 - params: none.
 - switch: none.
 - A screen below the room's last row → its kind is the run's, `below`, which goes on from the room's
   last screen as one strip (`ScreensRunOn`): its first `w` screens are the row below the last, left
   to right, the next `w` the row below that, so only its end can fall short of a row; past its end,
   `Closed` [C-down-into-last-row, C-down-into-last-row-moving-left, C-below-closed, C-below-open,
-  C-below-short-row, C-below-second-row]
+  C-below-short-row, C-below-second-row].
+- The camera follows in a newly loaded room → use the kinds the room took or kept under
+  world-blocks' [RoomStart](world-blocks.md#roomstart), including those below it
+  [RL-first-preset, RL-first-table, RL-smaller-preset-open, RL-smaller-preset-closed,
+  RL-table-replaces-history, RL-flashbacks-keep-history, RL-scroll-kept-by-smaller-preset].
+- The camera follows after a block turn or after a restore → use its room's kinds as they
+  stand on that turn, including changes a scroll cell just applied
+  [RL-scroll-cell-runs, RL-scroll-cell-held, RL-retained-room-resume].
+- A scoped camera turn samples a room whose block run is paused → it sees the held screen
+  kinds. The sample supplies `camera::Motion` separately under `HeldFrames`
+  [RL-scroll-cell-held].
 - So in C-below-short-row the run holds one screen, under the left column: the screen under the
   right column is past its end, `Closed`, and the view backs up 2 px.
-- So, from inside the room, only a move down that crosses into the last row or past it reads them
-  to effect (`DownwardLooksAhead`); a view on the room's bottom reads the screen under it but holds
-  whatever it is. C-down-into-last-row and C-down-into-last-row-moving-left would back up if the
-  screen below were closed (C-below-closed against C-below-open).
+- On the vertical axis, a move down from inside the room that crosses into the last row or
+  past it can make these kinds change the view (`DownwardLooksAhead`). A view on the room's
+  bottom holds regardless of the kind it reads under it. C-down-into-last-row and
+  C-down-into-last-row-moving-left would back up if the screen below were closed (C-below-closed
+  against C-below-open).
 - So a move whose top crosses into the row below the room reads the screen under it from the
   run's second `w`: in C-below-second-row it is open and the view stops on its aim; were it
   closed, the view would back up.
 - checked: oracle (the harness cases area-brinstar:414 and r01:655); constructed (their twins,
-  C-below-closed, C-below-open, C-below-short-row, C-below-second-row).
+  C-below-closed, C-below-open, C-below-short-row, C-below-second-row and the room-loader
+  screen history vectors).
 
 ### PushCarries
 - kind: quirk.
@@ -606,11 +621,11 @@ screen the view's top may stop where it can go no lower, in px (`ShortScreens`);
 - **Doors and room loading:** absent fresh initialisation, the retained height fraction survives
   view placement and frames without ordinary following. The passage places the view in the next room and sets where it
   last saw her. It supplies the view whole and her position in pixels: where the camera last saw
-  her takes those pixel parts and keeps its own subpixel parts. The room's loading supplies the
-  room's screens, its aim heights and the run of screens after the room's last screen
-  (`BelowTheRoom`).
-- **The cells:** a cell that opens or closes a screen changes the room's screens before the camera
-  reads them.
+  her takes those pixel parts and keeps its own subpixel parts. The room's loading supplies
+  its size and aim heights. [RoomStart](world-blocks.md#roomstart) sets the room's screen
+  kinds, including the run after the room's last screen.
+- **The cells:** [world-blocks](world-blocks.md#scrollcells) keeps the screen kinds and
+  supplies them for each follow.
 - **Layer 2 and the backgrounds:** they follow the camera at the room's rates; the background's
   domain reads the camera's position.
 - **Other placements:** the grapple's own slow camera; the grapple, the shinespark, a suit she

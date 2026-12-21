@@ -68,20 +68,15 @@ fn bearing(dx: i16, dy: i16) -> u16 {
         .checked_div(x.max(y) % TURN)
         .unwrap_or(u16::MAX)
         / OCTANT_DIVISOR;
-    let (axis, subtract): (u16, bool) = match (y >= x, dx >= 0, dy >= 0) {
-        (true, true, true) => (0, false),
-        (true, true, false) => (UP, true),
-        (true, false, true) => (0, true),
-        (true, false, false) => (UP, false),
-        (false, true, true) => (RIGHT, true),
-        (false, true, false) => (RIGHT, false),
-        (false, false, true) => (LEFT, false),
-        (false, false, false) => (LEFT, true),
-    };
-    let raw = if subtract {
-        axis.wrapping_sub(u)
-    } else {
-        axis.wrapping_add(u)
+    let raw = match (y >= x, dx >= 0, dy >= 0) {
+        (true, true, true) => u,
+        (true, true, false) => UP.wrapping_sub(u),
+        (true, false, true) => 0_u16.wrapping_sub(u),
+        (true, false, false) => UP.wrapping_add(u),
+        (false, true, true) => RIGHT.wrapping_sub(u),
+        (false, true, false) => RIGHT.wrapping_add(u),
+        (false, false, true) => LEFT.wrapping_add(u),
+        (false, false, false) => LEFT.wrapping_sub(u),
     };
     raw % TURN
 }

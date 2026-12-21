@@ -97,6 +97,12 @@ enum MapName {
     Players,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum ActorPresence {
+    Waiting,
+    Created,
+}
+
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct RuleOverrides {
@@ -106,7 +112,7 @@ struct RuleOverrides {
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct StateFields {
-    actor_started: Option<bool>,
+    actor_started: Option<ActorPresence>,
     energy: Option<u16>,
     energy_capacity: Option<u16>,
     missiles: Option<u16>,
@@ -301,12 +307,12 @@ fn creation_value(creation: Option<Creation>) -> Created {
 fn restore(state: &mut IntroEntryState, before: &StateFields) {
     assert!(before.created.is_none(), "a creation is not State to set");
     match before.actor_started {
-        Some(true) => {
+        Some(ActorPresence::Created) => {
             state.samus = Presence::Created {
                 players_map: state.controls,
             };
         }
-        Some(false) => state.samus = Presence::Waiting { energy: 0 },
+        Some(ActorPresence::Waiting) => state.samus = Presence::Waiting { energy: 0 },
         None => {}
     }
     if let Some(energy) = before.energy {
@@ -380,9 +386,15 @@ fn mismatches(
     let mut found = Vec::new();
     let f = &mut found;
     let missiles = state.supplies.ammunition[Ammo::Missiles];
-    check_named_field(f, "actor_started", after.actor_started.as_ref(), || {
-        matches!(state.samus, Presence::Created { .. })
-    });
+    check_named_field(
+        f,
+        "actor_started",
+        after.actor_started.as_ref(),
+        || match state.samus {
+            Presence::Waiting { .. } => ActorPresence::Waiting,
+            Presence::Created { .. } => ActorPresence::Created,
+        },
+    );
     check_named_field(f, "energy_capacity", after.energy_capacity.as_ref(), || {
         state.supplies.energy_capacity
     });

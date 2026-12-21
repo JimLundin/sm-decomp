@@ -1,0 +1,237 @@
+use super::super::seeded;
+use crate::replay::{played, result::Outcome};
+use game::production::flight_admission::CheckpointContent;
+use game::production::flight_admission::RoomGoal;
+use game::production::played::flight::Stage;
+use game::production::{Production, ProductionRules, RoomAdmission, SceneContent};
+use render::{Colour, Palette, light::ScreenLight};
+use std::sync::Arc;
+
+const BEAM: usize = 225;
+const UNFILLED: [usize; 2] = [145, 177];
+const SAMPLES: [usize; 4] = [BEAM, UNFILLED[0], UNFILLED[1], 1];
+
+fn colour(value: u16) -> Colour {
+    Colour::new(value).unwrap()
+}
+
+fn picture(video: &game::state::video::Video) -> [Colour; 4] {
+    assert_eq!(
+        game::exact::light::read(&video.committed),
+        Some(ScreenLight::FULL)
+    );
+    SAMPLES.map(|slot| colour(video.memory.cgram[slot].0))
+}
+
+fn prepare(rooms: &RoomAdmission, loaded: Colour) -> RoomAdmission {
+    let mut content = rooms.content().clone();
+    let mut plans = content.loader.into_plans();
+    for tileset in plans.tilesets.values_mut() {
+        tileset.colours.0[0].0[1] = loaded;
+    }
+    for beam in &mut plans.her.beams {
+        beam.colours.0[0] = colour(21);
+    }
+    content.loader = plans.prepare();
+    RoomAdmission::new(content, rooms.rules().clone()).unwrap()
+}
+
+fn enter(
+    seed: &oracle_record::FrameRecord,
+    assets: &Arc<CheckpointContent>,
+    goal: RoomGoal,
+    outgoing: Colour,
+) -> Result<Production, Outcome> {
+    let mut start = seeded(seed)?;
+    start.owners.goal = goal;
+    start.owners.journey.stage = Stage::Arrival(ScreenLight::FULL);
+    let mut video = game::state::video::Video::default();
+    video.batch.cgram =
+        game::exact::encode::colours::palette(&Palette([outgoing; render::PALETTE_SLOTS]));
+    video.memory.cgram = video.batch.cgram;
+    game::exact::light::write(&mut video.batch.registers, ScreenLight::FULL);
+    video.commit_registers();
+    let world = game::State {
+        mode: Some(game::ModeState::CeresFlight(Box::new(start.owners))),
+        video: Some(Box::new(video).into()),
+        frame_clock: Some(start.frame),
+        ..game::State::default()
+    };
+    let flight = Production::admit_scene_state(
+        world,
+        SceneContent::CeresFlight(assets.clone()),
+        ProductionRules {
+            ceres_flight: Some(assets.rules()),
+            ..ProductionRules::default()
+        },
+    )
+    .unwrap();
+    Ok(flight.restore_from(&flight.save().unwrap()).unwrap())
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn a_new_file_supplies_the_room_goal_and_resumes_in_a_fresh_receiver() -> Result<(), Outcome> {
+    const ROW: &str = "any-power-on";
+    let fixture = played::tests::RoomFixture::load()?;
+    let sources = played::tests::sources();
+    let lock = played::read_lock(&sources)?;
+    let mut movie = played::open_rows(&sources, &lock, ROW)?;
+    for cut in [568, 7512, 8314, 8315, 8506, 8507, 10_769, 13_311] {
+        movie.samples.insert(cut, None);
+    }
+    let result = played::power_on::play(&mut movie, &sources.rom, ROW, 0..=13_311)?;
+    assert_eq!(result.stop, played::Stop::End);
+    assert_eq!(result.held, 13_311);
+    let mut fresh = played::tests::check_receivers(&fixture, &movie)?;
+
+    let outgoing = movie.samples[&8315]
+        .as_ref()
+        .unwrap()
+        .outgoing
+        .as_ref()
+        .unwrap();
+    assert_eq!(outgoing.flight().unwrap().goal, RoomGoal::Fresh);
+    let (mut source, mut rows, previous) = fixture.start("any-ceres-arrival", 0)?;
+    let dark = [colour(0); 2];
+    let room = played::room(&fresh)?;
+    assert_eq!(UNFILLED.map(|slot| room.state.palette.target.0[slot]), dark);
+    let controller = played::seed_controller(&previous)?;
+    rows.replay(
+        played::rows::Playback::new(previous, controller, 1..=192),
+        (),
+        |(), turn, _| {
+            let cut = turn.cut;
+            source.production = fresh.clone();
+            let passing = source.room_work(&turn)?;
+            let input = game::production::SceneFrame::Station {
+                pad: turn.controller.pad(),
+                passing: &passing,
+            };
+            fresh.advance(input.into()).unwrap();
+            if cut == 191 {
+                let held = &movie.samples[&8506].as_ref().unwrap().saved;
+                assert!(fresh.save().unwrap() == *held, "pending room");
+                fresh = Production::start(
+                    &fixture.content.assets,
+                    game::production::played::front_end::Rules::REFERENCE,
+                )
+                .unwrap()
+                .restore_from(held)
+                .unwrap();
+            }
+            Ok(())
+        },
+    )?;
+    let ready = played::room(&fresh)?;
+    assert!(!ready.state.arrival.preparing());
+    assert_eq!(
+        UNFILLED.map(|slot| ready.state.palette.current.0[slot]),
+        dark
+    );
+    assert_eq!(
+        UNFILLED.map(|slot| colour(ready.video.video.memory.cgram[slot].0)),
+        dark
+    );
+    assert!(
+        fresh.save().unwrap() == movie.samples[&8507].as_ref().unwrap().saved,
+        "published room"
+    );
+    Ok(())
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn arrival_holds_the_outgoing_picture_until_the_room_is_ready() -> Result<(), Outcome> {
+    let sources = played::tests::sources();
+    let lock = played::read_lock(&sources)?;
+    let flight = played::open_rows(&sources, &lock, "any-fly-to-ceres")?.record(0)?;
+    let fixture = played::tests::RoomFixture::load()?;
+    let assets = CheckpointContent::from_cartridge(
+        &fixture.content.assets,
+        crate::replay::music_request::bank()?,
+    );
+    let scoped = |first| {
+        let mut palette = Palette([colour(16); render::PALETTE_SLOTS]);
+        palette.0[UNFILLED[0]] = colour(first);
+        palette.0[UNFILLED[1]] = colour(11);
+        RoomGoal::Seeded(Box::new(palette))
+    };
+    for (goal, outgoing, loaded, retained) in [
+        (RoomGoal::Fresh, 3, 7, [0, 0]),
+        (scoped(9), 3, 7, [9, 11]),
+        (scoped(9), 4, 7, [9, 11]),
+        (scoped(10), 3, 7, [10, 11]),
+        (scoped(9), 3, 8, [9, 11]),
+    ] {
+        let (mut run, mut rows, previous) = fixture.start("any-ceres-arrival", 0)?;
+        run.played = prepare(&run.played, colour(loaded));
+        let mut start = seeded(&flight)?;
+        start.owners.goal = goal.clone();
+        start.owners.journey.stage = Stage::Arrival(ScreenLight::FULL);
+        let mut scoped =
+            Production::seed_flight(start.owners, start.frame, assets.clone()).unwrap();
+        run.played.after_flight(&mut scoped).unwrap();
+        assert!(scoped.station().is_none());
+        assert!(
+            scoped
+                .restore_from(&scoped.save().unwrap())
+                .unwrap()
+                .station()
+                .is_none()
+        );
+
+        run.production = enter(&flight, &assets, goal, colour(outgoing))?;
+        run.played.after_flight(&mut run.production).unwrap();
+        assert!(run.production.station().is_none());
+        let held = [colour(outgoing); 4];
+        let ready = [21, retained[0], retained[1], loaded].map(colour);
+        let initial = run.view()?;
+        assert_eq!(picture(&initial.video.video), held);
+        assert_eq!(initial.state.palette.current.0[BEAM], colour(21));
+        assert_eq!(
+            SAMPLES.map(|slot| initial.state.palette.target.0[slot]),
+            ready
+        );
+        check_room_picture(&mut run, &mut rows, previous, (held, ready))?;
+    }
+    Ok(())
+}
+
+fn check_room_picture(
+    run: &mut played::Run<'_>,
+    rows: &mut played::rows::Rows<'_>,
+    previous: oracle_record::FrameRecord,
+    (held, ready): ([Colour; 4], [Colour; 4]),
+) -> Result<(), Outcome> {
+    let controller = played::seed_controller(&previous)?;
+    rows.replay(
+        played::rows::Playback::new(previous, controller, 1..=192),
+        (),
+        |(), turn, _| {
+            let cut = turn.cut;
+            let passing = run.room_work(&turn)?;
+            let inputs = run.room_inputs(&turn, &rooms::doors::Doors::Play)?;
+            let hud = played::hud::frame(&run.room.as_ref().unwrap().hud, turn.controller);
+            run.advance_room(
+                game::production::played::Frame {
+                    inputs: &inputs,
+                    hud: &hud,
+                    passing: &passing,
+                },
+                &turn,
+            )?;
+            if cut == 191 {
+                run.production = run.decode_room(cut)?;
+            }
+            let live = run.view()?;
+            assert_eq!(live.state.arrival.preparing(), cut < 192);
+            assert_eq!(
+                picture(&live.video.video),
+                if cut < 192 { held } else { ready },
+                "cut {cut}"
+            );
+            Ok(())
+        },
+    )
+}

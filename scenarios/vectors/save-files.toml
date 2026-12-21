@@ -32,18 +32,18 @@
 # begins ("loading" with `load_step`, or "choosing") and `chosen` (the slot it
 # reports chosen in this frame, absent for none). For the options menu:
 # `settings`, the ones on after it ("japanese", "weapon_reset", "moonwalk").
-# For the flight: `hands_on = true` on its last frame of work, the one that
+# For the flight: phase = "HandsOn" on the last frame of work, the one that
 # hands on to the arrival. `after` lists the facts checked after each frame of
-# work, in order: `inspected` (the menu's inspection has run), `present`,
+# work, in order: menu inspection and slot_reads ("Decoded" or "Empty" in slot order),
 # `cursor` and `cleared` as for "menu", `selection`, `active` (a slot or
 # "none"), `run` ("ready" or "none"), `pending` ("none", "choice" or "write"),
 # `settings` (the run's), `primary` and `mirror` (the active slot's pairs),
 # `destination`, `area` and `station` (the active slot's saved ones),
-# `unchanged` (the image is as before this frame) and `begins`.
+# cartridge_image ("Preserved" or "Changed" from the preceding frame) and begins.
 # A choose vector's `working` may also give `directions` (the buttons the four
 # directions are bound to, up, down, left and right), `reserve_mode` ("unset",
-# "auto" or "manual"), `spare_supply_word` and `unnamed_gear` (some equipment
-# part with no named item or beam). Its `want` checks those of the started run.
+# "auto" or "manual"), spare_supply_word and unnamed_gear (the owned and in_use words
+# for equipment with no named item or beam). Its want checks the started run.
 # `begins` is how the started file begins (`FileBegins`): "intro", "escape",
 # "ceres-arrival", "in-play", or "none" when the destination is unrecognized.
 [[vector]]
@@ -57,7 +57,7 @@ id = "R-menu"
 entries = ["MenuFiles", "ReadSlot"]
 row = "any-power-on"
 frames = [396, 400]
-want = { present = [false, false, false], cursor = "A" }
+want = { slot_reads = ["Empty", "Empty", "Empty"], cursor = "A" }
 
 [[vector]]
 id = "R-choice"
@@ -84,7 +84,7 @@ entries = ["ReadSlot"]
 action = "read"
 slot = "A"
 A = { words = [65520, 32], primary = [16, 65519], mirror = [6, 9] }
-want = { valid = true, unchanged = true }
+want = { read = "Decoded", cartridge_image = "Preserved" }
 
 [[vector]]
 id = "C-mirror"
@@ -92,7 +92,7 @@ entries = ["ReadSlot"]
 action = "read"
 slot = "B"
 B = { words = [1, 5], primary = [6, 0], mirror = [6, 65529] }
-want = { valid = true, unchanged = true }
+want = { read = "Decoded", cartridge_image = "Preserved" }
 
 [[vector]]
 id = "C-split-check"
@@ -100,7 +100,7 @@ entries = ["ReadSlot"]
 action = "read"
 slot = "C"
 C = { words = [2, 3], primary = [5, 0], mirror = [0, 65530] }
-want = { valid = false, cleared = ["C"], checks_preserved = true }
+want = { read = "Empty", cleared = ["C"], check_words = "Preserved" }
 
 [[vector]]
 id = "C-stale-check"
@@ -108,7 +108,7 @@ entries = ["ReadSlot"]
 action = "read_twice"
 slot = "A"
 A = { words = [9], primary = [0, 65535], mirror = [7, 2] }
-want = { valid = false, cleared = ["A"], second_valid = true, checks_preserved = true }
+want = { read = "Empty", cleared = ["A"], second_read = "Decoded", check_words = "Preserved" }
 
 [[vector]]
 id = "C-boot-stops"
@@ -145,21 +145,21 @@ action = "menu"
 selection = [1, 0]
 B = { words = [6], primary = [6, 65529] }
 C = { words = [2] }
-want = { cursor = "B", present = [false, true, false], cleared = ["C"], checks_preserved = true }
+want = { cursor = "B", slot_reads = ["Empty", "Decoded", "Empty"], cleared = ["C"], check_words = "Preserved" }
 
 [[vector]]
 id = "C-cursor-overlap"
 entries = ["MenuFiles"]
 action = "menu"
 selection = [2, 2]
-want = { cursor = "A", present = [false, false, false] }
+want = { cursor = "A", slot_reads = ["Empty", "Empty", "Empty"] }
 
 [[vector]]
 id = "C-cursor-range"
 entries = ["MenuFiles"]
 action = "menu"
 selection = [3, 0]
-want = { cursor = "A", present = [false, false, false] }
+want = { cursor = "A", slot_reads = ["Empty", "Empty", "Empty"] }
 
 [[vector]]
 id = "C-select-mirror"
@@ -170,7 +170,7 @@ selection = [1, 65534]
 retained_fill = 84
 spare_word = 1500
 C = { run = { energy = 4, capacity = 9, destination = "ZebesFlight", area = "Crateria", station = 3, kept_profile = 6, placement_disabled = 1, startup_word = 1, event = 2, boss = 3, item_count = 5, map = 7, tail = 11 }, mirror = [64, 65471] }
-want = { slot = "C", valid = true, selection = [2, 65533], destination = "ZebesFlight", area = "Crateria", station = 3, energy = 4, capacity = 9, kept_profile = 6, saved_map = 7, tail = 11, primary = [0, 0], mirror = [64, 65471], image_digest = "53ed4d88a7d2d3561135a0de921252c59c8093373c9b0a471a47e25532e5cb6e" }
+want = { slot = "C", read = "Decoded", selection = [2, 65533], destination = "ZebesFlight", area = "Crateria", station = 3, energy = 4, capacity = 9, kept_profile = 6, saved_map = 7, tail = 11, primary = [0, 0], mirror = [64, 65471], image_digest = "53ed4d88a7d2d3561135a0de921252c59c8093373c9b0a471a47e25532e5cb6e" }
 
 [[vector]]
 id = "C-select-fresh"
@@ -178,7 +178,7 @@ entries = ["ChooseFile"]
 action = "choose"
 slot = "B"
 selection = [2, 65533]
-want = { slot = "B", valid = false, selection = [1, 65534], destination = "Intro", energy = 99, capacity = 99, play_time = [0, 0, 0, 0], placement_disabled = 1, startup_word = 1, map_collected = false }
+want = { slot = "B", read = "Empty", selection = [1, 65534], destination = "Intro", energy = 99, capacity = 99, play_time = [0, 0, 0, 0], placement_disabled = 1, startup_word = 1, maps_collected = [] }
 
 [[vector]]
 id = "C-save-B"
@@ -212,7 +212,7 @@ action = "read"
 slot = "B"
 working = { kept_profile = 345, map = 39 }
 B = { run = { energy = 9, capacity = 17, destination = "ZebesFlight", area = "Ceres", station = 2, event = 42, boss = 43, item_count = 7, tail = 199 }, primary = [8, 3], mirror = [4, 7] }
-want = { valid = false, cleared = ["B"], checks_preserved = true, area = "Crateria", station = 0, copied_words = [9, 17, 8, 9, 2, 0, 0, 0, 42, 43, 7, 0, 199], working_profile = 345, working_map = 39 }
+want = { read = "Empty", cleared = ["B"], check_words = "Preserved", area = "Crateria", station = 0, copied_words = [9, 17, 8, 9, 2, 0, 0, 0, 42, 43, 7, 0, 199], working_profile = 345, working_map = 39 }
 
 [[vector]]
 id = "C-fresh-keeps-profile"
@@ -225,7 +225,7 @@ spare_word = 375
 A = { run = { energy = 8, capacity = 9, area = "Crateria", kept_profile = 123, map = 17, tail = 44 }, primary = [205, 65330] }
 B = { run = { energy = 13, capacity = 25, destination = "ZebesFlight", area = "Ceres", station = 5, kept_profile = 19, event = 6, boss = 4, item_count = 3, map = 31, tail = 80 } }
 C = { words = [71] }
-want = { slot = "B", valid = false, selection = [1, 65534], destination = "Intro", energy = 99, capacity = 99, kept_profile = 123, placement_disabled = 1, startup_word = 1, map_collected = false, tail = 0, copied_words = [], present = [true, false, false], primary = [339, 65196], mirror = [339, 65196], choice_digest = "84729f89e9ab81927c843399b33bfad68fe5d9d5862a2aba622cd96c2a2198df", image_digest = "74553d08b9f10c8dfb85cbb784014ebe8211dc1ef230a9a70cc37d67a353d57f" }
+want = { slot = "B", read = "Empty", selection = [1, 65534], destination = "Intro", energy = 99, capacity = 99, kept_profile = 123, placement_disabled = 1, startup_word = 1, maps_collected = [], tail = 0, copied_words = [], slot_reads = ["Decoded", "Empty", "Empty"], primary = [339, 65196], mirror = [339, 65196], choice_digest = "84729f89e9ab81927c843399b33bfad68fe5d9d5862a2aba622cd96c2a2198df", image_digest = "74553d08b9f10c8dfb85cbb784014ebe8211dc1ef230a9a70cc37d67a353d57f" }
 
 [[vector]]
 id = "C-select-resumes"
@@ -238,7 +238,7 @@ spare_word = 376
 A = { words = [7] }
 B = { words = [11] }
 C = { words = [13] }
-want = { choice_saved = true, run_ready_at_selection = false, same_as_continuous = true, slot = "C", valid = false, selection = [2, 65533], destination = "Intro", energy = 99, capacity = 99, pending_digest = "fa93ebf0d6e53b8ef2a123992c85cfa9394dfe7250c27ee6afdf17a2e387aec5", image_digest = "fa93ebf0d6e53b8ef2a123992c85cfa9394dfe7250c27ee6afdf17a2e387aec5" }
+want = { pending_selection = [2, 65533], choice_stage = "SelectionWritten", resumed_run = "MatchesUninterrupted", slot = "C", read = "Empty", selection = [2, 65533], destination = "Intro", energy = 99, capacity = 99, pending_digest = "fa93ebf0d6e53b8ef2a123992c85cfa9394dfe7250c27ee6afdf17a2e387aec5", image_digest = "fa93ebf0d6e53b8ef2a123992c85cfa9394dfe7250c27ee6afdf17a2e387aec5" }
 
 [[vector]]
 id = "C-save-resumes"
@@ -251,7 +251,7 @@ spare_word = 377
 B = { words = [91], primary = [91, 65444], mirror = [91, 65444] }
 run = { energy = 63, capacity = 99, destination = "CeresArrival", area = "Ceres", kept_profile = 12, tail = 37 }
 changed_after_checkpoint = { energy = 55, capacity = 55, destination = "ZebesFlight", area = "Crateria", station = 14, kept_profile = 1, tail = 201 }
-want = { slot = "B", destination = "CeresArrival", area = "Ceres", station = 0, same_as_continuous = true, pending_primary = [91, 65444], pending_mirror = [91, 65444], primary = [227, 65308], mirror = [227, 65308], pending_digest = "32e4b48e03c627f6261df46b7f2fa3e6e4d31249402c2374a9db357756be229c", image_digest = "ad9a8beae804570fe442f6236bfb5ec365fdac8e1ccd70b59ad573db8f8b1004" }
+want = { slot = "B", destination = "CeresArrival", area = "Ceres", station = 0, resumed_run = "MatchesUninterrupted", pending_primary = [91, 65444], pending_mirror = [91, 65444], primary = [227, 65308], mirror = [227, 65308], pending_digest = "32e4b48e03c627f6261df46b7f2fa3e6e4d31249402c2374a9db357756be229c", image_digest = "ad9a8beae804570fe442f6236bfb5ec365fdac8e1ccd70b59ad573db8f8b1004" }
 
 [[vector]]
 id = "C-opaque-encoding"
@@ -261,14 +261,14 @@ slot = "A"
 retained_fill = 75
 spare_word = 378
 A = { words = [7, 9, 600, 117, 3], primary = [736, 64799] }
-want = { valid = true, unchanged = true, destination = 600, area = 117, station = 3, round_trip = true, image_digest = "a3fc58dc1525d325dc9897ce9d873d89fbaecdb0f32ee1bdb096192130dd0971" }
+want = { read = "Decoded", cartridge_image = "Preserved", destination = 600, area = 117, station = 3, reencoded_payload = "MatchesRead", image_digest = "a3fc58dc1525d325dc9897ce9d873d89fbaecdb0f32ee1bdb096192130dd0971" }
 
 [[vector]]
 id = "R-inspect-load"
 entries = ["MenuInspectsFiles"]
 row = "any-power-on"
 frames = [399, 400]
-want = { present = [false, false, false], cursor = "A" }
+want = { slot_reads = ["Empty", "Empty", "Empty"], cursor = "A" }
 
 [[vector]]
 id = "R-choice-timing"
@@ -308,8 +308,8 @@ frames = [
     { screen = "file-select", stage = "loading", load_step = 3 },
 ]
 after = [
-    { inspected = false },
-    { inspected = true, present = [false, true, false], cursor = "A", cleared = ["C"] },
+    { menu = "Uninspected" },
+    { menu = "Inspected", slot_reads = ["Empty", "Decoded", "Empty"], cursor = "A", cleared = ["C"] },
 ]
 
 [[vector]]
@@ -321,7 +321,7 @@ frames = [
     { screen = "file-select", stage = "choosing", chosen = "B" },
 ]
 after = [
-    { inspected = true, active = "none", run = "none", pending = "none" },
+    { menu = "Inspected", active = "none", run = "none", pending = "none" },
     { selection = [1, 65534], active = "B", run = "ready", pending = "none", begins = "intro" },
 ]
 
@@ -334,8 +334,8 @@ frames = [
     { screen = "file-select", stage = "choosing" },
 ]
 after = [
-    { inspected = true },
-    { selection = [65535, 65535], active = "none", run = "none", pending = "none", unchanged = true },
+    { menu = "Inspected" },
+    { selection = [65535, 65535], active = "none", run = "none", pending = "none", cartridge_image = "Preserved" },
 ]
 
 [[vector]]
@@ -349,10 +349,10 @@ frames = [
     { screen = "options", settings = ["japanese", "moonwalk"] },
 ]
 after = [
-    { inspected = true },
+    { menu = "Inspected" },
     { active = "A", run = "ready", settings = [] },
-    { settings = ["moonwalk"], unchanged = true },
-    { settings = ["japanese", "moonwalk"], unchanged = true },
+    { settings = ["moonwalk"], cartridge_image = "Preserved" },
+    { settings = ["japanese", "moonwalk"], cartridge_image = "Preserved" },
 ]
 
 [[vector]]
@@ -363,7 +363,7 @@ frames = [
     { screen = "options", settings = ["weapon_reset"] },
 ]
 after = [
-    { run = "none", unchanged = true },
+    { run = "none", cartridge_image = "Preserved" },
 ]
 
 [[vector]]
@@ -374,12 +374,12 @@ frames = [
     { screen = "file-select", stage = "loading", load_step = 3 },
     { screen = "file-select", stage = "choosing", chosen = "A" },
     { screen = "options", settings = ["moonwalk"] },
-    { screen = "flight", hands_on = true },
+    { screen = "flight", phase = "HandsOn" },
 ]
 after = [
-    { inspected = true },
+    { menu = "Inspected" },
     { active = "A", run = "ready" },
-    { settings = ["moonwalk"], unchanged = true },
+    { settings = ["moonwalk"], cartridge_image = "Preserved" },
     { pending = "none", destination = "CeresArrival", primary = [220, 65315], mirror = [220, 65315] },
 ]
 
@@ -391,15 +391,15 @@ frames = [
     { screen = "file-select", stage = "loading", load_step = 3 },
     { screen = "file-select", stage = "choosing", chosen = "C" },
     { screen = "flight" },
-    { screen = "flight", hands_on = true },
+    { screen = "flight", phase = "HandsOn" },
     { screen = "arrival" },
 ]
 after = [
-    { inspected = true },
+    { menu = "Inspected" },
     { selection = [2, 65533], active = "C", run = "ready", primary = [0, 0], mirror = [0, 0] },
-    { primary = [0, 0], mirror = [0, 0], unchanged = true },
+    { primary = [0, 0], mirror = [0, 0], cartridge_image = "Preserved" },
     { pending = "none", destination = "CeresArrival", area = "Ceres", station = 0, primary = [216, 65319], mirror = [216, 65319] },
-    { pending = "none", primary = [216, 65319], mirror = [216, 65319], unchanged = true },
+    { pending = "none", primary = [216, 65319], mirror = [216, 65319], cartridge_image = "Preserved" },
 ]
 
 [[vector]]
@@ -413,9 +413,9 @@ frames = [
     { screen = "arrival" },
 ]
 after = [
-    { inspected = true, present = [false, true, false] },
+    { menu = "Inspected", slot_reads = ["Empty", "Decoded", "Empty"] },
     { active = "B", run = "ready", begins = "ceres-arrival" },
-    { pending = "none", primary = [16, 65519], unchanged = true },
+    { pending = "none", primary = [16, 65519], cartridge_image = "Preserved" },
 ]
 
 [[vector]]
@@ -424,7 +424,7 @@ entries = ["StartRoute", "ChooseFile"]
 action = "choose"
 slot = "A"
 A = { run = { destination = "Intro", area = "Crateria" }, primary = [4, 65531] }
-want = { slot = "A", valid = true, destination = "Intro", begins = "intro" }
+want = { slot = "A", read = "Decoded", destination = "Intro", begins = "intro" }
 
 [[vector]]
 id = "C-route-escape"
@@ -432,7 +432,7 @@ entries = ["StartRoute"]
 action = "choose"
 slot = "C"
 C = { run = { destination = "ZebesFlight", area = "Crateria", station = 3 }, primary = [15, 65520] }
-want = { slot = "C", valid = true, destination = "ZebesFlight", begins = "escape" }
+want = { slot = "C", read = "Decoded", destination = "ZebesFlight", begins = "escape" }
 
 [[vector]]
 id = "C-route-ceres"
@@ -440,7 +440,7 @@ entries = ["StartRoute"]
 action = "choose"
 slot = "B"
 B = { run = { destination = "CeresArrival", area = "Ceres" }, primary = [16, 65519] }
-want = { slot = "B", valid = true, destination = "CeresArrival", begins = "ceres-arrival" }
+want = { slot = "B", read = "Decoded", destination = "CeresArrival", begins = "ceres-arrival" }
 
 [[vector]]
 id = "C-route-play"
@@ -448,7 +448,7 @@ entries = ["StartRoute"]
 action = "choose"
 slot = "A"
 A = { run = { destination = "InPlay", area = "Crateria", station = 2 }, primary = [12, 65523] }
-want = { slot = "A", valid = true, destination = "InPlay", station = 2, begins = "in-play" }
+want = { slot = "A", read = "Decoded", destination = "InPlay", station = 2, begins = "in-play" }
 
 [[vector]]
 id = "C-route-unknown"
@@ -456,12 +456,12 @@ entries = ["StartRoute"]
 action = "choose"
 slot = "A"
 A = { words = [0, 0, 600, 4], primary = [604, 64931] }
-want = { slot = "A", valid = true, destination = 600, begins = "none" }
+want = { slot = "A", read = "Decoded", destination = 600, begins = "none" }
 
 [[vector]]
 id = "C-fresh-profile"
 entries = ["ChooseFile"]
 action = "choose"
 slot = "C"
-working = { kept_profile = 9, directions = ["A", "B", "X", "Y"], reserve_mode = "auto", spare_supply_word = 5, unnamed_gear = true }
-want = { slot = "C", valid = false, destination = "Intro", kept_profile = 9, directions = ["Up", "Down", "Left", "Right"], reserve_mode = "unset", spare_supply_word = 0, unnamed_gear = false, play_time = [0, 0, 0, 0] }
+working = { kept_profile = 9, directions = ["A", "B", "X", "Y"], reserve_mode = "auto", spare_supply_word = 5, unnamed_gear = { owned = 1, in_use = 1 } }
+want = { slot = "C", read = "Empty", destination = "Intro", kept_profile = 9, directions = ["Up", "Down", "Left", "Right"], reserve_mode = "unset", spare_supply_word = 0, unnamed_gear = { owned = 0, in_use = 0 }, play_time = [0, 0, 0, 0] }

@@ -22,12 +22,23 @@ struct TransformCase {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ZoomCase {
+    #[serde(rename = "entries")]
+    _entries: Vec<String>,
+    #[serde(rename = "source")]
+    _source: String,
     id: String,
     input: u16,
-    shift: Option<i16>,
-    accepted: Option<bool>,
-    result: Option<u16>,
+    expect: ZoomResult,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+enum ZoomResult {
+    Shifted { shift: i16, result: u16 },
+    Accepted(u16),
+    Refused,
 }
 
 #[test]
@@ -77,24 +88,28 @@ impl ZoomCase {
         let id = &self.id;
         let checked =
             || PlaneZoom::new(self.input).ok_or_else(|| format!("{id} invalid input zoom"));
-        match (self.shift, self.accepted, self.result) {
-            (Some(shift), None, Some(expected)) => {
+        match self.expect {
+            ZoomResult::Shifted {
+                shift,
+                result: expected,
+            } => {
                 let actual = checked()?.shifted(shift);
                 assert_eq!(actual.get(), expected, "{id} shifted zoom");
             }
-            (None, Some(true), Some(expected)) => {
+            ZoomResult::Accepted(expected) => {
                 let zoom = checked()?;
                 assert_eq!(zoom.get(), expected, "{id} checked zoom");
                 let bytes = self.input.to_le_bytes();
-                let encoded = try_to_bytes(&zoom).map_err(|error| format!("{id}: {error}"))?;
-                assert_eq!(encoded, bytes, "{id} saved zoom");
+                let saved = try_to_bytes(&zoom)
+                    .map_err(|error| format!("{id} saved zoom failed with {error}"))?;
+                assert_eq!(saved, bytes, "{id} saved zoom");
                 assert_eq!(
                     from_bytes::<PlaneZoom>(&bytes),
                     Ok(zoom),
                     "{id} restored zoom"
                 );
             }
-            (None, Some(false), None) => {
+            ZoomResult::Refused => {
                 assert_eq!(PlaneZoom::new(self.input), None, "{id} checked zoom");
                 assert_eq!(
                     from_bytes::<PlaneZoom>(&self.input.to_le_bytes()),
@@ -102,7 +117,6 @@ impl ZoomCase {
                     "{id} restored zoom"
                 );
             }
-            _ => return Err(format!("{id} has an invalid zoom case")),
         }
         Ok(())
     }

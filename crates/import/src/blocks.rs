@@ -7,7 +7,7 @@ use tilemap::block_program::{
     Becomes, Blocks, Direction, OwnStep, PatternCell, PatternLine, Reaction as Rows, content_frames,
 };
 use types::program::{Frames, Program, Step};
-use types::room_cell::{ReactsTo, StandInWay};
+use types::room_cell::{Inside, ReactsTo, StandInWay};
 
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
@@ -440,9 +440,10 @@ fn resolve_tables(read: Reader<'_>, places: &Places) -> Result<Tables, Refused> 
             (table::SPECIAL_BOMBED_AREAS, 0x08),
             area,
         )?;
-        tables
-            .special_bombed
-            .push(bombed.map(|plm| matches!(plm, Some(plm) if NOTHING.contains(&plm))));
+        tables.special_bombed.push(bombed.map(|plm| match plm {
+            Some(plm) if NOTHING.contains(&plm) => OtherMetAs::Crumble,
+            _ => OtherMetAs::NoFamily,
+        }));
         let shootable = by_bts(
             read,
             (table::SHOOTABLE, 0x50),
@@ -453,9 +454,10 @@ fn resolve_tables(read: Reader<'_>, places: &Places) -> Result<Tables, Refused> 
             .shootable
             .push(shootable.map(|plm| plm.and_then(|plm| places.mark_of(plm, MetAs::Shot))));
         let inside = by_bts(read, (0, 0), (table::INSIDE_AREAS, 0x10), area)?;
-        tables
-            .inside
-            .push(inside.map(|plm| matches!(plm, Some(plm) if INSIDE_NOTHING.contains(&plm))));
+        tables.inside.push(inside.map(|plm| match plm {
+            Some(plm) if INSIDE_NOTHING.contains(&plm) => Inside::HoldsPlace,
+            _ => Inside::HoldsNoPlace,
+        }));
     }
     for index in 0..u16::from(table::BOMBABLE_ENTRIES) {
         let plm = read.word(Place::new(
@@ -549,7 +551,7 @@ pub fn load_with_places(rom: Lorom<'_>) -> Result<(Reactions, Places), Refused> 
         }
         let rows = rows.admit([]).map_err(|_| read.refused(Why::Range))?;
         all.push(Reaction {
-            name: entry.name,
+            name: entry.name.to_owned(),
             rows,
         });
         places.positions.push([broken_at, revealed_at, touched_at]);

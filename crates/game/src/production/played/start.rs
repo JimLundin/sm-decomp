@@ -24,7 +24,6 @@ impl State {
                     target: handed_on.goal.clone(),
                 },
                 hud: hud::HudState::before_new_file(),
-                screens: arrival.screens,
                 energy: arrival.health.energy.whole,
                 arrival: arrival_state,
                 start: handed_on,
@@ -48,7 +47,6 @@ impl State {
             content,
             palettes,
             hud,
-            screens,
             energy,
             arrival,
             start,
@@ -68,7 +66,7 @@ impl State {
         };
         let mut started = super::passage::load(
             &turn,
-            (screens, crate::production::shaft_entry::View::default()),
+            (None, crate::production::shaft_entry::View::default()),
             (&palettes, clock.random),
             (
                 &content.ceres_colours,
@@ -128,7 +126,6 @@ struct StartRoom<'a> {
     content: &'a super::Content,
     palettes: Palettes,
     hud: hud::HudState,
-    screens: [types::ScreenKind; tilemap::SCREEN_COUNT],
     energy: types::WholeEnergy,
     arrival: scenes::arrival::state::ArrivalState,
     start: scenes::arrival::NewGameStart,
@@ -172,7 +169,6 @@ impl State {
                     target: entry.start.goal.clone(),
                 },
                 hud,
-                screens: [types::ScreenKind::Closed; tilemap::SCREEN_COUNT],
                 energy,
                 arrival: entry.state,
                 start: entry.start,

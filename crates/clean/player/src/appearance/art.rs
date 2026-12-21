@@ -1,4 +1,4 @@
-use types::Pair;
+use types::{Flip, Pair};
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ArtDisplacement(pub i32);
@@ -15,7 +15,7 @@ pub struct ObjectStyle {
     pub palette: u8,
     pub size: ObjectSize,
     pub priority: u8,
-    pub flips: Pair<bool>,
+    pub flip: Flip,
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,7 +33,7 @@ pub struct ChestPiece {
     pub tile: u16,
     pub palette: u8,
     pub priority: u8,
-    pub flips: Pair<bool>,
+    pub flip: Flip,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

@@ -181,12 +181,7 @@ impl WorkEnd {
     fn buttons(&self) -> Set<ControllerButton> {
         self.pressed
             .iter()
-            .map(|name| {
-                (
-                    ControllerButton::from_name(name).expect("a named button"),
-                    true,
-                )
-            })
+            .map(|name| ControllerButton::from_name(name).expect("a named button"))
             .collect()
     }
 

@@ -35,7 +35,6 @@ pub struct Inputs<'a> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
-#[serde(from = "bool")]
 pub enum PassageWork {
     Pending,
     Ready,
@@ -56,14 +55,7 @@ impl PassageWork {
     }
 }
 
-impl From<bool> for PassageWork {
-    fn from(value: bool) -> Self {
-        if value { Self::Ready } else { Self::Pending }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
-#[serde(from = "bool")]
 pub enum PassagePublication {
     Held,
     Publishes,
@@ -76,34 +68,22 @@ impl PassagePublication {
     }
 }
 
-impl From<bool> for PassagePublication {
-    fn from(value: bool) -> Self {
-        if value { Self::Publishes } else { Self::Held }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum PassageSounds {
     Pending,
     Sent,
 }
 
-impl From<bool> for PassageSounds {
-    fn from(value: bool) -> Self {
-        if value { Self::Sent } else { Self::Pending }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum PassageTimer {
     Dormant,
     Running,
 }
 
-impl From<bool> for PassageTimer {
-    fn from(value: bool) -> Self {
-        if value { Self::Running } else { Self::Dormant }
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+pub enum PassageMiniMap {
+    Unchanged,
+    TurnOn,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -112,23 +92,10 @@ pub enum DoorActivity {
     Passing,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum PassageLineEffects {
     Continue,
     End,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PassageMiniMap {
-    Unchanged,
-    TurnOn,
-}
-
-impl PassageMiniMap {
-    #[must_use]
-    pub const fn turns_on(self) -> bool {
-        matches!(self, Self::TurnOn)
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
@@ -190,6 +157,7 @@ pub struct Report {
     pub minimap_on: PassageMiniMap,
     pub layer_2: Option<Pair<Fixed>>,
     pub contents: &'static [ContentsOpportunity],
+    pub population_draws: u16,
     pub exposure: ExposureTurn,
     pub picture: PassagePicture,
     pub aligned_start: Option<Position>,
@@ -221,6 +189,7 @@ impl Report {
             minimap_on: PassageMiniMap::Unchanged,
             layer_2: None,
             contents: &[],
+            population_draws: 0,
             exposure: ExposureTurn::Hold,
             picture: PassagePicture::FollowsDestination,
             aligned_start: None,

@@ -279,9 +279,16 @@ pub(crate) fn animation_owner(
 pub fn input(prior: &[u8], content: &Content) -> Result<AppearanceFrame, Outcome> {
     let imported = figure(prior, content)?;
     let held = word(prior, 0x008b)?;
-    let shoot_held = (held & word(prior, 0x09b2)?) != 0;
+    let shoot_held = player::appearance::ButtonHold::of(
+        types::Buttons(held),
+        types::Buttons(word(prior, 0x09b2)?),
+    );
     let mut moves = Set::default();
-    moves[MoveEvent::StandingRestart] = matches!(word(prior, 0x0a1c)?, 1 | 2) && shoot_held;
+    if matches!(word(prior, 0x0a1c)?, 1 | 2) && shoot_held == player::appearance::ButtonHold::Held {
+        moves.insert(MoveEvent::StandingRestart);
+    } else {
+        moves.remove(MoveEvent::StandingRestart);
+    }
     let mut items = Set::default();
     let equipped = word(prior, 0x09a2)?;
     for (mask, item) in [
@@ -289,21 +296,28 @@ pub fn input(prior: &[u8], content: &Content) -> Result<AppearanceFrame, Outcome
         (0x0200, Item::SpaceJump),
         (0x2000, Item::SpeedBooster),
     ] {
-        items[item] = (equipped & mask) != 0;
+        if (equipped & mask) != 0 {
+            items.insert(item);
+        } else {
+            items.remove(item);
+        }
     }
     let inputs = Inputs {
         figure: imported.figure,
         figure_after: imported.figure,
         moves,
         dash: Dash::Off,
-        run_held: ((held & word(prior, 0x09b6)?) != 0).into(),
+        run_held: player::appearance::ButtonHold::of(
+            types::Buttons(held),
+            types::Buttons(word(prior, 0x09b6)?),
+        ),
         heading_down: player::appearance::DrawVerticalHeading::UpOrStill,
         vertical_speed: types::ZERO,
         energy: energy(prior)?,
         items: items.into(),
         liquid: Liquid::NONE,
         activities: activities(prior)?,
-        shoot_held: shoot_held.into(),
+        shoot_held,
         charge: charge(prior)?,
     };
     let mut parts = Set::default();
@@ -312,7 +326,7 @@ pub fn input(prior: &[u8], content: &Content) -> Result<AppearanceFrame, Outcome
         FramePart::Movement,
         FramePart::Drawing,
     ] {
-        parts[part] = true;
+        parts.insert(part);
     }
     Ok(AppearanceFrame {
         inputs,
@@ -329,7 +343,11 @@ pub(crate) fn activities(wram: &[u8]) -> Result<Set<Activity>, Outcome> {
         (0x179c, Activity::Boss),
         (0x0a68, Activity::SpecialColourTime),
     ] {
-        activities[activity] = word(wram, at)? != 0;
+        if word(wram, at)? != 0 {
+            activities.insert(activity);
+        } else {
+            activities.remove(activity);
+        }
     }
     Ok(activities)
 }
@@ -353,12 +371,14 @@ pub(crate) fn hurt(wram: &[u8]) -> Result<PulseObservations, Outcome> {
 }
 
 pub(crate) fn air(wram: &[u8]) -> Result<player::appearance::Air, Outcome> {
-    let absent = |at| word(wram, at).map(|surface| surface & 0x8000 != 0);
-    Ok(if absent(0x195e)? && absent(0x1962)? {
-        player::appearance::Air::Dry
-    } else {
-        player::appearance::Air::Other
-    })
+    const NO_SURFACE: u16 = 0x8000;
+    Ok(
+        if word(wram, 0x195e)? & NO_SURFACE != 0 && word(wram, 0x1962)? & NO_SURFACE != 0 {
+            player::appearance::Air::Dry
+        } else {
+            player::appearance::Air::Other
+        },
+    )
 }
 
 pub(crate) fn charge(wram: &[u8]) -> Result<Charge, Outcome> {
@@ -366,34 +386,27 @@ pub(crate) fn charge(wram: &[u8]) -> Result<Charge, Outcome> {
 }
 
 pub fn expected(wram: &[u8], content: &Content) -> Result<Vec<Observation>, Outcome> {
-    Ok(initial(animation(wram, figure(wram, content)?)?, content))
+    initial(animation(wram, figure(wram, content)?)?, content)
 }
 
-pub fn actual(state: &Appearance, content: &Content) -> Vec<Observation> {
+pub fn actual(state: &Appearance, content: &Content) -> Result<Vec<Observation>, Outcome> {
     initial(state.animation, content)
 }
 
-pub fn initial(state: Animation, _content: &Content) -> Vec<Observation> {
-    let boost = match state.stage {
-        BoostStage::Stage0 => 0,
-        BoostStage::Stage1 => 1,
-        BoostStage::Stage2 => 2,
-        BoostStage::Stage3 => 3,
-        BoostStage::Boosting => 4,
-    };
+pub fn initial(state: Animation, _content: &Content) -> Result<Vec<Observation>, Outcome> {
     let laps = match state.laps_left {
         LapsLeft::WithoutBooster => 0,
         LapsLeft::WithBooster(laps) => laps.count(),
     };
-    [
-        ("appearance.step", state.progress.step().0),
-        ("appearance.time-left", state.progress.time_left().0),
-        ("appearance.boost-stage", boost),
-        ("appearance.laps-left", laps),
-    ]
-    .into_iter()
-    .map(|(field, value)| Observation::quantity(field, i64::from(value)))
-    .collect()
+    Ok(Vec::from([
+        Observation::quantity("appearance.step", i64::from(state.progress.step().0)),
+        Observation::quantity(
+            "appearance.time-left",
+            i64::from(state.progress.time_left().0),
+        ),
+        Observation::encoded("appearance.boost-stage", &state.stage)?,
+        Observation::quantity("appearance.laps-left", i64::from(laps)),
+    ]))
 }
 
 pub(crate) fn sounds_waiting(prior: &[u8]) -> Result<sound::SoundsWaiting, Outcome> {

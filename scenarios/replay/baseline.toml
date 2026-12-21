@@ -1,5 +1,5 @@
 format = 1
-index_sha256 = "11360c4a717ede24c4141d88f01ec99d0aafdc96b2350fc4b37978b9cfaede23"
+index_sha256 = "369e8f2f3ecf58aa47c00bb6dc168df51c041fc3bf4ecc884cb39f186d12b8c9"
 
 [[case]]
 id = "movement/D-inherited-cut"
@@ -41,16 +41,16 @@ pending_restorations = 0
 id = "audio/native-control"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "7d65ef802a9628fed6b10c3bff5f181892ef460fe830de22602da1e391c04c87"
+observation_sha256 = "4d01d53ee4646eb23018274720b65edb906e6d14dfac3d5744dc1c5bbbf91956"
 
 [case.counts]
 cuts = 184
-fields = 7157
+fields = 8629
 outputs = 1276
 publications = 0
 replies = 724
-null_cuts = 7
-null_fields = 6245
+null_cuts = 6
+null_fields = 7597
 restorations = 184
 pending_boundaries = 0
 pending_restorations = 0
@@ -59,16 +59,16 @@ pending_restorations = 0
 id = "audio/native-expire-prefix"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "a84f0f8321b941a31569a02357419817521f15bf387aa2f07d9626be8a695865"
+observation_sha256 = "500d724472753f1bfc69e70461c7041ab2389613097f2861816897fb4581d3f9"
 
 [case.counts]
 cuts = 65
-fields = 2453
+fields = 2973
 outputs = 453
 publications = 0
 replies = 258
 null_cuts = 2
-null_fields = 2204
+null_fields = 2686
 restorations = 65
 pending_boundaries = 0
 pending_restorations = 0
@@ -77,7 +77,7 @@ pending_restorations = 0
 id = "weapons-contact/M0-four-searches"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "ffb63b4024fa68dfe0d0451e77fcc4296a06ad174c7236b0fdecb405ca0aea31"
+observation_sha256 = "5c275d2417be0ce2fe2f449ec26162946fd88056a25f7591d686bf8a81abedef"
 
 [case.counts]
 cuts = 4
@@ -95,7 +95,7 @@ pending_restorations = 0
 id = "weapons-contact/M0-power-shot-drawing"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "ea1515c7c5e9b7ab54f2953f5bcbef247575a984d6e76de93aa7ec972642ffcb"
+observation_sha256 = "72ed5be300c28a60a104d9a05cb2dda65fd7999a7bb74bd8fb3e3ca4cd7df148"
 
 [case.counts]
 cuts = 5
@@ -131,7 +131,7 @@ pending_restorations = 0
 id = "appearance/standing-clip"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "a7ad65ff31d8277b5daa68ac3d4310bfe8e1745705d52d82b0ee40c12f50fff2"
+observation_sha256 = "56f9e0c18b9f39510711458ff252772c0071db12795a115a10d7fd29ba8cf868"
 
 [case.counts]
 cuts = 16
@@ -149,7 +149,7 @@ pending_restorations = 0
 id = "progress/planet-awake-recorded"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "99074f222c010a680756164a26e74c34e5f36b9f696a3e450bab7fc45c06e069"
+observation_sha256 = "f459b042275ced720c45b4849764af622e99f3a13be2127a9b3c89d329882e5f"
 
 [case.counts]
 cuts = 1
@@ -275,7 +275,7 @@ pending_restorations = 0
 id = "sender-offer/native-00"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "a4ff985db70dd0f40b16a9aa0f0bfe8aee529023e1dbc4674cd8b70c12a18355"
+observation_sha256 = "0749d9a0024185116120051eb68e8e8d3d1984a5445037b84599427ac05e5915"
 
 [case.counts]
 cuts = 1
@@ -293,7 +293,7 @@ pending_restorations = 0
 id = "sender-offer/native-01"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "e4ed7bb731a9956d3ae6d415914f4dc750742384caa7149f2af3a3df44597459"
+observation_sha256 = "ec23b7fd41ecfb9122bbe0b450dc08c0fe0a5e06b17ba8d5c9579d890e4d0a74"
 
 [case.counts]
 cuts = 1
@@ -311,7 +311,7 @@ pending_restorations = 0
 id = "sender-offer/native-02"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "cbd0575c3976cbc8dc17a39b4c45628a48cd1209bc472509de4b4c792b7e03a3"
+observation_sha256 = "0061ac236c047c9732befa9cca266b92c8439bb917b005fd22a13f7a98749897"
 
 [case.counts]
 cuts = 1
@@ -329,7 +329,7 @@ pending_restorations = 0
 id = "sender-offer/native-03"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "17eb4530e4f64c41f9e01081e5773e74816b1acc5c4ca4bbf6f395ee16ec845c"
+observation_sha256 = "38b6450026836ed6f7d74d4cee490270edaf81c5d6d102f05cdfb8320f1795af"
 
 [case.counts]
 cuts = 1
@@ -347,7 +347,7 @@ pending_restorations = 0
 id = "sender-offer/native-04"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "48bad14a7e422206726998515873b29b0b3436886d53a05a2f080eda6a3cbd7e"
+observation_sha256 = "9cbe7f3008c57997a04b5a8e6a0dbbe651fff6f018e6422d68ee41d310686d41"
 
 [case.counts]
 cuts = 1
@@ -365,7 +365,7 @@ pending_restorations = 0
 id = "sender-offer/native-05"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "85040907ff712b7e67ba5e74a6a267e75e687645f7211055376ff571b3e34944"
+observation_sha256 = "e1d586a5a1d77c23c60fb9cf59fc1288f1e7e59a1d83e9775ca44dde6116e2a0"
 
 [case.counts]
 cuts = 1
@@ -383,7 +383,7 @@ pending_restorations = 0
 id = "sender-offer/native-06"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "2610a42547240270e416d9eaff83705e2b41c585a65e3454e40369fdd1afdcce"
+observation_sha256 = "c18ad0a14367737547834fda9adbebcb1430f96b8709c53a21af2368323207f7"
 
 [case.counts]
 cuts = 1
@@ -401,7 +401,7 @@ pending_restorations = 0
 id = "sender-offer/native-07"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "c0b5451a135ec4e9e604d6c5fa3c7057aa7ac64f9eb4bf16fc9c7885a6615414"
+observation_sha256 = "57439150b1f272506e2393f66513fa0fbf65c6263fc204d34faf6176a71047a2"
 
 [case.counts]
 cuts = 1
@@ -419,7 +419,7 @@ pending_restorations = 0
 id = "sender-offer/native-08"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "ea6e2d170377838d32d9608ca1425197aca6768d0cb5fe48fcc363a20782fdfd"
+observation_sha256 = "867962de1fd3d55fd2ff8cd04588bd8e828914fe20f7effdf678dd648645efbd"
 
 [case.counts]
 cuts = 1
@@ -437,7 +437,7 @@ pending_restorations = 0
 id = "sender-offer/native-09"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "6fba6e57b62a05ebcb8d92a8a804468e051047a077e3d1c48b268ce494412885"
+observation_sha256 = "9b08e2f9e54a0bc991a1e43dd4496ca6d00a4fde212e36b657d07637d0046387"
 
 [case.counts]
 cuts = 1
@@ -455,7 +455,7 @@ pending_restorations = 0
 id = "sender-offer/native-10"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "594327763450b078b8a40260f6425084c734da8b1eb3d9cf5c3f5abcf01bc287"
+observation_sha256 = "880a72ed7816f4b0ff11e60b4d3df7d6a89d20724f4e7e77847525a3de9a6e3d"
 
 [case.counts]
 cuts = 1
@@ -473,7 +473,7 @@ pending_restorations = 0
 id = "sender-offer/native-11"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "7992747d325741c60774b8fb7a214bb95bc27bf8226c54eaca1afc5be96249be"
+observation_sha256 = "3ee3f128e0acaf9ca62f3d9110cf9118bb8f958f6c7ac56cd1ede449fe55cf63"
 
 [case.counts]
 cuts = 1
@@ -491,7 +491,7 @@ pending_restorations = 0
 id = "sender-offer/native-12"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "7d54d8289d00106b972434f7e6759cceaadad95578d3e56b33e53265db3c4d8b"
+observation_sha256 = "a4870773fcdf8afbc77b95925dc01bb3c5f1c71b6146a1f326808286db1f6d18"
 
 [case.counts]
 cuts = 1
@@ -509,7 +509,7 @@ pending_restorations = 0
 id = "sender-offer/native-13"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "9d53a814d867ca43d8a9d81cdfb4ab55869a2f5cb96a9d4dc2c936204646361a"
+observation_sha256 = "544b9842c30dce3c74d9b084e68faf108d2a5982aecb6ce6677c0782782a998f"
 
 [case.counts]
 cuts = 1
@@ -527,7 +527,7 @@ pending_restorations = 0
 id = "sender-offer/native-14"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "d7373b65712607d43eeb3e0a17a2a4035335c6528aafe02c32ef9f8ea1655c61"
+observation_sha256 = "51e18f897c67dd4a0a4906edeb309a7a5814c7b60bbc1add1b472aac3e62a6ab"
 
 [case.counts]
 cuts = 1
@@ -545,7 +545,7 @@ pending_restorations = 0
 id = "sender-offer/native-15"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "bc61076bf7e858191da7407ff9a9744f434e23cb77eed6033f25baa0679a1c3b"
+observation_sha256 = "5d6f9916cdf8299bac9c032f6d37857e56da13091035baf5db7917e5e9fc31bc"
 
 [case.counts]
 cuts = 1
@@ -563,7 +563,7 @@ pending_restorations = 0
 id = "sender-offer/native-16"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "83ce15a8fb3299d4b07f3b3fc3bb9a6094fdb36f31cbe843624e3531c9f7435a"
+observation_sha256 = "79d8b6fd996f207cab6f87daea8137a5fb6e1818d522759a1de6471a14d32ff6"
 
 [case.counts]
 cuts = 1
@@ -581,7 +581,7 @@ pending_restorations = 0
 id = "sender-offer/native-17"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "7fb9e73dcd0dd063b0762a573a5bdea510cc0280e010054a53e35bd9213c9d4c"
+observation_sha256 = "8445956c7104e5bcf89b2f4417bf36e8741dcbf7531b920e3bf3952c7be1ce83"
 
 [case.counts]
 cuts = 1
@@ -599,7 +599,7 @@ pending_restorations = 0
 id = "sender-offer/native-18"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "20054a6a2baafe261d03909d6508ab7f47f3c75ed1f80514d7bfb8a618d42fee"
+observation_sha256 = "ef7209e64206a3433e74cb3e46330b29d6b9f9353e3ee0197aa3f1daf6df85fb"
 
 [case.counts]
 cuts = 1
@@ -617,7 +617,7 @@ pending_restorations = 0
 id = "sender-offer/ordered-pair"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "63c11631d9deaa454ecf0e8e50bb2f312422cb8562034b3b096fd5f8535ded7f"
+observation_sha256 = "8f75ad29f19ab40968f8162a4e4616f4a909c0be61337394c0ce8c88d759be40"
 
 [case.counts]
 cuts = 1
@@ -635,7 +635,7 @@ pending_restorations = 0
 id = "sender-offer/repeat-at-five"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "3e60c70c2adf854ca5044b33231d489632234f83626ea6c3518385d081c85f04"
+observation_sha256 = "6b6f7073c89e50d5a663ed024bb0957f6cf09ff4ae8711092c17d3a346985e32"
 
 [case.counts]
 cuts = 1
@@ -653,7 +653,7 @@ pending_restorations = 0
 id = "sender-offer/deny-at-six"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "63c11631d9deaa454ecf0e8e50bb2f312422cb8562034b3b096fd5f8535ded7f"
+observation_sha256 = "8f75ad29f19ab40968f8162a4e4616f4a909c0be61337394c0ce8c88d759be40"
 
 [case.counts]
 cuts = 1
@@ -671,7 +671,7 @@ pending_restorations = 0
 id = "sender-offer/deny-smaller-limit"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "0c3710bf1d413c171fbbf20387172ae813ec86f600e090ead537bc0e61c01107"
+observation_sha256 = "076a8df9fcfbd10d3e69d65ffc96e7aba96bd7a55063ba1a4ed63b5cb2f37fe7"
 
 [case.counts]
 cuts = 1
@@ -689,7 +689,7 @@ pending_restorations = 0
 id = "sender-offer/deny-disabled"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "d55ea5eb30a5e9c3fa6a2959f65f0a948783b988ca2cfd8da6d82d75966f21ea"
+observation_sha256 = "71cbfb6e008f752a1e368ee778889744c6ce44c48f7ff2504bd04db66d36c75d"
 
 [case.counts]
 cuts = 1
@@ -707,7 +707,7 @@ pending_restorations = 0
 id = "sender-offer/deny-demo"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "d55ea5eb30a5e9c3fa6a2959f65f0a948783b988ca2cfd8da6d82d75966f21ea"
+observation_sha256 = "71cbfb6e008f752a1e368ee778889744c6ce44c48f7ff2504bd04db66d36c75d"
 
 [case.counts]
 cuts = 1
@@ -725,7 +725,7 @@ pending_restorations = 0
 id = "sender-offer/deny-explosion"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "d55ea5eb30a5e9c3fa6a2959f65f0a948783b988ca2cfd8da6d82d75966f21ea"
+observation_sha256 = "71cbfb6e008f752a1e368ee778889744c6ce44c48f7ff2504bd04db66d36c75d"
 
 [case.counts]
 cuts = 1
@@ -743,7 +743,7 @@ pending_restorations = 0
 id = "movement/soft-touchdown-57"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "93460f62ba24016aa472abc9463c2aad8e9bfb59b8d15ddeaa52ea83814ff0a0"
+observation_sha256 = "b39adb7095614267fc2bb354decbf700df325cb95d5262fcaa430e7d712dbc47"
 
 [case.counts]
 cuts = 1
@@ -761,7 +761,7 @@ pending_restorations = 0
 id = "movement/soft-touchdown-124"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "61234828319f13f241c5bd9dcc17ff5a9eb20d92a11b8485a3f2606c9604d975"
+observation_sha256 = "279df5126ba4789fe0ade77bfdb429a0a3d294afab08c37814d103a607f8c5f9"
 
 [case.counts]
 cuts = 1
@@ -779,7 +779,7 @@ pending_restorations = 0
 id = "intro/flashback-from-page-one"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "6d67ffa3add675978099b75d00bd84d7d8f01ddfac850bafda9f499b167a0e58"
+observation_sha256 = "9661d77eeab291e86389484845a528f636307abf214bdf6f0d754a88b9fbbd78"
 
 [case.counts]
 cuts = 1298
@@ -797,7 +797,7 @@ pending_restorations = 0
 id = "intro-rooms/fight-first-turn"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "742624409a88242b77de6766e23fe908d2d3eff73e7db6c9ab65628d3100f7d7"
+observation_sha256 = "2dc131dfe58ed8dfb714bcdac64388768c76d37c5e24666a7eb9aa978c0935c2"
 
 [case.counts]
 cuts = 2
@@ -869,7 +869,7 @@ pending_restorations = 0
 id = "intro-rooms/discovery-first-turn"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "d9ad960281d84ca627c1b7b6c48816ab45080b1a7ee2af368ffddff1f7dd4a3d"
+observation_sha256 = "9a5a07217716731a7efc0adacd77f6b4308510a7e7eddb06a365236952b2e334"
 
 [case.counts]
 cuts = 2
@@ -887,12 +887,12 @@ pending_restorations = 0
 id = "flashback/zebes-encounter"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "af9eb3ee9dbd16f00e91e25828bbaadfd2b22a7645d9a0f6bedd272e85dc2428"
+observation_sha256 = "8c3c029c4215bc892948505ff135b013b4231af8ed1f8b56724bfe619175951c"
 
 [case.counts]
 cuts = 651
 fields = 3906
-outputs = 6510
+outputs = 5240
 publications = 0
 replies = 0
 null_cuts = 2
@@ -905,7 +905,7 @@ pending_restorations = 0
 id = "screens-playback/intro-demos"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "d4318be3dd2e2c768456ddb0d5b906111e202fb6b9e9e139c9bf10bf873a2810"
+observation_sha256 = "4ab4d95cc67fb10f6893d925ab91ce4d7d02820d6bd587053d66696e579c2514"
 
 [case.counts]
 cuts = 2234
@@ -923,7 +923,7 @@ pending_restorations = 0
 id = "weapons/intro-ordinary-missiles"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "31a46f0b45703506d7ff770b80302d4ee546c19d46d0c9f9358d0cfe4dbcb04c"
+observation_sha256 = "ac1de2032b963f251351fdd0a08c0ad878847c5f5bd00588036e4f648cef0e4c"
 
 [case.counts]
 cuts = 650
@@ -941,7 +941,7 @@ pending_restorations = 0
 id = "movement/escape-leap-landing"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "16aaa3add696df774020fcddd795e7d6e096f21f62680866ca03d333313eb2cd"
+observation_sha256 = "a7b2f5cd11ff8028a8d230b3889d860df3f9f715a909a2fc41f18ab071ac73b5"
 
 [case.counts]
 cuts = 1
@@ -959,7 +959,7 @@ pending_restorations = 0
 id = "ridley/ordinary-picture"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "4b97819ccec82ea46dcff302b1b36dbb3877b94005e41aac5e0712b7a65e2c66"
+observation_sha256 = "c7b533b7bdb118fd67ae120e4c01e160214a49be1bd1c3e6ceb110adabc33fc4"
 
 [case.counts]
 cuts = 2
@@ -977,7 +977,7 @@ pending_restorations = 0
 id = "ridley/alternate-rise-hit"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "88de391a65ef552725e8985c54117706db5a7da65675be3b6da09c9f3fe9e928"
+observation_sha256 = "39be8d7240477040a6a4f9832e0ce452872580545302d00d36726a5be2830b4d"
 
 [case.counts]
 cuts = 39
@@ -995,7 +995,7 @@ pending_restorations = 0
 id = "ridley/alternate-hover-hit"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "39c147b7c20ad4808882e1bdba4a33ea02edf403cec433e73bb1c5c64186f5f8"
+observation_sha256 = "759500fb8e45622581ba7e0eb3efb0a46e962eb43f992e0bee5807a5cd644721"
 
 [case.counts]
 cuts = 67
@@ -1013,7 +1013,7 @@ pending_restorations = 0
 id = "intro/discovery-through-examination"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "733f1425c56f00b8a8f6c8badc6a9ce3d392a23b48008e8edb2cd70454c82b49"
+observation_sha256 = "5e619dd1d832906888fa03f9a54d97e2f4deb9c9335a7bf2cd40b74ee5abbb53"
 
 [case.counts]
 cuts = 2497
@@ -1031,12 +1031,12 @@ pending_restorations = 1
 id = "ridley/alternate-offscreen-retreat"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "100ef54ca2f7e4c9b4b2f27cfea64cb2e8a6e75e4d23785f8cfb11333fb17930"
+observation_sha256 = "3e7260836c4f844e24f67f5c534ac25f3f1a943c8d614944fb33892fac571843"
 
 [case.counts]
 cuts = 164
 fields = 16072
-outputs = 2952
+outputs = 1971
 publications = 0
 replies = 0
 null_cuts = 0
@@ -1049,7 +1049,7 @@ pending_restorations = 0
 id = "discovery/egg-to-page-three"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "364ca11d0878b4b856dbfed5b343d63c49f3d2da8c2e270c09692b55a2b0fcd7"
+observation_sha256 = "d5998e3b7e2179a8d53f32e1aa55d7a77fdc3a432c4140c0414dfda9c0b1257e"
 
 [case.counts]
 cuts = 936
@@ -1067,16 +1067,16 @@ pending_restorations = 0
 id = "blackout/elevator-through-dispatch"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "4d99bf7f430f0f0f664f509adce4d0b21f8bff47b4e6f1bdd6093ef4e9189e43"
+observation_sha256 = "2611150a12cf75abdf31ea457863cf1dbaf8df3a6b8ed33597d083e22d6059c0"
 
 [case.counts]
 cuts = 79
-fields = 158
-outputs = 237
+fields = 237
+outputs = 395
 publications = 0
 replies = 0
 null_cuts = 0
-null_fields = 3
+null_fields = 81
 restorations = 79
 pending_boundaries = 1
 pending_restorations = 1
@@ -1085,16 +1085,16 @@ pending_restorations = 1
 id = "blackout/pending-room-publication"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "9f918befcbf01cb4ba6de7c3f2639605a9bbfdef96fa3991b612d5b09cd38e63"
+observation_sha256 = "cb0f2d5c1cf5d1bce30580a6e118fee6e5baaaf6f42264c7394f541b3d094977"
 
 [case.counts]
 cuts = 3
-fields = 6
-outputs = 12
+fields = 9
+outputs = 45
 publications = 0
 replies = 0
 null_cuts = 0
-null_fields = 3
+null_fields = 6
 restorations = 3
 pending_boundaries = 1
 pending_restorations = 1
@@ -1103,12 +1103,12 @@ pending_restorations = 1
 id = "ridley/alternate-flyby"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "53097bd7fbc8b27c9ad54e97ed3fbf06ba76464e2634bcb9b90e5c28e2461953"
+observation_sha256 = "23ed9dc4857cc547535f437a32494f63ce34bec5598e88b6358991448e64d0cf"
 
 [case.counts]
 cuts = 113
 fields = 678
-outputs = 4987
+outputs = 4534
 publications = 0
 replies = 0
 null_cuts = 0
@@ -1121,7 +1121,7 @@ pending_restorations = 0
 id = "colour-effects/flight-to-zebes"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "843d3ca48cbf0032cd05df5778a22aebf92315c1ba7dc1dc85f0558bdb0bb878"
+observation_sha256 = "d9b1492b3993f097b958e0d1f8c0a17a314ff576fa0be9f8e6922c494aa46df9"
 
 [case.counts]
 cuts = 1119
@@ -1139,7 +1139,7 @@ pending_restorations = 0
 id = "explosion/dark-light-and-draws"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "dcd391e29d41f36f9bf78ee9de84c3fa772b14a078d57fdc14663399031c3f9c"
+observation_sha256 = "bf0cd01c987a8d1f1f692c182e62c77398fee149014b6c8f3bd732c432355f05"
 
 [case.counts]
 cuts = 763
@@ -1157,7 +1157,7 @@ pending_restorations = 0
 id = "departure/dispatch-to-load"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "7a39eef699dd0fac56b364621d0cec542471c855e0380027ea7f5d76e3523d8f"
+observation_sha256 = "095b856f9ffc7cf559d8cdb5361a0ecc5aee46513bd9623af3a5766129cbaa47"
 
 [case.counts]
 cuts = 1882
@@ -1175,12 +1175,12 @@ pending_restorations = 0
 id = "landing-site/receiving-prefix"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "388af47e9fc275a92374d57cb744293b9a4cc99495f21537cc2166b9673fb2fa"
+observation_sha256 = "f0c8302b6dd3da9047a911ede59a80dedcb83136bc3fe1ff36531ad91afc9fb3"
 
 [case.counts]
 cuts = 2
 fields = 8
-outputs = 16
+outputs = 4
 publications = 0
 replies = 0
 null_cuts = 0
@@ -1193,7 +1193,7 @@ pending_restorations = 0
 id = "movement/getaway-shove-door"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "c4fee05308af4564bbfb288f0950dba5b58a91dd30752f66e04671d110bbea06"
+observation_sha256 = "94e7decaf7f73bf60832cf06db7c5846bf8e686dfaded66cb9568a3c61511e3d"
 
 [case.counts]
 cuts = 4
@@ -1211,7 +1211,7 @@ pending_restorations = 0
 id = "movement/getaway-shove-floor-and-wall"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "8c1afbcfdc36b14d75e3edde104ca51538f2de64146bee4ef5a1e231b362eeb8"
+observation_sha256 = "327d8b9d98dc787f16d3706caf8aa399b923877a8c4a57a9516489f961ccfba7"
 
 [case.counts]
 cuts = 9
@@ -1229,12 +1229,12 @@ pending_restorations = 0
 id = "ridley/alternate-warning"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "cde5347da71658757f596985f6fe86c6b02b7186e8d873c3667cc8b994c16b1c"
+observation_sha256 = "2e196e4f1226bdb65933f9ab102d55494f324e653dadea201e9018234a46f4e4"
 
 [case.counts]
 cuts = 341
 fields = 1023
-outputs = 13841
+outputs = 12477
 publications = 0
 replies = 0
 null_cuts = 0
@@ -1247,7 +1247,7 @@ pending_restorations = 0
 id = "appearance/elevator-standing-picture"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "f992b48569823e55df2cea3ba6423bad7c6731ec05975aeaa3479e2e6bbc2976"
+observation_sha256 = "07a0cb2a9a34724f8464a4b86c7e379db187160ecf8056a10547ebf700d0f154"
 
 [case.counts]
 cuts = 77
@@ -1265,7 +1265,7 @@ pending_restorations = 1
 id = "appearance/elevator-standing-suspended"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "53cac9d4f4050e732bce93325fe8cb693627b1622d07e552a32b149100f6295a"
+observation_sha256 = "3e5e53264baee9ff08ee77e1cc7a644456991c6b39f1f07b3c9771756fd4117f"
 
 [case.counts]
 cuts = 2
@@ -1283,7 +1283,7 @@ pending_restorations = 1
 id = "audio-sender/shaft-bursts"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "14e5c1fe4a9cc8f925bc399b56226e4e81ae5dc72d80ba3987335351008cf3f6"
+observation_sha256 = "0a95a26b52fedf032208b9da9efdf57b0674170df60badbe659cd2ff4ae3047e"
 
 [case.counts]
 cuts = 84
@@ -1301,7 +1301,7 @@ pending_restorations = 1
 id = "enemy-interactions/shaft-actor-picture"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "82a655ccbe54d421f4c5db37b3094094016087aeabe2d89a6ee52f69f4a5f9dd"
+observation_sha256 = "5c4894a11352fdb96c96bf91ffc38ef50c283993c6fcfd3a6fd5fec6ca2313ba"
 
 [case.counts]
 cuts = 294
@@ -1337,7 +1337,7 @@ pending_restorations = 1
 id = "world-background-picture/shaft-slide-scroll"
 claim = "behaviour"
 expected = { status = "pass" }
-observation_sha256 = "f1e30b72c90b9ba2a773d2f1a39e1d0c34f805e5f404dfc5304a6610f5408686"
+observation_sha256 = "66c18aefaba8a53bbdc3c2a87d08c004d1a67d55e7eb4130994b0f1f623e18af"
 
 [case.counts]
 cuts = 64

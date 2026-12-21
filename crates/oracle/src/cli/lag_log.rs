@@ -1,16 +1,32 @@
 const MAGIC: &[u8; 8] = b"SMLAGLOG";
-const VERSION: u16 = 1;
+const VERSION: u16 = 2;
 const RECORD: usize = 18;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct LagFrame {
     pub frame_counter: u16,
     pub nmi_counter: u16,
-    pub lagged: bool,
+    pub input: FrameInput,
     pub game_state: u16,
     pub room: u16,
     pub x: u16,
     pub y: u16,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum FrameInput {
+    Read,
+    Unread,
+}
+
+pub(super) fn check_coverage(rows: usize, frames: std::ops::Range<usize>) -> Result<(), String> {
+    if !frames.is_empty() && rows < frames.end {
+        return Err(format!(
+            "lag log ends at movie frame {rows}, need frame {}",
+            frames.end
+        ));
+    }
+    Ok(())
 }
 
 pub(super) fn parse(bytes: &[u8]) -> Result<Vec<LagFrame>, String> {
@@ -62,15 +78,15 @@ fn decode(record: &[u8; RECORD], expected: u32) -> Result<LagFrame, String> {
     if u32::from_le_bytes([f0, f1, f2, f3]) != expected {
         return Err(format!("record {expected}: not movie frame {expected}"));
     }
-    let lagged = match u16::from_le_bytes([l0, l1]) {
-        0 => false,
-        1 => true,
-        _ => return Err(format!("record {expected}: lag flag is neither 0 nor 1")),
+    let input = match &[l0, l1] {
+        b"RD" => FrameInput::Read,
+        b"LG" => FrameInput::Unread,
+        _ => return Err(format!("record {expected}: unknown input tag")),
     };
     Ok(LagFrame {
         frame_counter: u16::from_le_bytes([c0, c1]),
         nmi_counter: u16::from_le_bytes([n0, n1]),
-        lagged,
+        input,
         game_state: u16::from_le_bytes([g0, g1]),
         room: u16::from_le_bytes([r0, r1]),
         x: u16::from_le_bytes([x0, x1]),

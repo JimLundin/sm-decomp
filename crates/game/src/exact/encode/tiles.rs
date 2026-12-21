@@ -4,15 +4,14 @@ use crate::exact::vram_map::{
     VideoLayout::{LandingLoad, RidleyWarning, Room, Station, Zebes},
     WarningTarget, ZebesTarget, index, place,
 };
-use crate::state::video::{
-    NmiBatch, VRAM_WORDS, Video, VramSource, VramStep, VramTransfer, VramWord,
-};
+use crate::state::video::{NmiBatch, VRAM_WORDS, Video, VramStep, VramTransfer, VramWord};
 use data::assets::art::{
     AffineTileIndex, BackgroundPriority, Cell, PaletteRow, TileRef, TileSheet,
 };
-use data::assets::explosion::StationMap;
+use data::assets::explosion::{
+    AFFINE_DRAWING_CELLS, AFFINE_PAGE_CELLS, SCENE_SHEET_TILES, StationMap,
+};
 use data::assets::ridley_warning::{Letter, Line, Place, SheetPatch};
-use data::dma::{BusAddress, HUD_TILEMAP_BUFFER};
 use data::map::MapCells;
 use rooms::landing_load::{Bytes, CellPriority, ColourRow, MapCell, MapSquare, UploadDestination};
 use std::ops::Range;
@@ -99,28 +98,16 @@ pub fn warning_text_span(place: Place, width: usize) -> Option<Range<usize>> {
     Some(start..start.checked_add(width)?)
 }
 
-const HUD_BUFFER_ROW: u16 = 1;
 const ROW_WORDS: u16 = 32;
-const WORD_BYTES: u16 = 2;
 
 pub(crate) fn queue_overlay(batch: &mut NmiBatch, row: u16, cells: &[Cell]) {
     let base = place(Room(RoomTarget::OverlayMap));
     let to = VramWord(base.0.wrapping_add(row.wrapping_mul(ROW_WORDS)));
-    let source = HUD_TILEMAP_BUFFER.advanced(
-        row.wrapping_sub(HUD_BUFFER_ROW)
-            .wrapping_mul(ROW_WORDS)
-            .wrapping_mul(WORD_BYTES),
-    );
-    let words = cells.iter().copied().map(cell_word).collect();
-    batch.vram.push(row_upload(to, source, words));
-}
-
-const fn row_upload(to: VramWord, from: BusAddress, words: Vec<u16>) -> VramTransfer {
-    VramTransfer {
+    batch.vram.push(VramTransfer {
         to,
         step: VramStep::Row,
-        source: VramSource::Words { from, words },
-    }
+        words: cells.iter().copied().map(cell_word).collect(),
+    });
 }
 
 #[must_use]
@@ -195,11 +182,7 @@ pub(crate) fn map_cells<'a>(squares: impl IntoIterator<Item = &'a MapSquare>) ->
 #[cfg(test)]
 mod tests;
 
-const AFFINE_PAGE_CELLS: usize = 0x4000;
-const AFFINE_DRAWING_CELLS: usize = 0x300;
-const SCENE_SHEET_TILES: usize = 512;
-
-pub(crate) fn station_pages(
+pub fn station_pages(
     video: &mut Video,
     map: &StationMap,
     graphics: &TileSheet,
@@ -234,7 +217,7 @@ pub(crate) fn station_pages(
     Some(())
 }
 
-pub(crate) fn station_drawing(
+pub fn station_drawing(
     video: &mut Video,
     region: scenes::explosion::MapRegion,
     map: &[AffineTileIndex],
@@ -259,14 +242,11 @@ fn affine_drawing(video: &mut Video, target: StationTarget, map: &[AffineTileInd
     )
 }
 
-pub(crate) fn zebes_pages(video: &mut Video, pages: &data::assets::zebes::Zebes) -> Option<()> {
+pub fn zebes_pages(video: &mut Video, pages: &data::assets::zebes::Art) -> Option<()> {
     use crate::commit::write_words;
 
-    if pages.flat_map.len() != MAP_SIDE * MAP_SIDE
-        || pages.zebes_tiles.0.len() != SCENE_SHEET_TILES
-        || !pages.zebes_tiles.fits_4bpp()
-        || video.memory.vram.len() != VRAM_WORDS
-    {
+    pages.validate().ok()?;
+    if video.memory.vram.len() != VRAM_WORDS {
         return None;
     }
     affine_drawing(video, StationTarget::UpperMap, &pages.ship_map)?;

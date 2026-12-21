@@ -78,19 +78,32 @@ $TEMP/collab/screens-flight-1091-model/ (local only), the #1014 model with the h
   770. The arrival seed (`any-ceres-arrival` cut 0) has `0051` = 80h, the hand-on at 802.
   Every other field and count is the #1014 amendment's, unchanged.
 
-**The colours at the hand-on (screens-arrival G2).** Read from the records and bank 8B:
-- The screen's colours (`7EC000..7EC1FF`): the setup writes all 256 from the flight's content
-  (`$8B:BCAA..BCBA`, `$8C:E5E9..E7E8`, CGRAM equal from cut 32), and R4's cycles (`$E1A8`,
-  `$E1AC`) change colours 95, 237 and 238 from 116. At 802, 248 of 256 are non-zero, equal to
-  CGRAM; the arrival seed holds the same. They aren't black. The room's loading replaces 232 of
-  them by cut 3 of the arrival row, under the forced blank.
-- The goal (`7EC200..7EC3FF`): no instruction of bank 8B names it. It is all 0 on every cut of
-  `any-fly-to-ceres` (0-802), of `any-intro-6012` (1,500 cuts) and of `any-ceres-arrival` 0-85,
-  and in `any-power-on` from cut 257 on (non-zero on cuts 0-256). The flight leaves it as it
-  found it.
-- So neither is the flight's own: the screen's colours are its content as T1 loads them and R4
-  cycles them, and the goal is world-doors' palette. The flight's State holds no colours, and
-  G2 stays.
+### The colours at the hand-on
+
+- The setup writes all 256 current colours (`$7E:C000..C1FF`) from Flight art
+  (`$8B:BCAA..BCBA`, `$8C:E5E9..E7E8`). Cut 32 first publishes them and the rushing picture
+  becomes visible on 84. At the turn, 116, the engine effect `$8D:E1A8` and the station-sprite
+  navigation effect `$8D:E1AC` start and advance once. The engine has two samples of one
+  finished frame and the lights have fourteen samples of four frames. Both repeat. The
+  observer model using those sources agrees on all 802 Flight working cuts after the seed.
+- At cut 802 the screen is blank and the last Flight colours are still present. The same
+  colours are present at `any-ceres-arrival:0`. A final engine step on 1 is under blanking.
+  Preparation replaces all current colours on 3 before the room makes a complete new palette
+  on 192. A first-room goal at `$7E:C200..C3FF` is independent of those shades. The fresh
+  opening leaves it clear, and the scoped route admits its own at the declared origin.
+  [First-room sources and checks](screens-arrival.decode.md#first-room-colours)
+- The Flight's existing hand-on carries brightness. Removing the Arrival loan does not need
+  the Flight art or effect publication. The independent picture gap remains with AF5/R4/T1.
+  The art probe found hand-checked candidate samples for missing Flight setup at cut 84 at
+  `(1, 37)`, missing navigation at 117 at `(166, 160)`, and navigation delayed by a turn at
+  120 at that same station-sprite point. The full flash masks the point on the turn itself.
+  These points need independent rendering validation for a Flight picture witness.
+- `C-done-lit` tests a supplied final shown light at Flight's clean hand-on. It supplies no
+  outgoing colour palette. The native last Flight and pending Arrival are blank. The clean
+  Arrival vectors cover the ready report, while `ArrivalColoursPublishAtReady` belongs to the
+  integration of the held and ready renderer publications. The first-lit native colour
+  witness is a selected room sprite on Arrival 194. [Arrival
+  controls](screens-arrival.decode.md#production-controls)
 
 ### Flight program observations
 

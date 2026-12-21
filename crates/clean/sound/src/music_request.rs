@@ -452,12 +452,6 @@ impl MusicWaiting {
     }
 }
 
-impl From<bool> for MusicWaiting {
-    fn from(waiting: bool) -> Self {
-        if waiting { Self::Pending } else { Self::Ready }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum MusicEffects {
     Held,
@@ -581,8 +575,12 @@ impl MusicRequestState {
     #[must_use]
     pub fn reply(&self) -> MusicReply {
         MusicReply {
-            waiting: (self.0.playable_count() != 0 || self.0.left_behind != MusicQueueSize::EMPTY)
-                .into(),
+            waiting: if self.0.playable_count() != 0 || self.0.left_behind != MusicQueueSize::EMPTY
+            {
+                MusicWaiting::Pending
+            } else {
+                MusicWaiting::Ready
+            },
             set: self.0.set.clone(),
             track: self.0.track.clone(),
         }

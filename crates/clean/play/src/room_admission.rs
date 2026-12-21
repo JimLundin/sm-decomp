@@ -6,33 +6,7 @@ use types::Position;
 use crate::population::ContactGeometry;
 use crate::running_population::{RunningCut, ScheduledTurn};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RoomLock {
-    Open,
-    Locked,
-}
-
-impl From<bool> for RoomLock {
-    fn from(locked: bool) -> Self {
-        if locked { Self::Locked } else { Self::Open }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PadHold {
-    Released,
-    Holding,
-}
-
-impl From<bool> for PadHold {
-    fn from(holding: bool) -> Self {
-        if holding {
-            Self::Holding
-        } else {
-            Self::Released
-        }
-    }
-}
+pub use types::{PadHold, RoomLock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RoomPlayerAdmission {
@@ -91,7 +65,7 @@ impl RoomPlayerAdmission {
 }
 
 pub fn passage_pad<T>(report: &Report, carried: T, visit: impl FnOnce(T) -> T) -> T {
-    if report.runs[Activity::Projectiles] {
+    if report.runs.contains(Activity::Projectiles) {
         visit(carried)
     } else {
         carried

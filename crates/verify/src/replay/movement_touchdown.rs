@@ -23,7 +23,7 @@ use super::{
     movement, production_failure,
     readers::{ActualReader, AdmittedCase, ExpectedCut, ExpectedReader, InputReader, record},
     result::Outcome,
-    sender_offer,
+    sender_offer::{self, RecordedProgress},
 };
 use crate::source;
 
@@ -107,6 +107,7 @@ struct Borrowed {
     contact_offer_permission: OfferPermission,
     #[serde(deserialize_with = "fixture_cue::queue")]
     contact_seed_queue: VecDeque<CueId>,
+    #[serde(with = "RecordedProgress")]
     contact_seed_progress: SenderProgress,
     contact_seed_master_ticks: u64,
     current_solid_actors: [SolidActor; 2],

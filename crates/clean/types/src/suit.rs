@@ -13,9 +13,9 @@ pub enum Suit {
 impl Suit {
     #[must_use]
     pub fn of(items: &Set<Item>) -> Self {
-        if items[Item::GravitySuit] {
+        if items.contains(Item::GravitySuit) {
             Self::Gravity
-        } else if items[Item::VariaSuit] {
+        } else if items.contains(Item::VariaSuit) {
             Self::Varia
         } else {
             Self::Power

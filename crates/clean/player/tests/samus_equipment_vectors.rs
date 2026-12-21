@@ -39,12 +39,7 @@ fn every_equipment_vector_passes() -> Result<(), String> {
     let vectors: Vectors = toml::from_str(&text).map_err(|error| error.to_string())?;
     assert!(!vectors.vector.is_empty());
     for vector in vectors.vector {
-        let items: Set<Item> = vector
-            .inputs
-            .items_switched_on
-            .into_iter()
-            .map(|item| (item, true))
-            .collect();
+        let items: Set<Item> = vector.inputs.items_switched_on.into_iter().collect();
         let (id, source) = (vector.id, vector.source);
         let equipment = Equipment::from(items);
         assert_eq!(equipment.suit(), vector.expected.suit, "{id} ({source})");

@@ -14,8 +14,7 @@ pub const MAP_COLUMNS: u8 = 64;
 pub const PAGE_COLUMNS: u8 = 32;
 pub const MAP_ROWS: u8 = 32;
 pub const MAP_BIT_BYTES: usize = 0x100;
-pub const MAP_TILEMAP_WORDS: usize = 0x800;
-pub const BEYOND_WORDS: usize = 0x400;
+pub const MAP_PICTURE_COLUMNS: u8 = 66;
 const PAGE_BYTES: usize = 0x80;
 const ROW_BYTES: usize = 4;
 
@@ -60,15 +59,27 @@ impl MapCells {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AreaMap {
     pub area: Area,
-    pub tiles: Vec<u16>,
-    pub beyond: Vec<u16>,
+    pub pictures: Vec<types::Look>,
     pub station: MapCells,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+impl AreaMap {
+    #[must_use]
+    pub fn picture(&self, x: usize, y: usize) -> Option<types::Look> {
+        let columns = usize::from(MAP_PICTURE_COLUMNS);
+        if x >= columns || y >= usize::from(MAP_ROWS) {
+            return None;
+        }
+        self.pictures
+            .get(y.wrapping_mul(columns).wrapping_add(x))
+            .copied()
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AreaMaps(pub Vec<AreaMap>);
 
 #[cfg(test)]

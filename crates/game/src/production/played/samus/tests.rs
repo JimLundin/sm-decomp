@@ -27,15 +27,19 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
         worth: types::WholeEnergy::new(15).unwrap(),
     };
     let energy = types::WholeEnergy::new(84).unwrap();
+    let mut sounds = state.effect_sender(&content).unwrap().batch();
     let her = state
         .her_frame(
-            (&frame_inputs, &[], None),
+            (&frame_inputs, &[], &mut sounds),
             (&content, &rules()),
             (Some(contact), energy),
         )
         .unwrap()
         .report;
-    assert!(bool::from(her.outcome.as_ref().unwrap().push_started));
+    assert_eq!(
+        her.outcome.as_ref().unwrap().push_started,
+        player::movement::PushStart::Started
+    );
     assert_eq!(her.samus.knockback.time_left, PushFrames::new(4).unwrap());
     assert_eq!(her.samus.knockback.side, Side::Left);
     assert!(her.samus.knockback.push.is_some());
@@ -50,7 +54,7 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
     let energy = types::WholeEnergy::new(99).unwrap();
     let next = state
         .her_frame(
-            (&frame_inputs, &[], None),
+            (&frame_inputs, &[], &mut sounds),
             (&content, &rules()),
             (None, energy),
         )

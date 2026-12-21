@@ -10,57 +10,16 @@ use serde::Deserialize;
 use types::WholeEnergy;
 
 #[derive(Deserialize)]
-struct Tape<T> {
-    row: String,
-    opportunity: Vec<T>,
-}
-
-impl<T> Tape<T> {
-    pub(super) fn frames(
-        self,
-        window: &Window<'_>,
-        at: impl Fn(&T) -> u64,
-    ) -> Result<Vec<T>, Outcome> {
-        if self.row != window.row || self.opportunity.iter().map(at).ne(window.cuts.clone()) {
-            return Err(data_failure(None, "Health tail row and schedule"));
-        }
-        Ok(self.opportunity)
-    }
-}
-
-#[derive(Deserialize)]
-pub(super) struct WramTape<T> {
-    initial_cut: u64,
-    initial_wram_sha256: String,
-    #[serde(flatten)]
-    tape: Tape<T>,
-}
-
-impl<T> WramTape<T> {
-    pub(super) fn frames(
-        self,
-        window: &Window<'_>,
-        wram_pin: &str,
-        at: impl Fn(&T) -> u64,
-    ) -> Result<Vec<T>, Outcome> {
-        if self.initial_cut != window.origin || self.initial_wram_sha256 != wram_pin {
-            return Err(data_failure(
-                Some(window.origin),
-                "Health tail origin WRAM and cut",
-            ));
-        }
-        self.tape.frames(window, at)
-    }
-}
-
-#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct OfferSource {
+    format: String,
     initial_cut: u64,
-    #[serde(flatten)]
-    tape: Tape<OfferAtCut>,
+    row: String,
+    opportunity: Vec<OfferAtCut>,
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct OfferAtCut {
     end_cut: u64,
     actor_protection_access: ProtectionAccess,
@@ -91,11 +50,11 @@ fn ingress(offer: &OfferAtCut) -> Result<Impact, Outcome> {
 const ROW: &str = "chain-any-0006-E0B5";
 const ORIGIN: u64 = 992;
 const ORIGIN_RECORD: &str = "ceres-tail-origin-v1/cut-992.record";
-const ORIGIN_PIN: &str = "cf504051ba137e996f1f9f52f5eb97357d302aae987a2163b00d7af7c6337d7b";
+const ORIGIN_PIN: &str = "1b7749d7d24da3d3fd76b1b25605a54acfa0e8bf9207ac72d9dd3e3e6752dae5";
 const OFFER_FILE: &str = "ceres-tail-offer-v1/actor-offer.toml";
 const OFFER_PIN: &str = "23b8deabfaa84f7129bf4f46b36f1027c53a3e067b9d2115a12b8e476b7e568c";
 const HUD_FILE: &str = "ceres-health-hud-operands-v1/hud-operands.toml";
-const HUD_PIN: &str = "a081de5b1d80cf60a7f0a1a475dbcf54efb2d8372fc15ae3ee6db0dfc51f2fec";
+const HUD_PIN: &str = "88c8733867bde4f0836a9217836695ea15abb0a03dcbb7d98e3ad3073f8717f0";
 
 fn file(path: &str, sha256: &str) -> FixtureFile {
     FixtureFile {
@@ -117,8 +76,9 @@ fn origin(native: &Path) -> oracle_record::FrameRecord {
 fn impact(native: &Path) -> Impact {
     let source: OfferSource = file(OFFER_FILE, OFFER_PIN).read(native).unwrap();
     assert_eq!(source.initial_cut, ORIGIN);
-    assert_eq!(source.tape.row, ROW);
-    let [offer, quiet] = source.tape.opportunity.as_slice() else {
+    assert_eq!(source.format, "ceres-tail-offer-v1");
+    assert_eq!(source.row, ROW);
+    let [offer, quiet] = source.opportunity.as_slice() else {
         panic!("two actor opportunities");
     };
     assert!(matches!(offer.delivery, Some(Delivery { .. })));
@@ -154,8 +114,8 @@ impl Gauge {
         let native = native();
         let seed = origin(&native);
         let rom = PathBuf::from(env::var_os("SM_ROM").unwrap());
-        let hud = hud::Content::load(&rom).unwrap();
-        let map = hud.map(&seed.wram).unwrap().clone();
+        let assets = crate::replay::cartridge::load(&rom).unwrap();
+        let map = hud::map(&assets.screens, &seed.wram).unwrap();
         let window = Window {
             row: ROW,
             origin: ORIGIN,
@@ -184,7 +144,7 @@ impl Gauge {
         let expected = super::observations::load(
             &file(
                 "ceres-health-tail-v1/expected.toml",
-                "813b6b8d06f6826b78925ae426278f288d7329f9167c8492d018667ebb9b6884",
+                "2ac1c47aa9f02c1b9ac9a94bc4f93b3935c241e17a0f382536bba503a8be3bf4",
             ),
             &native,
             &window,
@@ -192,7 +152,7 @@ impl Gauge {
         .unwrap();
         Self {
             owner: hud::decode_state(&seed.wram).unwrap(),
-            pictures: hud.pictures,
+            pictures: game::content::hud_pictures(assets.screens.hud),
             map,
             inputs: [hit, quiet],
             expected,

@@ -2,6 +2,7 @@ mod bands;
 
 pub use bands::{HAZE_BAND_COUNT, HazeBands, HazeColour, HazeFade, HazeLevel, HazePeak, HazeState};
 use render::Colour;
+use serde::Deserialize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HazeChange {
@@ -16,7 +17,7 @@ pub enum BandIntent {
     Retain,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum ThirdBackground {
     Excluded,
 }

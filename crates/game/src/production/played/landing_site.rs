@@ -1,23 +1,21 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
-use data::assets::landing_site::{BACKGROUND_TILES, Graphics};
+use data::assets::landing_site::Graphics;
 use data::map::MapCells;
 pub use data::room::Area;
 use enum_map::EnumMap;
 use rooms::landing_load::{
-    Bytes, Colours, Display, ExploredMap as ModelMap, LandingContent, LandingLoadState, LoadPhase,
-    MAP_CELLS, MapAvailability, Opening, PreparedMap, Progress, RoomEntrance, Rules, Selection,
-    UploadContent,
+    Bytes, Colours, Display, ExploredMap as ModelMap, LandingContent, LandingLoadState, MAP_CELLS,
+    MapAvailability, Opening, PreparedMap, Progress, RoomEntrance, Rules, Selection, UploadContent,
 };
 use shared_random::RandomSequence;
 use types::NamedStart;
 
 use super::zebes::Flow;
-use crate::exact::direct_dma::{self, Transfer, TransferPosition};
-pub use crate::exact::encode::display::VideoControl;
 use crate::exact::encode::{colours, display, room, tiles};
 use crate::state::video::Video;
+pub use rooms::landing_load::LoadPhase as Phase;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ExploredMap {
@@ -52,13 +50,6 @@ pub enum Entrance {
     LandingSite,
 }
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Phase {
-    Pending,
-    Sprites(Transfer),
-    Ready,
-}
-
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Carried {
     pub area: Area,
@@ -70,7 +61,6 @@ pub struct Carried {
 pub struct Begun {
     pub load: LandingLoadState,
     pub crateria: ExploredMap,
-    pub transfer: Transfer,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -82,8 +72,8 @@ pub enum State {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Work {
     Hold,
-    Open(TransferPosition),
-    Transfer(TransferPosition),
+    Open(Bytes),
+    Transfer(Bytes),
     Drain,
 }
 
@@ -91,7 +81,7 @@ pub enum Work {
 pub enum Fault {
     Work,
     Content,
-    Dma(direct_dma::Fault),
+    SpriteContent,
     Carried,
 }
 
@@ -115,9 +105,16 @@ impl State {
     ) -> Result<(), Fault> {
         match work {
             Work::Hold => Ok(()),
-            Work::Open(position) => self.open(destination, loader, position),
-            Work::Transfer(position) => self.begun()?.transfer(loader, position),
-            Work::Drain => self.begun()?.drain(loader.video),
+            Work::Open(bytes) => self.open(destination, loader, bytes),
+            Work::Transfer(bytes) => progress(
+                &mut self.begun()?.load,
+                &model_content(loader.content)?,
+                bytes,
+            ),
+            Work::Drain => match rooms::landing_load::drain(&mut self.begun()?.load) {
+                Progress::Ready => Ok(()),
+                Progress::Accepted | Progress::Refused => Err(Fault::Work),
+            },
         }
     }
 
@@ -132,18 +129,15 @@ impl State {
         &mut self,
         destination: NamedStart,
         loader: Loader<'_>,
-        position: TransferPosition,
+        bytes: Bytes,
     ) -> Result<(), Fault> {
         let Loader {
             random,
             video,
             content,
         } = loader;
-        if content.background.0.len() != BACKGROUND_TILES {
-            return Err(Fault::Content);
-        }
-        let objects = room::standard_object_bytes(&content.sprites).ok_or(Fault::Content)?;
-        let supplied = model_content(content, objects.len())?;
+        content.validate().map_err(|_| Fault::Content)?;
+        let supplied = model_content(content)?;
         let (mut load, crateria) = match self {
             Self::Pending(carried) => {
                 (pending(carried, destination, video)?, carried.maps.crateria)
@@ -156,7 +150,7 @@ impl State {
         else {
             return Err(Fault::Work);
         };
-        let LoadPhase::Sprites(upload) = load.phase else {
+        let Phase::Sprites(upload) = load.phase else {
             return Err(Fault::Carried);
         };
         if load.selection.area != types::Area::Crateria
@@ -170,14 +164,7 @@ impl State {
             (tiles::upload_page(hud.destination), hud.accepted),
         )
         .ok_or(Fault::Content)?;
-        progress(&mut load, &supplied, position.accepted())?;
-        let mut transfer = room::standard_object_transfer(
-            tiles::upload_page(upload.destination),
-            u16::try_from(upload.length.0).map_err(|_| Fault::Carried)?,
-        );
-        transfer
-            .validate(&video.memory.vram, &objects, position)
-            .map_err(Fault::Dma)?;
+        progress(&mut load, &supplied, bytes)?;
         let mut live = video.committed;
         let mut next = video.batch.registers;
         load.display = display::write_landing(&mut live, &mut next, view).ok_or(Fault::Carried)?;
@@ -191,15 +178,7 @@ impl State {
         shared_random::advance_random(random);
         video.install_landing_display(live, next);
         background.install(video, display::RoomDisplay::Encode);
-        transfer
-            .advance_video(video, &objects, position)
-            .map_err(Fault::Dma)?;
-        crate::exact::encode::dma::project_vram_channel(video, &transfer);
-        *self = Self::Begun(Box::new(Begun {
-            load,
-            crateria,
-            transfer,
-        }));
+        *self = Self::Begun(Box::new(Begun { load, crateria }));
         Ok(())
     }
 
@@ -272,83 +251,38 @@ impl State {
     pub const fn phase(&self) -> Phase {
         match self {
             Self::Pending(_) => Phase::Pending,
-            Self::Begun(begun) => match begun.load.phase {
-                LoadPhase::Pending => Phase::Pending,
-                LoadPhase::Sprites(_) => Phase::Sprites(begun.transfer),
-                LoadPhase::Ready => Phase::Ready,
-            },
+            Self::Begun(begun) => begun.load.phase,
         }
-    }
-
-    #[must_use]
-    pub const fn control(&self) -> VideoControl {
-        match self {
-            Self::Pending(_) => VideoControl::Carried,
-            Self::Begun(_) => VideoControl::Loading,
-        }
-    }
-}
-
-impl Begun {
-    fn transfer(&mut self, loader: Loader<'_>, position: TransferPosition) -> Result<(), Fault> {
-        let Loader { video, content, .. } = loader;
-        let mut load = self.load.clone();
-        let mut transfer = self.transfer;
-        let bytes = position
-            .accepted()
-            .checked_sub(transfer.accepted)
-            .ok_or(Fault::Dma(direct_dma::Fault::Position))?;
-        let objects = room::standard_object_bytes(&content.sprites).ok_or(Fault::Content)?;
-        progress(&mut load, &model_content(content, objects.len())?, bytes)?;
-        transfer
-            .advance_video(video, &objects, position)
-            .map_err(Fault::Dma)?;
-        crate::exact::encode::dma::project_vram_channel(video, &transfer);
-        self.load = load;
-        self.transfer = transfer;
-        Ok(())
-    }
-
-    fn drain(&mut self, video: &mut Video) -> Result<(), Fault> {
-        let mut load = self.load.clone();
-        if rooms::landing_load::drain(&mut load) != Progress::Ready {
-            return Err(Fault::Work);
-        }
-        let mut transfer = self.transfer;
-        transfer.drain_video(video).map_err(Fault::Dma)?;
-        crate::exact::encode::dma::project_vram_channel(video, &transfer);
-        self.load = load;
-        self.transfer = transfer;
-        Ok(())
     }
 }
 
 fn progress(
     load: &mut LandingLoadState,
     content: &LandingContent,
-    bytes: u16,
+    bytes: Bytes,
 ) -> Result<(), Fault> {
-    match rooms::landing_load::accept(load, content, Bytes(u32::from(bytes))) {
+    match rooms::landing_load::accept(load, content, bytes) {
         Ok(Progress::Accepted) => Ok(()),
         Ok(Progress::Ready | Progress::Refused) => Err(Fault::Work),
-        Err(rooms::landing_load::Unsupported) => Err(Fault::Dma(direct_dma::Fault::Source)),
+        Err(rooms::landing_load::Unsupported) => Err(Fault::SpriteContent),
     }
 }
 
-fn model_content(content: &Graphics, readable_sprites: usize) -> Result<LandingContent, Fault> {
-    let tile = |number| types::Picture::new(number).ok_or(Fault::Content);
+fn model_content(content: &Graphics) -> Result<LandingContent, Fault> {
     let fills = content.fills;
+    let words = content
+        .sprites
+        .0
+        .len()
+        .checked_mul(crate::exact::art::TILE_WORDS)
+        .ok_or(Fault::Content)?;
     Ok(LandingContent {
         lengths: EnumMap::from_array([
             room::StandardBackground::byte_len(&content.background).ok_or(Fault::Content)?,
             Bytes(u32::from(room::STANDARD_OBJECT_LENGTH)),
         ]),
-        readable_sprites: Bytes(u32::try_from(readable_sprites).map_err(|_| Fault::Content)?),
-        fills: EnumMap::from_array([
-            tile(fills.top_band)?,
-            tile(fills.first_blank)?,
-            tile(fills.second_blank)?,
-        ]),
+        readable_sprites: tiles::word_bytes(words).ok_or(Fault::Content)?,
+        fills: EnumMap::from_array([fills.top_band, fills.first_blank, fills.second_blank]),
     })
 }
 
@@ -358,9 +292,10 @@ fn pending(
     video: &Video,
 ) -> Result<LandingLoadState, Fault> {
     let fixed = video.committed.colour_math.fixed;
+    let loading = display::landing(rooms::landing_load::LandingView::Loading);
     Ok(LandingLoadState {
         destination,
-        phase: LoadPhase::Pending,
+        phase: Phase::Pending,
         selection: Selection {
             area: types::Area::try_from(carried.area).map_err(|_| Fault::Carried)?,
             entrance: RoomEntrance::CeresShaft,
@@ -370,8 +305,8 @@ fn pending(
         first_map: prepared(&carried.shadow.bg1).ok_or(Fault::Carried)?,
         second_map: prepared(&carried.shadow.bg2).ok_or(Fault::Carried)?,
         display: Display {
-            live: display::read(&video.committed).ok_or(Fault::Carried)?,
-            next: display::read(&video.batch.registers).ok_or(Fault::Carried)?,
+            live: loading,
+            next: loading,
         },
         colours: Colours {
             backdrop: colours::colour(fixed),
@@ -424,7 +359,6 @@ pub struct Run {
     pub health: player::health::State,
     pub placement: Placement,
     pub entry_door: Option<types::DoorwayId>,
-    pub affine: [u16; 8],
     pub previous_entrance: u16,
 }
 

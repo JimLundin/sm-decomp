@@ -15,7 +15,7 @@ mod view;
 pub use exposure::{ExposureState, ExposureTurn, HorizontalTravel};
 pub use input::{
     Ascent, CameraTime, Frame, LeadChanges, LeadSetting, Motion, MotionOutputs, PlacementY,
-    Reading, RoomBuild, Samus, Travel, TurnsRound,
+    Reading, RoomBuild, Samus, Travel, TurnsRound, motion_reading,
 };
 pub use room::{Heights, Room, RoomError};
 pub use rules::{Leads, Rules};

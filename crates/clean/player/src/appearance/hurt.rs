@@ -34,7 +34,7 @@ pub type PulseOutcome = Result<Pulsed, Unrecognized>;
 
 #[must_use]
 pub fn pushed(count: HurtCount, inputs: &Inputs) -> HurtCount {
-    if inputs.moves[MoveEvent::PushStarted] {
+    if inputs.moves.contains(MoveEvent::PushStarted) {
         HurtCount::STRUCK
     } else {
         count
@@ -50,7 +50,7 @@ pub fn pulse(
     if !count.pulsing() {
         return Ok((count, None, None));
     }
-    let cinematic = inputs.activities[Activity::Cinematic];
+    let cinematic = inputs.activities.contains(Activity::Cinematic);
     let row = match tint(count) {
         None => None,
         Some(PulseTint::Hurt) => Some(colours.hurt),

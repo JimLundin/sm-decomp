@@ -6,7 +6,7 @@ use scenes::timeline::{
 use scenes::title::{DemoCountdown, Rules, TitleStage};
 use sound::{MusicChange, MusicRequest, MusicSet, MusicTrack};
 use types::program::StepIndex;
-use types::{ControllerButton, Members, Set, set_of};
+use types::{ControllerButton, Set, set_of};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cue {
@@ -39,7 +39,6 @@ pub fn advance(
     ]);
     let leave = leaving(rules);
     let rows = rows(buttons, rules, leave);
-    let pressed = opportunity.pressed.intersects(&buttons);
     timeline::advance(&rows, state, opportunity, |cue, display| match cue {
         Cue::Load if opportunity.work.is_unfinished() => {
             display.light = ScreenLight::BLACK;
@@ -59,7 +58,7 @@ pub fn advance(
             *countdown = Some(left);
             if left == DemoCountdown::RAN_OUT {
                 TimelinePhaseProgress::GoTo(DEMO_BEGINS)
-            } else if pressed {
+            } else if opportunity.pressed.intersects(&buttons) {
                 display.fade_count = leave.begins();
                 TimelinePhaseProgress::Done
             } else {

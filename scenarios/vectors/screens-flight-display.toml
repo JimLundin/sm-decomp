@@ -10,7 +10,7 @@ edge = "Setup"
 view = "GunshipPlane"
 origin = [56, 24]
 overflow = "Transparent"
-blank = true
+forced_blank = "Active"
 
 [[vector]]
 id = "R-first-visible-plane"
@@ -20,7 +20,7 @@ edge = "FirstVisible"
 view = "GunshipPlane"
 origin = [56, 24]
 overflow = "Transparent"
-blank = false
+forced_blank = "Inactive"
 
 [[vector]]
 id = "R-gunship-turn"
@@ -30,7 +30,7 @@ edge = "GunshipTurns"
 view = "GunshipPlane"
 origin = [56, 24]
 overflow = "Transparent"
-blank = false
+forced_blank = "Inactive"
 
 [[vector]]
 id = "R-last-plane"
@@ -40,7 +40,7 @@ edge = "LastFlyingAway"
 view = "GunshipPlane"
 origin = [56, 24]
 overflow = "Transparent"
-blank = false
+forced_blank = "Inactive"
 
 [[vector]]
 id = "R-first-station-tiles"
@@ -50,7 +50,7 @@ edge = "StationAppears"
 view = "StationTiles"
 origin = [56, 24]
 overflow = "Cleared"
-blank = false
+forced_blank = "Inactive"
 
 [[vector]]
 id = "R-final-station-blank"
@@ -60,7 +60,7 @@ edge = "FinalBlank"
 view = "StationTiles"
 origin = [56, 24]
 overflow = "Cleared"
-blank = true
+forced_blank = "Active"
 
 [[vector]]
 id = "C-adjusted-origin"
@@ -71,4 +71,4 @@ scene_origin = [-7, 39]
 view = "StationTiles"
 origin = [-7, 39]
 overflow = "Cleared"
-blank = false
+forced_blank = "Inactive"

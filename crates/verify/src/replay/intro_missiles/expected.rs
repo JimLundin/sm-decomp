@@ -1,13 +1,19 @@
 use super::{
     data_failure,
-    observe::{CLOCK, EXHAUST, OAM, SLOTS, STOCK, expected_events, field, pieces},
+    observe::{
+        Arming, Body, CLOCK, EXHAUST, Exhaust, ExhaustPicture, OAM, OamPiece, SLOTS, Shot,
+        expected_events, field, pieces, stock,
+    },
     word,
 };
-use crate::replay::{played::platform::finished, readers::ExpectedCut, result::Outcome};
-use data::spritemap::{SpriteSize, Spritemap};
+use crate::replay::{
+    compare::Observation, played::platform::finished, readers::ExpectedCut, result::Outcome,
+};
+use data::spritemap::Spritemap;
 use hud::Selection;
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
+use projectiles as w1;
 use types::supplies::Stock;
 
 const FLIGHT: u16 = 0x9f03;
@@ -90,10 +96,10 @@ impl Expected {
         let mut actual = super::observe::weapon_state(
             weapons.shots,
             (weapons.stock, weapons.selection, weapons.protection),
-        );
+        )?;
         if let Some(draws) = draws {
-            actual.push(field(OAM, drawn_sprites(draws)?.into_iter().flatten()));
-            expected.push(field(OAM, self.oam(frame)?.into_iter().flatten()));
+            actual.push(Observation::encoded(OAM, &drawn_sprites(draws)?)?);
+            expected.push(Observation::encoded(OAM, &self.oam(frame)?)?);
         }
         Ok((expected, actual))
     }
@@ -109,7 +115,7 @@ impl Expected {
         ),
         Outcome,
     > {
-        Ok((self.shots(frame)?, super::observe::shots(shots).into()))
+        Ok((self.shots(frame)?, super::observe::shots(shots)?.into()))
     }
 
     pub(crate) fn read(
@@ -129,7 +135,7 @@ impl Expected {
         } else {
             Vec::new()
         };
-        fields.push(field(OAM, sprites.into_iter().flatten()));
+        fields.push(Observation::encoded(OAM, &sprites)?);
         Ok(ExpectedCut {
             semantic_count: semantics.len(),
             output_count: fields.len().saturating_sub(semantics.len()),
@@ -144,15 +150,14 @@ impl Expected {
         frame: &FrameRecord,
     ) -> Result<Vec<crate::replay::compare::Observation>, Outcome> {
         let w = |at| word(frame, at);
-        let mut fields = Vec::from([field(
-            STOCK,
-            [
-                w(0x09c6)?,
-                u16::from(w(0x09d2)? == 1),
-                u16::from(w(0x0a04)? != 0),
-                w(0x18ac)?,
-            ],
-        )]);
+        let count = w(0x09c6)?;
+        let arming = match (w(0x09d2)?, w(0x0a04)?) {
+            (1, 0) => Arming::Missile,
+            (1, _) => Arming::OneShotMissile,
+            (_, 0) => Arming::NoMissile,
+            (_, _) => Arming::OneShotOther,
+        };
+        let mut fields = Vec::from([stock(count, arming, w(0x18ac)?)?]);
         fields.extend(self.shots(frame)?);
         Ok(fields)
     }
@@ -164,32 +169,32 @@ impl Expected {
         let w = |at| word(frame, at);
         let mut slots = Vec::new();
         for offset in (0..10_usize).step_by(2) {
-            slots.extend(self.slot(frame, offset)?);
+            slots.push(self.slot(frame, offset)?);
         }
         let mut exhaust = Vec::new();
         for offset in (0..36_usize).step_by(2) {
-            exhaust.extend(self.puff(frame, offset)?);
+            exhaust.push(self.puff(frame, offset)?);
         }
         Ok(Vec::from([
             field(CLOCK, [w(0x0ccc)?, w(0x0cce)?]),
-            field(SLOTS, slots),
-            field(EXHAUST, exhaust),
+            Observation::encoded(SLOTS, &slots)?,
+            Observation::encoded(EXHAUST, &exhaust)?,
         ]))
     }
 
-    fn slot(&self, frame: &FrameRecord, offset: usize) -> Result<Vec<u16>, Outcome> {
+    fn slot(&self, frame: &FrameRecord, offset: usize) -> Result<Shot, Outcome> {
         let w = |column: usize| word(frame, column.saturating_add(offset));
         let trail = w(0x0c90)?;
         let fraction_x = w(0x0b8c)?;
         let fraction_y = w(0x0ba0)?;
         let at = w(0x0c40)?;
         if at == 0 {
-            return Ok(Vec::from([0, trail, fraction_x, fraction_y]));
+            return Ok(Shot::Free([trail, fraction_x, fraction_y]));
         }
         let bad = || data_failure(Some(frame.index), "cinematic missile body record");
-        let (phase, base) = match w(0x0c18)? {
-            0x8100 => (1, FLIGHT),
-            0x8800 => (2, IMPACT),
+        let base = match w(0x0c18)? {
+            0x8100 => FLIGHT,
+            0x8800 => IMPACT,
             _ => return Err(bad()),
         };
         let cursor = at
@@ -201,30 +206,34 @@ impl Expected {
         if w(0x0c04)? != 7 || w(0x0c7c)? != 0x0100 {
             return Err(bad());
         }
-        Ok(Vec::from([
-            phase,
-            trail,
-            fraction_x,
-            fraction_y,
-            w(0x0b64)?,
-            w(0x0b78)?,
-            w(0x0bdc)?,
-            w(0x0bf0)?,
-            u16::MAX,
-            0,
-            w(0x0bb4)?,
-            w(0x0bc8)?,
-            w(0x0c2c)?,
-            w(0x0c54)?,
-            cursor,
-            art,
-            2,
-            0,
-            1,
-        ]))
+        let body = Body {
+            words: [
+                trail,
+                fraction_x,
+                fraction_y,
+                w(0x0b64)?,
+                w(0x0b78)?,
+                w(0x0bdc)?,
+                w(0x0bf0)?,
+                u16::MAX,
+                0,
+                w(0x0bb4)?,
+                w(0x0bc8)?,
+                w(0x0c2c)?,
+                w(0x0c54)?,
+                cursor,
+            ],
+            picture: Some(art),
+            kind: w1::ShotKind::Missile(w1::MissileLaunch::Launched),
+            exhaust_picture: ExhaustPicture::Assigned,
+        };
+        Ok(match base {
+            FLIGHT => Shot::Flying(body, w1::ShotConsumption::Available),
+            _ => Shot::Impact(body),
+        })
     }
 
-    fn puff(&self, frame: &FrameRecord, offset: usize) -> Result<Vec<u16>, Outcome> {
+    fn puff(&self, frame: &FrameRecord, offset: usize) -> Result<Exhaust, Outcome> {
         let w = |column: usize| word(frame, column.saturating_add(offset));
         let hold = w(0xd658)?;
         let bad = || data_failure(Some(frame.index), "cinematic exhaust record");
@@ -232,7 +241,7 @@ impl Expected {
             return Err(bad());
         }
         if hold == 0 {
-            return Ok(Vec::from([0]));
+            return Ok(Exhaust::Free);
         }
         let x = w(0xd730)?;
         let y = w(0xd778)?;
@@ -244,10 +253,10 @@ impl Expected {
         {
             return Err(bad());
         }
-        Ok(Vec::from([1, x, y, next, hold, art]))
+        Ok(Exhaust::Puff([x, y, next, hold], Some(art)))
     }
 
-    fn oam(&self, frame: &FrameRecord) -> Result<Vec<[u16; 4]>, Outcome> {
+    fn oam(&self, frame: &FrameRecord) -> Result<Vec<OamPiece>, Outcome> {
         let (low, high) = frame
             .oam
             .split_at_checked(512)
@@ -256,14 +265,14 @@ impl Expected {
         self.check_impact_omission(frame, &visible)?;
         Ok(visible
             .into_iter()
-            .filter(|&[_, _, attrs, _]| self.missile_oam_attributes.contains(&attrs))
+            .filter(|piece| self.missile_oam_attributes.contains(&piece.attributes))
             .collect())
     }
 
     fn check_impact_omission(
         &self,
         frame: &FrameRecord,
-        visible: &[[u16; 4]],
+        visible: &[OamPiece],
     ) -> Result<(), Outcome> {
         let view = ImpactView {
             visible,
@@ -304,22 +313,22 @@ impl Expected {
 
 #[derive(Clone, Copy)]
 struct ImpactView<'a> {
-    visible: &'a [[u16; 4]],
+    visible: &'a [OamPiece],
     camera: [u16; 2],
 }
 
-fn contains_impact(visible: &[[u16; 4]], map: &Spritemap, x: u16, y: u16) -> bool {
+fn contains_impact(visible: &[OamPiece], map: &Spritemap, x: u16, y: u16) -> bool {
     map.entries.iter().any(|piece| {
-        visible.contains(&[
-            x.wrapping_add(piece.x.cast_unsigned()) & 511,
-            y.wrapping_add(u16::from(piece.y)) & 255,
-            piece.attributes.word(),
-            u16::from(piece.size == SpriteSize::Large),
-        ])
+        visible.contains(&OamPiece {
+            x: x.wrapping_add(piece.x.cast_unsigned()) & 511,
+            y: y.wrapping_add(u16::from(piece.y)) & 255,
+            attributes: piece.attributes.word(),
+            size: piece.size,
+        })
     })
 }
 
-fn drawn_sprites(draws: &[game::intent::SpriteDraw; 2]) -> Result<Vec<[u16; 4]>, Outcome> {
+fn drawn_sprites(draws: &[game::intent::SpriteDraw; 2]) -> Result<Vec<OamPiece>, Outcome> {
     let oam = game::production::played::intro_missiles::prepare_sprite_visits(draws)
         .map_err(crate::replay::sprite_refusal(None))?;
     Ok(super::observe::actual_oam(&oam))

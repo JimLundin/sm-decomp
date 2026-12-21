@@ -24,6 +24,28 @@ struct Cases {
 
 type Slots<T> = BTreeMap<String, T>;
 
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
+enum DisplayAction {
+    #[serde(rename = "Yes")]
+    Publish,
+    #[serde(rename = "No")]
+    Hold,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+enum Retention {
+    #[serde(rename = "Yes")]
+    Retained,
+    #[serde(rename = "No")]
+    Changed,
+}
+
+impl Retention {
+    const fn retained(self) -> bool {
+        matches!(self, Self::Retained)
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Publication {
@@ -32,15 +54,15 @@ struct Publication {
     entries: Vec<String>,
     plan: String,
     start: Option<u16>,
-    publish: Option<bool>,
+    publish: Option<DisplayAction>,
     #[serde(default)]
     before_settings: Slots<u8>,
     before_settings_bytes: Option<[u8; 4]>,
     #[serde(default)]
     preclear: Vec<[usize; 1]>,
     refusal: Option<String>,
-    prepared_retained: Option<bool>,
-    display_retained: Option<bool>,
+    prepared_retained: Option<Retention>,
+    display_retained: Option<Retention>,
     cursor: Option<u16>,
     #[serde(default)]
     after_settings: Slots<u8>,
@@ -213,12 +235,12 @@ impl Publication {
         let id = &self.id;
         assert_eq!(video.batch.sprites.0, self.cursor.unwrap_or(0), "{id}");
         if let Some(kept) = self.prepared_retained {
-            assert_eq!(oam == prepared, kept, "{id}");
+            assert_eq!(oam == prepared, kept.retained(), "{id}");
         }
         if let Some(kept) = self.display_retained {
-            assert_eq!(shown == display, kept, "{id}");
+            assert_eq!(shown == display, kept.retained(), "{id}");
         }
-        if self.publish != Some(false) && self.refusal.is_none() {
+        if self.publish != Some(DisplayAction::Hold) && self.refusal.is_none() {
             assert_eq!(shown, oam, "{id}");
         }
         for (i, &expected) in slots(&self.after_settings) {
@@ -295,12 +317,12 @@ impl Publication {
         let (prepared, display) = (batch.oam, video.memory.oam);
         let result = match (appends.as_slice(), frames.as_slice()) {
             ([group], []) => append(batch, &group.groups, &self.preclear),
-            ([], [_]) if self.publish == Some(false) => Ok(()),
+            ([], [_]) if self.publish == Some(DisplayAction::Hold) => Ok(()),
             ([], [frame]) => frame.write(batch),
             _ => panic!("no unique plan for {}", self.id),
         };
         assert_eq!(result, self.expected(), "{}", self.id);
-        if result.is_ok() && self.publish != Some(false) {
+        if result.is_ok() && self.publish != Some(DisplayAction::Hold) {
             video.upload_oam_and_cgram();
         }
         self.check(&video, &prepared, &display);

@@ -1,4 +1,4 @@
-use crate::movement::chart::{Choice, Moment};
+use crate::movement::chart::{Choice, Moment, PoseSupport};
 use crate::movement::collide::{Probe, Stop};
 use crate::movement::fit::{Fitted, crouched};
 use crate::movement::getaway::Getaway;
@@ -63,7 +63,7 @@ impl Samus {
             items: *frame.items.switched_on(),
             animation_ends: frame.animation_ends,
             speed: start.run.speed,
-            support: self.airborne_after(contact).into(),
+            support: self.support_after(contact),
             met: moves.met,
         };
         Selection {
@@ -141,11 +141,16 @@ impl Samus {
         })
     }
 
-    const fn airborne_after(&self, contact: Option<Contact>) -> bool {
-        let Some(contact) = contact else {
-            return !self.vertical.on_ground();
+    const fn support_after(&self, contact: Option<Contact>) -> PoseSupport {
+        let airborne = match contact {
+            Some(contact) => contact.rises(),
+            None => !self.vertical.on_ground(),
         };
-        contact.rises()
+        if airborne {
+            PoseSupport::Airborne
+        } else {
+            PoseSupport::Grounded
+        }
     }
 
     fn step_forward<W: World>(
@@ -180,7 +185,7 @@ impl Samus {
             return Ok((chosen, Fitted::Taken));
         }
         let fitted = if chosen.pose.action == Action::Morphing
-            && !t.frame.items.switched_on()[Item::MorphBall]
+            && !t.frame.items.switched_on().contains(Item::MorphBall)
         {
             Fitted::Refused
         } else {

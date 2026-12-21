@@ -8,7 +8,6 @@ use scenes::zebes::{
 use serde::{Deserialize, Serialize};
 use types::NamedStart;
 
-use crate::exact::checkpoint::StoredSubtitles;
 use crate::exact::encode::{colours, tiles};
 pub use crate::production::systems::zebes::Cut;
 use crate::state::video::{CgramWord, NmiBatch, Oam, Video};
@@ -80,7 +79,7 @@ pub struct State {
     pub flow: Flow,
     pub health: player::health::State,
     pub oam: Oam,
-    japanese_subtitles: StoredSubtitles,
+    subtitles: SubtitleChoice,
     pub colours: crate::production::played::zebes::Colours,
 }
 
@@ -108,14 +107,14 @@ impl State {
             flow: Flow::Flight(destination),
             health: seed.health,
             oam: seed.oam,
-            japanese_subtitles: StoredSubtitles(seed.subtitles),
+            subtitles: seed.subtitles,
             colours: seed.colours,
         }
     }
 
     #[must_use]
-    pub fn subtitles_enabled(&self) -> bool {
-        self.japanese_subtitles.into()
+    pub const fn subtitles(&self) -> SubtitleChoice {
+        self.subtitles
     }
 
     pub(crate) fn validate(&self, content: &Zebes) -> Result<(), Fault> {
@@ -127,7 +126,7 @@ impl State {
         }
         effects::palette::check_state(
             &self.colours.effects,
-            &content.effects,
+            &content.art.effects,
             effects::palette::Rules::REFERENCE,
         )
         .map_err(Fault::ColourEffect)
@@ -151,14 +150,20 @@ impl State {
             &content.scene,
             crate::production::systems::zebes::Presentation {
                 rules: rules.scene,
-                subtitles: self.japanese_subtitles.0,
+                subtitles: self.subtitles,
             },
             cut,
         );
-        self.play_colours(&content.effects, scene.requests.colour_effect, frame)?;
+        self.play_colours(&content.art.effects, scene.requests.colour_effect, frame)?;
         if cut.finished() {
             clock.finished_frames = clock.finished_frames.wrapping_add(1);
             self.draw(content, &scene)?;
+            scene
+                .requests
+                .pages
+                .map(|pages| install_pages(video, content, pages))
+                .transpose()?;
+            super::departure::display::flight(video, self, &scene);
         }
         if let Some(LandingHandoff {
             health: RestoreFullEnergy,
@@ -168,11 +173,6 @@ impl State {
             self.health = self.health.refilled(capacity);
             self.flow = Flow::Loading(self.flow.destination());
         }
-        scene
-            .requests
-            .pages
-            .map(|pages| install_pages(video, content, pages))
-            .transpose()?;
         Ok(Output { scene })
     }
 
@@ -187,7 +187,6 @@ impl State {
             ColourEffectRequest::CaptionBrightens(effect)
             | ColourEffectRequest::CaptionDims(effect) => Request::Start(effect),
         });
-        let frames = u8::from(frame.cut.finished());
         let Colours { palette, effects } = &mut self.colours;
         effects::palette::play_cut(
             effects,
@@ -196,7 +195,7 @@ impl State {
                 content,
                 rules: frame.rules.effects,
                 requests: request.as_slice(),
-                finished_frames: frames,
+                finished_frames: frame.cut.finished_frames(),
             },
         )
         .map_err(Fault::ColourEffect)
@@ -210,6 +209,7 @@ impl State {
         batch.clear_high_oam();
         for intent in &report.picture.sprites {
             let (_, map) = content
+                .art
                 .pictures
                 .iter()
                 .find(|(id, _)| *id == intent.picture)
@@ -267,7 +267,7 @@ fn install_pages(
     if pages != content.scene.pages {
         return Err(Fault::Pages);
     }
-    tiles::zebes_pages(video, content).ok_or(Fault::Pages)
+    tiles::zebes_pages(video, &content.art).ok_or(Fault::Pages)
 }
 
 #[cfg(test)]

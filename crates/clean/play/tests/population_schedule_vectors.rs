@@ -5,12 +5,12 @@ use play::{
     ContactGeometry, DoorExport, EncounteredPlayerTurn, FrameStartBlocking, OwnerCandidate,
     PassageCandidates, PassageCut, PassageRefusal, PlayerPresence, PopulationEncounter,
     PopulationHit, PopulationOffer, PopulationOpportunity, PopulationReceipt, PopulationTurn,
-    PopulationView, RunningCandidates, RunningCut, RunningRefusal, ScheduledTurn,
+    PopulationView, RoomSound, RunningCandidates, RunningCut, RunningRefusal, ScheduledTurn,
 };
 use rooms::doors::{
     Activity, Door, Doors, FadeTime, ItemVisibility, Passage, PassageWork, Phase, Report,
 };
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use session::modes::WorkStart;
 use std::sync::mpsc::{Sender, channel};
 use types::{DoorwayId, Hit, Hitbox, Pair, Position, PushFrames, Px, Side, WholeEnergy};
@@ -35,7 +35,6 @@ struct RunningVector {
     refused: Option<String>,
     trace: Vec<String>,
     owner_inputs: Option<String>,
-    #[serde(deserialize_with = "contact_geometry")]
     contact_geometry: ContactGeometry,
     offered_reply: String,
     player_received: Option<String>,
@@ -51,10 +50,9 @@ struct PassageVector {
     #[serde(rename = "source")]
     _source: String,
     phase: String,
-    work_start: String,
+    work_start: WorkStart,
     fade_ready: PassageWork,
-    #[serde(rename = "reported_enemies", deserialize_with = "exported_report")]
-    report: Report,
+    reported_enemies: EnemyReport,
     refused: Option<String>,
     trace: Vec<String>,
     owner_inputs: Option<String>,
@@ -62,27 +60,26 @@ struct PassageVector {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(from = "bool")]
 enum Admission {
     Admitted,
     Held,
 }
 
-impl From<bool> for Admission {
-    fn from(admitted: bool) -> Self {
-        if admitted { Self::Admitted } else { Self::Held }
+#[derive(Clone, Copy, Deserialize)]
+enum EnemyReport {
+    Admits,
+    Holds,
+}
+
+impl PassageVector {
+    fn report(&self) -> Report {
+        let mut report = Report::play();
+        match self.reported_enemies {
+            EnemyReport::Admits => report.runs.insert(Activity::Enemies),
+            EnemyReport::Holds => report.runs.remove(Activity::Enemies),
+        }
+        report
     }
-}
-
-fn contact_geometry<'de, D: Deserializer<'de>>(wire: D) -> Result<ContactGeometry, D::Error> {
-    bool::deserialize(wire).map(ContactGeometry::from)
-}
-
-fn exported_report<'de, D: Deserializer<'de>>(wire: D) -> Result<Report, D::Error> {
-    let enemies = bool::deserialize(wire)?;
-    let mut report = Report::play();
-    report.runs[Activity::Enemies] = enemies;
-    Ok(report)
 }
 
 fn vectors() -> VectorFile {
@@ -327,7 +324,7 @@ impl EncounteredPlayerTurn for Movement {
     fn turn(
         self,
         encounter: &PopulationEncounter,
-        _: Option<&mut sound::EffectBatch>,
+        _: &mut sound::EffectBatch,
     ) -> Result<(), Refused> {
         record(&self.log, Received::Player(encounter.clone()));
         self.answer.give(())
@@ -514,7 +511,18 @@ fn run_running(row: &RunningVector) -> (Vec<Received>, RunningResult) {
         contact_geometry: row.contact_geometry,
     };
     let original = carried();
-    let result = cut.run(original.clone(), None);
+    let bank = sound::EffectBank::new([sound::EffectBankRow::new(
+        SHAFT_BURST.cue,
+        sound::SoundGroup::Ambient,
+        SHAFT_BURST.occasion,
+        sound::CueAllowance::Six,
+    )])
+    .unwrap();
+    let mut sound = RoomSound::new(sound::EffectSender::new(
+        &bank,
+        sound::OfferCurrent::ENABLED,
+    ));
+    let result = cut.run(original.clone(), &mut sound);
     assert_eq!(original, carried(), "{}: the caller's owner inputs", row.id);
     (transcript.try_iter().collect(), result)
 }
@@ -596,14 +604,6 @@ fn doors_in(phase: &str) -> Doors {
     Doors::Passing(passage)
 }
 
-fn work_start_named(name: &str) -> WorkStart {
-    match name {
-        "Began" => WorkStart::Began,
-        "Continues" => WorkStart::Continues,
-        other => panic!("unknown work start {other}"),
-    }
-}
-
 type PassageResult = play::PassageOutcome<Actors, Export>;
 
 fn run_passage(row: &PassageVector) -> (Vec<Received>, PassageResult) {
@@ -612,7 +612,7 @@ fn run_passage(row: &PassageVector) -> (Vec<Received>, PassageResult) {
     let doors = doors_in(&row.phase);
     let cut = PassageCut {
         doors: &doors,
-        work: work_start_named(&row.work_start),
+        work: row.work_start,
         fade: row.fade_ready,
         start: start(),
         population: Actors {
@@ -622,7 +622,7 @@ fn run_passage(row: &PassageVector) -> (Vec<Received>, PassageResult) {
         },
         export: Export {
             log,
-            report: row.report.clone(),
+            report: row.report(),
             answer: Answer::of(refused, "Export"),
         },
     };
@@ -681,7 +681,7 @@ fn assert_passage_candidates(
         "{id}: admitted actor offers",
     );
     let export = ExportCandidate {
-        report: row.report.clone(),
+        report: row.report(),
     };
     assert_eq!(candidates.export, export, "{id}: the export candidate");
     let mut returned = population_fields(population);

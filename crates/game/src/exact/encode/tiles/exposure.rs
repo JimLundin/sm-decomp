@@ -1,13 +1,11 @@
 use data::assets::art::{BlockLook, Cell};
-use data::dma::{BG1_COLUMN_BUFFER, BG1_ROW_BUFFER, BG2_BUFFER_OFFSET};
 use render::level_lines::{LineAxis, PlacedLine};
 use types::Cell as BlockCell;
 
-use crate::commit::{VRAM_CHANNEL, write_words};
+use crate::commit::write_words;
 use crate::exact::vram_map::{RoomTarget, VideoLayout::Room, place};
 use crate::state::video::{
-    BusAddress, DmaChannel, LayerUploads, LevelUploads, TilemapPart, UploadRequests, Video,
-    VramStep, VramWord,
+    LayerUploads, LevelUploads, TilemapPart, UploadRequests, Video, VramStep, VramWord,
 };
 
 const SCREEN_WORDS: u16 = 0x0400;
@@ -58,15 +56,11 @@ pub fn expose(
     looks: impl IntoIterator<Item = BlockLook>,
 ) {
     let front = place(Room(RoomTarget::Bg1Map));
-    let (layer, offset, base) = match target {
-        ExposureTarget::Front => (&mut uploads.bg1, 0, front),
-        ExposureTarget::Back { gap } => (
-            &mut uploads.bg2,
-            BG2_BUFFER_OFFSET,
-            VramWord(front.0.wrapping_sub(gap.0)),
-        ),
+    let (layer, base) = match target {
+        ExposureTarget::Front => (&mut uploads.bg1, front),
+        ExposureTarget::Back { gap } => (&mut uploads.bg2, VramWord(front.0.wrapping_sub(gap.0))),
     };
-    let [column, row] = layer_uploads(layer, offset);
+    let [column, row] = layer_uploads(layer);
     let mut upload = match placed.axis {
         LineAxis::Column => column,
         LineAxis::Row => row,
@@ -77,19 +71,17 @@ pub fn expose(
 struct Upload<'a> {
     line: LineAxis,
     halves: [&'a mut [Cell]; 2],
-    buffer: BusAddress,
     first: &'a mut TilemapPart,
     wrapped: &'a mut TilemapPart,
     requests: &'a mut UploadRequests,
 }
 
-const fn layer_uploads(layer: &mut LayerUploads, offset: u16) -> [Upload<'_>; 2] {
+const fn layer_uploads(layer: &mut LayerUploads) -> [Upload<'_>; 2] {
     let LayerUploads { column, row } = layer;
     [
         Upload {
             line: LineAxis::Column,
             halves: [&mut column.left, &mut column.right],
-            buffer: BG1_COLUMN_BUFFER.advanced(offset),
             first: &mut column.first,
             wrapped: &mut column.wrapped,
             requests: &mut column.requests,
@@ -97,7 +89,6 @@ const fn layer_uploads(layer: &mut LayerUploads, offset: u16) -> [Upload<'_>; 2]
         Upload {
             line: LineAxis::Row,
             halves: [&mut row.top, &mut row.bottom],
-            buffer: BG1_ROW_BUFFER.advanced(offset),
             first: &mut row.first,
             wrapped: &mut row.wrapped,
             requests: &mut row.requests,
@@ -159,67 +150,41 @@ impl Upload<'_> {
         *self.requests = self.requests.requested();
     }
 
-    fn commit(self, vram: &mut VramDma<'_>) {
+    fn commit(self, vram: &mut [u16]) {
         if !self.requests.pending() {
             return;
         }
         *self.requests = self.requests.served();
-        vram.channel.select_vram();
         self.part(vram, 0, *self.first);
-        vram.channel.source = self.buffer.advanced(self.first.bytes).offset;
         if self.wrapped.bytes != 0 {
             self.part(vram, self.first.bytes, *self.wrapped);
         }
     }
 
-    fn half_bytes(&self) -> u16 {
-        let [half, _] = &self.halves;
-        let Ok(words) = u16::try_from(half.len()) else {
-            return 0;
-        };
-        words.wrapping_mul(WORD_BYTES)
-    }
-
-    fn part(&self, vram: &mut VramDma<'_>, skip: u16, part: TilemapPart) {
+    fn part(&self, vram: &mut [u16], skip: u16, part: TilemapPart) {
         let words = |bytes: u16| usize::from(bytes / WORD_BYTES);
         let (step, second_half) = match self.line {
             LineAxis::Column => (VramStep::Column, VramWord(part.to.0.wrapping_add(1))),
             LineAxis::Row => (VramStep::Row, VramWord(part.to.0 | ROW_HALF_OFFSET)),
         };
-        let halves = [
-            (part.to, self.buffer),
-            (second_half, self.buffer.advanced(self.half_bytes())),
-        ];
-        for (half, (to, from)) in self.halves.iter().zip(halves) {
+        for (half, to) in self.halves.iter().zip([part.to, second_half]) {
             let entries = half
                 .iter()
                 .skip(words(skip))
                 .take(words(part.bytes))
                 .copied()
                 .map(crate::exact::art::cell_word);
-            write_words(vram.words, to, step.words(), entries);
-            vram.channel
-                .transferred(from.advanced(skip), usize::from(part.bytes));
+            write_words(vram, to, step.words(), entries);
         }
     }
 }
 
-struct VramDma<'a> {
-    words: &'a mut [u16],
-    channel: &'a mut DmaChannel,
-}
-
 pub fn commit_exposures(video: &mut Video) {
-    let (dma, memory, batch) = video.dma_parts();
-    let mut vram = VramDma {
-        words: &mut memory.vram,
-        channel: &mut dma[VRAM_CHANNEL],
-    };
-    let LevelUploads { bg1, bg2 } = &mut batch.level;
-    let [bg1_column, bg1_row] = layer_uploads(bg1, 0);
-    let [bg2_column, bg2_row] = layer_uploads(bg2, BG2_BUFFER_OFFSET);
+    let LevelUploads { bg1, bg2 } = &mut video.batch.level;
+    let [bg1_column, bg1_row] = layer_uploads(bg1);
+    let [bg2_column, bg2_row] = layer_uploads(bg2);
     for upload in [bg1_column, bg2_column, bg1_row, bg2_row] {
-        upload.commit(&mut vram);
+        upload.commit(&mut video.memory.vram);
     }
 }
 

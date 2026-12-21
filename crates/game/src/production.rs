@@ -8,7 +8,6 @@ use std::sync::Arc;
 mod animation;
 pub mod audio;
 pub mod blackout;
-mod camera_semantic;
 mod content;
 pub mod escape_departure;
 #[path = "frame/flight_admission.rs"]
@@ -17,6 +16,8 @@ pub mod flight_admission;
 mod front_end_admission;
 pub mod hud;
 pub mod intro_missile_scope;
+#[path = "frame/journey.rs"]
+mod journey;
 mod movement;
 pub mod movement_touchdown;
 pub mod playback;
@@ -42,7 +43,7 @@ pub mod weapons;
 pub mod world;
 pub use animation::{AppearanceContent, FigureClip, pulse_colours};
 use content::Context;
-pub use content::{MovementContent, PoseContent};
+pub use content::MovementContent;
 use escape_departure::State as Escape;
 pub use movement::MovementInputs;
 use played::{departure, landing_site};
@@ -111,6 +112,7 @@ pub enum Unsupported {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProductionFault {
+    UnrecognizedBinding(types::save_files::Control),
     RoomLoad(room_loading::LoadFault),
     WrongScope,
     Unsupported(Unsupported),
@@ -121,6 +123,7 @@ pub enum ProductionFault {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SavedProduction {
+    file: Option<journey::SavedFile>,
     state: Vec<u8>,
     selection: Selection,
     identity: Identity,
@@ -134,6 +137,7 @@ impl SavedProduction {
         let selection = systems::scene_selection();
         Ok(Self {
             state: checkpoint::save_world(world)?,
+            file: None,
             selection,
             identity,
         })
@@ -142,6 +146,7 @@ impl SavedProduction {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Production {
+    journey: Option<journey::Journey>,
     state: Box<State>,
     selection: Selection,
     context: Arc<Context>,
@@ -158,6 +163,7 @@ impl Production {
         Ok(Self {
             state,
             selection,
+            journey: None,
             context: Arc::new(Context {
                 content,
                 rules,
@@ -253,6 +259,7 @@ impl Production {
     pub fn save(&self) -> Result<SavedProduction, canonical::EncodeError> {
         Ok(SavedProduction {
             state: checkpoint::save_world(&self.state)?,
+            file: self.journey.as_ref().map(journey::Journey::save),
             selection: self.selection,
             identity: self.context.identity,
         })
@@ -265,24 +272,17 @@ impl Production {
     ) -> Result<Self, AdmissionFault> {
         saved.identity.check_content(ContentDigest::of(&content)?)?;
         saved.identity.check_rules(RulesDigest::of(&rules)?)?;
+        saved.require_scoped()?;
         let state = Self::restore_state(saved, &content, &rules)?;
         Ok(Self {
             state,
             selection: saved.selection,
+            journey: None,
             context: Arc::new(Context {
                 content,
                 rules,
                 identity: saved.identity,
             }),
-        })
-    }
-
-    pub fn restore_from(&self, saved: &SavedProduction) -> Result<Self, AdmissionFault> {
-        let state = Self::restore_admitted(saved, &self.context, self.selection)?;
-        Ok(Self {
-            state,
-            selection: saved.selection,
-            context: Arc::clone(&self.context),
         })
     }
 

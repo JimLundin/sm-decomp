@@ -89,15 +89,18 @@ fn check_rejected_pitch(
 }
 
 #[test]
-fn echo_writes_use_the_saved_boolean_encoding() {
-    for (enabled, writes) in [(false, EchoWrites::Disabled), (true, EchoWrites::Enabled)] {
-        let saved = canonical::try_to_bytes(&enabled).unwrap();
+fn echo_writes_use_the_saved_choice_tags() {
+    for (tag, writes) in [(0, EchoWrites::Disabled), (1, EchoWrites::Enabled)] {
+        let saved = [tag];
         assert_eq!(canonical::try_to_bytes(&writes).unwrap(), saved);
         assert_eq!(canonical::from_bytes::<EchoWrites>(&saved), Ok(writes));
     }
     assert_eq!(
         canonical::from_bytes::<EchoWrites>(&[2]),
-        Err(canonical::DecodeError::InvalidBool(2)),
+        Err(canonical::DecodeError::UnknownVariant {
+            type_name: "EchoWrites",
+            tag: 2,
+        }),
     );
 }
 

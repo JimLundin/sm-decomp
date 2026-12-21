@@ -45,27 +45,33 @@ class Layout:
     rom: Path
     destination: Path
 
-    def packed(
-        self, content: str = "a record", head: str = CACHE_FORMAT
-    ) -> Path:
+    def packed(self, content: str = "a record") -> Path:
         source = self.root / content.replace(" ", "-")
         for part, text in (("cache", content), ("native", "a fixture")):
             (source / part / "nested").mkdir(parents=True)
             _ = (source / part / "nested" / "file.txt").write_text(text)
-        _ = (source / "cache/nested" / ROW_INDEX).write_text(f"{head}\n")
+        _ = (source / "cache/nested" / ROW_INDEX).write_text(
+            f"{CACHE_FORMAT}\n"
+        )
         out = source / "out"
         pack(source, self.rom, out=out, pins=PINS)
         [asset] = out.iterdir()
         return asset
 
-    def encrypted(self, members: ReadableSequence[TarInfo]) -> Path:
+    def encrypted(
+        self, members: ReadableSequence[TarInfo], *, content: bytes = b"x"
+    ) -> Path:
         plain = self.root / "plain.tar.xz"
         with (
             lzma.open(plain, "wb") as xz,
             tarfile.open(fileobj=xz, mode="w") as archive,
         ):
             for member in members:
-                data = b"x" * member.size if member.isfile() else b""
+                data = (
+                    content[: member.size].ljust(member.size, b"x")
+                    if member.isfile()
+                    else b""
+                )
                 archive.addfile(member, BytesIO(data) if data else None)
         asset = self.root / "asset.enc"
         _ = streamed(
@@ -546,15 +552,42 @@ def test_an_asset_in_another_cache_format_is_not_installed(
     files = layout(tmp_path)
     files.fetch(files.packed())
     installed = files.destination.resolve()
-    with pytest.raises(SystemExit):
-        files.fetch(files.packed("an old record", "# an old cache format"))
+    head = b"# sm-decomp record cache lean 2\n"
+    index = TarInfo("cache/row/lean.txt")
+    index.size = len(head)
+    asset = files.encrypted((index,), content=head)
+    with pytest.raises(SystemExit, match="record cache is not in the format"):
+        files.fetch(asset)
     assert FrozenList(files.installs()) == (installed,)
+
+
+@pytest.mark.parametrize(
+    "version", FrozenList(("1", "2", "")), ids=("lean-1", "lean-2", "missing")
+)
+def test_pack_refuses_retired_or_missing_cache_indexes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], version: str
+) -> None:
+    files = layout(tmp_path)
+    source = tmp_path / "source"
+    row = source / "cache/row"
+    row.mkdir(parents=True)
+    (source / "native").mkdir()
+    if version:
+        _ = (row / ROW_INDEX).write_text(
+            f"# sm-decomp record cache lean {version}\n"
+        )
+    out = tmp_path / "out"
+    with pytest.raises(SystemExit, match="record cache"):
+        pack(source, files.rom, out=out, pins=PINS)
+    assert not FrozenList(out.iterdir())
+    assert not capsys.readouterr().out
 
 
 def test_the_cache_format_pin_is_the_record_cache_format() -> None:
     found = search(r'LEAN_HEAD: &str = "([^"]+)"', LEAN.read_text())
     assert found
     assert found.group(1) == CACHE_FORMAT
+    assert PINS.cache == CACHE_FORMAT
 
 
 def test_an_install_keeps_its_own_verified_rom(tmp_path: Path) -> None:

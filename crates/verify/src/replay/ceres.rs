@@ -52,20 +52,15 @@ const HIDDEN: u16 = 0x0100;
 const INTANGIBLE: u16 = 0x0400;
 
 pub(crate) fn doors(wram: &[u8]) -> Result<Vec<Slot>, Outcome> {
-    (0..SLOTS)
-        .map(Slot)
-        .filter_map(|slot| {
-            let door = || {
-                Ok(word(wram, slot, source::ENEMY_SPECIES)? == SPECIES
-                    && word(wram, slot, source::ENEMY_PARAMETER_1)? != SHAFT_OVERLAY)
-            };
-            match door() {
-                Ok(true) => Some(Ok(slot)),
-                Ok(false) => None,
-                Err(outcome) => Some(Err(outcome)),
-            }
-        })
-        .collect()
+    let mut doors = Vec::new();
+    for slot in (0..SLOTS).map(Slot) {
+        if word(wram, slot, source::ENEMY_SPECIES)? == SPECIES
+            && word(wram, slot, source::ENEMY_PARAMETER_1)? != SHAFT_OVERLAY
+        {
+            doors.push(slot);
+        }
+    }
+    Ok(doors)
 }
 
 pub(super) fn shaft_overlay_slot(wram: &[u8]) -> Result<Option<Slot>, Outcome> {
@@ -77,11 +72,6 @@ pub(super) fn shaft_overlay_slot(wram: &[u8]) -> Result<Option<Slot>, Outcome> {
         }
     }
     Ok(None)
-}
-
-#[cfg(test)]
-pub(crate) fn shaft_overlay(wram: &[u8]) -> Result<bool, Outcome> {
-    Ok(shaft_overlay_slot(wram)?.is_some())
 }
 
 fn identity(wram: &[u8], slot: Slot) -> Result<DoorVariant, Outcome> {
@@ -220,53 +210,6 @@ fn wait(wram: &[u8], slot: Slot) -> Result<Frames, Outcome> {
         .ok_or_else(|| data_failure(None, "Ceres nonzero wait"))
 }
 
-const fn quarter(value: Quarter) -> i64 {
-    match value {
-        Quarter::First => 1,
-        Quarter::Second => 2,
-        Quarter::Third => 3,
-        Quarter::Fourth => 4,
-    }
-}
-
-const fn phase_value(value: Phase) -> i64 {
-    match value {
-        Phase::Placed => 0,
-        Phase::Starting => 1,
-        Phase::Open => 2,
-        Phase::Closing(part) => 10_i64.saturating_add(quarter(part)),
-        Phase::Closed => 3,
-        Phase::Opening(part) => 20_i64.saturating_add(quarter(part)),
-        Phase::Wall => 4,
-        Phase::Lingering => 5,
-        Phase::Locked => 6,
-        Phase::Slammed => 7,
-        Phase::Slamming(part) => 30_i64.saturating_add(quarter(part)),
-        Phase::Standing => 8,
-        Phase::Unseen => 9,
-    }
-}
-
-const fn figure_value(figure: Option<Figure>) -> i64 {
-    match figure {
-        None => 0,
-        Some(Figure { look, facing }) => {
-            let side: i64 = match facing {
-                Side::Left => 0,
-                Side::Right => 10,
-            };
-            side.saturating_add(match look {
-                FigureLook::Closed => 1,
-                FigureLook::Ajar1 => 2,
-                FigureLook::Ajar2 => 3,
-                FigureLook::Ajar3 => 4,
-                FigureLook::Open => 5,
-                FigureLook::Side => 6,
-            })
-        }
-    }
-}
-
 fn read_presentation(
     wram: &[u8],
     slot: Slot,
@@ -325,7 +268,7 @@ fn read_presentation(
 
 pub(crate) fn expected(wram: &[u8], slot: Slot) -> Result<Vec<Observation>, Outcome> {
     let show = read_presentation(wram, slot, identity(wram, slot)?)?;
-    Ok(observations(show, wait(wram, slot)?))
+    observations(show, wait(wram, slot)?)
 }
 
 pub(crate) fn initial(
@@ -335,27 +278,18 @@ pub(crate) fn initial(
     let show = state
         .presentation(program)
         .ok_or_else(|| unsupported("Ceres door cursor"))?;
-    Ok(observations(*show, state.cursor.hold))
+    observations(*show, state.cursor.hold)
 }
 
-fn observations(show: Presentation, wait: Frames) -> Vec<Observation> {
-    [
-        ("ceres.phase", phase_value(show.phase)),
-        ("ceres.wait", i64::from(wait.get())),
-        ("ceres.figure", figure_value(show.figure)),
-        (
-            "ceres.shown",
-            i64::from(show.visibility == Visibility::Shown),
-        ),
-        ("ceres.solid", i64::from(show.solidity == Solidity::Solid)),
-        (
-            "ceres.drawn-with-ridley",
-            i64::from(show.ridley_draw == RidleyDraw::WithRidley),
-        ),
-    ]
-    .into_iter()
-    .map(|(field, value)| Observation::quantity(field, value))
-    .collect()
+fn observations(show: Presentation, wait: Frames) -> Result<Vec<Observation>, Outcome> {
+    Ok(Vec::from([
+        Observation::encoded("ceres.phase", &show.phase)?,
+        Observation::quantity("ceres.wait", i64::from(wait.get())),
+        Observation::encoded("ceres.figure", &show.figure)?,
+        Observation::encoded("ceres.shown", &show.visibility)?,
+        Observation::encoded("ceres.solid", &show.solidity)?,
+        Observation::encoded("ceres.drawn-with-ridley", &show.ridley_draw)?,
+    ]))
 }
 
 #[cfg(test)]

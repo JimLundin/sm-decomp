@@ -10,7 +10,7 @@ use player::appearance::{
 };
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose};
 use serde::Deserialize;
-use types::{Facing, Pair, Side};
+use types::{Facing, Flip, Pair, Side};
 
 use super::read_file;
 
@@ -59,16 +59,7 @@ enum Size {
 }
 
 #[derive(Clone, Deserialize)]
-struct Piece(
-    i32,
-    i32,
-    u16,
-    u8,
-    Size,
-    u8,
-    super::SpriteFlip,
-    super::SpriteFlip,
-);
+struct Piece(i32, i32, u16, u8, Size, u8, Flip);
 
 impl Piece {
     fn object<P>(&self, position: P) -> BodyObject<P> {
@@ -82,10 +73,7 @@ impl Piece {
                     Size::Large => ObjectSize::Large,
                 },
                 priority: self.5,
-                flips: Pair {
-                    x: self.6.into(),
-                    y: self.7.into(),
-                },
+                flip: self.6,
             },
         }
     }
@@ -386,7 +374,7 @@ impl InterruptedCase {
             };
             assert_eq!(
                 submission.is_some(),
-                bool::from(cut.submitted),
+                cut.submitted == Submission::Submitted,
                 "{id} cut {index}: submitted"
             );
             pending = submission.or(pending);
@@ -398,7 +386,7 @@ impl InterruptedCase {
             );
             assert_eq!(
                 pending.is_some(),
-                bool::from(cut.pending),
+                cut.pending == Presence::Present,
                 "{id} cut {index}: pending"
             );
             assert_eq!(

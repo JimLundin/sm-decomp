@@ -59,15 +59,18 @@ impl ArrivalScene<'_> {
         news: Set<LoadingNews>,
         goal: &Palette,
     ) -> (Option<StatusBarUp>, Option<Arrival>) {
-        let pause = news[LoadingNews::MusicPauseBegins];
-        let status_bar_up =
-            status_bar::advance_wait(&mut state.status_bar, pause.into()).map(|()| {
-                state.count = self.rules.rhythm;
-                StatusBarUp {
-                    goal: her_block::with_her_block(goal, &self.start.own),
-                }
-            });
-        let goal_now = match (&status_bar_up, news[LoadingNews::StartReady]) {
+        let pause = if news.contains(LoadingNews::MusicPauseBegins) {
+            status_bar::MusicPause::Begins
+        } else {
+            status_bar::MusicPause::Waiting
+        };
+        let status_bar_up = status_bar::advance_wait(&mut state.status_bar, pause).map(|()| {
+            state.count = self.rules.rhythm;
+            StatusBarUp {
+                goal: her_block::with_her_block(goal, &self.start.own),
+            }
+        });
+        let goal_now = match (&status_bar_up, news.contains(LoadingNews::StartReady)) {
             (_, false) => return (status_bar_up, None),
             (Some(up), true) => &up.goal,
             (None, true) => goal,

@@ -227,25 +227,21 @@ impl Observations {
                 grapple: reading(&self.grapple),
             },
             room_colours: reading(&self.room_colours),
-            levels: Reading::Read(
-                [
-                    (LiquidLevel::Water, self.water_present.into()),
-                    (LiquidLevel::Lava, self.lava_present.into()),
-                ]
-                .into_iter()
-                .collect(),
-            ),
-            effects: Reading::Read(
-                [
-                    (ColourEffect::StoredGlow, self.stored_glow.into()),
-                    (ColourEffect::WeaponCharging, self.weapon_charging.into()),
-                    (ColourEffect::OverrideColours, self.override_colours.into()),
-                    (ColourEffect::SpecialColours, self.special_colours.into()),
-                    (ColourEffect::SpeedGlow, self.speed_glow.into()),
-                ]
-                .into_iter()
-                .collect(),
-            ),
+            levels: Reading::Read(Set::from_fn(|level| {
+                (match level {
+                    LiquidLevel::Water => self.water_present,
+                    LiquidLevel::Lava => self.lava_present,
+                }) == super::Presence::Present
+            })),
+            effects: Reading::Read(Set::from_fn(|effect| {
+                (match effect {
+                    ColourEffect::StoredGlow => self.stored_glow,
+                    ColourEffect::WeaponCharging => self.weapon_charging,
+                    ColourEffect::OverrideColours => self.override_colours,
+                    ColourEffect::SpecialColours => self.special_colours,
+                    ColourEffect::SpeedGlow => self.speed_glow,
+                }) == super::Presence::Present
+            })),
         })
     }
 

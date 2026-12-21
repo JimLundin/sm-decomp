@@ -123,6 +123,10 @@ the existing fault `game-mode-intro-delays-flight` against
 `played any-power-on 0 15196`. If its adapter moves, replant it against the receiving
 cut, record the actual first difference and restore the control.
 
+The continuous power-on replay restores 15,197 checkpoints in process, including cut 0.
+Escape checkpoints keep the admitted shaft context and its HUD inputs in memory. A journey
+checkpoint cannot yet be written to disk and restored in a new process.
+
 ## Music opportunities from power-on through flight
 
 The [music request evidence](audio-music-request.decode.md) gives the queue, offer,

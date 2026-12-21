@@ -1,0 +1,213 @@
+use super::super::background::{HEIGHT, TiledLayer, WIDTH};
+use super::{Layer, Registers, SpritePicture, lit, oam_bytes};
+use crate::replay::{data_failure, result::Outcome};
+use game::state::video::{OAM_SPRITES, Video};
+use oracle_record::FrameRecord;
+
+const RGB: u16 = 0x7fff;
+
+pub(super) fn check(
+    (record, native): (&FrameRecord, &Registers),
+    video: &Video,
+    cut: u64,
+) -> Result<(), Outcome> {
+    if !lit(native) {
+        return Ok(());
+    }
+    let differs = |field: &str| Outcome::Difference {
+        cut,
+        field: format!("cinematic.{field}"),
+    };
+    let palette = video.memory.cgram.map(|colour| colour.0);
+    let original = (&record.vram[..], &record.cgram[..]);
+    let produced = (video.memory.vram.as_slice(), palette.as_slice());
+    if rgb(original.1, 0)? != rgb(produced.1, 0)? {
+        return Err(differs("backdrop"));
+    }
+    if native.main_screen.contains(Layer::Bg1) {
+        if native.mode.is_mode7() {
+            compare_affine(native, original, produced, cut)?;
+        } else {
+            compare_tiles((native, &video.committed), original, produced, cut)?;
+        }
+    }
+    if native.main_screen.contains(Layer::Objects)
+        && !(native.objects.0 == 3
+            && native.objects == video.committed.objects
+            && original.0.get(0x6000..) == produced.0.get(0x6000..)
+            && original.1.get(128..) == produced.1.get(128..))
+    {
+        let expected = SpritePicture::published(&record.oam, native)?;
+        let actual = SpritePicture::published(&oam_bytes(&video.memory.oam), &video.committed)?;
+        let all = 0..OAM_SPRITES;
+        if expected.drawing(all.clone(), original.0)? != actual.drawing(all.clone(), produced.0)? {
+            return Err(differs("sprite-art"));
+        }
+        if expected.colours(all.clone(), original.0, original.1)?
+            != actual.colours(all, produced.0, produced.1)?
+        {
+            return Err(differs("sprite-colours"));
+        }
+    }
+    Ok(())
+}
+
+fn rgb(palette: &[u16], index: usize) -> Result<u16, Outcome> {
+    palette
+        .get(index)
+        .map(|colour| colour & RGB)
+        .ok_or_else(|| data_failure(None, "departure colour"))
+}
+
+fn background_difference(cut: u64) -> Outcome {
+    Outcome::Difference {
+        cut,
+        field: "cinematic.background".into(),
+    }
+}
+
+fn compare_affine(
+    native: &Registers,
+    original: (&[u16], &[u16]),
+    produced: (&[u16], &[u16]),
+    cut: u64,
+) -> Result<(), Outcome> {
+    if original.0.get(..0x4000) == produced.0.get(..0x4000) && original.1 == produced.1 {
+        return Ok(());
+    }
+    for line in 1..=HEIGHT {
+        let row = PlaneRow::new(native, line)?;
+        for point in (0..WIDTH).filter_map(|column| row.point(column)) {
+            let expected = affine_index(original.0, point)?;
+            let actual = affine_index(produced.0, point)?;
+            if rgb(original.1, expected)? != rgb(produced.1, actual)? {
+                return Err(background_difference(cut));
+            }
+        }
+    }
+    Ok(())
+}
+
+pub(in crate::replay::played) struct PlaneRow {
+    origin: [i32; 2],
+    step: [i32; 2],
+}
+
+impl PlaneRow {
+    pub(in crate::replay::played) fn new(view: &Registers, line: usize) -> Result<Self, Outcome> {
+        let [scroll, ..] = view.scroll;
+        let signed = |v: u16| i32::from((v << 6).cast_signed() >> 6);
+        let [centre_x, centre_y] = view.mode7.centre.map(i32::from);
+        let offsets = [
+            signed(scroll.x).strict_sub(centre_x),
+            signed(scroll.y).strict_sub(centre_y),
+        ];
+        Self::with_offsets(view, line, offsets)
+    }
+
+    pub(in crate::replay::played) fn with_offsets(
+        view: &Registers,
+        line: usize,
+        [dx, dy]: [i32; 2],
+    ) -> Result<Self, Outcome> {
+        let [centre_x, centre_y] = view.mode7.centre.map(i32::from);
+        let [a, b, c, d] = view.mode7.matrix.map(i32::from);
+        let line = i32::try_from(line).map_err(|_| data_failure(None, "affine scanline"))?;
+        let start = |across: i32, down: i32, centre: i32| {
+            (across.strict_mul(dx) & !63)
+                .strict_add(down.strict_mul(dy) & !63)
+                .strict_add(down.strict_mul(line) & !63)
+                .strict_add(centre << 8)
+        };
+        Ok(Self {
+            origin: [start(a, b, centre_x), start(c, d, centre_y)],
+            step: [a, c],
+        })
+    }
+
+    pub(in crate::replay::played) fn point(&self, column: usize) -> Option<[usize; 2]> {
+        let column = i32::try_from(column).ok()?;
+        let coordinate = |start: i32, step: i32| {
+            let at = start.strict_add(column.strict_mul(step)) >> 8;
+            usize::try_from(at).ok().filter(|&n| n < 1024)
+        };
+        let [x, y] = self.origin;
+        let [a, c] = self.step;
+        Some([coordinate(x, a)?, coordinate(y, c)?])
+    }
+}
+
+pub(super) fn affine_index(page: &[u16], [x, y]: [usize; 2]) -> Result<usize, Outcome> {
+    let read = |at: usize| {
+        page.get(at)
+            .ok_or_else(|| data_failure(None, "departure plane drawing"))
+    };
+    let cell = (y / 8).strict_mul(128).strict_add(x / 8);
+    let tile = usize::from(read(cell)?.to_le_bytes()[0]);
+    let pixel = tile
+        .strict_mul(64)
+        .strict_add((y % 8).strict_mul(8))
+        .strict_add(x % 8);
+    Ok(usize::from(read(pixel)?.to_le_bytes()[1]))
+}
+
+fn compare_tiles(
+    (native, issued): (&Registers, &Registers),
+    original: (&[u16], &[u16]),
+    produced: (&[u16], &[u16]),
+    cut: u64,
+) -> Result<(), Outcome> {
+    let expected_step = mosaic(native);
+    let actual_step = mosaic(issued);
+    let step = if expected_step == actual_step {
+        expected_step.get()
+    } else {
+        1
+    };
+    if expected_step == actual_step
+        && native.tilemaps.first() == issued.tilemaps.first()
+        && native.tile_bases.first() == issued.tile_bases.first()
+        && original.0 == produced.0
+        && original.1.get(..128) == produced.1.get(..128)
+    {
+        return Ok(());
+    }
+    let front = TiledLayer::from_screen(native, 0)?;
+    let game = TiledLayer::from_screen(issued, 0)?;
+    let samples = (1..=HEIGHT)
+        .step_by(step)
+        .flat_map(|y| (0..WIDTH).step_by(step).map(move |x| [x, y]));
+    for [x, y] in samples {
+        let point = |size| {
+            [
+                sample_origin(x, size),
+                sample_origin(y.strict_sub(1), size).strict_add(1),
+            ]
+        };
+        let expected = front
+            .sample(point(expected_step), original.0)?
+            .map(|(_, index)| index)
+            .unwrap_or_default();
+        let actual = game
+            .sample(point(actual_step), produced.0)?
+            .map(|(_, index)| index)
+            .unwrap_or_default();
+        if rgb(original.1, expected)? != rgb(produced.1, actual)? {
+            return Err(background_difference(cut));
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn mosaic(view: &Registers) -> std::num::NonZeroUsize {
+    use std::num::NonZeroUsize;
+    if view.mosaic.0 & 1 == 0 {
+        NonZeroUsize::MIN
+    } else {
+        NonZeroUsize::MIN.saturating_add(usize::from(view.mosaic.0 >> 4))
+    }
+}
+
+pub(super) fn sample_origin(position: usize, size: std::num::NonZeroUsize) -> usize {
+    position.strict_sub(position % size)
+}

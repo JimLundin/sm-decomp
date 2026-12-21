@@ -1,7 +1,7 @@
 use render::piece::PieceOffset;
 pub use render::sprite::SpriteFigure;
 use render::sprite::{self, SpriteColourRow, SpritePicture, SpritePriority};
-use types::{Flip, Pair};
+use types::Flip;
 
 #[derive(
     serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Deserialize,
@@ -30,25 +30,31 @@ impl SpriteAttributes {
             tile: word & 0x01FF,
             palette: (high >> 1) & 7,
             priority: (high >> 4) & 3,
-            flip: Flip::from_axes(Pair {
-                x: high & 0x40 != 0,
-                y: high & 0x80 != 0,
-            }),
+            flip: match high >> 6 {
+                0 => Flip::None,
+                1 => Flip::Across,
+                2 => Flip::Down,
+                _ => Flip::Both,
+            },
         }
     }
 
     #[must_use]
     pub fn word(self) -> u16 {
-        let axes = self.flip.axes();
-        let high = ((self.palette & 7) << 1)
-            | ((self.priority & 3) << 4)
-            | (u8::from(axes.x) << 6)
-            | (u8::from(axes.y) << 7);
+        let flip_bits = match self.flip {
+            Flip::None => 0,
+            Flip::Across => 0x40,
+            Flip::Down => 0x80,
+            Flip::Both => 0xC0,
+        };
+        let high = ((self.palette & 7) << 1) | ((self.priority & 3) << 4) | flip_bits;
         (u16::from(high) << 8) | (self.tile & 0x01FF)
     }
 }
 
-#[derive(serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(
+    serde::Serialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Deserialize,
+)]
 pub struct SpritemapEntry {
     pub x: i16,
     pub y: u8,
@@ -56,7 +62,7 @@ pub struct SpritemapEntry {
     pub attributes: SpriteAttributes,
 }
 
-#[derive(serde::Serialize, Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(serde::Serialize, Clone, Debug, Default, PartialEq, Eq, Hash, serde::Deserialize)]
 pub struct Spritemap {
     pub entries: Vec<SpritemapEntry>,
 }

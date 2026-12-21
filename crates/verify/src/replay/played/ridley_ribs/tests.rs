@@ -5,9 +5,11 @@ const FIGHT: &str = "chain-any-0006-E0B5";
 const FIRST_REVEAL: u64 = 577;
 use super::super::{open_rows, read_lock, tests};
 use super::*;
+use crate::source::VRAM_WRITE_QUEUE;
 use crate::source::VRAM_WRITE_QUEUE_TAIL;
 use actors::bosses::ridley::fight::RibLook;
-use data::dma::Graphics;
+use data::dma::GraphicsRef;
+const STRIP_BYTES: u16 = 64;
 use game::exact::encode::ridley::queue_ribs;
 use import::rom::Rom;
 
@@ -25,16 +27,19 @@ fn production_ribs_advance_all_thirty_reveals() {
     let witnesses = crate::replay::played::witnesses::indexed().unwrap();
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let mut reveals = 0_usize;
+    let mut previous = Observation::encoded(BEAT_FIELD, &Beat::Closed).unwrap();
     let (held, stop) = run
         .witness_through(
             &mut rows,
             Playback::new(seed, controller, 1..=LAST_FIGHT_CUT),
             |_, _, fields| {
-                if fields
+                let beat = fields
                     .iter()
-                    .any(|field| field.field == UPLOADS_FIELD && !field.bytes.is_empty())
-                {
+                    .find(|field| field.field == BEAT_FIELD)
+                    .ok_or_else(|| data_failure(None, BEAT_FIELD))?;
+                if beat != &previous {
                     reveals = reveals.saturating_add(1);
+                    previous = beat.clone();
                 }
                 Ok(())
             },
@@ -82,7 +87,7 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
         }
         let native = receipts(&record).unwrap();
         if let Some(previous) = &held {
-            let expected = observations(clock, &native, &record.vram).unwrap();
+            let expected = exact_strip_observations(clock, &record.vram);
             null_cuts = null_cuts.saturating_add(usize::from(&expected == previous));
             null_fields = null_fields.saturating_add(
                 expected[..2]
@@ -92,7 +97,7 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
                     .count(),
             );
         }
-        held = Some(observations(clock, &[], &record.vram).unwrap());
+        held = Some(exact_strip_observations(clock, &record.vram));
         if !native.is_empty() {
             assert_eq!(
                 native.len(),
@@ -133,6 +138,86 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
              Omitted and shifted receipts differ at c{FIRST_REVEAL}. \
              The omitted picture first differs at c597."
     ));
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn real_rib_reveals_publish_and_only_drawn_pixels_are_compared() -> Result<(), Outcome> {
+    use super::super::tests::RoomFixture;
+
+    let fixture = RoomFixture::load()?;
+    let (mut run, mut rows, seed) = fixture.start(FIGHT, FIRST_REVEAL - 1)?;
+    let controller = seed_controller(&seed)?;
+    rows.replay(
+        Playback::new(seed, controller, FIRST_REVEAL..=1158),
+        (),
+        |(), turn, _| {
+            let (_, output) = turn.advance(&mut run)?;
+            if turn.cut == FIRST_REVEAL {
+                let writes: Vec<_> = output
+                    .serviced_vram
+                    .iter()
+                    .filter(|write| STRIP_STARTS.contains(&write.to.0))
+                    .map(|write| (write.to.0, write.words.len(), write.step))
+                    .collect();
+                assert_eq!(
+                    writes,
+                    STRIP_STARTS.map(|start| (
+                        start,
+                        STRIP_WORDS,
+                        game::state::video::VramStep::Row
+                    )),
+                );
+            }
+            if matches!(turn.cut, 597 | 1158) {
+                let vram = &run.view()?.video.video.memory.vram;
+                check_drawn_pixels(turn.current, vram)?;
+            }
+            Ok(())
+        },
+    )
+}
+
+fn check_drawn_pixels(record: &FrameRecord, vram: &[u16]) -> Result<(), Outcome> {
+    use crate::replay::compared;
+
+    let reached = picture(record)?;
+    let [start, ..] = STRIP_STARTS;
+    let expected = strip(UPPER_FIELD, start, &reached, &record.vram)?;
+    let actual = strip(UPPER_FIELD, start, &reached, vram)?;
+    compared(record.index, std::slice::from_ref(&expected), &[actual])?;
+    let mut faulty = vram.to_vec();
+    for word in &mut faulty[span(start)] {
+        *word ^= u16::MAX;
+    }
+    let changed = strip(UPPER_FIELD, start, &reached, &faulty)?;
+    let wanted = if record.index == 597 {
+        Err(Outcome::Difference {
+            cut: 597,
+            field: UPPER_FIELD.into(),
+        })
+    } else {
+        Ok(())
+    };
+    assert_eq!(compared(record.index, &[expected], &[changed]), wanted);
+    Ok(())
+}
+
+fn exact_strip_observations(clock: (Beat, u16), vram: &[u16]) -> Vec<Observation> {
+    let mut fields = Vec::from(clock_fields(clock).unwrap());
+    fields.extend(
+        [UPPER_FIELD, LOWER_FIELD]
+            .into_iter()
+            .zip(STRIP_STARTS)
+            .map(|(field, start)| Observation {
+                field: field.into(),
+                bytes: vram[span(start)]
+                    .iter()
+                    .flat_map(|word| word.to_le_bytes())
+                    .collect(),
+            }),
+    );
+    fields
 }
 
 fn check_first_reveal(
@@ -185,38 +270,65 @@ fn retain_omission(found: &mut Option<u64>, cut: u64, closed: &[u16], current: &
 }
 
 fn check_reveal_receipt(cut: u64, video: &mut Video, native: &[Receipt]) {
+    let destinations = native.iter().map(|r| r.destination).collect::<Vec<_>>();
     if cut == FIRST_REVEAL {
-        check_publication_controls(video, native);
+        let mut omitted = video.clone();
+        omitted.batch.vram.clear();
+        assert_eq!(restored_rows(&mut omitted), []);
+        let mut shifted = video.clone();
+        let start = &mut shifted.batch.vram[0].to.0;
+        *start = start.checked_add(1).unwrap();
+        let rows = restored_rows(&mut shifted);
+        assert_ne!(rows, destinations);
+        assert_eq!(rows[1], STRIP_STARTS[1]);
     }
-    assert!(
-        restored_receipts(video) == native,
-        "ribs upload receipt at fight cut {cut}"
-    );
+    assert_eq!(restored_rows(video), destinations, "ribs rows at cut {cut}");
 }
 
-fn restored_receipts(video: &mut Video) -> Vec<Receipt> {
+fn restored_rows(video: &mut Video) -> Vec<u16> {
     *video = canonical::from_bytes(&canonical::try_to_bytes(video).unwrap()).unwrap();
-    let serviced = video.process_vram_writes(&Graphics::default());
-    assert_eq!(video.batch.vram.len(), 0);
-    production_receipts(&serviced)
+    let rows = video.process_vram_writes();
+    assert_eq!(video.batch.vram, []);
+    rows.into_iter()
+        .map(|write| {
+            assert_eq!(write.words.len(), STRIP_WORDS);
+            assert_eq!(write.step, game::state::video::VramStep::Row);
+            write.to.0
+        })
+        .collect()
 }
 
-fn check_publication_controls(video: &Video, native: &[Receipt]) {
-    let mut omitted = video.clone();
-    omitted.batch.vram.clear();
-    assert_eq!(restored_receipts(&mut omitted).len(), 0);
-    assert!(
-        !native.is_empty(),
-        "an omitted first reveal loses both receipts"
-    );
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Receipt {
+    destination: u16,
+    source: GraphicsRef,
+    bytes: u16,
+}
 
-    let mut shifted = video.clone();
-    let destination = &mut shifted.batch.vram[0].to.0;
-    *destination = destination.checked_add(1).unwrap();
-    let receipts = restored_receipts(&mut shifted);
-    assert!(
-        receipts != native,
-        "a shifted upper row differs at the first receipt"
-    );
-    assert_eq!(receipts[1].destination, STRIP_STARTS[1]);
+fn receipts(record: &FrameRecord) -> Result<Vec<Receipt>, Outcome> {
+    let table = VRAM_WRITE_QUEUE
+        .read(&record.wram)
+        .map_err(|_| data_failure(Some(record.index), "native ribs art"))?;
+    Ok(table
+        .as_chunks::<7>()
+        .0
+        .iter()
+        .zip(STRIP_STARTS)
+        .filter_map(|(&[ll, lh, sl, sh, bank, dl, dh], destination)| {
+            let from = GraphicsRef {
+                bank,
+                offset: u16::from_le_bytes([sl, sh]),
+            };
+            let to = u16::from_le_bytes([dl, dh]);
+            let bytes = u16::from_le_bytes([ll, lh]);
+            if to != destination || bytes != STRIP_BYTES || from.bank != 0xb0 {
+                return None;
+            }
+            Some(Receipt {
+                destination: to,
+                source: from,
+                bytes,
+            })
+        })
+        .collect())
 }

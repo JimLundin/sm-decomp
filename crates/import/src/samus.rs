@@ -4,6 +4,7 @@ pub mod dust;
 mod elevator;
 pub mod rom_tables;
 
+use core::num::Wrapping;
 use std::collections::HashMap;
 
 use self::rom_tables::POSE_COUNT;
@@ -13,12 +14,12 @@ use crate::rom::Lorom;
 use crate::samus::rom_tables::records::animation::{AnimationDelays, AnimationFrame};
 use crate::samus::rom_tables::records::spritemap::{Half, PositionOffsets, SamusSpritemaps};
 use crate::samus::rom_tables::records::tiles::{SamusTiles, TileDefinition};
-use crate::samus::rom_tables::records::{MovementType, PoseDefinition, Poses};
+use crate::samus::rom_tables::records::{MovementType, PoseDefinition, Poses, Shot};
 use data::assets::samus::body::{Body, Standing};
 use data::assets::samus::map;
 use data::assets::samus::{
-    Chest, ChestLayer, Frame, FrameTiles, PoseArt, SamusAssets, SpriteId, SpriteSheet, TileStrip,
-    TileUpload, TilesId, Unkeyed,
+    Chest, ChestLayer, Frame, FrameTiles, PoseArt, PoseContent, SamusAssets, SpriteId, SpriteSheet,
+    TileStrip, TileUpload, TilesId, Unkeyed,
 };
 use data::dma::{Graphics, StandingStripSources};
 use data::pose::PoseId;
@@ -52,6 +53,28 @@ pub(super) struct ImportedArt {
     pub standing: Standing,
     pub clips: clips::Clips,
     pub standing_sources: StandingStripSources,
+}
+
+pub(super) fn pose_content(poses: &Poses) -> Result<Vec<PoseContent>, Refused> {
+    map::MAP
+        .iter()
+        .map(|entry| {
+            let definition = poses
+                .get(entry.id)
+                .ok_or_else(|| Refused::new("selectable pose content", Why::Unknown))?;
+            Ok(PoseContent {
+                pose: entry.key,
+                radius: types::Radius {
+                    x: Wrapping(5),
+                    y: Wrapping(u16::from(definition.y_radius)),
+                },
+                cannon_heading: match definition.shot {
+                    Shot::Fires(direction) => Some(direction),
+                    Shot::Withheld(_) => None,
+                },
+            })
+        })
+        .collect()
 }
 
 pub(super) fn art_from_tables(
@@ -306,13 +329,6 @@ enum BottomHalf {
 }
 
 fn bottom_half(movement: MovementType, pose: PoseId, frame: AnimationFrame) -> BottomHalf {
-    let shown = |drawn: bool| {
-        if drawn {
-            BottomHalf::Drawn
-        } else {
-            BottomHalf::Hidden
-        }
-    };
     let frame_number = signed(frame);
     match movement {
         MovementType::Standing if pose.0 == FACING_SCREEN[0] => BottomHalf::WithChest,
@@ -330,34 +346,58 @@ fn bottom_half(movement: MovementType, pose: PoseId, frame: AnimationFrame) -> B
         | MovementType::TurningAroundJumping
         | MovementType::TurningAroundFalling
         | MovementType::GrabbedByDraygon => BottomHalf::Drawn,
+        MovementType::SpinJumping
+            if matches!(pose.0, 0x81 | 0x82 | 0x1B | 0x1C)
+                || frame_number == 0
+                || frame_number >= 11 =>
+        {
+            BottomHalf::Drawn
+        }
+        MovementType::KnockbackOrCrystalFlashEnding
+            if !matches!(pose.0, 0xD7 | 0xD8) || frame_number >= 3 =>
+        {
+            BottomHalf::Drawn
+        }
+        MovementType::Unused0D if !matches!(pose.0, 0x65 | 0x66) || frame_number < 1 => {
+            BottomHalf::Drawn
+        }
+        MovementType::CrouchingTransition if pose.0 >= 0xF1 => BottomHalf::Drawn,
+        MovementType::CrouchingTransition if pose.0 >= 0xDB => {
+            if frame_number == if pose.0 < 0xDD { 0 } else { 2 } {
+                BottomHalf::Drawn
+            } else {
+                BottomHalf::Hidden
+            }
+        }
+        MovementType::CrouchingTransition if matches!(pose.0, 0x35 | 0x36 | 0x3B | 0x3C) => {
+            BottomHalf::Drawn
+        }
+        MovementType::WallJumping if !(3..13).contains(&frame_number) => BottomHalf::Drawn,
+        MovementType::DamageBoost if !(2..9).contains(&frame_number) => BottomHalf::Drawn,
+        MovementType::Shinespark if pose.0 < 0xCF => {
+            if matches!(pose.0, 0xCB | 0xCC) {
+                BottomHalf::Hidden
+            } else {
+                BottomHalf::Drawn
+            }
+        }
+        MovementType::Shinespark if !matches!(pose.0, 0xE8 | 0xE9) || frame_number >= 2 => {
+            BottomHalf::Drawn
+        }
         MovementType::MorphBallOnGround
         | MovementType::Unused07
         | MovementType::MorphBallFalling
         | MovementType::Unused09
         | MovementType::SpringBallOnGround
         | MovementType::SpringBallInAir
-        | MovementType::SpringBallFalling => BottomHalf::Hidden,
-        MovementType::SpinJumping => shown(
-            matches!(pose.0, 0x81 | 0x82 | 0x1B | 0x1C) || frame_number == 0 || frame_number >= 11,
-        ),
-        MovementType::KnockbackOrCrystalFlashEnding => {
-            shown(!matches!(pose.0, 0xD7 | 0xD8) || frame_number >= 3)
-        }
-        MovementType::Unused0D => shown(!matches!(pose.0, 0x65 | 0x66) || frame_number < 1),
-        MovementType::CrouchingTransition => shown(if pose.0 >= 0xF1 {
-            true
-        } else if pose.0 >= 0xDB {
-            frame_number == if pose.0 < 0xDD { 0 } else { 2 }
-        } else {
-            matches!(pose.0, 0x35 | 0x36 | 0x3B | 0x3C)
-        }),
-        MovementType::WallJumping => shown(!(3..13).contains(&frame_number)),
-        MovementType::DamageBoost => shown(!(2..9).contains(&frame_number)),
-        MovementType::Shinespark => shown(if pose.0 < 0xCF {
-            !matches!(pose.0, 0xCB | 0xCC)
-        } else {
-            !matches!(pose.0, 0xE8 | 0xE9) || frame_number >= 2
-        }),
+        | MovementType::SpringBallFalling
+        | MovementType::SpinJumping
+        | MovementType::KnockbackOrCrystalFlashEnding
+        | MovementType::Unused0D
+        | MovementType::CrouchingTransition
+        | MovementType::WallJumping
+        | MovementType::DamageBoost
+        | MovementType::Shinespark => BottomHalf::Hidden,
     }
 }
 

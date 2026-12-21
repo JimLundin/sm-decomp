@@ -29,10 +29,10 @@ struct StartVector {
     _entries: Vec<String>,
     #[serde(rename = "source")]
     _source: String,
-    lock: LockRow,
-    pad: PadRow,
+    lock: RoomLock,
+    pad: PadHold,
     player: Admission,
-    contact: ContactRow,
+    contact: ContactGeometry,
 }
 
 #[derive(Deserialize)]
@@ -48,62 +48,15 @@ struct PassageVector {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(from = "bool")]
 enum PadVisit {
     Visited,
     Carried,
-}
-
-impl From<bool> for PadVisit {
-    fn from(visited: bool) -> Self {
-        if visited {
-            Self::Visited
-        } else {
-            Self::Carried
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Deserialize)]
-enum LockRow {
-    Open,
-    Locked,
-}
-
-#[derive(Clone, Copy, Debug, Deserialize)]
-enum PadRow {
-    Released,
-    Holding,
-}
-
-#[derive(Clone, Copy, Debug, Deserialize)]
-enum ContactRow {
-    Available,
-    Withheld,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum Admission {
     Admitted,
     Held,
-}
-
-impl From<LockRow> for RoomLock {
-    fn from(row: LockRow) -> Self {
-        Self::from(matches!(row, LockRow::Locked))
-    }
-}
-
-impl From<PadRow> for PadHold {
-    fn from(row: PadRow) -> Self {
-        Self::from(matches!(row, PadRow::Holding))
-    }
-}
-
-impl From<ContactRow> for ContactGeometry {
-    fn from(row: ContactRow) -> Self {
-        Self::from(matches!(row, ContactRow::Available))
-    }
 }
 
 const POPULATION: &str = "the existing population";
@@ -135,8 +88,8 @@ fn check_start(row: &StartVector) {
     let id = &row.id;
     let mut built = 0_u8;
     let admission = RoomPlayerAdmission {
-        lock: row.lock.into(),
-        pad: row.pad.into(),
+        lock: row.lock,
+        pad: row.pad,
     };
     let RunningCut {
         population,
@@ -166,17 +119,17 @@ fn check_start(row: &StartVector) {
     };
     assert_eq!(built, expected_builds, "{id}: player adapter builds");
     assert_eq!(given_start, start(), "{id}: start position");
-    assert_eq!(
-        contact_geometry,
-        ContactGeometry::from(row.contact),
-        "{id}: contact geometry"
-    );
+    assert_eq!(contact_geometry, row.contact, "{id}: contact geometry");
 }
 
 fn check_passage(row: &PassageVector) {
     let id = &row.id;
     let mut report = Report::play();
-    report.runs[Activity::Projectiles] = row.projectiles == Admission::Admitted;
+    if row.projectiles == Admission::Admitted {
+        report.runs.insert(Activity::Projectiles);
+    } else {
+        report.runs.remove(Activity::Projectiles);
+    }
     let mut visits = 0_u8;
     let carried = (0x12_u8, "the carried cover");
     let visited = (0x34_u8, "the visited cover");

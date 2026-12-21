@@ -3,6 +3,7 @@ use super::*;
 use game::production::{
     ProductionFault, Unsupported, movement_touchdown::Publication, world::MovementWorld,
 };
+use player::appearance::TouchdownGraphics;
 
 fn admitted_windows() -> [AdmittedCase; 2] {
     let cases = Index::parse(include_str!("../../../../../scenarios/replay/index.toml")).unwrap();
@@ -141,7 +142,10 @@ fn graphics_and_contact_obey_separate_permissions() {
         no_floor.world = &open;
         let no_contact = advance_without_enqueue(&mut owner, no_floor);
         assert!(no_contact.movement.floor_response.is_none());
-        assert!(!bool::from(no_contact.movement.touchdown_graphics));
+        assert_eq!(
+            no_contact.movement.touchdown_graphics,
+            TouchdownGraphics::Held
+        );
         assert_eq!(no_contact.publications.ordered.len(), 0);
 
         let mut owner = admitted.production.clone();
@@ -150,6 +154,10 @@ fn graphics_and_contact_obey_separate_permissions() {
         let silent = advance_without_enqueue(&mut owner, cinematic);
         assert!(silent.movement.floor_response.is_some());
         assert_eq!(silent.movement.touchdown_requests.len(), 0);
+        assert_eq!(
+            silent.movement.touchdown_graphics,
+            TouchdownGraphics::Published
+        );
         assert!(matches!(
             silent.publications.ordered.as_slice(),
             [Publication::Graphics(

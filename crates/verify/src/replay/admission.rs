@@ -106,14 +106,18 @@ fn audio(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     } else {
         sources.native.join(path)
     };
-    let packet = case.audio_packet()?;
-    let (input_tape, expected_tape) = audio::load(&path, sha256, case.end.cut_inclusive, packet)
-        .map_err(|fault| match fault {
-            audio::ProviderFault::Admission(source) => data_failure(None, source),
-            audio::ProviderFault::Pin => data_failure(None, "native fixture pin"),
-            audio::ProviderFault::Missing => data_failure(None, "native fixture file"),
+    let (packet, arm) = case.audio_declaration()?;
+    let origin = audio::room_load::Origin::load(sources, packet, arm, sha256)?;
+    let (input_tape, expected_tape) =
+        audio::load(&path, sha256, case.end.cut_inclusive, (packet, arm)).map_err(|fault| {
+            match fault {
+                audio::ProviderFault::Admission(source) => data_failure(None, source),
+                audio::ProviderFault::Observation(fault) => fault,
+                audio::ProviderFault::Pin => data_failure(None, "native fixture pin"),
+                audio::ProviderFault::Missing => data_failure(None, "native fixture file"),
+            }
         })?;
-    let (seed, content, aliases) = audio::room_load::admit(sources, packet, &input_tape, sha256)?;
+    let (seed, content, aliases) = audio::room_load::admit(sources, origin, &input_tape)?;
     let production =
         admit_audio(seed, content).map_err(|_| data_failure(None, "production audio admission"))?;
     let schedule = input_tape.frames.iter().map(|(cut, _)| *cut).collect();

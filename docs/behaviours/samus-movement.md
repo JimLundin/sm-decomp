@@ -67,6 +67,18 @@ replay/native_search.rs `Guard`. Under spans world-blocks' count decides which c
 cell past the right edge that it counts into the next row is answered as that row's cell, and
 game keeps no coordinate check of its own (#1458).
 
+**Room contacts.** `TouchedCells` gives ordered `types::ReachedTouch` and
+`types::InsideTouch` values (add both to the shared collision vocabulary). The
+room answers each successful span element with a `types::SpanCell` containing its
+`types::Cell` in the room and the existing `types::Block` (add to the shared
+`types::World` exchange). Both receipts carry the answered room cell for the
+blocks. Each reached receipt contains its existing `types::Touch` for doors and
+movement observations. Inside receipts keep the existing reported coordinate and
+add `types::InsidePoint` (move `tilemap::Point` into the shared type). A refused
+span or touch keeps its existing question coordinate. [World
+blocks](world-blocks.md#7-order-that-matters)
+owns what the contacts do and when those effects reach the camera.
+
 **Equipment.** The player turn supplies `player::equipment::Equipment` from
 [EquippedSuitAndSpin](samus-equipment.md#equippedsuitandspin) for `HowSheIsDrawn`.
 Movement gives Appearance its
@@ -86,6 +98,14 @@ that may stand in for it (`WordwiseTopSpeed`'s `Exact`). Where `params` name a t
 "none (the table is data)", the pose chart's, are fixed.
 
 ---
+
+**Controller exchange.** The player reads the intro's returned
+`types::save_files::ControlBindings` and a `player::controls::ControllerSample` (add in Player).
+Each sample carries
+two `types::Set<types::ControllerButton>` values, held and newly pressed. Each may be any
+subset of the twelve buttons. The player
+returns two `types::Buttons` sets. The HUD reads the same pad and bindings. Either
+owner can refuse its input with the affected `types::save_files::Control`.
 
 ## 1. What the player can tell about Samus
 
@@ -308,6 +328,30 @@ place at a room's start is world-intro-rooms', written after the stand.
   (C-stand-turns, C-stand-kept).
 
 ---
+
+### BoundActions
+- summary: after the intro, Samus responds to the player's own jump, run, aim and
+  shoot buttons in Ceres.
+- kind: mechanic.
+- switch: none.
+- params: none.
+- On a new-file Station turn → use the bindings from [ChooseFile](save-files.md#choosefile)
+  returned by [IntroLendsHerEquipment](samus-intro-entry.md#introlendsherequipment).
+  The usual directions request left, right, up or down respectively. Demo play, saved
+  arrivals and other direction maps are outside this rule. [C-bound-default, C-bound-swap,
+  C-bound-shared]
+- A held or newly pressed button → include every bound run, jump, shoot, aim up or aim
+  down action in the corresponding set. Count a press independently of the held sample.
+  Ignore buttons without a corresponding action. [C-bound-default, C-bound-swap, C-bound-shared]
+- Two actions on the same button → request both and leave the same sample available for
+  [item controls](interface-hud.md#bounditemcontrols). [C-bound-shared, C-bound-items-shared]
+- An unrecognised movement assignment → refuse the sample with the affected control.
+  No input is consumed. [C-bound-refuse, C-bound-mixed]
+- **Order that matters.** More than one unsupported assignment → the Station caller
+  reports the first movement refusal in Run, Jump, Shoot, AimUp, AimDown order before any
+  item refusal. Both owners must accept before the turn runs. This only identifies
+  unsupported input. [C-bound-refuse, C-bound-mixed, C-bound-items-refuse]
+- checked: constructed (the bound action cases).
 
 ## 2. Her pose as the player sees it
 
@@ -2201,22 +2245,32 @@ acts on her motion as below. These rules are Samus's; other actors get their own
 - A move of exactly 0, or a move or a look that a solid enemy decides (`SolidEnemies`) → it
   reaches no cells: pose fit's enemy looks reach none [C-touch-inside-twice, C-touch-enemy-first]
 - A cell that stands for another (`OtherBlockKinds`) → it is reported as the cell it stands for
-  [C-kind-stand-in]
-- **The cells she is inside.** Once each frame, before her moves, from her position at the frame's
-  start:
-- Each frame → first the cell in her centre column at her bottom edge's row [C-touch-run,
-  C-touch-inside-twice]
-- Her centre's row `≠` her bottom edge's row → then the cell at her centre's row
-  [C-touch-inside-twice, C-touch-wall]
+  [C-kind-stand-in].
+- The room accepts a cell in a move, look or inside sample → give world-blocks the actual
+  room cell that answered that span element, after any stand-in. That room cell stays with
+  the report's existing coordinate, in the same order and with the original way or point.
+  [PastTheEdges](world-blocks.md#pasttheedges) determines the room cell even when the geometric
+  coordinate differs [C-scroll-centre-across-edge, C-scroll-touch-across-wrap].
+- **The cells she is inside.** Each inside receipt names its room cell and the contact point
+  sampled before her moves. The sample starts in her centre column
+  [C-touch-run, C-touch-inside-stand-in].
+- Each frame → report her bottom edge's row as `Bottom` [C-touch-run, C-touch-inside-twice,
+  C-touch-bottom-shared].
+- Her centre's row `≠` her bottom edge's row → report her centre's row as `Centre`
+  [C-touch-inside-twice, C-touch-wall, C-touch-top-skipped].
 - Her top edge's row `≠` her bottom edge's row, and the three rows' numbers combined
-  `top xor centre xor bottom ≠ 0` → then the cell at her top edge's row [C-touch-inside-twice,
-  C-touch-wall]
-- So when the rows of her top edge and her centre are one, and her bottom edge's another, that
-  cell is reported twice.
+  `top xor centre xor bottom ≠ 0` → report her top edge's row as `Top`
+  [C-touch-inside-twice, C-touch-wall, C-touch-bottom-shared, C-touch-top-skipped].
+- The order is bottom, centre, then top, omitting any point whose condition fails. When
+  centre and top share a cell and both are reported, each keeps its own point
+  [C-touch-inside-twice, C-touch-bottom-shared].
+- An inside point in a cell that stands for another → resolve the cell as for a move and
+  keep the point [C-touch-inside-stand-in].
 - checked: oracle (harness, W15: the near-wall test reaches item-morph-ball's item cell, and the
   game picks the item up); original only (area-brinstar's scrolling cells; W15's pose-fit looks);
   constructed (C-near-wall-item, W15's cells over an invented room, C-touch-run, C-touch-wall,
-  C-touch-fall-odd, C-touch-inside-twice, C-touch-stop-first, C-touch-enemy-first,
+  C-touch-fall-odd, C-touch-inside-twice, C-touch-bottom-shared, C-touch-top-skipped,
+  C-touch-inside-stand-in, C-touch-stop-first, C-touch-enemy-first,
   C-touch-aim-step, the C-kind vectors, and the looks' cells in C-fit-ceiling,
   C-fit-step-ceiling, C-shrink-floor, C-touch-fit-looks, C-touch-lowering-look and
   C-touch-near-wall-look).

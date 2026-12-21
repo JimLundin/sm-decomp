@@ -3,7 +3,7 @@ use types::Look;
 
 use crate::grid::Grid;
 
-pub type MapCellSet = Grid<bool, 64, 32>;
+pub type MapCellSet = Grid<types::Membership, 64, 32>;
 
 pub type MapPictures = Grid<Look, 66, 32>;
 

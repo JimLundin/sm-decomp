@@ -113,15 +113,17 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
         .ok_or_else(|| tiles.refused(Why::Layout))?;
     Ok(Zebes {
         scene,
-        ship_map,
-        flat_map,
-        zebes_tiles,
-        pictures: placements
-            .into_iter()
-            .map(|(placement, map)| (placement.picture, map))
-            .collect(),
-        effects,
-        navigation_light: light,
+        art: data::assets::zebes::Art {
+            ship_map,
+            flat_map,
+            zebes_tiles,
+            pictures: placements
+                .into_iter()
+                .map(|(placement, map)| (placement.picture, map))
+                .collect(),
+            effects,
+            navigation_light: light,
+        },
     })
 }
 

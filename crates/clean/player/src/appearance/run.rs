@@ -27,7 +27,7 @@ pub fn stride<'p>(inputs: &Inputs, paces: &'p Paces, stage: BoostStage) -> Optio
     if !running || !inputs.dash.dashing_as_the_clip_moves_on() {
         return None;
     }
-    Some(if inputs.items.switched_on()[Item::SpeedBooster] {
+    Some(if inputs.items.switched_on().contains(Item::SpeedBooster) {
         &paces.boosted[stage]
     } else {
         &paces.plain
@@ -59,7 +59,7 @@ pub fn dash_began(animation: Animation, inputs: &Inputs, rules: &AppearanceRules
     if !inputs.dash.began() {
         return animation;
     }
-    let laps_left = if inputs.items.switched_on()[Item::SpeedBooster] {
+    let laps_left = if inputs.items.switched_on().contains(Item::SpeedBooster) {
         LapsLeft::WithBooster(rules.laps_per_stage[BoostStage::Stage0])
     } else {
         LapsLeft::WithoutBooster
@@ -98,7 +98,7 @@ pub fn lap_end(
     rules: &AppearanceRules,
     sound: &mut BoostSound<'_>,
 ) -> Result<LapEnd, EffectRefusal> {
-    if !inputs.items.switched_on()[Item::SpeedBooster] {
+    if !inputs.items.switched_on().contains(Item::SpeedBooster) {
         return Ok(LapEnd::RestartPlain);
     }
     if let Some(laps) = animation.laps_left.after_lap() {

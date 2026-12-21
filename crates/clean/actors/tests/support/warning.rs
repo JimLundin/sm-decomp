@@ -56,8 +56,8 @@ pub struct WarningRow {
     left: Option<u16>,
     consumed: Option<usize>,
     wait: Option<u16>,
-    silent: Option<bool>,
-    early_end: Option<bool>,
+    beat: Option<StrokeBeat>,
+    typing: Option<TypingProgress>,
 }
 
 impl WarningRow {
@@ -81,13 +81,14 @@ impl WarningRow {
                 },
                 english: self.english_cursor(),
             },
-            PhaseName::Typing => WarningPhase::Typing(if self.early_end == Some(true) {
-                WarningTypingProgress::EarlyEnd(
+            PhaseName::Typing if self.typing == Some(TypingProgress::EarlyEnd) => {
+                WarningPhase::Typing(WarningTypingProgress::EarlyEnd(
                     WarningTerminalRest::new(self.wait.unwrap()).unwrap(),
-                )
-            } else {
-                WarningTypingProgress::Running(self.english_cursor())
-            }),
+                ))
+            }
+            PhaseName::Typing => {
+                WarningPhase::Typing(WarningTypingProgress::Running(self.english_cursor()))
+            }
             PhaseName::EscapeReady => WarningPhase::EscapeReady,
             PhaseName::Escape => WarningPhase::Escape,
         };
@@ -120,7 +121,7 @@ impl WarningRow {
         let (consumed, hold) = cell_progress(cursor);
         self.consumed = Some(consumed);
         self.wait = Some(hold.saturating_sub(1));
-        self.silent = Some(lettering.silent_after[consumed]);
+        self.beat = Some(lettering.silent_after[consumed]);
     }
 
     fn record(state: WarningState, lettering: &CompactLettering<'_>) -> Self {
@@ -131,8 +132,8 @@ impl WarningRow {
             left: None,
             consumed: None,
             wait: None,
-            silent: None,
-            early_end: None,
+            beat: None,
+            typing: None,
         };
         row.phase = match state.phase {
             WarningPhase::WarningReady => PhaseName::WarningReady,
@@ -156,8 +157,8 @@ impl WarningRow {
             WarningPhase::Typing(WarningTypingProgress::EarlyEnd(rest)) => {
                 row.consumed = Some(lettering.english.cells.0.len().saturating_sub(1));
                 row.wait = Some(rest.get());
-                row.silent = lettering.silent_after.last().copied();
-                row.early_end = Some(true);
+                row.beat = lettering.silent_after.last().copied();
+                row.typing = Some(TypingProgress::EarlyEnd);
                 PhaseName::Typing
             }
             WarningPhase::EscapeReady => PhaseName::EscapeReady,
@@ -194,12 +195,12 @@ enum EscapeStageRow {
 pub struct WarningEffectsRow {
     colour_copy: Option<Vec<[u8; 4]>>,
     art: Option<Vec<String>>,
-    heading: Option<bool>,
-    subtitle: Option<bool>,
+    heading: Option<TextWrite>,
+    subtitle: Option<TextWrite>,
     glyph: Option<GlyphRow>,
     glow_palette: Option<u8>,
     music_delay: Option<u16>,
-    stroke: Option<bool>,
+    stroke: Option<StrokeOffer>,
     stage: Option<EscapeStageRow>,
     defeat: Option<CeresDefeat>,
     countdown: Option<[u8; 2]>,
@@ -234,12 +235,12 @@ pub struct WarningReference {
 struct CompactLettering<'a> {
     english: WarningEnglishProgram,
     glyph_names: Vec<&'a str>,
-    silent_after: Vec<bool>,
+    silent_after: Vec<StrokeBeat>,
 }
 
 fn english_cells(rows: &[EnglishCellRow]) -> CompactLettering<'_> {
     let mut glyph_names = Vec::new();
-    let mut silent_after = vec![true];
+    let mut silent_after = vec![StrokeBeat::Silent];
     let cells = rows
         .iter()
         .enumerate()
@@ -259,7 +260,11 @@ fn english_cells(rows: &[EnglishCellRow]) -> CompactLettering<'_> {
                     }
                 }
             };
-            silent_after.push(alternating_stroke(glyph_names.len()).is_none());
+            silent_after.push(if alternating_stroke(glyph_names.len()).is_some() {
+                StrokeBeat::Audible
+            } else {
+                StrokeBeat::Silent
+            });
             let hold = if index == 0 {
                 Frames::ONE
             } else {
@@ -364,19 +369,18 @@ fn record_words(
     glyph_names: &[&str],
     row: &mut WarningEffectsRow,
 ) {
-    let mut letter_written = false;
     for write in effects.picture.text() {
-        assert!(!letter_written, "nothing follows the letter write");
+        assert!(row.glyph.is_none(), "nothing follows the letter write");
         match write.palette {
             WarningPalette::HeadingText => {
                 assert_eq!(write.palette.number(), 6);
                 assert_eq!(write.cells, words.0);
-                assert!(row.heading.replace(true).is_none());
+                assert!(row.heading.replace(TextWrite::Written).is_none());
             }
             WarningPalette::Japanese => {
                 assert_eq!(write.palette.number(), 7);
                 assert_eq!(write.cells, words.1);
-                assert!(row.subtitle.replace(true).is_none());
+                assert!(row.subtitle.replace(TextWrite::Written).is_none());
             }
             WarningPalette::English => {
                 assert_eq!(write.palette.number(), 5);
@@ -384,7 +388,6 @@ fn record_words(
                 let name = glyph_names[usize::from(letter.glyph.picture.index())];
                 assert_eq!(letter.glyph, Look::unflipped(letter.glyph.picture));
                 row.glyph = Some(GlyphRow(letter.cell.x, letter.cell.y, name.to_owned()));
-                letter_written = true;
             }
         }
     }
@@ -426,7 +429,7 @@ fn effects_row(
             (result.queue, result.allowance.cues()),
             (sound::SoundGroup::Ambient, 3)
         );
-        true
+        StrokeOffer::Offered
     });
     if let Some(activation) = effects.activation {
         assert_eq!(activation.stage, Stage::Escape);
@@ -569,4 +572,28 @@ impl ScheduleVector {
             self.id, self.after
         ))
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum StrokeBeat {
+    Silent,
+    Audible,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum TypingProgress {
+    Running,
+    EarlyEnd,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum TextWrite {
+    Unchanged,
+    Written,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum StrokeOffer {
+    Quiet,
+    Offered,
 }

@@ -76,11 +76,17 @@ enum Arrival {
     WallJump,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum DustDraw {
+    Fresh,
+    Skipped,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DrawInputs {
     view: [u16; 2],
-    fresh: Option<bool>,
+    fresh: Option<DustDraw>,
     #[serde(default)]
     arrival: Arrival,
     facing: Option<Side>,
@@ -102,7 +108,7 @@ impl DrawInputs {
             }
             _ => panic!("expected complete pose geometry only for a wall-jump arrival"),
         };
-        if self.fresh.unwrap_or(true) {
+        if self.fresh.unwrap_or(DustDraw::Fresh) == DustDraw::Fresh {
             DustDrawing::Fresh {
                 arrival,
                 view: point(self.view),

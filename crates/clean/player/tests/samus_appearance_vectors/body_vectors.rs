@@ -1,4 +1,4 @@
-use super::{BodyLookup, Drawn, SpriteFlip};
+use super::{BodyLookup, Drawn};
 use core::num;
 
 use player::appearance::{
@@ -9,7 +9,7 @@ use player::appearance::{
 use player::health::ProtectionFrames;
 use render::budget::Placing;
 use serde::Deserialize;
-use types::{Pair, Parity, PushFrames};
+use types::{Flip, Pair, Parity, PushFrames};
 
 use super::{figure, read_file};
 
@@ -32,7 +32,7 @@ enum Size {
 }
 
 #[derive(Clone, Copy, Deserialize)]
-struct Piece(i32, i32, u16, u8, Size, u8, SpriteFlip, SpriteFlip);
+struct Piece(i32, i32, u16, u8, Size, u8, Flip);
 
 impl Piece {
     const fn style(self) -> ObjectStyle {
@@ -44,10 +44,7 @@ impl Piece {
                 Size::Large => ObjectSize::Large,
             },
             priority: self.5,
-            flips: Pair {
-                x: !matches!(self.6, SpriteFlip::Normal),
-                y: !matches!(self.7, SpriteFlip::Normal),
-            },
+            flip: self.6,
         }
     }
 
@@ -87,8 +84,7 @@ struct Chest {
     tile: u16,
     palette: u8,
     priority: u8,
-    flip_x: SpriteFlip,
-    flip_y: SpriteFlip,
+    flip: Flip,
 }
 
 #[derive(Deserialize)]
@@ -113,10 +109,7 @@ impl Art {
                 tile: chest.tile,
                 palette: chest.palette,
                 priority: chest.priority,
-                flips: Pair {
-                    x: chest.flip_x.into(),
-                    y: chest.flip_y.into(),
-                },
+                flip: chest.flip,
             }),
             lower: self.lower.as_ref().map(map),
         }
@@ -301,16 +294,7 @@ const HELD_LOOK: &str = "Upright Running Right Forward";
 fn passage_body_vectors() {
     let (file, _) = read_file();
     let look = Look(HELD_LOOK.to_owned(), 1).look();
-    let piece = Piece(
-        -8,
-        -16,
-        1,
-        0,
-        Size::Large,
-        2,
-        SpriteFlip::Normal,
-        SpriteFlip::Normal,
-    );
+    let piece = Piece(-8, -16, 1, 0, Size::Large, 2, Flip::None);
     let content = ArtContent {
         frames: Vec::from([(
             look,
@@ -348,12 +332,12 @@ fn passage_body_vectors() {
         let (id, source) = (&vector.id, &vector.source);
         assert_eq!(
             bodies.ordinary.is_some(),
-            bool::from(vector.ordinary),
+            vector.ordinary == Drawn::Visible,
             "{id} ({source}): her ordinary body"
         );
         assert_eq!(
             !bodies.held.is_empty(),
-            bool::from(vector.held),
+            vector.held == Drawn::Visible,
             "{id} ({source}): her held body"
         );
         assert_eq!(

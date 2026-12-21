@@ -120,7 +120,7 @@ impl Journey {
         } else {
             clock.random
         };
-        let finishing = rooms::doors::PassageWork::from(!cut.end.cut().is_unfinished()).finishing();
+        let finishing = cut.finishing();
         *clock = clock.after(finishing, random);
         Ok(Report {
             scene: report,

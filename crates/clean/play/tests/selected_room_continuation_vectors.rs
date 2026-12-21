@@ -11,14 +11,12 @@ use play::{
 };
 use player::movement::Samus;
 use player::pose::Aim;
-use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
 use rooms::doors::{
-    ColourGroup, ContentsProgress, Doors, EscapeContext, Exports, FrameOfPlay, Inputs,
-    ItemVisibility, PassageWork, Report, RoomMusic, Rules, Scene,
+    ContentsProgress, Doors, Exports, PassagePublication, PassageWork, Report, Rules, Scene,
 };
 use serde::Deserialize;
 use serde::de::IgnoredAny;
-use sound::{MusicHeard, MusicReply, MusicWaiting};
+use tilemap::{Run, Screens, ScreensAtStart, ScreensSize};
 use types::item_controls::ItemControlOutcome;
 use types::{Facing, Pair, Position, WholeEnergy, fixed};
 
@@ -26,9 +24,16 @@ use types::{Facing, Pair, Position, WholeEnergy, fixed};
 #[serde(deny_unknown_fields)]
 struct VectorFile {
     continuation: Vec<ContinuationVector>,
+    scroll: Vec<scroll::Vector>,
+    scroll_scope: Vec<scroll::scope::Vector>,
     #[serde(rename = "observation")]
     _recorded: IgnoredAny,
 }
+
+mod passage_fixture;
+mod scroll;
+
+use passage_fixture::{dark_palettes, quiet_passage_inputs};
 
 #[derive(Deserialize)]
 #[serde(tag = "mode", deny_unknown_fields)]
@@ -70,6 +75,7 @@ enum Source {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum Visit {
     Pad,
+    Blocks,
     Camera,
     Body,
     Hud,
@@ -81,7 +87,8 @@ enum Visit {
     JumpHistory,
 }
 
-const FALLIBLE: [Visit; 7] = [
+const FALLIBLE: [Visit; 8] = [
+    Visit::Blocks,
     Visit::Camera,
     Visit::Body,
     Visit::Hud,
@@ -107,32 +114,11 @@ fn at(x: u16, y: u16) -> Position {
 const EXPORTED_AT: (u16, u16) = (0xEC, 0x194);
 
 fn door_exports() -> Exports {
-    let reply = MusicReply {
-        waiting: MusicWaiting::Ready,
-        set: None,
-        track: MusicHeard::Silence,
-    };
-    let room_music = RoomMusic {
-        set: None,
-        track: None,
-    };
-    let inputs = Inputs {
-        play: FrameOfPlay {
-            reached: &[],
-            door_cells: &[],
-            here_dark: ItemVisibility::Visible,
-        },
-        turn_ready: PassageWork::Ready,
-        publishes: true.into(),
-        sounds_sent: true.into(),
-        timer_running: false.into(),
-        doorway: None,
-        groups: [ColourGroup::Other; PALETTE_SLOTS],
-        music_reply: &reply,
-        room_music: &room_music,
-        contents: ContentsProgress::Population,
-        escape: EscapeContext::NoEscape,
-    };
+    let inputs = quiet_passage_inputs(
+        PassageWork::Ready,
+        PassagePublication::Publishes,
+        ContentsProgress::Population,
+    );
     let scene = Scene {
         her: at(EXPORTED_AT.0, EXPORTED_AT.1),
         seen: Pair {
@@ -140,16 +126,13 @@ fn door_exports() -> Exports {
             y: Wrapping(EXPORTED_AT.1),
         },
         camera: at(0, 0x100),
-        palettes: Palettes {
-            current: Palette([Colour::BLACK; PALETTE_SLOTS]),
-            target: Palette([Colour::BLACK; PALETTE_SLOTS]),
-        },
+        palettes: dark_palettes(),
     };
     Doors::Play.step(scene, &inputs, &Rules::default())
 }
 
 fn hud_state() -> HudState {
-    HudState::before_opening(Countdown::Dormant, &MapCellSet::filled(false))
+    HudState::before_opening(Countdown::Dormant, &MapCellSet::default())
 }
 
 fn hud_outputs() -> FrameOutputs {
@@ -171,9 +154,30 @@ struct EarlierReport(u8);
 struct Motion(u8);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Candidate {
+struct Sample {
     earlier_report: EarlierReport,
     motion: Motion,
+}
+
+struct Candidate {
+    sample: Sample,
+    report: player::PlayerReport,
+    screens: Screens,
+}
+
+impl Candidate {
+    fn unsampled() -> Self {
+        let player = player::State::appears(at(0, 0), Facing::Right, energy());
+        Self {
+            sample: UNSAMPLED,
+            report: player.held(),
+            screens: Screens::at_room_start(
+                ScreensSize::new(1, 1).unwrap(),
+                &ScreensAtStart::Preset(vec![types::ScreenKind::Open]),
+                None,
+            ),
+        }
+    }
 }
 
 const EARLIER_REPORT: EarlierReport = EarlierReport(0x5A);
@@ -182,12 +186,12 @@ const AFTER_PAD: Motion = Motion(1);
 const AFTER_FLIGHT: Motion = Motion(2);
 const AFTER_REACH: Motion = Motion(3);
 
-const UNSAMPLED: Candidate = Candidate {
+const UNSAMPLED: Sample = Sample {
     earlier_report: EARLIER_REPORT,
     motion: BEFORE_PAD,
 };
 
-impl Candidate {
+impl Sample {
     const fn moved(&mut self) {
         self.motion = Motion(self.motion.0.wrapping_add(1));
     }
@@ -253,11 +257,11 @@ struct Refused(Visit);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Seen {
     visit: Visit,
-    candidate: Option<Candidate>,
+    candidate: Option<Sample>,
 }
 
 struct DoorRead {
-    candidate: Candidate,
+    candidate: Sample,
     camera: Camera,
     hud_state: HudState,
 }
@@ -281,7 +285,7 @@ impl OrdinaryReceivers {
         }
     }
 
-    fn visit(&mut self, visit: Visit, candidate: Option<Candidate>) -> Result<(), Refused> {
+    fn visit(&mut self, visit: Visit, candidate: Option<Sample>) -> Result<(), Refused> {
         self.seen.push(Seen { visit, candidate });
         if self.refuses == Some(visit) {
             Err(Refused(visit))
@@ -309,14 +313,38 @@ impl OrdinaryRoom for OrdinaryReceivers {
     fn pad(&mut self, candidate: &mut Candidate) {
         self.seen.push(Seen {
             visit: Visit::Pad,
-            candidate: Some(*candidate),
+            candidate: Some(candidate.sample),
         });
-        candidate.moved();
+        candidate.sample.moved();
+    }
+
+    fn player_report<'a>(&self, candidate: &'a Candidate) -> &'a player::PlayerReport {
+        &candidate.report
+    }
+
+    fn block_opportunity(&self) -> Run {
+        Run::Runs
+    }
+
+    fn previous_camera(&self) -> camera::Camera {
+        camera::Camera::initialise(
+            camera::ViewPosition(at(0, 0)),
+            camera::RememberedPosition(at(0, 0)),
+        )
+    }
+
+    fn blocks(
+        &mut self,
+        candidate: &mut Candidate,
+        _: tilemap::Frame<'_>,
+    ) -> Result<Screens, Refused> {
+        self.visit(Visit::Blocks, None)?;
+        Ok(candidate.screens.clone())
     }
 
     fn completed_camera_subject(&self, candidate: &Candidate) -> Option<CameraSubject> {
         match self.player {
-            PlayerTurn::Admitted => Some(CameraSubject::Completed(candidate.motion)),
+            PlayerTurn::Admitted => Some(CameraSubject::Completed(candidate.sample.motion)),
             PlayerTurn::Held => None,
         }
     }
@@ -327,39 +355,39 @@ impl OrdinaryRoom for OrdinaryReceivers {
             PlayerTurn::Held,
             "a held subject is read only without a completed sample"
         );
-        CameraSubject::Held(candidate.motion)
+        CameraSubject::Held(candidate.sample.motion)
     }
 
-    fn camera(&mut self, subject: CameraSubject) -> Result<Camera, Refused> {
+    fn camera(&mut self, subject: CameraSubject, _: &Screens) -> Result<Camera, Refused> {
         self.visit(Visit::Camera, None)?;
         self.camera_read = Some(subject);
         Ok(Camera { subject })
     }
 
     fn body(&mut self, candidate: &Candidate, camera: &Camera) -> Result<Body, Refused> {
-        self.visit(Visit::Body, Some(*candidate))?;
+        self.visit(Visit::Body, Some(candidate.sample))?;
         Ok(Body {
-            report: candidate.earlier_report,
+            report: candidate.sample.earlier_report,
             camera: *camera,
         })
     }
 
     fn hud(&mut self, candidate: &Candidate) -> Result<(HudState, FrameOutputs), Refused> {
-        self.visit(Visit::Hud, Some(*candidate))?;
+        self.visit(Visit::Hud, Some(candidate.sample))?;
         Ok((hud_state(), hud_outputs()))
     }
 
     fn flight(&mut self, candidate: &mut Candidate) -> Result<Quake, Refused> {
-        self.visit(Visit::Flight, Some(*candidate))?;
-        candidate.moved();
+        self.visit(Visit::Flight, Some(candidate.sample))?;
+        candidate.sample.moved();
         Ok(Quake { advances: 0 })
     }
 
     fn reach(&mut self, candidate: &mut Candidate) -> Result<Reach, Refused> {
-        self.visit(Visit::Reach, Some(*candidate))?;
-        candidate.moved();
+        self.visit(Visit::Reach, Some(candidate.sample))?;
+        candidate.sample.moved();
         Ok(Reach {
-            reached: candidate.motion,
+            reached: candidate.sample.motion,
         })
     }
 
@@ -387,9 +415,9 @@ impl OrdinaryRoom for OrdinaryReceivers {
         camera: &Camera,
         hud_state: &HudState,
     ) -> Result<Exports, Refused> {
-        self.visit(Visit::Door, Some(*candidate))?;
+        self.visit(Visit::Door, Some(candidate.sample))?;
         self.door_read = Some(DoorRead {
-            candidate: *candidate,
+            candidate: candidate.sample,
             camera: *camera,
             hud_state: hud_state.clone(),
         });
@@ -397,20 +425,24 @@ impl OrdinaryRoom for OrdinaryReceivers {
     }
 }
 
-const fn sampled(motion: Motion) -> Candidate {
-    Candidate {
+const fn sampled(motion: Motion) -> Sample {
+    Sample {
         earlier_report: EARLIER_REPORT,
         motion,
     }
 }
 
-const fn expected_candidate(visit: Visit) -> Option<Candidate> {
+const fn expected_candidate(visit: Visit) -> Option<Sample> {
     match visit {
         Visit::Pad => Some(UNSAMPLED),
         Visit::Body | Visit::Hud | Visit::Flight => Some(sampled(AFTER_PAD)),
         Visit::Reach => Some(sampled(AFTER_FLIGHT)),
         Visit::Door => Some(sampled(AFTER_REACH)),
-        Visit::Camera | Visit::QuakeSample | Visit::QuakeAdvance | Visit::JumpHistory => None,
+        Visit::Blocks
+        | Visit::Camera
+        | Visit::QuakeSample
+        | Visit::QuakeAdvance
+        | Visit::JumpHistory => None,
     }
 }
 
@@ -423,7 +455,7 @@ struct OrdinaryRun {
 
 fn run_ordinary(player: PlayerTurn, refuses: Option<Visit>) -> OrdinaryRun {
     let mut room = OrdinaryReceivers::new(player, refuses);
-    let samples = ordinary_samples(&mut room, UNSAMPLED);
+    let samples = ordinary_samples(&mut room, Candidate::unsampled());
     let sample_visits = room.visits();
     let outcome = samples.and_then(|samples: OrdinarySamples<OrdinaryReceivers>| {
         assert_eq!(samples.hud_outputs(), &hud_outputs(), "the clock's reading");
@@ -446,7 +478,7 @@ fn check_completed(id: &str, player: PlayerTurn, run: &OrdinaryRun) {
         subject: CameraSubject::expected(player),
     };
     assert_eq!(
-        done.candidate,
+        done.candidate.sample,
         sampled(AFTER_REACH),
         "{id}: continued candidate"
     );
@@ -627,7 +659,7 @@ fn check_passage(row: &PassageVector) {
         carried.movement.choices.latest.aim, PAD_AIM,
         "{id}: fixture choice"
     );
-    let entered = MapCellSet::filled(true);
+    let entered = MapCellSet::filled(types::Membership::Present);
     let mut room = PassageReceivers {
         entered_cells: &entered,
         seen: Vec::new(),
@@ -684,7 +716,7 @@ fn check_passage(row: &PassageVector) {
 #[test]
 fn each_continuation_vector_visits_its_receivers_in_order() {
     let file = vectors();
-    assert_eq!(file.continuation.len(), 4, "every constructed vector");
+    assert_eq!(file.continuation.len(), 5, "every constructed vector");
     for row in &file.continuation {
         match row {
             ContinuationVector::Ordinary(row) => check_ordinary_for_each_player(row),
@@ -731,5 +763,23 @@ fn the_camera_follows_a_completed_sample_or_the_held_subject_after_the_pad() {
             Some(CameraSubject::expected(player)),
             "{player:?}: camera subject"
         );
+    }
+}
+
+#[test]
+fn each_scroll_vector_uses_the_live_block_and_camera_owners() {
+    let file = vectors();
+    assert_eq!(file.scroll.len(), 6, "every scroll continuation vector");
+    for row in &file.scroll {
+        scroll::check(row);
+    }
+}
+
+#[test]
+fn each_scroll_scope_vector_uses_the_selected_owners() {
+    let file = vectors();
+    assert_eq!(file.scroll_scope.len(), 4);
+    for row in &file.scroll_scope {
+        row.check();
     }
 }

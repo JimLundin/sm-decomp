@@ -52,7 +52,7 @@ fn effect_fixture(row: &EffectRow) -> EffectFixture {
             None
         },
     };
-    let parts = if motion.is_some() || row.first_finished == FirstPart::Finished {
+    let parts = if motion.is_some() || row.first_part == FirstPart::Finished {
         2
     } else {
         1
@@ -69,7 +69,7 @@ fn effect_fixture(row: &EffectRow) -> EffectFixture {
                 fixture_part(0, remaining, EffectVoiceId::V6),
             ]),
         },
-        None if row.first_finished == FirstPart::Finished => {
+        None if row.first_part == FirstPart::Finished => {
             history[1] = ReleaseMemory::Active(nz(1));
             Playback::Active {
                 cue,
@@ -225,7 +225,7 @@ fn shaft_explosion_plays_one_finite_ambient_part() {
 }
 pub fn staged_vector(row: &StagedRow, mix: &MixFixture) {
     let group = SoundGroup::Contact;
-    let playing = if row.protected == StagedProtection::Protected {
+    let playing = if row.protection == StagedProtection::Protected {
         CueId::Door
     } else {
         CueId::Footstep

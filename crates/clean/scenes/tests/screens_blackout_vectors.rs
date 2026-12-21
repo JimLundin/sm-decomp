@@ -40,6 +40,26 @@ struct Vector {
     after: Snapshot,
 }
 
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum RoomPublication {
+    Prepared,
+    Published,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum RoomHud {
+    Ordinary,
+    Locked,
+    PlayerLocked,
+    ElevatorLocked,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum Admission {
+    Refused,
+    WithoutRefusal,
+}
+
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct Snapshot {
@@ -51,9 +71,9 @@ struct Snapshot {
     finished: Option<u16>,
     room_work: Option<usize>,
     target: Option<String>,
-    timer_visible: Option<bool>,
-    shaft_rotates: Option<bool>,
-    final_room_published: Option<bool>,
+    timer_activity: Option<TimerActivity>,
+    shaft: Option<ShaftStage>,
+    publication: Option<RoomPublication>,
     pending_timer_pieces: Option<Vec<u16>>,
     displayed_timer_pieces: Option<Vec<u16>>,
     events: Option<Vec<String>>,
@@ -68,8 +88,7 @@ struct Snapshot {
     save_completions: Option<usize>,
     clock: Option<String>,
     sprite_order: Option<Vec<String>>,
-    hud_drawn: Option<bool>,
-    hud_held: Option<bool>,
+    hud: Option<RoomHud>,
     hud_energy: Option<u16>,
     hud_frame: Option<u8>,
     hud_finished: Option<u16>,
@@ -77,7 +96,7 @@ struct Snapshot {
     hud_supplies: Option<SupplyFields>,
     hud_events: Option<Vec<String>>,
     carried: Option<Carried>,
-    admission_refused: Option<bool>,
+    admission: Option<Admission>,
     offer_count: Option<usize>,
     completed_count: Option<usize>,
     entry_count: Option<usize>,
@@ -97,7 +116,7 @@ struct SupplyFields {
     capacity: Option<u16>,
     reserve: Option<u16>,
     reserve_capacity: Option<u16>,
-    reserve_automatic: Option<bool>,
+    reserve_mode: Option<ReserveMode>,
     missiles: Option<[u16; 2]>,
     super_missiles: Option<[u16; 2]>,
     power_bombs: Option<[u16; 2]>,
@@ -118,11 +137,7 @@ impl SupplyFields {
             reserve: Reserve {
                 energy: energy(self.reserve.unwrap_or(0)),
                 capacity: energy(self.reserve_capacity.unwrap_or(0)),
-                mode: if self.reserve_automatic.unwrap_or(false) {
-                    ReserveMode::Automatic
-                } else {
-                    ReserveMode::Manual
-                },
+                mode: self.reserve_mode.unwrap_or(ReserveMode::Manual),
             },
             ammunition: EnumMap::from_fn(|ammo| {
                 let [count, capacity] = self.ammunition(ammo).unwrap_or([0, 0]);
@@ -145,12 +160,7 @@ impl SupplyFields {
             self.reserve_capacity,
             &got.reserve.capacity.get(),
         );
-        check(
-            id,
-            "hud reserve_automatic",
-            self.reserve_automatic,
-            &(got.reserve.mode == ReserveMode::Automatic),
-        );
+        check(id, "hud reserve_mode", self.reserve_mode, &got.reserve.mode);
         for (ammo, stock) in &got.ammunition {
             check(
                 id,
@@ -176,7 +186,7 @@ struct Carried {
 #[serde(deny_unknown_fields)]
 struct Input {
     #[serde(default)]
-    reached: ShaftReach,
+    reach: ShaftReach,
     drawn_timer: Option<u32>,
     accepted_hold: Option<u8>,
     prepared_timer_pieces: Option<Vec<u16>>,
@@ -184,21 +194,10 @@ struct Input {
 }
 
 #[derive(Deserialize, Clone, Copy, Default)]
-#[serde(from = "bool")]
 enum ShaftReach {
     #[default]
     BeforePlatform,
     AtPlatform,
-}
-
-impl From<bool> for ShaftReach {
-    fn from(reached: bool) -> Self {
-        if reached {
-            Self::AtPlatform
-        } else {
-            Self::BeforePlatform
-        }
-    }
 }
 
 #[derive(Deserialize, Clone, Copy, Debug)]
@@ -324,7 +323,9 @@ fn pass(before: &Snapshot, phase: BlackoutPhase) -> WorkPass {
     }
     match phase {
         BlackoutPhase::AwaitBlank | BlackoutPhase::Saving(_) => prepared(),
-        BlackoutPhase::Explosion(_) if !before.final_room_published.unwrap_or(false) => prepared(),
+        BlackoutPhase::Explosion(_) if before.publication != Some(RoomPublication::Published) => {
+            prepared()
+        }
         BlackoutPhase::Shaft
         | BlackoutPhase::Hold(_)
         | BlackoutPhase::Fade
@@ -346,17 +347,9 @@ fn state(before: &Snapshot) -> BlackoutState {
         pass: pass(before, phase),
         timer: BlackoutTimer {
             time: TimerCentiseconds(before.timer.unwrap_or(INVENTED_TIME)),
-            activity: if before.timer_visible.unwrap_or(true) {
-                TimerActivity::Active
-            } else {
-                TimerActivity::Retired
-            },
+            activity: before.timer_activity.unwrap_or(TimerActivity::Active),
         },
-        shaft: if before.shaft_rotates.unwrap_or(true) {
-            ShaftStage::Rotating
-        } else {
-            ShaftStage::Cleared
-        },
+        shaft: before.shaft.unwrap_or(ShaftStage::Rotating),
     }
 }
 
@@ -451,7 +444,7 @@ fn prepared(input: &Input) -> PreparedPicture {
 
 fn result(input: &Input) -> RoomPassResult {
     RoomPassResult {
-        reach: match input.reached {
+        reach: match input.reach {
             ShaftReach::AtPlatform => Reach::Reached(scoped_reach(input)),
             ShaftReach::BeforePlatform => Reach::NotReached,
         },
@@ -657,7 +650,7 @@ fn check_last_pass(id: &str, after: &Snapshot, requests: &[Request]) {
     );
     let Some(last) = passes.last() else {
         assert!(
-            after.clock.is_none() && after.hud_drawn.is_none(),
+            after.clock.is_none() && after.hud.is_none(),
             "{id}: no room pass"
         );
         return;
@@ -677,14 +670,18 @@ fn check_last_pass(id: &str, after: &Snapshot, requests: &[Request]) {
         RoomWork::Locked(bar) => Some(bar),
         RoomWork::Ordinary => None,
     };
-    check(id, "hud_drawn", after.hud_drawn, &bar.is_some());
+    if let Some(wanted) = after.hud {
+        let actual = match (wanted, bar) {
+            (_, None) => RoomHud::Ordinary,
+            (RoomHud::Locked, Some(_)) => RoomHud::Locked,
+            (_, Some(bar)) => match bar.mover {
+                Mover::Player => RoomHud::PlayerLocked,
+                Mover::StationElevator => RoomHud::ElevatorLocked,
+            },
+        };
+        assert_eq!(wanted, actual, "{id}: hud");
+    }
     let Some(bar) = bar else { return };
-    check(
-        id,
-        "hud_held",
-        after.hud_held,
-        &(bar.mover == Mover::StationElevator),
-    );
     check(id, "hud_energy", after.hud_energy, &bar.energy.get());
     check(id, "hud_frame", after.hud_frame, &bar.frame.0);
     check(id, "hud_finished", after.hud_finished, &bar.finished.0);
@@ -818,16 +815,11 @@ fn check_vector(vector: &Vector) {
     check(id, "target", after.target.clone().map(Some), &target);
     check(
         id,
-        "timer_visible",
-        after.timer_visible,
-        &(state.timer.activity == TimerActivity::Active),
+        "timer_activity",
+        after.timer_activity,
+        &state.timer.activity,
     );
-    check(
-        id,
-        "shaft_rotates",
-        after.shaft_rotates,
-        &(state.shaft == ShaftStage::Rotating),
-    );
+    check(id, "shaft", after.shaft, &state.shaft);
     check(id, "events", after.events.clone(), &events);
     check_pictures(id, after, &state, &run.colours);
     check_exchange(id, after, &run);
@@ -842,12 +834,11 @@ fn check_pictures(id: &str, after: &Snapshot, state: &BlackoutState, colours: &P
         WorkPass::Prepared(picture) => pieces(&picture.timer_sprites),
         WorkPass::Finished => Vec::new(),
     };
-    check(
-        id,
-        "final_room_published",
-        after.final_room_published,
-        &(state.pass == WorkPass::Finished),
-    );
+    let publication = match &state.pass {
+        WorkPass::Prepared(_) => RoomPublication::Prepared,
+        WorkPass::Finished => RoomPublication::Published,
+    };
+    check(id, "publication", after.publication, &publication);
     check(
         id,
         "pending_timer_pieces",
@@ -899,12 +890,12 @@ fn check_exchange(id: &str, after: &Snapshot, run: &Run) {
         after.entry_count,
         &run.count(Exchange::Admitted),
     );
-    check(
-        id,
-        "admission_refused",
-        after.admission_refused,
-        &run.exchanges.contains(&Exchange::Refused),
-    );
+    let admission = if run.exchanges.contains(&Exchange::Refused) {
+        Admission::Refused
+    } else {
+        Admission::WithoutRefusal
+    };
+    check(id, "admission", after.admission, &admission);
 }
 
 fn vectors() -> Vec<Vector> {

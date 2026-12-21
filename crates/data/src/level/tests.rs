@@ -103,8 +103,12 @@ fn assert_plain_cell_roundtrip(word: u16, bts: u8) {
     let (resolved, slope) = if let BlockKind::Slope(slope) = block.kind {
         (
             Some(Mark::Slope(SlopeMark {
-                geometry: TerrainGeometry::Quarters([[false; 2]; 2]),
-                flag: RoomMarkFlag::from(bts & 32 != 0),
+                geometry: TerrainGeometry::Quarters([[types::Quarter::Open; 2]; 2]),
+                flag: if bts & 32 != 0 {
+                    RoomMarkFlag::Set
+                } else {
+                    RoomMarkFlag::Clear
+                },
             })),
             Some(slope),
         )
@@ -161,14 +165,19 @@ fn the_first_authored_shape_does_not_alias_a_cartridge_mark() {
 fn replacing_a_slope_kind_keeps_its_packed_mark() {
     use types::room_cell::{CellKind, Mark, SlopeMark, TerrainGeometry};
 
+    use types::Quarter::{Open, Solid};
     for mark in 0..=u8::MAX {
         let source = Block::new(0x1c05, mark);
-        let geometry = TerrainGeometry::Quarters([[true, false], [false, true]]);
+        let geometry = TerrainGeometry::Quarters([[Solid, Open], [Open, Solid]]);
         let mut cell = cell::room_cell(
             source,
             Some(Mark::Slope(SlopeMark {
                 geometry,
-                flag: RoomMarkFlag::from(mark & 0x20 != 0),
+                flag: if mark & 0x20 != 0 {
+                    RoomMarkFlag::Set
+                } else {
+                    RoomMarkFlag::Clear
+                },
             })),
         )
         .unwrap();
@@ -183,25 +192,26 @@ fn replacing_a_slope_kind_keeps_its_packed_mark() {
 }
 
 #[test]
-fn tile_and_slope_encodings_preserve_boolean_fields() {
-    for set in [false, true] {
+fn tile_and_slope_encodings_round_trip_named_fields() {
+    use AxisFlip::{Normal, Reversed};
+    for (x_flip, y_flip, bit5) in [
+        (Normal, Reversed, RoomMarkFlag::Clear),
+        (Reversed, Normal, RoomMarkFlag::Set),
+    ] {
         let tile = Tile {
             number: TileNumber(3),
-            x_flip: set.into(),
-            y_flip: (!set).into(),
+            x_flip,
+            y_flip,
         };
-        let old_tile = canonical::try_to_bytes(&(3_u16, set, !set)).unwrap();
-        assert_eq!(canonical::try_to_bytes(&tile).unwrap(), old_tile);
-        assert_eq!(canonical::from_bytes(&old_tile), Ok(tile));
-
+        let bytes = canonical::try_to_bytes(&tile).unwrap();
+        assert_eq!(canonical::from_bytes(&bytes), Ok(tile));
         let slope = Slope {
             shape: 400,
-            bit5: set.into(),
-            x_flip: (!set).into(),
-            y_flip: set.into(),
+            bit5,
+            x_flip,
+            y_flip,
         };
-        let old_slope = canonical::try_to_bytes(&(400_u16, set, !set, set)).unwrap();
-        assert_eq!(canonical::try_to_bytes(&slope).unwrap(), old_slope);
-        assert_eq!(canonical::from_bytes(&old_slope), Ok(slope));
+        let bytes = canonical::try_to_bytes(&slope).unwrap();
+        assert_eq!(canonical::from_bytes(&bytes), Ok(slope));
     }
 }

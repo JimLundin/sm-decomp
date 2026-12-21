@@ -109,16 +109,10 @@ pub enum GetawayView {
     Room,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum FlybyColourUpdate {
     Keep,
     Publish,
-}
-
-impl From<bool> for FlybyColourUpdate {
-    fn from(publish: bool) -> Self {
-        if publish { Self::Publish } else { Self::Keep }
-    }
 }
 
 impl GetawayView {

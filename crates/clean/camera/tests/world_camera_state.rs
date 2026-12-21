@@ -44,7 +44,7 @@ fn checkpoint_preserves_all_five_quantities() {
         ascent: Ascent::NotRising,
     });
     let checkpoint = toml::to_string(&camera).unwrap();
-    assert!(checkpoint.contains("[last_read]\nbackwards = true\nrising = false\n"));
+    assert!(checkpoint.contains("[last_read]\ntravel = \"Backwards\"\nascent = \"NotRising\"\n"));
     let resumed: Camera = toml::from_str(&checkpoint).unwrap();
     assert_eq!(camera, resumed);
     assert_eq!(resumed.vertical_fraction(), VerticalFraction(u16::MAX));

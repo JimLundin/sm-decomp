@@ -1,15 +1,13 @@
 use crate::replay::explosion::word;
 use crate::replay::{data_failure, result::Outcome};
 use data::map::{MAP_BIT_BYTES, MapCells};
+use game::production::played::departure::{Carry, Room, Run, Scene};
 use game::production::played::landing_site::{
     self, Area, AreaMaps, Entrance, ExploredMap, ShadowTilemaps,
 };
-use game::production::played::{
-    departure::{Carry, Room, Run, Scene},
-    explosion::Cut,
-};
 use game::state::video::VideoMemory;
 use oracle_record::FrameRecord;
+use rooms::landing_load::MapAvailability;
 use scenes::explosion::state::ExplosionStage;
 use types::DoorwayId;
 
@@ -64,15 +62,23 @@ fn placement_and_maps(
         AreaMaps {
             active: ExploredMap {
                 cells: cells(0x07f7)?,
-                available: (w(0x0789)? != 0).into(),
+                available: if w(0x0789)? == 0 {
+                    MapAvailability::Unmapped
+                } else {
+                    MapAvailability::Mapped
+                },
             },
             crateria: ExploredMap {
                 cells: cells(0xcd52)?,
-                available: (crate::source::CRATERIA_MAP_STATION
+                available: if crate::source::CRATERIA_MAP_STATION
                     .read(&record.wram)
                     .map_err(|_| data_failure(Some(record.index), "Crateria map flag"))?
-                    != 0)
-                    .into(),
+                    == 0
+                {
+                    MapAvailability::Unmapped
+                } else {
+                    MapAvailability::Mapped
+                },
             },
         },
     ))
@@ -102,27 +108,29 @@ pub(crate) fn check_placement_and_maps(
                 dependency: "live departure room and exploration".into(),
             })?;
     let (native_room, native_door, native_area, native_maps) = placement_and_maps(record)?;
-    for (equal, field) in [
-        (room.placement.room == native_room.placement.room, "room"),
-        (door == native_door, "door"),
-        (
-            room.placement.camera == native_room.placement.camera,
-            "camera",
-        ),
-        (room.placement.samus == native_room.placement.samus, "samus"),
-        (room.station == native_room.station, "station"),
-        (area == native_area, "area"),
-        (maps.active == native_maps.active, "active-map"),
-        (maps.crateria == native_maps.crateria, "crateria-map"),
-    ] {
-        if !equal {
-            return Err(Outcome::Difference {
-                cut,
-                field: format!("departure.{field}"),
-            });
-        }
-    }
-    Ok(())
+    let field = if room.placement.room != native_room.placement.room {
+        "room"
+    } else if door != native_door {
+        "door"
+    } else if room.placement.camera != native_room.placement.camera {
+        "camera"
+    } else if room.placement.samus != native_room.placement.samus {
+        "samus"
+    } else if room.station != native_room.station {
+        "station"
+    } else if area != native_area {
+        "area"
+    } else if maps.active != native_maps.active {
+        "active-map"
+    } else if maps.crateria != native_maps.crateria {
+        "crateria-map"
+    } else {
+        return Ok(());
+    };
+    Err(Outcome::Difference {
+        cut,
+        field: format!("departure.{field}"),
+    })
 }
 
 pub(super) fn origin(
@@ -136,14 +144,13 @@ pub(super) fn origin(
         room,
         landing: landing_site::State::new(area, maps, shadow),
     };
-    let video = game::exact::encode::dma::seeded(
+    let video = game::state::video::Video::seeded(
         VideoMemory {
             vram: record.vram.to_vec(),
             oam: sprites,
             cgram,
         },
         crate::ppu::registers(&record.ppu),
-        record.ppu.dma.map(crate::replay::landing_site::channel),
         game::state::video::NmiBatch {
             fixed_colour: crate::replay::landing_site::queued_colour(record)?
                 .map(game::state::video::ColourWrite),
@@ -173,7 +180,6 @@ pub(crate) fn check(
         game::production::played::frame::State,
     ),
     record: &FrameRecord,
-    timing: &Cut,
     cut: u64,
 ) -> Result<(), Outcome> {
     let carry = &run.carry;
@@ -202,83 +208,22 @@ pub(crate) fn check(
     if *progress != crate::replay::progress::decode(&record.wram)? {
         return Err(differs("progress"));
     }
-    let (health, settled) = match &run.scene {
-        Scene::Station(state) => (
-            &state.model.carried.health,
-            !matches!(state.model.scene.stage, ExplosionStage::Pending(_)),
-        ),
-        Scene::Flight(state) => (
-            &state.health,
-            state.scene.stage != scenes::zebes::ZebesStage::Pending,
-        ),
+    let health = match &run.scene {
+        Scene::Station(state) => &state.model.carried.health,
+        Scene::Flight(state) => &state.health,
+    };
+    let settled = match &run.scene {
+        Scene::Station(state) => !matches!(state.model.scene.stage, ExplosionStage::Pending(_)),
+        Scene::Flight(state) => state.scene.stage != scenes::zebes::ZebesStage::Pending,
     };
     if *health != crate::replay::health_tail::decode(&record.wram, Some(cut))? {
         return Err(differs("health"));
     }
-    if (settled && matches!(timing, Cut::Finished { .. }))
-        || carry.landing.entrance() == Entrance::LandingSite
-    {
-        if let Some(i) = video
-            .memory
-            .vram
-            .iter()
-            .zip(&record.vram)
-            .position(|(a, b)| a != b)
-        {
-            return Err(differs(&format!("vram[{i}]")));
+    if settled && carry.landing.entrance() == Entrance::Carried {
+        match &run.scene {
+            Scene::Station(_) => super::super::cinematic::departure(record, video, cut)?,
+            Scene::Flight(_) => super::super::cinematic::zebes(record, video, cut)?,
         }
-        let actual = &video.committed;
-        let native = crate::ppu::registers(&record.ppu);
-        if actual.mode7 != native.mode7 || actual.scroll != native.scroll {
-            return Err(differs("affine"));
-        }
-        if matches!(&run.scene, Scene::Flight(_)) && *actual != native {
-            return Err(differs("display"));
-        }
-        let oam = &video.memory.oam;
-        if matches!(&run.scene, Scene::Station(_)) {
-            station_oam(oam, record, cut)?;
-        } else if let Some(i) = oam
-            .low
-            .iter()
-            .flat_map(|e| [e.x, e.y, e.tile, e.attributes])
-            .chain(oam.high)
-            .zip(record.oam.iter().copied())
-            .position(|(a, b)| a != b)
-        {
-            return Err(differs(&format!("oam[{i}]")));
-        }
-        if video
-            .memory
-            .cgram
-            .iter()
-            .map(|c| c.0)
-            .ne(record.cgram.iter().copied())
-        {
-            return Err(differs("palette"));
-        }
-    }
-    Ok(())
-}
-
-fn station_oam(
-    oam: &game::state::video::Oam,
-    record: &FrameRecord,
-    cut: u64,
-) -> Result<(), Outcome> {
-    let (low, high) = record
-        .oam
-        .split_at_checked(512)
-        .ok_or_else(|| data_failure(Some(cut), "departure OAM"))?;
-    let shown = crate::replay::explosion::visible(
-        oam.low.iter().map(|e| [e.x, e.y, e.tile, e.attributes]),
-        &oam.high,
-    );
-    if shown != crate::replay::explosion::visible(low.as_chunks::<4>().0.iter().copied(), high) {
-        return Err(Outcome::Difference {
-            cut,
-            field: "departure.oam".into(),
-        });
     }
     Ok(())
 }

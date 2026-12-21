@@ -3,8 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 
 use effects::quake::{
-    Effects, Offset, Opportunity, Outcome, QuakeDuration, QuakeKind, QuakePhase, QuakeSize, Shake,
-    ShakeOrder, State, Time, drawn_offset, start_or_stop, step,
+    ActorShake, Effects, Offset, Opportunity, Outcome, QuakeDuration, QuakeKind, QuakePhase,
+    QuakeSize, Shake, ShakeOrder, State, Time, drawn_offset, start_or_stop, step,
 };
 use serde::Deserialize;
 
@@ -51,10 +51,22 @@ impl Record {
 }
 
 #[derive(Clone, Copy, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct StartRecord {
-    kind: QuakeKind,
-    frames: u16,
+#[serde(tag = "order", deny_unknown_fields)]
+enum OrderRecord {
+    Start { kind: QuakeKind, frames: u16 },
+    Stop {},
+}
+
+impl From<OrderRecord> for ShakeOrder {
+    fn from(record: OrderRecord) -> Self {
+        match record {
+            OrderRecord::Start { kind, frames } => Self::Start {
+                kind,
+                frames: QuakeDuration(frames),
+            },
+            OrderRecord::Stop {} => Self::Stop,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -79,20 +91,11 @@ enum TimeRecord {
 }
 
 #[derive(Clone, Copy, Deserialize)]
-#[serde(from = "bool")]
-enum ActorShakeRecord {
-    Unasked,
-    Asked,
-}
-
-types::stored_choice!(ActorShakeRecord, false => Unasked, true => Asked);
-
-#[derive(Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct EffectsRecord {
     front: Offset,
     back: Offset,
-    actors: ActorShakeRecord,
+    actor_shake: ActorShake,
 }
 
 #[derive(Deserialize)]
@@ -103,8 +106,8 @@ struct Vector {
     entries: Vec<String>,
     continues: Option<String>,
     before: Record,
-    start: Option<StartRecord>,
-    stop: Option<bool>,
+    #[serde(default)]
+    orders: Vec<OrderRecord>,
     opportunity: Option<OpportunityRecord>,
     time: Option<TimeRecord>,
     drawn: Option<Offset>,
@@ -113,18 +116,6 @@ struct Vector {
 }
 
 impl Vector {
-    fn orders(&self) -> Vec<ShakeOrder> {
-        let start = self.start.map(|start| ShakeOrder::Start {
-            kind: start.kind,
-            frames: QuakeDuration(start.frames),
-        });
-        let stop = match self.stop {
-            Some(true) => Some(ShakeOrder::Stop),
-            Some(false) | None => None,
-        };
-        start.into_iter().chain(stop).collect()
-    }
-
     const fn time(&self) -> Time {
         match self.time {
             None => Time::Running,
@@ -139,18 +130,15 @@ impl Vector {
         Outcome::Updated(Effects {
             front: effects.front,
             back: effects.back,
-            actor_shake: match effects.actors {
-                ActorShakeRecord::Asked => effects::quake::ActorShake::Asked,
-                ActorShakeRecord::Unasked => effects::quake::ActorShake::Unasked,
-            },
+            actor_shake: effects.actor_shake,
         })
     }
 
     fn run(&self, state: &mut State) -> TestResult {
         let id = &self.id;
         assert_eq!(*state, self.before.state()?, "{id}: before");
-        for order in self.orders() {
-            start_or_stop(state, order);
+        for &order in &self.orders {
+            start_or_stop(state, order.into());
         }
         if let Some(drawn) = self.drawn {
             assert_eq!(drawn_offset(*state, self.time()), drawn, "{id}: drawn");

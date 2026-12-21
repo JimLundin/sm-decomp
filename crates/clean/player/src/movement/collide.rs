@@ -4,18 +4,17 @@ use crate::movement::travel::TravelDistance;
 use collision::wrapped_radii_overlap;
 use core::num::Wrapping;
 use types::{
-    Block, Cell, Fixed, GridCell, Heading, Hitbox, Pair, Parity, Parts, Position, Px, Radius,
-    Slope, SlopeFaces, Span, SpanLength, SpanWay, Touch, Way, World, ZERO, fixed, px,
+    Block, Fixed, GridCell, Heading, Hitbox, InsidePoint, InsideTouch, Pair, Parity, Parts,
+    Position, Px, Quarter, Radius, ReachedTouch, Slope, SlopeFaces, Span, SpanCell, SpanLength,
+    SpanWay, Touch, TouchPassage, Way, World, ZERO, fixed, px,
 };
 
 const ONE: Px = Wrapping(1);
 const NONE: Px = Wrapping(0);
 const CELL_BITS: u32 = 4;
 const IN_CELL: Px = Wrapping(15);
-const CELL: Px = Wrapping(16);
 const QUARTER_BITS: u32 = 3;
 const QUARTERS: u16 = 8_191;
-const QUARTER: Px = Wrapping(8);
 const IN_QUARTER: Px = Wrapping(7);
 const FLUSH: u16 = u16::MAX;
 const FAR_PAST: Px = Wrapping(17);
@@ -223,67 +222,38 @@ impl Axis {
         }
     }
 
-    fn stepped(&self, [upper, lower]: [[bool; 2]; 2], k: u16) -> bool {
+    fn stepped(&self, quarters: [[Quarter; 2]; 2], k: u16) -> bool {
         let (lo, hi) = extent(self.across.pixel(), self.rc);
         let first = lo.0 >> QUARTER_BITS;
         let overlaps = |q: u16| {
             q.wrapping_sub(first) & QUARTERS
                 <= (hi.0 >> QUARTER_BITS).wrapping_sub(first) & QUARTERS
         };
-        let half = self.lead() & QUARTER != NONE;
+        let half = usize::from((self.lead().0 >> QUARTER_BITS) & 1);
         let near = k << 1;
         [near, near | 1]
             .into_iter()
             .filter(|&q| overlaps(q))
             .any(|q| {
-                let at = Pair::from_along(self.heading, half, q & 1 != 0);
-                filled_quarter([upper, lower], at)
+                let at = Pair::from_along(self.heading, half, usize::from(q & 1));
+                quarters.get(at.y).and_then(|row| row.get(at.x)) == Some(&Quarter::Solid)
             })
     }
 
     fn slope(&self, s: Slope) -> Option<Moved> {
-        let floor = s.faces == SlopeFaces::Floor;
         let at = Pair {
             x: self.across.pixel(),
             y: self.lead(),
         };
-        let past = past(s, self.heading, at).filter(|_| floor || self.way != Way::Look)?;
-        let by = if floor {
+        let past = past(s, self.heading, at)
+            .filter(|_| s.faces == SlopeFaces::Floor || self.way != Way::Look)?;
+        let by = if s.faces == SlopeFaces::Floor {
             self.dist.pixel() - past
         } else {
             NONE
         };
         Some(self.put(by, self.from.sub(), Some(Stop::Flat)))
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Line {
-    span: Span,
-    heading: Heading,
-    lead: Px,
-    from: Px,
-    step: Px,
-}
-
-impl Line {
-    fn cells(self) -> impl Iterator<Item = (u16, GridCell)> {
-        (0..self.span.length.get())
-            .scan(self.from, move |across, _| {
-                let here = *across;
-                *across += self.step;
-                Some(here)
-            })
-            .map(move |across| {
-                let at = Pair::from_along(self.heading, self.lead, across);
-                (cell(across), GridCell::holding(at))
-            })
-    }
-}
-
-const fn filled_quarter([upper, lower]: [[bool; 2]; 2], at: Pair<bool>) -> bool {
-    let [left, right] = if at.y { lower } else { upper };
-    if at.x { right } else { left }
 }
 
 fn refusing<R>(span: Span, cell: GridCell) -> impl FnOnce(R) -> Refused<R> {
@@ -294,55 +264,51 @@ fn refusing<R>(span: Span, cell: GridCell) -> impl FnOnce(R) -> Refused<R> {
 }
 
 impl<W: World> MovementTurn<'_, W> {
-    fn ask_one(&self, cell: GridCell) -> Asked<Block, W> {
+    fn ask_one(&self, cell: GridCell) -> Asked<SpanCell, W> {
         let span = Span::one(cell);
         (self.world.span(span))().map_err(refusing(span, cell))
     }
 
-    fn follow(&self, block: Block, cell: GridCell) -> Asked<(Block, GridCell), W> {
-        let (mut block, mut at) = (block, cell);
-        while let Block::StandsFor(Some(next)) = block {
-            at = next;
-            block = self.ask_one(at)?;
+    fn follow(
+        &self,
+        mut answer: SpanCell,
+        mut coordinate: GridCell,
+    ) -> Asked<(SpanCell, GridCell), W> {
+        while let Block::StandsFor(Some(next)) = answer.block {
+            coordinate = next;
+            answer = self.ask_one(next)?;
         }
-        if block == Block::StandsFor(None) {
-            return Ok((Block::Air, at));
+        if answer.block == Block::StandsFor(None) {
+            answer.block = Block::Air;
         }
-        Ok((block, at))
+        Ok((answer, coordinate))
     }
 
-    fn resolve(&self, cell: GridCell) -> Asked<(Block, GridCell), W> {
+    fn resolve(&self, cell: GridCell) -> Asked<(SpanCell, GridCell), W> {
         self.follow(self.ask_one(cell)?, cell)
     }
 
-    fn touch(&self, touch: Touch) -> Asked<bool, W> {
+    fn touch(&self, reached: ReachedTouch) -> Asked<TouchPassage, W> {
         self.world
-            .lets_through(touch.cell, touch.way)
+            .lets_through(reached.room_cell, reached.touch.way)
             .map_err(|reason| Refused {
-                question: Question::Touch(touch),
+                question: Question::Touch(reached.touch),
                 reason,
             })
     }
 
-    fn line(&self, a: &Axis) -> Line {
+    fn span(&self, a: &Axis) -> Span {
         let (lo, hi) = extent(a.across.pixel(), a.rc);
         let odd = self.frame.parity == Parity::Odd;
-        let (way, from, step) = match (a.heading.vertical(), odd) {
-            (false, _) => (SpanWay::Down, lo, CELL),
-            (true, false) => (SpanWay::Right, lo, CELL),
-            (true, true) => (SpanWay::Left, hi, -CELL),
+        let (way, from) = match (a.heading.vertical(), odd) {
+            (false, _) => (SpanWay::Down, lo),
+            (true, false) => (SpanWay::Right, lo),
+            (true, true) => (SpanWay::Left, hi),
         };
-        let lead = a.lead();
-        Line {
-            span: Span {
-                first: GridCell::holding(Pair::from_along(a.heading, lead, from)),
-                way,
-                length: SpanLength::across(lo, hi),
-            },
-            heading: a.heading,
-            lead,
-            from,
-            step,
+        Span {
+            first: GridCell::holding(Pair::from_along(a.heading, a.lead(), from)),
+            way,
+            length: SpanLength::across(lo, hi),
         }
     }
 
@@ -351,32 +317,46 @@ impl<W: World> MovementTurn<'_, W> {
             x: b.at.x.pixel(),
             y: edge(b.at.y.pixel(), b.r.y, h),
         };
-        let (Block::Slope(surface), _) = self.resolve(GridCell::holding(at))? else {
+        let (answer, _) = self.resolve(GridCell::holding(at))?;
+        let Block::Slope(surface) = answer.block else {
             return Ok(None);
         };
         Ok(past(surface, h, at))
     }
 
-    pub fn inside(&self, b: Bounds) -> Asked<Vec<Cell>, W> {
+    pub fn inside(&self, b: Bounds) -> Asked<Vec<InsideTouch>, W> {
         let (x, y) = (b.at.x.pixel(), b.at.y.pixel());
         let (top, bottom) = extent(y, b.r.y);
         let [top_row, centre_row, bottom_row] = [top, y, bottom].map(cell);
-        let rows = [
-            Some(bottom),
+        let points = [
+            Some((bottom, InsidePoint::Bottom)),
             if centre_row == bottom_row {
                 None
             } else {
-                Some(y)
+                Some((y, InsidePoint::Centre))
             },
             if top_row != bottom_row && bottom_row ^ centre_row ^ top_row != 0 {
-                Some(top)
+                Some((top, InsidePoint::Top))
             } else {
                 None
             },
         ];
-        rows.into_iter()
+        points
+            .into_iter()
             .flatten()
-            .map(|y| Ok(self.resolve(GridCell::holding(Pair { x, y }))?.1.into()))
+            .map(|(y, point)| {
+                let cell = GridCell::holding(Pair { x, y });
+                let answer = self
+                    .world
+                    .inside_sample(cell)
+                    .map_err(refusing(Span::one(cell), cell))?;
+                let (answer, coordinate) = self.follow(answer, cell)?;
+                Ok(InsideTouch {
+                    cell: coordinate.into(),
+                    room_cell: answer.cell,
+                    point,
+                })
+            })
             .collect()
     }
 
@@ -441,13 +421,13 @@ impl<W: World> MovementTurn<'_, W> {
         if a.dist == ZERO {
             return Ok(None);
         }
-        let (line, world) = (self.line(a), self.world);
-        let mut answers = world.span(line.span);
-        line.cells()
-            .find_map(|slot| {
+        let (span, world) = (self.span(a), self.world);
+        let mut answers = world.span(span);
+        span.geometric_cells()
+            .find_map(|cell| {
                 answers()
-                    .map_err(refusing(line.span, slot.1))
-                    .and_then(|answer| self.block_stop(a, slot, answer))
+                    .map_err(refusing(span, cell))
+                    .and_then(|answer| self.block_stop(a, cell, answer))
                     .transpose()
             })
             .transpose()
@@ -456,18 +436,34 @@ impl<W: World> MovementTurn<'_, W> {
     fn block_stop(
         &mut self,
         axis: &mut Axis,
-        (index, cell): (u16, GridCell),
-        answer: Block,
+        cell: GridCell,
+        answer: SpanCell,
     ) -> Asked<Option<Moved>, W> {
-        let (block, at) = self.follow(answer, cell)?;
-        let touch = Touch {
-            cell: at.into(),
-            way: axis.way,
+        let (
+            SpanCell {
+                cell: room_cell,
+                block,
+            },
+            coordinate,
+        ) = self.follow(answer, cell)?;
+        let reached = ReachedTouch {
+            touch: Touch {
+                cell: coordinate.into(),
+                way: axis.way,
+            },
+            room_cell,
         };
-        self.reached.push(touch);
+        self.reached.push(reached);
         Self::shorten(axis, block);
-        let through = matches!(block, Block::Answered) && self.touch(touch)?;
-        Ok(axis.stop(block, index).filter(|_| !through))
+        if matches!(block, Block::Answered) && self.touch(reached)? == TouchPassage::Open {
+            return Ok(None);
+        }
+        let across = if axis.heading.vertical() {
+            cell.x()
+        } else {
+            cell.y()
+        };
+        Ok(axis.stop(block, across))
     }
 
     pub(crate) fn sideways(&mut self, mut axis: Axis) -> Asked<Moved, W> {
@@ -489,8 +485,11 @@ impl<W: World> MovementTurn<'_, W> {
     }
 
     pub(crate) fn slope_check(&self, b: Bounds, h: Heading) -> Asked<Option<Px>, W> {
-        let floor = h == Heading::Down;
-        let past = self.sloped(b, h)?.filter(|p| !floor || *p != NONE);
-        Ok(past.map(|past| past * if floor { -ONE } else { ONE }))
+        let past = self.sloped(b, h)?;
+        if h == Heading::Down {
+            Ok(past.filter(|past| *past != NONE).map(|past| past * -ONE))
+        } else {
+            Ok(past)
+        }
     }
 }
