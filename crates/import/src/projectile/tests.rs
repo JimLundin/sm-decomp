@@ -347,21 +347,10 @@ fn impact_has_no_trail_selector_and_one_pose_cannot_have_two_muzzle_heights() {
     ));
 }
 
-fn rom() -> Option<Rom> {
-    let path = crate::rom::test_rom_path();
-    if !path.exists() {
-        return None;
-    }
-    let image = std::fs::read(path).unwrap();
-    assert!(Rom::new(image.clone()).is_ok(), "ROM identity");
-    Some(Rom::new(image).unwrap())
-}
-
 #[test]
+#[ignore = "requires the player's ROM"]
 fn vanilla_import_reconstructs_every_imported_field_without_printing_content() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let rom = cartridge.lorom();
     let imported = import(rom).unwrap();
     let power = &imported.content.power;

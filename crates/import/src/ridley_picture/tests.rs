@@ -1,10 +1,9 @@
 use super::{RidleyLook, import};
-use crate::rom::Rom;
 
 #[test]
 #[ignore = "player ROM"]
 fn imports_ordinary_ridley_art() {
-    let rom = Rom::new(std::fs::read(crate::rom::test_rom_path()).unwrap()).unwrap();
+    let rom = crate::rom::required_rom();
     let art = import(rom.lorom()).unwrap();
     for (look, total) in [
         (RidleyLook::Rest, 26),

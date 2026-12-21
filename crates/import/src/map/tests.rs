@@ -1,18 +1,10 @@
 use super::*;
-use crate::rom::Rom;
 use data::room::Area;
 
-fn rom() -> Option<Rom> {
-    let path = crate::rom::test_rom_path();
-    let image = std::fs::read(path).ok()?;
-    Rom::new(image).ok()
-}
-
 #[test]
+#[ignore = "requires the player's ROM"]
 fn every_mapped_area_loads_from_the_rom() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let maps = load(cartridge.lorom()).unwrap();
     assert_eq!(maps.0.len(), MAPPED_AREAS.len());
     for map in &maps.0 {

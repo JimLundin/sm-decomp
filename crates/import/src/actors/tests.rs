@@ -2,11 +2,6 @@ use super::*;
 use crate::rom::Rom;
 use data::assets::actors::SPECIES;
 
-fn rom() -> Option<Rom> {
-    let path = crate::rom::test_rom_path();
-    Some(Rom::new(std::fs::read(path).ok()?).unwrap())
-}
-
 fn image(at: RomAddress, bytes: &[u8]) -> Vec<u8> {
     let mut image = vec![0; 0x20_0000];
     let offset = Lorom::new(&image).file_offset(at).unwrap();
@@ -74,8 +69,9 @@ fn a_palette_row_is_sixteen_little_endian_words() {
 }
 
 #[test]
+#[ignore = "requires the player's ROM"]
 fn every_registered_species_and_the_shared_palettes_import_from_the_rom() {
-    let Some(rom) = rom() else { return };
+    let rom = crate::rom::required_rom();
     let actors = import(rom.lorom()).unwrap();
     let depths = drawing_depths(rom.lorom()).unwrap();
     assert_eq!(

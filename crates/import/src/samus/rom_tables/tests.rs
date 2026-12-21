@@ -1,5 +1,4 @@
 use super::*;
-use crate::rom::Rom;
 use crate::samus::rom_tables::records::{PoseFacing, Shot};
 use types::weapons::FiringDirection;
 
@@ -117,17 +116,10 @@ fn a_bad_movement_type_or_shot_names_its_pose() {
     );
 }
 
-fn rom() -> Option<Rom> {
-    let path = crate::rom::test_rom_path();
-    let image = std::fs::read(path).ok()?;
-    Some(Rom::new(image).unwrap())
-}
-
 #[test]
+#[ignore = "requires the player's ROM"]
 fn the_pose_table_decodes_as_the_bank_log_says() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let poses = crate::samus::rom_tables::poses(cartridge.lorom()).unwrap();
     assert_eq!(poses.len(), POSE_COUNT);
     assert_eq!(

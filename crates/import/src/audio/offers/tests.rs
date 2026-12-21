@@ -1,6 +1,5 @@
 use super::*;
 use crate::audio;
-use crate::rom::{Rom, test_rom_path};
 use data::assets::audio::{
     CueId::{
         BackgroundSilence, Beam, BeamImpact, BlockBreaksOnContact, BlockCrumbles, Boosting,
@@ -20,7 +19,7 @@ use std::collections::BTreeMap;
 #[test]
 #[ignore = "player ROM"]
 fn cartridge_and_authored_occasions_import_as_one_complete_bank() {
-    let rom = Rom::new(std::fs::read(test_rom_path()).unwrap()).unwrap();
+    let rom = crate::rom::required_rom();
     let bank = audio::effect_bank(&rom).unwrap();
     let rows = Vec::from(bank)
         .into_iter()
@@ -121,7 +120,7 @@ fn overwrite(image: &mut [u8], bank: u8, offset: u16, replacement: &[u8]) {
 #[test]
 #[ignore = "player ROM"]
 fn bank_refuses_corrupt_calls_operands_and_script_bindings() {
-    let image = std::fs::read(test_rom_path()).unwrap();
+    let image = crate::rom::test_image();
     let faults: &[(_, _, &[_], _, _)] = &[
         (0x90, 0xa41c, &[0x03], Footstep, Why::Unknown),
         (0x90, 0xb8df, &0xc291_u16.to_le_bytes(), Beam, Why::Unknown),
@@ -162,7 +161,7 @@ fn bank_refuses_corrupt_calls_operands_and_script_bindings() {
 #[test]
 #[ignore = "player ROM"]
 fn scene_and_block_import_use_the_same_named_occasions() {
-    let mut image = std::fs::read(test_rom_path()).unwrap();
+    let mut image = crate::rom::test_image();
     let rom = Lorom::new(&image);
     assert_eq!(
         discovery_offers(rom),

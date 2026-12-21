@@ -1,13 +1,6 @@
 use super::*;
-use crate::rom::Rom;
 use crate::samus::rom_tables::records::animation::AnimationFrame;
 use data::dma::{Graphics, GraphicsRef};
-
-fn rom() -> Option<Rom> {
-    let path = crate::rom::test_rom_path();
-    let image = std::fs::read(path).ok()?;
-    Some(Rom::new(image).unwrap())
-}
 
 #[test]
 fn a_definition_is_a_long_source_and_two_sizes() {
@@ -73,10 +66,9 @@ fn the_parts_constructor_keeps_definitions_seven_bytes_apart() {
 }
 
 #[test]
+#[ignore = "requires the player's ROM"]
 fn the_tables_decode_as_the_bank_logs_say() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let poses = crate::samus::rom_tables::poses(cartridge.lorom()).unwrap();
     let delays = crate::samus::rom_tables::animation::delays(cartridge.lorom(), &poses).unwrap();
     let tiles = load(cartridge.lorom(), &delays, &poses).unwrap();

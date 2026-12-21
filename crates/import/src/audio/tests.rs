@@ -1,14 +1,10 @@
 use super::*;
 use data::assets::audio::{CueId, SoundGroup, Unfit, cue_name};
 
-fn rom() -> Option<Rom> {
-    let path = crate::rom::test_rom_path();
-    Some(Rom::new(std::fs::read(path).ok()?).unwrap())
-}
-
 #[test]
+#[ignore = "requires the player's ROM"]
 fn corridor_carries_the_arrangement_selected_at_its_entrance() {
-    let Some(rom) = rom() else { return };
+    let rom = crate::rom::required_rom();
     let opening = resident_ceres(&rom, CERES_ELEVATOR_ROOM).unwrap();
     let carried = resident_ceres(&rom, MAGNET_STAIRS_ROOM).unwrap();
     let entered = resident_ceres(&rom, DEAD_SCIENTIST_ROOM).unwrap();

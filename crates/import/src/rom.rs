@@ -1,7 +1,7 @@
 use sha2::{Digest as _, Sha256};
 
 #[cfg(test)]
-pub(crate) fn test_rom_path() -> std::path::PathBuf {
+fn test_rom_path() -> std::path::PathBuf {
     let Some(path) = std::env::var_os("SM_ROM") else {
         return std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rom/sm.smc");
     };
@@ -9,10 +9,28 @@ pub(crate) fn test_rom_path() -> std::path::PathBuf {
 }
 
 #[cfg(test)]
+pub(crate) fn required_rom() -> Rom {
+    let image = std::fs::read(test_rom_path()).expect("reading the player's ROM");
+    Rom::new(image)
+        .map_err(|_| "unsupported ROM")
+        .expect("expected the supported player ROM")
+}
+
+#[cfg(test)]
+pub(crate) fn test_image() -> Vec<u8> {
+    required_rom().image.into_vec()
+}
+
+#[cfg(test)]
 pub(crate) fn write_test_words(image: &mut [u8], address: RomAddress, words: &[u16]) {
     let start = Lorom::new(image).file_offset(address).unwrap();
-    for (bytes, word) in image[start..].as_chunks_mut::<2>().0.iter_mut().zip(words) {
-        bytes.copy_from_slice(&word.to_le_bytes());
+    let mut bytes = &mut image[start..];
+    for word in words {
+        let (target, rest) = bytes
+            .split_first_chunk_mut::<2>()
+            .expect("room for a test word");
+        *target = word.to_le_bytes();
+        bytes = rest;
     }
 }
 

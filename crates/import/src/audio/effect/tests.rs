@@ -1,7 +1,6 @@
 use super::*;
 use crate::audio::{MUSIC_UPLOADS, tests::blocks};
 use crate::reader::Reader as RomReader;
-use crate::rom::{Rom, test_rom_path};
 
 const fn definition(group: SoundGroup, byte: u8, parts: usize) -> ClipSource {
     ClipSource {
@@ -113,7 +112,7 @@ fn cue_directory_slots_cannot_supply_part_lists() {
 #[test]
 #[ignore = "player ROM"]
 fn the_shaft_clip_resolves_in_the_boss_resident_library() {
-    let rom = Rom::new(std::fs::read(test_rom_path()).unwrap()).unwrap();
+    let rom = crate::rom::required_rom();
     let read = RomReader::new(rom.lorom(), "shaft audio upload");
     let common = Upload::read(read, MUSIC_UPLOADS).unwrap();
     let boss_upload = read.advance(MUSIC_UPLOADS, 0x24).unwrap();

@@ -47,7 +47,7 @@ fn station_assets_preserve_order_and_signed_coefficients() {
 #[test]
 #[ignore = "player ROM"]
 fn the_placed_vent_and_all_four_puff_directions_use_separate_contact_families() {
-    let rom = crate::rom::Rom::new(std::fs::read(crate::rom::test_rom_path()).unwrap()).unwrap();
+    let rom = crate::rom::required_rom();
     let figures = vent::figures(rom.lorom()).unwrap();
     assert_eq!(figures.placed.pieces().len(), 0);
     assert_eq!(figures.placed.contact_boxes().len(), 1);

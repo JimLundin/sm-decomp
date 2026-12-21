@@ -1,14 +1,8 @@
 use super::*;
-use crate::rom::Rom;
 use data::assets::art::{BackgroundPriority, Colour, PaletteRow, TileRef};
 use data::assets::art::{Tile, TileSheet};
 use data::assets::tilesets::{BRINSTAR, CERES, SHARED_BLOCKS};
 use data::level::AxisFlip;
-
-fn rom() -> Option<Rom> {
-    let path = crate::rom::test_rom_path();
-    Some(Rom::new(std::fs::read(path).ok()?).unwrap())
-}
 
 #[test]
 fn an_entry_is_four_little_endian_words_in_reading_order_each_a_cell() {
@@ -59,10 +53,9 @@ fn tiles_and_palettes_that_end_partway_are_refused() {
 }
 
 #[test]
+#[ignore = "requires the player's ROM"]
 fn every_registered_tileset_imports_from_the_rom() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let world = crate::world::import(cartridge.lorom(), &crate::world::LOADED).unwrap();
     let tilesets = import(cartridge.lorom(), &world).unwrap();
     assert_eq!(tilesets.shared.looks.len(), usize::from(SHARED_BLOCKS));

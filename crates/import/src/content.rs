@@ -125,7 +125,7 @@ pub fn content(image: &Rom) -> Result<(Content, Places), Refused> {
 #[cfg(test)]
 mod tests {
     use super::content;
-    use crate::rom::{Rom, test_rom_path};
+
     use actors::bosses::ridley::picture_program::PictureProgramKind;
     use actors::door::DoorVariant;
     use actors::vent::puff::VentFacing;
@@ -136,7 +136,7 @@ mod tests {
     fn pinned_rom_content_round_trips_through_the_runtime_codec() {
         use data::assets::Content;
 
-        let image = Rom::new(std::fs::read(test_rom_path()).unwrap()).unwrap();
+        let image = crate::rom::required_rom();
         let (imported, _) = content(&image).unwrap();
         imported.validate().unwrap();
         let encoded = canonical::try_to_bytes(&imported).unwrap();
@@ -181,7 +181,7 @@ mod tests {
         use crate::samus;
         use data::assets::samus::body::{Body, Standing};
 
-        let image = Rom::new(std::fs::read(test_rom_path()).unwrap()).unwrap();
+        let image = crate::rom::required_rom();
         let lorom = image.lorom();
         let tables = samus::read_tables(lorom).unwrap();
         let paces = samus::rom_tables::animation::paces(lorom).unwrap();
@@ -198,7 +198,7 @@ mod tests {
     #[test]
     #[ignore = "player ROM"]
     fn imports_the_six_actor_program_families_with_their_content() {
-        let image = Rom::new(std::fs::read(test_rom_path()).unwrap()).unwrap();
+        let image = crate::rom::required_rom();
         let (assets, _) = content(&image).unwrap();
         let looks = &assets.looks;
         assert_ne!(

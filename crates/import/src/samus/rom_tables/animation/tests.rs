@@ -1,5 +1,4 @@
 use super::*;
-use crate::rom::Rom;
 use crate::samus::rom_tables::records::animation::{SCREW_ATTACK_WALL_JUMP_FRAME, WALL_JUMP_FRAME};
 
 #[test]
@@ -58,17 +57,10 @@ fn a_wall_jump_reaches_past_its_first_end_and_a_list_without_one_fails() {
     assert_eq!(decode_delays(&[0x01, 0xFD]), None);
 }
 
-fn rom() -> Option<Rom> {
-    let path = crate::rom::test_rom_path();
-    let image = std::fs::read(path).ok()?;
-    Some(Rom::new(image).unwrap())
-}
-
 #[test]
+#[ignore = "requires the player's ROM"]
 fn the_delay_lists_decode_as_the_bank_log_says() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let poses = crate::samus::rom_tables::poses(cartridge.lorom()).unwrap();
     let delays = crate::samus::rom_tables::animation::delays(cartridge.lorom(), &poses).unwrap();
     let delay = |pose: u16, frame: u16| delays.of(PoseId(pose))?.at(AnimationFrame(frame));
@@ -102,10 +94,9 @@ fn the_delay_lists_decode_as_the_bank_log_says() {
 }
 
 #[test]
+#[ignore = "requires the player's ROM"]
 fn a_spin_jumps_list_runs_on_to_its_wall_jump_frame() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let poses = crate::samus::rom_tables::poses(cartridge.lorom()).unwrap();
     let delays = crate::samus::rom_tables::animation::delays(cartridge.lorom(), &poses).unwrap();
     let delay = |pose: u16, frame: u16| delays.of(PoseId(pose))?.at(AnimationFrame(frame));

@@ -1,5 +1,4 @@
 use super::*;
-use crate::rom::Rom;
 use std::collections::{BTreeMap, BTreeSet};
 use types::room_cell::RoomMarkFlag;
 
@@ -213,17 +212,10 @@ fn loading_records_each_location() {
     );
 }
 
-fn rom() -> Option<Rom> {
-    let path = crate::rom::test_rom_path();
-    let image = std::fs::read(path).ok()?;
-    Some(Rom::new(image).unwrap())
-}
-
 #[test]
+#[ignore = "requires the player's ROM"]
 fn the_morph_ball_room_decodes_as_the_bank_log_says() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let (loaded, addresses) = Rooms::load(cartridge.lorom(), &[RoomKey::MORPH_BALL_ROOM]).unwrap();
     let id = loaded.map().id(RoomKey::MORPH_BALL_ROOM).unwrap();
     let room = loaded.get(id).unwrap();
@@ -367,10 +359,9 @@ fn append_room_targets(
 }
 
 #[test]
+#[ignore = "requires the player's ROM"]
 fn every_rooms_conditions_name_only_known_events() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let rooms = every_room(cartridge.lorom());
     assert_eq!(rooms.len(), 262);
     let events: BTreeSet<Event> = rooms

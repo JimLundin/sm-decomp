@@ -1,5 +1,4 @@
 use super::*;
-use crate::rom::Rom;
 use data::assets::audio::{CueId, EffectOffer};
 use data::level::{BlockKind, BombableBts, PlmChoice};
 use data::room::Area;
@@ -14,11 +13,6 @@ fn put(image: &mut [u8], offset: u16, bytes: &[u8]) {
 
 fn words(values: &[u16]) -> Vec<u8> {
     values.iter().flat_map(|word| word.to_le_bytes()).collect()
-}
-
-fn rom() -> Option<Rom> {
-    let path = crate::rom::test_rom_path();
-    Rom::new(std::fs::read(path).ok()?).ok()
 }
 
 fn invented() -> Vec<u8> {
@@ -146,10 +140,9 @@ fn an_empty_pattern_line_is_refused() {
 }
 
 #[test]
+#[ignore = "requires the player's ROM"]
 fn the_games_reactions_import_with_their_marks() {
-    let Some(rom) = rom() else {
-        return;
-    };
+    let rom = crate::rom::required_rom();
     let (reactions, places) = load_with_places(rom.lorom()).unwrap();
     assert_eq!(reactions.all().len(), ENTRIES.len());
     for (reaction, index) in reactions.all().iter().zip(0_u16..) {

@@ -1,15 +1,8 @@
 use super::*;
-use crate::rom::Rom;
 use crate::samus::rom_tables::records::animation::AnimationFrame;
 use crate::samus::rom_tables::records::spritemap::Half;
 use data::pose::PoseId;
 use data::spritemap::{SpriteAttributes, SpriteSize, Spritemap, SpritemapEntry};
-
-fn rom() -> Option<Rom> {
-    let path = crate::rom::test_rom_path();
-    let image = std::fs::read(path).ok()?;
-    Some(Rom::new(image).unwrap())
-}
 
 #[test]
 fn a_half_adds_the_frame_to_its_poses_first_index() {
@@ -34,10 +27,9 @@ fn a_half_adds_the_frame_to_its_poses_first_index() {
 }
 
 #[test]
+#[ignore = "requires the player's ROM"]
 fn the_spritemaps_decode_as_the_bank_logs_say() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let maps = load(cartridge.lorom()).unwrap();
     let top = maps.index(Half::Top, PoseId(1), AnimationFrame(0)).unwrap();
     let bottom = maps

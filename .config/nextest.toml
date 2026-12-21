@@ -1,3 +1,6 @@
+[profile.default]
+default-filter = "not (package(verify) & (test(=replay::tests::indexed_recorded_case_receipt) | test(=replay::hud::tests::complete_origin_restore_and_actual_tilemap_preserve_observations)))"
+
 [[profile.default.overrides]]
 filter = "package(verify) & test(=replay::played::declarations::lock::tests::the_committed_runs_agree_with_the_lock)"
 priority = 100

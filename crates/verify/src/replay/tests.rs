@@ -65,9 +65,7 @@ fn native_control_production_receipt() {
 #[ignore = "private pinned indexed captures"]
 fn indexed_recorded_case_receipt() {
     let index = Index::parse(include_str!("../../../../scenarios/replay/index.toml")).unwrap();
-    let Ok(id) = std::env::var("SM_REPLAY_CASE") else {
-        return;
-    };
+    let id = std::env::var("SM_REPLAY_CASE").expect("set SM_REPLAY_CASE to an indexed capture");
     let case = index.cases.iter().find(|case| case.id.0 == id).unwrap();
     let path = |name| {
         std::env::var_os(name)
@@ -79,7 +77,7 @@ fn indexed_recorded_case_receipt() {
         bundle: path("SM_BUNDLE"),
         rom: path("SM_ROM"),
         native: path("SM_AUDIO_NATIVE"),
-        lock: std::path::PathBuf::from("scenarios/locks/lsnes.toml"),
+        lock: replay_lock(),
     };
     let result = run(case, &sources);
     std::io::stdout()
@@ -87,4 +85,12 @@ fn indexed_recorded_case_receipt() {
         .write_all(toml::to_string(&result).unwrap().as_bytes())
         .unwrap();
     assert_eq!(result.outcome, Outcome::Pass);
+}
+
+fn replay_lock() -> std::path::PathBuf {
+    let Some(path) = std::env::var_os("SM_LOCK") else {
+        return std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../scenarios/locks/lsnes.toml");
+    };
+    path.into()
 }

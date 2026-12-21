@@ -3,10 +3,9 @@ use super::*;
 #[test]
 #[ignore = "requires independently qualified corrected-origin WRAM"]
 fn complete_origin_restore_and_actual_tilemap_preserve_observations() {
-    let Some(path) = std::env::var_os("SM_FRAME_HUD_WRAM") else {
-        return;
-    };
-    let wram = std::fs::read(path).unwrap();
+    let path = std::env::var_os("SM_FRAME_HUD_WRAM")
+        .expect("set SM_FRAME_HUD_WRAM to the qualified HUD capture");
+    let wram = std::fs::read(path).expect("reading the qualified HUD capture");
     let state = decode_state(&wram).unwrap();
     let restored: hud::HudState =
         canonical::from_bytes(&canonical::try_to_bytes(&state).unwrap()).unwrap();

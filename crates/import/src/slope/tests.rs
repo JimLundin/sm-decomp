@@ -1,5 +1,4 @@
 use super::*;
-use crate::rom::Rom;
 use types::Quarter::{Open, Solid};
 
 #[test]
@@ -28,17 +27,10 @@ fn the_tables_decode_shape_by_shape() {
     assert_eq!(surface.factor, 0x00c0);
 }
 
-fn rom() -> Option<Rom> {
-    let path = crate::rom::test_rom_path();
-    let image = std::fs::read(path).ok()?;
-    Some(Rom::new(image).unwrap())
-}
-
 #[test]
+#[ignore = "requires the player's ROM"]
 fn the_rom_holds_the_bank_log_shapes() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let slopes = load(cartridge.lorom()).unwrap();
     let square = |shape| match slopes.shape(shape) {
         Some(Shape::Square(square)) => square.quarters,

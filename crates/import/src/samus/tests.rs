@@ -1,15 +1,8 @@
 use super::rom_tables::records::tiles::TileDefinitionId;
 use super::*;
-use crate::rom::Rom;
 use data::assets::samus::map::{MAP, id_of, key_of};
 use player::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Pose, Sprite, Turn};
 use types::Facing;
-
-fn rom() -> Option<Rom> {
-    let path = crate::rom::test_rom_path();
-    let image = std::fs::read(path).ok()?;
-    Some(Rom::new(image).unwrap())
-}
 
 #[test]
 fn every_imported_figure_maps_back_to_its_own_pose_id() {
@@ -31,15 +24,20 @@ fn every_imported_figure_maps_back_to_its_own_pose_id() {
 }
 
 #[test]
+#[ignore = "requires the player's ROM"]
 fn every_pose_of_hers_imports_with_its_frames() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let assets = import(cartridge.lorom()).unwrap();
-    assert_eq!(assets.clips.len(), MAP.len());
-    for (asset, entry) in assets.clips.iter().zip(MAP) {
+    assert!(
+        assets
+            .clips
+            .iter()
+            .map(|clip| clip.figure)
+            .eq(MAP.iter().map(|entry| entry.figure()))
+    );
+    for entry in MAP {
+        let asset = assets.clip(entry.figure()).expect("imported pose");
         assert_eq!(asset.figure, entry.figure());
-        assert_eq!(assets.clip(entry.figure()), Some(asset));
         assert!(!asset.frames.is_empty(), "{:?}", entry.id);
         assert!(
             asset.frames.iter().any(|frame| frame.top.is_some()),
@@ -55,11 +53,12 @@ fn every_pose_of_hers_imports_with_its_frames() {
 #[test]
 #[ignore = "requires the player's ROM"]
 fn sheet_uploads_preserve_the_queued_ids_and_tile_pixels() {
-    let cartridge = rom().expect("player ROM required");
+    let cartridge = crate::rom::required_rom();
     let tables = read_tables(cartridge.lorom()).unwrap();
     let body = from_tables(&tables).unwrap();
-    let frames = MAP.iter().zip(&body.clips).flat_map(|(entry, pictures)| {
-        pictures
+    let frames = MAP.iter().flat_map(|entry| {
+        body.clip(entry.figure())
+            .expect("imported pose")
             .frames
             .iter()
             .enumerate()
@@ -95,10 +94,13 @@ fn check_upload(tables: &Tables, body: &SamusAssets, id: TileDefinitionId, tiles
     };
     let check_strip = |source, len, strip: &TileStrip| {
         let native = tables.graphics.bytes(source, len).unwrap();
-        assert_eq!(strip.tiles().0.len(), native.len() / 32);
-        for (tile, packed) in strip.tiles().0.iter().zip(native.as_chunks::<32>().0) {
-            check_pixels(tile, packed, id);
+        let (tiles, remainder) = native.as_chunks::<32>();
+        assert_eq!(remainder.len(), 0);
+        let mut packed = tiles.iter();
+        for tile in &strip.tiles().0 {
+            check_pixels(tile, packed.next().expect("source tile"), id);
         }
+        assert!(packed.next().is_none());
     };
     check_strip(definition.source, first, &upload.first);
     assert_eq!(upload.second.is_some(), definition.second != 0);
@@ -114,16 +116,16 @@ fn check_upload(tables: &Tables, body: &SamusAssets, id: TileDefinitionId, tiles
 #[test]
 #[ignore = "requires the player's ROM"]
 fn shown_steps_project_the_cartridge_picture_and_strip_rows() {
-    let cartridge = rom().expect("player ROM required");
+    let cartridge = crate::rom::required_rom();
     let rom = cartridge.lorom();
     let tables = read_tables(rom).unwrap();
     let raw = from_tables(&tables).unwrap();
     let paces = rom_tables::animation::paces(rom).unwrap();
     let imported = art_from_tables(&tables, &paces).unwrap();
     let mut shifted = 0_usize;
-    let projected = imported.clips.poses().iter().zip(&raw.clips);
-    let frames = projected.flat_map(|(pose, source)| {
-        source
+    let frames = imported.clips.poses().iter().flat_map(|pose| {
+        raw.clip(pose.figure)
+            .expect("source pose")
             .frames
             .iter()
             .enumerate()

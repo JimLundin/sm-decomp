@@ -1,13 +1,8 @@
-use crate::rom::{Lorom, Rom};
+use crate::rom::Lorom;
 use data::assets::start::StartKey;
 use data::assets::world::{doorways::FALLING_TILE_TO_ELEVATOR, rooms::CERES_ELEVATOR_ROOM};
 use data::room::Area;
 use types::NamedStart;
-
-fn rom() -> Option<Rom> {
-    let path = crate::rom::test_rom_path();
-    Some(Rom::new(std::fs::read(path).ok()?).unwrap())
-}
 
 fn put(image: &mut [u8], at: usize, words: &[u16]) {
     for (slot, word) in image[at..].as_chunks_mut::<2>().0.iter_mut().zip(words) {
@@ -121,10 +116,9 @@ fn a_named_start_beyond_its_list_is_refused() {
 }
 
 #[test]
+#[ignore = "requires the player's ROM"]
 fn the_named_starts_are_the_landing_site_and_ceres_elevator_shaft() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let starts = super::starts(cartridge.lorom()).unwrap();
     let station = starts.named(NamedStart::StationStart).unwrap();
     assert_eq!(station.room, Some(CERES_ELEVATOR_ROOM));

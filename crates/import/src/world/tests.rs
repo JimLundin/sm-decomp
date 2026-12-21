@@ -1,14 +1,8 @@
 use super::*;
-use crate::rom::Rom;
 use data::assets::tilesets::{TILESETS as REGISTERED_TILESETS, name as tileset_name};
 use data::assets::world::doorways::{DOORWAYS as REGISTERED_DOORWAYS, name as doorway_name};
 use data::assets::world::rooms::{ROOMS, name};
 use data::assets::world::{BossKind, Event, Set};
-
-fn rom() -> Option<Rom> {
-    let path = crate::rom::test_rom_path();
-    Some(Rom::new(std::fs::read(path).ok()?).unwrap())
-}
 
 #[test]
 fn every_registered_room_has_one_place() {
@@ -112,10 +106,9 @@ fn a_partial_arrival_record_is_refused() {
 }
 
 #[test]
+#[ignore = "requires the player's ROM"]
 fn every_loaded_doorway_preserves_its_arrival_content() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let image = cartridge.lorom();
     let world = import(image, &LOADED).unwrap();
     for (id, pointer) in DOORWAYS {
@@ -158,10 +151,9 @@ fn destination_name(world: &World, exit: world::Door) -> &str {
 }
 
 #[test]
+#[ignore = "requires the player's ROM"]
 fn a_door_names_the_room_it_leads_to_by_id() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let world = import(cartridge.lorom(), &[MORPH_BALL_ROOM, CERES_RIDLEY_ROOM]).unwrap();
     let leads_to = |id| {
         let mut names: Vec<_> = world
@@ -187,10 +179,9 @@ fn a_door_names_the_room_it_leads_to_by_id() {
 }
 
 #[test]
+#[ignore = "requires the player's ROM"]
 fn a_door_to_an_unregistered_room_is_refused() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     assert!(matches!(
         import(cartridge.lorom(), &[GREEN_HILL_ZONE]),
         Err(error) if error.why == Why::Unknown && error.record.starts_with(&format!("room {} door ", GREEN_HILL_ZONE.0)) && error.record.ends_with(" destination")
@@ -247,10 +238,9 @@ fn assert_door_destinations(world: &World, id: RoomId, room: &Room, decoded: &ro
 }
 
 #[test]
+#[ignore = "requires the player's ROM"]
 fn each_room_holds_what_the_decoder_reads() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let ids = LOADED;
     let world = import(cartridge.lorom(), &ids).unwrap();
     for id in ids {
@@ -320,10 +310,9 @@ fn only_the_item_colour_flag_changes_the_imported_lighting_policy() {
 }
 
 #[test]
+#[ignore = "requires the player's ROM"]
 fn imported_room_lighting_survives_unrelated_header_flags() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let decoded = decode(cartridge.lorom(), CERES_ELEVATOR_ROOM).unwrap();
     let imported = |flags| {
         let mut room = decoded.clone();
@@ -347,10 +336,9 @@ fn imported_room_lighting_survives_unrelated_header_flags() {
 }
 
 #[test]
+#[ignore = "requires the player's ROM"]
 fn every_loaded_version_holds_a_block_for_each_of_its_rooms_and_its_screens_scroll_areas() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let world = import(cartridge.lorom(), &LOADED).unwrap();
     for room in world.rooms() {
         let versions = room.conditional.iter().map(|entry| &entry.version);
@@ -363,10 +351,9 @@ fn every_loaded_version_holds_a_block_for_each_of_its_rooms_and_its_screens_scro
 }
 
 #[test]
+#[ignore = "requires the player's ROM"]
 fn a_version_short_of_blocks_or_scroll_areas_or_with_unknown_setup_code_is_refused() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let id = DEAD_SCIENTIST_ROOM;
     let decoded = room::decode(cartridge.lorom(), key(id).unwrap()).unwrap();
     let import = |change: fn(&mut RoomState)| {
@@ -398,10 +385,9 @@ fn a_version_short_of_blocks_or_scroll_areas_or_with_unknown_setup_code_is_refus
 }
 
 #[test]
+#[ignore = "requires the player's ROM"]
 fn each_doorway_names_the_rule_its_door_code_runs() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let world = import(cartridge.lorom(), &LOADED).unwrap();
     for &(id, _) in &DOORWAYS {
         let rule = world.doorway(id).map(|doorway| doorway.rule);
@@ -538,10 +524,9 @@ fn a_room_without_mounted_vents_may_be_entered_any_way() {
 }
 
 #[test]
+#[ignore = "requires the player's ROM"]
 fn the_imported_shafts_escape_holds_mounted_vents_and_every_way_in_runs_its_entry_rule() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let world = import(cartridge.lorom(), &LOADED).unwrap();
     let starts = crate::start::starts(cartridge.lorom()).unwrap();
     let mounted: Vec<_> = world

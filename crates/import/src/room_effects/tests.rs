@@ -3,8 +3,7 @@ use super::*;
 #[test]
 #[ignore = "requires the player's ROM"]
 fn authenticated_release_supplies_both_effects() {
-    let path = std::env::var_os("SM_ROM").unwrap();
-    let rom = crate::rom::Rom::new(std::fs::read(path).unwrap()).unwrap();
+    let rom = crate::rom::required_rom();
     let art = shaft_burst(rom.lorom()).unwrap();
     assert!(
         art.smoke

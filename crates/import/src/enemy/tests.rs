@@ -1,5 +1,4 @@
 use super::*;
-use crate::rom::Rom;
 
 fn file(bank: u8, offset: u16) -> usize {
     (usize::from(bank & 0x7f) << 15) | usize::from(offset & 0x7fff)
@@ -112,17 +111,10 @@ fn the_species_map_gives_dense_ids_in_load_order() {
     assert_eq!(SpeciesMap::new(repeated), None);
 }
 
-fn rom() -> Option<Rom> {
-    let path = crate::rom::test_rom_path();
-    let image = std::fs::read(path).ok()?;
-    Some(Rom::new(image).unwrap())
-}
-
 #[test]
+#[ignore = "requires the player's ROM"]
 fn the_morph_ball_rooms_enemies_decode_as_the_bank_logs_say() {
-    let Some(cartridge) = rom() else {
-        return;
-    };
+    let cartridge = crate::rom::required_rom();
     let rom = cartridge.lorom();
     let decoded = population(rom, RomAddress::new(0xa1, 0x93ac)).unwrap();
     let species_order: Vec<SpeciesKey> = decoded

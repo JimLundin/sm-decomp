@@ -13,11 +13,9 @@ fn change_word(rom: &[u8], at: u16, value: u16) -> Result<Scene, Refused> {
 }
 
 #[test]
+#[ignore = "requires the player's ROM"]
 fn each_picture_list_checks_its_own_shows_and_back_edge() {
-    let Some(path) = std::env::var_os("SM_ROM") else {
-        return;
-    };
-    let rom = std::fs::read(path).unwrap();
+    let rom = crate::rom::test_image();
     let scene = load(Lorom::new(&rom)).unwrap();
     for span in [BRAIN, RETURN, RING, SMALL, LARGE] {
         assert!(change_word(&rom, span.start, 0).is_err());

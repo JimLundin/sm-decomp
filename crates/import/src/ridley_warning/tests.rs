@@ -25,11 +25,9 @@ fn patch_checks_alignment_capacity_and_complete_tiles() {
 }
 
 #[test]
+#[ignore = "requires the player's ROM"]
 fn checked_warning_imports_from_the_cartridge() {
-    let Some(path) = std::env::var_os("SM_ROM") else {
-        return;
-    };
-    let rom = std::fs::read(path).unwrap();
+    let rom = crate::rom::test_image();
     let art = import(Lorom::new(&rom)).unwrap();
     assert_eq!(
         art.sprites
