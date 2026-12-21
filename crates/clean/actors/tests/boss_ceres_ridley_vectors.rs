@@ -40,6 +40,7 @@ const BODY_FADES_IN_MUSIC: MusicRequest =
     MusicRequest::usual(MusicChange::Track(MusicTrack::STATION_THEME));
 
 use actors::bosses::Boss;
+use actors::bosses::ridley::RidleySetup;
 use actors::bosses::ridley::baby::{Baby, BabyColours, BabyLook, BabyProgram};
 use actors::bosses::ridley::colours::RidleyColours;
 use actors::bosses::ridley::fight::RibLook;
@@ -1879,16 +1880,18 @@ fn ridley_run(vector: &Vector) -> RidleyAfter {
     let content = ridley_content(vector.content.as_ref().unwrap_or(&stand_in));
     let run = ridley(vector, &content).run(
         actors::bosses::ridley::RidleyFrame {
+            random: vector.random(),
+            her: vector.hitter_her().as_ref(),
+            fight: vector.fight(),
             passage: vector.passing.unwrap_or(RidleyPassage::Clear),
             finished: GameFrames(0),
             picture: FightPictureInputs::LEFT_UNHURT,
         },
-        (
-            vector.random(),
-            vector.hitter_her().as_ref(),
-            vector.fight(),
-        ),
-        (&content, &rules(&vector.rules), &door_fixture::reference()),
+        RidleySetup {
+            content: &content,
+            rules: &rules(&vector.rules),
+            door_program: &door_fixture::reference(),
+        },
     );
     if vector.names_flight() {
         if let Some(expected) = &vector.flight_tail_after {
@@ -2351,8 +2354,16 @@ const BABY_BEATS: [FlybyBabyBeat; 4] = [
     FlybyBabyBeat::ToFirst,
 ];
 
-const fn frame(finished: u16) -> actors::bosses::ridley::RidleyFrame {
+const fn frame(
+    finished: u16,
+    random: u16,
+    her: Option<&actors::population::contact::Her>,
+    fight: Fight,
+) -> actors::bosses::ridley::RidleyFrame<'_> {
     actors::bosses::ridley::RidleyFrame {
+        random,
+        her,
+        fight,
         passage: actors::bosses::ridley::phase::RidleyPassage::Clear,
         finished: GameFrames(finished),
         picture: FightPictureInputs::LEFT_UNHURT,
@@ -2544,9 +2555,12 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
         .ridley;
     ridley.phase = RidleyPhase::Getaway(restored);
     let run = ridley.run(
-        frame(vector.finished.unwrap()),
-        (0, None, vector.fight()),
-        (&content, &Rules::default(), &door_fixture::reference()),
+        frame(vector.finished.unwrap(), 0, None, vector.fight()),
+        RidleySetup {
+            content: &content,
+            rules: &Rules::default(),
+            door_program: &door_fixture::reference(),
+        },
     );
     let RidleyPhase::Getaway(state) = run.ridley.phase else {
         panic!("{}: lost the flyby state", vector.id)
@@ -2649,9 +2663,12 @@ fn takeoff_hit_reads_the_new_tip() {
         hits_taken: 11,
     };
     let run = ridley.run(
-        frame(0),
-        (0xFF00, Some(&her), fight),
-        (&content, &rules, &door_fixture::reference()),
+        frame(0, 0xFF00, Some(&her), fight),
+        RidleySetup {
+            content: &content,
+            rules: &rules,
+            door_program: &door_fixture::reference(),
+        },
     );
     assert_eq!(run.ridley.curl.get(), 8);
     assert_eq!(
@@ -2683,8 +2700,12 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
     };
     let rules = Rules::default();
     let program = &door_fixture::reference();
-    let turn_content = (&content, &rules, program);
-    let fake = saved.run(frame(0), (0xffff, None, fight), turn_content);
+    let turn_content = RidleySetup {
+        content: &content,
+        rules: &rules,
+        door_program: program,
+    };
+    let fake = saved.run(frame(0, 0xffff, None, fight), turn_content);
     assert_eq!(
         fake.ridley,
         CeresRidley {
@@ -2705,18 +2726,14 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
         .unwrap();
     let mut coasting = ridley(coast, &content);
     coasting.ribs = saved_ribs((RibBeat::Opening, 1));
-    let stopped = coasting.run(
-        frame(7),
-        (coast.random(), None, coast.fight()),
-        turn_content,
-    );
+    let stopped = coasting.run(frame(7, coast.random(), None, coast.fight()), turn_content);
     let ready = stopped.ridley;
     assert_eq!(ready.phase, RidleyPhase::GETAWAY_START);
     assert!(stopped.getaway.is_none());
     assert_eq!(stopped.rib_reveal, Some(RibLook::PartlyOpen));
     assert_eq!(ready.ribs, saved_ribs((RibBeat::Wide, 20)));
     let backdrop = stopped.backdrop.unwrap();
-    let run = ready.run(frame(8), (0xffff, None, fight), turn_content);
+    let run = ready.run(frame(8, 0xffff, None, fight), turn_content);
     assert_eq!(run.ridley.baby, ready.baby);
     assert_eq!(run.ridley.flight_tail, ready.flight_tail);
     assert_eq!(run.ridley.wings, ready.wings);
@@ -2751,7 +2768,7 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
             Visibility::Shown
         );
     }
-    let returned = run.ridley.run(frame(12), (0, None, fight), turn_content);
+    let returned = run.ridley.run(frame(12, 0, None, fight), turn_content);
     assert_eq!(
         returned.ridley.phase,
         RidleyPhase::Getaway(GetawayState::WarningReady)
@@ -2760,7 +2777,7 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
     assert!(
         returned
             .ridley
-            .run(frame(13), (0, None, fight), turn_content,)
+            .run(frame(13, 0, None, fight), turn_content)
             .getaway
             .is_none()
     );
@@ -3036,14 +3053,13 @@ impl FightPictureVector {
             return restored.run(
                 actors::bosses::ridley::RidleyFrame {
                     picture: self.inputs(),
-                    ..frame(0)
+                    ..frame(0, seed.random(), her.as_ref(), seed.fight())
                 },
-                (seed.random(), her.as_ref(), seed.fight()),
-                (
-                    &ridley_content(&stand_in_content()),
-                    &Rules::default(),
-                    &door_fixture::reference(),
-                ),
+                RidleySetup {
+                    content: &ridley_content(&stand_in_content()),
+                    rules: &Rules::default(),
+                    door_program: &door_fixture::reference(),
+                },
             );
         }
         picture_turn(restored, self.inputs())
@@ -3145,21 +3161,21 @@ fn picture_turn(ridley: CeresRidley, picture: FightPictureInputs) -> RidleyRun {
     ridley.run(
         actors::bosses::ridley::RidleyFrame {
             picture,
-            ..frame(0)
+            ..frame(
+                0,
+                0,
+                None,
+                Fight {
+                    her_energy: 99,
+                    hits_taken: 0,
+                },
+            )
         },
-        (
-            0,
-            None,
-            Fight {
-                her_energy: 99,
-                hits_taken: 0,
-            },
-        ),
-        (
-            &ridley_content(&stand_in_content()),
-            &Rules::default(),
-            &door_fixture::reference(),
-        ),
+        RidleySetup {
+            content: &ridley_content(&stand_in_content()),
+            rules: &Rules::default(),
+            door_program: &door_fixture::reference(),
+        },
     )
 }
 

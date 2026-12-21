@@ -5,6 +5,7 @@ use actors::bosses::ridley::fight::WingBeat;
 use actors::bosses::ridley::fight::picture::{
     FightColours, FightParts, FightPictureStage, TailIntent, TailTipLook, WingIntent,
 };
+use actors::bosses::ridley::picture::BodyView;
 use actors::bosses::ridley::picture::{BodyShake, BodyShakeFrames, HisPicture, RoomAsDrawn};
 use actors::bosses::ridley::roar::RidleyLook;
 use actors::bosses::ridley::tail::flight::TAIL_SEGMENTS;
@@ -563,7 +564,10 @@ impl WindowVector {
             }];
             let draws = picture_at(case.body.map(i16::cast_unsigned)).body_draw(
                 &art,
-                (crate::point([0, 0]), ACTOR_DEPTH),
+                BodyView {
+                    view: crate::point([0, 0]),
+                    depth: ACTOR_DEPTH,
+                },
                 NO_SHAKE,
             );
             let places: Vec<_> = draws
@@ -581,7 +585,14 @@ impl PartDrawVector {
         let mut art = empty_art();
         art.bodies[RidleyLook::Rest] = self.parts.iter().map(PartRow::body_part).collect();
         let picture = picture_at(self.origin);
-        let draw = picture.body_draw(&art, (crate::point([0, 0]), ACTOR_DEPTH), NO_SHAKE);
+        let draw = picture.body_draw(
+            &art,
+            BodyView {
+                view: crate::point([0, 0]),
+                depth: ACTOR_DEPTH,
+            },
+            NO_SHAKE,
+        );
         assert_eq!(draw.requests.len(), self.parts.len());
         for (request, part) in draw.requests.iter().zip(&self.parts) {
             assert_eq!(request.figure.contact_boxes(), part.boxes);
@@ -614,7 +625,14 @@ impl PartDrawVector {
         drop(draw);
         let figure = &mut art.bodies[RidleyLook::Rest][0].figure;
         figure.replace_pieces(Vec::new()).unwrap();
-        let draw = picture.body_draw(&art, (crate::point([0, 0]), ACTOR_DEPTH), NO_SHAKE);
+        let draw = picture.body_draw(
+            &art,
+            BodyView {
+                view: crate::point([0, 0]),
+                depth: ACTOR_DEPTH,
+            },
+            NO_SHAKE,
+        );
         assert_eq!(draw.requests[0].figure.contact_boxes(), self.parts[0].boxes);
         let rendered = frame(budget, &order, &draw.requests);
         assert!(rendered.writes.iter().all(|piece| piece.request.0 != 0));
@@ -713,7 +731,14 @@ impl ColourCase {
                 }];
                 requests.extend(
                     picture
-                        .body_draw(&art, (room.view, ACTOR_DEPTH), NO_SHAKE)
+                        .body_draw(
+                            &art,
+                            BodyView {
+                                view: room.view,
+                                depth: ACTOR_DEPTH,
+                            },
+                            NO_SHAKE,
+                        )
                         .requests,
                 );
             }

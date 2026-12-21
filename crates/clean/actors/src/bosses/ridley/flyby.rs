@@ -1,7 +1,7 @@
 use core::num;
 
 use crate::bosses::ridley::getaway::progress::{
-    FlybyBabyBeat, FlybyBeats, FlybyProgress, FlybyTurn, FlybyWingBeat, GetawayState, OutOfTheWay,
+    FlybyBabyBeat, FlybyProgress, FlybyTurn, FlybyWingBeat, GetawayState, OutOfTheWay,
 };
 use crate::population::inputs::GameFrames;
 use enum_map::{Enum, EnumMap};
@@ -171,7 +171,6 @@ pub(super) fn step(
     };
     let first = shown == 0;
     let passing = shown == BEFORE_PASS;
-    let (next_state, view) = fitted_frame(frame, shown, (scroll, turn, beats), (finished, content));
     let (getaway_stage, sound) = if first {
         (
             Some(Stage::Getaway),
@@ -185,26 +184,15 @@ pub(super) fn step(
     } else {
         (None, None)
     };
-    Some((
-        next_state,
-        GetawayEffects {
-            stage: getaway_stage,
-            sound,
-            push,
-            quake,
-            view,
-        },
-    ))
-}
-
-fn fitted_frame(
-    frame: Option<&FlybyFrame>,
-    shown: usize,
-    (scroll, turn, beats): (Pair<i16>, FlybyTurn, FlybyBeats),
-    (finished, content): (GameFrames, &FlybyContent),
-) -> (GetawayState, GetawayView) {
+    let mut effects = GetawayEffects {
+        stage: getaway_stage,
+        sound,
+        push,
+        quake,
+        view: GetawayView::Room,
+    };
     let Some(frame) = frame else {
-        return (GetawayState::WarningReady, GetawayView::Room);
+        return Some((GetawayState::WarningReady, effects));
     };
     let progress = FlybyProgress {
         shown: num::NonZeroUsize::MIN.saturating_add(shown),
@@ -215,7 +203,9 @@ fn fitted_frame(
         turn: FlybyTurn(turn.0.wrapping_add(TURN_STEP)),
         beats,
     };
-    picture(progress, frame.zoom, finished, content)
+    let (next_state, view) = picture(progress, frame.zoom, finished, content);
+    effects.view = view;
+    Some((next_state, effects))
 }
 
 fn picture(
@@ -237,6 +227,7 @@ fn picture(
         None
     };
     let shade = usize::from(zoom.units() / SCALE);
+    let [first_shade, ..] = &content.body_shades;
     let view = GetawayView::Flyby {
         transform: FlybyTransform {
             scroll: progress.scroll,
@@ -248,7 +239,7 @@ fn picture(
             .body_shades
             .get(shade)
             .copied()
-            .unwrap_or(content.body_shades[0]),
+            .unwrap_or(*first_shade),
         baby_look,
         wing_look,
     };

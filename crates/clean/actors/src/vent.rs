@@ -112,7 +112,7 @@ impl Vent {
     #[must_use]
     pub fn restore(self, programs: &VentPrograms) -> Option<Self> {
         match self.phase {
-            VentPhase::Playing(cursor) if !programs[self.facing].admits(cursor) => None,
+            VentPhase::Playing(cursor) if !programs.for_facing(self.facing).admits(cursor) => None,
             VentPhase::AwaitingFirstPuff(_) | VentPhase::Placed(_) | VentPhase::Playing(_) => {
                 Some(self)
             }
@@ -124,7 +124,7 @@ impl Vent {
         let VentPhase::Playing(cursor) = self.phase else {
             return None;
         };
-        match programs[self.facing].picture(cursor)? {
+        match programs.for_facing(self.facing).picture(cursor)? {
             VentPicture::Puff { figure, .. } => Some(figure),
             VentPicture::Rest { .. } => None,
         }
@@ -205,7 +205,7 @@ impl Vent {
         (content, rules): (&VentContent, &Rules),
     ) -> Option<Hit> {
         let hit = her.and_then(|her| self.hit(her, content));
-        let program = &content.programs[self.facing];
+        let program = content.programs.for_facing(self.facing);
         if let Some(phase) = self.phase.after_turn(program, rules) {
             self.phase = phase;
         }

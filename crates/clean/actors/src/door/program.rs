@@ -224,38 +224,23 @@ impl DoorProgram {
             ..position
         };
         entrance_inputs([position, far]).all(|inputs| {
-            self.check_entrance(
-                variant,
-                cursor,
-                (
-                    phase,
-                    DoorTurn {
-                        position,
-                        inputs: &inputs,
-                        rules: &rules,
-                    },
-                ),
-            )
+            let mut turn = DoorTurn {
+                position,
+                inputs: &inputs,
+                rules: &rules,
+            };
+            let (expected, cues) = turn.expected_entrance(variant.kind(), phase);
+            let ran = program::run(cursor, self.rows(), &mut turn);
+            let show = ran.after.and_then(|cursor| self.rows.showing(cursor));
+            let cue_count = ran
+                .handed
+                .iter()
+                .filter(|event| matches!(event, Event::Signal(_)))
+                .count();
+            matches!(show, Some(show)
+                if variant.admits_show(show.variant) && show.presentation.phase == expected)
+                && cue_count == cues
         })
-    }
-
-    fn check_entrance(
-        &self,
-        variant: DoorVariant,
-        cursor: Cursor,
-        (phase, mut turn): (Phase, DoorTurn<'_>),
-    ) -> bool {
-        let (expected, cues) = turn.expected_entrance(variant.kind(), phase);
-        let ran = program::run(cursor, self.rows(), &mut turn);
-        let show = ran.after.and_then(|cursor| self.rows.showing(cursor));
-        let cue_count = ran
-            .handed
-            .iter()
-            .filter(|event| matches!(event, Event::Signal(_)))
-            .count();
-        matches!(show, Some(show)
-            if variant.admits_show(show.variant) && show.presentation.phase == expected)
-            && cue_count == cues
     }
 
     #[must_use]

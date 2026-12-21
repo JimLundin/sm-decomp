@@ -1,21 +1,16 @@
 use super::{Content, Fault, Rules, station};
 use crate::production::played::station::ActorFault;
 use actors::ColourRun;
-use actors::bosses::ridley::flight::Fight;
 use actors::bosses::ridley::phase::RidleyPhase;
-use actors::bosses::ridley::{CeresRidley, RidleyRun};
+use actors::bosses::ridley::{CeresRidley, RidleyRun, RidleySetup};
 use actors::population::roster::FlybyRequests;
 use render::Palettes;
 
 pub(super) fn run(
     ridley: CeresRidley,
-    frame: actors::bosses::ridley::RidleyFrame,
-    (random, her, fight): (
-        shared_random::RandomSequence,
-        Option<&actors::population::contact::Her>,
-        Fight,
-    ),
-    (content, rules): (&Content, &Rules),
+    frame: actors::bosses::ridley::RidleyFrame<'_>,
+    content: &Content,
+    rules: &Rules,
 ) -> Result<RidleyRun, Fault> {
     match ridley.phase {
         RidleyPhase::Attacking(_) => return Err(Fault::Actor(ActorFault::RIDLEY_ATTACKS)),
@@ -39,8 +34,11 @@ pub(super) fn run(
     }
     let run = ridley.run(
         frame,
-        (random.number.0, her, fight),
-        (&content.ridley, &rules.ceres, &content.door_program),
+        RidleySetup {
+            content: &content.ridley,
+            rules: &rules.ceres,
+            door_program: &content.door_program,
+        },
     );
     if matches!(run.ridley.phase, RidleyPhase::FakeRetreat) {
         return Err(Fault::Actor(ActorFault::RIDLEY_GIVES_UP));

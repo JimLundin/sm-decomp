@@ -7,6 +7,7 @@ mod vent_fixture;
 
 use core::num::Wrapping;
 
+use actors::bosses::ridley::RidleySetup;
 use actors::bosses::ridley::baby::{Baby, BabyFigure};
 use actors::bosses::ridley::fight::picture::{FightPictureInputs, RoomLayerOrder};
 use actors::bosses::ridley::flight::Fight;
@@ -148,19 +149,21 @@ fn content() -> RidleyContent {
 fn ridley_run(ridley: &CeresRidley, content: &RidleyContent, rules: &Rules) -> RidleyRun {
     ridley.run(
         RidleyFrame {
+            random: 0,
+            her: None,
+            fight: Fight {
+                her_energy: 99,
+                hits_taken: 0,
+            },
             passage: RidleyPassage::Clear,
             finished: GameFrames(0),
             picture: FightPictureInputs::LEFT_UNHURT,
         },
-        (
-            0,
-            None,
-            Fight {
-                her_energy: 99,
-                hits_taken: 0,
-            },
-        ),
-        (content, rules, &door_fixture::reference()),
+        RidleySetup {
+            content,
+            rules,
+            door_program: &door_fixture::reference(),
+        },
     )
 }
 

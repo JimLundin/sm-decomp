@@ -2,6 +2,7 @@ use crate::assets::art::{BLACK_ROW, Colour, ROW_COLOURS, RowColours, TileRef, Ti
 use crate::assets::registry::define_registry;
 use crate::id::SpeciesId;
 use std::collections::BTreeMap;
+use types::bounded::Bounded;
 
 define_registry! {
     SPECIES: SpeciesId {
@@ -22,31 +23,32 @@ define_registry! {
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
 )]
 #[serde(try_from = "u8")]
-pub struct SpriteRow(u8);
+pub struct SpriteRow(Bounded<u8, 0, LAST_SPRITE_ROW>);
+
+const LAST_SPRITE_ROW: u16 = 7;
 
 impl SpriteRow {
-    pub const ROWS: u8 = 8;
-    pub const FLASH: Self = Self(0);
-    pub const SUIT: Self = Self(4);
-    pub const COMMON: Self = Self(5);
-    pub const BEAM: Self = Self(6);
-    pub const CERES_DOORS: Self = Self(7);
-    pub const RIDLEY_DOOR: Self = Self(2);
-    pub const BABY: Self = Self(3);
-    pub const RIDLEY_SECOND: Self = Self(1);
+    pub const ROWS: u8 = Self(Bounded::HIGHEST).get().saturating_add(1);
+    pub const FLASH: Self = Self(Bounded::constant::<0>());
+    pub const SUIT: Self = Self(Bounded::constant::<4>());
+    pub const COMMON: Self = Self(Bounded::constant::<5>());
+    pub const BEAM: Self = Self(Bounded::constant::<6>());
+    pub const CERES_DOORS: Self = Self(Bounded::constant::<7>());
+    pub const RIDLEY_DOOR: Self = Self(Bounded::constant::<2>());
+    pub const BABY: Self = Self(Bounded::constant::<3>());
+    pub const RIDLEY_SECOND: Self = Self(Bounded::constant::<1>());
 
     #[must_use]
     pub const fn new(row: u8) -> Option<Self> {
-        if row < Self::ROWS {
-            Some(Self(row))
-        } else {
-            None
+        match Bounded::<u8, 0, LAST_SPRITE_ROW>::new(row) {
+            Some(value) => Some(Self(value)),
+            None => None,
         }
     }
 
     #[must_use]
     pub const fn get(self) -> u8 {
-        self.0
+        self.0.get()
     }
 }
 

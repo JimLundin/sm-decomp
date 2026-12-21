@@ -17,14 +17,17 @@ use crate::bosses::ridley::roar::RidleyLook;
 use crate::bosses::ridley::tail::flight::TAIL_SEGMENTS;
 use crate::clock::{ActorClock, shake_offset};
 
-const LINKS: [LinkFigure; TAIL_SEGMENTS - 1] = [
-    LinkFigure::Outer,
-    LinkFigure::Outer,
-    LinkFigure::Middle,
-    LinkFigure::Middle,
-    LinkFigure::Base,
-    LinkFigure::Base,
-];
+const fn tail_figures(tip: super::fight::picture::TailTipLook) -> [PictureFigure; TAIL_SEGMENTS] {
+    [
+        PictureFigure::Tip(tip),
+        PictureFigure::Link(LinkFigure::Outer),
+        PictureFigure::Link(LinkFigure::Outer),
+        PictureFigure::Link(LinkFigure::Middle),
+        PictureFigure::Link(LinkFigure::Middle),
+        PictureFigure::Link(LinkFigure::Base),
+        PictureFigure::Link(LinkFigure::Base),
+    ]
+}
 
 const FIRST_SCREEN_ROW: i16 = 0;
 const LAST_SCREEN_ROW: i16 = 223;
@@ -75,6 +78,12 @@ pub struct BodyDraw<'figure> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BodyView {
+    pub view: Pair<Px>,
+    pub depth: SpriteActorDepth,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HisPicture {
     pub parts: Option<FightParts>,
     pub order: FightPictureOrder,
@@ -96,7 +105,7 @@ impl HisPicture {
     pub fn body_draw(
         self,
         art: &RidleyArt,
-        (view, depth): (Pair<Px>, SpriteActorDepth),
+        BodyView { view, depth }: BodyView,
         shake: BodyShake,
     ) -> BodyDraw<'_> {
         let Some(body) = self.body else {
@@ -133,14 +142,14 @@ impl HisPicture {
     pub fn body_draw_with_clock<'figure>(
         self,
         art: &'figure RidleyArt,
-        view_and_depth: (Pair<Px>, SpriteActorDepth),
+        view: BodyView,
         clock: &mut ActorClock,
     ) -> Option<BodyDraw<'figure>> {
         let shake = BodyShake {
             frames_left: BodyShakeFrames::new(u8::try_from(clock.shake).ok()?)?,
             runs: clock.count,
         };
-        let result = self.body_draw(art, view_and_depth, shake);
+        let result = self.body_draw(art, view, shake);
         clock.shake = u16::from(result.frames_left.get());
         Some(result)
     }
@@ -165,11 +174,10 @@ impl HisPicture {
         let Some(parts) = self.parts else {
             return Vec::new();
         };
-        let tail = parts.tail.into_iter().flat_map(|tail| {
-            core::iter::once(PictureFigure::Tip(tail.tip))
-                .chain(LINKS.map(PictureFigure::Link))
-                .zip(tail.anchors)
-        });
+        let tail = parts
+            .tail
+            .into_iter()
+            .flat_map(|tail| tail_figures(tail.tip).into_iter().zip(tail.anchors));
         let wings = parts.wing.map(|wing| {
             let figure = PictureFigure::Wings {
                 facing: wing.facing,

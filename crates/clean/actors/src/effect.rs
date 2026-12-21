@@ -128,28 +128,18 @@ impl EffectSlots {
         shake: Displacement,
         clips: &'a EffectClips,
     ) -> impl Iterator<Item = FigureRequest> + 'a {
-        self.0.occupied().rev().filter_map(move |(slot, effect)| {
-            effect.picture(EffectSlot(slot.index()), (view, shake), clips)
-        })
-    }
-}
-
-impl ActiveEffect {
-    fn picture(
-        self,
-        slot: EffectSlot,
-        (view, shake): (DrawView, Displacement),
-        clips: &EffectClips,
-    ) -> Option<FigureRequest> {
-        let figure = clips[self.burst.kind].figure(self.cursor)?;
-        let origin = self.burst.centre.relative_to(view.0).shifted(shake);
-        if !origin.in_picture_window() {
-            return None;
-        }
-        Some(FigureRequest {
-            figure,
-            origin,
-            order: ShaftPictureOrder::Effect(Reverse(slot)),
-        })
+        self.0
+            .occupied()
+            .rev()
+            .filter_map(move |(slot, effect)| {
+                let figure = clips[effect.burst.kind].figure(effect.cursor)?;
+                let origin = effect.burst.centre.relative_to(view.0).shifted(shake);
+                Some(FigureRequest {
+                    figure,
+                    origin,
+                    order: ShaftPictureOrder::Effect(Reverse(EffectSlot::new(slot.index())?)),
+                })
+            })
+            .filter(|request| request.origin.in_picture_window())
     }
 }

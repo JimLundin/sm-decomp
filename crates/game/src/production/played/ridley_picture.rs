@@ -1,5 +1,6 @@
 use crate::production::played::room_video::RoomVideo;
 use crate::production::played::station::ActorFault;
+use actors::bosses::ridley::picture::BodyView;
 use core::ops::Range;
 
 use actors::bosses::ridley::picture::{HisPicture, RoomAsDrawn};
@@ -93,7 +94,14 @@ impl State {
         Ok(Some(OrdinaryActorDraws {
             early: picture.early_draws(art, early),
             body: picture
-                .body_draw_with_clock(art, (late.view, content.depths.ridley), clock)
+                .body_draw_with_clock(
+                    art,
+                    BodyView {
+                        view: late.view,
+                        depth: content.depths.ridley,
+                    },
+                    clock,
+                )
                 .ok_or(Fault::Actor(ActorFault::RIDLEY_PICTURE))?
                 .requests,
             late: picture.late_draws(art, late),

@@ -9,7 +9,7 @@ use actors::bosses::ridley::getaway::progress::GetawayState;
 use actors::bosses::ridley::outcome::RidleyOutcome;
 use actors::bosses::ridley::phase::{CoastRuns, RidleyPassage, RidleyPhase};
 use actors::bosses::ridley::waking::RidleyContent;
-use actors::bosses::ridley::{CeresRidley, Drawn, RidleyRun};
+use actors::bosses::ridley::{CeresRidley, Drawn, RidleyRun, RidleySetup};
 use actors::clock::Participation;
 use actors::door::DoorProgram;
 use actors::population::rules::Rules;
@@ -275,34 +275,26 @@ struct Opportunity {
 }
 
 impl Opportunity {
-    fn run(
-        &self,
-        ridley: CeresRidley,
-        cut: usize,
-        (content, rules, doors): (&RidleyContent, &Rules, &DoorProgram),
-    ) -> Option<RidleyRun> {
+    fn run(&self, ridley: CeresRidley, cut: usize, setup: RidleySetup<'_>) -> Option<RidleyRun> {
         if self.advance == Some(Participation::Skipped) {
             return None;
         }
         let random = self.random.unwrap_or_default();
         let mut ridley = ridley;
-        let mut frame = frame(cut.try_into().unwrap());
+        let mut frame = frame(
+            cut.try_into().unwrap(),
+            random,
+            None,
+            Fight {
+                her_energy: 99,
+                hits_taken: 0,
+            },
+        );
         if let Some(body) = self.body {
             ridley.position = point(body);
             frame.passage = RidleyPassage::UnderWay;
         }
-        Some(ridley.run(
-            frame,
-            (
-                random,
-                None,
-                Fight {
-                    her_energy: 99,
-                    hits_taken: 0,
-                },
-            ),
-            (content, rules, doors),
-        ))
+        Some(ridley.run(frame, setup))
     }
 }
 
@@ -657,7 +649,14 @@ impl BabyProgramVector {
         if let Some(boss) = &self.boss {
             ridley = boss.actor(ridley);
         }
-        self.check_trace(ridley, (&content, rules, doors));
+        self.check_trace(
+            ridley,
+            RidleySetup {
+                content: &content,
+                rules,
+                door_program: doors,
+            },
+        );
     }
 
     fn check_refusals(&self, content: &RidleyContent) {
@@ -668,11 +667,7 @@ impl BabyProgramVector {
         }
     }
 
-    fn check_trace(
-        &self,
-        mut ridley: CeresRidley,
-        turn_content: (&RidleyContent, &Rules, &DoorProgram),
-    ) {
+    fn check_trace(&self, mut ridley: CeresRidley, turn_content: RidleySetup<'_>) {
         let mut checkpoints = vec![ridley];
         let mut receipts = Vec::new();
         for (index, turn) in self.steps.iter().enumerate() {
@@ -681,8 +676,11 @@ impl BabyProgramVector {
             assert_eq!(turn.after.boss_phase.is_some(), self.boss.is_some());
             let run = turn.run(ridley, cut, turn_content);
             ridley = after_turn(ridley, run.as_ref());
-            turn.after
-                .check((ridley, run.as_ref()), turn_content.0, (&self.id, cut));
+            turn.after.check(
+                (ridley, run.as_ref()),
+                turn_content.content,
+                (&self.id, cut),
+            );
             receipts.push(run);
             checkpoints.push(ridley);
         }
@@ -690,7 +688,7 @@ impl BabyProgramVector {
             check_replay(
                 (&self.id, start),
                 (&checkpoints, &receipts),
-                turn_content.0,
+                turn_content.content,
                 |ridley, step| self.steps[step].run(ridley, step.saturating_add(1), turn_content),
             );
         }

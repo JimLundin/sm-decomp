@@ -97,10 +97,7 @@ impl<T, const N: usize> Slots<T, N> {
     }
 
     pub fn occupied(&self) -> impl DoubleEndedIterator<Item = (Slot, &T)> {
-        self.places
-            .iter()
-            .zip(Self::slots())
-            .filter_map(|(place, slot)| Some((slot, place.as_ref()?)))
+        Self::slots().filter_map(|slot| Some((slot, self.get(slot)?)))
     }
 
     pub fn place(&mut self, arrivals: impl IntoIterator<Item = T>) {
@@ -166,7 +163,11 @@ fn fill<'p, T: 'p>(
     free: impl Iterator<Item = &'p mut Option<T>>,
     arrivals: impl IntoIterator<Item = T>,
 ) {
-    for (place, arrival) in free.zip(arrivals) {
+    let mut arrivals = arrivals.into_iter();
+    for place in free {
+        let Some(arrival) = arrivals.next() else {
+            break;
+        };
         *place = Some(arrival);
     }
 }

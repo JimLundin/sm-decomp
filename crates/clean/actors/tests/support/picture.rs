@@ -1,3 +1,4 @@
+use actors::bosses::ridley::picture::BodyView;
 use core::num::Wrapping;
 use std::collections::BTreeMap;
 
@@ -563,7 +564,15 @@ impl PictureVector {
             shake.frames_left = BodyShakeFrames::new(row.frames).expect("his shake is 0 to 64");
             shake.runs = row.runs;
         }
-        let body = body_with_clock(picture, art, (view, BODY_DEPTH), shake);
+        let body = body_with_clock(
+            picture,
+            art,
+            BodyView {
+                view,
+                depth: BODY_DEPTH,
+            },
+            shake,
+        );
         let late = picture.late_draws(
             art,
             RoomAsDrawn {
@@ -615,7 +624,7 @@ impl PictureVector {
 fn body_with_clock(
     picture: HisPicture,
     art: &RidleyArt,
-    view: (Pair<Px>, SpriteActorDepth),
+    view: BodyView,
     shake: BodyShake,
 ) -> BodyDraw<'_> {
     let mut clock = ActorClock {
@@ -644,7 +653,14 @@ fn body_draw_rejects_a_shake_beyond_64_before_touching_the_clock() {
     for shake in [64, 65, 256] {
         let before = ActorClock { count: 3, shake };
         let mut clock = before;
-        let result = picture.body_draw_with_clock(&art, (view, BODY_DEPTH), &mut clock);
+        let result = picture.body_draw_with_clock(
+            &art,
+            BodyView {
+                view,
+                depth: BODY_DEPTH,
+            },
+            &mut clock,
+        );
         assert_eq!(result.is_some(), shake == 64);
         assert_eq!(clock, before);
     }

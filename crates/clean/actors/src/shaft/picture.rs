@@ -1,6 +1,8 @@
-use std::cmp::Reverse;
+use std::cmp::{Ordering, Reverse};
 
 use serde::{Deserialize, Serialize};
+
+use types::bounded::Bounded;
 
 use crate::clock::ActorClock;
 use crate::slots::Slot;
@@ -87,27 +89,34 @@ impl ScreenPoint {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct EffectSlot(pub(crate) usize);
+pub struct EffectSlot(Bounded<u8, 0, LAST_EFFECT_SLOT>);
 
-pub(crate) const EFFECT_SLOT_COUNT: usize = 18;
+const LAST_EFFECT_SLOT: u16 = 17;
+pub(crate) const EFFECT_SLOT_COUNT: usize = EffectSlot(Bounded::HIGHEST).index() + 1;
 
 impl EffectSlot {
     #[must_use]
     pub const fn new(index: usize) -> Option<Self> {
-        if index < EFFECT_SLOT_COUNT {
-            Some(Self(index))
-        } else {
-            None
+        if index >= EFFECT_SLOT_COUNT {
+            return None;
+        }
+        let [low, ..] = index.to_le_bytes();
+        match Bounded::<u8, 0, LAST_EFFECT_SLOT>::new(low) {
+            Some(slot) => Some(Self(slot)),
+            None => None,
         }
     }
 
     #[must_use]
     pub const fn index(self) -> usize {
-        self.0
+        let mut bytes = [0; size_of::<usize>()];
+        let [low, ..] = &mut bytes;
+        *low = self.0.get();
+        usize::from_le_bytes(bytes)
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BodyChoice {
     Ordinary,
     Standing,
@@ -249,7 +258,7 @@ impl ShaftPreparation {
             .into_iter()
             .filter(|contribution| self.includes(contribution.order()))
             .collect();
-        ordered.sort_by_key(ShaftContribution::order);
+        ordered.sort_by(|a, b| a.order().compare(b.order()));
         ordered
     }
 
@@ -287,7 +296,7 @@ impl ShaftPreparation {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShaftPictureOrder {
     Countdown,
     Effect(Reverse<EffectSlot>),
@@ -296,6 +305,29 @@ pub enum ShaftPictureOrder {
     Body(BodyChoice),
     Vent(Slot),
     HeldBody,
+}
+
+impl ShaftPictureOrder {
+    const fn priority(self) -> u8 {
+        match self {
+            Self::Countdown => 0,
+            Self::Effect(_) => 1,
+            Self::Overlay => 2,
+            Self::Dust => 3,
+            Self::Body(BodyChoice::Ordinary) => 4,
+            Self::Body(BodyChoice::Standing) => 5,
+            Self::Vent(_) => 6,
+            Self::HeldBody => 7,
+        }
+    }
+
+    fn compare(self, other: Self) -> Ordering {
+        match (self, other) {
+            (Self::Effect(a), Self::Effect(b)) => a.cmp(&b),
+            (Self::Vent(a), Self::Vent(b)) => a.cmp(&b),
+            _ => self.priority().cmp(&other.priority()),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

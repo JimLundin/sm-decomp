@@ -77,19 +77,18 @@ fn ran_by(
     run(
         ridley(phase),
         actors::bosses::ridley::RidleyFrame {
+            random: random.number.0,
+            her: Some(her),
+            fight: actors::bosses::ridley::flight::Fight {
+                her_energy: 99,
+                hits_taken: 0,
+            },
             passage: actors::bosses::ridley::phase::RidleyPassage::Clear,
             finished: actors::population::inputs::GameFrames(0),
             picture: actors::bosses::ridley::fight::picture::FightPictureInputs::LEFT_UNHURT,
         },
-        (
-            random,
-            Some(her),
-            actors::bosses::ridley::flight::Fight {
-                her_energy: 99,
-                hits_taken: 0,
-            },
-        ),
-        (&content, &rules()),
+        &content,
+        &rules(),
     )
     .and_then(|run| {
         for (_, colours) in run.colour_runs(&content.ridley, content.ceres_colours.owners) {

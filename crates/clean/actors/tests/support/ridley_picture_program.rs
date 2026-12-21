@@ -1,3 +1,4 @@
+use actors::bosses::ridley::RidleySetup;
 use core::num::Wrapping;
 
 use actors::bosses::ridley::baby::{Baby, BabyFigure};
@@ -684,25 +685,23 @@ impl TurnRow {
         &self,
         ridley: CeresRidley,
         step: usize,
-        content: (&RidleyContent, &Rules, &DoorProgram),
+        content: RidleySetup<'_>,
     ) -> (CeresRidley, Option<RidleyRun>) {
         if self.advance == Some(Participation::Skipped) {
             return (ridley, None);
         }
         let run = ridley.run(
             RidleyFrame {
+                random: self.random.unwrap_or(0),
+                her: None,
+                fight: self.fight.unwrap_or(Fight {
+                    her_energy: 99,
+                    hits_taken: 0,
+                }),
                 passage: RidleyPassage::Clear,
                 finished: GameFrames(step.try_into().unwrap()),
                 picture: FightPictureInputs::LEFT_UNHURT,
             },
-            (
-                self.random.unwrap_or(0),
-                None,
-                self.fight.unwrap_or(Fight {
-                    her_energy: 99,
-                    hits_taken: 0,
-                }),
-            ),
             content,
         );
         (run.ridley, Some(run))
@@ -731,7 +730,11 @@ impl PictureProgramVector {
         assert!(self.invalid.is_empty());
         let initial = before.actor(&content);
         let mut checkpoints = vec![initial];
-        let turn_content = (&content, rules, doors);
+        let turn_content = RidleySetup {
+            content: &content,
+            rules,
+            door_program: doors,
+        };
         let mut receipts = Vec::new();
         for (step, row) in self.steps.iter().enumerate() {
             let before = checkpoints[step];

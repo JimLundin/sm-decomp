@@ -404,20 +404,19 @@ impl super::State {
                 ridley::run(
                     ridley,
                     actors::bosses::ridley::RidleyFrame {
+                        random: random.number.0,
+                        her: contact,
+                        fight: actors::bosses::ridley::flight::Fight {
+                            her_energy: self.health.energy.whole.get(),
+                            hits_taken: 0,
+                        },
                         passage,
                         finished: actors::population::inputs::GameFrames(clock.finished_frames),
                         picture:
                             actors::bosses::ridley::fight::picture::FightPictureInputs::LEFT_UNHURT,
                     },
-                    (
-                        random,
-                        contact,
-                        actors::bosses::ridley::flight::Fight {
-                            her_energy: self.health.energy.whole.get(),
-                            hits_taken: 0,
-                        },
-                    ),
-                    (content, rules),
+                    content,
+                    rules,
                 )
             })
             .transpose()

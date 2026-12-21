@@ -1,10 +1,10 @@
 use core::num::Wrapping;
 
-use actors::bosses::ridley::CeresRidley;
 use actors::bosses::ridley::flight::Fight;
 use actors::bosses::ridley::outcome::RidleyOutcome;
 use actors::bosses::ridley::tail::flight::{FlightTail, SwishRuns};
 use actors::bosses::ridley::waking::RidleyContent;
+use actors::bosses::ridley::{CeresRidley, RidleySetup};
 use actors::door::{CeresDoor, DoorKind, DoorProgram};
 use actors::population::TurnInputs;
 use actors::population::roster::{FrameStart, HerPresence, StationProgress};
@@ -199,8 +199,8 @@ impl StationEffectVector {
         let rules = Rules::default();
         let boss_turn = actors.ridley_for_turn().map(|ridley| {
             ridley.run(
-                frame(0),
-                (
+                frame(
+                    0,
                     start.random,
                     None,
                     Fight {
@@ -208,7 +208,11 @@ impl StationEffectVector {
                         hits_taken: 0,
                     },
                 ),
-                (content, &rules, doors),
+                RidleySetup {
+                    content,
+                    rules: &rules,
+                    door_program: doors,
+                },
             )
         });
         take_population_turn(

@@ -49,13 +49,18 @@ impl VentPrograms {
     }
 
     #[must_use]
+    pub fn for_facing(&self, facing: VentFacing) -> &VentProgram {
+        &self.0[facing]
+    }
+
+    #[must_use]
     pub fn restore_cursor(
         &self,
         facing: VentFacing,
         program_facing: VentFacing,
         cursor: Cursor,
     ) -> Option<Cursor> {
-        if facing == program_facing && self[facing].admits(cursor) {
+        if facing == program_facing && self.for_facing(facing).admits(cursor) {
             Some(cursor)
         } else {
             None
@@ -67,7 +72,7 @@ impl Index<VentFacing> for VentPrograms {
     type Output = VentProgram;
 
     fn index(&self, facing: VentFacing) -> &Self::Output {
-        &self.0[facing]
+        self.for_facing(facing)
     }
 }
 

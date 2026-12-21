@@ -1,76 +1,65 @@
 use serde::{Deserialize, Serialize};
+use types::{bounded::Bounded, bounded_quantity};
 
-const LAST_DARKENING: u8 = 13;
-const LAST_BRIGHTENING: u8 = 14;
+const LAST_DARKENING: u16 = 13;
+const LAST_BRIGHTENING: u16 = 14;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FadeFrame(u8);
+bounded_quantity! {
+    pub struct DarkFrame(Bounded<u8, 0, LAST_DARKENING>) as u8;
+}
 
-impl FadeFrame {
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        self.0
-    }
+bounded_quantity! {
+    pub struct BrightFrame(Bounded<u8, 0, LAST_BRIGHTENING>) as u8;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PassageFade {
-    Brightening(FadeFrame),
-    Darkening(FadeFrame),
+    Brightening(BrightFrame),
+    Darkening(DarkFrame),
 }
 
 impl PassageFade {
     #[must_use]
     pub const fn brightening(t: u8) -> Option<Self> {
-        if t <= LAST_BRIGHTENING {
-            Some(Self::Brightening(FadeFrame(t)))
-        } else {
-            None
+        match BrightFrame::new(t) {
+            Some(frame) => Some(Self::Brightening(frame)),
+            None => None,
         }
     }
 
     #[must_use]
     pub const fn darkening(t: u8) -> Option<Self> {
-        if t <= LAST_DARKENING {
-            Some(Self::Darkening(FadeFrame(t)))
-        } else {
-            None
+        match DarkFrame::new(t) {
+            Some(frame) => Some(Self::Darkening(frame)),
+            None => None,
         }
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FadeSteps(u8);
+bounded_quantity! {
+    pub struct FadeSteps(Bounded<u8, 0, LAST_BRIGHTENING>) as u8;
+}
 
 impl FadeSteps {
-    pub const MOST: u8 = 14;
-    pub const NONE: Self = Self(0);
-
-    #[must_use]
-    pub const fn new(steps: u8) -> Option<Self> {
-        if steps <= Self::MOST {
-            Some(Self(steps))
-        } else {
-            None
-        }
-    }
+    pub const MOST: u8 = Self(Bounded::HIGHEST).get();
+    pub const NONE: Self = Self(Bounded::LOWEST);
 
     #[must_use]
     pub const fn taken(fade: Option<PassageFade>) -> Self {
         match fade {
-            Some(PassageFade::Darkening(t)) => Self(t.get().saturating_add(1)),
-            Some(PassageFade::Brightening(t)) => Self(t.get()),
+            Some(PassageFade::Darkening(t)) => Self(t.0.widened().saturating_successor()),
+            Some(PassageFade::Brightening(t)) => Self(t.0),
             None => Self::NONE,
         }
     }
 
     #[must_use]
     pub const fn steps(self) -> u8 {
-        self.0
+        self.get()
     }
 
     #[must_use]
     pub const fn under_way(self) -> bool {
-        self.0 != Self::NONE.0
+        self.get() != Self::NONE.get()
     }
 }
