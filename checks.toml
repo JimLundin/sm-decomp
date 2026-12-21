@@ -93,11 +93,14 @@ paths = [
     "Cargo.lock",
     "tools/ledgers/crate-dependencies.toml",
     "crates",
+    "scenarios/replay",
+    "scenarios/vectors",
     "tools/pyproject.toml",
     "tools/uv.lock",
     "tools/src/sm_tools/shell/git.py",
     "tools/src/sm_tools/shell/io.py",
     "tools/src/sm_tools/shell/process.py",
+    "tools/src/sm_tools/shell/sources.py",
     "tools/src/sm_tools/ci",
     "tools/src/sm_tools/commands/crate_rules",
     "tools/src/sm_tools/repository/core/cargo_graph.py",
@@ -105,6 +108,17 @@ paths = [
     "tools/src/sm_tools/repository/core/rust.py",
     "tools/src/sm_tools/repository/shell/inventory.py",
     "tools/src/sm_tools/shell/decoding.py",
+]
+
+[[check]]
+name = "named-cases"
+command = ["uv", "run", "-q", "--locked", "--project", "tools", "ci-steps", "named-cases"]
+tools = ["PYTHON"]
+paths = [
+    "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "crates", "scenarios/vectors",
+    "tools/src/sm_tools/ci", "tools/src/sm_tools/commands/ci_steps",
+    "tools/src/sm_tools/repository", "tools/src/sm_tools/shell",
+    "tools/uv.lock", "tools/pyproject.toml", ".github/workflows/ci.yml",
 ]
 
 [[check]]

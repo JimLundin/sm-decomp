@@ -5,3 +5,9 @@ allow-expect-in-tests = true
 allow-unwrap-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
+
+disallowed-methods = [
+  { path = "serde::Serializer::serialize_bool", reason = "use named wire cases" },
+  { path = "serde::Deserializer::deserialize_bool", reason = "use named wire cases" },
+  { path = "serde::de::Visitor::visit_bool", reason = "use named wire cases" },
+]

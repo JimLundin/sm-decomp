@@ -6,9 +6,10 @@ import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.crate_rules import inventory_findings, source_findings
-from sm_tools.ci.shell.crate_rules import dependencies
+from sm_tools.ci.shell.crate_rules import dependencies, fixture_findings
 from sm_tools.repository.shell.cargo_graph import read_graph
 
+ASSET: Final = "crates/data/src/assets/scene.rs"
 GAME: Final = "crates/game/src/state.rs"
 REPLAY: Final = "crates/verify/src/replay.rs"
 
@@ -281,4 +282,129 @@ def test_crate_rules_reject_raw_video_writes() -> None:
     )
     assert (
         FrozenList(rules(code, "crates/verify/src/example.rs")) == FrozenList()
+    )
+
+
+@pytest.mark.parametrize(
+    "code",
+    FrozenList((
+        "struct Scene { source: RomAddress }",
+        "struct Scene(pub crate::dma::BusAddress);",
+        "struct Scene { upload: Vec<u8> }",
+        "struct Scene(std :: vec :: Vec< /* value */ ::core::primitive::u16>);",
+        "struct Scene { upload: alloc::boxed::Box<[u8]> }",
+        "struct Scene { upload: Option<std::sync::Arc<[u16]>> }",
+        "struct Scene<'a> { upload: std::borrow::Cow<'a, [u8]> }",
+        "struct Scene { upload: (Tile, Option<&'static [u8]>) }",
+        "struct Scene { upload: [Vec<u8>; 2] }",
+    )),
+)
+def test_asset_struct_fields_refuse_raw_transfers_and_addresses(
+    code: str,
+) -> None:
+    assert FrozenList(rules(code, ASSET)) == FrozenList(("asset field",))
+
+
+@pytest.mark.parametrize(
+    "code",
+    FrozenList((
+        "fn read(source: RomAddress) -> Vec<u8> { todo!() }",
+        "struct Scene { read: fn(RomAddress) -> Vec<u8> }",
+        "struct Scene { tiles: Vec<Tile>, tile: [[u8; 8]; 8], key: u16 }",
+        "enum Scene { Transfer(Vec<u8>) }",
+        "#[cfg(test)] mod tests { struct Example(Vec<u8>); }",
+        "#[cfg(test)] struct Scene(Box<[u8]>);",
+        "struct Scene { #[cfg(test)] fixture: Vec<u8> }",
+        "struct Scene(#[cfg(test)] pub Vec<u8>);",
+    )),
+)
+def test_asset_rule_skips_other_uses(code: str) -> None:
+    assert FrozenList(rules(code, ASSET)) == FrozenList()
+
+
+def test_asset_rule_skips_test_files_and_other_crates() -> None:
+    texts = FrozenOrderedDict[str, str]((
+        (ASSET, "#[cfg(test)] mod fixtures;"),
+        ("crates/data/src/assets/scene/fixtures.rs", "struct Raw(Vec<u8>);"),
+        ("crates/data/src/assets/scene/tests.rs", "struct Raw(Vec<u8>);"),
+        ("crates/data/src/assets/scene_tests.rs", "struct Raw(Vec<u8>);"),
+        ("crates/import/src/scene.rs", "struct Source(RomAddress);"),
+    ))
+    assert source_findings(texts) == FrozenList()
+
+
+@pytest.mark.parametrize(
+    "code",
+    FrozenList((
+        "#[derive(Serialize)] struct Saved { pressed: bool }",
+        "enum Pose { Hidden(Option<::core::primitive::bool>) }",
+        "type State = (u16, [std::primitive::bool; 4]);",
+        "const FLAG: bool = true;",
+        "fn sample() { let flags = [true, false]; }",
+        "fn sample() { let _: [bool; 4] = ready(); }",
+        '#[serde(rename = "pose", from /* wire */ = r#"Vec<bool>"#)] enum Pose { Hidden }',
+        '#[cfg_attr(test, serde(try_from = "core :: primitive :: bool"))] struct Pose;',
+        'fn sample() { Observation::encoded("state", &u8::from(detected())); }',
+        'fn sample() { compare::Observation::unframed("state", &(detected() as i16)); }',
+        "fn sample() { bool::deserialize(input); }",
+        "fn sample() { <bool as serde::Deserialize>::deserialize(input); }",
+        "fn sample() { <bool>::deserialize(input); }",
+        "fn sample() { let read = core::primitive::bool::deserialize; }",
+    )),
+)
+def test_named_cases_find_explicit_storage_and_wire_adapters(code: str) -> None:
+    assert FrozenList(rules(code, REPLAY)) == ("named case",)
+
+
+def test_named_cases_allow_predicates_named_wires_and_hardware_words() -> None:
+    code = r"""
+        enum Publication { Held, Visible }
+        #[serde(try_from = "u16", rename = "bool")]
+        struct Reading { mask: u16, publication: Publication }
+        fn record(value: u16) {
+            Observation::encoded("frame", &Publication::Visible);
+            Observation::quantity("distance", i64::from(value));
+        }
+        type Predicate = fn(u16) -> bool;
+        fn ready(word: u16, admits: impl Fn(u16) -> bool) -> bool {
+            let has_bits = word != 0;
+            has_bits && admits(word)
+        }
+        fn mask(word: u16, carry: bool) -> u16 {
+            word | (u16::from(carry) << 1)
+        }
+        fn powers() -> Vec<u16> { vec![if true { 1 } else { 2 }] }
+        fn serialize_bool(self, value: bool) -> Result<(), Error> { Err(Error) }
+        fn collect() -> bool { Local.serialize_bool(false) }
+        const MESSAGE: &str = "#[serde(from = \"bool\")]";
+    """
+    assert not FrozenList(rules(code, REPLAY))
+
+
+def test_named_cases_find_nested_fixture_booleans() -> None:
+    fixture = "scenarios/replay/authoring/scene.toml"
+    text = """
+[[cut]]
+outputs = { lamps = ["Lit", true], active = false }
+name = "true"
+quantity = 1 # false
+"""
+    found = fixture_findings(FrozenOrderedDict(((fixture, text),)))
+    assert FrozenList((issue.path, issue.detail) for issue in found) == (
+        (
+            PurePosixPath(fixture),
+            "cut[0].outputs.lamps[1]: use a named case in the fixture",
+        ),
+        (
+            PurePosixPath(fixture),
+            "cut[0].outputs.active: use a named case in the fixture",
+        ),
+    )
+
+
+def test_named_cases_report_bad_toml() -> None:
+    fixture = "scenarios/replay/sample.toml"
+    found = fixture_findings(FrozenOrderedDict(((fixture, "value = [true"),)))
+    assert FrozenList(issue.path for issue in found) == (
+        PurePosixPath(fixture),
     )

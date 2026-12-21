@@ -8,10 +8,11 @@ lazy from std.collections import OrderedSequence, ReadableSequence
 
 from sm_tools.ci.core.replay_selection import PLAYED_TEST
 
-USAGE: Final = """usage: ci-steps verify | part .|tools|dashboard | checks [STANDARDS] [--isolated [--source-only]] | required [STANDARDS] [--nightly] | duplication [BASE] | summary | current
+USAGE: Final = """usage: ci-steps verify | named-cases | part .|tools|dashboard | checks [STANDARDS] [--isolated [--source-only]] | required [STANDARDS] [--nightly] | duplication [BASE] | summary | current
        ci-steps prune-caches FAMILY KEY
 
 verify: query Librarian for the configured checks and write the missing count to GITHUB_OUTPUT.
+named-cases: check Rust storage, parameters and serialization with the Standards compiler.
 part: run the checks of the named part.
 checks: run the configured checks and verify their recorded passes.
   With --isolated --source-only, run without the private Rust test inputs.

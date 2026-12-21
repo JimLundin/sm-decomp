@@ -44,6 +44,7 @@ from sm_tools.ci.shell.replay_data import (
     supplied,
     verified_inputs,
 )
+from sm_tools.ci.shell.resolved import named_cases
 from sm_tools.lane.core.worktree import GH_SECONDS
 from sm_tools.shell.decoding import decoded, json_bytes
 from sm_tools.shell.io import (
@@ -592,7 +593,7 @@ def main() -> int:
             return duplication(
                 variable("STANDARDS"), next(iter(bases), "origin/main")
             )
-        case ["verify" | "summary" | "current" as command]:
+        case ["verify" | "summary" | "current" | "named-cases" as command]:
             return simple_step(command)
         case ["prune-caches", family, key]:
             return prune_caches(family, key)
@@ -603,6 +604,7 @@ def main() -> int:
 def simple_step(command: object) -> int:
     handlers = FrozenOrderedDict.of({
         "verify": verify,
+        "named-cases": named_cases,
         "summary": summary,
         "current": current,
     })

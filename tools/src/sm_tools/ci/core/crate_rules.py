@@ -15,6 +15,7 @@ lazy from std.collections import (
     ReadableSequence,
 )
 
+from sm_tools.ci.core import named_cases
 from sm_tools.ci.core.video_write import writes
 from sm_tools.repository.core.rust import (
     COMMENTS,
@@ -32,6 +33,7 @@ COLOUR_OWNERS: Final = FrozenOrderedSet[str]((
     "crates/game/src/state/video.rs",
 ))
 VRAM_MAP: Final = "crates/game/src/exact/vram_map.rs"
+ASSETS: Final = "crates/data/src/assets/"
 REPLAY: Final = "crates/verify/src/replay"
 FAILURE_TEXT: Final = "failure_text"
 LEDGER: Final = "tools/ledgers/crate-dependencies.toml"
@@ -44,6 +46,7 @@ TYPED: Final = FrozenOrderedSet((
 ITEMS: Final = FrozenOrderedSet(("function_item", "mod_item", "impl_item"))
 ATTRIBUTES: Final = FrozenOrderedSet(("attribute_item", "inner_attribute_item"))
 ADDRESS_TYPES: Final = FrozenOrderedSet(("BusAddress", "RomAddress"))
+RAW_ELEMENTS: Final = FrozenOrderedSet(("u8", "u16"))
 ADDRESS_FIELDS: Final = FrozenOrderedSet(("bank", "offset"))
 BANK_DIGITS: Final = 2
 OFFSET_DIGITS: Final = 4
@@ -227,6 +230,7 @@ class Kind(Enum):
     SPLIT = auto()
     WRAM = auto()
     COLOUR = auto()
+    NAMED_CASE = auto()
 
 
 class CrateScope(Enum):
@@ -286,6 +290,12 @@ RULES: Final = FrozenList((
         crates=CrateScope.ALL,
         owners=COLOUR_OWNERS,
     ),
+    Rule(
+        name=named_cases.RULE,
+        kind=Kind.NAMED_CASE,
+        crates=CrateScope.ALL,
+        owners=NONE,
+    ),
 ))
 
 
@@ -305,6 +315,8 @@ def detail(kind: Kind, *, node: Node) -> str | None:
             found = raw_wram(node)
         case Kind.COLOUR:
             return COLOUR_DETAIL if colour(node) else None
+        case Kind.NAMED_CASE:
+            return named_cases.rust_finding(node)
         case _:
             assert_never(kind)
     return first_line(node) if found else None
@@ -423,6 +435,97 @@ def vram_findings(trees: ReadableMapping[str, Node]) -> Iterator[Finding]:
         yield from vram_places(path, node=root)
 
 
+def type_name(node: Node | None) -> str:
+    if node is not None and node.type == "scoped_type_identifier":
+        node = node.child_by_field_name("name")
+    return spelling(node).removeprefix("r#")
+
+
+def raw_asset_type(node: Node) -> bool:
+    if node.type in {"type_identifier", "scoped_type_identifier"}:
+        return type_name(node) in ADDRESS_TYPES
+    if node.type == "array_type":
+        element = node.child_by_field_name("element")
+        return (
+            node.child_by_field_name("length") is None
+            and type_name(element) in RAW_ELEMENTS
+        ) or (element is not None and raw_asset_type(element))
+    if node.type == "generic_type":
+        arguments = node.child_by_field_name("type_arguments")
+        if arguments is None:
+            return False
+        types = code(arguments)[1:-1]
+        return (
+            type_name(node.child_by_field_name("type")) == "Vec"
+            and type_name(next(iter(types), None)) in RAW_ELEMENTS
+        ) or any(raw_asset_type(part) for part in types)
+    if node.type in {"tuple_type", "reference_type", "pointer_type"}:
+        return any(raw_asset_type(part) for part in node.named_children)
+    return False
+
+
+def asset_structs(node: Node) -> Iterator[Node]:
+    if node.type in COMMENTS or marked_test(node):
+        return
+    if node.type == "struct_item":
+        yield node
+    for part in node.named_children:
+        yield from asset_structs(part)
+
+
+def tuple_test(field: Node) -> bool:
+    before = field.prev_named_sibling
+    return marked_test(
+        before
+        if before is not None and before.type == "visibility_modifier"
+        else field
+    )
+
+
+def asset_fields(struct: Node) -> Iterator[tuple[Node, Node]]:
+    body = struct.child_by_field_name("body")
+    if body is None:
+        return
+    if body.type == "ordered_field_declaration_list":
+        for field in body.children_by_field_name("type"):
+            if not tuple_test(field):
+                yield field, field
+    else:
+        for field in body.named_children:
+            field_type = field.child_by_field_name("type")
+            if field_type is not None and not marked_test(field):
+                yield field, field_type
+
+
+def asset_findings(trees: ReadableMapping[str, Node]) -> Iterator[Finding]:
+    assets = FrozenOrderedDict(
+        (path, root) for path, root in trees.items() if path.startswith(ASSETS)
+    )
+    tested = FrozenList(
+        module
+        for path, root in assets.items()
+        for module in test_modules(path, root=root)
+    )
+    for path, root in assets.items():
+        module = path.removesuffix(".rs")
+        if holds_tests(path) or any(
+            module == test or module.startswith(f"{test}/") for test in tested
+        ):
+            continue
+        for struct in asset_structs(root):
+            for field, field_type in asset_fields(struct):
+                if raw_asset_type(field_type):
+                    name = spelling(struct.child_by_field_name("name"))
+                    member = spelling(field.child_by_field_name("name"))
+                    owner = f"{name}.{member}" if member else name
+                    yield Finding(
+                        path=PurePosixPath(path),
+                        line=field.start_point.row + 1,
+                        rule="asset field",
+                        detail=f"{owner} stores raw transfer or address type {spelling(field_type)}",
+                    )
+
+
 def debug_text(path: str, *, node: Node) -> Iterator[Finding]:
     if skipped(node):
         return
@@ -491,6 +594,7 @@ def source_findings(texts: ReadableMapping[str, str]) -> FrozenList[Finding]:
                     for path, root in trees.items()
                     for found in rust_findings(path, root=root)
                 ),
+                *asset_findings(trees),
                 *replay_findings(trees),
                 *vram_findings(trees),
                 *video_findings(texts),
