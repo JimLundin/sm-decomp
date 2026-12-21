@@ -14,7 +14,11 @@ raise SystemExit(int(failed))
 
 
 def test_lexicon_writes_salted_inputs_for_the_scanner(tmp_path: Path) -> None:
-    for folder in ("logs", "crates/verify/src", "docs/behaviours"):
+    for folder in (
+        "logs",
+        "crates/verify/src",
+        "docs/behaviours/research/audio",
+    ):
         (tmp_path / folder).mkdir(parents=True)
     (tmp_path / "crates/verify/src/source.rs").touch()
     _ = (tmp_path / "logs/fixture.txt").write_text(
@@ -22,10 +26,14 @@ def test_lexicon_writes_salted_inputs_for_the_scanner(tmp_path: Path) -> None:
     )
     _ = (tmp_path / "routes").write_text("invented route\n", encoding="utf-8")
 
+    notes = tmp_path / "docs/behaviours/research/audio"
+    _ = (notes / "demo.decode.md").write_text("`1A2B`", encoding="utf-8")
+    _ = (notes / "demo.gaps.md").write_text("`3C4D`", encoding="utf-8")
+
     ran = output(executable, "-c", LEXICON_RUN, cwd=tmp_path)
 
     assert not ran.returncode, ran.stderr.decode()
-    assert ran.stdout.decode() == "lexicon: 2 addresses, 1 routes\n"
+    assert ran.stdout.decode() == "lexicon: 3 addresses, 1 routes\n"
     lexicon = tmp_path / "tools/cleanroom/scan_lexicon"
     assert FrozenList(sorted(path.name for path in lexicon.iterdir())) == (
         "addresses",
@@ -36,6 +44,7 @@ def test_lexicon_writes_salted_inputs_for_the_scanner(tmp_path: Path) -> None:
         (lexicon / "addresses").read_text(encoding="utf-8").splitlines()
     ) == (
         "7ccd69a354fa7cb1",
+        "ceeb7687f3c9a80d",
         "e25c1cc6a1ad7fda",
     )
     assert (lexicon / "routes").read_text(

@@ -1,4 +1,4 @@
-# Test vectors for docs/behaviours/world-landing-load.md.
+# Test vectors for docs/behaviours/world/world-landing-load.md.
 #
 # Format
 # - Each [[vector]] runs the load from `before` through its receipts and states some fields

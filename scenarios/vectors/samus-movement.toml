@@ -5,7 +5,7 @@
 # cannon_heading / previous_cannon_heading: optional imported FiringDirection for the new and old
 # pose content (TransitionFiringAim). after.pending_aim checks the fresh publication,
 # "None" means no publication; caller-held pending storage is outside this vector.
-# Test vectors for docs/behaviours/samus-movement.md.
+# Test vectors for docs/behaviours/samus/samus-movement.md.
 #
 # Format
 # - Each [[vector]] is a short run of frames ending in the frame it checks: id; source ("<row>:<frame>"

@@ -44,7 +44,6 @@ from sm_tools.core.engine_runner import (
 )
 from sm_tools.faults.core.check_mutants import (
     ADAPTERS,
-    BEHAVIOURS,
     DOMAINS,
     MANIFEST,
     OWNER_FOLDERS,
@@ -80,6 +79,7 @@ from sm_tools.faults.core.selectable_faults import (
 )
 from sm_tools.repository.core import rust
 from sm_tools.repository.core.data import ReplayCaseId
+from sm_tools.repository.shell.behaviours import spec_paths
 from sm_tools.shell import repository_data
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.decoding import decoded
@@ -452,14 +452,14 @@ def coverage_inputs(root: Path) -> Coverage:
 
 
 def catalogue_specs(root: Path) -> Iterator[tuple[PurePosixPath, str]]:
-    domains = repository_data.domains(root / DOMAINS)
-    specs = FrozenOrderedSet(
-        root / BEHAVIOURS / f"{domain}.md" for domain in domains
-    )
-    return (
-        (PurePosixPath(spec), spec.read_text(encoding="utf-8"))
-        for spec in specs
-    )
+    pages = spec_paths(root)
+    for domain in repository_data.domains(root / DOMAINS):
+        match pages.get(domain):
+            case None:
+                message = f"{DOMAINS}: no behaviour spec for {domain}"
+                raise ValueError(message)
+            case spec:
+                yield PurePosixPath(spec), spec.read_text(encoding="utf-8")
 
 
 def resolved_source(root: Path, *, source: SourceKey) -> Path:

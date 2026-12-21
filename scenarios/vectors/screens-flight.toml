@@ -1,4 +1,4 @@
-# Test vectors for docs/behaviours/screens-flight.md (the gunship's flight to Ceres).
+# Test vectors for docs/behaviours/screens/screens-flight.md (the gunship's flight to Ceres).
 #
 # Format
 # - Each [[vector]] is one frame of the flight, from its state as the frame begins to its state

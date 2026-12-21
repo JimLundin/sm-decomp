@@ -17,7 +17,8 @@ material, and a denied read fails. You may read:
 - [MECHANISMS](../../../docs/behaviours/cleanroom/MECHANISMS.md): the mechanisms the models share,
   in
   `crates/clean/types` and `crates/clean/render`, which you build with;
-- every spec in `docs/behaviours/` and every vector file in `scenarios/vectors/`: your domain's,
+- the [behaviour index](../../../docs/behaviours/README.md), its domain specs and the vector files
+  in `scenarios/vectors/`: your domain's,
   the mechanism spec it is a case of, and its neighbours';
 - every clean crate under `crates/clean`, and `crates/vector_file`. You write your domain's
   module in the area crate your brief names, and the neighbouring crates you extend.

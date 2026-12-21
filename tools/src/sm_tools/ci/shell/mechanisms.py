@@ -4,7 +4,8 @@ from typing import Final
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from std.collections import OrderedSet
 
-from sm_tools.ci.core.mechanisms import CRATES, LIST, SPECS, findings, is_spec
+from sm_tools.ci.core.mechanisms import CRATES, LIST, findings
+from sm_tools.repository.core.behaviours import SPECS, is_spec
 from sm_tools.repository.core.rust import top_level_modules
 from sm_tools.shell.changes import changed_paths, file_at, merge_base, run_check
 

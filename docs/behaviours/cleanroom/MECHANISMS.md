@@ -91,13 +91,13 @@ bounded_end_steps! {
 }
 ```
 
-[program]: ../world-blocks.md#thescriptsrun
-[light]: ../screen-light.md#lightfades
-[fade-table]: ../screen-light.md#the-fade-table
-[dissolve]: ../screens-options.md#dissolve
-[plane-zoom]: ../plane.md#planezoomstaysinrange
-[door-cells]: ../world-blocks.md#doorcells
-[slope-cells]: ../world-blocks.md#slopecells
+[program]: ../world/world-blocks.md#thescriptsrun
+[light]: ../screens/screen-light.md#lightfades
+[fade-table]: ../screens/screen-light.md#the-fade-table
+[dissolve]: ../screens/screens-options.md#dissolve
+[plane-zoom]: ../game/plane.md#planezoomstaysinrange
+[door-cells]: ../world/world-blocks.md#doorcells
+[slope-cells]: ../world/world-blocks.md#slopecells
 
 ## Shared mechanisms
 
@@ -107,7 +107,7 @@ bounded_end_steps! {
 | `render::light` | the screen's light, blank or lit at a level from 0 to 15, a fade's count, and one rule that fades the light by a row | a fade row: which way, how many levels a step, its pace and count convention, how it ends | screens-boot, screens-timeline, screen-light, screens-title, screens-file-select, screens-options, screens-arrival, screens-flight, world-landing-load, screens-intro, screens-explosion, screens-zebes, screens-blackout |
 | `render::cinematic` | `CinematicView`, the visible layers of a cinematic picture | mosaic page, ship and sprites, or sprites only | screens-departure, screens-zebes |
 | `render::colour_effects` | runs of colours stepped through timed samples, and the places that hold the running ones | a colour effect: its colours, each sample's hold, what happens at its end | screens-departure, screens-explosion, screens-zebes, world-palette-effects |
-| `render::palette` (root) | `Colour`, a colour; `Palette`, the screen's colours; `RowColours`, one set's colours; `ColourOwner`, what a set of colours belongs to (`Tiles`, `Beam`, `Suit`, `Flashing`, `Common`, or `Actor(ActorOwner)`, an owner the content names for a species' colours or a family's own, numbered from 0 and independent of the set it takes); `SpriteSet`, one of the eight sets the sprites on the screen share, 0 to 7; `OwnerSets`, the content's set for each owner, the room's tiles taking the background's eight; **to add** (boss-ceres-ridley's round, #1457), `TileSet`, one of the eight sets of the room's tiles, 0 to 7, and an `Actor` owner taking a `TileSet` instead of a `SpriteSet`, its colours the set's colours 1 to 15; laying colours by owner over the sets `OwnerSets` gives it, never past them, and reading back the colours an owner's sets show. Two rules: owners sharing a set show the colours laid last; and, **to add** (world-room-loader's round), the seen colours: a sprite set's first colour is never seen (a sprite shows nothing where its colour is its set's first), so an owner's colours are the colours its set shows, and `render` lays them where they show, the caller naming no place in the set | the colours as values; a load lays each owner's colours by owner; a change of colour is a colour effect; a spec names colours by owner, the colours its set shows, and cites both rules | boss-ceres-ridley, interface-hud, samus-appearance, screens-arrival, screens-blackout, screens-departure, screens-flight, screens-intro, world-doors, world-haze, world-landing-load, world-palette-effects, world-room-loader |
+| `render::palette` (root) | `Colour`, a colour; `Palette`, the screen's colours; `RowColours`, one set's colours; `ColourOwner`, what a set of colours belongs to (`Tiles`, `Beam`, `Suit`, `Flashing`, `Common`, or `Actor(ActorOwner)`, an owner the content names for a species' colours or a family's own, numbered from 0 and independent of the set it takes); `SpriteSet`, one of the eight sets the sprites on the screen share, 0 to 7; `OwnerSets`, the content's set for each owner, the room's tiles taking the background's eight; `TileSet`, one of the eight sets of the room's tiles, 0 to 7, and an `Actor` owner taking a `TileSet` instead of a `SpriteSet`, its colours the set's colours 1 to 15; laying colours by owner over the sets `OwnerSets` gives it, never past them, and reading back the colours an owner's sets show. Two rules: owners sharing a set show the colours laid last; and, the seen colours: a sprite set's first colour is never seen (a sprite shows nothing where its colour is its set's first), so an owner's colours are the colours its set shows, and `render` lays them where they show, the caller naming no place in the set | the colours as values; a load lays each owner's colours by owner; a change of colour is a colour effect; a spec names colours by owner, the colours its set shows, and cites both rules | boss-ceres-ridley, interface-hud, samus-appearance, screens-arrival, screens-blackout, screens-departure, screens-flight, screens-intro, world-doors, world-haze, world-landing-load, world-palette-effects, world-room-loader |
 | `render::piece` | a sprite piece's offset from its picture's origin: a column from -256 to 255 and a signed row | the offsets of a picture's pieces, as values | screens-explosion, screens-flight |
 | `render::plane` | a turning plane pose and its transform | an angle, checked zoom and signed `Pair<Fixed>` scroll give a matrix and whole-pixel scroll | plane, screens-zebes, screens-flight, screens-explosion |
 | `render::level_lines` | room lines entering view, their placement in the front picture, and the shaft's prepared back scroll | a line gives its axis, first room block and edge distance, grouped by service view. Picture inputs give the destination form, passage offer and back preparation | world-level-exposure, world-background-picture |
@@ -117,7 +117,7 @@ bounded_end_steps! {
 | `render::budget` | the draws a frame hands the sprite budget, in the order the frame makes them, the slots used so far, and where each piece lands in the frame's sprite table | the draws a domain makes each frame, in its order | boss-ceres-ridley, sprite-budget, interface-hud, samus-appearance, screens-explosion, screens-flight |
 | `render::sprite` | figures with ordered pieces and optional contact boxes, per-request outcomes, ordered writes and the resulting visible slots through `render::budget` | each frame’s layers and each request’s figure, place, rank, colours, art base, clipping, window and placing | sprite-draw-list, screens-explosion, screens-flight, screens-discovery, interface-hud, samus-appearance, boss-ceres-ridley |
 | `types::program` | a list of steps and a cursor that walks it: shows with their holds, go-tos, counted repeats, signals and spawns, and each family's own steps, which its owner answers | a script: its steps in order, each show's hold, where a go-to or a repeat leads, what a signal or a family step hands its owner | enemy-interactions, samus-appearance, world-blocks, screens-boot, screens-timeline, screens-discovery, screens-explosion, screens-flashback, screens-flight, screens-intro, boss-ceres-ridley, world-palette-effects (world-room-loader no longer: its load is no script since decision 44) |
-| `actors::slots` | stable occupied slots, ordered arrivals and turns, and population replacement | a family gives capacity and orders, and supplies the state and arrivals from each turn as rows of [actor slots](../actor-slots.md) | enemy-interactions |
+| `actors::slots` | stable occupied slots, ordered arrivals and turns, and population replacement | a family gives capacity and orders, and supplies the state and arrivals from each turn as rows of [actor slots](../enemy/actor-slots.md) | enemy-interactions |
 | `types::quake` | a quake's kind and length: its size, reach and direction, and how many frames it shakes | a quake request: its size, reach, direction and length | boss-ceres-ridley, world-quake |
 | `types::play_time` (root) | `PlayTime`: hours, minutes, seconds and frames of play | when the clock runs | play-time, save-files |
 | `types::suit` | the suit selected by the items Samus has switched on | which suits are equipped and which takes precedence | samus-equipment, samus-movement, samus-appearance, world-room-loader |
@@ -148,7 +148,7 @@ frames and carries out family steps. The owner saves the `Cursor`. Each call to 
 the next cursor if the program continues and an ordered list of events whose payloads borrow
 from the program. The shared execution rules are in [TheScriptsRun][program].
 
-[Screen timelines](../screens-timeline.md) give the scene owner's rows for fades,
+[Screen timelines](../screens/screens-timeline.md) give the scene owner's rows for fades,
 holds, waits, music requests, phases and hand-on.
 
 Scenes, Actors and palette effects use `types::program::clip::Clip<T>` for fixed holds.
@@ -158,10 +158,10 @@ the saved cursor of a checked sequence of shows with `clip::admits`. When playba
 `scenes::clip::advanced` keeps the last picture, Actors retires the effect and palette
 effects free the place. A palette look replacement keeps the destination and show width.
 
-[Samus’s appearance](../samus-appearance.md#appearanceprogram) uses `AppearanceProgram`.
+[Samus’s appearance](../samus/samus-appearance.md#appearanceprogram) uses `AppearanceProgram`.
 Player supplies the figure’s shown frames, stride marks, pace and control choices.
 `ClipProgress` saves the selected position and exact time left in one checked cursor.
-A [look](../samus-appearance.md#appearancecliplook) replaces a mounted picture and
+A [look](../samus/samus-appearance.md#appearancecliplook) replaces a mounted picture and
 its tile material together. A carried position can still display art on a control.
 
 A family identifies the part of `Family::Shows` that a look pack may replace. A pack keeps the
@@ -182,12 +182,12 @@ own rounds or repair lanes.
 
 | Mechanism spec | Module | What it holds | How a spec states its rows | State and specs that use it |
 | --- | --- | --- | --- | --- |
-| [screen timelines](../screens-timeline.md) | `scenes::timeline` | screen progression on a carried program position, including fades, holds, waits, ordered music offers, phases and scene exit | the screen gives its ordered rows, eligible opportunities and each row's continuation | #1180 first migrates screens-boot and proves reuse with screens-title rows |
-| [sound effect offers](../audio-sender.md) | `sound::sender`, `sound::effect_bank` | `EffectOffer`, the cue and occasion. The bank holds the queue and allowance. Sound admits each offer in order and carries waiting cues, requests and progress. | [each sender](../audio-sender.md#the-senders-rows) names when it offers which cue and on what occasion | audio-transport, samus-movement, samus-appearance, samus-health, samus-passage-spin, interface-hud, boss-ceres-ridley, screens-discovery-sound |
-| [the music request](../audio-music-request.md) | `sound::music_request` | `MusicRequest`, a change of music and its delay; the requests waiting and the countdown of the oldest; `MusicReply`, whether one waits and the set and track now current; the effects' hold after a change | a sender's row: on which pass it asks, its changes and delays in order, and whether it waits on the reply ([the senders' rows](../audio-music-request.md#the-senders-rows)) | landed; screens-title, screens-intro, screens-flight, screens-explosion, screens-blackout, boss-ceres-ridley |
-| [sprite-draw-list](../sprite-draw-list.md) | `render::sprite` | figures with ordered pieces and optional contact boxes, per-request outcomes, ordered writes and the resulting visible slots through `render::budget` | each frame’s layers and each request’s figure, place, rank, colours, art base, clipping, window and placing | sprite-draw-list, screens-explosion, screens-flight, screens-discovery, interface-hud, samus-appearance, boss-ceres-ridley |
-| [the room loader](../world-room-loader.md) | `rooms` | a room load: its kind, its destination and version, and which of its parts are ready, a passage's on the passage's calls and a start's in one turn | a domain's row: which call or start makes its part ready; an entrance's rule or a version's setup | world-doors, world-shaft-entry, world-intro-rooms, world-landing-load, boss-ceres-ridley |
-| [actor slots](../actor-slots.md) | `actors::slots` | stable occupied slots, ordered placement and turn passes, and replacement at room load | a family row gives capacity, placement and turn order and supplies occupant arrivals and turn results | enemy-interactions, boss-ceres-ridley |
+| [screen timelines](../screens/screens-timeline.md) | `scenes::timeline` | screen progression on a carried program position, including fades, holds, waits, ordered music offers, phases and scene exit | the screen gives its ordered rows, eligible opportunities and each row's continuation | screens-boot, screens-title |
+| [sound effect offers](../audio/audio-sender.md) | `sound::sender`, `sound::effect_bank` | `EffectOffer`, the cue and occasion. The bank holds the queue and allowance. Sound admits each offer in order and carries waiting cues, requests and progress. | [each sender](../audio/audio-sender.md#the-senders-rows) names when it offers which cue and on what occasion | audio-transport, samus-movement, samus-appearance, samus-health, samus-passage-spin, interface-hud, boss-ceres-ridley, screens-discovery-sound |
+| [the music request](../audio/audio-music-request.md) | `sound::music_request` | `MusicRequest`, a change of music and its delay; the requests waiting and the countdown of the oldest; `MusicReply`, whether one waits and the set and track now current; the effects' hold after a change | a sender's row: on which pass it asks, its changes and delays in order, and whether it waits on the reply ([the senders' rows](../audio/audio-music-request.md#the-senders-rows)) | screens-title, screens-intro, screens-flight, screens-explosion, screens-blackout, boss-ceres-ridley |
+| [sprite-draw-list](../game/sprite-draw-list.md) | `render::sprite` | figures with ordered pieces and optional contact boxes, per-request outcomes, ordered writes and the resulting visible slots through `render::budget` | each frame’s layers and each request’s figure, place, rank, colours, art base, clipping, window and placing | sprite-draw-list, screens-explosion, screens-flight, screens-discovery, interface-hud, samus-appearance, boss-ceres-ridley |
+| [the room loader](../world/world-room-loader.md) | `rooms` | a room load: its kind, its destination and version, and which of its parts are ready, a passage's on the passage's calls and a start's in one turn | a domain's row: which call or start makes its part ready; an entrance's rule or a version's setup | world-doors, world-shaft-entry, world-intro-rooms, world-landing-load, boss-ceres-ridley |
+| [actor slots](../enemy/actor-slots.md) | `actors::slots` | stable occupied slots, ordered placement and turn passes, and replacement at room load | a family row gives capacity, placement and turn order and supplies occupant arrivals and turn results | enemy-interactions, boss-ceres-ridley |
 
 ## Area crate modules
 

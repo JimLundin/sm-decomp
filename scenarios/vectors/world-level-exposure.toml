@@ -1,4 +1,4 @@
-# Test vectors for docs/behaviours/world-level-exposure.md.
+# Test vectors for docs/behaviours/world/world-level-exposure.md.
 #
 # old and after are signed block pairs. service_view and carried_view are signed whole pixels.
 # Lines contain the axis, first room block coordinates and edge distance, in offer order.

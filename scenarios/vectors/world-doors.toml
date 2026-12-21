@@ -1,4 +1,4 @@
-# Test vectors for docs/behaviours/world-doors.md (part 1, the passage).
+# Test vectors for docs/behaviours/world/world-doors.md (part 1, the passage).
 #
 # Format
 # - Each [[vector]] is one frame of the passage, from its state at the frame's start to its state

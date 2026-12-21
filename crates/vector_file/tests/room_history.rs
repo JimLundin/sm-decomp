@@ -17,9 +17,9 @@ struct Loader {
 fn each_screen_history_citation_names_a_rule_of_its_owners() -> Result<(), String> {
     let mut rules = BTreeSet::new();
     for spec in [
-        include_str!("../../../docs/behaviours/world-room-loader.md"),
-        include_str!("../../../docs/behaviours/world-blocks.md"),
-        include_str!("../../../docs/behaviours/world-camera.md"),
+        include_str!("../../../docs/behaviours/world/world-room-loader.md"),
+        include_str!("../../../docs/behaviours/world/world-blocks.md"),
+        include_str!("../../../docs/behaviours/world/world-camera.md"),
     ] {
         rules.extend(entries(spec)?.into_iter().map(|entry| entry.id));
     }

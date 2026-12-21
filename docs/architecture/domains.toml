@@ -3,14 +3,17 @@
 # changes a domain's `status` in the commit that lands a round when its work starts or its queue
 # empties.
 #
-# [[model]]: a clean-room model, named after its behaviour spec. `crate` is the folder of
+# [[model]]: a clean-room model. Its stable name is the unique file stem in
+# docs/behaviours/<area>/<name>.md and scenarios/vectors/<name>.toml. Moving a spec
+# between areas preserves the name and every <name>/<EntryId> reference.
+# `crate` is the folder of
 # `crates/clean` and the package that holds it, where one crate holds several models as modules
 # or one under another name; it defaults to the model's name with dashes as underscores. The
 # tools that go from a model to its crate, or from a crate to its specs, read it here.
 #
 # [[domain]]: a clean-room domain of the plan. `area` is the part of the game it belongs to:
-# samus, weapons, world, enemy, boss, interface, run, game, screens or audio, and the first word of
-# each model's name; `rounds` is the plan's estimate of its rounds; `model` is the model crate or list of model crates
+# samus, weapons, world, enemy, boss, interface, run, game, screens or audio.
+# `rounds` is the plan's estimate of its rounds. `model` names the model or models
 # that hold it; `status` is "not-started" (the default), "in-progress" or "done", and
 # a domain past "not-started" names at least one model.
 #

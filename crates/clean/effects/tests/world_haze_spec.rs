@@ -1,4 +1,4 @@
-const SPEC: &str = include_str!("../../../../docs/behaviours/world-haze.md");
+const SPEC: &str = include_str!("../../../../docs/behaviours/world/world-haze.md");
 
 #[test]
 fn each_entry_is_checked_as_the_spec_says() -> Result<(), String> {

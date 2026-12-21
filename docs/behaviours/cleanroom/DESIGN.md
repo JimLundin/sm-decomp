@@ -150,7 +150,7 @@ The spec states the first kind; the second is yours to replace.
 
 ## What the checks refuse
 
-The [G5 gate](MODEL.md#4-gates-and-lints) sets four arguments per function and
+The G5 gate sets four arguments per function and
 zero direct Boolean parameters or struct fields. Its native Clippy profile also checks nesting at
 five and cognitive complexity at 15. The import checks enforce the following rules:
 
@@ -254,7 +254,7 @@ entry; `original only` means only the original does.
   it must keep the vector test. Write no catalogue module and no `BehaviourId` enum:
 
   ```rust
-  const SPEC: &str = include_str!("../../../../docs/behaviours/<domain>.md");
+  const SPEC: &str = include_str!("../../../../docs/behaviours/<area>/<domain>.md");
 
   #[test]
   fn each_entry_is_checked_as_the_spec_says() -> Result<(), String> {

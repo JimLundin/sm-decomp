@@ -46,7 +46,10 @@ A brief is the whole of what a fresh session knows. Write it like this:
 - **Goal**, the issue it works on, the input branch and hash, and the skill to load. The lane
   passes the issue to `lane worktree add --issue N`, which claims it; a brief for work no issue owns
   says `--no-issue`.
-- **Pointers** to the files worth reading, rather than retyping them.
+- **Pointers** to the [owning rules](../../../docs/behaviours/cleanroom/MODEL.md#where-a-rule-lives)
+  and examples. Keep design approvals and the replacement inventory on the work issue.
+  Give confined sessions only pointers they can read. Before landing, remove temporary
+  markers for exchange types the receiving crates now supply.
 - **The done-condition** of the step, and what to report.
 - **What is already ruled**, so the session builds on it.
 - **One step, a time limit and the push as the end** (outside the confined roles). A lane does one step

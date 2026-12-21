@@ -19,6 +19,7 @@ from sm_tools.cleanroom.shell.rules import (
     read,
     scan_path,
 )
+from sm_tools.repository.core.behaviours import RESEARCH
 from sm_tools.repository.core.rust import typed_tokens
 from sm_tools.shell.io import file_task
 
@@ -56,7 +57,7 @@ def build_lexicon(
     plain = Plain()
     bank_logs(plain, logs)
     observe_sources(plain)
-    for path in sorted(Path("docs/behaviours").glob("*.decode.md")):
+    for path in sorted(Path(RESEARCH).glob("*/*.decode.md")):
         plain.decode_notes(read(path))
     add_routes(plain, routes)
     outputs, summary = plain.contents(salt)

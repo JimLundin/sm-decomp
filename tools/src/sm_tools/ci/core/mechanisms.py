@@ -15,7 +15,6 @@ lazy from std.collections import (
 from sm_tools.repository.core.markdown import parse
 
 LIST: Final = "docs/behaviours/cleanroom/MECHANISMS.md"
-SPECS: Final = "docs/behaviours/"
 LABEL: Final = "Mechanisms:"
 CRATES: Final = FrozenList(("types", "render", "actors", "collision"))
 AREA_CRATES: Final = FrozenList(("actors", "collision"))
@@ -88,17 +87,6 @@ def listed(text: str) -> Listed:
         shared=FrozenList(rows(text, heading=SHARED)),
         domain=FrozenList(rows(text, heading=DOMAIN)),
         area=FrozenList(rows(text, heading=AREA)),
-    )
-
-
-def is_spec(path: str) -> bool:
-    stem = path.removeprefix(SPECS).removesuffix(".md")
-    return (
-        path.startswith(SPECS)
-        and path.endswith(".md")
-        and bool(stem)
-        and "." not in stem
-        and "/" not in stem
     )
 
 

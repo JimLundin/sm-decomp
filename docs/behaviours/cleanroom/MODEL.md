@@ -115,7 +115,27 @@ position and order. Keep original addresses, codes, routines and memory layout i
 observer's decode notes. Specify each model by mechanism. The implementer chooses its code
 structure from the spec.
 
-**The spec template.**
+### Where a rule lives
+
+Use the [behaviour index](../README.md) and the [domain plan](../../architecture/domains.toml)
+to find the owner. A spec lives at `docs/behaviours/<area>/<model>.md`. Keep its
+file stem unique across areas. It names the vector file and the first half of
+`<model>/<EntryId>`. A shared rule has one owner. Other specs link to its heading
+and give only their inputs, timing, outputs and examples. Keep existing IDs when
+a consumer delegates a decision to a shared rule. If an exchange type is still
+missing, mark it in the header until the receiving crate supplies it. Remove
+the temporary marker when that change lands.
+
+Link to the vectors that check the rule. Describe the remaining unproved cases
+in terms a player or caller can observe. A reader must be able to apply the rule
+with the implementer's material alone. Put source attribution, measurements and
+comparison details in [research](../research/README.md) under the same area and stem.
+Keep each retained difference, its evidence and remaining owner in the matching
+gap notes. Link from research to the rule. Keep work assignments, replaced
+code, dates, approvals and decision history on the work issue or decision record.
+
+### The spec template
+
 - **Header:** the domain's scope, what it reads from other domains and what it leaves to them,
   its notation, the mechanism spec it states rows of, and each type it gives to or takes from
   another domain, named in the crate that receives it (decision 43).
@@ -147,9 +167,8 @@ structure from the spec.
   A `### ` heading with no `- kind:` line is a section. Case, `**` and a closing full stop don't
   count. `oracle` and `constructed` mean vectors check the entry, which a vector must then cite
   in its `entries`; `original only` means only the original does.
-- **Not allowed:** headings named after routines; RAM addresses outside the Source line; step lists
-  that follow a routine. Order is stated only in "Order that matters", and only where it is
-  visible at a cut.
+- Keep routine names, addresses and routine step lists out of the spec. Describe order
+  only where a cut can reveal it. Link to the schedule that owns the order.
 
 **A brief names behaviours and the mechanism** by spec entry IDs (for example: "`BallAtRest`
 coasts like standing; add its row"). It carries no bank-log excerpt and no address. A new

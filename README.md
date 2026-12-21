@@ -15,6 +15,6 @@ Use `run case ID` for replay, `run faults --name NAME` for one fault or `run pla
 Timings go to stderr. The [dashboard](https://jimlundin.github.io/sm-decomp/) shows the first stop.
 Import with `cargo run --locked --profile verify -p import --bin import-content -- rom/sm.smc`.
 Check the private cache with `cargo run --locked --profile verify -p app -- --check-content`.
-Reimport after a ROM, schema or importer change. See the [behaviour specs](docs/behaviours/).
-
+Reimport after a ROM, schema or importer change.
+[Behaviour guide](docs/behaviours/README.md) · [Research](docs/behaviours/research/README.md)
 Original contributions are [MIT licensed](LICENSE). Super Metroid is a Nintendo trademark.

@@ -35,7 +35,7 @@ def test_comment_exception_only_permits_an_opening_spec_marker(
     initialize(tmp_path)
     source = tmp_path / "crates/clean/sample/src/lib.rs"
     source.parent.mkdir(parents=True)
-    spec = tmp_path / "docs/behaviours/sample.md"
+    spec = tmp_path / "docs/behaviours/game/sample.md"
     spec.parent.mkdir(parents=True)
     _ = spec.write_text("### TakeStep\n", encoding="utf-8")
 
@@ -84,7 +84,7 @@ def test_a_marker_names_an_entry_of_any_spec_its_crate_holds(
     initialize(tmp_path)
     source = tmp_path / "crates/clean/area/src/second.rs"
     source.parent.mkdir(parents=True)
-    specs = tmp_path / "docs/behaviours"
+    specs = tmp_path / "docs/behaviours/game"
     specs.mkdir(parents=True)
     _ = (specs / "demo-one.md").write_text("### TakeStep\n", encoding="utf-8")
     _ = (specs / "demo-two.md").write_text("### TakeTurn\n", encoding="utf-8")

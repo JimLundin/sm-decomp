@@ -22,14 +22,16 @@ return a typed Unsupported and report a finding that goes back to a clean round.
 
 ## Steps
 
-1. **Read** the spec, decode notes and model interface. Map every input to a production owner
+1. **Read** the owning spec, [research notes](../../../docs/behaviours/research/README.md)
+   and model interface. Record retained differences and their owners in the matching gap
+   note. Send rule changes to the observer. Map every input to a production owner
    or an independently observed scoped input, and every output to its consumer or declared limit.
    A constant game would supply in place of a missing producer becomes an observed input of the
    scoped case, or a typed Unsupported.
-2. **Wire production.** Call the model where its schedule row puts it: in the loop runner once
-   it lands (#1025), and until then in the module of `game::production` that already runs that
-   stretch of play. The engine holds the complete clean State; adapters supply traits and publish
-   complete outputs. Validate before committing State and outputs together. Write only wiring,
+2. **Wire production.** Use the clean schedule row to place the call in the module of
+   `game::production` that runs that stretch of play. The engine holds the complete clean State.
+   Adapters supply traits and publish complete outputs. Validate before committing State
+   and outputs together. Write only wiring,
    which steps the model, passes its rows and content in, and hands its outputs to the encoders.
    Write it from the spec and the model's interface, and leave the code in `verify` and `import`
    where it is. Each order, wait, count, colour row, draw order, entry State or hand-on comes

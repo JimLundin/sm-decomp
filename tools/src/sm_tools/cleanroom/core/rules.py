@@ -17,6 +17,7 @@ from sm_tools.cleanroom.core import source_rules
 from sm_tools.cleanroom.core.layering import layering
 from sm_tools.cleanroom.core.source_rules import LiteralInclude, OtherInclude
 from sm_tools.cleanroom.core.tokens import Toks, toks
+from sm_tools.repository.core.behaviours import is_spec
 from sm_tools.repository.core.cargo_manifest import (
     Dependencies,
     Dependency,
@@ -284,7 +285,7 @@ def manifest_findings(
 def include_allowed(
     target: str, *, text: bool, domains: ReadableSequence[str]
 ) -> bool:
-    spec = any(target == f"docs/behaviours/{domain}.md" for domain in domains)
+    spec = is_spec(target) and PurePosixPath(target).stem in domains
     rest = target.removeprefix(f"{CLEAN}/")
     source = (
         PurePosixPath(target).suffix == ".rs"

@@ -2,13 +2,20 @@ from pathlib import Path
 from sys import executable
 from typing import Final, TypedDict
 
-from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
+from checks.rules.docs import doc_links
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    ReadableSequence,
+)
 from std.decode import decoded_json, decoded_toml
 from std.schema import JsonValue
 
 from sm_tools.cleanroom.core.confine import Role
 from sm_tools.cleanroom.shell.cleanroom.cli import USAGE
 from sm_tools.cleanroom.shell.launch import CONFINED, Confined, settings
+from sm_tools.repository.shell.behaviours import spec_paths
 from sm_tools.shell.checkout import ROOT
 from sm_tools.shell.decoding import decoded
 from sm_tools.shell.process import output
@@ -53,7 +60,9 @@ def test_the_implementer_reads_the_specs_and_not_the_decode_notes() -> None:
     assert read_rule("docs/*.md") in rules
     assert read_rule("docs/behaviours/cleanroom/MODEL.md") in rules
     assert read_rule("docs/behaviours/cleanroom/PROCESS.md") in rules
-    assert read_rule("docs/behaviours/*.*.md") in rules
+    assert read_rule("docs/behaviours/research") in rules
+    assert read_rule("docs/behaviours/*/*.*.md") in rules
+    assert read_rule("docs/behaviours/*/*.toml") in rules
     assert read_rule("docs/behaviours") not in rules
     assert read_rule(".agents/skills/blind-reviewer") in rules
     assert read_rule(".agents/skills/implementer") not in rules
@@ -67,9 +76,63 @@ def test_the_reviewer_reads_no_spec_or_design() -> None:
     assert read_rule(".agents/skills/blind-reviewer") not in rules
 
 
+def visible_files(role: Role, *, folder: Path) -> FrozenOrderedSet[str]:
+    prefix = read_rule("")[:-1]
+    patterns = (
+        f"/{rule[len(prefix) : -1]}\n"
+        for rule in denied(role)
+        if rule.startswith(prefix)
+    )
+    _ = output("git", "init", "-q", folder, check=True)
+    _ = (folder / ".gitignore").write_text("".join(patterns), encoding="utf-8")
+    files = output("git", "ls-files", "-z", cwd=ROOT, check=True).stdout
+    ignored = output(
+        "git",
+        "check-ignore",
+        "--no-index",
+        "-z",
+        "--stdin",
+        cwd=folder,
+        stdin=files,
+        check=True,
+    )
+    hidden = FrozenOrderedSet(ignored.stdout.decode().split("\0"))
+    return FrozenOrderedSet(
+        path
+        for path in files.decode().split("\0")
+        if path and path not in hidden
+    )
+
+
+def test_confined_readers_can_follow_their_links(tmp_path: Path) -> None:
+    specs = FrozenOrderedSet(
+        path.relative_to(ROOT).as_posix() for path in spec_paths(ROOT).values()
+    )
+    assert specs
+    for role in Role:
+        files = visible_files(role, folder=tmp_path / role.value)
+        assert all(
+            not path.startswith("docs/behaviours/research/") for path in files
+        )
+        if role is Role.IMPLEMENTER:
+            assert "docs/behaviours/README.md" in files
+            assert all(spec in files for spec in specs)
+        else:
+            assert all(
+                not path.startswith("docs/behaviours/") for path in files
+            )
+        scope = doc_links.scope_of(files, prefix=".")
+        texts = FrozenOrderedDict(
+            (path, (ROOT / path).read_text(encoding="utf-8"))
+            for path in scope.sources
+        )
+        assert not doc_links.findings(scope, texts=texts)
+
+
 def test_both_roles_lose_the_web_and_the_git_history() -> None:
     for role in Role:
         rules = denied(role)
+        assert read_rule("docs/behaviours/research") in rules
         assert "WebFetch" in rules
         assert "WebSearch" in rules
         assert "Bash(git show *)" in rules

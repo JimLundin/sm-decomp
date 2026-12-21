@@ -34,7 +34,10 @@ the delta, and check each earlier finding as resolved.
    that mechanism or as the other domain's output. Each value the spec gives to or takes from
    another domain is named as the receiving crate's type and not restated, and one that doesn't
    exist yet is marked for the round to add there first (MODEL §1 decision 43). Done when each
-   is confirmed covered or is a finding.
+   is confirmed covered or is a finding. Follow the
+   [owning entry](../../../docs/behaviours/cleanroom/MODEL.md#where-a-rule-lives)
+   to an example and its proof limit using only the implementer's material. Check the
+   restricted gap note separately for evidence and ownership.
 3. **Leaks.** Run `uv run --locked --project tools cleanroom scan` on the spec and vectors.
    Then read for **structure** the scans can't see: routine boundaries, call order, internal
    flags and modes, enum orders that follow RAM codes, table indexing (the rule is in
@@ -69,10 +72,10 @@ the delta, and check each earlier finding as resolved.
       word) or a routine's stages across frames gets REWORK, with the domain rule it should
       state instead.
 
-   Done when each answer names its mechanism and rows, or the approved design issue the spec
-   cites for a shape no mechanism holds. A spec that brings its own version of a listed shape
-   without either, that states a shared shape per actor, or whose tenth instance costs a domain,
-   gets DESIGN DECISION.
+   Done when each answer names its mechanism and rows, or the approved design decision
+   linked from the work issue for a shape no mechanism holds. Give DESIGN DECISION if a spec
+   duplicates a listed mechanism without approval, repeats a shared shape per actor, or needs
+   a new domain for its tenth instance.
 7. **Verdict:** LAUNCH, LAUNCH AFTER FIXES, DESIGN DECISION, or REWORK. DESIGN DECISION goes to
    the root with the mechanism, its rows and the specs that share the shape; the spec waits for
    the root's ruling or a design issue.
@@ -127,7 +130,8 @@ landing.
    and turn each misreading into a finding about a name, a doc or a shape. Say whether the next
    round needs a blind review: the code changed shape enough that a cold read would find new
    things.
-8. **The old code** the model replaces is deleted, and the affected crates' tests and replay
+8. **The old code** identified on the work issue is deleted, and the affected crates' tests and
+   replay
    cases pass.
 9. **Game's boundary.** Run `uv run --locked --project tools game-boundary origin/main` and
    `uv run --locked --project tools mechanisms origin/main` on the integration's head. Read

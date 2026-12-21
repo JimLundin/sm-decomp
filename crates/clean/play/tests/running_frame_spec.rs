@@ -1,6 +1,8 @@
-const SPEC: &str = include_str!("../../../../docs/behaviours/running-frame.md");
-const POPULATION_SPEC: &str = include_str!("../../../../docs/behaviours/population-schedule.md");
-const PASSAGE_JUMP_SPEC: &str = include_str!("../../../../docs/behaviours/passage-jump-history.md");
+const SPEC: &str = include_str!("../../../../docs/behaviours/game/running-frame.md");
+const POPULATION_SPEC: &str =
+    include_str!("../../../../docs/behaviours/game/population-schedule.md");
+const PASSAGE_JUMP_SPEC: &str =
+    include_str!("../../../../docs/behaviours/game/passage-jump-history.md");
 
 #[test]
 fn each_entry_is_checked_as_the_spec_says() -> Result<(), String> {

@@ -1,4 +1,4 @@
-# Ownership follows the Parameter declarations in docs/behaviours/world-camera.md.
+# Ownership follows the Parameter declarations in docs/behaviours/world/world-camera.md.
 # Keys are the vector adapter's top-level rule subtrees.
 [owners]
 # FollowingHer declares the extra distance; its downstream consumers are not owners.

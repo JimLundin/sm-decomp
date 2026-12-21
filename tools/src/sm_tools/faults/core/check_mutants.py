@@ -55,7 +55,6 @@ UNWITNESSED: Final = (
 MANIFEST: Final = "tools/mutants.toml"
 SELECTABLE: Final = "target/selectable-faults"
 DOMAINS: Final = "docs/architecture/domains.toml"
-BEHAVIOURS: Final = "docs/behaviours"
 DETECTIONS: Final = FrozenList((
     "difference",
     "data-failure",

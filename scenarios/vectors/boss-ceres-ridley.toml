@@ -1,4 +1,4 @@
-# Test vectors for docs/behaviours/boss-ceres-ridley.md (part 1, the Ceres doors; parts 2, 3, 4a, 4b and 4c-1a below).
+# Test vectors for docs/behaviours/boss/boss-ceres-ridley.md (part 1, the Ceres doors; parts 2, 3, 4a, 4b and 4c-1a below).
 #
 # Format
 # - Each [[vector]] is one run of one door, from its state at the run's start to its state at the

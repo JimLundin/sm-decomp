@@ -2,7 +2,7 @@ use serde::Deserialize;
 use serde::de::IgnoredAny;
 use std::collections::{BTreeMap, BTreeSet};
 
-const SPEC: &str = include_str!("../../../../docs/behaviours/audio-transport.md");
+const SPEC: &str = include_str!("../../../../docs/behaviours/audio/audio-transport.md");
 
 #[derive(Deserialize)]
 struct Named {

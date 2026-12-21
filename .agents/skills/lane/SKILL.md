@@ -22,7 +22,7 @@ Check the starting commit and clean status. Follow the assigned [task route](../
 Keep one coherent change per commit. Start its title with the area and what changed, ending
 with `[exact]` or `(behaviour: WHAT)`. Use UTF-8 and LF. Store structured data as TOML or Rust.
 Keep ROM-derived data out of commits, reports and logs. Fix differences from the original or
-record them in the affected domain's gap notes.
+record them in the affected domain's [research notes](../../../docs/behaviours/research/README.md).
 
 ## Prove it
 

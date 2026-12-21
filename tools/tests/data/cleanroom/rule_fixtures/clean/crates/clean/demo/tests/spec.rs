@@ -1,5 +1,5 @@
 // The spec check reads its entries from the spec and the names its own domain's vectors cite.
-const SPEC: &str = include_str!("../../../../docs/behaviours/demo.md");
+const SPEC: &str = include_str!("../../../../docs/behaviours/game/demo.md");
 
 #[test]
 fn each_entry_is_checked_as_the_spec_says() -> Result<(), String> {

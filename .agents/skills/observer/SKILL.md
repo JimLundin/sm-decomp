@@ -17,10 +17,10 @@ design doc in `docs/architecture` and the engine's current code for your domain.
 
 ## Write a spec
 
-1. **Scope.** Read your domain's entry in [domain plan](../../../docs/architecture/domains.toml) and
-   the specs it borders. Done when the spec's header names what the domain reads from other domains,
-   what it leaves to them, and the old code it replaces: game's files and items, so the round gate
-   can read the integration's net change against them. Each value the domain gives to or takes from
+1. **Scope.** [Find the owning spec](../../../docs/behaviours/cleanroom/MODEL.md#where-a-rule-lives)
+   and read its neighbours. Update the owner and link consumers to the rule's heading.
+   The header names inputs and responsibilities. Report the files and items to be replaced
+   to the root for the work issue and round gate. Each value the domain gives to or takes from
    another domain is the type of the crate that receives it (the pad's buttons, a room cell, a music
    request): the header names it by its path and never restates it, and marks one that doesn't exist
    yet for the round to add to the receiving crate first (MODEL §1 decisions 38 and 43). The header
@@ -40,17 +40,14 @@ design doc in `docs/architecture` and the engine's current code for your domain.
    only to pin down exact arithmetic and edge cases the records can't settle. Done when you can
    say, in player terms, every rule the domain follows.
 4. **Write the entries** to the template in [MODEL
-   §5](../../../docs/behaviours/cleanroom/MODEL.md#5-how-the-work-is-planned), in arm form. Group
-   them by
-   what a player sees. Done when every rule is an arm citing the vectors that check it, and every
-   quantity has its units, a domain type and **Read by**. A quantity, clock, schedule or state with
-   the shape of a mechanism in MECHANISMS is stated as rows of that mechanism. One with the shape
-   of a planned mechanism in [shared mechanisms](../../../docs/behaviours/cleanroom/MECHANISMS.md)
-   is
-   stated as its rows, naming the entry and its issue. A rule another landed spec already states
-   is cited from that spec, not stated again. A shape another landed spec has and no mechanism
-   holds is stated in that spec's form, and your report names it to the root as a mechanism item.
-   The spec gate checks this (its design fit).
+   §5](../../../docs/behaviours/cleanroom/MODEL.md#the-spec-template), in arm form.
+   Group them by what a player sees. Link to the vectors that check each arm and state
+   what remains unproved. Give each quantity its units, domain type and **Read by**.
+   For a quantity, clock, schedule or state covered by a
+   [shared mechanism](../../../docs/behaviours/cleanroom/MECHANISMS.md), write rows of
+   that mechanism. Name the entry for a planned mechanism and give the root the design
+   approval for the work issue. If only a landed spec has the shape, follow its form
+   and report the candidate mechanism to the root for the design fit check.
 5. **Vectors.** Take recorded ones from the records, naming the row and frame. Construct the
    cases no record reaches, and each switch's other variants. A vector holds RAM observations and
    invented content only (MODEL §1 decision 13). If a recorded case needs the game's content,
@@ -63,7 +60,7 @@ design doc in `docs/architecture` and the engine's current code for your domain.
 6. **Reference model.** Write a small model of your spec (Python, in `$TEMP/collab/<lane>/`) and
    run it on every vector, and per frame over the cached records. Done when it agrees with every
    vector, and its agreement per frame beats a do-nothing model, with the counts stated.
-7. **Decode notes,** `docs/behaviours/<domain>.decode.md`. They hold:
+7. **Decode notes.** Use `docs/behaviours/research/<area>/<model>.decode.md` for
    - the sources, by entry;
    - the RAM mapping;
    - the harness note: what is compared, what is skipped and why, and each mask with its named
@@ -87,7 +84,8 @@ design doc in `docs/architecture` and the engine's current code for your domain.
 
 A gap (from the implementer) or a finding (from an adversary) is answered from the original:
 1. Reproduce it: the record, the frame and the field.
-2. Amend the entry or its vector, and remove the gap in the same commit.
+2. Amend the owning entry or its vector. Update the corresponding research gap note
+   with what remains and remove a resolved gap in the same commit.
 3. Re-run the reference model on every vector and re-scan.
 
 Done when each item has a resolution in your report: amended, answered as it stands, or an entry in

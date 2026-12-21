@@ -1,4 +1,4 @@
-# Test vectors for docs/behaviours/run-progress.md.
+# Test vectors for docs/behaviours/run/run-progress.md.
 #
 # Format
 # - Each [[vector]] is either one frame of reports (before, reports, after) or a question other

@@ -121,7 +121,7 @@ works in the repository.
 
 | Material | observer | adversary | implementer | blind reviewer | integrator | root |
 | --- | :-: | :-: | :-: | :-: | :-: | :-: |
-| the original (bank logs, ROM, records, decode notes, gaps notes, `verify`'s addresses) | yes | yes | - | - | yes | yes |
+| the original (bank logs, ROM, records, decode notes, gap notes, `verify`'s addresses) | yes | yes | - | - | yes | yes |
 | every behaviour spec | yes | yes | yes | - | yes | yes |
 | every vector file | yes | yes | yes | yes | yes | yes |
 | every clean crate's code and tests | after the check | yes | writes them | yes | yes | yes |
@@ -134,7 +134,9 @@ findings from review.
 
 [confined.toml](../../../tools/cleanroom/confined.toml) lists the paths each confined role may not
 read. The implementer reads the clean crates, `vector_file`, the vector files, the behaviour specs
-without their decode, gaps, survey and source files, DESIGN, MECHANISMS and its own skill. The
+and their [index](../README.md), DESIGN, MECHANISMS and its own skill. Both roles are
+denied the entire [research tree](../research/README.md), including gap notes,
+decode notes, surveys and source files. The
 blind reviewer reads the same crates and vector files and its own skill, and no spec or design
 document. Both read the manifests, `Cargo.lock` and the toolchain, lint and format configuration,
 which cargo reads.
@@ -199,7 +201,8 @@ Each step names its owner, what it waits for, and its done-condition.
    - where the domain is a case of a mechanism (the room loader, the draw list, the music
      request, the actor), that mechanism's spec exists, on `main` or on the round's branch below
      the domain's spec, and names its area crate;
-   - `docs/behaviours/<domain>.md` states every rule in arm form, its header names the
+   - the [owning spec](MODEL.md#where-a-rule-lives) states its rules in arm form and
+     links to the owners of shared rules. Its header names the
      mechanisms of [MECHANISMS](MECHANISMS.md) its rows belong to, and each quantity, clock or
      schedule that a listed mechanism, a mechanism spec or a landed spec already has is stated
      as rows of it;
@@ -214,7 +217,9 @@ Each step names its owner, what it waits for, and its done-condition.
      Once the model exists, `uv run --locked --project tools run vectors` checks that each
      such vector depends on its rules. It builds the vector test once and passes each probe
      to that test through `SM_VECTOR_FILE`;
-   - `docs/behaviours/<domain>.decode.md` holds the sources and the harness note;
+   - the restricted decode notes hold sources and the harness note. The work issue
+     identifies replaced code and any design approvals. The clean spec links to examples
+     and states the limits of their proof without depending on these records.
    - the observer's reference model agrees with every vector;
    - `cleanroom scan` finds 0 on the spec and vectors;
    - the doc links pass.
@@ -233,9 +238,9 @@ Each step names its owner, what it waits for, and its done-condition.
    the mechanism its quantities and schedules are rows of. That is a landed mechanism of
    [MECHANISMS](MECHANISMS.md), a mechanism spec or a planned one of
    [shared mechanisms](MECHANISMS.md). A spec with its own stage machine, fade, list
-   interpreter, slot store, cue or bounded wait uses the shared mechanism or cites an approved
-   design issue, and a spec that describes a second sequence for something a mechanism spec
-   covers gets REWORK. It also checks each exchange the header names is the receiving crate's
+   interpreter, slot store, cue or bounded wait uses the shared mechanism unless the
+   work issue links an approved design decision. A second sequence for something a mechanism spec
+   covers gets REWORK. The gate also checks each exchange the header names is the receiving crate's
    type, not restated, and that the types the spec names follow decision 43's names and ranges.
    Done on a verdict of LAUNCH. DESIGN
    DECISION sends the spec to the root, who rules or opens a design issue before the launch.
@@ -416,10 +421,9 @@ entries at landing. Record scope in each replay case and review its baseline wit
 
 Each owner's part of the played loop belongs to the lane that integrates that owner. The
 loop's files take a few lines from each owner's lane: its State field, its faults and its call,
-which goes where the clean schedule's row puts it. Until the loop runner and its schedule land
-(#1025), an owner's call goes into the module that already runs that stretch of play, and an
-owner whose place in the frame no clean row gives stays a typed Unsupported with a finding for
-the schedule's observer. The played tests' shared fixture (production/played/tests.rs) takes
+which goes where the clean schedule's row puts it. If no clean row gives the owner a place
+in the frame, return a typed Unsupported and report it to the schedule's observer. The played tests'
+shared fixture (production/played/tests.rs) takes
 the field's starting value; each owner's tests are in its own module. The root resolves only
 line conflicts at landing.
 Independent lanes run side by side even when they touch a few of the same lines, such as a

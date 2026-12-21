@@ -125,19 +125,37 @@ def test_rule_inventory_includes_entries_without_a_fault_or_case(
         tmp_path / "docs/architecture/domains.toml",
         '[[model]]\nname = "world-blocks"\n',
     )
-    write(specs / "uncatalogued.md", "### FutureRule\n")
+    write(specs / "world/uncatalogued.md", "### FutureRule\n")
     write(
-        specs / "world-blocks.md",
+        specs / "world/world-blocks.md",
         "### Closure\n### 2.1 A heading\n```\n### Example\n```\n### Untested\n",
     )
-    write(specs / "world-blocks.decode.md", "### Notes\n")
+    write(specs / "research/world/world-blocks.decode.md", "### Notes\n")
     found = catalogue_rules(catalogue_specs(tmp_path))
     assert found == Ok(
         FrozenList(("world-blocks/Closure", "world-blocks/Untested"))
     )
-    with (specs / "world-blocks.md").open("a", encoding="utf-8") as spec:
+    with (specs / "world/world-blocks.md").open("a", encoding="utf-8") as spec:
         _ = spec.write("### Untested\n")
     assert isinstance(catalogue_rules(catalogue_specs(tmp_path)), Err)
+
+
+def test_registered_model_needs_one_spec_across_areas(tmp_path: Path) -> None:
+    specs = tmp_path / "docs/behaviours"
+    write(
+        tmp_path / "docs/architecture/domains.toml",
+        '[[model]]\nname = "world-blocks"\n',
+    )
+    write(specs / "research/world/world-blocks.decode.md", "### Notes\n")
+    with pytest.raises(ValueError, match="no behaviour spec for world-blocks"):
+        _ = FrozenList(catalogue_specs(tmp_path))
+
+    for area in ("game", "world"):
+        write(specs / area / "world-blocks.md", "### Closure\n")
+    with pytest.raises(
+        ValueError, match="duplicate behaviour spec world-blocks"
+    ):
+        _ = FrozenList(catalogue_specs(tmp_path))
 
 
 def kill_block(entry: Fault) -> FrozenList[str]:

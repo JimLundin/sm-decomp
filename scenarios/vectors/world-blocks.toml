@@ -1,4 +1,4 @@
-# Test vectors for docs/behaviours/world-blocks.md.
+# Test vectors for docs/behaviours/world/world-blocks.md.
 #
 # Every vector is constructed, over the invented reactions below. The frames the oracle recorded
 # are checked by the domain harness with the game's own reactions, which the importer gives it at

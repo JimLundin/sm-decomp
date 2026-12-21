@@ -44,7 +44,6 @@ from sm_tools.cleanroom.core.adjusted_vectors_run import (
     NAME,
     OWNERS_FOLDER,
     PROBE_SUFFIX,
-    SPECS,
     USAGE,
     VECTOR_FILE,
     VECTORS,
@@ -74,6 +73,7 @@ from sm_tools.core.engine_runner import (
     CargoPackageId,
     CargoTarget,
 )
+from sm_tools.repository.shell.behaviours import spec_paths
 from sm_tools.shell import engine_runner, repository_data, run_context
 from sm_tools.shell.decoding import decoded
 from sm_tools.shell.engine_runner import Job, JobResult
@@ -540,8 +540,17 @@ def vector_candidates(text: str, *, path: Path) -> OrderedSequence[Candidate]:
     return found.value
 
 
+def spec_path(root: Path, *, name: str) -> Path:
+    match spec_paths(root).get(name):
+        case None:
+            message = f"no spec for {name}"
+            raise CannotProbeError(message)
+        case spec:
+            return spec
+
+
 def load(root: Path, *, name: str) -> Domain:
-    spec = (root / SPECS / f"{name}.md").read_text(encoding="utf-8")
+    spec = spec_path(root, name=name).read_text(encoding="utf-8")
     path = root / VECTORS / f"{name}.toml"
     text = path.read_text(encoding="utf-8")
     found = vector_candidates(text, path=path)
@@ -824,9 +833,7 @@ def check_domains(root: Path, *, names: ReadableSequence[str]) -> int:
 def domains(root: Path) -> FrozenList[str]:
     return FrozenList(
         sorted(
-            spec.stem
-            for spec in (root / SPECS).glob("*.md")
-            if probed_domain(root, name=spec.stem)
+            name for name in spec_paths(root) if probed_domain(root, name=name)
         )
     )
 
@@ -849,10 +856,7 @@ def check_domain_owners(root: Path, *, name: str) -> None:
 
 
 def missing_in(root: Path, *, name: str) -> int:
-    spec = root / SPECS / f"{name}.md"
-    if not is_file(spec):
-        message = f"no spec {spec}"
-        raise CannotProbeError(message)
+    spec = spec_path(root, name=name)
     path = root / VECTORS / f"{name}.toml"
     text = text_if_file(path) or ""
     found = missing(
@@ -888,7 +892,9 @@ def run(arguments: ReadableSequence[str], *, root: Path) -> int:
     first, *rest = arguments or ("",)
     mode = first if first in {"--missing", "--owners"} else ""
     named = rest if mode else arguments
-    found = catching(CannotProbeError)(checked)(root, mode=mode, named=named)
+    found = catching(CannotProbeError, ValueError)(checked)(
+        root, mode=mode, named=named
+    )
     if isinstance(found, Err):
         return refuse(str(found.error))
     return int(bool(found.value))

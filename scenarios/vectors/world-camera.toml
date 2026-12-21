@@ -1,4 +1,4 @@
-# Test vectors for docs/behaviours/world-camera.md.
+# Test vectors for docs/behaviours/world/world-camera.md.
 #
 # Format
 # - Each [[vector]] is one frame of the camera, from its state at the frame's start to its state at

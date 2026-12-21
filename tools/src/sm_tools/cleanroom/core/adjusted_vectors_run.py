@@ -76,7 +76,6 @@ SWITCH: Final = re.compile(r"^- switch: *\**parameter", IGNORECASE)
 PROBE_SUFFIX: Final = "-probe"
 VECTOR_FILE: Final = "SM_VECTOR_FILE"
 OWNERS_FOLDER: Final = "tools/cleanroom/adjusted_rule_owners"
-SPECS: Final = "docs/behaviours"
 VECTORS: Final = "scenarios/vectors"
 CLEAN_CRATES: Final = "crates/clean"
 DOMAINS: Final = "docs/architecture/domains.toml"

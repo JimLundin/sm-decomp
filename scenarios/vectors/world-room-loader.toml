@@ -1,4 +1,4 @@
-# Test vectors for docs/behaviours/world-room-loader.md.
+# Test vectors for docs/behaviours/world/world-room-loader.md.
 #
 # Format
 # - Each [[vector]] runs one load from `before` through its turns and states some fields

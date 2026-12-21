@@ -35,6 +35,7 @@ lazy from std.collections import (
 )
 
 from sm_tools.repository.core import rust
+from sm_tools.repository.shell.behaviours import spec_paths
 from sm_tools.shell.git import git
 from sm_tools.shell.io import file_task
 from sm_tools.shell.repository_data import crate_domains
@@ -67,10 +68,11 @@ def permitted_marker_lines(path: Path, source: Source) -> OrderedSet[int]:
     if not path.is_relative_to(CLEAN):
         return FrozenOrderedSet()
     crate, *_ = path.relative_to(CLEAN).parts
+    pages = spec_paths(Path())
     specs = FrozenList(
         spec
         for domain in crate_domains(DOMAINS, crate=crate)
-        if (spec := Path("docs/behaviours") / f"{domain}.md").is_file()
+        if (spec := pages.get(domain)) is not None
     )
     if not specs:
         return FrozenOrderedSet()

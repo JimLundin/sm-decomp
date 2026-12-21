@@ -43,7 +43,7 @@ def test_the_clean_fixture_passes(demo: Path) -> None:
 def test_every_other_fixture_is_refused_by_its_tag(tmp_path: Path) -> None:
     other = tmp_path / "include-path__other-spec"
     _ = copytree(FIXTURES / other.name, other)
-    spec = other / "docs/behaviours/other.md"
+    spec = other / "docs/behaviours/game/other.md"
     spec.parent.mkdir(parents=True, exist_ok=True)
     _ = spec.write_text("# Other\n", encoding="utf-8")
     fixtures = FrozenList(
@@ -67,7 +67,7 @@ def tag_of(fixture: Path) -> str:
 def demo(tmp_path: Path) -> Path:
     root = tmp_path / "root"
     _ = copytree(FIXTURES / "clean", root)
-    spec = root / "docs/behaviours/demo.md"
+    spec = root / "docs/behaviours/game/demo.md"
     spec.parent.mkdir(parents=True, exist_ok=True)
     _ = spec.write_text(
         "### Walk\n- checked: original only\n", encoding="utf-8"
@@ -230,6 +230,24 @@ def test_a_literal_path_is_a_plain_or_raw_string() -> None:
         None,
         None,
     )
+
+
+@pytest.mark.parametrize(
+    "path",
+    FrozenList((
+        "research/demo.md",
+        "research/game/demo.decode.md",
+        "game/demo.gaps.md",
+    )),
+)
+def test_research_cannot_stand_in_for_a_spec(demo: Path, path: str) -> None:
+    notes = demo / "docs/behaviours" / path
+    notes.parent.mkdir(parents=True, exist_ok=True)
+    _ = notes.write_text("# Notes\n", encoding="utf-8")
+    test = demo / "crates/clean/demo/tests/spec.rs"
+    spec = test.read_text(encoding="utf-8")
+    _ = test.write_text(spec.replace("game/demo.md", path), encoding="utf-8")
+    assert refused(tags(demo), "include-path")
 
 
 def test_a_crate_reads_the_spec_and_vectors_of_each_domain_it_holds(

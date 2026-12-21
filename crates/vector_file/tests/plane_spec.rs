@@ -8,8 +8,8 @@ fn each_plane_and_flight_display_entry_is_checked_as_the_spec_says() -> Result<(
     if !root.join("crates/verify/Cargo.toml").is_file() {
         return Ok(());
     }
-    for domain in ["plane", "screens-flight-display"] {
-        let name = format!("{domain}.md");
+    for (area, domain) in [("game", "plane"), ("screens", "screens-flight-display")] {
+        let name = format!("{area}/{domain}.md");
         let spec = fs::read_to_string(root.join("docs/behaviours").join(name))
             .map_err(|error| format!("{domain} spec: {error}"))?;
         let vectors = fs::read_to_string(

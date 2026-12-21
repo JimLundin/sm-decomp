@@ -1,4 +1,4 @@
-# Test vectors for docs/behaviours/screens-arrival.md (her arrival at Ceres as a new game begins).
+# Test vectors for docs/behaviours/screens/screens-arrival.md (her arrival at Ceres as a new game begins).
 #
 # Format
 # - Each [[vector]] is one frame of the arrival, from its state as the frame begins to its state

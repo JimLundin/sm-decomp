@@ -9,7 +9,8 @@ from std.collections import (
     OrderedSet,
 )
 
-from sm_tools.ci.core.mechanisms import findings, is_spec, listed
+from sm_tools.ci.core.mechanisms import findings, listed
+from sm_tools.repository.core.behaviours import is_spec
 from sm_tools.repository.core.rust import top_level_modules
 
 LIB: Final = (
@@ -44,7 +45,7 @@ AREA_LIST: Final = """
 | `types::random` | a number |
 """
 TYPES_LIB: Final = "mod random;\npub mod title {}\n"
-SPEC_PATH: Final = "docs/behaviours/screens-flight.md"
+SPEC_PATH: Final = "docs/behaviours/screens/screens-flight.md"
 POPULATION: Final = "pub mod population;\n"
 
 
@@ -181,13 +182,18 @@ def test_only_shared_mechanism_names_are_accepted(name: str) -> None:
     assert len(check(both(TYPES_LIB), spec=spec)) == 1
 
 
-def test_specs_are_the_markdown_files_directly_under_behaviours() -> None:
-    assert is_spec("docs/behaviours/flight.md")
+def test_only_domain_pages_are_specs() -> None:
+    assert is_spec(SPEC_PATH)
     for path in (
-        "docs/behaviours/.md",
-        "docs/behaviours/flight.v2.md",
-        "docs/behaviours/zebes/flight.md",
-        "docs/behaviours/flight.toml",
+        "docs/behaviours/flight.md",
+        "docs/behaviours/README.md",
+        "docs/behaviours/screens/README.md",
+        "docs/behaviours/screens/.md",
+        "docs/behaviours/screens/flight.gaps.md",
+        "docs/behaviours/research/flight.md",
+        "docs/behaviours/research/screens/flight.decode.md",
+        "docs/behaviours/cleanroom/process.md",
+        "docs/behaviours/screens/flight.toml",
         "docs/flight.md",
     ):
         assert not is_spec(path), path

@@ -1,4 +1,4 @@
-# Test vectors for docs/behaviours/world-background-picture.md.
+# Test vectors for docs/behaviours/world/world-background-picture.md.
 #
 # Position pairs are whole pixels. Signed inputs denote wraps.
 # passage is "KeepsOldFront" or defaults to "FollowsDestination".

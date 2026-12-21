@@ -2,7 +2,7 @@ mod handoff_citations;
 
 use handoff_citations::cited_by;
 
-const SPEC: &str = include_str!("../../../../docs/behaviours/screens-departure.md");
+const SPEC: &str = include_str!("../../../../docs/behaviours/screens/screens-departure.md");
 
 #[test]
 fn each_entry_is_checked_as_the_spec_says() -> Result<(), String> {

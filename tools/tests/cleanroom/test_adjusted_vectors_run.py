@@ -205,7 +205,7 @@ def proof_of(
 
 
 def demo(root: Path, text: str, selection: str | None) -> Path:
-    spec = root / "docs/behaviours/demo.md"
+    spec = root / "docs/behaviours/game/demo.md"
     spec.parent.mkdir(parents=True)
     _ = spec.write_text("### Step\n- switch: Parameter.\n", newline="\n")
     metadata = root / "tools/cleanroom/adjusted_rule_owners/demo.toml"
@@ -738,7 +738,7 @@ def test_missing_unknown_or_ambiguous_ownership_refuses() -> None:
 def test_the_owners_check_refuses_an_unowned_override_and_runs_no_test(
     tmp_path: Path,
 ) -> None:
-    spec = tmp_path / "docs/behaviours/demo.md"
+    spec = tmp_path / "docs/behaviours/game/demo.md"
     spec.parent.mkdir(parents=True)
     _ = spec.write_text(SPEC, newline="\n")
     path = tmp_path / "scenarios/vectors/demo.toml"
@@ -1001,7 +1001,7 @@ def test_the_model_entry_names_the_crate_and_one_target_serves_one_domain(
     tmp_path: Path,
 ) -> None:
     for name in ("demo-one", "demo-two"):
-        spec = tmp_path / f"docs/behaviours/{name}.md"
+        spec = tmp_path / f"docs/behaviours/game/{name}.md"
         spec.parent.mkdir(parents=True, exist_ok=True)
         _ = spec.write_text("### Step\n", newline="\n")
         path = tmp_path / f"scenarios/vectors/{name}.toml"
@@ -1036,7 +1036,7 @@ crate = "area"
 
 def test_owners_selects_the_check_and_its_domains(tmp_path: Path) -> None:
     for domain in ("alpha", "beta"):
-        spec = tmp_path / f"docs/behaviours/{domain}.md"
+        spec = tmp_path / f"docs/behaviours/game/{domain}.md"
         spec.parent.mkdir(parents=True, exist_ok=True)
         _ = spec.write_text(
             "### Step\n- switch: Parameter.\n", encoding="utf-8"
@@ -1071,7 +1071,7 @@ def test_missing_names_each_parameter_entry_no_vector_adjusts_and_fails(
 ) -> None:
     vectors = (FIXTURES / "scenarios/vectors/demo.toml").read_text()
     _ = demo(tmp_path, vectors, None)
-    spec = tmp_path / "docs/behaviours/demo.md"
+    spec = tmp_path / "docs/behaviours/game/demo.md"
     _ = spec.write_text(
         """\
 ### Fixed
@@ -1104,7 +1104,7 @@ def test_a_toml_error_in_the_owners_or_the_vectors_is_a_refusal(
 ) -> None:
     owners = "tools/cleanroom/adjusted_rule_owners/demo.toml"
     valid = FrozenOrderedDict.of({
-        "docs/behaviours/demo.md": SPEC,
+        "docs/behaviours/game/demo.md": SPEC,
         "scenarios/vectors/demo.toml": vector(
             'id = "step"\nentries = ["Step"]\nrules = { step = 3 }\nbefore = 2\nafter = 5\n'
         ),
