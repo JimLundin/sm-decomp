@@ -18,7 +18,7 @@ from std.collections import (
     FrozenOrderedSet,
     grouped,
 )
-from std.record import record
+from std.record import record, stateful
 from std.result import Err, Ok, catching, raised
 lazy from std.collections import (
     OrderedMapping,
@@ -258,7 +258,7 @@ def said(text: str) -> None:
 
 
 @final
-@record
+@stateful
 class Relock:
     plan: Path
     out: Path
