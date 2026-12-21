@@ -1,4 +1,5 @@
 from enum import Enum, auto
+from struct import iter_unpack
 from typing import Final
 
 from std.result import Err, Ok, Result
@@ -37,24 +38,26 @@ def apu_refusal(section: bytes) -> str | None:
         or len(section) != APU_ACCESSES + APU_ACCESS_BYTES * count
     ):
         return "wrong OHS2 APU length"
-    for offset in range(APU_ACCESSES, len(section), APU_ACCESS_BYTES):
-        if section[offset] not in b"WR" or section[offset + 1] not in APU_PORTS:
-            return "invalid OHS2 APU access"
+    accesses = iter_unpack("<BBB", section[APU_ACCESSES:])
+    if any(
+        kind not in b"WR" or port not in APU_PORTS for kind, port, _ in accesses
+    ):
+        return "invalid OHS2 APU access"
     return None
 
 
 def header_refusal(data: bytes) -> str | None:
     if len(data) < HEADER or not data.startswith(b"OHR2"):
         return "missing OHR2 header"
-    if data[HEADER - 1] == ord("R"):
+    if data.startswith(b"R", HEADER - 1):
         return "record without memories"
-    if data[HEADER - 1] != ord("F"):
+    if not data.startswith(b"F", HEADER - 1):
         return "invalid OHR2 capture tag"
     return next(
         (
             f"invalid OHR2 {field} tag"
             for offset, tags, field in HEADER_TAGS
-            if data[offset] not in tags
+            if data[offset : offset + 1] not in tags
         ),
         None,
     )

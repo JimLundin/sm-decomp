@@ -81,19 +81,19 @@ def test_moonfall_rejects_changed_control(cut: int, changed: Motion) -> None:
     ids=("ppu-and-apu", "ppu-only", "short-apu"),
 )
 def test_checkpoints_validate_full_ppu_and_apu_before_use(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, streams: bytes, reason: str
+    tmp_path: Path, streams: bytes, reason: str
 ) -> None:
     def capture(command: ReadableSequence[str], *, temp: Path, row: str) -> str:
         assert temp == tmp_path
         assert row == "row"
         assert "--streams" in command
-        output = Path(command[-3])
+        *_, destination, _, _ = command
+        output = Path(destination)
         for index, section in (("0000", streams), ("0001", APU)):
             _ = (output / f"{index}.lss").write_bytes(b"synthetic state")
             _ = (output / f"{index}.record").write_bytes(record() + section)
         return ""
 
-    monkeypatch.setattr(record_moonfall, "capture", capture)
     run = Segment(
         row="row",
         lock=tmp_path / "lock.toml",
@@ -104,11 +104,11 @@ def test_checkpoints_validate_full_ppu_and_apu_before_use(
     if reason:
         with pytest.raises(ValueError, match=reason):
             _ = record_moonfall.checkpoints(
-                run, samples=(0, 0, 0), start=1, first=2
+                run, samples=(0, 0, 0), start=1, first=2, record=capture
             )
     else:
         assert record_moonfall.checkpoints(
-            run, samples=(0, 0, 0), start=1, first=2
+            run, samples=(0, 0, 0), start=1, first=2, record=capture
         ) == (
             tmp_path / "checkpoints/0000.lss",
             tmp_path / "checkpoints/0001.lss",

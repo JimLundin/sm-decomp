@@ -1,9 +1,10 @@
 from struct import pack
+from typing import Final
 
 from sm_tools.oracle.core.relock import COUNTER_WORD, ROOM_WORD
 
-PPU = b"OHS2P" + bytes(146)
-APU = b"OHS2A" + bytes(146) + pack("<I", 2) + b"W\0\x11R\3\x22"
+PPU: Final = b"OHS2P" + bytes(146)
+APU: Final = b"OHS2A" + bytes(146) + pack("<I", 2) + b"W\0\x11R\3\x22"
 
 
 def patched(data: bytes, offset: int, value: bytes) -> bytes:

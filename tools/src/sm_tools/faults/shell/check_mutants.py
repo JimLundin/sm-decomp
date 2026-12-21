@@ -100,12 +100,10 @@ from sm_tools.shell.process import output
 lazy from sm_tools.ci.core.replay_selection import PlayedWindow
 
 REPLAY_CRASH_SIGNALS: Final = (SIGSEGV, SIGABRT, SIGILL, SIGBUS, SIGFPE)
-CRASHES: Final = FrozenList(
-    (
-        RUST_PANIC,
-        *(-number for number in REPLAY_CRASH_SIGNALS),
-    )
-)
+CRASHES: Final = FrozenList((
+    RUST_PANIC,
+    *(-number for number in REPLAY_CRASH_SIGNALS),
+))
 SELECTOR_VARIABLES: Final = ("GAMMA_ACTIVE", "GAMMA_REACH")
 REPLAY_SOURCES: Final = ("SM_ROM", "SM_CACHE", "SM_AUDIO_NATIVE", "SM_BUNDLE")
 RECEIPT_PREFIXES: Final = ("format = 1", "replay: format = 1")
@@ -142,7 +140,9 @@ class ReplayCaseRow(TypedDict, extra_items=TomlValue):
 
 class ReplayReceipt(TypedDict, extra_items=TomlValue):
     format: int
-    cases: Annotated[FrozenList[ReplayCaseRow], Field(min_length=1, max_length=1)]
+    cases: Annotated[
+        FrozenList[ReplayCaseRow], Field(min_length=1, max_length=1)
+    ]
 
 
 PLAYED_STATUS: Final = re.compile(r"(?: stop=At\(|^replay: played: )(\w+) ")
@@ -185,7 +185,9 @@ def receipt_of(
     observed: ReadableMapping[str, object], *, status: str, location: str = ""
 ) -> Receipt:
     return Receipt(
-        canonical=dumps(observed, sort_keys=True, separators=(",", ":"), default=dict),
+        canonical=dumps(
+            observed, sort_keys=True, separators=(",", ":"), default=dict
+        ),
         status=status,
         passed=observed.get("outcome") == PASSED,
         location=location,
@@ -200,32 +202,33 @@ def played_status(line: str) -> str:
     return "other"
 
 
-def played_receipt(output: str, *, case: str, window: PlayedWindow) -> Receipt | None:
+def played_receipt(
+    output: str, *, case: str, window: PlayedWindow
+) -> Receipt | None:
     lines = FrozenList(
         line
         for line in output.splitlines()
-        if line.startswith(
-            (
-                f"PLAYED_ALONE row={window.row} start={window.start} ",
-                "replay: played: ",
-            )
-        )
+        if line.startswith((
+            f"PLAYED_ALONE row={window.row} start={window.start} ",
+            "replay: played: ",
+        ))
     )
     if len(lines) != 1:
         return None
     [line] = lines
     status = played_status(line)
-    if status == "pass" and f" held={window.end - window.start} stop=End " not in line:
+    if (
+        status == "pass"
+        and f" held={window.end - window.start} stop=End " not in line
+    ):
         return None
     difference = PLAYED_DIFFERENCE.search(line)
     return receipt_of(
-        FrozenOrderedDict.of(
-            {
-                "id": case,
-                "report": line,
-                "outcome": FrozenOrderedDict.of({"status": status}),
-            }
-        ),
+        FrozenOrderedDict.of({
+            "id": case,
+            "report": line,
+            "outcome": FrozenOrderedDict.of({"status": status}),
+        }),
         status=status,
         location=(
             f" at cut {difference.group(1)} on {difference.group(2)}"
@@ -244,7 +247,9 @@ def receipt_at(output: str, *, prefix: str, case: str) -> Receipt | None:
         case Ok(
             {
                 "format": 1,
-                "cases": [{"id": identity, "outcome": {"status": status}} as observed],
+                "cases": [
+                    {"id": identity, "outcome": {"status": status}} as observed
+                ],
             }
         ) if identity == case:
             outcome = observed.get("outcome")
@@ -294,7 +299,9 @@ def tracked_inputs(root: Path) -> Iterator[Path]:
         "-z",
     )
     listed.check_returncode()
-    return (root / fsdecode(name) for name in listed.stdout.split(b"\0") if name)
+    return (
+        root / fsdecode(name) for name in listed.stdout.split(b"\0") if name
+    )
 
 
 def scratch_files(tree: Path) -> Iterator[Path]:
@@ -329,7 +336,9 @@ class FrozenInputs:
 
 
 def capture(root: Path, *, listing: Listing = tracked_inputs) -> FrozenInputs:
-    return FrozenInputs(files=file_task(read_inputs, listing(root)), listing=listing)
+    return FrozenInputs(
+        files=file_task(read_inputs, listing(root)), listing=listing
+    )
 
 
 def inherited(
@@ -370,7 +379,9 @@ def build_executable(
     shown(timing("compilation", seconds=elapsed))
     report = messages(built.stdout.decode("utf-8", errors="replace"))
     if built.returncode:
-        errors = FrozenList(row for row in report if isinstance(row, BuildError))
+        errors = FrozenList(
+            row for row in report if isinstance(row, BuildError)
+        )
         sources = FrozenOrderedDict(
             (error.file, read_bytes(root / error.file))
             for error in errors
@@ -393,7 +404,9 @@ def build_executable(
     return reported_executable(root, report=report, target=requested)
 
 
-def replay_result(status: int, *, output: str, case: str, seconds: float) -> Replay:
+def replay_result(
+    status: int, *, output: str, case: str, seconds: float
+) -> Replay:
     return Replay(
         status=status,
         receipt=receipt(output, case=case),
@@ -401,22 +414,18 @@ def replay_result(status: int, *, output: str, case: str, seconds: float) -> Rep
         diagnostics=FrozenList(
             line
             for line in output.splitlines()
-            if line.startswith(
-                (
-                    "replay baseline:",
-                    "Reproduce with ",
-                    "replay: baseline:",
-                )
-            )
+            if line.startswith((
+                "replay baseline:",
+                "Reproduce with ",
+                "replay: baseline:",
+            ))
         )
         if status
         else FrozenList(),
     )
 
 
-def replay_dependencies(tree: Path, *, locked: bool) -> FrozenOrderedSet[str]:
-    # Metadata unifies features from inactive targets. The selector has a
-    # cfg(loom) dependency which would appear to enable once_cell/default.
+def replay_dependencies(tree: Path, *, locked: bool) -> Iterator[str]:
     selected = output(
         "cargo",
         "tree",
@@ -430,10 +439,8 @@ def replay_dependencies(tree: Path, *, locked: bool) -> FrozenOrderedSet[str]:
         check=True,
     )
     root = f" ({resolved(tree)}/"
-    return FrozenOrderedSet(
-        line.removesuffix(" (*)").replace(root, " (")
-        for line in selected.stdout.decode().splitlines()
-    )
+    for line in selected.stdout.decode().splitlines():
+        yield line.removesuffix(" (*)").replace(root, " (")
 
 
 def coverage_inputs(root: Path) -> Coverage:
@@ -446,8 +453,13 @@ def coverage_inputs(root: Path) -> Coverage:
 
 def catalogue_specs(root: Path) -> Iterator[tuple[PurePosixPath, str]]:
     domains = repository_data.domains(root / DOMAINS)
-    specs = FrozenOrderedSet(root / BEHAVIOURS / f"{domain}.md" for domain in domains)
-    return ((PurePosixPath(spec), spec.read_text(encoding="utf-8")) for spec in specs)
+    specs = FrozenOrderedSet(
+        root / BEHAVIOURS / f"{domain}.md" for domain in domains
+    )
+    return (
+        (PurePosixPath(spec), spec.read_text(encoding="utf-8"))
+        for spec in specs
+    )
 
 
 def resolved_source(root: Path, *, source: SourceKey) -> Path:
@@ -455,14 +467,19 @@ def resolved_source(root: Path, *, source: SourceKey) -> Path:
         owned_source(
             (root / settled(source_path(source))).resolve(),
             adapters=FrozenList(
-                (root / adapter.parent).resolve() / adapter.name for adapter in ADAPTERS
+                (root / adapter.parent).resolve() / adapter.name
+                for adapter in ADAPTERS
             ),
-            folders=FrozenList((root / folder).resolve() for folder in OWNER_FOLDERS),
+            folders=FrozenList(
+                (root / folder).resolve() for folder in OWNER_FOLDERS
+            ),
         )
     )
 
 
-def sources(root: Path, *, loaded: Manifest) -> OrderedMapping[SourceKey, bytes]:
+def sources(
+    root: Path, *, loaded: Manifest
+) -> OrderedMapping[SourceKey, bytes]:
     for file in loaded.callers:
         _ = resolved_source(root, source=file)
     return FrozenOrderedDict(
@@ -482,14 +499,18 @@ def selectable_files(
     syntax = FrozenOrderedDict(
         (
             file,
-            rust.parse(settled(source_bytes(files, path=settled(source_path(file))))),
+            rust.parse(
+                settled(source_bytes(files, path=settled(source_path(file))))
+            ),
         )
         for file in instrumented_files(loaded)
     )
     return settled(selectable_sources(files, syntax=syntax, loaded=loaded))
 
 
-def remove_stale(tree: Path, *, files: ReadableMapping[PurePosixPath, bytes]) -> None:
+def remove_stale(
+    tree: Path, *, files: ReadableMapping[PurePosixPath, bytes]
+) -> None:
     for directory, _, names in walk(tree, topdown=False):
         folder = Path(directory)
         for name in names:
@@ -506,7 +527,11 @@ def sync_tree(
     remove_stale(tree, files=files)
     for relative, data in files.items():
         copied = tree / relative
-        if copied.is_symlink() or not copied.is_file() or copied.read_bytes() != data:
+        if (
+            copied.is_symlink()
+            or not copied.is_file()
+            or copied.read_bytes() != data
+        ):
             copied.unlink(missing_ok=True)
             copied.parent.mkdir(parents=True, exist_ok=True)
             _ = copied.write_bytes(data)
@@ -516,8 +541,10 @@ def sync_tree(
 def check_dependencies(root: Path, *, tree: Path) -> None:
     settled(
         check_selector_dependencies(
-            replay_dependencies(root, locked=True),
-            selectable=replay_dependencies(tree, locked=False),
+            FrozenOrderedSet(replay_dependencies(root, locked=True)),
+            selectable=FrozenOrderedSet(
+                replay_dependencies(tree, locked=False)
+            ),
         )
     )
 
@@ -537,7 +564,8 @@ class Build:
             injected=ordinal is not None,
         )
         environment = (
-            self.environment | FrozenOrderedDict.of({"GAMMA_ACTIVE": str(ordinal)})
+            self.environment
+            | FrozenOrderedDict.of({"GAMMA_ACTIVE": str(ordinal)})
             if ordinal is not None
             else self.environment
         )
@@ -628,7 +656,9 @@ def replay_selectable(
         first, *_ = unchecked
         return FrozenList((f"BASELINE FAILED {first}",))
     fault_jobs = FrozenList(
-        partial(check_fault, build, ordinal=ordinal, entry=entry, baseline=baseline)
+        partial(
+            check_fault, build, ordinal=ordinal, entry=entry, baseline=baseline
+        )
         for ordinal, entry in faults.items()
         if (baseline := baselines.get(entry.case)) is not None
     )
@@ -662,7 +692,9 @@ def selectable_build[V](
     use: Callable[[SelectableTree], V],
     environment: ReadableMapping[str, str] | None = None,
 ) -> V:
-    settings = FrozenOrderedDict(replay_environment(root, environment=environment))
+    settings = FrozenOrderedDict(
+        replay_environment(root, environment=environment)
+    )
     scratch = root / SELECTABLE
     ensure_directory(scratch)
     with (scratch / "lock").open("w") as lock:
@@ -686,7 +718,9 @@ def selectable_build[V](
         shown(frozen.check(tree))
         used = use(
             SelectableTree(
-                build=Build(tree=tree, executable=executable, environment=settings),
+                build=Build(
+                    tree=tree, executable=executable, environment=settings
+                ),
                 frozen=frozen,
             )
         )
@@ -839,7 +873,9 @@ def run(arguments: ReadableSequence[str], *, root: Path) -> int:
         logs = FrozenList(
             file_task(log.read_text, encoding="utf-8") for log in parsed.logs
         )
-        coverage_lines = rule_coverage(known.rules, faults=loaded.faults, logs=logs)
+        coverage_lines = rule_coverage(
+            known.rules, faults=loaded.faults, logs=logs
+        )
         _ = sys.stdout.write("\n".join(coverage_lines) + "\n")
     return 0
 

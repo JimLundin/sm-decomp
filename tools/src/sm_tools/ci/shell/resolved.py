@@ -1,20 +1,26 @@
-"""Apply the Standards compiler's named-case checks to each Cargo target."""
-
 import os
 import sys
 from pathlib import Path, PurePosixPath
-from typing import Final, Literal, TypedDict
+from typing import Final, Literal, TypedDict, final
 lazy from collections.abc import Iterator
 
-from std.collections import FrozenList, FrozenOrderedSet, tally
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    tally,
+)
+from std.record import record
 from std.result import Err, catching
 from std.schema import JsonValue
+lazy from std.collections import OrderedSet, ReadableSequence
 
 from sm_tools.ci.core.crate_rules import Finding
+from sm_tools.core.engine_runner import CargoPackageId
 from sm_tools.repository.shell.cargo_graph import read_metadata
 from sm_tools.repository.shell.inventory import cargo_metadata
 from sm_tools.shell.decoding import command_text, decoded, json_bytes
-from sm_tools.shell.io import file_task, temporary_directory
+from sm_tools.shell.io import file_task, read_bytes, temporary_directory
 from sm_tools.shell.process import measured, output
 
 NIGHTLY: Final = "nightly-2026-11-25"
@@ -68,19 +74,23 @@ class Profile(TypedDict, extra_items=JsonValue):
 
 
 class Artifact(TypedDict, extra_items=JsonValue):
-    package_id: str
+    package_id: CargoPackageId
     manifest_path: PurePosixPath
     target: Source
     profile: Profile
     features: FrozenList[str]
 
 
-type Target = tuple[PurePosixPath, PurePosixPath, str, FrozenList[str]]
+@final
+@record
+class Target:
+    source: PurePosixPath
+    manifest: PurePosixPath
+    profile: str
+    features: FrozenList[str]
 
 
-def targets(
-    lines: bytes, *, members: FrozenOrderedSet[str]
-) -> Iterator[Target]:
+def targets(lines: bytes, *, members: OrderedSet[str]) -> Iterator[Target]:
     for line in lines.splitlines():
         if (
             decoded(json_bytes(line, Record), "Cargo").get("reason")
@@ -88,34 +98,45 @@ def targets(
         ):
             continue
         built = decoded(json_bytes(line, Artifact), "Cargo artifact")
-        if built.get("package_id") in members:
-            yield (
-                built.get("target").get("src_path"),
-                built.get("manifest_path"),
-                "test" if built.get("profile").get("test") else "build",
-                FrozenList(sorted(built.get("features"))),
-            )
+        if built.get("package_id") not in members:
+            continue
+        target = built.get("target")
+        profile = built.get("profile")
+        yield Target(
+            source=target.get("src_path"),
+            manifest=built.get("manifest_path"),
+            profile="test" if profile.get("test") else "build",
+            features=FrozenList(sorted(built.get("features"))),
+        )
 
 
-def findings(reports: FrozenList[Report], *, root: Path) -> Iterator[Finding]:
-    for report in reports:
-        for row in report.get("findings"):
-            site = row.get("site")
-            rule = row.get("rule")
-            owner = row.get("owner")
-            path = site.get("path").relative_to(root)
-            message = row.get("message")
-            if rule == "inventory-boolean-parameter":
-                if owner.endswith(VISITOR) or (
-                    path == PurePosixPath("crates/canonical/src/encode.rs")
-                    and owner == SERIALIZER
-                ):
-                    continue
-                message = f"{owner} takes {message}. Name the cases selected by this argument"
-            elif rule not in RULES:
-                continue
+def detail(row: Diagnostic, path: PurePosixPath) -> str | None:
+    rule = row.get("rule")
+    if rule != "inventory-boolean-parameter":
+        return row.get("message") if rule in RULES else None
+    owner = row.get("owner")
+    if owner.endswith(VISITOR) or (
+        path == PurePosixPath("crates/canonical/src/encode.rs")
+        and owner == SERIALIZER
+    ):
+        return None
+    return f"{owner} takes {row.get('message')}. Name the cases selected by this argument"
+
+
+def findings(
+    reports: ReadableSequence[Report], *, root: Path
+) -> Iterator[Finding]:
+    diagnostics = (row for report in reports for row in report.get("findings"))
+    for row in diagnostics:
+        site = row.get("site")
+        path = site.get("path").relative_to(root)
+        message = detail(row, path)
+        if message is not None:
             yield Finding(
-                path=path, line=site.get("line"), rule=rule, detail=message
+                path=path,
+                line=site.get("line"),
+                rule=row.get("rule"),
+                detail=message,
             )
 
 
@@ -135,33 +156,31 @@ def driver(root: Path) -> Path:
         "--root",
         tools,
         DRIVER,
-        env={
+        env=FrozenOrderedDict.of({
             **os.environ,
             "RUSTC_WRAPPER": "",
             "CARGO_ENCODED_RUSTFLAGS": f"-L\x1f{library}\x1f-C\x1flink-arg=-Wl,-rpath,{library}",
-        },
+        }),
     )
     _ = command_text(installed, "Standards compiler driver", root=root)
     return tools / "bin" / DRIVER
 
 
-def reports_at(directory: Path) -> FrozenList[Report]:
-    return FrozenList(
-        decoded(json_bytes(path.read_bytes(), Report), path.name)
-        for path in directory.glob("*.json")
-    )
+def reports_at(directory: Path) -> Iterator[Report]:
+    for path in file_task(sorted, file_task(directory.glob, "*.json")):
+        yield decoded(json_bytes(read_bytes(path), Report), path.name)
 
 
 def check_coverage(
-    lines: bytes, *, members: FrozenOrderedSet[str], reports: FrozenList[Report]
+    lines: bytes, *, members: OrderedSet[str], reports: ReadableSequence[Report]
 ) -> None:
     expected = tally(targets(lines, members=members))
     emitted = tally(
-        (
-            row.get("source"),
-            row.get("manifest"),
-            row.get("profile"),
-            FrozenList(sorted(row.get("features"))),
+        Target(
+            source=row.get("source"),
+            manifest=row.get("manifest"),
+            profile=row.get("profile"),
+            features=FrozenList(sorted(row.get("features"))),
         )
         for row in reports
     )
@@ -189,7 +208,7 @@ def inspect(root: Path, *, scratch: Path) -> FrozenList[Report]:
         "--target-dir",
         build,
         cwd=root,
-        env={
+        env=FrozenOrderedDict.of({
             **os.environ,
             "RUSTC_WRAPPER": str(driver(root)),
             "RUSTC_WORKSPACE_WRAPPER": "",
@@ -197,11 +216,11 @@ def inspect(root: Path, *, scratch: Path) -> FrozenList[Report]:
             "CARGO_BUILD_BUILD_DIR": str(build / "build"),
             "STANDARDS_RUST_REPORT": str(scratch),
             "STANDARDS_RUST_INVENTORY": "1",
-        },
+        }),
     )
     if done.returncode:
         _ = command_text(done, "cargo check", root=root)
-    reports = file_task(reports_at, scratch)
+    reports = FrozenList(reports_at(scratch))
     check_coverage(done.stdout, members=members, reports=reports)
     return reports
 

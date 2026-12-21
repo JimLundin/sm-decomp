@@ -2,7 +2,7 @@ from pathlib import Path, PurePosixPath
 from typing import Final, Literal
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedSet
+from std.collections import FrozenList, FrozenOrderedSet, ReadableSequence
 
 from sm_tools.ci.shell.resolved import (
     SERIALIZER,
@@ -25,7 +25,7 @@ CARGO: Final = b"""
 def report(
     *rows: Diagnostic,
     profile: Literal["build", "test"] = "test",
-    features: tuple[str, ...] = (),
+    features: ReadableSequence[str] = (),
 ) -> Report:
     return Report(
         schema=2,
@@ -83,7 +83,12 @@ def test_parameter_exclusions_are_specific_to_the_derived_field_visitor_and_code
         diagnostic(rule, "Actor::serialize_bool", "canonical/src/encode.rs"),
     )
     found = FrozenList(findings(FrozenList((rows,)), root=Path("/work")))
-    assert FrozenList(f.detail.split(" takes")[0] for f in found) == (
+
+    def name(detail: str) -> str:
+        owner, _, _ = detail.partition(" takes")
+        return owner
+
+    assert FrozenList(name(f.detail) for f in found) == (
         SERIALIZER,
         "Room::visit_bool",
         "Actor::serialize_bool",
@@ -107,5 +112,5 @@ def test_requires_one_report_for_each_cargo_target_and_profile() -> None:
 
 def test_unknown_report_format_is_a_failed_check(tmp_path: Path) -> None:
     _ = (tmp_path / "33.json").write_text('{"schema":3}', encoding="utf-8")
-    with pytest.raises(ValueError, match="33.json"):
-        _ = reports_at(tmp_path)
+    with pytest.raises(ValueError, match=r"33\.json"):
+        _ = FrozenList(reports_at(tmp_path))

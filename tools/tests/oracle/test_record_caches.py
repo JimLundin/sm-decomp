@@ -318,14 +318,14 @@ def test_cache_reader_refuses_retired_wire_versions_and_tags(rig: Rig) -> None:
     rig.assert_recorded(row)
 
     records = directory / "lean.bin"
-    retired = (
-        (4, 1),  # SMFL version
-        (5, 0),  # whole-memory tag
-        (14, 2),  # SMFR version
-        (35, 0),  # scan tag
-        (51, 0),  # CPU mode
-    )
-    for offset, old in retired:
+    retired = FrozenOrderedDict.of({
+        "SMFL version": (4, 1),
+        "whole-memory tag": (5, 0),
+        "SMFR version": (14, 2),
+        "scan tag": (35, 0),
+        "CPU mode": (51, 0),
+    })
+    for offset, old in retired.values():
         obsolete = (
             rig.records[:offset] + bytes((old,)) + rig.records[offset + 1 :]
         )

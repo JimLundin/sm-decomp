@@ -5,6 +5,7 @@ lazy from collections.abc import Iterator
 from standards_rust.rules.sources import node_text, predicates
 from standards_rust.rules.use_paths import path_of
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from std.collections import ReadableSequence
 lazy from std.schema import FrozenTomlValue
 lazy from tree_sitter import Node
 
@@ -53,22 +54,27 @@ def stored_type(node: Node) -> bool:
 def attribute_boolean(name: str, arguments: Node) -> bool:
     if name not in {"serde", "cfg_attr"}:
         return False
-    for group in predicates(arguments):
-        tokens = FrozenList(token for token in group if not token.is_extra)
-        match name, tokens:
-            case "cfg_attr", (attribute, nested) if nested.type == "token_tree":
-                if attribute_boolean(path_of(attribute), nested):
-                    return True
-            case "serde", (key, equals, value) if (
+    return any(
+        boolean_conversion(
+            name, FrozenList(token for token in group if not token.is_extra)
+        )
+        for group in predicates(arguments)
+    )
+
+
+def boolean_conversion(name: str, tokens: ReadableSequence[Node]) -> bool:
+    match name, tokens:
+        case "cfg_attr", (attribute, nested) if nested.type == "token_tree":
+            return attribute_boolean(path_of(attribute), nested)
+        case "serde", (key, equals, value):
+            return (
                 path_of(key) in SERDE_CONVERSIONS
                 and equals.type == "="
                 and value.type in {"string_literal", "raw_string_literal"}
                 and BOOLEAN_TYPE_TEXT.search(node_text(value)) is not None
-            ):
-                return True
-            case _:
-                pass
-    return False
+            )
+        case _:
+            return False
 
 
 def boolean_receiver(receiver: Node) -> bool:
@@ -92,14 +98,18 @@ def numeric_observation(node: Node) -> bool:
     if function is None or not path_of(function).endswith(ENCODERS):
         return False
     args = node.child_by_field_name("arguments")
-    if args is None or not args.named_children:
+    return args is not None and numeric_argument(args)
+
+
+def numeric_argument(args: Node) -> bool:
+    value = next(
+        (part for part in reversed(args.named_children) if not part.is_extra),
+        None,
+    )
+    if value is None:
         return False
-    value = args.named_children[-1]
-    while (
-        value.type in {"reference_expression", "parenthesized_expression"}
-        and value.named_children
-    ):
-        value = value.named_children[-1]
+    if value.type in {"reference_expression", "parenthesized_expression"}:
+        return numeric_argument(value)
     if value.type == "type_cast_expression":
         target = value.child_by_field_name("type")
         return (
@@ -109,9 +119,11 @@ def numeric_observation(node: Node) -> bool:
     if value.type != "call_expression":
         return False
     convert = value.child_by_field_name("function")
-    if convert is None:
-        return False
-    kind, _, method = path_of(convert).rpartition("::")
+    return convert is not None and integer_from(path_of(convert))
+
+
+def integer_from(path: str) -> bool:
+    kind, _, method = path.rpartition("::")
     return method == "from" and INTEGER.fullmatch(kind) is not None
 
 

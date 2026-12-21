@@ -51,13 +51,13 @@ def test_camera_predecessor_requires_current_record_even_if_pinned(
     seed.parent.mkdir(parents=True)
     state = b"synthetic state"
     _ = seed.with_suffix(".lss").write_bytes(state)
-    row: LockRow = {
-        "id": LockRowId("row"),
-        "start": "capture:1",
-        "pads": "",
-        "frames": 1,
-        "seed_record": sha256(state).hexdigest(),
-    }
+    row = LockRow(
+        id=LockRowId("row"),
+        start="capture:1",
+        pads="",
+        frames=1,
+        seed_record=sha256(state).hexdigest(),
+    )
     run = Segment(
         row="row",
         lock=tmp_path / "lock.toml",

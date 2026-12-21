@@ -5,7 +5,12 @@ from typing import Final
 from zipfile import ZipFile
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+from std.collections import (
+    FrozenList,
+    FrozenOrderedDict,
+    FrozenOrderedSet,
+    OrderedSequence,
+)
 from std.result import Err, Ok
 
 from sm_tools.oracle.core.raw_record import HEADER, MEMORY_END, WRAM
@@ -19,7 +24,7 @@ from sm_tools.oracle.core.relock import (
     rung_for,
     window_order,
 )
-from sm_tools.oracle.shell import relock as workflow
+from sm_tools.oracle.shell import relock
 from sm_tools.oracle.shell.relock import Relock
 from tests.oracle.raw_packets import APU, PPU, patched, record
 
@@ -35,7 +40,7 @@ WITH_COUNTER: Final = TableSeed(room="DF45", movie_frame=8538, nmi=7839)
 WITHOUT_COUNTER: Final = TableSeed(room="DF45", movie_frame=8538, nmi=None)
 
 
-def relock(tmp_path: Path, seed: TableSeed = WITH_COUNTER) -> Relock:
+def job(tmp_path: Path, seed: TableSeed = WITH_COUNTER) -> Relock:
     (tmp_path / "out/any-boundary").mkdir(parents=True, exist_ok=True)
     _ = (tmp_path / "out/any-boundary/0001.lss").write_bytes(b"state")
     plan = tmp_path / "plan"
@@ -61,7 +66,7 @@ def relock(tmp_path: Path, seed: TableSeed = WITH_COUNTER) -> Relock:
 def check(
     tmp_path: Path, data: bytes, seed: TableSeed = WITH_COUNTER
 ) -> Verdict:
-    checker = relock(tmp_path, seed)
+    checker = job(tmp_path, seed)
     _ = (tmp_path / "out/any-boundary/0001.record").write_bytes(data)
     return checker.check_cut(CUT)
 
@@ -231,7 +236,7 @@ def test_check_and_realign_refuse_malformed_record_before_reading_wram(
     assert outcome(result) == (False, False)
     assert reason in result.line
     with pytest.raises(ValueError, match=reason):
-        _ = relock(tmp_path).run("realign")
+        _ = job(tmp_path).run("realign")
 
 
 def test_cut_checks_full_records_with_supported_streams(tmp_path: Path) -> None:
@@ -260,28 +265,27 @@ def test_cut_checks_full_records_with_supported_streams(tmp_path: Path) -> None:
 )
 def test_realign_checks_recovered_record_before_replacing_seed(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     recut: bytes,
     reason: str,
 ) -> None:
-    working = relock(tmp_path)
+    base = job(tmp_path)
     before = record(counter=7838) + PPU
-    stem = working.out / "any-boundary/0001"
+    stem = base.out / "any-boundary/0001"
     state, cut = stem.with_suffix(".lss"), stem.with_suffix(".record")
     _ = cut.write_bytes(before)
 
     def logged(
-        command: FrozenList[str], *, log: Path, check: bool = False
+        command: OrderedSequence[str], *, log: Path, check: bool = False
     ) -> int:
         assert log.name == "realign-any-boundary-1.log"
         assert check
         assert "--ppu" in command
-        stage = Path(command[-1])
-        _ = (stage / state.name).write_bytes(b"new synthetic state")
-        _ = (stage / cut.name).write_bytes(recut)
+        *_, stage_path = command
+        _ = (Path(stage_path) / state.name).write_bytes(b"new synthetic state")
+        _ = (Path(stage_path) / cut.name).write_bytes(recut)
         return 0
 
-    monkeypatch.setattr(workflow, "logged", logged)
+    working = replace(base, execute=logged)
     if reason:
         with pytest.raises(ValueError, match=reason):
             _ = working.run("realign")
@@ -317,7 +321,7 @@ def test_recut_requires_current_plain_reference_and_exact_ppu(
     ):
         _ = original.write_bytes(reference)
         _ = recut.write_bytes(data)
-        line = workflow.compared(
+        line = relock.compared(
             old, work=work, capture="any-boundary", index="0001"
         )
         if reason:
@@ -328,7 +332,7 @@ def test_recut_requires_current_plain_reference_and_exact_ppu(
 
 
 def test_partial_recut_refuses_retired_unselected_records(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     old, work = tmp_path / "old", tmp_path / "work"
     for index, data in (
@@ -339,26 +343,23 @@ def test_partial_recut_refuses_retired_unselected_records(
         seed.parent.mkdir(parents=True, exist_ok=True)
         _ = seed.write_bytes(data)
 
-    def targets(
-        _records: FrozenList[Path], *, rows: tuple[str, ...]
-    ) -> FrozenList[tuple[str, str]]:
-        assert rows == ("row",)
-        return FrozenList((("any-boundary", "0001"),))
-
-    monkeypatch.setattr(workflow, "recut_targets_of", targets)
+    lock = tmp_path / "lock.toml"
+    _ = lock.write_text(
+        'format = 2\n[[row]]\nid = "row"\nstart = "any-boundary:1"\n'
+    )
     with pytest.raises(ValueError, match=r"0002\.record: missing OHR2 header"):
-        _ = workflow.ppu_recut(
-            old,
-            plan_path=tmp_path / "missing-plan",
-            work=work,
+        _ = relock.ppu_recut(
+            relock.Recut(
+                old=old, plan=tmp_path / "missing-plan", work=work, lock=lock
+            ),
             rows=("row",),
             environment=FrozenOrderedDict[str, str](),
         )
 
 
-@pytest.mark.parametrize("changed", ["projectid", "input"])
+@pytest.mark.parametrize("changed", FrozenList(("projectid", "input")))
 def test_recut_refuses_a_changed_locked_state_before_starting(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, changed: str
+    tmp_path: Path, changed: str
 ) -> None:
     old, work = tmp_path / "old", tmp_path / "work"
     stem = old / "seeds/any-boundary/0001"
@@ -377,16 +378,15 @@ id = "row"
 start = "any-boundary:1"
 seed_record = "{pin}"
 """)
-    monkeypatch.setattr(workflow, "LOCK", lock)
-    workflow.check_old_states(old)
+    relock.check_old_states(old, lock_path=lock)
     with ZipFile(state, "w") as archive:
         for name, value in members:
             archive.writestr(name, b"changed" if name == changed else value)
     with pytest.raises(ValueError, match=r"0001\.lss: saved state differs"):
-        _ = workflow.ppu_recut(
-            old,
-            plan_path=tmp_path / "missing-plan",
-            work=work,
+        _ = relock.ppu_recut(
+            relock.Recut(
+                old=old, plan=tmp_path / "missing-plan", work=work, lock=lock
+            ),
             rows=("row",),
             environment=FrozenOrderedDict[str, str](),
         )
@@ -404,23 +404,23 @@ seed_record = "{pin}"
 )
 def test_cut_requires_a_successful_full_ppu_recording(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     data: bytes,
     status: int,
     reason: str,
 ) -> None:
-    working = relock(tmp_path)
+    base = job(tmp_path)
 
     def logged(
-        command: FrozenList[str], *, log: Path, check: bool = False
+        command: OrderedSequence[str], *, log: Path, check: bool = False
     ) -> int:
         assert log.name == "any-0.log"
         assert not check
         assert "--ppu" in command
-        _ = (Path(command[-1]) / "0001.record").write_bytes(data)
+        *_, destination = command
+        _ = (Path(destination) / "0001.record").write_bytes(data)
         return status
 
-    monkeypatch.setattr(workflow, "logged", logged)
+    working = replace(base, execute=logged)
     if reason:
         with pytest.raises(ValueError, match=reason):
             _ = working.run("cut")

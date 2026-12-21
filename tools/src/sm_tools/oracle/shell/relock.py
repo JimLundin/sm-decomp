@@ -8,7 +8,7 @@ from shutil import copyfile, copytree, rmtree
 from subprocess import DEVNULL, STDOUT
 from tarfile import GNU_FORMAT
 from time import monotonic, sleep
-from typing import Final, final
+from typing import Final, Protocol, final
 from zipfile import ZipFile
 lazy from collections.abc import Callable, Iterator
 
@@ -233,6 +233,12 @@ def run_staggered(
         job.result()
 
 
+class Execute(Protocol):
+    def __call__(
+        self, command: OrderedSequence[str], *, log: Path, check: bool = False
+    ) -> int: ...
+
+
 def logged(
     command: OrderedSequence[str], *, log: Path, check: bool = False
 ) -> int:
@@ -261,6 +267,7 @@ class Relock:
     environment: FrozenOrderedDict[str, str]
     tables: Tables
     locked: Path | None = None
+    execute: Execute = logged
 
     def setting(self, name: str) -> str:
         value = self.environment.get(name)
@@ -344,7 +351,7 @@ class Relock:
         )
         log = self.logs / f"{label}.log"
         begun = monotonic()
-        status = logged(command, log=log)
+        status = self.execute(command, log=log)
         seconds = round(monotonic() - begun)
         with log.open("a", encoding="utf-8") as output:
             _ = output.write(window_log(window, status=status, seconds=seconds))
@@ -388,7 +395,7 @@ class Relock:
             seed=f"{seed}.lss",
             words=derivation.words,
         )
-        status = logged(command, log=log)
+        status = self.execute(command, log=log)
         with log.open("a", encoding="utf-8") as output:
             _ = output.write(derived(derivation, status=status) + "\n")
         said(derive_done(derivation, status=status))
@@ -423,11 +430,11 @@ class Relock:
                     self.realign(
                         cut, stem=stem, counter=counter, expected=expected
                     )
-                case Ok():
-                    pass
                 case Err(error):
                     message = f"{cut.capture}:{cut.index}: {error}"
                     raise ValueError(message)
+                case _:
+                    pass
 
     def realign(
         self, cut: Cut, *, stem: Path, counter: int, expected: int
@@ -450,7 +457,7 @@ class Relock:
                 realigned=str(stage),
             )
             log = self.logs / f"realign-{cut.capture}-{cut.index}.log"
-            _ = logged(command, log=log, check=True)
+            _ = self.execute(command, log=log, check=True)
             output = stage / seed_name(cut.index)
             verdict = check_cut(
                 cut,
@@ -550,13 +557,13 @@ def initial_movie_members(cut: Cut, *, locked: Path) -> FrozenList[Member]:
 
 def project_windows(
     window: Window, *, locked: Path | None, logs: Path
-) -> FrozenList[tuple[Window, Path | None]]:
+) -> Iterator[tuple[Window, Path | None]]:
     if locked is None or window.rung > 0:
-        return FrozenList(((window, None),))
+        yield window, None
+        return
     by_project = grouped(
         window.cuts, by=partial(initial_movie_members, locked=locked)
     )
-    jobs: list[tuple[Window, Path | None]] = []
     for index, (metadata, project_cuts) in enumerate(by_project.items(), 1):
         path = logs / f"{window.movie}-{window.rung}-{index}.lsmv"
         with ZipFile(path, "w") as movie:
@@ -565,11 +572,10 @@ def project_windows(
             movie.writestr("input", b"")
             movie.writestr("rerecords", b"0\n")
             movie.writestr("rrdata", b"")
-        jobs.append((
+        yield (
             Window(movie=window.movie, rung=window.rung, cuts=project_cuts),
             path,
-        ))
-    return FrozenList(jobs)
+        )
 
 
 def recorded_bytes(stem: Path, *, log: Path) -> bytes:
@@ -662,12 +668,16 @@ def compared(old: Path, *, work: Path, capture: str, index: str) -> str:
 
 
 def recut_targets_of(
-    records: ReadableSequence[Path], *, rows: ReadableSequence[str]
+    records: ReadableSequence[Path],
+    *,
+    rows: ReadableSequence[str],
+    lock_path: Path,
 ) -> OrderedSequence[tuple[str, str]]:
     names = FrozenList((path.parent.name, path.stem) for path in records)
-    lock = repository_data.seed_starts(ROOT / LOCK)
+    lock = repository_data.seed_starts(lock_path)
     wanted = FrozenOrderedSet(
-        raised(lock_start(lock, row=row, lock_path=str(LOCK))) for row in rows
+        raised(lock_start(lock, row=row, lock_path=str(lock_path)))
+        for row in rows
     )
     return recut_targets(names, wanted=wanted)
 
@@ -747,35 +757,48 @@ def replace_records(
     return tree
 
 
-def check_old_states(old: Path) -> None:
-    lock = repository_data.read(LOCK, schema=repository_data.ReplayLock)
+def check_old_states(old: Path, *, lock_path: Path) -> None:
+    lock = repository_data.read(lock_path, schema=repository_data.ReplayLock)
     for row in lock.get("row", FrozenList()):
         pin = row.get("seed_record")
         start = row.get("start")
         if not isinstance(pin, str) or start == "power-on":
             continue
         capture, index = repository_data.seed_start(
-            LOCK, identity=row.get("id"), start=start
+            lock_path, identity=row.get("id"), start=start
         )
-        stem = seed_path(old / "seeds", capture=capture, index=index)
-        state = stem.with_suffix(".lss")
-        if not is_file(state) and not is_file(stem.with_suffix(".record")):
-            continue
-        if not is_file(state) or sha256(state) != pin:
-            message = f"{state}: saved state differs from the lock"
-            raise ValueError(message)
+        check_seed_state(
+            seed_path(old / "seeds", capture=capture, index=index), pin=pin
+        )
+
+
+def check_seed_state(stem: Path, *, pin: str) -> None:
+    state = stem.with_suffix(".lss")
+    if not is_file(state) and not is_file(stem.with_suffix(".record")):
+        return
+    if not is_file(state) or sha256(state) != pin:
+        message = f"{state}: saved state differs from the lock"
+        raise ValueError(message)
+
+
+@final
+@record
+class Recut:
+    old: Path
+    plan: Path
+    work: Path
+    lock: Path = LOCK
 
 
 def ppu_recut(
-    old: Path,
+    source: Recut,
     *,
-    plan_path: Path,
-    work: Path,
     rows: ReadableSequence[str],
     environment: ReadableMapping[str, str],
 ) -> bool:
+    old, work = source.old, source.work
     records = file_task(sorted, file_task((old / "seeds").rglob, "*.record"))
-    targets = recut_targets_of(records, rows=rows)
+    targets = recut_targets_of(records, rows=rows, lock_path=source.lock)
     if not targets:
         message = "no seed records to re-cut"
         raise ValueError(message)
@@ -785,11 +808,11 @@ def ppu_recut(
         if refusal := full_refusal(read_bytes(path), streams=expected):
             message = f"{path}: {refusal}"
             raise ValueError(message)
-    check_old_states(old)
+    check_old_states(old, lock_path=source.lock)
     ensure_directory(work / "logs")
     _ = sys.stdout.write(f"{recut_count(targets)}\n")
     relock = recut_seeds(
-        old, plan_path, work=work, targets=targets, environment=environment
+        old, source.plan, work=work, targets=targets, environment=environment
     )
     if failures := recut_failures(old, work=work, targets=targets):
         _ = sys.stderr.write("\n".join(failures) + "\n")
@@ -820,9 +843,7 @@ def dispatch(
             return 0 if relock.run(phase) else 1
         case ["ppu-recut", old, plan_path, work, *rows]:
             recut = ppu_recut(
-                Path(old),
-                plan_path=Path(plan_path),
-                work=Path(work),
+                Recut(old=Path(old), plan=Path(plan_path), work=Path(work)),
                 rows=rows,
                 environment=environment,
             )

@@ -3,7 +3,7 @@ from dataclasses import replace
 from pathlib import Path
 from shutil import copyfile
 from sys import stdout
-from typing import Final, TypedDict
+from typing import Final, Protocol, TypedDict
 
 from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
 from std.result import Err, catching, raised
@@ -115,8 +115,19 @@ def check_trigger(samples: ReadableSequence[int], *, recipe: Recipe) -> None:
         raise ValueError(message)
 
 
+class Capture(Protocol):
+    def __call__(
+        self, command: ReadableSequence[str], *, temp: Path, row: str
+    ) -> str: ...
+
+
 def checkpoints(
-    run: Segment, *, samples: ReadableSequence[int], start: int, first: int
+    run: Segment,
+    *,
+    samples: ReadableSequence[int],
+    start: int,
+    first: int,
+    record: Capture = capture,
 ) -> tuple[Path, Path]:
     folder = run.folder / "checkpoints"
     ensure_directory(folder)
@@ -134,7 +145,7 @@ def checkpoints(
         for index, cut in enumerate((start, first))
     )
     raised(write_toml(table, FrozenOrderedDict.of({"seed": seeds})))
-    _ = capture(
+    _ = record(
         (
             str(run.tools / "oracle"),
             "movie",

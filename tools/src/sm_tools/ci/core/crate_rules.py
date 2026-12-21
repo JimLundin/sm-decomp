@@ -437,7 +437,7 @@ def vram_findings(trees: ReadableMapping[str, Node]) -> Iterator[Finding]:
 
 def type_name(node: Node | None) -> str:
     if node is not None and node.type == "scoped_type_identifier":
-        node = node.child_by_field_name("name")
+        return spelling(node.child_by_field_name("name")).removeprefix("r#")
     return spelling(node).removeprefix("r#")
 
 
@@ -451,17 +451,21 @@ def raw_asset_type(node: Node) -> bool:
             and type_name(element) in RAW_ELEMENTS
         ) or (element is not None and raw_asset_type(element))
     if node.type == "generic_type":
-        arguments = node.child_by_field_name("type_arguments")
-        if arguments is None:
-            return False
-        types = code(arguments)[1:-1]
-        return (
-            type_name(node.child_by_field_name("type")) == "Vec"
-            and type_name(next(iter(types), None)) in RAW_ELEMENTS
-        ) or any(raw_asset_type(part) for part in types)
+        return raw_asset_arguments(node)
     if node.type in {"tuple_type", "reference_type", "pointer_type"}:
         return any(raw_asset_type(part) for part in node.named_children)
     return False
+
+
+def raw_asset_arguments(node: Node) -> bool:
+    arguments = node.child_by_field_name("type_arguments")
+    if arguments is None:
+        return False
+    types = code(arguments)[1:-1]
+    return (
+        type_name(node.child_by_field_name("type")) == "Vec"
+        and type_name(next(iter(types), None)) in RAW_ELEMENTS
+    ) or any(raw_asset_type(part) for part in types)
 
 
 def asset_structs(node: Node) -> Iterator[Node]:
@@ -487,14 +491,31 @@ def asset_fields(struct: Node) -> Iterator[tuple[Node, Node]]:
     if body is None:
         return
     if body.type == "ordered_field_declaration_list":
-        for field in body.children_by_field_name("type"):
-            if not tuple_test(field):
-                yield field, field
-    else:
-        for field in body.named_children:
-            field_type = field.child_by_field_name("type")
-            if field_type is not None and not marked_test(field):
-                yield field, field_type
+        yield from (
+            (field, field)
+            for field in body.children_by_field_name("type")
+            if not tuple_test(field)
+        )
+        return
+    for field in body.named_children:
+        field_type = field.child_by_field_name("type")
+        if field_type is not None and not marked_test(field):
+            yield field, field_type
+
+
+def raw_asset_fields(path: str, struct: Node) -> Iterator[Finding]:
+    for field, field_type in asset_fields(struct):
+        if not raw_asset_type(field_type):
+            continue
+        name = spelling(struct.child_by_field_name("name"))
+        member = spelling(field.child_by_field_name("name"))
+        owner = f"{name}.{member}" if member else name
+        yield Finding(
+            path=PurePosixPath(path),
+            line=field.start_point.row + 1,
+            rule="asset field",
+            detail=f"{owner} stores raw transfer or address type {spelling(field_type)}",
+        )
 
 
 def asset_findings(trees: ReadableMapping[str, Node]) -> Iterator[Finding]:
@@ -513,17 +534,7 @@ def asset_findings(trees: ReadableMapping[str, Node]) -> Iterator[Finding]:
         ):
             continue
         for struct in asset_structs(root):
-            for field, field_type in asset_fields(struct):
-                if raw_asset_type(field_type):
-                    name = spelling(struct.child_by_field_name("name"))
-                    member = spelling(field.child_by_field_name("name"))
-                    owner = f"{name}.{member}" if member else name
-                    yield Finding(
-                        path=PurePosixPath(path),
-                        line=field.start_point.row + 1,
-                        rule="asset field",
-                        detail=f"{owner} stores raw transfer or address type {spelling(field_type)}",
-                    )
+            yield from raw_asset_fields(path, struct)
 
 
 def debug_text(path: str, *, node: Node) -> Iterator[Finding]:

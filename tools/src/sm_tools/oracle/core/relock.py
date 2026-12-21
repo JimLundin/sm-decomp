@@ -550,11 +550,9 @@ def expected_counter(
 ) -> int | None:
     if seed is not None and seed.nmi is not None:
         return seed.nmi
-    return (
-        int.from_bytes(captured[COUNTER_WORD : COUNTER_WORD + 2], "little")
-        if captured is not None and len(captured) == WRAM
-        else None
-    )
+    if captured is None or len(captured) != WRAM:
+        return None
+    return int.from_bytes(captured[COUNTER_WORD : COUNTER_WORD + 2], "little")
 
 
 def realign_counter(
@@ -644,7 +642,7 @@ def check_cut(
             compared=False,
             line=f"FAIL {name} missing ({cut.window})",
         )
-    if captured is not None and len(captured.wram) != WRAM:
+    if captured and len(captured.wram) != WRAM:
         return Verdict(
             passed=False,
             compared=False,
