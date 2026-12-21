@@ -301,7 +301,7 @@ id = "world-camera/FollowingHer"
 targets = [
   { role = "model", path = "crates/clean/camera/src/follow.rs" },
   { role = "adapter", path = "crates/game/src/frame.rs" },
-  { role = "adapter", path = "crates/game/src/production/camera_semantic.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/frame.rs" },
 ]
 
 [[rule]]
@@ -309,7 +309,7 @@ id = "world-camera/RememberedHeightFraction"
 targets = [
   { role = "model", path = "crates/clean/camera/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/frame.rs" },
-  { role = "adapter", path = "crates/game/src/production/camera_semantic.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/frame.rs" },
 ]
 
 [[rule]]
@@ -317,7 +317,7 @@ id = "world-camera/Remembering"
 targets = [
   { role = "model", path = "crates/clean/camera/src/lib.rs" },
   { role = "adapter", path = "crates/game/src/frame.rs" },
-  { role = "adapter", path = "crates/game/src/production/camera_semantic.rs" },
+  { role = "adapter", path = "crates/game/src/production/played/frame.rs" },
 ]
 
 [[rule]]
@@ -920,7 +920,7 @@ targets = [
   { role = "adapter", path = "crates/game/src/production/played/landing_site.rs" },
   { role = "navigation", path = "crates/verify/src/replay/landing_site.rs" },
   { role = "adapter", path = "crates/game/src/production/played/departure.rs" },
-  { role = "navigation", path = "crates/verify/src/replay/departure/observations.rs" },
+  { role = "navigation", path = "crates/verify/src/replay/departure/scoped.rs" },
 ]
 
 [[rule]]

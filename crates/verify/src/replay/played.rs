@@ -1476,13 +1476,13 @@ impl<'a> Run<'a> {
         colours::compare_publication(current, &live.video.video.memory.cgram, frame.cut)?;
         self.population_fields(frame, (&mut expected, &mut actual))?;
         if frame.witnesses.shaft()?.actors(frame.place) {
-            let placed = platform::room_load_left(current)?.is_none();
-            let outside = |o: &Observation| placed || o.field != shaft_native::PLACED;
-            expected.extend(shaft_native::expected(frame)?.into_iter().filter(outside));
+            let loading = platform::room_load_left(current)?;
+            let shown = |o: &Observation| loading.is_none() || o.field != shaft_native::PLACED;
+            expected.extend(shaft_native::expected(frame)?.into_iter().filter(shown));
             actual.extend(
                 shaft_native::actual(live.state, Some(outputs))?
                     .into_iter()
-                    .filter(outside),
+                    .filter(shown),
             );
         }
         if let Some(hud) = &outputs.hud {
