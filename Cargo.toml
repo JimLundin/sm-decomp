@@ -71,15 +71,17 @@ disallowed_macros = "forbid"
 lto = "fat"
 codegen-units = 1
 
-# player::movement's chart test checks every tie exhaustively: 45 s unoptimised, 5 s at level 1.
-[profile.test.package.player]
-opt-level = 1
-
-[profile.test.package.canonical]
-opt-level = 1
-
-[profile.test.package.game]
-opt-level = 1
+# Keep test assertions and overflow checks. The movement chart exhausts every tie, and the
+# power-on test decodes a recording and restores a checkpoint at every cut. Its generic
+# codecs compile in both their callers and external dependencies (the "*" entry).
+[profile.test.package]
+player = { opt-level = 1 }
+canonical = { opt-level = 1 }
+data = { opt-level = 1 }
+game = { opt-level = 1 }
+oracle_record = { opt-level = 1 }
+verify = { opt-level = 1 }
+"*" = { opt-level = 1 }
 
 # The verifiers, their tests and the benchmarks: `--profile verify`, built into target/verify/.
 # Rebuilt on nearly every change, so it reuses unchanged code (incremental) and keeps the usual
