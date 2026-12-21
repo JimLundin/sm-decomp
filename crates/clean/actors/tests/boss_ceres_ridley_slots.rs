@@ -446,15 +446,21 @@ fn shaft_support_follows_stage_overlay_and_mounted_vents() {
     ];
     for (roster, before_escape, escape) in cases {
         let actors = StationActors::new(roster).unwrap();
-        for (stage, expected) in [
+        for (stage, [without_rotation, with_rotation]) in [
             (Stage::Calm, before_escape),
             (Stage::Getaway, before_escape),
             (Stage::Escape, escape),
         ] {
             assert_eq!(
-                [None, Some(&rotation)].map(|view| actors.accepts_shaft(stage, view)),
-                expected.map(|support| support == Present),
-                "{stage:?}, head {:?}, without and with rotation",
+                actors.accepts_shaft(stage, None),
+                without_rotation == Present,
+                "{stage:?}, head {:?}, without rotation",
+                actors.head()
+            );
+            assert_eq!(
+                actors.accepts_shaft(stage, Some(&rotation)),
+                with_rotation == Present,
+                "{stage:?}, head {:?}, with rotation",
                 actors.head()
             );
         }
