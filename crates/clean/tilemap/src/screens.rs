@@ -163,9 +163,9 @@ impl Screens {
         if let Some(screens) = preceding {
             kinds.copy_from_slice(&screens.kinds);
         }
-        let own_screens = size.count();
-        for (slot, kind) in kinds.iter_mut().take(own_screens).zip(own) {
-            *slot = *kind;
+        let preset = own.get(..size.count()).unwrap_or(own);
+        if let Some(dest) = kinds.get_mut(..preset.len()) {
+            dest.copy_from_slice(preset);
         }
         Self { size, kinds }
     }

@@ -46,50 +46,46 @@ pub fn drawn(
     scene: &Scene,
     sprite_budget: budget::Rules,
 ) -> (Vec<DrawnSprite>, SpriteFrame) {
-    let (appearances, requests): (Vec<_>, Vec<_>) = DRAW_ORDER
-        .into_iter()
-        .zip(0_u8..)
-        .filter_map(|(kind, index)| {
-            let rank = SpriteRank::new(index).unwrap_or(SpriteRank::of::<0>());
-            let (appearance, place) = placed(sprites, &scene.vortex, kind)?;
-            let request = SpriteDrawRequest {
-                rank,
-                colours: SpriteColours::Replaced(colour_row(scene.colours, appearance)),
-                clip: SpriteClip::Parks,
-                window: Some(CINEMATIC_SPRITE_WINDOW),
-                ..SpriteDrawRequest::unclipped(
-                    SpriteLayer::SceneObjects,
-                    look(&scene.looks, appearance),
-                    whole_pixels(place),
-                    Placing::Capped,
-                )
-            };
-            Some((appearance, request))
-        })
-        .unzip();
+    let mut requests = Vec::new();
+    let mut sprites_drawn = Vec::new();
+    for (index, kind) in DRAW_ORDER.into_iter().enumerate() {
+        let Some(rank) = u8::try_from(index).ok().and_then(SpriteRank::new) else {
+            break;
+        };
+        let Some((appearance, place)) = placed(sprites, &scene.vortex, kind) else {
+            continue;
+        };
+        let request = SpriteDrawRequest {
+            rank,
+            colours: SpriteColours::Replaced(colour_row(scene.colours, appearance)),
+            clip: SpriteClip::Parks,
+            window: Some(CINEMATIC_SPRITE_WINDOW),
+            ..SpriteDrawRequest::unclipped(
+                SpriteLayer::SceneObjects,
+                look(&scene.looks, appearance),
+                whole_pixels(place),
+                Placing::Capped,
+            )
+        };
+        sprites_drawn.push(DrawnSprite {
+            appearance,
+            place: request.place,
+            request: SpriteRequestIndex(requests.len()),
+        });
+        requests.push(request);
+    }
     let sprite_frame = frame(
         sprite_budget,
         &SpriteFrameOrder::only(SpriteLayer::SceneObjects),
         &requests,
     );
-    let shown = appearances
-        .into_iter()
-        .zip(requests)
-        .zip(&sprite_frame.outcomes)
-        .enumerate()
-        .filter_map(|(index, ((appearance, request), outcome))| {
-            if matches!(outcome, SpriteRequestOutcome::Admitted { .. }) {
-                Some(DrawnSprite {
-                    appearance,
-                    place: request.place,
-                    request: SpriteRequestIndex(index),
-                })
-            } else {
-                None
-            }
-        })
-        .collect();
-    (shown, sprite_frame)
+    sprites_drawn.retain(|sprite| {
+        matches!(
+            sprite_frame.outcomes.get(sprite.request.0),
+            Some(SpriteRequestOutcome::Admitted { .. })
+        )
+    });
+    (sprites_drawn, sprite_frame)
 }
 
 fn placed(

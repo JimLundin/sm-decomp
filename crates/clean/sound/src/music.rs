@@ -9,25 +9,38 @@ enum Pass {
     Sounding,
     RootCompleted,
 }
-pub fn turn(song: &mut SongState, content: &[TrackContent]) {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct TrackMismatch;
+
+pub(crate) fn turn(song: &mut SongState, content: &[TrackContent]) -> Result<(), TrackMismatch> {
     let SongState { tracks, mix } = song;
-    let restarts = tracks
-        .iter_mut()
-        .zip(content)
-        .any(|(track, graph)| progress(track, graph, mix) == Pass::RootCompleted);
-    if restarts {
-        restart(tracks, content, mix);
+    if tracks.len() != content.len() {
+        return Err(TrackMismatch);
     }
-    for track in tracks.iter_mut() {
+    for (index, track) in tracks.iter_mut().enumerate() {
+        let graph = content.get(index).ok_or(TrackMismatch)?;
+        if progress(track, graph, mix) == Pass::RootCompleted {
+            restart(tracks, content, mix)?;
+            break;
+        }
+    }
+    for track in tracks {
         advance_ramp(track);
     }
+    Ok(())
 }
-fn restart(tracks: &mut [TrackState], content: &[TrackContent], mix: &mut SongMix) {
-    for (track, graph) in tracks.iter_mut().zip(content) {
+fn restart(
+    tracks: &mut [TrackState],
+    content: &[TrackContent],
+    mix: &mut SongMix,
+) -> Result<(), TrackMismatch> {
+    for (index, track) in tracks.iter_mut().enumerate() {
+        let graph = content.get(index).ok_or(TrackMismatch)?;
         track.position = TrackPosition::Root { cursor: 0 };
         track.ramp = None;
         consume(track, graph, mix);
     }
+    Ok(())
 }
 fn progress(track: &mut TrackState, graph: &TrackContent, mix: &mut SongMix) -> Pass {
     let Some(left) = count_down(track.note.0) else {

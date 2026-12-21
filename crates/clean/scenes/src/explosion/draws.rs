@@ -86,9 +86,12 @@ impl ExplosionScene {
         let mut requests = Vec::new();
         let ranked =
             self.draw_groups(state, &state.bursts)
-                .zip(0_u8..)
-                .flat_map(|(group, index)| {
-                    let rank = SpriteRank::new(index).unwrap_or(SpriteRank::of::<0>());
+                .enumerate()
+                .flat_map(|(index, group)| {
+                    let rank = u8::try_from(index)
+                        .ok()
+                        .and_then(SpriteRank::new)
+                        .unwrap_or(SpriteRank::of::<0>());
                     group.map(move |draw| (draw, rank))
                 });
         for (draw, rank) in ranked {

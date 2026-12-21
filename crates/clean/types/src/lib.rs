@@ -568,9 +568,8 @@ impl<K: Enum> Set<K> {
     #[must_use]
     pub fn intersects(&self, other: &Self) -> bool {
         self.0
-            .values()
-            .zip(other.0.values())
-            .any(|(&a, &b)| a == Membership::Present && b == Membership::Present)
+            .iter()
+            .any(|(key, &state)| state == Membership::Present && other.contains(key))
     }
 
     #[must_use]

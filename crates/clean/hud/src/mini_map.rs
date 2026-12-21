@@ -5,7 +5,7 @@ use crate::grid::{Place, at, plus};
 use crate::inputs::{
     AreaMap, FrameCount, FrameInputs, MiniMapInputs, MiniMapTurn, MiniMapWake, MotherBrainFall,
 };
-use crate::layout::{HER_CELL, WINDOW_REACH};
+use crate::layout::HER_CELL;
 use crate::pictures::HudPictures;
 use crate::rules::{Boss, Rules};
 use crate::state::{HudState, MiniMapPower};
@@ -28,6 +28,15 @@ const ABOVE: Place = at(0, -1);
 struct Reading {
     state: Place,
     picture: Place,
+}
+
+impl Reading {
+    const fn at(self, seen: Place) -> Self {
+        Self {
+            state: plus(seen, self.state),
+            picture: plus(seen, self.picture),
+        }
+    }
 }
 
 const DIRECT: Reading = Reading {
@@ -87,7 +96,9 @@ impl PreviewCell {
     }
 }
 
-pub type OpeningPreview = [[PreviewCell; 5]; 3];
+const COLUMNS: [i32; 5] = [-2, -1, 0, 1, 2];
+const ROWS: [i32; 3] = [-1, 0, 1];
+pub type OpeningPreview = [[PreviewCell; COLUMNS.len()]; ROWS.len()];
 
 fn screen_cell(room: Place, screen: Screen) -> Place {
     at(
@@ -110,10 +121,21 @@ const fn is_diagonal(picture: Picture, diagonal: Picture) -> bool {
 }
 
 fn window() -> impl Iterator<Item = (Place, Place)> {
-    let reach = WINDOW_REACH;
-    (reach.y.saturating_neg()..=reach.y)
-        .flat_map(move |y| (reach.x.saturating_neg()..=reach.x).map(move |x| at(x, y)))
-        .map(|offset| (plus(HER_CELL, offset), offset))
+    ROWS.into_iter().flat_map(|y| {
+        COLUMNS.map(|x| {
+            let offset = at(x, y);
+            (plus(HER_CELL, offset), offset)
+        })
+    })
+}
+
+fn preview_cells(preview: &OpeningPreview) -> impl Iterator<Item = (Place, PreviewCell)> {
+    ROWS.into_iter().zip(preview).flat_map(|(y, cells)| {
+        COLUMNS
+            .into_iter()
+            .zip(cells)
+            .map(move |(x, &cell)| (plus(HER_CELL, at(x, y)), cell))
+    })
 }
 
 impl HudState {
@@ -153,11 +175,11 @@ impl HudState {
         let reading = reading(her.x);
         for (place, offset) in window() {
             let cell =
-                self.window_cell(content, inputs.map_collected, (reading, plus(her, offset)));
+                self.window_cell(content, inputs.map_collected, reading.at(plus(her, offset)));
             self.grid.set(place, cell.tile(content.look.pictures));
         }
         if let WindowCell::Explored(look) =
-            self.window_cell(content, inputs.map_collected, (reading, her))
+            self.window_cell(content, inputs.map_collected, reading.at(her))
             && is_diagonal(look.picture, content.look.pictures.diagonal)
         {
             self.explored.insert(plus(her, ABOVE));
@@ -171,7 +193,7 @@ impl HudState {
         preview: &OpeningPreview,
         frame: FrameCount,
     ) {
-        for ((place, _), cell) in window().zip(preview.as_flattened()) {
+        for (place, cell) in preview_cells(preview) {
             self.grid.set(place, cell.window_cell().tile(look.pictures));
         }
         self.her_blink(look.rules, frame);
@@ -199,17 +221,16 @@ impl HudState {
         &self,
         content: HudContent<'_>,
         area_map: AreaMap,
-        (reading, seen): (Reading, Place),
+        reading: Reading,
     ) -> WindowCell {
-        let state = plus(seen, reading.state);
         let look = content
             .map
             .pictures
-            .get(plus(seen, reading.picture))
+            .get(reading.picture)
             .unwrap_or(content.look.pictures.map_blank);
-        if self.explored.contains(state) {
+        if self.explored.contains(reading.state) {
             WindowCell::Explored(look)
-        } else if area_map == AreaMap::Collected && content.map.charted.contains(state) {
+        } else if area_map == AreaMap::Collected && content.map.charted.contains(reading.state) {
             WindowCell::Charted(look)
         } else {
             WindowCell::Blank

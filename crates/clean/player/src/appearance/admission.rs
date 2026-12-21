@@ -17,17 +17,26 @@ impl Clip {
             && matches!(rows.last(), Some(program::Step::Family(_)))
             && self.admits_starts(figure.pose)
             && self.admits_marks()
-            && (0..=u8::MAX).zip(rows).all(|(position, row)| match row {
-                program::Step::Show { .. } => pace_covers(figure.pose, Step(position), paces),
-                program::Step::Family(control) => {
-                    self.admits_control(Step(position), *control, figure.pose)
-                }
+            && (0..rows.len()).all(|index| self.admits_step(index, figure.pose, paces))
+    }
+
+    fn admits_step(&self, index: usize, pose: Pose, paces: &Paces) -> bool {
+        let Ok(position) = u8::try_from(index) else {
+            return false;
+        };
+        let step = Step(position);
+        match self.at(step) {
+            Some(program::Step::Show { .. }) => pace_covers(pose, step, paces),
+            Some(program::Step::Family(control)) => self.admits_control(step, *control, pose),
+            Some(
                 program::Step::Goto(_)
                 | program::Step::Repeat { .. }
                 | program::Step::Signal(_)
                 | program::Step::Spawn(_)
-                | program::Step::End => false,
-            })
+                | program::Step::End,
+            )
+            | None => false,
+        }
     }
 
     fn shows_at(&self, step: Step) -> bool {

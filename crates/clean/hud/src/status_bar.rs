@@ -1,4 +1,4 @@
-use std::{iter, mem};
+use std::mem;
 
 use enum_map::EnumMap;
 use player::pose::Action;
@@ -86,9 +86,12 @@ impl HudState {
         let empty_tank = Tile::new(pictures.empty_tank, EMPTY_TANK_COLOURS);
         let tanks = usize::from(supplies.energy_capacity.get() / ENERGY_PER_TANK);
         let full = usize::from(now / ENERGY_PER_TANK);
-        let tank_tiles = iter::repeat_n(full_tank, full).chain(iter::repeat(empty_tank));
-        for (&place, tile) in TANKS.iter().take(tanks).zip(tank_tiles) {
-            self.grid.set(place, tile);
+        let mut places = TANKS.iter().take(tanks);
+        for &place in places.by_ref().take(full) {
+            self.grid.set(place, full_tank);
+        }
+        for &place in places {
+            self.grid.set(place, empty_tank);
         }
     }
 
@@ -102,13 +105,12 @@ impl HudState {
     }
 
     fn draw_number(&mut self, pictures: &HudPictures, places: &[Place], value: u16) {
-        let digits = iter::successors(Some(value), |rest| Some(rest / DECIMAL))
-            .map(|rest| usize::from(rest % DECIMAL));
-        let cells = places
-            .iter()
-            .rev()
-            .zip(digits)
-            .filter_map(|(&place, digit)| Some((place, *pictures.digits.get(digit)?)));
+        let mut rest = value;
+        let cells = places.iter().rev().filter_map(|&place| {
+            let digit = usize::from(rest % DECIMAL);
+            rest /= DECIMAL;
+            Some((place, *pictures.digits.get(digit)?))
+        });
         self.write(cells, DIGIT_COLOURS);
     }
 

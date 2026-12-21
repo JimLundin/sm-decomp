@@ -1,7 +1,7 @@
 use types::Look;
 use types::supplies::{Ammo, Selectable};
 
-use crate::grid::{Place, at, plus};
+use crate::grid::{Place, at};
 
 pub const TANKS: [Place; 14] = [
     at(1, 1),
@@ -48,15 +48,18 @@ pub const fn icon_top_left(item: Selectable) -> Place {
 
 pub const HER_CELL: Place = at(28, 1);
 
-pub const WINDOW_REACH: Place = at(2, 1);
-
 pub fn laid<'p>(
     top_left: Place,
     rows: impl IntoIterator<Item = &'p [Look]>,
 ) -> impl Iterator<Item = (Place, Look)> {
-    (0..).zip(rows).flat_map(move |(down, row)| {
-        (0..)
-            .zip(row)
-            .map(move |(across, &look)| (plus(top_left, at(across, down)), look))
+    let mut y = top_left.y;
+    rows.into_iter().flat_map(move |row| {
+        let mut place = at(top_left.x, y);
+        y = y.saturating_add(1);
+        row.iter().map(move |&look| {
+            let cell = (place, look);
+            place.x = place.x.saturating_add(1);
+            cell
+        })
     })
 }

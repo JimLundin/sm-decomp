@@ -7,8 +7,8 @@ use super::order::SpriteFrameOrder;
 use super::plane::{SpriteDecodedPlace, spot};
 use super::request::SpriteDrawRequest;
 use crate::budget::{
-    self, Draw, HiddenSlots, InvalidCursor, PastTheReach, Pieces, Placement, Placing, Rules,
-    SlotIndex, SlotsUsed,
+    self, HiddenSlots, InvalidCursor, PastTheReach, Pieces, Placement, Placing, Rules, SlotIndex,
+    SlotsUsed,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -140,15 +140,17 @@ fn plan(
     used: SlotsUsed,
     requests: &[SpriteDrawRequest<'_>],
 ) -> SpriteContribution {
-    let mut outcomes = vec![SpriteRequestOutcome::MissingLayer; requests.len()];
-    let mut listed: Vec<_> = requests
+    let mut entries: Vec<_> = requests
         .iter()
-        .zip(&mut outcomes)
+        .map(|request| (request, SpriteRequestOutcome::MissingLayer))
+        .collect();
+    let mut listed: Vec<_> = entries
+        .iter_mut()
         .enumerate()
         .filter_map(|(index, (request, outcome))| {
             order
                 .place_of(request.layer)
-                .map(|layer| (layer, index, request, outcome))
+                .map(|layer| (layer, index, *request, outcome))
         })
         .collect();
     listed.sort_unstable_by_key(|(layer, index, request, _)| (*layer, request.rank, *index));
@@ -159,38 +161,14 @@ fn plan(
         writes: Vec::new(),
     };
     for (_, index, request, outcome) in listed {
-        *outcome = drawing.request(SpriteRequestIndex(index), request);
+        *outcome = draw_request(&mut drawing, SpriteRequestIndex(index), request);
     }
+    let outcomes = entries.into_iter().map(|(_, outcome)| outcome).collect();
     SpriteContribution {
         writes: drawing.writes,
         outcomes,
         next: drawing.used,
     }
-}
-
-struct KeptPiece {
-    index: SpritePieceIndex,
-    decoded: SpriteDecodedPlace,
-    look: SpriteLook,
-}
-
-fn kept_pieces(request: &SpriteDrawRequest<'_>) -> (Vec<KeptPiece>, Pieces, Pieces) {
-    let mut kept = Vec::new();
-    let mut count = 0_u16;
-    let mut clipped = 0_u16;
-    for (index, piece) in request.figure.pieces().iter().enumerate() {
-        let Some(decoded) = spot(request.clip, request.place, piece) else {
-            clipped = clipped.strict_add(1);
-            continue;
-        };
-        count = count.strict_add(1);
-        kept.push(KeptPiece {
-            index: SpritePieceIndex(index),
-            decoded,
-            look: piece.look.resolved(request.art_base, request.colours),
-        });
-    }
-    (kept, Pieces(count), Pieces(clipped))
 }
 
 struct Drawing {
@@ -199,61 +177,43 @@ struct Drawing {
     writes: Vec<SpritePlacedPiece>,
 }
 
-impl Drawing {
-    fn request(
-        &mut self,
-        index: SpriteRequestIndex,
-        request: &SpriteDrawRequest<'_>,
-    ) -> SpriteRequestOutcome {
-        if matches!(request.window, Some(window) if !window.keeps(request.place)) {
-            return SpriteRequestOutcome::OutsideWindow;
-        }
-        let (kept, count, clipped) = kept_pieces(request);
-        let (capped, refused) = match request.placing {
-            Placing::Wrapping => self.draw(index, Draw::Wrapping(count), &kept),
-            Placing::Capped => self.draw(index, Draw::Capped(count), &kept),
-            Placing::Lone => (Pieces(0), self.draw_alone(index, &kept)),
-        };
-        SpriteRequestOutcome::Admitted {
-            clipped,
-            written: Pieces(count.0.strict_sub(capped.0).strict_sub(refused.0)),
-            capped,
-            refused,
-        }
+fn draw_request(
+    drawing: &mut Drawing,
+    index: SpriteRequestIndex,
+    request: &SpriteDrawRequest<'_>,
+) -> SpriteRequestOutcome {
+    if matches!(request.window, Some(window) if !window.keeps(request.place)) {
+        return SpriteRequestOutcome::OutsideWindow;
     }
-
-    fn draw_alone(&mut self, index: SpriteRequestIndex, kept: &[KeptPiece]) -> Pieces {
-        let mut refused = 0;
-        for piece in kept {
-            let (_, count) = self.draw(index, Draw::Lone, core::slice::from_ref(piece));
-            refused = count.0.strict_add(refused);
-        }
-        Pieces(refused)
-    }
-
-    fn draw(
-        &mut self,
-        request: SpriteRequestIndex,
-        draw: Draw,
-        kept: &[KeptPiece],
-    ) -> (Pieces, Pieces) {
-        let Ok(drawn) = budget::draw(self.rules, &mut self.used, draw) else {
-            return (Pieces(0), draw.pieces());
+    let mut clipped = 0_u16;
+    let mut written = 0_u16;
+    let mut capped = 0_u16;
+    let mut refused = 0_u16;
+    for (number, piece) in request.figure.pieces().iter().enumerate() {
+        let Some(decoded) = spot(request.clip, request.place, piece) else {
+            clipped = clipped.strict_add(1);
+            continue;
         };
-        self.writes.extend(
-            drawn
-                .placements
-                .into_iter()
-                .zip(kept)
-                .map(|(placement, piece)| SpritePlacedPiece {
-                    request,
-                    piece: piece.index,
+        match drawing.used.place(drawing.rules, request.placing) {
+            Ok(Some(placement)) => {
+                written = written.strict_add(1);
+                drawing.writes.push(SpritePlacedPiece {
+                    request: index,
+                    piece: SpritePieceIndex(number),
                     placement,
-                    decoded: piece.decoded,
-                    mode: draw.placing(),
-                    look: piece.look,
-                }),
-        );
-        (drawn.unshown, Pieces(0))
+                    decoded,
+                    mode: request.placing,
+                    look: piece.look.resolved(request.art_base, request.colours),
+                });
+            }
+            Ok(None) => capped = capped.strict_add(1),
+            Err(PastTheReach) => refused = refused.strict_add(1),
+        }
+    }
+    SpriteRequestOutcome::Admitted {
+        clipped: Pieces(clipped),
+        written: Pieces(written),
+        capped: Pieces(capped),
+        refused: Pieces(refused),
     }
 }

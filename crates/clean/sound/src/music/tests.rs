@@ -70,7 +70,10 @@ fn echo_space_changes_the_filter_on_a_song_turn() {
             echo_enabled: EchoWrites::Disabled,
         },
     };
-    turn(&mut song, &content);
+    let before = song.clone();
+    assert_eq!(turn(&mut song, &[]), Err(super::TrackMismatch));
+    assert_eq!(song, before);
+    turn(&mut song, &content).unwrap();
     assert_eq!(Some(song.mix.echo_delay), row.after_delay);
     assert_eq!(Some(song.mix.feedback), row.after_feedback);
     assert_eq!(Some(song.mix.filter), row.after_filter);

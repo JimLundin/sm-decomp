@@ -222,9 +222,17 @@ impl Palette {
     }
 
     fn lay_where_shown(&mut self, ShownColours { first, span }: ShownColours, colours: &[Colour]) {
-        let shown = self.0.iter_mut().skip(first).take(span);
-        for (colour_now, &laid) in shown.zip(colours) {
-            *colour_now = laid;
+        self.lay_from(first, colours.get(..span).unwrap_or(colours));
+    }
+
+    pub fn lay_from(&mut self, first: usize, colours: &[Colour]) {
+        let Some(room) = self.0.get_mut(first..) else {
+            return;
+        };
+        if let Some(target) = room.get_mut(..colours.len()) {
+            target.copy_from_slice(colours);
+        } else if let Some(source) = colours.get(..room.len()) {
+            room.copy_from_slice(source);
         }
     }
 }

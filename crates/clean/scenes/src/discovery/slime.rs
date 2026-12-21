@@ -7,11 +7,15 @@ use crate::discovery::scene::{DiscoveryScene, DropletContent};
 
 #[must_use]
 pub fn shed(cohort: &[DropletContent], anchor: RoomPoint) -> Droplets {
-    Droplets::gathered((0..=u8::MAX).zip(cohort).map(|(identity, _)| SlimeDroplet {
-        identity: PieceId(identity),
-        place: anchor,
-        stage: DropletStage::Falling { steps: 0 },
-    }))
+    Droplets::gathered(
+        (0..=u8::MAX)
+            .take(cohort.len())
+            .map(|identity| SlimeDroplet {
+                identity: PieceId(identity),
+                place: anchor,
+                stage: DropletStage::Falling { steps: 0 },
+            }),
+    )
 }
 
 pub fn fall(droplets: &mut Droplets, scene: &DiscoveryScene, floor_y: i32) {

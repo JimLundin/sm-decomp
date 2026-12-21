@@ -77,12 +77,20 @@ impl View {
         if !fixed.holds(fixed_at) {
             return None;
         }
-        let placed = || line.looks.iter().zip(first_at..);
-        let before = placed().take_while(|&(_, at)| at < along.first).count();
-        let looks: Vec<Look> = placed()
+        let first = first_at.max(along.first);
+        if first > along.last {
+            return None;
+        }
+        let before = usize::try_from(first.saturating_sub(first_at)).ok()?;
+        let visible = usize::try_from(along.last.saturating_sub(first))
+            .ok()?
+            .saturating_add(1);
+        let looks: Vec<Look> = line
+            .looks
+            .iter()
             .skip(before)
-            .take_while(|&(_, at)| along.holds(at))
-            .map(|(look, _)| *look)
+            .take(visible)
+            .copied()
             .collect();
         if looks.is_empty() {
             return None;

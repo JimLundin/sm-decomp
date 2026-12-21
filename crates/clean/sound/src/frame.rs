@@ -32,6 +32,8 @@ pub struct FrameCadence {
 pub enum AudioFrameError {
     Offer(EffectRefusal),
     MissingClip { group: SoundGroup, cue: CueId },
+    PartMismatch { group: SoundGroup, cue: CueId },
+    TrackMismatch,
     InsufficientVoices { group: SoundGroup, cue: CueId },
 }
 
@@ -112,7 +114,7 @@ fn advance(
         }
     };
     for _ in 0..cadence.music.get() {
-        music_turn(state, content);
+        music_turn(state, content)?;
     }
     Ok(service)
 }
@@ -137,6 +139,7 @@ fn effect_turn(state: &mut State, content: &Content) -> Result<(), AudioFrameErr
             &mut state.song.mix.echo_voices,
         )
         .map_err(|error| match error {
+            EffectTurnError::PartMismatch(cue) => AudioFrameError::PartMismatch { group, cue },
             EffectTurnError::MissingClip(cue) => AudioFrameError::MissingClip { group, cue },
             EffectTurnError::InsufficientVoices(cue) => {
                 AudioFrameError::InsufficientVoices { group, cue }
@@ -155,7 +158,8 @@ fn occupied_beyond(state: &State, group: SoundGroup) -> BTreeSet<EffectVoiceId> 
         .flat_map(|(_, audio)| audio.playback.owned_voices());
     state.reservations.iter().copied().chain(others).collect()
 }
-fn music_turn(state: &mut State, content: &Content) {
-    music::turn(&mut state.song, &content.tracks);
+fn music_turn(state: &mut State, content: &Content) -> Result<(), AudioFrameError> {
+    music::turn(&mut state.song, &content.tracks).map_err(|_| AudioFrameError::TrackMismatch)?;
     state.music_reply.clone_from(&state.resident_music_reply);
+    Ok(())
 }

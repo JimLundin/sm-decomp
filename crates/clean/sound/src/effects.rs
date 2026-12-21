@@ -16,6 +16,7 @@ const POOL: [EffectVoiceId; 6] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum EffectTurnError {
     MissingClip(CueId),
+    PartMismatch(CueId),
     InsufficientVoices(CueId),
 }
 
@@ -68,7 +69,18 @@ fn play(
         group.playback = Playback::Active { cue, parts };
     }
     if let Playback::Active { parts, .. } = &mut group.playback {
-        for ((part, graph), release) in parts.iter_mut().zip(&clip.parts).zip(&mut group.history) {
+        if parts.len() != clip.parts.len() || parts.len() > group.history.len() {
+            return Err(EffectTurnError::PartMismatch(cue));
+        }
+        for (index, part) in parts.iter_mut().enumerate() {
+            let graph = clip
+                .parts
+                .get(index)
+                .ok_or(EffectTurnError::PartMismatch(cue))?;
+            let release = group
+                .history
+                .get_mut(index)
+                .ok_or(EffectTurnError::PartMismatch(cue))?;
             advance_part(part, release, graph);
         }
     }
@@ -168,3 +180,6 @@ fn motion(live: &mut LivePart) {
         live.motion = None;
     }
 }
+
+#[cfg(test)]
+mod tests;

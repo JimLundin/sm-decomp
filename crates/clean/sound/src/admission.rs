@@ -135,14 +135,10 @@ impl Admission {
     fn admits_song(self, song: &SongState, content: &Content) -> bool {
         song.tracks.len() == content.tracks.len()
             && self.admits_mix(&song.mix)
-            && song
-                .tracks
-                .iter()
-                .zip(&content.tracks)
-                .all(|(track, graph)| {
-                    usize::from(track.timbre.0) < self.timbres
-                        && is_positioned(&track.position, graph)
-                })
+            && song.tracks.iter().enumerate().all(|(index, track)| {
+                usize::from(track.timbre.0) < self.timbres
+                    && matches!(content.tracks.get(index), Some(graph) if is_positioned(&track.position, graph))
+            })
     }
     fn admits_mix(self, mix: &SongMix) -> bool {
         mix.echo_delay == self.echo_delay
@@ -266,7 +262,8 @@ fn admit_live_parts(
     voices: &mut BTreeSet<EffectVoiceId>,
 ) -> Result<(), Inadmissible> {
     let mut previous = None;
-    for (state, part) in parts.iter().zip(&clip.parts) {
+    for (index, state) in parts.iter().enumerate() {
+        let part = clip.parts.get(index).ok_or(Inadmissible::LivePartShape)?;
         let PartState::Live(live) = state else {
             continue;
         };

@@ -449,6 +449,9 @@ fn unsupported_standing_looks_leave_the_room_unchanged() {
     );
     content.standing = Some(standing_art());
     let before = state.clone();
+    let prior_video = video.clone();
+    let prior_cartridge = cartridge.clone();
+    let prior_clock = clock;
     let frame = standing_frame();
     let wrong_aim = StandingFrame {
         pose: Pose {
@@ -476,6 +479,9 @@ fn unsupported_standing_looks_leave_the_room_unchanged() {
         );
         assert_eq!(result, Err(expected));
         assert_eq!(state, before);
+        assert_eq!(video, prior_video);
+        assert_eq!(cartridge, prior_cartridge);
+        assert_eq!(clock, prior_clock);
     }
 }
 

@@ -1,5 +1,5 @@
+use render::Palette;
 use render::colour_effects::{EffectContent, Place};
-use render::{Colour, Palette};
 use types::program::{Event, clip};
 
 pub fn finished_frame(places: &mut [Place], content: &EffectContent, palette: &mut Palette) {
@@ -18,7 +18,9 @@ fn advance_place(place: &mut Place, content: &EffectContent, palette: &mut Palet
     let ran = clip::run(running.cursor, effect.program());
     for event in ran.handed {
         match event {
-            Event::Show { shows, .. } => write_colours(palette, effect.first_colour(), shows),
+            Event::Show { shows, .. } => {
+                palette.lay_from(usize::from(effect.first_colour()), shows);
+            }
             Event::Signal(_) | Event::Spawn(_) => {}
         }
     }
@@ -26,12 +28,5 @@ fn advance_place(place: &mut Place, content: &EffectContent, palette: &mut Palet
         running.cursor = cursor;
     } else {
         *place = Place::Free;
-    }
-}
-
-fn write_colours(palette: &mut Palette, first_colour: u8, colours: &[Colour]) {
-    let targets = palette.0.iter_mut().skip(usize::from(first_colour));
-    for (target, colour) in targets.zip(colours) {
-        *target = *colour;
     }
 }

@@ -198,7 +198,8 @@ impl Samus {
                     Push::Down => self.pull(motion.pull_speed, t),
                     Push::Up => self.vertical.speed,
                 };
-                self.thrown_clear((push, by), travelled, t)?;
+                let stop = self.vertical_step(by, travelled, t)?;
+                self.thrown_clear(push, stop, t.rules);
                 Ok((None, None))
             }
             Moves::DropsInPlace => Ok((
@@ -217,21 +218,18 @@ impl Samus {
         }
     }
 
-    fn thrown_clear<W: World>(
+    fn thrown_clear(
         &mut self,
-        travelled_push: (Push, Fixed),
-        travelled: &mut DirectionalTravels,
-        t: &mut MovementTurn<W>,
-    ) -> Asked<(), W> {
-        let (push, by) = travelled_push;
-        let stop = self.vertical_step(by, travelled, t)?;
+        push: Push,
+        stop: Option<Stop>,
+        rules: &crate::movement::rules::MovementRules,
+    ) {
         if push == Push::Up {
-            self.vertical.grow(t.rules);
+            self.vertical.grow(rules);
         } else if stop.is_some() {
             self.vertical.stand();
             self.run.stop();
         }
-        Ok(())
     }
 
     fn drop_after_the_push<W: World>(

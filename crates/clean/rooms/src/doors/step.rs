@@ -35,6 +35,11 @@ impl Doors {
     }
 }
 
+struct PassageChange<'a> {
+    scene: &'a mut Scene,
+    report: &'a mut Report,
+}
+
 impl Passage {
     fn step(self, scene: Scene, inputs: &Inputs, rules: &Rules) -> Exports {
         let picture = self.phase.picture();
@@ -70,7 +75,14 @@ impl Passage {
         if !turn_ready {
             return Exports::of_step(Doors::Passing(self), scene, report, asked_load);
         }
-        let Some(phase) = self.take_turn((&mut scene, &mut report), inputs, rules) else {
+        let Some(phase) = self.take_turn(
+            PassageChange {
+                scene: &mut scene,
+                report: &mut report,
+            },
+            inputs,
+            rules,
+        ) else {
             return Exports::of_step(Doors::Play, scene, report, asked_load);
         };
         self.phase = phase;
@@ -133,7 +145,7 @@ impl Passage {
 
     fn take_turn(
         &mut self,
-        (scene, report): (&mut Scene, &mut Report),
+        PassageChange { scene, report }: PassageChange<'_>,
         inputs: &Inputs,
         rules: &Rules,
     ) -> Option<Phase> {
@@ -155,7 +167,9 @@ impl Passage {
                 Some(darkened_phase(t, steps))
             }
             Phase::Squaring => Some(self.square(&mut scene.camera, inputs.doorway, report)),
-            Phase::BeforeTheSlide(n) => Some(self.before_the_slide(n, (scene, report), rules)),
+            Phase::BeforeTheSlide(n) => {
+                Some(self.before_the_slide(n, PassageChange { scene, report }, rules))
+            }
             Phase::Arriving { placed, n } => Some(arrive(placed, n, &mut scene.palettes, inputs)),
             Phase::Landing(n) => Some(self.land(n, &mut scene.her)),
             Phase::Music { started } => Some(music(started, &mut scene.her, inputs, report)),
@@ -187,7 +201,7 @@ impl Passage {
     fn before_the_slide(
         &mut self,
         n: WorkFrames<LAST_BEFORE_THE_SLIDE>,
-        (scene, report): (&mut Scene, &mut Report),
+        PassageChange { scene, report }: PassageChange<'_>,
         rules: &Rules,
     ) -> Phase {
         if let Some(next) = n.successor() {

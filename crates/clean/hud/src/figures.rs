@@ -81,12 +81,10 @@ impl SpriteColourSet {
     }
 }
 
-const COUNTDOWN_ROW: u8 = 5;
+const COUNTDOWN_ROW: u16 = 5;
 
-pub const COUNTDOWN_COLOURS: SpriteColourSet = match SpriteColourRow::new(COUNTDOWN_ROW) {
-    Some(row) => SpriteColourSet(row),
-    None => SpriteColourSet(SpriteColourRow::FIRST),
-};
+pub const COUNTDOWN_COLOURS: SpriteColourSet =
+    SpriteColourSet(SpriteColourRow::of::<COUNTDOWN_ROW>());
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum TimePart {

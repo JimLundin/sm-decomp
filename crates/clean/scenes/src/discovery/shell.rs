@@ -5,15 +5,13 @@ use crate::discovery::scene::FragmentContent;
 
 #[must_use]
 pub fn scatter(cohort: &[FragmentContent]) -> Fragments {
-    Fragments::gathered(
-        (0..=u8::MAX)
-            .zip(cohort)
-            .map(|(identity, content)| FlyingFragment {
-                identity: PieceId(identity),
-                place: content.anchor,
-                steps: 0,
-            }),
-    )
+    Fragments::gathered(cohort.iter().enumerate().map_while(|(index, content)| {
+        Some(FlyingFragment {
+            identity: PieceId(u8::try_from(index).ok()?),
+            place: content.anchor,
+            steps: 0,
+        })
+    }))
 }
 
 pub fn fly(fragments: &mut Fragments, cohort: &[FragmentContent], floor_y: i32) {
