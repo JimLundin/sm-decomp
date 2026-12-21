@@ -176,6 +176,14 @@ def findings(
             )
 
 
+def review_applies(rule: str, path: PurePosixPath) -> bool:
+    if rule == "model-encoded-field":
+        return path.is_relative_to("crates/clean")
+    if rule == "model-test-sequence":
+        return path.is_relative_to("crates/clean") and not clean_source(path)
+    return rule in REVIEW and clean_source(path)
+
+
 def review_sites(
     reports: ReadableSequence[Report], *, root: Path
 ) -> Iterator[str]:
@@ -184,13 +192,7 @@ def review_sites(
         rule = row.get("rule")
         site = row.get("site")
         path = site.get("path").relative_to(root)
-        if rule == "model-test-sequence":
-            if not path.is_relative_to("crates/clean") or clean_source(path):
-                continue
-        elif rule == "model-encoded-field":
-            if not path.is_relative_to("crates/clean"):
-                continue
-        elif rule not in REVIEW or not clean_source(path):
+        if not review_applies(rule, path):
             continue
         yield f"{rule}: {path}:{site.get('line')}: {row.get('owner')}"
 
