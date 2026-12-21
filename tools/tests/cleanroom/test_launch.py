@@ -11,6 +11,7 @@ from std.collections import (
 )
 from std.decode import decoded_json, decoded_toml
 from std.schema import JsonValue
+lazy from std.collections import OrderedSet
 
 from sm_tools.cleanroom.core.confine import Role
 from sm_tools.cleanroom.shell.cleanroom.cli import USAGE
@@ -76,7 +77,7 @@ def test_the_reviewer_reads_no_spec_or_design() -> None:
     assert read_rule(".agents/skills/blind-reviewer") not in rules
 
 
-def visible_files(role: Role, *, folder: Path) -> FrozenOrderedSet[str]:
+def visible_files(role: Role, *, folder: Path) -> OrderedSet[str]:
     prefix = read_rule("")[:-1]
     patterns = (
         f"/{rule[len(prefix) : -1]}\n"
@@ -109,11 +110,17 @@ def test_confined_readers_can_follow_their_links(tmp_path: Path) -> None:
         path.relative_to(ROOT).as_posix() for path in spec_paths(ROOT).values()
     )
     assert specs
+    vectors = FrozenOrderedSet(
+        path.relative_to(ROOT).as_posix()
+        for path in (ROOT / "scenarios/vectors").glob("*.toml")
+    )
+    assert vectors
     for role in Role:
         files = visible_files(role, folder=tmp_path / role.value)
         assert all(
             not path.startswith("docs/behaviours/research/") for path in files
         )
+        assert all(vector in files for vector in vectors)
         if role is Role.IMPLEMENTER:
             assert "docs/behaviours/README.md" in files
             assert all(spec in files for spec in specs)
