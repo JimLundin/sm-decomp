@@ -122,6 +122,13 @@ def test_unknown_report_format_is_a_failed_check(tmp_path: Path) -> None:
     FrozenList((
         "tuple-arguments",
         "construct-expr-index",
+        "model-split-choice",
+        "model-parallel-sequences",
+        "model-enum-search",
+        "model-optional-cases",
+        "model-text-identity",
+        "model-quantity-limits",
+        "model-derived-field",
     )),
 )
 def test_clean_rust_review_is_separate_from_the_choice_gate(rule: str) -> None:
@@ -158,3 +165,43 @@ def test_unproven_zip_fails_in_the_model() -> None:
         "bool",
     )
     assert not FrozenList(review_sites(reports, root=Path("/work")))
+
+
+def test_authored_case_reviews_include_vectors_and_keep_content_collections_legal() -> (
+    None
+):
+    sequence = "model-test-sequence"
+    encoded = "model-encoded-field"
+    case = "clean/sound/tests/vectors.rs"
+    state = "clean/sound/src/state.rs"
+    rows = report(
+        diagnostic(sequence, "Trace", case),
+        diagnostic(sequence, "Clip", state),
+        diagnostic(encoded, "input", case),
+        diagnostic(encoded, "restore", state),
+        diagnostic(sequence, "adapter"),
+        diagnostic(encoded, "adapter"),
+    )
+    reports = FrozenList((rows,))
+    assert FrozenList(review_sites(reports, root=Path("/work"))) == (
+        f"{sequence}: crates/{case}:3: Trace",
+        f"{encoded}: crates/{case}:3: input",
+        f"{encoded}: crates/{state}:3: restore",
+    )
+    assert not FrozenList(findings(reports, root=Path("/work")))
+
+
+@pytest.mark.parametrize(
+    "area", FrozenList(("clean/types", "game", "data", "import"))
+)
+def test_casts_need_a_proven_constant_widening_in_the_engine(area: str) -> None:
+    rule = "construct-expr-cast"
+    path = f"{area}/src/lib.rs"
+    rows = report(
+        diagnostic(rule, "convert", path),
+        diagnostic("const-widening", "index", path),
+        diagnostic(rule, "report", "oracle/src/cli.rs"),
+    )
+    reports = FrozenList((rows,))
+    (found,) = findings(reports, root=Path("/work"))
+    assert (found.rule, str(found.path)) == (rule, f"crates/{path}")

@@ -25,7 +25,7 @@ from sm_tools.shell.process import measured, output, streamed
 
 NIGHTLY: Final = "nightly-2026-11-25"
 STANDARDS: Final = "https://github.com/orchestra-dev/standards"
-REVISION: Final = "5f9ee7e55123cd8975ae8b2a86a4f36d5f7ef929"
+REVISION: Final = "3056922c6421ea7b3dd9089fdf3ed3f298fd5f45"
 DRIVER: Final = "standards-rust-driver"
 RUST_CONFIG: Final = "packages/rust/src/standards_rust/config"
 BOUNDARIES: Final = (
@@ -34,6 +34,13 @@ BOUNDARIES: Final = (
 REVIEW: Final = FrozenOrderedSet((
     "tuple-arguments",
     "construct-expr-index",
+    "model-split-choice",
+    "model-parallel-sequences",
+    "model-enum-search",
+    "model-optional-cases",
+    "model-text-identity",
+    "model-quantity-limits",
+    "model-derived-field",
 ))
 RULES: Final = FrozenOrderedSet((
     "bool-storage",
@@ -131,6 +138,16 @@ def detail(row: Diagnostic, path: PurePosixPath) -> str | None:
     rule = row.get("rule")
     if rule == "zip-pairs-by-position" and clean_source(path):
         return row.get("message")
+    if rule == "construct-expr-cast" and any(
+        path.is_relative_to(area)
+        for area in (
+            "crates/clean",
+            "crates/data",
+            "crates/game",
+            "crates/import",
+        )
+    ):
+        return row.get("message")
     if rule != "inventory-boolean-parameter":
         return row.get("message") if rule in RULES else None
     owner = row.get("owner")
@@ -165,11 +182,15 @@ def review_sites(
     diagnostics = (row for report in reports for row in report.get("findings"))
     for row in diagnostics:
         rule = row.get("rule")
-        if rule not in REVIEW:
-            continue
         site = row.get("site")
         path = site.get("path").relative_to(root)
-        if not clean_source(path):
+        if rule == "model-test-sequence":
+            if not path.is_relative_to("crates/clean") or clean_source(path):
+                continue
+        elif rule == "model-encoded-field":
+            if not path.is_relative_to("crates/clean"):
+                continue
+        elif rule not in REVIEW or not clean_source(path):
             continue
         yield f"{rule}: {path}:{site.get('line')}: {row.get('owner')}"
 

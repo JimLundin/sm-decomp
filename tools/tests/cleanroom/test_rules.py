@@ -297,6 +297,37 @@ def test_vector_helpers_keep_domain_checks_on_nested_reads(
         assert refused(reads(argument), "vector-read")
 
 
+def test_nonempty_vectors_still_require_the_owned_file(demo: Path) -> None:
+    target = demo / "crates/clean/demo/tests/vectors.rs"
+    types = (
+        "use vector_file::NonEmpty; struct Cases(vector_file::NonEmpty<u8>);"
+    )
+    _ = target.write_text(types, encoding="utf-8")
+    assert not tags(demo)
+    _ = target.write_text(
+        types + 'fn check() { vector_file::read("other"); }', encoding="utf-8"
+    )
+    assert refused(tags(demo), "vector-read")
+
+
+def test_only_shared_constant_conversions_may_request_a_cast_check(
+    demo: Path,
+) -> None:
+    target = demo / "crates/clean/demo/src/lib.rs"
+    helper = "pub const fn index(x: u8) -> usize { x as usize }"
+    attr = '#[expect(clippy::as_conversions, reason = "constant widening")]'
+    _ = target.write_text(attr + helper, encoding="utf-8")
+    assert not tags(demo)
+    for other in (
+        attr + helper.removeprefix("pub "),
+        attr + helper.replace("const ", ""),
+        attr.replace("expect", "allow") + helper,
+        attr.replace("as_conversions", "unwrap_used") + helper,
+    ):
+        _ = target.write_text(other, encoding="utf-8")
+        assert refused(tags(demo), "lint-attr")
+
+
 def test_a_vector_helper_cannot_disguise_a_reader_alias(demo: Path) -> None:
     target = demo / "crates/clean/demo/tests/vectors.rs"
     for statement in (

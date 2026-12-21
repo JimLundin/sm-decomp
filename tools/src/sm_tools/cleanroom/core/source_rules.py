@@ -284,6 +284,9 @@ def reads_vector_file(toks: Toks, *, at: int) -> bool:
     return (
         toks.word(at)
         and toks.text(at) == "vector_file"
+        and not (
+            toks.punct(at + 1, text="::") and toks.text(at + 2) == "NonEmpty"
+        )
         and not local_fn
         and not helper
         and not spec_reader(toks, at=at)
@@ -804,6 +807,15 @@ def lint_level(toks: Toks, *, at: int) -> bool:
     )
 
 
+def const_conversion(toks: Toks, *, stop: int) -> bool:
+    return (
+        toks.text(stop) == "]"
+        and toks.text(stop + 1) == "pub"
+        and toks.text(stop + 2) == "const"
+        and toks.text(stop + 3) == "fn"
+    )
+
+
 def denied_lints(
     toks: Toks, *, at: int, stop: int, denied: Membership[str]
 ) -> Iterator[Hit]:
@@ -815,6 +827,11 @@ def denied_lints(
         )
         for lint in lint_names(toks, start=at + 2, end=stop - 1)
         if lint in denied
+        and not (
+            level == "expect"
+            and lint == "clippy::as_conversions"
+            and const_conversion(toks, stop=stop)
+        )
     )
 
 
