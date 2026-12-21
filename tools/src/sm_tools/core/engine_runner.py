@@ -81,7 +81,7 @@ def executable(
 class BuildContext:
     checkout: PurePath
     target_dir: PurePath
-    profile: Literal["test", "verify"]
+    profile: str
     features: FrozenList[str] = FrozenList()
     rustflags: FrozenList[str] | None = None
     cargo: str = "cargo"

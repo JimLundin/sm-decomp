@@ -263,10 +263,12 @@ def build_and_pin(
 ) -> FrozenOrderedDict[CargoTarget, Path]:
     target_dir = Path(group.context.checkout, group.context.target_dir)
     ensure_directory(target_dir)
-    # Test and verify write to separate directories. Builds sharing an output must
-    # stay exclusive until we have a snapshot of each executable Cargo reported.
-    gate = target_dir / f".engine-runner-{group.context.profile}.lock"
-    with gate.open("a", encoding="utf-8") as lock:
+    output_lock = (
+        ".engine-runner-verify.lock"
+        if group.context.profile == "verify"
+        else ".engine-runner.lock"
+    )
+    with (target_dir / output_lock).open("a", encoding="utf-8") as lock:
         flock(lock, LOCK_EX)
         return FrozenOrderedDict(
             (

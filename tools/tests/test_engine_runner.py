@@ -1,7 +1,7 @@
 from hashlib import sha256
 from json import dumps
 from sys import executable
-from typing import Final, Literal, final
+from typing import Final, final
 lazy from collections.abc import Callable
 lazy from pathlib import Path
 
@@ -198,7 +198,7 @@ def pinned_job(built: Path, scratches: Path) -> JobRun:
 @pytest.mark.parametrize("profile", FrozenList(("verify", "test")))
 def test_builds_compatible_targets_once_and_publishes_a_receipt(
     tmp_path: Path,
-    profile: Literal["verify", "test"],
+    profile: str,
 ) -> None:
     packages = FrozenList(
         f"path+{(tmp_path / package).as_uri()}#1" for package in ("one", "two")
@@ -213,8 +213,8 @@ def test_builds_compatible_targets_once_and_publishes_a_receipt(
         action="""
 from fcntl import LOCK_EX, LOCK_NB, flock
 selected = sys.argv[sys.argv.index("--profile") + 1]
-for profile in ("verify", "test"):
-    with Path("target", ".engine-runner-" + profile + ".lock").open("a") as lock:
+for profile, name in (("verify", ".engine-runner-verify.lock"), ("test", ".engine-runner.lock")):
+    with Path("target", name).open("a") as lock:
         try:
             flock(lock, LOCK_EX | LOCK_NB)
         except BlockingIOError:
