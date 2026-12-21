@@ -148,6 +148,50 @@ The spec states the first kind; the second is yours to replace.
 - One name means one thing in a crate: no type named like a variant of another enum or like
   another type in another module, and no one word for two quantities.
 
+## Construction and ownership
+
+- Give each variant a payload that can hold only its valid values. Constructors and decoders
+  must accept the same range. Test the last valid and first invalid values in both paths.
+  Use strict records when an unknown field would hide a mistake in a vector.
+- Store related values in one record. The model may pair arrays with `zip` when the types
+  guarantee the same length. A length assertion leaves the two collections independent.
+  `Option::zip` combines two optional values. When a limit matters, model the limit explicitly.
+- Use a derived enum key for a total `EnumMap`. Handle a missing entry when a lookup can fail.
+- A private copy of state may accumulate a change until it succeeds. Commit every carried
+  value together. Test failure against each original value, as in
+  `unsupported_standing_looks_leave_the_room_unchanged`.
+- A model crate can define a trait for a pure conversion that another crate implements
+  when owning the implementation would reverse a dependency. The save reader owns
+  `SaveFormat` and game supplies the layout. Keep host effects outside the model.
+- Select fixture tests in the runner. Once selected, a test must fail if it cannot load or
+  validate a required input. See [fixture setup](#tests-with-private-inputs).
+
+The `named-cases` check rejects unproven sequence pairing in model source and checks
+fixture reads and construction across crates. It reports partial indexing and long signatures
+for review. Count the receiver and each input inside an anonymous tuple, including nested
+tuples. Count a named domain type once. Exempt signatures required by external traits.
+Keep the existing four-argument Clippy check while reviewing these reports.
+
+## Tests with private inputs
+
+Ordinary Cargo runs mark tests that need the player ROM as ignored. To run the importer
+with those tests, set `SM_ROM` or supply rom/sm.smc and run
+`cargo test --locked -p import --lib -- --include-ignored`.
+A selected test fails if its input is missing, unreadable or invalid.
+
+The fixture job runs ignored tests with the installed replay data. Two checks need a
+specific capture supplied separately. Set `SM_REPLAY_CASE` to an indexed case ID and
+provide the inputs for that case, or set `SM_FRAME_HUD_WRAM` to the qualified HUD capture.
+Run the corresponding command from the checkout root.
+
+```sh
+cargo test --locked -p verify --lib indexed_recorded_case_receipt -- --ignored
+cargo test --locked -p verify --lib complete_origin_restore_and_actual_tilemap -- --ignored
+```
+
+Nextest excludes these two checks by default. To select one, use
+`--ignore-default-filter --run-ignored ignored-only` with its exact test filter.
+
 ## What the checks refuse
 
 The G5 gate sets four arguments per function and

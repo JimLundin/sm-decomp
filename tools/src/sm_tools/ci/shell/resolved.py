@@ -21,12 +21,20 @@ from sm_tools.repository.shell.cargo_graph import read_metadata
 from sm_tools.repository.shell.inventory import cargo_metadata
 from sm_tools.shell.decoding import command_text, decoded, json_bytes
 from sm_tools.shell.io import file_task, read_bytes, temporary_directory
-from sm_tools.shell.process import measured, output
+from sm_tools.shell.process import measured, output, streamed
 
 NIGHTLY: Final = "nightly-2026-11-25"
 STANDARDS: Final = "https://github.com/orchestra-dev/standards"
-REVISION: Final = "9ba8af46bfb6f33951fcbd611cd3ab323183bd76"
+REVISION: Final = "5f9ee7e55123cd8975ae8b2a86a4f36d5f7ef929"
 DRIVER: Final = "standards-rust-driver"
+RUST_CONFIG: Final = "packages/rust/src/standards_rust/config"
+BOUNDARIES: Final = (
+    "^(checked-variant|integer-wrapper-range|required-fixture|file-read-error)$"
+)
+REVIEW: Final = FrozenOrderedSet((
+    "tuple-arguments",
+    "construct-expr-index",
+))
 RULES: Final = FrozenOrderedSet((
     "bool-storage",
     "numeric-choice",
@@ -110,8 +118,19 @@ def targets(lines: bytes, *, members: OrderedSet[str]) -> Iterator[Target]:
         )
 
 
+def clean_source(path: PurePosixPath) -> bool:
+    return (
+        path.is_relative_to("crates/clean")
+        and "src" in path.parts
+        and "tests" not in path.parts
+        and not path.name.endswith("tests.rs")
+    )
+
+
 def detail(row: Diagnostic, path: PurePosixPath) -> str | None:
     rule = row.get("rule")
+    if rule == "zip-pairs-by-position" and clean_source(path):
+        return row.get("message")
     if rule != "inventory-boolean-parameter":
         return row.get("message") if rule in RULES else None
     owner = row.get("owner")
@@ -140,7 +159,34 @@ def findings(
             )
 
 
-def driver(root: Path) -> Path:
+def review_sites(
+    reports: ReadableSequence[Report], *, root: Path
+) -> Iterator[str]:
+    diagnostics = (row for report in reports for row in report.get("findings"))
+    for row in diagnostics:
+        rule = row.get("rule")
+        if rule not in REVIEW:
+            continue
+        site = row.get("site")
+        path = site.get("path").relative_to(root)
+        if not clean_source(path):
+            continue
+        yield f"{rule}: {path}:{site.get('line')}: {row.get('owner')}"
+
+
+def rust_config(scratch: Path) -> Path:
+    for arguments in (
+        ("init", "-q"),
+        ("fetch", "-q", "--depth", "1", STANDARDS, REVISION),
+        ("checkout", "-q", REVISION, "--", RUST_CONFIG),
+    ):
+        _ = command_text(
+            output("git", *arguments, cwd=scratch), "git", root=scratch
+        )
+    return scratch / RUST_CONFIG
+
+
+def driver(root: Path, *, config: Path) -> Path:
     sysroot = output("rustc", f"+{NIGHTLY}", "--print", "sysroot")
     library = Path(command_text(sysroot, "rustc", root=root).strip()) / "lib"
     tools = root / "target" / DRIVER
@@ -149,10 +195,8 @@ def driver(root: Path) -> Path:
         f"+{NIGHTLY}",
         "install",
         "--debug",
-        "--git",
-        STANDARDS,
-        "--rev",
-        REVISION,
+        "--path",
+        config / "resolved",
         "--root",
         tools,
         DRIVER,
@@ -193,6 +237,21 @@ def check_coverage(
 
 @catching(ValueError, OSError)
 def inspect(root: Path, *, scratch: Path) -> FrozenList[Report]:
+    config = rust_config(scratch)
+    if streamed(
+        "ast-grep",
+        "scan",
+        "--config",
+        str(config / "rules/sgconfig.yml"),
+        "--filter",
+        BOUNDARIES,
+        "--report-style",
+        "short",
+        "crates",
+        cwd=root,
+    ):
+        message = "Rust construction and fixture checks failed"
+        raise ValueError(message)
     workspace = read_metadata(cargo_metadata(root, "--locked", "--no-deps"))
     members = FrozenOrderedSet[str](workspace.get("workspace_members", ()))
     build = scratch / "target"
@@ -210,7 +269,7 @@ def inspect(root: Path, *, scratch: Path) -> FrozenList[Report]:
         cwd=root,
         env=FrozenOrderedDict.of({
             **os.environ,
-            "RUSTC_WRAPPER": str(driver(root)),
+            "RUSTC_WRAPPER": str(driver(root, config=config)),
             "RUSTC_WORKSPACE_WRAPPER": "",
             "CARGO_INCREMENTAL": "0",
             "CARGO_BUILD_BUILD_DIR": str(build / "build"),
@@ -240,6 +299,8 @@ def named_cases() -> int:
             item.text() for item in findings(result.value, root=root)
         )
     )
+    reviews = sorted(FrozenOrderedSet(review_sites(result.value, root=root)))
+    _ = sys.stdout.writelines(f"review: {site}\n" for site in reviews)
     _ = sys.stderr.writelines(f"{message}\n" for message in found)
     _ = sys.stdout.write(
         f"named-cases: {len(result.value)} targets, {len(found)} findings\n"

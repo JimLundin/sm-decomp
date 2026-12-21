@@ -8,7 +8,6 @@ uv run --locked --project tools run list camera
 uv run --locked --project tools replay-data fetch
 uv run --locked --project tools run faults --case camera/unchanged-centre-follow
 ```
-
 The last command checks the baseline, detects assigned faults and verifies recovery.
 Use `run case ID` for replay, `run faults --name NAME` for one fault or `run played` for movie runs.
 [Recording and looks](scenarios/replay/authoring/README.md) · [Cases](scenarios/replay/index.toml)
@@ -17,4 +16,5 @@ Import with `cargo run --locked --profile verify -p import --bin import-content 
 Check the private cache with `cargo run --locked --profile verify -p app -- --check-content`.
 Reimport after a ROM, schema or importer change.
 [Behaviour guide](docs/behaviours/README.md) · [Research](docs/behaviours/research/README.md)
+[Test inputs](docs/behaviours/cleanroom/DESIGN.md#tests-with-private-inputs)
 Original contributions are [MIT licensed](LICENSE). Super Metroid is a Nintendo trademark.

@@ -12,6 +12,7 @@ from sm_tools.ci.shell.resolved import (
     check_coverage,
     findings,
     reports_at,
+    review_sites,
 )
 
 MEMBERS: Final = FrozenOrderedSet[str](("game",))
@@ -114,3 +115,46 @@ def test_unknown_report_format_is_a_failed_check(tmp_path: Path) -> None:
     _ = (tmp_path / "33.json").write_text('{"schema":3}', encoding="utf-8")
     with pytest.raises(ValueError, match=r"33\.json"):
         _ = FrozenList(reports_at(tmp_path))
+
+
+@pytest.mark.parametrize(
+    "rule",
+    FrozenList((
+        "tuple-arguments",
+        "construct-expr-index",
+    )),
+)
+def test_clean_rust_review_is_separate_from_the_choice_gate(rule: str) -> None:
+    rows = report(
+        diagnostic(rule, "step", "clean/actors/src/tail.rs"),
+        diagnostic(rule, "fixture", "clean/actors/src/tests.rs"),
+        diagnostic(rule, "fixture", "clean/actors/src/tests/tail.rs"),
+        diagnostic(rule, "vector", "clean/actors/tests/tail.rs"),
+        diagnostic(rule, "adapter"),
+        diagnostic("other", "step", "clean/actors/src/tail.rs"),
+    )
+    reports = FrozenList((rows,))
+    assert FrozenList(review_sites(reports, root=Path("/work"))) == (
+        f"{rule}: crates/clean/actors/src/tail.rs:3: step",
+    )
+    assert not FrozenList(findings(reports, root=Path("/work")))
+
+
+def test_unproven_zip_fails_in_the_model() -> None:
+    rule = "zip-pairs-by-position"
+    rows = report(
+        diagnostic(rule, "step", "clean/actors/src/tail.rs"),
+        diagnostic(rule, "fixture", "clean/actors/src/tests.rs"),
+        diagnostic(rule, "fixture", "clean/actors/src/tests/tail.rs"),
+        diagnostic(rule, "vector", "clean/actors/tests/tail.rs"),
+        diagnostic(rule, "adapter"),
+    )
+    reports = FrozenList((rows,))
+    (found,) = findings(reports, root=Path("/work"))
+    assert (found.rule, str(found.path), found.line, found.detail) == (
+        rule,
+        "crates/clean/actors/src/tail.rs",
+        3,
+        "bool",
+    )
+    assert not FrozenList(review_sites(reports, root=Path("/work")))
