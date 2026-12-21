@@ -33,9 +33,7 @@ pub(crate) struct Terrain {
     shapes: Vec<Shape>,
     cells: Vec<Placement>,
     #[serde(default)]
-    asks: Vec<[u16; 2]>,
-    #[serde(default)]
-    geometry: Vec<Geometry>,
+    geometry: Vec<GeometryCheck>,
     #[serde(default)]
     probe: Vec<Movement>,
     movement: Option<Movement>,
@@ -43,6 +41,13 @@ pub(crate) struct Terrain {
     stage: Vec<Stage>,
     #[serde(default)]
     load: LoadExpectation,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GeometryCheck {
+    at: [u16; 2],
+    meets: Geometry,
 }
 
 #[derive(Deserialize)]
@@ -378,11 +383,10 @@ pub(crate) fn run(case: &Terrain) {
     }
 
     let room = loaded.unwrap();
-    assert_eq!(case.asks.len(), case.geometry.len());
-    for (&at, geometry) in case.asks.iter().zip(&case.geometry) {
+    for GeometryCheck { at, meets } in &case.geometry {
         assert_eq!(
-            block_at(&super::geometry(&room), at),
-            geometry.block(),
+            block_at(&super::geometry(&room), *at),
+            meets.block(),
             "{at:?}"
         );
     }

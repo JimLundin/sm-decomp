@@ -4387,16 +4387,15 @@ cells = [
   { at = [20, 25], shape = 32, flip = "" },
   { at = [3, 67], shape = 32, flip = "y" },
 ]
-asks = [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [6, 0], [7, 0]]
 geometry = [
-  { floor = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 193 },
-  { floor = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 193 },
-  { ceiling = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 193 },
-  { ceiling = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 193 },
-  { stepped = ["Solid", "Open", "Solid", "Solid"] },
-  { stepped = ["Open", "Solid", "Solid", "Solid"] },
-  { stepped = ["Solid", "Solid", "Solid", "Open"] },
-  { stepped = ["Solid", "Solid", "Open", "Solid"] },
+  { at = [0, 0], meets = { floor = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 193 } },
+  { at = [1, 0], meets = { floor = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 193 } },
+  { at = [2, 0], meets = { ceiling = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0], factor = 193 } },
+  { at = [3, 0], meets = { ceiling = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], factor = 193 } },
+  { at = [4, 0], meets = { stepped = ["Solid", "Open", "Solid", "Solid"] } },
+  { at = [5, 0], meets = { stepped = ["Open", "Solid", "Solid", "Solid"] } },
+  { at = [6, 0], meets = { stepped = ["Solid", "Solid", "Solid", "Open"] } },
+  { at = [7, 0], meets = { stepped = ["Solid", "Solid", "Open", "Solid"] } },
 ]
 
 [[vector.probe]]

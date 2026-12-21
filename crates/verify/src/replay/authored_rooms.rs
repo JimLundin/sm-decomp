@@ -27,26 +27,25 @@ struct Vectors<T> {
 }
 
 #[derive(Deserialize)]
-struct Named {
+struct Named<T> {
     id: String,
+    #[serde(flatten)]
+    case: T,
 }
 
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Row<T> {
-    Shaped(T),
+    Shaped(Named<T>),
     Other(IgnoredAny),
 }
 
 fn case<T: DeserializeOwned>(id: &str) -> T {
-    let names: Vectors<Named> = toml::from_str(VECTORS).unwrap();
     let rows: Vectors<Row<T>> = toml::from_str(VECTORS).unwrap();
-    names
-        .vector
-        .iter()
-        .zip(rows.vector)
-        .find_map(|(name, row)| match row {
-            Row::Shaped(case) if name.id == id => Some(case),
+    rows.vector
+        .into_iter()
+        .find_map(|row| match row {
+            Row::Shaped(named) if named.id == id => Some(named.case),
             Row::Shaped(_) | Row::Other(_) => None,
         })
         .unwrap()

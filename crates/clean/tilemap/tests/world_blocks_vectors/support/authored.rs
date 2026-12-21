@@ -607,6 +607,13 @@ impl<'r> DoorRun<'r> {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GeometryCheck {
+    at: At,
+    meets: MetRow,
+}
+
+#[derive(Deserialize)]
 enum TerrainLoad {
     Refused,
 }
@@ -639,9 +646,7 @@ pub struct TerrainRoomRow {
     terrain: Vec<TerrainRow>,
     cells: Vec<TerrainCell>,
     #[serde(default)]
-    asks: Vec<At>,
-    #[serde(default)]
-    geometry: Vec<MetRow>,
+    geometry: Vec<GeometryCheck>,
     load: Option<TerrainLoad>,
     #[serde(default)]
     probe: Vec<ProbeRow>,
@@ -818,13 +823,12 @@ impl TerrainRoomRow {
             doors: Vec::new(),
             reactions: BTreeMap::new(),
         };
-        assert_eq!(self.asks.len(), self.geometry.len());
         let mut out = Vec::new();
-        for (&at, want) in self.asks.iter().zip(&self.geometry) {
+        for GeometryCheck { at, meets } in &self.geometry {
             differ(
                 &format!("geometry {at:?}"),
-                &live_block(&room, &content, at),
-                &met(want),
+                &live_block(&room, &content, *at),
+                &met(meets),
                 &mut out,
             );
         }
