@@ -171,11 +171,7 @@ struct Records {
 impl Records {
     fn read(&mut self, entry: &Entry, bytes: &mut Vec<u8>) -> Result<FrameRecord, CacheError> {
         let range = CacheError::OutOfRange(entry.frame);
-        if entry
-            .offset
-            .checked_add(entry.length)
-            .is_none_or(|end| end > self.length)
-        {
+        if !matches!(entry.offset.checked_add(entry.length), Some(end) if end <= self.length) {
             return Err(range);
         }
         let start = u64::try_from(entry.offset).map_err(|_| range)?;

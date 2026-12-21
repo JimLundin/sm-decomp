@@ -566,10 +566,14 @@ fn contact_suppressor_combinations_keep_graphics() {
             contact.progress, before.animation.progress,
             "expected the contact's progress as she starts the frame"
         );
-        let footstep = activities.is_empty().then_some(CueId::Footstep);
+        let expected: &[CueId] = if activities.is_empty() {
+            &[CueId::Footstep]
+        } else {
+            &[]
+        };
         assert_eq!(
             asked(&outputs),
-            footstep.into_iter().collect::<Vec<_>>(),
+            expected,
             "expected a footstep unless a suppressor is active"
         );
     }

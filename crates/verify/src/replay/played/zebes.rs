@@ -36,10 +36,10 @@ pub(crate) fn play(
             return Err(data_failure(Some(cut), "played flight row join"));
         }
         if let Err(outcome) = zebes::play_cut(&mut production, &previous, &current, cut) {
-            return Ok(rows.report(row, start, SEED, held, Stop::At(outcome)));
+            return Ok(rows.report((row, start), SEED, (held, Stop::At(outcome))));
         }
         held = held.saturating_add(1);
         previous = current;
     }
-    Ok(rows.report(row, start, SEED, held, Stop::End))
+    Ok(rows.report((row, start), SEED, (held, Stop::End)))
 }

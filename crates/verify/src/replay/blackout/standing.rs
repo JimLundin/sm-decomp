@@ -340,7 +340,13 @@ pub(crate) fn expected(record: &FrameRecord, rom: Lorom<'_>) -> Result<ExpectedC
             SpritePicture::read(&record.oam, record.ppu.obsel)?,
         ),
         &native_art(pending, rom)?,
-        pending.map(|strip| strip.map_or(Publication::Held, |_| publication)),
+        pending.map(|strip| {
+            if strip.is_some() {
+                publication
+            } else {
+                Publication::Held
+            }
+        }),
         &record.vram,
     )?;
     Ok(ExpectedCut {

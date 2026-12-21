@@ -1,12 +1,6 @@
 # Game's numeric literals outside exact, state and tests, by file, item and spelling.
 # `literals --write` rewrites it from the working tree.
 
-["crates/game/src/commit.rs"]
-"const OAM_BYTES" = { "544" = 1 }
-"fn words" = { "2" = 1 }
-"fn write_vram" = { "2" = 2 }
-"impl Video::fn upload_cgram" = { "2" = 1 }
-
 ["crates/game/src/production/blackout/live_room.rs"]
 "fn sprites" = { "5" = 1 }
 
@@ -28,12 +22,9 @@
 
 ["crates/game/src/production/played/landing_site.rs"]
 "struct Placement" = { "2" = 2 }
-"struct Run" = { "8" = 1 }
 
 ["crates/game/src/production/played/room_video.rs"]
 "const SHADOW_WORDS" = { "1024" = 1 }
-"impl RoomVideo::fn finish_shaft_hdma" = { "3" = 1 }
-"impl RoomVideo::fn idle_hdma" = { "2" = 1, "5" = 1, "6" = 1 }
 
 ["crates/game/src/production/played/save_snapshot.rs"]
 "fn explored" = { "64" = 1 }

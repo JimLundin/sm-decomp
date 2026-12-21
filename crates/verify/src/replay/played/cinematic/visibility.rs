@@ -30,8 +30,13 @@ pub(super) fn check(record: &FrameRecord, video: &Video, cut: u64) -> Result<(),
         }
     };
     for (original, produced) in fields(&native).into_iter().zip(fields(shown)) {
-        let expected = picture(&native, &record.oam, &record.vram, &record.cgram, original)?;
-        let actual = picture(shown, &oam, &video.memory.vram, &palette, produced)?;
+        let expected = picture(
+            &native,
+            &record.oam,
+            (&record.vram, &record.cgram),
+            original,
+        )?;
+        let actual = picture(shown, &oam, (&video.memory.vram, &palette), produced)?;
         if expected != actual {
             return Err(Outcome::Difference {
                 cut,
@@ -59,8 +64,7 @@ fn plain(view: &Registers) -> bool {
 fn picture(
     view: &Registers,
     oam: &[u8],
-    vram: &[u16],
-    colours: &[u16],
+    (vram, colours): (&[u16], &[u16]),
     rows: SpriteRows,
 ) -> Result<Vec<[Colour; 2]>, Outcome> {
     let mut sprites = vec![[None; WIDTH]; HEIGHT];

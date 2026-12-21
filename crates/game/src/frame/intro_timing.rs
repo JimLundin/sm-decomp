@@ -98,10 +98,7 @@ impl PlayingIntro {
         output.draws = 0;
         let mut published = None;
         for event in events {
-            if matches!(event, IntroCutEvent::DrawAsked) {
-                output.draws = output.draws.saturating_add(1);
-            }
-            self.receive_event(event, &mut output.sounds, &mut published)?;
+            self.receive_event(event, output, &mut published)?;
         }
         if discovery_installed && matches!(work.timing.work, IntroWork::AwaitingRoom { .. }) {
             self.scene.intro = work.timing.scene.clone();
@@ -166,10 +163,12 @@ impl PlayingIntro {
     fn receive_event(
         &mut self,
         event: IntroCutEvent<Picture>,
-        sounds: &mut Vec<Sound>,
+        output: &mut ScreenOutput,
         published: &mut Option<IntroReport>,
     ) -> Result<(), Fault> {
+        let sounds = &mut output.sounds;
         match event {
+            IntroCutEvent::DrawAsked => output.draws = output.draws.saturating_add(1),
             IntroCutEvent::Music(music) => sounds.push(Sound::Music(music)),
             IntroCutEvent::Scene(IntroEvent::EquipmentSet(equipment)) => {
                 self.actors.equip(equipment).map_err(Fault::Intro)?;
@@ -188,7 +187,6 @@ impl PlayingIntro {
             }
             IntroCutEvent::WorkCompleted
             | IntroCutEvent::Sampled { .. }
-            | IntroCutEvent::DrawAsked
             | IntroCutEvent::Installed(_)
             | IntroCutEvent::Scene(_)
             | IntroCutEvent::RoomTurned(_) => {}

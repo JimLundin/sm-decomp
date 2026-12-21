@@ -366,24 +366,24 @@ impl ShotBody {
 }
 type ContactResult<T, W> = Result<T, ContactRefusal<<W as World>::Refusal>>;
 
-impl Contact {
-    fn response<W: World>(&self, world: &mut W) -> ContactResult<ContactResponse, W> {
-        let mut response = ContactResponse::Blocks;
-        for ordinal in 0..self.cell_count {
-            let cell =
-                world
-                    .contact_cell(self, ordinal)
-                    .map_err(|reason| ContactRefusal::Cell {
-                        contact: *self,
-                        ordinal,
-                        reason,
-                    })?;
-            if cell == ContactResponse::Passes {
-                response = ContactResponse::Passes;
-            }
+fn contact_response<W: World>(
+    contact: &Contact,
+    world: &mut W,
+) -> ContactResult<ContactResponse, W> {
+    let mut response = ContactResponse::Blocks;
+    for ordinal in 0..contact.cell_count {
+        let cell = world
+            .contact_cell(contact, ordinal)
+            .map_err(|reason| ContactRefusal::Cell {
+                contact: *contact,
+                ordinal,
+                reason,
+            })?;
+        if cell == ContactResponse::Passes {
+            response = ContactResponse::Passes;
         }
-        Ok(response)
     }
+    Ok(response)
 }
 pub fn burst(shot: &mut ShotState, slot: ShotSlot, impact_clip: &ClipId, events: &mut Vec<Event>) {
     let ShotState::Flying { body, .. } = shot else {
@@ -596,7 +596,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
             Axis::Horizontal | Axis::Vertical => return Ok(()),
         }
         if let Some(contact) = body.contact(slot, axis, self.input.room)
-            && contact.response(self.world)? == ContactResponse::Blocks
+            && contact_response(&contact, self.world)? == ContactResponse::Blocks
         {
             burst(shot, slot, &self.beam.impact_clip, &mut self.events);
         }

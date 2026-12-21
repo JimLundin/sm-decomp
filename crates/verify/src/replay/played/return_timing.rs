@@ -26,14 +26,16 @@ impl PassageTiming {
             && self.ready <= self.slide_end
             && self
                 .enemy_sheets
-                .is_none_or(|cut| (1..self.room_set).contains(&cut))
+                .iter()
+                .all(|cut| (1..self.room_set).contains(cut))
             && self
                 .shaft_effects
-                .is_none_or(|cut| self.population < cut && cut < self.ready)
+                .iter()
+                .all(|&cut| self.population < cut && cut < self.ready)
             && self
                 .service
-                .as_ref()
-                .is_none_or(|service| self.slide_end < service.start && !service.is_empty())
+                .iter()
+                .all(|service| self.slide_end < service.start && !service.is_empty())
             && self
                 .early_fade
                 .iter()
@@ -55,6 +57,14 @@ impl PassageTiming {
             } else {
                 PassageWork::Pending
             },
+        }
+    }
+
+    fn fade(&self, cut: u64) -> PassageWork {
+        if self.early_fade.contains(&cut) {
+            PassageWork::Ready
+        } else {
+            PassageWork::Pending
         }
     }
 
@@ -120,30 +130,30 @@ impl ReturnTiming {
         schedule: &std::collections::BTreeMap<String, PassageTiming>,
     ) -> Result<RoomWork, crate::replay::result::Outcome> {
         let (row, cut) = turn.place;
-        let passage = match doors {
-            Doors::Play => None,
-            Doors::Passing(_) => Some(schedule.get(row).ok_or_else(|| {
-                crate::replay::result::Outcome::Unsupported {
-                    cut: Some(turn.cut),
-                    dependency: format!("passage work timing for {row}"),
-                }
-            })?),
-        };
         let start = if super::finished(turn.previous) {
             WorkStart::Began
         } else {
             WorkStart::Continues
         };
-        let began = passage.map_or(start, |timing| timing.work_start(cut, start));
+        let missing = || crate::replay::result::Outcome::Unsupported {
+            cut: Some(turn.cut),
+            dependency: format!("passage work timing for {row}"),
+        };
+        let (passage, began, early) = match doors {
+            Doors::Play => (None, start, PassageWork::Pending),
+            Doors::Passing(_) => {
+                let timing = schedule.get(row).ok_or_else(missing)?;
+                (
+                    Some(timing),
+                    timing.work_start(cut, start),
+                    timing.fade(cut),
+                )
+            }
+        };
         let publication = if super::finished(turn.current) {
             PassagePublication::Publishes
         } else {
             PassagePublication::Held
-        };
-        let early = if passage.is_some_and(|timing| timing.early_fade.contains(&cut)) {
-            PassageWork::Ready
-        } else {
-            PassageWork::Pending
         };
         let platform = self.at(doors, publication, early);
         let fetching = super::platform::contents_readiness(doors);

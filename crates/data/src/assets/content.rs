@@ -162,19 +162,7 @@ impl Content {
         if !self.ceres.warning.english.is_admissible() {
             return Err(InvalidContent::Warning);
         }
-        for step in &self.looks.overlay_program.rows().0 {
-            if let types::program::Step::Show { shows, .. } = step
-                && !self
-                    .ceres
-                    .graphics
-                    .shaft
-                    .overlays
-                    .iter()
-                    .any(|(figure, drawing)| figure == shows && !drawing.pieces().is_empty())
-            {
-                return Err(InvalidContent::ShaftOverlay);
-            }
-        }
+        validate_overlays(&self.looks, &self.ceres)?;
         self.projectiles
             .validate()
             .map_err(InvalidContent::Projectile)?;
@@ -194,6 +182,22 @@ impl Content {
         .map_err(|_| InvalidContent::Audio)?;
         Ok(())
     }
+}
+
+fn validate_overlays(looks: &Looks, ceres: &Ceres) -> Result<(), InvalidContent> {
+    for step in &looks.overlay_program.rows().0 {
+        if let types::program::Step::Show { shows, .. } = step
+            && !ceres
+                .graphics
+                .shaft
+                .overlays
+                .iter()
+                .any(|(figure, drawing)| figure == shows && !drawing.pieces().is_empty())
+        {
+            return Err(InvalidContent::ShaftOverlay);
+        }
+    }
+    Ok(())
 }
 
 impl Rooms {

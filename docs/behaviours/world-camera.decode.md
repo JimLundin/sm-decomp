@@ -246,9 +246,7 @@ vectors test's TOML `Value`, a false positive; the root accepts both.
   turned round. So in spec terms she goes backwards when one of the three holds, turned round
   again in the leap: `(skid ∨ moonwalk ∨ push) ⊕ leap`. The spec before this amendment said
   "she skids or moonwalks, or exactly one of the push and the leap", which differs only when she
-  skids or moonwalks in her leap: no record does (C-leap-skid states the original's). Game
-  worked the bool out in `crates/game/src/production/camera_semantic.rs` `backwards` until #1022's
-  integration.
+  skids or moonwalks in her leap: no record does (C-leap-skid states the original's).
 - **Held frames** (`HeldFrames`). A held frame is one samus-movement's step doesn't run (root,
   2026-11-28): state handler `0A42` = `$90:E8CD`. The elevator's ride (`0A42` = `$90:E713` with
   `0A44` = `$90:E8EC`) runs her movement handler and is samus-movement's `RidingTheElevator`,
@@ -274,11 +272,6 @@ vectors test's TOML `Value`, a false positive; the root accepts both.
   ones the camera last read, and it reports no placement: read as a frame her motion runs or as
   a held one, the camera follows the same. C-ride-recorded (`area-brinstar`:100, her motion
   running) and C-held-recorded (held) both stop on the 112 px aim.
-- **The old code this round replaces.** Game's working out of going backwards
-  (`crates/game/src/production/camera_semantic.rs`, `backwards`), its reads of her while the pad
-  or the elevator holds her (`crates/game/src/production/played/camera.rs`, `seen`, which also
-  treats the ride as held), and the lead it sets back to `Ahead` as it builds a room
-  (`crates/game/src/production/room_loading.rs`, `built`).
 - **A boss's lead aims the same frame** (`TheLeadSetting`). The main gameplay loop runs the
   enemies (`$82:8B65`) before the scroll (`$90:94EC` from `$82:8B8A`), so a lead a boss writes
   to `0941` on frame N aims frame N's follow (C-lead-set-aims). A room is built in a door's

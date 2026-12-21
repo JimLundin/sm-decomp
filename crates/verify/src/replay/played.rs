@@ -246,7 +246,9 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
     let witnesses = rows.witnesses()?;
     let mut run = match Run::from_record(&seed, &content, &witnesses) {
         Ok(run) => run,
-        Err(outcome) => return Ok(rows.report(row, start, &[], 0, Stop::At(at(start, outcome)))),
+        Err(outcome) => {
+            return Ok(rows.report((row, start), &[], (0, Stop::At(at(start, outcome)))));
+        }
     };
     if witnesses.health_tail.intersects(row, start, end) {
         run.health_tail = Some(witnesses.health_tail.load(&sources.native)?);
@@ -267,7 +269,7 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
     let controller = match seed_controller(&seed) {
         Ok(controller) => controller,
         Err(outcome) => {
-            return Ok(rows.report(row, start, seed_held, 0, Stop::At(at(start, outcome))));
+            return Ok(rows.report((row, start), seed_held, (0, Stop::At(at(start, outcome)))));
         }
     };
     let mut battery = if preparing {
@@ -276,7 +278,7 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
         match seed::Battery::load(&seed, content.assets.save.clone()) {
             Ok(battery) => Some(battery),
             Err(outcome) => {
-                return Ok(rows.report(row, start, seed_held, 0, Stop::At(at(start, outcome))));
+                return Ok(rows.report((row, start), seed_held, (0, Stop::At(at(start, outcome)))));
             }
         }
     };
@@ -290,7 +292,7 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
             battery.held(record, cut)
         },
     )?;
-    Ok(rows.report(row, start, seed_held, held, stop))
+    Ok(rows.report((row, start), seed_held, (held, stop)))
 }
 
 fn seed_controller(seed: &FrameRecord) -> Result<Controller, Outcome> {
@@ -559,6 +561,46 @@ fn room(production: &Production) -> Result<Room<'_>, Outcome> {
     })
 }
 
+fn through_with<'a>(
+    run: &mut Run<'a>,
+    rows: &mut rows::Rows<'_>,
+    rows::Playback {
+        mut previous,
+        mut controller,
+        cuts,
+    }: rows::Playback,
+    mut check: CutCheck<'_, 'a>,
+) -> Result<(u64, Stop), Outcome> {
+    let mut held: u64 = 0;
+    let end = *cuts.end();
+    for cut in cuts {
+        let current = rows.joined(cut, &previous)?;
+        let (row, local) = rows.place(cut)?;
+        let turn = rows::Turn {
+            controller,
+            previous: &previous,
+            current: &current,
+            cut,
+            place: (&row, local),
+        };
+        let (fields, room_progress) = match run.compared_turn(rows, &turn, &mut check) {
+            Ok(compared) => compared,
+            Err(outcome) => return Ok((held, Stop::At(at(cut, outcome)))),
+        };
+        check.compared(run, cut, fields)?;
+        rows.checked_checkpoint(cut.saturating_sub(1))?;
+        #[cfg(test)]
+        rows.sample(cut, &run.production, run.outgoing.as_ref());
+        held = held.saturating_add(1);
+        if room_progress.is_some() && cut < end {
+            return run.finish_shaft(rows, (current, cut.saturating_add(1)..=end), held);
+        }
+        controller = controller.read(&current);
+        previous = current;
+    }
+    Ok((held, Stop::End))
+}
+
 impl<'a> Run<'a> {
     fn view(&self) -> Result<Room<'_>, Outcome> {
         room(self.outgoing.as_ref().unwrap_or(&self.production))
@@ -733,7 +775,7 @@ impl<'a> Run<'a> {
         rows: &mut rows::Rows<'_>,
         playback: rows::Playback,
     ) -> Result<(u64, Stop), Outcome> {
-        self.through_with(rows, playback, CutCheck::None)
+        through_with(self, rows, playback, CutCheck::None)
     }
 
     fn through_observing(
@@ -742,7 +784,7 @@ impl<'a> Run<'a> {
         playback: rows::Playback,
         mut observe: impl FnMut(&FrameRecord, u64) -> Result<(), Outcome>,
     ) -> Result<(u64, Stop), Outcome> {
-        self.through_with(rows, playback, CutCheck::Recorded(&mut observe))
+        through_with(self, rows, playback, CutCheck::Recorded(&mut observe))
     }
 
     fn witness_through(
@@ -751,48 +793,7 @@ impl<'a> Run<'a> {
         playback: rows::Playback,
         mut matched: impl FnMut(&Self, u64, Vec<Observation>) -> Result<(), Outcome>,
     ) -> Result<(u64, Stop), Outcome> {
-        self.through_with(rows, playback, CutCheck::Compared(&mut matched))
-    }
-
-    fn through_with(
-        &mut self,
-        rows: &mut rows::Rows<'_>,
-        rows::Playback {
-            mut previous,
-            mut controller,
-            cuts,
-        }: rows::Playback,
-        mut check: CutCheck<'_, 'a>,
-    ) -> Result<(u64, Stop), Outcome> {
-        let mut held: u64 = 0;
-        let end = *cuts.end();
-        for cut in cuts {
-            let current = rows.joined(cut, &previous)?;
-            let (row, local) = rows.place(cut)?;
-            let turn = rows::Turn {
-                controller,
-                previous: &previous,
-                current: &current,
-                cut,
-                place: (&row, local),
-            };
-            let (fields, room_progress) = match self.compared_turn(rows, &turn, &mut check) {
-                Ok(compared) => compared,
-                Err(outcome) => return Ok((held, Stop::At(at(cut, outcome)))),
-            };
-            check.compared(self, cut, fields)?;
-            rows.checked_checkpoint(cut.saturating_sub(1))?;
-            #[cfg(test)]
-            rows.sample(cut, &self.production, self.outgoing.as_ref());
-            held = held.saturating_add(1);
-            let remaining = cut.saturating_add(1)..=end;
-            if room_progress.is_some() && cut < end {
-                return self.finish_shaft(rows, (current, remaining), held);
-            }
-            controller = controller.read(&current);
-            previous = current;
-        }
-        Ok((held, Stop::End))
+        through_with(self, rows, playback, CutCheck::Compared(&mut matched))
     }
 
     fn compared_turn(
@@ -1023,13 +1024,14 @@ impl<'a> Run<'a> {
 
         let state = self.view()?.state;
         rows.admit(ROOM_TIMING, ROOM_MASKED);
-        if state.arrival.preparing() {
+        let preparing = state.arrival.preparing();
+        if preparing {
             rows.admit(&[PREPARATION], START_MASKED);
-            if inputs.start == Readiness::FinalMusicWait {
-                rows.admit(&[FINAL_MUSIC], &[]);
-            } else if inputs.start == Readiness::Ready {
-                rows.admit(&[ROOM_READY], &[]);
-            }
+        }
+        if preparing && inputs.start == Readiness::FinalMusicWait {
+            rows.admit(&[FINAL_MUSIC], &[]);
+        } else if preparing && inputs.start == Readiness::Ready {
+            rows.admit(&[ROOM_READY], &[]);
         }
         if self.room.is_some() {
             rows.admit(&[ROOM_APPEARANCE, ROOM_CAMERA], &[]);
@@ -1474,10 +1476,8 @@ impl<'a> Run<'a> {
         colours::compare_publication(current, &live.video.video.memory.cgram, frame.cut)?;
         self.population_fields(frame, (&mut expected, &mut actual))?;
         if frame.witnesses.shaft()?.actors(frame.place) {
-            let remaining = platform::room_load_left(current)?;
-            let outside = |observed: &Observation| {
-                remaining.is_none() || observed.field != shaft_native::PLACED
-            };
+            let placed = platform::room_load_left(current)?.is_none();
+            let outside = |o: &Observation| placed || o.field != shaft_native::PLACED;
             expected.extend(shaft_native::expected(frame)?.into_iter().filter(outside));
             actual.extend(
                 shaft_native::actual(live.state, Some(outputs))?

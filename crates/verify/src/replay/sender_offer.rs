@@ -75,16 +75,31 @@ impl SenderPacket {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Header {
+struct Recording {
     schema: u8,
     source_row: String,
     source_ciphertext_sha256: String,
     time_unit: String,
     origin: String,
     scope: String,
+    offer: Option<Vec<NativeOffer>>,
+    fifo: Option<Vec<Fifo>>,
 }
 
-impl Header {
+impl Recording {
+    fn offers(self) -> Result<Vec<NativeOffer>, Outcome> {
+        let (Some(rows), None) = (self.offer, self.fifo) else {
+            return Err(data_failure(None, "sender fixture schema"));
+        };
+        Ok(rows)
+    }
+    fn fifos(self) -> Result<Vec<Fifo>, Outcome> {
+        let (None, Some(rows)) = (self.offer, self.fifo) else {
+            return Err(data_failure(None, "sender fixture schema"));
+        };
+        Ok(rows)
+    }
+
     fn valid(&self, packet: &SenderPacket) -> bool {
         self.schema == 1
             && self.source_row == packet.row
@@ -95,20 +110,14 @@ impl Header {
     }
 }
 
-fn recording<T: serde::de::DeserializeOwned>(
-    mut tape: toml::Table,
-    member: &str,
-) -> Result<(Header, Vec<T>), Outcome> {
-    let invalid = || data_failure(None, "sender fixture schema");
-    let rows = tape.remove(member).ok_or_else(invalid)?;
-    let header = tape.try_into().map_err(|_| invalid())?;
-    Ok((header, rows.try_into().map_err(|_| invalid())?))
-}
-
 impl SenderPacket {
     fn offers(&self, path: &Path) -> Result<Vec<NativeOffer>, Outcome> {
-        let (header, offers) = recording(self.inputs.read(path)?, "offer")?;
-        if !header.valid(self) || offers.len() != self.windows {
+        let header: Recording = self.inputs.read(path)?;
+        if !header.valid(self) {
+            return Err(data_failure(None, "native Contact ingress header"));
+        }
+        let offers = header.offers()?;
+        if offers.len() != self.windows {
             return Err(data_failure(None, "native Contact ingress header"));
         }
         Ok(offers)
@@ -328,8 +337,12 @@ fn native_records(
         scope,
     } = selected;
     let offers = packet.offers(path)?;
-    let (header, fifos) = recording::<Fifo>(packet.expected.read(path)?, "fifo")?;
-    if !header.valid(packet) || fifos.len() != packet.windows
+    let header: Recording = packet.expected.read(path)?;
+    if !header.valid(packet) {
+        return Err(data_failure(None, "sender offer source order or bracket"));
+    }
+    let fifos = header.fifos()?;
+    if fifos.len() != packet.windows
         || offers.windows(2).any(|pair| {
             matches!(pair, [first, second] if first.exec_master_ticks >= second.exec_master_ticks || first.cut > second.cut)
         })
@@ -695,10 +708,14 @@ fn both_sender_recordings_reject_extra_header_fields() {
     for member in ["offer", "fifo"] {
         let read = |extra: &str| {
             let text = format!("{header}\n{member} = []\n{extra}");
-            recording::<u8>(toml::from_str(&text).unwrap(), member)
+            toml::from_str::<Recording>(&text)
         };
         assert!(read("").is_ok());
         assert!(read("disabled = true").is_err());
         assert!(read("unknown = 0").is_err());
     }
+    let mixed = format!("{header}\noffer = []\nfifo = []");
+    let tape = || toml::from_str::<Recording>(&mixed).unwrap();
+    assert!(tape().offers().is_err());
+    assert!(tape().fifos().is_err());
 }

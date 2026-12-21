@@ -451,14 +451,13 @@ fn shaft_support_follows_stage_overlay_and_mounted_vents() {
             (Stage::Getaway, before_escape),
             (Stage::Escape, escape),
         ] {
-            for (rotation, support) in [None, Some(&rotation)].into_iter().zip(expected) {
-                assert_eq!(
-                    actors.accepts_shaft(stage, rotation),
-                    support == Present,
-                    "{stage:?}, head {:?}, rotation {rotation:?}",
-                    actors.head()
-                );
-            }
+            let admitted = [None, Some(&rotation)].map(|view| actors.accepts_shaft(stage, view));
+            assert_eq!(
+                admitted,
+                expected.map(|support| support == Present),
+                "{stage:?}, head {:?}, without and with rotation",
+                actors.head()
+            );
         }
     }
 }

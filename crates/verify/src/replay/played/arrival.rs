@@ -117,7 +117,7 @@ impl Preparation {
             && REQUIRED
                 .iter()
                 .all(|needed| rest.iter().any(|(_, event)| event == needed))
-            && self.work.first().is_some_and(|(cut, _)| *cut > 0)
+            && matches!(self.work.first(), Some((cut, _)) if *cut > 0)
             && self.work.is_sorted_by(|a, b| a.0 < b.0)
             && rest
                 .iter()
@@ -131,11 +131,10 @@ impl Preparation {
                 dependency: format!("room preparation timing for {row}"),
             });
         }
-        Ok(self
-            .work
-            .iter()
-            .find(|entry| entry.0 == local)
-            .map_or(Readiness::NotYet, |entry| entry.1))
+        let Some((_, work)) = self.work.iter().find(|entry| entry.0 == local) else {
+            return Ok(Readiness::NotYet);
+        };
+        Ok(*work)
     }
 }
 

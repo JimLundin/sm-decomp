@@ -63,14 +63,14 @@ impl Cartridge {
             menu: save_files::MenuInspection::Inspected,
             active: Some(slot),
             pending: PendingAction::Idle,
-            run: Some(run),
             ..
         } = &self.state
         else {
             return None;
         };
-        (!self.files.contains(*slot) && run.restart.destination == save_files::Destination::Intro)
-            .then_some(run)
+        self.started().filter(|run| {
+            !self.files.contains(*slot) && run.restart.destination == save_files::Destination::Intro
+        })
     }
 
     #[must_use]

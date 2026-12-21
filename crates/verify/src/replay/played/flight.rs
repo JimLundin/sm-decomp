@@ -169,7 +169,7 @@ pub(crate) fn play(
         rom,
         (seed.clone(), start.saturating_add(1)..=end),
     )?;
-    Ok(rows.report(row, start, SEED_HELD, held, stop))
+    Ok(rows.report((row, start), SEED_HELD, (held, stop)))
 }
 
 pub(crate) fn restored<T: serde::Serialize + serde::de::DeserializeOwned + PartialEq>(

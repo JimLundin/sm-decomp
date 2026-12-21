@@ -48,13 +48,14 @@ impl MapPatch {
     }
 }
 
+fn missing(looks: &[Vec<MapPatch>], count: usize) -> Option<usize> {
+    looks.iter().position(|patches| {
+        patches.len() != count || patches.iter().any(|patch| patch.span().is_none())
+    })
+}
+
 impl Art {
     pub(super) fn validate(&self) -> Result<(), InvalidContent> {
-        let missing = |looks: &[Vec<MapPatch>], count| {
-            looks.iter().position(|patches| {
-                patches.len() != count || patches.iter().any(|patch| patch.span().is_none())
-            })
-        };
         if let Some(index) = missing(&self.baby, BABY_PATCHES) {
             return Err(InvalidContent::FlybyBaby(index));
         }

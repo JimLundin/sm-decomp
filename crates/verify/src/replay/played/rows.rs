@@ -166,6 +166,14 @@ impl Turn<'_> {
     }
 }
 
+fn admit_once(seen: &mut Vec<&'static str>, items: &[&'static str]) {
+    for item in items {
+        if !seen.contains(item) {
+            seen.push(item);
+        }
+    }
+}
+
 impl<'a> Rows<'a> {
     pub(crate) fn replay<S>(
         &mut self,
@@ -198,22 +206,15 @@ impl<'a> Rows<'a> {
     }
 
     pub(super) fn admit(&mut self, borrowed: &[&'static str], masked: &[&'static str]) {
-        for (items, seen) in [(borrowed, &mut self.borrowed), (masked, &mut self.masked)] {
-            for item in items {
-                if !seen.contains(item) {
-                    seen.push(item);
-                }
-            }
-        }
+        admit_once(&mut self.borrowed, borrowed);
+        admit_once(&mut self.masked, masked);
     }
 
     pub(super) fn report(
         &self,
-        row: &str,
-        start: u64,
+        (row, start): (&str, u64),
         seed_held: &'static [&'static str],
-        held: u64,
-        stop: super::Stop,
+        (held, stop): (u64, super::Stop),
     ) -> super::Report {
         super::Report {
             row: row.to_owned(),

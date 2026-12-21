@@ -378,9 +378,11 @@ pub(crate) fn affine_publication(
         hud: BgMode(word(wram, PUBLISHED_HUD_MODE)?.to_le_bytes()[0]),
         room: BgMode(word(wram, PUBLISHED_ROOM_MODE)?.to_le_bytes()[0]),
     };
-    let edge = Aperture::read(&native)
-        .reads_affine(modes, recorded_split(wram)?)
-        .then(|| PlaneEdge::read(native.mode7));
+    let edge = if Aperture::read(&native).reads_affine(modes, recorded_split(wram)?) {
+        Some(PlaneEdge::read(native.mode7))
+    } else {
+        None
+    };
     let field = |plane| {
         let picture = edge.map(|edge| PublishedTransform::from_plane(plane, edge));
         Observation::unframed("shaft-entry.published-transform", &picture)

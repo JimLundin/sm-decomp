@@ -347,11 +347,9 @@ pub(crate) fn play(
         Ok(state) => state,
         Err(outcome) => {
             return Ok(rows.report(
-                row,
-                start,
+                (row, start),
                 seed_held,
-                0,
-                Stop::At(super::at(start, outcome)),
+                (0, Stop::At(super::at(start, outcome))),
             ));
         }
     };
@@ -359,18 +357,16 @@ pub(crate) fn play(
         Ok(controller) => controller,
         Err(outcome) => {
             return Ok(rows.report(
-                row,
-                start,
+                (row, start),
                 seed_held,
-                0,
-                Stop::At(super::at(start, outcome)),
+                (0, Stop::At(super::at(start, outcome))),
             ));
         }
     };
     let script = playback(state, &seed)?;
     let run = match Run::admit(script, content, reading, start) {
         Ok(run) => run,
-        Err(outcome) => return Ok(rows.report(row, start, seed_held, 0, Stop::At(outcome))),
+        Err(outcome) => return Ok(rows.report((row, start), seed_held, (0, Stop::At(outcome)))),
     };
     let (held, stop) = through(
         run,
@@ -382,13 +378,28 @@ pub(crate) fn play(
             controller,
         },
     )?;
-    Ok(rows.report(row, start, seed_held, held, stop))
+    Ok(rows.report((row, start), seed_held, (held, stop)))
 }
 
 struct Playback {
     seed: FrameRecord,
     cuts: RangeInclusive<u64>,
     controller: Controller,
+}
+
+fn admit_intro(rows: &mut Rows<'_>, part: Part, current: &FrameRecord) {
+    match part {
+        Part::Opening => rows.admit(BORROWED, OPENING_MASKED),
+        Part::LastPages => rows.admit(BORROWED, MASKED),
+        Part::Delivery | Part::Flashback => rows.admit(BORROWED, FLASHBACK_MASKED),
+    }
+    if finished(current) {
+        match part {
+            Part::Flashback => rows.admit(&[FLASHBACK], &[]),
+            Part::Delivery => rows.admit(&[DISCOVERY], &[]),
+            Part::Opening | Part::LastPages => {}
+        }
+    }
 }
 
 fn through(
@@ -434,21 +445,7 @@ fn through(
                 }),
             ));
         }
-        match run.reading.part {
-            Part::Opening => rows.admit(BORROWED, OPENING_MASKED),
-            Part::LastPages => rows.admit(BORROWED, MASKED),
-            Part::Delivery | Part::Flashback => {
-                rows.admit(BORROWED, FLASHBACK_MASKED);
-                if finished(&current) {
-                    let reply = if run.reading.part == Part::Flashback {
-                        FLASHBACK
-                    } else {
-                        DISCOVERY
-                    };
-                    rows.admit(&[reply], &[]);
-                }
-            }
-        }
+        admit_intro(rows, run.reading.part, &current);
         let input = InputCut {
             controller,
             began: &began,

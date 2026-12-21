@@ -228,29 +228,30 @@ fn sprite_view(registers: &game::state::video::Registers) -> Vec<Composition> {
         _ => true,
     };
     let active = registers.main_screen;
-    [
-        (registers.mode.0 & MODE == GAMEPLAY_MODE).then_some(Composition::Gameplay),
-        active
-            .contains(Layer::Bg1)
-            .then_some(Composition::FirstBackground),
-        active
-            .contains(Layer::Bg2)
-            .then_some(Composition::SecondBackground),
-        active
-            .contains(Layer::Bg3)
-            .then_some(Composition::ThirdBackground),
-        active
-            .contains(Layer::Objects)
-            .then_some(Composition::Objects),
-        (object_window && registers.main_window_mask.contains(Layer::Objects))
-            .then_some(Composition::MaskedObjects),
-        (registers.colour_math.layers.0 & OBJECT_OR_BACKDROP_MATH != 0)
-            .then_some(Composition::BlendedObjectsOrBackdrop),
-        clips.then_some(Composition::Clipped),
-    ]
-    .into_iter()
-    .flatten()
-    .collect()
+    let mut view = Vec::new();
+    if registers.mode.0 & MODE == GAMEPLAY_MODE {
+        view.push(Composition::Gameplay);
+    }
+    for (layer, part) in [
+        (Layer::Bg1, Composition::FirstBackground),
+        (Layer::Bg2, Composition::SecondBackground),
+        (Layer::Bg3, Composition::ThirdBackground),
+        (Layer::Objects, Composition::Objects),
+    ] {
+        if active.contains(layer) {
+            view.push(part);
+        }
+    }
+    if object_window && registers.main_window_mask.contains(Layer::Objects) {
+        view.push(Composition::MaskedObjects);
+    }
+    if registers.colour_math.layers.0 & OBJECT_OR_BACKDROP_MATH != 0 {
+        view.push(Composition::BlendedObjectsOrBackdrop);
+    }
+    if clips {
+        view.push(Composition::Clipped);
+    }
+    view
 }
 
 fn recorded_view(record: &FrameRecord) -> Result<Vec<Composition>, Outcome> {

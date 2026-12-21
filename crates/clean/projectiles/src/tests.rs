@@ -2026,15 +2026,18 @@ fn contact(r: &ContactBefore) -> Result<ContactAfter, String> {
     b.radius = radius;
     b.speed = Pair { x: speed, y: speed };
     let mut world = ScriptedWorld::new(Vec::from([r.responses.clone().unwrap_or_default()]));
-    let response = b
-        .contact(ShotSlot::Slot0, axis, RoomScreens(axes([screens, screens])))
-        .map_or(ContactResponse::Passes, |contact| {
-            contact.response(&mut world).unwrap()
-        });
-    let visited = match world.visits.first() {
-        Some((_, v)) => v.clone(),
-        None => Vec::new(),
-    };
+    let (response, visited) =
+        match b.contact(ShotSlot::Slot0, axis, RoomScreens(axes([screens, screens]))) {
+            Some(contact) => {
+                let response = contact_response(&contact, &mut world).unwrap();
+                let visited = match world.visits.first() {
+                    Some((_, visits)) => visits.clone(),
+                    None => Vec::new(),
+                };
+                (response, visited)
+            }
+            None => (ContactResponse::Passes, Vec::new()),
+        };
     Ok(ContactAfter {
         leading: Some(edge.leading),
         start: Some(edge.start),

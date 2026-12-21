@@ -89,18 +89,19 @@ impl Production {
                 checkpoint
                     .opening
                     .check_rules(live.opening.identity.rules)?;
-                let run = Journey {
+                Some(Journey {
                     file: checkpoint.file.clone(),
                     ..live.clone()
-                };
-                if context.identity != saved.identity {
-                    context = run.context()?;
-                }
-                Some(run)
+                })
             }
             (None, None) => None,
             _ => return Err(AdmissionFault::WrongScope),
         };
+        if let Some(run) = &journey
+            && context.identity != saved.identity
+        {
+            context = run.context()?;
+        }
         Ok(Self {
             state: Self::restore_admitted(saved, &context, self.selection)?,
             selection: saved.selection,
@@ -149,41 +150,38 @@ impl Production {
     }
 
     pub fn advance(&mut self, input: FrameInput<'_>) -> Result<Bus, ProductionFault> {
-        if let Some(SceneFrame::SavedArrival(cut)) = input.borrowed.scene {
-            if self.journey.is_some() {
-                return Err(ProductionFault::WrongScope);
-            }
-            return self.start_saved_arrival(input.borrowed, cut);
-        }
         let (inputs, hud);
         let mut borrowed = input.borrowed;
-        if let Some(SceneFrame::Station { pad, passing }) = borrowed.scene {
-            if !matches!(
-                self.journey.as_ref().map(|run| &run.file),
-                Some(File::Station)
-            ) {
+        let phase = self.journey.as_ref().map(|run| &run.file);
+        match (borrowed.scene, phase) {
+            (Some(SceneFrame::SavedArrival(cut)), None) => {
+                return self.start_saved_arrival(borrowed, cut);
+            }
+            (Some(SceneFrame::Station { pad, passing }), Some(File::Station)) => {
+                let file = self
+                    .state
+                    .cartridge
+                    .as_deref()
+                    .and_then(front_end::Cartridge::started)
+                    .ok_or(ProductionFault::WrongScope)?;
+                (inputs, hud) = self.station_turn(pad, &file.profile.controls)?;
+                borrowed.scene = Some(SceneFrame::Played(super::RoomCut {
+                    frame: played::Frame {
+                        inputs: &inputs,
+                        hud: &hud,
+                        passing,
+                    },
+                    language: Some(file.profile.settings.language),
+                    pictures: played::PictureSinks::ENCODE,
+                }));
+            }
+            (Some(SceneFrame::Station { .. } | SceneFrame::SavedArrival(_)), _) => {
                 return Err(ProductionFault::WrongScope);
             }
-            let file = self
-                .state
-                .cartridge
-                .as_deref()
-                .and_then(front_end::Cartridge::started)
-                .ok_or(ProductionFault::WrongScope)?;
-            (inputs, hud) = self.station_turn(pad, &file.profile.controls)?;
-            borrowed.scene = Some(SceneFrame::Played(super::RoomCut {
-                frame: played::Frame {
-                    inputs: &inputs,
-                    hud: &hud,
-                    passing,
-                },
-                language: Some(file.profile.settings.language),
-                pictures: played::PictureSinks::ENCODE,
-            }));
-        } else if self.journey.is_some()
-            && matches!(self.state.mode, Some(crate::ModeState::Played(_)))
-        {
-            return Err(ProductionFault::WrongScope);
+            (_, Some(_)) if matches!(self.state.mode, Some(crate::ModeState::Played(_))) => {
+                return Err(ProductionFault::WrongScope);
+            }
+            _ => {}
         }
         let mut candidate = self.clone();
         let Context { content, rules, .. } = self.context.as_ref();
@@ -200,18 +198,16 @@ impl Production {
         };
         let wrong = ProductionFault::WrongScope;
         match bus.scene.as_ref() {
-            Some(SceneOutputs::FrontEnd(report)) => {
-                if let Some(hand_on) = &report.ceres_flight {
-                    self.state
-                        .cartridge
-                        .as_deref()
-                        .and_then(front_end::Cartridge::new_file)
-                        .ok_or(wrong)?;
-                    bus.outgoing = Some(self.clone());
-                    self.enter_flight(hand_on, Arc::clone(&journey.cartridge.flight))
-                        .map_err(|_| wrong)?;
-                    journey.file = File::Flight;
-                }
+            Some(SceneOutputs::FrontEnd(report)) if let Some(hand_on) = &report.ceres_flight => {
+                self.state
+                    .cartridge
+                    .as_deref()
+                    .and_then(front_end::Cartridge::new_file)
+                    .ok_or(wrong)?;
+                bus.outgoing = Some(self.clone());
+                self.enter_flight(hand_on, Arc::clone(&journey.cartridge.flight))
+                    .map_err(|_| wrong)?;
+                journey.file = File::Flight;
             }
             Some(SceneOutputs::CeresFlight(report))
                 if report.music.active == flow::modes::Mode::Arrival =>

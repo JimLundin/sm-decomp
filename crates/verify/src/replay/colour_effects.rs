@@ -181,7 +181,9 @@ pub(crate) fn actual(
     state: &game::production::played::zebes::State,
 ) -> Result<Vec<Observation>, Outcome> {
     let colours = &state.colours;
-    colours.effects.places.iter().try_for_each(validate)?;
+    for place in &colours.effects.places {
+        validate(place)?;
+    }
     observations(
         &colours.effects.places,
         colours

@@ -77,12 +77,22 @@ fn compare_affine(
     }
     for line in 1..=HEIGHT {
         let row = PlaneRow::new(native, line)?;
-        for point in (0..WIDTH).filter_map(|column| row.point(column)) {
-            let expected = affine_index(original.0, point)?;
-            let actual = affine_index(produced.0, point)?;
-            if rgb(original.1, expected)? != rgb(produced.1, actual)? {
-                return Err(background_difference(cut));
-            }
+        compare_row(&row, original, produced, cut)?;
+    }
+    Ok(())
+}
+
+fn compare_row(
+    row: &PlaneRow,
+    original: (&[u16], &[u16]),
+    produced: (&[u16], &[u16]),
+    cut: u64,
+) -> Result<(), Outcome> {
+    for point in (0..WIDTH).filter_map(|column| row.point(column)) {
+        let expected = affine_index(original.0, point)?;
+        let actual = affine_index(produced.0, point)?;
+        if rgb(original.1, expected)? != rgb(produced.1, actual)? {
+            return Err(background_difference(cut));
         }
     }
     Ok(())

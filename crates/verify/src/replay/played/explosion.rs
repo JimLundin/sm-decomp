@@ -44,7 +44,7 @@ pub(crate) fn play(
         )?;
         (held, stop, STATION_SEED)
     };
-    Ok(rows.report(row, start, seed_held, held, stop))
+    Ok(rows.report((row, start), seed_held, (held, stop)))
 }
 
 const SHAFT: &str = "shaft departure timing for the save and publication";
@@ -68,6 +68,25 @@ pub(crate) fn through_shaft(
     )
 }
 
+fn admit_departure(rows: &mut Rows<'_>, input: &Input) {
+    let station = match input {
+        Input::Loader(Work::Open(_)) => return rows.admit(&[SPRITE_LOAD], &[]),
+        Input::Loader(_) => return,
+        Input::Shaft { station, .. } => {
+            rows.admit(&[SHAFT], &[]);
+            station
+        }
+        Input::Scene(station) => station,
+    };
+    rows.admit(&[STATION_WORK], MASKED);
+    if let game::production::played::explosion::Cut::Finished { frames, .. } = station {
+        rows.admit(&[MUSIC_REPLY], &[]);
+        if *frames > 1 {
+            rows.admit(&[STATION_EXTRA], &[]);
+        }
+    }
+}
+
 pub(super) fn through(
     (production, checkpoints): (&mut Production, Checkpoints),
     rows: &mut Rows<'_>,
@@ -83,22 +102,7 @@ pub(super) fn through(
             return Err(data_failure(Some(cut), "departure row join"));
         }
         let input = departure_input(production, (&previous, &current), &extra_finished)?;
-        match &input {
-            Input::Loader(Work::Open(_)) => rows.admit(&[SPRITE_LOAD], &[]),
-            Input::Loader(_) => {}
-            Input::Shaft { station, .. } | Input::Scene(station) => {
-                if matches!(input, Input::Shaft { .. }) {
-                    rows.admit(&[SHAFT], &[]);
-                }
-                rows.admit(&[STATION_WORK], MASKED);
-                if let game::production::played::explosion::Cut::Finished { frames, .. } = station {
-                    rows.admit(&[MUSIC_REPLY], &[]);
-                    if *frames > 1 {
-                        rows.admit(&[STATION_EXTRA], &[]);
-                    }
-                }
-            }
-        }
+        admit_departure(rows, &input);
         let restore = rows.proving_checkpoints() || checks_shaft_cut(checkpoints, &input);
         let restored = if restore {
             Some(shaft_checkpoint(production, cut)?)
