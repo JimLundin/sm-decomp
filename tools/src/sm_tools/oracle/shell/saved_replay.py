@@ -12,7 +12,7 @@ from sm_tools.ci.shell.replay_data import held_installation, installed, sha256
 from sm_tools.oracle.shell.record_camera import Reference
 from sm_tools.repository.core.data import ReplayCaseId, Status
 from sm_tools.repository.shell.report import catalog_binary
-from sm_tools.shell.io import resolved, temporary_directory
+from sm_tools.shell.io import is_file, resolved, temporary_directory
 from sm_tools.shell.process import output
 from sm_tools.shell.repository_data import read, unique_ids
 
@@ -202,4 +202,10 @@ def check(folder: Path, *, binary: Path | None, tools: Path | None) -> int:
             receipt,
             cwd=source,
         )
+        if not is_file(receipt):
+            reason = result.stderr.decode(errors="replace").strip() or (
+                f"replay exited with status {result.returncode} without a receipt"
+            )
+            message = f"{source}: {reason}"
+            raise ValueError(message)
         return report(receipt, expected=expected, status=result.returncode)

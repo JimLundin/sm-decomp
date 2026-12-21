@@ -97,6 +97,31 @@ counts = {{ cuts = 1, fields = 1 }}
     assert stdout.strip() == b"match"
 
 
+@pytest.mark.parametrize(
+    ("script", "reason"),
+    FrozenList((
+        (
+            "raise SystemExit('replay: case index: Syntax')",
+            b"case index: Syntax",
+        ),
+        ("", b"replay exited with status 0 without a receipt"),
+    )),
+)
+def test_saved_replay_without_a_receipt_reports_the_cause(
+    tmp_path: Path, script: str, reason: bytes
+) -> None:
+    replay_case(tmp_path, ("one",))
+    replay = tmp_path / "replay"
+    _ = replay.write_text(f"#!{executable}\n{script}\n", encoding="utf-8")
+    replay.chmod(0o755)
+    status, error = reduce_saved(
+        tmp_path, "--replay-case", str(tmp_path), "--replay-bin", str(replay)
+    )
+    assert status == 1
+    assert reason in error
+    assert b"receipt.toml" not in error
+
+
 def write_receipt(folder: Path, change: str) -> Path:
     path = folder / "receipt.toml"
     key, _, _ = change.partition(" ")
