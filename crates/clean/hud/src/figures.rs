@@ -6,7 +6,6 @@ use types::{Pair, bounded::Bounded, bounded_quantity};
 use crate::countdown::{CountdownPicture, PicturePlace, TimeLeft};
 
 const DECIMAL: u32 = 10;
-const DIGITS: usize = 10;
 
 bounded_quantity! {
     pub struct Digit(Bounded<u8, 0, 9>) as u8;
@@ -24,10 +23,10 @@ impl Digit {
 }
 
 impl Enum for Digit {
-    type Array<V> = [V; DIGITS];
+    type Array<V> = [V; Self::COUNT];
 
     fn from_usize(value: usize) -> Self {
-        u8::try_from(value % DIGITS)
+        u8::try_from(value % Self::COUNT)
             .ok()
             .and_then(Self::new)
             .unwrap_or(Self(Bounded::LOWEST))
@@ -38,7 +37,7 @@ impl Enum for Digit {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum Figure {
     Time,
     Digit(Digit),

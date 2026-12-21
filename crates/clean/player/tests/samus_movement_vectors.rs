@@ -2045,30 +2045,32 @@ fn run(vector: &Vector) -> Vec<String> {
     let rules = applied_rules(vector);
     let room = room(&vector.world);
     let checked = vector.checked();
-    let frames: Vec<Step> = vector
+    let frames: Vec<_> = vector
         .lead_in
         .iter()
         .chain([&checked])
-        .map(step_of)
+        .map(|row| (row, step_of(row)))
         .collect();
-    let mut samus = start(&vector.before, frames[0].pose);
+    let mut samus = start(&vector.before, frames[0].1.pose);
     let last_next = vector.next_pose.as_ref().map(PoseTable::sized);
     let after_pose = vector.after.pose.as_ref().map(PoseTable::sized);
-    let ends: Vec<Option<SizedPose>> = frames
+    let mut known: Vec<SizedPose> = frames
         .iter()
-        .skip(1)
-        .map(|f| Some((f.pose, f.radius)))
-        .chain([last_next])
+        .map(|(_, step)| (step.pose, step.radius))
         .collect();
-    let mut known: Vec<SizedPose> = frames.iter().map(|f| (f.pose, f.radius)).collect();
     known.extend(last_next);
     known.extend(ending(vector));
     let mut parity = first_parity(vector.frame.model(), frames.len());
     let mut misses = Vec::new();
     let mut outcome = None;
     let mut refusal = None;
-    for (n, (&step, &end)) in frames.iter().zip(&ends).enumerate() {
-        let last = n.wrapping_add(1) == frames.len();
+    let mut frames = frames.into_iter().enumerate().peekable();
+    while let Some((n, (content, step))) = frames.next() {
+        let last = frames.peek().is_none();
+        let end = match frames.peek() {
+            Some((_, (_, next))) => Some((next.pose, next.radius)),
+            None => last_next,
+        };
         let mut ungiven = Vec::new();
         let mut body = |p: Pose| {
             given_body(
@@ -2078,7 +2080,6 @@ fn run(vector: &Vector) -> Vec<String> {
                 &mut ungiven,
             )
         };
-        let content = if last { &checked } else { &vector.lead_in[n] };
         let cannon_heading = |p: Pose| given_heading(p, step, end, content);
         let frame = MovementFrame {
             parity,
@@ -3532,21 +3533,15 @@ fn place_solid(
 }
 
 fn getaway_travels(table: Option<[Signed; 4]>) -> DirectionalTravels {
-    let mut travels = TravelledDistances::fresh().travels;
-    if let Some(values) = table {
-        for (direction, value) in [
-            Direction::Left,
-            Direction::Right,
-            Direction::Up,
-            Direction::Down,
-        ]
-        .into_iter()
-        .zip(values)
-        {
-            travels[direction] = TravelDistance(value.value());
-        }
+    let Some([left, right, up, down]) = table else {
+        return TravelledDistances::fresh().travels;
+    };
+    enum_map::enum_map! {
+        Direction::Left => TravelDistance(left.value()),
+        Direction::Right => TravelDistance(right.value()),
+        Direction::Up => TravelDistance(up.value()),
+        Direction::Down => TravelDistance(down.value()),
     }
-    travels
 }
 
 fn getaway_frame() -> MovementFrame<'static> {
@@ -4772,9 +4767,18 @@ mod spin_end_offers {
                 &offers,
                 5,
                 &[
-                    Admission::joined(SoundGroup::Action, CueAllowance::Six, 5),
-                    Admission::joined(SoundGroup::Contact, CueAllowance::Six, 0),
-                    Admission::joined(SoundGroup::Action, CueAllowance::Fifteen, 6),
+                    (
+                        expected[0],
+                        Admission::joined(SoundGroup::Action, CueAllowance::Six, 5),
+                    ),
+                    (
+                        LAND,
+                        Admission::joined(SoundGroup::Contact, CueAllowance::Six, 0),
+                    ),
+                    (
+                        DRAW_END,
+                        Admission::joined(SoundGroup::Action, CueAllowance::Fifteen, 6),
+                    ),
                 ],
             );
         }
@@ -4814,7 +4818,13 @@ mod spin_end_offers {
             assert_admission(
                 &offers,
                 waiting,
-                &[Admission::at_limit(CueAllowance::Six, waiting), drawing],
+                &[
+                    (
+                        TOUCHDOWN_END,
+                        Admission::at_limit(CueAllowance::Six, waiting),
+                    ),
+                    (DRAW_END, drawing),
+                ],
             );
         }
     }
@@ -4851,46 +4861,50 @@ mod spin_end_offers {
         assert_admission(
             &offers,
             6,
-            &[Admission::joined(
-                SoundGroup::Action,
-                CueAllowance::Fifteen,
-                6,
+            &[(
+                DRAW_END,
+                Admission::joined(SoundGroup::Action, CueAllowance::Fifteen, 6),
             )],
         );
     }
 
-    fn assert_admission(offers: &[EffectOffer], waiting: u8, expected: &[Admission]) {
+    fn assert_admission(
+        offers: &[EffectOffer],
+        waiting: u8,
+        expected: &[(EffectOffer, Admission)],
+    ) {
         let bank = EffectBank::new(SPIN_ROWS).unwrap();
         let initial =
             std::iter::repeat_n(CueId::PlainSpin, usize::from(waiting)).collect::<VecDeque<_>>();
         let mut seed = SenderCheckpoint::new(OfferCurrent::ENABLED);
         seed.senders[SoundGroup::Action].queue = CueQueue::try_from(initial).unwrap();
         let mut sender = EffectSender::restore(&bank, seed.clone()).unwrap();
-        assert_eq!(offers.len(), expected.len());
-        for (&offer, admission) in offers.iter().zip(expected) {
+        let mut actual = Vec::new();
+        for &offer in offers {
             let report = sender.offer(offer).unwrap();
             assert_eq!((report.cue, report.occasion), (offer.cue, offer.occasion));
             assert_eq!(report.permission, OfferPermission::Enabled);
-            let actual = Admission {
+            let admission = Admission {
                 queue: report.queue,
                 allowance: report.allowance,
                 waiting: report.waiting.get(),
                 result: report.result,
             };
-            assert_eq!(actual, *admission);
+            actual.push((offer, admission));
         }
-        assert_final_queues((&seed, sender.state()), (offers, expected));
+        assert_eq!(actual, expected);
+        assert_final_queues((&seed, sender.state()), expected);
     }
 
     fn assert_final_queues(
         (before, after): (&SenderCheckpoint, &SenderCheckpoint),
-        (offers, expected): (&[EffectOffer], &[Admission]),
+        expected: &[(EffectOffer, Admission)],
     ) {
         assert_eq!(after.request_lines, before.request_lines);
         assert_eq!(after.current, before.current);
         for (group, sender) in &after.senders {
             assert_eq!(sender.progress, before.senders[group].progress);
-            let joined = joined_offers(group, offers, expected);
+            let joined = joined_offers(group, expected);
             let expected_queue = before.senders[group]
                 .queue
                 .cues()
@@ -4902,14 +4916,12 @@ mod spin_end_offers {
         }
     }
 
-    fn joined_offers<'a>(
+    fn joined_offers(
         group: SoundGroup,
-        offers: &'a [EffectOffer],
-        expected: &'a [Admission],
-    ) -> impl Iterator<Item = CueId> + 'a {
-        offers
+        expected: &[(EffectOffer, Admission)],
+    ) -> impl Iterator<Item = CueId> + '_ {
+        expected
             .iter()
-            .zip(expected)
             .filter(move |(_, admission)| {
                 admission.queue == group && admission.result == EffectDisposition::Joined
             })

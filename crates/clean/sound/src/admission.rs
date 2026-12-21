@@ -180,11 +180,7 @@ impl Admission {
         let mut graphs = graphs.iter();
         for state in states {
             let graph = graphs.next().ok_or(Inadmissible::SavedSong)?;
-            let track = state.borrow();
-            if usize::from(track.timbre.0) >= self.timbres || !is_positioned(&track.position, graph)
-            {
-                return Err(Inadmissible::SavedSong);
-            }
+            self.check_track(state.borrow(), graph)?;
             accept(state, graph);
         }
         if graphs.next().is_some() {
@@ -192,6 +188,13 @@ impl Admission {
         }
         Ok(())
     }
+    fn check_track(self, track: &TrackState, graph: &TrackContent) -> Result<(), Inadmissible> {
+        if usize::from(track.timbre.0) >= self.timbres || !is_positioned(&track.position, graph) {
+            return Err(Inadmissible::SavedSong);
+        }
+        Ok(())
+    }
+
     fn admits_mix(self, mix: &SongMix) -> bool {
         mix.echo_delay == self.echo_delay
             && mix.feedback <= MOST_ECHO_LEVEL

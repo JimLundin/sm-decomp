@@ -189,6 +189,12 @@ impl Cut {
         Some((step_of(brain.breath), brain.breath.hold, drawing.image))
     }
 
+    fn check_brain(&self, expected: Option<BrainShow>, label: &str) {
+        if let Some(show) = expected {
+            assert_eq!(self.brain(), Some(show), "{label} brain");
+        }
+    }
+
     fn ring(&self, path: RingPath) -> Option<RingShow> {
         let ring = self.state.rings[path]?;
         let drawing = self
@@ -248,9 +254,7 @@ impl Opportunity {
                     Some(*large_center),
                     "{label} centre"
                 );
-                if let Some(show) = brain {
-                    assert_eq!(cut.brain(), Some(*show), "{label} brain");
-                }
+                cut.check_brain(*brain, label);
             }
             Picture::Draw(expected) => {
                 let actual: Vec<_> = cut.drawings.iter().copied().map(draw_doc).collect();
@@ -262,11 +266,12 @@ impl Opportunity {
             self.cue,
             "{label} cue"
         );
-        if self.inputs.beat == Some(super::EncounterBeat::Held) {
-            assert_eq!(cut.effects, None, "{label} held effects");
-            if self.inputs.start_at.is_none() {
-                assert_eq!(&cut.state, before, "{label} held state");
-            }
+        if self.inputs.beat != Some(super::EncounterBeat::Held) {
+            return;
+        }
+        assert_eq!(cut.effects, None, "{label} held effects");
+        if self.inputs.start_at.is_none() {
+            assert_eq!(&cut.state, before, "{label} held state");
         }
     }
 }

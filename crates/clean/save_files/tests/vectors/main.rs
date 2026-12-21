@@ -370,7 +370,7 @@ impl TryFrom<VectorInput> for Vector {
     type Error = &'static str;
 
     fn try_from(input: VectorInput) -> Result<Self, Self::Error> {
-        if input.want.as_ref().is_some_and(Facts::is_empty) {
+        if matches!(&input.want, Some(want) if want.is_empty()) {
             return Err("expected at least one fact in want");
         }
         let action = match (input.action, input.frames, input.row, input.want) {

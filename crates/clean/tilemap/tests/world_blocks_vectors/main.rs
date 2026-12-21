@@ -36,8 +36,6 @@ pub mod support {
 }
 use support::authored;
 
-const HEX: u32 = 16;
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
@@ -59,7 +57,7 @@ enum VectorRow {
 #[serde(deny_unknown_fields)]
 struct ReactionRow {
     family: String,
-    look: Option<String>,
+    look: Option<Picture>,
     first_wait: Frames,
     broken: Option<Vec<StepRow>>,
     touched: Option<Vec<StepRow>>,
@@ -75,7 +73,7 @@ struct ReplacementRow {
     step: usize,
     line: usize,
     cell: usize,
-    look: String,
+    look: Look,
 }
 
 #[derive(Deserialize)]
@@ -105,7 +103,7 @@ struct SoundRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ShowRow {
-    show: Vec<(i16, i16, String, String)>,
+    show: Vec<(i16, i16, String, Look)>,
     frames: Frames,
 }
 
@@ -121,7 +119,7 @@ struct ShowLinesRow {
 struct PatternLineRow {
     offset: (i16, i16),
     direction: Direction,
-    cells: Vec<(String, String)>,
+    cells: Vec<(String, Look)>,
 }
 
 #[derive(Deserialize)]
@@ -243,7 +241,7 @@ struct After {
 struct CellRow {
     at: (u16, u16),
     kind: String,
-    look: Option<String>,
+    look: Option<Look>,
     reaction: Option<String>,
     mark: Option<String>,
     met_as: Option<String>,
@@ -253,7 +251,7 @@ struct CellRow {
     door: Option<u16>,
     flag: Option<RoomMarkFlag>,
     shape: Option<String>,
-    flip: Option<String>,
+    flip: Option<Flip>,
     spare: Option<RoomMarkFlag>,
 }
 
@@ -796,29 +794,6 @@ fn stand_in(name: &str) -> StandInWay {
     }
 }
 
-fn picture(text: &str) -> Picture {
-    let index = u16::from_str_radix(text, HEX).expect("a picture's index is hex, never flipped");
-    Picture::new(index).expect("a picture of the tileset")
-}
-
-fn flip(name: &str) -> Flip {
-    match name {
-        "" => Flip::None,
-        "x" => Flip::Across,
-        "y" => Flip::Down,
-        "xy" => Flip::Both,
-        other => panic!("unknown flip {other}"),
-    }
-}
-
-fn look(text: &str) -> Look {
-    let (index, flipped) = text.split_once(':').unwrap_or((text, ""));
-    Look {
-        picture: picture(index),
-        flip: flip(flipped),
-    }
-}
-
 const fn cell((x, y): (u16, u16)) -> Cell {
     Pair { x, y }
 }
@@ -838,10 +813,10 @@ fn sample_offer(row: &SoundRow) -> EffectOffer {
     }
 }
 
-fn pattern_cell(to: &str, seen: &str) -> PatternCell {
+fn pattern_cell(to: &str, look: Look) -> PatternCell {
     PatternCell {
         becomes: becomes(to),
-        look: look(seen),
+        look,
     }
 }
 
@@ -856,7 +831,7 @@ impl PatternLineRow {
             cells: self
                 .cells
                 .iter()
-                .map(|(to, seen)| pattern_cell(to, seen))
+                .map(|(to, seen)| pattern_cell(to, *seen))
                 .collect(),
         }
     }
@@ -872,7 +847,7 @@ fn step(row: &StepRow) -> program::Step<Blocks> {
                 .map(|(x, y, to, seen)| PatternLine {
                     offset: Pair { x: *x, y: *y },
                     direction: Direction::Across,
-                    cells: Vec::from([pattern_cell(to, seen)]),
+                    cells: Vec::from([pattern_cell(to, *seen)]),
                 })
                 .collect(),
             hold: row.frames,
@@ -902,7 +877,7 @@ impl ReplacementRow {
                 line: self.line,
                 cell: self.cell,
             },
-            look: look(&self.look),
+            look: self.look,
         }
     }
 }
@@ -911,7 +886,7 @@ impl ReactionRow {
     fn rows(&self) -> Reaction {
         Reaction {
             family: family(&self.family),
-            whole_look: self.look.as_deref().map(picture),
+            whole_look: self.look,
             first_wait: self.first_wait,
             scripts: enum_map::EnumMap::from_fn(|script| {
                 steps(match script {
@@ -1091,7 +1066,7 @@ fn inside(name: Option<&str>) -> Inside {
 fn slope_mark(names: &Names, row: &CellRow) -> Option<Mark> {
     let shape = row.shape.as_deref()?;
     Some(Mark::Slope(SlopeMark {
-        geometry: names.shapes[shape].oriented(flip(row.flip.as_deref().unwrap_or_default())),
+        geometry: names.shapes[shape].oriented(row.flip.unwrap_or_default()),
         flag: row.spare.unwrap_or_default(),
     }))
 }
@@ -1135,7 +1110,7 @@ fn room_cell(names: &Names, row: &CellRow) -> RoomCell {
     let cell = RoomCell {
         kind: kind(&row.kind),
         mark: mark(names, row),
-        look: look(row.look.as_deref().unwrap_or("000")),
+        look: row.look.unwrap_or_default(),
     };
     if let Mark::Reacting(reacting) = &cell.mark {
         assert!(
@@ -1151,7 +1126,7 @@ fn plain() -> RoomCell {
     RoomCell {
         kind: CellKind::Air,
         mark: Mark::Number(0),
-        look: look("000"),
+        look: Look::default(),
     }
 }
 
@@ -1815,10 +1790,17 @@ fn differ<T: PartialEq + Debug>(field: &str, actual: &T, expected: &T, out: &mut
 }
 
 fn differ_cells(actual: &RoomCells, expected: &RoomCells, out: &mut Vec<String>) {
+    differ("room width", &actual.width(), &expected.width(), out);
+    differ("room height", &actual.height(), &expected.height(), out);
     let width = usize::from(actual.width());
-    for (count, (got, want)) in actual.cells().iter().zip(expected.cells()).enumerate() {
+    for (count, got) in actual.cells().iter().enumerate() {
         let at = (count.checked_rem(width), count.checked_div(width));
-        differ(&format!("cell {at:?}"), got, want, out);
+        differ(
+            &format!("cell {at:?}"),
+            &Some(got),
+            &expected.cells().get(count),
+            out,
+        );
     }
 }
 
@@ -1975,12 +1957,24 @@ fn replacement_looks_draw_in_the_imported_lines() {
             Line {
                 first: cell((4, 7)),
                 direction: Direction::Down,
-                looks: vec![look("371"), look("381:x")],
+                looks: vec![
+                    Look {
+                        picture: Picture::new(0x371).unwrap(),
+                        flip: Flip::None
+                    },
+                    Look {
+                        picture: Picture::new(0x381).unwrap(),
+                        flip: Flip::Across
+                    }
+                ],
             },
             Line {
                 first: cell((5, 7)),
                 direction: Direction::Across,
-                looks: vec![look("382:xy")],
+                looks: vec![Look {
+                    picture: Picture::new(0x382).unwrap(),
+                    flip: Flip::Both
+                }],
             },
         ],
     );

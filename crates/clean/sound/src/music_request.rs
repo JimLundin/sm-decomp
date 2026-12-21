@@ -740,9 +740,10 @@ impl MusicRequestState {
     }
 
     fn heard(&self) -> MusicHeard {
-        self.0.track.as_ref().map_or(MusicHeard::Silence, |track| {
-            MusicHeard::Track(track.named())
-        })
+        let Some(track) = &self.0.track else {
+            return MusicHeard::Silence;
+        };
+        MusicHeard::Track(track.named())
     }
 
     fn offer(&mut self, request: PreparedMusicRequest, demo: DemoPlayback) -> MusicOfferResult {

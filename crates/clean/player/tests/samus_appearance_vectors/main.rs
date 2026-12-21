@@ -18,11 +18,11 @@ use std::collections::BTreeMap;
 use enum_map::EnumMap;
 use player::appearance::{
     Activity, Ahead, Animation, Appearance, AppearanceContent, AppearanceFrame, AppearanceProgram,
-    AppearanceRefusal, AppearanceRules, BoostStage, Branch, CannonDelay, Charge,
-    ChargeGlowPosition, Clip, ClipMarks, ClipProgress, ClipSlowdown, ColourSequences, Control,
-    Dash, Figure, FrameOutputs, FramePart, Frames, Hold, HurtCount, Inputs, Laps, LapsLeft, Liquid,
-    MissingClip, MountedFrame, MoveEvent, Pace, Paces, PaletteOpportunity, PulseColours, Reading,
-    ShownFrames, Step, VisorDelay, VisorStep, update,
+    AppearanceRefusal, AppearanceRules, BoostStage, CannonDelay, Charge, ChargeGlowPosition, Clip,
+    ClipMarks, ClipProgress, ClipSlowdown, ColourSequences, Dash, Figure, FrameOutputs, FramePart,
+    Frames, Hold, HurtCount, Inputs, Laps, LapsLeft, Liquid, MissingClip, MountedFrame, MoveEvent,
+    Pace, Paces, PaletteOpportunity, PulseColours, Reading, ShownFrames, Step, VisorDelay,
+    VisorStep, update,
 };
 use player::pose::{Action, ClipEnd, Gun, Legs, Sprite};
 use serde::Deserialize;
@@ -33,6 +33,7 @@ use types::program::{self, Program};
 use types::suit::Suit;
 use types::{Fixed, Item, Set, WholeEnergy};
 use types::{fixed, set_of};
+use vector_file::NonEmpty;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Default)]
 enum Presence {
@@ -123,26 +124,26 @@ struct VectorFile {
     initialization: Initialization,
     paces: PacesTable,
     clips: BTreeMap<String, ClipTable>,
-    vector: Vec<Vector>,
-    opportunity: Vec<OpportunityVector>,
-    appearance_work: Vec<AppearanceWork>,
-    cannon_readiness: Vec<cannon_vectors::CannonHistory>,
+    vector: NonEmpty<Vector>,
+    opportunity: NonEmpty<OpportunityVector>,
+    appearance_work: NonEmpty<AppearanceWork>,
+    cannon_readiness: NonEmpty<cannon_vectors::CannonHistory>,
     ordinary_dry_colours: colour_vectors::ColourVectors,
-    hurt_colours: Vec<hurt_vectors::HurtVector>,
-    drawn_energy: Vec<hurt_vectors::DrawnEnergyVector>,
-    elevator_body: Vec<elevator_vectors::ElevatorVector>,
-    protection_flicker: Vec<flicker_vectors::FlickerVector>,
-    wall_jump_dust: Vec<dust_vectors::DustVector>,
-    body_picture: Vec<body_vectors::BodyPictureVector>,
-    push_at_draw: Vec<body_vectors::PushVector>,
-    passage_body: Vec<body_vectors::PassageVector>,
-    recoil_restart: Vec<reach_vectors::RecoilVector>,
-    elevator_reach: Vec<reach_vectors::ReachVector>,
-    dash_from_moves: Vec<reach_vectors::DashVector>,
-    dust_arrival: Vec<touchdown_vectors::ArrivalVector>,
-    touchdown_atmosphere: Vec<touchdown_vectors::AtmosphereVector>,
-    intro_placement: Vec<reach_vectors::PlacementVector>,
-    program_look: Vec<program_look_vectors::ProgramLookVector>,
+    hurt_colours: NonEmpty<hurt_vectors::HurtVector>,
+    drawn_energy: NonEmpty<hurt_vectors::DrawnEnergyVector>,
+    elevator_body: NonEmpty<elevator_vectors::ElevatorVector>,
+    protection_flicker: NonEmpty<flicker_vectors::FlickerVector>,
+    wall_jump_dust: NonEmpty<dust_vectors::DustVector>,
+    body_picture: NonEmpty<body_vectors::BodyPictureVector>,
+    push_at_draw: NonEmpty<body_vectors::PushVector>,
+    passage_body: NonEmpty<body_vectors::PassageVector>,
+    recoil_restart: NonEmpty<reach_vectors::RecoilVector>,
+    elevator_reach: NonEmpty<reach_vectors::ReachVector>,
+    dash_from_moves: NonEmpty<reach_vectors::DashVector>,
+    dust_arrival: NonEmpty<touchdown_vectors::ArrivalVector>,
+    touchdown_atmosphere: NonEmpty<touchdown_vectors::AtmosphereVector>,
+    intro_placement: NonEmpty<reach_vectors::PlacementVector>,
+    program_look: NonEmpty<program_look_vectors::ProgramLookVector>,
 }
 
 #[derive(Deserialize)]
@@ -152,7 +153,7 @@ struct Initialization {
     left: u8,
     stage: u8,
     laps: u8,
-    kept: String,
+    kept: Action,
     cannon_delay: u8,
     visor_delay: u8,
     visor_step: u8,
@@ -177,7 +178,7 @@ struct PacesTable {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ClipTable {
-    steps: Vec<String>,
+    steps: NonEmpty<program::Step<AppearanceProgram>>,
     kick: Option<u8>,
     fast_fall: Option<u8>,
     rising: Option<u8>,
@@ -205,7 +206,7 @@ struct Vector {
 struct RulesTable {
     breathing_threshold: Option<u16>,
     restart_frames: Option<u8>,
-    fast_fall_speed: Option<String>,
+    fast_fall_speed: Option<[u16; 2]>,
     fast_fall_frames: Option<u8>,
     rising_frames: Option<u8>,
     laps_per_stage: Option<[u8; 5]>,
@@ -214,20 +215,18 @@ struct RulesTable {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, default)]
 struct AheadTable {
-    end: String,
+    end: Option<ClipEnd>,
     turned_far: player::appearance::SpinTurn,
 }
 
 impl Default for AheadTable {
     fn default() -> Self {
         Self {
-            end: "None".to_owned(),
+            end: None,
             turned_far: player::appearance::SpinTurn::NotFarEnough,
         }
     }
 }
-
-const DEFAULT_KEPT: &str = "Still";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -236,7 +235,7 @@ struct Before {
     left: u8,
     stage: u8,
     laps: u8,
-    kept: String,
+    kept: Action,
     cannon_delay: Option<u8>,
     visor_delay: Option<u8>,
     visor_step: Option<u8>,
@@ -250,7 +249,7 @@ impl Default for Before {
             left: 0,
             stage: 0,
             laps: 0,
-            kept: DEFAULT_KEPT.to_owned(),
+            kept: Action::Still,
             cannon_delay: None,
             visor_delay: None,
             visor_step: None,
@@ -266,13 +265,13 @@ struct After {
     left: u8,
     stage: u8,
     laps: u8,
-    kept: Option<String>,
+    kept: Option<Action>,
     cannon_delay: Option<u8>,
     visor_delay: Option<u8>,
     visor_step: Option<u8>,
     charge_glow_position: Option<u8>,
     #[serde(default)]
-    sounds: Vec<String>,
+    sounds: Vec<CueId>,
 }
 
 struct NamedMemory {
@@ -311,13 +310,13 @@ fn cannon_delay(frames: u8) -> CannonDelay {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, default)]
 struct VectorInputs {
-    pose: String,
+    pose: Figure,
     clip: Option<String>,
-    pose_after: Option<String>,
+    pose_after: Option<Figure>,
     clip_after: Option<String>,
     energy: u16,
-    items: Vec<String>,
-    dash: String,
+    items: Vec<Item>,
+    dash: Dash,
     submerged: player::appearance::Submersion,
     run_held: player::appearance::ButtonHold,
     handed_over: player::movement::AnimationHandover,
@@ -326,7 +325,7 @@ struct VectorInputs {
     heading_down: player::appearance::DrawVerticalHeading,
     step_slowdown: u8,
     start_slowdown: u8,
-    vertical_speed: String,
+    vertical_speed: Speed,
     sounds_waiting: u8,
     cinematic: player::movement::MovementCinematic,
     boss: ActivityState,
@@ -337,19 +336,31 @@ struct VectorInputs {
 }
 
 const DEFAULT_ENERGY: u16 = 99;
-const DEFAULT_DASH: &str = "Off";
-const DEFAULT_VERTICAL_SPEED: &str = "+0000.0000";
+#[derive(Clone, Copy, Deserialize)]
+enum Speed {
+    Down([u16; 2]),
+    Up([u16; 2]),
+}
+
+impl Speed {
+    fn fixed(self) -> Fixed {
+        match self {
+            Self::Down([whole, sub]) => fixed(Wrapping(whole), sub),
+            Self::Up([whole, sub]) => -fixed(Wrapping(whole), sub),
+        }
+    }
+}
 
 impl Default for VectorInputs {
     fn default() -> Self {
         Self {
-            pose: String::new(),
+            pose: upright(Action::Still),
             clip: None,
             pose_after: None,
             clip_after: None,
             energy: DEFAULT_ENERGY,
             items: Vec::new(),
-            dash: DEFAULT_DASH.to_owned(),
+            dash: Dash::Off,
             submerged: player::appearance::Submersion::AboveLiquid,
             run_held: player::appearance::ButtonHold::Released,
             handed_over: player::movement::AnimationHandover::NoHandover,
@@ -358,7 +369,7 @@ impl Default for VectorInputs {
             heading_down: player::appearance::DrawVerticalHeading::UpOrStill,
             step_slowdown: 0,
             start_slowdown: 0,
-            vertical_speed: DEFAULT_VERTICAL_SPEED.to_owned(),
+            vertical_speed: Speed::Down([0, 0]),
             sounds_waiting: 0,
             cinematic: player::movement::MovementCinematic::Inactive,
             boss: ActivityState::Inactive,
@@ -395,7 +406,7 @@ enum OpportunityKind {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ExpectedOpportunity {
-    sounds: Vec<String>,
+    sounds: Vec<CueId>,
     contact: Presence,
 }
 
@@ -418,7 +429,7 @@ struct AppearanceWork {
     parts: Vec<PartName>,
     before: Before,
     inputs: VectorInputs,
-    sounds: Vec<String>,
+    sounds: Vec<CueId>,
     contact: Presence,
     after: After,
 }
@@ -448,72 +459,17 @@ fn suit_reading(name: Option<&str>) -> Reading<Suit> {
     }
 }
 
-fn action(name: &str) -> Action {
-    let Some((variant, held)) = name.strip_suffix(')').and_then(|rest| rest.split_once('(')) else {
-        return named(name);
-    };
-    match variant {
-        "Landing" => Action::Landing(named(held)),
-        "Turning" => Action::Turning(named(held)),
-        _ => panic!("expected an action with a payload, found {name:?}"),
-    }
-}
-
-fn figure(text: &str) -> Figure {
-    let words: Vec<&str> = text.split_whitespace().collect();
-    let [body, action_name, facing, aim, rest @ ..] = words.as_slice() else {
-        panic!("expected a pose \"BODY ACTION FACING AIM\", found {text:?}");
-    };
-    let mut figure = Figure {
+const fn upright(action: Action) -> Figure {
+    Figure {
         pose: player::pose::Pose {
-            body: named(body),
-            action: action(action_name),
-            facing: named(facing),
-            aim: named(aim),
+            body: player::pose::Body::Upright,
+            action,
+            facing: types::Facing::Right,
+            aim: player::pose::Aim::Forward,
             gun: Gun::Stowed,
             legs: Legs::Together,
         },
         sprite: Sprite::Plain,
-    };
-    for word in rest {
-        match *word {
-            "Drawn" => figure.pose.gun = Gun::Drawn,
-            "Striding" => figure.pose.legs = Legs::Striding,
-            sprite => figure.sprite = named(sprite),
-        }
-    }
-    figure
-}
-
-fn step_number(text: &str) -> Step {
-    let Ok(step) = text.parse() else {
-        panic!("expected a step number, found {text:?}");
-    };
-    Step(step)
-}
-
-fn instruction(cell: &str) -> program::Step<AppearanceProgram> {
-    let words: Vec<&str> = cell.split_whitespace().collect();
-    match words.as_slice() {
-        ["rest"] => program::Step::Family(Control::Rest),
-        ["breathe"] => program::Step::Family(Control::Breathe),
-        ["end"] => program::Step::Family(Control::End),
-        ["end-unless-jump"] => program::Step::Family(Control::EndUnlessJump),
-        ["again", to] => program::Step::Family(Control::Again(step_number(to))),
-        ["branch", spin, space_jump, screw_attack] => {
-            program::Step::Family(Control::Branch(Branch {
-                spin: step_number(spin),
-                space_jump: step_number(space_jump),
-                screw_attack: step_number(screw_attack),
-            }))
-        }
-        [frames] => {
-            let Ok(frames) = frames.parse() else {
-                panic!("expected a step's cell, found {cell:?}");
-            };
-            AppearanceProgram::show(hold(frames), None)
-        }
-        _ => panic!("expected a step's cell, found {cell:?}"),
     }
 }
 
@@ -538,37 +494,6 @@ fn slowdown(frames: u8) -> ClipSlowdown {
     slowdown
 }
 
-const PART_DIGITS: usize = 4;
-const HEX: u32 = 16;
-
-fn speed_size(text: &str) -> Fixed {
-    let part = |digits: &str| {
-        assert_eq!(
-            digits.len(),
-            PART_DIGITS,
-            "expected a speed \"PPPP.SSSS\", found {text:?}"
-        );
-        let Ok(part) = u16::from_str_radix(digits, HEX) else {
-            panic!("expected a speed \"PPPP.SSSS\", found {text:?}");
-        };
-        part
-    };
-    let Some((pixel, sub)) = text.split_once('.') else {
-        panic!("expected a speed \"PPPP.SSSS\", found {text:?}");
-    };
-    fixed(Wrapping(part(pixel)), part(sub))
-}
-
-fn vertical_speed(text: &str) -> Fixed {
-    let expected = format!("expected a vertical speed \"+PPPP.SSSS\", found {text:?}");
-    let (sign, size) = text.split_at_checked(1).expect(&expected);
-    match sign {
-        "+" => speed_size(size),
-        "-" => -speed_size(size),
-        _ => panic!("{expected}"),
-    }
-}
-
 fn rules(given: &RulesTable) -> AppearanceRules {
     let game = AppearanceRules::VANILLA;
     let mut rules = AppearanceRules {
@@ -580,8 +505,8 @@ fn rules(given: &RulesTable) -> AppearanceRules {
     if let Some(frames) = given.restart_frames {
         rules.restart_frames = shown(frames);
     }
-    if let Some(speed) = given.fast_fall_speed.as_deref() {
-        rules.fast_fall_speed = speed_size(speed);
+    if let Some([whole, sub]) = given.fast_fall_speed {
+        rules.fast_fall_speed = fixed(Wrapping(whole), sub);
     }
     if let Some(frames) = given.fast_fall_frames {
         rules.fast_fall_frames = shown(frames);
@@ -603,7 +528,7 @@ fn stage_laps(count: u8) -> Laps {
 }
 
 fn clip(table: &ClipTable, frames: impl IntoIterator<Item = (Step, MountedFrame)>) -> Clip {
-    let program = Program(table.steps.iter().map(|cell| instruction(cell)).collect());
+    let program = Program(table.steps.iter().cloned().collect());
     let marks = ClipMarks {
         kick: table.kick.map(Step),
         fast_fall: table.fast_fall.map(Step),
@@ -678,7 +603,7 @@ fn before_state(given: &Before, unnamed: Appearance) -> Appearance {
     };
     memory.over(Appearance {
         animation: animation(given.step, given.left, given.stage, given.laps),
-        kept_action: action(&given.kept),
+        kept_action: given.kept,
         ..unnamed
     })
 }
@@ -694,8 +619,8 @@ fn after_state(given: &After, before: Appearance) -> Appearance {
         animation: animation(given.step, given.left, given.stage, given.laps),
         ..before
     };
-    if let Some(kept) = given.kept.as_deref() {
-        state.kept_action = action(kept);
+    if let Some(kept) = given.kept {
+        state.kept_action = kept;
     }
     memory.over(state)
 }
@@ -823,7 +748,7 @@ const PARAMETERS: [&str; 5] = [
 ];
 
 fn inputs(given: &VectorInputs) -> Inputs {
-    let start = figure(&given.pose);
+    let start = given.pose;
     let moves = Set::from_fn(|event| match event {
         MoveEvent::StandingRestart => given.standing_restarts == Presence::Present,
         MoveEvent::WallJumpReadied => given.wall_jump_readied == Presence::Present,
@@ -832,7 +757,7 @@ fn inputs(given: &VectorInputs) -> Inputs {
         }
         MoveEvent::PushStarted | MoveEvent::ForcedRecoil => false,
     });
-    let items: Set<Item> = given.items.iter().map(|item| named(item)).collect();
+    let items: Set<Item> = given.items.iter().copied().collect();
     let activities = Set::from_fn(|activity| match activity {
         Activity::Cinematic => given.cinematic == player::movement::MovementCinematic::Active,
         Activity::Boss => given.boss == ActivityState::Active,
@@ -840,15 +765,14 @@ fn inputs(given: &VectorInputs) -> Inputs {
             given.special_colours == player::appearance::TimedSpecialColour::Active
         }
     });
-    let pose_after = given.pose_after.as_deref().map(figure);
     Inputs {
         figure: start,
-        figure_after: pose_after.unwrap_or(start),
+        figure_after: given.pose_after.unwrap_or(start),
         moves,
-        dash: named::<Dash>(&given.dash),
+        dash: given.dash,
         run_held: given.run_held,
         heading_down: given.heading_down,
-        vertical_speed: vertical_speed(&given.vertical_speed),
+        vertical_speed: given.vertical_speed.fixed(),
         energy: whole_energy(given.energy),
         items: items.into(),
         liquid: Liquid {
@@ -893,17 +817,6 @@ fn moving_content<'a>(id: &str, given: &VectorInputs, library: &'a Library) -> V
     VectorContent { clips, library }
 }
 
-fn end(name: &str) -> Option<ClipEnd> {
-    match name {
-        "None" => None,
-        other => Some(named(other)),
-    }
-}
-
-fn sounds(names: &[String]) -> Vec<CueId> {
-    names.iter().map(|name| named(name)).collect()
-}
-
 fn asked(outputs: &FrameOutputs) -> Vec<CueId> {
     outputs
         .offers()
@@ -925,7 +838,7 @@ fn run(vector: &Vector, library: &Library) -> Result<(), String> {
     let before = before_state(&vector.before, untouched());
     let frame = frame(given, set_of([FramePart::Movement]));
     let ahead = Ahead {
-        end: end(&vector.ahead.end),
+        end: vector.ahead.end,
         spin_turn: vector.ahead.turned_far,
     };
     assert_eq!(
@@ -942,7 +855,7 @@ fn run(vector: &Vector, library: &Library) -> Result<(), String> {
     );
     let expected = (
         after_state(&vector.after, before),
-        sounds(&vector.after.sounds),
+        vector.after.sounds.clone(),
         None,
         None,
     );
@@ -994,8 +907,8 @@ fn every_adjusted_vector_exercises_parameters() {
 fn a_figure_with_no_clip_is_given_back() {
     let (_, library) = read_file();
     let given = VectorInputs {
-        pose: "Upright Still Right Forward".to_owned(),
-        pose_after: Some("Upright TakingOff Right Forward".to_owned()),
+        pose: upright(Action::Still),
+        pose_after: Some(upright(Action::TakingOff)),
         ..VectorInputs::default()
     };
     let frame = frame(&given, set_of([FramePart::Movement]));
@@ -1093,7 +1006,7 @@ fn run_opportunity(vector: &OpportunityVector, library: &Library) {
     );
     assert_eq!(
         asked(&outputs),
-        sounds(&vector.expected.sounds),
+        vector.expected.sounds.clone(),
         "{id}: expected the sounds as `expected` gives them, in order"
     );
     check_contact(&outputs, &frame, before.animation, id);
@@ -1160,7 +1073,7 @@ fn run_work(work: &AppearanceWork, library: &Library) {
     );
     assert_eq!(
         asked(&outputs),
-        sounds(&work.sounds),
+        work.sounds.clone(),
         "{id}: expected every request `sounds` gives, in order"
     );
     assert_eq!(
@@ -1183,7 +1096,7 @@ fn her_state_at_initialization_is_the_files() {
     ] {
         let expected = Appearance {
             animation: animation(given.step, given.left, given.stage, given.laps),
-            kept_action: action(&given.kept),
+            kept_action: given.kept,
             cannon: CannonDelay::new(given.cannon_delay)
                 .expect("expected a cannon delay of 0 to 2 frames"),
             colours: ColourSequences {
@@ -1210,4 +1123,20 @@ fn every_combined_frame_passes() {
     let (file, library) = read_file();
     let count = vector_file::for_each_case(&file.appearance_work, |work| run_work(work, &library));
     report(format_args!("{count} combined frames passed"));
+}
+
+#[test]
+fn clip_rows_and_poses_require_structured_input() {
+    for bad in [
+        r#"steps = ["7", "again 0"]"#,
+        "steps = []",
+        "steps = [{ Show = { hold = 0 } }]",
+        "steps = [{ Family = { Again = 256 } }]",
+    ] {
+        assert!(toml::from_str::<ClipTable>(bad).is_err());
+    }
+    let clip: ClipTable =
+        toml::from_str("steps = [{ Show = { hold = 7 } }, { Family = { Again = 0 } }]").unwrap();
+    assert_eq!(clip.steps.len(), 2);
+    assert!(toml::from_str::<VectorInputs>(r#"pose = "Upright Running Right Forward""#).is_err());
 }

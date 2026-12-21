@@ -3,10 +3,8 @@
 # Format
 # - [paces]: the run's paces (spec §1.4), invented: plain, a hold for each shown step of the
 #   running clip; boosted, five lists, one per boost stage 0 to 4.
-# - [clips.NAME]: an invented clip (spec §1.4): steps, in order from step 0, each "N" (a shown
-#   step held N frames), "rest", "again S", "breathe", "end", "end-unless-jump" or
-#   "branch X Y Z"; kick, fast_fall and rising (optional): the step each marks; contacts
-#   (optional, default none): its contact steps (spec §9.1).
+# - Each named clip contains nonempty program steps with a bounded Show hold or a
+#   Family control. Optional marks identify kick, fast fall, rise and contact steps.
 # - [initialization]: her appearance State as initialization leaves it (spec §1.6): the four
 #   animation quantities, her kept action, the cannon delay, the three colour-sequence
 #   quantities, the hurt count and her wall-jump puff ("none"). The energy her drawing keeps is her energy as she is initialized, no fixed value:
@@ -18,7 +16,7 @@
 #   it doesn't name has the game's value: breathing_threshold, the energy at which she still
 #   breathes in a loop (Breathing; 30); restart_frames, the frames step 0 shows after a
 #   restart, the restart's own frame the first (StandingRestart; 15); fast_fall_speed, the size of
-#   her vertical speed at which her fall jumps on, "PPPP.SSSS" in hex (FastFall; "0005.0000");
+#   her vertical speed at which her fall jumps on, in pixels and subpixels (FastFall).
 #   fast_fall_frames, the frames the fast fall step shows, its first frame included (FastFall; 7);
 #   rising_frames, the frames the rising step shows again each time she is still rising on its
 #   last frame, that frame included (RisingHold; 3); laps_per_stage, the laps each boost stage 0
@@ -30,13 +28,11 @@
 #   after states all four animation quantities, and sounds (default none), each asked for this
 #   frame, in the order asked: "PlainSpin", "SpaceJump", "ScrewAttack", "Boosting".
 # - ahead: what is known from the frame's start alone, from before and the clip of her pose:
-#   end (default "None"; "End" or "EndUnlessJump"), the end her clip reaches this frame
+#   end (absent, "End" or "EndUnlessJump"), the end her clip reaches this frame
 #   (ClipEnds), and turned_far, "FarEnough" or "NotFarEnough" (default; SpinTurnedFar).
 # - inputs (spec §1.3): the frame's inputs, one name for each fact in every kind of case below.
-#   pose, "BODY ACTION FACING AIM", then "Drawn" for the gun drawn,
-#   "Striding" for the legs, and "ScrewAttack", "SpaceJump" or "OtherSuit" for the sprite
-#   (default the gun stowed, legs together, the plain sprite); an action with a turn or a landing
-#   is written "Turning(Ground)", "Landing(Jump)" and the like. clip: the clip of her pose.
+#   A figure contains a pose and a sprite. Each pose names its body, action, facing,
+#   aim, gun and legs. Turning and landing carry their own data.
 #   pose_after and clip_after (optional, default the same): the pose she ends the frame in and
 #   its clip. energy (default 99); items (default none): "SpeedBooster", "SpaceJump",
 #   "ScrewAttack"; dash (default "Off"), the dash this frame (spec §1.3): "Off", "On", "Began",
@@ -45,8 +41,7 @@
 #   her clip moves on to), start_slowdown (the slowdown of the first step of the pose she takes),
 #   each default 0; sounds_waiting (default 0 in this file only: the caller supplies it on every
 #   frame);
-#   vertical_speed (default "+0000.0000"): her vertical speed, a signed P.S quantity "+PPPP.SSSS"
-#   or "-PPPP.SSSS", the pixel part and the subpixel part both hex, downward positive;
+#   vertical_speed gives Up or Down with pixels and subpixels. It defaults to zero.
 #   cinematic, boss and special_colours default to "Inactive", shoot_held to "Released"; charge defaults to 0;
 #   prepared, "Waiting" (default) or "Prepared" (spec §1.3's parts). A [[vector]]
 #   frame has her moves, with none of the other parts.
@@ -95,57 +90,182 @@ plain = [11, 4, 10, 7, 13]
 boosted = [[14, 11, 13, 12, 9], [10, 13, 9, 12, 6], [8, 12, 7, 10, 11], [7, 5, 4, 6, 9], [4, 7, 6, 5, 8]]
 
 [clips.stand]
-steps = ["7", "5", "breathe", "9", "6", "again 3"]
+steps = [
+    { Show = { hold = 7 } },
+    { Show = { hold = 5 } },
+    { Family = "Breathe" },
+    { Show = { hold = 9 } },
+    { Show = { hold = 6 } },
+    { Family = { Again = 3 } },
+]
 
 [clips.run]
-steps = ["6", "8", "5", "9", "12", "again 0"]
+steps = [
+    { Show = { hold = 6 } },
+    { Show = { hold = 8 } },
+    { Show = { hold = 5 } },
+    { Show = { hold = 9 } },
+    { Show = { hold = 12 } },
+    { Family = { Again = 0 } },
+]
 
 [clips.spin]
-steps = ["6", "9", "7", "5", "10", "again 1"]
+steps = [
+    { Show = { hold = 6 } },
+    { Show = { hold = 9 } },
+    { Show = { hold = 7 } },
+    { Show = { hold = 5 } },
+    { Show = { hold = 10 } },
+    { Family = { Again = 1 } },
+]
 kick = 2
 
 [clips.tumble]
-steps = ["8", "6", "9", "11", "5", "13", "7", "again 0"]
+steps = [
+    { Show = { hold = 8 } },
+    { Show = { hold = 6 } },
+    { Show = { hold = 9 } },
+    { Show = { hold = 11 } },
+    { Show = { hold = 5 } },
+    { Show = { hold = 13 } },
+    { Show = { hold = 7 } },
+    { Family = { Again = 0 } },
+]
 
 [clips.twirl]
-steps = ["5", "11", "6", "9", "8", "again 1"]
+steps = [
+    { Show = { hold = 5 } },
+    { Show = { hold = 11 } },
+    { Show = { hold = 6 } },
+    { Show = { hold = 9 } },
+    { Show = { hold = 8 } },
+    { Family = { Again = 1 } },
+]
 kick = 1
 
 [clips.walljump]
-steps = ["8", "branch 2 5 8", "7", "6", "again 2", "9", "5", "again 5", "4", "13", "again 8"]
+steps = [
+    { Show = { hold = 8 } },
+    { Family = { Branch = { spin = 2, space_jump = 5, screw_attack = 8 } } },
+    { Show = { hold = 7 } },
+    { Show = { hold = 6 } },
+    { Family = { Again = 2 } },
+    { Show = { hold = 9 } },
+    { Show = { hold = 5 } },
+    { Family = { Again = 5 } },
+    { Show = { hold = 4 } },
+    { Show = { hold = 13 } },
+    { Family = { Again = 8 } },
+]
 kick = 4
 
 [clips.fall]
-steps = ["9", "6", "11", "8", "13", "again 0"]
+steps = [
+    { Show = { hold = 9 } },
+    { Show = { hold = 6 } },
+    { Show = { hold = 11 } },
+    { Show = { hold = 8 } },
+    { Show = { hold = 13 } },
+    { Family = { Again = 0 } },
+]
 fast_fall = 2
 
 [clips.jump]
-steps = ["5", "8", "12", "6", "10", "again 2"]
+steps = [
+    { Show = { hold = 5 } },
+    { Show = { hold = 8 } },
+    { Show = { hold = 12 } },
+    { Show = { hold = 6 } },
+    { Show = { hold = 10 } },
+    { Family = { Again = 2 } },
+]
 rising = 1
 
 [clips.turn]
-steps = ["7", "5", "9", "6", "end-unless-jump"]
+steps = [
+    { Show = { hold = 7 } },
+    { Show = { hold = 5 } },
+    { Show = { hold = 9 } },
+    { Show = { hold = 6 } },
+    { Family = "EndUnlessJump" },
+]
 
 [clips.fold]
-steps = ["11", "9", "6", "13", "end"]
+steps = [
+    { Show = { hold = 11 } },
+    { Show = { hold = 9 } },
+    { Show = { hold = 6 } },
+    { Show = { hold = 13 } },
+    { Family = "End" },
+]
 
 [clips.aimed]
-steps = ["5", "13", "8", "11", "9", "again 1"]
+steps = [
+    { Show = { hold = 5 } },
+    { Show = { hold = 13 } },
+    { Show = { hold = 8 } },
+    { Show = { hold = 11 } },
+    { Show = { hold = 9 } },
+    { Family = { Again = 1 } },
+]
 
 [clips.blink]
-steps = ["9", "rest", "6", "10", "7", "again 0"]
+steps = [
+    { Show = { hold = 9 } },
+    { Family = "Rest" },
+    { Show = { hold = 6 } },
+    { Show = { hold = 10 } },
+    { Show = { hold = 7 } },
+    { Family = { Again = 0 } },
+]
 
 [clips.ball]
-steps = ["7", "4", "9", "12", "6", "10", "8", "again 0"]
+steps = [
+    { Show = { hold = 7 } },
+    { Show = { hold = 4 } },
+    { Show = { hold = 9 } },
+    { Show = { hold = 12 } },
+    { Show = { hold = 6 } },
+    { Show = { hold = 10 } },
+    { Show = { hold = 8 } },
+    { Family = { Again = 0 } },
+]
 
 [clips.stride]
-steps = ["13", "10", "4", "12", "7", "again 2"]
+steps = [
+    { Show = { hold = 13 } },
+    { Show = { hold = 10 } },
+    { Show = { hold = 4 } },
+    { Show = { hold = 12 } },
+    { Show = { hold = 7 } },
+    { Family = { Again = 2 } },
+]
 
 [clips.pause]
-steps = ["12", "rest", "7", "13", "5", "again 0"]
+steps = [
+    { Show = { hold = 12 } },
+    { Family = "Rest" },
+    { Show = { hold = 7 } },
+    { Show = { hold = 13 } },
+    { Show = { hold = 5 } },
+    { Family = { Again = 0 } },
+]
 
 [clips.long]
-steps = ["9", "12", "7", "10", "13", "6", "11", "8", "14", "5", "4", "again 0"]
+steps = [
+    { Show = { hold = 9 } },
+    { Show = { hold = 12 } },
+    { Show = { hold = 7 } },
+    { Show = { hold = 10 } },
+    { Show = { hold = 13 } },
+    { Show = { hold = 6 } },
+    { Show = { hold = 11 } },
+    { Show = { hold = 8 } },
+    { Show = { hold = 14 } },
+    { Show = { hold = 5 } },
+    { Show = { hold = 4 } },
+    { Family = { Again = 0 } },
+]
 
 # the time runs down by 1, the step stays
 [[vector]]
@@ -153,7 +273,7 @@ id = "C-count"
 source = "constructed"
 entries = ["ClipPlays"]
 before = { step = 1, left = 5 }
-inputs = { pose = "Upright Still Right Forward", clip = "stand" }
+inputs = { pose = { pose = { body = "Upright", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "stand" }
 after = { step = 1, left = 4, stage = 0, laps = 0 }
 
 # the last frame of step 2 runs out: step 3, held its 6
@@ -162,7 +282,7 @@ id = "C-next"
 source = "constructed"
 entries = ["ClipPlays"]
 before = { step = 2, left = 1 }
-inputs = { pose = "Upright Jumping Right Forward", clip = "jump", heading_down = "Down" }
+inputs = { pose = { pose = { body = "Upright", action = "Jumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "jump", heading_down = "Down" }
 after = { step = 3, left = 6, stage = 0, laps = 0 }
 
 # on a rest with no time left, the clip moves on the next frame: step 2, held 6
@@ -171,7 +291,7 @@ id = "C-after-rest"
 source = "constructed"
 entries = ["ClipPlays", "ClipControls"]
 before = { step = 1, left = 0 }
-inputs = { pose = "Upright Falling Right Forward", clip = "blink" }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "blink" }
 after = { step = 2, left = 6, stage = 0, laps = 0 }
 
 # a slowdown of 3 lengthens the next hold: 6 + 3
@@ -180,7 +300,7 @@ id = "C-slow-show"
 source = "constructed"
 entries = ["ClipPlays"]
 before = { step = 2, left = 1 }
-inputs = { pose = "Upright Jumping Right Forward", clip = "jump", step_slowdown = 3, heading_down = "Down" }
+inputs = { pose = { pose = { body = "Upright", action = "Jumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "jump", step_slowdown = 3, heading_down = "Down" }
 after = { step = 3, left = 9, stage = 0, laps = 0 }
 
 # moving on to "again 1" goes on from step 1, held 9
@@ -190,7 +310,7 @@ source = "constructed"
 entries = ["ClipControls"]
 before = { step = 4, left = 1 }
 ahead = { turned_far = "FarEnough" }
-inputs = { pose = "Upright Spinning Right Forward", clip = "spin" }
+inputs = { pose = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "spin" }
 after = { step = 1, left = 9, stage = 0, laps = 0 }
 
 # the same with a slowdown of 2: 9 + 2
@@ -200,7 +320,7 @@ source = "constructed"
 entries = ["ClipControls"]
 before = { step = 4, left = 1 }
 ahead = { turned_far = "FarEnough" }
-inputs = { pose = "Upright Spinning Right Forward", clip = "spin", step_slowdown = 2 }
+inputs = { pose = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "spin", step_slowdown = 2 }
 after = { step = 1, left = 11, stage = 0, laps = 0 }
 
 # moving on to a rest: she rests on step 1 with 0 left, whatever the slowdown
@@ -209,7 +329,7 @@ id = "C-rest"
 source = "constructed"
 entries = ["ClipControls"]
 before = { step = 0, left = 1 }
-inputs = { pose = "Upright Falling Right Forward", clip = "blink", step_slowdown = 3 }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "blink", step_slowdown = 3 }
 after = { step = 1, left = 0, stage = 0, laps = 0 }
 
 # energy 30: back to step 0, held 7
@@ -218,7 +338,7 @@ id = "C-breathe-loop"
 source = "constructed"
 entries = ["Breathing"]
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Still Right Forward", clip = "stand", energy = 30 }
+inputs = { pose = { pose = { body = "Upright", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "stand", energy = 30 }
 after = { step = 0, left = 7, stage = 0, laps = 0 }
 
 [[vector]]
@@ -226,7 +346,7 @@ id = "C-breathe-loop-31"
 source = "constructed"
 entries = ["Breathing"]
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Still Right Forward", clip = "stand", energy = 31 }
+inputs = { pose = { pose = { body = "Upright", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "stand", energy = 31 }
 after = { step = 0, left = 7, stage = 0, laps = 0 }
 
 # energy 29, slowdown 1: on to step 3, held 9 + 1
@@ -235,7 +355,7 @@ id = "C-breathe-on"
 source = "constructed"
 entries = ["Breathing"]
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Still Right Forward", clip = "stand", energy = 29, step_slowdown = 1 }
+inputs = { pose = { pose = { body = "Upright", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "stand", energy = 29, step_slowdown = 1 }
 after = { step = 3, left = 10, stage = 0, laps = 0 }
 
 # an adjusted game whose threshold is 50: energy 40, below it: on to step 3, held 9
@@ -245,7 +365,7 @@ source = "constructed"
 entries = ["Breathing"]
 rules = { breathing_threshold = 50 }
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Still Right Forward", clip = "stand", energy = 40 }
+inputs = { pose = { pose = { body = "Upright", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "stand", energy = 40 }
 after = { step = 3, left = 9, stage = 0, laps = 0 }
 
 # the crouch-down ends: ended, and the pose it hands over starts on step 0 of its clip, held 7
@@ -255,7 +375,7 @@ source = "constructed"
 entries = ["ClipEnds", "StartingClip"]
 before = { step = 3, left = 1 }
 ahead = { end = "End" }
-inputs = { pose = "Crouched Crouching Right Forward", clip = "fold", pose_after = "Crouched Still Right Forward", clip_after = "stand", handed_over = "HandedOver" }
+inputs = { pose = { pose = { body = "Crouched", action = "Crouching", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "fold", pose_after = { pose = { body = "Crouched", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "stand", handed_over = "HandedOver" }
 after = { step = 0, left = 7, stage = 0, laps = 0 }
 
 # a turn reaches an end unless a jump; samus-movement takes the standing pose it hands over: step 0, held 7
@@ -265,7 +385,7 @@ source = "constructed"
 entries = ["ClipEnds", "StartingClip"]
 before = { step = 3, left = 1 }
 ahead = { end = "EndUnlessJump" }
-inputs = { pose = "Upright Turning(Ground) Left Forward", clip = "turn", pose_after = "Upright Still Left Forward", clip_after = "stand", handed_over = "HandedOver" }
+inputs = { pose = { pose = { body = "Upright", action = { Turning = "Ground" }, facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "turn", pose_after = { pose = { body = "Upright", action = "Still", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "stand", handed_over = "HandedOver" }
 after = { step = 0, left = 7, stage = 0, laps = 0 }
 
 # a turn reaches an end unless a jump, and the pad's jump is taken (no hand-over): the jump starts on step 0
@@ -275,7 +395,7 @@ source = "constructed"
 entries = ["ClipEnds", "StartingClip"]
 before = { step = 3, left = 1 }
 ahead = { end = "EndUnlessJump" }
-inputs = { pose = "Upright Turning(Ground) Left Forward", clip = "turn", pose_after = "Upright TakingOff Left Forward", clip_after = "jump", step_slowdown = 2, start_slowdown = 2 }
+inputs = { pose = { pose = { body = "Upright", action = { Turning = "Ground" }, facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "turn", pose_after = { pose = { body = "Upright", action = "TakingOff", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "jump", step_slowdown = 2, start_slowdown = 2 }
 after = { step = 0, left = 7, stage = 0, laps = 0 }
 
 # the step before the end with 2 left: no end this frame, 1 left
@@ -284,7 +404,7 @@ id = "C-end-later"
 source = "constructed"
 entries = ["ClipEnds"]
 before = { step = 3, left = 2 }
-inputs = { pose = "Crouched Crouching Right Forward", clip = "fold" }
+inputs = { pose = { pose = { body = "Crouched", action = "Crouching", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "fold" }
 after = { step = 3, left = 1, stage = 0, laps = 0 }
 
 # no item: the spin's steps from 2, held 7, asking for PlainSpin
@@ -293,7 +413,7 @@ id = "C-branch-spin"
 source = "constructed"
 entries = ["WallJumpBranch"]
 before = { step = 0, left = 1 }
-inputs = { pose = "Upright WallJumping Right Forward", clip = "walljump" }
+inputs = { pose = { pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "walljump" }
 after = { step = 2, left = 7, stage = 0, laps = 0, sounds = ["PlainSpin"] }
 
 # the space jump: its steps from 5, held 9, asking for SpaceJump
@@ -302,7 +422,7 @@ id = "C-branch-space"
 source = "constructed"
 entries = ["WallJumpBranch"]
 before = { step = 0, left = 1 }
-inputs = { pose = "Upright WallJumping Right Forward", clip = "walljump", items = ["SpaceJump"] }
+inputs = { pose = { pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "walljump", items = ["SpaceJump"] }
 after = { step = 5, left = 9, stage = 0, laps = 0, sounds = ["SpaceJump"] }
 
 # the screw attack: its steps from 8, held 4, asking for ScrewAttack
@@ -311,7 +431,7 @@ id = "C-branch-screw"
 source = "constructed"
 entries = ["WallJumpBranch"]
 before = { step = 0, left = 1 }
-inputs = { pose = "Upright WallJumping Right Forward", clip = "walljump", items = ["ScrewAttack"] }
+inputs = { pose = { pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "walljump", items = ["ScrewAttack"] }
 after = { step = 8, left = 4, stage = 0, laps = 0, sounds = ["ScrewAttack"] }
 
 # both items: the screw attack's
@@ -320,7 +440,7 @@ id = "C-branch-screw-and-space"
 source = "constructed"
 entries = ["WallJumpBranch"]
 before = { step = 0, left = 1 }
-inputs = { pose = "Upright WallJumping Right Forward", clip = "walljump", items = ["SpaceJump", "ScrewAttack"] }
+inputs = { pose = { pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "walljump", items = ["SpaceJump", "ScrewAttack"] }
 after = { step = 8, left = 4, stage = 0, laps = 0, sounds = ["ScrewAttack"] }
 
 # submerged with the screw attack: the spin's, asking for PlainSpin; held 7 + 1 slowdown
@@ -329,7 +449,7 @@ id = "C-branch-submerged"
 source = "constructed"
 entries = ["WallJumpBranch"]
 before = { step = 0, left = 1 }
-inputs = { pose = "Upright WallJumping Right Forward", clip = "walljump", items = ["ScrewAttack"], submerged = "Submerged", step_slowdown = 1 }
+inputs = { pose = { pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "walljump", items = ["ScrewAttack"], submerged = "Submerged", step_slowdown = 1 }
 after = { step = 2, left = 8, stage = 0, laps = 0, sounds = ["PlainSpin"] }
 
 # a clip ends under water: the next pose's first hold is 7 + 3 (the start's) + 3
@@ -339,7 +459,7 @@ source = "constructed"
 entries = ["HandOverSlowdown", "ClipEnds", "StartingClip"]
 before = { step = 3, left = 1 }
 ahead = { end = "End" }
-inputs = { pose = "Crouched Crouching Right Forward", clip = "fold", pose_after = "Crouched Still Right Forward", clip_after = "stand", step_slowdown = 3, start_slowdown = 3, handed_over = "HandedOver" }
+inputs = { pose = { pose = { body = "Crouched", action = "Crouching", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "fold", pose_after = { pose = { body = "Crouched", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "stand", step_slowdown = 3, start_slowdown = 3, handed_over = "HandedOver" }
 after = { step = 0, left = 13, stage = 0, laps = 0 }
 
 # another pose that no end brought, under water: 5 + 3, once
@@ -348,7 +468,7 @@ id = "C-slow-start"
 source = "constructed"
 entries = ["HandOverSlowdown", "StartingClip"]
 before = { step = 1, left = 4 }
-inputs = { pose = "Upright Still Right Forward", clip = "stand", pose_after = "Upright TakingOff Right Forward", clip_after = "jump", step_slowdown = 3, start_slowdown = 3 }
+inputs = { pose = { pose = { body = "Upright", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "stand", pose_after = { pose = { body = "Upright", action = "TakingOff", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "jump", step_slowdown = 3, start_slowdown = 3 }
 after = { step = 0, left = 8, stage = 0, laps = 0 }
 
 # under water with the gravity suit: the clip slows by 3, the start by 0, so the take-off holds 5
@@ -357,7 +477,7 @@ id = "C-slow-gravity-start"
 source = "constructed"
 entries = ["StartingClip"]
 before = { step = 1, left = 4 }
-inputs = { pose = "Upright Still Right Forward", clip = "stand", pose_after = "Upright TakingOff Right Forward", clip_after = "jump", step_slowdown = 3, start_slowdown = 0 }
+inputs = { pose = { pose = { body = "Upright", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "stand", pose_after = { pose = { body = "Upright", action = "TakingOff", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "jump", step_slowdown = 3, start_slowdown = 0 }
 after = { step = 0, left = 5, stage = 0, laps = 0 }
 
 # the same handed over by an end: 7 + 0 + 3
@@ -367,7 +487,7 @@ source = "constructed"
 entries = ["HandOverSlowdown", "StartingClip"]
 before = { step = 3, left = 1 }
 ahead = { end = "End" }
-inputs = { pose = "Crouched Crouching Right Forward", clip = "fold", pose_after = "Crouched Still Right Forward", clip_after = "stand", step_slowdown = 3, start_slowdown = 0, handed_over = "HandedOver" }
+inputs = { pose = { pose = { body = "Crouched", action = "Crouching", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "fold", pose_after = { pose = { body = "Crouched", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "stand", step_slowdown = 3, start_slowdown = 0, handed_over = "HandedOver" }
 after = { step = 0, left = 10, stage = 0, laps = 0 }
 
 # at a surface: the pose she takes has its feet under it (3) while the one she leaves did not slow her (0): 5 + 3
@@ -376,7 +496,7 @@ id = "C-slow-surface"
 source = "constructed"
 entries = ["StartingClip"]
 before = { step = 1, left = 4 }
-inputs = { pose = "Upright Still Right Forward", clip = "stand", pose_after = "Upright TakingOff Right Forward", clip_after = "jump", step_slowdown = 0, start_slowdown = 3 }
+inputs = { pose = { pose = { body = "Upright", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "stand", pose_after = { pose = { body = "Upright", action = "TakingOff", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "jump", step_slowdown = 0, start_slowdown = 3 }
 after = { step = 0, left = 8, stage = 0, laps = 0 }
 
 # standing to a take-off: the jump's clip from step 0, held 5
@@ -385,7 +505,7 @@ id = "C-start"
 source = "constructed"
 entries = ["StartingClip"]
 before = { step = 1, left = 4 }
-inputs = { pose = "Upright Still Right Forward", clip = "stand", pose_after = "Upright TakingOff Right Forward", clip_after = "jump" }
+inputs = { pose = { pose = { body = "Upright", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "stand", pose_after = { pose = { body = "Upright", action = "TakingOff", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "jump" }
 after = { step = 0, left = 5, stage = 0, laps = 0 }
 
 # the old clip ran down without moving on, then she took another pose: step 0 of the new clip, held 9
@@ -394,7 +514,7 @@ id = "C-start-after-count"
 source = "constructed"
 entries = ["StartingClip", "ClipPlays"]
 before = { step = 3, left = 6 }
-inputs = { pose = "Upright Jumping Right Forward Striding", clip = "jump", pose_after = "Upright Falling Right Forward", clip_after = "fall", heading_down = "Down" }
+inputs = { pose = { pose = { body = "Upright", action = "Jumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Striding" }, sprite = "Plain" }, clip = "jump", pose_after = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "fall", heading_down = "Down" }
 after = { step = 0, left = 9, stage = 0, laps = 0 }
 
 # running to running aimed up-forward: step 2 and the time left kept, after the time ran down
@@ -403,7 +523,7 @@ id = "C-kept-run"
 source = "constructed"
 entries = ["StartingClip"]
 before = { step = 2, left = 3 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", pose_after = "Upright Running Right UpForward", clip_after = "ball" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", pose_after = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "UpForward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "ball" }
 after = { step = 2, left = 2, stage = 0, laps = 0 }
 
 # the ball still to the ball rolling: kept, after the clip moved on
@@ -412,7 +532,7 @@ id = "C-kept-ball"
 source = "constructed"
 entries = ["StartingClip"]
 before = { step = 1, left = 1 }
-inputs = { pose = "Ball Still Right Forward", clip = "ball", pose_after = "Ball Rolling Left Forward", clip_after = "run" }
+inputs = { pose = { pose = { body = "Ball", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "ball", pose_after = { pose = { body = "Ball", action = "Rolling", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "run" }
 after = { step = 2, left = 9, stage = 0, laps = 0 }
 
 # the spring ball rolling to its hop: kept
@@ -421,7 +541,7 @@ id = "C-kept-spring"
 source = "constructed"
 entries = ["StartingClip"]
 before = { step = 2, left = 2 }
-inputs = { pose = "SpringBall Rolling Right Forward", clip = "ball", pose_after = "SpringBall Jumping Right Forward", clip_after = "run" }
+inputs = { pose = { pose = { body = "SpringBall", action = "Rolling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "ball", pose_after = { pose = { body = "SpringBall", action = "Jumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "run" }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
 
 # morphing to the ball still: not a row of the ball's, so step 0
@@ -430,7 +550,7 @@ id = "C-not-kept-morph"
 source = "constructed"
 entries = ["StartingClip"]
 before = { step = 2, left = 2 }
-inputs = { pose = "Ball Morphing Right Forward", clip = "ball", pose_after = "Ball Still Right Forward", clip_after = "run" }
+inputs = { pose = { pose = { body = "Ball", action = "Morphing", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "ball", pose_after = { pose = { body = "Ball", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "run" }
 after = { step = 0, left = 6, stage = 0, laps = 0 }
 
 # a spin reversed: the new spin from step 1, held 9
@@ -440,7 +560,7 @@ source = "constructed"
 entries = ["StartingClip"]
 before = { step = 2, left = 2 }
 ahead = { turned_far = "FarEnough" }
-inputs = { pose = "Upright Spinning Right Forward", clip = "spin", pose_after = "Upright Spinning Left Forward", clip_after = "spin" }
+inputs = { pose = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "spin", pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "spin" }
 after = { step = 1, left = 9, stage = 0, laps = 0 }
 
 # a wall jump to a spin: from step 1
@@ -450,7 +570,7 @@ source = "constructed"
 entries = ["StartingClip"]
 before = { step = 9, left = 1 }
 ahead = { turned_far = "FarEnough" }
-inputs = { pose = "Upright WallJumping Right Forward", clip = "walljump", pose_after = "Upright Spinning Right Forward ScrewAttack", clip_after = "spin" }
+inputs = { pose = { pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "walljump", pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "ScrewAttack" }, clip_after = "spin" }
 after = { step = 1, left = 9, stage = 0, laps = 0 }
 
 # standing aimed up, from a fall aimed up: from step 1, held 13
@@ -459,7 +579,7 @@ id = "C-stand-up-from-up"
 source = "constructed"
 entries = ["StartingClip"]
 before = { step = 1, left = 6 }
-inputs = { pose = "Upright Falling Right Up", clip = "aimed", pose_after = "Upright Still Right Up", clip_after = "aimed" }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Up", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "aimed", pose_after = { pose = { body = "Upright", action = "Still", facing = "Right", aim = "Up", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "aimed" }
 after = { step = 1, left = 13, stage = 0, laps = 0 }
 
 # a landing aimed up, from a fall aimed up: from step 1
@@ -468,7 +588,7 @@ id = "C-landing-up-from-up"
 source = "constructed"
 entries = ["StartingClip"]
 before = { step = 1, left = 6 }
-inputs = { pose = "Upright Falling Right Up", clip = "aimed", pose_after = "Upright Landing(Jump) Right Up", clip_after = "aimed" }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Up", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "aimed", pose_after = { pose = { body = "Upright", action = { Landing = "Jump" }, facing = "Right", aim = "Up", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "aimed" }
 after = { step = 1, left = 13, stage = 0, laps = 0 }
 
 # standing aimed up, from a turn aimed up: the turn doesn't count as aimed up, so step 0, held 5
@@ -477,7 +597,7 @@ id = "C-stand-up-from-turn"
 source = "constructed"
 entries = ["StartingClip"]
 before = { step = 0, left = 2 }
-inputs = { pose = "Upright Turning(Ground) Left Up", clip = "turn", pose_after = "Upright Still Right Up", clip_after = "aimed" }
+inputs = { pose = { pose = { body = "Upright", action = { Turning = "Ground" }, facing = "Left", aim = "Up", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "turn", pose_after = { pose = { body = "Upright", action = "Still", facing = "Right", aim = "Up", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "aimed" }
 after = { step = 0, left = 5, stage = 0, laps = 0 }
 
 # standing aimed up, from a fall aimed forward: step 0, held 5
@@ -486,7 +606,7 @@ id = "C-stand-up-from-forward"
 source = "constructed"
 entries = ["StartingClip"]
 before = { step = 0, left = 3 }
-inputs = { pose = "Upright Falling Right Forward", clip = "fall", pose_after = "Upright Still Right Up", clip_after = "aimed" }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "fall", pose_after = { pose = { body = "Upright", action = "Still", facing = "Right", aim = "Up", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "aimed" }
 after = { step = 0, left = 5, stage = 0, laps = 0 }
 
 # a jump aimed up from a take-off aimed up: from step 1
@@ -495,7 +615,7 @@ id = "C-jump-up-from-takeoff"
 source = "constructed"
 entries = ["StartingClip"]
 before = { step = 0, left = 3 }
-inputs = { pose = "Upright TakingOff Right Up", clip = "aimed", pose_after = "Upright Jumping Right Up", clip_after = "aimed" }
+inputs = { pose = { pose = { body = "Upright", action = "TakingOff", facing = "Right", aim = "Up", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "aimed", pose_after = { pose = { body = "Upright", action = "Jumping", facing = "Right", aim = "Up", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "aimed" }
 after = { step = 1, left = 13, stage = 0, laps = 0 }
 
 # crouched still aimed up from crouching down aimed up: from step 1
@@ -504,7 +624,7 @@ id = "C-crouch-up-from-crouching"
 source = "constructed"
 entries = ["StartingClip"]
 before = { step = 0, left = 3 }
-inputs = { pose = "Crouched Crouching Right Up", clip = "aimed", pose_after = "Crouched Still Right Up", clip_after = "aimed" }
+inputs = { pose = { pose = { body = "Crouched", action = "Crouching", facing = "Right", aim = "Up", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "aimed", pose_after = { pose = { body = "Crouched", action = "Still", facing = "Right", aim = "Up", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "aimed" }
 after = { step = 1, left = 13, stage = 0, laps = 0 }
 
 # a turn in a jump aimed up ends and hands over the jump aimed up: the turn is not a take-off, so step 0, held 5
@@ -514,7 +634,7 @@ source = "constructed"
 entries = ["StartingClip"]
 before = { step = 3, left = 1 }
 ahead = { end = "EndUnlessJump" }
-inputs = { pose = "Upright Turning(Jump) Left Up", clip = "turn", pose_after = "Upright Jumping Right Up", clip_after = "aimed", handed_over = "HandedOver" }
+inputs = { pose = { pose = { body = "Upright", action = { Turning = "Jump" }, facing = "Left", aim = "Up", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "turn", pose_after = { pose = { body = "Upright", action = "Jumping", facing = "Right", aim = "Up", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "aimed", handed_over = "HandedOver" }
 after = { step = 0, left = 5, stage = 0, laps = 0 }
 
 # crouched still aimed up from a crouched turn aimed up: not crouching down, so step 0, held 5
@@ -524,7 +644,7 @@ source = "constructed"
 entries = ["StartingClip"]
 before = { step = 3, left = 1 }
 ahead = { end = "EndUnlessJump" }
-inputs = { pose = "Crouched Turning(Ground) Left Up", clip = "turn", pose_after = "Crouched Still Right Up", clip_after = "aimed", handed_over = "HandedOver" }
+inputs = { pose = { pose = { body = "Crouched", action = { Turning = "Ground" }, facing = "Left", aim = "Up", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "turn", pose_after = { pose = { body = "Crouched", action = "Still", facing = "Right", aim = "Up", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "aimed", handed_over = "HandedOver" }
 after = { step = 0, left = 5, stage = 0, laps = 0 }
 
 # in acid with the gravity suit: the clip slows by 2, the start by 0, so a hand-over holds 7 + 0 + 2
@@ -534,7 +654,7 @@ source = "constructed"
 entries = ["HandOverSlowdown", "StartingClip"]
 before = { step = 3, left = 1 }
 ahead = { end = "End" }
-inputs = { pose = "Crouched Crouching Right Forward", clip = "fold", pose_after = "Crouched Still Right Forward", clip_after = "stand", step_slowdown = 2, start_slowdown = 0, handed_over = "HandedOver" }
+inputs = { pose = { pose = { body = "Crouched", action = "Crouching", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "fold", pose_after = { pose = { body = "Crouched", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "stand", step_slowdown = 2, start_slowdown = 0, handed_over = "HandedOver" }
 after = { step = 0, left = 9, stage = 0, laps = 0 }
 
 # a spin whose sprite alone changes, to the screw attack's: another pose, from step 1 of its clip, held 11
@@ -544,7 +664,7 @@ source = "constructed"
 entries = ["StartingClip"]
 before = { step = 2, left = 3 }
 ahead = { turned_far = "FarEnough" }
-inputs = { pose = "Upright Spinning Right Forward", clip = "spin", pose_after = "Upright Spinning Right Forward ScrewAttack", clip_after = "twirl" }
+inputs = { pose = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "spin", pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "ScrewAttack" }, clip_after = "twirl" }
 after = { step = 1, left = 11, stage = 0, laps = 0 }
 
 # facing the screen, the sprite alone changes to the other suit's: another pose, from step 0, held 5
@@ -553,7 +673,7 @@ id = "C-suit-sprite-only"
 source = "constructed"
 entries = ["StartingClip"]
 before = { step = 3, left = 4 }
-inputs = { pose = "Upright Still Screen Forward", clip = "stand", pose_after = "Upright Still Screen Forward OtherSuit", clip_after = "aimed" }
+inputs = { pose = { pose = { body = "Upright", action = "Still", facing = "Screen", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "stand", pose_after = { pose = { body = "Upright", action = "Still", facing = "Screen", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "OtherSuit" }, clip_after = "aimed" }
 after = { step = 0, left = 5, stage = 0, laps = 0 }
 
 # holding shoot standing unaimed: step 0, 16 left, then the frame runs it down to 15; no slowdown on it
@@ -562,7 +682,7 @@ id = "C-restart"
 source = "constructed"
 entries = ["StandingRestart"]
 before = { step = 4, left = 1 }
-inputs = { pose = "Upright Still Right Forward", clip = "stand", standing_restarts = "Present", step_slowdown = 3 }
+inputs = { pose = { pose = { body = "Upright", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "stand", standing_restarts = "Present", step_slowdown = 3 }
 after = { step = 0, left = 15, stage = 0, laps = 0 }
 
 # an adjusted game whose restart shows step 0 for 24 frames: the frame ends on step 0 with 24 left
@@ -572,7 +692,7 @@ source = "constructed"
 entries = ["StandingRestart"]
 rules = { restart_frames = 24 }
 before = { step = 3, left = 6 }
-inputs = { pose = "Upright Still Right Forward", clip = "stand", standing_restarts = "Present" }
+inputs = { pose = { pose = { body = "Upright", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "stand", standing_restarts = "Present" }
 after = { step = 0, left = 24, stage = 0, laps = 0 }
 
 # readied on step 0: the step before the kick, 1 left; the clip moves on to the kick step 2, held 7; not turned far as the frame starts, turned far from the next frame (C-far-at-kick)
@@ -581,7 +701,7 @@ id = "C-ready"
 source = "constructed"
 entries = ["WallJumpReady", "SpinTurnedFar"]
 before = { step = 0, left = 3 }
-inputs = { pose = "Upright Spinning Right Forward", clip = "spin", wall_jump_readied = "Present" }
+inputs = { pose = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "spin", wall_jump_readied = "Present" }
 after = { step = 2, left = 7, stage = 0, laps = 0 }
 
 # readied in the wall jump, whose kick step is an again: it goes on from step 2, held 7; not turned far
@@ -590,7 +710,7 @@ id = "C-ready-walljump"
 source = "constructed"
 entries = ["WallJumpReady"]
 before = { step = 2, left = 2 }
-inputs = { pose = "Upright WallJumping Right Forward", clip = "walljump", wall_jump_readied = "Present" }
+inputs = { pose = { pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "walljump", wall_jump_readied = "Present" }
 after = { step = 2, left = 7, stage = 0, laps = 0 }
 
 # past the kick step: turned far
@@ -600,7 +720,7 @@ source = "constructed"
 entries = ["SpinTurnedFar"]
 before = { step = 3, left = 4 }
 ahead = { turned_far = "FarEnough" }
-inputs = { pose = "Upright Spinning Right Forward", clip = "spin" }
+inputs = { pose = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "spin" }
 after = { step = 3, left = 3, stage = 0, laps = 0 }
 
 # before the kick step: not turned far
@@ -609,7 +729,7 @@ id = "C-not-far"
 source = "constructed"
 entries = ["SpinTurnedFar"]
 before = { step = 1, left = 2 }
-inputs = { pose = "Upright Spinning Right Forward", clip = "spin" }
+inputs = { pose = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "spin" }
 after = { step = 1, left = 1, stage = 0, laps = 0 }
 
 # a clip with no kick step, on a high step: not turned far
@@ -618,7 +738,7 @@ id = "C-far-no-kick"
 source = "constructed"
 entries = ["SpinTurnedFar"]
 before = { step = 4, left = 3 }
-inputs = { pose = "Upright Still Right Forward", clip = "stand" }
+inputs = { pose = { pose = { body = "Upright", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "stand" }
 after = { step = 4, left = 2, stage = 0, laps = 0 }
 
 # on the kick step as the frame starts: turned far
@@ -628,7 +748,7 @@ source = "constructed"
 entries = ["SpinTurnedFar"]
 before = { step = 2, left = 4 }
 ahead = { turned_far = "FarEnough" }
-inputs = { pose = "Upright Spinning Right Forward", clip = "spin" }
+inputs = { pose = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "spin" }
 after = { step = 2, left = 3, stage = 0, laps = 0 }
 
 # from a spin clip with no kick to one whose kick is step 1, starting on step 1: not turned far, read from the clip as the frame starts; turned far from the next frame
@@ -637,7 +757,7 @@ id = "C-far-taken-clip"
 source = "constructed"
 entries = ["SpinTurnedFar", "StartingClip"]
 before = { step = 1, left = 3 }
-inputs = { pose = "Upright Spinning Right Forward", clip = "tumble", pose_after = "Upright Spinning Left Forward", clip_after = "twirl" }
+inputs = { pose = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "tumble", pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "twirl" }
 after = { step = 1, left = 11, stage = 0, laps = 0 }
 
 # past the kick step as the frame starts, then a fall from step 0 of a clip with no kick step: turned far, read from the clip as the frame starts
@@ -647,7 +767,7 @@ source = "constructed"
 entries = ["SpinTurnedFar", "StartingClip"]
 before = { step = 3, left = 1 }
 ahead = { turned_far = "FarEnough" }
-inputs = { pose = "Upright Spinning Right Forward", clip = "spin", pose_after = "Upright Falling Right Forward", clip_after = "tumble", heading_down = "Down" }
+inputs = { pose = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "spin", pose_after = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "tumble", heading_down = "Down" }
 after = { step = 0, left = 8, stage = 0, laps = 0 }
 
 # in the wall jump on step 6, the space jump branch, numbered past the kick step 4: turned far
@@ -657,7 +777,7 @@ source = "constructed"
 entries = ["SpinTurnedFar"]
 before = { step = 6, left = 3 }
 ahead = { turned_far = "FarEnough" }
-inputs = { pose = "Upright WallJumping Right Forward", clip = "walljump", items = ["SpaceJump"] }
+inputs = { pose = { pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "walljump", items = ["SpaceJump"] }
 after = { step = 6, left = 2, stage = 0, laps = 0 }
 
 # falling at 5 px a frame on step 1: the fast fall step 2, 8 left, run down to 7
@@ -666,7 +786,7 @@ id = "C-fast-fall"
 source = "constructed"
 entries = ["FastFall"]
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "+0005.0000", heading_down = "Down" }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "fall", vertical_speed = { Down = [0x0005, 0x0000] }, heading_down = "Down" }
 after = { step = 2, left = 7, stage = 0, laps = 0 }
 
 # an adjusted game whose fall jumps on at 3.0000 px a frame and shows the fast fall step for 11 frames: falling at 3.8000 px a frame on step 1 with 3 left: the frame ends on the fast fall step 2 with 11 left
@@ -674,9 +794,9 @@ after = { step = 2, left = 7, stage = 0, laps = 0 }
 id = "C-fast-fall-adjusted"
 source = "constructed"
 entries = ["FastFall"]
-rules = { fast_fall_speed = "0003.0000", fast_fall_frames = 11 }
+rules = { fast_fall_speed = [0x0003, 0x0000], fast_fall_frames = 11 }
 before = { step = 1, left = 3 }
-inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "+0003.8000", heading_down = "Down" }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "fall", vertical_speed = { Down = [0x0003, 0x8000] }, heading_down = "Down" }
 after = { step = 2, left = 11, stage = 0, laps = 0 }
 
 # falling at 4.FFFF px a frame, just short of 5: the clip plays on, to step 2 with its own 11
@@ -685,7 +805,7 @@ id = "C-fast-fall-slow"
 source = "constructed"
 entries = ["FastFall", "ClipPlays"]
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "+0004.FFFF", heading_down = "Down" }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "fall", vertical_speed = { Down = [0x0004, 0xFFFF] }, heading_down = "Down" }
 after = { step = 2, left = 11, stage = 0, laps = 0 }
 
 # on step 3, past the fast fall step: plays on
@@ -694,7 +814,7 @@ id = "C-fast-fall-past"
 source = "constructed"
 entries = ["FastFall"]
 before = { step = 3, left = 3 }
-inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "+0007.0000", heading_down = "Down" }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "fall", vertical_speed = { Down = [0x0007, 0x0000] }, heading_down = "Down" }
 after = { step = 3, left = 2, stage = 0, laps = 0 }
 
 # on the fast fall step itself at 6 px a frame: plays on, 3 left become 2
@@ -703,7 +823,7 @@ id = "C-fast-fall-on"
 source = "constructed"
 entries = ["FastFall"]
 before = { step = 2, left = 3 }
-inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "+0006.4000", heading_down = "Down" }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "fall", vertical_speed = { Down = [0x0006, 0x4000] }, heading_down = "Down" }
 after = { step = 2, left = 2, stage = 0, laps = 0 }
 
 # falling at 5 px a frame on step 0 with 5 left: any step before the fast fall step jumps to it, 8 left, run down to 7
@@ -712,7 +832,7 @@ id = "C-fast-fall-early"
 source = "constructed"
 entries = ["FastFall"]
 before = { step = 0, left = 5 }
-inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "+0005.0000", heading_down = "Down" }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "fall", vertical_speed = { Down = [0x0005, 0x0000] }, heading_down = "Down" }
 after = { step = 2, left = 7, stage = 0, laps = 0 }
 
 # the fast fall with a slowdown of 2: still 8 left, run down to 7
@@ -721,7 +841,7 @@ id = "C-fast-fall-liquid"
 source = "constructed"
 entries = ["FastFall"]
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "+0005.0000", heading_down = "Down", step_slowdown = 2 }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "fall", vertical_speed = { Down = [0x0005, 0x0000] }, heading_down = "Down", step_slowdown = 2 }
 after = { step = 2, left = 7, stage = 0, laps = 0 }
 
 # in a fall pose but rising at 5 px a frame on step 1: its size counts, so the fast fall step 2, 8 left, run down to 7
@@ -730,7 +850,7 @@ id = "C-fast-fall-rising"
 source = "constructed"
 entries = ["FastFall"]
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "-0005.0000" }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "fall", vertical_speed = { Up = [0x0005, 0x0000] } }
 after = { step = 2, left = 7, stage = 0, laps = 0 }
 
 # rising at 4.FFFF px a frame: short of 5 either way, so the clip plays on, to step 2 with its own 11
@@ -739,7 +859,7 @@ id = "C-fast-fall-rising-slow"
 source = "constructed"
 entries = ["FastFall", "ClipPlays"]
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Falling Right Forward", clip = "fall", vertical_speed = "-0004.FFFF" }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "fall", vertical_speed = { Up = [0x0004, 0xFFFF] } }
 after = { step = 2, left = 11, stage = 0, laps = 0 }
 
 # on the rising step with 3 left, rising: it counts down as usual, to 2
@@ -748,7 +868,7 @@ id = "C-rising-early"
 source = "constructed"
 entries = ["RisingHold"]
 before = { step = 1, left = 3 }
-inputs = { pose = "Upright Jumping Right Forward", clip = "jump" }
+inputs = { pose = { pose = { body = "Upright", action = "Jumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "jump" }
 after = { step = 1, left = 2, stage = 0, laps = 0 }
 
 # on the rising step with 1 left, rising: 4 left, run down to 3
@@ -757,7 +877,7 @@ id = "C-rising"
 source = "constructed"
 entries = ["RisingHold"]
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Jumping Right Forward", clip = "jump" }
+inputs = { pose = { pose = { body = "Upright", action = "Jumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "jump" }
 after = { step = 1, left = 3, stage = 0, laps = 0 }
 
 # an adjusted game whose rising step shows 6 frames again: on it with 1 left, rising, step slowdown 2, which doesn't slow it: the frame ends with 6 left
@@ -767,7 +887,7 @@ source = "constructed"
 entries = ["RisingHold"]
 rules = { rising_frames = 6 }
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Jumping Right Forward", clip = "jump", step_slowdown = 2 }
+inputs = { pose = { pose = { body = "Upright", action = "Jumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "jump", step_slowdown = 2 }
 after = { step = 1, left = 6, stage = 0, laps = 0 }
 
 # the same heading down: the clip moves on to step 2, held 12
@@ -776,7 +896,7 @@ id = "C-rising-down"
 source = "constructed"
 entries = ["RisingHold", "ClipPlays"]
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Jumping Right Forward", clip = "jump", heading_down = "Down" }
+inputs = { pose = { pose = { body = "Upright", action = "Jumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "jump", heading_down = "Down" }
 after = { step = 2, left = 12, stage = 0, laps = 0 }
 
 # dashing, no booster: step 2 held the plain pace's 10, not the clip's 5
@@ -785,7 +905,7 @@ id = "C-pace-plain"
 source = "constructed"
 entries = ["RunPace"]
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "On", run_held = "Held" }
 after = { step = 2, left = 10, stage = 0, laps = 0 }
 
 # dashing, the booster at stage 3: step 2 held stage 3's 4, plus slowdown 1
@@ -794,7 +914,7 @@ id = "C-pace-boost"
 source = "constructed"
 entries = ["RunPace"]
 before = { step = 1, left = 1, stage = 3, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"], step_slowdown = 1 }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"], step_slowdown = 1 }
 after = { step = 2, left = 5, stage = 3, laps = 1 }
 
 # dashing, run held, no booster, at the lap's end: step 0 held the plain pace's 11 + 2 slowdown
@@ -803,7 +923,7 @@ id = "C-lap-plain"
 source = "constructed"
 entries = ["RunPace"]
 before = { step = 4, left = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", step_slowdown = 2 }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "On", run_held = "Held", step_slowdown = 2 }
 after = { step = 0, left = 13, stage = 0, laps = 0 }
 
 # dashing, run let go, at the lap's end: the clip's again, step 0 held the clip's 6
@@ -812,7 +932,7 @@ id = "C-lap-not-held"
 source = "constructed"
 entries = ["RunPace", "ClipControls"]
 before = { step = 4, left = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "On" }
 after = { step = 0, left = 6, stage = 0, laps = 0 }
 
 # dashing, run held, at the end of a lap whose again goes to step 2: the lap starts over at step 0, held the plain pace's 11
@@ -821,7 +941,7 @@ id = "C-lap-again-mid"
 source = "constructed"
 entries = ["RunPace"]
 before = { step = 4, left = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "stride", dash = "On", run_held = "Held" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "stride", dash = "On", run_held = "Held" }
 after = { step = 0, left = 11, stage = 0, laps = 0 }
 
 # dashing, run held, moving on to a rest: that control ends the lap too, step 0 held the plain pace's 11
@@ -830,7 +950,7 @@ id = "C-lap-at-rest"
 source = "constructed"
 entries = ["RunPace"]
 before = { step = 0, left = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "pause", dash = "On", run_held = "Held" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "pause", dash = "On", run_held = "Held" }
 after = { step = 0, left = 11, stage = 0, laps = 0 }
 
 # the dash lost at stage 2 as the clip moves on: step 2 held stage 2's 7, then stage 0 with 0 laps
@@ -839,7 +959,7 @@ id = "C-dash-lost-moving-on"
 source = "constructed"
 entries = ["RunPace", "BoostStages"]
 before = { step = 1, left = 1, stage = 2, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "Lost", run_held = "Held", items = ["SpeedBooster"] }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "Lost", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 2, left = 7, stage = 0, laps = 0 }
 
 # a dash begins with the booster and is lost later in the frame as she slows in the same running
@@ -849,7 +969,7 @@ id = "C-dash-began-and-lost"
 source = "constructed"
 entries = ["BoostStages", "RunPace"]
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "BeganAndLost", run_held = "Held", items = ["SpeedBooster"] }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "BeganAndLost", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 2, left = 13, stage = 0, laps = 0 }
 
 # dashing at stage 2, her moves stop the dash (she runs into a wall) before the clip moves on:
@@ -859,7 +979,7 @@ id = "C-dash-stopped"
 source = "constructed"
 entries = ["BoostStages", "RunPace"]
 before = { step = 1, left = 1, stage = 2, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "Stopped", run_held = "Held", items = ["SpeedBooster"] }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "Stopped", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 2, left = 5, stage = 0, laps = 0 }
 
 # not dashing: step 2 held the clip's 5
@@ -868,7 +988,7 @@ id = "C-not-dashing"
 source = "constructed"
 entries = ["RunPace"]
 before = { step = 1, left = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", run_held = "Held" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", run_held = "Held" }
 after = { step = 2, left = 5, stage = 0, laps = 0 }
 
 # dashing in a jump, not running: step 3 held the clip's own 6, not a pace's
@@ -877,7 +997,7 @@ id = "C-dash-jump"
 source = "constructed"
 entries = ["RunPace"]
 before = { step = 2, left = 1, stage = 2, laps = 1 }
-inputs = { pose = "Upright Jumping Right Forward", clip = "jump", dash = "On", run_held = "Held", items = ["SpeedBooster"], heading_down = "Down" }
+inputs = { pose = { pose = { body = "Upright", action = "Jumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "jump", dash = "On", run_held = "Held", items = ["SpeedBooster"], heading_down = "Down" }
 after = { step = 3, left = 6, stage = 2, laps = 1 }
 
 # a dash begins with the booster: stage 0 with its 1 lap; the step moves on at stage 0's pace, 11
@@ -886,7 +1006,7 @@ id = "C-began-booster"
 source = "constructed"
 entries = ["BoostStages"]
 before = { step = 0, left = 1, stage = 2, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "Began", run_held = "Held", items = ["SpeedBooster"] }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "Began", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 1, left = 11, stage = 0, laps = 1 }
 
 # a dash begins without it: stage 0, 0 laps
@@ -895,7 +1015,7 @@ id = "C-began-plain"
 source = "constructed"
 entries = ["BoostStages"]
 before = { step = 0, left = 3, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "Began", run_held = "Held" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "Began", run_held = "Held" }
 after = { step = 0, left = 2, stage = 0, laps = 0 }
 
 # at stage 4 with 2 laps left, the lap's end: 1 lap left, and the clip's again: step 0 held the clip's 6
@@ -904,7 +1024,7 @@ id = "C-lap-count"
 source = "constructed"
 entries = ["CountedLapHold", "BoostStages", "ClipControls"]
 before = { step = 4, left = 1, stage = 4, laps = 2 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"] }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 0, left = 6, stage = 4, laps = 1 }
 
 # boosting with 2 laps left, the lap's end at a rest: 1 lap left, and the clip's rest: step 1, 0 left
@@ -913,7 +1033,7 @@ id = "C-lap-count-rest"
 source = "constructed"
 entries = ["CountedLapHold", "BoostStages", "ClipControls"]
 before = { step = 0, left = 1, stage = 4, laps = 2 }
-inputs = { pose = "Upright Running Right Forward", clip = "pause", dash = "On", run_held = "Held", items = ["SpeedBooster"] }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "pause", dash = "On", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 1, left = 0, stage = 4, laps = 1 }
 
 # the same with run let go: the laps stay 2, and the clip's again
@@ -922,7 +1042,7 @@ id = "C-lap-not-held-booster"
 source = "constructed"
 entries = ["BoostStages", "ClipControls"]
 before = { step = 4, left = 1, stage = 4, laps = 2 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", items = ["SpeedBooster"] }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "On", items = ["SpeedBooster"] }
 after = { step = 0, left = 6, stage = 4, laps = 2 }
 
 # stage 1, 1 lap left, the lap's end, slowdown 1: stage 2, its 1 lap, step 0 held stage 2's 8 + 1
@@ -931,7 +1051,7 @@ id = "C-stage-up"
 source = "constructed"
 entries = ["BoostStages"]
 before = { step = 4, left = 1, stage = 1, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"], step_slowdown = 1 }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"], step_slowdown = 1 }
 after = { step = 0, left = 9, stage = 2, laps = 1 }
 
 # an adjusted game whose stages last 3, 2, 4, 1 and 3 laps: stage 1, 1 lap left, the lap's end: stage 2 with its 4 laps, step 0 held stage 2's 8
@@ -941,7 +1061,7 @@ source = "constructed"
 entries = ["BoostStages"]
 rules = { laps_per_stage = [3, 2, 4, 1, 3] }
 before = { step = 4, left = 1, stage = 1, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"] }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 0, left = 8, stage = 2, laps = 4 }
 
 # the same adjusted game: boosting with 1 lap left, the lap's end: stage 4 with its 3 laps, step 0 held the boosting pace's 4
@@ -951,7 +1071,7 @@ source = "constructed"
 entries = ["BoostStages"]
 rules = { laps_per_stage = [3, 2, 4, 1, 3] }
 before = { step = 4, left = 1, stage = 4, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"] }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 0, left = 4, stage = 4, laps = 3 }
 
 # the same adjusted game: a dash begins with the booster: stage 0 with its 3 laps; the step moves on at stage 0's pace, 11
@@ -961,7 +1081,7 @@ source = "constructed"
 entries = ["BoostStages"]
 rules = { laps_per_stage = [3, 2, 4, 1, 3] }
 before = { step = 0, left = 1, stage = 2, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "Began", run_held = "Held", items = ["SpeedBooster"] }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "Began", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 1, left = 11, stage = 0, laps = 3 }
 
 # boosting, 1 lap left, the lap's end, slowdown 2: its 2 laps, step 0 held the boosting pace's 4 + 2
@@ -970,7 +1090,7 @@ id = "C-boosting-lap"
 source = "constructed"
 entries = ["BoostStages"]
 before = { step = 4, left = 1, stage = 4, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"], step_slowdown = 2 }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"], step_slowdown = 2 }
 after = { step = 0, left = 6, stage = 4, laps = 2 }
 
 # the dash lost while boosting: stage 0, 0 laps
@@ -979,7 +1099,7 @@ id = "C-lost"
 source = "constructed"
 entries = ["BoostStages"]
 before = { step = 1, left = 4, stage = 4, laps = 2 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "Lost", items = ["SpeedBooster"] }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "Lost", items = ["SpeedBooster"] }
 after = { step = 1, left = 3, stage = 0, laps = 0 }
 
 # stage 1 with 1 lap left, run let go at the lap's end: no stage up, the laps stay 1, and the clip's again
@@ -988,7 +1108,7 @@ id = "C-stage-not-held"
 source = "constructed"
 entries = ["BoostStages", "ClipControls"]
 before = { step = 4, left = 1, stage = 1, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", items = ["SpeedBooster"] }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "On", items = ["SpeedBooster"] }
 after = { step = 0, left = 6, stage = 1, laps = 1 }
 
 # stage 3 to 4 with no sound waiting: Boosting; the lap at stage 0's pace, 14, and stage 0's 1 lap
@@ -997,7 +1117,7 @@ id = "C-boost-quirk-0"
 source = "constructed"
 entries = ["BoostingLap", "BoostStages"]
 before = { step = 4, left = 1, stage = 3, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"] }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 0, left = 14, stage = 4, laps = 1, sounds = ["Boosting"] }
 
 # with 2 waiting: stage 2's pace, 8, and its 1 lap
@@ -1006,7 +1126,7 @@ id = "C-boost-quirk-2"
 source = "constructed"
 entries = ["BoostingLap"]
 before = { step = 4, left = 1, stage = 3, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"], sounds_waiting = 2 }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"], sounds_waiting = 2 }
 after = { step = 0, left = 8, stage = 4, laps = 1, sounds = ["Boosting"] }
 
 # with 4 waiting: stage 4's pace, 4, and its 2 laps
@@ -1015,7 +1135,7 @@ id = "C-boost-quirk-4"
 source = "constructed"
 entries = ["BoostingLap"]
 before = { step = 4, left = 1, stage = 3, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"], sounds_waiting = 4 }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"], sounds_waiting = 4 }
 after = { step = 0, left = 4, stage = 4, laps = 2, sounds = ["Boosting"] }
 
 # the first boosting lap (stage 4, 1 lap left) moving on to step 1: the boosting pace's 7, not stage 0's 11
@@ -1024,7 +1144,7 @@ id = "C-boosting-first-lap"
 source = "constructed"
 entries = ["BoostingLap", "RunPace"]
 before = { step = 0, left = 1, stage = 4, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"] }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 1, left = 7, stage = 4, laps = 1 }
 
 # Five waiting cues use the retained first hold and laps of stage 3.
@@ -1033,7 +1153,7 @@ id = "C-boost-quirk-5"
 source = "constructed"
 entries = ["BoostingLap"]
 before = { step = 4, left = 1, stage = 3, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"], sounds_waiting = 5 }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"], sounds_waiting = 5 }
 after = { step = 0, left = 7, stage = 4, laps = 1, sounds = ["Boosting"] }
 
 # with 6 waiting: stage 3's pace, 7, and its 1 lap
@@ -1042,7 +1162,7 @@ id = "C-boost-quirk-6"
 source = "constructed"
 entries = ["BoostingLap"]
 before = { step = 4, left = 1, stage = 3, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"], sounds_waiting = 6 }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "On", run_held = "Held", items = ["SpeedBooster"], sounds_waiting = 6 }
 after = { step = 0, left = 7, stage = 4, laps = 1, sounds = ["Boosting"] }
 
 # facing the screen, 8 left becomes 7
@@ -1051,7 +1171,7 @@ id = "R-count"
 source = "area-brinstar:5"
 entries = ["ClipPlays"]
 before = { step = 0, left = 8 }
-inputs = { pose = "Upright Still Screen Forward", clip = "long" }
+inputs = { pose = { pose = { body = "Upright", action = "Still", facing = "Screen", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "long" }
 after = { step = 0, left = 7, stage = 0, laps = 0 }
 
 # standing left with 1 left, shoot held: step 0, 15 left (16 run down)
@@ -1060,7 +1180,7 @@ id = "R-restart-a"
 source = "area-maridia:387"
 entries = ["StandingRestart"]
 before = { step = 0, left = 1 }
-inputs = { pose = "Upright Still Left Forward", clip = "long", standing_restarts = "Present", items = ["SpeedBooster", "ScrewAttack"] }
+inputs = { pose = { pose = { body = "Upright", action = "Still", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "long", standing_restarts = "Present", items = ["SpeedBooster", "ScrewAttack"] }
 after = { step = 0, left = 15, stage = 0, laps = 0 }
 
 # standing right with 7 left: step 0, 15 left
@@ -1069,7 +1189,7 @@ id = "R-restart-b"
 source = "boss-phantoon:1052"
 entries = ["StandingRestart"]
 before = { step = 0, left = 7 }
-inputs = { pose = "Upright Still Right Forward", clip = "long", standing_restarts = "Present", items = ["SpeedBooster"] }
+inputs = { pose = { pose = { body = "Upright", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "long", standing_restarts = "Present", items = ["SpeedBooster"] }
 after = { step = 0, left = 15, stage = 0, laps = 0 }
 
 # running left, a dash begins with the booster: stage 0 with 1 lap; 2 left run down to 1
@@ -1078,7 +1198,7 @@ id = "R-began"
 source = "boss-phantoon:351"
 entries = ["BoostStages"]
 before = { step = 0, left = 2 }
-inputs = { pose = "Upright Running Left Forward", clip = "run", dash = "Began", run_held = "Held", items = ["SpeedBooster"] }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", dash = "Began", run_held = "Held", items = ["SpeedBooster"] }
 after = { step = 0, left = 1, stage = 0, laps = 1 }
 
 # jumping left aimed down-forward and heading down, the dash lost while boosting: stage 0, 0 laps; 15 left become 14
@@ -1087,7 +1207,7 @@ id = "R-lost-a"
 source = "chain-0100-B07A:3"
 entries = ["BoostStages"]
 before = { step = 1, left = 15, stage = 4, laps = 2 }
-inputs = { pose = "Upright Jumping Left DownForward", clip = "long", dash = "Lost", items = ["SpeedBooster"], heading_down = "Down", vertical_speed = "+0000.FC00" }
+inputs = { pose = { pose = { body = "Upright", action = "Jumping", facing = "Left", aim = "DownForward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "long", dash = "Lost", items = ["SpeedBooster"], heading_down = "Down", vertical_speed = { Down = [0x0000, 0xFC00] } }
 after = { step = 1, left = 14, stage = 0, laps = 0 }
 
 # falling left, the dash lost at stage 3: stage 0, 0 laps; 2 left become 1
@@ -1096,7 +1216,7 @@ id = "R-lost-b"
 source = "chain-0314-DAE1:108"
 entries = ["BoostStages"]
 before = { step = 0, left = 2, stage = 3, laps = 1 }
-inputs = { pose = "Upright Falling Left Forward", clip = "long", dash = "Lost", items = ["SpeedBooster", "SpaceJump", "ScrewAttack"], heading_down = "Down", vertical_speed = "+0000.C400" }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "long", dash = "Lost", items = ["SpeedBooster", "SpaceJump", "ScrewAttack"], heading_down = "Down", vertical_speed = { Down = [0x0000, 0xC400] } }
 after = { step = 0, left = 1, stage = 0, laps = 0 }
 
 # Each [[opportunity]] checks one rule of the frame's sounds (spec section 9): kind Contact (the
@@ -1115,7 +1235,14 @@ after = { step = 0, left = 1, stage = 0, laps = 0 }
 # Neither has her movement, so after leaves the four animation quantities as they were.
 # Contact content is invented, including recorded guard cases; ROM content is harness-only.
 [clips.invented_stride]
-steps = ["13", "2", "7", "rest", "11", "again 0"]
+steps = [
+    { Show = { hold = 13 } },
+    { Show = { hold = 2 } },
+    { Show = { hold = 7 } },
+    { Family = "Rest" },
+    { Show = { hold = 11 } },
+    { Family = { Again = 0 } },
+]
 contacts = [2]
 
 [[opportunity]]
@@ -1125,7 +1252,7 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 3, left = 0, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
 expected = { sounds = ["Footstep"], contact = "Present" }
 
 [[opportunity]]
@@ -1135,7 +1262,7 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 3, left = 0, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = "Active", boss = "Inactive", special_colours = "Inactive" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "invented_stride", cinematic = "Active", boss = "Inactive", special_colours = "Inactive" }
 expected = { sounds = [], contact = "Present" }
 
 [[opportunity]]
@@ -1145,7 +1272,7 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 3, left = 0, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = "Inactive", boss = "Active", special_colours = "Inactive" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "invented_stride", cinematic = "Inactive", boss = "Active", special_colours = "Inactive" }
 expected = { sounds = [], contact = "Present" }
 
 [[opportunity]]
@@ -1155,7 +1282,7 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 3, left = 0, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Active" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Active" }
 expected = { sounds = [], contact = "Present" }
 
 [[opportunity]]
@@ -1165,7 +1292,7 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 2, left = 1, stage = 4, laps = 2 }
 after = { step = 3, left = 0, stage = 4, laps = 2 }
-inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
 expected = { sounds = [], contact = "Present" }
 
 [[opportunity]]
@@ -1175,7 +1302,7 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 3, left = 0, stage = 0, laps = 0 }
-inputs = { pose = "Upright Jumping Right Forward", clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
+inputs = { pose = { pose = { body = "Upright", action = "Jumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
 expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
@@ -1185,7 +1312,7 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 2, left = 2, stage = 0, laps = 0 }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
 expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
@@ -1195,7 +1322,7 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 2, left = 0, stage = 0, laps = 0 }
 after = { step = 3, left = 0, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
 expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
@@ -1205,7 +1332,7 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 1, left = 1, stage = 0, laps = 0 }
 after = { step = 2, left = 7, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
 expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
@@ -1215,7 +1342,7 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 3, left = 0, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
 expected = { sounds = ["Footstep"], contact = "Present" }
 
 [[opportunity]]
@@ -1225,7 +1352,7 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 0, left = 6, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", submerged = "AboveLiquid", cinematic = "Inactive" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", clip_after = "spin", submerged = "AboveLiquid", cinematic = "Inactive" }
 expected = { sounds = ["PlainSpin"], contact = "Absent" }
 
 [[opportunity]]
@@ -1235,7 +1362,7 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 1, left = 11, stage = 0, laps = 0 }
-inputs = { pose = "Upright Spinning Right Forward", pose_after = "Upright Spinning Left Forward", clip = "spin", clip_after = "twirl", submerged = "AboveLiquid", cinematic = "Inactive" }
+inputs = { pose = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "spin", clip_after = "twirl", submerged = "AboveLiquid", cinematic = "Inactive" }
 expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
@@ -1245,7 +1372,7 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 1, left = 9, stage = 0, laps = 0 }
-inputs = { pose = "Upright WallJumping Right Forward", pose_after = "Upright Spinning Right Forward", clip = "walljump", clip_after = "spin", submerged = "AboveLiquid", cinematic = "Inactive" }
+inputs = { pose = { pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "walljump", clip_after = "spin", submerged = "AboveLiquid", cinematic = "Inactive" }
 expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
@@ -1255,7 +1382,7 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 0, left = 6, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", submerged = "AboveLiquid", cinematic = "Active" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", clip_after = "spin", submerged = "AboveLiquid", cinematic = "Active" }
 expected = { sounds = [], contact = "Absent" }
 
 # her pose after the same spinning pose: no selection sounds, though a changed spin with the
@@ -1267,7 +1394,7 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 3, left = 5, stage = 0, laps = 0 }
-inputs = { pose = "Upright Spinning Right Forward", pose_after = "Upright Spinning Right Forward", clip = "spin", items = ["SpaceJump"], submerged = "AboveLiquid", cinematic = "Inactive" }
+inputs = { pose = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "spin", items = ["SpaceJump"], submerged = "AboveLiquid", cinematic = "Inactive" }
 expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
@@ -1277,7 +1404,7 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 3, left = 9, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Running Left Forward", clip = "run", submerged = "AboveLiquid", cinematic = "Inactive" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, pose_after = { pose = { body = "Upright", action = "Running", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", submerged = "AboveLiquid", cinematic = "Inactive" }
 expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
@@ -1287,7 +1414,7 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 0, left = 9, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", submerged = "Submerged", cinematic = "Inactive", step_slowdown = 3, start_slowdown = 3 }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", clip_after = "spin", submerged = "Submerged", cinematic = "Inactive", step_slowdown = 3, start_slowdown = 3 }
 expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
@@ -1297,7 +1424,7 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 0, left = 6, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", items = ["SpaceJump"], submerged = "AboveLiquid", cinematic = "Inactive" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", clip_after = "spin", items = ["SpaceJump"], submerged = "AboveLiquid", cinematic = "Inactive" }
 expected = { sounds = ["SpaceJump"], contact = "Absent" }
 
 [[opportunity]]
@@ -1307,7 +1434,7 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 1, left = 11, stage = 0, laps = 0 }
-inputs = { pose = "Upright Spinning Right Forward", pose_after = "Upright Spinning Left Forward", clip = "spin", clip_after = "twirl", items = ["SpaceJump"], submerged = "AboveLiquid", cinematic = "Inactive" }
+inputs = { pose = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "spin", clip_after = "twirl", items = ["SpaceJump"], submerged = "AboveLiquid", cinematic = "Inactive" }
 expected = { sounds = ["SpaceJump"], contact = "Absent" }
 
 [[opportunity]]
@@ -1317,7 +1444,7 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 0, left = 6, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", items = ["SpaceJump"], submerged = "AboveLiquid", cinematic = "Active" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", clip_after = "spin", items = ["SpaceJump"], submerged = "AboveLiquid", cinematic = "Active" }
 expected = { sounds = ["SpaceJump"], contact = "Absent" }
 
 [[opportunity]]
@@ -1327,7 +1454,7 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 0, left = 6, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", items = ["ScrewAttack"], submerged = "AboveLiquid", cinematic = "Inactive" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", clip_after = "spin", items = ["ScrewAttack"], submerged = "AboveLiquid", cinematic = "Inactive" }
 expected = { sounds = ["ScrewAttack"], contact = "Absent" }
 
 [[opportunity]]
@@ -1337,7 +1464,7 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 0, left = 6, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", items = ["SpaceJump", "ScrewAttack"], submerged = "AboveLiquid", cinematic = "Inactive" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", clip_after = "spin", items = ["SpaceJump", "ScrewAttack"], submerged = "AboveLiquid", cinematic = "Inactive" }
 expected = { sounds = ["ScrewAttack"], contact = "Absent" }
 
 [[opportunity]]
@@ -1347,7 +1474,7 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 0, left = 6, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", items = ["ScrewAttack"], submerged = "AboveLiquid", cinematic = "Active" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", clip_after = "spin", items = ["ScrewAttack"], submerged = "AboveLiquid", cinematic = "Active" }
 expected = { sounds = ["ScrewAttack"], contact = "Absent" }
 
 [[opportunity]]
@@ -1357,7 +1484,7 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 1, left = 9, stage = 0, laps = 0 }
-inputs = { pose = "Upright WallJumping Right Forward", pose_after = "Upright Spinning Right Forward", clip = "walljump", clip_after = "spin", items = ["ScrewAttack"], submerged = "AboveLiquid", cinematic = "Inactive" }
+inputs = { pose = { pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "walljump", clip_after = "spin", items = ["ScrewAttack"], submerged = "AboveLiquid", cinematic = "Inactive" }
 expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
@@ -1367,7 +1494,7 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 0, left = 6, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", submerged = "AboveLiquid", cinematic = "Inactive" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", clip_after = "spin", submerged = "AboveLiquid", cinematic = "Inactive" }
 expected = { sounds = ["PlainSpin"], contact = "Absent" }
 
 [[opportunity]]
@@ -1377,7 +1504,7 @@ kind = "NormalDraw"
 entries = ["SpinEnds"]
 before = { step = 2, left = 1, stage = 0, laps = 0, kept = "Spinning" }
 after = { step = 2, left = 1, stage = 0, laps = 0, kept = "Spinning" }
-inputs = { pose = "Upright Falling Right Forward" }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" } }
 expected = { sounds = ["SpinEnded"], contact = "Absent" }
 
 [[opportunity]]
@@ -1387,7 +1514,7 @@ kind = "NormalDraw"
 entries = ["SpinEnds"]
 before = { step = 2, left = 1, stage = 0, laps = 0, kept = "WallJumping" }
 after = { step = 2, left = 1, stage = 0, laps = 0, kept = "WallJumping" }
-inputs = { pose = "Upright Running Right Forward" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" } }
 expected = { sounds = ["SpinEnded"], contact = "Absent" }
 
 [[opportunity]]
@@ -1397,7 +1524,7 @@ kind = "NormalDraw"
 entries = ["SpinEnds"]
 before = { step = 2, left = 1, stage = 0, laps = 0, kept = "Spinning" }
 after = { step = 2, left = 1, stage = 0, laps = 0, kept = "Spinning" }
-inputs = { pose = "Upright Running Right Forward" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" } }
 expected = { sounds = ["SpinEnded"], contact = "Absent" }
 
 [[opportunity]]
@@ -1407,7 +1534,7 @@ kind = "NormalDraw"
 entries = ["SpinEnds"]
 before = { step = 2, left = 1, stage = 0, laps = 0, kept = "Running" }
 after = { step = 2, left = 1, stage = 0, laps = 0, kept = "Running" }
-inputs = { pose = "Upright Falling Right Forward" }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" } }
 expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
@@ -1417,7 +1544,7 @@ kind = "NormalDraw"
 entries = ["SpinEnds"]
 before = { step = 2, left = 1, stage = 0, laps = 0, kept = "Spinning" }
 after = { step = 2, left = 1, stage = 0, laps = 0, kept = "Spinning" }
-inputs = { pose = "Upright Spinning Right Forward" }
+inputs = { pose = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" } }
 expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
@@ -1427,7 +1554,7 @@ kind = "NormalDraw"
 entries = ["SpinEnds"]
 before = { step = 2, left = 1, stage = 0, laps = 0, kept = "Spinning" }
 after = { step = 2, left = 1, stage = 0, laps = 0, kept = "Spinning" }
-inputs = { pose = "Upright WallJumping Right Forward" }
+inputs = { pose = { pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" } }
 expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
@@ -1437,7 +1564,7 @@ kind = "NormalDraw"
 entries = ["SpinEnds"]
 before = { step = 2, left = 1, stage = 0, laps = 0, kept = "WallJumping" }
 after = { step = 2, left = 1, stage = 0, laps = 0, kept = "WallJumping" }
-inputs = { pose = "Upright Spinning Right Forward" }
+inputs = { pose = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" } }
 expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
@@ -1447,7 +1574,7 @@ kind = "NormalDraw"
 entries = ["SpinEnds"]
 before = { step = 2, left = 1, stage = 0, laps = 0, kept = "WallJumping" }
 after = { step = 2, left = 1, stage = 0, laps = 0, kept = "WallJumping" }
-inputs = { pose = "Upright WallJumping Right Forward" }
+inputs = { pose = { pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" } }
 expected = { sounds = [], contact = "Absent" }
 
 # a prepared frame replaces a kept spin with her running: drawing asks for nothing
@@ -1458,7 +1585,7 @@ kind = "NormalDraw"
 entries = ["SpinEnds"]
 before = { step = 2, left = 1, stage = 0, laps = 0, kept = "Spinning" }
 after = { step = 2, left = 1, stage = 0, laps = 0, kept = "Running" }
-inputs = { prepared = "Prepared", pose = "Upright Running Right Forward" }
+inputs = { prepared = "Prepared", pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" } }
 expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
@@ -1468,7 +1595,7 @@ kind = "PassageEntry"
 entries = ["AtTheDoor"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
-inputs = { pose = "Upright Spinning Right Forward", shoot_held = "Held", charge = 23 }
+inputs = { pose = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, shoot_held = "Held", charge = 23 }
 expected = { sounds = ["SpinEnded"], contact = "Absent" }
 
 [[opportunity]]
@@ -1478,7 +1605,7 @@ kind = "PassageEntry"
 entries = ["AtTheDoor"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
-inputs = { pose = "Upright WallJumping Right Forward", shoot_held = "Released", charge = 0 }
+inputs = { pose = { pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, shoot_held = "Released", charge = 0 }
 expected = { sounds = ["SpinEnded"], contact = "Absent" }
 
 [[opportunity]]
@@ -1488,7 +1615,7 @@ kind = "PassageEntry"
 entries = ["AtTheDoor"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", shoot_held = "Released", charge = 0 }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, shoot_held = "Released", charge = 0 }
 expected = { sounds = ["SamusSilence"], contact = "Absent" }
 
 [[opportunity]]
@@ -1498,7 +1625,7 @@ kind = "PassageEntry"
 entries = ["AtTheDoor"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", shoot_held = "Released", charge = 15 }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, shoot_held = "Released", charge = 15 }
 expected = { sounds = ["SamusSilence"], contact = "Absent" }
 
 [[opportunity]]
@@ -1508,7 +1635,7 @@ kind = "PassageEntry"
 entries = ["AtTheDoor"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", shoot_held = "Held", charge = 0 }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, shoot_held = "Held", charge = 0 }
 expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
@@ -1518,7 +1645,7 @@ kind = "PassageEntry"
 entries = ["AtTheDoor"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", shoot_held = "Released", charge = 16 }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, shoot_held = "Released", charge = 16 }
 expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
@@ -1528,7 +1655,7 @@ kind = "PassageEntry"
 entries = ["AtTheDoor"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", shoot_held = "Released", charge = 17 }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, shoot_held = "Released", charge = 17 }
 expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
@@ -1538,7 +1665,7 @@ kind = "PassageEntry"
 entries = ["AtTheDoor"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", shoot_held = "Released", charge = 0 }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, shoot_held = "Released", charge = 0 }
 expected = { sounds = ["SamusSilence"], contact = "Absent" }
 
 # An [[appearance_work]] is one whole frame that combines rules checked alone above: parts
@@ -1556,7 +1683,7 @@ source = "constructed"
 entries = ["CannonReadinessReset"]
 parts = ["initialization"]
 before = { step = 4, left = 9, stage = 3, laps = 1, kept = "Spinning", cannon_delay = 0, visor_delay = 7, visor_step = 5, charge_glow_position = 2 }
-inputs = { pose = "Upright Spinning Right Forward", clip = "spin" }
+inputs = { pose = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "spin" }
 sounds = []
 contact = "Absent"
 after = { step = 0, left = 0, stage = 0, laps = 0, kept = "Still", cannon_delay = 2, visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
@@ -1569,7 +1696,7 @@ source = "constructed"
 entries = ["WallJumpBranch", "SpinEnds"]
 parts = ["movement", "preparation", "drawing"]
 before = { step = 0, left = 1, kept = "WallJumping" }
-inputs = { pose = "Upright WallJumping Right Forward", clip = "walljump", pose_after = "Upright Falling Right Forward", clip_after = "fall" }
+inputs = { pose = { pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "walljump", pose_after = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "fall" }
 sounds = ["PlainSpin", "SpinEnded"]
 contact = "Absent"
 after = { step = 0, left = 9, stage = 0, laps = 0, kept = "WallJumping" }
@@ -1583,7 +1710,7 @@ source = "M0:80->81"
 entries = ["SpinEnds"]
 parts = ["movement", "preparation", "drawing"]
 before = { step = 2, left = 1, kept = "Spinning" }
-inputs = { pose = "Upright Spinning Right Forward", clip = "spin", pose_after = "Upright Falling Right Forward", clip_after = "fall" }
+inputs = { pose = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "spin", pose_after = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "fall" }
 sounds = ["SpinEnded"]
 contact = "Absent"
 after = { step = 0, left = 9, stage = 0, laps = 0, kept = "Spinning" }
@@ -1596,7 +1723,7 @@ source = "constructed"
 entries = ["SpinEnds"]
 parts = ["movement", "preparation", "drawing"]
 before = { step = 2, left = 1, kept = "Running" }
-inputs = { pose = "Upright Spinning Right Forward", clip = "spin", pose_after = "Upright Falling Right Forward", clip_after = "fall" }
+inputs = { pose = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "spin", pose_after = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "fall" }
 sounds = ["SpinEnded"]
 contact = "Absent"
 after = { step = 0, left = 9, stage = 0, laps = 0, kept = "Spinning" }
@@ -1609,7 +1736,7 @@ source = "constructed"
 entries = ["FootContact", "SpinStarts"]
 parts = ["movement", "preparation"]
 before = { step = 2, left = 1, kept = "Running" }
-inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", pose_after = "Upright Spinning Right Forward", clip_after = "spin" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "invented_stride", pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "spin" }
 sounds = ["Footstep", "PlainSpin"]
 contact = "Present"
 after = { step = 0, left = 6, stage = 0, laps = 0, kept = "Running" }
@@ -1621,7 +1748,7 @@ kind = "Contact"
 entries = ["FootContact"]
 before = { step = 2, left = 1, stage = 3, laps = 1 }
 after = { step = 3, left = 0, stage = 3, laps = 1 }
-inputs = { pose = "Upright Running Right Forward", clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "invented_stride", cinematic = "Inactive", boss = "Inactive", special_colours = "Inactive" }
 expected = { sounds = ["Footstep"], contact = "Present" }
 
 [[opportunity]]
@@ -1631,7 +1758,7 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 0, left = 9, stage = 0, laps = 0 }
-inputs = { pose = "Upright Running Right Forward", pose_after = "Upright Spinning Right Forward", clip = "run", clip_after = "spin", items = ["SpaceJump", "ScrewAttack"], submerged = "Submerged", cinematic = "Inactive", step_slowdown = 3, start_slowdown = 3 }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", clip_after = "spin", items = ["SpaceJump", "ScrewAttack"], submerged = "Submerged", cinematic = "Inactive", step_slowdown = 3, start_slowdown = 3 }
 expected = { sounds = [], contact = "Absent" }
 
 [[opportunity]]
@@ -1641,7 +1768,7 @@ kind = "PoseSelected"
 entries = ["SpinStarts"]
 before = { step = 2, left = 1, stage = 0, laps = 0 }
 after = { step = 1, left = 11, stage = 0, laps = 0 }
-inputs = { pose = "Upright Spinning Right Forward", pose_after = "Upright Spinning Left Forward", clip = "spin", clip_after = "twirl", submerged = "AboveLiquid", cinematic = "Active" }
+inputs = { pose = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "spin", clip_after = "twirl", submerged = "AboveLiquid", cinematic = "Active" }
 expected = { sounds = [], contact = "Absent" }
 
 # running to running aimed up-forward as the clip moves on to step 2: kept, with the hold the
@@ -1651,7 +1778,7 @@ id = "C-kept-run-advance"
 source = "constructed"
 entries = ["StartingClip", "ClipPlays"]
 before = { step=1, left=1 }
-inputs = { pose="Upright Running Right Forward", clip="run", pose_after="Upright Running Right UpForward", clip_after="ball" }
+inputs = { pose={ pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip="run", pose_after={ pose = { body = "Upright", action = "Running", facing = "Right", aim = "UpForward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after="ball" }
 after = { step=2, left=5, stage=0, laps=0 }
 
 # Cannon readiness histories (appearance spec section 10).
@@ -1938,7 +2065,7 @@ source = "opening:0"
 # before and after metadata, applications and unchanged colours at every slot of both banks.
 # Invented: the pose's detail apart from its Running action, and the palette fixtures.
 entries = ["OrdinaryDryColours"]
-pose_after = "Upright Running Left Forward Striding"
+pose_after = { pose = { body = "Upright", action = "Running", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Striding" }, sprite = "Plain" }
 before = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 palettes = ["current", "target"]
@@ -1948,7 +2075,7 @@ applications = 1
 id = "C-ordinary-stale"
 source = "constructed"
 entries = ["OrdinaryDryColours"]
-pose_after = "Upright Running Left Forward Striding"
+pose_after = { pose = { body = "Upright", action = "Running", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Striding" }, sprite = "Plain" }
 before = { visor_delay = 19, visor_step = 2, charge_glow_position = 4 }
 after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 palettes = ["current", "target"]
@@ -1958,7 +2085,7 @@ applications = 1
 id = "C-ordinary-pulse-suit-unreadable"
 source = "constructed"
 entries = ["OrdinaryDryColours"]
-pose_after = "Upright Running Left Forward Striding"
+pose_after = { pose = { body = "Upright", action = "Running", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Striding" }, sprite = "Plain" }
 observed = { completed_suit = "Power", pulse_suit = "Unavailable" }
 before = { visor_delay = 19, visor_step = 2, charge_glow_position = 4 }
 after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
@@ -1969,7 +2096,7 @@ applications = 1
 id = "C-ordinary-other-stride"
 source = "constructed"
 entries = ["OrdinaryDryColours"]
-pose_after = "Upright Running Right Forward Striding"
+pose_after = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Striding" }, sprite = "Plain" }
 before = { visor_delay = 0, visor_step = 5, charge_glow_position = 2 }
 after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 palettes = ["different_current", "different_target"]
@@ -1979,7 +2106,7 @@ applications = 1
 id = "C-ordinary-already-ready"
 source = "constructed"
 entries = ["OrdinaryDryColours"]
-pose_after = "Upright Running Right Forward Striding"
+pose_after = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Striding" }, sprite = "Plain" }
 before = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 palettes = ["different_current", "target"]
@@ -1989,7 +2116,7 @@ applications = 1
 id = "C-ordinary-shared-colours"
 source = "constructed"
 entries = ["OrdinaryDryColours"]
-pose_after = "Upright Running Right Forward Striding"
+pose_after = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Striding" }, sprite = "Plain" }
 before = { visor_delay = 91, visor_step = 1, charge_glow_position = 5 }
 after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 palettes = ["current", "target"]
@@ -2006,7 +2133,7 @@ source = "opening:16"
 # metadata, applications, and unchanged colours at every slot of both banks.
 # Invented: the pose's detail apart from its action, and the palette fixtures.
 entries = ["OrdinaryDryColours"]
-pose_after = "Upright Spinning Right Forward"
+pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 palettes = ["current", "target"]
@@ -2019,7 +2146,7 @@ source = "opening:29"
 # metadata, applications, and unchanged colours at every slot of both banks.
 # Invented: the pose's detail apart from its action, and the palette fixtures.
 entries = ["OrdinaryDryColours"]
-pose_after = "Upright Jumping Right Down"
+pose_after = { pose = { body = "Upright", action = "Jumping", facing = "Right", aim = "Down", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 palettes = ["current", "target"]
@@ -2032,7 +2159,7 @@ source = "opening:36"
 # metadata, applications, and unchanged colours at every slot of both banks.
 # Invented: the pose's detail apart from its action, and the palette fixtures.
 entries = ["OrdinaryDryColours"]
-pose_after = "Upright Turning(Jump) Left Forward"
+pose_after = { pose = { body = "Upright", action = { Turning = "Jump" }, facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 palettes = ["current", "target"]
@@ -2045,7 +2172,7 @@ source = "opening:57"
 # metadata, applications, and unchanged colours at every slot of both banks.
 # Invented: the pose's detail apart from its action, and the palette fixtures.
 entries = ["OrdinaryDryColours"]
-pose_after = "Upright Landing(Jump) Left Forward"
+pose_after = { pose = { body = "Upright", action = { Landing = "Jump" }, facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 palettes = ["current", "target"]
@@ -2058,7 +2185,7 @@ source = "opening:156"
 # metadata, applications, and unchanged colours at every slot of both banks.
 # Invented: the pose's detail apart from its action, and the palette fixtures.
 entries = ["OrdinaryDryColours"]
-pose_after = "Upright Still Right DownForward"
+pose_after = { pose = { body = "Upright", action = "Still", facing = "Right", aim = "DownForward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 palettes = ["current", "target"]
@@ -2071,7 +2198,7 @@ source = "opening:157"
 # metadata, applications, and unchanged colours at every slot of both banks.
 # Invented: the pose's detail apart from its action, and the palette fixtures.
 entries = ["OrdinaryDryColours"]
-pose_after = "Upright Moonwalking Left Forward"
+pose_after = { pose = { body = "Upright", action = "Moonwalking", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 palettes = ["current", "target"]
@@ -2081,7 +2208,7 @@ applications = 1
 id = "C-ordinary-spin-stale"
 source = "constructed"
 entries = ["OrdinaryDryColours"]
-pose_after = "Upright Spinning Right Forward"
+pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { visor_delay = 4, visor_step = 5, charge_glow_position = 3 }
 after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 palettes = ["current", "target"]
@@ -2091,7 +2218,7 @@ applications = 1
 id = "C-ordinary-spin-other-way"
 source = "constructed"
 entries = ["OrdinaryDryColours"]
-pose_after = "Upright Spinning Left Forward SpaceJump"
+pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "SpaceJump" }
 before = { visor_delay = 0, visor_step = 0, charge_glow_position = 1 }
 after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 palettes = ["different_current", "different_target"]
@@ -2101,7 +2228,7 @@ applications = 1
 id = "C-ordinary-jump-stale"
 source = "constructed"
 entries = ["OrdinaryDryColours"]
-pose_after = "Upright Jumping Left Forward Striding"
+pose_after = { pose = { body = "Upright", action = "Jumping", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Striding" }, sprite = "Plain" }
 before = { visor_delay = 200, visor_step = 4, charge_glow_position = 5 }
 after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 palettes = ["different_current", "target"]
@@ -2111,7 +2238,7 @@ applications = 1
 id = "C-ordinary-jump-turn-stale"
 source = "constructed"
 entries = ["OrdinaryDryColours"]
-pose_after = "Upright Turning(Jump) Right Forward"
+pose_after = { pose = { body = "Upright", action = { Turning = "Jump" }, facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { visor_delay = 3, visor_step = 2, charge_glow_position = 4 }
 after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 palettes = ["current", "different_target"]
@@ -2121,7 +2248,7 @@ applications = 1
 id = "C-ordinary-landing-stale"
 source = "constructed"
 entries = ["OrdinaryDryColours"]
-pose_after = "Upright Landing(Jump) Right Forward"
+pose_after = { pose = { body = "Upright", action = { Landing = "Jump" }, facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { visor_delay = 255, visor_step = 1, charge_glow_position = 2 }
 after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 palettes = ["current", "target"]
@@ -2131,7 +2258,7 @@ applications = 1
 id = "C-ordinary-still-stale"
 source = "constructed"
 entries = ["OrdinaryDryColours"]
-pose_after = "Upright Still Left Up"
+pose_after = { pose = { body = "Upright", action = "Still", facing = "Left", aim = "Up", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { visor_delay = 2, visor_step = 1, charge_glow_position = 2 }
 after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 palettes = ["different_current", "different_target"]
@@ -2141,7 +2268,7 @@ applications = 1
 id = "C-ordinary-moonwalk-stale"
 source = "constructed"
 entries = ["OrdinaryDryColours"]
-pose_after = "Upright Moonwalking Right UpForward"
+pose_after = { pose = { body = "Upright", action = "Moonwalking", facing = "Right", aim = "UpForward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { visor_delay = 9, visor_step = 0, charge_glow_position = 1 }
 after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
 palettes = ["current", "target"]
@@ -2153,7 +2280,7 @@ applications = 1
 id = "C-ordinary-screw-jump"
 source = "constructed"
 entries = ["OrdinaryDryColours"]
-pose_after = "Upright Jumping Right Forward"
+pose_after = { pose = { body = "Upright", action = "Jumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 items = ["ScrewAttack"]
 before = { visor_delay = 7, visor_step = 5, charge_glow_position = 2 }
 after = { visor_delay = 1, visor_step = 3, charge_glow_position = 0 }
@@ -2167,13 +2294,13 @@ based_on = "C-ordinary-stale"
 outcome = "Refused"
 applications = 0
 replacements = [
-    { pose_after = "Upright Falling Left Forward" },
-    { pose_after = "Upright TakingOff Left Forward" },
-    { pose_after = "Upright Turning(Ground) Left Forward" },
-    { pose_after = "Upright Landing(Spin) Left Forward" },
-    { pose_after = "Upright WallJumping Left Forward" },
-    { pose_after = "Crouched Still Left Forward" },
-    { pose_after = "Ball Still Left Forward" },
+    { pose_after = { pose = { body = "Upright", action = "Falling", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" } },
+    { pose_after = { pose = { body = "Upright", action = "TakingOff", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" } },
+    { pose_after = { pose = { body = "Upright", action = { Turning = "Ground" }, facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" } },
+    { pose_after = { pose = { body = "Upright", action = { Landing = "Spin" }, facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" } },
+    { pose_after = { pose = { body = "Upright", action = "WallJumping", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" } },
+    { pose_after = { pose = { body = "Crouched", action = "Still", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" } },
+    { pose_after = { pose = { body = "Ball", action = "Still", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" } },
     { completed_suit = "Gravity" },
     { completed_suit = "Varia" },
     { room_colours = "RedBackground" },
@@ -2197,7 +2324,7 @@ outcome = "Refused"
 applications = 0
 replacements = [
     { items = ["ScrewAttack"] },
-    { items = ["ScrewAttack"], pose_after = "Upright Spinning Right Forward ScrewAttack" },
+    { items = ["ScrewAttack"], pose_after = { pose = { body = "Upright", action = "Spinning", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "ScrewAttack" } },
     { completed_suit = "Varia" },
     { room_colours = "OrangeBackground" },
     { water_present = "Present" },
@@ -2324,7 +2451,7 @@ parts = ["movement", "palette", "drawing"]
 before = { count = 0 }
 energy_fell = "Fell"
 push_started = "NoPush"
-pose_after = { body = "Upright", action = "Turning" }
+pose_after = { body = "Upright", action = { Turning = "Ground" } }
 after = { count = 1, row = "before", sounds = [] }
 
 [[hurt_colours]]
@@ -3108,10 +3235,10 @@ placement = { left = 0, top = 0, look = "First" }
 id = "C-body-flat"
 source = "constructed"
 entries = ["OrdinaryBodyPicture"]
-look = ["Upright Running Right Forward", 1]
+look = [{ pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 1]
 centre = [120, 300]
 camera = [16, 200]
-art = [{ look = ["Upright Running Right Forward", 1], displacement = -3, upper = [[-8, -16, 1, 4, "Large", 2, "None"], [0, -16, 2, 4, "Small", 2, "Across"]], lower = [[-8, 0, 3, 4, "Large", 2, "None"]] }]
+art = [{ look = [{ pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 1], displacement = -3, upper = [[-8, -16, 1, 4, "Large", 2, "None"], [0, -16, 2, 4, "Small", 2, "Across"]], lower = [[-8, 0, 3, 4, "Large", 2, "None"]] }]
 draws = [
     { placing = "Wrapping", pieces = [[96, 81, 1, 4, "Large", 2, "None"], [104, 81, 2, 4, "Small", 2, "Across"]] },
     { placing = "Wrapping", pieces = [[96, 97, 3, 4, "Large", 2, "None"]] },
@@ -3121,20 +3248,20 @@ draws = [
 id = "C-body-halves"
 source = "constructed"
 entries = ["OrdinaryBodyPicture"]
-look = ["Upright Spinning Left Forward", 4]
+look = [{ pose = { body = "Upright", action = "Spinning", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 4]
 centre = [40, 60]
 camera = [0, 0]
-art = [{ look = ["Upright Spinning Left Forward", 4], displacement = 5, lower = [[-4, -4, 9, 2, "Small", 1, "Down"]] }]
+art = [{ look = [{ pose = { body = "Upright", action = "Spinning", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 4], displacement = 5, lower = [[-4, -4, 9, 2, "Small", 1, "Down"]] }]
 draws = [{ placing = "Wrapping", pieces = [[36, 61, 9, 2, "Small", 1, "Down"]] }]
 
 [[body_picture]]
 id = "C-body-chest"
 source = "constructed"
 entries = ["OrdinaryBodyPicture"]
-look = ["Upright Still Screen Forward", 0]
+look = [{ pose = { body = "Upright", action = "Still", facing = "Screen", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 0]
 centre = [128, 40]
 camera = [0, 20]
-art = [{ look = ["Upright Still Screen Forward", 0], displacement = -8, upper = [[-8, -24, 5, 4, "Large", 3, "None"]], chest = { left = 7, up = 17, tile = 33, palette = 4, priority = 3, flip = "None" }, lower = [[-8, -8, 6, 4, "Large", 3, "None"]] }]
+art = [{ look = [{ pose = { body = "Upright", action = "Still", facing = "Screen", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 0], displacement = -8, upper = [[-8, -24, 5, 4, "Large", 3, "None"]], chest = { left = 7, up = 17, tile = 33, palette = 4, priority = 3, flip = "None" }, lower = [[-8, -8, 6, 4, "Large", 3, "None"]] }]
 draws = [
     { placing = "Wrapping", pieces = [[120, -12, 5, 4, "Large", 3, "None"]] },
     { placing = "Lone", pieces = [[121, 3, 33, 4, "Small", 3, "None"]] },
@@ -3145,11 +3272,11 @@ draws = [
 id = "C-body-chest-rotating"
 source = "constructed"
 entries = ["OrdinaryBodyPicture"]
-look = ["Upright Still Screen Forward", 0]
+look = [{ pose = { body = "Upright", action = "Still", facing = "Screen", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 0]
 centre = [140, 80]
 camera = [0, 0]
 rotating = { pivot = [128, 100], view = [240, 32] }
-art = [{ look = ["Upright Still Screen Forward", 0], displacement = -8, upper = [[-8, -24, 5, 4, "Large", 3, "None"]], chest = { left = 7, up = 17, tile = 33, palette = 4, priority = 3, flip = "Across" }, lower = [[-8, -8, 6, 4, "Large", 3, "None"]] }]
+art = [{ look = [{ pose = { body = "Upright", action = "Still", facing = "Screen", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 0], displacement = -8, upper = [[-8, -24, 5, 4, "Large", 3, "None"]], chest = { left = 7, up = 17, tile = 33, palette = 4, priority = 3, flip = "Across" }, lower = [[-8, -8, 6, 4, "Large", 3, "None"]] }]
 draws = [
     { placing = "Wrapping", pieces = [[133, 52, 5, 4, "Large", 3, "None"]] },
     { placing = "Lone", pieces = [[133, 63, 33, 4, "Small", 3, "Across"]] },
@@ -3160,11 +3287,11 @@ draws = [
 id = "C-body-rotating"
 source = "constructed"
 entries = ["OrdinaryBodyPicture"]
-look = ["Upright Running Left DownForward", 2]
+look = [{ pose = { body = "Upright", action = "Running", facing = "Left", aim = "DownForward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 2]
 centre = [60, 900]
 camera = [0, 860]
 rotating = { pivot = [128, 1008], view = [250, -13] }
-art = [{ look = ["Upright Running Left DownForward", 2], displacement = 2, upper = [[-8, -16, 1, 0, "Large", 0, "None"]], lower = [[-8, 0, 2, 0, "Small", 1, "Both"]] }]
+art = [{ look = [{ pose = { body = "Upright", action = "Running", facing = "Left", aim = "DownForward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 2], displacement = 2, upper = [[-8, -16, 1, 0, "Large", 0, "None"]], lower = [[-8, 0, 2, 0, "Small", 1, "Both"]] }]
 draws = [
     { placing = "Wrapping", pieces = [[47, 33, 1, 0, "Large", 0, "None"]] },
     { placing = "Wrapping", pieces = [[47, 49, 2, 0, "Small", 1, "Both"]] },
@@ -3174,32 +3301,32 @@ draws = [
 id = "C-body-wrap"
 source = "constructed"
 entries = ["OrdinaryBodyPicture"]
-look = ["Upright Jumping Right Forward Striding", 0]
+look = [{ pose = { body = "Upright", action = "Jumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Striding" }, sprite = "Plain" }, 0]
 centre = [5, 10]
 camera = [65530, 65500]
-art = [{ look = ["Upright Jumping Right Forward Striding", 0], displacement = 0, upper = [[-16, -8, 7, 1, "Large", 2, "None"]] }]
+art = [{ look = [{ pose = { body = "Upright", action = "Jumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Striding" }, sprite = "Plain" }, 0], displacement = 0, upper = [[-16, -8, 7, 1, "Large", 2, "None"]] }]
 draws = [{ placing = "Wrapping", pieces = [[-5, 38, 7, 1, "Large", 2, "None"]] }]
 
 [[body_picture]]
 id = "C-body-missing-figure"
 source = "constructed"
 entries = ["OrdinaryBodyPicture"]
-look = ["Upright Running Left Forward", 0]
+look = [{ pose = { body = "Upright", action = "Running", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 0]
 centre = [100, 100]
 camera = [0, 0]
-art = [{ look = ["Upright Running Right Forward", 0], displacement = 0, upper = [[0, 0, 1, 0, "Small", 0, "None"]] }]
+art = [{ look = [{ pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 0], displacement = 0, upper = [[0, 0, 1, 0, "Small", 0, "None"]] }]
 missing = "Missing"
 
 [[body_picture]]
 id = "C-body-missing-step"
 source = "constructed"
 entries = ["OrdinaryBodyPicture"]
-look = ["Upright Running Right Forward", 2]
+look = [{ pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 2]
 centre = [100, 100]
 camera = [0, 0]
 art = [
-    { look = ["Upright Running Right Forward", 0], displacement = 0, upper = [[0, 0, 1, 0, "Small", 0, "None"]] },
-    { look = ["Upright Running Right Forward", 1], displacement = 0, upper = [[0, 0, 2, 0, "Small", 0, "None"]] },
+    { look = [{ pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 0], displacement = 0, upper = [[0, 0, 1, 0, "Small", 0, "None"]] },
+    { look = [{ pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 1], displacement = 0, upper = [[0, 0, 2, 0, "Small", 0, "None"]] },
 ]
 missing = "Missing"
 
@@ -3207,10 +3334,10 @@ missing = "Missing"
 id = "R-body-fight"
 source = "chain-any-0006-E0B5:609"
 entries = ["OrdinaryBodyPicture"]
-look = ["Upright Recoiling Right Forward", 0]
+look = [{ pose = { body = "Upright", action = "Recoiling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 0]
 centre = [216, 187]
 camera = [0, 0]
-art = [{ look = ["Upright Recoiling Right Forward", 0], displacement = -6, upper = [[0, 0, 1, 0, "Large", 2, "None"]], lower = [[0, 0, 2, 0, "Large", 2, "None"]] }]
+art = [{ look = [{ pose = { body = "Upright", action = "Recoiling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 0], displacement = -6, upper = [[0, 0, 1, 0, "Large", 2, "None"]], lower = [[0, 0, 2, 0, "Large", 2, "None"]] }]
 draws = [
     { placing = "Wrapping", pieces = [[216, 181, 1, 0, "Large", 2, "None"]] },
     { placing = "Wrapping", pieces = [[216, 181, 2, 0, "Large", 2, "None"]] },
@@ -3220,10 +3347,10 @@ draws = [
 id = "R-body-chest"
 source = "chain-any-0001-DF45:0"
 entries = ["OrdinaryBodyPicture"]
-look = ["Upright Still Screen Forward", 0]
+look = [{ pose = { body = "Upright", action = "Still", facing = "Screen", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 0]
 centre = [128, 0]
 camera = [0, 0]
-art = [{ look = ["Upright Still Screen Forward", 0], displacement = -8, upper = [[0, 0, 1, 0, "Large", 2, "None"]], chest = { left = 7, up = 17, tile = 2, palette = 0, priority = 2, flip = "None" }, lower = [[0, 0, 3, 0, "Large", 2, "None"]] }]
+art = [{ look = [{ pose = { body = "Upright", action = "Still", facing = "Screen", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 0], displacement = -8, upper = [[0, 0, 1, 0, "Large", 2, "None"]], chest = { left = 7, up = 17, tile = 2, palette = 0, priority = 2, flip = "None" }, lower = [[0, 0, 3, 0, "Large", 2, "None"]] }]
 draws = [
     { placing = "Wrapping", pieces = [[128, -8, 1, 0, "Large", 2, "None"]] },
     { placing = "Lone", pieces = [[121, -17, 2, 0, "Small", 2, "None"]] },
@@ -3234,11 +3361,11 @@ draws = [
 id = "R-body-rotating"
 source = "chain-any-0011-DF45:160"
 entries = ["OrdinaryBodyPicture"]
-look = ["Upright Running Left DownForward", 2]
+look = [{ pose = { body = "Upright", action = "Running", facing = "Left", aim = "DownForward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 2]
 centre = [155, 75]
 camera = [0, 0]
 rotating = { pivot = [128, 1008], view = [255, 18] }
-art = [{ look = ["Upright Running Left DownForward", 2], displacement = -6, upper = [[0, 0, 1, 0, "Large", 2, "None"]], lower = [[0, 0, 2, 0, "Large", 2, "None"]] }]
+art = [{ look = [{ pose = { body = "Upright", action = "Running", facing = "Left", aim = "DownForward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 2], displacement = -6, upper = [[0, 0, 1, 0, "Large", 2, "None"]], lower = [[0, 0, 2, 0, "Large", 2, "None"]] }]
 draws = [
     { placing = "Wrapping", pieces = [[219, 75, 1, 0, "Large", 2, "None"]] },
     { placing = "Wrapping", pieces = [[219, 75, 2, 0, "Large", 2, "None"]] },
@@ -3323,8 +3450,8 @@ held = "Visible"
 id = "R-recoil-start"
 source = "chain-any-0006-E0B5:1263"
 entries = ["RecoilRestart"]
-figure = "Upright Jumping Right Forward Striding"
-figure_after = "Upright Recoiling Right Forward"
+figure = { pose = { body = "Upright", action = "Jumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Striding" }, sprite = "Plain" }
+figure_after = { pose = { body = "Upright", action = "Recoiling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { step = 1, left = 1, kept = "Jumping" }
 hold = 2
 start_slowdown = 0
@@ -3335,8 +3462,8 @@ spin_ends = "Absent"
 id = "C-recoil-slowed"
 source = "constructed"
 entries = ["RecoilRestart"]
-figure = "Upright Running Left Forward"
-figure_after = "Upright Recoiling Left Forward"
+figure = { pose = { body = "Upright", action = "Running", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
+figure_after = { pose = { body = "Upright", action = "Recoiling", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { step = 3, left = 5, kept = "Running" }
 hold = 2
 start_slowdown = 3
@@ -3347,8 +3474,8 @@ spin_ends = "Absent"
 id = "C-recoil-kept"
 source = "constructed"
 entries = ["RecoilRestart"]
-figure = "Upright Spinning Left Forward"
-figure_after = "Upright Recoiling Left Forward"
+figure = { pose = { body = "Upright", action = "Spinning", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
+figure_after = { pose = { body = "Upright", action = "Recoiling", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { step = 6, left = 2, kept = "Still" }
 hold = 7
 start_slowdown = 0
@@ -3363,55 +3490,55 @@ spin_ends = "Present"
 id = "R-reach-stand"
 source = "chain-any-0011-DF45:164"
 entries = ["ElevatorReachStance"]
-figure = "Upright Running Left Forward"
+figure = { pose = { body = "Upright", action = "Running", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { step = 3, left = 1 }
 reach = { side = "Left", clip = "Starts" }
 hold = 10
-figure_after = "Upright Still Left Forward"
+figure_after = { pose = { body = "Upright", action = "Still", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 after = { step = 0, left = 10 }
 
 [[elevator_reach]]
 id = "C-reach-right"
 source = "constructed"
 entries = ["ElevatorReachStance"]
-figure = "Upright Jumping Right Forward Striding"
+figure = { pose = { body = "Upright", action = "Jumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Striding" }, sprite = "Plain" }
 before = { step = 2, left = 7 }
 reach = { side = "Right", clip = "Starts" }
 hold = 4
-figure_after = "Upright Still Right Forward"
+figure_after = { pose = { body = "Upright", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 after = { step = 0, left = 4 }
 
 [[elevator_reach]]
 id = "C-reach-slowed"
 source = "constructed"
 entries = ["ElevatorReachStance"]
-figure = "Upright Running Right Forward"
+figure = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { step = 4, left = 2 }
 reach = { side = "Right", clip = "Starts" }
 hold = 6
 start_slowdown = 3
-figure_after = "Upright Still Right Forward"
+figure_after = { pose = { body = "Upright", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 after = { step = 0, left = 9 }
 
 [[elevator_reach]]
 id = "C-reach-kept"
 source = "constructed"
 entries = ["ElevatorReachStance"]
-figure = "Upright Still Left Forward"
+figure = { pose = { body = "Upright", action = "Still", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { step = 2, left = 3 }
 reach = { side = "Left", clip = "Keeps" }
 hold = 9
-figure_after = "Upright Still Left Forward"
+figure_after = { pose = { body = "Upright", action = "Still", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 after = { step = 2, left = 3 }
 
 [[elevator_reach]]
 id = "C-reach-none"
 source = "constructed"
 entries = ["ElevatorReachStance"]
-figure = "Upright Running Right Forward"
+figure = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { step = 1, left = 3 }
 hold = 9
-figure_after = "Upright Running Right Forward"
+figure_after = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 after = { step = 1, left = 3 }
 
 # The dash her clip reads (spec §19, DashFromMoves): movement's three reports and the dash.
@@ -3497,32 +3624,32 @@ dash = "On"
 id = "R-dust-arrival-wall"
 source = "chain-any-0011-DF45:10"
 entries = ["DustArrives"]
-moves = { pose_change = "Upright WallJumping Left Forward", centre = [204, 598], touchdown = "Held" }
-half_heights = [["Upright WallJumping Left Forward", 19]]
+moves = { pose_change = { pose = { body = "Upright", action = "WallJumping", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, centre = [204, 598], touchdown = "Held" }
+half_heights = [[{ pose = { body = "Upright", action = "WallJumping", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 19]]
 arrival = { WallJump = { facing = "Left", centre = [204, 598], half_height = 19 } }
 
 [[dust_arrival]]
 id = "R-dust-arrival-touchdown"
 source = "chain-any-0011-DF45:45"
 entries = ["DustArrives"]
-moves = { pose_change = "Upright Landing(Jump) Left Forward", centre = [163, 475], touchdown = "Published" }
-half_heights = [["Upright Landing(Jump) Left Forward", 20]]
+moves = { pose_change = { pose = { body = "Upright", action = { Landing = "Jump" }, facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, centre = [163, 475], touchdown = "Published" }
+half_heights = [[{ pose = { body = "Upright", action = { Landing = "Jump" }, facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 20]]
 arrival = "DryTouchdown"
 
 [[dust_arrival]]
 id = "C-dust-arrival-both"
 source = "constructed"
 entries = ["DustArrives"]
-moves = { pose_change = "Upright WallJumping Right Forward", centre = [70, 300], touchdown = "Published" }
-half_heights = [["Upright WallJumping Right Forward", 13]]
+moves = { pose_change = { pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, centre = [70, 300], touchdown = "Published" }
+half_heights = [[{ pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 13]]
 arrival = { WallJump = { facing = "Right", centre = [70, 300], half_height = 13 } }
 
 [[dust_arrival]]
 id = "C-dust-arrival-none"
 source = "constructed"
 entries = ["DustArrives"]
-moves = { pose_change = "Upright Spinning Left Forward", centre = [70, 300], touchdown = "Held" }
-half_heights = [["Upright Spinning Left Forward", 13]]
+moves = { pose_change = { pose = { body = "Upright", action = "Spinning", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, centre = [70, 300], touchdown = "Held" }
+half_heights = [[{ pose = { body = "Upright", action = "Spinning", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, 13]]
 arrival = "None"
 
 [[dust_arrival]]
@@ -3542,8 +3669,8 @@ source = "chain-any-0011-DF45:45"
 entries = ["TouchdownAtmosphere"]
 touchdown = "Published"
 air = "Dry"
-figure = "Upright Landing(Jump) Left Forward"
-report = { Cleared = "Upright Landing(Jump) Left Forward" }
+figure = { pose = { body = "Upright", action = { Landing = "Jump" }, facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
+report = { Cleared = { pose = { body = "Upright", action = { Landing = "Jump" }, facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" } }
 
 [[touchdown_atmosphere]]
 id = "C-touchdown-dry"
@@ -3551,8 +3678,8 @@ source = "constructed"
 entries = ["TouchdownAtmosphere"]
 touchdown = "Published"
 air = "Dry"
-figure = "Crouched Still Right Forward"
-report = { Cleared = "Crouched Still Right Forward" }
+figure = { pose = { body = "Crouched", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
+report = { Cleared = { pose = { body = "Crouched", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" } }
 
 [[touchdown_atmosphere]]
 id = "C-touchdown-other-air"
@@ -3560,7 +3687,7 @@ source = "constructed"
 entries = ["TouchdownAtmosphere"]
 touchdown = "Published"
 air = "Other"
-figure = "Crouched Still Right Forward"
+figure = { pose = { body = "Crouched", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 report = "Unsupported"
 
 [[touchdown_atmosphere]]
@@ -3569,7 +3696,7 @@ source = "constructed"
 entries = ["TouchdownAtmosphere"]
 touchdown = "Held"
 air = "Dry"
-figure = "Upright Running Right Forward"
+figure = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 report = "None"
 
 # Her clip when the intro stands her facing left (spec §21, PlacedStandingLeft). Each
@@ -3592,9 +3719,9 @@ id = "R-place-room-start"
 source = "any-intro-2219:0"
 entries = ["PlacedStandingLeft"]
 placement = "RoomStart"
-placed = "Upright Still Left Forward"
-figure = "Upright Still Screen Forward"
-remembered = "Upright Still Screen Forward"
+placed = { pose = { body = "Upright", action = "Still", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
+figure = { pose = { body = "Upright", action = "Still", facing = "Screen", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
+remembered = { pose = { body = "Upright", action = "Still", facing = "Screen", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { step = 0, left = 0 }
 hold = 10
 after = { step = 0, left = 10 }
@@ -3604,9 +3731,9 @@ id = "R-place-handoff"
 source = "any-intro-2219:395-396"
 entries = ["PlacedStandingLeft"]
 placement = "Handoff"
-placed = "Upright Still Left Forward"
-figure = "Upright Still Left Forward"
-remembered = "Upright Still Left Forward"
+placed = { pose = { body = "Upright", action = "Still", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
+figure = { pose = { body = "Upright", action = "Still", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
+remembered = { pose = { body = "Upright", action = "Still", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { step = 0, left = 15 }
 hold = 10
 after = { step = 0, left = 15 }
@@ -3616,9 +3743,9 @@ id = "R-place-discovery-start"
 source = "any-intro-2219:1297-1298"
 entries = ["PlacedStandingLeft"]
 placement = "RoomStart"
-placed = "Upright Still Left Forward"
-figure = "Upright Still Left Forward"
-remembered = "Upright Still Left Forward"
+placed = { pose = { body = "Upright", action = "Still", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
+figure = { pose = { body = "Upright", action = "Still", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
+remembered = { pose = { body = "Upright", action = "Still", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { step = 0, left = 3 }
 hold = 10
 after = { step = 0, left = 3 }
@@ -3630,9 +3757,9 @@ id = "C-place-from-recoil"
 source = "constructed"
 entries = ["PlacedStandingLeft"]
 placement = "Handoff"
-placed = "Upright Still Left Forward"
-figure = "Upright Recoiling Left Forward"
-remembered = "Upright Recoiling Left Forward"
+placed = { pose = { body = "Upright", action = "Still", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
+figure = { pose = { body = "Upright", action = "Recoiling", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
+remembered = { pose = { body = "Upright", action = "Recoiling", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { step = 1, left = 7 }
 hold = 10
 after = { step = 0, left = 10 }
@@ -3644,9 +3771,9 @@ id = "C-place-remembered-only"
 source = "constructed"
 entries = ["PlacedStandingLeft"]
 placement = "Handoff"
-placed = "Upright Still Left Forward"
-figure = "Upright Running Left Forward"
-remembered = "Upright Still Left Forward"
+placed = { pose = { body = "Upright", action = "Still", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
+figure = { pose = { body = "Upright", action = "Running", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
+remembered = { pose = { body = "Upright", action = "Still", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { step = 3, left = 2 }
 hold = 6
 after = { step = 3, left = 2 }
@@ -3657,9 +3784,9 @@ id = "C-place-slowed"
 source = "constructed"
 entries = ["PlacedStandingLeft"]
 placement = "RoomStart"
-placed = "Upright Still Left Forward"
-figure = "Upright Falling Left Forward"
-remembered = "Upright Falling Left Forward"
+placed = { pose = { body = "Upright", action = "Still", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
+figure = { pose = { body = "Upright", action = "Falling", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
+remembered = { pose = { body = "Upright", action = "Falling", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { step = 2, left = 4 }
 hold = 6
 start_slowdown = 3
@@ -3671,8 +3798,8 @@ id = "C-place-none"
 source = "constructed"
 entries = ["PlacedStandingLeft"]
 placement = "None"
-figure = "Upright Running Left Forward"
-remembered = "Upright Falling Left Forward"
+figure = { pose = { body = "Upright", action = "Running", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
+remembered = { pose = { body = "Upright", action = "Falling", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }
 before = { step = 3, left = 2 }
 hold = 6
 after = { step = 3, left = 2 }
@@ -3682,25 +3809,31 @@ after = { step = 3, left = 2 }
 
 [[append]]
 id = "C-ordinary-append-projected"
+example = "projected"
 entries = ["OrdinaryBodyAppends"]
 start = 13
 centre = [120, 80]
 pivot = [100, 100]
 view = [192, 64]
 layer_origin = [125, 75]
-displacement = 4
 projected = [120, 90]
 art_origin = [-5, 19]
-upper_offsets = [[2, -3], [260, -21]]
-chest_offset = [3, 4]
-lower_offsets = [[-252, 0]]
-signed_positions = [[-3, 16], [255, -2], [-8, 1], [-257, 19]]
-plane_positions = [[509, 16], [255, 254], [504, 1], [255, 19]]
-groups = ["Wrapping", "Lone", "Wrapping"]
-group_counts = [2, 1, 1]
-sizes = ["Large", "Small", "Small", "Large"]
-# Picture, palette, priority, and flip.
-looks = [[33, 2, 1, "None"], [34, 3, 2, "Across"], [35, 4, 0, "Down"], [36, 5, 3, "Both"]]
+picture.displacement = 4
+picture.upper = [
+  { position = { x = 2, y = -3 }, style = { tile = 33, palette = 2, priority = 1, size = "Large", flip = "None" } },
+  { position = { x = 260, y = -21 }, style = { tile = 34, palette = 3, priority = 2, size = "Small", flip = "Across" } },
+]
+picture.chest = { left = 3, up = 4, tile = 35, palette = 4, priority = 0, flip = "Down" }
+picture.lower = [
+  { position = { x = -252, y = 0 }, style = { tile = 36, palette = 5, priority = 3, size = "Large", flip = "Both" } },
+]
+groups = [{ placing = "Wrapping", pieces = 2 }, { placing = "Lone", pieces = 1 }, { placing = "Wrapping", pieces = 1 }]
+writes = [
+  { signed = [-3, 16], plane = [509, 16], look = { picture = 33, colour_row = 2, priority = 1, size = "large", flip = "None" } },
+  { signed = [255, -2], plane = [255, 254], look = { picture = 34, colour_row = 3, priority = 2, size = "small", flip = "Across" } },
+  { signed = [-8, 1], plane = [504, 1], look = { picture = 35, colour_row = 4, priority = 0, size = "small", flip = "Down" } },
+  { signed = [-257, 19], plane = [255, 19], look = { picture = 36, colour_row = 5, priority = 3, size = "large", flip = "Both" } },
+]
 existing_settings = [0, 0, 1, 0]
 introduced_settings = [3, 0, 0, 2]
 final_settings = [3, 0, 1, 2]
@@ -3710,16 +3843,17 @@ span = [13, 17]
 
 [[append]]
 id = "C-ordinary-append-wrap"
+example = "wrap"
 entries = ["OrdinaryBodyAppends"]
 start = 127
-groups = ["Wrapping", "Lone", "Wrapping"]
-group_counts = [2, 1, 1]
+groups = [{ placing = "Wrapping", pieces = 2 }, { placing = "Lone", pieces = 1 }, { placing = "Wrapping", pieces = 1 }]
 slots = [127, 0, 1, 2]
 span = [127, 3]
 cleanup_on_publish = [3, 127]
 
 [[append]]
 id = "C-ordinary-append-empty"
+example = "empty"
 entries = ["OrdinaryBodyAppends"]
 start = 13
 cases = [
@@ -3731,10 +3865,11 @@ cases = [
 
 [[append]]
 id = "C-ordinary-append-malformed"
+example = "malformed"
 entries = ["OrdinaryBodyAppends"]
 start = 13
-raw_look = [1025, 15, 7, "Across"]
-normalized_look = [1, 7, 3, "Across"]
+raw_look = { tile = 1025, palette = 15, priority = 7, size = "Small", flip = "Across" }
+normalized_look = { picture = 1, colour_row = 7, priority = 3, size = "small", flip = "Across" }
 attributes_byte = 126
 cases = [
   { art = "OversizedUpper", group_counts = [65536], refusal = "Pieces", next = 13 },
@@ -3742,10 +3877,10 @@ cases = [
 
 [[append]]
 id = "C-ordinary-append-late-refusal"
+example = "late-refusal"
 entries = ["OrdinaryBodyAppends"]
 start = 127
-groups = ["Wrapping", "Lone", "Wrapping"]
-group_counts = [1, 1, 65536]
+groups = [{ placing = "Wrapping", pieces = 1 }, { placing = "Lone", pieces = 1 }, { placing = "Wrapping", pieces = 65536 }]
 # First upper fills slot 127 and wraps. The chest then takes slot 0.
 # The lower count, checked at its own group, refuses and leaves the cursor at 1.
 written_slots = [127, 0]
@@ -3755,10 +3890,10 @@ span = "NoResult"
 
 [[append]]
 id = "C-ordinary-append-stray"
+example = "stray"
 entries = ["OrdinaryBodyAppends"]
 start = 127
-groups = ["Lone", "Wrapping"]
-group_counts = [1, 2]
+groups = [{ placing = "Lone", pieces = 1 }, { placing = "Wrapping", pieces = 2 }]
 # The chest fills slot 127. The first lower-map piece is large and would land beyond.
 # Both lower-map writes are withheld, including the second otherwise-valid slot.
 first_lower_settings = 2
@@ -3769,6 +3904,7 @@ span = "NoResult"
 
 [[append]]
 id = "C-ordinary-append-missing-step"
+example = "missing-step"
 entries = ["OrdinaryBodyAppends"]
 cases = [
   { missing = "SelectedFigure", refusal = "SamusBody", opens_picture = "Unread" },
@@ -3781,11 +3917,11 @@ after_settings = [3, 1]
 
 [[append]]
 id = "C-ordinary-append-reach"
+example = "reach"
 entries = ["OrdinaryBodyAppends"]
 start = 135
-groups = ["Lone", "Wrapping"]
-group_counts = [1, 1]
-written_slots = ["beyond:7"]
+groups = [{ placing = "Lone", pieces = 1 }, { placing = "Wrapping", pieces = 1 }]
+written_slots = [{ Beyond = 7 }]
 refusal = "PastTheReach"
 next = 136
 span = "NoResult"
@@ -3796,7 +3932,7 @@ id = "C-program-zero-count"
 source = "constructed"
 entries = ["ClipPlays", "RisingHold", "AppearanceProgram"]
 before = { step = 1, left = 0 }
-inputs = { pose = "Upright Jumping Right Forward", clip = "jump" }
+inputs = { pose = { pose = { body = "Upright", action = "Jumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "jump" }
 after = { step = 2, left = 12, stage = 0, laps = 0 }
 
 # The last allowed saved position keeps its exact time when there is no successor.
@@ -3805,12 +3941,15 @@ id = "C-program-position-limit"
 source = "constructed"
 entries = ["ClipPlays", "AppearanceProgram"]
 before = { step = 255, left = 0 }
-ahead = { end = "None", turned_far = "NotFarEnough" }
-inputs = { pose = "Upright Falling Right Forward", clip = "blink" }
+ahead = { turned_far = "NotFarEnough" }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "blink" }
 after = { step = 255, left = 0, stage = 0, laps = 0 }
 
 [clips.program_handover]
-steps = ["127", "again 0"]
+steps = [
+    { Show = { hold = 127 } },
+    { Family = { Again = 0 } },
+]
 
 # Both slowdowns can make the started time greater than its content hold's bound.
 [[vector]]
@@ -3819,7 +3958,7 @@ source = "constructed"
 entries = ["AppearanceProgram", "HandOverSlowdown", "ClipEnds", "StartingClip"]
 before = { step = 3, left = 1 }
 ahead = { end = "End" }
-inputs = { pose = "Crouched Crouching Right Forward", clip = "fold", pose_after = "Crouched Still Right Forward", clip_after = "program_handover", step_slowdown = 3, start_slowdown = 3, handed_over = "HandedOver" }
+inputs = { pose = { pose = { body = "Crouched", action = "Crouching", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "fold", pose_after = { pose = { body = "Crouched", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "program_handover", step_slowdown = 3, start_slowdown = 3, handed_over = "HandedOver" }
 after = { step = 0, left = 133, stage = 0, laps = 0 }
 
 # The backward jump, wait, rest, held frame and next show use the selected position.
@@ -3832,19 +3971,28 @@ initial_base = { body = "raised", tiles = "arm" }
 initial_look = { body = "raised", tiles = "arm" }
 
 [program_look.clips.blink]
-steps = ["2", "rest", "1", "again 0"]
+steps = [
+    { Show = { hold = 2 } },
+    { Family = "Rest" },
+    { Show = { hold = 1 } },
+    { Family = { Again = 0 } },
+]
 [program_look.base.blink]
-step_0 = { body = "lowered", tiles = "legs" }
-step_1 = { body = "paused", tiles = "boot" }
-step_2 = { body = "raised", tiles = "arm" }
+rows = [
+    { step = 0, art = { body = "lowered", tiles = "legs" } },
+    { step = 1, art = { body = "paused", tiles = "boot" } },
+    { step = 2, art = { body = "raised", tiles = "arm" } },
+]
 [program_look.replacement.blink]
-step_0 = { body = "kneeling", tiles = "knees" }
-step_1 = { body = "stationary", tiles = "heels" }
+rows = [
+    { step = 0, art = { body = "kneeling", tiles = "knees" } },
+    { step = 1, art = { body = "stationary", tiles = "heels" } },
+]
 
 [[program_look.cut]]
 parts = ["movement"]
-inputs = { pose = "Upright Falling Right Forward", clip = "blink" }
-ahead = { end = "None", turned_far = "NotFarEnough" }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "blink" }
+ahead = { turned_far = "NotFarEnough" }
 after = { step = 0, left = 2, stage = 0, laps = 0 }
 sounds = []
 base = { body = "lowered", tiles = "legs" }
@@ -3852,8 +4000,8 @@ look = { body = "kneeling", tiles = "knees" }
 
 [[program_look.cut]]
 parts = ["movement"]
-inputs = { pose = "Upright Falling Right Forward", clip = "blink" }
-ahead = { end = "None", turned_far = "NotFarEnough" }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "blink" }
+ahead = { turned_far = "NotFarEnough" }
 after = { step = 0, left = 1, stage = 0, laps = 0 }
 sounds = []
 base = { body = "lowered", tiles = "legs" }
@@ -3861,8 +4009,8 @@ look = { body = "kneeling", tiles = "knees" }
 
 [[program_look.cut]]
 parts = ["movement"]
-inputs = { pose = "Upright Falling Right Forward", clip = "blink", step_slowdown = 3 }
-ahead = { end = "None", turned_far = "NotFarEnough" }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "blink", step_slowdown = 3 }
+ahead = { turned_far = "NotFarEnough" }
 after = { step = 1, left = 0, stage = 0, laps = 0 }
 sounds = []
 base = { body = "paused", tiles = "boot" }
@@ -3870,8 +4018,8 @@ look = { body = "stationary", tiles = "heels" }
 
 [[program_look.cut]]
 parts = []
-inputs = { pose = "Upright Falling Right Forward", clip = "blink" }
-ahead = { end = "None", turned_far = "NotFarEnough" }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "blink" }
+ahead = { turned_far = "NotFarEnough" }
 after = { step = 1, left = 0, stage = 0, laps = 0 }
 sounds = []
 base = { body = "paused", tiles = "boot" }
@@ -3879,8 +4027,8 @@ look = { body = "stationary", tiles = "heels" }
 
 [[program_look.cut]]
 parts = ["movement"]
-inputs = { pose = "Upright Falling Right Forward", clip = "blink" }
-ahead = { end = "None", turned_far = "NotFarEnough" }
+inputs = { pose = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "blink" }
+ahead = { turned_far = "NotFarEnough" }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
 sounds = []
 base = { body = "raised", tiles = "arm" }
@@ -3896,23 +4044,40 @@ initial_base = { body = "coiled", tiles = "boots" }
 initial_look = { body = "coiled", tiles = "boots" }
 
 [program_look.clips.vault]
-steps = ["3", "branch 2 4 6", "2", "again 0", "2", "again 0", "2", "again 0"]
+steps = [
+    { Show = { hold = 3 } },
+    { Family = { Branch = { spin = 2, space_jump = 4, screw_attack = 6 } } },
+    { Show = { hold = 2 } },
+    { Family = { Again = 0 } },
+    { Show = { hold = 2 } },
+    { Family = { Again = 0 } },
+    { Show = { hold = 2 } },
+    { Family = { Again = 0 } },
+]
 kick = 6
 [program_look.base.vault]
-step_0 = { body = "coiled", tiles = "boots" }
-step_6 = { body = "spinning", tiles = "shoulders" }
+rows = [
+    { step = 0, art = { body = "coiled", tiles = "boots" } },
+    { step = 6, art = { body = "spinning", tiles = "shoulders" } },
+]
 [program_look.replacement.vault]
-step_6 = { body = "somersaulting", tiles = "sleeves" }
+rows = [
+    { step = 6, art = { body = "somersaulting", tiles = "sleeves" } },
+]
 
 [program_look.base.fall]
-step_0 = { body = "falling", tiles = "arms" }
+rows = [
+    { step = 0, art = { body = "falling", tiles = "arms" } },
+]
 [program_look.replacement.fall]
-step_0 = { body = "uncoiling", tiles = "elbows" }
+rows = [
+    { step = 0, art = { body = "uncoiling", tiles = "elbows" } },
+]
 
 [[program_look.cut]]
 parts = ["movement"]
-inputs = { pose = "Upright WallJumping Right Forward", clip = "vault", items = ["ScrewAttack", "SpaceJump"] }
-ahead = { end = "None", turned_far = "NotFarEnough" }
+inputs = { pose = { pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "vault", items = ["ScrewAttack", "SpaceJump"] }
+ahead = { turned_far = "NotFarEnough" }
 after = { step = 6, left = 2, stage = 0, laps = 0 }
 sounds = ["ScrewAttack"]
 base = { body = "spinning", tiles = "shoulders" }
@@ -3920,8 +4085,8 @@ look = { body = "somersaulting", tiles = "sleeves" }
 
 [[program_look.cut]]
 parts = ["movement"]
-inputs = { pose = "Upright WallJumping Right Forward", clip = "vault", items = ["ScrewAttack", "SpaceJump"] }
-ahead = { end = "None", turned_far = "FarEnough" }
+inputs = { pose = { pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "vault", items = ["ScrewAttack", "SpaceJump"] }
+ahead = { turned_far = "FarEnough" }
 after = { step = 6, left = 1, stage = 0, laps = 0 }
 sounds = []
 base = { body = "spinning", tiles = "shoulders" }
@@ -3929,8 +4094,8 @@ look = { body = "somersaulting", tiles = "sleeves" }
 
 [[program_look.cut]]
 parts = ["movement"]
-inputs = { pose = "Upright WallJumping Right Forward", clip = "vault", items = ["ScrewAttack", "SpaceJump"] }
-ahead = { end = "None", turned_far = "FarEnough" }
+inputs = { pose = { pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "vault", items = ["ScrewAttack", "SpaceJump"] }
+ahead = { turned_far = "FarEnough" }
 after = { step = 0, left = 3, stage = 0, laps = 0 }
 sounds = []
 base = { body = "coiled", tiles = "boots" }
@@ -3938,8 +4103,8 @@ look = { body = "coiled", tiles = "boots" }
 
 [[program_look.cut]]
 parts = ["movement"]
-inputs = { pose = "Upright WallJumping Right Forward", clip = "vault", items = ["ScrewAttack", "SpaceJump"] }
-ahead = { end = "None", turned_far = "NotFarEnough" }
+inputs = { pose = { pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "vault", items = ["ScrewAttack", "SpaceJump"] }
+ahead = { turned_far = "NotFarEnough" }
 after = { step = 0, left = 2, stage = 0, laps = 0 }
 sounds = []
 base = { body = "coiled", tiles = "boots" }
@@ -3947,8 +4112,8 @@ look = { body = "coiled", tiles = "boots" }
 
 [[program_look.cut]]
 parts = ["movement"]
-inputs = { pose = "Upright WallJumping Right Forward", clip = "vault", items = ["ScrewAttack", "SpaceJump"] }
-ahead = { end = "None", turned_far = "NotFarEnough" }
+inputs = { pose = { pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "vault", items = ["ScrewAttack", "SpaceJump"] }
+ahead = { turned_far = "NotFarEnough" }
 after = { step = 0, left = 1, stage = 0, laps = 0 }
 sounds = []
 base = { body = "coiled", tiles = "boots" }
@@ -3957,8 +4122,8 @@ look = { body = "coiled", tiles = "boots" }
 # The clip offers the branch sound before drawing offers the spin's end.
 [[program_look.cut]]
 parts = ["preparation", "movement", "drawing"]
-inputs = { pose = "Upright WallJumping Right Forward", clip = "vault", pose_after = "Upright Falling Right Forward", clip_after = "fall", items = ["ScrewAttack", "SpaceJump"] }
-ahead = { end = "None", turned_far = "NotFarEnough" }
+inputs = { pose = { pose = { body = "Upright", action = "WallJumping", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "vault", pose_after = { pose = { body = "Upright", action = "Falling", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "fall", items = ["ScrewAttack", "SpaceJump"] }
+ahead = { turned_far = "NotFarEnough" }
 after = { step = 0, left = 9, stage = 0, laps = 0, kept = "WallJumping" }
 sounds = ["ScrewAttack", "SpinEnded"]
 base = { body = "falling", tiles = "arms" }
@@ -3974,22 +4139,36 @@ initial_base = { body = "turning", tiles = "legs" }
 initial_look = { body = "pivoting", tiles = "knees" }
 
 [program_look.clips.turn]
-steps = ["3", "end-unless-jump"]
+steps = [
+    { Show = { hold = 3 } },
+    { Family = "EndUnlessJump" },
+]
 [program_look.clips.jump]
-steps = ["5", "again 0"]
+steps = [
+    { Show = { hold = 5 } },
+    { Family = { Again = 0 } },
+]
 [program_look.base.turn]
-step_0 = { body = "turning", tiles = "legs" }
+rows = [
+    { step = 0, art = { body = "turning", tiles = "legs" } },
+]
 [program_look.base.jump]
-step_0 = { body = "lifting", tiles = "boots" }
+rows = [
+    { step = 0, art = { body = "lifting", tiles = "boots" } },
+]
 [program_look.replacement.turn]
-step_0 = { body = "pivoting", tiles = "knees" }
+rows = [
+    { step = 0, art = { body = "pivoting", tiles = "knees" } },
+]
 [program_look.replacement.jump]
-step_0 = { body = "leaping", tiles = "heels" }
+rows = [
+    { step = 0, art = { body = "leaping", tiles = "heels" } },
+]
 
 [[program_look.cut]]
 parts = ["movement"]
-inputs = { pose = "Upright Turning(Ground) Left Forward", clip = "turn" }
-ahead = { end = "None", turned_far = "NotFarEnough" }
+inputs = { pose = { pose = { body = "Upright", action = { Turning = "Ground" }, facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "turn" }
+ahead = { turned_far = "NotFarEnough" }
 after = { step = 0, left = 1, stage = 0, laps = 0 }
 sounds = []
 base = { body = "turning", tiles = "legs" }
@@ -3997,7 +4176,7 @@ look = { body = "pivoting", tiles = "knees" }
 
 [[program_look.cut]]
 parts = ["movement"]
-inputs = { pose = "Upright Turning(Ground) Left Forward", clip = "turn", pose_after = "Upright TakingOff Left Forward", clip_after = "jump", step_slowdown = 2, start_slowdown = 3 }
+inputs = { pose = { pose = { body = "Upright", action = { Turning = "Ground" }, facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "turn", pose_after = { pose = { body = "Upright", action = "TakingOff", facing = "Left", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "jump", step_slowdown = 2, start_slowdown = 3 }
 ahead = { end = "EndUnlessJump", turned_far = "NotFarEnough" }
 after = { step = 0, left = 8, stage = 0, laps = 0 }
 sounds = []
@@ -4014,24 +4193,43 @@ initial_base = { body = "striding", tiles = "legs" }
 initial_look = { body = "striding", tiles = "legs" }
 
 [program_look.clips.run]
-steps = ["7", "8", "2", "again 0"]
+steps = [
+    { Show = { hold = 7 } },
+    { Show = { hold = 8 } },
+    { Show = { hold = 2 } },
+    { Family = { Again = 0 } },
+]
 [program_look.clips.aimed]
-steps = ["6", "4", "rest", "9", "again 0"]
+steps = [
+    { Show = { hold = 6 } },
+    { Show = { hold = 4 } },
+    { Family = "Rest" },
+    { Show = { hold = 9 } },
+    { Family = { Again = 0 } },
+]
 [program_look.base.run]
-step_1 = { body = "striding", tiles = "legs" }
-step_2 = { body = "running", tiles = "boots" }
+rows = [
+    { step = 1, art = { body = "striding", tiles = "legs" } },
+    { step = 2, art = { body = "running", tiles = "boots" } },
+]
 [program_look.base.aimed]
-step_2 = { body = "aiming", tiles = "arm" }
-step_3 = { body = "lowering", tiles = "sleeves" }
+rows = [
+    { step = 2, art = { body = "aiming", tiles = "arm" } },
+    { step = 3, art = { body = "lowering", tiles = "sleeves" } },
+]
 [program_look.replacement.run]
-step_2 = { body = "sprinting", tiles = "heels" }
+rows = [
+    { step = 2, art = { body = "sprinting", tiles = "heels" } },
+]
 [program_look.replacement.aimed]
-step_2 = { body = "pointing", tiles = "sleeve" }
+rows = [
+    { step = 2, art = { body = "pointing", tiles = "sleeve" } },
+]
 
 [[program_look.cut]]
 parts = ["movement"]
-inputs = { pose = "Upright Running Right Forward", clip = "run", pose_after = "Upright Running Right UpForward", clip_after = "aimed" }
-ahead = { end = "None", turned_far = "NotFarEnough" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", pose_after = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "UpForward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "aimed" }
+ahead = { turned_far = "NotFarEnough" }
 after = { step = 2, left = 2, stage = 0, laps = 0 }
 sounds = []
 base = { body = "aiming", tiles = "arm" }
@@ -4039,8 +4237,8 @@ look = { body = "pointing", tiles = "sleeve" }
 
 [[program_look.cut]]
 parts = ["movement"]
-inputs = { pose = "Upright Running Right UpForward", clip = "aimed" }
-ahead = { end = "None", turned_far = "NotFarEnough" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "UpForward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "aimed" }
+ahead = { turned_far = "NotFarEnough" }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
 sounds = []
 base = { body = "aiming", tiles = "arm" }
@@ -4048,8 +4246,8 @@ look = { body = "pointing", tiles = "sleeve" }
 
 [[program_look.cut]]
 parts = ["movement"]
-inputs = { pose = "Upright Running Right UpForward", clip = "aimed" }
-ahead = { end = "None", turned_far = "NotFarEnough" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "UpForward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "aimed" }
+ahead = { turned_far = "NotFarEnough" }
 after = { step = 3, left = 9, stage = 0, laps = 0 }
 sounds = []
 base = { body = "lowering", tiles = "sleeves" }
@@ -4065,22 +4263,38 @@ initial_base = { body = "striding", tiles = "legs" }
 initial_look = { body = "striding", tiles = "legs" }
 
 [program_look.clips.run]
-steps = ["7", "8", "2", "again 0"]
+steps = [
+    { Show = { hold = 7 } },
+    { Show = { hold = 8 } },
+    { Show = { hold = 2 } },
+    { Family = { Again = 0 } },
+]
 [program_look.clips.short]
-steps = ["6", "again 0"]
+steps = [
+    { Show = { hold = 6 } },
+    { Family = { Again = 0 } },
+]
 [program_look.base.run]
-step_1 = { body = "striding", tiles = "legs" }
+rows = [
+    { step = 1, art = { body = "striding", tiles = "legs" } },
+]
 [program_look.base.short]
-step_0 = { body = "aiming", tiles = "arm" }
+rows = [
+    { step = 0, art = { body = "aiming", tiles = "arm" } },
+]
 [program_look.base.stand]
-step_0 = { body = "standing", tiles = "shoulders" }
+rows = [
+    { step = 0, art = { body = "standing", tiles = "shoulders" } },
+]
 [program_look.replacement.short]
-step_0 = { body = "pointing", tiles = "sleeve" }
+rows = [
+    { step = 0, art = { body = "pointing", tiles = "sleeve" } },
+]
 
 [[program_look.cut]]
 parts = ["movement"]
-inputs = { pose = "Upright Running Right Forward", clip = "run", pose_after = "Upright Running Right UpForward", clip_after = "short" }
-ahead = { end = "None", turned_far = "NotFarEnough" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "run", pose_after = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "UpForward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "short" }
+ahead = { turned_far = "NotFarEnough" }
 after = { step = 2, left = 2, stage = 0, laps = 0 }
 sounds = []
 base = { body = "MissingLook", tiles = "SamusTiles" }
@@ -4088,8 +4302,8 @@ look = { body = "MissingLook", tiles = "SamusTiles" }
 
 [[program_look.cut]]
 parts = ["movement"]
-inputs = { pose = "Upright Running Right UpForward", clip = "short" }
-ahead = { end = "None", turned_far = "NotFarEnough" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "UpForward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "short" }
+ahead = { turned_far = "NotFarEnough" }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
 sounds = []
 base = { body = "MissingLook", tiles = "SamusTiles" }
@@ -4097,8 +4311,8 @@ look = { body = "MissingLook", tiles = "SamusTiles" }
 
 [[program_look.cut]]
 parts = ["movement"]
-inputs = { pose = "Upright Running Right UpForward", clip = "short" }
-ahead = { end = "None", turned_far = "NotFarEnough" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "UpForward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "short" }
+ahead = { turned_far = "NotFarEnough" }
 after = { step = 2, left = 1, stage = 0, laps = 0 }
 sounds = []
 base = { body = "MissingLook", tiles = "SamusTiles" }
@@ -4106,8 +4320,8 @@ look = { body = "MissingLook", tiles = "SamusTiles" }
 
 [[program_look.cut]]
 parts = ["movement"]
-inputs = { pose = "Upright Running Right UpForward", clip = "short", pose_after = "Upright Still Right Forward", clip_after = "stand" }
-ahead = { end = "None", turned_far = "NotFarEnough" }
+inputs = { pose = { pose = { body = "Upright", action = "Running", facing = "Right", aim = "UpForward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "short", pose_after = { pose = { body = "Upright", action = "Still", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip_after = "stand" }
+ahead = { turned_far = "NotFarEnough" }
 after = { step = 0, left = 7, stage = 0, laps = 0 }
 sounds = []
 base = { body = "standing", tiles = "shoulders" }
@@ -4123,14 +4337,18 @@ initial_base = { body = "folded", tiles = "arms" }
 initial_look = { body = "crouched", tiles = "elbows" }
 
 [program_look.base.fold]
-step_4 = { body = "folded", tiles = "arms" }
+rows = [
+    { step = 4, art = { body = "folded", tiles = "arms" } },
+]
 [program_look.replacement.fold]
-step_4 = { body = "crouched", tiles = "elbows" }
+rows = [
+    { step = 4, art = { body = "crouched", tiles = "elbows" } },
+]
 
 [[program_look.cut]]
 parts = []
-inputs = { pose = "Crouched Crouching Right Forward", clip = "fold" }
-ahead = { end = "None", turned_far = "NotFarEnough" }
+inputs = { pose = { pose = { body = "Crouched", action = "Crouching", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "fold" }
+ahead = { turned_far = "NotFarEnough" }
 after = { step = 4, left = 0, stage = 0, laps = 0 }
 sounds = []
 base = { body = "folded", tiles = "arms" }
@@ -4138,8 +4356,8 @@ look = { body = "crouched", tiles = "elbows" }
 
 [[program_look.cut]]
 parts = ["movement"]
-inputs = { pose = "Crouched Crouching Right Forward", clip = "fold" }
-ahead = { end = "None", turned_far = "NotFarEnough" }
+inputs = { pose = { pose = { body = "Crouched", action = "Crouching", facing = "Right", aim = "Forward", gun = "Stowed", legs = "Together" }, sprite = "Plain" }, clip = "fold" }
+ahead = { turned_far = "NotFarEnough" }
 after = { step = 4, left = 0, stage = 0, laps = 0 }
 sounds = []
 base = { body = "folded", tiles = "arms" }

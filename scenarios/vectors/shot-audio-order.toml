@@ -89,34 +89,37 @@ permission_after = "Enabled"
 # stride at the last step of the last lap of stage three. If Boosting starts,
 # first_hold and laps_left refer to its first new lap.
 # Each turn names its service opportunity. Ordinary gives all three replies.
-# AmbientOnly admits the selected shaft service. MusicHeld and Withheld
+# Ambient admits the selected shaft service. Held and Withheld
 # carry no replies. An "Absent" reply and an "Absent" request are explicit.
 # An empty writes array means no request is written.
 # A continued_from case restores the named case's resulting sender.
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "R-door-then-land"
 entries = ["RoomSoundWork"]
 source = "recorded"
 row = "Ceres hall"
 cut = 87
 offers = [
-  ["Door", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
-  ["Land", "Usual", "Contact", 6, 1, "Enabled", "Joined"],
+  ["Door", "Usual", "Contact", "Six", 0, "Enabled", "Joined"],
+  ["Land", "Usual", "Contact", "Six", 1, "Enabled", "Joined"],
 ]
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "R-warning-before-drawing"
 entries = ["RoomSoundWork"]
 source = "recorded"
 row = "Ceres hurt escape"
 cut = 993
 offers = [
-  ["LowEnergyWarning", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
-  ["SpinEnded", "Usual", "Action", 15, 0, "Enabled", "Joined"],
+  ["LowEnergyWarning", "Usual", "Contact", "Six", 0, "Enabled", "Joined"],
+  ["SpinEnded", "Usual", "Action", "Fifteen", 0, "Enabled", "Joined"],
 ]
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "R-actor-sound-moments"
 entries = ["RoomSoundWork"]
 source = "recorded"
@@ -130,449 +133,441 @@ actor_offers = [
 ]
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "R-door-quieting"
 entries = ["RoomSoundWork"]
 source = "recorded"
 row = "Ceres hall"
 cut = 113
 offers = [
-  ["SpinEnded", "Usual", "Action", 15, 0, "Enabled", "Joined"],
-  ["BackgroundSilence", "Usual", "Ambient", 15, 0, "Enabled", "Joined"],
+  ["SpinEnded", "Usual", "Action", "Fifteen", 0, "Enabled", "Joined"],
+  ["BackgroundSilence", "Usual", "Ambient", "Fifteen", 0, "Enabled", "Joined"],
 ]
 permission_after = "Disabled"
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "C-door-takes-place"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Withheld"
-before = { Contact = ["Footstep*5"] }
+before = { Contact = ["Footstep", "Footstep", "Footstep", "Footstep", "Footstep"] }
 actor_turn = [["Door", "Usual"]]
 touchdown = "Land"
 offers = [
-  ["Door", "Usual", "Contact", 6, 5, "Enabled", "Joined"],
-  ["Land", "Usual", "Contact", 6, 6, "Enabled", "AtLimit"],
+  ["Door", "Usual", "Contact", "Six", 5, "Enabled", "Joined"],
+  ["Land", "Usual", "Contact", "Six", 6, "Enabled", "AtLimit"],
 ]
-after = { Contact = ["Footstep*5", "Door"] }
+after = { Contact = ["Footstep", "Footstep", "Footstep", "Footstep", "Footstep", "Door"] }
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "C-door-silent"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Withheld"
-before = { Contact = ["Footstep*5"] }
+before = { Contact = ["Footstep", "Footstep", "Footstep", "Footstep", "Footstep"] }
 touchdown = "Land"
 offers = [
-  ["Land", "Usual", "Contact", 6, 5, "Enabled", "Joined"],
+  ["Land", "Usual", "Contact", "Six", 5, "Enabled", "Joined"],
 ]
-after = { Contact = ["Footstep*5", "Land"] }
+after = { Contact = ["Footstep", "Footstep", "Footstep", "Footstep", "Footstep", "Land"] }
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "C-door-boosts-earlier"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Withheld"
-before = { Contact = ["Land*2"] }
+before = { Contact = ["Land", "Land"] }
 actor_turn = [["Door", "Usual"]]
 boost = { marked_stride = "Unmarked", first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
 touchdown = "Land"
 offers = [
-  ["Door", "Usual", "Contact", 6, 2, "Enabled", "Joined"],
-  ["Boosting", "Usual", "Contact", 6, 3, "Enabled", "Joined"],
-  ["Land", "Usual", "Contact", 6, 4, "Enabled", "Joined"],
+  ["Door", "Usual", "Contact", "Six", 2, "Enabled", "Joined"],
+  ["Boosting", "Usual", "Contact", "Six", 3, "Enabled", "Joined"],
+  ["Land", "Usual", "Contact", "Six", 4, "Enabled", "Joined"],
 ]
 first_hold = 3
 laps_left = 3
-after = { Contact = ["Land*2", "Door", "Boosting", "Land"] }
+after = { Contact = ["Land", "Land", "Door", "Boosting", "Land"] }
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "C-door-quiet-before-boost"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Withheld"
-before = { Contact = ["Land*2"] }
+before = { Contact = ["Land", "Land"] }
 boost = { marked_stride = "Unmarked", first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
 touchdown = "Land"
 offers = [
-  ["Boosting", "Usual", "Contact", 6, 2, "Enabled", "Joined"],
-  ["Land", "Usual", "Contact", 6, 3, "Enabled", "Joined"],
+  ["Boosting", "Usual", "Contact", "Six", 2, "Enabled", "Joined"],
+  ["Land", "Usual", "Contact", "Six", 3, "Enabled", "Joined"],
 ]
 first_hold = 5
 laps_left = 4
-after = { Contact = ["Land*2", "Boosting", "Land"] }
+after = { Contact = ["Land", "Land", "Boosting", "Land"] }
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "C-boost-with-stride"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Withheld"
-before = { Contact = ["Land*2"] }
+before = { Contact = ["Land", "Land"] }
 boost = { marked_stride = "Marked", first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
 offers = [
-  ["Footstep", "Usual", "Contact", 6, 2, "Enabled", "Joined"],
-  ["Boosting", "Usual", "Contact", 6, 3, "Enabled", "Joined"],
+  ["Footstep", "Usual", "Contact", "Six", 2, "Enabled", "Joined"],
+  ["Boosting", "Usual", "Contact", "Six", 3, "Enabled", "Joined"],
 ]
 first_hold = 3
 laps_left = 3
-after = { Contact = ["Land*2", "Footstep", "Boosting"] }
+after = { Contact = ["Land", "Land", "Footstep", "Boosting"] }
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "C-boost-without-stride"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Withheld"
-before = { Contact = ["Land*2"] }
+before = { Contact = ["Land", "Land"] }
 boost = { marked_stride = "Unmarked", first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
 offers = [
-  ["Boosting", "Usual", "Contact", 6, 2, "Enabled", "Joined"],
+  ["Boosting", "Usual", "Contact", "Six", 2, "Enabled", "Joined"],
 ]
 first_hold = 5
 laps_left = 4
-after = { Contact = ["Land*2", "Boosting"] }
+after = { Contact = ["Land", "Land", "Boosting"] }
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "C-boost-other-queue"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Withheld"
-before = { Ambient = ["ShaftExplosion*2"] }
+before = { Ambient = ["ShaftExplosion", "ShaftExplosion"] }
 boost = { marked_stride = "Unmarked", first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
 offers = [
-  ["Boosting", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
+  ["Boosting", "Usual", "Contact", "Six", 0, "Enabled", "Joined"],
 ]
 first_hold = 9
 laps_left = 2
-after = { Ambient = ["ShaftExplosion*2"], Contact = ["Boosting"] }
+after = { Ambient = ["ShaftExplosion", "ShaftExplosion"], Contact = ["Boosting"] }
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "C-boost-with-touchdown"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Withheld"
-before = { Contact = ["Land*2"] }
+before = { Contact = ["Land", "Land"] }
 boost = { marked_stride = "Marked", first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
 touchdown = "Land"
 offers = [
-  ["Footstep", "Usual", "Contact", 6, 2, "Enabled", "Joined"],
-  ["Boosting", "Usual", "Contact", 6, 3, "Enabled", "Joined"],
-  ["Land", "Usual", "Contact", 6, 4, "Enabled", "Joined"],
+  ["Footstep", "Usual", "Contact", "Six", 2, "Enabled", "Joined"],
+  ["Boosting", "Usual", "Contact", "Six", 3, "Enabled", "Joined"],
+  ["Land", "Usual", "Contact", "Six", 4, "Enabled", "Joined"],
 ]
 first_hold = 3
 laps_left = 3
-after = { Contact = ["Land*2", "Footstep", "Boosting", "Land"] }
+after = { Contact = ["Land", "Land", "Footstep", "Boosting", "Land"] }
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "C-boost-full-queue"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Withheld"
-before = { Contact = ["Land*6"] }
+before = { Contact = ["Land", "Land", "Land", "Land", "Land", "Land"] }
 boost = { marked_stride = "Unmarked", first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }
 offers = [
-  ["Boosting", "Usual", "Contact", 6, 6, "Enabled", "AtLimit"],
+  ["Boosting", "Usual", "Contact", "Six", 6, "Enabled", "AtLimit"],
 ]
 first_hold = 3
 laps_left = 3
-after = { Contact = ["Land*6"] }
+after = { Contact = ["Land", "Land", "Land", "Land", "Land", "Land"] }
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "C-warning-with-highlight"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Withheld"
 low_energy = "Low"
 drew_end_of_spin = "EndOfSpin"
 changed_item = "Changed"
 offers = [
-  ["LowEnergyWarning", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
-  ["SpinEnded", "Usual", "Action", 15, 0, "Enabled", "Joined"],
-  ["ItemSwitchClick", "Usual", "Action", 6, 1, "Enabled", "Joined"],
+  ["LowEnergyWarning", "Usual", "Contact", "Six", 0, "Enabled", "Joined"],
+  ["SpinEnded", "Usual", "Action", "Fifteen", 0, "Enabled", "Joined"],
+  ["ItemSwitchClick", "Usual", "Action", "Six", 1, "Enabled", "Joined"],
 ]
 after = { Action = ["SpinEnded", "ItemSwitchClick"], Contact = ["LowEnergyWarning"] }
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "C-warning-without-highlight"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Withheld"
 low_energy = "Low"
 drew_end_of_spin = "EndOfSpin"
 offers = [
-  ["LowEnergyWarning", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
-  ["SpinEnded", "Usual", "Action", 15, 0, "Enabled", "Joined"],
+  ["LowEnergyWarning", "Usual", "Contact", "Six", 0, "Enabled", "Joined"],
+  ["SpinEnded", "Usual", "Action", "Fifteen", 0, "Enabled", "Joined"],
 ]
 after = { Action = ["SpinEnded"], Contact = ["LowEnergyWarning"] }
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "C-baby-early"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Withheld"
-before = { Contact = ["Land*5"] }
+before = { Contact = ["Land", "Land", "Land", "Land", "Land"] }
 cry_at_picture = "ActorTurn"
 low_energy = "Low"
 drew_end_of_spin = "EndOfSpin"
 changed_item = "Changed"
 offers = [
-  ["CeresBabyCry", "Usual", "Contact", 6, 5, "Enabled", "Joined"],
-  ["LowEnergyWarning", "Usual", "Contact", 6, 6, "Enabled", "AtLimit"],
-  ["SpinEnded", "Usual", "Action", 15, 0, "Enabled", "Joined"],
-  ["ItemSwitchClick", "Usual", "Action", 6, 1, "Enabled", "Joined"],
+  ["CeresBabyCry", "Usual", "Contact", "Six", 5, "Enabled", "Joined"],
+  ["LowEnergyWarning", "Usual", "Contact", "Six", 6, "Enabled", "AtLimit"],
+  ["SpinEnded", "Usual", "Action", "Fifteen", 0, "Enabled", "Joined"],
+  ["ItemSwitchClick", "Usual", "Action", "Six", 1, "Enabled", "Joined"],
 ]
-after = { Action = ["SpinEnded", "ItemSwitchClick"], Contact = ["Land*5", "CeresBabyCry"] }
+after = { Action = ["SpinEnded", "ItemSwitchClick"], Contact = ["Land", "Land", "Land", "Land", "Land", "CeresBabyCry"] }
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "C-baby-late"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Withheld"
-before = { Contact = ["Land*5"] }
+before = { Contact = ["Land", "Land", "Land", "Land", "Land"] }
 cry_at_picture = "ActorPicture"
 low_energy = "Low"
 drew_end_of_spin = "EndOfSpin"
 changed_item = "Changed"
 offers = [
-  ["LowEnergyWarning", "Usual", "Contact", 6, 5, "Enabled", "Joined"],
-  ["SpinEnded", "Usual", "Action", 15, 0, "Enabled", "Joined"],
-  ["CeresBabyCry", "Usual", "Contact", 6, 6, "Enabled", "AtLimit"],
-  ["ItemSwitchClick", "Usual", "Action", 6, 1, "Enabled", "Joined"],
+  ["LowEnergyWarning", "Usual", "Contact", "Six", 5, "Enabled", "Joined"],
+  ["SpinEnded", "Usual", "Action", "Fifteen", 0, "Enabled", "Joined"],
+  ["CeresBabyCry", "Usual", "Contact", "Six", 6, "Enabled", "AtLimit"],
+  ["ItemSwitchClick", "Usual", "Action", "Six", 1, "Enabled", "Joined"],
 ]
-after = { Action = ["SpinEnded", "ItemSwitchClick"], Contact = ["Land*5", "LowEnergyWarning"] }
+after = { Action = ["SpinEnded", "ItemSwitchClick"], Contact = ["Land", "Land", "Land", "Land", "Land", "LowEnergyWarning"] }
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "C-baby-late-picture-discarded"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Withheld"
-before = { Contact = ["Land*5"] }
+before = { Contact = ["Land", "Land", "Land", "Land", "Land"] }
 cry_at_picture = "ActorPicture"
 discard_picture = "Discarded"
 low_energy = "Low"
 drew_end_of_spin = "EndOfSpin"
 changed_item = "Changed"
 offers = [
-  ["LowEnergyWarning", "Usual", "Contact", 6, 5, "Enabled", "Joined"],
-  ["SpinEnded", "Usual", "Action", 15, 0, "Enabled", "Joined"],
-  ["CeresBabyCry", "Usual", "Contact", 6, 6, "Enabled", "AtLimit"],
-  ["ItemSwitchClick", "Usual", "Action", 6, 1, "Enabled", "Joined"],
+  ["LowEnergyWarning", "Usual", "Contact", "Six", 5, "Enabled", "Joined"],
+  ["SpinEnded", "Usual", "Action", "Fifteen", 0, "Enabled", "Joined"],
+  ["CeresBabyCry", "Usual", "Contact", "Six", 6, "Enabled", "AtLimit"],
+  ["ItemSwitchClick", "Usual", "Action", "Six", 1, "Enabled", "Joined"],
 ]
-after = { Action = ["SpinEnded", "ItemSwitchClick"], Contact = ["Land*5", "LowEnergyWarning"] }
+after = { Action = ["SpinEnded", "ItemSwitchClick"], Contact = ["Land", "Land", "Land", "Land", "Land", "LowEnergyWarning"] }
 
 [[room_offer_order]]
+service = { All = { Ordinary = { Action = "Absent", Ambient = "Absent", Contact = "Absent" } } }
 id = "C-fade-with-burst"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Ordinary"
 room = "LastBrightening"
 permission_before = "Disabled"
 actor_turn = [["ShaftExplosion", "Usual"]]
 held_spin = "PlainSpin"
-replies = { Action = "Absent", Ambient = "Absent", Contact = "Absent" }
 offers = [
-  ["ShaftExplosion", "Usual", "Ambient", 6, 0, "Disabled", "Disabled"],
-  ["PlainSpin", "PassageSpinRestart", "Action", 9, 0, "Enabled", "Joined"],
+  ["ShaftExplosion", "Usual", "Ambient", "Six", 0, "Disabled", "Disabled"],
+  ["PlainSpin", "PassageSpinRestart", "Action", "Nine", 0, "Enabled", "Joined"],
 ]
-writes = [["Action", "PlainSpin"]]
+writes = [["Action", { Cue = "PlainSpin" }]]
 after = {}
 after_lines = { Action = "PlainSpin" }
-after_progress = { Action = "AwaitCue" }
+after_progress = { Action = { AwaitCue = "PlainSpin" } }
 permission_after = "Enabled"
 
 [[room_offer_order]]
+service = { All = { Ordinary = { Action = "Absent", Ambient = "Absent", Contact = "Absent" } } }
 id = "C-fade-without-burst"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Ordinary"
 room = "LastBrightening"
 permission_before = "Disabled"
 held_spin = "PlainSpin"
-replies = { Action = "Absent", Ambient = "Absent", Contact = "Absent" }
 offers = [
-  ["PlainSpin", "PassageSpinRestart", "Action", 9, 0, "Enabled", "Joined"],
+  ["PlainSpin", "PassageSpinRestart", "Action", "Nine", 0, "Enabled", "Joined"],
 ]
-writes = [["Action", "PlainSpin"]]
+writes = [["Action", { Cue = "PlainSpin" }]]
 after = {}
 after_lines = { Action = "PlainSpin" }
-after_progress = { Action = "AwaitCue" }
+after_progress = { Action = { AwaitCue = "PlainSpin" } }
 permission_after = "Enabled"
 
 [[room_offer_order]]
+service = { Ambient = "Absent" }
 id = "C-service-with-reply"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "AmbientOnly"
 # An earlier explicit clear is awaiting a driver reply.
 before = { Ambient = ["ShaftExplosion"] }
 before_progress = { Ambient = "AwaitClear" }
-replies = { Ambient = "Absent" }
-writes = [["Ambient", "ShaftExplosion"]]
+writes = [["Ambient", { Cue = "ShaftExplosion" }]]
 after = {}
 after_lines = { Ambient = "ShaftExplosion" }
-after_progress = { Ambient = "AwaitCue" }
+after_progress = { Ambient = { AwaitCue = "ShaftExplosion" } }
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "C-service-without-reply"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Withheld"
 before = { Ambient = ["ShaftExplosion"] }
 before_progress = { Ambient = "AwaitClear" }
 after = { Ambient = ["ShaftExplosion"] }
 after_progress = { Ambient = "AwaitClear" }
 
 [[room_offer_order]]
+service = { All = { Ordinary = { Action = "Absent", Ambient = "Absent", Contact = "Absent" } } }
 id = "C-door-hold-still-serves"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Ordinary"
 room = "FirstQuieting"
 doorway_sound = "SamusSilence"
-replies = { Action = "Absent", Ambient = "Absent", Contact = "Absent" }
 offers = [
-  ["SamusSilence", "Usual", "Action", 15, 0, "Enabled", "Joined"],
-  ["BackgroundSilence", "Usual", "Ambient", 15, 0, "Enabled", "Joined"],
+  ["SamusSilence", "Usual", "Action", "Fifteen", 0, "Enabled", "Joined"],
+  ["BackgroundSilence", "Usual", "Ambient", "Fifteen", 0, "Enabled", "Joined"],
 ]
-writes = [["Action", "SamusSilence"], ["Ambient", "BackgroundSilence"]]
+writes = [["Action", { Cue = "SamusSilence" }], ["Ambient", { Cue = "BackgroundSilence" }]]
 after = {}
 after_lines = { Action = "SamusSilence", Ambient = "BackgroundSilence" }
-after_progress = { Action = "AwaitCue", Ambient = "AwaitCue" }
+after_progress = { Action = { AwaitCue = "SamusSilence" }, Ambient = { AwaitCue = "BackgroundSilence" } }
 permission_after = "Disabled"
 
 [[room_offer_order]]
+service = { All = "Held" }
 id = "C-music-holds-service"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "MusicHeld"
 before = { Action = ["Beam"], Contact = ["Land"] }
 before_lines = { Action = "SpinEnded" }
-before_progress = { Action = "AwaitCue" }
+before_progress = { Action = { AwaitCue = "SpinEnded" } }
 actor_turn = [["ShaftExplosion", "Usual"]]
 offers = [
-  ["ShaftExplosion", "Usual", "Ambient", 6, 0, "Enabled", "Joined"],
+  ["ShaftExplosion", "Usual", "Ambient", "Six", 0, "Enabled", "Joined"],
 ]
 writes = [["Action", "Absent"], ["Ambient", "Absent"], ["Contact", "Absent"]]
 after = { Action = ["Beam"], Ambient = ["ShaftExplosion"], Contact = ["Land"] }
 after_progress = { Action = "AwaitInterruptedClear" }
 
 [[room_offer_order]]
+service = { Ambient = "Absent" }
 id = "C-ordinary-after-fade"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "AmbientOnly"
 continued_from = "C-fade-with-burst"
 actor_turn = [["ShaftExplosion", "Usual"]]
-replies = { Ambient = "Absent" }
 offers = [
-  ["ShaftExplosion", "Usual", "Ambient", 6, 0, "Enabled", "Joined"],
+  ["ShaftExplosion", "Usual", "Ambient", "Six", 0, "Enabled", "Joined"],
 ]
-writes = [["Ambient", "ShaftExplosion"]]
+writes = [["Ambient", { Cue = "ShaftExplosion" }]]
 after = {}
 after_lines = { Action = "PlainSpin", Ambient = "ShaftExplosion" }
-after_progress = { Action = "AwaitCue", Ambient = "AwaitCue" }
+after_progress = { Action = { AwaitCue = "PlainSpin" }, Ambient = { AwaitCue = "ShaftExplosion" } }
 permission_after = "Enabled"
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "C-actor-while-player-held"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Withheld"
 player_held = "Held"
 actor_turn = [["Door", "Usual"]]
 offers = [
-  ["Door", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
+  ["Door", "Usual", "Contact", "Six", 0, "Enabled", "Joined"],
 ]
 after = { Contact = ["Door"] }
 
 [[room_offer_order]]
+service = { All = { Ordinary = { Action = { Cue = "Beam" }, Ambient = "Absent", Contact = "Absent" } } }
 id = "C-ordinary-group-replies"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Ordinary"
 before = { Ambient = ["ShaftExplosion"], Contact = ["Footstep"] }
 before_lines = { Action = "Beam", Contact = "Land" }
-before_progress = { Action = "AwaitCue", Ambient = "AwaitClear", Contact = "AwaitCue" }
-replies = { Action = "Beam", Ambient = "Absent", Contact = "Absent" }
-writes = [["Ambient", "ShaftExplosion"], ["Contact", "Land"]]
+before_progress = { Action = { AwaitCue = "Beam" }, Ambient = "AwaitClear", Contact = { AwaitCue = "Land" } }
+writes = [["Ambient", { Cue = "ShaftExplosion" }], ["Contact", { Cue = "Land" }]]
 after = { Contact = ["Footstep"] }
 after_lines = { Action = "Beam", Ambient = "ShaftExplosion", Contact = "Land" }
-after_progress = { Action = "ClearDelay", Ambient = "AwaitCue", Contact = "AwaitCue" }
-after_delay = { Action = 2 }
+after_progress = { Action = { ClearDelay = 2 }, Ambient = { AwaitCue = "ShaftExplosion" }, Contact = { AwaitCue = "Land" } }
 
 [[room_offer_order]]
+service = { All = { Ordinary = { Action = "Absent", Ambient = { Cue = "Door" }, Contact = "Absent" } } }
 id = "C-room-service-refused"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Ordinary"
 before = { Contact = ["Footstep"] }
 actor_turn = [["Door", "Usual"]]
-replies = { Action = "Absent", Ambient = "Door", Contact = "Absent" }
 refusal = "WrongQueue"
 after = { Contact = ["Footstep"] }
 
 [[room_offer_order]]
+service = { All = { Ordinary = { Action = "Absent", Ambient = "Absent", Contact = "Absent" } } }
 id = "C-room-service-retried"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Ordinary"
 continued_from = "C-room-service-refused"
 actor_turn = [["Door", "Usual"]]
-replies = { Action = "Absent", Ambient = "Absent", Contact = "Absent" }
 offers = [
-  ["Door", "Usual", "Contact", 6, 1, "Enabled", "Joined"],
+  ["Door", "Usual", "Contact", "Six", 1, "Enabled", "Joined"],
 ]
-writes = [["Contact", "Footstep"]]
+writes = [["Contact", { Cue = "Footstep" }]]
 after = { Contact = ["Door"] }
 after_lines = { Contact = "Footstep" }
-after_progress = { Contact = "AwaitCue" }
+after_progress = { Contact = { AwaitCue = "Footstep" } }
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "C-landing-with-hurt-palette"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Withheld"
 touchdown = "Land"
 hurt_palette = "Active"
 low_energy = "Low"
 offers = [
-  ["Land", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
-  ["Hurt", "Usual", "Action", 6, 0, "Enabled", "Joined"],
-  ["LowEnergyWarning", "Usual", "Contact", 6, 1, "Enabled", "Joined"],
+  ["Land", "Usual", "Contact", "Six", 0, "Enabled", "Joined"],
+  ["Hurt", "Usual", "Action", "Six", 0, "Enabled", "Joined"],
+  ["LowEnergyWarning", "Usual", "Contact", "Six", 1, "Enabled", "Joined"],
 ]
 after = { Action = ["Hurt"], Contact = ["Land", "LowEnergyWarning"] }
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "C-landing-without-hurt-palette"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Withheld"
 touchdown = "Land"
 low_energy = "Low"
 offers = [
-  ["Land", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
-  ["LowEnergyWarning", "Usual", "Contact", 6, 1, "Enabled", "Joined"],
+  ["Land", "Usual", "Contact", "Six", 0, "Enabled", "Joined"],
+  ["LowEnergyWarning", "Usual", "Contact", "Six", 1, "Enabled", "Joined"],
 ]
 after = { Contact = ["Land", "LowEnergyWarning"] }
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "C-getaway-with-highlight"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Withheld"
 changed_item = "Changed"
 late_room = [["RidleyGetaway", "Usual"]]
 offers = [
-  ["ItemSwitchClick", "Usual", "Action", 6, 0, "Enabled", "Joined"],
-  ["RidleyGetaway", "Usual", "Ambient", 6, 0, "Enabled", "Joined"],
+  ["ItemSwitchClick", "Usual", "Action", "Six", 0, "Enabled", "Joined"],
+  ["RidleyGetaway", "Usual", "Ambient", "Six", 0, "Enabled", "Joined"],
 ]
 after = { Action = ["ItemSwitchClick"], Ambient = ["RidleyGetaway"] }
 
 [[room_offer_order]]
+service = { All = "Withheld" }
 id = "C-getaway-without-highlight"
 entries = ["RoomSoundWork"]
 source = "constructed"
-service_kind = "Withheld"
 late_room = [["RidleyGetaway", "Usual"]]
 offers = [
-  ["RidleyGetaway", "Usual", "Ambient", 6, 0, "Enabled", "Joined"],
+  ["RidleyGetaway", "Usual", "Ambient", "Six", 0, "Enabled", "Joined"],
 ]
 after = { Ambient = ["RidleyGetaway"] }

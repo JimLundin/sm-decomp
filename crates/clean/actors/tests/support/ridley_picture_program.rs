@@ -273,6 +273,12 @@ fn roar_cue_must_enter_opening() {
     assert!(RidleyPictures::new(roar, takeoff).is_none());
 }
 
+fn check_invalid(rows: &vector_file::NonEmpty<InvalidRow>, content: &RidleyContent) {
+    for row in rows {
+        row.check(content);
+    }
+}
+
 fn check_content_edits(edits: &vector_file::NonEmpty<PictureEdit>) {
     for edit in edits {
         edit.check();
@@ -609,14 +615,23 @@ pub(super) struct RecordedTurn<'a, T> {
     pub receipt: Option<RidleyRun>,
 }
 
+fn checkpoint_after<T>(initial: CeresRidley, past: &[RecordedTurn<'_, T>]) -> CeresRidley {
+    let Some(last) = past.last() else {
+        return initial;
+    };
+    last.after
+}
+
 pub(super) fn check_replay<T>(
     (id, start): (&str, usize),
     (initial, turns): (CeresRidley, &[RecordedTurn<'_, T>]),
     content: &RidleyContent,
     mut turn: impl FnMut(&T, CeresRidley, usize) -> Option<RidleyRun>,
 ) {
-    let (past, remaining) = turns.split_at(start);
-    let checkpoint = past.last().map_or(initial, |record| record.after);
+    let (past, remaining) = turns
+        .split_at_checked(start)
+        .expect("the checkpoint cut exists");
+    let checkpoint = checkpoint_after(initial, past);
     let mut ridley = round_trip(checkpoint, content).expect("an admitted checkpoint");
     assert_eq!(ridley, checkpoint, "{id} checkpoint {start}");
     for (offset, record) in remaining.iter().enumerate() {
@@ -740,12 +755,7 @@ impl PictureProgramVector {
                 restore_after,
                 steps,
             } => (before, restore_after, steps),
-            PictureCase::Invalid(rows) => {
-                for row in rows {
-                    row.check(&content);
-                }
-                return;
-            }
+            PictureCase::Invalid(rows) => return check_invalid(rows, &content),
             PictureCase::Content(edits) => return check_content_edits(edits),
         };
         let initial = before.actor(&content);

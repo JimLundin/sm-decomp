@@ -557,6 +557,12 @@ fn rename_show(row: &mut Step<BabyFamily>, figure: BabyFigure) {
     shows.figure = figure;
 }
 
+fn check_invalid(rows: &vector_file::NonEmpty<RefusedBaby>, content: &RidleyContent) {
+    for row in rows {
+        row.check(content);
+    }
+}
+
 fn check_content_edits(edits: &vector_file::NonEmpty<BabyEdit>) {
     for edit in edits {
         edit.check();
@@ -643,12 +649,7 @@ impl BabyProgramVector {
                 steps,
                 restore_after,
             } => (before, boss, steps, restore_after),
-            BabyCase::Invalid(rows) => {
-                for row in rows {
-                    row.check(&content);
-                }
-                return;
-            }
+            BabyCase::Invalid(rows) => return check_invalid(rows, &content),
             BabyCase::Content(edits) => return check_content_edits(edits),
         };
         let mut ridley = CeresRidley {

@@ -5,9 +5,9 @@ mod shape {
     use std::collections::BTreeMap;
 
     use hud::{
-        AreaMap, CancelButton, ColourSet, Flip, HudEvent, ItemSwitchEligibility, Look,
-        MiniMapPower, MiniMapTurn, MiniMapWake, MotherBrainFall, Pair, Picture, Place,
-        SelectButton, Selectable, Selection, Tile,
+        AreaMap, CancelButton, ColourSet, HudEvent, ItemSwitchEligibility, Look, MiniMapPower,
+        MiniMapTurn, MiniMapWake, MotherBrainFall, Pair, Place, SelectButton, Selectable,
+        Selection, Tile,
     };
     use serde::Deserialize;
     use types::save_files::{Binding, Control};
@@ -79,10 +79,16 @@ mod shape {
         pub stock: BTreeMap<hud::Ammo, u16>,
         pub before: Selection,
         pub after: Selection,
-        pub later_drop: Option<DropWhatIn>,
-        pub end_selection: Option<Selection>,
+        pub later_drop: Option<LaterDrop>,
         pub outcome: ItemOutcomeIn,
         pub switched: Switch,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    pub struct LaterDrop {
+        pub what: DropWhatIn,
+        pub end_selection: Selection,
     }
 
     #[derive(Deserialize)]
@@ -110,9 +116,11 @@ mod shape {
         pub rules: Option<RulesIn>,
         pub frame: u8,
         pub energy: [WholeEnergy; 2],
-        pub opening_fill: TileIn,
-        pub opening: BTreeMap<OpeningPlaceIn, TileIn>,
-        pub preview: BTreeMap<PreviewPlaceIn, PictureIn>,
+        pub opening_fill: Tile,
+        #[serde(deserialize_with = "cells")]
+        pub opening: BTreeMap<OpeningPlaceIn, Tile>,
+        #[serde(deserialize_with = "cells")]
+        pub preview: BTreeMap<PreviewPlaceIn, Look>,
         pub after: StartupAfterIn,
     }
 
@@ -125,7 +133,8 @@ mod shape {
         pub mini_map: MiniMapPower,
         pub explored: Vec<[i32; 2]>,
         pub countdown: CurrentCountdownIn,
-        pub replaced: BTreeMap<HudPlaceIn, TileIn>,
+        #[serde(deserialize_with = "cells")]
+        pub replaced: BTreeMap<HudPlaceIn, Tile>,
     }
 
     #[derive(Deserialize)]
@@ -188,7 +197,7 @@ mod shape {
     #[serde(deny_unknown_fields)]
     pub struct FiguresIn {
         pub time: u16,
-        pub digits: [u16; 10],
+        pub digits: [u16; hud::Digit::COUNT],
     }
 
     #[derive(Deserialize)]
@@ -222,23 +231,8 @@ mod shape {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct PlacedFigureIn {
-        pub figure: FigureName,
+        pub figure: hud::Figure,
         pub at: [u16; 2],
-    }
-
-    #[derive(Deserialize, Clone, Copy)]
-    pub enum FigureName {
-        Time,
-        Digit0,
-        Digit1,
-        Digit2,
-        Digit3,
-        Digit4,
-        Digit5,
-        Digit6,
-        Digit7,
-        Digit8,
-        Digit9,
     }
 
     #[derive(Deserialize, Clone, Copy)]
@@ -317,24 +311,24 @@ mod shape {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct PicturesIn {
-        pub blank: PictureIn,
-        pub digits: [PictureIn; 10],
-        pub full_tank: PictureIn,
-        pub empty_tank: PictureIn,
-        pub reserve_sign: [[PictureIn; 2]; 3],
+        pub blank: Look,
+        pub digits: [Look; hud::Digit::COUNT],
+        pub full_tank: Look,
+        pub empty_tank: Look,
+        pub reserve_sign: [[Look; 2]; 3],
         pub icons: IconsIn,
-        pub map_blank: PictureIn,
-        pub diagonal: PictureIn,
+        pub map_blank: Look,
+        pub diagonal: Look,
     }
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields, rename_all = "PascalCase")]
     pub struct IconsIn {
-        pub missiles: [[PictureIn; 3]; 2],
-        pub super_missiles: [[PictureIn; 2]; 2],
-        pub power_bombs: [[PictureIn; 2]; 2],
-        pub grapple_beam: [[PictureIn; 2]; 2],
-        pub x_ray_scope: [[PictureIn; 2]; 2],
+        pub missiles: [[Look; 3]; 2],
+        pub super_missiles: [[Look; 2]; 2],
+        pub power_bombs: [[Look; 2]; 2],
+        pub grapple_beam: [[Look; 2]; 2],
+        pub x_ray_scope: [[Look; 2]; 2],
     }
 
     #[derive(Deserialize)]
@@ -390,10 +384,18 @@ mod shape {
         pub ridley_in_ceres: Option<Vec<[u16; 2]>>,
     }
 
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    pub struct InitialGrid {
+        pub fill: Tile,
+        #[serde(deserialize_with = "cells")]
+        pub cells: BTreeMap<HudPlaceIn, Tile>,
+    }
+
     #[derive(Deserialize, Default)]
     #[serde(deny_unknown_fields)]
     pub struct BeforeIn {
-        pub hud: Option<[HudRowIn; 3]>,
+        pub hud: Option<InitialGrid>,
         #[serde(default)]
         pub shown: ShownIn,
         pub selection: Option<Selection>,
@@ -405,14 +407,14 @@ mod shape {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     pub struct AfterIn {
-        #[serde(default)]
-        pub changed: BTreeMap<HudPlaceIn, TileIn>,
+        #[serde(default, deserialize_with = "cells")]
+        pub changed: BTreeMap<HudPlaceIn, Tile>,
         pub shown: Option<ShownAfterIn>,
         pub selection: Option<Selection>,
         pub mini_map: Option<MiniMapPower>,
         pub explored: Option<Vec<[i32; 2]>>,
         #[serde(default)]
-        pub events: Vec<EventIn>,
+        pub events: Vec<HudEvent>,
         pub controls: Option<Selection>,
     }
 
@@ -514,12 +516,12 @@ mod shape {
     #[serde(deny_unknown_fields)]
     pub struct MapIn {
         pub collected: Option<AreaMap>,
-        #[serde(default)]
-        pub pictures: BTreeMap<MapPlaceIn, PictureIn>,
+        #[serde(default, deserialize_with = "cells")]
+        pub pictures: BTreeMap<MapPlaceIn, Look>,
         #[serde(default)]
         pub charted: Vec<[i32; 2]>,
-        #[serde(default)]
-        pub beyond: BTreeMap<BeyondPlaceIn, PictureIn>,
+        #[serde(default, deserialize_with = "cells")]
+        pub beyond: BTreeMap<BeyondPlaceIn, Look>,
     }
 
     #[derive(Deserialize, Default, Clone, Copy)]
@@ -570,7 +572,7 @@ mod shape {
     }
 
     #[derive(Deserialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-    #[serde(try_from = "String")]
+    #[serde(try_from = "[i32; 2]")]
     pub struct PlaceIn<const COLUMNS: i32, const ROWS: i32> {
         column: i32,
         row: i32,
@@ -585,111 +587,45 @@ mod shape {
         }
     }
 
-    fn check_place<const COLUMNS: i32, const ROWS: i32>(column: i32, row: i32) -> Option<()> {
-        if (0..COLUMNS).contains(&column) && (0..ROWS).contains(&row) {
-            Some(())
-        } else {
-            None
+    fn coordinate(value: i32, bound: i32) -> Result<i32, String> {
+        if !(0..bound).contains(&value) {
+            return Err(format!("coordinate {value} outside 0..{bound}"));
         }
+        Ok(value)
     }
 
-    impl<const COLUMNS: i32, const ROWS: i32> TryFrom<String> for PlaceIn<COLUMNS, ROWS> {
+    impl<const COLUMNS: i32, const ROWS: i32> TryFrom<[i32; 2]> for PlaceIn<COLUMNS, ROWS> {
         type Error = String;
-        fn try_from(text: String) -> Result<Self, String> {
-            let bad = || format!("no place {text} on a grid of {COLUMNS} columns by {ROWS} rows");
-            let (column, row) = text.split_once(',').ok_or_else(bad)?;
-            let column: i32 = column.trim().parse().map_err(|_| bad())?;
-            let row: i32 = row.trim().parse().map_err(|_| bad())?;
-            check_place::<COLUMNS, ROWS>(column, row).ok_or_else(bad)?;
-            Ok(Self { column, row })
+        fn try_from([column, row]: [i32; 2]) -> Result<Self, String> {
+            Ok(Self {
+                column: coordinate(column, COLUMNS)?,
+                row: coordinate(row, ROWS)?,
+            })
         }
     }
 
-    #[derive(Deserialize, Clone, Copy)]
-    #[serde(try_from = "String")]
-    pub struct PictureIn(pub Look);
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Cell<P, V> {
+        at: P,
+        value: V,
+    }
 
-    impl TryFrom<String> for PictureIn {
-        type Error = String;
-        fn try_from(text: String) -> Result<Self, String> {
-            let split = text
-                .find(|c: char| !c.is_ascii_hexdigit())
-                .unwrap_or(text.len());
-            let (number, flips) = text
-                .split_at_checked(split)
-                .ok_or_else(|| format!("no picture {text}"))?;
-            Ok(Self(look(number, flips)?))
+    fn cells<'de, P, V, D>(decoder: D) -> Result<BTreeMap<P, V>, D::Error>
+    where
+        P: Deserialize<'de> + Ord,
+        V: Deserialize<'de>,
+        D: serde::Deserializer<'de>,
+    {
+        let mut cells = BTreeMap::new();
+        let given = Vec::<Cell<P, V>>::deserialize(decoder)?;
+        if given
+            .into_iter()
+            .any(|cell| cells.insert(cell.at, cell.value).is_some())
+        {
+            return Err(serde::de::Error::custom("duplicate grid position"));
         }
-    }
-
-    #[derive(Deserialize, Clone, Copy)]
-    #[serde(try_from = "String")]
-    pub struct TileIn(pub Tile);
-
-    impl TryFrom<String> for TileIn {
-        type Error = String;
-        fn try_from(text: String) -> Result<Self, String> {
-            let bad = || format!("bad cell {text}");
-            let (number, rest) = text.split_once(':').ok_or_else(bad)?;
-            let (colours, flips) = rest.split_at_checked(1).ok_or_else(bad)?;
-            let colours = colours.parse().map_err(|_| bad())?;
-            let colours = ColourSet::new(colours).ok_or_else(bad)?;
-            Ok(Self(Tile::new(look(number, flips)?, colours)))
-        }
-    }
-
-    fn look(number: &str, flips: &str) -> Result<Look, String> {
-        let no_picture = || format!("no picture {number}");
-        let picture = u16::from_str_radix(number, 16).map_err(|_| no_picture())?;
-        let picture = Picture::new(picture).ok_or_else(no_picture)?;
-        Ok(Look {
-            picture,
-            flip: flip(flips)?,
-        })
-    }
-
-    #[derive(Deserialize, Clone, Copy)]
-    #[serde(try_from = "String")]
-    pub struct HudRowIn(pub [Tile; 32]);
-
-    impl TryFrom<String> for HudRowIn {
-        type Error = String;
-        fn try_from(text: String) -> Result<Self, String> {
-            let cells = text
-                .split_whitespace()
-                .map(|cell| TileIn::try_from(cell.to_owned()).map(|tile| tile.0))
-                .collect::<Result<Vec<_>, _>>()?;
-            let count = cells.len();
-            cells
-                .try_into()
-                .map(Self)
-                .map_err(|_| format!("a HUD row of {count} cells"))
-        }
-    }
-
-    #[derive(Deserialize, Clone, Copy)]
-    #[serde(try_from = "String")]
-    pub struct EventIn(pub HudEvent);
-
-    impl EventIn {
-        const CLICK: HudEvent =
-            HudEvent::Click(sound::EffectOffer::usual(sound::CueId::ItemSwitchClick));
-    }
-
-    impl TryFrom<String> for EventIn {
-        type Error = String;
-        fn try_from(text: String) -> Result<Self, String> {
-            let item = match text.strip_prefix("Switched:") {
-                Some(item) => item,
-                None if text == "Click" => return Ok(Self(Self::CLICK)),
-                None => return Err(format!("unknown event {text}")),
-            };
-            let item = ItemName::deserialize(
-                serde::de::IntoDeserializer::<serde::de::value::Error>::into_deserializer(item),
-            )
-            .map_err(|_| format!("unknown item in {text}"))?;
-            Ok(Self(HudEvent::Switched { item: item.item() }))
-        }
+        Ok(cells)
     }
 
     impl ItemName {
@@ -705,16 +641,6 @@ mod shape {
             }
         }
     }
-
-    fn flip(letters: &str) -> Result<Flip, String> {
-        match letters {
-            "" => Ok(Flip::None),
-            "h" => Ok(Flip::Across),
-            "v" => Ok(Flip::Down),
-            "hv" => Ok(Flip::Both),
-            other => Err(format!("bad flips {other}")),
-        }
-    }
 }
 
 mod convert {
@@ -725,12 +651,12 @@ mod convert {
     use hud::{
         Alternation, Ammo, BegunCountdown, Boss, CancelButton, ColourSet, Controls, Countdown,
         CountdownAge, CountdownExpiry, CountdownInputs, CountdownPicture, CountdownPlace,
-        CountdownRuns, Digit, Draw, Dropped, Figure, FigurePieces, FinishedFrames, FrameCount,
-        FrameInputs, FrameOutputs, HerMap, HudEvent, HudGrid, HudPictures, HudState, Icons, Look,
-        MapCellSet, MapPictures, MiniMapInputs, MiniMapPower, MovedBy, NewArea, NewFileHud,
-        OpeningFrame, OpeningPreview, OutOfPlayInputs, Pair, PicturePlace, Pieces, Place,
-        PlacedFigure, PreviewCell, Room, Rules, Screen, SelectButton, Selectable, Selection, Shown,
-        StartTime, StockAtStart, Tile, TimeLeft,
+        CountdownRuns, Draw, Dropped, FigurePieces, FinishedFrames, FrameCount, FrameInputs,
+        FrameOutputs, HerMap, HudEvent, HudGrid, HudPictures, HudState, Icons, Look, MapCellSet,
+        MapPictures, MiniMapInputs, MiniMapPower, MovedBy, NewArea, NewFileHud, OpeningFrame,
+        OpeningPreview, OutOfPlayInputs, Pair, PicturePlace, Pieces, Place, PlacedFigure,
+        PreviewCell, Room, Rules, Screen, SelectButton, Selectable, Selection, Shown, StartTime,
+        StockAtStart, Tile, TimeLeft,
     };
     use hud::{
         AreaMap, ItemControlAnswer, ItemControlOutcome, MiniMapTurn, MiniMapWake, MotherBrainFall,
@@ -745,10 +671,10 @@ mod convert {
         AfterIn, AtStartIn, BeforeIn, BegunIn, BossName, BossScreensIn, CancelIn,
         CountdownExpected, CountdownFrameIn, CountdownIn, CountdownPictureIn, CountdownStepIn,
         CurrentCountdownIn, DormantIn, DrawIn, DropWhatIn, DropWhenIn, DroppedIn, Equipment,
-        FigureName, FiguresIn, HudPlaceIn, IconsIn, InputsIn, ItemName, LayoutIn, MapIn, MiniMapIn,
-        MovedByIn, MuteIn, OpeningPlaceIn, PictureIn, PicturesIn, PlaceIn, PlacedFigureIn,
-        PlacingIn, PreviewPlaceIn, RoomIn, RulesIn, SelectIn, ShownIn, ShownPictureIn, StartupIn,
-        StartupObservedIn, StepIn, TileIn, UnshownIn, VectorFile, VectorIn,
+        FiguresIn, HudPlaceIn, IconsIn, InputsIn, ItemName, LayoutIn, MapIn, MiniMapIn, MovedByIn,
+        MuteIn, OpeningPlaceIn, PicturesIn, PlaceIn, PlacedFigureIn, PlacingIn, PreviewPlaceIn,
+        RoomIn, RulesIn, SelectIn, ShownIn, ShownPictureIn, StartupIn, StartupObservedIn, StepIn,
+        UnshownIn, VectorFile, VectorIn,
     };
 
     const HUD_ROWS: i32 = 3;
@@ -814,27 +740,21 @@ mod convert {
             x_ray_scope,
         } = &pictures.icons;
         HudPictures {
-            blank: pictures.blank.0.picture,
-            digits: pictures.digits.map(|digit| digit.0),
-            full_tank: pictures.full_tank.0,
-            empty_tank: pictures.empty_tank.0,
-            reserve_sign: rows(&pictures.reserve_sign),
+            blank: pictures.blank.picture,
+            digits: pictures.digits,
+            full_tank: pictures.full_tank,
+            empty_tank: pictures.empty_tank,
+            reserve_sign: pictures.reserve_sign,
             icons: Icons {
-                missiles: rows(missiles),
-                super_missiles: rows(super_missiles),
-                power_bombs: rows(power_bombs),
-                grapple_beam: rows(grapple_beam),
-                x_ray_scope: rows(x_ray_scope),
+                missiles: *missiles,
+                super_missiles: *super_missiles,
+                power_bombs: *power_bombs,
+                grapple_beam: *grapple_beam,
+                x_ray_scope: *x_ray_scope,
             },
-            map_blank: pictures.map_blank.0,
-            diagonal: pictures.diagonal.0.picture,
+            map_blank: pictures.map_blank,
+            diagonal: pictures.diagonal.picture,
         }
-    }
-
-    fn rows<const ACROSS: usize, const DOWN: usize>(
-        rows: &[[PictureIn; ACROSS]; DOWN],
-    ) -> [[Look; ACROSS]; DOWN] {
-        rows.map(|row| row.map(|picture| picture.0))
     }
 
     impl VectorIn {
@@ -885,8 +805,7 @@ mod convert {
                 },
             )?;
             let expected = expected_state(&self.after, &before)?;
-            let expected_events: Vec<HudEvent> = self.after.events.iter().map(|e| e.0).collect();
-            let mut problems = differences(&expected, &after, &expected_events, &events);
+            let mut problems = differences(&expected, &after, &self.after.events, &events);
             let expected_controls = match (after_controls, self.after.controls) {
                 (None, Some(_)) => return Err("only a Frame step has controls".to_owned()),
                 (None, None) => None,
@@ -988,7 +907,7 @@ mod convert {
     impl StartupIn {
         pub fn run(&self, pictures: &HudPictures) -> Result<Vec<String>, String> {
             let rules = rules(self.rules.as_ref());
-            let opening = opening_frame(self.opening_fill.0, &self.opening)?;
+            let opening = opening_frame(self.opening_fill, &self.opening)?;
             let preview = opening_preview(&self.preview)?;
             let [now, capacity] = self.energy;
             let NewFileHud { upper_row, state } = HudState::new_file(
@@ -1042,7 +961,7 @@ mod convert {
         case: &StartupIn,
         pictures: &HudPictures,
     ) -> Result<(HudState, HudState), String> {
-        let opening = opening_frame(case.opening_fill.0, &case.opening)?;
+        let opening = opening_frame(case.opening_fill, &case.opening)?;
         let preview = opening_preview(&case.preview)?;
         let [now, capacity] = case.energy;
         let rules = rules(case.rules.as_ref());
@@ -1086,7 +1005,7 @@ mod convert {
 
     fn opening_frame(
         fill: Tile,
-        cells: &BTreeMap<OpeningPlaceIn, TileIn>,
+        cells: &BTreeMap<OpeningPlaceIn, Tile>,
     ) -> Result<OpeningFrame, String> {
         let mut opening = OpeningFrame {
             upper_row: [fill; 32],
@@ -1096,27 +1015,25 @@ mod convert {
             let Pair { x, y } = place.place();
             let column = usize::try_from(x).map_err(|_| format!("no column {x}"))?;
             match y {
-                0 => opening.upper_row[column] = tile.0,
+                0 => opening.upper_row[column] = *tile,
                 row => opening.lower_rows.set(
                     Pair {
                         x,
                         y: row.saturating_sub(1),
                     },
-                    tile.0,
+                    *tile,
                 ),
             }
         }
         Ok(opening)
     }
 
-    fn opening_preview(
-        cells: &BTreeMap<PreviewPlaceIn, PictureIn>,
-    ) -> Result<OpeningPreview, String> {
+    fn opening_preview(cells: &BTreeMap<PreviewPlaceIn, Look>) -> Result<OpeningPreview, String> {
         let mut preview = [[PreviewCell::Empty; 5]; 3];
         for (place, picture) in cells {
             let Pair { x, y } = place.place();
             let index = |n: i32| usize::try_from(n).map_err(|_| format!("no preview cell {n}"));
-            preview[index(y)?][index(x)?] = PreviewCell::Shows(picture.0);
+            preview[index(y)?][index(x)?] = PreviewCell::Shows(*picture);
         }
         Ok(preview)
     }
@@ -1211,25 +1128,29 @@ mod convert {
         Ok(problems)
     }
 
+    const fn preview_cell(colour: ColourSet, pictures: &HudPictures) -> PreviewCell {
+        if colour.number() == EXPLORED_COLOURS {
+            PreviewCell::Shows(pictures.map_blank)
+        } else {
+            PreviewCell::Empty
+        }
+    }
+
     fn setup_from_record(
         setup: &StartupObservedIn,
         pictures: &HudPictures,
     ) -> Result<HudState, String> {
         let rules = Rules::reference();
-        let mut preview = [[PreviewCell::Empty; 5]; 3];
         let mut frame = FrameCount(rules.her_blink.frames_each_way);
-        let cells = preview
-            .iter_mut()
-            .zip(&setup.preview_colours)
-            .flat_map(|(row, colours)| row.iter_mut().zip(colours));
-        for (cell, colour) in cells {
+        for colour in setup.preview_colours.iter().flatten() {
             match colour.number() {
-                EXPLORED_COLOURS => *cell = PreviewCell::Shows(pictures.map_blank),
-                CHARTED_COLOURS => (),
+                EXPLORED_COLOURS | CHARTED_COLOURS => (),
                 BLINK_COLOURS => frame = FrameCount(0),
                 other => return Err(format!("{}: no window colours {other}", setup.id)),
             }
         }
+        let cell = |colour| preview_cell(colour, pictures);
+        let preview = setup.preview_colours.map(|row| row.map(cell));
         let blank = pictures.blank_cell();
         let opening = OpeningFrame {
             upper_row: [blank; 32],
@@ -1382,25 +1303,6 @@ mod convert {
         }
     }
 
-    fn figure(name: FigureName) -> Result<Figure, String> {
-        let digit = match name {
-            FigureName::Time => return Ok(Figure::Time),
-            FigureName::Digit0 => 0,
-            FigureName::Digit1 => 1,
-            FigureName::Digit2 => 2,
-            FigureName::Digit3 => 3,
-            FigureName::Digit4 => 4,
-            FigureName::Digit5 => 5,
-            FigureName::Digit6 => 6,
-            FigureName::Digit7 => 7,
-            FigureName::Digit8 => 8,
-            FigureName::Digit9 => 9,
-        };
-        Digit::new(digit)
-            .map(Figure::Digit)
-            .ok_or_else(|| format!("no digit {digit}"))
-    }
-
     type Laid = Option<(Vec<PlacedFigure>, u8, Draw)>;
 
     fn check_layout(
@@ -1460,24 +1362,17 @@ mod convert {
                 ) => (colours, *count),
                 _ => return Err("a layout gives its figures, colours and draw, or none".into()),
             };
-            let figures = self
-                .figures
-                .iter()
-                .map(placed_figure)
-                .collect::<Result<_, String>>()?;
+            let figures = self.figures.iter().map(placed_figure).collect();
             Ok(Some((figures, colours, Draw::Capped(Pieces(count)))))
         }
     }
 
-    fn placed_figure(given: &PlacedFigureIn) -> Result<PlacedFigure, String> {
-        let PlacedFigureIn {
-            figure: name,
-            at: [x, y],
-        } = given;
-        Ok(PlacedFigure {
-            figure: figure(*name)?,
-            at: Pair { x: *x, y: *y },
-        })
+    const fn placed_figure(given: &PlacedFigureIn) -> PlacedFigure {
+        let [x, y] = given.at;
+        PlacedFigure {
+            figure: given.figure,
+            at: Pair { x, y },
+        }
     }
 
     fn current_countdown(given: &CurrentCountdownIn) -> Result<Countdown, String> {
@@ -1906,7 +1801,7 @@ mod convert {
 
     fn lay_pictures<const COLUMNS: i32, const ROWS: i32>(
         grid: &mut MapPictures,
-        pictures: &BTreeMap<PlaceIn<COLUMNS, ROWS>, PictureIn>,
+        pictures: &BTreeMap<PlaceIn<COLUMNS, ROWS>, Look>,
         shift: i32,
     ) {
         for (key, picture) in pictures {
@@ -1916,19 +1811,20 @@ mod convert {
                     x: at.x.saturating_add(shift),
                     y: at.y,
                 },
-                picture.0,
+                *picture,
             );
         }
     }
 
+    fn initial_grid(before: &BeforeIn, pictures: &HudPictures) -> HudGrid {
+        let Some(given) = &before.hud else {
+            return HudGrid::filled(pictures.blank_cell());
+        };
+        with_cells(HudGrid::filled(given.fill), &given.cells)
+    }
+
     fn state(before: &BeforeIn, pictures: &HudPictures) -> Result<HudState, String> {
-        let mut grid = HudGrid::filled(pictures.blank_cell());
-        let cells = (0..)
-            .zip(before.hud.iter().flatten())
-            .flat_map(|(y, row)| (0..).zip(row.0).map(move |(x, tile)| (Pair { x, y }, tile)));
-        for (at, tile) in cells {
-            grid.set(at, tile);
-        }
+        let grid = initial_grid(before, pictures);
         Ok(HudState {
             grid,
             shown: shown(&before.shown),
@@ -1939,9 +1835,9 @@ mod convert {
         })
     }
 
-    fn with_cells(mut grid: HudGrid, cells: &BTreeMap<HudPlaceIn, TileIn>) -> HudGrid {
+    fn with_cells(mut grid: HudGrid, cells: &BTreeMap<HudPlaceIn, Tile>) -> HudGrid {
         for (place, tile) in cells {
-            grid.set(place.place(), tile.0);
+            grid.set(place.place(), *tile);
         }
         grid
     }
@@ -1965,7 +1861,7 @@ mod convert {
     }
 
     impl ItemControlsIn {
-        pub fn check(&self) -> Result<(), String> {
+        pub fn check(&self) {
             let mut selected = self.before;
             let stock = StockAtStart {
                 counts: EnumMap::from_fn(|ammo| match self.stock.get(&ammo) {
@@ -1990,20 +1886,19 @@ mod convert {
             };
             assert_eq!(selected, after, "{}: selection after controls", self.id);
             assert_eq!(event, expected_event, "{}: switch event", self.id);
-            self.check_later_drop(&mut selected)?;
             assert_eq!(outcome, self.outcome.expected(), "{}: outcome", self.id);
-            Ok(())
+            check_drop(self, selected);
         }
+    }
 
-        fn check_later_drop(&self, selected: &mut Selection) -> Result<(), String> {
-            let (drop, end) = match (self.later_drop, &self.end_selection) {
-                (Some(drop), Some(end)) => (drop, end),
-                (None, None) => return Ok(()),
-                _ => return Err("a later drop and its end selection must be given together".into()),
-            };
-            selected.apply_drop(drop_of(drop));
-            assert_eq!(*selected, *end, "{}: selection after drop", self.id);
-            Ok(())
+    fn check_drop(case: &ItemControlsIn, mut selected: Selection) {
+        if let Some(drop) = &case.later_drop {
+            selected.apply_drop(drop_of(drop.what));
+            assert_eq!(
+                selected, drop.end_selection,
+                "{}: selection after drop",
+                case.id
+            );
         }
     }
 
@@ -2190,7 +2085,11 @@ fn the_setup_state_carries_into_play() {
     }
 }
 
-const UNKNOWN: [(&str, &str); 52] = [
+const UNKNOWN: [(&str, &str); 53] = [
+    (
+        "changed = [{ at = [7, 2], value = { look = { picture = 0x055, flip = \"None\" }, colours = 3 } }]",
+        "changed = [{ at = [7, 2], value = { look = { picture = 0x055, flip = \"None\" }, colours = 3 } }, { at = [7, 2], value = { look = { picture = 0x055, flip = \"None\" }, colours = 4 } }]",
+    ),
     (
         "id = \"C-new-file-energy\"",
         "id = \"C-new-file-energy\"\nspeed = 1",
@@ -2203,14 +2102,26 @@ const UNKNOWN: [(&str, &str); 52] = [
         "id = \"R-new-file-hud\"",
         "id = \"R-new-file-hud\"\nspeed = 1",
     ),
-    ("\"31,3\" = \"302:0\"", "\"31,4\" = \"302:0\""),
-    ("\"4,2\" = \"202hv\"", "\"5,2\" = \"202hv\""),
-    ("\"30,2\" = \"202:2hv\"", "\"30,3\" = \"202:2hv\""),
+    (
+        "{ at = [31, 3], value = { look = { picture = 0x302, flip = \"None\" }, colours = 0 } }",
+        "{ at = [31, 4], value = { look = { picture = 0x302, flip = \"None\" }, colours = 0 } }",
+    ),
+    (
+        "{ at = [4, 2], value = { picture = 0x202, flip = \"Both\" } }",
+        "{ at = [5, 2], value = { picture = 0x202, flip = \"Both\" } }",
+    ),
+    (
+        "{ at = [30, 2], value = { look = { picture = 0x202, flip = \"Both\" }, colours = 2 } }",
+        "{ at = [30, 3], value = { look = { picture = 0x202, flip = \"Both\" }, colours = 2 } }",
+    ),
     (
         "preview_colours = [[2, 3, 3, 3, 2]",
         "preview_colours = [[2, 3, 3, 3, 8]",
     ),
-    ("opening_fill = \"300:6v\"", "opening_fill = \"300:6x\""),
+    (
+        "opening_fill = { look = { picture = 0x300, flip = \"Down\" }, colours = 6 }",
+        "opening_fill = { look = { picture = 0x300, flip = \"Unknown\" }, colours = 6 }",
+    ),
     ("[pictures]", "speed = 1\n[pictures]"),
     (
         "[vector.inputs.at_start]\nmissiles = [2, 10]",
@@ -2240,7 +2151,10 @@ const UNKNOWN: [(&str, &str); 52] = [
         "dropped = { what = \"OneShot\" }",
         "dropped = { what = \"OneShot\", speed = 1 }",
     ),
-    ("diagonal = \"2E4\"", "diagonal = \"2E4\"\nspeed = \"000\""),
+    (
+        "diagonal = { picture = 0x2E4, flip = \"None\" }",
+        "diagonal = { picture = 0x2E4, flip = \"None\" }\nspeed = \"000\"",
+    ),
     ("[pictures.icons]", "[pictures.icons]\nSpeedBooster = []"),
     ("id = \"C-R1\"", "id = \"C-R1\"\nspeed = 1"),
     ("[vector.before]", "[vector.before]\nspeed = 1"),
@@ -2263,25 +2177,40 @@ const UNKNOWN: [(&str, &str); 52] = [
         "collected = \"Uncollected\"\nspeed = 1",
     ),
     (
-        "changed = { \"7,2\" = \"055:3\" }",
-        "changed = { \"7,2\" = \"055:3\" }\nspeed = 1",
+        "changed = [{ at = [7, 2], value = { look = { picture = 0x055, flip = \"None\" }, colours = 3 } }]",
+        "changed = [{ at = [7, 2], value = { look = { picture = 0x055, flip = \"None\" }, colours = 3 } }]\nspeed = 1",
     ),
     (
         "shown = { energy = 338,",
         "shown = { speed = 1, energy = 338,",
     ),
-    ("\"7,2\" = \"055:3\"", "\"2,7\" = \"055:3\""),
-    ("\"7,2\" = \"055:3\"", "\"speed\" = \"055:3\""),
-    ("\"30,20\" = \"06Av\"", "\"64,20\" = \"06Av\""),
-    ("\"30,20\" = \"06Av\"", "\"30\" = \"06Av\""),
-    ("beyond = { \"0,9\"", "beyond = { \"2,9\""),
+    (
+        "{ at = [7, 2], value = { look = { picture = 0x055, flip = \"None\" }, colours = 3 } }",
+        "{ at = [2, 7], value = { look = { picture = 0x055, flip = \"None\" }, colours = 3 } }",
+    ),
+    (
+        "{ at = [7, 2], value = { look = { picture = 0x055, flip = \"None\" }, colours = 3 } }",
+        "{ at = \"speed\", value = { look = { picture = 0x055, flip = \"None\" }, colours = 3 } }",
+    ),
+    (
+        "{ at = [30, 20], value = { picture = 0x06A, flip = \"Down\" } }",
+        "{ at = [64, 20], value = { picture = 0x06A, flip = \"Down\" } }",
+    ),
+    (
+        "{ at = [30, 20], value = { picture = 0x06A, flip = \"Down\" } }",
+        "{ at = [30], value = { picture = 0x06A, flip = \"Down\" } }",
+    ),
+    (
+        "beyond = [\n    { at = [0, 9]",
+        "beyond = [\n    { at = [2, 9]",
+    ),
     ("boss = \"Kraid\"", "boss = \"Mario\""),
     ("muted_by = \"SpinJump\"", "muted_by = \"Somersault\""),
     ("source = \"constructed\"", "source = \"recorded\""),
     ("step = \"BossEvent\"", "step = \"Pause\""),
     (
-        "\"Switched:Missiles\", \"Click\"",
-        "\"Switched:Missiles\", \"Clack\"",
+        "{ Switched = { item = { Ammo = \"Missiles\" } } }, { Click = { cue = \"ItemSwitchClick\", occasion = \"Usual\" } }",
+        "{ Switched = { item = { Ammo = \"Missiles\" } } }, { Clack = { cue = \"ItemSwitchClick\", occasion = \"Usual\" } }",
     ),
     ("selection = \"None\"", "selection = \"Nothing\""),
     (
@@ -2294,9 +2223,18 @@ const UNKNOWN: [(&str, &str); 52] = [
     ("collected = \"Missiles\"", "collected = \"Bombs\""),
     ("what = \"OneShot\"", "what = \"Everything\""),
     ("when = \"AfterStatusBar\"", "when = \"Later\""),
-    ("full_tank = \"0A1\"", "full_tank = \"4A1\""),
-    ("full_tank = \"0A1\"", "full_tank = \"0A1x\""),
-    ("\"7,2\" = \"055:3\"", "\"7,2\" = \"055:8\""),
+    (
+        "full_tank = { picture = 0x0A1, flip = \"None\" }",
+        "full_tank = { picture = 0x4A1, flip = \"None\" }",
+    ),
+    (
+        "full_tank = { picture = 0x0A1, flip = \"None\" }",
+        "full_tank = { picture = 0x0A1, flip = \"Unknown\" }",
+    ),
+    (
+        "{ at = [7, 2], value = { look = { picture = 0x055, flip = \"None\" }, colours = 3 } }",
+        "{ at = [7, 2], value = { look = { picture = 0x055, flip = \"None\" }, colours = 8 } }",
+    ),
 ];
 
 #[test]
@@ -2418,8 +2356,8 @@ fn countdown_unknown_fields_and_names_are_rejected() {
             "{ figure = \"Word\", at = [128, 128] }",
         ),
         (
-            "{ figure = \"Digit1\", at = [108, 128] }",
-            "{ figure = \"Digit10\", at = [108, 128] }",
+            "{ figure = { Digit = 1 }, at = [108, 128] }",
+            "{ figure = { Digit = 10 }, at = [108, 128] }",
         ),
         (
             "draw = { placing = \"Capped\", count = 15 }",
@@ -2496,8 +2434,8 @@ fn every_countdown_layout_case_passes() {
 
 const WRONG_LAYOUT: [(&str, &str); 4] = [
     (
-        "{ figure = \"Digit1\", at = [108, 128] }",
-        "{ figure = \"Digit1\", at = [109, 128] }",
+        "{ figure = { Digit = 1 }, at = [108, 128] }",
+        "{ figure = { Digit = 1 }, at = [109, 128] }",
     ),
     (
         "picture = { place = [250, 48], time = [0, 30, 0] }\nexpected = \"Unsupported\"",
@@ -2531,9 +2469,7 @@ fn a_wrong_layout_fails_its_case() {
 fn every_item_controls_case_passes() {
     let file = load().unwrap();
     assert_eq!(file.item_controls.len(), 6);
-    vector_file::for_each_case(&file.item_controls, |case| {
-        assert_eq!(case.check(), Ok(()), "{}", case.id);
-    });
+    vector_file::for_each_case(&file.item_controls, shape::ItemControlsIn::check);
 }
 
 #[test]

@@ -1,7 +1,6 @@
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 
 use serde::Deserialize;
-use serde::de::value::{Error, StrDeserializer};
 use sound::{
     CueAllowance, CueId, CueQueue, EffectBank, EffectBankRow, EffectDisposition, EffectOccasion,
     EffectOffer, EffectOfferResult, EffectSender, EffectWork, OfferCurrent, OfferPermission,
@@ -39,14 +38,14 @@ pub fn resolve(offer: EffectOffer, cue: CueId) -> EffectOfferResult {
         .unwrap()
 }
 
-pub type Queues = BTreeMap<SoundGroup, Vec<String>>;
+pub type Queues = BTreeMap<SoundGroup, CueQueue>;
 
 #[derive(Deserialize)]
 pub struct ReportRow(
     CueId,
     EffectOccasion,
     SoundGroup,
-    u8,
+    CueAllowance,
     SoundsWaiting,
     OfferPermission,
     EffectDisposition,
@@ -59,27 +58,12 @@ impl ReportRow {
             cue,
             occasion,
             queue,
-            allowance: CueAllowance::from_count(allowance).unwrap(),
+            allowance,
             waiting,
             permission,
             result,
         }
     }
-}
-
-fn queue(row: &[String]) -> CueQueue {
-    row.iter()
-        .flat_map(|cues| {
-            let (name, count) = match cues.split_once('*') {
-                Some((name, count)) => (name, count.parse().expect("cue count")),
-                None => (cues.as_str(), 1),
-            };
-            let cue = CueId::deserialize(StrDeserializer::<Error>::new(name)).expect(name);
-            std::iter::repeat_n(cue, count)
-        })
-        .collect::<VecDeque<_>>()
-        .try_into()
-        .unwrap()
 }
 
 pub fn check_offers(
@@ -90,7 +74,7 @@ pub fn check_offers(
     let bank = EffectBank::new(ROWS).unwrap();
     let mut checkpoint = SenderCheckpoint::new(OfferCurrent::ENABLED);
     for (&group, seeds) in before {
-        checkpoint.senders[group].queue = queue(seeds);
+        checkpoint.senders[group].queue.clone_from(seeds);
     }
     let mut sender = EffectSender::restore(&bank, checkpoint).unwrap();
     let work: Vec<_> = offers
@@ -109,7 +93,7 @@ pub fn check_offers(
         &receipts,
     );
     for group in SoundGroup::IN_TURN_ORDER {
-        let expected = queue(after.get(&group).map(Vec::as_slice).unwrap_or_default());
+        let expected = after.get(&group).cloned().unwrap_or_default();
         let actual = &sender.state().senders[group].queue;
         let field = format!("{group:?} queue");
         crate::compare(&mut differences, ("Sound", &field), &expected, actual);

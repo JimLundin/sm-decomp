@@ -30,6 +30,7 @@ use serde::Deserialize;
 use types::ceres_shaft::ShaftView;
 use types::program::Frames;
 use types::{ContactBoxOffsets, Flip, Hitbox, Pair, Side};
+use vector_file::NonEmpty;
 
 use super::picture::empty_art;
 use super::source::Source;
@@ -112,7 +113,7 @@ struct SteamVector {
     camera: [u16; 2],
     drawing_offset: [i32; 2],
     her: HerRow,
-    cases: Vec<SteamCase>,
+    cases: NonEmpty<SteamCase>,
     look_replacement: PuffReplacement,
 }
 
@@ -450,7 +451,7 @@ enum MultipartCase {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WindowVector {
-    origins: Vec<WindowCase>,
+    origins: NonEmpty<WindowCase>,
 }
 
 #[derive(Deserialize)]
@@ -465,11 +466,17 @@ struct WindowCase {
 #[serde(deny_unknown_fields)]
 struct PartDrawVector {
     origin: [u16; 2],
-    parts: Vec<PartRow>,
+    parts: NonEmpty<PartRow>,
     points: Vec<[u16; 3]>,
-    slot_start: Vec<u16>,
-    destinations: Vec<Vec<Destination>>,
-    next: Vec<u16>,
+    runs: NonEmpty<BudgetRun>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BudgetRun {
+    start: SlotsUsed,
+    destinations: Vec<Destination>,
+    next: SlotsUsed,
 }
 
 #[derive(Deserialize)]
@@ -490,17 +497,16 @@ struct PieceRow {
 }
 
 #[derive(Debug, PartialEq, Eq, Deserialize)]
-#[serde(untagged)]
 enum Destination {
     Slot(u16),
-    Beyond(String),
+    Beyond(u16),
 }
 
 impl From<Placement> for Destination {
     fn from(placement: Placement) -> Self {
         match placement {
             Placement::Slot(slot) => Self::Slot(slot.get()),
-            Placement::Beyond(setting) => Self::Beyond(format!("beyond:{}", setting.get())),
+            Placement::Beyond(setting) => Self::Beyond(setting.get()),
         }
     }
 }
@@ -593,23 +599,18 @@ impl PartDrawVector {
             },
             NO_SHAKE,
         );
-        assert_eq!(draw.requests.len(), self.parts.len());
-        for (request, part) in draw.requests.iter().zip(&self.parts) {
-            assert_eq!(request.figure.contact_boxes(), part.boxes);
-        }
+        assert!(
+            draw.requests
+                .iter()
+                .map(|request| request.figure.contact_boxes())
+                .eq(self.parts.iter().map(|part| part.boxes.as_slice()))
+        );
         let order = SpriteFrameOrder::only(ACTOR_LAYER);
         let budget = BudgetRules {
             slots: TableSize::new(16).unwrap(),
         };
-        assert_eq!(self.slot_start.len(), self.destinations.len());
-        assert_eq!(self.slot_start.len(), self.next.len());
-        for ((&from, expected), &next) in self
-            .slot_start
-            .iter()
-            .zip(&self.destinations)
-            .zip(&self.next)
-        {
-            let result = contribution(budget, &order, SlotsUsed(from), &draw.requests).unwrap();
+        for run in &self.runs {
+            let result = contribution(budget, &order, run.start, &draw.requests).unwrap();
             assert_eq!(
                 result.writes.iter().map(drawn_point).collect::<Vec<_>>(),
                 self.points
@@ -619,8 +620,8 @@ impl PartDrawVector {
                 .iter()
                 .map(|piece| Destination::from(piece.placement))
                 .collect();
-            assert_eq!(&destinations, expected);
-            assert_eq!(result.next, SlotsUsed(next));
+            assert_eq!(destinations, run.destinations);
+            assert_eq!(result.next, run.next);
         }
         drop(draw);
         let figure = &mut art.bodies[RidleyLook::Rest][0].figure;
@@ -633,7 +634,10 @@ impl PartDrawVector {
             },
             NO_SHAKE,
         );
-        assert_eq!(draw.requests[0].figure.contact_boxes(), self.parts[0].boxes);
+        assert_eq!(
+            draw.requests[0].figure.contact_boxes(),
+            self.parts.first().boxes
+        );
         let rendered = frame(budget, &order, &draw.requests);
         assert!(rendered.writes.iter().all(|piece| piece.request.0 != 0));
     }
@@ -645,7 +649,7 @@ pub struct FigureColourVector {
     pub id: String,
     pub source: Source,
     pub entries: Vec<String>,
-    cases: Vec<ColourCase>,
+    cases: NonEmpty<ColourCase>,
 }
 
 #[derive(Deserialize)]

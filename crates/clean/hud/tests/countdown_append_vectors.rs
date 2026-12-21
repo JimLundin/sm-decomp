@@ -13,13 +13,12 @@ use render::sprite::{
 };
 use serde::Deserialize;
 use serde::de::IgnoredAny;
-use serde::de::IntoDeserializer;
+use vector_file::NonEmpty;
 
 const RULES: Rules = Rules::REFERENCE;
 const MIDDLE: [u16; 2] = [128, 128];
 const TIME_PICTURE: u16 = 10;
 const INVENTED_OWN_ROW: u8 = 2;
-const TIME: &str = "TIME";
 
 #[test]
 fn the_ten_digits_are_the_countdown_indices() {
@@ -36,7 +35,7 @@ fn the_ten_digits_are_the_countdown_indices() {
 
 #[derive(Deserialize)]
 struct AppendFile {
-    countdown_append: Vec<CountdownVector>,
+    countdown_append: NonEmpty<CountdownVector>,
 }
 
 #[derive(Deserialize)]
@@ -49,18 +48,15 @@ struct CountdownVector {
     start: Option<u16>,
     place: Option<[u16; 2]>,
     time: Option<[u8; 3]>,
-    figures: Option<Vec<String>>,
-    columns: Option<Vec<u16>>,
-    written_columns: Option<Vec<u16>>,
-    written_slots: Option<Vec<u16>>,
-    written_colours: Option<Vec<u8>>,
+    layout: Option<[Column; hud::FIGURES]>,
+    writes: Option<Vec<Write>>,
     unshown: Option<u16>,
     next: Option<u16>,
     counts: Option<[usize; 11]>,
     refusal: Option<RefusalIn>,
     prepared_before: Option<String>,
     prepared: Option<String>,
-    cuts: Option<Vec<CutIn>>,
+    cuts: Option<NonEmpty<CutIn>>,
     input_piece: Option<InputPieceIn>,
     normalized_offset: Option<PieceOffset>,
     output_piece: Option<OutputPieceIn>,
@@ -114,7 +110,7 @@ struct InputPieceIn {
     #[serde(rename = "priority")]
     _priority_is_the_adapters: IgnoredAny,
     colour: SpriteColourRow,
-    size: String,
+    size: SpriteSize,
     flip: Flip,
 }
 
@@ -126,22 +122,23 @@ struct OutputPieceIn {
     picture: SpritePicture,
     colour: SpriteColourRow,
     priority: SpritePriority,
-    size: String,
+    size: SpriteSize,
     flip: Flip,
 }
 
-fn size(name: &str) -> SpriteSize {
-    let lower = name.to_lowercase();
-    let deserializer: serde::de::value::StrDeserializer<'_, serde::de::value::Error> =
-        lower.as_str().into_deserializer();
-    SpriteSize::deserialize(deserializer).unwrap()
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct Column {
+    figure: Figure,
+    column: u16,
 }
 
-fn figure(name: &str) -> Figure {
-    if name == TIME {
-        return Figure::Time;
-    }
-    Figure::Digit(Digit::new(name.parse().unwrap()).unwrap())
+#[derive(Deserialize, Debug, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct Write {
+    slot: u16,
+    column: u16,
+    colour: SpriteColourRow,
 }
 
 fn identity(figure: Figure) -> SpritePicture {
@@ -211,7 +208,7 @@ fn normalised(offset: PieceOffset, input: &InputPieceIn, vector: &CountdownVecto
     SpritePiece {
         offset,
         look: SpriteLook {
-            size: size(&input.size),
+            size: input.size,
             picture: output.picture,
             colour_row: input.colour,
             priority: output.priority,
@@ -248,16 +245,13 @@ struct Run {
 
 fn counted_art(
     time: usize,
-    digits: &[usize; 10],
+    digits: &[usize; Digit::COUNT],
     figure: impl Fn(Figure, usize) -> Result<SpriteFigure, TooManyPiecesInContent>,
 ) -> Result<CountdownArt, TooManyPiecesInContent> {
-    let mut resolved = Vec::new();
-    for (value, &count) in (0..).zip(digits) {
-        resolved.push(figure(Figure::Digit(Digit::new(value).unwrap()), count)?);
-    }
+    let counts = EnumMap::<Digit, _>::from_array(*digits);
     Ok(CountdownArt {
         time: figure(Figure::Time, time)?,
-        digits: EnumMap::from_array(resolved.try_into().unwrap()),
+        digits: counts.try_map(|digit, count| figure(Figure::Digit(digit), count))?,
     })
 }
 
@@ -307,8 +301,8 @@ fn check_answer(vector: &CountdownVector, run: &Run, problems: &mut Vec<String>)
         Ok(CountdownContribution::Placed(placed)) => check_placed(vector, placed, problems),
         Ok(CountdownContribution::Kept | CountdownContribution::Absent) | Err(_) => {
             same(
-                "written slots",
-                vector.written_slots.as_deref(),
+                "written pieces",
+                vector.writes.as_deref(),
                 &&[][..],
                 problems,
             );
@@ -322,23 +316,17 @@ fn check_placed(
     placed: &render::sprite::SpriteContribution,
     problems: &mut Vec<String>,
 ) {
-    let slots: Vec<u16> = placed
+    let writes: Vec<Write> = placed
         .writes
         .iter()
-        .map(|piece| match piece.placement {
-            Placement::Slot(slot) => slot.get(),
-            Placement::Beyond(setting) => RULES.slots.slots().strict_add(setting.get()),
+        .map(|piece| Write {
+            slot: match piece.placement {
+                Placement::Slot(slot) => slot.get(),
+                Placement::Beyond(setting) => RULES.slots.slots().strict_add(setting.get()),
+            },
+            column: piece.decoded.encoded_position().0,
+            colour: piece.look.colour_row,
         })
-        .collect();
-    let columns: Vec<u16> = placed
-        .writes
-        .iter()
-        .map(|piece| piece.decoded.encoded_position().0)
-        .collect();
-    let colours: Vec<u8> = placed
-        .writes
-        .iter()
-        .map(|p| p.look.colour_row.get())
         .collect();
     let unshown = placed
         .outcomes
@@ -351,29 +339,17 @@ fn check_placed(
         })
         .sum::<u16>();
     same(
-        "written slots",
-        vector.written_slots.as_deref(),
-        &slots.as_slice(),
-        problems,
-    );
-    same(
-        "written columns",
-        vector.written_columns.as_deref(),
-        &columns.as_slice(),
-        problems,
-    );
-    same(
-        "written colours",
-        vector.written_colours.as_deref(),
-        &colours.as_slice(),
+        "written pieces",
+        vector.writes.as_deref(),
+        &writes.as_slice(),
         problems,
     );
     same("unshown", vector.unshown, &unshown, problems);
     same("next", vector.next, &placed.next.0, problems);
-    if let Some(names) = &vector.figures {
+    if let Some(names) = &vector.layout {
         let expected: Vec<(usize, SpritePicture)> = names
             .iter()
-            .map(|name| identity(figure(name)))
+            .map(|expected| identity(expected.figure))
             .enumerate()
             .take(placed.writes.len())
             .collect();
@@ -420,29 +396,24 @@ fn check_output(
         output.picture,
         output.colour,
         output.priority,
-        size(&output.size),
+        output.size,
         output.flip,
     );
     same("output piece", Some(expected), &got, problems);
 }
 
 fn check_layout(vector: &CountdownVector, content: &Content, problems: &mut Vec<String>) {
-    let (Some(names), Some(columns)) = (&vector.figures, &vector.columns) else {
+    let Some(expected) = vector.layout else {
         return;
     };
     let pieces = content.resolve().unwrap().pieces();
     let picture = picture_of(PictureKind::Shown, vector);
     let laid = picture.layout(&pieces).unwrap();
-    let figures: Vec<Figure> = laid.figures.iter().map(|placed| placed.figure).collect();
-    let at: Vec<u16> = laid.figures.iter().map(|placed| placed.at.x).collect();
-    let expected_figures: Vec<Figure> = names.iter().map(|name| figure(name)).collect();
-    same("figures", Some(expected_figures), &figures, problems);
-    same(
-        "columns",
-        Some(columns.as_slice()),
-        &at.as_slice(),
-        problems,
-    );
+    let actual = laid.figures.map(|placed| Column {
+        figure: placed.figure,
+        column: placed.at.x,
+    });
+    same("layout", Some(expected), &actual, problems);
 }
 
 fn same<T: PartialEq + core::fmt::Debug>(
@@ -504,7 +475,6 @@ fn check(vector: &CountdownVector) -> Vec<String> {
 #[test]
 fn every_countdown_append_vector_passes() {
     let file: AppendFile = toml::from_str(&vector_file::read("interface-hud").unwrap()).unwrap();
-    assert!(!file.countdown_append.is_empty());
     let failures: Vec<String> = file
         .countdown_append
         .iter()
@@ -515,4 +485,18 @@ fn every_countdown_append_vector_passes() {
         })
         .collect();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn incomplete_countdown_cases_are_refused() {
+    for bad in [
+        "cuts = []",
+        "layout = []",
+        "layout = [{ figure = { Digit = 10 }, column = 0 }]",
+        "writes = [{ slot = 3, column = 4 }]",
+        "writes = [{ slot = 3, column = 4, colour = 8 }]",
+    ] {
+        let input = format!("id = 'incomplete'\nentries = ['CountdownInTheSharedPicture']\n{bad}");
+        assert!(toml::from_str::<CountdownVector>(&input).is_err(), "{bad}");
+    }
 }

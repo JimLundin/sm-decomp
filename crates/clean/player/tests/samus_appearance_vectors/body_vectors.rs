@@ -11,15 +11,15 @@ use render::budget::Placing;
 use serde::Deserialize;
 use types::{Flip, Pair, Parity, PushFrames};
 
-use super::{figure, read_file};
+use super::read_file;
 
 #[derive(Clone, Deserialize)]
-pub struct Look(String, u8);
+pub struct Look(Figure, u8);
 
 impl Look {
     fn look(&self) -> BodyLook {
         BodyLook {
-            figure: figure(&self.0),
+            figure: self.0,
             step: Step(self.1),
         }
     }
@@ -288,12 +288,10 @@ pub struct PassageVector {
     held: Drawn,
 }
 
-const HELD_LOOK: &str = "Upright Running Right Forward";
-
 #[test]
 fn passage_body_vectors() {
     let (file, _) = read_file();
-    let look = Look(HELD_LOOK.to_owned(), 1).look();
+    let look = Look(super::upright(player::pose::Action::Running), 1).look();
     let piece = Piece(-8, -16, 1, 0, Size::Large, 2, Flip::None);
     let content = ArtContent {
         frames: Vec::from([(

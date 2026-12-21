@@ -11,55 +11,98 @@ use player::health::ProtectionFrames;
 use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
 use render::budget::{Placing, Rules, SlotsUsed};
 use render::sprite::{
-    SpriteArtBase, SpriteClip, SpriteColourRow, SpriteColours, SpriteContribution,
-    SpriteFrameOrder, SpriteLayer, SpriteLook, SpritePicture, SpritePriority, SpriteSize,
-    contribution,
+    SpriteArtBase, SpriteClip, SpriteColours, SpriteContribution, SpriteFrameOrder, SpriteLayer,
+    SpriteLook, SpriteSize, contribution,
 };
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 use types::{Facing, Flip, Pair, Parity, PushFrames};
+use vector_file::NonEmpty;
 
 #[derive(Deserialize)]
 struct VectorFile {
-    append: Vec<AppendVector>,
+    append: NonEmpty<AppendVector>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-enum Size {
-    Small,
-    Large,
+#[serde(deny_unknown_fields)]
+struct Group {
+    placing: Placing,
+    pieces: usize,
 }
 
-#[derive(Clone, Copy, Deserialize)]
-struct Look(u16, u16, u16, Flip);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WrittenPiece {
+    signed: [i16; 2],
+    plane: [u16; 2],
+    look: SpriteLook,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+enum Example {
+    Projected,
+    Wrap,
+    Empty,
+    Malformed,
+    LateRefusal,
+    Stray,
+    MissingStep,
+    Reach,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Refusal {
+    Pieces,
+    StrayWrite,
+    SamusBody,
+    PastTheReach,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Opportunity {
+    None,
+    Ordinary,
+    Flicker,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum GivenArt {
+    Unread,
+    Unavailable,
+    MissingLook,
+    EmptyUpperAbsentOthers,
+    OversizedUpper,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Missing {
+    SelectedFigure,
+    SelectedStep,
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AppendVector {
     id: String,
+    example: Example,
     entries: Vec<String>,
     start: Option<u16>,
     centre: Option<[u16; 2]>,
     pivot: Option<[u16; 2]>,
     view: Option<[i16; 2]>,
     layer_origin: Option<[u16; 2]>,
-    displacement: Option<i32>,
+    picture: Option<StepPicture>,
     projected: Option<[i64; 2]>,
     art_origin: Option<[i16; 2]>,
-    upper_offsets: Option<Vec<[i32; 2]>>,
-    chest_offset: Option<[i32; 2]>,
-    lower_offsets: Option<Vec<[i32; 2]>>,
-    signed_positions: Option<Vec<[i16; 2]>>,
-    plane_positions: Option<Vec<[u16; 2]>>,
-    groups: Option<Vec<Placing>>,
-    group_counts: Option<Vec<usize>>,
-    sizes: Option<Vec<Size>>,
-    looks: Option<Vec<Look>>,
-    raw_look: Option<Look>,
-    normalized_look: Option<Look>,
+    writes: Option<Vec<WrittenPiece>>,
+    groups: Option<Vec<Group>>,
+    raw_look: Option<ObjectStyle>,
+    normalized_look: Option<SpriteLook>,
     first_lower_settings: Option<u8>,
-    cases: Option<Vec<Case>>,
-    refusal: Option<String>,
+    cases: Option<NonEmpty<Case>>,
+    refusal: Option<Refusal>,
     #[serde(rename = "existing_settings")]
     _existing_settings: Option<IgnoredAny>,
     #[serde(rename = "introduced_settings")]
@@ -95,11 +138,11 @@ enum PictureAccess {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Case {
-    opportunity: Option<String>,
-    art: Option<String>,
+    opportunity: Option<Opportunity>,
+    art: Option<GivenArt>,
     group_counts: Option<Vec<usize>>,
-    refusal: Option<String>,
-    missing: Option<String>,
+    refusal: Option<Refusal>,
+    missing: Option<Missing>,
     #[serde(rename = "opens_picture")]
     _opens_picture: Option<PictureAccess>,
     #[serde(rename = "span")]
@@ -168,65 +211,38 @@ const fn point([x, y]: [u16; 2]) -> Pair<Wrapping<u16>> {
     }
 }
 
-fn style(Look(picture, palette, priority, flip): Look, size: Size) -> ObjectStyle {
-    ObjectStyle {
-        tile: picture,
-        palette: u8::try_from(palette).unwrap(),
-        size: match size {
-            Size::Small => ObjectSize::Small,
-            Size::Large => ObjectSize::Large,
-        },
-        priority: u8::try_from(priority).unwrap(),
-        flip,
-    }
-}
+const PLAIN_STYLE: ObjectStyle = ObjectStyle {
+    tile: 1,
+    palette: 0,
+    priority: 0,
+    size: ObjectSize::Small,
+    flip: Flip::None,
+};
 
-fn sprite_look(Look(picture, palette, priority, flip): Look, size: Size) -> SpriteLook {
-    SpriteLook {
-        size: match size {
-            Size::Small => SpriteSize::Small,
-            Size::Large => SpriteSize::Large,
-        },
-        picture: SpritePicture::new(picture).unwrap(),
-        colour_row: SpriteColourRow::new(u8::try_from(palette).unwrap()).unwrap(),
-        priority: SpritePriority::new(u8::try_from(priority).unwrap()).unwrap(),
-        flip,
-    }
-}
+const CHEST: ChestPiece = ChestPiece {
+    left: 0,
+    up: 0,
+    tile: 1,
+    palette: 0,
+    priority: 0,
+    flip: Flip::None,
+};
 
-fn map_piece([x, y]: [i32; 2], look: Look, size: Size) -> BodyPiece {
+const fn plain_piece(style: ObjectStyle) -> BodyPiece {
     BodyObject {
-        position: Pair { x, y },
-        style: style(look, size),
+        position: Pair { x: 0, y: 0 },
+        style,
     }
 }
 
-fn chest([left, up]: [i32; 2], Look(picture, palette, priority, flip): Look) -> ChestPiece {
-    ChestPiece {
-        left,
-        up,
-        tile: picture,
-        palette: u8::try_from(palette).unwrap(),
-        priority: u8::try_from(priority).unwrap(),
-        flip,
-    }
-}
-
-fn map_pieces(
-    offsets: &[[i32; 2]],
-    styles: &mut impl Iterator<Item = (Look, Size)>,
-) -> Vec<BodyPiece> {
-    offsets
-        .iter()
-        .zip(styles)
-        .map(|(offset, (look, size))| map_piece(*offset, look, size))
-        .collect()
-}
-
-const PLAIN_LOOK: Look = Look(1, 0, 0, Flip::None);
-
-fn plain_map(count: usize, size: Size) -> Vec<BodyPiece> {
-    vec![map_piece([0, 0], PLAIN_LOOK, size); count]
+fn plain_map(count: usize, size: ObjectSize) -> Vec<BodyPiece> {
+    vec![
+        plain_piece(ObjectStyle {
+            size,
+            ..PLAIN_STYLE
+        });
+        count
+    ]
 }
 
 const fn picture(
@@ -257,32 +273,36 @@ fn resolved(drawing: &BodyDrawing, step: StepPicture) -> Vec<BodyDraw> {
         .expect("expected the selected step picture")
 }
 
-fn shape(draws: &[BodyDraw]) -> (Vec<Placing>, Vec<usize>) {
+fn shape(draws: &[BodyDraw]) -> Vec<Group> {
     draws
         .iter()
-        .map(|draw| (draw.placing, draw.pieces.len()))
-        .unzip()
+        .map(|draw| Group {
+            placing: draw.placing,
+            pieces: draw.pieces.len(),
+        })
+        .collect()
 }
 
 fn appended(draws: &[BodyDraw], start: u16) -> SpriteContribution {
     let groups: Vec<_> = draws
         .iter()
         .map(|draw| {
-            draw.sprite_group()
-                .expect("expected a figure for the group")
+            let group = draw
+                .sprite_group()
+                .expect("expected a figure for the group");
+            let request = group.request();
+            assert_eq!(request.layer, SpriteLayer::Samus);
+            assert_eq!(request.place, Pair { x: 0, y: 0 });
+            assert_eq!(request.clip, SpriteClip::Wraps);
+            assert_eq!(request.colours, SpriteColours::Own);
+            assert_eq!(request.art_base, SpriteArtBase::ZERO);
+            assert_eq!(request.window, None);
+            assert_eq!(request.placing, draw.placing);
+            assert_eq!(request.figure.pieces().len(), draw.pieces.len());
+            group
         })
         .collect();
     let requests: Vec<_> = groups.iter().map(|group| group.request()).collect();
-    for (request, draw) in requests.iter().zip(draws) {
-        assert_eq!(request.layer, SpriteLayer::Samus);
-        assert_eq!(request.place, Pair { x: 0, y: 0 });
-        assert_eq!(request.clip, SpriteClip::Wraps);
-        assert_eq!(request.colours, SpriteColours::Own);
-        assert_eq!(request.art_base, SpriteArtBase::ZERO);
-        assert_eq!(request.window, None);
-        assert_eq!(request.placing, draw.placing);
-        assert_eq!(request.figure.pieces().len(), draw.pieces.len());
-    }
     let order = SpriteFrameOrder::only(SpriteLayer::Samus);
     contribution(Rules::REFERENCE, &order, SlotsUsed(start), &requests)
         .expect("expected the contribution to be placed")
@@ -293,30 +313,8 @@ struct Projected<'v> {
 }
 
 impl Projected<'_> {
-    fn sizes(&self) -> &[Size] {
-        self.vector.sizes.as_deref().unwrap()
-    }
-
-    fn looks(&self) -> &[Look] {
-        self.vector.looks.as_deref().unwrap()
-    }
-
     fn step(&self) -> StepPicture {
-        let vector = self.vector;
-        let (sizes, looks) = (self.sizes(), self.looks());
-        let upper = vector.upper_offsets.as_deref().unwrap();
-        let lower = vector.lower_offsets.as_deref().unwrap();
-        let mut styles = looks.iter().copied().zip(sizes.iter().copied());
-        let upper = map_pieces(upper, &mut styles);
-        let (chest_look, chest_size) = styles.next().unwrap();
-        assert_eq!(chest_size, Size::Small, "the chest piece is small");
-        let lower = map_pieces(lower, &mut styles);
-        StepPicture {
-            displacement: ArtDisplacement(vector.displacement.unwrap()),
-            upper: Some(upper),
-            chest: Some(chest(vector.chest_offset.unwrap(), chest_look)),
-            lower: Some(lower),
-        }
+        self.vector.picture.clone().unwrap()
     }
 
     fn drawing(&self) -> BodyDrawing {
@@ -355,63 +353,60 @@ fn check_projected(vector: &AppendVector) {
         Pair { x, y },
         "{id}: the projected room centre"
     );
-    let draws = resolved(&drawing, projected.step());
+    let step = projected.step();
+    let draws = resolved(&drawing, step.clone());
     assert_eq!(
         shape(&draws),
-        (
-            vector.groups.clone().unwrap(),
-            vector.group_counts.clone().unwrap()
-        ),
+        *vector.groups.as_ref().unwrap(),
         "{id}: the groups in order"
     );
-    let signed: Vec<[i16; 2]> = draws
+    let expected = vector.writes.as_ref().unwrap();
+    let signed: Vec<_> = draws
         .iter()
         .flat_map(|draw| &draw.pieces)
         .map(|piece| [piece.position.x, piece.position.y])
         .collect();
     assert_eq!(
-        &signed,
-        vector.signed_positions.as_ref().unwrap(),
+        signed,
+        expected
+            .iter()
+            .map(|piece| piece.signed)
+            .collect::<Vec<_>>(),
         "{id}: her signed screen positions"
     );
     let [origin_x, origin_y] = vector.art_origin.unwrap();
-    let maps = [
-        (&draws[0], vector.upper_offsets.as_ref().unwrap()),
-        (&draws[2], vector.lower_offsets.as_ref().unwrap()),
-    ];
-    for (draw, offsets) in maps {
-        for (piece, [dx, dy]) in draw.pieces.iter().zip(offsets) {
-            assert_eq!(
-                [
-                    i32::from(piece.position.x).strict_sub(*dx),
-                    i32::from(piece.position.y).strict_sub(*dy)
-                ],
-                [i32::from(origin_x), i32::from(origin_y)],
-                "{id}: a map piece sits at the art origin plus its offset"
-            );
-        }
+    for (draw, parts) in [
+        (&draws[0], step.upper.unwrap()),
+        (&draws[2], step.lower.unwrap()),
+    ] {
+        let actual = draw
+            .pieces
+            .iter()
+            .map(|piece| [i32::from(piece.position.x), i32::from(piece.position.y)]);
+        let from_origin = parts.iter().map(|piece| {
+            [
+                i32::from(origin_x).strict_add(piece.position.x),
+                i32::from(origin_y).strict_add(piece.position.y),
+            ]
+        });
+        assert!(
+            actual.eq(from_origin),
+            "{id}: each map piece is at the art origin plus its offset"
+        );
     }
     let placed = appended(&draws, vector.start.unwrap()).writes;
-    let plane: Vec<[u16; 2]> = placed
+    let actual: Vec<_> = placed
         .iter()
         .map(|piece| {
             let (column, row) = piece.decoded.encoded_position();
-            [column, u16::from(row)]
+            ([column, u16::from(row)], piece.look)
         })
         .collect();
-    assert_eq!(
-        &plane,
-        vector.plane_positions.as_ref().unwrap(),
-        "{id}: the plane positions"
-    );
-    let looks: Vec<SpriteLook> = projected
-        .looks()
+    let written: Vec<_> = expected
         .iter()
-        .zip(projected.sizes())
-        .map(|(look, size)| sprite_look(*look, *size))
+        .map(|piece| (piece.plane, piece.look))
         .collect();
-    let placed_looks: Vec<SpriteLook> = placed.iter().map(|piece| piece.look).collect();
-    assert_eq!(placed_looks, looks, "{id}: each piece's look and size");
+    assert_eq!(actual, written, "{id}: positions and looks");
     let modes: Vec<Placing> = placed.iter().map(|piece| piece.mode).collect();
     assert_eq!(
         modes,
@@ -429,10 +424,7 @@ fn check_shape(vector: &AppendVector, step: StepPicture) -> Vec<BodyDraw> {
     let draws = resolved(&flat_drawing(), step);
     assert_eq!(
         shape(&draws),
-        (
-            vector.groups.clone().unwrap(),
-            vector.group_counts.clone().unwrap()
-        ),
+        *vector.groups.as_ref().unwrap(),
         "{}: the groups in order",
         vector.id
     );
@@ -456,10 +448,11 @@ const fn hidden() -> OrdinaryBodyDraw {
 fn check_empty(vector: &AppendVector) {
     let id = &vector.id;
     for case in vector.cases.as_ref().unwrap() {
-        let opportunity = case.opportunity.as_deref().unwrap();
-        match (opportunity, case.art.as_deref().unwrap()) {
-            ("None", "Unread") | ("Ordinary", "Unavailable") => {}
-            ("Flicker", "MissingLook") => {
+        let opportunity = case.opportunity.unwrap();
+        match (opportunity, case.art.unwrap()) {
+            (Opportunity::None, GivenArt::Unread)
+            | (Opportunity::Ordinary, GivenArt::Unavailable) => {}
+            (Opportunity::Flicker, GivenArt::MissingLook) => {
                 assert!(!hidden().body_drawn(), "{id}: the flicker hides her body");
                 assert_eq!(
                     flat_drawing().picture(&Art(None)),
@@ -467,11 +460,14 @@ fn check_empty(vector: &AppendVector) {
                     "{id}: a hidden body must not read the missing look"
                 );
             }
-            ("Ordinary", "EmptyUpperAbsentOthers") => {
+            (Opportunity::Ordinary, GivenArt::EmptyUpperAbsentOthers) => {
                 let draws = resolved(&flat_drawing(), picture(Some(Vec::new()), None, None));
                 assert_eq!(
                     shape(&draws),
-                    (vec![Placing::Wrapping], vec![0]),
+                    vec![Group {
+                        placing: Placing::Wrapping,
+                        pieces: 0
+                    }],
                     "{id}: an empty upper map is one empty wrapping group"
                 );
                 let start = vector.start.unwrap();
@@ -492,23 +488,23 @@ fn check_malformed(vector: &AppendVector) {
     let raw = vector.raw_look.unwrap();
     let draws = resolved(
         &flat_drawing(),
-        picture(Some(vec![map_piece([0, 0], raw, Size::Small)]), None, None),
+        picture(Some(vec![plain_piece(raw)]), None, None),
     );
     let group = draws[0].sprite_group().unwrap();
     assert_eq!(
         group.request().figure.pieces()[0].look,
-        sprite_look(vector.normalized_look.unwrap(), Size::Small),
+        vector.normalized_look.unwrap(),
         "{id}: the content look taken modulo its ranges"
     );
     for case in vector.cases.as_ref().unwrap() {
-        assert_eq!(case.art.as_deref(), Some("OversizedUpper"));
-        assert_eq!(case.refusal.as_deref(), Some("Pieces"));
+        assert_eq!(case.art, Some(GivenArt::OversizedUpper));
+        assert_eq!(case.refusal, Some(Refusal::Pieces));
         let [count] = case.group_counts.as_deref().unwrap() else {
             panic!("{id}: expected one group");
         };
         let draws = resolved(
             &flat_drawing(),
-            picture(Some(plain_map(*count, Size::Small)), None, None),
+            picture(Some(plain_map(*count, ObjectSize::Small)), None, None),
         );
         assert_eq!(
             draws[0].sprite_group(),
@@ -520,14 +516,14 @@ fn check_malformed(vector: &AppendVector) {
 
 fn check_late_refusal(vector: &AppendVector) {
     let id = &vector.id;
-    assert_eq!(vector.refusal.as_deref(), Some("Pieces"));
-    let counts = vector.group_counts.as_deref().unwrap();
+    assert_eq!(vector.refusal, Some(Refusal::Pieces));
+    let groups = vector.groups.as_ref().unwrap();
     let draws = check_shape(
         vector,
         picture(
-            Some(plain_map(counts[0], Size::Small)),
-            Some(chest([0, 0], PLAIN_LOOK)),
-            Some(plain_map(counts[2], Size::Small)),
+            Some(plain_map(groups[0].pieces, ObjectSize::Small)),
+            Some(CHEST),
+            Some(plain_map(groups[2].pieces, ObjectSize::Small)),
         ),
     );
     let [upper, chest, lower] = draws.as_slice() else {
@@ -544,14 +540,14 @@ fn check_late_refusal(vector: &AppendVector) {
 
 fn check_stray(vector: &AppendVector) {
     let id = &vector.id;
-    assert_eq!(vector.refusal.as_deref(), Some("StrayWrite"));
-    let counts = vector.group_counts.as_deref().unwrap();
+    assert_eq!(vector.refusal, Some(Refusal::StrayWrite));
+    let groups = vector.groups.as_ref().unwrap();
     let draws = check_shape(
         vector,
         picture(
             None,
-            Some(chest([0, 0], PLAIN_LOOK)),
-            Some(plain_map(counts[1], Size::Large)),
+            Some(CHEST),
+            Some(plain_map(groups[1].pieces, ObjectSize::Large)),
         ),
     );
     let placed = appended(&draws, vector.start.unwrap()).writes;
@@ -567,22 +563,21 @@ fn check_stray(vector: &AppendVector) {
 
 fn check_missing_step(vector: &AppendVector) {
     let id = &vector.id;
-    let step = picture(Some(plain_map(1, Size::Small)), None, None);
+    let step = picture(Some(plain_map(1, ObjectSize::Small)), None, None);
     for case in vector.cases.as_ref().unwrap() {
-        assert_eq!(case.refusal.as_deref(), Some("SamusBody"));
-        let other = match case.missing.as_deref().unwrap() {
-            "SelectedFigure" => BodyLook {
+        assert_eq!(case.refusal, Some(Refusal::SamusBody));
+        let other = match case.missing.unwrap() {
+            Missing::SelectedFigure => BodyLook {
                 figure: Figure {
                     sprite: Sprite::ScrewAttack,
                     ..figure()
                 },
                 ..LOOK
             },
-            "SelectedStep" => BodyLook {
+            Missing::SelectedStep => BodyLook {
                 step: Step(1),
                 ..LOOK
             },
-            missing => panic!("{id}: unknown missing part {missing}"),
         };
         assert_eq!(
             flat_drawing().picture(&Art::at(other, step.clone())),
@@ -593,14 +588,14 @@ fn check_missing_step(vector: &AppendVector) {
 }
 
 fn check_reach(vector: &AppendVector) {
-    assert_eq!(vector.refusal.as_deref(), Some("PastTheReach"));
-    let counts = vector.group_counts.as_deref().unwrap();
+    assert_eq!(vector.refusal, Some(Refusal::PastTheReach));
+    let groups = vector.groups.as_ref().unwrap();
     check_shape(
         vector,
         picture(
             None,
-            Some(chest([0, 0], PLAIN_LOOK)),
-            Some(plain_map(counts[1], Size::Small)),
+            Some(CHEST),
+            Some(plain_map(groups[1].pieces, ObjectSize::Small)),
         ),
     );
 }
@@ -616,23 +611,24 @@ fn report(count: usize) {
 #[test]
 fn every_ordinary_append_vector_passes() {
     let file = read();
-    let projected = file
+    let mut projected = file
         .append
         .iter()
-        .find(|vector| vector.id == "C-ordinary-append-projected")
-        .expect("expected the projected vector");
+        .filter(|case| case.example == Example::Projected);
+    let (Some(projected), None) = (projected.next(), projected.next()) else {
+        panic!("the wrap case shares exactly one projected picture");
+    };
     for vector in &file.append {
         assert_eq!(vector.entries, [ENTRY], "{}: its entries", vector.id);
-        match vector.id.as_str() {
-            "C-ordinary-append-projected" => check_projected(vector),
-            "C-ordinary-append-wrap" => check_wrap(vector, projected),
-            "C-ordinary-append-empty" => check_empty(vector),
-            "C-ordinary-append-malformed" => check_malformed(vector),
-            "C-ordinary-append-late-refusal" => check_late_refusal(vector),
-            "C-ordinary-append-stray" => check_stray(vector),
-            "C-ordinary-append-missing-step" => check_missing_step(vector),
-            "C-ordinary-append-reach" => check_reach(vector),
-            other => panic!("unknown ordinary append vector {other}"),
+        match vector.example {
+            Example::Projected => check_projected(vector),
+            Example::Wrap => check_wrap(vector, projected),
+            Example::Empty => check_empty(vector),
+            Example::Malformed => check_malformed(vector),
+            Example::LateRefusal => check_late_refusal(vector),
+            Example::Stray => check_stray(vector),
+            Example::MissingStep => check_missing_step(vector),
+            Example::Reach => check_reach(vector),
         }
     }
     report(file.append.len());

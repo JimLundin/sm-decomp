@@ -4,7 +4,7 @@ use player::appearance::{
     HurtCount, MoveEvent, PaletteObservations, PaletteOpportunity, PulseColours, PulseObservations,
     PulseOutcome, Pulsed, Reading, RoomColours, Unrecognized,
 };
-use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite, Turn};
+use player::pose::{Action, Aim, Body, Gun, Legs, Pose, Sprite};
 use render::{Colour, RowColours};
 use serde::Deserialize;
 use sound::{
@@ -15,8 +15,8 @@ use types::suit::Suit;
 use types::{Facing, Set, WholeEnergy};
 
 use super::{
-    Library, VectorContent, VectorInputs, action, frame, named, play, read_file, sounds,
-    suit_reading, untouched, whole_energy,
+    Library, VectorContent, VectorInputs, frame, play, read_file, suit_reading, untouched,
+    whole_energy,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -43,7 +43,7 @@ pub struct HurtVector {
     cinematic: player::movement::MovementCinematic,
     pose_after: Option<PoseAfter>,
     #[serde(default)]
-    items: Vec<String>,
+    items: Vec<types::Item>,
     grapple: Option<GrappleActivity>,
     completed_suit: Option<String>,
     pulse_suit: Option<String>,
@@ -88,8 +88,8 @@ struct Before {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PoseAfter {
-    body: String,
-    action: String,
+    body: Body,
+    action: Action,
 }
 
 #[derive(Deserialize)]
@@ -97,7 +97,7 @@ struct PoseAfter {
 struct After {
     count: u8,
     row: Fixture,
-    sounds: Vec<String>,
+    sounds: Vec<CueId>,
     allowances: Option<Vec<u8>>,
 }
 
@@ -173,17 +173,9 @@ pub fn invented_pulse_colours() -> PulseColours {
     }
 }
 
-fn pulse_action(name: &str) -> Action {
-    if name == "Turning" {
-        Action::Turning(Turn::Ground)
-    } else {
-        action(name)
-    }
-}
-
 fn figure_after(given: Option<&PoseAfter>) -> Figure {
     let (body, action) = match given {
-        Some(PoseAfter { body, action }) => (named(body), pulse_action(action)),
+        Some(PoseAfter { body, action }) => (*body, *action),
         None => (Body::Upright, Action::Running),
     };
     Figure {
@@ -199,7 +191,7 @@ fn figure_after(given: Option<&PoseAfter>) -> Figure {
     }
 }
 
-const READ_POSE: &str = "Upright Running Right Forward";
+const READ_POSE: Figure = super::upright(Action::Running);
 
 const MOVING_CLIP: &str = "stand";
 
@@ -304,8 +296,11 @@ fn hurt_count(frames: u8) -> HurtCount {
 
 fn check_sounds(vector: &HurtVector, outputs: &FrameOutputs) {
     let id = &vector.id;
-    let expected: Vec<_> = sounds(&vector.after.sounds)
-        .into_iter()
+    let expected: Vec<_> = vector
+        .after
+        .sounds
+        .iter()
+        .copied()
         .map(|cue| {
             if cue == CueId::Hurt {
                 EffectOffer::usual(cue)
@@ -343,7 +338,7 @@ fn check_sounds(vector: &HurtVector, outputs: &FrameOutputs) {
 fn run(vector: &HurtVector, library: &Library) {
     let id = &vector.id;
     let given = VectorInputs {
-        pose: READ_POSE.to_owned(),
+        pose: READ_POSE,
         items: vector.items.clone(),
         cinematic: vector.cinematic,
         ..VectorInputs::default()
@@ -417,7 +412,7 @@ fn run(vector: &HurtVector, library: &Library) {
 fn run_drawn(vector: &DrawnEnergyVector, library: &Library) {
     let (id, source) = (&vector.id, &vector.source);
     let given = VectorInputs {
-        pose: READ_POSE.to_owned(),
+        pose: READ_POSE,
         energy: vector.energy,
         ..VectorInputs::default()
     };
@@ -426,7 +421,7 @@ fn run_drawn(vector: &DrawnEnergyVector, library: &Library) {
         drawn_energy: whole_energy(vector.before.drawn_energy),
         ..untouched()
     };
-    let figure = super::figure(READ_POSE);
+    let figure = READ_POSE;
     let frame = hurt_frame(
         id,
         &vector.parts,

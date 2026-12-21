@@ -243,23 +243,25 @@ fn vectors() -> VectorFile {
 
 #[test]
 fn every_vector_passes() {
-    vector_file::for_each_case(vectors().vector, |vector| {
-        let rules = rules(&vector.rules);
-        let mut restored = state(&vector.before, rules);
-        let mut steps = vector.steps.into_iter().peekable();
-        while let Some(opportunity) = steps.next() {
-            let actual = step(rules, restored, frame(opportunity.work, opportunity.upload));
-            check_outcome(actual, &opportunity.after, rules, &vector.id);
-            if steps.peek().is_none() {
-                return;
-            }
-            let Outcome::PowerOn(state) = actual else {
-                panic!("{}: the series continues after leaving boot", vector.id);
-            };
-            let checkpoint = toml::to_string(&state).unwrap();
-            restored = toml::from_str(&checkpoint).unwrap();
+    vector_file::for_each_case(vectors().vector, check_vector);
+}
+
+fn check_vector(vector: Vector) {
+    let rules = rules(&vector.rules);
+    let mut restored = state(&vector.before, rules);
+    let mut steps = vector.steps.into_iter().peekable();
+    while let Some(opportunity) = steps.next() {
+        let actual = step(rules, restored, frame(opportunity.work, opportunity.upload));
+        check_outcome(actual, &opportunity.after, rules, &vector.id);
+        if steps.peek().is_none() {
+            return;
         }
-    });
+        let Outcome::PowerOn(state) = actual else {
+            panic!("{}: the series continues after leaving boot", vector.id);
+        };
+        let checkpoint = toml::to_string(&state).unwrap();
+        restored = toml::from_str(&checkpoint).unwrap();
+    }
 }
 
 #[test]

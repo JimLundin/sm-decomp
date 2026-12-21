@@ -27,7 +27,8 @@ pub use countdown::{
 pub use countdown_sprites::{CountdownArt, CountdownContribution, CountdownRefusal};
 pub use events::HudEvent;
 pub use figures::{
-    COUNTDOWN_COLOURS, CountdownFigures, Digit, Figure, FigurePieces, PlacedFigure, SpriteColourSet,
+    COUNTDOWN_COLOURS, CountdownFigures, Digit, FIGURES, Figure, FigurePieces, PlacedFigure,
+    SpriteColourSet,
 };
 pub use grid::{Grid, Place};
 pub use her_control::MovedBy;

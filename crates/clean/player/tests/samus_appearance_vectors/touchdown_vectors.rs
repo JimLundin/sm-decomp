@@ -6,12 +6,13 @@ use serde::Deserialize;
 use types::Side;
 
 use super::body_vectors::{ArtContent, point};
-use super::{figure, read_file};
+use super::read_file;
+use player::appearance::Figure;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Moves {
-    pose_change: Option<String>,
+    pose_change: Option<Figure>,
     centre: [u16; 2],
     touchdown: player::appearance::TouchdownGraphics,
 }
@@ -40,7 +41,7 @@ pub struct ArrivalVector {
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
     moves: Option<Moves>,
-    half_heights: Vec<(String, u16)>,
+    half_heights: Vec<(Figure, u16)>,
     arrival: Arrival,
 }
 
@@ -54,18 +55,14 @@ impl ArrivalVector {
                 centre,
                 touchdown,
             }) => AppearanceMoves::Moved {
-                pose_change: pose_change.as_deref().map(figure),
+                pose_change: *pose_change,
                 centre: point(*centre),
                 touchdown: *touchdown,
             },
             None => AppearanceMoves::Held,
         };
         let content = ArtContent {
-            half_heights: self
-                .half_heights
-                .iter()
-                .map(|(name, half_height)| (figure(name), *half_height))
-                .collect(),
+            half_heights: self.half_heights.clone(),
             ..ArtContent::default()
         };
         let clip = DustClip::reference();
@@ -110,7 +107,7 @@ fn dust_arrival_vectors() {
 enum Report {
     None,
     Unsupported,
-    Cleared(String),
+    Cleared(Figure),
 }
 
 #[derive(Deserialize)]
@@ -122,7 +119,7 @@ pub struct AtmosphereVector {
     pub(super) _entries: Vec<String>,
     touchdown: player::appearance::TouchdownGraphics,
     air: AirName,
-    figure: String,
+    figure: Figure,
     report: Report,
 }
 
@@ -148,10 +145,10 @@ fn touchdown_atmosphere_vectors() {
         let expected = match &vector.report {
             Report::None => Ok(None),
             Report::Unsupported => Err(UnsupportedAir),
-            Report::Cleared(name) => Ok(Some(LandingAtmosphereCleared(figure(name)))),
+            Report::Cleared(name) => Ok(Some(LandingAtmosphereCleared(*name))),
         };
         assert_eq!(
-            moves.landing_atmosphere(air, figure(&vector.figure)),
+            moves.landing_atmosphere(air, vector.figure),
             expected,
             "{} ({}): the touchdown's report",
             vector.id,

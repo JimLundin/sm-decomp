@@ -24,8 +24,8 @@ const PULSING: u8 = 20;
 pub struct ColourVectors {
     observations: Observations,
     invented_palettes: BTreeMap<String, u16>,
-    history: Vec<History>,
-    boundary: Vec<Boundary>,
+    history: vector_file::NonEmpty<History>,
+    boundary: vector_file::NonEmpty<Boundary>,
 }
 
 impl ColourVectors {
@@ -57,9 +57,9 @@ impl ColourVectors {
     }
 }
 
-fn frame_inputs(pose_after: &str, items: &[String]) -> VectorInputs {
+fn frame_inputs(pose_after: player::appearance::Figure, items: &[types::Item]) -> VectorInputs {
     VectorInputs {
-        pose: pose_after.to_owned(),
+        pose: pose_after,
         items: items.to_vec(),
         ..VectorInputs::default()
     }
@@ -72,9 +72,9 @@ struct History {
     source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    pose_after: String,
+    pose_after: player::appearance::Figure,
     #[serde(default)]
-    items: Vec<String>,
+    items: Vec<types::Item>,
     #[serde(default)]
     observed: ObservationChanges,
     before: Sequences,
@@ -149,14 +149,14 @@ fn boundary_case(history: &History, replacement: &ObservationChanges) -> VectorI
         .as_ref()
         .unwrap_or(&history.pose_after);
     let items = replacement.items.as_ref().unwrap_or(&history.items);
-    frame_inputs(pose_after, items)
+    frame_inputs(*pose_after, items)
 }
 
 #[derive(Deserialize, Default, Debug)]
 #[serde(deny_unknown_fields)]
 struct ObservationChanges {
-    pose_after: Option<String>,
-    items: Option<Vec<String>>,
+    pose_after: Option<player::appearance::Figure>,
+    items: Option<Vec<types::Item>>,
     completed_suit: Option<String>,
     pulse_suit: Option<String>,
     room_colours: Option<String>,
@@ -366,7 +366,7 @@ fn run_history(vectors: &ColourVectors, history: &History, library: &Library) {
             Bank::Target => expected_palettes.target = colours,
         }
     }
-    let inputs = frame_inputs(&history.pose_after, &history.items);
+    let inputs = frame_inputs(history.pose_after, &history.items);
     let (after, outputs) = play_frame(
         Kept {
             appearance: before.appearance,
@@ -486,11 +486,7 @@ fn palettes_restore_only_whole_and_representable() {
     );
     let (file, _) = read_file();
     let vectors = &file.ordinary_dry_colours;
-    let kept = start(
-        vectors,
-        vectors.history.first().expect("expected a history"),
-        HurtCount::NONE,
-    );
+    let kept = start(vectors, vectors.history.first(), HurtCount::NONE);
     let text = toml::to_string(&kept).expect("expected the State and palettes to save");
     assert!(
         text.contains("current = [1,"),

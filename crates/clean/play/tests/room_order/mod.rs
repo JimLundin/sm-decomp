@@ -1,6 +1,6 @@
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 use std::convert::Infallible;
-use std::num::{NonZeroU8, Wrapping};
+use std::num::Wrapping;
 
 use enum_map::EnumMap;
 use hud::{
@@ -11,8 +11,7 @@ use hud::{
 use play::{
     ContactGeometry, EarlyMiniMap, EncounteredPlayerTurn, OrdinarySoundOffers, OwnerCandidate,
     PassageRoomSound, Player, PopulationEncounter, PopulationOffer, PopulationReceipt,
-    PopulationTurn, RoomSound, RoomSoundReport, RoomSoundService, Running, RunningCut,
-    RunningFrame, ScheduledTurn,
+    PopulationTurn, RoomSound, RoomSoundReport, Running, RunningCut, RunningFrame, ScheduledTurn,
 };
 use player::appearance::{
     AppearanceContent, AppearanceProgram, AppearanceRules, BoostSound, BoostStage, ButtonHold,
@@ -25,17 +24,17 @@ use player::{PlayerContent, PlayerFrame, PlayerReport, State, Unplayed};
 use render::{Colour, RowColours};
 use rooms::doors::{Doors, PassageSounds, PassageWork};
 use sound::{
-    CueAllowance, CueId, CueQueue, EffectBank, EffectBankRow, EffectBatch, EffectOccasion,
-    EffectOffer, EffectRefusal, EffectSender, EffectService, OfferCurrent, PopulationSoundOffers,
-    Request, SenderCheckpoint, SenderProgress, SoundGroup, Sounds,
+    CueAllowance, CueId, EffectBank, EffectBankRow, EffectBatch, EffectOccasion, EffectOffer,
+    EffectRefusal, EffectSender, OfferCurrent, PopulationSoundOffers, Request, SenderCheckpoint,
+    SenderProgress, SoundGroup, Sounds,
 };
 use types::item_controls::ItemControlOutcome;
 use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies};
 use types::{Buttons, Facing, Item, Look, Pair, Parity, Picture, WholeEnergy, ZERO, program};
 
 use super::{
-    ActorMoment, PassageCut, Progress, ReceiptRow, RoomOrderVector, ServiceKind, Source,
-    final_brightening, passage, passage_cut, vectors,
+    ActorMoment, PassageCut, ReceiptRow, RoomOrderVector, Source, final_brightening, passage,
+    passage_cut, vectors,
 };
 
 use super::sound_motion::{Floor, falling_runner, falling_spinner};
@@ -77,66 +76,22 @@ fn bank() -> EffectBank {
     .unwrap()
 }
 
-fn cue(name: &str) -> CueId {
-    use serde::{
-        Deserialize,
-        de::value::{Error, StrDeserializer},
-    };
-    CueId::deserialize(StrDeserializer::<Error>::new(name)).unwrap()
-}
-
-fn request(name: &str) -> Request {
-    if name == "Absent" {
-        Request::Absent
-    } else {
-        Request::Cue(cue(name))
-    }
-}
-
-fn queued(values: Option<&Vec<String>>) -> VecDeque<CueId> {
-    values
-        .into_iter()
-        .flatten()
-        .flat_map(|entry| {
-            let (name, count) = entry.split_once('*').unwrap_or((entry, "1"));
-            std::iter::repeat_n(cue(name), count.parse().unwrap())
-        })
-        .collect()
-}
-
 fn opening(row: &RoomOrderVector) -> SenderCheckpoint {
     let mut checkpoint = SenderCheckpoint::new(OfferCurrent {
         sounds: row.permission_before.unwrap_or(Sounds::Enabled),
         ..OfferCurrent::ENABLED
     });
     for group in SoundGroup::IN_TURN_ORDER {
-        checkpoint.senders[group].queue =
-            CueQueue::try_from(queued(row.before.get(&group))).unwrap();
+        checkpoint.senders[group].queue = row.before.get(&group).cloned().unwrap_or_default();
         let line = row.before_lines.get(&group).copied().map(Request::Cue);
         checkpoint.request_lines[group] = line.unwrap_or(Request::Absent);
-        checkpoint.senders[group].progress = match row.before_progress.get(&group) {
-            None | Some(Progress::Ready) => SenderProgress::Ready,
-            Some(Progress::AwaitClear) => SenderProgress::AwaitClear,
-            Some(Progress::AwaitCue) => SenderProgress::AwaitCue(row.before_lines[&group]),
-            Some(progress) => panic!("unsupported initial progression {progress:?}"),
-        };
+        checkpoint.senders[group].progress = row
+            .before_progress
+            .get(&group)
+            .cloned()
+            .unwrap_or(SenderProgress::Ready);
     }
     checkpoint
-}
-
-fn service(row: &RoomOrderVector) -> RoomSoundService {
-    match row.service_kind.unwrap_or(ServiceKind::Withheld) {
-        ServiceKind::Withheld => RoomSoundService::All(EffectService::Withheld),
-        ServiceKind::MusicHeld => RoomSoundService::All(EffectService::Held),
-        ServiceKind::AmbientOnly => {
-            RoomSoundService::Ambient(request(&row.replies[&SoundGroup::Ambient]))
-        }
-        ServiceKind::Ordinary => {
-            RoomSoundService::All(EffectService::Ordinary(EnumMap::from_fn(|group| {
-                request(&row.replies[&group])
-            })))
-        }
-    }
 }
 
 struct ActorOffers {
@@ -508,7 +463,7 @@ fn ordinary(
             hud: &hud_events(select, energy),
             late_population: Some(&late),
         },
-        service(row),
+        row.service,
     )
 }
 
@@ -567,7 +522,7 @@ fn crossing(row: &RoomOrderVector, cut: PassageCut, sender: &EffectSender) -> Ro
             content: &Clips::new(None),
         }),
     }
-    .run(sender.clone(), service(row))
+    .run(sender.clone(), row.service)
     .unwrap()
 }
 
@@ -580,8 +535,8 @@ fn receipt_rows(report: &RoomSoundReport) -> Vec<ReceiptRow> {
                 offer.cue,
                 offer.occasion,
                 offer.queue,
-                offer.allowance.cues(),
-                offer.waiting.get(),
+                offer.allowance,
+                offer.waiting,
                 offer.permission,
                 offer.result,
             )
@@ -609,20 +564,16 @@ fn assert_after(row: &RoomOrderVector, state: &SenderCheckpoint) {
     );
     for group in SoundGroup::IN_TURN_ORDER {
         assert_eq!(
-            state.senders[group].queue.cues(),
-            &queued(row.after.get(&group)),
+            state.senders[group].queue,
+            row.after.get(&group).cloned().unwrap_or_default(),
             "{id}: {group:?} queue",
         );
         let as_seen = &state.senders[group].progress;
-        let expected = match row.after_progress.get(&group) {
-            None | Some(Progress::Ready) => SenderProgress::Ready,
-            Some(Progress::AwaitClear) => SenderProgress::AwaitClear,
-            Some(Progress::AwaitCue) => SenderProgress::AwaitCue(row.after_lines[&group]),
-            Some(Progress::AwaitInterruptedClear) => SenderProgress::AwaitInterruptedClear,
-            Some(Progress::ClearDelay) => {
-                SenderProgress::ClearDelay(NonZeroU8::new(row.after_delay[&group]).unwrap())
-            }
-        };
+        let expected = row
+            .after_progress
+            .get(&group)
+            .cloned()
+            .unwrap_or(SenderProgress::Ready);
         assert_eq!(as_seen, &expected, "{id}: {group:?} progress");
     }
 }
@@ -666,36 +617,27 @@ fn supplied_room_sound_controls_visit_the_live_sender_in_play_order() {
             &before,
             "{id}: carried sender before installation"
         );
-        let after = match row.refusal.as_deref() {
-            Some("WrongQueue") => {
-                assert_eq!(report, Err(EffectRefusal::WrongQueue), "{id}");
-                before
-            }
-            Some(refusal) => panic!("{id}: unrecognized refusal {refusal}"),
-            None => {
-                let report = match report {
-                    Ok(report) => report,
-                    Err(error) => panic!("{id}: {error:?}"),
-                };
-                assert_eq!(receipt_rows(&report), row.offers, "{id}: ordered offers");
-                let writes: Vec<_> = SoundGroup::IN_TURN_ORDER
-                    .iter()
-                    .filter_map(|&group| report.writes[group].map(|write| (group, write)))
-                    .collect();
-                let expected: Vec<_> = row
-                    .writes
-                    .iter()
-                    .map(|(group, value)| (*group, request(value)))
-                    .collect();
-                assert_eq!(writes, expected, "{id}: service writes");
-                let after = report.sender.into_state();
-                assert_eq!(
-                    after.current.sounds,
-                    row.permission_after.unwrap_or(before.current.sounds),
-                    "{id}: permission",
-                );
-                after
-            }
+        let after = if let Some(reason) = row.refusal {
+            assert_eq!(report, Err(reason), "{id}");
+            before
+        } else {
+            let report = match report {
+                Ok(report) => report,
+                Err(error) => panic!("{id}: {error:?}"),
+            };
+            assert_eq!(receipt_rows(&report), row.offers, "{id}: ordered offers");
+            let writes: Vec<_> = SoundGroup::IN_TURN_ORDER
+                .iter()
+                .filter_map(|&group| report.writes[group].map(|write| (group, write)))
+                .collect();
+            assert_eq!(writes, row.writes, "{id}: service writes");
+            let after = report.sender.into_state();
+            assert_eq!(
+                after.current.sounds,
+                row.permission_after.unwrap_or(before.current.sounds),
+                "{id}: permission",
+            );
+            after
         };
         assert_after(row, &after);
         previous.insert(id.clone(), after);

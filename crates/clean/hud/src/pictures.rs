@@ -35,7 +35,7 @@ pub fn rows<const ACROSS: usize, const DOWN: usize>(
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct HudPictures {
     pub blank: Picture,
-    pub digits: [Look; 10],
+    pub digits: [Look; crate::figures::Digit::COUNT],
     pub full_tank: Look,
     pub empty_tank: Look,
     pub reserve_sign: [[Look; 2]; 3],

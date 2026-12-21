@@ -167,6 +167,13 @@ impl DoorName {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ShownFigure {
+    figure: FigureName,
+    origin: [u16; 2],
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct OverlayRow {
     op: Option<Operation>,
     stage: Option<Stage>,
@@ -181,8 +188,7 @@ struct OverlayRow {
     upload: SpriteUpload,
     colours: Option<ColourSet>,
     door: Option<DoorName>,
-    figure: Option<FigureName>,
-    origin: Option<[u16; 2]>,
+    shown: Option<ShownFigure>,
     finished: Option<u16>,
     #[serde(default)]
     fading: FadeWork,
@@ -278,13 +284,10 @@ impl OverlayRow {
     }
 
     fn check_figure(&self, figure: Option<OverlayFigure>) {
-        let projected = self
-            .figure
-            .zip(self.origin)
-            .map(|(figure, origin)| OverlayFigure {
-                figure: figure.into(),
-                anchor: point(origin),
-            });
+        let projected = self.shown.as_ref().map(|shown| OverlayFigure {
+            figure: shown.figure.into(),
+            anchor: point(shown.origin),
+        });
         assert_eq!(figure, projected);
     }
 }
@@ -295,12 +298,7 @@ impl OverlayProgramVector {
         let anchor = point(self.anchor);
         let (before, steps) = match &self.case {
             OverlayCase::Trace { before, steps } => (before, steps),
-            OverlayCase::Reject(rows) => {
-                for row in rows {
-                    check_rejected(row, &program, anchor);
-                }
-                return;
-            }
+            OverlayCase::Reject(rows) => return check_rejections(rows, &program, anchor),
         };
         let door_program = crate::door_fixture::reference();
         let programs = (&program, &door_program);
@@ -330,6 +328,16 @@ impl OverlayProgramVector {
                     .collect::<Vec<_>>()
             );
         }
+    }
+}
+
+fn check_rejections(
+    rows: &vector_file::NonEmpty<OverlayRow>,
+    program: &OverlayProgram,
+    anchor: Pair<Px>,
+) {
+    for row in rows {
+        check_rejected(row, program, anchor);
     }
 }
 
@@ -545,16 +553,20 @@ fn turn(
             (views, (&vent_content, |_| VENT_STYLE)),
         )
         .unwrap();
+        let expected = row.shown.as_ref().map(|shown| {
+            (
+                shown.figure.into(),
+                ScreenPoint {
+                    x: shown.origin[0].cast_signed(),
+                    y: shown.origin[1].cast_signed(),
+                },
+            )
+        });
         assert_eq!(
-            picture.overlay.map(|request| request.figure),
-            row.figure.map(Into::into)
-        );
-        assert_eq!(
-            picture.overlay.map(|request| request.origin),
-            row.origin.map(|[x, y]| ScreenPoint {
-                x: x.cast_signed(),
-                y: y.cast_signed()
-            })
+            picture
+                .overlay
+                .map(|request| (request.figure, request.origin)),
+            expected
         );
         if let Some(request) = picture.overlay {
             assert_eq!(request.order, ShaftPictureOrder::Overlay);

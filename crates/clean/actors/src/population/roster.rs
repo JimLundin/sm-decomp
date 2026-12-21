@@ -181,6 +181,13 @@ pub struct ActorTurn {
     pub colours: Vec<ShownColours>,
 }
 
+const fn overlay_sounds(turn: &OverlayTurn) -> &[EffectOffer] {
+    let Some(burst) = &turn.burst else {
+        return &[];
+    };
+    core::slice::from_ref(&burst.sound)
+}
+
 impl ActorTurn {
     #[must_use]
     pub const fn new(at: Slot, action: ActorAction) -> Self {
@@ -250,10 +257,7 @@ impl ActorTurn {
             ActorAction::Door { run, .. } => &run.sounds,
             ActorAction::Ridley { sounds, .. } => sounds,
             ActorAction::Warning { sound, .. } => sound.as_slice(),
-            ActorAction::Overlay { turn, .. } => turn
-                .burst
-                .as_ref()
-                .map_or(&[], |burst| core::slice::from_ref(&burst.sound)),
+            ActorAction::Overlay { turn, .. } => overlay_sounds(turn),
             ActorAction::Vent(_) => &[],
         }
     }
@@ -368,6 +372,19 @@ impl ActorsFrame {
         ))
     }
 
+    fn place_walls(
+        &mut self,
+        placed: &mut Option<PlacedWalls>,
+        free: &mut usize,
+    ) -> Option<[StationActor; 2]> {
+        let walls = placed.take()?;
+        let arrivals = walls.arrivals();
+        *free = free.checked_sub(arrivals.len())?;
+        *placed = Some(walls);
+        self.goal = Some(walls.left.colours(self.progress.stage));
+        Some(arrivals)
+    }
+
     fn fold(
         &mut self,
         mut turn: ActorTurn,
@@ -398,13 +415,7 @@ impl ActorsFrame {
         }
         let arrivals = if let ActorAction::Ridley { flyby, placed, .. } = &mut turn.action {
             self.flyby = self.flyby.or(*flyby);
-            placed.take().and_then(|walls| {
-                let arrivals = walls.arrivals();
-                *free = free.checked_sub(arrivals.len())?;
-                *placed = Some(walls);
-                self.goal = Some(walls.left.colours(self.progress.stage));
-                Some(arrivals)
-            })
+            self.place_walls(placed, free)
         } else {
             None
         };

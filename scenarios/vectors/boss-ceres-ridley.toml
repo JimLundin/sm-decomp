@@ -8150,9 +8150,10 @@ points = [[507, 101, 21], [507, 100, 22], [20, 105, 23]]
 # At 14 the first part ends the ordinary table and the next part starts at 0.
 # At 16 the first piece has a beyond destination, then the requests use 1 and 2.
 # Exact native encoding of these miniature-table destinations is outside this vector.
-slot_start = [14, 16]
-destinations = [[14, 15, 0], ["beyond:0", 1, 2]]
-next = [1, 3]
+runs = [
+  { start = 14, destinations = [{ Slot = 14 }, { Slot = 15 }, { Slot = 0 }], next = 1 },
+  { start = 16, destinations = [{ Beyond = 0 }, { Slot = 1 }, { Slot = 2 }], next = 3 },
+]
 
 # Adjusted art has a nonzero authored row to distinguish Replaced, Joined and Own.
 [[figure_colour]]
@@ -9200,11 +9201,11 @@ anchor = [17, 89]
 [shaft_overlay_program.case.Trace]
 steps = [
   { op = "place", stage = "Calm", upload = "Upload", colours = "Calm", phase = "Opening", clock = 0, picture = { at = "Before", row = 0, hold = 1 } },
-  { op = "turn", stage = "Calm", finished = 18, phase = "Opening", clock = 1, picture = { at = "On", row = 0, hold = 3 }, figure = "Whole", origin = [17, 89], platform = 1, beacon = 2 },
-  { op = "hold", phase = "Opening", clock = 1, picture = { at = "On", row = 0, hold = 3 }, figure = "Whole", origin = [17, 89] },
-  { op = "turn", stage = "Getaway", finished = 21, fading = "Fading", phase = "Opening", clock = 2, picture = { at = "On", row = 0, hold = 2 }, figure = "Whole", origin = [17, 89], platform = 0 },
-  { op = "turn", stage = "Getaway", finished = 26, phase = "Opening", clock = 3, picture = { at = "On", row = 0, hold = 1 }, figure = "Whole", origin = [17, 89], platform = 1, beacon = 3 },
-  { op = "turn", stage = "Getaway", finished = 31, phase = "Opening", clock = 4, picture = { at = "On", row = 0, hold = 3 }, figure = "Whole", origin = [17, 89], platform = 1, beacon = 3 },
+  { op = "turn", stage = "Calm", finished = 18, phase = "Opening", clock = 1, picture = { at = "On", row = 0, hold = 3 }, shown = { figure = "Whole", origin = [17, 89] }, platform = 1, beacon = 2 },
+  { op = "hold", phase = "Opening", clock = 1, picture = { at = "On", row = 0, hold = 3 }, shown = { figure = "Whole", origin = [17, 89] } },
+  { op = "turn", stage = "Getaway", finished = 21, fading = "Fading", phase = "Opening", clock = 2, picture = { at = "On", row = 0, hold = 2 }, shown = { figure = "Whole", origin = [17, 89] }, platform = 0 },
+  { op = "turn", stage = "Getaway", finished = 26, phase = "Opening", clock = 3, picture = { at = "On", row = 0, hold = 1 }, shown = { figure = "Whole", origin = [17, 89] }, platform = 1, beacon = 3 },
+  { op = "turn", stage = "Getaway", finished = 31, phase = "Opening", clock = 4, picture = { at = "On", row = 0, hold = 3 }, shown = { figure = "Whole", origin = [17, 89] }, platform = 1, beacon = 3 },
 ]
 
 [[shaft_overlay_program]]
@@ -9216,10 +9217,10 @@ anchor = [17, 89]
 [shaft_overlay_program.case.Trace]
 before = { phase = "Opening", clock = 2, picture = { at = "On", row = 0, hold = 2 } }
 steps = [
-  { op = "turn", stage = "Escape", finished = 49, phase = "Rumbling", remaining = 48, wait = 0, point = 0, clock = 3, picture = { at = "On", row = 0, hold = 1 }, figure = "Whole", origin = [17, 89], platform = 0, beacon = 6 },
-  { op = "hold", phase = "Rumbling", remaining = 48, wait = 0, point = 0, clock = 3, picture = { at = "On", row = 0, hold = 1 }, figure = "Whole", origin = [17, 89] },
-  { op = "turn", stage = "Escape", drawn = 16383, phase = "Rumbling", remaining = 47, wait = 4, point = 1, clock = 4, picture = { at = "On", row = 0, hold = 3 }, figure = "Whole", origin = [17, 89], particle = "Smoke", centre = [19, 101], sound_limit = 6, draws = 1 },
-  { op = "turn", stage = "Escape", phase = "Rumbling", remaining = 46, wait = 3, point = 1, clock = 5, picture = { at = "On", row = 0, hold = 2 }, figure = "Whole", origin = [17, 89] },
+  { op = "turn", stage = "Escape", finished = 49, phase = "Rumbling", remaining = 48, wait = 0, point = 0, clock = 3, picture = { at = "On", row = 0, hold = 1 }, shown = { figure = "Whole", origin = [17, 89] }, platform = 0, beacon = 6 },
+  { op = "hold", phase = "Rumbling", remaining = 48, wait = 0, point = 0, clock = 3, picture = { at = "On", row = 0, hold = 1 }, shown = { figure = "Whole", origin = [17, 89] } },
+  { op = "turn", stage = "Escape", drawn = 16383, phase = "Rumbling", remaining = 47, wait = 4, point = 1, clock = 4, picture = { at = "On", row = 0, hold = 3 }, shown = { figure = "Whole", origin = [17, 89] }, particle = "Smoke", centre = [19, 101], sound_limit = 6, draws = 1 },
+  { op = "turn", stage = "Escape", phase = "Rumbling", remaining = 46, wait = 3, point = 1, clock = 5, picture = { at = "On", row = 0, hold = 2 }, shown = { figure = "Whole", origin = [17, 89] } },
 ]
 
 [[shaft_overlay_program]]
@@ -9231,9 +9232,9 @@ anchor = [17, 89]
 [shaft_overlay_program.case.Trace]
 before = { phase = "Rumbling", remaining = 48, wait = 0, point = 0, clock = 3, picture = { at = "On", row = 0, hold = 1 } }
 steps = [
-  { op = "hold", phase = "Rumbling", remaining = 48, wait = 0, point = 0, clock = 3, picture = { at = "On", row = 0, hold = 1 }, figure = "Offset", origin = [17, 89] },
-  { op = "turn", stage = "Escape", drawn = 16383, phase = "Rumbling", remaining = 47, wait = 4, point = 1, clock = 4, picture = { at = "On", row = 0, hold = 3 }, figure = "Offset", origin = [17, 89], particle = "Smoke", centre = [19, 101], sound_limit = 6, draws = 1 },
-  { op = "turn", stage = "Escape", phase = "Rumbling", remaining = 46, wait = 3, point = 1, clock = 5, picture = { at = "On", row = 0, hold = 2 }, figure = "Offset", origin = [17, 89] },
+  { op = "hold", phase = "Rumbling", remaining = 48, wait = 0, point = 0, clock = 3, picture = { at = "On", row = 0, hold = 1 }, shown = { figure = "Offset", origin = [17, 89] } },
+  { op = "turn", stage = "Escape", drawn = 16383, phase = "Rumbling", remaining = 47, wait = 4, point = 1, clock = 4, picture = { at = "On", row = 0, hold = 3 }, shown = { figure = "Offset", origin = [17, 89] }, particle = "Smoke", centre = [19, 101], sound_limit = 6, draws = 1 },
+  { op = "turn", stage = "Escape", phase = "Rumbling", remaining = 46, wait = 3, point = 1, clock = 5, picture = { at = "On", row = 0, hold = 2 }, shown = { figure = "Offset", origin = [17, 89] } },
 ]
 
 [[shaft_overlay_program]]
@@ -9245,8 +9246,8 @@ anchor = [17, 89]
 [shaft_overlay_program.case.Trace]
 before = { phase = "Rumbling", remaining = 1, wait = 0, point = 3, clock = 61, picture = { at = "On", row = 0, hold = 4 } }
 steps = [
-  { op = "turn", stage = "Escape", drawn = 16384, phase = "Rumbling", remaining = 0, wait = 4, point = 0, clock = 62, picture = { at = "On", row = 0, hold = 3 }, figure = "Offset", origin = [17, 89], particle = "SmallExplosion", centre = [13, 81], sound_limit = 6, draws = 1 },
-  { op = "hold", phase = "Rumbling", remaining = 0, wait = 4, point = 0, clock = 62, picture = { at = "On", row = 0, hold = 3 }, figure = "Offset", origin = [17, 89] },
+  { op = "turn", stage = "Escape", drawn = 16384, phase = "Rumbling", remaining = 0, wait = 4, point = 0, clock = 62, picture = { at = "On", row = 0, hold = 3 }, shown = { figure = "Offset", origin = [17, 89] }, particle = "SmallExplosion", centre = [13, 81], sound_limit = 6, draws = 1 },
+  { op = "hold", phase = "Rumbling", remaining = 0, wait = 4, point = 0, clock = 62, picture = { at = "On", row = 0, hold = 3 }, shown = { figure = "Offset", origin = [17, 89] } },
   { op = "turn", stage = "Escape", phase = "Hidden", clock = 63, picture = { at = "Retired" }, rotation = "Starts" },
   { op = "hold", phase = "Hidden", clock = 63, picture = { at = "Retired" } },
   { op = "turn", stage = "Escape", finished = 64, phase = "Hidden", clock = 64, picture = { at = "Retired" }, platform = 0, beacon = 0 },
@@ -9264,8 +9265,8 @@ anchor = [17, 89]
 before = { phase = "Opening", clock = 0, picture = { at = "Before", row = 0, hold = 1 } }
 steps = [
   { op = "hold", phase = "Opening", clock = 0, picture = { at = "Before", row = 0, hold = 1 } },
-  { op = "turn", stage = "Escape", finished = 48, phase = "Rumbling", remaining = 48, wait = 0, point = 0, clock = 1, picture = { at = "On", row = 0, hold = 3 }, figure = "Whole", origin = [17, 89], platform = 0, beacon = 6 },
-  { op = "turn", stage = "Escape", drawn = 16384, phase = "Rumbling", remaining = 47, wait = 4, point = 1, clock = 2, picture = { at = "On", row = 0, hold = 2 }, figure = "Whole", origin = [17, 89], particle = "SmallExplosion", centre = [19, 101], sound_limit = 6, draws = 1 },
+  { op = "turn", stage = "Escape", finished = 48, phase = "Rumbling", remaining = 48, wait = 0, point = 0, clock = 1, picture = { at = "On", row = 0, hold = 3 }, shown = { figure = "Whole", origin = [17, 89] }, platform = 0, beacon = 6 },
+  { op = "turn", stage = "Escape", drawn = 16384, phase = "Rumbling", remaining = 47, wait = 4, point = 1, clock = 2, picture = { at = "On", row = 0, hold = 2 }, shown = { figure = "Whole", origin = [17, 89] }, particle = "SmallExplosion", centre = [19, 101], sound_limit = 6, draws = 1 },
 ]
 
 [[shaft_overlay_program]]
@@ -9312,8 +9313,8 @@ ridley = { phase = "Roaring", wait = 30, position = [153, 147], show = { program
 baby = { routine = "Fidget", step = 7, hold = 1 }
 after = { show = { program = "Roar", row = "Opening", hold = 8 }, baby = { routine = "Glow", step = 0, hold = 6 }, offers = [["RidleyRoar", "Usual"], ["CeresBabyCry", "Usual"]] }
 reports = [
-  ["RidleyRoar", "Usual", "Ambient", 6, 0, "Enabled", "Joined"],
-  ["CeresBabyCry", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
+  ["RidleyRoar", "Usual", "Ambient", "Six", 0, "Enabled", "Joined"],
+  ["CeresBabyCry", "Usual", "Contact", "Six", 0, "Enabled", "Joined"],
 ]
 after_queues = { Ambient = ["RidleyRoar"], Contact = ["CeresBabyCry"] }
 
@@ -9326,13 +9327,13 @@ random = 42
 ridley = { phase = "Rising", position = [139, 138], speed = [0, -256] }
 baby = { routine = "Fidget", step = 7, hold = 1 }
 tail = { pace = 8, swish = 15 }
-before_queues = { Contact = ["Footstep*5"] }
+before_queues = { Contact = ["Footstep", "Footstep", "Footstep", "Footstep", "Footstep"] }
 after = { swish = 0, baby = { routine = "Glow", step = 0, hold = 6 }, offers = [["TailSwish", "Usual"], ["CeresBabyCry", "Usual"]] }
 reports = [
-  ["TailSwish", "Usual", "Contact", 6, 5, "Enabled", "Joined"],
-  ["CeresBabyCry", "Usual", "Contact", 6, 6, "Enabled", "AtLimit"],
+  ["TailSwish", "Usual", "Contact", "Six", 5, "Enabled", "Joined"],
+  ["CeresBabyCry", "Usual", "Contact", "Six", 6, "Enabled", "AtLimit"],
 ]
-after_queues = { Contact = ["Footstep*5", "TailSwish"] }
+after_queues = { Contact = ["Footstep", "Footstep", "Footstep", "Footstep", "Footstep", "TailSwish"] }
 
 [[station_effect_turn]]
 id = "S-two-doors-open"
@@ -9346,7 +9347,7 @@ doors = [
 ]
 after = { doors = [{ phase = "Opening", step = 1, wait = 5 }, { phase = "Opening", step = 1, wait = 5 }], by_slot = [0, 1], offers = [["Door", "Usual"], ["Door", "Usual"]] }
 reports = [
-  ["Door", "Usual", "Contact", 6, 0, "Enabled", "Joined"],
-  ["Door", "Usual", "Contact", 6, 1, "Enabled", "Joined"],
+  ["Door", "Usual", "Contact", "Six", 0, "Enabled", "Joined"],
+  ["Door", "Usual", "Contact", "Six", 1, "Enabled", "Joined"],
 ]
 after_queues = { Contact = ["Door", "Door"] }

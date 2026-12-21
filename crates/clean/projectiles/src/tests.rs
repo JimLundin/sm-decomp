@@ -561,7 +561,8 @@ struct NamedClip {
 #[serde(deny_unknown_fields)]
 struct ContentRecord {
     damage: u16,
-    heading_clips: Option<EnumMap<FiringDirection, ClipId>>,
+    #[serde(default = "power_clips")]
+    heading_clips: EnumMap<FiringDirection, ClipId>,
     clips: Vec<NamedClip>,
 }
 #[derive(Deserialize, Debug, Clone, PartialEq)]
@@ -847,11 +848,12 @@ fn clip(r: &ClipRecord) -> Result<Clip, String> {
 const POWER: ClipId = ClipId::PowerBeam(PowerClipId::Flight(FiringDirection::Right));
 const IMPACT: ClipId = ClipId::PowerBeam(PowerClipId::Impact);
 
+fn power_clips() -> EnumMap<FiringDirection, ClipId> {
+    EnumMap::from_fn(|_| POWER)
+}
+
 fn content(r: &ContentRecord) -> Result<PowerBeam, String> {
     let damage = Damage::try_from(r.damage).map_err(|error| error.to_string())?;
-    let flying_clips = r
-        .heading_clips
-        .unwrap_or_else(|| EnumMap::from_fn(|_| POWER));
     let mut clips = BTreeMap::new();
     for row in &r.clips {
         if clips.insert(row.id, clip(&row.clip)?).is_some() {
@@ -860,7 +862,7 @@ fn content(r: &ContentRecord) -> Result<PowerBeam, String> {
     }
     let result = PowerBeam {
         damage,
-        flying_clips,
+        flying_clips: r.heading_clips,
         impact_clip: IMPACT,
         clips,
     };

@@ -377,6 +377,21 @@ fn target_of_jump(row: &Step<DoorFamily>) -> StepIndex {
     *to
 }
 
+#[derive(serde::Serialize)]
+struct ShowInput {
+    variant: DoorVariant,
+    presentation: PresentationInput,
+}
+
+#[derive(serde::Serialize)]
+struct PresentationInput {
+    phase: Phase,
+    figure: Option<Figure>,
+    visibility: actors::door::Visibility,
+    solidity: actors::door::Solidity,
+    ridley_draw: RidleyDraw,
+}
+
 fn check_ridley_draw(row: &Step<DoorFamily>, draw: RidleyDraw, admitted: Admission) {
     let Step::Show { shows, .. } = row else {
         panic!("the edit names a show");
@@ -385,14 +400,20 @@ fn check_ridley_draw(row: &Step<DoorFamily>, draw: RidleyDraw, admitted: Admissi
     let edited = DoorShow::new(shows.variant(), shows.presentation(), draw);
     assert_eq!(edited.is_some(), allowed, "{shows:?} with {draw:?}");
 
-    let mut authored = toml::Value::try_from(shows).unwrap();
-    authored["presentation"]["ridley_draw"] = match draw {
-        RidleyDraw::Separate => "Separate",
-        RidleyDraw::WithRidley => "WithRidley",
-    }
-    .into();
+    let presentation = shows.presentation();
+    let authored = ShowInput {
+        variant: shows.variant(),
+        presentation: PresentationInput {
+            phase: presentation.phase,
+            figure: presentation.figure,
+            visibility: presentation.visibility,
+            solidity: presentation.solidity,
+            ridley_draw: draw,
+        },
+    };
+    let text = toml::to_string(&authored).unwrap();
     assert_eq!(
-        authored.try_into::<DoorShow>().is_ok(),
+        toml::from_str::<DoorShow>(&text).is_ok(),
         allowed,
         "{shows:?} with {draw:?} through deserialization"
     );
@@ -667,9 +688,14 @@ impl AuthoredShow {
                 | Step::End => None,
             })
             .expect("the authored change names a show in the program");
-        let mut authored = toml::Value::try_from(*shows).unwrap();
-        authored["presentation"]["figure"] = toml::Value::try_from(self.figure).unwrap();
-        *shows = authored.try_into().unwrap();
+        let mut presentation = shows.presentation();
+        presentation.figure = Some(self.figure);
+        *shows = DoorShow::new(
+            variant,
+            presentation,
+            presentation.ridley_draw(variant.kind()),
+        )
+        .expect("a change of figure preserves the phase");
         *authored_frames(hold) = self.hold;
     }
 }

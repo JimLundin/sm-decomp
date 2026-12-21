@@ -9,10 +9,10 @@
 # Sender progress defaults to Ready. An omitted request line is absent.
 # driver_staged names a cue already sampled by the audio driver for the composed boost case.
 # restore reopens the same queues, progress and request lines with this bank and no clips.
-# restart_figure runs Appearance's passage restart with the supplied held figure.
+# RestartFigure records the held figure at a passage restart.
 # In a producer step, offers supplies the ordered cue and occasion inputs for
-# sender-only checks. A composed check compares them with the producer's offers.
-# boost_at_lap_end runs a dry, ordinary Appearance turn. The running pose is kept,
+# sender-only checks. The producer input and result describe the originating turn.
+# BoostAtLapEnd records a dry, ordinary Appearance turn. The running pose is kept,
 # dash is on, run is held and the booster is switched on. The last shown step's hold
 # leads to a lap end. If the clip marks that step as a contact, Appearance offers
 # a stride before its boost. Observe both offers and the chosen first hold and laps.
@@ -490,8 +490,7 @@ rows = [
 [vector.run.Work]
 before = { Ambient = { queue = ["ShaftExplosion"], progress = { AwaitCue = "BackgroundSilence" }, line = { Cue = "BackgroundSilence" } }, Contact = { queue = ["Land", "Land", "Land", "Land"] } }
 driver_staged = { Ambient = { Cue = "BackgroundSilence" } }
-steps = [{ boost_at_lap_end = { stage = 3, laps_left = 1, step = 4, hold = 1, contact_step = 4, first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }, offers = [{ cue = "Footstep", occasion = "Usual" }, { cue = "Boosting", occasion = "Usual" }] }]
-boost = { stage = 4, first_hold = 5, laps_left = 4 }
+steps = [{ producer = { BoostAtLapEnd = { input = { stage = 3, laps_left = 1, step = 4, hold = 1, contact_step = 4, first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }, offers = [{ cue = "Footstep", occasion = "Usual" }, { cue = "Boosting", occasion = "Usual" }], after = { stage = 4, first_hold = 5, laps_left = 4 } } } }]
 [vector.run.Work.expect]
 after = { Ambient = { queue = ["ShaftExplosion", "Footstep", "Boosting"], progress = { AwaitCue = "BackgroundSilence" }, line = { Cue = "BackgroundSilence" } }, Contact = { queue = ["Land", "Land", "Land", "Land"] } }
 reports = [
@@ -506,8 +505,7 @@ entries = ["EffectJoins"]
 bank = "opening"
 [vector.run.Work]
 before = { Contact = { queue = ["Footstep", "Footstep", "Footstep", "Footstep", "Footstep"] } }
-steps = [{ boost_at_lap_end = { stage = 3, laps_left = 1, step = 4, hold = 1, clip = [4, 4, 3, 2, 4, "again 0"], contacts = [], first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }, offers = [{ cue = "Boosting", occasion = "Usual" }] }]
-boost = { stage = 4, first_hold = 3, laps_left = 3 }
+steps = [{ producer = { BoostAtLapEnd = { input = { stage = 3, laps_left = 1, step = 4, hold = 1, clip = { holds = [4, 4, 3, 2, 4], again = 0 }, contacts = [], first_holds = [9, 7, 5, 3, 1], laps = [2, 3, 4, 3, 4] }, offers = [{ cue = "Boosting", occasion = "Usual" }], after = { stage = 4, first_hold = 3, laps_left = 3 } } } }]
 [vector.run.Work.expect]
 after = { Contact = { queue = ["Footstep", "Footstep", "Footstep", "Footstep", "Footstep", "Boosting"] } }
 reports = [["Boosting", "Usual", "Contact", "Six", 5, "Enabled", "Joined"]]
@@ -544,7 +542,7 @@ before_permission = "Disabled"
 steps = [
   { cue = "ShaftExplosion" },
   { release = "Release" },
-  { restart_figure = { action = "WallJumping", sprite = "Plain", step = 11, equipped = "SpaceJump", sections = [3, 6, 11] }, offers = [{ cue = "ScrewAttack", occasion = "PassageSpinRestart" }] },
+  { producer = { RestartFigure = { input = { action = "WallJumping", sprite = "Plain", step = 11, equipped = "SpaceJump", sections = [3, 6, 11] }, offers = [{ cue = "ScrewAttack", occasion = "PassageSpinRestart" }] } } },
   { cue = "ShaftExplosion" },
 ]
 [vector.run.Work.expect]

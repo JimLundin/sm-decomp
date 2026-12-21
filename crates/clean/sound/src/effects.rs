@@ -122,19 +122,15 @@ impl<'a> AdmittedGroup<'a> {
 
 impl From<AdmittedGroup<'_>> for GroupState {
     fn from(group: AdmittedGroup<'_>) -> Self {
-        let mut history = Vec::new();
-        let playback = match group.current {
-            Current::Empty => Playback::Empty,
-            Current::Prepared { cue, .. } => Playback::Prepared { cue },
+        let (playback, mut history) = match group.current {
+            Current::Empty => (Playback::Empty, Vec::new()),
+            Current::Prepared { cue, .. } => (Playback::Prepared { cue }, Vec::new()),
             Current::Active { cue, parts } => {
-                let parts = parts
+                let (parts, history) = parts
                     .into_iter()
-                    .map(|part| {
-                        history.push(part.release);
-                        part.state
-                    })
-                    .collect();
-                Playback::Active { cue, parts }
+                    .map(|part| (part.state, part.release))
+                    .unzip();
+                (Playback::Active { cue, parts }, history)
             }
         };
         history.extend(group.dormant);

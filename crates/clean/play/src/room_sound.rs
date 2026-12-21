@@ -30,7 +30,8 @@ impl From<EffectRefusal> for RoomSoundRefusal {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, types::serde::Deserialize)]
+#[serde(crate = "types::serde")]
 pub enum RoomSoundService {
     All(EffectService),
     Ambient(Request),

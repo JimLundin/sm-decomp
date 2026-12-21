@@ -1550,7 +1550,7 @@ before = "Box::new(projectiles::State::newly_created())"
 after = '''Box::new({
                 let mut made = projectiles::State::newly_created();
                 made.slots[projectiles::ShotSlot::Slot0] = projectiles::ShotState::Free {
-                    trail: projectiles::FrameWord(0),
+                    trail: projectiles::WrappingTimer(0),
                     retained_fraction: types::Pair { x: projectiles::PixelFraction(0x8000), y: projectiles::PixelFraction(0) },
                 };
                 made
@@ -2634,8 +2634,9 @@ before = "        let frame = &population.station;"
 after = '''        let mut population = population;
         for turn in &mut population.station.turns {
             use actors::vent::{MountedVentParticipation, VentTurn};
-            if matches!(turn.vent, Some(VentTurn::Mounted(MountedVentParticipation::Ran { .. }))) {
-                turn.vent = Some(VentTurn::Mounted(MountedVentParticipation::Skipped));
+            use actors::population::roster::ActorAction;
+            if matches!(turn.action, ActorAction::Vent(VentTurn::Mounted(MountedVentParticipation::Ran { .. }))) {
+                turn.action = ActorAction::Vent(VentTurn::Mounted(MountedVentParticipation::Skipped));
                 break;
             }
         }

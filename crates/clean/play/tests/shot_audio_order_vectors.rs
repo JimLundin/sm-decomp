@@ -38,9 +38,9 @@ mod room_order;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
-    shot_work: Vec<ShotVector>,
-    room_sound_work: Vec<RoomSoundVector>,
-    room_offer_order: Vec<RoomOrderVector>,
+    shot_work: vector_file::NonEmpty<ShotVector>,
+    room_sound_work: vector_file::NonEmpty<RoomSoundVector>,
+    room_offer_order: vector_file::NonEmpty<RoomOrderVector>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -162,19 +162,11 @@ type ReceiptRow = (
     CueId,
     EffectOccasion,
     SoundGroup,
-    u8,
-    u8,
+    CueAllowance,
+    sound::SoundsWaiting,
     sound::OfferPermission,
     EffectDisposition,
 );
-
-#[derive(Clone, Copy, Debug, Deserialize)]
-enum ServiceKind {
-    Withheld,
-    Ordinary,
-    AmbientOnly,
-    MusicHeld,
-}
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 enum PassageCut {
@@ -187,15 +179,6 @@ enum ActorMoment {
     ActorTurn,
     ActorPicture,
     LateRoom,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-enum Progress {
-    Ready,
-    AwaitCue,
-    AwaitClear,
-    ClearDelay,
-    AwaitInterruptedClear,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -266,17 +249,17 @@ struct RoomOrderVector {
     _row: Option<String>,
     #[serde(rename = "cut")]
     _cut: Option<u16>,
-    service_kind: Option<ServiceKind>,
+    service: RoomSoundService,
     room: Option<PassageCut>,
     permission_before: Option<Sounds>,
     permission_after: Option<Sounds>,
     continued_from: Option<String>,
     #[serde(default)]
-    before: std::collections::BTreeMap<SoundGroup, Vec<String>>,
+    before: std::collections::BTreeMap<SoundGroup, sound::CueQueue>,
     #[serde(default)]
     before_lines: std::collections::BTreeMap<SoundGroup, CueId>,
     #[serde(default)]
-    before_progress: std::collections::BTreeMap<SoundGroup, Progress>,
+    before_progress: std::collections::BTreeMap<SoundGroup, sound::SenderProgress>,
     #[serde(default)]
     actor_turn: Vec<OfferRow>,
     #[serde(default)]
@@ -303,20 +286,16 @@ struct RoomOrderVector {
     #[serde(default)]
     hurt_palette: HurtPalette,
     #[serde(default)]
-    replies: std::collections::BTreeMap<SoundGroup, String>,
-    #[serde(default)]
     offers: Vec<ReceiptRow>,
     #[serde(default)]
-    writes: Vec<(SoundGroup, String)>,
-    refusal: Option<String>,
+    writes: Vec<(SoundGroup, Request)>,
+    refusal: Option<EffectRefusal>,
     #[serde(default)]
-    after: std::collections::BTreeMap<SoundGroup, Vec<String>>,
+    after: std::collections::BTreeMap<SoundGroup, sound::CueQueue>,
     #[serde(default)]
     after_lines: std::collections::BTreeMap<SoundGroup, CueId>,
     #[serde(default)]
-    after_progress: std::collections::BTreeMap<SoundGroup, Progress>,
-    #[serde(default)]
-    after_delay: std::collections::BTreeMap<SoundGroup, u8>,
+    after_progress: std::collections::BTreeMap<SoundGroup, sound::SenderProgress>,
 }
 
 fn vectors() -> VectorFile {

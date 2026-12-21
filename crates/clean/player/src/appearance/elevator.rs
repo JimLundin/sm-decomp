@@ -33,7 +33,10 @@ impl StandingLook {
     #[must_use]
     pub fn from_pose(pose: Pose, step: Step) -> Option<Self> {
         let side = Side::of(pose.facing);
-        (pose == Self::pose(side)).then_some(Self { side, step })
+        if pose != Self::pose(side) {
+            return None;
+        }
+        Some(Self { side, step })
     }
 }
 

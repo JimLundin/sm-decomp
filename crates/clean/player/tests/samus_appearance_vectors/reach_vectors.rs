@@ -9,8 +9,7 @@ use types::program::{self, Program};
 use types::{Side, set_of};
 
 use super::{
-    Library, VectorContent, VectorInputs, action, asked, figure, frame, hold, play, read_file,
-    slowdown, untouched,
+    Library, VectorContent, VectorInputs, asked, frame, hold, play, read_file, slowdown, untouched,
 };
 
 fn held_clip(frames: u8) -> Clip {
@@ -28,7 +27,7 @@ fn held_clip(frames: u8) -> Clip {
 struct RecoilState {
     step: u8,
     left: u8,
-    kept: String,
+    kept: player::pose::Action,
 }
 
 #[derive(Deserialize)]
@@ -38,8 +37,8 @@ pub struct RecoilVector {
     source: String,
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
-    figure: String,
-    figure_after: String,
+    figure: player::appearance::Figure,
+    figure_after: player::appearance::Figure,
     before: RecoilState,
     hold: u8,
     start_slowdown: u8,
@@ -50,8 +49,8 @@ pub struct RecoilVector {
 impl RecoilVector {
     fn run(&self, library: &Library) {
         let given = VectorInputs {
-            pose: self.figure.clone(),
-            pose_after: Some(self.figure_after.clone()),
+            pose: self.figure,
+            pose_after: Some(self.figure_after),
             start_slowdown: self.start_slowdown,
             prepared: super::Preparation::Prepared,
             ..VectorInputs::default()
@@ -67,7 +66,7 @@ impl RecoilVector {
             library,
         };
         let state = |given: &RecoilState| Appearance {
-            kept_action: action(&given.kept),
+            kept_action: given.kept,
             ..untouched().with_progress(ClipProgress::new(Step(given.step), Frames(given.left)))
         };
         let (after, outputs) = play(
@@ -145,13 +144,13 @@ pub struct ReachVector {
     source: String,
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
-    figure: String,
+    figure: player::appearance::Figure,
     before: Playing,
     reach: Option<Reach>,
     hold: u8,
     #[serde(default)]
     start_slowdown: u8,
-    figure_after: String,
+    figure_after: player::appearance::Figure,
     after: Playing,
 }
 
@@ -180,14 +179,10 @@ fn elevator_reach_vectors() {
         let before = untouched().with_progress(vector.before.progress());
         let mut state = before;
         let drawn = state
-            .reach_elevator(reach, figure(&vector.figure), &content)
+            .reach_elevator(reach, vector.figure, &content)
             .expect("expected the standing clip");
         let (id, source) = (&vector.id, &vector.source);
-        assert_eq!(
-            drawn,
-            figure(&vector.figure_after),
-            "{id} ({source}): her figure"
-        );
+        assert_eq!(drawn, vector.figure_after, "{id} ({source}): her figure");
         assert_eq!(
             state,
             before.with_progress(vector.after.progress()),
@@ -215,9 +210,9 @@ pub struct PlacementVector {
     #[serde(rename = "entries")]
     pub(super) _entries: Vec<String>,
     placement: Placement,
-    placed: Option<String>,
-    figure: String,
-    remembered: String,
+    placed: Option<player::appearance::Figure>,
+    figure: player::appearance::Figure,
+    remembered: player::appearance::Figure,
     before: Playing,
     hold: u8,
     #[serde(default)]
@@ -227,15 +222,15 @@ pub struct PlacementVector {
 
 impl PlacementVector {
     fn placement(&self) -> Option<StandingPlacement> {
-        let placed = self.placed.as_deref();
+        let placed = self.placed;
         match (self.placement, placed) {
             (Placement::None, _) => {
                 assert_eq!(placed, None, "{}: expected no placed pose", self.id);
                 None
             }
             (Placement::RoomStart | Placement::Handoff, Some(placed)) => Some(StandingPlacement {
-                figure: figure(placed),
-                remembered: figure(&self.remembered).pose,
+                figure: placed,
+                remembered: self.remembered.pose,
                 start_slowdown: slowdown(self.start_slowdown),
             }),
             (Placement::RoomStart | Placement::Handoff, None) => {
@@ -254,7 +249,7 @@ impl PlacementVector {
         let content = VectorContent { clips, library };
         let before = untouched().with_progress(self.before.progress());
         let mut state = before;
-        let was = figure(&self.figure);
+        let was = self.figure;
         let drawn = state
             .place_standing(placement, was, &content)
             .expect("expected the placed pose's clip");

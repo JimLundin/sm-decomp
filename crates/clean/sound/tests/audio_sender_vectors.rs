@@ -4,7 +4,6 @@ mod offer_bank;
 
 use enum_map::EnumMap;
 use serde::Deserialize;
-use serde::de::IgnoredAny;
 use sound::frame::{AudioPlayback, EffectCadence, FrameCadence, TurnCount};
 use sound::{
     Admission, Content, CueAllowance, CueId, CueQueue, DemoPlayback, EchoWrites, EffectBank,
@@ -15,6 +14,7 @@ use sound::{
     SongMix, SongState, SoundGroup, Sounds, SoundsWaiting,
 };
 use std::collections::{BTreeMap, BTreeSet, HashSet};
+use types::program::Frames;
 use vector_file::NonEmpty;
 
 type RequestsByGroup = BTreeMap<SoundGroup, Request>;
@@ -48,7 +48,6 @@ struct Work {
     #[serde(default)]
     driver_staged: RequestsByGroup,
     steps: NonEmpty<Step>,
-    boost: Option<BoostOutput>,
     expect: WorkExpectation,
 }
 
@@ -119,81 +118,106 @@ struct Step {
     service: Option<SoundGroup>,
     reply: Option<Request>,
     restore: Option<Restore>,
-    boost_at_lap_end: Option<BoostInput>,
-    restart_figure: Option<RestartInput>,
-    offers: Option<NonEmpty<EffectOffer>>,
+    producer: Option<Producer>,
 }
 
 impl Step {
     fn composed_offers(&self) -> impl Iterator<Item = EffectOffer> + '_ {
-        let offers = match (
-            self.boost_at_lap_end.is_some(),
-            self.restart_figure.is_some(),
-            &self.offers,
-        ) {
-            (true, false, Some(offers)) | (false, true, Some(offers)) => {
-                assert_eq!(
-                    self.cue, None,
-                    "a composed step gives all its cues in offers"
-                );
-                Some(offers)
-            }
-            (true, false, None) | (false, true, None) => panic!("a composed step requires offers"),
-            (false, false, Some(_)) => panic!("only a composed step supplies an offers list"),
-            (true, true, _) => panic!("a composed step has one producer opportunity"),
-            (false, false, None) => None,
-        };
-        offers.into_iter().flatten().copied()
+        self.producer.iter().flat_map(Producer::offers).copied()
     }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+enum Producer {
+    BoostAtLapEnd {
+        #[serde(rename = "input")]
+        _input: BoostInput,
+        #[serde(rename = "after")]
+        _after: BoostOutput,
+        offers: NonEmpty<EffectOffer>,
+    },
+    RestartFigure {
+        #[serde(rename = "input")]
+        _input: RestartInput,
+        offers: NonEmpty<EffectOffer>,
+    },
+}
+
+impl Producer {
+    const fn offers(&self) -> &NonEmpty<EffectOffer> {
+        match self {
+            Self::BoostAtLapEnd { offers, .. } | Self::RestartFigure { offers, .. } => offers,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BoostClip {
+    #[serde(rename = "holds")]
+    _holds: NonEmpty<Frames>,
+    #[serde(rename = "again")]
+    _again: types::program::StepIndex,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BoostInput {
     #[serde(rename = "stage")]
-    _stage: IgnoredAny,
+    _stage: u8,
     #[serde(rename = "laps_left")]
-    _laps_left: IgnoredAny,
+    _laps_left: u8,
     #[serde(rename = "step")]
-    _step: Option<IgnoredAny>,
+    _step: Option<u8>,
     #[serde(rename = "hold")]
-    _hold: Option<IgnoredAny>,
+    _hold: Option<Frames>,
     #[serde(rename = "contact_step")]
     _contact_step: Option<u8>,
     #[serde(rename = "clip")]
-    _clip: Option<Vec<IgnoredAny>>,
+    _clip: Option<BoostClip>,
     #[serde(rename = "contacts")]
     _contacts: Option<Vec<u8>>,
     #[serde(rename = "first_holds")]
-    _first_holds: IgnoredAny,
+    _first_holds: [Frames; 5],
     #[serde(rename = "laps")]
-    _laps: IgnoredAny,
+    _laps: [u8; 5],
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BoostOutput {
     #[serde(rename = "stage")]
-    _stage: IgnoredAny,
+    _stage: u8,
     #[serde(rename = "first_hold")]
-    _first_hold: IgnoredAny,
+    _first_hold: Frames,
     #[serde(rename = "laps_left")]
-    _laps_left: IgnoredAny,
+    _laps_left: u8,
+}
+
+#[derive(Deserialize)]
+enum RestartAction {
+    WallJumping,
+}
+
+#[derive(Deserialize)]
+enum RestartSprite {
+    Plain,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RestartInput {
     #[serde(rename = "action")]
-    _action: IgnoredAny,
+    _action: RestartAction,
     #[serde(rename = "sprite")]
-    _sprite: IgnoredAny,
+    _sprite: RestartSprite,
     #[serde(rename = "step")]
-    _step: IgnoredAny,
+    _step: u8,
     #[serde(rename = "equipped")]
-    _equipped: IgnoredAny,
+    _equipped: types::Item,
     #[serde(rename = "sections")]
-    _sections: IgnoredAny,
+    _sections: [u8; 3],
 }
 
 #[derive(Deserialize)]
@@ -270,6 +294,12 @@ fn check_bad_contents(id: &str, rows: &[EffectBankRow], bad: &NonEmpty<BadConten
     for bad in bad {
         let malformed = rows.iter().copied().chain([bad.duplicate]);
         assert_eq!(EffectBank::new(malformed), Err(bad.refusal), "{id}");
+    }
+}
+
+fn check_bad_saves(id: &str, bank: &EffectBank, saves: &NonEmpty<BadSave>) {
+    for bad in saves {
+        check_bad_save(id, bank, &bad.sender, bad.refusal);
     }
 }
 
@@ -457,11 +487,8 @@ fn play_with_staged(
 }
 
 fn check_work(id: &str, row: &Work, bank: &EffectBank) {
-    assert_eq!(
-        row.boost.is_some(),
-        row.steps.iter().any(|step| step.boost_at_lap_end.is_some())
-    );
     for step in &row.steps {
+        assert!(step.producer.is_none() || step.cue.is_none());
         assert!(step.occasion.is_none() || step.cue.is_some());
         assert!(step.reply.is_none() || step.service.is_some());
     }
@@ -561,11 +588,7 @@ fn every_vector_runs_through_the_selected_sound_work() {
             Run::Work(work) => check_work(&row.id, work, &bank),
             Run::Delivery(delivery) => check_services(&row.id, delivery, &bank),
             Run::RejectBank(contents) => check_bad_contents(&row.id, &banks[&row.bank], contents),
-            Run::RejectSave(saves) => {
-                for bad in saves {
-                    check_bad_save(&row.id, &bank, &bad.sender, bad.refusal);
-                }
-            }
+            Run::RejectSave(saves) => check_bad_saves(&row.id, &bank, saves),
         }
     }
     assert_eq!(seen.len(), 35);

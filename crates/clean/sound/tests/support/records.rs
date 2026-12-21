@@ -365,9 +365,10 @@ pub struct FrameRow {
 #[test]
 fn transport_requires_cases_in_each_family() {
     let raw = vector_file::read("audio-transport").unwrap();
-    let mut root: toml::Table = toml::from_str(&raw).unwrap();
-    root.insert("effect_history".into(), toml::Value::Array(Vec::new()));
-    let error = root.try_into::<Vectors>().err().unwrap();
+    let (before, history) = raw.split_once("[[effect_history]]").unwrap();
+    let (_, after) = history.split_once("[[effect_echo]]").unwrap();
+    let empty = format!("effect_history = []\n{before}[[effect_echo]]{after}");
+    let error = toml::from_str::<Vectors>(&empty).err().unwrap();
     assert!(
         error.to_string().contains("expected at least one entry"),
         "{error}"

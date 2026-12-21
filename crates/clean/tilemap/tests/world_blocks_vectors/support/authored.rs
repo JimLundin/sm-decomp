@@ -1,7 +1,7 @@
 use core::num;
 use std::collections::BTreeMap;
 
-use crate::{MetRow, SlopeRow, SquareRow, SurfaceRow, cell, differ, flip, met, plain, slope_shape};
+use crate::{MetRow, SlopeRow, SquareRow, SurfaceRow, cell, differ, met, plain, slope_shape};
 use player::pose::{Body, LandedFrom, Turn};
 use serde::{Deserialize, Serialize};
 use tilemap::{
@@ -698,7 +698,7 @@ impl TerrainRow {
 struct TerrainCell {
     at: At,
     shape: u16,
-    flip: String,
+    flip: types::Flip,
 }
 
 #[derive(Deserialize)]
@@ -796,7 +796,7 @@ impl TerrainRoomRow {
                 .map(|row| PackedSlope {
                     at: cell(row.at),
                     shape: ShapeNumber(row.shape),
-                    flip: flip(&row.flip),
+                    flip: row.flip,
                     flag: RoomMarkFlag::Clear,
                 })
                 .collect(),
@@ -1031,7 +1031,7 @@ entries = ["SlopeCells"]
 size = [1, 1]
 version = "Open"
 terrain = []
-cells = [{{ at = [0, 0], shape = 33, flip = "" }}]
+cells = [{{ at = [0, 0], shape = 33, flip = "None" }}]
 {outcome}
 "#
         ))

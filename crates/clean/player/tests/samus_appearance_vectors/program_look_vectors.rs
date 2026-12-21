@@ -11,8 +11,8 @@ use types::Pair;
 
 use super::{
     After, AheadTable, Before, ClipTable, Library, PartName, VectorContent, VectorInputs,
-    after_state, asked, before_state, clip, end, frame, frame_parts, inputs, kept, read_file,
-    report, sounds, untouched,
+    after_state, asked, before_state, clip, frame, frame_parts, inputs, kept, read_file, report,
+    untouched,
 };
 
 #[derive(Deserialize)]
@@ -22,7 +22,37 @@ struct Art {
     tiles: String,
 }
 
-type ClipArt = BTreeMap<String, Art>;
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MountedArt {
+    step: Step,
+    art: Art,
+}
+
+#[derive(Deserialize)]
+#[serde(try_from = "ArtRows")]
+struct ClipArt(BTreeMap<Step, Art>);
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ArtRows {
+    rows: vector_file::NonEmpty<MountedArt>,
+}
+
+impl TryFrom<ArtRows> for ClipArt {
+    type Error = &'static str;
+    fn try_from(rows: ArtRows) -> Result<Self, Self::Error> {
+        let mut art = BTreeMap::new();
+        if rows
+            .rows
+            .into_iter()
+            .any(|row| art.insert(row.step, row.art).is_some())
+        {
+            return Err("duplicate art for a clip step");
+        }
+        Ok(Self(art))
+    }
+}
 type ArtTable = BTreeMap<String, ClipArt>;
 
 #[derive(Deserialize)]
@@ -32,7 +62,7 @@ struct Cut {
     inputs: VectorInputs,
     ahead: AheadTable,
     after: After,
-    sounds: Vec<String>,
+    sounds: Vec<CueId>,
     base: Art,
     look: Art,
 }
@@ -51,7 +81,7 @@ pub(super) struct ProgramLookVector {
     clips: BTreeMap<String, ClipTable>,
     base: ArtTable,
     replacement: ArtTable,
-    cut: Vec<Cut>,
+    cut: vector_file::NonEmpty<Cut>,
 }
 
 struct Labels<'a>(Vec<&'a str>);
@@ -106,12 +136,7 @@ fn by_step<'a>(
     rows: &'a ClipArt,
     labels: &'a Labels<'_>,
 ) -> impl Iterator<Item = (Step, MountedFrame)> + 'a {
-    rows.iter().map(|(key, art)| {
-        let position = key
-            .strip_prefix("step_")
-            .expect("expected a mounted step name");
-        (super::step_number(position), labels.frame(art))
-    })
+    rows.0.iter().map(|(&step, art)| (step, labels.frame(art)))
 }
 
 impl BodyContent for VectorContent<'_> {
@@ -179,7 +204,7 @@ impl ProgramLookVector {
             self.base
                 .values()
                 .chain(self.replacement.values())
-                .flat_map(|rows| rows.values()),
+                .flat_map(|rows| rows.0.values()),
         );
         let mut base = Vec::new();
         let mut alternate = Vec::new();
@@ -217,7 +242,7 @@ impl ProgramLookVector {
 
     fn check_histories(&self, looks: &MountedLooks<'_>) -> usize {
         let initial = before_state(&self.before, untouched());
-        let first = inputs(&self.cut.first().expect("expected a cut").inputs).figure;
+        let first = inputs(&self.cut.first().inputs).figure;
         let initial_art = [&self.initial_base, &self.initial_look];
         looks.check_art(first, initial, initial_art);
         let mut state = initial;
@@ -225,9 +250,9 @@ impl ProgramLookVector {
         for cut in &self.cut {
             let observed = cut.play(state, looks, &self.id);
             state = observed.after;
-            uninterrupted.push(observed);
+            uninterrupted.push((cut, observed));
         }
-        let saved_cuts = self.cut.iter().zip(&uninterrupted).map(|(cut, observed)| {
+        let saved_cuts = uninterrupted.iter().map(|(cut, observed)| {
             (
                 observed.after,
                 inputs(&cut.inputs).figure_after,
@@ -251,7 +276,10 @@ impl ProgramLookVector {
                 save.animation.progress.time_left()
             );
             looks.check_art(figure, resumed, art);
-            let tail = self.cut.iter().zip(&uninterrupted).skip(resume);
+            let tail = uninterrupted
+                .iter()
+                .skip(resume)
+                .map(|(cut, seen)| (*cut, seen));
             self.resume(resumed, looks, tail);
         }
         self.cut.len()
@@ -275,16 +303,22 @@ fn assert_same_playback(base: &Clip, replacement: &Clip) {
     use types::program::Step as Row;
 
     assert_eq!(base.marks, replacement.marks);
-    let base = &base.program().0;
-    let replacement = &replacement.program().0;
-    assert_eq!(base.len(), replacement.len());
-    for (base, replacement) in base.iter().zip(replacement) {
-        if let (Row::Show { hold: old, .. }, Row::Show { hold: new, .. }) = (base, replacement) {
-            assert_eq!(old, new);
-            continue;
-        }
-        assert_eq!(base, replacement);
-    }
+    let playback = |clip: &Clip| {
+        clip.program()
+            .0
+            .iter()
+            .map(|step| match step {
+                Row::Show { hold, .. } => player::appearance::AppearanceProgram::show(*hold, None),
+                Row::Family(_)
+                | Row::Goto(_)
+                | Row::Repeat { .. }
+                | Row::Signal(_)
+                | Row::Spawn(_)
+                | Row::End => step.clone(),
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(playback(base), playback(replacement));
 }
 
 fn replace(clip: &mut Clip, rows: Option<&ClipArt>, labels: &Labels<'_>, name: &str) {
@@ -314,7 +348,7 @@ impl Cut {
     fn play(&self, state: Appearance, looks: &MountedLooks<'_>, id: &str) -> ObservedCut {
         let frame = frame(&self.inputs, frame_parts(&self.parts, id));
         let expected_ahead = Ahead {
-            end: end(&self.ahead.end),
+            end: self.ahead.end,
             spin_turn: self.ahead.turned_far,
         };
         let before = state.animation.progress;
@@ -347,7 +381,7 @@ impl Cut {
         let (after, outputs) = play(&looks.base);
         assert_eq!(play(&looks.alternate), (after, outputs.clone()));
         assert_eq!(after, after_state(&self.after, state));
-        assert_eq!(asked(&outputs), sounds(&self.sounds));
+        assert_eq!(asked(&outputs), self.sounds);
         looks.check_art(frame.inputs.figure_after, after, [&self.base, &self.look]);
         ObservedCut { after, outputs }
     }
@@ -366,7 +400,8 @@ impl MountedLooks<'_> {
             layer_origin: at,
             rotating: None,
         };
-        for (content, expected) in [&self.base, &self.alternate].into_iter().zip(expected) {
+        let [base, alternate] = expected;
+        for (content, expected) in [(&self.base, base), (&self.alternate, alternate)] {
             let body = self.body_name(&drawing, content);
             let tiles = self.tiles_name(look, content);
             assert_eq!(
@@ -526,7 +561,7 @@ fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
     assert!(clip.replace_frame(terminal, mounted).is_some());
 
     let given = VectorInputs {
-        pose: "Upright Falling Right Forward".to_owned(),
+        pose: super::upright(player::pose::Action::Falling),
         ..VectorInputs::default()
     };
     let frame = frame(&given, types::set_of([FramePart::Movement]));
@@ -632,7 +667,7 @@ fn replacing_a_show_leaves_an_identical_neighbour_at_its_own_step() {
     assert_same_playback(&base, &alternate);
 
     let given = VectorInputs {
-        pose: "Upright Running Right Forward".to_owned(),
+        pose: super::upright(player::pose::Action::Running),
         ..VectorInputs::default()
     };
     let frame = frame(&given, types::set_of([FramePart::Movement]));

@@ -87,7 +87,10 @@ impl DoorShow {
             Phase::Wall => DoorKind::ShaftDoor,
             Phase::Placed => return None,
         };
-        (variant.kind() == kind && presentation.ridley_draw(kind) == ridley_draw).then_some(Self {
+        if variant.kind() != kind || presentation.ridley_draw(kind) != ridley_draw {
+            return None;
+        }
+        Some(Self {
             variant,
             presentation,
         })

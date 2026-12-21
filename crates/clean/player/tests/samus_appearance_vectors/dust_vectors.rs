@@ -195,7 +195,7 @@ fn wall_jump_dust_vectors() {
 #[test]
 fn a_frame_keeps_the_puff_until_drawing_or_initialization() {
     let (file, library) = read_file();
-    let case = &file.appearance_work[0];
+    let case = file.appearance_work.first();
     let before = Appearance {
         dust: Some(Dust {
             centre: point([210, 615]),

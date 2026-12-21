@@ -167,11 +167,11 @@ fn frame_of<'a>(
     library: &'a Library,
 ) -> Option<(AppearanceFrame, VectorContent<'a>)> {
     let standing = VectorInputs {
-        pose: "Upright Still Right Forward".to_owned(),
+        pose: super::upright(player::pose::Action::Still),
         ..VectorInputs::default()
     };
     let running = VectorInputs {
-        pose: "Upright Running Right Forward".to_owned(),
+        pose: super::upright(player::pose::Action::Running),
         ..VectorInputs::default()
     };
     let (given, parts, item_controls): (&VectorInputs, Set<FramePart>, ItemControlOutcome) =
