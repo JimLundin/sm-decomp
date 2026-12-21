@@ -116,9 +116,12 @@ jobs:
       - name: Run the replay checks, source guards, and nightly tests
         if: github.event_name == 'schedule' || inputs.nightly
         run: uv run --project tools --locked ci-steps required --nightly
-      - name: Keep the nightly played receipts
+      - name: Check the power-on run for the main dashboard
+        if: github.ref == 'refs/heads/main' && github.event_name != 'schedule' && !inputs.nightly
+        run: uv run --project tools --locked run played any-power-on
+      - name: Keep the played receipts
         id: played-artifact
-        if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.nightly) }}
+        if: ${{ !cancelled() && (github.ref == 'refs/heads/main' || inputs.nightly) }}
         uses: actions/upload-artifact@v7
         with:
           name: played-receipts
@@ -170,18 +173,9 @@ jobs:
         run: printf '%s\n' 'Fork source checks passed. Trusted landing runs the private fixture checks.' >>"$GITHUB_STEP_SUMMARY"
 
   codebase-report:
-    if: >-
-      inputs.target == 'codebase-report' ||
-      (inputs.target == '' && github.event_name != 'schedule' && !inputs.nightly)
-    permissions:
-      contents: read
-    uses: ./.github/workflows/codebase-report.yml
-
-  nightly-codebase-report:
     needs: checks
     if: >-
-      !cancelled() &&
-      (github.event_name == 'schedule' || (inputs.target == '' && inputs.nightly))
+      !cancelled() && (inputs.target == '' || inputs.target == 'codebase-report')
     permissions:
       contents: read
     uses: ./.github/workflows/codebase-report.yml
@@ -189,10 +183,10 @@ jobs:
       played-artifact: ${{ needs.checks.outputs.played-artifact }}
 
   publish-codebase-report:
-    needs: [codebase-report, nightly-codebase-report]
+    needs: codebase-report
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
-      (needs.codebase-report.result == 'success' || needs.nightly-codebase-report.result == 'success')
+      needs.codebase-report.result == 'success'
     runs-on: ubuntu-24.04
     concurrency: publish-codebase-report
     environment:

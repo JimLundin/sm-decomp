@@ -5,7 +5,7 @@ from os import environ
 from pathlib import Path
 from typing import final
 
-from std.collections import FrozenOrderedDict
+from std.collections import FrozenList, FrozenOrderedDict
 
 from sm_tools.ci.core.codebase import percent
 from sm_tools.ci.shell.played_evidence import read_credit
@@ -30,16 +30,19 @@ def snapshot(root: Path, *, receipt: Path | None = None) -> str:
         if receipt is not None
         else receipt_path("played", root=root, environment=environ),
     )
-    example = proof.example if proof is not None else None
     alone = proof.alone if proof is not None else None
     return dumps(
         FrozenOrderedDict.of({
-            "borrowed": FrozenOrderedDict.of({
-                "item": example.item,
-                "issues": example.issues,
-            })
-            if example
+            "borrowed": FrozenList(
+                FrozenOrderedDict.of({
+                    "item": entry.item,
+                    "issues": entry.issues,
+                })
+                for entry in proof.borrowed
+            )
+            if proof is not None
             else None,
+            "masked": proof.masked if proof is not None else None,
             "milestone": progress.name,
             "movieFrames": total,
             "milestoneFrames": progress.total,

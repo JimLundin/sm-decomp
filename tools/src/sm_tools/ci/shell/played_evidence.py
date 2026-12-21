@@ -70,7 +70,8 @@ class PlayedDetail(TypedDict, closed=True):
 @record
 class Credit:
     alone: int
-    example: Admitted | None = None
+    borrowed: FrozenList[Admitted]
+    masked: FrozenList[str]
 
 
 def reviewed_files(root: Path, *, source: SourceIdentity) -> bool:
@@ -160,10 +161,15 @@ def credit(
         for item in entries
     ):
         return None
-    if not borrowed:
-        return Credit(alone=frames)
-    first, *_ = borrowed
-    return Credit(alone=0, example=owners.get(("borrowed", first)))
+    return Credit(
+        alone=0 if borrowed else frames,
+        borrowed=FrozenList(
+            owner
+            for item in borrowed
+            if (owner := owners.get(("borrowed", item))) is not None
+        ),
+        masked=report.get("masked"),
+    )
 
 
 def read_evidence(path: Path, *, digest: str) -> FrozenList[ReviewedRun]:

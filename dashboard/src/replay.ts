@@ -12,7 +12,8 @@ const stop = Schema.Struct({
 const snapshot = Schema.Struct({
   alone: Schema.NullOr(count),
   alonePercent: Schema.NullOr(Schema.String),
-  borrowed: Schema.NullOr(borrowed),
+  borrowed: Schema.NullOr(Schema.Array(borrowed)),
+  masked: Schema.NullOr(Schema.Array(Schema.String)),
   milestone: Schema.String,
   milestoneFrames: count,
   movieFrames: count,

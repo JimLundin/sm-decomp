@@ -75,7 +75,8 @@ class Measurement(TypedDict, extra_items=JsonValue):
     milestoneFrames: int
     reach: int | None
     alone: int | None
-    borrowed: Borrowed | None
+    borrowed: FrozenList[Borrowed] | None
+    masked: FrozenList[str] | None
 
 
 class Borrowed(TypedDict, closed=True):
@@ -98,7 +99,9 @@ def test_snapshot_measures_reviewed_frames_without_claiming_credit(
     assert data.get("movieFrames") == movie.get("frames")
     assert data.get("milestoneFrames") == measured.total
     assert data.get("reach") == measured.consecutive_frames
-    assert data.get("alone") is data.get("borrowed") is None
+    assert (
+        data.get("alone") is data.get("borrowed") is data.get("masked") is None
+    )
 
 
 RUN: Final = """row = "trial-power"
@@ -252,10 +255,10 @@ def test_selected_power_on_run_supplies_credit_and_owner(
     data = measurement(checkout, receipt)
     assert data.get("reach") == REACH
     assert data.get("alone") == 0
-    assert data.get("borrowed") == FrozenOrderedDict.of({
-        "item": "wait",
-        "issues": FrozenList((10,)),
-    })
+    assert data.get("borrowed") == FrozenList((
+        FrozenOrderedDict.of({"item": "wait", "issues": FrozenList((10,))}),
+    ))
+    assert data.get("masked") == FrozenList()
     _ = (checkout / MOVIE_PROGRESS).write_text(
         POWER_ON + POWER_LOAN + SEEDED_LOAN, encoding="utf-8"
     )
@@ -269,7 +272,45 @@ def test_selected_power_on_run_supplies_credit_and_owner(
     )
     independent = measurement(checkout, receipt)
     assert independent.get("alone") == MILESTONE
-    assert independent.get("borrowed") is None
+    assert independent.get("borrowed") == FrozenList()
+
+
+def test_power_on_disclosures_preserve_the_report_order_and_shared_owners(
+    checkout: Path, tmp_path: Path
+) -> None:
+    path = checkout / MOVIE_PROGRESS
+    _ = path.write_text(
+        POWER_ON
+        + SEEDED_LOAN
+        + POWER_LOAN
+        + """
+[[admitted]]
+kind = "borrowed"
+item = "upload"
+issues = [10, 20]
+
+[[admitted]]
+kind = "masked"
+item = "interrupted picture"
+tags = ["E4"]
+""",
+        encoding="utf-8",
+    )
+    git_ok(checkout, "add", MOVIE_PROGRESS)
+    receipt = tmp_path / "played.toml"
+    detail = DETAIL.replace('["wait"]', '["upload", "wait"]').replace(
+        "masked = []", 'masked = ["interrupted picture"]', 1
+    )
+    write_receipt(receipt, checkout, detail)
+    data = measurement(checkout, receipt)
+    assert data.get("masked") == FrozenList(("interrupted picture",))
+    assert data.get("borrowed") == FrozenList((
+        FrozenOrderedDict.of({
+            "item": "upload",
+            "issues": FrozenList((10, 20)),
+        }),
+        FrozenOrderedDict.of({"item": "wait", "issues": FrozenList((10,))}),
+    ))
 
 
 def test_staged_receipts_bind_the_tree_and_reject_further_edits(
@@ -358,7 +399,9 @@ def test_mismatched_reviewed_run_gives_unknown(
     write_receipt(path, checkout, DETAIL.replace(before, after, 1))
     data = measurement(checkout, path)
     assert data.get("reach") == REACH
-    assert data.get("alone") is data.get("borrowed") is None
+    assert (
+        data.get("alone") is data.get("borrowed") is data.get("masked") is None
+    )
 
 
 def test_missing_or_mismatched_job_evidence_gives_unknown(
@@ -392,7 +435,9 @@ def test_an_invalid_receipt_does_not_supply_credit(
     _ = path.write_bytes(content)
     data = measurement(checkout, path)
     assert data.get("reach") == REACH
-    assert data.get("alone") is data.get("borrowed") is None
+    assert (
+        data.get("alone") is data.get("borrowed") is data.get("masked") is None
+    )
 
 
 def test_a_receipt_directory_does_not_supply_credit(
@@ -402,7 +447,9 @@ def test_a_receipt_directory_does_not_supply_credit(
     path.mkdir()
     data = measurement(checkout, path)
     assert data.get("reach") == REACH
-    assert data.get("alone") is data.get("borrowed") is None
+    assert (
+        data.get("alone") is data.get("borrowed") is data.get("masked") is None
+    )
 
 
 @pytest.mark.parametrize("name", FrozenList((LOCK, MOVIE_PROGRESS)))
@@ -417,7 +464,9 @@ def test_credit_requires_indexed_proof_inputs(
     write_receipt(receipt, checkout, DETAIL)
     data = measurement(checkout, receipt)
     assert data.get("reach") == REACH
-    assert data.get("alone") is data.get("borrowed") is None
+    assert (
+        data.get("alone") is data.get("borrowed") is data.get("masked") is None
+    )
 
 
 @pytest.mark.parametrize(

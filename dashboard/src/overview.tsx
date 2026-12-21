@@ -2,6 +2,7 @@ import { CurrentStop } from "./current-stop.tsx";
 import { Metric } from "./metric.tsx";
 import type { ReactElement } from "react";
 import type { Replay } from "./replay.ts";
+import { RunScope } from "./run-scope.tsx";
 
 const progressGuide = "Reviewed case outcomes";
 const codeGuide = "Workspace crates";
@@ -9,7 +10,7 @@ const game = "Super Metroid";
 const separator = "/";
 const report = "Replay progress";
 const milestone = "Current milestone";
-const reached = "Milestone reached from power-on";
+const reached = "Frame target reached from power-on";
 const empty = 0;
 const evidence = "Reviewed frame data";
 
@@ -33,11 +34,11 @@ export const Overview = ({ replay }: { readonly replay: Replay }): ReactElement 
     </section>
     <div className="metrics">
       <Metric
-        title="Full movie replayed"
+        title="Movie replayed from power-on"
         held={replay.reach}
         total={replay.movieFrames}
         percent={replay.reachPercent}
-        description="Consecutive frames from power-on, using the movie’s controller inputs."
+        description="Consecutive matching frames, including runs that use recorded timing or sound replies."
         awaiting="Awaiting a reviewed power-on run"
       />
       <Metric
@@ -47,10 +48,10 @@ export const Overview = ({ replay }: { readonly replay: Replay }): ReactElement 
         percent={replay.alonePercent}
         description="A run earns independent credit when it needs only controller inputs."
         awaiting="Awaiting verified evidence for the selected power-on run"
-        borrowed={replay.borrowed}
       />
     </div>
     <CurrentStop stop={replay.stop} />
+    <RunScope replay={replay} />
     <footer>
       <a href="https://github.com/JimLundin/sm-decomp/blob/main/scenarios/replay/movie-progress.toml">
         {evidence}

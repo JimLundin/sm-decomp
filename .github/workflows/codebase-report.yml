@@ -24,7 +24,7 @@ jobs:
         env:
           DESIGN_BASE: ${{ github.event.pull_request.base.sha }}
         run: uv run --locked --project tools design "$DESIGN_BASE"
-      - name: Download this night's played evidence
+      - name: Download this revision's played evidence
         if: github.ref == 'refs/heads/main' && inputs.played-artifact != ''
         continue-on-error: true
         uses: actions/download-artifact@v8

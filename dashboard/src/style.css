@@ -213,3 +213,24 @@ details a {
     padding: 14px 16px;
   }
 }
+.scope {
+  margin: 22px 0;
+}
+.scope p {
+  max-width: 75ch;
+}
+.scope li {
+  margin-block: 6px;
+}
+.scope a {
+  margin-inline-start: 8px;
+}
+.scope nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-top: 12px;
+}
+.scope nav a {
+  margin-inline-start: 0;
+}
