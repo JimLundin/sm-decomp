@@ -106,6 +106,23 @@ impl core::fmt::Display for AreaMapFault {
     }
 }
 
+fn insert_map(
+    by_area: &mut EnumMap<types::Area, Option<AreaMap>>,
+    map: AreaMap,
+    size: usize,
+) -> Result<types::Area, AreaMapFault> {
+    let area = types::Area::try_from(map.area).map_err(AreaMapFault::Unmapped)?;
+    let slot = &mut by_area[area];
+    if slot.is_some() {
+        return Err(AreaMapFault::Duplicate(map.area));
+    }
+    if map.pictures.len() != size {
+        return Err(AreaMapFault::PictureCount(map.area));
+    }
+    *slot = Some(map);
+    Ok(area)
+}
+
 impl TryFrom<Vec<AreaMap>> for AreaMaps {
     type Error = AreaMapFault;
 
@@ -114,16 +131,7 @@ impl TryFrom<Vec<AreaMap>> for AreaMaps {
         let mut by_area = EnumMap::<types::Area, Option<AreaMap>>::default();
         let mut order = Vec::with_capacity(maps.len());
         for map in maps {
-            let area = types::Area::try_from(map.area).map_err(AreaMapFault::Unmapped)?;
-            let slot = &mut by_area[area];
-            if slot.is_some() {
-                return Err(AreaMapFault::Duplicate(map.area));
-            }
-            if map.pictures.len() != size {
-                return Err(AreaMapFault::PictureCount(map.area));
-            }
-            *slot = Some(map);
-            order.push(area);
+            order.push(insert_map(&mut by_area, map, size)?);
         }
         let by_area = by_area
             .try_map(|area, map| map.ok_or_else(|| AreaMapFault::Missing(Area::from(area))))?;

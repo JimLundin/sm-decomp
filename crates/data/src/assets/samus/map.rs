@@ -2,7 +2,6 @@ use crate::pose::PoseId;
 use player::appearance::Figure;
 use player::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Pose, Sprite, Turn};
 use std::collections::HashMap;
-use std::sync::LazyLock;
 use types::Facing;
 
 #[must_use]
@@ -209,34 +208,6 @@ pub const MAP: [Entry; 168] = {
     ])
 };
 
-struct NativePoses {
-    by_id: [Option<Figure>; 256],
-    by_figure: HashMap<Figure, PoseId>,
-    sprites_per_pose: HashMap<Pose, usize>,
-}
-
-static INDEX: LazyLock<NativePoses> = LazyLock::new(|| {
-    let mut by_id = [None; 256];
-    let mut by_figure = HashMap::with_capacity(MAP.len());
-    let mut sprites_per_pose = HashMap::with_capacity(MAP.len());
-    for entry in MAP {
-        let figure = entry.figure();
-        let previous = by_id
-            .get_mut(usize::from(entry.id.0))
-            .map(|slot| slot.replace(figure));
-        assert_eq!(previous, Some(None), "invalid or duplicate native pose ID");
-        let previous = by_figure.insert(figure, entry.id);
-        assert!(previous.is_none(), "duplicate native pose figure");
-        let count = sprites_per_pose.entry(entry.key).or_insert(0_usize);
-        *count = count.wrapping_add(1);
-    }
-    NativePoses {
-        by_id,
-        by_figure,
-        sprites_per_pose,
-    }
-});
-
 #[must_use]
 pub fn key_of(id: PoseId) -> Option<Pose> {
     figure_of(id).map(|figure| figure.pose)
@@ -244,19 +215,33 @@ pub fn key_of(id: PoseId) -> Option<Pose> {
 
 #[must_use]
 pub fn figure_of(id: PoseId) -> Option<Figure> {
-    INDEX.by_id.get(usize::from(id.0)).copied().flatten()
+    let index = MAP.binary_search_by_key(&id, |entry| entry.id).ok()?;
+    MAP.get(index).copied().map(Entry::figure)
 }
 
-#[must_use]
-pub fn id_of(pose: Pose, sprite: Sprite) -> Option<PoseId> {
-    let shown = shown_figure(Figure { pose, sprite });
-    INDEX.by_figure.get(&shown).copied()
+pub struct NativeFigures(HashMap<Figure, usize>);
+
+impl NativeFigures {
+    pub fn from_map() -> Result<Self, Figure> {
+        super::super::positions(&MAP, |entry| entry.figure()).map(Self)
+    }
+
+    #[must_use]
+    pub fn id_of(&self, figure: Figure) -> Option<PoseId> {
+        let index = self.0.get(&shown_figure(figure))?;
+        Some(MAP.get(*index)?.id)
+    }
+
+    pub(super) fn contains(&self, figure: Figure) -> bool {
+        self.0.contains_key(&figure)
+    }
 }
 
-pub(super) fn has_figure(figure: Figure) -> bool {
-    INDEX.by_figure.contains_key(&figure)
-}
-
-pub(super) fn sprite_count(pose: Pose) -> usize {
-    INDEX.sprites_per_pose.get(&pose).copied().unwrap_or(1)
+pub(super) fn sprite_counts() -> HashMap<Pose, usize> {
+    let mut counts = HashMap::with_capacity(MAP.len());
+    for entry in MAP {
+        let count = counts.entry(entry.key).or_insert(0_usize);
+        *count = count.strict_add(1);
+    }
+    counts
 }

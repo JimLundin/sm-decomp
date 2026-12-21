@@ -53,28 +53,32 @@ impl TryFrom<StartRows> for Starts {
     }
 }
 
+fn named_places(
+    named: &[(NamedStart, StartKey)],
+    by_place: &HashMap<StartKey, usize>,
+) -> Result<EnumMap<NamedStart, Option<usize>>, InvalidContent> {
+    let mut by_name = EnumMap::default();
+    for &(name, key) in named {
+        let index = by_place
+            .get(&key)
+            .copied()
+            .ok_or(InvalidContent::NamedStart(name))?;
+        let slot: &mut Option<usize> = &mut by_name[name];
+        if slot.replace(index).is_some() {
+            return Err(InvalidContent::NamedStart(name));
+        }
+    }
+    Ok(by_name)
+}
+
 impl Starts {
     pub fn new(
         places: Vec<StartPlace>,
         named: Vec<(NamedStart, StartKey)>,
     ) -> Result<Self, InvalidContent> {
-        let mut by_place = HashMap::with_capacity(places.len());
-        for (index, place) in places.iter().enumerate() {
-            if by_place.insert(place.key, index).is_some() {
-                return Err(InvalidContent::Start(place.key));
-            }
-        }
-        let mut by_name = EnumMap::default();
-        for &(name, key) in &named {
-            let index = by_place
-                .get(&key)
-                .copied()
-                .ok_or(InvalidContent::NamedStart(name))?;
-            let slot: &mut Option<usize> = &mut by_name[name];
-            if slot.replace(index).is_some() {
-                return Err(InvalidContent::NamedStart(name));
-            }
-        }
+        let by_place =
+            super::positions(&places, |place| place.key).map_err(InvalidContent::Start)?;
+        let by_name = named_places(&named, &by_place)?;
         Ok(Self {
             places,
             named,
@@ -85,9 +89,7 @@ impl Starts {
 
     pub(crate) fn validate(&self) -> Result<(), InvalidContent> {
         for name in [NamedStart::StationStart, NamedStart::LandingSite] {
-            if self.by_name[name].is_none() {
-                return Err(InvalidContent::NamedStart(name));
-            }
+            self.by_name[name].ok_or(InvalidContent::NamedStart(name))?;
         }
         Ok(())
     }
@@ -111,7 +113,8 @@ impl Starts {
         let at = self.by_place.get(&key);
         self.by_name
             .iter()
-            .filter_map(move |(name, place)| (at.is_some() && place.as_ref() == at).then_some(name))
+            .filter(move |(_, place)| at.is_some() && place.as_ref() == at)
+            .map(|(name, _)| name)
     }
 
     #[must_use]

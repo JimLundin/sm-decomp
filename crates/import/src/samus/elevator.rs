@@ -45,13 +45,14 @@ pub(super) fn from_tables(
     body: &SamusAssets,
 ) -> Result<(Standing, StandingStripSources), Refused> {
     let bad = || Refused::new("Samus locked standing art", Why::Layout);
+    let native = map::NativeFigures::from_map().map_err(|_| bad())?;
     let mut strips = Strips::default();
     let mut standing = |side| {
         let figure = Figure {
             pose: StandingLook::pose(side),
             sprite: Sprite::Plain,
         };
-        let id = map::id_of(figure.pose, figure.sprite).ok_or_else(bad)?;
+        let id = native.id_of(figure).ok_or_else(bad)?;
         let pictures = body.clip(figure).ok_or_else(bad)?;
         let list = tables.delays.of(id).ok_or_else(bad)?;
         let steps = list

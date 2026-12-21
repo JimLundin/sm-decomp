@@ -32,3 +32,17 @@ pub mod zebes;
 pub use content::{
     Ceres, Content, InvalidContent, Looks, RoomGraphics, Rooms, Scene, Scenes, Screens,
 };
+
+fn positions<T, K: Eq + core::hash::Hash + Copy>(
+    rows: &[T],
+    key: impl Fn(&T) -> K,
+) -> Result<std::collections::HashMap<K, usize>, K> {
+    let mut index = std::collections::HashMap::with_capacity(rows.len());
+    for (position, row) in rows.iter().enumerate() {
+        let key = key(row);
+        if index.insert(key, position).is_some() {
+            return Err(key);
+        }
+    }
+    Ok(index)
+}

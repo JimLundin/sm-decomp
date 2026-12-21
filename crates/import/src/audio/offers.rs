@@ -7,7 +7,6 @@ use data::assets::audio::{
     SoundGroup,
 };
 use std::collections::BTreeMap;
-use std::sync::LazyLock;
 
 use enum_map::EnumMap;
 use sources::cue_source;
@@ -39,24 +38,24 @@ enum Load {
     IndexedPowerBeam,
 }
 
-static CUES: LazyLock<EnumMap<CueId, CueSource>> = LazyLock::new(|| EnumMap::from_fn(cue_source));
-
 type CueIndex = BTreeMap<(SoundGroup, u8), CueId>;
 
-static BY_ALIAS: LazyLock<Option<CueIndex>> = LazyLock::new(|| {
+fn index_cues(cues: &EnumMap<CueId, CueSource>) -> Option<CueIndex> {
     let mut aliases = BTreeMap::new();
-    for (cue, entry) in &*CUES {
+    for (cue, entry) in cues {
         let CueAlias { group, byte } = entry.alias;
         if byte == 0 || aliases.insert((group, byte), cue).is_some() {
             return None;
         }
     }
     Some(aliases)
-});
+}
 
 #[must_use]
 pub fn cue_for_native(group: SoundGroup, byte: u8) -> Option<CueId> {
-    BY_ALIAS.as_ref()?.get(&(group, byte)).copied()
+    index_cues(&EnumMap::from_fn(cue_source))?
+        .get(&(group, byte))
+        .copied()
 }
 
 pub(super) const fn native_alias(cue: CueId) -> CueAlias {
@@ -64,11 +63,12 @@ pub(super) const fn native_alias(cue: CueId) -> CueAlias {
 }
 
 pub(super) fn decode(rom: Lorom<'_>) -> Result<EffectBank, Refused> {
-    if BY_ALIAS.is_none() {
+    let cues = EnumMap::from_fn(cue_source);
+    if index_cues(&cues).is_none() {
         return Err(Refused::new("effect aliases", Why::Layout));
     }
     let mut rows = Vec::new();
-    for (cue, entry) in &*CUES {
+    for (cue, entry) in &cues {
         let record = format!("effect offers {cue:?}");
         let read = Reader::new(rom, &record);
         for source in entry.sources {

@@ -1,22 +1,29 @@
 use super::rom_tables::records::tiles::TileDefinitionId;
 use super::*;
-use data::assets::samus::map::{MAP, id_of, key_of};
+use data::assets::samus::map::{MAP, NativeFigures, key_of};
+use player::appearance::Figure;
 use player::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Pose, Sprite, Turn};
 use types::Facing;
 
 #[test]
 fn every_imported_figure_maps_back_to_its_own_pose_id() {
+    let native = NativeFigures::from_map().unwrap();
     for entry in MAP {
         assert_eq!(key_of(entry.id), Some(entry.key), "{:?}", entry.id);
         assert_eq!(map::figure_of(entry.id), Some(entry.figure()));
-        assert_eq!(id_of(entry.key, entry.sprite), Some(entry.id));
+        assert_eq!(native.id_of(entry.figure()), Some(entry.id));
         for sprite in [
             Sprite::Plain,
             Sprite::ScrewAttack,
             Sprite::SpaceJump,
             Sprite::OtherSuit,
         ] {
-            let id = id_of(entry.key, sprite).unwrap();
+            let id = native
+                .id_of(Figure {
+                    pose: entry.key,
+                    sprite,
+                })
+                .unwrap();
             assert_eq!(key_of(id), Some(entry.key));
         }
     }
@@ -174,20 +181,64 @@ fn the_ids_are_in_order_and_168_of_253_are_hers() {
 
 #[test]
 fn the_equipment_draws_the_spin_and_the_suit_facing_the_screen() {
+    let native = NativeFigures::from_map().unwrap();
     let spin = key_of(PoseId(0x19)).unwrap();
-    assert_eq!(id_of(spin, Sprite::Plain), Some(PoseId(0x19)));
-    assert_eq!(id_of(spin, Sprite::SpaceJump), Some(PoseId(0x1B)));
-    assert_eq!(id_of(spin, Sprite::ScrewAttack), Some(PoseId(0x81)));
-    assert_eq!(id_of(spin, Sprite::OtherSuit), Some(PoseId(0x19)));
+    assert_eq!(
+        native.id_of(Figure {
+            pose: spin,
+            sprite: Sprite::Plain
+        }),
+        Some(PoseId(0x19))
+    );
+    assert_eq!(
+        native.id_of(Figure {
+            pose: spin,
+            sprite: Sprite::SpaceJump
+        }),
+        Some(PoseId(0x1B))
+    );
+    assert_eq!(
+        native.id_of(Figure {
+            pose: spin,
+            sprite: Sprite::ScrewAttack
+        }),
+        Some(PoseId(0x81))
+    );
+    assert_eq!(
+        native.id_of(Figure {
+            pose: spin,
+            sprite: Sprite::OtherSuit
+        }),
+        Some(PoseId(0x19))
+    );
     let screen = key_of(PoseId(0x00)).unwrap();
-    assert_eq!(id_of(screen, Sprite::OtherSuit), Some(PoseId(0x9B)));
-    assert_eq!(id_of(screen, Sprite::ScrewAttack), Some(PoseId(0x00)));
+    assert_eq!(
+        native.id_of(Figure {
+            pose: screen,
+            sprite: Sprite::OtherSuit
+        }),
+        Some(PoseId(0x9B))
+    );
+    assert_eq!(
+        native.id_of(Figure {
+            pose: screen,
+            sprite: Sprite::ScrewAttack
+        }),
+        Some(PoseId(0x00))
+    );
     let wall = key_of(PoseId(0x83)).unwrap();
-    assert_eq!(id_of(wall, Sprite::SpaceJump), Some(PoseId(0x83)));
+    assert_eq!(
+        native.id_of(Figure {
+            pose: wall,
+            sprite: Sprite::SpaceJump
+        }),
+        Some(PoseId(0x83))
+    );
 }
 
 #[test]
 fn the_landing_turn_gun_and_legs_tell_apart_the_sprites_one_action_shares() {
+    let native = NativeFigures::from_map().unwrap();
     let jump = pose(Body::Upright, Action::Jumping, Facing::Right, Aim::Forward);
     let landing = |from| {
         pose(
@@ -205,11 +256,32 @@ fn the_landing_turn_gun_and_legs_tell_apart_the_sprites_one_action_shares() {
         legs: Legs::Striding,
         ..jump
     };
-    assert_eq!(id_of(jump, Sprite::Plain), Some(PoseId(0x4D)));
-    assert_eq!(id_of(striding, Sprite::Plain), Some(PoseId(0x51)));
-    assert_eq!(id_of(firing, Sprite::Plain), Some(PoseId(0xE6)));
     assert_eq!(
-        id_of(landing(LandedFrom::Spin), Sprite::Plain),
+        native.id_of(Figure {
+            pose: jump,
+            sprite: Sprite::Plain
+        }),
+        Some(PoseId(0x4D))
+    );
+    assert_eq!(
+        native.id_of(Figure {
+            pose: striding,
+            sprite: Sprite::Plain
+        }),
+        Some(PoseId(0x51))
+    );
+    assert_eq!(
+        native.id_of(Figure {
+            pose: firing,
+            sprite: Sprite::Plain
+        }),
+        Some(PoseId(0xE6))
+    );
+    assert_eq!(
+        native.id_of(Figure {
+            pose: landing(LandedFrom::Spin),
+            sprite: Sprite::Plain
+        }),
         Some(PoseId(0xA6))
     );
     let moonwalk_turn = pose(
@@ -218,20 +290,51 @@ fn the_landing_turn_gun_and_legs_tell_apart_the_sprites_one_action_shares() {
         Facing::Right,
         Aim::Forward,
     );
-    assert_eq!(id_of(moonwalk_turn, Sprite::Plain), Some(PoseId(0xC0)));
+    assert_eq!(
+        native.id_of(Figure {
+            pose: moonwalk_turn,
+            sprite: Sprite::Plain
+        }),
+        Some(PoseId(0xC0))
+    );
 }
 
 #[test]
 fn a_pose_no_sprite_of_its_own_shows_is_shown_by_its_nearest() {
+    let native = NativeFigures::from_map().unwrap();
     let turn = |body, kind, aim| pose(body, Action::Turning(kind), Facing::Left, aim);
     let air = turn(Body::Upright, Turn::Jump, Aim::DownForward);
-    assert_eq!(id_of(air, Sprite::Plain), Some(PoseId(0x91)));
+    assert_eq!(
+        native.id_of(Figure {
+            pose: air,
+            sprite: Sprite::Plain
+        }),
+        Some(PoseId(0x91))
+    );
     let fall = turn(Body::Upright, Turn::Fall, Aim::DownForward);
-    assert_eq!(id_of(fall, Sprite::Plain), Some(PoseId(0x95)));
+    assert_eq!(
+        native.id_of(Figure {
+            pose: fall,
+            sprite: Sprite::Plain
+        }),
+        Some(PoseId(0x95))
+    );
     let crouched = turn(Body::Crouched, Turn::Ground, Aim::Down);
-    assert_eq!(id_of(crouched, Sprite::Plain), Some(PoseId(0x99)));
+    assert_eq!(
+        native.id_of(Figure {
+            pose: crouched,
+            sprite: Sprite::Plain
+        }),
+        Some(PoseId(0x99))
+    );
     let running = pose(Body::Upright, Action::Running, Facing::Left, Aim::Down);
-    assert_eq!(id_of(running, Sprite::Plain), None);
+    assert_eq!(
+        native.id_of(Figure {
+            pose: running,
+            sprite: Sprite::Plain
+        }),
+        None
+    );
 }
 
 #[test]

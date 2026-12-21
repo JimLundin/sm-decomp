@@ -195,7 +195,7 @@ fn scene_and_block_import_use_the_same_named_occasions() {
 
 #[test]
 fn each_cue_has_one_distinct_native_address() {
-    for (cue, entry) in &*CUES {
+    for (cue, entry) in &EnumMap::from_fn(cue_source) {
         let alias = native_alias(cue);
         assert_eq!(alias, entry.alias);
         assert_eq!(cue_for_native(alias.group, alias.byte), Some(cue));

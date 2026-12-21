@@ -42,23 +42,31 @@ impl PoseContent {
 
 impl PoseIndex {
     fn new(entries: &[PoseContent]) -> Result<Self, PoseContentFault> {
-        let mut index = HashMap::<Pose, (usize, usize)>::with_capacity(entries.len());
+        let mut index = Self(HashMap::with_capacity(entries.len()));
+        let sprites = map::sprite_counts();
         for (position, entry) in entries.iter().enumerate() {
-            match index.entry(entry.pose) {
-                Entry::Occupied(mut previous) => {
-                    let (first, count) = previous.get_mut();
-                    if entries.get(*first) != Some(entry) || *count >= map::sprite_count(entry.pose)
-                    {
-                        return Err(PoseContentFault::Conflicting(entry.pose));
-                    }
-                    *count = count.wrapping_add(1);
-                }
-                Entry::Vacant(slot) => {
-                    slot.insert((position, 1));
-                }
-            }
+            let limit = sprites.get(&entry.pose).copied().unwrap_or(1);
+            index.add(entries, (position, entry), limit)?;
         }
-        Ok(Self(index))
+        Ok(index)
+    }
+
+    fn add(
+        &mut self,
+        entries: &[PoseContent],
+        (position, entry): (usize, &PoseContent),
+        limit: usize,
+    ) -> Result<(), PoseContentFault> {
+        let Entry::Occupied(mut previous) = self.0.entry(entry.pose) else {
+            self.0.insert(entry.pose, (position, 1));
+            return Ok(());
+        };
+        let (first, count) = previous.get_mut();
+        if entries.get(*first) != Some(entry) || *count >= limit {
+            return Err(PoseContentFault::Conflicting(entry.pose));
+        }
+        *count = count.strict_add(1);
+        Ok(())
     }
 
     fn require_cartridge_poses(&self) -> Result<(), PoseContentFault> {
@@ -256,18 +264,10 @@ impl SamusAssets {
         unkeyed: Vec<Unkeyed>,
         chest: Chest,
     ) -> Result<Self, &'static str> {
-        let mut by_figure = HashMap::with_capacity(clips.len());
-        for (index, clip) in clips.iter().enumerate() {
-            if by_figure.insert(clip.figure, index).is_some() {
-                return Err("duplicate Samus pose art");
-            }
-        }
-        let mut by_id = HashMap::with_capacity(unkeyed.len());
-        for (index, pose) in unkeyed.iter().enumerate() {
-            if by_id.insert(pose.id, index).is_some() {
-                return Err("duplicate unkeyed Samus pose");
-            }
-        }
+        let by_figure =
+            super::positions(&clips, |clip| clip.figure).map_err(|_| "duplicate Samus pose art")?;
+        let by_id = super::positions(&unkeyed, |pose| pose.id)
+            .map_err(|_| "duplicate unkeyed Samus pose")?;
         Ok(Self {
             sheet,
             clips,

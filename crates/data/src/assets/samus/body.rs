@@ -110,12 +110,7 @@ impl TryFrom<ClipRows> for Clips {
 
 impl Clips {
     pub fn new(figures: Vec<FigureClip>, paces: Paces) -> Result<Self, Figure> {
-        let mut by_figure = HashMap::with_capacity(figures.len());
-        for (position, entry) in figures.iter().enumerate() {
-            if by_figure.insert(entry.figure, position).is_some() {
-                return Err(entry.figure);
-            }
-        }
+        let by_figure = super::super::positions(&figures, |entry| entry.figure)?;
         Ok(Self {
             figures,
             paces,
@@ -124,8 +119,9 @@ impl Clips {
     }
 
     fn validate(&self) -> Result<(), InvalidContent> {
+        let native = map::NativeFigures::from_map().map_err(InvalidContent::SamusClip)?;
         if let Some(entry) = self.figures.iter().find(|entry| {
-            !map::has_figure(entry.figure) || !entry.clip.admits(entry.figure, &self.paces)
+            !native.contains(entry.figure) || !entry.clip.admits(entry.figure, &self.paces)
         }) {
             return Err(InvalidContent::SamusClip(entry.figure));
         }
