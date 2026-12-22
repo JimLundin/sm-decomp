@@ -1063,19 +1063,30 @@ fn intro_shot_value(slot: ShotSlot, projectile: &ShotState) -> Option<IntroShotR
         picture: b.picture,
     })
 }
-fn exhaust_clip_position(
-    age: i64,
-    frames: &[ExhaustFrame],
-) -> Result<(Option<PictureId>, usize, u16), String> {
+struct ExhaustClipPosition {
+    picture: Option<PictureId>,
+    next_frame: ClipFrame,
+    remaining_hold: WrappingTimer,
+}
+
+fn exhaust_clip_position(age: i64, frames: &[ExhaustFrame]) -> Result<ExhaustClipPosition, String> {
     if age < 0 {
-        return Ok((None, 0, 1));
+        return Ok(ExhaustClipPosition {
+            picture: None,
+            next_frame: ClipFrame::at(0),
+            remaining_hold: WrappingTimer(1),
+        });
     }
     let mut start: i64 = 0;
     for (index, frame) in frames.iter().enumerate() {
         let end = start.wrapping_add(i64::from(frame.hold.get()));
         if age < end {
             let remaining = u16::try_from(end.wrapping_sub(age)).map_err(|e| e.to_string())?;
-            return Ok((Some(frame.picture), index.wrapping_add(1), remaining));
+            return Ok(ExhaustClipPosition {
+                picture: Some(frame.picture),
+                next_frame: ClipFrame::at(index.wrapping_add(1)),
+                remaining_hold: WrappingTimer(remaining),
+            });
         }
         start = end;
     }
@@ -1099,15 +1110,19 @@ fn intro_puff(r: &PuffRecord, frames: &[ExhaustFrame]) -> Result<(usize, Exhaust
     if r.slot >= EXHAUST_POSITIONS {
         return Err("invalid exhaust position".into());
     }
-    let (picture, next, remaining) = exhaust_clip_position(r.age, frames)?;
+    let ExhaustClipPosition {
+        picture,
+        next_frame,
+        remaining_hold,
+    } = exhaust_clip_position(r.age, frames)?;
     Ok((
         r.slot,
         ExhaustSlot::Puff(ExhaustPuff {
             position: Pair { x: r.x, y: r.y },
             appearance: PLUME,
             picture,
-            next_frame: ClipFrame::at(next),
-            remaining_hold: WrappingTimer(remaining),
+            next_frame,
+            remaining_hold,
         }),
     ))
 }
@@ -1269,7 +1284,13 @@ fn intro_outcome(
     let contacts = world
         .points
         .iter()
-        .map(|(slot, c)| [slot_number(*slot), usize::from(c.x), usize::from(c.y)])
+        .map(|point| {
+            [
+                slot_number(point.slot),
+                usize::from(point.centre.x),
+                usize::from(point.centre.y),
+            ]
+        })
         .collect::<Vec<_>>();
     let candidates = outcome
         .candidates
@@ -1559,12 +1580,24 @@ fn event_value(e: &Event) -> EventRecord {
         },
     }
 }
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ContactVisit {
+    contact: Contact,
+    cells: Vec<u16>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct PointContact {
+    slot: ShotSlot,
+    centre: Pair<u16>,
+}
+
 #[derive(Clone)]
 struct ScriptedWorld {
     responses: Vec<Vec<ContactResponse>>,
-    visits: Vec<(Contact, Vec<u16>)>,
+    visits: Vec<ContactVisit>,
     point_response: ContactResponse,
-    points: Vec<(ShotSlot, Pair<u16>)>,
+    points: Vec<PointContact>,
 }
 impl ScriptedWorld {
     fn new(responses: Vec<Vec<ContactResponse>>) -> Self {
@@ -1584,7 +1617,7 @@ impl World for ScriptedWorld {
         slot: ShotSlot,
         centre: Pair<u16>,
     ) -> Result<ContactResponse, Self::Refusal> {
-        self.points.push((slot, centre));
+        self.points.push(PointContact { slot, centre });
         Ok(self.point_response)
     }
     fn contact_cell(
@@ -1593,11 +1626,14 @@ impl World for ScriptedWorld {
         cell: u16,
     ) -> Result<ContactResponse, Self::Refusal> {
         if cell == 0 {
-            self.visits.push((*contact, Vec::new()));
+            self.visits.push(ContactVisit {
+                contact: *contact,
+                cells: Vec::new(),
+            });
         }
         let index = self.visits.len().saturating_sub(1);
-        if let Some((_, visited)) = self.visits.last_mut() {
-            visited.push(cell);
+        if let Some(visit) = self.visits.last_mut() {
+            visit.cells.push(cell);
         }
         Ok(self
             .responses
@@ -1781,7 +1817,8 @@ fn refused_intro_point_restores_the_complete_and_spaced_turns() {
     }
 }
 
-fn contact_value((c, visited): &(Contact, Vec<u16>)) -> ContactRecord {
+fn contact_value(visit: &ContactVisit) -> ContactRecord {
+    let c = &visit.contact;
     ContactRecord {
         slot: slot_number(c.slot),
         heading: c.heading,
@@ -1791,7 +1828,7 @@ fn contact_value((c, visited): &(Contact, Vec<u16>)) -> ContactRecord {
         leading: c.leading_boundary,
         start: c.perpendicular_start,
         count: c.cell_count,
-        visited: visited.clone(),
+        visited: visit.cells.clone(),
     }
 }
 fn input(r: &InputRecord) -> UpdateInput {
@@ -1960,7 +1997,13 @@ fn probe(r: &ProbeBefore) -> Result<MotionAfter, String> {
     Ok(MotionAfter {
         position: Some(pair(probe_body.position).map(|v| v.0)),
         speed: Some(pair(probe_body.speed).map(|v| v.0.cast_unsigned())),
-        contact_axes: Some(world.visits.iter().map(|(c, _)| c.axis).collect()),
+        contact_axes: Some(
+            world
+                .visits
+                .iter()
+                .map(|visit| visit.contact.axis)
+                .collect(),
+        ),
     })
 }
 fn contact(r: &ContactBefore) -> Result<ContactAfter, String> {
@@ -2001,7 +2044,7 @@ fn contact(r: &ContactBefore) -> Result<ContactAfter, String> {
             Some(contact) => {
                 let response = contact_response(&contact, &mut world).unwrap();
                 let visited = match world.visits.first() {
-                    Some((_, visits)) => visits.clone(),
+                    Some(visit) => visit.cells.clone(),
                     None => Vec::new(),
                 };
                 (response, visited)
@@ -2072,7 +2115,7 @@ fn diagonal(r: &DiagonalBefore, rules: Rules) -> Result<BodyAfter, String> {
             if world
                 .visits
                 .iter()
-                .any(|(contact, _)| contact.axis == Axis::Vertical)
+                .any(|visit| visit.contact.axis == Axis::Vertical)
             {
                 VerticalProbe::Visited
             } else {
@@ -2596,7 +2639,13 @@ fn fresh_muzzle_impact_outside_view() {
         perpendicular_start: 198,
         cell_count: 1,
     };
-    assert_eq!(world.visits, vec![(contact, vec![0])]);
+    assert_eq!(
+        world.visits,
+        vec![ContactVisit {
+            contact,
+            cells: vec![0],
+        }]
+    );
 }
 #[test]
 fn unusual_restored_state_and_content() -> Result<(), String> {
@@ -3114,7 +3163,7 @@ const DISCOVERY: WeaponsRoute = WeaponsRoute::Discovery { spacings: 1 };
 struct RouteOutcome {
     state: State,
     update: IntroFightUpdate,
-    contacts: Vec<(ShotSlot, Pair<u16>)>,
+    contacts: Vec<PointContact>,
     observed: IntroUpdateAfter,
     cooldown_after_spacing: Option<ShotCooldown>,
 }
@@ -3330,8 +3379,14 @@ fn discovery_release_moves_shots_like_the_complete_turn() -> Result<(), String> 
     );
     let (complete, discovery) = both_routes(&r, &after, case)?;
     let expected = Vec::from([
-        (ShotSlot::Slot4, axes([33, 27])),
-        (ShotSlot::Slot0, axes([18, 27])),
+        PointContact {
+            slot: ShotSlot::Slot4,
+            centre: axes([33, 27]),
+        },
+        PointContact {
+            slot: ShotSlot::Slot0,
+            centre: axes([18, 27]),
+        },
     ]);
     assert_eq!(complete.contacts, expected, "complete contact sequence");
     assert_eq!(discovery.contacts, expected, "discovery contact sequence");
