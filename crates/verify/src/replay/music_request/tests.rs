@@ -71,15 +71,14 @@ fn queued_room_changes_keep_write_order_across_the_ring() {
         queued_since(&previous, &current).unwrap(),
         [[0, 0], [0xff2d, 0], [7, 0], [0x80, 0]]
     );
-    // The last slot precedes the first three in write order. Distinct delays
-    // catch a reader that pairs a command with the neighbouring slot.
+
     write_word(&mut current, 0x0637, 8);
     write_word(&mut current, 0x0629, 10);
-    write_word(&mut current, 0x062b, 12);
+    write_word(&mut current, 0x062b, 268);
     write_word(&mut current, 0x062d, 14);
     assert_eq!(
         queued_since(&previous, &current).unwrap(),
-        [[0, 8], [0xff2d, 10], [7, 12], [0x80, 14]]
+        [[0, 8], [0xff2d, 10], [7, 268], [0x80, 14]]
     );
     assert_eq!(
         queued_since(&current, &current).unwrap(),
