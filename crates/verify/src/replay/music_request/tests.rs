@@ -1,5 +1,17 @@
-use super::*;
-use sound::{MusicSet, MusicTrack, MusicTrackSelection};
+use super::{
+    ACTIVE, COMMANDS, CURRENT_SET, CURRENT_TRACK, DELAYS, HOLD, NEXT, REMAINING, START, SetUpload,
+    bank, queued_since, read_state, reply, room_words, words,
+};
+use crate::replay::tests::write_word;
+use data::assets::music::track_at;
+use sound::{
+    MusicChange, MusicHeard, MusicRequest, MusicRequestState, MusicSet, MusicTrack,
+    MusicTrackSelection,
+};
+
+fn music_memory() -> Vec<u8> {
+    Vec::from_iter(std::iter::repeat_n(0, 0x0800))
+}
 
 fn restore(wram: &[u8], upload: SetUpload) -> MusicRequestState {
     bank()
@@ -10,8 +22,9 @@ fn restore(wram: &[u8], upload: SetUpload) -> MusicRequestState {
 
 #[test]
 fn the_bank_reads_back_the_numbers_it_writes() {
-    let mut wram = Vec::from_iter(std::iter::repeat_n(0_u8, 0x0800));
-    let _ = wram.splice(0x07f3..0x07f7, [0x2d, 0, 0x07, 0]);
+    let mut wram = music_memory();
+    write_word(&mut wram, 0x07f3, 0x2d);
+    write_word(&mut wram, 0x07f5, 7);
     let reply = super::reply(&wram).unwrap();
     assert!(!reply.waiting.is_waiting());
     assert_eq!(reply.set, Some(MusicSet::CERES));
@@ -29,8 +42,9 @@ fn the_bank_reads_back_the_numbers_it_writes() {
 
 #[test]
 fn a_shared_track_is_named_in_any_set() {
-    let mut wram = Vec::from_iter(std::iter::repeat_n(0_u8, 0x0800));
-    let _ = wram.splice(0x07f3..0x07f7, [0x2d, 0, 0x03, 0]);
+    let mut wram = music_memory();
+    write_word(&mut wram, 0x07f3, 0x2d);
+    write_word(&mut wram, 0x07f5, 3);
     let reply = super::reply(&wram).unwrap();
     assert_eq!(
         reply.track,
@@ -38,24 +52,34 @@ fn a_shared_track_is_named_in_any_set() {
             std::borrow::Cow::Borrowed("elevator")
         )))
     );
-    let _ = wram.splice(0x07f5..0x07f7, [0x08, 0]);
+    write_word(&mut wram, 0x07f5, 8);
     let observed_reply = super::reply(&wram).unwrap();
     assert_eq!(observed_reply.track, track_at(8).unwrap());
 }
 
 #[test]
 fn queued_room_changes_keep_write_order_across_the_ring() {
-    let mut previous = Vec::from_iter(std::iter::repeat_n(0_u8, 0x0800));
-    previous[0x0639] = 14;
+    let mut previous = music_memory();
+    write_word(&mut previous, 0x0639, 14);
     let mut current = previous.clone();
-    current[0x0639] = 6;
-    current[0x0627..0x0629].copy_from_slice(&0_u16.to_le_bytes());
-    current[0x0619..0x061b].copy_from_slice(&0xff2d_u16.to_le_bytes());
-    current[0x061b..0x061d].copy_from_slice(&0x0007_u16.to_le_bytes());
-    current[0x061d..0x061f].copy_from_slice(&0x0080_u16.to_le_bytes());
+    write_word(&mut current, 0x0639, 6);
+    write_word(&mut current, 0x0627, 0);
+    write_word(&mut current, 0x0619, 0xff2d);
+    write_word(&mut current, 0x061b, 0x0007);
+    write_word(&mut current, 0x061d, 0x0080);
     assert_eq!(
         queued_since(&previous, &current).unwrap(),
         [[0, 0], [0xff2d, 0], [7, 0], [0x80, 0]]
+    );
+    // The last slot precedes the first three in write order. Distinct delays
+    // catch a reader that pairs a command with the neighbouring slot.
+    write_word(&mut current, 0x0637, 8);
+    write_word(&mut current, 0x0629, 10);
+    write_word(&mut current, 0x062b, 12);
+    write_word(&mut current, 0x062d, 14);
+    assert_eq!(
+        queued_since(&previous, &current).unwrap(),
+        [[0, 8], [0xff2d, 10], [7, 12], [0x80, 14]]
     );
     assert_eq!(
         queued_since(&current, &current).unwrap(),
@@ -69,13 +93,13 @@ fn queued_room_changes_keep_write_order_across_the_ring() {
 
 #[test]
 fn invented_names_and_room_silence_are_invalid_active_choices() {
-    let mut wram = vec![0; 0x800];
-    wram[CURRENT_TRACK] = 0x80;
+    let mut wram = music_memory();
+    write_word(&mut wram, CURRENT_TRACK, 0x80);
     assert!(reply(&wram).is_err());
-    wram[CURRENT_TRACK] = 9;
-    wram[CURRENT_SET] = 0x2e;
+    write_word(&mut wram, CURRENT_TRACK, 9);
+    write_word(&mut wram, CURRENT_SET, 0x2e);
     assert!(reply(&wram).is_err());
-    wram[CURRENT_SET] = 0x2d;
+    write_word(&mut wram, CURRENT_SET, 0x2d);
     assert_eq!(reply(&wram).unwrap().track, track_at(9).unwrap());
     assert!(
         words(&MusicRequest::usual(MusicChange::Track(MusicTrack::new(
@@ -87,16 +111,16 @@ fn invented_names_and_room_silence_are_invalid_active_choices() {
 
 #[test]
 fn a_saved_countdown_keeps_the_active_command_and_waiting_order() {
-    let mut wram = vec![0; 0x800];
-    wram[START] = 14;
-    wram[NEXT] = 2;
-    wram[ACTIVE] = 7;
-    wram[REMAINING] = 3;
-    wram[COMMANDS + 14] = 7;
-    wram[DELAYS + 14] = 8;
-    wram[DELAYS] = 14;
-    wram[COMMANDS] = 5;
-    wram[HOLD] = 4;
+    let mut wram = music_memory();
+    write_word(&mut wram, START, 14);
+    write_word(&mut wram, NEXT, 2);
+    write_word(&mut wram, ACTIVE, 7);
+    write_word(&mut wram, REMAINING, 3);
+    write_word(&mut wram, COMMANDS + 14, 7);
+    write_word(&mut wram, DELAYS + 14, 8);
+    write_word(&mut wram, DELAYS, 14);
+    write_word(&mut wram, COMMANDS, 5);
+    write_word(&mut wram, HOLD, 4);
     let mut state = restore(&wram, SetUpload::Idle);
     assert!(state.reply().waiting.is_waiting());
     assert_eq!(state.checkpoint().hold.get(), 4);
@@ -118,7 +142,7 @@ fn a_saved_countdown_keeps_the_active_command_and_waiting_order() {
         (HOLD, 9),
     ] {
         let mut bad = wram.clone();
-        bad[offset] = value;
+        write_word(&mut bad, offset, value);
         assert!(read_state(&bad, SetUpload::Idle).is_err());
     }
     assert!(read_state(&wram, SetUpload::InProgress).is_err());
@@ -126,18 +150,18 @@ fn a_saved_countdown_keeps_the_active_command_and_waiting_order() {
 
 #[test]
 fn a_pending_set_load_is_distinct_from_a_queued_set() {
-    let mut wram = vec![0; 0x800];
-    wram[NEXT] = 2;
-    wram[CURRENT_SET] = 0x2d;
-    wram[COMMANDS..COMMANDS + 2].copy_from_slice(&0xff2d_u16.to_le_bytes());
-    wram[ACTIVE..ACTIVE + 2].copy_from_slice(&0xff2d_u16.to_le_bytes());
-    wram[DELAYS] = 8;
+    let mut wram = music_memory();
+    write_word(&mut wram, NEXT, 2);
+    write_word(&mut wram, CURRENT_SET, 0x2d);
+    write_word(&mut wram, COMMANDS, 0xff2d);
+    write_word(&mut wram, ACTIVE, 0xff2d);
+    write_word(&mut wram, DELAYS, 8);
     assert_eq!(
         restore(&wram, SetUpload::InProgress).set_loading(),
         Some(&MusicSet::CERES)
     );
     assert_eq!(restore(&wram, SetUpload::Idle).set_loading(), None);
-    wram[NEXT] = 0;
+    write_word(&mut wram, NEXT, 0);
     let stranded = restore(&wram, SetUpload::Idle);
     assert_eq!(stranded.checkpoint().left_behind.get(), 1);
     assert!(stranded.reply().waiting.is_waiting());
