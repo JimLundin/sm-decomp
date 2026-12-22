@@ -179,17 +179,20 @@ const TEST_CHILD: &str = "SM_ORACLE_SESSION_TEST_CHILD";
 
 #[test]
 fn session_test_child() -> std::io::Result<()> {
-    if let Some(acknowledgement) = std::env::var_os(TEST_CHILD) {
-        let request = std::io::stdin().lines().next().transpose()?;
-        match request.as_deref() {
-            Some("Q") => std::fs::write(acknowledgement, "quit"),
-            _ => {
-                std::fs::create_dir(std::env::var_os("OH_LOG").unwrap())?;
-                Err(std::io::Error::other("synthetic child failure"))
-            }
+    match std::env::var_os(TEST_CHILD) {
+        Some(acknowledgement) => handle_session_request(acknowledgement),
+        None => Ok(()),
+    }
+}
+
+fn handle_session_request(acknowledgement: std::ffi::OsString) -> std::io::Result<()> {
+    let request = std::io::stdin().lines().next().transpose()?;
+    match request.as_deref() {
+        Some("Q") => std::fs::write(acknowledgement, "quit"),
+        _ => {
+            std::fs::create_dir(std::env::var_os("OH_LOG").unwrap())?;
+            Err(std::io::Error::other("synthetic child failure"))
         }
-    } else {
-        Ok(())
     }
 }
 
@@ -200,10 +203,9 @@ fn test_session(parent: &Path) -> Lsnes {
     let _ = command
         .args(["--exact", "lsnes::tests::session_test_child"])
         .env_remove("RUST_TEST_NOCAPTURE")
-        .env(TEST_CHILD, parent.join("quit"));
-    let mut session = Lsnes::launch(command, directory, stderr, None).unwrap();
-    session.disposal = SessionDirectory::Remove;
-    session
+        .env(TEST_CHILD, parent.join("quit"))
+        .stderr(stderr);
+    Lsnes::launch(command, directory, None, SessionDirectory::Remove).unwrap()
 }
 
 #[test]
