@@ -101,6 +101,12 @@ jobs:
           tool: cargo-deny@0.22.0,cargo-machete@${{ env.CARGO_MACHETE }}
       - if: github.event_name == 'schedule' || inputs.nightly || steps.verify.outputs.missing != '0'
         uses: ./.github/actions/scc
+      - name: Install Lua for the oracle protocol tests
+        if: github.event_name == 'schedule' || inputs.nightly || steps.verify.outputs.missing != '0'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends lua5.2
+          lua -v
       - name: Run and verify the configured checks
         if: github.event_name != 'schedule' && !inputs.nightly && steps.verify.outputs.missing != '0'
         run: uv run --project tools --locked ci-steps checks
