@@ -229,7 +229,6 @@ pub(crate) fn enemy_tiles_written(
     } else {
         next.saturating_sub(0x800)
     };
-    // The validated source pointer represents 0x400 through 0x1400 words.
     let words = next.saturating_sub(0x7000) / 2;
     let to = word(&current.wram, DESTINATION)?;
     Ok(

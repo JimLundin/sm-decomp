@@ -9,7 +9,6 @@ const SERVER: &str = "2222222222222222222222222222222222222222222222222222222222
 
 fn frame(index: u64) -> Result<FrameRecord, TryFromIntError> {
     let count = u8::try_from(index % 251)?;
-    // One byte stores the hundred-frame group, so the last valid index is 25,599.
     let group = u8::try_from(index / 100)?;
     let mut wram = vec![0x55; 0x400];
     if let Some(byte) = wram.get_mut(0x123) {

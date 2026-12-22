@@ -75,27 +75,28 @@ class Snapshot:
 
 def occurrence(row: Occurrence) -> Finding:
     path = row.get("path")
-    line = row.get("line")
-    if line is None:
-        message = (
-            f"Cannot locate Rust audit finding {row.get('rule')} in {path}"
-        )
-        raise SystemExit(message)
     match path.parts:
         case ("crates", "clean", owner, *_) | ("crates", owner, *_):
             crate = owner
         case _:
             crate = "."
-    if path.is_absolute() or ".." in path.parts or path.suffix != ".rs":
-        message = "Invalid Rust audit path"
-        raise SystemExit(message)
-    return Finding(
-        path=path,
-        line=line,
-        rule=row.get("rule"),
-        message=row.get("message"),
-        crate=crate,
-    )
+    match row.get("line"):
+        case None:
+            message = (
+                f"Cannot locate Rust audit finding {row.get('rule')} in {path}"
+            )
+            raise SystemExit(message)
+        case line:
+            if path.is_absolute() or ".." in path.parts or path.suffix != ".rs":
+                message = "Invalid Rust audit path"
+                raise SystemExit(message)
+            return Finding(
+                path=path,
+                line=line,
+                rule=row.get("rule"),
+                message=row.get("message"),
+                crate=crate,
+            )
 
 
 def audit_findings(data: bytes, status: int) -> Findings:
