@@ -125,6 +125,16 @@ enum SessionDirectory {
     Retain,
 }
 
+impl SessionDirectory {
+    fn from_environment() -> Self {
+        if std::env::var_os("SM_LSNES_KEEP").is_some() {
+            Self::Retain
+        } else {
+            Self::Remove
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 enum TraceDetail {
     Beam,
@@ -589,15 +599,21 @@ impl Lsnes {
             .arg(format!("--lua={}", script.display()))
             .arg("--unpause")
             .env("HOME", &config)
-            .env("XDG_CONFIG_HOME", &config);
-        Self::launch(command, directory, stderr, trace)
+            .env("XDG_CONFIG_HOME", &config)
+            .stderr(stderr);
+        Self::launch(
+            command,
+            directory,
+            trace,
+            SessionDirectory::from_environment(),
+        )
     }
 
     fn launch(
         mut command: Command,
         directory: PathBuf,
-        stderr: std::fs::File,
         trace: Option<Trace>,
+        disposal: SessionDirectory,
     ) -> Result<Self, OracleError> {
         let mut child = command
             .current_dir(&directory)
@@ -605,7 +621,6 @@ impl Lsnes {
             .env("OH_LOG", directory.join(LUA_LOG))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(stderr)
             .spawn()
             .map_err(|_| OracleError::Rom)?;
         let (Some(requests), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
@@ -624,11 +639,7 @@ impl Lsnes {
             steps: 0,
             saves: 0,
             raw: Vec::new(),
-            disposal: if std::env::var_os("SM_LSNES_KEEP").is_some() {
-                SessionDirectory::Retain
-            } else {
-                SessionDirectory::Remove
-            },
+            disposal,
             capture: Capture::Full,
             streams: None,
             next_pad: None,
