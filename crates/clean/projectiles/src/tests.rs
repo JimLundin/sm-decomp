@@ -1142,9 +1142,11 @@ fn puffs_value(s: &State, frames: &[ExhaustFrame]) -> Vec<PuffRecord> {
         .collect()
 }
 fn intro_state(r: &IntroStateRecord, missile: &MissileContent) -> Result<State, String> {
-    let mut s = empty_state();
-    s.count = ShotCount(r.count.unwrap_or(0));
-    s.cooldown = ShotCooldown(r.cooldown.unwrap_or(0));
+    let mut s = State {
+        count: ShotCount(r.count.unwrap_or(0)),
+        cooldown: ShotCooldown(r.cooldown.unwrap_or(0)),
+        ..empty_state()
+    };
     for v in r.shots.iter().flatten() {
         let (slot, projectile) = intro_shot(v)?;
         s.slots[slot] = projectile;
@@ -1202,8 +1204,10 @@ fn intro_update(r: &IntroUpdateBefore) -> Result<IntroUpdateAfter, String> {
     };
     let input = intro_input(&r.input, mode.unwrap_or(UpdateMode::ShotsOnly));
     let supply = intro_supply(r);
-    let mut world = ScriptedWorld::new(Vec::new());
-    world.point_response = r.point_response.unwrap_or(ContactResponse::Passes);
+    let mut world = ScriptedWorld {
+        point_response: r.point_response.unwrap_or(ContactResponse::Passes),
+        ..ScriptedWorld::new(Vec::new())
+    };
     let outcome = match mode {
         Some(_) => IntroFightTurn::new(&input, &content, Rules::REFERENCE, &mut world)
             .update(&mut s, supply)
@@ -1412,9 +1416,11 @@ fn shot(r: &ShotRecord) -> Result<ShotState, String> {
     }
 }
 fn state(r: &StateRecord) -> Result<State, String> {
-    let mut s = empty_state();
-    s.cooldown = ShotCooldown(r.cooldown);
-    s.count = ShotCount(r.count);
+    let mut s = State {
+        cooldown: ShotCooldown(r.cooldown),
+        count: ShotCount(r.count),
+        ..empty_state()
+    };
     if r.slots.len() != TEST_SLOTS {
         return Err("expected five slots".into());
     }
@@ -1697,8 +1703,10 @@ fn refused_beam_contact_leaves_the_whole_turn_available_for_retry() {
         ..InputRecord::default()
     });
     let content = invented_content(radius(TEST_RADIUS));
-    let mut before = empty_state();
-    before.cooldown = ShotCooldown(1);
+    let before = State {
+        cooldown: ShotCooldown(1),
+        ..empty_state()
+    };
     let run = |state: &mut State, world: &mut RefusingWorld| {
         BeamTurn::new(&input, &content, Rules::REFERENCE, world).update(state)
     };
@@ -1769,8 +1777,10 @@ fn refused_intro_point_restores_the_complete_and_spaced_turns() {
         selection: MissileSelection::OneShot,
         ammo: 1,
     };
-    let mut before = empty_state();
-    before.cooldown = ShotCooldown(1);
+    let before = State {
+        cooldown: ShotCooldown(1),
+        ..empty_state()
+    };
     let run = |state: &mut State, world: &mut RefusingWorld, route: WeaponsRoute| {
         let turn = IntroFightTurn::new(&input, &content, Rules::REFERENCE, world);
         match route {
@@ -1862,9 +1872,11 @@ fn complete(r: &UpdateBefore, rules: Rules) -> Result<UpdateAfter, String> {
 }
 fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
     let cinput = cannon(&r.cannon);
-    let mut state = empty_state();
-    state.cooldown = ShotCooldown(r.cooldown);
-    state.count = ShotCount(r.count);
+    let mut state = State {
+        cooldown: ShotCooldown(r.cooldown),
+        count: ShotCount(r.count),
+        ..empty_state()
+    };
     let mut content = invented_content(radius(r.radius));
     content.damage = Damage::try_from(r.damage).map_err(|error| error.to_string())?;
     for (i, d) in r.damages.into_iter().enumerate() {
@@ -1978,10 +1990,12 @@ fn flight(r: &BodyRecord, rules: Rules) -> Result<MotionAfter, String> {
 }
 fn probe(r: &ProbeBefore) -> Result<MotionAfter, String> {
     let response = r.response.unwrap_or(ContactResponse::Passes);
-    let mut b = body(&r.body)?;
-    b.radius = radius([0, 0]);
+    let body = body(&r.body)?;
     let mut shot = ShotState::Flying {
-        body: b,
+        body: ShotBody {
+            radius: radius([0, 0]),
+            ..body
+        },
         consumed: ShotConsumption::Available,
     };
     let input = input(&InputRecord::default());
@@ -2031,13 +2045,16 @@ fn contact(r: &ContactBefore) -> Result<ContactAfter, String> {
         ),
     };
     let edge = edge_geometry(centre, radius, speed, axis);
-    let mut b = body(&BodyRecord::default())?;
-    b.position = Pair {
-        x: FixedPosition::from_parts(centre.x, PixelFraction(0)),
-        y: FixedPosition::from_parts(centre.y, PixelFraction(0)),
+    let body = body(&BodyRecord::default())?;
+    let b = ShotBody {
+        position: Pair {
+            x: FixedPosition::from_parts(centre.x, PixelFraction(0)),
+            y: FixedPosition::from_parts(centre.y, PixelFraction(0)),
+        },
+        radius,
+        speed: Pair { x: speed, y: speed },
+        ..body
     };
-    b.radius = radius;
-    b.speed = Pair { x: speed, y: speed };
     let mut world = ScriptedWorld::new(Vec::from([r.responses.clone().unwrap_or_default()]));
     let (response, visited) =
         match b.contact(ShotSlot::Slot0, axis, RoomScreens(axes([screens, screens]))) {
@@ -2225,9 +2242,11 @@ fn animation(r: &ClipBefore) -> Result<BodyAfter, String> {
     })
 }
 fn mode_observation(r: &SpacingBefore, rules: Rules) -> Result<ModeAfter, String> {
-    let mut s = empty_state();
-    s.cooldown = ShotCooldown(r.cooldown);
-    s.count = ShotCount(1);
+    let mut s = State {
+        cooldown: ShotCooldown(r.cooldown),
+        count: ShotCount(1),
+        ..empty_state()
+    };
     s.slots[ShotSlot::Slot0] = ShotState::Flying {
         body: body(&BodyRecord {
             remaining: Some(2),
@@ -2273,8 +2292,10 @@ fn mode_observation(r: &SpacingBefore, rules: Rules) -> Result<ModeAfter, String
     })
 }
 fn spacing(r: &SpacingBefore, rules: Rules) -> SpacingAfter {
-    let mut s = empty_state();
-    s.cooldown = ShotCooldown(r.cooldown);
+    let mut s = State {
+        cooldown: ShotCooldown(r.cooldown),
+        ..empty_state()
+    };
     let i = input(&InputRecord {
         clock: Some(r.clock),
         ..InputRecord::default()
@@ -2569,8 +2590,10 @@ fn power_beam_and_cinematic_missile_offers_at_release_and_impact() {
     );
 
     let mut missile = empty_state();
-    let mut missile_world = ScriptedWorld::new(Vec::new());
-    missile_world.point_response = ContactResponse::Blocks;
+    let mut missile_world = ScriptedWorld {
+        point_response: ContactResponse::Blocks,
+        ..ScriptedWorld::new(Vec::new())
+    };
     let supply = MissileSupply {
         release: MissileRelease::Allowed,
         selection: MissileSelection::Selected,
@@ -2608,8 +2631,10 @@ fn fresh_muzzle_impact_outside_view() {
     let events = BeamTurn::new(&input, &content, Rules::REFERENCE, &mut world)
         .update(&mut state)
         .unwrap();
-    let mut expected = empty_state();
-    expected.cooldown = ShotCooldown(HELD_SPACING);
+    let mut expected = State {
+        cooldown: ShotCooldown(HELD_SPACING),
+        ..empty_state()
+    };
     expected.slots[ShotSlot::Slot0] = ShotState::Free {
         trail: WrappingTimer(INITIAL_TRAIL),
         retained_fraction: axes([PixelFraction(0), PixelFraction(0)]),
@@ -2667,8 +2692,10 @@ fn unusual_restored_state_and_content() -> Result<(), String> {
         cannon_origin(&cannon).map(|(_, centre)| pair(centre.0)),
         Some(EXPECTED_ORIGIN)
     );
-    let mut state = empty_state();
-    state.count = ShotCount(RESTORED_COUNT);
+    let mut state = State {
+        count: ShotCount(RESTORED_COUNT),
+        ..empty_state()
+    };
     let mut content = invented_content(radius(TEST_RADIUS));
     content.damage = Damage::new(0).unwrap();
     content
@@ -2793,9 +2820,11 @@ fn ordinary_late_consumption_and_drawing() -> Result<(), String> {
     let events = BeamTurn::new(&i, &c, rules, &mut world)
         .update(&mut s)
         .unwrap();
-    let mut expected_body = initial.clone();
-    expected_body.trail = WrappingTimer(INITIAL_TRAIL);
-    expected_body.remaining_hold = WrappingTimer(1);
+    let expected_body = ShotBody {
+        trail: WrappingTimer(INITIAL_TRAIL),
+        remaining_hold: WrappingTimer(1),
+        ..initial
+    };
     expected.slots[ShotSlot::Slot0] = ShotState::Flying {
         body: expected_body.clone(),
         consumed: ShotConsumption::Available,
@@ -2861,9 +2890,11 @@ fn ordinary_failed_preparation_and_existing_impact() -> Result<(), String> {
         },
         ..InputRecord::default()
     });
-    let mut s = empty_state();
-    s.cooldown = ShotCooldown(RESTORED_COOLDOWN);
-    s.count = ShotCount(1);
+    let mut s = State {
+        cooldown: ShotCooldown(RESTORED_COOLDOWN),
+        count: ShotCount(1),
+        ..empty_state()
+    };
     let initial = body(&BodyRecord {
         clip: Some(IMPACT),
         remaining: Some(2),
@@ -2878,8 +2909,10 @@ fn ordinary_failed_preparation_and_existing_impact() -> Result<(), String> {
     };
     let mut expected = s.clone();
     expected.cooldown = ShotCooldown(1);
-    let mut retained = initial;
-    retained.remaining_hold = WrappingTimer(1);
+    let retained = ShotBody {
+        remaining_hold: WrappingTimer(1),
+        ..initial
+    };
     expected.slots[ShotSlot::Slot0] = ShotState::Impact { body: retained };
     let mut world = ScriptedWorld::new(Vec::new());
     let events = BeamTurn::new(
@@ -2940,19 +2973,23 @@ fn ordinary_countdown_boundaries_and_modes() -> Result<(), String> {
             appearance: Some(DOTS),
             ..BodyRecord::default()
         })?;
-        let mut s = empty_state();
-        s.cooldown = ShotCooldown(SIGNED_NONPOSITIVE);
-        s.count = ShotCount(1);
+        let mut s = State {
+            cooldown: ShotCooldown(SIGNED_NONPOSITIVE),
+            count: ShotCount(1),
+            ..empty_state()
+        };
         s.slots[ShotSlot::Slot0] = ShotState::Flying {
             body,
             consumed: ShotConsumption::Available,
         };
-        let mut i = input(&InputRecord {
-            room_screens: Some([0, 0]),
-            ..InputRecord::default()
-        });
-        i.mode = mode;
-        i.clock = clock;
+        let i = UpdateInput {
+            mode,
+            clock,
+            ..input(&InputRecord {
+                room_screens: Some([0, 0]),
+                ..InputRecord::default()
+            })
+        };
         let mut expected = s.clone();
         let active = mode == UpdateMode::ShotsOnly || clock.running();
         let spaced_cooldown = ShotCooldown(if clock.running() { 0 } else { FROZEN_HOLD });
@@ -3179,8 +3216,10 @@ fn cinematic_turn(
     let content = arsenal(invented_content(radius(TEST_RADIUS)));
     let mut state = intro_state(&r.state, &content.missile)?;
     let input = intro_input(&r.input, UpdateMode::CannonAndShots);
-    let mut world = ScriptedWorld::new(Vec::new());
-    world.point_response = r.point_response.unwrap_or(ContactResponse::Passes);
+    let mut world = ScriptedWorld {
+        point_response: r.point_response.unwrap_or(ContactResponse::Passes),
+        ..ScriptedWorld::new(Vec::new())
+    };
     let mut cooldown_after_spacing = None;
     let update = match route {
         WeaponsRoute::Complete => {
