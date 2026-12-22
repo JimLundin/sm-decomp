@@ -517,16 +517,17 @@ pub(super) fn validate(
             ActorFault::STATION_STATE,
         )));
     }
-    let Some(shaft) = &state.station.escape_shaft else {
-        return Ok(());
-    };
-    shaft
-        .validate_cursor(content)
+    state
+        .station
+        .validate_shaft_cursor(content)
         .map_err(AdmissionFault::Played)?;
-    shaft
-        .effects
-        .validate(content.shaft_burst_art.as_ref())
-        .map_err(AdmissionFault::Played)
+    if let Some(shaft) = &state.station.escape_shaft {
+        shaft
+            .effects
+            .validate(content.shaft_burst_art.as_ref())
+            .map_err(AdmissionFault::Played)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
