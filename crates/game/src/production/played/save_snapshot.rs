@@ -1,4 +1,4 @@
-use ::save_files::{Gear, RunSnapshot, Stored};
+use ::save_files::{ContentFlags, Gear, PlayerProfile, Progress, RunSnapshot, Stored};
 use data::map::MapCells;
 use hud::HudState;
 use types::save_files::ExploredCells;
@@ -29,33 +29,46 @@ pub fn capture(
     (room, progress): (&super::State, &session::progress::Progress),
     location: (Area, StationId),
 ) -> Option<Capture> {
-    let mut run = selected.clone();
     let inventory = &progress.inventory;
     let supplies = &inventory.supplies;
-    run.profile.owned = Gear {
-        items: inventory.items,
-        beams: inventory.beams,
-        unnamed: selected.profile.owned.unnamed,
+    let run = RunSnapshot {
+        profile: PlayerProfile {
+            owned: Gear {
+                items: inventory.items,
+                beams: inventory.beams,
+                unnamed: selected.profile.owned.unnamed,
+            },
+            in_use: equipped(inventory, selected.profile.in_use.unnamed),
+            energy: Stock {
+                count: room.health.energy.whole.get(),
+                capacity: supplies.energy_capacity.get(),
+            },
+            reserves: Stock {
+                count: supplies.reserve.energy.get(),
+                capacity: supplies.reserve.capacity.get(),
+            },
+            reserve_mode: Stored::Known(supplies.reserve.mode),
+            ammunition: supplies.ammunition,
+            weapon: Stored::Known(room.hud.selection.item()),
+            play_time: room.play_time,
+            ..selected.profile.clone()
+        },
+        progress: Progress {
+            events: progress.events,
+            bosses: progress.defeated,
+            item_count: progress.items_placed.0,
+            items: ContentFlags(progress.emptied.0.iter().map(|place| place.0).collect()),
+            doors: ContentFlags(progress.opened.0.iter().map(|door| door.0).collect()),
+            maps_collected: types::Set::from_fn(|area| progress.maps[area].is_known()),
+            changed_locations: selected.progress.changed_locations.clone(),
+            stations: selected.progress.stations.clone(),
+            elevators: selected.progress.elevators.clone(),
+            pass_through: selected.progress.pass_through.clone(),
+        },
+        maps: selected.maps.clone(),
+        restart: selected.restart,
+        tail: selected.tail.clone(),
     };
-    run.profile.in_use = equipped(inventory, selected.profile.in_use.unnamed);
-    run.profile.energy = Stock {
-        count: room.health.energy.whole.get(),
-        capacity: supplies.energy_capacity.get(),
-    };
-    run.profile.reserves = Stock {
-        count: supplies.reserve.energy.get(),
-        capacity: supplies.reserve.capacity.get(),
-    };
-    run.profile.reserve_mode = Stored::Known(supplies.reserve.mode);
-    run.profile.ammunition = supplies.ammunition;
-    run.profile.weapon = Stored::Known(room.hud.selection.item());
-    run.profile.play_time = room.play_time;
-    run.progress.events = progress.events;
-    run.progress.bosses = progress.defeated;
-    run.progress.item_count = progress.items_placed.0;
-    run.progress.items.0 = progress.emptied.0.iter().map(|place| place.0).collect();
-    run.progress.doors.0 = progress.opened.0.iter().map(|door| door.0).collect();
-    run.progress.maps_collected = types::Set::from_fn(|area| progress.maps[area].is_known());
 
     let live_map = explored(&room.hud).to_bitmap().to_vec();
     Some(Capture {
