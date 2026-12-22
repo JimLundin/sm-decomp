@@ -1,5 +1,14 @@
 use super::{Sources, index::Index, result::Outcome, run};
 use std::io::Write;
+
+#[track_caller]
+pub(super) fn write_word(wram: &mut [u8], at: usize, value: u16) {
+    wram.get_mut(at..)
+        .and_then(<[u8]>::first_chunk_mut::<2>)
+        .expect("fixture word must fit in WRAM")
+        .copy_from_slice(&value.to_le_bytes());
+}
+
 #[test]
 fn missing_native_data_fails_before_any_cut_is_credited() {
     let index = Index::parse(include_str!("../../../../scenarios/replay/index.toml")).unwrap();
