@@ -106,5 +106,8 @@ fn enemy_tiles_written_checks_both_edges_of_the_native_upload() {
 
     current.wram = current.wram[..0x0e7e].into();
     write(&mut current, 0x0e7c, 0x9800);
-    assert!(enemy_tiles_written(&previous, &current).is_err());
+    assert_eq!(
+        enemy_tiles_written(&previous, &current),
+        Err(super::data_failure(None, "ENEMY_TILE_DESTINATION"))
+    );
 }
