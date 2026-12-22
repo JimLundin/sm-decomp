@@ -279,7 +279,7 @@ impl HazeRecord {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct ViewRecord {
     affine: rooms::shaft_entry::state::AffineView,
@@ -468,29 +468,26 @@ const NAMED_COLOURS: [&str; 32] = [
 const GLOW_LENGTH: usize = 3;
 const GLOWS: [&str; 3] = ["VentGlow", "LampGlow", "FlareGlow"];
 
-fn named_colours(name: &str) -> impl Iterator<Item = Colour> {
+fn named_colours<const N: usize>(name: &str) -> [Colour; N] {
     let Some(index) = NAMED_COLOURS.iter().position(|&named| named == name) else {
-        panic!("unknown colours {name}")
+        panic!("unknown colours {name}");
     };
     let base = index.strict_add(1).strict_mul(ROW_COLOURS);
-    (base..base.strict_add(ROW_COLOURS))
-        .map(|bits| Colour::new(u16::try_from(bits).unwrap()).unwrap())
+    fixture_colours(u16::try_from(base).unwrap())
 }
 
 fn colours(name: &str) -> SeenColours {
-    let shown: Vec<Colour> = named_colours(name).collect();
-    SeenColours(core::array::from_fn(|i| shown[i]))
+    SeenColours(named_colours(name))
 }
 
 fn tile_colours(tileset: &str) -> TileColours {
     TileColours(core::array::from_fn(|i| {
-        let row: Vec<Colour> = named_colours(&format!("{tileset}{i}")).collect();
-        RowColours(core::array::from_fn(|colour| row[colour]))
+        RowColours(named_colours(&format!("{tileset}{i}")))
     }))
 }
 
 fn glow(name: &str) -> Vec<Colour> {
-    named_colours(name).take(GLOW_LENGTH).collect()
+    named_colours::<GLOW_LENGTH>(name).to_vec()
 }
 
 fn old_palette() -> Palette {
@@ -1732,6 +1729,17 @@ impl Found {
                 .push(format!("{field}: expected {expected:?}, got {actual:?}"));
         }
     }
+
+    fn check_palette_row(
+        &mut self,
+        field: &str,
+        expected: &[u16; ROW_COLOURS],
+        actual: &[Colour; ROW_COLOURS],
+    ) {
+        for (index, (&wanted, &observed)) in expected.iter().zip(actual).enumerate() {
+            self.check(&format!("{field}[{index}]"), &wanted, &observed.bits());
+        }
+    }
 }
 
 fn differences(vector: &Vector, outcome: &Outcome, content: &LoaderContent) -> Vec<String> {
@@ -1777,8 +1785,11 @@ fn check_progress(after: &After, outcome: &Outcome, found: &mut Found) {
     if let Some(view) = &after.view {
         found.check(
             "view",
-            &(view.affine, view.split),
-            &(play.view.affine, play.view.split.into()),
+            view,
+            &ViewRecord {
+                affine: play.view.affine,
+                split: play.view.split.into(),
+            },
         );
     }
     if let Some(expected) = after.cells {
@@ -1946,13 +1957,11 @@ fn check_music(vector: &Vector, outcome: &Outcome, found: &mut Found) {
 fn check_colours(after: &After, outcome: &Outcome, content: &LoaderContent, found: &mut Found) {
     let chosen = destination(outcome).map(|built| plan_of(content, Some(built)));
     let palettes = &outcome.owners.palettes;
-    for (name, record, palette) in [
-        ("heading", &after.heading, &palettes.target),
-        ("showing", &after.showing, &palettes.current),
-    ] {
-        if let Some(entry) = record {
-            check_palette((name, palette), entry, chosen, found);
-        }
+    if let Some(heading) = &after.heading {
+        check_palette(("heading", &palettes.target), heading, chosen, found);
+    }
+    if let Some(showing) = &after.showing {
+        check_palette(("showing", &palettes.current), showing, chosen, found);
     }
     if let Some(rows) = &after.palette_rows {
         check_palette_rows(rows, palettes, found);
@@ -1960,30 +1969,31 @@ fn check_colours(after: &After, outcome: &Outcome, content: &LoaderContent, foun
 }
 
 fn check_palette_rows(rows: &PaletteRows, palettes: &Palettes, found: &mut Found) {
-    let (target, _) = palettes.target.0.as_chunks::<ROW_COLOURS>();
-    let (current, _) = palettes.current.0.as_chunks::<ROW_COLOURS>();
-    for (field, expected, actual) in [
-        ("target_tile", &rows.target_tile, &target[FAMILY_TILE_ROW]),
-        (
-            "target_sprite",
-            &rows.target_sprite,
-            &target[FAMILY_SPRITE_ROW],
-        ),
-        (
-            "current_tile",
-            &rows.current_tile,
-            &current[FAMILY_TILE_ROW],
-        ),
-        (
-            "current_sprite",
-            &rows.current_sprite,
-            &current[FAMILY_SPRITE_ROW],
-        ),
-    ] {
-        for (index, (&wanted, &observed)) in expected.iter().zip(actual).enumerate() {
-            found.check(&format!("{field}[{index}]"), &wanted, &observed.bits());
-        }
-    }
+    found.check_palette_row(
+        "target_tile",
+        &rows.target_tile,
+        palette_row(&palettes.target, FAMILY_TILE_ROW),
+    );
+    found.check_palette_row(
+        "target_sprite",
+        &rows.target_sprite,
+        palette_row(&palettes.target, FAMILY_SPRITE_ROW),
+    );
+    found.check_palette_row(
+        "current_tile",
+        &rows.current_tile,
+        palette_row(&palettes.current, FAMILY_TILE_ROW),
+    );
+    found.check_palette_row(
+        "current_sprite",
+        &rows.current_sprite,
+        palette_row(&palettes.current, FAMILY_SPRITE_ROW),
+    );
+}
+
+fn palette_row(palette: &Palette, row: usize) -> &[Colour; ROW_COLOURS] {
+    let (rows, _) = palette.0.as_chunks::<ROW_COLOURS>();
+    rows.get(row).expect("a family palette row")
 }
 
 fn check_haze(after: &After, outcome: &Outcome, found: &mut Found) {
