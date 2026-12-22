@@ -334,7 +334,7 @@ fn compare_shaft_hud_backdrop(
     };
     let painted = TiledLayer::at(layout, BACK_LAYER, video.committed.scroll[BACK_LAYER])?;
     let foreground = TiledLayer::from_screen(&display, FRONT_LAYER)?;
-    let native = (&record.vram[..], &record.cgram[..]);
+    let native = (record.vram.as_ref(), record.cgram.as_ref());
     let actual = (video.memory.vram.as_slice(), colours.as_slice());
     for point in viewport {
         let foreground_pixel = if front {

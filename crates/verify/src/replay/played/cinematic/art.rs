@@ -19,7 +19,7 @@ pub(super) fn check(
         field: format!("cinematic.{field}"),
     };
     let palette = video.memory.cgram.map(|colour| colour.0);
-    let original = (&record.vram[..], &record.cgram[..]);
+    let original = (record.vram.as_ref(), record.cgram.as_ref());
     let produced = (video.memory.vram.as_slice(), palette.as_slice());
     if rgb(original.1, 0)? != rgb(produced.1, 0)? {
         return Err(differs("backdrop"));
