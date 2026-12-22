@@ -5,22 +5,27 @@ use types::{DoorwayId, Pair, fixed};
 
 #[test]
 fn every_receipt_can_be_restored_and_survives_position_placement() {
-    let view = ViewPosition(Pair {
+    let view = Pair {
         x: num::Wrapping(123),
         y: num::Wrapping(456),
-    });
-    let seen = RememberedPosition(Pair {
+    };
+    let seen = Pair {
         x: num::Wrapping(789),
         y: num::Wrapping(321),
-    });
+    };
     for count in 0..=u16::MAX {
-        let camera = Camera::restore(view, seen, VerticalFraction(count), LeadSetting::Near);
+        let camera = Camera::restore(
+            ViewPosition(view),
+            RememberedPosition(seen),
+            VerticalFraction(count),
+            LeadSetting::Near,
+        );
         let placed = camera
-            .with_view(ViewPosition(seen.0))
-            .with_remembered(RememberedPosition(view.0));
+            .with_view(ViewPosition(seen))
+            .with_remembered(RememberedPosition(view));
         assert_eq!(placed.vertical_fraction(), VerticalFraction(count));
-        assert_eq!(placed.position(), seen.0);
-        assert_eq!(placed.seen(), view.0);
+        assert_eq!(placed.position(), seen);
+        assert_eq!(placed.seen(), view);
         assert_eq!(placed.lead(), LeadSetting::Near);
     }
 }

@@ -266,7 +266,7 @@ fn show(p: Pair<Fixed>) -> String {
     format!("[{}, {}]", part(p.x), part(p.y))
 }
 
-fn run(v: Vector) -> (String, Result<(), String>) {
+fn run(v: Vector) -> Result<(), String> {
     let Vector {
         id,
         source,
@@ -342,15 +342,14 @@ fn run(v: Vector) -> (String, Result<(), String>) {
             got.vertical_fraction()
         ));
     }
-    let result = if wrong.is_empty() {
+    if wrong.is_empty() {
         Ok(())
     } else {
-        Err(wrong.join("; "))
-    };
-    (id, result)
+        Err(format!("{id}: {}", wrong.join("; ")))
+    }
 }
 
-fn run_distance(v: DistanceVector) -> (String, Result<(), String>) {
+fn run_distance(v: &DistanceVector) -> Result<(), String> {
     match v.source {
         Source::Recorded => {
             assert!(
@@ -421,19 +420,21 @@ fn run_distance(v: DistanceVector) -> (String, Result<(), String>) {
         Operation::Retain => camera.with_view(view).with_remembered(remembered),
         Operation::Initialize => Camera::initialise(view, remembered),
     };
-    let actual = got.vertical_fraction().0;
-    let result = if actual == v.after {
+    let actual = got.vertical_fraction();
+    let expected = VerticalFraction(v.after);
+    if actual == expected {
         Ok(())
     } else {
+        let VerticalFraction(wanted) = expected;
+        let VerticalFraction(observed) = actual;
         Err(format!(
-            "vertical_fraction: expected {}, got {actual}",
-            v.after
+            "{}: vertical_fraction: expected {wanted}, got {observed}",
+            v.id
         ))
-    };
-    (v.id, result)
+    }
 }
 
-fn run_lead(v: LeadVector) -> (String, Result<(), String>) {
+fn run_lead(v: &LeadVector) -> Result<(), String> {
     assert!(
         matches!(v.source, Source::Constructed),
         "{}: lead cases are constructed",
@@ -454,12 +455,14 @@ fn run_lead(v: LeadVector) -> (String, Result<(), String>) {
         })
         .lead();
     let expected = v.after;
-    let result = if got == expected {
+    if got == expected {
         Ok(())
     } else {
-        Err(format!("lead: expected {expected:?}, got {got:?}"))
-    };
-    (v.id, result)
+        Err(format!(
+            "{}: lead: expected {expected:?}, got {got:?}",
+            v.id
+        ))
+    }
 }
 
 #[test]
@@ -469,12 +472,9 @@ fn every_vector_passes() {
         .vector
         .into_iter()
         .map(run)
-        .chain(file.distance_vector.into_iter().map(run_distance))
-        .chain(file.lead_vector.into_iter().map(run_lead));
-    let _ = vector_file::check_cases(
-        results.map(|(id, result)| result.map_err(|error| format!("{id}: {error}"))),
-    )
-    .expect("every vector case passes");
+        .chain(file.distance_vector.iter().map(run_distance))
+        .chain(file.lead_vector.iter().map(run_lead));
+    let _ = vector_file::check_cases(results).expect("every vector case passes");
 }
 
 const ONE: &str = r#"
