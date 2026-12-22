@@ -7,7 +7,7 @@ lazy from collections.abc import Callable, Iterator
 from std.codec import JsonValue
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
-lazy from std.collections import OrderedMapping
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from sm_tools.core.ci.rust_comparison import (
     Finding,
@@ -26,6 +26,7 @@ from sm_tools.shell.application.io import (
 )
 from sm_tools.shell.application.lane.pyproject import standards_revision
 from sm_tools.shell.application.process import output
+from sm_tools.shell.interfaces.ci.check_output import record_of
 lazy from sm_tools.core.ci.rust_comparison import Findings
 
 PROBE: Final = PurePosixPath("crates/app/tests/audit_controls.rs")
@@ -99,8 +100,25 @@ def occurrence(row: Occurrence) -> Finding:
             )
 
 
+def audit_failure(status: int, lines: OrderedSequence[bytes]) -> str:
+    message = (
+        f"Rust audit exited with status {status} and returned {len(lines)} "
+        f"output {'line' if len(lines) == 1 else 'lines'}. "
+        "Expected status 1 and two records for the controlled scan."
+    )
+    match status, lines:
+        case 2, [line]:
+            failure = record_of(line.decode(errors="replace"))
+            if failure and failure.get("record") == "run":
+                return " ".join((message, *failure.get("errors", ())))
+        case _:
+            pass
+    return message
+
+
 def audit_findings(data: bytes, status: int) -> Findings:
-    match status, data.splitlines():
+    lines = FrozenList(data.splitlines())
+    match status, lines:
         case 1, [check, terminal]:
             rules = decoded(
                 json_bytes(check, Rules), "Rust rules", refusal=SystemExit
@@ -109,8 +127,7 @@ def audit_findings(data: bytes, status: int) -> Findings:
                 json_bytes(terminal, Run), "Rust run", refusal=SystemExit
             )
         case _:
-            message = "Incomplete Rust audit or unexpected exit status"
-            raise SystemExit(message)
+            raise SystemExit(audit_failure(status, lines))
     if run.get("errors") or rules.get("errors"):
         message = "Rust audit reported tool errors"
         raise SystemExit(message)
@@ -149,6 +166,8 @@ def scan_snapshot(
     ensure_directory(probe.parent)
     write_text(probe, CONTROL)
     _ = output("git", "add", "--", str(PROBE), cwd=checkout, check=True)
+    revision = commit("HEAD", cwd=checkout)
+    _ = sys.stderr.write(f"Auditing Rust sources at {revision}\n")
     result = output(
         *checks_command(standards, "run", "--static", "."),
         cwd=checkout,

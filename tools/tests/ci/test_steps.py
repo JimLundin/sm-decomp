@@ -619,6 +619,21 @@ if argv[11] == "verify":
     assert (tmp_path / "checks.toml").read_bytes() == original
 
 
+def audit_cargo(root: Path) -> None:
+    write_executable(
+        root / "cargo",
+        f"""#!{executable}
+from os import environ
+from pathlib import Path
+from sys import argv
+assert argv[1:] == ["fetch", "--locked"]
+assert not {{"GH_TOKEN", "GITHUB_TOKEN", "SM_ROM", "SM_REPLAY_DATA"}} & environ.keys()
+assert Path(".git").is_dir() and not Path("cargo").exists()
+Path("fetched").touch(exist_ok=False)
+""",
+    )
+
+
 @pytest.mark.parametrize(
     ("records", "status", "expected"),
     FrozenList((
@@ -648,6 +663,7 @@ def test_rust_audit_requires_a_complete_isolated_rules_run(
     config = tmp_path / "checks.toml"
     _ = config.write_text("uncommitted", encoding="utf-8")
     report = "".join(f"{record}\n" for record in records)
+    audit_cargo(tmp_path)
     write_executable(
         tmp_path / "uv",
         f"""#!{executable}
@@ -660,7 +676,7 @@ if argv[1] == "sync":
     assert argv[2:] == ["--locked", "--all-packages", "--all-groups", "--quiet"]
     Path(".venv").mkdir()
     raise SystemExit(0)
-assert Path(".venv").is_dir()
+assert Path(".venv").is_dir() and Path("fetched").exists()
 assert argv[5:7] == ["--project", "/s/checks"]
 assert argv[10:] == ["checks", "run", "--static", "."]
 rust, dashboard, python = loads(Path("checks.toml").read_text())["part"]
@@ -725,6 +741,7 @@ def test_rust_comparison_scans_only_committed_sources(tmp_path: Path) -> None:
     root.mkdir()
     standards.mkdir()
     comparison_checkout(root, standards)
+    audit_cargo(root)
     write_executable(
         root / "uv",
         f"""#!{executable}
@@ -737,6 +754,7 @@ assert not {{"GH_TOKEN", "GITHUB_TOKEN", "SM_ROM", "SM_REPLAY_DATA", "RUSTUP_TOO
 assert not Path("uv").exists()
 if argv[1] == "sync":
     raise SystemExit(0)
+assert Path("fetched").exists()
 assert argv[5:7] == ["--project", "{standards}/checks"]
 assert argv[10:] == ["checks", "run", "--static", "."]
 assert loads(Path("checks.toml").read_text())["part"][0]["checks"] == ["rules"]
@@ -776,3 +794,31 @@ raise SystemExit(1)
     assert "audit_controls" not in report
     assert not (root / "crates").exists()
     assert (root / "new.rs").read_text(encoding="utf-8") == "uncommitted"
+
+
+def test_rust_comparison_stops_on_a_failed_fetch(tmp_path: Path) -> None:
+    root, standards = tmp_path / "repo", tmp_path / "standards"
+    root.mkdir()
+    standards.mkdir()
+    comparison_checkout(root, standards)
+    write_executable(root / "cargo", "#!/bin/sh\nexit 101\n")
+    write_executable(
+        root / "uv",
+        f"""#!/bin/sh
+if [ "$1" = sync ]; then exit 0; fi
+touch '{tmp_path / "scanned"}'
+exit 1
+""",
+    )
+    done = command(
+        root,
+        "steps.report_step(('rust-compare', 'HEAD^', 'delta.md'))",
+        FrozenOrderedDict.of({
+            **required_environment(root, tmp_path / "missing"),
+            "STANDARDS": str(standards),
+        }),
+    )
+    assert done.returncode != 0
+    assert "Cannot fetch locked Rust dependencies" in done.stderr
+    assert not (tmp_path / "scanned").exists()
+    assert not (root / "delta.md").exists()

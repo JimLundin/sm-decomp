@@ -353,6 +353,18 @@ def configure_source(
     )
 
 
+def prepare_audit(
+    checkout: Path,
+    *,
+    environment: OrderedMapping[str, str],
+) -> None:
+    if streamed("cargo", "fetch", "--locked", cwd=checkout, env=environment):
+        revision = rust_report.commit("HEAD", cwd=checkout)
+        message = f"Cannot fetch locked Rust dependencies for {revision}"
+        raise SystemExit(message)
+    configure_source(checkout, mode="rust-audit")
+
+
 def source_checks(
     checkout: Path,
     standards: str,
@@ -360,14 +372,15 @@ def source_checks(
     mode: Literal["fork", "rust-audit"],
     environment: OrderedMapping[str, str],
 ) -> int:
-    configure_source(checkout, mode=mode)
     with build_lock(checkout):
         if mode == "rust-audit":
+            prepare_audit(checkout, environment=environment)
             return rust_audit(
                 checks_command(standards, "run", "--static", "."),
                 cwd=checkout,
                 env=environment,
             )
+        configure_source(checkout, mode=mode)
         return run_checks(standards, environment, cwd=checkout)
 
 
@@ -450,7 +463,7 @@ def snapshot(standards: str, revision: str) -> rust_report.Snapshot:
         if sync_checkout(checkout, clean):
             message = "Cannot install the locked Rust audit tools"
             raise SystemExit(message)
-        configure_source(checkout, mode="rust-audit")
+        prepare_audit(checkout, environment=clean)
         return rust_report.scan_snapshot(
             checkout, standards=standards, environment=clean
         )
