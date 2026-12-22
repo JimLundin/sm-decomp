@@ -412,30 +412,38 @@ fn a_lag_log_reads_a_record_a_movie_frame() {
 
 #[test]
 fn a_lag_log_of_another_version_order_or_length_is_refused_without_its_contents() {
+    const VERSION: usize = 8;
+    const FIRST_FRAME: usize = 10;
+    const INPUT_TAG: usize = 18;
     let good = lag_log_bytes(&[
         [41267, 0, u16::from_le_bytes(*b"RD"), 0, 0, 0, 0],
         [0, 0, u16::from_le_bytes(*b"RD"), 0, 0, 0, 0],
     ]);
     let mut version = good.clone();
-    version[8] = 1;
+    *version.get_mut(VERSION).expect("version low byte") = 1;
     let mut order = good.clone();
-    order[10] = 7;
+    *order.get_mut(FIRST_FRAME).expect("movie frame low byte") = 7;
     let mut lag = good.clone();
-    lag[18] = 2;
-    let short = &good[..good.len() - 1];
+    *lag.get_mut(INPUT_TAG).expect("input tag low byte") = 2;
+    let (_, short) = good.split_last().unwrap();
     let mut surplus = good.clone();
     surplus.push(0);
     let mut retired_tags = good.clone();
-    retired_tags[18..20].copy_from_slice(&[1, 0]);
+    retired_tags
+        .get_mut(INPUT_TAG..INPUT_TAG + 2)
+        .expect("input tag")
+        .copy_from_slice(&[1, 0]);
+    let (_, bad_magic) = good.split_first().unwrap();
+    let header = good.first_chunk::<10>().unwrap();
     for (bytes, expected) in [
-        (&good[1..], "not an lsnes lag log"),
-        (&version[..], "lag log version 1, this oracle reads 2"),
-        (&order[..], "record 1: not movie frame 1"),
-        (&lag[..], "record 1: unknown input tag"),
-        (&retired_tags[..], "record 1: unknown input tag"),
+        (bad_magic, "not an lsnes lag log"),
+        (version.as_slice(), "lag log version 1, this oracle reads 2"),
+        (order.as_slice(), "record 1: not movie frame 1"),
+        (lag.as_slice(), "record 1: unknown input tag"),
+        (retired_tags.as_slice(), "record 1: unknown input tag"),
         (short, "17 bytes after the last whole record"),
-        (&surplus[..], "1 bytes after the last whole record"),
-        (&good[..10], "no frames"),
+        (surplus.as_slice(), "1 bytes after the last whole record"),
+        (header.as_slice(), "no frames"),
     ] {
         assert_eq!(lag_log::parse(bytes).unwrap_err(), expected);
     }
