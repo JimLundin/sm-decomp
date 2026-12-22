@@ -520,16 +520,9 @@ pub(super) fn validate(
     let Some(shaft) = &state.station.escape_shaft else {
         return Ok(());
     };
-    if content
-        .shaft_track
-        .as_ref()
-        .and_then(|track| track.get(shaft.rotation.next))
-        .is_none()
-    {
-        return Err(AdmissionFault::Played(Fault::Actor(
-            ActorFault::SHAFT_CURSOR,
-        )));
-    }
+    shaft
+        .validate_cursor(content)
+        .map_err(AdmissionFault::Played)?;
     shaft
         .effects
         .validate(content.shaft_burst_art.as_ref())
