@@ -39,7 +39,7 @@ use actors::population::{TurnInputs, WarningTurn};
 use actors::shaft::lights::{BeaconStep, LightsInputs};
 use actors::shaft::overlay::{
     BurstPoint, BurstWait, OverlayFigure, OverlayProgram, RumbleParticle, RumbleTurns,
-    ShaftOverlayPhase, place_shaft_overlay,
+    ShaftOverlay, ShaftOverlayPhase, place_shaft_overlay,
 };
 use actors::shaft::picture::{DrawView, FigureId, PreScrollView, RoomPoint};
 use actors::shaft::rotation::{ShaftRotation, ShaftRotationMode, TiltDirection};
@@ -167,64 +167,19 @@ fn ridley_run(ridley: &CeresRidley, content: &RidleyContent, rules: &Rules) -> R
     )
 }
 
-fn inputs<'a>(
-    actors: &StationActors,
-    ridley: Option<&'a RidleyRun>,
-    (content, vent_content, door_program, overlay_program): (
-        &'a RidleyContent,
-        &'a VentContent,
-        &'a actors::door::DoorProgram,
-        &'a OverlayProgram,
-    ),
-    stage: Stage,
-) -> TurnInputs<'a> {
-    TurnInputs {
-        ridley,
-        ridley_content: content,
-        door_program,
-        vent_content,
-        overlay_program,
-        owners: colour_sets().owners,
-        warning: actors.warning_for_turn().map(|state| WarningTurn {
-            state,
-            defeat: None,
-            glow: WarningGlowUpdate::Keep,
-            sound: None,
-        }),
-        lights: if actors.has_lights() {
-            Some(LightsInputs {
-                finished_frames: 0,
-                fade_steps_taken: FadeSteps::NONE,
-                stage,
-            })
-        } else {
-            None
-        },
-        camera: PLACE,
-        contact: None,
-        view: Some(ShaftView {
-            pivot: PLACE,
-            matrix: [256, 0, 0, 256],
-        }),
-        drawn: 0,
-    }
-}
-
 fn advance(actors: &mut StationActors, start: &FrameStart) -> PopulationFrame {
     let content = content();
     let rules = Rules::default();
     let ridley = actors
         .ridley_for_turn()
         .map(|ridley| ridley_run(ridley, &content, &rules));
-    let figures = vent_fixture::vent_content();
-    let program = door_fixture::reference();
-    let overlay_program = overlay_program();
-    let inputs = inputs(
-        actors,
-        ridley.as_ref(),
-        (&content, &figures, &program, &overlay_program),
-        start.progress.stage,
-    );
+    let fixture = ShaftTurnContent {
+        ridley: content,
+        vents: vent_fixture::vent_content(),
+        doors: door_fixture::reference(),
+        overlay: overlay_program(),
+    };
+    let inputs = fixture.inputs(actors, ridley.as_ref(), start.progress.stage);
     let frame = take_population_turn(
         (actors, &SupplementaryActors::empty()),
         (start, PopulationScope::Room),
@@ -258,13 +213,6 @@ fn coasting_roster(count: usize) -> StationActors {
 
 fn ascending(count: usize) -> Vec<Slot> {
     (0..=u8::MAX).take(count).map(slot).collect()
-}
-
-fn listed(actors: &StationActors) -> Vec<(Slot, StationActor)> {
-    actors
-        .occupied()
-        .map(|(at, actor)| (at, actor.clone()))
-        .collect()
 }
 
 fn colour_sets() -> PopulationColourSets {
@@ -507,12 +455,12 @@ fn the_walls_join_together_when_two_slots_are_free() {
         "new walls wait for the next pass"
     );
     let pair = walls();
-    let tail: Vec<_> = listed(&actors).into_iter().skip(occupants).collect();
+    let tail: Vec<_> = actors.occupied().skip(occupants).collect();
     assert_eq!(
         tail,
         [
-            (slot(30), StationActor::Room(RoomActor::Door(pair.left))),
-            (slot(31), StationActor::Room(RoomActor::Door(pair.right))),
+            (slot(30), &StationActor::Room(RoomActor::Door(pair.left))),
+            (slot(31), &StationActor::Room(RoomActor::Door(pair.right))),
         ]
     );
     let next = advance(&mut actors, &start());
@@ -602,22 +550,12 @@ fn a_mixed_population_combines_starting_boxes_only_on_an_ordinary_room_turn() {
         ..start()
     };
     let passage = start();
-    let content = content();
+    let content = ShaftTurnContent::reference();
     let run = |start, scope| {
         take_population_turn(
             (&placed.actors, &placed.supplementary),
             (start, scope),
-            inputs(
-                &placed.actors,
-                None,
-                (
-                    &content,
-                    &vent_fixture::vent_content(),
-                    &door_fixture::reference(),
-                    &overlay_program(),
-                ),
-                Stage::Calm,
-            ),
+            content.inputs(&placed.actors, None, Stage::Calm),
             &Rules::default(),
         )
         .unwrap()
@@ -704,26 +642,21 @@ fn the_warning_takes_his_slot_and_its_turn_and_keeps_the_others() {
         StationActor::Room(RoomActor::Vent(VENT)),
     ])
     .unwrap();
-    let content = content();
-    let figures = vent_fixture::vent_content();
-    let program = door_fixture::reference();
-    let overlay_program = overlay_program();
-    let mut inputs = inputs(
-        &actors,
-        None,
-        (&content, &figures, &program, &overlay_program),
-        Stage::Calm,
-    );
+    let content = ShaftTurnContent::reference();
+    let calm = content.inputs(&actors, None, Stage::Calm);
     let next = WarningState {
         phase: actors::warning::state::WarningPhase::Escape,
         ..WarningState::ready()
     };
-    inputs.warning = Some(WarningTurn {
-        state: next,
-        defeat: None,
-        glow: WarningGlowUpdate::Publish,
-        sound: None,
-    });
+    let inputs = TurnInputs {
+        warning: Some(WarningTurn {
+            state: next,
+            defeat: None,
+            glow: WarningGlowUpdate::Publish,
+            sound: None,
+        }),
+        ..calm
+    };
     let frame = take_population_turn(
         (&actors, &SupplementaryActors::empty()),
         (&start(), PopulationScope::Room),
@@ -751,54 +684,57 @@ fn the_warning_takes_his_slot_and_its_turn_and_keeps_the_others() {
     assert_eq!(current_actors.get(slot(3)), None);
 }
 
-fn saved_cases() -> [(StationActors, SavedRoster); 5] {
+impl SavedRoster {
+    fn actors(&self) -> StationActors {
+        StationActors::new(
+            self.head
+                .as_ref()
+                .map(head)
+                .into_iter()
+                .chain(self.rest.iter().copied().map(StationActor::Room))
+                .collect(),
+        )
+        .unwrap()
+    }
+}
+
+fn saved_cases() -> [SavedRoster; 5] {
     let door = RoomActor::Door(door(DoorVariant::DoorRight, Stage::Calm));
     let ready = CeresRidley {
         phase: RidleyPhase::Getaway(GetawayState::WarningReady),
         ..ridley()
     };
     [
-        (None, vec![]),
-        (None, vec![door, RoomActor::Vent(VENT)]),
-        (
-            Some(HeadActor::Ridley(ridley())),
-            vec![door, RoomActor::Vent(VENT)],
-        ),
-        (
-            Some(HeadActor::Warning {
+        SavedRoster {
+            head: None,
+            rest: vec![],
+        },
+        SavedRoster {
+            head: None,
+            rest: vec![door, RoomActor::Vent(VENT)],
+        },
+        SavedRoster {
+            head: Some(HeadActor::Ridley(ridley())),
+            rest: vec![door, RoomActor::Vent(VENT)],
+        },
+        SavedRoster {
+            head: Some(HeadActor::Warning {
                 state: WarningState::ready(),
                 last: ready,
             }),
-            vec![door],
-        ),
-        (
-            Some(overlay()),
-            vec![door, RoomActor::Vent(VENT), RoomActor::MountedVent(MOUNTED)],
-        ),
+            rest: vec![door],
+        },
+        SavedRoster {
+            head: Some(overlay()),
+            rest: vec![door, RoomActor::Vent(VENT), RoomActor::MountedVent(MOUNTED)],
+        },
     ]
-    .map(|(head_actor, rest)| {
-        let actors = StationActors::new(
-            head_actor
-                .as_ref()
-                .map(head)
-                .into_iter()
-                .chain(rest.iter().copied().map(StationActor::Room))
-                .collect(),
-        )
-        .unwrap();
-        (
-            actors,
-            SavedRoster {
-                head: head_actor,
-                rest,
-            },
-        )
-    })
 }
 
 #[test]
 fn the_roster_saves_its_payloads_in_the_head_and_rest_form() {
-    for (actors, roster) in saved_cases() {
+    for roster in saved_cases() {
+        let actors = roster.actors();
         let saved = toml::to_string(&actors).unwrap();
         assert_eq!(saved, toml::to_string(&roster).unwrap(), "{roster:?}");
         assert_eq!(restore(&actors), actors, "{roster:?}");
@@ -807,7 +743,8 @@ fn the_roster_saves_its_payloads_in_the_head_and_rest_form() {
 
 #[test]
 fn a_restored_roster_continues_as_the_saved_one_would() {
-    for (mut kept, roster) in saved_cases() {
+    for roster in saved_cases() {
+        let mut kept = roster.actors();
         let mut restored: StationActors =
             toml::from_str(&toml::to_string(&roster).unwrap()).unwrap();
         for _ in 0..2 {
@@ -883,7 +820,7 @@ fn a_saved_roster_the_slots_cannot_hold_is_refused() {
 struct ShaftTurnContent {
     ridley: RidleyContent,
     vents: VentContent,
-    doors: actors::door::DoorProgram,
+    doors: DoorProgram,
     overlay: OverlayProgram,
 }
 
@@ -897,13 +834,46 @@ impl ShaftTurnContent {
         }
     }
 
+    fn inputs<'a>(
+        &'a self,
+        actors: &StationActors,
+        ridley: Option<&'a RidleyRun>,
+        stage: Stage,
+    ) -> TurnInputs<'a> {
+        TurnInputs {
+            ridley,
+            ridley_content: &self.ridley,
+            door_program: &self.doors,
+            vent_content: &self.vents,
+            overlay_program: &self.overlay,
+            owners: colour_sets().owners,
+            warning: actors.warning_for_turn().map(|state| WarningTurn {
+                state,
+                defeat: None,
+                glow: WarningGlowUpdate::Keep,
+                sound: None,
+            }),
+            lights: if actors.has_lights() {
+                Some(LightsInputs {
+                    finished_frames: 0,
+                    fade_steps_taken: FadeSteps::NONE,
+                    stage,
+                })
+            } else {
+                None
+            },
+            camera: PLACE,
+            contact: None,
+            view: Some(ShaftView {
+                pivot: PLACE,
+                matrix: [256, 0, 0, 256],
+            }),
+            drawn: 0,
+        }
+    }
+
     fn escape_inputs(&self, actors: &StationActors) -> TurnInputs<'_> {
-        inputs(
-            actors,
-            None,
-            (&self.ridley, &self.vents, &self.doors, &self.overlay),
-            Stage::Escape,
-        )
+        self.inputs(actors, None, Stage::Escape)
     }
 }
 
@@ -917,8 +887,10 @@ fn incomplete_turn_inputs_leave_all_slots_untouched() {
     .unwrap();
     let before = actors.clone();
     let content = ShaftTurnContent::reference();
-    let mut inputs = content.escape_inputs(&actors);
-    inputs.view = None;
+    let inputs = TurnInputs {
+        view: None,
+        ..content.escape_inputs(&actors)
+    };
     assert!(
         take_population_turn(
             (&actors, &SupplementaryActors::empty()),
@@ -943,8 +915,10 @@ fn the_overlay_burst_changes_the_following_door_shake() {
     };
     let rules = Rules::default();
     let content = ShaftTurnContent::reference();
-    let mut inputs = content.escape_inputs(&actors);
-    inputs.drawn = 0x100;
+    let inputs = TurnInputs {
+        drawn: 0x100,
+        ..content.escape_inputs(&actors)
+    };
     let run = |population| {
         take_population_turn(
             (population, &SupplementaryActors::empty()),
@@ -989,24 +963,19 @@ fn the_first_steam_touch_wins_in_slot_order() {
         presence: HerPresence::InTheRoom,
         ..start()
     };
-    let content = content();
-    let figures = vent_fixture::vent_content();
-    let program = door_fixture::reference();
-    let overlay_program = overlay_program();
-    let mut inputs = inputs(
-        &actors,
-        None,
-        (&content, &figures, &program, &overlay_program),
-        Stage::Calm,
-    );
-    inputs.contact = Some(Her {
-        position: PLACE,
-        body: Pair {
-            x: Wrapping(1),
-            y: Wrapping(1),
-        },
-        protection: 0,
-    });
+    let content = ShaftTurnContent::reference();
+    let calm = content.inputs(&actors, None, Stage::Calm);
+    let inputs = TurnInputs {
+        contact: Some(Her {
+            position: PLACE,
+            body: Pair {
+                x: Wrapping(1),
+                y: Wrapping(1),
+            },
+            protection: 0,
+        }),
+        ..calm
+    };
     let frame = take_population_turn(
         (&actors, &SupplementaryActors::empty()),
         (&start, PopulationScope::Room),
@@ -1035,7 +1004,9 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
     let content = vent_fixture::vent_content();
     let puff = Vent {
         phase: VentPhase::Playing(
-            content.programs[VENT.facing]
+            content
+                .programs
+                .for_facing(VENT.facing)
                 .puff_cursor(1, Frames::of::<3>())
                 .unwrap(),
         ),
@@ -1162,11 +1133,14 @@ fn shaft_and_door_offers_precede_shutter_even_when_the_burst_is_culled() {
         &content.doors,
     )
     .unwrap();
-    let mut overlay = place_shaft_overlay(Stage::Escape, PLACE).overlay;
-    overlay.phase = ShaftOverlayPhase::Rumbling {
-        remaining: RumbleTurns::MAX,
-        wait: BurstWait::ZERO,
-        point: BurstPoint::First,
+    let placed_overlay = place_shaft_overlay(Stage::Escape, PLACE).overlay;
+    let overlay = ShaftOverlay {
+        phase: ShaftOverlayPhase::Rumbling {
+            remaining: RumbleTurns::MAX,
+            wait: BurstWait::ZERO,
+            point: BurstPoint::First,
+        },
+        ..placed_overlay
     };
     let actors = StationActors::new(vec![
         head(&HeadActor::Overlay(overlay)),
@@ -1247,9 +1221,12 @@ fn ridley_offers_the_roar_or_swish_before_the_babys_cry() {
         baby,
         ..ridley()
     };
-    let mut tail = FlightTail::comes_loose(roaring.position);
-    tail.pace = SwingPace::Whip;
-    tail.swish = SwishRuns::new(15).unwrap();
+    let loose_tail = FlightTail::comes_loose(roaring.position);
+    let tail = FlightTail {
+        pace: SwingPace::Whip,
+        swish: SwishRuns::new(15).unwrap(),
+        ..loose_tail
+    };
     let flying = CeresRidley {
         phase: RidleyPhase::InFlight(FlightPhase::Rising),
         picture: Some(RidleyPicture {
@@ -1281,8 +1258,7 @@ fn ridley_offers_the_roar_or_swish_before_the_babys_cry() {
 
         let actors = StationActors::new(vec![head(&HeadActor::Ridley(with_baby))]).unwrap();
         let fixture = ShaftTurnContent::reference();
-        let mut inputs = fixture.escape_inputs(&actors);
-        inputs.ridley = Some(&run);
+        let inputs = fixture.inputs(&actors, Some(&run), Stage::Escape);
         let frame = take_population_turn(
             (&actors, &SupplementaryActors::empty()),
             (&start(), PopulationScope::Room),
@@ -1348,7 +1324,7 @@ fn an_audible_warning_cell_offers_once_in_its_roster_turn() {
         slot_one: Colour::BLACK,
         slot_three: Colour::BLACK,
     };
-    let mut input = WarningInputs {
+    let waiting = WarningInputs {
         mode: WarningTurnMode::Held,
         finished: GameFrames(1),
         fade_steps: FadeSteps::NONE,
@@ -1359,21 +1335,26 @@ fn an_audible_warning_cell_offers_once_in_its_roster_turn() {
         },
     };
     let mut next = warning;
-    let held = step_warning(&mut next, input, &words);
+    let held = step_warning(&mut next, waiting, &words);
     assert_eq!(held.stroke, None);
     assert_eq!(next, warning);
 
-    input.mode = WarningTurnMode::Playing;
-    let typed = step_warning(&mut next, input, &words);
+    let playing = WarningInputs {
+        mode: WarningTurnMode::Playing,
+        ..waiting
+    };
+    let typed = step_warning(&mut next, playing, &words);
     assert_eq!(typed.picture.text().count(), 1);
     let content = ShaftTurnContent::reference();
-    let mut turns = content.escape_inputs(&actors);
-    turns.warning = Some(WarningTurn {
-        state: next,
-        defeat: None,
-        glow: WarningGlowUpdate::Keep,
-        sound: typed.stroke,
-    });
+    let turns = TurnInputs {
+        warning: Some(WarningTurn {
+            state: next,
+            defeat: None,
+            glow: WarningGlowUpdate::Keep,
+            sound: typed.stroke,
+        }),
+        ..content.escape_inputs(&actors)
+    };
     let frame = take_population_turn(
         (&actors, &SupplementaryActors::empty()),
         (&start(), PopulationScope::Room),
@@ -1386,7 +1367,7 @@ fn an_audible_warning_cell_offers_once_in_its_roster_turn() {
         frame.sound_offers.turns,
         [EffectOffer::usual(CueId::WarningStroke)]
     );
-    let holding = step_warning(&mut next, input, &words);
+    let holding = step_warning(&mut next, playing, &words);
     assert_eq!(holding.stroke, None);
     assert_eq!(holding.picture.text().count(), 0);
 }

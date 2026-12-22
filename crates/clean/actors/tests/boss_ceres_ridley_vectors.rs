@@ -787,46 +787,35 @@ const fn colours_name(colours: ColourSet) -> ColoursName {
 
 fn rules(row: &RulesRow) -> Rules {
     let reference = Rules::default();
-    let mut rules = Rules {
+    Rules {
         reach: row.reach.unwrap_or(reference.reach),
         strong_below: row.strong_below.unwrap_or(reference.strong_below),
         tail_reach: row.tail_reach.unwrap_or(reference.tail_reach),
+        poll: row.poll.map(wait).or(reference.poll),
+        hold: row.hold.map(wait).or(reference.hold),
+        small: row.small.map(shake).unwrap_or(reference.small),
+        strong: row.strong.map(shake).unwrap_or(reference.strong),
+        pad_wait: row.wait.map(pad_wait).unwrap_or(reference.pad_wait),
+        floor: row.floor.map(Wrapping).unwrap_or(reference.floor),
+        rhythm: match row.rhythm {
+            Some(frames) => num::NonZeroU16::new(frames).expect("a rhythm is at least 1 frame"),
+            None => reference.rhythm,
+        },
+        slam: row.slam.map(wait).or(reference.slam),
+        wake: match row.wake {
+            Some(frames) => WakeWait::new(frames).expect("a wake is 1 to 32,768 frames"),
+            None => reference.wake,
+        },
+        pace: match row.pace {
+            Some(runs) => num::NonZeroU8::new(runs).expect("a pace is 1 to 255 runs"),
+            None => reference.pace,
+        },
+        steam_rest: match row.steam_rest {
+            Some(runs) => num::NonZeroU8::new(runs).expect("a rest is 1 to 255 runs"),
+            None => reference.steam_rest,
+        },
         ..reference
-    };
-    if let Some(frames) = row.poll {
-        rules.poll = Some(wait(frames));
     }
-    if let Some(frames) = row.hold {
-        rules.hold = Some(wait(frames));
-    }
-    if let Some(start) = row.small {
-        rules.small = shake(start);
-    }
-    if let Some(start) = row.strong {
-        rules.strong = shake(start);
-    }
-    if let Some(frames) = row.wait {
-        rules.pad_wait = pad_wait(frames);
-    }
-    if let Some(y) = row.floor {
-        rules.floor = Wrapping(y);
-    }
-    if let Some(frames) = row.rhythm {
-        rules.rhythm = num::NonZeroU16::new(frames).expect("a rhythm is at least 1 frame");
-    }
-    if let Some(frames) = row.slam {
-        rules.slam = Some(wait(frames));
-    }
-    if let Some(frames) = row.wake {
-        rules.wake = WakeWait::new(frames).expect("a wake is 1 to 32,768 frames");
-    }
-    if let Some(runs) = row.pace {
-        rules.pace = num::NonZeroU8::new(runs).expect("a pace is 1 to 255 runs");
-    }
-    if let Some(runs) = row.steam_rest {
-        rules.steam_rest = num::NonZeroU8::new(runs).expect("a rest is 1 to 255 runs");
-    }
-    rules
 }
 
 fn door_variant(kind: DoorKind, facing: Side) -> DoorVariant {
@@ -2028,7 +2017,7 @@ fn first_puff_wait(runs: Option<u8>) -> FirstPuffWait {
 
 fn vent(row: &VentRow, programs: &VentPrograms) -> Vent {
     let facing = row.facing;
-    let program = &programs[facing];
+    let program = programs.for_facing(facing);
     let wait = || first_puff_wait(u8::try_from(row.hold.get()).ok());
     let phase = match (row.phase, row.row) {
         (VentPhaseName::AwaitingFirstPuff, None) => VentPhase::AwaitingFirstPuff(wait()),
@@ -2059,20 +2048,22 @@ fn vent_after(vent: Vent, programs: &VentPrograms) -> VentAfter {
             None,
         ),
         VentPhase::Placed(wait) => (VentPhaseName::Placed, Some(wait.runs()), None, None),
-        VentPhase::Playing(cursor) => match programs[vent.facing].picture(cursor).unwrap() {
-            VentPicture::Puff { figure, hold, .. } => (
-                VentPhaseName::Puffing,
-                None,
-                Some(figure.get()),
-                Some(u8::try_from(hold.get()).unwrap()),
-            ),
-            VentPicture::Rest { hold } => (
-                VentPhaseName::Resting,
-                None,
-                None,
-                Some(u8::try_from(hold.get()).unwrap()),
-            ),
-        },
+        VentPhase::Playing(cursor) => {
+            match programs.for_facing(vent.facing).picture(cursor).unwrap() {
+                VentPicture::Puff { figure, hold, .. } => (
+                    VentPhaseName::Puffing,
+                    None,
+                    Some(figure.get()),
+                    Some(u8::try_from(hold.get()).unwrap()),
+                ),
+                VentPicture::Rest { hold } => (
+                    VentPhaseName::Resting,
+                    None,
+                    None,
+                    Some(u8::try_from(hold.get()).unwrap()),
+                ),
+            }
+        }
     };
     assert_eq!(
         vent.shown_puff_figure(programs).map(PuffFigure::get),
@@ -2091,7 +2082,12 @@ fn vent_after(vent: Vent, programs: &VentPrograms) -> VentAfter {
     }
 }
 
-fn steam_step(vector: &Vector, content: &VentContent) -> (Vec<Vent>, Option<Hit>) {
+struct SteamStep {
+    vents: Vec<Vent>,
+    hit: Option<Hit>,
+}
+
+fn steam_step(vector: &Vector, content: &VentContent) -> SteamStep {
     if matches!(vector.steam_placing, PlacementVisit::Place) {
         assert!(
             vector.vents.is_none() && vector.camera.is_none() && vector.her.is_none(),
@@ -2105,7 +2101,10 @@ fn steam_step(vector: &Vector, content: &VentContent) -> (Vec<Vent>, Option<Hit>
             point(row.position),
             random.expect("a placed vent's wait, 1 + (r mod 32), needs the r it is drawn from"),
         );
-        return (Vec::from([placed]), None);
+        return SteamStep {
+            vents: Vec::from([placed]),
+            hit: None,
+        };
     }
     assert!(
         vector.vent.is_none() && vector.random.is_none(),
@@ -2125,7 +2124,7 @@ fn steam_step(vector: &Vector, content: &VentContent) -> (Vec<Vent>, Option<Hit>
         vector.hitter_her().as_ref(),
         (content, &rules(&vector.rules)),
     );
-    (vents, hit)
+    SteamStep { vents, hit }
 }
 
 fn check_steam(vector: &Vector, expected: &[VentAfter]) -> Option<String> {
@@ -2141,7 +2140,7 @@ fn check_steam(vector: &Vector, expected: &[VentAfter]) -> Option<String> {
         figures: puff_figures(vector.puff_figures.as_deref().unwrap_or_default()),
         ..vent_fixture::vent_content()
     };
-    let (vents, hit) = steam_step(vector, &content);
+    let SteamStep { vents, hit } = steam_step(vector, &content);
     let actual: Vec<VentAfter> = vents
         .into_iter()
         .map(|vent| vent_after(vent, &content.programs))
@@ -2328,7 +2327,7 @@ fn effects_row(
     content: &FlybyContent,
 ) -> GetawayEffectsRow {
     let transform = effects.view.transform();
-    let mut row = GetawayEffectsRow {
+    let room = GetawayEffectsRow {
         stage: effects.stage,
         sound: effects.sound.map(|offer| {
             let result = support::effects::resolve(offer, CueId::RidleyGetaway);
@@ -2367,14 +2366,12 @@ fn effects_row(
     if let GetawayView::Flyby {
         zoom,
         body_colours,
-        baby_look,
-        wing_look,
+        baby_look: baby_art,
+        wing_look: wing_art,
         ..
     } = effects.view
     {
-        row.plane = PlaneRow::Flyby;
-        row.zoom = Some(zoom.units());
-        row.shade = Some(
+        let shade = Some(
             u16::try_from(
                 content
                     .body_shades
@@ -2384,7 +2381,7 @@ fn effects_row(
             )
             .unwrap(),
         );
-        row.baby_look = baby_look.map(|art| {
+        let baby_look = baby_art.map(|art| {
             let (look, _) = content
                 .baby_looks
                 .iter()
@@ -2396,7 +2393,7 @@ fn effects_row(
                 FlybyBabyLook::Third => BabyLookRow::Third,
             }
         });
-        row.wing_look = wing_look.map(|art| {
+        let wing_look = wing_art.map(|art| {
             content
                 .wing_looks
                 .iter()
@@ -2404,8 +2401,17 @@ fn effects_row(
                 .unwrap()
                 .0
         });
+        GetawayEffectsRow {
+            plane: PlaneRow::Flyby,
+            zoom: Some(zoom.units()),
+            shade,
+            baby_look,
+            wing_look,
+            ..room
+        }
+    } else {
+        room
     }
-    row
 }
 
 fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
@@ -2415,8 +2421,11 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
     let saved = toml::to_string(&state).unwrap();
     let restored = toml::from_str::<GetawayState>(&saved).unwrap();
     assert_eq!(restored, state, "{}: restored flyby", vector.id);
-    let mut content = ridley_content(&stand_in_content());
-    content.flyby = flyby_content(vector.length.unwrap_or(112));
+    let reference = ridley_content(&stand_in_content());
+    let mut content = RidleyContent {
+        flyby: flyby_content(vector.length.unwrap_or(112)),
+        ..reference
+    };
     let shown = input.shown.unwrap_or(0);
     if let Some(picture) = &vector.picture {
         let frame = FlybyFrame {
@@ -2429,10 +2438,13 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
             content.flyby.path.rest[shown.saturating_sub(1)] = frame;
         }
     }
-    let mut ridley = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
+    let placed = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
         .unwrap()
         .ridley;
-    ridley.phase = RidleyPhase::Getaway(restored);
+    let ridley = CeresRidley {
+        phase: RidleyPhase::Getaway(restored),
+        ..placed
+    };
     let run = ridley.run(
         frame(vector.finished.unwrap(), 0, None, vector.fight()),
         RidleySetup {
@@ -2522,13 +2534,17 @@ fn check(vector: &Vector, reference: &WarningReference) -> Option<String> {
 
 #[test]
 fn takeoff_hit_reads_the_new_tip() {
-    let mut ridley = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
+    let placed = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
         .expect("unbeaten Ridley is placed")
         .ridley;
-    ridley.phase = RidleyPhase::Roaring {
-        wait: RoarWait::new(0).expect("the roar is over"),
+    let ridley = CeresRidley {
+        phase: RidleyPhase::Roaring {
+            wait: RoarWait::new(0).expect("the roar is over"),
+        },
+        curl: TailCurl::new(23).expect("tight curl"),
+        picture: Some(ROAR_SETTLED),
+        ..placed
     };
-    ridley.curl = TailCurl::new(23).expect("tight curl");
     let her = Her {
         position: point([246, 174]),
         body: point([5, 12]),
@@ -2536,7 +2552,6 @@ fn takeoff_hit_reads_the_new_tip() {
     };
     let rules = Rules::default();
     let content = ridley_content(&stand_in_content());
-    ridley.picture = Some(ROAR_SETTLED);
     let fight = Fight {
         her_energy: 54,
         hits_taken: 11,
@@ -2603,8 +2618,11 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
         .iter()
         .find(|vector| vector.id == "RT-walls")
         .unwrap();
-    let mut coasting = ridley(coast, &content);
-    coasting.ribs = saved_ribs((RibBeat::Opening, 1));
+    let before_coast = ridley(coast, &content);
+    let coasting = CeresRidley {
+        ribs: saved_ribs((RibBeat::Opening, 1)),
+        ..before_coast
+    };
     let stopped = coasting.run(frame(7, coast.random(), None, coast.fight()), turn_content);
     let ready = stopped.ridley;
     assert_eq!(ready.phase, RidleyPhase::GETAWAY_START);
@@ -2807,6 +2825,12 @@ fn saved_wings([beat, count]: [u8; 2]) -> FightWings {
     }
 }
 
+struct FightPictureResult {
+    wings: FightWings,
+    parts: Option<FightParts>,
+    refresh: Option<u16>,
+}
+
 impl FightPictureVector {
     fn inputs(&self) -> FightPictureInputs {
         let [remaining, turn] = self.hurt.unwrap_or_default();
@@ -2830,14 +2854,18 @@ impl FightPictureVector {
     }
 
     fn check(&self, vectors: &[Vector]) {
-        let mut restored =
-            CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
-                .unwrap()
-                .ridley;
-        if let Some(before) = self.before {
-            restored.wings = saved_wings(before);
-        }
-        let (wings, parts, refresh) = self.check_run(restored, vectors);
+        let placed = CeresRidley::place(RidleyOutcome::Undefeated)
+            .unwrap()
+            .ridley;
+        let restored = CeresRidley {
+            wings: self.before.map(saved_wings).unwrap_or(placed.wings),
+            ..placed
+        };
+        let FightPictureResult {
+            wings,
+            parts,
+            refresh,
+        } = self.check_run(restored, vectors);
         if let Some(after) = self.after {
             assert_eq!(wings, saved_wings(after), "{}: wing clock", self.id);
         }
@@ -2859,39 +2887,50 @@ impl FightPictureVector {
         self.check_order(restored);
     }
 
-    fn check_run(
-        &self,
-        mut restored: CeresRidley,
-        vectors: &[Vector],
-    ) -> (FightWings, Option<FightParts>, Option<u16>) {
+    fn check_run(&self, restored: CeresRidley, vectors: &[Vector]) -> FightPictureResult {
         let picture = self.inputs();
         if let Some(before) = &self.body_before {
             let run = self.run_body(restored, before, vectors);
             self.check_body_after(&run);
-            return (run.ridley.wings, run.parts, run.hurt_refresh);
+            return FightPictureResult {
+                wings: run.ridley.wings,
+                parts: run.parts,
+                refresh: run.hurt_refresh,
+            };
         }
         if self.takeoff == PictureTakeoff::Takeoff {
-            restored.phase = RidleyPhase::Roaring {
-                wait: RoarWait::new(0).unwrap(),
+            let roaring = CeresRidley {
+                phase: RidleyPhase::Roaring {
+                    wait: RoarWait::new(0).unwrap(),
+                },
+                picture: Some(ROAR_SETTLED),
+                speed: picture_speed(self.speed.unwrap()),
+                ..restored
             };
-            restored.picture = Some(ROAR_SETTLED);
-            restored.speed = picture_speed(self.speed.unwrap());
-            let run = picture_turn(restored, picture);
+            let run = picture_turn(roaring, picture);
             assert_eq!(
                 run.ridley.phase,
                 RidleyPhase::InFlight(FlightPhase::TakingOff)
             );
-            assert_eq!(run.ridley.speed, restored.speed);
-            return (run.ridley.wings, None, run.hurt_refresh);
+            assert_eq!(run.ridley.speed, roaring.speed);
+            return FightPictureResult {
+                wings: run.ridley.wings,
+                parts: None,
+                refresh: run.hurt_refresh,
+            };
         }
         if matches!(self.placed, PlacementVisit::Place) {
             assert!(self.before.is_none());
-            return (restored.wings, None, None);
+            return FightPictureResult {
+                wings: restored.wings,
+                parts: None,
+                refresh: None,
+            };
         }
-        if let Some(speed) = self.speed {
-            restored.wings = restored.wings.ran(picture_speed(speed));
-        }
-        let wings = restored.wings;
+        let wings = match self.speed {
+            Some(speed) => restored.wings.ran(picture_speed(speed)),
+            None => restored.wings,
+        };
         let parts = self.looks.as_ref().map(|_| {
             FightParts::at_anchor(
                 wings,
@@ -2900,7 +2939,11 @@ impl FightPictureVector {
                 picture,
             )
         });
-        (wings, parts, picture.flash.refresh())
+        FightPictureResult {
+            wings,
+            parts,
+            refresh: picture.flash.refresh(),
+        }
     }
 
     fn tail_intent(&self) -> Option<TailIntent> {
@@ -2916,24 +2959,32 @@ impl FightPictureVector {
 
     fn run_body(
         &self,
-        mut restored: CeresRidley,
+        restored: CeresRidley,
         before: &SavedPictureBody,
         vectors: &[Vector],
     ) -> RidleyRun {
-        restored.position = point(before.anchor);
-        restored.speed = picture_speed(before.speed);
+        let position = point(before.anchor);
+        let motion = picture_speed(before.speed);
         let content = ridley_content(&stand_in_content());
-        restored.picture = Some(before.show.picture(&content));
-        restored.phase = RidleyPhase::InFlight(match before.phase {
-            PictureBodyPhase::TakingOff => FlightPhase::TakingOff,
-            PictureBodyPhase::Rising => FlightPhase::Rising,
-        });
+        let body = CeresRidley {
+            position,
+            speed: motion,
+            picture: Some(before.show.picture(&content)),
+            phase: RidleyPhase::InFlight(match before.phase {
+                PictureBodyPhase::TakingOff => FlightPhase::TakingOff,
+                PictureBodyPhase::Rising => FlightPhase::Rising,
+            }),
+            ..restored
+        };
         if let Some(id) = &self.tail_case {
             let seed = vectors.iter().find(|vector| vector.id == *id).unwrap();
-            restored.flight_tail = seed.flight_tail.as_ref().map(FlightTailRow::shape);
-            restored.curl = curl(seed, seed.ridley.as_ref().unwrap());
+            let with_tail = CeresRidley {
+                flight_tail: seed.flight_tail.as_ref().map(FlightTailRow::shape),
+                curl: curl(seed, seed.ridley.as_ref().unwrap()),
+                ..body
+            };
             let her = seed.hitter_her();
-            return restored.run(
+            return with_tail.run(
                 actors::bosses::ridley::RidleyFrame {
                     picture: self.inputs(),
                     ..frame(0, seed.random(), her.as_ref(), seed.fight())
@@ -2945,7 +2996,7 @@ impl FightPictureVector {
                 },
             );
         }
-        picture_turn(restored, self.inputs())
+        picture_turn(body, self.inputs())
     }
 
     fn check_body_after(&self, run: &RidleyRun) {
@@ -3002,14 +3053,17 @@ impl FightPictureVector {
         }
     }
 
-    fn check_order(&self, mut ridley: CeresRidley) {
+    fn check_order(&self, restored: CeresRidley) {
         let Some(stage) = self.stage else {
             return;
         };
-        ridley.phase = match stage {
-            PictureStage::BeforeOrdinaryAnimation => RidleyPhase::Holding,
-            PictureStage::Fighting => RidleyPhase::BodyFading { sets: 0, runs: 0 },
-            PictureStage::Getaway => RidleyPhase::Getaway(GetawayState::WarningReady),
+        let ridley = CeresRidley {
+            phase: match stage {
+                PictureStage::BeforeOrdinaryAnimation => RidleyPhase::Holding,
+                PictureStage::Fighting => RidleyPhase::BodyFading { sets: 0, runs: 0 },
+                PictureStage::Getaway => RidleyPhase::Getaway(GetawayState::WarningReady),
+            },
+            ..restored
         };
         let program = &door_fixture::reference();
         let phase = if self.attached.unwrap() == RidleyDraw::WithRidley {
@@ -3095,13 +3149,14 @@ impl FightRibsVector {
         let oracle = matches!(self.source, Source::Oracle);
         assert_eq!(self.row.is_some(), oracle, "{}: source row", self.id);
         assert_eq!(self.frame.is_some(), oracle, "{}: source frame", self.id);
-        let mut ridley =
-            CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
-                .unwrap()
-                .ridley;
-        if matches!(self.turn, RibTurn::Animate) {
-            ridley.phase = RidleyPhase::BodyFading { sets: 0, runs: 0 };
-        }
+        let placed = CeresRidley::place(RidleyOutcome::Undefeated)
+            .unwrap()
+            .ridley;
+        let phase = if matches!(self.turn, RibTurn::Animate) {
+            RidleyPhase::BodyFading { sets: 0, runs: 0 }
+        } else {
+            placed.phase
+        };
         let (ribs, reveal) = match self.turn {
             RibTurn::Placed => {
                 assert!(
@@ -3109,10 +3164,14 @@ impl FightRibsVector {
                     "{}: placement has no prior clock",
                     self.id
                 );
-                (ridley.ribs, None)
+                (placed.ribs, None)
             }
             RibTurn::Hold | RibTurn::Animate => {
-                ridley.ribs = saved_ribs(self.before.unwrap());
+                let ridley = CeresRidley {
+                    phase,
+                    ribs: saved_ribs(self.before.unwrap()),
+                    ..placed
+                };
                 let run = picture_turn(ridley, FightPictureInputs::LEFT_UNHURT);
                 (run.ridley.ribs, run.rib_reveal)
             }
@@ -3139,10 +3198,13 @@ fn ribs_clock_round_trips_and_checks_its_wait() {
 
 #[test]
 fn first_ordinary_picture_starts_with_body_fade() {
-    let mut ridley = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
+    let placed = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
         .unwrap()
         .ridley;
-    ridley.phase = RidleyPhase::Awake;
+    let ridley = CeresRidley {
+        phase: RidleyPhase::Awake,
+        ..placed
+    };
     let eye = picture_turn(ridley, FightPictureInputs::LEFT_UNHURT);
     assert!(eye.parts.is_none());
     assert_eq!(eye.rib_reveal, None);
@@ -3167,15 +3229,18 @@ fn first_ordinary_picture_starts_with_body_fade() {
 
 #[test]
 fn restored_wings_use_bounded_speed_and_shots_refresh_before_colours() {
-    let mut ridley = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
+    let placed = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
         .unwrap()
         .ridley;
     let saved = saved_wings([7, 3]);
     let serialized = toml::to_string(&saved).unwrap();
-    ridley.wings = toml::from_str(&serialized).unwrap();
-    ridley.phase = RidleyPhase::InFlight(FlightPhase::Rising);
-    ridley.position = point([224, 120]);
-    ridley.speed = picture_speed([447, 16]);
+    let ridley = CeresRidley {
+        wings: toml::from_str(&serialized).unwrap(),
+        phase: RidleyPhase::InFlight(FlightPhase::Rising),
+        position: point([224, 120]),
+        speed: picture_speed([447, 16]),
+        ..placed
+    };
     let run = picture_turn(
         ridley,
         FightPictureInputs {
@@ -3238,17 +3303,22 @@ fn warning_tail_and_puff_load_and_save_their_checked_numbers() {
 
 #[test]
 fn restored_fight_advances_the_saved_beat() {
-    let mut ridley = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
+    let placed = CeresRidley::place(actors::bosses::ridley::outcome::RidleyOutcome::Undefeated)
         .unwrap()
         .ridley;
-    ridley.phase = RidleyPhase::InFlight(FlightPhase::Rising);
-    ridley.position = point([186, 120]);
-    ridley.speed = picture_speed([0, -352]);
-    ridley.wings = saved_wings([9, 0]);
+    let ridley = CeresRidley {
+        phase: RidleyPhase::InFlight(FlightPhase::Rising),
+        position: point([186, 120]),
+        speed: picture_speed([0, -352]),
+        wings: saved_wings([9, 0]),
+        ..placed
+    };
 
-    let mut restored = ridley;
     let serialized = toml::to_string(&ridley.wings).unwrap();
-    restored.wings = toml::from_str(&serialized).unwrap();
+    let restored = CeresRidley {
+        wings: toml::from_str(&serialized).unwrap(),
+        ..ridley
+    };
     let picture = FightPictureInputs::LEFT_UNHURT;
     let run = picture_turn(restored, picture);
     assert_eq!(run, picture_turn(ridley, picture));
@@ -3266,10 +3336,8 @@ fn every_vector_passes() {
     })
     .expect("the vector suite contains cases");
     assert_eq!(file.fight_ribs.len(), 12);
-    let _ = vector_file::for_each_case(&file.fight_ribs, |vector| {
-        vector.source.check(|| vector.check());
-    })
-    .expect("the vector suite contains cases");
+    let _ = vector_file::for_each_case(&file.fight_ribs, FightRibsVector::check)
+        .expect("the vector suite contains cases");
     assert_eq!(file.station.len(), 32);
     assert_eq!(file.station_rooms.len(), 4);
     let _ = vector_file::check_cases(
@@ -3880,21 +3948,20 @@ fn drawn_random(id: &str, starting: u16, given: u16, after_draw: Option<u16>) ->
 
 impl StationVector {
     fn start(&self) -> FrameStart {
-        let mut start = FrameStart {
-            her: point([0, 0]),
-            presence: HerPresence::InPassage,
+        FrameStart {
+            her: self.her.map(position).unwrap_or(point([0, 0])),
+            presence: if self.her.is_some() {
+                HerPresence::InTheRoom
+            } else {
+                HerPresence::InPassage
+            },
             progress: StationProgress {
                 stage: self.stage.unwrap_or(Stage::Calm),
                 ridley: self.ridley_outcome.unwrap_or(RidleyOutcome::Undefeated),
             },
             shake_frames_left: self.shaking.unwrap_or(0),
             random: self.random.unwrap_or_default(),
-        };
-        if let Some(row) = &self.her {
-            start.her = position(*row);
-            start.presence = HerPresence::InTheRoom;
         }
-        start
     }
 
     fn actors(&self) -> StationActors {
@@ -4095,15 +4162,17 @@ impl StationVector {
 impl RoomsVector {
     fn check(&self) -> Vec<String> {
         let mut actors = station_actors(self.actors.iter().copied().map(named_actor));
-        let mut progress = StationProgress {
+        let before = StationProgress {
             stage: self.stage.unwrap_or(Stage::Calm),
             ridley: self.ridley_outcome.unwrap_or(RidleyOutcome::Undefeated),
         };
         actors.leave();
-        if let Some(next) = &self.next {
+        let progress = if let Some(next) = &self.next {
             let placed = station_actors(next.iter().copied().map(named_actor));
-            progress = actors.arrive(placed, self.placing_stage, progress);
-        }
+            actors.arrive(placed, self.placing_stage, before)
+        } else {
+            before
+        };
         let mut failures = Vec::new();
         let id = self.id.as_str();
         compare(
