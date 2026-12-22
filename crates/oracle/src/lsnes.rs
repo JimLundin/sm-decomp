@@ -463,6 +463,7 @@ fn announced_size(
 }
 
 fn create_session_directory(parent: &Path, now: SystemTime) -> std::io::Result<PathBuf> {
+    std::fs::create_dir_all(parent)?;
     let elapsed = match now.duration_since(UNIX_EPOCH) {
         Ok(elapsed) => elapsed.as_nanos().to_string(),
         Err(error) => format!("-{}", error.duration().as_nanos()),
@@ -471,12 +472,14 @@ fn create_session_directory(parent: &Path, now: SystemTime) -> std::io::Result<P
     (0..DIRECTORY_ATTEMPTS)
         .map(|attempt| parent.join(format!("{prefix}-{attempt}")))
         .find_map(create_session)
-        .ok_or_else(|| {
-            std::io::Error::new(
-                ErrorKind::AlreadyExists,
-                "exhausted lsnes session directory names",
-            )
-        })?
+        .ok_or_else(directory_names_exhausted)?
+}
+
+fn directory_names_exhausted() -> std::io::Error {
+    std::io::Error::new(
+        ErrorKind::AlreadyExists,
+        "exhausted lsnes session directory names",
+    )
 }
 
 fn create_session(path: PathBuf) -> Option<std::io::Result<PathBuf>> {

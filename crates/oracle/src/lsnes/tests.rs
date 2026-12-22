@@ -149,11 +149,12 @@ fn only_a_complete_trace_cut_advances_the_byte_cursor() {
 #[test]
 fn a_session_directory_is_exclusive_at_the_same_time() {
     let sandbox = super::protocol_tests::Sandbox::new();
+    let parent = sandbox.path().join("nested/tmp");
     let distance = Duration::from_nanos(17);
     for now in [UNIX_EPOCH + distance, UNIX_EPOCH - distance] {
-        let first = create_session_directory(sandbox.path(), now).unwrap();
+        let first = create_session_directory(&parent, now).unwrap();
         std::fs::write(first.join("game.sfc"), b"first session").unwrap();
-        let second = create_session_directory(sandbox.path(), now).unwrap();
+        let second = create_session_directory(&parent, now).unwrap();
         assert_ne!(first, second);
         assert_eq!(second.read_dir().unwrap().count(), 0);
         assert_eq!(
@@ -161,7 +162,7 @@ fn a_session_directory_is_exclusive_at_the_same_time() {
             b"first session"
         );
     }
-    assert_eq!(sandbox.path().read_dir().unwrap().count(), 4);
+    assert_eq!(parent.read_dir().unwrap().count(), 4);
 }
 
 #[test]
@@ -208,7 +209,8 @@ fn test_session(parent: &Path) -> Lsnes {
 #[test]
 fn successful_session_removes_its_directory() {
     let sandbox = super::protocol_tests::Sandbox::new();
-    drop(test_session(sandbox.path()));
+    let session = test_session(sandbox.path());
+    drop(session);
     assert_eq!(std::fs::read(sandbox.path().join("quit")).unwrap(), b"quit");
     assert_eq!(sandbox.path().read_dir().unwrap().count(), 1);
 }
@@ -237,4 +239,13 @@ fn failure_retains_the_session_and_distinguishes_log_states() -> Result<(), Orac
     drop(session);
     assert_eq!(directory.read_dir().unwrap().count(), 2);
     Ok(())
+}
+
+#[test]
+fn populated_log_keeps_the_last_twenty_lines_in_order() {
+    let sandbox = super::protocol_tests::Sandbox::new();
+    let path = sandbox.path().join(LUA_LOG);
+    let tail = "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20";
+    std::fs::write(&path, format!("older\n0\n{tail}\n")).unwrap();
+    assert_eq!(log_tail(&path), tail);
 }
