@@ -486,12 +486,11 @@ fn cursor_at_update(track: &BurstTrack, update: i16) -> program::Cursor {
     cursor
 }
 
-fn burst_of(row: &BurstRow, scene: &ExplosionScene) -> Burst {
-    let id = row.0;
+fn burst_of(&(id, update, x, y, _): &BurstRow, scene: &ExplosionScene) -> Burst {
     Burst {
         id,
-        cursor: cursor_at_update(&scene.tracks[id.group], row.1),
-        position: point(row.2, row.3),
+        cursor: cursor_at_update(&scene.tracks[id.group], update),
+        position: point(x, y),
     }
 }
 
@@ -503,37 +502,57 @@ fn start_of(vector: &Vector, scene: &ExplosionScene) -> ExplosionState {
 }
 
 fn state_of(snapshot: &Snapshot, scene: &ExplosionScene) -> ExplosionState {
-    let mut state = ExplosionState::begun();
-    state.stage = stage_of(
-        snapshot.stage.as_deref().unwrap_or("Pending"),
-        snapshot.hold,
-        snapshot.dark,
-    );
-    state.light = light_of(snapshot.level.unwrap_or(0));
-    state.fade = fade_of(snapshot.fade.unwrap_or(0));
-    if let Some(pose) = snapshot.pose {
-        state.pose = pose_of(pose);
+    let begun = ExplosionState::begun();
+    ExplosionState {
+        stage: stage_of(
+            snapshot.stage.as_deref().unwrap_or("Pending"),
+            snapshot.hold,
+            snapshot.dark,
+        ),
+        light: light_of(snapshot.level.unwrap_or(0)),
+        fade: fade_of(snapshot.fade.unwrap_or(0)),
+        pose: match snapshot.pose {
+            Some(pose) => pose_of(pose),
+            None => begun.pose,
+        },
+        view: match snapshot.view.as_deref() {
+            Some(view) => view_of(view),
+            None => begun.view,
+        },
+        age: PictureAge(snapshot.age.unwrap_or(0)),
+        asteroids: match snapshot.sky {
+            Some((large, small, _)) => enum_map! {
+                AsteroidField::Large => subpixels(large),
+                AsteroidField::Small => subpixels(small),
+            },
+            None => begun.asteroids,
+        },
+        bursts: snapshot
+            .bursts
+            .iter()
+            .flatten()
+            .map(|row| burst_of(row, scene))
+            .collect(),
     }
-    if let Some(view) = &snapshot.view {
-        state.view = view_of(view);
-    }
-    state.age = PictureAge(snapshot.age.unwrap_or(0));
-    if let Some((large, small, _)) = snapshot.sky {
-        state.asteroids = enum_map! {
-            AsteroidField::Large => subpixels(large),
-            AsteroidField::Small => subpixels(small),
-        };
-    }
-    state.bursts = snapshot
-        .bursts
-        .iter()
-        .flatten()
-        .map(|row| burst_of(row, scene))
-        .collect();
-    state
 }
 
-type BurstReading = (Burst, Option<DrawingReference>);
+#[derive(Debug, PartialEq, Eq)]
+struct BurstReading {
+    burst: Burst,
+    sample: Option<DrawingReference>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct SkyReading {
+    large: Fixed,
+    small: Fixed,
+    frame: BackdropFrame,
+}
+
+struct PictureReadings {
+    sky: SkyReading,
+    bursts: Vec<BurstReading>,
+}
 
 fn sample_reference(track: &BurstTrack, cursor: program::Cursor) -> Option<DrawingReference> {
     match track.program().showing(cursor) {
@@ -542,24 +561,21 @@ fn sample_reference(track: &BurstTrack, cursor: program::Cursor) -> Option<Drawi
     }
 }
 
-fn picture_readings(
-    state: &ExplosionState,
-    scene: &ExplosionScene,
-) -> ((Fixed, Fixed, BackdropFrame), Vec<BurstReading>) {
+fn picture_readings(state: &ExplosionState, scene: &ExplosionScene) -> PictureReadings {
     let bursts = state
         .bursts
         .iter()
-        .map(|&burst| {
-            let sample = sample_reference(&scene.tracks[burst.id.group], burst.cursor);
-            (burst, sample)
+        .map(|&burst| BurstReading {
+            burst,
+            sample: sample_reference(&scene.tracks[burst.id.group], burst.cursor),
         })
         .collect();
-    let sky = (
-        state.asteroids[AsteroidField::Large],
-        state.asteroids[AsteroidField::Small],
-        backdrop_frame(state.age),
-    );
-    (sky, bursts)
+    let sky = SkyReading {
+        large: state.asteroids[AsteroidField::Large],
+        small: state.asteroids[AsteroidField::Small],
+        frame: backdrop_frame(state.age),
+    };
+    PictureReadings { sky, bursts }
 }
 
 fn subject_name(subject: DrawSubject) -> String {
@@ -572,13 +588,13 @@ fn subject_name(subject: DrawSubject) -> String {
     }
 }
 
-fn subject_drawing(
+fn subject_drawing<'scene>(
     subject: DrawSubject,
     state: &ExplosionState,
-    scene: &ExplosionScene,
-) -> (DrawingReference, usize) {
+    scene: &'scene ExplosionScene,
+) -> &'scene SpriteDrawing {
     let sky = &scene.sky;
-    let drawing = match subject {
+    match subject {
         DrawSubject::LargeAsteroids => &sky.asteroids[AsteroidField::Large].drawing,
         DrawSubject::SmallAsteroids => &sky.asteroids[AsteroidField::Small].drawing,
         DrawSubject::Backdrop(frame) => &sky.backdrop.drawings[frame],
@@ -591,8 +607,7 @@ fn subject_drawing(
             };
             drawing
         }
-    };
-    (drawing.reference.clone(), drawing.figure.pieces().len())
+    }
 }
 
 fn draw_row(draw: &SceneDrawDescription) -> DrawRow {
@@ -631,14 +646,14 @@ fn check_draw_sources(
     report: &ExplosionReport,
 ) {
     for (request, draw) in report.draws.iter().enumerate() {
-        let (reference, count) = subject_drawing(draw.subject, state, scene);
-        gaps.check("draw drawing", &reference, &draw.drawing);
+        let expected = subject_drawing(draw.subject, state, scene);
+        gaps.check("draw drawing", &expected.reference, &draw.drawing);
         if let Some(picture) = &report.picture {
             let frame = &picture.sprite_frame;
             let counted = place_rows(request, frame)
                 .len()
                 .strict_add(unshown(request, frame));
-            gaps.check("draw budget", &count, &counted);
+            gaps.check("draw budget", &expected.figure.pieces().len(), &counted);
         }
     }
 }
@@ -705,17 +720,20 @@ fn described_bursts(draws: &[SceneDrawDescription]) -> Vec<DescribedBurst> {
         .collect()
 }
 
-fn expected_sky((large, small, frame): (f64, f64, BackdropFrame)) -> (Fixed, Fixed, BackdropFrame) {
-    (subpixels(large), subpixels(small), frame)
+fn expected_sky((large, small, frame): (f64, f64, BackdropFrame)) -> SkyReading {
+    SkyReading {
+        large: subpixels(large),
+        small: subpixels(small),
+        frame,
+    }
 }
 
 fn expected_bursts(rows: &[BurstRow], scene: &ExplosionScene) -> Vec<BurstReading> {
     rows.iter()
-        .map(|row| {
-            (
-                burst_of(row, scene),
-                num::NonZeroU8::new(row.4).map(|sample| DrawingReference(sample.to_string())),
-            )
+        .map(|row @ (_, _, _, _, sample)| BurstReading {
+            burst: burst_of(row, scene),
+            sample: num::NonZeroU8::new(*sample)
+                .map(|nonzero| DrawingReference(nonzero.to_string())),
         })
         .collect()
 }
@@ -751,13 +769,13 @@ fn expected_events(output: &Output) -> Vec<SceneEvent> {
         .flatten()
         .cloned()
         .map(SceneEvent::Music);
-    let flash = output
-        .flash
-        .iter()
-        .map(|flash| SceneEvent::StartStationFlash {
+    let flash = output.flash.iter().map(|flash| {
+        let (x, y) = flash.center;
+        SceneEvent::StartStationFlash {
             style: StationFlashStyle(flash.style.clone()),
-            center: point(flash.center.0, flash.center.1),
-        });
+            center: point(x, y),
+        }
+    });
     let map_writes =
         output
             .map_writes
@@ -827,7 +845,7 @@ fn check_before(
     state: &ExplosionState,
     scene: &ExplosionScene,
 ) {
-    let (sky, bursts) = picture_readings(state, scene);
+    let PictureReadings { sky, bursts } = picture_readings(state, scene);
     if let Some(row) = vector.before.sky {
         gaps.check("before sky", &expected_sky(row), &sky);
     }
@@ -867,7 +885,7 @@ fn check_after(
     if let Some(hold) = after.hold {
         gaps.check("hold", &hold, &hold_of(state.stage));
     }
-    let (sky, bursts) = picture_readings(state, scene);
+    let PictureReadings { sky, bursts } = picture_readings(state, scene);
     if let Some(row) = after.sky {
         gaps.check("sky", &expected_sky(row), &sky);
     }
