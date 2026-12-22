@@ -65,7 +65,7 @@ impl Reading {
     }
 
     fn restore(self, programs: &VentPrograms) -> Result<Vent, Outcome> {
-        let program = &programs[self.facing];
+        let program = programs.for_facing(self.facing);
         let invalid = || data_failure(None, "steam vent show");
         let phase = match self.picture {
             Picture::Placed(wait) => VentPhase::Placed(wait),
@@ -179,7 +179,8 @@ pub(crate) fn station(
         let picture = match vent.phase {
             VentPhase::Placed(wait) => Picture::Placed(wait),
             VentPhase::AwaitingFirstPuff(wait) => Picture::Waiting(wait),
-            VentPhase::Playing(cursor) => match programs[vent.facing]
+            VentPhase::Playing(cursor) => match programs
+                .for_facing(vent.facing)
                 .picture(cursor)
                 .ok_or_else(|| data_failure(None, "invalid steam cursor"))?
             {

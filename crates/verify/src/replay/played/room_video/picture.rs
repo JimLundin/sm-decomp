@@ -39,7 +39,7 @@ impl ShaftDraw {
         let native_shadow;
         let (native, produced) = match self.lane {
             Lane::Published => (
-                (&record.oam[..], &record.cgram[..], None),
+                (record.oam.as_ref(), record.cgram.as_ref(), None),
                 (
                     &video.memory.oam,
                     video.memory.cgram.map(|word| word.0),
@@ -360,7 +360,7 @@ fn compare_banked_art(
     };
     let front = plane(0, Layer::Bg1)?;
     let back = plane(1, Layer::Bg2)?;
-    let art = (&record.vram[..], &record.cgram[..]);
+    let art = (record.vram.as_ref(), record.cgram.as_ref());
     for ([x, y], (native, actual)) in shown {
         let Some(field) = native
             .as_ref()
