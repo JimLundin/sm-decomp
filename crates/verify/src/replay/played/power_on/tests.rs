@@ -2,13 +2,29 @@ use super::{Compared, Counter, CutEnd, ObservedCut, Screen, upload_ended};
 use game::production::{Production, ProductionRules, SceneContent};
 use oracle_record::{ApuAccess, ApuAccessKind};
 
-fn start_opening(
-    rom: &std::path::Path,
-    rows: &mut super::Rows<'_>,
-) -> (super::Run, oracle_record::FrameRecord) {
-    let first = rows.record(0).unwrap();
+struct OpeningReplay {
+    run: super::Run,
+    previous: oracle_record::FrameRecord,
+}
+
+fn start_opening(rom: &std::path::Path, rows: &mut super::Rows<'_>) -> OpeningReplay {
+    let previous = rows.record(0).unwrap();
     let run = super::Run::begin(rom, rows, "any-power-on").unwrap();
-    (run, first)
+    OpeningReplay { run, previous }
+}
+
+fn play_cuts(
+    run: &mut super::Run,
+    rows: &mut super::Rows<'_>,
+    previous: &mut oracle_record::FrameRecord,
+    cuts: impl Iterator<Item = u64>,
+) {
+    for cut in cuts {
+        let current = rows.record(cut).unwrap();
+        let observed = ObservedCut::new(previous, &current, cut);
+        let _ = run.step(observed, None).unwrap();
+        *previous = current;
+    }
 }
 
 fn with_opening(
@@ -45,7 +61,10 @@ fn fresh_cartridge_is_independent_of_the_recording() {
     let sources = crate::replay::played::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
-    let (mut run, mut previous) = start_opening(&sources.rom, &mut rows);
+    let OpeningReplay {
+        mut run,
+        mut previous,
+    } = start_opening(&sources.rom, &mut rows);
     check_scoped_restoration(&run);
     let mut edited = previous.clone();
     edited.sram[0] ^= 1;
@@ -57,12 +76,7 @@ fn fresh_cartridge_is_independent_of_the_recording() {
         })
     );
     super::compare_battery(run.cartridge().unwrap(), &run.admitted.format, &previous, 0).unwrap();
-    for cut in 1..=271 {
-        let current = rows.record(cut).unwrap();
-        let observed = ObservedCut::new(&previous, &current, cut);
-        let _ = run.step(observed, None).unwrap();
-        previous = current;
-    }
+    play_cuts(&mut run, &mut rows, &mut previous, 1..=271);
     super::compare_battery(
         run.cartridge().unwrap(),
         &run.admitted.format,
@@ -79,7 +93,10 @@ fn first_requested_nmi_begins_the_logo_fade() {
     let sources = crate::replay::played::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
-    let (mut run, mut previous) = start_opening(&sources.rom, &mut rows);
+    let OpeningReplay {
+        mut run,
+        mut previous,
+    } = start_opening(&sources.rom, &mut rows);
     for cut in 1..=FIRST_REQUESTED {
         let current = rows.record(cut).unwrap();
         let observed = ObservedCut::new(&previous, &current, cut);
@@ -130,7 +147,10 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
-    let (mut run, mut previous) = start_opening(&sources.rom, &mut rows);
+    let OpeningReplay {
+        mut run,
+        mut previous,
+    } = start_opening(&sources.rom, &mut rows);
     let mut missile = None;
     for cut in 1..HIDE {
         let current = rows.record(cut).unwrap();
@@ -219,7 +239,10 @@ fn power_on_resumes_after_opening_and_battle_setup() {
     let sources = crate::replay::played::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
-    let (mut uninterrupted, mut previous) = start_opening(&sources.rom, &mut rows);
+    let OpeningReplay {
+        run: mut uninterrupted,
+        mut previous,
+    } = start_opening(&sources.rom, &mut rows);
     let mut restored = 0;
     let unfinished = [569, 2219, 2320, 2325, 2350, 3517, 4323];
     let checkpoints = [
@@ -347,8 +370,10 @@ fn check_flight_entry(
     actors.entry.controls[Control::ItemSelect] = Binding::Button(L);
     actors.entry.controls[Control::ItemCancel] = Binding::Button(R);
     let health = &mut actors.rooms.as_mut().unwrap().actor.health;
-    health.energy.whole = types::WholeEnergy::new(37).unwrap();
-    health.energy.fraction = 17;
+    health.energy = player::health::EnergyAmount {
+        whole: types::WholeEnergy::new(37).unwrap(),
+        fraction: 17,
+    };
     let expected = *health;
     let exited = run.outgoing.as_ref().unwrap();
     assert!(run.production.flight().is_some());
@@ -422,8 +447,10 @@ fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flig
     )
     .unwrap();
     let before = trial.save().unwrap();
-    let mut early = handoff.clone();
-    early.owner = flow::modes::Mode::Intro;
+    let early = flow::modes::HandOn {
+        owner: flow::modes::Mode::Intro,
+        ..handoff.clone()
+    };
     assert_eq!(
         trial.enter_flight(&early, Arc::clone(assets)),
         Err(AdmissionFault::WrongScope)
@@ -545,12 +572,17 @@ fn compare_live_fight_entry(
     );
 }
 
+struct DiscoverySeed {
+    run: super::Run,
+    scenes: super::Scenes,
+}
+
 fn discovery_seed(
     sources: &crate::replay::Sources,
     lock: &crate::lock::Lock,
     seed: &oracle_record::FrameRecord,
     fight: &crate::replay::index::Case,
-) -> (super::Run, super::Scenes) {
+) -> DiscoverySeed {
     use crate::replay::{intro_rooms, played::frame};
     use game::production::played::intro_rooms as rooms;
 
@@ -563,13 +595,8 @@ fn discovery_seed(
         .record(fight.end.cut_inclusive)
         .unwrap()
         .video_frame;
-    for cut in 1..=u64::from(first_turn.checked_sub(previous.video_frame).unwrap()) {
-        let current = power_row.record(cut).unwrap();
-        let _ = run
-            .step(ObservedCut::new(&previous, &current, cut), None)
-            .unwrap();
-        previous = current;
-    }
+    let last = u64::from(first_turn.checked_sub(previous.video_frame).unwrap());
+    play_cuts(&mut run, &mut power_row, &mut previous, 1..=last);
 
     let mut scenes = super::Scenes::import(&sources.rom, super::Part::Delivery).unwrap();
     let mut state = run.state().unwrap().clone();
@@ -594,7 +621,7 @@ fn discovery_seed(
     ));
 
     run.production = with_opening(&run, state, clock);
-    (run, scenes)
+    DiscoverySeed { run, scenes }
 }
 
 fn checked_discovery_room<'a>(
@@ -791,7 +818,7 @@ fn discovery_entry_cuts(first: u64, cut: u64) -> Option<Vec<scenes::intro::CutPe
     Some(vec![offer.permissions()])
 }
 
-fn check_held_discovery_return(run: &super::Run, (controller, cut): (super::Controller, u64)) {
+fn check_held_discovery_return(run: &super::Run, controller: super::Controller, cut: u64) {
     use flow::modes::OpeningWorkTiming::{AtFrameEnd, MayEnd};
     use scenes::intro::state::IntroStage;
     use scenes::intro::{CutPermissions, Offer};
@@ -871,7 +898,10 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     let cuts = window.cuts;
     let mut rows = super::super::open_rows(&sources, &lock, window.row).unwrap();
     let mut previous = rows.record(window.origin).unwrap();
-    let (mut run, mut scenes) = discovery_seed(
+    let DiscoverySeed {
+        mut run,
+        mut scenes,
+    } = discovery_seed(
         &sources,
         &lock,
         &previous,
@@ -902,7 +932,7 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
             releases += 1;
         }
         if cut == *cuts.end() {
-            check_held_discovery_return(&run, (controller, cut));
+            check_held_discovery_return(&run, controller, cut);
         }
         let report = run.production.advance_front_end(frame).unwrap();
         for fork in restored.iter_mut().chain(&mut restored_release) {
@@ -1020,13 +1050,11 @@ fn intro_required_cut_rejects_missing_and_conflicting_offers() {
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
-    let (mut run, mut previous) = start_opening(&sources.rom, &mut rows);
-    for cut in 1..569 {
-        let current = rows.record(cut).unwrap();
-        let observed = ObservedCut::new(&previous, &current, cut);
-        let _ = run.step(observed, None).unwrap();
-        previous = current;
-    }
+    let OpeningReplay {
+        mut run,
+        mut previous,
+    } = start_opening(&sources.rom, &mut rows);
+    play_cuts(&mut run, &mut rows, &mut previous, 1..569);
     let current = rows.record(569).unwrap();
     for (declarations, expected) in [
         (vec![], UnsupportedCutCoverage::DeclarationMissing),
@@ -1061,15 +1089,18 @@ fn intro_required_cut_rejects_missing_and_conflicting_offers() {
 #[test]
 fn a_missing_logo_hold_names_the_expected_field() {
     let at_hold = Compared::at(CutEnd::Finished, None, 33);
-    let mut fields = super::Fields {
+    let fields = super::Fields {
         screen: super::ObservedLight::Lit(15),
         finished_frames: 16,
         hold: Some(119),
     };
     let expected = at_hold.observations(&fields).unwrap();
-    fields.hold = None;
+    let without_hold = super::Fields {
+        hold: None,
+        ..fields
+    };
     assert_eq!(
-        super::differs(&expected, &at_hold.observations(&fields).unwrap(), 33),
+        super::differs(&expected, &at_hold.observations(&without_hold).unwrap(), 33),
         Err(super::data_failure(
             Some(33),
             "played comparison missing power-on.hold"
@@ -1089,7 +1120,10 @@ fn flashback_picture_exposes_encounter_draw_and_colours_when_work_resumes() {
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let mut rows = super::super::open_rows(&sources, &lock, "any-power-on").unwrap();
-    let (mut run, mut previous) = start_opening(&sources.rom, &mut rows);
+    let OpeningReplay {
+        mut run,
+        mut previous,
+    } = start_opening(&sources.rom, &mut rows);
     for cut in 1..=RECOVERY {
         let current = rows.record(cut).unwrap();
         if super::intro_picture_boundary(cut).is_some() {
