@@ -2,15 +2,15 @@ from fcntl import LOCK_EX, flock
 from json import dumps
 from sys import executable
 from typing import Final, Literal, final
+lazy from collections.abc import Iterable
 lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Err, catching
-lazy from std.collections import ReadableSequence
 
-from sm_tools.lane.core.land import (
+from sm_tools.core.lane.land import (
     PR_TRIES,
     LandingError,
     Proof,
@@ -18,11 +18,18 @@ from sm_tools.lane.core.land import (
     WorkflowRun,
     proving,
 )
-from sm_tools.lane.core.worktree import LANE_MAX, Limits
-from sm_tools.lane.shell.github import ci_run
-from sm_tools.lane.shell.land import Landing, Revision, land, pick, remove_local
-from sm_tools.lane.shell.worktree import BuildResources
-from sm_tools.shell.git import git
+from sm_tools.core.lane.worktree import LANE_MAX, Limits
+from sm_tools.shell.application.lane.github import ci_run
+from sm_tools.shell.interfaces.git import git
+from sm_tools.shell.interfaces.lane.land import (
+    Landing,
+    Revision,
+    land,
+    pick,
+    remove_local,
+)
+from sm_tools.shell.interfaces.lane.worktree import BuildResources
+from tests.samples import FIXTURES
 
 
 def output(repo: Path, *arguments: str) -> str:
@@ -174,7 +181,7 @@ class Fixture:
     def run_land(
         self,
         name: str,
-        lanes: ReadableSequence[str],
+        lanes: Iterable[str],
         github: FakeGitHub,
         options: Options | None = None,
     ) -> tuple[int, str]:
@@ -200,24 +207,26 @@ class Fixture:
 
         def volume(revision: Revision) -> str:
             assert revision.base
-            if isinstance(chosen.volume, LandingError):
-                raise chosen.volume
-            return chosen.volume
+            match chosen.volume:
+                case LandingError() as error:
+                    raise error
+                case text:
+                    return text
 
         def wait() -> None:
             pass
 
-        completed = catching(LandingError)(land)(
+        match catching(LandingError)(land)(
             landing,
             github=github,
             checks=checks,
             wait=wait,
             volume=volume,
-        )
-        if isinstance(completed, Err):
-            error = completed.error
-            return error.code, f"{self.capsys.readouterr().out}{error}\n"
-        return 0, self.capsys.readouterr().out
+        ):
+            case Err(error):
+                return error.code, f"{self.capsys.readouterr().out}{error}\n"
+            case _:
+                return 0, self.capsys.readouterr().out
 
     def main_tip(self) -> str:
         return output(self.origin, "rev-parse", "main")
@@ -514,13 +523,18 @@ def test_ci_run_reads_only_the_pull_request_run_on_the_head() -> None:
 @pytest.mark.parametrize(
     "listing",
     FrozenList((
-        "<html>rate limited</html>",
         '{"runs": []}',
         '[{"headSha": "h"}]',
         '[{"headSha": "h", "status": null, "conclusion": "", "event": "push"}]',
     )),
 )
 def test_malformed_run_listings_are_refused(listing: str) -> None:
+    with pytest.raises(RunListingError):
+        _ = ci_run(listing, head="h")
+
+
+def test_rate_limit_page_is_refused_as_a_run_listing() -> None:
+    listing = (FIXTURES / "rate-limited.html").read_text(encoding="utf-8")
     with pytest.raises(RunListingError):
         _ = ci_run(listing, head="h")
 
@@ -641,7 +655,10 @@ def test_ignored_files_outside_target_keep_a_worktree(fixture: Fixture) -> None:
 
 
 def nested_checkout(
-    fixture: Fixture, *, lane: Path, kind: Literal["ordinary", "linked"]
+    fixture: Fixture,
+    *,
+    lane: Path,
+    kind: Literal["ordinary", "linked"],
 ) -> tuple[Path, Path]:
     _ = (fixture.repo / ".git/info/exclude").write_text(
         "/target\n", encoding="utf-8"
@@ -659,7 +676,8 @@ def nested_checkout(
 
 @pytest.mark.parametrize("kind", FrozenList(("ordinary", "linked")))
 def test_landing_keeps_nested_git_checkout_until_moved(
-    fixture: Fixture, kind: Literal["ordinary", "linked"]
+    fixture: Fixture,
+    kind: Literal["ordinary", "linked"],
 ) -> None:
     lane = fixture.lane("lane/a", "main", "a.txt")
     nested, repository = nested_checkout(fixture, lane=lane, kind=kind)
@@ -732,7 +750,8 @@ def test_landing_keeps_git_locked_worktree_and_build(fixture: Fixture) -> None:
 
 @pytest.mark.parametrize("change", FrozenList(("head", "branch")))
 def test_cleanup_keeps_a_worktree_whose_checkout_changed(
-    fixture: Fixture, change: Literal["head", "branch"]
+    fixture: Fixture,
+    change: Literal["head", "branch"],
 ) -> None:
     lane = fixture.lane("lane/a", "main", "a.txt")
     local = output(lane, "rev-parse", "HEAD")
@@ -794,7 +813,9 @@ def test_a_dry_run_pushes_no_notes(fixture: Fixture) -> None:
 
 @pytest.mark.parametrize("dry_run", FrozenList((False, True)))
 def test_landing_uses_the_same_required_checks_as_ci(
-    tmp_path: Path, *, dry_run: bool
+    tmp_path: Path,
+    *,
+    dry_run: bool,
 ) -> None:
     full = tmp_path / "standards"
     proof = proving(str(full), "origin/main", dry_run=dry_run)

@@ -474,9 +474,7 @@ fn elevator_body_vectors() {
         }
         checked += 1;
     }
-    super::report(format_args!(
-        "{checked} elevator vectors checked ({observation_only} observation-only)"
-    ));
+    assert_eq!(checked + observation_only, file.elevator_body.len());
 }
 
 #[test]

@@ -46,40 +46,36 @@ pub fn load_vectors<T: DeserializeOwned>(domain: &str) -> Result<NonEmpty<T>, St
     Ok(file.vector)
 }
 
-#[expect(
-    clippy::missing_panics_doc,
-    reason = "These test helpers fail the current vector test on an empty suite, mismatched case or unknown source"
-)]
-#[track_caller]
-pub fn for_each_case<T>(cases: impl IntoIterator<Item = T>, mut check: impl FnMut(T)) -> usize {
+pub fn for_each_case<T>(
+    cases: impl IntoIterator<Item = T>,
+    mut check: impl FnMut(T),
+) -> Result<usize, String> {
     let mut count = 0usize;
     for case in cases {
         check(case);
         count = count.strict_add(1);
     }
-    assert!(count != 0, "the file holds no cases");
-    count
+    if count == 0 {
+        return Err("the file holds no cases".into());
+    }
+    Ok(count)
 }
 
-#[expect(
-    clippy::missing_panics_doc,
-    reason = "These test helpers fail the current vector test on an empty suite, mismatched case or unknown source"
-)]
-#[track_caller]
-pub fn check_cases(cases: impl IntoIterator<Item = Result<(), String>>) -> usize {
+pub fn check_cases(cases: impl IntoIterator<Item = Result<(), String>>) -> Result<usize, String> {
     let mut failures = Vec::new();
     let count = for_each_case(cases, |result| {
         if let Err(error) = result {
             failures.push(error);
         }
-    });
-    assert!(
-        failures.is_empty(),
+    })?;
+    if failures.is_empty() {
+        return Ok(count);
+    }
+    Err(format!(
         "{} of {count} cases failed:\n{}",
         failures.len(),
         failures.join("\n")
-    );
-    count
+    ))
 }
 
 pub fn case_result(id: &str, differences: &[String]) -> Result<(), String> {
@@ -90,16 +86,11 @@ pub fn case_result(id: &str, differences: &[String]) -> Result<(), String> {
     }
 }
 
-#[expect(
-    clippy::missing_panics_doc,
-    reason = "These test helpers fail the current vector test on an empty suite, mismatched case or unknown source"
-)]
-#[track_caller]
-pub fn check_source(id: &str, source: &str) {
-    assert!(
-        ["constructed", "recorded"].contains(&source),
-        "{id}: unknown source {source}"
-    );
+pub fn check_source(id: &str, source: &str) -> Result<(), String> {
+    match source {
+        "constructed" | "recorded" => Ok(()),
+        _ => Err(format!("{id}: unknown source {source}")),
+    }
 }
 
 fn path(chosen: Option<OsString>, domain: &str) -> PathBuf {

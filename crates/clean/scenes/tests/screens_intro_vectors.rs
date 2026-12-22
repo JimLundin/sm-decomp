@@ -949,5 +949,6 @@ fn every_vector_passes() {
             differences.push("setup was never continued".to_owned());
         }
         vector_file::case_result(&id, &differences)
-    }));
+    }))
+    .expect("every vector case passes");
 }

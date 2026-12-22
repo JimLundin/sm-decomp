@@ -2013,7 +2013,8 @@ fn every_vector_passes() {
         file.vector
             .iter()
             .map(|vector| vector_file::case_result(vector.id(), &run_vector(vector, &reactions))),
-    );
+    )
+    .expect("every vector case passes");
 }
 
 fn drawing_case(frames: &str) -> Result<DrawingVector, toml::de::Error> {

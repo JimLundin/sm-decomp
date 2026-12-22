@@ -8,7 +8,10 @@ from standards_rust.rules.sources import rust_source
 from std.collections import FrozenList, FrozenOrderedDict
 lazy from checks.base.comments import Source
 
-from sm_tools.ci.shell.rust_comments import BOOL_FIXTURES, lint_count_issues
+from sm_tools.shell.interfaces.ci.rust_comments import (
+    BOOL_FIXTURES,
+    lint_count_issues,
+)
 
 
 def check(root: Path, source: Path) -> ProcessResult:
@@ -16,7 +19,7 @@ def check(root: Path, source: Path) -> ProcessResult:
     return run(
         executable,
         "-c",
-        f"""from sm_tools.ci.shell.rust_comments import main
+        f"""from sm_tools.shell.interfaces.ci.rust_comments import main
 from std.collections import FrozenOrderedSet
 raise SystemExit(main(markers=FrozenOrderedSet(({marker!r},)), fixtures=()))
 """,
@@ -122,7 +125,8 @@ def test_fixture_boolean_expectations_stay_counted() -> None:
     assert not FrozenList(lint_count_issues(fixtures, exceptions=exceptions))
 
     fixture, _ = BOOL_FIXTURES
-    missing = rust_source("struct Flags { set: bool }")
+    _, _, without_expect = declaration.partition("] ")
+    missing = rust_source(without_expect)
     extra = rust_source(f"{declaration} {declaration}")
     other = PurePosixPath(fixture).with_name("other.rs").as_posix()
     source = "crates/clean/demo/src/lib.rs"

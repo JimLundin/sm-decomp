@@ -5,11 +5,12 @@ lazy from pathlib import Path
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 
-from sm_tools.ci.shell.check_output import stream_checks
+from sm_tools.shell.interfaces.ci.check_output import stream_checks
 
 
 def test_standards_stream_prints_each_finding_once(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     finding = FrozenOrderedDict.of({
         "rule": "structure",
@@ -43,7 +44,7 @@ def test_standards_stream_prints_each_finding_once(
     streamed = SimpleQueue[str]()
     assert (
         stream_checks(
-            ("sh", "-c", 'cat "$1"; exit 1', "checks", str(report)),
+            FrozenList(("sh", "-c", 'cat "$1"; exit 1', "checks", str(report))),
             on_line=streamed.put,
         )
         == 1

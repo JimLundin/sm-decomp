@@ -555,5 +555,6 @@ fn every_vector_passes() {
             vector.id
         );
         run(vector);
-    });
+    })
+    .expect("the vector suite contains cases");
 }

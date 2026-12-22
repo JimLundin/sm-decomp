@@ -442,7 +442,8 @@ fn every_vector_passes() {
         let result = vector_file::case_result(&vector.id, &differences);
         results.insert(vector.id, state);
         result
-    }));
+    }))
+    .expect("every vector case passes");
 }
 
 #[test]

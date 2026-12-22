@@ -243,7 +243,8 @@ fn vectors() -> VectorFile {
 
 #[test]
 fn every_vector_passes() {
-    vector_file::for_each_case(vectors().vector, check_vector);
+    vector_file::for_each_case(vectors().vector, check_vector)
+        .expect("the vector suite contains cases");
 }
 
 fn check_vector(vector: Vector) {
@@ -287,7 +288,8 @@ fn handoff_carries_the_power_on_values() {
         };
         assert_eq!(light, screen(record.handoff.screen), "{}", record.id);
         assert_eq!(frames, record.handoff.frames, "{}", record.id);
-    });
+    })
+    .expect("the vector suite contains cases");
 }
 
 #[test]

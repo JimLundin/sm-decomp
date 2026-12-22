@@ -124,14 +124,11 @@ impl AppearanceContent for ClipContent {
 }
 
 #[test]
-#[expect(
-    clippy::print_stdout,
-    reason = "report how many passage spin vectors executed"
-)]
 fn every_held_passage_spin_vector_passes() {
     let file: Vectors = vector_file::load("samus-passage-spin").expect("the vector file reads");
-    let count = vector_file::for_each_case(&file.vector, |case| check(case, &file.clip));
-    println!("{count} passage spin vectors passed");
+    let count = vector_file::for_each_case(&file.vector, |case| check(case, &file.clip))
+        .expect("the vector suite contains cases");
+    assert_eq!(count, file.vector.len());
 }
 
 fn check(case: &Case, authored: &AuthoredClip) {

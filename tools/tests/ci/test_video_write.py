@@ -3,7 +3,8 @@ from typing import Final
 import pytest
 from std.collections import FrozenList
 
-from sm_tools.ci.core.video_write import writes
+from sm_tools.core.ci.video_write import writes
+from tests.samples import Sample, rust_text
 
 CALLER: Final = "crates/game/src/production/example.rs"
 
@@ -37,17 +38,17 @@ CALLER: Final = "crates/game/src/production/example.rs"
             "memory",
         ),
         (
-            "video.memory.vram.copy_from_slice(words);",
+            Sample(name="copy_vram"),
             "mutating method",
             "memory",
         ),
         (
-            "video.committed.set_gameplay_tile_layout();",
+            Sample(name="set_layout"),
             "mutating method",
             "committed",
         ),
         (
-            "let channels = video.dma_mut(); channels[0].count = 0;",
+            Sample(name="dma_channels"),
             "write access",
             "dma_mut",
         ),
@@ -60,9 +61,12 @@ CALLER: Final = "crates/game/src/production/example.rs"
     )),
 )
 def test_video_write_rejects_raw_publication(
-    body: str, kind: str, field: str
+    body: str | Sample,
+    kind: str,
+    field: str,
 ) -> None:
-    result = writes(CALLER, f"fn caller() {{\n    {body}\n}}")
+    text = rust_text(body)
+    result = writes(CALLER, f"fn caller() {{\n    {text}\n}}")
     assert FrozenList(
         (entry.line, entry.kind, entry.field) for entry in result
     ) == FrozenList(((2, kind, field),))

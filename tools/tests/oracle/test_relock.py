@@ -13,8 +13,8 @@ from std.collections import (
 )
 from std.result import Err, Ok
 
-from sm_tools.oracle.core.raw_record import HEADER, MEMORY_END, WRAM
-from sm_tools.oracle.core.relock import (
+from sm_tools.core.oracle.raw_record import HEADER, MEMORY_END, WRAM
+from sm_tools.core.oracle.relock import (
     Cut,
     IndexedSeed,
     TableSeed,
@@ -24,8 +24,8 @@ from sm_tools.oracle.core.relock import (
     rung_for,
     window_order,
 )
-from sm_tools.oracle.shell import relock
-from sm_tools.oracle.shell.relock import Relock
+from sm_tools.shell.interfaces.oracle import relock
+from sm_tools.shell.interfaces.oracle.relock import Relock
 from tests.oracle.raw_packets import APU, PPU, patched, record
 
 CUT: Final = Cut(
@@ -64,7 +64,9 @@ def job(tmp_path: Path, seed: TableSeed = WITH_COUNTER) -> Relock:
 
 
 def check(
-    tmp_path: Path, data: bytes, seed: TableSeed = WITH_COUNTER
+    tmp_path: Path,
+    data: bytes,
+    seed: TableSeed = WITH_COUNTER,
 ) -> Verdict:
     checker = job(tmp_path, seed)
     _ = (tmp_path / "out/any-boundary/0001.record").write_bytes(data)
@@ -109,7 +111,8 @@ def test_a_capture_starts_from_the_latest_rung_before_its_step() -> None:
 def test_a_seed_needs_its_memories_room_and_frame_counter(
     tmp_path: Path,
 ) -> None:
-    assert outcome(check(tmp_path, record())) == (True, False)
+    result = check(tmp_path, record())
+    assert outcome(result) == (True, False)
     missing = check(tmp_path, record(memories=False)).line
     assert "without memories" in missing
     assert "room DF8D, table DF45" in check(tmp_path, record(room=0xDF8D)).line
@@ -130,7 +133,8 @@ def test_work_ram_differs_from_its_capture_only_outside_the_stack_page(
 ) -> None:
     wram = flipped(record()[HEADER : HEADER + WRAM], 0x1F10)
     capture(tmp_path, wram)
-    assert outcome(check(tmp_path, record())) == (True, True)
+    result = check(tmp_path, record())
+    assert outcome(result) == (True, True)
     capture(tmp_path, flipped(wram, 0x0010))
     verdict = check(tmp_path, record())
     assert outcome(verdict) == (False, True)
@@ -153,7 +157,7 @@ def test_seed_identity_includes_the_capture_and_index() -> None:
     first = IndexedSeed(capture="b", index=2, seed=WITH_COUNTER)
     other = IndexedSeed(capture="a", index=2, seed=WITHOUT_COUNTER)
     last = replace(other, capture="b", index=1)
-    result = indexed_seeds((first, other, last))
+    result = indexed_seeds(FrozenList((first, other, last)))
     assert isinstance(result, Ok)
     (a, _), (b, seeds) = result.value.items()
     assert (a, b) == ("a", "b")
@@ -161,11 +165,13 @@ def test_seed_identity_includes_the_capture_and_index() -> None:
         (2, WITH_COUNTER),
         (1, WITHOUT_COUNTER),
     )
-    repeated = indexed_seeds((
-        first,
-        other,
-        replace(first, seed=WITHOUT_COUNTER),
-    ))
+    repeated = indexed_seeds(
+        FrozenList((
+            first,
+            other,
+            replace(first, seed=WITHOUT_COUNTER),
+        ))
+    )
     assert isinstance(repeated, Err)
     assert str(repeated.error) == "capture b: seed 2 given twice"
 
@@ -173,7 +179,7 @@ def test_seed_identity_includes_the_capture_and_index() -> None:
 def test_longest_replay_runs_first_and_preserves_each_windows_order() -> None:
     short = replace(CUT, rung=8000, frame=9000)
     late = replace(CUT, index=2, frame=8600)
-    longest, shorter = window_order((short, late, CUT))
+    longest, shorter = window_order(FrozenList((short, late, CUT)))
     assert longest.cuts == (late, CUT)
     assert shorter.cuts == (short,)
 
@@ -181,7 +187,8 @@ def test_longest_replay_runs_first_and_preserves_each_windows_order() -> None:
 def test_wram_capture_must_have_all_and_only_wram(tmp_path: Path) -> None:
     for data in (bytes(WRAM - 1), bytes(WRAM + 1)):
         capture(tmp_path, data)
-        assert outcome(check(tmp_path, record())) == (False, False)
+        result = check(tmp_path, record())
+        assert outcome(result) == (False, False)
 
 
 @pytest.mark.parametrize(
@@ -230,7 +237,9 @@ def test_wram_capture_must_have_all_and_only_wram(tmp_path: Path) -> None:
     ),
 )
 def test_check_and_realign_refuse_malformed_record_before_reading_wram(
-    tmp_path: Path, bad: bytes, reason: str
+    tmp_path: Path,
+    bad: bytes,
+    reason: str,
 ) -> None:
     result = check(tmp_path, bad)
     assert outcome(result) == (False, False)
@@ -275,7 +284,10 @@ def test_realign_checks_recovered_record_before_replacing_seed(
     _ = cut.write_bytes(before)
 
     def logged(
-        command: OrderedSequence[str], *, log: Path, check: bool = False
+        command: OrderedSequence[str],
+        *,
+        log: Path,
+        check: bool = False,
     ) -> int:
         assert log.name == "realign-any-boundary-1.log"
         assert check
@@ -352,14 +364,15 @@ def test_partial_recut_refuses_retired_unselected_records(
             relock.Recut(
                 old=old, plan=tmp_path / "missing-plan", work=work, lock=lock
             ),
-            rows=("row",),
+            rows=FrozenList(("row",)),
             environment=FrozenOrderedDict[str, str](),
         )
 
 
 @pytest.mark.parametrize("changed", FrozenList(("projectid", "input")))
 def test_recut_refuses_a_changed_locked_state_before_starting(
-    tmp_path: Path, changed: str
+    tmp_path: Path,
+    changed: str,
 ) -> None:
     old, work = tmp_path / "old", tmp_path / "work"
     stem = old / "seeds/any-boundary/0001"
@@ -387,7 +400,7 @@ seed_record = "{pin}"
             relock.Recut(
                 old=old, plan=tmp_path / "missing-plan", work=work, lock=lock
             ),
-            rows=("row",),
+            rows=FrozenList(("row",)),
             environment=FrozenOrderedDict[str, str](),
         )
     assert not work.exists()
@@ -411,7 +424,10 @@ def test_cut_requires_a_successful_full_ppu_recording(
     base = job(tmp_path)
 
     def logged(
-        command: OrderedSequence[str], *, log: Path, check: bool = False
+        command: OrderedSequence[str],
+        *,
+        log: Path,
+        check: bool = False,
     ) -> int:
         assert log.name == "any-0.log"
         assert not check

@@ -3,15 +3,13 @@ from sys import executable
 from typing import Final
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
-from sm_tools.shell import oracle
-from sm_tools.shell.process import output
+from sm_tools.shell.application.process import output
+from sm_tools.shell.interfaces.cli import oracle
 
 CASE: Final = "movement/ceres-moonfall"
-CONSOLE: Final = (
-    "from sm_tools.shell.oracle import main; raise SystemExit(main())"
-)
+CONSOLE: Final = "from sm_tools.shell.interfaces.cli.oracle import main; raise SystemExit(main())"
 
 
 def timed_failure(stderr: bytes) -> bytes:
@@ -45,7 +43,8 @@ def test_movie_option_reaches_the_archive_pin(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("flag", FrozenList(("--bundle", "--camera", "--pads")))
 def test_movie_disallows_other_recording_options(
-    flag: str, capsys: pytest.CaptureFixture[str]
+    flag: str,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     with pytest.raises(SystemExit) as failure:
         _ = oracle.dispatch(
@@ -64,7 +63,8 @@ def test_movie_disallows_other_recording_options(
     )),
 )
 def test_movie_requires_only_the_moonfall_case(
-    cases: ReadableSequence[str], capsys: pytest.CaptureFixture[str]
+    cases: OrderedSequence[str],
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     with pytest.raises(SystemExit) as failure:
         _ = oracle.dispatch(

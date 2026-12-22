@@ -1940,12 +1940,14 @@ fn vectors() -> Vec<Vector> {
 fn every_vector_passes() {
     let content = content();
     vector_file::check_cases(vectors().iter().map(|vector| {
-        vector_file::check_source(&vector.id, &vector.source);
+        vector_file::check_source(&vector.id, &vector.source)
+            .expect("the case source is recognized");
         assert!(!vector.entries.is_empty(), "{}", vector.id);
         let content = vector_content(vector, &content);
         let outcome = run(vector, &content);
         vector_file::case_result(&vector.id, &differences(vector, &outcome, &content))
-    }));
+    }))
+    .expect("every vector case passes");
 }
 
 #[test]

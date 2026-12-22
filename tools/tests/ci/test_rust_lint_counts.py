@@ -6,7 +6,7 @@ from standards_rust.rules.sources import rust_source
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 lazy from checks.base.comments import Source
 
-from sm_tools.ci.shell.rust_comments import (
+from sm_tools.shell.interfaces.ci.rust_comments import (
     BOOL_FIXTURES,
     EXCESSIVE_BOOLS,
     lint_count_issues,
@@ -17,11 +17,11 @@ EXTRA_FILE: Final = "crates/clean/area/src/extra.rs"
 EXPECT: Final = f'#[expect({EXCESSIVE_BOOLS}, reason = "independent fields")]\nstruct Flags;\n'
 
 
-def exceptions(path: str, *, count: int = 1) -> Exceptions:
+def exceptions(path_text: str, *, count: int = 1) -> Exceptions:
     return load(
         decode_exceptions(
             f"""[[exception]]
-path = "{path}"
+path = "{path_text}"
 rule = "{EXCESSIVE_BOOLS}"
 count = {count}
 reason = "the attributes cover independent flags"
@@ -38,17 +38,16 @@ struct Other;
     sources = FrozenOrderedDict[str, Source]((
         (FILE, rust_source(EXPECT + grouped)),
     ))
-    assert not FrozenList(
-        lint_count_issues(sources, exceptions=exceptions(FILE, count=2))
-    )
-    assert FrozenList(lint_count_issues(sources, exceptions=exceptions(FILE)))
+    expected = exceptions(FILE, count=2)
+    assert not FrozenList(lint_count_issues(sources, exceptions=expected))
+    single = exceptions(FILE)
+    assert FrozenList(lint_count_issues(sources, exceptions=single))
 
 
 def test_reports_stale_counts_and_uncovered_files() -> None:
     fewer = FrozenOrderedDict[str, Source](((FILE, rust_source(EXPECT)),))
-    assert FrozenList(
-        lint_count_issues(fewer, exceptions=exceptions(FILE, count=2))
-    )
+    declared = exceptions(FILE, count=2)
+    assert FrozenList(lint_count_issues(fewer, exceptions=declared))
     moved = FrozenOrderedDict[str, Source](((EXTRA_FILE, rust_source(EXPECT)),))
     assert FrozenOrderedSet(
         issue.location

@@ -4,11 +4,15 @@ from pathlib import Path
 import pytest
 from std.collections import FrozenOrderedDict
 
-from sm_tools.oracle.shell.native_pair import copy_start
-from sm_tools.oracle.shell.record_camera import Index, Recipe, catalogue
-from sm_tools.oracle.shell.recording import INDEX, LockRow, Segment
-from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.repository_data import LockRowId, read
+from sm_tools.shell.application.checkout import ROOT
+from sm_tools.shell.application.repository_data import LockRowId, read
+from sm_tools.shell.interfaces.oracle.native_pair import copy_start
+from sm_tools.shell.interfaces.oracle.record_camera import (
+    Index,
+    Recipe,
+    catalogue,
+)
+from sm_tools.shell.interfaces.oracle.recording import INDEX, LockRow, Segment
 from tests.oracle.raw_packets import PPU, patched, record
 
 

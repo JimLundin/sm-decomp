@@ -186,10 +186,7 @@ fn wall_jump_dust_vectors() {
     for vector in &file.wall_jump_dust {
         vector.run();
     }
-    super::report(format_args!(
-        "{} wall-jump dust vectors passed",
-        file.wall_jump_dust.len()
-    ));
+    assert!(!file.wall_jump_dust.is_empty());
 }
 
 #[test]

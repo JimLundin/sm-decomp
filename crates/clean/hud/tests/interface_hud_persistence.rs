@@ -1,8 +1,4 @@
-#![expect(
-    clippy::unwrap_used,
-    clippy::drop_non_drop,
-    reason = "tests assert known invented ranges and serialized shapes, and explicitly discard the original State"
-)]
+#![cfg(test)]
 
 use enum_map::enum_map;
 use hud::{
@@ -90,8 +86,10 @@ fn state() -> HudState {
 }
 
 fn restore(original: HudState) -> HudState {
-    let text = toml::to_string(&original).unwrap();
-    drop(original);
+    let text = {
+        let state = original;
+        toml::to_string(&state).unwrap()
+    };
     toml::from_str(&text).unwrap()
 }
 

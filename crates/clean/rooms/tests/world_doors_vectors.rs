@@ -948,7 +948,8 @@ fn every_vector_passes() {
             vector_file::case_result(&vector.id, &differences(vector, &doors_before, &stepped));
         carried.insert(vector.id.clone(), stepped.carried());
         result
-    }));
+    }))
+    .expect("every vector case passes");
 }
 
 fn continued_start(
@@ -1214,7 +1215,8 @@ fn every_contents_step_offers_each_opportunity_once() {
         let result = vector_file::case_result(&step.id, &contents_differences(step, &exports));
         previous = Some(exports.into_parts().0);
         result
-    }));
+    }))
+    .expect("every vector case passes");
 }
 
 #[test]

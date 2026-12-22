@@ -388,7 +388,8 @@ fn every_vector_passes() {
         vectors()
             .iter()
             .map(|vector| vector_file::case_result(&vector.id, &run(vector, &invented))),
-    );
+    )
+    .expect("every vector case passes");
 }
 
 #[test]

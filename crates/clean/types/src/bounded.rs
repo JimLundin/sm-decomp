@@ -57,21 +57,16 @@ impl<const N: u16> Holds<N> for num::NonZeroU16 {
 }
 
 #[must_use]
-#[expect(
-    clippy::as_conversions,
-    reason = "every u8 fits usize and From is unavailable in const functions"
-)]
 pub const fn byte_index(value: u8) -> usize {
-    value as usize
+    word_index(u16::from_le_bytes([value, 0]))
 }
 
 #[must_use]
-#[expect(
-    clippy::as_conversions,
-    reason = "every u16 fits usize and From is unavailable in const functions"
-)]
 pub const fn word_index(value: u16) -> usize {
-    value as usize
+    let mut bytes = 0_usize.to_le_bytes();
+    let [low, high, ..] = &mut bytes;
+    [*low, *high] = value.to_le_bytes();
+    usize::from_le_bytes(bytes)
 }
 
 const fn byte(number: u16) -> Option<u8> {

@@ -105,10 +105,7 @@ fn recoil_restart_vectors() {
     for vector in &file.recoil_restart {
         vector.run(&library);
     }
-    super::report(format_args!(
-        "{} recoil vectors passed",
-        file.recoil_restart.len()
-    ));
+    assert!(!file.recoil_restart.is_empty());
 }
 
 #[derive(Deserialize)]
@@ -189,10 +186,7 @@ fn elevator_reach_vectors() {
             "{id} ({source}): her State"
         );
     }
-    super::report(format_args!(
-        "{} elevator reach vectors passed",
-        file.elevator_reach.len()
-    ));
+    assert!(!file.elevator_reach.is_empty());
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -280,10 +274,7 @@ fn intro_placement_vectors() {
     for vector in &file.intro_placement {
         vector.run(&library);
     }
-    super::report(format_args!(
-        "{} intro placement vectors passed",
-        file.intro_placement.len()
-    ));
+    assert!(!file.intro_placement.is_empty());
 }
 
 #[derive(Deserialize)]
@@ -316,8 +307,5 @@ fn dash_from_moves_vectors() {
             vector.source
         );
     }
-    super::report(format_args!(
-        "{} dash vectors passed",
-        file.dash_from_moves.len()
-    ));
+    assert!(!file.dash_from_moves.is_empty());
 }

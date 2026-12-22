@@ -3,20 +3,17 @@ from typing import Final
 
 from std.collections import FrozenList, FrozenOrderedDict
 
-from sm_tools.ci.core.copies import TAIL, Source, findings, normal, origins
-from sm_tools.lane.core.prereview import Added
+from sm_tools.core.ci.copies import TAIL, Source, findings, normal, origins
+from sm_tools.core.lane.prereview import Added
+from tests.samples import sample
 
-SCREEN: Final = "const FACING_THE_SCREEN: PoseId = PoseId(0);"
 BLOCKS: Final = "let blocks = door.blocks.iter().filter(|b| b.open);"
 DOORS: Final = "let doors = room.doors.iter().filter(|d| d.shut);"
 STEP: Final = "if let Some(step) = step.and_then(Step::next) {"
 
 
 def test_plain_lines_are_skipped_and_whitespace_does_not_matter() -> None:
-    assert (
-        normal("  let  pose =\tPoseId(0);   // facing the screen")
-        == "let pose = PoseId(0); // facing the screen"
-    )
+    assert normal(sample("pose_spaced")) == sample("pose_normalized")
     for plain in (
         "        }));",
         "Ok(())",
@@ -28,7 +25,8 @@ def test_plain_lines_are_skipped_and_whitespace_does_not_matter() -> None:
 
 
 def test_a_block_only_the_original_holds_is_named_outside_test_files() -> None:
-    start = f"fn a() {{\n    {SCREEN}\n    let samus = Samus::fresh(FACING_THE_SCREEN);\n}}\n"
+    screen = sample("pose_constant")
+    start = f"fn a() {{\n    {screen}\n    let samus = Samus::fresh(FACING_THE_SCREEN);\n}}\n"
     known = origins(
         FrozenList((
             Source(
@@ -44,12 +42,12 @@ def test_a_block_only_the_original_holds_is_named_outside_test_files() -> None:
         )),
         forgotten=FrozenOrderedDict.of({
             "crates/game/src/shared.rs": f"fn shared() {{\n    {BLOCKS}\n}}\n",
-            "crates/game/src/shared_tests.rs": SCREEN,
+            "crates/game/src/shared_tests.rs": screen,
         }),
     )
     added = FrozenList((
         Added(
-            path=PurePosixPath("crates/game/src/a.rs"), number=7, line=SCREEN
+            path=PurePosixPath("crates/game/src/a.rs"), number=7, line=screen
         ),
         Added(path=PurePosixPath("crates/game/src/a.rs"), number=8, line="}"),
         Added(

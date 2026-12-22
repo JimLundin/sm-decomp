@@ -1,7 +1,7 @@
 import { CurrentStop } from "./current-stop.tsx";
-import { Metric } from "./metric.tsx";
 import type { ReactElement } from "react";
 import type { Replay } from "./replay.ts";
+import { ReplayMetrics } from "./replay-metrics.tsx";
 import { RunScope } from "./run-scope.tsx";
 
 const progressGuide = "Reviewed case outcomes";
@@ -32,24 +32,7 @@ export const Overview = ({ replay }: { readonly replay: Replay }): ReactElement 
       </p>
       <h1>{replay.milestone}</h1>
     </section>
-    <div className="metrics">
-      <Metric
-        title="Movie replayed from power-on"
-        held={replay.reach}
-        total={replay.movieFrames}
-        percent={replay.reachPercent}
-        description="Consecutive matching frames, including runs that use recorded timing or sound replies."
-        awaiting="Awaiting a reviewed power-on run"
-      />
-      <Metric
-        title="Milestone replayed independently"
-        held={replay.alone}
-        total={replay.milestoneFrames}
-        percent={replay.alonePercent}
-        description="A run earns independent credit when it needs only controller inputs."
-        awaiting="Awaiting verified evidence for the selected power-on run"
-      />
-    </div>
+    <ReplayMetrics replay={replay} />
     <CurrentStop stop={replay.stop} />
     <RunScope replay={replay} />
     <footer>

@@ -3,7 +3,7 @@ use player::appearance::{
     Appearance, AppearanceFrame, AppearanceRules, CannonDelay, FramePart, HurtCount,
 };
 use player::pose::Action;
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use types::item_controls::{ItemControlAnswer, ItemControlOutcome, ItemSwitchEligibility};
 use types::supplies::{Ammo, Selectable};
 use types::{Set, set_of};
@@ -79,34 +79,26 @@ struct HistoryStep {
     expected_may_follow: CannonReadiness,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct SelectionName(Option<Selectable>);
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum SelectionName {
+    None,
+    Missiles,
+    SuperMissiles,
+    PowerBombs,
+    Grapple,
+    Xray,
+}
 
-impl<'de> Deserialize<'de> for SelectionName {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let name = String::deserialize(deserializer)?;
-        let item = match name.as_str() {
-            "None" => None,
-            "Missiles" => Some(Selectable::Ammo(Ammo::Missiles)),
-            "SuperMissiles" => Some(Selectable::Ammo(Ammo::SuperMissiles)),
-            "PowerBombs" => Some(Selectable::Ammo(Ammo::PowerBombs)),
-            "Grapple" => Some(Selectable::GrappleBeam),
-            "Xray" => Some(Selectable::XRayScope),
-            other => {
-                return Err(serde::de::Error::unknown_variant(
-                    other,
-                    &[
-                        "None",
-                        "Missiles",
-                        "SuperMissiles",
-                        "PowerBombs",
-                        "Grapple",
-                        "Xray",
-                    ],
-                ));
-            }
-        };
-        Ok(Self(item))
+impl SelectionName {
+    const fn item(self) -> Option<Selectable> {
+        match self {
+            Self::None => None,
+            Self::Missiles => Some(Selectable::Ammo(Ammo::Missiles)),
+            Self::SuperMissiles => Some(Selectable::Ammo(Ammo::SuperMissiles)),
+            Self::PowerBombs => Some(Selectable::Ammo(Ammo::PowerBombs)),
+            Self::Grapple => Some(Selectable::GrappleBeam),
+            Self::Xray => Some(Selectable::XRayScope),
+        }
     }
 }
 
@@ -116,11 +108,11 @@ impl HistoryStep {
             before: self
                 .item_before
                 .expect("expected the identity the controls start from")
-                .0,
+                .item(),
             after: self
                 .item_after
                 .expect("expected the identity the controls leave")
-                .0,
+                .item(),
             eligibility: self
                 .eligibility
                 .expect("expected whether the controls may switch"),
@@ -330,10 +322,7 @@ fn every_cannon_history() {
         assert_ne!(history.source, "", "{}: expected a source", history.id);
         run_history(history, &file, &library);
     }
-    super::report(format_args!(
-        "{} cannon readiness histories passed",
-        file.cannon_readiness.len()
-    ));
+    assert!(!file.cannon_readiness.is_empty());
 }
 
 #[test]

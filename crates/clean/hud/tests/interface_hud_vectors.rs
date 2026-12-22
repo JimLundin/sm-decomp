@@ -2064,7 +2064,8 @@ fn every_startup_passes() {
         file.startup
             .iter()
             .map(|case| case_result(&case.id, case.run(&pictures))),
-    );
+    )
+    .expect("every vector case passes");
 }
 
 #[test]
@@ -2292,7 +2293,8 @@ fn every_vector_passes() {
         file.vector
             .iter()
             .map(|case| case_result(&case.id, case.run(&pictures))),
-    );
+    )
+    .expect("every vector case passes");
 }
 
 #[test]
@@ -2303,7 +2305,8 @@ fn every_countdown_case_passes() {
         file.countdown
             .iter()
             .map(|case| case_result(&case.id, case.run(&pictures))),
-    );
+    )
+    .expect("every vector case passes");
 }
 
 #[test]
@@ -2429,7 +2432,8 @@ fn every_countdown_layout_case_passes() {
         file.countdown_layout
             .iter()
             .map(|case| case_result(&case.id, case.run(&pieces))),
-    );
+    )
+    .expect("every vector case passes");
 }
 
 const WRONG_LAYOUT: [(&str, &str); 4] = [
@@ -2469,7 +2473,8 @@ fn a_wrong_layout_fails_its_case() {
 fn every_item_controls_case_passes() {
     let file = load().unwrap();
     assert_eq!(file.item_controls.len(), 6);
-    vector_file::for_each_case(&file.item_controls, shape::ItemControlsIn::check);
+    vector_file::for_each_case(&file.item_controls, shape::ItemControlsIn::check)
+        .expect("the vector suite contains cases");
 }
 
 #[test]
@@ -2495,7 +2500,8 @@ fn every_bound_item_controls_case_passes() {
             "{}",
             case.id
         );
-    });
+    })
+    .expect("the vector suite contains cases");
 }
 
 #[test]

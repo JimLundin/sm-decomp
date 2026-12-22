@@ -3,10 +3,10 @@ lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
-lazy from std.collections import ReadableMapping
+lazy from std.collections import OrderedMapping
 
-from sm_tools.oracle.core.movie_inputs import BK2_INPUT, BUTTON_BITS, LSMV_INPUT
-from sm_tools.shell import oracle
+from sm_tools.core.oracle.movie_inputs import BK2_INPUT, BUTTON_BITS, LSMV_INPUT
+from sm_tools.shell.interfaces.cli import oracle
 
 
 def bk2_movie(path: Path, *frames: str) -> Path:
@@ -18,7 +18,8 @@ def bk2_movie(path: Path, *frames: str) -> Path:
 
 
 def test_import_keeps_crlf_hex_bytes(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     movie = bk2_movie(
         tmp_path / "movie.bk2", "............", ".......R....", "BYsSudlrAXLR"
@@ -48,7 +49,7 @@ def test_import_keeps_crlf_hex_bytes(
 )
 def test_invalid_movie_fails_before_writing(
     tmp_path: Path,
-    members: ReadableMapping[str, str] | None,
+    members: OrderedMapping[str, str] | None,
     failure: type[Exception],
 ) -> None:
     movie = tmp_path / "movie"

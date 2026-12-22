@@ -341,7 +341,8 @@ fn every_vector_passes() {
         Setup::SealEntrance | Setup::RunBlockScripts | Setup::OrdinaryVersion => {
             run_door(vector);
         }
-    });
+    })
+    .expect("the vector suite contains cases");
 }
 
 #[derive(Deserialize)]
@@ -469,5 +470,6 @@ fn every_observation_holds() {
         if let Some(expected) = record.haze {
             assert_eq!(haze, expected, "{id}");
         }
-    });
+    })
+    .expect("the vector suite contains cases");
 }

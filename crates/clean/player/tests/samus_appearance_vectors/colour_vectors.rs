@@ -408,10 +408,7 @@ fn every_ordinary_palette_history() {
         assert_ne!(history.source, "", "{}: expected a source", history.id);
         run_history(vectors, history, &library);
     }
-    super::report(format_args!(
-        "{} ordinary dry colour histories passed",
-        vectors.history.len()
-    ));
+    assert!(!vectors.history.is_empty());
 }
 
 #[test]
@@ -464,10 +461,7 @@ fn every_refusal_boundary_leaves_everything() {
             cases = cases.saturating_add(1);
         }
     }
-    super::report(format_args!(
-        "{cases} independent ordinary colour boundary cases passed in {} sets",
-        vectors.boundary.len()
-    ));
+    assert!(cases >= vectors.boundary.len());
 }
 
 #[test]

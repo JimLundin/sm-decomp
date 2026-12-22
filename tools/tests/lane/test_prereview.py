@@ -7,10 +7,10 @@ import pytest
 from std.collections import FrozenList
 from std.result import Ok
 
-from sm_tools.lane.core.prereview import Added, added_lines, line_findings
-from sm_tools.lane.shell.prereview import findings
-from sm_tools.shell.git import git
-from sm_tools.shell.process import output
+from sm_tools.core.lane.prereview import Added, added_lines, line_findings
+from sm_tools.shell.application.process import output
+from sm_tools.shell.interfaces.git import git
+from sm_tools.shell.interfaces.lane.prereview import findings
 
 LONG: Final = "word " * 25
 FIXTURE: Final = FrozenList((
@@ -112,9 +112,12 @@ def test_the_branch_s_changed_lines_are_refused(repo: Path) -> None:
     append(repo / "docs/a.md", f"New {LONG}{LONG}\n")
     commit(repo, "lane: a title [exact]")
     _ = (repo / "docs/new.md").write_text("Untracked \u2013 range.\n")
-    assert findings(repo, "main") >> sorted == Ok(
-        sorted(("docs/a.md:3: 254 columns, over 100", "docs/new.md:1: a dash"))
-    )
+    found = findings(repo, "main")
+    assert isinstance(found, Ok)
+    assert sorted(found.value) == sorted((
+        "docs/a.md:3: 254 columns, over 100",
+        "docs/new.md:1: a dash",
+    ))
 
 
 def test_a_renamed_file_counts_only_its_edited_lines(repo: Path) -> None:
@@ -137,7 +140,7 @@ def test_long_lines_in_code_blocks_and_front_matter_may_stay(
 
 
 def test_a_git_failure_is_a_clear_error(repo: Path) -> None:
-    command = "from sm_tools.lane.shell.prereview import main; raise SystemExit(main())"
+    command = "from sm_tools.shell.interfaces.lane.prereview import main; raise SystemExit(main())"
     checked = output(executable, "-c", command, "no-such-base", cwd=repo)
 
     assert checked.returncode == 2

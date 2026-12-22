@@ -448,7 +448,8 @@ fn every_vector_passes() {
             "{}: random",
             vector.id
         );
-    });
+    })
+    .expect("the vector suite contains cases");
 }
 
 fn check_openings(id: &str, turns: &[Turn]) {

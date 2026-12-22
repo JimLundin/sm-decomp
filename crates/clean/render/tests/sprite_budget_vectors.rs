@@ -205,5 +205,6 @@ fn every_vector_passes() {
         vectors()
             .iter()
             .map(|vector| run(vector).map_err(|error| format!("{}: {error}", vector.id))),
-    );
+    )
+    .expect("every vector case passes");
 }

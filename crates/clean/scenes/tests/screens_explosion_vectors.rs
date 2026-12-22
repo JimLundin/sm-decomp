@@ -880,7 +880,8 @@ fn check_after(
 fn every_vector_passes() {
     let vectors = vectors();
     vector_file::check_cases(vectors.iter().map(|vector| {
-        vector_file::check_source(&vector.id, &vector.source);
+        vector_file::check_source(&vector.id, &vector.source)
+            .expect("the case source is recognized");
         let mut gaps = Mismatches::default();
         let scene = &scene_for(vector.scene.as_ref());
         let explosion = model(scene, rules_for(vector.rules.as_ref()));
@@ -926,7 +927,8 @@ fn every_vector_passes() {
         };
         gaps.check("output", &expected_events(&vector.output), &events);
         vector_file::case_result(&vector.id, &gaps.found)
-    }));
+    }))
+    .expect("every vector case passes");
 }
 
 #[test]
@@ -1610,7 +1612,8 @@ fn every_entry_vector_passes() {
         let mut gaps = Mismatches::default();
         check_entry_vector(&mut gaps, vector, &explosion);
         vector_file::case_result(&vector.id, &gaps.found)
-    }));
+    }))
+    .expect("every vector case passes");
 }
 
 #[test]
@@ -1905,7 +1908,8 @@ fn every_restored_burst_vector_passes() {
     vector_file::for_each_case(&vectors, |vector| match vector {
         BurstRestoreVector::Cursors(vector) => check_restored_cursors(vector, &explosion),
         BurstRestoreVector::Duplicates(vector) => check_duplicate(vector, &explosion),
-    });
+    })
+    .expect("the vector suite contains cases");
 }
 
 #[derive(Serialize, Deserialize)]

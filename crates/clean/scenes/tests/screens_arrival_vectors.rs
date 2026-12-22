@@ -477,7 +477,8 @@ fn saved_vectors() -> vector_file::NonEmpty<saved_arrival::SavedVector> {
 
 #[test]
 fn every_saved_arrival_vector_passes() {
-    vector_file::for_each_case(&saved_vectors(), saved_arrival::check);
+    vector_file::for_each_case(&saved_vectors(), saved_arrival::check)
+        .expect("the vector suite contains cases");
 }
 
 fn vectors() -> Vec<Vector> {
@@ -496,7 +497,8 @@ fn every_vector_passes() {
         vectors()
             .iter()
             .map(|vector| vector_file::case_result(&vector.id.0, &run(vector))),
-    );
+    )
+    .expect("every vector case passes");
 }
 
 #[test]

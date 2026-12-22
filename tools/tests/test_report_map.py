@@ -4,17 +4,21 @@ from typing import Annotated, Final, NotRequired, TypedDict, final
 
 import pytest
 from checks.runtime.process import run
-from pydantic import Field
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
+from std.schema import Range
 lazy from checks.runtime.process import ProcessResult
-lazy from std.collections import OrderedSequence, ReadableSequence
+lazy from std.collections import OrderedSequence
 
-from sm_tools.repository.shell.report import CatalogRow
-from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.repository_data import decoded
-lazy from sm_tools.repository.core.report import Source
-lazy from sm_tools.repository.shell.report import CaseRow, FloorRow, RuleRow
+from sm_tools.shell.application.checkout import ROOT
+from sm_tools.shell.application.repository_data import decoded
+from sm_tools.shell.interfaces.repository.report import CatalogRow
+lazy from sm_tools.core.repository.report import Source
+lazy from sm_tools.shell.interfaces.repository.report import (
+    CaseRow,
+    FloorRow,
+    RuleRow,
+)
 
 
 class CaseViewRow(TypedDict, closed=True):
@@ -26,7 +30,7 @@ class CaseViewRow(TypedDict, closed=True):
 
 
 class ReportRow(TypedDict, closed=True):
-    format: Annotated[int, Field(ge=1, le=1)]
+    format: Annotated[int, Range(least=1, most=1)]
     purpose: str
     index_lock: str
     case: FrozenList[CaseViewRow]
@@ -59,7 +63,7 @@ EMPTY: Final = "integrated/unavailable"
 
 
 CATALOG: Final = Path(__file__).with_name("fixtures") / "report-catalog.toml"
-REPORT: Final = "from sm_tools.repository.shell.report import main; raise SystemExit(main())"
+REPORT: Final = "from sm_tools.shell.interfaces.repository.report import main; raise SystemExit(main())"
 REPLAY: Final = rf"""#!{executable}
 from pathlib import Path
 from sys import argv, stdout
@@ -79,7 +83,9 @@ class Inventory:
     binary: Path
 
     def call(
-        self, *flags: str, index: str = "replay/index.toml"
+        self,
+        *flags: str,
+        index: str = "replay/index.toml",
     ) -> ProcessResult:
         return run(
             executable,
@@ -140,7 +146,7 @@ def inventory(tmp_path: Path) -> Inventory:
     return Inventory(root=tmp_path, binary=binary)
 
 
-def case_ids(rows: ReadableSequence[CaseViewRow]) -> OrderedSequence[str]:
+def case_ids(rows: OrderedSequence[CaseViewRow]) -> OrderedSequence[str]:
     declarations = (row.get("declaration") for row in rows)
     return FrozenList(declaration.get("id") for declaration in declarations)
 
@@ -156,9 +162,10 @@ def test_inventory_preserves_declarations_floors_and_mapping_order(
     assert FrozenList(
         row.get("declaration") for row in found.get("case")
     ) == FrozenList(row.get("declaration") for row in catalog.get("case"))
+    floor = catalog.get("floor")
     assert FrozenList(
         row.get("reviewed_requirement") for row in found.get("case")
-    ) == FrozenList(reversed(catalog.get("floor")))
+    ) == FrozenList(reversed(floor))
     witness, held, empty = found.get("case")
     assert witness.get("first_compared_cut") == 8
     assert held.get("first_compared_cut") == 0
@@ -290,7 +297,8 @@ def test_explicit_paths_resolve_from_working_directory(
     )),
 )
 def test_invalid_filters_emit_no_report(
-    inventory: Inventory, flags: ReadableSequence[str]
+    inventory: Inventory,
+    flags: OrderedSequence[str],
 ) -> None:
     inventory.refused(*flags)
 
@@ -319,7 +327,8 @@ def test_invalid_filters_emit_no_report(
     )),
 )
 def test_invalid_mappings_emit_no_report(
-    inventory: Inventory, mapping: str
+    inventory: Inventory,
+    mapping: str,
 ) -> None:
     _ = (inventory.root / "replay/code-map.toml").write_text(
         mapping, encoding="utf-8"
@@ -328,7 +337,7 @@ def test_invalid_mappings_emit_no_report(
 
 
 @pytest.mark.parametrize(
-    "path",
+    "path_text",
     FrozenList((
         "",
         "../outside.rs",
@@ -340,16 +349,18 @@ def test_invalid_mappings_emit_no_report(
     )),
 )
 def test_invalid_target_paths_emit_no_report(
-    inventory: Inventory, path: str
+    inventory: Inventory,
+    path_text: str,
 ) -> None:
     _ = (inventory.root / "replay/code-map.toml").write_text(
-        MAP.replace("src/travel.rs", path), encoding="utf-8"
+        MAP.replace("src/travel.rs", path_text), encoding="utf-8"
     )
     inventory.refused("--case", EMPTY)
 
 
 def test_symlink_may_target_a_file_inside_the_repository_only(
-    inventory: Inventory, tmp_path: Path
+    inventory: Inventory,
+    tmp_path: Path,
 ) -> None:
     repo = tmp_path / "repo"
     repo.mkdir()

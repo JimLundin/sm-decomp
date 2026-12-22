@@ -498,11 +498,12 @@ pub(super) struct HistoryCase {
 fn every_screen_history_cut_passes() {
     let flashbacks = plans().flashbacks;
     vector_file::for_each_case(super::load_cases().history, |case| {
-        vector_file::check_source(&case.id, &case.source);
+        vector_file::check_source(&case.id, &case.source).expect("the case source is recognized");
         assert_ne!(case.covers.len(), 0, "{}: no covered entries", case.id);
         assert_ne!(case.cut.len(), 0, "{}: no cuts", case.id);
         check_continuation(&case.id, case.start, case.cut, &flashbacks);
-    });
+    })
+    .expect("every vector case passes");
 }
 
 fn check_continuation(id: &str, start: Seed, cuts: Vec<Cut>, flashbacks: &FlashbackRooms) {

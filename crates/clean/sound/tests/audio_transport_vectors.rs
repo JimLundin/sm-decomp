@@ -541,6 +541,16 @@ fn inactive_vector(row: &InactiveRampRow, fixture_mix: &SongMix) {
     );
 }
 fn admission_vector(row: &AdmissionRow) {
+    let repeats = row
+        .root
+        .iter()
+        .any(|event| matches!(event, MusicEvent::Repeat { .. }));
+    assert_eq!(
+        repeats,
+        !row.repeated.is_empty(),
+        "{} repeated phrase",
+        row.id
+    );
     let first_boundary = row.root.iter().find(|event| {
         matches!(
             event,

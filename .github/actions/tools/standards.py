@@ -7,7 +7,7 @@ REPOSITORY = "https://github.com/orchestra-dev/standards.git"
 
 
 def pinned() -> str:
-    with Path("tools/pyproject.toml").open("rb") as file:
+    with Path("pyproject.toml").open("rb") as file:
         project = tomllib.load(file)
     return project["tool"]["uv"]["sources"]["checks"]["rev"]
 

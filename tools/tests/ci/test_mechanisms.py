@@ -9,9 +9,9 @@ from std.collections import (
     OrderedSet,
 )
 
-from sm_tools.ci.core.mechanisms import findings, listed
-from sm_tools.repository.core.behaviours import is_spec
-from sm_tools.repository.core.rust import top_level_modules
+from sm_tools.core.ci.mechanisms import findings, listed
+from sm_tools.core.repository.behaviours import is_spec
+from sm_tools.core.repository.rust import top_level_modules
 
 LIB: Final = (
     "pub mod light;\nmod random;\npub use random::Number;\npub mod title {\n"
@@ -64,7 +64,9 @@ def both(types: str, actors: str = "") -> FrozenOrderedSet[str]:
 
 
 def check(
-    declared: OrderedSet[str], text: str = LIST, spec: str | None = None
+    declared: OrderedSet[str],
+    text: str = LIST,
+    spec: str | None = None,
 ) -> FrozenList[str]:
     specs: FrozenOrderedDict[str, str] = (
         FrozenOrderedDict.of({SPEC_PATH: spec})
@@ -179,7 +181,8 @@ def test_a_second_line_fails() -> None:
 )
 def test_only_shared_mechanism_names_are_accepted(name: str) -> None:
     spec = f"# Flight\n\n## Header\n\nMechanisms: {name}\n"
-    assert len(check(both(TYPES_LIB), spec=spec)) == 1
+    sources = both(TYPES_LIB)
+    assert len(check(sources, spec=spec)) == 1
 
 
 def test_only_domain_pages_are_specs() -> None:

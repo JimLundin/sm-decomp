@@ -153,22 +153,28 @@ impl VectorFile {
         assert_eq!(self.mounted_vent_turn.len(), 6);
         vector_file::for_each_case(&self.shaft_overlay, |vector| {
             vector.source.check(|| vector.check());
-        });
+        })
+        .expect("the vector suite contains cases");
         vector_file::for_each_case(&self.shaft_overlay_program, |vector| {
             vector.source.check(|| vector.check());
-        });
+        })
+        .expect("the vector suite contains cases");
         vector_file::for_each_case(&self.shaft_rotation, |vector| {
             vector.source.check(|| vector.check());
-        });
+        })
+        .expect("the vector suite contains cases");
         vector_file::for_each_case(&self.shaft_reach, |vector| {
             vector.source.check(|| vector.check());
-        });
+        })
+        .expect("the vector suite contains cases");
         vector_file::for_each_case(&self.shaft_vent_projection, |vector| {
             vector.source.check(|| vector.check());
-        });
+        })
+        .expect("the vector suite contains cases");
         vector_file::for_each_case(&self.mounted_vent_turn, |vector| {
             vector.source.check(|| vector.check());
-        });
+        })
+        .expect("the vector suite contains cases");
     }
 
     fn labelled_entries(&self) -> impl Iterator<Item = (&str, &[String])> {
@@ -298,15 +304,18 @@ impl VectorFile {
         assert_eq!(self.figure_contact.len(), 3);
         vector_file::for_each_case(&self.figure_contact, |vector| {
             vector.source.check(|| vector.check());
-        });
+        })
+        .expect("the vector suite contains cases");
         assert_eq!(self.multipart_picture.len(), 2);
         vector_file::for_each_case(&self.multipart_picture, |vector| {
             vector.source.check(|| vector.check());
-        });
+        })
+        .expect("the vector suite contains cases");
         assert_eq!(self.figure_colour.len(), 1);
         vector_file::for_each_case(&self.figure_colour, |vector| {
             vector.source.check(|| vector.check());
-        });
+        })
+        .expect("the vector suite contains cases");
         assert_eq!(self.ridley_picture.len(), 41);
         assert_eq!(self.fade_steps.len(), 7);
         assert_eq!(self.warning_schedule.len(), 5);
@@ -1933,8 +1942,9 @@ fn check_ridley(vector: &Vector, expected: &RidleyAfter) -> Option<String> {
             && !vector.names_lights()
             && !vector.names_steam()
     );
-    assert!(
-        vector.placing != PlacementVisit::Place,
+    assert_ne!(
+        vector.placing,
+        PlacementVisit::Place,
         "Ridley's placing is ridley_placing"
     );
     let actual = if matches!(vector.ridley_placing, PlacementVisit::Place) {
@@ -3368,11 +3378,13 @@ fn every_vector_passes() {
     assert_eq!(file.fight_picture.len(), 24);
     vector_file::for_each_case(&file.fight_picture, |vector| {
         vector.source.check(|| vector.check(&file.vector));
-    });
+    })
+    .expect("the vector suite contains cases");
     assert_eq!(file.fight_ribs.len(), 12);
     vector_file::for_each_case(&file.fight_ribs, |vector| {
         vector.source.check(|| vector.check());
-    });
+    })
+    .expect("the vector suite contains cases");
     assert_eq!(file.station.len(), 32);
     assert_eq!(file.station_rooms.len(), 4);
     vector_file::check_cases(
@@ -3388,20 +3400,23 @@ fn every_vector_passes() {
                 [] => Ok(()),
                 differences => Err(differences.join("\n")),
             }),
-    );
+    )
+    .expect("every vector case passes");
     assert_eq!(file.population.len(), 10);
     vector_file::check_cases(file.population.iter().map(|vector| {
         match vector.source.check(|| vector.check()).as_slice() {
             [] => Ok(()),
             differences => Err(differences.join("\n")),
         }
-    }));
+    }))
+    .expect("every vector case passes");
     vector_file::check_cases(file.later_cases().map(|failure| {
         let Some(failure) = failure else {
             return Ok(());
         };
         Err(failure)
-    }));
+    }))
+    .expect("every vector case passes");
     let vectors = &file.vector;
     assert_eq!(vectors.len(), 387);
     assert_eq!(
@@ -3426,7 +3441,8 @@ fn every_vector_passes() {
             return Ok(());
         };
         Err(failure)
-    }));
+    }))
+    .expect("every vector case passes");
 }
 
 #[test]
@@ -3435,7 +3451,8 @@ fn warning_program_traces_survive_restore() {
     assert_eq!(file.warning_program.len(), 5);
     vector_file::for_each_case(&file.warning_program, |vector| {
         vector.source.check(|| vector.check());
-    });
+    })
+    .expect("the vector suite contains cases");
 }
 
 #[test]
@@ -4268,7 +4285,8 @@ fn restored_station_turns_offer_effects_in_order() {
         vectors
             .iter()
             .map(|vector| vector.source.check(|| vector.check(&content, &doors))),
-    );
+    )
+    .expect("every vector case passes");
 }
 
 #[test]

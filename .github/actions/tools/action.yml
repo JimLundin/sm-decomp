@@ -13,10 +13,10 @@ runs:
         version-file: ${{ env.STANDARDS }}/pyproject.toml
         python-version: ${{ env.PYTHON }}
         enable-cache: true
-        cache-dependency-glob: tools/uv.lock
+        cache-dependency-glob: uv.lock
     - name: Export the Standards tool versions
       shell: bash
-      run: uv run --locked --project tools python -m sm_tools.shell.tool_pins >> "$GITHUB_ENV"
+      run: uv run --locked --project tools python -m sm_tools.shell.interfaces.tool_pins >> "$GITHUB_ENV"
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
       with:
         node-version: ${{ env.NODE }}

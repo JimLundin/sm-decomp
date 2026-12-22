@@ -952,7 +952,8 @@ fn every_vector_passes() {
         vectors()
             .iter()
             .map(|vector| vector_file::case_result(&vector.id, &run(vector))),
-    );
+    )
+    .expect("every vector case passes");
 }
 
 fn check_picture(report: &FlightReport, view: FlightView, origin: Pair<i16>, blanking: ScreenRow) {

@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from sm_tools.shell.checkout import checkout_of
+from sm_tools.shell.application.checkout import checkout_of
 
 
 def test_mutation_copy_in_a_nested_checkout_uses_the_nearest_lock(

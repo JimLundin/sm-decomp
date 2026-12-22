@@ -623,7 +623,7 @@ fn expected_brain(expected: &StateDoc) -> Option<Maybe<BrainDoc>> {
 }
 
 fn check(vector: &Vector, content: &EncounterContent) -> Result<(), String> {
-    vector_file::check_source(&vector.id, &vector.source);
+    vector_file::check_source(&vector.id, &vector.source).expect("the case source is recognized");
     let rules = rules_of(vector.rules.as_ref());
     let unstated = StateDoc::default();
     let mut state = state_of(vector.before.as_ref().unwrap_or(&unstated));
@@ -677,5 +677,6 @@ fn every_vector_passes() {
             .vector
             .iter()
             .map(|vector| check(vector, &content)),
-    );
+    )
+    .expect("every vector case passes");
 }

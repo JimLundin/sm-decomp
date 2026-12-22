@@ -11,8 +11,7 @@ use types::Pair;
 
 use super::{
     After, AheadTable, Before, ClipTable, Library, PartName, VectorContent, VectorInputs,
-    after_state, asked, before_state, clip, frame, frame_parts, inputs, kept, read_file, report,
-    untouched,
+    after_state, asked, before_state, clip, frame, frame_parts, inputs, kept, read_file, untouched,
 };
 
 #[derive(Deserialize)]
@@ -447,10 +446,7 @@ fn body_and_tile_looks_follow_uninterrupted_and_restored_progress() {
         .iter()
         .map(|vector| vector.run(&file.clips, &library))
         .sum();
-    report(format_args!(
-        "{} clip-look histories with {cuts} cuts passed under both mounted looks",
-        file.program_look.len()
-    ));
+    assert!(cuts >= file.program_look.len());
 }
 
 #[test]

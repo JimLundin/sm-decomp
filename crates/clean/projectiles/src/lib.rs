@@ -1,8 +1,4 @@
 #![cfg(not(doctest))]
-#![expect(
-    clippy::similar_names,
-    reason = "Shot state and its stable slot are distinct spec concepts consistently named shot and slot"
-)]
 mod domain;
 use collision::ProtectionFrames;
 pub use domain::{
@@ -386,8 +382,13 @@ fn contact_response<W: World>(
     }
     Ok(response)
 }
-pub fn burst(shot: &mut ShotState, slot: ShotSlot, impact_clip: ClipId, events: &mut Vec<Event>) {
-    let ShotState::Flying { body, .. } = shot else {
+pub fn burst(
+    projectile: &mut ShotState,
+    slot: ShotSlot,
+    impact_clip: ClipId,
+    events: &mut Vec<Event>,
+) {
+    let ShotState::Flying { body, .. } = projectile else {
         return;
     };
     let axes = body.heading.axes();
@@ -397,7 +398,7 @@ pub fn burst(shot: &mut ShotState, slot: ShotSlot, impact_clip: ClipId, events: 
     body.clip = impact_clip;
     body.next_frame = ClipFrame::at(0);
     body.remaining_hold = WrappingTimer(1);
-    *shot = ShotState::Impact { body: body.clone() };
+    *projectile = ShotState::Impact { body: body.clone() };
     events.push(Event::ImpactSound {
         slot,
         offer: EffectOffer::usual(CueId::BeamImpact),
@@ -560,34 +561,34 @@ impl<'a, W: World> UpdatePass<'a, W> {
         if removed {
             return Ok(());
         }
-        let shot = &mut state.slots[slot];
-        if let Some(body) = shot.body_mut()
+        let projectile = &mut state.slots[slot];
+        if let Some(body) = projectile.body_mut()
             && update_clip(body, clips)
         {
-            remove_shot(shot, &mut state.count);
+            remove_shot(projectile, &mut state.count);
         }
         Ok(())
     }
-    fn fly_beam(&mut self, shot: &mut ShotState, slot: ShotSlot) -> ContactResult<(), W> {
-        if let ShotState::Flying { body, .. } = shot {
+    fn fly_beam(&mut self, projectile: &mut ShotState, slot: ShotSlot) -> ContactResult<(), W> {
+        if let ShotState::Flying { body, .. } = projectile {
             update_trail(body, slot, self.rules, &mut self.events);
             accelerate(body, self.rules);
         }
-        self.move_beam(shot, slot)
+        self.move_beam(projectile, slot)
     }
-    fn move_beam(&mut self, shot: &mut ShotState, slot: ShotSlot) -> ContactResult<(), W> {
+    fn move_beam(&mut self, projectile: &mut ShotState, slot: ShotSlot) -> ContactResult<(), W> {
         for axis in [Axis::Horizontal, Axis::Vertical] {
-            self.move_axis(shot, slot, axis)?;
+            self.move_axis(projectile, slot, axis)?;
         }
         Ok(())
     }
     fn move_axis(
         &mut self,
-        shot: &mut ShotState,
+        projectile: &mut ShotState,
         slot: ShotSlot,
         axis: Axis,
     ) -> ContactResult<(), W> {
-        let ShotState::Flying { body, .. } = shot else {
+        let ShotState::Flying { body, .. } = projectile else {
             return Ok(());
         };
         let aims = body.heading.axes();
@@ -599,12 +600,16 @@ impl<'a, W: World> UpdatePass<'a, W> {
         if let Some(contact) = body.contact(slot, axis, self.input.room)
             && contact_response(&contact, self.world)? == ContactResponse::Blocks
         {
-            burst(shot, slot, self.beam.impact_clip, &mut self.events);
+            burst(projectile, slot, self.beam.impact_clip, &mut self.events);
         }
         Ok(())
     }
-    fn muzzle_contact(&mut self, shot: &mut ShotState, slot: ShotSlot) -> ContactResult<(), W> {
-        let ShotState::Flying { body, .. } = shot else {
+    fn muzzle_contact(
+        &mut self,
+        projectile: &mut ShotState,
+        slot: ShotSlot,
+    ) -> ContactResult<(), W> {
+        let ShotState::Flying { body, .. } = projectile else {
             return Ok(());
         };
         body.speed = Pair {
@@ -615,8 +620,8 @@ impl<'a, W: World> UpdatePass<'a, W> {
             }),
             y: BeamSpeed(0),
         };
-        self.move_beam(shot, slot)?;
-        if let ShotState::Flying { body, .. } = shot {
+        self.move_beam(projectile, slot)?;
+        if let ShotState::Flying { body, .. } = projectile {
             body.position.x =
                 FixedPosition::from_parts(body.position.x.integer(), PixelFraction(0));
             body.position.y =
@@ -626,8 +631,9 @@ impl<'a, W: World> UpdatePass<'a, W> {
         Ok(())
     }
     fn fly_missile(&mut self, state: &mut State, slot: ShotSlot) -> ContactResult<(), W> {
-        let shot = &mut state.slots[slot];
-        let (ShotState::Flying { body, .. }, Some(missile)) = (&mut *shot, self.missile) else {
+        let projectile = &mut state.slots[slot];
+        let (ShotState::Flying { body, .. }, Some(missile)) = (&mut *projectile, self.missile)
+        else {
             return Ok(());
         };
         self.events
@@ -646,7 +652,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
                     reason,
                 })?;
         if response == ContactResponse::Blocks {
-            missile_burst(shot, &mut state.cooldown, missile.impact_clip);
+            missile_burst(projectile, &mut state.cooldown, missile.impact_clip);
         }
         Ok(())
     }
@@ -969,11 +975,11 @@ pub fn intro_pictures(
     IntroPictures { missiles, exhaust }
 }
 fn flying_missile_picture(
-    shot: &ShotState,
+    projectile: &ShotState,
     slot: ShotSlot,
     view: ScreenOrigin,
 ) -> Option<PictureIntent> {
-    let ShotState::Flying { body, .. } = shot else {
+    let ShotState::Flying { body, .. } = projectile else {
         return None;
     };
     if body.kind == ShotKind::Beam {
@@ -1055,11 +1061,11 @@ pub fn pictures(state: &State, phase: FlickerPhase, view: &DrawView) -> PictureI
         impact: Vec::new(),
     };
     for slot in ShotSlot::DESCENDING {
-        let shot = &state.slots[slot];
-        let Some(intent) = picture_for(shot, slot, phase, view) else {
+        let projectile = &state.slots[slot];
+        let Some(intent) = picture_for(projectile, slot, phase, view) else {
             continue;
         };
-        match shot {
+        match projectile {
             ShotState::Free { .. } => {}
             ShotState::Flying { .. } => intents.flying.push(intent),
             ShotState::Impact { .. } => intents.impact.push(intent),
@@ -1068,14 +1074,14 @@ pub fn pictures(state: &State, phase: FlickerPhase, view: &DrawView) -> PictureI
     intents
 }
 fn picture_for(
-    shot: &ShotState,
+    projectile: &ShotState,
     slot: ShotSlot,
     phase: FlickerPhase,
     view: &DrawView,
 ) -> Option<PictureIntent> {
-    let body = shot.body()?;
+    let body = projectile.body()?;
     let picture = body.picture?;
-    let impact = matches!(shot, ShotState::Impact { .. });
+    let impact = matches!(projectile, ShotState::Impact { .. });
     if !impact && slot.even() != (phase == FlickerPhase::Odd) {
         return None;
     }

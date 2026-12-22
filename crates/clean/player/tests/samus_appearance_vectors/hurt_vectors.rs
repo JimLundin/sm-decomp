@@ -467,10 +467,7 @@ fn every_hurt_colours_frame_passes() {
         assert_ne!(vector.source, "", "{}: expected a source", vector.id);
         run(vector, &library);
     }
-    super::report(format_args!(
-        "{} hurt colours frames passed",
-        file.hurt_colours.len()
-    ));
+    assert!(!file.hurt_colours.is_empty());
 }
 
 #[test]
@@ -484,10 +481,7 @@ fn every_drawn_energy_frame_passes() {
         assert_ne!(vector.source, "", "{}: expected a source", vector.id);
         run_drawn(vector, &library);
     }
-    super::report(format_args!(
-        "{} drawn energy frames passed",
-        file.drawn_energy.len()
-    ));
+    assert!(!file.drawn_energy.is_empty());
 }
 
 #[test]

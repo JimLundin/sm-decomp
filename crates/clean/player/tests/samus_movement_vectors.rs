@@ -2613,7 +2613,7 @@ fn every_vector() {
 #[test]
 fn every_bound_actions_case_passes() {
     vector_file::for_each_case(file().bound_actions, |case| {
-        vector_file::check_source(&case.id, &case.source);
+        vector_file::check_source(&case.id, &case.source).expect("the case source is recognized");
         let mut bindings = default_controls();
         for (control, binding) in case.bindings {
             bindings[control] = binding;
@@ -2630,7 +2630,8 @@ fn every_bound_actions_case_passes() {
             BoundResult::Refused(control) => Err(control),
         };
         assert_eq!(sample.movement_actions(&bindings), expected, "{}", case.id);
-    });
+    })
+    .expect("every vector case passes");
 }
 
 #[test]

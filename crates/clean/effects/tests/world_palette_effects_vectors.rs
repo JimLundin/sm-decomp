@@ -261,7 +261,8 @@ fn every_vector_passes() {
         file.vector
             .iter()
             .map(|vector| run(&effects, vector).map_err(|error| format!("{}: {error}", vector.id))),
-    );
+    )
+    .expect("every vector case passes");
 }
 
 const fn on(step: usize, hold: Frames) -> Cursor {

@@ -5,14 +5,14 @@ from sys import executable
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 from tomli_w import dumps
-lazy from std.collections import ReadableSequence
+lazy from std.collections import OrderedSequence
 
-from sm_tools.oracle.shell.saved_replay import report, verified
-from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.process import output
+from sm_tools.shell.application.checkout import ROOT
+from sm_tools.shell.application.process import output
+from sm_tools.shell.interfaces.oracle.saved_replay import report, verified
 
 
-def replay_case(folder: Path, cases: ReadableSequence[str]) -> None:
+def replay_case(folder: Path, cases: OrderedSequence[str]) -> None:
     reference = b"""reference_sha256 = "witness"
 [[cuts]]
 cut = 1
@@ -22,17 +22,16 @@ fields = 1
 changes = {}
 """
     _ = (folder / "camera-reference.toml").write_bytes(reference)
+    document = FrozenOrderedDict.of({
+        "cases": cases,
+        "input_sha256": "inputs",
+        "recording_sha256": "capture",
+        "files": FrozenOrderedDict.of({
+            "camera-reference.toml": sha256(reference).hexdigest()
+        }),
+    })
     _ = (folder / "case.toml").write_text(
-        dumps(
-            FrozenOrderedDict.of({
-                "cases": cases,
-                "input_sha256": "inputs",
-                "recording_sha256": "capture",
-                "files": FrozenOrderedDict.of({
-                    "camera-reference.toml": sha256(reference).hexdigest()
-                }),
-            })
-        ),
+        dumps(document),
         encoding="utf-8",
     )
 
@@ -41,7 +40,7 @@ def reduce_saved(folder: Path, *args: str) -> tuple[int, bytes]:
     result = output(
         executable,
         "-m",
-        "sm_tools.commands.oracle",
+        "sm_tools.shell.interfaces.commands.oracle",
         "vary",
         "reduce",
         *args,
@@ -62,7 +61,9 @@ def reduce_saved(folder: Path, *args: str) -> tuple[int, bytes]:
     )),
 )
 def test_saved_replay_checks_identity_before_a_build(
-    tmp_path: Path, ids: ReadableSequence[str], reason: bytes
+    tmp_path: Path,
+    ids: OrderedSequence[str],
+    reason: bytes,
 ) -> None:
     replay_case(tmp_path, ids)
     status, error = reduce_saved(tmp_path, "--replay-case", str(tmp_path))
@@ -72,7 +73,7 @@ def test_saved_replay_checks_identity_before_a_build(
 
 
 def test_explicit_saved_replay_does_not_require_cargo(tmp_path: Path) -> None:
-    replay_case(tmp_path, ("one",))
+    replay_case(tmp_path, FrozenList(("one",)))
     replay = tmp_path / "my replay"
     _ = replay.write_text(
         f"""#!{executable}
@@ -108,9 +109,11 @@ counts = {{ cuts = 1, fields = 1 }}
     )),
 )
 def test_saved_replay_without_a_receipt_reports_the_cause(
-    tmp_path: Path, script: str, reason: bytes
+    tmp_path: Path,
+    script: str,
+    reason: bytes,
 ) -> None:
-    replay_case(tmp_path, ("one",))
+    replay_case(tmp_path, FrozenList(("one",)))
     replay = tmp_path / "replay"
     _ = replay.write_text(f"#!{executable}\n{script}\n", encoding="utf-8")
     replay.chmod(0o755)
@@ -149,9 +152,11 @@ def write_receipt(folder: Path, change: str) -> Path:
     )),
 )
 def test_receipt_must_describe_the_requested_run(
-    tmp_path: Path, change: str, reason: str
+    tmp_path: Path,
+    change: str,
+    reason: str,
 ) -> None:
-    replay_case(tmp_path, ("one",))
+    replay_case(tmp_path, FrozenList(("one",)))
     path = write_receipt(tmp_path, change)
     with pytest.raises(ValueError, match=reason):
         _ = report(path, expected=verified(tmp_path), status=0)
@@ -172,9 +177,12 @@ def test_receipt_must_describe_the_requested_run(
     )),
 )
 def test_only_a_named_difference_is_a_counterexample(
-    tmp_path: Path, change: str, exit_code: int, expected: int
+    tmp_path: Path,
+    change: str,
+    exit_code: int,
+    expected: int,
 ) -> None:
-    replay_case(tmp_path, ("one",))
+    replay_case(tmp_path, FrozenList(("one",)))
     path = write_receipt(tmp_path, change)
     assert (
         report(path, expected=verified(tmp_path), status=exit_code) == expected
@@ -182,7 +190,7 @@ def test_only_a_named_difference_is_a_counterexample(
 
 
 def test_recording_must_still_match_the_manifest(tmp_path: Path) -> None:
-    replay_case(tmp_path, ("one",))
+    replay_case(tmp_path, FrozenList(("one",)))
     _ = (tmp_path / "camera-reference.toml").write_bytes(b"changed")
     with pytest.raises(ValueError, match="recording pin differs"):
         _ = verified(tmp_path)
@@ -191,7 +199,7 @@ def test_recording_must_still_match_the_manifest(tmp_path: Path) -> None:
 def test_saved_recording_rejects_a_different_pinned_cache(
     tmp_path: Path,
 ) -> None:
-    replay_case(tmp_path, ("one",))
+    replay_case(tmp_path, FrozenList(("one",)))
     cache = b"different recording"
     _ = (tmp_path / "lean.bin").write_bytes(cache)
     with (tmp_path / "case.toml").open("a", encoding="utf-8") as manifest:
@@ -201,7 +209,7 @@ def test_saved_recording_rejects_a_different_pinned_cache(
 
 
 def test_saved_recording_requires_an_input_identity(tmp_path: Path) -> None:
-    replay_case(tmp_path, ("one",))
+    replay_case(tmp_path, FrozenList(("one",)))
     manifest = tmp_path / "case.toml"
     text = manifest.read_text(encoding="utf-8")
     _ = manifest.write_text(text.replace('"inputs"', '""'), encoding="utf-8")

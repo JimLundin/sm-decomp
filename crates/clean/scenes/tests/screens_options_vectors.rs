@@ -512,15 +512,18 @@ fn the_options_load_work_cuts_report_the_reached_end() {
             compare_state(state, &cut.expect, &mut differences);
             assert!(differences.is_empty(), "{}: {differences:?}", vector.id);
         }
-    });
+    })
+    .expect("the vector suite contains cases");
 }
 
 #[test]
 fn every_vector_passes() {
     vector_file::check_cases(vectors().vector.iter().map(|vector| {
-        vector_file::check_source(&vector.id, &vector.source);
+        vector_file::check_source(&vector.id, &vector.source)
+            .expect("the case source is recognized");
         vector_file::case_result(&vector.id, &differences(vector))
-    }));
+    }))
+    .expect("every vector case passes");
 }
 
 #[test]

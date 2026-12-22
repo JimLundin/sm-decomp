@@ -17,9 +17,9 @@ from checks.runtime.process import ProcessResult, run
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
 from std.result import Err, Ok
-lazy from std.collections import ReadableMapping, ReadableSequence
+lazy from std.collections import OrderedMapping, OrderedSequence
 
-from sm_tools.ci.core.replay_data import (
+from sm_tools.core.ci.replay_data import (
     CACHE_FORMAT,
     INSTALLED,
     ROM_CIPHER,
@@ -28,10 +28,10 @@ from sm_tools.ci.core.replay_data import (
     Pins,
     encrypting,
 )
-from sm_tools.ci.shell import replay_data
-from sm_tools.ci.shell.replay_data import cipher_env, fetch, pack
-from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.process import streamed, timed
+from sm_tools.shell.application.checkout import ROOT
+from sm_tools.shell.application.process import streamed, timed
+from sm_tools.shell.interfaces.ci import replay_data
+from sm_tools.shell.interfaces.ci.replay_data import cipher_env, fetch, pack
 
 ROM: Final = b"a test ROM, not the game"
 PINS: Final = Pins(rom=sha256(ROM).hexdigest(), asset="")
@@ -59,7 +59,10 @@ class Layout:
         return asset
 
     def encrypted(
-        self, members: ReadableSequence[TarInfo], *, content: bytes = b"x"
+        self,
+        members: OrderedSequence[TarInfo],
+        *,
+        content: bytes = b"x",
     ) -> Path:
         plain = self.root / "plain.tar.xz"
         with (
@@ -74,8 +77,9 @@ class Layout:
                 )
                 archive.addfile(member, BytesIO(data) if data else None)
         asset = self.root / "asset.enc"
+        command = encrypting(str(plain), str(asset))
         _ = streamed(
-            *encrypting(str(plain), str(asset)),
+            *command,
             env=cipher_env(self.rom, PINS.rom),
             check=True,
         )
@@ -104,8 +108,8 @@ def layout(tmp_path: Path) -> Layout:
 
 
 FETCH: Final = """from pathlib import Path
-from sm_tools.ci.core.replay_data import Pins
-from sm_tools.ci.shell.replay_data import fetch
+from sm_tools.core.ci.replay_data import Pins
+from sm_tools.shell.interfaces.ci.replay_data import fetch
 from sys import addaudithook, argv
 rom, destination, asset, sealed, rom_pin, asset_pin = argv[1:]
 """
@@ -225,7 +229,8 @@ def tamper(
 
 
 def test_pack_reports_the_canonical_manifest_pin(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     files = layout(tmp_path)
     asset = files.packed()
@@ -304,11 +309,13 @@ def test_unsafe_members_are_refused(tmp_path: Path) -> None:
         member("native/device", Path(devnull)),
     )
     for refused in unsafe:
-        asset = files.encrypted((
-            member("cache", tmp_path),
-            member("cache/file", plain),
-            refused,
-        ))
+        asset = files.encrypted(
+            FrozenList((
+                member("cache", tmp_path),
+                member("cache/file", plain),
+                refused,
+            ))
+        )
         with pytest.raises(SystemExit):
             files.fetch(asset)
         assert not files.destination.exists()
@@ -319,10 +326,12 @@ def test_failed_extract_leaves_no_destination(tmp_path: Path) -> None:
     files = layout(tmp_path)
     plain = tmp_path / "plain"
     _ = plain.write_bytes(b"x")
-    asset = files.encrypted((
-        member("cache", plain),
-        member("cache/file", plain),
-    ))
+    asset = files.encrypted(
+        FrozenList((
+            member("cache", plain),
+            member("cache/file", plain),
+        ))
+    )
     with pytest.raises(NotADirectoryError):
         files.fetch(asset)
     assert not files.destination.exists()
@@ -360,7 +369,8 @@ addaudithook(observe)
     assert (old / "cache/nested/file.txt").read_text() == "a record"
     files.fetch(files.packed("a third record"))
     assert not old.exists()
-    assert len(FrozenList(files.installs())) == 2
+    installed = FrozenList(files.installs())
+    assert len(installed) == 2
 
 
 def test_two_fetches_at_once_both_end_with_a_valid_install(
@@ -374,7 +384,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
 from fcntl import LOCK_EX, LOCK_NB, flock
 from threading import Event
-from sm_tools.ci.shell.replay_data import LOCK_FILE
+from sm_tools.shell.interfaces.ci.replay_data import LOCK_FILE
 lock = Path(destination).with_name(LOCK_FILE)
 first_locked = Event()
 second_opened = Event()
@@ -444,7 +454,7 @@ from concurrent.futures import ThreadPoolExecutor
 from fcntl import LOCK_EX, LOCK_NB, flock
 from os import environ
 from threading import Event, current_thread
-from sm_tools.ci.shell.replay_data import LOCK_FILE, supplied
+from sm_tools.shell.interfaces.ci.replay_data import LOCK_FILE, supplied
 
 link = Path(destination)
 source = Path(rom)
@@ -507,19 +517,33 @@ raise SystemExit(0)
 def test_setup_and_check_default_to_the_runners_installation(
     tmp_path: Path,
 ) -> None:
-    fetch = replay_data.arguments(("fetch",))
+    fetch = replay_data.arguments(FrozenList(("fetch",)))
+    assert isinstance(fetch, replay_data.Fetch)
     assert fetch.rom == Path("rom/sm.smc")
     assert fetch.destination == replay_data.installed()
-    assert replay_data.arguments(("check",)).destination == fetch.destination
-    custom = replay_data.arguments(("fetch", "other.smc", str(tmp_path)))
-    assert (custom.rom, custom.destination) == (Path("other.smc"), tmp_path)
-    assert (
-        replay_data.arguments(("check", str(tmp_path))).destination == tmp_path
+    check = replay_data.arguments(FrozenList(("check",)))
+    assert isinstance(check, replay_data.Check)
+    assert check.destination == fetch.destination
+    custom = replay_data.arguments(
+        FrozenList(("fetch", "other.smc", str(tmp_path)))
     )
+    assert isinstance(custom, replay_data.Fetch)
+    assert (custom.rom, custom.destination) == (Path("other.smc"), tmp_path)
+    explicit = replay_data.arguments(FrozenList(("check", str(tmp_path))))
+    assert isinstance(explicit, replay_data.Check)
+    assert explicit.destination == tmp_path
+
+
+def test_fetch_refuses_a_third_positional_argument() -> None:
+    given = FrozenList(("fetch", "rom.smc", "installation", "extra"))
+    with pytest.raises(SystemExit) as stopped:
+        _ = replay_data.arguments(given)
+    assert stopped.value.code == 2
 
 
 def test_a_new_pin_or_cache_format_makes_an_install_stale(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     files = layout(tmp_path)
     asset = files.packed()
@@ -555,7 +579,7 @@ def test_an_asset_in_another_cache_format_is_not_installed(
     head = b"# sm-decomp record cache lean 2\n"
     index = TarInfo("cache/row/lean.txt")
     index.size = len(head)
-    asset = files.encrypted((index,), content=head)
+    asset = files.encrypted(FrozenList((index,)), content=head)
     with pytest.raises(SystemExit, match="record cache is not in the format"):
         files.fetch(asset)
     assert FrozenList(files.installs()) == (installed,)
@@ -565,7 +589,9 @@ def test_an_asset_in_another_cache_format_is_not_installed(
     "version", FrozenList(("1", "2", "")), ids=("lean-1", "lean-2", "missing")
 )
 def test_pack_refuses_retired_or_missing_cache_indexes(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], version: str
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    version: str,
 ) -> None:
     files = layout(tmp_path)
     source = tmp_path / "source"
@@ -631,14 +657,17 @@ def test_the_runner_reads_the_witness_environment_from_the_install(
 
 
 def read_install(
-    files: Layout, *, started: SimpleQueue[None], released: SimpleQueue[None]
+    files: Layout,
+    *,
+    started: SimpleQueue[None],
+    released: SimpleQueue[None],
 ) -> int:
     asset = files.packed()
     files.fetch(asset)
     pins = Pins(rom=PINS.rom, asset=replay_data.sha256(asset))
     install = files.destination.resolve()
 
-    def command(environment: ReadableMapping[str, str]) -> int:
+    def command(environment: OrderedMapping[str, str]) -> int:
         started.put(None)
         released.get(timeout=5)
         assert environment.get("SM_ROM") == str(install / "sm.smc")
@@ -675,12 +704,13 @@ def test_parallel_readers_receive_only_their_own_install(
 
 
 def test_the_runner_refuses_a_stale_install_without_running(
-    tmp_path: Path, capfd: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capfd: pytest.CaptureFixture[str],
 ) -> None:
     files = layout(tmp_path)
     files.fetch(files.packed())
 
-    def command(_environment: ReadableMapping[str, str]) -> int:
+    def command(_environment: OrderedMapping[str, str]) -> int:
         message = "the runner ran its command"
         raise AssertionError(message)
 
@@ -716,8 +746,8 @@ def test_the_runner_reads_the_install_it_checked(
     probe = f"""
 from pathlib import Path
 from sys import addaudithook
-from sm_tools.ci.core.replay_data import Pins
-from sm_tools.ci.shell.replay_data import witnessed
+from sm_tools.core.ci.replay_data import Pins
+from sm_tools.shell.interfaces.ci.replay_data import witnessed
 from std.result import Ok
 
 destination = Path({str(files.destination)!r})

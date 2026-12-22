@@ -4,9 +4,9 @@ lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenOrderedDict
-lazy from std.collections import ReadableMapping
+lazy from std.collections import OrderedMapping
 
-from sm_tools.oracle.shell.relock import same_native_state
+from sm_tools.shell.interfaces.oracle.relock import same_native_state
 
 MEMBERS: Final = FrozenOrderedDict.of({
     "projectid": b"invented-project",
@@ -18,7 +18,9 @@ MEMBERS: Final = FrozenOrderedDict.of({
 
 
 def write(
-    tmp_path: Path, name: str, members: ReadableMapping[str, bytes]
+    tmp_path: Path,
+    name: str,
+    members: OrderedMapping[str, bytes],
 ) -> Path:
     path = tmp_path / name
     with ZipFile(path, "w") as archive:
@@ -41,7 +43,7 @@ def test_rerecord_history_can_differ(tmp_path: Path) -> None:
         "rrdata": b"another-load",
         "rerecords": b"2\n",
     })
-    history = write(tmp_path, "history.lss", changed)
+    history = write(tmp_path, "new-history.lss", changed)
     assert same_native_state(old(tmp_path), new=history)
 
 

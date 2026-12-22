@@ -283,7 +283,9 @@ fn leaving_snapshots_keep_their_numeric_count() {
 #[test]
 fn every_vector_passes() {
     vector_file::check_cases(vectors().iter().map(|vector| {
-        vector_file::check_source(&vector.id, &vector.source);
+        vector_file::check_source(&vector.id, &vector.source)
+            .expect("the case source is recognized");
         vector_file::case_result(&vector.id, &mismatches(vector))
-    }));
+    }))
+    .expect("every vector case passes");
 }

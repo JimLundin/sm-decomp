@@ -154,7 +154,8 @@ fn every_vector_passes() {
     vector_file::check_cases(vectors().iter().map(|vector| {
         let at = format!("{} ({})", vector.id, vector.source);
         vector_file::case_result(&at, &run(vector))
-    }));
+    }))
+    .expect("every vector case passes");
 }
 
 #[test]

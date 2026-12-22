@@ -889,5 +889,6 @@ fn every_vector_passes() {
     vector_file::for_each_case(&vectors, |vector| {
         assert!(!vector.source.is_empty(), "{}: source", vector.id);
         check_vector(vector);
-    });
+    })
+    .expect("the vector suite contains cases");
 }

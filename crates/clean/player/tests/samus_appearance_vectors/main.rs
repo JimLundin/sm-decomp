@@ -108,14 +108,6 @@ enum EnergyChange {
     Fell,
 }
 
-#[expect(
-    clippy::print_stdout,
-    reason = "report how many vectors each appearance test executed"
-)]
-fn report(message: std::fmt::Arguments<'_>) {
-    println!("{message}");
-}
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
@@ -878,8 +870,9 @@ fn run(vector: &Vector, library: &Library) -> Result<(), String> {
 #[test]
 fn every_vector_passes() {
     let (file, library) = read_file();
-    let count = vector_file::check_cases(file.vector.iter().map(|vector| run(vector, &library)));
-    report(format_args!("{count} animation vectors passed"));
+    let count = vector_file::check_cases(file.vector.iter().map(|vector| run(vector, &library)))
+        .expect("every vector case passes");
+    assert_eq!(count, file.vector.len());
 }
 
 #[test]
@@ -1022,8 +1015,9 @@ fn every_sound_opportunity_passes() {
             vector.id
         );
         run_opportunity(vector, &library);
-    });
-    report(format_args!("{count} sound-opportunity vectors passed"));
+    })
+    .expect("the vector suite contains cases");
+    assert_eq!(count, file.opportunity.len());
 }
 
 const fn frame_part(name: PartName) -> FramePart {
@@ -1121,8 +1115,9 @@ fn her_state_at_initialization_is_the_files() {
 #[test]
 fn every_combined_frame_passes() {
     let (file, library) = read_file();
-    let count = vector_file::for_each_case(&file.appearance_work, |work| run_work(work, &library));
-    report(format_args!("{count} combined frames passed"));
+    let count = vector_file::for_each_case(&file.appearance_work, |work| run_work(work, &library))
+        .expect("the vector suite contains cases");
+    assert_eq!(count, file.appearance_work.len());
 }
 
 #[test]

@@ -12,13 +12,12 @@ from std.collections import (
     FrozenOrderedDict,
     FrozenOrderedSet,
     OrderedSequence,
-    ReadableSequence,
 )
 from std.result import Err, Ok
 
-from sm_tools.ci.core.replay_data import INSTALLED
-from sm_tools.ci.core.replay_selection import BASELINE, INDEX
-from sm_tools.faults.core.check_mutants import (
+from sm_tools.core.ci.replay_data import INSTALLED
+from sm_tools.core.ci.replay_selection import BASELINE, INDEX
+from sm_tools.core.faults.check_mutants import (
     DOMAINS,
     MANIFEST,
     PLAYED_RUNNER,
@@ -32,8 +31,16 @@ from sm_tools.faults.core.check_mutants import (
     source_path,
     validate_coverage,
 )
-from sm_tools.faults.shell import check_mutants
-from sm_tools.faults.shell.check_mutants import (
+from sm_tools.core.repository.data import RepositoryDataError
+from sm_tools.shell.application import repository_data
+from sm_tools.shell.application.checkout import ROOT
+from sm_tools.shell.application.engine_runner import (
+    ArtifactSelectionError,
+    CargoBuildError,
+)
+from sm_tools.shell.application.process import output
+from sm_tools.shell.interfaces.faults import check_mutants
+from sm_tools.shell.interfaces.faults.check_mutants import (
     CRASHES,
     Build,
     FrozenInputs,
@@ -50,19 +57,14 @@ from sm_tools.faults.shell.check_mutants import (
     scratch_files,
     sync_tree,
 )
-from sm_tools.shell import repository_data
-from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.engine_runner import (
-    ArtifactSelectionError,
-    CargoBuildError,
-)
-from sm_tools.shell.process import output
+from tests.checkout import indexed_checkout
 from tests.faults.outcomes import (
     ReplayFixture,
     bare_refusal,
     outcome,
     replay_bin,
 )
+from tests.samples import sample
 
 
 def roster() -> FrozenList[Fault]:
@@ -137,7 +139,8 @@ def test_rule_inventory_includes_entries_without_a_fault_or_case(
     )
     with (specs / "world/world-blocks.md").open("a", encoding="utf-8") as spec:
         _ = spec.write("### Untested\n")
-    assert isinstance(catalogue_rules(catalogue_specs(tmp_path)), Err)
+    documents = catalogue_specs(tmp_path)
+    assert isinstance(catalogue_rules(documents), Err)
 
 
 def test_registered_model_needs_one_spec_across_areas(tmp_path: Path) -> None:
@@ -185,17 +188,17 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
     placement = replace(fault, name="placement", rule="VentPlaced")
     unassigned = replace(fault, name="unassigned", rule=None)
 
-    def report(logs: ReadableSequence[str]) -> FrozenList[str]:
+    def report(logs: OrderedSequence[str]) -> FrozenList[str]:
         return rule_coverage(
-            ("PuffTouches", "PuffReach", "VentPlaced"),
-            faults=(fault, placement, unassigned),
+            FrozenList(("PuffTouches", "PuffReach", "VentPlaced")),
+            faults=FrozenList((fault, placement, unassigned)),
             logs=logs,
         )
 
     contact = kill_block(fault)
     other = kill_block(replace(placement, case="other/0-200"))
-    (other_restoration,) = other[2:3]
-    (other_resumed,) = other[5:6]
+    _, _, other_restoration, *_ = other
+    *_, other_resumed, _, _ = other
     *_, contact_pass = contact
     expected = (
         "PuffTouches: unknown",
@@ -226,9 +229,13 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
         "duplicate resumed replay": (*contact[:6], *contact[5:]),
         "duplicate pass": (*contact, *contact[-1:]),
     }).items():
-        assert report(("\n".join(lines),)) == expected, label
-    assert report(("\n".join(contact[:-1]), contact_pass)) == expected
-    assert report(("\n".join((*contact, *kill_block(unassigned))),)) == (
+        assert report(FrozenList(("\n".join(lines),))) == expected, label
+    assert (
+        report(FrozenList(("\n".join(contact[:-1]), contact_pass))) == expected
+    )
+    assert report(
+        FrozenList(("\n".join((*contact, *kill_block(unassigned))),))
+    ) == (
         "PuffTouches: killed through contact",
         *expected[1:],
     )
@@ -243,7 +250,11 @@ def test_rule_credit_requires_its_assigned_fault_and_complete_receipt() -> None:
     )),
 )
 def test_selectable_refuses_missing_or_stale_cache_before_loading_manifest(
-    tmp_path: Path, *, cached: bool, stamped: str | None, status: int
+    tmp_path: Path,
+    *,
+    cached: bool,
+    stamped: str | None,
+    status: int,
 ) -> None:
     environment = (
         FrozenOrderedDict.of({"SM_CACHE": "cache"})
@@ -257,9 +268,12 @@ def test_selectable_refuses_missing_or_stale_cache_before_loading_manifest(
     )
 
 
-def test_selection_preserves_manifest_order_and_original_switches() -> None:
-    inputs, loaded = check_mutants.prepared(ROOT)
-    assert inputs.files.get(ROOT / MANIFEST) == (ROOT / MANIFEST).read_bytes()
+def test_selection_preserves_manifest_order_and_original_switches(
+    tmp_path: Path,
+) -> None:
+    root = indexed_checkout(tmp_path / "source")
+    inputs, loaded = check_mutants.prepared(root)
+    assert inputs.files.get(root / MANIFEST) == (ROOT / MANIFEST).read_bytes()
     assert len(loaded.select()) == len(loaded.faults)
     first, second, *_ = loaded.faults
     pair = replace(second, case=first.case)
@@ -280,12 +294,15 @@ def test_the_build_and_two_selectors_are_mutually_exclusive() -> None:
         ("--name", "zero", "--case", "audio/example"),
     ):
         with pytest.raises(SystemExit) as stopped:
-            _ = check_mutants.faults_parser().parse_args(args)
+            _ = check_mutants.fault_arguments(args)
         assert stopped.value.code == 2
 
 
 def selectable_fixture(
-    folder: Path, *, calls: Path, case: str
+    folder: Path,
+    *,
+    calls: Path,
+    case: str,
 ) -> SelectableTree:
     tree = folder / "source"
     tree.mkdir()
@@ -306,14 +323,13 @@ def selectable_fixture(
 
 
 def test_missing_selectors_stop_before_building(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     fabricated_repository(tmp_path)
     loaded = fault_manifest((tmp_path / MANIFEST).read_text())
     for args in (("--case", "audio/unassigned"), ("--name", "absent")):
-        parsed = check_mutants.faults_parser().parse_args(
-            args, namespace=check_mutants.Arguments()
-        )
+        parsed = check_mutants.fault_arguments(args)
         assert (
             check_mutants.run_selectable(
                 tmp_path,
@@ -327,7 +343,8 @@ def test_missing_selectors_stop_before_building(
 
 
 def test_fault_selection_builds_the_whole_roster_and_runs_one_switch(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     fabricated_repository(tmp_path)
     original = fault_manifest((tmp_path / MANIFEST).read_text())
@@ -359,9 +376,7 @@ def test_fault_selection_builds_the_whole_roster_and_runs_one_switch(
     assert "TIMING selectable build" in capsys.readouterr().out
 
     def run(*args: str) -> int:
-        parsed = check_mutants.faults_parser().parse_args(
-            args, namespace=check_mutants.Arguments()
-        )
+        parsed = check_mutants.fault_arguments(args)
         return check_mutants.run_selectable(
             ROOT,
             inputs=frozen,
@@ -396,7 +411,8 @@ def assert_focused_output(log: str) -> None:
 
 
 def test_list_needs_only_the_index_and_faults(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     fabricated_repository(tmp_path)
     write(
@@ -404,14 +420,14 @@ def test_list_needs_only_the_index_and_faults(
         FABRICATED_INDEX.replace("rules = []", 'rules = ["audio/Sample"]')
         + '[[case]]\nid = "audio/unassigned"\ninputs = "unavailable"\nresponsibilities = ["audio"]\nrules = []\n',
     )
-    assert check_mutants.list_cases((), root=tmp_path) == 0
+    assert check_mutants.list_cases(FrozenList(), root=tmp_path) == 0
     assert capsys.readouterr().out.splitlines() == [
         "audio/example\tzero",
         "audio/unassigned\tno assigned faults",
         "run played --diagnostic row-1/0-9\tstale",
     ]
     selector = "row-1/0-9"
-    assert check_mutants.list_cases((selector,), root=tmp_path) == 0
+    assert check_mutants.list_cases(FrozenList((selector,)), root=tmp_path) == 0
     assert (
         capsys.readouterr().out
         == f"run played --diagnostic {selector}\tstale\n"
@@ -421,10 +437,12 @@ def test_list_needs_only_the_index_and_faults(
     assert FrozenList(loaded.select(case=selector).items()) == ((2, played),)
     assert not loaded.select(case="row-1/0-8")
     for query in ("example", "Sample", "zero"):
-        assert check_mutants.list_cases((query,), root=tmp_path) == 0
+        assert (
+            check_mutants.list_cases(FrozenList((query,)), root=tmp_path) == 0
+        )
         assert capsys.readouterr().out == "audio/example\tzero\n"
     with pytest.raises(SystemExit) as stopped:
-        _ = check_mutants.list_cases(("missing",), root=tmp_path)
+        _ = check_mutants.list_cases(FrozenList(("missing",)), root=tmp_path)
     assert stopped.value.code == 2
 
 
@@ -444,7 +462,8 @@ def test_played_witnesses_use_unambiguous_ordered_movie_cuts(
         "../row-1/0-9",
     ):
         invalid = (indexed, replace(played, case=selector))
-        assert isinstance(validate_coverage(known, faults=invalid), Err)
+        result = validate_coverage(known, faults=FrozenList(invalid))
+        assert isinstance(result, Err)
     write(
         tmp_path / INDEX,
         FABRICATED_INDEX.replace("audio/example", played.case),
@@ -454,7 +473,7 @@ def test_played_witnesses_use_unambiguous_ordered_movie_cuts(
         FABRICATED_BASELINE.replace("audio/example", played.case),
     )
     ambiguous = validate_coverage(
-        coverage_inputs(tmp_path), faults=(played, indexed)
+        coverage_inputs(tmp_path), faults=FrozenList((played, indexed))
     )
     assert isinstance(ambiguous, Err)
     assert "ambiguous replay ID" in str(ambiguous.error)
@@ -465,7 +484,7 @@ def test_the_runner_supplies_replay_data_to_faults_but_not_to_its_build(
 ) -> None:
     command = (
         "from pathlib import Path; from sys import argv; "
-        "from sm_tools.faults.shell.check_mutants import faults; "
+        "from sm_tools.shell.interfaces.faults.check_mutants import faults; "
         "raise SystemExit(faults(argv[1:], root=Path.cwd()))"
     )
     environment = FrozenOrderedDict.of({
@@ -477,7 +496,7 @@ def test_the_runner_supplies_replay_data_to_faults_but_not_to_its_build(
     assert replayed.stdout
 
     build_command = (
-        "from pathlib import Path; from sm_tools.faults.shell.check_mutants import faults; "
+        "from pathlib import Path; from sm_tools.shell.interfaces.faults.check_mutants import faults; "
         "\ntry:\n    faults(('build',), root=Path.cwd())\nexcept FileNotFoundError:\n    raise SystemExit(17)"
     )
     built = output(
@@ -489,7 +508,7 @@ def test_the_runner_supplies_replay_data_to_faults_but_not_to_its_build(
 def test_check_mutants_no_longer_builds_or_replays() -> None:
     for arguments in ((), ("selectable",), ("build",)):
         with pytest.raises(SystemExit):
-            _ = check_mutants.run(arguments, root=ROOT)
+            _ = check_mutants.run(FrozenList(arguments), root=ROOT)
 
 
 def artifact(root: Path, built: Path) -> FrozenOrderedDict[str, object]:
@@ -514,7 +533,9 @@ sys.exit(status)
 
 
 def finishing(
-    root: Path, status: int, rows: ReadableSequence[object]
+    root: Path,
+    status: int,
+    rows: OrderedSequence[object],
 ) -> FrozenOrderedDict[str, str]:
     package = root / "crates/verify"
     metadata = FrozenOrderedDict.of({
@@ -540,7 +561,9 @@ def finishing(
 def test_build_failure_cannot_execute_a_stale_artifact(tmp_path: Path) -> None:
     stale = tmp_path / "replay"
     _ = stale.write_bytes(b"stale executable")
-    environment = finishing(tmp_path, 101, (artifact(tmp_path, stale),))
+    environment = finishing(
+        tmp_path, 101, FrozenList((artifact(tmp_path, stale),))
+    )
     with pytest.raises(CargoBuildError):
         _ = build_executable(
             tmp_path, target=tmp_path / "build", environment=environment
@@ -564,12 +587,12 @@ def test_cargo_reported_artifact_is_required_and_respects_its_location(
             }),
         ),
     ):
-        refused = finishing(tmp_path, 0, rows)
+        refused = finishing(tmp_path, 0, FrozenList(rows))
         with pytest.raises(ArtifactSelectionError):
             _ = build_executable(
                 tmp_path, target=tmp_path / "build", environment=refused
             )
-    environment = finishing(tmp_path, 0, (built,))
+    environment = finishing(tmp_path, 0, FrozenList((built,)))
     found = build_executable(
         tmp_path, target=tmp_path / "build", environment=environment
     )
@@ -577,7 +600,8 @@ def test_cargo_reported_artifact_is_required_and_respects_its_location(
 
 
 def test_a_failed_build_names_the_fault_each_error_is_in(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     source = b"fn f() { match ::gamma_rt::active() { /* fault 1 */ 1 => { x }, /* original */ _ => { y } } }"
     write(tmp_path / "src/lib.rs", source.decode())
@@ -600,7 +624,7 @@ def test_a_failed_build_names_the_fault_each_error_is_in(
         "reason": "compiler-message",
         "message": FrozenOrderedDict.of({"level": "warning"}),
     })
-    environment = finishing(tmp_path, 101, (warning, error))
+    environment = finishing(tmp_path, 101, FrozenList((warning, error)))
     fault = Fault(
         name="sample",
         responsibility="audio",
@@ -613,7 +637,7 @@ def test_a_failed_build_names_the_fault_each_error_is_in(
         _ = build_executable(
             tmp_path,
             target=tmp_path / "build",
-            faults=(fault,),
+            faults=FrozenList((fault,)),
             environment=environment,
         )
     named = "fault sample does not compile: cannot find value `x` in this scope"
@@ -635,7 +659,10 @@ def dirty_repository(tmp_path: Path) -> Path:
 
 
 def refuses_then_restores(
-    inputs: FrozenInputs, root: Path, path: Path, changed: bytes
+    inputs: FrozenInputs,
+    root: Path,
+    path: Path,
+    changed: bytes,
 ) -> None:
     original = path.read_bytes() if path.exists() else None
     _ = path.write_bytes(changed)
@@ -776,7 +803,8 @@ def test_each_failure_is_named_by_its_fault_or_baseline_case(
 
 
 def test_failed_floor_keeps_the_native_reason_and_reproduction(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     message = "replay baseline: Digest\nReproduce with run case audio/example"
     killed = (1, outcome("difference"))
@@ -787,7 +815,8 @@ def test_failed_floor_keeps_the_native_reason_and_reproduction(
 
 
 def test_a_failed_fault_run_ends_with_the_line_naming_its_failures(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     loaded = Manifest(
         faults=FrozenList(
@@ -937,9 +966,8 @@ def test_supported_responsibilities_cannot_lose_faults() -> None:
         replace(first, rule="samus-movement/DoesNotExist"),
         replace(first, rule="shared-random/AdvanceRandom"),
     ):
-        assert isinstance(
-            validate_coverage(known, faults=(changed, *rest)), Err
-        )
+        result = validate_coverage(known, faults=FrozenList((changed, *rest)))
+        assert isinstance(result, Err)
 
 
 def test_every_case_rule_is_a_catalogue_entry() -> None:
@@ -950,9 +978,8 @@ def test_every_case_rule_is_a_catalogue_entry() -> None:
     )
     missing = min(declared - FrozenOrderedSet(fault.rule for fault in faults))
     published = FrozenList(rule for rule in known.rules if rule != missing)
-    assert isinstance(
-        validate_coverage(replace(known, rules=published), faults=faults), Err
-    )
+    result = validate_coverage(replace(known, rules=published), faults=faults)
+    assert isinstance(result, Err)
 
 
 def test_every_anchor_names_one_place_in_its_source() -> None:
@@ -983,7 +1010,7 @@ def fabricated_repository(root: Path) -> None:
             "",
         )),
     )
-    write(root / PLAYED_RUNNER, "let held = pad;\n")
+    write(root / PLAYED_RUNNER, sample("held_pad"))
 
 
 FABRICATED_INDEX: Final = """format = 2
@@ -1015,16 +1042,18 @@ def test_manifest_validation_checks_anchors_without_building(
     fabricated_repository(tmp_path)
     source = tmp_path / "crates/game/src/production.rs"
     for text, unique in (
-        ("let elapsed = measured;\n", True),
-        ("let elapsed = sampled;\n", False),
-        ("let a = measured;\nlet b = measured;\n", False),
+        (sample("elapsed_measured"), True),
+        (sample("elapsed_sampled"), False),
+        (sample("ambiguous_measurements"), False),
     ):
         write(source, text)
         if unique:
-            assert check_mutants.run(("validate",), root=tmp_path) == 0
+            assert (
+                check_mutants.run(FrozenList(("validate",)), root=tmp_path) == 0
+            )
         else:
             with pytest.raises(ValueError, check=bare_refusal):
-                _ = check_mutants.run(("validate",), root=tmp_path)
+                _ = check_mutants.run(FrozenList(("validate",)), root=tmp_path)
 
 
 def test_manifest_keeps_each_spelling_of_the_same_source(
@@ -1053,14 +1082,14 @@ def test_a_source_that_resolves_outside_its_owners_is_refused(
 ) -> None:
     fabricated_repository(tmp_path)
     outside = tmp_path / "crates/other/src/lib.rs"
-    write(outside, "let elapsed = measured;\n")
+    write(outside, sample("elapsed_measured"))
     adapter = tmp_path / "crates/game/src/production.rs"
     adapter.parent.mkdir(parents=True)
     adapter.symlink_to(outside)
     with pytest.raises(ValueError, check=bare_refusal):
-        _ = check_mutants.run(("validate",), root=tmp_path)
+        _ = check_mutants.run(FrozenList(("validate",)), root=tmp_path)
     adapter.unlink()
-    write(adapter, "let elapsed = measured;\n")
+    write(adapter, sample("elapsed_measured"))
     owned = tmp_path / "crates/game/src/production/owned.rs"
     write(
         tmp_path / MANIFEST,
@@ -1070,7 +1099,7 @@ def test_a_source_that_resolves_outside_its_owners_is_refused(
     owned.parent.mkdir(parents=True, exist_ok=True)
     owned.symlink_to(outside)
     with pytest.raises(ValueError, check=bare_refusal):
-        _ = check_mutants.run(("validate",), root=tmp_path)
+        _ = check_mutants.run(FrozenList(("validate",)), root=tmp_path)
 
 
 def test_a_fault_in_the_exact_encoder_is_owned(tmp_path: Path) -> None:
@@ -1083,8 +1112,8 @@ def test_a_fault_in_the_exact_encoder_is_owned(tmp_path: Path) -> None:
             'file = "crates/game/src/exact/light.rs"',
         ),
     )
-    write(tmp_path / "crates/game/src/exact/light.rs", "let lit = measured;\n")
-    assert check_mutants.run(("validate",), root=tmp_path) == 0
+    write(tmp_path / "crates/game/src/exact/light.rs", sample("lit_measured"))
+    assert check_mutants.run(FrozenList(("validate",)), root=tmp_path) == 0
 
 
 def test_a_fault_in_the_content_loader_is_owned(tmp_path: Path) -> None:
@@ -1098,9 +1127,9 @@ def test_a_fault_in_the_content_loader_is_owned(tmp_path: Path) -> None:
         ),
     )
     write(
-        tmp_path / "crates/game/src/content/loader.rs", "let set = measured;\n"
+        tmp_path / "crates/game/src/content/loader.rs", sample("set_measured")
     )
-    assert check_mutants.run(("validate",), root=tmp_path) == 0
+    assert check_mutants.run(FrozenList(("validate",)), root=tmp_path) == 0
 
 
 def test_a_baseline_case_without_an_expected_outcome_stops_validation(
@@ -1109,7 +1138,7 @@ def test_a_baseline_case_without_an_expected_outcome_stops_validation(
     baseline = tmp_path / "baseline.toml"
     committed = ROOT / "scenarios/replay/baseline.toml"
     write(baseline, committed.read_text() + '[[case]]\nid = "audio/other"\n')
-    with pytest.raises(repository_data.RepositoryDataError):
+    with pytest.raises(RepositoryDataError):
         _ = repository_data.baseline(baseline)
 
 
@@ -1124,7 +1153,7 @@ def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
     ended = receipt(played_report("End"), case=case)
     assert ended is not None
     assert ended.passed
-    observed = FrozenOrderedDict.of({
+    observed: FrozenOrderedDict[str, object] = FrozenOrderedDict.of({
         "id": case,
         "report": stopped.strip(),
         "outcome": FrozenOrderedDict.of({"status": "difference"}),
@@ -1154,9 +1183,7 @@ def test_a_played_run_kills_on_any_difference_or_data_failure() -> None:
     for result, killed in (
         (played(0, stopped), True),
         (
-            played(
-                1, 'replay: played: DataFailure { cut: None, source: "pad" }'
-            ),
+            played(1, sample("data_failure")),
             True,
         ),
         (
@@ -1195,7 +1222,7 @@ def test_a_played_startup_result_other_than_a_data_failure_is_invalid() -> None:
         after="stale.held",
         case="row-1/0-9",
     )
-    startup = 'replay: played: Unsupported { cut: None, dependency: "pad" }'
+    startup = sample("unsupported")
     found = detected(
         fault, replay=replay(1, startup, fault.case), crashes=CRASHES
     )

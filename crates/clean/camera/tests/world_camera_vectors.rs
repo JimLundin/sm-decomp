@@ -474,7 +474,8 @@ fn every_vector_passes() {
         .chain(file.lead_vector.into_iter().map(run_lead));
     vector_file::check_cases(
         results.map(|(id, result)| result.map_err(|error| format!("{id}: {error}"))),
-    );
+    )
+    .expect("every vector case passes");
 }
 
 const ONE: &str = r#"

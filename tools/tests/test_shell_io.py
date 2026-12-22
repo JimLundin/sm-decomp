@@ -1,3 +1,4 @@
+from operator import add
 from sys import executable
 from typing import Final
 lazy from pathlib import Path
@@ -5,7 +6,12 @@ lazy from pathlib import Path
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 
-from sm_tools.shell.process import foreground, output, timed
+from sm_tools.shell.application.process import (
+    folded_lines,
+    foreground,
+    output,
+    timed,
+)
 
 CHILD: Final = """
 import os, signal, socket, sys
@@ -42,8 +48,9 @@ with socket.socket(socket.AF_UNIX) as completion:
 PARENT: Final = """
 import os, socket, sys
 from subprocess import STDOUT, CalledProcessError, TimeoutExpired
-from sm_tools.ci.shell.check_output import stream_checks
-from sm_tools.shell.process import foreground, lines, output, streamed, tee, timed
+from sm_tools.shell.interfaces.ci.check_output import stream_checks
+from sm_tools.shell.application.process import foreground, lines, output, streamed, timed
+from sm_tools.shell.interfaces.console import tee
 
 command = (sys.executable, "-c", sys.argv[1], sys.argv[3])
 with socket.socket(socket.AF_UNIX) as listener:
@@ -112,7 +119,9 @@ with socket.socket(socket.AF_UNIX) as listener:
     )),
 )
 def test_aborted_command_stops_descendants_before_its_lease_ends(
-    runner: str, ending: str, tmp_path: Path
+    runner: str,
+    ending: str,
+    tmp_path: Path,
 ) -> None:
     command = timed(
         executable,
@@ -134,7 +143,7 @@ def test_interrupted_file_work_finishes_before_the_caller_releases_its_files(
     script = """
 import os, signal, threading
 from pathlib import Path
-from sm_tools.shell.io import file_task
+from sm_tools.shell.application.io import file_task
 
 released = threading.Event()
 path = Path("published")
@@ -152,6 +161,20 @@ except KeyboardInterrupt:
     result = timed(executable, "-c", script, cwd=tmp_path, timeout=10)
     assert result.returncode == 0, result.stderr
     assert result.stdout == "complete\n"
+
+
+def test_folded_lines_keeps_merged_order_and_failure_status() -> None:
+    script = """
+import os
+os.write(1, b"first\\n")
+os.write(2, b"second\\n")
+os.write(1, b"third")
+raise SystemExit(7)
+"""
+    result = folded_lines(
+        FrozenList((executable, "-c", script)), initial="", consume=add
+    )
+    assert result == ("first\nsecond\nthird", 7)
 
 
 def test_binary_output_retains_stdin_and_failure_output() -> None:
@@ -208,7 +231,7 @@ print(sys.argv[1], file=sys.stderr)
         (tmp_path / "answers").open("wb") as answers,
     ):
         result = foreground(
-            (executable, "-c", script, tmp_path),
+            FrozenList((executable, "-c", script, str(tmp_path))),
             stdout=answers,
             stderr=errors,
         )

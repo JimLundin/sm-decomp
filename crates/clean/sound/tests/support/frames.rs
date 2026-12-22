@@ -79,6 +79,9 @@ fn check_frame_cut(expect: &FrameCut, state: &State, group: SoundGroup, label: &
     }
 }
 pub fn frame_vector(row: &FrameRow, mix: &SongMix) {
+    if let Some(source) = &row.source {
+        assert!(!source.trim().is_empty(), "{} has an empty source", row.id);
+    }
     let group = row.group;
     let (mut state, tracks) = frame_state(row, mix);
     let mut content = content(every_cue_clip(), tracks);

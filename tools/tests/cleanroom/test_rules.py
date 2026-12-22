@@ -1,30 +1,29 @@
+from pathlib import Path
 from shutil import copytree
 from sys import executable
 from typing import Final
-lazy from pathlib import Path
 
 import pytest
-from std.collections import (
-    FrozenList,
-    FrozenOrderedDict,
-    OrderedSequence,
-    ReadableSequence,
-)
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 
-from sm_tools.cleanroom.core.layering import module_of
-from sm_tools.cleanroom.core.rules import Policy
-from sm_tools.cleanroom.core.source_rules import zero_or_one
-from sm_tools.cleanroom.core.tokens import literal_path
-from sm_tools.cleanroom.shell.rules import UnreadableError, check, load_policy
-from sm_tools.repository.core.rust import Kind, Token, typed_tokens
-from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.process import output
+from sm_tools.core.cleanroom.layering import module_of
+from sm_tools.core.cleanroom.rules import Policy
+from sm_tools.core.cleanroom.source_rules import zero_or_one
+from sm_tools.core.cleanroom.tokens import literal_path
+from sm_tools.core.repository.rust import Kind, Token, typed_tokens
+from sm_tools.shell.application.checkout import ROOT
+from sm_tools.shell.application.cleanroom.rules import (
+    UnreadableError,
+    check,
+    load_policy,
+)
+from sm_tools.shell.application.process import output
 
 FIXTURES: Final = ROOT / "tools/tests/data/cleanroom/rule_fixtures"
 PACKAGE: Final = '[package]\nname = "demo"\nedition.workspace = true\n\n'
 LINTS: Final = "[lints]\nworkspace = true\n\n"
 MIN_FIXTURES: Final = 70
-CLEANROOM: Final = "from sm_tools.cleanroom.shell.cleanroom.cli import main; raise SystemExit(main())"
+CLEANROOM: Final = "from sm_tools.shell.interfaces.cleanroom.cleanroom.cli import main; raise SystemExit(main())"
 
 
 def tags(root: Path, policy: Policy | None = None) -> OrderedSequence[str]:
@@ -32,8 +31,15 @@ def tags(root: Path, policy: Policy | None = None) -> OrderedSequence[str]:
     return FrozenList(finding.text() for finding in found)
 
 
-def refused(found: ReadableSequence[str], tag: str) -> bool:
+def refused(found: OrderedSequence[str], tag: str) -> bool:
     return any(f": {tag}: " in finding for finding in found)
+
+
+def materialized(source: Path, destination: Path) -> Path:
+    root = copytree(source, destination)
+    for template in root.rglob("*.rs.in"):
+        _ = template.rename(template.with_suffix(""))
+    return root
 
 
 def test_the_clean_fixture_passes(demo: Path) -> None:
@@ -41,15 +47,13 @@ def test_the_clean_fixture_passes(demo: Path) -> None:
 
 
 def test_every_other_fixture_is_refused_by_its_tag(tmp_path: Path) -> None:
-    other = tmp_path / "include-path__other-spec"
-    _ = copytree(FIXTURES / other.name, other)
+    suite = materialized(FIXTURES, tmp_path / "fixtures")
+    other = suite / "include-path__other-spec"
     spec = other / "docs/behaviours/game/other.md"
     spec.parent.mkdir(parents=True, exist_ok=True)
     _ = spec.write_text("# Other\n", encoding="utf-8")
     fixtures = FrozenList(
-        other if path.name == other.name else path
-        for path in sorted(FIXTURES.iterdir())
-        if "__" in path.name
+        path for path in sorted(suite.iterdir()) if "__" in path.name
     )
     unrefused = FrozenList(
         path.name for path in fixtures if not refused(tags(path), tag_of(path))
@@ -65,8 +69,7 @@ def tag_of(fixture: Path) -> str:
 
 @pytest.fixture
 def demo(tmp_path: Path) -> Path:
-    root = tmp_path / "root"
-    _ = copytree(FIXTURES / "clean", root)
+    root = materialized(FIXTURES / "clean", tmp_path / "root")
     spec = root / "docs/behaviours/game/demo.md"
     spec.parent.mkdir(parents=True, exist_ok=True)
     _ = spec.write_text(
@@ -233,20 +236,25 @@ def test_a_literal_path_is_a_plain_or_raw_string() -> None:
 
 
 @pytest.mark.parametrize(
-    "path",
+    "page_name",
     FrozenList((
         "research/demo.md",
         "research/game/demo.decode.md",
         "game/demo.gaps.md",
     )),
 )
-def test_research_cannot_stand_in_for_a_spec(demo: Path, path: str) -> None:
-    notes = demo / "docs/behaviours" / path
+def test_research_cannot_stand_in_for_a_spec(
+    demo: Path,
+    page_name: str,
+) -> None:
+    notes = demo / "docs/behaviours" / page_name
     notes.parent.mkdir(parents=True, exist_ok=True)
     _ = notes.write_text("# Notes\n", encoding="utf-8")
     test = demo / "crates/clean/demo/tests/spec.rs"
     spec = test.read_text(encoding="utf-8")
-    _ = test.write_text(spec.replace("game/demo.md", path), encoding="utf-8")
+    _ = test.write_text(
+        spec.replace("game/demo.md", page_name), encoding="utf-8"
+    )
     assert refused(tags(demo), "include-path")
 
 
@@ -280,7 +288,8 @@ def test_a_crate_reads_the_spec_and_vectors_of_each_domain_it_holds(
     "loader", FrozenList(("read", "companion", "load", "load_vectors"))
 )
 def test_vector_helpers_keep_domain_checks_on_nested_reads(
-    demo: Path, loader: str
+    demo: Path,
+    loader: str,
 ) -> None:
     target = demo / "crates/clean/demo/tests/vectors.rs"
 
@@ -299,7 +308,8 @@ def test_vector_helpers_keep_domain_checks_on_nested_reads(
 
 @pytest.mark.parametrize("name", FrozenList(("NonEmpty", "Indexed")))
 def test_vector_types_still_require_the_owned_file(
-    demo: Path, name: str
+    demo: Path,
+    name: str,
 ) -> None:
     target = demo / "crates/clean/demo/tests/vectors.rs"
     types = f"use vector_file::{name}; struct Cases(vector_file::{name}<u8>);"
@@ -347,7 +357,10 @@ def cleanroom(*args: str) -> tuple[str, bool]:
 
 def test_the_command_reports_and_fails_on_findings(demo: Path) -> None:
     clean, failed_clean = cleanroom("check", str(demo))
-    found, failed = cleanroom("check", str(FIXTURES / "lints-key__missing"))
+    missing = materialized(
+        FIXTURES / "lints-key__missing", demo.parent / "missing"
+    )
+    found, failed = cleanroom("check", str(missing))
     assert (clean, failed_clean) == ("rules: 0 findings\n", False)
     assert failed
     lints_key = "lints-key: no `[lints] workspace = true`"

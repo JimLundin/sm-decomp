@@ -272,5 +272,6 @@ fn every_vector_passes() {
     let vectors = vectors();
     vector_file::for_each_case(&vectors, |vector| {
         check_after(&run(vector), vector);
-    });
+    })
+    .expect("the vector suite contains cases");
 }

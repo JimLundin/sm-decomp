@@ -782,7 +782,8 @@ fn every_vector_passes() {
             Source::Recorded => run_recorded(vector, &encounter, &names, &file),
         };
         vector_file::case_result(&vector.id, &differences)
-    }));
+    }))
+    .expect("every vector case passes");
 }
 
 #[test]

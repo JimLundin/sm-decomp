@@ -600,14 +600,6 @@ fn check_reach(vector: &AppendVector) {
     );
 }
 
-#[expect(
-    clippy::print_stdout,
-    reason = "report how many ordinary append vectors ran"
-)]
-fn report(count: usize) {
-    println!("{count} ordinary append vectors passed");
-}
-
 #[test]
 fn every_ordinary_append_vector_passes() {
     let file = read();
@@ -631,5 +623,4 @@ fn every_ordinary_append_vector_passes() {
             Example::Reach => check_reach(vector),
         }
     }
-    report(file.append.len());
 }

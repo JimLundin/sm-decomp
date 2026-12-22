@@ -8,9 +8,10 @@ dependencies = [
     "markdown-it-py==4.3.0",
     "msgspec==0.23.0",
     "librarian",
+    "standards-cli",
     "standards-python",
     "standards-rust",
-    "pydantic",
+    "standards-typescript",
     "std",
     "tomli-w",
     "tree-sitter==0.27.0",
@@ -18,28 +19,28 @@ dependencies = [
 ]
 
 [project.scripts]
-adjusted-vectors-run = "sm_tools.commands.adjusted_vectors_run.__main__:main"
-cleanroom = "sm_tools.cleanroom.shell.cleanroom.__main__:main"
-copies = "sm_tools.commands.copies.__main__:main"
-check-mutants = "sm_tools.commands.check_mutants.__main__:main"
-ci-steps = "sm_tools.commands.ci_steps.__main__:main"
-design = "sm_tools.commands.design.__main__:main"
-engine-size = "sm_tools.commands.engine_size.__main__:main"
-crate-rules = "sm_tools.commands.crate_rules.__main__:main"
-codebase-report = "sm_tools.commands.codebase_report.__main__:main"
-game-boundary = "sm_tools.commands.game_boundary.__main__:main"
-video-write = "sm_tools.commands.video_write.__main__:main"
-lane = "sm_tools.commands.lane.__main__:main"
-literals = "sm_tools.commands.literals.__main__:main"
-mechanisms = "sm_tools.commands.mechanisms.__main__:main"
-oracle = "sm_tools.commands.oracle.__main__:main"
-prereview = "sm_tools.commands.prereview.__main__:main"
-replay-data = "sm_tools.commands.replay_data.__main__:main"
-report = "sm_tools.commands.report.__main__:main"
-run = "sm_tools.commands.run.__main__:main"
-rust-comments = "sm_tools.commands.rust_comments.__main__:main"
-verify-imports = "sm_tools.commands.verify_imports.__main__:main"
-volume = "sm_tools.commands.volume.__main__:main"
+adjusted-vectors-run = "sm_tools.shell.interfaces.commands.adjusted_vectors_run.__main__:main"
+cleanroom = "sm_tools.shell.interfaces.cleanroom.cleanroom.__main__:main"
+copies = "sm_tools.shell.interfaces.commands.copies.__main__:main"
+check-mutants = "sm_tools.shell.interfaces.commands.check_mutants.__main__:main"
+ci-steps = "sm_tools.shell.interfaces.commands.ci_steps.__main__:main"
+design = "sm_tools.shell.interfaces.commands.design.__main__:main"
+engine-size = "sm_tools.shell.interfaces.commands.engine_size.__main__:main"
+crate-rules = "sm_tools.shell.interfaces.commands.crate_rules.__main__:main"
+codebase-report = "sm_tools.shell.interfaces.commands.codebase_report.__main__:main"
+game-boundary = "sm_tools.shell.interfaces.commands.game_boundary.__main__:main"
+video-write = "sm_tools.shell.interfaces.commands.video_write.__main__:main"
+lane = "sm_tools.shell.interfaces.commands.lane.__main__:main"
+literals = "sm_tools.shell.interfaces.commands.literals.__main__:main"
+mechanisms = "sm_tools.shell.interfaces.commands.mechanisms.__main__:main"
+oracle = "sm_tools.shell.interfaces.commands.oracle.__main__:main"
+prereview = "sm_tools.shell.interfaces.commands.prereview.__main__:main"
+replay-data = "sm_tools.shell.interfaces.commands.replay_data.__main__:main"
+report = "sm_tools.shell.interfaces.commands.report.__main__:main"
+run = "sm_tools.shell.interfaces.commands.run.__main__:main"
+rust-comments = "sm_tools.shell.interfaces.commands.rust_comments.__main__:main"
+verify-imports = "sm_tools.shell.interfaces.commands.verify_imports.__main__:main"
+volume = "sm_tools.shell.interfaces.commands.volume.__main__:main"
 
 [build-system]
 requires = ["uv_build>=0.13,<0.14"]
@@ -52,15 +53,8 @@ dev = [
     "mutmut; sys_platform != 'win32'",
 ]
 
-[tool.uv]
-required-version = ">=0.13"
-
-[tool.uv.sources]
-checks = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "checks", rev = "f34c4e59b35f26b741045414952c7d44383da07a" }
-standards-python = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/python", rev = "f34c4e59b35f26b741045414952c7d44383da07a" }
-standards-rust = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/rust", rev = "f34c4e59b35f26b741045414952c7d44383da07a" }
-librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "de17e1a2a5a7e8006ec53a9eeb949e5c68ead1c1" }
-std = { git = "https://github.com/orchestra-dev/std.git", rev = "43a209fc2bfe7894fc526e41e5bdace4b4fc40a3" }
+[tool.standards]
+test_tools = ["NODE", "RUST", "UV"]
 
 [tool.importlinter]
 root_package = "sm_tools"
@@ -68,15 +62,53 @@ root_package = "sm_tools"
 [[tool.importlinter.contracts]]
 name = "core is the bottom layer"
 type = "layers"
-containers = ["sm_tools.ci", "sm_tools.cleanroom", "sm_tools.faults", "sm_tools.lane", "sm_tools.oracle", "sm_tools.repository"]
+containers = ["sm_tools"]
 layers = ["(__main__)", "shell", "core"]
 exhaustive = true
 
 [[tool.importlinter.contracts]]
-name = "the shared core is below the shared shell"
-type = "layers"
-containers = ["sm_tools"]
-layers = ["commands", "shell", "core"]
+name = "interfaces reach infrastructure only through the application"
+type = "forbidden"
+source_modules = ["sm_tools.shell.interfaces"]
+forbidden_modules = ["sm_tools.shell.infrastructure"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "nothing below the interfaces imports them"
+type = "forbidden"
+source_modules = ["sm_tools.shell.application", "sm_tools.shell.infrastructure"]
+forbidden_modules = ["sm_tools.shell.interfaces"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "infrastructure never calls the application"
+type = "forbidden"
+source_modules = ["sm_tools.shell.infrastructure"]
+forbidden_modules = ["sm_tools.shell.application"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "the application reaches shared infrastructure only through stores"
+type = "forbidden"
+source_modules = ["sm_tools.shell.application"]
+forbidden_modules = ["sm_tools.shell.infrastructure.shared"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "shared infrastructure has no domain vocabulary"
+type = "forbidden"
+source_modules = ["sm_tools.shell.infrastructure.shared"]
+forbidden_modules = ["sm_tools.core"]
+
+[[tool.importlinter.contracts]]
+name = "stores stand alone"
+type = "independence"
+modules = ["sm_tools.shell.infrastructure.*"]
+ignore_imports = [
+    "sm_tools.shell.infrastructure.** -> sm_tools.shell.infrastructure.shared",
+    "sm_tools.shell.infrastructure.** -> sm_tools.shell.infrastructure.shared.**",
+]
+unmatched_ignore_imports_alerting = "none"
 
 [tool.basedpyright]
 typeCheckingMode = "all"

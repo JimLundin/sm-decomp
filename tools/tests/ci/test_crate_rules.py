@@ -5,44 +5,48 @@ lazy from collections.abc import Iterator
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 
-from sm_tools.ci.core.crate_rules import inventory_findings, source_findings
-from sm_tools.ci.shell.crate_rules import dependencies, fixture_findings
-from sm_tools.repository.shell.cargo_graph import read_graph
+from sm_tools.core.ci.crate_rules import source_findings
+from sm_tools.shell.interfaces.ci.crate_rules import (
+    check_inventory,
+    dependencies,
+    fixture_findings,
+)
+from tests.samples import Sample, rust_text, sample
 
 ASSET: Final = "crates/data/src/assets/scene.rs"
 GAME: Final = "crates/game/src/state.rs"
 REPLAY: Final = "crates/verify/src/replay.rs"
 
 
-def rules(text: str, path: str = GAME) -> Iterator[str]:
+def rules(text: str, source_name: str = GAME) -> Iterator[str]:
     return (
         found.rule
-        for found in source_findings(FrozenOrderedDict(((path, text),)))
+        for found in source_findings(FrozenOrderedDict(((source_name, text),)))
     )
 
 
-def lines(text: str, path: str) -> Iterator[int]:
+def lines(text: str, source_name: str) -> Iterator[int]:
     return (
         found.line
-        for found in source_findings(FrozenOrderedDict(((path, text),)))
+        for found in source_findings(FrozenOrderedDict(((source_name, text),)))
     )
 
 
 @pytest.mark.parametrize(
     ("code", "rule"),
     FrozenList((
-        ("let probes = 1;", "rule 4 (no probe or observer)"),
+        (Sample(name="probes"), "rule 4 (no probe or observer)"),
         ("struct Observer;", "rule 4 (no probe or observer)"),
         ("const A: u32 = 0x7E_0AF6;", "rule 5 (no SNES address literal)"),
-        ("let a = 0x7f1234;", "rule 5 (no SNES address literal)"),
-        ('let s = "at $80:8000";', "rule 5 (no SNES address literal)"),
-        ("let a = 0x9F_8000;", "rule 5 (no SNES address literal)"),
-        ("let a = 0x2100;", "rule 5 (no SNES address literal)"),
-        ("let a = 0x4372;", "rule 5 (no SNES address literal)"),
+        (Sample(name="address_wram"), "rule 5 (no SNES address literal)"),
+        (Sample(name="address_string"), "rule 5 (no SNES address literal)"),
+        (Sample(name="address_banked"), "rule 5 (no SNES address literal)"),
+        (Sample(name="address_ppu"), "rule 5 (no SNES address literal)"),
+        (Sample(name="address_dma"), "rule 5 (no SNES address literal)"),
         ("#![ expect (clippy::x)]", "K8 (no expect)"),
         ("fn func_80_8000() {}", "K9 (no routine-label names)"),
         (
-            "make_address(0xb2, 0x8123);",
+            Sample(name="split_address"),
             "rule 5 (no split SNES address literal)",
         ),
         (
@@ -85,21 +89,22 @@ def lines(text: str, path: str) -> Iterator[int]:
         ("pub(super) struct r#Colour;", "Colour"),
     )),
 )
-def test_each_rule_finds_its_form(code: str, rule: str) -> None:
-    assert rule in rules(code)
+def test_each_rule_finds_its_form(code: str | Sample, rule: str) -> None:
+    text = rust_text(code)
+    assert rule in rules(text)
 
 
 @pytest.mark.parametrize(
     "code",
     FrozenList((
-        "let probed = 1;",
-        "let a = 0x7E12345;",
-        "let a = 0x4380;",
+        Sample(name="probed"),
+        Sample(name="larger_integer"),
+        Sample(name="beyond_dma"),
         "#[expected]",
         "fn my_func_808000() {}",
         "fn loc_8080001() {}",
         "let _ = BusAddress { bank: source.bank, offset };",
-        'let _ = "BusAddress { bank: 0x7e, offset }";',
+        Sample(name="quoted_address"),
         "// make_address(0xb2, 0x8123);",
         "/* fn admit(wram: &[u8]) {} */",
         "let _: [u16; 2] = [0x7e, 0xffff];",
@@ -107,8 +112,9 @@ def test_each_rule_finds_its_form(code: str, rule: str) -> None:
         "use render::Colour;\n// struct Colour;\nstruct Colourful;",
     )),
 )
-def test_the_neighbours_of_each_form_pass(code: str) -> None:
-    assert FrozenList(rules(code)) == FrozenList()
+def test_the_neighbours_of_each_form_pass(code: str | Sample) -> None:
+    text = rust_text(code)
+    assert FrozenList(rules(text)) == FrozenList()
 
 
 def test_rules_keep_to_their_crates() -> None:
@@ -123,7 +129,7 @@ def test_rules_keep_to_their_crates() -> None:
 
 
 def test_colour_is_declared_only_by_its_owners() -> None:
-    code = "struct /* ... */\nColour(u16);"
+    code = sample("colour_declaration")
     assert FrozenList(lines(code, "crates/clean/hud/src/lib.rs")) == FrozenList((
         1,
     ))
@@ -207,7 +213,7 @@ CRATE_TABLE: Final = b'engine = ["types"]\ntypes = []\n'
 
 
 def inventory(data: bytes) -> Iterator[str]:
-    found = inventory_findings(read_graph(WORKSPACE), table=dependencies(data))
+    found = check_inventory(WORKSPACE, ledger=data)
     return (finding.detail for finding in found)
 
 
@@ -288,9 +294,9 @@ def test_crate_rules_reject_raw_video_writes() -> None:
 @pytest.mark.parametrize(
     "code",
     FrozenList((
-        "struct Scene { source: RomAddress }",
+        Sample(name="asset_address"),
         "struct Scene(pub crate::dma::BusAddress);",
-        "struct Scene { upload: Vec<u8> }",
+        Sample(name="asset_bytes"),
         "struct Scene(std :: vec :: Vec< /* value */ ::core::primitive::u16>);",
         "struct Scene { upload: alloc::boxed::Box<[u8]> }",
         "struct Scene { upload: Option<std::sync::Arc<[u16]>> }",
@@ -300,9 +306,10 @@ def test_crate_rules_reject_raw_video_writes() -> None:
     )),
 )
 def test_asset_struct_fields_refuse_raw_transfers_and_addresses(
-    code: str,
+    code: str | Sample,
 ) -> None:
-    assert FrozenList(rules(code, ASSET)) == FrozenList(("asset field",))
+    text = rust_text(code)
+    assert FrozenList(rules(text, ASSET)) == FrozenList(("asset field",))
 
 
 @pytest.mark.parametrize(
@@ -339,7 +346,7 @@ def test_asset_rule_skips_test_files_and_other_crates() -> None:
         "#[derive(Serialize)] struct Saved { pressed: bool }",
         "enum Pose { Hidden(Option<::core::primitive::bool>) }",
         "type State = (u16, [std::primitive::bool; 4]);",
-        "const FLAG: bool = true;",
+        Sample(name="bool_flag"),
         "fn sample() { let flags = [true, false]; }",
         "fn sample() { let _: [bool; 4] = ready(); }",
         '#[serde(rename = "pose", from /* wire */ = r#"Vec<bool>"#)] enum Pose { Hidden }',
@@ -352,8 +359,11 @@ def test_asset_rule_skips_test_files_and_other_crates() -> None:
         "fn sample() { let read = core::primitive::bool::deserialize; }",
     )),
 )
-def test_named_cases_find_explicit_storage_and_wire_adapters(code: str) -> None:
-    assert FrozenList(rules(code, REPLAY)) == ("named case",)
+def test_named_cases_find_explicit_storage_and_wire_adapters(
+    code: str | Sample,
+) -> None:
+    text = rust_text(code)
+    assert FrozenList(rules(text, REPLAY)) == ("named case",)
 
 
 def test_named_cases_allow_predicates_named_wires_and_hardware_words() -> None:

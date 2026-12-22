@@ -2,38 +2,39 @@ from typing import Final, assert_never
 lazy from pathlib import Path, PurePosixPath
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 from std.result import Err, Ok
 lazy from std.result import Result
 
 from sm_tools.core.engine_runner import BuildError
-from sm_tools.faults.core.check_mutants import (
+from sm_tools.core.faults.check_mutants import (
     Fault,
     SourceKey,
     crash_receipt,
     require_unique_anchor,
     rule_coverage,
 )
-from sm_tools.faults.core.selectable_faults import (
+from sm_tools.core.faults.selectable_faults import (
     Replacement,
     instrument_file,
     named_error,
 )
-from sm_tools.faults.shell.check_mutants import (
+from sm_tools.core.repository.rust import parse
+from sm_tools.shell.application.process import output
+from sm_tools.shell.interfaces.faults.check_mutants import (
     Build,
     capture,
     receipt,
     replay_selectable,
     scratch_files,
 )
-from sm_tools.repository.core.rust import parse
-from sm_tools.shell.process import output
 from tests.faults.outcomes import (
     ReplayFixture,
     bare_refusal,
     outcome,
     replay_bin,
 )
+from tests.samples import sample
 
 CASE: Final = "audio/example"
 
@@ -69,8 +70,8 @@ def change(source: bytes, ordinal: int, before: str, after: str) -> Replacement:
 
 def instrument(
     source: bytes,
-    variants: ReadableSequence[Replacement],
-    callers: ReadableSequence[str],
+    variants: OrderedSequence[Replacement],
+    callers: OrderedSequence[str],
 ) -> Result[bytes, ValueError]:
     return instrument_file(
         source, syntax=parse(source), replacements=variants, callers=callers
@@ -91,13 +92,14 @@ fn main() { println!("{}", outer(3)); }
         change(
             source,
             1,
-            "let value = x + 1;",
-            "let next = x * 3; let value = next + 1;",
+            sample("before_instrumentation"),
+            sample("after_instrumentation"),
         ),
         change(source, 2, "x + 1", "x - 1"),
         change(source, 3, "x + 1", "x + 10"),
     )
-    instrumented = generated(instrument(source, variants, ("outer",)))
+    result = instrument(source, FrozenList(variants), FrozenList(("outer",)))
+    instrumented = generated(result)
     executable = tmp_path / "switch"
     _ = output(
         "rustc",
@@ -133,10 +135,14 @@ def test_refuses_edits_outside_a_body_and_overlapping_nested_functions() -> (
         ),
         ((), ("missing",)),
     ):
-        assert isinstance(instrument(source, variants, callers), Err)
-    nested = generated(
-        instrument(source, (change(source, 1, "{ 2 }", "{ 4 }"),), ())
+        result = instrument(source, FrozenList(variants), FrozenList(callers))
+        assert isinstance(result, Err)
+    result = instrument(
+        source,
+        FrozenList((change(source, 1, "{ 2 }", "{ 4 }"),)),
+        FrozenList(),
     )
+    nested = generated(result)
     guarded = (
         b"fn inner() -> u8 { match ::gamma_rt::active() {"
         b" /* fault 1 */ 1 => { 4 }, /* original */ _ => { 2 } } }"
@@ -193,7 +199,8 @@ def test_worker_validates_the_private_inputs_used_for_replay(
 
 
 def test_shared_executable_restores_in_a_fresh_process_and_credits_each_rule(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     faults = FrozenList(
         Fault(
@@ -217,13 +224,14 @@ def test_shared_executable_restores_in_a_fresh_process_and_credits_each_rule(
         default=(0, outcome("pass")),
         by_selector=FrozenOrderedDict.of({"1": failure, "2": failure}),
     )
+    ordinals = FrozenOrderedDict(enumerate(faults, 1))
     assert not replay_selectable(
         Build(
             tree=tree,
             executable=binary,
             environment=FrozenOrderedDict[str, str](),
         ),
-        faults=FrozenOrderedDict(enumerate(faults, 1)),
+        faults=ordinals,
         frozen=capture(tree, listing=scratch_files),
         workers=1,
     )
@@ -235,7 +243,9 @@ def test_shared_executable_restores_in_a_fresh_process_and_credits_each_rule(
         "",
     )
     log = capsys.readouterr().out
-    assert rule_coverage(("first", "second"), faults=faults, logs=(log,)) == (
+    assert rule_coverage(
+        FrozenList(("first", "second")), faults=faults, logs=FrozenList((log,))
+    ) == (
         "first: killed through first",
         "second: killed through second",
         "Unassigned faults: 0",
@@ -276,7 +286,8 @@ def manifest_order_log() -> FrozenList[str]:
 
 
 def test_parallel_faults_report_each_verdict_whole_in_manifest_order(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     faults = FrozenList(
         Fault(
@@ -304,13 +315,14 @@ def test_parallel_faults_report_each_verdict_whole_in_manifest_order(
         }),
         fixture=ReplayFixture(wait_for_last=True),
     )
+    ordinals = FrozenOrderedDict(enumerate(faults, 1))
     assert replay_selectable(
         Build(
             tree=tree,
             executable=binary,
             environment=FrozenOrderedDict[str, str](),
         ),
-        faults=FrozenOrderedDict(enumerate(faults, 1)),
+        faults=ordinals,
         frozen=capture(tree, listing=scratch_files),
         workers=4,
     ) == (
@@ -335,7 +347,8 @@ def test_a_build_error_names_the_fault_whose_arm_it_is_in() -> None:
         change(source, 1, "2 + 3", "2 - 3"),
         change(source, 2, "2 + 3", "2 * 3"),
     )
-    built = generated(instrument(source, variants, ()))
+    result = instrument(source, FrozenList(variants), FrozenList())
+    built = generated(result)
     faults = (
         Fault(
             name="first",
@@ -363,7 +376,7 @@ def test_a_build_error_names_the_fault_whose_arm_it_is_in() -> None:
             start=built.index(at),
             line=2,
         )
-        return named_error(error, sources=sources, faults=faults)
+        return named_error(error, sources=sources, faults=FrozenList(faults))
 
     assert (
         named(b"2 - 3") == "fault first does not compile: invented (test.rs:2)"
@@ -374,6 +387,10 @@ def test_a_build_error_names_the_fault_whose_arm_it_is_in() -> None:
     for outside in (b"2 + 3", b"{ 4 }", b"{ 1 }"):
         assert named(outside) == "error: invented (test.rs:2)", outside
     assert (
-        named_error(BuildError(message="bare"), sources=sources, faults=faults)
+        named_error(
+            BuildError(message="bare"),
+            sources=sources,
+            faults=FrozenList(faults),
+        )
         == "error: bare"
     )

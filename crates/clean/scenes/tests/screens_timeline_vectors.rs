@@ -524,7 +524,8 @@ fn every_vector_passes() {
             completed.insert(id.clone(), fixture).is_none(),
             "{id}: a repeated id"
         );
-    });
+    })
+    .expect("the vector suite contains cases");
 }
 
 fn resumed(vector: &Vector, completed: &BTreeMap<String, Fixture>) -> Fixture {

@@ -97,10 +97,7 @@ fn dust_arrival_vectors() {
     for vector in &file.dust_arrival {
         vector.run();
     }
-    super::report(format_args!(
-        "{} dust arrival vectors passed",
-        file.dust_arrival.len()
-    ));
+    assert!(!file.dust_arrival.is_empty());
 }
 
 #[derive(Deserialize)]
@@ -155,8 +152,5 @@ fn touchdown_atmosphere_vectors() {
             vector.source
         );
     }
-    super::report(format_args!(
-        "{} touchdown atmosphere vectors passed",
-        file.touchdown_atmosphere.len()
-    ));
+    assert!(!file.touchdown_atmosphere.is_empty());
 }

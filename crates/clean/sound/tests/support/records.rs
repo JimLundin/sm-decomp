@@ -252,10 +252,6 @@ pub enum AdmissionExpected {
 pub struct AdmissionRow {
     pub id: String,
     pub root: Vec<MusicEvent>,
-    #[expect(
-        dead_code,
-        reason = "admission reads the root phrase only; the repeated phrase documents the case"
-    )]
     #[serde(default)]
     pub repeated: Vec<MusicEvent>,
     pub admission: AdmissionExpected,
@@ -343,10 +339,6 @@ pub struct FrameCut {
 #[serde(deny_unknown_fields)]
 pub struct FrameRow {
     pub id: String,
-    #[expect(
-        dead_code,
-        reason = "the source documents where a recorded vector came from"
-    )]
     pub source: Option<String>,
     pub group: SoundGroup,
     pub progress: SenderProgress,

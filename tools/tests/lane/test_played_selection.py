@@ -7,15 +7,15 @@ lazy from pathlib import Path
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
-lazy from std.collections import ReadableSequence
+lazy from std.collections import OrderedSequence
 
-from sm_tools.ci.core.replay_data import INSTALLED, LOCK, PINS, stamp
-from sm_tools.lane.shell import played_selection
-from sm_tools.lane.shell.played_selection import played_jobs
-from sm_tools.repository.shell.progress import MOVIE_PROGRESS
-from sm_tools.shell.engine_runner import Selection, run_selection
-from sm_tools.shell.git import git
-from sm_tools.shell.process import timed
+from sm_tools.core.ci.replay_data import INSTALLED, LOCK, PINS, stamp
+from sm_tools.shell.application.engine_runner import Selection, run_selection
+from sm_tools.shell.application.process import timed
+from sm_tools.shell.application.repository.progress import MOVIE_PROGRESS
+from sm_tools.shell.interfaces.git import git
+from sm_tools.shell.interfaces.lane import played_selection
+from sm_tools.shell.interfaces.lane.played_selection import played_jobs
 from tests.receipts import saved_receipt
 from tests.test_engine_runner import artifact, cargo_calls, fake_cargo
 lazy from sm_tools.core.engine_runner import Receipt
@@ -80,7 +80,9 @@ def test_reviewed_selection_requires_the_exact_test_to_finish(
         encoding="utf-8",
     )
     binary.chmod(0o755)
-    receipt = run(tmp_path, binary, ("row-a", "row-b/1-3"), diagnostic=False)
+    receipt = run(
+        tmp_path, binary, FrozenList(("row-a", "row-b/1-3")), diagnostic=False
+    )
     assert (
         "PLAYED row-a/0-5 held=4 reviewed held=4 HOLDS"
         in capsys.readouterr().out
@@ -114,7 +116,7 @@ printf "%s\\n" "PLAYED_ALONE row=row-a start=$3 held=113 stop=End"
     receipt = run(
         tmp_path,
         binary,
-        ("row-a/0-344", "row-a/6-344"),
+        FrozenList(("row-a/0-344", "row-a/6-344")),
         diagnostic=True,
     )
     assert (
@@ -244,7 +246,9 @@ def test_reviewed_selection_binds_the_staged_tree_and_revision(
     )),
 )
 def test_reviewed_selection_withholds_binding_for_wrong_inputs(
-    tmp_path: Path, name: str, value: str
+    tmp_path: Path,
+    name: str,
+    value: str,
 ) -> None:
     job = reviewed_run(tmp_path)
     (tmp_path / "install/other-cache").mkdir()
@@ -268,15 +272,16 @@ def test_reviewed_selection_withholds_binding_for_a_missing_native_directory(
     assert "movie" not in receipt.inputs
 
 
-@pytest.mark.parametrize("path", FrozenList((LOCK, MOVIE_PROGRESS)))
+@pytest.mark.parametrize("input_name", FrozenList((LOCK, MOVIE_PROGRESS)))
 def test_reviewed_selection_requires_the_inputs_in_the_index(
-    tmp_path: Path, path: str
+    tmp_path: Path,
+    input_name: str,
 ) -> None:
     job = reviewed_run(tmp_path)
     _ = (job.root / ".git/info/exclude").write_text(
-        f"/{path}\n", encoding="utf-8"
+        f"/{input_name}\n", encoding="utf-8"
     )
-    _ = git_output(job.root, "rm", "--cached", "--", path)
+    _ = git_output(job.root, "rm", "--cached", "--", input_name)
     assert git_output(job.root, "status", "--porcelain=v1").startswith("D  ")
     assert job.start() == 0
     receipt = saved_receipt(job.output)
@@ -360,7 +365,7 @@ def test_an_interrupted_review_preserves_the_previous_receipt(
     details = job.output.with_name(f"{job.output.name}.details")
     published = FrozenList(details.iterdir())
     command = """
-from sm_tools.lane.shell.played_selection import run
+from sm_tools.shell.interfaces.lane.played_selection import run
 try:
     run(())
 except KeyboardInterrupt:
@@ -383,7 +388,7 @@ except KeyboardInterrupt:
 def run(
     root: Path,
     binary: Path,
-    selectors: ReadableSequence[str],
+    selectors: OrderedSequence[str],
     *,
     diagnostic: bool,
 ) -> Receipt:
@@ -404,13 +409,14 @@ def run(
         diagnostic=diagnostic,
     )
     output = root / "receipt.toml"
+    selection = Selection(
+        revision="revision",
+        name="played",
+        inputs=FrozenOrderedDict[str, str](),
+        jobs=FrozenList(jobs),
+    )
     receipt = run_selection(
-        Selection(
-            revision="revision",
-            name="played",
-            inputs=FrozenOrderedDict[str, str](),
-            jobs=FrozenList(jobs),
-        ),
+        selection,
         output=output,
         log=ignore,
         environment=environment,

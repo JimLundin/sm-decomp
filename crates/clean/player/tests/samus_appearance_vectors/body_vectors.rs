@@ -238,10 +238,7 @@ fn body_picture_vectors() {
     for vector in &file.body_picture {
         vector.run();
     }
-    super::report(format_args!(
-        "{} body picture vectors passed",
-        file.body_picture.len()
-    ));
+    assert!(!file.body_picture.is_empty());
 }
 
 #[derive(Deserialize)]
@@ -268,10 +265,7 @@ fn push_at_the_draw_vectors() {
             vector.source
         );
     }
-    super::report(format_args!(
-        "{} push vectors passed",
-        file.push_at_draw.len()
-    ));
+    assert!(!file.push_at_draw.is_empty());
 }
 
 #[derive(Deserialize)]
@@ -346,8 +340,5 @@ fn passage_body_vectors() {
             assert_eq!(ordinary, set, "{id}: the ordinary body is the same picture");
         }
     }
-    super::report(format_args!(
-        "{} passage vectors passed",
-        file.passage_body.len()
-    ));
+    assert!(!file.passage_body.is_empty());
 }

@@ -1036,7 +1036,7 @@ fn intro_shot(r: &IntroShotRecord) -> Result<(ShotSlot, ShotState), String> {
         picture: Some(r.picture.unwrap_or(DART)),
         trail_appearance: Some(PLUME),
     };
-    let shot = if impact {
+    let projectile = if impact {
         ShotState::Impact { body }
     } else {
         ShotState::Flying {
@@ -1044,14 +1044,14 @@ fn intro_shot(r: &IntroShotRecord) -> Result<(ShotSlot, ShotState), String> {
             consumed: ShotConsumption::Available,
         }
     };
-    Ok((slot, shot))
+    Ok((slot, projectile))
 }
-fn intro_shot_value(slot: ShotSlot, shot: &ShotState) -> Option<IntroShotRecord> {
-    let b = shot.body()?;
+fn intro_shot_value(slot: ShotSlot, projectile: &ShotState) -> Option<IntroShotRecord> {
+    let b = projectile.body()?;
     Some(IntroShotRecord {
         slot: Some(slot_number(slot)),
         kind: Some(b.kind),
-        phase: Some(phase(shot)),
+        phase: Some(phase(projectile)),
         x: Some(b.position.x.0),
         y: Some(b.position.y.0),
         speed: Some(b.speed.x.0),
@@ -1131,8 +1131,8 @@ fn intro_state(r: &IntroStateRecord, missile: &MissileContent) -> Result<State, 
     s.count = ShotCount(r.count.unwrap_or(0));
     s.cooldown = ShotCooldown(r.cooldown.unwrap_or(0));
     for v in r.shots.iter().flatten() {
-        let (slot, shot) = intro_shot(v)?;
-        s.slots[slot] = shot;
+        let (slot, projectile) = intro_shot(v)?;
+        s.slots[slot] = projectile;
     }
     for v in r.puffs.iter().flatten() {
         let (position, puff) = intro_puff(v, plume_frames(missile))?;
