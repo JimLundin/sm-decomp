@@ -20,7 +20,12 @@ use types::{
     SpanWay, Touch, Way, World, ZERO, button, fixed,
 };
 
-fn receipt(vector: &Vector) -> (Samus, Outcome) {
+struct MovementReceipt {
+    state: Samus,
+    outcome: Outcome,
+}
+
+fn receipt(vector: &Vector) -> MovementReceipt {
     assert!(vector.lead_in.is_empty());
     let step = step_of(&vector.checked());
     let end = vector.next_pose.as_ref().map(PoseTable::sized);
@@ -38,7 +43,10 @@ fn receipt(vector: &Vector) -> (Samus, Outcome) {
         ))
         .unwrap();
     let outcome = samus.react(moves, step.hit).unwrap();
-    (samus, outcome)
+    MovementReceipt {
+        state: samus,
+        outcome,
+    }
 }
 
 #[test]
@@ -48,9 +56,9 @@ fn equipped_suits_choose_the_front_facing_figure() {
         .into_iter()
         .find(|vector| vector.id == "C-elevator")
         .unwrap();
-    let (baseline, plain) = receipt(&elevator);
-    assert_eq!(baseline.pose.facing, Facing::Screen);
-    assert_eq!(plain.sprite, Sprite::Plain);
+    let baseline = receipt(&elevator);
+    assert_eq!(baseline.state.pose.facing, Facing::Screen);
+    assert_eq!(baseline.outcome.sprite, Sprite::Plain);
 
     for (items, sprite) in [
         (vec![ItemName::SpaceJump], Sprite::Plain),
@@ -64,13 +72,13 @@ fn equipped_suits_choose_the_front_facing_figure() {
         ),
     ] {
         elevator.items = items;
-        let (samus, outcome) = receipt(&elevator);
-        assert_eq!(samus, baseline);
+        let equipped = receipt(&elevator);
+        assert_eq!(equipped.state, baseline.state);
         assert_eq!(
-            outcome,
+            equipped.outcome,
             Outcome {
                 sprite,
-                ..plain.clone()
+                ..baseline.outcome.clone()
             }
         );
     }
@@ -84,14 +92,14 @@ fn animation_handover_bypasses_fit_at_every_supplied_target_height() {
         .find(|v| v.id == "C-attempt-taller-animation-handover")
         .unwrap();
     assert_eq!(run(vector), Vec::<String>::new());
-    let (expected_state, expected_outcome) = receipt(vector);
-    assert_eq!(expected_outcome.handed_over, AnimationHandover::HandedOver);
-    assert_eq!(expected_outcome.placed, None);
+    let expected = receipt(vector);
+    assert_eq!(expected.outcome.handed_over, AnimationHandover::HandedOver);
+    assert_eq!(expected.outcome.placed, None);
     for radius in [[0, 0], [5, 19], [5, 21], [u16::MAX, u16::MAX]] {
         vector.next_pose.as_mut().unwrap().radius = Some(radius);
-        let (state, outcome) = receipt(vector);
-        assert_eq!(state, expected_state);
-        assert_eq!(outcome, expected_outcome);
+        let actual = receipt(vector);
+        assert_eq!(actual.state, expected.state);
+        assert_eq!(actual.outcome, expected.outcome);
     }
 }
 
@@ -108,8 +116,8 @@ fn position_after_moves_is_compared_apart_from_the_step() {
         .find(|v| v.id == "C-after-moves-screen-edge")
         .unwrap();
     assert_eq!(run(vector), Vec::<String>::new());
-    let (samus, outcome) = receipt(vector);
-    assert_ne!(outcome.position_after_moves, samus.position);
+    let moved = receipt(vector);
+    assert_ne!(moved.outcome.position_after_moves, moved.state.position);
     vector.after.position_after_moves = vector.after.position;
     assert!(
         run(vector)
@@ -130,9 +138,9 @@ fn the_first_enemy_in_order_decides() {
     for vector in [gap_first, touch_first] {
         assert_eq!(run(vector), Vec::<String>::new());
     }
-    let (gap_state, _) = receipt(gap_first);
-    let (touch_state, _) = receipt(touch_first);
-    assert_ne!(gap_state.position, touch_state.position);
+    let gap = receipt(gap_first);
+    let touch = receipt(touch_first);
+    assert_ne!(gap.state.position, touch.state.position);
 }
 
 #[test]
@@ -144,14 +152,14 @@ fn push_started_is_reported_where_a_push_starts() {
         .filter(|v| v.lead_in.is_empty() && v.after.refused.is_none())
     {
         let before = start(&vector.before, vector.pose.pose()).knockback.push;
-        let (samus, outcome) = receipt(vector);
-        let expected = if before.is_none() && samus.knockback.push.is_some() {
+        let moved = receipt(vector);
+        let expected = if before.is_none() && moved.state.knockback.push.is_some() {
             started += 1;
             PushStart::Started
         } else {
             PushStart::NoPush
         };
-        assert_eq!(outcome.push_started, expected, "{}", vector.id);
+        assert_eq!(moved.outcome.push_started, expected, "{}", vector.id);
     }
     assert!(started > 0, "no vector starts a push");
 }
@@ -3212,12 +3220,16 @@ after = { pose = { body = "Upright", action = "Still", facing = "Screen", radius
 fn recorded_choice_tells_a_same_pose_choice_from_none() {
     let same: Vector = toml::from_str(STANDS_ON).expect("the standing frame reads");
     assert_eq!(run(&same), Vec::<String>::new());
-    let (samus, outcome) = receipt(&same);
-    assert_eq!(samus.pose, same.pose.pose(), "the pose stays the same");
-    assert_eq!(outcome.recorded_choice, Some(same.pose.pose()));
+    let chosen = receipt(&same);
+    assert_eq!(
+        chosen.state.pose,
+        same.pose.pose(),
+        "the pose stays the same"
+    );
+    assert_eq!(chosen.outcome.recorded_choice, Some(same.pose.pose()));
     let started = Choices::starting_in(same.pose.pose());
     assert_eq!(
-        samus.choices,
+        chosen.state.choices,
         Choices {
             latest: started.latest,
             before: Some(started.latest),
@@ -3226,10 +3238,17 @@ fn recorded_choice_tells_a_same_pose_choice_from_none() {
 
     let none: Vector = toml::from_str(RIDES_ON).expect("the ride reads");
     assert_eq!(run(&none), Vec::<String>::new());
-    let (unchanged, unchanged_outcome) = receipt(&none);
-    assert_eq!(unchanged.pose, none.pose.pose(), "the pose stays the same");
-    assert_eq!(unchanged_outcome.recorded_choice, None);
-    assert_eq!(unchanged.choices, Choices::starting_in(none.pose.pose()));
+    let unchanged = receipt(&none);
+    assert_eq!(
+        unchanged.state.pose,
+        none.pose.pose(),
+        "the pose stays the same"
+    );
+    assert_eq!(unchanged.outcome.recorded_choice, None);
+    assert_eq!(
+        unchanged.state.choices,
+        Choices::starting_in(none.pose.pose())
+    );
 }
 
 #[derive(Deserialize)]
@@ -4654,13 +4673,13 @@ mod spin_end_offers {
                 pose: frame.pose.pose(),
                 sprite,
             };
-            let (samus, moved) = receipt(frame);
-            assert!(moved.floor_response.is_some());
+            let moved = receipt(frame);
+            assert!(moved.outcome.floor_response.is_some());
             let after = Figure {
-                pose: samus.pose,
-                sprite: moved.sprite,
+                pose: moved.state.pose,
+                sprite: moved.outcome.sprite,
             };
-            let mut offers = moved.touchdown_requests;
+            let mut offers = moved.outcome.touchdown_requests;
             offers.extend(drawing(before, after));
             assert_eq!(offers, expected);
             assert_admission(
@@ -4695,13 +4714,13 @@ mod spin_end_offers {
             pose: frame.pose.pose(),
             sprite: Sprite::Plain,
         };
-        let (samus, moved) = receipt(&frame);
-        assert!(moved.floor_response.is_some());
+        let moved = receipt(&frame);
+        assert!(moved.outcome.floor_response.is_some());
         let after = Figure {
-            pose: samus.pose,
-            sprite: moved.sprite,
+            pose: moved.state.pose,
+            sprite: moved.outcome.sprite,
         };
-        let mut offers = moved.touchdown_requests;
+        let mut offers = moved.outcome.touchdown_requests;
         offers.extend(drawing(before, after));
         assert_eq!(offers, [TOUCHDOWN_END, DRAW_END]);
         for (waiting, drawing) in [
@@ -4748,13 +4767,13 @@ mod spin_end_offers {
             pose: air.pose.pose(),
             sprite: Sprite::Plain,
         };
-        let (samus, moved) = receipt(&air);
-        assert!(moved.floor_response.is_none());
-        assert_eq!(moved.touchdown_requests, []);
-        assert_eq!(samus.pose.action, Action::Jumping);
+        let moved = receipt(&air);
+        assert!(moved.outcome.floor_response.is_none());
+        assert_eq!(moved.outcome.touchdown_requests, []);
+        assert_eq!(moved.state.pose.action, Action::Jumping);
         let after = Figure {
-            pose: samus.pose,
-            sprite: moved.sprite,
+            pose: moved.state.pose,
+            sprite: moved.outcome.sprite,
         };
         let offers = drawing(before, after);
         assert_eq!(offers, [DRAW_END]);
