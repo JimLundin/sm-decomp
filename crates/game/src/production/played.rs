@@ -338,6 +338,12 @@ impl State {
         frame: Frame<'_>,
         (content, rules, sinks): (&Content, &Rules, PictureSinks),
     ) -> Result<Outputs, Fault> {
+        let _ = self
+            .station
+            .escape_shaft
+            .as_ref()
+            .map(|shaft| shaft.validate_cursor(content))
+            .transpose()?;
         let passing = frame.passing;
         let turn = play::RoomTurn::of(self.arrival.room_preparation(), &self.passage.doors);
         let mut output = turn.run(frame::RoomWork {
@@ -431,15 +437,10 @@ impl State {
             reach,
             doors,
         } = play::ordinary_doors(&mut receivers, samples)?;
-        let frame::OrdinaryCandidate {
-            player,
-            movement: samus,
-            pad_and_cover,
-            mut enemies,
-            health,
-            ..
-        } = selected;
-        let mut her = player.report;
+        let mut enemies = selected.enemies;
+        let shaft_update = enemies.shaft_update(content)?;
+        let mut her = selected.player.report;
+        let health = selected.health;
 
         let picture = shaft::composition::PictureFrame {
             view: camera.position(),
@@ -462,8 +463,9 @@ impl State {
 
         self.prepare_play_tiles(room_video, uploads, (content, &camera, shaken.front, sinks));
 
-        self.samus.played(samus, &her, JumpButton::of(inputs.held));
-        self.station.pad_and_cover = pad_and_cover;
+        self.samus
+            .played(selected.movement, &her, JumpButton::of(inputs.held));
+        self.station.pad_and_cover = selected.pad_and_cover;
         self.camera = camera;
         self.passage.doors = door_state;
         self.palette = room.palettes;
@@ -477,7 +479,7 @@ impl State {
         self.finish_room_actors(
             (room_video, sinks.display),
             &mut enemies,
-            (*timing, quake, shaken),
+            (*timing, quake, shaken, shaft_update),
         );
         self.finish_room_frame(clock, (report.finishing, *timing), random);
         let arrival_mode = self.after_play(
@@ -495,7 +497,7 @@ impl State {
             contact: her.contact,
             health: Some(health),
             hud: Some(hud_outputs),
-            early_map_position: Some(player.early_map_position),
+            early_map_position: Some(selected.player.early_map_position),
             station: StationReport::played(enemies, sprites.door),
             next_mode: arrival_mode
                 .or_else(|| blackout_handoff.as_ref().map(|handoff| handoff.owner)),
@@ -593,10 +595,15 @@ impl State {
         &mut self,
         (room_video, display): (&mut RoomVideo, RoomDisplay),
         enemies: &mut station::Enemies,
-        (timing, quake, shaken): (Timing, effects::quake::State, effects::quake::Effects),
+        (timing, quake, shaken, shaft_update): (
+            Timing,
+            effects::quake::State,
+            effects::quake::Effects,
+            Option<shaft::EntryUpdate>,
+        ),
     ) {
-        if let Some(shaft) = &enemies.shaft {
-            shaft.update_entry(&mut self.passage.room.entry, timing);
+        if let Some(update) = shaft_update {
+            update.apply(&mut self.passage.room.entry, timing);
         }
         self.station.ran(enemies);
         display.stage(|| {

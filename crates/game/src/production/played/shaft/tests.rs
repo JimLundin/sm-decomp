@@ -1,10 +1,16 @@
-use crate::production::played::Fault;
-use crate::production::played::tests::{content, play, play_with, state};
+use super::{EscapeShaft, TiltSample};
+use crate::production::played::tests::{
+    clock, content, hud_frame, inputs, passing, play, play_with, rules, set_station_head, state,
+};
+use crate::production::played::{Content, Fault, Frame, Outputs};
 use crate::production::tests::fixtures;
+use crate::production::{AdmissionFault, RoomAdmission, RoomSnapshot};
+use actors::population::roster::HeadActor;
 use actors::population::stage::Stage;
+use actors::shaft::overlay::place_shaft_overlay;
 use actors::shaft::pad::PadAndCover;
 use core::num::Wrapping;
-use rooms::doors::FadeTime;
+use rooms::doors::{FadeTime, PassagePublication};
 use types::{Pair, Parts};
 
 fn on_the_pad(wait: u16) -> PadAndCover {
@@ -56,11 +62,6 @@ fn while_the_pad_holds_her_her_moves_and_animation_dont_run_and_it_sets_her_heig
 
 #[test]
 fn restoring_the_escape_requires_the_overlay_and_its_shaft_together() {
-    use crate::production::played::tests::{clock, rules, set_station_head};
-    use crate::production::{AdmissionFault, RoomAdmission};
-    use actors::population::roster::HeadActor;
-    use actors::shaft::overlay::place_shaft_overlay;
-
     let admission = RoomAdmission::new(content(), rules()).unwrap();
     let video = crate::production::played::room_video::RoomVideo::default();
     let progress = session::progress::Progress::default();
@@ -177,4 +178,196 @@ fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_
     let (darkened, darkening) = fading(rooms::doors::Phase::Darkening(FadeTime::START));
     assert_eq!(darkened, None);
     assert_eq!(darkening.palette.current.0[first], render::Colour::BLACK);
+}
+
+fn shaft_room() -> RoomSnapshot {
+    let mut room = state(Vec::new());
+    let overlay = place_shaft_overlay(
+        Stage::Escape,
+        Pair {
+            x: Wrapping(0),
+            y: Wrapping(0),
+        },
+    )
+    .overlay;
+    set_station_head(&mut room.station.actors, &HeadActor::Overlay(overlay));
+    room.station.stage = Stage::Escape;
+    room.station.escape_shaft = Some(EscapeShaft::place(&room.passage.room.entry.view).unwrap());
+    (
+        room,
+        Box::default(),
+        None,
+        clock(),
+        session::progress::Progress::default(),
+    )
+}
+
+fn shaft_content() -> Content {
+    let track = core::array::from_fn(|index| TiltSample {
+        hold: 2,
+        diagonal: i16::try_from(index).unwrap(),
+        cross: 5,
+    });
+    let picture = data::assets::room_effects::Picture {
+        hold: core::num::NonZeroU16::MIN,
+        sprites: data::spritemap::Spritemap::default(),
+    };
+    let art = data::assets::room_effects::ShaftBurst {
+        smoke: core::array::from_fn(|_| picture.clone()),
+        small_explosion: core::array::from_fn(|_| picture.clone()),
+    };
+    Content {
+        shaft_burst_art: Some(super::BurstArt::new(art).unwrap()),
+        shaft_track: Some(track),
+        ..content()
+    }
+}
+
+fn step_shaft(snapshot: &mut RoomSnapshot, admission: &RoomAdmission) -> Result<Outputs, Fault> {
+    advance_shaft(snapshot, admission, PassagePublication::Publishes)
+}
+
+fn advance_shaft(
+    snapshot: &mut RoomSnapshot,
+    admission: &RoomAdmission,
+    publishes: PassagePublication,
+) -> Result<Outputs, Fault> {
+    let (room, video, _, time, progress) = snapshot;
+    let mut passage = passing();
+    passage.timing.work_begun = session::modes::WorkStart::Continues;
+    passage.timing.publishes = publishes;
+    room.step(
+        (video, time, progress),
+        Frame {
+            inputs: &inputs(types::Buttons::default()),
+            passing: &passage,
+            hud: &hud_frame(),
+        },
+        (admission.content(), admission.rules()),
+    )
+}
+
+#[test]
+fn malformed_shaft_cursor_refuses_restore_and_raw_step_without_losing_the_retry() {
+    use super::station::ActorFault;
+    let admission = RoomAdmission::new(shaft_content(), rules()).unwrap();
+    let mut fresh = shaft_room();
+    let initial = fresh.clone();
+    let expected = step_shaft(&mut fresh, &admission).unwrap();
+    let fault = Fault::Actor(ActorFault::SHAFT_CURSOR);
+    let without_track = RoomAdmission::new(content(), rules()).unwrap();
+    let mut missing = initial.clone();
+    assert_eq!(step_shaft(&mut missing, &without_track).err(), Some(fault));
+    assert_eq!(missing, initial);
+
+    for invalid in [69, 32768] {
+        let mut retry = initial.clone();
+        set_cursor(&mut retry, invalid);
+        let saved = save_shaft(&retry, &admission);
+        assert_eq!(
+            admission.restore(&saved).unwrap_err(),
+            AdmissionFault::Played(fault)
+        );
+        let before = retry.clone();
+        assert_eq!(step_shaft(&mut retry, &admission).err(), Some(fault));
+        assert_eq!(retry, before);
+        set_cursor(&mut retry, 34);
+        assert_eq!(step_shaft(&mut retry, &admission).unwrap(), expected);
+        assert_eq!(retry, fresh);
+    }
+}
+
+fn set_cursor((room, ..): &mut RoomSnapshot, next: usize) {
+    room.station.escape_shaft.as_mut().unwrap().rotation.next = next;
+}
+
+fn save_shaft(
+    (room, video, cartridge, time, progress): &RoomSnapshot,
+    admission: &RoomAdmission,
+) -> crate::production::SavedProduction {
+    admission
+        .save((room, video, cartridge.as_deref(), *time, progress))
+        .unwrap()
+}
+
+#[test]
+fn the_shaft_projects_the_consumed_matrix_and_next_turn_before_publication() {
+    use rooms::shaft_entry::state::RotationDirection::{Clockwise, Counterclockwise};
+    let admission = RoomAdmission::new(shaft_content(), rules()).unwrap();
+    for (sample, direction, index, next, after) in [
+        (-34, Counterclockwise, 0, -33, Clockwise),
+        (34, Clockwise, 68, 33, Counterclockwise),
+        (2, Counterclockwise, 36, 1, Counterclockwise),
+    ] {
+        let mut live = turning_shaft(sample, direction, index);
+        let mut unpublished = live.clone();
+        let (prior, ..) = &unpublished;
+        let previously_shown = prior.passage.room.entry.displayed;
+        let _ = step_shaft(&mut live, &admission).unwrap();
+        let (turned, ..) = &live;
+        let entry = &turned.passage.room.entry;
+        let diagonal = i16::try_from(index).unwrap();
+        assert_eq!(
+            entry.view.room.transform.matrix,
+            [diagonal, 5, -5, diagonal]
+        );
+        assert_eq!(entry.view.rotation.sample, next);
+        assert_eq!(entry.view.rotation.reverse, after);
+        assert_eq!(entry.view.rotation.hold, 2);
+        assert_eq!(entry.displayed, entry.view.transform());
+        let _ = advance_shaft(&mut unpublished, &admission, PassagePublication::Held).unwrap();
+        let (hidden, ..) = &unpublished;
+        assert_eq!(hidden.passage.room.entry.view, entry.view);
+        assert_eq!(hidden.passage.room.entry.displayed, previously_shown);
+        let shown = entry.displayed;
+        let _ = step_shaft(&mut live, &admission).unwrap();
+        let (held_room, ..) = &live;
+        let held = &held_room.passage.room.entry;
+        assert_eq!(held.displayed, shown);
+        assert_eq!(held.view.rotation.sample, next);
+        assert_eq!(held.view.rotation.hold, 1);
+    }
+}
+
+fn turning_shaft(
+    sample: i16,
+    reverse: rooms::shaft_entry::state::RotationDirection,
+    index: usize,
+) -> RoomSnapshot {
+    let mut live = shaft_room();
+    let (room, ..) = &mut live;
+    let view = &mut room.passage.room.entry.view;
+    view.rotation = crate::production::shaft_entry::Rotation {
+        sample,
+        reverse,
+        hold: 0,
+    };
+    let mut shaft = EscapeShaft::place(view).unwrap();
+    assert_eq!(shaft.rotation.next, index);
+    shaft.rotation.mode = actors::shaft::rotation::ShaftRotationMode::Turning;
+    room.station.escape_shaft = Some(shaft);
+    room.passage.room.entry.displayed.matrix = [8, 1, -1, 8];
+    live
+}
+
+#[test]
+fn shaft_turn_continues_after_restore() {
+    use rooms::shaft_entry::state::RotationDirection::{Clockwise, Counterclockwise};
+    let admission = RoomAdmission::new(shaft_content(), rules()).unwrap();
+    for (sample, direction, index) in [
+        (-34, Counterclockwise, 0),
+        (34, Clockwise, 68),
+        (2, Counterclockwise, 36),
+    ] {
+        let mut live = turning_shaft(sample, direction, index);
+
+        let saved = save_shaft(&live, &admission);
+        let mut restored = admission.restore(&saved).unwrap();
+        assert_eq!(save_shaft(&restored, &admission), saved);
+        assert_eq!(
+            step_shaft(&mut restored, &admission).unwrap(),
+            step_shaft(&mut live, &admission).unwrap()
+        );
+        assert_eq!(restored, live);
+    }
 }

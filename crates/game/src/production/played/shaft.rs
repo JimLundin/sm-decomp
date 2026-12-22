@@ -1,8 +1,9 @@
 use super::passage::Timing;
 use rooms::doors::PassagePublication;
 
-use super::{Fault, Rules, station};
+use super::{Content, Fault, Rules, station};
 use crate::production::shaft;
+use crate::production::shaft_entry;
 use actors::shaft::lights::LightsInputs;
 use actors::shaft::overlay::StartShaftRotation;
 use actors::shaft::pad::PadAndCover;
@@ -104,18 +105,54 @@ impl EscapeShaft {
         turn.elevator
     }
 
-    pub(super) fn update_entry(
-        &self,
-        entry: &mut crate::production::shaft_entry::State,
-        timing: Timing,
-    ) {
-        entry.view.room.transform.matrix = self.rotation.view.matrix;
-        entry.view.rotation.sample = i16::try_from(self.rotation.next)
-            .unwrap_or_default()
-            .saturating_sub(i16::try_from(Self::CENTRE_SAMPLE).unwrap_or_default());
-        entry.view.rotation.reverse =
-            crate::production::systems::shaft_picture::direction(self.rotation.direction);
-        entry.view.rotation.hold = self.rotation.hold;
+    pub(in crate::production) fn validate_cursor(&self, content: &Content) -> Result<(), Fault> {
+        content
+            .shaft_track
+            .as_ref()
+            .and_then(|track| track.get(self.rotation.next))
+            .map(|_| ())
+            .ok_or(Fault::Actor(station::ActorFault::SHAFT_CURSOR))
+    }
+
+    fn entry_update(&self, content: &Content) -> Result<EntryUpdate, Fault> {
+        self.validate_cursor(content)?;
+        let fault = Fault::Actor(station::ActorFault::SHAFT_CURSOR);
+        let offset = self
+            .rotation
+            .next
+            .checked_signed_diff(Self::CENTRE_SAMPLE)
+            .ok_or(fault)?;
+        Ok(EntryUpdate {
+            matrix: self.rotation.view.matrix,
+            rotation: shaft_entry::Rotation {
+                sample: i16::try_from(offset).map_err(|_| fault)?,
+                reverse: crate::production::systems::shaft_picture::direction(
+                    self.rotation.direction,
+                ),
+                hold: self.rotation.hold,
+            },
+        })
+    }
+}
+
+impl station::Enemies {
+    pub(super) fn shaft_update(&self, content: &Content) -> Result<Option<EntryUpdate>, Fault> {
+        self.shaft
+            .as_ref()
+            .map(|shaft| shaft.entry_update(content))
+            .transpose()
+    }
+}
+
+pub(super) struct EntryUpdate {
+    matrix: [i16; 4],
+    rotation: shaft_entry::Rotation,
+}
+
+impl EntryUpdate {
+    pub(super) fn apply(self, entry: &mut shaft_entry::State, timing: Timing) {
+        entry.view.room.transform.matrix = self.matrix;
+        entry.view.rotation = self.rotation;
         if matches!(timing.publishes, PassagePublication::Publishes) {
             entry.displayed = entry.view.transform();
         }
