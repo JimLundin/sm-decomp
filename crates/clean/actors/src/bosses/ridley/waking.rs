@@ -30,11 +30,11 @@ pub struct FadeSets<T> {
 impl<T: Copy> FadeSets<T> {
     #[must_use]
     pub fn new(sets: Vec<T>) -> Option<Self> {
-        let mut sets = sets.into_iter();
-        let first = sets.next()?;
+        let mut colour_sets = sets.into_iter();
+        let first = colour_sets.next()?;
         Some(Self {
             first,
-            rest: sets.collect(),
+            rest: colour_sets.collect(),
         })
     }
 

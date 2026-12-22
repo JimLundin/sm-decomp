@@ -74,7 +74,7 @@ fn a_running_countdown_takes_the_rhythm_of_the_count_of_finished_frames_state_ca
         played.hud.countdown = Countdown::Begun(begun);
         let mut clock = clock();
         clock.finished_frames = finished;
-        frame_of_play(&mut played, clock, &hud_frame());
+        let _ = frame_of_play(&mut played, clock, &hud_frame());
         let Countdown::Begun(after) = played.hud.countdown else {
             panic!("the countdown stays begun");
         };

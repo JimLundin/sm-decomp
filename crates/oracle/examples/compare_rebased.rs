@@ -2,6 +2,7 @@ use oracle_record::cache::Cache;
 use oracle_record::lock::{Frame, Lock, RowId};
 use oracle_record::{FrameRecord, codec, lsnes};
 use std::error::Error;
+use std::io::Write as _;
 use std::path::Path;
 
 fn open(root: &Path, id: &str) -> Result<Cache, Box<dyn Error>> {
@@ -58,13 +59,13 @@ fn compare(
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let [
-        full,
-        short,
-        start,
+        full_path,
+        short_path,
+        start_frame,
         predecessor,
         control,
         candidate,
-        watch,
+        watch_list,
         options @ ..,
     ] = args.as_slice()
     else {
@@ -76,10 +77,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         [flag] if flag == "--stock-only" => None,
         _ => return Err("expected --short-candidate ROW or --stock-only".into()),
     };
-    let full = Path::new(full);
-    let short = Path::new(short);
-    let start: u64 = start.parse()?;
-    let watch = watch
+    let full = Path::new(full_path);
+    let short = Path::new(short_path);
+    let start: u64 = start_frame.parse()?;
+    let watch = watch_list
         .split(',')
         .map(|pc| u32::from_str_radix(pc, 16))
         .collect::<Result<Vec<_>, _>>()?;
@@ -98,11 +99,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         compare(&a?.1, b?.1, "common prefix")?;
     }
     let before = Frame(start.checked_sub(1).ok_or("no predecessor cut")?);
-    let mut expected = base.record(before)?;
-    expected.hits.clear();
+    let mut previous = base.record(before)?;
+    previous.hits.clear();
     let mut raw = lsnes::blank();
     lsnes::decode(&std::fs::read(predecessor)?, &mut raw).map_err(|error| error.to_string())?;
-    compare(&expected, raw, "native predecessor")?;
+    compare(&previous, raw, "native predecessor")?;
 
     let rows = std::iter::once((control.as_str(), control.as_str()))
         .chain(short_candidate.map(|row| (candidate.as_str(), row)));
@@ -113,7 +114,11 @@ fn main() -> Result<(), Box<dyn Error>> {
             return Err(format!("{id} resumed watch coverage or recorder differs").into());
         }
         let count = actual.entries().len();
-        if start + u64::try_from(count)? > u64::try_from(expected.entries().len())? {
+        if start
+            .checked_add(u64::try_from(count)?)
+            .ok_or("frame count overflow")?
+            > u64::try_from(expected.entries().len())?
+        {
             return Err(format!("{id} resumes beyond the original recording").into());
         }
         for (a, b) in expected
@@ -123,7 +128,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         {
             compare(&a?.1, b?.1, id)?;
         }
-        println!("{id}: {count} resumed records and watch traces match");
+        writeln!(
+            std::io::stdout().lock(),
+            "{id}: {count} resumed records and watch traces match"
+        )?;
     }
     Ok(())
 }

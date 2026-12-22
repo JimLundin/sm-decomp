@@ -432,13 +432,13 @@ fn a_player_turn_uses_the_same_spin_for_its_figure_and_offer() {
             CueId::ScrewAttack,
         ),
     ] {
-        let frame = player::PlayerFrame {
+        let player_frame = player::PlayerFrame {
             items: items.into(),
             ..frame
         };
         let played = state
             .frame(
-                (&frame, BoostSound::Observed(SoundsWaiting::NONE)),
+                (&player_frame, BoostSound::Observed(SoundsWaiting::NONE)),
                 &floor,
                 content,
             )
@@ -538,8 +538,8 @@ fn appearance_inputs_select_suit_and_spin_from_the_saved_items() {
             ..given
         },
     };
-    let saved = toml::to_string(&conflicting).unwrap();
-    assert!(toml::from_str::<Inputs>(&saved).is_err());
+    let conflicting_save = toml::to_string(&conflicting).unwrap();
+    assert!(toml::from_str::<Inputs>(&conflicting_save).is_err());
 }
 
 #[test]
@@ -831,13 +831,21 @@ fn the_pushs_poses_start_their_clips_as_any_pose_does() {
         palette,
         ..frame(inputs(recoiling, leaping), [FramePart::Movement])
     };
-    let (after, outputs) = play(after, &second);
+    let (final_state, second_outputs) = play(after, &second);
     assert_eq!(
-        after.animation.progress, started,
+        final_state.animation.progress, started,
         "expected the leap's clip from its first step"
     );
-    assert_eq!(after.hurt_count.frames(), 3, "expected the pulse going on");
-    assert_eq!(asked(&outputs), [CueId::Hurt], "expected the hurt sound");
+    assert_eq!(
+        final_state.hurt_count.frames(),
+        3,
+        "expected the pulse going on"
+    );
+    assert_eq!(
+        asked(&second_outputs),
+        [CueId::Hurt],
+        "expected the hurt sound"
+    );
 }
 
 #[test]

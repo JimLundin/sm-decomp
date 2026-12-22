@@ -246,11 +246,12 @@ impl RidleyPictureProgram {
     pub fn progress_at_figure(&self, number: usize, runs: Option<u16>) -> Option<PictureProgress> {
         let (index, hold) = self.shows().nth(number.checked_sub(1)?)?;
         match (hold, runs) {
-            (PictureHold::Timed(authored), Some(runs)) => {
-                let hold = Frames::new(authored.get().checked_sub(runs.checked_sub(1)?)?)?;
+            (PictureHold::Timed(authored), Some(elapsed)) => {
+                let frames_left =
+                    Frames::new(authored.get().checked_sub(elapsed.checked_sub(1)?)?)?;
                 Some(PictureProgress::Timed(Cursor {
                     at: At::On(index),
-                    hold,
+                    hold: frames_left,
                     counter: None,
                 }))
             }
@@ -292,10 +293,10 @@ impl RidleyPictureProgram {
             return None;
         };
         let runs = match (*hold, remaining) {
-            (PictureHold::Timed(authored), Some(remaining)) => Some(
+            (PictureHold::Timed(authored), Some(runs_left)) => Some(
                 authored
                     .get()
-                    .checked_sub(remaining.get())?
+                    .checked_sub(runs_left.get())?
                     .saturating_add(1),
             ),
             (PictureHold::Settled, None) => None,

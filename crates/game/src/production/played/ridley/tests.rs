@@ -99,7 +99,7 @@ fn ran_by(
 }
 
 fn ran(phase: RidleyPhase, palette: &mut Palettes) -> Result<RidleyPhase, Fault> {
-    ran_by(phase, &far(), palette).map(|(phase, _)| phase)
+    ran_by(phase, &far(), palette).map(|(next_phase, _)| next_phase)
 }
 
 fn unlit() -> Palettes {

@@ -76,13 +76,13 @@ fn an_unmodelled_plm_keeps_its_id_and_argument_and_a_byte_no_area_has_is_kept() 
         }
     );
     assert_eq!(decoded.entries[0].kind.id(), 0xc848);
-    let rom = image(
+    let alternate = image(
         &[0x03, 0xb7, 0, 0, 0x00, 0x90, 0, 0],
         &[(0x9000, &[13, 3, 0x80])],
     );
-    let decoded = population_at(&rom);
+    let next_population = population_at(&alternate);
     assert_eq!(
-        decoded.changes(ScrollChangesId(0)),
+        next_population.changes(ScrollChangesId(0)),
         Some(
             [ScrollChange {
                 screen: 13,

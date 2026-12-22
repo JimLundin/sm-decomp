@@ -618,14 +618,14 @@ pub(crate) fn verify_report(
     observed: Option<ObservedOffer>,
     cut: u64,
 ) -> Result<(), Outcome> {
-    let report = report.ok_or_else(|| data_failure(Some(cut), "sender offer output"))?;
-    if report.service.values().any(Option::is_some) {
+    let summary = report.ok_or_else(|| data_failure(Some(cut), "sender offer output"))?;
+    if summary.service.values().any(Option::is_some) {
         return Err(Outcome::Difference {
             cut,
             field: "sender.service".to_owned(),
         });
     }
-    if matches!(observed, Some(expected) if !expected.matches(group, &report)) {
+    if matches!(observed, Some(expected) if !expected.matches(group, &summary)) {
         return Err(Outcome::Difference {
             cut,
             field: "sender.offer".to_owned(),

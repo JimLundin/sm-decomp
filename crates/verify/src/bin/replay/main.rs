@@ -2,7 +2,6 @@ use std::fmt::Write as _;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::time::Instant;
 use verify::replay::{
     self, Sources,
     baseline::BaselineFault,
@@ -52,11 +51,11 @@ fn options(args: &[String]) -> Result<Options, String> {
             remaining = tail;
             continue;
         }
-        let Some((value, tail)) = tail.split_first() else {
+        let Some((value, rest)) = tail.split_first() else {
             return Err(USAGE.to_owned());
         };
         parse_flag(&mut options, flag, value)?;
-        remaining = tail;
+        remaining = rest;
     }
     if options.selection == Selection::EntireIndex
         && (!options.ids.is_empty() || options.rule.is_some() || options.kind.is_some())
@@ -114,16 +113,16 @@ fn shard(value: &str) -> Result<(usize, usize), String> {
     let Some((index, count)) = value.split_once('/') else {
         return Err("shard requires I/N".to_owned());
     };
-    let index = index
+    let parsed_index = index
         .parse::<usize>()
         .map_err(|_| "shard index".to_owned())?;
-    let count = count
+    let parsed_count = count
         .parse::<usize>()
         .map_err(|_| "shard count".to_owned())?;
-    if count == 0 || index >= count {
+    if parsed_count == 0 || parsed_index >= parsed_count {
         return Err("shard outside partition".to_owned());
     }
-    Ok((index, count))
+    Ok((parsed_index, parsed_count))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -141,16 +140,18 @@ fn run(args: &[String]) -> Result<String, String> {
             return catalog::read(Path::new(index), Path::new(baseline));
         }
         [command, rest @ ..] if command == "played" => return played(rest),
-        [command, args @ ..] if command == "camera-reference" => return camera_reference(args),
-        [command, args @ ..] if command == "touchdown-reference" => {
-            return touchdown_reference(args);
+        [command, camera_args @ ..] if command == "camera-reference" => {
+            return camera_reference(camera_args);
+        }
+        [command, touchdown_args @ ..] if command == "touchdown-reference" => {
+            return touchdown_reference(touchdown_args);
         }
         _ => {}
     }
     let [command, index_path, rest @ ..] = args else {
         return Err(USAGE.to_owned());
     };
-    let command = match command.as_str() {
+    let action = match command.as_str() {
         "list" => Operation::List,
         "run" => Operation::Run,
         "check" => Operation::Check,
@@ -159,29 +160,29 @@ fn run(args: &[String]) -> Result<String, String> {
         _ => return Err(USAGE.to_owned()),
     };
     let mut options = options(rest)?;
-    require_selection(command, &options)?;
+    require_selection(action, &options)?;
     let snapshot = replay::read_index(Path::new(index_path))
         .map_err(|fault| format!("case index: {fault:?}"))?;
     let baseline = options
         .baseline
         .as_ref()
-        .filter(|_| command != Operation::List)
+        .filter(|_| action != Operation::List)
         .map(|path| {
             replay::baseline::Baseline::read(path)
                 .map_err(|fault| format!("replay baseline: {fault:?}"))
         })
         .transpose()?;
-    if matches!(command, Operation::Check | Operation::Merge) && baseline.is_none() {
+    if matches!(action, Operation::Check | Operation::Merge) && baseline.is_none() {
         return Err("check requires --baseline".to_owned());
     }
-    if (command == Operation::Merge) == options.receipts.is_empty()
-        || (command == Operation::Merge && options.shard.is_some())
+    if (action == Operation::Merge) == options.receipts.is_empty()
+        || (action == Operation::Merge && options.shard.is_some())
     {
         return Err(USAGE.to_owned());
     }
-    let baseline = baseline
+    let validated_baseline = baseline
         .as_ref()
-        .map(|baseline| baseline.validated(&snapshot))
+        .map(|loaded| loaded.validated(&snapshot))
         .transpose()
         .map_err(|fault| format!("replay baseline: {fault:?}"))?;
     let index = snapshot.index();
@@ -189,35 +190,35 @@ fn run(args: &[String]) -> Result<String, String> {
     let selected = index
         .select(&options.ids, options.rule.as_deref(), options.kind)
         .map_err(|fault| format!("case selection: {fault:?}"))?;
-    let selected: Vec<_> = selected
+    let cases: Vec<_> = selected
         .into_iter()
         .enumerate()
         .filter(|(ordinal, _)| in_shard(*ordinal, options.shard))
         .map(|(_, case)| case)
         .collect();
-    if selected.is_empty() {
+    if cases.is_empty() {
         return Err("shard selects zero cases".to_owned());
     }
-    if command == Operation::List {
-        return Ok(list(&selected));
+    if action == Operation::List {
+        return Ok(list(&cases));
     }
-    let (results, elapsed) = if command == Operation::Merge {
-        (merge(&selected, &options.receipts)?, Vec::new())
+    let (results, elapsed) = if action == Operation::Merge {
+        (merge(&cases, &options.receipts)?, Vec::new())
     } else {
-        measure(command, &selected, &options.sources)?
+        measure(action, &cases, &options.sources)?
     };
     let mut output = receipt(&results)?;
     if let Some(path) = &options.write {
         std::fs::write(path, &output).map_err(|_| "receipt write failed".to_owned())?;
     }
-    if !matches!(command, Operation::Check | Operation::Merge)
+    if !matches!(action, Operation::Check | Operation::Merge)
         && results.iter().any(|result| !result.passed())
     {
         return Err(output);
     }
-    if let Some(baseline) = &baseline {
-        let ids: Vec<_> = selected.iter().map(|case| case.id.clone()).collect();
-        let summary = baseline
+    if let Some(reviewed) = &validated_baseline {
+        let ids: Vec<_> = cases.iter().map(|case| case.id.clone()).collect();
+        let summary = reviewed
             .check_selected(&ids, &results)
             .map_err(|fault| baseline_failure(&output, &fault))?;
         output.push_str("\n[baseline]\n");
@@ -225,7 +226,7 @@ fn run(args: &[String]) -> Result<String, String> {
             &toml::to_string(&summary).map_err(|_| "baseline summary encoding".to_owned())?,
         );
     }
-    if command == Operation::Benchmark {
+    if action == Operation::Benchmark {
         benchmark(&mut output, elapsed)?;
     }
     if let Some(path) = options.write {
@@ -271,7 +272,7 @@ fn baseline_failure(output: &str, fault: &BaselineFault) -> String {
 }
 
 fn in_shard(ordinal: usize, shard: Option<(usize, usize)>) -> bool {
-    !matches!(shard, Some((shard, count)) if ordinal.checked_rem(count) != Some(shard))
+    !matches!(shard, Some((part, count)) if ordinal.checked_rem(count) != Some(part))
 }
 
 fn merge(selected: &[&Case], paths: &[PathBuf]) -> Result<Vec<CaseResult>, String> {
@@ -343,9 +344,9 @@ fn measure(
     let mut elapsed = Vec::new();
     let mut results = Vec::new();
     for _ in 0..repetitions {
-        let started = Instant::now();
-        results = run();
-        elapsed.push(started.elapsed().as_micros());
+        let (observed, duration) = verify::timing::measured(run);
+        results = observed;
+        elapsed.push(duration.as_micros());
         let measured = receipt(&results)?;
         if matches!(frozen.as_ref(), Some(previous) if previous != &measured) {
             return Err("benchmark exact receipt changed".to_owned());
@@ -418,7 +419,7 @@ fn touchdown_reference(args: &[String]) -> Result<String, String> {
     if flag != "--write" {
         return Err(USAGE.to_owned());
     }
-    let cut = cut
+    let frame = cut
         .parse()
         .map_err(|_| "invalid touchdown cut".to_owned())?;
     let sources = Sources {
@@ -426,7 +427,7 @@ fn touchdown_reference(args: &[String]) -> Result<String, String> {
         cache: cache.into(),
         ..Sources::default()
     };
-    replay::touchdown_reference::write(&sources, row, cut, Path::new(output))?;
+    replay::touchdown_reference::write(&sources, row, frame, Path::new(output))?;
     Ok(String::new())
 }
 
@@ -435,7 +436,7 @@ fn played(args: &[String]) -> Result<String, String> {
         return Err(USAGE.to_owned());
     };
     let cut = |text: &String| text.parse::<u64>().map_err(|_| USAGE.to_owned());
-    let (start, end) = (cut(start)?, cut(end)?);
+    let (first_cut, last_cut) = (cut(start)?, cut(end)?);
     let mut sources = Sources {
         native: std::env::var_os("SM_AUDIO_NATIVE")
             .map(PathBuf::from)
@@ -443,7 +444,7 @@ fn played(args: &[String]) -> Result<String, String> {
         ..Sources::default()
     };
     let mut schedule = None;
-    let mut census = None;
+    let mut census_path = None;
     let mut receipt = None;
     let mut remaining = rest;
     while let [flag, value, tail @ ..] = remaining {
@@ -453,7 +454,7 @@ fn played(args: &[String]) -> Result<String, String> {
             "--rom" => sources.rom = path,
             "--lock" => sources.lock = path,
             "--lag-schedule" if schedule.is_none() => schedule = Some(path),
-            "--write-lag-schedule" if census.is_none() => census = Some(path),
+            "--write-lag-schedule" if census_path.is_none() => census_path = Some(path),
             "--native" => sources.native = path,
             "--write" if receipt.is_none() => receipt = Some(path),
             _ => return Err(USAGE.to_owned()),
@@ -467,43 +468,44 @@ fn played(args: &[String]) -> Result<String, String> {
     {
         return Err(USAGE.to_owned());
     }
-    if (schedule.is_some() || census.is_some())
+    if (schedule.is_some() || census_path.is_some())
         && (row != lag_schedule::ROW
-            || start != 0
-            || end != lag_schedule::LAST
-            || (schedule.is_some() && census.is_some()))
+            || first_cut != 0
+            || last_cut != lag_schedule::LAST
+            || (schedule.is_some() && census_path.is_some()))
     {
         return Err(USAGE.to_owned());
     }
-    if let Some(path) = census {
+    if let Some(path) = census_path {
         if receipt.is_some() {
             return Err("--write requires playing the window".to_owned());
         }
-        let schedule =
+        let census =
             lag_schedule::census(&sources).map_err(|outcome| format!("lag census: {outcome:?}"))?;
-        let text = schedule
-            .to_toml()
-            .map_err(|outcome| format!("{outcome:?}"))?;
+        let text = census.to_toml().map_err(|outcome| format!("{outcome:?}"))?;
         std::fs::write(path, &text).map_err(|_| "lag schedule write failed".to_owned())?;
-        return wait_receipt(&schedule, &text);
+        return wait_receipt(&census, &text);
     }
     if let Some(path) = schedule {
         let text =
             std::fs::read_to_string(path).map_err(|_| "lag schedule read failed".to_owned())?;
-        let schedule =
+        let parsed_schedule =
             lag_schedule::Schedule::parse(&text).map_err(|outcome| format!("{outcome:?}"))?;
-        let report = replay::played::play_scheduled(&sources, &schedule)
+        let report = replay::played::play_scheduled(&sources, &parsed_schedule)
             .map_err(|outcome| format!("played: {outcome:?}"))?;
-        write_played_receipt(receipt.as_deref(), end, &report)?;
+        write_played_receipt(receipt.as_deref(), last_cut, &report)?;
         let output = played_receipt(&report);
         if report.stop != Stop::End || report.held != lag_schedule::LAST {
             return Err(output);
         }
-        return Ok(format!("{output}{}", wait_receipt(&schedule, &text)?));
+        return Ok(format!(
+            "{output}{}",
+            wait_receipt(&parsed_schedule, &text)?
+        ));
     }
-    let report = replay::played::play(&sources, row, start, end)
+    let report = replay::played::play(&sources, row, first_cut, last_cut)
         .map_err(|outcome| format!("played: {outcome:?}"))?;
-    write_played_receipt(receipt.as_deref(), end, &report)?;
+    write_played_receipt(receipt.as_deref(), last_cut, &report)?;
     Ok(played_receipt(&report))
 }
 
@@ -524,7 +526,7 @@ fn write_played_receipt(path: Option<&Path>, end: u64, report: &Report) -> Resul
         #[serde(flatten)]
         report: &'a Report,
     }
-    let Some(path) = path else {
+    let Some(destination) = path else {
         return Ok(());
     };
     let text = toml::to_string(&Receipt {
@@ -533,7 +535,7 @@ fn write_played_receipt(path: Option<&Path>, end: u64, report: &Report) -> Resul
         report,
     })
     .map_err(|_| "played receipt encoding failed".to_owned())?;
-    std::fs::write(path, text).map_err(|_| "played receipt write failed".to_owned())
+    std::fs::write(destination, text).map_err(|_| "played receipt write failed".to_owned())
 }
 
 fn played_receipt(report: &Report) -> String {

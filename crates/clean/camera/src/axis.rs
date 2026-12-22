@@ -89,18 +89,18 @@ impl<'a> Line<'a> {
     ) -> Self {
         let her = frame.samus.position;
         let last = frame.room.last;
-        let (her, seen, far, margin) = match view.axis {
+        let (player_axis, seen_axis, far, margin) = match view.axis {
             Axis::Across => (her.x, seen.x, last.x, NO_MARGIN),
             Axis::Down => (her.y, seen.y, last.y, rules.margin),
         };
-        let speed = speed(rules, her, seen);
+        let speed = speed(rules, player_axis, seen_axis);
         Self {
             frame,
             rules,
             view,
             far,
             margin,
-            motion: if her.pixel() == seen.pixel() {
+            motion: if player_axis.pixel() == seen_axis.pixel() {
                 PixelMotion::Still
             } else {
                 PixelMotion::Moved

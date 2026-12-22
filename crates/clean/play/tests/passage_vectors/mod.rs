@@ -18,7 +18,7 @@ pub(super) struct Recording<Cut> {
 }
 
 impl<Cut> Recording<Cut> {
-    pub fn context(&self) -> String {
+    pub(crate) fn context(&self) -> String {
         format!(
             "{} ({}, frame {}, {:?})",
             self.id, self.row, self.first, self.entries

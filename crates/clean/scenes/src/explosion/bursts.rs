@@ -11,7 +11,7 @@ use types::program::clip;
 use types::{Fixed, Pair, program};
 
 #[derive(Clone, Copy, Debug)]
-pub struct Placement {
+pub(crate) struct Placement {
     offset: Pair<Fixed>,
     first_picture_delay: program::Frames,
 }
@@ -141,7 +141,7 @@ impl Wave {
 }
 
 #[must_use]
-pub const fn screen_anchor(pivot: Pair<i16>, scroll: Pair<i16>) -> Pair<Fixed> {
+pub(crate) const fn screen_anchor(pivot: Pair<i16>, scroll: Pair<i16>) -> Pair<Fixed> {
     Pair {
         x: fixed_at(pivot.x.wrapping_sub(scroll.x)),
         y: fixed_at(pivot.y.wrapping_sub(scroll.y)),
@@ -162,7 +162,7 @@ fn launch(bursts: &mut Vec<Burst>, id: BurstId, placement: Placement, anchor: Pa
     });
 }
 
-pub fn launch_final(bursts: &mut Vec<Burst>, center: Pair<Fixed>) {
+pub(crate) fn launch_final(bursts: &mut Vec<Burst>, center: Pair<Fixed>) {
     let id = BurstId {
         group: BurstGroup::Final,
         occurrence: num::NonZeroU8::MIN,
@@ -170,7 +170,7 @@ pub fn launch_final(bursts: &mut Vec<Burst>, center: Pair<Fixed>) {
     launch(bursts, id, FINAL_BURST, center);
 }
 
-pub fn launch_scheduled(state: &mut ExplosionState, pivot: Pair<i16>) {
+pub(crate) fn launch_scheduled(state: &mut ExplosionState, pivot: Pair<i16>) {
     let anchor = screen_anchor(pivot, state.pose.whole_pixels());
     for wave in &WAVES {
         for (id, placement) in wave.due_at(state.age) {
@@ -179,7 +179,7 @@ pub fn launch_scheduled(state: &mut ExplosionState, pivot: Pair<i16>) {
     }
 }
 
-pub fn update(bursts: &mut Vec<Burst>, tracks: &EnumMap<BurstGroup, BurstTrack>) {
+pub(crate) fn update(bursts: &mut Vec<Burst>, tracks: &EnumMap<BurstGroup, BurstTrack>) {
     bursts.retain_mut(|burst| {
         burst.position.x += BURST_DRIFT.x;
         burst.position.y += BURST_DRIFT.y;
@@ -193,7 +193,7 @@ pub fn update(bursts: &mut Vec<Burst>, tracks: &EnumMap<BurstGroup, BurstTrack>)
     order_front_to_back(bursts);
 }
 
-pub fn order_front_to_back(bursts: &mut [Burst]) {
+pub(crate) fn order_front_to_back(bursts: &mut [Burst]) {
     bursts.sort_by_key(front_to_back);
 }
 
@@ -204,7 +204,7 @@ fn front_to_back(burst: &Burst) -> (Option<usize>, num::NonZeroU8) {
     (group, burst.id.occurrence)
 }
 
-pub fn validate(
+pub(crate) fn validate(
     bursts: &[Burst],
     tracks: Option<&EnumMap<BurstGroup, BurstTrack>>,
 ) -> Result<(), ExplosionRefusal> {
@@ -213,17 +213,17 @@ pub fn validate(
         if !seen.insert(burst.id) {
             return Err(ExplosionRefusal::DuplicateBurstId(burst.id));
         }
-        let Some(tracks) = tracks else {
+        let Some(available) = tracks else {
             return Err(ExplosionRefusal::InvalidBurstCursor(burst.id));
         };
-        if !tracks[burst.id.group].admits(burst.cursor) {
+        if !available[burst.id.group].admits(burst.cursor) {
             return Err(ExplosionRefusal::InvalidBurstCursor(burst.id));
         }
     }
     Ok(())
 }
 
-pub fn shown_drawing(track: &BurstTrack, cursor: program::Cursor) -> Option<&SpriteDrawing> {
+pub(crate) fn shown_drawing(track: &BurstTrack, cursor: program::Cursor) -> Option<&SpriteDrawing> {
     match track.program().showing(cursor)? {
         BurstShow::Drawing(drawing) => Some(drawing),
         BurstShow::Blank => None,

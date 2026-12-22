@@ -1,0 +1,67 @@
+use crate::replay::{Sources, compare::Observation, index::Index, readers::Projection};
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn first_flash_compares_exposed_obj_rgb() {
+    const FIRST_FLASH: u64 = 111;
+    const FIRST_USED: usize = 1;
+    const UNFETCHED: usize = 14;
+    let sources = crate::replay::played::tests::sources();
+    let lock = crate::replay::read_lock(&sources).unwrap();
+    let mut rows = crate::replay::played::open_rows(&sources, &lock, "any-intro-2219").unwrap();
+    let previous = rows.record(FIRST_FLASH - 1).unwrap();
+    let mut current = rows.record(FIRST_FLASH).unwrap();
+    let rom = crate::replay::cartridge::open(&sources.rom).unwrap();
+    let reader = super::Expectations::new(rom.lorom()).unwrap();
+    let actual = played_through(&sources, FIRST_FLASH);
+    let row = super::super::colours::FLASH_CGRAM;
+    current.cgram[row] ^= 1;
+    current.cgram[row + UNFETCHED] ^= 1;
+    let (benign, _) = reader
+        .read_record(&previous, &current, FIRST_FLASH)
+        .unwrap();
+    crate::replay::compared(FIRST_FLASH, &benign.fields, &actual).unwrap();
+
+    current.cgram[row + FIRST_USED] ^= 1;
+    let (visible, _) = reader
+        .read_record(&previous, &current, FIRST_FLASH)
+        .unwrap();
+    assert_eq!(
+        crate::replay::compared(FIRST_FLASH, &visible.fields, &actual),
+        Err(crate::replay::Outcome::Difference {
+            cut: FIRST_FLASH,
+            field: "flashback.cgram".into(),
+        })
+    );
+}
+
+fn played_through(sources: &Sources, stop: u64) -> Vec<Observation> {
+    let index = Index::parse(include_str!(
+        "../../../../../../scenarios/replay/index.toml"
+    ))
+    .unwrap();
+    let case = index
+        .cases
+        .iter()
+        .find(|case| case.id.0 == "flashback/zebes-encounter")
+        .unwrap();
+    let mut scope = super::super::admit(case, sources).unwrap();
+    let outputs = scope
+        .schedule
+        .into_iter()
+        .take_while(|&cut| cut <= stop)
+        .map(|cut| scope.inputs.advance(&mut scope.production, cut).unwrap())
+        .last()
+        .unwrap();
+    scope
+        .actual
+        .accept(
+            &scope.inputs,
+            Projection {
+                production: &scope.production,
+                outputs,
+                cut: stop,
+            },
+        )
+        .unwrap()
+}

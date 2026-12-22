@@ -29,7 +29,6 @@ class RustFunction:
     body: Span | None
     name: str
     const: Span | None
-    opening_comment_line: int | None
 
 
 @final
@@ -52,16 +51,6 @@ def child(node: Node | None, *, kind: str) -> Node | None:
     return next((found for found in children if found.type == kind), None)
 
 
-def opening_comment_line(node: Node, *, body: Node | None) -> int | None:
-    match child(node, kind="visibility_modifier"), body:
-        case Node(), Node(named_children=[first, *_]) if (
-            first.type == "line_comment"
-        ):
-            return first.start_point.row + 1
-        case _:
-            return None
-
-
 def function(node: Node, *, source: bytes) -> RustFunction:
     name = node.child_by_field_name("name")
     body = node.child_by_field_name("body")
@@ -73,7 +62,6 @@ def function(node: Node, *, source: bytes) -> RustFunction:
         if name is not None
         else "",
         const=span(child(modifiers, kind="const")),
-        opening_comment_line=opening_comment_line(node, body=body),
     )
 
 
@@ -206,20 +194,24 @@ def top_level_modules(src: str) -> OrderedSet[str]:
     )
 
 
-type Visible = tuple[int, int | None]
+def visible_function(node: Node, *, items: OrderedSequence[str]) -> bool:
+    return (
+        node.type == "function_item"
+        and child(node, kind="visibility_modifier") is not None
+        and not any(item.startswith("fn ") for item in items)
+    )
 
 
-def visible_after(state: Visible, function: RustFunction) -> Visible:
-    enclosing_function_end, _ = state
-    line = function.opening_comment_line
-    if line is None or function.span.start < enclosing_function_end:
-        return enclosing_function_end, None
-    return function.span.end, line
-
-
-def visible_opening_comment_lines(syntax: RustSyntax) -> Iterator[int]:
-    states = accumulate(syntax.functions, visible_after, initial=(0, None))
-    return (line for _, line in states if line is not None)
+def visible_functions(source: bytes) -> Iterator[str]:
+    root = Parser(RUST).parse(source).root_node
+    return (
+        text_of(name, source=source)
+        for node, items in descendants(
+            root, mode=Walk.PRODUCTION, source=source
+        )
+        if visible_function(node, items=items)
+        and (name := node.child_by_field_name("name")) is not None
+    )
 
 
 COMMENTS: Final = FrozenOrderedSet(("line_comment", "block_comment"))

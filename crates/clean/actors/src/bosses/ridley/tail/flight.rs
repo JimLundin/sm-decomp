@@ -236,7 +236,6 @@ impl FlightTail {
         aim: TailAim,
         her: Option<&Her>,
     ) -> Option<EffectOffer> {
-        // Spec: GetawayBackdrop.
         let swish = self.swish.tick(self.pace);
         let swings = aim.phase != RidleyPhase::GETAWAY_START;
         if swings {
@@ -258,7 +257,7 @@ impl FlightTail {
     }
 
     fn aim_or_recover(&mut self, aim: TailAim, her: Option<&Her>) {
-        let recovery_pace = if matches!(her, Some(her) if her.position.x.0 >= RECOVERY_X) {
+        let recovery_pace = if matches!(her, Some(target) if target.position.x.0 >= RECOVERY_X) {
             SwingPace::Quick
         } else {
             SwingPace::Slow
@@ -276,7 +275,7 @@ impl FlightTail {
             && rest
                 .iter()
                 .all(|segment| segment.swing == TailSwing::Swinging)
-            && let Some(mark) = her.and_then(|her| aim.mark(root.place, her.position))
+            && let Some(mark) = her.and_then(|target| aim.mark(root.place, target.position))
             && mark < root.angle.0
         {
             self.mark = TailMark::new(TailAngle(mark));
@@ -338,19 +337,19 @@ impl TailSegment {
     }
 
     fn swing(&mut self, pace: SwingPace, mark: Option<TailMark>, preceding: Option<Self>) -> bool {
-        let pace = u16::from(pace.units());
+        let units = u16::from(pace.units());
         if self.way == SwingWay::Back {
-            let next = self.angle.0.wrapping_add(pace);
+            let next = self.angle.0.wrapping_add(units);
             self.swing_back(next);
             return true;
         }
-        let limit = if let Some(mark) = mark {
+        let limit = if let Some(target) = mark {
             self.stretch = TailStretch::Growing;
-            mark.angle()
+            target.angle()
         } else {
             FORWARD_LIMIT
         };
-        let next = self.angle.0.wrapping_sub(pace);
+        let next = self.angle.0.wrapping_sub(units);
         if next.wrapping_sub(1).wrapping_sub(limit.0).cast_signed() >= 0 {
             self.angle = TailAngle(next);
             return true;

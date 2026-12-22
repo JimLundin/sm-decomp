@@ -25,7 +25,7 @@ const SECOND_TUNE: [MusicRequest; 2] = MusicRequest::set_then_track(
     MusicAdmission::KeepAtSeven,
 );
 
-pub fn intro_begins(state: &mut IntroState, report: &mut IntroReport) {
+pub(crate) fn intro_begins(state: &mut IntroState, report: &mut IntroReport) {
     state.stage = IntroStage::OpeningLoads;
     clear_scene(state);
     state.wait = StageWait::ZERO;
@@ -35,21 +35,21 @@ pub fn intro_begins(state: &mut IntroState, report: &mut IntroReport) {
     report.events.push(IntroEvent::EquipmentSet(LENT_EQUIPMENT));
 }
 
-pub const fn opening_loads(state: &mut IntroState, music: &MusicReply) {
+pub(crate) const fn opening_loads(state: &mut IntroState, music: &MusicReply) {
     if !music.waiting.is_waiting() {
         state.stage = IntroStage::OpeningBrightens;
         state.fade = SLOW_BRIGHTENS.begins();
     }
 }
 
-pub fn opening_brightens(state: &mut IntroState) {
+pub(crate) fn opening_brightens(state: &mut IntroState) {
     if light_fades(state, SLOW_BRIGHTENS) == Progress::Done {
         state.stage = IntroStage::OpeningPause;
         state.wait = StageWait::BEFORE_FIRST_TUNE;
     }
 }
 
-pub fn opening_pause(state: &mut IntroState, report: &mut IntroReport) {
+pub(crate) fn opening_pause(state: &mut IntroState, report: &mut IntroReport) {
     if holds(state) == Hold::RanOut {
         state.stage = IntroStage::FirstTune;
         state.wait = StageWait::FIRST_TUNE;
@@ -57,7 +57,7 @@ pub fn opening_pause(state: &mut IntroState, report: &mut IntroReport) {
     }
 }
 
-pub fn first_tune(state: &mut IntroState, report: &mut IntroReport) {
+pub(crate) fn first_tune(state: &mut IntroState, report: &mut IntroReport) {
     if holds(state) == Hold::RanOut {
         state.stage = IntroStage::SecondTuneLoads;
         report.music.push(MusicRequest::stop());
@@ -65,21 +65,21 @@ pub fn first_tune(state: &mut IntroState, report: &mut IntroReport) {
     }
 }
 
-pub const fn second_tune_loads(state: &mut IntroState, music: &MusicReply) {
+pub(crate) const fn second_tune_loads(state: &mut IntroState, music: &MusicReply) {
     if !music.waiting.is_waiting() {
         state.stage = IntroStage::SecondTune;
         state.wait = StageWait::SECOND_TUNE;
     }
 }
 
-pub const fn second_tune(state: &mut IntroState) {
+pub(crate) const fn second_tune(state: &mut IntroState) {
     if matches!(holds(state), Hold::RanOut) {
         state.stage = IntroStage::OpeningDarkens;
         state.fade = SLOW_DARKENS.begins();
     }
 }
 
-pub fn opening_darkens(state: &mut IntroState) {
+pub(crate) fn opening_darkens(state: &mut IntroState) {
     if light_fades(state, SLOW_DARKENS) == Progress::Done {
         state.stage = IntroStage::PageOneMadeReady;
     }

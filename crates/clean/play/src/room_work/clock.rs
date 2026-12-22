@@ -14,7 +14,7 @@ impl RoomSequences {
     pub fn opening(self, work: WorkStart) -> RandomSequence {
         let mut sequence = self.supplied.unwrap_or(self.carried);
         if work.began() {
-            work_start_draw(&mut sequence);
+            let _ = work_start_draw(&mut sequence);
         }
         sequence
     }

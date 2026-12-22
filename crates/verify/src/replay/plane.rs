@@ -46,12 +46,12 @@ impl PublishedTransform {
         let sign = i16::BITS - AFFINE_COORDINATE_BITS;
         let signed = |axis: u16| (axis.wrapping_shl(sign).cast_signed()) >> sign;
         let repeats = matches!(edge, PlaneEdge::Repeat);
-        let pivot_x = if repeats && horizontal_step == [AFFINE_UNIT, 0] {
+        let effective_x = if repeats && horizontal_step == [AFFINE_UNIT, 0] {
             None
         } else {
             Some(signed(pivot_x))
         };
-        let pivot_y = if repeats && vertical_step == [0, AFFINE_UNIT] {
+        let effective_y = if repeats && vertical_step == [0, AFFINE_UNIT] {
             None
         } else {
             Some(signed(pivot_y))
@@ -59,7 +59,7 @@ impl PublishedTransform {
         Self {
             horizontal_step,
             vertical_step,
-            pivot: [pivot_x, pivot_y],
+            pivot: [effective_x, effective_y],
         }
     }
 }

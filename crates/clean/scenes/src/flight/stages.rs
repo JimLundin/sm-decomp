@@ -17,7 +17,7 @@ use crate::fade_rhythm::Rules;
 use crate::flight::sprites::vortex_turn;
 use types::program::clip;
 
-pub struct StageEvents {
+pub(crate) struct StageEvents {
     pub typed: Option<TypedLetter>,
     pub music: Vec<MusicRequest>,
     pub music_sample: Option<MusicReply>,
@@ -71,7 +71,12 @@ const FLASH_WHITE: Colour = Colour::from_channels([31, 31, 31]);
 const PLANE_AT_REST: PlanePose =
     PlanePose::at(PlaneAngle::SQUARE, PlaneZoom::AT_SIZE, Pair { x: 0, y: 0 });
 
-pub fn advance(state: &mut State, scene: &Scene, music: &MusicReply, rules: Rules) -> StageEvents {
+pub(crate) fn advance(
+    state: &mut State,
+    scene: &Scene,
+    music: &MusicReply,
+    rules: Rules,
+) -> StageEvents {
     match state.stage {
         FlightStage::FlyingAway => StageEvents::typing(fly_away(state, scene, rules)),
         FlightStage::Label(progress) => {

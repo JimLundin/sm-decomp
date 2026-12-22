@@ -130,7 +130,7 @@ fn install_tiles(
         let start = sprite_page
             .checked_add(usize::from(tile.first_sprite_tile.0).checked_mul(TILE_WORDS)?)?;
         let end = start.checked_add(sheet.0.len().checked_mul(TILE_WORDS)?)?;
-        vram.get(start..end)?;
+        let _ = vram.get(start..end)?;
         uploads.push((start..end, sheet));
     }
     display

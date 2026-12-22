@@ -52,11 +52,12 @@ pub(crate) fn expected_sounds(
 
 pub(crate) fn sounds(run: Option<&RidleyRun>) -> [Observation; 3] {
     use sound::CueId::{CeresBabyCry, RidleyRoar, TailSwish};
-    let offers = run.into_iter().flat_map(|run| {
-        run.sounds
+    let offers = run.into_iter().flat_map(|current| {
+        current
+            .sounds
             .iter()
             .copied()
-            .chain(run.baby_picture_sound().map(|(_, cry)| cry))
+            .chain(current.baby_picture_sound().map(|(_, cry)| cry))
     });
     [(ROAR, RidleyRoar), (CRY, CeresBabyCry), (SWISH, TailSwish)].map(|(field, cue)| {
         let count = offers

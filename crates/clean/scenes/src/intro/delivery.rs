@@ -19,7 +19,11 @@ const EXAMINATION_BABY_PLACE: Pair<Px> = Pair {
     y: Wrapping(111),
 };
 
-pub fn delivery_begins(state: &mut IntroState, content: &IntroContent, report: &mut IntroReport) {
+pub(crate) fn delivery_begins(
+    state: &mut IntroState,
+    content: &IntroContent,
+    report: &mut IntroReport,
+) {
     report
         .events
         .push(IntroEvent::PictureSelected(ScenePicture::Delivery));
@@ -29,11 +33,15 @@ pub fn delivery_begins(state: &mut IntroState, content: &IntroContent, report: &
     text_gives_way(state, Crossing::IntoDelivery, content, report);
 }
 
-pub fn page_four_begins(state: &mut IntroState, content: &IntroContent, report: &mut IntroReport) {
+pub(crate) fn page_four_begins(
+    state: &mut IntroState,
+    content: &IntroContent,
+    report: &mut IntroReport,
+) {
     text_returns(state, ReturnPage::Four, content, report);
 }
 
-pub fn examination_begins(
+pub(crate) fn examination_begins(
     state: &mut IntroState,
     content: &IntroContent,
     report: &mut IntroReport,

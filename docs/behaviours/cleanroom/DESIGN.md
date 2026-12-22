@@ -138,10 +138,10 @@ The spec states the first kind; the second is yours to replace.
 
 ## Names and docs
 
-- Rust follows the shared comment keep-list. An approved mirror marker has the form
-  `// Spec: LeadingHer.` as the first line inside a visible function's body. Use it when the
-  brief calls for an explicit link and report the entry id and item. The coordinator records
-  comment exceptions and updates the spec's source references after the session.
+- Rust follows the shared comment policy. When the brief calls for an explicit link to a
+  spec entry, report its ID, source path and visible function. The root records the link
+  and updates the spec's source references. The checker verifies the function and the crate's
+  ownership of the entry.
 - A type has a `Default` only where the spec gives its default value (a new file, an empty
   set). A stand-in for content a caller hasn't supplied gets a named constructor that says what
   it is, never a `Default` that reads as real content.
@@ -216,7 +216,7 @@ Nextest excludes these two checks by default. To select one, use
 
 The G5 gate sets four arguments per function and
 zero direct Boolean parameters or struct fields. Its native Clippy profile also checks nesting at
-five and cognitive complexity at 15. The import checks enforce the following rules:
+three and cognitive complexity at 15. The import checks enforce the following rules:
 
 - No bare number other than 0 and 1 in the model's logic. Name it, or put it in `Rules` or a
   named constant. A constant that holds a number the spec gives is a fact of the spec, not one

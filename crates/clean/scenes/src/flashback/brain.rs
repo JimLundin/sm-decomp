@@ -11,7 +11,7 @@ use crate::flashback::rules::Rules;
 use crate::flashback::state::{Brain, BrainPhase, FlashBeats, PriorHits, ShakeBeats};
 use types::program::clip::START;
 
-pub const BRAIN_ORIGIN: Pair<Px> = Pair {
+pub(crate) const BRAIN_ORIGIN: Pair<Px> = Pair {
     x: num::Wrapping(56),
     y: num::Wrapping(111),
 };
@@ -25,19 +25,19 @@ pub enum FightCue {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Toll {
+pub(crate) enum Toll {
     Endured,
     Decisive,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct MissileImpact {
+pub(crate) struct MissileImpact {
     pub shot: ShotId,
     pub toll: Toll,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct BrainBeat {
+pub(crate) struct BrainBeat {
     pub palette: Option<FlashRow>,
     pub impact: Option<MissileImpact>,
     pub intro: Option<FightCue>,
@@ -51,7 +51,7 @@ impl BrainBeat {
     };
 }
 
-pub fn step(
+pub(crate) fn step(
     slot: &mut Option<Brain>,
     rules: Rules,
     turn: EncounterTurn<'_>,
@@ -110,7 +110,7 @@ fn crosses(shot: ShotCandidate, rules: Rules) -> bool {
     shot.x < num::Wrapping(u16::from(rules.contact.limit.0))
 }
 
-pub fn endure(
+pub(crate) fn endure(
     brain: &mut Brain,
     hits: PriorHits,
     rules: Rules,
@@ -140,13 +140,15 @@ fn shake(
     rules: Rules,
     content: &EncounterContent,
 ) -> Option<FightCue> {
-    let elapsed = ShakeBeats(elapsed.0.saturating_add(1));
-    if elapsed.0 >= rules.shake_hold.get() {
+    let next_elapsed = ShakeBeats(elapsed.0.saturating_add(1));
+    if next_elapsed.0 >= rules.shake_hold.get() {
         brain.phase = BrainPhase::Returning;
         brain.breath = clip::advanced(START, &content.brain);
         Some(FightCue::CuePageTwo)
     } else {
-        brain.phase = BrainPhase::Shaking { elapsed };
+        brain.phase = BrainPhase::Shaking {
+            elapsed: next_elapsed,
+        };
         brain.breath = clip::advanced(brain.breath, &content.brain);
         None
     }

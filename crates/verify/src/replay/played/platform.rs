@@ -337,14 +337,14 @@ fn compare_shaft_hud_backdrop(
     let native = (&record.vram[..], &record.cgram[..]);
     let actual = (&video.memory.vram[..], colours.as_slice());
     for point in viewport {
-        let foreground = if front {
+        let foreground_pixel = if front {
             foreground.pixel(point, native)?
         } else {
             None
         };
-        let expected = visible_backdrop(back.pixel(point, native)?, foreground);
-        let actual = visible_backdrop(painted.pixel(point, actual)?, foreground);
-        if expected != actual {
+        let expected = visible_backdrop(back.pixel(point, native)?, foreground_pixel);
+        let actual_pixel = visible_backdrop(painted.pixel(point, actual)?, foreground_pixel);
+        if expected != actual_pixel {
             return Err(Outcome::Difference {
                 cut,
                 field: "shaft-entry.hud-backdrop".into(),

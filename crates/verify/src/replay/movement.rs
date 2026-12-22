@@ -29,7 +29,7 @@ fn unsupported(dependency: &str) -> Outcome {
     }
 }
 
-pub fn seed(wram: &[u8]) -> Result<Samus, Outcome> {
+pub(crate) fn seed(wram: &[u8]) -> Result<Samus, Outcome> {
     if getaway(wram)? != player::movement::Getaway::Idle {
         return Err(unsupported("movement seed inside a getaway shove"));
     }
@@ -181,7 +181,7 @@ fn knockback(wram: &[u8]) -> Result<Knockback, Outcome> {
 
 pub(crate) use player::movement::{ElevatorMotion as Elevator, MovementCinematic as Cinematic};
 
-pub struct Input {
+pub(crate) struct Input {
     pub sprite: player::pose::Sprite,
     pub(crate) cinematic: Cinematic,
     pub pad: Buttons,
@@ -311,7 +311,7 @@ pub(crate) fn borrowed(
     })
 }
 
-pub fn input(wram: &[u8], actual_pose: Pose, content: &Content) -> Result<Input, Outcome> {
+pub(crate) fn input(wram: &[u8], actual_pose: Pose, content: &Content) -> Result<Input, Outcome> {
     input_at(wram, wram, actual_pose, content)
 }
 
@@ -343,7 +343,7 @@ pub(crate) fn input_at(
     let timer = u8::try_from(word(wram, source::SAMUS_ANIM_FRAME_TIMER)?)
         .map_err(|_| data_failure(None, "appearance observed frame count"))?;
     let [laps, stage] = word(wram, source::SPEED_BOOSTER_LEVEL)?.to_le_bytes();
-    let stage = player::appearance::BoostStage::ALL
+    let boost_stage = player::appearance::BoostStage::ALL
         .get(usize::from(stage))
         .copied()
         .ok_or_else(|| data_failure(None, "appearance observed boost stage"))?;
@@ -353,7 +353,7 @@ pub(crate) fn input_at(
                 step,
                 player::appearance::Frames(timer),
             ),
-            stage,
+            stage: boost_stage,
             laps_left: observed_laps(laps),
         },
         ..player::appearance::Appearance::initialized(super::appearance::energy(wram)?)
@@ -387,10 +387,10 @@ pub(crate) fn input_at(
 }
 
 const fn observed_laps(laps: u8) -> player::appearance::LapsLeft {
-    let Some(laps) = player::appearance::Laps::new(laps) else {
+    let Some(count) = player::appearance::Laps::new(laps) else {
         return player::appearance::LapsLeft::WithoutBooster;
     };
-    player::appearance::LapsLeft::WithBooster(laps)
+    player::appearance::LapsLeft::WithBooster(count)
 }
 
 fn world(wram: &[u8], content: &Content) -> Result<MovementWorld, Outcome> {
@@ -514,7 +514,7 @@ fn level_cells(
         .0
         .iter()
         .zip(bts)
-        .map(|(bytes, bts)| data::level::Block::new(u16::from_le_bytes(*bytes), *bts))
+        .map(|(bytes, attribute)| data::level::Block::new(u16::from_le_bytes(*bytes), *attribute))
         .collect();
     let shapes = game::content::loader::slope_shapes(&content.assets.rooms.slopes)
         .map_err(|_| data_failure(None, "slope shapes"))?;
@@ -541,8 +541,8 @@ fn level_cells(
                 }
             },
         });
-    let room = game::content::loader::exits(doors);
-    Ok((cells, room))
+    let exits = game::content::loader::exits(doors);
+    Ok((cells, exits))
 }
 
 pub(crate) struct Expected {
@@ -552,7 +552,7 @@ pub(crate) struct Expected {
 }
 
 impl Expected {
-    pub fn read(&mut self, cut: u64) -> Result<super::readers::ExpectedCut, Outcome> {
+    pub(crate) fn read(&mut self, cut: u64) -> Result<super::readers::ExpectedCut, Outcome> {
         let record = super::readers::record(&mut self.cache, cut)?;
         let wram = &record.wram;
         let outputs_selected = !matches!(self.selection.output_cut, Some(at) if at != cut);
@@ -590,7 +590,10 @@ impl Expected {
     }
 }
 
-pub fn expected(wram: &[u8], selected: &[impl AsRef<str>]) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn expected(
+    wram: &[u8],
+    selected: &[impl AsRef<str>],
+) -> Result<Vec<Observation>, Outcome> {
     let travels = crate::decode::directional_travel(wram)
         .map_err(|_| data_failure(None, "directional travel observation"))?;
     selected

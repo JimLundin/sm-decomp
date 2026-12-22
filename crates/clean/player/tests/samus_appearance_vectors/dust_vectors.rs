@@ -13,7 +13,7 @@ use super::{frame, kept, moving_content, play, read_file, untouched};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct DustVector {
+pub(crate) struct DustVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]

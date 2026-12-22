@@ -222,13 +222,13 @@ fn standalone_pages(rom: &std::path::Path, rows: &mut super::super::Rows<'_>) ->
         let current = rows.record(cut).unwrap();
         let input = SceneFrame::Zebes(zebes::cadence(&current));
         let output = replayed_cut(&mut standalone, input);
-        let Some(Output::Zebes(output)) = output.escape() else {
+        let Some(Output::Zebes(zebes)) = output.escape() else {
             panic!("standalone Zebes cut {cut}");
         };
         compared(
             cut,
             &zebes::expected(&previous, &current).unwrap().fields,
-            &zebes::actual(&standalone, output).unwrap(),
+            &zebes::actual(&standalone, zebes).unwrap(),
         )
         .unwrap();
         previous = current;

@@ -43,10 +43,10 @@ pub fn countdown_art(figures: &Figures) -> Result<CountdownArt, CountdownFault> 
         .map(data::spritemap::Spritemap::wrapping_figure)
         .collect::<Option<_>>()
         .ok_or(CountdownFault::Pieces)?;
-    let digits = digits.try_into().map_err(|_| CountdownFault::Pieces)?;
+    let display_digits = digits.try_into().map_err(|_| CountdownFault::Pieces)?;
     Ok(CountdownArt {
         time,
-        digits: EnumMap::from_array(digits),
+        digits: EnumMap::from_array(display_digits),
     })
 }
 

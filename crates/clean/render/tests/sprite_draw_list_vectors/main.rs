@@ -187,11 +187,11 @@ fn fixtures() -> DrawListFile {
 }
 
 fn rules(slots: Option<u16>) -> Rules {
-    let Some(slots) = slots else {
+    let Some(selected) = slots else {
         return Rules::REFERENCE;
     };
     Rules {
-        slots: TableSize::new(slots).unwrap(),
+        slots: TableSize::new(selected).unwrap(),
     }
 }
 
@@ -203,10 +203,10 @@ fn named<T: DeserializeOwned>(word: &str) -> T {
 }
 
 fn flip(word: Option<&String>) -> Flip {
-    let Some(word) = word else {
+    let Some(encoded) = word else {
         return Flip::None;
     };
-    named(word)
+    named(encoded)
 }
 
 fn piece_rows(rows: &[PieceRow]) -> Vec<SpritePiece> {
@@ -229,10 +229,10 @@ fn piece_rows(rows: &[PieceRow]) -> Vec<SpritePiece> {
 
 fn figures(rows: &FigureRows) -> BTreeMap<String, SpriteFigure> {
     rows.iter()
-        .map(|(key, rows)| {
+        .map(|(key, entries)| {
             (
                 key.clone(),
-                SpriteFigure::new(piece_rows(rows), Vec::new()).unwrap(),
+                SpriteFigure::new(piece_rows(entries), Vec::new()).unwrap(),
             )
         })
         .collect()

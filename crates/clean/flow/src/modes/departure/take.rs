@@ -24,7 +24,7 @@ pub fn finish_scene_cut<Health, Sprites>(
         Taker::Refused => CutTaken::Refused,
     };
     if taken.draw() == RandomDraw::Drawn {
-        advance_random(random);
+        let _ = advance_random(random);
     }
     taken
 }

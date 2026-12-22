@@ -122,7 +122,7 @@ impl Battle {
         let item_controls = room
             .actor
             .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
-        let motion = room
+        let room_motion = room
             .actor_turn(
                 (pad, parity),
                 rooms::RoomMotion {
@@ -135,13 +135,13 @@ impl Battle {
         let stock = &mut owners.entry.supplies.ammunition[Ammo::Missiles];
         let prepared = input.update(&room.actor, *stock, &content.missiles)?;
         let candidates = owners.cannon.publish(&mut room.actor, stock, prepared)?;
-        if let Some(outcome) = &motion.movement {
+        if let Some(outcome) = &room_motion.movement {
             owners.cannon.moved(outcome);
         }
         Ok(SamusTurn {
             missiles: candidates,
-            sounds: motion.sounds,
-            suit: motion.colours,
+            sounds: room_motion.sounds,
+            suit: room_motion.colours,
         })
     }
 
@@ -166,7 +166,7 @@ impl Battle {
 
 fn require_standing(handoff: playback::Handoff) -> Result<(), Fault> {
     Some(handoff)
-        .filter(|&handoff| handoff == playback::Handoff::StandLeft)
+        .filter(|&direction| direction == playback::Handoff::StandLeft)
         .map(drop)
         .ok_or(Fault::IntroControls)
 }
@@ -265,8 +265,8 @@ impl Actors {
             IntroInput::Change(change),
         );
         match (creation, &self.rooms) {
-            (Some(creation), None) => {
-                let actor = rooms::Actor::created(&creation).map_err(Fault::IntroRoom)?;
+            (Some(created), None) => {
+                let actor = rooms::Actor::created(&created).map_err(Fault::IntroRoom)?;
                 self.rooms = Some(rooms::State::new(actor, None));
             }
             (None, Some(_)) => {}

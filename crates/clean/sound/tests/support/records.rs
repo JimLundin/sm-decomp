@@ -3,7 +3,7 @@ use vector_file::NonEmpty;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Vectors {
+pub(crate) struct Vectors {
     pub schema: String,
     pub fixture_mix: SongMix,
     pub sender: NonEmpty<SenderRow>,
@@ -22,13 +22,13 @@ pub struct Vectors {
     pub effect_echo: NonEmpty<EchoRow>,
     pub frame: NonEmpty<FrameRow>,
 }
-pub fn vectors() -> Vectors {
+pub(crate) fn vectors() -> Vectors {
     toml::from_str(&vector_file::read("audio-transport").expect("vector file"))
         .expect("decode all supplied vectors")
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct SenderRow {
+pub(crate) struct SenderRow {
     pub id: String,
     pub group: Option<SoundGroup>,
     pub progress: SenderProgress,
@@ -40,7 +40,7 @@ pub struct SenderRow {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct OfferRow {
+pub(crate) struct OfferRow {
     pub id: String,
     pub group: Option<SoundGroup>,
     pub queue: CueQueue,
@@ -53,13 +53,13 @@ pub struct OfferRow {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct TrackFixture {
+pub(crate) struct TrackFixture {
     pub state: TrackState,
     pub content: TrackContent,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ProgressRow {
+pub(crate) struct ProgressRow {
     pub id: String,
     pub note: u8,
     pub gate: u8,
@@ -72,13 +72,13 @@ pub struct ProgressRow {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum PhrasePosition {
+pub(crate) enum PhrasePosition {
     RootReturn,
     RepeatStart,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PhraseRow {
+pub(crate) struct PhraseRow {
     pub id: String,
     pub remaining: u8,
     pub after_remaining: u8,
@@ -93,7 +93,7 @@ pub struct PhraseRow {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct RampRow {
+pub(crate) struct RampRow {
     pub id: String,
     pub volume: u16,
     pub target: u8,
@@ -106,7 +106,7 @@ pub struct RampRow {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct RestartRow {
+pub(crate) struct RestartRow {
     pub id: String,
     pub root_completed: u8,
     pub other_note_remaining: u8,
@@ -132,7 +132,7 @@ pub struct RestartRow {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "kebab-case")]
-pub enum ControlKind {
+pub(crate) enum ControlKind {
     MasterLoudness,
     Timbre,
     PitchOffset,
@@ -144,7 +144,7 @@ pub enum ControlKind {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ControlRow {
+pub(crate) struct ControlRow {
     pub id: String,
     pub kind: ControlKind,
     pub value: Option<u16>,
@@ -173,19 +173,19 @@ pub struct ControlRow {
     pub mix: Option<SongMix>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-pub enum Decision {
+pub(crate) enum Decision {
     Prepare,
     Continue,
 }
 #[derive(Deserialize, PartialEq, Eq)]
-pub enum StagedProtection {
+pub(crate) enum StagedProtection {
     Interruptible,
     Protected,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct StagedRow {
+pub(crate) struct StagedRow {
     pub id: String,
     pub handled: Request,
     pub staged: Request,
@@ -195,7 +195,7 @@ pub struct StagedRow {
     pub after_reply: Request,
 }
 #[derive(Deserialize, PartialEq, Eq, Default)]
-pub enum FirstPart {
+pub(crate) enum FirstPart {
     #[default]
     Live,
     Finished,
@@ -203,7 +203,7 @@ pub enum FirstPart {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct EffectRow {
+pub(crate) struct EffectRow {
     pub id: String,
     pub group: SoundGroup,
     pub pitch: EffectPitch,
@@ -231,7 +231,7 @@ pub struct EffectRow {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct InactiveRampRow {
+pub(crate) struct InactiveRampRow {
     pub id: String,
     pub first_target: u8,
     pub first_delta: i16,
@@ -242,14 +242,14 @@ pub struct InactiveRampRow {
     pub mix: Option<SongMix>,
 }
 #[derive(Debug, Deserialize, PartialEq, Eq)]
-pub enum AdmissionExpected {
+pub(crate) enum AdmissionExpected {
     Refused,
     Admitted,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct AdmissionRow {
+pub(crate) struct AdmissionRow {
     pub id: String,
     pub root: Vec<MusicEvent>,
     #[serde(default)]
@@ -258,7 +258,7 @@ pub struct AdmissionRow {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ResidentRow {
+pub(crate) struct ResidentRow {
     pub id: String,
     pub resident_identity: String,
     pub resident_reply_alias: u8,
@@ -269,11 +269,11 @@ pub struct ResidentRow {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ResidentTurn {
+pub(crate) struct ResidentTurn {
     pub expect_reply: u8,
 }
 #[derive(Clone, Copy, Deserialize)]
-pub enum HistoryAction {
+pub(crate) enum HistoryAction {
     AllocatePrior,
     Advance,
     PrepareOne,
@@ -281,19 +281,19 @@ pub enum HistoryAction {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct HistoryCut {
+pub(crate) struct HistoryCut {
     pub history: ReleaseHistory,
     pub owned: usize,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct HistoryStep {
+pub(crate) struct HistoryStep {
     pub action: HistoryAction,
     pub expect: HistoryCut,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct HistoryRow {
+pub(crate) struct HistoryRow {
     pub id: String,
     pub initial_history: ReleaseHistory,
     pub prior_parts: usize,
@@ -305,7 +305,7 @@ pub struct HistoryRow {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct EchoRow {
+pub(crate) struct EchoRow {
     pub id: String,
     pub initial_echo: BTreeSet<VoiceId>,
     pub external_voices: BTreeSet<EffectVoiceId>,
@@ -319,14 +319,14 @@ pub struct EchoRow {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct FrameStep {
+pub(crate) struct FrameStep {
     pub offers: Vec<CueId>,
     pub cadence: FrameCadence,
     pub expect: FrameCut,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct FrameCut {
+pub(crate) struct FrameCut {
     pub progress: SenderProgress,
     pub queue: CueQueue,
     pub request: Request,
@@ -337,7 +337,7 @@ pub struct FrameCut {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct FrameRow {
+pub(crate) struct FrameRow {
     pub id: String,
     pub source: Option<String>,
     pub group: SoundGroup,

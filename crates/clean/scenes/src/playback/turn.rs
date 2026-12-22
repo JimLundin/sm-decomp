@@ -85,15 +85,15 @@ pub fn play_turn(
     actor_turn: Option<TurnReadings>,
 ) -> TurnReport {
     let mut handoffs = Vec::new();
-    if let Some(start) = start {
-        *phase = start.entered();
-        handoffs.push(start.handoff());
+    if let Some(initial) = start {
+        *phase = initial.entered();
+        handoffs.push(initial.handoff());
     }
     let actor = actor_turn.map(|readings| play_actor_turn(phase, scene_pad, readings));
-    handoffs.extend(actor.and_then(|actor| actor.handoff));
+    handoffs.extend(actor.and_then(|turn| turn.handoff));
     TurnReport {
         handoffs,
-        pad: actor.and_then(|actor| actor.pad),
+        pad: actor.and_then(|turn| turn.pad),
     }
 }
 
@@ -104,8 +104,8 @@ pub fn play_actor_turn(
 ) -> ActorTurn {
     let before = *phase;
     let issued = room_actor_turn(before, scene_pad, readings);
-    if let Some(issued) = &issued {
-        *phase = issued.phase;
+    if let Some(request) = &issued {
+        *phase = request.phase;
     }
     let authority = match (before, *phase) {
         (ScenePhase::Off | ScenePhase::Released, _) => Authority::Outside,
@@ -114,8 +114,8 @@ pub fn play_actor_turn(
         _ => Authority::Controlled,
     };
     ActorTurn {
-        pad: issued.as_ref().map(|issued| issued.pad),
-        handoff: issued.and_then(|issued| issued.finish),
+        pad: issued.as_ref().map(|request| request.pad),
+        handoff: issued.and_then(|request| request.finish),
         authority,
     }
 }

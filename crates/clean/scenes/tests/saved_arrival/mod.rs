@@ -33,7 +33,7 @@ enum Source {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct SavedVector {
+pub(crate) struct SavedVector {
     id: String,
     #[serde(rename = "source")]
     _source: Source,
@@ -371,10 +371,10 @@ fn progress(row: Option<&ProgressRow>) -> (Progress, RememberedMaps) {
         maps_collected: Set::default(),
         pass_through: RetainedWords(Vec::new()),
     };
-    if let Some(row) = row {
-        progress.item_count = row.item_count;
-        let cells = maps[row.remembered_area].as_mut_slice();
-        cells[..row.remembered_cells.len()].copy_from_slice(&row.remembered_cells);
+    if let Some(entry) = row {
+        progress.item_count = entry.item_count;
+        let cells = maps[entry.remembered_area].as_mut_slice();
+        cells[..entry.remembered_cells.len()].copy_from_slice(&entry.remembered_cells);
     }
     (progress, maps)
 }
@@ -389,10 +389,10 @@ const fn destination(selected: FileBegins) -> Destination {
 }
 
 fn read_settings(row: Option<SettingsRow>) -> Settings {
-    let Some(row) = row else {
+    let Some(entry) = row else {
         return Settings::default();
     };
-    row.settings()
+    entry.settings()
 }
 
 fn final_settings(vector: &SavedVector) -> Settings {
@@ -472,7 +472,7 @@ fn saved_and_restored(entry: &SavedArrival) -> SavedArrival {
 fn report_cut(vector: &SavedVector, before: OptionsState) -> Result<SavedArrival, SavedStart> {
     let mut candidate = before;
     let begins = vector.report.file_begins().unwrap();
-    options::step(
+    let _ = options::step(
         &mut candidate,
         FrameEnd::OneFinished(Set::default()),
         begins,
@@ -734,7 +734,7 @@ impl Receiver {
     }
 }
 
-pub fn check(vector: &SavedVector) {
+pub(crate) fn check(vector: &SavedVector) {
     let id = &vector.id;
     assert_eq!(vector.entries, [SAVED_ENTRY], "{id}");
     let before = options_before_the_report(vector);

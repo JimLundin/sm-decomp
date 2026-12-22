@@ -53,7 +53,7 @@ fn played_flight_compares_the_picture_on_its_publication_cut() {
             468 => check_station(&trial),
             _ => {}
         }
-        run.step(input, observed, Some(cut - 1)).unwrap();
+        let _ = run.step(input, observed, Some(cut - 1)).unwrap();
         controller = controller.read(&current);
         previous = current;
     }
@@ -75,7 +75,7 @@ fn try_edit(
     };
     let mut current = observed.current.clone();
     edit(&mut current);
-    run.step(
+    let _ = run.step(
         input,
         ReceivingCut {
             current: &current,

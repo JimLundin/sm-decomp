@@ -44,9 +44,9 @@ pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome
     let bad = || data_failure(Some(seed.index), "ordinary fight prepared OAM seed");
     let image = seed.wram.get(SHADOW).ok_or_else(bad)?;
     let (low, high) = image.split_at_checked(LOW_BYTES).ok_or_else(bad)?;
-    let high = high.try_into().map_err(|_| bad())?;
+    let high_bytes = high.try_into().map_err(|_| bad())?;
     let mut prepared = Oam {
-        high,
+        high: high_bytes,
         ..Oam::default()
     };
     for (output, &[x, y, tile, attributes]) in prepared.low.iter_mut().zip(low.as_chunks::<4>().0) {
@@ -100,9 +100,9 @@ pub(crate) fn run(
         let cut = turn.cut;
         let append = appends.iter().find(|append| append.cut == cut);
         let scope = append.map(|point| super::PictureScope::Fight(point.cursor));
-        let frame = |run: &mut super::Run<'_>| {
-            run.picture_scope = scope.unwrap_or(super::PictureScope::Room);
-            turn.fields(run)
+        let frame = |current: &mut super::Run<'_>| {
+            current.picture_scope = scope.unwrap_or(super::PictureScope::Room);
+            turn.fields(current)
         };
         let video = &run.view()?.video.video;
         let held = append.map(|_| produced(video, None)).transpose()?;
@@ -112,28 +112,28 @@ pub(crate) fn run(
             None
         };
         let fields = frame(run)?;
-        if let Some(mut checkpoint) = checkpoint {
-            let rerun = frame(&mut checkpoint).map_err(|_| Outcome::CheckpointFailure { cut })?;
+        if let Some(mut saved) = checkpoint {
+            let rerun = frame(&mut saved).map_err(|_| Outcome::CheckpointFailure { cut })?;
             compare_checkpoint(
                 cut,
                 (&rerun, &fields),
-                (checkpoint.view()?.state, run.view()?.state),
+                (saved.view()?.state, run.view()?.state),
             )?;
             result.restored(1)?;
         }
-        if let Some(checkpoint) = &mut continuation {
-            let rerun = frame(checkpoint).map_err(|_| Outcome::CheckpointFailure { cut })?;
+        if let Some(resumed) = &mut continuation {
+            let rerun = frame(resumed).map_err(|_| Outcome::CheckpointFailure { cut })?;
             compare_checkpoint(
                 cut,
                 (&rerun, &fields),
-                (checkpoint.view()?.state, run.view()?.state),
+                (resumed.view()?.state, run.view()?.state),
             )?;
         }
         if matches!(appends.first(), Some(first) if first.cut == cut) {
             continuation = Some(restored(run, cut)?);
         }
-        if let Some(held) = held {
-            record_picture(result, cut, fields, &held)?;
+        if let Some(value) = held {
+            record_picture(result, cut, fields, &value)?;
         }
         Ok(())
     })?;
@@ -215,7 +215,7 @@ fn hidden_entries_and_spare_slots_do_not_change_the_fight_picture() {
     oam.low[0].y = 12;
     oam.low[0].tile = 6;
     oam.low[2].y = 12;
-    let shown = |oam: &Oam| picture(PUBLISHED, &oam_bytes(oam), 0).unwrap();
+    let shown = |sprites: &Oam| picture(PUBLISHED, &oam_bytes(sprites), 0).unwrap();
     let expected = shown(&oam);
     oam.low[1].attributes ^= 0x40;
     oam.low.swap(0, 1);

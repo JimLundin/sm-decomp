@@ -55,7 +55,7 @@ pub fn encode(record: &FrameRecord, out: &mut Vec<u8>) {
         }
     }
     w.u32(record.joypad_reads);
-    w.option(record.wait_entry.as_ref(), Writer::beam);
+    w.option(record.wait_entry, Writer::beam);
     w.u8(record.scan.tag());
     w.cpu(&record.cpu);
     w.seq8(&record.wram);
@@ -73,7 +73,7 @@ pub fn encode(record: &FrameRecord, out: &mut Vec<u8>) {
     w.len(record.hits.len());
     for hit in &record.hits {
         w.u32(hit.pc);
-        w.beam(&hit.beam);
+        w.beam(hit.beam);
         w.bytes(&hit.peek);
     }
 }
@@ -115,9 +115,9 @@ pub fn decode(bytes: &[u8]) -> Result<FrameRecord, CodecError> {
     let oam = r.seq8("oam")?;
     let sram = r.seq8("sram")?;
     let ppu = r.ppu()?;
-    let apu_log = r.list("apu_log", |r| {
-        let kind = r.tag("apu kind", &ApuAccessKind::TAGS)?;
-        let port = r.u8("apu port")?;
+    let apu_log = r.list("apu_log", |access| {
+        let kind = access.tag("apu kind", &ApuAccessKind::TAGS)?;
+        let port = access.u8("apu port")?;
         if port > 3 {
             return Err(CodecError::BadTag {
                 field: "apu port",
@@ -127,14 +127,14 @@ pub fn decode(bytes: &[u8]) -> Result<FrameRecord, CodecError> {
         Ok(ApuAccess {
             kind,
             port,
-            value: r.u8("apu value")?,
+            value: access.u8("apu value")?,
         })
     })?;
-    let hits = r.list("hits", |r| {
+    let hits = r.list("hits", |hit| {
         Ok(Hit {
-            pc: r.u32("hit pc")?,
-            beam: r.beam()?,
-            peek: r.array("hit peek")?,
+            pc: hit.u32("hit pc")?,
+            beam: hit.beam()?,
+            peek: hit.array("hit peek")?,
         })
     })?;
     if !r.rest.is_empty() {
@@ -199,17 +199,17 @@ impl Writer<'_> {
         }
     }
 
-    fn option<T: ?Sized>(&mut self, value: Option<&T>, write: impl FnOnce(&mut Self, &T)) {
+    fn option<T>(&mut self, value: Option<T>, write: impl FnOnce(&mut Self, T)) {
         match value {
-            Some(value) => {
+            Some(present) => {
                 self.u8(1);
-                write(self, value);
+                write(self, present);
             }
             None => self.u8(0),
         }
     }
 
-    fn beam(&mut self, beam: &Beam) {
+    fn beam(&mut self, beam: Beam) {
         self.u16(beam.v);
         self.u16(beam.h);
     }

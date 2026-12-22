@@ -63,7 +63,7 @@ fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
         facing: Facing::Left,
         earlier_pose: EarlierShaftPose::Other,
     };
-    vent.run((anchor, rotation.view), None, (&vent_content(), &rules));
+    let _ = vent.run((anchor, rotation.view), None, (&vent_content(), &rules));
     let turn = actors::shaft::rotation::turn_shaft(
         &mut rotation,
         Some(StartShaftRotation),
@@ -77,7 +77,7 @@ fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
         ElevatorAnimation::StartStanding
     );
 
-    vent.run((anchor, turn.view), None, (&vent_content(), &rules));
+    let _ = vent.run((anchor, turn.view), None, (&vent_content(), &rules));
     let during_scene = actors::shaft::rotation::turn_shaft(&mut rotation, None, track, None);
     assert_eq!(vent.offset, VentDrawOffset(Pair { x: 0, y: 1 }));
     assert_eq!(during_scene.view.matrix, [256, 0, 0, 256]);
@@ -101,7 +101,7 @@ fn restore<T: Serialize + DeserializeOwned>(state: &T) -> T {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct OverlayVector {
+pub(crate) struct OverlayVector {
     pub id: String,
     pub source: Source,
     pub entries: Vec<String>,
@@ -198,7 +198,7 @@ impl OverlayVector {
         self.input.stage.unwrap_or(Stage::Escape)
     }
 
-    pub fn check(&self) {
+    pub(crate) fn check(&self) {
         let anchor = point(self.input.anchor);
         let (overlay, actual) = if self.input.operation == OverlayOperation::Place {
             self.place(anchor)
@@ -330,7 +330,7 @@ const fn reference_show() -> Cursor {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct RotationVector {
+pub(crate) struct RotationVector {
     pub id: String,
     pub source: Source,
     pub entries: Vec<String>,
@@ -375,7 +375,7 @@ impl RotationRow {
 }
 
 impl RotationVector {
-    pub fn check(&self) {
+    pub(crate) fn check(&self) {
         let samples: Vec<_> = self
             .track
             .iter()
@@ -403,7 +403,7 @@ impl RotationVector {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ReachVector {
+pub(crate) struct ReachVector {
     pub id: String,
     pub source: Source,
     pub entries: Vec<String>,
@@ -468,7 +468,7 @@ impl ArrivalRow {
 }
 
 impl ReachVector {
-    pub fn check(&self) {
+    pub(crate) fn check(&self) {
         let placement = ShaftPlacement {
             centre: point(self.input.whole_centre),
             vertical_speed: VerticalSpeed(Wrapping(self.input.speed.cast_unsigned())),
@@ -479,12 +479,12 @@ impl ReachVector {
                 EarlierPoseRow::StandingRight => EarlierShaftPose::Standing(Side::Right),
             },
         };
-        let placement = if self.input.play == ReachOpportunity::Ordinary {
+        let next_placement = if self.input.play == ReachOpportunity::Ordinary {
             Some(placement)
         } else {
             None
         };
-        let actual = elevator_reached(self.input.mode, placement);
+        let actual = elevator_reached(self.input.mode, next_placement);
         assert_eq!(
             actual,
             self.arrival.as_ref().map(ArrivalRow::lock),
@@ -496,7 +496,7 @@ impl ReachVector {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ProjectionVector {
+pub(crate) struct ProjectionVector {
     pub id: String,
     pub source: Source,
     pub entries: Vec<String>,
@@ -516,7 +516,7 @@ struct ProjectionInput {
 }
 
 impl ProjectionVector {
-    pub fn check(&self) {
+    pub(crate) fn check(&self) {
         let anchor = point(self.input.anchor);
         let mut vent = MountedVent::new(Vent::place(VentFacing::Left, anchor, 0));
         assert_eq!(vent.offset, VentDrawOffset::ZERO);
@@ -545,8 +545,16 @@ impl ProjectionVector {
             MountedVentParticipation::Skipped
         };
         assert_eq!(participation, expected, "{}: participation", self.id);
-        let Pair { x, y } = vent.offset.0;
-        assert_eq!([x, y], self.after, "{}: projected offset", self.id);
+        let Pair {
+            x: offset_x,
+            y: offset_y,
+        } = vent.offset.0;
+        assert_eq!(
+            [offset_x, offset_y],
+            self.after,
+            "{}: projected offset",
+            self.id
+        );
         assert_eq!(vent.vent.position, anchor, "{}: contact anchor", self.id);
         assert_eq!(
             matches!(
@@ -560,7 +568,7 @@ impl ProjectionVector {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct MountedVentVector {
+pub(crate) struct MountedVentVector {
     pub id: String,
     pub source: Source,
     pub entries: Vec<String>,
@@ -609,32 +617,47 @@ impl MountedVentInput {
     fn run(&self) -> MountedVentAfter {
         let (mount, camera, phase, remaining) =
             (self.mount, self.camera, &self.phase, self.remaining);
-        let (mount, camera, phase, remaining) = match (self.offer, mount, camera, phase, remaining)
-        {
-            (VentOffer::Withheld, None, None, None, None) => return MountedVentAfter::default(),
-            (VentOffer::Offered, Some(mount), Some(camera), Some(phase), Some(remaining)) => {
-                (point(mount), point(camera), phase, remaining)
-            }
-            _ => {
-                panic!("only an offered turn specifies a mount, camera, phase and remaining count")
-            }
-        };
+        let (active_mount, current_camera, active_phase, active_remaining) =
+            match (self.offer, mount, camera, phase, remaining) {
+                (VentOffer::Withheld, None, None, None, None) => {
+                    return MountedVentAfter::default();
+                }
+                (
+                    VentOffer::Offered,
+                    Some(offered_mount),
+                    Some(offered_camera),
+                    Some(offered_phase),
+                    Some(offered_remaining),
+                ) => (
+                    point(offered_mount),
+                    point(offered_camera),
+                    offered_phase,
+                    offered_remaining,
+                ),
+                _ => {
+                    panic!(
+                        "only an offered turn specifies a mount, camera, phase and remaining count"
+                    )
+                }
+            };
         let content = vent_content();
-        let phase = match phase {
-            MountedVentPhase::Placed => VentPhase::Placed(FirstPuffWait::new(remaining).unwrap()),
+        let phase_name = match active_phase {
+            MountedVentPhase::Placed => {
+                VentPhase::Placed(FirstPuffWait::new(active_remaining).unwrap())
+            }
             MountedVentPhase::Puffing => VentPhase::Playing(
                 content.programs[VentFacing::Left]
-                    .puff_cursor(1, Frames::new(u16::from(remaining)).unwrap())
+                    .puff_cursor(1, Frames::new(u16::from(active_remaining)).unwrap())
                     .unwrap(),
             ),
         };
         let mut vent = MountedVent::new(Vent {
             facing: VentFacing::Left,
-            position: mount,
-            phase,
+            position: active_mount,
+            phase: phase_name,
         });
         let turn = vent.run(
-            (camera, identity_view(mount)),
+            (current_camera, identity_view(active_mount)),
             None,
             (&content, &Rules::default()),
         );
@@ -658,7 +681,7 @@ impl MountedVentInput {
 }
 
 impl MountedVentVector {
-    pub fn check(&self) {
+    pub(crate) fn check(&self) {
         assert_eq!(
             self.input.run(),
             self.after,

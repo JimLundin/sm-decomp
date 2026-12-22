@@ -14,7 +14,7 @@ use crate::pose::{Action, Body};
 use types::button::{JUMP, LEFT};
 use types::{Facing, Fixed, Heading, Parts, Side, World, ZERO, px};
 
-pub struct MovesMade {
+pub(crate) struct MovesMade {
     pub start: Samus,
     pub met: Option<Met>,
     pub floor_stop: Option<FloorResponse>,
@@ -89,7 +89,7 @@ impl Samus {
             self.run.dashing = Dashing::Off;
             self.vertical.stand();
         } else if let Some(down) = self.getaway.downward_speed() {
-            self.vertical_step(down, &mut made.travelled, t)?;
+            let _ = self.vertical_step(down, &mut made.travelled, t)?;
         }
         made.left = *self;
         Ok(made)
@@ -305,8 +305,8 @@ impl Samus {
     }
 
     fn seat_on_slope(&mut self, by: Option<types::Px>) {
-        if let Some(by) = by {
-            self.position.y += px(by);
+        if let Some(amount) = by {
+            self.position.y += px(amount);
             self.seat = Seat::Seated;
         }
     }

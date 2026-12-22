@@ -232,13 +232,13 @@ pub(super) fn report(
     body: &BodySize,
     inputs: Option<&PlayerFrame>,
 ) -> Result<PlayerReport, VisitRefusal> {
-    let Some(inputs) = inputs else {
+    let Some(supplied) = inputs else {
         return Ok(carried.player.held());
     };
-    admit_scroll_player(&carried.player, &inputs.items).map_err(VisitRefusal::Player)?;
+    admit_scroll_player(&carried.player, &supplied.items).map_err(VisitRefusal::Player)?;
     let content = no_reactions();
     let room = SelectedWorld(room_world(carried, &content));
-    movement_report(&carried.player, body, inputs, &room).map_err(VisitRefusal::Motion)
+    movement_report(&carried.player, body, supplied, &room).map_err(VisitRefusal::Motion)
 }
 
 fn visit(
@@ -421,13 +421,13 @@ fn check_geometry_origin(label: &str, fixture: &ScrollVector, case: &GeometryCas
     for &at in &case.solid {
         carried.blocks.cells.get_mut(xy(at)).unwrap().kind = CellKind::Solid;
     }
-    let carried = origin.carry(carried);
-    let admitted = carried.blocks.admit_scroll(&no_reactions());
+    let at_origin = origin.carry(carried);
+    let admitted = at_origin.blocks.admit_scroll(&no_reactions());
     match case.expect.result {
         ResultKind::Visits => admitted.expect(label),
         ResultKind::StandIn => {
-            assert_stand_in_refusal(label, case, admitted, &carried);
-            case.expect.retained(label, &installed, &carried);
+            assert_stand_in_refusal(label, case, admitted, &at_origin);
+            case.expect.retained(label, &installed, &at_origin);
             return;
         }
         ResultKind::StandInCycle => {
@@ -443,12 +443,12 @@ fn check_geometry_origin(label: &str, fixture: &ScrollVector, case: &GeometryCas
         | ResultKind::Inside) => panic!("{label}: unexpected geometry result {other:?}"),
     }
     if let Some(target) = case.expect.target {
-        check_stand_in_answer(label, &carried, case.stand_ins[0].cell, target);
+        check_stand_in_answer(label, &at_origin, case.stand_ins[0].cell, target);
     }
-    let inputs = player_inputs(&carried, Parity::Even);
-    let report = report(&carried, &body, Some(&inputs)).expect(label);
-    let mut receivers = Receivers::new(&installed, carried.camera, Run::Runs);
-    let completed = visit(&mut receivers, carried, report, label);
+    let inputs = player_inputs(&at_origin, Parity::Even);
+    let report = report(&at_origin, &body, Some(&inputs)).expect(label);
+    let mut receivers = Receivers::new(&installed, at_origin.camera, Run::Runs);
+    let completed = visit(&mut receivers, at_origin, report, label);
     case.expect.completed(label, &completed, &receivers);
 }
 
@@ -508,22 +508,25 @@ fn check_places_origin(
         becomes: placement.becomes,
     };
     installed.scroll = Some((xy(placement.cell), change));
-    let carried = origin.carry(carried);
-    let admitted = carried.blocks.admit_scroll(&no_reactions());
+    let restored_state = origin.carry(carried);
+    let admitted = restored_state.blocks.admit_scroll(&no_reactions());
     if case.expect.result != ResultKind::Visits {
         assert_places_refusal(label, case, admitted);
-        case.expect.retained(label, &installed, &carried);
+        case.expect.retained(label, &installed, &restored_state);
         return;
     }
     admitted.expect(label);
     let inputs = case
         .player
         .unwrap_or(PlayerVisit::Admitted(Parity::Even))
-        .inputs(&carried);
-    let report = report(&carried, &body, inputs.as_ref()).expect(label);
-    let mut receivers =
-        Receivers::new(&installed, carried.camera, case.blocks.unwrap_or(Run::Runs));
-    let completed = visit(&mut receivers, carried, report, label);
+        .inputs(&restored_state);
+    let report = report(&restored_state, &body, inputs.as_ref()).expect(label);
+    let mut receivers = Receivers::new(
+        &installed,
+        restored_state.camera,
+        case.blocks.unwrap_or(Run::Runs),
+    );
+    let completed = visit(&mut receivers, restored_state, report, label);
     case.expect.completed(label, &completed, &receivers);
 }
 
@@ -640,7 +643,7 @@ fn check_movement_only_inside(label: &str, carried: &Carried, expected: Option<[
         answer = (world.span(Span::one(next)))();
     }
     assert_eq!(
-        answer.ok().map(|answer| answer.cell),
+        answer.ok().map(|response| response.cell),
         expected.map(xy),
         "{label}: movement-only centre answer"
     );

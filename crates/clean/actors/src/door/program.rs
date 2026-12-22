@@ -319,14 +319,16 @@ impl DoorProgram {
             };
             let (expected, cues) = turn.expected_entrance(variant.kind(), phase);
             let ran = program::run(cursor, self.rows(), &mut turn);
-            let show = ran.after.and_then(|cursor| self.rows.showing(cursor));
+            let show = ran
+                .after
+                .and_then(|next_cursor| self.rows.showing(next_cursor));
             let cue_count = ran
                 .handed
                 .iter()
                 .filter(|event| matches!(event, Event::Signal(_)))
                 .count();
-            matches!(show, Some(show)
-                if variant.admits_show(show.variant) && show.presentation.phase == expected)
+            matches!(show, Some(visible)
+                if variant.admits_show(visible.variant) && visible.presentation.phase == expected)
                 && cue_count == cues
         })
     }

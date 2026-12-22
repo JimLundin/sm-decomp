@@ -101,13 +101,13 @@ pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
         stars: place(read, STARS_PLACE)?,
         speed: RushSpeed(load(read, STARS_SPEED)?.cast_signed()),
     };
-    let read = read.record("Ceres flight turn");
+    let turn_reader = read.record("Ceres flight turn");
     let mut turn = SceneTurn {
-        angle: angle(read, TURN_ANGLE)?,
-        plane: place(read, TURN_PLANE)?,
+        angle: angle(turn_reader, TURN_ANGLE)?,
+        plane: place(turn_reader, TURN_PLANE)?,
         sprites: EnumMap::default(),
         vortex: Some(placement(
-            read.record("Ceres flight vortex"),
+            turn_reader.record("Ceres flight vortex"),
             VORTEX_PLACE,
             VORTEX_DRIFT,
         )?),
@@ -115,16 +115,20 @@ pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
     for (kind, sprite) in &mut turn.sprites {
         let placed = placed(kind);
         let name = format!("Ceres flight {kind:?}");
-        *sprite = Some(placement(read.record(&name), placed.place, placed.drift)?);
+        *sprite = Some(placement(
+            turn_reader.record(&name),
+            placed.place,
+            placed.drift,
+        )?);
     }
     let pictures = sprite_pictures(rom)?;
     Ok(Scene {
         origin,
         setup,
         turn,
-        label: label(read.record("Ceres flight label"))?,
-        vortex: vortex(read.record("Ceres flight vortex program"))?,
-        looks: looks(read.record("Ceres flight drawings"), &pictures)?,
+        label: label(turn_reader.record("Ceres flight label"))?,
+        vortex: vortex(turn_reader.record("Ceres flight vortex program"))?,
+        looks: looks(turn_reader.record("Ceres flight drawings"), &pictures)?,
         colours: colours(&pictures),
     })
 }
@@ -197,24 +201,24 @@ fn colours(pictures: &SpritePictures) -> SpriteColourRows {
 
 fn sprite_pictures(rom: Lorom<'_>) -> Result<SpritePictures, Refused> {
     let read = Reader::new(rom, "Ceres flight drawings");
-    let load_map = |read: Reader<'_>, list, offset| {
-        let pointer = read.word(read.advance(Place::new(CODE, list), offset)?)?;
-        let map = read.spritemap(Place::new(LABEL, pointer))?;
+    let load_map = |reader: Reader<'_>, list, offset| {
+        let pointer = reader.word(reader.advance(Place::new(CODE, list), offset)?)?;
+        let map = reader.spritemap(Place::new(LABEL, pointer))?;
         if map.entries.is_empty() || map.entries.len() > 128 {
-            return Err(read.refused(Why::Layout));
+            return Err(reader.refused(Why::Layout));
         }
         Ok(map)
     };
     let art = |record, list, palette_address| {
-        let read = read.record(record);
-        let bits = load(read, palette_address)?;
+        let record_reader = read.record(record);
+        let bits = load(record_reader, palette_address)?;
         if bits & !0x0e00 != 0 {
-            return Err(read.refused(Why::Layout));
+            return Err(record_reader.refused(Why::Layout));
         }
         Ok(SpriteArt {
-            map: load_map(read, list, 2)?,
+            map: load_map(record_reader, list, 2)?,
             colours: SpriteColourRow::new(bits.to_le_bytes()[1] >> 1)
-                .ok_or_else(|| read.refused(Why::Layout))?,
+                .ok_or_else(|| record_reader.refused(Why::Layout))?,
         })
     };
     Ok(SpritePictures {
@@ -286,11 +290,11 @@ fn label(read: Reader<'_>) -> Result<LabelProgram, Refused> {
 }
 
 fn keystroke(read: Reader<'_>, place: u16, drawing: u16) -> Result<Keystroke, Refused> {
-    let drawing = Place::new(LABEL, drawing);
-    match read.word(drawing)? {
+    let drawing_place = Place::new(LABEL, drawing);
+    match read.word(drawing_place)? {
         DRAW_NOTHING => Ok(Keystroke::Pause),
-        DRAW_TILES if read.word(read.advance(drawing, 2)?)? == 0x0101 => {
-            let letter = letter(read.word(read.advance(drawing, 4)?)?)
+        DRAW_TILES if read.word(read.advance(drawing_place, 2)?)? == 0x0101 => {
+            let letter = letter(read.word(read.advance(drawing_place, 4)?)?)
                 .ok_or_else(|| read.refused(Why::Unknown))?;
             let [column, row] = place.to_le_bytes();
             Ok(Keystroke::Letter(TypedLetter {

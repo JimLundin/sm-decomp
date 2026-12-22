@@ -16,7 +16,7 @@ const SETUP_POSE: PlanePose =
 const PLANET_VIEW_POSE: PlanePose =
     PlanePose::at(PlaneAngle(32), PlaneZoom::AT_SIZE, Pair { x: 128, y: -104 });
 
-pub const GUNSHIP_APPEARS: FadeRow = FadeRow {
+pub(crate) const GUNSHIP_APPEARS: FadeRow = FadeRow {
     way: Way::Brighten,
     step: Levels::ONE,
     pace: Pace {
@@ -27,7 +27,7 @@ pub const GUNSHIP_APPEARS: FadeRow = FadeRow {
 };
 
 #[must_use]
-pub fn begin_reveal(state: &mut ZebesState, scene: &ZebesScene) -> Requests {
+pub(crate) fn begin_reveal(state: &mut ZebesState, scene: &ZebesScene) -> Requests {
     *state = ZebesState {
         stage: ZebesStage::Revealing {
             fade: GUNSHIP_APPEARS.begins(),
@@ -49,7 +49,12 @@ pub fn begin_reveal(state: &mut ZebesState, scene: &ZebesScene) -> Requests {
     }
 }
 
-pub fn reveal(state: &mut ZebesState, scene: &ZebesScene, count: FadeCount, beat: QuarterBeat) {
+pub(crate) fn reveal(
+    state: &mut ZebesState,
+    scene: &ZebesScene,
+    count: FadeCount,
+    beat: QuarterBeat,
+) {
     let faded = fade(state.light, count, GUNSHIP_APPEARS);
     state.light = faded.light;
     let on_beat = beat == QuarterBeat::ON_BEAT;

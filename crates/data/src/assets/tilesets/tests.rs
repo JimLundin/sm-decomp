@@ -60,7 +60,7 @@ fn tileset_and_cell_encodings_round_trip_named_fields() {
             block_source,
             ..Tileset::default()
         };
-        let bytes = canonical::try_to_bytes(&tileset).unwrap();
-        assert_eq!(canonical::from_bytes(&bytes), Ok(tileset));
+        let encoded_tileset = canonical::try_to_bytes(&tileset).unwrap();
+        assert_eq!(canonical::from_bytes(&encoded_tileset), Ok(tileset));
     }
 }

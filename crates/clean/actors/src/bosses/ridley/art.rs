@@ -55,7 +55,7 @@ pub enum PictureFigure {
 impl RidleyArt {
     #[must_use]
     pub fn figure(&self, figure: PictureFigure) -> &SpriteFigure {
-        let figure = match figure {
+        let shown_figure = match figure {
             PictureFigure::Tip(look) => self.tips.get(usize::from(look.get())),
             PictureFigure::Link(link) => Some(&self.links[link]),
             PictureFigure::Wings { facing, beat } => {
@@ -68,6 +68,6 @@ impl RidleyArt {
             PictureFigure::Baby(look) => Some(&self.babies[look]),
             PictureFigure::Door => Some(&self.door),
         };
-        figure.unwrap_or(&EMPTY_FIGURE)
+        shown_figure.unwrap_or(&EMPTY_FIGURE)
     }
 }

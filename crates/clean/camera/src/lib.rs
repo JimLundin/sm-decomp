@@ -128,7 +128,6 @@ impl Camera {
 
     #[must_use]
     pub fn step(self, rules: &Rules, frame: &Frame) -> Self {
-        // Spec: TheLeadSetting.
         let mut camera = self.change_lead(frame.lead);
         let her = frame.samus.position;
         let motion = frame.samus.motion;

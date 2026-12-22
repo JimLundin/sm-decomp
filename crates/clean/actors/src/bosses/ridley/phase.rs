@@ -164,23 +164,25 @@ impl RidleyPhase {
 
 const fn ready_to_roar(wait: ReadyWait) -> PhaseStep {
     match wait.counted_down() {
-        Some(wait) => PhaseStep::Waking(PhaseRun::at_rest(RidleyPhase::ReadyToRoar { wait })),
+        Some(delay) => {
+            PhaseStep::Waking(PhaseRun::at_rest(RidleyPhase::ReadyToRoar { wait: delay }))
+        }
         None => PhaseStep::Roars(RoarTurn::Starts),
     }
 }
 
 const fn roaring(wait: RoarWait) -> PhaseStep {
-    let Some(wait) = wait.counted_down() else {
+    let Some(remaining) = wait.counted_down() else {
         return PhaseStep::TakesOff;
     };
-    PhaseStep::Roars(RoarTurn::Advances(wait))
+    PhaseStep::Roars(RoarTurn::Advances(remaining))
 }
 
 const fn wait_for_wake(wait: RidleyWait) -> RidleyPhase {
-    let Some(wait) = wait.counted_down() else {
+    let Some(remaining) = wait.counted_down() else {
         return RidleyPhase::Awake;
     };
-    RidleyPhase::Waiting { wait }
+    RidleyPhase::Waiting { wait: remaining }
 }
 
 fn eye_step(shown: u16, content: &RidleyContent) -> PhaseRun {
@@ -196,9 +198,12 @@ fn eye_step(shown: u16, content: &RidleyContent) -> PhaseRun {
 }
 
 fn body_step(sets: u16, runs: u8, content: &RidleyContent, rules: &Rules) -> PhaseRun {
-    let runs = runs.saturating_add(1);
-    if runs < rules.pace.get() {
-        return PhaseRun::at_rest(RidleyPhase::BodyFading { sets, runs });
+    let next_runs = runs.saturating_add(1);
+    if next_runs < rules.pace.get() {
+        return PhaseRun::at_rest(RidleyPhase::BodyFading {
+            sets,
+            runs: next_runs,
+        });
     }
     let next = sets.saturating_add(1);
     if usize::from(next) < content.body_sets.count() {

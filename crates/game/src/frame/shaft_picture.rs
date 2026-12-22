@@ -28,9 +28,9 @@ impl ShaftPictureSink {
     }
 }
 
-pub type ShaftDraw<'a> = ShaftContribution<ShaftSprite<'a>, u8>;
+pub(crate) type ShaftDraw<'a> = ShaftContribution<ShaftSprite<'a>, u8>;
 
-pub enum ShaftSprite<'a> {
+pub(crate) enum ShaftSprite<'a> {
     Countdown(CountdownPicture),
     Effect(FigureRequest),
     Overlay(FigureRequest),
@@ -40,7 +40,7 @@ pub enum ShaftSprite<'a> {
     Vent(SpriteDrawRequest<'a>),
 }
 
-pub const fn countdown_draw(picture: CountdownPicture) -> Option<ShaftDraw<'static>> {
+pub(crate) const fn countdown_draw(picture: CountdownPicture) -> Option<ShaftDraw<'static>> {
     let CountdownPicture::Shown { .. } = picture else {
         return None;
     };
@@ -50,7 +50,7 @@ pub const fn countdown_draw(picture: CountdownPicture) -> Option<ShaftDraw<'stat
     })
 }
 
-pub const fn dust_draw(dust: dust::Placement) -> Option<ShaftDraw<'static>> {
+pub(crate) const fn dust_draw(dust: dust::Placement) -> Option<ShaftDraw<'static>> {
     use dust::Placement;
     match dust {
         Placement::None => None,
@@ -62,7 +62,7 @@ pub const fn dust_draw(dust: dust::Placement) -> Option<ShaftDraw<'static>> {
     }
 }
 
-pub fn encode(
+pub(crate) fn encode(
     batch: &mut NmiBatch,
     draws: Vec<ShaftDraw<'_>>,
     content: &Content,
@@ -70,8 +70,10 @@ pub fn encode(
     let art = &content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
     let effects = content.shaft_burst_art.as_ref().ok_or(Fault::Escape)?;
     for draw in draws {
-        let draw = match draw {
-            ShaftContribution::Sprite { draw, .. } => draw,
+        let sprite = match draw {
+            ShaftContribution::Sprite {
+                draw: sprite_draw, ..
+            } => sprite_draw,
             ShaftContribution::HorizontalDust(left) => {
                 dust::append(
                     batch,
@@ -81,11 +83,11 @@ pub fn encode(
                 continue;
             }
         };
-        match draw {
+        match sprite {
             ShaftSprite::Countdown(picture) => countdown(batch, picture, &content.clock_figures)?,
             ShaftSprite::Effect(figure) => effects.draw(batch, figure)?,
-            ShaftSprite::Overlay(draw) => {
-                overlay(batch, art, draw, content.depths.overlay).map_err(Fault::Sprites)?;
+            ShaftSprite::Overlay(request) => {
+                overlay(batch, art, request, content.depths.overlay).map_err(Fault::Sprites)?;
             }
             ShaftSprite::Dust(dust) => {
                 dust::append(batch, dust, content.wall_jump_dust_art.as_ref())?;
@@ -144,7 +146,7 @@ fn countdown(
     batch.append_sprite_writes(&placed).map_err(Fault::Sprites)
 }
 
-pub const fn tilt(
+pub(crate) const fn tilt(
     direction: rooms::shaft_entry::state::RotationDirection,
 ) -> actors::shaft::rotation::TiltDirection {
     use actors::shaft::rotation::TiltDirection;
@@ -155,7 +157,7 @@ pub const fn tilt(
     }
 }
 
-pub const fn direction(
+pub(crate) const fn direction(
     tilt: actors::shaft::rotation::TiltDirection,
 ) -> rooms::shaft_entry::state::RotationDirection {
     use actors::shaft::rotation::TiltDirection;

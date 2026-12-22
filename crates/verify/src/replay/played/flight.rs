@@ -381,14 +381,17 @@ fn new_game(
 pub(super) fn advance_failure(fault: AdvanceFault, cut: u64) -> Outcome {
     match fault {
         AdvanceFault::Checkpoint => Outcome::CheckpointFailure { cut },
-        AdvanceFault::Journey(fault) => Outcome::Unsupported {
+        AdvanceFault::Journey(journey) => Outcome::Unsupported {
             cut: Some(cut),
-            dependency: format!("played frame {}", crate::replay::failure_text(&fault)),
+            dependency: format!("played frame {}", crate::replay::failure_text(&journey)),
         },
-        AdvanceFault::Sprites(fault) => crate::replay::sprite_refusal(Some(cut))(fault),
-        AdvanceFault::Cartridge(fault) => Outcome::Unsupported {
+        AdvanceFault::Sprites(sprites) => crate::replay::sprite_refusal(Some(cut))(sprites),
+        AdvanceFault::Cartridge(cartridge) => Outcome::Unsupported {
             cut: Some(cut),
-            dependency: format!("played cartridge {}", crate::replay::failure_text(&fault)),
+            dependency: format!(
+                "played cartridge {}",
+                crate::replay::failure_text(&cartridge)
+            ),
         },
     }
 }
@@ -498,9 +501,9 @@ impl Run {
         let Some(game::production::SceneOutputs::CeresFlight(report)) = output.scene else {
             return Err(Outcome::CheckpointFailure { cut });
         };
-        let report = *report;
+        let copied = *report;
         let music = self.owners()?.opening.music();
-        music_request::compare(current, cut, music, &report.music.reply)?;
+        music_request::compare(current, cut, music, &copied.music.reply)?;
         let previous_function = word(&previous.wram, source::CINEMATIC_ACTIVE).map_err(at)?;
         let waiting = STAGES.contains(&(previous_function, Stage::WaitingForMusic));
         let sampled = if waiting && super::finished(current) {
@@ -517,9 +520,9 @@ impl Run {
             },
             flight::Stage::Arrival(_) => music_request::Window::Arrival,
         };
-        music_request::compare_opening(observed, window, &report.music).map_err(at)?;
-        let report = report.scene;
-        if report
+        music_request::compare_opening(observed, window, &copied.music).map_err(at)?;
+        let scene_report = copied.scene;
+        if scene_report
             .as_ref()
             .and_then(|frame| frame.music_sample.as_ref())
             != sampled.as_ref()
@@ -529,7 +532,7 @@ impl Run {
                 field: "flight.music.sample".into(),
             });
         }
-        let work = work_counts(report.as_ref());
+        let work = work_counts(scene_report.as_ref());
         let journey = self.owners()?.journey.stage;
         let recorded_flight = word(&current.wram, source::GAME_STATE).map_err(at)? == FLIGHT
             && stage_of(previous_function).is_some();
@@ -547,7 +550,7 @@ impl Run {
         let native = crate::ppu::registers(&current.ppu);
         let (mut expected, mut actual) = match journey {
             flight::Stage::Flight(state) => self
-                .compared(&state, report, (previous, current, recorded_stage))
+                .compared(&state, scene_report, (previous, current, recorded_stage))
                 .map_err(at)?,
             flight::Stage::Arrival(_) => (Vec::new(), Vec::new()),
         };
@@ -615,9 +618,9 @@ impl Run {
         report: Option<FlightReport>,
         (previous, current, recorded_stage): (&FrameRecord, &FrameRecord, Option<Stage>),
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
-        let (typed, music) = if let Some(report) = report {
-            let observations = (report.typed, played_music(&report.music)?);
-            self.report = Some(report);
+        let (typed, music) = if let Some(work) = report {
+            let observations = (work.typed, played_music(&work.music)?);
+            self.report = Some(work);
             observations
         } else {
             (None, Vec::new())
@@ -629,10 +632,10 @@ impl Run {
             self.label_steps = self.label_steps.saturating_add(1);
         }
         let recorded = recorded(previous, current, recorded_stage, self.label_steps)?;
-        let (mut expected, mut actual) = if let Some(report) = &self.report {
+        let (mut expected, mut actual) = if let Some(scene_report) = &self.report {
             (
                 recorded.observations()?,
-                played(state, report, typed, self.content()?.scene()).observations()?,
+                played(state, scene_report, typed, self.content()?.scene()).observations()?,
             )
         } else {
             (
@@ -654,15 +657,15 @@ impl Run {
 }
 
 const fn work_counts(report: Option<&FlightReport>) -> ModelWork {
-    let Some(report) = report else {
+    let Some(present) = report else {
         return ModelWork::FlightToCeres {
             sprites_drawn: 0,
             music_requests: 0,
         };
     };
     ModelWork::FlightToCeres {
-        sprites_drawn: report.sprite_frame.writes.len(),
-        music_requests: report.music.len(),
+        sprites_drawn: present.sprite_frame.writes.len(),
+        music_requests: present.music.len(),
     }
 }
 
@@ -841,12 +844,12 @@ fn sprite_observations(
         &format!("flight.sprite.{kind}.placed"),
         &placement,
     )?);
-    let Some(sprite) = sprite else {
+    let Some(visible) = sprite else {
         return Ok(());
     };
-    fields.push(quantity("x", sprite.x));
-    fields.push(quantity("y", sprite.y));
-    fields.extend(sprite.speed.map(|speed| quantity("speed", speed)));
+    fields.push(quantity("x", visible.x));
+    fields.push(quantity("y", visible.y));
+    fields.extend(visible.speed.map(|speed| quantity("speed", speed)));
     Ok(())
 }
 
@@ -866,9 +869,9 @@ fn played(
         speed: Some(i64::from(stars.speed.0)),
     });
     let drifting = state.sprites.drifting.map(|_, sprite| {
-        sprite.map(|sprite| Sprite {
-            x: fixed(sprite.place.x),
-            y: fixed(sprite.place.y),
+        sprite.map(|piece| Sprite {
+            x: fixed(piece.place.x),
+            y: fixed(piece.place.y),
             speed: None,
         })
     });
@@ -928,11 +931,11 @@ fn played(
             scenes::flight::Completion::Arrived => FlightEnd::Done,
         },
         typed: typed
-            .map(|typed| {
+            .map(|current| {
                 (
-                    u32::from(typed.place.row),
-                    u32::from(typed.place.column),
-                    typed.letter,
+                    u32::from(current.place.row),
+                    u32::from(current.place.column),
+                    current.letter,
                 )
             })
             .into_iter()
@@ -1037,7 +1040,7 @@ enum SpritePhase {
 
 impl SpritePhase {
     const fn at(stage: Option<Stage>) -> Self {
-        if matches!(stage, Some(stage) if stage.turned()) {
+        if matches!(stage, Some(active) if active.turned()) {
             Self::Turned
         } else {
             Self::Rushing
@@ -1176,7 +1179,7 @@ fn typed(previous: &FrameRecord, current: &FrameRecord) -> Result<Vec<(u32, u32,
             old.iter()
                 .zip(new)
                 .zip(0_u32..)
-                .map(move |((old, new), column)| (row, column, old, new))
+                .map(move |((old_cell, new_cell), column)| (row, column, old_cell, new_cell))
         });
     Ok(tiles
         .filter(|(_, _, old, new)| old != new)

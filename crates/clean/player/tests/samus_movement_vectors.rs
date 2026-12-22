@@ -564,14 +564,14 @@ impl RulesTable {
 }
 
 const fn set(value: &mut Fixed, q: Option<Fixed>) {
-    if let Some(q) = q {
-        *value = q;
+    if let Some(fixed) = q {
+        *value = fixed;
     }
 }
 
 const fn set_px(value: &mut Px, n: Option<u16>) {
-    if let Some(n) = n {
-        *value = Wrapping(n);
+    if let Some(count) = n {
+        *value = Wrapping(count);
     }
 }
 
@@ -744,9 +744,9 @@ impl After {
             seated: self.seated,
             jump_held: self.jump_held,
             landed_or_ended: self.landed_or_ended,
-            knockback_time: k.and_then(|k| k.time),
-            knockback_side: k.and_then(|k| k.side),
-            knockback_push: k.and_then(|k| k.push),
+            knockback_time: k.and_then(|knockback| knockback.time),
+            knockback_side: k.and_then(|knockback| knockback.side),
+            knockback_push: k.and_then(|knockback| knockback.push),
             ..ExpectedState::default()
         }
     }
@@ -1083,10 +1083,10 @@ struct AimCheckpoint {
 }
 
 fn show_aim(aim: Option<types::weapons::FiringDirection>) -> String {
-    let Some(aim) = aim else {
+    let Some(direction) = aim else {
         return "None".to_owned();
     };
-    format!("{aim:?}")
+    format!("{direction:?}")
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -1622,8 +1622,8 @@ impl Room {
         if let Some(&(_, block)) = self.blocks.iter().find(|(at, _)| *at == (column, row)) {
             return Ok(block);
         }
-        let from = |cell: u16, face: Option<u32>| matches!(face, Some(face) if u32::from(cell).wrapping_mul(16) >= face);
-        let above = |cell: u16, face: Option<u32>| matches!(face, Some(face) if u32::from(cell).wrapping_add(1).wrapping_mul(16) <= face);
+        let from = |index: u16, face: Option<u32>| matches!(face, Some(surface) if u32::from(index).wrapping_mul(16) >= surface);
+        let above = |index: u16, face: Option<u32>| matches!(face, Some(surface) if u32::from(index).wrapping_add(1).wrapping_mul(16) <= surface);
         Ok(
             if from(row, self.floor_top)
                 || from(column, self.wall_right)
@@ -1958,10 +1958,10 @@ fn run(vector: &Vector) -> Vec<String> {
     let mut misses = Vec::new();
     let mut outcome = None;
     let mut refusal = None;
-    let mut frames = frames.into_iter().enumerate().peekable();
-    while let Some((n, (content, step))) = frames.next() {
-        let last = frames.peek().is_none();
-        let end = match frames.peek() {
+    let mut steps = frames.into_iter().enumerate().peekable();
+    while let Some((n, (content, step))) = steps.next() {
+        let last = steps.peek().is_none();
+        let end = match steps.peek() {
             Some((_, (_, next))) => Some((next.pose, next.radius)),
             None => last_next,
         };
@@ -1996,8 +1996,8 @@ fn run(vector: &Vector) -> Vec<String> {
             Ok(frame_outcome) => outcome = Some(frame_outcome),
             Err(Unmoved::Refused(refused)) if last => refusal = Some(refused),
             Err(Unmoved::Refused(refused)) => {
-                let refused = show_refused(&refused);
-                misses.push(format!("{name}: frame {n} refused: {refused}"));
+                let reason = show_refused(&refused);
+                misses.push(format!("{name}: frame {n} refused: {reason}"));
                 return misses;
             }
             Err(Unmoved::UnknownPose(unknown)) => {
@@ -2057,9 +2057,9 @@ fn mismatches(
     fields
         .into_iter()
         .filter_map(|(field, expected, actual)| {
-            let expected = expected.filter(|e| *e != actual)?;
+            let mismatch = expected.filter(|e| *e != actual)?;
             Some(format!(
-                "{name}: {field} expected {expected}, actual {actual}"
+                "{name}: {field} expected {mismatch}, actual {actual}"
             ))
         })
         .collect()
@@ -2226,10 +2226,10 @@ fn show(f: Fixed) -> String {
 }
 
 fn show_placed(placed: Option<Fixed>) -> String {
-    let Some(placed) = placed else {
+    let Some(position) = placed else {
         return "none".to_owned();
     };
-    show(placed)
+    show(position)
 }
 
 fn speed_x(samus: &Samus) -> Signed {
@@ -2508,7 +2508,7 @@ fn frame_outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
 }
 
 fn compared_travels(expected: Option<&DistanceMap>, actual: &DirectionalTravels) -> Vec<Compared> {
-    let expected = expected.map(DistanceMap::model);
+    let expected_map = expected.map(DistanceMap::model);
     [
         ("travelled.left", Direction::Left),
         ("travelled.right", Direction::Right),
@@ -2519,7 +2519,9 @@ fn compared_travels(expected: Option<&DistanceMap>, actual: &DirectionalTravels)
     .map(|(name, direction)| {
         (
             name,
-            expected.as_ref().map(|e| speed_y(e[direction].0).show()),
+            expected_map
+                .as_ref()
+                .map(|e| speed_y(e[direction].0).show()),
             speed_y(actual[direction].0).show(),
         )
     })
@@ -2612,7 +2614,7 @@ fn every_vector() {
 
 #[test]
 fn every_bound_actions_case_passes() {
-    vector_file::for_each_case(file().bound_actions, |case| {
+    let _ = vector_file::for_each_case(file().bound_actions, |case| {
         vector_file::check_source(&case.id, &case.source).expect("the case source is recognized");
         let mut bindings = default_controls();
         for (control, binding) in case.bindings {
@@ -2801,9 +2803,9 @@ after = { pose = { body = "Upright", action = "Still", facing = "Right"%1% }%2% 
 const STEP_MARKS: usize = 5;
 
 fn with_unknown_key_in(text: &str, marks: usize, n: Option<usize>) -> String {
-    (0..marks).fold(text.to_owned(), |text, mark| {
+    (0..marks).fold(text.to_owned(), |accumulated, mark| {
         let key = if Some(mark) == n { ", bogus = 1" } else { "" };
-        text.replace(&format!("%{mark}%"), key)
+        accumulated.replace(&format!("%{mark}%"), key)
     })
 }
 
@@ -3116,7 +3118,7 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
         compared_new_outputs(&vector.after, out)
             .iter()
             .all(|(_, expected, actual)| {
-                expected.is_none() || matches!(expected, Some(expected) if expected == actual)
+                expected.is_none() || matches!(expected, Some(wanted) if wanted == actual)
             })
     };
     assert!(matches(&outcome));
@@ -3228,10 +3230,10 @@ fn recorded_choice_tells_a_same_pose_choice_from_none() {
 
     let none: Vector = toml::from_str(RIDES_ON).expect("the ride reads");
     assert_eq!(run(&none), Vec::<String>::new());
-    let (samus, outcome) = receipt(&none);
-    assert_eq!(samus.pose, none.pose.pose(), "the pose stays the same");
-    assert_eq!(outcome.recorded_choice, None);
-    assert_eq!(samus.choices, Choices::starting_in(none.pose.pose()));
+    let (unchanged, unchanged_outcome) = receipt(&none);
+    assert_eq!(unchanged.pose, none.pose.pose(), "the pose stays the same");
+    assert_eq!(unchanged_outcome.recorded_choice, None);
+    assert_eq!(unchanged.choices, Choices::starting_in(none.pose.pose()));
 }
 
 #[derive(Deserialize)]
@@ -3879,7 +3881,7 @@ impl WithoutHandoff {
 }
 
 fn saved_release(speed: Fixed) -> Option<Fixed> {
-    Some(speed).filter(|&speed| speed != ZERO)
+    Some(speed).filter(|&value| value != ZERO)
 }
 
 impl ReleaseHeading {
@@ -3905,8 +3907,8 @@ impl HistoryTurn {
     }
 
     fn room(&self, release: Option<&GetawayVector>) -> Room {
-        if let Some(release) = release {
-            return release.room();
+        if let Some(released) = release {
+            return released.room();
         }
         let mut world = room(&toml::from_str("floor_top = 160").unwrap());
         if self.turn == GetawayTurn::Release {
@@ -3928,26 +3930,30 @@ impl HistoryTurn {
         let stopped = matches!(self.heading, Some(ReleaseHeading::None))
             || matches!(self.visible_pose, Some(HistoryPose::JumpLanding));
         let speed = self.down_speed.or(if stopped { Some(ZERO) } else { None });
-        if let Some(speed) = speed {
-            assert_eq!(samus.vertical.speed, speed, "{name}: vertical speed");
+        if let Some(rate) = speed {
+            assert_eq!(samus.vertical.speed, rate, "{name}: vertical speed");
         }
         let down = self
             .down_travel
             .map(|travel| TravelDistance(travel.value()));
-        if let Some(down) = down {
-            assert_eq!(out.travelled[Direction::Down], down, "{name}: down travel");
+        if let Some(downward) = down {
+            assert_eq!(
+                out.travelled[Direction::Down],
+                downward,
+                "{name}: down travel"
+            );
         }
-        if let Some(down) = down
+        if let Some(vertical_speed) = down
             && self.turn == GetawayTurn::Ordinary
         {
             let mut expected = TravelledDistances::fresh().travels;
-            expected[Direction::Down] = down;
+            expected[Direction::Down] = vertical_speed;
             assert_eq!(out.travelled, expected, "{name}: ordinary accepted travel");
         }
-        if let Some(speed) = self.release_speed {
+        if let Some(release_speed) = self.release_speed {
             assert_eq!(
                 samus.getaway_release_speed,
-                saved_release(speed),
+                saved_release(release_speed),
                 "{name}: saved speed"
             );
         }
@@ -4078,30 +4084,30 @@ radius = 21
             "{name}: {label:?} older pose"
         );
         let restored = checkpoint.take();
-        let mut play = |samus: &mut Samus| {
+        let mut play = |player: &mut Samus| {
             turn.play(
-                samus,
+                player,
                 player::movement::MovementTurn::new(&frame, &mut body, &world, &rules),
             )
         };
-        if let Some(restored) = restored
+        if let Some(restored_state) = restored
             && label == GetawayTurn::Ordinary
             && let Some(expected) = comparison.take()
         {
-            expected.check(restored, &mut play, &name);
+            expected.check(restored_state, &mut play, &name);
         }
-        if let Some(mut restored) = restored {
-            let resumed = play(&mut restored);
+        if let Some(mut restored_player) = restored {
+            let resumed = play(&mut restored_player);
             assert_eq!(
-                (restored, resumed),
+                (restored_player, resumed),
                 (samus, out),
                 "{name}: replay of {label:?}"
             );
         }
         if matches!(label, GetawayTurn::Start | GetawayTurn::Release) {
-            let restored = restored_samus(&samus);
-            assert_eq!(restored, samus, "{name}: {label:?} checkpoint");
-            checkpoint = Some(restored);
+            let reloaded = restored_samus(&samus);
+            assert_eq!(reloaded, samus, "{name}: {label:?} checkpoint");
+            checkpoint = Some(reloaded);
         }
     }
     assert!(
@@ -4388,8 +4394,8 @@ fn failing(id: &str, source: &str, fields: Vec<Compared>) -> Option<String> {
     let differ: Vec<String> = fields
         .into_iter()
         .filter_map(|(field, expected, actual)| {
-            let expected = expected.filter(|e| *e != actual)?;
-            Some(format!("{field} expected {expected}, actual {actual}"))
+            let mismatch = expected.filter(|e| *e != actual)?;
+            Some(format!("{field} expected {mismatch}, actual {actual}"))
         })
         .collect();
     if differ.is_empty() {

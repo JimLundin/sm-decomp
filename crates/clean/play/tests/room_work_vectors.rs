@@ -289,7 +289,7 @@ const SUPPLIED: RandomSequence = RandomSequence {
 
 fn drawn(mut sequence: RandomSequence, draws: usize) -> RandomSequence {
     for _ in 0..draws {
-        advance_random(&mut sequence);
+        let _ = advance_random(&mut sequence);
     }
     sequence
 }
@@ -351,7 +351,7 @@ fn clock_case(vector: &ClockVector) -> Result<(), String> {
             );
             let finishing = match (vector.published, completion) {
                 (Some(publication), _) => ClockPassagePhase::Arriving.finishing(publication),
-                (None, completion) => completion.finishing(),
+                (None, finished) => finished.finishing(),
             };
             assert_eq!(
                 finishing,

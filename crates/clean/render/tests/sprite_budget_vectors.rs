@@ -110,10 +110,10 @@ fn as_placed(placement: Placement) -> Placed {
 }
 
 fn named_draw(name: DrawName, pieces: Option<u16>) -> Draw {
-    let pieces = Pieces(pieces.unwrap_or(0));
+    let piece_count = Pieces(pieces.unwrap_or(0));
     match name {
-        DrawName::Wrapping => Draw::Wrapping(pieces),
-        DrawName::Capped => Draw::Capped(pieces),
+        DrawName::Wrapping => Draw::Wrapping(piece_count),
+        DrawName::Capped => Draw::Capped(piece_count),
         DrawName::Lone => Draw::Lone,
     }
 }
@@ -127,10 +127,10 @@ fn run_draw(
     let drawn = draw(rules, used, the_draw).map_err(|_| format!("{the_draw:?}: refused"))?;
     let placed: Vec<Placed> = drawn.placements.into_iter().map(as_placed).collect();
     let (runs, unshown) = expected;
-    let expected = expected_placements(runs);
-    if placed != expected {
+    let placements = expected_placements(runs);
+    if placed != placements {
         return Err(format!(
-            "{the_draw:?}: placed {placed:?}, expected {expected:?}"
+            "{the_draw:?}: placed {placed:?}, expected {placements:?}"
         ));
     }
     if drawn.unshown != Pieces(unshown) {
@@ -201,7 +201,7 @@ fn run(vector: &Vector) -> Result<(), String> {
 
 #[test]
 fn every_vector_passes() {
-    vector_file::check_cases(
+    let _ = vector_file::check_cases(
         vectors()
             .iter()
             .map(|vector| run(vector).map_err(|error| format!("{}: {error}", vector.id))),

@@ -180,10 +180,10 @@ fn doors_can_share_cells_across_versions_but_footprints_cannot_overlap() {
             ..at
         },
     ] {
-        let mut source = source.clone();
-        source.doors[1].footprint.push(malformed);
+        let mut modified = source.clone();
+        modified.doors[1].footprint.push(malformed);
         assert_eq!(
-            World::new(Vec::from([source]), Vec::from([INTO_FALLING_TILE])),
+            World::new(Vec::from([modified]), Vec::from([INTO_FALLING_TILE])),
             refused
         );
     }

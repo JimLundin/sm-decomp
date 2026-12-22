@@ -144,35 +144,35 @@ pub fn update(
     rules: &AppearanceRules,
 ) -> Result<(Appearance, FrameOutputs), AppearanceRefusal> {
     let (inputs, parts) = (&frame.inputs, &frame.parts);
-    let mut state = if parts.contains(FramePart::Initialization) {
+    let mut initialized = if parts.contains(FramePart::Initialization) {
         Appearance::initialized(inputs.energy)
     } else {
         state
     }
     .after_item_controls(frame.item_controls);
-    let cannon = state.cannon;
+    let cannon = initialized.cannon;
     if parts.contains(FramePart::Preparation) {
-        state.prepare_action(inputs.figure.pose.action);
+        initialized.prepare_action(inputs.figure.pose.action);
     }
     let (animation, contact, hurt_count, mut sounds) = if parts.contains(FramePart::Movement) {
-        let moved = move_her(state.animation, (inputs, &mut sound), content, rules)?;
+        let moved = move_her(initialized.animation, (inputs, &mut sound), content, rules)?;
         (
             moved.animation,
             moved.contact,
-            pushed(state.hurt_count, inputs),
+            pushed(initialized.hurt_count, inputs),
             moved.sounds,
         )
     } else {
         (
-            state.animation,
+            initialized.animation,
             None,
-            state.hurt_count,
+            initialized.hurt_count,
             PlayerSoundOffers::NONE,
         )
     };
     let (colours, dry_colours) =
-        ordinary_dry_colours(state.colours, frame.palette, inputs, hurt_count);
-    let ((hurt_count, her_colours, hurt_sound), hurt_colours) =
+        ordinary_dry_colours(initialized.colours, frame.palette, inputs, hurt_count);
+    let ((remaining_hurt, her_colours, hurt_sound), hurt_colours) =
         palette_pulse(hurt_count, frame.palette, inputs, content);
     sounds.palette = hurt_sound;
     let passage_entry = if parts.contains(FramePart::PassageEntry) {
@@ -180,19 +180,19 @@ pub fn update(
     } else {
         None
     };
-    let (hurt_count, drawn_energy) = if parts.contains(FramePart::Drawing) {
-        sounds.drawing = spin_end(state.kept_action, inputs.figure_after.pose.action);
-        drawn(hurt_count, state.drawn_energy, inputs.energy)
+    let (next_hurt, drawn_energy) = if parts.contains(FramePart::Drawing) {
+        sounds.drawing = spin_end(initialized.kept_action, inputs.figure_after.pose.action);
+        drawn(remaining_hurt, initialized.drawn_energy, inputs.energy)
     } else {
-        (hurt_count, state.drawn_energy)
+        (remaining_hurt, initialized.drawn_energy)
     };
     let after = Appearance {
         animation,
         cannon,
         colours,
-        hurt_count,
+        hurt_count: next_hurt,
         drawn_energy,
-        ..state
+        ..initialized
     };
     let outputs = FrameOutputs {
         contact,
@@ -237,9 +237,9 @@ fn move_her(
     let clip_after = clip_of(content, inputs.figure_after)?;
     let (contact, footstep) = foot_contact(at_start, inputs, clip_at_start);
     if let Some(offer) = footstep {
-        sound.at_offer(offer).map_err(AppearanceRefusal::Sound)?;
+        let _ = sound.at_offer(offer).map_err(AppearanceRefusal::Sound)?;
     }
-    let (from, clip, at_start) = if inputs.moves.contains(MoveEvent::ForcedRecoil) {
+    let (from, clip, starting_progress) = if inputs.moves.contains(MoveEvent::ForcedRecoil) {
         let restarted = at_start.with_progress(recoil_restart(inputs, clip_after));
         (inputs.figure_after, clip_after, restarted)
     } else {
@@ -251,8 +251,8 @@ fn move_her(
         paces: content.paces(),
         rules,
     };
-    let (played, sound) =
-        play_her_clip(at_start, &playing, sound).map_err(AppearanceRefusal::Sound)?;
+    let (played, next_sound) =
+        play_her_clip(starting_progress, &playing, sound).map_err(AppearanceRefusal::Sound)?;
     let spin = spin_start(inputs);
     let started = played.with_progress(start(played.progress, from, inputs, clip_after));
     Ok(MovedAppearance {
@@ -260,7 +260,7 @@ fn move_her(
         contact,
         sounds: PlayerSoundOffers {
             stride: footstep,
-            clip: sound,
+            clip: next_sound,
             selected_figure: spin,
             ..PlayerSoundOffers::NONE
         },
@@ -275,8 +275,8 @@ fn play_her_clip(
     let (inputs, clip, rules) = (playing.inputs, playing.clip, playing.rules);
     let begun = dash_began(animation, inputs, rules);
     let progress = standing_restart(begun.progress, inputs, rules);
-    let progress = wall_jump_ready(progress, inputs, clip);
-    let progress = fast_fall(progress, inputs, clip, rules);
-    let progress = rising_hold(progress, inputs, clip, rules);
-    playing.play(begun.with_progress(progress), sound)
+    let wall_ready = wall_jump_ready(progress, inputs, clip);
+    let falling = fast_fall(wall_ready, inputs, clip, rules);
+    let rising = rising_hold(falling, inputs, clip, rules);
+    playing.play(begun.with_progress(rising), sound)
 }

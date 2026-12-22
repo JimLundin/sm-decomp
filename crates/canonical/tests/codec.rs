@@ -88,7 +88,7 @@ fn a_box_is_transparent() {
 #[test]
 fn a_boxed_state_rejects_invalid_or_incomplete_bytes() {
     let mut bytes = try_to_bytes(&sample()).unwrap();
-    bytes.pop();
+    let _ = bytes.pop();
     assert_eq!(
         from_bytes::<Box<State>>(&bytes),
         Err(DecodeError::UnexpectedEnd)

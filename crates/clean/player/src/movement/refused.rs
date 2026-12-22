@@ -31,4 +31,4 @@ impl<R> From<Refused<R>> for Unmoved<R> {
     }
 }
 
-pub type Asked<T, W> = Result<T, Refused<<W as World>::Reason>>;
+pub(crate) type Asked<T, W> = Result<T, Refused<<W as World>::Reason>>;

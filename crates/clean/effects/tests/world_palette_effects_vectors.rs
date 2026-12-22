@@ -120,8 +120,8 @@ impl Effects {
             };
             let program = Program(shows.chain([ending]).collect());
             let effect = ColourEffect::new(row.first, program).unwrap();
-            content.insert(reference, effect);
-            names.insert(name.clone(), reference);
+            let _ = content.insert(reference, effect);
+            let _ = names.insert(name.clone(), reference);
         }
         Self { content, names }
     }
@@ -257,12 +257,11 @@ fn every_vector_passes() {
     let file = read_file();
     let effects = Effects::new(&file.effects);
     assert!(!effects.names.contains_key("Missing"));
-    vector_file::check_cases(
-        file.vector
-            .iter()
-            .map(|vector| run(&effects, vector).map_err(|error| format!("{}: {error}", vector.id))),
-    )
-    .expect("every vector case passes");
+    let _ =
+        vector_file::check_cases(file.vector.iter().map(|vector| {
+            run(&effects, vector).map_err(|error| format!("{}: {error}", vector.id))
+        }))
+        .expect("every vector case passes");
 }
 
 const fn on(step: usize, hold: Frames) -> Cursor {
@@ -445,7 +444,7 @@ fn replacing_a_look_preserves_widths_timing_order_and_destinations() {
         ([1, 2, 3, 9, 5, 6], [1, 2, 3, 9, 12, 13]),
         ([1, 2, 3, 9, 5, 6], [1, 2, 3, 9, 12, 13]),
     ];
-    for (original, changed) in cases {
+    for (original, changed_bits) in cases {
         play_cut(
             &mut original_state,
             &mut original_palette,
@@ -473,7 +472,7 @@ fn replacing_a_look_preserves_widths_timing_order_and_destinations() {
             palette
         };
         assert_eq!(original_palette, expected(original));
-        assert_eq!(changed_palette, expected(changed));
+        assert_eq!(changed_palette, expected(changed_bits));
     }
     assert_eq!(
         original_state,

@@ -112,7 +112,7 @@ fn only_a_complete_trace_cut_advances_the_byte_cursor() {
     std::fs::write(&log, "pc 900000 10 0\r\ncut 1\r\n").unwrap();
     assert_eq!(pcs(&reading.take(nmi_return()).unwrap()), [0x90_0000]);
     assert_eq!(reading.read, std::fs::metadata(&log).unwrap().len());
-    let mut reading = trace(&log, TraceStart::FirstCut);
+    let mut first_cut = trace(&log, TraceStart::FirstCut);
     for invalid in [
         b"cut \xff\ncut\n".as_slice(),
         b"cut 1",
@@ -121,27 +121,27 @@ fn only_a_complete_trace_cut_advances_the_byte_cursor() {
         b"pc 900000 10 0 a10b0c0d extra\ncut 1\n",
     ] {
         std::fs::write(&log, invalid).unwrap();
-        assert!(reading.take(nmi_return()).is_err());
-        assert_eq!(reading.read, 0);
+        assert!(first_cut.take(nmi_return()).is_err());
+        assert_eq!(first_cut.read, 0);
     }
     let mut writer = std::fs::File::create(&log).unwrap();
     writer
         .write_all(b"pc 900000 10 0\npc 809601 235 0\npc 900002 238 0\ncut 1\npc 900001 20 0\ncut ")
         .unwrap();
-    assert_eq!(pcs(&reading.take(nmi_return()).unwrap()), [0x90_0000]);
-    let first_end = reading.read;
-    let Err(Cause::Record(reason)) = reading.take(nmi_return()) else {
+    assert_eq!(pcs(&first_cut.take(nmi_return()).unwrap()), [0x90_0000]);
+    let first_end = first_cut.read;
+    let Err(Cause::Record(reason)) = first_cut.take(nmi_return()) else {
         panic!("an incomplete cut must fail");
     };
     assert!(reason.contains(&format!("line 2 of the cut starting at byte {first_end}")));
-    assert_eq!(reading.read, first_end);
-    assert_eq!(pcs(&reading.carried), [0x90_0002]);
+    assert_eq!(first_cut.read, first_end);
+    assert_eq!(pcs(&first_cut.carried), [0x90_0002]);
     writer.write_all(b"2\n").unwrap();
     drop(writer);
     assert_eq!(
-        pcs(&reading.take(nmi_return()).unwrap()),
+        pcs(&first_cut.take(nmi_return()).unwrap()),
         [0x90_0002, 0x90_0001]
     );
-    assert_eq!(reading.read, std::fs::metadata(&log).unwrap().len());
+    assert_eq!(first_cut.read, std::fs::metadata(&log).unwrap().len());
     std::fs::remove_file(log).unwrap();
 }

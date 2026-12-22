@@ -104,8 +104,8 @@ fn the_setup_reports_music_requests_in_order() {
         ]
     );
     assert_eq!(step(cut(FrameEnd::NoneFinished)), None);
-    let report = step(finished()).unwrap();
-    assert_eq!(report.music, []);
+    let finished_report = step(finished()).unwrap();
+    assert_eq!(finished_report.music, []);
 }
 
 #[test]
@@ -132,7 +132,7 @@ fn the_flight_plays_to_its_end_and_then_hands_on() {
     let bank = data::assets::music::bank().unwrap();
     let mut opening = OpeningMusicState::POWER_ON;
     let mut step =
-        |journey: &mut Journey, end| journey.step((&mut frame, &mut opening), end, (&scene, &bank));
+        |current: &mut Journey, end| current.step((&mut frame, &mut opening), end, (&scene, &bank));
     let mut frames = 0;
     let brightness = loop {
         let report = step(&mut journey, finished()).unwrap().scene.unwrap();
@@ -189,14 +189,14 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
     };
     let clock = crate::production::played::tests::clock();
     let arrival = owners.arrival;
-    let admit = |art, rules| {
+    let admit = |candidate_art, candidate_rules| {
         Production::seed_flight(
             owners.clone(),
             clock,
             std::sync::Arc::new(checkpoint::CheckpointContent::new(
-                art,
+                candidate_art,
                 format.clone(),
-                rules,
+                candidate_rules,
                 data::assets::music::bank().unwrap().into(),
             )),
         )
@@ -243,11 +243,11 @@ fn pending_arrival_restores_and_refuses_different_admitted_inputs() {
         ))),
         ..ProductionContent::default()
     };
-    let rules = ProductionRules {
+    let production_rules = ProductionRules {
         ceres_flight: Some(rules),
         ..ProductionRules::default()
     };
-    let mut restored = Production::restore(&saved, content, rules).unwrap();
+    let mut restored = Production::restore(&saved, content, production_rules).unwrap();
     let input = SceneFrame::CeresFlight(cut(FrameEnd::NoneFinished));
     assert!(matches!(
         restored.advance(input.into()).unwrap().scene,

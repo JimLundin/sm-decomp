@@ -77,9 +77,9 @@ const MUSIC_UPLOADS: RomAddress = RomAddress::new(0x8f, 0xe7e1);
 fn decode(rom: Lorom<'_>, selection: Music) -> Result<ResidentAudio, Refused> {
     let read = Reader::new(rom, "common audio upload");
     let common = Upload::read(read, MUSIC_UPLOADS)?;
-    let read = read.record("Ceres audio upload");
-    let song_pointer = read.advance(MUSIC_UPLOADS, usize::from(selection.data))?;
-    let area = Upload::read(read, song_pointer)?;
+    let upload_reader = read.record("Ceres audio upload");
+    let song_pointer = upload_reader.advance(MUSIC_UPLOADS, usize::from(selection.data))?;
+    let area = Upload::read(upload_reader, song_pointer)?;
     let mut resources = Resources::new(&common, &area);
     let (tracks, echo_delay) = music::decode(&area, selection.track, &mut resources)?;
     let (effects, aliases) = effect::decode(&common, &area, &mut resources)?;

@@ -102,7 +102,7 @@ pub enum Placement {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Next {
+pub(crate) enum Next {
     Free(SlotIndex),
     PastTheEnd(SettingIndex),
     AtTheReach,

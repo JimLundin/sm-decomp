@@ -328,7 +328,8 @@ impl Continuation {
             .camera
             .map(|camera| pixels(camera.position()))
             .unwrap_or_default();
-        room.blocks
+        let _ = room
+            .blocks
             .step(
                 &tilemap::Rules::default(),
                 &room.content,
@@ -497,7 +498,7 @@ pub(super) struct HistoryCase {
 #[test]
 fn every_screen_history_cut_passes() {
     let flashbacks = plans().flashbacks;
-    vector_file::for_each_case(super::load_cases().history, |case| {
+    let _ = vector_file::for_each_case(super::load_cases().history, |case| {
         vector_file::check_source(&case.id, &case.source).expect("the case source is recognized");
         assert_ne!(case.covers.len(), 0, "{}: no covered entries", case.id);
         assert_ne!(case.cut.len(), 0, "{}: no cuts", case.id);

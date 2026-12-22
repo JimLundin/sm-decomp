@@ -213,8 +213,8 @@ impl CheckpointContent {
             )
             .map_err(AdvanceFault::Journey)?;
         let mut candidate = cartridge.as_deref().cloned();
-        if let Some(cartridge) = &mut candidate {
-            cartridge
+        if let Some(mounted) = &mut candidate {
+            mounted
                 .frame_end(
                     &self.format,
                     save_work(state.journey.stage, journey.stage),
@@ -222,14 +222,14 @@ impl CheckpointContent {
                 )
                 .map_err(AdvanceFault::Cartridge)?;
         }
-        if let Some(report) = &report.scene {
-            flight::publish(video, report).map_err(AdvanceFault::Sprites)?;
+        if let Some(scene_report) = &report.scene {
+            flight::publish(video, scene_report).map_err(AdvanceFault::Sprites)?;
         }
         state.journey = journey;
         state.opening = opening;
         *clock = next_clock;
-        if let Some((cartridge, candidate)) = cartridge.zip(candidate) {
-            *cartridge = candidate;
+        if let Some((target, next_cartridge)) = cartridge.zip(candidate) {
+            *target = next_cartridge;
         }
         Ok(report)
     }

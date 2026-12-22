@@ -6,7 +6,7 @@ use crate::pose::{Action, Aim, Body, Gun, Legs, Pose};
 use core::num::Wrapping;
 use types::{Facing, Px, World, px};
 
-pub const fn crouched(facing: Facing) -> Pose {
+pub(crate) const fn crouched(facing: Facing) -> Pose {
     Pose {
         body: Body::Crouched,
         action: Action::Still,
@@ -18,7 +18,7 @@ pub const fn crouched(facing: Facing) -> Pose {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Fitted {
+pub(crate) enum Fitted {
     Taken,
     Pushed,
     Refused,
@@ -27,7 +27,7 @@ pub enum Fitted {
 
 impl Fitted {
     #[must_use]
-    pub fn moved(self) -> bool {
+    pub(crate) fn moved(self) -> bool {
         match self {
             Self::Pushed => true,
             Self::Crouched { rise } => rise != Wrapping(0),
@@ -36,7 +36,7 @@ impl Fitted {
     }
 
     #[must_use]
-    pub const fn takes_the_change(self) -> bool {
+    pub(crate) const fn takes_the_change(self) -> bool {
         matches!(self, Self::Taken | Self::Pushed)
     }
 }

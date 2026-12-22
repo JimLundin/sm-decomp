@@ -65,7 +65,7 @@ impl Progress {
             }
             Report::MapOnArrival(_) | Report::LeftArea(_) => {}
             Report::Saved { area, station } => {
-                self.stations[area].insert(station);
+                let _ = self.stations[area].insert(station);
             }
             Report::ItemsPlaced(count) => self.items_placed += count,
         }

@@ -230,7 +230,7 @@ fn world_quake_vectors() -> TestResult {
         );
         assert!(!vector.entries.is_empty(), "{}: missing entries", vector.id);
         for entry in &vector.entries {
-            sources.entry(entry).or_default().insert(vector.source);
+            let _ = sources.entry(entry).or_default().insert(vector.source);
         }
     }
     for admission in &vectors.admission {

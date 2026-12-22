@@ -33,9 +33,9 @@ fn finite_clip_preserves_pictures_and_rejects_extra_control() {
     assert_eq!(frame.sprites.entries.len(), 1);
 
     image[clip_start + 4] = 0;
-    let read = Reader::new(Lorom::new(&image), "test smoke");
+    let smoke_reader = Reader::new(Lorom::new(&image), "test smoke");
     assert_eq!(
-        finite_clip::<1>(read, SMOKE, &mut SheetBuilder::new(read)),
-        Err(read.refused(Why::Layout))
+        finite_clip::<1>(smoke_reader, SMOKE, &mut SheetBuilder::new(smoke_reader)),
+        Err(smoke_reader.refused(Why::Layout))
     );
 }

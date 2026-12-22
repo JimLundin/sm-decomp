@@ -322,7 +322,7 @@ impl Room<'_> {
             .enumerate()
             .filter_map(|(along, cell)| Some((line.direction.advance(first, along)?, cell)));
         for (at, cell) in placed {
-            self.write(at, |written| cells::show(written, *cell));
+            let _ = self.write(at, |written| cells::show(written, *cell));
         }
         Some(Line {
             first,
@@ -336,9 +336,9 @@ impl Room<'_> {
     }
 
     fn others_draw(&mut self, draw: Option<&OtherDraw>) {
-        if let Some(draw) = draw {
-            self.drawing.queue(draw.transfers);
-            self.draw(&draw.lines);
+        if let Some(drawing) = draw {
+            self.drawing.queue(drawing.transfers);
+            self.draw(&drawing.lines);
         }
     }
 }

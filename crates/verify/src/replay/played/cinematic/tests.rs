@@ -52,9 +52,9 @@ fn the_first_visible_affine_step_reaches_the_screen() {
     let (expected, actual) = observations(&record, &committed);
     assert_eq!(compare(&expected, &actual), Ok(()));
     committed.mode7.matrix[0] ^= 1;
-    let (expected, actual) = observations(&record, &committed);
+    let (original, committed_view) = observations(&record, &committed);
     assert_eq!(
-        compare(&expected, &actual),
+        compare(&original, &committed_view),
         Err(CompareFault::Difference("cinematic.plane.transform".into()))
     );
 }
@@ -70,9 +70,9 @@ fn lit_objects_keep_their_selection_when_the_plane_is_disabled() {
     assert_eq!(compare(&expected, &actual), Ok(()));
 
     committed.main_screen = main_screen();
-    let (expected, actual) = observations(&record, &committed);
+    let (changed_expected, changed_actual) = observations(&record, &committed);
     assert_eq!(
-        compare(&expected, &actual),
+        compare(&changed_expected, &changed_actual),
         Err(CompareFault::Difference("cinematic.plane.main".into()))
     );
 }
@@ -88,9 +88,9 @@ fn only_the_oracle_can_exclude_the_plane_from_comparison() {
     );
     committed.mode = BgMode::AFFINE;
     committed.main_screen = Layers::default();
-    let (expected, actual) = observations(&record, &committed);
+    let (final_expected, final_actual) = observations(&record, &committed);
     assert_eq!(
-        compare(&expected, &actual),
+        compare(&final_expected, &final_actual),
         Err(CompareFault::Difference("cinematic.plane.main".into()))
     );
 }
@@ -115,9 +115,9 @@ fn a_page_wrap_keeps_the_flat_reveal_but_a_wider_tile_moves_it() {
     let (expected, actual) = observations(&record, &live);
     assert_eq!(compare(&expected, &actual), Ok(()));
     live.mode.0 |= 0x10;
-    let (expected, actual) = observations(&record, &live);
+    let (live_expected, live_actual) = observations(&record, &live);
     assert_eq!(
-        compare(&expected, &actual),
+        compare(&live_expected, &live_actual),
         Err(CompareFault::Difference("cinematic.plane.tile-side".into()))
     );
 }

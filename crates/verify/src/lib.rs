@@ -4,6 +4,7 @@ pub mod lock;
 mod ppu;
 pub mod replay;
 pub mod source;
+pub mod timing;
 
 #[cfg(test)]
 mod tests;

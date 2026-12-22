@@ -55,7 +55,6 @@ impl HudState {
         pictures: &HudPictures,
         inputs: &FrameInputs,
     ) -> Option<HudEvent> {
-        // Spec: SwitchClick.
         self.energy_gauge(pictures, inputs.energy, &inputs.supplies);
         self.ammo_counts(pictures, &inputs.supplies.ammunition);
         self.reserve_sign(pictures, inputs.supplies.reserve);

@@ -114,21 +114,21 @@ fn invisible_parts_keep_their_point_and_recoloured_art_requires_a_blank_row() {
     );
 
     bytes[16..23].copy_from_slice(&[1, 0, 255, 1, 255, 1, 2]);
-    let read = Reader::new(Lorom::new(&bytes), "nonzero colour");
-    let authored = read
+    let nonzero = Reader::new(Lorom::new(&bytes), "nonzero colour");
+    let authored = nonzero
         .spritemap(Place::new(0x80, 0x8010))
         .unwrap()
         .figure()
         .unwrap();
     assert_eq!(authored.pieces()[0].look.colour_row.get(), 1);
     assert_eq!(
-        ContactFamily::default().part(read, AT, 0),
-        Err(read.refused(Why::Layout))
+        ContactFamily::default().part(nonzero, AT, 0),
+        Err(nonzero.refused(Why::Layout))
     );
     bytes[8..10].copy_from_slice(&0x7fff_u16.to_le_bytes());
-    let read = Reader::new(Lorom::new(&bytes), "unmapped");
+    let unmapped = Reader::new(Lorom::new(&bytes), "unmapped");
     assert_eq!(
-        ContactFamily::default().part(read, AT, 0),
-        Err(read.refused(Why::Unknown))
+        ContactFamily::default().part(unmapped, AT, 0),
+        Err(unmapped.refused(Why::Unknown))
     );
 }

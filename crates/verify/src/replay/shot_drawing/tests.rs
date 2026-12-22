@@ -29,7 +29,7 @@ enemies_time = "Running"
 #[test]
 fn named_controls_exclude_retired_shot_fields() {
     let read = |text: &str| toml::from_str::<Capture<InputCut>>(text);
-    read(INPUT).unwrap();
+    let _ = read(INPUT).unwrap();
     for changed in [
         INPUT.replace("shoot = \"Held\"", "shoot_held = true"),
         INPUT.replacen("new_press =", "shoot_held = true\nnew_press =", 1),
@@ -59,7 +59,7 @@ low = [0, 0, 0, 0]
 high_pair = 1
 "#;
     let read = |text: &str| toml::from_str::<Capture<ExpectedCut>>(text);
-    read(cut).unwrap();
+    let _ = read(cut).unwrap();
     assert!(read(&format!("{cut}visible = true")).is_err());
     assert!(read(&cut.replace("Trail", "Unknown")).is_err());
 }

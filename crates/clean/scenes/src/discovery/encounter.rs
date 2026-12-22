@@ -59,8 +59,8 @@ impl Encounter {
         } else {
             None
         };
-        if let Some(placed) = placed {
-            *state = placed;
+        if let Some(position) = placed {
+            *state = position;
         }
 
         let mut report = DiscoveryReport {
@@ -103,11 +103,11 @@ impl Encounter {
             DiscoveryOrder::SamusFirst => false,
         };
         let encounter = PictureGroup::Encounter(self.drawings(state));
-        let room = PictureGroup::Room(room.figures());
+        let room_group = PictureGroup::Room(room.figures());
         let groups = if encounter_first {
-            [encounter, room]
+            [encounter, room_group]
         } else {
-            [room, encounter]
+            [room_group, encounter]
         };
         Publication::Visible { scroll, groups }
     }

@@ -169,7 +169,7 @@ fn complete_public_caller_example() {
     let content = invented_content();
     let spin = EffectWork::Offer(EffectOffer::usual(CueId::PlainSpin));
     let mut caller = AudioPlayback::restore(&content, INVENTED, new_audio(), None).unwrap();
-    caller.play(&[spin], EVERY_FRAME).unwrap();
+    let _ = caller.play(&[spin], EVERY_FRAME).unwrap();
     let audio = caller.state();
     assert_eq!(
         audio.sender.request_lines[SoundGroup::Action],
@@ -183,22 +183,30 @@ fn complete_public_caller_example() {
     assert_eq!(restored, audio);
     let mut resumed = AudioPlayback::restore(&content, INVENTED, restored, None).unwrap();
     for _ in 0..6 {
-        resumed.play(&[], EVERY_FRAME).unwrap();
-        caller.play(&[], EVERY_FRAME).unwrap();
+        let _ = resumed.play(&[], EVERY_FRAME).unwrap();
+        let _ = caller.play(&[], EVERY_FRAME).unwrap();
     }
     assert_eq!(resumed.state(), caller.state());
-    let restored = resumed.state();
+    let resumed_state = resumed.state();
     assert_eq!(
-        restored.sender.senders[SoundGroup::Action].progress,
+        resumed_state.sender.senders[SoundGroup::Action].progress,
         SenderProgress::Ready
     );
-    assert_eq!(restored.groups[SoundGroup::Action].reply, Request::Absent);
     assert_eq!(
-        restored.groups[SoundGroup::Action].playback.owned_voices(),
+        resumed_state.groups[SoundGroup::Action].reply,
+        Request::Absent
+    );
+    assert_eq!(
+        resumed_state.groups[SoundGroup::Action]
+            .playback
+            .owned_voices(),
         BTreeSet::from([EffectVoiceId::V7])
     );
-    assert_eq!(restored.music_reply, restored.resident_music_reply);
-    assert_eq!(restored.music_reply.original_byte, 42);
+    assert_eq!(
+        resumed_state.music_reply,
+        resumed_state.resident_music_reply
+    );
+    assert_eq!(resumed_state.music_reply.original_byte, 42);
 }
 #[test]
 fn a_frame_completes_at_most_two_turns_of_a_kind() {
@@ -252,15 +260,15 @@ fn restore_musical_pitch_at_saved_boundaries() {
         let mut content = invented_content();
         content.tracks[0].phrases[0][1] = MusicEvent::Sustain;
         content.tracks[1].phrases[0][1] = MusicEvent::Tone(mp(pitch));
-        let content = restore_pitch(&content);
+        let restored_content = restore_pitch(&content);
         let mut audio = new_audio();
         audio.song.tracks[0].pitch = mp(pitch);
-        play(&mut audio, &content, &[], one_music_turn);
+        play(&mut audio, &restored_content, &[], one_music_turn);
         assert_eq!(audio.song.tracks[0].pitch, mp(pitch));
         assert_eq!(audio.song.tracks[1].pitch, mp(pitch));
         let mut restored = restore_pitch(&audio);
-        play(&mut restored, &content, &[], one_music_turn);
-        play(&mut audio, &content, &[], one_music_turn);
+        play(&mut restored, &restored_content, &[], one_music_turn);
+        play(&mut audio, &restored_content, &[], one_music_turn);
         assert_eq!(restored, audio);
     }
 }
@@ -282,7 +290,7 @@ fn restore_effect_pitch_at_saved_boundaries() {
             .parts[0]
             .spans[0]
             .pitch = ep(pitch);
-        let content = restore_pitch(&content);
+        let restored_content = restore_pitch(&content);
         let mut audio = new_audio();
         audio.sender.request_lines[SoundGroup::Action] = Request::Cue(CueId::PlainSpin);
         let action = &mut audio.groups[SoundGroup::Action];
@@ -300,17 +308,17 @@ fn restore_effect_pitch_at_saved_boundaries() {
                 motion: None,
             })]),
         };
-        play(&mut audio, &content, &[], one_effect_turn);
+        play(&mut audio, &restored_content, &[], one_effect_turn);
         let mut restored = restore_pitch(&audio);
-        play(&mut restored, &content, &[], one_effect_turn);
-        play(&mut audio, &content, &[], one_effect_turn);
+        play(&mut restored, &restored_content, &[], one_effect_turn);
+        play(&mut audio, &restored_content, &[], one_effect_turn);
         assert_eq!(restored, audio);
     }
 }
 fn play(state: &mut State, content: &Content, work: &[EffectWork], cadence: FrameCadence) {
     let mut playback =
         AudioPlayback::restore(content, INVENTED, state.clone(), None).expect("admitted playback");
-    playback.play(work, cadence).expect("admitted frame");
+    let _ = playback.play(work, cadence).expect("admitted frame");
     *state = playback.into_state();
 }
 const INVENTED: Admission = Admission {
@@ -412,7 +420,7 @@ fn admission_refuses_effect_content_beyond_its_group_or_timbres() {
     assert_eq!(
         refusal(|_, content| {
             let door = content.effects[&CueId::Door].clone();
-            content.effects.insert(CueId::Beam, door);
+            let _ = content.effects.insert(CueId::Beam, door);
         }),
         Err(Inadmissible::EffectContent)
     );
@@ -422,12 +430,13 @@ fn playback_restore_pairs_every_saved_track_with_its_graph() {
     let content = invented_content();
     let state = new_audio();
     for kept in 0..=content.tracks.len() {
-        let mut content = content.clone();
-        let mut state = state.clone();
-        content.tracks.truncate(kept);
-        state.song.tracks.truncate(kept);
-        let restored = AudioPlayback::restore(&content, INVENTED, state.clone(), None).unwrap();
-        assert_eq!(restored.into_state(), state);
+        let mut changed_content = content.clone();
+        let mut next_state = state.clone();
+        changed_content.tracks.truncate(kept);
+        next_state.song.tracks.truncate(kept);
+        let restored =
+            AudioPlayback::restore(&changed_content, INVENTED, next_state.clone(), None).unwrap();
+        assert_eq!(restored.into_state(), next_state);
     }
 
     let mut extra_state = state.clone();
@@ -516,7 +525,7 @@ fn admission_refuses_a_group_without_its_history_or_its_own_cues() {
     assert_eq!(
         refusal(|audio, content| {
             let clip = content.effects[&CueId::Land].clone();
-            content.effects.insert(CueId::ShaftExplosion, clip);
+            let _ = content.effects.insert(CueId::ShaftExplosion, clip);
             audio.groups[SoundGroup::Ambient].staged = shaft;
         }),
         Ok(())
@@ -533,7 +542,7 @@ fn admission_refuses_live_parts_off_their_clip_or_voices() {
     let two = |first, second| Vec::from([live(first, 1), live(second, 1)]);
     assert_eq!(
         refusal(|audio, content| {
-            content.effects.remove(&CueId::Door);
+            let _ = content.effects.remove(&CueId::Door);
             door_parts(audio, two(EffectVoiceId::V7, EffectVoiceId::V6));
         }),
         Err(Inadmissible::LiveCue)
@@ -555,7 +564,7 @@ fn admission_refuses_live_parts_off_their_clip_or_voices() {
     );
     assert_eq!(
         refusal(|audio, _| {
-            audio.reservations.insert(EffectVoiceId::V6);
+            let _ = audio.reservations.insert(EffectVoiceId::V6);
             door_parts(audio, two(EffectVoiceId::V7, EffectVoiceId::V6));
         }),
         Err(Inadmissible::LivePart)
@@ -745,7 +754,7 @@ fn an_offer_without_a_clip_restores_until_the_driver_consumes_it() {
         effects: EffectCadence::WithoutService(TurnCount::ONE),
         ..quiet
     };
-    audio.play(&[], effect).unwrap();
+    let _ = audio.play(&[], effect).unwrap();
     assert_eq!(
         audio.state().sender.request_lines[contact],
         Request::Cue(silence)
@@ -866,7 +875,7 @@ fn a_protected_effect_acknowledges_a_cue_it_does_not_select() {
     state.groups[group].playback = Playback::Prepared { cue: CueId::Door };
     state.groups[group].staged = Request::Cue(CueId::ContactSilence);
     let mut audio = AudioPlayback::restore(&content, INVENTED, state, None).unwrap();
-    audio.play(&[], EVERY_FRAME).unwrap();
+    let _ = audio.play(&[], EVERY_FRAME).unwrap();
     let driver = &audio.state().groups[group];
     assert_eq!(driver.reply, Request::Cue(CueId::ContactSilence));
     assert!(matches!(
@@ -876,7 +885,7 @@ fn a_protected_effect_acknowledges_a_cue_it_does_not_select() {
             ..
         }
     ));
-    AudioPlayback::restore(&content, INVENTED, audio.into_state(), None).unwrap();
+    let _ = AudioPlayback::restore(&content, INVENTED, audio.into_state(), None).unwrap();
 }
 
 #[test]

@@ -82,14 +82,14 @@ fn samus_strip_content_round_trips_and_refuses_invalid_tiles() {
     };
     let bytes = canonical::try_to_bytes(&upload).unwrap();
     assert_eq!(canonical::from_bytes::<TileUpload>(&bytes), Ok(upload));
-    for tiles in [
+    for sample in [
         TileSheet::default(),
         TileSheet(vec![Tile::default(); 9]),
         TileSheet(vec![Tile([[16; 8]; 8])]),
     ] {
-        let bytes = canonical::try_to_bytes(&tiles).unwrap();
-        assert!(TileStrip::new(tiles).is_none());
-        assert!(canonical::from_bytes::<TileStrip>(&bytes).is_err());
+        let encoded_tiles = canonical::try_to_bytes(&sample).unwrap();
+        assert!(TileStrip::new(sample).is_none());
+        assert!(canonical::from_bytes::<TileStrip>(&encoded_tiles).is_err());
     }
 }
 
@@ -153,8 +153,8 @@ fn movement_uses_the_pose_entry_before_its_display_alias() {
         aim: Aim::Down,
         ..pose
     };
-    let at = |pose, height| PoseContent {
-        pose,
+    let at = |selected_pose, height| PoseContent {
+        pose: selected_pose,
         radius: types::Pair {
             x: Wrapping(5),
             y: Wrapping(height),

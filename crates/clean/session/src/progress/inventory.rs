@@ -51,7 +51,6 @@ impl Inventory {
         pickup: Pickup,
         switches_off: &EnumMap<Beam, Vec<Beam>>,
     ) -> Option<WholeEnergy> {
-        // Spec: TakingItems.
         match pickup {
             Pickup::Item(item) => {
                 self.items.insert(item);

@@ -114,25 +114,25 @@ fn observe(source: &mut Source, cache: &mut Cache, server: Sha256) -> Result<(),
     }
 
     for (expected_cut, record) in (0..).zip(cache.records()) {
-        let (cut, record) = record?;
+        let (cut, observed) = record?;
         if cut.0 != expected_cut {
             source.failure = Some(Failure::CutCoverage);
             return Ok(());
         }
         source.checked_through_cut = Some(cut.0);
-        if !record.hits.iter().any(|hit| hit.pc == UPRIGHT_ENTRY) {
+        if !observed.hits.iter().any(|hit| hit.pc == UPRIGHT_ENTRY) {
             continue;
         }
         let landing = Landing {
             cut: cut.0,
-            whole_pixel_x: SAMUS_X_POS.read(&record.wram)?,
-            events: record
+            whole_pixel_x: SAMUS_X_POS.read(&observed.wram)?,
+            events: observed
                 .hits
                 .iter()
                 .map(|hit| hit.pc)
                 .filter(|pc| REQUIRED_WATCH.contains(pc))
                 .collect(),
-            completion: match record.cut {
+            completion: match observed.cut {
                 Cut::NmiReturn(nmi) => match nmi.kind {
                     NmiKind::Requested => CutCompletion::RequestedNmi,
                     NmiKind::Overrun => CutCompletion::OverrunNmi,
@@ -281,15 +281,13 @@ fn compare(root: &Path, lock: &Lock, recipe: Recipe) -> Result<Receipt, Box<dyn 
     let candidate_timing =
         landings
             .filter(|_| start_failure.is_none())
-            .map(
-                |(control, candidate)| match candidate.cut.cmp(&control.cut) {
-                    Ordering::Less => CandidateTiming::Earlier,
-                    Ordering::Equal => CandidateTiming::SameCut,
-                    Ordering::Greater => CandidateTiming::Later,
-                },
-            );
-    let landing_x = landings.map(|(control, candidate)| {
-        if candidate.whole_pixel_x == control.whole_pixel_x {
+            .map(|(reference, trial)| match trial.cut.cmp(&reference.cut) {
+                Ordering::Less => CandidateTiming::Earlier,
+                Ordering::Equal => CandidateTiming::SameCut,
+                Ordering::Greater => CandidateTiming::Later,
+            });
+    let landing_x = landings.map(|(reference, trial)| {
+        if trial.whole_pixel_x == reference.whole_pixel_x {
             LandingX::Same
         } else {
             LandingX::Different

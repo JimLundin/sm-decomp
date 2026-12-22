@@ -102,9 +102,9 @@ impl Journey {
         let flow = take_opening_cut(opening, timing, context, |work| {
             let music = flight_music(work)?;
             let finished = scene.step(&mut state, music);
-            let work = OpeningWorkReport::from_flight(&finished);
+            let flight_report = OpeningWorkReport::from_flight(&finished);
             report = Some(finished);
-            Ok(work)
+            Ok(flight_report)
         })
         .map_err(Fault::Opening)?;
         let draws = if flow.active == Mode::Arrival {
@@ -129,7 +129,7 @@ impl Journey {
     }
 
     fn takes_flight_draw(&mut self, report: Option<&FlightReport>) -> bool {
-        matches!(report, Some(report) if report.random_draws == RandomDraws::One)
+        matches!(report, Some(observed) if observed.random_draws == RandomDraws::One)
             && std::mem::replace(&mut self.setup_draw, SetupDraw::Pending) == SetupDraw::Pending
     }
 }

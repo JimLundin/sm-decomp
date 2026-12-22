@@ -89,7 +89,7 @@ fn admitted_picture_keys_select_their_authored_figures() {
 }
 
 #[derive(Deserialize)]
-pub struct FigureVector {
+pub(crate) struct FigureVector {
     pub id: String,
     pub source: Source,
     pub entries: Vec<String>,
@@ -421,7 +421,7 @@ struct ImporterVector {
 }
 
 impl FigureVector {
-    pub fn check(&self) {
+    pub(crate) fn check(&self) {
         match &self.case {
             FigureCase::Steam(vent) => vent.check(),
             FigureCase::Door(door) => door.check(),
@@ -433,7 +433,7 @@ impl FigureVector {
 }
 
 #[derive(Deserialize)]
-pub struct MultipartVector {
+pub(crate) struct MultipartVector {
     pub id: String,
     pub source: Source,
     pub entries: Vec<String>,
@@ -551,7 +551,7 @@ fn picture_at(origin: [u16; 2]) -> HisPicture {
 }
 
 impl MultipartVector {
-    pub fn check(&self) {
+    pub(crate) fn check(&self) {
         match &self.case {
             MultipartCase::Window(window) => window.check(),
             MultipartCase::Draw(draw) => draw.check(),
@@ -626,7 +626,7 @@ impl PartDrawVector {
         drop(draw);
         let figure = &mut art.bodies[RidleyLook::Rest][0].figure;
         figure.replace_pieces(Vec::new()).unwrap();
-        let draw = picture.body_draw(
+        let body_draw = picture.body_draw(
             &art,
             BodyView {
                 view: crate::point([0, 0]),
@@ -635,17 +635,17 @@ impl PartDrawVector {
             NO_SHAKE,
         );
         assert_eq!(
-            draw.requests[0].figure.contact_boxes(),
+            body_draw.requests[0].figure.contact_boxes(),
             self.parts.first().boxes
         );
-        let rendered = frame(budget, &order, &draw.requests);
+        let rendered = frame(budget, &order, &body_draw.requests);
         assert!(rendered.writes.iter().all(|piece| piece.request.0 != 0));
     }
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct FigureColourVector {
+pub(crate) struct FigureColourVector {
     pub id: String,
     pub source: Source,
     pub entries: Vec<String>,
@@ -679,7 +679,7 @@ struct ColourCase {
 }
 
 impl FigureColourVector {
-    pub fn check(&self) {
+    pub(crate) fn check(&self) {
         for case in &self.cases {
             case.check();
         }

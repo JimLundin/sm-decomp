@@ -16,8 +16,8 @@ pub(crate) fn map(screens: &data::assets::Screens, wram: &[u8]) -> Result<HerMap
     let number =
         u8::try_from(word(wram, 0x079f)?).map_err(|_| data_failure(None, "HUD area width"))?;
     let area = data::room::Area::try_from(number).map_err(|_| data_failure(None, "HUD area"))?;
-    let area = types::Area::try_from(area).map_err(|_| data_failure(None, "HUD mapped area"))?;
-    Ok(game::content::area_map(&screens.maps, area))
+    let region = types::Area::try_from(area).map_err(|_| data_failure(None, "HUD mapped area"))?;
+    Ok(game::content::area_map(&screens.maps, region))
 }
 
 fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
@@ -121,14 +121,14 @@ fn time_left(wram: &[u8]) -> Result<hud::TimeLeft, Outcome> {
     .ok_or_else(|| countdown_unsupported("time past its seconds"))
 }
 
-pub fn countdown_origin(wram: &[u8]) -> Result<Countdown, Outcome> {
+pub(crate) fn countdown_origin(wram: &[u8]) -> Result<Countdown, Outcome> {
     let status = byte(wram, COUNTDOWN_STATUS)?;
     if status == 0 {
         return Ok(Countdown::Dormant);
     }
     let x = word(wram, COUNTDOWN_X)?;
     let y = word(wram, COUNTDOWN_Y)?;
-    let (age, x) = match status {
+    let (age, position) = match status {
         1 | 2 => return Err(countdown_unsupported("start not yet taken")),
         3 | 4 => (x.to_le_bytes()[0], x & 0xff00),
         5 | 6 => (SLIDING_AGE, x),
@@ -138,7 +138,7 @@ pub fn countdown_origin(wram: &[u8]) -> Result<Countdown, Outcome> {
     Ok(Countdown::Begun(BegunCountdown {
         time_left: time_left(wram)?,
         age: CountdownAge::new(age).ok_or_else(bad)?,
-        place: CountdownPlace::new(Pair { x, y }).ok_or_else(bad)?,
+        place: CountdownPlace::new(Pair { x: position, y }).ok_or_else(bad)?,
     }))
 }
 
@@ -173,7 +173,7 @@ fn mini_map_power(wram: &[u8]) -> Result<MiniMapPower, Outcome> {
     })
 }
 
-pub fn decode_state(wram: &[u8]) -> Result<HudState, Outcome> {
+pub(crate) fn decode_state(wram: &[u8]) -> Result<HudState, Outcome> {
     let first = word(wram, 0xc608)?;
     let mut grid = HudGrid::filled(Tile::new(
         look(first)?,

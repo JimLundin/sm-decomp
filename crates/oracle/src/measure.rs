@@ -15,8 +15,12 @@ pub const WATCHED: [u32; 6] = [
     DECOMPRESSION_RETURNS[1],
 ];
 
-fn word(wram: &[u8], address: usize) -> u16 {
-    u16::from_le_bytes([wram[address], wram[address + 1]])
+pub(crate) fn word(wram: &[u8], address: usize) -> Result<u16, String> {
+    let pair = wram
+        .get(address..)
+        .and_then(<[u8]>::first_chunk::<2>)
+        .ok_or_else(|| format!("work RAM too short for word at {address:05X}"))?;
+    Ok(u16::from_le_bytes(*pair))
 }
 
 const DOOR_STATES: [u16; 3] = [0x09, 0x0a, 0x0b];
@@ -49,7 +53,10 @@ pub struct Measurements {
 }
 
 impl Measurements {
-    pub fn frame(&mut self, record: &FrameRecord) {
+    pub fn frame(&mut self, record: &FrameRecord) -> Result<(), String> {
+        let room = word(&record.wram, 0x079b)?;
+        let door = word(&record.wram, 0x078d)?;
+        let state = word(&record.wram, 0x0998)?;
         let index = self.frames.len();
         for hit in &record.hits {
             self.decompression(index, hit);
@@ -62,10 +69,12 @@ impl Measurements {
             .next_back();
         for access in &record.apu_log {
             let port = usize::from(access.port & 3);
-            match access.kind {
-                ApuAccessKind::CpuWrite => self.cpu_port_writes[port] += 1,
-                ApuAccessKind::CpuRead => self.cpu_port_reads[port] += 1,
-            }
+            let counts = match access.kind {
+                ApuAccessKind::CpuWrite => &mut self.cpu_port_writes,
+                ApuAccessKind::CpuRead => &mut self.cpu_port_reads,
+            };
+            let count = counts.get_mut(port).ok_or("invalid APU port")?;
+            *count = count.strict_add(1);
         }
         let apu_writes = record
             .apu_log
@@ -77,12 +86,13 @@ impl Measurements {
                 .nmi()
                 .filter(|nmi| nmi.kind == NmiKind::Overrun)
                 .map(|nmi| nmi.interrupted_pc),
-            room: word(&record.wram, 0x079b),
-            door: word(&record.wram, 0x078d),
-            state: word(&record.wram, 0x0998),
+            room,
+            door,
+            state,
             hdma_end,
             apu_writes,
         });
+        Ok(())
     }
 
     fn decompression(&mut self, index: usize, hit: &Hit) {
@@ -99,8 +109,9 @@ impl Measurements {
             });
         } else if DECOMPRESSION_RETURNS.contains(&pc)
             && let Some(open) = self.open_decompression.take()
+            && let Some(call) = self.decompressions.get_mut(open)
         {
-            self.decompressions[open].end = Some((index, beam.v));
+            call.end = Some((index, beam.v));
         }
     }
 
@@ -141,21 +152,22 @@ impl Measurements {
                 mix.join(" ")
             );
         }
-        let ends: Vec<u16> = self
+        let mut ends: Vec<u16> = self
             .frames
             .iter()
             .filter_map(|frame| frame.hdma_end)
             .collect();
-        if !ends.is_empty() {
-            let mut sorted = ends.clone();
-            sorted.sort_unstable();
+        ends.sort_unstable();
+        if let (Some(min), Some(median), Some(max)) =
+            (ends.first(), ends.get(ends.len() / 2), ends.last())
+        {
             let _ = writeln!(
                 text,
                 "- HDMA object handler finished on {} frames: line min {}, median {}, max {}",
                 ends.len(),
-                sorted[0],
-                sorted[sorted.len() / 2],
-                sorted[sorted.len() - 1]
+                min,
+                median,
+                max
             );
         }
         let _ = writeln!(
@@ -168,30 +180,51 @@ impl Measurements {
 }
 
 fn consecutive_frames(frames: &[Frame], include: impl Fn(&Frame) -> bool) -> Vec<(usize, usize)> {
-    let mut spans = Vec::new();
+    let mut spans: Vec<(usize, usize)> = Vec::new();
     for (index, _) in frames
         .iter()
         .enumerate()
         .filter(|(_, frame)| include(frame))
     {
         match spans.last_mut() {
-            Some((_, end)) if *end + 1 == index => *end = index,
+            Some((_, end)) if end.checked_add(1) == Some(index) => *end = index,
             _ => spans.push((index, index)),
         }
     }
     spans
 }
 
+struct Span<'a> {
+    before: &'a Frame,
+    during: &'a [Frame],
+    after: &'a Frame,
+}
+
+fn span(frames: &[Frame], first: usize, last: usize) -> Option<Span<'_>> {
+    Some(Span {
+        before: frames.get(first.saturating_sub(1))?,
+        during: frames.get(first..=last)?,
+        after: frames.get(last.checked_add(1)?).or_else(|| frames.last())?,
+    })
+}
+
 fn busy_report(text: &mut String, frames: &[Frame], (first, last): (usize, usize)) {
-    let before = &frames[first.saturating_sub(1)];
-    let after = &frames[(last + 1).min(frames.len() - 1)];
+    let Some(Span {
+        before,
+        during,
+        after,
+    }) = span(frames, first, last)
+    else {
+        return;
+    };
     let mut pcs: BTreeMap<u32, usize> = BTreeMap::new();
-    for frame in &frames[first..=last] {
-        *pcs.entry(frame.overrun.unwrap_or_default()).or_default() += 1;
+    for pc in during.iter().filter_map(|frame| frame.overrun) {
+        let count = pcs.entry(pc).or_default();
+        *count = count.strict_add(1);
     }
-    let mut pcs: Vec<(usize, u32)> = pcs.into_iter().map(|(pc, count)| (count, pc)).collect();
-    pcs.sort_unstable_by(|a, b| b.cmp(a));
-    let histogram: Vec<String> = pcs
+    let mut ranked: Vec<(usize, u32)> = pcs.into_iter().map(|(pc, count)| (count, pc)).collect();
+    ranked.sort_unstable_by(|a, b| b.cmp(a));
+    let histogram: Vec<String> = ranked
         .iter()
         .take(4)
         .map(|(count, pc)| format!("${pc:06X}:{count}"))
@@ -199,7 +232,7 @@ fn busy_report(text: &mut String, frames: &[Frame], (first, last): (usize, usize
     let _ = writeln!(
         text,
         "  - busy span frames {first}-{last} ({} frames): room {:04X} -> {:04X}, door {:04X}; interrupted {}",
-        last - first + 1,
+        during.len(),
         before.room,
         after.room,
         after.door,
@@ -208,20 +241,25 @@ fn busy_report(text: &mut String, frames: &[Frame], (first, last): (usize, usize
 }
 
 fn door_report(text: &mut String, frames: &[Frame], (first, last): (usize, usize)) {
-    let busy = frames[first..=last]
+    let Some(Span {
+        before,
+        during,
+        after,
+    }) = span(frames, first, last)
+    else {
+        return;
+    };
+    let busy = during
         .iter()
         .filter(|frame| frame.overrun.is_some())
         .count();
-    let uploads: usize = frames[first..=last]
-        .iter()
-        .map(|frame| frame.apu_writes)
-        .sum();
+    let uploads: usize = during.iter().map(|frame| frame.apu_writes).sum();
     let _ = writeln!(
         text,
         "  - door transition frames {first}-{last} ({} frames, {busy} busy): room {:04X} -> {:04X}; APU port writes {uploads}",
-        last - first + 1,
-        frames[first.saturating_sub(1)].room,
-        frames[(last + 1).min(frames.len() - 1)].room
+        during.len(),
+        before.room,
+        after.room
     );
 }
 
@@ -229,7 +267,10 @@ fn decompression_duration(call: &Decompression) -> String {
     let Some((frame, line)) = call.end else {
         return "unfinished".to_owned();
     };
-    let lines = ((frame - call.start.0) * 262 + usize::from(line))
+    let lines = frame
+        .strict_sub(call.start.0)
+        .strict_mul(262)
+        .strict_add(usize::from(line))
         .saturating_sub(usize::from(call.start.1));
     format!("{lines} lines")
 }
@@ -241,9 +282,9 @@ fn next_command(next: &mut impl FnMut() -> Option<u8>) -> Option<(u8, usize)> {
         7 => {
             let low = next()?;
             let length = (usize::from(header & 3) << 8) | usize::from(low);
-            Some(((header >> 2) & 7, length + 1))
+            Some(((header >> 2) & 7, length.strict_add(1)))
         }
-        command => Some((command, usize::from(header & 0x1f) + 1)),
+        command => Some((command, usize::from(header & 0x1f).strict_add(1))),
     }
 }
 
@@ -253,24 +294,26 @@ pub fn decompressed_size(rom: &[u8], source: u32) -> (usize, [usize; 8]) {
         let bank = (address >> 16) & 0x7f;
         let offset = usize::try_from((bank << 15) | (address & 0x7fff)).unwrap_or(usize::MAX);
         address = if address & 0xffff == 0xffff {
-            ((address & 0xff_0000) + 0x1_0000) | 0x8000
+            (address & 0xff_0000).strict_add(0x1_0000) | 0x8000
         } else {
-            address + 1
+            address.checked_add(1)?
         };
         rom.get(offset).copied()
     };
-    let mut output = 0;
-    let mut commands = [0; 8];
+    let mut output = 0_usize;
+    let mut commands = [0_usize; 8];
     while let Some((command, length)) = next_command(&mut next) {
-        commands[usize::from(command)] += 1;
-        output += length;
+        if let Some(count) = commands.get_mut(usize::from(command)) {
+            *count = count.strict_add(1);
+        }
+        output = output.strict_add(length);
         let parameters = match command {
             0 => length,
             2 | 4 | 5 => 2,
             _ => 1,
         };
         for _ in 0..parameters {
-            next();
+            let _ = next();
         }
     }
     (output, commands)

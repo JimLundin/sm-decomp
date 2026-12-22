@@ -76,8 +76,8 @@ impl BackgroundPicture {
             let shaken_view = cut.back?.shaken_view(cut.form)?;
             Some(anchor.prepared(shaken_view))
         });
-        if let Some(prepared) = prepared {
-            self.prepared = prepared;
+        if let Some(ready) = prepared {
+            self.prepared = ready;
         }
         BackScroll {
             prepared,

@@ -73,6 +73,6 @@ fn fade<const N: usize, T: Copy>(
     sets: &[[Colour; N]],
     set: fn([render::Colour; N]) -> T,
 ) -> Result<FadeSets<T>, ColourFault> {
-    let sets = sets.iter().copied().map(set).collect();
-    FadeSets::new(sets).ok_or(ColourFault)
+    let colour_sets = sets.iter().copied().map(set).collect();
+    FadeSets::new(colour_sets).ok_or(ColourFault)
 }

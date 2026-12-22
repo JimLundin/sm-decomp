@@ -35,7 +35,7 @@ enum Arrival {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ArrivalVector {
+pub(crate) struct ArrivalVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
@@ -109,7 +109,7 @@ enum Report {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct AtmosphereVector {
+pub(crate) struct AtmosphereVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]

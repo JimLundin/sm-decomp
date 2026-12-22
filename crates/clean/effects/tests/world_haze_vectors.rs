@@ -142,20 +142,20 @@ fn run_vector(
         output,
         continues,
     } = vector;
-    let before = HazeState::try_from(before)?;
+    let prior = HazeState::try_from(before)?;
     let expected = HazeState::try_from(after)?;
-    let step = ordinary_opportunity(before);
+    let step = ordinary_opportunity(prior);
     assert_eq!(step.state, expected, "{id} ({source:?}): after");
     output.check(step.display, &id);
     let expected_changes: Vec<_> = entries.into_iter().map(HazeChange::from).collect();
     assert_eq!(expected_changes, [step.change], "{id}: haze change");
-    check_restore(before, step, &id)?;
+    check_restore(prior, step, &id)?;
 
     if let Some(previous_id) = continues {
         let previous = *completed
             .get(&previous_id)
             .ok_or_else(|| format!("{id}: continuation from missing result {previous_id}"))?;
-        assert_eq!(previous, before, "{id}: carried state from {previous_id}");
+        assert_eq!(previous, prior, "{id}: carried state from {previous_id}");
         assert_eq!(ordinary_opportunity(previous), step, "{id}: continuation");
         check_restore(previous, step, &id)?;
     }

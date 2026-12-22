@@ -159,14 +159,14 @@ fn check_reversed_contacts(
     rules: &rooms::doors::Rules,
 ) {
     let reached: Vec<_> = input.play.reached.iter().copied().rev().collect();
-    let input = rooms::doors::Inputs {
+    let door_inputs = rooms::doors::Inputs {
         play: rooms::doors::FrameOfPlay {
             reached: &reached,
             ..input.play
         },
         ..*input
     };
-    let output = rooms::doors::Doors::Play.step(scene.clone(), &input, rules);
+    let output = rooms::doors::Doors::Play.step(scene.clone(), &door_inputs, rules);
     let rooms::doors::Doors::Passing(passage) = output.doors() else {
         panic!("reversed reaches must still start a passage");
     };
@@ -395,8 +395,8 @@ impl DoorCase {
         }
         assert!(cuts.len() <= 1024, "passage did not place Samus");
         let cut = step(cuts.last().unwrap());
-        let built = cut.report.load.map(load).or(built);
-        let target = usize::from(built.unwrap().0);
+        let loaded = cut.report.load.map(load).or(built);
+        let target = usize::from(loaded.unwrap().0);
         assert_eq!(Some(&self.arrivals[target].room), expected.room.as_ref());
         let spawn = position(expected.position.unwrap());
         assert_eq!(cut.scene.her, spawn);

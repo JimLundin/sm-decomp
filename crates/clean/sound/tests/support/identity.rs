@@ -44,7 +44,7 @@ fn every_echo_subset_leaves_effect_ownership_alone() {
         let owned = BTreeSet::from([EffectVoiceId::V7]);
         assert_eq!(state.groups[fixture.group].playback.owned_voices(), owned);
         let mut remaining = selected.clone();
-        remaining.remove(&VoiceId::Effect(EffectVoiceId::V7));
+        let _ = remaining.remove(&VoiceId::Effect(EffectVoiceId::V7));
         assert_eq!(state.song.mix.echo_voices, remaining);
         let choice = &mut tracks[0].phrases[0][0];
         let voices = if let MusicEvent::EchoMix { voices, .. } = choice {

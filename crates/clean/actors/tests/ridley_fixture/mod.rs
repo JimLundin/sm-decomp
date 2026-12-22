@@ -11,7 +11,7 @@ use actors::bosses::ridley::roar::RidleyLook;
 use types::Pair;
 use types::program::{Frames, Program, Step, StepIndex};
 
-pub fn pictures() -> RidleyPictures {
+pub(crate) fn pictures() -> RidleyPictures {
     RidleyPictures::new(
         rows(PictureProgramKind::Roar),
         rows(PictureProgramKind::Takeoff),
@@ -19,7 +19,7 @@ pub fn pictures() -> RidleyPictures {
     .unwrap()
 }
 
-pub fn rows(kind: PictureProgramKind) -> Program<PictureFamily> {
+pub(crate) fn rows(kind: PictureProgramKind) -> Program<PictureFamily> {
     let quiet = RoarPresence::Quiet;
     let voiced = RoarPresence::Voiced;
     let show = |look, roaring, hold| Step::Show {
@@ -55,11 +55,11 @@ pub fn rows(kind: PictureProgramKind) -> Program<PictureFamily> {
     })
 }
 
-pub fn baby_program() -> BabyProgram {
+pub(crate) fn baby_program() -> BabyProgram {
     BabyProgram::new(baby_rows()).unwrap()
 }
 
-pub fn baby_rows() -> Program<BabyFamily> {
+pub(crate) fn baby_rows() -> Program<BabyFamily> {
     let mut rows = [First, Second, Third, Second, First, Second, Third, Second]
         .into_iter()
         .enumerate()

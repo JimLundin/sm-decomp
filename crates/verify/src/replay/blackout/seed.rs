@@ -209,17 +209,17 @@ fn uploads(record: &FrameRecord) -> Result<Vec<game::state::video::VramTransfer>
     queue
         .iter()
         .map(|&[ll, lh, sl, sh, bank, dl, dh]| {
-            let length = u16::from_le_bytes([ll, lh]);
+            let word_count = u16::from_le_bytes([ll, lh]);
             let offset = u16::from_le_bytes([sl, sh]);
             let source = usize::from(bank.checked_sub(0x7e).filter(|n| *n < 2).ok_or_else(bad)?)
                 << 16
                 | usize::from(offset);
             let raw = ram
                 .get(source..)
-                .and_then(|data| data.get(..usize::from(length)))
+                .and_then(|data| data.get(..usize::from(word_count)))
                 .ok_or_else(bad)?;
-            let (pairs, partial) = raw.as_chunks::<2>();
-            if !partial.is_empty() {
+            let (pairs, remainder) = raw.as_chunks::<2>();
+            if !remainder.is_empty() {
                 return Err(bad());
             }
             let destination = u16::from_le_bytes([dl, dh]);

@@ -132,10 +132,10 @@ impl Source {
             .rsplit_once(':')
             .filter(|(row, _)| !row.is_empty())
             .ok_or_else(|| format!("unknown source {text}"))?;
-        let cut = cut.parse().map_err(|e| format!("source {text}: cut {e}"))?;
+        let frame_number = cut.parse().map_err(|e| format!("source {text}: cut {e}"))?;
         Ok(Self::Recorded {
             row: row.to_owned(),
-            cut,
+            cut: frame_number,
         })
     }
 }
@@ -1956,10 +1956,10 @@ fn probe(r: &ProbeBefore) -> Result<MotionAfter, String> {
     BeamTurn::new(&input, &content, Rules::REFERENCE, &mut world)
         .0
         .muzzle_contact(&mut shot, ShotSlot::Slot0);
-    let b = shot.body().ok_or("probe lost body")?;
+    let probe_body = shot.body().ok_or("probe lost body")?;
     Ok(MotionAfter {
-        position: Some(pair(b.position).map(|v| v.0)),
-        speed: Some(pair(b.speed).map(|v| v.0.cast_unsigned())),
+        position: Some(pair(probe_body.position).map(|v| v.0)),
+        speed: Some(pair(probe_body.speed).map(|v| v.0.cast_unsigned())),
         contact_axes: Some(world.visits.iter().map(|(c, _)| c.axis).collect()),
     })
 }
@@ -2069,7 +2069,11 @@ fn diagonal(r: &DiagonalBefore, rules: Rules) -> Result<BodyAfter, String> {
             },
         ),
         vertical_probe: Some(
-            if world.visits.iter().any(|(c, _)| c.axis == Axis::Vertical) {
+            if world
+                .visits
+                .iter()
+                .any(|(contact, _)| contact.axis == Axis::Vertical)
+            {
                 VerticalProbe::Visited
             } else {
                 VerticalProbe::Skipped
@@ -2159,14 +2163,14 @@ fn animation(r: &ClipBefore) -> Result<BodyAfter, String> {
         return Err("invalid next frame".into());
     }
     let mut content = invented_content(b.radius);
-    content.clips.insert(b.clip, c);
+    let _ = content.clips.insert(b.clip, c);
     validate_content(&content)?;
     let removed = update_clip(&mut b, &content.clips);
     let shot = ShotState::Flying {
         body: b,
         consumed: ShotConsumption::Available,
     };
-    let b = shot.body().ok_or("clip lost body")?;
+    let clip_body = shot.body().ok_or("clip lost body")?;
     Ok(BodyAfter {
         phase: None,
         clip_step: Some(if removed {
@@ -2174,7 +2178,7 @@ fn animation(r: &ClipBefore) -> Result<BodyAfter, String> {
         } else {
             ClipStep::Continuing
         }),
-        ..body_after(b, &shot)
+        ..body_after(clip_body, &shot)
     })
 }
 fn mode_observation(r: &SpacingBefore, rules: Rules) -> Result<ModeAfter, String> {
@@ -2388,7 +2392,7 @@ fn supplied_vectors() -> Result<(), String> {
         }
         match (case.operation.check(rules), &case.scenario, case.step) {
             (Ok(Some(s)), Some(scenario), Some(step)) => {
-                scenarios.insert(scenario.clone(), (step, s));
+                let _ = scenarios.insert(scenario.clone(), (step, s));
             }
             (Ok(_), _, _) => {}
             (Err(e), _, _) => {
@@ -2424,9 +2428,9 @@ fn intro_fight_lock_shots_only_hit_and_hide() -> Result<(), String> {
     let shots_only = intro_input(&pressed, UpdateMode::ShotsOnly);
     let mut world = ScriptedWorld::new(Vec::new());
     let mut s = empty_state();
-    let mut turn = |s: &mut State, input: &UpdateInput| {
+    let mut turn = |current: &mut State, input: &UpdateInput| {
         IntroFightTurn::new(input, &content, Rules::REFERENCE, &mut world)
-            .update(s, supply)
+            .update(current, supply)
             .unwrap()
     };
     let view = ScreenOrigin(axes([0, 0]));
@@ -2474,10 +2478,10 @@ fn intro_fight_lock_shots_only_hit_and_hide() -> Result<(), String> {
     assert_eq!(exhaust_pictures, [AIR1, AIR2]);
     let burst = turn(&mut s, &shots_only);
     assert_eq!(burst.candidates, vec![]);
-    let ShotState::Impact { body } = &s.slots[ShotSlot::Slot0] else {
+    let ShotState::Impact { body: impact_body } = &s.slots[ShotSlot::Slot0] else {
         return Err("impact continues".into());
     };
-    assert_eq!(body.picture, Some(STAR));
+    assert_eq!(impact_body.picture, Some(STAR));
     let hidden = s.clone();
     let ExhaustSlot::Puff(puff) = &hidden.exhaust[PUFF_POSITION] else {
         return Err("exhaust survives the hide".into());
@@ -2775,7 +2779,7 @@ fn ordinary_late_consumption_and_drawing() -> Result<(), String> {
             impact: vec![],
         }
     );
-    let events = BeamTurn::new(&i, &c, rules, &mut world)
+    let initial_events = BeamTurn::new(&i, &c, rules, &mut world)
         .update(&mut s)
         .unwrap();
     expected.count = ShotCount(0);
@@ -2784,7 +2788,7 @@ fn ordinary_late_consumption_and_drawing() -> Result<(), String> {
         retained_fraction: axes([PixelFraction(0), PixelFraction(0)]),
     };
     assert_eq!(s, expected);
-    assert_eq!(events, vec![]);
+    assert_eq!(initial_events, vec![]);
     assert_eq!(world.visits, vec![]);
     assert_eq!(
         pictures(&s, FlickerPhase::Odd, &DrawView::Normal(i.camera)),
@@ -2977,16 +2981,16 @@ fn ordinary_zero_content_hold_and_trail_interval() -> Result<(), String> {
         }]
     );
     assert_eq!(world.visits, vec![]);
-    let b = expected.slots[ShotSlot::Slot0]
+    let expected_body = expected.slots[ShotSlot::Slot0]
         .body_mut()
         .ok_or("missing expected body")?;
-    b.trail = WrappingTimer(u16::MAX);
-    b.remaining_hold = WrappingTimer(u16::MAX);
-    let events = BeamTurn::new(&i, &c, rules, &mut world)
+    expected_body.trail = WrappingTimer(u16::MAX);
+    expected_body.remaining_hold = WrappingTimer(u16::MAX);
+    let next_events = BeamTurn::new(&i, &c, rules, &mut world)
         .update(&mut s)
         .unwrap();
     assert_eq!(s, expected);
-    assert_eq!(events, vec![]);
+    assert_eq!(next_events, vec![]);
     assert_eq!(world.visits, vec![]);
     Ok(())
 }
@@ -3014,9 +3018,9 @@ fn restored_zero_exhaust_hold_wraps() -> Result<(), String> {
         remaining_hold: WrappingTimer(0),
     };
     state.exhaust[0] = ExhaustSlot::Puff(puff.clone());
-    let mut state = roundtrip(&state)?;
+    let mut restored = roundtrip(&state)?;
     let pictures = intro_pictures(
-        &mut state,
+        &mut restored,
         ScreenOrigin(Pair { x: 0, y: 0 }),
         &missile_content(),
     );
@@ -3029,7 +3033,7 @@ fn restored_zero_exhaust_hold_wraps() -> Result<(), String> {
         }]
     );
     puff.remaining_hold = WrappingTimer(u16::MAX);
-    assert_eq!(state.exhaust[0], ExhaustSlot::Puff(puff));
+    assert_eq!(restored.exhaust[0], ExhaustSlot::Puff(puff));
     Ok(())
 }
 
@@ -3274,7 +3278,7 @@ fn discovery_release_spaces_once_like_the_complete_turn() -> Result<(), String> 
 fn discovery_release_fires_like_the_complete_turn() -> Result<(), String> {
     for case in ["W-missile-press", "W-missile-unselected"] {
         let (r, after) = cinematic_vector(case)?;
-        both_routes(&r, &after, case)?;
+        let _ = both_routes(&r, &after, case)?;
     }
     Ok(())
 }

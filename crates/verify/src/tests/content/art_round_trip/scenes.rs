@@ -102,20 +102,20 @@ fn station(
     let [ship, empty] = &expected.flash;
     tiles::station_drawing(video, MapRegion::Upper, &station.art.ship_front).unwrap();
     tiles::station_drawing(video, MapRegion::Lower, &station.art.empty_map).unwrap();
-    let vram = &video.memory.vram;
+    let video_vram = &video.memory.vram;
     check.bytes(
         (Kind::AffineMap, "station draw ship"),
-        lane(&vram[SHIP_MAP], 0),
+        lane(&video_vram[SHIP_MAP], 0),
         &ship.bytes,
     );
     check.bytes(
         (Kind::AffineMap, "station draw blank lower map"),
-        lane(&vram[LOWER_MAP], 0),
+        lane(&video_vram[LOWER_MAP], 0),
         &empty.bytes,
     );
     check.bytes(
         (Kind::AffinePixels, "station redraw preserves pixels"),
-        lane(&vram[..AFFINE_PAGE], 1),
+        lane(&video_vram[..AFFINE_PAGE], 1),
         &pixels.bytes,
     );
 }

@@ -423,12 +423,12 @@ pub fn packed_slopes(
             flag: mark.bit5,
         })
     });
-    let slopes: Vec<_> = slopes.collect();
+    let collected: Vec<_> = slopes.collect();
     let every_block = level
         .iter()
         .filter(|block| matches!(block.kind, BlockKind::Slope(_)));
-    if every_block.count() == slopes.len() {
-        Ok(PackedSlopes(slopes))
+    if every_block.count() == collected.len() {
+        Ok(PackedSlopes(collected))
     } else {
         Err(ContentFault::Geometry)
     }
@@ -460,7 +460,7 @@ pub fn exits(doors: impl IntoIterator<Item = DoorExit>) -> RoomContent {
 
 pub fn slope_shapes(slopes: &Slopes) -> Result<SlopeShapes, ContentFault> {
     let shapes = slopes.shapes().enumerate().map(|(number, shape)| {
-        let number = u16::try_from(number).map_err(|_| ContentFault::Slope)?;
+        let count = u16::try_from(number).map_err(|_| ContentFault::Slope)?;
         let resolved = match shape {
             Shape::Square(square) => SlopeShape::Square(square.quarters()),
             Shape::Surface(surface) => SlopeShape::Surface {
@@ -475,7 +475,7 @@ pub fn slope_shapes(slopes: &Slopes) -> Result<SlopeShapes, ContentFault> {
                 factor: types::SlopeFactor(surface.factor),
             },
         };
-        Ok((ShapeNumber(number), resolved))
+        Ok((ShapeNumber(count), resolved))
     });
     Ok(SlopeShapes(shapes.collect::<Result<_, _>>()?))
 }

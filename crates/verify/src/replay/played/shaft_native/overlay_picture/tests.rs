@@ -1,0 +1,105 @@
+use super::{ALTERNATE, EMPTY, ENTRY, FIGURE, HIDDEN, HOLD, LOOP, OPENING, WHOLE, seed};
+use crate::replay::played::{
+    Run, open_rows, ordinary, read_lock, rows::Playback, seed_controller, tests::sources, witnesses,
+};
+use crate::replay::result::Outcome;
+use crate::source::{self, ENEMY_DATA, SlotField};
+use actors::shaft::{look::FigureId, overlay::OverlayProgram};
+use game::production::RoomAdmission;
+use types::program::{At, Frames, StepIndex, clip};
+
+fn put(wram: &mut [u8], field: SlotField, value: u16) {
+    let word = ENEMY_DATA.word(field, 0).unwrap();
+    let index = usize::from(word.offset);
+    wram.get_mut(index..index.saturating_add(2))
+        .unwrap()
+        .copy_from_slice(&value.to_le_bytes());
+}
+
+#[test]
+fn overlay_seed_checks_fresh_and_held_native_pictures() -> Result<(), Outcome> {
+    let mut wram = vec![0; 0x2000];
+    let program = OverlayProgram::new(FigureId(1), Frames::of::<3>());
+    assert!(seed(&wram, &program)?.is_none());
+
+    for (field, value) in [
+        (source::ENEMY_SPECIES, 0xe23f),
+        (source::ENEMY_PARAMETER_1, 2),
+        (source::ENEMY_AI_VARIABLES[0], OPENING),
+        (source::ENEMY_INSTRUCTION, ENTRY),
+        (source::ENEMY_INSTRUCTION_TIMER, 1),
+        (source::ENEMY_SPRITEMAP, EMPTY),
+    ] {
+        put(&mut wram, field, value);
+    }
+    let fresh = seed(&wram, &program)?.unwrap();
+    assert_eq!(fresh.picture, Some(clip::START));
+    assert_eq!(fresh.figure(&program), None);
+
+    put(&mut wram, source::ENEMY_INSTRUCTION, LOOP);
+    put(&mut wram, source::ENEMY_INSTRUCTION_TIMER, 2);
+    put(&mut wram, source::ENEMY_SPRITEMAP, WHOLE);
+    put(&mut wram, source::ENEMY_FRAME_COUNTER, 17);
+    put(&mut wram, source::ENEMY_X_POS, 24);
+    let held = seed(&wram, &program)?.unwrap();
+    assert_eq!(held.clock.count, 17);
+    assert_eq!(held.picture.unwrap().at, At::On(StepIndex(0)));
+    assert_eq!(held.picture.unwrap().hold, Frames::of::<2>());
+    assert_eq!(held.figure(&program).unwrap().anchor.x.0, 24);
+
+    put(&mut wram, source::ENEMY_SPRITEMAP, ALTERNATE);
+    assert!(matches!(
+        seed(&wram, &program),
+        Err(Outcome::Unsupported { .. })
+    ));
+    put(&mut wram, source::ENEMY_SPRITEMAP, WHOLE);
+    put(&mut wram, source::ENEMY_INSTRUCTION_TIMER, 4);
+    assert!(matches!(
+        seed(&wram, &program),
+        Err(Outcome::Unsupported { .. })
+    ));
+
+    put(&mut wram, source::ENEMY_PROPERTIES, HIDDEN);
+    let retired = super::observed(&wram, super::slot(&wram)?.unwrap())?;
+    assert_eq!(retired.cursor, None);
+    assert_eq!(retired.figure, None);
+    Ok(())
+}
+
+#[test]
+#[ignore = "pinned record cache and player ROM"]
+fn authored_overlay_changes_fail_at_the_first_production_show() -> Result<(), Outcome> {
+    let sources = sources();
+    let lock = read_lock(&sources)?;
+    let content = ordinary::Content::load(&sources.rom)?;
+    let witnesses = witnesses::indexed()?;
+    let programs = [
+        (OverlayProgram::new(FigureId(1), Frames::of::<3>()), HOLD),
+        (OverlayProgram::new(FigureId(2), Frames::ONE), FIGURE),
+    ];
+    for (program, field) in programs {
+        let mut rows = open_rows(&sources, &lock, super::super::HALL)?;
+        let seed = rows.record(0)?;
+        let controller = seed_controller(&seed)?;
+        let mut run = Run::from_record(&seed, &content, &witnesses)?;
+        let mut changed = run.played.content().clone();
+        changed.overlay_program = program;
+        run.played = RoomAdmission::new(changed, run.played.rules().clone()).unwrap();
+        let room = RoomAdmission::into_room(run.production).unwrap();
+        run.production = run.played.admit(room).unwrap();
+
+        let outcome = rows.replay(
+            Playback::new(seed, controller, 1..=240),
+            (),
+            |(), turn, _| turn.advance(&mut run).map(|_| ()),
+        );
+        assert_eq!(
+            outcome,
+            Err(Outcome::Difference {
+                cut: 239,
+                field: field.into(),
+            })
+        );
+    }
+    Ok(())
+}

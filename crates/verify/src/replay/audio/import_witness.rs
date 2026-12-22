@@ -29,16 +29,16 @@ fn resource_receipt(bank: &ResidentAudio) -> Sha256 {
 #[ignore = "requires the approved ROM and pinned native observations"]
 fn opening_ceres_rom_content_matches_resident_observations() {
     let rom = PathBuf::from(std::env::var_os("SM_ROM").unwrap());
-    let rom = Rom::new(std::fs::read(rom).unwrap()).unwrap();
-    let imported = resident_ceres(&rom, MAGNET_STAIRS_ROOM).unwrap();
+    let image = Rom::new(std::fs::read(rom).unwrap()).unwrap();
+    let imported = resident_ceres(&image, MAGNET_STAIRS_ROOM).unwrap();
     for room in [CERES_ELEVATOR_ROOM, DEAD_SCIENTIST_ROOM] {
         assert!(
-            resident_ceres(&rom, room).unwrap() == imported,
+            resident_ceres(&image, room).unwrap() == imported,
             "carried room music"
         );
     }
     assert_eq!(
-        resident_ceres(&rom, MORPH_BALL_ROOM).err(),
+        resident_ceres(&image, MORPH_BALL_ROOM).err(),
         Some(Refused::new(
             &format!("room {} opening music", MORPH_BALL_ROOM.0),
             Why::Unknown

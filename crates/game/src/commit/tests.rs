@@ -20,7 +20,7 @@ fn the_queue_writes_in_order_and_empties() {
         transfer(0x10, VramStep::Row, vec![1, 2, 3]),
         transfer(0x11, VramStep::Row, vec![9]),
     ];
-    video.process_vram_writes();
+    let _ = video.process_vram_writes();
     assert_eq!(video.memory.vram[0x10..0x13], [1, 9, 3]);
     assert_eq!(video.batch.vram, []);
 }
@@ -49,7 +49,7 @@ fn a_column_upload_steps_a_row_of_the_tilemap_and_wraps() {
     let mut video = Video::default();
     let last = u16::try_from(VRAM_WORDS - 32).unwrap();
     video.batch.vram = vec![transfer(last, VramStep::Column, vec![7, 8])];
-    video.process_vram_writes();
+    let _ = video.process_vram_writes();
     assert_eq!(video.memory.vram[VRAM_WORDS - 32], 7);
     assert_eq!(video.memory.vram[0], 8);
 }

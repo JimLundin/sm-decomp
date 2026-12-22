@@ -5,7 +5,7 @@ use crate::options::fade;
 use crate::options::state::OptionsState;
 use serde::Deserialize;
 
-pub const fn load(step: LoadStep) -> OptionsStage {
+pub(crate) const fn load(step: LoadStep) -> OptionsStage {
     match step {
         LoadStep::First => OptionsStage::Loading(LoadStep::Second),
         LoadStep::Second => OptionsStage::Brightening(OptionsItem::StartGame),
@@ -27,7 +27,7 @@ pub const fn end_load_work(state: &mut OptionsState) -> LoadWorkEnd {
     }
 }
 
-pub const fn brighten(screen: &mut ScreenLight, cursor: OptionsItem) -> OptionsStage {
+pub(crate) const fn brighten(screen: &mut ScreenLight, cursor: OptionsItem) -> OptionsStage {
     match fade::frame(screen, fade::BRIGHTENS) {
         Progress::Going => OptionsStage::Brightening(cursor),
         Progress::Done => OptionsStage::Choosing(cursor),

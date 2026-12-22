@@ -63,10 +63,14 @@ fn each_picture_is_read_from_its_table() {
         HudPictures {
             blank: Picture::new(0x101).unwrap(),
             digits: core::array::from_fn(|d| {
-                let d = u16::try_from(d).unwrap();
+                let distance = u16::try_from(d).unwrap();
                 look(
-                    0x110_u16.wrapping_add(d),
-                    if d % 2 == 1 { Flip::Across } else { Flip::None },
+                    0x110_u16.wrapping_add(distance),
+                    if distance % 2 == 1 {
+                        Flip::Across
+                    } else {
+                        Flip::None
+                    },
                 )
             }),
             full_tank: look(0x121, Flip::None),

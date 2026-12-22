@@ -6,19 +6,19 @@ use types::Pair;
 use crate::discovery::rules::Rules;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BabyCall {
+pub(crate) enum BabyCall {
     Silent,
     Cries,
     Sheds(RoomPoint),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum HatchRelease {
+pub(crate) enum HatchRelease {
     Inside,
     Released,
 }
 
-pub fn turn(
+pub(crate) fn turn(
     state: &mut DiscoveryState,
     release: HatchRelease,
     samus: Pair<i32>,
@@ -56,11 +56,11 @@ fn rise(baby: &mut Hatchling, samus_y: i32, rules: &Rules) -> BabyCall {
         BabyCall::Silent
     };
     let target = samus_y.saturating_sub(rules.rise_height);
-    let (y, vertical) = rules.rise.toward(target, baby.place.y, vertical);
+    let (y, next_vertical) = rules.rise.toward(target, baby.place.y, vertical);
     baby.place.y = y;
-    baby.motion = if vertical.negative() {
+    baby.motion = if next_vertical.negative() {
         BabyMotion::Rising {
-            vertical,
+            vertical: next_vertical,
             slime: if sheds { Slime::Shed } else { slime },
         }
     } else {
@@ -72,8 +72,8 @@ fn rise(baby: &mut Hatchling, samus_y: i32, rules: &Rules) -> BabyCall {
 }
 
 const fn hover(left: u8) -> BabyMotion {
-    let left = left.saturating_sub(1);
-    if left == 0 {
+    let remaining = left.saturating_sub(1);
+    if remaining == 0 {
         BabyMotion::Following {
             velocity: Pair {
                 x: Speed::STILL,
@@ -82,7 +82,7 @@ const fn hover(left: u8) -> BabyMotion {
             cry: 0,
         }
     } else {
-        BabyMotion::Hovering { left }
+        BabyMotion::Hovering { left: remaining }
     }
 }
 

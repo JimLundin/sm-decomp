@@ -58,7 +58,7 @@ impl PoseIndex {
         limit: usize,
     ) -> Result<(), PoseContentFault> {
         let Entry::Occupied(mut previous) = self.0.entry(entry.pose) else {
-            self.0.insert(entry.pose, (position, 1));
+            let _ = self.0.insert(entry.pose, (position, 1));
             return Ok(());
         };
         let (first, count) = previous.get_mut();

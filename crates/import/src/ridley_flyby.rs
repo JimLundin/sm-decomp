@@ -43,18 +43,18 @@ pub fn import(rom: Lorom<'_>) -> Result<Flyby, Refused> {
     if read.word(read.advance(Place::new(BANK, ZOOM), PICTURES.saturating_mul(2))?)? != u16::MAX {
         return Err(read.refused(Why::Layout));
     }
-    let read = read.record("Ceres flyby body colours");
+    let body_reader = read.record("Ceres flyby body colours");
     let mut body = [[Colour::BLACK; 15]; 9];
     for (set, colours) in body.iter_mut().enumerate() {
-        let at = read.advance(Place::new(BANK, BODY), set.saturating_mul(32))?;
-        *colours = read.colours(at)?;
+        let at = body_reader.advance(Place::new(BANK, BODY), set.saturating_mul(32))?;
+        *colours = body_reader.colours(at)?;
     }
     Ok(Flyby {
         path,
         body,
         art: Art {
-            baby: looks(read.record("Ceres flyby baby"), BABY, BABY_PATCHES)?,
-            wings: looks(read.record("Ceres flyby wings"), WINGS, WING_PATCHES)?,
+            baby: looks(body_reader.record("Ceres flyby baby"), BABY, BABY_PATCHES)?,
+            wings: looks(body_reader.record("Ceres flyby wings"), WINGS, WING_PATCHES)?,
         },
     })
 }

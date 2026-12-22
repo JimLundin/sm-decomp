@@ -26,7 +26,7 @@ fn replace(file: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut fresh = tempfile::NamedTempFile::new_in(directory)?;
     fresh.write_all(bytes)?;
     fresh.as_file().sync_all()?;
-    fresh.persist(file)?;
+    let _ = fresh.persist(file)?;
     Ok(())
 }
 

@@ -132,11 +132,11 @@ impl State {
     #[must_use]
     pub const fn play_frame(self, impact: Impact, rules: &HealthRules) -> PlayedFrame {
         let (energy, protection_drawn) = self.hit(impact);
-        let energy = energy.reduced_by(self.pending_loss);
-        let (warning, warning_sound) = self.warning.judged(energy.whole, *rules);
+        let remaining = energy.reduced_by(self.pending_loss);
+        let (warning, warning_sound) = self.warning.judged(remaining.whole, *rules);
         PlayedFrame {
             state: Self {
-                energy,
+                energy: remaining,
                 pending_loss: EnergyAmount::ZERO,
                 warning,
                 protection: protection_drawn.spent_one(),

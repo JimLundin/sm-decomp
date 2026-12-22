@@ -13,11 +13,11 @@ use types::{Facing, Look, Pair, Picture, Radius, WholeEnergy};
 const RUNNER_FALL_FRACTION: u16 = 0x4000;
 const SPINNER_FALL_FRACTION: u16 = 58_368;
 
-pub fn falling_runner(energy: WholeEnergy) -> State {
+pub(crate) fn falling_runner(energy: WholeEnergy) -> State {
     falling([40, 139], Action::Running, RUNNER_FALL_FRACTION, energy)
 }
 
-pub fn falling_spinner(energy: WholeEnergy) -> State {
+pub(crate) fn falling_spinner(energy: WholeEnergy) -> State {
     falling([40, 180], Action::Spinning, SPINNER_FALL_FRACTION, energy)
 }
 
@@ -34,7 +34,7 @@ fn falling([x, y]: [u16; 2], action: Action, fall_fraction: u16, energy: WholeEn
     state
 }
 
-pub struct Floor(RoomCells);
+pub(crate) struct Floor(RoomCells);
 
 const COLUMNS: u8 = 16;
 const ROWS: u16 = 260;
@@ -44,7 +44,7 @@ static CONTENT: RoomContent = RoomContent {
 };
 
 impl Floor {
-    pub fn new(solid_from_row: Option<u16>) -> Self {
+    pub(crate) fn new(solid_from_row: Option<u16>) -> Self {
         let cells = (0..ROWS).flat_map(|row| {
             let cell = RoomCell {
                 kind: floor_kind(row, solid_from_row),
@@ -56,7 +56,7 @@ impl Floor {
         Self(RoomCells::new(COLUMNS, cells.collect()).unwrap())
     }
 
-    pub const fn world(&self) -> RoomWorld<'_> {
+    pub(crate) const fn world(&self) -> RoomWorld<'_> {
         RoomWorld {
             cells: &self.0,
             content: &CONTENT,

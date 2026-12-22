@@ -80,8 +80,8 @@ fn cartridge_and_authored_occasions_import_as_one_complete_bank() {
     }
     assert_eq!(expected.len(), 32);
     for cue in [PlainSpin, SpaceJump, ScrewAttack] {
-        expected.insert((cue, PassageSpinRestart), (Action, 9));
-        expected.insert((cue, HurtSpinRestart), (Action, 6));
+        let _ = expected.insert((cue, PassageSpinRestart), (Action, 9));
+        let _ = expected.insert((cue, HurtSpinRestart), (Action, 6));
     }
     expected.extend([
         ((SpinEnded, Touchdown), (Action, 6)),
@@ -178,18 +178,18 @@ fn scene_and_block_import_use_the_same_named_occasions() {
         (0xcc35, 0x8c46, BlockBreaksOnContact, BombBlock),
         (0xcb71, 0x8c10, BlockCrumbles, SuperMissileBlock),
     ] {
-        let at = Place::new(0x84, at);
-        assert_eq!(blocks.word(at), Ok(opcode));
+        let place = Place::new(0x84, at);
+        assert_eq!(blocks.word(place), Ok(opcode));
         assert_eq!(
-            block_offer(blocks, at, opcode),
+            block_offer(blocks, place, opcode),
             Ok(Some(EffectOffer::new(cue, occasion)))
         );
     }
     overwrite(&mut image, 0x84, 0xcb73, &[0x06]);
-    let blocks = Reader::new(Lorom::new(&image), "block script");
+    let script = Reader::new(Lorom::new(&image), "block script");
     assert_eq!(
-        block_offer(blocks, Place::new(0x84, 0xcb71), 0x8c10),
-        Err(blocks.refused(Why::Unknown))
+        block_offer(script, Place::new(0x84, 0xcb71), 0x8c10),
+        Err(script.refused(Why::Unknown))
     );
 }
 

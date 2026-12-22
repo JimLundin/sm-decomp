@@ -163,7 +163,7 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
     let mut clock = None;
     let mut state = State::AT_POWER_ON;
     for _ in 0..17 {
-        step(
+        let _ = step(
             &mut state,
             &mut clock,
             end(scenes::menu::FrameEnd::NoneFinished),
@@ -171,14 +171,14 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
         .unwrap();
     }
     assert_eq!(power_on(&state).position, BEFORE_LOGO);
-    step(&mut state, &mut clock, finished()).unwrap();
+    let _ = step(&mut state, &mut clock, finished()).unwrap();
     let lit = power_on(&state);
     assert_eq!(lit.screen, ScreenLight::Lit(Level::new(1).unwrap()));
     assert_eq!(lit.frames, FinishedFrames(1));
     while power_on(&state).position != SOUND_LOADING {
-        step(&mut state, &mut clock, finished()).unwrap();
+        let _ = step(&mut state, &mut clock, finished()).unwrap();
     }
-    step(
+    let _ = step(
         &mut state,
         &mut clock,
         end(scenes::menu::FrameEnd::NoneFinished),
@@ -190,10 +190,10 @@ fn the_boot_runs_from_power_on_until_the_title_begins() {
         work: scenes::menu::FrameEnd::NoneFinished,
         upload: DriverUpload::Ended,
     };
-    step(&mut state, &mut clock, ended).unwrap();
+    let _ = step(&mut state, &mut clock, ended).unwrap();
     assert_eq!(power_on(&state).position, SETTLING);
     assert_eq!(power_on(&state).frames, FinishedFrames::ZERO);
-    step(&mut state, &mut clock, finished()).unwrap();
+    let _ = step(&mut state, &mut clock, finished()).unwrap();
     let State::Screens(screens) = state.clone() else {
         panic!("the title has not begun");
     };
@@ -240,7 +240,7 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     let controls = run.profile.controls;
     let mut clock = Some(fixture_clock());
     let mut state = options_with_selection(menu, file_start(FileBegins::Intro, run));
-    let intro_stage = |state: &State| match state {
+    let intro_stage = |current: &State| match current {
         State::Screens(Screens {
             screen: Screen::Intro(intro),
             ..
@@ -258,7 +258,7 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     assert_eq!(intro.actors.entry.settings, settings);
     assert_eq!(intro.actors.buttons(), &controls);
 
-    step(
+    let _ = step(
         &mut state,
         &mut clock,
         end(scenes::menu::FrameEnd::NoneFinished),
@@ -277,13 +277,13 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
     ));
     assert_eq!(clock.unwrap().finished_frames, 7);
     let State::Screens(Screens {
-        screen: Screen::Intro(intro),
+        screen: Screen::Intro(scene),
         ..
     }) = &state
     else {
         panic!("the first Intro work left its receiver");
     };
-    let actor = &intro
+    let actor = &scene
         .actors
         .rooms
         .as_ref()
@@ -295,11 +295,11 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
         "selected new-file energy at first work"
     );
     assert_eq!(
-        intro.actors.entry.settings, settings,
+        scene.actors.entry.settings, settings,
         "selected Options settings at first work"
     );
     assert_eq!(
-        intro.actors.players_map(),
+        scene.actors.players_map(),
         Some(&controls),
         "selected file controls after the loan"
     );
@@ -394,7 +394,7 @@ fn the_options_begin_on_the_frame_end_file_select_hands_on_at() {
     let save = Begins(Some(FileBegins::Intro));
     let mut clock = Some(fixture_clock());
     let mut state = options_begin();
-    step_with(&mut state, &mut clock, finished(), &save).unwrap();
+    let _ = step_with(&mut state, &mut clock, finished(), &save).unwrap();
     assert_eq!(
         options_stage(&state),
         Some(OptionsStage::Loading(LoadStep::Second)),
@@ -408,7 +408,7 @@ fn an_unfinished_cut_preserves_the_handoff_to_options() {
     let save = Begins(Some(FileBegins::Intro));
     let mut clock = Some(fixture_clock());
     let mut state = options_begin();
-    step_with(
+    let _ = step_with(
         &mut state,
         &mut clock,
         end(scenes::menu::FrameEnd::NoneFinished),
@@ -421,7 +421,7 @@ fn an_unfinished_cut_preserves_the_handoff_to_options() {
             scenes::options::LoadStep::First
         ))
     );
-    step_with(&mut state, &mut clock, finished(), &Begins(None)).unwrap();
+    let _ = step_with(&mut state, &mut clock, finished(), &Begins(None)).unwrap();
     assert_eq!(
         options_stage(&state),
         Some(scenes::options::OptionsStage::Loading(
@@ -453,7 +453,7 @@ fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
     let mut state = in_saved_arrival_options();
     let mut a = Set::default();
     a.insert(ControllerButton::A);
-    step_with(
+    let _ = step_with(
         &mut state,
         &mut clock,
         end(scenes::menu::FrameEnd::OneFinished(a)),
@@ -461,7 +461,7 @@ fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
     )
     .unwrap();
     for _ in 0..32 {
-        step_with(&mut state, &mut clock, finished(), &save).unwrap();
+        let _ = step_with(&mut state, &mut clock, finished(), &save).unwrap();
         if let State::Screens(Screens {
             screen: Screen::SavedArrival(pending),
             ..
@@ -518,7 +518,7 @@ fn two_frames_finished_as_file_select_begins_play_the_loads_first_two_steps() {
     assert_eq!(file_select.frame, FrameOfWork::Ends);
     assert_eq!(clock.unwrap().finished_frames, 7);
     let mut once = power_on_random_reset();
-    shared_random::advance_random(&mut once);
+    let _ = shared_random::advance_random(&mut once);
     assert_eq!(
         clock.unwrap().random,
         once,
@@ -576,8 +576,8 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
     assert_eq!(file_select.frame, FrameOfWork::Ends);
     assert_eq!(clock.unwrap().finished_frames, 7);
     let mut twice = power_on_random_reset();
-    shared_random::advance_random(&mut twice);
-    shared_random::advance_random(&mut twice);
+    let _ = shared_random::advance_random(&mut twice);
+    let _ = shared_random::advance_random(&mut twice);
     assert_eq!(
         clock.unwrap().random,
         twice,
@@ -817,7 +817,7 @@ fn the_started_run_takes_a_setting_the_options_frame_switched() {
     });
     let mut a = Set::default();
     a.insert(ControllerButton::A);
-    play_with_cartridge(&mut state, (&mut cartridge, &mut clock), &format, a).unwrap();
+    let _ = play_with_cartridge(&mut state, (&mut cartridge, &mut clock), &format, a).unwrap();
     let settings = cartridge.started().unwrap().profile.settings;
     assert_eq!(settings.language, Language::Japanese);
 }
@@ -835,7 +835,7 @@ fn the_started_run_takes_the_settings_the_options_hand_on_leaves() {
         stage: OptionsStage::HandedOn(WayOut::IntroBegins),
         ..OptionsState::begin(moonwalk)
     });
-    play_with_cartridge(
+    let _ = play_with_cartridge(
         &mut state,
         (&mut cartridge, &mut clock),
         &format,
@@ -881,14 +881,14 @@ fn the_arrival_save_of_a_run_binding_start_is_refused_and_changes_nothing() {
         .frame_end(&format, hands_on, scenes::cut::CutEnd::Finished)
         .unwrap();
 
-    let before = cartridge.state.cartridge.slots[Slot::First].clone();
+    let original_slot = cartridge.state.cartridge.slots[Slot::First].clone();
     cartridge
         .frame_end(&format, hands_on, scenes::cut::CutEnd::Unfinished)
         .unwrap();
     let partial = &cartridge.state.cartridge.slots[Slot::First];
-    assert_ne!(partial.payload, before.payload);
-    assert_eq!(partial.primary, before.primary);
-    assert_eq!(partial.mirror, before.mirror);
+    assert_ne!(partial.payload, original_slot.payload);
+    assert_eq!(partial.primary, original_slot.primary);
+    assert_eq!(partial.mirror, original_slot.mirror);
 
     let pending = cartridge.clone();
     cartridge

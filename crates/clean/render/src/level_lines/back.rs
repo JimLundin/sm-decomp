@@ -45,10 +45,10 @@ impl BackPreparation {
             (Self::Ordinary { view, shake }, FrontPicture::Turning) => (view, shake),
             (Self::Ordinary { .. }, FrontPicture::Tiled) => return None,
         };
-        let view = pixels(view);
+        let pixel_view = pixels(view);
         Some(Pair {
-            x: view.x + Wrapping(shake.x.cast_unsigned()),
-            y: view.y + Wrapping(shake.y.cast_unsigned()),
+            x: pixel_view.x + Wrapping(shake.x.cast_unsigned()),
+            y: pixel_view.y + Wrapping(shake.y.cast_unsigned()),
         })
     }
 }

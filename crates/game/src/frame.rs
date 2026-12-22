@@ -11,7 +11,7 @@ use crate::state::video::Video;
 use session::progress::Progress;
 use std::sync::Arc;
 #[path = "frame/zebes.rs"]
-pub mod zebes;
+pub(crate) mod zebes;
 
 use super::played::{discovery, flashback, intro, intro_rooms};
 use crate::{IntroState, ModeState, State};
@@ -344,8 +344,8 @@ fn require<S, C>(
     state: Option<S>,
     content: Option<C>,
 ) -> Result<(), AdmissionFault> {
-    state.ok_or(AdmissionFault::MissingSystemState(system))?;
-    content.ok_or(AdmissionFault::MissingSystemContent(system))?;
+    let _ = state.ok_or(AdmissionFault::MissingSystemState(system))?;
+    let _ = content.ok_or(AdmissionFault::MissingSystemContent(system))?;
     Ok(())
 }
 
@@ -386,17 +386,17 @@ pub(super) fn validate(
             return Err(AdmissionFault::MissingPose(samus.pose));
         }
     }
-    if let Some(content) = content.audio.as_deref()
+    if let Some(audio) = content.audio.as_deref()
         && let Some(state) = world.audio.as_deref()
         && selection.contains(System::Audio)
     {
-        super::audio::validate(state, content)?;
+        super::audio::validate(state, audio)?;
     }
-    if let Some(content) = content.projectiles.as_ref()
+    if let Some(projectiles) = content.projectiles.as_ref()
         && let Some(state) = world.projectiles.as_deref()
         && selection.contains(System::Projectiles)
     {
-        content.validate(state, world.mode.as_ref())?;
+        projectiles.validate(state, world.mode.as_ref())?;
     }
     if selection.contains(System::Scene) {
         validate_scene(world, selection, content, rules)?;
@@ -461,9 +461,9 @@ fn validate_scene(
         }
         (
             Some(ModeState::Intro(IntroState::Playback(phase))),
-            Some(SceneContent::Playback(content)),
+            Some(SceneContent::Playback(playback)),
         ) => {
-            if content.accepts_phase(*phase) {
+            if playback.accepts_phase(*phase) {
                 Ok(())
             } else {
                 Err(AdmissionFault::Playback)
@@ -482,7 +482,7 @@ fn validate_scene(
         ) => script
             .validate(bank)
             .map_err(|_| AdmissionFault::WrongScope),
-        (Some(ModeState::Escape(state)), Some(content)) => validate_escape(
+        (Some(ModeState::Escape(state)), Some(escape)) => validate_escape(
             state,
             (
                 world.video.as_ref().and_then(VideoState::platform),
@@ -490,9 +490,9 @@ fn validate_scene(
                 world.cartridge.as_deref(),
                 world.frame_clock.as_ref(),
             ),
-            content,
+            escape,
         ),
-        (Some(ModeState::Played(state)), Some(SceneContent::Played(content)))
+        (Some(ModeState::Played(state)), Some(SceneContent::Played(played)))
             if rules.played.is_some()
                 && world.frame_clock.is_some()
                 && world.progress.is_some() =>
@@ -502,25 +502,25 @@ fn validate_scene(
                 .as_ref()
                 .and_then(VideoState::room)
                 .ok_or(AdmissionFault::WrongScope)?;
-            super::room_admission::validate(state, video, content)
+            super::room_admission::validate(state, video, played)
         }
-        (Some(ModeState::FrontEnd(state)), Some(SceneContent::FrontEnd(content)))
+        (Some(ModeState::FrontEnd(state)), Some(SceneContent::FrontEnd(front_end)))
             if world.cartridge.is_some() && state.has_clock(world.frame_clock) =>
         {
             state
                 .validate(
                     world.video.as_ref().and_then(VideoState::platform),
-                    content,
+                    front_end,
                     rules.front_end.ok_or(AdmissionFault::WrongScope)?.power_on,
                 )
                 .map_err(AdmissionFault::FrontEnd)
         }
-        (Some(ModeState::CeresFlight(state)), Some(SceneContent::CeresFlight(content)))
-            if rules.ceres_flight == Some(content.rules()) && world.frame_clock.is_some() =>
+        (Some(ModeState::CeresFlight(state)), Some(SceneContent::CeresFlight(flight)))
+            if rules.ceres_flight == Some(flight.rules()) && world.frame_clock.is_some() =>
         {
-            content.validate(state, world.video.as_ref().and_then(VideoState::platform))
+            flight.validate(state, world.video.as_ref().and_then(VideoState::platform))
         }
-        (Some(ModeState::Blackout(state)), Some(SceneContent::Blackout(content)))
+        (Some(ModeState::Blackout(state)), Some(SceneContent::Blackout(blackout)))
             if world.frame_clock.is_some() =>
         {
             state
@@ -532,7 +532,7 @@ fn validate_scene(
                             .as_deref()
                             .ok_or(AdmissionFault::WrongScope)?,
                     ),
-                    content,
+                    blackout,
                 )
                 .map_err(AdmissionFault::Blackout)
         }
@@ -556,32 +556,32 @@ fn advance_video_mode(
     let missing = ProductionFault::WrongScope;
     match (state, admitted, input) {
         (
-            Some(ModeState::FrontEnd(state)),
+            Some(ModeState::FrontEnd(front_end)),
             Some((SceneContent::FrontEnd(content), rules)),
             SceneFrame::FrontEnd(cut),
         ) => {
-            let rules = rules.front_end.as_ref().ok_or(missing)?;
-            state
+            let front_end_rules = rules.front_end.as_ref().ok_or(missing)?;
+            front_end
                 .advance(
                     (
                         video.and_then(VideoState::platform_mut).ok_or(missing)?,
                         cartridge.ok_or(missing)?,
                         clock.ok_or(missing)?,
                     ),
-                    (content, rules),
+                    (content, front_end_rules),
                     cut,
                 )
                 .map(|out| SceneOutputs::FrontEnd(Box::new(out)))
                 .map_err(|fault| ProductionFault::Unsupported(Unsupported::FrontEnd(fault)))
         }
         (
-            Some(ModeState::CeresFlight(state)),
+            Some(ModeState::CeresFlight(flight)),
             Some((SceneContent::CeresFlight(content), rules)),
             SceneFrame::CeresFlight(cut),
         ) if rules.ceres_flight == Some(content.rules()) => content
             .advance(
                 (
-                    state,
+                    flight,
                     video.and_then(VideoState::platform_mut).ok_or(missing)?,
                     cartridge,
                     clock.and_then(Option::as_mut).ok_or(missing)?,
@@ -590,8 +590,8 @@ fn advance_video_mode(
             )
             .map(|report| SceneOutputs::CeresFlight(Box::new(report)))
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::CeresFlight(fault))),
-        (Some(ModeState::Escape(state)), Some((content, rules)), frame) => advance_escape(
-            state,
+        (Some(ModeState::Escape(escape)), Some((content, rules)), frame) => advance_escape(
+            escape,
             (
                 video.and_then(VideoState::platform_mut),
                 progress.as_deref(),
@@ -604,12 +604,12 @@ fn advance_video_mode(
         )
         .map(SceneOutputs::Escape),
         (
-            Some(ModeState::Played(state)),
+            Some(ModeState::Played(played)),
             Some((SceneContent::Played(content), rules)),
             SceneFrame::Played(cut),
         ) => super::room_admission::advance_room(
             (
-                state,
+                played,
                 video.and_then(VideoState::room_mut).ok_or(missing)?,
                 cartridge,
                 clock.and_then(Option::as_mut).ok_or(missing)?,
@@ -620,10 +620,10 @@ fn advance_video_mode(
         )
         .map(|out| SceneOutputs::Played(Box::new(out))),
         (
-            Some(ModeState::Played(state)),
+            Some(ModeState::Played(played)),
             Some((SceneContent::Played(content), rules)),
             SceneFrame::RidleyFlyby(passing),
-        ) => state
+        ) => played
             .step_flyby(
                 (
                     video.and_then(VideoState::room_mut).ok_or(missing)?,
@@ -636,10 +636,10 @@ fn advance_video_mode(
             .map(|out| SceneOutputs::RidleyFlyby(Box::new(out)))
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault))),
         (
-            Some(ModeState::Blackout(state)),
+            Some(ModeState::Blackout(blackout)),
             Some((SceneContent::Blackout(content), _)),
             SceneFrame::Blackout(cut),
-        ) => state
+        ) => blackout
             .output(
                 (
                     video.and_then(VideoState::platform_mut).ok_or(missing)?,
@@ -665,22 +665,22 @@ fn validate_escape(
     content: &SceneContent,
 ) -> Result<(), AdmissionFault> {
     match (state, content) {
-        (Escape::Shaft(_) | Escape::Cinematics(_), SceneContent::Escape(content))
+        (Escape::Shaft(_) | Escape::Cinematics(_), SceneContent::Escape(scenes))
             if progress.is_some() && clock.is_some() =>
         {
-            let cartridge = cartridge.ok_or(AdmissionFault::WrongScope)?;
-            state.validate((video, cartridge), content)
+            let mounted = cartridge.ok_or(AdmissionFault::WrongScope)?;
+            state.validate((video, mounted), scenes)
         }
-        (Escape::Departure(run), SceneContent::Departure(content))
+        (Escape::Departure(run), SceneContent::Departure(departure))
             if progress.is_some() && clock.is_some() =>
         {
-            run.validate(video, content)
+            run.validate(video, departure)
                 .map_err(AdmissionFault::Departure)
         }
-        (Escape::Zebes(state), SceneContent::Zebes(content))
+        (Escape::Zebes(zebes), SceneContent::Zebes(zebes_content))
             if progress.is_some() && clock.is_some() && Video::has_valid_image(video) =>
         {
-            state.validate(content).map_err(AdmissionFault::Zebes)
+            zebes.validate(zebes_content).map_err(AdmissionFault::Zebes)
         }
         (Escape::LandingSite(_), SceneContent::LandingSite(_))
             if progress.is_some() && clock.is_some() && Video::has_valid_image(video) =>
@@ -707,32 +707,32 @@ fn advance_escape(
     let missing = ProductionFault::WrongScope;
     match (state, content, input) {
         (
-            state @ (Escape::Shaft(_) | Escape::Cinematics(_)),
-            SceneContent::Escape(content),
-            SceneFrame::Departure(input),
-        ) => state.advance(
+            active @ (Escape::Shaft(_) | Escape::Cinematics(_)),
+            SceneContent::Escape(escape_content),
+            SceneFrame::Departure(departure_input),
+        ) => active.advance(
             (
                 video.ok_or(missing)?,
                 cartridge.ok_or(missing)?,
                 clock.ok_or(missing)?,
             ),
-            (progress.ok_or(missing)?, content, rules.departure),
-            input.clone(),
+            (progress.ok_or(missing)?, escape_content, rules.departure),
+            departure_input.clone(),
         ),
         (
             Escape::Departure(run),
-            SceneContent::Departure(content),
-            SceneFrame::Departure(input),
+            SceneContent::Departure(departure_content),
+            SceneFrame::Departure(departure_input),
         ) => run
             .advance(
                 (video.ok_or(missing)?, clock.ok_or(missing)?),
-                (progress.ok_or(missing)?, content, rules.departure),
-                input.clone(),
+                (progress.ok_or(missing)?, departure_content, rules.departure),
+                departure_input.clone(),
             )
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::Departure(fault))),
-        (Escape::Zebes(state), SceneContent::Zebes(content), SceneFrame::Zebes(cut)) => state
+        (Escape::Zebes(zebes), SceneContent::Zebes(zebes_content), SceneFrame::Zebes(cut)) => zebes
             .advance(
-                (video.ok_or(missing)?, content),
+                (video.ok_or(missing)?, zebes_content),
                 (
                     flight::Frame {
                         rules: rules.zebes,
@@ -745,12 +745,16 @@ fn advance_escape(
             .map(|out| Output::Zebes(Box::new(out)))
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::Zebes(fault))),
         (
-            Escape::LandingSite(state),
-            SceneContent::LandingSite(content),
+            Escape::LandingSite(landing),
+            SceneContent::LandingSite(landing_content),
             SceneFrame::LandingSite(work),
-        ) => state
+        ) => landing
             .advance(
-                (video.ok_or(missing)?, clock.ok_or(missing)?, content),
+                (
+                    video.ok_or(missing)?,
+                    clock.ok_or(missing)?,
+                    landing_content,
+                ),
                 work,
             )
             .map(|()| Output::LandingSite)
@@ -797,18 +801,18 @@ impl<'a> FrameWork<'a> {
             video: world.video.as_mut(),
             cartridge: world.cartridge.as_deref_mut(),
             clock: Some(&mut world.frame_clock),
-            scene: content.scene.as_ref().map(|content| (content, rules)),
+            scene: content.scene.as_ref().map(|scene| (scene, rules)),
             figure: world.figure.as_mut(),
             movement: world
                 .movement
                 .as_mut()
                 .zip(content.movement.as_deref())
-                .map(|(state, content)| (state, content, &rules.movement)),
+                .map(|(state, movement)| (state, movement, &rules.movement)),
             appearance: world
                 .appearance
                 .as_mut()
                 .zip(content.appearance.as_deref())
-                .map(|(state, content)| (state, content, &rules.appearance)),
+                .map(|(state, appearance)| (state, appearance, &rules.appearance)),
             camera: world.camera.as_mut().map(|state| (state, &rules.camera)),
             progress: world
                 .progress
@@ -819,7 +823,7 @@ impl<'a> FrameWork<'a> {
                 .projectiles
                 .as_deref_mut()
                 .zip(content.projectiles.as_ref())
-                .map(|(state, content)| (state, content, rules.projectiles)),
+                .map(|(state, projectiles)| (state, projectiles, rules.projectiles)),
         }
     }
 
@@ -836,7 +840,7 @@ impl<'a> FrameWork<'a> {
             camera: Some(frame),
             ..Borrowed::default()
         };
-        work.advance(
+        let _ = work.advance(
             Selection::from_fn(|system| system == System::Camera),
             borrowed,
         )?;
@@ -979,7 +983,7 @@ impl<'a> FrameWork<'a> {
             (
                 Some(ModeState::Intro(IntroState::Rooms(state))),
                 Some((SceneContent::IntroRooms(rooms), _)),
-                SceneFrame::IntroRooms(input),
+                SceneFrame::IntroRooms(intro_input),
             ) => {
                 let (movement, movement_content, movement_rules) =
                     self.movement.take().ok_or(ProductionFault::WrongScope)?;
@@ -989,7 +993,7 @@ impl<'a> FrameWork<'a> {
                 state
                     .advance(
                         (movement, appearance, figure),
-                        input,
+                        intro_input,
                         intro_rooms::RoomMotion {
                             content: rooms,
                             motion: &intro_rooms::Motion {
@@ -997,10 +1001,10 @@ impl<'a> FrameWork<'a> {
                                 appearance: appearance_content,
                                 movement_rules,
                                 appearance_rules,
-                                items: input.items,
-                                sounds_waiting: input.sounds_waiting,
-                                charge: input.charge,
-                                hurt: input.hurt,
+                                items: intro_input.items,
+                                sounds_waiting: intro_input.sounds_waiting,
+                                charge: intro_input.charge,
+                                hurt: intro_input.hurt,
                             },
                         },
                     )
@@ -1037,7 +1041,7 @@ impl<'a> FrameWork<'a> {
                 .advance((content, rules.intro), bank, cut)
                 .map(|report| SceneOutputs::Intro(report.map(Box::new)))
                 .map_err(|fault| ProductionFault::Unsupported(Unsupported::Intro(fault))),
-            (state, content, input) => advance_video_mode(
+            (state, content, scene_input) => advance_video_mode(
                 (
                     state,
                     self.video.as_deref_mut(),
@@ -1046,7 +1050,7 @@ impl<'a> FrameWork<'a> {
                     self.progress.as_mut().map(|(progress, _)| &mut **progress),
                 ),
                 content,
-                input,
+                scene_input,
             ),
         }
     }
@@ -1075,19 +1079,19 @@ impl<'a> FrameWork<'a> {
         let (state, content, rules) = self.projectiles.take().ok_or(ProductionFault::WrongScope)?;
         match (content, frame, self.mode.as_deref_mut()) {
             (
-                ProjectileContent::Ordinary(content),
+                ProjectileContent::Ordinary(ordinary),
                 ProjectileFrame::Ordinary { shot, drawing },
                 None,
             ) => {
-                let (weapons, drawing) =
-                    super::weapons::advance(state, (shot, drawing), content, rules)?;
-                Ok(Self::shot_outputs(weapons, drawing))
+                let (weapons, shot_drawing) =
+                    super::weapons::advance(state, (shot, drawing), ordinary, rules)?;
+                Ok(Self::shot_outputs(weapons, shot_drawing))
             }
             (
-                ProjectileContent::IntroMissiles(content),
+                ProjectileContent::IntroMissiles(missiles),
                 ProjectileFrame::IntroMissiles(input),
                 Some(ModeState::Intro(IntroState::Missiles(mode))),
-            ) => super::intro_missile_scope::advance((state, mode), input, content, rules)
+            ) => super::intro_missile_scope::advance((state, mode), input, missiles, rules)
                 .map(|output| ProjectileOutputs::IntroMissiles(Box::new(output))),
             _ => Err(ProductionFault::WrongScope),
         }

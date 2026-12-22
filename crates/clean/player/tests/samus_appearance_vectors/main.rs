@@ -446,7 +446,7 @@ fn reading<T: DeserializeOwned>(name: &str) -> Reading<T> {
 fn suit_reading(name: Option<&str>) -> Reading<Suit> {
     match name {
         Some(UNAVAILABLE) => Reading::Unreadable,
-        Some(name) => Reading::Read(named(name)),
+        Some(label) => Reading::Read(named(label)),
         None => Reading::Read(Suit::Power),
     }
 }
@@ -548,11 +548,11 @@ fn animation(step: u8, left: u8, stage: u8, laps: u8) -> Animation {
         stage: BoostStage::ALL[usize::from(stage)],
         laps_left: LapsLeft::WithoutBooster,
     };
-    let Some(laps) = Laps::new(laps) else {
+    let Some(lap_count) = Laps::new(laps) else {
         return without_booster;
     };
     Animation {
-        laps_left: LapsLeft::WithBooster(laps),
+        laps_left: LapsLeft::WithBooster(lap_count),
         ..without_booster
     }
 }

@@ -2,7 +2,7 @@ use render::Palette;
 use render::colour_effects::{EffectContent, Place};
 use types::program::{Event, clip};
 
-pub fn finished_frame(places: &mut [Place], content: &EffectContent, palette: &mut Palette) {
+pub(crate) fn finished_frame(places: &mut [Place], content: &EffectContent, palette: &mut Palette) {
     for place in places {
         advance_place(place, content, palette);
     }

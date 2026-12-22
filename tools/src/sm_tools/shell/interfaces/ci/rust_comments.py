@@ -1,9 +1,8 @@
 import re
 import sys
-from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from re import MULTILINE
-from typing import Final
+from typing import Final, TypedDict
 lazy from collections.abc import Iterator
 
 from checks.base.comments import ParseStatus
@@ -26,10 +25,10 @@ from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from tree_sitter import Node
 lazy from checks.base.comments import Source
 lazy from checks.base.exceptions import ExceptionEntry, Exceptions
-lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
+lazy from std.collections import OrderedMapping, OrderedSequence
 
 from sm_tools.core.repository import rust
-from sm_tools.shell.application.decoding import decoded
+from sm_tools.shell.application.decoding import decoded, toml_bytes
 from sm_tools.shell.application.io import file_task, read_text
 from sm_tools.shell.application.repository.behaviours import spec_paths
 from sm_tools.shell.application.repository_data import crate_domains
@@ -38,15 +37,7 @@ from sm_tools.shell.interfaces.git import git
 CLEAN: Final = Path("crates/clean")
 DOMAINS: Final = Path("docs/architecture/domains.toml")
 ENTRY: Final = re.compile(r"^### ([A-Za-z0-9]+)\s*$", MULTILINE)
-MARKER: Final = re.compile(r"// Spec: ([A-Za-z0-9]+)\.")
-MARKER_FILES: Final = FrozenOrderedSet[str]((
-    "crates/clean/actors/src/bosses/ridley/tail/flight.rs",
-    "crates/clean/hud/src/status_bar.rs",
-    "crates/clean/session/src/progress/inventory.rs",
-    "crates/clean/player/src/movement/change.rs",
-    "crates/clean/player/src/movement/step.rs",
-    "crates/clean/camera/src/lib.rs",
-))
+MIRRORS: Final = Path("tools/ledgers/mirrors.toml")
 RULE_FIXTURES: Final = "tools/tests/data/cleanroom/rule_fixtures/**/*.rs"
 FIXTURES: Final = (
     RULE_FIXTURES,
@@ -59,64 +50,68 @@ BOOL_FIXTURES: Final = (
 )
 
 
-def permitted_marker_lines(path: Path, source: Source) -> OrderedSet[int]:
-    if not path.is_relative_to(CLEAN):
-        return FrozenOrderedSet()
-    crate, *_ = path.relative_to(CLEAN).parts
+class Mirror(TypedDict, closed=True):
+    path: str
+    function: str
+    entry: str
+
+
+class Ledger(TypedDict, closed=True):
+    mirror: FrozenList[Mirror]
+
+
+def spec_entries(crate: str) -> Iterator[str]:
     pages = spec_paths(Path())
-    specs = FrozenList(
-        spec
+    return (
+        entry[1]
         for domain in crate_domains(DOMAINS, crate=crate)
         if (spec := pages.get(domain)) is not None
-    )
-    if not specs:
-        return FrozenOrderedSet()
-    entries = FrozenOrderedSet(
-        entry[1]
-        for spec in specs
-        for entry in ENTRY.finditer(spec.read_text(encoding="utf-8"))
-    )
-    syntax = rust.parse(source.text.encode())
-    source_lines = source.text.splitlines()
-    lines = FrozenOrderedDict(enumerate(source_lines, start=1))
-    return FrozenOrderedSet(
-        line
-        for line in rust.visible_opening_comment_lines(syntax)
-        if (found := MARKER.fullmatch(lines.get(line, "").strip()))
-        and found[1] in entries
+        for entry in ENTRY.finditer(read_text(spec))
     )
 
 
-def source_issues(
-    source_name: str,
-    *,
-    source: Source,
-    marker_files: OrderedSet[str],
-) -> Iterator[Issue]:
-    markers = (
-        permitted_marker_lines(Path(source_name), source)
-        if source_name in marker_files
-        else FrozenOrderedSet()
+def mirror_issues(sources: OrderedMapping[str, Source]) -> Iterator[Issue]:
+    text = read_text(MIRRORS)
+    contents = toml_bytes(text, schema=Ledger)
+    ledger = decoded(
+        contents,
+        str(MIRRORS),
+        refusal=SystemExit,
     )
-    if source_name in marker_files and not markers:
-        yield Issue(
-            location=source_name,
-            message="comment exception requires a mirror marker at the start of a visible function",
-        )
-    ordinary = replace(
-        source,
-        comments=FrozenList(
-            comment
-            for comment in source.comments
-            if comment.line not in markers
-        ),
-    )
+    for row in ledger.get("mirror"):
+        name = row.get("path")
+        source = sources.get(name)
+        path = Path(name)
+        if source is None or not path.is_relative_to(CLEAN):
+            yield Issue(
+                location=name,
+                message="mirror requires a clean Rust source file",
+            )
+            continue
+        crate, *_ = path.relative_to(CLEAN).parts
+        function = row.get("function")
+        entry = row.get("entry")
+        encoded = source.text.encode()
+        functions = rust.visible_functions(encoded)
+        if FrozenList(functions).count(function) != 1:
+            yield Issue(
+                location=name,
+                message=f"mirror requires one visible function named {function}",
+            )
+        if entry not in spec_entries(crate):
+            yield Issue(
+                location=name,
+                message=f"{entry} is absent from the specs for {crate}",
+            )
+
+
+def source_issues(source_name: str, *, source: Source) -> Iterator[Issue]:
     yield from file_issues(
         source_name,
-        source=ordinary,
-        kept=kept(ordinary),
+        source=source,
+        kept=kept(source),
         failures=FrozenOrderedDict(
-            (comment, failure(comment)) for comment in ordinary.comments
+            (comment, failure(comment)) for comment in source.comments
         ),
     )
 
@@ -267,10 +262,8 @@ def read_sources(listing: str) -> OrderedMapping[str, Source]:
 
 def main(
     *,
-    markers: OrderedSet[str] | None = None,
     fixtures: OrderedSequence[str] | None = None,
 ) -> int:
-    marker_files = markers if markers is not None else MARKER_FILES
     fixture_globs = fixtures if fixtures is not None else FIXTURES
     listed = git(
         ".",
@@ -288,11 +281,12 @@ def main(
     exceptions = decoded(settings, str(EXCEPTIONS), refusal=SystemExit)
     if issues := FrozenList((
         *exceptions.problems,
+        *mirror_issues(sources),
         *lint_count_issues(sources, exceptions=exceptions),
         *(
             Issue(
                 location=str(EXCEPTIONS),
-                message=f"{entry.path}: Rust comment exceptions belong in the rust-comments checker",
+                message=f"{entry.path}: Rust comments must meet the shared policy",
             )
             for entry in exceptions.entries
             if entry.rule == COMMENT
@@ -300,9 +294,9 @@ def main(
         *(
             Issue(
                 location=pattern,
-                message="comment exception matches no checked Rust file",
+                message="fixture pattern matches no checked Rust file",
             )
-            for pattern in (*marker_files, *fixture_globs)
+            for pattern in fixture_globs
             if not any(
                 matches(PurePosixPath(file), glob=pattern) for file in sources
             )
@@ -314,7 +308,6 @@ def main(
             for issue in source_issues(
                 file,
                 source=source,
-                marker_files=marker_files,
             )
         ),
     )):

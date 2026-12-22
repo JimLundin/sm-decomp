@@ -4,7 +4,7 @@ use player::appearance::{DustClip, DustLook, MissingHalfHeight};
 use render::budget::Placing;
 use types::{Pair, Px};
 
-pub use player::appearance::DustPlacement as Placement;
+pub(crate) use player::appearance::DustPlacement as Placement;
 
 use super::super::{Content, Fault};
 use crate::{intent::SpriteDraw, state::video::NmiBatch};
@@ -14,7 +14,7 @@ pub(super) fn advance(
     view: Pair<Px>,
     content: &Content,
 ) -> Result<Placement, Fault> {
-    let Some(her) = her else {
+    let Some(player) = her else {
         return Ok(Placement::None);
     };
     let art = content
@@ -28,14 +28,14 @@ pub(super) fn advance(
         DustLook::Third => third,
         DustLook::Fourth => fourth,
     });
-    let drawing = her
+    let drawing = player
         .touchdown_moves()
         .dust_drawing(view, clip, content)
         .map_err(|MissingHalfHeight(figure)| Fault::Player(player::Unplayed::Body(figure.pose)))?;
-    Ok(her.draw_wall_jump_dust(drawing))
+    Ok(player.draw_wall_jump_dust(drawing))
 }
 
-pub fn append(
+pub(crate) fn append(
     batch: &mut NmiBatch,
     placement: Placement,
     art: Option<&WallJumpDustArt>,
@@ -47,7 +47,7 @@ pub fn append(
         }
         Placement::SmallSprite { left, top, look } => {
             let attributes = art
-                .and_then(|art| art.looks.get(look.into_usize()))
+                .and_then(|sheet| sheet.looks.get(look.into_usize()))
                 .copied()
                 .ok_or(Fault::WallJumpDustArt)?;
             let mut draw = SpriteDraw::default();

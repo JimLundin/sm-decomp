@@ -140,9 +140,9 @@ pub(crate) fn expected(
             "touched cells expectation admission pin",
         ));
     }
-    let pins = String::from_utf8(pins)
+    let pin_text = String::from_utf8(pins)
         .map_err(|_| data_failure(None, "touched cells manifest encoding"))?;
-    let bytes = super::native_search::pinned(root, &pins, &projection.member)?;
+    let bytes = super::native_search::pinned(root, &pin_text, &projection.member)?;
     let text = String::from_utf8(bytes)
         .map_err(|_| data_failure(None, "touched cells expectation encoding"))?;
     let receipt: Receipt = toml::from_str(&text)
@@ -166,8 +166,8 @@ pub(crate) fn expected(
 pub(crate) fn difference(field: &str, expected: &[u8], actual: &[u8]) -> Option<String> {
     match field {
         REACHED => first_difference(expected, actual, reached_difference),
-        INSIDE => first_difference(expected, actual, |expected: &Xy<u16>, actual| {
-            axis(expected, actual).map(String::from)
+        INSIDE => first_difference(expected, actual, |left: &Xy<u16>, right| {
+            axis(left, right).map(String::from)
         }),
         _ => None,
     }
@@ -207,16 +207,16 @@ fn first_difference<T: DeserializeOwned>(
             .ok()
             .map(|document| document.value)
     };
-    let (expected, actual) = (read(expected)?, read(actual)?);
-    if expected.len() != actual.len() {
+    let (expected_value, actual_value) = (read(expected)?, read(actual)?);
+    if expected_value.len() != actual_value.len() {
         return Some(String::from(".count"));
     }
-    expected
+    expected_value
         .iter()
-        .zip(&actual)
+        .zip(&actual_value)
         .enumerate()
-        .find_map(|(index, (expected, actual))| {
-            differs(expected, actual).map(|path| format!("[{index}]{path}"))
+        .find_map(|(index, (expected_item, actual_item))| {
+            differs(expected_item, actual_item).map(|path| format!("[{index}]{path}"))
         })
 }
 

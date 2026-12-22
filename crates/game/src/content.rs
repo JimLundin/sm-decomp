@@ -239,10 +239,10 @@ fn opening(
         grid.set(place, tile(cell).ok_or(ImportFault::Hud)?);
     }
     let preview_cell = |glyph| {
-        let Some(glyph) = glyph else {
+        let Some(character) = glyph else {
             return PreviewCell::Empty;
         };
-        PreviewCell::Shows(glyph)
+        PreviewCell::Shows(character)
     };
     Ok((
         OpeningFrame {

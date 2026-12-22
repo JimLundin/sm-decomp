@@ -100,7 +100,7 @@ fn only_a_kept_clock_skips_art_checks_and_refusals_preserve_both_pictures() {
 
     art.digits[9] = pieces(1);
     art.frame = pieces(65_530);
-    let mut clock = before.clone();
-    assert_eq!(clock.prepare(&art, zero()), None);
-    assert_eq!(clock, before);
+    let mut restored_clock = before.clone();
+    assert_eq!(restored_clock.prepare(&art, zero()), None);
+    assert_eq!(restored_clock, before);
 }

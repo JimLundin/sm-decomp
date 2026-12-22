@@ -16,17 +16,17 @@ fn a_save_of_a_run_binding_start_is_refused_and_changes_nothing() {
     let mut state = power_on(&format, &BatteryImage::zeroed());
     state.active = Some(Slot::First);
     let mut run = format.decode(&EncodedRun::zeroed());
-    let write = |state: &mut SaveFilesState, run: &RunSnapshot| {
+    let write = |files: &mut SaveFilesState, snapshot: &RunSnapshot| {
         advance(
-            state,
+            files,
             &format,
             Input::Write {
                 cut: SaveCut::CeresEscape {
                     area: Area::Ceres,
                     station: StationId(0),
                 },
-                run,
-                live_map: &run.maps[Area::Ceres],
+                run: snapshot,
+                live_map: &snapshot.maps[Area::Ceres],
                 stage: WriteStage::PayloadWritten,
             },
         )

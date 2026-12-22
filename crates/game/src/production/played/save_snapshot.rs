@@ -67,9 +67,9 @@ pub fn capture(
 
 pub(super) fn explored(hud: &HudState) -> MapCells {
     MapCells(core::array::from_fn(|y| {
-        let y = i32::try_from(y).unwrap_or_default();
+        let height = i32::try_from(y).unwrap_or_default();
         (0..64).rev().fold(0, |row, x| {
-            (row << 1) | u64::from(hud.explored.contains(Pair { x, y }))
+            (row << 1) | u64::from(hud.explored.contains(Pair { x, y: height }))
         })
     }))
 }

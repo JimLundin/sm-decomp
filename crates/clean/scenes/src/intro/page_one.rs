@@ -17,7 +17,7 @@ const PAGE_ONE_IS_MADE_READY: [MusicRequest; 2] = MusicRequest::set_then_track(
     MusicAdmission::KeepAtSeven,
 );
 
-pub fn page_one_is_made_ready(
+pub(crate) fn page_one_is_made_ready(
     state: &mut IntroState,
     content: &IntroContent,
     report: &mut IntroReport,
@@ -33,7 +33,7 @@ pub fn page_one_is_made_ready(
     report.music.extend(PAGE_ONE_IS_MADE_READY);
 }
 
-pub const fn page_one_loads(state: &mut IntroState, music: &MusicReply) {
+pub(crate) const fn page_one_loads(state: &mut IntroState, music: &MusicReply) {
     if !music.waiting.is_waiting() {
         state.stage = IntroStage::PageOneBrightens;
         state.fade = SLOW_BRIGHTENS.begins();
@@ -41,7 +41,7 @@ pub const fn page_one_loads(state: &mut IntroState, music: &MusicReply) {
     }
 }
 
-pub fn page_one_brightens(state: &mut IntroState) {
+pub(crate) fn page_one_brightens(state: &mut IntroState) {
     if light_fades(state, SLOW_BRIGHTENS) == Progress::Done {
         state.stage = IntroStage::Text;
     }

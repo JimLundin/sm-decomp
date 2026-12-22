@@ -94,8 +94,8 @@ fn a_changed_hud_band_reports_the_split() -> Result<(), Outcome> {
 fn native(row: &str, cut: u64) -> FrameRecord {
     let path = |name| PathBuf::from(std::env::var_os(name).unwrap());
     let lock = Lock::parse(&std::fs::read_to_string(path("SM_LOCK")).unwrap()).unwrap();
-    let row = lock.row(&RowId(row.into())).unwrap();
-    Cache::open(&path("SM_CACHE"), row)
+    let selected_row = lock.row(&RowId(row.into())).unwrap();
+    Cache::open(&path("SM_CACHE"), selected_row)
         .unwrap()
         .record(Frame(cut))
         .unwrap()
@@ -122,21 +122,25 @@ fn the_affine_reader_uses_the_lower_split_and_physical_publication() -> Result<(
             },
             ..live
         };
-        let (expected, stale) = affine_publication(record, &stale)?;
-        assert_eq!(expected == stale, record.index == 221);
+        let (expected_picture, stale_picture) = affine_publication(record, &stale)?;
+        assert_eq!(expected_picture == stale_picture, record.index == 221);
     }
 
     let mut repeated = crate::ppu::registers(&entry.ppu);
     repeated.mode7.centre = [4, 6];
-    let (expected, repeated) = affine_publication(&entry, &repeated)?;
-    assert!(expected == repeated, "a wrapped identity ignores its pivot");
+    let (expected, repeated_picture) = affine_publication(&entry, &repeated)?;
+    assert!(
+        expected == repeated_picture,
+        "a wrapped identity ignores its pivot"
+    );
 
     let mut live = crate::ppu::registers(&shaft.ppu);
     live.mode7.centre = live.mode7.centre.map(|axis| axis ^ 0x6000);
-    let (expected, actual) = affine_publication(&shaft, &live)?;
-    assert!(expected == actual, "unused physical pivot bits");
+    let (expected_shaft, actual) = affine_publication(&shaft, &live)?;
+    assert!(expected_shaft == actual, "unused physical pivot bits");
     live.mode7.centre = live.mode7.centre.map(|axis| axis ^ 0x0020);
-    let (expected, actual) = affine_publication(&shaft, &live)?;
-    assert!(expected != actual, "an active tilted pivot");
+    let (expected_live, actual_live) = affine_publication(&shaft, &live)?;
+    let pivot_changed_picture = expected_live != actual_live;
+    assert!(pivot_changed_picture, "an active tilted pivot");
     Ok(())
 }

@@ -5,7 +5,7 @@ use types::{Fixed, Heading, PIXEL, Pair, Parts, Position, Px, ZERO, px};
 use crate::doors::passage::Arrival;
 use crate::placement::{at_pixels, on_its_screen};
 
-pub fn toward(way: Heading, amount: Fixed) -> Pair<Fixed> {
+pub(crate) fn toward(way: Heading, amount: Fixed) -> Pair<Fixed> {
     let signed = match way {
         Heading::Down | Heading::Right => amount,
         Heading::Left | Heading::Up => -amount,
@@ -13,14 +13,14 @@ pub fn toward(way: Heading, amount: Fixed) -> Pair<Fixed> {
     Pair::from_along(way, signed, ZERO)
 }
 
-pub fn plus(position: Position, by: Pair<Fixed>) -> Position {
+pub(crate) fn plus(position: Position, by: Pair<Fixed>) -> Position {
     Pair {
         x: position.x + by.x,
         y: position.y + by.y,
     }
 }
 
-pub fn pixels(position: Position) -> Pair<Px> {
+pub(crate) fn pixels(position: Position) -> Pair<Px> {
     Pair {
         x: position.x.pixel(),
         y: position.y.pixel(),
@@ -29,7 +29,7 @@ pub fn pixels(position: Position) -> Pair<Px> {
 
 const SCREEN_MIDDLE: u8 = 128;
 
-pub fn squared(camera: Position, way: Heading) -> Option<Position> {
+pub(crate) fn squared(camera: Position, way: Heading) -> Option<Position> {
     let (along, across) = camera.along(way);
     let creep = match on_its_screen(across.pixel()) {
         0 => return None,
@@ -61,7 +61,7 @@ const fn set_off(way: Heading) -> SetOff {
     }
 }
 
-pub fn setting_off(arrival: &mut Arrival, camera: Position) -> Position {
+pub(crate) fn setting_off(arrival: &mut Arrival, camera: Position) -> Position {
     let SetOff { back, lowered } = set_off(arrival.way);
     let view = plus(
         at_pixels(arrival.view, camera),

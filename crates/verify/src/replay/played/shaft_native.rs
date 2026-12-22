@@ -383,7 +383,7 @@ fn check_placement(
         panic!("shaft population unsupported");
     };
     for _ in 0..reply.draws {
-        shared_random::advance_random(&mut placed_random);
+        let _ = shared_random::advance_random(&mut placed_random);
     }
     let mounted: Vec<_> = placing
         .actors
@@ -422,7 +422,7 @@ fn check_placement(
         })
     );
     for (slot, vent) in (2..).zip(vents) {
-        shared_random::advance_random(&mut random);
+        let _ = shared_random::advance_random(&mut random);
         let actors::vent::VentPhase::Placed(wait) = vent.phase else {
             panic!("shaft vent slot {slot} has already run");
         };

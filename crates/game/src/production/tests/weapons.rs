@@ -190,7 +190,7 @@ fn flying_shot_retains_the_saved_consumption_tags() {
         saved.push(tag);
         assert_eq!(canonical::try_to_bytes(&flying).unwrap(), saved);
         assert_eq!(canonical::from_bytes(&saved), Ok(flying));
-        saved.pop();
+        let _ = saved.pop();
     }
 }
 
@@ -610,12 +610,12 @@ fn late_contacts_use_actual_moved_shot_and_keep_complete_events_and_bodies() {
         Ok(next)
     );
     assert_eq!(production.state(), restored.state());
-    let held = production.world().projectiles.as_deref().unwrap();
+    let shots = production.world().projectiles.as_deref().unwrap();
     assert!(matches!(
-        held.slots[beam::ShotSlot::Slot0],
+        shots.slots[beam::ShotSlot::Slot0],
         beam::ShotState::Free { .. }
     ));
-    assert_eq!(held.count.0, 0);
+    assert_eq!(shots.count.0, 0);
 }
 
 #[test]

@@ -63,15 +63,17 @@ impl Drawings<'_> {
     fn asteroid(&mut self, name: &str, source: AsteroidSource) -> Result<AsteroidContent, Refused> {
         let AsteroidSource { init, speed, list } = source;
         let read = self.read.record(name);
-        let init = Place::new(SCENE, init);
-        let list = Place::new(SCENE, list);
+        let init_place = Place::new(SCENE, init);
+        let list_place = Place::new(SCENE, list);
         Ok(AsteroidContent {
             start: Pair {
-                x: read.operand(init, 0xa9)?.cast_signed(),
-                y: read.operand(read.advance(init, 6)?, 0xa9)?.cast_signed(),
+                x: read.operand(init_place, 0xa9)?.cast_signed(),
+                y: read
+                    .operand(read.advance(init_place, 6)?, 0xa9)?
+                    .cast_signed(),
             },
             speed: Wrapping(u32::from(read.operand(Place::new(SCENE, speed), 0x69)?)),
-            drawing: self.drawing(name.to_owned(), read.word(read.advance(list, 2)?)?)?,
+            drawing: self.drawing(name.to_owned(), read.word(read.advance(list_place, 2)?)?)?,
         })
     }
 }
@@ -84,29 +86,29 @@ fn track(
 ) -> Result<BurstTrack, Refused> {
     let record = format!("station burst track {name}");
     let read = art.read.record(&record);
-    let list = Place::new(SCENE, list);
-    let mut at = list;
+    let list_place = Place::new(SCENE, list);
+    let mut at = list_place;
     let repeats = read.word(at)? == 0x94d6;
     let passes = if repeats {
         at = read.advance(at, 4)?;
-        positive(read, read.word(read.advance(list, 2)?)?)?
+        positive(read, read.word(read.advance(list_place, 2)?)?)?
     } else {
         NonZeroU8::MIN
     };
     let mut steps = Vec::new();
     let first = at;
     let mut duration = 0u32;
-    let mut list = FrameList::new(read, at, 0, ART_BANK);
-    while let Entry::Frame(frame) = list.entry()? {
-        let frames = positive(read, frame.hold)?;
-        duration = duration.saturating_add(u32::from(frames.get()));
+    let mut frames = FrameList::new(read, at, 0, ART_BANK);
+    while let Entry::Frame(frame) = frames.entry()? {
+        let hold = positive(read, frame.hold)?;
+        duration = duration.saturating_add(u32::from(hold.get()));
         let look = match frame.picture.offset {
             0 => BurstShow::Blank,
             offset => BurstShow::Drawing(art.drawing(format!("{name}-{}", steps.len()), offset)?),
         };
         steps.push(Step::Show {
             shows: look,
-            hold: Frames::new(u16::from(frames.get())).ok_or_else(|| read.refused(Why::Range))?,
+            hold: Frames::new(u16::from(hold.get())).ok_or_else(|| read.refused(Why::Range))?,
         });
         if steps.len() > 128 {
             break;
@@ -115,16 +117,19 @@ fn track(
     if steps.len() > 128 {
         return Err(read.refused(Why::Range));
     }
-    let mut at = list.place();
-    if repeats && (read.word(at)? != 0x94c3 || read.word(read.advance(at, 2)?)? != first.offset) {
+    let mut location = frames.place();
+    if repeats
+        && (read.word(location)? != 0x94c3
+            || read.word(read.advance(location, 2)?)? != first.offset)
+    {
         return Err(read.refused(Why::Layout));
     }
     if repeats {
-        at = read.advance(at, 4)?;
+        location = read.advance(location, 4)?;
     }
     if steps.is_empty()
         || duration.saturating_mul(u32::from(passes.get())) > 32_767
-        || read.word(at)? != 0x9438
+        || read.word(location)? != 0x9438
     {
         return Err(read.refused(Why::Layout));
     }
@@ -218,8 +223,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
     if sprite_tiles.len() != 0x4000 {
         return Err(read.refused(Why::Layout));
     }
-    let sprite_tiles =
-        sheet(&sprite_tiles, Depth::Four).ok_or_else(|| read.refused(Why::Layout))?;
+    let sheet_tiles = sheet(&sprite_tiles, Depth::Four).ok_or_else(|| read.refused(Why::Layout))?;
     let palette = Palette(
         read.record("station palette")
             .colours(Place::new(ART_BANK, 0xe5e9))?,
@@ -231,7 +235,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Station, Refused> {
             ship_front: region(0..0x300)?,
             empty_map: region(0xc00..0xf00)?,
             plane_tiles,
-            sprite_tiles,
+            sprite_tiles: sheet_tiles,
             palette,
             effects: EffectContent::from([(light, navigation)]),
         },

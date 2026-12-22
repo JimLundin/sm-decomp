@@ -75,7 +75,8 @@ impl NamedStep {
             step: self.step,
         };
         let clip = clips.get(figure).ok_or(Fault::NoAppearance)?;
-        clip.at(self.step)
+        let _ = clip
+            .at(self.step)
             .ok_or_else(|| Fault::MissingStep(self.clone()))?;
         let hold = clip
             .hold(self.step)
@@ -93,14 +94,14 @@ pub struct Pictures(HashMap<BodyLook, BodyLook>);
 
 impl Pictures {
     pub fn resolve(clips: &Clips, pack: Option<&Pack>) -> Result<Self, Fault> {
-        let Some(pack) = pack else {
+        let Some(available) = pack else {
             return Ok(Self::default());
         };
-        if pack.name.trim().is_empty() || pack.replacements.is_empty() {
+        if available.name.trim().is_empty() || available.replacements.is_empty() {
             return Err(Fault::EmptyPack);
         }
         let mut pictures = Self::default();
-        for change in &pack.replacements {
+        for change in &available.replacements {
             pictures.insert(clips, change)?;
         }
         Ok(pictures)
@@ -115,7 +116,7 @@ impl Pictures {
             return Err(Fault::Duplicate(change.target.clone()));
         }
         let (picture, _) = change.picture.resolve(clips)?;
-        self.0.insert(target, picture);
+        let _ = self.0.insert(target, picture);
         Ok(())
     }
 

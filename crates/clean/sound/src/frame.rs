@@ -139,14 +139,14 @@ impl<'a> AudioPlayback<'a> {
             resident_music_reply,
             reservations,
         } = state;
-        let song = admission.song(song, &content.tracks)?;
-        let groups = Admission::driver(&sender, groups, &reservations, content)?;
+        let admitted_song = admission.song(song, &content.tracks)?;
+        let admitted_groups = Admission::driver(&sender, groups, &reservations, content)?;
         Ok(Self {
             content,
             state: LiveState {
                 sender,
-                groups,
-                song,
+                groups: admitted_groups,
+                song: admitted_song,
                 music_reply,
                 resident_music_reply,
                 reservations,

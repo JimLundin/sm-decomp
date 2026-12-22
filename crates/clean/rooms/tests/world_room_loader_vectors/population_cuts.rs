@@ -125,8 +125,8 @@ impl PhaseName {
             (Self::SettingOff, phase) if phase == Phase::BeforeTheSlide(WorkFrames::HIGHEST) => {
                 None
             }
-            (Self::Arriving, Phase::Arriving { n, .. }) => Some(n.get()),
-            (Self::Landing, Phase::Landing(n)) => Some(n.get()),
+            (Self::Arriving, Phase::Arriving { n: frame, .. }) => Some(frame.get()),
+            (Self::Landing, Phase::Landing(frame)) => Some(frame.get()),
             (expected, phase) => panic!("{id}: expected {expected:?}, got {phase:?}"),
         };
         assert_eq!(actual, n, "{id}: {self:?} work");
@@ -230,12 +230,12 @@ impl LivePassage {
             music,
             placement_seed,
         } = self;
-        let mut random = RoomSequences {
+        let mut sequences = RoomSequences {
             carried: random,
             supplied: None,
         }
         .opening(input.work_begins);
-        let (doors, scene, report) =
+        let (next_doors, next_scene, report) =
             step((doors, scene), (input.ready, input.contents, &music), rules).into_parts();
         assert_eq!(report.load, None, "{id}: only Building asks for a load");
         let after = &input.after;
@@ -247,15 +247,18 @@ impl LivePassage {
             "{id}: a prepared population has a seed at its placement cut"
         );
         if let Some(seed) = after.population_seed {
-            assert_eq!(random.number, seed, "{id}: number at placement");
+            assert_eq!(sequences.number, seed, "{id}: number at placement");
             assert_eq!(placement_seed, Some(seed), "{id}: family's placement seed");
         }
-        advance_random_by(&mut random, report.population_draws);
-        assert_eq!(random.number, after.random, "{id}: carried number");
+        advance_random_by(&mut sequences, report.population_draws);
+        assert_eq!(sequences.number, after.random, "{id}: carried number");
         assert_eq!(report.population_draws, after.spent, "{id}: spent draws");
         let next = Self {
-            checkpoint: Checkpoint { doors, random },
-            scene,
+            checkpoint: Checkpoint {
+                doors: next_doors,
+                random: sequences,
+            },
+            scene: next_scene,
             music,
             placement_seed,
         };
@@ -389,13 +392,13 @@ fn check_waits(placed: &PopulationPlacement, expected: &[u8], id: &str) {
             Some((vent.position, wait.runs()))
         })
         .collect();
-    let expected: Vec<_> = expected
+    let expected_rows: Vec<_> = expected
         .iter()
         .copied()
         .enumerate()
         .map(|(index, wait)| (actor_place(index), wait))
         .collect();
-    assert_eq!(vents, expected, "{id}: vent waits in allocation order");
+    assert_eq!(vents, expected_rows, "{id}: vent waits in allocation order");
 }
 
 impl Load {
@@ -462,7 +465,7 @@ impl Load {
         );
         let (doors, mut scene, _) = exports.into_parts();
         scene.palettes = arrival.palettes;
-        let live = LivePassage {
+        let installed = LivePassage {
             checkpoint: Checkpoint {
                 doors,
                 random: arrival.random,
@@ -472,16 +475,16 @@ impl Load {
             placement_seed: Some(family_seed),
         };
         assert_eq!(
-            live.passage().pending_draws,
+            installed.passage().pending_draws,
             self.pending_draws,
             "{id}: installed draws"
         );
         assert_eq!(
-            live.passage().contents,
+            installed.passage().contents,
             ContentsProgress::BeforeSet,
             "{id}: installed progress"
         );
-        live
+        installed
     }
 }
 
@@ -535,7 +538,7 @@ fn load_room(
 fn population_draws_belong_to_the_reported_placement_cut() {
     let rows = load_cases();
     let content = content();
-    vector_file::for_each_case(rows.population_cuts, |row| {
+    let _ = vector_file::for_each_case(rows.population_cuts, |row| {
         vector_file::check_source(&row.id, &row.source).expect("the case source is recognized");
         assert!(!row.entries.is_empty(), "{}", row.id);
         let rules = row.rules();

@@ -211,7 +211,7 @@ pub struct FrameRecord {
 impl FrameRecord {
     #[cfg(test)]
     fn fixture(index: u64, wram: Vec<u8>, vram: Box<[u16]>, save_size: usize) -> Self {
-        FrameRecord {
+        Self {
             index,
             video_frame: 0,
             pad: Pad(0),
@@ -231,7 +231,7 @@ impl FrameRecord {
         }
     }
 
-    pub fn nmi(&self) -> Option<Nmi> {
+    pub const fn nmi(&self) -> Option<Nmi> {
         match self.cut {
             Cut::NmiReturn(nmi) => Some(nmi),
             Cut::VblankWithoutNmi | Cut::NmiStillRunning { .. } => None,

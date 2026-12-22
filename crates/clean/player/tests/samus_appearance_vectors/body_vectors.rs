@@ -14,7 +14,7 @@ use types::{Flip, Pair, Parity, PushFrames};
 use super::read_file;
 
 #[derive(Clone, Deserialize)]
-pub struct Look(Figure, u8);
+pub(crate) struct Look(Figure, u8);
 
 impl Look {
     fn look(&self) -> BodyLook {
@@ -117,7 +117,7 @@ impl Art {
 }
 
 #[derive(Default)]
-pub struct ArtContent {
+pub(crate) struct ArtContent {
     pub(super) frames: Vec<(BodyLook, MountedFrame)>,
     pub(super) half_heights: Vec<(Figure, u16)>,
 }
@@ -161,7 +161,7 @@ struct Draw {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct BodyPictureVector {
+pub(crate) struct BodyPictureVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
@@ -176,7 +176,7 @@ pub struct BodyPictureVector {
     missing: BodyLookup,
 }
 
-pub const fn point([x, y]: [u16; 2]) -> Pair<num::Wrapping<u16>> {
+pub(crate) const fn point([x, y]: [u16; 2]) -> Pair<num::Wrapping<u16>> {
     Pair {
         x: num::Wrapping(x),
         y: num::Wrapping(y),
@@ -243,7 +243,7 @@ fn body_picture_vectors() {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PushVector {
+pub(crate) struct PushVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
@@ -270,7 +270,7 @@ fn push_at_the_draw_vectors() {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PassageVector {
+pub(crate) struct PassageVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]

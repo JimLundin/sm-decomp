@@ -26,7 +26,7 @@ impl Icons {
     }
 }
 
-pub fn rows<const ACROSS: usize, const DOWN: usize>(
+pub(crate) fn rows<const ACROSS: usize, const DOWN: usize>(
     looks: &[[Look; ACROSS]; DOWN],
 ) -> [&[Look]; DOWN] {
     looks.each_ref().map(<[Look; ACROSS]>::as_slice)

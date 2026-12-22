@@ -35,11 +35,11 @@ impl Picture {
         let bad = || data_failure(Some(record.index), "Ridley flyby affine drawing");
         let page = record.vram.get(..MAP_WORDS).ok_or_else(bad)?;
         let offsets = offsets(affine_scroll(record)?, display.mode7.centre).map(i32::from);
-        let mut display = *display;
-        display.mode7.centre = display.mode7.centre.map(|v| (v << 3) >> 3);
+        let mut settings = *display;
+        settings.mode7.centre = settings.mode7.centre.map(|v| (v << 3) >> 3);
         let mut reached = [Sample::Unused; MAP_WORDS];
         for line in 1..=224 {
-            let row = PlaneRow::with_offsets(&display, line, offsets)?;
+            let row = PlaneRow::with_offsets(&settings, line, offsets)?;
             picture.sample_line(&row, page, &mut reached)?;
         }
         for (selection, (start, count)) in picture.cells.iter_mut().zip(TILES) {

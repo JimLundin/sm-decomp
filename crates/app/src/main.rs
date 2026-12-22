@@ -11,7 +11,7 @@ fn main() -> Result<(), String> {
         return Err("usage: super-metroid --check-content [LOOK]".to_owned());
     }
     let file = data::cache::path().map_err(|fault| format!("cache location {fault:?}"))?;
-    Production::load(&file, look.as_deref()).map_err(|fault| {
+    let _ = Production::load(&file, look.as_deref()).map_err(|fault| {
         let input = match fault {
             game::content::LoadFault::Pack(_) | game::content::LoadFault::Look(_) => {
                 look.as_ref().unwrap_or(&file)

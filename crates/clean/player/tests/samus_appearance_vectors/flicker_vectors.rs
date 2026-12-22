@@ -13,7 +13,7 @@ enum ExpectedBody {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct FlickerVector {
+pub(crate) struct FlickerVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]

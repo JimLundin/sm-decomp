@@ -433,7 +433,7 @@ fn check_shape(vector: &AppendVector, step: StepPicture) -> Vec<BodyDraw> {
 
 fn check_wrap(vector: &AppendVector, projected: &AppendVector) {
     let fight = Projected { vector: projected };
-    check_shape(vector, fight.step());
+    let _ = check_shape(vector, fight.step());
 }
 
 const fn hidden() -> OrdinaryBodyDraw {
@@ -502,12 +502,12 @@ fn check_malformed(vector: &AppendVector) {
         let [count] = case.group_counts.as_deref().unwrap() else {
             panic!("{id}: expected one group");
         };
-        let draws = resolved(
+        let resolved_draws = resolved(
             &flat_drawing(),
             picture(Some(plain_map(*count, ObjectSize::Small)), None, None),
         );
         assert_eq!(
-            draws[0].sprite_group(),
+            resolved_draws[0].sprite_group(),
             None,
             "{id}: an oversized group has no figure"
         );
@@ -535,7 +535,7 @@ fn check_late_refusal(vector: &AppendVector) {
         lower.sprite_group().is_none(),
         "{id}: oversized lower is refused"
     );
-    appended(&draws[..2], vector.start.unwrap());
+    let _ = appended(&draws[..2], vector.start.unwrap());
 }
 
 fn check_stray(vector: &AppendVector) {
@@ -590,7 +590,7 @@ fn check_missing_step(vector: &AppendVector) {
 fn check_reach(vector: &AppendVector) {
     assert_eq!(vector.refusal, Some(Refusal::PastTheReach));
     let groups = vector.groups.as_ref().unwrap();
-    check_shape(
+    let _ = check_shape(
         vector,
         picture(
             None,
@@ -607,14 +607,14 @@ fn every_ordinary_append_vector_passes() {
         .append
         .iter()
         .filter(|case| case.example == Example::Projected);
-    let (Some(projected), None) = (projected.next(), projected.next()) else {
+    let (Some(only), None) = (projected.next(), projected.next()) else {
         panic!("the wrap case shares exactly one projected picture");
     };
     for vector in &file.append {
         assert_eq!(vector.entries, [ENTRY], "{}: its entries", vector.id);
         match vector.example {
             Example::Projected => check_projected(vector),
-            Example::Wrap => check_wrap(vector, projected),
+            Example::Wrap => check_wrap(vector, only),
             Example::Empty => check_empty(vector),
             Example::Malformed => check_malformed(vector),
             Example::LateRefusal => check_late_refusal(vector),

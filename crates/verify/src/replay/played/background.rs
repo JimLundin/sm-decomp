@@ -61,10 +61,10 @@ impl TiledLayer {
     }
 
     pub(super) fn square(self, [x, y]: [usize; 2]) -> (usize, [usize; 2]) {
-        let x = x.strict_add(usize::from(self.scroll.x));
-        let y = y.strict_add(usize::from(self.scroll.y));
-        let row = (y / TILE_SIDE) & self.rows.strict_sub(1);
-        let column = (x / TILE_SIDE) & self.columns.strict_sub(1);
+        let scrolled_x = x.strict_add(usize::from(self.scroll.x));
+        let scrolled_y = y.strict_add(usize::from(self.scroll.y));
+        let row = (scrolled_y / TILE_SIDE) & self.rows.strict_sub(1);
+        let column = (scrolled_x / TILE_SIDE) & self.columns.strict_sub(1);
         let page = (row / PAGE_SIDE)
             .strict_mul(self.columns / PAGE_SIDE)
             .strict_add(column / PAGE_SIDE);
@@ -74,7 +74,7 @@ impl TiledLayer {
             .strict_add((row % PAGE_SIDE).strict_mul(PAGE_SIDE))
             .strict_add(column % PAGE_SIDE)
             & (VRAM_WORDS - 1);
-        (cell, [x % TILE_SIDE, y % TILE_SIDE])
+        (cell, [scrolled_x % TILE_SIDE, scrolled_y % TILE_SIDE])
     }
 
     pub(super) const fn map(self) -> Range<usize> {

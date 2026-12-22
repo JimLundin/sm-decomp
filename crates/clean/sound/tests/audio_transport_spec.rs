@@ -21,7 +21,7 @@ fn each_entry_is_checked_as_the_spec_says() -> Result<(), String> {
     let ids: BTreeSet<&str> = vectors
         .values()
         .filter_map(|entry| match entry {
-            Entry::Family(vectors) => Some(vectors),
+            Entry::Family(family) => Some(family),
             Entry::Other(_) => None,
         })
         .flatten()

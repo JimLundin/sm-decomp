@@ -90,7 +90,7 @@ fn read(wram: &[u8], at: WramWord) -> Result<u16, Outcome> {
 fn slot_word(wram: &[u8], slot: u16, field: SlotField) -> Result<u16, Outcome> {
     source::ENEMY_DATA
         .word(field, slot)
-        .and_then(|field| field.read(wram))
+        .and_then(|descriptor| descriptor.read(wram))
         .map_err(|_| data_failure(None, "Ceres Ridley observation"))
 }
 
@@ -402,7 +402,7 @@ fn flight_tail(wram: &[u8]) -> Result<FlightTail, Outcome> {
         _ => return Err(bad()),
     };
     let mark = word(0x201A)?;
-    let mark = if mark.cast_signed() < 0 {
+    let normalized_mark = if mark.cast_signed() < 0 {
         None
     } else {
         Some(TailMark::new(TailAngle(mark)).ok_or_else(bad)?)
@@ -467,7 +467,7 @@ fn flight_tail(wram: &[u8]) -> Result<FlightTail, Outcome> {
         .map_err(|_| bad())?;
     Ok(FlightTail {
         pace,
-        mark,
+        mark: normalized_mark,
         swish,
         segments,
     })
@@ -475,28 +475,28 @@ fn flight_tail(wram: &[u8]) -> Result<FlightTail, Outcome> {
 
 fn phase(wram: &[u8], slot: u16) -> Result<RidleyPhase, Outcome> {
     let [function, .., count, wait] = source::ENEMY_AI_VARIABLES;
-    let count = slot_word(wram, slot, count)?;
-    let wait = slot_word(wram, slot, wait)?;
+    let count_word = slot_word(wram, slot, count)?;
+    let wait_word = slot_word(wram, slot, wait)?;
     Ok(match slot_word(wram, slot, function)? {
         0xA35B => RidleyPhase::Holding,
         0xA377 => RidleyPhase::Waiting {
-            wait: RidleyWait::new(wait).ok_or_else(wait_unsupported)?,
+            wait: RidleyWait::new(wait_word).ok_or_else(wait_unsupported)?,
         },
-        0xA389 => match NonZeroU16::new(count) {
+        0xA389 => match NonZeroU16::new(count_word) {
             None => RidleyPhase::Awake,
-            Some(steps) if count < 0x8000 => RidleyPhase::EyeFading { steps },
+            Some(steps) if count_word < 0x8000 => RidleyPhase::EyeFading { steps },
             Some(_) => return Err(unsupported("Ceres Ridley eye observation")),
         },
-        0xA3DF if count % BODY_SET_BYTES == 0 => RidleyPhase::BodyFading {
-            sets: count / BODY_SET_BYTES,
-            runs: runs(wait)?,
+        0xA3DF if count_word % BODY_SET_BYTES == 0 => RidleyPhase::BodyFading {
+            sets: count_word / BODY_SET_BYTES,
+            runs: runs(wait_word)?,
         },
         0xA3DF => return Err(unsupported("Ceres Ridley body observation")),
         0xA455 => RidleyPhase::ReadyToRoar {
-            wait: ReadyWait::new(runs(wait)?).ok_or_else(wait_unsupported)?,
+            wait: ReadyWait::new(runs(wait_word)?).ok_or_else(wait_unsupported)?,
         },
         0xA478 => RidleyPhase::Roaring {
-            wait: RoarWait::new(runs(wait)?).ok_or_else(wait_unsupported)?,
+            wait: RoarWait::new(runs(wait_word)?).ok_or_else(wait_unsupported)?,
         },
         0xA354 => RidleyPhase::InFlight(FlightPhase::TakingOff),
         0xA6AF => RidleyPhase::InFlight(FlightPhase::Rising),
@@ -506,9 +506,9 @@ fn phase(wram: &[u8], slot: u16) -> Result<RidleyPhase, Outcome> {
         0xA83C => RidleyPhase::Attacking(Attack::Lunge),
         0xA88D => RidleyPhase::Attacking(Attack::Swoop),
         0xA971 => RidleyPhase::Retreating,
-        0xA9A0 => {
-            RidleyPhase::CoastingAbove(CoastRuns::new(runs(wait)?).ok_or_else(wait_unsupported)?)
-        }
+        0xA9A0 => RidleyPhase::CoastingAbove(
+            CoastRuns::new(runs(wait_word)?).ok_or_else(wait_unsupported)?,
+        ),
         code @ (0xAA11 | 0xAA4F | 0xC04E | 0xAA50) => return getaway(wram, code),
         0xBD9A => RidleyPhase::FakeRetreat,
         _ => return Err(unsupported("Ceres Ridley phase observation")),
@@ -744,11 +744,11 @@ impl Placement {
 pub(crate) fn expected(wram: &[u8], content: &RidleyContent) -> Result<Vec<Observation>, Outcome> {
     let slot = slot(wram)?;
     let placed = Placement::of(slot.as_ref()).observation()?;
-    let Some(slot) = slot else {
+    let Some(index) = slot else {
         return Ok(vec![placed]);
     };
-    let cut = Cut::read(wram, slot)?;
-    let seen = presentation(wram, slot, cut.phase, content)?;
+    let cut = Cut::read(wram, index)?;
+    let seen = presentation(wram, index, cut.phase, content)?;
     let tail = tail_segments(wram, cut.phase)?;
     let mut fields = observations(placed, &cut, seen, &tail)?;
     if (cut.phase.tail_at_rest() || cut.phase.moving())
@@ -764,10 +764,10 @@ pub(crate) fn actual(
     content: &RidleyContent,
 ) -> Result<Vec<Observation>, Outcome> {
     let placed = Placement::of(ridley).observation()?;
-    let Some(ridley) = ridley else {
+    let Some(actor) = ridley else {
         return Ok(vec![placed]);
     };
-    let picture = ridley.picture.and_then(|picture| {
+    let picture = actor.picture.and_then(|picture| {
         let (figure, runs) = content
             .picture_program(picture.program)
             .figure_runs(picture.progress)?;
@@ -777,11 +777,11 @@ pub(crate) fn actual(
             runs,
         })
     });
-    let baby = ridley.baby;
+    let baby = actor.baby;
     let program = &content.baby_program;
     let presentation = Presentation {
-        flags: Shows::of(ridley, content),
-        look: ridley.look(content),
+        flags: Shows::of(actor, content),
+        look: actor.look(content),
         picture,
         baby_figure: baby
             .showing(program)
@@ -791,9 +791,9 @@ pub(crate) fn actual(
     };
     observations(
         placed,
-        &Cut::of(ridley),
+        &Cut::of(actor),
         presentation,
-        &modelled_tail_segments(ridley),
+        &modelled_tail_segments(actor),
     )
 }
 
@@ -809,17 +809,26 @@ fn observations(
     let roar = picture(PictureProgramKind::Roar);
     let takeoff = picture(PictureProgramKind::Takeoff);
     let routine = seen.baby_figure.map(|(figure, _)| figure);
-    let baby_runs = seen.baby_figure.map(|(_, runs)| runs).unwrap_or_default();
+    let baby_runs = seen
+        .baby_figure
+        .map(|(_, figure_runs)| figure_runs)
+        .unwrap_or_default();
     let quantity = Observation::quantity;
     fields.extend([
         Observation::encoded("ridley.phase", &phase)?,
         quantity("ridley.count", i64::from(count)),
         quantity("ridley.runs", i64::from(runs)),
         quantity("ridley.wait", i64::from(wait)),
-        Observation::encoded("ridley.figure", &roar.map(|picture| picture.figure))?,
+        Observation::encoded(
+            "ridley.figure",
+            &roar.map(|roar_picture| roar_picture.figure),
+        )?,
         quantity(
             "ridley.figure.runs",
-            i64::from(roar.and_then(|picture| picture.runs).unwrap_or_default()),
+            i64::from(
+                roar.and_then(|roar_picture| roar_picture.runs)
+                    .unwrap_or_default(),
+            ),
         ),
         Observation::encoded("ridley.look", &seen.look)?,
         Observation::encoded("ridley.tangible", &seen.flags.contact)?,
@@ -834,11 +843,15 @@ fn observations(
         quantity("ridley.speed.y", i64::from(cut.speed.y.0)),
         Observation::encoded(
             "ridley.takeoff.figure",
-            &takeoff.map(|picture| picture.figure),
+            &takeoff.map(|takeoff_picture| takeoff_picture.figure),
         )?,
         quantity(
             "ridley.takeoff.runs",
-            i64::from(takeoff.and_then(|picture| picture.runs).unwrap_or_default()),
+            i64::from(
+                takeoff
+                    .and_then(|takeoff_picture| takeoff_picture.runs)
+                    .unwrap_or_default(),
+            ),
         ),
         quantity("ridley.hover.runs", i64::from(cut.hover_runs.get())),
         Observation::encoded("ridley.baby.routine", &routine)?,
@@ -849,8 +862,8 @@ fn observations(
     for (segment, at) in tail.iter().enumerate() {
         fields.push(Observation::encoded(&format!("ridley.tail.{segment}"), at)?);
     }
-    if let Some(tail) = &cut.flight_tail {
-        observe_flight_tail(&mut fields, tail)?;
+    if let Some(flight_tail) = &cut.flight_tail {
+        observe_flight_tail(&mut fields, flight_tail)?;
     }
     Ok(fields)
 }

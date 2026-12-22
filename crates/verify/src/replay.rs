@@ -83,13 +83,13 @@ fn read_lock(sources: &Sources) -> Result<crate::lock::Lock, Outcome> {
 
 fn row_cache(sources: &Sources, row: &str, last: u64) -> Result<crate::cache::Cache, Outcome> {
     let lock = read_lock(sources)?;
-    let row = lock
+    let locked_row = lock
         .row(&crate::lock::RowId(row.to_owned()))
         .ok_or_else(|| data_failure(None, "indexed lock row"))?;
-    if last >= row.frames.0 {
+    if last >= locked_row.frames.0 {
         return Err(data_failure(Some(last), "comparison beyond locked row"));
     }
-    crate::cache::Cache::open(&sources.cache, row).map_err(cache_failure(None))
+    crate::cache::Cache::open(&sources.cache, locked_row).map_err(cache_failure(None))
 }
 
 #[must_use]
@@ -110,8 +110,8 @@ pub fn run(case: &Case, sources: &Sources) -> CaseResult {
                 runner::run(case, admitted, &mut receipt)
             }
         });
-    let outcome = match outcome {
-        Err(outcome) => outcome,
+    let result = match outcome {
+        Err(failure) => failure,
         Ok(()) if receipt.counts.cuts == 0 => data_failure(None, "empty comparison schedule"),
         Ok(()) => Outcome::Pass,
     };
@@ -129,7 +129,7 @@ pub fn run(case: &Case, sources: &Sources) -> CaseResult {
         },
         end_cut: case.end.cut_inclusive,
         counts: receipt.counts,
-        outcome,
+        outcome: result,
         observation_sha256,
         limits: case.limits.clone(),
     }
@@ -172,9 +172,9 @@ fn production_failure(cut: u64, fault: game::production::ProductionFault) -> Out
             cut: Some(cut),
             dependency: failure_text(&dependency),
         },
-        game::production::ProductionFault::RoomLoad(fault) => Outcome::Unsupported {
+        game::production::ProductionFault::RoomLoad(load_fault) => Outcome::Unsupported {
             cut: Some(cut),
-            dependency: format!("room loading {}", failure_text(&fault)),
+            dependency: format!("room loading {}", failure_text(&load_fault)),
         },
         game::production::ProductionFault::UnrecognizedBinding(control) => Outcome::Unsupported {
             cut: Some(cut),

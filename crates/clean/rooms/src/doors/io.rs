@@ -227,16 +227,16 @@ impl Report {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub struct AskedLoad {
+pub(crate) struct AskedLoad {
     doorway: DoorwayId,
 }
 
 impl AskedLoad {
-    pub const fn through(doorway: DoorwayId) -> Self {
+    pub(crate) const fn through(doorway: DoorwayId) -> Self {
         Self { doorway }
     }
 
-    pub const fn doorway(&self) -> DoorwayId {
+    pub(crate) const fn doorway(&self) -> DoorwayId {
         self.doorway
     }
 }

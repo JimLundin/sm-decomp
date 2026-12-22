@@ -47,7 +47,7 @@ use crate::{HerRow, HitRow, hit_row, point, ridley_content, stand_in_content};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct SteamProgramVector {
+pub(crate) struct SteamProgramVector {
     pub id: String,
     pub source: Source,
     pub entries: Vec<String>,
@@ -101,12 +101,12 @@ impl SavedVent {
             (PhaseName::Placed, None, None) => VentPhase::Placed(wait()),
             (PhaseName::Waiting, None, None) => VentPhase::AwaitingFirstPuff(wait()),
             (PhaseName::Puffing, row, legacy) => {
-                let row = match (row, legacy) {
-                    (Some(row), None) => row,
+                let selected = match (row, legacy) {
+                    (Some(current), None) => current,
                     (None, Some(figure)) => usize::from(figure.get()),
                     _ => panic!("a visible restore names one row"),
                 };
-                VentPhase::Playing(program.puff_cursor(row, self.hold).unwrap())
+                VentPhase::Playing(program.puff_cursor(selected, self.hold).unwrap())
             }
             (PhaseName::Resting, None, None) => {
                 VentPhase::Playing(program.rest_cursor(self.hold).unwrap())
@@ -377,7 +377,7 @@ impl Room {
         assert_eq!(reply.draws, 1);
         let mut random = RandomSequence { number: incoming };
         for _ in 0..reply.draws {
-            advance_random(&mut random);
+            let _ = advance_random(&mut random);
         }
         self.random = random.number;
         self.actors.leave();
@@ -418,7 +418,7 @@ impl Room {
             body: point(her.body),
             protection: her.protection,
         });
-        let her_position = her.map(|her| her.position);
+        let her_position = her.map(|player| player.position);
         let start = FrameStart {
             her: her_position.unwrap_or(camera),
             presence: HerPresence::InTheRoom,
@@ -506,7 +506,7 @@ impl Room {
         (camera, vent, participation): (Pair<Px>, Vent, Participation),
         content: &'content VentContent,
     ) -> Option<SpriteDrawRequest<'content>> {
-        if let Some(overlay) = overlay {
+        if let Some(shown) = overlay {
             let views = ShaftDrawViews {
                 before: PreScrollView(camera.into()),
                 draw: DrawView(point([0, 0]).into()),
@@ -514,7 +514,7 @@ impl Room {
             };
             let pictures = ActorPictures::resolve(
                 &mut self.actors,
-                (overlay, 0),
+                (shown, 0),
                 &station.turns,
                 (views, (content, |_| VENT_STYLE)),
             )
@@ -559,11 +559,11 @@ impl TaggedRestore {
             self.admitted == Admission::Admitted,
             "{self:?}"
         );
-        let selected = admitted.map(|cursor| {
+        let selected = admitted.map(|admitted_cursor| {
             let vent = Vent {
                 facing: self.facing,
                 position: point([120, 150]),
-                phase: VentPhase::Playing(cursor),
+                phase: VentPhase::Playing(admitted_cursor),
             };
             vent.shown_puff_figure(programs).unwrap()
         });
@@ -723,7 +723,7 @@ fn check_tagged(tagged: &[TaggedRestore], programs: &VentPrograms) {
 }
 
 impl SteamProgramVector {
-    pub fn check(&self) {
+    pub(crate) fn check(&self) {
         let mut shows = visible_vent_shows();
         for row in &self.authored {
             row.apply(&mut shows[row.facing][row.row.checked_sub(1).unwrap()]);
@@ -781,8 +781,8 @@ impl SteamProgramVector {
                     .map(|replacement| replacement.slot)
             })
             .unwrap_or(first_vent_slot);
-        let at = StationActors::slot(at).unwrap();
-        let actors = before.roster(at, &content.programs);
+        let slot = StationActors::slot(at).unwrap();
+        let actors = before.roster(slot, &content.programs);
         let rotation = Self::rotation(before, steps);
         let mut room = Room {
             actors,
@@ -794,7 +794,7 @@ impl SteamProgramVector {
                 },
                 ridley: RidleyOutcome::Undefeated,
             },
-            at,
+            at: slot,
             rotation,
             random: RandomNumber(0),
         };

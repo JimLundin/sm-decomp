@@ -119,7 +119,7 @@ impl<'a, T> WarningEffects<'a, T> {
             return self.type_next(english, None, content);
         };
         let ran = subtitle_program.run(subtitle);
-        let subtitle = if let Some(program::Event::Show { shows, .. }) = ran.handed.first() {
+        let next_subtitle = if let Some(program::Event::Show { shows, .. }) = ran.handed.first() {
             self.picture.words = Some(WarningTextWrite {
                 palette: WarningPalette::Japanese,
                 cells: shows,
@@ -128,7 +128,7 @@ impl<'a, T> WarningEffects<'a, T> {
         } else {
             ran.after
         };
-        self.type_next(english, subtitle, content)
+        self.type_next(english, next_subtitle, content)
     }
 
     fn type_next(
@@ -147,8 +147,13 @@ impl<'a, T> WarningEffects<'a, T> {
             self.stroke = stroke.map(|WarningStroke| EffectOffer::usual(CueId::WarningStroke));
         }
         match (ran.after, subtitle) {
-            (Some(english), Some(subtitle)) => WarningPhase::SubtitleWait { subtitle, english },
-            (Some(english), None) => WarningPhase::Typing(WarningTypingProgress::Running(english)),
+            (Some(original), Some(translated)) => WarningPhase::SubtitleWait {
+                subtitle: translated,
+                english: original,
+            },
+            (Some(original), None) => {
+                WarningPhase::Typing(WarningTypingProgress::Running(original))
+            }
             (None, Some(_)) => WarningPhase::Typing(WarningTypingProgress::EarlyEnd(
                 content.english.terminal_rest,
             )),
@@ -221,13 +226,13 @@ const fn hold_heading(
     language: Language,
     subtitle: Option<&WarningSubtitle>,
 ) -> WarningPhase {
-    if let Some(left) = left.spend() {
-        return WarningPhase::Heading(left);
+    if let Some(remaining) = left.spend() {
+        return WarningPhase::Heading(remaining);
     }
     let english = clip::START;
     match (language, subtitle) {
-        (Language::Japanese, Some(subtitle)) => WarningPhase::SubtitleWait {
-            subtitle: subtitle.start(),
+        (Language::Japanese, Some(translated)) => WarningPhase::SubtitleWait {
+            subtitle: translated.start(),
             english,
         },
         _ => WarningPhase::Typing(WarningTypingProgress::Running(english)),

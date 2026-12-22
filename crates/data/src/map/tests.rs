@@ -75,9 +75,9 @@ fn area_maps_refuse_a_missing_duplicate_or_invalid_map() {
         Err(AreaMapFault::Duplicate(map.area))
     );
 
-    rows.pop().unwrap();
+    let _ = rows.pop().unwrap();
     let last = rows.last_mut().unwrap();
-    last.pictures.pop();
+    let _ = last.pictures.pop();
     assert_eq!(
         AreaMaps::try_from(rows.clone()),
         Err(AreaMapFault::PictureCount(map.area))

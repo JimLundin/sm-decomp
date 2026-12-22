@@ -109,10 +109,10 @@ fn selected_scene_advances_and_preserves_unselected_play_across_restore() {
     });
     let direct = production.advance(step.into()).unwrap();
     assert_eq!(restored.advance(step.into()), Ok(direct.clone()));
-    let Some(SceneOutputs::Playback(report)) = direct.scene else {
+    let Some(SceneOutputs::Playback(playback)) = direct.scene else {
         panic!("expected a selected playback result");
     };
-    assert!(report.actor.is_some());
+    assert!(playback.actor.is_some());
     assert!(direct.movement.is_none());
     assert_eq!(production.world().movement, Some(movement));
     assert_eq!(restored.world().movement, Some(movement));

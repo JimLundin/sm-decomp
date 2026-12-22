@@ -16,11 +16,20 @@ pub struct RowRun {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(i32)]
 pub enum InputPin {
-    Pads = 65,
-    Seed = 66,
-    SeedWords = 67,
+    Pads,
+    Seed,
+    SeedWords,
+}
+
+impl InputPin {
+    pub const fn status(self) -> i32 {
+        match self {
+            Self::Pads => 65,
+            Self::Seed => 66,
+            Self::SeedWords => 67,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -28,6 +37,7 @@ pub enum RowError {
     Pin(InputPin),
     Source(String),
     Oracle(OracleError),
+    Observation(String),
 }
 
 impl core::fmt::Display for RowError {
@@ -35,6 +45,7 @@ impl core::fmt::Display for RowError {
         match self {
             Self::Pin(pin) => write!(f, "not run: {pin:?} pin differs from the lock"),
             Self::Source(reason) => write!(f, "not run: {reason}"),
+            Self::Observation(error) => f.write_str(error),
             Self::Oracle(error) => write!(f, "failed: {error}"),
         }
     }
@@ -104,9 +115,9 @@ pub struct Observe<'a> {
 
 pub fn run_row_with(
     rom: &[u8],
-    sources: Sources,
+    sources: &Sources,
     observing: &Observe<'_>,
-    observe: &mut dyn FnMut(&FrameRecord),
+    observe: &mut dyn FnMut(&FrameRecord) -> Result<(), String>,
 ) -> Result<RowRun, RowError> {
     let start = match &sources.seed {
         Some(seed) => Start::State(seed.state.clone()),
@@ -128,15 +139,15 @@ pub fn run_row_with(
     for [pad, next] in sources.pads.array_windows() {
         oracle.preview(*next);
         let record = oracle.step(*pad)?;
-        run.frames += 1;
-        observe(record);
+        run.frames = run.frames.strict_add(1);
+        observe(record).map_err(RowError::Observation)?;
         match record.cut {
             Cut::NmiReturn(nmi) => match nmi.kind {
-                NmiKind::Requested => run.ticks += 1,
-                NmiKind::Overrun => run.overrun += 1,
+                NmiKind::Requested => run.ticks = run.ticks.strict_add(1),
+                NmiKind::Overrun => run.overrun = run.overrun.strict_add(1),
             },
-            Cut::NmiStillRunning { .. } => run.still_running += 1,
-            Cut::VblankWithoutNmi => run.without_nmi += 1,
+            Cut::NmiStillRunning { .. } => run.still_running = run.still_running.strict_add(1),
+            Cut::VblankWithoutNmi => run.without_nmi = run.without_nmi.strict_add(1),
         }
     }
     run.seconds = started.elapsed().as_secs_f64();

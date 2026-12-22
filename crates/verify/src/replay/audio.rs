@@ -65,7 +65,7 @@ impl AudioPacket {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ProviderFault {
+pub(crate) enum ProviderFault {
     Admission(&'static str),
     Observation(super::Outcome),
     Pin,
@@ -197,7 +197,7 @@ struct WriterMask {
 }
 
 #[derive(Clone, Deserialize)]
-pub struct Seed {
+pub(crate) struct Seed {
     pub groups: enum_map::EnumMap<SoundGroup, GroupState>,
     pub song: SongState,
     pub reservations: BTreeSet<sound::EffectVoiceId>,
@@ -213,7 +213,7 @@ enum ReplayExtent {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ObservedGraph {
+pub(crate) struct ObservedGraph {
     #[serde(deserialize_with = "effect_clips")]
     pub effects: BTreeMap<CueId, EffectClip>,
     pub tracks: Vec<TrackContent>,
@@ -246,12 +246,12 @@ struct Fixture {
     timbres: usize,
 }
 
-pub struct Frame {
+pub(crate) struct Frame {
     pub work: Vec<EffectWork>,
     pub cadence: FrameCadence,
 }
 
-pub struct InputTape {
+pub(crate) struct InputTape {
     pub seed: Seed,
     pub content: ObservedGraph,
     pub initial_replies: [u8; 4],
@@ -259,17 +259,17 @@ pub struct InputTape {
     pub frames: Vec<(u64, Frame)>,
 }
 
-pub struct ExpectedCut {
+pub(crate) struct ExpectedCut {
     pub fields: Vec<Observation>,
     pub semantic_count: usize,
     pub replies: usize,
 }
 
-pub struct ExpectedTape {
+pub(crate) struct ExpectedTape {
     pub cuts: Vec<(u64, ExpectedCut)>,
 }
 
-pub const fn group(value: u8) -> Result<SoundGroup, ProviderFault> {
+pub(crate) const fn group(value: u8) -> Result<SoundGroup, ProviderFault> {
     match value {
         1 => Ok(SoundGroup::Action),
         2 => Ok(SoundGroup::Ambient),
@@ -377,7 +377,7 @@ fn validate_extent(
             "expiry ends before the external repeat-count intervention",
         ));
     }
-    if !matches!(usize::try_from(end), Ok(end) if end < packet.cuts) {
+    if !matches!(usize::try_from(end), Ok(limit) if limit < packet.cuts) {
         return Err(ProviderFault::Admission("audio comparison beyond capture"));
     }
     Ok(())
@@ -437,7 +437,7 @@ fn validate_order(fixture: &Fixture) -> Result<(), ProviderFault> {
 
 fn within(cuts: &[Cut], index: usize, at: Instant) -> bool {
     let previous = index.checked_sub(1).and_then(|previous| cuts.get(previous));
-    let after_previous = !matches!(previous, Some(previous) if at <= previous.at);
+    let after_previous = !matches!(previous, Some(preceding) if at <= preceding.at);
     matches!(cuts.get(index), Some(cut) if at <= cut.at) && after_previous
 }
 
@@ -508,7 +508,7 @@ fn frame_work(
         .iter()
         .filter(|(_, _, at)| within(&fixture.cuts, index, *at))
     {
-        service.get_or_insert(at);
+        let _ = service.get_or_insert(at);
         if byte != 0 && byte != presented[line] {
             let cue = presented_cue(&fixture.aliases, line, byte)?;
             work.push(EffectWork::Offer(EffectOffer::usual(cue)));
@@ -532,13 +532,13 @@ fn earlier_turns(
     service: Option<Instant>,
     effect: usize,
 ) -> usize {
-    let Some(service) = service else {
+    let Some(current) = service else {
         return effect;
     };
     completed
         .iter()
         .filter(in_frame)
-        .filter(|at| **at < service)
+        .filter(|at| **at < current)
         .count()
 }
 

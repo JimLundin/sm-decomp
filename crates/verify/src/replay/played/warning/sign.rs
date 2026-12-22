@@ -128,9 +128,9 @@ fn background_reads(
         if !display.main_screen.contains(name) {
             continue;
         }
-        let captions = if name == Layer::Bg1 { captions } else { &[] };
+        let layer_captions = if name == Layer::Bg1 { captions } else { &[] };
         let plane = TiledLayer::from_screen(display, layer)?;
-        reads.extend(background(plane, original, captions, loaded)?);
+        reads.extend(background(plane, original, layer_captions, loaded)?);
     }
     Ok(reads)
 }

@@ -125,8 +125,8 @@ fn accepts_an_armed_subtitle_only_at_its_start_with_an_admitted_delay() {
     let english = english();
     let subtitle = WarningSubtitle::new(Frames::of::<3>(), vec![LETTER]);
     let with_subtitle = content(&english, Some(&subtitle));
-    let wait = |subtitle| WarningPhase::SubtitleWait {
-        subtitle,
+    let wait = |text| WarningPhase::SubtitleWait {
+        subtitle: text,
         english: clip::START,
     };
     let armed = subtitle.start();
@@ -264,10 +264,10 @@ fn warning_content_serialization_includes_program_timing() {
     );
 
     let subtitle = WarningSubtitle::new(Frames::of::<3>(), vec![LETTER]);
-    let changed = WarningSubtitle::new(Frames::ONE, vec![LETTER]);
+    let changed_subtitle = WarningSubtitle::new(Frames::ONE, vec![LETTER]);
     assert_ne!(
         toml::to_string(&subtitle).unwrap(),
-        toml::to_string(&changed).unwrap()
+        toml::to_string(&changed_subtitle).unwrap()
     );
 }
 

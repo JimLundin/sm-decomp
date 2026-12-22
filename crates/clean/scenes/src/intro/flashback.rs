@@ -13,7 +13,11 @@ pub enum FightReply {
     ReadyToReturn,
 }
 
-pub fn battle_begins(state: &mut IntroState, content: &IntroContent, report: &mut IntroReport) {
+pub(crate) fn battle_begins(
+    state: &mut IntroState,
+    content: &IntroContent,
+    report: &mut IntroReport,
+) {
     report
         .events
         .push(IntroEvent::Flashback(FlashbackRequest::StartZebesFight));
@@ -22,7 +26,7 @@ pub fn battle_begins(state: &mut IntroState, content: &IntroContent, report: &mu
 }
 
 #[must_use]
-pub fn hide_asked_in(stage_step: &IntroReport) -> FightHide {
+pub(crate) fn hide_asked_in(stage_step: &IntroReport) -> FightHide {
     let hide = IntroEvent::Flashback(FlashbackRequest::HideFightSamusAndShots);
     if stage_step.events.contains(&hide) {
         FightHide::Asked
@@ -31,12 +35,16 @@ pub fn hide_asked_in(stage_step: &IntroReport) -> FightHide {
     }
 }
 
-pub fn fight_signals(state: &mut IntroState, reply: FightReply, report: &mut IntroReport) {
+pub(crate) fn fight_signals(state: &mut IntroState, reply: FightReply, report: &mut IntroReport) {
     if reply == FightReply::ReadyToReturn {
         return_cued(state, IntroStage::Fight, IntroStage::PageTwoPending, report);
     }
 }
 
-pub fn page_two_begins(state: &mut IntroState, content: &IntroContent, report: &mut IntroReport) {
+pub(crate) fn page_two_begins(
+    state: &mut IntroState,
+    content: &IntroContent,
+    report: &mut IntroReport,
+) {
     text_returns(state, ReturnPage::Two, content, report);
 }

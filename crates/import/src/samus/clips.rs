@@ -69,7 +69,7 @@ pub(super) fn project(
 ) -> Result<(content::Clips, Clips), Refused> {
     let [first, second, third, fourth, boosting] =
         paces.boosted.each_ref().map(|holds| pace(holds));
-    let paces = Paces {
+    let authored = Paces {
         plain: pace(&paces.plain)?,
         boosted: EnumMap::from_array([first?, second?, third?, fourth?, boosting?]),
     };
@@ -81,15 +81,15 @@ pub(super) fn project(
         let missing = || pose_fault(id, "clip", Why::Unknown);
         let list = tables.delays.of(id).ok_or_else(missing)?;
         let (mut clip, frames) = imported(entry, list, tables.delays.contacts())?;
-        if !clip.admits(figure, &paces) {
+        if !clip.admits(figure, &authored) {
             return Err(pose_fault(id, "clip program", Why::Layout));
         }
         let art = raw.clip(figure).ok_or_else(missing)?;
         for (step, frame) in (0..=u8::MAX).zip(&frames) {
-            let frame = art.frames.get(usize::from(frame.0)).ok_or_else(missing)?;
+            let picture = art.frames.get(usize::from(frame.0)).ok_or_else(missing)?;
             let mounted = MountedFrame {
-                picture: body::step_picture(&raw.sheet, raw.chest, frame),
-                tiles: frame.tiles,
+                picture: body::step_picture(&raw.sheet, raw.chest, picture),
+                tiles: picture.tiles,
             };
             clip.mount_frame(Step(step), mounted)
                 .map_err(|_| missing())?;
@@ -97,7 +97,7 @@ pub(super) fn project(
         figures.push(FigureClip { figure, clip });
         poses.push(Imported { id, figure, frames });
     }
-    let clips = content::Clips::new(figures, paces)
+    let clips = content::Clips::new(figures, authored)
         .map_err(|_| Refused::new("duplicate Samus figure", Why::Layout))?;
     Ok((clips, Clips { poses }))
 }
@@ -115,9 +115,9 @@ fn imported(
     let id = entry.id;
     let (frames, items): (Vec<AnimationFrame>, Vec<DelayItem>) = list.steps().unzip();
     let step_at = |at: Option<usize>| -> Result<Step, Refused> {
-        let frame = at.and_then(|at| u16::try_from(at).ok());
+        let frame = at.and_then(|position| u16::try_from(position).ok());
         let step = frames.iter().position(|each| Some(each.0) == frame);
-        step.and_then(|step| u8::try_from(step).ok())
+        step.and_then(|index| u8::try_from(index).ok())
             .map(Step)
             .ok_or_else(|| pose_fault(id, "clip step", Why::Layout))
     };
@@ -154,10 +154,10 @@ fn imported(
     let [kick, fast_fall, rising] = marks(id);
     let mark = |frame: Option<AnimationFrame>| {
         frame
-            .map(|frame| step_at(Some(usize::from(frame.0))))
+            .map(|current| step_at(Some(usize::from(current.0))))
             .transpose()
     };
-    let contacts = if entry.key.action == player::pose::Action::Running {
+    let active_contacts = if entry.key.action == player::pose::Action::Running {
         contacts
             .iter()
             .map(|frame| step_at(Some(usize::from(frame.0))))
@@ -169,7 +169,7 @@ fn imported(
         kick: mark(kick)?,
         fast_fall: mark(fast_fall)?,
         rising: mark(rising)?,
-        contacts,
+        contacts: active_contacts,
     };
     Ok((Clip::new(Program(rows), marks), frames))
 }

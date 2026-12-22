@@ -129,11 +129,11 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
     assert_eq!(restored, live);
 
     let mut flights = [live, restored].map(|run| {
-        let Scene::Station(station) = &run.scene else {
+        let Scene::Station(current) = &run.scene else {
             panic!("the checkpoint must contain the last station picture");
         };
         let observed = SceneObservation::Station(
-            station
+            current
                 .model
                 .observe(scenes::blackout::FinishedPasses(0), None)
                 .unwrap(),
@@ -147,8 +147,8 @@ fn completed_station_and_restored_flight_refill_from_carried_progress() {
         flying.scene.stage = scenes::zebes::ZebesStage::Leaving;
         (run.carry, flying)
     });
-    let checkpoint = canonical::try_to_bytes(&flights[1]).unwrap();
-    flights[1] = canonical::from_bytes(&checkpoint).unwrap();
+    let saved_flight = canonical::try_to_bytes(&flights[1]).unwrap();
+    flights[1] = canonical::from_bytes(&saved_flight).unwrap();
     let content = zebes::tests::bare_content();
     for (_, mut flying) in flights {
         let mut clock = crate::production::played::tests::clock();

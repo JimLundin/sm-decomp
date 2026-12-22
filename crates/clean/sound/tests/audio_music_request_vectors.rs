@@ -158,8 +158,8 @@ fn bank(rows: Option<&[BankRow]>) -> Result<MusicBank, String> {
         .into_iter()
         .map(|name| MusicSet::new(Cow::Borrowed(name)))
         .collect();
-    let rows = match rows {
-        Some(rows) => rows
+    let bank_rows = match rows {
+        Some(provided) => provided
             .iter()
             .map(MusicBankRow::try_from)
             .collect::<Result<Vec<_>, _>>()?,
@@ -167,7 +167,7 @@ fn bank(rows: Option<&[BankRow]>) -> Result<MusicBank, String> {
             .map(|name| MusicBankRow::Shared(MusicTrack::new(Cow::Borrowed(name))))
             .to_vec(),
     };
-    MusicBank::new(sets, rows).map_err(|why| format!("{why:?}"))
+    MusicBank::new(sets, bank_rows).map_err(|why| format!("{why:?}"))
 }
 
 #[derive(Deserialize)]
@@ -242,10 +242,10 @@ impl From<&ReplyRow> for MusicReply {
 }
 
 fn heard(track: Option<&MusicTrackSelection>) -> MusicHeard {
-    let Some(track) = track else {
+    let Some(selected) = track else {
         return MusicHeard::Silence;
     };
-    MusicHeard::Track(track.clone())
+    MusicHeard::Track(selected.clone())
 }
 
 fn round_trip<T: Serialize + DeserializeOwned>(value: &T) -> T {
@@ -361,12 +361,8 @@ impl CutResult {
 }
 
 fn assert_sample(sample: Option<&MusicReply>, expected: Option<&ReplyRow>, at: &str) {
-    if let Some(expected) = expected {
-        assert_eq!(
-            sample,
-            Some(&MusicReply::from(expected)),
-            "{at}: work sample"
-        );
+    if let Some(wanted) = expected {
+        assert_eq!(sample, Some(&MusicReply::from(wanted)), "{at}: work sample");
     }
 }
 
@@ -388,7 +384,7 @@ fn run_cut(
         during_work: None,
         offers: cut.offers.clone(),
     };
-    let mut work = cut.work.iter().flatten();
+    let mut work_rows = cut.work.iter().flatten();
     let requested = cut.requested.as_ref().unwrap_or(&cut.opportunities);
     let mut result = CutResult::default();
     for &step in requested {
@@ -401,21 +397,21 @@ fn run_cut(
             Opportunity::SetLoaded => music.complete_set_load().expect("a pending set load"),
             Opportunity::Work => {
                 *sample = Some(music.reply());
-                let row = work.next();
+                let row = work_rows.next();
                 assert_eq!(row.is_some(), cut.work.is_some(), "one row for each work");
-                let row = row.unwrap_or(&single_work);
-                assert_sample(sample.as_ref(), row.during_work.as_ref(), "admitted work");
+                let work = row.unwrap_or(&single_work);
+                assert_sample(sample.as_ref(), work.during_work.as_ref(), "admitted work");
                 result.dispositions.extend(offers(
                     music,
                     bank,
-                    &row.offers,
+                    &work.offers,
                     DemoPlayback::Inactive,
                 ));
             }
             Opportunity::Effects => result.effects.push(music.effect_step()),
         }
     }
-    assert!(work.next().is_none(), "all work rows are used");
+    assert!(work_rows.next().is_none(), "all work rows are used");
     result
 }
 
@@ -471,10 +467,11 @@ fn refusal(bank: &MusicBank, probe: &OfferProbe) -> String {
         assert!(request.is_err(), "serde checks the delay");
         return "DelayOutsideRange".to_owned();
     }
-    let request = request.expect("a typed offer");
+    let typed_request = request.expect("a typed offer");
     format!(
         "{:?}",
-        bank.prepare(request).expect_err("an unadmitted offer")
+        bank.prepare(typed_request)
+            .expect_err("an unadmitted offer")
     )
 }
 
@@ -484,10 +481,13 @@ fn run(vector: &Vector) {
         assert_eq!(&bank.expect_err("bank is refused"), wanted, "{}", vector.id);
         return;
     }
-    let bank = bank.expect("an admitted bank");
+    let admitted_bank = bank.expect("an admitted bank");
     if let Some(wanted) = &vector.offer_refused {
         assert_eq!(
-            &refusal(&bank, vector.offer.as_ref().expect("an offer to refuse")),
+            &refusal(
+                &admitted_bank,
+                vector.offer.as_ref().expect("an offer to refuse")
+            ),
             wanted,
             "{}",
             vector.id
@@ -500,12 +500,14 @@ fn run(vector: &Vector) {
         .expect("the starting state")
         .checkpoint()
         .and_then(|checkpoint| {
-            bank.restore(checkpoint).map_err(|reason| match reason {
-                MusicCheckpointError::Selection(error) => format!("{error:?}"),
-                reason @ (MusicCheckpointError::Capacity
-                | MusicCheckpointError::FullWaitingBeforeService
-                | MusicCheckpointError::LoadingWithoutCurrentSet) => format!("{reason:?}"),
-            })
+            admitted_bank
+                .restore(checkpoint)
+                .map_err(|reason| match reason {
+                    MusicCheckpointError::Selection(error) => format!("{error:?}"),
+                    rejected @ (MusicCheckpointError::Capacity
+                    | MusicCheckpointError::FullWaitingBeforeService
+                    | MusicCheckpointError::LoadingWithoutCurrentSet) => format!("{rejected:?}"),
+                })
         });
     if let Some(wanted) = &vector.refused {
         assert_eq!(
@@ -522,9 +524,9 @@ fn run(vector: &Vector) {
         music = MusicRequestState::POWER_ON;
     }
     if vector.cut.is_empty() {
-        run_passes(vector, &mut music, &bank);
+        run_passes(vector, &mut music, &admitted_bank);
     } else {
-        run_cuts(vector, &mut music, &bank);
+        run_cuts(vector, &mut music, &admitted_bank);
     }
     let after = vector
         .after
@@ -542,7 +544,7 @@ fn run(vector: &Vector) {
 #[test]
 fn every_vector_passes() {
     let file: VectorFile = vector_file::load("audio-music-request").expect("the vector file reads");
-    vector_file::for_each_case(&file.vector, |vector| {
+    let _ = vector_file::for_each_case(&file.vector, |vector| {
         assert_eq!(
             vector.source,
             Evidence::Constructed,

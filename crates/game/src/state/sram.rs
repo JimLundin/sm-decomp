@@ -49,7 +49,10 @@ impl Checks {
         let mut files = file_sums
             .into_iter()
             .zip(file_complements)
-            .map(|(sum, complement)| Check { sum, complement });
+            .map(|(checksum, inverse)| Check {
+                sum: checksum,
+                complement: inverse,
+            });
         Self {
             files: std::array::from_fn(|_| files.next().unwrap_or_default()),
             spare: Check { sum, complement },

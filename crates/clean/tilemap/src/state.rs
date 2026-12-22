@@ -49,7 +49,7 @@ impl State {
     fn place(&mut self, placement: &Placement) {
         let (cell, kind, occupant) = match placement {
             Placement::OtherPart => {
-                self.places.take(Place::OtherPart);
+                let _ = self.places.take(Place::OtherPart);
                 return;
             }
             Placement::Scroll { cell, changes } => (
@@ -168,8 +168,8 @@ impl State {
                 let at = self.cells.cell_at(count)?;
                 self.unsupported_scroll_cell(at, cell)
             });
-        if let Some(unsupported) = unsupported {
-            return Err(unsupported);
+        if let Some(refusal) = unsupported {
+            return Err(refusal);
         }
         Ok(())
     }
@@ -181,7 +181,8 @@ impl State {
         frame: Frame<'_>,
     ) -> Result<&Screens, ScrollRefusal> {
         self.admit_scroll_frame(content, &frame)?;
-        self.apply_frame(rules, content, frame)
+        let _ = self
+            .apply_frame(rules, content, frame)
             .map_err(ScrollRefusal::Refused)?;
         Ok(&self.screens)
     }
@@ -355,7 +356,7 @@ fn answer_request(
 ) -> Result<Option<Answer>, Refused> {
     let State { cells, places, .. } = state;
     let Request::Meets { cell, meeting } = request else {
-        places.take(Place::OtherPart);
+        let _ = places.take(Place::OtherPart);
         return Ok(None);
     };
     let outside = Refused::OutsideTheRoom(cell);
@@ -379,7 +380,7 @@ fn answer_request(
     };
     Ok(Some(match (meeting, means) {
         (Meeting::Inside(_), _) if body == ReactingBody::Air && *inside == Inside::HoldsPlace => {
-            places.hold_until_run();
+            let _ = places.hold_until_run();
             Answer::by_body(body)
         }
         (Meeting::Inside(InsidePoint::Centre) | Meeting::Touch(_), MarkMeaning::Scroll) => {
@@ -405,7 +406,7 @@ fn answer_request(
             };
             let row = &rules.marked_nothing[met_as];
             row.response(contact, body).answer(body, |HoldUntilRun| {
-                places.hold_until_run();
+                let _ = places.hold_until_run();
                 Answer::Air
             })
         }
@@ -415,7 +416,7 @@ fn answer_request(
 impl RoomCells {
     pub fn hold_placements(&self, placements: &[Placement]) -> Result<(), Refused> {
         for cell in placements.iter().filter_map(Placement::cell) {
-            self.get(cell).ok_or(Refused::OutsideTheRoom(cell))?;
+            let _ = self.get(cell).ok_or(Refused::OutsideTheRoom(cell))?;
         }
         Ok(())
     }

@@ -1,6 +1,6 @@
 use sound::{CueId, EffectOffer};
 
-pub fn expected(names: &[String]) -> Vec<EffectOffer> {
+pub(crate) fn expected(names: &[String]) -> Vec<EffectOffer> {
     names
         .iter()
         .map(|name| {

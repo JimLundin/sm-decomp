@@ -25,7 +25,7 @@ fn drift(pose: &mut PlanePose, shift_x: i32) {
     pose.scroll.y += SHIFT_Y;
 }
 
-pub fn rightward(state: &mut ZebesState) {
+pub(crate) fn rightward(state: &mut ZebesState) {
     let zoom = state.pose.zoom;
     drift(&mut state.pose, SHIFT_X_APPROACHING);
     if zoom.get() < BANK_ZOOM {
@@ -35,7 +35,7 @@ pub fn rightward(state: &mut ZebesState) {
     }
 }
 
-pub fn banking(state: &mut ZebesState) {
+pub(crate) fn banking(state: &mut ZebesState) {
     drift(&mut state.pose, SHIFT_X_APPROACHING);
     if state.pose.whole_pixels().x < LEFT_BOUND {
         state.stage = ZebesStage::Leftward;
@@ -47,7 +47,7 @@ pub fn banking(state: &mut ZebesState) {
     }
 }
 
-pub fn leftward(state: &mut ZebesState, rules: Rules) {
+pub(crate) fn leftward(state: &mut ZebesState, rules: Rules) {
     let zoom = state.pose.zoom;
     drift(&mut state.pose, SHIFT_X_RECEDING);
     if zoom.get() < VANISH_ZOOM {

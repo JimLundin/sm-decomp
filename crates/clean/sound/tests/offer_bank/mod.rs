@@ -13,16 +13,16 @@ struct BankFixture {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct SenderVectors<T> {
+pub(crate) struct SenderVectors<T> {
     bank: NonEmpty<BankFixture>,
     vector: NonEmpty<T>,
 }
 
-pub fn decode<T: DeserializeOwned>(text: &str) -> Result<SenderVectors<T>, toml::de::Error> {
+pub(crate) fn decode<T: DeserializeOwned>(text: &str) -> Result<SenderVectors<T>, toml::de::Error> {
     toml::from_str(text)
 }
 
-pub fn banks<T: DeserializeOwned>(
+pub(crate) fn banks<T: DeserializeOwned>(
     raw: &str,
 ) -> (BTreeMap<String, Vec<EffectBankRow>>, NonEmpty<T>) {
     let SenderVectors { bank, vector } = decode(raw).expect("known sound vector keys");
@@ -38,12 +38,12 @@ pub fn banks<T: DeserializeOwned>(
     (banks, vector)
 }
 
-pub fn opening_rows() -> Vec<EffectBankRow> {
+pub(crate) fn opening_rows() -> Vec<EffectBankRow> {
     let raw = vector_file::companion("audio-sender").expect("opening sound bank fixture");
     let (mut banks, _) = banks::<serde::de::IgnoredAny>(&raw);
     banks.remove("opening").expect("opening bank")
 }
 
-pub fn opening_bank() -> EffectBank {
+pub(crate) fn opening_bank() -> EffectBank {
     EffectBank::new(opening_rows()).expect("admitted opening bank")
 }

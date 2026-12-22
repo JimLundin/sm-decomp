@@ -348,7 +348,7 @@ fn check(vector: &Vector) {
     }
     if let Some(draws) = &vector.draws {
         assert!(
-            draws.iter().all(|&draws| draws == 0),
+            draws.iter().all(|&count| count == 0),
             "{id}: the Shutter takes no random number, so its takes draw none"
         );
     }

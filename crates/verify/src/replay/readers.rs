@@ -144,7 +144,7 @@ pub(super) fn record_in_row(
 }
 
 impl InputReader {
-    pub fn advance(
+    pub(crate) fn advance(
         &mut self,
         production: &mut Production,
         cut: u64,
@@ -266,9 +266,11 @@ impl ActualReader {
                 InputReader::IntroRooms(_),
                 SceneOutputs::IntroRooms(_),
             ) => super::intro_rooms::actual(production, *missiles),
-            (Self::Flashback, InputReader::Flashback(inputs), SceneOutputs::Flashback(output)) => {
-                super::flashback::actual(production, &output, Some((inputs, cut)))
-            }
+            (
+                Self::Flashback,
+                InputReader::Flashback(flashback_inputs),
+                SceneOutputs::Flashback(output),
+            ) => super::flashback::actual(production, &output, Some((flashback_inputs, cut))),
             (Self::Playback, InputReader::Playback(_), SceneOutputs::Playback(output)) => {
                 super::playback::actual(production, output)
             }
@@ -292,7 +294,7 @@ impl ActualReader {
         }
     }
 
-    pub fn accept(
+    pub(crate) fn accept(
         &mut self,
         inputs: &InputReader,
         projection: Projection<'_>,
@@ -312,38 +314,38 @@ impl ActualReader {
                 super::intro_missiles::actual_turn(production, bus, cut)
             }
             (Self::MovementTouchdown(retained), InputReader::MovementTouchdown(_), bus) => {
-                let outputs = Box::new(super::movement_touchdown::outputs(bus, cut)?);
-                let fields = super::movement_touchdown::actual(production, &outputs)?;
-                *retained = Some(outputs);
+                let touchdown_outputs = Box::new(super::movement_touchdown::outputs(bus, cut)?);
+                let fields = super::movement_touchdown::actual(production, &touchdown_outputs)?;
+                *retained = Some(touchdown_outputs);
                 Ok(fields)
             }
             (Self::SenderOffer(group, observed), InputReader::SenderOffer(_), bus) => {
                 super::sender_offer::verify_report(bus.audio, *group, *observed, cut)?;
                 super::sender_offer::actual(production, *group)
             }
-            (Self::NativeSearch(retained), InputReader::NativeSearch(_), outputs) => {
-                let outputs = outputs
+            (Self::NativeSearch(retained), InputReader::NativeSearch(_), search_outputs) => {
+                let recorded_outputs = search_outputs
                     .movement
                     .ok_or_else(|| data_failure(Some(cut), "native search movement output"))?;
-                let fields = super::touched_cells::actual(&outputs)?;
-                *retained = Some(Box::new(outputs));
+                let fields = super::touched_cells::actual(&recorded_outputs)?;
+                *retained = Some(Box::new(recorded_outputs));
                 Ok(fields)
             }
-            (Self::Recorded(actual), InputReader::Recorded(_), outputs) => {
-                actual.accept(production, &outputs, cut)
+            (Self::Recorded(actual), InputReader::Recorded(_), recorded) => {
+                actual.accept(production, &recorded, cut)
             }
             (Self::Audio(aliases), InputReader::Audio(_), _) => audio::actual(production, aliases),
-            (Self::Movement, InputReader::Movement { .. }, outputs) => {
-                let outputs = outputs
+            (Self::Movement, InputReader::Movement { .. }, movement_outputs) => {
+                let movement = movement_outputs
                     .movement
                     .ok_or_else(|| data_failure(Some(cut), "movement output"))?;
-                movement_actual(production, &outputs, cut)
+                movement_actual(production, &movement, cut)
             }
             _ => Err(data_failure(Some(cut), "actual projection scope")),
         }
     }
 
-    pub fn held(&self, production: &Production) -> Result<Vec<Observation>, Outcome> {
+    pub(crate) fn held(&self, production: &Production) -> Result<Vec<Observation>, Outcome> {
         match self {
             Self::Intro => super::played::intro::indexed::initial(production),
             Self::Flashback => super::flashback::actual(
@@ -374,10 +376,10 @@ impl ActualReader {
         }
     }
 
-    pub fn same_retained_outputs(&self, direct: &Self) -> bool {
+    pub(crate) fn same_retained_outputs(&self, direct: &Self) -> bool {
         match (self, direct) {
-            (Self::MovementTouchdown(restored), Self::MovementTouchdown(direct)) => {
-                restored == direct
+            (Self::MovementTouchdown(restored), Self::MovementTouchdown(direct_touchdown)) => {
+                restored == direct_touchdown
             }
             (Self::MovementTouchdown(_), _) | (_, Self::MovementTouchdown(_)) => false,
             _ => true,
@@ -398,7 +400,7 @@ fn movement_null(production: &Production) -> Result<Vec<Observation>, Outcome> {
 }
 
 impl ExpectedReader {
-    pub fn read(&mut self, cut: u64) -> Result<ExpectedCut, Outcome> {
+    pub(crate) fn read(&mut self, cut: u64) -> Result<ExpectedCut, Outcome> {
         match self {
             Self::RecordedCuts(expected) => expected.at(cut).cloned(),
             Self::MovementTouchdown(expected) => expected.read(cut),

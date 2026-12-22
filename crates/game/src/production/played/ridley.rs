@@ -88,8 +88,8 @@ pub(super) fn flyby_after_moves(
             },
         );
     }
-    if let Some(run) = run.flyby_colours(content.ceres_colours.owners) {
-        show(&run, content, palette)?;
+    if let Some(colours) = run.flyby_colours(content.ceres_colours.owners) {
+        show(&colours, content, palette)?;
     }
     Ok(())
 }

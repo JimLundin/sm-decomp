@@ -215,8 +215,8 @@ fn check_state(id: &str, after: &Snapshot, actual: &ZebesState) {
         (after.hold, hold, "hold"),
     ];
     for (expected, got, field) in counters {
-        if let Some(expected) = expected {
-            assert_eq!(got, expected, "{id}: {field}");
+        if let Some(wanted) = expected {
+            assert_eq!(got, wanted, "{id}: {field}");
         }
     }
     if let Some(expected) = after.view {
@@ -325,8 +325,8 @@ fn published_pictures_follow_compositing_order() {
         *motion = Some(PictureMotion::placed(point([0, 0])));
     }
     let expected = [6, 7, 8, 9, 10, 11, 12].map(SpritePictureRef);
-    let drawn = |scene: &ZebesScene| {
-        scenes::zebes::report::publish(&state, scene)
+    let drawn = |current: &ZebesScene| {
+        scenes::zebes::report::publish(&state, current)
             .sprites
             .into_iter()
             .map(|sprite| sprite.picture)
@@ -421,7 +421,7 @@ fn run(sample: &ZebesScene, vector: &Vector) {
 #[test]
 fn every_vector_passes() {
     let file = load();
-    vector_file::for_each_case(&file.vector, |vector| {
+    let _ = vector_file::for_each_case(&file.vector, |vector| {
         vector_file::check_source(&vector.id, &vector.source)
             .expect("the case source is recognized");
         run(&file.scene, vector);

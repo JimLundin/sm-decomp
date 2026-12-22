@@ -7,7 +7,7 @@ fn invalid_headers_and_corrupt_payloads_have_distinct_errors() {
         key: Key::current(),
         payload: vec![7, 3].into(),
     };
-    let refused = |envelope: &Envelope| decode(&canonical::try_to_bytes(envelope).unwrap()).err();
+    let refused = |candidate: &Envelope| decode(&canonical::try_to_bytes(candidate).unwrap()).err();
     envelope.magic[7] ^= 1;
     assert_eq!(refused(&envelope), Some(Fault::Format));
     envelope.magic = MAGIC;

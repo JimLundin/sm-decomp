@@ -2,9 +2,9 @@ use crate::intro::state::{ClickTurn, Glows, IntroStage, IntroState, Pan};
 
 use crate::intro::report::{IntroEvent, IntroReport, TextTiles};
 
-pub const SETTLED_PICTURE_HEIGHT: i16 = 8;
+pub(crate) const SETTLED_PICTURE_HEIGHT: i16 = 8;
 
-pub fn clear_scene(state: &mut IntroState) {
+pub(crate) fn clear_scene(state: &mut IntroState) {
     state.dissolve = 0;
     state.pan = Pan::AT_REST;
     state.height = 0;
@@ -16,7 +16,7 @@ pub fn clear_scene(state: &mut IntroState) {
     state.click = ClickTurn::Off;
 }
 
-pub fn return_cued(
+pub(crate) fn return_cued(
     state: &mut IntroState,
     shows: IntroStage,
     pending: IntroStage,

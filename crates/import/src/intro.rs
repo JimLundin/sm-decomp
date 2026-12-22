@@ -118,10 +118,10 @@ pub struct Places {
 fn lists(rom: Lorom<'_>) -> Result<[(Script, ListPlaces); 12], Refused> {
     let read = Reader::new(rom, "intro");
     let object = |name, bank, object, list| {
-        let read = read.record(name);
-        let header = read.advance(Place::new(SPRITES, object), LIST_AT)?;
-        let start = Place::new(bank, read.word(header)?);
-        script(read, start, list)
+        let record_reader = read.record(name);
+        let header = record_reader.advance(Place::new(SPRITES, object), LIST_AT)?;
+        let start = Place::new(bank, record_reader.word(header)?);
+        script(record_reader, start, list)
     };
     Ok([
         object("intro page one", TEXT, PAGE_ONE, List::Text)?,
@@ -324,9 +324,9 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<(Script, ListPla
         {
             return Err(read.refused(Why::Layout));
         }
-        if let Some(step) = step {
+        if let Some(current) = step {
             control.addresses.push(here.offset);
-            steps.push(step);
+            steps.push(current);
         }
         if ends && control.count.is_none() {
             let places = ListPlaces {
@@ -424,7 +424,7 @@ fn loop_holds(steps: &[Step<IntroPictures>], to: StepIndex) -> bool {
                 .get(from.0..at)
                 .into_iter()
                 .flatten()
-                .any(|step| matches!(step, Step::Show { .. })),
+                .any(|instruction| matches!(instruction, Step::Show { .. })),
             Step::Repeat { .. }
             | Step::Goto(_)
             | Step::Signal(_)
@@ -464,7 +464,7 @@ fn sprite_picture(read: Reader<'_>, step: Place) -> Result<Shows, Refused> {
     SPRITE_PICTURES
         .iter()
         .find(|(of, _)| *of == picture)
-        .map(|&(_, picture)| Shows::Image(PictureName(picture.into())))
+        .map(|&(_, image)| Shows::Image(PictureName(image.into())))
         .ok_or_else(|| read.refused(Why::Unknown))
 }
 

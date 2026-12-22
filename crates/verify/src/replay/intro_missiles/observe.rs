@@ -107,10 +107,10 @@ pub(crate) fn shots(weapons: &w1::State) -> Result<[Observation; 3], Outcome> {
         slots,
         exhaust,
     } = weapons;
-    let slots = slots.values().map(shot).collect::<Result<Vec<_>, _>>()?;
-    let exhaust = exhaust
+    let shots = slots.values().map(shot).collect::<Result<Vec<_>, _>>()?;
+    let active_exhaust = exhaust
         .iter()
-        .map(|exhaust| match exhaust {
+        .map(|current| match current {
             w1::ExhaustSlot::Free => Ok(Exhaust::Free),
             w1::ExhaustSlot::Puff(puff) => Ok(Exhaust::Puff(
                 [
@@ -125,8 +125,8 @@ pub(crate) fn shots(weapons: &w1::State) -> Result<[Observation; 3], Outcome> {
         .collect::<Result<Vec<_>, Outcome>>()?;
     Ok([
         field(CLOCK, [cooldown.0, count.0]),
-        Observation::encoded(SLOTS, &slots)?,
-        Observation::encoded(EXHAUST, &exhaust)?,
+        Observation::encoded(SLOTS, &shots)?,
+        Observation::encoded(EXHAUST, &active_exhaust)?,
     ])
 }
 
@@ -176,7 +176,7 @@ fn observe_body(body: &w1::ShotBody) -> Result<Body, Outcome> {
 
 pub(crate) fn actual_output(output: Option<&Output>) -> Result<Vec<Observation>, Outcome> {
     let turn = output.and_then(|out| out.turn.as_ref());
-    let events = turn.into_iter().flat_map(|turn| &turn.events);
+    let events = turn.into_iter().flat_map(|step| &step.events);
     let debit = index(
         events
             .clone()
@@ -226,7 +226,7 @@ pub(crate) fn actual_output(output: Option<&Output>) -> Result<Vec<Observation>,
         field(
             CANDIDATES,
             turn.into_iter()
-                .flat_map(|turn| turn.candidates.iter())
+                .flat_map(|step| step.candidates.iter())
                 .flat_map(|shot| [u16::from(slot_id(shot.slot)), shot.whole_x]),
         ),
         field(WORLD, [index(contacts)?]),
@@ -280,12 +280,12 @@ pub(crate) fn expected_events(
     cut: u64,
 ) -> Result<Vec<Observation>, Outcome> {
     let mut events = ExpectedEvents::default();
-    let debit = if let Some(prior) = prior {
-        let debit = word(prior, 0x09c6)?
+    let debit = if let Some(previous) = prior {
+        let debit = word(previous, 0x09c6)?
             .checked_sub(word(current, 0x09c6)?)
             .ok_or_else(|| data_failure(Some(cut), "missile stock transition"))?;
         for id in (0..5_u16).rev() {
-            observe_slot(prior, current, id, &mut events)?;
+            observe_slot(previous, current, id, &mut events)?;
         }
         debit
     } else {

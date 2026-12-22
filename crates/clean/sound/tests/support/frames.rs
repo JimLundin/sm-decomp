@@ -26,11 +26,11 @@ fn every_cue_clip() -> BTreeMap<CueId, EffectClip> {
     .collect()
 }
 fn frame_song(row: &FrameRow, mix: &SongMix) -> (SongState, Vec<TrackContent>) {
-    let mix = row.mix.as_ref().unwrap_or(mix);
+    let active_mix = row.mix.as_ref().unwrap_or(mix);
     let Some(tracks) = &row.tracks else {
-        return (silent_song(mix), Vec::new());
+        return (silent_song(active_mix), Vec::new());
     };
-    song(tracks, mix)
+    song(tracks, active_mix)
 }
 fn frame_state(row: &FrameRow, mix: &SongMix) -> (State, Vec<TrackContent>) {
     let (song, tracks) = frame_song(row, mix);
@@ -78,7 +78,7 @@ fn check_frame_cut(expect: &FrameCut, state: &State, group: SoundGroup, label: &
         );
     }
 }
-pub fn frame_vector(row: &FrameRow, mix: &SongMix) {
+pub(crate) fn frame_vector(row: &FrameRow, mix: &SongMix) {
     if let Some(source) = &row.source {
         assert!(!source.trim().is_empty(), "{} has an empty source", row.id);
     }
@@ -86,9 +86,9 @@ pub fn frame_vector(row: &FrameRow, mix: &SongMix) {
     let (mut state, tracks) = frame_state(row, mix);
     let mut content = content(every_cue_clip(), tracks);
     let mut rows = Vec::<EffectBankRow>::from(content.effect_bank);
-    for row in &mut rows {
-        if row.occasion == EffectOccasion::Usual {
-            row.allowance = 3;
+    for entry in &mut rows {
+        if entry.occasion == EffectOccasion::Usual {
+            entry.allowance = 3;
         }
     }
     content.effect_bank = EffectBank::new(rows).unwrap();

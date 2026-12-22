@@ -158,7 +158,7 @@ impl State {
         if cut.finished() {
             clock.finished_frames = clock.finished_frames.wrapping_add(1);
             self.draw(content, &scene)?;
-            scene
+            let _ = scene
                 .requests
                 .pages
                 .map(|pages| install_pages(video, content, pages))
@@ -182,7 +182,7 @@ impl State {
         request: Option<ColourEffectRequest>,
         frame: Frame,
     ) -> Result<(), Fault> {
-        let request = request.map(|request| match request {
+        let mapped = request.map(|action| match action {
             ColourEffectRequest::ReplaceActive { accent, .. } => Request::ReplaceActive(accent),
             ColourEffectRequest::CaptionBrightens(effect)
             | ColourEffectRequest::CaptionDims(effect) => Request::Start(effect),
@@ -194,7 +194,7 @@ impl State {
             effects::palette::Cut {
                 content,
                 rules: frame.rules.effects,
-                requests: request.as_slice(),
+                requests: mapped.as_slice(),
                 finished_frames: frame.cut.finished_frames(),
             },
         )

@@ -265,7 +265,7 @@ impl super::State {
             .rooms
             .tilesets
             .get(tileset)
-            .map(|tileset| &tileset.sheet)
+            .map(|selected| &selected.sheet)
             .ok_or(Fault::Load(LoadFault::Tileset))?;
         room_video
             .tileset(sheet, display)
@@ -281,14 +281,14 @@ impl super::State {
         (content, display): (&Content, super::RoomDisplay),
     ) -> Result<(), Fault> {
         let graphics = content.graphics.as_ref();
-        if let Some(tileset) = taken.map(|taken| taken.uploads) {
+        if let Some(tileset) = taken.map(|placement| placement.uploads) {
             self.publish_tileset(room_video, tileset, (content, display))?;
         } else {
             self.finish_shaft_background(
                 (room_video, display),
                 admitted.shaft_background,
                 graphics
-                    .map(|graphics| graphics.shaft_effects.as_slice())
+                    .map(|loaded| loaded.shaft_effects.as_slice())
                     .unwrap_or_default(),
             )?;
         }
@@ -371,12 +371,12 @@ impl super::State {
             })
         })
         .map_err(|refusal| refusal.fold(std::convert::identity, Fault::RoomLoadCompletion))?;
-        let Some(ready) = ready else {
+        let Some(current) = ready else {
             return Ok(None);
         };
         let (taken, colours, sequence) =
             self.passage
-                .install(ready, room_video, (content, display))?;
+                .install(current, room_video, (content, display))?;
         *palette = colours;
         *random = sequence;
         Ok(Some(taken))

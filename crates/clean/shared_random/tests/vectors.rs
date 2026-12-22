@@ -70,10 +70,10 @@ impl PowerOn {
         };
         let sequence = toml::from_str(&toml::to_string(&initial)?)?;
         assert_eq!(sequence, self.before, "{id}: before");
-        let sequence = transition(sequence);
-        assert_eq!(sequence, self.after, "{id}: after");
+        let next_sequence = transition(sequence);
+        assert_eq!(next_sequence, self.after, "{id}: after");
         assert!(
-            completed.insert(self.id, sequence).is_none(),
+            completed.insert(self.id, next_sequence).is_none(),
             "duplicate vector ID"
         );
         Ok(())
@@ -185,17 +185,18 @@ fn recorded_vectors_check_reset_and_advance() -> Result<(), Box<dyn std::error::
         "{name}: recorded oracle vectors"
     );
 
-    let name = "AdvanceRandom";
-    let oracle_ids: Vec<_> = vectors
+    let entry_name = "AdvanceRandom";
+    let expected_ids: Vec<_> = vectors
         .vector
         .iter()
         .filter(|vector| {
-            vector.source == Source::Recorded && vector.entries.iter().any(|entry| entry == name)
+            vector.source == Source::Recorded
+                && vector.entries.iter().any(|entry| entry == entry_name)
         })
         .map(|vector| vector.id.as_str())
         .collect();
     assert_eq!(
-        oracle_ids,
+        expected_ids,
         [
             "R-first",
             "R-adjacent",
@@ -204,7 +205,7 @@ fn recorded_vectors_check_reset_and_advance() -> Result<(), Box<dyn std::error::
             "R-power-on-title-load-completes",
             "R-power-on-title-following-draw",
         ],
-        "{name}: recorded oracle vectors"
+        "{entry_name}: recorded oracle vectors"
     );
     for vector in &vectors.vector {
         assert!(!vector.entries.is_empty(), "{} has no entries", vector.id);

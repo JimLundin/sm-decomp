@@ -47,7 +47,7 @@ pub(crate) fn heading(code: u16) -> Result<FiringDirection, Outcome> {
         .ok_or_else(|| data_failure(None, "weapons heading observation"))
 }
 
-pub struct Content {
+pub(crate) struct Content {
     pub weapons: PowerContent,
     places: import::projectile::Places,
     door_radius: types::Radius,
@@ -64,7 +64,7 @@ impl Content {
             .ok_or_else(|| data_failure(None, "weapons picture observation"))
     }
 
-    pub fn load(path: &std::path::Path) -> Result<Self, Outcome> {
+    pub(crate) fn load(path: &std::path::Path) -> Result<Self, Outcome> {
         let rom = super::cartridge::open(path)?;
         let (assets, places) = super::cartridge::with_places(&rom)?;
         let weapons = PowerContent::new(assets.projectiles)
@@ -77,7 +77,7 @@ impl Content {
     }
 }
 
-pub fn seed(wram: &[u8], content: &Content) -> Result<beam::State, Outcome> {
+pub(crate) fn seed(wram: &[u8], content: &Content) -> Result<beam::State, Outcome> {
     let state = decode(wram, content)?;
     if state.slots.values().any(|shot| shot.body().is_some()) {
         return Err(unsupported(
@@ -91,7 +91,7 @@ pub fn seed(wram: &[u8], content: &Content) -> Result<beam::State, Outcome> {
     Ok(state)
 }
 
-pub struct Input {
+pub(crate) struct Input {
     pub update: beam::UpdateInput,
     pub world: QuietBeamWorld,
     pub opportunities: Vec<DoorOpportunity>,
@@ -212,22 +212,24 @@ pub(crate) fn terrain(wram: &[u8]) -> Result<QuietBeamWorld, Outcome> {
     let bts = crate::source::BTS
         .read(wram)
         .map_err(|_| data_failure(None, "weapons terrain BTS"))?;
-    let words = words
+    let level_words = words
         .get(
             ..count
                 .checked_mul(2)
                 .ok_or_else(|| data_failure(None, "weapons terrain size"))?,
         )
         .ok_or_else(|| data_failure(None, "weapons terrain words"))?;
-    let bts = bts
+    let block_types = bts
         .get(..count)
         .ok_or_else(|| data_failure(None, "weapons terrain BTS"))?;
-    let cells = words
+    let cells = level_words
         .as_chunks::<2>()
         .0
         .iter()
-        .zip(bts)
-        .map(|(bytes, bts)| data::level::Block::new(u16::from_le_bytes(*bytes), *bts).kind)
+        .zip(block_types)
+        .map(|(bytes, block_type)| {
+            data::level::Block::new(u16::from_le_bytes(*bytes), *block_type).kind
+        })
         .collect::<Vec<_>>();
     QuietBeamWorld::new(width, height, &cells)
         .map_err(|_| unsupported("weapons terrain production capability"))
@@ -396,14 +398,17 @@ fn observed_slot(
     })
 }
 
-pub fn expected(wram: &[u8], content: &Content) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn expected(wram: &[u8], content: &Content) -> Result<Vec<Observation>, Outcome> {
     project(&decode(wram, content)?)
 }
 
-pub fn actual(state: &beam::State, _outputs: &WeaponsOutputs) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn actual(
+    state: &beam::State,
+    _outputs: &WeaponsOutputs,
+) -> Result<Vec<Observation>, Outcome> {
     project(state)
 }
-pub fn initial(state: &beam::State) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn initial(state: &beam::State) -> Result<Vec<Observation>, Outcome> {
     project(state)
 }
 

@@ -150,8 +150,8 @@ pub(super) fn fresh(
 }
 
 pub(super) fn new_file_health(energy: u16) -> Result<player::health::State, Fault> {
-    let energy = types::WholeEnergy::new(energy).ok_or(Fault::NewGame)?;
-    Ok(player::health::State::start_of_play(energy))
+    let whole_energy = types::WholeEnergy::new(energy).ok_or(Fault::NewGame)?;
+    Ok(player::health::State::start_of_play(whole_energy))
 }
 
 impl State {

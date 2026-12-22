@@ -94,8 +94,8 @@ fn standing_pack() -> Pack {
 }
 
 fn installed_appearance(rom: &std::path::Path) -> (AppearanceContent, Pack) {
-    let rom = cartridge::open(rom).unwrap();
-    let assets = cartridge::from_rom(&rom).unwrap();
+    let cartridge = cartridge::open(rom).unwrap();
+    let assets = cartridge::from_rom(&cartridge).unwrap();
     let dir = tempfile::tempdir().unwrap();
     let base = dir.path().join("base.sm-content");
     let look = dir.path().join("crouching.sm-look");
@@ -104,17 +104,26 @@ fn installed_appearance(rom: &std::path::Path) -> (AppearanceContent, Pack) {
     std::fs::write(&look, canonical::try_to_bytes(&pack).unwrap()).unwrap();
     let plain = Production::load(&base, None).unwrap();
     let mounted = Production::load(&base, Some(&look)).unwrap();
-    let plain = plain.station().unwrap().content();
-    let mounted = mounted.station().unwrap().content();
-    assert!(plain.standing.as_ref().unwrap().eq(&assets.standing_samus));
+    let plain_content = plain.station().unwrap().content();
+    let mounted_content = mounted.station().unwrap().content();
     assert!(
-        plain
+        plain_content
+            .standing
+            .as_ref()
+            .unwrap()
+            .eq(&assets.standing_samus)
+    );
+    assert!(
+        plain_content
             .samus_uploads
             .as_ref()
             .unwrap()
             .eq(&assets.samus_body.uploads)
     );
-    assert_eq!(plain.appearance.paces(), &assets.samus_body.clips.paces);
+    assert_eq!(
+        plain_content.appearance.paces(),
+        &assets.samus_body.clips.paces
+    );
     let named = |step: &NamedStep| BodyLook {
         figure: FIGURES.id(&step.figure).unwrap(),
         step: step.step,
@@ -124,12 +133,12 @@ fn installed_appearance(rom: &std::path::Path) -> (AppearanceContent, Pack) {
     };
     let to = named(&change.target);
     assert_eq!(
-        mounted.appearance.frame(to),
-        plain.appearance.frame(named(&change.picture))
+        mounted_content.appearance.frame(to),
+        plain_content.appearance.frame(named(&change.picture))
     );
     assert_eq!(
-        mounted.appearance.get(to.figure),
-        plain.appearance.get(to.figure)
+        mounted_content.appearance.get(to.figure),
+        plain_content.appearance.get(to.figure)
     );
     let mut wrong = pack.clone();
     for hold in [0, 11, 128, u8::MAX] {
@@ -142,7 +151,7 @@ fn installed_appearance(rom: &std::path::Path) -> (AppearanceContent, Pack) {
             )))
         );
     }
-    let clip = plain.appearance.get(to.figure).unwrap();
+    let clip = plain_content.appearance.get(to.figure).unwrap();
     let row = (0..=u8::MAX)
         .map(Step)
         .find(|&step| matches!(clip.at(step), Some(types::program::Step::Family(_))))
@@ -156,7 +165,7 @@ fn installed_appearance(rom: &std::path::Path) -> (AppearanceContent, Pack) {
             control.replacements[0].target.clone()
         )))
     );
-    (plain.appearance.clone(), pack)
+    (plain_content.appearance.clone(), pack)
 }
 
 fn reject_pack_edits(run: &mut Production, pack: &Pack) {
@@ -213,9 +222,9 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
         Some(original)
     );
     let unmodified = standing_run(initial, one_figure(&content, figure, base.clone()));
-    let changed = standing_run(initial, one_figure(&content, figure, changed));
+    let changed_run = standing_run(initial, one_figure(&content, figure, changed));
     assert_eq!(
-        changed.restore_from(&unmodified.save().unwrap()),
+        changed_run.restore_from(&unmodified.save().unwrap()),
         Err(game::production::AdmissionFault::ContentChanged)
     );
     let mut plain = standing_run(initial, loaded);

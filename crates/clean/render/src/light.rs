@@ -212,8 +212,8 @@ impl FadeRow {
             return self.at_the_end(light, count);
         }
         match self.short_of_the_end(level) {
-            Some(level) => Fading {
-                light: ScreenLight::Lit(level),
+            Some(brightness) => Fading {
+                light: ScreenLight::Lit(brightness),
                 count: self.pace.restart,
                 progress: Progress::Going,
             },

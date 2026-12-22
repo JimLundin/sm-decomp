@@ -50,7 +50,7 @@ const fn load_work(from: LoadStep) -> LoadWork {
     }
 }
 
-pub fn load_frame(
+pub(crate) fn load_frame(
     step: LoadStep,
     screen: &mut ScreenLight,
     save: &impl SaveMemory,
@@ -76,7 +76,7 @@ pub fn load_frame(
     (stage, report)
 }
 
-pub const fn end_load(menu: &mut MenuState) -> FileSelectReport {
+pub(crate) const fn end_load(menu: &mut MenuState) -> FileSelectReport {
     menu.phase = MenuPhase::Brightening;
     FileSelectReport::NOTHING
 }

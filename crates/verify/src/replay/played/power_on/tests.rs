@@ -60,7 +60,7 @@ fn fresh_cartridge_is_independent_of_the_recording() {
     for cut in 1..=271 {
         let current = rows.record(cut).unwrap();
         let observed = ObservedCut::new(&previous, &current, cut);
-        run.step(observed, None).unwrap();
+        let _ = run.step(observed, None).unwrap();
         previous = current;
     }
     super::compare_battery(
@@ -84,7 +84,7 @@ fn first_requested_nmi_begins_the_logo_fade() {
         let current = rows.record(cut).unwrap();
         let observed = ObservedCut::new(&previous, &current, cut);
         assert_eq!(observed.finished(), cut == FIRST_REQUESTED);
-        run.step(observed, None).unwrap();
+        let _ = run.step(observed, None).unwrap();
         let super::front_end::State::PowerOn(boot) = run.state().unwrap() else {
             panic!("boot at cut {cut}");
         };
@@ -135,7 +135,7 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
     for cut in 1..HIDE {
         let current = rows.record(cut).unwrap();
         let observed = ObservedCut::new(&previous, &current, cut);
-        run.step(observed, None).unwrap();
+        let _ = run.step(observed, None).unwrap();
         if cut == FIRST_MISSILE {
             let mut state = run.state().unwrap().clone();
             let actor = &intro_actors(&mut state).rooms.as_ref().unwrap().actor;
@@ -172,26 +172,26 @@ fn flashback_hide_finishes_room_turn_and_suppresses_live_shot() {
         FightVisibility::InFront
     );
     let mut world = with_opening(&run, constructed, run.production.world().frame_clock);
-    world.advance_front_end(input).unwrap();
-    let mut constructed = world.front_end().unwrap().clone();
-    let intro = playing_intro(&mut constructed);
-    let room = intro.actors.rooms.as_ref().unwrap();
+    let _ = world.advance_front_end(input).unwrap();
+    let mut front_end = world.front_end().unwrap().clone();
+    let intro = playing_intro(&mut front_end);
+    let active_room = intro.actors.rooms.as_ref().unwrap();
     let battle = intro.actors.battle.as_ref().unwrap();
     assert_eq!(intro.scene.intro.fight, FightVisibility::Hidden);
     assert_eq!(
-        room.actor.health.protection.get(),
+        active_room.actor.health.protection.get(),
         1,
         "hide room protection turn"
     );
-    let shot = &room.actor.shots.slots[ShotSlot::Slot0];
+    let projectile = &active_room.actor.shots.slots[ShotSlot::Slot0];
     assert_ne!(
-        shot.body().unwrap().position,
+        projectile.body().unwrap().position,
         start,
         "hide room weapon turn"
     );
     let missiles = &run.admitted.scenes.actors.as_ref().unwrap().missiles;
     let available = intro_missiles::draw_twice(
-        &mut room.actor.shots.as_ref().clone(),
+        &mut active_room.actor.shots.as_ref().clone(),
         ScreenOrigin(Pair { x: 0, y: 0 }),
         missiles,
     )
@@ -232,8 +232,8 @@ fn power_on_resumes_after_opening_and_battle_setup() {
             assert_ne!(super::word(&frame.wram, DEMO_NEW_KEYS).unwrap() & SHOOT, 0);
         }
         let prior = cut.saturating_sub(1);
-        let checkpoint =
-            Some(prior).filter(|prior| checkpoints.contains(prior) || unfinished.contains(prior));
+        let checkpoint = Some(prior)
+            .filter(|earlier| checkpoints.contains(earlier) || unfinished.contains(earlier));
         let (_, journey, _) = uninterrupted
             .step(ObservedCut::new(&previous, &frame, cut), checkpoint)
             .unwrap();
@@ -284,7 +284,7 @@ fn check_scoped_restoration(run: &super::Run) {
         Err(RulesChanged)
     );
     let mut assets = run.content.assets.clone();
-    assets.samus_poses.pop();
+    let _ = assets.samus_poses.pop();
     assert!(matches!(
         Production::start(&assets, super::RULES),
         Err(game::content::LoadFault::Base(_))
@@ -565,7 +565,8 @@ fn discovery_seed(
         .video_frame;
     for cut in 1..=u64::from(first_turn.checked_sub(previous.video_frame).unwrap()) {
         let current = power_row.record(cut).unwrap();
-        run.step(ObservedCut::new(&previous, &current, cut), None)
+        let _ = run
+            .step(ObservedCut::new(&previous, &current, cut), None)
             .unwrap();
         previous = current;
     }
@@ -626,7 +627,7 @@ fn checked_discovery_room<'a>(
     let room = intro.actors.rooms.as_ref().unwrap();
     check_discovery_proposal(&room.actor.samus.movement, current, cut);
     match cut {
-        cut if cut == first => {
+        first_cut if first_cut == first => {
             assert!(!finished);
             assert!(room.pending());
             assert_eq!(room.active(), Some(rooms::Start::Discovery));
@@ -635,7 +636,7 @@ fn checked_discovery_room<'a>(
                 scenes::intro::state::IntroStage::IntoDiscovery
             );
         }
-        cut if cut == first.saturating_add(1) => {
+        following if following == first.saturating_add(1) => {
             assert!(finished);
             assert!(!room.pending());
         }
@@ -691,17 +692,17 @@ fn check_constructed_release(run: &super::Run, cut: u64, input: super::front_end
     let stock = actors.entry.supplies.ammunition;
 
     let mut world = with_opening(run, state, run.production.world().frame_clock);
-    world.advance_front_end(input).unwrap();
-    let mut state = world.front_end().unwrap().clone();
+    let _ = world.advance_front_end(input).unwrap();
+    let mut front_end = world.front_end().unwrap().clone();
 
-    let actors = intro_actors(&mut state);
-    let actor = &actors.rooms.as_ref().unwrap().actor;
+    let active_actors = intro_actors(&mut front_end);
+    let active_actor = &active_actors.rooms.as_ref().unwrap().actor;
     assert_eq!(
-        actor.samus.appearance.cannon.remaining(),
+        active_actor.samus.appearance.cannon.remaining(),
         1,
         "appearance cannon delay advances once at {cut}"
     );
-    let mut carried = actor.samus.clone();
+    let mut carried = active_actor.samus.clone();
     let pending = carried.movement.pending_proposal.take();
     assert_eq!(
         pending
@@ -715,14 +716,14 @@ fn check_constructed_release(run: &super::Run, cut: u64, input: super::front_end
         "remaining player state carries at {cut}"
     );
     assert_eq!(
-        actor.shots.cooldown,
+        active_actor.shots.cooldown,
         ShotCooldown(1),
         "weapon spacing advances once at {cut}"
     );
-    assert_eq!(actor.turns.poses, poses);
-    assert_eq!(actor.carry.selection, selected);
-    assert_eq!(actor.carry.demo, DemoPad::default());
-    assert_eq!(actors.entry.supplies.ammunition, stock);
+    assert_eq!(active_actor.turns.poses, poses);
+    assert_eq!(active_actor.carry.selection, selected);
+    assert_eq!(active_actor.carry.demo, DemoPad::default());
+    assert_eq!(active_actors.entry.supplies.ammunition, stock);
 }
 
 fn check_discovery_proposal(
@@ -795,7 +796,7 @@ fn check_held_discovery_return(run: &super::Run, (controller, cut): (super::Cont
     use scenes::intro::state::IntroStage;
     use scenes::intro::{CutPermissions, Offer};
 
-    let advance = |run: &mut super::Run, permissions, work_end| {
+    let advance = |current: &mut super::Run, permissions, work_end| {
         let timing = [permissions];
         let frame = super::front_end::Cut {
             end: super::FrameInput {
@@ -807,7 +808,7 @@ fn check_held_discovery_return(run: &super::Run, (controller, cut): (super::Cont
             in_flight: super::screens::pressed(controller),
             intro: super::intro_timing(Some(&timing)),
         };
-        run.production.advance_front_end(frame).unwrap()
+        current.production.advance_front_end(frame).unwrap()
     };
     let stage = |state: &super::front_end::State| {
         let super::front_end::State::Screens(screens) = state else {
@@ -1023,7 +1024,7 @@ fn intro_required_cut_rejects_missing_and_conflicting_offers() {
     for cut in 1..569 {
         let current = rows.record(cut).unwrap();
         let observed = ObservedCut::new(&previous, &current, cut);
-        run.step(observed, None).unwrap();
+        let _ = run.step(observed, None).unwrap();
         previous = current;
     }
     let current = rows.record(569).unwrap();
@@ -1052,7 +1053,8 @@ fn intro_required_cut_rejects_missing_and_conflicting_offers() {
         );
         assert_eq!(forked.production, run.production);
     }
-    run.step(ObservedCut::new(&previous, &current, 569), None)
+    let _ = run
+        .step(ObservedCut::new(&previous, &current, 569), None)
         .unwrap();
 }
 
@@ -1103,7 +1105,8 @@ fn flashback_picture_exposes_encounter_draw_and_colours_when_work_resumes() {
                 .unwrap();
             hidden[2] ^= 1;
             let restored = cut.checked_sub(1);
-            run.fork(cut)
+            let _ = run
+                .fork(cut)
                 .unwrap()
                 .step(ObservedCut::new(&previous, &changed, cut), restored)
                 .unwrap();
@@ -1140,7 +1143,7 @@ fn flashback_picture_exposes_encounter_draw_and_colours_when_work_resumes() {
             check_suit_tint(&run, &previous, &current, cut);
         }
         let cut_observation = ObservedCut::new(&previous, &current, cut);
-        run.step(cut_observation, None).unwrap();
+        let _ = run.step(cut_observation, None).unwrap();
         previous = current;
     }
 }
@@ -1154,7 +1157,8 @@ fn check_suit_tint(
     let restored = cut.checked_sub(1);
     let mut changed = current.clone();
     changed.cgram[192] ^= 1;
-    run.fork(cut)
+    let _ = run
+        .fork(cut)
         .unwrap()
         .step(ObservedCut::new(previous, &changed, cut), restored)
         .unwrap();

@@ -102,10 +102,10 @@ fn retired_versions_and_unknown_memory_tags_are_refused() {
         decode(&retired, &mut Memories::default()).map(|_| ()),
         Err(CodecError::BadVersion(1))
     );
-    let mut retired = encoded[0].clone();
-    retired[14] = 2;
+    let mut old_record = encoded[0].clone();
+    old_record[14] = 2;
     assert_eq!(
-        decode(&retired, &mut Memories::default()).map(|_| ()),
+        decode(&old_record, &mut Memories::default()).map(|_| ()),
         Err(CodecError::BadVersion(2))
     );
     for tag in [0, 1, b'?'] {

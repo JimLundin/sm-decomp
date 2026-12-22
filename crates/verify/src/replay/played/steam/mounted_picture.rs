@@ -103,7 +103,7 @@ fn observed_draws(
     let read = |frame: &FrameRecord, slot, field: SlotField| {
         ENEMY_DATA
             .word(field, slot)
-            .and_then(|field| field.read(&frame.wram))
+            .and_then(|descriptor| descriptor.read(&frame.wram))
             .map_err(|_| bad())
     };
     let camera = Pair {

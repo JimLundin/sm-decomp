@@ -9,9 +9,9 @@ pub(super) fn queue(
     run: Option<&RidleyRun>,
     art: Option<&Art>,
 ) -> Result<(), Fault> {
-    let Some(reveal) = run.and_then(|run| run.rib_reveal) else {
+    let Some(reveal) = run.and_then(|current| current.rib_reveal) else {
         return Ok(());
     };
-    art.and_then(|art| ridley::queue_ribs(batch, reveal, art))
+    art.and_then(|sheet| ridley::queue_ribs(batch, reveal, sheet))
         .ok_or(Fault::Actor(ActorFault::RIDLEY_RIBS))
 }

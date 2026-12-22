@@ -121,7 +121,8 @@ fn a_broken_continuation_reports_the_run_cut_instead_of_the_local_frame() {
     recording(&cache, following, BAD_RECORD);
     let sought = rows.record(request);
     let at_join = rows.record(join);
-    let indexed = Cache::open(&cache, following).map(|mut cache| record(&mut cache, local_request));
+    let indexed =
+        Cache::open(&cache, following).map(|mut opened| record(&mut opened, local_request));
     drop(rows);
     let missing_error = missing_cache.unwrap_err();
     std::fs::remove_dir_all(cache).unwrap();

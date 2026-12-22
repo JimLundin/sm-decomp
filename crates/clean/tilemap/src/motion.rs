@@ -72,11 +72,11 @@ impl RoomCells {
         if reach == 0 {
             return None;
         }
-        let reach = isize::from(reach);
+        let distance = isize::from(reach);
         let target = match way {
-            StandInWay::Across => count.checked_add_signed(reach)?,
+            StandInWay::Across => count.checked_add_signed(distance)?,
             StandInWay::Down => {
-                count.checked_add_signed(reach.checked_mul(isize::from(self.width()))?)?
+                count.checked_add_signed(distance.checked_mul(isize::from(self.width()))?)?
             }
         };
         self.cell_at(target)
@@ -84,7 +84,7 @@ impl RoomCells {
 }
 
 #[must_use]
-pub const fn by_kind(kind: CellKind) -> Block {
+pub(crate) const fn by_kind(kind: CellKind) -> Block {
     match kind {
         CellKind::Air
         | CellKind::AirWithSpikes

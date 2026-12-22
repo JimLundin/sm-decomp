@@ -22,10 +22,12 @@ pub const GRAPHICS_BANKS: std::ops::RangeInclusive<u8> = 0x9B..=0x9F;
 
 fn readable_pointers(read: Reader<'_>, first: u16, frame: usize) -> Option<(u16, Option<u16>)> {
     let (top, bottom) = frame_pointers(read, first, frame).ok()?;
-    read.bytes(RomAddress::new(BANK, top), DEFINITION_BYTES)
+    let _ = read
+        .bytes(RomAddress::new(BANK, top), DEFINITION_BYTES)
         .ok()?;
-    if let Some(bottom) = bottom {
-        read.bytes(RomAddress::new(BANK, bottom), DEFINITION_BYTES)
+    if let Some(lower) = bottom {
+        let _ = read
+            .bytes(RomAddress::new(BANK, lower), DEFINITION_BYTES)
             .ok()?;
     }
     Some((top, bottom))
@@ -42,9 +44,9 @@ fn frame_pointers(
     )?;
     let [top_list, top_entry, bottom_list, bottom_entry] = read.array(address)?;
     let pointer = |lists, list, entry| -> Result<u16, Refused> {
-        let list = read.word(read.advance(lists, usize::from(list).wrapping_mul(2))?)?;
+        let pointer = read.word(read.advance(lists, usize::from(list).wrapping_mul(2))?)?;
         let offset = u16::from(entry).wrapping_mul(7);
-        Ok(list.wrapping_add(offset))
+        Ok(pointer.wrapping_add(offset))
     };
     let top = pointer(TOP_LISTS, top_list, top_entry)?;
     let bottom = if bottom_list == NO_BOTTOM {
@@ -135,13 +137,13 @@ pub(in crate::samus) fn load(
 
 pub fn graphics(rom: Lorom<'_>, banks: std::ops::RangeInclusive<u8>) -> Result<Graphics, Refused> {
     let read = Reader::new(rom, "Samus graphics");
-    let banks = banks
+    let selected_banks = banks
         .map(|bank| {
             let bytes = read.bytes(RomAddress::new(bank, ROM_HALF), BANK_BYTES)?;
             Ok((bank, bytes.to_vec()))
         })
         .collect::<Result<_, Refused>>()?;
-    Ok(Graphics::new(banks))
+    Ok(Graphics::new(selected_banks))
 }
 
 #[cfg(test)]

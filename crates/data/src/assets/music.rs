@@ -135,69 +135,20 @@ pub fn track_number(selection: &MusicTrackSelection) -> Option<u16> {
 
 #[must_use]
 pub fn room_music(set: u8, track: u8) -> Option<RoomMusic> {
-    let set = match set {
+    let selected_set = match set {
         0 => None,
         id => Some(set_at(u16::from(id))?),
     };
-    let track = match track {
+    let selected_track = match track {
         0 => None,
         0x80 => Some(MusicHeard::Silence),
         id => Some(track_at(u16::from(id))?),
     };
-    Some(RoomMusic { set, track })
+    Some(RoomMusic {
+        set: selected_set,
+        track: selected_track,
+    })
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn read_back(id: u16) -> Option<u16> {
-        let MusicHeard::Track(track) = track_at(id)? else {
-            return None;
-        };
-        track_number(&track)
-    }
-
-    #[test]
-    fn native_music_round_trips_without_labels_for_local_places() {
-        let bank = bank().unwrap();
-        for (set, id) in SETS {
-            assert_eq!(set_at(id).as_ref(), Some(&set));
-            assert_eq!(set_number(&set), Some(id));
-        }
-        for (set, name, place) in LOCAL {
-            let track = bank.resolve_track(&name).unwrap();
-            assert_eq!(named_track_number(&name), track_number(&track));
-            assert_eq!(track_number(&track), Some(place + LAST_SHARED));
-            assert_eq!(bank.track_label(Some(&set), &track), Some(&name));
-        }
-        for id in 1..=LAST_TRACK {
-            assert_eq!(read_back(id), Some(id));
-        }
-        assert_eq!(track_at(0x80), None);
-        assert_eq!(
-            track_number(&MusicTrackSelection::Place(MusicPlace::new(124).unwrap())),
-            None
-        );
-        assert_eq!(
-            track_number(&MusicTrackSelection::Place(
-                MusicPlace::new(u16::MAX).unwrap()
-            )),
-            None
-        );
-        assert_eq!(room_music(0x2e, 0), None);
-        assert_eq!(room_music(0, 0x81), None);
-    }
-
-    #[test]
-    fn a_room_can_name_silence_or_inherit_each_music_field() {
-        let silent = room_music(0, 0x80).unwrap();
-        assert_eq!(silent.set, None);
-        assert_eq!(silent.track, Some(MusicHeard::Silence));
-        let inherited = room_music(0x2d, 0).unwrap();
-        assert_eq!(inherited.set, Some(MusicSet::CERES));
-        assert_eq!(inherited.track, None);
-        let local = room_music(0x2d, 5).unwrap();
-        assert_eq!(local.track, track_at(5));
-    }
-}
+mod tests;

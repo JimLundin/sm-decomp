@@ -67,10 +67,10 @@ fn intro_checkpoints_round_trip_and_require_the_admitted_content() {
     assert_eq!(intro.restore_from(&intro_saved), Ok(intro.clone()));
     let bytes = crate::exact::checkpoint::save_world(intro.world()).unwrap();
     let mut receiving = intro.content().clone();
-    let Some(SceneContent::Intro(_, bank)) = &mut receiving.scene else {
+    let Some(SceneContent::Intro(_, intro_bank)) = &mut receiving.scene else {
         panic!("intro music bank");
     };
-    *bank = Arc::new(
+    *intro_bank = Arc::new(
         MusicBank::new(
             vec![MusicSet::CERES],
             vec![MusicBankRow::Local {

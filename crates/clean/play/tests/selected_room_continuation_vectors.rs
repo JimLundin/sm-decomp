@@ -457,9 +457,13 @@ fn run_ordinary(player: PlayerTurn, refuses: Option<Visit>) -> OrdinaryRun {
     let mut room = OrdinaryReceivers::new(player, refuses);
     let samples = ordinary_samples(&mut room, Candidate::unsampled());
     let sample_visits = room.visits();
-    let outcome = samples.and_then(|samples: OrdinarySamples<OrdinaryReceivers>| {
-        assert_eq!(samples.hud_outputs(), &hud_outputs(), "the clock's reading");
-        ordinary_doors(&mut room, samples).map(Some)
+    let outcome = samples.and_then(|ordinary: OrdinarySamples<OrdinaryReceivers>| {
+        assert_eq!(
+            ordinary.hud_outputs(),
+            &hud_outputs(),
+            "the clock's reading"
+        );
+        ordinary_doors(&mut room, ordinary).map(Some)
     });
     let reaction_visits = room.visits()[sample_visits.len()..].to_vec();
     OrdinaryRun {
@@ -719,8 +723,8 @@ fn each_continuation_vector_visits_its_receivers_in_order() {
     assert_eq!(file.continuation.len(), 5, "every constructed vector");
     for row in &file.continuation {
         match row {
-            ContinuationVector::Ordinary(row) => check_ordinary_for_each_player(row),
-            ContinuationVector::Passage(row) => check_passage(row),
+            ContinuationVector::Ordinary(ordinary) => check_ordinary_for_each_player(ordinary),
+            ContinuationVector::Passage(passage) => check_passage(passage),
         }
     }
 }

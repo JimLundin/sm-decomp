@@ -24,7 +24,7 @@ pub enum Dashing {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Stride {
+pub(crate) enum Stride {
     Nothing,
     DashAlone,
     DashThenHalt,
@@ -32,7 +32,7 @@ pub enum Stride {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum RunButtonDash {
+pub(crate) enum RunButtonDash {
     Unchanged,
     Gained,
 }
@@ -43,7 +43,7 @@ enum SpeedGain {
     Capped,
 }
 
-pub fn running_with_run_held(gait: Gait, pad: Buttons) -> bool {
+pub(crate) fn running_with_run_held(gait: Gait, pad: Buttons) -> bool {
     gait == Gait::Running && pad.any(RUN)
 }
 
@@ -178,13 +178,13 @@ impl Run {
         if self.carry == Carry::CarriesOn {
             self.speed -= self.speed.min(r.push_brake);
         } else {
-            self.gain(r.push, r);
+            let _ = self.gain(r.push, r);
         }
     }
 
     fn leap(&mut self, t: &MovementTurn<impl World>) -> Stride {
         if t.frame.pad.any(SIDES) {
-            self.gain(t.rules.leap, t.rules);
+            let _ = self.gain(t.rules.leap, t.rules);
             Stride::SpeedAndDash
         } else {
             self.speed = ZERO;

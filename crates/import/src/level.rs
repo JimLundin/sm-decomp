@@ -9,20 +9,20 @@ pub struct Level {
     pub layer2: Option<Vec<Layer2Block>>,
 }
 
-pub fn decode(bytes: &[u8]) -> Result<Level, Refused> {
+pub(crate) fn decode(bytes: &[u8]) -> Result<Level, Refused> {
     let layout = || Refused::new("level blocks", Why::Layout);
     let (size, rest) = bytes
         .split_first_chunk::<2>()
         .ok_or_else(|| Refused::new("level size", Why::Layout))?;
-    let size = u16::from_le_bytes(*size);
-    if size & 1 != 0 {
+    let length = u16::from_le_bytes(*size);
+    if length & 1 != 0 {
         return Err(Refused::new("level size", Why::Range));
     }
-    let blocks = usize::from(size >> 1);
-    let (layer1, rest) = rest
-        .split_at_checked(usize::from(size))
+    let blocks = usize::from(length >> 1);
+    let (layer1, remaining) = rest
+        .split_at_checked(usize::from(length))
         .ok_or_else(layout)?;
-    let (bts, layer2) = rest.split_at_checked(blocks).ok_or_else(layout)?;
+    let (bts, layer2) = remaining.split_at_checked(blocks).ok_or_else(layout)?;
     let words = |data: &[u8]| -> Vec<u16> {
         data.as_chunks::<2>()
             .0
@@ -30,9 +30,9 @@ pub fn decode(bytes: &[u8]) -> Result<Level, Refused> {
             .map(|pair| u16::from_le_bytes(*pair))
             .collect()
     };
-    let layer2 = match layer2.len() {
+    let background = match layer2.len() {
         0 => None,
-        len if len == usize::from(size) => Some(
+        len if len == usize::from(length) => Some(
             words(layer2)
                 .into_iter()
                 .map(Layer2Block::from_word)
@@ -40,12 +40,15 @@ pub fn decode(bytes: &[u8]) -> Result<Level, Refused> {
         ),
         _ => return Err(layout()),
     };
-    let layer1 = words(layer1)
+    let words_layer = words(layer1)
         .into_iter()
         .zip(bts)
-        .map(|(word, &bts)| Block::new(word, bts))
+        .map(|(word, &value)| Block::new(word, value))
         .collect();
-    Ok(Level { layer1, layer2 })
+    Ok(Level {
+        layer1: words_layer,
+        layer2: background,
+    })
 }
 
 #[must_use]
@@ -53,7 +56,7 @@ const fn names_scroll_table(pointer: RomAddress) -> bool {
     pointer.offset & 0x8000 != 0
 }
 
-pub fn scroll_areas(
+pub(crate) fn scroll_areas(
     rom: Lorom<'_>,
     pointer: RomAddress,
     size: Screens,

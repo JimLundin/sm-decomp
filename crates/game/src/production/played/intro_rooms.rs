@@ -35,9 +35,9 @@ fn world(opened: CollisionGrid, slopes: &SlopeShapes) -> Result<MovementWorld, F
             cell::room_cell(block, slope.map(types::room_cell::Mark::Slope)).ok_or(Fault::Layout)
         })
         .collect::<Result<Vec<_>, _>>()?;
-    let cells = tilemap::RoomCells::new(width, cells).ok_or(Fault::Layout)?;
+    let room_cells = tilemap::RoomCells::new(width, cells).ok_or(Fault::Layout)?;
     let content_of = crate::content::loader::exits([]);
-    MovementWorld::new(cells, content_of, Vec::new()).map_err(|_| Fault::Layout)
+    MovementWorld::new(room_cells, content_of, Vec::new()).map_err(|_| Fault::Layout)
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
@@ -574,7 +574,7 @@ impl Scoped {
         let turn = advance_scoped(&mut state, &mut self.finished_frames, input, environment)?;
         self.room = state.room;
         let Actor {
-            samus,
+            samus: player,
             health,
             carry,
             turns,
@@ -583,11 +583,11 @@ impl Scoped {
         self.health = health;
         self.carry = carry;
         self.turns = turns;
-        self.last_draw_jump = samus.last_draw_jump;
-        self.travelled = samus.travelled;
-        *movement = samus.movement;
-        *appearance = samus.appearance;
-        *figure = samus.figure;
+        self.last_draw_jump = player.last_draw_jump;
+        self.travelled = player.travelled;
+        *movement = player.movement;
+        *appearance = player.appearance;
+        *figure = player.figure;
         Ok(turn)
     }
 }

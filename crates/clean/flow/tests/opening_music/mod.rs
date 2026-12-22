@@ -25,7 +25,7 @@ use types::Set;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct OpeningVector {
+pub(crate) struct OpeningVector {
     id: String,
     #[serde(rename = "source")]
     _source: String,
@@ -344,10 +344,10 @@ impl Before {
 }
 
 fn heard(track: Option<MusicTrackSelection>) -> MusicHeard {
-    let Some(track) = track else {
+    let Some(current) = track else {
         return MusicHeard::Silence;
     };
-    MusicHeard::Track(track)
+    MusicHeard::Track(current)
 }
 
 fn intro_timing(declaration: Option<&CutPermissions>) -> IntroCutTiming<'_> {
@@ -376,19 +376,19 @@ fn frame_end(finished: u8) -> FrameEnd {
 }
 
 impl OpeningVector {
-    pub fn check(&self) {
+    pub(crate) fn check(&self) {
         let bank = bank();
         let checkpoint = self.before.checkpoint();
         let active = self.before.mode;
-        let checkpoint =
+        let saved =
             if self.cut.first().and_then(|cut| cut.restore) == Some(ContinuationRestore::Restore) {
                 round_trip(&checkpoint)
             } else {
                 checkpoint
             };
-        let state = match OpeningMusicState::admit(checkpoint.clone(), active, &bank) {
+        let state = match OpeningMusicState::admit(saved.clone(), active, &bank) {
             Ok(state) => state,
-            Err(refusal) => return self.check_invalid(&checkpoint, &bank, refusal),
+            Err(refusal) => return self.check_invalid(&saved, &bank, refusal),
         };
         let mut journey = Journey {
             active,
@@ -588,7 +588,7 @@ impl Work {
                 self.intro_report(*permissions, music, scene)
             }
             (Mode::FlightToCeres, OpeningSceneWork::Flight(music)) => self.flight_report(music),
-            (owner, reached) => panic!("{at}: {owner:?} expected work, got {reached:?}"),
+            (owner, actual) => panic!("{at}: {owner:?} expected work, got {actual:?}"),
         }
     }
 

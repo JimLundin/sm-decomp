@@ -1,0 +1,29 @@
+[[mirror]]
+path = "crates/clean/actors/src/bosses/ridley/tail/flight.rs"
+function = "run"
+entry = "GetawayBackdrop"
+
+[[mirror]]
+path = "crates/clean/camera/src/lib.rs"
+function = "step"
+entry = "TheLeadSetting"
+
+[[mirror]]
+path = "crates/clean/hud/src/status_bar.rs"
+function = "draw_status_bar"
+entry = "SwitchClick"
+
+[[mirror]]
+path = "crates/clean/player/src/movement/change.rs"
+function = "take_pose"
+entry = "WallJump"
+
+[[mirror]]
+path = "crates/clean/player/src/movement/step.rs"
+function = "react_after_draw"
+entry = "GetawayTravels"
+
+[[mirror]]
+path = "crates/clean/session/src/progress/inventory.rs"
+function = "take"
+entry = "TakingItems"

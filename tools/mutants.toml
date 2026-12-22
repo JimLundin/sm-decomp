@@ -857,8 +857,8 @@ name = "played-flight-label-intent-withheld"
 rule = "screens-flight/LabelIsTyped"
 responsibility = "played"
 file = "crates/verify/src/replay/played/flight.rs"
-before = "let observations = (report.typed, played_music(&report.music)?);"
-after = "let observations = (None, played_music(&report.music)?);"
+before = "let observations = (work.typed, played_music(&work.music)?);"
+after = "let observations = (None, played_music(&work.music)?);"
 case = "any-fly-to-ceres/0-802"
 
 [[fault]]
@@ -1099,8 +1099,8 @@ name = "played-status-bar-omits-opening-picture"
 rule = "screens-arrival/TheStatusBarGoesUp"
 responsibility = "played"
 file = "crates/game/src/production/played/arrival.rs"
-before = "            room_video.opening_hud(opening, display)?;"
-after = "            let _ = opening;"
+before = "            room_video.opening_hud(active, display)?;"
+after = "            let _ = active;"
 case = "any-ceres-arrival/0-222"
 
 [[fault]]
@@ -1126,9 +1126,9 @@ name = "intro-drops-zebes-start"
 rule = "screens-intro/BattleBegins"
 responsibility = "intro"
 file = "crates/game/src/frame/intro_script.rs"
-before = "if let Some(report) = &output {"
-after = '''let mut output = output;
-        if let Some(report) = &mut output {
+before = "if let Some(report) = &completed {"
+after = '''let mut completed = completed;
+        if let Some(report) = &mut completed {
             report.events.retain(|event| *event != scenes::intro::IntroEvent::Flashback(scenes::intro::FlashbackRequest::StartZebesFight));'''
 case = "intro/flashback-from-page-one"
 
@@ -1228,11 +1228,16 @@ name = "flashback-contact-line-shifted"
 rule = "screens-flashback/BrainEndures"
 responsibility = "flashback"
 file = "crates/game/src/production/played/flashback.rs"
-before = '''scenes::flashback::beat(state, rules, cut, &content.scene)'''
+before = '''scenes::flashback::beat(
+            state,
+            rules,
+            current,
+            &content.scene,
+        )'''
 after = '''{
     let mut rules = rules;
     rules.contact.limit.0 = rules.contact.limit.0.saturating_add(1);
-    scenes::flashback::beat(state, rules, cut, &content.scene)
+    scenes::flashback::beat(state, rules, current, &content.scene)
 }'''
 case = "flashback/zebes-encounter"
 
@@ -1479,9 +1484,9 @@ name = "intro-discovery-start-missing-at-interrupt"
 rule = "screens-intro/DiscoveryBegins"
 responsibility = "intro"
 file = "crates/game/src/frame/intro_script.rs"
-before = "if let Some(report) = &output {"
-after = '''let mut output = output;
-        if let Some(report) = &mut output {
+before = "if let Some(report) = &completed {"
+after = '''let mut completed = completed;
+        if let Some(report) = &mut completed {
             if matches!(cut.turn, ScriptTurn::Interrupted(_)) {
                 report.events.retain(|event| *event != scenes::intro::IntroEvent::Discovery(scenes::intro::DiscoveryRequest::StartDiscovery));
             }'''
@@ -1492,9 +1497,9 @@ name = "intro-resume-republishes-discovery-start"
 rule = "screens-intro/DiscoveryBegins"
 responsibility = "intro"
 file = "crates/game/src/frame/intro_script.rs"
-before = "if let Some(report) = &output {"
-after = '''let mut output = output;
-        if let Some(report) = &mut output {
+before = "if let Some(report) = &completed {"
+after = '''let mut completed = completed;
+        if let Some(report) = &mut completed {
             if matches!(cut.turn, ScriptTurn::Resume(_)) {
                 report.events.push(scenes::intro::IntroEvent::Discovery(scenes::intro::DiscoveryRequest::StartDiscovery));
             }'''
@@ -1597,7 +1602,7 @@ case = "any-power-on/0-2219"
 name = "played-intro-quiet-actor-not-carried"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_actor.rs"
-before = '''        let motion = room
+before = '''        let room_motion = room
             .actor_turn(
                 (pad, parity),
                 rooms::RoomMotion {
@@ -1608,7 +1613,7 @@ before = '''        let motion = room
             )'''
 after = '''        let mut discarded_actor = room.clone();
         let target = if room.pending() { &mut *room } else { &mut discarded_actor };
-        let motion = target
+        let room_motion = target
             .actor_turn(
                 (pad, parity),
                 rooms::RoomMotion {
@@ -1750,7 +1755,7 @@ before = '''        let control = room
         let item_controls = room
             .actor
             .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
-        let motion = room
+        let room_motion = room
             .actor_turn(
                 (pad, parity),
                 rooms::RoomMotion {
@@ -1795,7 +1800,7 @@ after = '''        let control = room
         let item_controls = room
             .actor
             .recorded_item_controls(control.item_controls, owners.stock_at_start(motion.items));
-        let motion = room
+        let room_motion = room
             .actor_turn(
                 (pad, parity),
                 rooms::RoomMotion {
@@ -1886,7 +1891,7 @@ case = "any-power-on/0-2866"
 name = "played-intro-locked-actor-not-carried"
 responsibility = "played"
 file = "crates/game/src/production/played/front_end/intro_actor.rs"
-before = '''        let motion = room
+before = '''        let room_motion = room
             .actor_turn(
                 (pad, parity),
                 rooms::RoomMotion {
@@ -1901,7 +1906,7 @@ after = '''        let mut discarded_actor = room.clone();
         } else {
             &mut discarded_actor
         };
-        let motion = target
+        let room_motion = target
             .actor_turn(
                 (pad, parity),
                 rooms::RoomMotion {
@@ -2199,7 +2204,7 @@ name = "landing-random-not-drawn"
 rule = "world-landing-load/LoadSelectsCrateria"
 responsibility = "landing-site"
 file = "crates/game/src/production/played/landing_site.rs"
-before = "        shared_random::advance_random(random);"
+before = "        let _ = shared_random::advance_random(random);"
 after = "        let _ = random;"
 case = "landing-site/receiving-prefix"
 
@@ -2208,18 +2213,18 @@ name = "landing-random-drawn-twice"
 rule = "world-landing-load/LoadSelectsCrateria"
 responsibility = "landing-site"
 file = "crates/game/src/production/played/landing_site.rs"
-before = "        shared_random::advance_random(random);"
-after = '''        shared_random::advance_random(random);
-        shared_random::advance_random(random);'''
+before = "        let _ = shared_random::advance_random(random);"
+after = '''        let _ = shared_random::advance_random(random);
+        let _ = shared_random::advance_random(random);'''
 case = "landing-site/receiving-prefix"
 
 [[fault]]
 name = "landing-checkpoint-loses-load-progress"
 responsibility = "landing-site"
 file = "crates/game/src/exact/checkpoint.rs"
-before = "let mut world = restore_music(*world, content)?;"
-after = '''let mut world = restore_music(*world, content)?;
-            if let Some(crate::ModeState::Escape(state)) = &mut world.mode
+before = "let mut restored_world = restore_music(*world, content)?;"
+after = '''let mut restored_world = restore_music(*world, content)?;
+            if let Some(crate::ModeState::Escape(state)) = &mut restored_world.mode
                 && let crate::production::escape_departure::State::LandingSite(run) = state.as_mut()
                 && let crate::production::played::landing_site::State::Begun(begun) = &mut run.loader
                 && let crate::production::played::landing_site::Phase::Sprites(upload) = &mut begun.load.phase
@@ -2725,9 +2730,9 @@ name = "shaft-wall-jump-dust-ignores-dry-touchdown"
 responsibility = "played"
 rule = "samus-appearance/WallJumpDust"
 file = "crates/game/src/production/played/shaft/dust.rs"
-before = '''    let drawing = her
+before = '''    let drawing = player
         .touchdown_moves()'''
-after = '''    let drawing = match her.touchdown_moves() {
+after = '''    let drawing = match player.touchdown_moves() {
         player::appearance::AppearanceMoves::Moved { pose_change, centre, .. } => {
             player::appearance::AppearanceMoves::Moved { pose_change, centre, touchdown: player::appearance::TouchdownGraphics::Held }
         }
@@ -3051,9 +3056,9 @@ name = "intro-forgets-carried-music"
 rule = "modes/OpeningMusicPass"
 responsibility = "intro"
 file = "crates/game/src/frame/intro_script.rs"
-before = "        Ok(output)"
+before = "        Ok(completed)"
 after = '''        self.opening = OpeningMusicState::POWER_ON;
-        Ok(output)'''
+        Ok(completed)'''
 case = "intro/flashback-from-page-one"
 
 [[fault]]

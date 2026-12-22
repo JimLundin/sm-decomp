@@ -73,17 +73,17 @@ fn the_tables_decode_as_the_bank_logs_say() {
     let delays = crate::samus::rom_tables::animation::delays(cartridge.lorom(), &poses).unwrap();
     let tiles = load(cartridge.lorom(), &delays, &poses).unwrap();
     let definition = |pose, frame| {
-        let frame = tiles.frame(PoseId(pose), AnimationFrame(frame)).unwrap();
-        let top = tiles.definition(frame.top).copied().unwrap();
-        let bottom = frame
+        let tile_frame = tiles.frame(PoseId(pose), AnimationFrame(frame)).unwrap();
+        let top = tiles.definition(tile_frame.top).copied().unwrap();
+        let bottom = tile_frame
             .bottom
             .and_then(|id| tiles.definition(id))
             .copied()
             .unwrap();
         (
-            tiles.pointer(frame.top),
+            tiles.pointer(tile_frame.top),
             top,
-            frame.bottom.and_then(|id| tiles.pointer(id)),
+            tile_frame.bottom.and_then(|id| tiles.pointer(id)),
             bottom,
         )
     };
@@ -128,26 +128,32 @@ fn the_tables_decode_as_the_bank_logs_say() {
     }
     assert!(tiles.definition_count() > 300);
     let graphics = super::graphics(cartridge.lorom(), GRAPHICS_BANKS).unwrap();
-    let tiles = &tiles;
+    let selected = &tiles;
     let uploads = (0..u16::try_from(POSE_COUNT).unwrap())
         .flat_map(|pose| {
             (0..).map_while(move |frame| {
-                tiles
+                selected
                     .frame(PoseId(pose), AnimationFrame(frame))
                     .map(|found| (found.top, found.bottom))
             })
         })
         .flat_map(|(top, bottom)| std::iter::once(top).chain(bottom));
     for id in uploads {
-        let definition = tiles.definition(id).unwrap();
+        let selected_definition = selected.definition(id).unwrap();
         assert!(
             graphics
-                .bytes(definition.source, usize::from(definition.first))
+                .bytes(
+                    selected_definition.source,
+                    usize::from(selected_definition.first)
+                )
                 .is_some()
         );
         assert!(
             graphics
-                .bytes(definition.second_source(), usize::from(definition.second))
+                .bytes(
+                    selected_definition.second_source(),
+                    usize::from(selected_definition.second)
+                )
                 .is_some()
         );
     }

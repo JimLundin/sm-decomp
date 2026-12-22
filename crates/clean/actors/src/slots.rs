@@ -163,9 +163,9 @@ fn fill<'p, T: 'p>(
     free: impl Iterator<Item = &'p mut Option<T>>,
     arrivals: impl IntoIterator<Item = T>,
 ) {
-    let mut arrivals = arrivals.into_iter();
+    let mut pending = arrivals.into_iter();
     for place in free {
-        let Some(arrival) = arrivals.next() else {
+        let Some(arrival) = pending.next() else {
             break;
         };
         *place = Some(arrival);

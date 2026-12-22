@@ -500,7 +500,7 @@ fn inherit_requirements(
         let declared = case.played_witnesses.take();
         case.played_witnesses = Some(match (declared, shared_witnesses) {
             (None, Some(shared)) => shared.clone(),
-            (declared, _) => Witnesses::resolve(declared)?,
+            (witnesses, _) => Witnesses::resolve(witnesses)?,
         });
     }
     case.native_packet = case.native_packet.take().or_else(|| {
@@ -816,9 +816,9 @@ impl Index {
             .iter()
             .filter(|case| ids.is_empty() || ids.contains(&case.id))
             .filter(
-                |case| !matches!(rule, Some(rule) if !case.rules.iter().any(|named| named == rule)),
+                |case| !matches!(rule, Some(wanted) if !case.rules.iter().any(|named| named == wanted)),
             )
-            .filter(|case| !matches!(kind, Some(kind) if case.kind != kind))
+            .filter(|case| !matches!(kind, Some(selected) if case.kind != selected))
             .collect();
         if selected.is_empty() {
             Err(IndexFault::Empty)

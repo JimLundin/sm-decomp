@@ -44,13 +44,13 @@ fn while_the_pad_holds_her_her_moves_and_animation_dont_run_and_it_sets_her_heig
         held.station.pad_and_cover.holds_her(),
         "she reaches the floor held"
     );
-    play(&mut held, types::button::RIGHT, Stage::Calm).unwrap();
+    let _ = play(&mut held, types::button::RIGHT, Stage::Calm).unwrap();
     assert!(!held.station.pad_and_cover.holds_her());
     assert_eq!(
         held.samus.movement.position.x,
         before.samus.movement.position.x
     );
-    play(&mut held, types::button::RIGHT, Stage::Calm).unwrap();
+    let _ = play(&mut held, types::button::RIGHT, Stage::Calm).unwrap();
     assert!(held.samus.movement.position.x.0 > before.samus.movement.position.x.0);
 }
 
@@ -174,7 +174,7 @@ fn the_beacon_shows_before_the_fade_in_takes_its_step_and_not_once_the_fade_out_
     let (shown, brightening) = fading(rooms::doors::Phase::Brightening(FadeTime::START));
     assert!(shown.is_some());
     assert_eq!(brightening.palette.current.0[first].bits(), 7);
-    let (shown, darkening) = fading(rooms::doors::Phase::Darkening(FadeTime::START));
-    assert_eq!(shown, None);
+    let (darkened, darkening) = fading(rooms::doors::Phase::Darkening(FadeTime::START));
+    assert_eq!(darkened, None);
     assert_eq!(darkening.palette.current.0[first], render::Colour::BLACK);
 }

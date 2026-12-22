@@ -16,7 +16,7 @@ use crate::pose::{Action, Aim, Body, Turn};
 use types::weapons::FiringDirection;
 use types::{Facing, Fixed, Item, Parts, Side, VerticalSpeed, World, ZERO, px};
 
-pub struct PoseChange {
+pub(crate) struct PoseChange {
     pub pose: Option<crate::pose::Pose>,
     pub handed_over: AnimationHandover,
     pub placed: Option<Fixed>,
@@ -27,7 +27,7 @@ pub struct PoseChange {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Selection {
+pub(crate) struct Selection {
     pub choice: Choice,
     pub contact: Option<Contact>,
 }
@@ -95,7 +95,6 @@ impl Samus {
         selection: Selection,
         t: &mut MovementTurn<W>,
     ) -> Asked<PoseChange, W> {
-        // Spec: WallJump.
         let start = &moves.start;
         let Selection {
             choice: chosen,
@@ -107,7 +106,7 @@ impl Samus {
             chosen
         };
         let (accepted, fitted) = self.fit_choice(stepped, t)?;
-        let contact = contact.filter(|_| fitted.takes_the_change());
+        let fitted_contact = contact.filter(|_| fitted.takes_the_change());
         self.pose = accepted.pose;
         let picked = if chosen.chooses_anew(start.pose) {
             Some(self.pose)
@@ -124,7 +123,7 @@ impl Samus {
         } else {
             None
         };
-        let response = contact.and_then(|c| self.respond(c, start, t));
+        let response = fitted_contact.and_then(|c| self.respond(c, start, t));
         self.apply_effects(moves, accepted, t);
         Ok(PoseChange {
             pose: if self.pose == start.pose {
@@ -136,14 +135,14 @@ impl Samus {
             placed,
             pending_aim,
             floor_response: response.or(moves.floor_stop),
-            contact,
+            contact: fitted_contact,
             recorded,
         })
     }
 
     const fn support_after(&self, contact: Option<Contact>) -> PoseSupport {
         let airborne = match contact {
-            Some(contact) => contact.rises(),
+            Some(touch) => touch.rises(),
             None => !self.vertical.on_ground(),
         };
         if airborne {
@@ -222,8 +221,8 @@ impl Samus {
             }
             Contact::Land => Some(FloorResponseKind::BallSettles),
         };
-        let response = kind.map(|kind| FloorResponse {
-            kind,
+        let response = kind.map(|floor| FloorResponse {
+            kind: floor,
             speed: VerticalSpeed(self.vertical.speed),
         });
         self.vertical.meet(contact, self.run.dash, t);
@@ -293,7 +292,7 @@ impl Samus {
     }
 }
 
-pub fn transition_firing_aim(
+pub(crate) fn transition_firing_aim(
     old: crate::pose::Pose,
     new: crate::pose::Pose,
     frame: &MovementFrame,

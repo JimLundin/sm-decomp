@@ -36,7 +36,10 @@ pub trait AppearanceContent {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct MissingClip(pub Figure);
 
-pub fn clip_of(content: &impl AppearanceContent, figure: Figure) -> Result<&Clip, MissingClip> {
+pub(crate) fn clip_of(
+    content: &impl AppearanceContent,
+    figure: Figure,
+) -> Result<&Clip, MissingClip> {
     content.clip(&figure).ok_or(MissingClip(figure))
 }
 

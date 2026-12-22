@@ -22,9 +22,9 @@ const DRAW_END: u16 = 0;
 const INSTRUCTION: u16 = 0x8000;
 
 mod op {
-    pub const GO_TO: u16 = 0x8724;
-    pub const REGROW: [u16; 2] = [0x8b17, 0x8b05];
-    pub const END: u16 = 0x86bc;
+    pub(crate) const GO_TO: u16 = 0x8724;
+    pub(crate) const REGROW: [u16; 2] = [0x8b17, 0x8b05];
+    pub(crate) const END: u16 = 0x86bc;
 }
 
 const NOTHING: [u16; 5] = [0xb62f, 0xb633, 0xb653, 0xb657, 0xb65b];
@@ -200,15 +200,15 @@ const ENTRIES: [Entry; 33] = [
 ];
 
 mod table {
-    pub const SPECIAL: u16 = 0x9139;
-    pub const SPECIAL_AREAS: u16 = 0x92e9;
-    pub const SPECIAL_BOMBED: u16 = 0x9da4;
-    pub const SPECIAL_BOMBED_AREAS: u16 = 0x9e44;
-    pub const SHOOTABLE: u16 = 0x9ea6;
-    pub const SHOOTABLE_AREAS: u16 = 0x9fc6;
-    pub const BOMBABLE: u16 = 0x936b;
-    pub const BOMBABLE_ENTRIES: u8 = 0x10;
-    pub const INSIDE_AREAS: u16 = 0x9b06;
+    pub(crate) const SPECIAL: u16 = 0x9139;
+    pub(crate) const SPECIAL_AREAS: u16 = 0x92e9;
+    pub(crate) const SPECIAL_BOMBED: u16 = 0x9da4;
+    pub(crate) const SPECIAL_BOMBED_AREAS: u16 = 0x9e44;
+    pub(crate) const SHOOTABLE: u16 = 0x9ea6;
+    pub(crate) const SHOOTABLE_AREAS: u16 = 0x9fc6;
+    pub(crate) const BOMBABLE: u16 = 0x936b;
+    pub(crate) const BOMBABLE_ENTRIES: u8 = 0x10;
+    pub(crate) const INSIDE_AREAS: u16 = 0x9b06;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -356,12 +356,12 @@ fn script(read: Reader<'_>, at: u16) -> Result<(Program<Blocks>, Vec<Vec<u16>>),
         }
         seen.push(cursor);
         leading.push(cursor);
-        let at = Place::new(PLM_BANK, cursor);
-        let instruction = read.word(at)?;
+        let location = Place::new(PLM_BANK, cursor);
+        let instruction = read.word(location)?;
         let (step, length) = if instruction == op::GO_TO {
             cursor = read.word(Place::new(PLM_BANK, cursor.wrapping_add(2)))?;
             continue;
-        } else if let Some(offer) = crate::audio::block_offer(read, at, instruction)? {
+        } else if let Some(offer) = crate::audio::block_offer(read, location, instruction)? {
             (Step::Signal(offer), 3)
         } else if op::REGROW.contains(&instruction) {
             (Step::Family(OwnStep::Regrow), 2)
@@ -429,9 +429,9 @@ fn resolve_tables(read: Reader<'_>, places: &Places) -> Result<Tables, Refused> 
             area,
         )?;
         tables.special.push(special.map(|plm| {
-            plm.and_then(|plm| match plm {
+            plm.and_then(|entry| match entry {
                 SCROLL_TOUCH => Some(Mark::Scroll),
-                _ => places.mark_of(plm, MetAs::Crumble),
+                _ => places.mark_of(entry, MetAs::Crumble),
             })
         }));
         let bombed = by_bts(
@@ -441,7 +441,7 @@ fn resolve_tables(read: Reader<'_>, places: &Places) -> Result<Tables, Refused> 
             area,
         )?;
         tables.special_bombed.push(bombed.map(|plm| match plm {
-            Some(plm) if NOTHING.contains(&plm) => OtherMetAs::Crumble,
+            Some(kind) if NOTHING.contains(&kind) => OtherMetAs::Crumble,
             _ => OtherMetAs::NoFamily,
         }));
         let shootable = by_bts(
@@ -452,10 +452,10 @@ fn resolve_tables(read: Reader<'_>, places: &Places) -> Result<Tables, Refused> 
         )?;
         tables
             .shootable
-            .push(shootable.map(|plm| plm.and_then(|plm| places.mark_of(plm, MetAs::Shot))));
+            .push(shootable.map(|plm| plm.and_then(|entry| places.mark_of(entry, MetAs::Shot))));
         let inside = by_bts(read, (0, 0), (table::INSIDE_AREAS, 0x10), area)?;
         tables.inside.push(inside.map(|plm| match plm {
-            Some(plm) if INSIDE_NOTHING.contains(&plm) => Inside::HoldsPlace,
+            Some(kind) if INSIDE_NOTHING.contains(&kind) => Inside::HoldsPlace,
             _ => Inside::HoldsNoPlace,
         }));
     }
@@ -505,8 +505,8 @@ pub fn load_with_places(rom: Lorom<'_>) -> Result<(Reactions, Places), Refused> 
         let read = Reader::new(rom, entry.name);
         let read_script = |kind, plm| {
             let name = format!("{} {kind}", entry.name);
-            let read = read.record(&name);
-            script(read, list(read, plm)?)
+            let record_reader = read.record(&name);
+            script(record_reader, list(record_reader, plm)?)
         };
         let (broken, broken_at) = read_script("broken", entry.plm)?;
         let (touched, touched_at) = match entry.touched {
@@ -549,10 +549,10 @@ pub fn load_with_places(rom: Lorom<'_>) -> Result<(Reactions, Places), Refused> 
         {
             return Err(read.refused(Why::Layout));
         }
-        let rows = rows.admit([]).map_err(|_| read.refused(Why::Range))?;
+        let admitted = rows.admit([]).map_err(|_| read.refused(Why::Range))?;
         all.push(Reaction {
             name: entry.name.to_owned(),
-            rows,
+            rows: admitted,
         });
         places.positions.push([broken_at, revealed_at, touched_at]);
     }

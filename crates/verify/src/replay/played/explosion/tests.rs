@@ -31,7 +31,7 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
 
     let (mut shaft, assets) = super::shaft::seed(&sources.rom, &prepared).unwrap();
     let shaft_video = match shaft.video.as_mut().unwrap() {
-        game::VideoState::Platform(video) => video,
+        game::VideoState::Platform(platform) => platform,
         game::VideoState::Room(_) => panic!("shaft uses platform video"),
     };
     shaft_video.committed.scroll[1] = video.committed.scroll[1];
@@ -145,17 +145,17 @@ fn check_current_dispatch_owners(
     {
         clock.finished_frames = clock.finished_frames.wrapping_add(u16::from(*frames));
     }
-    shared_random::advance_random(&mut clock.random);
+    let _ = shared_random::advance_random(&mut clock.random);
     let cartridge = world.cartridge.as_mut().unwrap();
     cartridge.state.cartridge.mark.0[0] ^= 1;
-    let cartridge = cartridge.clone();
+    let saved_cartridge = cartridge.clone();
     let progress = world.progress.as_mut().unwrap();
     progress.inventory.supplies.energy_capacity = types::WholeEnergy::new(399).unwrap();
-    let progress = progress.clone();
+    let saved_progress = progress.clone();
     let mut live = super::shaft::admit_owned(world, (**content).clone(), cut)?;
     let mut restored = live.restore_from(&live.save().unwrap()).unwrap();
     for production in [&mut live, &mut restored] {
-        production
+        let _ = production
             .advance(SceneFrame::Departure(input).into())
             .unwrap();
         let run = production
@@ -166,10 +166,10 @@ fn check_current_dispatch_owners(
         };
         assert_eq!(station.model.carried.palette.0[slot].bits(), expected);
         assert_eq!(production.world().frame_clock, Some(clock));
-        assert_eq!(production.world().progress.as_ref(), Some(&progress));
+        assert_eq!(production.world().progress.as_ref(), Some(&saved_progress));
         assert_eq!(
             production.world().cartridge.as_deref(),
-            Some(cartridge.as_ref())
+            Some(saved_cartridge.as_ref())
         );
     }
     assert_eq!(live, restored);

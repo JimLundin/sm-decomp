@@ -1,12 +1,12 @@
 mod frames;
 mod identity;
-pub mod records;
+pub(crate) mod records;
 mod resident;
 mod retention;
 use super::*;
-pub use frames::frame_vector;
-pub use resident::resident_vector;
-pub use retention::{echo_vector, history_vector};
+pub(crate) use frames::frame_vector;
+pub(crate) use resident::resident_vector;
+pub(crate) use retention::{echo_vector, history_vector};
 struct EffectFixture {
     group: SoundGroup,
     cue: CueId,
@@ -99,7 +99,7 @@ fn effect_fixture(row: &EffectRow) -> EffectFixture {
 }
 const fn release_memory(count: u8) -> ReleaseMemory {
     match NonZeroU8::new(count) {
-        Some(count) => ReleaseMemory::Active(count),
+        Some(active) => ReleaseMemory::Active(active),
         None => ReleaseMemory::Inactive,
     }
 }
@@ -131,7 +131,7 @@ fn live_parts(playback: &Playback) -> Vec<(usize, &LivePart)> {
         })
         .collect()
 }
-pub fn effect_vector(row: &EffectRow, mix: &SongMix) {
+pub(crate) fn effect_vector(row: &EffectRow, mix: &SongMix) {
     let fixture = effect_fixture(row);
     let mut state = effect_state(&fixture, mix);
     for _ in 0..row.turns {
@@ -218,7 +218,7 @@ fn shaft_explosion_plays_one_finite_ambient_part() {
         }
     );
 }
-pub fn staged_vector(row: &StagedRow, mix: &SongMix) {
+pub(crate) fn staged_vector(row: &StagedRow, mix: &SongMix) {
     let group = SoundGroup::Contact;
     let playing = if row.protection == StagedProtection::Protected {
         CueId::Door

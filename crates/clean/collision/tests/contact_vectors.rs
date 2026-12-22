@@ -183,7 +183,7 @@ fn every_vector_runs() -> Result<(), Box<dyn std::error::Error>> {
     let suite: Suite = toml::from_str(&vector_file::read("contact")?)?;
     assert_eq!(suite.vector.len(), 30);
     for vector in &suite.vector {
-        vector.run();
+        let _ = vector.run();
     }
     Ok(())
 }

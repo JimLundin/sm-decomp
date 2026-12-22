@@ -14,25 +14,25 @@ mod shape {
     use types::supplies::ReserveMode;
     use types::{ControllerButton, Facing, WholeEnergy};
 
-    pub type HudPlaceIn = PlaceIn<32, 3>;
-    pub type MapPlaceIn = PlaceIn<64, 32>;
-    pub type BeyondPlaceIn = PlaceIn<2, 32>;
+    pub(crate) type HudPlaceIn = PlaceIn<32, 3>;
+    pub(crate) type MapPlaceIn = PlaceIn<64, 32>;
+    pub(crate) type BeyondPlaceIn = PlaceIn<2, 32>;
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-    pub enum UpperRow {
+    pub(crate) enum UpperRow {
         Different,
         Equal,
     }
 
     #[derive(Clone, Copy, Deserialize)]
-    pub enum Switch {
+    pub(crate) enum Switch {
         Unchanged,
         Switched,
     }
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct VectorFile {
+    pub(crate) struct VectorFile {
         #[serde(rename = "countdown_append")]
         _countdown_appends: serde::de::IgnoredAny,
         pub pictures: PicturesIn,
@@ -48,7 +48,7 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct BoundItemsIn {
+    pub(crate) struct BoundItemsIn {
         pub id: String,
         #[serde(rename = "source")]
         pub _source: Source,
@@ -65,7 +65,7 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct ItemControlsIn {
+    pub(crate) struct ItemControlsIn {
         pub id: String,
         #[serde(rename = "source")]
         pub _source: Source,
@@ -86,14 +86,14 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct LaterDrop {
+    pub(crate) struct LaterDrop {
         pub what: DropWhatIn,
         pub end_selection: Selection,
     }
 
     #[derive(Deserialize)]
     #[serde(tag = "kind", deny_unknown_fields)]
-    pub enum ItemOutcomeIn {
+    pub(crate) enum ItemOutcomeIn {
         Skipped,
         Ran {
             eligibility: ItemSwitchEligibility,
@@ -102,12 +102,12 @@ mod shape {
         },
     }
 
-    pub type OpeningPlaceIn = PlaceIn<32, 4>;
-    pub type PreviewPlaceIn = PlaceIn<5, 3>;
+    pub(crate) type OpeningPlaceIn = PlaceIn<32, 4>;
+    pub(crate) type PreviewPlaceIn = PlaceIn<5, 3>;
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct StartupIn {
+    pub(crate) struct StartupIn {
         pub id: String,
         #[serde(rename = "source")]
         pub _source: Source,
@@ -126,7 +126,7 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct StartupAfterIn {
+    pub(crate) struct StartupAfterIn {
         pub upper_row: UpperRow,
         pub shown: ShownIn,
         pub selection: Selection,
@@ -139,7 +139,7 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct StartupObservedIn {
+    pub(crate) struct StartupObservedIn {
         pub id: String,
         #[serde(rename = "row")]
         pub _row: String,
@@ -155,26 +155,26 @@ mod shape {
     }
 
     #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-    pub enum CountdownScope {
+    pub(crate) enum CountdownScope {
         Model,
         IntegrationAdmission,
     }
 
     #[derive(Deserialize)]
     #[serde(untagged)]
-    pub enum CurrentCountdownIn {
+    pub(crate) enum CurrentCountdownIn {
         Dormant(DormantIn),
         Begun(BegunIn),
     }
 
     #[derive(Deserialize)]
-    pub enum DormantIn {
+    pub(crate) enum DormantIn {
         Dormant,
     }
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct BegunIn {
+    pub(crate) struct BegunIn {
         pub time: [u8; 3],
         pub age: u8,
         pub place: [[u8; 2]; 2],
@@ -182,27 +182,27 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(untagged)]
-    pub enum CountdownPictureIn {
+    pub(crate) enum CountdownPictureIn {
         Unshown(UnshownIn),
         Shown(ShownPictureIn),
     }
 
     #[derive(Deserialize, Clone, Copy)]
-    pub enum UnshownIn {
+    pub(crate) enum UnshownIn {
         Absent,
         Kept,
     }
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct FiguresIn {
+    pub(crate) struct FiguresIn {
         pub time: u16,
         pub digits: [u16; hud::Digit::COUNT],
     }
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct LayoutIn {
+    pub(crate) struct LayoutIn {
         pub id: String,
         #[serde(rename = "source")]
         pub _source: CountdownSource,
@@ -218,30 +218,30 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct DrawIn {
+    pub(crate) struct DrawIn {
         pub placing: PlacingIn,
         pub count: u16,
     }
 
     #[derive(Deserialize, Clone, Copy)]
-    pub enum PlacingIn {
+    pub(crate) enum PlacingIn {
         Capped,
     }
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct PlacedFigureIn {
+    pub(crate) struct PlacedFigureIn {
         pub figure: hud::Figure,
         pub at: [u16; 2],
     }
 
     #[derive(Deserialize, Clone, Copy)]
-    pub enum CountdownStepIn {
+    pub(crate) enum CountdownStepIn {
         OutOfPlay,
     }
 
     #[derive(Deserialize, Clone, Copy)]
-    pub enum MovedByIn {
+    pub(crate) enum MovedByIn {
         Player,
         Demo,
         Held,
@@ -250,26 +250,26 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct ShownPictureIn {
+    pub(crate) struct ShownPictureIn {
         pub place: [u16; 2],
         pub time: [u8; 3],
     }
 
     #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-    pub enum SceneIn {
+    pub(crate) enum SceneIn {
         MaintainCountdown,
         PresentationOnly,
         Unknown,
     }
 
     #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-    pub enum CountdownExpected {
+    pub(crate) enum CountdownExpected {
         Pass,
         Unsupported,
     }
 
     #[derive(Deserialize)]
-    pub enum CountdownSource {
+    pub(crate) enum CountdownSource {
         #[serde(rename = "recorded")]
         Recorded,
         #[serde(rename = "constructed")]
@@ -278,7 +278,7 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct CountdownIn {
+    pub(crate) struct CountdownIn {
         pub id: String,
         #[serde(rename = "scope")]
         pub _scope: CountdownScope,
@@ -297,7 +297,7 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct CountdownFrameIn {
+    pub(crate) struct CountdownFrameIn {
         pub step: Option<CountdownStepIn>,
         pub scene: Option<SceneIn>,
         pub finished: Option<u16>,
@@ -310,7 +310,7 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct PicturesIn {
+    pub(crate) struct PicturesIn {
         pub blank: Look,
         pub digits: [Look; hud::Digit::COUNT],
         pub full_tank: Look,
@@ -323,7 +323,7 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields, rename_all = "PascalCase")]
-    pub struct IconsIn {
+    pub(crate) struct IconsIn {
         pub missiles: [[Look; 3]; 2],
         pub super_missiles: [[Look; 2]; 2],
         pub power_bombs: [[Look; 2]; 2],
@@ -333,7 +333,7 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct VectorIn {
+    pub(crate) struct VectorIn {
         pub id: String,
         #[serde(rename = "source")]
         pub _source: Source,
@@ -351,13 +351,13 @@ mod shape {
     }
 
     #[derive(Deserialize)]
-    pub enum Source {
+    pub(crate) enum Source {
         #[serde(rename = "constructed")]
         Constructed,
     }
 
     #[derive(Deserialize, Default, Clone, Copy)]
-    pub enum StepIn {
+    pub(crate) enum StepIn {
         #[default]
         Frame,
         BossEvent,
@@ -366,7 +366,7 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct RulesIn {
+    pub(crate) struct RulesIn {
         pub one_shot_flash: Option<u8>,
         pub her_blink: Option<u8>,
         pub boss_screens: Option<BossScreensIn>,
@@ -374,7 +374,7 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields, rename_all = "PascalCase")]
-    pub struct BossScreensIn {
+    pub(crate) struct BossScreensIn {
         pub kraid: Option<Vec<[u16; 2]>>,
         pub draygon: Option<Vec<[u16; 2]>>,
         pub crocomire: Option<Vec<[u16; 2]>>,
@@ -386,7 +386,7 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct InitialGrid {
+    pub(crate) struct InitialGrid {
         pub fill: Tile,
         #[serde(deserialize_with = "cells")]
         pub cells: BTreeMap<HudPlaceIn, Tile>,
@@ -394,7 +394,7 @@ mod shape {
 
     #[derive(Deserialize, Default)]
     #[serde(deny_unknown_fields)]
-    pub struct BeforeIn {
+    pub(crate) struct BeforeIn {
         pub hud: Option<InitialGrid>,
         #[serde(default)]
         pub shown: ShownIn,
@@ -406,7 +406,7 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct AfterIn {
+    pub(crate) struct AfterIn {
         #[serde(default, deserialize_with = "cells")]
         pub changed: BTreeMap<HudPlaceIn, Tile>,
         pub shown: Option<ShownAfterIn>,
@@ -420,7 +420,7 @@ mod shape {
 
     #[derive(Deserialize, Default)]
     #[serde(deny_unknown_fields, default)]
-    pub struct ShownIn {
+    pub(crate) struct ShownIn {
         pub energy: u16,
         pub missiles: u16,
         pub super_missiles: u16,
@@ -430,7 +430,7 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct ShownAfterIn {
+    pub(crate) struct ShownAfterIn {
         pub energy: Option<u16>,
         pub missiles: Option<u16>,
         pub super_missiles: Option<u16>,
@@ -440,7 +440,7 @@ mod shape {
 
     #[derive(Deserialize, Default)]
     #[serde(deny_unknown_fields)]
-    pub struct InputsIn {
+    pub(crate) struct InputsIn {
         pub energy: Option<[WholeEnergy; 2]>,
         pub reserve: Option<WholeEnergy>,
         pub reserve_mode: Option<ReserveMode>,
@@ -462,7 +462,7 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct AtStartIn {
+    pub(crate) struct AtStartIn {
         pub missiles: Option<[u16; 2]>,
         pub super_missiles: Option<[u16; 2]>,
         pub power_bombs: Option<[u16; 2]>,
@@ -470,32 +470,32 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct DroppedIn {
+    pub(crate) struct DroppedIn {
         pub what: DropWhatIn,
         pub when: Option<DropWhenIn>,
     }
 
     #[derive(Deserialize, Clone, Copy)]
-    pub enum DropWhatIn {
+    pub(crate) enum DropWhatIn {
         Selection,
         OneShot,
     }
 
     #[derive(Deserialize, Clone, Copy)]
-    pub enum DropWhenIn {
+    pub(crate) enum DropWhenIn {
         BeforeStatusBar,
         AfterStatusBar,
     }
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct NewAreaIn {
+    pub(crate) struct NewAreaIn {
         pub explored: Vec<[i32; 2]>,
     }
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct MiniMapIn {
+    pub(crate) struct MiniMapIn {
         pub runs: Option<MiniMapTurn>,
         pub turned_on: Option<MiniMapWake>,
         pub mother_brain_falls: Option<MotherBrainFall>,
@@ -507,14 +507,14 @@ mod shape {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct RoomIn {
+    pub(crate) struct RoomIn {
         pub cell: [i32; 2],
         pub blocks: Option<[u16; 2]>,
     }
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    pub struct MapIn {
+    pub(crate) struct MapIn {
         pub collected: Option<AreaMap>,
         #[serde(default, deserialize_with = "cells")]
         pub pictures: BTreeMap<MapPlaceIn, Look>,
@@ -525,7 +525,7 @@ mod shape {
     }
 
     #[derive(Deserialize, Default, Clone, Copy)]
-    pub enum ItemName {
+    pub(crate) enum ItemName {
         #[default]
         None,
         Missiles,
@@ -536,24 +536,24 @@ mod shape {
     }
 
     #[derive(Deserialize, Clone, Copy)]
-    pub enum Equipment {
+    pub(crate) enum Equipment {
         GrappleBeam,
         XRayScope,
     }
 
     #[derive(Deserialize, Clone, Copy)]
-    pub enum SelectIn {
+    pub(crate) enum SelectIn {
         Pressed,
     }
 
     #[derive(Deserialize, Clone, Copy)]
-    pub enum CancelIn {
+    pub(crate) enum CancelIn {
         Pressed,
         Held,
     }
 
     #[derive(Deserialize, Clone, Copy)]
-    pub enum MuteIn {
+    pub(crate) enum MuteIn {
         None,
         Grapple,
         SpinJump,
@@ -562,7 +562,7 @@ mod shape {
     }
 
     #[derive(Deserialize, Clone, Copy)]
-    pub enum BossName {
+    pub(crate) enum BossName {
         Kraid,
         Draygon,
         Crocomire,
@@ -573,13 +573,13 @@ mod shape {
 
     #[derive(Deserialize, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
     #[serde(try_from = "[i32; 2]")]
-    pub struct PlaceIn<const COLUMNS: i32, const ROWS: i32> {
+    pub(crate) struct PlaceIn<const COLUMNS: i32, const ROWS: i32> {
         column: i32,
         row: i32,
     }
 
     impl<const COLUMNS: i32, const ROWS: i32> PlaceIn<COLUMNS, ROWS> {
-        pub const fn place(self) -> Place {
+        pub(crate) const fn place(self) -> Place {
             Pair {
                 x: self.column,
                 y: self.row,
@@ -629,7 +629,7 @@ mod shape {
     }
 
     impl ItemName {
-        pub const fn item(self) -> Option<Selectable> {
+        pub(crate) const fn item(self) -> Option<Selectable> {
             use hud::Ammo;
             match self {
                 Self::None => None,
@@ -717,11 +717,11 @@ mod convert {
         }
     }
 
-    pub fn load() -> Result<VectorFile, String> {
+    pub(crate) fn load() -> Result<VectorFile, String> {
         load_text(&vector_file::read("interface-hud")?)
     }
 
-    pub fn load_changed(from: &str, to: &str) -> Result<VectorFile, String> {
+    pub(crate) fn load_changed(from: &str, to: &str) -> Result<VectorFile, String> {
         let text = vector_file::read("interface-hud")?;
         assert!(text.contains(from), "the file holds no {from}");
         load_text(&text.replacen(from, to, 1))
@@ -731,7 +731,7 @@ mod convert {
         toml::from_str(text).map_err(|error| error.to_string())
     }
 
-    pub fn pictures(pictures: &PicturesIn) -> HudPictures {
+    pub(crate) fn pictures(pictures: &PicturesIn) -> HudPictures {
         let IconsIn {
             missiles,
             super_missiles,
@@ -758,7 +758,7 @@ mod convert {
     }
 
     impl VectorIn {
-        pub fn run(&self, pictures: &HudPictures) -> Result<Vec<String>, String> {
+        pub(crate) fn run(&self, pictures: &HudPictures) -> Result<Vec<String>, String> {
             match (self.step, self.frame) {
                 (StepIn::Frame, None) => self.run_at_every_frame(pictures),
                 (_, frame) => self.run_at(frame.map(FrameCount), pictures),
@@ -829,7 +829,7 @@ mod convert {
         ) -> Result<Step<'a>, String> {
             let inputs = &self.inputs;
             match (self.step, frame) {
-                (StepIn::Frame, Some(frame)) => frame_inputs(frame, inputs).map(Step::FrameOfPlay),
+                (StepIn::Frame, Some(at)) => frame_inputs(at, inputs).map(Step::FrameOfPlay),
                 (StepIn::Frame, None) => Err("a Frame step has a frame".to_owned()),
                 (StepIn::BossEvent, None) => boss_event(inputs),
                 (StepIn::OutOfPlay, None) => out_of_play(inputs, new_area).map(Step::OutOfPlay),
@@ -839,7 +839,7 @@ mod convert {
     }
 
     impl CountdownIn {
-        pub fn run(&self, pictures: &HudPictures) -> Result<Vec<String>, String> {
+        pub(crate) fn run(&self, pictures: &HudPictures) -> Result<Vec<String>, String> {
             let mut hud = countdown_fixture(pictures)?;
             hud.countdown = current_countdown(&self.before)?;
             let mut problems = play_frames(self, &mut hud, pictures)?;
@@ -905,7 +905,7 @@ mod convert {
     }
 
     impl StartupIn {
-        pub fn run(&self, pictures: &HudPictures) -> Result<Vec<String>, String> {
+        pub(crate) fn run(&self, pictures: &HudPictures) -> Result<Vec<String>, String> {
             let rules = rules(self.rules.as_ref());
             let opening = opening_frame(self.opening_fill, &self.opening)?;
             let preview = opening_preview(&self.preview)?;
@@ -957,7 +957,7 @@ mod convert {
         }
     }
 
-    pub fn setup_then_quiet_frame(
+    pub(crate) fn setup_then_quiet_frame(
         case: &StartupIn,
         pictures: &HudPictures,
     ) -> Result<(HudState, HudState), String> {
@@ -988,7 +988,7 @@ mod convert {
             ..InputsIn::default()
         };
         let mut played = setup.clone();
-        played
+        let _ = played
             .frame_of_play(
                 hud::HudContent {
                     look: hud::HudLook {
@@ -1072,7 +1072,7 @@ mod convert {
     const CHARTED_COLOURS: u8 = 3;
     const BLINK_COLOURS: u8 = 7;
 
-    pub fn check_startup_observed(
+    pub(crate) fn check_startup_observed(
         observed: &vector_file::NonEmpty<StartupObservedIn>,
         pictures: &HudPictures,
     ) -> Result<Vec<String>, String> {
@@ -1118,7 +1118,7 @@ mod convert {
             let mut carried = setup.recorded(&model.grid)?;
             carried.explored = cell_set(&play.explored)?;
             match play.recorded(&model.grid)? {
-                recorded if recorded == carried => (),
+                matching if matching == carried => (),
                 _ => problems.push(format!(
                     "{}: the setup's State isn't carried into play",
                     play.id
@@ -1289,14 +1289,18 @@ mod convert {
                 place: [x, y],
                 time,
             }) => {
-                let time = time_left(*time)?;
-                Ok(PicturePlace::new(Pair { x: *x, y: *y })
-                    .map(|place| CountdownPicture::Shown { place, time }))
+                let remaining = time_left(*time)?;
+                Ok(
+                    PicturePlace::new(Pair { x: *x, y: *y }).map(|place| CountdownPicture::Shown {
+                        place,
+                        time: remaining,
+                    }),
+                )
             }
         }
     }
 
-    pub fn figure_pieces(given: &FiguresIn) -> FigurePieces {
+    pub(crate) fn figure_pieces(given: &FiguresIn) -> FigurePieces {
         FigurePieces {
             time: Pieces(given.time),
             digits: EnumMap::from_array(given.digits.map(Pieces)),
@@ -1311,18 +1315,18 @@ mod convert {
         expected: &Laid,
         pieces: &FigurePieces,
     ) -> Result<Vec<String>, String> {
-        let (picture, mut problems) = match (picture, status, expected) {
+        let (actual_picture, mut problems) = match (picture, status, expected) {
             (None, _, Some(_)) => return Err("a refused picture has no figures".into()),
             (None, CountdownExpected::Unsupported, None) => return Ok(Vec::new()),
             (None, CountdownExpected::Pass, None) => {
                 return Ok(vec!["the picture was refused".to_owned()]);
             }
-            (Some(picture), CountdownExpected::Unsupported, _) => {
-                (picture, vec!["expected the picture refused".into()])
+            (Some(unexpected), CountdownExpected::Unsupported, _) => {
+                (unexpected, vec!["expected the picture refused".into()])
             }
-            (Some(picture), CountdownExpected::Pass, _) => (picture, Vec::new()),
+            (Some(shown), CountdownExpected::Pass, _) => (shown, Vec::new()),
         };
-        let laid: Laid = picture
+        let laid: Laid = actual_picture
             .layout(pieces)
             .map(|laid| (laid.figures.to_vec(), laid.colours.number(), laid.draw));
         match laid {
@@ -1333,10 +1337,10 @@ mod convert {
     }
 
     impl LayoutIn {
-        pub fn run(&self, file_pieces: &FigurePieces) -> Result<Vec<String>, String> {
+        pub(crate) fn run(&self, file_pieces: &FigurePieces) -> Result<Vec<String>, String> {
             let pieces = match (&self.figure_pieces, file_pieces) {
                 (Some(given), _) => figure_pieces(given),
-                (None, &file_pieces) => file_pieces,
+                (None, &recorded_pieces) => recorded_pieces,
             };
             let expected = self.expected_layout()?;
             let status = self.expected.unwrap_or(CountdownExpected::Pass);
@@ -1438,16 +1442,16 @@ mod convert {
 
     fn rules(given: Option<&RulesIn>) -> Rules {
         let mut rules = Rules::reference();
-        let Some(given) = given else {
+        let Some(provided) = given else {
             return rules;
         };
-        if let Some(frames_each_way) = given.one_shot_flash {
+        if let Some(frames_each_way) = provided.one_shot_flash {
             rules.one_shot_flash = Alternation { frames_each_way };
         }
-        if let Some(frames_each_way) = given.her_blink {
+        if let Some(frames_each_way) = provided.her_blink {
             rules.her_blink = Alternation { frames_each_way };
         }
-        for (boss, screens) in given.boss_screens.iter().flat_map(boss_screens) {
+        for (boss, screens) in provided.boss_screens.iter().flat_map(boss_screens) {
             rules.boss_screens[boss] = screens;
         }
         rules
@@ -1474,8 +1478,8 @@ mod convert {
         ]
         .into_iter()
         .filter_map(|(boss, screens)| {
-            let screens = screens.as_ref()?.iter().map(|&[x, y]| Screen { x, y });
-            Some((boss, screens.collect()))
+            let positions = screens.as_ref()?.iter().map(|&[x, y]| Screen { x, y });
+            Some((boss, positions.collect()))
         })
     }
 
@@ -1511,7 +1515,7 @@ mod convert {
         else {
             return Err("a BossEvent's only inputs are mini_map's room cell and boss".to_owned());
         };
-        let boss = match boss {
+        let boss_state = match boss {
             BossName::Kraid => Boss::Kraid,
             BossName::Draygon => Boss::Draygon,
             BossName::Crocomire => Boss::Crocomire,
@@ -1519,7 +1523,7 @@ mod convert {
             BossName::RidleyInNorfair => Boss::RidleyInNorfair,
             BossName::RidleyInCeres => Boss::RidleyInCeres,
         };
-        Ok(Step::BossEncountered(boss, point(*cell)))
+        Ok(Step::BossEncountered(boss_state, point(*cell)))
     }
 
     fn out_of_play<'a>(
@@ -1566,7 +1570,7 @@ mod convert {
             }) => turned_on.unwrap_or(MiniMapWake::Unchanged),
             Some(_) => return Err(refused()),
         };
-        let dropped = match dropped {
+        let dropped_state = match dropped {
             None => Dropped::Nothing,
             Some(DroppedIn { what, when: None }) => drop_of(*what),
             Some(DroppedIn { when: Some(_), .. }) => return Err(refused()),
@@ -1574,16 +1578,16 @@ mod convert {
         Ok(OutOfPlayInputs {
             mini_map_turned_on,
             new_area: new_area_of(new_area),
-            dropped,
+            dropped: dropped_state,
             doors_draw: hud::PassageDraws::Nothing,
         })
     }
 
     fn new_area_of(explored: Option<&MapCellSet>) -> NewArea<'_> {
-        let Some(explored) = explored else {
+        let Some(visited) = explored else {
             return NewArea::SameArea;
         };
-        NewArea::Entered(explored)
+        NewArea::Entered(visited)
     }
 
     const fn drop_of(what: DropWhatIn) -> Dropped {
@@ -1625,8 +1629,11 @@ mod convert {
         }
         let [now, capacity] = inputs.energy.ok_or("a Frame step has an energy")?;
         let stock = |stock: Option<[u16; 2]>| {
-            let [count, capacity] = stock.unwrap_or([0, 0]);
-            Stock { count, capacity }
+            let [count, limit] = stock.unwrap_or([0, 0]);
+            Stock {
+                count,
+                capacity: limit,
+            }
         };
         let reserve = inputs.reserve.unwrap_or(WholeEnergy::ZERO);
         let supplies = Supplies {
@@ -1736,37 +1743,38 @@ mod convert {
             map: None,
             boss: None,
         };
-        let mini_map = mini_map.unwrap_or(&idle);
-        if mini_map.boss.is_some() {
+        let map_state = mini_map.unwrap_or(&idle);
+        if map_state.boss.is_some() {
             return Err("a Frame step names no boss".to_owned());
         }
-        let runs = mini_map.runs.unwrap_or(MiniMapTurn::Runs);
-        let falls = mini_map
+        let runs = map_state.runs.unwrap_or(MiniMapTurn::Runs);
+        let falls = map_state
             .mother_brain_falls
             .unwrap_or(MotherBrainFall::NoFall);
         let no_room = RoomIn {
             cell: [0, 0],
             blocks: None,
         };
-        let room = mini_map.room.as_ref();
+        let room = map_state.room.as_ref();
         let &RoomIn { cell, blocks } = room.unwrap_or(&no_room);
-        if runs == MiniMapTurn::Runs && !matches!((mini_map.position, blocks), (Some(_), Some(_))) {
+        if runs == MiniMapTurn::Runs && !matches!((map_state.position, blocks), (Some(_), Some(_)))
+        {
             return Err("a running mini-map has a position and a room's blocks".to_owned());
         }
         if falls == MotherBrainFall::Falls && room.is_none() {
             return Err("Mother Brain's fall reads her room's cell".to_owned());
         }
-        let [x, y] = mini_map.position.unwrap_or([0, 0]);
+        let [x, y] = map_state.position.unwrap_or([0, 0]);
         let [across, down] = blocks.unwrap_or([0, 0]);
         let inputs = MiniMapInputs {
             runs,
-            turned_on: mini_map.turned_on.unwrap_or(MiniMapWake::Unchanged),
+            turned_on: map_state.turned_on.unwrap_or(MiniMapWake::Unchanged),
             position: Pair { x, y },
             room: Room {
                 cell: point(cell),
                 blocks: Pair { x: across, y: down },
             },
-            map_collected: mini_map
+            map_collected: map_state
                 .map
                 .as_ref()
                 .and_then(|map| map.collected)
@@ -1861,7 +1869,7 @@ mod convert {
     }
 
     impl ItemControlsIn {
-        pub fn check(&self) {
+        pub(crate) fn check(&self) {
             let mut selected = self.before;
             let stock = StockAtStart {
                 counts: EnumMap::from_fn(|ammo| match self.stock.get(&ammo) {
@@ -1932,18 +1940,18 @@ mod convert {
     }
 
     fn shown_after(given: Option<&super::shape::ShownAfterIn>, before: Shown) -> Shown {
-        let Some(given) = given else {
+        let Some(provided) = given else {
             return before;
         };
         Shown {
-            energy: given.energy.unwrap_or(before.energy),
+            energy: provided.energy.unwrap_or(before.energy),
             ammo: enum_map! {
-                Ammo::Missiles => given.missiles.unwrap_or(before.ammo[Ammo::Missiles]),
+                Ammo::Missiles => provided.missiles.unwrap_or(before.ammo[Ammo::Missiles]),
                 Ammo::SuperMissiles =>
-                    given.super_missiles.unwrap_or(before.ammo[Ammo::SuperMissiles]),
-                Ammo::PowerBombs => given.power_bombs.unwrap_or(before.ammo[Ammo::PowerBombs]),
+                    provided.super_missiles.unwrap_or(before.ammo[Ammo::SuperMissiles]),
+                Ammo::PowerBombs => provided.power_bombs.unwrap_or(before.ammo[Ammo::PowerBombs]),
             },
-            highlighted: item_after(given.selection, before.highlighted),
+            highlighted: item_after(provided.selection, before.highlighted),
         }
     }
 
@@ -2060,7 +2068,7 @@ fn case_result(id: &str, run: Result<Vec<String>, String>) -> Result<(), String>
 fn every_startup_passes() {
     let file = load().unwrap();
     let pictures = pictures(&file.pictures);
-    vector_file::check_cases(
+    let _ = vector_file::check_cases(
         file.startup
             .iter()
             .map(|case| case_result(&case.id, case.run(&pictures))),
@@ -2289,7 +2297,7 @@ fn an_input_outside_its_step_fails_a_vector() {
 fn every_vector_passes() {
     let file = load().unwrap();
     let pictures = pictures(&file.pictures);
-    vector_file::check_cases(
+    let _ = vector_file::check_cases(
         file.vector
             .iter()
             .map(|case| case_result(&case.id, case.run(&pictures))),
@@ -2301,7 +2309,7 @@ fn every_vector_passes() {
 fn every_countdown_case_passes() {
     let file = load().unwrap();
     let pictures = pictures(&file.pictures);
-    vector_file::check_cases(
+    let _ = vector_file::check_cases(
         file.countdown
             .iter()
             .map(|case| case_result(&case.id, case.run(&pictures))),
@@ -2428,7 +2436,7 @@ fn a_countdown_value_out_of_range_fails_its_case() {
 fn every_countdown_layout_case_passes() {
     let file = load().unwrap();
     let pieces = figure_pieces(&file.countdown_figures);
-    vector_file::check_cases(
+    let _ = vector_file::check_cases(
         file.countdown_layout
             .iter()
             .map(|case| case_result(&case.id, case.run(&pieces))),
@@ -2473,14 +2481,14 @@ fn a_wrong_layout_fails_its_case() {
 fn every_item_controls_case_passes() {
     let file = load().unwrap();
     assert_eq!(file.item_controls.len(), 6);
-    vector_file::for_each_case(&file.item_controls, shape::ItemControlsIn::check)
+    let _ = vector_file::for_each_case(&file.item_controls, shape::ItemControlsIn::check)
         .expect("the vector suite contains cases");
 }
 
 #[test]
 fn every_bound_item_controls_case_passes() {
     let file = load().unwrap();
-    vector_file::for_each_case(file.bound_items, |case| {
+    let _ = vector_file::for_each_case(file.bound_items, |case| {
         let sample = ControllerSample {
             held: case.held.into_iter().collect(),
             pressed: case.pressed.into_iter().collect(),

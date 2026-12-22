@@ -59,7 +59,7 @@ impl SpriteFrame {
             .into_iter()
             .filter(move |(slot, write)| {
                 matches!(write.decoded, SpriteDecodedPlace::Point(_))
-                    && !matches!(hidden, Some(hidden) if hidden.contains(*slot))
+                    && !matches!(hidden, Some(slots) if slots.contains(*slot))
             })
             .map(|(_, write)| write)
     }
@@ -69,7 +69,7 @@ fn last_ordinary_writes(writes: &[SpritePlacedPiece]) -> BTreeMap<SlotIndex, &Sp
     let mut slots = BTreeMap::new();
     for write in writes {
         if let Placement::Slot(slot) = write.placement {
-            slots.insert(slot, write);
+            let _ = slots.insert(slot, write);
         }
     }
     slots

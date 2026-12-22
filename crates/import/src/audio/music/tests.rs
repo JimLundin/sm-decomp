@@ -9,8 +9,8 @@ fn opening_song_refs_are_bounded_and_unsupported_controls_are_rejected() {
     track[16..20].copy_from_slice(&[0x48, 0x58, 0x4e, 0x58]);
     track[32..38].copy_from_slice(&[0xf7, 2, 0, 0, 0x94, 0]);
     track[38..42].copy_from_slice(&[4, 0x32, 0x96, 0]);
-    let import = |track: &[u8]| {
-        let image = blocks(&[(0x5800, &[200; 24]), (0x5828, track)]);
+    let import = |bytes: &[u8]| {
+        let image = blocks(&[(0x5800, &[200; 24]), (0x5828, bytes)]);
         let song = Upload::parse(&image).unwrap();
         let common = Upload::parse(&[0; 4]).unwrap();
         decode(&song, 5, &mut Resources::new(&common, &song))

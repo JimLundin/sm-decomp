@@ -13,7 +13,7 @@ const CARET_OFFSCREEN: Pair<Px> = Pair {
     y: Wrapping(248),
 };
 
-pub fn text_gives_way(
+pub(crate) fn text_gives_way(
     state: &mut IntroState,
     crossing: Crossing,
     content: &IntroContent,
@@ -31,25 +31,25 @@ pub fn text_gives_way(
 }
 
 #[derive(Clone, Copy)]
-pub enum ReturnPage {
+pub(crate) enum ReturnPage {
     Two,
     Three,
     Four,
 }
 
-pub fn text_returns(
+pub(crate) fn text_returns(
     state: &mut IntroState,
     page: ReturnPage,
     content: &IntroContent,
     report: &mut IntroReport,
 ) {
-    let (crossing, page) = match page {
+    let (crossing, next_page) = match page {
         ReturnPage::Two => (Crossing::OutOfFight, PageScript::Two),
         ReturnPage::Three => (Crossing::OutOfDiscovery, PageScript::Three),
         ReturnPage::Four => (Crossing::OutOfDelivery, PageScript::Four),
     };
     state.stage = crossing.stage();
-    begin_page(state, page, content);
+    begin_page(state, next_page, content);
     report.events.extend([
         IntroEvent::Layout(PictureLayout::SplitBlend),
         IntroEvent::TextUpdates(TextTiles::Resumed),

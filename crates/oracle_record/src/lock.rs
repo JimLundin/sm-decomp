@@ -229,7 +229,7 @@ impl TryFrom<RowFields> for Row {
 
 fn lock_error(text: &str, offset: usize, kind: ErrorKind) -> LockError {
     let prefix = text.as_bytes().get(..offset).unwrap_or_default();
-    let line = prefix.iter().filter(|&&byte| byte == b'\n').count() + 1;
+    let line = prefix.split(|&byte| byte == b'\n').count();
     LockError { line, kind }
 }
 
@@ -247,7 +247,7 @@ fn header(
     oracle: Spanned<OracleFields>,
     bundles: Vec<Spanned<BundleFields>>,
 ) -> Result<Header, LockError> {
-    let oracle = converted(text, oracle, |fields| {
+    let identity = converted(text, oracle, |fields| {
         Ok(Oracle {
             emulator: fields.emulator,
             version: fields.version,
@@ -255,7 +255,7 @@ fn header(
             fixes: fields.fixes,
         })
     })?;
-    let bundles = bundles
+    let assets = bundles
         .into_iter()
         .map(|bundle| {
             converted(text, bundle, |fields| {
@@ -266,7 +266,10 @@ fn header(
             })
         })
         .collect::<Result<_, _>>()?;
-    Ok(Header { oracle, bundles })
+    Ok(Header {
+        oracle: identity,
+        bundles: assets,
+    })
 }
 
 fn rows(text: &str, fields: Vec<Spanned<RowFields>>) -> Result<Vec<Row>, LockError> {

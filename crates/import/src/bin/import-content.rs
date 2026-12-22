@@ -9,8 +9,8 @@ fn main() -> Result<(), String> {
     };
     let file = data::cache::path().map_err(|fault| format!("cache location {fault:?}"))?;
     let image = std::fs::read(PathBuf::from(rom)).map_err(|error| error.to_string())?;
-    let rom = Rom::new(image).map_err(|error| format!("unsupported cartridge {error:?}"))?;
-    cache::install(&rom, &file).map_err(|error| format!("content import {error:?}"))?;
+    let imported = Rom::new(image).map_err(|error| format!("unsupported cartridge {error:?}"))?;
+    cache::install(&imported, &file).map_err(|error| format!("content import {error:?}"))?;
     std::io::Write::write_fmt(&mut std::io::stdout(), format_args!("{}\n", file.display()))
         .map_err(|error| error.to_string())
 }

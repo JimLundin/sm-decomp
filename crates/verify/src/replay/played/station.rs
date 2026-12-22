@@ -21,7 +21,7 @@ pub(crate) fn seed(
     let vents = super::steam::decode(wram, &content.vent_content.programs)?;
     let ridley = ridley::seed(wram, &content.ridley)?;
     let head = match ridley {
-        Some(ridley) => Some(HeadActor::Ridley(ridley)),
+        Some(seeded_ridley) => Some(HeadActor::Ridley(seeded_ridley)),
         None => super::shaft_native::overlay_picture::seed(wram, &content.overlay_program)?
             .map(HeadActor::Overlay),
     };
@@ -38,7 +38,7 @@ pub(crate) fn seed(
     rest.sort_by_key(|&(slot, _)| slot);
     let roster = head
         .into_iter()
-        .map(|head| StationActor::Head(Box::new(head)))
+        .map(|actor| StationActor::Head(Box::new(actor)))
         .chain(rest.into_iter().map(|(_, actor)| StationActor::Room(actor)))
         .collect();
     let actors = StationActors::new(roster).map_err(|reason| Outcome::Unsupported {

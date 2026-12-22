@@ -86,12 +86,12 @@ pub(crate) fn seed_with_roster(
             "played seed Ceres door boxes differ from the roster",
         ));
     }
-    let roster = if owns_roster {
+    let active_roster = if owns_roster {
         Roster::CeresDoors
     } else {
         Roster::HeldBoxes
     };
-    Ok((doors, roster))
+    Ok((doors, active_roster))
 }
 
 pub(crate) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {

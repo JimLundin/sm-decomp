@@ -37,7 +37,7 @@ pub(crate) fn observations(
     let picture = native::Picture::read(current, &display)?;
     let expected = native::expected(previous, current, state, (&display, &picture))?;
     let actual = effects
-        .map(|effects| actual(room, video, effects, &picture))
+        .map(|active| actual(room, video, active, &picture))
         .transpose()?
         .unwrap_or_default();
     Ok((expected, actual))
@@ -105,16 +105,16 @@ fn owned(state: GetawayState) -> native::State {
         )
     };
     match state {
-        GetawayState::GetawayReady(state) => {
-            let (baby, wings) = beats(state);
+        GetawayState::GetawayReady(ready) => {
+            let (baby, wings) = beats(ready);
             native::State::Ready { baby, wings }
         }
-        GetawayState::FlyingPast(state) => {
-            let (baby, wings) = beats(state.beats);
+        GetawayState::FlyingPast(flying) => {
+            let (baby, wings) = beats(flying.beats);
             native::State::Flying {
-                shown: u16::try_from(state.shown.get()).unwrap_or(u16::MAX),
-                scroll: [state.scroll.x, state.scroll.y],
-                turn: state.turn.0,
+                shown: u16::try_from(flying.shown.get()).unwrap_or(u16::MAX),
+                scroll: [flying.scroll.x, flying.scroll.y],
+                turn: flying.turn.0,
                 baby,
                 wings,
             }

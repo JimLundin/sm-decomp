@@ -12,37 +12,37 @@ use types::save_files::{Binding, ExploredCells, OpaqueValue};
 use types::supplies::{Selectable, Stock};
 use types::{Area, BossKind, Event, Set, StationId};
 
-pub const COMPLETED: u8 = 3;
-pub const INCOMPLETE: u8 = 4;
-pub const OTHER: u8 = 5;
+pub(crate) const COMPLETED: u8 = 3;
+pub(crate) const INCOMPLETE: u8 = 4;
+pub(crate) const OTHER: u8 = 5;
 
-pub const ENERGY: usize = 0;
-pub const CAPACITY: usize = 1;
-pub const DESTINATION: usize = 2;
-pub const AREA: usize = 3;
-pub const STATION: usize = 4;
-pub const KEPT_PROFILE: usize = 5;
-pub const PLACEMENT_DISABLED: usize = 6;
-pub const STARTUP_WORD: usize = 7;
-pub const EVENT: usize = 8;
-pub const BOSS: usize = 9;
-pub const ITEM_COUNT: usize = 10;
-pub const MAP: usize = 11;
-pub const TAIL: usize = 12;
-pub const SETTINGS: usize = 13;
+pub(crate) const ENERGY: usize = 0;
+pub(crate) const CAPACITY: usize = 1;
+pub(crate) const DESTINATION: usize = 2;
+pub(crate) const AREA: usize = 3;
+pub(crate) const STATION: usize = 4;
+pub(crate) const KEPT_PROFILE: usize = 5;
+pub(crate) const PLACEMENT_DISABLED: usize = 6;
+pub(crate) const STARTUP_WORD: usize = 7;
+pub(crate) const EVENT: usize = 8;
+pub(crate) const BOSS: usize = 9;
+pub(crate) const ITEM_COUNT: usize = 10;
+pub(crate) const MAP: usize = 11;
+pub(crate) const TAIL: usize = 12;
+pub(crate) const SETTINGS: usize = 13;
 
 const JAPANESE: u16 = 1;
 const WEAPON_RESET: u16 = 2;
 const MOONWALK: u16 = 4;
 
-pub const MAP_BYTE: usize = 43;
+pub(crate) const MAP_BYTE: usize = 43;
 
-pub const INTRO: u16 = 0;
-pub const IN_PLAY: u16 = 6;
-pub const CERES_ARRIVAL: u16 = 7;
-pub const ZEBES_FLIGHT: u16 = 8;
-pub const CRATERIA: u16 = 4;
-pub const CERES: u16 = 9;
+pub(crate) const INTRO: u16 = 0;
+pub(crate) const IN_PLAY: u16 = 6;
+pub(crate) const CERES_ARRIVAL: u16 = 7;
+pub(crate) const ZEBES_FLIGHT: u16 = 8;
+pub(crate) const CRATERIA: u16 = 4;
+pub(crate) const CERES: u16 = 9;
 
 const WORD_BITS: usize = 16;
 const BOSS_KINDS: usize = 3;
@@ -50,9 +50,9 @@ const BOSS_KINDS: usize = 3;
 const SLOTS: [Slot; 3] = [Slot::First, Slot::Second, Slot::Third];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Fixture;
+pub(crate) struct Fixture;
 
-pub const fn mark_of(byte: u8) -> CompletionMark {
+pub(crate) const fn mark_of(byte: u8) -> CompletionMark {
     CompletionMark([byte; MARK_BYTES])
 }
 
@@ -224,11 +224,11 @@ fn progress_of(words: &[u16]) -> Progress {
     }
 }
 
-pub fn kept_map_byte(maps: &EnumMap<Area, ExploredCells>) -> u8 {
+pub(crate) fn kept_map_byte(maps: &EnumMap<Area, ExploredCells>) -> u8 {
     maps[Area::Crateria].as_slice()[MAP_BYTE]
 }
 
-pub fn map_with(byte: u8) -> ExploredCells {
+pub(crate) fn map_with(byte: u8) -> ExploredCells {
     let mut map = ExploredCells::zeroed();
     map.as_mut_slice()[MAP_BYTE] = byte;
     map

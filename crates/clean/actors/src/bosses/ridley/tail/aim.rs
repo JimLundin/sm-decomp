@@ -16,14 +16,14 @@ const FORBIDDEN_START: u16 = 24;
 const FORBIDDEN_END: u16 = 232;
 
 #[derive(Clone, Copy)]
-pub struct TailAim {
+pub(crate) struct TailAim {
     pub origin: Pair<Px>,
     pub phase: RidleyPhase,
     pub random: u16,
 }
 
 impl TailAim {
-    pub fn mark(self, previous_root: Pair<Px>, her: Pair<Px>) -> Option<u16> {
+    pub(crate) fn mark(self, previous_root: Pair<Px>, her: Pair<Px>) -> Option<u16> {
         if !matches!(
             self.phase,
             RidleyPhase::InFlight(FlightPhase::Hovering) | RidleyPhase::Attacking(_)
@@ -53,7 +53,7 @@ impl TailAim {
         Some(arc.wrapping_add(offset))
     }
 
-    pub fn valid_mark(mark: u16) -> bool {
+    pub(crate) fn valid_mark(mark: u16) -> bool {
         let bearing = mark % TURN;
         let arc = mark.wrapping_sub(bearing);
         matches!(arc, FORWARD_ARC | CHANCE_ARC)

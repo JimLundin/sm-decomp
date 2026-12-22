@@ -514,7 +514,7 @@ fn every_vector_passes() {
     let vectors: vector_file::NonEmpty<Vector> =
         vector_file::load_vectors("screens-timeline").expect("the vector file reads");
     let mut completed = BTreeMap::<String, Fixture>::new();
-    vector_file::for_each_case(vectors, |vector| {
+    let _ = vector_file::for_each_case(vectors, |vector| {
         let mut fixture = resumed(&vector, &completed);
         vector.check(fixture, &vector.before, &[]);
         let offered = opportunities(&vector, &mut fixture);
@@ -579,14 +579,14 @@ fn an_unfinished_phase_can_reach_the_exit_but_the_exit_needs_finished_work() {
     assert_eq!(report.position, TimelinePosition::At(expected_exit));
     state.position = expected_exit;
     opportunity.work = CutEnd::Finished;
-    let report = timeline::advance(&rows, state, opportunity, phase);
+    let next_report = timeline::advance(&rows, state, opportunity, phase);
     assert_eq!(
-        report.position,
+        next_report.position,
         TimelinePosition::HandOn(TitleStage::FileSelectBegins)
     );
 
     state.position = timeline::before(StepIndex(2));
-    let report = timeline::advance(&rows, state, opportunity, phase);
-    assert_eq!(report.position, TimelinePosition::Exhausted);
-    assert_eq!(report.music, []);
+    let final_report = timeline::advance(&rows, state, opportunity, phase);
+    assert_eq!(final_report.position, TimelinePosition::Exhausted);
+    assert_eq!(final_report.music, []);
 }

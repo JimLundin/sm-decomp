@@ -1,4 +1,4 @@
-pub mod table;
+pub(crate) mod table;
 #[cfg(test)]
 mod tests;
 

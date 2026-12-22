@@ -43,7 +43,7 @@ enum ClockRefresh {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Vector {
+pub(crate) struct Vector {
     id: String,
     source: Source,
     pub(crate) entries: Vec<Entry>,
@@ -191,15 +191,15 @@ fn projected(pool: &EffectSlots) -> Vec<ProjectedSlot> {
         .iter()
         .enumerate()
         .filter_map(|(slot, effect)| {
-            let effect = (*effect)?;
-            let shown = match effect.cursor.at {
+            let active_effect = (*effect)?;
+            let shown = match active_effect.cursor.at {
                 At::Before(_) => None,
-                At::On(step) => Some((step.0, effect.cursor.hold)),
+                At::On(step) => Some((step.0, active_effect.cursor.hold)),
             };
             Some((
                 slot,
-                effect.burst.kind,
-                effect.burst.centre,
+                active_effect.burst.kind,
+                active_effect.burst.centre,
                 shown.map(|(frame, _)| frame),
                 shown.map(|(_, hold)| hold),
             ))
@@ -208,7 +208,7 @@ fn projected(pool: &EffectSlots) -> Vec<ProjectedSlot> {
 }
 
 fn expected_slots(rows: &[OccupiedSlot]) -> Vec<ProjectedSlot> {
-    let mut rows: Vec<_> = rows
+    let mut ordered_rows: Vec<_> = rows
         .iter()
         .map(|row| {
             (
@@ -220,8 +220,8 @@ fn expected_slots(rows: &[OccupiedSlot]) -> Vec<ProjectedSlot> {
             )
         })
         .collect();
-    rows.sort_by_key(|row| row.0);
-    rows
+    ordered_rows.sort_by_key(|row| row.0);
+    ordered_rows
 }
 
 fn restore(all_slots: Option<SavedEffect>, occupied: &[OccupiedSlot]) -> EffectSlots {
@@ -271,9 +271,9 @@ fn mounted_slots(pool: &EffectSlots, mounted: &Clips) -> EffectSlots {
 }
 
 fn clip(shows: &[(u16, Frames)]) -> EffectClip {
-    let mut shows = shows.iter().map(|&(figure, hold)| (FigureId(figure), hold));
-    let first = shows.next().unwrap_or((FigureId(u16::MAX), Frames::ONE));
-    EffectClip::showing(first, shows)
+    let mut frames = shows.iter().map(|&(figure, hold)| (FigureId(figure), hold));
+    let first = frames.next().unwrap_or((FigureId(u16::MAX), Frames::ONE));
+    EffectClip::showing(first, frames)
 }
 
 const fn point([x, y]: [u16; 2]) -> RoomPoint {
@@ -311,7 +311,7 @@ impl Vector {
         );
         let request = visit
             .zip(self.draw_view)
-            .map(|(visit, view)| visit.draw(&mut clock, DrawView(point(view))));
+            .map(|(current, view)| current.draw(&mut clock, DrawView(point(view))));
         if self.refresh == ClockRefresh::Refresh {
             clock.refresh(participation);
         }
@@ -465,7 +465,7 @@ fn actor_requests(vector: &Vector) -> Vec<(ShaftPictureOrder, Picture)> {
     let (vent_clock, mut requests) = vector.vent_requests();
     let overlay_clock = vector.overlay_actor.as_ref().map(|actor| {
         let (clock, request) = vector.overlay_request(actor);
-        requests.extend(request.map(|request| (request.order, picture(request))));
+        requests.extend(request.map(|pending| (pending.order, picture(pending))));
         clock
     });
     if let Some(expected) = vector.after.actor {
@@ -519,7 +519,7 @@ fn check_picture(vector: &Vector, mut requests: Vec<(ShaftPictureOrder, Picture)
     }
 }
 
-pub fn station_slot(ordinal: usize) -> Option<actors::slots::Slot> {
+pub(crate) fn station_slot(ordinal: usize) -> Option<actors::slots::Slot> {
     let slot = u8::try_from(ordinal).ok().and_then(StationActors::slot);
     assert!(slot.is_some(), "a vector vent sits in a station slot");
     slot
@@ -539,7 +539,7 @@ fn overlay_visit_survives_scrolling_without_rechecking_the_picture_window() {
     assert_eq!(clock, ActorClock { count: 2, shake: 2 });
 
     let mut restored = clock;
-    let request = visit.map(|visit| visit.draw(&mut restored, DrawView(point([399, 0]))));
+    let request = visit.map(|current| current.draw(&mut restored, DrawView(point([399, 0]))));
     assert_eq!(
         request,
         Some(FigureRequest {
@@ -551,7 +551,7 @@ fn overlay_visit_survives_scrolling_without_rechecking_the_picture_window() {
     assert_eq!(restored, ActorClock { count: 2, shake: 1 });
 }
 
-pub fn run(vector: &Vector) {
+pub(crate) fn run(vector: &Vector) {
     assert!(matches!(vector.source, Source::Constructed));
     assert!(!matches!(vector.observation.as_deref(), Some("")));
     let clips: EffectClips = enum_map! {

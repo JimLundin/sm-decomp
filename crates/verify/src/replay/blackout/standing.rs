@@ -107,12 +107,12 @@ pub(crate) fn prepare_art(
         return Ok(());
     }
     let id = |source: Option<RomWords>| {
-        let Some(source) = source else {
+        let Some(input) = source else {
             return Ok(None);
         };
         let (&id, _) = sources
             .iter()
-            .find(|&(_, &candidate)| candidate == source)
+            .find(|&(_, &candidate)| candidate == input)
             .ok_or_else(|| data_failure(Some(record.index), "carried standing body strip"))?;
         Ok(Some(id))
     };
@@ -215,10 +215,10 @@ const fn strips(s: StandingStrips) -> [Option<StandingStripId>; 4] {
 fn prepared_art(batch: StandingStrips, art: &Standing) -> Result<StripArt, Outcome> {
     let mut prepared = StripArt::default();
     for (target, id) in prepared.iter_mut().zip(strips(batch)) {
-        if let Some(id) = id {
+        if let Some(selected) = id {
             let strip = art
                 .uploads
-                .get(&id)
+                .get(&selected)
                 .ok_or_else(|| data_failure(None, "production standing body art"))?;
             *target = Some(strip.tiles().0.clone());
         }
@@ -245,10 +245,10 @@ fn strip_pixels(tiles: &[SpriteTile], base: usize, art: Option<&[Tile]>) -> Vec<
         .filter(|tile| wanted.contains(&tile.address))
         .map(|tile| {
             let piece = tile.address.wrapping_sub(base) / TILE_WORDS;
-            let Some(art) = art.and_then(|row| row.get(piece)) else {
+            let Some(piece_art) = art.and_then(|row| row.get(piece)) else {
                 return StripUpdate::Retain;
             };
-            StripUpdate::Replace(tile.pixels(art).collect())
+            StripUpdate::Replace(tile.pixels(piece_art).collect())
         })
         .collect()
 }
@@ -257,7 +257,7 @@ fn prepared_pixels(tiles: &[SpriteTile], art: &StripArt) -> Vec<StripUpdate> {
     STRIPS
         .iter()
         .zip(art)
-        .flat_map(|(&(_, base), art)| strip_pixels(tiles, base, art.as_deref()))
+        .flat_map(|(&(_, base), strip)| strip_pixels(tiles, base, strip.as_deref()))
         .collect()
 }
 
@@ -391,11 +391,11 @@ pub(crate) fn compare_live(
     if prepared_pixels(&native_tiles, &observed) != prepared_pixels(&pending_tiles, &prepared) {
         return Err(different("live-shaft.standing-strips"));
     }
-    let native_live = native_live.tiles(BODY_SLOTS);
+    let native_body = native_live.tiles(BODY_SLOTS);
     let live_tiles = published.tiles(BODY_SLOTS);
     for (name, base) in STRIPS {
         if published_pixels(&live_tiles, base, &video.memory.vram)?
-            != published_pixels(&native_live, base, &record.vram)?
+            != published_pixels(&native_body, base, &record.vram)?
         {
             return Err(different(&format!("live-shaft.standing-{name}")));
         }

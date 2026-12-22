@@ -422,10 +422,10 @@ fn same<T: PartialEq + core::fmt::Debug>(
     got: &T,
     problems: &mut Vec<String>,
 ) {
-    if let Some(expected) = expected
-        && expected != *got
+    if let Some(expected_status) = expected
+        && expected_status != *got
     {
-        problems.push(format!("{what}: expected {expected:?}, got {got:?}"));
+        problems.push(format!("{what}: expected {expected_status:?}, got {got:?}"));
     }
 }
 

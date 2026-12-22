@@ -237,8 +237,8 @@ impl<T: Copy + Eq> TimelineTurn<'_, T> {
         if let (At::On(_), TimelineRow::Hold(hold)) = (self.start.at, row) {
             self.display.light = hold.light;
         }
-        let after = program::run_family(self.start, self.rows, |index, row| {
-            self.carry_out(index, row)
+        let after = program::run_family(self.start, self.rows, |index, instruction| {
+            self.carry_out(index, instruction)
         });
         match (after, self.hand_on) {
             (_, Some(hand_on)) => TimelinePosition::HandOn(hand_on),
@@ -313,7 +313,7 @@ impl<T: Copy + Eq> TimelineTurn<'_, T> {
             return Flow::Stay;
         }
         match row {
-            TimelineRow::Fade(row, then) => self.fade(*row, *then),
+            TimelineRow::Fade(fade, then) => self.fade(*fade, *then),
             TimelineRow::Hold(hold) => self.hold(index, *hold),
             TimelineRow::Wait { condition, then } => self.wait(*condition, *then),
             TimelineRow::Music(request, then) => {
@@ -324,7 +324,7 @@ impl<T: Copy + Eq> TimelineTurn<'_, T> {
             {
                 TimelinePhaseProgress::Going => Flow::Stay,
                 TimelinePhaseProgress::Done => then.flow(),
-                TimelinePhaseProgress::GoTo(index) => Flow::Goto(index),
+                TimelinePhaseProgress::GoTo(destination) => Flow::Goto(destination),
             },
             TimelineRow::HandOn(hand_on) => {
                 self.hand_on = Some(*hand_on);

@@ -159,8 +159,8 @@ impl ShownColours {
 
     fn of_set(set: ActorSet) -> Self {
         Self::of_row(match set {
-            ActorSet::Sprite(set) => sprite_row(set),
-            ActorSet::Tile(set) => usize::from(set.get()),
+            ActorSet::Sprite(sprite) => sprite_row(sprite),
+            ActorSet::Tile(tile) => usize::from(tile.get()),
         })
     }
 
@@ -238,17 +238,4 @@ impl Palette {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::Colour;
-
-    #[test]
-    fn the_three_channels_fill_exactly_the_admitted_colours() {
-        assert_eq!(Colour::new(0), Some(Colour::BLACK));
-        for bits in 0..=32767 {
-            let colour = Colour::new(bits).unwrap();
-            assert_eq!(Colour::from_channels(colour.channels()).bits(), bits);
-        }
-        assert!(Colour::new(32768).is_none());
-        assert_eq!(Colour::from_channels([u16::MAX; 3]).bits(), 32767);
-    }
-}
+mod tests;

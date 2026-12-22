@@ -21,7 +21,7 @@ const PULSING: u8 = 20;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ColourVectors {
+pub(crate) struct ColourVectors {
     observations: Observations,
     invented_palettes: BTreeMap<String, u16>,
     history: vector_file::NonEmpty<History>,
@@ -38,8 +38,8 @@ impl ColourVectors {
             "{name}: expected red within a channel's 0 to 31"
         );
         Palette(std::array::from_fn(|slot| {
-            let slot = u16::try_from(slot).expect("expected a palette slot below 256");
-            Colour::from_channels([red, slot % LEVELS, slot / LEVELS])
+            let palette_slot = u16::try_from(slot).expect("expected a palette slot below 256");
+            Colour::from_channels([red, palette_slot % LEVELS, palette_slot / LEVELS])
         }))
     }
 

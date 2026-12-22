@@ -190,11 +190,11 @@ pub struct Room {
 impl Room {
     #[must_use]
     pub fn state(&self, index: StateIndex) -> Option<&RoomState> {
-        let index = usize::from(index.0);
-        if index == self.conditional.len() {
+        let position = usize::from(index.0);
+        if position == self.conditional.len() {
             return Some(&self.default);
         }
-        self.conditional.get(index).map(|entry| &entry.state)
+        self.conditional.get(position).map(|entry| &entry.state)
     }
 
     pub fn states(&self) -> impl Iterator<Item = (StateIndex, &RoomState)> + '_ {
@@ -301,7 +301,7 @@ fn read_room(rom: Lorom<'_>, key: RoomKey) -> Result<Room, Refused> {
     let mut reader = Cursor { read, at: key.0 };
     let [index, area, x, y, width, height, up, down, cre] = reader.take()?;
     let size = Screens { width, height };
-    let area = Area::try_from(area).map_err(|_| read.refused(Why::Unknown))?;
+    let region = Area::try_from(area).map_err(|_| read.refused(Why::Unknown))?;
     let doors = reader.pointer(ROOM_BANK)?;
     let mut conditional = Vec::new();
     reader.read = read.record("state condition");
@@ -320,16 +320,16 @@ fn read_room(rom: Lorom<'_>, key: RoomKey) -> Result<Room, Refused> {
         .iter()
         .map(|entry| &entry.state)
         .chain(core::iter::once(&default));
-    let doors = door_list(rom, doors, states)?;
+    let door_entries = door_list(rom, doors, states)?;
     Ok(Room {
         key,
         index,
-        area,
+        area: region,
         map_position: MapPosition { x, y },
         size,
         scrollers: Scrollers { up, down },
         cre,
-        doors,
+        doors: door_entries,
         conditional,
         default,
     })

@@ -56,8 +56,9 @@ fn the_shared_plane_obeys_its_spec() -> Result<(), String> {
 impl TransformCase {
     fn check(&self) -> Result<(), String> {
         let (angle, zoom, x, y) = self.pose;
-        let zoom = PlaneZoom::new(zoom).ok_or_else(|| format!("{} invalid pose zoom", self.id))?;
-        let (matrix, scroll) = transformed(angle, zoom, x, y);
+        let plane_zoom =
+            PlaneZoom::new(zoom).ok_or_else(|| format!("{} invalid pose zoom", self.id))?;
+        let (matrix, scroll) = transformed(angle, plane_zoom, x, y);
         assert!(matrix == self.matrix, "{} matrix", self.id);
         assert!(scroll == self.scroll, "{} scroll", self.id);
         Ok(())

@@ -81,7 +81,7 @@ fn movie_options_parse_without_opening_paths() {
     assert_eq!(request.watch, Some((10, 5)));
     assert_eq!(
         request.trace,
-        Some((20, 25, Vec::from([0x808000, 0x818001])))
+        Some((20, 25, Vec::from([0x80_8000, 0x81_8001])))
     );
     assert_eq!(request.cutting, Some((30, PathBuf::from("ladder"))));
     assert_eq!(request.native.len(), 1);
@@ -165,7 +165,7 @@ fn superseded_missing_input_is_replaced_by_the_effective_input() {
     assert_eq!(table, effective);
     assert_eq!(destination, PathBuf::from("used"));
     assert!(!missing.exists());
-    assert_eq!(super::room_seeds(&table, &destination).len(), 1);
+    assert_eq!(super::room_seeds(&table, &destination).unwrap().len(), 1);
     std::fs::remove_file(effective).unwrap();
     std::fs::remove_dir(directory).unwrap();
 }
@@ -221,8 +221,8 @@ fn movie_initial_movie_starts_at_power_on_and_cannot_resume_a_ladder() {
         movie(&args(&resume)),
         Err(RequestError::Compatibility)
     ));
-    let mut opts = opts.to_vec();
-    opts.extend_from_slice(&[
+    let mut options = opts.to_vec();
+    options.extend_from_slice(&[
         "--native-seeds",
         "native.toml",
         "native",
@@ -230,7 +230,7 @@ fn movie_initial_movie_starts_at_power_on_and_cannot_resume_a_ladder() {
         "ladder",
     ]);
     assert!(matches!(
-        movie(&args(&opts)),
+        movie(&args(&options)),
         Err(RequestError::Compatibility)
     ));
 }
@@ -275,7 +275,7 @@ fn corpus_options_parse_without_acquiring_outputs() {
     assert!(request.shard.includes(1) && request.shard.includes(4));
     assert!(!request.shard.includes(2));
     assert_eq!(request.watched, [0x1234, 0xabcd]);
-    assert_eq!(request.watched_pcs, [0x808000, 0x818000, 0x0080aa]);
+    assert_eq!(request.watched_pcs, [0x80_8000, 0x81_8000, 0x00_80aa]);
 }
 
 #[test]
@@ -458,7 +458,9 @@ fn movie_lag_log_and_positions_only_report_the_compared_fields() {
         }
         let request = MovieRequest::parse(&command).unwrap();
         assert!(request.lag_log.is_some());
-        let report = lag_difference(47, &record, &row, request.lag_comparison).unwrap();
+        let report = lag_difference(47, &record, &row, request.lag_comparison)
+            .unwrap()
+            .unwrap();
         assert!(report.contains("frame 47"));
         assert!(report.contains("Samus X"));
         assert_eq!(
@@ -469,7 +471,9 @@ fn movie_lag_log_and_positions_only_report_the_compared_fields() {
         let mut same_position = row;
         same_position.x = 54128;
         assert_eq!(
-            lag_difference(47, &record, &same_position, request.lag_comparison).is_none(),
+            lag_difference(47, &record, &same_position, request.lag_comparison)
+                .unwrap()
+                .is_none(),
             comparison == LagComparison::Positions
         );
     }
@@ -506,7 +510,8 @@ fn movie_seed_comparisons_report_room_status_and_optional_range_locations() {
             },
             &capture,
             request.seed_report,
-        );
+        )
+        .unwrap();
         assert_eq!(matched, SeedRoom::Different);
         let seed_line = report
             .lines()
@@ -537,9 +542,9 @@ fn movie_seed_comparisons_report_room_status_and_optional_range_locations() {
 }
 
 fn assert_omits(text: &str, payloads: &[&str]) {
-    let text = text.to_ascii_lowercase();
+    let folded = text.to_ascii_lowercase();
     for payload in payloads {
-        assert!(!text.contains(payload));
+        assert!(!folded.contains(payload));
     }
 }
 
@@ -576,7 +581,7 @@ fn lua_lag_and_seed_callbacks_match_the_rust_readers() {
         let sandbox = Sandbox::new();
         let path = sandbox.path().join("lag.bin");
         let output = sandbox.run_lua(("../../tools/lsnes_lag_log.lua", "lag"), &[], |command| {
-            command.env("SM_LSNES_LOG", &path);
+            let _ = command.env("SM_LSNES_LOG", &path);
             lag_seed_mode(command, sandbox.path(), mode);
         });
         assert!(
@@ -639,24 +644,24 @@ fn lua_lag_and_seed_callbacks_match_the_rust_readers() {
         let seeds = RoomSeeds::read_for(&table, sandbox.path()).unwrap();
         assert_eq!(seeds.seed.len(), expected_frames.len());
         for (index, (seed, &frame)) in seeds.seed.iter().zip(expected_frames).enumerate() {
-            let index = u32::try_from(index + 1).unwrap();
-            assert_eq!(seed.room_index, index);
+            let ordinal = u32::try_from(index + 1).unwrap();
+            assert_eq!(seed.room_index, ordinal);
             assert_eq!(seed.room, Room(0xDD58));
             assert_eq!(seed.movie_frame, frame);
             assert_eq!(seed.nmi, Some(u16::try_from(frame).unwrap()));
-            let wram = crate::seed::capture_wram(sandbox.path(), index).unwrap();
+            let wram = crate::seed::capture_wram(sandbox.path(), ordinal).unwrap();
             assert_eq!(wram.len(), 0x20000);
             assert!(wram.iter().all(|&byte| byte == 1));
-            check_lag_seed_memories(sandbox.path(), index);
+            check_lag_seed_memories(sandbox.path(), ordinal);
         }
     }
 }
 
 fn lag_seed_mode(command: &mut std::process::Command, directory: &Path, mode: Option<&str>) {
-    if let Some(mode) = mode {
-        command
+    if let Some(selection) = mode {
+        let _ = command
             .env("SM_LSNES_SEEDS", directory)
-            .env("SM_LSNES_MB_PHASE_SEEDS", mode);
+            .env("SM_LSNES_MB_PHASE_SEEDS", selection);
     }
 }
 
@@ -682,7 +687,7 @@ fn lua_rejects_retired_and_unknown_seed_modes_before_opening_the_log() {
         let sandbox = Sandbox::new();
         let path = sandbox.path().join("lag.bin");
         let output = sandbox.run_lua(("../../tools/lsnes_lag_log.lua", "lag"), &[], |command| {
-            command
+            let _ = command
                 .env("SM_LSNES_LOG", &path)
                 .env("SM_LSNES_MB_PHASE_SEEDS", mode);
         });
@@ -718,8 +723,8 @@ fn a_ladder_refuses_retired_or_registers_only_records() {
     let error = ladder.resume_path(10).unwrap_err();
     assert!(error.contains("manifest lists"));
     ladder.add(10, &record, &state).unwrap();
-    let error = super::check_rung(&[], &[], &ladder, 10..20).unwrap_err();
-    assert!(error.starts_with("rung 10's record: no header"));
+    let validation_error = super::check_rung(&[], &[], &ladder, 10..20).unwrap_err();
+    assert!(validation_error.starts_with("rung 10's record: no header"));
 
     record[..4].copy_from_slice(b"OHR2");
     ladder.add(10, &record, &state).unwrap();
@@ -729,4 +734,41 @@ fn a_ladder_refuses_retired_or_registers_only_records() {
         super::check_rung(&[], &[], &ladder, 10..20),
         Err("rung 20's record: 43 bytes, short of the memories".into())
     );
+}
+
+#[test]
+fn command_failures_return_to_the_caller() {
+    assert_eq!(super::main(&args(&["trace"])), 2);
+    assert_eq!(super::main(&args(&["ladder-rung"])), 2);
+    assert_eq!(super::main(&args(&["derive-seed"])), 2);
+    assert_eq!(super::main(&args(&["measure"])), 2);
+    assert_eq!(super::main(&args(&["unknown"])), 2);
+}
+
+#[test]
+fn a_single_pin_failure_keeps_its_distinct_exit_status() {
+    use crate::corpus::{InputPin, RowError};
+    for (pin, status) in [
+        (InputPin::Pads, 65),
+        (InputPin::Seed, 66),
+        (InputPin::SeedWords, 67),
+    ] {
+        let mut totals = super::CorpusTotals::default();
+        totals.failure("test", &RowError::Pin(pin)).unwrap();
+        assert_eq!(totals.finish(), Ok(status));
+    }
+}
+
+#[test]
+fn missing_words_and_empty_seed_histories_are_errors() {
+    use super::movie_report::{SeedFrame, seed_comparison};
+    use std::collections::VecDeque;
+    assert!(super::word(&[0], 0).is_err());
+    assert!(super::word(&[0, 0], usize::MAX).is_err());
+    let seed = room_seed(1, 1, 1);
+    let observed = SeedFrame {
+        frame: 0,
+        history: &VecDeque::new(),
+    };
+    assert!(seed_comparison(&seed, observed, &[], SeedReport::Summary).is_err());
 }

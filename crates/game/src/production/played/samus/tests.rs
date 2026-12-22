@@ -51,12 +51,12 @@ fn a_hit_throws_her_back_in_her_hurt_colours() {
     state
         .samus
         .played(her.samus, &her, player::movement::JumpButton::Up);
-    let energy = types::WholeEnergy::new(99).unwrap();
+    let initial_energy = types::WholeEnergy::new(99).unwrap();
     let next = state
         .her_frame(
             (&frame_inputs, &[], &mut sounds),
             (&content, &rules()),
-            (None, energy),
+            (None, initial_energy),
         )
         .unwrap()
         .report;

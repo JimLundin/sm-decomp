@@ -26,14 +26,14 @@ use super::source::Source;
 use crate::{frame, point, point_row};
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-pub enum BabyRoutineName {
+pub(crate) enum BabyRoutineName {
     New,
     Fidget,
     Glow,
 }
 
 impl BabyRoutineName {
-    pub fn figure(self, step: Option<usize>) -> Option<BabyFigure> {
+    pub(crate) fn figure(self, step: Option<usize>) -> Option<BabyFigure> {
         match self {
             Self::New => {
                 assert!(step.is_none(), "a new baby has no figure");
@@ -44,7 +44,7 @@ impl BabyRoutineName {
         }
     }
 
-    pub const fn from_figure(figure: Option<BabyFigure>) -> (Self, Option<usize>) {
+    pub(crate) const fn from_figure(figure: Option<BabyFigure>) -> (Self, Option<usize>) {
         match figure {
             None => (Self::New, None),
             Some(BabyFigure::Fidget(step)) => (Self::Fidget, Some(step)),
@@ -199,9 +199,11 @@ impl BabyAfter {
         let baby = ridley.baby;
         let program = &content.baby_program;
         let show = baby.showing(program);
-        let (routine, step) = BabyRoutineName::from_figure(show.map(|show| show.figure));
-        let cry = run.into_iter().filter_map(|run| run.baby_cry);
-        let colours = run.and_then(|run| run.colours);
+        let (routine, step) = BabyRoutineName::from_figure(show.map(|shown| shown.figure));
+        let cry = run
+            .into_iter()
+            .filter_map(|turn_result| turn_result.baby_cry);
+        let colours = run.and_then(|turn_result| turn_result.colours);
         let events = cry
             .map(|offer| {
                 let result = super::effects::resolve(offer, CueId::CeresBabyCry);
@@ -218,7 +220,7 @@ impl BabyAfter {
             step,
             hold: baby.cursor.map(|cursor| cursor.hold),
             runs: baby.runs_shown(program),
-            look: show.map(|show| show.look),
+            look: show.map(|shown| shown.look),
             position: baby.position.map(point_row),
             events,
             boss_phase: self.boss_phase.map(|_| BossPhase::observed(ridley.phase)),
@@ -255,9 +257,9 @@ impl BabyAfter {
         });
         let actual = run
             .into_iter()
-            .flat_map(|run| run.colour_runs(content, PALETTE_OWNERS))
+            .flat_map(|turn_result| turn_result.colour_runs(content, PALETTE_OWNERS))
             .filter(|(owner, _)| *owner == RidleyColours::Baby)
-            .map(|(_, run)| run);
+            .map(|(_, colour_run)| colour_run);
         assert!(
             actual.eq(expected),
             "{id} cut {cut}: the baby's palette run"
@@ -280,7 +282,7 @@ impl Opportunity {
             return None;
         }
         let random = self.random.unwrap_or_default();
-        let mut ridley = ridley;
+        let mut selected_ridley = ridley;
         let mut frame = frame(
             cut.try_into().unwrap(),
             random,
@@ -291,10 +293,10 @@ impl Opportunity {
             },
         );
         if let Some(body) = self.body {
-            ridley.position = point(body);
+            selected_ridley.position = point(body);
             frame.passage = RidleyPassage::UnderWay;
         }
-        Some(ridley.run(frame, setup))
+        Some(selected_ridley.run(frame, setup))
     }
 }
 
@@ -594,7 +596,7 @@ fn insert_step(rows: &mut Program<BabyFamily>, index: StepIndex, step: Step<Baby
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct BabyProgramVector {
+pub(crate) struct BabyProgramVector {
     pub id: String,
     pub source: Source,
     pub entries: Vec<String>,
@@ -635,7 +637,7 @@ fn with_palette(reference: &RidleyContent) -> RidleyContent {
 }
 
 impl BabyProgramVector {
-    pub fn check(&self, reference: &RidleyContent, doors: &DoorProgram, rules: &Rules) {
+    pub(crate) fn check(&self, reference: &RidleyContent, doors: &DoorProgram, rules: &Rules) {
         let mut content = with_palette(reference);
         let mut rows = reference.baby_program.rows().clone();
         for row in &self.authored {
@@ -649,15 +651,15 @@ impl BabyProgramVector {
                 steps,
                 restore_after,
             } => (before, boss, steps, restore_after),
-            BabyCase::Invalid(rows) => return check_invalid(rows, &content),
+            BabyCase::Invalid(invalid) => return check_invalid(invalid, &content),
             BabyCase::Content(edits) => return check_content_edits(edits),
         };
         let mut ridley = CeresRidley {
             baby: before.admitted(&content.baby_program),
             ..placed()
         };
-        if let Some(boss) = boss {
-            ridley = boss.actor(ridley);
+        if let Some(active_boss) = boss {
+            ridley = active_boss.actor(ridley);
         }
         let turn_content = RidleySetup {
             content: &content,
@@ -688,13 +690,13 @@ impl BabyProgramVector {
                 (&self.id, start),
                 (initial, &turns),
                 &content,
-                |turn, ridley, step| turn.run(ridley, step.strict_add(1), turn_content),
+                |turn, current, step| turn.run(current, step.strict_add(1), turn_content),
             );
         }
     }
 }
 
-pub fn check_longest_hold() {
+pub(crate) fn check_longest_hold() {
     let mut rows = crate::ridley_fixture::baby_rows();
     AuthoredShow {
         routine: BabyRoutineName::Fidget,

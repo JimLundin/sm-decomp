@@ -7,12 +7,12 @@ use data::spritemap::Spritemap;
 pub fn import(rom: Lorom<'_>) -> Result<Figures, Refused> {
     let read = Reader::new(rom, "countdown frame");
     let frame = read.spritemap(RomAddress::new(0x80, 0xa060))?;
-    let read = read.record("countdown digit pointers");
-    let pointers = read.word_array::<10>(RomAddress::new(0x80, 0x9fd4))?;
+    let table = read.record("countdown digit pointers");
+    let pointers = table.word_array::<10>(RomAddress::new(0x80, 0x9fd4))?;
     let mut digits = std::array::from_fn(|_| Spritemap::default());
     for (index, (digit, pointer)) in digits.iter_mut().zip(pointers).enumerate() {
         let name = format!("countdown digit {index}");
-        *digit = read
+        *digit = table
             .record(&name)
             .spritemap(RomAddress::new(0x80, pointer))?;
     }

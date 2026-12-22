@@ -8,20 +8,20 @@ fn table_path(movie: &str) -> String {
     format!("movies/room-seeds-{movie}.toml")
 }
 
-pub struct Seeds<'a> {
+pub(crate) struct Seeds<'a> {
     root: &'a Path,
     tables: BTreeMap<String, MovieSeeds>,
 }
 
 impl<'a> Seeds<'a> {
-    pub const fn new(root: &'a Path) -> Self {
+    pub(crate) const fn new(root: &'a Path) -> Self {
         Self {
             root,
             tables: BTreeMap::new(),
         }
     }
 
-    pub fn frame(&mut self, capture: &str, wanted: u32) -> Result<u64, String> {
+    pub(crate) fn frame(&mut self, capture: &str, wanted: u32) -> Result<u64, String> {
         self.find_frame(capture, wanted)?
             .ok_or_else(|| format!("capture {capture}: missing seed {wanted}"))
     }
@@ -43,14 +43,18 @@ impl<'a> Seeds<'a> {
             .map(|seed| seed.movie_frame))
     }
 
-    pub fn first_frame(&mut self, row: &Row) -> Result<u64, String> {
+    pub(crate) fn first_frame(&mut self, row: &Row) -> Result<u64, String> {
         match &row.start {
             Start::PowerOn => Ok(0),
             Start::Seed { capture, index } => self.frame(capture, *index),
         }
     }
 
-    pub fn following<'l>(&mut self, lock: &'l Lock, row: &Row) -> Result<Option<&'l Row>, String> {
+    pub(crate) fn following<'l>(
+        &mut self,
+        lock: &'l Lock,
+        row: &Row,
+    ) -> Result<Option<&'l Row>, String> {
         let played = row_movie(row);
         let next = self.first_frame(row)?.saturating_add(row.frames.0);
         let mut following = lock
@@ -91,7 +95,7 @@ fn movie(capture: &str) -> Option<&str> {
     capture.split('-').next()
 }
 
-pub fn row_movie(row: &Row) -> Option<&str> {
+pub(crate) fn row_movie(row: &Row) -> Option<&str> {
     match &row.start {
         Start::PowerOn => row.id.0.split('-').next(),
         Start::Seed { capture, .. } => movie(capture),

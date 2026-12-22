@@ -179,7 +179,7 @@ impl Screens {
         let count = usize::from(screen.y)
             .checked_mul(across)
             .and_then(|row| row.checked_add(x));
-        if let Some(slot) = count.and_then(|count| self.kinds.get_mut(count)) {
+        if let Some(slot) = count.and_then(|index| self.kinds.get_mut(index)) {
             *slot = kind;
         }
     }

@@ -40,7 +40,7 @@ fn definition(
             .map_err(|_| super::pose_fault(pose, "movement type", Why::Unknown))?,
         next: match next {
             0xFF => None,
-            next => Some(PoseId(u16::from(next))),
+            target => Some(PoseId(u16::from(target))),
         },
         shot: Shot::try_from(shot)
             .map_err(|_| super::pose_fault(pose, "shot direction", Why::Unknown))?,

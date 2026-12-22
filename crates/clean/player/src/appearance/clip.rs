@@ -260,7 +260,7 @@ impl Clip {
 
     pub fn mount_frame(&mut self, step: Step, frame: MountedFrame) -> Result<(), Step> {
         if self.is_control(step) {
-            self.control_frames.insert(step, frame);
+            let _ = self.control_frames.insert(step, frame);
         } else if let Some(program::Step::Show { shows, .. }) = self.program.0.get_mut(step.index())
         {
             *shows = Some(frame);

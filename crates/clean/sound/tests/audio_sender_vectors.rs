@@ -278,22 +278,20 @@ fn checkpoint(seed: &SenderSeed, current: OfferCurrent) -> SenderCheckpoint {
 
 fn bank_for(row: &Vector, fixtures: &BTreeMap<String, Vec<EffectBankRow>>) -> EffectBank {
     let mut rows = fixtures.get(&row.bank).expect("known bank").clone();
-    if let Some(rules) = &row.rules {
-        for replacement in rules.rows.iter().copied() {
-            let chosen = rows
-                .iter_mut()
-                .find(|row| row.cue == replacement.cue && row.occasion == replacement.occasion)
-                .expect("replacement names an existing row");
-            *chosen = replacement;
-        }
+    for &replacement in row.rules.iter().flat_map(|rules| &rules.rows) {
+        let chosen = rows
+            .iter_mut()
+            .find(|entry| entry.cue == replacement.cue && entry.occasion == replacement.occasion)
+            .expect("replacement names an existing row");
+        *chosen = replacement;
     }
     EffectBank::new(rows).expect("admitted bank")
 }
 
 fn check_bad_contents(id: &str, rows: &[EffectBankRow], bad: &NonEmpty<BadContent>) {
-    for bad in bad {
-        let malformed = rows.iter().copied().chain([bad.duplicate]);
-        assert_eq!(EffectBank::new(malformed), Err(bad.refusal), "{id}");
+    for invalid in bad {
+        let malformed = rows.iter().copied().chain([invalid.duplicate]);
+        assert_eq!(EffectBank::new(malformed), Err(invalid.refusal), "{id}");
     }
 }
 
@@ -314,12 +312,12 @@ fn check_bad_save(id: &str, bank: &EffectBank, seed: &SenderSeed, refusal: Effec
 }
 
 const fn offer_work(offer: EffectOffer, permission: Option<OfferPermission>) -> EffectWork {
-    let Some(permission) = permission else {
+    let Some(allowed) = permission else {
         return EffectWork::Offer(offer);
     };
     EffectWork::SampledOffer {
         offer,
-        current: current(permission),
+        current: current(allowed),
     }
 }
 
@@ -506,7 +504,7 @@ fn check_work(id: &str, row: &Work, bank: &EffectBank) {
     }
     let expected: Vec<_> = row.expect.reports.iter().map(ReportRow::report).collect();
     assert_eq!(reports, expected, "{id}: offer reports");
-    let expected = checkpoint(
+    let expected_checkpoint = checkpoint(
         &row.expect.after,
         current(
             row.expect
@@ -515,9 +513,18 @@ fn check_work(id: &str, row: &Work, bank: &EffectBank) {
                 .unwrap_or(OfferPermission::Enabled),
         ),
     );
-    assert_eq!(after.senders, expected.senders, "{id}: queues and progress");
-    assert_eq!(after.request_lines, expected.request_lines, "{id}: lines");
-    assert_eq!(after.current, expected.current, "{id}: carried permission");
+    assert_eq!(
+        after.senders, expected_checkpoint.senders,
+        "{id}: queues and progress"
+    );
+    assert_eq!(
+        after.request_lines, expected_checkpoint.request_lines,
+        "{id}: lines"
+    );
+    assert_eq!(
+        after.current, expected_checkpoint.current,
+        "{id}: carried permission"
+    );
     if matches!(id, "C-permissions" | "C-waiting-count") {
         let mut sender = EffectSender::restore(bank, after).unwrap();
         let following = sender.offer(EffectOffer::usual(CueId::Door)).unwrap();
@@ -583,7 +590,7 @@ fn every_vector_runs_through_the_selected_sound_work() {
         assert_eq!(row.source, "constructed");
         assert!(row.entries.iter().all(|entry| !entry.is_empty()));
         let bank = bank_for(row, &banks);
-        kinds.insert(std::mem::discriminant(&row.run));
+        let _ = kinds.insert(std::mem::discriminant(&row.run));
         match &row.run {
             Run::Work(work) => check_work(&row.id, work, &bank),
             Run::Delivery(delivery) => check_services(&row.id, delivery, &bank),

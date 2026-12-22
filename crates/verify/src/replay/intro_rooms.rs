@@ -51,7 +51,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     else {
         return Err(data_failure(None, "intro room sources"));
     };
-    let start = *start;
+    let starting_room = *start;
     let lock = super::read_lock(sources)?;
     let (mut rows, seed) = intro_sources::origin(case, sources, &lock)?;
     let origin = seed.index;
@@ -61,7 +61,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let last = records.qualify(&mut rows, first)?;
     let pending = rows.record(first)?;
     let done = rows.record(last)?;
-    if super::played::intro::waiting_room(&seed.wram)? != Some(start)
+    if super::played::intro::waiting_room(&seed.wram)? != Some(starting_room)
         || !finished(&seed)
         || finished(&pending)
         || !finished(&done)
@@ -80,7 +80,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         return Err(data_failure(None, "intro room consecutive video cuts"));
     }
     let previous = &seed.wram;
-    if start == rooms::Start::Fight {
+    if starting_room == rooms::Start::Fight {
         let latch = Controller::seeded(previous)?;
         if !polled(&seed) || latch.held != seed.pad.0 || latch.pressed == 0 {
             return Err(data_failure(Some(origin), "intro fight latched press"));
@@ -108,7 +108,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     .map_err(|_| data_failure(Some(origin), "intro room production admission"))?;
     let waiting = byte(previous, 0x0644)?.wrapping_sub(byte(previous, 0x0645)?) & 15;
     let setup = rooms::Opportunity {
-        start: Some(start),
+        start: Some(starting_room),
         cut: room_cut(&pending),
         pad: rooms::DemoPad::default(),
         phase: super::playback::room_entry_phase(&pending.wram)?,
@@ -248,11 +248,14 @@ fn recorded_grid(wram: &[u8]) -> Result<(GridSize, impl Iterator<Item = (u16, u8
 
 fn backed_grid(wram: &[u8]) -> Result<CollisionGrid, Outcome> {
     let (size, cells) = recorded_grid(wram)?;
-    let cells = cells
+    let mapped_cells = cells
         .map(|(word, mark)| intro::loaded_cell(Block::new(word, mark), mark))
         .collect::<Option<_>>()
         .ok_or_else(|| data_failure(None, "level data mirror"))?;
-    Ok(CollisionGrid { size, cells })
+    Ok(CollisionGrid {
+        size,
+        cells: mapped_cells,
+    })
 }
 
 fn grid(grid: &CollisionGrid) -> Result<Vec<Observation>, Outcome> {
@@ -613,7 +616,7 @@ pub(crate) fn populated(
     native_room: Option<rooms::Start>,
 ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
     let quantity = Observation::quantity;
-    let visibility = |room: Option<rooms::Start>| match room {
+    let visibility = |start: Option<rooms::Start>| match start {
         Some(_) => FightVisibility::InFront,
         None => FightVisibility::Hidden,
     };
@@ -625,10 +628,10 @@ pub(crate) fn populated(
         "intro-actor.shown",
         &visibility(room),
     )?]);
-    if let Some(native_room) = native_room {
+    if let Some(native) = native_room {
         let width = word(wram, source::ROOM_WIDTH_IN_BLOCKS)?;
         let height = word(wram, source::ROOM_HEIGHT_IN_BLOCKS)?;
-        let populated_rows = match native_room {
+        let populated_rows = match native {
             rooms::Start::Discovery => 12,
             rooms::Start::Fight => 14,
         };
@@ -647,8 +650,8 @@ pub(crate) fn populated(
             bytes: bytes.to_vec(),
         });
     }
-    if let Some(room) = room {
-        let opened = content.opened.of(room);
+    if let Some(active) = room {
+        let opened = content.opened.of(active);
         actual.push(quantity("intro-room.width", i64::from(opened.size.columns)));
         actual.push(quantity("intro-room.height", i64::from(opened.size.rows)));
         actual.push(Observation {

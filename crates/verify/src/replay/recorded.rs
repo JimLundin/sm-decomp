@@ -344,12 +344,12 @@ fn recipe(
                 return Err(data_failure(None, "colour effects provider contract"));
             }
             let (state, flight) = super::zebes::seed_state(&sources.rom, start)?;
-            let flight = Arc::new(flight);
+            let shared_flight = Arc::new(flight);
             (
-                Context::ColourEffects(flight.clone()),
+                Context::ColourEffects(shared_flight.clone()),
                 Actual::ColourEffects,
                 scene_seed(state),
-                scene_content(SceneContent::Zebes(Box::new((*flight).clone()))),
+                scene_content(SceneContent::Zebes(Box::new((*shared_flight).clone()))),
                 ProductionRules::default(),
             )
         }
@@ -428,7 +428,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let production = Production::admit(seed, content, rules)
         .map_err(|_| data_failure(Some(frame), "recorded production admission"))?;
     if case.checkpoints == Checkpoints::Required {
-        production
+        let _ = production
             .save()
             .map_err(|_| Outcome::CheckpointFailure { cut: frame })?;
     }
@@ -449,23 +449,23 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
                 last: None,
             },
             recipe: match recipe {
-                Context::DoorInputs(content, _) => Context::Weapons(content),
-                Context::ShotInputs(content, _) => Context::ShotExpected(
-                    content,
+                Context::DoorInputs(door_content, _) => Context::Weapons(door_content),
+                Context::ShotInputs(shot_content, _) => Context::ShotExpected(
+                    shot_content,
                     Arc::new(super::shot_drawing::ExpectedCut::load(
                         case,
                         &sources.native,
                         &case.fixture_pair()?.expected,
                     )?),
                 ),
-                recipe @ (Context::ShotExpected(..)
+                expected_recipe @ (Context::ShotExpected(..)
                 | Context::Weapons(_)
                 | Context::Camera
                 | Context::Appearance(_)
                 | Context::Progress
                 | Context::ColourEffects(_)
                 | Context::Explosion { .. }
-                | Context::Departure) => recipe,
+                | Context::Departure) => expected_recipe,
             },
         })),
         actual: ActualReader::Recorded(actual),
@@ -486,7 +486,7 @@ fn preceding(cache: &mut Cache, cut: u64) -> Result<oracle_record::FrameRecord, 
 }
 
 impl Inputs {
-    pub fn advance(
+    pub(crate) fn advance(
         &mut self,
         production: &mut Production,
         cut: u64,
@@ -561,7 +561,7 @@ impl Inputs {
 }
 
 impl Expected {
-    pub fn read(&mut self, cut: u64) -> Result<ExpectedCut, Outcome> {
+    pub(crate) fn read(&mut self, cut: u64) -> Result<ExpectedCut, Outcome> {
         let mut current = || record(&mut self.frames.cache, cut);
         let fields = match &self.recipe {
             Context::DoorInputs(..) | Context::ShotInputs(..) => {
@@ -597,14 +597,14 @@ impl Expected {
 }
 
 fn zebes_colours(state: &Escape, cut: Option<u64>) -> Result<Vec<Observation>, Outcome> {
-    let Escape::Zebes(state) = state else {
+    let Escape::Zebes(zebes) = state else {
         return Err(data_failure(cut, "recorded Zebes state"));
     };
-    super::colour_effects::actual(state)
+    super::colour_effects::actual(zebes)
 }
 
 impl Actual {
-    pub fn accept(
+    pub(crate) fn accept(
         &mut self,
         production: &Production,
         outputs: &ProductionOutputs,
@@ -626,8 +626,8 @@ impl Actual {
                 zebes_colours(state, Some(cut))
             }
             (Self::Explosion(content), _, output) => match output.escape() {
-                Some(EscapeOutput::Explosion(output)) => {
-                    super::explosion::scoped::actual(production, Some(output), content)
+                Some(EscapeOutput::Explosion(explosion)) => {
+                    super::explosion::scoped::actual(production, Some(explosion), content)
                 }
                 _ => Err(data_failure(Some(cut), "recorded explosion scope")),
             },
@@ -664,7 +664,7 @@ impl Actual {
         }
     }
 
-    pub fn initial(&self, production: &Production) -> Result<Vec<Observation>, Outcome> {
+    pub(crate) fn initial(&self, production: &Production) -> Result<Vec<Observation>, Outcome> {
         match (self, production.state()) {
             (Self::Weapons, world) => world
                 .projectiles

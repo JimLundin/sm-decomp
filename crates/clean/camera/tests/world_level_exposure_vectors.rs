@@ -70,24 +70,24 @@ fn run_cut(
     state: Option<ExposureState>,
     cut: &Cut,
 ) -> (ExposureState, Option<LevelLines>) {
-    let mut state = state.map(|state| {
+    let mut carried_state = state.map(|current| {
         if matches!(cut.restore, Some(Checkpoint::Restored)) {
-            toml::from_str(&toml::to_string(&state).unwrap()).unwrap()
+            toml::from_str(&toml::to_string(&current).unwrap()).unwrap()
         } else {
-            state
+            current
         }
     });
-    let mut carried = || required(state.take(), at, "an old pair");
+    let mut carried = || required(carried_state.take(), at, "an old pair");
     let mut serviced = |turn: ExposureTurn| {
-        let mut state = carried();
-        let lines = state.passage(turn);
-        (state, lines)
+        let mut initial_state = carried();
+        let lines = initial_state.passage(turn);
+        (initial_state, lines)
     };
     match cut.turn {
         None => {
-            let mut state = carried();
-            let lines = state.play(service(cut, at));
-            (state, lines)
+            let mut next_state = carried();
+            let lines = next_state.play(service(cut, at));
+            (next_state, lines)
         }
         Some(TurnShape::Start) => (ExposureState::filled(service(cut, at)), None),
         Some(TurnShape::Depart) => serviced(ExposureTurn::Depart {

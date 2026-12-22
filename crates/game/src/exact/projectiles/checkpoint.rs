@@ -46,7 +46,7 @@ impl CheckpointShots for Option<Box<beam::State>> {
         deserializer: D,
     ) -> Result<Self, D::Error> {
         Option::<StateValue>::deserialize(deserializer)
-            .map(|state| state.map(|state| Box::new(state.0)))
+            .map(|state| state.map(|saved| Box::new(saved.0)))
     }
 }
 

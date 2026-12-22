@@ -30,7 +30,7 @@ fn stage(state: &mut State, cue: CueId) {
     state.sender.request_lines[GROUP] = Request::Cue(cue);
     state.groups[GROUP].staged = Request::Cue(cue);
 }
-pub fn history_vector(row: &HistoryRow, root: &Vectors) {
+pub(crate) fn history_vector(row: &HistoryRow, root: &Vectors) {
     let (mut state, tracks) = prepared_footstep(root, row.initial_history.clone());
     let content = content(
         BTreeMap::from([
@@ -55,7 +55,7 @@ pub fn history_vector(row: &HistoryRow, root: &Vectors) {
         }
         play(&mut state, &content, &[], ONE_EFFECT_TURN);
         if matches!(step.action, HistoryAction::PrepareDoor) {
-            state.reservations.insert(row.door_external_voice);
+            let _ = state.reservations.insert(row.door_external_voice);
         }
         let audio = &state.groups[GROUP];
         let label = format!("{} step {i}", row.id);
@@ -67,7 +67,7 @@ pub fn history_vector(row: &HistoryRow, root: &Vectors) {
         );
     }
 }
-pub fn echo_vector(row: &EchoRow, root: &Vectors) {
+pub(crate) fn echo_vector(row: &EchoRow, root: &Vectors) {
     let (mut state, tracks) = prepared_footstep(root, row.release_history.clone());
     state.song.mix.echo_voices.clone_from(&row.initial_echo);
     state.reservations.clone_from(&row.external_voices);

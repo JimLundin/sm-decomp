@@ -12,7 +12,7 @@ pub(crate) struct NewGameContent {
 }
 
 impl NewGameContent {
-    pub fn load(
+    pub(crate) fn load(
         assets: &Content,
     ) -> Result<(Arc<front_end::CheckpointContent>, Self), ImportFault> {
         let rooms = RoomAdmission::from_cartridge(assets, RoomIntake::STATION)?;

@@ -95,9 +95,9 @@ fn run_paces_cover_each_show_in_all_stages() {
     short.plain.0.truncate(2);
     assert!(!clip.admits(running, &short));
     for stage in BoostStage::ALL {
-        let mut short = full.clone();
-        short.boosted[stage].0.truncate(2);
-        assert!(!clip.admits(running, &short), "{stage:?}");
+        let mut truncated = full.clone();
+        truncated.boosted[stage].0.truncate(2);
+        assert!(!clip.admits(running, &truncated), "{stage:?}");
     }
 }
 
@@ -270,7 +270,7 @@ fn reading_a_clip_keeps_marks_and_art_at_both_kinds_of_frame() {
         }),
     };
     let mut clip = clip([show(), Row::Family(Control::Rest), show(), AGAIN]);
-    clip.marks.contacts.insert(Step::FIRST);
+    let _ = clip.marks.contacts.insert(Step::FIRST);
     clip.marks.rising = Some(Step(2));
     clip.mount_frame(Step::FIRST, art.clone()).unwrap();
     clip.mount_frame(Step::SECOND, art).unwrap();

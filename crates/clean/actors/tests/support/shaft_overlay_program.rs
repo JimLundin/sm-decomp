@@ -56,7 +56,7 @@ enum RotationStart {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct OverlayProgramVector {
+pub(crate) struct OverlayProgramVector {
     pub id: String,
     pub entries: Vec<String>,
     pub source: Source,
@@ -246,10 +246,10 @@ impl OverlayRow {
     }
 
     fn check_turn(&self, turn: Option<OverlayTurn>, draws: usize) {
-        let lights = turn.and_then(|turn| turn.lights);
+        let lights = turn.and_then(|current| current.lights);
         assert_eq!(
             lights
-                .and_then(|lights| lights.platform)
+                .and_then(|shown| shown.platform)
                 .map(|look| match look {
                     AlternatingLook::First => 0,
                     AlternatingLook::Second => 1,
@@ -257,20 +257,18 @@ impl OverlayRow {
             self.platform
         );
         assert_eq!(
-            lights
-                .and_then(|lights| lights.beacon)
-                .map(BeaconStep::place),
+            lights.and_then(|shown| shown.beacon).map(BeaconStep::place),
             self.beacon
         );
-        let burst = turn.and_then(|turn| turn.burst);
+        let burst = turn.and_then(|current| current.burst);
         assert_eq!(
-            burst.map(|burst| burst.particle),
+            burst.map(|effect| effect.particle),
             self.particle.map(Into::into)
         );
-        assert_eq!(burst.map(|burst| burst.centre), self.centre.map(point));
+        assert_eq!(burst.map(|effect| effect.centre), self.centre.map(point));
         assert_eq!(
-            burst.map(|burst| {
-                let result = super::effects::resolve(burst.sound, sound::CueId::ShaftExplosion);
+            burst.map(|effect| {
+                let result = super::effects::resolve(effect.sound, sound::CueId::ShaftExplosion);
                 assert_eq!(result.queue, sound::SoundGroup::Ambient);
                 result.allowance.cues()
             }),
@@ -278,7 +276,7 @@ impl OverlayRow {
         );
         assert_eq!(draws, self.draws.unwrap_or(0));
         assert_eq!(
-            turn.and_then(|turn| turn.start_rotation).is_some(),
+            turn.and_then(|current| current.start_rotation).is_some(),
             self.rotation == RotationStart::Starts
         );
     }
@@ -293,7 +291,7 @@ impl OverlayRow {
 }
 
 impl OverlayProgramVector {
-    pub fn check(&self) {
+    pub(crate) fn check(&self) {
         let program = OverlayProgram::new(self.program.figure.into(), self.program.hold);
         let anchor = point(self.anchor);
         let (before, steps) = match &self.case {
@@ -302,8 +300,8 @@ impl OverlayProgramVector {
         };
         let door_program = crate::door_fixture::reference();
         let programs = (&program, &door_program);
-        let mut actors = before.as_ref().map(|before| {
-            let saved = round_trip(&roster(before.saved(anchor).unwrap()));
+        let mut actors = before.as_ref().map(|prior| {
+            let saved = round_trip(&roster(prior.saved(anchor).unwrap()));
             assert!(saved.overlay_admitted(&program), "{}: before", self.id);
             saved
         });
@@ -414,17 +412,14 @@ fn place(
         answer_population(&population, progress(row), &sets, programs.1).unwrap();
     let overlay = placement.shaft_placement;
     assert_eq!(
-        overlay.map(|overlay| overlay.upload),
+        overlay.map(|shown| shown.upload),
         if row.upload == SpriteUpload::Upload {
             Some(OverlaySpriteUpload)
         } else {
             None
         }
     );
-    assert_eq!(
-        overlay.map(|overlay| overlay.door_colours.colours),
-        row.colours
-    );
+    assert_eq!(overlay.map(|shown| shown.door_colours.colours), row.colours);
     assert_eq!(reply.colours[0].over, sets.owners.of(DoorOwner::Doors));
     assert_eq!(reply.colours[0].colours, sets.doors[row.colours.unwrap()].0);
     assert!(matches!(
@@ -451,14 +446,14 @@ fn check_placed_door(
         placed.shot_contact(&rules, doors),
         Some(DoorContact::WithoutFigure)
     );
-    let mut actors = actors.clone();
-    turn(row, &mut actors, programs, anchor);
-    let door = *actors.doors().next().unwrap();
+    let mut initial_actors = actors.clone();
+    let _ = turn(row, &mut initial_actors, programs, anchor);
+    let door = *initial_actors.doors().next().unwrap();
     let show = door.presentation(doors).unwrap();
     match row.placed_door.unwrap() {
         DoorName::LeftDoor => {
             assert_eq!(show.phase, Phase::Starting);
-            assert_eq!(actors.blocking(&rules, doors), []);
+            assert_eq!(initial_actors.blocking(&rules, doors), []);
             assert_eq!(
                 door.shot_contact(&rules, doors),
                 Some(DoorContact::Passable)
@@ -467,7 +462,8 @@ fn check_placed_door(
         DoorName::ShaftDoor => {
             assert_eq!(show.phase, Phase::Wall);
             assert_eq!(show.visibility, Visibility::Hidden);
-            let [wall]: [types::Hitbox; 1] = actors.blocking(&rules, doors).try_into().unwrap();
+            let [wall]: [types::Hitbox; 1] =
+                initial_actors.blocking(&rules, doors).try_into().unwrap();
             assert_eq!(wall.centre, door.position);
             assert_eq!(
                 door.shot_contact(&rules, doors),

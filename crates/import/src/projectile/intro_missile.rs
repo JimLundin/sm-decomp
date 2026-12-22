@@ -18,19 +18,20 @@ pub fn import_intro_missile(rom: Lorom<'_>) -> Result<IntroMissile, Refused> {
     let damage = Damage::try_from(read.word(Place::new(SHOTS, MISSILE_DESCRIPTOR))?)
         .map_err(|_| read.refused(Why::Range))?;
     let mut pool = Pools::new(read);
-    let read = read.record("intro missile flight");
-    let (flight, _, _) = pool.read_clip(read, LEFT_FLIGHT, |_, _| Ok(TrailAppearanceId(0)))?;
+    let flight_reader = read.record("intro missile flight");
+    let (flight, _, _) =
+        pool.read_clip(flight_reader, LEFT_FLIGHT, |_, _| Ok(TrailAppearanceId(0)))?;
     if !matches!(flight.end, ClipEnding::RepeatFrom(_)) {
-        return Err(read.refused(Why::Layout));
+        return Err(flight_reader.refused(Why::Layout));
     }
-    let read = read.record("intro missile impact");
-    let (impact, _, _) = pool.read_clip(read, IMPACT, |_, _| Ok(TrailAppearanceId(0)))?;
+    let impact_reader = flight_reader.record("intro missile impact");
+    let (impact, _, _) = pool.read_clip(impact_reader, IMPACT, |_, _| Ok(TrailAppearanceId(0)))?;
     if impact.end != ClipEnding::Remove {
-        return Err(read.refused(Why::Layout));
+        return Err(impact_reader.refused(Why::Layout));
     }
-    let read = read.record("intro missile exhaust");
-    if read.word(Place::new(TRAIL_CODE, EMPTY_EXHAUST))? != 0 {
-        return Err(read.refused(Why::Layout));
+    let exhaust_reader = impact_reader.record("intro missile exhaust");
+    if exhaust_reader.word(Place::new(TRAIL_CODE, EMPTY_EXHAUST))? != 0 {
+        return Err(exhaust_reader.refused(Why::Layout));
     }
     Ok(IntroMissile {
         sheet: pool.sheet.finish().0,
@@ -38,7 +39,7 @@ pub fn import_intro_missile(rom: Lorom<'_>) -> Result<IntroMissile, Refused> {
         impact,
         damage,
         exhaust_offset: Offset { x: -4, y: -4 },
-        exhaust: exhaust(read)?,
+        exhaust: exhaust(exhaust_reader)?,
     })
 }
 

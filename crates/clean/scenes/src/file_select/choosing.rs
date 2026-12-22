@@ -11,7 +11,7 @@ use sound::{CueId, EffectOffer};
 const CURSOR_OFFER: EffectOffer = EffectOffer::usual(CueId::MenuCursor);
 const BACK_OFFERS: &[EffectOffer] = &[CURSOR_OFFER, CURSOR_OFFER];
 
-pub fn choose(
+pub(crate) fn choose(
     menu: &mut MenuState,
     pressed: Set<MenuAction>,
     turn: HelmetTurn,

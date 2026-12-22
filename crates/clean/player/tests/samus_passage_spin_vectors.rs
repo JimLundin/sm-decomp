@@ -181,8 +181,8 @@ fn check(case: &Case, authored: &AuthoredClip) {
         Spin::SpaceJump => types::set_of([Item::SpaceJump]),
         Spin::ScrewAttack => types::set_of([Item::ScrewAttack]),
     };
-    let equipped = player::equipment::Equipment::from(equipped);
-    assert_eq!(equipped.spin(), case.equipped, "{id}");
+    let equipment = player::equipment::Equipment::from(equipped);
+    assert_eq!(equipment.spin(), case.equipped, "{id}");
     let actual = passage_spin_restart(
         case.restart,
         state.figure,

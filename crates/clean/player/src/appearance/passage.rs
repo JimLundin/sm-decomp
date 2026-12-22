@@ -71,8 +71,8 @@ pub fn passage_spin_restart(
 
 fn wall_jump_spin(clip: Option<&Clip>, progress: ClipProgress) -> Result<Spin, PassageSpinRefusal> {
     let refusal = PassageSpinRefusal::UnavailableWallJumpSections;
-    let clip = clip.ok_or(refusal)?;
-    let branch = wall_jump_sections(clip).ok_or(refusal)?;
+    let selected = clip.ok_or(refusal)?;
+    let branch = wall_jump_sections(selected).ok_or(refusal)?;
     let step = progress.step();
     let spin = if step < branch.space_jump {
         Spin::Plain

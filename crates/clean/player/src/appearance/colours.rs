@@ -88,7 +88,7 @@ pub struct ColourSequences {
     pub charge_glow_position: ChargeGlowPosition,
 }
 
-pub const ORDINARY_READY: ColourSequences = ColourSequences {
+pub(crate) const ORDINARY_READY: ColourSequences = ColourSequences {
     visor_delay: VisorDelay(1),
     visor_step: VisorStep(3),
     charge_glow_position: ChargeGlowPosition::RESET,
@@ -212,7 +212,7 @@ pub struct Unrecognized;
 pub type DryColourOutcome = Result<DryColourReset, Unrecognized>;
 
 #[must_use]
-pub fn ordinary_dry_colours(
+pub(crate) fn ordinary_dry_colours(
     sequences: ColourSequences,
     opportunity: PaletteOpportunity,
     inputs: &Inputs,
@@ -223,10 +223,10 @@ pub fn ordinary_dry_colours(
     };
     let reset =
         observed.admit_ordinary_reset(inputs.figure_after, inputs.items.switched_on(), hurt);
-    let sequences = if reset == Ok(DryColourReset::Applied) {
+    let next_sequences = if reset == Ok(DryColourReset::Applied) {
         ORDINARY_READY
     } else {
         sequences
     };
-    (sequences, Some(reset))
+    (next_sequences, Some(reset))
 }

@@ -15,7 +15,7 @@ use types::{Facing, Flip, Pair, Side};
 use super::read_file;
 
 #[derive(Deserialize)]
-pub struct ElevatorVector {
+pub(crate) struct ElevatorVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]

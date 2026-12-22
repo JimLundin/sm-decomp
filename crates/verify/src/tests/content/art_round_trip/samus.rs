@@ -144,14 +144,14 @@ pub(super) fn compare(
             "{} Samus ordinary second {id} presence",
             check.path
         );
-        observed_spans.insert(first);
-        if let Some((strip, source)) = upload.second.as_ref().zip(second) {
+        let _ = observed_spans.insert(first);
+        if let Some((strip, second_source)) = upload.second.as_ref().zip(second) {
             check.bytes(
                 (Kind::Planar4, &format!("Samus ordinary second {id}")),
-                uploaded(&video, 0x6100, source, strip.tiles().0.len()),
-                source.expected(rom),
+                uploaded(&video, 0x6100, second_source, strip.tiles().0.len()),
+                second_source.expected(rom),
             );
-            observed_spans.insert(source);
+            let _ = observed_spans.insert(second_source);
         }
     }
     standing(

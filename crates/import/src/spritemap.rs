@@ -15,7 +15,7 @@ pub(crate) fn decode(bytes: &[u8]) -> Spritemap {
         .as_chunks::<ENTRY_BYTES>()
         .0
         .iter()
-        .map(|&bytes| entry(bytes))
+        .map(|&chunk| entry(chunk))
         .collect();
     Spritemap { entries }
 }

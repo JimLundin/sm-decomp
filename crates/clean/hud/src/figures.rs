@@ -159,7 +159,7 @@ fn laid_out(place: PicturePlace, time: TimeLeft, pieces: &FigurePieces) -> Count
     }
 }
 
-pub fn placed_figures(place: PicturePlace, time: TimeLeft) -> [PlacedFigure; FIGURES] {
+pub(crate) fn placed_figures(place: PicturePlace, time: TimeLeft) -> [PlacedFigure; FIGURES] {
     let Pair { x, y } = place.pixels();
     ROW.map(|(shows, across)| PlacedFigure {
         figure: shows.figure(time),
@@ -170,7 +170,10 @@ pub fn placed_figures(place: PicturePlace, time: TimeLeft) -> [PlacedFigure; FIG
     })
 }
 
-pub fn total_pieces(figures: &[PlacedFigure; FIGURES], pieces: &FigurePieces) -> Option<Pieces> {
+pub(crate) fn total_pieces(
+    figures: &[PlacedFigure; FIGURES],
+    pieces: &FigurePieces,
+) -> Option<Pieces> {
     figures
         .iter()
         .try_fold(0, |total: u16, placed| {

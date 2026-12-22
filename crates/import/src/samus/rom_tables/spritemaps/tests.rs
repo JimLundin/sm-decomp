@@ -50,11 +50,14 @@ fn the_spritemaps_decode_as_the_bank_logs_say() {
             attributes: SpriteAttributes::from_word(0x2800),
         })
     );
-    assert_eq!(maps.spritemap(bottom).map(|map| map.entries.len()), Some(3));
+    assert_eq!(
+        maps.spritemap(bottom).map(|sprite| sprite.entries.len()),
+        Some(3)
+    );
     assert!(
         (0..u16::try_from(SPRITEMAP_COUNT).unwrap())
             .filter_map(|index| maps.spritemap(SpritemapIndex(index)))
-            .all(|map| map.entries.len() <= 26)
+            .all(|sprite| sprite.entries.len() <= 26)
     );
     assert_eq!(maps.offsets.landing[..4], [3, 6, 0, 0]);
     assert_eq!(maps.offsets.transition[..4], [-8, 0, -8, 0]);

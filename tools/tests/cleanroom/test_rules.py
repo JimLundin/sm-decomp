@@ -321,15 +321,16 @@ def test_vector_types_still_require_the_owned_file(
     assert refused(tags(demo), "vector-read")
 
 
-def test_only_shared_constant_conversions_may_request_a_cast_check(
+def test_even_shared_constant_conversions_cannot_suppress_cast_checks(
     demo: Path,
 ) -> None:
     target = demo / "crates/clean/demo/src/lib.rs"
     helper = "pub const fn index(x: u8) -> usize { x as usize }"
     attr = '#[expect(clippy::as_conversions, reason = "constant widening")]'
-    _ = target.write_text(attr + helper, encoding="utf-8")
+    _ = target.write_text(helper, encoding="utf-8")
     assert not tags(demo)
     for other in (
+        attr + helper,
         attr + helper.removeprefix("pub "),
         attr + helper.replace("const ", ""),
         attr.replace("expect", "allow") + helper,

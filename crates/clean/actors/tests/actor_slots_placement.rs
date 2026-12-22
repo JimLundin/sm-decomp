@@ -13,10 +13,10 @@ fn counted<'c>(
     polls: &'c mut u32,
     names: &'c [&'static str],
 ) -> impl Iterator<Item = &'static str> + 'c {
-    let mut names = names.iter().copied();
+    let mut unique_names = names.iter().copied();
     std::iter::from_fn(move || {
         *polls = polls.saturating_add(1);
-        names.next()
+        unique_names.next()
     })
 }
 

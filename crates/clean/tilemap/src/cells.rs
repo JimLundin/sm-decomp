@@ -99,7 +99,7 @@ impl TryFrom<SavedRoomCells> for RoomCells {
     }
 }
 
-pub const fn show(cell: &mut RoomCell, pattern: PatternCell) {
+pub(crate) const fn show(cell: &mut RoomCell, pattern: PatternCell) {
     cell.kind = match pattern.becomes {
         Becomes::Air => CellKind::Air,
         Becomes::Block(reacts_to) => CellKind::Reacting(ReactingKind {
@@ -111,7 +111,7 @@ pub const fn show(cell: &mut RoomCell, pattern: PatternCell) {
     cell.look = pattern.look;
 }
 
-pub const fn regrow(cell: &mut RoomCell, kind: ReactingKind, whole_look: Option<Picture>) {
+pub(crate) const fn regrow(cell: &mut RoomCell, kind: ReactingKind, whole_look: Option<Picture>) {
     cell.kind = CellKind::Reacting(kind);
     if let Some(picture) = whole_look {
         cell.look = Look::unflipped(picture);
@@ -119,7 +119,7 @@ pub const fn regrow(cell: &mut RoomCell, kind: ReactingKind, whole_look: Option<
 }
 
 #[must_use]
-pub const fn plain(body: ReactingBody) -> CellKind {
+pub(crate) const fn plain(body: ReactingBody) -> CellKind {
     match body {
         ReactingBody::Block => CellKind::Solid,
         ReactingBody::Air => CellKind::Air,
@@ -127,7 +127,7 @@ pub const fn plain(body: ReactingBody) -> CellKind {
 }
 
 #[must_use]
-pub fn offset(cell: Cell, by: Pair<i16>) -> Option<Cell> {
+pub(crate) fn offset(cell: Cell, by: Pair<i16>) -> Option<Cell> {
     Some(Pair {
         x: cell.x.checked_add_signed(by.x)?,
         y: cell.y.checked_add_signed(by.y)?,

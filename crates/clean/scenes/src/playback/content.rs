@@ -27,7 +27,7 @@ impl ScenePad {
         let turns = timeline.iter().try_fold(0_u32, |total, hold| {
             total.checked_add(u32::from(hold.turns.get()))
         });
-        turns.iter().any(|&turns| place.progress.0 <= turns)
+        turns.iter().any(|&limit| place.progress.0 <= limit)
             && place
                 .last
                 .pressed
@@ -36,7 +36,7 @@ impl ScenePad {
     }
 }
 
-pub fn sample_at(timeline: &[PadHold], progress: TimelineProgress) -> Option<PadSample> {
+pub(crate) fn sample_at(timeline: &[PadHold], progress: TimelineProgress) -> Option<PadSample> {
     let mut first_turn = TimelineProgress::START;
     for hold in timeline {
         let after = TimelineProgress(first_turn.0.checked_add(u32::from(hold.turns.get()))?);

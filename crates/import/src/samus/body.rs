@@ -11,10 +11,10 @@ pub(super) fn step_picture(
     frame: &Frame,
 ) -> Option<StepPicture> {
     let map = |id: Option<SpriteId>| {
-        let Some(id) = id else {
+        let Some(selected) = id else {
             return Some(None);
         };
-        let map = sheet.sprite(id)?;
+        let map = sheet.sprite(selected)?;
         Some(Some(map.entries.iter().map(body_piece).collect()))
     };
     Some(StepPicture {

@@ -88,7 +88,7 @@ struct Labels<'a>(Vec<&'a str>);
 impl<'a> Labels<'a> {
     fn from_art(art: impl Iterator<Item = &'a Art>) -> Self {
         let distinct = art
-            .flat_map(|art| [art.body.as_str(), art.tiles.as_str()])
+            .flat_map(|drawing| [drawing.body.as_str(), drawing.tiles.as_str()])
             .collect::<BTreeSet<_>>();
         Self(distinct.into_iter().collect())
     }
@@ -321,10 +321,10 @@ fn assert_same_playback(base: &Clip, replacement: &Clip) {
 }
 
 fn replace(clip: &mut Clip, rows: Option<&ClipArt>, labels: &Labels<'_>, name: &str) {
-    let Some(rows) = rows else {
+    let Some(available) = rows else {
         return;
     };
-    for (step, frame) in by_step(rows, labels) {
+    for (step, frame) in by_step(available, labels) {
         assert!(
             clip.replace_frame(step, frame).is_some(),
             "expected a base frame at {name} {step:?}"
@@ -400,16 +400,16 @@ impl MountedLooks<'_> {
             rotating: None,
         };
         let [base, alternate] = expected;
-        for (content, expected) in [(&self.base, base), (&self.alternate, alternate)] {
+        for (content, expected_art) in [(&self.base, base), (&self.alternate, alternate)] {
             let body = self.body_name(&drawing, content);
             let tiles = self.tiles_name(look, content);
             assert_eq!(
-                body, expected.body,
+                body, expected_art.body,
                 "body at {look:?}, {:?}",
                 state.animation.progress
             );
             assert_eq!(
-                tiles, expected.tiles,
+                tiles, expected_art.tiles,
                 "tiles at {look:?}, {:?}",
                 state.animation.progress
             );
@@ -572,7 +572,7 @@ fn the_last_supported_position_counts_down_and_keeps_its_exact_due_time() {
     };
     assert_eq!(
         look.frame(&content)
-            .and_then(|frame| frame.tiles)
+            .and_then(|shown| shown.tiles)
             .and_then(|tiles| tiles.bottom),
         Some(TilesId(33))
     );

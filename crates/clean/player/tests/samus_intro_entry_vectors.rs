@@ -292,13 +292,13 @@ fn players_map(state: &mut IntroEntryState) -> &mut ControlBindings {
 }
 
 fn creation_value(creation: Option<Creation>) -> Created {
-    let Some(creation) = creation else {
+    let Some(created) = creation else {
         return Created::Nothing(NoneWord::None);
     };
     Created::Made(CreatedRecord {
         centre: position_words(Creation::CENTRE),
         pose: facing_name(Creation::FACING).to_owned(),
-        energy: creation.energy,
+        energy: created.energy,
         selection: selection_name(Creation::SELECTION).to_owned(),
         radius: [Creation::RADIUS.x.0, Creation::RADIUS.y.0],
     })
@@ -373,7 +373,7 @@ fn check_named_field<T: PartialEq + Debug>(
     expected: Option<&T>,
     actual: impl FnOnce() -> T,
 ) {
-    if let Some(m) = expected.and_then(|expected| differ(expected, &actual())) {
+    if let Some(m) = expected.and_then(|expected_value| differ(expected_value, &actual())) {
         found.push(format!("{key}: {m}"));
     }
 }
@@ -435,12 +435,12 @@ fn mismatches(
 #[test]
 fn every_vector_passes() {
     let mut results: HashMap<String, IntroEntryState> = HashMap::new();
-    vector_file::check_cases(vectors().into_iter().map(|vector| {
+    let _ = vector_file::check_cases(vectors().into_iter().map(|vector| {
         let start = continued_state(&vector, &results);
         let (mut state, creation) = run(&vector, start);
         let differences = mismatches(&mut state, creation, &vector.after);
         let result = vector_file::case_result(&vector.id, &differences);
-        results.insert(vector.id, state);
+        let _ = results.insert(vector.id, state);
         result
     }))
     .expect("every vector case passes");

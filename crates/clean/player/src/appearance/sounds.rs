@@ -7,7 +7,7 @@ use crate::appearance::inputs::{Activity, ButtonHold, Charge, Figure, Inputs};
 use crate::appearance::progress::ClipProgress;
 use crate::appearance::state::Animation;
 
-pub const fn spin_cue(spin: Spin) -> CueId {
+pub(crate) const fn spin_cue(spin: Spin) -> CueId {
     match spin {
         Spin::Plain => CueId::PlainSpin,
         Spin::SpaceJump => CueId::SpaceJump,
@@ -22,7 +22,7 @@ pub struct GraphicalContact {
 }
 
 #[must_use]
-pub fn foot_contact(
+pub(crate) fn foot_contact(
     at_start: Animation,
     inputs: &Inputs,
     clip: &Clip,
@@ -47,7 +47,7 @@ pub fn foot_contact(
 }
 
 #[must_use]
-pub fn spin_start(inputs: &Inputs) -> Option<EffectOffer> {
+pub(crate) fn spin_start(inputs: &Inputs) -> Option<EffectOffer> {
     let (from, takes) = (inputs.figure, inputs.figure_after);
     if from == takes
         || takes.pose.action != Action::Spinning

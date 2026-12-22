@@ -255,8 +255,8 @@ fn track(pictures: u8, frames: u16, blank: Option<u16>, passes: u16) -> BurstTra
         hold: program::Frames::new(frames).unwrap(),
         shows: BurstShow::Drawing(sprite(&position.to_string())),
     });
-    let blanks = blank.map(|frames| program::Step::Show {
-        hold: program::Frames::new(frames).unwrap(),
+    let blanks = blank.map(|duration| program::Step::Show {
+        hold: program::Frames::new(duration).unwrap(),
         shows: BurstShow::Blank,
     });
     let mut rows: Vec<_> = drawings.chain(blanks).collect();
@@ -305,10 +305,10 @@ fn named_colours<'scene>(
 
 fn shipped_scene(row: Option<&SceneRow>) -> ExplosionScene {
     let pick = |chosen: Option<&String>, shipped: &str| {
-        let Some(chosen) = chosen else {
+        let Some(selection) = chosen else {
             return shipped.to_owned();
         };
-        chosen.clone()
+        selection.clone()
     };
     ExplosionScene {
         art: ArtSet(pick(row.and_then(|r| r.art.as_ref()), "StationArt")),
@@ -353,11 +353,11 @@ fn shipped_scene(row: Option<&SceneRow>) -> ExplosionScene {
 }
 
 fn rules_for(row: Option<&RulesRow>) -> Rules {
-    let Some(row) = row else {
+    let Some(entry) = row else {
         return Rules::SPACE_REFERENCE;
     };
     Rules {
-        hold_frames: program::Frames::new(row.hold_frames).unwrap(),
+        hold_frames: program::Frames::new(entry.hold_frames).unwrap(),
     }
 }
 
@@ -879,7 +879,7 @@ fn check_after(
 #[test]
 fn every_vector_passes() {
     let vectors = vectors();
-    vector_file::check_cases(vectors.iter().map(|vector| {
+    let _ = vector_file::check_cases(vectors.iter().map(|vector| {
         vector_file::check_source(&vector.id, &vector.source)
             .expect("the case source is recognized");
         let mut gaps = Mismatches::default();
@@ -1007,7 +1007,7 @@ fn held_draws_admits_bursts_even_while_the_scene_is_pending() {
         Err(ExplosionRefusal::DuplicateBurstId(burst.id))
     );
 
-    state.bursts.pop();
+    let _ = state.bursts.pop();
     state.bursts[0].cursor.at = program::At::Before(program::StepIndex(1));
     assert_eq!(
         scene.held_draws(&state),
@@ -1058,11 +1058,11 @@ fn an_authored_blank_holds_while_drifting_then_ends() {
     station.scene.stage = ExplosionStage::Station;
     station.scene.age = PictureAge(128);
     let explosion = model(&scene, Rules::SPACE_REFERENCE);
-    let advance = |station: &mut Station| {
+    let advance = |current: &mut Station| {
         let music = music_reply(MusicWaiting::Pending);
         let report = explosion
             .step(
-                station,
+                current,
                 &mut FinishedPasses::default(),
                 finished_cut(&music),
             )
@@ -1334,7 +1334,7 @@ fn restored(station: &Station) -> Station {
 }
 
 fn expected_observation(observation: &str, flight: Option<&CarriedRow>) -> Observation {
-    let Some(flight) = flight else {
+    let Some(current) = flight else {
         let stage = Deserialize::deserialize(serde::de::value::StrDeserializer::<
             serde::de::value::Error,
         >::new(observation))
@@ -1342,7 +1342,7 @@ fn expected_observation(observation: &str, flight: Option<&CarriedRow>) -> Obser
         return StationObservation::Stage(stage);
     };
     assert_eq!(observation, "HandOnPending", "only a flight is pending");
-    StationObservation::HandOnPending(flight.flight())
+    StationObservation::HandOnPending(current.flight())
 }
 
 #[derive(Default)]
@@ -1457,15 +1457,15 @@ fn check_carries(
         gaps.check("sprites", sprites, &carried.sprites);
     }
     let places = &station.places.places;
-    if let Some(count) = after.effect_places {
-        gaps.check("effect places", &count, &places.len());
+    if let Some(place_count) = after.effect_places {
+        gaps.check("effect places", &place_count, &places.len());
     }
-    if let Some(count) = after.active_effects {
+    if let Some(active_count) = after.active_effects {
         let running = places
             .iter()
             .filter(|place| matches!(place, Place::Running(_)))
             .count();
-        gaps.check("active effects", &count, &running);
+        gaps.check("active effects", &active_count, &running);
     }
 }
 
@@ -1507,10 +1507,14 @@ fn check_admission(
         gaps.check("outcome", &Admission::Accepted, &Admission::Refused);
         return;
     };
-    let mut station = station.clone();
+    let mut updated_station = station.clone();
     let mut finished = run.finished;
     let report = explosion
-        .step(&mut station, &mut finished, FrameAdvance::Unfinished)
+        .step(
+            &mut updated_station,
+            &mut finished,
+            FrameAdvance::Unfinished,
+        )
         .unwrap();
     gaps.check("admission draws", &0, &report.draws.len());
 }
@@ -1580,16 +1584,17 @@ fn check_each_stage(
 
 fn check_entry_vector(gaps: &mut Mismatches, vector: &EntryVector, explosion: &Explosion<'_>) {
     let before = vector.before.as_ref();
-    if let Some(stages) = before.and_then(|before| before.stages.as_ref()) {
+    if let Some(stages) = before.and_then(|initial| initial.stages.as_ref()) {
         return check_each_stage(gaps, vector, explosion, stages);
     }
-    let station = before
-        .map(|before| observed_station(before, before.stage.as_deref().expect("a before stage")));
+    let station = before.map(|initial| {
+        observed_station(initial, initial.stage.as_deref().expect("a before stage"))
+    });
     let run = run_entry(vector, explosion, station);
     let after = &vector.after;
-    if let Some(station) = &run.station {
-        check_carries(gaps, after, station, run.finished);
-        check_scene(gaps, after, &station.scene);
+    if let Some(current) = &run.station {
+        check_carries(gaps, after, current, run.finished);
+        check_scene(gaps, after, &current.scene);
     }
     check_admission(gaps, vector, &run, explosion);
     check_publication(gaps, after, &run);
@@ -1602,7 +1607,7 @@ fn every_entry_vector_passes() {
     let vectors = entry_vectors();
     let scene = shipped_scene(None);
     let explosion = model(&scene, Rules::SPACE_REFERENCE);
-    vector_file::check_cases(vectors.iter().map(|vector| {
+    let _ = vector_file::check_cases(vectors.iter().map(|vector| {
         assert!(
             vector.source == "constructed" || vector.source.starts_with("recorded: "),
             "{}: unknown source {}",
@@ -1628,9 +1633,9 @@ fn a_fresh_or_restored_empty_station_needs_no_tracks_to_validate_or_observe() {
         ))
     );
 
-    let mut station = station;
-    station.scene.stage = ExplosionStage::Complete;
-    let saved = restored(&station);
+    let mut restored_station = station;
+    restored_station.scene.stage = ExplosionStage::Complete;
+    let saved = restored(&restored_station);
     assert_eq!(saved.validate_bursts(None), Ok(()));
     let expected = CarriedRow {
         finished: finished.0,
@@ -1905,9 +1910,9 @@ fn every_restored_burst_vector_passes() {
     let explosion = model(&scene, Rules::SPACE_REFERENCE);
     let vectors = vector_file().burst_restore;
     assert_eq!(vectors.len(), 3);
-    vector_file::for_each_case(&vectors, |vector| match vector {
-        BurstRestoreVector::Cursors(vector) => check_restored_cursors(vector, &explosion),
-        BurstRestoreVector::Duplicates(vector) => check_duplicate(vector, &explosion),
+    let _ = vector_file::for_each_case(&vectors, |vector| match vector {
+        BurstRestoreVector::Cursors(cursors) => check_restored_cursors(cursors, &explosion),
+        BurstRestoreVector::Duplicates(duplicates) => check_duplicate(duplicates, &explosion),
     })
     .expect("the vector suite contains cases");
 }
@@ -2101,7 +2106,7 @@ fn the_station_refuses_counters_from_a_different_track() {
         assert_eq!(station.validate_bursts(Some(&scene.tracks)), Ok(()));
         for group in [BurstGroup::Middle, BurstGroup::Final] {
             burst.id.group = group;
-            let station = restore_station(700, vec![burst]);
+            let reloaded_station = restore_station(700, vec![burst]);
             let without_counter = Burst {
                 cursor: program::Cursor {
                     counter: None,
@@ -2114,7 +2119,7 @@ fn the_station_refuses_counters_from_a_different_track() {
                 Ok(())
             );
             assert_eq!(
-                station.validate_bursts(Some(&scene.tracks)),
+                reloaded_station.validate_bursts(Some(&scene.tracks)),
                 Err(ExplosionRefusal::InvalidBurstCursor(burst.id))
             );
         }

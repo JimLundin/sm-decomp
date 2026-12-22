@@ -10,11 +10,11 @@ const STATION_DRIFT: Pair<Fixed> = Pair {
     y: num::Wrapping(STATION_DRIFT_Y),
 };
 
-pub fn drift(pose: &mut PlanePose) {
+pub(crate) fn drift(pose: &mut PlanePose) {
     pose.scroll.x += STATION_DRIFT.x;
     pose.scroll.y += STATION_DRIFT.y;
 }
 
-pub const fn recede(pose: &mut PlanePose) {
+pub(crate) const fn recede(pose: &mut PlanePose) {
     pose.zoom = pose.zoom.shifted(1);
 }

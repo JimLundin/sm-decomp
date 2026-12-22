@@ -119,14 +119,14 @@ impl Playback {
                 .map(|_| OpeningWorkReport::Intro(report))
                 .map_err(|_| OpeningCutRefusal::SceneCoverage)
         });
-        let output = output?;
-        result.map_err(Fault::Opening)?;
+        let completed = output?;
+        let _ = result.map_err(Fault::Opening)?;
         self.scene.intro = timing_state.scene;
         self.work = timing_state.work;
-        if let Some(report) = &output {
+        if let Some(report) = &completed {
             report.publish_colours(&mut self.scene.colours, None);
         }
-        Ok(output)
+        Ok(completed)
     }
 }
 

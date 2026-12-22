@@ -392,10 +392,10 @@ fn compare_named_field<T: PartialEq + core::fmt::Debug>(
     expected: Option<&T>,
     actual: Option<&T>,
 ) {
-    if let Some(expected) = expected
-        && actual != Some(expected)
+    if let Some(wanted) = expected
+        && actual != Some(wanted)
     {
-        differences.push(format!("{key}: expected {expected:?}, got {actual:?}"));
+        differences.push(format!("{key}: expected {wanted:?}, got {actual:?}"));
     }
 }
 
@@ -500,7 +500,7 @@ fn compare_state(state: OptionsState, after: &After, d: &mut Vec<String>) {
 #[test]
 fn the_options_load_work_cuts_report_the_reached_end() {
     let work = vectors().work_cut_vector;
-    vector_file::for_each_case(work, |vector| {
+    let _ = vector_file::for_each_case(work, |vector| {
         let mut state = before_state(&vector.before);
         for cut in vector.cuts {
             let report = match cut.load_work_end {
@@ -518,7 +518,7 @@ fn the_options_load_work_cuts_report_the_reached_end() {
 
 #[test]
 fn every_vector_passes() {
-    vector_file::check_cases(vectors().vector.iter().map(|vector| {
+    let _ = vector_file::check_cases(vectors().vector.iter().map(|vector| {
         vector_file::check_source(&vector.id, &vector.source)
             .expect("the case source is recognized");
         vector_file::case_result(&vector.id, &differences(vector))

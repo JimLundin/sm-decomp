@@ -186,24 +186,24 @@ pub fn elevator_standing_picture<T>(
         Side::Left => &art.left,
         Side::Right => &art.right,
     };
-    let step = pose_art
+    let art_step = pose_art
         .steps
         .get(&look.step)
         .ok_or(ElevatorPictureError::MissingArt(look))?;
     let origin = projection.origin(pose_art.displacement);
     Ok(Some(ElevatorBody {
-        placements: step
+        placements: art_step
             .upper
             .pieces
             .iter()
-            .chain(&step.lower.pieces)
+            .chain(&art_step.lower.pieces)
             .map(|piece| piece.place(origin))
             .collect(),
         strips: enum_map! {
-            BodyRow::UpperFirst => Some(&step.upper.first_strip),
-            BodyRow::UpperSecond => step.upper.second_strip.as_ref(),
-            BodyRow::LowerFirst => Some(&step.lower.first_strip),
-            BodyRow::LowerSecond => step.lower.second_strip.as_ref(),
+            BodyRow::UpperFirst => Some(&art_step.upper.first_strip),
+            BodyRow::UpperSecond => art_step.upper.second_strip.as_ref(),
+            BodyRow::LowerFirst => Some(&art_step.lower.first_strip),
+            BodyRow::LowerSecond => art_step.lower.second_strip.as_ref(),
         },
     }))
 }

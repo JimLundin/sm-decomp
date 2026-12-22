@@ -50,7 +50,7 @@ impl Phase {
         let front_end = match row {
             ROW => Some(Mode::PowerOn),
             "any-fly-to-ceres" => Some(Mode::FlightToCeres),
-            row if row.starts_with("any-intro-") => Some(Mode::Intro),
+            name if name.starts_with("any-intro-") => Some(Mode::Intro),
             _ => None,
         };
         if let Some(mode) = front_end {

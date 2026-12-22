@@ -115,14 +115,14 @@ pub(super) fn through(
         }
         let direct = production.advance(SceneFrame::Departure(&input).into());
         #[cfg(test)]
-        if let Some(mut carried) = carried.take() {
-            let audio = carried.transport().cloned();
+        if let Some(mut restored_owners) = carried.take() {
+            let audio = restored_owners.transport().cloned();
             assert!(
-                carried.advance(SceneFrame::Departure(&input).into()) == direct,
+                restored_owners.advance(SceneFrame::Departure(&input).into()) == direct,
                 "shaft cut {cut} changed its output after restoring held owners"
             );
             assert!(
-                carried.transport() == audio.as_ref(),
+                restored_owners.transport() == audio.as_ref(),
                 "shaft cut {cut} changed held audio"
             );
             super::tests::diagnostic(format_args!(
@@ -160,8 +160,8 @@ pub(super) fn through(
             cut,
         };
         let checked = station.check_outputs((production, &output), observed);
-        let checked = checked.and_then(|()| check_carried(production, &current, cut));
-        if let Err(why) = checked {
+        let verified = checked.and_then(|()| check_carried(production, &current, cut));
+        if let Err(why) = verified {
             return Ok((held, Stop::At(why)));
         }
         if let Some(work) = departure_work(&output) {
@@ -227,20 +227,20 @@ fn check_carried(production: &Production, current: &FrameRecord, cut: u64) -> Re
 }
 
 fn departure_work(output: &ProductionOutputs) -> Option<ModelWork> {
-    if let Some(EscapeOutput::Blackout(output)) = output.escape() {
+    if let Some(EscapeOutput::Blackout(blackout)) = output.escape() {
         Some(ModelWork::Blackout {
-            vram_transfers_published: output.regular_publication.len(),
-            requests: output.requests.len(),
+            vram_transfers_published: blackout.regular_publication.len(),
+            requests: blackout.requests.len(),
         })
-    } else if let Some(EscapeOutput::Explosion(output)) = output.escape() {
+    } else if let Some(EscapeOutput::Explosion(explosion)) = output.escape() {
         Some(ModelWork::Station {
-            page_transfers: output.pages.len(),
-            events: output.scene.events.len(),
+            page_transfers: explosion.pages.len(),
+            events: explosion.scene.events.len(),
         })
-    } else if let Some(EscapeOutput::Zebes(output)) = output.escape() {
+    } else if let Some(EscapeOutput::Zebes(zebes)) = output.escape() {
         Some(ModelWork::FlightToZebes {
-            sprites_drawn: output.scene.picture.sprites.len(),
-            page_publication: match output.scene.requests.pages {
+            sprites_drawn: zebes.scene.picture.sprites.len(),
+            page_publication: match zebes.scene.requests.pages {
                 Some(_) => PagePublication::Published,
                 None => PagePublication::NotPublished,
             },
@@ -293,9 +293,9 @@ impl StationWitness {
             current,
             cut,
         } = observed;
-        if let Some(EscapeOutput::Blackout(output)) = output.escape() {
-            shaft::check(production, output, observed)
-        } else if let Some(EscapeOutput::Explosion(output)) = output.escape() {
+        if let Some(EscapeOutput::Blackout(blackout)) = output.escape() {
+            shaft::check(production, blackout, observed)
+        } else if let Some(EscapeOutput::Explosion(explosion)) = output.escape() {
             let assets = match &production.content().scene {
                 Some(SceneContent::Escape(escape)) => &escape.departure,
                 Some(SceneContent::Departure(assets)) => assets,
@@ -304,13 +304,13 @@ impl StationWitness {
             compared(
                 cut,
                 &self.observed.read(previous, current)?.fields,
-                &explosion::actual(production, Some(output), &assets.station)?,
+                &explosion::actual(production, Some(explosion), &assets.station)?,
             )
-        } else if let Some(EscapeOutput::Zebes(output)) = output.escape() {
+        } else if let Some(EscapeOutput::Zebes(zebes)) = output.escape() {
             compared(
                 cut,
                 &zebes::expected(previous, current)?.fields,
-                &zebes::actual(production, output)?,
+                &zebes::actual(production, zebes)?,
             )
         } else if matches!(output.escape(), Some(EscapeOutput::LandingSite)) {
             crate::replay::departure::check_receiving(production, observed)

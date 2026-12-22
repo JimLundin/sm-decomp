@@ -2,11 +2,11 @@ use serde::de::{self, DeserializeOwned, DeserializeSeed, IntoDeserializer, Visit
 
 use crate::{DecodeError, Error};
 
-pub fn from_bytes<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, DecodeError> {
+pub(crate) fn from_bytes<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, DecodeError> {
     let mut input = Reader { rest: bytes };
     let value =
         T::deserialize(&mut Decoder { input: &mut input }).map_err(|error| match error {
-            Error::Decode(error) => error,
+            Error::Decode(cause) => cause,
             Error::Custom(_) => DecodeError::Refused,
         })?;
     match input.rest.len() {

@@ -55,7 +55,7 @@ fn row_index(
         })
 }
 
-pub fn restored(
+pub(crate) fn restored(
     program: &DoorProgram,
     variant: DoorVariant,
     position: Pair<Px>,
@@ -132,7 +132,7 @@ impl From<DoorContact> for PowerContactRow {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct DoorProgramVector {
+pub(crate) struct DoorProgramVector {
     pub id: String,
     pub source: Source,
     pub entries: Vec<String>,
@@ -542,7 +542,7 @@ enum RowName {
 }
 
 impl DoorProgramVector {
-    pub fn check(&self) {
+    pub(crate) fn check(&self) {
         if let Some(edits) = &self.content_admission {
             assert!(self.door.is_none() && self.steps.is_none() && self.invalid.is_none());
             check_content_edits(edits);
@@ -560,7 +560,7 @@ impl DoorProgramVector {
             return;
         }
         let before = self.before.as_ref().unwrap();
-        let door = restored(
+        let restored_door = restored(
             &program,
             variant,
             position(door.position),
@@ -569,9 +569,9 @@ impl DoorProgramVector {
         let steps = self.steps.as_ref().unwrap();
         let mut rules = rules(&self.rules);
         if let Some(radius) = self.radius {
-            rules.door_radii[door.kind()] = point(radius);
+            rules.door_radii[restored_door.kind()] = point(radius);
         }
-        let states = self.check_turns(roster(door), steps, (&rules, &program));
+        let states = self.check_turns(roster(restored_door), steps, (&rules, &program));
         if let Some(art) = &self.borrowed_art {
             art.check_presentations(&states[1..], &program);
         }

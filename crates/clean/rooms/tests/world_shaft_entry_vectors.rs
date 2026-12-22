@@ -299,9 +299,9 @@ fn run_door(vector: &Vector) {
         | Setup::ShaftExit
         | Setup::RunBlockScripts => None,
     };
-    if let Some(version) = version {
+    if let Some(selected) = version {
         let top = cell(vector.input.door_top.expect("a door top"));
-        match start_room_setup(version, top, &mut grid).expect("a door inside the shaft") {
+        match start_room_setup(selected, top, &mut grid).expect("a door inside the shaft") {
             RoomSetup::Unchanged => {}
             RoomSetup::Sealed(next) => {
                 placement = next;
@@ -329,7 +329,7 @@ fn run_door(vector: &Vector) {
 #[test]
 fn every_vector_passes() {
     let file = file();
-    vector_file::for_each_case(&file.vector, |vector| match vector.input.setup {
+    let _ = vector_file::for_each_case(&file.vector, |vector| match vector.input.setup {
         Setup::ShaftView
         | Setup::LinesEnd
         | Setup::LinesHeld
@@ -405,7 +405,7 @@ impl ShaftInTheGetaway {
 }
 
 fn enter_shaft(view: RoomView, grid: &mut RoomCells) -> (RoomView, DoorPlacement) {
-    let view = after_door_setup(
+    let updated_view = after_door_setup(
         affine_off(split_ended(view)),
         DoorRule::ToCeresElevatorShaft,
     );
@@ -413,7 +413,7 @@ fn enter_shaft(view: RoomView, grid: &mut RoomCells) -> (RoomView, DoorPlacement
     let Some(RoomSetup::Sealed(placement)) = setup else {
         panic!("the escape version seals the door");
     };
-    (view, placement)
+    (updated_view, placement)
 }
 
 #[test]
@@ -437,7 +437,7 @@ fn every_observation_holds() {
     let mut placement = DoorPlacement::Absent;
     let mut haze = HazeRecord::None;
     assert_eq!(file.observation.len(), 5);
-    vector_file::for_each_case(&file.observation, |record| {
+    let _ = vector_file::for_each_case(&file.observation, |record| {
         match record.id.as_str() {
             "R-entry-setup" => {
                 (view, placement) = enter_shaft(view, &mut shaft.grid);

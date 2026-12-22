@@ -297,7 +297,7 @@ fn samus_health_vectors() -> TestResult {
             assert_eq!(inputs.suit, Suit::Neither);
         }
         assert_eq!(vector.unsupported, None);
-        verify(vector, State::from(vector.before))?;
+        let _ = verify(vector, State::from(vector.before))?;
         if let Some(previous_id) = &vector.continues {
             let previous = modelled
                 .iter()

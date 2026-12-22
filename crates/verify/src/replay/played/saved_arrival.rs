@@ -33,8 +33,8 @@ fn cartridge(production: &Production) -> &front_end::Cartridge {
 
 fn buttons(button: Option<ControllerButton>) -> Set<ControllerButton> {
     let mut pressed = Set::default();
-    if let Some(button) = button {
-        pressed.insert(button);
+    if let Some(key) = button {
+        pressed.insert(key);
     }
     pressed
 }
@@ -112,11 +112,11 @@ fn opening(production: &mut Production, mut language: LanguageChoice, room: Firs
             split_dispatch(production, room, frame);
         }
         let out = production.advance(frame.into());
-        let out = match out {
-            Ok(out) => out,
+        let outcome = match out {
+            Ok(completed) => completed,
             Err(fault) => panic!("opening cut {cut}: {fault:?}"),
         };
-        if let Some(SceneOutputs::FrontEnd(report)) = out.scene
+        if let Some(SceneOutputs::FrontEnd(report)) = outcome.scene
             && report.music.active == front_end::Mode::Arrival
         {
             assert!(
@@ -256,7 +256,7 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() {
     invented.profile.play_time.minutes = types::PlayMinutes::new(12).unwrap();
     invented.profile.owned.items.insert(types::Item::MorphBall);
     invented.profile.in_use.items.insert(types::Item::MorphBall);
-    invented.progress.stations.0.insert(2);
+    let _ = invented.progress.stations.0.insert(2);
     invented
         .progress
         .maps_collected
@@ -396,24 +396,24 @@ fn selected(
     )
     .read_slot(slot)
     .unwrap();
-    let ::save_files::ReadOutcome::Decoded(original) = original.outcome else {
+    let ::save_files::ReadOutcome::Decoded(decoded) = original.outcome else {
         panic!("the independently read slot must be usable");
     };
     assert!(
-        pending.start.run == original,
+        pending.start.run == decoded,
         "saved payload at the Options report"
     );
-    let battery = cartridge(production).image(&content.cartridge_format);
+    let battery_image = cartridge(production).image(&content.cartridge_format);
     assert_eq!(
         cartridge(production).state.pending,
         ::save_files::PendingAction::Idle
     );
     assert_eq!(
-        pending.start.settings.language != original.profile.settings.language,
+        pending.start.settings.language != decoded.profile.settings.language,
         language == LanguageChoice::Change,
         "saved final Options setting"
     );
-    let mut expected = (*original).clone();
+    let mut expected = (*decoded).clone();
     expected.profile.settings = pending.start.settings;
     assert!(
         cartridge(production).started() == Some(&expected),
@@ -429,7 +429,7 @@ fn selected(
             )
             .unwrap();
         assert!(
-            duplicate.image(&content.cartridge_format) == battery,
+            duplicate.image(&content.cartridge_format) == battery_image,
             "the duplicate fixture has the same battery image"
         );
         tests::diagnostic(format_args!(
@@ -438,9 +438,9 @@ fn selected(
     }
     Selected {
         slot,
-        original: *original,
+        original: *decoded,
         expected,
-        battery,
+        battery: battery_image,
         inherited_video,
         language,
     }
@@ -469,9 +469,9 @@ fn first_room(
         &mut wrong.cartridge_format.0.completed,
         &mut wrong.cartridge_format.0.incomplete,
     );
-    let wrong = Arc::new(wrong);
+    let shared_wrong = Arc::new(wrong);
     let bad_cut = SceneFrame::SavedArrival(FirstCut {
-        content: &wrong,
+        content: &shared_wrong,
         ..first_cut
     });
     assert!(
@@ -652,13 +652,13 @@ fn continue_in_rooms(
         .take(180)
         .enumerate()
     {
-        let readiness = if hud_seen == ArrivalHud::Published && room(production).arrival.preparing()
-        {
-            Readiness::Ready
-        } else {
-            start
-        };
-        let passing = passing(readiness, rooms::doors::PassageWork::Ready);
+        let current_readiness =
+            if hud_seen == ArrivalHud::Published && room(production).arrival.preparing() {
+                Readiness::Ready
+            } else {
+                start
+            };
+        let passing = passing(current_readiness, rooms::doors::PassageWork::Ready);
         let work = SceneFrame::Played(
             played::Frame {
                 inputs: input,
@@ -684,14 +684,14 @@ fn continue_in_rooms(
             out.blackout.is_none(),
             "saved arrival produced blackout work at {cut}"
         );
-        let out = out.room;
+        let room_output = out.room;
         assert_idle_cartridge(
             production,
             (content, saved),
-            out.cartridge_work.as_ref(),
+            room_output.cartridge_work.as_ref(),
             cut,
         );
-        if out.opening_hud.is_some() {
+        if room_output.opening_hud.is_some() {
             hud_seen = ArrivalHud::Published;
             assert_eq!(room(production).hud.explored, before_hud, "saved Ceres map");
             assert_eq!(
@@ -702,7 +702,10 @@ fn continue_in_rooms(
             tests::diagnostic(format_args!("SAVED ARRIVAL hud room cut {cut}"));
         }
         if handoff == RoomsHandoff::Sent {
-            assert!(out.next_mode.is_none(), "saved Rooms handoff occurs once");
+            assert!(
+                room_output.next_mode.is_none(),
+                "saved Rooms handoff occurs once"
+            );
             assert_ne!(
                 room(production).play_time,
                 prior_play_time,
@@ -710,7 +713,7 @@ fn continue_in_rooms(
             );
             break;
         }
-        if out.next_mode == Some(front_end::Mode::Rooms) {
+        if room_output.next_mode == Some(front_end::Mode::Rooms) {
             let video = production.state().video.as_ref().unwrap().image();
             assert_eq!(
                 game::exact::encode::light::read(&video.committed),

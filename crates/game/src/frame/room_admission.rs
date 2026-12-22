@@ -73,15 +73,15 @@ impl RoomAdmission {
     }
 
     pub fn new(content: played::Content, rules: played::Rules) -> Result<Self, AdmissionFault> {
-        let content = Arc::new(content);
-        let rules = Arc::new(rules);
+        let shared_content = Arc::new(content);
+        let shared_rules = Arc::new(rules);
         let identity = Identity::new(
-            &context_content(Arc::clone(&content)),
-            &context_rules(Arc::clone(&rules)),
+            &context_content(Arc::clone(&shared_content)),
+            &context_rules(Arc::clone(&shared_rules)),
         )?;
         Ok(Self {
-            content,
-            rules,
+            content: shared_content,
+            rules: shared_rules,
             identity,
         })
     }
@@ -158,7 +158,7 @@ impl RoomAdmission {
         world.mode = Some(ModeState::Played(Box::new(room)));
         world.frame_clock = Some(clock);
         world.progress = Some(Progress::default());
-        let content = Content {
+        let scene_content = Content {
             scene: Some(SceneContent::Played(Arc::clone(&self.content))),
             ..flight.context.content.clone()
         };
@@ -167,7 +167,7 @@ impl RoomAdmission {
             played: Some(Arc::clone(&self.rules)),
             ..flight.context.rules.clone()
         };
-        *flight = Production::admit((world, flight.selection), content, rules)?;
+        *flight = Production::admit((world, flight.selection), scene_content, rules)?;
         Ok(())
     }
 
@@ -273,7 +273,7 @@ impl Production {
             },
             departure: departure.clone(),
         };
-        let (blackout, video) = live
+        let (blackout, live_video) = live
             .into_blackout((&mut room, &mut video, progress), cartridge, hud)
             .map_err(ShaftAdmissionFault::Transfer)?;
         let shaft = Shaft {
@@ -283,16 +283,16 @@ impl Production {
             landing: played::landing_site::State::new(area, maps, shadows),
         };
         world.mode = Some(ModeState::Escape(Box::new(Escape::Shaft(Box::new(shaft)))));
-        world.video = Some(video.into());
-        let content = Content {
+        world.video = Some(live_video.into());
+        let loaded_content = Content {
             scene: Some(SceneContent::Escape(Box::new(content))),
             ..self.context.content.clone()
         };
-        let rules = ProductionRules {
+        let production_rules = ProductionRules {
             played: None,
             ..self.context.rules.clone()
         };
-        *self = Self::admit_world(*world, self.selection, content, rules)
+        *self = Self::admit_world(*world, self.selection, loaded_content, production_rules)
             .map_err(ShaftAdmissionFault::Admission)?;
         Ok(())
     }
@@ -384,8 +384,8 @@ pub(super) fn advance_room(
             (content, rules, cut.pictures),
         )
         .map_err(played_fault)?;
-    if let Some(cartridge) = cartridge.filter(|_| timing.publishes()) {
-        let receipt = cartridge.arrival_published(&content.cartridge_format);
+    if let Some(published) = cartridge.filter(|_| timing.publishes()) {
+        let receipt = published.arrival_published(&content.cartridge_format);
         output.cartridge_work = Some(receipt.map_err(cartridge_fault).map_err(played_fault)?);
     }
     let publication = timing.publishes;
@@ -444,8 +444,8 @@ pub(super) fn advance_room(
 }
 
 const fn cartridge_fault(fault: front_end::Fault) -> played::Fault {
-    if let front_end::Fault::Cartridge(fault) = fault {
-        played::Fault::Cartridge(fault)
+    if let front_end::Fault::Cartridge(cartridge_fault) = fault {
+        played::Fault::Cartridge(cartridge_fault)
     } else {
         played::Fault::CartridgeReceipt
     }
@@ -537,39 +537,4 @@ pub(super) fn validate(
 }
 
 #[cfg(test)]
-mod equipment_tests {
-    use super::{Progress, equipment_at_start};
-    use crate::exact::save_files::{Format, gear_words};
-    use ::save_files::{EncodedRun, SaveFormat, UnnamedParts};
-
-    #[test]
-    fn blackout_entry_takes_live_items_and_only_the_selected_unnamed_bits() {
-        let mut progress = Progress::default();
-        progress
-            .inventory
-            .items_switched_on
-            .insert(types::Item::VariaSuit);
-        progress
-            .inventory
-            .beams_switched_on
-            .insert(types::Beam::Ice);
-        let mut selected = Format::test_format().decode(&EncodedRun::zeroed());
-        selected
-            .profile
-            .in_use
-            .items
-            .insert(types::Item::SpringBall);
-        selected.profile.in_use.unnamed = UnnamedParts(1);
-        selected.profile.owned.unnamed = UnnamedParts(2);
-        let snapshot = equipment_at_start(&progress, Some(&selected));
-        progress
-            .inventory
-            .items_switched_on
-            .remove(types::Item::VariaSuit);
-        let current = equipment_at_start(&progress, Some(&selected));
-        let scoped = equipment_at_start(&progress, None);
-        assert_eq!(gear_words(&snapshot), [0x11, 2]);
-        assert_eq!(gear_words(&current), [0x10, 2]);
-        assert_eq!(gear_words(&scoped), [0, 2]);
-    }
-}
+mod equipment_tests;

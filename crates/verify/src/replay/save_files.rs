@@ -49,14 +49,14 @@ impl Capture {
             read(0xd91a)?,
         );
         let mut maps = blank_maps();
-        for (area, bytes) in AREAS.into_iter().zip(
+        for (region, bytes) in AREAS.into_iter().zip(
             crate::source::EXPLORED_MAPS
                 .read(&record.wram)
                 .ok()?
                 .as_chunks::<MAP_BYTES>()
                 .0,
         ) {
-            maps[area].as_mut_slice().copy_from_slice(bytes);
+            maps[region].as_mut_slice().copy_from_slice(bytes);
         }
         let live_map = ExploredCells::new(
             crate::source::MAP_TILES_EXPLORED

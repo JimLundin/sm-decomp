@@ -27,7 +27,7 @@ use crate::{Admission, Roaring, ridley_fixture};
 use actors::clock::Participation;
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
-pub enum RidleyPhaseName {
+pub(crate) enum RidleyPhaseName {
     Awake,
     CoastingAbove,
     GetawayReady,
@@ -146,7 +146,7 @@ struct InvalidRow {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PictureProgramVector {
+pub(crate) struct PictureProgramVector {
     pub id: String,
     pub source: Source,
     pub entries: Vec<String>,
@@ -190,7 +190,7 @@ impl PictureEdit {
         };
         if let Some(remove) = self.remove {
             let index = remove.signal_index(rows);
-            rows.0.remove(index.0);
+            let _ = rows.0.remove(index.0);
         }
         if let Some(add) = self.add {
             let before = step_index(self.program, self.before.unwrap(), rows);
@@ -215,14 +215,17 @@ impl PictureEdit {
     }
 
     fn move_hop(&self, rows: &mut Program<PictureFamily>, from: RowName) {
-        let entrance = |rows: &Program<PictureFamily>, row| {
-            let show = step_index(self.program, row, rows);
+        let entrance = |program: &Program<PictureFamily>, row| {
+            let show = step_index(self.program, row, program);
             let index = show.0.checked_sub(1).unwrap();
-            assert!(matches!(rows.0[index], Step::Signal(PictureSignal::Hop(_))));
+            assert!(matches!(
+                program.0[index],
+                Step::Signal(PictureSignal::Hop(_))
+            ));
             index
         };
-        let from = entrance(rows, from);
-        let hop = rows.0.remove(from);
+        let entrance_row = entrance(rows, from);
+        let hop = rows.0.remove(entrance_row);
         let to = entrance(rows, self.before.unwrap());
         rows.0.insert(to, hop);
     }
@@ -262,10 +265,14 @@ fn roar_cue_must_enter_opening() {
     *hold = PictureHold::Timed(Frames::of::<3>());
     assert!(RidleyPictures::new(roar.clone(), takeoff.clone()).is_some());
 
-    let Step::Show { shows, .. } = &mut roar.0[opening.0] else {
+    let Step::Show {
+        shows: opening_shows,
+        ..
+    } = &mut roar.0[opening.0]
+    else {
         panic!("Opening names a show");
     };
-    shows.roaring = RoarPresence::Quiet;
+    opening_shows.roaring = RoarPresence::Quiet;
     let cue = roar.0.remove(PictureEvent::Cue.signal_index(&roar).0);
     let wide = step_index(kind, RowName::Wide, &roar);
     roar.0.insert(wide.0, cue);
@@ -439,10 +446,10 @@ impl Snapshot {
         ridley.position = point(self.position);
         let [x, y] = self.fraction;
         ridley.fraction = Pair { x, y };
-        let [x, y] = self.speed;
+        let [speed_x, speed_y] = self.speed;
         ridley.speed = Pair {
-            x: Wrapping(x),
-            y: Wrapping(y),
+            x: Wrapping(speed_x),
+            y: Wrapping(speed_y),
         };
         ridley.baby = Baby::from_legacy(
             BabyFigure::Fidget(0),
@@ -514,7 +521,7 @@ impl Snapshot {
             "{id} turn {step}: roaring"
         );
         let events = run
-            .map(|run| picture_events(before, run))
+            .map(|current| picture_events(before, current))
             .unwrap_or_default();
         assert_eq!(
             Some(&events),
@@ -589,7 +596,7 @@ fn placed() -> CeresRidley {
         .ridley
 }
 
-pub fn round_trip(ridley: CeresRidley, content: &RidleyContent) -> Option<CeresRidley> {
+pub(crate) fn round_trip(ridley: CeresRidley, content: &RidleyContent) -> Option<CeresRidley> {
     let roster = StationActors::new(vec![StationActor::Head(Box::new(HeadActor::Ridley(
         ridley,
     )))])
@@ -602,7 +609,7 @@ pub fn round_trip(ridley: CeresRidley, content: &RidleyContent) -> Option<CeresR
     restored.ridley().copied()
 }
 
-pub fn after_turn(ridley: CeresRidley, receipt: Option<&RidleyRun>) -> CeresRidley {
+pub(crate) fn after_turn(ridley: CeresRidley, receipt: Option<&RidleyRun>) -> CeresRidley {
     let Some(run) = receipt else {
         return ridley;
     };
@@ -740,7 +747,7 @@ impl TurnRow {
 }
 
 impl PictureProgramVector {
-    pub fn check(&self, reference: &RidleyContent, doors: &DoorProgram, rules: &Rules) {
+    pub(crate) fn check(&self, reference: &RidleyContent, doors: &DoorProgram, rules: &Rules) {
         let content = RidleyContent {
             pictures: RidleyPictures::new(
                 self.rows(PictureProgramKind::Roar),
@@ -759,7 +766,7 @@ impl PictureProgramVector {
             PictureCase::Content(edits) => return check_content_edits(edits),
         };
         let initial = before.actor(&content);
-        let mut before = initial;
+        let mut prior = initial;
         let turn_content = RidleySetup {
             content: &content,
             rules,
@@ -767,14 +774,14 @@ impl PictureProgramVector {
         };
         let mut turns = Vec::new();
         for (step, row) in steps.iter().enumerate() {
-            let (ridley, run) = row.run(before, step, turn_content);
+            let (ridley, run) = row.run(prior, step, turn_content);
             row.after.check(
-                (before, ridley, run.as_ref()),
+                (prior, ridley, run.as_ref()),
                 &content,
                 (&self.id, step.saturating_add(1)),
             );
             assert!(
-                run.is_some() || ridley == before,
+                run.is_some() || ridley == prior,
                 "{} turn {}: a pause preserves the full actor",
                 self.id,
                 step.saturating_add(1)
@@ -784,7 +791,7 @@ impl PictureProgramVector {
                 after: ridley,
                 receipt: run,
             });
-            before = ridley;
+            prior = ridley;
         }
         for &start in restore_after {
             check_replay(
@@ -805,7 +812,7 @@ impl PictureProgramVector {
     }
 }
 
-pub fn check_look_ownership(mut content: RidleyContent) {
+pub(crate) fn check_look_ownership(mut content: RidleyContent) {
     let program = PictureProgramKind::Takeoff;
     let mut rows = ridley_fixture::rows(program);
     let Some(Step::Show {

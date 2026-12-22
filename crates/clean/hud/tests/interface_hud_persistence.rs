@@ -245,12 +245,12 @@ fn fresh_restoration_continues_with_equal_complete_state_and_events() {
     inputs.frame = FrameCount(0);
     inputs.controls.select = SelectButton::NotPressed;
     inputs.mini_map.room.cell = at(63, 30);
-    let restored = &mut restore(restored);
+    let reloaded = &mut restore(restored);
     assert_eq!(
-        restored.frame_of_play(content, &inputs),
+        reloaded.frame_of_play(content, &inputs),
         control.frame_of_play(content, &inputs)
     );
-    assert_eq!(*restored, control);
+    assert_eq!(*reloaded, control);
 }
 
 fn assert_switch_click_admission(turns: [&[HudEvent]; 2]) {
@@ -313,9 +313,9 @@ fn assert_switch_click_admission(turns: [&[HudEvent]; 2]) {
             report(6, EffectDisposition::AtLimit),
         ]
     );
-    let mut action = action;
-    action.push_back(click.cue);
-    seed.senders[SoundGroup::Action].queue = CueQueue::try_from(action).unwrap();
+    let mut selected_action = action;
+    selected_action.push_back(click.cue);
+    seed.senders[SoundGroup::Action].queue = CueQueue::try_from(selected_action).unwrap();
     assert_eq!(sender.state(), &seed);
 }
 

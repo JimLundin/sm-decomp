@@ -286,10 +286,10 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
         &mut rows,
         rows::Playback::new(seed, controller, start.saturating_add(1)..=end),
         |record, cut| {
-            let Some(battery) = &mut battery else {
+            let Some(saved) = &mut battery else {
                 return Ok(());
             };
-            battery.held(record, cut)
+            saved.held(record, cut)
         },
     )?;
     Ok(rows.report((row, start), seed_held, (held, stop)))
@@ -443,8 +443,8 @@ fn admit_room(
                     )
                     .map_err(seed_contents_failure)?;
             }
-            if let Start::Fight(seed) = origin {
-                fight_picture::admit(&mut video.video, seed)?;
+            if let Start::Fight(fight) = origin {
+                fight_picture::admit(&mut video.video, fight)?;
             }
             let production = played
                 .admit((state, video, cartridge, clock, progress))
@@ -744,7 +744,7 @@ impl<'a> Run<'a> {
             exposure: seed::room_exposure(&seed.wram)?,
             passage: played::passage::State {
                 doors: match pending {
-                    Some(seed) => Doors::Passing(seed.passage),
+                    Some(inside) => Doors::Passing(inside.passage),
                     None => Doors::Play,
                 },
                 room: seeded,
@@ -1323,13 +1323,13 @@ impl<'a> Run<'a> {
         let before_blackout = self.view()?.state.blackout.is_none();
         let output = self.production.advance(input.into()).map_err(unsupported)?;
         self.outgoing = output.outgoing;
-        let Some(SceneOutputs::Played(output)) = output.scene else {
+        let Some(SceneOutputs::Played(played)) = output.scene else {
             return Err(Outcome::CheckpointFailure { cut });
         };
         if before_blackout && let Some(scene) = &self.view()?.state.blackout {
             super::blackout::observe::check_entry(turn.previous, scene.ordinary(), cut)?;
         }
-        Ok((output.room, output.blackout))
+        Ok((played.room, played.blackout))
     }
 
     fn preparing_fields(

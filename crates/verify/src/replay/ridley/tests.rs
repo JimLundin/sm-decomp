@@ -192,27 +192,31 @@ fn check_roar_and_removal(wram: &mut [u8], slot: usize, content: &RidleyContent)
     assert!(
         fields.contains(&Observation::encoded("ridley.roaring", &RoarActivity::Quiet).unwrap())
     );
-    let fields = actual(Some(&ridley), content).unwrap();
+    let actual_fields = actual(Some(&ridley), content).unwrap();
     assert!(
-        fields.contains(&Observation::encoded("ridley.look", &Some(RidleyLook::Wide)).unwrap())
+        actual_fields
+            .contains(&Observation::encoded("ridley.look", &Some(RidleyLook::Wide)).unwrap())
     );
     assert!(
-        fields.contains(&Observation::encoded("ridley.roaring", &RoarActivity::Roaring).unwrap())
+        actual_fields
+            .contains(&Observation::encoded("ridley.roaring", &RoarActivity::Roaring).unwrap())
     );
 
     write(wram, slot.strict_add(0x1A), 0xE6AC);
     write(wram, slot.strict_add(0x1C), u16::MAX);
-    let ridley = seed(wram, content).unwrap().unwrap();
+    let seeded_ridley = seed(wram, content).unwrap().unwrap();
     assert_eq!(
-        ridley.picture,
+        seeded_ridley.picture,
         Some(RidleyPicture {
             program: PictureProgramKind::Roar,
             progress: PictureProgress::Settled,
         })
     );
-    let fields = expected(wram, content).unwrap();
-    assert!(fields.contains(&Observation::encoded("ridley.figure", &Some(5_usize)).unwrap()));
-    assert!(fields.contains(&Observation::quantity("ridley.figure.runs", 0)));
+    let expected_fields = expected(wram, content).unwrap();
+    assert!(
+        expected_fields.contains(&Observation::encoded("ridley.figure", &Some(5_usize)).unwrap())
+    );
+    assert!(expected_fields.contains(&Observation::quantity("ridley.figure.runs", 0)));
 
     write(wram, slot, 0);
     assert_eq!(seed(wram, content).unwrap(), None);

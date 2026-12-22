@@ -220,19 +220,19 @@ impl State {
             StandingFrame::from_locked(&self.samus, view, self.passage.room.entry.view.transform())
         });
         [
-            body.map(|body| {
+            body.map(|figure| {
                 sprite(
                     ShaftPictureOrder::Body(BodyChoice::Ordinary),
-                    ShaftSprite::Body(body),
+                    ShaftSprite::Body(figure),
                 )
             }),
-            standing.map(|body| {
+            standing.map(|figure| {
                 sprite(
                     ShaftPictureOrder::Body(BodyChoice::Standing),
-                    ShaftSprite::Standing(body),
+                    ShaftSprite::Standing(figure),
                 )
             }),
-            held.map(|body| sprite(ShaftPictureOrder::HeldBody, ShaftSprite::Body(body))),
+            held.map(|figure| sprite(ShaftPictureOrder::HeldBody, ShaftSprite::Body(figure))),
         ]
         .into_iter()
         .flatten()

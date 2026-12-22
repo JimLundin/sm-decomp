@@ -139,13 +139,13 @@ impl CutRun<'_> {
         else {
             return Err(OpeningCutRefusal::WrongReport);
         };
-        let Some(end) = end else {
+        let Some(boundary) = end else {
             return Ok(OpeningRecipient::PowerOn);
         };
-        if end != ModeEnd::BootSettled {
+        if boundary != ModeEnd::BootSettled {
             return Err(OpeningCutRefusal::WrongReport);
         }
-        let entry = self.route(end)?;
+        let entry = self.route(boundary)?;
         if entry.opportunity.first_work != FirstWork::ReportCut {
             return Err(OpeningCutRefusal::TimingCoverage);
         }
@@ -277,19 +277,22 @@ impl CutRun<'_> {
         &mut self,
         request: Option<&OpeningSceneWork>,
     ) -> Result<WorkResult, OpeningCutRefusal> {
-        let Some(request) = request else {
+        let Some(pending) = request else {
             return Ok(WorkResult::Open);
         };
-        let report = self.ask(request)?;
-        match (request, report) {
-            (OpeningSceneWork::Title(frame), OpeningWorkReport::Title(report)) => {
-                self.deliver(None, report.music)?;
-                Ok(title_work(frame.cut(), report.state.stage))
+        let report = self.ask(pending)?;
+        match (pending, report) {
+            (OpeningSceneWork::Title(frame), OpeningWorkReport::Title(title_report)) => {
+                self.deliver(None, title_report.music)?;
+                Ok(title_work(frame.cut(), title_report.state.stage))
             }
             (
                 OpeningSceneWork::FileSelect(_),
-                OpeningWorkReport::FileSelect { report, way_out },
-            ) => Ok(file_work(report.frame, way_out)),
+                OpeningWorkReport::FileSelect {
+                    report: file_report,
+                    way_out,
+                },
+            ) => Ok(file_work(file_report.frame, way_out)),
             (OpeningSceneWork::Options(_), OpeningWorkReport::Options(Ok(way_out))) => {
                 Ok(options_work(way_out))
             }
@@ -299,10 +302,10 @@ impl CutRun<'_> {
             (OpeningSceneWork::OptionsLoad, OpeningWorkReport::OptionsLoad(ended)) => {
                 Ok(load_work(ended))
             }
-            (OpeningSceneWork::Intro { .. }, OpeningWorkReport::Intro(report)) => {
-                let end = report.checked_end()?;
-                self.deliver(report.sample, report.offers)?;
-                match report.completed {
+            (OpeningSceneWork::Intro { .. }, OpeningWorkReport::Intro(intro_report)) => {
+                let end = intro_report.checked_end()?;
+                self.deliver(intro_report.sample, intro_report.offers)?;
+                match intro_report.completed {
                     IntroCompletion::Completed => Ok(complete_work(end)),
                     IntroCompletion::Pending if end.is_none() => Ok(WorkResult::Open),
                     IntroCompletion::Pending => Err(OpeningCutRefusal::WrongReport),
@@ -384,8 +387,8 @@ impl CutRun<'_> {
             CutEnd::Unfinished => Continuation::WorkEnded,
             CutEnd::Finished => Continuation::Ready,
         };
-        if let Some(end) = end {
-            self.transfer(end)?;
+        if let Some(ending) = end {
+            self.transfer(ending)?;
         }
         Ok(())
     }
@@ -464,8 +467,8 @@ impl CutRun<'_> {
         sample: Option<MusicReply>,
         offers: Vec<MusicRequest>,
     ) -> Result<(), OpeningCutRefusal> {
-        if let Some(sample) = sample {
-            self.events.push(OpeningEvent::Sample(self.active, sample));
+        if let Some(value) = sample {
+            self.events.push(OpeningEvent::Sample(self.active, value));
         }
         for request in offers {
             let result = self.context.bank.offer(
@@ -553,7 +556,7 @@ const fn file_work(work: FrameOfWork, exit: Option<FileSelectExit>) -> WorkResul
 
 const fn complete_work(end: Option<ModeEnd>) -> WorkResult {
     match end {
-        end @ Some(_) => WorkResult::WayOut(end),
+        exit_state @ Some(_) => WorkResult::WayOut(exit_state),
         None => WorkResult::Ended,
     }
 }

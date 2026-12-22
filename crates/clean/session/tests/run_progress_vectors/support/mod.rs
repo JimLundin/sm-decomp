@@ -13,13 +13,13 @@ use types::{Area, Beam, BossKind, DoorwayId, Event, Item, Set, StationId, WholeE
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct VectorFile {
+pub(crate) struct VectorFile {
     pub vector: Vec<Vector>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Vector {
+pub(crate) struct Vector {
     pub id: String,
     pub source: String,
     #[serde(rename = "entries")]
@@ -35,7 +35,7 @@ pub struct Vector {
     answers: Option<Answers>,
 }
 
-pub enum Check<'a> {
+pub(crate) enum Check<'a> {
     Frame {
         reports: Vec<Report>,
         after: Box<Progress>,
@@ -48,7 +48,7 @@ pub enum Check<'a> {
 }
 
 impl Vector {
-    pub fn check(&self) -> Check<'_> {
+    pub(crate) fn check(&self) -> Check<'_> {
         let Named(area) = self.area;
         match (
             &self.reports,
@@ -70,7 +70,7 @@ impl Vector {
         }
     }
 
-    pub fn rules(&self) -> Rules {
+    pub(crate) fn rules(&self) -> Rules {
         let reference = Rules::reference();
         let RulesRow {
             switches_off,
@@ -82,7 +82,7 @@ impl Vector {
                 None => reference.switches_off,
             },
             divisors: match divisors {
-                Some(divisors) => divisors.table(),
+                Some(table) => table.table(),
                 None => reference.divisors,
             },
         }
@@ -132,7 +132,7 @@ impl Divisors {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Named<T>(pub T);
+pub(crate) struct Named<T>(pub T);
 
 macro_rules! named_by {
     ($model:ident, $names:ident { $($(#[$attr:meta])* $member:ident),* $(,)? }) => {
@@ -302,7 +302,7 @@ const HEADER_ENERGY: WholeEnergy = WholeEnergy::new(99).unwrap();
 
 #[derive(Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct State {
+pub(crate) struct State {
     items: Vec<Named<Item>>,
     equipped: Vec<Named<Item>>,
     beams: Vec<Named<Beam>>,
@@ -371,7 +371,7 @@ impl Default for Capacity {
 }
 
 impl State {
-    pub fn progress(&self) -> Progress {
+    pub(crate) fn progress(&self) -> Progress {
         let capacity = &self.capacity;
         let ammunition = EnumMap::from_fn(|ammo| match ammo {
             Ammo::Missiles => Stock {
@@ -466,9 +466,9 @@ fn pickup(taken: Taken, amount: Option<u16>) -> Pickup {
     match (taken, amount) {
         (Taken::Item(Named(item)), None) => Pickup::Item(item),
         (Taken::Beam(Named(beam)), None) => Pickup::Beam(beam),
-        (Taken::Tank(tank), Some(amount)) => Pickup::Tank {
+        (Taken::Tank(tank), Some(quantity)) => Pickup::Tank {
             supply: tank.into(),
-            amount,
+            amount: quantity,
         },
         (Taken::Item(_) | Taken::Beam(_), Some(_)) | (Taken::Tank(_), None) => {
             panic!("a tank, and only a tank, carries an amount")
@@ -547,7 +547,7 @@ impl When {
 }
 
 #[derive(Deserialize, Default, PartialEq, Eq)]
-pub enum AskFor {
+pub(crate) enum AskFor {
     #[default]
     Skip,
     Read,
@@ -555,7 +555,7 @@ pub enum AskFor {
 
 #[derive(Deserialize, Default)]
 #[serde(default, deny_unknown_fields)]
-pub struct Asks {
+pub(crate) struct Asks {
     room_states: Option<Vec<When>>,
     pub entered_by: Option<u16>,
     pub percentage: AskFor,
@@ -566,7 +566,7 @@ pub struct Asks {
 }
 
 impl Asks {
-    pub fn room_states(&self) -> Option<Vec<Condition>> {
+    pub(crate) fn room_states(&self) -> Option<Vec<Condition>> {
         let states = self.room_states.as_ref()?;
         let (last, conditional) = states.split_last().expect("a room has states");
         assert!(last.condition().is_none(), "a room's last state is Always");
@@ -577,38 +577,38 @@ impl Asks {
         Some(conditional.iter().map(condition).collect())
     }
 
-    pub fn emptied(&self) -> Option<Vec<LocationId>> {
+    pub(crate) fn emptied(&self) -> Option<Vec<LocationId>> {
         let asked = self.emptied.as_ref()?;
         Some(asked.iter().map(|&id| LocationId(id)).collect())
     }
 
-    pub fn opened(&self) -> Option<Vec<DoorId>> {
+    pub(crate) fn opened(&self) -> Option<Vec<DoorId>> {
         let asked = self.opened.as_ref()?;
         Some(asked.iter().map(|&id| DoorId(id)).collect())
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-pub enum ItemLocation {
+pub(crate) enum ItemLocation {
     Emptied,
     Stocked,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-pub enum DoorMemory {
+pub(crate) enum DoorMemory {
     Opened,
     Unopened,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-pub enum MapKnowledge {
+pub(crate) enum MapKnowledge {
     Known,
     Unknown,
 }
 
 #[derive(Deserialize, Debug, Default, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
-pub struct Answers {
+pub(crate) struct Answers {
     pub room_state: Option<usize>,
     pub percentage: Option<u32>,
     pub emptied: Option<Vec<ItemLocation>>,

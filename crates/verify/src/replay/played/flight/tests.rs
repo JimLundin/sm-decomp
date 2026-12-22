@@ -67,7 +67,7 @@ fn an_adjusted_origin_reaches_the_station_tiles(rom: &std::path::Path) {
     let assets = crate::replay::cartridge::from_rom(&image).unwrap();
     let mut scene = assets.scenes.flight;
     scene.origin = Pair { x, y };
-    let scene = Flight {
+    let flight_scene = Flight {
         scene,
         rules: Rules::REFERENCE,
         sprite_budget: render::budget::Rules::REFERENCE,
@@ -76,7 +76,8 @@ fn an_adjusted_origin_reaches_the_station_tiles(rom: &std::path::Path) {
     let mut video = Video::default();
     let report = (0..802)
         .find_map(|_| {
-            let report = scene.step(&mut state, &crate::replay::music_request::READY_IN_SILENCE);
+            let report =
+                flight_scene.step(&mut state, &crate::replay::music_request::READY_IN_SILENCE);
             flight::publish(&mut video, &report).unwrap();
             if report.view == FlightView::StationTiles {
                 Some(report)

@@ -7,7 +7,7 @@ use types::{Pair, Picture, Px};
 
 use super::ridley_fixture::{baby_program, pictures};
 
-pub fn basic_content(
+pub(crate) fn basic_content(
     left_wall: Pair<Px>,
     right_wall: Pair<Px>,
     initial_zoom: FlybyZoom,

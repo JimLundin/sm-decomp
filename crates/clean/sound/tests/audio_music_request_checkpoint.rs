@@ -264,10 +264,10 @@ fn a_bank_checks_current_active_and_waiting_selections_at_admission_and_restore(
             .restore(checkpoint)
             .expect("valid in the sending bank");
         let saved = toml::to_string(&state).expect("save the state");
-        let checkpoint: MusicRequestCheckpoint = toml::from_str(&saved).expect("decode names");
-        assert_eq!(checkpoint, state.checkpoint());
-        assert_eq!(receiver.restore(checkpoint.clone()).map(|_| ()), expected);
-        assert_eq!(misclassified.restore(checkpoint).map(|_| ()), expected);
+        let restored: MusicRequestCheckpoint = toml::from_str(&saved).expect("decode names");
+        assert_eq!(restored, state.checkpoint());
+        assert_eq!(receiver.restore(restored.clone()).map(|_| ()), expected);
+        assert_eq!(misclassified.restore(restored).map(|_| ()), expected);
     };
     check(valid.clone(), Ok(()));
     for (checkpoint, expected) in [

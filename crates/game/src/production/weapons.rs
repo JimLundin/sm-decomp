@@ -147,15 +147,19 @@ impl QuietBeamWorld {
             (centre.x, radius.x, speed.x, self.width),
             (centre.y, radius.y, speed.y, self.height),
         ];
-        let fits = axes.into_iter().all(|(position, radius, speed, blocks)| {
-            let travel = u32::from(speed.0.unsigned_abs())
-                .saturating_add(u32::from(acceleration.0.unsigned_abs()))
-                .min(u32::from(i16::MIN.unsigned_abs()))
-                .div_ceil(SPEED_UNITS_PER_PIXEL);
-            let margin = u32::from(radius.0).saturating_add(travel).saturating_add(1);
-            let end = u32::from(blocks).saturating_mul(u32::from(BLOCK_PIXELS));
-            (margin..end.saturating_sub(margin)).contains(&u32::from(position))
-        });
+        let fits = axes
+            .into_iter()
+            .all(|(position, axis_radius, axis_speed, blocks)| {
+                let travel = u32::from(axis_speed.0.unsigned_abs())
+                    .saturating_add(u32::from(acceleration.0.unsigned_abs()))
+                    .min(u32::from(i16::MIN.unsigned_abs()))
+                    .div_ceil(SPEED_UNITS_PER_PIXEL);
+                let margin = u32::from(axis_radius.0)
+                    .saturating_add(travel)
+                    .saturating_add(1);
+                let end = u32::from(blocks).saturating_mul(u32::from(BLOCK_PIXELS));
+                (margin..end.saturating_sub(margin)).contains(&u32::from(position))
+            });
         if !fits {
             return Err(unsupported(Unsupported::BeamContinuation));
         }

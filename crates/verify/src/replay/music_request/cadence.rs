@@ -98,18 +98,21 @@ pub(super) fn compare(
     let returning = loading && !in_progress;
     let starts = !loading && (in_progress || frame::random(before)? != frame::random(now)?);
     let selects = starts && word(before, REMAINING)? == 1;
-    let mut events = events
+    let mut observed_events = events
         .iter()
         .filter(|event| !matches!(event, Work(Mode::PowerOn) | Admitted(_)));
     let mut hold = word(before, HOLD)?;
     if matches!(window, Window::ExtraTitle) {
-        if !matches!(events.next(), Some(Work(Mode::Title))) {
+        if !matches!(observed_events.next(), Some(Work(Mode::Title))) {
             return Err(difference(cut, "music.work"));
         }
-        while matches!(events.clone().next(), Some(OpeningEvent::Offer { .. })) {
-            events.next();
+        while matches!(
+            observed_events.clone().next(),
+            Some(OpeningEvent::Offer { .. })
+        ) {
+            let _ = observed_events.next();
         }
-        if events.next() != Some(&Effects(effects(hold))) {
+        if observed_events.next() != Some(&Effects(effects(hold))) {
             return Err(difference(cut, "music.effects"));
         }
         hold = hold.saturating_sub(1);
@@ -120,7 +123,7 @@ pub(super) fn compare(
         } else {
             None
         };
-        if events.next() != Some(&Service(selected)) {
+        if observed_events.next() != Some(&Service(selected)) {
             return Err(difference(cut, "music.service"));
         }
     }
@@ -128,7 +131,7 @@ pub(super) fn compare(
         let set = reply(now)?
             .set
             .ok_or_else(|| difference(cut, "music.return"))?;
-        if events.next() != Some(&LoadReturned(set)) {
+        if observed_events.next() != Some(&LoadReturned(set)) {
             return Err(difference(cut, "music.return"));
         }
     }
@@ -145,16 +148,18 @@ pub(super) fn compare(
         } else {
             effects(hold)
         };
-        if events.next_back() != Some(&Effects(expected)) {
+        if observed_events.next_back() != Some(&Effects(expected)) {
             return Err(difference(cut, "music.effects"));
         }
     }
     if let Some(owner) = work(window, records)
-        && events.next() != Some(&Work(owner))
+        && observed_events.next() != Some(&Work(owner))
     {
         return Err(difference(cut, "music.work"));
     }
-    if events.any(|event| !matches!(event, OpeningEvent::Sample(..) | OpeningEvent::Offer { .. })) {
+    if observed_events
+        .any(|event| !matches!(event, OpeningEvent::Sample(..) | OpeningEvent::Offer { .. }))
+    {
         return Err(difference(cut, "music.order"));
     }
     Ok(())

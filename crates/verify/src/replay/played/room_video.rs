@@ -62,7 +62,7 @@ fn arrival_sprite_strips_match_rom_and_native_publication() -> Result<(), Outcom
     let rom = content.rom.lorom();
     let word = rom.read(RomAddress::new(0x90, 0xc3b1), 2).unwrap();
     let beam = u16::from_le_bytes(word.try_into().unwrap());
-    let beam = rom.read(RomAddress::new(0x9a, beam), 0x100).unwrap();
+    let tiles = rom.read(RomAddress::new(0x9a, beam), 0x100).unwrap();
     let overlay = rom.read(RomAddress::new(0xb0, 0xc400), 0x400).unwrap();
     let lock = read_lock(&sources)?;
     let mut rows = open_rows(&sources, &lock, "any-ceres-arrival")?;
@@ -70,8 +70,8 @@ fn arrival_sprite_strips_match_rom_and_native_publication() -> Result<(), Outcom
     let witnesses = crate::replay::played::witnesses::indexed()?;
     let mut run = Run::from_record(&seed, &content, &witnesses)?;
     let mut prior = seed;
-    for (first, cut, range, rom) in [
-        (1, 86, 0x6300..0x6380, beam),
+    for (first, cut, range, image) in [
+        (1, 86, 0x6300..0x6380, tiles),
         (87, 191, 0x7000..0x7200, overlay),
     ] {
         let controller = seed_controller(&prior)?;
@@ -81,11 +81,11 @@ fn arrival_sprite_strips_match_rom_and_native_publication() -> Result<(), Outcom
         );
         prior = rows.record(cut)?;
         assert!(
-            rom_words_match(rom, &prior.vram[range.clone()]),
+            rom_words_match(image, &prior.vram[range.clone()]),
             "native strip at {cut}"
         );
         let actual = &run.view()?.video.video.memory.vram[range];
-        assert!(rom_words_match(rom, actual), "published strip at {cut}");
+        assert!(rom_words_match(image, actual), "published strip at {cut}");
     }
     let controller = seed_controller(&prior)?;
     assert_eq!(
@@ -128,11 +128,11 @@ fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<
 
     let mut with_residue = current.clone();
     with_residue.ppu.dma[1][2] ^= 1;
-    let with_residue = Turn {
+    let residual_turn = Turn {
         current: &with_residue,
         ..turn
     };
-    let fields = with_residue.fields(&mut alternate)?;
+    let fields = residual_turn.fields(&mut alternate)?;
     assert!(
         fields == baseline,
         "same observations with a different channel byte"
@@ -145,7 +145,7 @@ fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<
     faulty.played = RoomAdmission::new(changed, faulty.played.rules().clone()).unwrap();
     let snapshot = RoomAdmission::into_room(faulty.production).unwrap();
     faulty.production = faulty.played.admit(snapshot).unwrap();
-    turn.fields(&mut faulty)?;
+    let _ = turn.fields(&mut faulty)?;
     assert_eq!(
         compare_beam_upload(&faulty.view()?.video.video, &current, CUT),
         Err(Outcome::Difference {
@@ -190,8 +190,8 @@ fn shaft_overlay_placement_publishes_its_complete_strip() {
     let matches = prior.vram[strip.clone()] != placed.vram[strip.clone()];
     assert!(matches, "native strip changed");
     assert_eq!(ShaftOverlay::publish(&mut video, art), Some(()));
-    let matches = video.memory.vram[strip.clone()] == placed.vram[strip.clone()];
-    assert!(matches, "published strip");
+    let strip_matches = video.memory.vram[strip.clone()] == placed.vram[strip.clone()];
+    assert!(strip_matches, "published strip");
     let source = rom
         .lorom()
         .read(import::rom::RomAddress::new(0xb0, 0xc400), 0x400)
@@ -200,14 +200,14 @@ fn shaft_overlay_placement_publishes_its_complete_strip() {
         rom_words_match(source, &video.memory.vram[strip.clone()]),
         "ROM strip"
     );
-    let matches = video.memory.vram[..strip.start] == before.memory.vram[..strip.start];
-    assert!(matches, "prefix retained");
-    let matches = video.memory.vram[strip.end..] == before.memory.vram[strip.end..];
-    assert!(matches, "suffix retained");
-    let matches = video.batch == before.batch;
-    assert!(matches, "pending batch retained");
-    let matches = video.committed == before.committed;
-    assert!(matches, "registers retained");
+    let prefix_matches = video.memory.vram[..strip.start] == before.memory.vram[..strip.start];
+    assert!(prefix_matches, "prefix retained");
+    let suffix_matches = video.memory.vram[strip.end..] == before.memory.vram[strip.end..];
+    assert!(suffix_matches, "suffix retained");
+    let batch_matches = video.batch == before.batch;
+    assert!(batch_matches, "pending batch retained");
+    let committed_matches = video.committed == before.committed;
+    assert!(committed_matches, "registers retained");
     assert!(video.memory.cgram == before.memory.cgram && video.memory.oam == before.memory.oam);
 }
 
@@ -376,10 +376,10 @@ fn compare_arrival(
         )?;
     }
     if let Some(words) = super::arrival::enemy_tiles_written(previous, current)? {
-        let uploads = |words: usize| {
+        let uploads = |count: usize| {
             Observation::quantity(
                 "room-video.enemy-art-upload-progress",
-                i64::try_from(words / 0x400).unwrap_or_default(),
+                i64::try_from(count / 0x400).unwrap_or_default(),
             )
         };
         expected.push(uploads(words));
@@ -404,9 +404,9 @@ fn arrival_produces_standard_background_before_hud() {
     );
     assert!(run.view().unwrap().video.standard_bg3().is_none());
     let prior = rows.record(1).unwrap();
-    let controller = seed_controller(&prior).unwrap();
+    let prior_controller = seed_controller(&prior).unwrap();
     assert_eq!(
-        run.through(&mut rows, Playback::new(prior, controller, 2..=2))
+        run.through(&mut rows, Playback::new(prior, prior_controller, 2..=2))
             .unwrap(),
         (1, Stop::End)
     );
@@ -417,29 +417,38 @@ fn arrival_produces_standard_background_before_hud() {
     let video = run.view().unwrap().video;
     assert_eq!(video.standard_objects(), Some(StandardObjects::Loading));
 
-    let controller = seed_controller(&sampled).unwrap();
+    let sampled_controller = seed_controller(&sampled).unwrap();
     assert_eq!(
-        run.through(&mut rows, Playback::new(sampled, controller, 3..=85))
-            .unwrap(),
+        run.through(
+            &mut rows,
+            Playback::new(sampled, sampled_controller, 3..=85)
+        )
+        .unwrap(),
         (83, Stop::End)
     );
-    let video = run.view().unwrap().video;
-    assert_eq!(video.standard_objects(), Some(StandardObjects::Published));
+    let active_video = run.view().unwrap().video;
+    assert_eq!(
+        active_video.standard_objects(),
+        Some(StandardObjects::Published)
+    );
     let prefix = 0x6000..0x7700;
     let retained = rows.record(85).unwrap();
-    let matches = video.video.memory.vram[prefix.clone()] == retained.vram[prefix];
+    let retained_matches = active_video.video.memory.vram[prefix.clone()] == retained.vram[prefix];
     assert!(
-        matches,
+        retained_matches,
         "ROM-backed object words carried to the next sprite writer"
     );
-    let controller = seed_controller(&retained).unwrap();
+    let retained_controller = seed_controller(&retained).unwrap();
     assert_eq!(
-        run.through(&mut rows, Playback::new(retained, controller, 86..=222))
-            .unwrap(),
+        run.through(
+            &mut rows,
+            Playback::new(retained, retained_controller, 86..=222)
+        )
+        .unwrap(),
         (137, Stop::End)
     );
-    let matches = run.view().unwrap().video.standard_bg3() == Some(written.as_slice());
-    assert!(matches, "standard BG3 retained");
+    let background_matches = run.view().unwrap().video.standard_bg3() == Some(written.as_slice());
+    assert!(background_matches, "standard BG3 retained");
 }
 
 #[test]
@@ -453,9 +462,9 @@ fn return_hall_publishes_the_complete_shaft_sheet() -> Result<(), Outcome> {
         (220, Stop::End)
     );
     let start = rows.record(220)?;
-    let controller = seed_controller(&start)?;
-    rows.replay(Playback::new(start, controller, 221..=278), (), |(), turn, _| {
-        turn.fields(&mut run)?;
+    let start_controller = seed_controller(&start)?;
+    rows.replay(Playback::new(start, start_controller, 221..=278), (), |(), turn, _| {
+        let _ = turn.fields(&mut run)?;
         let room = run.view()?.video;
         if turn.cut <= 224 {
             assert!(
@@ -491,12 +500,12 @@ fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome>
         (169, Stop::End)
     );
     let mut previous = rows.record(169)?;
-    let mut controller = seed_controller(&previous)?;
+    let mut previous_controller = seed_controller(&previous)?;
     for cut in 170..=233 {
         let current = rows.record(cut)?;
         let (row, local) = rows.place(cut)?;
         let turn = super::rows::Turn {
-            controller,
+            controller: previous_controller,
             previous: &previous,
             current: &current,
             cut,
@@ -516,8 +525,8 @@ fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome>
             shaft_back_offset(prepared_back_scroll(&current)?),
             "model-prepared back offset at {cut}",
         );
-        if let Some(mut restored) = restored {
-            turn.check_continuation(&mut restored, &run, &direct)?;
+        if let Some(mut resumed) = restored {
+            turn.check_continuation(&mut resumed, &run, &direct)?;
             assert_eq!(current.nmi().unwrap().kind, oracle_record::NmiKind::Overrun);
             assert_eq!(direct.1.serviced_vram.len(), 0);
 
@@ -541,7 +550,7 @@ fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome>
                 "a missed latch changes the back picture",
             );
         }
-        controller = controller.read(&current);
+        previous_controller = previous_controller.read(&current);
         previous = current;
     }
     Ok(())
@@ -629,18 +638,21 @@ fn arrival_stages_enemy_tiles_before_publication() {
     assert!(run.view().unwrap().video.staged_enemy_tiles().is_none());
 
     let prior = rows.record(105).unwrap();
-    let controller = seed_controller(&prior).unwrap();
+    let prior_controller = seed_controller(&prior).unwrap();
     assert_eq!(
-        run.through(&mut rows, Playback::new(prior, controller, 106..=106))
+        run.through(&mut rows, Playback::new(prior, prior_controller, 106..=106))
             .unwrap(),
         (1, Stop::End)
     );
     assert!(run.view().unwrap().video.staged_enemy_tiles().is_some());
-    let prior = rows.record(106).unwrap();
-    let controller = seed_controller(&prior).unwrap();
+    let before_turn = rows.record(106).unwrap();
+    let turn_controller = seed_controller(&before_turn).unwrap();
     assert_eq!(
-        run.through(&mut rows, Playback::new(prior, controller, 107..=183))
-            .unwrap(),
+        run.through(
+            &mut rows,
+            Playback::new(before_turn, turn_controller, 107..=183)
+        )
+        .unwrap(),
         (77, Stop::End)
     );
     assert_eq!(
@@ -651,39 +663,40 @@ fn arrival_stages_enemy_tiles_before_publication() {
             .map(<[_]>::len),
         Some(0)
     );
-    let prior = rows.record(183).unwrap();
-    let controller = seed_controller(&prior).unwrap();
+    let before_resume = rows.record(183).unwrap();
+    let resume_controller = seed_controller(&before_resume).unwrap();
     let mut occupied = run.clone();
     occupied.edit_room(|(_, room, ..)| room.video.memory.vram[0x6c00..0x8000].fill(u16::MAX));
-    rows.replay(
-        Playback::new(prior, controller, 184..=188),
-        None,
-        |mut restored, turn, _| {
-            turn.fields(&mut run)?;
-            turn.fields(&mut occupied)?;
-            let end = usize::try_from(turn.cut - 183).unwrap() * 0x400;
-            let native = &turn.current.vram[0x6c00..0x6c00 + end];
-            for candidate in [&run, &occupied] {
-                let sampled = candidate.view()?.video.uploaded_enemy_tiles();
-                assert!(
-                    sampled == Some(native),
-                    "encoded enemy art at cut {}",
-                    turn.cut
-                );
-            }
-            if let Some(restored) = &mut restored {
-                turn.fields(restored)?;
-                assert!(
-                    super::rows::Turn::same_room(restored, &run),
-                    "restore preserved the staged source"
-                );
-            } else if turn.cut == 185 {
-                restored = Some(run.restore_room(turn.cut)?);
-            }
-            Ok(restored)
-        },
-    )
-    .unwrap();
+    let _ = rows
+        .replay(
+            Playback::new(before_resume, resume_controller, 184..=188),
+            None,
+            |mut restored, turn, _| {
+                let _ = turn.fields(&mut run)?;
+                let _ = turn.fields(&mut occupied)?;
+                let end = usize::try_from(turn.cut - 183).unwrap() * 0x400;
+                let native = &turn.current.vram[0x6c00..0x6c00 + end];
+                for candidate in [&run, &occupied] {
+                    let sampled = candidate.view()?.video.uploaded_enemy_tiles();
+                    assert!(
+                        sampled == Some(native),
+                        "encoded enemy art at cut {}",
+                        turn.cut
+                    );
+                }
+                if let Some(reloaded) = &mut restored {
+                    let _ = turn.fields(reloaded)?;
+                    assert!(
+                        super::rows::Turn::same_room(reloaded, &run),
+                        "restore preserved the staged source"
+                    );
+                } else if turn.cut == 185 {
+                    restored = Some(run.restore_room(turn.cut)?);
+                }
+                Ok(restored)
+            },
+        )
+        .unwrap();
 }
 
 const PLATFORM_CELLS: core::ops::Range<usize> = 0x060e..0x0612;
@@ -825,11 +838,14 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
         (238, Stop::End)
     );
     let prior = rows.record(238).unwrap();
-    let controller = seed_controller(&prior).unwrap();
+    let initial_controller = seed_controller(&prior).unwrap();
     let before = run.view().unwrap().video.video.memory.clone();
     assert_eq!(
-        run.through(&mut rows, Playback::new(prior, controller, 239..=239))
-            .unwrap(),
+        run.through(
+            &mut rows,
+            Playback::new(prior, initial_controller, 239..=239)
+        )
+        .unwrap(),
         (1, Stop::End)
     );
     let held = run.view().unwrap().video.video.memory == before;
@@ -838,8 +854,9 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
     let mut restored = super::shaft_native::indexed::restore(&run, 239).unwrap();
     let pending = run.view().unwrap().video.video.batch.clone();
 
-    let clocks = |run: &super::Run| {
-        super::shaft_native::clocks(&run.view().unwrap().state.station.actors).collect::<Vec<_>>()
+    let clocks = |current: &super::Run| {
+        super::shaft_native::clocks(&current.view().unwrap().state.station.actors)
+            .collect::<Vec<_>>()
     };
     let pending_platform = run.view().unwrap().video.pending_platform().unwrap();
     let restored_platform = restored.view().unwrap().video.pending_platform().unwrap();
@@ -863,18 +880,21 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
         "complete prepared prefix at hall 239"
     );
 
-    let controller = seed_controller(&interrupted).unwrap();
+    let interrupted_controller = seed_controller(&interrupted).unwrap();
     assert_eq!(
         run.through(
             &mut rows,
-            Playback::new(interrupted.clone(), controller, 240..=240)
+            Playback::new(interrupted.clone(), interrupted_controller, 240..=240)
         )
         .unwrap(),
         (1, Stop::End)
     );
     assert_eq!(
         restored
-            .through(&mut rows, Playback::new(interrupted, controller, 240..=240))
+            .through(
+                &mut rows,
+                Playback::new(interrupted, interrupted_controller, 240..=240)
+            )
             .unwrap(),
         (1, Stop::End)
     );
@@ -886,13 +906,13 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
         "publish the interrupted OAM once"
     );
     assert_eq!(video.batch.sprites.0, 0);
-    let native = rows.record(240).unwrap();
+    let completed_record = rows.record(240).unwrap();
     assert!(
-        pending_platform.tiles == platform_tiles(&native.vram, 240).unwrap(),
+        pending_platform.tiles == platform_tiles(&completed_record.vram, 240).unwrap(),
         "the next picture consumes the prepared platform look",
     );
     assert!(
-        sprites(&oam(&video.memory.oam), owned.clone()) == sprites(&native.oam, owned),
+        sprites(&oam(&video.memory.oam), owned.clone()) == sprites(&completed_record.oam, owned),
         "complete published prefix at hall 240"
     );
 
@@ -901,12 +921,14 @@ fn return_hall_prepares_then_publishes_the_shaft_picture() {
     assert!(same, "the restored pending picture publishes identically");
 
     let completed = rows.record(240).unwrap();
-    let controller = seed_controller(&completed).unwrap();
+    let completed_controller = seed_controller(&completed).unwrap();
     let passage = rows.record(278).unwrap();
     let reached = run.witness_through(
         &mut rows,
-        Playback::new(completed, controller, 241..=440),
-        |run, cut, _| compare_published_passage_prefix(run.view().unwrap().video, &passage, cut),
+        Playback::new(completed, completed_controller, 241..=440),
+        |current, cut, _| {
+            compare_published_passage_prefix(current.view().unwrap().video, &passage, cut)
+        },
     );
     assert_eq!(reached.unwrap(), (200, Stop::End));
 }
@@ -947,7 +969,7 @@ fn locked_shaft_publishes_timer_then_standing() -> Result<(), super::Outcome> {
     for cut in 1..=final_overrun {
         let current = rows.record(cut)?;
         let (row, local) = rows.place(cut)?;
-        run.step(&super::rows::Turn {
+        let _ = run.step(&super::rows::Turn {
             controller,
             previous: &previous,
             current: &current,
@@ -1046,10 +1068,13 @@ fn assert_bg1(row: &str, origin: u64, end: u64) {
     });
     for cut in origin.saturating_add(1)..=end {
         let current = rows.record(cut).unwrap();
-        let controller = seed_controller(&previous).unwrap();
+        let prior_controller = seed_controller(&previous).unwrap();
         assert_eq!(
-            run.through(&mut rows, Playback::new(previous, controller, cut..=cut))
-                .unwrap(),
+            run.through(
+                &mut rows,
+                Playback::new(previous, prior_controller, cut..=cut)
+            )
+            .unwrap(),
             (1, Stop::End)
         );
         let expected = &current.vram[page.clone()];
@@ -1099,32 +1124,42 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
         super::platform::door_enemy_tiles(&prior, &current),
         game::production::played::passage::EnemyTileTransfer::Published
     );
-    let controller = seed_controller(&prior).unwrap();
+    let initial_controller = seed_controller(&prior).unwrap();
     assert_eq!(
-        run.through(&mut rows, Playback::new(prior, controller, 178..=178))
-            .unwrap(),
+        run.through(
+            &mut rows,
+            Playback::new(prior, initial_controller, 178..=178)
+        )
+        .unwrap(),
         (1, Stop::End)
     );
     let published = &run.view().unwrap().video.video;
     let same = published.memory.vram[..0x6d00] == before[..0x6d00];
     assert!(same, "the doorway preserves the preceding VRAM");
-    let same = published.memory.vram[0x6d00..] == current.vram[0x6d00..];
-    assert!(same, "the doorway publishes both sheets");
+    let matches_current = published.memory.vram[0x6d00..] == current.vram[0x6d00..];
+    assert!(matches_current, "the doorway publishes both sheets");
 
     let restored: Box<Video> =
         canonical::from_bytes(&canonical::try_to_bytes(published).unwrap()).unwrap();
-    let same = restored.as_ref() == published.as_ref();
-    assert!(same, "the physical video checkpoint preserves both sheets");
+    let matches_restored = restored.as_ref() == published.as_ref();
+    assert!(
+        matches_restored,
+        "the physical video checkpoint preserves both sheets"
+    );
     run.edit_room(|(_, room, ..)| room.video = restored);
-    let controller = seed_controller(&current).unwrap();
+    let current_controller = seed_controller(&current).unwrap();
     assert_eq!(
-        run.through(&mut rows, Playback::new(current, controller, 179..=181))
-            .unwrap(),
+        run.through(
+            &mut rows,
+            Playback::new(current, current_controller, 179..=181)
+        )
+        .unwrap(),
         (3, Stop::End)
     );
     let native = rows.record(181).unwrap();
-    let same = run.view().unwrap().video.video.memory.vram[0x6d00..] == native.vram[0x6d00..];
-    assert!(same, "the sheets carry through actor placement");
+    let matches_video =
+        run.view().unwrap().video.video.memory.vram[0x6d00..] == native.vram[0x6d00..];
+    assert!(matches_video, "the sheets carry through actor placement");
 }
 
 #[test]
@@ -1147,20 +1182,21 @@ fn warning_object_upload_restores_the_live_video() {
     restored.edit_room(|(_, room, ..)| {
         room.video = canonical::from_bytes(&canonical::try_to_bytes(published).unwrap()).unwrap();
     });
-    let controller = seed_controller(&previous).unwrap();
-    for run in [&mut run, &mut restored] {
+    let previous_controller = seed_controller(&previous).unwrap();
+    for current in [&mut run, &mut restored] {
         assert_eq!(
-            run.through(
-                &mut rows,
-                Playback::new(previous.clone(), controller, 1272..=1277)
-            )
-            .unwrap(),
+            current
+                .through(
+                    &mut rows,
+                    Playback::new(previous.clone(), previous_controller, 1272..=1277)
+                )
+                .unwrap(),
             (6, Stop::End)
         );
     }
-    let same = restored.view().unwrap().video == run.view().unwrap().video;
+    let matches_run = restored.view().unwrap().video == run.view().unwrap().video;
     assert!(
-        same,
+        matches_run,
         "the remaining sheets match after restoring physical video"
     );
 }

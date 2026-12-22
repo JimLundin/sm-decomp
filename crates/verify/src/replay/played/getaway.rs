@@ -143,13 +143,13 @@ fn expected(wram: &[u8], content: &appearance::Content) -> Result<ExpectedCut, O
 }
 
 fn older_pose(pose: Option<player::pose::Pose>) -> Result<Observation, Outcome> {
-    let Some(pose) = pose else {
+    let Some(selected) = pose else {
         return Ok(Observation {
             field: OLDER.to_owned(),
             bytes: Vec::new(),
         });
     };
-    movement::pose_observation(OLDER, pose)
+    movement::pose_observation(OLDER, selected)
 }
 
 fn actual(
@@ -242,10 +242,10 @@ pub(crate) fn run(
     if movement::getaway(&seed.wram)? != Getaway::Idle {
         return Err(data_failure(Some(start), "getaway seed before arming"));
     }
-    let radius = |state: &player::State| {
+    let radius = |current: &player::State| {
         movement
             .movement
-            .radius(state.movement.pose)
+            .radius(current.movement.pose)
             .ok_or_else(|| data_failure(None, "getaway pose body"))
     };
     let mut restored = runner::Continuations::new();

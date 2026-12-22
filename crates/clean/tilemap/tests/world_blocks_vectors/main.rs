@@ -839,9 +839,9 @@ impl PatternLineRow {
 
 fn step(row: &StepRow) -> program::Step<Blocks> {
     match row {
-        StepRow::Sound(row) => program::Step::Signal(sample_offer(row)),
-        StepRow::Show(row) => program::Step::Show {
-            shows: row
+        StepRow::Sound(sound) => program::Step::Signal(sample_offer(sound)),
+        StepRow::Show(shown) => program::Step::Show {
+            shows: shown
                 .show
                 .iter()
                 .map(|(x, y, to, seen)| PatternLine {
@@ -850,11 +850,11 @@ fn step(row: &StepRow) -> program::Step<Blocks> {
                     cells: Vec::from([pattern_cell(to, *seen)]),
                 })
                 .collect(),
-            hold: row.frames,
+            hold: shown.frames,
         },
-        StepRow::ShowLines(row) => program::Step::Show {
-            shows: row.show_lines.iter().map(PatternLineRow::line).collect(),
-            hold: row.frames,
+        StepRow::ShowLines(lines) => program::Step::Show {
+            shows: lines.show_lines.iter().map(PatternLineRow::line).collect(),
+            hold: lines.frames,
         },
         StepRow::Action(StepAction::Regrow) => program::Step::Family(OwnStep::Regrow),
         StepRow::Action(StepAction::End) => program::Step::End,
@@ -863,7 +863,7 @@ fn step(row: &StepRow) -> program::Step<Blocks> {
 
 fn steps(rows: Option<&Vec<StepRow>>) -> Program<Blocks> {
     Program(
-        rows.map(|rows| rows.iter().map(step).collect())
+        rows.map(|steps| steps.iter().map(step).collect())
             .unwrap_or_default(),
     )
 }
@@ -925,11 +925,11 @@ fn content(reactions: &Reactions) -> RoomContent {
 }
 
 fn family_act(start: Option<&RuleStart>) -> Start {
-    let start = start.expect("a family's touch and hits each give a start");
+    let initial = start.expect("a family's touch and hits each give a start");
     Start {
-        script: script(&start.script),
-        from: first_step(&start.from),
-        change: change(&start.change),
+        script: script(&initial.script),
+        from: first_step(&initial.from),
+        change: change(&initial.change),
     }
 }
 
@@ -963,13 +963,13 @@ fn adjust<K, A: Clone>(
     given: Option<&RuleRow>,
     act: impl Fn(Option<&RuleStart>) -> A,
 ) {
-    let Some(given) = given else {
+    let Some(supplied) = given else {
         return;
     };
-    if let Some(touch) = &given.touch {
+    if let Some(touch) = &supplied.touch {
         row.touch = touch_rule(touch, &act);
     }
-    if let Some(hits) = &given.hits {
+    if let Some(hits) = &supplied.hits {
         row.hits = hits
             .iter()
             .map(|hit| HitRule {
@@ -983,29 +983,29 @@ fn adjust<K, A: Clone>(
 
 fn rules(given: Option<&RulesRow>) -> Rules {
     let mut rules = Rules::default();
-    let Some(given) = given else {
+    let Some(supplied) = given else {
         return rules;
     };
     let families = [
-        (Family::Bomb, &given.bomb),
-        (Family::Crumble, &given.crumble),
-        (Family::PowerBomb, &given.power_bomb),
-        (Family::Shot, &given.shot),
-        (Family::Speed, &given.speed),
-        (Family::SuperMissile, &given.super_missile),
+        (Family::Bomb, &supplied.bomb),
+        (Family::Crumble, &supplied.crumble),
+        (Family::PowerBomb, &supplied.power_bomb),
+        (Family::Shot, &supplied.shot),
+        (Family::Speed, &supplied.speed),
+        (Family::SuperMissile, &supplied.super_missile),
     ];
     for (family, row) in families {
         adjust(&mut rules.families[family], row.as_ref(), family_act);
     }
-    if let Some(nothing) = &given.marked_nothing {
+    if let Some(nothing) = &supplied.marked_nothing {
         let met_as = [
             (MetAs::Bomb, &nothing.bomb),
             (MetAs::Crumble, &nothing.crumble),
             (MetAs::Shot, &nothing.shot),
         ];
-        for (met_as, row) in met_as {
+        for (contact, row) in met_as {
             adjust(
-                &mut rules.marked_nothing[met_as],
+                &mut rules.marked_nothing[contact],
                 row.as_ref(),
                 marked_nothing_act,
             );
@@ -1013,23 +1013,27 @@ fn rules(given: Option<&RulesRow>) -> Rules {
     }
     let limits = &mut rules.limits;
     let given_limits = [
-        (&mut limits.row, given.row),
-        (&mut limits.crossing_row, given.crossing_row),
-        (&mut limits.column, given.column),
-        (&mut limits.buffer_blocks, given.buffer_blocks),
+        (&mut limits.row, supplied.row),
+        (&mut limits.crossing_row, supplied.crossing_row),
+        (&mut limits.column, supplied.column),
+        (&mut limits.buffer_blocks, supplied.buffer_blocks),
     ];
-    for (limit, given) in given_limits {
-        if let Some(given) = given {
-            *limit = given;
+    for (limit, override_value) in given_limits {
+        if let Some(provided) = override_value {
+            *limit = provided;
         }
     }
     rules
 }
 
 fn named(reactions: &Reactions, name: &str) -> ReactionName {
-    let name = ReactionName(name.to_owned());
-    assert!(reactions.contains_key(&name), "unknown reaction {}", name.0);
-    name
+    let reaction_name = ReactionName(name.to_owned());
+    assert!(
+        reactions.contains_key(&reaction_name),
+        "unknown reaction {}",
+        reaction_name.0
+    );
+    reaction_name
 }
 
 struct Names<'a> {
@@ -1234,8 +1238,12 @@ fn places(
     let mut places = Places::default();
     for row in rows {
         match row {
-            PlaceRow::Running(row) => put(&mut places, row.place, running(reactions, row)),
-            PlaceRow::Scroll(row) => put(&mut places, row.place, scroll(row)),
+            PlaceRow::Running(running_row) => put(
+                &mut places,
+                running_row.place,
+                running(reactions, running_row),
+            ),
+            PlaceRow::Scroll(scroll_row) => put(&mut places, scroll_row.place, scroll(scroll_row)),
         }
     }
     for &number in other_parts.into_iter().flatten() {
@@ -1260,26 +1268,26 @@ fn fifty(kinds: Vec<ScreenKind>) -> [ScreenKind; SCREEN_COUNT] {
 }
 
 fn screens(rows: Option<&Vec<String>>, run_after: Option<&String>) -> Screens {
-    let rows: Vec<Vec<ScreenKind>> = rows
+    let screen_rows: Vec<Vec<ScreenKind>> = rows
         .into_iter()
         .flatten()
         .map(|row| screen_kinds(row))
         .collect();
-    let across = match rows.as_slice() {
+    let across = match screen_rows.as_slice() {
         [first, ..] => first.len(),
         [] => 1,
     };
     assert!(
-        rows.iter().all(|row| row.len() == across),
+        screen_rows.iter().all(|row| row.len() == across),
         "screens rows of equal length"
     );
-    let down = rows.len().max(1);
+    let down = screen_rows.len().max(1);
     let size = ScreensSize::new(
         u8::try_from(across).expect("screens across"),
         u8::try_from(down).expect("screens down"),
     )
     .expect("a room's size in screens");
-    let mut kinds: Vec<ScreenKind> = rows.into_iter().flatten().collect();
+    let mut kinds: Vec<ScreenKind> = screen_rows.into_iter().flatten().collect();
     match run_after {
         Some(letters) => kinds.extend(screen_kinds(letters)),
         None => kinds.resize(SCREEN_COUNT, ScreenKind::Closed),
@@ -1338,9 +1346,9 @@ fn after(reactions: &Reactions, vector: &Vector) -> (State, Report) {
 
 fn request(row: &RequestRow) -> Request {
     let (at, meeting) = match row {
-        RequestRow::Inside(row) => (row.inside, Meeting::Inside(point(&row.point))),
-        RequestRow::Touch(row) => (row.touch, Meeting::Touch(way(&row.way))),
-        RequestRow::Hit(row) => (row.hit, Meeting::Hit(hit_by(&row.by))),
+        RequestRow::Inside(inside) => (inside.inside, Meeting::Inside(point(&inside.point))),
+        RequestRow::Touch(touch) => (touch.touch, Meeting::Touch(way(&touch.way))),
+        RequestRow::Hit(hit) => (hit.hit, Meeting::Hit(hit_by(&hit.by))),
         RequestRow::Other(OtherPart::OtherPart) => return Request::OtherPart,
     };
     Request::Meets {
@@ -1351,14 +1359,14 @@ fn request(row: &RequestRow) -> Request {
 
 fn placement(row: &PlacementRow) -> Placement {
     match row {
-        PlacementRow::Scroll(row) => Placement::Scroll {
-            cell: cell(row.cell),
-            changes: changes(&row.scroll),
+        PlacementRow::Scroll(scroll) => Placement::Scroll {
+            cell: cell(scroll.cell),
+            changes: changes(&scroll.scroll),
         },
-        PlacementRow::StandIn(row) => Placement::StandIn {
-            cell: cell(row.cell),
-            way: stand_in(&row.stand_in),
-            reach: row.reach,
+        PlacementRow::StandIn(proxy) => Placement::StandIn {
+            cell: cell(proxy.cell),
+            way: stand_in(&proxy.stand_in),
+            reach: proxy.reach,
         },
         PlacementRow::Other(OtherPart::OtherPart) => Placement::OtherPart,
     }
@@ -1416,12 +1424,12 @@ fn run_frame(
         others: &others,
     };
     let requests: Vec<Request>;
-    if let Some(frame) = frame {
-        start_room(state, frame);
-        requests = frame.requests.iter().flatten().map(request).collect();
+    if let Some(current) = frame {
+        start_room(state, current);
+        requests = current.requests.iter().flatten().map(request).collect();
         given.requests = &requests;
-        given.moving = frame.moving.iter().flatten().copied().collect();
-        given.run = frame.run.unwrap_or(Run::Runs);
+        given.moving = current.moving.iter().flatten().copied().collect();
+        given.run = current.run.unwrap_or(Run::Runs);
     }
     state
         .step(rules, content, given)
@@ -1469,7 +1477,7 @@ fn labels(vector: &DrawingVector) -> Labels {
     let mut labels = Labels::new();
     for label in given.chain(expected).flat_map(|row| &row.looks) {
         let next = u16::try_from(labels.len()).expect("few labels");
-        labels
+        let _ = labels
             .entry(label.clone())
             .or_insert_with(|| Look::unflipped(Picture::new(next).expect("a picture")));
     }
@@ -1566,7 +1574,8 @@ impl DrawingRun {
     fn step_at(&mut self, labels: &Labels, number: usize, rows: &[LineRow]) {
         let (reaction, place) = drawing_reaction(labels, rows, number);
         if let Place::Running(running) = &place {
-            self.content
+            let _ = self
+                .content
                 .reactions
                 .insert(running.reaction.clone(), reaction);
         }
@@ -1679,15 +1688,15 @@ fn check_drawing(rules: &Rules, vector: &DrawingVector) -> Vec<String> {
 
 fn slope_shape(row: &SlopeRow) -> SlopeShape {
     match row {
-        SlopeRow::Square(row) => {
-            let [upper_left, upper_right, lower_left, lower_right] = row.square;
+        SlopeRow::Square(square) => {
+            let [upper_left, upper_right, lower_left, lower_right] = square.square;
             SlopeShape::Square([[upper_left, upper_right], [lower_left, lower_right]])
         }
-        SlopeRow::Surface(row) => SlopeShape::Surface {
-            depths: row
+        SlopeRow::Surface(surface) => SlopeShape::Surface {
+            depths: surface
                 .depths
                 .map(|depth| SurfaceDepth::new(depth).expect("a depth, 0 to 31")),
-            factor: SlopeFactor(row.factor),
+            factor: SlopeFactor(surface.factor),
         },
     }
 }
@@ -1736,21 +1745,21 @@ fn met(row: &MetRow) -> Result<Block, MotionRefusal> {
             MetWord::Answered => Block::Answered,
             MetWord::Outside => return Err(MotionRefusal::Outside),
         },
-        MetRow::Stepped(row) => {
-            let [upper_left, upper_right, lower_left, lower_right] = row.stepped;
+        MetRow::Stepped(step) => {
+            let [upper_left, upper_right, lower_left, lower_right] = step.stepped;
             Block::Stepped([[upper_left, upper_right], [lower_left, lower_right]])
         }
-        MetRow::Floor(row) => Block::Slope(Slope {
+        MetRow::Floor(floor) => Block::Slope(Slope {
             faces: SlopeFaces::Floor,
-            depth: depths(row.floor),
-            factor: SlopeFactor(row.factor),
+            depth: depths(floor.floor),
+            factor: SlopeFactor(floor.factor),
         }),
-        MetRow::Ceiling(row) => Block::Slope(Slope {
+        MetRow::Ceiling(ceiling) => Block::Slope(Slope {
             faces: SlopeFaces::Ceiling,
-            depth: depths(row.ceiling),
-            factor: SlopeFactor(row.factor),
+            depth: depths(ceiling.ceiling),
+            factor: SlopeFactor(ceiling.factor),
         }),
-        MetRow::StandsFor(row) => Block::StandsFor(match &row.stands_for {
+        MetRow::StandsFor(substitute) => Block::StandsFor(match &substitute.stands_for {
             StandsForTarget::Cell(at) => Some(*at),
             StandsForTarget::Word(NoTarget::None) => None,
         }),
@@ -1861,10 +1870,10 @@ fn run_vector(vector: &VectorRow, reactions: &Reactions) -> Vec<String> {
     assert_eq!(vector.source(), "constructed", "{id}: unknown source");
     let rules = rules(vector.rules());
     match vector {
-        VectorRow::Blocks(vector) => check(&rules, reactions, vector),
-        VectorRow::Drawing(vector) => check_drawing(&rules, vector),
-        VectorRow::Motion(vector) => check_motion(reactions, vector),
-        VectorRow::Authored(vector) => vector.check(),
+        VectorRow::Blocks(blocks) => check(&rules, reactions, blocks),
+        VectorRow::Drawing(drawing) => check_drawing(&rules, drawing),
+        VectorRow::Motion(motion) => check_motion(reactions, motion),
+        VectorRow::Authored(authored) => authored.check(),
     }
 }
 
@@ -1924,10 +1933,11 @@ fn imported_timing_uses_frames_with_the_content_bound() {
             hold: too_long
         }),
     );
-    let program::Step::Show { hold, .. } = &mut reaction.scripts[Script::Broken].0[1] else {
+    let program::Step::Show { hold: duration, .. } = &mut reaction.scripts[Script::Broken].0[1]
+    else {
         panic!("expected the show after the leading sound");
     };
-    *hold = longest;
+    *duration = longest;
     assert_eq!(reaction.clone().admit([]), Ok(reaction.clone()));
     assert_eq!(reaction.first_wait_of(Script::Broken), longest);
     assert_eq!(reaction.first_wait_of(Script::Touched), longest);
@@ -1942,14 +1952,14 @@ fn replacement_looks_draw_in_the_imported_lines() {
         .vector
         .iter()
         .find(|row| row.id() == "C-pattern-replaced-looks");
-    let Some(VectorRow::Blocks(vector)) = vector else {
+    let Some(VectorRow::Blocks(blocks)) = vector else {
         panic!("missing C-pattern-replaced-looks block vector");
     };
     let report = run_frame(
-        &rules(vector.rules.as_ref()),
+        &rules(blocks.rules.as_ref()),
         &content(&reactions),
-        &mut before(&reactions, vector),
-        vector.frame.as_ref(),
+        &mut before(&reactions, blocks),
+        blocks.frame.as_ref(),
     );
     assert_eq!(
         report.drawn,
@@ -2009,7 +2019,7 @@ fn every_vector_passes() {
     for row in &file.look_rejection {
         check_look_rejection(&file, row);
     }
-    vector_file::check_cases(
+    let _ = vector_file::check_cases(
         file.vector
             .iter()
             .map(|vector| vector_file::case_result(vector.id(), &run_vector(vector, &reactions))),

@@ -14,7 +14,7 @@ fn qualifications_can_change_without_supplying_an_input() {
     case.borrowed[0].claim.clear();
     assert!(case.validate().is_ok());
     case.qualifications.push("moved".to_owned());
-    case.borrowed.pop();
+    let _ = case.borrowed.pop();
     assert!(case.validate().is_err());
 }
 

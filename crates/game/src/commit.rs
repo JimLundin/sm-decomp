@@ -138,7 +138,7 @@ impl Video {
         ];
         let selected = transfers
             .into_iter()
-            .filter_map(|(to, strip)| strip.map(|strip| (to, strip)));
+            .filter_map(|(to, strip)| strip.map(|active| (to, active)));
         for (to, strip) in selected {
             self.publish_samus_strip(to, strip);
         }
@@ -159,9 +159,9 @@ impl Video {
     }
 
     fn publish_samus_half(&mut self, to: &StripTargets, upload: Option<&TileUpload>) {
-        let Some(upload) = upload else { return };
-        self.publish_samus_strip(to.first, &upload.first);
-        if let Some(strip) = &upload.second {
+        let Some(pending) = upload else { return };
+        self.publish_samus_strip(to.first, &pending.first);
+        if let Some(strip) = &pending.second {
             self.publish_samus_strip(to.second, strip);
         }
     }

@@ -25,14 +25,14 @@ pub struct Vertical {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Course {
+pub(crate) enum Course {
     Pulled,
     BallMovesByIt,
     InTheAir,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum VerticalTravel {
+pub(crate) enum VerticalTravel {
     Clear,
     AtFloor,
     AtCeiling,
@@ -52,7 +52,7 @@ impl VerticalTravel {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Contact {
+pub(crate) enum Contact {
     WallKick,
     Hop,
     Bounce(Bounce),
@@ -61,7 +61,7 @@ pub enum Contact {
 
 impl Contact {
     #[must_use]
-    pub const fn rises(self) -> bool {
+    pub(crate) const fn rises(self) -> bool {
         matches!(self, Self::WallKick | Self::Hop | Self::Bounce(_))
     }
 }

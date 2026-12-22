@@ -17,7 +17,7 @@ use crate::flashback::state::{
 const FIRST_PAIR_WAIT_BEATS: u16 = 74;
 const SECOND_PAIR_WAIT_BEATS: u16 = 128;
 
-pub const FIRST_PAIR_DUE: PairSchedule = PairSchedule {
+pub(crate) const FIRST_PAIR_DUE: PairSchedule = PairSchedule {
     pair: RingPair::First,
     hold: Frames::of::<FIRST_PAIR_WAIT_BEATS>(),
 };
@@ -134,7 +134,7 @@ enum RingFate {
     MeetsSamus,
 }
 
-pub fn advance(
+pub(crate) fn advance(
     state: &mut EncounterState,
     phase_at_start: Option<BrainPhase>,
     play: &RoomPlay,

@@ -199,7 +199,8 @@ impl Production {
         let wrong = ProductionFault::WrongScope;
         match bus.scene.as_ref() {
             Some(SceneOutputs::FrontEnd(report)) if let Some(hand_on) = &report.ceres_flight => {
-                self.state
+                let _ = self
+                    .state
                     .cartridge
                     .as_deref()
                     .and_then(front_end::Cartridge::new_file)

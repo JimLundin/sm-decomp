@@ -9,7 +9,7 @@ pub enum MovedBy {
     Elevator,
 }
 
-pub const fn she_can_switch(moved_by: MovedBy, facing: Facing) -> ItemSwitchEligibility {
+pub(crate) const fn she_can_switch(moved_by: MovedBy, facing: Facing) -> ItemSwitchEligibility {
     match (moved_by, facing) {
         (MovedBy::Player | MovedBy::Demo, Facing::Left | Facing::Right) => {
             ItemSwitchEligibility::CanSwitch

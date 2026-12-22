@@ -79,8 +79,8 @@ impl VentPhase {
     }
 
     fn after_first_wait(wait: FirstPuffWait, program: &VentProgram, rules: &Rules) -> Option<Self> {
-        if let Some(wait) = wait.less_one() {
-            return Some(Self::AwaitingFirstPuff(wait));
+        if let Some(remaining) = wait.less_one() {
+            return Some(Self::AwaitingFirstPuff(remaining));
         }
         program.start(rules.steam_rest).map(Self::Playing)
     }
@@ -204,7 +204,7 @@ impl Vent {
         her: Option<&Her>,
         (content, rules): (&VentContent, &Rules),
     ) -> Option<Hit> {
-        let hit = her.and_then(|her| self.hit(her, content));
+        let hit = her.and_then(|target| self.hit(target, content));
         let program = content.programs.for_facing(self.facing);
         if let Some(phase) = self.phase.after_turn(program, rules) {
             self.phase = phase;
@@ -348,8 +348,8 @@ pub fn run_vents(
     content: (&VentContent, &Rules),
 ) -> Option<Hit> {
     vents.iter_mut().fold(None, |hit, vent| {
-        let her = if hit.is_some() { None } else { her };
-        let touch = vent.run(camera, her, content);
+        let available = if hit.is_some() { None } else { her };
+        let touch = vent.run(camera, available, content);
         hit.or(touch)
     })
 }

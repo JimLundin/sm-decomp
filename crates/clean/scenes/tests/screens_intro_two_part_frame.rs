@@ -258,11 +258,11 @@ fn the_eggs_cue_starts_page_three_on_the_next_finished_frame() {
     );
     assert_eq!(state.stage, IntroStage::PageThreePending);
     assert_eq!(text_updates(&report), [TextTiles::Paused]);
-    let report = two_part(&mut state, &scene, FightReply::Fighting);
+    let fight_report = two_part(&mut state, &scene, FightReply::Fighting);
     assert_eq!(state.stage, IntroStage::OutOfDiscovery);
     assert_eq!(state.dissolve, DISSOLVE_FROM);
     assert_eq!(state.page.map(|page| page.script), Some(PageScript::Three));
-    assert_eq!(text_updates(&report), [TextTiles::Resumed]);
+    assert_eq!(text_updates(&fight_report), [TextTiles::Resumed]);
 }
 
 #[test]
@@ -311,19 +311,19 @@ fn the_rooms_return_starts_page_two_on_the_next_finished_frame() {
     assert_eq!(state.page, None);
     assert_eq!(text_updates(&report), [TextTiles::Paused]);
 
-    let frame = begin_frame(&mut state, AdvancePress::None, &NONE_WAITS, script(&scene));
-    assert_eq!(frame.state().stage, IntroStage::OutOfFight);
-    assert_eq!(frame.state().dissolve, DISSOLVE_FROM);
-    let report = frame.finish(EncounterReplies::QUIET);
+    let next_frame = begin_frame(&mut state, AdvancePress::None, &NONE_WAITS, script(&scene));
+    assert_eq!(next_frame.state().stage, IntroStage::OutOfFight);
+    assert_eq!(next_frame.state().dissolve, DISSOLVE_FROM);
+    let finished_report = next_frame.finish(EncounterReplies::QUIET);
     let page = state.page.expect("page 2 is placed");
     assert_eq!(page.script, PageScript::Two);
     assert_eq!(page.cursor.at, At::On(StepIndex(0)));
-    assert_eq!(report.typed, None);
-    assert_eq!(text_updates(&report), [TextTiles::Resumed]);
+    assert_eq!(finished_report.typed, None);
+    assert_eq!(text_updates(&finished_report), [TextTiles::Resumed]);
 
-    let report = two_part(&mut state, &scene, FightReply::Fighting);
+    let next_report = two_part(&mut state, &scene, FightReply::Fighting);
     assert_eq!(state.dissolve, DISSOLVE_FROM - 1);
-    let typed = report.typed.expect("page 2's first letter");
+    let typed = next_report.typed.expect("page 2's first letter");
     assert_eq!(typed.glyph, 'A');
 }
 
@@ -331,10 +331,10 @@ fn the_rooms_return_starts_page_two_on_the_next_finished_frame() {
 fn a_return_while_page_two_is_pending_changes_nothing_more() {
     let scene = scene();
     let mut early = at(IntroStage::Fight, u16::MAX);
-    two_part(&mut early, &scene, FightReply::ReadyToReturn);
+    let _ = two_part(&mut early, &scene, FightReply::ReadyToReturn);
     let mut repeated = early.clone();
-    two_part(&mut early, &scene, FightReply::Fighting);
-    two_part(&mut repeated, &scene, FightReply::ReadyToReturn);
+    let _ = two_part(&mut early, &scene, FightReply::Fighting);
+    let _ = two_part(&mut repeated, &scene, FightReply::ReadyToReturn);
     assert_eq!(early, repeated);
 }
 
@@ -379,8 +379,8 @@ fn a_held_frame_finishes_as_one_whole_frame() {
             .finish(EncounterReplies::QUIET);
         let frame = begin_frame(&mut held, pressed, &NONE_WAITS, script(&scene)).hold();
         let saved = toml::to_string(&frame).expect("the held frame saves");
-        let frame: HeldFrame = toml::from_str(&saved).expect("the held frame reads");
-        let finished = frame.finish(&mut held, script(&scene), EncounterReplies::QUIET);
+        let restored_frame: HeldFrame = toml::from_str(&saved).expect("the held frame reads");
+        let finished = restored_frame.finish(&mut held, script(&scene), EncounterReplies::QUIET);
         assert_eq!(held, whole);
         assert_eq!(finished, one);
     }

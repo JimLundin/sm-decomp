@@ -46,7 +46,7 @@ fn frame(
             ..passing().admitted
         },
     };
-    state
+    let _ = state
         .step(
             owners,
             crate::production::played::Frame {
@@ -219,7 +219,7 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
     arriving.arrival.arrival.status_bar = StatusBarWait::Up;
     let mut passing = passing();
     passing.admitted.start = Readiness::Ready;
-    arriving
+    let _ = arriving
         .step(
             (&mut room_video, &mut clock, &mut progress),
             crate::production::played::Frame {
@@ -297,25 +297,25 @@ fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
     arriving.arrival.arrival.status_bar = StatusBarWait::Up;
     let mut passing = passing();
     passing.admitted.start = Readiness::Ready;
-    let mut step = |state: &mut crate::production::played::State, passing: &Passing| {
+    let mut step = |state: &mut crate::production::played::State, crossing: &Passing| {
         state.step(
             (&mut room_video, &mut clock, &mut progress),
             crate::production::played::Frame {
                 inputs: &inputs(types::Buttons::default()),
-                passing,
+                passing: crossing,
                 hud: &hud_frame(),
             },
             (&content, &rules()),
         )
     };
-    step(&mut arriving, &passing).unwrap();
+    let _ = step(&mut arriving, &passing).unwrap();
     assert!(arriving.station.pad_and_cover.holds_her());
     let created = arriving.samus.movement.pose;
     passing.admitted.start = Readiness::NotYet;
     let mut held = 1;
     while arriving.station.pad_and_cover.holds_her() {
         assert!(held < 600, "the pad lets her go");
-        step(&mut arriving, &passing).unwrap();
+        let _ = step(&mut arriving, &passing).unwrap();
         assert_eq!(arriving.samus.movement.pose, created, "her moves don't run");
         held += 1;
     }

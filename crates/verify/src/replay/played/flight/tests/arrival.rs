@@ -78,7 +78,7 @@ fn a_new_file_supplies_the_room_goal_and_resumes_in_a_fresh_receiver() -> Result
     let lock = played::read_lock(&sources)?;
     let mut movie = played::open_rows(&sources, &lock, ROW)?;
     for cut in [568, 7512, 8314, 8315, 8506, 8507, 10_769, 13_311] {
-        movie.samples.insert(cut, None);
+        let _ = movie.samples.insert(cut, None);
     }
     let result = played::power_on::play(&mut movie, &sources.rom, ROW, 0..=13_311)?;
     assert_eq!(result.stop, played::Stop::End);
@@ -108,7 +108,7 @@ fn a_new_file_supplies_the_room_goal_and_resumes_in_a_fresh_receiver() -> Result
                 pad: turn.controller.pad(),
                 passing: &passing,
             };
-            fresh.advance(input.into()).unwrap();
+            let _ = fresh.advance(input.into()).unwrap();
             if cut == 191 {
                 let held = &movie.samples[&8506].as_ref().unwrap().saved;
                 assert!(fresh.save().unwrap() == *held, "pending room");
@@ -169,13 +169,13 @@ fn arrival_holds_the_outgoing_picture_until_the_room_is_ready() -> Result<(), Ou
         let mut start = seeded(&flight)?;
         start.owners.goal = goal.clone();
         start.owners.journey.stage = Stage::Arrival(ScreenLight::FULL);
-        let mut scoped =
+        let mut seeded =
             Production::seed_flight(start.owners, start.frame, assets.clone()).unwrap();
-        run.played.after_flight(&mut scoped).unwrap();
-        assert!(scoped.station().is_none());
+        run.played.after_flight(&mut seeded).unwrap();
+        assert!(seeded.station().is_none());
         assert!(
-            scoped
-                .restore_from(&scoped.save().unwrap())
+            seeded
+                .restore_from(&seeded.save().unwrap())
                 .unwrap()
                 .station()
                 .is_none()
@@ -213,7 +213,7 @@ fn check_room_picture(
             let passing = run.room_work(&turn)?;
             let inputs = run.room_inputs(&turn, &rooms::doors::Doors::Play)?;
             let hud = played::hud::frame(&run.room.as_ref().unwrap().hud, turn.controller);
-            run.advance_room(
+            let _ = run.advance_room(
                 game::production::played::Frame {
                     inputs: &inputs,
                     hud: &hud,

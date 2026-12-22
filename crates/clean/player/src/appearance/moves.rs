@@ -6,7 +6,7 @@ use crate::appearance::progress::ClipProgress;
 use crate::appearance::rules::AppearanceRules;
 
 #[must_use]
-pub fn recoil_restart(inputs: &Inputs, clip_after: &Clip) -> ClipProgress {
+pub(crate) fn recoil_restart(inputs: &Inputs, clip_after: &Clip) -> ClipProgress {
     ClipProgress::on(
         Step::FIRST,
         clip_after.hold(Step::FIRST),
@@ -15,7 +15,7 @@ pub fn recoil_restart(inputs: &Inputs, clip_after: &Clip) -> ClipProgress {
 }
 
 #[must_use]
-pub fn standing_restart(
+pub(crate) fn standing_restart(
     progress: ClipProgress,
     inputs: &Inputs,
     rules: &AppearanceRules,
@@ -27,7 +27,11 @@ pub fn standing_restart(
 }
 
 #[must_use]
-pub fn wall_jump_ready(progress: ClipProgress, inputs: &Inputs, clip: &Clip) -> ClipProgress {
+pub(crate) fn wall_jump_ready(
+    progress: ClipProgress,
+    inputs: &Inputs,
+    clip: &Clip,
+) -> ClipProgress {
     let before_kick = clip.marks.kick.and_then(Step::before);
     match before_kick {
         Some(step) if inputs.moves.contains(MoveEvent::WallJumpReadied) => {
@@ -38,7 +42,7 @@ pub fn wall_jump_ready(progress: ClipProgress, inputs: &Inputs, clip: &Clip) -> 
 }
 
 #[must_use]
-pub fn fast_fall(
+pub(crate) fn fast_fall(
     progress: ClipProgress,
     inputs: &Inputs,
     clip: &Clip,
@@ -54,7 +58,7 @@ pub fn fast_fall(
 }
 
 #[must_use]
-pub fn rising_hold(
+pub(crate) fn rising_hold(
     progress: ClipProgress,
     inputs: &Inputs,
     clip: &Clip,

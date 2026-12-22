@@ -33,13 +33,13 @@ pub fn raw(rom: Lorom<'_>, id: TilesetId) -> Result<Raw, Refused> {
     let read = Reader::new(rom, &record);
     let index = tileset_index(id).ok_or_else(|| read.refused(Why::Unknown))?;
     let entry = read.advance(TILESET_POINTERS, usize::from(index.0).wrapping_mul(2))?;
-    let record = RomAddress::new(TILESET_POINTERS.bank, read.word(entry)?);
+    let address = RomAddress::new(TILESET_POINTERS.bank, read.word(entry)?);
     let [tile_table, tiles, palette] =
         [(0, "block looks"), (3, "tiles"), (6, "palette")].map(|(offset, part)| {
             let name = format!("tileset {} {part}", id.0);
-            let read = read.record(&name);
-            let long = read.array(read.advance(record, offset)?)?;
-            read.decompressed(crate::rom::address_from_long(long))
+            let record_reader = read.record(&name);
+            let long = record_reader.array(record_reader.advance(address, offset)?)?;
+            record_reader.decompressed(crate::rom::address_from_long(long))
         });
     Ok(Raw {
         tile_table: tile_table?,

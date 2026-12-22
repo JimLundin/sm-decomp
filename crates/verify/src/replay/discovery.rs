@@ -351,7 +351,7 @@ impl PlayedWitness {
         } = frame;
         let expected_offers = publication
             .into_iter()
-            .flat_map(|cut| cut.sounds.iter().copied());
+            .flat_map(|moment| moment.sounds.iter().copied());
         let sent = sound.iter().filter_map(discovery_offer);
         assert!(sent.eq(expected_offers), "discovery sent sounds at {cut}");
         let expected = self
@@ -372,14 +372,14 @@ impl PlayedWitness {
 const fn discovery_offer(
     offer: &game::production::played::front_end::Sound,
 ) -> Option<sound::EffectOffer> {
-    let game::production::played::front_end::Sound::Effect(offer) = offer else {
+    let game::production::played::front_end::Sound::Effect(effect) = offer else {
         return None;
     };
     if matches!(
-        offer.cue,
+        effect.cue,
         sound::CueId::DiscoveryHatch | sound::CueId::DiscoveryCry
     ) {
-        Some(*offer)
+        Some(*effect)
     } else {
         None
     }

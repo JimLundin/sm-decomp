@@ -18,14 +18,14 @@ struct Chain<'a> {
 
 impl<'a> Chain<'a> {
     fn new(lock: &'a Lock, root: &'a Path, row: &str) -> Result<Self, Outcome> {
-        let row = lock
+        let locked_row = lock
             .row(&RowId(row.to_owned()))
             .ok_or_else(|| data_failure(None, "played lock row"))?;
         Ok(Self {
             lock,
             root,
             seeds: seeds::Seeds::new(root),
-            reached: Vec::from([(0, row)]),
+            reached: Vec::from([(0, locked_row)]),
         })
     }
 
@@ -291,7 +291,7 @@ impl<'a> Rows<'a> {
         if let Some(lag) = &mut self.lag_work
             && !super::finished(record)
         {
-            lag.insert(frame, work);
+            let _ = lag.insert(frame, work);
         }
     }
 

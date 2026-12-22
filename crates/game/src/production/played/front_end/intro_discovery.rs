@@ -184,8 +184,8 @@ fn advance_room(
             )?;
             let stock = &mut owners.entry.supplies.ammunition[Ammo::Missiles];
             let prepared = input.update(&room.actor, *stock, &content.missiles)?;
-            owners.cannon.publish(&mut room.actor, stock, prepared)?;
-            let turn = room
+            let _ = owners.cannon.publish(&mut room.actor, stock, prepared)?;
+            let room_turn = room
                 .actor_turn(
                     (pad, frame.parity),
                     rooms::RoomMotion {
@@ -195,10 +195,10 @@ fn advance_room(
                     item_controls,
                 )
                 .map_err(Fault::IntroRoom)?;
-            if let Some(outcome) = &turn.movement {
+            if let Some(outcome) = &room_turn.movement {
                 owners.cannon.moved(outcome);
             }
-            Ok(turn.sounds)
+            Ok(room_turn.sounds)
         }
         _ => Err(Fault::IntroControls),
     }
@@ -213,7 +213,7 @@ fn release(
     let control = actor
         .enter_turn(phase, motion.movement)
         .map_err(Fault::IntroRoom)?;
-    actor
+    let _ = actor
         .samus
         .movement
         .hold_ordinary_proposal(pad.held, pad.pressed, motion.items)
@@ -233,70 +233,10 @@ fn release(
     actor.samus.appearance = actor.samus.appearance.after_item_controls(item_controls);
     let stock = &mut owners.entry.supplies.ammunition[Ammo::Missiles];
     let prepared = input.continue_release(spaced, (&actor, *stock), &content.missiles)?;
-    owners.cannon.publish(&mut actor, stock, prepared)?;
+    let _ = owners.cannon.publish(&mut actor, stock, prepared)?;
     actor.carry.demo = pad;
     Ok(actor)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::intent::SpriteDraw;
-    use actors::clock::Participation;
-    use sound::{CueId, EffectOffer};
-
-    #[derive(serde::Serialize)]
-    enum PriorDrawGroup {
-        Encounter(SpriteDraw),
-        Room,
-    }
-
-    #[derive(serde::Serialize)]
-    struct PriorPublication {
-        room: Participation,
-        sounds: Vec<EffectOffer>,
-        reply: discovery::DiscoveryReply,
-        groups: Option<Vec<PriorDrawGroup>>,
-    }
-
-    #[derive(serde::Serialize)]
-    struct PriorRoom {
-        playback: Playback,
-        encounter: discovery::DiscoveryState,
-        publication: Option<PriorPublication>,
-    }
-
-    #[test]
-    fn saved_rooms_accept_a_legacy_picture_without_retaining_it() {
-        let mut draw = SpriteDraw::default();
-        draw.lone(
-            Pair { x: -1, y: 12 },
-            data::spritemap::SpriteAttributes {
-                tile: 17,
-                palette: 7,
-                priority: 2,
-                flip: types::Flip::Down,
-            },
-        );
-        let prior = PriorRoom {
-            playback: Playback::OFF,
-            encounter: discovery::DiscoveryState::dormant(),
-            publication: Some(PriorPublication {
-                room: Participation::Ran,
-                sounds: vec![EffectOffer::usual(CueId::DiscoveryHatch)],
-                reply: discovery::DiscoveryReply::Playing,
-                groups: Some(vec![PriorDrawGroup::Encounter(draw), PriorDrawGroup::Room]),
-            }),
-        };
-        let saved = canonical::try_to_bytes(&prior).unwrap();
-        let mut restored: DiscoveryRoom = canonical::from_bytes(&saved).unwrap();
-        assert!(restored.take_publication().is_none());
-        let written = canonical::try_to_bytes(&restored).unwrap();
-        let decoded: SavedDiscoveryRoom = canonical::from_bytes(&written).unwrap();
-        assert_eq!(decoded.playback, prior.playback);
-        assert_eq!(decoded.encounter, prior.encounter);
-        assert!(decoded.publication.is_none());
-        let recovered: DiscoveryRoom = canonical::from_bytes(&written).unwrap();
-        assert_eq!(recovered, restored);
-    }
-}
+mod tests;

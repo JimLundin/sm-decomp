@@ -21,22 +21,22 @@ impl ContactFamily {
         index: usize,
     ) -> Result<(Pair<i16>, SpriteFigure), Refused> {
         let at = read.advance(map, index.saturating_mul(PART_BYTES).saturating_add(2))?;
-        read.advance(at, PART_BYTES - 1)?;
+        let _ = read.advance(at, PART_BYTES - 1)?;
         let [x, y, pieces, boxes] = read.word_array(at)?;
         let offset = Pair {
             x: x.cast_signed(),
             y: y.cast_signed(),
         };
         let art = Place::new(at.bank, pieces);
-        let pieces = read.spritemap(art)?;
+        let sprites = read.spritemap(art)?;
         in_bank(
             read,
             art,
-            pieces.entries.len(),
+            sprites.entries.len(),
             crate::spritemap::ENTRY_BYTES,
         )?;
-        let boxes = self.boxes(read, Place::new(at.bank, boxes))?;
-        Ok((offset, actor_figure(read, &pieces, boxes)?))
+        let hitboxes = self.boxes(read, Place::new(at.bank, boxes))?;
+        Ok((offset, actor_figure(read, &sprites, hitboxes)?))
     }
 
     fn boxes(&mut self, read: Reader<'_>, at: Place) -> Result<Vec<ContactBoxOffsets>, Refused> {
@@ -68,7 +68,7 @@ impl ContactFamily {
 }
 
 fn in_bank(read: Reader<'_>, at: Place, count: usize, width: usize) -> Result<(), Refused> {
-    read.advance(at, count.saturating_mul(width).saturating_add(1))?;
+    let _ = read.advance(at, count.saturating_mul(width).saturating_add(1))?;
     Ok(())
 }
 
@@ -94,19 +94,22 @@ pub(crate) fn actor_figure(
 }
 
 const fn decode_reactions(touch: u16, shot: u16) -> Option<FigureContactReactions> {
-    let touch = FigureTouchReaction(match touch {
+    let touch_reaction = FigureTouchReaction(match touch {
         PLACED_TOUCH => PLACED_VENT,
         PUFF_TOUCH => PUFF,
         BODY_TOUCH => RIDLEY,
         _ => return None,
     });
-    let shot = FigureShotReaction(match shot {
+    let shot_reaction = FigureShotReaction(match shot {
         PLACED_SHOT => PLACED_VENT,
         PUFF_SHOT => PUFF,
         BODY_SHOT => RIDLEY,
         _ => return None,
     });
-    Some(FigureContactReactions { touch, shot })
+    Some(FigureContactReactions {
+        touch: touch_reaction,
+        shot: shot_reaction,
+    })
 }
 
 const PLACED_VENT: u16 = 1;

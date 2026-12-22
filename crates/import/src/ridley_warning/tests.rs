@@ -73,8 +73,8 @@ fn blanks_keep_their_hold_and_leave_the_next_stroke_armed() {
     let letters = [glyph, None, glyph]
         .into_iter()
         .enumerate()
-        .map(|(i, glyph)| Letter {
-            glyph,
+        .map(|(i, symbol)| Letter {
+            glyph: symbol,
             place: Place {
                 row: 1,
                 column: u8::try_from(i).unwrap(),

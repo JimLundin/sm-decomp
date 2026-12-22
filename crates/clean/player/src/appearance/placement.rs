@@ -31,9 +31,9 @@ impl Appearance {
         figure: Figure,
         content: &impl AppearanceContent,
     ) -> Result<Figure, MissingClip> {
-        let Some(placement) = placement else {
+        let Some(placed) = placement else {
             return Ok(figure);
         };
-        self.stand(placement.figure, placement.standing_clip(), content)
+        self.stand(placed.figure, placed.standing_clip(), content)
     }
 }

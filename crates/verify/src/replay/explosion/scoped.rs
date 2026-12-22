@@ -107,9 +107,12 @@ fn native_draw(record: &FrameRecord, slot: usize) -> Result<Option<(Draw, u16, u
             }
             let (group, _) = track(pointer, at(TIMERS)?, at(PASSES)?)
                 .ok_or_else(|| data_failure(Some(record.index), "native station burst track"))?;
-            let picture = sample(group, picture)
+            let sample_picture = sample(group, picture)
                 .ok_or_else(|| data_failure(Some(record.index), "native station burst picture"))?;
-            Draw::Burst { group, picture }
+            Draw::Burst {
+                group,
+                picture: sample_picture,
+            }
         }
     };
     Ok(Some((draw, at(XS)?, at(YS)?)))
@@ -179,7 +182,10 @@ pub(crate) fn actual(
     };
     let mut requests = Vec::new();
     let mut drawn = Vec::new();
-    for event in output.into_iter().flat_map(|output| &output.scene.events) {
+    for event in output
+        .into_iter()
+        .flat_map(|observed| &observed.scene.events)
+    {
         if matches!(event, SceneEvent::StopColourEffects) {
             requests.push(Request::StopColours);
         } else if matches!(event, SceneEvent::StartColourEffect(_)) {
@@ -187,8 +193,8 @@ pub(crate) fn actual(
         }
     }
     let held;
-    let descriptions = if let Some(output) = output {
-        &output.scene.draws
+    let descriptions = if let Some(observed) = output {
+        &observed.scene.draws
     } else {
         held = content
             .scene
@@ -205,12 +211,12 @@ pub(crate) fn actual(
             draw.place.y.cast_unsigned(),
         ));
     }
-    let draws_published = if matches!(output, Some(output) if output.scene.picture.is_some()) {
+    let draws_published = if matches!(output, Some(observed) if observed.scene.picture.is_some()) {
         Publication::HandedOver
     } else {
         Publication::Held
     };
-    let plane_handed_over = if matches!(output, Some(output) if output.plane().is_some()) {
+    let plane_handed_over = if matches!(output, Some(observed) if observed.plane().is_some()) {
         Publication::HandedOver
     } else {
         Publication::Held

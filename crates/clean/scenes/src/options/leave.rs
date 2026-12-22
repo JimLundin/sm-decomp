@@ -4,7 +4,7 @@ use types::options::FileBegins;
 
 use crate::options::fade;
 
-pub const fn darken(
+pub(crate) const fn darken(
     screen: &mut ScreenLight,
     stage: OptionsStage,
     way_out: WayOut,
@@ -15,7 +15,7 @@ pub const fn darken(
     }
 }
 
-pub const fn into_game(begins: FileBegins) -> WayOut {
+pub(crate) const fn into_game(begins: FileBegins) -> WayOut {
     match begins {
         FileBegins::Intro => WayOut::IntroBegins,
         FileBegins::Escape => WayOut::EscapeBegins,

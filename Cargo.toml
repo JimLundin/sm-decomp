@@ -23,47 +23,56 @@ sha2 = { version = "=0.11.0", default-features = false }
 toml = "=1.2.1"
 winnow = { version = "=1.0.5", default-features = false, features = ["ascii"] }
 
-# The new crates' lint set (PRINCIPLES K5, K7, K8), taken by each with `[lints] workspace = true`.
-# The shared integer widening helpers in types::bounded have local as_conversions expectations.
-# The Standards compiler checks the complete input range and function body.
-# Forbidden lints cover unstable features, a cfg no crate declares (rule 4: no `cfg(verify)`), `allow` itself, and the clean room's capability rule
-# (the disallowed paths of crates/clean/.clippy.toml; elsewhere no path is disallowed).
-# Tests may unwrap, expect, panic and index through clippy.toml's `allow-*-in-tests`.
-# `game` adds `float_arithmetic` in its crate root: the original has no floats.
+# The workspace combines the shared Rust policy with the clean room's capability
+# restrictions and checked arithmetic. Tests may unwrap, expect, panic and index.
+# The game also denies float_arithmetic in its crate root.
 [workspace.lints.rust]
 warnings = { level = "deny", priority = -1 }
 unsafe_code = "forbid"
 unstable_features = "forbid"
 unexpected_cfgs = "forbid"
+unreachable_pub = "deny"
+unused_results = "deny"
 
 [workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
 pedantic = { level = "deny", priority = -1 }
 nursery = { level = "deny", priority = -1 }
-# Error contracts belong in the design or behaviour docs under K10.
-missing_errors_doc = "allow"
-# Shared vis-crate requires explicit crate reach even inside private modules.
-redundant_pub_crate = "allow"
+cargo = { level = "deny", priority = -1 }
 unwrap_used = "deny"
 expect_used = "deny"
 panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+disallowed_types = "forbid"
+disallowed_macros = "forbid"
+disallowed_methods = "forbid"
+allow_attributes = "forbid"
+allow_attributes_without_reason = "forbid"
+undocumented_unsafe_blocks = "deny"
+shadow_reuse = "deny"
+shadow_same = "deny"
+shadow_unrelated = "deny"
+wildcard_enum_match_arm = "deny"
+unused_result_ok = "deny"
+excessive_nesting = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+exit = "deny"
+redundant_pub_crate = "allow"
+manual_let_else = "allow"
+option_if_let_else = "allow"
+map_unwrap_or = "allow"
+single_match_else = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+must_use_candidate = "allow"
+
 indexing_slicing = "deny"
 arithmetic_side_effects = "deny"
 as_conversions = "deny"
 unreachable = "deny"
-# It has no effect until a clippy.toml sets its threshold, as the clean crates' clippy.toml does
-# (G5): elsewhere nesting is left to review.
-excessive_nesting = "deny"
-todo = "deny"
-unimplemented = "deny"
-wildcard_enum_match_arm = "deny"
-print_stdout = "deny"
-print_stderr = "deny"
-dbg_macro = "deny"
-allow_attributes = "forbid"
-allow_attributes_without_reason = "forbid"
-disallowed_methods = "forbid"
-disallowed_types = "forbid"
-disallowed_macros = "forbid"
 
 # The shipped game: `cargo build --release -p app`. One code generation unit and whole-program
 # link-time optimisation, the slowest build and the fastest engine.

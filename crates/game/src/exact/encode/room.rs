@@ -44,13 +44,13 @@ impl StandardBackground {
     pub(crate) fn prepare(sheet: &TileSheet, (to, bytes): (VramWord, Bytes)) -> Option<Self> {
         const WORD_BYTES: usize = size_of::<u16>();
         const TILE_BYTES: usize = TILE_SIDE * WORD_BYTES;
-        let bytes = usize::try_from(bytes.0).ok()?;
-        if !bytes.is_multiple_of(TILE_BYTES)
-            || usize::from(to.0).checked_add(bytes / WORD_BYTES)? > VRAM_WORDS
+        let length = usize::try_from(bytes.0).ok()?;
+        if !length.is_multiple_of(TILE_BYTES)
+            || usize::from(to.0).checked_add(length / WORD_BYTES)? > VRAM_WORDS
         {
             return None;
         }
-        let tiles = sheet.0.get(..bytes / TILE_BYTES)?;
+        let tiles = sheet.0.get(..length / TILE_BYTES)?;
         Some(Self {
             to,
             words: planar_2bpp(tiles)?,

@@ -234,13 +234,13 @@ fn grant(state: &mut BlackoutState, work: RoomWork, end: PassEnd) -> RoomOpportu
 }
 
 fn reached(state: &mut BlackoutState, reach: Reach) -> Vec<Request> {
-    let Reach::Reached(reach) = reach else {
+    let Reach::Reached(reached) = reach else {
         return Vec::new();
     };
-    let Ok(wait) = reach.wait(state.light) else {
+    let Ok(wait) = reached.wait(state.light) else {
         return Vec::new();
     };
-    state.timer.time = reach.countdown;
+    state.timer.time = reached.countdown;
     state.phase = BlackoutPhase::Hold(wait);
     vec![Request::StandAndLock]
 }
@@ -265,7 +265,7 @@ const fn waited(wait: WaitPasses) -> BlackoutPhase {
     BlackoutPhase::Hold(left)
 }
 
-pub const PLATFORM_DIMS: FadeRow = FadeRow {
+pub(crate) const PLATFORM_DIMS: FadeRow = FadeRow {
     way: Way::Darken,
     step: Levels::ONE,
     pace: Pace::EVERY_FRAME,

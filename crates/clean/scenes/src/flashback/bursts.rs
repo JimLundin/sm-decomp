@@ -81,11 +81,11 @@ const fn burst_start(place: BurstPlace) -> BurstStart {
     }
 }
 
-pub const fn size(place: BurstPlace) -> BurstSize {
+pub(crate) const fn size(place: BurstPlace) -> BurstSize {
     burst_start(place).size
 }
 
-pub fn admits(place: BurstPlace, cursor: Cursor, content: &EncounterContent) -> bool {
+pub(crate) fn admits(place: BurstPlace, cursor: Cursor, content: &EncounterContent) -> bool {
     let start = burst_start(place);
     match cursor.at {
         At::Before(_) => {
@@ -95,7 +95,10 @@ pub fn admits(place: BurstPlace, cursor: Cursor, content: &EncounterContent) -> 
     }
 }
 
-pub fn pulse(bursts: &mut EnumMap<BurstPlace, Option<FlashbackBurst>>, content: &EncounterContent) {
+pub(crate) fn pulse(
+    bursts: &mut EnumMap<BurstPlace, Option<FlashbackBurst>>,
+    content: &EncounterContent,
+) {
     for (place, slot) in bursts.iter_mut() {
         if let Some(burst) = slot {
             burst.clip = clip::advanced(burst.clip, content.burst(size(place)));
@@ -114,7 +117,7 @@ const BURST_ORDER: [BurstPlace; 8] = [
     BurstPlace::LowerRight,
 ];
 
-pub fn reserve(state: &mut EncounterState) {
+pub(crate) fn reserve(state: &mut EncounterState) {
     let mut taken = ranks::taken(state);
     for place in BURST_ORDER {
         let start = burst_start(place);

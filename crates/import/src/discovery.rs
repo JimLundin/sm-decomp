@@ -110,7 +110,7 @@ impl<'a> SceneReader<'a> {
             .map(|_| self.read_frame(&mut list))
             .collect::<Result<_, _>>()?;
         let clip = Clip { first, rest };
-        duration(self.read, &clip)?;
+        let _ = duration(self.read, &clip)?;
         Ok(clip)
     }
 
@@ -257,45 +257,52 @@ fn check_flight(read: Reader<'_>, start: RoomPoint, flight: &Flight) -> Result<(
 
 pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
     let read = Reader::new(rom, "discovery");
-    let mut read = SceneReader {
+    let mut scene_reader = SceneReader {
         read,
         drawings: SheetBuilder::new(read),
     };
-    let home = read.point(0xa8d6, 0xa8dc)?;
-    if home != read.point(0xba4c, 0xba52)? {
-        return Err(read
+    let home = scene_reader.point(0xa8d6, 0xa8dc)?;
+    if home != scene_reader.point(0xba4c, 0xba52)? {
+        return Err(scene_reader
             .read
             .record("discovery egg and baby home")
             .refused(Why::Layout));
     }
-    let (hatch, release_at) = read.hatch()?;
-    let closed = read.picture(0xcb35)?;
-    let spent = read.picture(0xcb99)?;
-    let pulse = read.clip(0xcc2b, 4)?;
-    let splash = read.clip(0xcd71, 4)?;
-    let fragments = read.fragments()?;
-    let drops = read.droplets(home)?;
-    let palette = u8::try_from(read.value(0xa976)? >> 9)
-        .map_err(|_| read.read.record("discovery palette").refused(Why::Range))?;
+    let (hatch, release_at) = scene_reader.hatch()?;
+    let closed = scene_reader.picture(0xcb35)?;
+    let spent = scene_reader.picture(0xcb99)?;
+    let pulse = scene_reader.clip(0xcc2b, 4)?;
+    let splash = scene_reader.clip(0xcd71, 4)?;
+    let fragments = scene_reader.fragments()?;
+    let drops = scene_reader.droplets(home)?;
+    let palette = u8::try_from(scene_reader.value(0xa976)? >> 9).map_err(|_| {
+        scene_reader
+            .read
+            .record("discovery palette")
+            .refused(Why::Range)
+    })?;
     if palette > 7 {
-        return Err(read.read.record("discovery palette").refused(Why::Range));
+        return Err(scene_reader
+            .read
+            .record("discovery palette")
+            .refused(Why::Range));
     }
     let [hatch_sound, cry_sound] = crate::audio::discovery_offers(rom)?;
-    let palette = PaletteRef(u16::from(palette));
+    let palette_ref = PaletteRef(u16::from(palette));
     let content = DiscoveryScene {
         home,
         shell: ShellPictures {
-            closed: sprite(closed, palette),
-            hatch: hatch.program(palette, Step::End),
-            spent: sprite(spent, palette),
+            closed: sprite(closed, palette_ref),
+            hatch: hatch.program(palette_ref, Step::End),
+            spent: sprite(spent, palette_ref),
             scatter_at: release_at,
             release_at,
         },
-        baby: pulse.program(palette, Step::Goto(StepIndex(0))),
+        baby: pulse.program(palette_ref, Step::Goto(StepIndex(0))),
         fragments: fragments
             .into_iter()
             .map(|(anchor, flight)| {
-                let (sprite, drift, track) = flight.checked(palette, read.read)?;
+                let (sprite, drift, track) = flight.checked(palette_ref, scene_reader.read)?;
                 Ok(FragmentContent {
                     anchor,
                     sprite,
@@ -307,7 +314,7 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
         droplets: drops
             .into_iter()
             .map(|flight| {
-                let (sprite, drift, track) = flight.checked(palette, read.read)?;
+                let (sprite, drift, track) = flight.checked(palette_ref, scene_reader.read)?;
                 Ok(DropletContent {
                     sprite,
                     drift,
@@ -315,12 +322,12 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
                 })
             })
             .collect::<Result<_, Refused>>()?,
-        splash: splash.program(palette, Step::End),
+        splash: splash.program(palette_ref, Step::End),
         hatch_sound,
         cry_sound,
     };
     Ok(Scene {
         scene: content,
-        art: read.drawings.finish().0.sprites,
+        art: scene_reader.drawings.finish().0.sprites,
     })
 }

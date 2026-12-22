@@ -7,12 +7,12 @@ use render::Colour;
 use render::Palettes;
 
 pub(super) fn publish(video: &mut Video, warning: Option<&Output>) -> Result<(), Fault> {
-    let Some(warning) =
-        warning.filter(|warning| !warning.art.is_empty() || !warning.text.is_empty())
+    let Some(active) =
+        warning.filter(|candidate| !candidate.art.is_empty() || !candidate.text.is_empty())
     else {
         return Ok(());
     };
-    tiles::publish_warning(video, &warning.art, &warning.text)
+    tiles::publish_warning(video, &active.art, &active.text)
         .ok_or(Fault::Actor(ActorFault::WARNING_STATE))
 }
 

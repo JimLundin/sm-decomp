@@ -170,9 +170,9 @@ fn shared_fixtures_have_one_valid_declaration_per_provider() {
     let mut doc: super::IndexDocument = toml::from_str(INDEX).unwrap();
     doc.fixture.push(doc.fixture.first().unwrap().clone());
     assert!(Index::try_from(doc).is_err());
-    let mut doc: super::IndexDocument = toml::from_str(INDEX).unwrap();
-    doc.fixture.first_mut().unwrap().inputs.sha256 = "uncounted".to_owned();
-    assert!(Index::try_from(doc).is_err());
+    let mut index_document: super::IndexDocument = toml::from_str(INDEX).unwrap();
+    index_document.fixture.first_mut().unwrap().inputs.sha256 = "uncounted".to_owned();
+    assert!(Index::try_from(index_document).is_err());
 }
 
 #[test]

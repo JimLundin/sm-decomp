@@ -84,7 +84,7 @@ pub fn take_population_turn(
     if start.presence == HerPresence::InPassage {
         inputs.contact = None;
     }
-    let (actors, station) =
+    let (updated_actors, station) =
         actors.take_turns(start, (rules, inputs.door_program), |at, actor, _, hit| {
             if hit.is_some() {
                 inputs.contact = None;
@@ -108,7 +108,7 @@ pub fn take_population_turn(
             sound_offers.late_room.extend(late_room_sound);
         }
     }
-    let supplementary = match scope {
+    let selected = match scope {
         PopulationScope::Room => {
             let turn = supplementary.turn(start.presence);
             blocking.extend(turn.blocking);
@@ -118,9 +118,9 @@ pub fn take_population_turn(
         PopulationScope::RidleyFlyby => None,
     };
     Some(PopulationFrame {
-        actors,
+        actors: updated_actors,
         station,
-        supplementary,
+        supplementary: selected,
         blocking,
         sound_offers,
         overlay,
@@ -239,7 +239,7 @@ fn ridley_turn(at: Slot, run: &RidleyRun, inputs: &TurnInputs<'_>) -> ActorTurn 
         }),
         colours: colours
             .into_iter()
-            .map(|(set, run)| ShownColours::Ridley(set, run))
+            .map(|(set, palette_run)| ShownColours::Ridley(set, palette_run))
             .collect(),
     }
 }

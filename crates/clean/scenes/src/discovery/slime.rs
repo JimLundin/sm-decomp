@@ -6,7 +6,7 @@ use types::program::Cursor;
 use crate::discovery::scene::{DiscoveryScene, DropletContent};
 
 #[must_use]
-pub fn shed(cohort: &[DropletContent], anchor: RoomPoint) -> Droplets {
+pub(crate) fn shed(cohort: &[DropletContent], anchor: RoomPoint) -> Droplets {
     Droplets::gathered(
         (0..=u8::MAX)
             .take(cohort.len())
@@ -18,11 +18,11 @@ pub fn shed(cohort: &[DropletContent], anchor: RoomPoint) -> Droplets {
     )
 }
 
-pub fn fall(droplets: &mut Droplets, scene: &DiscoveryScene, floor_y: i32) {
+pub(crate) fn fall(droplets: &mut Droplets, scene: &DiscoveryScene, floor_y: i32) {
     droplets.update(|droplet| match droplet.stage {
         DropletStage::Falling { steps } => flown(droplet, steps, scene, floor_y),
         DropletStage::Splashing { show } => {
-            clip::stepped(show, &scene.splash).map(|show| splashed(droplet, show))
+            clip::stepped(show, &scene.splash).map(|next| splashed(droplet, next))
         }
     });
 }
@@ -38,16 +38,16 @@ fn flown(
         x: droplet.place.x.moved(content.drift),
         y: droplet.place.y.moved(content.track.at_or_last(steps)),
     };
-    let droplet = SlimeDroplet { place, ..droplet };
+    let moved = SlimeDroplet { place, ..droplet };
     if place.y.whole() < floor_y {
         Some(SlimeDroplet {
             stage: DropletStage::Falling {
                 steps: steps.saturating_add(1),
             },
-            ..droplet
+            ..moved
         })
     } else {
-        clip::begun(&scene.splash).map(|show| splashed(droplet, show))
+        clip::begun(&scene.splash).map(|show| splashed(moved, show))
     }
 }
 

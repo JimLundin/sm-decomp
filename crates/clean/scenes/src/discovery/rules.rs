@@ -2,13 +2,13 @@ use crate::discovery::state::{Coord, Speed};
 use types::Pair;
 
 #[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Chase {
+pub(crate) struct Chase {
     pub rate: Speed,
     pub limit: Speed,
 }
 
 #[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Rules {
+pub(crate) struct Rules {
     pub approach_x: i32,
     pub floor_y: i32,
     pub rise_height: i32,
@@ -22,7 +22,7 @@ pub struct Rules {
 }
 
 impl Rules {
-    pub const REFERENCE: Self = Self {
+    pub(crate) const REFERENCE: Self = Self {
         approach_x: 169,
         floor_y: 168,
         rise_height: 32,
@@ -50,8 +50,8 @@ impl Rules {
 
 impl Chase {
     #[must_use]
-    pub fn toward(self, target: i32, place: Coord, speed: Speed) -> (Coord, Speed) {
-        let speed = if target >= place.whole() {
+    pub(crate) fn toward(self, target: i32, place: Coord, speed: Speed) -> (Coord, Speed) {
+        let directed_speed = if target >= place.whole() {
             Speed(speed.0.saturating_add(self.rate.0).min(self.limit.0))
         } else {
             Speed(
@@ -61,6 +61,6 @@ impl Chase {
                     .max(self.limit.0.saturating_neg()),
             )
         };
-        (place.moved(speed.per_frame()), speed)
+        (place.moved(directed_speed.per_frame()), directed_speed)
     }
 }

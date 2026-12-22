@@ -42,14 +42,14 @@ pub(crate) fn expected(
 }
 
 pub(crate) fn actual(field: &str, hit: Option<Hit>) -> Result<Observation, Outcome> {
-    let Some(hit) = hit else {
+    let Some(contact) = hit else {
         return Observation::encoded(field, &Impact::Absent);
     };
     Observation::encoded(
         field,
         &Impact::Hit {
-            side: hit.side,
-            push: u32::from(hit.push.get()),
+            side: contact.side,
+            push: u32::from(contact.push.get()),
         },
     )
 }

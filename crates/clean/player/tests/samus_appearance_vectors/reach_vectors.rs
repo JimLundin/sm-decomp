@@ -32,7 +32,7 @@ struct RecoilState {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct RecoilVector {
+pub(crate) struct RecoilVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
@@ -65,9 +65,9 @@ impl RecoilVector {
             ]),
             library,
         };
-        let state = |given: &RecoilState| Appearance {
-            kept_action: given.kept,
-            ..untouched().with_progress(ClipProgress::new(Step(given.step), Frames(given.left)))
+        let state = |recoil: &RecoilState| Appearance {
+            kept_action: recoil.kept,
+            ..untouched().with_progress(ClipProgress::new(Step(recoil.step), Frames(recoil.left)))
         };
         let (after, outputs) = play(
             state(&self.before),
@@ -136,7 +136,7 @@ struct Reach {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ReachVector {
+pub(crate) struct ReachVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
@@ -166,7 +166,7 @@ fn elevator_reach_vectors() {
         });
         let standing = held_clip(vector.hold);
         let clips = reach
-            .map(|reach| (reach.figure(), &standing))
+            .map(|extension| (extension.figure(), &standing))
             .into_iter()
             .collect();
         let content = VectorContent {
@@ -198,7 +198,7 @@ enum Placement {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PlacementVector {
+pub(crate) struct PlacementVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
@@ -222,11 +222,13 @@ impl PlacementVector {
                 assert_eq!(placed, None, "{}: expected no placed pose", self.id);
                 None
             }
-            (Placement::RoomStart | Placement::Handoff, Some(placed)) => Some(StandingPlacement {
-                figure: placed,
-                remembered: self.remembered.pose,
-                start_slowdown: slowdown(self.start_slowdown),
-            }),
+            (Placement::RoomStart | Placement::Handoff, Some(position)) => {
+                Some(StandingPlacement {
+                    figure: position,
+                    remembered: self.remembered.pose,
+                    start_slowdown: slowdown(self.start_slowdown),
+                })
+            }
             (Placement::RoomStart | Placement::Handoff, None) => {
                 panic!("{}: expected a placed pose", self.id)
             }
@@ -237,7 +239,7 @@ impl PlacementVector {
         let placement = self.placement();
         let standing = held_clip(self.hold);
         let clips = placement
-            .map(|placement| (placement.figure, &standing))
+            .map(|placed_figure| (placed_figure.figure, &standing))
             .into_iter()
             .collect();
         let content = VectorContent { clips, library };
@@ -279,7 +281,7 @@ fn intro_placement_vectors() {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct DashVector {
+pub(crate) struct DashVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]

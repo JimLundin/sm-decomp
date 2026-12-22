@@ -18,9 +18,9 @@ fn a_single_floor_opportunity_restores_from_its_predecessor() {
         ..Sources::default()
     };
     let admitted = admission::admit(&case, &sources).unwrap();
-    let checkpoint = |case: &super::Case| {
+    let checkpoint = |sample: &super::Case| {
         super::origin_checkpoint(
-            case,
+            sample,
             &admitted.inputs,
             &admitted.production,
             &admitted.actual,
@@ -93,14 +93,14 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
             .collect::<std::collections::VecDeque<_>>(),
     )
     .unwrap();
-    let other = admission::admit(&other, &sources).unwrap();
+    let alternative = admission::admit(&other, &sources).unwrap();
     let mut reader = CutReader {
         inputs: &mut admitted.inputs,
         expected: &mut admitted.expected,
     };
     let mut checkpoints = Vec::new();
     for cut in 0..3 {
-        reader
+        let _ = reader
             .execute(&mut admitted.production, &mut admitted.actual, cut)
             .unwrap();
         checkpoints.push(capture_checkpoint(&admitted.production, &admitted.actual, cut).unwrap());
@@ -116,7 +116,7 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
     assert_eq!(result.counts.restorations, 3);
     let original = checkpoints[1].clone();
     for middle in [
-        capture_checkpoint(&other.production, &admitted.actual, 1).unwrap(),
+        capture_checkpoint(&alternative.production, &admitted.actual, 1).unwrap(),
         (
             1,
             original.1,
@@ -156,7 +156,7 @@ fn native_expected_mutation_cannot_change_carried_production() {
     let mut reference = admission::admit(&case, &sources).unwrap();
     let mut altered = admission::admit(&case, &sources).unwrap();
     for admitted in [&mut reference, &mut altered] {
-        CutReader {
+        let _ = CutReader {
             inputs: &mut admitted.inputs,
             expected: &mut admitted.expected,
         }
@@ -177,7 +177,7 @@ fn native_expected_mutation_cannot_change_carried_production() {
         .unwrap();
     observed.bytes[0] ^= 1;
     let field = observed.field.clone();
-    CutReader {
+    let _ = CutReader {
         inputs: &mut reference.inputs,
         expected: &mut reference.expected,
     }
@@ -188,10 +188,10 @@ fn native_expected_mutation_cannot_change_carried_production() {
         Err(Outcome::Difference { cut: 1, field: actual }) if actual == field)
     );
     assert!(altered.production.state().eq(reference.production.state()));
-    let ExpectedReader::Audio(tape) = &mut altered.expected else {
+    let ExpectedReader::Audio(audio_tape) = &mut altered.expected else {
         panic!()
     };
-    tape.cuts.retain(|(cut, _)| *cut != 1);
+    audio_tape.cuts.retain(|(cut, _)| *cut != 1);
     assert!(matches!(
         altered.expected.read(1),
         Err(Outcome::DataFailure { cut: Some(1), .. })

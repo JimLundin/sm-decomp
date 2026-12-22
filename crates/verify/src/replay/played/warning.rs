@@ -172,12 +172,12 @@ fn warning_activity(
     warning: Option<&played::warning::Output>,
 ) -> Result<Vec<Observation>, Outcome> {
     let defeat = warning
-        .and_then(|warning| warning.activation)
+        .and_then(|output| output.activation)
         .map(|activation| activation.defeat);
     let music = warning
-        .and_then(|warning| warning.music.as_ref())
+        .and_then(|output| output.music.as_ref())
         .map(|request| request.delay.get());
-    let strokes = warning.and_then(|warning| warning.stroke).iter().len();
+    let strokes = warning.and_then(|output| output.stroke).iter().len();
     Ok(Vec::from([
         outcome("phase", &current)?,
         named("glow", i64::from(state.glow.get())),
@@ -314,7 +314,7 @@ impl Footprint {
             .into_iter()
             .flat_map(|warning| &warning.text)
             .map(|letter| {
-                letter.glyph?;
+                let _ = letter.glyph?;
                 Some(tiles::warning_text_span(letter.place, 1)?.start)
             });
         if !text.eq(self.text_writes(previous, current).map(Some)) {

@@ -28,17 +28,17 @@ pub fn load(rom: Lorom<'_>) -> Result<Slopes, Refused> {
 
 #[must_use]
 fn decode(squares: &[u8], surfaces: &[u8], factors: &[u8]) -> Slopes {
-    let squares = squares.as_chunks::<4>().0.iter().map(|quadrants| {
+    let quadrants = squares.as_chunks::<4>().0.iter().map(|quadrants| {
         Shape::Square(Square {
             quarters: quadrants.map(quarter),
         })
     });
-    let factors = factors.as_chunks::<FACTOR_BYTES>().0;
-    let surfaces = surfaces
+    let groups = factors.as_chunks::<FACTOR_BYTES>().0;
+    let decoded_surfaces = surfaces
         .as_chunks::<COLUMNS>()
         .0
         .iter()
-        .zip(factors)
+        .zip(groups)
         .skip(SQUARE_SHAPES)
         .map(|(tops, &[_, _, low, high])| {
             Shape::Surface(Surface {
@@ -46,7 +46,7 @@ fn decode(squares: &[u8], surfaces: &[u8], factors: &[u8]) -> Slopes {
                 factor: u16::from_le_bytes([low, high]),
             })
         });
-    Slopes::from_shapes(squares.chain(surfaces).collect())
+    Slopes::from_shapes(quadrants.chain(decoded_surfaces).collect())
 }
 
 const fn quarter(byte: u8) -> Quarter {

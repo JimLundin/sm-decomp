@@ -52,16 +52,19 @@ pub(super) fn tail_hit(
     tip: Pair<Px>,
     reach: u8,
 ) -> Option<Hit> {
-    let her = her.filter(|her| phase.tangible() && her.unprotected())?;
-    let reach = Wrapping(u16::from(reach));
+    let vulnerable = her.filter(|target| phase.tangible() && target.unprotected())?;
+    let distance = Wrapping(u16::from(reach));
     let tip_box = Hitbox {
         centre: tip,
-        radius: Pair { x: reach, y: reach },
+        radius: Pair {
+            x: distance,
+            y: distance,
+        },
     };
-    if !radii_overlap(her.hitbox(), tip_box) {
+    if !radii_overlap(vulnerable.hitbox(), tip_box) {
         return None;
     }
-    let gap = (her.position.x - tip.x).0.cast_signed();
+    let gap = (vulnerable.position.x - tip.x).0.cast_signed();
     Some(Hit {
         side: if gap >= 0 { Side::Right } else { Side::Left },
         push: PUSH,

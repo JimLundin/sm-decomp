@@ -94,10 +94,10 @@ fn none<T>() -> Maybe<T> {
 }
 
 fn maybe<T>(value: Option<T>) -> Maybe<T> {
-    let Some(value) = value else {
+    let Some(provided) = value else {
         return none();
     };
-    Maybe::Value(value)
+    Maybe::Value(provided)
 }
 
 #[derive(Deserialize, Debug, PartialEq, Eq, Default)]
@@ -263,8 +263,8 @@ fn hold(beats: u16) -> Frames {
 
 fn rules_of(doc: Option<&RulesDoc>) -> Rules {
     let mut rules = Rules::REFERENCE;
-    let Some(doc) = doc else { return rules };
-    if let Some(contact) = &doc.contact {
+    let Some(document) = doc else { return rules };
+    if let Some(contact) = &document.contact {
         if let Some(limit) = contact.limit {
             rules.contact.limit = ContactLine(limit);
         }
@@ -272,10 +272,10 @@ fn rules_of(doc: Option<&RulesDoc>) -> Rules {
             rules.contact.hits = HitThreshold::new(hits).expect("a hit threshold");
         }
     }
-    if let Some(travel) = doc.shake_travel {
+    if let Some(travel) = document.shake_travel {
         rules.shake_travel = ShakeTravel::new(travel).expect("a shake travel");
     }
-    if let Some(beats) = doc.shake_hold {
+    if let Some(beats) = document.shake_hold {
         rules.shake_hold = ShakeHold::new(beats).expect("a shake hold");
     }
     rules
@@ -405,13 +405,13 @@ fn doc_of(state: &EncounterState) -> StateDoc {
         .rings
         .iter()
         .filter_map(|(path, ring)| {
-            ring.map(|ring| {
+            ring.map(|current| {
                 let doc = RingDoc {
-                    x: ring.position.x.0,
-                    y: ring.position.y.0,
-                    step: step_of(ring.clip),
-                    hold: ring.clip.hold.get(),
-                    rank: ring.rank.0,
+                    x: current.position.x.0,
+                    y: current.position.y.0,
+                    step: step_of(current.clip),
+                    hold: current.clip.hold.get(),
+                    rank: current.rank.0,
                 };
                 (name_of(&RING_NAMES, path), doc)
             })
@@ -421,14 +421,14 @@ fn doc_of(state: &EncounterState) -> StateDoc {
         .bursts
         .iter()
         .filter_map(|(place, burst)| {
-            burst.map(|burst| {
-                let step = burst_step_of(burst.clip);
+            burst.map(|current| {
+                let step = burst_step_of(current.clip);
                 let doc = BurstDoc {
-                    x: burst.at.x.0,
-                    y: burst.at.y.0,
+                    x: current.at.x.0,
+                    y: current.at.y.0,
                     step,
-                    hold: burst.clip.hold.get(),
-                    rank: burst.rank.0,
+                    hold: current.clip.hold.get(),
+                    rank: current.rank.0,
                 };
                 (name_of(&BURST_NAMES, place), doc)
             })
@@ -519,26 +519,26 @@ fn output_doc(
     state: &EncounterState,
     content: &EncounterContent,
 ) -> OutputDoc<FightCue> {
-    let write = effects.and_then(|effects| effects.palette);
-    let palette = match write.map(|write| write.colours) {
+    let write = effects.and_then(|output| output.palette);
+    let palette = match write.map(|update| update.colours) {
         None => "none",
         Some(FlashContents::Fill(_)) => "white",
         Some(FlashContents::Normal(_)) => "base",
     };
-    let intro = effects.and_then(|effects| effects.intro);
+    let intro = effects.and_then(|output| output.intro);
     let drawings = pictures(state, content);
     OutputDoc {
         burst_art: Some(drawings.iter().copied().filter_map(burst_art_doc).collect()),
         draw: Some(drawings.into_iter().map(draw_doc).collect()),
         flash_row: Some(write.map(flash_row_doc).unwrap_or_default()),
         impact: Some(maybe(
-            effects.and_then(|effects| effects.missile_impact.map(|shot| shot.0)),
+            effects.and_then(|output| output.missile_impact.map(|shot| shot.0)),
         )),
         palette: Some(palette.to_owned()),
         cue: intro,
         page_two: Some(PageTwo::from_cue(intro)),
         ring_hit: Some(maybe(
-            effects.and_then(|effects| effects.ring_knockback.map(knockback_doc)),
+            effects.and_then(|output| output.ring_knockback.map(knockback_doc)),
         )),
     }
 }
@@ -593,11 +593,11 @@ impl Mismatches {
         expected: Option<&T>,
         actual: Option<&T>,
     ) {
-        if let Some(expected) = expected
-            && Some(expected) != actual
+        if let Some(wanted) = expected
+            && Some(wanted) != actual
         {
             self.found
-                .push(format!("{field}: expected {expected:?}, got {actual:?}"));
+                .push(format!("{field}: expected {wanted:?}, got {actual:?}"));
         }
     }
 }
@@ -617,7 +617,7 @@ fn expected_brain(expected: &StateDoc) -> Option<Maybe<BrainDoc>> {
     if let Some(Maybe::Value(doc)) = &mut brain
         && matches!(doc.phase.as_str(), "endures" | "shaking")
     {
-        doc.progress.get_or_insert(0);
+        let _ = doc.progress.get_or_insert(0);
     }
     brain
 }
@@ -654,12 +654,12 @@ fn check(vector: &Vector, content: &EncounterContent) -> Result<(), String> {
         let actual = output_doc(effects, &state, content);
         fields!(mismatches, expected, actual; draw, impact, palette, flash_row, burst_art, page_two, ring_hit);
         let cue = actual.cue;
-        if let Some(expected) = expected.cue
-            && !expected.matches(cue)
+        if let Some(expected_cue) = expected.cue
+            && !expected_cue.matches(cue)
         {
             mismatches
                 .found
-                .push(format!("cue: expected {expected:?}, got {cue:?}"));
+                .push(format!("cue: expected {expected_cue:?}, got {cue:?}"));
         }
     }
     vector_file::case_result(&vector.id, &mismatches.found)
@@ -672,7 +672,7 @@ fn vectors() -> VectorFile {
 #[test]
 fn every_vector_passes() {
     let content = reference_content();
-    vector_file::check_cases(
+    let _ = vector_file::check_cases(
         vectors()
             .vector
             .iter()

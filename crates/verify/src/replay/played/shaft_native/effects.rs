@@ -223,7 +223,7 @@ fn native_shaft_lights_reach_the_palette_and_platform_on_their_own_cuts() {
     let mut shaft = open_rows(&sources, &lock, SHAFT).unwrap();
     let hidden = shaft.record(34).unwrap();
     let first = shaft.record(35).unwrap();
-    let request = lights(&hidden).unwrap();
-    show_beacon(&first, request);
-    show_platform(&hidden, &first, request);
+    let hidden_request = lights(&hidden).unwrap();
+    show_beacon(&first, hidden_request);
+    show_platform(&hidden, &first, hidden_request);
 }

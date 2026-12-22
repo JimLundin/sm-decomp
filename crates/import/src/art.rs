@@ -1,19 +1,19 @@
 use data::assets::art::{Cell, Colour, TILE_SIDE, Tile, TileSheet};
 
-pub const fn cell(word: u16) -> Cell {
+pub(crate) const fn cell(word: u16) -> Cell {
     Cell::from_tilemap_word(word)
 }
 
-pub fn words<const N: usize>(bytes: &[u8]) -> Option<[u16; N]> {
+pub(crate) fn words<const N: usize>(bytes: &[u8]) -> Option<[u16; N]> {
     let (words, remaining) = bytes.as_chunks::<2>();
     if !remaining.is_empty() {
         return None;
     }
-    let words: &[[u8; 2]; N] = words.try_into().ok()?;
-    Some(words.map(u16::from_le_bytes))
+    let array: &[[u8; 2]; N] = words.try_into().ok()?;
+    Some(array.map(u16::from_le_bytes))
 }
 
-pub fn colours<const N: usize>(bytes: &[u8]) -> Option<[Colour; N]> {
+pub(crate) fn colours<const N: usize>(bytes: &[u8]) -> Option<[Colour; N]> {
     let mut colours = [Colour::BLACK; N];
     for (word, colour) in words::<N>(bytes)?.into_iter().zip(&mut colours) {
         *colour = Colour::new(word)?;
@@ -38,7 +38,7 @@ impl Depth {
     }
 }
 
-pub fn sheet(bytes: &[u8], depth: Depth) -> Option<TileSheet> {
+pub(crate) fn sheet(bytes: &[u8], depth: Depth) -> Option<TileSheet> {
     let tiles = bytes.chunks_exact(depth.tile_bytes());
     if !tiles.remainder().is_empty() {
         return None;

@@ -128,7 +128,7 @@ impl Expectations {
         Ok(Self { captured, carry })
     }
 
-    pub fn read(&self, cut: u64) -> Result<ExpectedCut, Outcome> {
+    pub(crate) fn read(&self, cut: u64) -> Result<ExpectedCut, Outcome> {
         let each = self
             .captured
             .opportunity
@@ -160,7 +160,7 @@ impl Expectations {
             explored,
             each.map_words
                 .iter()
-                .flat_map(|x| x.to_le_bytes())
+                .flat_map(|coordinate| coordinate.to_le_bytes())
                 .collect(),
         ));
         if cut == self.captured.required_carried_owner_cut {
@@ -211,17 +211,22 @@ fn carry(
         camera,
     }: CompletedOwners<'_>,
 ) -> Result<Vec<Observation>, Outcome> {
-    let movement = ordinary::state_observation("movement.ordinary-completion", movement)?;
+    let movement_observation =
+        ordinary::state_observation("movement.ordinary-completion", movement)?;
     let appearance_field = "appearance.ordinary-completion";
-    let appearance = Observation::unframed(
+    let appearance_observation = Observation::unframed(
         appearance_field,
         &Vec::from([
             framed(appearance_field, &appearance)?,
             framed(appearance_field, &playing)?,
         ]),
     )?;
-    let camera = Observation::encoded("camera.ordinary-completion", &camera)?;
-    Ok(vec![movement, appearance, camera])
+    let camera_observation = Observation::encoded("camera.ordinary-completion", &camera)?;
+    Ok(vec![
+        movement_observation,
+        appearance_observation,
+        camera_observation,
+    ])
 }
 
 fn map_actual(

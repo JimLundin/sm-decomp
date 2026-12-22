@@ -35,10 +35,13 @@ fn the_stopped_retreat_compares_the_visible_wall_colours() -> Result<(), Outcome
 
     let (field, mut slots) = WALL_COLOURS
         .into_iter()
-        .find(|(_, slots)| slots.clone().any(|slot| shown[slot] == Sample::Fetched))
+        .find(|(_, slots)| slots.clone().any(|index| shown[index] == Sample::Fetched))
         .unwrap();
     let mut visible = live.clone();
-    visible.memory.cgram[slots.find(|&slot| shown[slot] == Sample::Fetched).unwrap()].0 ^= 1;
+    visible.memory.cgram[slots
+        .find(|&index| shown[index] == Sample::Fetched)
+        .unwrap()]
+    .0 ^= 1;
     assert_eq!(
         check(&visible),
         Err(Outcome::Difference {

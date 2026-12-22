@@ -18,13 +18,17 @@ const CELL: u16 = 8;
 const GLOW_HOLD: u16 = 5;
 const SPACE: char = ' ';
 
-pub fn page_five_begins(state: &mut IntroState, content: &IntroContent, report: &mut IntroReport) {
+pub(crate) fn page_five_begins(
+    state: &mut IntroState,
+    content: &IntroContent,
+    report: &mut IntroReport,
+) {
     state.stage = IntroStage::ToText;
     begin_page(state, PageScript::Five, content);
     dissolve_begins(state, content, &content.text, report);
 }
 
-pub fn press_turns_the_page(
+pub(crate) fn press_turns_the_page(
     state: &mut IntroState,
     content: &IntroContent,
     report: &mut IntroReport,
@@ -36,24 +40,29 @@ pub fn press_turns_the_page(
     report.music.push(MusicRequest::stop());
 }
 
-pub const fn begin_page(state: &mut IntroState, page: PageScript, content: &IntroContent) {
+pub(crate) const fn begin_page(state: &mut IntroState, page: PageScript, content: &IntroContent) {
     place_page(state, page);
     caret_at_home(state, content);
 }
 
-pub const fn place_page(state: &mut IntroState, page: PageScript) {
+pub(crate) const fn place_page(state: &mut IntroState, page: PageScript) {
     state.page = Some(ScriptPlace::start(page));
     state.click = ClickTurn::Off;
 }
 
-pub const fn caret_at_home(state: &mut IntroState, content: &IntroContent) {
+pub(crate) const fn caret_at_home(state: &mut IntroState, content: &IntroContent) {
     state.caret = Some(Caret {
         place: content.caret_home,
         script: ScriptPlace::start(CaretScript::Steady),
     });
 }
 
-pub fn take_signal(state: &mut IntroState, signal: Signal, rules: Rules, report: &mut IntroReport) {
+pub(crate) fn take_signal(
+    state: &mut IntroState,
+    signal: Signal,
+    rules: Rules,
+    report: &mut IntroReport,
+) {
     match signal {
         Signal::PageFive => {
             if matches!(state.stage, IntroStage::Scene) {
@@ -90,7 +99,7 @@ const fn caret_blinks(state: &mut IntroState) {
     }
 }
 
-pub fn letter_is_typed(
+pub(crate) fn letter_is_typed(
     state: &mut IntroState,
     letter: Letter,
     next: Option<&Step>,
@@ -132,7 +141,7 @@ fn caret_ahead(typed: TextPlace, next: Option<&Step>) -> Pair<Px> {
     }
 }
 
-pub fn letters_glow(state: &mut IntroState, report: &mut IntroReport) {
+pub(crate) fn letters_glow(state: &mut IntroState, report: &mut IntroReport) {
     state.glows.update(|glow| {
         if glow.left > 1 {
             return Some(Glow {

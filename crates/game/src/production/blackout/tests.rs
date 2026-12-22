@@ -206,7 +206,7 @@ fn a_checkpoint_restores_the_scene_and_the_carried_owners() {
         (Work::Interrupted, Publication::Publishes),
         (Work::Fresh(ElevatorArrival::Continuing), Publication::Held),
     ] {
-        state
+        let _ = state
             .advance(
                 (&mut video, &mut cartridge, &mut clock),
                 Cut {
@@ -342,7 +342,6 @@ fn standing_frame() -> StandingFrame {
 #[test]
 fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     use crate::state::video::OamEntry;
-    use render::budget::SlotsUsed;
 
     let (mut state, mut video, mut cartridge, mut clock, mut content) = pending();
     lit_room(
@@ -374,6 +373,16 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     let saved = canonical::try_to_bytes(&(&state, &video, &cartridge, &clock)).unwrap();
     let restored: (State, Video, Cartridge, Clock) = canonical::from_bytes(&saved).unwrap();
     assert_eq!(restored, (state, video, cartridge, clock));
+    check_standing_publication(restored, &content, &live);
+}
+
+fn check_standing_publication(
+    restored: (State, Video, Cartridge, Clock),
+    content: &Content,
+    live: &crate::state::video::VideoMemory,
+) {
+    use render::budget::SlotsUsed;
+
     let (mut state, mut video, mut cartridge, mut clock) = restored;
     let strips = video.batch.standing_strips;
     assert_eq!(strips.upper_second, None);
@@ -387,13 +396,9 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
         standing: None,
     };
     let held = state
-        .advance(
-            (&mut video, &mut cartridge, &mut clock),
-            suspended,
-            &content,
-        )
+        .advance((&mut video, &mut cartridge, &mut clock), suspended, content)
         .unwrap();
-    assert_eq!(video.memory, live);
+    assert_eq!(&video.memory, live);
     assert_eq!(video.batch.oam, pending_oam);
     assert_eq!(video.batch.sprites, SlotsUsed(2));
     assert_eq!(video.batch.standing_strips, strips);
@@ -405,7 +410,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     };
     let mut incomplete = content.clone();
     incomplete.standing.as_mut().unwrap().uploads.clear();
-    let saved = canonical::try_to_bytes(&(&state, &video, &cartridge, &clock)).unwrap();
+    let encoded = canonical::try_to_bytes(&(&state, &video, &cartridge, &clock)).unwrap();
     assert_eq!(
         state.advance(
             (&mut video, &mut cartridge, &mut clock),
@@ -416,10 +421,10 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     );
     assert_eq!(
         canonical::try_to_bytes(&(&state, &video, &cartridge, &clock)).unwrap(),
-        saved
+        encoded
     );
     let published = state
-        .advance((&mut video, &mut cartridge, &mut clock), publish, &content)
+        .advance((&mut video, &mut cartridge, &mut clock), publish, content)
         .unwrap();
     let mut expected_oam = pending_oam;
     for unused in &mut expected_oam.low[2..] {
@@ -432,7 +437,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
         assert_eq!(video.memory.vram[word], expected);
     }
     let repeated = state
-        .advance((&mut video, &mut cartridge, &mut clock), publish, &content)
+        .advance((&mut video, &mut cartridge, &mut clock), publish, content)
         .unwrap();
     assert_eq!(repeated.standing_publication, StandingStrips::default());
 }

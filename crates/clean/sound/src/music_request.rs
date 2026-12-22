@@ -343,8 +343,8 @@ impl MusicBank {
         if places.insert(place, track.clone()).is_some() {
             return Err(MusicBankError::DuplicatePlace);
         }
-        if let Some(track) = track {
-            self.name_track(track, SelectedTrack::Place(place))?;
+        if let Some(selected) = track {
+            self.name_track(selected, SelectedTrack::Place(place))?;
         }
         Ok(())
     }
@@ -360,7 +360,7 @@ impl MusicBank {
             }
             Entry::Occupied(_) => Ok(()),
             Entry::Vacant(entry) => {
-                entry.insert(choice);
+                let _ = entry.insert(choice);
                 Ok(())
             }
         }
@@ -380,7 +380,7 @@ impl MusicBank {
         match choice {
             MusicTrackSelection::Shared(track) => {
                 self.tracks.get(track).and_then(|selected| match selected {
-                    SelectedTrack::Shared(track) => Some(track.name()),
+                    SelectedTrack::Shared(shared) => Some(shared.name()),
                     SelectedTrack::Place(_) => None,
                 })
             }
@@ -478,17 +478,17 @@ impl MusicBank {
     }
 
     pub fn validate_state(&self, state: &MusicRequestState) -> Result<(), MusicOfferError> {
-        let state = &state.0;
-        if let Some(set) = &state.set {
+        let inner = &state.0;
+        if let Some(set) = &inner.set {
             self.check_selected_set(set)?;
         }
-        if let Some(track) = &state.track {
+        if let Some(track) = &inner.track {
             self.check_selected_track(track)?;
         }
-        if let Some(ActiveMusicChange::Counting { change, .. }) = &state.active {
+        if let Some(ActiveMusicChange::Counting { change, .. }) = &inner.active {
             self.check_selected_music(change)?;
         }
-        for waiting in &state.waiting {
+        for waiting in &inner.waiting {
             self.check_selected_music(&waiting.change)?;
         }
         Ok(())
@@ -512,9 +512,9 @@ impl MusicBank {
 
     fn check_selected_track(&self, track: &SelectedTrack) -> Result<(), MusicOfferError> {
         match track {
-            SelectedTrack::Shared(track)
+            SelectedTrack::Shared(shared)
                 if !matches!(
-                    self.tracks.get(track.name()),
+                    self.tracks.get(shared.name()),
                     Some(SelectedTrack::Shared(_))
                 ) =>
             {
@@ -794,8 +794,11 @@ impl MusicRequestState {
             self.start_oldest();
             return None;
         };
-        if let Some(remaining) = remaining.less_one() {
-            self.0.active = Some(ActiveMusicChange::Counting { change, remaining });
+        if let Some(next) = remaining.less_one() {
+            self.0.active = Some(ActiveMusicChange::Counting {
+                change,
+                remaining: next,
+            });
             return None;
         }
         self.select(&change);
@@ -803,7 +806,7 @@ impl MusicRequestState {
     }
 
     pub fn complete_set_load(&mut self) -> Result<(), NoMusicSetLoading> {
-        self.set_loading().ok_or(NoMusicSetLoading)?;
+        let _ = self.set_loading().ok_or(NoMusicSetLoading)?;
         self.0.active = None;
         self.0.hold = MusicEffectHold::FULL;
         Ok(())

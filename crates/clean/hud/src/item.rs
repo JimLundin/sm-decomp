@@ -1,6 +1,6 @@
 use types::supplies::{Ammo, Selectable};
 
-pub const fn next_item(current: Option<Selectable>) -> Option<Selectable> {
+pub(crate) const fn next_item(current: Option<Selectable>) -> Option<Selectable> {
     match current {
         None => Some(Selectable::Ammo(Ammo::Missiles)),
         Some(Selectable::Ammo(Ammo::Missiles)) => Some(Selectable::Ammo(Ammo::SuperMissiles)),

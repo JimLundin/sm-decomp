@@ -90,7 +90,7 @@ pub(in crate::replay::played) fn rgb(
     colours
         .into_iter()
         .zip(shown.iter().copied())
-        .filter(|&(_, shown)| shown == Sample::Fetched)
+        .filter(|&(_, sample)| sample == Sample::Fetched)
         .map(|(colour, _)| colour & 0x7fff)
 }
 

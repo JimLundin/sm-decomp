@@ -120,12 +120,12 @@ fn native_block_import_runs_to_retirement() {
             assert!(report.written.is_empty(), "{turn}");
             assert!(report.drawn.is_empty(), "{turn}");
         }
-        let cell = state.cells.get(AT).unwrap();
+        let loaded_cell = state.cells.get(AT).unwrap();
         assert!(
-            cell.kind == kind && cell.look == look && cell.mark == stock.mark,
+            loaded_cell.kind == kind && loaded_cell.look == look && loaded_cell.mark == stock.mark,
             "cell at turn {turn}"
         );
-        assert!(matches!(cell.mark, Mark::Reacting(_)));
+        assert!(matches!(loaded_cell.mark, Mark::Reacting(_)));
         let place = &state.places.0[tilemap::PLACE_COUNT - 1];
         assert_place(place, turn, &shows);
         if turn == 4 {

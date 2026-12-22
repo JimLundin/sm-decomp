@@ -295,10 +295,10 @@ fn record_of(settings: &DisplaySettings) -> DisplayRecord {
 }
 
 fn starting_display(record: Option<&DisplayRecord>) -> DisplaySettings {
-    let Some(record) = record else {
+    let Some(recorded) = record else {
         return settings(&base_display());
     };
-    settings(record)
+    settings(recorded)
 }
 
 fn base_display() -> DisplayRecord {
@@ -343,10 +343,10 @@ fn explored(visited: &[u16], mapped: MapAvailability) -> ExploredMap {
 }
 
 fn crateria_map(stored: Option<&StoredRecord>) -> ExploredMap {
-    let Some(stored) = stored else {
+    let Some(saved) = stored else {
         return explored(&[3, 7], MapAvailability::Unmapped);
     };
-    explored(&stored.visited, stored.mapped)
+    explored(&saved.visited, saved.mapped)
 }
 
 fn map_of(tile: u16, row: u8, priority: CellPriority) -> PreparedMap {
@@ -358,10 +358,10 @@ fn map_of(tile: u16, row: u8, priority: CellPriority) -> PreparedMap {
 }
 
 fn queued_colour(colour: Option<Colour>) -> Maybe<[u16; 3]> {
-    let Some(colour) = colour else {
+    let Some(value) = colour else {
         return Maybe::None(NoneWord::None);
     };
-    Maybe::Some(colour.channels())
+    Maybe::Some(value.channels())
 }
 
 fn colour([red, green, blue]: [u16; 3]) -> Colour {
@@ -537,8 +537,8 @@ fn check<T: PartialEq + std::fmt::Debug + ?Sized>(
     expected: Option<&T>,
     actual: &T,
 ) {
-    if let Some(expected) = expected {
-        assert_eq!(actual, expected, "{id}: {field}");
+    if let Some(wanted) = expected {
+        assert_eq!(actual, wanted, "{id}: {field}");
     }
 }
 
@@ -632,8 +632,8 @@ fn check_surroundings(id: &str, after: &After, before: &Surroundings, run: &Run)
 }
 
 fn check_random_draws(id: &str, expected: Option<u16>, before: u16, draws: u32) {
-    if let Some(expected) = expected {
-        let expected_draws = u32::from(expected != before);
+    if let Some(wanted) = expected {
+        let expected_draws = u32::from(wanted != before);
         assert_eq!(draws, expected_draws, "{id}: random draws");
     }
 }
@@ -672,7 +672,7 @@ fn vectors() -> vector_file::NonEmpty<Vector> {
 #[test]
 fn every_vector_passes() {
     let vectors = vectors();
-    vector_file::for_each_case(&vectors, |vector| {
+    let _ = vector_file::for_each_case(&vectors, |vector| {
         vector_file::check_source(&vector.id, &vector.source)
             .expect("the case source is recognized");
         run_vector(vector);

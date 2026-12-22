@@ -258,7 +258,10 @@ fn prepared_body(
     }
 }
 fn first_radius(clips: &ClipLibrary, clip: ClipId) -> Pair<Radius> {
-    let Some(frame) = clips.get(&clip).and_then(|clip| clip.frames.first()) else {
+    let Some(frame) = clips
+        .get(&clip)
+        .and_then(|animation| animation.frames.first())
+    else {
         return Pair {
             x: Radius(0),
             y: Radius(0),
@@ -500,13 +503,13 @@ impl<'a, W: World> UpdatePass<'a, W> {
     }
 
     fn run(self, state: &mut State, release: Release<'_>) -> ContactResult<Vec<Event>, W> {
-        self.transact(state, |pass, state| {
+        self.transact(state, |pass, current_state| {
             let input = pass.input;
-            update_spacing(&mut state.cooldown, input.mode, input.clock);
+            update_spacing(&mut current_state.cooldown, input.mode, input.clock);
             match input.mode {
                 UpdateMode::CannonAndShots if !input.clock.running() => Ok(()),
-                UpdateMode::CannonAndShots => pass.fire_and_move(state, release),
-                UpdateMode::ShotsOnly => pass.update_slots(state),
+                UpdateMode::CannonAndShots => pass.fire_and_move(current_state, release),
+                UpdateMode::ShotsOnly => pass.update_slots(current_state),
             }
         })
     }
@@ -621,12 +624,12 @@ impl<'a, W: World> UpdatePass<'a, W> {
             y: BeamSpeed(0),
         };
         self.move_beam(projectile, slot)?;
-        if let ShotState::Flying { body, .. } = projectile {
-            body.position.x =
-                FixedPosition::from_parts(body.position.x.integer(), PixelFraction(0));
-            body.position.y =
-                FixedPosition::from_parts(body.position.y.integer(), PixelFraction(0));
-            body.speed = inherited_motion(body.heading, self.input.inheritance);
+        if let ShotState::Flying { body: flying, .. } = projectile {
+            flying.position.x =
+                FixedPosition::from_parts(flying.position.x.integer(), PixelFraction(0));
+            flying.position.y =
+                FixedPosition::from_parts(flying.position.y.integer(), PixelFraction(0));
+            flying.speed = inherited_motion(flying.heading, self.input.inheritance);
         }
         Ok(())
     }
@@ -652,7 +655,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
                     reason,
                 })?;
         if response == ContactResponse::Blocks {
-            missile_burst(projectile, &mut state.cooldown, missile.impact_clip);
+            let _ = missile_burst(projectile, &mut state.cooldown, missile.impact_clip);
         }
         Ok(())
     }
@@ -663,7 +666,7 @@ impl<'a, W: World> UpdatePass<'a, W> {
         };
         self.muzzle_contact(&mut state.slots[slot], slot)?;
         if matches!(state.slots[slot], ShotState::Impact { .. }) {
-            remove_outside_lifetime_view(
+            let _ = remove_outside_lifetime_view(
                 &mut state.slots[slot],
                 &mut state.count,
                 self.input.camera,
@@ -937,8 +940,8 @@ impl SpacedWeaponsTurn {
         supply: MissileSupply,
     ) -> Result<IntroFightUpdate, ContactRefusal<W::Refusal>> {
         let IntroFightTurn { pass, missile } = turn;
-        let result = pass.transact(state, |pass, state| {
-            pass.fire_and_move(state, Release::Missile(missile, supply))
+        let result = pass.transact(state, |transaction, current_state| {
+            transaction.fire_and_move(current_state, Release::Missile(missile, supply))
         });
         let events = result.inspect_err(|_| state.cooldown = self.prior_cooldown)?;
         Ok(IntroFightUpdate {

@@ -211,7 +211,7 @@ fn arrival(read: Reader<'_>, at: RomAddress) -> Result<Arrival, Refused> {
         },
         speed: u32::try_from(speed)
             .ok()
-            .map(|speed| core::num::Wrapping(speed << 8)),
+            .map(|amount| core::num::Wrapping(amount << 8)),
         spawn: None,
     })
 }
@@ -238,7 +238,7 @@ fn from_decoded(
                 let doorway = doorway(at).ok_or_else(|| {
                     room_refusal(id, &format!("door {place} doorway"), Why::Unknown)
                 })?;
-                doorways.insert(
+                let _ = doorways.insert(
                     doorway,
                     Doorway {
                         id: doorway,
@@ -263,8 +263,8 @@ fn from_decoded(
             )),
         })
         .map(|exit| {
-            exit.map(|exit| world::PlacedDoor {
-                exit,
+            exit.map(|destination| world::PlacedDoor {
+                exit: destination,
                 footprint: Vec::new(),
             })
         })
