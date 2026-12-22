@@ -707,21 +707,14 @@ fn a_stop_with_no_error_is_still_different_from_reaching_the_end() {
 fn selected_runs(
     listed: &super::declarations::Listed,
 ) -> Result<Vec<&super::declarations::Listing>, String> {
+    use super::declarations::{Listing, PATH};
     use std::env::VarError::{NotPresent, NotUnicode};
 
-    match std::env::var("SM_PLAYED") {
-        Ok(asked) => select_runs(listed, &asked),
-        Err(NotPresent) => select_runs(listed, ""),
-        Err(NotUnicode(_)) => Err("SM_PLAYED is not Unicode".into()),
-    }
-}
-
-fn select_runs<'a>(
-    listed: &'a super::declarations::Listed,
-    asked: &str,
-) -> Result<Vec<&'a super::declarations::Listing>, String> {
-    use super::declarations::{Listing, PATH};
-
+    let asked = match std::env::var("SM_PLAYED") {
+        Ok(asked) => Ok(asked),
+        Err(NotPresent) => Ok(String::new()),
+        Err(NotUnicode(_)) => Err("SM_PLAYED is not Unicode"),
+    }?;
     let selectors: Vec<&str> = asked.split_whitespace().collect();
     let selects = |selector: &str, run: &Listing| selector == run.row || selector == run.name();
     let unknown: Vec<_> = selectors
@@ -770,7 +763,7 @@ fn selected_names(stdout: Vec<u8>) -> Vec<String> {
 
 fn expect_selector_rejection(selector: &std::ffi::OsStr, error: &str) {
     let output = selector_child(Some(selector));
-    assert!(!output.status.success());
+    assert_eq!(output.status.code(), Some(101));
     let _offset = String::from_utf8(output.stderr)
         .unwrap()
         .find(error)
@@ -780,46 +773,52 @@ fn expect_selector_rejection(selector: &std::ffi::OsStr, error: &str) {
 
 #[test]
 fn sm_played_selects_cases_in_a_child_process() -> Result<(), String> {
-    use std::{env, ffi::OsStr};
-
-    use super::declarations::{Listed, Listing};
+    use super::declarations::Listed;
 
     let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
     let listed = Listed::read(root)?;
-    if env::var_os(SELECTOR_TEST_CHILD).is_some() {
-        for run in selected_runs(&listed)? {
-            diagnostic(format_args!("\nSELECTED {}", run.name()));
-        }
-    } else {
-        let all_names: Vec<String> = listed.run.iter().map(Listing::name).collect();
-        for selector in [None, Some(OsStr::new(""))] {
-            let output = selector_child(selector);
-            assert!(output.status.success());
-            assert_eq!(selected_names(output.stdout), all_names);
-        }
-
-        let output = selector_child(Some(OsStr::new("any-ceres-arrival/0-222 any-fly-to-ceres")));
-        assert!(output.status.success());
-        assert_eq!(
-            selected_names(output.stdout),
-            [
-                "any-fly-to-ceres/0-802",
-                "any-fly-to-ceres/0-5799",
-                "any-ceres-arrival/0-222",
-            ]
-        );
-        expect_selector_rejection(
-            OsStr::new("any-ceres-arrival/0-222 unknown-case"),
-            "SM_PLAYED names no run",
-        );
-        expect_selector_rejection(OsStr::new(" \t "), "SM_PLAYED contains no selectors");
-        #[cfg(unix)]
-        {
-            use std::os::unix::ffi::OsStrExt;
-            expect_selector_rejection(OsStr::from_bytes(b"\xff"), "SM_PLAYED is not Unicode");
+    match std::env::var_os(SELECTOR_TEST_CHILD) {
+        None => check_selector_children(&listed),
+        Some(_) => {
+            for run in selected_runs(&listed)? {
+                diagnostic(format_args!("\nSELECTED {}", run.name()));
+            }
         }
     }
     Ok(())
+}
+
+fn check_selector_children(listed: &super::declarations::Listed) {
+    use super::declarations::Listing;
+    use std::ffi::OsStr;
+
+    let all_names: Vec<String> = listed.run.iter().map(Listing::name).collect();
+    for selector in [None, Some(OsStr::new(""))] {
+        let output = selector_child(selector);
+        assert_eq!(output.status.code(), Some(0));
+        assert_eq!(selected_names(output.stdout), all_names);
+    }
+
+    let output = selector_child(Some(OsStr::new("any-ceres-arrival/0-222 any-fly-to-ceres")));
+    assert_eq!(output.status.code(), Some(0));
+    assert_eq!(
+        selected_names(output.stdout),
+        [
+            "any-fly-to-ceres/0-802",
+            "any-fly-to-ceres/0-5799",
+            "any-ceres-arrival/0-222",
+        ]
+    );
+    expect_selector_rejection(
+        OsStr::new("any-ceres-arrival/0-222 unknown-case"),
+        "SM_PLAYED names no run",
+    );
+    expect_selector_rejection(OsStr::new(" \t "), "SM_PLAYED contains no selectors");
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        expect_selector_rejection(OsStr::from_bytes(b"\xff"), "SM_PLAYED is not Unicode");
+    }
 }
 
 #[test]

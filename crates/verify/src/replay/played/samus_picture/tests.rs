@@ -2,7 +2,8 @@ use game::state::video::OamEntry;
 use oracle_record::{FrameRecord, lsnes};
 
 use super::{
-    OAM_SPRITES, Oam, Observation, Outcome, Range, compare_picture, compare_spans, native_picture,
+    BodyPicture, OAM_SPRITES, Oam, Observation, Outcome, Range, compare_picture, compare_spans,
+    native_picture,
 };
 
 #[test]
@@ -36,21 +37,40 @@ fn samus_picture_accepts_valid_spans_and_rejects_invalid_pairs() {
 fn samus_picture_observes_native_counts_and_bytes() {
     let record = FrameRecord {
         oam: std::iter::once(7)
-            .chain(std::iter::repeat_n(0, 543))
+            .chain(std::iter::repeat_n(0, 511))
+            .chain([0b11_10_01_00])
+            .chain(std::iter::repeat_n(0, 31))
             .collect(),
         ..lsnes::blank()
     };
-    let [_, empty, empty_prepared, empty_physical] = native_picture(&record, 0..0).unwrap();
+    let [hidden, empty, empty_prepared, empty_physical] = native_picture(&record, 0..0).unwrap();
+    assert_eq!(
+        hidden,
+        Observation::encoded("samus-oam.visible", &BodyPicture::Hidden).unwrap()
+    );
     assert_eq!(empty, Observation::quantity("samus-oam.piece-count", 0));
     assert_eq!(empty_prepared.bytes.len(), 0);
     assert_eq!(empty_physical.bytes.len(), 0);
 
-    let [_, full, prepared, physical] = native_picture(&record, 0..OAM_SPRITES).unwrap();
+    let [visible, full, prepared, physical] = native_picture(&record, 0..OAM_SPRITES).unwrap();
+    assert_eq!(
+        visible,
+        Observation::encoded("samus-oam.visible", &BodyPicture::Visible).unwrap()
+    );
     assert_eq!(full, Observation::quantity("samus-oam.piece-count", 128));
     assert_eq!(prepared.bytes.len(), 640);
     assert_eq!(physical.bytes.len(), 640);
     assert_eq!(prepared.bytes.first(), Some(&0));
     assert_eq!(physical.bytes.first(), Some(&7));
+    let high: Vec<u8> = physical
+        .bytes
+        .iter()
+        .skip(4)
+        .step_by(5)
+        .take(4)
+        .copied()
+        .collect();
+    assert_eq!(high, [0, 1, 2, 3]);
 }
 
 #[test]

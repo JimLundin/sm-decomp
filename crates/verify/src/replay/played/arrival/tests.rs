@@ -77,10 +77,15 @@ fn write_word(record: &mut FrameRecord, offset: usize, value: u16) {
         .get_mut(offset..)
         .and_then(|tail| tail.first_chunk_mut::<2>())
         .expect("fixture word fits");
-    *word = value.to_le_bytes();
+    word.copy_from_slice(&value.to_le_bytes());
 }
 
-fn enemy_upload_records(prior: u16, next: u16) -> (FrameRecord, FrameRecord) {
+struct EnemyUpload {
+    previous: FrameRecord,
+    current: FrameRecord,
+}
+
+fn enemy_upload_records(prior: u16, next: u16) -> EnemyUpload {
     use oracle_record::{Nmi, NmiKind, PadPoll, lsnes};
 
     let mut previous = lsnes::blank();
@@ -99,7 +104,7 @@ fn enemy_upload_records(prior: u16, next: u16) -> (FrameRecord, FrameRecord) {
     );
     write_word(&mut previous, ENEMY_SOURCE, prior);
     write_word(&mut current, ENEMY_SOURCE, next);
-    (previous, current)
+    EnemyUpload { previous, current }
 }
 
 #[test]
@@ -114,7 +119,10 @@ fn enemy_tiles_written_checks_both_edges_of_the_native_upload() {
         (0x9000, 0x9800, 0x7fff, None),
         (0x9800, 0xa000, 0x8400, None),
     ] {
-        let (previous, mut current) = enemy_upload_records(prior, next);
+        let EnemyUpload {
+            previous,
+            mut current,
+        } = enemy_upload_records(prior, next);
         write_word(&mut current, ENEMY_DESTINATION, dest);
         assert_eq!(enemy_tiles_written(&previous, &current), Ok(uploaded));
     }
@@ -122,7 +130,10 @@ fn enemy_tiles_written_checks_both_edges_of_the_native_upload() {
 
 #[test]
 fn enemy_upload_requires_a_native_destination_word() {
-    let (previous, complete) = enemy_upload_records(0x9000, 0x9800);
+    let EnemyUpload {
+        previous,
+        current: complete,
+    } = enemy_upload_records(0x9000, 0x9800);
     let current = FrameRecord {
         wram: complete.wram.get(..ENEMY_DESTINATION).unwrap().into(),
         ..complete

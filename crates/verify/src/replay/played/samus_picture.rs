@@ -62,7 +62,7 @@ pub(crate) fn compare(
 }
 
 fn compare_spans(active: &Range<usize>, native: &Range<usize>, cut: u64) -> Result<(), Outcome> {
-    if valid_span(active) && valid_span(native) && active.len() == native.len() {
+    if is_valid_span(active) && is_valid_span(native) && active.len() == native.len() {
         Ok(())
     } else {
         Err(Outcome::Difference {
@@ -72,7 +72,7 @@ fn compare_spans(active: &Range<usize>, native: &Range<usize>, cut: u64) -> Resu
     }
 }
 
-const fn valid_span(span: &Range<usize>) -> bool {
+const fn is_valid_span(span: &Range<usize>) -> bool {
     span.start <= span.end && span.end <= OAM_SPRITES
 }
 
