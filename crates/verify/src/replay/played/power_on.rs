@@ -2,7 +2,11 @@ use super::intro::{Part, Scenes};
 use super::lag_schedule::ModelWork;
 use super::platform::{Controller, polled};
 use super::screens::{self, Asked, Queues};
-use super::{Report, Stop, rows::Rows, word};
+use super::{
+    Report, Stop,
+    rows::{ReportSeed, Rows},
+    word,
+};
 use crate::replay::compare::{CompareFault, Observation, compare};
 use crate::replay::flashback::expected as encounter_picture;
 use crate::replay::light::ObservedLight;
@@ -66,17 +70,23 @@ pub(crate) fn play(
     cuts: RangeInclusive<u64>,
 ) -> Result<Report, Outcome> {
     let (start, end) = cuts.into_inner();
+    let report_seed = ReportSeed {
+        row,
+        start,
+        seed_held: &[],
+    };
+
     if start != 0 {
         let later = Outcome::Unsupported {
             cut: Some(start),
             dependency: "a power-on run from a later cut".into(),
         };
-        return Ok(rows.report((row, start), &[], (0, Stop::At(later))));
+        return Ok(rows.report(report_seed, 0, Stop::At(later)));
     }
     let mut previous = rows.record(0)?;
     let mut run = Run::begin(rom, rows, row)?;
     if let Err(outcome) = compare_battery(run.cartridge()?, &run.admitted.format, &previous, 0) {
-        return Ok(rows.report((row, start), &[], (0, Stop::At(outcome))));
+        return Ok(rows.report(report_seed, 0, Stop::At(outcome)));
     }
     let mut held = 0;
     let mut previous_mode = front_end::Mode::PowerOn;
@@ -91,7 +101,7 @@ pub(crate) fn play(
         let observed = ObservedCut::new(&previous, &current, cut);
         let (owner, journey, work) = match run.step(observed, rows.checkpoint_before(cut)) {
             Ok(output) => output,
-            Err(outcome) => return Ok(rows.report((row, start), &[], (held, Stop::At(outcome)))),
+            Err(outcome) => return Ok(rows.report(report_seed, held, Stop::At(outcome))),
         };
         rows.lag_work(cut, &current, work);
         let expected = screens::expected_mode(&current.wram, previous_mode)
@@ -99,28 +109,22 @@ pub(crate) fn play(
         let flight = run.production.flight().is_some();
         if flight != (expected == front_end::Mode::FlightToCeres) {
             return Ok(rows.report(
-                (row, start),
-                &[],
-                (
-                    held,
-                    Stop::At(Outcome::Difference {
-                        cut,
-                        field: "flight.active".into(),
-                    }),
-                ),
+                report_seed,
+                held,
+                Stop::At(Outcome::Difference {
+                    cut,
+                    field: "flight.active".into(),
+                }),
             ));
         }
         if expected != owner {
             return Ok(rows.report(
-                (row, start),
-                &[],
-                (
-                    held,
-                    Stop::At(Outcome::Difference {
-                        cut,
-                        field: "game-mode.active".into(),
-                    }),
-                ),
+                report_seed,
+                held,
+                Stop::At(Outcome::Difference {
+                    cut,
+                    field: "game-mode.active".into(),
+                }),
             ));
         }
         rows.checked_checkpoint(cut.saturating_sub(1))?;
@@ -146,14 +150,10 @@ pub(crate) fn play(
                 crate::replay::music_request::compare(&current, cut, music, &music.reply())
             })
         {
-            return Ok(rows.report(
-                (row, start),
-                &[],
-                (held.saturating_sub(1), Stop::At(outcome)),
-            ));
+            return Ok(rows.report(report_seed, held.saturating_sub(1), Stop::At(outcome)));
         }
         if cut == end {
-            return Ok(rows.report((row, start), &[], (held, Stop::End)));
+            return Ok(rows.report(report_seed, held, Stop::End));
         }
         let (more, stop) = super::flight::fly(
             running,
@@ -161,9 +161,9 @@ pub(crate) fn play(
             &run.content,
             super::rows::Playback::new(current, run.controller, cut.saturating_add(1)..=end),
         )?;
-        return Ok(rows.report((row, start), &[], (held.saturating_add(more), stop)));
+        return Ok(rows.report(report_seed, held.saturating_add(more), stop));
     }
-    Ok(rows.report((row, start), &[], (held, Stop::End)))
+    Ok(rows.report(report_seed, held, Stop::End))
 }
 
 #[derive(Clone, Copy)]

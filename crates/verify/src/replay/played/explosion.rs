@@ -4,7 +4,10 @@ use game::production::{SceneContent, SceneFrame};
 pub(crate) mod carry;
 pub(super) mod shaft;
 
-use super::{Report, Stop, rows::Rows};
+use super::{
+    Report, Stop,
+    rows::{ReportSeed, Rows},
+};
 use crate::replay::index::Checkpoints;
 use crate::replay::landing_site::opening_work;
 use crate::replay::{compared, data_failure, explosion, result::Outcome, zebes};
@@ -44,7 +47,15 @@ pub(crate) fn play(
         )?;
         (held, stop, STATION_SEED)
     };
-    Ok(rows.report((row, start), seed_held, (held, stop)))
+    Ok(rows.report(
+        ReportSeed {
+            row,
+            start,
+            seed_held,
+        },
+        held,
+        stop,
+    ))
 }
 
 const SHAFT: &str = "shaft departure timing for the save and publication";

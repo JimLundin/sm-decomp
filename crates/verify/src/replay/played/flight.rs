@@ -1,6 +1,11 @@
 use crate::replay::played::rows::Playback;
 
-use super::{Report, Stop, arrival, frame, lag_schedule::ModelWork, rows::Rows, word};
+use super::{
+    Report, Stop, arrival, frame,
+    lag_schedule::ModelWork,
+    rows::{ReportSeed, Rows},
+    word,
+};
 use crate::replay::compare::{CompareFault, Observation, compare};
 use crate::replay::music_request;
 use crate::replay::{data_failure, result::Outcome};
@@ -169,7 +174,15 @@ pub(crate) fn play(
         rom,
         (seed.clone(), start.saturating_add(1)..=end),
     )?;
-    Ok(rows.report((row, start), SEED_HELD, (held, stop)))
+    Ok(rows.report(
+        ReportSeed {
+            row,
+            start,
+            seed_held: SEED_HELD,
+        },
+        held,
+        stop,
+    ))
 }
 
 pub(crate) fn restored<T: serde::Serialize + PartialEq, Saved: serde::de::DeserializeOwned>(

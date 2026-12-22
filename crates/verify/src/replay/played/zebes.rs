@@ -1,6 +1,6 @@
 use super::{
     Report, Stop,
-    rows::{Rows, SeededCuts},
+    rows::{ReportSeed, Rows, SeededCuts},
 };
 use crate::replay::{data_failure, result::Outcome, zebes};
 use std::path::Path;
@@ -26,6 +26,12 @@ pub(crate) fn play(
     }: SeededCuts,
 ) -> Result<Report, Outcome> {
     let start = *cuts.start();
+    let report_seed = ReportSeed {
+        row,
+        start,
+        seed_held: SEED,
+    };
+
     let end = *cuts.end();
     let mut production = zebes::admit_seed(rom, &previous)?;
     let mut held = 0u64;
@@ -36,10 +42,10 @@ pub(crate) fn play(
             return Err(data_failure(Some(cut), "played flight row join"));
         }
         if let Err(outcome) = zebes::play_cut(&mut production, &previous, &current, cut) {
-            return Ok(rows.report((row, start), SEED, (held, Stop::At(outcome))));
+            return Ok(rows.report(report_seed, held, Stop::At(outcome)));
         }
         held = held.saturating_add(1);
         previous = current;
     }
-    Ok(rows.report((row, start), SEED, (held, Stop::End)))
+    Ok(rows.report(report_seed, held, Stop::End))
 }

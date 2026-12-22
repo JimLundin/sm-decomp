@@ -76,6 +76,13 @@ pub(crate) struct Rows<'a> {
     pub(super) samples: BTreeMap<u64, Option<super::tests::Handoff>>,
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct ReportSeed<'a> {
+    pub(super) row: &'a str,
+    pub(super) start: u64,
+    pub(super) seed_held: &'static [&'static str],
+}
+
 pub(crate) struct SeededCuts {
     pub(crate) seed: FrameRecord,
     pub(crate) cuts: std::ops::RangeInclusive<u64>,
@@ -212,9 +219,13 @@ impl<'a> Rows<'a> {
 
     pub(super) fn report(
         &self,
-        (row, start): (&str, u64),
-        seed_held: &'static [&'static str],
-        (held, stop): (u64, super::Stop),
+        ReportSeed {
+            row,
+            start,
+            seed_held,
+        }: ReportSeed<'_>,
+        held: u64,
+        stop: super::Stop,
     ) -> super::Report {
         super::Report {
             row: row.to_owned(),

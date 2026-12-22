@@ -2,7 +2,11 @@ pub(crate) mod delivery;
 pub(crate) mod indexed;
 
 use super::platform::{Controller, finished, polled};
-use super::{Report, Stop, rows::Rows, word};
+use super::{
+    Report, Stop,
+    rows::{ReportSeed, Rows},
+    word,
+};
 use crate::replay::compare::Observation;
 use crate::replay::music_request;
 use crate::replay::readers::ExpectedCut;
@@ -326,6 +330,11 @@ pub(crate) fn play(
     } else {
         SEED_HELD
     };
+    let report_seed = ReportSeed {
+        row,
+        start,
+        seed_held,
+    };
     let admitted = word(&seed.wram, LANGUAGE).and_then(|language| {
         let selected_language = match language {
             0 => Language::English,
@@ -346,27 +355,19 @@ pub(crate) fn play(
     let state = match admitted {
         Ok(state) => state,
         Err(outcome) => {
-            return Ok(rows.report(
-                (row, start),
-                seed_held,
-                (0, Stop::At(super::at(start, outcome))),
-            ));
+            return Ok(rows.report(report_seed, 0, Stop::At(super::at(start, outcome))));
         }
     };
     let controller = match Controller::seeded(&seed.wram) {
         Ok(controller) => controller,
         Err(outcome) => {
-            return Ok(rows.report(
-                (row, start),
-                seed_held,
-                (0, Stop::At(super::at(start, outcome))),
-            ));
+            return Ok(rows.report(report_seed, 0, Stop::At(super::at(start, outcome))));
         }
     };
     let script = playback(state, &seed)?;
     let run = match Run::admit(script, content, reading, start) {
         Ok(run) => run,
-        Err(outcome) => return Ok(rows.report((row, start), seed_held, (0, Stop::At(outcome)))),
+        Err(outcome) => return Ok(rows.report(report_seed, 0, Stop::At(outcome))),
     };
     let (held, stop) = through(
         run,
@@ -378,7 +379,7 @@ pub(crate) fn play(
             controller,
         },
     )?;
-    Ok(rows.report((row, start), seed_held, (held, stop)))
+    Ok(rows.report(report_seed, held, stop))
 }
 
 struct Playback {

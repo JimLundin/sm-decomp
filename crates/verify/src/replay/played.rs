@@ -63,6 +63,7 @@ use platform::{
     Controller, fetch_under_way, finished, music_reply, parity, passage_sounds, polled,
 };
 use rooms::doors::{Doors, PassagePublication};
+use rows::ReportSeed;
 use std::path::Path;
 
 const ROOM_SEED: &[&str] = &[
@@ -242,12 +243,38 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
             },
         );
     }
+    play_ordinary(
+        sources,
+        &mut rows,
+        row,
+        rows::SeededCuts {
+            seed,
+            cuts: start..=end,
+        },
+    )
+}
+
+fn play_ordinary(
+    sources: &Sources,
+    rows: &mut rows::Rows<'_>,
+    row: &str,
+    rows::SeededCuts { seed, cuts }: rows::SeededCuts,
+) -> Result<Report, Outcome> {
+    let (start, end) = cuts.into_inner();
     let content = ordinary::Content::load(&sources.rom)?;
     let witnesses = rows.witnesses()?;
     let mut run = match Run::from_record(&seed, &content, &witnesses) {
         Ok(run) => run,
         Err(outcome) => {
-            return Ok(rows.report((row, start), &[], (0, Stop::At(at(start, outcome)))));
+            return Ok(rows.report(
+                ReportSeed {
+                    row,
+                    start,
+                    seed_held: &[],
+                },
+                0,
+                Stop::At(at(start, outcome)),
+            ));
         }
     };
     if witnesses.health_tail.intersects(row, start, end) {
@@ -266,10 +293,16 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
     }
     let preparing = run.view()?.state.arrival.preparing();
     let seed_held = if preparing { ARRIVAL_SEED } else { ROOM_SEED };
+    let report_seed = ReportSeed {
+        row,
+        start,
+        seed_held,
+    };
+
     let controller = match seed_controller(&seed) {
         Ok(controller) => controller,
         Err(outcome) => {
-            return Ok(rows.report((row, start), seed_held, (0, Stop::At(at(start, outcome)))));
+            return Ok(rows.report(report_seed, 0, Stop::At(at(start, outcome))));
         }
     };
     let mut battery = if preparing {
@@ -278,12 +311,12 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
         match seed::Battery::load(&seed, content.assets.save.clone()) {
             Ok(battery) => Some(battery),
             Err(outcome) => {
-                return Ok(rows.report((row, start), seed_held, (0, Stop::At(at(start, outcome)))));
+                return Ok(rows.report(report_seed, 0, Stop::At(at(start, outcome))));
             }
         }
     };
     let (held, stop) = run.through_observing(
-        &mut rows,
+        rows,
         rows::Playback::new(seed, controller, start.saturating_add(1)..=end),
         |record, cut| {
             let Some(saved) = &mut battery else {
@@ -292,7 +325,7 @@ pub fn play(sources: &Sources, row: &str, start: u64, end: u64) -> Result<Report
             saved.held(record, cut)
         },
     )?;
-    Ok(rows.report((row, start), seed_held, (held, stop)))
+    Ok(rows.report(report_seed, held, stop))
 }
 
 fn seed_controller(seed: &FrameRecord) -> Result<Controller, Outcome> {
