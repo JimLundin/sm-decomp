@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/shell/repository_data.py","span":{"start":{"line":137,"column":0},"end":{"line":137,"column":0}},"rule":"unused","message":"unused variable 'category' (60% confidence)"}]},"commit":"9094b9e4b655414fb09e8738579b1110f1ee0c96"}

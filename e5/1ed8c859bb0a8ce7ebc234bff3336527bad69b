@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"dashboard/src/overview.test.ts","span":{"start":{"line":55,"column":0},"end":{"line":55,"column":0}},"rule":"vitest(prefer-lowercase-title)","message":"Enforce lowercase test names"}]},"commit":"37e23a418d7c96073543f64a483fb300547379ee"}

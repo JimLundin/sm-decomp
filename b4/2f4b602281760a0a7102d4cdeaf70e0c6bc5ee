@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/clean/types/src/save_files.rs","span":{"start":{"line":11,"column":0},"end":{"line":11,"column":0}},"rule":"construct-item-macro-rules","message":"a `macro_rules!` definition, which generates code that no type signature describes; fix: write a function"}]},"commit":"aa5bcc3e8cd89cb5bfa18b534c592e5ff750b20b"}

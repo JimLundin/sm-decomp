@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/lane/shell/land.py","span":{"start":{"line":413,"column":0},"end":{"line":413,"column":0}},"rule":"direct-io","message":"`shutil.rmtree` does I/O outside an async body; fix: move the call into an async `@effect` function"}]},"commit":"e80aec4c59eb8405d784270771d1612da9492944"}

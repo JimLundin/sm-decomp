@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/clean/flow/tests/entry_fixture/mod.rs","span":{"start":{"line":5,"column":0},"end":{"line":5,"column":0}},"rule":"clippy::struct_excessive_bools","message":"more than 0 bools in a struct"}]},"commit":"9504ee7631ba2d26c87f425ae6db3789c1e68dfa"}

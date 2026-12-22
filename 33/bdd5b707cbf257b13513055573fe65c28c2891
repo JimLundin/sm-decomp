@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/ci/core/video_write.py","span":{"start":{"line":139,"column":0},"end":{"line":139,"column":0}},"rule":"IMM007","message":"raw element access; fix: use a named field, mapping lookup, iteration, or unpacking"}]},"commit":"4ffa6a4ecef62904e9c701bbe66fb25e1ca1e942"}

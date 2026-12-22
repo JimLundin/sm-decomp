@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/oracle/src/cli.rs","span":{"start":{"line":13,"column":0},"end":{"line":13,"column":0}},"rule":"construct-type-never","message":"the `!` type marks code that never returns, such as a panic, an exit the caller can't handle; fix: return a `Result` with an error of ours"}]},"commit":"aa5bcc3e8cd89cb5bfa18b534c592e5ff750b20b"}

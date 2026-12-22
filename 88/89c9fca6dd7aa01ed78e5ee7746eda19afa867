@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/game/src/production/movement_touchdown.rs","span":{"start":{"line":47,"column":0},"end":{"line":47,"column":0}},"rule":"clippy::too_many_arguments","message":"this function has too many arguments (5/4)"}]},"commit":"b1b1e8a841979796eb1e0ebecfc3dfa0fa07c4cb"}

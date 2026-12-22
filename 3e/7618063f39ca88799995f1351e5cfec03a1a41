@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/ci/shell/steps.py","span":{"start":{"line":452,"column":0},"end":{"line":452,"column":0}},"rule":"STR002:required_checks","message":"`required_checks` has cognitive complexity 11, above 10; flatten it"}]},"commit":"08f56e4f8c02d419cba2fdd76c365042a3316ba3"}

@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/ci/shell/resolved.py","span":{"start":{"line":100,"column":0},"end":{"line":100,"column":0}},"rule":"STR002:findings","message":"`findings` has cognitive complexity 18, above 10; flatten it"}]},"commit":"ade1aa04cf603b71312ecd358985c3b6e263c860"}

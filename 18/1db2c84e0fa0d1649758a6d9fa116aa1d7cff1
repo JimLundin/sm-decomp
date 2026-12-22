@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/clean/save_files/tests/vectors/main.rs","span":{"start":{"line":623,"column":0},"end":{"line":623,"column":0}},"rule":"construct-type-infer","message":"an `_` type, which leaves to inference a type the reader needs written; fix: write the type out"}]},"commit":"fefe5b582c83292d0aebee5abf3d37ce3dcf6a71"}

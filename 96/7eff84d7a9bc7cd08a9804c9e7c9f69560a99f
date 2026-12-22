@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/game/src/weapons_projectiles_bridge.rs","span":{"start":{"line":33,"column":0},"end":{"line":33,"column":0}},"rule":"construct-item-macro-rules","message":"a `macro_rules!` definition, which generates code that no type signature describes; fix: write a function"}]},"commit":"fefe5b582c83292d0aebee5abf3d37ce3dcf6a71"}

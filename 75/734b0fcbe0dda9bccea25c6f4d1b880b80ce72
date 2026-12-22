@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/ci/shell/codebase.py","span":{"start":{"line":98,"column":0},"end":{"line":98,"column":0}},"rule":"PLR0915","message":"Too many statements (21 > 20)"}]},"commit":"d2ee8d7b35093731a6044fb336dfdd97c9a1f85f"}

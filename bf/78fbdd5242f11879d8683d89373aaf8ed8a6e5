@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/clean/collision/tests/contact_vectors.rs","span":{"start":{"line":245,"column":0},"end":{"line":245,"column":0}},"rule":"clippy::excessive_nesting","message":"this block is too nested"}]},"commit":"0259cca7907d10ba8498ed5fd556228083cc8c05"}

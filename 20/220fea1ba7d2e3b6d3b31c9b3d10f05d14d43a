@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/shell/worktree_lock.py","span":{"start":{"line":36,"column":0},"end":{"line":36,"column":0}},"rule":"direct-io","message":"`pathlib.Path.open` does I/O outside an async body; fix: move the call into an async `@effect` function"}]},"commit":"e80aec4c59eb8405d784270771d1612da9492944"}

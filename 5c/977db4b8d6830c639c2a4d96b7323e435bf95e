@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/verify/src/replay/blackout/observe.rs","span":{"start":{"line":485,"column":0},"end":{"line":485,"column":0}},"rule":"clippy::assert_is_empty","message":"used `assert!` to check that a value is empty"}]},"commit":"e0f1a87d4c821e5a81c6153f1705d7937c040858"}

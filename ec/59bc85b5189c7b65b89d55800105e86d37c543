@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/clean/actors/tests/boss_ceres_ridley_slots.rs","span":{"start":{"line":454,"column":0},"end":{"line":454,"column":0}},"rule":"clippy::excessive_nesting","message":"this block is too nested"}]},"commit":"ade1aa04cf603b71312ecd358985c3b6e263c860"}

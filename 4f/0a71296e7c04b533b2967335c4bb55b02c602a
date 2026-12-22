@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/ci/core/witnesses.py","span":{"start":{"line":140,"column":0},"end":{"line":140,"column":0}},"rule":"mutation","message":"sm_tools.ci.core.witnesses.x_passed__mutmut_2: survived"}]},"commit":"e5d5806cacdaf61b9255cd5d7897d3dc9dbbf932"}

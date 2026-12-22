@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/game/src/exact/enemy_tiles.rs","span":{"start":{"line":25,"column":0},"end":{"line":25,"column":0}},"rule":"clippy::disallowed_methods","message":"use of a disallowed method `bool::then_some`"}]},"commit":"4e8acc426c5ebcf261e16c4c1ed0adf37baf2ce2"}

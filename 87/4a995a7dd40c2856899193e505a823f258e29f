@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/verify/src/replay/played/tests.rs","span":{"start":{"line":628,"column":0},"end":{"line":628,"column":0}},"rule":"clippy::option_if_let_else","message":"use Option::map_or instead of an if let/else"}]},"commit":"692233bf542bf5069a4612d9bb8c20a6015989d3"}

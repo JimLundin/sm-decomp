@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/repository/core/markdown.py","span":{"start":{"line":113,"column":0},"end":{"line":113,"column":0}},"rule":"mutation","message":"sm_tools.repository.core.markdown.x_link_closes__mutmut_11: survived"}]},"commit":"01fa23cf8de42353598388e42f18417acc983ca6"}

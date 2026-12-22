@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/ci/core/game_source.py","span":{"start":{"line":10,"column":0},"end":{"line":10,"column":0}},"rule":"mutation","message":"sm_tools.ci.core.game_source.x_quoted__mutmut_12: survived"}]},"commit":"01fa23cf8de42353598388e42f18417acc983ca6"}

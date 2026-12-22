@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/oracle/shell/relock.py","span":{"start":{"line":750,"column":0},"end":{"line":750,"column":0}},"rule":"STR002:check_old_states","message":"`check_old_states` has cognitive complexity 12, above 10; flatten it"}]},"commit":"ade1aa04cf603b71312ecd358985c3b6e263c860"}

@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/clean/actors/src/effect.rs","span":{"start":{"line":136,"column":0},"end":{"line":136,"column":0}},"rule":"clippy::arithmetic_side_effects","message":"arithmetic operation that can potentially result in unexpected side-effects"}]},"commit":"22536bcb8c4c755742c29d2d23d822650dcf77a3"}

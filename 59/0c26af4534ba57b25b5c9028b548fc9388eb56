@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/clean/flow/tests/screens_departure_vectors.rs","span":{"start":{"line":164,"column":0},"end":{"line":164,"column":0}},"rule":"clippy::option_if_let_else","message":"use Option::map_or instead of an if let/else"}]},"commit":"9504ee7631ba2d26c87f425ae6db3789c1e68dfa"}

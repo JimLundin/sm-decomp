@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/clean/rooms/src/doors/passage.rs","span":{"start":{"line":108,"column":0},"end":{"line":108,"column":0}},"rule":"construct-expr-const-block","message":"a `const` block, which computes a value inside an expression without naming it; fix: name the value in a `const` item"}]},"commit":"aa5bcc3e8cd89cb5bfa18b534c592e5ff750b20b"}

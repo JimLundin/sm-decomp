@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/game/src/production/played/front_end/options.rs","span":{"start":{"line":14,"column":0},"end":{"line":14,"column":0}},"rule":"clippy::disallowed_methods","message":"use of a disallowed method `core::option::Option::map_or`"}]},"commit":"e6501490967244dd3912da2d167343fe90aa2a58"}

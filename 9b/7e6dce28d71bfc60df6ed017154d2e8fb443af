@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/faults/core/selectable_faults.py","span":{"start":{"line":242,"column":0},"end":{"line":242,"column":0}},"rule":"mutation","message":"sm_tools.faults.core.selectable_faults.x_named_error__mutmut_23: survived"}]},"commit":"b7d3475000e12b82bc4ed15cc1dc9df5b97121fd"}

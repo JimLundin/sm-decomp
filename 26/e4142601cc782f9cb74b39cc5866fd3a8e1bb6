@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"dashboard/src/overview.tsx","span":{"start":{"line":2,"column":0},"end":{"line":2,"column":0}},"rule":"eslint(sort-imports)","message":"Imports should be sorted alphabetically."}]},"commit":"37e23a418d7c96073543f64a483fb300547379ee"}

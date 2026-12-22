@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/faults/core/check_mutants.py","span":{"start":{"line":109,"column":0},"end":{"line":109,"column":0}},"rule":"STR002:scenarios","message":"`scenarios` has cognitive complexity 12, above 10; flatten it"}]},"commit":"afa5bf630e659b662628a1671b2385bc1155e261"}

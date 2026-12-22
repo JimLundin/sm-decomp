@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/oracle/core/scenario_seeds.py","span":{"start":{"line":75,"column":0},"end":{"line":75,"column":0}},"rule":"unused","message":"unused variable 'note' (60% confidence)"}]},"commit":"9a3a86cf833400e1cf2a760c6624bbb97ff2397a"}

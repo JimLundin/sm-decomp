@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/tests/oracle/test_variation.py","span":{"start":{"line":4,"column":0},"end":{"line":4,"column":0}},"rule":"S404","message":"`subprocess` module is possibly insecure"}]},"commit":"6e5c2667c4901651914d42913ef7c732b8a70da6"}

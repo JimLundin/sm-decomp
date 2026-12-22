@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/clean/sound/src/admission.rs","span":{"start":{"line":185,"column":0},"end":{"line":185,"column":0}},"rule":"clippy::excessive_nesting","message":"this block is too nested"}]},"commit":"403a1de27016d6ccc8fba663fb17b8df12ab746f"}

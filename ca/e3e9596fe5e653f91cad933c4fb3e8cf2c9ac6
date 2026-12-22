@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/ci/core/named_cases.py","span":{"start":{"line":90,"column":0},"end":{"line":90,"column":0}},"rule":"STR002:numeric_observation","message":"`numeric_observation` has cognitive complexity 11, above 10; flatten it"}]},"commit":"ade1aa04cf603b71312ecd358985c3b6e263c860"}

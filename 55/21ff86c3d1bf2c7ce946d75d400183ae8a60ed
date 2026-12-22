@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/clean/scenes/src/title.rs","span":{"start":{"line":66,"column":0},"end":{"line":66,"column":0}},"rule":"construct-item-struct-unit","message":"a unit struct, a type that carries no data; fix: make it a variant of an enum of ours, or a struct with named fields"}]},"commit":"fefe5b582c83292d0aebee5abf3d37ce3dcf6a71"}

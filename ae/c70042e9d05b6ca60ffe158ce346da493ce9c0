@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/game/src/production/played.rs","span":{"start":{"line":452,"column":0},"end":{"line":452,"column":0}},"rule":"clippy::too_many_arguments","message":"this function has too many arguments (5/4)"}]},"commit":"4e8acc426c5ebcf261e16c4c1ed0adf37baf2ce2"}

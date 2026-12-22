@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/clean/projectiles/src/tests.rs","span":{"start":{"line":2031,"column":0},"end":{"line":2031,"column":0}},"rule":"clippy::disallowed_methods","message":"use of a disallowed method `core::option::Option::map_or`"}]},"commit":"ade1aa04cf603b71312ecd358985c3b6e263c860"}

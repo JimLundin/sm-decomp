@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/faults/core/check_mutants.py","span":{"start":{"line":229,"column":0},"end":{"line":229,"column":0}},"rule":"mutation","message":"sm_tools.faults.core.check_mutants.x_after_fences__mutmut_5: survived"}]},"commit":"c26cc7187235ccd371449b35b13884d38e4a303a"}

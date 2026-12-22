@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/ci/core/mechanisms.py","span":{"start":{"line":127,"column":0},"end":{"line":127,"column":0}},"rule":"mutation","message":"sm_tools.ci.core.mechanisms.x_closes__mutmut_6: survived"}]},"commit":"c26cc7187235ccd371449b35b13884d38e4a303a"}

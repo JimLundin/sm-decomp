@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"crates/verify/src/replay/blackout/observe.rs","span":{"start":{"line":484,"column":0},"end":{"line":484,"column":0}},"rule":"clippy::chunks_exact_to_as_chunks","message":"using `chunks_exact_mut` with a constant chunk size"}]},"commit":"09cca79951632863f2ca64a267ead27b8b3ed137"}

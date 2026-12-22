@@ -1,0 +1,1 @@
+{"outcome":{"kind":"failed","findings":[{"path":"tools/src/sm_tools/ci/shell/resolved.py","span":{"start":{"line":179,"column":0},"end":{"line":179,"column":0}},"rule":"STR002:review_sites","message":"`review_sites` has cognitive complexity 21, above 10; flatten it"}]},"commit":"403a1de27016d6ccc8fba663fb17b8df12ab746f"}
