@@ -248,6 +248,16 @@ where
     assert_eq!(save(&restored), saved);
     restored
 }
+
+fn root_note(track: &mut TrackContent) -> &mut MusicEvent {
+    track
+        .phrases
+        .first_mut()
+        .expect("root phrase")
+        .get_mut(1)
+        .expect("note after timing")
+}
+
 #[test]
 fn restore_musical_pitch_at_saved_boundaries() {
     assert_eq!(MusicalPitch::new(18), None);
@@ -258,14 +268,24 @@ fn restore_musical_pitch_at_saved_boundaries() {
     };
     for pitch in [19, 51] {
         let mut content = invented_content();
-        content.tracks[0].phrases[0][1] = MusicEvent::Sustain;
-        content.tracks[1].phrases[0][1] = MusicEvent::Tone(mp(pitch));
+        let [sustaining, sounding] = content
+            .tracks
+            .first_chunk_mut()
+            .expect("sustaining and sounding tracks");
+        *root_note(sustaining) = MusicEvent::Sustain;
+        *root_note(sounding) = MusicEvent::Tone(mp(pitch));
         let restored_content = restore_pitch(&content);
         let mut audio = new_audio();
-        audio.song.tracks[0].pitch = mp(pitch);
+        audio
+            .song
+            .tracks
+            .first_mut()
+            .expect("sustaining track")
+            .pitch = mp(pitch);
         play(&mut audio, &restored_content, &[], one_music_turn);
-        assert_eq!(audio.song.tracks[0].pitch, mp(pitch));
-        assert_eq!(audio.song.tracks[1].pitch, mp(pitch));
+        let [sustained, sounded] = audio.song.tracks.first_chunk().expect("two playing tracks");
+        assert_eq!(sustained.pitch, mp(pitch));
+        assert_eq!(sounded.pitch, mp(pitch));
         let mut restored = restore_pitch(&audio);
         play(&mut restored, &restored_content, &[], one_music_turn);
         play(&mut audio, &restored_content, &[], one_music_turn);
@@ -283,20 +303,23 @@ fn restore_effect_pitch_at_saved_boundaries() {
     };
     for pitch in [0, 71] {
         let mut content = invented_content();
-        content
+        let spin = content
             .effects
             .get_mut(&CueId::PlainSpin)
-            .expect("spin clip")
-            .parts[0]
-            .spans[0]
-            .pitch = ep(pitch);
+            .expect("spin clip");
+        let part = spin.parts.first_mut().expect("spin part");
+        part.spans.first_mut().expect("spin span").pitch = ep(pitch);
         let restored_content = restore_pitch(&content);
         let mut audio = new_audio();
         audio.sender.request_lines[SoundGroup::Action] = Request::Cue(CueId::PlainSpin);
         let action = &mut audio.groups[SoundGroup::Action];
         action.staged = Request::Cue(CueId::PlainSpin);
         action.handled = action.staged;
-        action.history[0] = ReleaseMemory::Active(positive(2));
+        let first_voice = action
+            .history
+            .first_mut()
+            .expect("first action voice history");
+        *first_voice = ReleaseMemory::Active(positive(2));
         action.playback = Playback::Active {
             cue: CueId::PlainSpin,
             parts: Vec::from([PartState::Live(LivePart {
