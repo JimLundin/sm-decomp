@@ -144,6 +144,10 @@ def _contexts(source: Source) -> CountedContexts:
     return tally(_context(source, line) for line in source.by_number)
 
 
+def _contains_identifier(lines: OrderedSequence[str]) -> bool:
+    return any(character.isalnum() for line in lines for character in line)
+
+
 def _confirmed_line(
     source: SourcePair,
     base_line: int,
@@ -161,12 +165,8 @@ def _confirmed_line(
         and base_contexts.get(before) == head_contexts.get(after) == 1
     )
     shared_neighbor = (
-        bool(before.above and after.above)
-        and next(reversed(before.above)) == next(reversed(after.above))
-    ) or (
-        bool(before.below and after.below)
-        and next(iter(before.below)) == next(iter(after.below))
-    )
+        before.above == after.above and _contains_identifier(before.above)
+    ) or (before.below == after.below and _contains_identifier(before.below))
     unique_line = (
         base_count.get(before.text) == head_count.get(before.text) == 1
     )

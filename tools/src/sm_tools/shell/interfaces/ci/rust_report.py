@@ -45,7 +45,7 @@ EXPECTED: Final = FrozenOrderedSet((
 
 class Occurrence(TypedDict, extra_items=JsonValue):
     path: PurePosixPath
-    line: int
+    line: int | None
     rule: str
     message: str
 
@@ -75,6 +75,12 @@ class Snapshot:
 
 def occurrence(row: Occurrence) -> Finding:
     path = row.get("path")
+    line = row.get("line")
+    if line is None:
+        message = (
+            f"Cannot locate Rust audit finding {row.get('rule')} in {path}"
+        )
+        raise SystemExit(message)
     match path.parts:
         case ("crates", "clean", owner, *_) | ("crates", owner, *_):
             crate = owner
@@ -85,7 +91,7 @@ def occurrence(row: Occurrence) -> Finding:
         raise SystemExit(message)
     return Finding(
         path=path,
-        line=row.get("line"),
+        line=line,
         rule=row.get("rule"),
         message=row.get("message"),
         crate=crate,
@@ -226,12 +232,13 @@ def compare_revisions(
         raise SystemExit(message)
     old = scan(standards, before)
     new = scan(standards, after)
+    renames = FrozenOrderedDict(renamed_files(before, after))
     result = compare_findings(
         old.findings,
         new.findings,
         base_sources=old.sources,
         head_sources=new.sources,
-        renames=FrozenOrderedDict(renamed_files(before, after)),
+        renames=renames,
     )
     revisions = f"Base `{before}` · Head `{after}` · Standards `{pin}`\n\n"
     write_text(report, revisions + render_comparison(result))

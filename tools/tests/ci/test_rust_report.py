@@ -56,3 +56,11 @@ def test_partial_or_uncontrolled_audits_cannot_establish_a_delta(
 ) -> None:
     with pytest.raises(SystemExit):
         _ = audit_findings(data, status)
+
+
+def test_unlocated_policy_findings_identify_the_rule_and_file() -> None:
+    stale = b'{"rule":"stale-exception","path":"exceptions.toml","line":null,"message":"stale"}'
+    with pytest.raises(
+        SystemExit, match=r"stale-exception in exceptions\.toml"
+    ):
+        _ = audit_findings(rules(SYNTAX, COMPILER, stale) + RUN, 1)
