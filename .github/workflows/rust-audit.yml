@@ -1,5 +1,8 @@
 name: Rust source audit
 
+# Run the audit on committed HEAD with STANDARDS set to the pinned checkout.
+# Use clean-room repair lanes for model changes. Once all findings are resolved,
+# restore "rules" to the required Rust checks in checks.toml.
 on:
   schedule:
     - cron: '43 4 * * *'
@@ -16,6 +19,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: ./.github/actions/tools
       - name: Install the repository toolchain
         run: rustup toolchain install

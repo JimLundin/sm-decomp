@@ -3,7 +3,7 @@ specs = "docs/behaviours"
 [[part]]
 language = "rust"
 path = "."
-# Exceptions enforces workspace lint settings, test layout and suppressions.
+# The exceptions check enforces workspace lint settings, test layout and suppressions.
 # Restore "rules" here when the separate ci-steps rust-audit passes.
 checks = ["exceptions", "format", "lint", "test", "workflows", "doc-links", "markdown"]
 test-files = ["SM_ROM", "SM_LOCK"]

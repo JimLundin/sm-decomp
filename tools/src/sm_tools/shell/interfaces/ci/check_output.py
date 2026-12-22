@@ -82,6 +82,7 @@ def audit_line(state: AuditState, line: str) -> AuditState:
         _ = sys.stderr.write(line)
         return state
     _ = sys.stdout.write(line)
+    _ = sys.stderr.writelines(f"{error}\n" for error in found.get("errors", ()))
     match state, found:
         case "pending", {
             "record": "check",

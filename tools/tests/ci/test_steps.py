@@ -437,6 +437,10 @@ def fake_fixture_checker(root: Path, install: Path) -> None:
         root / "uv",
         f"""#!/bin/sh
 set -eu
+if [ "$1" = sync ]; then
+    test -z "${{SM_ROM+x}}"
+    exit 0
+fi
 test "$SM_ROM" = '{install / "sm.smc"}'
 test "$SM_CACHE" = '{install / "cache"}'
 test "$SM_LOCK" = "$PWD/scenarios/locks/lsnes.toml"
@@ -492,6 +496,8 @@ from pathlib import Path
 from sys import argv
 from os import environ
 from tomllib import loads
+if argv[1] == "sync":
+    raise SystemExit(0)
 config = loads(Path("checks.toml").read_text())
 rust, dashboard, python = config["part"]
 assert dashboard == {{"language": "typescript", "path": "dashboard"}}
@@ -566,9 +572,14 @@ from os import environ
 from pathlib import Path
 from sys import argv
 from tomllib import loads
+assert not {{"GH_TOKEN", "GITHUB_TOKEN", "SM_ROM", "SM_REPLAY_DATA", "UV_PROJECT_ENVIRONMENT"}} & environ.keys()
+if argv[1] == "sync":
+    assert argv[2:] == ["--locked", "--all-packages", "--all-groups", "--quiet"]
+    Path(".venv").mkdir()
+    raise SystemExit(0)
+assert Path(".venv").is_dir()
 assert argv[5:7] == ["--project", "/s/checks"]
 assert argv[10:] == ["checks", "run", "--static", "."]
-assert not {{"GH_TOKEN", "GITHUB_TOKEN", "SM_ROM", "SM_REPLAY_DATA"}} & environ.keys()
 rust, dashboard, python = loads(Path("checks.toml").read_text())["part"]
 assert rust["checks"] == ["rules"] and rust["path"] == "."
 assert python["checks"] == ["lint", "test"]
@@ -587,6 +598,7 @@ raise SystemExit({status})
             "GITHUB_TOKEN": "fixture",
             "SM_ROM": "private-path",
             "STANDARDS": "/s",
+            "UV_PROJECT_ENVIRONMENT": "/other",
         }),
     )
     assert done.returncode == expected, done.stderr

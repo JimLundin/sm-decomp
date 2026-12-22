@@ -332,19 +332,28 @@ def source_checks(
         text,
         encoding="utf-8",
     )
-    clean = FrozenOrderedDict(
-        (name, value)
-        for name, value in environment.items()
-        if name not in FORK_OMISSIONS
-    )
     with build_lock(checkout):
         if mode == "rust-audit":
             return rust_audit(
                 checks_command(standards, "run", "--static", "."),
                 cwd=checkout,
-                env=clean,
+                env=environment,
             )
-        return run_checks(standards, clean, cwd=checkout)
+        return run_checks(standards, environment, cwd=checkout)
+
+
+def isolated_environment() -> FrozenOrderedDict[str, str]:
+    return FrozenOrderedDict(
+        (name, value)
+        for name, value in os.environ.items()
+        if name
+        not in {
+            "GH_TOKEN",
+            "GITHUB_TOKEN",
+            "UV_PROJECT_ENVIRONMENT",
+            "VIRTUAL_ENV",
+        }
+    )
 
 
 def isolated_checks(
@@ -376,14 +385,26 @@ def isolated_checks(
             cwd=checkout,
             check=True,
         )
-        environment = FrozenOrderedDict(
+        environment = isolated_environment()
+        clean = FrozenOrderedDict(
             (name, value)
-            for name, value in os.environ.items()
-            if name not in {"GH_TOKEN", "GITHUB_TOKEN"}
+            for name, value in environment.items()
+            if name not in FORK_OMISSIONS
         )
+        if status := streamed(
+            "uv",
+            "sync",
+            "--locked",
+            "--all-packages",
+            "--all-groups",
+            "--quiet",
+            cwd=checkout,
+            env=clean,
+        ):
+            return status
         if mode != "trusted":
             return source_checks(
-                checkout, standards, mode=mode, environment=environment
+                checkout, standards, mode=mode, environment=clean
             )
         return checks(standards, cwd=checkout, env=environment, pins=pins)
 
