@@ -3,7 +3,7 @@ specs = "docs/behaviours"
 [[part]]
 language = "rust"
 path = "."
-checks = ["exceptions", "format", "lint", "test", "workflows", "doc-links", "markdown"]
+checks = ["exceptions", "rules", "format", "lint", "test", "workflows", "doc-links", "markdown"]
 test-files = ["SM_ROM", "SM_LOCK"]
 test-trees = ["SM_CACHE", "SM_AUDIO_NATIVE", "SM_CONNECTED_SOURCE", "SM_SEARCH_PACKET", "SM_TOUCH_PACKET"]
 
