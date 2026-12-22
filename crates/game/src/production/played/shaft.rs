@@ -105,7 +105,7 @@ impl EscapeShaft {
         turn.elevator
     }
 
-    pub(in crate::production) fn validate_cursor(&self, content: &Content) -> Result<(), Fault> {
+    fn validate_cursor(&self, content: &Content) -> Result<(), Fault> {
         content
             .shaft_track
             .as_ref()
@@ -160,6 +160,16 @@ impl EntryUpdate {
 }
 
 impl station::State {
+    pub(in crate::production) fn validate_shaft_cursor(
+        &self,
+        content: &Content,
+    ) -> Result<(), Fault> {
+        let Some(shaft) = &self.escape_shaft else {
+            return Ok(());
+        };
+        shaft.validate_cursor(content)
+    }
+
     pub(super) fn pad(
         &self,
         samus: &mut player::movement::Samus,

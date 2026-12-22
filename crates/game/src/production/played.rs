@@ -338,12 +338,7 @@ impl State {
         frame: Frame<'_>,
         (content, rules, sinks): (&Content, &Rules, PictureSinks),
     ) -> Result<Outputs, Fault> {
-        let _ = self
-            .station
-            .escape_shaft
-            .as_ref()
-            .map(|shaft| shaft.validate_cursor(content))
-            .transpose()?;
+        self.station.validate_shaft_cursor(content)?;
         let passing = frame.passing;
         let turn = play::RoomTurn::of(self.arrival.room_preparation(), &self.passage.doors);
         let mut output = turn.run(frame::RoomWork {
