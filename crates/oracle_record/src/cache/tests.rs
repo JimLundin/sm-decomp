@@ -1,25 +1,28 @@
 use super::*;
 use crate::lock::Start;
 use std::fmt::Write as _;
+use std::num::TryFromIntError;
 
 const SHA: &str = "36f9967524b6959d84129fe8fc770ce83127c08b51bfaf8dd066208e9383a172";
 const LSNES: &str = "1111111111111111111111111111111111111111111111111111111111111111";
 const SERVER: &str = "2222222222222222222222222222222222222222222222222222222222222222";
 
-fn frame(index: u64) -> FrameRecord {
-    let count = u8::try_from(index % 251).unwrap_or_default();
+fn frame(index: u64) -> Result<FrameRecord, TryFromIntError> {
+    let count = u8::try_from(index % 251)?;
+    // One byte stores the hundred-frame group, so the last valid index is 25,599.
+    let group = u8::try_from(index / 100)?;
     let mut wram = vec![0x55; 0x400];
     if let Some(byte) = wram.get_mut(0x123) {
         *byte = count;
     }
     if let Some(byte) = wram.get_mut(0x200) {
-        *byte = u8::try_from(index / 100).unwrap_or_default();
+        *byte = group;
     }
     let mut vram: Box<[u16]> = (0..0x100).collect();
     if let Some(word) = vram.get_mut(0x40) {
         *word = u16::from(count);
     }
-    FrameRecord::fixture(index, wram, vram, 0x20)
+    Ok(FrameRecord::fixture(index, wram, vram, 0x20))
 }
 
 fn row(frames: u64) -> Option<Row> {
@@ -45,7 +48,7 @@ fn lean_tier(root: &Path, row: &Row, frames: u64) -> std::io::Result<()> {
     for number in 0..frames {
         let offset = records.len();
         lean::encode(
-            &frame(number),
+            &frame(number).map_err(std::io::Error::other)?,
             &mut memories,
             lean::MemoryRecord::at(number),
             &mut records,
@@ -64,7 +67,15 @@ fn same(a: &FrameRecord, b: &FrameRecord) -> bool {
 }
 
 #[test]
-fn the_records_read_in_order_and_out_of_it() -> Result<(), std::num::TryFromIntError> {
+fn the_records_read_in_order_and_out_of_it() -> Result<(), TryFromIntError> {
+    for (number, count, group) in [(250, 250, 2), (251, 0, 2), (25_599, 248, 255)] {
+        let record = frame(number)?;
+        assert_eq!(record.wram.get(0x123), Some(&count));
+        assert_eq!(record.wram.get(0x200), Some(&group));
+        assert_eq!(record.vram.get(0x40), Some(&u16::from(count)));
+    }
+    assert!(frame(25_600).is_err());
+
     let key = u64::try_from(lean::KEY_INTERVAL)?;
     let frames = key.saturating_add(40);
     let row = row(frames).expect("invented row pins");
@@ -76,15 +87,12 @@ fn the_records_read_in_order_and_out_of_it() -> Result<(), std::num::TryFromIntE
         .map(|record| record.expect("a record").1)
         .collect();
     assert_eq!(in_order.len(), usize::try_from(frames).unwrap_or(0));
-    assert!(
-        in_order
-            .iter()
-            .zip(0..)
-            .all(|(read, number)| same(read, &frame(number)))
-    );
+    for (read, number) in in_order.iter().zip(0..) {
+        assert!(same(read, &frame(number)?), "frame {number}");
+    }
     for position in [frames.saturating_sub(1), 3, key.saturating_add(1), 0] {
         let read = cache.record(Frame(position)).expect("a record");
-        assert!(same(&read, &frame(position)), "frame {position}");
+        assert!(same(&read, &frame(position)?), "frame {position}");
     }
     for missing in [Frame(frames), Frame(u64::MAX)] {
         assert!(matches!(
@@ -133,8 +141,8 @@ fn check_mismatched_delta(corrupt: impl FnOnce(&mut Entry, &Entry)) {
         [Ok(_), Err(CacheError::Mismatch(first)), Err(CacheError::Mismatch(second))]
             if *first == bad && *second == bad
     ));
-    assert!(same(&past_broken, &frame(after_key.0)));
-    assert!(same(&recovered, &frame(0)));
+    assert!(same(&past_broken, &frame(after_key.0).unwrap()));
+    assert!(same(&recovered, &frame(0).unwrap()));
 }
 
 #[test]
