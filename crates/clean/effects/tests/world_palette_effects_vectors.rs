@@ -174,15 +174,23 @@ fn observed_cursor(shown: u16, left: u16) -> Cursor {
     }
 }
 
-fn colours(listed: &vector_file::Indexed<Colour>, mut palette: Palette) -> Palette {
-    for (&number, &colour) in &listed.0 {
-        palette.0[usize::from(number)] = colour;
+fn colours(
+    vector_file::Indexed(listed): &vector_file::Indexed<Colour>,
+    Palette(mut slots): Palette,
+) -> Palette {
+    for (&number, &colour) in listed {
+        slots[usize::from(number)] = colour;
     }
-    palette
+    Palette(slots)
 }
 
 fn read_file() -> VectorFile {
     vector_file::load("world-palette-effects").expect("the vector file reads")
+}
+
+struct CutOutput {
+    state: ColourEffectsState,
+    palette: Palette,
 }
 
 fn run(effects: &Effects, vector: &Vector) -> Result<(), String> {
@@ -212,21 +220,27 @@ fn run(effects: &Effects, vector: &Vector) -> Result<(), String> {
             finished_frames: vector.frames,
         },
     );
-    let (want_state, want_palette) = match &vector.expected {
+    let CutOutput {
+        state: want_state,
+        palette: Palette(want_slots),
+    } = match &vector.expected {
         Expected::Applied { state: after } => {
             result.map_err(|why| format!("cut refused: {why:?}"))?;
             check_state(&before_state, &effects.content, rules)
                 .map_err(|why| format!("before: a valid State refused, {why:?}"))?;
-            (
-                effects.state(after, rules),
-                colours(&after.palette, before_palette),
-            )
+            CutOutput {
+                state: effects.state(after, rules),
+                palette: colours(&after.palette, before_palette),
+            }
         }
         Expected::Unsupported(_) => {
             if result.is_ok() {
                 return Err(format!("cut should have been refused, got {result:?}"));
             }
-            (before_state, before_palette)
+            CutOutput {
+                state: before_state,
+                palette: before_palette,
+            }
         }
     };
     if state != want_state {
@@ -235,13 +249,17 @@ fn run(effects: &Effects, vector: &Vector) -> Result<(), String> {
             want_state.places, state.places
         ));
     }
-    let wrong: Vec<String> = (0..PALETTE_SLOTS)
-        .filter(|&number| palette.0[number] != want_palette.0[number])
-        .map(|number| {
+    let Palette(slots) = palette;
+    let wrong: Vec<String> = slots
+        .into_iter()
+        .zip(want_slots)
+        .enumerate()
+        .filter(|(_, (actual, expected))| actual != expected)
+        .map(|(number, (actual, expected))| {
             format!(
                 "colour {number}: want {:#06X}, got {:#06X}",
-                want_palette.0[number].bits(),
-                palette.0[number].bits()
+                expected.bits(),
+                actual.bits()
             )
         })
         .collect();
@@ -274,43 +292,65 @@ const fn on(step: usize, hold: Frames) -> Cursor {
 
 #[test]
 fn refused_cursor_leaves_the_whole_cut_as_supplied() {
+    struct RefusalCase {
+        id: &'static str,
+        cursor: Cursor,
+        requests: &'static [Request],
+    }
+
+    const CASES: &[RefusalCase] = &[
+        RefusalCase {
+            id: "C-restore-before-later",
+            cursor: Cursor {
+                at: At::Before(StepIndex(1)),
+                ..clip::START
+            },
+            requests: &[Request::StopAll],
+        },
+        RefusalCase {
+            id: "C-restore-before-longer",
+            cursor: Cursor {
+                hold: Frames::of::<2>(),
+                ..clip::START
+            },
+            requests: &[],
+        },
+        RefusalCase {
+            id: "C-restore-on-terminal",
+            cursor: on(2, Frames::ONE),
+            requests: &[],
+        },
+        RefusalCase {
+            id: "C-restore-with-repeat",
+            cursor: Cursor {
+                counter: Times::new(2),
+                ..on(0, Frames::ONE)
+            },
+            requests: &[],
+        },
+    ];
     let effects = Effects::new(&read_file().effects);
     let effect = effects.reference("Long");
     let rules = Rules::REFERENCE;
     let supplied_palette = Palette([Colour::new(13).unwrap(); PALETTE_SLOTS]);
-    let cases: [(_, _, &[Request]); 4] = [
-        (
-            "C-restore-before-later",
-            Cursor {
-                at: At::Before(StepIndex(1)),
-                ..clip::START
-            },
-            &[Request::StopAll],
-        ),
-        (
-            "C-restore-before-longer",
-            Cursor {
-                hold: Frames::of::<2>(),
-                ..clip::START
-            },
-            &[],
-        ),
-        ("C-restore-on-terminal", on(2, Frames::ONE), &[]),
-        (
-            "C-restore-with-repeat",
-            Cursor {
-                counter: Times::new(2),
-                ..on(0, Frames::ONE)
-            },
-            &[],
-        ),
-    ];
-    for (id, cursor, requests) in cases {
+    for &RefusalCase {
+        id,
+        cursor,
+        requests,
+    } in CASES
+    {
         let mut state = ColourEffectsState::all_free(rules.places);
-        state.places[0] = Place::Running(RunningEffect { effect, cursor });
+        *state.places.first_mut().unwrap() = Place::Running(RunningEffect { effect, cursor });
         let before = state.clone();
         let mut palette = supplied_palette.clone();
-        assert!(!effects.content[&effect].admits(cursor), "{id}");
+        assert!(
+            !effects
+                .content
+                .get(&effect)
+                .expect("authored effect")
+                .admits(cursor),
+            "{id}"
+        );
         let result = play_cut(
             &mut state,
             &mut palette,
@@ -329,6 +369,8 @@ fn refused_cursor_leaves_the_whole_cut_as_supplied() {
 
 #[test]
 fn restored_places_continue_with_their_stored_cursors() {
+    const LONG_DESTINATION: usize = 10;
+
     let effects = Effects::new(&read_file().effects);
     let long = effects.reference("Long");
     let beacon = effects.reference("Beacon");
@@ -360,27 +402,25 @@ fn restored_places_continue_with_their_stored_cursors() {
         },
     )
     .unwrap();
-    palette.0[10] = supplied;
+    let Palette(destinations) = &mut palette;
+    destinations[LONG_DESTINATION] = supplied;
 
     let text = toml::to_string(&state).unwrap();
     let mut restored: ColourEffectsState = toml::from_str(&text).unwrap();
     let mut restored_palette = palette.clone();
     assert_eq!(restored, state);
     check_state(&restored, cut.content, cut.rules).unwrap();
-    assert_eq!(
-        restored.places[0],
+    let running = [
         Place::Running(RunningEffect {
             effect: long,
             cursor: on(0, Frames::of::<3>()),
-        })
-    );
-    assert_eq!(
-        restored.places[1],
+        }),
         Place::Running(RunningEffect {
             effect: beacon,
             cursor: clip::START,
-        })
-    );
+        }),
+    ];
+    assert_eq!(restored.places.first_chunk(), Some(&running));
     for finished_frames in [0, 1, 2, 1, 1, 1] {
         let next = Cut {
             finished_frames,
@@ -391,15 +431,23 @@ fn restored_places_continue_with_their_stored_cursors() {
         assert_eq!(restored, state);
         assert_eq!(restored_palette, palette);
         if finished_frames == 0 {
-            assert_eq!(restored_palette.0[10], supplied);
+            let Palette(slots) = &restored_palette;
+            assert_eq!(slots[LONG_DESTINATION], supplied);
         }
     }
-    assert_eq!(restored.places[0], Place::Free);
-    assert_eq!(restored_palette.0[10], Colour::new(0x2222).unwrap());
+    assert_eq!(restored.places.first(), Some(&Place::Free));
+    let Palette(slots) = &restored_palette;
+    assert_eq!(slots[LONG_DESTINATION], Colour::new(0x2222).unwrap());
 }
 
 #[test]
 fn replacing_a_look_preserves_widths_timing_order_and_destinations() {
+    #[derive(Clone, Copy)]
+    struct LookColours {
+        original: [u16; 6],
+        changed: [u16; 6],
+    }
+
     let effects = Effects::new(&read_file().effects);
     let narrowing = effects.reference("Narrowing");
     let wide = effects.reference("Wide");
@@ -407,14 +455,20 @@ fn replacing_a_look_preserves_widths_timing_order_and_destinations() {
     let changed = changed_content.get_mut(&narrowing).unwrap();
     let replacement = [11, 12, 13].map(|bits| Colour::new(bits).unwrap());
     assert_eq!(
-        changed.replace_colours(StepIndex(0), &replacement[..1]),
+        changed.replace_colours(StepIndex(0), replacement.first_chunk::<1>().unwrap()),
         Err(ColourReplacementRefusal::WrongWidth),
     );
     assert_eq!(
         changed.replace_colours(StepIndex(2), &replacement),
         Err(ColourReplacementRefusal::MissingShow),
     );
-    assert_eq!(changed, &effects.content[&narrowing]);
+    assert_eq!(
+        changed,
+        effects
+            .content
+            .get(&narrowing)
+            .expect("original narrowing effect")
+    );
     changed.replace_colours(StepIndex(0), &replacement).unwrap();
 
     let original_cut = Cut {
@@ -438,13 +492,15 @@ fn replacing_a_look_preserves_widths_timing_order_and_destinations() {
     assert_eq!(original_palette, before);
     assert_eq!(changed_palette, before);
 
-    let cases = [
-        ([1, 2, 3, 4, 5, 6], [1, 2, 3, 11, 12, 13]),
-        ([1, 2, 3, 9, 5, 6], [1, 2, 3, 9, 12, 13]),
-        ([1, 2, 3, 9, 5, 6], [1, 2, 3, 9, 12, 13]),
-        ([1, 2, 3, 9, 5, 6], [1, 2, 3, 9, 12, 13]),
-    ];
-    for (original, changed_bits) in cases {
+    let after_first_frame = LookColours {
+        original: [1, 2, 3, 4, 5, 6],
+        changed: [1, 2, 3, 11, 12, 13],
+    };
+    let later_frames = LookColours {
+        original: [1, 2, 3, 9, 5, 6],
+        changed: [1, 2, 3, 9, 12, 13],
+    };
+    for colours in [after_first_frame, later_frames, later_frames, later_frames] {
         play_cut(
             &mut original_state,
             &mut original_palette,
@@ -467,12 +523,15 @@ fn replacing_a_look_preserves_widths_timing_order_and_destinations() {
         .unwrap();
         assert_eq!(original_state, changed_state);
         let expected = |bits: [u16; 6]| {
-            let mut palette = before.clone();
-            palette.0[250..].copy_from_slice(&bits.map(|value| Colour::new(value).unwrap()));
-            palette
+            let Palette(mut slots) = before;
+            slots
+                .get_mut(250..)
+                .expect("six destination colours from slot 250")
+                .copy_from_slice(&bits.map(|value| Colour::new(value).unwrap()));
+            Palette(slots)
         };
-        assert_eq!(original_palette, expected(original));
-        assert_eq!(changed_palette, expected(changed_bits));
+        assert_eq!(original_palette, expected(colours.original));
+        assert_eq!(changed_palette, expected(colours.changed));
     }
     assert_eq!(
         original_state,
