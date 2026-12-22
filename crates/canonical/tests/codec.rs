@@ -323,28 +323,30 @@ fn every_form_of_a_state_encodes_by_the_rules_and_decodes_back() {
 
 #[test]
 fn bytes_that_dont_hold_the_state_are_refused_by_the_codecs_errors() {
+    const PHASE_TAG: usize = 1;
+    const DOOR_TAG: usize = 2;
     let mut encoding = try_to_bytes(&busy()).unwrap().into_vec();
-    encoding[1] = 7;
+    let mut bad_phase = encoding.clone();
+    *bad_phase.get_mut(PHASE_TAG).expect("phase tag") = 7;
     assert_eq!(
-        from_raw_bytes::<Lift>(&encoding),
+        from_raw_bytes::<Lift>(&bad_phase),
         Err(DecodeError::UnknownVariant {
             type_name: "Phase",
             tag: 7
         })
     );
-    encoding[1] = 2;
-    encoding[2] = 2;
+    let mut bad_door = encoding.clone();
+    *bad_door.get_mut(DOOR_TAG).expect("door tag") = 2;
     assert_eq!(
-        from_raw_bytes::<Lift>(&encoding),
+        from_raw_bytes::<Lift>(&bad_door),
         Err(DecodeError::UnknownVariant {
             type_name: "Doors",
             tag: 2,
         })
     );
-    encoding[2] = 1;
-    let short = encoding.len() - 1;
+    let (_, truncated) = encoding.split_last().unwrap();
     assert_eq!(
-        from_raw_bytes::<Lift>(&encoding[..short]),
+        from_raw_bytes::<Lift>(truncated),
         Err(DecodeError::UnexpectedEnd)
     );
     encoding.push(0);
