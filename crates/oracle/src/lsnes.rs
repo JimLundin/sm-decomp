@@ -468,31 +468,44 @@ fn create_session_directory(parent: &Path, now: SystemTime) -> std::io::Result<P
         Err(error) => format!("-{}", error.duration().as_nanos()),
     };
     let prefix = format!("oracle-lsnes-{}-{elapsed}", std::process::id());
-    for attempt in 0..DIRECTORY_ATTEMPTS {
-        let directory = parent.join(format!("{prefix}-{attempt}"));
-        match std::fs::create_dir(&directory) {
-            Ok(()) => return Ok(directory),
-            Err(error) if error.kind() == ErrorKind::AlreadyExists => (),
-            Err(error) => return Err(error),
-        }
+    (0..DIRECTORY_ATTEMPTS)
+        .map(|attempt| parent.join(format!("{prefix}-{attempt}")))
+        .find_map(create_session)
+        .ok_or_else(|| {
+            std::io::Error::new(
+                ErrorKind::AlreadyExists,
+                "exhausted lsnes session directory names",
+            )
+        })?
+}
+
+fn create_session(path: PathBuf) -> Option<std::io::Result<PathBuf>> {
+    match std::fs::create_dir(&path) {
+        Ok(()) => Some(Ok(path)),
+        Err(error) if error.kind() == ErrorKind::AlreadyExists => None,
+        Err(error) => Some(Err(error)),
     }
-    Err(std::io::Error::new(
-        ErrorKind::AlreadyExists,
-        "exhausted lsnes session directory names",
-    ))
 }
 
 fn log_tail(path: &Path) -> String {
-    let bytes = match std::fs::read(path) {
-        Ok(bytes) if bytes.is_empty() => return "[empty]".into(),
-        Ok(bytes) => bytes,
-        Err(error) if error.kind() == ErrorKind::NotFound => return "[missing]".into(),
-        Err(error) => return format!("[unreadable: {error}]"),
-    };
-    let text = String::from_utf8_lossy(&bytes);
-    let mut lines: Vec<_> = text.lines().rev().take(20).collect();
-    lines.reverse();
-    lines.join("\n")
+    match std::fs::read(path) {
+        Ok(bytes) => last_lines(&bytes),
+        Err(error) if error.kind() == ErrorKind::NotFound => "[missing]".into(),
+        Err(error) => format!("[unreadable: {error}]"),
+    }
+}
+
+fn last_lines(bytes: &[u8]) -> String {
+    if bytes.is_empty() {
+        "[empty]".into()
+    } else {
+        let text = String::from_utf8_lossy(bytes);
+        let lines: Vec<&str> = text.lines().collect();
+        lines
+            .get(lines.len().saturating_sub(20)..)
+            .unwrap_or_default()
+            .join("\n")
+    }
 }
 
 impl Lsnes {

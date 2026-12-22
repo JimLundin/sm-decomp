@@ -177,17 +177,19 @@ fn session_directory_retries_are_bounded() {
 const TEST_CHILD: &str = "SM_ORACLE_SESSION_TEST_CHILD";
 
 #[test]
-fn session_test_child() -> Result<(), &'static str> {
-    if std::env::var_os(TEST_CHILD).is_none() {
-        return Ok(());
+fn session_test_child() -> std::io::Result<()> {
+    if let Some(acknowledgement) = std::env::var_os(TEST_CHILD) {
+        let request = std::io::stdin().lines().next().transpose()?;
+        match request.as_deref() {
+            Some("Q") => std::fs::write(acknowledgement, "quit"),
+            _ => {
+                std::fs::create_dir(std::env::var_os("OH_LOG").unwrap())?;
+                Err(std::io::Error::other("synthetic child failure"))
+            }
+        }
+    } else {
+        Ok(())
     }
-    let mut request = String::new();
-    let _ = std::io::stdin().read_line(&mut request).unwrap();
-    if request.trim_end() == "Q" {
-        return Ok(());
-    }
-    std::fs::create_dir(std::env::var_os("OH_LOG").unwrap()).unwrap();
-    Err("synthetic child failure")
 }
 
 fn test_session(parent: &Path) -> Lsnes {
@@ -196,7 +198,8 @@ fn test_session(parent: &Path) -> Lsnes {
     let mut command = Command::new(std::env::current_exe().unwrap());
     let _ = command
         .args(["--exact", "lsnes::tests::session_test_child"])
-        .env(TEST_CHILD, "1");
+        .env_remove("RUST_TEST_NOCAPTURE")
+        .env(TEST_CHILD, parent.join("quit"));
     let mut session = Lsnes::launch(command, directory, stderr, None).unwrap();
     session.disposal = SessionDirectory::Remove;
     session
@@ -205,24 +208,21 @@ fn test_session(parent: &Path) -> Lsnes {
 #[test]
 fn successful_session_removes_its_directory() {
     let sandbox = super::protocol_tests::Sandbox::new();
-    let mut session = test_session(sandbox.path());
-    session.send("Q").unwrap();
-    assert_eq!(session.child.wait().unwrap().code(), Some(0));
-    drop(session);
-    assert_eq!(sandbox.path().read_dir().unwrap().count(), 0);
+    drop(test_session(sandbox.path()));
+    assert_eq!(std::fs::read(sandbox.path().join("quit")).unwrap(), b"quit");
+    assert_eq!(sandbox.path().read_dir().unwrap().count(), 1);
 }
 
 #[test]
-fn failure_retains_the_session_and_distinguishes_log_states() {
+fn failure_retains_the_session_and_distinguishes_log_states() -> Result<(), OracleError> {
     let sandbox = super::protocol_tests::Sandbox::new();
     let mut session = test_session(sandbox.path());
     let directory = session.directory.clone();
-    let Err(OracleError::Lsnes(failure)) = session.step(Pad(0)) else {
-        panic!("expected the original child failure");
-    };
-    let Cause::Exited = failure.cause else {
-        panic!("expected the child to exit");
-    };
+    let failure = match session.step(Pad(0)).unwrap_err() {
+        OracleError::Lsnes(failure) => Ok(failure),
+        other @ (OracleError::Rom | OracleError::State | OracleError::Watch) => Err(other),
+    }?;
+    assert_eq!(failure.cause.to_string(), "exited");
     assert_eq!(failure.step, 0);
     let status = session.child.wait().unwrap();
     assert_ne!(status.code(), Some(0));
@@ -236,4 +236,5 @@ fn failure_retains_the_session_and_distinguishes_log_states() {
     );
     drop(session);
     assert_eq!(directory.read_dir().unwrap().count(), 2);
+    Ok(())
 }
