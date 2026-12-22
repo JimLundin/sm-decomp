@@ -64,3 +64,9 @@ def test_unlocated_policy_findings_identify_the_rule_and_file() -> None:
         SystemExit, match=r"stale-exception in exceptions\.toml"
     ):
         _ = audit_findings(rules(SYNTAX, COMPILER, stale) + RUN, 1)
+
+
+def test_unavailable_audit_inputs_report_the_runner_error() -> None:
+    data = b'{"record":"run","status":"error","errors":["input unavailable"]}\n'
+    with pytest.raises(SystemExit, match=r"status 2 .*input unavailable"):
+        _ = audit_findings(data, 2)
