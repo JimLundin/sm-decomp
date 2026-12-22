@@ -1,9 +1,10 @@
-use core::f64::consts::TAU;
+use core::{f64::consts::TAU, num};
 
+use serde::Deserialize;
 use serde::de::value::{Error, U16Deserializer};
 
-use super::*;
-use types::{PIXEL, Parts};
+use super::{PlaneAngle, PlaneMatrix, PlanePose, PlaneTransform, PlaneZoom, transform};
+use types::{PIXEL, Pair, Parts};
 
 #[test]
 fn angles_wrap_and_ratios_truncate_towards_zero() {
@@ -45,6 +46,127 @@ fn plane_zoom_stays_in_range() {
     assert!(PlaneZoom::deserialize(U16Deserializer::<Error>::new(32_768)).is_err());
 }
 
+struct TransformCase {
+    angle: u8,
+    zoom: u16,
+    pixels: Pair<i16>,
+    fractions: Pair<u16>,
+    // Matrix entries in row order: a, b, c, d.
+    expected_matrix: [i16; 4],
+    expected_scroll: Pair<i16>,
+}
+
+const TRANSFORM_CASES: [TransformCase; 12] = [
+    TransformCase {
+        angle: 0,
+        zoom: 256,
+        pixels: Pair { x: 0, y: 0 },
+        fractions: Pair { x: 0, y: 0 },
+        expected_matrix: [256, 0, 0, 256],
+        expected_scroll: Pair { x: 0, y: 0 },
+    },
+    TransformCase {
+        angle: 32,
+        zoom: 256,
+        pixels: Pair { x: 128, y: -104 },
+        fractions: Pair { x: 0, y: 0 },
+        expected_matrix: [181, 181, -181, 181],
+        expected_scroll: Pair { x: 128, y: -104 },
+    },
+    TransformCase {
+        angle: 32,
+        zoom: 16,
+        pixels: Pair { x: 62, y: -112 },
+        fractions: Pair { x: 0, y: 0 },
+        expected_matrix: [11, 11, -11, 11],
+        expected_scroll: Pair { x: 62, y: -112 },
+    },
+    TransformCase {
+        angle: 32,
+        zoom: 20,
+        pixels: Pair { x: 61, y: -112 },
+        fractions: Pair { x: 32_768, y: 8192 },
+        expected_matrix: [14, 14, -14, 14],
+        expected_scroll: Pair { x: 61, y: -112 },
+    },
+    TransformCase {
+        angle: 31,
+        zoom: 1168,
+        pixels: Pair { x: -81, y: -77 },
+        fractions: Pair { x: 0, y: 49_152 },
+        expected_matrix: [844, 803, -803, 844],
+        expected_scroll: Pair { x: -81, y: -77 },
+    },
+    TransformCase {
+        angle: 255,
+        zoom: 272,
+        pixels: Pair { x: -1, y: 0 },
+        fractions: Pair { x: 32_768, y: 8192 },
+        expected_matrix: [270, -7, 7, 270],
+        expected_scroll: Pair { x: -1, y: 0 },
+    },
+    TransformCase {
+        angle: 224,
+        zoom: 2704,
+        pixels: Pair { x: -129, y: -65 },
+        fractions: Pair {
+            x: 40_960,
+            y: 49_152,
+        },
+        expected_matrix: [1911, -1912, 1912, 1911],
+        expected_scroll: Pair { x: -129, y: -65 },
+    },
+    TransformCase {
+        angle: 160,
+        zoom: 1,
+        pixels: Pair { x: -1, y: 0 },
+        fractions: Pair {
+            x: 65_535,
+            y: 65_535,
+        },
+        expected_matrix: [-1, -1, 1, -1],
+        expected_scroll: Pair { x: -1, y: 0 },
+    },
+    TransformCase {
+        angle: 64,
+        zoom: 32_767,
+        pixels: Pair {
+            x: i16::MIN,
+            y: i16::MAX,
+        },
+        fractions: Pair { x: 0, y: 0 },
+        expected_matrix: [0, 32_767, -32_767, 0],
+        expected_scroll: Pair {
+            x: i16::MIN,
+            y: i16::MAX,
+        },
+    },
+    TransformCase {
+        angle: 192,
+        zoom: 32_767,
+        pixels: Pair { x: 3, y: -5 },
+        fractions: Pair { x: 0, y: 0 },
+        expected_matrix: [0, -32_767, 32_767, 0],
+        expected_scroll: Pair { x: 3, y: -5 },
+    },
+    TransformCase {
+        angle: 128,
+        zoom: 32_767,
+        pixels: Pair { x: 0, y: 0 },
+        fractions: Pair { x: 0, y: 0 },
+        expected_matrix: [-32_767, 0, 0, -32_767],
+        expected_scroll: Pair { x: 0, y: 0 },
+    },
+    TransformCase {
+        angle: 0,
+        zoom: 0,
+        pixels: Pair { x: -1, y: 1 },
+        fractions: Pair { x: 65_535, y: 1 },
+        expected_matrix: [0, 0, 0, 0],
+        expected_scroll: Pair { x: -1, y: 1 },
+    },
+];
+
 #[test]
 fn plane_transforms() {
     const CLEARED: PlaneTransform = transform(PlanePose::CLEARED);
@@ -59,92 +181,32 @@ fn plane_transforms() {
     );
     assert_eq!(CLEARED.scroll, Pair { x: 0, y: 0 });
 
-    let poses = [
-        (0, 256, (0, 0), (0, 0), [256, 0, 0, 256], (0, 0)),
-        (
-            32,
-            256,
-            (128, -104),
+    for (index, case) in TRANSFORM_CASES.into_iter().enumerate() {
+        let mut pose = PlanePose::at(
+            PlaneAngle(case.angle),
+            PlaneZoom::held(case.zoom),
+            case.pixels,
+        );
+        assert_eq!(
+            (pose.scroll.x.sub(), pose.scroll.y.sub()),
             (0, 0),
-            [181, 181, -181, 181],
-            (128, -104),
-        ),
-        (32, 16, (62, -112), (0, 0), [11, 11, -11, 11], (62, -112)),
-        (
-            32,
-            20,
-            (61, -112),
-            (32_768, 8192),
-            [14, 14, -14, 14],
-            (61, -112),
-        ),
-        (
-            31,
-            1168,
-            (-81, -77),
-            (0, 49_152),
-            [844, 803, -803, 844],
-            (-81, -77),
-        ),
-        (
-            255,
-            272,
-            (-1, 0),
-            (32_768, 8192),
-            [270, -7, 7, 270],
-            (-1, 0),
-        ),
-        (
-            224,
-            2704,
-            (-129, -65),
-            (40_960, 49_152),
-            [1911, -1912, 1912, 1911],
-            (-129, -65),
-        ),
-        (160, 1, (-1, 0), (65_535, 65_535), [-1, -1, 1, -1], (-1, 0)),
-        (
-            64,
-            32_767,
-            (i16::MIN, i16::MAX),
-            (0, 0),
-            [0, 32_767, -32_767, 0],
-            (i16::MIN, i16::MAX),
-        ),
-        (
-            192,
-            32_767,
-            (3, -5),
-            (0, 0),
-            [0, -32_767, 32_767, 0],
-            (3, -5),
-        ),
-        (
-            128,
-            32_767,
-            (0, 0),
-            (0, 0),
-            [-32_767, 0, 0, -32_767],
-            (0, 0),
-        ),
-        (0, 0, (-1, 1), (65_535, 1), [0, 0, 0, 0], (-1, 1)),
-    ];
-    for (angle, zoom, (x, y), (x_sub, y_sub), [a, b, c, d], (whole_x, whole_y)) in poses {
-        let mut pose = PlanePose::at(PlaneAngle(angle), PlaneZoom::held(zoom), Pair { x, y });
-        assert_eq!((pose.scroll.x.sub(), pose.scroll.y.sub()), (0, 0));
-        pose.scroll.x = pose.scroll.x.with_sub(x_sub);
-        pose.scroll.y = pose.scroll.y.with_sub(y_sub);
-        let scroll = Pair {
-            x: whole_x,
-            y: whole_y,
-        };
-        assert_eq!(pose.whole_pixels(), scroll);
+            "transform case {index}"
+        );
+        pose.scroll.x = pose.scroll.x.with_sub(case.fractions.x);
+        pose.scroll.y = pose.scroll.y.with_sub(case.fractions.y);
+        assert_eq!(
+            pose.whole_pixels(),
+            case.expected_scroll,
+            "transform case {index}"
+        );
+        let [a, b, c, d] = case.expected_matrix;
         assert_eq!(
             transform(pose),
             PlaneTransform {
                 matrix: PlaneMatrix { a, b, c, d },
-                scroll
-            }
+                scroll: case.expected_scroll,
+            },
+            "transform case {index}"
         );
     }
 }
