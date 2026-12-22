@@ -123,7 +123,7 @@ impl EscapeShaft {
             .checked_signed_diff(Self::CENTRE_SAMPLE)
             .ok_or(fault)?;
         Ok(EntryUpdate {
-            matrix: self.rotation.view.matrix,
+            view: self.rotation.view,
             rotation: shaft_entry::Rotation {
                 sample: i16::try_from(offset).map_err(|_| fault)?,
                 reverse: crate::production::systems::shaft_picture::direction(
@@ -145,13 +145,13 @@ impl station::Enemies {
 }
 
 pub(super) struct EntryUpdate {
-    matrix: [i16; 4],
+    view: ShaftView,
     rotation: shaft_entry::Rotation,
 }
 
 impl EntryUpdate {
     pub(super) fn apply(self, entry: &mut shaft_entry::State, timing: Timing) {
-        entry.view.room.transform.matrix = self.matrix;
+        entry.view.room.transform.matrix = self.view.matrix;
         entry.view.rotation = self.rotation;
         if matches!(timing.publishes, PassagePublication::Publishes) {
             entry.displayed = entry.view.transform();
