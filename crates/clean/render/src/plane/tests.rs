@@ -51,7 +51,6 @@ struct TransformCase {
     zoom: u16,
     pixels: Pair<i16>,
     fractions: Pair<u16>,
-    // Matrix entries in row order: a, b, c, d.
     expected_matrix: [i16; 4],
     expected_scroll: Pair<i16>,
 }
