@@ -1,13 +1,14 @@
 from pathlib import PurePosixPath
 from typing import Final
 
+from std.collections import FrozenList, FrozenOrderedDict
+
 from sm_tools.core.ci.rust_comparison import (
     Finding,
     compare_findings,
     render_comparison,
     render_summary,
 )
-from std.collections import FrozenList, FrozenOrderedDict
 lazy from sm_tools.core.ci.rust_comparison import Findings, Sources
 
 FILE: Final = PurePosixPath("crates/game/src/player.rs")
@@ -282,3 +283,24 @@ def test_internal_insertion_preserves_repeated_lines_when_order_is_unique() -> (
     assert FrozenList(pair.head for pair in result.remaining) == _findings(
         150, 251
     )
+
+
+def test_a_shared_closing_brace_cannot_hide_a_regression_in_another_function() -> (
+    None
+):
+    problem = "    risky().unwrap_or_default();"
+    clean = "    safe();"
+    before = _source("fn first() {", problem, "}", "fn last() {", clean, "}")
+    after = _source("fn first() {", clean, "}", "fn last() {", problem, "}")
+    result = compare_findings(
+        _findings(2),
+        _findings(5),
+        base_sources=before,
+        head_sources=after,
+        renames=FrozenOrderedDict(),
+    )
+
+    assert not result.remaining
+    (ambiguity,) = result.ambiguities
+    assert ambiguity.base == _findings(2)
+    assert ambiguity.head == _findings(5)
