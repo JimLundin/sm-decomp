@@ -1,5 +1,7 @@
 from difflib import SequenceMatcher
-from typing import Final, final
+from functools import partial
+from pathlib import PurePosixPath
+from typing import Final, NamedTuple, final
 from unicodedata import category
 lazy from collections.abc import Iterator
 
@@ -11,7 +13,7 @@ from std.collections import (
     tally,
 )
 from std.record import record
-lazy from std.collections import OrderedMapping, OrderedSequence
+lazy from std.collections import OrderedMapping, OrderedSequence, OrderedSet
 
 CONTEXT_RADIUS: Final = 2
 
@@ -19,17 +21,52 @@ CONTEXT_RADIUS: Final = 2
 @final
 @record
 class Finding:
-    path: str
+    path: PurePosixPath
     line: int
     message: str
     rule: str
     crate: str
 
 
-type Sources = OrderedMapping[str, OrderedSequence[str]]
+type Sources = OrderedMapping[PurePosixPath, FrozenList[str]]
 type Findings = FrozenList[Finding]
-type Context = tuple[FrozenList[str], str, FrozenList[str]]
-type Site = tuple[int, str, str]
+
+
+@final
+class Context(NamedTuple):
+    above: FrozenList[str]
+    text: str
+    below: FrozenList[str]
+
+
+@final
+class Site(NamedTuple):
+    line: int
+    rule: str
+    message: str
+
+
+@final
+class FindingOrder(NamedTuple):
+    path: PurePosixPath
+    site: Site
+    crate: str
+
+
+@final
+class MoveKey(NamedTuple):
+    context: Context
+    rule: str
+    message: str
+
+
+@final
+class Candidate(NamedTuple):
+    text: str
+    rule: str
+    message: str
+
+
 type Group = tuple[str, str]
 type Counts = FrozenOrderedDict[Group, int]
 type CountedContexts = OrderedMapping[Context, int]
@@ -96,10 +133,10 @@ def _source(lines: OrderedSequence[str]) -> Source:
 def _context(source: Source, line: int) -> Context:
     lines = source.lines
     index = line - 1
-    return (
-        FrozenList(lines[max(0, index - CONTEXT_RADIUS) : index]),
-        source.by_number.get(line, ""),
-        FrozenList(lines[line : line + CONTEXT_RADIUS]),
+    return Context(
+        above=FrozenList(lines[max(0, index - CONTEXT_RADIUS) : index]),
+        text=source.by_number.get(line, ""),
+        below=FrozenList(lines[line : line + CONTEXT_RADIUS]),
     )
 
 
@@ -110,6 +147,7 @@ def _contexts(source: Source) -> CountedContexts:
 def _confirmed_line(
     source: SourcePair,
     base_line: int,
+    *,
     head_line: int,
     context_counts: tuple[CountedContexts, CountedContexts],
     line_counts: tuple[OrderedMapping[str, int], OrderedMapping[str, int]],
@@ -118,43 +156,47 @@ def _confirmed_line(
     base_contexts, head_contexts = context_counts
     before = _context(source.base, base_line)
     after = _context(source.head, head_line)
-    if (
+    unique_context = (
         before == after
         and base_contexts.get(before) == head_contexts.get(after) == 1
-    ):
-        return True
-    left_base, text, right_base = before
-    left_head, _, right_head = after
-    shared_neighbor = (
-        bool(left_base and left_head)
-        and next(reversed(left_base)) == next(reversed(left_head))
-    ) or (
-        bool(right_base and right_head)
-        and next(iter(right_base)) == next(iter(right_head))
     )
-    return shared_neighbor and base_count.get(text) == head_count.get(text) == 1
+    shared_neighbor = (
+        bool(before.above and after.above)
+        and next(reversed(before.above)) == next(reversed(after.above))
+    ) or (
+        bool(before.below and after.below)
+        and next(iter(before.below)) == next(iter(after.below))
+    )
+    unique_line = (
+        base_count.get(before.text) == head_count.get(before.text) == 1
+    )
+    return unique_context or (shared_neighbor and unique_line)
 
 
-def _equal_prefix(lines: Iterator[tuple[str, str]], *, size: int) -> int:
+def _equal_prefix(
+    before: Iterator[str],
+    after: Iterator[str],
+    *,
+    size: int,
+) -> int:
     return next(
-        (index for index, (old, new) in enumerate(lines) if old != new),
+        (index for index, line in enumerate(before) if line != next(after)),
         size,
     )
 
 
 def _single_insertion(
-    before: FrozenList[str], after: FrozenList[str]
+    before: OrderedSequence[str],
+    after: OrderedSequence[str],
 ) -> Iterator[tuple[int, int]] | None:
     size = len(before)
     shift = len(after) - size
     if shift <= 0:
         return None
-    prefix = _equal_prefix(zip(before, after, strict=False), size=size)
-    tail = zip(reversed(before), reversed(after), strict=False)
-    suffix = _equal_prefix(tail, size=size)
+    prefix = _equal_prefix(iter(before), iter(after), size=size)
+    suffix = _equal_prefix(reversed(before), reversed(after), size=size)
     if prefix + suffix != size:
         return None
-    # Exactly one insertion position preserves the full shorter file in order.
     return (
         (line, line if line <= prefix else line + shift)
         for line in range(1, size + 1)
@@ -165,12 +207,10 @@ def _contained_file(source: SourcePair) -> Iterator[tuple[int, int]] | None:
     before, after = source.base.lines, source.head.lines
     if len(before) > len(after):
         found = _contained_file(SourcePair(base=source.head, head=source.base))
-        return None if found is None else ((new, old) for old, new in found)
+        return ((new, old) for old, new in found) if found is not None else None
     insertion = _single_insertion(before, after)
     if insertion is not None:
         return insertion
-    # Source lines arrive without their delimiters, so a match cannot begin or
-    # end partway through a line.
     block = "\n" + "\n".join(before) + "\n"
     text = "\n" + "\n".join(after) + "\n"
     offset = text.find(block)
@@ -189,35 +229,46 @@ def _diff_lines(source: SourcePair) -> Iterator[tuple[int, int]]:
     if contained is not None:
         yield from contained
         return
-    # Check source context before accepting a correspondence that could depend
-    # on a diff tie-break between repeated lines.
     blocks = SequenceMatcher(None, before, after).get_matching_blocks()
     context_counts = (_contexts(source.base), _contexts(source.head))
     line_counts = (tally(before), tally(after))
     for old, new, size in blocks:
         for offset in range(1, size + 1):
             if _confirmed_line(
-                source, old + offset, new + offset, context_counts, line_counts
+                source,
+                old + offset,
+                head_line=new + offset,
+                context_counts=context_counts,
+                line_counts=line_counts,
             ):
                 yield old + offset, new + offset
 
 
 def _site(finding: Finding) -> Site:
-    return finding.line, finding.rule, finding.message
+    return Site(line=finding.line, rule=finding.rule, message=finding.message)
 
 
-def _order(finding: Finding) -> tuple[str, Site, str]:
-    return finding.path, _site(finding), finding.crate
+def _order(finding: Finding) -> FindingOrder:
+    return FindingOrder(
+        path=finding.path, site=_site(finding), crate=finding.crate
+    )
 
 
-def _pairs(base: Findings, head: Findings) -> Iterator[Pair]:
+def _pairs(
+    base: OrderedSequence[Finding],
+    head: OrderedSequence[Finding],
+) -> Iterator[Pair]:
+    head_by_occurrence = FrozenOrderedDict(enumerate(head))
     return (
-        Pair(base=old, head=new) for old, new in zip(base, head, strict=False)
+        Pair(base=old, head=new)
+        for occurrence, old in enumerate(base)
+        if (new := head_by_occurrence.get(occurrence)) is not None
     )
 
 
 def _pair_sites[K](
-    base: OrderedMapping[K, Findings], head: OrderedMapping[K, Findings]
+    base: OrderedMapping[K, Findings],
+    head: OrderedMapping[K, Findings],
 ) -> Matches:
     empty = FrozenList[Finding]()
     return Matches(
@@ -243,13 +294,17 @@ def _pair_sites[K](
 
 def _diff_matches(findings: Partition, source: SourcePair) -> Matches:
     lines = FrozenOrderedDict[int, int](_diff_lines(source))
+
+    def mapped_site(finding: Finding) -> Site:
+        return Site(
+            line=lines.get(finding.line, 0),
+            rule=finding.rule,
+            message=finding.message,
+        )
+
     mapped = grouped(
         (finding for finding in findings.base if finding.line in lines),
-        by=lambda finding: (
-            lines.get(finding.line, 0),
-            finding.rule,
-            finding.message,
-        ),
+        by=mapped_site,
     )
     matched = _pair_sites(mapped, grouped(findings.head, by=_site))
     return Matches(
@@ -269,20 +324,23 @@ def _diff_matches(findings: Partition, source: SourcePair) -> Matches:
 
 
 def _move_sites(
-    findings: Findings, source: Source
-) -> FrozenOrderedDict[tuple[Context, str, str], Findings]:
-    return grouped(
-        findings,
-        by=lambda finding: (
-            _context(source, finding.line),
-            finding.rule,
-            finding.message,
-        ),
-    )
+    findings: OrderedSequence[Finding],
+    source: Source,
+) -> FrozenOrderedDict[MoveKey, Findings]:
+    def move_key(finding: Finding) -> MoveKey:
+        return MoveKey(
+            context=_context(source, finding.line),
+            rule=finding.rule,
+            message=finding.message,
+        )
+
+    return grouped(findings, by=move_key)
 
 
 def _without_keys[K](
-    groups: OrderedMapping[K, Findings], *, excluded: FrozenOrderedSet[K]
+    groups: OrderedMapping[K, Findings],
+    *,
+    excluded: OrderedSet[K],
 ) -> Iterator[Finding]:
     return (
         finding
@@ -298,9 +356,9 @@ def _unique_moves(findings: Partition, source: SourcePair) -> Matches:
     before = _contexts(source.base)
     after = _contexts(source.head)
     unique = FrozenOrderedSet(
-        (context, rule, message)
-        for context, rule, message in old
-        if before.get(context) == after.get(context) == 1
+        key
+        for key in old
+        if before.get(key.context) == after.get(key.context) == 1
     )
     matched = _pair_sites(
         FrozenOrderedDict(
@@ -325,19 +383,22 @@ def _unique_moves(findings: Partition, source: SourcePair) -> Matches:
     )
 
 
-def _candidate(finding: Finding, source: Source) -> tuple[str, str, str]:
-    return source.by_number.get(finding.line, ""), finding.rule, finding.message
+def _candidate(finding: Finding, source: Source) -> Candidate:
+    return Candidate(
+        text=source.by_number.get(finding.line, ""),
+        rule=finding.rule,
+        message=finding.message,
+    )
 
 
 def _classify(
-    findings: Partition, source: SourcePair, remaining: FrozenList[Pair]
+    findings: Partition,
+    source: SourcePair,
+    *,
+    remaining: OrderedSequence[Pair],
 ) -> Comparison:
-    old = grouped(
-        findings.base, by=lambda finding: _candidate(finding, source.base)
-    )
-    new: FrozenOrderedDict[tuple[str, str, str], Findings] = grouped(
-        findings.head, by=lambda finding: _candidate(finding, source.head)
-    )
+    old = grouped(findings.base, by=partial(_candidate, source=source.base))
+    new = grouped(findings.head, by=partial(_candidate, source=source.head))
     return Comparison(
         additions=FrozenList(
             finding
@@ -351,7 +412,7 @@ def _classify(
             if key not in new
             for finding in entries
         ),
-        remaining=remaining,
+        remaining=FrozenList(remaining),
         ambiguities=FrozenList(
             Ambiguity(base=entries, head=new.get(key, FrozenList()))
             for key, entries in old.items()
@@ -363,6 +424,7 @@ def _classify(
 def _compare_file(
     findings: Partition,
     before: OrderedSequence[str],
+    *,
     after: OrderedSequence[str],
 ) -> Comparison:
     if not findings.base or not findings.head:
@@ -375,27 +437,33 @@ def _compare_file(
     source = SourcePair(base=_source(before), head=_source(after))
     diff = _diff_matches(findings, source)
     if not diff.unmatched.base or not diff.unmatched.head:
-        return _classify(diff.unmatched, source, diff.remaining)
+        return _classify(diff.unmatched, source, remaining=diff.remaining)
     moves = _unique_moves(diff.unmatched, source)
     return _classify(
-        moves.unmatched, source, FrozenList((*diff.remaining, *moves.remaining))
+        moves.unmatched,
+        source,
+        remaining=FrozenList((*diff.remaining, *moves.remaining)),
     )
+
+
+def _finding_path(finding: Finding) -> PurePosixPath:
+    return finding.path
 
 
 def compare_findings(
     base: OrderedSequence[Finding],
     head: OrderedSequence[Finding],
+    *,
     base_sources: Sources,
     head_sources: Sources,
-    renames: OrderedMapping[str, str],
+    renames: OrderedMapping[PurePosixPath, PurePosixPath],
 ) -> Comparison:
-    """Compare validated findings with one-based line numbers and old-to-new renames."""
+    def head_path(finding: Finding) -> PurePosixPath:
+        return renames.get(finding.path, finding.path)
+
     empty = FrozenList[Finding]()
-    old = grouped(
-        sorted(base, key=_order),
-        by=lambda finding: renames.get(finding.path, finding.path),
-    )
-    new = grouped(sorted(head, key=_order), by=lambda finding: finding.path)
+    old = grouped(sorted(base, key=_order), by=head_path)
+    new = grouped(sorted(head, key=_order), by=_finding_path)
     files = FrozenOrderedSet((*old, *new))
     earlier = FrozenOrderedDict(
         (renames.get(path, path), lines) for path, lines in base_sources.items()
@@ -405,7 +473,7 @@ def compare_findings(
         _compare_file(
             Partition(base=old.get(path, empty), head=new.get(path, empty)),
             earlier.get(path, empty_source),
-            head_sources.get(path, empty_source),
+            after=head_sources.get(path, empty_source),
         )
         for path in sorted(files)
     )
@@ -442,7 +510,6 @@ def _display(character: str) -> str:
 
 
 def _cell(value: str) -> str:
-    # Render controls visibly and escape Markdown syntax, including table separators.
     return "".join(map(_display, value))
 
 
@@ -485,10 +552,10 @@ def render_summary(comparison: Comparison) -> str:
 
 
 def _location(finding: Finding) -> str:
-    return f"{_cell(finding.path)}:{finding.line}"
+    return f"{_cell(finding.path.as_posix())}:{finding.line}"
 
 
-def _details(findings: Findings) -> Iterator[str]:
+def _details(findings: OrderedSequence[Finding]) -> Iterator[str]:
     return (
         f"- {_location(finding)} · {_cell(finding.rule)} · {_cell(finding.message)}\n"
         for finding in findings

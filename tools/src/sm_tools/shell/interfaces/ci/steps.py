@@ -43,6 +43,7 @@ from sm_tools.shell.application.io import (
     text_output,
 )
 from sm_tools.shell.application.process import output, streamed, timed
+from sm_tools.shell.interfaces.ci import rust_report
 from sm_tools.shell.interfaces.ci.check_output import rust_audit, stream_checks
 from sm_tools.shell.interfaces.ci.replay_data import (
     held_installation,
@@ -51,16 +52,11 @@ from sm_tools.shell.interfaces.ci.replay_data import (
     verified_inputs,
 )
 from sm_tools.shell.interfaces.ci.resolved import named_cases
-from sm_tools.shell.interfaces.ci.rust_report import (
-    compare_revisions,
-    scan_snapshot,
-)
 from sm_tools.shell.interfaces.console import measured
 from sm_tools.shell.interfaces.tool_pins.cli import standalone_version
 from sm_tools.shell.interfaces.worktree_lock import build_lock
 lazy from sm_tools.core.ci.replay_data import Pins
 lazy from sm_tools.core.ci.steps import Verification
-lazy from sm_tools.shell.interfaces.ci.rust_report import Snapshot
 
 
 @keyed(camel)
@@ -327,7 +323,9 @@ def rust_source_checks(part: SourcePart) -> FrozenList[str]:
 
 
 def configure_source(
-    checkout: Path, *, mode: Literal["fork", "rust-audit"]
+    checkout: Path,
+    *,
+    mode: Literal["fork", "rust-audit"],
 ) -> None:
     config = checkout / "checks.toml"
     contents = read_bytes(config)
@@ -429,23 +427,33 @@ def sync_checkout(checkout: Path, clean: OrderedMapping[str, str]) -> int:
     )
 
 
-def source_environment() -> FrozenOrderedDict[str, str]:
-    return FrozenOrderedDict(
-        (name, value)
-        for name, value in isolated_environment().items()
-        if name not in FORK_OMISSIONS
-    )
+AUDIT_ENVIRONMENT: Final = FrozenOrderedSet((
+    "HOME",
+    "PATH",
+    "LANG",
+    "LC_ALL",
+    "TMPDIR",
+    "UV_CACHE_DIR",
+    "RUSTUP_HOME",
+    "CARGO_HOME",
+))
 
 
-def snapshot(standards: str, revision: str) -> Snapshot:
+def snapshot(standards: str, revision: str) -> rust_report.Snapshot:
     with temporary_directory(prefix="sm-rust.") as folder:
         checkout = prepare_checkout(folder, revision)
-        clean = source_environment()
+        clean = FrozenOrderedDict(
+            (name, value)
+            for name, value in os.environ.items()
+            if name in AUDIT_ENVIRONMENT
+        )
         if sync_checkout(checkout, clean):
             message = "Cannot install the locked Rust audit tools"
             raise SystemExit(message)
         configure_source(checkout, mode="rust-audit")
-        return scan_snapshot(checkout, standards=standards, environment=clean)
+        return rust_report.scan_snapshot(
+            checkout, standards=standards, environment=clean
+        )
 
 
 def isolated_checks(
@@ -457,7 +465,11 @@ def isolated_checks(
     with temporary_directory(prefix="sm-checks.") as folder:
         checkout = prepare_checkout(folder, "HEAD")
         environment = isolated_environment()
-        clean = source_environment()
+        clean = FrozenOrderedDict(
+            (name, value)
+            for name, value in environment.items()
+            if name not in FORK_OMISSIONS
+        )
         if status := sync_checkout(checkout, clean):
             return status
         if mode != "trusted":
@@ -707,7 +719,7 @@ def audit() -> int:
 def report_step(arguments: OrderedSequence[str]) -> int:
     match FrozenList(arguments):
         case ["rust-compare", base, report]:
-            return compare_revisions(
+            return rust_report.compare_revisions(
                 base,
                 report=Path(report),
                 standards=variable("STANDARDS"),

@@ -1,3 +1,4 @@
+from pathlib import PurePosixPath
 from typing import Final
 
 import pytest
@@ -22,7 +23,7 @@ def test_audit_controls_are_the_only_findings_removed_from_the_report() -> None:
     data = rules(SYNTAX, COMPILER, FINDING, FINDING) + RUN
     first, second = audit_findings(data, 1)
     assert first == second
-    assert first.path == "crates/clean/hud/src/figures.rs"
+    assert first.path == PurePosixPath("crates/clean/hud/src/figures.rs")
     assert first.crate == "hud"
     assert first.line == HUD_LINE
     assert first.rule == "discarded-result-error"
@@ -50,7 +51,8 @@ def test_audit_controls_are_the_only_findings_removed_from_the_report() -> None:
     )),
 )
 def test_partial_or_uncontrolled_audits_cannot_establish_a_delta(
-    data: bytes, status: int
+    data: bytes,
+    status: int,
 ) -> None:
     with pytest.raises(SystemExit):
         _ = audit_findings(data, status)
