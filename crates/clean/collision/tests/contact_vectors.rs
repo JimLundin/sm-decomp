@@ -84,8 +84,8 @@ impl Door {
 #[derive(Clone, Copy, Deserialize)]
 #[serde(tag = "kind", deny_unknown_fields)]
 enum Shot {
-    Free {},
-    Impact {},
+    Free(vector_file::EmptyTable),
+    Impact(vector_file::EmptyTable),
     Power {
         centre: [u16; 2],
         radius: [u16; 2],
@@ -96,8 +96,8 @@ enum Shot {
 impl Shot {
     const fn contact(self) -> ContactShot {
         match self {
-            Self::Free {} => ContactShot::Free,
-            Self::Impact {} => ContactShot::Impact,
+            Self::Free(_) => ContactShot::Free,
+            Self::Impact(_) => ContactShot::Impact,
             Self::Power {
                 centre,
                 radius,

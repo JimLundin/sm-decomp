@@ -686,7 +686,7 @@ fn a_rumble_on_release_still_observes_the_hold() {
         sender.state().senders[group].progress,
         SenderProgress::AwaitCue(CueId::ShaftExplosion)
     );
-    assert!(sender.state().senders[group].queue.cues().is_empty());
+    assert_eq!(sender.state().senders[group].queue.cues().len(), 0);
     assert_eq!(
         sender.state().request_lines[group],
         Request::Cue(CueId::ShaftExplosion)

@@ -430,7 +430,7 @@ fn each_constructed_shot_visits_update_contacts_in_order_then_draw() {
         assert_eq!(report.contacts, receipts, "{id}: contact receipts in order");
         let drawing = if row.draw == Some(ShotDraw::Requested) {
             Some(Drawing {
-                after: owner.consumed.clone(),
+                after: owner.consumed,
             })
         } else {
             None

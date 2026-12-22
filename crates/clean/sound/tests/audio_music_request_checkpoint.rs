@@ -350,6 +350,6 @@ fn a_pair_admits_each_request_at_its_own_queue_position() {
         outcomes,
         [MusicOfferResult::Dropped, MusicOfferResult::Joined]
     );
-    assert!(music.checkpoint().waiting.is_empty());
+    assert_eq!(music.checkpoint().waiting.len(), 0);
     assert_eq!(music.checkpoint().left_behind, MusicQueueSize::FULL);
 }

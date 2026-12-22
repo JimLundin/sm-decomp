@@ -42,7 +42,7 @@ enum DrawName {
 #[derive(Deserialize)]
 #[serde(tag = "kind", deny_unknown_fields)]
 enum Step {
-    Begin {},
+    Begin(vector_file::EmptyTable),
     Draw {
         draw: DrawName,
         pieces: Option<u16>,
@@ -161,7 +161,7 @@ fn run_refused_draw(rules: Rules, used: &mut SlotsUsed, request: Draw) -> Result
 
 fn run_step(rules: Rules, used: &mut SlotsUsed, step: &Step) -> Result<(), String> {
     match step {
-        Step::Begin {} => {
+        Step::Begin(_) => {
             begin_frame(used);
             Ok(())
         }

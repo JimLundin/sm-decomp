@@ -306,13 +306,16 @@ def test_vector_helpers_keep_domain_checks_on_nested_reads(
         assert refused(reads(argument), "vector-read")
 
 
-@pytest.mark.parametrize("name", FrozenList(("NonEmpty", "Indexed")))
+@pytest.mark.parametrize(
+    "name", FrozenList(("EmptyTable", "NonEmpty", "Indexed"))
+)
 def test_vector_types_still_require_the_owned_file(
     demo: Path,
     name: str,
 ) -> None:
     target = demo / "crates/clean/demo/tests/vectors.rs"
-    types = f"use vector_file::{name}; struct Cases(vector_file::{name}<u8>);"
+    parameter = "" if name == "EmptyTable" else "<u8>"
+    types = f"use vector_file::{name}; struct Cases(vector_file::{name}{parameter});"
     _ = target.write_text(types, encoding="utf-8")
     assert not tags(demo)
     _ = target.write_text(

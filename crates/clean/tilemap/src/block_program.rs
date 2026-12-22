@@ -36,8 +36,7 @@ impl program::Family for Blocks {
     type Own = OwnStep;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum NoSpawn {}
+pub use types::program::NoRow as NoSpawn;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum OwnStep {

@@ -21,10 +21,10 @@ pub(crate) enum NativeAudioArm {
     Expiry,
 }
 
-impl TryFrom<&str> for NativeAudioArm {
-    type Error = super::Outcome;
+impl core::str::FromStr for NativeAudioArm {
+    type Err = super::Outcome;
 
-    fn try_from(row: &str) -> Result<Self, Self::Error> {
+    fn from_str(row: &str) -> Result<Self, Self::Err> {
         match row {
             "native-control" => Ok(Self::Control),
             "native-expire" => Ok(Self::Expiry),

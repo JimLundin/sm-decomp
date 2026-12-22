@@ -54,7 +54,7 @@ impl Record {
 #[serde(tag = "order", deny_unknown_fields)]
 enum OrderRecord {
     Start { kind: QuakeKind, frames: u16 },
-    Stop {},
+    Stop(vector_file::EmptyTable),
 }
 
 impl From<OrderRecord> for ShakeOrder {
@@ -64,7 +64,7 @@ impl From<OrderRecord> for ShakeOrder {
                 kind,
                 frames: QuakeDuration(frames),
             },
-            OrderRecord::Stop {} => Self::Stop,
+            OrderRecord::Stop(_) => Self::Stop,
         }
     }
 }

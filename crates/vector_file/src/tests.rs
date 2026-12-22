@@ -112,3 +112,18 @@ fn editing_cases_preserves_the_first_and_the_order() {
     assert_eq!(*cases.first(), 5);
     assert_eq!(cases.into_iter().collect::<Vec<_>>(), [5, 3, 4]);
 }
+
+#[test]
+fn tagged_empty_tables_refuse_surplus_fields() {
+    #[derive(serde::Deserialize)]
+    #[serde(tag = "kind", deny_unknown_fields)]
+    enum Request {
+        Stop(super::EmptyTable),
+    }
+    assert!(matches!(
+        toml::from_str::<Request>("kind = 'Stop'"),
+        Ok(Request::Stop(_))
+    ));
+    assert!(toml::from_str::<Request>("kind = 'Stop'\nextra = 1").is_err());
+    assert!(toml::from_str::<super::EmptyTable>("extra = 1").is_err());
+}

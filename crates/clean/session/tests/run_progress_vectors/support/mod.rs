@@ -423,7 +423,7 @@ enum ReportRow {
     Happened {
         event: Named<Event>,
     },
-    ZebetiteDestroyed {},
+    ZebetiteDestroyed(vector_file::EmptyTable),
     Defeated {
         boss: Named<BossKind>,
         area: Option<Named<Area>>,
@@ -486,7 +486,7 @@ impl ReportRow {
             Self::Happened {
                 event: Named(event),
             } => Report::Happened(event),
-            Self::ZebetiteDestroyed {} => Report::ZebetiteDestroyed,
+            Self::ZebetiteDestroyed(_) => Report::ZebetiteDestroyed,
             Self::Defeated {
                 boss: Named(boss),
                 area: named,
@@ -521,26 +521,26 @@ impl ReportRow {
 #[derive(Deserialize)]
 #[serde(tag = "when", deny_unknown_fields)]
 enum When {
-    Always {},
+    Always(vector_file::EmptyTable),
     Happened { event: Named<Event> },
     Defeated { bosses: Vec<Named<BossKind>> },
     Has { item: Named<Item> },
-    MorphBallAndMissiles {},
-    PowerBombs {},
+    MorphBallAndMissiles(vector_file::EmptyTable),
+    PowerBombs(vector_file::EmptyTable),
     EnteredBy { entrance: u16 },
 }
 
 impl When {
     fn condition(&self) -> Option<Condition> {
         Some(match self {
-            Self::Always {} => return None,
+            Self::Always(_) => return None,
             Self::Happened {
                 event: Named(event),
             } => Condition::Happened(*event),
             Self::Defeated { bosses } => Condition::Defeated(set(bosses)),
             Self::Has { item: Named(item) } => Condition::Has(*item),
-            Self::MorphBallAndMissiles {} => Condition::MorphBallAndMissiles,
-            Self::PowerBombs {} => Condition::PowerBombs,
+            Self::MorphBallAndMissiles(_) => Condition::MorphBallAndMissiles,
+            Self::PowerBombs(_) => Condition::PowerBombs,
             Self::EnteredBy { entrance } => Condition::EnteredBy(DoorwayId(*entrance)),
         })
     }

@@ -12,6 +12,30 @@ mod non_empty;
 pub use non_empty::NonEmpty;
 pub mod spec;
 
+#[derive(Clone, Copy, Debug)]
+pub struct EmptyTable;
+
+impl<'de> serde::Deserialize<'de> for EmptyTable {
+    fn deserialize<D: serde::Deserializer<'de>>(decoder: D) -> Result<Self, D::Error> {
+        decoder.deserialize_map(Self)
+    }
+}
+
+impl<'de> serde::de::Visitor<'de> for EmptyTable {
+    type Value = Self;
+
+    fn expecting(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str("an empty table")
+    }
+
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut table: A) -> Result<Self, A::Error> {
+        match table.next_key::<serde::de::IgnoredAny>()? {
+            None => Ok(Self),
+            Some(_) => Err(serde::de::Error::custom("expected an empty table")),
+        }
+    }
+}
+
 const OVERRIDE: &str = "SM_VECTOR_FILE";
 
 pub fn read(domain: &str) -> Result<String, String> {

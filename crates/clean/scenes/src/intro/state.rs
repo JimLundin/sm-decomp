@@ -169,7 +169,7 @@ impl<S> ScriptPlace<S> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum IntroPictures {}
+pub struct IntroPictures(core::convert::Infallible);
 
 impl program::Family for IntroPictures {
     type Shows = Shows;

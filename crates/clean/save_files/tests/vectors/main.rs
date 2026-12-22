@@ -253,7 +253,7 @@ enum FrameSpec {
     Choosing { chosen: Option<SlotLabel> },
     Options { settings: Vec<ShownSetting> },
     Flight { phase: Option<FlightFrame> },
-    Arrival {},
+    Arrival(vector_file::EmptyTable),
 }
 
 #[derive(Deserialize)]
@@ -1150,7 +1150,7 @@ fn frame_of(spec: &FrameSpec) -> FrameOfWork {
         }
         FrameSpec::Options { settings } => FrameOfWork::Options(settings_named(settings)),
         FrameSpec::Flight { phase } => FrameOfWork::Flight(phase.unwrap_or(FlightFrame::Continues)),
-        FrameSpec::Arrival {} => FrameOfWork::Arrival,
+        FrameSpec::Arrival(_) => FrameOfWork::Arrival,
     }
 }
 

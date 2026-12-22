@@ -49,6 +49,6 @@ impl Case {
         let NativePacket::Audio(packet) = self.native_packet()? else {
             return Err(super::data_failure(None, "native audio packet"));
         };
-        Ok((packet, NativeAudioArm::try_from(self.row.as_str())?))
+        Ok((packet, self.row.as_str().parse::<NativeAudioArm>()?))
     }
 }

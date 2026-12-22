@@ -101,9 +101,6 @@ jobs:
           tool: cargo-deny@0.22.0,cargo-machete@${{ env.CARGO_MACHETE }}
       - if: github.event_name == 'schedule' || inputs.nightly || steps.verify.outputs.missing != '0'
         uses: ./.github/actions/scc
-      - name: Install the compiler for Rust named cases
-        if: github.event_name == 'schedule' || inputs.nightly || steps.verify.outputs.missing != '0'
-        run: rustup toolchain install nightly-2026-11-25 --profile minimal --component rustc-dev,llvm-tools-preview --no-self-update
       - name: Run and verify the configured checks
         if: github.event_name != 'schedule' && !inputs.nightly && steps.verify.outputs.missing != '0'
         run: uv run --project tools --locked ci-steps checks
@@ -165,8 +162,6 @@ jobs:
         with:
           tool: cargo-nextest@${{ env.NEXTEST }},cargo-deny@0.22.0,cargo-machete@${{ env.CARGO_MACHETE }},sccache@${{ env.SCCACHE }}
       - uses: ./.github/actions/scc
-      - name: Install the compiler for Rust named cases
-        run: rustup toolchain install nightly-2026-11-25 --profile minimal --component rustc-dev,llvm-tools-preview --no-self-update
       - name: Run the configured source checks with private temporary notes
         run: uv run --project tools --locked ci-steps checks --isolated --source-only
       - name: Summarize fork source checks

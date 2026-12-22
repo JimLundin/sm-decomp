@@ -44,6 +44,14 @@ impl TryFrom<&str> for Sha256 {
     type Error = ErrorKind;
 
     fn try_from(text: &str) -> Result<Self, Self::Error> {
+        text.parse()
+    }
+}
+
+impl core::str::FromStr for Sha256 {
+    type Err = ErrorKind;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
         let digits: Vec<u8> = text
             .bytes()
             .map(hex_digit)
@@ -88,6 +96,14 @@ impl TryFrom<&str> for Start {
     type Error = ErrorKind;
 
     fn try_from(text: &str) -> Result<Self, Self::Error> {
+        text.parse()
+    }
+}
+
+impl core::str::FromStr for Start {
+    type Err = ErrorKind;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
         if text == "power-on" {
             return Ok(Self::PowerOn);
         }

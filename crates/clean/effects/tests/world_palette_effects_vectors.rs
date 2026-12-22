@@ -44,7 +44,7 @@ struct SampleRow {
 #[serde(tag = "outcome", deny_unknown_fields)]
 enum Expected {
     Applied { state: Snapshot },
-    Unsupported {},
+    Unsupported(vector_file::EmptyTable),
 }
 
 #[derive(Deserialize)]
@@ -78,7 +78,7 @@ struct RulesRow {
 #[serde(tag = "kind", deny_unknown_fields)]
 enum RequestRow {
     Start { effect: String },
-    StopAll {},
+    StopAll(vector_file::EmptyTable),
     ReplaceActive { effect: String },
 }
 
@@ -157,7 +157,7 @@ impl Effects {
     fn request(&self, row: &RequestRow) -> Request {
         match row {
             RequestRow::Start { effect } => Request::Start(self.reference(effect)),
-            RequestRow::StopAll {} => Request::StopAll,
+            RequestRow::StopAll(_) => Request::StopAll,
             RequestRow::ReplaceActive { effect } => Request::ReplaceActive(self.reference(effect)),
         }
     }
@@ -222,7 +222,7 @@ fn run(effects: &Effects, vector: &Vector) -> Result<(), String> {
                 colours(&after.palette, before_palette),
             )
         }
-        Expected::Unsupported {} => {
+        Expected::Unsupported(_) => {
             if result.is_ok() {
                 return Err(format!("cut should have been refused, got {result:?}"));
             }

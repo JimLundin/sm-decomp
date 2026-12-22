@@ -47,7 +47,7 @@ fn a_frame_offers_then_serves_and_the_service_presents_the_offered_cue() {
         state.sender.request_lines[contact],
         Request::Cue(CueId::Land)
     );
-    assert!(state.sender.senders[contact].queue.cues().is_empty());
+    assert_eq!(state.sender.senders[contact].queue.cues().len(), 0);
 }
 
 #[test]

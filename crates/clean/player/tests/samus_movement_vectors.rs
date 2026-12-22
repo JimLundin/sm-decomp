@@ -258,12 +258,8 @@ struct RingPushVector {
 #[serde(untagged)]
 enum RingGrant {
     Offered(HitTable),
-    Absent(EmptyGrant),
+    Absent(vector_file::EmptyTable),
 }
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct EmptyGrant {}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

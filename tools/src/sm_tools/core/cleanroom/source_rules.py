@@ -67,7 +67,7 @@ class Source:
 
 INCLUDES: Final = FrozenOrderedSet(("include", "include_str"))
 READERS: Final = FrozenOrderedSet(("include", "include_str", "include_bytes"))
-VECTOR_TYPES: Final = FrozenOrderedSet(("NonEmpty", "Indexed"))
+VECTOR_TYPES: Final = FrozenOrderedSet(("EmptyTable", "NonEmpty", "Indexed"))
 VECTOR_LOADERS: Final = FrozenOrderedSet((
     "read",
     "companion",

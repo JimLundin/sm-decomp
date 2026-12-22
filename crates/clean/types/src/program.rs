@@ -62,8 +62,20 @@ pub trait Row: Clone + Debug + Eq + Serialize + DeserializeOwned {}
 
 impl<T: Clone + Debug + Eq + Serialize + DeserializeOwned> Row for T {}
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum NoRow {}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoRow(core::convert::Infallible);
+
+impl Serialize for NoRow {
+    fn serialize<S: serde::Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
+        match self.0 {}
+    }
+}
+
+impl<'de> Deserialize<'de> for NoRow {
+    fn deserialize<D: serde::Deserializer<'de>>(_: D) -> Result<Self, D::Error> {
+        Err(serde::de::Error::custom("this program has no such row"))
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(bound = "")]
