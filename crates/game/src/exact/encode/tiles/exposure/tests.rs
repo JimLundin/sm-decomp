@@ -5,8 +5,13 @@ fn entry(word: u16) -> Cell {
     data::assets::art::Cell::from_tilemap_word(word)
 }
 
+fn entries<const N: usize>(first: u16) -> [Cell; N] {
+    let mut words = first..;
+    core::array::from_fn(|_| entry(words.next().unwrap()))
+}
+
 fn column(first: u16, wrapped: u16) -> ColumnUpload {
-    let mut upload = ColumnUpload {
+    ColumnUpload {
         first: TilemapPart {
             to: VramWord(0x5010),
             bytes: first,
@@ -16,18 +21,13 @@ fn column(first: u16, wrapped: u16) -> ColumnUpload {
             bytes: wrapped,
         },
         requests: UploadRequests(1),
-        ..ColumnUpload::default()
-    };
-    for (index, (left, right)) in upload.left.iter_mut().zip(&mut upload.right).enumerate() {
-        let tile_index = u16::try_from(index).unwrap_or_default();
-        *left = entry(0x100_u16.wrapping_add(tile_index));
-        *right = entry(0x200_u16.wrapping_add(tile_index));
+        left: entries(0x100),
+        right: entries(0x200),
     }
-    upload
 }
 
 fn row(first: u16, wrapped: u16) -> RowUpload {
-    let mut upload = RowUpload {
+    RowUpload {
         first: TilemapPart {
             to: VramWord(0x5042),
             bytes: first,
@@ -37,14 +37,9 @@ fn row(first: u16, wrapped: u16) -> RowUpload {
             bytes: wrapped,
         },
         requests: UploadRequests(1),
-        ..RowUpload::default()
-    };
-    for (index, (top, bottom)) in upload.top.iter_mut().zip(&mut upload.bottom).enumerate() {
-        let tile_index = u16::try_from(index).unwrap_or_default();
-        *top = entry(0x300_u16.wrapping_add(tile_index));
-        *bottom = entry(0x400_u16.wrapping_add(tile_index));
+        top: entries(0x300),
+        bottom: entries(0x400),
     }
-    upload
 }
 
 fn vram(video: &Video, from: u16, count: usize) -> Vec<u16> {
@@ -70,7 +65,7 @@ fn a_column_goes_down_the_tilemap_in_both_halves_and_wraps() {
     assert_eq!(vram(&video, 0x5071, 1), [0x203]);
     assert_eq!(vram(&video, 0x5000, 1), [0x104]);
     assert_eq!(vram(&video, 0x5001, 1), [0x204]);
-    assert_eq!(vram(&video, 0x5000 + 27 * 32, 1), [0x104 + 27]);
+    assert_eq!(vram(&video, 0x5000 + 27 * 32, 2), [0x11f, 0x21f]);
     assert_eq!(video.batch.level.bg1.column.requests, UploadRequests(0));
 }
 
@@ -91,6 +86,8 @@ fn a_row_goes_along_the_tilemap_and_its_bottom_half_is_20h_on() {
     assert_eq!(vram(&video, 0x5062, 4), [0x400, 0x401, 0x402, 0x403]);
     assert_eq!(vram(&video, 0x5400, 2), [0x304, 0x305]);
     assert_eq!(vram(&video, 0x5420, 2), [0x404, 0x405]);
+    assert_eq!(vram(&video, 0x541d, 1), [0x321]);
+    assert_eq!(vram(&video, 0x543d, 1), [0x421]);
     assert_eq!(video.batch.level.bg1.row.requests, UploadRequests(0));
 }
 
