@@ -760,14 +760,27 @@ fn selected_names(stdout: Vec<u8>) -> Vec<String> {
         .collect()
 }
 
-fn expect_selector_rejection(selector: &std::ffi::OsStr, error: &str) {
+fn expect_selector_rejection(selector: &std::ffi::OsStr, error: &str) -> Result<(), String> {
     let output = selector_child(Some(selector));
-    assert_eq!(output.status.code(), Some(101));
-    let _offset = String::from_utf8(output.stderr)
-        .unwrap()
-        .find(error)
-        .expect(error);
-    assert_eq!(selected_names(output.stdout), Vec::<String>::new());
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert_eq!(
+        output.status.code(),
+        Some(101),
+        "SM_PLAYED={selector:?}\n{stderr}"
+    );
+    let expected = format!("Error: {error:?}");
+    if stderr.lines().any(|line| line == expected) {
+        assert_eq!(
+            selected_names(output.stdout),
+            Vec::<String>::new(),
+            "{selector:?}"
+        );
+        Ok(())
+    } else {
+        Err(format!(
+            "SM_PLAYED={selector:?} expected {error:?} in stderr:\n{stderr}"
+        ))
+    }
 }
 
 #[test]
@@ -782,57 +795,64 @@ fn sm_played_selects_cases_in_a_child_process() -> Result<(), String> {
             for run in selected_runs(&listed)? {
                 diagnostic(format_args!("\nSELECTED {}", run.name()));
             }
+            Ok(())
         }
     }
-    Ok(())
 }
 
-fn check_selector_children(listed: &super::declarations::Listed) {
+fn check_selector_children(listed: &super::declarations::Listed) -> Result<(), String> {
     use super::declarations::Listing;
     use std::ffi::OsStr;
 
     let all_names: Vec<String> = listed.run.iter().map(Listing::name).collect();
     for selector in [None, Some(OsStr::new(""))] {
         let output = selector_child(selector);
-        assert_eq!(output.status.code(), Some(0));
-        assert_eq!(selected_names(output.stdout), all_names);
+        assert_eq!(output.status.code(), Some(0), "{selector:?} {output:?}");
+        let selected = selected_names(output.stdout);
+        assert_eq!(selected, all_names, "SM_PLAYED={selector:?}");
     }
 
-    let output = selector_child(Some(OsStr::new("any-ceres-arrival/0-222 any-fly-to-ceres")));
-    assert_eq!(output.status.code(), Some(0));
+    let selector = OsStr::new("any-ceres-arrival/0-222 any-fly-to-ceres");
+    let output = selector_child(Some(selector));
+    assert_eq!(output.status.code(), Some(0), "{selector:?} {output:?}");
     assert_eq!(
         selected_names(output.stdout),
         [
             "any-fly-to-ceres/0-802",
             "any-fly-to-ceres/0-5799",
             "any-ceres-arrival/0-222",
-        ]
+        ],
+        "SM_PLAYED={selector:?}"
     );
     expect_selector_rejection(
         OsStr::new("any-ceres-arrival/0-222 unknown-case"),
-        "SM_PLAYED names no run",
-    );
-    expect_selector_rejection(OsStr::new(" \t "), "SM_PLAYED contains no selectors");
+        &format!(
+            "SM_PLAYED names no run of {}: [\"unknown-case\"]",
+            super::declarations::PATH
+        ),
+    )?;
+    expect_selector_rejection(OsStr::new(" \t "), "SM_PLAYED contains no selectors")?;
     #[cfg(unix)]
     {
         use std::os::unix::ffi::OsStrExt;
-        expect_selector_rejection(OsStr::from_bytes(b"\xff"), "SM_PLAYED is not Unicode");
+        expect_selector_rejection(OsStr::from_bytes(b"\xff"), "SM_PLAYED is not Unicode")?;
     }
+    Ok(())
 }
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
-fn reviewed_runs_hold() {
+fn reviewed_runs_hold() -> Result<(), String> {
     use super::declarations::{Listed, Listing, PATH};
     use rayon::prelude::*;
 
     let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
-    let listed = Listed::read(root).unwrap();
-    assert!(!listed.run.is_empty(), "{PATH} lists no run");
-    let selected = match selected_runs(&listed) {
-        Ok(runs) => runs,
-        Err(error) => panic!("{error}"),
-    };
+    let listed = Listed::read(root)?;
+    let selected = if listed.run.is_empty() {
+        Err(format!("{PATH} lists no run"))
+    } else {
+        selected_runs(&listed)
+    }?;
     let sources = sources();
     let workers = std::env::var("NEXTEST_TEST_THREADS")
         .ok()
@@ -882,10 +902,11 @@ fn reviewed_runs_hold() {
         let text = toml::to_string(&receipt).unwrap();
         std::fs::write(path, text).unwrap();
     }
-    assert!(
-        wrong.is_empty(),
-        "played runs that differ from {PATH}: {wrong:?}"
-    );
+    if wrong.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("played runs that differ from {PATH}: {wrong:?}"))
+    }
 }
 
 #[test]
