@@ -176,63 +176,90 @@ fn invented_content_keeps_heading_offsets_holds_pictures_and_unsigned_lift() {
     }
 }
 
+struct MalformedWord {
+    bank: u8,
+    address: u16,
+    replacement: u16,
+    record: &'static str,
+    why: Why,
+}
+
+const MALFORMED_WORDS: [MalformedWord; 8] = [
+    MalformedWord {
+        bank: 0x90,
+        address: 0x9000,
+        replacement: 1,
+        record: "power beam trail",
+        why: Why::Layout,
+    },
+    MalformedWord {
+        bank: 0x90,
+        address: 0x9002,
+        replacement: 1,
+        record: "power beam trail",
+        why: Why::Layout,
+    },
+    MalformedWord {
+        bank: 0x93,
+        address: 0x9000,
+        replacement: 0x8000,
+        record: "power beam damage",
+        why: Why::Range,
+    },
+    MalformedWord {
+        bank: 0x93,
+        address: 0x9200,
+        replacement: 0x8001,
+        record: "power beam flight UpFacingRight",
+        why: Why::Unknown,
+    },
+    MalformedWord {
+        bank: 0x93,
+        address: 0x9200,
+        replacement: 0x822f,
+        record: "power beam flight UpFacingRight",
+        why: Why::Layout,
+    },
+    MalformedWord {
+        bank: 0x93,
+        address: 0x920a,
+        replacement: 0x9201,
+        record: "power beam flight UpFacingRight",
+        why: Why::Unknown,
+    },
+    MalformedWord {
+        bank: 0x93,
+        address: 0x9206,
+        replacement: 1,
+        record: "power beam flight UpFacingRight",
+        why: Why::Unknown,
+    },
+    MalformedWord {
+        bank: 0x93,
+        address: 0x9210,
+        replacement: 0x8239,
+        record: "power beam flight UpRight",
+        why: Why::Unknown,
+    },
+];
+
 #[test]
 fn malformed_content_is_refused_by_kind() {
-    let cases = [
-        (
-            0x90,
-            0x9000,
-            1,
-            Refused::new("power beam trail", Why::Layout),
-        ),
-        (
-            0x90,
-            0x9002,
-            1,
-            Refused::new("power beam trail", Why::Layout),
-        ),
-        (
-            0x93,
-            0x9000,
-            0x8000,
-            Refused::new("power beam damage", Why::Range),
-        ),
-        (
-            0x93,
-            0x9200,
-            0x8001,
-            Refused::new("power beam flight UpFacingRight", Why::Unknown),
-        ),
-        (
-            0x93,
-            0x9200,
-            0x822f,
-            Refused::new("power beam flight UpFacingRight", Why::Layout),
-        ),
-        (
-            0x93,
-            0x920a,
-            0x9201,
-            Refused::new("power beam flight UpFacingRight", Why::Unknown),
-        ),
-        (
-            0x93,
-            0x9206,
-            1,
-            Refused::new("power beam flight UpFacingRight", Why::Unknown),
-        ),
-        (
-            0x93,
-            0x9210,
-            0x8239,
-            Refused::new("power beam flight UpRight", Why::Unknown),
-        ),
-    ];
-    for (bank, address, value, error) in cases {
+    for fault in MALFORMED_WORDS {
         let mut image = fixture();
-        put_word(&mut image, bank, address, value);
-        assert!(matches!(import(Lorom::new(&image)), Err(actual) if actual == error));
+        put_word(&mut image, fault.bank, fault.address, fault.replacement);
+        assert_eq!(
+            import(Lorom::new(&image)).err(),
+            Some(Refused::new(fault.record, fault.why)),
+            "malformed word at {:02x}:{:04x}",
+            fault.bank,
+            fault.address
+        );
     }
+}
+
+#[test]
+fn malformed_impact_loop_is_refused_by_layout() {
     let mut image = fixture();
     put_word(&mut image, 0x93, 0x9410, 0x8239);
     put_word(&mut image, 0x93, 0x9412, 0x9400);
@@ -240,6 +267,11 @@ fn malformed_content_is_refused_by_kind() {
         import(Lorom::new(&image)),
         Err(error) if error == Refused::new("power beam impact", Why::Layout)
     ));
+}
+
+#[test]
+fn truncated_flight_clip_is_refused_as_outside_rom() {
+    let mut image = fixture();
     image.truncate(
         0x13_usize
             .checked_mul(32768)
