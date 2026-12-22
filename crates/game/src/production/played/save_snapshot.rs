@@ -3,7 +3,7 @@ use data::map::MapCells;
 use hud::HudState;
 use types::save_files::ExploredCells;
 use types::supplies::Stock;
-use types::{Area, Pair, StationId};
+use types::{Area, StationId};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Capture {
@@ -66,10 +66,5 @@ pub fn capture(
 }
 
 pub(super) fn explored(hud: &HudState) -> MapCells {
-    MapCells(core::array::from_fn(|y| {
-        let height = i32::try_from(y).unwrap_or_default();
-        (0..64).rev().fold(0, |row, x| {
-            (row << 1) | u64::from(hud.explored.contains(Pair { x, y: height }))
-        })
-    }))
+    crate::exact::save_files::explored_cells(&hud.explored)
 }
