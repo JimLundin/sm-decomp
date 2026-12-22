@@ -664,6 +664,7 @@ mod convert {
     use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
     use types::{Facing, WholeEnergy};
 
+    use super::FixtureEdit;
     use super::shape::{ItemControlsIn, ItemOutcomeIn, Switch, UpperRow};
 
     use super::shape::{
@@ -687,12 +688,17 @@ mod convert {
         BossEncountered(Boss, Place),
     }
 
+    struct StepObservation {
+        events: Vec<HudEvent>,
+        selection_after_controls: Option<Selection>,
+    }
+
     impl Step<'_> {
         fn take(
             &self,
             state: &mut HudState,
             content: hud::HudContent<'_>,
-        ) -> Result<(Vec<HudEvent>, Option<Selection>), String> {
+        ) -> Result<StepObservation, String> {
             let mut blank_the_map =
                 |boss, room| state.boss_blanks_the_map(content.look, boss, room);
             let mut frame = None;
@@ -710,8 +716,14 @@ mod convert {
                     selection_after_controls,
                     events,
                     ..
-                }) => Ok((events, Some(selection_after_controls))),
-                None => Ok((Vec::new(), None)),
+                }) => Ok(StepObservation {
+                    events,
+                    selection_after_controls: Some(selection_after_controls),
+                }),
+                None => Ok(StepObservation {
+                    events: Vec::new(),
+                    selection_after_controls: None,
+                }),
             }
         }
     }
@@ -720,10 +732,14 @@ mod convert {
         load_text(&vector_file::read("interface-hud")?)
     }
 
-    pub(crate) fn load_changed(from: &str, to: &str) -> Result<VectorFile, String> {
+    pub(super) fn load_changed(edit: &FixtureEdit) -> Result<VectorFile, String> {
+        let FixtureEdit {
+            original,
+            replacement,
+        } = *edit;
         let text = vector_file::read("interface-hud")?;
-        assert!(text.contains(from), "the file holds no {from}");
-        load_text(&text.replacen(from, to, 1))
+        assert!(text.contains(original), "the file holds no {original}");
+        load_text(&text.replacen(original, replacement, 1))
     }
 
     fn load_text(text: &str) -> Result<VectorFile, String> {
@@ -793,7 +809,10 @@ mod convert {
                 .transpose()?;
             let step = self.step(frame, new_area.as_ref())?;
             let mut after = before.clone();
-            let (events, after_controls) = step.take(
+            let StepObservation {
+                events,
+                selection_after_controls,
+            } = step.take(
                 &mut after,
                 hud::HudContent {
                     look: hud::HudLook {
@@ -805,13 +824,13 @@ mod convert {
             )?;
             let expected = expected_state(&self.after, &before)?;
             let mut problems = differences(&expected, &after, &self.after.events, &events);
-            let expected_controls = match (after_controls, self.after.controls) {
+            let expected_controls = match (selection_after_controls, self.after.controls) {
                 (None, Some(_)) => return Err("only a Frame step has controls".to_owned()),
                 (None, None) => None,
                 (Some(_), None) => Some(expected.selection),
                 (Some(_), Some(given)) => Some(given),
             };
-            match after_controls {
+            match selection_after_controls {
                 same if same == expected_controls => (),
                 different => problems.push(format!(
                     "selection after the controls: expected {expected_controls:?}, got \
@@ -963,10 +982,15 @@ mod convert {
         }
     }
 
+    pub(crate) struct StartupStates {
+        pub setup: HudState,
+        pub played: HudState,
+    }
+
     pub(crate) fn setup_then_quiet_frame(
         case: &StartupIn,
         pictures: &HudPictures,
-    ) -> Result<(HudState, HudState), String> {
+    ) -> Result<StartupStates, String> {
         let opening = opening_frame(case.opening_fill, &case.opening)?;
         let preview = opening_preview(&case.preview)?;
         let [now, capacity] = case.energy;
@@ -1006,17 +1030,21 @@ mod convert {
                 &frame_inputs(FrameCount(0), &quiet)?,
             )
             .map_err(|refused| format!("frame refused: {refused:?}"))?;
-        Ok((setup, played))
+        Ok(StartupStates { setup, played })
+    }
+
+    fn filled_opening(tile: Tile) -> OpeningFrame {
+        OpeningFrame {
+            upper_row: std::array::from_fn(|_| tile),
+            lower_rows: HudGrid::filled(tile),
+        }
     }
 
     fn opening_frame(
         fill: Tile,
         cells: &BTreeMap<OpeningPlaceIn, Tile>,
     ) -> Result<OpeningFrame, String> {
-        let mut opening = OpeningFrame {
-            upper_row: [fill; 32],
-            lower_rows: HudGrid::filled(fill),
-        };
+        let mut opening = filled_opening(fill);
         for (place, tile) in cells {
             let Pair { x, y } = place.place();
             let column = usize::try_from(x).map_err(|_| format!("no column {x}"))?;
@@ -1035,7 +1063,8 @@ mod convert {
     }
 
     fn opening_preview(cells: &BTreeMap<PreviewPlaceIn, Look>) -> Result<OpeningPreview, String> {
-        let mut preview = [[PreviewCell::Empty; 5]; 3];
+        let mut preview: OpeningPreview =
+            std::array::from_fn(|_| std::array::from_fn(|_| PreviewCell::Empty));
         for (place, picture) in cells {
             let Pair { x, y } = place.place();
             let index = |n: i32| usize::try_from(n).map_err(|_| format!("no preview cell {n}"));
@@ -1158,10 +1187,7 @@ mod convert {
         let cell = |colour| preview_cell(colour, pictures);
         let preview = setup.preview_colours.map(|row| row.map(cell));
         let blank = pictures.blank_cell();
-        let opening = OpeningFrame {
-            upper_row: [blank; 32],
-            lower_rows: HudGrid::filled(blank),
-        };
+        let opening = filled_opening(blank);
         let energy = WholeEnergy::new(setup.shown.energy)
             .ok_or_else(|| format!("{}: energy out of range", setup.id))?;
         let hud = HudState::new_file(
@@ -1608,17 +1634,31 @@ mod convert {
         }
     }
 
-    fn frame_drops(dropped: Option<&DroppedIn>) -> (Dropped, Dropped) {
+    struct FrameDrops {
+        before_status_bar: Dropped,
+        after_status_bar: Dropped,
+    }
+
+    fn frame_drops(dropped: Option<&DroppedIn>) -> FrameDrops {
         match dropped {
-            None => (Dropped::Nothing, Dropped::Nothing),
+            None => FrameDrops {
+                before_status_bar: Dropped::Nothing,
+                after_status_bar: Dropped::Nothing,
+            },
             Some(DroppedIn {
                 what,
                 when: None | Some(DropWhenIn::BeforeStatusBar),
-            }) => (drop_of(*what), Dropped::Nothing),
+            }) => FrameDrops {
+                before_status_bar: drop_of(*what),
+                after_status_bar: Dropped::Nothing,
+            },
             Some(DroppedIn {
                 what,
                 when: Some(DropWhenIn::AfterStatusBar),
-            }) => (Dropped::Nothing, drop_of(*what)),
+            }) => FrameDrops {
+                before_status_bar: Dropped::Nothing,
+                after_status_bar: drop_of(*what),
+            },
         }
     }
 
@@ -1660,9 +1700,11 @@ mod convert {
                 Ammo::PowerBombs => stock(inputs.power_bombs),
             },
         };
-        let (mini_map, mother_brain_falls) = mini_map_inputs(inputs.mini_map.as_ref())?;
-        let (dropped_before_status_bar, dropped_after_status_bar) =
-            frame_drops(inputs.dropped.as_ref());
+        let MapFrameInputs {
+            mini_map,
+            mother_brain_falls,
+        } = mini_map_inputs(inputs.mini_map.as_ref())?;
+        let drops = frame_drops(inputs.dropped.as_ref());
         Ok(FrameInputs {
             frame,
             stock_at_start: stock_at_start(inputs, &supplies.ammunition),
@@ -1680,8 +1722,8 @@ mod convert {
                 MuteIn::TimeStopped => hud::ClickContext::TimeStopped,
                 MuteIn::WallJump => hud::ClickContext::Action(player::pose::Action::WallJumping),
             },
-            dropped_before_status_bar,
-            dropped_after_status_bar,
+            dropped_before_status_bar: drops.before_status_bar,
+            dropped_after_status_bar: drops.after_status_bar,
             countdown: CountdownInputs {
                 runs: CountdownRuns::MaintainCountdown,
                 start: None,
@@ -1742,9 +1784,12 @@ mod convert {
         }
     }
 
-    fn mini_map_inputs(
-        mini_map: Option<&MiniMapIn>,
-    ) -> Result<(MiniMapInputs, MotherBrainFall), String> {
+    struct MapFrameInputs {
+        mini_map: MiniMapInputs,
+        mother_brain_falls: MotherBrainFall,
+    }
+
+    fn mini_map_inputs(mini_map: Option<&MiniMapIn>) -> Result<MapFrameInputs, String> {
         let idle = MiniMapIn {
             runs: Some(MiniMapTurn::Held),
             turned_on: None,
@@ -1791,7 +1836,10 @@ mod convert {
                 .and_then(|map| map.collected)
                 .unwrap_or(AreaMap::Uncollected),
         };
-        Ok((inputs, falls))
+        Ok(MapFrameInputs {
+            mini_map: inputs,
+            mother_brain_falls: falls,
+        })
     }
 
     fn her_map(mini_map: Option<&MiniMapIn>, pictures: &HudPictures) -> Result<HerMap, String> {
@@ -2100,158 +2148,172 @@ fn the_setup_state_carries_into_play() {
     let file = load().unwrap();
     let pictures = pictures(&file.pictures);
     for case in &file.startup {
-        let (setup, played) = setup_then_quiet_frame(case, &pictures).unwrap();
-        assert_eq!(played, setup, "{}", case.id);
+        let states = setup_then_quiet_frame(case, &pictures).unwrap();
+        assert_eq!(states.played, states.setup, "{}", case.id);
     }
 }
 
-const UNKNOWN: [(&str, &str); 53] = [
-    (
+struct FixtureEdit {
+    original: &'static str,
+    replacement: &'static str,
+}
+
+impl FixtureEdit {
+    const fn replace(original: &'static str, replacement: &'static str) -> Self {
+        Self {
+            original,
+            replacement,
+        }
+    }
+}
+
+const UNKNOWN: [FixtureEdit; 53] = [
+    FixtureEdit::replace(
         "changed = [{ at = [7, 2], value = { look = { picture = 0x055, flip = \"None\" }, colours = 3 } }]",
         "changed = [{ at = [7, 2], value = { look = { picture = 0x055, flip = \"None\" }, colours = 3 } }, { at = [7, 2], value = { look = { picture = 0x055, flip = \"None\" }, colours = 4 } }]",
     ),
-    (
+    FixtureEdit::replace(
         "id = \"C-new-file-energy\"",
         "id = \"C-new-file-energy\"\nspeed = 1",
     ),
-    (
+    FixtureEdit::replace(
         "[startup.after]\nupper_row = \"Equal\"\nshown = { energy = 237",
         "[startup.after]\nspeed = 1\nupper_row = \"Equal\"\nshown = { energy = 237",
     ),
-    (
+    FixtureEdit::replace(
         "id = \"R-new-file-hud\"",
         "id = \"R-new-file-hud\"\nspeed = 1",
     ),
-    (
+    FixtureEdit::replace(
         "{ at = [31, 3], value = { look = { picture = 0x302, flip = \"None\" }, colours = 0 } }",
         "{ at = [31, 4], value = { look = { picture = 0x302, flip = \"None\" }, colours = 0 } }",
     ),
-    (
+    FixtureEdit::replace(
         "{ at = [4, 2], value = { picture = 0x202, flip = \"Both\" } }",
         "{ at = [5, 2], value = { picture = 0x202, flip = \"Both\" } }",
     ),
-    (
+    FixtureEdit::replace(
         "{ at = [30, 2], value = { look = { picture = 0x202, flip = \"Both\" }, colours = 2 } }",
         "{ at = [30, 3], value = { look = { picture = 0x202, flip = \"Both\" }, colours = 2 } }",
     ),
-    (
+    FixtureEdit::replace(
         "preview_colours = [[2, 3, 3, 3, 2]",
         "preview_colours = [[2, 3, 3, 3, 8]",
     ),
-    (
+    FixtureEdit::replace(
         "opening_fill = { look = { picture = 0x300, flip = \"Down\" }, colours = 6 }",
         "opening_fill = { look = { picture = 0x300, flip = \"Unknown\" }, colours = 6 }",
     ),
-    ("[pictures]", "speed = 1\n[pictures]"),
-    (
+    FixtureEdit::replace("[pictures]", "speed = 1\n[pictures]"),
+    FixtureEdit::replace(
         "[vector.inputs.at_start]\nmissiles = [2, 10]",
         "[vector.inputs.at_start]\nmissiles = [2, 10]\nspeed = 1",
     ),
-    (
+    FixtureEdit::replace(
         "controls = { Item = { Ammo = \"SuperMissiles\" } }",
         "controls = { Item = { Ammo = \"SuperMissiles\" }, speed = 1 }",
     ),
-    (
+    FixtureEdit::replace(
         "controls = { Item = { Ammo = \"SuperMissiles\" } }",
         "controls = { Item = { Ammo = \"Bombs\" } }",
     ),
-    (
+    FixtureEdit::replace(
         "rules = { one_shot_flash = 4 }",
         "rules = { one_shot_flash = 4, speed = 1 }",
     ),
-    (
+    FixtureEdit::replace(
         "{ Kraid = [[2, 0], [0, 2]] }",
         "{ Kraid = [[2, 0], [0, 2]], speed = [] }",
     ),
-    (
+    FixtureEdit::replace(
         "[vector.inputs.new_area]",
         "[vector.inputs.new_area]\nspeed = 1",
     ),
-    (
+    FixtureEdit::replace(
         "dropped = { what = \"OneShot\" }",
         "dropped = { what = \"OneShot\", speed = 1 }",
     ),
-    (
+    FixtureEdit::replace(
         "diagonal = { picture = 0x2E4, flip = \"None\" }",
         "diagonal = { picture = 0x2E4, flip = \"None\" }\nspeed = \"000\"",
     ),
-    ("[pictures.icons]", "[pictures.icons]\nSpeedBooster = []"),
-    ("id = \"C-R1\"", "id = \"C-R1\"\nspeed = 1"),
-    ("[vector.before]", "[vector.before]\nspeed = 1"),
-    (
+    FixtureEdit::replace("[pictures.icons]", "[pictures.icons]\nSpeedBooster = []"),
+    FixtureEdit::replace("id = \"C-R1\"", "id = \"C-R1\"\nspeed = 1"),
+    FixtureEdit::replace("[vector.before]", "[vector.before]\nspeed = 1"),
+    FixtureEdit::replace(
         "shown = { energy = 333,",
         "shown = { speed = 1, energy = 333,",
     ),
-    ("facing = \"Screen\"", "facing = \"Screen\"\nspeed = 1"),
-    (
+    FixtureEdit::replace("facing = \"Screen\"", "facing = \"Screen\"\nspeed = 1"),
+    FixtureEdit::replace(
         "facing = \"Screen\"",
         "facing = \"Screen\"\nshot_cancels = \"Cancels\"",
     ),
-    ("facing = \"Screen\"", "can_switch = \"Ready\""),
-    ("facing = \"Left\"", "facing = \"Away\""),
-    ("reserve_mode = \"Manual\"", "reserve_mode = \"Auto\""),
-    ("runs = \"Runs\"", "runs = \"Runs\"\nspeed = 1"),
-    ("blocks = [128, 32] }", "blocks = [128, 32], speed = 1 }"),
-    (
+    FixtureEdit::replace("facing = \"Screen\"", "can_switch = \"Ready\""),
+    FixtureEdit::replace("facing = \"Left\"", "facing = \"Away\""),
+    FixtureEdit::replace("reserve_mode = \"Manual\"", "reserve_mode = \"Auto\""),
+    FixtureEdit::replace("runs = \"Runs\"", "runs = \"Runs\"\nspeed = 1"),
+    FixtureEdit::replace("blocks = [128, 32] }", "blocks = [128, 32], speed = 1 }"),
+    FixtureEdit::replace(
         "collected = \"Uncollected\"",
         "collected = \"Uncollected\"\nspeed = 1",
     ),
-    (
+    FixtureEdit::replace(
         "changed = [{ at = [7, 2], value = { look = { picture = 0x055, flip = \"None\" }, colours = 3 } }]",
         "changed = [{ at = [7, 2], value = { look = { picture = 0x055, flip = \"None\" }, colours = 3 } }]\nspeed = 1",
     ),
-    (
+    FixtureEdit::replace(
         "shown = { energy = 338,",
         "shown = { speed = 1, energy = 338,",
     ),
-    (
+    FixtureEdit::replace(
         "{ at = [7, 2], value = { look = { picture = 0x055, flip = \"None\" }, colours = 3 } }",
         "{ at = [2, 7], value = { look = { picture = 0x055, flip = \"None\" }, colours = 3 } }",
     ),
-    (
+    FixtureEdit::replace(
         "{ at = [7, 2], value = { look = { picture = 0x055, flip = \"None\" }, colours = 3 } }",
         "{ at = \"speed\", value = { look = { picture = 0x055, flip = \"None\" }, colours = 3 } }",
     ),
-    (
+    FixtureEdit::replace(
         "{ at = [30, 20], value = { picture = 0x06A, flip = \"Down\" } }",
         "{ at = [64, 20], value = { picture = 0x06A, flip = \"Down\" } }",
     ),
-    (
+    FixtureEdit::replace(
         "{ at = [30, 20], value = { picture = 0x06A, flip = \"Down\" } }",
         "{ at = [30], value = { picture = 0x06A, flip = \"Down\" } }",
     ),
-    (
+    FixtureEdit::replace(
         "beyond = [\n    { at = [0, 9]",
         "beyond = [\n    { at = [2, 9]",
     ),
-    ("boss = \"Kraid\"", "boss = \"Mario\""),
-    ("muted_by = \"SpinJump\"", "muted_by = \"Somersault\""),
-    ("source = \"constructed\"", "source = \"recorded\""),
-    ("step = \"BossEvent\"", "step = \"Pause\""),
-    (
+    FixtureEdit::replace("boss = \"Kraid\"", "boss = \"Mario\""),
+    FixtureEdit::replace("muted_by = \"SpinJump\"", "muted_by = \"Somersault\""),
+    FixtureEdit::replace("source = \"constructed\"", "source = \"recorded\""),
+    FixtureEdit::replace("step = \"BossEvent\"", "step = \"Pause\""),
+    FixtureEdit::replace(
         "{ Switched = { item = { Ammo = \"Missiles\" } } }, { Click = { cue = \"ItemSwitchClick\", occasion = \"Usual\" } }",
         "{ Switched = { item = { Ammo = \"Missiles\" } } }, { Clack = { cue = \"ItemSwitchClick\", occasion = \"Usual\" } }",
     ),
-    ("selection = \"None\"", "selection = \"Nothing\""),
-    (
+    FixtureEdit::replace("selection = \"None\"", "selection = \"Nothing\""),
+    FixtureEdit::replace(
         "equipped = [\"XRayScope\"]",
         "equipped = [\"SpeedBooster\"]",
     ),
-    ("select = \"Pressed\"", "select = \"Held\""),
-    ("moved_by = \"Demo\"", "moved_by = \"Ghost\""),
-    ("cancel = \"Pressed\"", "cancel = \"Released\""),
-    ("collected = \"Missiles\"", "collected = \"Bombs\""),
-    ("what = \"OneShot\"", "what = \"Everything\""),
-    ("when = \"AfterStatusBar\"", "when = \"Later\""),
-    (
+    FixtureEdit::replace("select = \"Pressed\"", "select = \"Held\""),
+    FixtureEdit::replace("moved_by = \"Demo\"", "moved_by = \"Ghost\""),
+    FixtureEdit::replace("cancel = \"Pressed\"", "cancel = \"Released\""),
+    FixtureEdit::replace("collected = \"Missiles\"", "collected = \"Bombs\""),
+    FixtureEdit::replace("what = \"OneShot\"", "what = \"Everything\""),
+    FixtureEdit::replace("when = \"AfterStatusBar\"", "when = \"Later\""),
+    FixtureEdit::replace(
         "full_tank = { picture = 0x0A1, flip = \"None\" }",
         "full_tank = { picture = 0x4A1, flip = \"None\" }",
     ),
-    (
+    FixtureEdit::replace(
         "full_tank = { picture = 0x0A1, flip = \"None\" }",
         "full_tank = { picture = 0x0A1, flip = \"Unknown\" }",
     ),
-    (
+    FixtureEdit::replace(
         "{ at = [7, 2], value = { look = { picture = 0x055, flip = \"None\" }, colours = 3 } }",
         "{ at = [7, 2], value = { look = { picture = 0x055, flip = \"None\" }, colours = 8 } }",
     ),
@@ -2259,34 +2321,38 @@ const UNKNOWN: [(&str, &str); 53] = [
 
 #[test]
 fn an_unknown_key_or_name_fails_the_file() {
-    for (from, to) in UNKNOWN {
-        assert!(load_changed(from, to).is_err(), "{to} was read");
+    for edit in UNKNOWN {
+        assert!(
+            load_changed(&edit).is_err(),
+            "{} was read",
+            edit.replacement
+        );
     }
 }
 
-const MISPLACED: [(&str, &str); 6] = [
-    (
+const MISPLACED: [FixtureEdit; 6] = [
+    FixtureEdit::replace(
         "[vector.inputs]\ndropped = { what = \"Selection\" }",
         "[vector.inputs]\ndropped = { what = \"Selection\" }\nat_start = { missiles = [1, 1] }",
     ),
-    (
+    FixtureEdit::replace(
         "[vector.inputs]\ndropped = { what = \"Selection\" }\n[vector.after]",
         "[vector.inputs]\ndropped = { what = \"Selection\" }\n[vector.after]\n\
              controls = \"None\"",
     ),
-    (
+    FixtureEdit::replace(
         "[vector.inputs]\ndropped = { what = \"Selection\" }",
         "[vector.inputs]\ndropped = { what = \"Selection\", when = \"AfterStatusBar\" }",
     ),
-    (
+    FixtureEdit::replace(
         "[vector.inputs]\ndropped = { what = \"Selection\" }",
         "[vector.inputs]\nenergy = [1, 1]\ndropped = { what = \"Selection\" }",
     ),
-    (
+    FixtureEdit::replace(
         "[vector.inputs.mini_map]\nturned_on = \"TurnOn\"\n[vector.after]",
         "[vector.inputs.mini_map]\nturned_on = \"TurnOn\"\nruns = \"Runs\"\n[vector.after]",
     ),
-    (
+    FixtureEdit::replace(
         "muted_by = \"SpinJump\"\n[vector.inputs.mini_map]",
         "muted_by = \"SpinJump\"\nnew_area = { explored = [] }\n[vector.inputs.mini_map]",
     ),
@@ -2294,12 +2360,13 @@ const MISPLACED: [(&str, &str); 6] = [
 
 #[test]
 fn an_input_outside_its_step_fails_a_vector() {
-    for (from, to) in MISPLACED {
-        let file = load_changed(from, to).unwrap();
+    for edit in MISPLACED {
+        let file = load_changed(&edit).unwrap();
         let pictures = pictures(&file.pictures);
         assert!(
             file.vector.iter().any(|v| v.run(&pictures).is_err()),
-            "{to} was run"
+            "{} was run",
+            edit.replacement
         );
     }
 }
@@ -2330,100 +2397,104 @@ fn every_countdown_case_passes() {
 
 #[test]
 fn countdown_unknown_fields_and_names_are_rejected() {
-    for (from, to) in [
-        (
+    for edit in [
+        FixtureEdit::replace(
             "id = \"R-countdown-dormant\"",
             "id = \"R-countdown-dormant\"\nspeed = 1",
         ),
-        ("scope = \"Model\"\nsource", "scope = \"Anything\"\nsource"),
-        ("before = \"Dormant\"", "before = \"Other\""),
-        (
+        FixtureEdit::replace("scope = \"Model\"\nsource", "scope = \"Anything\"\nsource"),
+        FixtureEdit::replace("before = \"Dormant\"", "before = \"Other\""),
+        FixtureEdit::replace(
             "after = { time = [1, 0, 0], age = 0,",
             "after = { time = [1, 0, 0], speed = 0, age = 0,",
         ),
-        (
+        FixtureEdit::replace(
             "after = { time = [1, 0, 0], age = 0,",
             "after = { time = [1, 0], age = 0,",
         ),
-        (
+        FixtureEdit::replace(
             "scene = \"MaintainCountdown\"",
             "scene = \"InventedChoice\"",
         ),
-        ("finished = 10764", "finished = 10764\nspeed = 1"),
-        ("finished = 10764", "finished = \"one\""),
-        ("start = [1, 0]", "start = [1]"),
-        ("expected = \"Pass\"", "expected = \"Maybe\""),
-        ("answer = \"NoExpiry\"", "answer = \"Expiry\""),
-        ("picture = \"Absent\"", "picture = \"Digits\""),
-        (
+        FixtureEdit::replace("finished = 10764", "finished = 10764\nspeed = 1"),
+        FixtureEdit::replace("finished = 10764", "finished = \"one\""),
+        FixtureEdit::replace("start = [1, 0]", "start = [1]"),
+        FixtureEdit::replace("expected = \"Pass\"", "expected = \"Maybe\""),
+        FixtureEdit::replace("answer = \"NoExpiry\"", "answer = \"Expiry\""),
+        FixtureEdit::replace("picture = \"Absent\"", "picture = \"Digits\""),
+        FixtureEdit::replace(
             "picture = { place = [128, 128], time = [1, 0, 0] }",
             "picture = { place = [128, 128], time = [1, 0, 0], speed = 1 }",
         ),
-        ("moved_by = \"Elevator\"", "moved_by = \"Gunship\""),
-        ("step = \"OutOfPlay\"", "step = \"Pause\""),
-        ("picture = \"Kept\"", "picture = \"Held\""),
-        ("passage_draws = \"Nothing\"", "passage_draws = \"Kept\""),
-        ("passage_draws = \"Countdown\"", "drawn = \"Drawn\""),
-        ("[countdown_figures]", "[countdown_figures]\nspeed = 1"),
-        (
+        FixtureEdit::replace("moved_by = \"Elevator\"", "moved_by = \"Gunship\""),
+        FixtureEdit::replace("step = \"OutOfPlay\"", "step = \"Pause\""),
+        FixtureEdit::replace("picture = \"Kept\"", "picture = \"Held\""),
+        FixtureEdit::replace("passage_draws = \"Nothing\"", "passage_draws = \"Kept\""),
+        FixtureEdit::replace("passage_draws = \"Countdown\"", "drawn = \"Drawn\""),
+        FixtureEdit::replace("[countdown_figures]", "[countdown_figures]\nspeed = 1"),
+        FixtureEdit::replace(
             "id = \"R-layout-start\"",
             "id = \"R-layout-start\"\nspeed = 1",
         ),
-        (
+        FixtureEdit::replace(
             "{ figure = \"Time\", at = [128, 128] }",
             "{ figure = \"Time\", at = [128, 128], speed = 1 }",
         ),
-        (
+        FixtureEdit::replace(
             "{ figure = \"Time\", at = [128, 128] }",
             "{ figure = \"Word\", at = [128, 128] }",
         ),
-        (
+        FixtureEdit::replace(
             "{ figure = { Digit = 1 }, at = [108, 128] }",
             "{ figure = { Digit = 10 }, at = [108, 128] }",
         ),
-        (
+        FixtureEdit::replace(
             "draw = { placing = \"Capped\", count = 15 }",
             "draw = { placing = \"Wrapping\", count = 15 }",
         ),
-        (
+        FixtureEdit::replace(
             "draw = { placing = \"Capped\", count = 15 }",
             "draw = { placing = \"Capped\", count = 15, speed = 1 }",
         ),
-        (
+        FixtureEdit::replace(
             "figure_pieces = { time = 6,",
             "figure_pieces = { speed = 1, time = 6,",
         ),
-        (
+        FixtureEdit::replace(
             "digits = [2, 1, 2, 2, 3, 2, 2, 1, 2, 3]",
             "digits = [2, 1, 2]",
         ),
     ] {
-        assert!(load_changed(from, to).is_err(), "accepted {to}");
+        assert!(
+            load_changed(&edit).is_err(),
+            "accepted {}",
+            edit.replacement
+        );
     }
 }
 
-const OUT_OF_RANGE: [(&str, &str); 9] = [
-    ("age = 4,", "age = 97,"),
-    ("time = [1, 0, 0], age = 4", "time = [1, 60, 0], age = 4"),
-    ("place = [[220, 0], [48, 0]]", "place = [[220, 1], [48, 0]]"),
-    ("start = [1, 0]", "start = [1, 60]"),
-    (
+const OUT_OF_RANGE: [FixtureEdit; 9] = [
+    FixtureEdit::replace("age = 4,", "age = 97,"),
+    FixtureEdit::replace("time = [1, 0, 0], age = 4", "time = [1, 60, 0], age = 4"),
+    FixtureEdit::replace("place = [[220, 0], [48, 0]]", "place = [[220, 1], [48, 0]]"),
+    FixtureEdit::replace("start = [1, 0]", "start = [1, 60]"),
+    FixtureEdit::replace(
         "scene = \"Unknown\"",
         "scene = \"Unknown\"\nanswer = \"NoExpiry\"",
     ),
-    (
+    FixtureEdit::replace(
         "step = \"OutOfPlay\"\npassage_draws = \"Countdown\"",
         "step = \"OutOfPlay\"\nscene = \"MaintainCountdown\"\npassage_draws = \"Countdown\"",
     ),
-    (
+    FixtureEdit::replace(
         "step = \"OutOfPlay\"\npassage_draws = \"Countdown\"",
         "step = \"OutOfPlay\"\nanswer = \"NoExpiry\"\npassage_draws = \"Countdown\"",
     ),
-    (
+    FixtureEdit::replace(
         "step = \"OutOfPlay\"\npassage_draws = \"Countdown\"",
         "step = \"OutOfPlay\"\nmoved_by = \"Elevator\"\npassage_draws = \"Countdown\"",
     ),
-    (
+    FixtureEdit::replace(
         "scene = \"PresentationOnly\"\nmoved_by = \"Elevator\"",
         "scene = \"PresentationOnly\"\npassage_draws = \"Countdown\"\nmoved_by = \"Elevator\"",
     ),
@@ -2431,14 +2502,15 @@ const OUT_OF_RANGE: [(&str, &str); 9] = [
 
 #[test]
 fn a_countdown_value_out_of_range_fails_its_case() {
-    for (from, to) in OUT_OF_RANGE {
-        let file = load_changed(from, to).unwrap();
+    for edit in OUT_OF_RANGE {
+        let file = load_changed(&edit).unwrap();
         let pictures = pictures(&file.pictures);
         assert!(
             file.countdown
                 .iter()
                 .any(|case| !matches!(case.run(&pictures), Ok(problems) if problems.is_empty())),
-            "{to} passed"
+            "{} passed",
+            edit.replacement
         );
     }
 }
@@ -2455,20 +2527,20 @@ fn every_countdown_layout_case_passes() {
     .expect("every vector case passes");
 }
 
-const WRONG_LAYOUT: [(&str, &str); 4] = [
-    (
+const WRONG_LAYOUT: [FixtureEdit; 4] = [
+    FixtureEdit::replace(
         "{ figure = { Digit = 1 }, at = [108, 128] }",
         "{ figure = { Digit = 1 }, at = [109, 128] }",
     ),
-    (
+    FixtureEdit::replace(
         "picture = { place = [250, 48], time = [0, 30, 0] }\nexpected = \"Unsupported\"",
         "picture = { place = [250, 48], time = [0, 30, 0] }",
     ),
-    (
+    FixtureEdit::replace(
         "draw = { placing = \"Capped\", count = 15 }",
         "draw = { placing = \"Capped\", count = 16 }",
     ),
-    (
+    FixtureEdit::replace(
         "picture = { place = [128, 128], time = [1, 0, 0] }\ncolours = 5",
         "picture = { place = [128, 128], time = [1, 0, 0] }\ncolours = 4",
     ),
@@ -2476,14 +2548,15 @@ const WRONG_LAYOUT: [(&str, &str); 4] = [
 
 #[test]
 fn a_wrong_layout_fails_its_case() {
-    for (from, to) in WRONG_LAYOUT {
-        let file = load_changed(from, to).unwrap();
+    for edit in WRONG_LAYOUT {
+        let file = load_changed(&edit).unwrap();
         let pieces = figure_pieces(&file.countdown_figures);
         assert!(
             file.countdown_layout
                 .iter()
                 .any(|case| !matches!(case.run(&pieces), Ok(problems) if problems.is_empty())),
-            "{to} passed"
+            "{} passed",
+            edit.replacement
         );
     }
 }
