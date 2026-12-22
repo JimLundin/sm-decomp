@@ -214,7 +214,10 @@ INHERITED: Final = "[lints]\nworkspace = true\n"
 
 
 def inventory(data: bytes) -> Iterator[str]:
-    found = check_inventory(WORKSPACE, ledger=data, load=lambda _: INHERITED)
+    def inherited(_: PurePosixPath) -> str:
+        return INHERITED
+
+    found = check_inventory(WORKSPACE, ledger=data, load=inherited)
     return (finding.detail for finding in found)
 
 
@@ -223,11 +226,11 @@ def inventory(data: bytes) -> Iterator[str]:
 )
 def test_every_workspace_member_must_inherit_lints(text: str) -> None:
     engine = PurePosixPath("engine/Cargo.toml")
-    found = check_inventory(
-        WORKSPACE,
-        ledger=CRATE_TABLE,
-        load=lambda path: text if path == engine else INHERITED,
-    )
+
+    def load(path: PurePosixPath) -> str:
+        return text if path == engine else INHERITED
+
+    found = check_inventory(WORKSPACE, ledger=CRATE_TABLE, load=load)
     assert FrozenList(f.path for f in found) == (engine,)
 
 

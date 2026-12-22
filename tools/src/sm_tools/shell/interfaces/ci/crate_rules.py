@@ -121,11 +121,14 @@ def check_inventory(
 
 @catching(OSError, ValueError)
 def collect_inventory(root: Path) -> FrozenList[Finding]:
+    def load(path: PurePosixPath) -> str:
+        return read_text(root / path)
+
     metadata = cargo_metadata(root, "--locked", "--all-features")
     return check_inventory(
         metadata,
         ledger=read_bytes(root / LEDGER),
-        load=lambda path: read_text(root / path),
+        load=load,
     )
 
 
