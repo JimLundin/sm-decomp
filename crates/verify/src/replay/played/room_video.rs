@@ -378,18 +378,20 @@ fn compare_arrival(
         )?;
     }
     if let Some(words) = super::arrival::enemy_tiles_written(previous, current)? {
-        let uploads = |count: usize| {
-            Observation::quantity(
-                "room-video.enemy-art-upload-progress",
-                i64::try_from(count / 0x400).unwrap_or_default(),
-            )
-        };
-        expected.push(uploads(words));
-        actual.push(uploads(
-            room.uploaded_enemy_tiles().unwrap_or_default().len(),
-        ));
+        expected.push(enemy_upload_progress(words, cut)?);
+        let uploaded = room.uploaded_enemy_tiles().unwrap_or_default();
+        actual.push(enemy_upload_progress(uploaded.len(), cut)?);
     }
     Ok(())
+}
+
+fn enemy_upload_progress(words: usize, cut: u64) -> Result<Observation, Outcome> {
+    const FIELD: &str = "room-video.enemy-art-upload-progress";
+    // Each transfer publishes 0x400 words. The native source covers five transfers,
+    // and the live view returns a slice of VRAM, so both counts fit in i64.
+    let transfers =
+        i64::try_from(words / 0x400).map_err(|_| super::data_failure(Some(cut), FIELD))?;
+    Ok(Observation::quantity(FIELD, transfers))
 }
 
 #[test]
@@ -1214,3 +1216,6 @@ fn warning_object_upload_restores_the_live_video() {
         "the remaining sheets match after restoring physical video"
     );
 }
+
+#[cfg(test)]
+mod tests;
