@@ -35,7 +35,7 @@ fn receipt(vector: &Vector) -> MovementReceipt {
     let mut body = |pose| body_size(pose, step, end, &known).unwrap();
     let world = room(&vector.world);
     let frame = vector.movement_frame(step);
-    let mut samus = start(&vector.before, step.pose);
+    let mut samus = start(&vector.before, step.body.pose);
     let rules = applied_rules(vector);
     let moves = samus
         .moves(player::movement::MovementTurn::new(
@@ -131,10 +131,8 @@ fn position_after_moves_is_compared_apart_from_the_step() {
 fn the_first_enemy_in_order_decides() {
     let vectors = file().vector;
     let find = |id: &str| vectors.iter().find(|v| v.id == id).unwrap();
-    let (gap_first, touch_first) = (
-        find("C-attempt-running-gap-touch"),
-        find("C-attempt-running-touch-gap"),
-    );
+    let gap_first = find("C-attempt-running-gap-touch");
+    let touch_first = find("C-attempt-running-touch-gap");
     for vector in [gap_first, touch_first] {
         assert_eq!(run(vector), Vec::<String>::new());
     }
@@ -1579,7 +1577,11 @@ const fn px_pair([x, y]: [u16; 2]) -> Pair<Px> {
     }
 }
 
-type SizedPose = (Pose, Radius);
+#[derive(Clone, Copy)]
+struct SizedPose {
+    pose: Pose,
+    radius: Radius,
+}
 
 impl PoseTable {
     fn pose(&self) -> Pose {
@@ -1596,7 +1598,10 @@ impl PoseTable {
 
     fn sized(&self) -> SizedPose {
         let radius = self.radius.expect("a vector's pose gives its radius");
-        (self.pose(), px_pair(radius))
+        SizedPose {
+            pose: self.pose(),
+            radius: px_pair(radius),
+        }
     }
 }
 
@@ -1604,10 +1609,10 @@ struct Room {
     floor_top: Option<u32>,
     wall_right: Option<u32>,
     ceiling_bottom: Option<u32>,
-    blocks: Vec<((u16, u16), Block)>,
-    through: Vec<(u16, u16)>,
-    refused: Vec<(u16, u16)>,
-    unanswered: Vec<(u16, u16)>,
+    blocks: Vec<SpanCell>,
+    through: Vec<Cell>,
+    refused: Vec<Cell>,
+    unanswered: Vec<Cell>,
     enemies: Vec<Hitbox>,
 }
 
@@ -1618,20 +1623,19 @@ enum Refusal {
 }
 
 impl Room {
-    fn answer(&self, cell: GridCell) -> Result<Block, Refusal> {
-        let (column, row) = (cell.x(), cell.y());
-        if self.refused.contains(&(column, row)) {
+    fn answer(&self, cell: Cell) -> Result<Block, Refusal> {
+        if self.refused.contains(&cell) {
             return Err(Refusal::Outside);
         }
-        if let Some(&(_, block)) = self.blocks.iter().find(|(at, _)| *at == (column, row)) {
-            return Ok(block);
+        if let Some(answer) = self.blocks.iter().find(|answer| answer.cell == cell) {
+            return Ok(answer.block);
         }
         let from = |index: u16, face: Option<u32>| matches!(face, Some(surface) if u32::from(index).wrapping_mul(16) >= surface);
         let above = |index: u16, face: Option<u32>| matches!(face, Some(surface) if u32::from(index).wrapping_add(1).wrapping_mul(16) <= surface);
         Ok(
-            if from(row, self.floor_top)
-                || from(column, self.wall_right)
-                || above(row, self.ceiling_bottom)
+            if from(cell.y, self.floor_top)
+                || from(cell.x, self.wall_right)
+                || above(cell.y, self.ceiling_bottom)
             {
                 Block::Solid
             } else {
@@ -1647,18 +1651,15 @@ impl World for Room {
     fn span(&self, span: Span) -> impl FnMut() -> Result<SpanCell, Refusal> {
         let mut cells = span.geometric_cells();
         move || {
-            let cell = cells.next().unwrap();
-            self.answer(cell).map(|block| SpanCell {
-                cell: cell.into(),
-                block,
-            })
+            let cell = cells.next().unwrap().into();
+            self.answer(cell).map(|block| SpanCell { cell, block })
         }
     }
     fn lets_through(&self, cell: Cell, _: Way) -> Result<types::TouchPassage, Refusal> {
-        if self.unanswered.contains(&(cell.x, cell.y)) {
+        if self.unanswered.contains(&cell) {
             return Err(Refusal::Unanswered);
         }
-        Ok(if self.through.contains(&(cell.x, cell.y)) {
+        Ok(if self.through.contains(&cell) {
             types::TouchPassage::Open
         } else {
             types::TouchPassage::Blocked
@@ -1669,11 +1670,14 @@ impl World for Room {
     }
 }
 
-const fn corner([x, y]: [u16; 2]) -> (u16, u16) {
-    (x / 16, y / 16)
+const fn corner([x, y]: [u16; 2]) -> Cell {
+    Cell {
+        x: x / 16,
+        y: y / 16,
+    }
 }
 
-fn slope(table: &SlopeTable, faces: SlopeFaces) -> ((u16, u16), Block) {
+fn slope(table: &SlopeTable, faces: SlopeFaces) -> SpanCell {
     let depth = table.surface.map(|n| {
         assert!(n <= 17, "surface row {n}");
         Wrapping(if faces == SlopeFaces::Ceiling && n <= 15 {
@@ -1683,24 +1687,30 @@ fn slope(table: &SlopeTable, faces: SlopeFaces) -> ((u16, u16), Block) {
         })
     });
     let factor = table.factor.unwrap_or(types::SlopeFactor(0x100));
-    (
-        corner(table.block),
-        Block::Slope(Slope {
+    SpanCell {
+        cell: corner(table.block),
+        block: Block::Slope(Slope {
             faces,
             depth,
             factor,
         }),
-    )
+    }
 }
 
-fn stepped(table: &SteppedTable) -> ((u16, u16), Block) {
-    (corner(table.block), Block::Stepped(table.quarters))
+fn stepped(table: &SteppedTable) -> SpanCell {
+    SpanCell {
+        cell: corner(table.block),
+        block: Block::Stepped(table.quarters),
+    }
 }
 
 fn room(world: &WorldTable) -> Room {
     let cells = world.cells.iter().map(|c| {
         let names = c.names.map(|n| GridCell::holding(px_pair(n)));
-        (corner(c.block), c.kind.model(names))
+        SpanCell {
+            cell: corner(c.block),
+            block: c.kind.model(names),
+        }
     });
     let floors: Vec<&SlopeTable> = match &world.slope_floor {
         Some(OneOrMore::One(one)) => Vec::from([one]),
@@ -1715,7 +1725,10 @@ fn room(world: &WorldTable) -> Room {
                 .iter()
                 .map(|s| slope(s, SlopeFaces::Ceiling)),
         )
-        .chain(world.solid_block.map(|b| (corner(b), Block::Solid)))
+        .chain(world.solid_block.map(|b| SpanCell {
+            cell: corner(b),
+            block: Block::Solid,
+        }))
         .chain(world.stepped.iter().map(stepped))
         .collect();
     let answering = |answer: AnswerName| {
@@ -1748,10 +1761,8 @@ fn room(world: &WorldTable) -> Room {
 }
 
 fn start(before: &Before, pose: Pose) -> Samus {
-    let (speed_x, speed_y) = (
-        before.speed_x.unwrap_or(STILL),
-        before.speed_y.unwrap_or(STILL),
-    );
+    let speed_x = before.speed_x.unwrap_or(STILL);
+    let speed_y = before.speed_y.unwrap_or(STILL);
     let dash = before.dash.unwrap_or(ZERO);
     let [x, y] = before.position;
     let bounces = model_bounces(before.bounces);
@@ -1856,8 +1867,7 @@ fn pushes(pose: Pose, knockback: Knockback) -> Option<Side> {
 
 #[derive(Clone, Copy)]
 struct Step {
-    pose: Pose,
-    radius: Radius,
+    body: SizedPose,
     pad: Buttons,
     pressed: Buttons,
     animation_ends: Option<ClipEnd>,
@@ -1866,15 +1876,14 @@ struct Step {
 }
 
 fn step_of(f: &FrameTable) -> Step {
-    let (pose, radius) = f.pose.sized();
+    let body = f.pose.sized();
     let jump = if f.jump_pressed == JumpPress::Pressed {
         button::JUMP
     } else {
         Buttons::default()
     };
     Step {
-        pose,
-        radius,
+        body,
         pad: buttons(&f.pad),
         pressed: Buttons(buttons(&f.pressed).0 | jump.0),
         animation_ends: f.animation_ends.map(EndName::model),
@@ -1899,11 +1908,11 @@ const fn other(p: Parity) -> Parity {
 }
 
 fn body_size(p: Pose, step: Step, end: Option<SizedPose>, known: &[SizedPose]) -> Option<Radius> {
-    Some((step.pose, step.radius))
-        .filter(|s| s.0 == p)
-        .or_else(|| end.filter(|e| e.0 == p))
-        .or_else(|| known.iter().find(|k| k.0 == p).copied())
-        .map(|k| k.1)
+    Some(step.body)
+        .filter(|s| s.pose == p)
+        .or_else(|| end.filter(|e| e.pose == p))
+        .or_else(|| known.iter().find(|k| k.pose == p).copied())
+        .map(|k| k.radius)
 }
 
 fn ending(vector: &Vector) -> Option<SizedPose> {
@@ -1931,11 +1940,16 @@ fn given_heading(
     end: Option<SizedPose>,
     content: &FrameTable,
 ) -> Option<types::weapons::FiringDirection> {
-    if p == step.pose {
+    if p == step.body.pose {
         content.previous_cannon_heading
     } else {
-        end.filter(|e| e.0 == p).and(content.cannon_heading)
+        end.filter(|e| e.pose == p).and(content.cannon_heading)
     }
+}
+
+struct PreparedFrame<'a> {
+    content: &'a FrameTable,
+    step: Step,
 }
 
 fn run(vector: &Vector) -> Vec<String> {
@@ -1947,15 +1961,15 @@ fn run(vector: &Vector) -> Vec<String> {
         .lead_in
         .iter()
         .chain([&checked])
-        .map(|row| (row, step_of(row)))
+        .map(|content| PreparedFrame {
+            content,
+            step: step_of(content),
+        })
         .collect();
-    let mut samus = start(&vector.before, frames[0].1.pose);
+    let mut samus = start(&vector.before, frames[0].step.body.pose);
     let last_next = vector.next_pose.as_ref().map(PoseTable::sized);
     let after_pose = vector.after.pose.as_ref().map(PoseTable::sized);
-    let mut known: Vec<SizedPose> = frames
-        .iter()
-        .map(|(_, step)| (step.pose, step.radius))
-        .collect();
+    let mut known: Vec<SizedPose> = frames.iter().map(|frame| frame.step.body).collect();
     known.extend(last_next);
     known.extend(ending(vector));
     let mut parity = first_parity(vector.frame.model(), frames.len());
@@ -1963,10 +1977,10 @@ fn run(vector: &Vector) -> Vec<String> {
     let mut outcome = None;
     let mut refusal = None;
     let mut steps = frames.into_iter().enumerate().peekable();
-    while let Some((n, (content, step))) = steps.next() {
+    while let Some((n, PreparedFrame { content, step })) = steps.next() {
         let last = steps.peek().is_none();
         let end = match steps.peek() {
-            Some((_, (_, next))) => Some((next.pose, next.radius)),
+            Some((_, next)) => Some(next.step.body),
             None => last_next,
         };
         let mut ungiven = Vec::new();
@@ -1974,7 +1988,7 @@ fn run(vector: &Vector) -> Vec<String> {
             given_body(
                 body_size(p, step, end, &known),
                 p,
-                step.radius,
+                step.body.radius,
                 &mut ungiven,
             )
         };
@@ -2012,7 +2026,7 @@ fn run(vector: &Vector) -> Vec<String> {
         let expected = if last && (after_pose.is_some() || refusal.is_some()) {
             None
         } else {
-            end.map(|e| e.0)
+            end.map(|e| e.pose)
         };
         if misses.is_empty() && matches!(expected, Some(e) if e != samus.pose) {
             misses.push(format!(
@@ -3103,7 +3117,7 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
     let mut body = |pose| body_size(pose, step, end, &known).unwrap();
     let cannon = |_| None;
     let world = room(&vector.world);
-    let mut samus = start(&vector.before, step.pose);
+    let mut samus = start(&vector.before, step.body.pose);
     let frame = MovementFrame {
         view_left: Wrapping(0),
         getaway_slowdown: player::movement::GetawaySlowdown::NONE,
@@ -3129,8 +3143,9 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
     let saved = toml::to_string(&samus).unwrap();
     let restored: Samus = toml::from_str(&saved).unwrap();
     assert_eq!(restored, samus);
-    let mut next_firing = TravelledDistances::fresh();
-    next_firing.travels = outcome.travelled;
+    let next_firing = TravelledDistances {
+        travels: outcome.travelled,
+    };
     assert_eq!(next_firing.travels, outcome.travelled);
     let matches = |out: &Outcome| {
         compared_new_outputs(&vector.after, out)
@@ -3444,9 +3459,10 @@ fn place_solid(
     match kind {
         GetawaySolid::Block => {
             world.blocks.extend((top..bottom).step_by(16).flat_map(|y| {
-                (left..right)
-                    .step_by(16)
-                    .map(move |x| (corner([x, y]), Block::Solid))
+                (left..right).step_by(16).map(move |x| SpanCell {
+                    cell: corner([x, y]),
+                    block: Block::Solid,
+                })
             }));
         }
         GetawaySolid::Enemy => {
@@ -3697,23 +3713,28 @@ fn check_getaway(vector: &GetawayVector) {
 
 #[test]
 fn getaway_release_keeps_the_reduced_speed_through_limit_and_respects_seating() {
-    let mut vector = file()
+    let original = file()
         .getaway
         .into_iter()
         .find(|v| v.id == "Gm-release-drop")
         .unwrap();
-    vector.carry = Some(Signed {
-        sign: Sign::Negative,
-        size: Wrapping(0x0010_8000),
-    });
-    vector.attempted_x = Some(Signed {
-        sign: Sign::Negative,
-        size: Wrapping(0x000F_0000),
-    });
+    let vector = GetawayVector {
+        carry: Some(Signed {
+            sign: Sign::Negative,
+            size: Wrapping(0x0010_8000),
+        }),
+        attempted_x: Some(Signed {
+            sign: Sign::Negative,
+            size: Wrapping(0x000F_0000),
+        }),
+        ..original
+    };
     check_getaway(&vector);
 
-    let mut seated = vector.after.samus();
-    seated.seat = Seat::Seated;
+    let mut seated = Samus {
+        seat: Seat::Seated,
+        ..vector.after.samus()
+    };
     let mut body = |_| px_pair([5, 21]);
     let frame = getaway_frame();
     let empty = room(&toml::from_str("").unwrap());
@@ -4164,8 +4185,10 @@ fn getaway_release_drops_the_command_when_fit_substitutes_a_pose() {
         .first();
     let mut samus = base.before.samus();
     let recoil = samus.pose;
-    let mut world = base.room();
-    world.ceiling_bottom = Some(112);
+    let world = Room {
+        ceiling_bottom: Some(112),
+        ..base.room()
+    };
     let mut body = |pose: Pose| match (pose.body, pose.action) {
         (Body::Upright, Action::Falling) => px_pair([5, 27]),
         (Body::Crouched, _) => px_pair([5, 16]),
@@ -4586,7 +4609,7 @@ fn a_creation_or_a_stand_refuses_unknown_or_missing_parts() {
 }
 
 mod spin_end_offers {
-    use super::{ActionName, ButtonName, GunName, file, receipt};
+    use super::{ActionName, ButtonName, GunName, PoseTable, Vector, WorldTable, file, receipt};
     use enum_map::EnumMap;
     use player::appearance::{
         Appearance, AppearanceContent, AppearanceFrame, AppearanceRules, BoostSound, ButtonHold,
@@ -4644,6 +4667,7 @@ mod spin_end_offers {
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     struct Admission {
+        offer: EffectOffer,
         queue: SoundGroup,
         allowance: CueAllowance,
         waiting: u8,
@@ -4651,8 +4675,14 @@ mod spin_end_offers {
     }
 
     impl Admission {
-        const fn joined(queue: SoundGroup, allowance: CueAllowance, waiting: u8) -> Self {
+        const fn joined(
+            offer: EffectOffer,
+            queue: SoundGroup,
+            allowance: CueAllowance,
+            waiting: u8,
+        ) -> Self {
             Self {
+                offer,
                 queue,
                 allowance,
                 waiting,
@@ -4660,8 +4690,9 @@ mod spin_end_offers {
             }
         }
 
-        const fn at_limit(allowance: CueAllowance, waiting: u8) -> Self {
+        const fn at_limit(offer: EffectOffer, allowance: CueAllowance, waiting: u8) -> Self {
             Self {
+                offer,
                 queue: SoundGroup::Action,
                 allowance,
                 waiting,
@@ -4704,18 +4735,9 @@ mod spin_end_offers {
                 &offers,
                 5,
                 &[
-                    (
-                        expected[0],
-                        Admission::joined(SoundGroup::Action, CueAllowance::Six, 5),
-                    ),
-                    (
-                        LAND,
-                        Admission::joined(SoundGroup::Contact, CueAllowance::Six, 0),
-                    ),
-                    (
-                        DRAW_END,
-                        Admission::joined(SoundGroup::Action, CueAllowance::Fifteen, 6),
-                    ),
+                    Admission::joined(expected[0], SoundGroup::Action, CueAllowance::Six, 5),
+                    Admission::joined(LAND, SoundGroup::Contact, CueAllowance::Six, 0),
+                    Admission::joined(DRAW_END, SoundGroup::Action, CueAllowance::Fifteen, 6),
                 ],
             );
         }
@@ -4744,23 +4766,20 @@ mod spin_end_offers {
         for (waiting, drawing) in [
             (
                 6,
-                Admission::joined(SoundGroup::Action, CueAllowance::Fifteen, 6),
+                Admission::joined(DRAW_END, SoundGroup::Action, CueAllowance::Fifteen, 6),
             ),
             (
                 14,
-                Admission::joined(SoundGroup::Action, CueAllowance::Fifteen, 14),
+                Admission::joined(DRAW_END, SoundGroup::Action, CueAllowance::Fifteen, 14),
             ),
-            (15, Admission::at_limit(CueAllowance::Fifteen, 15)),
+            (15, Admission::at_limit(DRAW_END, CueAllowance::Fifteen, 15)),
         ] {
             assert_admission(
                 &offers,
                 waiting,
                 &[
-                    (
-                        TOUCHDOWN_END,
-                        Admission::at_limit(CueAllowance::Six, waiting),
-                    ),
-                    (DRAW_END, drawing),
+                    Admission::at_limit(TOUCHDOWN_END, CueAllowance::Six, waiting),
+                    drawing,
                 ],
             );
         }
@@ -4768,19 +4787,28 @@ mod spin_end_offers {
 
     #[test]
     fn ending_a_spin_in_the_air_only_offers_at_drawing() {
-        let mut air = file()
+        let original = file()
             .vector
             .into_iter()
             .find(|row| row.id == "C-output-spin-end")
             .unwrap();
-        air.world.floor_top = None;
-        air.pad = vec![ButtonName::Shoot];
-        air.pressed = vec![ButtonName::Shoot];
-        let next = air.next_pose.as_mut().unwrap();
-        next.action = ActionName::Jumping;
-        next.landed_from = None;
-        next.gun = GunName::Drawn;
-        next.radius = Some([5, 19]);
+        let next = PoseTable {
+            action: ActionName::Jumping,
+            radius: Some([5, 19]),
+            gun: GunName::Drawn,
+            landed_from: None,
+            ..original.next_pose.unwrap()
+        };
+        let air = Vector {
+            world: WorldTable {
+                floor_top: None,
+                ..original.world
+            },
+            next_pose: Some(next),
+            pad: vec![ButtonName::Shoot],
+            pressed: vec![ButtonName::Shoot],
+            ..original
+        };
         let before = Figure {
             pose: air.pose.pose(),
             sprite: Sprite::Plain,
@@ -4798,18 +4826,16 @@ mod spin_end_offers {
         assert_admission(
             &offers,
             6,
-            &[(
+            &[Admission::joined(
                 DRAW_END,
-                Admission::joined(SoundGroup::Action, CueAllowance::Fifteen, 6),
+                SoundGroup::Action,
+                CueAllowance::Fifteen,
+                6,
             )],
         );
     }
 
-    fn assert_admission(
-        offers: &[EffectOffer],
-        waiting: u8,
-        expected: &[(EffectOffer, Admission)],
-    ) {
+    fn assert_admission(offers: &[EffectOffer], waiting: u8, expected: &[Admission]) {
         let bank = EffectBank::new(SPIN_ROWS).unwrap();
         let initial =
             std::iter::repeat_n(CueId::PlainSpin, usize::from(waiting)).collect::<VecDeque<_>>();
@@ -4819,23 +4845,24 @@ mod spin_end_offers {
         let mut actual = Vec::new();
         for &offer in offers {
             let report = sender.offer(offer).unwrap();
-            assert_eq!((report.cue, report.occasion), (offer.cue, offer.occasion));
+            assert_eq!(EffectOffer::new(report.cue, report.occasion), offer);
             assert_eq!(report.permission, OfferPermission::Enabled);
-            let admission = Admission {
+            actual.push(Admission {
+                offer,
                 queue: report.queue,
                 allowance: report.allowance,
                 waiting: report.waiting.get(),
                 result: report.result,
-            };
-            actual.push((offer, admission));
+            });
         }
         assert_eq!(actual, expected);
-        assert_final_queues((&seed, sender.state()), expected);
+        assert_final_queues(&seed, sender.state(), expected);
     }
 
     fn assert_final_queues(
-        (before, after): (&SenderCheckpoint, &SenderCheckpoint),
-        expected: &[(EffectOffer, Admission)],
+        before: &SenderCheckpoint,
+        after: &SenderCheckpoint,
+        expected: &[Admission],
     ) {
         assert_eq!(after.request_lines, before.request_lines);
         assert_eq!(after.current, before.current);
@@ -4855,14 +4882,14 @@ mod spin_end_offers {
 
     fn joined_offers(
         group: SoundGroup,
-        expected: &[(EffectOffer, Admission)],
+        expected: &[Admission],
     ) -> impl Iterator<Item = CueId> + '_ {
         expected
             .iter()
-            .filter(move |(_, admission)| {
+            .filter(move |admission| {
                 admission.queue == group && admission.result == EffectDisposition::Joined
             })
-            .map(|(offer, _)| offer.cue)
+            .map(|admission| admission.offer.cue)
     }
 
     fn drawing(figure: Figure, figure_after: Figure) -> Vec<sound::EffectOffer> {
