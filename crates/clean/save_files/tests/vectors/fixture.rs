@@ -2,9 +2,9 @@ use enum_map::{Enum, EnumMap};
 use save_files::SaveFormat;
 use save_files::{
     BatteryImage, Cartridge, CheckPair, CompletionMark, ContentFlags, Destination, EncodedRun,
-    Gear, MARK_BYTES, NO_PLAY_TIME, PlayerProfile, Progress, RememberedSelection, RestartPoint,
-    RetainedBytes, RetainedCartridgeData, RetainedWords, RunSnapshot, SPARE_WORDS, SlotRecord,
-    Stored, StoredArea, UnnamedParts, blank_maps,
+    Gear, MARK_BYTES, NO_PLAY_TIME, PAYLOAD_WORDS, PlayerProfile, Progress, RememberedSelection,
+    RestartPoint, RetainedBytes, RetainedCartridgeData, RetainedWords, RunSnapshot, SPARE_WORDS,
+    SlotRecord, Stored, StoredArea, UnnamedParts, blank_maps,
 };
 use types::file_select::Slot;
 use types::options::{Language, Settings, SpecialSetting};
@@ -29,7 +29,7 @@ pub(crate) const BOSS: usize = 9;
 pub(crate) const ITEM_COUNT: usize = 10;
 pub(crate) const MAP: usize = 11;
 pub(crate) const TAIL: usize = 12;
-pub(crate) const SETTINGS: usize = 13;
+const SETTINGS: usize = 13;
 
 const JAPANESE: u16 = 1;
 const WEAPON_RESET: u16 = 2;
@@ -186,7 +186,7 @@ const NO_SUPPLY: Stock = Stock {
     capacity: 0,
 };
 
-fn profile_of(words: &[u16]) -> PlayerProfile {
+fn profile_of(words: &[u16; PAYLOAD_WORDS]) -> PlayerProfile {
     PlayerProfile {
         owned: no_gear(),
         in_use: no_gear(),
@@ -209,7 +209,7 @@ fn profile_of(words: &[u16]) -> PlayerProfile {
     }
 }
 
-fn progress_of(words: &[u16]) -> Progress {
+fn progress_of(words: &[u16; PAYLOAD_WORDS]) -> Progress {
     Progress {
         events: word_members::<Event>(words[EVENT]),
         bosses: word_bosses(words[BOSS]),
@@ -245,7 +245,10 @@ impl SaveFormat for Fixture {
 
     fn encode(&self, run: &RunSnapshot) -> EncodedRun {
         let mut payload = EncodedRun::zeroed();
-        let words = payload.as_mut_slice();
+        let words: &mut [u16; PAYLOAD_WORDS] = payload
+            .as_mut_slice()
+            .try_into()
+            .expect("a complete save payload");
         words[ENERGY] = run.profile.energy.count;
         words[CAPACITY] = run.profile.energy.capacity;
         words[DESTINATION] = destination_code(run.restart.destination);
@@ -264,9 +267,13 @@ impl SaveFormat for Fixture {
     }
 
     fn decode(&self, payload: &EncodedRun) -> RunSnapshot {
-        let words = payload.as_slice();
+        let words: &[u16; PAYLOAD_WORDS] = payload
+            .as_slice()
+            .try_into()
+            .expect("a complete save payload");
         let mut maps = blank_maps();
-        maps[Area::Crateria] = map_with(words[MAP].to_le_bytes()[0]);
+        let [map_byte, _] = words[MAP].to_le_bytes();
+        maps[Area::Crateria] = map_with(map_byte);
         RunSnapshot {
             profile: profile_of(words),
             progress: progress_of(words),

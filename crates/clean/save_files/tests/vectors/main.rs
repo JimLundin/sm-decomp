@@ -778,12 +778,10 @@ fn cleared_slots(before: &Cartridge, after: &Cartridge) -> Vec<String> {
 }
 
 fn check_words(before: &Cartridge, after: &Cartridge) -> CheckWords {
-    if before
-        .slots
-        .iter()
-        .zip(after.slots.iter())
-        .all(|(was, is)| was.1.primary == is.1.primary && was.1.mirror == is.1.mirror)
-    {
+    if before.slots.iter().all(|(slot, was)| {
+        let is = &after.slots[slot];
+        was.primary == is.primary && was.mirror == is.mirror
+    }) {
         CheckWords::Preserved
     } else {
         CheckWords::Changed
