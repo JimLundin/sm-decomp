@@ -907,12 +907,12 @@ fn expected_sound(identity: TouchdownCueName) -> EffectOffer {
 
 fn compared_new_outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
     Vec::from([
-        (
+        Compared::new(
             "floor_response",
             after.floor_response.as_ref().map(ExpectedFloor::show),
             show_floor(outcome.floor_response),
         ),
-        (
+        Compared::new(
             "touchdown_requests",
             after.touchdown_requests.as_ref().map(|list| {
                 format!(
@@ -922,7 +922,7 @@ fn compared_new_outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
             }),
             format!("{:?}", outcome.touchdown_requests),
         ),
-        (
+        Compared::new(
             "touchdown_graphics",
             after.touchdown_graphics.map(|choice| format!("{choice:?}")),
             format!("{:?}", outcome.touchdown_graphics),
@@ -2050,7 +2050,7 @@ fn mismatches(
     played: Result<&Outcome, &Refused<Refusal>>,
 ) -> Vec<String> {
     let mut fields = state_fields(&after.expected_state(), samus);
-    fields.push((
+    fields.push(Compared::new(
         "refused",
         after.refused.as_ref().map(RefusedTable::show),
         show_played(played),
@@ -2060,10 +2060,11 @@ fn mismatches(
     }
     fields
         .into_iter()
-        .filter_map(|(field, expected, actual)| {
-            let mismatch = expected.filter(|e| *e != actual)?;
+        .filter_map(|comparison| {
+            let mismatch = comparison.expected.filter(|e| *e != comparison.actual)?;
             Some(format!(
-                "{name}: {field} expected {mismatch}, actual {actual}"
+                "{name}: {} expected {mismatch}, actual {}",
+                comparison.field, comparison.actual
             ))
         })
         .collect()
@@ -2267,7 +2268,21 @@ const fn bounces(b: Bounces) -> u8 {
     }
 }
 
-type Compared = (&'static str, Option<String>, String);
+struct Compared {
+    field: String,
+    expected: Option<String>,
+    actual: String,
+}
+
+impl Compared {
+    fn new(field: &str, expected: Option<String>, actual: String) -> Self {
+        Self {
+            field: field.to_owned(),
+            expected,
+            actual,
+        }
+    }
+}
 
 #[derive(Default)]
 struct ExpectedState {
@@ -2293,13 +2308,8 @@ struct ExpectedState {
     choice_before: Option<EarlierChoice>,
 }
 
-fn part<T>(
-    name: &'static str,
-    expected: Option<T>,
-    actual: T,
-    show: impl Fn(T) -> String,
-) -> Compared {
-    (name, expected.map(&show), show(actual))
+fn part<T>(name: &str, expected: Option<T>, actual: T, show: impl Fn(T) -> String) -> Compared {
+    Compared::new(name, expected.map(&show), show(actual))
 }
 
 fn state_fields(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
@@ -2403,36 +2413,36 @@ fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
     let touch = |t: &TouchTable| format!("{} {:?}", cell(&t.cell), t.way);
     let moved_to = outcome.position_after_moves;
     Vec::from([
-        (
+        Compared::new(
             "placed",
             after.placed.map(|p| show_placed(p.into())),
             show_placed(outcome.placed),
         ),
-        (
+        Compared::new(
             "position_after_moves",
             after
                 .position_after_moves
                 .map(|[x, y]| format!("[{}, {}]", show(x), show(y))),
             format!("[{}, {}]", show(moved_to.x), show(moved_to.y)),
         ),
-        (
+        Compared::new(
             "rising",
             after.rising.map(|choice| format!("{choice:?}")),
             format!("{:?}", outcome.rising),
         ),
-        (
+        Compared::new(
             "skidding",
             after.skidding.map(|choice| format!("{choice:?}")),
             format!("{:?}", outcome.skidding),
         ),
-        (
+        Compared::new(
             "reached",
             after.reached.as_ref().map(|r| listed(r, touch)),
             listed(&outcome.reached_touches().collect::<Vec<_>>(), |t| {
                 show_touch(*t)
             }),
         ),
-        (
+        Compared::new(
             "inside",
             after
                 .inside
@@ -2442,7 +2452,7 @@ fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
                 show_cell(*c)
             }),
         ),
-        (
+        Compared::new(
             "inside points",
             after
                 .inside
@@ -2450,7 +2460,7 @@ fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
                 .map(|i| listed(i, |visit| format!("{:?}", visit.point))),
             listed(&outcome.inside, |visit| format!("{:?}", visit.point)),
         ),
-        (
+        Compared::new(
             "wall_test",
             after.wall_test.map(|w| format!("{w:?}")),
             format!("{:?}", WallTestName::of(outcome.wall_test)),
@@ -2460,34 +2470,34 @@ fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
 
 fn for_her_animation(after: &After, outcome: &Outcome) -> Vec<Compared> {
     Vec::from([
-        (
+        Compared::new(
             "dashing_after_moves",
             after
                 .dashing_after_moves
                 .map(|choice| format!("{choice:?}")),
             format!("{:?}", outcome.dash.dashing_after_moves),
         ),
-        (
+        Compared::new(
             "dash_began",
             after.dash_began.map(|choice| format!("{choice:?}")),
             format!("{:?}", outcome.dash.began),
         ),
-        (
+        Compared::new(
             "dash_lost",
             after.dash_lost.map(|choice| format!("{choice:?}")),
             format!("{:?}", outcome.dash.lost),
         ),
-        (
+        Compared::new(
             "handed_over",
             after.handed_over.map(|choice| format!("{choice:?}")),
             format!("{:?}", outcome.handed_over),
         ),
-        (
+        Compared::new(
             "heading_down",
             after.heading_down.map(|choice| format!("{choice:?}")),
             format!("{:?}", outcome.heading_down),
         ),
-        (
+        Compared::new(
             "speed_y_after_moves",
             after.speed_y_after_moves.map(Signed::show),
             speed_y(outcome.vertical_speed_after_moves).show(),
@@ -2496,7 +2506,7 @@ fn for_her_animation(after: &After, outcome: &Outcome) -> Vec<Compared> {
 }
 
 fn frame_outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
-    let mut fields = Vec::from([(
+    let mut fields = Vec::from([Compared::new(
         "pending_aim",
         after.pending_aim.map(|aim| show_aim(aim.into())),
         show_aim(outcome.pending_aim),
@@ -2521,7 +2531,7 @@ fn compared_travels(expected: Option<&DistanceMap>, actual: &DirectionalTravels)
     ]
     .into_iter()
     .map(|(name, direction)| {
-        (
+        Compared::new(
             name,
             expected_map
                 .as_ref()
@@ -2553,11 +2563,15 @@ fn every_distance_history() {
         let travels = compared_travels(Some(&history.after), &memory.travels);
         let differ = travels
             .into_iter()
-            .filter(|(_, expected, actual)| expected.as_ref() != Some(actual));
-        misses.extend(differ.map(|(field, expected, actual)| {
+            .filter(|comparison| comparison.expected.as_ref() != Some(&comparison.actual));
+        misses.extend(differ.map(|comparison| {
             format!(
-                "{} ({}): {field} expected {expected:?}, actual {actual}",
-                history.id, history.source
+                "{} ({}): {} expected {:?}, actual {}",
+                history.id,
+                history.source,
+                comparison.field,
+                comparison.expected,
+                comparison.actual
             )
         }));
     }
@@ -3121,8 +3135,9 @@ fn ordinary_call_delivers_outputs_and_comparison_checks_transport_fields() {
     let matches = |out: &Outcome| {
         compared_new_outputs(&vector.after, out)
             .iter()
-            .all(|(_, expected, actual)| {
-                expected.is_none() || matches!(expected, Some(wanted) if wanted == actual)
+            .all(|comparison| {
+                comparison.expected.is_none()
+                    || comparison.expected.as_ref() == Some(&comparison.actual)
             })
     };
     assert!(matches(&outcome));
@@ -4408,9 +4423,12 @@ impl EarlierChoice {
 fn failing(id: &str, source: &str, fields: Vec<Compared>) -> Option<String> {
     let differ: Vec<String> = fields
         .into_iter()
-        .filter_map(|(field, expected, actual)| {
-            let mismatch = expected.filter(|e| *e != actual)?;
-            Some(format!("{field} expected {mismatch}, actual {actual}"))
+        .filter_map(|comparison| {
+            let mismatch = comparison.expected.filter(|e| *e != comparison.actual)?;
+            Some(format!(
+                "{} expected {mismatch}, actual {}",
+                comparison.field, comparison.actual
+            ))
         })
         .collect();
     if differ.is_empty() {
