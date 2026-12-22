@@ -4,6 +4,7 @@ name: Rust source audit
 # Use clean-room repair lanes for model changes. Once all findings are resolved,
 # restore "rules" to the required Rust checks in checks.toml.
 on:
+  pull_request:
   schedule:
     - cron: '43 4 * * *'
   workflow_dispatch:
@@ -13,6 +14,7 @@ permissions:
 
 jobs:
   rust-audit:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -31,4 +33,26 @@ jobs:
         with:
           name: rust-audit-${{ github.sha }}
           path: ${{ runner.temp }}/rust-audit.jsonl
+          if-no-files-found: error
+
+  rust-comparison:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/tools
+      - name: Install the repository toolchain
+        run: rustup toolchain install
+      - name: Compare the base and proposed merge with the same Rust rules
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: uv run --locked --project tools ci-steps rust-compare "$BASE" "$RUNNER_TEMP/rust-comparison.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rust-comparison-${{ github.sha }}
+          path: ${{ runner.temp }}/rust-comparison.md
           if-no-files-found: error

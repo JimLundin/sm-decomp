@@ -51,10 +51,15 @@ from sm_tools.shell.interfaces.ci.replay_data import (
     verified_inputs,
 )
 from sm_tools.shell.interfaces.ci.resolved import named_cases
+from sm_tools.shell.interfaces.ci.rust_report import (
+    compare_revisions,
+    scan_snapshot,
+)
 from sm_tools.shell.interfaces.console import measured
 from sm_tools.shell.interfaces.tool_pins.cli import standalone_version
 from sm_tools.shell.interfaces.worktree_lock import build_lock
 lazy from sm_tools.core.ci.replay_data import Pins
+lazy from sm_tools.shell.interfaces.ci.rust_report import Snapshot
 
 
 @keyed(camel)
@@ -301,13 +306,9 @@ def rust_source_checks(part: SourcePart) -> FrozenList[str]:
     return selected
 
 
-def source_checks(
-    checkout: Path,
-    standards: str,
-    *,
-    mode: Literal["fork", "rust-audit"],
-    environment: OrderedMapping[str, str],
-) -> int:
+def configure_source(
+    checkout: Path, *, mode: Literal["fork", "rust-audit"]
+) -> None:
     config = checkout / "checks.toml"
     contents = read_bytes(config)
     document = decoded(
@@ -332,6 +333,16 @@ def source_checks(
         text,
         encoding="utf-8",
     )
+
+
+def source_checks(
+    checkout: Path,
+    standards: str,
+    *,
+    mode: Literal["fork", "rust-audit"],
+    environment: OrderedMapping[str, str],
+) -> int:
+    configure_source(checkout, mode=mode)
     with build_lock(checkout):
         if mode == "rust-audit":
             return rust_audit(
@@ -356,6 +367,67 @@ def isolated_environment() -> OrderedMapping[str, str]:
     )
 
 
+def prepare_checkout(folder: Path, revision: str) -> Path:
+    origin = folder / "notes.git"
+    checkout = folder / "checkout"
+    _ = streamed("git", "init", "-q", "--bare", str(origin), check=True)
+    _ = streamed(
+        "git",
+        "clone",
+        "-q",
+        "--shared",
+        "--no-tags",
+        ".",
+        str(checkout),
+        check=True,
+    )
+    _ = streamed(
+        "git",
+        "remote",
+        "set-url",
+        "origin",
+        str(origin),
+        cwd=checkout,
+        check=True,
+    )
+    _ = streamed(
+        "git", "checkout", "-q", "--detach", revision, cwd=checkout, check=True
+    )
+    return checkout
+
+
+def sync_checkout(checkout: Path, clean: OrderedMapping[str, str]) -> int:
+    return streamed(
+        "uv",
+        "sync",
+        "--locked",
+        "--all-packages",
+        "--all-groups",
+        "--quiet",
+        cwd=checkout,
+        env=clean,
+    )
+
+
+def source_environment() -> FrozenOrderedDict[str, str]:
+    return FrozenOrderedDict(
+        (name, value)
+        for name, value in isolated_environment().items()
+        if name not in FORK_OMISSIONS
+    )
+
+
+def snapshot(standards: str, revision: str) -> Snapshot:
+    with temporary_directory(prefix="sm-rust.") as folder:
+        checkout = prepare_checkout(folder, revision)
+        clean = source_environment()
+        if sync_checkout(checkout, clean):
+            message = "Cannot install the locked Rust audit tools"
+            raise SystemExit(message)
+        configure_source(checkout, mode="rust-audit")
+        return scan_snapshot(checkout, standards=standards, environment=clean)
+
+
 def isolated_checks(
     standards: str,
     *,
@@ -363,44 +435,10 @@ def isolated_checks(
     pins: Pins = PINS,
 ) -> int:
     with temporary_directory(prefix="sm-checks.") as folder:
-        origin = folder / "notes.git"
-        checkout = folder / "checkout"
-        _ = streamed("git", "init", "-q", "--bare", str(origin), check=True)
-        _ = streamed(
-            "git",
-            "clone",
-            "-q",
-            "--shared",
-            "--no-tags",
-            ".",
-            str(checkout),
-            check=True,
-        )
-        _ = streamed(
-            "git",
-            "remote",
-            "set-url",
-            "origin",
-            str(origin),
-            cwd=checkout,
-            check=True,
-        )
+        checkout = prepare_checkout(folder, "HEAD")
         environment = isolated_environment()
-        clean = FrozenOrderedDict(
-            (name, value)
-            for name, value in environment.items()
-            if name not in FORK_OMISSIONS
-        )
-        if status := streamed(
-            "uv",
-            "sync",
-            "--locked",
-            "--all-packages",
-            "--all-groups",
-            "--quiet",
-            cwd=checkout,
-            env=clean,
-        ):
+        clean = source_environment()
+        if status := sync_checkout(checkout, clean):
             return status
         if mode != "trusted":
             return source_checks(
@@ -644,6 +682,22 @@ def audit() -> int:
     return isolated_checks(variable("STANDARDS"), mode="rust-audit")
 
 
+def report_step(arguments: OrderedSequence[str]) -> int:
+    match FrozenList(arguments):
+        case ["rust-compare", base, report]:
+            return compare_revisions(
+                base,
+                report=Path(report),
+                standards=variable("STANDARDS"),
+                scan=snapshot,
+            )
+        case ["duplication", *bases] if len(bases) <= 1:
+            base = next(iter(bases), "origin/main")
+            return duplication(variable("STANDARDS"), base)
+        case _:
+            return usage()
+
+
 def main() -> int:
     match FrozenList(sys.argv[1:]):
         case ["part", "." | "tools" | "dashboard" as part]:
@@ -652,9 +706,8 @@ def main() -> int:
         case ["checks" | "required" as command, *arguments]:
             with measured(f"ci {command}"):
                 return configured_step(command, FrozenList(arguments))
-        case ["duplication", *bases] if len(bases) <= 1:
-            base = next(iter(bases), "origin/main")
-            return duplication(variable("STANDARDS"), base)
+        case ["duplication" | "rust-compare", *_] as arguments:
+            return report_step(arguments)
         case [
             "verify"
             | "summary"
