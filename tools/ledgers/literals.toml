@@ -26,9 +26,6 @@
 ["crates/game/src/production/played/room_video.rs"]
 "const SHADOW_WORDS" = { "1024" = 1 }
 
-["crates/game/src/production/played/save_snapshot.rs"]
-"fn explored" = { "64" = 1 }
-
 ["crates/game/src/production/played/shaft.rs"]
 "impl EscapeShaft::const CENTRE_SAMPLE" = { "2" = 1 }
 
