@@ -48,13 +48,13 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
     let output = production
         .advance(game::production::SceneFrame::Blackout(cut).into())
         .map_err(|fault| crate::replay::production_failure(165, fault))?;
-    let Some(game::production::SceneOutputs::Blackout(output)) = output.scene else {
+    let Some(game::production::SceneOutputs::Blackout(blackout)) = output.scene else {
         return Err(data_failure(Some(165), "locked body output"));
     };
     compared(
         165,
         &standing::expected(&current, rom)?.fields,
-        &standing::actual(&production, &output)?,
+        &standing::actual(&production, &blackout)?,
     )?;
     compared(165, &hud::expected(&current)?, &hud::actual(&production)?)
 }

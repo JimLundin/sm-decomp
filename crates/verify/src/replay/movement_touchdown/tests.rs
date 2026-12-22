@@ -58,7 +58,7 @@ fn incoherent_figure_refuses_and_restored_owner_plays_on() {
             admitted.production.save().unwrap() == before,
             "incoherent figure rolled back"
         );
-        inputs
+        let _ = inputs
             .advance(&mut admitted.production, inputs.cut)
             .unwrap();
         let saved = admitted.production.save().unwrap();
@@ -116,9 +116,9 @@ fn advance_without_enqueue(owner: &mut Production, input: Input<'_>) -> Outputs 
     let progress = contact.progress.clone();
     let bus = owner.advance(input.into()).unwrap();
     let state = owner.transport().unwrap();
-    let contact = &state.sender.senders[sound::SoundGroup::Contact];
-    assert_eq!(contact.queue, queue);
-    assert_eq!(contact.progress, progress);
+    let contact_sender = &state.sender.senders[sound::SoundGroup::Contact];
+    assert_eq!(contact_sender.queue, queue);
+    assert_eq!(contact_sender.progress, progress);
     outputs(bus, 0).unwrap()
 }
 
@@ -148,10 +148,10 @@ fn graphics_and_contact_obey_separate_permissions() {
         );
         assert_eq!(no_contact.publications.ordered.len(), 0);
 
-        let mut owner = admitted.production.clone();
+        let mut production = admitted.production.clone();
         let mut cinematic = opportunity(&inputs, asking);
         cinematic.movement.cinematic = player::movement::MovementCinematic::Active;
-        let silent = advance_without_enqueue(&mut owner, cinematic);
+        let silent = advance_without_enqueue(&mut production, cinematic);
         assert!(silent.movement.floor_response.is_some());
         assert_eq!(silent.movement.touchdown_requests.len(), 0);
         assert_eq!(
@@ -165,10 +165,10 @@ fn graphics_and_contact_obey_separate_permissions() {
             )]
         ));
 
-        let mut owner = admitted.production;
+        let mut restored = admitted.production;
         let mut demo = opportunity(&inputs, asking);
         demo.suppression.demo = sound::DemoPlayback::Active;
-        let suppressed = advance_without_enqueue(&mut owner, demo);
+        let suppressed = advance_without_enqueue(&mut restored, demo);
         assert!(matches!(
             suppressed.publications.ordered.as_slice(),
             [

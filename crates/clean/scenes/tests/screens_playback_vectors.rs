@@ -387,11 +387,12 @@ fn run(vector: &Vector, invented: &HashMap<String, ContentRecord>) -> Vec<String
 #[test]
 fn every_vector_passes() {
     let invented = invented();
-    vector_file::check_cases(
+    let _ = vector_file::check_cases(
         vectors()
             .iter()
             .map(|vector| vector_file::case_result(&vector.id, &run(vector, &invented))),
-    );
+    )
+    .expect("every vector case passes");
 }
 
 #[test]

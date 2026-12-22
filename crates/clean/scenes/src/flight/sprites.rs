@@ -10,7 +10,7 @@ const STAR_SPEED_RISE: i16 = 128;
 const SPEED_TO_FRACTION: i32 = 256;
 const DRIFT_WRAP_WIDTH: u16 = 512;
 
-pub fn rush(sprites: &mut FlightSprites, scroll: &mut Pair<Fixed>) {
+pub(crate) fn rush(sprites: &mut FlightSprites, scroll: &mut Pair<Fixed>) {
     let Some(stars) = sprites.rushing_stars.as_mut() else {
         return;
     };
@@ -26,7 +26,7 @@ pub fn rush(sprites: &mut FlightSprites, scroll: &mut Pair<Fixed>) {
     }
 }
 
-pub fn drift(sprites: &mut FlightSprites) {
+pub(crate) fn drift(sprites: &mut FlightSprites) {
     let vortex = sprites.vortex.as_mut().map(|vortex| &mut vortex.motion);
     for sprite in sprites.drifting.values_mut().flatten().chain(vortex) {
         drift_one(sprite);
@@ -45,7 +45,7 @@ fn wrap_drift(x: Fixed) -> Fixed {
     fixed(Wrapping(x.pixel().0 % DRIFT_WRAP_WIDTH), x.sub())
 }
 
-pub fn advance_vortex(sprites: &mut FlightSprites, program: &VortexProgram) {
+pub(crate) fn advance_vortex(sprites: &mut FlightSprites, program: &VortexProgram) {
     if let Some(vortex) = sprites.vortex.as_mut()
         && let Some(cursor) = vortex.cursor
     {
@@ -53,6 +53,6 @@ pub fn advance_vortex(sprites: &mut FlightSprites, program: &VortexProgram) {
     }
 }
 
-pub fn vortex_turn(cursor: Cursor, program: &VortexProgram) -> Option<Cursor> {
+pub(crate) fn vortex_turn(cursor: Cursor, program: &VortexProgram) -> Option<Cursor> {
     clip::run(cursor, program).after
 }

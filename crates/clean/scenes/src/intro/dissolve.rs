@@ -7,7 +7,7 @@ use crate::intro::report::{
     DiscoveryRequest, FlashbackRequest, IntroEvent, IntroReport, PictureLayout,
 };
 
-pub const DISSOLVE_FROM: u16 = 127;
+pub(crate) const DISSOLVE_FROM: u16 = 127;
 const ENCOUNTER_CLOSES_FROM: u16 = 1;
 const BEAT: u16 = 4;
 const LEVEL: u16 = 256;
@@ -16,7 +16,7 @@ const SHOWN_LEVELS: u16 = 32;
 const STEP_PER_LEVEL: u16 = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Crossing {
+pub(crate) enum Crossing {
     IntoFight,
     OutOfFight,
     IntoDiscovery,
@@ -29,7 +29,7 @@ pub enum Crossing {
 
 impl Crossing {
     #[must_use]
-    pub const fn stage(self) -> IntroStage {
+    pub(crate) const fn stage(self) -> IntroStage {
         match self {
             Self::IntoFight => IntroStage::IntoFight,
             Self::OutOfFight => IntroStage::OutOfFight,
@@ -43,7 +43,7 @@ impl Crossing {
     }
 
     #[must_use]
-    pub const fn sets(self) -> Dissolve {
+    pub(crate) const fn sets(self) -> Dissolve {
         match self {
             Self::IntoFight | Self::IntoDiscovery => Dissolve::IntoFight,
             Self::OutOfFight | Self::OutOfDiscovery => Dissolve::OutOfFight,
@@ -93,7 +93,7 @@ const fn order(dissolve: Dissolve) -> [Move; 2] {
     }
 }
 
-pub fn dissolve_begins(
+pub(crate) fn dissolve_begins(
     state: &mut IntroState,
     content: &IntroContent,
     black: &[u8],
@@ -108,11 +108,11 @@ pub fn dissolve_begins(
 }
 
 #[must_use]
-pub const fn on_beat(count: u16) -> bool {
+pub(crate) const fn on_beat(count: u16) -> bool {
     count.wrapping_rem(BEAT) == 0
 }
 
-pub fn dissolve_frame(
+pub(crate) fn dissolve_frame(
     state: &mut IntroState,
     crossing: Crossing,
     content: &IntroContent,

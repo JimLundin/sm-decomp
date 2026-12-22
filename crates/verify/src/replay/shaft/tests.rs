@@ -1,8 +1,8 @@
 use super::*;
 
 fn write(wram: &mut [u8], at: u16, value: u16) {
-    let at = usize::from(at);
-    wram[at..at + 2].copy_from_slice(&value.to_le_bytes());
+    let index = usize::from(at);
+    wram[index..index + 2].copy_from_slice(&value.to_le_bytes());
 }
 
 #[test]

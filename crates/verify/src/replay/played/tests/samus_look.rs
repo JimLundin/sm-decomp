@@ -31,12 +31,12 @@ fn named_look_changes_the_pending_and_published_played_body() -> Result<(), Outc
             .copy_from_slice(&seed.vram[SAMUS_TILES]);
     });
     let (plain, mounted, pack) = installations(&fixture.content.assets);
-    let plain = plain.station().unwrap().clone();
-    let mounted = mounted.station().unwrap();
-    base.production = plain
+    let plain_station = plain.station().unwrap().clone();
+    let mounted_station = mounted.station().unwrap();
+    base.production = plain_station
         .admit(RoomAdmission::into_room(base.production).unwrap())
         .unwrap();
-    base.played = plain;
+    base.played = plain_station;
     let controller = played::seed_controller(&seed)?;
     let mut pending = None;
     rows.replay(
@@ -48,12 +48,12 @@ fn named_look_changes_the_pending_and_published_played_body() -> Result<(), Outc
         (),
         |(), turn, _| {
             if turn.cut == LOOK_CUT {
-                pending = Some(compare_look(&mut base, mounted, &pack, turn)?);
+                pending = Some(compare_look(&mut base, mounted_station, &pack, turn)?);
                 return Ok(());
             }
-            turn.advance(&mut base)?;
-            if let Some((plain, mounted)) = &mut pending {
-                continue_pending(plain, mounted, turn)?;
+            let _ = turn.advance(&mut base)?;
+            if let Some((pending_plain, pending_mounted)) = &mut pending {
+                continue_pending(pending_plain, pending_mounted, turn)?;
             }
             Ok(())
         },
@@ -102,13 +102,13 @@ pub(crate) fn check_receivers(
     assert_eq!(plain.save().unwrap(), mounted.save().unwrap());
     let mut wrong = engine::front_end::Rules::REFERENCE;
     wrong.power_on.fade_step = render::light::Levels::new(2).unwrap();
-    let wrong = Production::start(&fixture.content.assets, wrong).unwrap();
+    let wrong_start = Production::start(&fixture.content.assets, wrong).unwrap();
     let mut later = plain.restore_from(at(13_311)).unwrap();
     assert!(later.blackout().is_some());
     for cut in [13_311, 8506, 8315, 8314, 7512, 568] {
         let saved = at(cut);
         assert_eq!(
-            wrong.restore_from(saved).err(),
+            wrong_start.restore_from(saved).err(),
             Some(AdmissionFault::RulesChanged)
         );
         let cold = plain.restore_from(saved).unwrap();
@@ -186,7 +186,7 @@ fn check_station_picture(
                 pad: turn.controller.pad(),
                 passing: &passing,
             };
-            plain.advance(input.into()).unwrap();
+            let _ = plain.advance(input.into()).unwrap();
             let changed = switched.advance(input.into()).unwrap();
             assert_eq!(changed, restored.advance(input.into()).unwrap());
             assert_eq!(switched, restored);
@@ -197,16 +197,21 @@ fn check_station_picture(
                 base.state.samus.held().body_look(),
                 other.state.samus.held().body_look()
             );
-            let base = &base.video.video;
-            let other = &other.video.video;
+            let base_video = &base.video.video;
+            let other_video = &other.video.video;
             if turn.cut == LOOK_CUT {
-                assert!(vram(base) != vram(other), "station body tiles");
-                assert!(base.memory.oam != other.memory.oam, "station picture");
+                let body_tiles_changed = vram(base_video) != vram(other_video);
+                let sprites_changed = base_video.memory.oam != other_video.memory.oam;
+                assert!(body_tiles_changed, "station body tiles");
+                assert!(sprites_changed, "station picture");
                 let saved = switched.save().unwrap();
                 restored = restored.restore_from(&saved).unwrap();
                 assert_eq!(plain.restore_from(&saved).unwrap().save().unwrap(), saved);
             } else {
-                assert!(base.memory.oam == other.memory.oam, "next station picture");
+                assert!(
+                    base_video.memory.oam == other_video.memory.oam,
+                    "next station picture"
+                );
             }
             Ok(())
         },
@@ -288,7 +293,7 @@ fn compare_look<'a>(
         passing: &passing,
         hud: &hud,
     };
-    plain_pending.advance_room(prepare, &turn)?;
+    let _ = plain_pending.advance_room(prepare, &turn)?;
     let (prepared, _) = mounted_pending.advance_room(prepare, &turn)?;
     assert_eq!(prepared.samus_body.as_ref(), Some(&published_span));
     same_gameplay(&plain_pending, &mounted_pending, LOOK_CUT);
@@ -426,10 +431,8 @@ fn check_vram(
     expected
         .transfer_samus_tiles(base.played.content().samus_uploads.as_ref().unwrap())
         .unwrap();
-    assert!(
-        vram(&expected) != vram(video(base)?),
-        "the replacement must change Samus tiles"
-    );
+    let tiles_changed = vram(&expected) != vram(video(base)?);
+    assert!(tiles_changed, "the replacement must change Samus tiles");
     let published = video(mounted)?;
     assert!(
         vram(published) == vram(&expected),
@@ -454,13 +457,14 @@ fn continue_pending(
         turn.cut
     );
     same_gameplay(plain, mounted, turn.cut);
-    let (plain, mounted) = (video(plain)?, video(mounted)?);
+    let (plain_video, mounted_video) = (video(plain)?, video(mounted)?);
     assert!(
-        plain.memory.oam == mounted.memory.oam && vram(plain) == vram(mounted),
+        plain_video.memory.oam == mounted_video.memory.oam
+            && vram(plain_video) == vram(mounted_video),
         "stale pending Samus art at cut {}",
         turn.cut
     );
-    assert_eq!(mounted.batch.samus_tiles, SamusTileUploads::default());
+    assert_eq!(mounted_video.batch.samus_tiles, SamusTileUploads::default());
     Ok(())
 }
 

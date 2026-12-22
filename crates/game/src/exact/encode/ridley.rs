@@ -66,19 +66,19 @@ pub(crate) fn prepare_flyby(
             wing_look,
             ..
         } => {
-            let art = art?;
+            let available = art?;
             if let Some(look) = baby_look {
-                patches.extend_from_slice(art.baby.get(usize::from(look.index()))?);
+                patches.extend_from_slice(available.baby.get(usize::from(look.index()))?);
             }
             if let Some(look) = wing_look {
-                patches.extend_from_slice(art.wings.get(usize::from(look.index()))?);
+                patches.extend_from_slice(available.wings.get(usize::from(look.index()))?);
             }
             (BgMode::AFFINE, Mode7Select(0x80))
         }
         GetawayView::Room => (BgMode::TILED, Mode7Select(0)),
     };
     for patch in &patches {
-        video.memory.vram.as_slice().get(patch.span()?)?;
+        let _ = video.memory.vram.as_slice().get(patch.span()?)?;
     }
     let transform = view.transform();
     let [a, b, c, d] = transform.matrix.map(i16::try_from);
@@ -125,7 +125,7 @@ pub(crate) fn publish_flyby(video: &mut Video, pending: &mut Option<FlybyBatch>)
         .iter()
         .map(|patch| {
             let span = patch.span()?;
-            vram.get(span.clone())?;
+            let _ = vram.get(span.clone())?;
             Some(span.start)
         })
         .collect::<Option<Vec<_>>>()?;

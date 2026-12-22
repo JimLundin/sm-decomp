@@ -37,14 +37,14 @@ fn rejects_invalid_arrival_preparation_atomically() {
     assert_eq!(uploads.prepare(&sheets), None);
     assert_eq!(uploads, before);
 
-    let mut uploads = patches(TileRef(319));
-    let before = uploads.clone();
+    let mut invalid_uploads = patches(TileRef(319));
+    let original = invalid_uploads.clone();
     sheets.get_mut(&DOORS).unwrap().0[0].0[0][0] = 16;
-    assert_eq!(uploads.prepare(&sheets), None);
-    assert_eq!(uploads, before);
-    sheets.remove(&DOORS);
-    assert_eq!(uploads.prepare(&sheets), None);
-    assert_eq!(uploads, before);
+    assert_eq!(invalid_uploads.prepare(&sheets), None);
+    assert_eq!(invalid_uploads, original);
+    let _ = sheets.remove(&DOORS);
+    assert_eq!(invalid_uploads.prepare(&sheets), None);
+    assert_eq!(invalid_uploads, original);
 }
 
 #[test]
@@ -84,7 +84,7 @@ fn validates_every_door_tile_range_before_installing() {
         install_tiles(&mut vram, &tiles, &sheets, RoomDisplay::Encode),
         None
     );
-    sheets.remove(&DOORS);
+    let _ = sheets.remove(&DOORS);
     assert_eq!(
         install_tiles(&mut vram, &tiles, &sheets, RoomDisplay::Encode),
         None

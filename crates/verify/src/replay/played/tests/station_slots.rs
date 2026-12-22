@@ -98,8 +98,8 @@ fn roster_turn(run: &mut Run<'_>, turn: rows::Turn<'_>) -> Result<Outputs, Outco
         _ => None,
     };
     let direct = turn.advance(run)?;
-    if let Some(mut restored) = restored {
-        turn.check_continuation(&mut restored, run, &direct)?;
+    if let Some(mut restored_state) = restored {
+        turn.check_continuation(&mut restored_state, run, &direct)?;
     }
     Ok(direct.1)
 }
@@ -138,9 +138,9 @@ fn shutter_turn(run: &mut Run<'_>, turn: rows::Turn<'_>) -> Result<(), Outcome> 
         _ => None,
     };
     let direct = turn.advance(run)?;
-    if let Some(mut resumed) = resumed {
-        turn.check_continuation(&mut resumed, run, &direct)?;
-        *run = resumed;
+    if let Some(mut resumed_state) = resumed {
+        turn.check_continuation(&mut resumed_state, run, &direct)?;
+        *run = resumed_state;
     }
     room_population(run, turn, 184)?;
     check_shutter(run, &direct.1, turn.cut)
@@ -206,7 +206,7 @@ fn room_population(run: &Run<'_>, turn: rows::Turn<'_>, change: u64) -> Result<(
         } else {
             None
         };
-    let expected = head
+    let expected_actor = head
         .into_iter()
         .map(|actor| (0, StationActor::Head(Box::new(actor))))
         .chain(
@@ -217,7 +217,7 @@ fn room_population(run: &Run<'_>, turn: rows::Turn<'_>, change: u64) -> Result<(
     if !actors
         .occupied()
         .map(|(slot, actor)| (slot.index(), actor.clone()))
-        .eq(expected)
+        .eq(expected_actor)
     {
         return Err(Outcome::Difference {
             cut: turn.cut,
@@ -238,7 +238,7 @@ fn wall_slots(run: &Run<'_>, turn: rows::Turn<'_>) -> Result<(), Outcome> {
         let actual = u8::try_from(slot)
             .ok()
             .and_then(StationActors::slot)
-            .and_then(|slot| actors.get(slot));
+            .and_then(|index| actors.get(index));
         if actual != Some(&StationActor::Room(RoomActor::Door(expected))) {
             return Err(Outcome::Difference {
                 cut: turn.cut,
@@ -326,7 +326,7 @@ fn dense_station_rosters_round_trip_with_the_occupants_in_slot_order() {
         let bytes = canonical::try_to_bytes(&roster).unwrap();
         let restored: StationActors = canonical::from_bytes(&bytes).unwrap();
         let expected = head
-            .map(|head| StationActor::Head(Box::new(head)))
+            .map(|actor| StationActor::Head(Box::new(actor)))
             .into_iter()
             .chain(roster.rest.into_iter().map(StationActor::Room));
         assert!(
@@ -376,7 +376,7 @@ fn warning_restores_only_a_live_english_position_in_the_admitted_program() {
         |mut run, mut records, playback| {
             records
                 .replay(playback, (), |(), turn, _| {
-                    turn.advance(&mut run)?;
+                    let _ = turn.advance(&mut run)?;
                     Ok(())
                 })
                 .unwrap();

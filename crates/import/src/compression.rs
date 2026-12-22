@@ -1,4 +1,4 @@
-pub const OUTPUT_LIMIT: usize = 0x1_0000;
+pub(crate) const OUTPUT_LIMIT: usize = 0x1_0000;
 
 const END: u8 = 0xff;
 
@@ -30,7 +30,7 @@ impl Command {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DecompressError {
+pub(crate) enum DecompressError {
     Truncated {
         consumed: usize,
     },
@@ -42,7 +42,7 @@ pub enum DecompressError {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Decompressed {
+pub(crate) struct Decompressed {
     pub bytes: Vec<u8>,
     pub consumed: usize,
 }
@@ -79,7 +79,7 @@ impl Source<'_> {
     }
 }
 
-pub fn decompress(source: &[u8]) -> Result<Decompressed, DecompressError> {
+pub(crate) fn decompress(source: &[u8]) -> Result<Decompressed, DecompressError> {
     let mut input = Source {
         bytes: source.iter(),
         length: source.len(),
@@ -163,8 +163,8 @@ fn copy(
         | Command::SlidingCopy => 0,
     };
     for step in 0..length {
-        let source = from.map(|from| from.wrapping_add(step));
-        let value = source.and_then(|source| output.get(source)).ok_or(
+        let source = from.map(|origin| origin.wrapping_add(step));
+        let value = source.and_then(|index| output.get(index)).ok_or(
             DecompressError::UnwrittenReference {
                 position: output.len(),
                 source,

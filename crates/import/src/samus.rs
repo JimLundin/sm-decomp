@@ -180,7 +180,7 @@ impl Pools {
         }
         let id = SpriteId(u16::try_from(self.sprites.len()).map_err(|_| Why::Range)?);
         self.sprites.push(map.clone());
-        self.sprite_ids.insert(map.clone(), id);
+        let _ = self.sprite_ids.insert(map.clone(), id);
         Ok(id)
     }
 }
@@ -196,12 +196,15 @@ fn upload(graphics: &Graphics, definition: TileDefinition) -> Result<TileUpload,
         0 => 0x1_0000,
         size => usize::from(size),
     };
-    let first = strip(definition.source, first)?;
+    let first_strip = strip(definition.source, first)?;
     let second = match definition.second {
         0 => None,
         count => Some(strip(definition.second_source(), usize::from(count))?),
     };
-    Ok(TileUpload { first, second })
+    Ok(TileUpload {
+        first: first_strip,
+        second,
+    })
 }
 
 fn frames(tables: &Tables, id: PoseId, pools: &mut Pools) -> Result<Vec<Frame>, Refused> {
@@ -235,7 +238,7 @@ fn frames(tables: &Tables, id: PoseId, pools: &mut Pools) -> Result<Vec<Frame>, 
             };
             let tiles = tables.tiles.frame(id, frame).map(|uploads| FrameTiles {
                 top: TilesId(uploads.top.0),
-                bottom: uploads.bottom.map(|id| TilesId(id.0)),
+                bottom: uploads.bottom.map(|bottom_id| TilesId(bottom_id.0)),
             });
             Ok(Frame {
                 top,

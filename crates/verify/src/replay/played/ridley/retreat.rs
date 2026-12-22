@@ -65,7 +65,7 @@ pub(crate) fn actual(
     own: &played::State,
     run: Option<&RidleyRun>,
 ) -> Result<Vec<Observation>, Outcome> {
-    if matches!(run, Some(run) if !retreat_phase(run.ridley.phase)) {
+    if matches!(run, Some(current) if !retreat_phase(current.ridley.phase)) {
         return Ok(Vec::new());
     }
     let backdrop = backdrop(own, run);
@@ -83,7 +83,7 @@ pub(crate) fn actual(
             })
             .map(|door| (door.facing(), door.position)),
     )?);
-    let bound = match run.and_then(|run| run.bound) {
+    let bound = match run.and_then(|current| current.bound) {
         None => RetreatBound::Unreached,
         Some(Bound::Left) => RetreatBound::Left,
         Some(Bound::Right) => RetreatBound::Right,
@@ -95,10 +95,10 @@ pub(crate) fn actual(
 }
 
 fn backdrop(own: &played::State, run: Option<&RidleyRun>) -> bool {
-    let Some(run) = run else {
+    let Some(current) = run else {
         return matches!(own.station.actors.last_ridley(), Some(ridley) if matches!(ridley.phase, RidleyPhase::Getaway(_)));
     };
-    run.backdrop.is_some()
+    current.backdrop.is_some()
 }
 
 pub(crate) fn colours(

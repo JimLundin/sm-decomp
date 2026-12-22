@@ -85,7 +85,7 @@ impl Run {
         };
         let output = match (&mut self.scene, scheduled.owner()) {
             (Scene::Station(station), CutOwner::Station) => {
-                opening.ok_or(Fault::Timing)?;
+                let _ = opening.ok_or(Fault::Timing)?;
                 let out = station
                     .advance(&content.station, (rules.station, clock), cut)
                     .map_err(Fault::Station)?;

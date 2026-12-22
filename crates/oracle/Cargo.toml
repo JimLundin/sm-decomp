@@ -17,5 +17,5 @@ name = "oracle"
 path = "src/bin/oracle.rs"
 test = false
 
-[lints.rust]
-warnings = { level = "deny", priority = -1 }
+[lints]
+workspace = true

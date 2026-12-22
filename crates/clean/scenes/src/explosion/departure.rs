@@ -9,7 +9,7 @@ use crate::explosion::events::SceneEvent;
 use crate::explosion::opening::STATION_BRIGHTENS;
 use crate::hold::Rules;
 
-pub const SCENE_BLACKS_OUT: FadeRow = FadeRow {
+pub(crate) const SCENE_BLACKS_OUT: FadeRow = FadeRow {
     way: Way::Darken,
     ..STATION_BRIGHTENS
 };
@@ -17,7 +17,7 @@ pub const SCENE_BLACKS_OUT: FadeRow = FadeRow {
 const DEPARTURE_DRIFT: Fixed = fixed_at(2);
 const DEPARTURE_ZOOM_STEP: i16 = 16;
 
-pub fn depart(state: &mut ExplosionState, rules: Rules) {
+pub(crate) fn depart(state: &mut ExplosionState, rules: Rules) {
     let pose = &mut state.pose;
     pose.scroll.x += DEPARTURE_DRIFT;
     pose.angle = pose.angle.turned(-1);
@@ -28,9 +28,9 @@ pub fn depart(state: &mut ExplosionState, rules: Rules) {
     }
 }
 
-pub const fn hold(state: &mut ExplosionState, left: Frames) {
-    if let Some(left) = left.less_one() {
-        state.stage = ExplosionStage::Holding(left);
+pub(crate) const fn hold(state: &mut ExplosionState, left: Frames) {
+    if let Some(remaining) = left.less_one() {
+        state.stage = ExplosionStage::Holding(remaining);
     } else {
         state.stage = ExplosionStage::Dimming;
         state.light = ScreenLight::FULL;
@@ -38,7 +38,7 @@ pub const fn hold(state: &mut ExplosionState, left: Frames) {
     }
 }
 
-pub fn black_out(state: &mut ExplosionState) -> Vec<SceneEvent> {
+pub(crate) fn black_out(state: &mut ExplosionState) -> Vec<SceneEvent> {
     if fades(&mut state.light, &mut state.fade, SCENE_BLACKS_OUT) == Progress::Done {
         state.stage = ExplosionStage::Complete;
         return vec![SceneEvent::BeginZebesFlight];

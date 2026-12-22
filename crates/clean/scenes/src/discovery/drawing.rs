@@ -50,7 +50,7 @@ impl DiscoveryDrawing {
 }
 
 #[must_use]
-pub fn drawings(state: &DiscoveryState, scene: &DiscoveryScene) -> Vec<DiscoveryDrawing> {
+pub(crate) fn drawings(state: &DiscoveryState, scene: &DiscoveryScene) -> Vec<DiscoveryDrawing> {
     let shell = match state.baby {
         Some(Hatchling {
             pulse: Pulse::Unseen,

@@ -5,7 +5,7 @@ use crate::zebes::state::{PlacedPictures, ZebesStage, ZebesState};
 use render::light::ScreenLight;
 
 #[must_use]
-pub fn leave(state: &mut ZebesState) -> Requests {
+pub(crate) fn leave(state: &mut ZebesState) -> Requests {
     state.light = ScreenLight::BLACK;
     state.pose = PlanePose::CLEARED;
     state.pictures = PlacedPictures::default();

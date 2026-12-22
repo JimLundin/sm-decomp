@@ -1,0 +1,24 @@
+use super::*;
+
+#[test]
+fn authored_catalog_can_place_a_step_after_32_surfaces() {
+    let surface = Shape::Surface(Surface {
+        tops: [8; COLUMNS],
+        factor: 193,
+    });
+    let step = Shape::Square(Square {
+        quarters: [
+            Quarter::Solid,
+            Quarter::Open,
+            Quarter::Solid,
+            Quarter::Solid,
+        ],
+    });
+    let mut shapes = vec![surface; 32];
+    shapes.push(step);
+    let slopes = Slopes::from_shapes(shapes);
+
+    assert_eq!(slopes.shape(0), Some(surface));
+    assert_eq!(slopes.shape(32), Some(step));
+    assert!(slopes.shape(33).is_none());
+}

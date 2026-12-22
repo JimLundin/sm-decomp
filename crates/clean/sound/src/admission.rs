@@ -177,13 +177,13 @@ impl Admission {
         if !self.admits_mix(mix) {
             return Err(Inadmissible::SavedSong);
         }
-        let mut graphs = graphs.iter();
+        let mut graph_iter = graphs.iter();
         for state in states {
-            let graph = graphs.next().ok_or(Inadmissible::SavedSong)?;
+            let graph = graph_iter.next().ok_or(Inadmissible::SavedSong)?;
             self.check_track(state.borrow(), graph)?;
             accept(state, graph);
         }
-        if graphs.next().is_some() {
+        if graph_iter.next().is_some() {
             return Err(Inadmissible::SavedSong);
         }
         Ok(())

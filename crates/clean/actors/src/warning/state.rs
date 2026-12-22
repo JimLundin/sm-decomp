@@ -33,7 +33,7 @@ impl WarningArtProgress {
             return None;
         }
         match num::NonZeroUsize::new(loaded) {
-            Some(loaded) => Some(Self(loaded)),
+            Some(value) => Some(Self(value)),
             None => None,
         }
     }

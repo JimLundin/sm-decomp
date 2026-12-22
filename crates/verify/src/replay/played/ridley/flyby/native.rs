@@ -300,8 +300,8 @@ pub(super) fn seed_tiles(vram: &mut [u16], seed: &FrameRecord) -> Result<(), Out
 }
 
 fn offsets(scroll: [u16; 2], centre: [i16; 2]) -> [i16; 2] {
-    let clip = |scroll: u16, centre: i16| {
-        let difference = ((scroll << 3).cast_signed() >> 3).wrapping_sub((centre << 3) >> 3);
+    let clip = |position: u16, pivot: i16| {
+        let difference = ((position << 3).cast_signed() >> 3).wrapping_sub((pivot << 3) >> 3);
         if difference & 0x2000 == 0 {
             difference & 0x03ff
         } else {

@@ -156,7 +156,7 @@ impl State {
         );
         let saving = matches!(s.phase, BlackoutPhase::Saving(_));
         let countdown = self.hud.as_ref().map(|hud| &hud.model.countdown);
-        let countdown = countdown.unwrap_or(&o.countdown);
+        let active_countdown = countdown.unwrap_or(&o.countdown);
         if self.hud.is_some() != content.hud.is_some()
             || self.hud.is_some() && o.countdown != Countdown::Dormant
         {
@@ -167,7 +167,7 @@ impl State {
             || (waiting || retired) != (s.light == ScreenLight::BLACK)
             || retired != (s.timer.activity == TimerActivity::Retired)
             || retired != (s.shaft == ShaftStage::Cleared)
-            || retired != matches!(countdown, Countdown::Dormant)
+            || retired != matches!(active_countdown, Countdown::Dormant)
             || saving != matches!(cartridge.state.pending, PendingAction::Write { .. })
             || retired && !prepared && s.published.light != ScreenLight::BLACK
             || !Video::has_valid_image(video)
@@ -264,7 +264,7 @@ impl Step<'_> {
                 let (area, station) = o.location;
                 let mut capture = o.run.clone();
                 capture.profile.energy.count = o.health.energy.whole.get();
-                save_files::advance(
+                let _ = save_files::advance(
                     &mut self.cartridge.state,
                     &content.format,
                     save_files::Input::Write {
@@ -277,7 +277,7 @@ impl Step<'_> {
                 .map_err(Fault::Save)?;
             }
             Request::FinishSaveWrite => {
-                save_files::advance(
+                let _ = save_files::advance(
                     &mut self.cartridge.state,
                     &content.format,
                     save_files::Input::FinishWrite,
@@ -396,7 +396,7 @@ impl Step<'_> {
             );
         }
         for _ in 0..pass.random_draws {
-            shared_random::advance_random(&mut self.clock.random);
+            let _ = shared_random::advance_random(&mut self.clock.random);
         }
         Ok(RoomPassResult {
             reach,
@@ -465,7 +465,7 @@ impl Step<'_> {
         if !cut.publication.publishes() {
             return Ok(Default::default());
         }
-        self.scene_cut(Part::Published);
+        let _ = self.scene_cut(Part::Published);
         if !unpublished || !matches!(self.state.owners.scene.pass, WorkPass::Finished) {
             return Ok(Default::default());
         }

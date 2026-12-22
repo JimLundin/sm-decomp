@@ -133,9 +133,12 @@ impl TryFrom<Vec<AreaMap>> for AreaMaps {
         for map in maps {
             order.push(insert_map(&mut by_area, map, size)?);
         }
-        let by_area = by_area
+        let grouped = by_area
             .try_map(|area, map| map.ok_or_else(|| AreaMapFault::Missing(Area::from(area))))?;
-        Ok(Self { by_area, order })
+        Ok(Self {
+            by_area: grouped,
+            order,
+        })
     }
 }
 

@@ -159,8 +159,8 @@ fn read_enqueue(read: Reader<'_>, at: Place) -> Result<(SoundGroup, CueAllowance
             matches!(target.offset.checked_sub(start), Some(relative) if ALLOWANCE_ENTRIES.contains(&relative))
         })
         .ok_or_else(|| read.refused(Why::Unknown))?;
-    let [opcode, count] = read.array(read.advance(target, ALLOWANCE_LOAD)?)?;
-    if opcode != LOAD_IMMEDIATE {
+    let [instruction, count] = read.array(read.advance(target, ALLOWANCE_LOAD)?)?;
+    if instruction != LOAD_IMMEDIATE {
         return Err(read.refused(Why::Unknown));
     }
     let allowance = CueAllowance::from_count(count).map_err(|_| read.refused(Why::Range))?;
@@ -262,9 +262,9 @@ pub(crate) fn block_offer(
         .find_map(|binding| match *binding {
             Source::Block {
                 occasion,
-                opcode: binding,
+                opcode: bound_opcode,
                 ..
-            } if binding == opcode => Some(EffectOffer::new(cue, occasion)),
+            } if bound_opcode == opcode => Some(EffectOffer::new(cue, occasion)),
             Source::Block { .. }
             | Source::Calls { .. }
             | Source::SpinRestart(_)
@@ -286,7 +286,7 @@ pub(crate) fn discovery_offers(rom: Lorom<'_>) -> Result<[EffectOffer; 2], Refus
         else {
             return Err(read.refused(Why::Layout));
         };
-        call_allowance(read, source.alias, addresses, *load)?;
+        let _ = call_allowance(read, source.alias, addresses, *load)?;
         Ok(EffectOffer::usual(cue))
     };
     Ok([offer(CueId::DiscoveryHatch)?, offer(CueId::DiscoveryCry)?])

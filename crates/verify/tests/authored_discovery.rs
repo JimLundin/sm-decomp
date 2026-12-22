@@ -97,11 +97,11 @@ fn authored_hatches_share_production_admission_and_replay() {
     for (hatch, last) in [(&scenes.quick, 3), (&scenes.slow, 4)] {
         assert_eq!(hatch.last, last);
         let inputs: Vec<_> = (1..=last).map(frame).collect();
-        let run = |inputs, expected: &[HatchObservation]| {
+        let run = |sequence, expected: &[HatchObservation]| {
             replay_hatch(
                 scenes.scene(hatch.clip.clone()).unwrap(),
                 last,
-                inputs,
+                sequence,
                 expected,
             )
         };
@@ -112,9 +112,9 @@ fn authored_hatches_share_production_admission_and_replay() {
         assert_eq!(counts.outputs, count);
         assert_eq!(counts.restorations, count);
 
-        let check_error = |inputs, expected: &[HatchObservation], cut, source: &str| {
+        let check_error = |sequence, expected: &[HatchObservation], cut, source: &str| {
             assert_eq!(
-                run(inputs, expected),
+                run(sequence, expected),
                 Err(Outcome::DataFailure {
                     cut: Some(cut),
                     source: source.into()

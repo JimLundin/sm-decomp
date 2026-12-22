@@ -192,9 +192,9 @@ impl Standing {
         if clip.hold(look.step).is_some() != painting.is_some() {
             return Err(InvalidContent::StandingLook(look));
         }
-        if let Some(painting) = painting {
-            self.validate_half(look, &painting.upper)?;
-            self.validate_half(look, &painting.lower)?;
+        if let Some(drawing) = painting {
+            self.validate_half(look, &drawing.upper)?;
+            self.validate_half(look, &drawing.lower)?;
         }
         Ok(())
     }

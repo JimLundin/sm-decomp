@@ -284,10 +284,13 @@ fn run(v: Vector) -> (String, Result<(), String>) {
         matches!(source, Source::Constructed),
         "{id}: full frames are constructed"
     );
-    let CameraRoom { room, screens } = room;
+    let CameraRoom {
+        room: interior,
+        screens,
+    } = room;
     let frame = Frame {
         samus: samus.samus(),
-        room: &room,
+        room: &interior,
         screens: &screens,
         lead: LeadChanges {
             room_build: RoomBuild::Unchanged,
@@ -295,12 +298,12 @@ fn run(v: Vector) -> (String, Result<(), String>) {
         },
         time,
     };
-    let before = before.camera(lead);
-    let got = before.step(&rules.rules(), &frame);
+    let before_camera = before.camera(lead);
+    let got = before_camera.step(&rules.rules(), &frame);
     let lead_after = lead_set.unwrap_or(lead);
     let last_after = 'expected: {
         let Some(last) = after.last else {
-            break 'expected samus.reading(before.last_read());
+            break 'expected samus.reading(before_camera.last_read());
         };
         last
     };
@@ -317,25 +320,25 @@ fn run(v: Vector) -> (String, Result<(), String>) {
             got.last_read()
         ));
     }
-    let after = after.camera(lead_after);
-    if got.position() != after.position() {
+    let after_camera = after.camera(lead_after);
+    if got.position() != after_camera.position() {
         wrong.push(format!(
             "camera: expected {}, got {}",
-            show(after.position()),
+            show(after_camera.position()),
             show(got.position())
         ));
     }
-    if got.seen() != after.seen() {
+    if got.seen() != after_camera.seen() {
         wrong.push(format!(
             "seen: expected {}, got {}",
-            show(after.seen()),
+            show(after_camera.seen()),
             show(got.seen())
         ));
     }
-    if got.vertical_fraction() != after.vertical_fraction() {
+    if got.vertical_fraction() != after_camera.vertical_fraction() {
         wrong.push(format!(
             "vertical_fraction: expected {:?}, got {:?}",
-            after.vertical_fraction(),
+            after_camera.vertical_fraction(),
             got.vertical_fraction()
         ));
     }
@@ -468,9 +471,10 @@ fn every_vector_passes() {
         .map(run)
         .chain(file.distance_vector.into_iter().map(run_distance))
         .chain(file.lead_vector.into_iter().map(run_lead));
-    vector_file::check_cases(
+    let _ = vector_file::check_cases(
         results.map(|(id, result)| result.map_err(|error| format!("{id}: {error}"))),
-    );
+    )
+    .expect("every vector case passes");
 }
 
 const ONE: &str = r#"

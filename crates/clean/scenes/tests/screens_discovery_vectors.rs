@@ -295,9 +295,9 @@ fn age_of(show: &PictureShow, cursor: Cursor) -> u16 {
 fn restored_pulse(cycle: &PictureShow, age: Option<i32>) -> Pulse {
     match age {
         None | Some(-1) => Pulse::Unseen,
-        Some(age) => u16::try_from(age)
+        Some(ticks) => u16::try_from(ticks)
             .ok()
-            .and_then(|age| pulse::at_age(cycle, age))
+            .and_then(|elapsed| pulse::at_age(cycle, elapsed))
             .expect("a restored pulse age lies within the cycle"),
     }
 }
@@ -391,7 +391,7 @@ fn restore(fields: &Fields, scene: &DiscoveryScene) -> DiscoveryState {
         }),
         Some(other) => panic!("unknown baby phase {other}"),
     };
-    let baby = motion.map(|motion| {
+    let baby = motion.map(|movement| {
         let mut place = home;
         if let Some(x) = fields.x {
             place.x = coord(x);
@@ -401,7 +401,7 @@ fn restore(fields: &Fields, scene: &DiscoveryScene) -> DiscoveryState {
         }
         Hatchling {
             place,
-            motion,
+            motion: movement,
             pulse: restored_pulse(&scene.baby, fields.baby_age),
         }
     });
@@ -511,9 +511,9 @@ fn observe(
         baby: Some(picture_of(drawings, Figure::Baby, names)),
         x: state.baby.map(|baby| in_eighths(baby.place.x)),
         y: state.baby.map(|baby| in_eighths(baby.place.y)),
-        vx: motion.map(|motion| speeds(motion).0),
-        vy: motion.map(|motion| speeds(motion).1),
-        hover: motion.map(|motion| match motion {
+        vx: motion.map(|movement| speeds(movement).0),
+        vy: motion.map(|movement| speeds(movement).1),
+        hover: motion.map(|movement| match movement {
             BabyMotion::Hovering { left } => left,
             BabyMotion::Inside | BabyMotion::Rising { .. } | BabyMotion::Following { .. } => 0,
         }),
@@ -763,13 +763,14 @@ fn load() -> (VectorFile, Encounter, Names) {
 #[test]
 fn every_vector_passes() {
     let (file, encounter, names) = load();
-    vector_file::check_cases(file.vector.iter().map(|vector| {
+    let _ = vector_file::check_cases(file.vector.iter().map(|vector| {
         let differences = match vector.source {
             Source::Constructed => run_constructed(vector, &encounter, &names),
             Source::Recorded => run_recorded(vector, &encounter, &names, &file),
         };
         vector_file::case_result(&vector.id, &differences)
-    }));
+    }))
+    .expect("every vector case passes");
 }
 
 #[test]

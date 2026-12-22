@@ -95,7 +95,7 @@ impl ShaftBackground {
         }
         let words = video.memory.vram.as_mut_slice().get_mut(span)?;
         display.stage(|| match fill {
-            Some(fill) => words.fill(fill),
+            Some(word) => words.fill(word),
             None => install_effects(words, effects),
         });
         Some(())

@@ -33,7 +33,7 @@ enum CheckpointUse {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct StationEffectVector {
+pub(crate) struct StationEffectVector {
     pub id: String,
     pub source: Source,
     pub entries: Vec<String>,
@@ -106,7 +106,7 @@ struct After {
 }
 
 impl StationEffectVector {
-    pub fn check(&self, content: &RidleyContent, doors: &DoorProgram) -> Result<(), String> {
+    pub(crate) fn check(&self, content: &RidleyContent, doors: &DoorProgram) -> Result<(), String> {
         let turn = self.run(&self.restored(content, doors), content, doors);
         let mut differences = Vec::new();
         let owner_offers = turn
@@ -168,10 +168,10 @@ impl StationEffectVector {
             },
             picture: row.show.as_ref().map(|show| show.picture(content)),
             baby: self.baby.as_ref().unwrap().admitted(&content.baby_program),
-            flight_tail: self.tail.as_ref().map(|row| {
+            flight_tail: self.tail.as_ref().map(|seed| {
                 let mut tail = FlightTail::comes_loose(position);
-                tail.pace = swing_pace(row.pace);
-                tail.swish = row.swish;
+                tail.pace = swing_pace(seed.pace);
+                tail.swish = seed.swish;
                 tail
             }),
             ..CeresRidley::place(RidleyOutcome::Undefeated)

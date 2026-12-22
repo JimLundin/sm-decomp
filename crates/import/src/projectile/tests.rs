@@ -34,13 +34,13 @@ fn fixture() -> Vec<u8> {
     put_word(&mut image, 0x93, 0x867b, 0x9400);
     put_word(&mut image, 0x9b, 0xa4b3, 0x9100);
     for (index, _) in FLIGHT_HEADINGS.iter().enumerate() {
-        let index = u16::try_from(index).unwrap();
-        let clip = advance(0x9200, index.checked_mul(16).unwrap()).unwrap();
-        let picture = advance(0x9500, index.checked_mul(8).unwrap()).unwrap();
+        let position = u16::try_from(index).unwrap();
+        let clip = advance(0x9200, position.checked_mul(16).unwrap()).unwrap();
+        let picture = advance(0x9500, position.checked_mul(8).unwrap()).unwrap();
         put_word(
             &mut image,
             0x93,
-            advance(0x9002, index.checked_mul(2).unwrap()).unwrap(),
+            advance(0x9002, position.checked_mul(2).unwrap()).unwrap(),
             clip,
         );
         put(
@@ -52,7 +52,7 @@ fn fixture() -> Vec<u8> {
                 0,
                 picture.to_le_bytes()[0],
                 picture.to_le_bytes()[1],
-                u8::try_from(index).unwrap(),
+                u8::try_from(position).unwrap(),
                 255,
                 0,
                 0,
@@ -69,22 +69,22 @@ fn fixture() -> Vec<u8> {
         put_word(
             &mut image,
             0x9b,
-            advance(0x9100, index.checked_mul(2).unwrap()).unwrap(),
-            advance(0x9200, index.checked_mul(4).unwrap()).unwrap(),
+            advance(0x9100, position.checked_mul(2).unwrap()).unwrap(),
+            advance(0x9200, position.checked_mul(4).unwrap()).unwrap(),
         );
         put(
             &mut image,
             0x9b,
-            advance(0x9200, index.checked_mul(4).unwrap()).unwrap(),
-            &[u8::try_from(index).unwrap(), 0x80, 0x7f, 0xff],
+            advance(0x9200, position.checked_mul(4).unwrap()).unwrap(),
+            &[u8::try_from(position).unwrap(), 0x80, 0x7f, 0xff],
         );
         for (base, value) in [(0xc204, -23_i16), (0xc218, 31), (0xc22c, -41), (0xc240, 57)] {
             put(
                 &mut image,
                 0x90,
-                advance(base, index.checked_mul(2).unwrap()).unwrap(),
+                advance(base, position.checked_mul(2).unwrap()).unwrap(),
                 &value
-                    .wrapping_add(i16::try_from(index).unwrap())
+                    .wrapping_add(i16::try_from(position).unwrap())
                     .to_le_bytes(),
             );
         }
@@ -304,8 +304,8 @@ fn owned_content_validation_checks_references_and_complete_pose_coverage() {
         validate(&content) == Err(Refused::new("power beam muzzle", Why::Layout)),
         "invented field equality"
     );
-    content.muzzles.pop();
-    content.muzzles.pop();
+    let _ = content.muzzles.pop();
+    let _ = content.muzzles.pop();
     assert!(
         validate(&content) == Err(Refused::new("power beam muzzle", Why::Unknown)),
         "invented field equality"

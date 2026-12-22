@@ -1,7 +1,7 @@
 use crate::state::RememberedSelection;
 use types::file_select::Slot;
 
-pub const MENU_ORDER: &[Slot] = &[Slot::First, Slot::Second, Slot::Third];
+pub(crate) const MENU_ORDER: &[Slot] = &[Slot::First, Slot::Second, Slot::Third];
 
 #[must_use]
 pub const fn slot_number(slot: Slot) -> u16 {

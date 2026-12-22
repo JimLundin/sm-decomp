@@ -30,17 +30,17 @@ pub fn passage_load_handoff<O, R>(
     pending: Option<PendingRoomLoad<'_>>,
     load: impl FnOnce(DoorwayId) -> Result<LoadedPassageRoom<O>, R>,
 ) -> Result<Option<O>, PassageLoadRefusal<R>> {
-    let Some(pending) = pending else {
+    let Some(waiting) = pending else {
         return Ok(None);
     };
-    let room = match load(pending.doorway()) {
+    let room = match load(waiting.doorway()) {
         Ok(room) => room,
         Err(refusal) => {
-            pending.failed();
+            waiting.failed();
             return Err(PassageLoadRefusal::Loader(refusal));
         }
     };
-    pending
+    waiting
         .loaded(room.completion)
         .map_err(PassageLoadRefusal::Rooms)?;
     Ok(Some(room.output))

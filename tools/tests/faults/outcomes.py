@@ -5,7 +5,7 @@ lazy from pathlib import Path
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
-    ReadableMapping,
+    OrderedMapping,
 )
 from std.record import record
 
@@ -42,7 +42,7 @@ def replay_bin(
     *,
     calls: Path,
     default: tuple[int, str] = (0, ""),
-    by_selector: ReadableMapping[str, tuple[int, str]] = NO_SELECTORS,
+    by_selector: OrderedMapping[str, tuple[int, str]] = NO_SELECTORS,
     fixture: ReplayFixture = DEFAULT_FIXTURE,
 ) -> Path:
     change_at, changed = fixture.edit or (0, Path())

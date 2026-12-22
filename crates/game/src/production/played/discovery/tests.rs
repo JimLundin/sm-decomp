@@ -98,9 +98,9 @@ fn discovery_admits_only_usable_referenced_art() {
         .push(SpritemapEntry::default());
     assert_eq!(Discovery::new(art), Err("discovery picture"));
 
-    let mut art = scene();
-    art.scene.shell.closed.palette = PaletteRef(8);
-    assert_eq!(Discovery::new(art), Err("discovery picture"));
+    let mut bad_palette = scene();
+    bad_palette.scene.shell.closed.palette = PaletteRef(8);
+    assert_eq!(Discovery::new(bad_palette), Err("discovery picture"));
 }
 
 #[test]
@@ -140,7 +140,7 @@ fn discovery_droplet_repeats_the_final_descent_at_saturation() {
         Discovery::new(art.clone()),
         Err("discovery droplet descent")
     );
-    steps.pop();
+    let _ = steps.pop();
     *steps.last_mut().unwrap() = Offset(65_536);
     art.scene.droplets.first_mut().unwrap().track = Track::new(steps).unwrap();
     let discovery = Discovery::new(art).unwrap();
@@ -157,12 +157,12 @@ fn discovery_droplet_repeats_the_final_descent_at_saturation() {
         .unwrap(),
         ..DiscoveryState::dormant()
     };
-    discovery.scoped(&mut state, FRAME);
+    let _ = discovery.scoped(&mut state, FRAME);
     assert_eq!(
         state.droplets.as_slice().first().unwrap().stage,
         DropletStage::Falling { steps: u16::MAX }
     );
-    discovery.scoped(&mut state, FRAME);
+    let _ = discovery.scoped(&mut state, FRAME);
     assert!(matches!(
         state.droplets.as_slice().first().unwrap().stage,
         DropletStage::Splashing { .. }
@@ -190,9 +190,9 @@ fn discovery_fragment_finishes_at_the_largest_finite_track_length() {
         .unwrap(),
         ..DiscoveryState::dormant()
     };
-    discovery.scoped(&mut state, FRAME);
+    let _ = discovery.scoped(&mut state, FRAME);
     assert_eq!(state.fragments.as_slice().first().unwrap().steps, u16::MAX);
-    discovery.scoped(&mut state, FRAME);
+    let _ = discovery.scoped(&mut state, FRAME);
     assert_eq!(state.fragments, Fragments::empty());
 }
 
@@ -261,12 +261,12 @@ fn discovery_restore_checks_both_groups_and_preserves_the_next_turn() {
         (&[0][..], &[4][..]),
         (&[0][..], &[3, 3][..]),
     ] {
-        let invalid = crate::State {
+        let invalid_state = crate::State {
             mode: Some(mode(state(fragments, droplets))),
             ..crate::State::default()
         };
         let invalid = crate::production::SavedProduction {
-            state: canonical::try_to_bytes(&invalid).unwrap(),
+            state: canonical::try_to_bytes(&invalid_state).unwrap(),
             ..saved.clone()
         };
         assert!(matches!(

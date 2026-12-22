@@ -17,7 +17,7 @@ const INITIAL_POSE: PlanePose = PlanePose::at(
     Pair { x: -44, y: -112 },
 );
 
-pub const STATION_BRIGHTENS: FadeRow = FadeRow {
+pub(crate) const STATION_BRIGHTENS: FadeRow = FadeRow {
     way: Way::Brighten,
     step: Levels::ONE,
     pace: Pace {
@@ -34,7 +34,7 @@ const STATION_PICTURE_ARRIVES: [MusicRequest; 2] = MusicRequest::set_then_track(
     MusicAdmission::KeepAtSeven,
 );
 
-pub fn wait_in_dark(
+pub(crate) fn wait_in_dark(
     state: &mut ExplosionState,
     dark: DarkFrames,
     scene: &ExplosionScene,
@@ -72,13 +72,13 @@ const fn start_navigation_light(scene: &ExplosionScene) -> [SceneEvent; 2] {
     ]
 }
 
-pub const fn await_music(state: &mut ExplosionState, music: &MusicReply) {
+pub(crate) const fn await_music(state: &mut ExplosionState, music: &MusicReply) {
     if !music.waiting.is_waiting() {
         state.stage = ExplosionStage::Revealing;
     }
 }
 
-pub fn brighten(state: &mut ExplosionState) {
+pub(crate) fn brighten(state: &mut ExplosionState) {
     plane::drift(&mut state.pose);
     plane::recede(&mut state.pose);
     if fades(&mut state.light, &mut state.fade, STATION_BRIGHTENS) == Progress::Done {

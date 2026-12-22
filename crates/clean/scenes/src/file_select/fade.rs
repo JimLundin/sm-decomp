@@ -5,7 +5,7 @@ use render::light::{FadeRow, Progress, ScreenLight};
 use crate::fading::fades;
 use crate::file_select::report::FileSelectReport;
 
-pub fn frame(
+pub(crate) fn frame(
     menu: &mut MenuState,
     screen: &mut ScreenLight,
     row: FadeRow,

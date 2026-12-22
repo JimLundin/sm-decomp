@@ -3,7 +3,7 @@ use render::{Colour, Palette, ROW_COLOURS, RowColours, SpriteSet};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ImagePalette(pub u8);
 
-pub const BOSS_PALETTE: ImagePalette = ImagePalette(7);
+pub(crate) const BOSS_PALETTE: ImagePalette = ImagePalette(7);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FlashContents {

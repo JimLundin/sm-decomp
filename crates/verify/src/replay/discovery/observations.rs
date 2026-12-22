@@ -74,16 +74,16 @@ impl Native {
         };
         Some(
             effects(offers.into_iter(), reply, room).and_then(|effects| {
-                let semantics = semantics.fields()?;
+                let semantic_fields = semantics.fields()?;
                 let output_count = effects.len().saturating_add(1);
-                let mut fields = semantics.clone();
+                let mut fields = semantic_fields.clone();
                 fields.extend(effects);
                 fields.push(picture(drawing.as_ref())?);
                 Ok(ExpectedCut {
-                    semantic_count: semantics.len(),
+                    semantic_count: semantic_fields.len(),
                     output_count,
                     fields,
-                    semantics,
+                    semantics: semantic_fields,
                     replies: 0,
                 })
             }),
@@ -445,12 +445,12 @@ fn visible(
                 pieces.extend(sprite);
                 let upper = high.get(i / 4)? >> ((i % 4).checked_mul(2)?);
                 pieces.push(upper & 3);
-                first_scene.get_or_insert(i);
+                let _ = first_scene.get_or_insert(i);
                 last_scene = Some(i);
             }
             6 => {}
             _ => {
-                first_room.get_or_insert(i);
+                let _ = first_room.get_or_insert(i);
                 last_room = Some(i);
             }
         }

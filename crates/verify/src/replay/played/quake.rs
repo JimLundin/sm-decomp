@@ -238,7 +238,7 @@ fn offset_observation(field: &str, offset: Option<Offset>) -> Observation {
     Observation {
         field: field.into(),
         bytes: offset
-            .map(|offset| [offset.x.to_le_bytes(), offset.y.to_le_bytes()].concat())
+            .map(|point| [point.x.to_le_bytes(), point.y.to_le_bytes()].concat())
             .unwrap_or_default(),
     }
 }

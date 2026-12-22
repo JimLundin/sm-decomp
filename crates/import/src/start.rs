@@ -78,7 +78,7 @@ fn place(read: Reader<'_>, key: StartKey, list: u16) -> Result<StartPlace, Refus
         room: crate::world::id(RoomKey::from_room_pointer(room)),
         doorway: match door {
             NO_DOOR => None,
-            door => crate::world::doorway(RomAddress::new(data::room::DOOR_BANK, door)),
+            address => crate::world::doorway(RomAddress::new(data::room::DOOR_BANK, address)),
         },
         view: (view_x, view_y),
         her: (
@@ -156,7 +156,7 @@ fn map_masks(
         };
         graphics = next;
     }
-    Ok(last_bank.map(|last_bank| [u16::from(bank) << 8, u16::from(last_bank), graphics.offset]))
+    Ok(last_bank.map(|last| [u16::from(bank) << 8, u16::from(last), graphics.offset]))
 }
 
 fn preview(

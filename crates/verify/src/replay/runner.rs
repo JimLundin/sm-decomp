@@ -346,9 +346,9 @@ fn continue_checkpoint(
     for cut in compared_suffix {
         compared_restoration(proof, &mut restored, *cut, boundary_failure)?;
         if let Some((ordinal, next)) = later.next_if(|(_, (at, _, _))| at == cut)
-            && let Some(write) = joined_checkpoint(&mut restored, next)
+            && let Some(saved_write) = joined_checkpoint(&mut restored, next)
         {
-            joined.insert(ordinal, write);
+            let _ = joined.insert(ordinal, saved_write);
         }
     }
     check_boundary(proof, &mut restored, suffix.stop, &failed)?;
@@ -370,9 +370,9 @@ fn compared_restoration(
         .reader
         .execute(&mut restored.production, &mut restored.actual, cut);
     if let Some(failed) = boundary_failure {
-        resumed.map_err(|_| failed.clone())?;
+        let _ = resumed.map_err(|_| failed.clone())?;
     } else {
-        resumed?;
+        let _ = resumed?;
     }
     Ok(())
 }

@@ -1,4 +1,4 @@
-pub mod lock;
+pub(crate) mod lock;
 #[cfg(test)]
 mod tests;
 
@@ -8,11 +8,11 @@ use serde::{Deserialize, de::IgnoredAny};
 
 use super::Outcome;
 
-pub const PATH: &str = "scenarios/replay/movie-progress.toml";
+pub(crate) const PATH: &str = "scenarios/replay/movie-progress.toml";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Listed {
+pub(crate) struct Listed {
     pub(crate) movie: String,
     pub(crate) run: Vec<Listing>,
     #[serde(default)]
@@ -88,7 +88,7 @@ fn validate_admission<'a>(
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "kebab-case")]
-pub enum Admits {
+pub(crate) enum Admits {
     Borrowed,
     SeedHeld,
     Masked,
@@ -96,7 +96,7 @@ pub enum Admits {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Admitted {
+pub(crate) struct Admitted {
     pub(crate) kind: Admits,
     pub(crate) item: String,
     #[serde(default)]
@@ -144,7 +144,7 @@ pub(crate) enum Origin {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Listing {
+pub(crate) struct Listing {
     pub(crate) row: String,
     pub(crate) start: u64,
     pub(crate) end: u64,

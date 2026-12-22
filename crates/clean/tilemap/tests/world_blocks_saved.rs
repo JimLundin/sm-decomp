@@ -577,7 +577,7 @@ fn block_programs_keep_the_authored_cue_and_occasion_in_place_order() {
     let mut reactions = BTreeMap::new();
     for (place, (family, offers)) in rows.into_iter().enumerate() {
         let name = ReactionName(format!("place-{place}"));
-        reactions.insert(
+        let _ = reactions.insert(
             name.clone(),
             Reaction {
                 family,

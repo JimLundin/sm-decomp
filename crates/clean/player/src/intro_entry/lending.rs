@@ -3,7 +3,7 @@ use types::supplies::Ammo;
 
 use crate::intro_entry::rules::IntroEntryRules;
 
-pub fn apply(state: &mut IntroEntryState, rules: &IntroEntryRules, change: EquipmentChange) {
+pub(crate) fn apply(state: &mut IntroEntryState, rules: &IntroEntryRules, change: EquipmentChange) {
     let Presence::Created { players_map } = state.samus else {
         return;
     };

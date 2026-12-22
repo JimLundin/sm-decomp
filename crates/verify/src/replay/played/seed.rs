@@ -81,24 +81,33 @@ pub(crate) fn room_picture(
     let anchor = if stage == actors::population::stage::Stage::Escape
         && room.entered_through == Some(world::doorways::FALLING_TILE_TO_ELEVATOR)
     {
-        let [x, y] = words([0x0921, 0x0923], "shaft back picture offset");
+        let [back_x, back_y] = words([0x0921, 0x0923], "shaft back picture offset");
         Some(ShaftAnchor(types::Pair {
-            x: core::num::Wrapping(x?.wrapping_neg()),
-            y: core::num::Wrapping(y?.wrapping_neg()),
+            x: core::num::Wrapping(back_x?.wrapping_neg()),
+            y: core::num::Wrapping(back_y?.wrapping_neg()),
         }))
     } else {
         None
     };
-    let [x, y] = words([0xb1, 0xb3], "prepared front scroll");
-    video.video.batch.registers.scroll[0] = Scroll { x: x?, y: y? };
-    let [x, y] = super::room_video::prepared_back_scroll(seed)?;
-    video.video.batch.registers.scroll[1] = Scroll { x, y };
-    let prepared = types::Pair {
-        x: core::num::Wrapping(x),
-        y: core::num::Wrapping(y),
+    let [front_x, front_y] = words([0xb1, 0xb3], "prepared front scroll");
+    video.video.batch.registers.scroll[0] = Scroll {
+        x: front_x?,
+        y: front_y?,
     };
-    let [x, y] = seed.ppu.bg_scroll[1];
-    video.video.committed.scroll[1] = Scroll { x, y };
+    let [prepared_x, prepared_y] = super::room_video::prepared_back_scroll(seed)?;
+    video.video.batch.registers.scroll[1] = Scroll {
+        x: prepared_x,
+        y: prepared_y,
+    };
+    let prepared = types::Pair {
+        x: core::num::Wrapping(prepared_x),
+        y: core::num::Wrapping(prepared_y),
+    };
+    let [live_x, live_y] = seed.ppu.bg_scroll[1];
+    video.video.committed.scroll[1] = Scroll {
+        x: live_x,
+        y: live_y,
+    };
     video.picture = BackgroundPicture {
         alignment,
         anchor,
@@ -159,7 +168,7 @@ pub(crate) fn room(
     }
     let items = movement::items(word(seed, source::EQUIPPED_ITEMS)?);
     let inside_contents =
-        return_fetch(record, world)?.filter(|seed| seed.actors == ReturnActors::Awaited);
+        return_fetch(record, world)?.filter(|candidate| candidate.actors == ReturnActors::Awaited);
     let geometry = match inside_contents {
         Some(_) => movement::level_world(seed, content, Vec::new())?,
         None => movement::borrowed(seed, seed, content)?.world,
@@ -178,12 +187,12 @@ pub(crate) fn room(
             offset: 0x078d,
         },
     )?;
-    let entrance = import::world::doorway(RomAddress::new(0x83, entrance));
-    let tileset = version_of(room, entrance, &progress).map(|version| version.tileset);
+    let doorway = import::world::doorway(RomAddress::new(0x83, entrance));
+    let tileset = version_of(room, doorway, &progress).map(|version| version.tileset);
     let played = played::passage::Room {
         id: room.id,
         area,
-        entered_through: entrance,
+        entered_through: doorway,
         tileset,
         entry: crate::replay::shaft_entry::seeded(record)?,
         blocks: tilemap::State {
@@ -200,7 +209,7 @@ pub(crate) fn room(
     let held = Room {
         inputs,
         map,
-        seeded_inside_contents: inside_contents.map(|seed| seed.passage.door.doorway),
+        seeded_inside_contents: inside_contents.map(|inside| inside.passage.door.doorway),
         hud: super::hud::held(seed)?,
         ceres: match word(seed, source::CERES_STATUS)? {
             0 => actors::population::stage::Stage::Calm,

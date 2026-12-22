@@ -205,16 +205,18 @@ mod end {
         countdown: DemoCountdown,
         pressed: &Set<ControllerButton>,
     ) {
-        let countdown = countdown.counted_down();
-        state.stage = if countdown == DemoCountdown::RAN_OUT {
+        let remaining = countdown.counted_down();
+        state.stage = if remaining == DemoCountdown::RAN_OUT {
             TitleStage::DemoBegins
         } else if skip_pressed(pressed) {
             TitleStage::Leaving {
-                countdown,
+                countdown: remaining,
                 next_dim: rules.title_leaves().begins(),
             }
         } else {
-            TitleStage::TitleScreen { countdown }
+            TitleStage::TitleScreen {
+                countdown: remaining,
+            }
         };
     }
 

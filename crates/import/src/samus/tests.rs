@@ -96,11 +96,11 @@ fn sheet_uploads_preserve_the_queued_ids_and_tile_pixels() {
             assert!(original.is_none(), "{id:?} {frame:?}");
             continue;
         };
-        let original = original.unwrap();
-        check_upload(&tables, &body, original.top, tiles.top);
-        assert_eq!(original.bottom.is_some(), tiles.bottom.is_some());
-        if let Some((id, tiles)) = original.bottom.zip(tiles.bottom) {
-            check_upload(&tables, &body, id, tiles);
+        let source_frame = original.unwrap();
+        check_upload(&tables, &body, source_frame.top, tiles.top);
+        assert_eq!(source_frame.bottom.is_some(), tiles.bottom.is_some());
+        if let Some((lower_id, lower_tiles)) = source_frame.bottom.zip(tiles.bottom) {
+            check_upload(&tables, &body, lower_id, lower_tiles);
         }
     }
 }
@@ -119,9 +119,9 @@ fn check_upload(tables: &Tables, body: &SamusAssets, id: TileDefinitionId, tiles
     };
     let check_strip = |source, len, strip: &TileStrip| {
         let native = tables.graphics.bytes(source, len).unwrap();
-        let (tiles, remainder) = native.as_chunks::<32>();
+        let (chunks, remainder) = native.as_chunks::<32>();
         assert_eq!(remainder.len(), 0);
-        let mut packed = tiles.iter();
+        let mut packed = chunks.iter();
         for tile in &strip.tiles().0 {
             check_pixels(tile, packed.next().expect("source tile"), id);
         }
@@ -382,10 +382,10 @@ fn the_bottom_half_handlers_follow_the_movement_type() {
 
 fn check_pixels(tile: &data::assets::art::Tile, packed: &[u8; 32], id: TileDefinitionId) {
     for (row, pixels) in tile.0.iter().enumerate() {
-        let row = row.wrapping_mul(2);
+        let row_offset = row.wrapping_mul(2);
         for (x, &pixel) in pixels.iter().enumerate() {
             let shift = 7_usize.wrapping_sub(x);
-            let bit = |offset| (packed[row.wrapping_add(offset)] >> shift) & 1;
+            let bit = |offset| (packed[row_offset.wrapping_add(offset)] >> shift) & 1;
             let expected = bit(0) | (bit(1) << 1) | (bit(16) << 2) | (bit(17) << 3);
             assert_eq!(pixel, expected, "Samus upload {id:?} pixel differs");
         }

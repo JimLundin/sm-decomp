@@ -46,8 +46,8 @@ fn answer(asks: &Asks, progress: &Progress, area: Area, rules: &Rules) -> Answer
             DoorMemory::Unopened
         }
     };
-    let map_knowledge = |&area| {
-        if progress.maps[area].is_known() {
+    let map_knowledge = |&region| {
+        if progress.maps[region].is_known() {
             MapKnowledge::Known
         } else {
             MapKnowledge::Unknown
@@ -110,15 +110,25 @@ fn differences(actual: &Progress, expected: &Progress) -> Vec<String> {
             &e.supplies.ammunition[ammo],
         );
     }
-    let (a, e) = (actual, expected);
-    differ(&mut out, "events", &a.events, &e.events);
-    differ(&mut out, "zebetites", &a.zebetites, &e.zebetites);
-    differ(&mut out, "defeated", &a.defeated, &e.defeated);
-    differ(&mut out, "emptied", &a.emptied, &e.emptied);
-    differ(&mut out, "opened", &a.opened, &e.opened);
-    differ(&mut out, "maps", &a.maps, &e.maps);
-    differ(&mut out, "stations", &a.stations, &e.stations);
-    differ(&mut out, "items_placed", &a.items_placed, &e.items_placed);
+    let (observed, wanted) = (actual, expected);
+    differ(&mut out, "events", &observed.events, &wanted.events);
+    differ(
+        &mut out,
+        "zebetites",
+        &observed.zebetites,
+        &wanted.zebetites,
+    );
+    differ(&mut out, "defeated", &observed.defeated, &wanted.defeated);
+    differ(&mut out, "emptied", &observed.emptied, &wanted.emptied);
+    differ(&mut out, "opened", &observed.opened, &wanted.opened);
+    differ(&mut out, "maps", &observed.maps, &wanted.maps);
+    differ(&mut out, "stations", &observed.stations, &wanted.stations);
+    differ(
+        &mut out,
+        "items_placed",
+        &observed.items_placed,
+        &wanted.items_placed,
+    );
     if out.is_empty() {
         differ(&mut out, "progress", actual, expected);
     }
@@ -150,10 +160,11 @@ fn run(vector: &Vector) -> Vec<String> {
 
 #[test]
 fn every_vector_passes() {
-    vector_file::check_cases(vectors().iter().map(|vector| {
+    let _ = vector_file::check_cases(vectors().iter().map(|vector| {
         let at = format!("{} ({})", vector.id, vector.source);
         vector_file::case_result(&at, &run(vector))
-    }));
+    }))
+    .expect("every vector case passes");
 }
 
 #[test]

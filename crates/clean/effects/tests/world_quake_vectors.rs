@@ -54,7 +54,7 @@ impl Record {
 #[serde(tag = "order", deny_unknown_fields)]
 enum OrderRecord {
     Start { kind: QuakeKind, frames: u16 },
-    Stop {},
+    Stop(vector_file::EmptyTable),
 }
 
 impl From<OrderRecord> for ShakeOrder {
@@ -64,7 +64,7 @@ impl From<OrderRecord> for ShakeOrder {
                 kind,
                 frames: QuakeDuration(frames),
             },
-            OrderRecord::Stop {} => Self::Stop,
+            OrderRecord::Stop(_) => Self::Stop,
         }
     }
 }
@@ -230,7 +230,7 @@ fn world_quake_vectors() -> TestResult {
         );
         assert!(!vector.entries.is_empty(), "{}: missing entries", vector.id);
         for entry in &vector.entries {
-            sources.entry(entry).or_default().insert(vector.source);
+            let _ = sources.entry(entry).or_default().insert(vector.source);
         }
     }
     for admission in &vectors.admission {

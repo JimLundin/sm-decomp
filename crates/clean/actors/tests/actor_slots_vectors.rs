@@ -197,21 +197,21 @@ fn scripted_turn(
     occupant: OccupantName,
     script: Option<&Scripted>,
 ) -> Turned<OccupantName, Vec<OccupantName>> {
-    let Some(script) = script else {
+    let Some(program) = script else {
         return Turned {
             stays: Some(occupant),
             arrivals: Vec::new(),
         };
     };
-    assert!(script.occupant != OccupantDisposition::Leaves || script.becomes.is_none());
-    let stays = if script.occupant == OccupantDisposition::Leaves {
+    assert!(program.occupant != OccupantDisposition::Leaves || program.becomes.is_none());
+    let stays = if program.occupant == OccupantDisposition::Leaves {
         None
     } else {
-        Some(script.becomes.clone().unwrap_or(occupant))
+        Some(program.becomes.clone().unwrap_or(occupant))
     };
     Turned {
         stays,
-        arrivals: script.arrivals.clone(),
+        arrivals: program.arrivals.clone(),
     }
 }
 

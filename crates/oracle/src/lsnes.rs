@@ -101,17 +101,17 @@ pub struct Lsnes {
 }
 
 fn step_request(capture: Capture, pad: Pad, next: Option<Pad>) -> String {
-    let capture = match capture {
+    let payload = match capture {
         Capture::Registers => "registers",
         Capture::Full => "full",
     };
     match next {
-        Some(next) => format!("S {:04x} {capture} {:04x}", pad.0, next.0),
-        None => format!("S {:04x} {capture}", pad.0),
+        Some(following) => format!("S {:04x} {payload} {:04x}", pad.0, following.0),
+        None => format!("S {:04x} {payload}", pad.0),
     }
 }
 
-fn stream_request(streams: Streams) -> &'static str {
+const fn stream_request(streams: Streams) -> &'static str {
     match streams {
         Streams::Ppu => "T ppu",
         Streams::PpuAndApuLog => "T ppu-and-apu",
@@ -155,12 +155,16 @@ impl Trace {
         alt((
             preceded("cut ", cut_number).map(|_| TraceLine::Cut),
             preceded("pc ", trace_hit).verify_map(|(pc, beam, peek)| {
-                let peek = match peek {
+                let captured = match peek {
                     Some(value) => value.to_be_bytes(),
                     None if matches!(detail, TraceDetail::Beam) || pc == rti => [0; 4],
                     None => return None,
                 };
-                Some(TraceLine::Hit(Hit { pc, beam, peek }))
+                Some(TraceLine::Hit(Hit {
+                    pc,
+                    beam,
+                    peek: captured,
+                }))
             }),
         ))
         .parse(line)
@@ -182,24 +186,26 @@ impl Trace {
                 self.read
             ))
         };
-        reader
+        let _ = reader
             .read_line(text)
             .map_err(|error| invalid(&error.to_string()))?;
         let line = text
             .strip_suffix('\n')
             .ok_or_else(|| invalid("no cut line"))?;
-        let line = line.strip_suffix('\r').unwrap_or(line);
-        Self::parse(line, self.detail, self.rti).ok_or_else(|| invalid("invalid trace line"))
+        let trimmed = line.strip_suffix('\r').unwrap_or(line);
+        Self::parse(trimmed, self.detail, self.rti).ok_or_else(|| invalid("invalid trace line"))
     }
 
     fn take(&mut self, cut: Cut) -> Result<Vec<Hit>, Cause> {
         let io = |error: std::io::Error| Cause::Record(error.to_string());
         let file = std::fs::File::open(&self.log).map_err(io)?;
         let mut reader = BufReader::new(file);
-        reader.seek(SeekFrom::Start(self.read)).map_err(io)?;
+        let _ = reader.seek(SeekFrom::Start(self.read)).map_err(io)?;
         let mut lines = Vec::new();
         let mut text = String::new();
-        while let TraceLine::Hit(hit) = self.read_line(&mut reader, &mut text, lines.len() + 1)? {
+        while let TraceLine::Hit(hit) =
+            self.read_line(&mut reader, &mut text, lines.len().strict_add(1))?
+        {
             lines.push(hit);
         }
         self.read = reader.stream_position().map_err(io)?;
@@ -207,18 +213,18 @@ impl Trace {
             && let Some(first) = lines.iter().position(|hit| hit.pc == self.rti)
         {
             self.start = TraceStart::FirstCut;
-            lines.drain(..=first);
+            let _ = lines.drain(..=first);
         }
         if matches!(
             lines.first(),
             Some(hit) if hit.pc == self.rti && hit.beam.v >= BOUNDARY_LINE
         ) {
-            lines.remove(0);
+            let _ = lines.remove(0);
         }
         let mut hits = std::mem::take(&mut self.carried);
         let returned = lines.iter().rposition(|hit| hit.pc == self.rti);
         if let (Cut::NmiReturn(_), Some(at)) = (cut, returned) {
-            self.carried = lines.split_off(at + 1);
+            self.carried = lines.split_off(at.strict_add(1));
         }
         hits.extend(lines.into_iter().filter(|hit| hit.pc != self.rti));
         Ok(hits)
@@ -253,27 +259,29 @@ fn nmi_rti(rom: &[u8]) -> Option<u32> {
         let offset = (((address >> 16) & 0x7F) << 15) | (address & 0x7FFF);
         usize::try_from(offset)
             .ok()
-            .and_then(|offset| rom.get(offset))
+            .and_then(|index| rom.get(index))
             .copied()
     };
     let vector = u32::from(byte(0xFFEA)?) | (u32::from(byte(0xFFEB)?) << 8);
-    let entry: Vec<u8> = (0..6).map(|at| byte(vector + at)).collect::<Option<_>>()?;
+    let entry: Vec<u8> = (0..6)
+        .map(|at| byte(vector.checked_add(at)?))
+        .collect::<Option<_>>()?;
     let [0xC2, 0x30, 0x5C, low, high, bank] = entry[..] else {
         return None;
     };
     let handler = u32::from(low) | (u32::from(high) << 8) | (u32::from(bank) << 16);
-    let span = u32::try_from(0x200 - EPILOGUE.len()).ok()?;
-    let mut found = (handler..handler + span).filter(|&at| {
+    let span = u32::try_from(0x200_usize.checked_sub(EPILOGUE.len())?).ok()?;
+    let mut found = (handler..handler.checked_add(span)?).filter(|&at| {
         EPILOGUE
             .iter()
             .zip(at..)
             .all(|(&value, address)| byte(address) == Some(value))
     });
     let at = found.next()?;
-    let last = u32::try_from(EPILOGUE.len() - 1).ok()?;
+    let last = u32::try_from(EPILOGUE.len().checked_sub(1)?).ok()?;
     match found.next() {
         Some(_) => None,
-        None => Some(at + last),
+        None => at.checked_add(last),
     }
 }
 
@@ -289,20 +297,26 @@ impl core::str::FromStr for WramWord {
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         let bad = || format!("{text}: expected OFFSET=VALUE in hexadecimal");
         let (offset, value) = text.split_once('=').ok_or_else(bad)?;
-        let offset = u32::from_str_radix(offset, 16).map_err(|_| bad())?;
-        let value = u16::from_str_radix(value, 16).map_err(|_| bad())?;
-        if !matches!(usize::try_from(offset), Ok(offset) if offset + 1 < WRAM) {
+        let address = u32::from_str_radix(offset, 16).map_err(|_| bad())?;
+        let word = u16::from_str_radix(value, 16).map_err(|_| bad())?;
+        if !matches!(usize::try_from(address), Ok(index) if index < WRAM.strict_sub(1)) {
             return Err(format!("{text}: the word lies outside work RAM"));
         }
-        Ok(Self { offset, value })
+        Ok(Self {
+            offset: address,
+            value: word,
+        })
     }
 }
 
 impl WramWord {
     pub fn read(self, wram: &[u8]) -> u16 {
         const { assert!(usize::BITS >= u32::BITS) };
-        let at = usize::try_from(self.offset).expect("u32 WRAM offset fits usize");
-        match wram.get(at..).and_then(<[u8]>::first_chunk::<2>) {
+        match usize::try_from(self.offset)
+            .ok()
+            .and_then(|at| wram.get(at..))
+            .and_then(<[u8]>::first_chunk::<2>)
+        {
             Some(pair) => u16::from_le_bytes(*pair),
             None => 0,
         }
@@ -347,32 +361,26 @@ impl NativeSeed {
         if matches!(pins, Some((_, pin)) if bytes.as_deref().map(Sha256::of) != pin) {
             return Err(RowError::Pin(InputPin::SeedWords));
         }
-        let mut words = Vec::new();
-        if let Some(bytes) = bytes {
-            let text = std::str::from_utf8(&bytes)
+        let words = if let Some(contents) = bytes {
+            let text = std::str::from_utf8(&contents)
                 .map_err(|error| format!("{}: {error}", words_path.display()))?;
-            words = text
-                .lines()
+            text.lines()
                 .filter(|line| !line.is_empty())
                 .map(str::parse)
                 .collect::<Result<_, _>>()
-                .map_err(|error| format!("{}: {error}", words_path.display()))?;
-        }
+                .map_err(|error| format!("{}: {error}", words_path.display()))?
+        } else {
+            Vec::new()
+        };
         Ok(Self { state, words })
     }
 
     pub fn write(&self, path: &Path) -> Result<(), String> {
-        let words: String = self
-            .words
-            .iter()
-            .map(|word| {
-                format!(
-                    "{:04X}={:04X}
-",
-                    word.offset, word.value
-                )
-            })
-            .collect();
+        use std::fmt::Write as _;
+        let mut words = String::new();
+        for word in &self.words {
+            let _ = writeln!(words, "{:04X}={:04X}", word.offset, word.value);
+        }
         let words_path = Self::words_path(path);
         std::fs::write(path, &self.state)
             .map_err(|error| format!("{}: {error}", path.display()))?;
@@ -410,18 +418,18 @@ fn configure_trace(
         .chain([&rti])
         .map(|address| format!("{address:06x}"))
         .collect();
-    command
+    let _ = command
         .env("OH_TRACE", list.join(","))
         .env("OH_TRACE_LOG", log);
-    match peek {
-        Some(peek) => command.env("OH_TRACE_PEEK", format!("{peek:05x}")),
+    let _ = match peek {
+        Some(address) => command.env("OH_TRACE_PEEK", format!("{address:05x}")),
         None => command.env_remove("OH_TRACE_PEEK"),
     };
 }
 
 fn forward_replies(
     stdout: std::process::ChildStdout,
-    sender: mpsc::Sender<std::io::Result<String>>,
+    sender: &mpsc::Sender<std::io::Result<String>>,
 ) {
     for line in BufReader::new(stdout).lines() {
         if sender.send(line).is_err() {
@@ -434,9 +442,9 @@ fn announced_size(
     replies: &Receiver<std::io::Result<String>>,
     waited: Duration,
 ) -> Result<usize, Cause> {
-    let deadline = Instant::now() + waited;
+    let started = Instant::now();
     loop {
-        let line = match replies.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+        let line = match replies.recv_timeout(waited.saturating_sub(started.elapsed())) {
             Ok(Ok(line)) => line,
             Ok(Err(error)) => return Err(Cause::Reply(error)),
             Err(RecvTimeoutError::Disconnected) => return Err(Cause::Exited),
@@ -485,23 +493,23 @@ impl Lsnes {
         let mut command = Command::new(executable());
         let rom_option = match &start {
             Start::InitialMovie(_) => "--rom-a",
-            _ => "--rom",
+            Start::PowerOn | Start::State(_) => "--rom",
         };
         let trace_start = match start {
             Start::PowerOn => {
-                command.env_remove("OH_START");
+                let _ = command.env_remove("OH_START");
                 TraceStart::FirstCut
             }
             Start::InitialMovie(movie) => {
                 let path = directory.join("initial.lsmv");
                 std::fs::write(&path, movie).map_err(|_| OracleError::State)?;
-                command.arg(&path).env_remove("OH_START");
+                let _ = command.arg(&path).env_remove("OH_START");
                 TraceStart::FirstCut
             }
             Start::State(state) => {
                 let path = directory.join("start.lss");
                 std::fs::write(&path, state).map_err(|_| OracleError::State)?;
-                command.env("OH_START", &path);
+                let _ = command.env("OH_START", &path);
                 TraceStart::DiscardUntilReturn
             }
         };
@@ -546,7 +554,7 @@ impl Lsnes {
             return Err(OracleError::Rom);
         };
         let (sender, replies) = mpsc::channel();
-        std::thread::spawn(move || forward_replies(stdout, sender));
+        let _ = std::thread::spawn(move || forward_replies(stdout, &sender));
         Ok(Self {
             child,
             requests,
@@ -583,7 +591,7 @@ impl Lsnes {
             .map_err(|error| self.fail(Cause::Request(error)))
     }
 
-    pub fn preview(&mut self, next: Pad) {
+    pub const fn preview(&mut self, next: Pad) {
         self.next_pad = Some(next);
     }
 
@@ -594,7 +602,7 @@ impl Lsnes {
     }
 
     pub fn request_save(&mut self) -> Result<PathBuf, OracleError> {
-        self.saves += 1;
+        self.saves = self.saves.strict_add(1);
         let path = self.directory.join(format!("state-{}.lss", self.saves));
         self.send(&format!("V {}", path.display()))?;
         Ok(path)
@@ -623,7 +631,10 @@ impl Lsnes {
             let bytes = std::fs::read(self.directory.join(name)).unwrap_or_default();
             let text = String::from_utf8_lossy(&bytes);
             let lines: Vec<&str> = text.lines().collect();
-            lines[lines.len().saturating_sub(20)..].join("\n")
+            lines
+                .get(lines.len().saturating_sub(20)..)
+                .unwrap_or_default()
+                .join("\n")
         };
         let report = format!(
             "{status}; directory {}\nLua log:\n{}\nstderr:\n{}\nlsnes.log:\n{}",
@@ -677,7 +688,7 @@ impl Lsnes {
         }
         self.raw = bytes;
         self.record.index = self.steps;
-        self.steps += 1;
+        self.steps = self.steps.strict_add(1);
         Ok(&self.record)
     }
 }
@@ -685,8 +696,8 @@ impl Lsnes {
 impl Drop for Lsnes {
     fn drop(&mut self) {
         let _ = writeln!(self.requests, "Q").and_then(|()| self.requests.flush());
-        let deadline = Instant::now() + QUIT_TIMEOUT;
-        while matches!(self.child.try_wait(), Ok(None)) && Instant::now() < deadline {
+        let started = Instant::now();
+        while matches!(self.child.try_wait(), Ok(None)) && started.elapsed() < QUIT_TIMEOUT {
             std::thread::sleep(Duration::from_millis(20));
         }
         let _ = self.child.kill();

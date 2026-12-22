@@ -13,7 +13,7 @@ impl Sandbox {
     pub(crate) fn new() -> Self {
         let tmp = std::env::temp_dir();
         let process = std::process::id();
-        for attempt in 0.. {
+        for attempt in 0..=u64::MAX {
             let directory = tmp.join(format!("oracle-protocol-{process}-{attempt}"));
             match std::fs::create_dir(&directory) {
                 Ok(()) => return Self(directory),
@@ -21,7 +21,7 @@ impl Sandbox {
                 Err(error) => panic!("create protocol test directory: {error}"),
             }
         }
-        unreachable!()
+        panic!("exhausted protocol test directory names")
     }
 
     pub(crate) fn path(&self) -> &Path {
@@ -36,7 +36,7 @@ impl Sandbox {
     ) -> Output {
         let crate_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
         let mut command = Command::new("lua");
-        command
+        let _ = command
             .arg(crate_dir.join("src/lsnes/protocol_tests.lua"))
             .arg(crate_dir.join(lua_script))
             .arg(scenario)
@@ -140,7 +140,7 @@ fn check_lua_capture(capture: Capture, streams: Option<Streams>) {
         assert_eq!(record.ppu.setini, 0x40);
         assert_eq!(record.ppu.dma[7][10], 0x9A);
     } else {
-        assert_eq!(record.ppu, Default::default());
+        assert_eq!(record.ppu, crate::PpuRegisters::default());
     }
     if streams == Some(Streams::PpuAndApuLog) {
         assert_eq!(
@@ -159,7 +159,7 @@ fn check_lua_capture(capture: Capture, streams: Option<Streams>) {
             ]
         );
     } else {
-        assert!(record.apu_log.is_empty());
+        assert_eq!(record.apu_log.len(), 0);
     }
 }
 
@@ -167,7 +167,7 @@ fn check_lua_capture(capture: Capture, streams: Option<Streams>) {
 #[ignore = "requires Lua 5.2 or later"]
 fn lua_boundary_reports_an_unfinished_nmi_when_no_pad_was_previewed() {
     let sandbox = Sandbox::new();
-    sandbox.server(
+    let _ = sandbox.server(
         "running",
         &[step_request(Capture::Registers, Pad(0), None), "Q".into()],
         |_| {},
@@ -197,7 +197,7 @@ fn lua_resumed_nmi_delivers_at_the_return_and_keeps_the_announced_pad() {
             "Q".into(),
         ],
         |command| {
-            command.env("OH_START", sandbox.0.join("start.lss"));
+            let _ = command.env("OH_START", sandbox.0.join("start.lss"));
         },
     );
     assert_eq!(reply.lines().count(), 2);

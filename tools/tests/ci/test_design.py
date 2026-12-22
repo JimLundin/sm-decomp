@@ -4,15 +4,10 @@ lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
-lazy from std.collections import (
-    OrderedMapping,
-    OrderedSequence,
-    ReadableMapping,
-    ReadableSequence,
-)
+lazy from std.collections import OrderedMapping, OrderedSequence
 
-from sm_tools.ci.core import design
-from sm_tools.ci.core.design import (
+from sm_tools.core.ci import design
+from sm_tools.core.ci.design import (
     ARITHMETIC,
     EXCEPTIONS,
     MEMBERS,
@@ -25,8 +20,8 @@ from sm_tools.ci.core.design import (
     Change,
     Tree,
 )
-from sm_tools.ci.shell.design import run
-from sm_tools.shell.git import git
+from sm_tools.shell.interfaces.ci.design import run
+from sm_tools.shell.interfaces.git import git
 
 CAMERA: Final = "crates/clean/camera/src/lib.rs"
 MODEL: Final = "crates/clean/projectiles/src/lib.rs"
@@ -77,10 +72,8 @@ NO_EXCEPTIONS: Final[FrozenOrderedDict[PurePosixPath, FrozenList[str]]] = (
 
 
 def measured(
-    files: ReadableMapping[str, str],
-    excepted: ReadableMapping[
-        PurePosixPath, ReadableSequence[str]
-    ] = NO_EXCEPTIONS,
+    files: OrderedMapping[str, str],
+    excepted: OrderedMapping[PurePosixPath, FrozenList[str]] = NO_EXCEPTIONS,
 ) -> design.Measured:
     paths = FrozenOrderedDict(
         (PurePosixPath(path), text) for path, text in files.items()
@@ -98,7 +91,7 @@ def counts(held: design.Measured, measure: str) -> OrderedMapping[str, int]:
     )
 
 
-def found(planted: ReadableMapping[str, str]) -> OrderedSequence[Change]:
+def found(planted: OrderedMapping[str, str]) -> OrderedSequence[Change]:
     head = FrozenOrderedDict((*BASE.items(), *planted.items()))
     return design.changes(measured(BASE), measured(head))
 
@@ -120,18 +113,15 @@ def test_arithmetic_counts_calls_and_wrapping_outside_tests_text_and_types() -> 
 
 
 def test_members_are_the_fields_and_variants_of_the_central_types() -> None:
-    assert counts(
-        measured(FrozenOrderedDict.of({PLAYED: CENTRAL})), MEMBERS
-    ) == FrozenOrderedDict.of({
+    inventory = measured(FrozenOrderedDict.of({PLAYED: CENTRAL}))
+    assert counts(inventory, MEMBERS) == FrozenOrderedDict.of({
         f"{PLAYED} Content": 1,
         f"{PLAYED} State": 2,
         f"{PLAYED} Outputs": 0,
         f"{PLAYED} Fault": 3,
     })
-    assert (
-        sum(counts(measured(FrozenOrderedDict[str, str]()), MEMBERS).values())
-        == 0
-    )
+    empty = measured(FrozenOrderedDict[str, str]())
+    assert sum(counts(empty, MEMBERS).values()) == 0
 
 
 def test_the_other_measures_count_modules_names_exceptions_and_proof_lines() -> (
@@ -335,7 +325,7 @@ def test_the_command_reports_every_planted_rise_and_exits_zero(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     summary = repo / "summary.md"
-    assert run(repo, ("HEAD",), summary=summary) == 0
+    assert run(repo, FrozenList(("HEAD",)), summary=summary) == 0
     assert "No measured count changed." in capsys.readouterr().out
     planted = FrozenOrderedDict.of({
         PLAYED: CENTRAL.replace("Hud,", "Hud,\n    Kraid,"),
@@ -347,7 +337,7 @@ def test_the_command_reports_every_planted_rise_and_exits_zero(
     for path, text in planted.items():
         (repo / path).parent.mkdir(parents=True, exist_ok=True)
         _ = (repo / path).write_text(text, encoding="utf-8")
-    assert run(repo, ("HEAD",), summary=summary) == 0
+    assert run(repo, FrozenList(("HEAD",)), summary=summary) == 0
     out = capsys.readouterr().out
     rows = (
         f"| arithmetic | crates/clean/camera calls | 0 | 1 | +1 | {CAMERA}:1 |",
@@ -360,23 +350,23 @@ def test_the_command_reports_every_planted_rise_and_exits_zero(
     )
     assert all(row in out for row in rows)
     assert summary.read_text(encoding="utf-8").endswith(out)
-    assert run(repo, ()) == 0
+    assert run(repo, FrozenList()) == 0
     assert f"| members | {PLAYED} Fault | 4 |" in capsys.readouterr().out
 
 
 def test_an_unparsed_file_is_refused_and_not_reported(repo: Path) -> None:
-    assert run(repo, ("HEAD",)) == 0
+    assert run(repo, FrozenList(("HEAD",))) == 0
     _ = (repo / "exceptions.toml").write_text("[[exception\n", encoding="utf-8")
     with pytest.raises(SystemExit):
-        _ = run(repo, ("HEAD",))
-    assert run(repo, ("--write",)) == 2
+        _ = run(repo, FrozenList(("HEAD",)))
+    assert run(repo, FrozenList(("--write",))) == 2
     _ = (repo / design.LEDGER).write_text("invalid = false\n", encoding="utf-8")
     with pytest.raises(SystemExit):
-        _ = run(repo, ())
+        _ = run(repo, FrozenList())
 
 
 def test_invalid_rust_stops_the_report(repo: Path) -> None:
     summary = repo / "summary.md"
     _ = (repo / CAMERA).write_text("fn incomplete(", encoding="utf-8")
-    assert run(repo, ("HEAD",), summary=summary) != 0
+    assert run(repo, FrozenList(("HEAD",)), summary=summary) != 0
     assert not summary.exists()

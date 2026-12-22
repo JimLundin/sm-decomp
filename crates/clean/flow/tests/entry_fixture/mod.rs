@@ -4,21 +4,21 @@ use types::options::Settings;
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
-pub struct Amount {
+pub(crate) struct Amount {
     held: u16,
     capacity: u16,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
-pub struct Controls {
+pub(crate) struct Controls {
     shoot: String,
     jump: String,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
-pub struct Directions {
+pub(crate) struct Directions {
     left: String,
     right: String,
     down: String,
@@ -27,14 +27,14 @@ pub struct Directions {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
-pub struct Ammunition {
+pub(crate) struct Ammunition {
     missiles: u16,
     super_missiles: u16,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
-pub struct Profile {
+pub(crate) struct Profile {
     settings: Settings,
     energy: Amount,
     reserves: Amount,
@@ -47,7 +47,7 @@ pub struct Profile {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
-pub struct Snapshot {
+pub(crate) struct Snapshot {
     restart: String,
     profile: String,
     progress: String,
@@ -57,7 +57,7 @@ pub struct Snapshot {
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(untagged, deny_unknown_fields)]
-pub enum Entry {
+pub(crate) enum Entry {
     Light {
         light: String,
         level: u8,

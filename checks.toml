@@ -3,7 +3,9 @@ specs = "docs/behaviours"
 [[part]]
 language = "rust"
 path = "."
-checks = ["format", "lint", "test", "workflows", "doc-links", "markdown"]
+# The exceptions check enforces workspace lint settings, test layout and suppressions.
+# Restore "rules" here when the separate ci-steps rust-audit passes.
+checks = ["exceptions", "format", "lint", "test", "workflows", "doc-links", "markdown"]
 test-files = ["SM_ROM", "SM_LOCK"]
 test-trees = ["SM_CACHE", "SM_AUDIO_NATIVE", "SM_CONNECTED_SOURCE", "SM_SEARCH_PACKET", "SM_TOUCH_PACKET"]
 
@@ -42,6 +44,75 @@ checks = [
 # The Rust test keys read the leased installation and checkout lock. Replay,
 # content and faults also run through ci-steps required on each revision.
 
+[[e2e]]
+path = "tools/tests/ci/test_content.py"
+
+[[e2e]]
+path = "tools/tests/ci/test_design.py"
+
+[[e2e]]
+path = "tools/tests/ci/test_game_ledgers.py"
+
+[[e2e]]
+path = "tools/tests/ci/test_progress_page.py"
+
+[[e2e]]
+path = "tools/tests/ci/test_replay.py"
+
+[[e2e]]
+path = "tools/tests/ci/test_replay_data.py"
+
+[[e2e]]
+path = "tools/tests/ci/test_steps.py"
+
+[[e2e]]
+path = "tools/tests/ci/test_volume.py"
+
+[[e2e]]
+path = "tools/tests/cleanroom/test_adjusted_vectors_run.py"
+
+[[e2e]]
+path = "tools/tests/cleanroom/test_launch.py"
+
+[[e2e]]
+path = "tools/tests/cleanroom/test_rules.py"
+
+[[e2e]]
+path = "tools/tests/cleanroom/test_scan.py"
+
+[[e2e]]
+path = "tools/tests/faults/test_check_mutants.py"
+
+[[e2e]]
+path = "tools/tests/faults/test_selectable_mutants.py"
+
+[[e2e]]
+path = "tools/tests/lane/test_land.py"
+
+[[e2e]]
+path = "tools/tests/lane/test_played_selection.py"
+
+[[e2e]]
+path = "tools/tests/lane/test_prereview.py"
+
+[[e2e]]
+path = "tools/tests/lane/test_worktree.py"
+
+[[e2e]]
+path = "tools/tests/oracle/test_record_camera.py"
+
+[[e2e]]
+path = "tools/tests/oracle/test_record_case.py"
+
+[[e2e]]
+path = "tools/tests/oracle/test_variation.py"
+
+[[e2e]]
+path = "tools/tests/test_engine_witnesses.py"
+
+[[e2e]]
+path = "tools/tests/test_report_map.py"
+
 [[check]]
 name = "rust-comments"
 command = ["uv", "run", "--locked", "--project", "tools", "rust-comments"]
@@ -49,21 +120,27 @@ tools = ["PYTHON"]
 paths = [
     "crates",
     "tools/tests/data/cleanroom",
+    "tools/ledgers/mirrors.toml",
+    "tools/src/sm_tools/shell/application/decoding.py",
     "docs/behaviours",
     "docs/architecture/domains.toml",
-    "tools/src/sm_tools/shell/repository_data.py",
-    "tools/src/sm_tools/repository/core/behaviours.py",
-    "tools/src/sm_tools/repository/shell/behaviours.py",
+    "tools/src/sm_tools/shell/application/repository_data.py",
+    "tools/src/sm_tools/core/repository/behaviours.py",
+    "tools/src/sm_tools/shell/application/repository/behaviours.py",
     "tools/src/sm_tools/core/collections.py",
     "exceptions.toml",
     "tools/pyproject.toml",
-    "tools/uv.lock",
-    "tools/src/sm_tools/shell/git.py",
-    "tools/src/sm_tools/shell/io.py",
-    "tools/src/sm_tools/shell/process.py",
-    "tools/src/sm_tools/ci/shell/rust_comments.py",
-    "tools/src/sm_tools/commands/rust_comments",
-    "tools/src/sm_tools/repository/core/rust.py",
+    "pyproject.toml",
+    "uv.lock",
+    "tools/src/sm_tools/shell/interfaces/git.py",
+    "tools/src/sm_tools/shell/application/io.py",
+    "tools/src/sm_tools/shell/infrastructure",
+    "tools/src/sm_tools/shell/interfaces/console.py",
+    "tools/src/sm_tools/shell/application/timing.py",
+    "tools/src/sm_tools/shell/application/process.py",
+    "tools/src/sm_tools/shell/interfaces/ci/rust_comments.py",
+    "tools/src/sm_tools/shell/interfaces/commands/rust_comments",
+    "tools/src/sm_tools/core/repository/rust.py",
 ]
 
 [[check]]
@@ -78,13 +155,18 @@ tools = ["PYTHON"]
 paths = [
     "crates/verify",
     "tools/pyproject.toml",
-    "tools/uv.lock",
-    "tools/src/sm_tools/shell/git.py",
-    "tools/src/sm_tools/shell/io.py",
-    "tools/src/sm_tools/shell/process.py",
-    "tools/src/sm_tools/ci",
-    "tools/src/sm_tools/commands/verify_imports",
-    "tools/src/sm_tools/shell/checkout.py",
+    "pyproject.toml",
+    "uv.lock",
+    "tools/src/sm_tools/shell/interfaces/git.py",
+    "tools/src/sm_tools/shell/application/io.py",
+    "tools/src/sm_tools/shell/infrastructure",
+    "tools/src/sm_tools/shell/interfaces/console.py",
+    "tools/src/sm_tools/shell/application/timing.py",
+    "tools/src/sm_tools/shell/application/process.py",
+    "tools/src/sm_tools/core/ci",
+    "tools/src/sm_tools/shell/interfaces/ci",
+    "tools/src/sm_tools/shell/interfaces/commands/verify_imports",
+    "tools/src/sm_tools/shell/application/checkout.py",
 ]
 
 [[check]]
@@ -99,18 +181,25 @@ paths = [
     "scenarios/replay",
     "scenarios/vectors",
     "tools/pyproject.toml",
-    "tools/uv.lock",
-    "tools/src/sm_tools/shell/git.py",
-    "tools/src/sm_tools/shell/io.py",
-    "tools/src/sm_tools/shell/process.py",
-    "tools/src/sm_tools/shell/sources.py",
-    "tools/src/sm_tools/ci",
-    "tools/src/sm_tools/commands/crate_rules",
-    "tools/src/sm_tools/repository/core/cargo_graph.py",
-    "tools/src/sm_tools/repository/shell/cargo_graph.py",
-    "tools/src/sm_tools/repository/core/rust.py",
-    "tools/src/sm_tools/repository/shell/inventory.py",
-    "tools/src/sm_tools/shell/decoding.py",
+    "pyproject.toml",
+    "uv.lock",
+    "tools/src/sm_tools/shell/interfaces/git.py",
+    "tools/src/sm_tools/shell/application/io.py",
+    "tools/src/sm_tools/shell/infrastructure",
+    "tools/src/sm_tools/shell/interfaces/console.py",
+    "tools/src/sm_tools/shell/application/timing.py",
+    "tools/src/sm_tools/shell/application/process.py",
+    "tools/src/sm_tools/shell/interfaces/sources.py",
+    "tools/src/sm_tools/core/ci",
+    "tools/src/sm_tools/shell/interfaces/ci",
+    "tools/src/sm_tools/shell/interfaces/commands/crate_rules",
+    "tools/src/sm_tools/core/repository/cargo_graph.py",
+    "tools/src/sm_tools/core/repository/cargo_manifest.py",
+    "tools/src/sm_tools/shell/application/repository/cargo_graph.py",
+    "tools/src/sm_tools/shell/application/repository/cargo_manifest.py",
+    "tools/src/sm_tools/core/repository/rust.py",
+    "tools/src/sm_tools/shell/interfaces/repository/inventory.py",
+    "tools/src/sm_tools/shell/application/decoding.py",
 ]
 
 [[check]]
@@ -119,9 +208,12 @@ command = ["uv", "run", "-q", "--locked", "--project", "tools", "ci-steps", "nam
 tools = ["PYTHON"]
 paths = [
     "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "crates", "scenarios/vectors",
-    "tools/src/sm_tools/ci", "tools/src/sm_tools/commands/ci_steps",
-    "tools/src/sm_tools/repository", "tools/src/sm_tools/shell",
-    "tools/uv.lock", "tools/pyproject.toml", ".github/workflows/ci.yml",
+    "tools/src/sm_tools/core/ci",
+    "tools/src/sm_tools/shell/interfaces/ci", "tools/src/sm_tools/shell/interfaces/commands/ci_steps",
+    "tools/src/sm_tools/core/repository",
+    "tools/src/sm_tools/shell/interfaces/repository",
+    "tools/src/sm_tools/shell/application/repository", "tools/src/sm_tools/shell",
+    "pyproject.toml", "uv.lock", "tools/pyproject.toml", ".github/workflows/ci.yml",
 ]
 
 [[check]]
@@ -141,9 +233,12 @@ paths = [
     "crates",
     "docs/behaviours",
     "tools/pyproject.toml",
-    "tools/uv.lock",
-    "tools/src/sm_tools/commands/report",
-    "tools/src/sm_tools/repository",
+    "pyproject.toml",
+    "uv.lock",
+    "tools/src/sm_tools/shell/interfaces/commands/report",
+    "tools/src/sm_tools/core/repository",
+    "tools/src/sm_tools/shell/interfaces/repository",
+    "tools/src/sm_tools/shell/application/repository",
     "tools/src/sm_tools/shell",
     "tools/src/sm_tools/core",
 ]
@@ -154,20 +249,25 @@ command = ["uv", "run", "-q", "--locked", "--project", "tools", "check-mutants",
 packages = ["verify"]
 paths = [
     "tools/mutants.toml",
-    "tools/src/sm_tools/faults",
-    "tools/src/sm_tools/commands/check_mutants",
-    "tools/src/sm_tools/repository/core/rust.py",
+    "tools/src/sm_tools/core/faults",
+    "tools/src/sm_tools/shell/interfaces/faults",
+    "tools/src/sm_tools/shell/interfaces/commands/check_mutants",
+    "tools/src/sm_tools/core/repository/rust.py",
     "tools/src/sm_tools/core",
-    "tools/src/sm_tools/repository/core/data.py",
-    "tools/src/sm_tools/repository/core/behaviours.py",
-    "tools/src/sm_tools/repository/shell/behaviours.py",
-    "tools/src/sm_tools/shell/repository_data.py",
-    "tools/src/sm_tools/shell/engine_runner.py",
+    "tools/src/sm_tools/core/repository/data.py",
+    "tools/src/sm_tools/core/repository/behaviours.py",
+    "tools/src/sm_tools/shell/application/repository/behaviours.py",
+    "tools/src/sm_tools/shell/application/repository_data.py",
+    "tools/src/sm_tools/shell/application/engine_runner.py",
     "tools/pyproject.toml",
-    "tools/uv.lock",
-    "tools/src/sm_tools/shell/git.py",
-    "tools/src/sm_tools/shell/io.py",
-    "tools/src/sm_tools/shell/process.py",
+    "pyproject.toml",
+    "uv.lock",
+    "tools/src/sm_tools/shell/interfaces/git.py",
+    "tools/src/sm_tools/shell/application/io.py",
+    "tools/src/sm_tools/shell/infrastructure",
+    "tools/src/sm_tools/shell/interfaces/console.py",
+    "tools/src/sm_tools/shell/application/timing.py",
+    "tools/src/sm_tools/shell/application/process.py",
     "docs/behaviours",
     "docs/architecture/domains.toml",
     "crates/game/src/production",
@@ -185,20 +285,26 @@ paths = [
     "scenarios/vectors",
     "crates/clean",
     "tools/cleanroom",
-    "tools/src/sm_tools/cleanroom",
-    "tools/src/sm_tools/repository/core/behaviours.py",
-    "tools/src/sm_tools/repository/shell/behaviours.py",
+    "tools/src/sm_tools/core/cleanroom",
+    "tools/src/sm_tools/shell/interfaces/cleanroom",
+    "tools/src/sm_tools/shell/application/cleanroom",
+    "tools/src/sm_tools/core/repository/behaviours.py",
+    "tools/src/sm_tools/shell/application/repository/behaviours.py",
     "tools/src/sm_tools/core/collections.py",
-    "tools/src/sm_tools/shell/repository_data.py",
+    "tools/src/sm_tools/shell/application/repository_data.py",
     "docs/architecture/domains.toml",
-    "tools/src/sm_tools/commands/adjusted_vectors_run",
+    "tools/src/sm_tools/shell/interfaces/commands/adjusted_vectors_run",
     "tools/src/sm_tools/core/engine_runner.py",
-    "tools/src/sm_tools/shell/engine_runner.py",
+    "tools/src/sm_tools/shell/application/engine_runner.py",
     "tools/pyproject.toml",
-    "tools/uv.lock",
-    "tools/src/sm_tools/shell/git.py",
-    "tools/src/sm_tools/shell/io.py",
-    "tools/src/sm_tools/shell/process.py",
+    "pyproject.toml",
+    "uv.lock",
+    "tools/src/sm_tools/shell/interfaces/git.py",
+    "tools/src/sm_tools/shell/application/io.py",
+    "tools/src/sm_tools/shell/infrastructure",
+    "tools/src/sm_tools/shell/interfaces/console.py",
+    "tools/src/sm_tools/shell/application/timing.py",
+    "tools/src/sm_tools/shell/application/process.py",
 ]
 
 [[check]]
@@ -213,22 +319,28 @@ paths = [
     "Cargo.lock",
     "rust-toolchain.toml",
     "tools/cleanroom",
-    "tools/src/sm_tools/cleanroom",
-    "tools/src/sm_tools/repository/core/behaviours.py",
-    "tools/src/sm_tools/repository/shell/behaviours.py",
+    "tools/src/sm_tools/core/cleanroom",
+    "tools/src/sm_tools/shell/interfaces/cleanroom",
+    "tools/src/sm_tools/shell/application/cleanroom",
+    "tools/src/sm_tools/core/repository/behaviours.py",
+    "tools/src/sm_tools/shell/application/repository/behaviours.py",
     "tools/src/sm_tools/core/collections.py",
-    "tools/src/sm_tools/shell/repository_data.py",
+    "tools/src/sm_tools/shell/application/repository_data.py",
     "docs/architecture/domains.toml",
-    "tools/src/sm_tools/commands/run",
+    "tools/src/sm_tools/shell/interfaces/commands/run",
     "tools/src/sm_tools/core/engine_runner.py",
-    "tools/src/sm_tools/shell/engine_runner.py",
-    "tools/src/sm_tools/shell/run_context.py",
-    "tools/src/sm_tools/shell/run.py",
+    "tools/src/sm_tools/shell/application/engine_runner.py",
+    "tools/src/sm_tools/shell/interfaces/run_context.py",
+    "tools/src/sm_tools/shell/interfaces/cli/run.py",
     "tools/pyproject.toml",
-    "tools/uv.lock",
-    "tools/src/sm_tools/shell/git.py",
-    "tools/src/sm_tools/shell/io.py",
-    "tools/src/sm_tools/shell/process.py",
+    "pyproject.toml",
+    "uv.lock",
+    "tools/src/sm_tools/shell/interfaces/git.py",
+    "tools/src/sm_tools/shell/application/io.py",
+    "tools/src/sm_tools/shell/infrastructure",
+    "tools/src/sm_tools/shell/interfaces/console.py",
+    "tools/src/sm_tools/shell/application/timing.py",
+    "tools/src/sm_tools/shell/application/process.py",
 ]
 
 [[check]]
@@ -237,12 +349,16 @@ command = ["uv", "run", "-q", "--locked", "--project", "tools", "engine-size"]
 packages = ["app"]
 paths = [
     "tools/pyproject.toml",
-    "tools/uv.lock",
-    "tools/src/sm_tools/shell/git.py",
-    "tools/src/sm_tools/shell/io.py",
-    "tools/src/sm_tools/shell/process.py",
-    "tools/src/sm_tools/commands/engine_size",
-    "tools/src/sm_tools/ci/shell/engine_size.py",
-    "tools/src/sm_tools/ci/core/engine_size.py",
-    "tools/src/sm_tools/shell/decoding.py",
+    "pyproject.toml",
+    "uv.lock",
+    "tools/src/sm_tools/shell/interfaces/git.py",
+    "tools/src/sm_tools/shell/application/io.py",
+    "tools/src/sm_tools/shell/infrastructure",
+    "tools/src/sm_tools/shell/interfaces/console.py",
+    "tools/src/sm_tools/shell/application/timing.py",
+    "tools/src/sm_tools/shell/application/process.py",
+    "tools/src/sm_tools/shell/interfaces/commands/engine_size",
+    "tools/src/sm_tools/shell/interfaces/ci/engine_size.py",
+    "tools/src/sm_tools/core/ci/engine_size.py",
+    "tools/src/sm_tools/shell/application/decoding.py",
 ]

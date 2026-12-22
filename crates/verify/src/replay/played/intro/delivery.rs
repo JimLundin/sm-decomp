@@ -16,7 +16,7 @@ pub(crate) fn next_part(part: super::Part, wram: &[u8]) -> Result<super::Part, O
         match (part, word(wram, source::CINEMATIC_ACTIVE)?, background) {
             (Flashback, 0xb250, 0x54) => Delivery,
             (super::Part::Opening, 0xb250, _) => Flashback,
-            (Delivery, 0xb2d2, background) if background != 0x58 => LastPages,
+            (Delivery, 0xb2d2, layer) if layer != 0x58 => LastPages,
             _ => part,
         },
     )
@@ -270,10 +270,10 @@ fn publications(
         event_observation(events)?,
         PalettePublication::of(palette).observation()?,
     ]);
-    if let Some(palette) = palette {
+    if let Some(colours) = palette {
         result.extend([
-            published_palette(palette, super::PaletteRows::Main),
-            published_palette(palette, super::PaletteRows::SpriteSeven),
+            published_palette(colours, super::PaletteRows::Main),
+            published_palette(colours, super::PaletteRows::SpriteSeven),
         ]);
     }
     Ok(result)
@@ -320,10 +320,10 @@ pub(crate) fn run(
         |mut live, turn, _| {
             let cut = turn.cut;
             let current = turn.current;
-            let previous = turn.previous;
-            let controller = turn.controller;
-            let state = delivery(&live, cut)?;
-            let admission = if state.interrupted() {
+            let before = turn.previous;
+            let active_controller = turn.controller;
+            let delivery_state = delivery(&live, cut)?;
+            let admission = if delivery_state.interrupted() {
                 Admission::Restoring
             } else if cut == start.saturating_add(1) {
                 Admission::Opening
@@ -331,18 +331,18 @@ pub(crate) fn run(
                 Admission::Running
             };
             let input = super::InputCut {
-                controller,
+                controller: active_controller,
                 began: &began,
-                previous,
+                previous: before,
                 current,
             };
             let mut null = observations(&View {
                 part: Part::Delivery,
-                state: &state.scene.intro,
-                colours: &state.scene.colours,
+                state: &delivery_state.scene.intro,
+                colours: &delivery_state.scene.colours,
             })?;
             null.extend(publications(&[], None)?);
-            null.push(super::indexed::music(state.opening.music())?);
+            null.push(super::indexed::music(delivery_state.opening.music())?);
             let output = advance_and_restore(&mut live, admission, input, cut)
                 .map_err(|outcome| crate::replay::played::at(cut, outcome))?;
             let produced = Projection {
@@ -416,18 +416,18 @@ fn advance_and_restore(
             return Err(data_failure(Some(cut), "discovery room work timing"));
         }
     };
-    let input = SceneFrame::Intro(ScriptCut {
+    let scene_input = SceneFrame::Intro(ScriptCut {
         turn,
         load: flow::modes::MusicLoadTiming::NoReturn,
     });
-    let output = live.advance(input.into()).map_err(|fault| {
-        if let ProductionFault::Unsupported(Unsupported::Intro(fault)) = fault {
-            frame_fault(fault)
+    let output = live.advance(scene_input.into()).map_err(|fault| {
+        if let ProductionFault::Unsupported(Unsupported::Intro(intro_fault)) = fault {
+            frame_fault(intro_fault)
         } else {
             crate::replay::production_failure(cut, fault)
         }
     })?;
-    if restored.advance(input.into()).as_ref() != Ok(&output) || restored != *live {
+    if restored.advance(scene_input.into()).as_ref() != Ok(&output) || restored != *live {
         return Err(failure());
     }
     let Some(SceneOutputs::Intro(report)) = output.scene else {
@@ -479,7 +479,7 @@ fn project(
         state: &actual.intro,
         colours: &actual.colours,
     })?;
-    let report = report.ok_or_else(|| data_failure(None, "delivery frame report"))?;
+    let delivery_report = report.ok_or_else(|| data_failure(None, "delivery frame report"))?;
     let (events, palette_published) = if admission == Admission::Restoring {
         (Vec::new(), PalettePublication::Held)
     } else {
@@ -492,7 +492,8 @@ fn project(
         None
     };
     let mut expected_outputs = publications(&events, published)?;
-    let mut actual_outputs = publications(&report.events, report.colours.as_ref())?;
+    let mut actual_outputs =
+        publications(&delivery_report.events, delivery_report.colours.as_ref())?;
     if matches!(
         expected.stage,
         IntroStage::OutOfDiscovery
@@ -508,7 +509,7 @@ fn project(
         actual_outputs.push(Observation::quantity(
             "intro.clicks",
             super::count(
-                report,
+                delivery_report,
                 IntroEvent::Effect(sound::EffectOffer::usual(sound::CueId::IntroClick)),
             )?,
         ));

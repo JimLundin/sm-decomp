@@ -9,7 +9,12 @@ use crate::arrival::start::Start;
 const ARRIVAL_HEIGHT: Px = Wrapping(0);
 const TURNED_BLACK: usize = 223;
 
-pub fn at_the_top(start: &Start, suit: &SeenColours, goal: &Palette, sets: &OwnerSets) -> Arrival {
+pub(crate) fn at_the_top(
+    start: &Start,
+    suit: &SeenColours,
+    goal: &Palette,
+    sets: &OwnerSets,
+) -> Arrival {
     Arrival {
         place: Pair {
             x: start.place.x,

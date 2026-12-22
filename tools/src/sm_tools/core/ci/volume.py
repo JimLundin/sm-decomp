@@ -1,0 +1,137 @@
+from pathlib import PurePosixPath
+from typing import Final
+lazy from collections.abc import Iterator
+
+from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
+lazy from std.collections import OrderedMapping, OrderedSequence
+
+lazy from sm_tools.core.repository.files import File
+
+USAGE: Final = """usage: volume [REV]
+
+The code lines of all code that ends up in the app binary (MODEL decision 38): crates/app and
+every workspace crate it reaches through normal and build dependencies in Cargo's resolved graph, counted by scc in each crate's src/, test
+files (tests/ folders, tests.rs and <name>_tests.rs) left out. With REV it counts that revision
+too, in a temporary worktree, and prints each crate's change and the engine's. A report: it
+exits 0 whatever the change. It refuses an scc other than the standards' SCC pin, a set
+without crates/app and a failed command, naming the cause, and exits 1."""
+APP: Final = "crates/app"
+CLEAN: Final = "crates/clean/"
+WORKTREE: Final = FrozenList(("git", "worktree", "add", "-q", "--detach"))
+
+
+def crates(crate_names: OrderedSequence[str | None]) -> FrozenList[str]:
+    found = (path for path in crate_names if path and not path.startswith("/"))
+    unique = FrozenOrderedSet(found)
+    return FrozenList(sorted(unique))
+
+
+def no_app(binary: OrderedSequence[str], *, root: str) -> str | None:
+    if APP in binary:
+        return None
+    return f"volume: Cargo's graph reaches no {APP} under {root}"
+
+
+def rust_source_lines(file: File) -> tuple[str, int] | None:
+    if (
+        file.role == "src"
+        and file.language == "Rust"
+        and file.crate
+        and file.counts
+    ):
+        return file.crate.path.as_posix(), file.counts.code
+    return None
+
+
+def counted(
+    files: OrderedMapping[PurePosixPath, File],
+    *,
+    directories: OrderedSequence[str],
+) -> OrderedMapping[str, int]:
+    lines = FrozenList(
+        found
+        for file in files.values()
+        if (found := rust_source_lines(file)) is not None
+    )
+    return FrozenOrderedDict(
+        (directory, sum(code for path, code in lines if path == directory))
+        for directory in directories
+    )
+
+
+def signed(now: int, *, was: int) -> str:
+    return f"{now - was:+d}"
+
+
+def row(name: str, *, now: int, was: int | None) -> str:
+    if was is None:
+        return f"{name:<37}{now:>9}"
+    return f"{name:<37}{was:>9}{now:>9}{signed(now, was=was):>9}"
+
+
+def heading(label: str | None) -> str:
+    title = "in the binary"
+    if label is None:
+        return f"{title:<37}{'lines':>9}"
+    return f"{title:<37}{label[:9]:>9}{'now':>9}{'change':>9}"
+
+
+def section(
+    now: OrderedMapping[str, int],
+    *,
+    was: OrderedMapping[str, int] | None,
+) -> Iterator[str]:
+    earlier: OrderedMapping[str, int] = was or FrozenOrderedDict[str, int]()
+    unique = FrozenOrderedSet((*now, *earlier))
+    names = FrozenList(sorted(unique))
+    return (
+        row(
+            name,
+            now=now.get(name, 0),
+            was=earlier.get(name, 0) if was is not None else None,
+        )
+        for name in names
+    )
+
+
+def clean_lines(counts: OrderedMapping[str, int] | None) -> int | None:
+    if counts is None:
+        return None
+    _, lines = clean(counts)
+    return lines
+
+
+def clean(counts: OrderedMapping[str, int]) -> tuple[int, int]:
+    mine = FrozenList(
+        lines for name, lines in counts.items() if name.startswith(CLEAN)
+    )
+    return len(mine), sum(mine)
+
+
+def report(
+    binary: OrderedMapping[str, int],
+    *,
+    before: tuple[str, OrderedMapping[str, int]] | None,
+) -> str:
+    label, was_binary = before or (None, None)
+    crates_now, clean_now = clean(binary)
+    total = sum(binary.values())
+    previous = sum(was_binary.values()) if was_binary is not None else 0
+    engine = (
+        f"engine change {signed(total, was=previous)} since {label[:9]}"
+        if label is not None and was_binary is not None
+        else f"engine total {total}"
+    )
+    return (
+        "\n".join((
+            heading(label),
+            *section(binary, was=was_binary),
+            row(
+                f"crates/clean ({crates_now} crates)",
+                now=clean_now,
+                was=clean_lines(was_binary),
+            ),
+            engine,
+        ))
+        + "\n"
+    )

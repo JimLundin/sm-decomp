@@ -7,7 +7,7 @@ use render::sprite::SpriteFigure;
 use types::ContactBoxOffsets;
 use types::program::Frames;
 
-pub fn vent_figures() -> VentFigures {
+pub(crate) fn vent_figures() -> VentFigures {
     VentFigures {
         placed: SpriteFigure::new(
             Vec::new(),
@@ -20,14 +20,14 @@ pub fn vent_figures() -> VentFigures {
     }
 }
 
-pub fn vent_content() -> VentContent {
+pub(crate) fn vent_content() -> VentContent {
     VentContent {
         programs: VentPrograms::new(visible_vent_shows()),
         figures: vent_figures(),
     }
 }
 
-pub fn visible_vent_shows() -> EnumMap<VentFacing, [VentShow; PUFF_FIGURES]> {
+pub(crate) fn visible_vent_shows() -> EnumMap<VentFacing, [VentShow; PUFF_FIGURES]> {
     let shows = std::array::from_fn(|index| VentShow {
         figure: PuffFigure::new(u8::try_from(index.strict_add(1)).unwrap()).unwrap(),
         hold: Frames::of::<3>(),

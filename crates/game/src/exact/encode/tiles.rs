@@ -57,7 +57,7 @@ pub fn warning_letter(vram: &mut [u16], letter: &Letter) -> Option<Range<usize>>
         return cells(vram, letter.place, std::slice::from_ref(&glyph));
     }
     let span = warning_text_span(letter.place, 1)?;
-    vram.get(span.clone())?;
+    let _ = vram.get(span.clone())?;
     Some(span)
 }
 
@@ -68,10 +68,10 @@ pub(crate) fn publish_warning(
 ) -> Option<()> {
     let mut updated = video.memory.vram.clone();
     for patch in art {
-        warning_sheet(updated.as_mut_slice(), patch)?;
+        let _ = warning_sheet(updated.as_mut_slice(), patch)?;
     }
     for glyph in text {
-        warning_letter(updated.as_mut_slice(), glyph)?;
+        let _ = warning_letter(updated.as_mut_slice(), glyph)?;
     }
     video.memory.vram = updated;
     Some(())
@@ -149,7 +149,7 @@ pub(crate) const fn upload_page(destination: UploadDestination) -> VramWord {
 pub(crate) fn word_bytes(words: usize) -> Option<Bytes> {
     u32::try_from(words)
         .ok()
-        .and_then(|words| words.checked_mul(2))
+        .and_then(|count| count.checked_mul(2))
         .map(Bytes)
 }
 

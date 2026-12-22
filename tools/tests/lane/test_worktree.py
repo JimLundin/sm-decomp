@@ -10,12 +10,12 @@ lazy from pathlib import Path
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
-lazy from std.collections import ReadableMapping, ReadableSequence
+lazy from std.collections import OrderedMapping, OrderedSequence
 
-from sm_tools.lane.core.worktree import ADD_LOCK
-from sm_tools.lane.shell import worktree
-from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.process import output
+from sm_tools.core.lane.worktree import ADD_LOCK
+from sm_tools.shell.application.checkout import ROOT
+from sm_tools.shell.application.process import output
+from sm_tools.shell.interfaces.lane import worktree
 from tests.ci.test_steps import toy_install
 
 IDENTITY: Final = FrozenOrderedDict.of({
@@ -49,12 +49,12 @@ if called == "gh auth token":
     print(os.environ.get("FAKE_GH_TOKEN", ""))
 """
 WORKTREE: Final = (
-    "import sys; from sm_tools.lane.shell.worktree import run;"
+    "import sys; from sm_tools.shell.interfaces.lane.worktree import run;"
     " sys.exit(run(sys.argv[1:]))"
 )
 PYTHON_ADD: Final = (
     "import sys; from pathlib import Path;"
-    " from sm_tools.lane.shell.worktree import add, build_resources;"
+    " from sm_tools.shell.interfaces.lane.worktree import add, build_resources;"
     " sys.exit(add('landing', path=Path(sys.argv[1]), base='main',"
     " resources=build_resources(Path(sys.argv[2])), repo=Path(sys.argv[3])))"
 )
@@ -121,7 +121,9 @@ class Fixture:
         return done.stdout.decode().strip()
 
     def run(
-        self, *arguments: str, environment: ReadableMapping[str, str] = NOTHING
+        self,
+        *arguments: str,
+        environment: OrderedMapping[str, str] = NOTHING,
     ) -> Ran:
         done = output(
             executable,
@@ -149,8 +151,8 @@ class Fixture:
         self,
         lane: str,
         base: str,
-        environment: ReadableMapping[str, str] = NOTHING,
-        flags: ReadableSequence[str] = NO_ISSUE,
+        environment: OrderedMapping[str, str] = NOTHING,
+        flags: OrderedSequence[str] = NO_ISSUE,
     ) -> str:
         ran = self.run(
             "add",
@@ -255,7 +257,9 @@ def fixture(tmp_path: Path) -> Fixture:
 
 
 def check_lane(
-    fixture: Fixture, lane: str, environment: ReadableMapping[str, str]
+    fixture: Fixture,
+    lane: str,
+    environment: OrderedMapping[str, str],
 ) -> None:
     (fixture.seed / "target/.seeded").touch()
     assert f"{lane} the build" in fixture.add(lane, "main", environment)
@@ -362,9 +366,8 @@ def test_add_refuses_a_lane_past_the_most_worktrees_with_a_build(
     fixture: Fixture,
 ) -> None:
     landed = landed_lane(fixture, "landed")
-    message = refused(
-        fixture.run(*refusing(fixture, "second"), environment=ONE_LANE)
-    )
+    result = fixture.run(*refusing(fixture, "second"), environment=ONE_LANE)
+    message = refused(result)
     assert "1 worktrees already hold a target/, the most is 1" in message
     assert f"lane worktree prune frees the builds of {landed}" in message
     assert not (fixture.tmp / "second").exists()
@@ -414,16 +417,16 @@ execv({real_git!r}, ({real_git!r}, *argv[1:]))
 """
     _ = wrapper.write_text(code, encoding="utf-8")
     wrapper.chmod(0o755)
-    message = refused(
-        fixture.run(*refusing(fixture, "second"), environment=ONE_LANE)
-    )
+    result = fixture.run(*refusing(fixture, "second"), environment=ONE_LANE)
+    message = refused(result)
     assert str(landed) not in message
     assert not (fixture.tmp / "second").exists()
 
 
 def test_add_refuses_a_lane_the_disk_has_no_room_for(fixture: Fixture) -> None:
     space = FrozenOrderedDict.of({"SM_LANE_BUILD_GB": str(2**40)})
-    _ = refused(fixture.run(*refusing(fixture, "big"), environment=space))
+    result = fixture.run(*refusing(fixture, "big"), environment=space)
+    _ = refused(result)
     assert not (fixture.tmp / "big").exists()
     assert not fixture.gh_calls
 
@@ -475,12 +478,11 @@ def test_usage_lists_worktrees_and_ranks_reclaimable_builds(
         "-",
     ]
 
-    message = refused(
-        fixture.run(
-            *refusing(fixture, "capped"),
-            environment=FrozenOrderedDict.of({"SM_LANE_MAX": "3"}),
-        )
+    result = fixture.run(
+        *refusing(fixture, "capped"),
+        environment=FrozenOrderedDict.of({"SM_LANE_MAX": "3"}),
     )
+    message = refused(result)
     assert message.index(str(large)) < message.index(str(small))
     assert str(fresh) not in message
 
@@ -499,7 +501,8 @@ def test_target_size_counts_each_linked_file_once(fixture: Fixture) -> None:
 
 @pytest.mark.parametrize("kind", FrozenList(("ordinary", "linked")))
 def test_prune_keeps_nested_git_checkout(
-    fixture: Fixture, kind: Literal["ordinary", "linked"]
+    fixture: Fixture,
+    kind: Literal["ordinary", "linked"],
 ) -> None:
     landed = landed_lane(fixture, "landed")
     nested = landed / "target/proofs/nested checkout"
@@ -537,7 +540,8 @@ def test_prune_keeps_a_landed_build_while_the_gate_holds_its_lock(
     git_dir = Path(fixture.git("rev-parse", "--absolute-git-dir", cwd=landed))
     gate = git_dir / "gate.pid"
     with gate.open("w", encoding="utf-8") as held:
-        _ = held.write(str(getpid()))
+        pid = str(getpid())
+        _ = held.write(pid)
         flock(held, LOCK_EX)
         held_prune = succeeded(fixture.run("prune"))
         assert (landed / "target").is_dir()
@@ -592,8 +596,8 @@ raise SystemExit(17)
     pins = toy_install(install)
     command = (
         "from pathlib import Path; from sys import argv; "
-        "from sm_tools.ci.core.replay_data import Pins; "
-        "from sm_tools.ci.shell.steps import checks; "
+        "from sm_tools.core.ci.replay_data import Pins; "
+        "from sm_tools.shell.interfaces.ci.steps import checks; "
         f"raise SystemExit(checks(argv[1], cwd=Path.cwd(), pins={pins!r}))"
     )
     done = output(
@@ -720,12 +724,11 @@ def test_status_marks_a_quiet_lane_silent_and_held_work_dirty(
     quiet = lane_with_target(fixture, "quiet")
     commit(fixture, quiet, "work.rs")
     _ = (quiet / "notes.txt").write_text("unsaved\n", encoding="utf-8")
-    listed = succeeded(
-        fixture.run(
-            "status",
-            environment=FrozenOrderedDict.of({"SM_LANE_CHECK_IN": "0"}),
-        )
+    result = fixture.run(
+        "status",
+        environment=FrozenOrderedDict.of({"SM_LANE_CHECK_IN": "0"}),
     )
+    listed = succeeded(result)
     rows = listed.splitlines()
     assert any(
         row.startswith("landed ")
@@ -753,7 +756,8 @@ def test_status_marks_a_quiet_lane_silent_and_held_work_dirty(
     )),
 )
 def test_add_takes_its_issues_or_no_issue(
-    fixture: Fixture, flags: ReadableSequence[str]
+    fixture: Fixture,
+    flags: OrderedSequence[str],
 ) -> None:
     ran = fixture.run("add", "bad", str(fixture.tmp / "bad"), "main", *flags)
     assert ran.status == 2, ran.text
@@ -829,28 +833,26 @@ def claim_failure(fixture: Fixture, ran: Ran) -> str:
 
 
 def test_a_blocked_issue_stops_add_with_homes_reason(fixture: Fixture) -> None:
+    result = fixture.run(
+        *claiming(fixture),
+        environment=FrozenOrderedDict.of({"FAKE_TOOL_FAIL": MOVE.format(9)}),
+    )
     err = claim_failure(
         fixture,
-        fixture.run(
-            *claiming(fixture),
-            environment=FrozenOrderedDict.of({
-                "FAKE_TOOL_FAIL": MOVE.format(9)
-            }),
-        ),
+        result,
     )
     assert "Work starts once everything blocking it is built" in err
     assert fixture.gh_calls == FrozenList((MOVE.format(9),))
 
 
 def test_a_failed_assign_stops_add(fixture: Fixture) -> None:
+    result = fixture.run(
+        *claiming(fixture),
+        environment=FrozenOrderedDict.of({"FAKE_TOOL_FAIL": ASSIGN.format(9)}),
+    )
     _ = claim_failure(
         fixture,
-        fixture.run(
-            *claiming(fixture),
-            environment=FrozenOrderedDict.of({
-                "FAKE_TOOL_FAIL": ASSIGN.format(9)
-            }),
-        ),
+        result,
     )
     assert fixture.gh_calls == FrozenList((MOVE.format(9), ASSIGN.format(9)))
 
@@ -858,7 +860,7 @@ def test_a_failed_assign_stops_add(fixture: Fixture) -> None:
 def test_a_hung_home_times_out(fixture: Fixture) -> None:
     command = (
         "from sys import argv; from os import environ; from std.result import Err; "
-        "from sm_tools.lane.shell.worktree import home; "
+        "from sm_tools.shell.interfaces.lane.worktree import home; "
         "assert isinstance(home(argv[1:], environment=environ, timeout=0.5), Err)"
     )
     environment = fixture.environment | FrozenOrderedDict.of({
@@ -890,9 +892,8 @@ def test_a_missing_home_stops_add(fixture: Fixture) -> None:
     path = FrozenOrderedDict.of({
         "PATH": f"{fixture.tmp / 'bin'}{pathsep}{git_folder}"
     })
-    err = claim_failure(
-        fixture, fixture.run(*claiming(fixture), environment=path)
-    )
+    result = fixture.run(*claiming(fixture), environment=path)
+    err = claim_failure(fixture, result)
     assert "home issue move could not start" in err
 
 
@@ -912,7 +913,9 @@ def test_an_unowned_python_add_still_checks_the_cap(fixture: Fixture) -> None:
 
 
 def pinned_checkout(
-    full: Path, *, environment: ReadableMapping[str, str]
+    full: Path,
+    *,
+    environment: OrderedMapping[str, str],
 ) -> str:
     full.mkdir()
     _ = output("git", "init", "-q", cwd=full, env=environment, check=True)
@@ -939,8 +942,7 @@ def test_standards_uses_the_pinned_checkout(tmp_path: Path) -> None:
         "PYTHONPATH": str(ROOT / "tools/src"),
     })
     pin = pinned_checkout(full, environment=environment)
-    config = tmp_path / "tools/pyproject.toml"
-    config.parent.mkdir()
+    config = tmp_path / "pyproject.toml"
     _ = config.write_text(
         f'[tool.uv.sources]\nchecks = {{ rev = "{pin}" }}\n', encoding="utf-8"
     )

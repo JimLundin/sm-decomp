@@ -24,22 +24,25 @@ pub fn load(rom: Lorom<'_>) -> Result<AreaMaps, Refused> {
         let pictures = (0..rows)
             .flat_map(|y| (0..usize::from(MAP_PICTURE_COLUMNS)).map(move |x| (x, y)))
             .map(|(x, y)| {
-                let index = x
+                let offset = x
                     .div_euclid(columns)
                     .wrapping_mul(page)
                     .wrapping_add(y.wrapping_mul(columns))
                     .wrapping_add(x.rem_euclid(columns));
                 words
-                    .get(index)
+                    .get(offset)
                     .and_then(|&word| crate::hud::look(word))
                     .ok_or_else(|| read.refused(Why::Layout))
             })
             .collect::<Result<_, _>>()?;
-        let record = format!("{area:?} map station bitmap");
-        let read = read.record(&record);
-        let entry = read.advance(MAP_STATION_POINTERS, index.wrapping_mul(2))?;
-        let bitmap = RomAddress::new(MAP_STATION_POINTERS.bank, read.word(entry)?);
-        let bytes: [u8; MAP_BIT_BYTES] = read.array(bitmap)?;
+        let bitmap_record = format!("{area:?} map station bitmap");
+        let bitmap_reader = read.record(&bitmap_record);
+        let pointer_entry = bitmap_reader.advance(MAP_STATION_POINTERS, index.wrapping_mul(2))?;
+        let bitmap = RomAddress::new(
+            MAP_STATION_POINTERS.bank,
+            bitmap_reader.word(pointer_entry)?,
+        );
+        let bytes: [u8; MAP_BIT_BYTES] = bitmap_reader.array(bitmap)?;
         maps.push(AreaMap {
             area,
             pictures,

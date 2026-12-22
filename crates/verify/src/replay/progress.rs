@@ -141,15 +141,15 @@ pub(crate) fn decode(wram: &[u8]) -> Result<Progress, Outcome> {
             _ => MapStatus::OnArrival,
         };
         stations(wram, index, |station| {
-            progress.stations[area].insert(station);
+            let _ = progress.stations[area].insert(station);
         })?;
     }
     for index in 0..512 {
         if bit(wram, 0xD870, index)? != 0 {
-            progress.emptied.0.insert(LocationId(index));
+            let _ = progress.emptied.0.insert(LocationId(index));
         }
         if bit(wram, 0xD8B0, index)? != 0 {
-            progress.opened.0.insert(DoorId(index));
+            let _ = progress.opened.0.insert(DoorId(index));
         }
     }
     progress.items_placed = Wrapping(word(wram, 0xD91A)?);

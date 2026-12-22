@@ -240,7 +240,7 @@ fn movement(frame: &Movement, world: &MovementWorld) -> Samus {
         .next_pose
         .as_ref()
         .map(|pose| (pose.pose(samus.pose), pose.radius()));
-    let (samus, _) = advance(
+    let (advanced, _) = advance(
         samus,
         PoseChange {
             radius: frame.pose.radius(),
@@ -250,10 +250,10 @@ fn movement(frame: &Movement, world: &MovementWorld) -> Samus {
         world,
     );
     if let Some((pose, _)) = next {
-        assert_eq!(samus.pose, pose);
+        assert_eq!(advanced.pose, pose);
     }
-    assert_movement(&samus, &frame.after);
-    samus
+    assert_movement(&advanced, &frame.after);
+    advanced
 }
 
 fn assert_movement(samus: &Samus, after: &After) {
@@ -392,7 +392,7 @@ pub(crate) fn run(case: &Terrain) {
             block_at(&super::geometry(&room), probe.at.unwrap()),
             Block::Slope(_)
         ));
-        movement(probe, &super::geometry(&room));
+        let _ = movement(probe, &super::geometry(&room));
     }
 
     let mut replay = TerrainReplay {
@@ -408,8 +408,8 @@ pub(crate) fn run(case: &Terrain) {
         };
         match &stage.action {
             StageAction::Replace { replace, save } => replay.replace(replace, *save, rule),
-            StageAction::Restore(stage) => {
-                replay.restore(load(case, &assets).unwrap(), stage, rule);
+            StageAction::Restore(restored) => {
+                replay.restore(load(case, &assets).unwrap(), restored, rule);
             }
         }
     }

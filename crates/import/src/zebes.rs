@@ -143,23 +143,23 @@ fn picture(
     sheet: &mut SheetBuilder<'_>,
 ) -> Result<(PlacedPicture, Spritemap), Refused> {
     let record = format!("Zebes drawing {id}");
-    let read = read.record(&record);
-    let operand = |offset| read.operand(Place::new(SCENE, offset), 0xa9);
+    let record_reader = read.record(&record);
+    let operand = |offset| record_reader.operand(Place::new(SCENE, offset), 0xa9);
     let anchor = PixelPoint {
         x: operand(init)?.cast_signed(),
         y: operand(init.wrapping_add(6))?.cast_signed(),
     };
     let palette = operand(init.wrapping_add(12))?;
     if palette & !0x0e00 != 0 {
-        return Err(read.refused(Why::Layout));
+        return Err(record_reader.refused(Why::Layout));
     }
-    let address = Place::new(0x8c, read.word(Place::new(SCENE, list))?);
-    let sprite = sheet.drawing(address, read.name())?;
+    let address = Place::new(0x8c, record_reader.word(Place::new(SCENE, list))?);
+    let sprite = sheet.drawing(address, record_reader.name())?;
     let drawing = sheet
         .get(sprite)
-        .ok_or_else(|| read.refused(Why::Unknown))?;
+        .ok_or_else(|| record_reader.refused(Why::Unknown))?;
     if drawing.entries.len() >= 128 {
-        return Err(read.refused(Why::Layout));
+        return Err(record_reader.refused(Why::Layout));
     }
     Ok((
         PlacedPicture {

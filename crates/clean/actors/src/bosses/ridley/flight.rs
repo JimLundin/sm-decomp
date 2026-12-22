@@ -134,7 +134,7 @@ pub(super) enum Ruled {
 }
 
 pub(super) fn slowed(y: Px, speed: Pair<Speed>, hover_runs: HoverRuns) -> Steered {
-    let speed = Pair {
+    let next_speed = Pair {
         y: speed.y + SLOWING,
         ..speed
     };
@@ -143,7 +143,7 @@ pub(super) fn slowed(y: Px, speed: Pair<Speed>, hover_runs: HoverRuns) -> Steere
     } else {
         FlightPhase::Slowing
     };
-    Steered::flying(phase, speed, hover_runs)
+    Steered::flying(phase, next_speed, hover_runs)
 }
 
 pub(super) fn hover(
@@ -152,20 +152,20 @@ pub(super) fn hover(
     hover_runs: HoverRuns,
     random: u16,
 ) -> Steered {
-    let speed = pulled_to(position, HIS_POINT, speed, PULL_DIVISOR);
+    let pulled_speed = pulled_to(position, HIS_POINT, speed, PULL_DIVISOR);
     let hovers_on = if near_his_point(position) {
         None
     } else {
         hover_runs.one_more()
     };
-    let Some(hover_runs) = hovers_on else {
+    let Some(remaining_hovers) = hovers_on else {
         return Steered {
             phase: RidleyPhase::Attacking(attack(random)),
-            speed,
+            speed: pulled_speed,
             hover_runs: HoverRuns::NONE,
         };
     };
-    Steered::flying(FlightPhase::Hovering, speed, hover_runs)
+    Steered::flying(FlightPhase::Hovering, pulled_speed, remaining_hovers)
 }
 
 fn near_his_point(position: Pair<Px>) -> bool {
@@ -311,22 +311,23 @@ impl Span {
     fn moved(&self, whole: Px, fraction: u8, speed: Speed) -> AxisMove {
         let [high, low] = whole.0.to_be_bytes();
         let place = u32::from_be_bytes([0, high, low, fraction]);
-        let [_, high, low, fraction] = place.wrapping_add_signed(i32::from(speed.0)).to_be_bytes();
-        let whole = Wrapping(u16::from_be_bytes([high, low]));
+        let [_, next_high, next_low, next_fraction] =
+            place.wrapping_add_signed(i32::from(speed.0)).to_be_bytes();
+        let next_whole = Wrapping(u16::from_be_bytes([next_high, next_low]));
         let stopped = |at: i16, bound: Bound| AxisMove {
             whole: Wrapping(at.cast_unsigned()),
-            fraction,
+            fraction: next_fraction,
             speed: Wrapping(0),
             bound: Some(bound),
         };
-        if short_of(whole, Wrapping(self.least.cast_unsigned())) {
+        if short_of(next_whole, Wrapping(self.least.cast_unsigned())) {
             stopped(self.least, self.short)
-        } else if !short_of(whole, Wrapping(self.most.cast_unsigned())) {
+        } else if !short_of(next_whole, Wrapping(self.most.cast_unsigned())) {
             stopped(self.most, self.past)
         } else {
             AxisMove {
-                whole,
-                fraction,
+                whole: next_whole,
+                fraction: next_fraction,
                 speed,
                 bound: None,
             }

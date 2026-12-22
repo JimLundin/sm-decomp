@@ -105,10 +105,10 @@ Every role except the confined two (implementer, blind reviewer) also follows th
 
 The implementer can't configure its own environment, so the engineer maintains it. That
 includes making logic-free, mechanical edits to clean crates: manifests, lint configuration,
-test harness plumbing, crate attributes and comment removal that keeps the approved mirror
-markers. Such edits land as an ordinary engineer lane. A change that reshapes a model's logic,
-State or Rules and keeps every behaviour is a [repair lane](#repair-lanes). A change to
-behaviour, or to what a vector test asserts, goes through a round.
+test harness plumbing, crate attributes and comment removal that preserves the approved
+links to specs. These edits land in an ordinary engineer lane. A change that reshapes a
+model's logic, State or Rules and keeps every behaviour is a [repair lane](#repair-lanes).
+A change to behaviour, or to what a vector test asserts, goes through a round.
 
 Use `gpt-6.2-sol` for lane sub-agents unless Jim selects another model for the task.
 
@@ -276,9 +276,9 @@ Each step names its owner, what it waits for, and its done-condition.
    - `cleanroom scan` finds nothing new in the files the branch changed;
    - `cargo clippy --all-targets -- -D warnings` passes on every clean crate.
 
-   The root reviews the mirror markers at the start of function bodies under
-   [design rules](DESIGN.md) and updates the specs' source references
-   from the implementer's report. A new dependency between clean crates gets its `deny.toml` rows,
+   The root reviews the implementer's report under the [design rules](DESIGN.md), records
+   approved links in the [mirror ledger](../../../tools/ledgers/mirrors.toml) and updates the
+   specs' source references. A new dependency between clean crates gets its `deny.toml` rows,
    `Cargo.lock` and its row in
    [the dependency ledger](../../../tools/ledgers/crate-dependencies.toml) in the root's commit
    after the

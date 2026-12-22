@@ -98,9 +98,9 @@ pub fn import(rom: Lorom<'_>) -> Result<Actors, Refused> {
             let [bank, _] = read
                 .word(read.advance(header, PALETTE_BANK)?)?
                 .to_le_bytes();
-            let pointer = read.word(read.advance(header, PALETTE_POINTER)?)?;
-            let palette = if pointer >= ROM_HALF {
-                Some(read.palette(RomAddress::new(bank, pointer))?)
+            let palette_pointer = read.word(read.advance(header, PALETTE_POINTER)?)?;
+            let palette = if palette_pointer >= ROM_HALF {
+                Some(read.palette(RomAddress::new(bank, palette_pointer))?)
             } else {
                 None
             };
@@ -258,7 +258,7 @@ pub(crate) fn starting_enemy_tiles(
 ) -> Result<Vec<EnemyTilePatch>, Refused> {
     let read = Reader::new(rom, "starting enemy tile set");
     if let Entry::Vacant(entry) = sheets.entry(EnemyTileSource::Common) {
-        entry.insert(read.sheet(COMMON_TILES, Depth::Four, COMMON_TILE_COUNT)?);
+        let _ = entry.insert(read.sheet(COMMON_TILES, Depth::Four, COMMON_TILE_COUNT)?);
     }
     let mut patches = Vec::from([EnemyTilePatch {
         first_sheet_tile: TileRef(0),
@@ -271,8 +271,8 @@ pub(crate) fn starting_enemy_tiles(
         if key == END_OF_SET {
             return Ok(patches);
         }
-        let key = SpeciesKey(key);
-        let species = crate::enemy::species(rom, key)?;
+        let species_key = SpeciesKey(key);
+        let species = crate::enemy::species(rom, species_key)?;
         let row = read.word(read.advance(place, 2)?)?;
         let source = enemy_sheet(read, species, sheets)?;
         let first_byte = if species.tile_bytes & FIXED_TILE_PLACEMENT != 0 {
@@ -333,7 +333,7 @@ fn enemy_sheet(
     if let Entry::Vacant(sheet) = sheets.entry(source) {
         let byte_count = usize::from(species.tile_bytes & !FIXED_TILE_PLACEMENT);
         let bytes = read.bytes(species.tiles, byte_count)?;
-        sheet.insert(
+        let _ = sheet.insert(
             crate::art::sheet(bytes, Depth::Four).ok_or_else(|| read.refused(Why::Layout))?,
         );
     }
@@ -358,14 +358,14 @@ fn ceres_ridley_colours(rom: Lorom<'_>) -> Result<CeresRidleyColours, Refused> {
         .collect::<Option<Vec<_>>>()
         .filter(|steps| !steps.is_empty())
         .ok_or_else(|| read.refused(Why::Layout))?;
-    let read = read.record("Ceres Ridley getaway walls");
+    let walls = read.record("Ceres Ridley getaway walls");
     let wall_position = |at| -> Result<_, Refused> {
         Ok(Pair {
-            x: Wrapping(read.word(read.advance(at, 2)?)?),
-            y: Wrapping(read.word(read.advance(at, 4)?)?),
+            x: Wrapping(walls.word(walls.advance(at, 2)?)?),
+            y: Wrapping(walls.word(walls.advance(at, 4)?)?),
         })
     };
-    let baby_palette = read.record("Ceres baby palette");
+    let baby_palette = walls.record("Ceres baby palette");
     Ok(CeresRidleyColours {
         getaway: Getaway {
             left_wall: wall_position(GETAWAY_LEFT)?,

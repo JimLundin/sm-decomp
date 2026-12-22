@@ -47,7 +47,7 @@ establish the observable fractional boundary and warning contrast, not extra mod
 Bank logs [A6](https://patrickjohnston.org/bank/A6),
 [A0](https://patrickjohnston.org/bank/A0) and [91](https://patrickjohnston.org/bank/91).
 The trace is checked against the pinned unheadered ROM in
-[ORACLE section 7](../../../../tools/src/sm_tools/shell/oracle.py).
+[ORACLE section 7](../../../../tools/src/sm_tools/shell/interfaces/cli/oracle.py).
 
 Ridley's tail check at `$A6:CB0E..CB20` consults tangibility, Samus's protection and
 whether Ridley holds Samus. Its unprotected branch checks tail-tip overlap at

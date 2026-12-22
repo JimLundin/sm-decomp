@@ -105,6 +105,6 @@ fn constructed_selected_frames_visit_in_order_until_a_refusal() -> Result<(), St
         .selected_systems
         .iter()
         .filter_map(SelectedVector::constructed);
-    vector_file::check_cases(cases.map(selected_case));
+    let _ = vector_file::check_cases(cases.map(selected_case))?;
     Ok(())
 }

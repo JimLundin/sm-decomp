@@ -58,13 +58,15 @@ pub fn entries(spec: &str) -> Result<Vec<Entry>, String> {
 
 pub fn check(spec: &str, cited: &[impl AsRef<str>]) -> Result<(), String> {
     let entries = entries(spec)?;
-    let cited: BTreeSet<&str> = cited.iter().map(AsRef::as_ref).collect();
+    let cited_names: BTreeSet<&str> = cited.iter().map(AsRef::as_ref).collect();
     let ids: BTreeSet<&str> = entries.iter().map(|entry| entry.id.as_str()).collect();
     let uncited = entries
         .iter()
-        .filter(|entry| entry.checked == Checked::ByVectors && !cited.contains(entry.id.as_str()))
+        .filter(|entry| {
+            entry.checked == Checked::ByVectors && !cited_names.contains(entry.id.as_str())
+        })
         .map(|entry| format!("{}: checked by vectors, but no vector cites it", entry.id));
-    let unknown = cited
+    let unknown = cited_names
         .difference(&ids)
         .map(|name| format!("{name}: a vector cites it, but the spec has no such entry"));
     joined(&uncited.chain(unknown).collect::<Vec<_>>())
@@ -254,15 +256,15 @@ fn blocks(spec: &str) -> Vec<Block<'_>> {
         } else if text.starts_with('#') {
             place = Place::Outside;
         } else if let Some((field, value)) = bullet(text)
-            && let Some(block) = block.as_deref_mut()
+            && let Some(current) = block.as_deref_mut()
         {
-            block.bullets.push(Bullet {
+            current.bullets.push(Bullet {
                 field,
                 value: value.to_owned(),
                 line,
             });
             place = Place::Bullet;
-        } else if let Some(open) = block.and_then(|block| block.bullets.last_mut())
+        } else if let Some(open) = block.and_then(|current| current.bullets.last_mut())
             && place == Place::Bullet
             && text.starts_with("  ")
             && !text.trim().is_empty()

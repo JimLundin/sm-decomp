@@ -41,7 +41,10 @@ fn scroll_changes(read: Reader<'_>, at: RomAddress) -> Result<Vec<ScrollChange>,
     }
 }
 
-pub fn population(rom: Lorom<'_>, at: RomAddress) -> Result<(PlmPopulation, ScrollLists), Refused> {
+pub(crate) fn population(
+    rom: Lorom<'_>,
+    at: RomAddress,
+) -> Result<(PlmPopulation, ScrollLists), Refused> {
     let read = Reader::new(rom, "PLM population");
     let mut decoded = PlmPopulation::default();
     let mut lists = ScrollLists::default();
@@ -62,7 +65,10 @@ pub fn population(rom: Lorom<'_>, at: RomAddress) -> Result<(PlmPopulation, Scro
             DOWN_EXTENSION => PlmKind::Extension(Extension::Down),
             UP_EXTENSION => PlmKind::Extension(Extension::Up),
             MORPH_BALL => PlmKind::Item(ItemPlm::MorphBall, argument),
-            id => PlmKind::Unmodelled { id, argument },
+            unknown => PlmKind::Unmodelled {
+                id: unknown,
+                argument,
+            },
         };
         decoded.entries.push(PlmEntry { kind, x, y });
         cursor = next;

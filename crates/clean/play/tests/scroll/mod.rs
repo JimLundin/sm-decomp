@@ -594,8 +594,8 @@ fn geometric_contacts(report: &PlayerReport) -> Vec<Request> {
 }
 
 fn check_contacts(label: &str, expected: &[Contact], actual: &[Request]) {
-    let expected: Vec<_> = expected.iter().copied().map(Request::from).collect();
-    assert_eq!(actual, expected, "{label}: contacts");
+    let requests: Vec<_> = expected.iter().copied().map(Request::from).collect();
+    assert_eq!(actual, requests, "{label}: contacts");
 }
 
 fn complete(receivers: &mut Receivers<'_>, candidate: Candidate) -> Result<Carried, ScrollRefusal> {
@@ -671,7 +671,7 @@ pub(super) fn check(vector: &Vector) {
             "{label}: visits"
         );
         if let Some(name) = &cut.save {
-            saved.insert(
+            let _ = saved.insert(
                 name.clone(),
                 (installed.clone(), toml::to_string(&carried).unwrap()),
             );
@@ -939,7 +939,7 @@ fn a_pending_trigger_runs_while_both_player_and_camera_time_are_held() {
     let waiting = complete(&mut first, Candidate { carried, report }).unwrap();
     assert_eq!(waiting.blocks.screens.kinds[2], ScreenKind::Closed);
 
-    let report = waiting.player.held();
+    let held_report = waiting.player.held();
     let stopped_at = waiting.camera.position();
     let mut held = Receivers::new(&installed, waiting.camera, Run::Runs);
     held.camera_time = camera::CameraTime::Stopped;
@@ -947,7 +947,7 @@ fn a_pending_trigger_runs_while_both_player_and_camera_time_are_held() {
         &mut held,
         Candidate {
             carried: waiting,
-            report,
+            report: held_report,
         },
     )
     .unwrap();

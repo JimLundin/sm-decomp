@@ -181,16 +181,16 @@ fn unknown_areas_conditions_and_events_are_errors() {
         decode(Lorom::new(&image), SYNTHETIC),
         Err(Refused::new("header", Why::Unknown).in_record(&format!("room {SYNTHETIC:?}")))
     );
-    let mut image = synthetic();
-    put(&mut image, room_bank(0x800b), &[0x34, 0x12]);
+    let mut changed_image = synthetic();
+    put(&mut changed_image, room_bank(0x800b), &[0x34, 0x12]);
     assert_eq!(
-        decode(Lorom::new(&image), SYNTHETIC),
+        decode(Lorom::new(&changed_image), SYNTHETIC),
         Err(Refused::new("state condition", Why::Unknown).in_record(&format!("room {SYNTHETIC:?}")))
     );
-    let mut image = synthetic();
-    image[room_bank(0x800d)] = 0x16;
+    let mut alternate_image = synthetic();
+    alternate_image[room_bank(0x800d)] = 0x16;
     assert_eq!(
-        decode(Lorom::new(&image), SYNTHETIC),
+        decode(Lorom::new(&alternate_image), SYNTHETIC),
         Err(Refused::new("state condition", Why::Unknown).in_record(&format!("room {SYNTHETIC:?}")))
     );
 }
@@ -271,10 +271,10 @@ fn the_morph_ball_room_decodes_as_the_bank_log_says() {
     let blocks = &state.layers.layer1;
     assert_eq!(blocks.len(), room.size.blocks());
     assert_eq!(state.layers.layer2, None);
-    let (words, bts) = state.level.bytes[2..].split_at_checked(layer1).unwrap();
-    for ((block, word), bts) in blocks.iter().zip(words.as_chunks::<2>().0).zip(bts) {
+    let (words, attributes) = state.level.bytes[2..].split_at_checked(layer1).unwrap();
+    for ((block, word), attribute) in blocks.iter().zip(words.as_chunks::<2>().0).zip(attributes) {
         assert_eq!(&block.word().to_le_bytes(), word);
-        assert_eq!(block.kind.cartridge_bts(), Some(*bts));
+        assert_eq!(block.kind.cartridge_bts(), Some(*attribute));
     }
     assert_eq!(state.scroll_areas.len(), data::level::SCROLL_TABLE_BYTES);
     let mut kinds: Vec<u8> = blocks.iter().map(|block| block.kind.nybble()).collect();
@@ -343,7 +343,7 @@ fn every_room(image: Lorom<'_>) -> BTreeMap<u16, Vec<Condition>> {
             Err(error) => panic!("room {pointer:#06X}: {error:?}"),
         };
         append_room_targets(image, list, &room_headers, &mut todo);
-        rooms.insert(pointer, read);
+        let _ = rooms.insert(pointer, read);
     }
     rooms
 }

@@ -157,30 +157,30 @@ fn exact_receipt_metadata_and_observation_atoms_are_required() {
         baseline.check(&snapshot, &[forged]),
         Err(BaselineFault::Metadata(_))
     ));
-    let mut forged = result.clone();
-    forged.row.push_str("-other");
+    let mut altered = result.clone();
+    altered.row.push_str("-other");
     assert!(matches!(
-        baseline.check(&snapshot, &[forged]),
+        baseline.check(&snapshot, &[altered]),
         Err(BaselineFault::Metadata(_))
     ));
     let validated = baseline.validated(&snapshot).unwrap();
     let selected = std::slice::from_ref(&result.id);
-    let mut forged = result.clone();
-    forged.counts.outputs = 3;
+    let mut invalid = result.clone();
+    invalid.counts.outputs = 3;
     assert_eq!(
-        validated.check_selected(selected, &[forged]),
+        validated.check_selected(selected, &[invalid]),
         Err(BaselineFault::Counts(result.id.clone()))
     );
-    let mut forged = result.clone();
-    forged.outcome = Outcome::CheckpointFailure { cut: 156 };
+    let mut inconsistent = result.clone();
+    inconsistent.outcome = Outcome::CheckpointFailure { cut: 156 };
     assert_eq!(
-        validated.check_selected(selected, &[forged]),
+        validated.check_selected(selected, &[inconsistent]),
         Err(BaselineFault::Result(result.id.clone()))
     );
-    let mut forged = result.clone();
-    forged.observation_sha256 = "f".repeat(64);
+    let mut modified = result.clone();
+    modified.observation_sha256 = "f".repeat(64);
     assert_eq!(
-        validated.check_selected(selected, &[forged]),
+        validated.check_selected(selected, &[modified]),
         Err(BaselineFault::Digest(vec![Observed {
             id: result.id,
             observation_sha256: "f".repeat(64),

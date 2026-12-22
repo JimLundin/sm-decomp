@@ -67,9 +67,9 @@ fn boost_uses_the_chosen_queue_after_the_earlier_stride() {
         joined(FOOTSTEP, SoundGroup::Ambient, 1),
         joined(BOOSTING, SoundGroup::Ambient, 2),
     ];
-    let (after, actual) = batch.finish();
+    let (finished_state, actual) = batch.finish();
     assert_eq!(actual, reports);
-    assert_eq!(after.state(), &expected_after);
+    assert_eq!(finished_state.state(), &expected_after);
     check_staged(
         &bank,
         before,
@@ -102,9 +102,9 @@ fn five_waiting_uses_stage_three_pace_and_joins_the_boost() {
     assert_boost(after, Frames(3), 3);
 
     let reports = [joined(BOOSTING, SoundGroup::Contact, 5)];
-    let (after, actual) = batch.finish();
+    let (final_state, actual) = batch.finish();
     assert_eq!(actual, reports);
-    assert_eq!(after.state(), &expected_after);
+    assert_eq!(final_state.state(), &expected_after);
 }
 
 fn effect_bank(boost_queue: SoundGroup) -> EffectBank {
@@ -150,7 +150,7 @@ fn boost(
         let first_hold = first_holds[stage];
         *pace.0.first_mut().unwrap() = hold(first_hold);
     }
-    let library = Library {
+    let updated_library = Library {
         clips: BTreeMap::new(),
         pulse_colours: library.pulse_colours,
         paces,
@@ -167,7 +167,7 @@ fn boost(
     );
     let content = VectorContent {
         clips: vec![(frame.inputs.figure, &fixture)],
-        library: &library,
+        library: &updated_library,
     };
     let before = Appearance {
         animation: animation(4, 1, 3, 1),

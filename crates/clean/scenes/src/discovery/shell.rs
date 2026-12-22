@@ -4,7 +4,7 @@ use types::Pair;
 use crate::discovery::scene::FragmentContent;
 
 #[must_use]
-pub fn scatter(cohort: &[FragmentContent]) -> Fragments {
+pub(crate) fn scatter(cohort: &[FragmentContent]) -> Fragments {
     Fragments::gathered(cohort.iter().enumerate().map_while(|(index, content)| {
         Some(FlyingFragment {
             identity: PieceId(u8::try_from(index).ok()?),
@@ -14,7 +14,7 @@ pub fn scatter(cohort: &[FragmentContent]) -> Fragments {
     }))
 }
 
-pub fn fly(fragments: &mut Fragments, cohort: &[FragmentContent], floor_y: i32) {
+pub(crate) fn fly(fragments: &mut Fragments, cohort: &[FragmentContent], floor_y: i32) {
     fragments.update(|fragment| {
         let content = cohort.get(usize::from(fragment.identity.0))?;
         flown(fragment, content, floor_y)

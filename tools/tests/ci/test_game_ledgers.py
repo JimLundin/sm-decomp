@@ -6,15 +6,15 @@ lazy from pathlib import Path
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
-lazy from std.collections import OrderedMapping, ReadableSequence
+lazy from std.collections import OrderedMapping, OrderedSequence
 
-import sm_tools.ci.shell.game_boundary
-import sm_tools.ci.shell.literals
-from sm_tools.ci.core import game_boundary, literals
-from sm_tools.ci.core.literals import MOVE, REWRITE, Key, Sighting
-from sm_tools.ci.shell.game_boundary import parsed
-from sm_tools.repository.core.rust import holds_tests
-from sm_tools.shell.git import git
+import sm_tools.shell.interfaces.ci.game_boundary
+import sm_tools.shell.interfaces.ci.literals
+from sm_tools.core.ci import game_boundary, literals
+from sm_tools.core.ci.literals import MOVE, REWRITE, Key, Sighting
+from sm_tools.core.repository.rust import holds_tests
+from sm_tools.shell.interfaces.ci.game_boundary import parsed
+from sm_tools.shell.interfaces.git import git
 
 PRODUCTION: Final = "crates/game/src/production/"
 PLAYED: Final = f"{PRODUCTION}played.rs"
@@ -97,13 +97,15 @@ def test_the_platform_is_the_loader_the_loop_the_encoders_and_the_outputs() -> (
     outside = (
         "production.rs production/world.rs state/owned.rs exactly.rs framed.rs"
     )
-    assert all(map(game_boundary.platform, f"{inside} {outputs}".split()))
-    assert not any(map(game_boundary.platform, outside.split()))
+    phrases = f"{inside} {outputs}".split()
+    assert all(map(game_boundary.platform, phrases))
+    other_phrases = outside.split()
+    assert not any(map(game_boundary.platform, other_phrases))
 
 
 def found(
-    **modules: ReadableSequence[int],
-) -> OrderedMapping[str, ReadableSequence[int]]:
+    **modules: OrderedSequence[int],
+) -> OrderedMapping[str, OrderedSequence[int]]:
     return FrozenOrderedDict(
         (f"{PRODUCTION}{n}.rs", v) for n, v in modules.items()
     )
@@ -115,7 +117,7 @@ def ledger(**modules: int) -> OrderedMapping[str, int]:
     )
 
 
-def every(findings: ReadableSequence[str], text: str) -> bool:
+def every(findings: OrderedSequence[str], text: str) -> bool:
     return bool(findings) and all(text in finding for finding in findings)
 
 
@@ -123,50 +125,74 @@ def test_the_ledger_matches_the_code_and_only_shrinks() -> None:
     base = ledger(played=2)
     added = FrozenOrderedSet(((PLAYED, 12),))
     check = game_boundary.findings
+    initial = found(played=FrozenList((3, 9)))
     assert (
-        check(found(played=(3, 9)), added=NONE, ledger=base, at_base=base) == ()
+        check(
+            initial,
+            added=NONE,
+            ledger=base,
+            at_base=base,
+        )
+        == ()
     )
+    with_fade = found(played=FrozenList((3, 9)), fade=FrozenList())
     assert every(
         check(
-            found(played=(3, 9), fade=()), added=NONE, ledger=base, at_base=base
+            with_fade,
+            added=NONE,
+            ledger=base,
+            at_base=base,
         ),
         NEW,
     )
+    expanded = found(played=FrozenList((3, 9, 12)))
     assert every(
-        check(found(played=(3, 9, 12)), added=added, ledger=base, at_base=base),
+        check(
+            expanded,
+            added=added,
+            ledger=base,
+            at_base=base,
+        ),
         "lines 12.",
     )
+    reduced = found(played=FrozenList((3,)))
     assert every(
-        check(found(played=(3,)), added=NONE, ledger=base, at_base=base),
+        check(
+            reduced,
+            added=NONE,
+            ledger=base,
+            at_base=base,
+        ),
         "lower it",
     )
     assert (
         check(
-            found(played=(3,)),
+            reduced,
             added=NONE,
             ledger=ledger(played=1),
             at_base=base,
         )
         == ()
     )
+    removed = check(
+        FrozenOrderedDict[str, OrderedSequence[int]](),
+        added=NONE,
+        ledger=base,
+        at_base=base,
+    )
     assert every(
-        check(
-            FrozenOrderedDict[str, ReadableSequence[int]](),
-            added=NONE,
-            ledger=base,
-            at_base=base,
-        ),
+        removed,
         "remove it",
     )
     raised = check(
-        found(played=(3, 9, 12)),
+        expanded,
         added=NONE,
         ledger=ledger(played=3),
         at_base=base,
     )
     assert every(raised, "only shrinks")
     adds = check(
-        found(played=(3, 9), fade=()),
+        with_fade,
         added=NONE,
         ledger=ledger(played=2, fade=0),
         at_base=base,
@@ -175,7 +201,8 @@ def test_the_ledger_matches_the_code_and_only_shrinks() -> None:
 
 
 def test_the_written_ledger_counts_each_module_including_zero() -> None:
-    text = game_boundary.written(found(played=(3, 9), fade=()))
+    current = found(played=FrozenList((3, 9)), fade=FrozenList())
+    text = game_boundary.written(current)
     assert parsed(text) == ledger(fade=0, played=2)
     with pytest.raises(SystemExit):
         _ = parsed(f'["{PLAYED}"]\ndecisions = 2\nleaks = []\n')
@@ -240,7 +267,9 @@ def test_a_new_literal_fails_on_its_added_line_and_the_ledger_holds_the_rest() -
         f"literal: a.rs:9: `20` in `fn a` is new behaviour: {MOVE}. If the line"
         f" only moved, {REWRITE}"
     )
-    assert literals.findings(now, added, listed=held, at_base=held) == (new,)
+    assert literals.findings(
+        FrozenList(now), added, listed=held, at_base=held
+    ) == (new,)
 
 
 def test_the_ledger_lowers_with_the_code_and_never_grows() -> None:
@@ -287,8 +316,8 @@ def repo(tmp_path: Path) -> Path:
     _ = (tmp_path / BRIDGE).write_text("const BRANCH_SPIN: usize = 0x01;\n")
     git(str(tmp_path), "init", "-q", "-b", "main").check_returncode()
     assert (
-        sm_tools.ci.shell.literals.write(tmp_path)
-        == sm_tools.ci.shell.game_boundary.write(tmp_path)
+        sm_tools.shell.interfaces.ci.literals.write(tmp_path)
+        == sm_tools.shell.interfaces.ci.game_boundary.write(tmp_path)
         == 0
     )
     git(str(tmp_path), "add", "-A").check_returncode()
@@ -300,18 +329,18 @@ def repo(tmp_path: Path) -> Path:
 def test_an_added_bridge_literal_fails_even_after_rewriting_the_ledger(
     repo: Path,
 ) -> None:
-    check = sm_tools.ci.shell.literals.check
+    check = sm_tools.shell.interfaces.ci.literals.check
     assert check(repo, "HEAD") == 0
     spin = "const BRANCH_SPIN: usize = 0x01;\n"
     _ = (repo / BRIDGE).write_text(
         f"{spin}const BRANCH_SCREW_ATTACK: usize = 0x15;\n"
     )
     assert check(repo, "HEAD") == 1
-    assert sm_tools.ci.shell.literals.write(repo) == 0
+    assert sm_tools.shell.interfaces.ci.literals.write(repo) == 0
     assert check(repo, "HEAD") == 1
     _ = (repo / BRIDGE).write_text("")
     assert check(repo, "HEAD") == 1
-    assert sm_tools.ci.shell.literals.write(repo) == 0
+    assert sm_tools.shell.interfaces.ci.literals.write(repo) == 0
     assert check(repo, "HEAD") == 0
 
 
@@ -342,28 +371,35 @@ PLANTS: Final = (
 
 @pytest.mark.parametrize("plant", PLANTS)
 def test_game_boundary_fails_on_a_plant_even_after_rewriting_the_ledger(
-    repo: Path, capsys: pytest.CaptureFixture[str], plant: Plant
+    repo: Path,
+    capsys: pytest.CaptureFixture[str],
+    plant: Plant,
 ) -> None:
     path = plant.path
-    assert sm_tools.ci.shell.game_boundary.check(repo, "HEAD") == 0
+    assert sm_tools.shell.interfaces.ci.game_boundary.check(repo, "HEAD") == 0
     (repo / path).parent.mkdir(parents=True, exist_ok=True)
     _ = (repo / path).write_text(plant.text)
-    assert sm_tools.ci.shell.game_boundary.check(repo, "HEAD") == 1
+    assert sm_tools.shell.interfaces.ci.game_boundary.check(repo, "HEAD") == 1
     assert plant.first in capsys.readouterr().out
-    assert sm_tools.ci.shell.game_boundary.write(repo) == 0
-    assert sm_tools.ci.shell.game_boundary.check(repo, "HEAD") == 1
+    assert sm_tools.shell.interfaces.ci.game_boundary.write(repo) == 0
+    assert sm_tools.shell.interfaces.ci.game_boundary.check(repo, "HEAD") == 1
     assert plant.after_write in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
     ("ledger", "check"),
     FrozenList((
-        (literals.LEDGER, sm_tools.ci.shell.literals.check),
-        (game_boundary.LEDGER, sm_tools.ci.shell.game_boundary.check),
+        (literals.LEDGER, sm_tools.shell.interfaces.ci.literals.check),
+        (
+            game_boundary.LEDGER,
+            sm_tools.shell.interfaces.ci.game_boundary.check,
+        ),
     )),
 )
 def test_a_malformed_working_ledger_exits_cleanly(
-    repo: Path, ledger: str, check: Callable[[Path, str], int]
+    repo: Path,
+    ledger: str,
+    check: Callable[[Path, str], int],
 ) -> None:
     _ = (repo / ledger).write_text("invalid = false\n", encoding="utf-8")
     with pytest.raises(SystemExit):
@@ -377,4 +413,4 @@ def test_an_unreadable_historical_ledger_exits_cleanly(repo: Path) -> None:
     tree = git(str(repo), "write-tree").stdout.strip()
     git(str(repo), "restore", "--source=HEAD", "--", path).check_returncode()
     with pytest.raises(SystemExit):
-        _ = sm_tools.ci.shell.game_boundary.check(repo, tree)
+        _ = sm_tools.shell.interfaces.ci.game_boundary.check(repo, tree)

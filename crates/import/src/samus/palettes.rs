@@ -19,12 +19,12 @@ pub fn import(rom: Lorom<'_>) -> Result<SamusPalettes, Refused> {
     let beams = (0..COMBINATIONS)
         .map(|bits| {
             let name = format!("Samus beam palette {bits}");
-            let read = read.record(&name);
-            let entry = read.advance(BEAM_POINTERS, usize::from(bits) * 2)?;
-            let at = RomAddress::new(BEAM_POINTERS.bank, read.word(entry)?);
+            let record_reader = read.record(&name);
+            let entry = record_reader.advance(BEAM_POINTERS, usize::from(bits) * 2)?;
+            let at = RomAddress::new(BEAM_POINTERS.bank, record_reader.word(entry)?);
             Ok(BeamPalette {
                 beams: beams(bits),
-                palette: read.palette(at)?,
+                palette: record_reader.palette(at)?,
             })
         })
         .collect::<Result<_, Refused>>()?;

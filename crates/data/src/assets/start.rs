@@ -89,7 +89,7 @@ impl Starts {
 
     pub(crate) fn validate(&self) -> Result<(), InvalidContent> {
         for name in [NamedStart::StationStart, NamedStart::LandingSite] {
-            self.by_name[name].ok_or(InvalidContent::NamedStart(name))?;
+            let _ = self.by_name[name].ok_or(InvalidContent::NamedStart(name))?;
         }
         Ok(())
     }

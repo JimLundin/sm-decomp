@@ -211,7 +211,7 @@ fn tile_and_slope_encodings_round_trip_named_fields() {
             x_flip,
             y_flip,
         };
-        let bytes = canonical::try_to_bytes(&slope).unwrap();
-        assert_eq!(canonical::from_bytes(&bytes), Ok(slope));
+        let encoded_slope = canonical::try_to_bytes(&slope).unwrap();
+        assert_eq!(canonical::from_bytes(&encoded_slope), Ok(slope));
     }
 }

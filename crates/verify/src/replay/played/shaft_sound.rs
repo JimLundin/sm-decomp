@@ -21,7 +21,9 @@ pub(crate) fn service(
 ) -> game::production::played::passage::RoomSoundService {
     use game::production::played::passage::RoomSoundService;
     match trace {
-        Some(trace) if super::finished(current) => RoomSoundService::Ambient(trace.reply(cut)),
+        Some(finished_trace) if super::finished(current) => {
+            RoomSoundService::Ambient(finished_trace.reply(cut))
+        }
         Some(_) | None => RoomSoundService::All(sound::EffectService::Withheld),
     }
 }

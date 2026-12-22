@@ -32,7 +32,7 @@ fn expected(
         0 if kind_and_look == 0 => None,
         WALL_JUMP_DUST => {
             let [look, _] = kind_and_look.to_le_bytes();
-            let look = match look {
+            let selected = match look {
                 0 => DustLook::First,
                 1 => DustLook::Second,
                 2 => DustLook::Third,
@@ -47,7 +47,7 @@ fn expected(
             Some((
                 word(record, SLOT_3_X)?,
                 word(record, SLOT_3_Y)?,
-                look,
+                selected,
                 word(record, SLOT_3_CLOCK)?,
             ))
         }

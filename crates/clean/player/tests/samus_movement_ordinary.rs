@@ -218,11 +218,11 @@ fn first_ordinary_cut_after_the_getaway_releases() {
     let prior = signal.travelled;
     assert_eq!(prior[Direction::Right], TravelDistance(Wrapping(0x3000)));
 
-    let start = continue_after_restore(&mut samus, prior, |samus| {
-        let mut body = |pose| content.body(pose);
-        let turn = player::movement::MovementTurn::new(&frame, &mut body, &content, &rules);
-        let moves = samus.moves(turn).unwrap();
-        samus.react(moves, None).unwrap()
+    let start = continue_after_restore(&mut samus, prior, |restored| {
+        let mut body_of = |pose| content.body(pose);
+        let turn = player::movement::MovementTurn::new(&frame, &mut body_of, &content, &rules);
+        let start_moves = restored.moves(turn).unwrap();
+        restored.react(start_moves, None).unwrap()
     });
     assert_eq!(start.travelled, TravelledDistances::fresh().travels);
     assert_eq!(samus.getaway, Getaway::Travelling(Side::Left));
@@ -243,11 +243,11 @@ fn first_ordinary_cut_after_the_getaway_releases() {
         }]),
         ..content
     };
-    let release = continue_after_restore(&mut samus, start.travelled, |samus| {
-        let mut body = |pose| wall.body(pose);
-        let turn = player::movement::MovementTurn::new(&frame, &mut body, &wall, &rules);
-        let moves = samus.moves(turn).unwrap();
-        samus.react(moves, None).unwrap()
+    let release = continue_after_restore(&mut samus, start.travelled, |resumed| {
+        let mut wall_body = |pose| wall.body(pose);
+        let turn = player::movement::MovementTurn::new(&frame, &mut wall_body, &wall, &rules);
+        let release_moves = resumed.moves(turn).unwrap();
+        resumed.react(release_moves, None).unwrap()
     });
     assert_eq!(samus.getaway, Getaway::Idle);
     assert_eq!(samus.run.speed, types::ZERO);
@@ -262,22 +262,21 @@ fn first_ordinary_cut_after_the_getaway_releases() {
     );
     assert_eq!(release.travelled[Direction::Down], TravelDistance::ZERO);
 
-    let frame = MovementFrame {
+    let next_frame = MovementFrame {
         pad: button::JUMP,
         ..frame
     };
-    let moves = samus
-        .moves(player::movement::MovementTurn::new(
-            &frame, &mut body, &wall, &rules,
-        ))
+    let next_turn = player::movement::MovementTurn::new(&next_frame, &mut body, &wall, &rules);
+    let next_moves = samus.moves(next_turn).unwrap();
+    let continued = samus
+        .react_after_draw(next_moves, None, JumpButton::Up)
         .unwrap();
-    let ordinary = samus.react_after_draw(moves, None, JumpButton::Up).unwrap();
     assert_eq!(samus.pose.action, Action::Landing(LandedFrom::Jump));
     assert_eq!(samus.jump_held.frames.0, 0);
     assert_eq!(samus.jump_held.before, FrameBefore::LandedOrEnded);
-    assert_eq!(ordinary.pose_change, Some(samus.pose));
-    assert!(ordinary.floor_response.is_some());
-    assert_eq!(ordinary.travelled, TravelledDistances::fresh().travels);
+    assert_eq!(continued.pose_change, Some(samus.pose));
+    assert!(continued.floor_response.is_some());
+    assert_eq!(continued.travelled, TravelledDistances::fresh().travels);
 }
 
 fn continue_after_restore(
@@ -423,11 +422,11 @@ fn an_active_frame_after_a_passage_counts_against_the_last_draw() {
         let mut drawn = standing(case.start);
         let turn = player::movement::MovementTurn::new(&frame, &mut body, &content, &rules);
         let moves = drawn.moves(turn).unwrap();
-        drawn.react_after_draw(moves, None, case.last_draw).unwrap();
+        let _ = drawn.react_after_draw(moves, None, case.last_draw).unwrap();
         let mut ordinary = standing(case.start);
-        let turn = player::movement::MovementTurn::new(&frame, &mut body, &content, &rules);
-        let moves = ordinary.moves(turn).unwrap();
-        ordinary.react(moves, None).unwrap();
+        let next_turn = player::movement::MovementTurn::new(&frame, &mut body, &content, &rules);
+        let continued_moves = ordinary.moves(next_turn).unwrap();
+        let _ = ordinary.react(continued_moves, None).unwrap();
         let name = case.name;
         assert_eq!(drawn.jump_held.frames.0, case.after_draw, "{name}");
         assert_eq!(ordinary.jump_held.frames.0, case.ordinary, "{name}");
@@ -475,7 +474,7 @@ fn a_passage_then_an_active_frame_keep_one_history() {
             &frame, &mut body, &content, &rules,
         ))
         .unwrap();
-    samus
+    let _ = samus
         .react_after_draw(moves, None, history.last_draw)
         .unwrap();
     assert_eq!(samus.jump_held.frames.0, 0);

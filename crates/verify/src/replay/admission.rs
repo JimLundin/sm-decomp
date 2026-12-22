@@ -101,7 +101,7 @@ fn audio(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let Start::NativeSeed { path, sha256 } = &case.start else {
         return Err(data_failure(None, "audio start contract"));
     };
-    let path = if path.is_absolute() {
+    let absolute = if path.is_absolute() {
         path.clone()
     } else {
         sources.native.join(path)
@@ -109,10 +109,10 @@ fn audio(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let (packet, arm) = case.audio_declaration()?;
     let origin = audio::room_load::Origin::load(sources, packet, arm, sha256)?;
     let (input_tape, expected_tape) =
-        audio::load(&path, sha256, case.end.cut_inclusive, (packet, arm)).map_err(|fault| {
+        audio::load(&absolute, sha256, case.end.cut_inclusive, (packet, arm)).map_err(|fault| {
             match fault {
                 audio::ProviderFault::Admission(source) => data_failure(None, source),
-                audio::ProviderFault::Observation(fault) => fault,
+                audio::ProviderFault::Observation(observation) => observation,
                 audio::ProviderFault::Pin => data_failure(None, "native fixture pin"),
                 audio::ProviderFault::Missing => data_failure(None, "native fixture file"),
             }

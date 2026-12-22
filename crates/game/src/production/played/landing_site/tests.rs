@@ -93,9 +93,9 @@ fn the_landing_checkpoint_checks_sprite_progress_and_colour_rows() {
             colour_row
         );
     }
-    let invalid = canonical::try_to_bytes(&8_u8).unwrap();
+    let bad_row = canonical::try_to_bytes(&8_u8).unwrap();
     assert_eq!(
-        canonical::from_bytes::<ColourRow>(&invalid),
+        canonical::from_bytes::<ColourRow>(&bad_row),
         Err(canonical::DecodeError::Refused)
     );
 }

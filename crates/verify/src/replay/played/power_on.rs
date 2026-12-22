@@ -138,8 +138,8 @@ pub(crate) fn play(
             continue;
         }
         let witness = CartridgeWitness::new(run.cartridge()?)?;
-        let flight = super::flight::Run::running(run.production, witness);
-        let owners = flight.owners()?;
+        let running = super::flight::Run::running(run.production, witness);
+        let owners = running.owners()?;
         let music = owners.opening.music();
         if let Err(outcome) = super::health::compare(&current.wram, &owners.arrival.health, cut)
             .and_then(|()| {
@@ -156,7 +156,7 @@ pub(crate) fn play(
             return Ok(rows.report((row, start), &[], (held, Stop::End)));
         }
         let (more, stop) = super::flight::fly(
-            flight,
+            running,
             rows,
             &run.content,
             super::rows::Playback::new(current, run.controller, cut.saturating_add(1)..=end),
@@ -383,9 +383,9 @@ impl Run {
 
     fn begin(rom: &Path, rows: &Rows<'_>, row: &str) -> Result<Self, Outcome> {
         let (content, intro) = super::ordinary::Content::with_intro(rom)?;
-        let content = std::rc::Rc::new(content);
-        let rom = &content.rom;
-        let assets = &content.assets;
+        let shared_content = std::rc::Rc::new(content);
+        let image = &shared_content.rom;
+        let assets = &shared_content.assets;
         let scenes = Scenes::from_import(assets, intro, Part::Opening);
         let production = Production::start(assets, RULES)
             .map_err(|fault| data_failure(Some(0), &crate::replay::failure_text(&fault)))?;
@@ -393,18 +393,18 @@ impl Run {
         else {
             return Err(data_failure(Some(0), "expected an opening"));
         };
-        let admitted = Arc::clone(admitted);
+        let shared = Arc::clone(admitted);
         Ok(Self {
             production,
             outgoing: None,
-            content: content.clone(),
+            content: shared_content.clone(),
             extra_finished: rows.extra_finished()?,
             timing: rows.witnesses()?.front_end()?.clone(),
             row: row.to_owned(),
-            admitted,
+            admitted: shared,
             scenes,
-            encounter_picture: encounter_picture::Expectations::new(rom.lorom())?,
-            missile_observations: crate::replay::intro_missiles::Expected::load(rom.lorom())?,
+            encounter_picture: encounter_picture::Expectations::new(image.lorom())?,
+            missile_observations: crate::replay::intro_missiles::Expected::load(image.lorom())?,
             discovery_observations: crate::replay::discovery::Played::default(),
             ended: None,
             controller: Controller::default(),
@@ -499,7 +499,7 @@ impl Run {
         )?;
         self.compare_music(&report, observed, window)?;
         self.compare_intro_publication(&report, observed)?;
-        let work = ModelWork::FrontEnd {
+        let front_end_work = ModelWork::FrontEnd {
             turns_finished: work,
             sound_requests: report.sounds.len(),
         };
@@ -525,7 +525,7 @@ impl Run {
                 Err(data_failure(Some(cut), "played front end back at power-on"))
             }
         }?;
-        Ok((report.music.active, report.ceres_flight, work))
+        Ok((report.music.active, report.ceres_flight, front_end_work))
     }
 
     fn advance(
@@ -673,9 +673,9 @@ impl Run {
                 field: "front-end.intro-encounter-draw".into(),
             });
         }
-        let (expected, actual) =
+        let (expected_composite, actual_composite) =
             super::intro::flashback_composite_row(observed.record, &intro.scene.colours)?;
-        differs(&[expected], &[actual], cut)
+        differs(&[expected_composite], &[actual_composite], cut)
     }
 
     fn compare_screens(
@@ -781,10 +781,10 @@ impl Run {
                 .map_err(|outcome| super::at(cut, outcome))?;
         }
         if matches!(record.video_frame, 2331 | 2335) && observed.finished() {
-            let (expected, actual) =
+            let (expected_flashback, actual_flashback) =
                 super::intro::flashback_composite_row(record, &intro_frame.intro.scene.colours)?;
-            pairs.expected.push(expected);
-            pairs.actual.push(actual);
+            pairs.expected.push(expected_flashback);
+            pairs.actual.push(actual_flashback);
         }
         let actors = &intro_frame.intro.actors;
         let fight = match &actors.rooms {
@@ -809,7 +809,7 @@ impl Run {
             .as_ref()
             .ok_or_else(|| data_failure(Some(cut), "power-on intro room content"))?;
         let visibility = crate::replay::intro_rooms::fight_visibility(&record.wram)?;
-        let (expected, actual) = crate::replay::intro_rooms::populated(
+        let (expected_population, actual_population) = crate::replay::intro_rooms::populated(
             room,
             &content.room.rooms,
             &record.wram,
@@ -821,24 +821,26 @@ impl Run {
                 (FightVisibility::InFront, _) => Some(rooms::Start::Fight),
             },
         )?;
-        pairs.expected.extend(expected);
-        pairs.actual.extend(actual);
+        pairs.expected.extend(expected_population);
+        pairs.actual.extend(actual_population);
         let encounter = actors
             .battle
             .as_ref()
             .filter(|_| fight == FightVisibility::InFront)
             .map(|battle| &battle.encounter);
-        let fight = match picture {
+        let active_fight = match picture {
             Some(scenes::intro::ScenePicture::Discovery) => FightVisibility::Hidden,
             _ => visibility,
         };
-        let (expected, actual) = crate::replay::flashback::played_state(record, fight, encounter)?;
-        pairs.expected.extend(expected);
-        pairs.actual.extend(actual);
-        let (expected, actual) = crate::replay::intro_rooms::opening_fields(actors, &record.wram)?;
-        pairs.expected.extend(expected);
-        pairs.actual.extend(actual);
-        let (expected, actual) = self
+        let (expected_station, actual_station) =
+            crate::replay::flashback::played_state(record, active_fight, encounter)?;
+        pairs.expected.extend(expected_station);
+        pairs.actual.extend(actual_station);
+        let (expected_opening, actual_opening) =
+            crate::replay::intro_rooms::opening_fields(actors, &record.wram)?;
+        pairs.expected.extend(expected_opening);
+        pairs.actual.extend(actual_opening);
+        let (expected_scene, actual_scene) = self
             .discovery_observations
             .compared(
                 crate::replay::discovery::NativeCut {
@@ -857,8 +859,8 @@ impl Run {
                 observed.ending,
             )
             .map_err(|outcome| super::at(cut, outcome))?;
-        pairs.expected.extend(expected);
-        pairs.actual.extend(actual);
+        pairs.expected.extend(expected_scene);
+        pairs.actual.extend(actual_scene);
         self.compare_weapons(intro_frame, observed, &mut pairs)?;
         Ok(pairs)
     }

@@ -191,14 +191,15 @@ fn room_play_sees_the_start_and_the_last_visible_frame() {
 
     state.intro.stage = IntroStage::OutOfFight;
     state.intro.dissolve = 1;
-    let room = begin_frame(&mut state.intro, AdvancePress::None, &NONE_WAITS, script);
-    assert_eq!(room.state().dissolve, 0);
-    assert_eq!(room.state().fight, FightVisibility::InFront);
+    let frame_room = begin_frame(&mut state.intro, AdvancePress::None, &NONE_WAITS, script);
+    assert_eq!(frame_room.state().dissolve, 0);
+    assert_eq!(frame_room.state().fight, FightVisibility::InFront);
     assert!(
-        room.requests()
+        frame_room
+            .requests()
             .eq([FlashbackRequest::HideFightSamusAndShots])
     );
-    let report = room.finish(EncounterReplies::QUIET);
+    let report = frame_room.finish(EncounterReplies::QUIET);
     assert_eq!(state.intro.fight, FightVisibility::Hidden);
     assert!(report.events.contains(&IntroEvent::Flashback(
         FlashbackRequest::HideFightSamusAndShots

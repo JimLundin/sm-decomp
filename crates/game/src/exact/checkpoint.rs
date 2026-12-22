@@ -3,33 +3,35 @@ use crate::{IntroState, ModeState, State};
 use canonical::CheckpointBytes;
 use flow::modes::SavedOpeningMusicState;
 
-pub fn restore_seed(
+pub(crate) fn restore_seed(
     content: &ProductionContent,
     state: &CheckpointBytes,
     selection: Selection,
 ) -> Result<Box<State>, AdmissionFault> {
     let world = canonical::from_bytes::<Box<State<SavedOpeningMusicState>>>(state)
         .map_err(AdmissionFault::Checkpoint)?;
-    let mut world = restore_music(*world, content)?;
+    let mut restored_world = restore_music(*world, content)?;
     if selection.contains(System::Scene)
-        && let Some(SceneContent::IntroRooms(content)) = &content.scene
-        && let Some(ModeState::Intro(IntroState::Rooms(state))) = &mut world.mode
+        && let Some(SceneContent::IntroRooms(intro_content)) = &content.scene
+        && let Some(ModeState::Intro(IntroState::Rooms(rooms_state))) = &mut restored_world.mode
     {
-        let movement = world
+        let movement = restored_world
             .movement
             .as_ref()
             .ok_or(AdmissionFault::MissingSystemState(System::Movement))?;
-        state
-            .restore_movement(movement, content)
+        rooms_state
+            .restore_movement(movement, intro_content)
             .map_err(AdmissionFault::IntroRooms)?;
     }
     if selection.contains(System::Scene)
-        && let Some(SceneContent::FrontEnd(content)) = &content.scene
-        && let Some(ModeState::FrontEnd(state)) = &mut world.mode
+        && let Some(SceneContent::FrontEnd(front_end_content)) = &content.scene
+        && let Some(ModeState::FrontEnd(front_end_state)) = &mut restored_world.mode
     {
-        state.reattach(content).map_err(AdmissionFault::FrontEnd)?;
+        front_end_state
+            .reattach(front_end_content)
+            .map_err(AdmissionFault::FrontEnd)?;
     }
-    Ok(Box::new(world))
+    Ok(Box::new(restored_world))
 }
 
 pub(crate) fn save_world(world: &State) -> Result<CheckpointBytes, canonical::EncodeError> {
@@ -53,7 +55,7 @@ fn restore_music(
         cartridge,
         frame_clock,
     } = world;
-    let mode = match (mode, &content.scene) {
+    let active_mode = match (mode, &content.scene) {
         (None, _) => None,
         (Some(ModeState::Intro(intro)), scene) => Some(ModeState::Intro(match intro {
             IntroState::Missiles(state) => IntroState::Missiles(state),
@@ -71,15 +73,15 @@ fn restore_music(
                 IntroState::Script(Box::new(restored))
             }
         })),
-        (Some(ModeState::FrontEnd(state)), Some(SceneContent::FrontEnd(content))) => {
+        (Some(ModeState::FrontEnd(state)), Some(SceneContent::FrontEnd(front_end))) => {
             Some(ModeState::FrontEnd(Box::new(
                 state
-                    .restore_music(content)
+                    .restore_music(front_end)
                     .map_err(AdmissionFault::FrontEnd)?,
             )))
         }
-        (Some(ModeState::CeresFlight(state)), Some(SceneContent::CeresFlight(content))) => Some(
-            ModeState::CeresFlight(Box::new(state.restore_music(content)?)),
+        (Some(ModeState::CeresFlight(state)), Some(SceneContent::CeresFlight(flight))) => Some(
+            ModeState::CeresFlight(Box::new(state.restore_music(flight)?)),
         ),
         (Some(ModeState::Escape(state)), _) => Some(ModeState::Escape(state)),
         (Some(ModeState::Played(state)), _) => Some(ModeState::Played(state)),
@@ -91,7 +93,7 @@ fn restore_music(
     Ok(State {
         movement,
         figure,
-        mode,
+        mode: active_mode,
         appearance,
         camera,
         progress,
@@ -136,11 +138,11 @@ pub(crate) mod departure {
         state: impl Borrow<DepartureState>,
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
-        let state = state.borrow();
+        let borrowed = state.borrow();
         StoredDeparture {
-            scene: state.scene,
-            next_cut: state.next_cut,
-            entry_door: stored_door(state.entry_door),
+            scene: borrowed.scene,
+            next_cut: borrowed.next_cut,
+            entry_door: stored_door(borrowed.entry_door),
         }
         .serialize(serializer)
     }

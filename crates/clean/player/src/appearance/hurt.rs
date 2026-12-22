@@ -25,7 +25,7 @@ const HURT_SOUND_COUNT: u8 = 2;
 
 const SPIN_AGAIN_COUNT: u8 = 40;
 
-pub type Pulse = (HurtCount, Option<RowColours>, Option<EffectOffer>);
+pub(crate) type Pulse = (HurtCount, Option<RowColours>, Option<EffectOffer>);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Pulsed;
@@ -33,7 +33,7 @@ pub struct Pulsed;
 pub type PulseOutcome = Result<Pulsed, Unrecognized>;
 
 #[must_use]
-pub fn pushed(count: HurtCount, inputs: &Inputs) -> HurtCount {
+pub(crate) fn pushed(count: HurtCount, inputs: &Inputs) -> HurtCount {
     if inputs.moves.contains(MoveEvent::PushStarted) {
         HurtCount::STRUCK
     } else {
@@ -41,7 +41,7 @@ pub fn pushed(count: HurtCount, inputs: &Inputs) -> HurtCount {
     }
 }
 
-pub fn pulse(
+pub(crate) fn pulse(
     count: HurtCount,
     observed: PulseObservations,
     inputs: &Inputs,
@@ -71,13 +71,17 @@ pub fn pulse(
 }
 
 #[must_use]
-pub fn drawn(count: HurtCount, kept: WholeEnergy, energy: WholeEnergy) -> (HurtCount, WholeEnergy) {
-    let count = if energy < kept && !count.pulsing() {
+pub(crate) fn drawn(
+    count: HurtCount,
+    kept: WholeEnergy,
+    energy: WholeEnergy,
+) -> (HurtCount, WholeEnergy) {
+    let next_count = if energy < kept && !count.pulsing() {
         HurtCount::STRUCK
     } else {
         count
     };
-    (count, energy)
+    (next_count, energy)
 }
 
 fn tint(count: HurtCount) -> Option<PulseTint> {

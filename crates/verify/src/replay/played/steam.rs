@@ -101,7 +101,7 @@ fn read_vent(wram: &[u8], slot: u16, place: Place) -> Result<Reading, Outcome> {
     let read = |field: SlotField| {
         source::ENEMY_DATA
             .word(field, slot)
-            .and_then(|field| field.read(wram))
+            .and_then(|descriptor| descriptor.read(wram))
             .map_err(|_| bad())
     };
     let (facing, list, first_figure): (_, u16, u16) = match read(source::ENEMY_PARAMETER_1)? {
@@ -211,28 +211,4 @@ pub(crate) fn actual_hit(hit: Option<Hit>) -> Result<Observation, Outcome> {
 pub(crate) mod mounted_picture;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn matching_vent_art_preserves_the_show_number_and_full_hold() {
-        let observed = |row, hold| {
-            let puff = Reading {
-                facing: VentFacing::Right,
-                position: Pair {
-                    x: Wrapping(4),
-                    y: Wrapping(7),
-                },
-                picture: Picture::Puff(
-                    row,
-                    PuffFigure::new(1).unwrap(),
-                    Frames::new(hold).unwrap(),
-                ),
-            };
-            state(std::iter::once(Ok(puff))).unwrap()
-        };
-        let held = observed(1, 300);
-        assert_ne!(held, observed(2, 300));
-        assert_ne!(held, observed(1, 44));
-    }
-}
+mod tests;

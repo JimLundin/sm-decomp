@@ -420,7 +420,7 @@ impl State {
         let clock_picture =
             room_video.draw_clock(content, samples.hud_outputs().countdown.picture, *timing)?;
         let play::OrdinaryDoors {
-            candidate,
+            candidate: selected,
             camera,
             body: (body, shaft_picture),
             hud_state,
@@ -438,7 +438,7 @@ impl State {
             mut enemies,
             health,
             ..
-        } = candidate;
+        } = selected;
         let mut her = player.report;
 
         let picture = shaft::composition::PictureFrame {
@@ -455,7 +455,7 @@ impl State {
             (&mut enemies, content),
             (&hud_state, shaft_picture, picture),
         )?;
-        let (doors, room, report) = doors.into_parts().map_err(Fault::UnansweredRoomLoad)?;
+        let (door_state, room, report) = doors.into_parts().map_err(Fault::UnansweredRoomLoad)?;
         let effects =
             frame::ordinary_effects(sound, admitted, &her, (health.warning_sound, &hud_outputs))?;
         self.sender = effects.sender.into_state();
@@ -465,7 +465,7 @@ impl State {
         self.samus.played(samus, &her, JumpButton::of(inputs.held));
         self.station.pad_and_cover = pad_and_cover;
         self.camera = camera;
-        self.passage.doors = doors;
+        self.passage.doors = door_state;
         self.palette = room.palettes;
         sinks
             .display
@@ -579,8 +579,8 @@ impl State {
             PictureSinks,
         ),
     ) {
-        if let Some(uploads) = uploads {
-            room_video.video.batch.samus_tiles = uploads;
+        if let Some(pending) = uploads {
+            room_video.video.batch.samus_tiles = pending;
         }
         self.prepare_play_picture(
             room_video,
@@ -795,7 +795,7 @@ impl State {
             (content, sinks.display),
         )?;
         Self::queue_ridley_ribs(room_video, &enemies, content)?;
-        let ridley_placed = taken.as_ref().and_then(|taken| taken.placed.ridley.clone());
+        let ridley_placed = taken.as_ref().and_then(|turn| turn.placed.ridley.clone());
         self.quake = self.passage_quake(
             enemies.quake,
             (taken.as_ref(), ridley_placed.as_ref()),
@@ -803,7 +803,7 @@ impl State {
         );
         let shaft_overlay_placement = taken
             .as_ref()
-            .and_then(|taken| taken.placed.shaft_placement)
+            .and_then(|turn| turn.placed.shaft_placement)
             .map(|placement| placement.upload);
         self.station.passed(&mut enemies, taken);
         let (doors, _, report) = exports.into_parts().map_err(Fault::UnansweredRoomLoad)?;
@@ -819,7 +819,7 @@ impl State {
             .stage(|| self.prepare_room_palette(room_video, passing.timing));
         *clock = clock.after(report.finishing, random);
         room_video.clock_picture = clock_picture;
-        self.hud.out_of_play(&out_of_play);
+        let _ = self.hud.out_of_play(&out_of_play);
         self.finish_passage(doors, &report);
         Ok(Outputs {
             effects: effects.offers,

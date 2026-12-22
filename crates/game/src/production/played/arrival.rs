@@ -100,13 +100,11 @@ impl super::State {
         } else {
             None
         };
-        let status_bar_up = report
-            .as_ref()
-            .and_then(|report| report.status_bar_up.as_ref());
+        let status_bar_up = report.as_ref().and_then(|hud| hud.status_bar_up.as_ref());
         let opening = status_bar_up
             .map(|_| self.new_file_status_bar((*clock, progress), content, rules))
             .transpose()?;
-        if report.iter().any(|report| report.arrival.is_some())
+        if report.iter().any(|update| update.arrival.is_some())
             && arrival.status_bar != StatusBarWait::Up
         {
             return Err(Fault::HudStartup);
@@ -116,21 +114,21 @@ impl super::State {
             (passing.admitted.start, passing.timing, display),
             content,
         )?;
-        if let Some(opening) = &opening {
-            room_video.opening_hud(opening, display)?;
+        if let Some(active) = &opening {
+            room_video.opening_hud(active, display)?;
         }
         display.stage(|| room_video.video.publish_oam(passing.timing.publishes));
         self.arrival.arrival = arrival;
         if let Some(up) = status_bar_up {
             self.palette.target.0 = up.goal.0;
         }
-        let upper_row = opening.map(|opening| {
+        let upper_row = opening.map(|visible| {
             let explored = self.hud.explored;
-            self.hud = opening.state;
+            self.hud = visible.state;
             self.hud.explored = explored;
-            opening.upper_row
+            visible.upper_row
         });
-        if let Some(arrived) = report.and_then(|report| report.arrival) {
+        if let Some(arrived) = report.and_then(|passage| passage.arrival) {
             let samus = &mut self.samus.movement;
             samus.position.x = types::fixed(arrived.place.x, 0);
             samus.position.y = types::fixed(arrived.place.y, 0);
@@ -256,7 +254,7 @@ impl super::State {
                 room_video
                     .queue_beam_tiles(beam)
                     .ok_or(Fault::ArrivalGraphics)?;
-                room_video.publish_room(None, display)?;
+                let _ = room_video.publish_room(None, display)?;
             }
             Readiness::RoomEffects => {
                 room_video
@@ -267,7 +265,7 @@ impl super::State {
                 room_video
                     .queue_enemy_tiles()
                     .ok_or(Fault::ArrivalGraphics)?;
-                room_video.publish_room(None, display)?;
+                let _ = room_video.publish_room(None, display)?;
             }
             Readiness::EnemyActors if timing.work_done.is_ready() => {
                 self.prepare_actor_graphics(room_video, content, display)?;

@@ -29,7 +29,7 @@ pub(crate) fn compare(
     let ridley_room = crate::source::ROOM_PTR.read(&frame.current.wram).ok() == Some(0xe0b5);
     if ridley_room
         && origin(frame.previous) != origin(frame.current)
-        && matches!(&span, Some(span) if span.is_empty())
+        && matches!(&span, Some(range) if range.is_empty())
     {
         return Err(differs("drawn"));
     }
@@ -41,22 +41,24 @@ pub(crate) fn compare(
     else {
         return Ok(());
     };
-    let Some(span) = span.filter(|span| {
-        span.start <= span.end && span.end <= OAM_SPRITES && span.len() == native.len()
+    let Some(active) = span.filter(|candidate| {
+        candidate.start <= candidate.end
+            && candidate.end <= OAM_SPRITES
+            && candidate.len() == native.len()
     }) else {
         return Err(differs("piece-count"));
     };
     compare_picture(
         &video.batch.oam,
         crate::source::OAM.read(&frame.current.wram).ok(),
-        span.clone(),
+        active.clone(),
         native.clone(),
     )
     .map_err(|slot| differs(&format!("prepared[{slot}]")))?;
     compare_picture(
         &video.memory.oam,
         Some(&frame.current.oam),
-        span,
+        active,
         native.clone(),
     )
     .map_err(|slot| differs(&format!("physical[{slot}]")))?;
@@ -205,11 +207,11 @@ fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
         Playback::new(seed, controller, 7..=15),
         (),
         |(), turn, _| {
-            turn.advance_checked(&mut run)?;
-            let video = &run.view()?.video.video;
+            let _ = turn.advance_checked(&mut run)?;
+            let current_video = &run.view()?.video.video;
             for (name, range) in &strips {
                 let expected = &turn.current.vram[range.clone()];
-                let actual = &video.memory.vram.as_slice()[range.clone()];
+                let actual = &current_video.memory.vram.as_slice()[range.clone()];
                 compared_strip(turn.cut, name, expected, actual)?;
                 changed = changed
                     .saturating_add(usize::from(&turn.previous.vram[range.clone()] != expected));

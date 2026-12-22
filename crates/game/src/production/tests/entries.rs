@@ -29,9 +29,9 @@ fn progress_carries_ordered_world_reports_through_a_checkpoint() {
         production.advance(reports.as_slice().into()),
         Ok(expected.clone())
     );
-    let saved = production.save().unwrap();
+    let checkpoint = production.save().unwrap();
     let mut restored = Production::restore(
-        &saved,
+        &checkpoint,
         crate::production::Content::default(),
         crate::production::Rules::default(),
     )

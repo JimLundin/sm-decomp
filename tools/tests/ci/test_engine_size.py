@@ -3,7 +3,7 @@ from typing import Final
 
 from std.collections import FrozenList
 
-from sm_tools.ci.core.engine_size import (
+from sm_tools.core.ci.engine_size import (
     Elf,
     Function,
     Section,
@@ -59,7 +59,7 @@ def elf() -> Elf:
     return Elf(
         file_size=FILE,
         sections=FrozenList(readelf_sections(SECTIONS)),
-        functions=with_rust_names(found, SHOWN),
+        functions=with_rust_names(found, FrozenList(SHOWN)),
     )
 
 
@@ -106,7 +106,7 @@ def test_built_in_type_methods_count_as_core_and_unmangled_symbols_as_other() ->
 
 def test_a_symbol_the_demangler_leaves_alone_shows_its_own_name() -> None:
     found = with_rust_names(
-        FrozenList((Function(name="main", size=3),)), ("main",)
+        FrozenList((Function(name="main", size=3),)), FrozenList(("main",))
     )
     assert found == FrozenList((Function(name="main", size=3),))
     assert (

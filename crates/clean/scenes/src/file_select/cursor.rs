@@ -29,7 +29,7 @@ const fn skips(step: CursorStep) -> &'static [Skip] {
 }
 
 #[must_use]
-pub fn stepped(from: MenuItem, step: CursorStep, offer: CopyAndClear) -> MenuItem {
+pub(crate) fn stepped(from: MenuItem, step: CursorStep, offer: CopyAndClear) -> MenuItem {
     let next = menu::neighbour(&MenuItem::TOP_TO_BOTTOM, from, step);
     match offer {
         CopyAndClear::Offered => next,
@@ -47,12 +47,12 @@ fn past_skips(next: MenuItem, step: CursorStep) -> MenuItem {
 }
 
 #[must_use]
-pub fn starting_item(save: &impl SaveMemory) -> MenuItem {
+pub(crate) fn starting_item(save: &impl SaveMemory) -> MenuItem {
     MenuItem::File(save.last_chosen().unwrap_or(Slot::First))
 }
 
 #[must_use]
-pub fn offer(save: &impl SaveMemory) -> CopyAndClear {
+pub(crate) fn offer(save: &impl SaveMemory) -> CopyAndClear {
     if save.files().count().0 == 0 {
         CopyAndClear::NotOffered
     } else {

@@ -280,12 +280,12 @@ impl Enemies {
         owner: Option<OwnerCandidate<Self, Deferred>>,
         quake: effects::quake::State,
     ) -> Self {
-        let Some(owner) = owner else {
+        let Some(current) = owner else {
             return Self::none(quake);
         };
         Self {
-            deferred: owner.deferred,
-            ..owner.candidate
+            deferred: current.deferred,
+            ..current.candidate
         }
     }
 
@@ -348,12 +348,12 @@ impl State {
 
     pub(super) fn passed(&mut self, enemies: &mut Enemies, taken: Option<super::passage::Taken>) {
         self.ran(enemies);
-        if let Some(taken) = taken {
-            let placed = taken.placed;
+        if let Some(placement) = taken {
+            let placed = placement.placed;
             self.actors = placed.actors;
             self.supplementary = placed.supplementary;
             self.stage = placed.station.stage;
-            self.escape_shaft = taken.shaft;
+            self.escape_shaft = placement.shaft;
         }
     }
 }
@@ -454,13 +454,13 @@ impl super::State {
             .actors
             .warning_for_turn()
             .map(|state| {
-                let content = content
+                let loaded = content
                     .warning
                     .as_ref()
                     .ok_or(Fault::Actor(ActorFault::WARNING_STATE))?;
                 warning::run(
                     state,
-                    content,
+                    loaded,
                     (clock, running.warning_mode(timing)),
                     (&self.passage.doors, &self.palette),
                 )
@@ -509,8 +509,8 @@ impl super::State {
         }
         let mut shaft = station.escape_shaft.clone();
         let overlay = population.overlay;
-        if let Some(shaft) = &mut shaft {
-            shaft.advance_effects(
+        if let Some(current) = &mut shaft {
+            current.advance_effects(
                 overlay.and_then(|turn| turn.burst),
                 self.vent_camera(),
                 content.shaft_burst_art.as_ref(),
@@ -537,7 +537,7 @@ fn next_random(number: u16) -> u16 {
     let mut sequence = shared_random::RandomSequence {
         number: shared_random::RandomNumber(number),
     };
-    shared_random::advance_random(&mut sequence);
+    let _ = shared_random::advance_random(&mut sequence);
     sequence.number.0
 }
 
@@ -551,9 +551,13 @@ fn show_colours(
         match shown {
             ShownColours::Ridley(_, run) => ridley::show(run, content, palette)?,
             ShownColours::Beacon => {
-                let lights = lights.ok_or(Fault::Actor(ActorFault::STATION_STATE))?;
-                crate::production::shaft::show(lights, &content.rooms.actors.beacon, palette)
-                    .map_err(Fault::Lights)?;
+                let station_lights = lights.ok_or(Fault::Actor(ActorFault::STATION_STATE))?;
+                crate::production::shaft::show(
+                    station_lights,
+                    &content.rooms.actors.beacon,
+                    palette,
+                )
+                .map_err(Fault::Lights)?;
             }
             ShownColours::Glow => {
                 let output = warning.ok_or(Fault::Actor(ActorFault::STATION_STATE))?;

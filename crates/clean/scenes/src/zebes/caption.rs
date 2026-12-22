@@ -36,18 +36,18 @@ const fn cue_at(age: u16, holds: CaptionHolds) -> CaptionCue {
 }
 
 #[must_use]
-pub fn name_planet(
+pub(crate) fn name_planet(
     state: &mut ZebesState,
     scene: &ZebesScene,
     subtitles: SubtitleChoice,
     age: CaptionAge,
 ) -> Requests {
     let caption = scene.caption;
-    let age = age.0.saturating_add(1);
+    let next_age = age.0.saturating_add(1);
     state.stage = ZebesStage::Caption {
-        age: CaptionAge(age),
+        age: CaptionAge(next_age),
     };
-    match cue_at(age, caption.holds) {
+    match cue_at(next_age, caption.holds) {
         CaptionCue::EnglishAppears => {
             show(state, ZebesPicture::English, caption.english.anchor);
             Requests::colour_effect(ColourEffectRequest::CaptionBrightens(caption.brightening))

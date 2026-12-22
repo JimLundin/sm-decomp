@@ -36,7 +36,7 @@ impl FileAction {
     }
 }
 
-pub fn choose(
+pub(crate) fn choose(
     menu: &mut MenuState,
     pressed: Set<MenuAction>,
     turn: HelmetTurn,

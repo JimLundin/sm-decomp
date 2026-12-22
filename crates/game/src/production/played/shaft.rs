@@ -74,7 +74,7 @@ impl EscapeShaft {
         track: &Track,
         (samus, earlier): (&player::movement::Samus, player::pose::Pose),
     ) -> Option<ElevatorLock> {
-        let track = TiltTrack::from_array(track);
+        let tilt = TiltTrack::from_array(track);
         let standing = |side| {
             player::appearance::ElevatorReach {
                 side,
@@ -99,7 +99,7 @@ impl EscapeShaft {
             facing: samus.pose.facing,
             earlier_pose,
         });
-        let turn = turn_shaft(&mut self.rotation, start, track, placement);
+        let turn = turn_shaft(&mut self.rotation, start, tilt, placement);
         self.locked = self.locked.reached(turn.elevator);
         turn.elevator
     }

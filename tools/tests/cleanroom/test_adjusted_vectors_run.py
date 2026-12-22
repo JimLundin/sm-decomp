@@ -8,19 +8,18 @@ lazy from pathlib import Path
 
 import pytest
 from checks.runtime.process import run
+from std.codec import Json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
-    ReadableMapping,
-    ReadableSequence,
 )
-from std.decode import decoded_json
 from std.result import Err, Ok
 lazy from checks.runtime.process import ProcessResult
 
-from sm_tools.cleanroom.core.adjusted_vectors_run import (
+from sm_tools.core.cleanroom.adjusted_vectors_run import (
     CannotProbeError,
     Owners,
     Proven,
@@ -30,8 +29,12 @@ from sm_tools.cleanroom.core.adjusted_vectors_run import (
     completed_test,
     parameter_entries,
 )
-from sm_tools.cleanroom.shell import adjusted_vectors_run
-from sm_tools.cleanroom.shell.adjusted_vectors_run import (
+from sm_tools.core.engine_runner import CargoPackageId, CargoTarget
+from sm_tools.shell.application.checkout import ROOT
+from sm_tools.shell.application.decoding import decoded
+from sm_tools.shell.application.process import output
+from sm_tools.shell.interfaces.cleanroom import adjusted_vectors_run
+from sm_tools.shell.interfaces.cleanroom.adjusted_vectors_run import (
     TomlTable,
     candidates,
     domains,
@@ -44,10 +47,6 @@ from sm_tools.cleanroom.shell.adjusted_vectors_run import (
     rules_of,
     vectors,
 )
-from sm_tools.core.engine_runner import CargoPackageId, CargoTarget
-from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.decoding import decoded
-from sm_tools.shell.process import output
 from tests.receipts import saved_receipt
 from tests.test_engine_runner import artifact, cargo_calls, fake_cargo
 
@@ -85,18 +84,20 @@ def vector(body: str) -> str:
     return REFERENCE + "\n[[vector]]\n" + body
 
 
-def integer(
-    row: ReadableMapping[str, object], key: str, default: int = 0
+def integer[T](
+    row: OrderedMapping[str, T],
+    key: str,
+    default: int = 0,
 ) -> int:
     value = row.get(key, default)
     assert isinstance(value, int)
     return value
 
 
-def rules(row: TomlTable) -> ReadableMapping[str, object]:
+def rules(row: TomlTable) -> OrderedMapping[str, object]:
     match row.get("rules"):
         case dict() as found:
-            return found
+            return FrozenOrderedDict[str, object](found.items())
         case _:
             return FrozenOrderedDict[str, object]()
 
@@ -117,17 +118,17 @@ def ids(text: str) -> OrderedSequence[str]:
     return FrozenList(str(row.get("id")) for row in vectors(text))
 
 
-def first[T](items: ReadableSequence[T]) -> T:
+def first[T](items: OrderedSequence[T]) -> T:
     item, *_ = items
     return item
 
 
-def second[T](items: ReadableSequence[T]) -> T:
+def second[T](items: OrderedSequence[T]) -> T:
     _, item, *_ = items
     return item
 
 
-def last[T](items: ReadableSequence[T]) -> T:
+def last[T](items: OrderedSequence[T]) -> T:
     *_, item = items
     return item
 
@@ -168,7 +169,10 @@ sys.exit(0 if ok else 101)
 
 
 def fake_test(
-    directory: Path, committed: Path, receipt: Path, step_rule: str = "step"
+    directory: Path,
+    committed: Path,
+    receipt: Path,
+    step_rule: str = "step",
 ) -> Path:
     binary = directory / "vectors-fake"
     source = FAKE_TEST.format(
@@ -181,7 +185,7 @@ def fake_test(
 
 def receipt_row(line: str) -> tuple[FrozenList[str], str]:
     arguments, text = decoded(
-        decoded_json(line, tuple[FrozenList[str], str]), "probe receipt"
+        Json(tuple[FrozenList[str], str]).parse(line), "probe receipt"
     )
     return arguments, text
 
@@ -194,8 +198,10 @@ def receipts(receipt: Path) -> OrderedSequence[tuple[FrozenList[str], str]]:
 
 
 def proof_of(
-    text: str, step_rule: str = "step", id_ends: str = ""
-) -> ReadableMapping[str, Verdict]:
+    text: str,
+    step_rule: str = "step",
+    id_ends: str = "",
+) -> OrderedMapping[str, Verdict]:
     return prove(
         text,
         entries=parameter_entries(SPEC),
@@ -320,7 +326,10 @@ def test_a_fixed_count_adapter_accepts_control_and_refutes_reference() -> None:
         return passed
 
     assert prove(
-        text, entries=("Step",), owners=STEP_OWNERS, run=fixed_count_adapter
+        text,
+        entries=FrozenList(("Step",)),
+        owners=STEP_OWNERS,
+        run=fixed_count_adapter,
     ) == FrozenOrderedDict.of({
         "Step": Proven(vector="adjusted", shared_with=NONE)
     })
@@ -347,7 +356,9 @@ def test_dependent_failure_cannot_credit_an_ignored_direct_parameter() -> None:
         reads = "ignored" if after == 3 else "step"
 
         def direct(
-            probed: str, dependent: object = dependent, reads: str = reads
+            probed: str,
+            dependent: object = dependent,
+            reads: str = reads,
         ) -> bool:
             assert (
                 parsed(probed, what="the probe").get("dependent") == dependent
@@ -355,7 +366,10 @@ def test_dependent_failure_cannot_credit_an_ignored_direct_parameter() -> None:
             return model(reads)(probed)
 
         assert prove(
-            linked, entries=("Step",), owners=STEP_OWNERS, run=direct
+            linked,
+            entries=FrozenList(("Step",)),
+            owners=STEP_OWNERS,
+            run=direct,
         ) == FrozenOrderedDict.of({"Step": expected})
 
 
@@ -384,12 +398,17 @@ def test_a_failed_baseline_or_a_runner_error_refuses() -> None:
         with pytest.raises(CannotProbeError):
             _ = prove(
                 text,
-                entries=("Step",),
+                entries=FrozenList(("Step",)),
                 owners=STEP_OWNERS,
                 run=failing_at(failure_call),
             )
     with pytest.raises(CannotProbeError):
-        _ = prove(text, entries=("Step",), owners=STEP_OWNERS, run=never_passes)
+        _ = prove(
+            text,
+            entries=FrozenList(("Step",)),
+            owners=STEP_OWNERS,
+            run=never_passes,
+        )
 
 
 def test_exact_selection_requires_one_named_nonignored_completed_test() -> None:
@@ -428,7 +447,7 @@ def test_exact_selection_requires_one_named_nonignored_completed_test() -> None:
 
 VECTOR_COMMAND: Final = (
     "from pathlib import Path; from sys import argv; "
-    "from sm_tools.cleanroom.shell.adjusted_vectors_run import run; "
+    "from sm_tools.shell.interfaces.cleanroom.adjusted_vectors_run import run; "
     "raise SystemExit(run(argv[1:], root=Path.cwd()))"
 )
 
@@ -455,7 +474,11 @@ def vector_command(root: Path, *arguments: str) -> ProcessResult:
 
 
 def cargo_for(
-    root: Path, *, crate: str, vector_file: Path, binary: Path
+    root: Path,
+    *,
+    crate: str,
+    vector_file: Path,
+    binary: Path,
 ) -> Path:
     _ = output("git", "init", "-q", cwd=root, check=True)
     _ = output(
@@ -557,7 +580,7 @@ def test_a_probe_reaches_the_test_through_its_own_file(tmp_path: Path) -> None:
     scratch.mkdir()
     command = (
         "from pathlib import Path; from sys import argv; "
-        "from sm_tools.cleanroom.shell.adjusted_vectors_run import file_runs, passes; "
+        "from sm_tools.shell.interfaces.cleanroom.adjusted_vectors_run import file_runs, passes; "
         "binary, root, scratch, probed = argv[1:]; "
         "assert passes(Path(binary), cwd=Path(root), selection=None); "
         "assert not file_runs(Path(binary), cwd=Path(root), selection=None, scratch=Path(scratch))(probed)"
@@ -616,9 +639,13 @@ def test_linked_files_require_valid_reviewed_test_selection() -> None:
 
 
 def expected_row(
-    row: TomlTable, without: ReadableSequence[str] | None
-) -> ReadableMapping[str, object]:
-    renamed = FrozenOrderedDict.of({**row, "id": "adjusted-probe"})
+    row: TomlTable,
+    without: OrderedSequence[str] | None,
+) -> OrderedMapping[str, object]:
+    renamed: FrozenOrderedDict[str, object] = FrozenOrderedDict.of({
+        **row,
+        "id": "adjusted-probe",
+    })
     if without is None:
         return renamed
     dropped = FrozenOrderedSet(without or rules(row))
@@ -634,7 +661,9 @@ def expected_row(
 
 
 def expected_file(
-    text: str, *, without: ReadableSequence[str] | None
+    text: str,
+    *,
+    without: OrderedSequence[str] | None,
 ) -> FrozenOrderedDict[str, object]:
     before, row, *after = vectors(text)
     return FrozenOrderedDict.of({
@@ -662,7 +691,9 @@ def test_replacement_preserves_all_other_parsed_content() -> None:
         candidate = first(candidates(text))
         for keep_rules in (False, True):
             probed = probe(text, candidate=candidate, keep_rules=keep_rules)
-            expected = expected_file(text, without=None if keep_rules else ())
+            expected = expected_file(
+                text, without=None if keep_rules else FrozenList()
+            )
             assert probed_file(probed) == expected
 
 
@@ -693,11 +724,12 @@ def test_shared_vector_proves_each_executed_parameter_separately() -> None:
     text = vector(
         'id = "shared"\nentries = ["Step", "Margin"]\nrules = { step = 3, margin = 9 }\nbefore = 2\nafter = 14\n'
     )
-    probes = Log[ReadableMapping[str, object]]()
+    probes = Log[OrderedMapping[str, object]]()
 
     def answer(probed: str) -> bool:
         rows = vectors(probed)
-        probes.add(rules(second(rows)))
+        candidate = second(rows)
+        probes.add(rules(candidate))
         return len(rows) == 2 and all(
             integer(row, "after")
             == integer(row, "before")
@@ -708,7 +740,7 @@ def test_shared_vector_proves_each_executed_parameter_separately() -> None:
 
     owners: Owners = FrozenOrderedDict.of({"step": STEP, "margin": MARGIN})
     assert prove(
-        text, entries=("Step", "Margin"), owners=owners, run=answer
+        text, entries=FrozenList(("Step", "Margin")), owners=owners, run=answer
     ) == FrozenOrderedDict.of({
         "Step": Proven(vector="shared", shared_with=FrozenList(("Margin",))),
         "Margin": Proven(vector="shared", shared_with=FrozenList(("Step",))),
@@ -731,7 +763,10 @@ def test_missing_unknown_or_ambiguous_ownership_refuses() -> None:
     for owned in owners:
         with pytest.raises(CannotProbeError):
             _ = prove(
-                text, entries=("Step", "Margin"), owners=owned, run=model()
+                text,
+                entries=FrozenList(("Step", "Margin")),
+                owners=owned,
+                run=model(),
             )
 
 
@@ -774,7 +809,7 @@ def test_a_shared_rule_owner_is_proven_only_by_separate_entry_witnesses() -> (
         "step": FrozenOrderedSet[str](("Step", "Margin"))
     })
     assert prove(
-        text, entries=("Step", "Margin"), owners=owners, run=model()
+        text, entries=FrozenList(("Step", "Margin")), owners=owners, run=model()
     ) == FrozenOrderedDict.of({
         "Step": Proven(vector="step", shared_with=NONE),
         "Margin": Proven(vector="margin", shared_with=NONE),
@@ -794,7 +829,9 @@ def test_runner_error_after_a_probe_propagates() -> None:
         return True
 
     with pytest.raises(ConnectionResetError):
-        _ = prove(text, entries=("Step",), owners=STEP_OWNERS, run=answer)
+        _ = prove(
+            text, entries=FrozenList(("Step",)), owners=STEP_OWNERS, run=answer
+        )
 
 
 def test_selective_replacement_preserves_nested_unrelated_overrides() -> None:
@@ -806,13 +843,16 @@ def test_selective_replacement_preserves_nested_unrelated_overrides() -> None:
             'id = "adjusted"\nentries = ["Step", "Margin"]\nbefore = 2\nafter = 5\n'
             + rule_lines
         )
+        candidate = first(candidates(text))
         probed = probe(
             text,
-            candidate=first(candidates(text)),
+            candidate=candidate,
             keep_rules=False,
             remove_rules=FrozenOrderedSet(("step",)),
         )
-        assert probed_file(probed) == expected_file(text, without=("step",))
+        assert probed_file(probed) == expected_file(
+            text, without=FrozenList(("step",))
+        )
 
 
 def test_ownership_metadata_is_required_only_when_adjusted_candidates_exist() -> (
@@ -1089,7 +1129,9 @@ def test_missing_names_each_parameter_entry_no_vector_adjusts_and_fails(
 """,
         encoding="utf-8",
     )
-    status = adjusted_vectors_run.run(("--missing", "demo"), root=tmp_path)
+    status = adjusted_vectors_run.run(
+        FrozenList(("--missing", "demo")), root=tmp_path
+    )
     assert status == 1
     assert capsys.readouterr().out.splitlines() == [
         "adjusted: demo: Missing has no adjusted vector",
@@ -1100,7 +1142,8 @@ def test_missing_names_each_parameter_entry_no_vector_adjusts_and_fails(
 
 
 def test_a_toml_error_in_the_owners_or_the_vectors_is_a_refusal(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     owners = "tools/cleanroom/adjusted_rule_owners/demo.toml"
     valid = FrozenOrderedDict.of({
@@ -1123,7 +1166,9 @@ def test_a_toml_error_in_the_owners_or_the_vectors_is_a_refusal(
             _ = (root / broken).write_text(
                 "[owners\n", encoding="utf-8", newline="\n"
             )
-        status = adjusted_vectors_run.run(("--owners", "demo"), root=root)
+        status = adjusted_vectors_run.run(
+            FrozenList(("--owners", "demo")), root=root
+        )
         errors = capsys.readouterr().err
         assert status == (2 if broken is not None else 0), errors
         assert bool(errors) == (broken is not None)

@@ -28,8 +28,8 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
     let source = [
         0x04, 1, 0x04, 1, 0x08, 1, 0x0e, 1, 0, 30, 30, 0x93, 5, 0xff, 0, 30, 30, 0x99, 6, 0xff,
     ];
-    let image = blocks(&[(0x100, &source)]);
-    let upload = Upload::parse(&image).unwrap();
+    let source_image = blocks(&[(0x100, &source)]);
+    let upload = Upload::parse(&source_image).unwrap();
     let source_region = CueLibrary {
         region: upload.block(0x100).unwrap(),
         directory_end: 0x104,
@@ -53,9 +53,9 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
 
     let mut unsupported = source;
     unsupported[8] = 0xfc;
-    let image = blocks(&[(0x100, &unsupported)]);
-    let upload = Upload::parse(&image).unwrap();
-    let broken = upload.block(0x100).unwrap();
+    let unsupported_image = blocks(&[(0x100, &unsupported)]);
+    let parsed = Upload::parse(&unsupported_image).unwrap();
+    let broken = parsed.block(0x100).unwrap();
     assert_eq!(
         clip(
             CueLibrary {

@@ -65,7 +65,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let state = reading
         .page_seed(&seed, scenes::intro::state::IntroStage::PageOneWaits)
         .map_err(|outcome| at(start, outcome))?;
-    let state = super::playback(state, &seed)?;
+    let playback_state = super::playback(state, &seed)?;
     let mut controller = Controller::seeded(&seed.wram)?;
     let mut began = seed.clone();
     let mut previous = seed;
@@ -102,7 +102,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         previous = current;
     }
     let production = Production::admit_scene(
-        ModeState::Intro(IntroState::Script(Box::new(state))),
+        ModeState::Intro(IntroState::Script(Box::new(playback_state))),
         SceneContent::Intro(Box::new(content), super::music_request::bank()?),
         Rules {
             intro: super::RULES,

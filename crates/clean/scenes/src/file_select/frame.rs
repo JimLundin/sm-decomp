@@ -33,7 +33,7 @@ const fn still_in(state: FileSelectState) -> Result<(), UnsupportedWayOut> {
     }
 }
 
-pub fn finished_frame(
+pub(crate) fn finished_frame(
     state: &mut FileSelectState,
     pressed: Set<ControllerButton>,
     save: &impl SaveMemory,

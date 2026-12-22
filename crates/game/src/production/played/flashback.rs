@@ -73,7 +73,12 @@ pub(in crate::production) fn advance(
             scenes::flashback::admit_start(state, y);
             None
         }
-        Phase::Turn(cut) => Some(scenes::flashback::beat(state, rules, cut, &content.scene)),
+        Phase::Turn(current) => Some(scenes::flashback::beat(
+            state,
+            rules,
+            current,
+            &content.scene,
+        )),
         Phase::Held => None,
     };
     Publication {

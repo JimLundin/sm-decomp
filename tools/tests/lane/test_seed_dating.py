@@ -1,5 +1,4 @@
 from os import environ
-from shutil import which
 from typing import Final, final
 lazy from pathlib import Path
 
@@ -7,9 +6,9 @@ import pytest
 from checks.runtime.process import run
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
-lazy from std.collections import OrderedMapping, OrderedSet, ReadableMapping
+lazy from std.collections import OrderedMapping, OrderedSet
 
-from sm_tools.lane.shell.worktree import date_since, date_sources
+from sm_tools.shell.interfaces.lane.worktree import date_since, date_sources
 
 BUILT: Final = 1_000_000_000
 SOURCES: Final = FrozenList(("leaf.rs", "added.rs", "root.rs"))
@@ -44,7 +43,13 @@ IDENTITY: Final = FrozenOrderedDict.of({
 })
 TOOLCHAIN: Final[FrozenOrderedDict[str, str]] = FrozenOrderedDict(
     (name, value)
-    for name in ("PATH", "HOME", "RUSTUP_HOME", "CARGO_HOME")
+    for name in (
+        "PATH",
+        "HOME",
+        "RUSTUP_HOME",
+        "RUSTUP_TOOLCHAIN",
+        "CARGO_HOME",
+    )
     if (value := environ.get(name))
 )
 
@@ -55,7 +60,7 @@ def git_fixture(root: Path, *arguments: str) -> str:
     return done.stdout.strip()
 
 
-def write(root: Path, files: ReadableMapping[str, str]) -> None:
+def write(root: Path, files: OrderedMapping[str, str]) -> None:
     for name, text in files.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         _ = (root / name).write_text(text + "\n")
@@ -71,7 +76,7 @@ class Origin:
     def path(self) -> Path:
         return self.scratch / "origin"
 
-    def commit(self, files: ReadableMapping[str, str], message: str) -> None:
+    def commit(self, files: OrderedMapping[str, str], message: str) -> None:
         write(self.path, files)
         _ = git_fixture(self.path, "add", "-A")
         _ = git_fixture(self.path, "commit", "-q", "-m", message)
@@ -159,8 +164,6 @@ def compiled(root: Path) -> OrderedSet[str]:
 def test_cargo_rebuilds_only_the_crate_whose_source_changed(
     tmp_path: Path,
 ) -> None:
-    if which("cargo") is None:
-        pytest.skip("cargo is not installed")
     write(
         tmp_path,
         FrozenOrderedDict.of({
@@ -178,7 +181,8 @@ def test_cargo_rebuilds_only_the_crate_whose_source_changed(
     _ = git_fixture(tmp_path, "config", "commit.gpgsign", "false")
     _ = git_fixture(tmp_path, "add", "-A")
     _ = git_fixture(tmp_path, "commit", "-q", "-m", "built")
-    assert FrozenList(sorted(compiled(tmp_path))) == ("edited", "kept")
+    built = compiled(tmp_path)
+    assert FrozenList(sorted(built)) == ("edited", "kept")
     seed = git_fixture(tmp_path, "rev-parse", "HEAD")
     _ = (tmp_path / "edited/src/lib.rs").write_text(
         "pub fn edited() -> u8 { 1 }\n"
@@ -186,4 +190,5 @@ def test_cargo_rebuilds_only_the_crate_whose_source_changed(
     _ = git_fixture(tmp_path, "commit", "-q", "-am", "edited")
     date_sources(tmp_path, ("kept/src/lib.rs", "edited/src/lib.rs"))
     _ = date_since(tmp_path, seed)
-    assert FrozenList(sorted(compiled(tmp_path))) == ("edited",)
+    rebuilt = compiled(tmp_path)
+    assert FrozenList(sorted(rebuilt)) == ("edited",)

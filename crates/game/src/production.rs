@@ -212,10 +212,10 @@ impl Production {
                 .map(|progress| progress.inventory.supplies);
         }
         let content = self.content();
-        let SceneContent::Blackout(content) = content.scene.as_ref()? else {
+        let SceneContent::Blackout(blackout) = content.scene.as_ref()? else {
             return None;
         };
-        content.scoped_supplies
+        blackout.scoped_supplies
     }
 
     #[must_use]
@@ -231,13 +231,13 @@ impl Production {
         let cartridge = self.world().cartridge.as_deref()?;
         let scene = self.content().scene.as_ref()?;
         if let SceneContent::Blackout(content) = scene {
-            self.scoped_blackout()?;
+            let _ = self.scoped_blackout()?;
             return Some(cartridge.image(&content.format));
         }
         let SceneContent::Escape(content) = scene else {
             return None;
         };
-        self.escape()?;
+        let _ = self.escape()?;
         Some(cartridge.image(&content.shaft.format))
     }
 

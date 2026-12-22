@@ -133,7 +133,7 @@ impl<'rom, 'source> Resources<'rom, 'source> {
         if sample & 0x80 != 0 {
             return Err(resource_fault());
         }
-        let sample = self.sample(sample)?;
+        let decoded = self.sample(sample)?;
         let pitch_scale = u16::from_be_bytes([scale_hi, scale_lo]);
         let envelope = Envelope {
             attack_decay,
@@ -142,11 +142,11 @@ impl<'rom, 'source> Resources<'rom, 'source> {
         };
         let id = TimbreId(u16::try_from(self.instruments.len()).map_err(|_| resource_fault())?);
         self.instruments.push(Instrument {
-            sample,
+            sample: decoded,
             envelope,
             pitch_scale,
         });
-        self.timbres.insert(index, id);
+        let _ = self.timbres.insert(index, id);
         Ok(id)
     }
 
@@ -164,7 +164,7 @@ impl<'rom, 'source> Resources<'rom, 'source> {
         let sample = sample_bounds(self, start, loop_at)?;
         let id = SampleId(u16::try_from(self.samples.len()).map_err(|_| resource_fault())?);
         self.samples.push(sample);
-        self.sample_ids.insert(index, id);
+        let _ = self.sample_ids.insert(index, id);
         Ok(id)
     }
 
@@ -216,7 +216,7 @@ fn sample_bounds(
             break header;
         }
     };
-    let loop_from = if ending & 2 == 0 {
+    let loop_start = if ending & 2 == 0 {
         None
     } else {
         Some(loop_from.ok_or_else(resource_fault)?)
@@ -224,7 +224,7 @@ fn sample_bounds(
     let bytes = resources.source(start..cursor)?.bytes;
     Ok(SampleSource {
         frames,
-        loop_from,
+        loop_from: loop_start,
         source_sha256: Sha256::digest(bytes).into(),
     })
 }
@@ -248,8 +248,14 @@ fn upload_block<'rom>(
     {
         return Err(upload_fault());
     }
-    let (bytes, rest) = tail.split_at_checked(count).ok_or_else(upload_fault)?;
-    Ok(Some((Region { start, bytes }, rest)))
+    let (chunk, rest) = tail.split_at_checked(count).ok_or_else(upload_fault)?;
+    Ok(Some((
+        Region {
+            start,
+            bytes: chunk,
+        },
+        rest,
+    )))
 }
 
 fn entry<const N: usize>(base: usize, end: usize, index: u8) -> Result<usize, Refused> {

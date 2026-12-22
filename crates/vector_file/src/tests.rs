@@ -40,7 +40,7 @@ fn checks_each_case_once_and_in_order() {
         checked.push(id);
         super::case_result(id, &[])
     }));
-    assert_eq!(count, 3);
+    assert_eq!(count, Ok(3));
     assert_eq!(checked, ids);
 }
 
@@ -54,8 +54,7 @@ fn groups_all_mismatches_by_case_and_counts_failed_cases() {
         super::case_result("second", &[]),
         super::case_result("third", &["time differs".into()]),
     ];
-    let panic = std::panic::catch_unwind(|| super::check_cases(cases)).unwrap_err();
-    let message = panic.downcast_ref::<String>().unwrap();
+    let message = super::check_cases(cases).unwrap_err();
     assert_eq!(
         message,
         "2 of 3 cases failed:\nfirst:\nposition differs\nframe differs\nthird:\ntime differs"
@@ -63,9 +62,21 @@ fn groups_all_mismatches_by_case_and_counts_failed_cases() {
 }
 
 #[test]
-#[should_panic(expected = "the file holds no cases")]
 fn an_empty_run_fails() {
-    super::check_cases([]);
+    assert_eq!(
+        super::check_cases([]).unwrap_err(),
+        "the file holds no cases"
+    );
+}
+
+#[test]
+fn only_the_two_known_sources_are_accepted() {
+    assert_eq!(super::check_source("first", "constructed"), Ok(()));
+    assert_eq!(super::check_source("second", "recorded"), Ok(()));
+    assert_eq!(
+        super::check_source("third", "invented").unwrap_err(),
+        "third: unknown source invented"
+    );
 }
 
 #[test]
@@ -100,4 +111,19 @@ fn editing_cases_preserves_the_first_and_the_order() {
     }
     assert_eq!(*cases.first(), 5);
     assert_eq!(cases.into_iter().collect::<Vec<_>>(), [5, 3, 4]);
+}
+
+#[test]
+fn tagged_empty_tables_refuse_surplus_fields() {
+    #[derive(serde::Deserialize)]
+    #[serde(tag = "kind", deny_unknown_fields)]
+    enum Request {
+        Stop(super::EmptyTable),
+    }
+    assert!(matches!(
+        toml::from_str::<Request>("kind = 'Stop'"),
+        Ok(Request::Stop(_))
+    ));
+    assert!(toml::from_str::<Request>("kind = 'Stop'\nextra = 1").is_err());
+    assert!(toml::from_str::<super::EmptyTable>("extra = 1").is_err());
 }

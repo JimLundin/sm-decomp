@@ -12,6 +12,30 @@ mod non_empty;
 pub use non_empty::NonEmpty;
 pub mod spec;
 
+#[derive(Clone, Copy, Debug)]
+pub struct EmptyTable;
+
+impl<'de> serde::Deserialize<'de> for EmptyTable {
+    fn deserialize<D: serde::Deserializer<'de>>(decoder: D) -> Result<Self, D::Error> {
+        decoder.deserialize_map(Self)
+    }
+}
+
+impl<'de> serde::de::Visitor<'de> for EmptyTable {
+    type Value = Self;
+
+    fn expecting(&self, out: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        out.write_str("an empty table")
+    }
+
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut table: A) -> Result<Self, A::Error> {
+        match table.next_key::<serde::de::IgnoredAny>()? {
+            None => Ok(Self),
+            Some(_) => Err(serde::de::Error::custom("expected an empty table")),
+        }
+    }
+}
+
 const OVERRIDE: &str = "SM_VECTOR_FILE";
 
 pub fn read(domain: &str) -> Result<String, String> {
@@ -46,40 +70,36 @@ pub fn load_vectors<T: DeserializeOwned>(domain: &str) -> Result<NonEmpty<T>, St
     Ok(file.vector)
 }
 
-#[expect(
-    clippy::missing_panics_doc,
-    reason = "These test helpers fail the current vector test on an empty suite, mismatched case or unknown source"
-)]
-#[track_caller]
-pub fn for_each_case<T>(cases: impl IntoIterator<Item = T>, mut check: impl FnMut(T)) -> usize {
+pub fn for_each_case<T>(
+    cases: impl IntoIterator<Item = T>,
+    mut check: impl FnMut(T),
+) -> Result<usize, String> {
     let mut count = 0usize;
     for case in cases {
         check(case);
         count = count.strict_add(1);
     }
-    assert!(count != 0, "the file holds no cases");
-    count
+    if count == 0 {
+        return Err("the file holds no cases".into());
+    }
+    Ok(count)
 }
 
-#[expect(
-    clippy::missing_panics_doc,
-    reason = "These test helpers fail the current vector test on an empty suite, mismatched case or unknown source"
-)]
-#[track_caller]
-pub fn check_cases(cases: impl IntoIterator<Item = Result<(), String>>) -> usize {
+pub fn check_cases(cases: impl IntoIterator<Item = Result<(), String>>) -> Result<usize, String> {
     let mut failures = Vec::new();
     let count = for_each_case(cases, |result| {
         if let Err(error) = result {
             failures.push(error);
         }
-    });
-    assert!(
-        failures.is_empty(),
+    })?;
+    if failures.is_empty() {
+        return Ok(count);
+    }
+    Err(format!(
         "{} of {count} cases failed:\n{}",
         failures.len(),
         failures.join("\n")
-    );
-    count
+    ))
 }
 
 pub fn case_result(id: &str, differences: &[String]) -> Result<(), String> {
@@ -90,16 +110,11 @@ pub fn case_result(id: &str, differences: &[String]) -> Result<(), String> {
     }
 }
 
-#[expect(
-    clippy::missing_panics_doc,
-    reason = "These test helpers fail the current vector test on an empty suite, mismatched case or unknown source"
-)]
-#[track_caller]
-pub fn check_source(id: &str, source: &str) {
-    assert!(
-        ["constructed", "recorded"].contains(&source),
-        "{id}: unknown source {source}"
-    );
+pub fn check_source(id: &str, source: &str) -> Result<(), String> {
+    match source {
+        "constructed" | "recorded" => Ok(()),
+        _ => Err(format!("{id}: unknown source {source}")),
+    }
 }
 
 fn path(chosen: Option<OsString>, domain: &str) -> PathBuf {

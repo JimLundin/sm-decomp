@@ -28,7 +28,10 @@ fn the_committed_runs_agree_with_the_lock() {
     let mut listed = |listed: Listed| super::listed(&lock, &mut seeds, &listed.validated()?, "any");
     let runs = super::runs(&root, &mut Seeds::new(&root), "any");
     assert_eq!(Listed::parse(&text).and_then(&mut listed), runs);
-    assert!(matches!(&runs, Ok(runs) if !runs.is_empty()), "{runs:?}");
+    assert!(
+        matches!(&runs, Ok(loaded) if !loaded.is_empty()),
+        "{runs:?}"
+    );
     let count = Listed::parse(&text).unwrap().run.len();
     assert_eq!(runs.as_ref().map(Vec::len), Ok(count));
     let faults: [(&str, Fault); 10] = [
@@ -87,8 +90,8 @@ fn the_committed_runs_agree_with_the_lock() {
             .filter_map(|index| Some((index, faulted(&text, index, plant)?)))
             .collect();
         assert!(!planted.is_empty(), "{fault} fits no run");
-        for (index, planted) in planted {
-            assert!(listed(planted).is_err(), "run {index}: {fault}");
+        for (index, mutation) in planted {
+            assert!(listed(mutation).is_err(), "run {index}: {fault}");
         }
     }
     let mut other = Listed::parse(&text).unwrap();

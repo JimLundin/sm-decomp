@@ -8,12 +8,12 @@ use enum_map::{EnumMap, enum_map};
 use types::Side;
 use types::program::{Frames, Program, Step, StepIndex};
 
-pub fn reference() -> DoorProgram {
+pub(crate) fn reference() -> DoorProgram {
     let (entries, rows) = reference_rows();
     DoorProgram::new(entries, rows).expect("the reference door program is valid")
 }
 
-pub fn reference_rows() -> (EnumMap<DoorVariant, StepIndex>, Program<DoorFamily>) {
+pub(crate) fn reference_rows() -> (EnumMap<DoorVariant, StepIndex>, Program<DoorFamily>) {
     let mut rows = Vec::new();
     let left = ordinary(&mut rows, DoorVariant::DoorLeft);
     let right = ordinary(&mut rows, DoorVariant::DoorRight);

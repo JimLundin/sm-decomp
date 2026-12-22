@@ -73,11 +73,11 @@ fn bind_rows<'a>(
         assert_eq!(row.pads, Sha256::try_from(pinned.pads.as_str()).unwrap());
         assert_eq!(pinned.cuts[0], 0);
         assert!(pinned.cuts[1] < row.frames.0);
-        Cache::open(&sources.cache, row).unwrap();
+        let _ = Cache::open(&sources.cache, row).unwrap();
         let first = seeds.first_frame(row).unwrap();
         let last = first.checked_add(pinned.cuts[1]).unwrap();
-        if let Some(previous_end) = previous_end {
-            assert_eq!(first, previous_end.checked_add(1).unwrap());
+        if let Some(last_end) = previous_end {
+            assert_eq!(first, last_end.checked_add(1).unwrap());
         }
         previous_end = Some(last);
         assert!(bounds.insert(pinned.id.as_str(), (first, last)).is_none());
@@ -119,19 +119,19 @@ fn check(end: End) {
     for case in &fixture.case {
         assert!(!case.spans.is_empty(), "{}", case.id);
         for span in &case.spans {
-            let (first, last) = bounds[span.row.as_str()];
+            let (first_cut, last) = bounds[span.row.as_str()];
             let [low, high] = span.cuts;
             assert!(
-                low <= high && high <= last.checked_sub(first).unwrap(),
+                low <= high && high <= last.checked_sub(first_cut).unwrap(),
                 "{}",
                 case.id
             );
         }
     }
-    let carry = &carry.spans[0];
-    let carry_cut = bounds[carry.row.as_str()]
+    let held_span = &carry.spans[0];
+    let carry_cut = bounds[held_span.row.as_str()]
         .0
-        .checked_add(carry.cuts[1])
+        .checked_add(held_span.cuts[1])
         .unwrap();
 
     let last = match end {

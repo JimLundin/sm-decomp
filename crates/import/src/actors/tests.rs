@@ -151,9 +151,9 @@ fn ridleys_eye_steps_hold_the_sets_they_name_and_his_body_its_sixteen_sets() {
     assert_eq!(ridley.body_sets.len(), 16);
     assert_eq!(ridley.body_sets[15].to_vec(), set(15, 11));
 
-    for steps in [[16, END_OF_STEPS], [END_OF_STEPS, 0]] {
+    for script in [[16, END_OF_STEPS], [END_OF_STEPS, 0]] {
         let offset = Lorom::new(&image).file_offset(EYE_STEPS).unwrap();
-        image[offset..][..2].copy_from_slice(&steps);
+        image[offset..][..2].copy_from_slice(&script);
         assert_eq!(
             ceres_ridley_colours(Lorom::new(&image)),
             Err(Refused::new("Ceres Ridley eye steps", Why::Layout))
@@ -180,17 +180,17 @@ fn ridleys_tail_worth_is_his_set_ups_load_and_other_code_there_is_refused() {
     for at in 3..7 {
         let mut other = code.clone();
         other[at] ^= 1;
-        let rom = image(TAIL_WORTH_LOAD, &other);
+        let changed_rom = image(TAIL_WORTH_LOAD, &other);
         assert_eq!(
-            ceres_tail_worth(Lorom::new(&rom)),
+            ceres_tail_worth(Lorom::new(&changed_rom)),
             Err(Refused::new("Ceres Ridley tail hit worth", Why::Unknown))
         );
     }
     let mut other = code.clone();
     other[0] = 0xad;
-    let rom = image(TAIL_WORTH_LOAD, &other);
+    let alternate_rom = image(TAIL_WORTH_LOAD, &other);
     assert_eq!(
-        ceres_tail_worth(Lorom::new(&rom)),
+        ceres_tail_worth(Lorom::new(&alternate_rom)),
         Err(Refused::new("Ceres Ridley tail hit worth", Why::Unknown))
     );
 
@@ -202,11 +202,11 @@ fn ridleys_tail_worth_is_his_set_ups_load_and_other_code_there_is_refused() {
             Err(Refused::new("Ceres Ridley tail hit worth", Why::Range)),
         ),
     ] {
-        let mut other = code.clone();
-        other[1] = low;
-        other[2] = high;
-        let rom = image(TAIL_WORTH_LOAD, &other);
-        assert_eq!(ceres_tail_worth(Lorom::new(&rom)), worth);
+        let mut replacement = code.clone();
+        replacement[1] = low;
+        replacement[2] = high;
+        let replaced_rom = image(TAIL_WORTH_LOAD, &replacement);
+        assert_eq!(ceres_tail_worth(Lorom::new(&replaced_rom)), worth);
     }
 }
 
@@ -378,11 +378,11 @@ fn both_enemy_paths_reference_the_same_imported_species_sheets() {
 
     let mut changed = image;
     crate::rom::write_test_words(&mut changed, RomAddress::new(0x90, 0x9000), &[0x4808]);
-    door_enemy_tiles(Lorom::new(&changed), at, &mut sheets).unwrap();
+    let _ = door_enemy_tiles(Lorom::new(&changed), at, &mut sheets).unwrap();
     assert_eq!(sheets[&ridley].0[0].0[0], row);
 
     let mut fresh = EnemySheets::new();
-    door_enemy_tiles(Lorom::new(&changed), at, &mut fresh).unwrap();
+    let _ = door_enemy_tiles(Lorom::new(&changed), at, &mut fresh).unwrap();
     assert_eq!(fresh[&ridley].0[0].0[0], [0, 2, 4, 8, 3, 12, 0, 0]);
 }
 
@@ -395,8 +395,8 @@ fn both_enemy_paths_refuse_incomplete_tiles_in_set_order() {
     crate::rom::write_test_words(&mut image, ridley, &[34]);
     crate::rom::write_test_words(&mut image, door_graphics, &[0]);
     let arrival =
-        |image: &[u8]| starting_enemy_tiles(Lorom::new(image), at, &mut EnemySheets::new());
-    let door = |image: &[u8]| door_enemy_tiles(Lorom::new(image), at, &mut EnemySheets::new());
+        |bytes: &[u8]| starting_enemy_tiles(Lorom::new(bytes), at, &mut EnemySheets::new());
+    let door = |bytes: &[u8]| door_enemy_tiles(Lorom::new(bytes), at, &mut EnemySheets::new());
     assert_eq!(
         arrival(&image),
         Err(Refused::new("starting enemy tile set", Why::Layout))

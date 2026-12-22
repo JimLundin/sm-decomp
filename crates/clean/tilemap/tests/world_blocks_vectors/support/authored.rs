@@ -304,8 +304,8 @@ impl DoorsRow {
             return DoorContact::NotDoor;
         };
         let place = DoorPlace(door.key);
-        if let Some(answer) = answer {
-            return match answer.exit {
+        if let Some(response) = answer {
+            return match response.exit {
                 Some(exit) => DoorContact::Passage { place, exit },
                 None if door.exit.exit() == DoorLeads::Nowhere => DoorContact::NoPassage(place),
                 None => DoorContact::NotDoor,
@@ -578,11 +578,11 @@ impl<'r> DoorRun<'r> {
                 .map(|room| (&room.cells, &room.content)),
         );
         for (cells, content) in live {
-            let live = world(cells, content);
-            self.row.contacts(&live, self.expected, out);
+            let active_world = world(cells, content);
+            self.row.contacts(&active_world, self.expected, out);
             let differences =
                 self.row
-                    .approaches(&live, (&stage.transition, self.expected), observe);
+                    .approaches(&active_world, (&stage.transition, self.expected), observe);
             out.extend(differences);
         }
     }
@@ -830,21 +830,21 @@ impl TerrainRoomRow {
                 return Vec::new();
             }
         };
-        let room = room.unwrap();
+        let loaded = room.unwrap();
         let content = RoomContent::default();
         let mut out = Vec::new();
         for GeometryCheck { at, meets } in &checks.geometry {
             differ(
                 &format!("geometry {at:?}"),
-                &live_block(&room, &content, *at),
+                &live_block(&loaded, &content, *at),
                 &met(meets),
                 &mut out,
             );
         }
         for probe in &checks.probe {
-            probe.check(&room, &content);
+            probe.check(&loaded, &content);
         }
-        out.extend(check_stages(self, checks, room, &content));
+        out.extend(check_stages(self, checks, loaded, &content));
         out
     }
 }
@@ -984,13 +984,9 @@ impl TerrainMove {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn door_case(contacts: &str) -> Result<DoorsRow, toml::de::Error> {
-        toml::from_str(&format!(
-            r#"
+fn door_case(contacts: &str) -> Result<DoorsRow, toml::de::Error> {
+    toml::from_str(&format!(
+        r#"
 id = "door"
 source = "constructed"
 entries = ["DoorCells"]
@@ -1005,35 +1001,35 @@ contacts = {contacts}
 [[stage]]
 transition = [{{ approach = "Approach", reached = [], passage = "NoPassage" }}]
 "#
-        ))
+    ))
+}
+
+#[test]
+fn door_contacts_require_one_check_with_a_cell_and_block() {
+    for contacts in ["[]", "[{ at = [0, 0] }]", r#"[{ block = "Air" }]"#] {
+        assert!(door_case(contacts).is_err(), "{contacts}");
     }
+}
 
-    #[test]
-    fn door_contacts_require_one_check_with_a_cell_and_block() {
-        for contacts in ["[]", "[{ at = [0, 0] }]", r#"[{ block = "Air" }]"#] {
-            assert!(door_case(contacts).is_err(), "{contacts}");
-        }
-    }
+#[test]
+fn door_contacts_compare_against_the_authored_block() {
+    let correct = door_case(r#"[{ at = [0, 0], block = "Air", exit = 1 }]"#).unwrap();
+    let room = correct.prepare();
+    let content = correct.content();
+    let live = world(&room, &content);
+    let mut differences = Vec::new();
+    correct.contacts(&live, &correct.contacts, &mut differences);
+    assert_eq!(differences, Vec::<String>::new());
 
-    #[test]
-    fn door_contacts_compare_against_the_authored_block() {
-        let correct = door_case(r#"[{ at = [0, 0], block = "Air", exit = 1 }]"#).unwrap();
-        let room = correct.prepare();
-        let content = correct.content();
-        let live = world(&room, &content);
-        let mut differences = Vec::new();
-        correct.contacts(&live, &correct.contacts, &mut differences);
-        assert_eq!(differences, Vec::<String>::new());
+    let wrong = door_case(r#"[{ at = [0, 0], block = "Solid", exit = 1 }]"#).unwrap();
+    wrong.contacts(&live, &wrong.contacts, &mut differences);
+    assert_eq!(differences.len(), 1);
+    assert!(differences[0].starts_with("  collision (0, 0):"));
+}
 
-        let wrong = door_case(r#"[{ at = [0, 0], block = "Solid", exit = 1 }]"#).unwrap();
-        wrong.contacts(&live, &wrong.contacts, &mut differences);
-        assert_eq!(differences.len(), 1);
-        assert!(differences[0].starts_with("  collision (0, 0):"));
-    }
-
-    fn terrain_case(outcome: &str) -> Result<TerrainRoomRow, toml::de::Error> {
-        toml::from_str(&format!(
-            r#"
+fn terrain_case(outcome: &str) -> Result<TerrainRoomRow, toml::de::Error> {
+    toml::from_str(&format!(
+        r#"
 id = "terrain"
 source = "constructed"
 entries = ["SlopeCells"]
@@ -1043,27 +1039,26 @@ terrain = []
 cells = [{{ at = [0, 0], shape = 33, flip = "None" }}]
 {outcome}
 "#
-        ))
-    }
+    ))
+}
 
-    #[test]
-    fn terrain_requires_a_load_refusal_or_the_loaded_checks() {
-        for outcome in [
-            "",
-            "outcome = {}",
-            "outcome = { missing_shape = 33, geometry = [] }",
-        ] {
-            assert!(terrain_case(outcome).is_err(), "{outcome}");
-        }
-        let refused = terrain_case("outcome = { missing_shape = 33 }").unwrap();
-        assert_eq!(refused.check(), Vec::<String>::new());
+#[test]
+fn terrain_requires_a_load_refusal_or_the_loaded_checks() {
+    for outcome in [
+        "",
+        "outcome = {}",
+        "outcome = { missing_shape = 33, geometry = [] }",
+    ] {
+        assert!(terrain_case(outcome).is_err(), "{outcome}");
     }
+    let refused = terrain_case("outcome = { missing_shape = 33 }").unwrap();
+    assert_eq!(refused.check(), Vec::<String>::new());
+}
 
-    #[test]
-    #[should_panic(expected = "MissingShape(ShapeNumber(34))")]
-    fn terrain_compares_against_the_authored_missing_shape() {
-        terrain_case("outcome = { missing_shape = 34 }")
-            .unwrap()
-            .check();
-    }
+#[test]
+#[should_panic(expected = "MissingShape(ShapeNumber(34))")]
+fn terrain_compares_against_the_authored_missing_shape() {
+    let _ = terrain_case("outcome = { missing_shape = 34 }")
+        .unwrap()
+        .check();
 }

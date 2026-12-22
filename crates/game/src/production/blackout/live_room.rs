@@ -204,7 +204,7 @@ fn publish(
 ) -> Result<(), Fault> {
     let mut counts = cut.counts();
     if cut.publication.publishes() {
-        scenes::blackout::advance(scene, &mut counts, Part::Published);
+        let _ = scenes::blackout::advance(scene, &mut counts, Part::Published);
         if !matches!(scene.pass, WorkPass::Finished)
             || scene.published.timer_sprites != sprites(&room_video.clock_picture.published)
         {

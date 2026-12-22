@@ -481,27 +481,27 @@ fn record_of(doors: &Doors) -> PassageRecord {
 
 fn rules(record: Option<&RulesRecord>) -> Rules {
     let mut rules = Rules::default();
-    let Some(record) = record else {
+    let Some(recorded) = record else {
         return rules;
     };
-    if let Some(steps) = record.steps {
+    if let Some(steps) = recorded.steps {
         rules.fade_steps = steps;
     }
-    let slide = record.slide.as_ref();
-    if let Some(step) = slide.and_then(|slide| slide.step) {
+    let slide = recorded.slide.as_ref();
+    if let Some(step) = slide.and_then(|motion| motion.step) {
         rules.slide_step = Wrapping(step);
     }
-    if let Some(across) = slide.and_then(|slide| slide.across) {
+    if let Some(across) = slide.and_then(|motion| motion.across) {
         rules.slide_length[Axis::Across] = across;
     }
-    if let Some(down_up) = slide.and_then(|slide| slide.down_up) {
+    if let Some(down_up) = slide.and_then(|motion| motion.down_up) {
         rules.slide_length[Axis::DownUp] = down_up;
     }
-    let speeds = record.speeds.as_ref();
-    if let Some(across) = speeds.and_then(|speeds| speeds.across) {
+    let speeds = recorded.speeds.as_ref();
+    if let Some(across) = speeds.and_then(|speed| speed.across) {
         rules.carry_speed[Axis::Across] = across;
     }
-    if let Some(down_up) = speeds.and_then(|speeds| speeds.down_up) {
+    if let Some(down_up) = speeds.and_then(|speed| speed.down_up) {
         rules.carry_speed[Axis::DownUp] = down_up;
     }
     rules
@@ -668,7 +668,7 @@ fn finishing(after: &AfterRecord) -> Finishing {
     match (after.finished, after.restart, screen) {
         (Held, CountRestart::Continues, None) => Finishing::Overrun,
         (Publishes, CountRestart::Continues, None) => Finishing::Finished,
-        (Publishes, CountRestart::Restarts, Some(screen)) => Finishing::Restarts(screen),
+        (Publishes, CountRestart::Restarts, Some(published)) => Finishing::Restarts(published),
         other => panic!("finished, restart and screen don't agree: {other:?}"),
     }
 }
@@ -766,23 +766,23 @@ fn progress_differences(vector: &Vector, expected: &Doors, stepped: &Stepped) ->
         "completed_load answers complete_load"
     );
     let mut found = Vec::new();
-    let (expected, actual) = (progress_of(expected), progress_of(stepped.exports.doors()));
-    let mut check = |field: &str, expected: String, actual: String| {
-        if expected != actual {
-            found.push(format!("{field}: expected {expected}, got {actual}"));
+    let (expected_progress, actual) = (progress_of(expected), progress_of(stepped.exports.doors()));
+    let mut check = |field: &str, wanted: String, observed: String| {
+        if wanted != observed {
+            found.push(format!("{field}: expected {wanted}, got {observed}"));
         }
     };
     if after.passage.contents.is_some() {
         check(
             "contents",
-            format!("{:?}", expected.map(|(held, _)| held)),
+            format!("{:?}", expected_progress.map(|(held, _)| held)),
             format!("{:?}", actual.map(|(held, _)| held)),
         );
     }
     if after.passage.pending_music.is_some() {
         check(
             "pending_music",
-            format!("{:?}", expected.map(|(_, pending)| pending)),
+            format!("{:?}", expected_progress.map(|(_, pending)| pending)),
             format!("{:?}", actual.map(|(_, pending)| pending)),
         );
     }
@@ -936,7 +936,7 @@ fn every_vector_passes() {
         .collect();
     let mut ids = BTreeSet::new();
     let mut carried = BTreeMap::new();
-    vector_file::check_cases(vectors.iter().map(|vector| {
+    let _ = vector_file::check_cases(vectors.iter().map(|vector| {
         assert!(
             ids.insert(vector.id.clone()),
             "a repeated id: {}",
@@ -948,10 +948,11 @@ fn every_vector_passes() {
         let result =
             vector_file::case_result(&vector.id, &differences(vector, &doors_before, &stepped));
         if predecessors.contains(vector.id.as_str()) {
-            carried.insert(vector.id.clone(), stepped.carried());
+            let _ = carried.insert(vector.id.clone(), stepped.carried());
         }
         result
-    }));
+    }))
+    .expect("every vector case passes");
 }
 
 fn continued_start(
@@ -1017,15 +1018,15 @@ fn independent_signals_preserve_the_slide_wait_and_restarts() {
         let expected = vector.step((doors.clone(), scene.clone())).exports;
         let play = vector.play();
         let mut input = vector.frame_inputs(&play);
-        for (ready, publishes) in signals {
-            input.turn_ready = ready;
+        for (signal, publishes) in signals {
+            input.turn_ready = signal;
             input.publishes = publishes;
             let result = doors
                 .clone()
                 .step(scene.clone(), &input, &rules(vector.rules.as_ref()));
             assert_eq!(
                 result, expected,
-                "{id}: ready={ready:?}, publishes={publishes:?}"
+                "{id}: ready={signal:?}, publishes={publishes:?}"
             );
         }
     }
@@ -1201,7 +1202,7 @@ fn contents_differences(step: &ContentsStep, exports: &Exports) -> Vec<String> {
 fn every_contents_step_offers_each_opportunity_once() {
     let steps = vector_file().contents_step;
     let mut previous = None;
-    vector_file::check_cases(steps.iter().map(|step| {
+    let _ = vector_file::check_cases(steps.iter().map(|step| {
         let doors = step.start(previous.take());
         assert_eq!(
             held_contents(&doors),
@@ -1217,7 +1218,8 @@ fn every_contents_step_offers_each_opportunity_once() {
         let result = vector_file::case_result(&step.id, &contents_differences(step, &exports));
         previous = Some(exports.into_parts().unwrap().0);
         result
-    }));
+    }))
+    .expect("every vector case passes");
 }
 
 #[test]
@@ -1295,8 +1297,8 @@ impl<'de> Visitor<'de> for UnknownKeysVisitor {
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
         let mut keys = BTreeSet::new();
         while let Some(key) = map.next_key::<String>()? {
-            map.next_value::<IgnoredAny>()?;
-            keys.insert(key);
+            let _ = map.next_value::<IgnoredAny>()?;
+            let _ = keys.insert(key);
         }
         Ok(UnknownKeys(keys))
     }
@@ -1377,9 +1379,9 @@ fn a_load_added_to_the_report_authorizes_nothing() {
 
 #[test]
 fn a_missing_or_mismatched_reply_is_refused() {
-    let mut expected = asked_load_step();
-    expected.room_load().unwrap().failed();
-    let expected = expected.into_parts().unwrap();
+    let mut failed_step = asked_load_step();
+    failed_step.room_load().unwrap().failed();
+    let expected = failed_step.into_parts().unwrap();
     let unchanged = (ContentsProgress::Population, vec![LAIR_SET_REQUEST]);
     let mut exports = asked_load_step();
     let pending = exports.room_load().expect("the asked load");
@@ -1394,27 +1396,27 @@ fn a_missing_or_mismatched_reply_is_refused() {
     );
     assert_eq!(exports.into_parts().unwrap(), expected);
 
-    let mut exports = asked_load_step();
-    let pending = exports.room_load().expect("the asked load");
+    let mut asked = asked_load_step();
+    let requested = asked.room_load().expect("the asked load");
     let other = RoomLoadCompletion {
         doorway: DoorwayId(6),
         placement_music: vec![MusicRequest::stop()],
         pending_draws: 0,
     };
     assert_eq!(
-        pending.loaded(Some(other)),
+        requested.loaded(Some(other)),
         Err(RoomLoadCompletionRefusal::OtherDoorway {
             asked: DoorwayId(5),
             completed: DoorwayId(6),
         })
     );
     assert_eq!(
-        pending_of(&exports).map(|(held, pending)| (held, pending.to_vec())),
+        pending_of(&asked).map(|(held, load)| (held, load.to_vec())),
         Some(unchanged),
         "a refused reply leaves the passage's requests"
     );
     assert_eq!(
-        exports.into_parts().unwrap(),
+        asked.into_parts().unwrap(),
         expected,
         "a refused reply leaves the doors, scene and report as they were"
     );

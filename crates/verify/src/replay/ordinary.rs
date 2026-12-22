@@ -162,10 +162,10 @@ impl From<player::movement::Choices> for Choices {
 }
 
 const fn classify(pose: Option<player::pose::Pose>) -> Chosen {
-    let Some(pose) = pose else {
+    let Some(selected) = pose else {
         return Chosen::Other;
     };
-    if pose.action.spins() {
+    if selected.action.spins() {
         Chosen::Spin
     } else {
         Chosen::Other
@@ -267,8 +267,8 @@ fn travelled(
     outcome: Option<&player::movement::Outcome>,
     direction: player::movement::Direction,
 ) -> i64 {
-    let Some(outcome) = outcome else {
+    let Some(observed) = outcome else {
         return 0;
     };
-    i64::from(outcome.travelled[direction].0.0)
+    i64::from(observed.travelled[direction].0.0)
 }

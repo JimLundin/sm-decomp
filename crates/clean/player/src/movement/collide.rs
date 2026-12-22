@@ -53,7 +53,7 @@ const fn grows(h: Heading) -> bool {
     matches!(h, Heading::Right | Heading::Down)
 }
 
-pub fn vertical_heading(by: Fixed) -> Heading {
+pub(crate) fn vertical_heading(by: Fixed) -> Heading {
     if by.negative() {
         Heading::Up
     } else {
@@ -344,16 +344,16 @@ impl<W: World> MovementTurn<'_, W> {
         points
             .into_iter()
             .flatten()
-            .map(|(y, point)| {
-                let cell = GridCell::holding(Pair { x, y });
+            .map(|(height, point)| {
+                let cell = GridCell::holding(Pair { x, y: height });
                 let answer = self
                     .world
                     .inside_sample(cell)
                     .map_err(refusing(Span::one(cell), cell))?;
-                let (answer, coordinate) = self.follow(answer, cell)?;
+                let (followed, coordinate) = self.follow(answer, cell)?;
                 Ok(InsideTouch {
                     cell: coordinate.into(),
-                    room_cell: answer.cell,
+                    room_cell: followed.cell,
                     point,
                 })
             })
@@ -394,11 +394,11 @@ impl<W: World> MovementTurn<'_, W> {
         if enemy.heading == terrain.heading {
             return self.go(terrain);
         }
-        let Some(enemy) = self.enemies(&enemy) else {
+        let Some(target) = self.enemies(&enemy) else {
             return self.terrain_move(terrain);
         };
-        let mut moved = terrain.put(enemy.gone, terrain.from.sub(), enemy.stop);
-        moved.to.y = enemy.to.y;
+        let mut moved = terrain.put(target.gone, terrain.from.sub(), target.stop);
+        moved.to.y = target.to.y;
         Ok(moved)
     }
 
@@ -409,8 +409,8 @@ impl<W: World> MovementTurn<'_, W> {
         } else {
             self.blocks(&mut a)?
         };
-        if let Some(stopped) = stopped {
-            return Ok(stopped);
+        if let Some(stop) = stopped {
+            return Ok(stop);
         }
         let mut moved = a.put(a.ahead(a.to().pixel()), a.to().sub(), None);
         moved.accepted = a.signed_travel(a.dist);
@@ -487,7 +487,9 @@ impl<W: World> MovementTurn<'_, W> {
     pub(crate) fn slope_check(&self, b: Bounds, h: Heading) -> Asked<Option<Px>, W> {
         let past = self.sloped(b, h)?;
         if h == Heading::Down {
-            Ok(past.filter(|past| *past != NONE).map(|past| past * -ONE))
+            Ok(past
+                .filter(|distance| *distance != NONE)
+                .map(|offset| offset * -ONE))
         } else {
             Ok(past)
         }

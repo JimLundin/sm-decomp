@@ -128,9 +128,10 @@ impl Tracks<'_> {
         while events.last() != Some(&MusicEvent::Complete) {
             let event = self.event(
                 &mut reader,
-                targets
-                    .as_deref_mut()
-                    .map(|targets| PhraseCalls { start, targets }),
+                targets.as_deref_mut().map(|destinations| PhraseCalls {
+                    start,
+                    targets: destinations,
+                }),
                 resources,
             )?;
             check_timing(events.last(), &event)?;
@@ -169,7 +170,7 @@ impl Tracks<'_> {
     fn timing(&self, opcode: u8, reader: &mut Reader<'_>) -> Result<MusicEvent, Refused> {
         let [next] = reader.region.get(reader.at)?;
         let articulation = if next < 0x80 {
-            reader.take::<1>()?;
+            let _ = reader.take::<1>()?;
             let [ratio] = self
                 .tables
                 .get(ARTICULATION.saturating_add(usize::from(next >> 4)))?;
@@ -197,8 +198,8 @@ impl Tracks<'_> {
         let event = match opcode {
             0xe0 => {
                 let [instrument] = reader.take()?;
-                let instrument = NonZeroU8::new(instrument).ok_or_else(track_fault)?;
-                MusicEvent::Timbre(resources.instrument(instrument.get())?)
+                let number = NonZeroU8::new(instrument).ok_or_else(track_fault)?;
+                MusicEvent::Timbre(resources.instrument(number.get())?)
             }
             0xe5 => {
                 let [value] = reader.take()?;

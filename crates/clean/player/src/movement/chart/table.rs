@@ -8,7 +8,7 @@ use types::button::SHOOT;
 
 const SPRING_BALL: Test = Test::With(&[Item::SpringBall]);
 
-pub const MOVES_MET: &[Row] = &[
+pub(crate) const MOVES_MET: &[Row] = &[
     Row {
         id: RowId::WallStopAimedUp,
         needs: &[
@@ -140,13 +140,13 @@ pub const MOVES_MET: &[Row] = &[
     },
 ];
 
-pub const STEP_BLOCKED: Next = Next {
+pub(crate) const STEP_BLOCKED: Next = Next {
     action: Some(Action::AgainstWall),
     aim: &[],
     ..TO_STILL
 };
 
-pub const ANIMATION_ENDS: &[Row] = &[
+pub(crate) const ANIMATION_ENDS: &[Row] = &[
     Row {
         id: RowId::TakingOffEnds,
         needs: &[Test::Action(&[Action::TakingOff])],

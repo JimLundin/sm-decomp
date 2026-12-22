@@ -49,19 +49,19 @@ pub fn bound_item_controls(
 ) -> Result<(SelectButton, CancelButton), Control> {
     let select = bound_button(bindings, Control::ItemSelect)?;
     let cancel = bound_button(bindings, Control::ItemCancel)?;
-    let select = if sample.pressed.contains(select) {
+    let select_press = if sample.pressed.contains(select) {
         SelectButton::Pressed
     } else {
         SelectButton::NotPressed
     };
-    let cancel = if sample.pressed.contains(cancel) {
+    let cancel_press = if sample.pressed.contains(cancel) {
         CancelButton::Pressed
     } else if sample.held.contains(cancel) {
         CancelButton::Held
     } else {
         CancelButton::NotPressed
     };
-    Ok((select, cancel))
+    Ok((select_press, cancel_press))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

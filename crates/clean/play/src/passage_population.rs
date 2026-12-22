@@ -87,28 +87,28 @@ where
         } else {
             (Some(population), None)
         };
-        let export = export
+        let exported = export
             .export(doors, fade, &mut inputs)
             .map_err(PassageRefusal::Export)?;
         let late = match (
             late_population,
-            actors_after_door_report(doors, E::report(&export)),
+            actors_after_door_report(doors, E::report(&exported)),
         ) {
-            (Some(population), ActorsAfterDoor::Opportunity) => Some(
-                population
+            (Some(placed), ActorsAfterDoor::Opportunity) => Some(
+                placed
                     .turn(offer(PopulationOpportunity::AfterExport), &mut inputs)
                     .map_err(PassageRefusal::Population)?,
             ),
             (None, _) | (_, ActorsAfterDoor::Held) => None,
         };
-        let (population, sounds) = early
+        let (early_population, sounds) = early
             .or(late)
             .map(|receipt| (Some(receipt.owner), receipt.sounds))
             .unwrap_or_default();
         Ok(PassageCandidates {
             inputs,
-            population,
-            export,
+            population: early_population,
+            export: exported,
             sounds,
         })
     }

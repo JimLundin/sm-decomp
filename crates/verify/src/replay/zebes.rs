@@ -353,9 +353,15 @@ pub(crate) fn actual(
     ]);
     for (which, _, _, field) in PICTURES {
         let at = owned.pictures[which].map(|motion| {
-            let [x_whole, x_fraction] = fixed_words(motion.position.x);
-            let [y_whole, y_fraction] = fixed_words(motion.position.y);
-            [x_whole, x_fraction, y_whole, y_fraction, motion.speed.0]
+            let [position_x, fraction_x] = fixed_words(motion.position.x);
+            let [position_y, fraction_y] = fixed_words(motion.position.y);
+            [
+                position_x,
+                fraction_x,
+                position_y,
+                fraction_y,
+                motion.speed.0,
+            ]
         });
         fields.push(packed(field, at.into_iter().flatten()));
     }
@@ -609,13 +615,13 @@ pub(crate) fn play_cut(
     cut: u64,
 ) -> Result<(), Outcome> {
     let output = advance(production, cadence(current), cut)?;
-    let Some(EscapeOutput::Zebes(output)) = output.escape() else {
+    let Some(EscapeOutput::Zebes(zebes)) = output.escape() else {
         return Err(data_failure(Some(cut), "flight production scope"));
     };
     super::compared(
         cut,
         &expected(previous, current)?.fields,
-        &actual(production, output)?,
+        &actual(production, zebes)?,
     )?;
     let video = production
         .video()
@@ -633,7 +639,7 @@ pub(crate) fn assert_checkpoint_holds_the_admitted_picture(
     let finished = live
         .advance(SceneFrame::Zebes(Cut::Finished).into())
         .unwrap();
-    let Some(EscapeOutput::Zebes(finished)) = finished.escape() else {
+    let Some(EscapeOutput::Zebes(finished_zebes)) = finished.escape() else {
         panic!("Zebes publishes a finished picture");
     };
 
@@ -655,14 +661,14 @@ pub(crate) fn assert_checkpoint_holds_the_admitted_picture(
     let held = restored
         .advance(SceneFrame::Zebes(Cut::BorrowedLag).into())
         .unwrap();
-    let Some(EscapeOutput::Zebes(held)) = held.escape() else {
+    let Some(EscapeOutput::Zebes(held_zebes)) = held.escape() else {
         panic!("Zebes returns its held picture");
     };
     assert!(
-        held.scene.picture == finished.scene.picture,
+        held_zebes.scene.picture == finished_zebes.scene.picture,
         "the lag cut holds its finished picture"
     );
-    assert_eq!(held.scene.requests, scenes::zebes::Requests::NONE);
+    assert_eq!(held_zebes.scene.requests, scenes::zebes::Requests::NONE);
     assert!(
         restored.state() == live.state(),
         "the lag cut holds its finished state"

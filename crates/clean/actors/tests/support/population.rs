@@ -14,7 +14,7 @@ use serde::Deserialize;
 use shared_random::RandomNumber;
 use types::{Pair, Side};
 
-pub const PALETTE_OWNERS: PaletteOwners = PaletteOwners {
+pub(crate) const PALETTE_OWNERS: PaletteOwners = PaletteOwners {
     doors: ActorOwner(0),
     his_door: ActorOwner(1),
     baby: ActorOwner(2),
@@ -33,7 +33,7 @@ use actors::bosses::ridley::outcome::RidleyOutcome;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PopulationVector {
+pub(crate) struct PopulationVector {
     pub id: String,
     pub source: Source,
     pub entries: Vec<String>,
@@ -152,7 +152,7 @@ struct ReplyRow {
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-pub enum OwnerName {
+pub(crate) enum OwnerName {
     Doors,
     HisDoor,
     Baby,
@@ -163,7 +163,7 @@ pub enum OwnerName {
 }
 
 impl OwnerName {
-    pub const fn owner(self) -> ColourOwner {
+    pub(crate) const fn owner(self) -> ColourOwner {
         ColourOwner::Actor(match self {
             Self::Doors => PALETTE_OWNERS.doors,
             Self::HisDoor => PALETTE_OWNERS.his_door,
@@ -318,7 +318,7 @@ fn expected_run(row: &ReplyRow, sets: &PopulationColourSets) -> ColourRun {
 }
 
 impl PopulationVector {
-    pub fn check(&self) -> Vec<String> {
+    pub(crate) fn check(&self) -> Vec<String> {
         let sets = colour_sets();
         let place = Pair {
             x: Wrapping(PLACE),

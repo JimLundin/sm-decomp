@@ -321,15 +321,15 @@ fn a_bank_checks_current_active_and_waiting_selections_at_admission_and_restore(
             .restore(checkpoint)
             .expect("valid in the sending bank");
         let saved = toml::to_string(&state).expect("save the state");
-        let checkpoint: MusicRequestCheckpoint = toml::from_str(&saved).expect("decode names");
-        assert_eq!(checkpoint, state.checkpoint());
+        let restored: MusicRequestCheckpoint = toml::from_str(&saved).expect("decode names");
+        assert_eq!(restored, state.checkpoint());
         assert_eq!(sender.validate_state(&state), Ok(()));
         assert_eq!(receiver.validate_state(&state), expected);
         assert_eq!(misclassified.validate_state(&state), expected);
-        assert_eq!(sender.restore(checkpoint.clone()), Ok(state));
-        let expected = expected.map_err(MusicCheckpointError::Selection);
-        assert_eq!(receiver.restore(checkpoint.clone()).map(|_| ()), expected);
-        assert_eq!(misclassified.restore(checkpoint).map(|_| ()), expected);
+        assert_eq!(sender.restore(restored.clone()), Ok(state));
+        let failure = expected.map_err(MusicCheckpointError::Selection);
+        assert_eq!(receiver.restore(restored.clone()).map(|_| ()), failure);
+        assert_eq!(misclassified.restore(restored).map(|_| ()), failure);
     };
     check(valid.clone(), Ok(()));
     for (checkpoint, expected) in [
@@ -412,6 +412,6 @@ fn a_pair_admits_each_request_at_its_own_queue_position() {
         outcomes,
         [MusicOfferResult::Dropped, MusicOfferResult::Joined]
     );
-    assert!(music.checkpoint().waiting.is_empty());
+    assert_eq!(music.checkpoint().waiting.len(), 0);
     assert_eq!(music.checkpoint().left_behind, MusicQueueSize::FULL);
 }

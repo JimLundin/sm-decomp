@@ -57,7 +57,7 @@ fn copy(packet: &Path, id: &str) -> PathBuf {
         "inputs/frame.bin",
         "inputs/world.bin",
     ] {
-        std::fs::copy(packet.join(file), root.join(file)).unwrap();
+        let _ = std::fs::copy(packet.join(file), root.join(file)).unwrap();
     }
     root
 }
@@ -98,7 +98,7 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
         ..Sources::default()
     };
     let mut baseline = admission::admit(&case, &sources).unwrap();
-    runner::CutReader {
+    let _ = runner::CutReader {
         inputs: &mut baseline.inputs,
         expected: &mut baseline.expected,
     }
@@ -113,7 +113,7 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
         ("complete-altered", CompletionFault::Malformed),
     ] {
         let root = copy(packet, &format!("{case_id}-{id}"));
-        let case = named_case(&root, case_id);
+        let named = named_case(&root, case_id);
         let work_root = root.join("native-search-work-v2");
         std::fs::create_dir_all(&work_root).unwrap();
         for name in [
@@ -121,7 +121,7 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
             "baseline-expected.toml",
             "intervention-expected.toml",
         ] {
-            std::fs::copy(
+            let _ = std::fs::copy(
                 sources.native.join("native-search-work-v2").join(name),
                 work_root.join(name),
             )
@@ -137,7 +137,7 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
             CompletionFault::Missing => std::fs::remove_file(path).unwrap(),
             CompletionFault::Malformed => std::fs::write(path, "format = 0\n").unwrap(),
         }
-        let mut admitted = admission::admit(&case, &mutation_sources).unwrap();
+        let mut admitted = admission::admit(&named, &mutation_sources).unwrap();
         let failure = runner::CutReader {
             inputs: &mut admitted.inputs,
             expected: &mut admitted.expected,
@@ -145,7 +145,7 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
         .execute(
             &mut admitted.production,
             &mut admitted.actual,
-            case.end.cut_inclusive,
+            named.end.cut_inclusive,
         )
         .err()
         .unwrap();
@@ -154,7 +154,7 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
             Outcome::DataFailure {
                 cut: Some(cut),
                 ..
-            } if cut == case.end.cut_inclusive
+            } if cut == named.end.cut_inclusive
         ));
         assert!(
             admitted.production == baseline.production,
@@ -249,8 +249,8 @@ fn native_search_actual_query_refusal_retains_complete_state_and_output() {
     )
     .unwrap();
     let failure = inputs.advance(&mut production, case.end.cut_inclusive);
-    if let Ok(output) = &failure {
-        retained = Some(output.clone());
+    if let Ok(successful) = &failure {
+        retained = Some(successful.clone());
     }
     assert!(matches!(
         failure,
@@ -281,7 +281,7 @@ fn native_search_null_and_one_cell_omission_are_distinct() {
         },
     )
     .unwrap();
-    runner::CutReader {
+    let _ = runner::CutReader {
         inputs: &mut admitted.inputs,
         expected: &mut admitted.expected,
     }

@@ -64,14 +64,14 @@ mod table_rows {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
     use serde_big_array::Array;
 
-    pub fn serialize<T: Copy + Serialize, S: Serializer>(
+    pub(crate) fn serialize<T: Copy + Serialize, S: Serializer>(
         rows: &[[T; 256]],
         serializer: S,
     ) -> Result<S::Ok, S::Error> {
         serializer.collect_seq(rows.iter().copied().map(Array))
     }
 
-    pub fn deserialize<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
+    pub(crate) fn deserialize<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
         deserializer: D,
     ) -> Result<Vec<[T; 256]>, D::Error> {
         Vec::<Array<T, 256>>::deserialize(deserializer)

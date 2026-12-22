@@ -8,7 +8,7 @@ use crate::options::dissolve;
 use sound::{CueId, EffectOffer};
 use types::Set;
 
-pub fn choose(
+pub(crate) fn choose(
     state: &mut OptionsState,
     actions: Set<MenuAction>,
     begins: FileBegins,
@@ -17,15 +17,15 @@ pub fn choose(
     let OptionsStage::Choosing(cursor) = state.stage else {
         return state.stage;
     };
-    let cursor = cursor::moved(cursor, actions, sounds);
+    let moved = cursor::moved(cursor, actions, sounds);
     if actions.contains(MenuAction::Back) {
-        return OptionsStage::Returning(cursor);
+        return OptionsStage::Returning(moved);
     }
     if !actions.contains(MenuAction::Choose) {
-        return OptionsStage::Choosing(cursor);
+        return OptionsStage::Choosing(moved);
     }
     sounds.push(EffectOffer::usual(CueId::MenuSelected));
-    match cursor {
+    match moved {
         OptionsItem::StartGame => start_game(begins),
         OptionsItem::EnglishText | OptionsItem::JapaneseText => {
             switch_language(&mut state.settings)

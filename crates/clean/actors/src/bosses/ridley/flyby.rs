@@ -191,19 +191,19 @@ pub(super) fn step(
         quake,
         view: GetawayView::Room,
     };
-    let Some(frame) = frame else {
+    let Some(current_frame) = frame else {
         return Some((GetawayState::WarningReady, effects));
     };
     let progress = FlybyProgress {
         shown: num::NonZeroUsize::MIN.saturating_add(shown),
         scroll: Pair {
-            x: scroll.x.wrapping_add(frame.shift.x),
-            y: scroll.y.wrapping_add(frame.shift.y),
+            x: scroll.x.wrapping_add(current_frame.shift.x),
+            y: scroll.y.wrapping_add(current_frame.shift.y),
         },
         turn: FlybyTurn(turn.0.wrapping_add(TURN_STEP)),
         beats,
     };
-    let (next_state, view) = picture(progress, frame.zoom, finished, content);
+    let (next_state, view) = picture(progress, current_frame.zoom, finished, content);
     effects.view = view;
     Some((next_state, effects))
 }
@@ -264,7 +264,7 @@ const fn next_wings(beat: FlybyWingBeat) -> FlybyWingBeat {
 
 fn matrix(turn: FlybyTurn, zoom: FlybyZoom) -> [i32; 4] {
     let angle = turn.0 / WHOLE_TURN;
-    let scaled = |angle| sine(angle).saturating_mul(i32::from(zoom.units())) / COEFFICIENT_SCALE;
+    let scaled = |phase| sine(phase).saturating_mul(i32::from(zoom.units())) / COEFFICIENT_SCALE;
     let s = scaled(angle);
     let c = scaled(angle.wrapping_add(QUARTER_TURN));
     [c, s, s.saturating_neg(), c]

@@ -139,14 +139,14 @@ pub fn load_look(file: &Path) -> Result<crate::assets::samus::looks::Pack, Fault
 fn read(file: &Path, limit: u64) -> Result<Vec<u8>, Fault> {
     let failed = |error: std::io::Error| Fault::Read(error.kind());
     let mut options = std::fs::File::options();
-    options.read(true);
+    let _ = options.read(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt as _;
-        options.custom_flags(libc::O_NONBLOCK);
+        let _ = options.custom_flags(libc::O_NONBLOCK);
     }
-    let file = options.open(file).map_err(failed)?;
-    let metadata = file.metadata().map_err(failed)?;
+    let opened = options.open(file).map_err(failed)?;
+    let metadata = opened.metadata().map_err(failed)?;
     if !metadata.is_file() {
         return Err(Fault::NotRegular);
     }
@@ -154,7 +154,7 @@ fn read(file: &Path, limit: u64) -> Result<Vec<u8>, Fault> {
         return Err(Fault::TooLarge);
     }
     let mut bytes = Vec::new();
-    let read = file
+    let read = opened
         .take(limit.saturating_add(1))
         .read_to_end(&mut bytes)
         .map_err(failed)?;

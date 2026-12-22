@@ -13,7 +13,7 @@ use types::{Buttons, Facing, Item, Side};
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct UnknownPose(pub Pose);
 
-pub fn classify(pose: Pose) -> Result<&'static Situation, UnknownPose> {
+pub(crate) fn classify(pose: Pose) -> Result<&'static Situation, UnknownPose> {
     CLASSES
         .iter()
         .find(|c| c.poses.contains(pose))
@@ -28,7 +28,7 @@ const GROUND_TURNS: &[Action] = &[
     Action::Turning(Turn::Ground),
     Action::Turning(Turn::MoonwalkJump),
 ];
-pub static ENTERING: &[Entering] = &[
+pub(crate) static ENTERING: &[Entering] = &[
     Entering {
         into: PoseSet::doing(BODY_CROUCHED, &[Action::Unmorphing]),
         from: Part::AnyBut(&[Action::Unmorphing]),
@@ -49,7 +49,7 @@ pub static ENTERING: &[Entering] = &[
     },
 ];
 
-pub static CLASSES: &[Class] = &[
+pub(crate) static CLASSES: &[Class] = &[
     Class {
         poses: PoseSet::doing(BODY_CROUCHED, &[Action::Crouching, Action::Unmorphing]),
         is: &SHAPING,

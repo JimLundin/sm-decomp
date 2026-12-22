@@ -28,19 +28,19 @@ pub struct Window {
 fn first_change(left: &[Observation], right: &[Observation]) -> Option<String> {
     left.iter()
         .zip(right)
-        .find(|(left, right)| left != right)
-        .map(|(left, _)| left.field.clone())
+        .find(|(before, after)| before != after)
+        .map(|(before, _)| before.field.clone())
 }
 
 fn changes(prior: &[Observation], current: &[Observation]) -> BTreeMap<String, String> {
     prior
         .iter()
         .zip(current)
-        .filter(|(prior, current)| prior.bytes != current.bytes)
-        .map(|(prior, current)| {
+        .filter(|(previous, next)| previous.bytes != next.bytes)
+        .map(|(previous, next)| {
             (
-                current.field.clone(),
-                Sha256::of(&[prior.bytes.as_slice(), current.bytes.as_slice()].concat())
+                next.field.clone(),
+                Sha256::of(&[previous.bytes.as_slice(), next.bytes.as_slice()].concat())
                     .to_string(),
             )
         })
@@ -86,11 +86,13 @@ pub fn compare(
     candidate: &str,
     cut: u64,
 ) -> Result<Reference, String> {
-    let mut control = row_cache(sources, control, cut).map_err(|error| failure_text(&error))?;
-    let mut candidate = row_cache(sources, candidate, cut).map_err(|error| failure_text(&error))?;
-    let stock = record(&mut control, cut).map_err(|error| failure_text(&error))?;
+    let mut control_cache =
+        row_cache(sources, control, cut).map_err(|error| failure_text(&error))?;
+    let mut candidate_cache =
+        row_cache(sources, candidate, cut).map_err(|error| failure_text(&error))?;
+    let stock = record(&mut control_cache, cut).map_err(|error| failure_text(&error))?;
     reference(
-        &mut candidate,
+        &mut candidate_cache,
         cut,
         Some(&expected(&stock.wram)?),
         &mut Vec::new(),
@@ -101,11 +103,11 @@ pub fn window(sources: &Sources, candidate: &str, first: u64, last: u64) -> Resu
     if first == 0 || first > last {
         return Err("invalid camera window".to_owned());
     }
-    let mut candidate =
+    let mut last_cache =
         row_cache(sources, candidate, last).map_err(|error| failure_text(&error))?;
     let mut digest = Vec::new();
     let cuts = (first..=last)
-        .map(|cut| reference(&mut candidate, cut, None, &mut digest))
+        .map(|cut| reference(&mut last_cache, cut, None, &mut digest))
         .collect::<Result<_, _>>()?;
     Ok(Window {
         reference_sha256: Sha256::of(&digest).to_string(),

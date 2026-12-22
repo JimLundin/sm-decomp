@@ -7,14 +7,14 @@ use render::plane::fixed_at;
 const SKY_WIDTH: i16 = 512;
 const BACKDROP_DRAWINGS: u32 = 2;
 
-pub fn place(state: &mut ExplosionState, sky: &SkyContent) {
+pub(crate) fn place(state: &mut ExplosionState, sky: &SkyContent) {
     state.age = PictureAge(0);
     state.asteroids = EnumMap::from_fn(|field| fixed_at(sky.asteroids[field].start.x));
     state.bursts.clear();
     advance(state, sky);
 }
 
-pub fn advance(state: &mut ExplosionState, sky: &SkyContent) {
+pub(crate) fn advance(state: &mut ExplosionState, sky: &SkyContent) {
     state.age = PictureAge(state.age.0.saturating_add(1));
     let width = fixed_at(SKY_WIDTH).0.cast_signed();
     for (field, x) in &mut state.asteroids {

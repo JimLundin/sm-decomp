@@ -24,7 +24,7 @@ struct SceneDraw<'scene> {
 impl<'scene> SceneDraw<'scene> {
     fn describe(&self) -> Result<SceneDrawDescription, ExplosionRefusal> {
         let row = self.place.y;
-        u8::try_from(row).map_err(|_| {
+        let _ = u8::try_from(row).map_err(|_| {
             ExplosionRefusal::OriginOutsideRows(OriginOutsideRows {
                 subject: self.subject,
                 row,

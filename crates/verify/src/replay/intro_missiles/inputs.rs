@@ -42,13 +42,13 @@ fn demo_entry(rom: Lorom<'_>, address: RomAddress) -> Result<([u16; 2], usize), 
     let [duration, buttons, presses] = bytes.as_chunks::<2>().0 else {
         return Err(data_failure(None, "demo control entry"));
     };
-    let duration = usize::from(u16::from_le_bytes(*duration));
-    if !(1..=256).contains(&duration) {
+    let frames = usize::from(u16::from_le_bytes(*duration));
+    if !(1..=256).contains(&frames) {
         return Err(data_failure(None, "demo control hold"));
     }
     Ok((
         [u16::from_le_bytes(*buttons), u16::from_le_bytes(*presses)],
-        duration,
+        frames,
     ))
 }
 
@@ -79,13 +79,13 @@ fn opportunity<'a>(
     prior: Option<&'a FrameRecord>,
     frame: &FrameRecord,
 ) -> Result<(Option<&'a FrameRecord>, Presentation), Outcome> {
-    let Some(prior) = prior else {
+    let Some(previous) = prior else {
         return Ok((None, Presentation::Hold));
     };
-    let work = if visibility(prior)? == FightVisibility::InFront
-        && word(prior, BEAT)? != word(frame, BEAT)?
+    let work = if visibility(previous)? == FightVisibility::InFront
+        && word(previous, BEAT)? != word(frame, BEAT)?
     {
-        Some(prior)
+        Some(previous)
     } else {
         None
     };
@@ -102,7 +102,7 @@ fn opportunity<'a>(
             Presentation::Prepare(view(frame)?)
         }
         (Some(_), CutEnd::Finished, FightVisibility::Hidden) => Presentation::Hidden,
-        (None, CutEnd::Finished, _) if !finished(prior) => Presentation::Publish,
+        (None, CutEnd::Finished, _) if !finished(previous) => Presentation::Publish,
         _ => Presentation::Hold,
     };
     Ok((work, drawing))
@@ -157,7 +157,7 @@ impl Inputs {
     ) -> Result<(), Outcome> {
         let (prior_work, drawing) = opportunity(prior, frame)?;
         let work = prior_work
-            .map(|prior| self.read_work(prior, frame, content))
+            .map(|previous| self.read_work(previous, frame, content))
             .transpose()?;
         self.tape.push(Cut { work, drawing });
         Ok(())

@@ -5,13 +5,18 @@ use crate::discovery::rules::Rules;
 use crate::discovery::scene::{ShellPictures, SpriteRef};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum EggTurn {
+pub(crate) enum EggTurn {
     Unchanged,
     Hatches(u16),
     Opens,
 }
 
-pub fn advance(egg: &mut Egg, shell: &ShellPictures, rules: &Rules, samus_x: i32) -> EggTurn {
+pub(crate) fn advance(
+    egg: &mut Egg,
+    shell: &ShellPictures,
+    rules: &Rules,
+    samus_x: i32,
+) -> EggTurn {
     let was_saturated = matches!(*egg, Egg::Hatching { age: u16::MAX, .. });
     let hatched = match *egg {
         Egg::Waiting if samus_x < rules.approach_x => {
@@ -19,9 +24,9 @@ pub fn advance(egg: &mut Egg, shell: &ShellPictures, rules: &Rules, samus_x: i32
         }
         Egg::Absent | Egg::Waiting | Egg::Spent => return EggTurn::Unchanged,
         Egg::Hatching { age, show } => {
-            clip::stepped(show, &shell.hatch).map(|show| Egg::Hatching {
+            clip::stepped(show, &shell.hatch).map(|next| Egg::Hatching {
                 age: age.saturating_add(1),
-                show,
+                show: next,
             })
         }
     };
@@ -34,7 +39,7 @@ pub fn advance(egg: &mut Egg, shell: &ShellPictures, rules: &Rules, samus_x: i32
 }
 
 #[must_use]
-pub fn picture(egg: Egg, shell: &ShellPictures) -> Option<SpriteRef> {
+pub(crate) fn picture(egg: Egg, shell: &ShellPictures) -> Option<SpriteRef> {
     match egg {
         Egg::Absent => None,
         Egg::Waiting => Some(shell.closed),

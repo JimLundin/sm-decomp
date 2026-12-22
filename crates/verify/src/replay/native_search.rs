@@ -39,7 +39,7 @@ pub(crate) struct Packet<'a> {
 }
 
 impl<'a> Packet<'a> {
-    pub fn for_case(case: &'a super::index::Case) -> Option<Self> {
+    pub(crate) fn for_case(case: &'a super::index::Case) -> Option<Self> {
         use super::index::{fixture_component, pinned_directory};
         let (path, sha256, coordinates) = case.start.native_opportunity()?;
         let projection = case.expectations.projection.as_ref()?;
@@ -109,21 +109,21 @@ pub(crate) fn load(
     if Sha256::try_from(packet.sha256).ok() != Some(Sha256::of(&pins)) {
         return Err(data_failure(None, "native search admission pin"));
     }
-    let pins = String::from_utf8(pins)
+    let pins_text = String::from_utf8(pins)
         .map_err(|_| data_failure(None, "native search manifest encoding"))?;
-    let inventory = pinned(root, &pins, "input-inventory.toml")?;
-    let inventory: Inventory = std::str::from_utf8(&inventory)
+    let inventory = pinned(root, &pins_text, "input-inventory.toml")?;
+    let parsed_inventory: Inventory = std::str::from_utf8(&inventory)
         .ok()
         .and_then(|s| toml::from_str(s).ok())
         .ok_or_else(|| data_failure(None, "native search input inventory"))?;
-    if inventory.source_start_index != packet.coordinates.source_start_index
-        || inventory.source_completion_index != packet.coordinates.source_completion_index
+    if parsed_inventory.source_start_index != packet.coordinates.source_start_index
+        || parsed_inventory.source_completion_index != packet.coordinates.source_completion_index
     {
         return Err(data_failure(None, "native search input coordinates"));
     }
-    let frame = pinned(root, &pins, "inputs/frame.bin")?;
-    let world = pinned(root, &pins, "inputs/world.bin")?;
-    let seed_bytes = pinned(root, &pins, "inputs/seed.bin")?;
+    let frame = pinned(root, &pins_text, "inputs/frame.bin")?;
+    let world = pinned(root, &pins_text, "inputs/world.bin")?;
+    let seed_bytes = pinned(root, &pins_text, "inputs/seed.bin")?;
     if [frame.len(), world.len(), seed_bytes.len()] != [131_072; 3] {
         return Err(data_failure(None, "native search complete images"));
     }
@@ -156,7 +156,7 @@ pub(crate) fn load(
 }
 
 impl Inputs {
-    pub fn advance(
+    pub(crate) fn advance(
         &self,
         production: &mut Production,
         cut: u64,
@@ -204,7 +204,7 @@ fn advance_failure(cut: u64, initial_pose: player::pose::Pose, fault: Production
 }
 
 impl Expected {
-    pub fn read(&self, cut: u64) -> Result<Vec<Observation>, Outcome> {
+    pub(crate) fn read(&self, cut: u64) -> Result<Vec<Observation>, Outcome> {
         if cut != self.coordinates.video_frame {
             return Err(data_failure(
                 Some(cut),

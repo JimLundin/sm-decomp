@@ -623,7 +623,7 @@ fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
     for _ in 0..2 {
         let before = state.samus.movement.position;
         assert_eq!(state.camera.seen(), before);
-        state
+        let _ = state
             .step(
                 (&mut room_video, &mut clock, &mut progress),
                 Frame {
@@ -652,8 +652,8 @@ fn two_finished_room_frames_draw_twice_and_wrap_their_own_counters() {
     let content = content();
     let input = inputs(types::Buttons::default());
     for (hud_count, finished) in [(255, 0), (0, 1)] {
-        shared_random::advance_random(&mut sequence);
-        state
+        let _ = shared_random::advance_random(&mut sequence);
+        let _ = state
             .step(
                 (&mut room_video, &mut clock, &mut progress),
                 Frame {
@@ -687,7 +687,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
 
     passing.timing.work_done = rooms::doors::PassageWork::Pending;
     passing.timing.publishes = rooms::doors::PassagePublication::Held;
-    state
+    let _ = state
         .step(
             (&mut room_video, &mut clock, &mut progress),
             Frame {
@@ -704,7 +704,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     passing.timing.work_done = rooms::doors::PassageWork::Ready;
     passing.timing.publishes = rooms::doors::PassagePublication::Publishes;
     passing.timing.work_begun = session::modes::WorkStart::Continues;
-    state
+    let _ = state
         .step(
             (&mut room_video, &mut clock, &mut progress),
             Frame {
@@ -722,7 +722,7 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     passing.timing.work_begun = session::modes::WorkStart::Began;
     let mut input = inputs(JUMP);
     input.pressed = Buttons::default();
-    state
+    let _ = state
         .step(
             (&mut room_video, &mut clock, &mut progress),
             Frame {
@@ -774,7 +774,7 @@ fn fresh_jump_still_selects_takeoff_when_the_last_draw_held_jump() {
     let mut progress = Progress::default();
 
     let mut state = grounded();
-    state
+    let _ = state
         .step(
             (&mut room_video, &mut clock, &mut progress),
             Frame {
@@ -807,7 +807,7 @@ fn armed_jump_is_spent_before_the_active_draw_counts() {
     };
     let mut input = inputs(JUMP);
     input.pressed = Buttons::default();
-    state
+    let _ = state
         .step(
             (&mut room_video, &mut clock, &mut progress),
             Frame {
@@ -837,9 +837,9 @@ fn room_restore_binds_the_camera_and_screen_extent_to_the_admitted_room() {
     let mut room = state(Vec::new());
     let video = super::room_video::RoomVideo::default();
     let progress = Progress::default();
-    let restore = |room: &State| {
+    let restore = |state: &State| {
         let saved = admission
-            .save((room, &video, None, clock(), &progress))
+            .save((state, &video, None, clock(), &progress))
             .unwrap();
         admission.restore(&saved).map(|snapshot| snapshot.0)
     };
@@ -946,7 +946,7 @@ fn station_rejects_scoped_cartridges_and_binds_movement_before_item_buttons() {
             hud: &hud,
             passing: &work,
         };
-        resumed
+        let _ = resumed
             .advance(SceneFrame::Played(frame.into()).into())
             .unwrap();
         let (room, ..) = RoomAdmission::into_room(resumed).unwrap();
@@ -989,7 +989,8 @@ fn production_restores_a_room_and_advances_without_the_original_owner() {
         hud: &hud,
     };
 
-    live.advance(SceneFrame::Played(frame.into()).into())
+    let _ = live
+        .advance(SceneFrame::Played(frame.into()).into())
         .unwrap();
     let saved = live.save().unwrap();
     let outputs = live
@@ -1084,10 +1085,10 @@ fn checkpoint_keeps_semantic_light_independent_of_held_registers() {
         .published_light = Some(semantic);
     let restored = restore(&crate::exact::checkpoint::save_world(&current).unwrap());
     assert_eq!(*restored, current);
-    let video = restored.video.as_ref().unwrap().room().unwrap();
-    assert_eq!(video.published_light(), Some(semantic));
+    let restored_video = restored.video.as_ref().unwrap().room().unwrap();
+    assert_eq!(restored_video.published_light(), Some(semantic));
     assert_eq!(
-        crate::exact::light::read(&video.video.committed),
+        crate::exact::light::read(&restored_video.video.committed),
         Some(ScreenLight::FULL)
     );
 }
@@ -1126,15 +1127,21 @@ fn selected_population_commits_the_supplementary_turn_once() {
     let inputs = inputs(types::button::RIGHT);
     let passing = passing();
     let hud = hud_frame();
-    let cut = |inputs| Frame {
-        inputs,
+    let cut = |given| Frame {
+        inputs: given,
         passing: &passing,
         hud: &hud,
     };
-    let admit = |room, video, content| {
-        crate::production::RoomAdmission::new(content, rules.clone())
+    let admit = |candidate_room, candidate_video, candidate_content| {
+        crate::production::RoomAdmission::new(candidate_content, rules.clone())
             .unwrap()
-            .admit((room, Box::new(video), None, clock, progress.clone()))
+            .admit((
+                candidate_room,
+                Box::new(candidate_video),
+                None,
+                clock,
+                progress.clone(),
+            ))
             .unwrap()
     };
     let mut live = admit(room.clone(), video.clone(), content.clone());
@@ -1158,16 +1165,17 @@ fn selected_population_commits_the_supplementary_turn_once() {
         let output = production
             .advance(crate::production::SceneFrame::Played(cut(&inputs).into()).into())
             .unwrap();
-        let Some(crate::production::SceneOutputs::Played(room)) = output.scene else {
+        let Some(crate::production::SceneOutputs::Played(room_output)) = output.scene else {
             panic!("expected selected room output");
         };
         (
-            room.room
+            room_output
+                .room
                 .effects
                 .iter()
                 .map(|offer| sound::EffectOffer::new(offer.cue, offer.occasion))
                 .collect::<Vec<_>>(),
-            room.room.movement.unwrap().position_after_moves.x,
+            room_output.room.movement.unwrap().position_after_moves.x,
         )
     };
     let door_sound =
@@ -1176,8 +1184,8 @@ fn selected_population_commits_the_supplementary_turn_once() {
     assert_eq!(offered(&mut restored), (vec![door_sound], at));
     assert_eq!(live.save().unwrap(), restored.save().unwrap());
     let opened = live.save().unwrap();
-    let mut restored = live.restore_from(&opened).unwrap();
-    let (clicks, to) = offered(&mut restored);
+    let mut reopened = live.restore_from(&opened).unwrap();
+    let (clicks, to) = offered(&mut reopened);
     assert_eq!(clicks, []);
     assert!(to.0 > at.0, "{to:?} stands at the former Shutter");
 }
@@ -1237,7 +1245,7 @@ fn room_loading_uses_ceres_defeat_before_placing_actors_or_haze() {
             y: Wrapping(108),
         },
     };
-    let load = |area, haze, actor, progress| {
+    let load = |area, haze, actor, saved_progress| {
         let (mut state, mut video, mut content) = supplementary_fixture(actor);
         state.station.stage = Stage::Escape;
         let mut plans = content.loader.into_plans();
@@ -1247,7 +1255,7 @@ fn room_loading_uses_ceres_defeat_before_placing_actors_or_haze() {
         content.loader = plans.prepare();
         state
             .load_whole_at_seed(
-                (&mut video, clock(), progress),
+                (&mut video, clock(), saved_progress),
                 types::DoorwayId(0),
                 (&content, &rules()),
             )
@@ -1289,7 +1297,7 @@ fn supplementary_fixture(
             colours: render::SeenColours([render::Colour::BLACK; render::SEEN_COLOURS]),
         })
         .unwrap();
-    plans.tilesets.insert(
+    let _ = plans.tilesets.insert(
         rooms::loader::TilesetId(0),
         rooms::loader::Tileset {
             colours: render::TileColours([render::RowColours([render::Colour::BLACK; 16]); 8]),
@@ -1332,9 +1340,11 @@ fn a_late_seed_refusal_keeps_the_previous_room_and_video_for_retry() {
     });
     let before = state.clone();
     let original_video = video.clone();
-    let load = |state: &mut State, video: &mut super::room_video::RoomVideo, content| {
-        state.load_whole_at_seed(
-            (video, clock(), &Progress::default()),
+    let load = |candidate_state: &mut State,
+                candidate_video: &mut super::room_video::RoomVideo,
+                content| {
+        candidate_state.load_whole_at_seed(
+            (candidate_video, clock(), &Progress::default()),
             types::DoorwayId(0),
             (content, &rules()),
         )

@@ -14,14 +14,14 @@ use player::pose::Action;
 use types::suit::Suit;
 use types::{Item, Set, WholeEnergy};
 
-pub struct Content {
+pub(crate) struct Content {
     pub model: AppearanceContent,
     pub(crate) clips: Clips,
     poses: Poses,
 }
 
 impl Content {
-    pub fn load(path: &std::path::Path) -> Result<Self, Outcome> {
+    pub(crate) fn load(path: &std::path::Path) -> Result<Self, Outcome> {
         let rom = super::cartridge::open(path)?;
         let (assets, places) = super::cartridge::with_places(&rom)?;
         Ok(Self::from_import(
@@ -86,7 +86,7 @@ fn figure<'a>(wram: &[u8], content: &'a Content) -> Result<&'a Imported, Outcome
     Ok(imported)
 }
 
-pub fn validate_step(prior: &[u8], current: &[u8]) -> Result<(), Outcome> {
+pub(crate) fn validate_step(prior: &[u8], current: &[u8]) -> Result<(), Outcome> {
     for record in [prior, current] {
         if word(record, 0x0998)? != 8
             || word(record, 0x0a78)? != 0
@@ -116,22 +116,22 @@ fn animation(wram: &[u8], imported: &Imported) -> Result<Animation, Outcome> {
     let timer =
         u8::try_from(word(wram, 0x0a94)?).map_err(|_| data_failure(None, "observed timer"))?;
     let [laps, stage] = word(wram, 0x0b3e)?.to_le_bytes();
-    let stage = BoostStage::ALL
+    let selected_stage = BoostStage::ALL
         .get(usize::from(stage))
         .copied()
         .ok_or_else(|| data_failure(None, "observed boost"))?;
     Ok(Animation {
         progress: ClipProgress::new(step, Frames(timer)),
-        stage,
+        stage: selected_stage,
         laps_left: booster_laps(laps),
     })
 }
 
 const fn booster_laps(laps: u8) -> LapsLeft {
-    let Some(laps) = Laps::new(laps) else {
+    let Some(count) = Laps::new(laps) else {
         return LapsLeft::WithoutBooster;
     };
-    LapsLeft::WithBooster(laps)
+    LapsLeft::WithBooster(count)
 }
 
 fn kept_action(wram: &[u8], content: &Content, current: Action) -> Result<Action, Outcome> {
@@ -227,7 +227,7 @@ pub(crate) fn hurt_observation(count: HurtCount) -> Observation {
     Observation::quantity("appearance.hurt-count", i64::from(count.frames()))
 }
 
-pub fn seed(wram: &[u8], content: &Content) -> Result<Appearance, Outcome> {
+pub(crate) fn seed(wram: &[u8], content: &Content) -> Result<Appearance, Outcome> {
     whole(wram, content, figure(wram, content)?)
 }
 
@@ -276,7 +276,7 @@ pub(crate) fn animation_owner(
     Ok((animation(wram, imported)?, imported.figure))
 }
 
-pub fn input(prior: &[u8], content: &Content) -> Result<AppearanceFrame, Outcome> {
+pub(crate) fn input(prior: &[u8], content: &Content) -> Result<AppearanceFrame, Outcome> {
     let imported = figure(prior, content)?;
     let held = word(prior, 0x008b)?;
     let shoot_held = player::appearance::ButtonHold::of(
@@ -385,15 +385,15 @@ pub(crate) fn charge(wram: &[u8]) -> Result<Charge, Outcome> {
     Charge::new(word(wram, 0x0cd0)?).ok_or_else(|| data_failure(None, "observed charge"))
 }
 
-pub fn expected(wram: &[u8], content: &Content) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn expected(wram: &[u8], content: &Content) -> Result<Vec<Observation>, Outcome> {
     initial(animation(wram, figure(wram, content)?)?, content)
 }
 
-pub fn actual(state: &Appearance, content: &Content) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn actual(state: &Appearance, content: &Content) -> Result<Vec<Observation>, Outcome> {
     initial(state.animation, content)
 }
 
-pub fn initial(state: Animation, _content: &Content) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn initial(state: Animation, _content: &Content) -> Result<Vec<Observation>, Outcome> {
     let laps = match state.laps_left {
         LapsLeft::WithoutBooster => 0,
         LapsLeft::WithBooster(laps) => laps.count(),

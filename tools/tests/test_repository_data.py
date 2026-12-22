@@ -4,7 +4,8 @@ lazy from pathlib import Path
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 
-from sm_tools.shell import repository_data
+from sm_tools.core.repository.data import RepositoryDataError
+from sm_tools.shell.application import repository_data
 
 INDEX: Final = """format = 2
 engine_api = "production-v1"
@@ -39,13 +40,15 @@ start = { frame = 0 }
     )),
 )
 def test_index_rejects_invalid_consumed_fields(
-    tmp_path: Path, field: str, replacement: str
+    tmp_path: Path,
+    field: str,
+    replacement: str,
 ) -> None:
     path = tmp_path / "index.toml"
     _ = path.write_text(INDEX)
     assert len(repository_data.index(path)) == 1
     _ = path.write_text(INDEX.replace(field, replacement))
-    with pytest.raises(repository_data.RepositoryDataError):
+    with pytest.raises(RepositoryDataError):
         _ = repository_data.index(path)
 
 
@@ -58,7 +61,9 @@ def test_index_rejects_invalid_consumed_fields(
     )),
 )
 def test_lock_rejects_invalid_consumed_fields(
-    tmp_path: Path, format_number: int, start: str
+    tmp_path: Path,
+    format_number: int,
+    start: str,
 ) -> None:
     path = tmp_path / "lock.toml"
     _ = path.write_text(
@@ -70,7 +75,7 @@ def test_lock_rejects_invalid_consumed_fields(
     _ = path.write_text(
         f'format = {format_number}\n[[row]]\nid = "one"\nstart = "{start}"\n'
     )
-    with pytest.raises(repository_data.RepositoryDataError):
+    with pytest.raises(RepositoryDataError):
         _ = repository_data.seed_starts(path)
 
 
@@ -84,19 +89,20 @@ def test_lock_rejects_repeated_ids_even_at_power_on(tmp_path: Path) -> None:
             for identity in rows
         )
     )
-    with pytest.raises(repository_data.RepositoryDataError):
+    with pytest.raises(RepositoryDataError):
         _ = repository_data.seed_starts(path)
 
 
 @pytest.mark.parametrize("format_number", FrozenList(("-1", "65536", "true")))
 def test_baseline_format_has_the_rust_integer_width(
-    tmp_path: Path, format_number: str
+    tmp_path: Path,
+    format_number: str,
 ) -> None:
     path = tmp_path / "baseline.toml"
     _ = path.write_text("format = 65535\ncase = []\n")
     assert not FrozenList(repository_data.baseline(path))
     _ = path.write_text(f"format = {format_number}\ncase = []\n")
-    with pytest.raises(repository_data.RepositoryDataError):
+    with pytest.raises(RepositoryDataError):
         _ = repository_data.baseline(path)
 
 

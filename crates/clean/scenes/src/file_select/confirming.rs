@@ -6,7 +6,7 @@ use types::file_select::Slot;
 use crate::file_select::report::FileSelectReport;
 use crate::menu::MenuAction;
 
-pub fn turn(
+pub(crate) fn turn(
     menu: &mut MenuState,
     chosen: Slot,
     turn_left: TurnLeft,

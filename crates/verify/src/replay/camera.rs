@@ -12,7 +12,7 @@ use camera::{
 use core::num::Wrapping;
 use types::{Facing, Pair, Parts, ScreenKind, fixed};
 
-pub struct Content;
+pub(crate) struct Content;
 
 const VERTICAL_FRACTION: u16 = 0x0da8;
 
@@ -89,7 +89,7 @@ fn outputs(wram: &[u8]) -> Result<MotionOutputs, Outcome> {
     })
 }
 
-pub fn seed(wram: &[u8], _content: &Content) -> Result<Camera, Outcome> {
+pub(crate) fn seed(wram: &[u8], _content: &Content) -> Result<Camera, Outcome> {
     Ok(Camera::restore(
         ViewPosition(position(wram, VIEW_X, VIEW_Y)?),
         RememberedPosition(position(wram, SEEN_X, SEEN_Y)?),
@@ -99,14 +99,14 @@ pub fn seed(wram: &[u8], _content: &Content) -> Result<Camera, Outcome> {
     .with_reading(camera::motion_reading(outputs(wram)?)))
 }
 
-pub struct OwnedInput {
+pub(crate) struct OwnedInput {
     room: Room,
     screens: Vec<ScreenKind>,
     samus: Samus,
     time: CameraTime,
 }
 impl OwnedInput {
-    pub const fn frame(&self) -> Frame<'_> {
+    pub(crate) const fn frame(&self) -> Frame<'_> {
         Frame {
             room: &self.room,
             screens: self.screens.as_slice(),
@@ -117,7 +117,7 @@ impl OwnedInput {
     }
 }
 
-pub fn validate_step(prior: &[u8], current: &[u8]) -> Result<(), Outcome> {
+pub(crate) fn validate_step(prior: &[u8], current: &[u8]) -> Result<(), Outcome> {
     for record in [prior, current] {
         if word(record, 0x0998)? != 8
             || word(record, 0x0cf8)? != 0
@@ -151,7 +151,7 @@ fn screens(wram: &[u8]) -> Result<&[u8], Outcome> {
         .map_err(|_| data_failure(None, "camera scroll run"))
 }
 
-pub fn input(prior: &[u8], _content: &Content) -> Result<OwnedInput, Outcome> {
+pub(crate) fn input(prior: &[u8], _content: &Content) -> Result<OwnedInput, Outcome> {
     let facing = match word(prior, 0x0a1e)?.to_le_bytes()[0] {
         0 => Facing::Screen,
         4 => Facing::Left,
@@ -212,11 +212,11 @@ fn quantity(name: &str, value: u16) -> Observation {
     Observation::quantity(format!("camera.{name}"), i64::from(value))
 }
 
-pub fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
+pub(crate) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
     recorded_rows(&OBSERVATIONS, |offset| word(wram, *offset), quantity)
 }
 
-pub fn initial(state: &Camera) -> Vec<Observation> {
+pub(crate) fn initial(state: &Camera) -> Vec<Observation> {
     played_rows(&OBSERVATIONS, state, quantity)
 }
 

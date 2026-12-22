@@ -39,20 +39,32 @@ fn restored_arrival_publishes_the_sprite_sheet_once() {
     assert!(room.standard_graphics(&invalid).is_none());
     assert_eq!(room, before);
     room.standard_graphics(&graphics).unwrap();
-    let mut room = restore(room);
-    assert_eq!(room.standard_objects(), Some(StandardObjects::Loading));
-    assert_eq!(room.video.memory.vram.as_slice()[start], 0xbeef);
-    assert_eq!(room.standard_bg3().unwrap(), vec![0x00ff; 0x800]);
-    assert_eq!(room.video.memory.vram.as_slice()[0x4800], 0x4567);
-    room.finish_standard_objects(&graphics.sprites).unwrap();
+    let mut restored_room = restore(room);
     assert_eq!(
-        &room.video.memory.vram.as_slice()[start..][..2],
+        restored_room.standard_objects(),
+        Some(StandardObjects::Loading)
+    );
+    assert_eq!(restored_room.video.memory.vram.as_slice()[start], 0xbeef);
+    assert_eq!(restored_room.standard_bg3().unwrap(), vec![0x00ff; 0x800]);
+    assert_eq!(restored_room.video.memory.vram.as_slice()[0x4800], 0x4567);
+    restored_room
+        .finish_standard_objects(&graphics.sprites)
+        .unwrap();
+    assert_eq!(
+        &restored_room.video.memory.vram.as_slice()[start..][..2],
         &[0x4080, 0x8040]
     );
-    assert_eq!(room.standard_objects(), Some(StandardObjects::Published));
-    let before = room.clone();
-    assert!(room.finish_standard_objects(&graphics.sprites).is_none());
-    assert_eq!(room, before);
+    assert_eq!(
+        restored_room.standard_objects(),
+        Some(StandardObjects::Published)
+    );
+    let previous = restored_room.clone();
+    assert!(
+        restored_room
+            .finish_standard_objects(&graphics.sprites)
+            .is_none()
+    );
+    assert_eq!(restored_room, previous);
 }
 
 #[test]
@@ -81,29 +93,32 @@ fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
             },
         ],
     );
-    let mut room = restore(room);
-    assert!(room.staged_enemy_tiles().is_none());
-    room.prepare_enemy_tiles(&sheets).unwrap();
-    room.queue_enemy_tiles().unwrap();
+    let mut restored_room = restore(room);
+    assert!(restored_room.staged_enemy_tiles().is_none());
+    restored_room.prepare_enemy_tiles(&sheets).unwrap();
+    restored_room.queue_enemy_tiles().unwrap();
 
-    let mut room = restore(room);
-    assert_eq!(room.uploaded_enemy_tiles().unwrap()[0], 0);
-    assert_eq!(room.video.batch.vram.len(), 1);
-    assert_eq!(&room.staged_enemy_tiles().unwrap()[..2], &[0xaa, 0x66]);
+    let mut resumed_room = restore(restored_room);
+    assert_eq!(resumed_room.uploaded_enemy_tiles().unwrap()[0], 0);
+    assert_eq!(resumed_room.video.batch.vram.len(), 1);
+    assert_eq!(
+        &resumed_room.staged_enemy_tiles().unwrap()[..2],
+        &[0xaa, 0x66]
+    );
     for _ in 1..ENEMY_SHEET_BYTES / ENEMY_UPLOAD_BYTES {
-        room.queue_enemy_tiles().unwrap();
+        resumed_room.queue_enemy_tiles().unwrap();
     }
 
-    let mut room = restore(room);
-    assert!(room.staged_enemy_tiles().is_none());
-    assert!(room.queue_enemy_tiles().is_none());
-    let sheet = room.uploaded_enemy_tiles().unwrap();
+    let mut uploading_room = restore(resumed_room);
+    assert!(uploading_room.staged_enemy_tiles().is_none());
+    assert!(uploading_room.queue_enemy_tiles().is_none());
+    let sheet = uploading_room.uploaded_enemy_tiles().unwrap();
     assert!(sheet.iter().all(|&word| word == 0));
-    let serviced = room
+    let serviced = uploading_room
         .publish_room(None, super::super::RoomDisplay::Encode)
         .unwrap();
     assert_eq!(serviced.len(), ENEMY_SHEET_BYTES / ENEMY_UPLOAD_BYTES);
-    let sheet = room.uploaded_enemy_tiles().unwrap();
+    let uploaded = uploading_room.uploaded_enemy_tiles().unwrap();
     for (cut, transfer) in serviced.iter().enumerate() {
         assert_eq!(
             transfer.to,
@@ -114,13 +129,17 @@ fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
         let start = cut * ENEMY_UPLOAD_BYTES / 2;
         assert_eq!(
             transfer.words,
-            &sheet[start..start + ENEMY_UPLOAD_BYTES / 2]
+            &uploaded[start..start + ENEMY_UPLOAD_BYTES / 2]
         );
     }
-    assert_eq!(sheet[0], 0x66aa);
-    assert!(sheet[1..sheet.len() - 1].iter().all(|&word| word == 0));
-    assert_eq!(sheet.last(), Some(&0x66aa));
-    assert_eq!(room.video.batch.vram, Vec::<VramTransfer>::new());
+    assert_eq!(uploaded[0], 0x66aa);
+    assert!(
+        uploaded[1..uploaded.len() - 1]
+            .iter()
+            .all(|&word| word == 0)
+    );
+    assert_eq!(uploaded.last(), Some(&0x66aa));
+    assert_eq!(uploading_room.video.batch.vram, Vec::<VramTransfer>::new());
 }
 
 #[test]
@@ -161,39 +180,47 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
     room.video.batch.oam.low[0].x = 12;
     room.video.memory.vram.as_mut_slice()[shadow.clone()].fill(0);
 
-    let mut room = restore(room);
-    assert_eq!(room.picture, picture);
-    assert_eq!(room.shaft_bg2_shadow().unwrap()[0], 0x00ff);
-    assert_eq!(room.video.memory.vram.as_slice()[shadow.start], 0);
-    assert_eq!(room.video.memory.oam.low[0].x, 0);
-    assert_eq!(room.video.committed.scroll[1], Scroll::default());
+    let mut restored_room = restore(room);
+    assert_eq!(restored_room.picture, picture);
+    assert_eq!(restored_room.shaft_bg2_shadow().unwrap()[0], 0x00ff);
+    assert_eq!(restored_room.video.memory.vram.as_slice()[shadow.start], 0);
+    assert_eq!(restored_room.video.memory.oam.low[0].x, 0);
+    assert_eq!(restored_room.video.committed.scroll[1], Scroll::default());
 
-    room.install_door_enemy_tiles(&sheets, super::super::RoomDisplay::Encode)
+    restored_room
+        .install_door_enemy_tiles(&sheets, super::super::RoomDisplay::Encode)
         .unwrap();
-    room.publish_room(None, super::super::RoomDisplay::Encode)
+    let _ = restored_room
+        .publish_room(None, super::super::RoomDisplay::Encode)
         .unwrap();
-    room.back_scroll(
+    restored_room.back_scroll(
         BackScroll {
             prepared: None,
-            publishable: Some(room.picture.prepared),
+            publishable: Some(restored_room.picture.prepared),
         },
         PassagePublication::Publishes,
     );
-    room.publish_sprites().unwrap();
-    assert_eq!(room.video.memory.vram.as_slice()[enemy_sheet], 0x4888);
+    restored_room.publish_sprites().unwrap();
     assert_eq!(
-        room.video.memory.vram.as_slice()[enemy_sheet + TILE_SIDE],
+        restored_room.video.memory.vram.as_slice()[enemy_sheet],
+        0x4888
+    );
+    assert_eq!(
+        restored_room.video.memory.vram.as_slice()[enemy_sheet + TILE_SIDE],
         0x1424
     );
-    assert_eq!(room.video.memory.vram.as_slice()[shadow.start], 0);
-    assert_eq!(room.shaft_bg2_shadow().unwrap()[0], 0x00ff);
-    assert_eq!(room.video.committed.scroll[1], Scroll { x: 5, y: 6 });
-    assert!(room.pending_platform().is_none());
+    assert_eq!(restored_room.video.memory.vram.as_slice()[shadow.start], 0);
+    assert_eq!(restored_room.shaft_bg2_shadow().unwrap()[0], 0x00ff);
     assert_eq!(
-        &room.video.memory.vram.as_slice()[usize::from(platform.0)..][..4],
+        restored_room.video.committed.scroll[1],
+        Scroll { x: 5, y: 6 }
+    );
+    assert!(restored_room.pending_platform().is_none());
+    assert_eq!(
+        &restored_room.video.memory.vram.as_slice()[usize::from(platform.0)..][..4],
         &[0x1407, 0x3908, 0x9a09, 0xe40a]
     );
-    assert_eq!(room.video.memory.oam.low[0].x, 12);
+    assert_eq!(restored_room.video.memory.oam.low[0].x, 12);
 }
 
 #[test]
@@ -236,14 +263,14 @@ fn restoring_and_finishing_a_pending_picture_share_the_physical_reach() {
     assert_eq!(room, before);
 
     room.video.batch.sprites = SlotsUsed(reach);
-    let mut room = restore(room);
-    assert!(room.video.valid_image());
-    room.publish_sprites().unwrap();
-    assert_eq!(room.video.batch.sprites, SlotsUsed::NONE);
-    assert_eq!(room.video.memory.oam.low[0].x, 17);
-    room.video.batch.oam.low[0].x = 21;
-    room.publish_sprites().unwrap();
-    assert_eq!(room.video.memory.oam.low[0].x, 17);
+    let mut restored_room = restore(room);
+    assert!(restored_room.video.valid_image());
+    restored_room.publish_sprites().unwrap();
+    assert_eq!(restored_room.video.batch.sprites, SlotsUsed::NONE);
+    assert_eq!(restored_room.video.memory.oam.low[0].x, 17);
+    restored_room.video.batch.oam.low[0].x = 21;
+    restored_room.publish_sprites().unwrap();
+    assert_eq!(restored_room.video.memory.oam.low[0].x, 17);
 }
 
 #[test]
@@ -299,9 +326,12 @@ fn flyby_holds_pending_affine_patches_in_a_checkpoint() {
         .prepare_flyby(GetawayView::Room, Some(&art))
         .unwrap();
     restored.publish_flyby().unwrap();
-    let video = &restored.video;
-    assert_eq!(video.memory.vram.as_slice()[cell], 0x3456);
-    assert_eq!(video.committed.mode, crate::state::video::BgMode::TILED);
-    assert_eq!(video.batch.registers.mode7.matrix, [0; 4]);
-    assert_eq!(video.published.mode7.matrix, [12, 3, -3, 12]);
+    let restored_video = &restored.video;
+    assert_eq!(restored_video.memory.vram.as_slice()[cell], 0x3456);
+    assert_eq!(
+        restored_video.committed.mode,
+        crate::state::video::BgMode::TILED
+    );
+    assert_eq!(restored_video.batch.registers.mode7.matrix, [0; 4]);
+    assert_eq!(restored_video.published.mode7.matrix, [12, 3, -3, 12]);
 }

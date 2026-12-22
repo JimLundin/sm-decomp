@@ -41,7 +41,7 @@ pub struct DrawnSprite {
     pub request: SpriteRequestIndex,
 }
 
-pub fn drawn(
+pub(crate) fn drawn(
     sprites: &FlightSprites,
     scene: &Scene,
     sprite_budget: budget::Rules,

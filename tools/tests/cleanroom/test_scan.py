@@ -10,22 +10,22 @@ from std.collections import (
 )
 from std.result import Err, catching
 
-from sm_tools.cleanroom.core.lexicon import (
+from sm_tools.core.cleanroom.lexicon import (
     Lexicon,
     Route,
     parse_lexicon,
     salted_hash,
 )
-from sm_tools.cleanroom.core.scan import Class, added, scan
-from sm_tools.cleanroom.shell.cleanroom.cli import run
-from sm_tools.cleanroom.shell.rules import (
+from sm_tools.core.cleanroom.scan import Class, added, scan
+from sm_tools.shell.application.checkout import ROOT
+from sm_tools.shell.application.cleanroom.rules import (
     LEXICON,
     UnreadableError,
     load_lexicon,
     scan_path,
     scan_text,
 )
-from sm_tools.shell.checkout import ROOT
+from sm_tools.shell.interfaces.cleanroom.cleanroom.cli import run
 
 PLAIN_ROUTES: Final = (
     "patrickjohnston",
@@ -57,7 +57,7 @@ def known(address: str) -> Lexicon:
 
 def classes(lex: Lexicon, src: str) -> OrderedSequence[Class]:
     return FrozenList(
-        finding.kind for finding in scan(lex, path="x.md", src=src)
+        finding.kind for finding in scan(lex, source_name="x.md", src=src)
     )
 
 
@@ -95,7 +95,9 @@ def test_every_route_is_found_by_the_lexicons_hash(lexicon: Lexicon) -> None:
         FrozenList(
             (f.kind, f.detail)
             for f in scan(
-                lexicon, path="x.md", src=f"Ünïcode first: see {plain.upper()}."
+                lexicon,
+                source_name="x.md",
+                src=f"Ünïcode first: see {plain.upper()}.",
             )
         )
         for plain in PLAIN_ROUTES
@@ -109,13 +111,15 @@ def test_only_a_hit_the_start_did_not_hold_is_added() -> None:
     lex = known("AB12")
     start = "fn a() {}\n0xAB12\n"
     assert not FrozenList(
-        added(lex, path="x.rs", start=start, head="fn b() {}\n\n0xAB12\n")
+        added(
+            lex, source_name="x.rs", start=start, head="fn b() {}\n\n0xAB12\n"
+        )
     )
-    grown = added(lex, path="x.rs", start=start, head="0xAB12\n0xAB12\n")
+    grown = added(lex, source_name="x.rs", start=start, head="0xAB12\n0xAB12\n")
     assert FrozenList(finding.kind for finding in grown) == (
         Class.ADDRESS_KNOWN,
     )
-    initial = added(lex, path="x.rs", start=None, head="0xAB12\n")
+    initial = added(lex, source_name="x.rs", start=None, head="0xAB12\n")
     assert len(FrozenList(initial)) == 1
 
 
@@ -127,7 +131,7 @@ def test_a_known_address_is_found_in_each_spelling_and_an_unknown_one_is_not() -
         (
             src,
             FrozenList(
-                (f.line, f.kind) for f in scan(lex, path="x.rs", src=src)
+                (f.line, f.kind) for f in scan(lex, source_name="x.rs", src=src)
             ),
         )
         for src in (
@@ -161,7 +165,8 @@ def test_a_lexicon_with_a_bad_hash_is_unreadable() -> None:
 
 
 def test_acquisition_errors_cannot_certify_clean_inputs(
-    lexicon: Lexicon, tmp_path: Path
+    lexicon: Lexicon,
+    tmp_path: Path,
 ) -> None:
     with pytest.raises(UnreadableError):
         _ = FrozenList(
@@ -211,4 +216,4 @@ def test_the_command_takes_a_lexicon_and_needs_operands(tmp_path: Path) -> None:
         ("scan", "--allow", "x"),
     ):
         with pytest.raises(ValueError, match="usage"):
-            _ = run(args)
+            _ = run(FrozenList(args))

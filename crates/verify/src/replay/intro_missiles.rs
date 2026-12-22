@@ -74,14 +74,14 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         previous = Some(frame);
     }
 
-    let content = game::production::Content {
+    let production_content = game::production::Content {
         projectiles: Some(ProjectileContent::IntroMissiles(Box::new(content))),
         ..game::production::Content::default()
     };
     let production = Production::admit_world(
         seed,
         Systems::from_fn(|system| system == System::Projectiles),
-        content,
+        production_content,
         Rules::default(),
     )
     .map_err(|_| data_failure(None, "cinematic weapon admission"))?;

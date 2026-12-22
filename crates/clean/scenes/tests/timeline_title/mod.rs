@@ -9,7 +9,7 @@ use types::program::StepIndex;
 use types::{ControllerButton, Set, set_of};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Cue {
+pub(crate) enum Cue {
     Load,
     Prepare,
     StartCountdown,
@@ -17,16 +17,16 @@ pub enum Cue {
     Exit(TitleStage),
 }
 
-pub const LOAD: StepIndex = StepIndex(0);
-pub const SKIP_DIM: StepIndex = StepIndex(4);
-pub const PREPARE: StepIndex = StepIndex(6);
-pub const BRIGHTEN: StepIndex = StepIndex(7);
-pub const TITLE_WAIT: StepIndex = StepIndex(9);
-pub const LEAVE: StepIndex = StepIndex(10);
+pub(crate) const LOAD: StepIndex = StepIndex(0);
+pub(crate) const SKIP_DIM: StepIndex = StepIndex(4);
+pub(crate) const PREPARE: StepIndex = StepIndex(6);
+pub(crate) const BRIGHTEN: StepIndex = StepIndex(7);
+pub(crate) const TITLE_WAIT: StepIndex = StepIndex(9);
+pub(crate) const LEAVE: StepIndex = StepIndex(10);
 const OPENING_PLAYS: StepIndex = StepIndex(12);
 const DEMO_BEGINS: StepIndex = StepIndex(13);
 
-pub fn advance(
+pub(crate) fn advance(
     state: TimelineState,
     rules: Rules,
     opportunity: TimelineOpportunity<'_, Cue>,

@@ -37,8 +37,10 @@ impl MovementContent {
     }
 
     pub fn new(poses: Vec<PoseContent>) -> Result<Self, AdmissionFault> {
-        let poses = MovementPoses::new(poses).map_err(pose_fault)?;
-        let content = Self { poses };
+        let movement_poses = MovementPoses::new(poses).map_err(pose_fault)?;
+        let content = Self {
+            poses: movement_poses,
+        };
         content.validate()?;
         Ok(content)
     }

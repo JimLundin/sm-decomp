@@ -38,13 +38,13 @@ impl Tilemap {
     }
 
     const fn at(screen: VramWord, row: u16, column: u16) -> VramWord {
-        let row = row % SCREEN_BLOCKS;
-        let column = column % SCREEN_BLOCKS;
+        let local_row = row % SCREEN_BLOCKS;
+        let local_column = column % SCREEN_BLOCKS;
         VramWord(
             screen
                 .0
-                .wrapping_add(row.wrapping_mul(BLOCK_ROW_WORDS))
-                .wrapping_add(column.wrapping_mul(2)),
+                .wrapping_add(local_row.wrapping_mul(BLOCK_ROW_WORDS))
+                .wrapping_add(local_column.wrapping_mul(2)),
         )
     }
 }
@@ -140,9 +140,9 @@ impl Upload<'_> {
             .0
             .iter_mut()
             .zip(second.as_chunks_mut::<2>().0);
-        for (look, (first, second)) in looks.into_iter().zip(cells) {
+        for (look, (left_cell, right_cell)) in looks.into_iter().zip(cells) {
             let [tl, tr, bl, br] = look.cells();
-            [*first, *second] = match self.line {
+            [*left_cell, *right_cell] = match self.line {
                 LineAxis::Column => [[tl, bl], [tr, br]],
                 LineAxis::Row => [[tl, tr], [bl, br]],
             };

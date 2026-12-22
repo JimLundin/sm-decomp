@@ -98,8 +98,8 @@ const fn ammo(kind: Ammo) -> usize {
 
 fn word(value: OpaqueValue) -> u16 {
     match value {
-        OpaqueValue::Byte(value) => u16::from(value),
-        OpaqueValue::Word(value) => value,
+        OpaqueValue::Byte(byte) => u16::from(byte),
+        OpaqueValue::Word(word) => word,
     }
 }
 
@@ -116,8 +116,8 @@ fn bits<K: Enum + Copy>(raw: u16, table: &[(u16, K)]) -> Set<K> {
 }
 
 fn overlay<K: Enum + Copy>(raw: u16, table: &[(u16, K)], set: &Set<K>) -> u16 {
-    table.iter().fold(raw, |raw, &(mask, key)| {
-        (raw & !mask) | if set.contains(key) { mask } else { 0 }
+    table.iter().fold(raw, |bits, &(mask, key)| {
+        (bits & !mask) | if set.contains(key) { mask } else { 0 }
     })
 }
 
@@ -552,9 +552,9 @@ fn pack_map<'a>(
     let values: Vec<_> = old.take(indices.len()).collect();
     unpack_map(&mut original, indices, &mut values.iter().copied());
     for ((&index, previous), out) in indices.iter().zip(values).zip(packed) {
-        let index = usize::from(index);
-        let current = read(map, index);
-        *out = if current == read(&original, index) {
+        let position = usize::from(index);
+        let current = read(map, position);
+        *out = if current == read(&original, position) {
             previous
         } else {
             current
@@ -592,7 +592,7 @@ impl Format {
                     .get(TAIL..)
                     .into_iter()
                     .flat_map(|tail| tail.chunks(2))
-                    .map(|bytes| u16::from_le_bytes([read(bytes, 0), read(bytes, 1)]))
+                    .map(|pair| u16::from_le_bytes([read(pair, 0), read(pair, 1)]))
                     .collect(),
             ),
         }
@@ -602,7 +602,7 @@ impl Format {
         let mut payload = EncodedRun::zeroed();
         let words = payload.as_mut_slice();
         if let Some(profile) = words.first_chunk_mut::<PROFILE>() {
-            encode_profile(&run.profile, profile).ok();
+            let _ = encode_profile(&run.profile, profile);
         }
         let destination = match run.restart.destination {
             Destination::Intro => 0,
@@ -637,8 +637,13 @@ impl Format {
             .chain(std::iter::repeat(0))
             .map(|value| value.to_le_bytes()[0]);
         let mut packed = bytes.get_mut(MAP).unwrap_or_default().iter_mut();
-        for (area, indices) in AREAS.into_iter().zip(&self.0.projection) {
-            pack_map(run.maps[area].as_slice(), indices, &mut old, &mut packed);
+        for (current_area, indices) in AREAS.into_iter().zip(&self.0.projection) {
+            pack_map(
+                run.maps[current_area].as_slice(),
+                indices,
+                &mut old,
+                &mut packed,
+            );
         }
         for (out, value) in bytes
             .get_mut(TAIL..)
@@ -688,7 +693,7 @@ pub(crate) fn visited_stations(
     let mut visited = EnumMap::<Area, std::collections::BTreeSet<_>>::default();
     for &flag in &flags.0 {
         if let Some(&area) = AREAS.get(usize::from(flag / 8)) {
-            visited[area].insert(types::StationId(flag % 8));
+            let _ = visited[area].insert(types::StationId(flag % 8));
         }
     }
     visited

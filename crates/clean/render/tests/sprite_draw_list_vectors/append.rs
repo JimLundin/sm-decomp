@@ -52,7 +52,7 @@ impl InputPiece {
         } else {
             column.cast_signed()
         };
-        let size = match size {
+        let extent = match size {
             0 => SpriteSize::Small,
             1 => SpriteSize::Large,
             _ => panic!("a piece's size bit is zero or one"),
@@ -60,7 +60,7 @@ impl InputPiece {
         SpritePiece {
             offset: PieceOffset::new(x, row.cast_signed()).expect("a point on the plane"),
             look: SpriteLook {
-                size,
+                size: extent,
                 picture,
                 colour_row: SpriteColourRow::FIRST,
                 priority: SpritePriority::BEHIND_ALL,
@@ -349,9 +349,12 @@ impl CursorRow {
         let order = SpriteFrameOrder::only(layer);
         let empty = contribution(rules, &order, start, &[]);
         if self.accepts_empty == FixtureCheck::Yes {
-            let empty = empty.unwrap();
-            assert!(empty.writes.is_empty() && empty.outcomes.is_empty(), "{id}");
-            assert_eq!(empty.next, start, "{id}");
+            let vacant = empty.unwrap();
+            assert!(
+                vacant.writes.is_empty() && vacant.outcomes.is_empty(),
+                "{id}"
+            );
+            assert_eq!(vacant.next, start, "{id}");
         } else {
             assert_eq!(
                 empty.unwrap_err(),
@@ -403,7 +406,7 @@ fn every_contribution_vector_passes() {
     for vector in &vectors {
         match vector {
             ContributionVector::Ordered(ordered) => ordered.check(),
-            ContributionVector::Cursor(vector) => vector.check(),
+            ContributionVector::Cursor(cursor) => cursor.check(),
         }
     }
 }

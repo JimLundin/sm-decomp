@@ -813,8 +813,8 @@ const SILENCE: &str = "Silence";
 fn room_music(set: &str, track: &str) -> RoomMusic {
     RoomMusic {
         set: Some(set)
-            .filter(|&set| set != NONE)
-            .map(|set| MusicSet::new(Cow::Owned(set.to_owned()))),
+            .filter(|&name| name != NONE)
+            .map(|name| MusicSet::new(Cow::Owned(name.to_owned()))),
         track: match track {
             NONE => None,
             SILENCE => Some(MusicHeard::Silence),
@@ -1301,8 +1301,8 @@ fn with_hazy(content: &LoaderContent, setup: &HazeSetupRecord) -> LoaderContent 
         haze: setup.places_haze,
         ..calm(CellPictures::CalmCells)
     });
-    plans.rooms.insert(room_id("Hazy"), hazy);
-    plans
+    let _ = plans.rooms.insert(room_id("Hazy"), hazy);
+    let _ = plans
         .doorways
         .insert(doorway("IntoHazy"), doorway_plan("Hazy", DoorRule::Nothing));
     plans.prepare()
@@ -1376,10 +1376,10 @@ fn owners() -> Owners {
 }
 
 fn beams_of(beams: Option<&[Beam]>) -> Set<Beam> {
-    let Some(beams) = beams else {
+    let Some(equipped) = beams else {
         return set_of([Beam::Wave]);
     };
-    members(beams.iter().copied())
+    members(equipped.iter().copied())
 }
 
 fn run_of(before: &Before) -> Progress {
@@ -1417,10 +1417,10 @@ struct Outcome {
 }
 
 fn work_starts(starts: Option<u16>) -> PopulationWorkStarts {
-    let Some(starts) = starts else {
+    let Some(positions) = starts else {
         return Phase::POPULATION_WORK_STARTS;
     };
-    PopulationWorkStarts::new(starts).expect("1 to 65,535 work starts")
+    PopulationWorkStarts::new(positions).expect("1 to 65,535 work starts")
 }
 
 fn start_request(before: &Before) -> RoomLoadRequest {
@@ -1455,10 +1455,8 @@ fn destination(outcome: &Outcome) -> Option<RoomVersion> {
 }
 
 fn plan_of(content: &LoaderContent, destination: Option<RoomVersion>) -> &VersionPlan {
-    let destination = destination.unwrap();
-    content.rooms[&destination.room]
-        .version(destination.version)
-        .unwrap()
+    let target = destination.unwrap();
+    content.rooms[&target.room].version(target.version).unwrap()
 }
 
 fn glow_run(family: FamilyName) -> Option<ColourRun> {
@@ -1682,7 +1680,7 @@ fn check_palette(
     };
     for (key, record) in owners {
         let layers = match record {
-            RowRecord::One(name) => core::slice::from_ref(name),
+            RowRecord::One(layer_name) => core::slice::from_ref(layer_name),
             RowRecord::Layers(layers) => layers.as_slice(),
         };
         let owner = match key.as_str() {
@@ -1877,7 +1875,7 @@ fn check_given_actors(actors: &ActorsRecord, population: Option<&Population>, fo
         let expected: Vec<ActorFamily> = placed.iter().copied().map(Into::into).collect();
         let actual: Vec<_> = population
             .into_iter()
-            .flat_map(|population| &population.entries)
+            .flat_map(|group| &group.entries)
             .map(|entry| entry.family)
             .collect();
         found.check("actors placed", &expected, &actual);
@@ -1901,7 +1899,7 @@ fn check_actors(after: &After, outcome: &Outcome, found: &mut Found) {
         found.check(
             "drawn_from",
             &Some(drawn_from),
-            &population.map(|population| population.random),
+            &population.map(|group| group.random),
         );
     }
     if let Some(pending_draws) = after.pending_draws {
@@ -1952,8 +1950,8 @@ fn check_colours(after: &After, outcome: &Outcome, content: &LoaderContent, foun
         ("heading", &after.heading, &palettes.target),
         ("showing", &after.showing, &palettes.current),
     ] {
-        if let Some(record) = record {
-            check_palette((name, palette), record, chosen, found);
+        if let Some(entry) = record {
+            check_palette((name, palette), entry, chosen, found);
         }
     }
     if let Some(rows) = &after.palette_rows {
@@ -1982,8 +1980,8 @@ fn check_palette_rows(rows: &PaletteRows, palettes: &Palettes, found: &mut Found
             &current[FAMILY_SPRITE_ROW],
         ),
     ] {
-        for (index, (&expected, &actual)) in expected.iter().zip(actual).enumerate() {
-            found.check(&format!("{field}[{index}]"), &expected, &actual.bits());
+        for (index, (&wanted, &observed)) in expected.iter().zip(actual).enumerate() {
+            found.check(&format!("{field}[{index}]"), &wanted, &observed.bits());
         }
     }
 }
@@ -1999,7 +1997,7 @@ fn vector_content<'c>(vector: &Vector, content: &'c LoaderContent) -> Cow<'c, Lo
         let mut plans = (**content).clone();
         let steel = plans.tilesets.get_mut(&STEEL).unwrap();
         steel.colours.0[FAMILY_TILE_ROW] = RowColours(fixture_colours(14_000));
-        plans
+        let _ = plans
             .species
             .insert(species("Drone"), SeenColours(fixture_colours(15_000)));
         return Cow::Owned(plans.prepare());
@@ -2032,13 +2030,15 @@ fn vectors() -> Vec<Vector> {
 #[test]
 fn every_vector_passes() {
     let content = content();
-    vector_file::check_cases(vectors().iter().map(|vector| {
-        vector_file::check_source(&vector.id, &vector.source);
+    let _ = vector_file::check_cases(vectors().iter().map(|vector| {
+        vector_file::check_source(&vector.id, &vector.source)
+            .expect("the case source is recognized");
         assert!(!vector.entries.is_empty(), "{}", vector.id);
-        let content = vector_content(vector, &content);
-        let outcome = run(vector, &content);
-        vector_file::case_result(&vector.id, &differences(vector, &outcome, &content))
-    }));
+        let case_content = vector_content(vector, &content);
+        let outcome = run(vector, &case_content);
+        vector_file::case_result(&vector.id, &differences(vector, &outcome, &case_content))
+    }))
+    .expect("every vector case passes");
 }
 
 #[test]
@@ -2053,34 +2053,38 @@ fn prepared_geometry_refuses_only_the_selected_version_in_load_order() {
     let prepared = plans.prepare();
     assert_eq!(run(&vector, &prepared).seen.refused, None);
 
-    let mut plans = prepared.into_plans();
-    let room = plans.rooms.get_mut(&room_id("Hall")).unwrap();
-    room.usual
+    let mut restored_plans = prepared.into_plans();
+    let hall = restored_plans.rooms.get_mut(&room_id("Hall")).unwrap();
+    hall.usual
         .population
         .extend(population(&[FamilyName::Crawler]));
-    let prepared = plans.prepare();
+    let updated = restored_plans.prepare();
     assert_eq!(
-        run(&vector, &prepared).seen.refused,
+        run(&vector, &updated).seen.refused,
         Some(RoomLoadRefusal::FamilyNotTaken)
     );
 
     vector.before.beams = Some(vec![Beam::Ice]);
     assert_eq!(
-        run(&vector, &prepared).seen.refused,
+        run(&vector, &updated).seen.refused,
         Some(RoomLoadRefusal::NoBeamColours)
     );
     vector.before.defeated = Some(vec![DefeatedBoss::CeresRidley]);
     assert_eq!(
-        run(&vector, &prepared).seen.refused,
+        run(&vector, &updated).seen.refused,
         Some(RoomLoadRefusal::ScreensNotRoomSize)
     );
 
-    let mut plans = prepared.into_plans();
-    plans.rooms.get_mut(&room_id("Hall")).unwrap().versions[0]
+    let mut final_plans = updated.into_plans();
+    final_plans
+        .rooms
+        .get_mut(&room_id("Hall"))
+        .unwrap()
+        .versions[0]
         .plan
         .tileset = GLASS;
     assert_eq!(
-        run(&vector, &plans.prepare()).seen.refused,
+        run(&vector, &final_plans.prepare()).seen.refused,
         Some(RoomLoadRefusal::UnknownTileset)
     );
 }

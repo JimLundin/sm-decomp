@@ -13,7 +13,7 @@ use std::{
 
 #[derive(Clone, Default, Deserialize)]
 #[serde(from = "BTreeMap<String, Operation>")]
-pub struct Operations(Arc<BTreeMap<String, Operation>>);
+pub(crate) struct Operations(Arc<BTreeMap<String, Operation>>);
 
 impl From<BTreeMap<String, Operation>> for Operations {
     fn from(operations: BTreeMap<String, Operation>) -> Self {

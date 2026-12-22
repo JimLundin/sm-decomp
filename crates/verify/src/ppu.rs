@@ -1,7 +1,7 @@
 use game::state::video::Registers;
 use oracle_record::PpuRegisters;
 
-pub fn registers(ppu: &PpuRegisters) -> Registers {
+pub(crate) fn registers(ppu: &PpuRegisters) -> Registers {
     use game::state::video::{
         BgMode, Brightness, ColourMath, ColourMathLayers, ColourMathSelect, DisplaySettings,
         FixedColour, ForcedBlank, Layers, Mode7, Mode7Select, Mosaic, ObjectSelect, Scroll,

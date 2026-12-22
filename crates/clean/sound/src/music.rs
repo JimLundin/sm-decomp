@@ -47,7 +47,7 @@ fn restart(tracks: &mut [AdmittedTrack<'_>], mix: &mut SongMix) {
     for AdmittedTrack { state, graph } in tracks {
         state.position = TrackPosition::Root { cursor: 0 };
         state.ramp = None;
-        consume(state, graph, mix);
+        let _ = consume(state, graph, mix);
     }
 }
 fn progress(track: &mut TrackState, graph: &TrackContent, mix: &mut SongMix) -> Pass {
@@ -193,7 +193,7 @@ fn apply(track: &mut TrackState, mix: &mut SongMix, event: &MusicEvent) {
         MusicEvent::Sustain | MusicEvent::Repeat { .. } | MusicEvent::Complete => {}
     }
 }
-pub fn fractional(whole: u8) -> u16 {
+pub(crate) fn fractional(whole: u8) -> u16 {
     u16::from(whole).saturating_mul(FRACTIONS)
 }
 #[must_use]

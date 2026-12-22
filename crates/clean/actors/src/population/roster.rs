@@ -316,7 +316,9 @@ impl ActorsFrame {
     #[must_use]
     pub fn overlay(&self) -> Option<OverlayTurn> {
         self.turns.iter().find_map(|turn| match turn.action {
-            ActorAction::Overlay { turn, .. } => Some(turn),
+            ActorAction::Overlay {
+                turn: overlay_turn, ..
+            } => Some(overlay_turn),
             ActorAction::Door { .. }
             | ActorAction::Ridley { .. }
             | ActorAction::Warning { .. }
@@ -722,7 +724,8 @@ impl StationActors {
             let turn = complete
                 .and_then(|()| frame.offer((at, &mut actor), start, (door_rules, &mut turn_actor)));
             complete = turn.as_ref().map(|_| ());
-            let arrivals = turn.and_then(|turn| frame.fold(turn, start.presence, &mut free));
+            let arrivals =
+                turn.and_then(|arrival_turn| frame.fold(arrival_turn, start.presence, &mut free));
             Turned {
                 stays: Some(actor),
                 arrivals: arrivals.into_iter().flatten(),

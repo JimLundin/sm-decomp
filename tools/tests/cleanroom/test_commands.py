@@ -4,9 +4,9 @@ from typing import Final
 
 from std.collections import FrozenList
 
-from sm_tools.shell.process import output
+from sm_tools.shell.application.process import output
 
-LEXICON_RUN: Final = """from sm_tools.cleanroom.shell.cleanroom.cli import run
+LEXICON_RUN: Final = """from sm_tools.shell.interfaces.cleanroom.cleanroom.cli import run
 summary, failed = run(["lexicon", "logs", "--", "routes"], salt="fixture")
 print(summary, end="")
 raise SystemExit(int(failed))

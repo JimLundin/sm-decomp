@@ -71,7 +71,7 @@ pub(super) fn decode(
         let definition = ClipSource { alias, parts };
         let clip =
             library_clip((common, area), definition, resources, &mut used).map_err(in_cue)?;
-        clips.insert(cue, clip);
+        let _ = clips.insert(cue, clip);
     }
     Ok((clips, aliases))
 }
@@ -113,10 +113,10 @@ fn clip(
     let entry = region.start.saturating_add(index.saturating_mul(2));
     let directory = region.slice(region.start..directory_end)?;
     let list = directory.offset(entry)?;
-    let region = region.slice(directory_end..region.end())?;
+    let payload = region.slice(directory_end..region.end())?;
     let head = list.saturating_add(definition.parts.saturating_mul(2));
     let roots = (0..definition.parts)
-        .map(|part| region.offset(list.saturating_add(part.saturating_mul(2))))
+        .map(|part| payload.offset(list.saturating_add(part.saturating_mul(2))))
         .collect::<Result<Vec<_>, _>>()?;
     if roots.first() != Some(&head)
         || roots
@@ -131,13 +131,13 @@ fn clip(
     for (root, limit) in roots
         .iter()
         .copied()
-        .zip(roots.iter().copied().skip(1).chain([region.end()]))
+        .zip(roots.iter().copied().skip(1).chain([payload.end()]))
     {
         if root != end {
             return Err(cue_fault());
         }
         let reader = Reader {
-            region: region.slice(root..limit)?,
+            region: payload.slice(root..limit)?,
             at: root,
         };
         let (result, next) = part(reader, resources)?;

@@ -3,27 +3,33 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::{data_failure, result::Outcome};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Observation {
+pub(crate) struct Observation {
     pub field: String,
     pub bytes: Vec<u8>,
 }
 
 impl Observation {
-    pub fn quantity(field: impl Into<String>, value: i64) -> Self {
+    pub(crate) fn quantity(field: impl Into<String>, value: i64) -> Self {
         Self {
             field: field.into(),
             bytes: value.to_le_bytes().to_vec(),
         }
     }
 
-    pub fn encoded<T: serde::Serialize + ?Sized>(field: &str, value: &T) -> Result<Self, Outcome> {
+    pub(crate) fn encoded<T: serde::Serialize + ?Sized>(
+        field: &str,
+        value: &T,
+    ) -> Result<Self, Outcome> {
         Ok(Self {
             field: field.to_owned(),
             bytes: framed(field, value)?,
         })
     }
 
-    pub fn unframed<T: serde::Serialize + ?Sized>(field: &str, value: &T) -> Result<Self, Outcome> {
+    pub(crate) fn unframed<T: serde::Serialize + ?Sized>(
+        field: &str,
+        value: &T,
+    ) -> Result<Self, Outcome> {
         Ok(Self {
             field: field.to_owned(),
             bytes: encode(field, value)?,
@@ -38,7 +44,7 @@ pub(super) struct Row<S, R, V> {
 }
 
 impl<S, R, V> Row<S, R, V> {
-    pub const fn new(name: &'static str, recorded: R, played: fn(&S) -> V) -> Self {
+    pub(crate) const fn new(name: &'static str, recorded: R, played: fn(&S) -> V) -> Self {
         Self {
             name,
             recorded,
@@ -87,21 +93,24 @@ pub(super) fn framed<T: serde::Serialize + ?Sized>(
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum CompareFault {
+pub(crate) enum CompareFault {
     EmptyExpected,
     DuplicateField(String),
     MissingActual(String),
     Difference(String),
 }
 
-pub fn compare(expected: &[Observation], actual: &[Observation]) -> Result<(), CompareFault> {
+pub(crate) fn compare(
+    expected: &[Observation],
+    actual: &[Observation],
+) -> Result<(), CompareFault> {
     if expected.is_empty() {
         return Err(CompareFault::EmptyExpected);
     }
     let mut seen = BTreeSet::new();
     let mut indexed = BTreeMap::new();
     for observed in actual {
-        indexed
+        let _ = indexed
             .entry(observed.field.as_str())
             .and_modify(|entry| *entry = None)
             .or_insert(Some(observed));
@@ -113,9 +122,9 @@ pub fn compare(expected: &[Observation], actual: &[Observation]) -> Result<(), C
         match indexed.get(observed.field.as_str()) {
             None => return Err(CompareFault::MissingActual(observed.field.clone())),
             Some(None) => return Err(CompareFault::DuplicateField(observed.field.clone())),
-            Some(Some(actual)) if actual.bytes == observed.bytes => {}
-            Some(Some(actual)) => {
-                let suffix = difference_suffix(observed, actual);
+            Some(Some(value)) if value.bytes == observed.bytes => {}
+            Some(Some(value)) => {
+                let suffix = difference_suffix(observed, value);
                 return Err(CompareFault::Difference(format!(
                     "{}{suffix}",
                     observed.field
@@ -136,7 +145,7 @@ fn difference_suffix(expected: &Observation, actual: &Observation) -> String {
         .bytes
         .iter()
         .zip(&actual.bytes)
-        .position(|(expected, actual)| expected != actual)
+        .position(|(wanted, observed)| wanted != observed)
         .unwrap_or(shared_size);
     format!(".byte-{offset:04x}")
 }

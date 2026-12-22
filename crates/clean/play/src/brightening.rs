@@ -17,10 +17,10 @@ pub fn admitted_brightening_turns(
     } else {
         None
     };
-    let fade = if fade.is_ready() {
+    let next_fade = if fade.is_ready() {
         Some(BrighteningTurn::Fade)
     } else {
         None
     };
-    actors.into_iter().chain(fade)
+    actors.into_iter().chain(next_fade)
 }

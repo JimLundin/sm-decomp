@@ -1,0 +1,71 @@
+use super::*;
+use crate::rom::{Rom, write_test_words};
+
+#[test]
+fn authored_door_shows_keep_their_canonical_layout() {
+    #[derive(serde::Serialize)]
+    struct AuthoredShow {
+        variant: DoorVariant,
+        presentation: AuthoredPresentation,
+    }
+
+    #[derive(serde::Serialize)]
+    struct AuthoredPresentation {
+        phase: Phase,
+        figure: Option<Figure>,
+        visibility: Visibility,
+        solidity: Solidity,
+        ridley_draw: RidleyDraw,
+    }
+
+    let variant = DoorVariant::RidleyDoor;
+    let presentation = Presentation {
+        phase: Phase::Locked,
+        figure: Some(Figure {
+            facing: Side::Right,
+            look: FigureLook::Ajar2,
+        }),
+        visibility: Visibility::Shown,
+        solidity: Solidity::Passable,
+    };
+    let mut authored = AuthoredShow {
+        variant,
+        presentation: AuthoredPresentation {
+            phase: presentation.phase,
+            figure: presentation.figure,
+            visibility: presentation.visibility,
+            solidity: presentation.solidity,
+            ridley_draw: RidleyDraw::WithRidley,
+        },
+    };
+    let saved = canonical::try_to_bytes(&authored).unwrap();
+    let restored: DoorShow = canonical::from_bytes(&saved).unwrap();
+    assert_eq!(restored.presentation(), presentation);
+    assert_eq!(canonical::try_to_bytes(&restored).unwrap(), saved);
+
+    authored.presentation.ridley_draw = RidleyDraw::Separate;
+    let contradictory = canonical::try_to_bytes(&authored).unwrap();
+    assert!(canonical::from_bytes::<DoorShow>(&contradictory).is_err());
+}
+
+#[test]
+fn the_boss_lock_rejects_a_return_to_the_show_operand() {
+    let mut image = vec![0; Rom::SIZE];
+    let at = Place::new(BANK, FIRST);
+    let lock = at.advance(0x24).unwrap();
+    let mut words = vec![PASSABLE, HIDE, 17, LEFT_CLOSED_FIGURE, SOLID, VISIBLE];
+    for _ in QUARTERS {
+        words.extend([19, LEFT_CLOSED_FIGURE]);
+    }
+    words.extend([BORROW, 23, LEFT_CLOSED_FIGURE, HIDE, 29, LEFT_CLOSED_FIGURE]);
+    words.extend([IF_ALIVE, lock.offset, RELEASE, GOTO, RIGHT_CLOSED_ENTRY]);
+    write_test_words(&mut image, Place::new(BANK, LEFT_CLOSED_FIGURE), &[1]);
+    write_test_words(&mut image, at, &words);
+    let mut list = DoorList::new(Reader::new(Lorom::new(&image), "test door"), FIRST);
+    list.ridley().unwrap();
+
+    let target = lock.advance(6).unwrap();
+    write_test_words(&mut image, target, &[lock.advance(2).unwrap().offset]);
+    let mut second_list = DoorList::new(Reader::new(Lorom::new(&image), "test door"), FIRST);
+    assert_eq!(second_list.ridley().unwrap_err().why, Why::Layout);
+}

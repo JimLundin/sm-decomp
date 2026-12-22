@@ -148,10 +148,10 @@ pub(crate) fn load(
         finished: hud::finished_frames(origin_wram)?,
     };
     let mut counts = hud::stock_at_start(origin_wram)?.counts;
-    let origin = hud::status(origin_wram)?;
+    let initial = hud::status(origin_wram)?;
     let mut frames = Vec::with_capacity(opportunities.len());
     for observed in opportunities {
-        let frame = inputs(observed, counts, countdown, origin)?;
+        let frame = inputs(observed, counts, countdown, initial)?;
         counts = EnumMap::from_fn(|ammo| frame.supplies.ammunition[ammo].count);
         countdown.finished.0 = countdown.finished.0.wrapping_add(1);
         frames.push(frame);

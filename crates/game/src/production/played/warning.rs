@@ -34,7 +34,10 @@ impl Content {
         if language != Language::English || !art.english.is_admissible() {
             return None;
         }
-        crate::exact::encode::tiles::warning_text_span(art.heading.first, art.heading.cells.len())?;
+        let _ = crate::exact::encode::tiles::warning_text_span(
+            art.heading.first,
+            art.heading.cells.len(),
+        )?;
         let heading = positioned_line(&art.heading)?;
         Some(Self {
             art,

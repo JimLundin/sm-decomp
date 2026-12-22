@@ -1,6 +1,5 @@
 from json import dumps
 from pathlib import PurePosixPath
-from shutil import which
 from typing import Final
 lazy from pathlib import Path
 
@@ -9,17 +8,17 @@ from checks.runtime.process import run
 from standards_rust.rules.cargo import Package
 from std.collections import FrozenList, FrozenOrderedDict
 
-from sm_tools.ci.core.volume import counted, no_app, report
-from sm_tools.ci.shell.volume import binary, counts
-from sm_tools.repository.core.files import Counts, tagged, wrong_scc
-from sm_tools.repository.shell import inventory
-from sm_tools.repository.shell.cargo_graph import (
+from sm_tools.core.ci.volume import counted, no_app, report
+from sm_tools.core.repository.files import Counts, tagged, wrong_scc
+from sm_tools.shell.application.repository.cargo_graph import (
     IncompleteGraphError,
     read_graph,
 )
-from sm_tools.repository.shell.inventory import worktree_paths
-from sm_tools.shell.git import git
-lazy from sm_tools.repository.core.cargo_graph import Graph
+from sm_tools.shell.interfaces.ci.volume import binary, counts
+from sm_tools.shell.interfaces.git import git
+from sm_tools.shell.interfaces.repository import inventory
+from sm_tools.shell.interfaces.repository.inventory import worktree_paths
+lazy from sm_tools.core.repository.cargo_graph import Graph
 
 
 def graph(root: str) -> Graph:
@@ -58,22 +57,23 @@ def graph(root: str) -> Graph:
         "id": "serde",
         "version": "1.0.229",
     })
+    document = FrozenOrderedDict.of({
+        "workspace_root": root,
+        "workspace_members": FrozenList(members),
+        "packages": FrozenList((
+            *packages,
+            FrozenOrderedDict.of({**serde, "source": "registry"}),
+        )),
+        "resolve": FrozenOrderedDict.of({
+            "nodes": FrozenList((
+                *nodes,
+                FrozenOrderedDict.of({"id": "serde"}),
+            ))
+        }),
+    })
     return read_graph(
         dumps(
-            FrozenOrderedDict.of({
-                "workspace_root": root,
-                "workspace_members": FrozenList(members),
-                "packages": FrozenList((
-                    *packages,
-                    FrozenOrderedDict.of({**serde, "source": "registry"}),
-                )),
-                "resolve": FrozenOrderedDict.of({
-                    "nodes": FrozenList((
-                        *nodes,
-                        FrozenOrderedDict.of({"id": "serde"}),
-                    ))
-                }),
-            }),
+            document,
             default=dict,
         )
     )
@@ -116,15 +116,17 @@ def test_each_crate_sums_its_own_src_files_only() -> None:
         (path, ("Rust", Counts(lines=code, code=code, comments=0, blanks=0)))
         for path, code in FILES
     )
+    paths = FrozenList(measurements)
+    targets = FrozenList(("crates/game/src/test_target.rs",))
     files = FrozenOrderedDict(
         tagged(
-            FrozenList(measurements),
+            paths,
             measurements=measurements,
             packages=packages,
-            test_targets=("crates/game/src/test_target.rs",),
+            test_targets=targets,
         )
     )
-    lines = counted(files, directories=directories)
+    lines = counted(files, directories=FrozenList(directories))
     assert lines == FrozenOrderedDict.of({
         "crates/app": 0,
         "crates/clean/types": 7,
@@ -165,8 +167,6 @@ def workspace(root: Path) -> None:
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         _ = path.write_text(text)
-    if which("cargo") is None:
-        pytest.skip("cargo is not installed")
     locked = run("cargo", "generate-lockfile", "--offline", cwd=str(root))
     assert locked.returncode == 0, locked.stderr
     created = run("git", "init", "--quiet", cwd=str(root))
@@ -205,9 +205,12 @@ def test_worktree_paths_include_new_files_and_skip_deleted_and_redirected_files(
 
 
 def test_a_set_without_the_app_refuses() -> None:
-    assert no_app(("crates/app", "crates/game"), root="/repo") is None
-    assert no_app((), root="/repo") is not None
-    assert no_app(binary(graph("/elsewhere")), root="/elsewhere") is not None
+    assert (
+        no_app(FrozenList(("crates/app", "crates/game")), root="/repo") is None
+    )
+    assert no_app(FrozenList(), root="/repo") is not None
+    elsewhere = graph("/elsewhere")
+    assert no_app(binary(elsewhere), root="/elsewhere") is not None
 
 
 def test_only_the_pinned_scc_runs() -> None:
@@ -238,10 +241,12 @@ CSV
     scc.chmod(0o755)
     if expected is None:
         with pytest.raises(SystemExit, match="scc"):
-            _ = inventory.measured(tmp_path, scc=str(scc), paths=("lib.rs",))
+            _ = inventory.measured(
+                tmp_path, scc=str(scc), git_names=FrozenList(("lib.rs",))
+            )
     else:
         assert inventory.measured(
-            tmp_path, scc=str(scc), paths=("lib.rs",)
+            tmp_path, scc=str(scc), git_names=FrozenList(("lib.rs",))
         ) == FrozenOrderedDict.of({
             "lib.rs": (
                 "Rust",

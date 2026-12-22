@@ -221,11 +221,11 @@ fn owner_sets() -> OwnerSets {
 }
 
 fn goal(row: Option<&GoalColoursRow>) -> Palette {
-    let Some(row) = row else {
+    let Some(entry) = row else {
         return Palette([Colour::BLACK; PALETTE_SLOTS]);
     };
-    let mut goal = Palette([row.default.goal; PALETTE_SLOTS]);
-    for listed in &row.at {
+    let mut goal = Palette([entry.default.goal; PALETTE_SLOTS]);
+    for listed in &entry.at {
         goal.0[listed.index] = listed.goal;
     }
     goal
@@ -233,8 +233,8 @@ fn goal(row: Option<&GoalColoursRow>) -> Palette {
 
 fn goal_after(before: &Palette, listed: Option<&Vec<IndexedGoal>>) -> Palette {
     let mut goal = before.clone();
-    for listed in listed.into_iter().flatten() {
-        goal.0[listed.index] = listed.goal;
+    for item in listed.into_iter().flatten() {
+        goal.0[item.index] = item.goal;
     }
     goal
 }
@@ -477,7 +477,8 @@ fn saved_vectors() -> vector_file::NonEmpty<saved_arrival::SavedVector> {
 
 #[test]
 fn every_saved_arrival_vector_passes() {
-    vector_file::for_each_case(&saved_vectors(), saved_arrival::check);
+    let _ = vector_file::for_each_case(&saved_vectors(), saved_arrival::check)
+        .expect("the vector suite contains cases");
 }
 
 fn vectors() -> Vec<Vector> {
@@ -492,11 +493,12 @@ fn vectors() -> Vec<Vector> {
 
 #[test]
 fn every_vector_passes() {
-    vector_file::check_cases(
+    let _ = vector_file::check_cases(
         vectors()
             .iter()
             .map(|vector| vector_file::case_result(&vector.id.0, &run(vector))),
-    );
+    )
+    .expect("every vector case passes");
 }
 
 #[test]
@@ -514,9 +516,9 @@ fn a_continued_vector_starts_where_its_previous_frame_ended() {
         let Some(previous) = &vector.continues else {
             continue;
         };
-        let previous = by_name.get(previous).expect("unknown preceding vector");
+        let previous_row = by_name.get(previous).expect("unknown preceding vector");
         assert_eq!(
-            previous.after.state(),
+            previous_row.after.state(),
             vector.before.unwrap().state(),
             "{}",
             vector.id.0
@@ -548,7 +550,7 @@ fn restored(state: ArrivalState) -> ArrivalState {
 #[test]
 fn the_state_saves_and_restores_as_it_is() {
     for vector in vectors() {
-        restored(vector.after.state());
+        let _ = restored(vector.after.state());
     }
 }
 

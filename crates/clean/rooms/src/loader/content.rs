@@ -200,7 +200,7 @@ impl RoomPlan {
     #[must_use]
     pub fn version(&self, version: Version) -> Option<&VersionPlan> {
         match version {
-            Version::Conditional(index) => self.versions.get(index).map(|version| &version.plan),
+            Version::Conditional(index) => self.versions.get(index).map(|choice| &choice.plan),
             Version::Default => Some(&self.usual),
         }
     }

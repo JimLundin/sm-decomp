@@ -64,7 +64,7 @@ impl DoorExits {
         let std::collections::btree_map::Entry::Vacant(entry) = self.by_place.entry(row.key) else {
             return Err(DuplicateDoor(row.key));
         };
-        entry.insert(row.exit);
+        let _ = entry.insert(row.exit);
         self.rows.push(row);
         Ok(())
     }
@@ -150,7 +150,7 @@ impl SlopeShapes {
             .0
             .iter()
             .map(|slope| {
-                cells.get(slope.at).ok_or(SlopeRefusal::Outside(slope.at))?;
+                let _ = cells.get(slope.at).ok_or(SlopeRefusal::Outside(slope.at))?;
                 let mark = self
                     .resolve(slope.shape, slope.flip, slope.flag)
                     .map_err(SlopeRefusal::MissingShape)?;
@@ -167,9 +167,9 @@ impl SlopeShapes {
         flip: Flip,
         flag: RoomMarkFlag,
     ) -> Result<SlopeMark, MissingShape> {
-        let shape = self.0.get(&shape).ok_or(MissingShape(shape))?;
+        let found = self.0.get(&shape).ok_or(MissingShape(shape))?;
         Ok(SlopeMark {
-            geometry: shape.oriented(flip),
+            geometry: found.oriented(flip),
             flag,
         })
     }

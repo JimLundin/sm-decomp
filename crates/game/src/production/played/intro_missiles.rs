@@ -106,9 +106,12 @@ pub(super) struct SpacedRelease {
 
 impl SpacedRelease {
     pub(super) fn begin(state: &w1::State) -> Self {
-        let mut state = state.clone();
-        let turn = w1::space_discovery_release(&mut state);
-        Self { state, turn }
+        let mut updated = state.clone();
+        let turn = w1::space_discovery_release(&mut updated);
+        Self {
+            state: updated,
+            turn,
+        }
     }
 
     pub(super) fn prepare<W: w1::World>(
@@ -156,11 +159,14 @@ pub fn prepare<W: w1::World>(
     state: &w1::State,
     supply: w1::MissileSupply,
 ) -> Result<Prepared, W::Refusal> {
-    let mut state = state.clone();
+    let mut next_state = state.clone();
     let output = turn
-        .update(&mut state, supply)
+        .update(&mut next_state, supply)
         .map_err(w1::ContactRefusal::into_reason)?;
-    Ok(Prepared { state, output })
+    Ok(Prepared {
+        state: next_state,
+        output,
+    })
 }
 
 impl Prepared {

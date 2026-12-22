@@ -293,9 +293,9 @@ impl<Picture> CutRun<'_, Picture> {
             self.install(state, started, room);
         }
         let needed = final_turn_room(&frame.stage_step).or_else(|| state.scene.stage.room());
-        state.work = if let Some(needed) = needed {
+        state.work = if let Some(requirement) = needed {
             IntroWork::AwaitingRoom {
-                room: needed,
+                room: requirement,
                 frame: Box::new(frame),
                 sample,
             }
@@ -370,16 +370,19 @@ impl<Picture> CutRun<'_, Picture> {
             self.events.push(IntroCutEvent::RoomRefused(needed));
             return;
         };
-        let IntroWork::AwaitingRoom { frame, sample, .. } =
-            core::mem::replace(&mut state.work, IntroWork::AtRest)
+        let IntroWork::AwaitingRoom {
+            frame: waiting_frame,
+            sample,
+            ..
+        } = core::mem::replace(&mut state.work, IntroWork::AtRest)
         else {
             return;
         };
         self.events.push(IntroCutEvent::RoomTurned(turn));
         self.events
             .extend(turned.sounds.into_iter().map(IntroCutEvent::RoomSound));
-        let delivered = Delivered::of(&frame.stage_step);
-        let report = frame.finish(&mut state.scene, self.script, turned.replies);
+        let delivered = Delivered::of(&waiting_frame.stage_step);
+        let report = waiting_frame.finish(&mut state.scene, self.script, turned.replies);
         let picture = shown_room(needed, state.scene.fight, turned.picture);
         self.deliver_completed(&report, delivered);
         state.work = prepared(&state.scene, sample, report, Some(picture));
@@ -439,7 +442,7 @@ fn shown_room<Picture>(
         samus,
         shots,
     } = drawn;
-    let (samus, shots) = match (room, visible) {
+    let (shown_samus, shown_shots) = match (room, visible) {
         (IntroRoom::Fight, FightVisibility::Hidden) => (None, None),
         (IntroRoom::Fight, FightVisibility::InFront)
         | (IntroRoom::Discovery, FightVisibility::InFront | FightVisibility::Hidden) => {
@@ -448,8 +451,8 @@ fn shown_room<Picture>(
     };
     RoomPicture {
         encounter,
-        samus,
-        shots,
+        samus: shown_samus,
+        shots: shown_shots,
     }
 }
 

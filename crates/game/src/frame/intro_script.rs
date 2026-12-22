@@ -98,13 +98,13 @@ impl Playback {
             bank,
             demo: DemoPlayback::Inactive,
         };
-        let mut output = None;
+        let mut completed = None;
         let mut timing_state = IntroTiming {
             scene: self.scene.intro.clone(),
             room: self.scene.intro.stage.room(),
             work: std::mem::replace(&mut self.work, IntroWork::AtRest),
         };
-        take_opening_cut(&mut self.opening, opening, music_context, |work| {
+        let _ = take_opening_cut(&mut self.opening, opening, music_context, |work| {
             let input = cut.turn.input(work).map_err(Fault::Opening)?;
             let events = take_cut(
                 &mut timing_state,
@@ -113,7 +113,7 @@ impl Playback {
                 &mut cut.turn.receiver(),
             );
             let report = IntroOpeningReport::from_events(&events, timing_state.publication());
-            output = Some(receipt(events, &mut timing_state.work)?);
+            completed = Some(receipt(events, &mut timing_state.work)?);
             Ok(OpeningWorkReport::Intro(report))
         })
         .map_err(|failure| match failure {
@@ -122,10 +122,10 @@ impl Playback {
         })?;
         self.scene.intro = timing_state.scene;
         self.work = timing_state.work;
-        if let Some(report) = &output {
+        if let Some(report) = &completed {
             report.publish_colours(&mut self.scene.colours, None);
         }
-        Ok(output)
+        Ok(completed)
     }
 }
 

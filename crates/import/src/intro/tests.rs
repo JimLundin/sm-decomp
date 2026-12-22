@@ -150,14 +150,14 @@ fn a_room_load_outside_its_grid_is_refused() {
     let cells = |count| vec![Block::default(); count];
     assert!(room("test room", size(16, 16), cells(16 * 14)).is_ok());
     assert!(room("test room", size(32, 16), cells(32 * 16)).is_ok());
-    for (size, count) in [
+    for (extent, count) in [
         (size(16, 16), 16 * 14 + 1),
         (size(16, 2), 16 * 3),
         (size(32, 17), 32 * 17),
         (size(0, 16), 0),
     ] {
         assert_eq!(
-            room("test room", size, cells(count)),
+            room("test room", extent, cells(count)),
             Err(Refused::new("test room", Why::Layout))
         );
     }

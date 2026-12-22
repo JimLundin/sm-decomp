@@ -65,8 +65,8 @@ impl CountdownPicture {
                 .map(|_| CountdownContribution::Absent)
                 .map_err(CountdownRefusal::Art),
             Self::Shown { place, time } => {
-                let art = art().map_err(CountdownRefusal::Art)?;
-                placed(art.borrow(), &placed_figures(place, time), rules, from)
+                let artwork = art().map_err(CountdownRefusal::Art)?;
+                placed(artwork.borrow(), &placed_figures(place, time), rules, from)
             }
         }
     }
@@ -78,7 +78,7 @@ fn placed<ArtRefusal>(
     rules: Rules,
     from: SlotsUsed,
 ) -> Result<CountdownContribution, CountdownRefusal<ArtRefusal>> {
-    total_pieces(figures, &art.pieces()).ok_or(CountdownRefusal::TooManyPieces)?;
+    let _ = total_pieces(figures, &art.pieces()).ok_or(CountdownRefusal::TooManyPieces)?;
     let requests = figures.map(|placed| request(art, placed));
     contribution(rules, &countdown_order(), from, &requests)
         .map(CountdownContribution::Placed)

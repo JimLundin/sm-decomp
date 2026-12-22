@@ -51,7 +51,7 @@ impl Scene {
                 .and_then(Spritemap::wrapping_figure)
                 .filter(|figure| !figure.pieces().is_empty())
                 .ok_or("discovery picture")?;
-            drawing.insert(Arc::new(figure));
+            let _ = drawing.insert(Arc::new(figure));
         }
         Ok(())
     }

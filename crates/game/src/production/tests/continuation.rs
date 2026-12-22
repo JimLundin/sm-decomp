@@ -119,7 +119,7 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
         )),
     );
     assert_eq!(production.save().unwrap(), saved);
-    production.advance(camera_frame(&frame)).unwrap();
+    let _ = production.advance(camera_frame(&frame)).unwrap();
     let first = production.world().camera.unwrap();
     assert_eq!(first.position(), camera.position());
     assert_eq!(first.vertical_fraction(), camera::VerticalFraction(0x8000));
@@ -277,16 +277,16 @@ fn animation_carries_hold_through_restore_and_missing_clip_refuses_without_advan
         assert_eq!(restored.advance(appearance_frame(&frame)), Ok(expected));
     }
     assert_eq!(restored.state(), production.state());
-    let held = restored.world().appearance.unwrap();
+    let appearance = restored.world().appearance.unwrap();
     assert_eq!(
-        held.animation.progress.step(),
+        appearance.animation.progress.step(),
         player::appearance::Step::SECOND
     );
     assert_eq!(
-        held.animation.progress.time_left(),
+        appearance.animation.progress.time_left(),
         player::appearance::Frames(6)
     );
-    assert_eq!(held.kept_action, player::pose::Action::Spinning);
+    assert_eq!(appearance.kept_action, player::pose::Action::Spinning);
 }
 
 #[test]

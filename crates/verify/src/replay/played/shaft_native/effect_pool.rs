@@ -46,8 +46,8 @@ fn decode_slot(record: &FrameRecord, index: usize) -> Result<Option<ObservedEffe
     let remaining = NonZeroU16::new(read(SLOT_TIMER)?).ok_or_else(bad)?;
     let shown = match (offset, map_pending) {
         (0, true) if remaining == NonZeroU16::MIN => None,
-        (offset, false) if offset.is_multiple_of(4) => Some((
-            usize::from(offset / 4).checked_sub(1).ok_or_else(bad)?,
+        (aligned, false) if aligned.is_multiple_of(4) => Some((
+            usize::from(aligned / 4).checked_sub(1).ok_or_else(bad)?,
             remaining.get(),
         )),
         _ => return Err(bad()),
@@ -74,12 +74,12 @@ pub(crate) fn actual(pool: &EffectSlots) -> Result<Vec<Observation>, Outcome> {
         .copied()
         .enumerate()
         .map(|(index, effect)| {
-            let projected = effect.map(|effect| {
-                let shown = match effect.cursor.at {
+            let projected = effect.map(|current| {
+                let shown = match current.cursor.at {
                     At::Before(_) => None,
-                    At::On(StepIndex(frame)) => Some((frame, effect.cursor.hold.get())),
+                    At::On(StepIndex(frame)) => Some((frame, current.cursor.hold.get())),
                 };
-                (effect.burst, shown)
+                (current.burst, shown)
             });
             observation(index, projected)
         })
@@ -208,8 +208,8 @@ fn restore_effects<'a>(run: &super::super::Run<'a>, cut: u64) -> super::super::R
         let video = &mut room.video;
         *video = canonical::from_bytes(&canonical::try_to_bytes(video).unwrap()).unwrap();
         if cut == 241 {
-            assert!(
-                video.batch.sprites.0 != 0,
+            assert_ne!(
+                video.batch.sprites.0, 0,
                 "effect picture still waiting for publication"
             );
         }

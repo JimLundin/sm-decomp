@@ -8,10 +8,10 @@ lazy from pathlib import Path
 import pytest
 from checks.runtime.process import ProcessResult, run
 from std.collections import FrozenList, FrozenOrderedDict
-lazy from std.collections import ReadableMapping, ReadableSequence
+lazy from std.collections import OrderedMapping, OrderedSequence
 
-from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
-from sm_tools.ci.core.replay_selection import shards
+from sm_tools.core.ci.replay_data import INSTALLED, PINS, stamp
+from sm_tools.core.ci.replay_selection import shards
 from tests.receipts import SavedResult, saved_receipt
 from tests.test_report_map import CATALOG, MAP
 
@@ -90,7 +90,7 @@ sys.exit(87)
 """
 CONSOLE: Final = (
     "from sys import argv; "
-    "from sm_tools.ci.shell.replay_selection import baseline, case, selected; "
+    "from sm_tools.shell.interfaces.ci.replay_selection import baseline, case, selected; "
     "from os import environ; "
     "action, *arguments = argv[1:]; "
     "raise SystemExit(selected(arguments, environment=environ) if action == 'selected' "
@@ -109,7 +109,7 @@ MERGE: Final = FrozenList((
 CASE: Final = "blocks/missing-requests"
 
 
-def after(words: ReadableSequence[str], flag: str) -> str:
+def after(words: OrderedSequence[str], flag: str) -> str:
     held = FrozenList(words)
     match held[held.index(flag) + 1 :]:
         case (value, *_):
@@ -172,7 +172,7 @@ def installed_fakes(root: Path) -> Path:
 def replay(
     root: Path,
     *arguments: str,
-    overrides: ReadableMapping[str, str] | None = None,
+    overrides: OrderedMapping[str, str] | None = None,
     actual_build: bool = False,
     cached: bool = True,
 ) -> ProcessResult:
@@ -213,7 +213,7 @@ def replay(
         **(overrides or FrozenOrderedDict()),
     })
     entry = (
-        ("-m", "sm_tools.commands.run")
+        ("-m", "sm_tools.shell.interfaces.commands.run")
         if "--raw" in arguments
         else ("-c", CONSOLE)
     )
@@ -419,7 +419,9 @@ def test_a_failed_witness_fails_with_its_log(
     )),
 )
 def test_three_shards_run_unless_chosen_and_never_more_than_the_cases(
-    chosen: str, cases: int, expected: int
+    chosen: str,
+    cases: int,
+    expected: int,
 ) -> None:
     assert (
         shards(FrozenOrderedDict.of({"SM_REPLAY_SHARDS": chosen}), cases=cases)
@@ -431,7 +433,9 @@ def test_three_shards_run_unless_chosen_and_never_more_than_the_cases(
     ("chosen", "count"), FrozenList((("1", 1), ("8", 8), ("300", 77)))
 )
 def test_every_shard_is_checked_and_merged_in_order(
-    tmp_path: Path, chosen: str, count: int
+    tmp_path: Path,
+    chosen: str,
+    count: int,
 ) -> None:
     _ = installed_fakes(tmp_path)
     receipt = tmp_path / "receipt"

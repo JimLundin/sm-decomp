@@ -423,14 +423,14 @@ fn vectors() -> vector_file::NonEmpty<Vector> {
 fn advanced(draws: usize) -> RandomSequence {
     let mut sequence = SEED;
     for _ in 0..draws {
-        advance_random(&mut sequence);
+        let _ = advance_random(&mut sequence);
     }
     sequence
 }
 
 #[test]
 fn every_vector_passes() {
-    vector_file::for_each_case(vectors(), |vector| {
+    let _ = vector_file::for_each_case(vectors(), |vector| {
         let mut state = before_state(&vector.before);
         let mut random = SEED;
         let turns: Vec<Turn> = vector
@@ -448,7 +448,8 @@ fn every_vector_passes() {
             "{}: random",
             vector.id
         );
-    });
+    })
+    .expect("the vector suite contains cases");
 }
 
 fn check_openings(id: &str, turns: &[Turn]) {

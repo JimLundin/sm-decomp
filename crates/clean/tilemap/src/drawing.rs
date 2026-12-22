@@ -158,7 +158,7 @@ impl DrawLimits {
     }
 }
 
-pub struct Drawing {
+pub(crate) struct Drawing {
     limits: DrawLimits,
     view: View,
     queued: u32,

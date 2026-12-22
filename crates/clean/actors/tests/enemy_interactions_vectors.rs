@@ -5,8 +5,8 @@ use serde::Deserialize;
 mod vent_fixture;
 
 mod interactions {
-    pub mod composition;
-    pub mod shaft;
+    pub(crate) mod composition;
+    pub(crate) mod shaft;
 }
 
 use interactions::{composition, shaft};
@@ -45,7 +45,7 @@ fn every_vector_runs() -> Result<(), Box<dyn std::error::Error>> {
     let suite: Suite = toml::from_str(&vector_file::read("enemy-interactions")?)?;
     assert_eq!(suite.vector.len(), 34);
     for vector in &suite.vector {
-        run(vector);
+        let _ = run(vector);
     }
     assert_eq!(suite.shaft_picture.len(), 14);
     for vector in &suite.shaft_picture {

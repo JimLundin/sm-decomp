@@ -62,7 +62,7 @@ impl<'a> AdmittedGroup<'a> {
             reply,
             playback,
         } = saved;
-        let mut history = history.into_iter();
+        let mut events = history.into_iter();
         let current = match playback {
             Playback::Empty => Current::Empty,
             Playback::Prepared { cue } => Current::Prepared {
@@ -71,7 +71,7 @@ impl<'a> AdmittedGroup<'a> {
             },
             Playback::Active { cue, parts } => {
                 let clip = clips.get(&cue).ok_or(Inadmissible::LiveCue)?;
-                let paired = pair(parts, clip, &mut history).ok_or(Inadmissible::LivePartShape)?;
+                let paired = pair(parts, clip, &mut events).ok_or(Inadmissible::LivePartShape)?;
                 Current::Active { cue, parts: paired }
             }
         };
@@ -80,7 +80,7 @@ impl<'a> AdmittedGroup<'a> {
             staged,
             reply,
             current,
-            dormant: history.collect(),
+            dormant: events.collect(),
         })
     }
 
@@ -126,11 +126,17 @@ impl From<AdmittedGroup<'_>> for GroupState {
             Current::Empty => (Playback::Empty, Vec::new()),
             Current::Prepared { cue, .. } => (Playback::Prepared { cue }, Vec::new()),
             Current::Active { cue, parts } => {
-                let (parts, history) = parts
+                let (components, history) = parts
                     .into_iter()
                     .map(|part| (part.state, part.release))
                     .unzip();
-                (Playback::Active { cue, parts }, history)
+                (
+                    Playback::Active {
+                        cue,
+                        parts: components,
+                    },
+                    history,
+                )
             }
         };
         history.extend(group.dormant);
@@ -209,7 +215,7 @@ fn allocate(
         return None;
     }
     for voice in &voices {
-        echo_voices.remove(&VoiceId::Effect(*voice));
+        let _ = echo_voices.remove(&VoiceId::Effect(*voice));
     }
     Some(
         voices

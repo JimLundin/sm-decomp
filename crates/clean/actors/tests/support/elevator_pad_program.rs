@@ -23,7 +23,7 @@ enum PadRelease {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ElevatorPadProgramVector {
+pub(crate) struct ElevatorPadProgramVector {
     pub id: String,
     pub source: Source,
     pub entries: Vec<String>,
@@ -329,7 +329,7 @@ fn show_index(row: usize) -> StepIndex {
 }
 
 impl ElevatorPadProgramVector {
-    pub fn check(&self) {
+    pub(crate) fn check(&self) {
         let program = self.program();
         match (
             &self.before,
@@ -373,9 +373,9 @@ impl ElevatorPadProgramVector {
     ) {
         let mut shaft = Shaft::before(before, program);
         let rules = self.rules.rules();
-        let mut restores = restores.iter().copied().peekable();
+        let mut pending_restores = restores.iter().copied().peekable();
         for (index, step) in steps.iter().enumerate() {
-            shaft.restore(restores.next_if_eq(&index), program);
+            shaft.restore(pending_restores.next_if_eq(&index), program);
             assert_eq!(
                 shaft.turn(step, &rules, program),
                 step.after,
@@ -383,9 +383,9 @@ impl ElevatorPadProgramVector {
                 self.id
             );
         }
-        shaft.restore(restores.next_if_eq(&steps.len()), program);
+        shaft.restore(pending_restores.next_if_eq(&steps.len()), program);
         assert!(
-            restores.next().is_none(),
+            pending_restores.next().is_none(),
             "{} names a missing restore cut",
             self.id
         );

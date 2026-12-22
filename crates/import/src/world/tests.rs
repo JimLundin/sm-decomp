@@ -85,7 +85,7 @@ fn arrival_distinguishes_zero_speed_from_the_passages_default() {
         let [low, high] = speed.to_le_bytes();
         let header = [0, 0, 0, 3, 0, 0, 0xff, 0, low, high];
         let found = arrival(Reader::new(Lorom::new(&header), "test arrival"), at).unwrap();
-        assert_eq!(found.speed.map(|speed| speed.0), expected);
+        assert_eq!(found.speed.map(|value| value.0), expected);
         assert_eq!(found.view.x.pixels().0, 0xff00);
         assert_eq!(found.view.y.pixels().0, 0);
     }
@@ -126,7 +126,7 @@ fn every_loaded_doorway_preserves_its_arrival_content() {
         assert!(held.view.y.0 == header[7], "{id:?}: view.y");
         let speed = i16::from_le_bytes([header[8], header[9]]);
         let same_speed = match (held.speed, speed < 0) {
-            (Some(held), _) => i64::from(held.0) == i64::from(speed) * 256,
+            (Some(current), _) => i64::from(current.0) == i64::from(speed) * 256,
             (None, negative) => negative,
         };
         assert!(same_speed, "{id:?}: speed");
@@ -370,7 +370,7 @@ fn a_version_short_of_blocks_or_scroll_areas_or_with_unknown_setup_code_is_refus
     assert_eq!(import(|_| {}), Ok(RoomSetup::CeresHaze));
     assert_eq!(
         import(|state| {
-            state.layers.layer1.pop();
+            let _ = state.layers.layer1.pop();
         }),
         Err(room_refusal(id, "level size", Why::Layout))
     );

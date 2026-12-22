@@ -6,9 +6,9 @@ import pytest
 from checks.runtime.process import run
 from std.collections import FrozenList, FrozenOrderedDict
 
-from sm_tools.ci.core.replay_data import INSTALLED, PINS, stamp
-from sm_tools.ci.shell import content
-from sm_tools.shell.engine_runner import Selection, run_selection
+from sm_tools.core.ci.replay_data import INSTALLED, PINS, stamp
+from sm_tools.shell.application.engine_runner import Selection, run_selection
+from sm_tools.shell.interfaces.ci import content
 
 
 def fake_cargo(folder: Path, status: int) -> Path:
@@ -31,7 +31,8 @@ def ignore_log(_message: str) -> None:
 
 @pytest.mark.parametrize("status", FrozenList((0, 100)))
 def test_content_records_the_locked_nextest_selection(
-    tmp_path: Path, status: int
+    tmp_path: Path,
+    status: int,
 ) -> None:
     cargo = fake_cargo(tmp_path / "bin", status)
     rom = str(tmp_path / "installed/sm.smc")
@@ -42,13 +43,14 @@ def test_content_records_the_locked_nextest_selection(
         ("SM_CACHE", cache),
     ))
     output = tmp_path / "receipt.toml"
+    selection = Selection(
+        revision="revision",
+        name="content",
+        inputs=FrozenOrderedDict[str, str](),
+        jobs=FrozenList((content.content_job(tmp_path, fixtures),)),
+    )
     receipt = run_selection(
-        Selection(
-            revision="revision",
-            name="content",
-            inputs=FrozenOrderedDict[str, str](),
-            jobs=FrozenList((content.content_job(tmp_path, fixtures),)),
-        ),
+        selection,
         output=output,
         log=ignore_log,
         environment=fixtures,
@@ -94,7 +96,7 @@ def test_content_fails_when_the_installed_rom_is_missing(
     command = (
         executable,
         "-c",
-        "from sm_tools.ci.shell.content import run; raise SystemExit(run(()))",
+        "from sm_tools.shell.interfaces.ci.content import run; raise SystemExit(run(()))",
     )
     done = run(
         *command,

@@ -178,7 +178,7 @@ fn the_scene_runs_from_the_reach_to_the_dispatch() {
     check_hold(&mut state, &mut counts);
 
     for _ in 0..4 {
-        whole_pass(&mut state, &mut counts, Reach::NotReached);
+        let _ = whole_pass(&mut state, &mut counts, Reach::NotReached);
     }
     assert_eq!(state.light, ScreenLight::Lit(Level::new(1).unwrap()));
     let before_blank = counts.finished;
@@ -343,12 +343,12 @@ fn a_prepared_wait_pass_survives_a_restore() {
     let mut state = in_shaft();
     let mut counts = counts();
     state.phase = BlackoutPhase::Hold(WaitPasses::new(2).unwrap());
-    advance(&mut state, &mut counts, begin(Reach::NotReached));
+    let _ = advance(&mut state, &mut counts, begin(Reach::NotReached));
     let saved = toml::to_string(&state).unwrap();
     let mut restored: BlackoutState = toml::from_str(&saved).unwrap();
     assert_eq!(restored, state);
     let mut restored_counts: Counts = toml::from_str(&toml::to_string(&counts).unwrap()).unwrap();
-    advance(&mut restored, &mut restored_counts, BlackoutCut::Published);
+    let _ = advance(&mut restored, &mut restored_counts, BlackoutCut::Published);
     assert_eq!(restored.published.timer_sprites, timer_sprites());
     assert_eq!(restored_counts.finished, FinishedPasses(101));
 }

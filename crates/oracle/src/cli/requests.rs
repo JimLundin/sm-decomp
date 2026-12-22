@@ -9,6 +9,18 @@ pub(super) enum RequestError {
     Compatibility,
     Shard,
 }
+impl From<String> for RequestError {
+    fn from(message: String) -> Self {
+        Self::Invalid(message)
+    }
+}
+
+impl From<&str> for RequestError {
+    fn from(message: &str) -> Self {
+        Self::Invalid(message.to_owned())
+    }
+}
+
 impl std::fmt::Display for RequestError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -33,14 +45,17 @@ impl Default for Shard {
 }
 impl Shard {
     fn new(index: usize, count: usize) -> Result<Self, RequestError> {
-        let count = NonZeroUsize::new(count).ok_or(RequestError::Shard)?;
-        if index >= count.get() {
+        let total = NonZeroUsize::new(count).ok_or(RequestError::Shard)?;
+        if index >= total.get() {
             return Err(RequestError::Shard);
         }
-        Ok(Self { index, count })
+        Ok(Self {
+            index,
+            count: total,
+        })
     }
     pub(super) fn includes(&self, position: usize) -> bool {
-        position % self.count.get() == self.index
+        position % self.count == self.index
     }
 }
 
@@ -191,11 +206,11 @@ impl MovieRequest {
             "--from" | "--initial-movie" => return Err(RequestError::Compatibility),
             "--ladder" => self.cutting = Some(ladder_cut(options)?),
             "--from-ladder" => {
-                self.from_ladder = Some(required(options, "--from-ladder DIR")?.into())
+                self.from_ladder = Some(required(options, "--from-ladder DIR")?.into());
             }
             "--streams" => self.streams = Some(Streams::PpuAndApuLog),
             "--ppu" => {
-                self.streams.get_or_insert(Streams::Ppu);
+                let _ = self.streams.get_or_insert(Streams::Ppu);
             }
             "--no-memories" => self.capture = Capture::Registers,
             "--ranges" => self.seed_report = SeedReport::Ranges,
@@ -242,9 +257,9 @@ fn hex_pc(digits: &str) -> Option<u32> {
 
 #[must_use]
 pub fn watch_pc(address: &str) -> Option<u32> {
-    let address = address.strip_prefix('$').unwrap_or(address);
-    let Some((bank, offset)) = address.split_once(':') else {
-        return hex_pc(address);
+    let digits = address.strip_prefix('$').unwrap_or(address);
+    let Some((bank, offset)) = digits.split_once(':') else {
+        return hex_pc(digits);
     };
     if bank.strip_prefix('+').unwrap_or(bank).len() != 2 || offset.len() != 4 {
         return None;

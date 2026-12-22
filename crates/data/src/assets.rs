@@ -39,9 +39,9 @@ fn positions<T, K: Eq + core::hash::Hash + Copy>(
 ) -> Result<std::collections::HashMap<K, usize>, K> {
     let mut index = std::collections::HashMap::with_capacity(rows.len());
     for (position, row) in rows.iter().enumerate() {
-        let key = key(row);
-        if index.insert(key, position).is_some() {
-            return Err(key);
+        let row_key = key(row);
+        if index.insert(row_key, position).is_some() {
+            return Err(row_key);
         }
     }
     Ok(index)

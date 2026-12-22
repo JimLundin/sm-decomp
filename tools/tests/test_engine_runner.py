@@ -6,17 +6,16 @@ lazy from collections.abc import Callable
 lazy from pathlib import Path
 
 import pytest
+from std.codec import Json
 from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
+    OrderedMapping,
     OrderedSequence,
-    ReadableMapping,
-    ReadableSequence,
 )
-from std.decode import decoded_json
 from std.record import record
-from std.result import Err, Ok
+from std.result import Err, Ok, raised
 
 from sm_tools.core import engine_runner
 from sm_tools.core.engine_runner import (
@@ -28,8 +27,7 @@ from sm_tools.core.engine_runner import (
     Unselected,
     build_groups,
 )
-from sm_tools.shell.decoding import decoded
-from sm_tools.shell.engine_runner import (
+from sm_tools.shell.application.engine_runner import (
     Job,
     JobResult,
     Selection,
@@ -40,7 +38,7 @@ from sm_tools.shell.engine_runner import (
 )
 from tests.receipts import saved_receipt
 
-type JobRun = Callable[[ReadableMapping[BuildRequest, Path], Path], JobResult]
+type JobRun = Callable[[OrderedMapping[BuildRequest, Path], Path], JobResult]
 
 CARGO_PRELUDE: Final = f"""#!{executable}
 import json, os, sys
@@ -70,7 +68,11 @@ def quiet(_message: str) -> None:
 
 
 def fake_cargo(
-    folder: Path, *, stdout: str = "", status: int = 0, action: str = ""
+    folder: Path,
+    *,
+    stdout: str = "",
+    status: int = 0,
+    action: str = "",
 ) -> Path:
     folder.mkdir()
     cargo = folder / "cargo"
@@ -83,7 +85,7 @@ def fake_cargo(
 
 
 def cargo_call(line: str) -> CargoCall:
-    return decoded(decoded_json(line, CargoCall), "cargo call")
+    return raised(Json(CargoCall).parse(line))
 
 
 def cargo_calls(cargo: Path) -> OrderedSequence[CargoCall]:
@@ -181,7 +183,8 @@ def test_uses_the_package_id_target_kind_and_test_mode(tmp_path: Path) -> None:
 def pinned_job(built: Path, scratches: Path) -> JobRun:
 
     def run(
-        paths: ReadableMapping[BuildRequest, Path], scratch: Path
+        paths: OrderedMapping[BuildRequest, Path],
+        scratch: Path,
     ) -> JobResult:
         (saved,) = paths.values()
         assert saved != built
@@ -262,7 +265,8 @@ for profile, name in (("verify", ".engine-runner-verify.lock"), ("test", ".engin
     )
     assert receipt.passed
     assert_built_together(cargo, tmp_path)
-    scratch_dirs = FrozenList(map(Path, written_lines(scratches)))
+    paths = written_lines(scratches)
+    scratch_dirs = FrozenList(map(Path, paths))
     assert len(FrozenOrderedSet(scratch_dirs)) == 2
     assert all(not scratch.exists() for scratch in scratch_dirs)
     assert_published(tmp_path, receipt.builds, output)
@@ -277,7 +281,9 @@ def assert_built_together(cargo: Path, tmp_path: Path) -> None:
 
 
 def assert_published(
-    tmp_path: Path, builds: ReadableSequence[Result], output: Path
+    tmp_path: Path,
+    builds: OrderedSequence[Result],
+    output: Path,
 ) -> None:
     digest = sha256(b"passed = true\n").hexdigest()
     detail = tmp_path / "aggregate.toml.details" / f"{digest}.toml"
@@ -305,13 +311,15 @@ def assert_published(
 
 
 def dependent(
-    _paths: ReadableMapping[BuildRequest, Path], _scratch: Path
+    _paths: OrderedMapping[BuildRequest, Path],
+    _scratch: Path,
 ) -> JobResult:
     pytest.fail("failed builds must prevent their jobs")
 
 
 def independent(
-    _paths: ReadableMapping[BuildRequest, Path], scratch: Path
+    _paths: OrderedMapping[BuildRequest, Path],
+    scratch: Path,
 ) -> JobResult:
     detail = scratch / "observed.toml"
     detail.touch()
@@ -319,7 +327,8 @@ def independent(
 
 
 def interrupted(
-    _paths: ReadableMapping[BuildRequest, Path], _scratch: Path
+    _paths: OrderedMapping[BuildRequest, Path],
+    _scratch: Path,
 ) -> JobResult:
     message = "raw test output"
     raise RuntimeError(message)
@@ -337,7 +346,8 @@ def failing_cargo(tmp_path: Path) -> Path:
 
 
 def test_failed_build_prevents_its_jobs_and_other_jobs_finish(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     cargo = failing_cargo(tmp_path)
     context = BuildContext(
@@ -397,7 +407,8 @@ def test_failed_build_prevents_its_jobs_and_other_jobs_finish(
 
 
 def feature_job(
-    paths: ReadableMapping[BuildRequest, Path], _scratch: Path
+    paths: OrderedMapping[BuildRequest, Path],
+    _scratch: Path,
 ) -> JobResult:
     for request, path in paths.items():
         feature, *_ = request.context.features
@@ -475,18 +486,19 @@ def test_build_identity_distinguishes_cargo_flag_sources(
         kind="bin",
         test=False,
     )
-    (group,) = build_groups((BuildRequest(context=context, target=target),))
+    (group,) = build_groups(
+        FrozenList((BuildRequest(context=context, target=target),))
+    )
     value = "--cfg custom"
-    plain = FrozenList(
-        inherited_flags(FrozenOrderedDict((("RUSTFLAGS", value),)))
-    )
-    encoded = FrozenList(
-        inherited_flags(
-            FrozenOrderedDict((("CARGO_ENCODED_RUSTFLAGS", value),))
-        )
-    )
+    environment = FrozenOrderedDict[str, str]((("RUSTFLAGS", value),))
+    plain = FrozenList(inherited_flags(environment))
+    encoded_environment = FrozenOrderedDict[str, str]((
+        ("CARGO_ENCODED_RUSTFLAGS", value),
+    ))
+    encoded = FrozenList(inherited_flags(encoded_environment))
     assert group.identity(plain) != group.identity(encoded)
-    both = FrozenList(inherited_flags(FrozenOrderedDict((*plain, *encoded))))
+    combined = FrozenOrderedDict((*plain, *encoded))
+    both = FrozenList(inherited_flags(combined))
     assert group.identity(both) == group.identity(encoded)
 
 
@@ -527,5 +539,7 @@ def test_workspace_package_id_comes_from_cargo_metadata(tmp_path: Path) -> None:
         kind="lib",
         test=True,
     )
-    (group,) = build_groups((BuildRequest(context=context, target=target),))
+    (group,) = build_groups(
+        FrozenList((BuildRequest(context=context, target=target),))
+    )
     assert identity in group.command()

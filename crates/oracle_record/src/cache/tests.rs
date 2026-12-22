@@ -150,9 +150,9 @@ fn a_key_record_cannot_borrow_memory_from_an_earlier_read() {
     next_key.offset = delta.offset;
     next_key.length = delta.length;
     let fresh = cache.record(key);
-    cache.record(Frame(0)).expect("intact first record");
+    let _ = cache.record(Frame(0)).expect("intact first record");
     let seek = cache.record(key);
-    cache
+    let _ = cache
         .record(Frame(key.0.saturating_sub(1)))
         .expect("intact predecessor");
     let next = cache.record(key);
@@ -175,15 +175,15 @@ fn index(frames: &str) -> String {
 #[test]
 fn an_index_gives_its_pins_and_frames() {
     let parsed = parse_index(Path::new("lean.txt"), &index("2"));
-    let Ok((parsed, entries)) = parsed else {
+    let Ok((header, entries)) = parsed else {
         return assert!(parsed.is_ok());
     };
-    assert_eq!(parsed.row, RowId("area-brinstar".to_owned()));
-    assert_eq!(parsed.seed_record, Sha256::try_from(SHA).ok());
-    assert_eq!(parsed.seed_words, None);
-    assert_eq!(parsed.frames, FrameCount(2));
+    assert_eq!(header.row, RowId("area-brinstar".to_owned()));
+    assert_eq!(header.seed_record, Sha256::try_from(SHA).ok());
+    assert_eq!(header.seed_words, None);
+    assert_eq!(header.frames, FrameCount(2));
     assert_eq!(
-        parsed.recorder,
+        header.recorder,
         Recorder {
             lsnes: Sha256([0x11; 32]),
             server: Sha256([0x22; 32]),
@@ -205,8 +205,11 @@ fn a_malformed_index_names_its_line() {
     let parsed = parse_index(Path::new("lean.txt"), &index("two"));
     assert!(matches!(parsed, Err(CacheError::Malformed { line: 6, .. })));
     let unpinned = index("2").replacen(&format!("server {SERVER}"), "server -", 1);
-    let parsed = parse_index(Path::new("lean.txt"), &unpinned);
-    assert!(matches!(parsed, Err(CacheError::Malformed { line: 8, .. })));
+    let invalid = parse_index(Path::new("lean.txt"), &unpinned);
+    assert!(matches!(
+        invalid,
+        Err(CacheError::Malformed { line: 8, .. })
+    ));
 }
 
 #[test]

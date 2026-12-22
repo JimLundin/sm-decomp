@@ -134,8 +134,8 @@ impl NmiBatch {
             .ok_or(Refusal::Pieces)?;
         let requests: Vec<_> = figures
             .iter()
-            .map(|(mode, figure)| {
-                SpriteDrawRequest::unclipped(layer, figure, Pair { x: 0, y: 0 }, *mode)
+            .map(|(drawing_mode, figure)| {
+                SpriteDrawRequest::unclipped(layer, figure, Pair { x: 0, y: 0 }, *drawing_mode)
             })
             .collect();
         let order = SpriteFrameOrder::only(layer);

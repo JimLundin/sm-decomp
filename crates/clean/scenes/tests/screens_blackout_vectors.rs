@@ -621,8 +621,8 @@ fn run(vector: &Vector) -> (BlackoutState, Run) {
 }
 
 fn check<T: PartialEq + core::fmt::Debug>(id: &str, field: &str, want: Option<T>, got: &T) {
-    if let Some(want) = want {
-        assert_eq!(got, &want, "{id}: {field}");
+    if let Some(wanted) = want {
+        assert_eq!(got, &wanted, "{id}: {field}");
     }
 }
 
@@ -674,23 +674,23 @@ fn check_last_pass(id: &str, after: &Snapshot, requests: &[Request]) {
         let actual = match (wanted, bar) {
             (_, None) => RoomHud::Ordinary,
             (RoomHud::Locked, Some(_)) => RoomHud::Locked,
-            (_, Some(bar)) => match bar.mover {
+            (_, Some(status)) => match status.mover {
                 Mover::Player => RoomHud::PlayerLocked,
                 Mover::StationElevator => RoomHud::ElevatorLocked,
             },
         };
         assert_eq!(wanted, actual, "{id}: hud");
     }
-    let Some(bar) = bar else { return };
-    check(id, "hud_energy", after.hud_energy, &bar.energy.get());
-    check(id, "hud_frame", after.hud_frame, &bar.frame.0);
-    check(id, "hud_finished", after.hud_finished, &bar.finished.0);
-    check(id, "hud_events", after.hud_events.as_ref(), &&bar.events);
+    let Some(status) = bar else { return };
+    check(id, "hud_energy", after.hud_energy, &status.energy.get());
+    check(id, "hud_frame", after.hud_frame, &status.frame.0);
+    check(id, "hud_finished", after.hud_finished, &status.finished.0);
+    check(id, "hud_events", after.hud_events.as_ref(), &&status.events);
     if let Some(want) = &after.hud_carried {
-        check_ordinary(id, want, &bar.ordinary);
+        check_ordinary(id, want, &status.ordinary);
     }
     if let Some(want) = &after.hud_supplies {
-        want.check(id, &bar.supplies);
+        want.check(id, &status.supplies);
     }
 }
 
@@ -700,22 +700,22 @@ fn check_carried(
     got: Option<&DepartureHandoff>,
     colours: Option<&Palette>,
 ) {
-    let Some(got) = got else {
+    let Some(received) = got else {
         panic!("{id}: no dispatch");
     };
-    check(id, "carried finished", want.finished, &got.finished.0);
-    check(id, "carried subtitles", want.subtitles, &got.subtitles);
+    check(id, "carried finished", want.finished, &received.finished.0);
+    check(id, "carried subtitles", want.subtitles, &received.subtitles);
     check(
         id,
         "carried destination",
         want.destination,
-        &got.destination,
+        &received.destination,
     );
     check(
         id,
         "carried sprites",
         want.sprites.clone(),
-        &pieces(&got.sprites),
+        &pieces(&received.sprites),
     );
     check(
         id,
@@ -773,8 +773,8 @@ fn check_vector(vector: &Vector) {
         .filter(|request| **request == Request::FinishSaveWrite)
         .count();
     let carried = requests.iter().find_map(|request| {
-        if let Request::DispatchExplosion(run) = request {
-            Some(run.as_ref())
+        if let Request::DispatchExplosion(explosion) = request {
+            Some(explosion.as_ref())
         } else {
             None
         }
@@ -886,8 +886,9 @@ fn vectors() -> vector_file::NonEmpty<Vector> {
 #[test]
 fn every_vector_passes() {
     let vectors = vectors();
-    vector_file::for_each_case(&vectors, |vector| {
+    let _ = vector_file::for_each_case(&vectors, |vector| {
         assert!(!vector.source.is_empty(), "{}: source", vector.id);
         check_vector(vector);
-    });
+    })
+    .expect("the vector suite contains cases");
 }

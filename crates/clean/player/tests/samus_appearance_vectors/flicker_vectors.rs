@@ -13,7 +13,7 @@ enum ExpectedBody {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct FlickerVector {
+pub(crate) struct FlickerVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
@@ -43,8 +43,5 @@ fn protection_flicker_vectors() {
             vector.source
         );
     }
-    super::report(format_args!(
-        "{} protection flicker vectors passed",
-        file.protection_flicker.len()
-    ));
+    assert!(!file.protection_flicker.is_empty());
 }

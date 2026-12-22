@@ -8,7 +8,7 @@ use serde::Deserialize;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct IntroCutVector {
+pub(crate) struct IntroCutVector {
     id: String,
     #[serde(rename = "source")]
     _source: String,
@@ -125,7 +125,7 @@ fn admitted(part: &AdmissionPart) -> ExpectedAdmission {
     observed(admission)
 }
 
-pub fn failures(vectors: &[IntroCutVector]) -> Vec<String> {
+pub(crate) fn failures(vectors: &[IntroCutVector]) -> Vec<String> {
     vectors
         .iter()
         .filter_map(|vector| {

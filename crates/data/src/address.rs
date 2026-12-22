@@ -21,7 +21,7 @@ impl RomAddress {
     pub fn advance(self, count: usize) -> Option<Self> {
         let offset = u16::try_from(count)
             .ok()
-            .and_then(|count| self.offset.checked_add(count))?;
+            .and_then(|length| self.offset.checked_add(length))?;
         Some(Self { offset, ..self })
     }
 }

@@ -36,8 +36,7 @@ impl program::Family for Blocks {
     type Own = OwnStep;
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum NoSpawn {}
+pub use types::program::NoRow as NoSpawn;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum OwnStep {
@@ -180,15 +179,15 @@ pub enum Direction {
 impl Direction {
     #[must_use]
     pub fn advance(self, first: Cell, by: usize) -> Option<Cell> {
-        let by = u16::try_from(by).ok()?;
+        let distance = u16::try_from(by).ok()?;
         Some(match self {
             Self::Across => Pair {
-                x: first.x.checked_add(by)?,
+                x: first.x.checked_add(distance)?,
                 y: first.y,
             },
             Self::Down => Pair {
                 x: first.x,
-                y: first.y.checked_add(by)?,
+                y: first.y.checked_add(distance)?,
             },
         })
     }

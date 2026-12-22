@@ -47,7 +47,7 @@ fn a_frame_offers_then_serves_and_the_service_presents_the_offered_cue() {
         state.sender.request_lines[contact],
         Request::Cue(CueId::Land)
     );
-    assert!(state.sender.senders[contact].queue.cues().is_empty());
+    assert_eq!(state.sender.senders[contact].queue.cues().len(), 0);
 }
 
 #[test]
@@ -84,7 +84,7 @@ fn a_frame_without_turns_or_service_only_queues_its_offers() {
 #[test]
 fn a_restored_transport_plays_its_next_frame_as_the_carried_one() {
     let mut carried = admit();
-    carried
+    let _ = carried
         .advance(
             AudioFrame {
                 work: &[offer(CueId::Beam)],
@@ -97,7 +97,7 @@ fn a_restored_transport_plays_its_next_frame_as_the_carried_one() {
     let mut restored = carried.restore_from(&saved).unwrap();
     assert_eq!(restored.state(), carried.state());
     for production in [&mut carried, &mut restored] {
-        production
+        let _ = production
             .advance(
                 AudioFrame {
                     work: &[],
@@ -156,11 +156,11 @@ fn an_unknown_offer_and_a_missing_playback_clip_refuse_at_distinct_turns() {
     );
     assert_eq!(production.save().unwrap(), before);
 
-    production.advance(busy(&[offer(CueId::Door)])).unwrap();
-    let before = production.save().unwrap();
-    let mut production = production.restore_from(&before).unwrap();
+    let _ = production.advance(busy(&[offer(CueId::Door)])).unwrap();
+    let checkpoint = production.save().unwrap();
+    let mut restored_production = production.restore_from(&checkpoint).unwrap();
     assert_eq!(
-        production.advance(busy(&[])),
+        restored_production.advance(busy(&[])),
         Err(ProductionFault::Unsupported(Unsupported::Audio(
             Fault::Frame(AudioFrameError::MissingClip {
                 group: SoundGroup::Contact,
@@ -168,13 +168,13 @@ fn an_unknown_offer_and_a_missing_playback_clip_refuse_at_distinct_turns() {
             },)
         ))),
     );
-    assert_eq!(production.save().unwrap(), before);
+    assert_eq!(restored_production.save().unwrap(), checkpoint);
 }
 
 #[test]
 fn held_service_reports_each_clear_and_the_rejected_offer() {
     let mut production = admit();
-    production
+    let _ = production
         .advance(
             AudioFrame {
                 work: &[offer(CueId::Land)],

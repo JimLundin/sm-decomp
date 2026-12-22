@@ -264,6 +264,16 @@ fn joining_admitted_rows_combines_their_bits() {
 }
 
 #[test]
+fn constant_indexes_match_lossless_widening() {
+    for value in u8::MIN..=u8::MAX {
+        assert_eq!(byte_index(value), usize::from(value));
+    }
+    for value in u16::MIN..=u16::MAX {
+        assert_eq!(word_index(value), usize::from(value));
+    }
+}
+
+#[test]
 fn counts_include_both_endpoints_and_only_representable_values() {
     assert_eq!(Byte::COUNT, 256);
     assert_eq!(Word::COUNT, 65_536);

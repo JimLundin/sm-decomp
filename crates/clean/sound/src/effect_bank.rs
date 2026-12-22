@@ -230,7 +230,7 @@ impl EffectBank {
         let Entry::Vacant(occasion) = cue.allowances.entry(row.occasion) else {
             return Err(EffectBankError::DuplicateOccasion);
         };
-        occasion.insert(allowance);
+        let _ = occasion.insert(allowance);
         Ok(())
     }
 

@@ -19,14 +19,15 @@ struct Catalog<'a> {
     floor: &'a [Floor],
 }
 
-pub fn read(index: &Path, baseline: &Path) -> Result<String, String> {
+pub(crate) fn read(index: &Path, baseline: &Path) -> Result<String, String> {
     let snapshot = replay::read_index(index).map_err(|fault| format!("Index({fault:?})"))?;
-    let baseline = Baseline::read(baseline).map_err(|fault| format!("Baseline({fault:?})"))?;
-    baseline
+    let loaded_baseline =
+        Baseline::read(baseline).map_err(|fault| format!("Baseline({fault:?})"))?;
+    loaded_baseline
         .validate_index(&snapshot)
         .map_err(|fault| format!("Baseline({fault:?})"))?;
-    let index = snapshot.index();
-    let case = index
+    let case_index = snapshot.index();
+    let case = case_index
         .cases
         .iter()
         .map(|declaration| CatalogCase {
@@ -35,9 +36,9 @@ pub fn read(index: &Path, baseline: &Path) -> Result<String, String> {
         })
         .collect();
     toml::to_string(&Catalog {
-        index_lock: &index.lock,
+        index_lock: &case_index.lock,
         case,
-        floor: &baseline.cases,
+        floor: &loaded_baseline.cases,
     })
     .map_err(|_| "Encoding".to_owned())
 }

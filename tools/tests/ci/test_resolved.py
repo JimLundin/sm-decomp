@@ -2,9 +2,9 @@ from pathlib import Path, PurePosixPath
 from typing import Final, Literal
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedSet, ReadableSequence
+from std.collections import FrozenList, FrozenOrderedSet, OrderedSequence
 
-from sm_tools.ci.shell.resolved import (
+from sm_tools.shell.interfaces.ci.resolved import (
     SERIALIZER,
     Diagnostic,
     Report,
@@ -16,6 +16,7 @@ from sm_tools.ci.shell.resolved import (
     review_sites,
 )
 
+NO_FEATURES: Final = FrozenList[str]()
 MEMBERS: Final = FrozenOrderedSet[str](("game",))
 CRATE: Final = PurePosixPath("/work/crates/game")
 CARGO: Final = b"""
@@ -27,7 +28,7 @@ CARGO: Final = b"""
 def report(
     *rows: Diagnostic,
     profile: Literal["build", "test"] = "test",
-    features: ReadableSequence[str] = (),
+    features: OrderedSequence[str] = NO_FEATURES,
 ) -> Report:
     return Report(
         schema=2,
@@ -40,11 +41,13 @@ def report(
 
 
 def diagnostic(
-    rule: str, owner: str, path: str = "game/src/lib.rs"
+    rule: str,
+    owner: str,
+    source_name: str = "game/src/lib.rs",
 ) -> Diagnostic:
     return Diagnostic(
         rule=rule,
-        site=Site(path=PurePosixPath("/work/crates") / path, line=3),
+        site=Site(path=PurePosixPath("/work/crates") / source_name, line=3),
         owner=owner,
         message="bool",
     )
@@ -96,7 +99,8 @@ def test_parameter_exclusions_are_specific_to_the_derived_field_visitor_and_code
         diagnostic(rule, "Room::visit_bool"),
         diagnostic(rule, "Actor::serialize_bool", "canonical/src/encode.rs"),
     )
-    found = FrozenList(findings(FrozenList((rows,)), root=Path("/work")))
+    issues = findings(FrozenList((rows,)), root=Path("/work"))
+    found = FrozenList(issues)
 
     def name(detail: str) -> str:
         owner, _, _ = detail.partition(" takes")
@@ -116,7 +120,7 @@ def test_requires_one_report_for_each_cargo_target_and_profile() -> None:
         (),
         (row, row),
         (report(profile="build"),),
-        (report(features=("other",)),),
+        (report(features=FrozenList(("other",))),),
     ):
         with pytest.raises(ValueError, match="cover the Cargo targets"):
             check_coverage(CARGO, members=MEMBERS, reports=FrozenList(rows))
@@ -152,10 +156,12 @@ def test_clean_rust_review_is_separate_from_the_choice_gate(rule: str) -> None:
         diagnostic("other", "step", "clean/actors/src/tail.rs"),
     )
     reports = FrozenList((rows,))
-    assert FrozenList(review_sites(reports, root=Path("/work"))) == (
+    sites = review_sites(reports, root=Path("/work"))
+    assert FrozenList(sites) == (
         f"{rule}: crates/clean/actors/src/tail.rs:3: step",
     )
-    assert not FrozenList(findings(reports, root=Path("/work")))
+    issues = findings(reports, root=Path("/work"))
+    assert not FrozenList(issues)
 
 
 def test_nested_tuple_review_includes_game_wiring() -> None:
@@ -209,7 +215,8 @@ def test_unproven_zip_fails_in_the_model() -> None:
         3,
         "bool",
     )
-    assert not FrozenList(review_sites(reports, root=Path("/work")))
+    sites = review_sites(reports, root=Path("/work"))
+    assert not FrozenList(sites)
 
 
 def test_authored_case_reviews_include_vectors_and_keep_content_collections_legal() -> (
@@ -228,12 +235,14 @@ def test_authored_case_reviews_include_vectors_and_keep_content_collections_lega
         diagnostic(encoded, "adapter"),
     )
     reports = FrozenList((rows,))
-    assert FrozenList(review_sites(reports, root=Path("/work"))) == (
+    sites = review_sites(reports, root=Path("/work"))
+    assert FrozenList(sites) == (
         f"{sequence}: crates/{case}:3: Trace",
         f"{encoded}: crates/{case}:3: input",
         f"{encoded}: crates/{state}:3: restore",
     )
-    assert not FrozenList(findings(reports, root=Path("/work")))
+    issues = findings(reports, root=Path("/work"))
+    assert not FrozenList(issues)
 
 
 @pytest.mark.parametrize(

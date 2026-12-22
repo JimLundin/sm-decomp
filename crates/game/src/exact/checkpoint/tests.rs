@@ -28,7 +28,7 @@ fn held_clean_states_round_trip() {
         seconds: session::play_time::PlaySeconds::MAX,
         frames: session::play_time::PlayFrames::MAX,
     });
-    clock.advance(session::play_time::QualifiedOpportunity);
+    let _ = clock.advance(session::play_time::QualifiedOpportunity);
     round_trips(&clock);
 
     round_trips(&save_files::SaveCut::CeresEscape {

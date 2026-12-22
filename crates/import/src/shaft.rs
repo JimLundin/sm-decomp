@@ -35,7 +35,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Shaft, Refused> {
     let looks = [PLATFORM, platform.advance(PLATFORM, 4)?];
     let [first, second] =
         looks.map(|source| platform.array::<4>(source).map(|row| row.map(PlatformTile)));
-    let platform = [first?, second?];
+    let platforms = [first?, second?];
 
     let mut rotation = [RotationSample::default(); ROTATION_SAMPLES];
     let samples = read
@@ -64,7 +64,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Shaft, Refused> {
         overlay,
         overlays: overlays(rom)?,
         overlay_radius: read.record("shaft overlay radius").word(OVERLAY_RADIUS)?,
-        platform,
+        platform: platforms,
         rotation,
     })
 }

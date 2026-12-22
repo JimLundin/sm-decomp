@@ -122,11 +122,11 @@ impl PlaneRow {
     ) -> Result<Self, Outcome> {
         let [centre_x, centre_y] = view.mode7.centre.map(i32::from);
         let [a, b, c, d] = view.mode7.matrix.map(i32::from);
-        let line = i32::try_from(line).map_err(|_| data_failure(None, "affine scanline"))?;
+        let scanline = i32::try_from(line).map_err(|_| data_failure(None, "affine scanline"))?;
         let start = |across: i32, down: i32, centre: i32| {
             (across.strict_mul(dx) & !63)
                 .strict_add(down.strict_mul(dy) & !63)
-                .strict_add(down.strict_mul(line) & !63)
+                .strict_add(down.strict_mul(scanline) & !63)
                 .strict_add(centre << 8)
         };
         Ok(Self {
@@ -136,9 +136,9 @@ impl PlaneRow {
     }
 
     pub(in crate::replay::played) fn point(&self, column: usize) -> Option<[usize; 2]> {
-        let column = i32::try_from(column).ok()?;
+        let offset = i32::try_from(column).ok()?;
         let coordinate = |start: i32, step: i32| {
-            let at = start.strict_add(column.strict_mul(step)) >> 8;
+            let at = start.strict_add(offset.strict_mul(step)) >> 8;
             usize::try_from(at).ok().filter(|&n| n < 1024)
         };
         let [x, y] = self.origin;

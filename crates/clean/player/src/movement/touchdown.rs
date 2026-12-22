@@ -6,7 +6,7 @@ use sound::{CueId, EffectOccasion, EffectOffer};
 use types::{Parts, VerticalSpeed};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum TouchdownContact {
+pub(crate) enum TouchdownContact {
     WallKick,
     Other,
 }
@@ -30,7 +30,7 @@ pub struct FloorResponse {
 
 const HARD_SPEED: u16 = 5;
 
-pub fn opportunities(
+pub(crate) fn opportunities(
     response: Option<FloorResponse>,
     contact: TouchdownContact,
     prior_action: Action,
@@ -42,7 +42,7 @@ pub fn opportunities(
             TouchdownGraphics::Held,
         );
     }
-    let Some(response) = response.filter(|r| {
+    let Some(accepted) = response.filter(|r| {
         matches!(
             r.kind,
             FloorResponseKind::UprightTouchdown
@@ -53,7 +53,7 @@ pub fn opportunities(
     }) else {
         return (Vec::new(), TouchdownGraphics::Held);
     };
-    let speed = response.speed.0;
+    let speed = accepted.speed.0;
     let cue = if speed.pixel().0 >= HARD_SPEED {
         Some(CueId::HardLand)
     } else if speed.sub() != 0 {

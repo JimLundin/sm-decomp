@@ -1,0 +1,34 @@
+name: Rust source audit
+
+# Run the audit on committed HEAD with STANDARDS set to the pinned checkout.
+# Use clean-room repair lanes for model changes. Once all findings are resolved,
+# restore "rules" to the required Rust checks in checks.toml.
+on:
+  schedule:
+    - cron: '43 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rust-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/tools
+      - name: Install the repository toolchain
+        run: rustup toolchain install
+      - name: Check all Rust source rules
+        run: uv run --locked --project tools ci-steps rust-audit > "$RUNNER_TEMP/rust-audit.jsonl"
+      - name: Keep all findings even when the audit fails
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: rust-audit-${{ github.sha }}
+          path: ${{ runner.temp }}/rust-audit.jsonl
+          if-no-files-found: error

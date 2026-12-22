@@ -14,7 +14,10 @@ pub const fn readied_from(file: IntroFile) -> IntroEntryState {
     }
 }
 
-pub const fn create_for(state: &mut IntroEntryState, change: EquipmentChange) -> Option<Creation> {
+pub(crate) const fn create_for(
+    state: &mut IntroEntryState,
+    change: EquipmentChange,
+) -> Option<Creation> {
     let (ControlMapChoice::Default, Presence::Waiting { energy }) = (change.map, state.samus)
     else {
         return None;

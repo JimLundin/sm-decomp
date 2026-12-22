@@ -44,7 +44,8 @@ impl State {
     ) -> Result<(), AdmissionFault> {
         match self {
             Self::Shaft(s) => {
-                s.blackout
+                let _ = s
+                    .blackout
                     .hud
                     .as_ref()
                     .ok_or(AdmissionFault::Blackout(blackout::Fault::Hud))?;
@@ -101,7 +102,7 @@ impl State {
                 rules.station.effects,
             )
             .map_err(departure_fault)?;
-        let out = run
+        let outcome = run
             .advance(
                 (video, clock),
                 (progress, &content.departure, rules),
@@ -109,7 +110,7 @@ impl State {
             )
             .map_err(departure_fault)?;
         *self = Self::Cinematics(Box::new(run));
-        Ok(out)
+        Ok(outcome)
     }
 }
 
@@ -128,10 +129,10 @@ impl Shaft {
             sprites: receipt.oam,
             destination: run.destination,
         };
-        let entry = hand_on(Mode::Blackout, ModeEnd::StationDispatched, entry)
+        let next_entry = hand_on(Mode::Blackout, ModeEnd::StationDispatched, entry)
             .ok_or(departure::Fault::Timing)?
             .entry;
-        let model = entry
+        let model = next_entry
             .admit(effects.places)
             .map_err(|_| departure::Fault::Station(explosion::Fault::State))?;
         let station = explosion::State { model };
@@ -139,12 +140,12 @@ impl Shaft {
             room: self.room.clone(),
             landing: self.landing.clone(),
         };
-        let run = departure::Run::from_station(
+        let departure_run = departure::Run::from_station(
             station,
             flow::modes::DepartureState::dispatched(self.entry_door),
             carry,
         );
-        run.validate(Some(video), content)?;
-        Ok(run)
+        departure_run.validate(Some(video), content)?;
+        Ok(departure_run)
     }
 }

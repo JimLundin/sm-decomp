@@ -72,7 +72,7 @@ impl TimingVector {
         let refused = |why: &str| Err(format!("{}: {why}", self.id));
         match (entry, scene) {
             (true, false) => match (&self.entry, &self.expected_entry) {
-                (Some(entry), Some(expected)) => Ok(Case::Entry(entry, expected)),
+                (Some(opening), Some(expected)) => Ok(Case::Entry(opening, expected)),
                 _ => refused("an entry case supplies entry and expected_entry"),
             },
             (false, true) => match (&self.initial, self.cuts.as_deref()) {
@@ -277,10 +277,10 @@ struct EncounterArt {
 
 impl EncounterArt {
     fn of(record: Option<PictureRecord>) -> Option<Self> {
-        let record = record?;
+        let loaded = record?;
         Some(Self {
-            colour: record.colour?,
-            sprite: record.sprite?,
+            colour: loaded.colour?,
+            sprite: loaded.sprite?,
         })
     }
 }
@@ -646,11 +646,11 @@ struct Failures<'a> {
 
 impl Failures<'_> {
     fn check<T: PartialEq + Debug>(&mut self, what: &str, expected: Option<T>, actual: &T) {
-        if let Some(expected) = expected
-            && &expected != actual
+        if let Some(wanted) = expected
+            && &wanted != actual
         {
             self.found.push(format!(
-                "{} {what}: expected {expected:?}, got {actual:?}",
+                "{} {what}: expected {wanted:?}, got {actual:?}",
                 self.id
             ));
         }
@@ -658,20 +658,20 @@ impl Failures<'_> {
 }
 
 fn check_shown(failures: &mut Failures, expected: Option<PictureRecord>, shown: &Shown) {
-    let Some(expected) = expected else {
+    let Some(wanted) = expected else {
         return;
     };
     let actual = shown.record();
-    failures.check("shown colour", expected.colour.map(Some), &actual.colour);
-    failures.check("shown sprite", expected.sprite.map(Some), &actual.sprite);
-    failures.check("shown page", expected.page.map(Some), &actual.page);
+    failures.check("shown colour", wanted.colour.map(Some), &actual.colour);
+    failures.check("shown sprite", wanted.sprite.map(Some), &actual.sprite);
+    failures.check("shown page", wanted.page.map(Some), &actual.page);
     failures.check(
         "shown text cleared",
-        expected.text_cleared,
+        wanted.text_cleared,
         &actual.text_cleared.unwrap_or(TextClear::Kept),
     );
-    failures.check("shown stage", expected.stage.map(Some), &actual.stage);
-    failures.check("shown fade", expected.fade.map(Some), &actual.fade);
+    failures.check("shown stage", wanted.stage.map(Some), &actual.stage);
+    failures.check("shown fade", wanted.fade.map(Some), &actual.fade);
 }
 
 fn count(events: &[Event], matches: fn(&Event) -> bool) -> usize {
@@ -1111,7 +1111,7 @@ fn run(vector: &TimingVector) -> Vec<String> {
     match vector.case() {
         Ok(Case::Entry(entry, expected)) => check_entry(&mut failures, entry, expected),
         Ok(Case::Scene(initial, cuts)) => {
-            run_cuts(initial, cuts, Installation::Accepted, &mut failures);
+            let _ = run_cuts(initial, cuts, Installation::Accepted, &mut failures);
         }
         Err(shape) => failures.found.push(shape),
     }

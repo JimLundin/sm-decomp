@@ -172,10 +172,10 @@ const UNPROVIDED_POSE: Pose = Pose {
 
 fn state_before(before: &Before) -> IntroTurnsState {
     let remembered = |pose: Option<PoseName>| {
-        let Some(pose) = pose else {
+        let Some(selected) = pose else {
             return UNPROVIDED_POSE;
         };
-        pose.pose()
+        selected.pose()
     };
     IntroTurnsState {
         radius: radius(before.radius.unwrap_or(UNPROVIDED_RADIUS)),
@@ -192,12 +192,12 @@ fn turn(state: &mut IntroTurnsState, operation: &Turn, vector: &Vector) {
     let Some(entry_pose) = vector.before.pose else {
         panic!("{id}: a turn has her pose at entry");
     };
-    let entry_pose = entry_pose.pose();
+    let starting_pose = entry_pose.pose();
     let body = EntryBody {
-        pose: entry_pose,
+        pose: starting_pose,
         radius: operation.entry_body,
     };
-    let entered = state.enter_turn(operation.phase.entry_lock(), entry_pose, &body);
+    let entered = state.enter_turn(operation.phase.entry_lock(), starting_pose, &body);
     let output = vector.output.as_ref();
     let expected_missing = output
         .and_then(|o| o.missing_body)
@@ -270,7 +270,8 @@ fn vectors() -> vector_file::NonEmpty<Vector> {
 #[test]
 fn every_vector_passes() {
     let vectors = vectors();
-    vector_file::for_each_case(&vectors, |vector| {
+    let _ = vector_file::for_each_case(&vectors, |vector| {
         check_after(&run(vector), vector);
-    });
+    })
+    .expect("the vector suite contains cases");
 }

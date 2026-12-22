@@ -57,35 +57,40 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     let sprites = transfer_list(read, SPRITE_LIST, SPRITES, |dest, bytes| {
         patch(read, dest, bytes, (SPRITE_BASE, 512))
     })?;
-    let read = read.record("Ceres warning foreground transfers");
-    let foreground = transfer_list(read, FOREGROUND_LIST, FOREGROUND, |dest, bytes| {
-        let art = if dest < 0x1000 {
-            ForegroundArt::Doors
-        } else {
-            ForegroundArt::Lettering
-        };
-        Ok(ForegroundPatch {
-            art,
-            patch: patch(read, dest, bytes, (FOREGROUND_BASE, 1024))?,
-        })
-    })?;
+    let transfer_reader = read.record("Ceres warning foreground transfers");
+    let foreground = transfer_list(
+        transfer_reader,
+        FOREGROUND_LIST,
+        FOREGROUND,
+        |dest, bytes| {
+            let art = if dest < 0x1000 {
+                ForegroundArt::Doors
+            } else {
+                ForegroundArt::Lettering
+            };
+            Ok(ForegroundPatch {
+                art,
+                patch: patch(transfer_reader, dest, bytes, (FOREGROUND_BASE, 1024))?,
+            })
+        },
+    )?;
     if !sprites
         .iter()
         .skip(2)
         .zip(&foreground)
         .all(|(sprite, front)| sprite.tiles == front.patch.tiles)
     {
-        return Err(read.refused(Why::Layout));
+        return Err(transfer_reader.refused(Why::Layout));
     }
-    let read = read.record("Ceres warning heading");
-    let heading = transfer(read, HEADING, (0x50cb, 18), |dest, bytes| {
-        caption(read, dest, bytes, 6)
+    let heading_reader = transfer_reader.record("Ceres warning heading");
+    let heading = transfer(heading_reader, HEADING, (0x50cb, 18), |dest, bytes| {
+        caption(heading_reader, dest, bytes, 6)
     })?;
-    let read = read.record("Ceres warning subtitle");
-    let subtitle = transfer_list(read, SUBTITLE_LIST, SUBTITLE, |dest, bytes| {
-        caption(read, dest, bytes, 7)
+    let subtitle_reader = heading_reader.record("Ceres warning subtitle");
+    let subtitle = transfer_list(subtitle_reader, SUBTITLE_LIST, SUBTITLE, |dest, bytes| {
+        caption(subtitle_reader, dest, bytes, 7)
     })?;
-    let (letters, rest) = english(read.record("Ceres warning English text"))?;
+    let (letters, rest) = english(subtitle_reader.record("Ceres warning English text"))?;
     let cells = heading
         .cells
         .iter()
@@ -103,34 +108,42 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
                 )
             })
     }) {
-        return Err(read.record("Ceres warning lettering").refused(Why::Unknown));
+        return Err(subtitle_reader
+            .record("Ceres warning lettering")
+            .refused(Why::Unknown));
     }
-    let delay = read.operand(RomAddress::new(BANK, SUBTITLE_DELAY), 0xa9)?;
-    let delay = Frames::new(delay).ok_or_else(|| read.refused(Why::Range))?;
+    let delay = subtitle_reader.operand(RomAddress::new(BANK, SUBTITLE_DELAY), 0xa9)?;
+    let duration = Frames::new(delay).ok_or_else(|| subtitle_reader.refused(Why::Range))?;
     let mut captions = Vec::new();
     for line in subtitle {
         let mut cell = position(line.first);
         for glyph in line.cells {
             captions.push(PositionedGlyph {
                 cell,
-                glyph: glyph.look().ok_or_else(|| read.refused(Why::Range))?,
+                glyph: glyph
+                    .look()
+                    .ok_or_else(|| subtitle_reader.refused(Why::Range))?,
             });
             cell.x = cell.x.saturating_add(1);
         }
     }
-    let subtitle = WarningSubtitle::new(delay, captions);
-    let english = program(read.record("Ceres warning English text"), letters, rest)?;
-    let read = read.record("Ceres warning glow");
+    let translated = WarningSubtitle::new(duration, captions);
+    let english = program(
+        subtitle_reader.record("Ceres warning English text"),
+        letters,
+        rest,
+    )?;
+    let glow_reader = subtitle_reader.record("Ceres warning glow");
     let mut glow = [[Colour::BLACK; 3]; 16];
-    let source = read.records::<6>(RomAddress::new(BANK, GLOW), glow.len())?;
+    let source = glow_reader.records::<6>(RomAddress::new(BANK, GLOW), glow.len())?;
     for (slot, words) in glow.iter_mut().zip(source) {
-        *slot = crate::art::colours(words).ok_or_else(|| read.refused(Why::Range))?;
+        *slot = crate::art::colours(words).ok_or_else(|| glow_reader.refused(Why::Range))?;
     }
     Ok(Art {
         sprites,
         foreground,
         heading,
-        subtitle,
+        subtitle: translated,
         english,
         glow,
     })

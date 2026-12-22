@@ -30,10 +30,10 @@ fn sheets_read_two_plane_tiles_and_mode_7_pixels_in_picture_order() {
     );
 
     let chunky: [u8; 64] = std::array::from_fn(|index| u8::try_from(index).unwrap());
-    let read = Reader::new(Lorom::new(&chunky), "test Mode 7 tile");
-    let picture = read.sheet(START, Depth::Eight, 1).unwrap();
-    assert_eq!(picture.0[0].0[0], [0, 1, 2, 3, 4, 5, 6, 7]);
-    assert_eq!(picture.0[0].0[7], [56, 57, 58, 59, 60, 61, 62, 63]);
+    let chunky_reader = Reader::new(Lorom::new(&chunky), "test Mode 7 tile");
+    let chunky_picture = chunky_reader.sheet(START, Depth::Eight, 1).unwrap();
+    assert_eq!(chunky_picture.0[0].0[0], [0, 1, 2, 3, 4, 5, 6, 7]);
+    assert_eq!(chunky_picture.0[0].0[7], [56, 57, 58, 59, 60, 61, 62, 63]);
 }
 
 const fn whole_tiles(size: usize, tile_bytes: usize) -> Option<usize> {

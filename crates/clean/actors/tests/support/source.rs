@@ -2,7 +2,7 @@ use serde::Deserialize;
 
 #[derive(Deserialize)]
 #[serde(try_from = "String")]
-pub enum Source {
+pub(crate) enum Source {
     Constructed,
     Recorded,
     Oracle,
@@ -28,7 +28,7 @@ impl TryFrom<String> for Source {
 }
 
 impl Source {
-    pub fn check<T>(&self, run: impl FnOnce() -> T) -> T {
+    pub(crate) fn check<T>(&self, run: impl FnOnce() -> T) -> T {
         match self {
             Self::Constructed | Self::Recorded | Self::Oracle => run(),
         }

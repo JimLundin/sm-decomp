@@ -98,8 +98,12 @@ fn the_pinned_cartridge_supplies_the_required_content() {
     let planet = content.scenes.zebes.scene.planet.planet.picture;
     reject(
         |c| {
-            let planet = c.scenes.zebes.scene.planet.planet.picture;
-            c.scenes.zebes.art.pictures.retain(|(id, _)| *id != planet);
+            let planet_picture = c.scenes.zebes.scene.planet.planet.picture;
+            c.scenes
+                .zebes
+                .art
+                .pictures
+                .retain(|(id, _)| *id != planet_picture);
         },
         InvalidContent::ZebesPicture(planet),
     );
@@ -231,7 +235,7 @@ fn population(image: Lorom<'_>) -> Population {
         }
         let key = RoomKey::from_room_pointer(pointer);
         let room = decode(image, key).expect("room content unavailable");
-        seen.insert(pointer);
+        let _ = seen.insert(pointer);
         rooms.push(key);
         for entry in room.states().flat_map(|(_, state)| &state.plms.entries) {
             collect_pickup(image, *entry, &mut items);
@@ -303,7 +307,7 @@ fn all_placed_items_count_a_hundred_percent() {
             Pickup::Tank { supply, amount } => {
                 let (count, amounts) = tanks.entry(format!("{supply:?}")).or_default();
                 *count = count.saturating_add(1);
-                amounts.insert(amount);
+                let _ = amounts.insert(amount);
             }
             Pickup::Item(_) | Pickup::Beam(_) => one_off = one_off.saturating_add(1),
         }
@@ -343,7 +347,7 @@ fn all_placed_items_count_a_hundred_percent() {
             location: Some(location),
         })
         .collect();
-    production.advance(reports.as_slice().into()).unwrap();
+    let _ = production.advance(reports.as_slice().into()).unwrap();
     let progress = production.world().progress.as_ref().unwrap();
     assert_eq!(progress.inventory.item_percentage(&Rules::reference()), 100);
     assert_ne!(*progress, Progress::default());

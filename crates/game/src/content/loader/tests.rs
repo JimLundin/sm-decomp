@@ -149,15 +149,15 @@ fn checked_room_geometry_keeps_the_content_and_checkpoint_encoding() {
             exit: DoorLeads::ToAnotherRoom(DoorwayId(1)),
         },
     ];
-    let checked = DoorExits::new(rows.clone()).unwrap();
-    let checkpoint = canonical::try_to_bytes(rows.as_slice()).unwrap();
-    assert_eq!(canonical::try_to_bytes(&checked).unwrap(), checkpoint);
+    let exits = DoorExits::new(rows.clone()).unwrap();
+    let encoded_exits = canonical::try_to_bytes(rows.as_slice()).unwrap();
+    assert_eq!(canonical::try_to_bytes(&exits).unwrap(), encoded_exits);
     assert_eq!(
-        canonical::from_bytes::<DoorExits>(&checkpoint).unwrap(),
-        checked
+        canonical::from_bytes::<DoorExits>(&encoded_exits).unwrap(),
+        exits
     );
     assert_eq!(
         canonical::try_identity_bytes(rows.as_slice()).unwrap(),
-        canonical::try_identity_bytes(&checked).unwrap()
+        canonical::try_identity_bytes(&exits).unwrap()
     );
 }

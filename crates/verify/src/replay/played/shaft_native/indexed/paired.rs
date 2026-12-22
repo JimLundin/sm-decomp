@@ -52,7 +52,7 @@ impl FrontScrollEvidence {
             *count = count.saturating_add(1);
         }
         if cut >= 311 && matches!(route, RoomRoute::Ordinary) {
-            self.resumed.get_or_insert(cut);
+            let _ = self.resumed.get_or_insert(cut);
         }
         self.enabled = enabled;
         Ok(())
@@ -196,10 +196,10 @@ impl Witness {
                     crate::replay::failure_text(&fault)
                 ),
             })?;
-        let Some(SceneOutputs::Played(output)) = output.scene else {
+        let Some(SceneOutputs::Played(played)) = output.scene else {
             return Err(failure());
         };
-        Ok((output.room, output.blackout))
+        Ok((played.room, played.blackout))
     }
 }
 
@@ -259,7 +259,7 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
         } else {
             None
         };
-        turn.fields(&mut run)?;
+        let _ = turn.fields(&mut run)?;
         if let Some((video, station)) = prior {
             let selected = Selection::at(run.witnesses, &turn)?;
             check_hall_publication((&video, &station), &run, (cut, &current), selected.writer)?;
@@ -320,7 +320,7 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
             cut,
             place: (&row, local),
         };
-        turn.fields(&mut run)?;
+        let _ = turn.fields(&mut run)?;
         if cut >= 171 {
             history_checks = history_checks.saturating_add(check_jump(&turn, &run)?);
         }
@@ -333,15 +333,15 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
     let resumed = resumed_ordinary(&run)
         .filter(|cut| *cut == 331)
         .ok_or_else(|| data_failure(Some(331), "paired ordinary work after passage"))?;
-    let front = run
+    let foreground = run
         .paired_gameplay
         .and_then(|pair| pair.front)
         .expect("front-scroll pair");
     tests::diagnostic(format_args!(
         "paired 331 cuts, native jump fields {history_checks}, resumed ordinary at {resumed}, enabled front-scroll changes ordinary {} passage {}",
-        front.ordinary, front.passage,
+        foreground.ordinary, foreground.passage,
     ));
-    if front.ordinary == 0 || front.passage == 0 || history_checks != 322 {
+    if foreground.ordinary == 0 || foreground.passage == 0 || history_checks != 322 {
         return Err(data_failure(
             Some(331),
             "paired front-scroll or history coverage",
@@ -407,7 +407,7 @@ fn fresh_arrival_keeps_transfer_progress_with_display_discarded() -> Result<(), 
     for cut in 1..=222 {
         let current = rows.record(cut)?;
         let (row, local) = rows.place(cut)?;
-        Turn {
+        let _ = Turn {
             controller,
             previous: &previous,
             current: &current,
@@ -458,7 +458,7 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
             cut,
             place: (&row, local),
         };
-        turn.fields(&mut run).map_err(|error| {
+        let _ = turn.fields(&mut run).map_err(|error| {
             tests::diagnostic(format_args!(
                 "Blackout pair at {cut} ({row} {local}): {error:?}"
             ));
@@ -479,7 +479,7 @@ fn selected_live_blackout_keeps_publication_with_display_discarded() -> Result<(
             cut,
             place: (&row, local),
         };
-        turn.fields(&mut run).map_err(|error| {
+        let _ = turn.fields(&mut run).map_err(|error| {
             tests::diagnostic(format_args!(
                 "Blackout pair at {cut} ({row} {local}): {error:?}"
             ));

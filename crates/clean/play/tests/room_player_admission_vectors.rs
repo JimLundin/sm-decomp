@@ -153,8 +153,8 @@ fn check_passage(row: &PassageVector) {
 fn each_vector_admits_the_room_owners_it_records() {
     for row in vectors() {
         match row {
-            AdmissionVector::Start(row) => check_start(&row),
-            AdmissionVector::Passage(row) => check_passage(&row),
+            AdmissionVector::Start(start) => check_start(&start),
+            AdmissionVector::Passage(passage) => check_passage(&passage),
         }
     }
 }

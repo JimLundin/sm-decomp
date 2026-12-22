@@ -153,24 +153,30 @@ impl VectorFile {
         assert_eq!(self.shaft_reach.len(), 10);
         assert_eq!(self.shaft_vent_projection.len(), 3);
         assert_eq!(self.mounted_vent_turn.len(), 6);
-        vector_file::for_each_case(&self.shaft_overlay, |vector| {
+        let _ = vector_file::for_each_case(&self.shaft_overlay, |vector| {
             vector.source.check(|| vector.check());
-        });
-        vector_file::for_each_case(&self.shaft_overlay_program, |vector| {
+        })
+        .expect("the vector suite contains cases");
+        let _ = vector_file::for_each_case(&self.shaft_overlay_program, |vector| {
             vector.source.check(|| vector.check());
-        });
-        vector_file::for_each_case(&self.shaft_rotation, |vector| {
+        })
+        .expect("the vector suite contains cases");
+        let _ = vector_file::for_each_case(&self.shaft_rotation, |vector| {
             vector.source.check(|| vector.check());
-        });
-        vector_file::for_each_case(&self.shaft_reach, |vector| {
+        })
+        .expect("the vector suite contains cases");
+        let _ = vector_file::for_each_case(&self.shaft_reach, |vector| {
             vector.source.check(|| vector.check());
-        });
-        vector_file::for_each_case(&self.shaft_vent_projection, |vector| {
+        })
+        .expect("the vector suite contains cases");
+        let _ = vector_file::for_each_case(&self.shaft_vent_projection, |vector| {
             vector.source.check(|| vector.check());
-        });
-        vector_file::for_each_case(&self.mounted_vent_turn, |vector| {
+        })
+        .expect("the vector suite contains cases");
+        let _ = vector_file::for_each_case(&self.mounted_vent_turn, |vector| {
             vector.source.check(|| vector.check());
-        });
+        })
+        .expect("the vector suite contains cases");
     }
 
     fn labelled_entries(&self) -> impl Iterator<Item = (&str, &[String])> {
@@ -298,17 +304,20 @@ impl VectorFile {
 
     fn later_cases(&self) -> impl Iterator<Item = Option<String>> {
         assert_eq!(self.figure_contact.len(), 3);
-        vector_file::for_each_case(&self.figure_contact, |vector| {
+        let _ = vector_file::for_each_case(&self.figure_contact, |vector| {
             vector.source.check(|| vector.check());
-        });
+        })
+        .expect("the vector suite contains cases");
         assert_eq!(self.multipart_picture.len(), 2);
-        vector_file::for_each_case(&self.multipart_picture, |vector| {
+        let _ = vector_file::for_each_case(&self.multipart_picture, |vector| {
             vector.source.check(|| vector.check());
-        });
+        })
+        .expect("the vector suite contains cases");
         assert_eq!(self.figure_colour.len(), 1);
-        vector_file::for_each_case(&self.figure_colour, |vector| {
+        let _ = vector_file::for_each_case(&self.figure_colour, |vector| {
             vector.source.check(|| vector.check());
-        });
+        })
+        .expect("the vector suite contains cases");
         assert_eq!(self.ridley_picture.len(), 41);
         assert_eq!(self.fade_steps.len(), 7);
         assert_eq!(self.warning_schedule.len(), 5);
@@ -687,9 +696,12 @@ const QUARTERS: [Quarter; 4] = [
 ];
 
 fn quarter(n: Option<u8>) -> Quarter {
-    let n = n.expect("an opening or a closing names its step");
-    let Some(quarter) = QUARTERS.into_iter().find(|&quarter| step(quarter) == n) else {
-        panic!("step {n} is not 1 to 4");
+    let number = n.expect("an opening or a closing names its step");
+    let Some(quarter) = QUARTERS
+        .into_iter()
+        .find(|&quarter| step(quarter) == number)
+    else {
+        panic!("step {number} is not 1 to 4");
     };
     quarter
 }
@@ -818,8 +830,8 @@ fn rules(row: &RulesRow) -> Rules {
 
 fn door_variant(kind: DoorKind, facing: Side) -> DoorVariant {
     match (kind, facing) {
-        (DoorKind::Door, facing) => DoorVariant::ordinary(facing),
-        (DoorKind::GetawayWall, facing) => DoorVariant::wall(facing),
+        (DoorKind::Door, direction) => DoorVariant::ordinary(direction),
+        (DoorKind::GetawayWall, direction) => DoorVariant::wall(direction),
         (DoorKind::RidleyDoor, Side::Right) => DoorVariant::RidleyDoor,
         (DoorKind::ShaftDoor, Side::Left) => DoorVariant::ShaftDoor,
         _ => panic!("the shaft and Ridley doors have fixed facings"),
@@ -927,20 +939,20 @@ fn check_door(vector: &Vector, expected: &After) -> Option<String> {
             && !vector.names_ridley()
             && !vector.names_steam()
     );
-    let (actual, expected) = if matches!(vector.placing, PlacementVisit::Place) {
-        let expected = After {
+    let (actual, wanted) = if matches!(vector.placing, PlacementVisit::Place) {
+        let expected_after = After {
             over: Some(expected.over.unwrap_or(DoorOwner::Doors)),
             ..*expected
         };
-        (placed(vector), expected)
+        (placed(vector), expected_after)
     } else {
         (run(vector), *expected)
     };
-    if actual == expected {
+    if actual == wanted {
         return None;
     }
     Some(format!(
-        "{}: expected {expected:?}, got {actual:?}",
+        "{}: expected {wanted:?}, got {actual:?}",
         vector.id
     ))
 }
@@ -1304,7 +1316,7 @@ fn figure_cells(
         .unwrap();
     (
         Some(figure.try_into().unwrap()),
-        runs.map(|runs| runs.try_into().unwrap()),
+        runs.map(|count| count.try_into().unwrap()),
     )
 }
 
@@ -1497,12 +1509,12 @@ fn stand_in_content() -> ContentRow {
 
 fn baby_after(baby: Baby, program: &BabyProgram) -> BabyAfter {
     let show = baby.showing(program);
-    let (routine, step) = BabyRoutineName::from_figure(show.map(|show| show.figure));
+    let (routine, step) = BabyRoutineName::from_figure(show.map(|shown| shown.figure));
     BabyAfter {
         routine,
         step,
         runs: baby.runs_shown(program),
-        look: show.map(|show| show.look),
+        look: show.map(|shown| shown.look),
         position: baby.position.map(point_row),
     }
 }
@@ -1645,9 +1657,9 @@ fn ridley(vector: &Vector, content: &RidleyContent) -> CeresRidley {
         "{}: starting look",
         vector.id
     );
-    let (phase, phase_cells) = ridley_phase_row(ridley.phase);
+    let (phase_name, phase_cells) = ridley_phase_row(ridley.phase);
     assert_eq!(
-        (phase, phase_cells),
+        (phase_name, phase_cells),
         (row.phase, row.cells()),
         "a phase names only what it carries"
     );
@@ -1822,8 +1834,9 @@ fn check_ridley(vector: &Vector, expected: &RidleyAfter) -> Option<String> {
             && !vector.names_lights()
             && !vector.names_steam()
     );
-    assert!(
-        vector.placing != PlacementVisit::Place,
+    assert_ne!(
+        vector.placing,
+        PlacementVisit::Place,
         "Ridley's placing is ridley_placing"
     );
     let actual = if matches!(vector.ridley_placing, PlacementVisit::Place) {
@@ -1885,7 +1898,7 @@ fn swing_pace(pace: u8) -> SwingPace {
         1 => SwingPace::Slow,
         2 => SwingPace::Quick,
         8 => SwingPace::Whip,
-        pace => panic!("unknown swing pace {pace}"),
+        unknown => panic!("unknown swing pace {unknown}"),
     }
 }
 
@@ -1925,22 +1938,30 @@ impl TailSegmentRow {
 }
 
 fn check_tail_run(vector: &Vector, run: &RidleyRun, expected: &FlightTailRow) {
-    let expected = expected.shape();
+    let expected_shape = expected.shape();
     let actual = run.ridley.flight_tail.expect("flight carries its tail");
-    assert_eq!(actual.pace, expected.pace, "{} pace", vector.id);
-    assert_eq!(actual.mark, expected.mark, "{} mark", vector.id);
-    assert_eq!(actual.swish, expected.swish, "{} swish count", vector.id);
-    for (index, (actual, expected)) in actual
+    assert_eq!(actual.pace, expected_shape.pace, "{} pace", vector.id);
+    assert_eq!(actual.mark, expected_shape.mark, "{} mark", vector.id);
+    assert_eq!(
+        actual.swish, expected_shape.swish,
+        "{} swish count",
+        vector.id
+    );
+    for (index, (observed_item, expected_item)) in actual
         .segments
         .into_iter()
-        .zip(expected.segments)
+        .zip(expected_shape.segments)
         .enumerate()
     {
-        assert_eq!(actual, expected, "{} segment {index}", vector.id);
+        assert_eq!(
+            observed_item, expected_item,
+            "{} segment {index}",
+            vector.id
+        );
     }
     assert_eq!(
         run.tail_places,
-        Some(expected.places()),
+        Some(expected_shape.places()),
         "{} drawing places",
         vector.id
     );
@@ -2419,7 +2440,7 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
             door_program: &door_fixture::reference(),
         },
     );
-    let RidleyPhase::Getaway(state) = run.ridley.phase else {
+    let RidleyPhase::Getaway(getaway) = run.ridley.phase else {
         panic!("{}: lost the flyby state", vector.id)
     };
     assert_eq!(run.sounds, []);
@@ -2430,7 +2451,7 @@ fn check_getaway(vector: &Vector, expected: &GetawayRow) -> Option<String> {
         (drawing.ridley, drawing.baby, drawing.tail),
         (None, None, None)
     );
-    let actual = getaway_row(state);
+    let actual = getaway_row(getaway);
     let effects = effects_row(run.getaway.unwrap(), &content.flyby);
     let expected_effects = vector.effects.as_ref().unwrap();
     if &actual == expected && &effects == expected_effects {
@@ -3239,16 +3260,18 @@ fn every_vector_passes() {
     let file = vector_file();
     file.check_tilting_room();
     assert_eq!(file.fight_picture.len(), 24);
-    vector_file::for_each_case(&file.fight_picture, |vector| {
+    let _ = vector_file::for_each_case(&file.fight_picture, |vector| {
         vector.source.check(|| vector.check(&file.vector));
-    });
+    })
+    .expect("the vector suite contains cases");
     assert_eq!(file.fight_ribs.len(), 12);
-    vector_file::for_each_case(&file.fight_ribs, |vector| {
+    let _ = vector_file::for_each_case(&file.fight_ribs, |vector| {
         vector.source.check(|| vector.check());
-    });
+    })
+    .expect("the vector suite contains cases");
     assert_eq!(file.station.len(), 32);
     assert_eq!(file.station_rooms.len(), 4);
-    vector_file::check_cases(
+    let _ = vector_file::check_cases(
         file.station
             .iter()
             .map(|vector| vector.source.check(|| vector.check()))
@@ -3259,22 +3282,25 @@ fn every_vector_passes() {
             )
             .map(|differences| match differences.as_slice() {
                 [] => Ok(()),
-                differences => Err(differences.join("\n")),
+                problems => Err(problems.join("\n")),
             }),
-    );
+    )
+    .expect("every vector case passes");
     assert_eq!(file.population.len(), 10);
-    vector_file::check_cases(file.population.iter().map(|vector| {
+    let _ = vector_file::check_cases(file.population.iter().map(|vector| {
         match vector.source.check(|| vector.check()).as_slice() {
             [] => Ok(()),
             differences => Err(differences.join("\n")),
         }
-    }));
-    vector_file::check_cases(file.later_cases().map(|failure| {
-        let Some(failure) = failure else {
+    }))
+    .expect("every vector case passes");
+    let _ = vector_file::check_cases(file.later_cases().map(|failure| {
+        let Some(problem) = failure else {
             return Ok(());
         };
-        Err(failure)
-    }));
+        Err(problem)
+    }))
+    .expect("every vector case passes");
     let vectors = &file.vector;
     assert_eq!(vectors.len(), 387);
     assert_eq!(
@@ -3291,7 +3317,7 @@ fn every_vector_passes() {
             .count(),
         12
     );
-    vector_file::check_cases(vectors.iter().map(|vector| {
+    let _ = vector_file::check_cases(vectors.iter().map(|vector| {
         let Some(failure) = vector
             .source
             .check(|| check(vector, &file.warning_reference))
@@ -3299,16 +3325,18 @@ fn every_vector_passes() {
             return Ok(());
         };
         Err(failure)
-    }));
+    }))
+    .expect("every vector case passes");
 }
 
 #[test]
 fn warning_program_traces_survive_restore() {
     let file = vector_file();
     assert_eq!(file.warning_program.len(), 5);
-    vector_file::for_each_case(&file.warning_program, |vector| {
+    let _ = vector_file::for_each_case(&file.warning_program, |vector| {
         vector.source.check(|| vector.check());
-    });
+    })
+    .expect("the vector suite contains cases");
 }
 
 #[test]
@@ -3645,8 +3673,8 @@ fn vector_turn(
         StationActor::Head(head) => match head.as_ref() {
             HeadActor::Ridley(_) => {
                 assert!(row.escape.is_none() && row.burst.is_none());
-                hit = row.hit.as_ref().map(|row| FrameHit {
-                    hit: touch(row),
+                hit = row.hit.as_ref().map(|contact| FrameHit {
+                    hit: touch(contact),
                     worth: actors::bosses::ridley::tail::TAIL_DAMAGE,
                     by: at,
                 });
@@ -3701,8 +3729,8 @@ fn vector_turn(
         },
         StationActor::Room(RoomActor::Vent(_)) => {
             let touch = row.hit.as_ref().map(touch);
-            hit = touch.map(|hit| FrameHit {
-                hit,
+            hit = touch.map(|touch_hit| FrameHit {
+                hit: touch_hit,
                 worth: 0,
                 by: at,
             });
@@ -3886,14 +3914,14 @@ impl StationVector {
                     .actors
                     .get(at.index())
                     .expect("a vector row for the occupied slot");
-                let row = row.turn.as_ref().unwrap_or(&quiet);
+                let turn = row.turn.as_ref().unwrap_or(&quiet);
                 let drew = || drawn_random(&self.id, start.random, random, after_draw);
-                Some(vector_turn(at, actor, row, drew))
+                Some(vector_turn(at, actor, turn, drew))
             },
         );
-        let (candidate, frame) = frame.expect("each fixture provides the non-door result");
+        let (candidate, observed_frame) = frame.expect("each fixture provides the non-door result");
         *actors = candidate;
-        Some(frame)
+        Some(observed_frame)
     }
 
     fn check(&self) -> Vec<String> {
@@ -3903,7 +3931,7 @@ impl StationVector {
         let frame = self.run(&mut actors, &start);
         let turns = frame
             .as_ref()
-            .map(|frame| frame.turns.as_slice())
+            .map(|observed| observed.turns.as_slice())
             .unwrap_or_default();
         let mut failures = Vec::new();
         let id = self.id.as_str();
@@ -3930,8 +3958,13 @@ impl StationVector {
         if let Some(expected) = &blocking {
             compare(&mut failures, (id, "blocking asked"), expected, &asked);
         }
-        if let (Some(expected), Some(frame)) = (&blocking, &frame) {
-            compare(&mut failures, (id, "blocking"), expected, &frame.blocking);
+        if let (Some(expected), Some(observed)) = (&blocking, &frame) {
+            compare(
+                &mut failures,
+                (id, "blocking"),
+                expected,
+                &observed.blocking,
+            );
         }
         self.check_frame(&mut failures, frame.as_ref(), &start);
         if let Some(expected) = &after.actors {
@@ -4018,18 +4051,18 @@ impl StationVector {
         frame: Option<&ActorsFrame>,
         start: &FrameStart,
     ) {
-        let Some(frame) = frame else {
+        let Some(observed) = frame else {
             self.check_progress(failures, start.progress, start.random);
             return;
         };
-        self.check_progress(failures, frame.progress, frame.random);
+        self.check_progress(failures, observed.progress, observed.random);
         let id = self.id.as_str();
         let after = &self.after;
         let shake = after.shake.map(|row| ShakeUnderWay {
             start: shake_start(row),
             by: slot(row.by.expect("the shake under way names who started it")),
         });
-        compare(failures, (id, "shake"), &shake, &frame.shake);
+        compare(failures, (id, "shake"), &shake, &observed.shake);
         let hit = after.hit.as_ref().map(|row| FrameHit {
             hit: Hit {
                 side: row.side,
@@ -4038,8 +4071,8 @@ impl StationVector {
             worth: row.worth,
             by: slot(row.by),
         });
-        compare(failures, (id, "hit"), &hit, &frame.hit);
-        compare(failures, (id, "goal"), &after.goal, &frame.goal);
+        compare(failures, (id, "hit"), &hit, &observed.hit);
+        compare(failures, (id, "goal"), &after.goal, &observed.goal);
         let colours: Vec<ShownColours> = after
             .colours
             .iter()
@@ -4050,10 +4083,10 @@ impl StationVector {
             failures,
             (id, "colours"),
             &colours,
-            &frame.colours().cloned().collect(),
+            &observed.colours().cloned().collect(),
         );
         let flyby = after.flyby.map(flyby_requests);
-        compare(failures, (id, "flyby"), &flyby, &frame.flyby);
+        compare(failures, (id, "flyby"), &flyby, &observed.flyby);
     }
 }
 
@@ -4124,11 +4157,12 @@ fn restored_station_turns_offer_effects_in_order() {
     assert_eq!(vectors.len(), 3);
     let content = ridley_content(&stand_in_content());
     let doors = door_fixture::reference();
-    vector_file::check_cases(
+    let _ = vector_file::check_cases(
         vectors
             .iter()
             .map(|vector| vector.source.check(|| vector.check(&content, &doors))),
-    );
+    )
+    .expect("every vector case passes");
 }
 
 #[test]

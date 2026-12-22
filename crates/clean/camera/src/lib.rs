@@ -1,9 +1,4 @@
 #![cfg(not(doctest))]
-#![expect(
-    clippy::redundant_pub_crate,
-    reason = "an item only the crate's other modules use is marked pub(crate), so the crate's public interface is only what lib.rs exports"
-)]
-
 mod axis;
 mod exposure;
 mod follow;
@@ -133,7 +128,6 @@ impl Camera {
 
     #[must_use]
     pub fn step(self, rules: &Rules, frame: &Frame) -> Self {
-        // Spec: TheLeadSetting.
         let mut camera = self.change_lead(frame.lead);
         let her = frame.samus.position;
         let motion = frame.samus.motion;

@@ -26,28 +26,28 @@ pub struct FightDrawing {
 #[must_use]
 pub fn pictures(state: &EncounterState, content: &EncounterContent) -> Vec<FightDrawing> {
     let rings = state.rings.iter().filter_map(|(path, ring)| {
-        let ring = (*ring)?;
+        let current = (*ring)?;
         let drawing = FightDrawing {
             art: Art::Ring(path),
             at: Pair {
-                x: ring.position.x.pixel(),
-                y: ring.position.y.pixel(),
+                x: current.position.x.pixel(),
+                y: current.position.y.pixel(),
             },
-            image: content.ring.showing(ring.clip)?.image,
+            image: content.ring.showing(current.clip)?.image,
             palette: BOSS_PALETTE,
         };
-        Some((ring.rank, drawing))
+        Some((current.rank, drawing))
     });
     let bursts = state.bursts.iter().filter_map(|(place, burst)| {
-        let burst = (*burst)?;
+        let current = (*burst)?;
         let size = bursts::size(place);
         let drawing = FightDrawing {
             art: Art::FlashbackBurst { place, size },
-            at: burst.at,
-            image: (*content.burst(size).showing(burst.clip)?)?,
+            at: current.at,
+            image: (*content.burst(size).showing(current.clip)?)?,
             palette: BURST_PALETTE,
         };
-        Some((burst.rank, drawing))
+        Some((current.rank, drawing))
     });
     let mut ranked: Vec<(DrawRank, FightDrawing)> = rings.chain(bursts).collect();
     ranked.sort_by_key(|&(rank, _)| rank);

@@ -82,8 +82,9 @@ fn movement_uses_the_fight_rooms_opened_marks() {
     let opened = content.open(super::Start::Fight, &mut actor).unwrap();
     assert_eq!(opened.one(first), Ok(Block::StandsFor(None)));
 
-    let actor = super::Actor::created(&player::intro_entry::Creation { energy: 99 }).unwrap();
-    let mut live = super::State::new(actor, None);
+    let created_actor =
+        super::Actor::created(&player::intro_entry::Creation { energy: 99 }).unwrap();
+    let mut live = super::State::new(created_actor, None);
     live.room.phase = Some(super::Phase::Played(super::Start::Fight));
     live.room.movement_world_cache = Some(opened);
     let saved = canonical::try_to_bytes(&live).unwrap();
@@ -102,13 +103,13 @@ fn movement_uses_the_fight_rooms_opened_marks() {
     scoped.room.phase = Some(super::Phase::Pending(super::Start::Fight));
     scoped.room.movement_world_cache = live.room.movement_world_cache;
     let selection = Selection::from_fn(|system| system == System::Scene);
-    let saved = canonical::try_to_bytes(&world).unwrap();
+    let saved_world = canonical::try_to_bytes(&world).unwrap();
     let actual = crate::exact::checkpoint::restore_seed(
         &Content {
             scene: Some(SceneContent::IntroRooms(Box::new(content))),
             ..Content::default()
         },
-        &saved,
+        &saved_world,
         selection,
     );
     assert_eq!(actual.as_deref(), Ok(&world));

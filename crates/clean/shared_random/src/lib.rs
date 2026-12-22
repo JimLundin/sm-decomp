@@ -36,14 +36,14 @@ pub fn advance_random(sequence: &mut RandomSequence) -> RandomNumber {
     );
     let carry = biased / SEQUENCE_MODULUS;
     let drawn = biased.wrapping_add(FINAL_BIAS).wrapping_add(carry);
-    let [low, high, ..] = drawn.to_le_bytes();
-    sequence.number = RandomNumber(u16::from_le_bytes([low, high]));
+    let [drawn_low, drawn_high, ..] = drawn.to_le_bytes();
+    sequence.number = RandomNumber(u16::from_le_bytes([drawn_low, drawn_high]));
     sequence.number
 }
 
 pub fn advance_random_by(sequence: &mut RandomSequence, draws: u16) {
     for _ in 0..draws {
-        advance_random(sequence);
+        let _ = advance_random(sequence);
     }
 }
 

@@ -4,7 +4,7 @@ use render::light::Progress;
 
 use crate::fade_rhythm::Rules;
 
-pub fn fade_in_frame(state: &mut ArrivalState, rules: Rules) {
+pub(crate) fn fade_in_frame(state: &mut ArrivalState, rules: Rules) {
     if fades(
         &mut state.brightness,
         &mut state.count,

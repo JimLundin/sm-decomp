@@ -1,0 +1,64 @@
+use super::*;
+
+#[test]
+fn cue_alias_keys_encode_as_registry_names() {
+    let alias = CueAlias {
+        group: SoundGroup::Contact,
+        byte: 1,
+    };
+    let aliases = CueAliases::from([(cue_name(CueId::Land).to_owned(), alias)]);
+    let decoded = canonical::from_bytes::<BTreeMap<String, CueAlias>>(
+        &canonical::try_to_bytes(&aliases).unwrap(),
+    );
+    assert_eq!(
+        decoded.unwrap(),
+        BTreeMap::from([("Land".to_owned(), alias)])
+    );
+}
+
+#[test]
+fn resident_audio_refuses_identical_and_conflicting_alias_declarations() {
+    let alias = |byte| CueAlias {
+        group: SoundGroup::Contact,
+        byte,
+    };
+    let audio = ResidentAudio {
+        content: Content {
+            effect_bank: EffectBank::new([]).unwrap(),
+            effects: BTreeMap::new(),
+            tracks: Vec::new(),
+        },
+        music_reply: ResidentMusicReply {
+            identity: String::new(),
+            original_byte: 0,
+        },
+        echo_delay: 0,
+        instruments: Vec::new(),
+        samples: Vec::new(),
+        aliases: CueAliases::from([("Land".to_owned(), alias(1))]),
+    };
+    let wire = |rows: &[(&str, CueAlias)]| {
+        canonical::try_to_bytes(&(
+            &audio.content,
+            &audio.music_reply,
+            audio.echo_delay,
+            &audio.instruments,
+            &audio.samples,
+            rows,
+        ))
+        .unwrap()
+    };
+    let single = wire(&[("Land", alias(1))]);
+    assert_eq!(canonical::try_to_bytes(&audio).unwrap(), single);
+    assert_eq!(
+        canonical::from_bytes::<ResidentAudio>(&single).as_ref(),
+        Ok(&audio)
+    );
+    for (first, second) in [(1, 1), (1, 2), (2, 1)] {
+        let repeated = wire(&[("Land", alias(first)), ("Land", alias(second))]);
+        assert_eq!(
+            canonical::from_bytes::<ResidentAudio>(&repeated),
+            Err(canonical::DecodeError::Refused)
+        );
+    }
+}

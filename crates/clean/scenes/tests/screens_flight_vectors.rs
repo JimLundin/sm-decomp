@@ -329,7 +329,7 @@ struct BudgetRow {
 
 fn music_difference(output: Option<&OutputRow>, got: &[MusicRequest]) -> Option<String> {
     let wanted = output
-        .and_then(|output| output.music.as_deref())
+        .and_then(|result| result.music.as_deref())
         .unwrap_or_default();
     if wanted == got {
         None
@@ -466,7 +466,7 @@ fn placement(&PlacementRow(x, y, drift, wrap): &PlacementRow) -> SpritePlacement
 }
 
 fn turn(row: Option<&TurnRow>) -> SceneTurn {
-    let Some(row) = row else {
+    let Some(entry) = row else {
         return SceneTurn {
             angle: PlaneAngle::SQUARE,
             plane: Pair { x: 0, y: 0 },
@@ -474,10 +474,10 @@ fn turn(row: Option<&TurnRow>) -> SceneTurn {
             vortex: None,
         };
     };
-    let sprites = &row.sprites;
+    let sprites = &entry.sprites;
     SceneTurn {
-        angle: row.angle,
-        plane: whole(row.plane),
+        angle: entry.angle,
+        plane: whole(entry.plane),
         sprites: by_kind(
             [
                 (Drifter::Station, sprites.station.as_ref()),
@@ -524,25 +524,25 @@ const STAND_IN_COLOURS: SpriteColourRows = SpriteColourRows {
 fn looks(row: Option<&LooksRow>) -> SpriteLooks {
     let given = |each: fn(&LooksRow) -> Option<&Vec<PieceOffset>>| look(row.and_then(each));
     SpriteLooks {
-        rushing_stars: given(|row| row.rushing_stars.as_ref()),
+        rushing_stars: given(|source| source.rushing_stars.as_ref()),
         drifting: enum_map! {
-            Drifter::Station => given(|row| row.station.as_ref()),
-            Drifter::SmallAsteroids => given(|row| row.small_asteroids.as_ref()),
-            Drifter::LargeAsteroids => given(|row| row.large_asteroids.as_ref()),
-            Drifter::DistantStars => given(|row| row.distant_stars.as_ref()),
+            Drifter::Station => given(|source| source.station.as_ref()),
+            Drifter::SmallAsteroids => given(|source| source.small_asteroids.as_ref()),
+            Drifter::LargeAsteroids => given(|source| source.large_asteroids.as_ref()),
+            Drifter::DistantStars => given(|source| source.distant_stars.as_ref()),
         },
         vortex: enum_map! {
-            VortexLook::First => given(|row| row.vortex.as_ref()),
-            VortexLook::Second => given(|row| row.vortex_second.as_ref()),
+            VortexLook::First => given(|source| source.vortex.as_ref()),
+            VortexLook::Second => given(|source| source.vortex_second.as_ref()),
         },
     }
 }
 
 fn label_step(row: &StepRow) -> Step<Clip<Keystroke>> {
     let shows = match (row.letter, row.column, row.row) {
-        (Some(letter), Some(column), Some(row)) => Keystroke::Letter(TypedLetter {
+        (Some(letter), Some(column), Some(line)) => Keystroke::Letter(TypedLetter {
             letter,
-            place: LabelPlace { column, row },
+            place: LabelPlace { column, row: line },
         }),
         (None, None, None) => Keystroke::Pause,
         _ => panic!("a step's letter comes with its column and row"),
@@ -593,33 +593,33 @@ const STAND_IN_SETUP: SceneSetup = SceneSetup {
 };
 
 fn setup(ready: Option<&ReadyRow>) -> SceneSetup {
-    let Some(ready) = ready else {
+    let Some(setup) = ready else {
         return STAND_IN_SETUP;
     };
     SceneSetup {
-        angle: ready.angle,
-        zoom: ready.zoom,
-        plane: whole(ready.plane),
-        stars: whole(ready.stars),
-        speed: RushSpeed(ready.speed),
+        angle: setup.angle,
+        zoom: setup.zoom,
+        plane: whole(setup.plane),
+        stars: whole(setup.stars),
+        speed: RushSpeed(setup.speed),
     }
 }
 
 fn label(steps: Option<&Vec<StepRow>>) -> Program<Clip<Keystroke>> {
-    let Some(steps) = steps else {
+    let Some(sequence) = steps else {
         return Program(Vec::new());
     };
-    Program(steps.iter().map(label_step).chain([Step::End]).collect())
+    Program(sequence.iter().map(label_step).chain([Step::End]).collect())
 }
 
 fn scene(row: Option<&SceneRow>) -> Scene {
     Scene {
         origin: Scene::SHIPPED_ORIGIN,
-        setup: setup(row.and_then(|row| row.ready.as_ref())),
-        turn: turn(row.and_then(|row| row.turn.as_ref())),
-        label: label(row.and_then(|row| row.label.as_ref())),
-        vortex: vortex_program(row.and_then(|row| row.vortex.as_ref())),
-        looks: looks(row.and_then(|row| row.looks.as_ref())),
+        setup: setup(row.and_then(|entry| entry.ready.as_ref())),
+        turn: turn(row.and_then(|entry| entry.turn.as_ref())),
+        label: label(row.and_then(|entry| entry.label.as_ref())),
+        vortex: vortex_program(row.and_then(|entry| entry.vortex.as_ref())),
+        looks: looks(row.and_then(|entry| entry.looks.as_ref())),
         colours: STAND_IN_COLOURS,
     }
 }
@@ -655,7 +655,7 @@ fn run(vector: &Vector) -> Vec<String> {
     }
     let inputs = vector.inputs.as_ref();
     let music = supplied_music(inputs);
-    let scene = scene(inputs.and_then(|inputs| inputs.scene.as_ref()));
+    let scene = scene(inputs.and_then(|given| given.scene.as_ref()));
     let mut actual = state(
         vector
             .before
@@ -664,7 +664,7 @@ fn run(vector: &Vector) -> Vec<String> {
     );
     let sprite_budget = budget::Rules {
         slots: inputs
-            .and_then(|inputs| inputs.sprite_slots)
+            .and_then(|given| given.sprite_slots)
             .unwrap_or(budget::TableSize::REFERENCE),
     };
     let report = Flight {
@@ -695,12 +695,12 @@ fn run(vector: &Vector) -> Vec<String> {
 }
 
 fn supplied_music(inputs: Option<&InputsRow>) -> MusicReply {
-    if let Some(reply) = inputs.and_then(|inputs| inputs.music_reply.as_ref()) {
+    if let Some(reply) = inputs.and_then(|given| given.music_reply.as_ref()) {
         return reply.reply();
     }
     queue_status(
         inputs
-            .and_then(|inputs| inputs.music)
+            .and_then(|given| given.music)
             .unwrap_or(MusicWaiting::Ready),
     )
 }
@@ -948,11 +948,12 @@ fn point_source(write: &render::sprite::SpritePlacedPiece) -> (u16, usize, usize
 
 #[test]
 fn every_vector_passes() {
-    vector_file::check_cases(
+    let _ = vector_file::check_cases(
         vectors()
             .iter()
             .map(|vector| vector_file::case_result(&vector.id, &run(vector))),
-    );
+    )
+    .expect("every vector case passes");
 }
 
 fn check_picture(report: &FlightReport, view: FlightView, origin: Pair<i16>, blanking: ScreenRow) {
@@ -992,8 +993,8 @@ fn flight_display_selects_picture() {
     });
     let mut state = State::begins();
     let origin = whole([56, 24]);
-    let scene = reference_flight(scene);
-    let mut finish = |queue: &MusicReply| scene.step(&mut state, queue);
+    let reference = reference_flight(scene);
+    let mut finish = |queue: &MusicReply| reference.step(&mut state, queue);
     let waiting = queue_status(MusicWaiting::Pending);
     let ready = queue_status(MusicWaiting::Ready);
     for _ in 0..2 {
@@ -1046,14 +1047,14 @@ fn vortex_spends_its_hold_outside_the_view() {
     scene.turn.vortex = Some(placement(&PlacementRow(10, 383, 65536, SpriteWrap::RunsOn)));
     let mut state = State::begins();
     state.stage = FlightStage::RushingIn;
-    let scene = reference_flight(scene);
+    let reference = reference_flight(scene);
 
     for (show, remaining, x) in [
         (first, hold, 11),
         (first, Frames::ONE, 12),
         (second, Frames::ONE, 13),
     ] {
-        let picture = scene.step(&mut state, &queue_status(MusicWaiting::Ready));
+        let picture = reference.step(&mut state, &queue_status(MusicWaiting::Ready));
         let vortex = state.sprites.vortex.unwrap();
         assert_eq!(vortex.cursor, Some(on_show(show, remaining)));
         assert_eq!(vortex.motion.place.x, part(x, 0));
@@ -1072,10 +1073,10 @@ fn station_keeps_the_imported_origin() {
     state.brightness = ScreenLight::FULL;
     state.pose.zoom = PlaneZoom::held(8160);
     let ready = queue_status(MusicWaiting::Ready);
-    let scene = reference_flight(scene);
-    let flying = scene.step(&mut state, &ready);
+    let reference = reference_flight(scene);
+    let flying = reference.step(&mut state, &ready);
     check_picture(&flying, FlightView::GunshipPlane, origin, ScreenRow::Shown);
-    let station = scene.step(&mut state, &ready);
+    let station = reference.step(&mut state, &ready);
     check_picture(&station, FlightView::StationTiles, origin, ScreenRow::Shown);
     assert_eq!(station.plane.scroll, whole([0, 0]));
 }

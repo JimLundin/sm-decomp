@@ -8,7 +8,7 @@ from std.collections import (
     FrozenList,
     FrozenOrderedDict,
     FrozenOrderedSet,
-    ReadableSequence,
+    OrderedSequence,
     grouped,
 )
 from std.record import record
@@ -63,7 +63,8 @@ class Unselected:
 
 
 def executable(
-    report: ReadableSequence[Artifact | BuildError], target: CargoTarget
+    report: OrderedSequence[Artifact | BuildError],
+    target: CargoTarget,
 ) -> std.result.Result[str, Unselected]:
     match matches := FrozenList(
         row.executable
@@ -130,7 +131,8 @@ class BuildGroup:
         ))
 
     def identity(
-        self, inherited_flags: ReadableSequence[tuple[str, str]]
+        self,
+        inherited_flags: OrderedSequence[tuple[str, str]],
     ) -> str:
         context = self.context
         fingerprint = dumps((
@@ -171,16 +173,12 @@ def group_key(row: BuildRequest) -> tuple[BuildContext, bool]:
 
 
 def build_groups(
-    requests: ReadableSequence[BuildRequest],
+    requests: OrderedSequence[BuildRequest],
 ) -> Iterator[BuildGroup]:
     groups = grouped(requests, by=group_key)
     for (context, _), found in groups.items():
-        yield BuildGroup(
-            context=context,
-            targets=FrozenList(
-                FrozenOrderedSet(request.target for request in found)
-            ),
-        )
+        targets = FrozenOrderedSet(request.target for request in found)
+        yield BuildGroup(context=context, targets=FrozenList(targets))
 
 
 type Outcome = Literal["passed", "failed", "incomplete"]
@@ -241,7 +239,7 @@ def timing(subject: str, *, seconds: float) -> str:
     return f"TIMING {subject} seconds={seconds:.6f}"
 
 
-def failed_line(failures: ReadableSequence[str]) -> str:
+def failed_line(failures: OrderedSequence[str]) -> str:
     shown = FrozenList(
         failure
         if len(failure) <= FAILURE_WIDTH

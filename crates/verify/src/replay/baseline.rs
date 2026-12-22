@@ -140,7 +140,7 @@ fn insert_floor<'a>(
     if !valid_floor(floor) {
         return Err(BaselineFault::InvalidClaim(floor.id.clone()));
     }
-    entry.insert((*case, floor));
+    let _ = entry.insert((*case, floor));
     Ok(())
 }
 

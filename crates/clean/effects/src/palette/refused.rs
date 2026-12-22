@@ -28,7 +28,10 @@ pub fn check_state(
     Err(Unsupported::InvalidPlace(index.saturating_add(1)))
 }
 
-pub fn check_requests(content: &EffectContent, requests: &[Request]) -> Result<(), Unsupported> {
+pub(crate) fn check_requests(
+    content: &EffectContent,
+    requests: &[Request],
+) -> Result<(), Unsupported> {
     let Some(effect) = requests
         .iter()
         .filter_map(|request| match request {

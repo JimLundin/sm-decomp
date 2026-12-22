@@ -1,6 +1,7 @@
 /target
 # The tools project's caches, environment and mutation copies.
 __pycache__/
+/.venv/
 /tools/.venv/
 /tools/mutants/
 # Never commit the ROM or anything derived from it.

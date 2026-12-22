@@ -29,7 +29,7 @@ fn opening_ends() -> CeresDoor {
 #[test]
 fn a_door_that_opens_this_frame_still_blocks_her_moves() {
     let mut blocked = state(vec![opening_ends()]);
-    play(&mut blocked, types::button::RIGHT, Stage::Calm).unwrap();
+    let _ = play(&mut blocked, types::button::RIGHT, Stage::Calm).unwrap();
     assert!(
         blocked
             .station
@@ -40,7 +40,7 @@ fn a_door_that_opens_this_frame_still_blocks_her_moves() {
             .is_none()
     );
     let mut open = state(vec![door(Phase::Open, 2)]);
-    play(&mut open, types::button::RIGHT, Stage::Calm).unwrap();
+    let _ = play(&mut open, types::button::RIGHT, Stage::Calm).unwrap();
     let start = fixtures::samus().position.x;
     assert!(open.samus.movement.position.x.0 > start.0);
     assert!(blocked.samus.movement.position.x.0 < open.samus.movement.position.x.0);

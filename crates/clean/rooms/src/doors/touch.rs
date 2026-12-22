@@ -33,8 +33,9 @@ impl DoorCell {
     ) -> Result<Vec<Self>, Unlisted<E>> {
         let mut listed = Vec::new();
         for contact in cells.room_door_contacts(content) {
-            let contact = contact.map_err(Unlisted::Refused)?;
-            listed.extend(Self::from_contact(contact, &mut dark_beyond).map_err(Unlisted::Beyond)?);
+            let response = contact.map_err(Unlisted::Refused)?;
+            listed
+                .extend(Self::from_contact(response, &mut dark_beyond).map_err(Unlisted::Beyond)?);
         }
         Ok(listed)
     }

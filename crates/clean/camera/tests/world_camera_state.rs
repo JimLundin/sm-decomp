@@ -145,12 +145,12 @@ fn passage_load_resets_lead_before_the_boss_override() {
         LeadSetting::KeepLeft,
     );
     let load = Some(DoorwayId(1));
-    for (load, boss, expected) in [
+    for (load_kind, boss, expected) in [
         (load, None, LeadSetting::Ahead),
         (None, None, LeadSetting::KeepLeft),
         (load, Some(LeadSetting::Near), LeadSetting::Near),
     ] {
-        let changes = LeadChanges::after_passage(load, boss);
+        let changes = LeadChanges::after_passage(load_kind, boss);
         assert_eq!(camera.change_lead(changes).lead(), expected);
     }
 }

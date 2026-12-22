@@ -13,7 +13,11 @@ pub enum DiscoveryReply {
     ReadyForPageThree,
 }
 
-pub fn discovery_begins(state: &mut IntroState, content: &IntroContent, report: &mut IntroReport) {
+pub(crate) fn discovery_begins(
+    state: &mut IntroState,
+    content: &IntroContent,
+    report: &mut IntroReport,
+) {
     report
         .events
         .push(IntroEvent::PictureSelected(ScenePicture::Discovery));
@@ -24,7 +28,11 @@ pub fn discovery_begins(state: &mut IntroState, content: &IntroContent, report: 
         .push(IntroEvent::Discovery(DiscoveryRequest::StartDiscovery));
 }
 
-pub fn discovery_signals(state: &mut IntroState, reply: DiscoveryReply, report: &mut IntroReport) {
+pub(crate) fn discovery_signals(
+    state: &mut IntroState,
+    reply: DiscoveryReply,
+    report: &mut IntroReport,
+) {
     if reply == DiscoveryReply::ReadyForPageThree {
         return_cued(
             state,
@@ -55,6 +63,10 @@ pub fn discovery_picture_clear(
     None
 }
 
-pub fn page_three_begins(state: &mut IntroState, content: &IntroContent, report: &mut IntroReport) {
+pub(crate) fn page_three_begins(
+    state: &mut IntroState,
+    content: &IntroContent,
+    report: &mut IntroReport,
+) {
     text_returns(state, ReturnPage::Three, content, report);
 }

@@ -68,13 +68,13 @@ impl Scenario {
         let output = production
             .advance(SceneFrame::Played(frame.into()).into())
             .unwrap();
-        let Some(SceneOutputs::Played(output)) = output.scene else {
+        let Some(SceneOutputs::Played(played)) = output.scene else {
             panic!("authored room cut returned a different scene");
         };
         let (next, next_video, _, next_clock, next_progress) =
             RoomAdmission::into_room(production).unwrap();
         (*state, *video, *clock, *progress) = (next, *next_video, next_clock, next_progress);
-        output.room
+        played.room
     }
 
     fn restore(&self, state: &played::State) -> played::State {
@@ -121,9 +121,9 @@ impl Scenario {
         };
         assert_eq!(state.passage.held(), Some(types::DoorwayId(exit)));
 
-        let scope = |state: &played::State| {
+        let scope = |current: &played::State| {
             matches!(
-                state.passage.doors,
+                current.passage.doors,
                 Doors::Passing(Passage {
                     phase: Phase::Arriving {
                         placed: rooms::doors::ArrivalPlacement::Pending,
@@ -135,7 +135,7 @@ impl Scenario {
         };
         let mut turns = 0_u16;
         while turns < 1024 && !scope(state) {
-            self.step(state, (&mut room_video, &mut clock, &mut progress));
+            let _ = self.step(state, (&mut room_video, &mut clock, &mut progress));
             turns = turns.saturating_add(1);
         }
         assert_ne!(turns, 1024, "played passage did not offer placement");
@@ -230,17 +230,17 @@ impl Scenario {
         let mut placed_video = video.clone();
         let mut placed_clock = *clock;
         let mut placed_progress = progress.clone();
-        let same_output = self.step(live, (video, clock, progress))
+        let matching_output = self.step(live, (video, clock, progress))
             == self.step(
                 &mut placed,
                 (&mut placed_video, &mut placed_clock, &mut placed_progress),
             );
-        let same_state = placed == *live
+        let matching_state = placed == *live
             && placed_video == *video
             && placed_clock == *clock
             && placed_progress == *progress;
         assert!(
-            same_output && same_state,
+            matching_output && matching_state,
             "restored turn continues from the placed body"
         );
         let moved = live.samus.movement.position;
@@ -311,11 +311,11 @@ pub(crate) fn run(case: &DoorCase) {
 
     for stage in &case.stage {
         if let Some(redirect) = &stage.redirect {
-            let mut content = scenario.admitted.content().clone();
-            content.rooms = case.rooms(content.rooms, Some(redirect));
-            content.loader = loader(&content.rooms).unwrap();
+            let mut redirected = scenario.admitted.content().clone();
+            redirected.rooms = case.rooms(redirected.rooms, Some(redirect));
+            redirected.loader = loader(&redirected.rooms).unwrap();
             scenario.admitted =
-                RoomAdmission::new(content, scenario.admitted.rules().clone()).unwrap();
+                RoomAdmission::new(redirected, scenario.admitted.rules().clone()).unwrap();
             origin = scenario.fresh();
         }
         if let Some(at) = stage.seal {

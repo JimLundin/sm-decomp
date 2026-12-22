@@ -26,10 +26,11 @@ pub(crate) fn placement(
 ) -> Result<(Placement, Option<types::DoorwayId>), Outcome> {
     let [room, camera_x, camera_y, samus_x, samus_y] = words(record, ROOM)?;
     let bad = || data_failure(Some(record.index), "departure room placement");
-    let room = import::world::id(data::room::RoomKey::from_room_pointer(room)).ok_or_else(bad)?;
+    let room_id =
+        import::world::id(data::room::RoomKey::from_room_pointer(room)).ok_or_else(bad)?;
     Ok((
         Placement {
-            room,
+            room: room_id,
             camera: [camera_x, camera_y],
             samus: [samus_x, samus_y],
         },
@@ -126,9 +127,9 @@ fn flight_origin(
         if super::zebes::entry(&current)? == super::zebes::Entry::BlankHandoff
             && super::zebes::entry(&previous)? == super::zebes::Entry::Elsewhere
         {
-            let crateria =
+            let region =
                 crateria.ok_or_else(|| data_failure(Some(cut), "landing prior shaft map"))?;
-            return Ok((cut, current, crateria));
+            return Ok((cut, current, region));
         }
         previous = current;
     }
@@ -151,7 +152,7 @@ fn carry_flight(
     for cut in seed.saturating_add(1)..=departure {
         let current = rows.successor(cut, &last)?;
         if finished(&last) {
-            shared_random::advance_random(&mut random);
+            let _ = shared_random::advance_random(&mut random);
         }
         let output = production
             .advance(SceneFrame::Zebes(super::zebes::cadence(&current)).into())
@@ -382,7 +383,7 @@ impl CarriedReading {
             record,
             [0x0998, 0xd914, 0x05b6, 0x09c2, 0x09c4, 0x079f, 0x078b],
         )?;
-        let area = u8::try_from(area)
+        let area_index = u8::try_from(area)
             .ok()
             .and_then(|value| Area::try_from(value).ok())
             .map(RecordedValue::Known)
@@ -397,7 +398,7 @@ impl CarriedReading {
             finished_frames,
             energy,
             capacity,
-            area,
+            area: area_index,
             entrance: ObservedEntrance::recorded(entrance),
             room: placement(record)?,
         })

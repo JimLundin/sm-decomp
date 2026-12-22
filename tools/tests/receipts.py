@@ -1,12 +1,10 @@
 from typing import TypedDict, final
 lazy from pathlib import Path
 
+from std.codec import Toml, TomlValue
 from std.collections import FrozenList, FrozenOrderedDict
-from std.decode import decoded_toml
 from std.record import record
-from std.schema import TomlValue
-
-from sm_tools.shell.decoding import decoded
+from std.result import raised
 
 
 @final
@@ -38,9 +36,9 @@ class WitnessDetail(TypedDict, extra_items=TomlValue):
 
 def saved_receipt(path: Path) -> SavedReceipt:
     text = path.read_text(encoding="utf-8")
-    return decoded(decoded_toml(text, SavedReceipt), str(path))
+    return raised(Toml(SavedReceipt).parse(text))
 
 
 def witness_detail(path: Path) -> WitnessDetail:
     text = path.read_text(encoding="utf-8")
-    return decoded(decoded_toml(text, WitnessDetail), str(path))
+    return raised(Toml(WitnessDetail).parse(text))

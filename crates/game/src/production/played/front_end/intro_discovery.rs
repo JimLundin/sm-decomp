@@ -157,8 +157,8 @@ fn advance_room(
             )?;
             let stock = &mut owners.entry.supplies.ammunition[Ammo::Missiles];
             let prepared = input.update(&room.actor, *stock, &content.missiles)?;
-            owners.cannon.publish(&mut room.actor, stock, prepared)?;
-            let turn = room
+            let _ = owners.cannon.publish(&mut room.actor, stock, prepared)?;
+            let room_turn = room
                 .actor_turn(
                     (pad, frame.parity),
                     rooms::RoomMotion {
@@ -168,10 +168,10 @@ fn advance_room(
                     item_controls,
                 )
                 .map_err(Fault::IntroRoom)?;
-            if let Some(outcome) = &turn.movement {
+            if let Some(outcome) = &room_turn.movement {
                 owners.cannon.moved(outcome);
             }
-            Ok(turn.sounds)
+            Ok(room_turn.sounds)
         }
         _ => Err(Fault::IntroControls),
     }
@@ -186,7 +186,7 @@ fn release(
     let control = actor
         .enter_turn(phase, motion.movement)
         .map_err(Fault::IntroRoom)?;
-    actor
+    let _ = actor
         .samus
         .movement
         .hold_ordinary_proposal(pad.held, pad.pressed, motion.items)
@@ -206,23 +206,10 @@ fn release(
     actor.samus.appearance = actor.samus.appearance.after_item_controls(item_controls);
     let stock = &mut owners.entry.supplies.ammunition[Ammo::Missiles];
     let prepared = input.continue_release(spaced, (&actor, *stock), &content.missiles)?;
-    owners.cannon.publish(&mut actor, stock, prepared)?;
+    let _ = owners.cannon.publish(&mut actor, stock, prepared)?;
     actor.carry.demo = pad;
     Ok(actor)
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn saved_rooms_keep_the_encounter_and_its_playback() {
-        let room = DiscoveryRoom {
-            playback: Playback::OFF,
-            encounter: discovery::DiscoveryState::dormant(),
-            publication: None,
-        };
-        let saved = canonical::try_to_bytes(&room).unwrap();
-        assert_eq!(canonical::from_bytes::<DiscoveryRoom>(&saved), Ok(room));
-    }
-}
+mod tests;

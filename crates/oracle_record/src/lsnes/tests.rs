@@ -1,0 +1,259 @@
+use super::*;
+
+fn header() -> [u8; HEADER] {
+    let mut bytes = [0; HEADER];
+    bytes[..4].copy_from_slice(b"OHR2");
+    bytes[4] = 1;
+    bytes[9] = b'S';
+    bytes[14] = b'N';
+    bytes[19] = b'S';
+    bytes[41] = b'N';
+    bytes[42] = b'R';
+    bytes
+}
+
+fn streams(tag: u8, tail: &[u8]) -> Vec<u8> {
+    let mut bytes = header().to_vec();
+    bytes.extend_from_slice(b"OHS2");
+    bytes.push(tag);
+    let mut ppu = [0; PPU_BYTES];
+    ppu[0] = 10;
+    bytes.extend_from_slice(&ppu);
+    bytes.extend_from_slice(tail);
+    bytes
+}
+
+#[test]
+fn selected_capture_must_match_before_the_record_changes() {
+    let mut full = header().to_vec();
+    full[42] = b'F';
+    full.resize(HEADER + MEMORIES, 0);
+    full[HEADER] = 0x10;
+    let mut registers = header();
+    registers[20] = 1;
+    let mut record = blank();
+    record.wram[0] = 0x20;
+    assert_eq!(
+        decode_selected(&full, &mut record, Capture::Registers, None),
+        Err(RawError::CaptureMismatch {
+            expected: Capture::Registers,
+            actual: Capture::Full,
+        }),
+    );
+    assert_eq!(
+        decode_selected(&registers, &mut record, Capture::Full, None),
+        Err(RawError::CaptureMismatch {
+            expected: Capture::Full,
+            actual: Capture::Registers,
+        }),
+    );
+    assert_eq!(record.wram[0], 0x20);
+    assert_eq!(record.video_frame, 0);
+
+    decode_selected(&full, &mut record, Capture::Full, None).unwrap();
+    decode_selected(&registers, &mut record, Capture::Registers, None).unwrap();
+    assert_eq!(record.wram[0], 0x10);
+    assert_eq!(record.video_frame, 1);
+}
+
+#[test]
+fn selected_streams_use_the_tags_even_when_observations_are_empty() {
+    let packets = [
+        (None, header().to_vec()),
+        (Some(Streams::Ppu), streams(b'P', &[])),
+        (Some(Streams::PpuAndApuLog), streams(b'A', &[0; 4])),
+    ];
+    for (actual, packet) in &packets {
+        check_stream_choices(&packets, *actual, packet);
+    }
+}
+
+fn check_stream_choices(
+    packets: &[(Option<Streams>, Vec<u8>)],
+    actual: Option<Streams>,
+    packet: &[u8],
+) {
+    let mut record = blank();
+    let mismatches = packets
+        .iter()
+        .map(|(expected, _)| *expected)
+        .filter(|expected| *expected != actual);
+    for expected in mismatches {
+        record.ppu.inidisp = 0x55;
+        let result = decode_selected(packet, &mut record, Capture::Registers, expected);
+        assert_eq!(result, Err(RawError::StreamsMismatch { expected, actual }));
+        assert_eq!(record.ppu.inidisp, 0x55);
+    }
+    decode_selected(packet, &mut record, Capture::Registers, actual).unwrap();
+    assert_eq!(record.apu_log, Vec::new());
+}
+
+#[test]
+fn legacy_headers_and_tags_are_refused() {
+    let mut bytes = [0; HEADER];
+    bytes[..4].copy_from_slice(b"OHR1");
+    assert_eq!(
+        decode(&bytes, &mut blank()),
+        Err(RawError::NoHeader(HEADER))
+    );
+
+    let valid = header();
+    assert!(decode(&valid, &mut blank()).is_ok());
+    assert!(matches!(
+        read(&valid),
+        Err(RawError::ShortOfMemories(HEADER))
+    ));
+    for (offset, field) in [
+        (9, "pad poll"),
+        (14, "wait entry"),
+        (19, "scan"),
+        (41, "cpu mode"),
+        (42, "payload"),
+    ] {
+        let mut malformed = valid;
+        malformed[offset] = 1;
+        assert_eq!(
+            decode(&malformed, &mut blank()),
+            Err(RawError::Tag { field, tag: 1 }),
+        );
+    }
+
+    let mut unknown_cut = valid;
+    unknown_cut[4] = 3;
+    assert_eq!(decode(&unknown_cut, &mut blank()), Err(RawError::Kind(3)));
+
+    let mut old_streams = valid.to_vec();
+    old_streams.extend_from_slice(b"OHS1\x04");
+    assert_eq!(
+        decode(&old_streams, &mut blank()),
+        Err(RawError::NoStreamsHeader)
+    );
+}
+
+#[test]
+fn optional_streams_are_exact_and_bare_records_clear_observations() {
+    let mut record = blank();
+    let ppu = streams(b'P', &[]);
+    decode(&ppu, &mut record).unwrap();
+    assert_eq!(record.ppu.inidisp, 10);
+    for tag in [0, 2, 4, b'?'] {
+        assert_eq!(
+            decode(&streams(tag, &[]), &mut record),
+            Err(RawError::UnknownStreams(tag))
+        );
+    }
+    let apu = streams(b'A', &[1, 0, 0, 0, b'R', 3, 0x42]);
+    decode(&apu, &mut record).unwrap();
+    assert_eq!(record.apu_log[0].port, 3);
+    let mut invalid = streams(b'A', &[1, 0, 0, 0, b'W', 4, 0]);
+    invalid[20] = 8;
+    assert!(decode(&invalid, &mut record).is_err());
+    assert_eq!(record.video_frame, 0);
+    assert_eq!(record.apu_log[0].port, 3);
+    decode(&header(), &mut record).unwrap();
+    assert_eq!(record.ppu, PpuRegisters::default());
+    assert_eq!(record.apu_log, Vec::new());
+
+    for bytes in [streams(b'P', &[0]), streams(b'A', &[0, 0, 0, 0, 0])] {
+        assert_eq!(
+            decode(&bytes, &mut record),
+            Err(RawError::TrailingStreams(1))
+        );
+    }
+    for bytes in [&ppu[..ppu.len() - 1], &apu[..apu.len() - 1]] {
+        assert!(matches!(
+            decode(bytes, &mut record),
+            Err(RawError::StreamsCutShort(_))
+        ));
+    }
+    for (tag, port, field, bad) in [
+        (0, 0, "apu kind", 0),
+        (1, 0, "apu kind", 1),
+        (b'?', 0, "apu kind", b'?'),
+        (b'W', 4, "apu port", 4),
+    ] {
+        let bytes = streams(b'A', &[1, 0, 0, 0, tag, port, 0x42]);
+        assert_eq!(
+            decode(&bytes, &mut record),
+            Err(RawError::Tag { field, tag: bad })
+        );
+    }
+}
+
+fn register_packet() -> Vec<u8> {
+    [
+        MAGIC.as_slice(),
+        &[2],
+        &0x1234_5678_u32.to_le_bytes(),
+        b"S",
+        &0x4567_89AB_u32.to_le_bytes(),
+        b"W",
+        &[1, 2, 3, 4],
+        b"S",
+        &0xABCD_EF12_u32.to_le_bytes(),
+        &[5, 6],
+        &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        b"ER",
+    ]
+    .concat()
+}
+
+#[test]
+fn register_order() {
+    let mut record = blank();
+    decode(&register_packet(), &mut record).unwrap();
+    assert_eq!(
+        record.cut,
+        Cut::NmiStillRunning {
+            interrupted_pc: 0x1234_5678
+        }
+    );
+    assert_eq!(record.joypad_reads, 0x4567_89AB);
+    assert_eq!(
+        record.wait_entry,
+        Some(Beam {
+            v: 0x0201,
+            h: 0x0403
+        })
+    );
+    assert_eq!(record.video_frame, 0xABCD_EF12);
+    assert_eq!(record.pad, Pad(0x0605));
+    assert_eq!(
+        record.cpu,
+        CpuRegisters {
+            a: 0x0201,
+            x: 0x0403,
+            y: 0x0605,
+            s: 0x0807,
+            pc: 0x0A09,
+            d: 0x0C0B,
+            k: 13,
+            db: 14,
+            p: 15,
+            mode: crate::CpuMode::Emulation,
+        }
+    );
+}
+
+#[test]
+fn captured_dma_offset() {
+    let packet = [
+        header().as_slice(),
+        STREAMS_MAGIC,
+        b"P",
+        &[0; 57],
+        &[19],
+        &[23; 88],
+    ]
+    .concat();
+    let mut record = blank();
+    decode(&packet, &mut record).unwrap();
+    assert_eq!(
+        record.ppu,
+        PpuRegisters {
+            setini: 19,
+            dma: [[23; 11]; 8],
+            ..PpuRegisters::default()
+        }
+    );
+}

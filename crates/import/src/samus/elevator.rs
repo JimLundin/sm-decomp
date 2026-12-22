@@ -29,13 +29,13 @@ impl Strips {
         strip: &TileStrip,
     ) -> Option<StandingStripId> {
         let words = u16::try_from(strip.tiles().0.len()).ok()?.wrapping_mul(16);
-        let source = RomWords {
+        let words_source = RomWords {
             from: source,
             words,
         };
         let next = StandingStripId(u16::try_from(self.art.len()).ok()?);
-        let id = *self.ids.entry(source).or_insert(next);
-        self.art.entry(id).or_insert_with(|| strip.clone());
+        let id = *self.ids.entry(words_source).or_insert(next);
+        let _ = self.art.entry(id).or_insert_with(|| strip.clone());
         Some(id)
     }
 }
@@ -61,10 +61,10 @@ pub(super) fn from_tables(
             .filter(|(_, (_, item))| matches!(item, DelayItem::Delay(_)))
             .map(|(index, (frame, _))| {
                 let step = Step(u8::try_from(index).map_err(|_| bad())?);
-                let frame = pictures.frames.get(usize::from(frame.0)).ok_or_else(bad)?;
+                let picture = pictures.frames.get(usize::from(frame.0)).ok_or_else(bad)?;
                 Ok((
                     step,
-                    step_art(tables, body, frame, &mut strips).ok_or_else(bad)?,
+                    step_art(tables, body, picture, &mut strips).ok_or_else(bad)?,
                 ))
             })
             .collect::<Result<BTreeMap<_, _>, Refused>>()?;

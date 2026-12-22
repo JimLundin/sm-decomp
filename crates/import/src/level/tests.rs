@@ -7,9 +7,9 @@ fn level(blocks: u16, word: u16, bts: u8, layer2: Option<u16>) -> Vec<u8> {
         bytes.extend(word.to_le_bytes());
     }
     bytes.extend(std::iter::repeat_n(bts, usize::from(blocks)));
-    if let Some(layer2) = layer2 {
+    if let Some(second_layer) = layer2 {
         for _ in 0..blocks {
-            bytes.extend(layer2.to_le_bytes());
+            bytes.extend(second_layer.to_le_bytes());
         }
     }
     bytes

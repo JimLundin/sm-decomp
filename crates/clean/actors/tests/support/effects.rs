@@ -30,7 +30,7 @@ const ROWS: [EffectBankRow; 8] = [
     ),
 ];
 
-pub fn resolve(offer: EffectOffer, cue: CueId) -> EffectOfferResult {
+pub(crate) fn resolve(offer: EffectOffer, cue: CueId) -> EffectOfferResult {
     assert_eq!(offer, EffectOffer::usual(cue));
     let bank = EffectBank::new(ROWS).unwrap();
     EffectSender::new(&bank, OfferCurrent::ENABLED)
@@ -38,10 +38,10 @@ pub fn resolve(offer: EffectOffer, cue: CueId) -> EffectOfferResult {
         .unwrap()
 }
 
-pub type Queues = BTreeMap<SoundGroup, CueQueue>;
+pub(crate) type Queues = BTreeMap<SoundGroup, CueQueue>;
 
 #[derive(Deserialize)]
-pub struct ReportRow(
+pub(crate) struct ReportRow(
     CueId,
     EffectOccasion,
     SoundGroup,
@@ -66,7 +66,7 @@ impl ReportRow {
     }
 }
 
-pub fn check_offers(
+pub(crate) fn check_offers(
     offers: &[EffectOffer],
     reports: &[ReportRow],
     (before, after): (&Queues, &Queues),
@@ -93,10 +93,10 @@ pub fn check_offers(
         &receipts,
     );
     for group in SoundGroup::IN_TURN_ORDER {
-        let expected = after.get(&group).cloned().unwrap_or_default();
+        let expected_group = after.get(&group).cloned().unwrap_or_default();
         let actual = &sender.state().senders[group].queue;
         let field = format!("{group:?} queue");
-        crate::compare(&mut differences, ("Sound", &field), &expected, actual);
+        crate::compare(&mut differences, ("Sound", &field), &expected_group, actual);
     }
     differences
 }

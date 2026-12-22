@@ -276,16 +276,22 @@ fn restore_stopped_station(sources: &super::Sources, row: &str) {
     .unwrap();
     run.edit_room(|(state, ..)| state.station = station);
     assert_eq!(run.view().unwrap().state.station, carried.station);
-    let controller = super::seed_controller(&stopped).unwrap();
+    let stopped_controller = super::seed_controller(&stopped).unwrap();
     assert_eq!(
-        run.through(&mut rows, Playback::new(stopped, controller, 1158..=1261))
-            .unwrap(),
+        run.through(
+            &mut rows,
+            Playback::new(stopped, stopped_controller, 1158..=1261)
+        )
+        .unwrap(),
         (104, Stop::End)
     );
     let flying = rows.record(1261).unwrap();
-    let controller = super::seed_controller(&flying).unwrap();
+    let flying_controller = super::seed_controller(&flying).unwrap();
     let (held, stop) = run
-        .through(&mut rows, Playback::new(flying, controller, 1262..=1270))
+        .through(
+            &mut rows,
+            Playback::new(flying, flying_controller, 1262..=1270),
+        )
         .unwrap();
     assert_eq!((held, stop), (9, Stop::End));
     diagnostic(format_args!(
@@ -371,12 +377,12 @@ fn warning_defeat_is_carried_by_production() {
             crate::replay::hud::expected_countdown_start(&active.wram, &next.wram).unwrap(),
             None,
         );
-        let controller = super::seed_controller(&ready).unwrap();
+        let ready_controller = super::seed_controller(&ready).unwrap();
         let mut before_passage = None;
         let result = run
             .witness_through(
                 &mut rows,
-                Playback::new(ready, controller, COUNTDOWN_START_CUT..=end),
+                Playback::new(ready, ready_controller, COUNTDOWN_START_CUT..=end),
                 |played, cut, _| {
                     assert!(
                         *played.view()?.progress == expected,
@@ -465,10 +471,10 @@ fn review_run(
     use super::declarations::{Admits, Origin};
     use super::{Outcome, Stop};
     let report = played.as_ref().ok();
-    let observed_held = report.map(|report| report.held);
-    let borrowed = report.map(|report| report.borrowed.as_slice());
-    let masked = report.map(|report| report.masked.as_slice());
-    let seed_held = report.map(|report| report.seed_held).unwrap_or_default();
+    let observed_held = report.map(|summary| summary.held);
+    let borrowed = report.map(|summary| summary.borrowed.as_slice());
+    let masked = report.map(|summary| summary.masked.as_slice());
+    let seed_held = report.map(|summary| summary.seed_held).unwrap_or_default();
     let unowned = [
         listed.unowned(Admits::Borrowed, borrowed.unwrap_or_default()),
         listed.unowned(Admits::SeedHeld, seed_held),
@@ -481,12 +487,12 @@ fn review_run(
         Stop::At(run.outcome.clone())
     };
     let boundary = match report {
-        Some(report) if report.held == run.held && report.stop == expected => Verdict::Held,
+        Some(observed) if observed.held == run.held && observed.stop == expected => Verdict::Held,
         Some(_) | None => Verdict::Deviated,
     };
     let labels = |items: &[&str]| items.iter().copied().map(str::to_owned).collect::<Vec<_>>();
-    let borrowed = borrowed.map(labels);
-    let masked = masked.map(labels);
+    let borrowed_labels = borrowed.map(labels);
+    let masked_labels = masked.map(labels);
     let observed_outcome = match played {
         Ok(super::Report {
             stop: Stop::End, ..
@@ -516,8 +522,8 @@ fn review_run(
         observed_outcome,
         unowned: labels(&unowned),
         seed_held: labels(seed_held),
-        borrowed,
-        masked,
+        borrowed: borrowed_labels,
+        masked: masked_labels,
         verdict,
     }
 }
@@ -703,17 +709,16 @@ fn a_stop_with_no_error_is_still_different_from_reaching_the_end() {
 fn reviewed_runs_hold() {
     use super::declarations::{Listed, Listing, PATH};
     use rayon::prelude::*;
-    use std::time::Instant;
 
     let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
     let listed = Listed::read(root).unwrap();
     assert!(!listed.run.is_empty(), "{PATH} lists no run");
     let asked = std::env::var("SM_PLAYED").unwrap_or_default();
-    let asked: Vec<&str> = asked.split_whitespace().collect();
-    let selects = |asked: &str, run: &Listing| asked == run.row || asked == run.name();
-    let unknown: Vec<_> = asked
+    let selectors: Vec<&str> = asked.split_whitespace().collect();
+    let selects = |selector: &str, run: &Listing| selector == run.row || selector == run.name();
+    let unknown: Vec<_> = selectors
         .iter()
-        .filter(|asked| !listed.run.iter().any(|run| selects(asked, run)))
+        .filter(|selector| !listed.run.iter().any(|run| selects(selector, run)))
         .collect();
     assert!(
         unknown.is_empty(),
@@ -729,20 +734,21 @@ fn reviewed_runs_hold() {
         .num_threads(workers)
         .build()
         .unwrap();
+    let review = |run: &Listing| {
+        let (observed, duration) = crate::timing::measured(|| {
+            let played = super::play(&sources, &run.row, run.start, run.end);
+            review_run(&listed, run, played)
+        });
+        (run.name(), observed, duration)
+    };
     let reviewed: Vec<_> = pool.install(|| {
         listed
             .run
             .par_iter()
-            .filter(|run| asked.is_empty() || asked.iter().any(|asked| selects(asked, run)))
-            .map(|run| {
-                let start = Instant::now();
-                let played = super::play(&sources, &run.row, run.start, run.end);
-                (
-                    run.name(),
-                    review_run(&listed, run, played),
-                    start.elapsed(),
-                )
+            .filter(|run| {
+                selectors.is_empty() || selectors.iter().any(|selector| selects(selector, run))
             })
+            .map(review)
             .collect()
     });
     let mut receipt = Receipt {
@@ -1013,12 +1019,15 @@ fn first_spin(
     let movement = outputs.movement.as_ref().unwrap();
     let mut frame = game::production::played::samus::frame_inputs(&inputs, None, energy);
     let waiting = crate::replay::appearance::sounds_waiting(&turn.previous.wram)?;
-    let cues = |frame: &player::PlayerFrame| {
-        let observed = player::appearance_inputs(before.figure, after, movement, frame);
-        let turn = player::appearance::AppearanceFrame::of_play(observed, Some(frame.hurt));
+    let cues = |sample: &player::PlayerFrame| {
+        let observed = player::appearance_inputs(before.figure, after, movement, sample);
+        let turn_frame = player::appearance::AppearanceFrame::of_play(observed, Some(sample.hurt));
         player::appearance::update(
             before.appearance,
-            (&turn, player::appearance::BoostSound::Observed(waiting)),
+            (
+                &turn_frame,
+                player::appearance::BoostSound::Observed(waiting),
+            ),
             &run.played.content().appearance,
             &run.played.rules().appearance,
         )
@@ -1057,12 +1066,12 @@ fn ordinary_running_carries_contact_and_first_wrap() {
     let content = super::ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = rows.witnesses().unwrap();
     let mut run = super::Run::from_record(&seed, &content, &witnesses).unwrap();
-    let (world, content, rules) = room_with_queue(&run);
+    let (world, queued_content, rules) = room_with_queue(&run);
     let queue = world.audio.clone().unwrap();
     run.production = Production::admit_world(
         world,
         Selection::from_fn(|system| system == System::Scene),
-        content.clone(),
+        queued_content.clone(),
         rules.clone(),
     )
     .unwrap();
@@ -1122,7 +1131,7 @@ fn ordinary_running_carries_contact_and_first_wrap() {
     .unwrap();
     assert_eq!((holds, advances), (5, 4));
     assert_eq!(wraps, [14]);
-    let resumed = Production::restore(&run.production.save().unwrap(), content, rules)
+    let resumed = Production::restore(&run.production.save().unwrap(), queued_content, rules)
         .expect("ordinary play changed audio content or camera rules");
     assert_eq!(resumed, run.production);
 }

@@ -148,10 +148,10 @@ const fn item_name(item: MenuItem) -> &'static str {
 }
 
 fn screen((kind, level): &(String, u8)) -> ScreenLight {
-    let level = Level::new(*level).expect("a level 0 to 15");
+    let brightness = Level::new(*level).expect("a level 0 to 15");
     match kind.as_str() {
-        "blank" => ScreenLight::Blank(level),
-        "lit" => ScreenLight::Lit(level),
+        "blank" => ScreenLight::Blank(brightness),
+        "lit" => ScreenLight::Lit(brightness),
         other => panic!("unknown screen {other}"),
     }
 }
@@ -365,18 +365,18 @@ fn compare<T: PartialEq + std::fmt::Debug>(
     expected: Option<&T>,
     actual: Option<&T>,
 ) {
-    if let Some(expected) = expected
-        && Some(expected) != actual
+    if let Some(wanted) = expected
+        && Some(wanted) != actual
     {
-        failures.push(format!("{field}: expected {expected:?}, got {actual:?}"));
+        failures.push(format!("{field}: expected {wanted:?}, got {actual:?}"));
     }
 }
 
 fn reported_frame(report: Option<&FileSelectReport>) -> FrameOfWork {
-    let Some(report) = report else {
+    let Some(observed) = report else {
         return FrameOfWork::Ends;
     };
-    report.frame
+    observed.frame
 }
 
 fn check_reports(failures: &mut Vec<String>, after: &After, reports: &[FileSelectReport]) {
@@ -478,11 +478,11 @@ fn run_from(vector: &Vector, before: &Before, save: &SaveAnswer) -> Vec<String> 
 }
 
 fn run_from_title(vector: &Vector, title: &str, save: &SaveAnswer) -> Vec<String> {
-    let title = TitleState {
+    let title_state = TitleState {
         stage: title_stage(title),
         screen: screen(vector.title_screen.as_ref().expect("the title's screen")),
     };
-    let beginning = begin_after_title(&title, frame_end_of(vector), save, &rules(vector));
+    let beginning = begin_after_title(&title_state, frame_end_of(vector), save, &rules(vector));
     let mut failures = Vec::new();
     match (
         beginning,
@@ -518,10 +518,12 @@ fn vectors() -> vector_file::NonEmpty<Vector> {
 
 #[test]
 fn every_vector_passes() {
-    vector_file::check_cases(vectors().iter().map(|vector| {
-        vector_file::check_source(&vector.id, &vector.source);
+    let _ = vector_file::check_cases(vectors().iter().map(|vector| {
+        vector_file::check_source(&vector.id, &vector.source)
+            .expect("the case source is recognized");
         vector_file::case_result(&vector.id, &run(vector))
-    }));
+    }))
+    .expect("every vector case passes");
 }
 
 #[test]

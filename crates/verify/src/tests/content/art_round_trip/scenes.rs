@@ -106,20 +106,20 @@ fn station(
     let [ship, empty] = &expected.flash;
     tiles::station_drawing(video, MapRegion::Upper, &station.art.ship_front).unwrap();
     tiles::station_drawing(video, MapRegion::Lower, &station.art.empty_map).unwrap();
-    let vram = video.memory.vram.as_slice();
+    let video_vram = video.memory.vram.as_slice();
     check.bytes(
         (Kind::AffineMap, "station draw ship"),
-        lane(&vram[SHIP_MAP], 0),
+        lane(&video_vram[SHIP_MAP], 0),
         &ship.bytes,
     );
     check.bytes(
         (Kind::AffineMap, "station draw blank lower map"),
-        lane(&vram[LOWER_MAP], 0),
+        lane(&video_vram[LOWER_MAP], 0),
         &empty.bytes,
     );
     check.bytes(
         (Kind::AffinePixels, "station redraw preserves pixels"),
-        lane(&vram[..AFFINE_PAGE], 1),
+        lane(&video_vram[..AFFINE_PAGE], 1),
         &pixels.bytes,
     );
 }
@@ -259,8 +259,8 @@ fn warning(check: &mut Check, rom: Lorom<'_>, warning: &Art) {
             warning.foreground.iter().map(|item| &item.patch).collect(),
         ),
     ] {
-        for (id, patch) in patches.into_iter().enumerate() {
-            let id = u16::try_from(id).unwrap();
+        for (index, patch) in patches.into_iter().enumerate() {
+            let id = u16::try_from(index).unwrap();
             let address = origin.wrapping_add(u16::wrapping_mul(id, 7));
             let transfer = warning_transfer(rom, address);
             let written = tiles::warning_sheet(vram, patch).unwrap();

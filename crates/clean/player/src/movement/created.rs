@@ -65,6 +65,6 @@ impl Samus {
 
     pub const fn stand_still_facing_left(&mut self) {
         self.pose = standing_still(Facing::Left);
-        self.choices.record(Some(self.pose));
+        let _ = self.choices.record(Some(self.pose));
     }
 }

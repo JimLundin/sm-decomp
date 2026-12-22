@@ -401,9 +401,9 @@ pub(super) fn decode_tile(words: &[u16]) -> Option<data::assets::art::Tile> {
         return None;
     };
     let mut rows = [[0; TILE_SIDE]; TILE_SIDE];
-    for (row, (&low, &high)) in rows.iter_mut().zip(low.iter().zip(high)) {
-        let [a, b] = low.to_le_bytes();
-        let [c, d] = high.to_le_bytes();
+    for (row, (&low_byte, &high_byte)) in rows.iter_mut().zip(low.iter().zip(high)) {
+        let [a, b] = low_byte.to_le_bytes();
+        let [c, d] = high_byte.to_le_bytes();
         *row = core::array::from_fn(|x| {
             let bit = TILE_SIDE.wrapping_sub(x).wrapping_sub(1);
             ((a >> bit) & 1)
@@ -573,8 +573,8 @@ fn a_later_sprite_reappears_when_the_earlier_pieces_leave_the_scanline() -> Resu
     }
     oam.low[OBJECTS_PER_LINE].y = 7;
     let late_slot = OBJECTS_PER_LINE..33;
-    let rows = |oam: &Oam| {
-        let sprite = SpritePicture::read(&oam_bytes(oam), 0)?;
+    let rows = |memory: &Oam| {
+        let sprite = SpritePicture::read(&oam_bytes(memory), 0)?;
         let tiles = sprite.tiles(late_slot.clone());
         let [tile] = tiles.as_slice() else {
             return Err(data_failure(None, "later sprite in the scanline budget"));
@@ -616,7 +616,7 @@ fn clipping_keeps_the_left_and_top_edges_and_respects_overscan() -> Result<(), O
     };
     oam.high[0] = 0b0000_0101;
 
-    let shown = |oam: &Oam| SpritePicture::read(&oam_bytes(oam), 0);
+    let shown = |memory: &Oam| SpritePicture::read(&oam_bytes(memory), 0);
     let expected = shown(&oam)?;
     assert_eq!(
         expected.placements(0..4),

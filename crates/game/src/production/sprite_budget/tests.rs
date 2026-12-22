@@ -124,7 +124,10 @@ fn a_leftover_write_past_a_full_table_is_refused() {
         batch.write_clipped_puff_x(7),
         Err(Refusal::LeftoverPastTheEnd)
     );
-    let mut batch = from(4);
-    batch.write_clipped_puff_x(7).unwrap();
-    assert_eq!((batch.oam.low[4].x, batch.sprites), (7, SlotsUsed(4)));
+    let mut next_batch = from(4);
+    next_batch.write_clipped_puff_x(7).unwrap();
+    assert_eq!(
+        (next_batch.oam.low[4].x, next_batch.sprites),
+        (7, SlotsUsed(4))
+    );
 }

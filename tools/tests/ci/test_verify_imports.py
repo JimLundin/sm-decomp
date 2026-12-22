@@ -4,16 +4,16 @@ lazy from collections.abc import Iterator
 
 import pytest
 from std.collections import FrozenList
-lazy from std.collections import ReadableSequence
+lazy from std.collections import OrderedSequence
 
-from sm_tools.ci.core.verify_imports import (
+from sm_tools.core.ci.verify_imports import (
     UNREADABLE,
     WHOLE_CRATE,
     Finding,
     RustImportPath,
     findings,
 )
-from sm_tools.ci.shell.verify_imports import main
+from sm_tools.shell.interfaces.ci.verify_imports import main
 
 FILE: Final = "crates/verify/src/replay/case.rs"
 
@@ -45,7 +45,7 @@ def test_the_content_call_and_the_listed_lookups_pass(line: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("line", "paths"),
+    ("line", "import_paths"),
     FrozenList((
         (
             "let art = import::shaft::import(rom.lorom()).unwrap();",
@@ -66,9 +66,10 @@ def test_the_content_call_and_the_listed_lookups_pass(line: str) -> None:
     )),
 )
 def test_any_other_importer_path_is_refused(
-    line: str, paths: ReadableSequence[str]
+    line: str,
+    import_paths: OrderedSequence[str],
 ) -> None:
-    assert FrozenList(refused(line)) == FrozenList(paths)
+    assert FrozenList(refused(line)) == FrozenList(import_paths)
 
 
 def test_a_finding_names_its_file_line_and_path() -> None:

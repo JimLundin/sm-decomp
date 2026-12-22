@@ -7,10 +7,10 @@ from typing import Final
 import pytest
 from checks.runtime.process import ProcessResult, run
 from std.collections import FrozenList, FrozenOrderedDict
-lazy from std.collections import ReadableMapping, ReadableSequence
+lazy from std.collections import OrderedMapping, OrderedSequence
 
-from sm_tools.ci.core.replay_data import INSTALLED, ManifestDigest, Pins, stamp
-from sm_tools.ci.core.steps import (
+from sm_tools.core.ci.replay_data import INSTALLED, ManifestDigest, Pins, stamp
+from sm_tools.core.ci.steps import (
     GUARDS,
     REPLAY,
     TOOLS,
@@ -18,15 +18,19 @@ from sm_tools.ci.core.steps import (
     missing_checks,
     stale_caches,
 )
-from sm_tools.ci.shell.replay_data import FILE_DIGESTS, file_digests, sha256
-from sm_tools.ci.shell.steps import (
+from sm_tools.shell.application.process import timed
+from sm_tools.shell.interfaces.ci.replay_data import (
+    FILE_DIGESTS,
+    file_digests,
+    sha256,
+)
+from sm_tools.shell.interfaces.ci.steps import (
     SourcePart,
     caches,
     rust_source_checks,
     unit_of,
 )
-from sm_tools.shell.process import timed
-from sm_tools.shell.tool_pins.cli import standalone_version
+from sm_tools.shell.interfaces.tool_pins.cli import standalone_version
 
 
 def line(check: str, status: str, *, language: str = "python") -> str:
@@ -93,22 +97,24 @@ UNPROVEN: Final = (
     )),
 )
 def test_verify_requires_complete_results_from_both_parts(
-    records: ReadableSequence[str], status: int, expected: int | None
+    records: OrderedSequence[str],
+    status: int,
+    expected: int | None,
 ) -> None:
-    assert (
-        missing_checks(FrozenList(map(unit_of, records)), status=status)
-        == expected
-    )
+    units = FrozenList(map(unit_of, records))
+    assert missing_checks(units, status=status) == expected
 
 
 def command(
-    root: Path, instruction: str, variables: ReadableMapping[str, str]
+    root: Path,
+    instruction: str,
+    variables: OrderedMapping[str, str],
 ) -> ProcessResult:
     return run(
         executable,
         "-c",
-        f"""from sm_tools.ci.core.replay_data import Pins
-from sm_tools.ci.shell import steps
+        f"""from sm_tools.core.ci.replay_data import Pins
+from sm_tools.shell.interfaces.ci import steps
 raise SystemExit({instruction})
 """,
         cwd=str(root),
@@ -196,7 +202,8 @@ def test_commands_use_the_current_standards_cli() -> None:
 
 
 def required_environment(
-    root: Path, install: Path
+    root: Path,
+    install: Path,
 ) -> FrozenOrderedDict[str, str]:
     return FrozenOrderedDict.of({
         "PATH": pathsep.join((str(root), environ.get("PATH", ""))),
@@ -225,7 +232,7 @@ exec sleep 10
     )
     probe = """
 from os import environ
-from sm_tools.ci.shell.steps import check_environment
+from sm_tools.shell.interfaces.ci.steps import check_environment
 
 environ.pop("GH_TOKEN", None)
 environ.pop("GITHUB_TOKEN", None)
@@ -264,7 +271,9 @@ def toy_install(install: Path) -> Pins:
 
 @pytest.mark.parametrize("nightly", FrozenList((False, True)))
 def test_required_checks_repeat_with_verified_inputs(
-    tmp_path: Path, *, nightly: bool
+    tmp_path: Path,
+    *,
+    nightly: bool,
 ) -> None:
     initialized = run("git", "init", "-q", cwd=str(tmp_path))
     assert initialized.returncode == 0, initialized.stderr
@@ -322,7 +331,9 @@ def test_required_checks_stop_before_running_with_missing_inputs(
 
 
 def cache(
-    number: int, key: str, created: str
+    number: int,
+    key: str,
+    created: str,
 ) -> FrozenOrderedDict[str, object]:
     return FrozenOrderedDict.of({
         "id": number,
@@ -342,11 +353,12 @@ def test_stale_caches_are_those_created_before_the_saved_one() -> None:
         cache(2, "cargo-checks-old", "2026-12-05T10:00:00Z"),
         cache(1, "cargo-checks-older", "2026-12-04T10:00:00Z"),
     )
-    assert FrozenList(stale_caches(caches(listing), "cargo-checks-new")) == (
+    entries = caches(listing)
+    assert FrozenList(stale_caches(entries, "cargo-checks-new")) == (
         2,
         1,
     )
-    assert FrozenList(stale_caches(caches(listing), "cargo-checks-old")) == (1,)
+    assert FrozenList(stale_caches(entries, "cargo-checks-old")) == (1,)
 
 
 def test_no_caches_are_stale_without_the_saved_key() -> None:
@@ -356,7 +368,7 @@ def test_no_caches_are_stale_without_the_saved_key() -> None:
 
 def write_nextest_pin(folder: Path, version: str) -> None:
     _ = (folder / "checks.toml").write_text(
-        f'[tools.NEXTEST]\nversion = "{version}"\ninstall = "cargo install cargo-nextest"\n',
+        f'[budgets]\nfast = 180\nslow = 300\nmutation = 120\ngate = 300\n[tools.NEXTEST]\nversion = "{version}"\ninstall = "cargo install cargo-nextest"\n',
         encoding="utf-8",
     )
 
@@ -425,6 +437,10 @@ def fake_fixture_checker(root: Path, install: Path) -> None:
         root / "uv",
         f"""#!/bin/sh
 set -eu
+if [ "$1" = sync ]; then
+    test -z "${{SM_ROM+x}}"
+    exit 0
+fi
 test "$SM_ROM" = '{install / "sm.smc"}'
 test "$SM_CACHE" = '{install / "cache"}'
 test "$SM_LOCK" = "$PWD/scenarios/locks/lsnes.toml"
@@ -480,6 +496,8 @@ from pathlib import Path
 from sys import argv
 from os import environ
 from tomllib import loads
+if argv[1] == "sync":
+    raise SystemExit(0)
 config = loads(Path("checks.toml").read_text())
 rust, dashboard, python = config["part"]
 assert dashboard == {{"language": "typescript", "path": "dashboard"}}
@@ -516,6 +534,76 @@ if argv[11] == "verify":
     assert done.returncode == 0, done.stderr
     assert (tmp_path / "actions").read_text(encoding="utf-8") == "run\nverify\n"
     assert (tmp_path / "checks.toml").read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    ("records", "status", "expected"),
+    FrozenList((
+        ((line("rules", "passed", language="rust"), terminal("passed")), 0, 0),
+        ((line("rules", "failed", language="rust"), terminal("failed")), 1, 1),
+        (
+            (
+                '{"record":"check","language":"rust","check":"rules","status":"passed","findings":[{"rule":"tuple-ours","message":"example"}]}',
+                terminal("passed"),
+            ),
+            0,
+            2,
+        ),
+        ((line("rules", "passed", language="rust"),), 0, 2),
+        ((line("lint", "passed", language="rust"), terminal("passed")), 0, 2),
+        ((), 0, 2),
+        ((), 7, 7),
+    )),
+)
+def test_rust_audit_requires_a_complete_isolated_rules_run(
+    tmp_path: Path,
+    records: OrderedSequence[str],
+    status: int,
+    expected: int,
+) -> None:
+    fixture_checkout(tmp_path)
+    config = tmp_path / "checks.toml"
+    _ = config.write_text("uncommitted", encoding="utf-8")
+    report = "".join(f"{record}\n" for record in records)
+    write_executable(
+        tmp_path / "uv",
+        f"""#!{executable}
+from os import environ
+from pathlib import Path
+from sys import argv
+from tomllib import loads
+assert not {{"GH_TOKEN", "GITHUB_TOKEN", "SM_ROM", "SM_REPLAY_DATA", "UV_PROJECT_ENVIRONMENT"}} & environ.keys()
+if argv[1] == "sync":
+    assert argv[2:] == ["--locked", "--all-packages", "--all-groups", "--quiet"]
+    Path(".venv").mkdir()
+    raise SystemExit(0)
+assert Path(".venv").is_dir()
+assert argv[5:7] == ["--project", "/s/checks"]
+assert argv[10:] == ["checks", "run", "--static", "."]
+rust, dashboard, python = loads(Path("checks.toml").read_text())["part"]
+assert rust["checks"] == ["rules"] and rust["path"] == "."
+assert python["checks"] == ["lint", "test"]
+assert "checks" not in dashboard
+assert str(Path.cwd().parent / "notes.git") in Path(".git/config").read_text()
+print({report!r}, end="")
+raise SystemExit({status})
+""",
+    )
+    done = command(
+        tmp_path,
+        "steps.simple_step('rust-audit')",
+        FrozenOrderedDict.of({
+            **required_environment(tmp_path, tmp_path / "missing"),
+            "GH_TOKEN": "fixture",
+            "GITHUB_TOKEN": "fixture",
+            "SM_ROM": "private-path",
+            "STANDARDS": "/s",
+            "UV_PROJECT_ENVIRONMENT": "/other",
+        }),
+    )
+    assert done.returncode == expected, done.stderr
+    assert done.stdout == report
+    assert config.read_text(encoding="utf-8") == "uncommitted"
 
 
 @pytest.mark.parametrize(

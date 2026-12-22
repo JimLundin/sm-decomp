@@ -11,19 +11,20 @@ fn cartridge_projection_imports_nonzero_selected_cells() {
     let rom = import::rom::Rom::new(std::fs::read(path).unwrap()).unwrap();
     let assets = crate::replay::cartridge::from_rom(&rom).unwrap();
     let format = Format(assets.save);
-    let rom = rom.lorom();
-    let [count] = *rom
+    let lorom = rom.lorom();
+    let [count] = *lorom
         .read(RomAddress::new(0x81, 0x8131), 1)
         .unwrap()
         .first_chunk()
         .unwrap();
     let pointer = u16::from_le_bytes(
-        *rom.read(RomAddress::new(0x81, 0x82d6), 2)
+        *lorom
+            .read(RomAddress::new(0x81, 0x82d6), 2)
             .unwrap()
             .first_chunk()
             .unwrap(),
     );
-    let list = rom
+    let list = lorom
         .read(RomAddress::new(0x81, pointer), usize::from(count))
         .unwrap();
     let selected = usize::from(list[0]);

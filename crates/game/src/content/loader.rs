@@ -408,12 +408,12 @@ pub fn cells(
 
 pub fn packed_slopes(
     level: &[data::level::Block],
-    width: u16,
+    room_width: u16,
 ) -> Result<PackedSlopes, ContentFault> {
-    let width = NonZeroU16::new(width).ok_or(ContentFault::Geometry)?;
+    let width = NonZeroU16::new(room_width).ok_or(ContentFault::Geometry)?;
     let mut slopes = Vec::new();
-    for (index, block) in level.iter().enumerate() {
-        let index = u16::try_from(index).map_err(|_| ContentFault::Geometry)?;
+    for (position, block) in level.iter().enumerate() {
+        let index = u16::try_from(position).map_err(|_| ContentFault::Geometry)?;
         let BlockKind::Slope(mark) = block.kind else {
             continue;
         };
@@ -458,7 +458,7 @@ pub fn exits(doors: impl IntoIterator<Item = DoorExit>) -> Result<RoomContent, C
 
 pub fn slope_shapes(slopes: &Slopes) -> Result<SlopeShapes, ContentFault> {
     let shapes = slopes.shapes().enumerate().map(|(number, shape)| {
-        let number = u16::try_from(number).map_err(|_| ContentFault::Slope)?;
+        let count = u16::try_from(number).map_err(|_| ContentFault::Slope)?;
         let resolved = match shape {
             Shape::Square(square) => SlopeShape::Square(square.quarters()),
             Shape::Surface(surface) => SlopeShape::Surface {
@@ -473,7 +473,7 @@ pub fn slope_shapes(slopes: &Slopes) -> Result<SlopeShapes, ContentFault> {
                 factor: types::SlopeFactor(surface.factor),
             },
         };
-        Ok((ShapeNumber(number), resolved))
+        Ok((ShapeNumber(count), resolved))
     });
     Ok(SlopeShapes(shapes.collect::<Result<_, _>>()?))
 }

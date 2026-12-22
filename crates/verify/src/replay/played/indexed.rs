@@ -242,7 +242,7 @@ fn room_outputs(
     room.replay(case, |live, turn, _| {
         let cut = turn.cut;
         if cut < first {
-            turn.advance(live)?;
+            let _ = turn.advance(live)?;
             return Ok(());
         }
         let checkpoint = if case.checkpoints == Checkpoints::Required {

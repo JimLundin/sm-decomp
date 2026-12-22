@@ -11,7 +11,7 @@ pub(crate) fn cue<'de, D: Deserializer<'de>>(deserializer: D) -> Result<CueId, D
     match name.as_str() {
         "Spin" => Ok(CueId::PlainSpin),
         "EndSpin" => Ok(CueId::SpinEnded),
-        name => CueId::deserialize(name.into_deserializer()),
+        label => CueId::deserialize(label.into_deserializer()),
     }
 }
 

@@ -45,7 +45,7 @@ impl RoomCells {
         let placements = footprint_cells
             .into_iter()
             .map(|(door, at)| {
-                self.get(at).ok_or(DoorRefusal::Outside(at))?;
+                let _ = self.get(at).ok_or(DoorRefusal::Outside(at))?;
                 Ok((door, at))
             })
             .collect::<Result<Vec<_>, _>>()?;

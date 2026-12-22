@@ -265,10 +265,10 @@ impl RidleyPictureProgram {
             return None;
         };
         let runs = match (*hold, remaining) {
-            (PictureHold::Timed(authored), Some(remaining)) => Some(
+            (PictureHold::Timed(authored), Some(runs_left)) => Some(
                 authored
                     .get()
-                    .checked_sub(remaining.get())?
+                    .checked_sub(runs_left.get())?
                     .saturating_add(1),
             ),
             (PictureHold::Settled, None) => None,

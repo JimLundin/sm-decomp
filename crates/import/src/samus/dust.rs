@@ -13,10 +13,10 @@ pub fn import(rom: Lorom<'_>) -> Result<WallJumpDustArt, Refused> {
     let looks = read
         .word_array::<4>(LOOKS)?
         .map(SpriteAttributes::from_word);
-    let read = read.record("wall-jump dust durations");
-    let initial = read.word(INITIAL_CLOCK)?;
-    let [second, third, fourth] = read.word_array(FOLLOWING_CLOCKS)?;
-    let positive = |time| NonZeroU16::new(time).ok_or_else(|| read.refused(Why::Range));
+    let dust_reader = read.record("wall-jump dust durations");
+    let initial = dust_reader.word(INITIAL_CLOCK)?;
+    let [second, third, fourth] = dust_reader.word_array(FOLLOWING_CLOCKS)?;
+    let positive = |time| NonZeroU16::new(time).ok_or_else(|| dust_reader.refused(Why::Range));
     let first = positive(initial.saturating_sub(1))?;
     Ok(WallJumpDustArt {
         looks,

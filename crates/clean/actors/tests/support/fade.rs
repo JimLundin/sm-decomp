@@ -30,7 +30,7 @@ struct StepsRow {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct FadeStepsVector {
+pub(crate) struct FadeStepsVector {
     pub id: String,
     pub source: Source,
     pub entries: Vec<String>,
@@ -43,7 +43,7 @@ pub struct FadeStepsVector {
 }
 
 impl FadeStepsVector {
-    pub fn check(&self) -> Option<String> {
+    pub(crate) fn check(&self) -> Option<String> {
         let fade = match self.passage {
             PassageRow::Fading {
                 phase: FadePhaseName::Brightening,

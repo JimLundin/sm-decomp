@@ -96,8 +96,8 @@ impl IntroReport {
         if let Some(colours) = &self.colours {
             *palette = colours.clone();
         }
-        if let Some(flash) = flash {
-            flash.apply_to(palette);
+        if let Some(visible) = flash {
+            visible.apply_to(palette);
         }
     }
 

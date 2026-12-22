@@ -38,7 +38,7 @@ pub(super) fn fields(
     }
 
     let area = Bounds::from_clock(clock);
-    let clock = &room_video.clock_picture;
+    let clock_picture = &room_video.clock_picture;
     let context = ClockScene {
         display: &display,
         area,
@@ -49,10 +49,11 @@ pub(super) fn fields(
         ),
     };
     let (mut expected, mut actual) =
-        context.draws(Drawing::Published, &record.oam, &clock.published)?;
+        context.draws(Drawing::Published, &record.oam, &clock_picture.published)?;
     if !publication.publishes() {
         let shadow = record.wram.get(native::SHADOW_OAM).ok_or_else(bad)?;
-        let (native, produced) = context.draws(Drawing::Prepared, shadow, &clock.prepared)?;
+        let (native, produced) =
+            context.draws(Drawing::Prepared, shadow, &clock_picture.prepared)?;
         expected.extend(native);
         actual.extend(produced);
     }
@@ -141,11 +142,11 @@ impl Bounds {
     }
 
     fn contains(self, [x, y, _, attributes, high]: Piece) -> bool {
-        let x = i16::from(x).wrapping_sub(i16::from(high & 1) << 8);
-        let y = i16::from(y.wrapping_sub(self.y).cast_signed());
+        let screen_x = i16::from(x).wrapping_sub(i16::from(high & 1) << 8);
+        let screen_y = i16::from(y.wrapping_sub(self.y).cast_signed());
         (attributes >> 1) & 7 == CLOCK_PALETTE
-            && (-48..48).contains(&x.wrapping_sub(self.x))
-            && (-24..24).contains(&y)
+            && (-48..48).contains(&screen_x.wrapping_sub(self.x))
+            && (-24..24).contains(&screen_y)
     }
 }
 
@@ -188,7 +189,7 @@ fn compose(
         .map(|slot| slot.strict_add(1))
         .unwrap_or_default();
     let extra = pieces.len().min(OAM_SPRITES.saturating_sub(after));
-    context.splice(after..after, pieces.take(extra));
+    let _ = context.splice(after..after, pieces.take(extra));
     selected.extend(after..after.strict_add(extra));
     Ok((encode(context)?, selected))
 }

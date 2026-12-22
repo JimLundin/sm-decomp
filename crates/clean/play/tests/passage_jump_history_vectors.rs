@@ -89,7 +89,7 @@ fn report(draw: RoomDraw) -> Report {
 fn either<T: Copy>(given: Option<T>, both: [T; 2]) -> Vec<T> {
     match (given, both) {
         (Some(value), _) => Vec::from([value]),
-        (None, both) => both.into(),
+        (None, combined) => combined.into(),
     }
 }
 

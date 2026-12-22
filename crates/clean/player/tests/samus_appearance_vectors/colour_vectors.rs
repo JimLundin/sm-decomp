@@ -21,7 +21,7 @@ const PULSING: u8 = 20;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ColourVectors {
+pub(crate) struct ColourVectors {
     observations: Observations,
     invented_palettes: BTreeMap<String, u16>,
     history: vector_file::NonEmpty<History>,
@@ -38,8 +38,8 @@ impl ColourVectors {
             "{name}: expected red within a channel's 0 to 31"
         );
         Palette(std::array::from_fn(|slot| {
-            let slot = u16::try_from(slot).expect("expected a palette slot below 256");
-            Colour::from_channels([red, slot % LEVELS, slot / LEVELS])
+            let palette_slot = u16::try_from(slot).expect("expected a palette slot below 256");
+            Colour::from_channels([red, palette_slot % LEVELS, palette_slot / LEVELS])
         }))
     }
 
@@ -408,10 +408,7 @@ fn every_ordinary_palette_history() {
         assert_ne!(history.source, "", "{}: expected a source", history.id);
         run_history(vectors, history, &library);
     }
-    super::report(format_args!(
-        "{} ordinary dry colour histories passed",
-        vectors.history.len()
-    ));
+    assert!(!vectors.history.is_empty());
 }
 
 #[test]
@@ -464,10 +461,7 @@ fn every_refusal_boundary_leaves_everything() {
             cases = cases.saturating_add(1);
         }
     }
-    super::report(format_args!(
-        "{cases} independent ordinary colour boundary cases passed in {} sets",
-        vectors.boundary.len()
-    ));
+    assert!(cases >= vectors.boundary.len());
 }
 
 #[test]

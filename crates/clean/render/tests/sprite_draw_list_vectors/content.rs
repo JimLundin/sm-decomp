@@ -429,13 +429,13 @@ impl FigureContent {
             "{}",
             self.id
         );
-        let boxes: Vec<[i16; 4]> = figure
+        let bounds: Vec<[i16; 4]> = figure
             .contact_boxes()
             .iter()
             .copied()
             .map(Into::into)
             .collect();
-        assert_eq!(boxes, art.expected_boxes, "{}", self.id);
+        assert_eq!(bounds, art.expected_boxes, "{}", self.id);
     }
 }
 
@@ -630,10 +630,10 @@ fn a_maximum_figure_keeps_exact_piece_counts() {
             0,
         ),
     ];
-    for (request, outcome, writes) in cases {
-        let plan = frame(rules, &order, &[request]);
-        assert_eq!(plan.outcomes, [outcome], "{:?}", request.placing);
-        assert_eq!(plan.writes.len(), writes, "{:?}", request.placing);
+    for (requested, outcome, writes) in cases {
+        let plan = frame(rules, &order, &[requested]);
+        assert_eq!(plan.outcomes, [outcome], "{:?}", requested.placing);
+        assert_eq!(plan.writes.len(), writes, "{:?}", requested.placing);
         assert_eq!(
             plan.writes.last().map(|write| write.piece.0),
             writes.checked_sub(1)

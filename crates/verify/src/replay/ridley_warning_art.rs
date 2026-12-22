@@ -24,10 +24,8 @@ fn check_batch(
     let before = cut(cache, number.wrapping_sub(1));
     let after = cut(cache, number);
     let span = tiles::warning_sheet(drawing, patch).unwrap();
-    assert!(
-        before.vram[span.clone()] != drawing[span.clone()],
-        "{row} {number} held art"
-    );
+    let pending = before.vram[span.clone()] != drawing[span.clone()];
+    assert!(pending, "{row} {number} held art");
     assert!(
         after.vram[span.clone()] == drawing[span],
         "{row} {number} transferred art"
@@ -65,9 +63,9 @@ fn check_text(drawing: &mut [u16], cache: &mut Cache, row: &str, art: &Art) {
             column: u8::try_from(position.x).unwrap(),
             row: u8::try_from(position.y).unwrap(),
         };
-        let span = tiles::warning_letter(drawing, &Letter { place, glyph }).unwrap();
+        let letter_span = tiles::warning_letter(drawing, &Letter { place, glyph }).unwrap();
         assert!(
-            done.vram[span.clone()] == drawing[span],
+            done.vram[letter_span.clone()] == drawing[letter_span],
             "{row} English slot {index}"
         );
     }

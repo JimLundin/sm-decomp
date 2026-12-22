@@ -33,7 +33,7 @@ impl TryFrom<u16> for Slot {
 pub(super) fn word(wram: &[u8], slot: Slot, field: SlotField) -> Result<u16, Outcome> {
     source::ENEMY_DATA
         .word(field, slot.0)
-        .and_then(|field| field.read(wram))
+        .and_then(|definition| definition.read(wram))
         .map_err(|_| data_failure(None, "Ceres actor observation"))
 }
 

@@ -153,11 +153,11 @@ pub(crate) fn actual(
     if let ExplosionStage::Pending(dark) = scene.stage {
         fields.push(quantity("dark", dark.get()));
     }
-    if let Some(output) = output {
+    if let Some(observed) = output {
         if !matches!(scene.stage, ExplosionStage::Pending(_)) {
             fields.extend(drawn(state, hold, content)?);
         }
-        fields.push(ordered_requests(&output.scene.events)?);
+        fields.push(ordered_requests(&observed.scene.events)?);
     } else {
         fields.push(ordered_requests(&[])?);
     }
@@ -218,8 +218,8 @@ fn burst_age(burst: &Burst, track: &BurstTrack) -> Option<i16> {
     let mut prior_passes = 0;
     for (index, row) in track.program().0.iter().enumerate() {
         match row {
-            Step::Show { hold, .. } => {
-                let frames = u32::from(hold.get());
+            Step::Show { hold: duration, .. } => {
+                let frames = u32::from(duration.get());
                 pass = pass.checked_add(frames)?;
                 before = before.checked_add(earlier_frames(index, step.0, frames))?;
             }

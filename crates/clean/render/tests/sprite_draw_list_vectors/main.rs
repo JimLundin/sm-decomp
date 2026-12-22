@@ -231,11 +231,11 @@ fn fixtures() -> DrawListFile {
 }
 
 fn rules(slots: Option<u16>) -> Rules {
-    let Some(slots) = slots else {
+    let Some(selected) = slots else {
         return Rules::REFERENCE;
     };
     Rules {
-        slots: TableSize::new(slots).unwrap(),
+        slots: TableSize::new(selected).unwrap(),
     }
 }
 
@@ -247,10 +247,10 @@ fn named<T: DeserializeOwned>(word: &str) -> T {
 }
 
 fn flip(word: Option<&String>) -> Flip {
-    let Some(word) = word else {
+    let Some(encoded) = word else {
         return Flip::None;
     };
-    named(word)
+    named(encoded)
 }
 
 fn piece_rows(rows: &[PieceRow]) -> Vec<SpritePiece> {
@@ -273,10 +273,10 @@ fn piece_rows(rows: &[PieceRow]) -> Vec<SpritePiece> {
 
 fn figures(rows: &FigureRows) -> BTreeMap<String, SpriteFigure> {
     rows.iter()
-        .map(|(key, rows)| {
+        .map(|(key, entries)| {
             (
                 key.clone(),
-                SpriteFigure::new(piece_rows(rows), Vec::new()).unwrap(),
+                SpriteFigure::new(piece_rows(entries), Vec::new()).unwrap(),
             )
         })
         .collect()
@@ -472,7 +472,7 @@ impl RequestExpectation {
             } => (written, capped, refused),
         };
         let authored = u16::try_from(request.figure.pieces().len()).unwrap();
-        let refused = if request.placing == Placing::Wrapping && refused != 0 {
+        let refused_count = if request.placing == Placing::Wrapping && refused != 0 {
             authored
         } else {
             refused
@@ -480,9 +480,9 @@ impl RequestExpectation {
         let clipped = authored
             .checked_sub(written)
             .and_then(|rest| rest.checked_sub(capped))
-            .and_then(|rest| rest.checked_sub(refused))
+            .and_then(|rest| rest.checked_sub(refused_count))
             .ok_or(OutcomeFault::InvalidCounts(index))?;
-        Ok(counts(clipped, written, capped, refused))
+        Ok(counts(clipped, written, capped, refused_count))
     }
 }
 
@@ -590,7 +590,9 @@ fn check_write_outcomes(
     }
     for (index, (&outcome, count)) in outcomes.iter().zip(written).enumerate() {
         let expected = match outcome {
-            SpriteRequestOutcome::Admitted { written, .. } => written.0,
+            SpriteRequestOutcome::Admitted {
+                written: amount, ..
+            } => amount.0,
             SpriteRequestOutcome::MissingLayer | SpriteRequestOutcome::OutsideWindow => 0,
         };
         assert_eq!(count, expected, "{id}: writes for request {index}");

@@ -220,18 +220,18 @@ impl Cut {
         let drawing = self.drawings.iter().find(
             |drawing| matches!(drawing.art, Art::FlashbackBurst { place: at, .. } if at == place),
         );
-        let Some(drawing) = drawing else {
+        let Some(visible) = drawing else {
             return Some((
                 burst_step_of(burst.clip),
                 burst.clip.hold,
                 BurstImage::Blank(EmptyPicture::Blank),
             ));
         };
-        assert_eq!(drawing.at, burst.at);
+        assert_eq!(visible.at, burst.at);
         Some((
             burst_step_of(burst.clip),
             burst.clip.hold,
-            BurstImage::Drawing(drawing.image),
+            BurstImage::Drawing(visible.image),
         ))
     }
 }

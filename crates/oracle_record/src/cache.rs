@@ -429,7 +429,7 @@ impl Cache {
         };
         let records = File::open(&records_path).map_err(io)?;
         let bytes = records.metadata().map_err(io)?.len();
-        let bytes = usize::try_from(bytes).map_err(|_| CacheError::Io {
+        let length = usize::try_from(bytes).map_err(|_| CacheError::Io {
             path: records_path.clone(),
             error: std::io::ErrorKind::FileTooLarge.into(),
         })?;
@@ -451,7 +451,7 @@ impl Cache {
             entries,
             records: Records {
                 file: records,
-                length: bytes,
+                length,
                 memories: lean::Memories::default(),
                 at: None,
             },
@@ -512,13 +512,13 @@ impl Cache {
             position.saturating_sub(position % lean::KEY_INTERVAL)
         };
         let mut last = None;
-        for entry in self
+        for part in self
             .entries
             .iter()
             .take(position.saturating_add(1))
             .skip(first)
         {
-            last = Some(records.read(entry, bytes)?);
+            last = Some(records.read(part, bytes)?);
         }
         let mut record = last.ok_or(CacheError::OutOfRange(entry.frame))?;
         records.at = Some(position);

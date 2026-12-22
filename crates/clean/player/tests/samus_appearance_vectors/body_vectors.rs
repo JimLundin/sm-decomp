@@ -14,7 +14,7 @@ use types::{Flip, Pair, Parity, PushFrames};
 use super::read_file;
 
 #[derive(Clone, Deserialize)]
-pub struct Look(Figure, u8);
+pub(crate) struct Look(Figure, u8);
 
 impl Look {
     fn look(&self) -> BodyLook {
@@ -117,7 +117,7 @@ impl Art {
 }
 
 #[derive(Default)]
-pub struct ArtContent {
+pub(crate) struct ArtContent {
     pub(super) frames: Vec<(BodyLook, MountedFrame)>,
     pub(super) half_heights: Vec<(Figure, u16)>,
 }
@@ -161,7 +161,7 @@ struct Draw {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct BodyPictureVector {
+pub(crate) struct BodyPictureVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
@@ -176,7 +176,7 @@ pub struct BodyPictureVector {
     missing: BodyLookup,
 }
 
-pub const fn point([x, y]: [u16; 2]) -> Pair<num::Wrapping<u16>> {
+pub(crate) const fn point([x, y]: [u16; 2]) -> Pair<num::Wrapping<u16>> {
     Pair {
         x: num::Wrapping(x),
         y: num::Wrapping(y),
@@ -238,15 +238,12 @@ fn body_picture_vectors() {
     for vector in &file.body_picture {
         vector.run();
     }
-    super::report(format_args!(
-        "{} body picture vectors passed",
-        file.body_picture.len()
-    ));
+    assert!(!file.body_picture.is_empty());
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PushVector {
+pub(crate) struct PushVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
@@ -268,15 +265,12 @@ fn push_at_the_draw_vectors() {
             vector.source
         );
     }
-    super::report(format_args!(
-        "{} push vectors passed",
-        file.push_at_draw.len()
-    ));
+    assert!(!file.push_at_draw.is_empty());
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PassageVector {
+pub(crate) struct PassageVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
@@ -346,8 +340,5 @@ fn passage_body_vectors() {
             assert_eq!(ordinary, set, "{id}: the ordinary body is the same picture");
         }
     }
-    super::report(format_args!(
-        "{} passage vectors passed",
-        file.passage_body.len()
-    ));
+    assert!(!file.passage_body.is_empty());
 }

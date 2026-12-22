@@ -262,7 +262,7 @@ impl FrameAwaitingReply<'_> {
             script: ScriptContext { content, rules },
             report,
         } = self;
-        let rules = *rules;
+        let settings = *rules;
         match state.stage {
             IntroStage::Begins => intro_begins(state, report),
             IntroStage::OpeningLoads => opening_loads(state, music),
@@ -308,7 +308,7 @@ impl FrameAwaitingReply<'_> {
             IntroStage::WaitingForPress if pressed.pressed() => {
                 press_turns_the_page(state, content, report);
             }
-            IntroStage::FadingOut => fade_out(state, rules, report),
+            IntroStage::FadingOut => fade_out(state, settings, report),
             IntroStage::PageOneWaits
             | IntroStage::PageTwoWaits
             | IntroStage::PageThreeWaits
@@ -370,7 +370,7 @@ fn baby_frame(
         },
         ..baby
     });
-    take_picture_events(state, ran.handed, rules, report);
+    let _ = take_picture_events(state, ran.handed, rules, report);
 }
 
 fn caret_frame(
@@ -390,7 +390,7 @@ fn caret_frame(
         },
         ..caret
     });
-    take_picture_events(state, ran.handed, rules, report);
+    let _ = take_picture_events(state, ran.handed, rules, report);
 }
 
 fn page_frame(
@@ -421,7 +421,7 @@ fn eyes_frame(
     };
     let ran = walk(eyes.cursor, &content.eyes[eyes.script]);
     state.eyes = ran.after.map(|cursor| ScriptPlace { cursor, ..eyes });
-    take_picture_events(state, ran.handed, rules, report);
+    let _ = take_picture_events(state, ran.handed, rules, report);
 }
 
 fn show_pictures(state: &IntroState, content: &IntroContent, report: &mut IntroReport) {

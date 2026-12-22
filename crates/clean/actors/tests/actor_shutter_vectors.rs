@@ -56,17 +56,16 @@ struct Suite {
 }
 
 #[derive(Deserialize)]
-#[expect(
-    clippy::enum_variant_names,
-    reason = "the variants are the spec's entry ids"
-)]
 enum Entry {
-    ShutterPlacement,
-    ShutterOpens,
-    ShutterRollback,
+    #[serde(rename = "ShutterPlacement")]
+    Placement,
+    #[serde(rename = "ShutterOpens")]
+    Opens,
+    #[serde(rename = "ShutterRollback")]
+    Rollback,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum Source {
     Constructed,
@@ -110,9 +109,7 @@ enum ShutterBlocking {
 #[serde(deny_unknown_fields)]
 struct Vector {
     id: String,
-    #[expect(dead_code, reason = "the spec test reads the cited entries")]
     entries: Vec<Entry>,
-    #[expect(dead_code, reason = "every Shutter vector is constructed")]
     source: Source,
     takes: Vec<Take>,
     states: Vec<Seen>,
@@ -317,6 +314,11 @@ fn saved_and_loaded(actors: &SupplementaryActors) -> SupplementaryActors {
 
 fn check(vector: &Vector) {
     let id = &vector.id;
+    assert_eq!(vector.source, Source::Constructed, "{id}");
+    assert!(
+        !vector.entries.is_empty(),
+        "{id} must cite its spec entries"
+    );
     let bank = EffectBank::new([DOOR_ROW, SHUTTER_ROW]).unwrap();
     let mut room = Room::fixture(&bank);
     let observed: Vec<Observed> = vector.takes.iter().map(|&take| room.take(take)).collect();
@@ -343,7 +345,7 @@ fn check(vector: &Vector) {
     }
     if let Some(draws) = &vector.draws {
         assert!(
-            draws.iter().all(|&draws| draws == 0),
+            draws.iter().all(|&count| count == 0),
             "{id}: the Shutter takes no random number, so its takes draw none"
         );
     }

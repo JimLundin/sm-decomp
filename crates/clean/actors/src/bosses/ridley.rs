@@ -243,7 +243,7 @@ impl CeresRidley {
 
     #[must_use]
     pub fn restore(self, content: &RidleyContent) -> Option<Self> {
-        self.baby.restore(&content.baby_program)?;
+        let _ = self.baby.restore(&content.baby_program)?;
         let expected = match self.phase {
             RidleyPhase::Roaring { .. } => Some(PictureProgramKind::Roar),
             RidleyPhase::InFlight(_)
@@ -388,13 +388,13 @@ impl CeresRidley {
         finished: GameFrames,
         content: &flyby::FlybyContent,
     ) -> RidleyRun {
-        let Some((state, effects)) = flyby::step(state, finished, content) else {
+        let Some((next_state, effects)) = flyby::step(state, finished, content) else {
             return RidleyRun::handoff(self);
         };
         RidleyRun {
             getaway: Some(effects),
             ..RidleyRun::handoff(Self {
-                phase: RidleyPhase::Getaway(state),
+                phase: RidleyPhase::Getaway(next_state),
                 ..self
             })
         }
@@ -449,7 +449,10 @@ impl CeresRidley {
         };
         let ridley = Self {
             look: None,
-            picture: progress.map(|progress| RidleyPicture { program, progress }),
+            picture: progress.map(|position| RidleyPicture {
+                program,
+                progress: position,
+            }),
             ..self
         };
         let mut run = ridley.waking(
@@ -603,7 +606,10 @@ impl CeresRidley {
                 }
                 PictureSignal::Roar => {}
             });
-        self.picture = next.map(|progress| RidleyPicture { program, progress });
+        self.picture = next.map(|position| RidleyPicture {
+            program,
+            progress: position,
+        });
         self
     }
 
@@ -663,12 +669,12 @@ impl CeresRidley {
 }
 
 fn rising(y: Px, speed: Pair<Speed>, hover_runs: HoverRuns) -> Steered {
-    let speed = Pair {
+    let flight_speed = Pair {
         y: speed.y - RISE_PULL,
         ..speed
     };
     if short_of(y, SLOWS_ABOVE) {
-        return slowed(y, speed, hover_runs);
+        return slowed(y, flight_speed, hover_runs);
     }
-    Steered::flying(FlightPhase::Rising, speed, hover_runs)
+    Steered::flying(FlightPhase::Rising, flight_speed, hover_runs)
 }

@@ -50,7 +50,7 @@ fn run(args: &[String]) -> Result<String, String> {
     if let [lock_path] = args {
         return Lock::read(Path::new(lock_path)).map(|lock| format!("{}\n", lock.rows.len()));
     }
-    let [lock_path, bundle, root, id, options @ ..] = args else {
+    let [lock_path, bundle_path, cache_root, id, options @ ..] = args else {
         return Err(USAGE.to_owned());
     };
     let (requested, report) = match options {
@@ -63,7 +63,7 @@ fn run(args: &[String]) -> Result<String, String> {
     let row = lock
         .row(&RowId(id.clone()))
         .ok_or_else(|| format!("{id}: not in the lock"))?;
-    let bundle = Path::new(bundle);
+    let bundle = Path::new(bundle_path);
     require_pin(&bundle.join("pads").join(format!("{id}.pads")), row.pads)?;
     if let Start::Seed { capture, index } = &row.start {
         let state = bundle
@@ -82,7 +82,7 @@ fn run(args: &[String]) -> Result<String, String> {
         }
     }
 
-    let root = Path::new(root);
+    let root = Path::new(cache_root);
     if !root.join(id).join("lean.txt").is_file() {
         return Err(format!("{id}: no lean cache index"));
     }
@@ -109,7 +109,7 @@ fn run(args: &[String]) -> Result<String, String> {
         return Err(format!("{id}: unindexed cache bytes"));
     }
     for record in cache.records() {
-        record.map_err(invalid)?;
+        let _ = record.map_err(invalid)?;
     }
     if report == WatchReport::Addresses {
         let addresses: Vec<_> = captured.iter().map(|pc| format!("{pc:06x}")).collect();

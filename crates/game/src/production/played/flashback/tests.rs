@@ -92,7 +92,7 @@ fn flashback_admits_a_looping_brain_that_can_continue_after_restore() {
         phase: Phase::Start(RoomBackgroundY(0)),
         drawing: None,
     });
-    direct.advance(start.into()).unwrap();
+    let _ = direct.advance(start.into()).unwrap();
     let play = RoomPlay {
         samus_x: Wrapping(156),
         shots: Vec::new(),

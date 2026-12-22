@@ -331,13 +331,13 @@ fn room_save_uses_effect_rows_independently_of_their_order() {
     first.allowance = CueAllowance::One.cues();
     let mut changed = original;
     changed.effect_bank = EffectBank::new(rows).unwrap();
-    let changed = RoomAdmission::new(changed, rules).unwrap();
+    let admission = RoomAdmission::new(changed, rules).unwrap();
     assert_eq!(
-        changed.restore(&saved).err(),
+        admission.restore(&saved).err(),
         Some(AdmissionFault::ContentChanged)
     );
     assert!(
-        changed
+        admission
             .admit((room, Box::new(video), None, clock(), progress))
             .is_ok()
     );

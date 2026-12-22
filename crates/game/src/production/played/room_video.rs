@@ -285,7 +285,8 @@ impl RoomVideo {
         &mut self,
         standing: Option<&data::assets::samus::body::Standing>,
     ) -> Result<(), Fault> {
-        self.video
+        let _ = self
+            .video
             .publish_standing_strips(standing)
             .map_err(Fault::StandingPicture)?;
         if let Some(platform) = self.pending_platform.take() {
@@ -321,7 +322,7 @@ impl RoomVideo {
 
     #[must_use]
     pub fn standard_bg3(&self) -> Option<&[u16]> {
-        self.standard_objects?;
+        let _ = self.standard_objects?;
         self.video
             .memory
             .vram

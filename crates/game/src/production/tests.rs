@@ -249,7 +249,7 @@ fn restore_refuses_other_rules_content_and_incomplete_state() {
     );
     let mut corrupted = production.save().unwrap();
     let mut bytes = corrupted.state.into_vec();
-    bytes.pop();
+    let _ = bytes.pop();
     corrupted.state = canonical::CheckpointBytes::from_raw(bytes);
     let (_, mut changed_content, mut changed_rules) = movement();
     let content_values = &mut changed_content;
@@ -314,7 +314,7 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
     seed.run.dash = Wrapping(65536);
     seed.run.dashing = player::movement::Dashing::On;
     let world = empty_world();
-    let world = &world;
+    let current_world = &world;
 
     for (button, aim, dash, dashing) in [
         (
@@ -339,16 +339,16 @@ fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
                     pressed: button,
                     ..stimuli()
                 },
-                world,
+                current_world,
             ))
             .unwrap();
         let after = production.world().movement.as_ref().unwrap();
-        let outputs = outputs.movement.unwrap();
+        let movement = outputs.movement.unwrap();
         assert_eq!(after.pose, player::pose::Pose { aim, ..seed.pose });
         assert_eq!(after.run.dash, dash);
         assert_eq!(after.run.dashing, dashing);
         assert_eq!(
-            outputs.dash.lost,
+            movement.dash.lost,
             match dashing {
                 player::movement::Dashing::Off => player::appearance::DashEnd::Lost,
                 player::movement::Dashing::On => player::appearance::DashEnd::Kept,
@@ -370,10 +370,9 @@ fn the_rooms_refusal_reaches_the_caller_and_leaves_her_state() {
     let before = production.clone();
     let world = terrain(32, vec![types::room_cell::CellKind::Air; 32]);
     let refused = production.advance(movement_frame(stimuli(), &world));
-    let Err(ProductionFault::Movement(player::movement::Unmoved::Refused(refused))) = refused
-    else {
+    let Err(ProductionFault::Movement(player::movement::Unmoved::Refused(reason))) = refused else {
         panic!("a refused frame: {refused:?}");
     };
-    assert_eq!(refused.reason, tilemap::MotionRefusal::Outside);
+    assert_eq!(reason.reason, tilemap::MotionRefusal::Outside);
     assert_eq!(production, before);
 }

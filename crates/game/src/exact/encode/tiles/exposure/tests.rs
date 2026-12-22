@@ -19,9 +19,9 @@ fn column(first: u16, wrapped: u16) -> ColumnUpload {
         ..ColumnUpload::default()
     };
     for (index, (left, right)) in upload.left.iter_mut().zip(&mut upload.right).enumerate() {
-        let index = u16::try_from(index).unwrap_or_default();
-        *left = entry(0x100_u16.wrapping_add(index));
-        *right = entry(0x200_u16.wrapping_add(index));
+        let tile_index = u16::try_from(index).unwrap_or_default();
+        *left = entry(0x100_u16.wrapping_add(tile_index));
+        *right = entry(0x200_u16.wrapping_add(tile_index));
     }
     upload
 }
@@ -40,9 +40,9 @@ fn row(first: u16, wrapped: u16) -> RowUpload {
         ..RowUpload::default()
     };
     for (index, (top, bottom)) in upload.top.iter_mut().zip(&mut upload.bottom).enumerate() {
-        let index = u16::try_from(index).unwrap_or_default();
-        *top = entry(0x300_u16.wrapping_add(index));
-        *bottom = entry(0x400_u16.wrapping_add(index));
+        let tile_index = u16::try_from(index).unwrap_or_default();
+        *top = entry(0x300_u16.wrapping_add(tile_index));
+        *bottom = entry(0x400_u16.wrapping_add(tile_index));
     }
     upload
 }

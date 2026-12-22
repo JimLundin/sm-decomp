@@ -35,14 +35,14 @@ impl ActorDrawVisit {
         radius: u16,
         view: PreScrollView,
     ) -> Option<Self> {
-        let shown = shown?;
-        let centre = shown.anchor.into();
+        let visible = shown?;
+        let centre = visible.anchor.into();
         if participation == Participation::Skipped || !overlay_in_view(centre, radius, view) {
             return None;
         }
         Some(Self {
             centre,
-            figure: shown.figure,
+            figure: visible.figure,
         })
     }
 
@@ -62,8 +62,8 @@ impl ActorDrawVisit {
 
 fn overlay_in_view(centre: RoomPoint, radius: u16, view: PreScrollView) -> bool {
     let relative = centre.relative_to(view.0);
-    let radius = i32::from(radius);
-    (radius.saturating_neg()..=OVERLAY_RIGHT.saturating_add(radius))
+    let extent = i32::from(radius);
+    (extent.saturating_neg()..=OVERLAY_RIGHT.saturating_add(extent))
         .contains(&i32::from(relative.x))
         && (OVERLAY_TOP..=OVERLAY_BOTTOM).contains(&relative.y)
 }
@@ -113,7 +113,7 @@ impl<'figure> ActorPictures<'figure> {
         for (at, turn) in mounted {
             let vent = actors.mounted_vent_mut(at)?;
             let request = vent_picture(vent, turn, views, (content, || style(at)));
-            vents.extend(request.map(|request| (at, request)));
+            vents.extend(request.map(|pending| (at, pending)));
         }
         Some(Self {
             overlay: picture,

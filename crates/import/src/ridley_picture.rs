@@ -96,15 +96,19 @@ fn wings(
     read: Reader<'_>,
     side: usize,
 ) -> Result<[SpriteFigure; actors::bosses::ridley::art::WING_BEATS], Refused> {
-    let read = read.record("Ceres Ridley wings");
+    let wings_reader = read.record("Ceres Ridley wings");
     let counts = [6, 5, 3, 3, 5, 6, 5, 3, 3, 5];
     maps(
-        read,
+        wings_reader,
         counts.into_iter().enumerate().map(|(beat, count)| {
             let index = side.saturating_mul(counts.len()).saturating_add(beat);
             simple(
-                read,
-                pointer(read, Place::new(BANK, WINGS), index.saturating_mul(2))?,
+                wings_reader,
+                pointer(
+                    wings_reader,
+                    Place::new(BANK, WINGS),
+                    index.saturating_mul(2),
+                )?,
                 count,
             )
         }),

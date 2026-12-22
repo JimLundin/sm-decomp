@@ -15,6 +15,6 @@ impl program::Owner<IntroPictures> for PictureTurn {
     }
 }
 
-pub fn walk(cursor: Cursor, script: &Script) -> program::Ran<'_, IntroPictures> {
+pub(crate) fn walk(cursor: Cursor, script: &Script) -> program::Ran<'_, IntroPictures> {
     program::run(cursor, script, &mut PictureTurn)
 }

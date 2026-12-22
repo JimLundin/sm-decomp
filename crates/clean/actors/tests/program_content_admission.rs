@@ -76,11 +76,13 @@ fn reading_ridley_pictures_rebuilds_the_lift_show_and_checks_each_program() {
     missing_lift
         .0
         .retain(|row| !matches!(row, Step::Signal(PictureSignal::Lift(_))));
-    for (roar, takeoff) in [(takeoff(), takeoff()), (roar(), missing_lift)] {
+    for (offered_roar, offered_takeoff) in [(takeoff(), takeoff()), (roar(), missing_lift)] {
         rejected::<RidleyPictures>(
             Pictures {
-                roar_picture: PictureRows { rows: roar },
-                takeoff_picture: PictureRows { rows: takeoff },
+                roar_picture: PictureRows { rows: offered_roar },
+                takeoff_picture: PictureRows {
+                    rows: offered_takeoff,
+                },
             },
             "invalid Ridley picture programs",
         );
@@ -116,9 +118,9 @@ fn reading_a_pad_requires_ordered_shows_and_a_return() {
     let mut rows = custom.rows().clone();
     rows.0.insert(1, Step::Goto(StepIndex(0)));
     rejected::<PadProgram>(rows, "invalid pad program");
-    let mut rows = custom.rows().clone();
-    *rows.0.last_mut().unwrap() = Step::Goto(StepIndex(1));
-    rejected::<PadProgram>(rows, "invalid pad program");
+    let mut custom_rows = custom.rows().clone();
+    *custom_rows.0.last_mut().unwrap() = Step::Goto(StepIndex(1));
+    rejected::<PadProgram>(custom_rows, "invalid pad program");
 }
 
 #[test]
@@ -129,9 +131,9 @@ fn reading_an_overlay_requires_one_show_and_its_return() {
     let mut rows = overlay.rows().clone();
     rows.0.insert(0, rows.0[0].clone());
     rejected::<OverlayProgram>(rows, "invalid overlay program");
-    let mut rows = overlay.rows().clone();
-    rows.0.pop();
-    rejected::<OverlayProgram>(rows, "invalid overlay program");
+    let mut overlay_rows = overlay.rows().clone();
+    let _ = overlay_rows.0.pop();
+    rejected::<OverlayProgram>(overlay_rows, "invalid overlay program");
 }
 
 #[test]
@@ -140,11 +142,11 @@ fn reading_a_vent_requires_authored_puffs_followed_by_rest_and_return() {
     round_trip(content.clone());
 
     let mut rows = content.programs[VentFacing::Down].rows().clone();
-    rows.0.remove(0);
+    let _ = rows.0.remove(0);
     rejected::<VentProgram>(rows, "invalid vent program");
 
-    let mut rows = content.programs[VentFacing::Up].rows().clone();
-    let authored_hold = rows
+    let mut up_rows = content.programs[VentFacing::Up].rows().clone();
+    let authored_hold = up_rows
         .0
         .iter_mut()
         .find_map(|row| {
@@ -156,9 +158,9 @@ fn reading_a_vent_requires_authored_puffs_followed_by_rest_and_return() {
         })
         .unwrap();
     *authored_hold = VentHold::Rest;
-    rejected::<VentProgram>(rows, "invalid vent program");
+    rejected::<VentProgram>(up_rows, "invalid vent program");
 
-    let mut rows = content.programs[VentFacing::Left].rows().clone();
-    *rows.0.last_mut().unwrap() = Step::Goto(StepIndex(1));
-    rejected::<VentProgram>(rows, "invalid vent program");
+    let mut left_rows = content.programs[VentFacing::Left].rows().clone();
+    *left_rows.0.last_mut().unwrap() = Step::Goto(StepIndex(1));
+    rejected::<VentProgram>(left_rows, "invalid vent program");
 }

@@ -1,0 +1,16 @@
+[tool.uv]
+required-version = "==0.13.8"
+constraint-dependencies = ["ast-grep-cli==0.42.1"]
+override-dependencies = ["std[protobuf,shell,yaml]"]
+
+[tool.uv.workspace]
+members = ["tools"]
+
+[tool.uv.sources]
+checks = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "checks", rev = "0a33fa075a659d91bcf6d31df2ff29f3a80e7ef5" }
+standards-cli = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/cli", rev = "0a33fa075a659d91bcf6d31df2ff29f3a80e7ef5" }
+standards-python = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/python", rev = "0a33fa075a659d91bcf6d31df2ff29f3a80e7ef5" }
+standards-rust = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/rust", rev = "0a33fa075a659d91bcf6d31df2ff29f3a80e7ef5" }
+standards-typescript = { git = "https://github.com/orchestra-dev/standards.git", subdirectory = "packages/typescript", rev = "0a33fa075a659d91bcf6d31df2ff29f3a80e7ef5" }
+librarian = { git = "https://github.com/orchestra-dev/librarian.git", rev = "e57b6b3f987e503bdc1f901f30abd2be46dbc976" }
+std = { git = "https://github.com/orchestra-dev/std.git", rev = "ec27747999def928ce8abb192e983940399e2825" }

@@ -1,4 +1,4 @@
-pub mod program;
+pub(crate) mod program;
 
 use actors::bosses::ridley::outcome::CeresDefeat;
 use actors::population::stage::Stage;
@@ -49,7 +49,7 @@ enum PhaseName {
 
 #[derive(Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct WarningRow {
+pub(crate) struct WarningRow {
     phase: PhaseName,
     glow: u8,
     loaded: Option<usize>,
@@ -180,7 +180,7 @@ struct GlyphRow(u16, u16, String);
 
 #[derive(Deserialize)]
 #[serde(untagged)]
-pub enum EnglishCellRow {
+pub(crate) enum EnglishCellRow {
     Letter(u16, u16, String),
     Blank(u16, u16),
 }
@@ -192,7 +192,7 @@ enum EscapeStageRow {
 
 #[derive(Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct WarningEffectsRow {
+pub(crate) struct WarningEffectsRow {
     colour_copy: Option<Vec<[u8; 4]>>,
     art: Option<Vec<String>>,
     heading: Option<TextWrite>,
@@ -206,7 +206,7 @@ pub struct WarningEffectsRow {
     countdown: Option<[u8; 2]>,
 }
 
-pub const fn foreground() -> WarningForeground {
+pub(crate) const fn foreground() -> WarningForeground {
     WarningForeground {
         palette_zero: WarningColourPair {
             slot_one: Colour::new(1).unwrap(),
@@ -228,7 +228,7 @@ const REFERENCE_SUBTITLE_DELAY: Frames = Frames::of::<32>();
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct WarningReference {
+pub(crate) struct WarningReference {
     pub text: Vec<EnglishCellRow>,
 }
 
@@ -294,7 +294,7 @@ const fn alternating_stroke(printed: usize) -> Option<WarningStroke> {
 }
 
 #[derive(Deserialize)]
-pub enum Art {
+pub(crate) enum Art {
     SpriteA,
     SpriteB,
     BackgroundA,
@@ -351,7 +351,7 @@ fn record_colours(
             let look = content
                 .glow_palettes
                 .iter()
-                .position(|colours| slots == [(1, colours[0]), (2, colours[1]), (3, colours[2])])
+                .position(|pair| slots == [(1, pair[0]), (2, pair[1]), (3, pair[2])])
                 .unwrap();
             row.glow_palette = Some(u8::try_from(look).unwrap());
         }
@@ -453,19 +453,19 @@ fn effects_row(
     row
 }
 
-pub fn run(
+pub(crate) fn run(
     before: &WarningRow,
     inputs: WarningInputs,
     art: Option<&[Vec<Art>]>,
     text: &[EnglishCellRow],
 ) -> (WarningRow, WarningEffectsRow) {
     let fallback = [Vec::from([Art::SpriteA])];
-    let art: Vec<_> = art
+    let pictures: Vec<_> = art
         .unwrap_or(&fallback)
         .iter()
         .map(|batch| art_run(batch))
         .collect();
-    let schedule: Vec<_> = art.iter().map(Vec::as_slice).collect();
+    let schedule: Vec<_> = pictures.iter().map(Vec::as_slice).collect();
     let lettering = english_cells(text);
     let heading = [PositionedGlyph {
         cell: Pair { x: 11, y: 6 },
@@ -499,7 +499,7 @@ pub fn run(
     )
 }
 
-pub fn escape_activation_survives_restore() {
+pub(crate) fn escape_activation_survives_restore() {
     let art = [WarningArtUpdate {
         sheet: WarningSheet::Sprites,
         first_tile: 0,
@@ -543,13 +543,13 @@ pub fn escape_activation_survives_restore() {
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
-pub struct ScheduleAfter {
+pub(crate) struct ScheduleAfter {
     schedule: Vec<Vec<String>>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ScheduleVector {
+pub(crate) struct ScheduleVector {
     pub id: String,
     pub source: super::source::Source,
     pub entries: Vec<String>,
@@ -563,7 +563,7 @@ pub struct ScheduleVector {
 }
 
 impl ScheduleVector {
-    pub fn check(&self) -> Option<String> {
+    pub(crate) fn check(&self) -> Option<String> {
         let actual = ScheduleAfter {
             schedule: actors::warning::schedule::warning_schedule(&self.sprites, &self.foreground)
                 .into_iter()

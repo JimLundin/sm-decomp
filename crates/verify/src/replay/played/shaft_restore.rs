@@ -120,11 +120,11 @@ fn check_admission(live: &Run<'_>) {
         admit(content, live.played.rules().clone()).restore(&saved),
         Err(AdmissionFault::ContentChanged)
     );
-    let mut content = live.played.content().clone();
-    let graphics = std::sync::Arc::make_mut(content.graphics.as_mut().unwrap());
+    let mut live_content = live.played.content().clone();
+    let graphics = std::sync::Arc::make_mut(live_content.graphics.as_mut().unwrap());
     graphics.shaft.overlay.0.first_mut().unwrap().0[0][0] ^= 1;
     assert_eq!(
-        admit(content, live.played.rules().clone()).restore(&saved),
+        admit(live_content, live.played.rules().clone()).restore(&saved),
         Err(AdmissionFault::ContentChanged)
     );
     let mut rules = live.played.rules().clone();
@@ -136,7 +136,7 @@ fn check_admission(live: &Run<'_>) {
     let mut corrupt = current.state.clone();
     corrupt.station.escape_shaft.as_mut().unwrap().rotation.next =
         live.played.content().shaft_track.as_ref().unwrap().len();
-    let saved = live
+    let live_saved = live
         .played
         .save((
             &corrupt,
@@ -147,7 +147,7 @@ fn check_admission(live: &Run<'_>) {
         ))
         .unwrap();
     assert_eq!(
-        live.played.restore(&saved),
+        live.played.restore(&live_saved),
         Err(AdmissionFault::Played(Fault::Actor(
             ActorFault::SHAFT_CURSOR
         )))

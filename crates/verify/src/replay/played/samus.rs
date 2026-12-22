@@ -151,7 +151,7 @@ fn phase_after_push(before: &Samus, after: &Samus, run: RunAfterPush) -> Phase {
         {
             Phase::Ground
         }
-        (_, _, phase) => phase,
+        (_, _, current) => current,
     }
 }
 
@@ -161,8 +161,8 @@ fn knockback(knockback: player::movement::Knockback) -> Result<Observation, Outc
         side,
         push,
     } = knockback;
-    let side = push.map(|_| side);
-    Observation::encoded("movement.knockback", &(time_left, side, push))
+    let push_side = push.map(|_| side);
+    Observation::encoded("movement.knockback", &(time_left, push_side, push))
 }
 
 fn run(run: &player::movement::Run) -> Result<Observation, Outcome> {
@@ -173,12 +173,12 @@ fn run(run: &player::movement::Run) -> Result<Observation, Outcome> {
         dash,
         dashing,
     } = run;
-    let way = if *carry == player::movement::Carry::CarriesOn {
+    let next_way = if *carry == player::movement::Carry::CarriesOn {
         Some(way)
     } else {
         None
     };
-    Observation::encoded("movement.run", &(speed, way, carry, dash, dashing))
+    Observation::encoded("movement.run", &(speed, next_way, carry, dash, dashing))
 }
 
 #[cfg(test)]

@@ -331,10 +331,10 @@ fn record_of(settings: &DisplaySettings) -> DisplayRecord {
 }
 
 fn starting_display(record: Option<&DisplayRecord>) -> DisplaySettings {
-    let Some(record) = record else {
+    let Some(recorded) = record else {
         return settings(&base_display());
     };
-    settings(record)
+    settings(recorded)
 }
 
 fn base_display() -> DisplayRecord {
@@ -379,10 +379,10 @@ fn explored(visited: &[u16], mapped: MapAvailability) -> ExploredMap {
 }
 
 fn crateria_map(stored: Option<&StoredRecord>) -> ExploredMap {
-    let Some(stored) = stored else {
+    let Some(saved) = stored else {
         return explored(&[3, 7], MapAvailability::Unmapped);
     };
-    explored(&stored.visited, stored.mapped)
+    explored(&saved.visited, saved.mapped)
 }
 
 fn map_of(tile: u16, row: u8, priority: CellPriority) -> PreparedMap {
@@ -394,10 +394,10 @@ fn map_of(tile: u16, row: u8, priority: CellPriority) -> PreparedMap {
 }
 
 fn queued_colour(colour: Option<Colour>) -> Maybe<[u16; 3]> {
-    let Some(colour) = colour else {
+    let Some(value) = colour else {
         return Maybe::None(NoneWord::None);
     };
-    Maybe::Some(colour.channels())
+    Maybe::Some(value.channels())
 }
 
 fn colour([red, green, blue]: [u16; 3]) -> Colour {
@@ -487,7 +487,7 @@ impl Run {
                     next: settings,
                 };
                 assert_eq!(hud.accepted, hud.length, "the HUD upload is whole");
-                advance_random(&mut self.around.random);
+                let _ = advance_random(&mut self.around.random);
                 self.around.queued_sprites = 0;
                 self.around.hud_uploads_carried_out =
                     self.around.hud_uploads_carried_out.wrapping_add(1);
@@ -568,13 +568,14 @@ fn expand(runs: &[RunRecord], before: &PreparedMap) -> Vec<MapCell> {
     cells
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "each field's value is built for its one comparison"
-)]
-fn check<T: PartialEq + std::fmt::Debug>(id: &str, field: &str, expected: Option<T>, actual: T) {
-    if let Some(expected) = expected {
-        assert_eq!(actual, expected, "{id}: {field}");
+fn check<T: PartialEq + std::fmt::Debug + ?Sized>(
+    id: &str,
+    field: &str,
+    expected: Option<&T>,
+    actual: &T,
+) {
+    if let Some(wanted) = expected {
+        assert_eq!(actual, wanted, "{id}: {field}");
     }
 }
 
@@ -583,19 +584,19 @@ fn check_load(id: &str, after: &After, run: &Run) {
     check(
         id,
         "area",
-        after.area.as_deref().map(area),
-        state.selection.area,
+        after.area.as_deref().map(area).as_ref(),
+        &state.selection.area,
     );
     check(
         id,
         "entrance",
-        after.entrance.as_deref().map(entrance),
-        state.selection.entrance,
+        after.entrance.as_deref().map(entrance).as_ref(),
+        &state.selection.entrance,
     );
     let visited: Vec<u16> = state.explored.explored.iter().map(|cell| cell.0).collect();
-    check(id, "visited", after.visited.clone(), visited);
+    check(id, "visited", after.visited.as_ref(), &visited);
     let mapped = state.explored.available;
-    check(id, "mapped", after.mapped, mapped);
+    check(id, "mapped", after.mapped.as_ref(), &mapped);
     let (phase, upload) = match state.phase {
         LoadPhase::Pending => ("Pending", Maybe::None(NoneWord::None)),
         LoadPhase::Sprites(progress) => ("Sprites", Maybe::Some(upload_record(progress.upload()))),
@@ -604,8 +605,8 @@ fn check_load(id: &str, after: &After, run: &Run) {
     check(id, "phase", after.phase.as_deref(), phase);
     check(id, "upload", after.upload.as_ref(), &upload);
     let uploaded: Vec<String> = state.finished.iter().map(|c| format!("{c:?}")).collect();
-    check(id, "uploaded", after.uploaded.clone(), uploaded);
-    check(id, "refused", after.refused, run.around.refused);
+    check(id, "uploaded", after.uploaded.as_ref(), &uploaded);
+    check(id, "refused", after.refused.as_ref(), &run.around.refused);
 }
 
 fn check_view(id: &str, after: &After, run: &Run) {
@@ -613,20 +614,20 @@ fn check_view(id: &str, after: &After, run: &Run) {
     check(
         id,
         "display",
-        after.display.clone(),
-        record_of(&state.display.live),
+        after.display.as_ref(),
+        &record_of(&state.display.live),
     );
     check(
         id,
         "next_display",
-        after.next_display.clone(),
-        record_of(&state.display.next),
+        after.next_display.as_ref(),
+        &record_of(&state.display.next),
     );
     check(
         id,
         "live_colour",
-        after.live_colour,
-        state.colours.backdrop.channels(),
+        after.live_colour.as_ref(),
+        &state.colours.backdrop.channels(),
     );
     let queued = queued_colour(state.colours.queued);
     check(id, "next_colour", after.next_colour.as_ref(), &queued);
@@ -649,27 +650,22 @@ fn check_view(id: &str, after: &After, run: &Run) {
 
 fn check_surroundings(id: &str, after: &After, run: &Run) {
     let around = &run.around;
-    check(id, "room", after.room.clone(), around.room.clone());
-    check(id, "count", after.count, around.count);
-    check(id, "energy", after.energy, around.energy);
-    check(id, "camera", after.camera, around.camera);
-    check(id, "samus", after.samus, around.samus);
-    check(id, "affine", after.affine.clone(), around.affine.clone());
-    check(
-        id,
-        "published",
-        after.published.clone(),
-        around.published.clone(),
-    );
-    check(id, "objects", after.objects.clone(), around.objects.clone());
+    check(id, "room", after.room.as_ref(), &around.room);
+    check(id, "count", after.count.as_ref(), &around.count);
+    check(id, "energy", after.energy.as_ref(), &around.energy);
+    check(id, "camera", after.camera.as_ref(), &around.camera);
+    check(id, "samus", after.samus.as_ref(), &around.samus);
+    check(id, "affine", after.affine.as_ref(), &around.affine);
+    check(id, "published", after.published.as_ref(), &around.published);
+    check(id, "objects", after.objects.as_ref(), &around.objects);
     check(
         id,
         "queued_sprites",
-        after.queued_sprites,
-        around.queued_sprites,
+        after.queued_sprites.as_ref(),
+        &around.queued_sprites,
     );
-    check(id, "palette", after.palette.clone(), around.palette.clone());
-    check(id, "random", after.random, around.random.number.0);
+    check(id, "palette", after.palette.as_ref(), &around.palette);
+    check(id, "random", after.random.as_ref(), &around.random.number.0);
 }
 
 fn run_vector(vector: &Vector) {
@@ -703,10 +699,12 @@ fn vectors() -> vector_file::NonEmpty<Vector> {
 #[test]
 fn every_vector_passes() {
     let vectors = vectors();
-    vector_file::for_each_case(&vectors, |vector| {
-        vector_file::check_source(&vector.id, &vector.source);
+    let _ = vector_file::for_each_case(&vectors, |vector| {
+        vector_file::check_source(&vector.id, &vector.source)
+            .expect("the case source is recognized");
         run_vector(vector);
-    });
+    })
+    .expect("every vector case passes");
 }
 
 #[test]

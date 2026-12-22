@@ -43,9 +43,12 @@ fn warning_sign_samples_the_ink_and_its_published_colours() -> Result<(), Outcom
     assert_eq!(check(&glyph), Err(difference(1284, "ridley.warning.text")));
 
     let mut restored = run.restore_room(1284)?;
-    let controller = seed_controller(&heading)?;
+    let heading_controller = seed_controller(&heading)?;
     assert_eq!(
-        restored.through(&mut rows, Playback::new(heading, controller, 1285..=1413))?,
+        restored.through(
+            &mut rows,
+            Playback::new(heading, heading_controller, 1285..=1413)
+        )?,
         (129, Stop::End)
     );
     Ok(())
@@ -64,9 +67,12 @@ fn warning_clock_checks_visible_art_and_the_held_publication() -> Result<(), Out
     );
     let exposure = rows.record(1603)?;
     check_short_sheet(run.view()?.video, &exposure, &carried)?;
-    let controller = seed_controller(&exposure)?;
+    let exposure_controller = seed_controller(&exposure)?;
     assert_eq!(
-        run.through(&mut rows, Playback::new(exposure, controller, 1604..=1610))?,
+        run.through(
+            &mut rows,
+            Playback::new(exposure, exposure_controller, 1604..=1610)
+        )?,
         (7, Stop::End)
     );
     let before = rows.record(1610)?;
@@ -104,20 +110,23 @@ fn warning_clock_checks_visible_art_and_the_held_publication() -> Result<(), Out
     );
 
     let mut resumed = run.restore_room(1610)?;
-    let controller = seed_controller(&before)?;
+    let prior_controller = seed_controller(&before)?;
     rows.replay(
-        Playback::new(before, controller, 1611..=1613),
+        Playback::new(before, prior_controller, 1611..=1613),
         (),
         |(), turn, _| {
-            turn.advance_checked(&mut resumed)?;
+            let _ = turn.advance_checked(&mut resumed)?;
             if turn.cut == 1611 {
-                let countdown = begun(turn.current)?;
+                let current_countdown = begun(turn.current)?;
                 let mut stale = resumed.view()?.video.clone();
                 stale.clock_picture.published.clone_from(&pending);
                 let (expected, actual) = clock::fields(
                     turn.current,
                     &stale,
-                    (countdown, rooms::doors::PassagePublication::Publishes),
+                    (
+                        current_countdown,
+                        rooms::doors::PassagePublication::Publishes,
+                    ),
                 )?;
                 assert_eq!(
                     compared(1611, &expected, &actual),
@@ -139,8 +148,8 @@ fn check_pending(
     use rooms::doors::PassagePublication::{Held, Publishes};
 
     let countdown = begun(record)?;
-    let check = |video, at| {
-        let (expected, actual) = clock::fields(record, video, (countdown, at))?;
+    let check = |sample, at| {
+        let (expected, actual) = clock::fields(record, sample, (countdown, at))?;
         compared(record.index, &expected, &actual)
     };
     check(video, Held)?;
@@ -161,10 +170,10 @@ fn check_short_sheet(
     carried: &[u16],
 ) -> Result<(), Outcome> {
     let countdown = begun(record)?;
-    let check = |video| {
+    let check = |sample| {
         let (expected, actual) = clock::fields(
             record,
-            video,
+            sample,
             (countdown, rooms::doors::PassagePublication::Publishes),
         )?;
         compared(record.index, &expected, &actual)

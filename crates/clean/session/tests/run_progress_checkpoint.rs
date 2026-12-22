@@ -119,6 +119,6 @@ fn zebetites_stop_at_four() {
     assert_eq!(ZebetiteCount::new(4), Some(ZebetiteCount::ALL));
     assert_eq!(ZebetiteCount::new(5), None);
     let mut progress = populated_progress();
-    progress.apply(&Rules::reference(), &[Report::ZebetiteDestroyed]);
+    let _ = progress.apply(&Rules::reference(), &[Report::ZebetiteDestroyed]);
     assert_eq!(progress.zebetites, ZebetiteCount::ALL);
 }

@@ -35,7 +35,7 @@ fn arrival_hud_reads_only_the_selected_glyphs() -> Result<(), Outcome> {
         .map(|&cell| usize::from(Cell::from_tilemap_word(cell).tile.0));
     let used = tiles.clone().next().unwrap();
     let unused = (0..256)
-        .find(|tile| !tiles.clone().any(|used| used == *tile))
+        .find(|tile| !tiles.clone().any(|occupied| occupied == *tile))
         .unwrap();
     let pattern =
         |tile: usize| hud.tile_address(data::assets::art::TileRef(u16::try_from(tile).unwrap()));
@@ -166,12 +166,12 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
     let colour_residue_is_inert = alternative.fields(&mut palette.clone())? == baseline;
     assert!(colour_residue_is_inert);
     decorated.cgram[colour] ^= 0x001f;
-    let alternative = Turn {
+    let alternate_turn = Turn {
         current: &decorated,
         ..turn
     };
     assert_eq!(
-        alternative.fields(&mut palette).map(|_| ()),
+        alternate_turn.fields(&mut palette).map(|_| ()),
         Err(Outcome::Difference {
             cut,
             field: "doors.colours.published".into(),
@@ -233,28 +233,31 @@ fn carried_arrival_art_uses_the_published_object_bank() -> Result<(), Outcome> {
     assert_eq!(turn.fields(&mut wrong_bank).map(|_| ()), difference);
 
     let dormant = 514;
-    let controller = turn.controller.read(&current);
+    let next_controller = turn.controller.read(&current);
     assert_eq!(
         run.through(
             &mut rows,
-            Playback::new(current, controller, cut + 1..=dormant - 1)
+            Playback::new(current, next_controller, cut + 1..=dormant - 1)
         )?,
         (dormant - cut - 1, Stop::End)
     );
-    let previous = rows.record(dormant - 1)?;
-    let current = rows.record(dormant)?;
-    let (row, local) = rows.place(dormant)?;
-    assert_eq!((row.as_str(), local), ("chain-any-0001-DF45", 291));
-    let turn = Turn {
-        controller: seed_controller(&previous)?,
-        previous: &previous,
-        current: &current,
+    let before_dormant = rows.record(dormant - 1)?;
+    let dormant_record = rows.record(dormant)?;
+    let (dormant_row, dormant_local) = rows.place(dormant)?;
+    assert_eq!(
+        (dormant_row.as_str(), dormant_local),
+        ("chain-any-0001-DF45", 291)
+    );
+    let dormant_turn = Turn {
+        controller: seed_controller(&before_dormant)?,
+        previous: &before_dormant,
+        current: &dormant_record,
         cut: dormant,
-        place: (&row, local),
+        place: (&dormant_row, dormant_local),
     };
-    let mut equivalent = run.clone();
-    equivalent.edit_room(|(_, room, ..)| room.video.committed.objects.0 ^= 1);
-    let same = turn.fields(&mut equivalent)? == turn.fields(&mut run)?;
+    let mut dormant_copy = run.clone();
+    dormant_copy.edit_room(|(_, room, ..)| room.video.committed.objects.0 ^= 1);
+    let same = dormant_turn.fields(&mut dormant_copy)? == dormant_turn.fields(&mut run)?;
     assert!(same, "the object bank has no effect on the black picture");
     Ok(())
 }
@@ -268,9 +271,9 @@ fn first_light_shows_the_ready_common_sprite_colour() -> Result<(), Outcome> {
     let (held, stop) = run.witness_through(
         &mut rows,
         Playback::new(seed, controller, 1..=194),
-        |run, cut, _| {
+        |current, cut, _| {
             if cut >= 192 {
-                assert_eq!(lit(&run.view()?.video.video.committed), cut == 194);
+                assert_eq!(lit(&current.view()?.video.video.committed), cut == 194);
             }
             Ok(())
         },

@@ -318,7 +318,7 @@ fn warning_native_admits_both_room_origins() {
             phase(&unknown_beat.wram),
             Err(data_failure(None, "native warning stroke selector")),
         );
-        let mut prior = record(1412);
+        let mut prior_record = record(1412);
         let mut count = 0u16;
         for number in 1413..=1584 {
             let after = record(number);
@@ -326,12 +326,12 @@ fn warning_native_admits_both_room_origins() {
                 matches!(state(&after).unwrap().phase, Phase::Typing { .. }),
                 "{row} {number}"
             );
-            count = count.saturating_add(u16::from(strokes(&prior, &after).unwrap()));
-            prior = after;
+            count = count.saturating_add(u16::from(strokes(&prior_record, &after).unwrap()));
+            prior_record = after;
         }
         assert_eq!(count, 27, "{row} native stroke offers");
         assert_eq!(
-            state(&prior).unwrap().phase,
+            state(&prior_record).unwrap().phase,
             Phase::Typing {
                 consumed: 58,
                 wait: 0,

@@ -13,7 +13,7 @@ use super::{frame, kept, moving_content, play, read_file, untouched};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct DustVector {
+pub(crate) struct DustVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
@@ -186,10 +186,7 @@ fn wall_jump_dust_vectors() {
     for vector in &file.wall_jump_dust {
         vector.run();
     }
-    super::report(format_args!(
-        "{} wall-jump dust vectors passed",
-        file.wall_jump_dust.len()
-    ));
+    assert!(!file.wall_jump_dust.is_empty());
 }
 
 #[test]

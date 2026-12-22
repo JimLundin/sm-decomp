@@ -10,7 +10,7 @@ use crate::Entry;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Vector {
+pub(crate) struct Vector {
     id: String,
     source: String,
     entries: Vec<Entry>,
@@ -109,10 +109,10 @@ impl Input {
             Some(sprite(ShaftPictureOrder::Vent(slot), art.as_str()))
         });
         let bursts = self.effects.iter().filter_map(|(slot, art)| {
-            let slot = EffectSlot::new(*slot);
-            assert!(slot.is_some(), "vector effect slot is in range");
+            let effect_slot = EffectSlot::new(*slot);
+            assert!(effect_slot.is_some(), "vector effect slot is in range");
             Some(sprite(
-                ShaftPictureOrder::Effect(Reverse(slot?)),
+                ShaftPictureOrder::Effect(Reverse(effect_slot?)),
                 art.as_str(),
             ))
         });
@@ -129,7 +129,7 @@ impl Input {
 }
 
 impl Vector {
-    pub fn run(&self) {
+    pub(crate) fn run(&self) {
         assert!(!self.source.is_empty(), "{} source", self.id);
         assert!(!self.entries.is_empty(), "{} entries", self.id);
         let opportunity = self.input.opportunity();

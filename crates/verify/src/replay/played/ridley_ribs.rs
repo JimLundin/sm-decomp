@@ -45,8 +45,8 @@ fn clock(state: FightRibs) -> (Beat, u16) {
 }
 
 fn span(start: u16) -> Range<usize> {
-    let start = usize::from(start);
-    start..start + STRIP_WORDS
+    let begin = usize::from(start);
+    begin..begin + STRIP_WORDS
 }
 
 fn clock_fields((beat, wait): (Beat, u16)) -> Result<[Observation; 2], Outcome> {

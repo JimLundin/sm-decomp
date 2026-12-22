@@ -100,7 +100,7 @@ impl ShaftDraw {
         art: Art<'_>,
     ) -> Result<Vec<u8>, Outcome> {
         let picture = match count {
-            Some(count) => SpritePicture::prepared(oam, count, view)?,
+            Some(prepared_count) => SpritePicture::prepared(oam, prepared_count, view)?,
             None => SpritePicture::published(oam, view)?,
         };
         let placements = picture.placements(self.slots.clone());
@@ -311,10 +311,10 @@ pub(super) fn compare_borrowed_draw_art(
         return Ok(());
     }
     let draws = SpritePicture::published(&record.oam, &view)?;
-    if let ArtBank::Carried(bank) = bank
+    if let ArtBank::Carried(carried) = bank
         && small_tiled_room(view.mode)
     {
-        return compare_banked_art(record, video, (&view, &draws), (sheets, bank, cut));
+        return compare_banked_art(record, video, (&view, &draws), (sheets, carried, cut));
     }
     for tile in draws.tiles(0..OAM_SPRITES) {
         let Some(field) = sheet_field(sheets, tile.address) else {
@@ -374,19 +374,19 @@ fn compare_banked_art(
             continue;
         };
         let point = [usize::from(x), usize::from(y).strict_add(1)];
-        let sample = |plane: Option<TiledLayer>| {
-            plane
-                .map(|plane| plane.pixel(point, art))
+        let sample = |layer: Option<TiledLayer>| {
+            layer
+                .map(|tiled| tiled.pixel(point, art))
                 .transpose()
                 .map(Option::flatten)
         };
         let background = match (sample(front)?, sample(back)?) {
-            (None, back)
+            (None, background)
             | (
                 Some((BackgroundPriority::Behind, _)),
-                back @ Some((BackgroundPriority::Front, _)),
-            ) => back,
-            (front, _) => front,
+                background @ Some((BackgroundPriority::Front, _)),
+            ) => background,
+            (foreground, _) => foreground,
         };
         let colour = |ink| tiled_object_colour(art.1, background, ink);
         if colour(native)? != colour(actual)? {
@@ -422,19 +422,19 @@ fn tiled_object_colour(
     object: Option<SpriteInk>,
 ) -> Result<render::Colour, Outcome> {
     let slot = match (object, background) {
-        (Some(object), None) => object.slot,
-        (Some(object), Some(_))
+        (Some(sprite), None) => sprite.slot,
+        (Some(sprite), Some(_))
             if matches!(
-                ObjectOrder::from_ink(object),
+                ObjectOrder::from_ink(sprite),
                 ObjectOrder::AheadOfBackgrounds
             ) =>
         {
-            object.slot
+            sprite.slot
         }
-        (Some(object), Some((BackgroundPriority::Behind, _)))
-            if matches!(ObjectOrder::from_ink(object), ObjectOrder::AheadOfLowTiles) =>
+        (Some(sprite), Some((BackgroundPriority::Behind, _)))
+            if matches!(ObjectOrder::from_ink(sprite), ObjectOrder::AheadOfLowTiles) =>
         {
-            object.slot
+            sprite.slot
         }
         (_, Some((_, colour))) => return Ok(colour),
         (None, None) => 0,

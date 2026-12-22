@@ -43,8 +43,8 @@ impl SupplementaryActors {
     }
 
     pub const fn accept(&mut self, candidate: Option<Self>) {
-        if let Some(candidate) = candidate {
-            *self = candidate;
+        if let Some(proposed) = candidate {
+            *self = proposed;
         }
     }
 

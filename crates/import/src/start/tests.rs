@@ -102,17 +102,17 @@ fn a_list_that_is_not_whole_entries_or_has_no_end_is_refused() {
     let mut image = lists([0x13, 1, 2, 1, 1, 1, 2, 3]);
     put(&mut image, 0x44b7, &[0xd10b]);
     assert!(super::starts(Lorom::new(&image)).is_err());
-    let mut image = lists([0x13, 1, 2, 1, 1, 1, 2, 3]);
-    put(&mut image, 0x44c3, &[FIRST]);
-    assert!(super::starts(Lorom::new(&image)).is_err());
+    let mut changed_image = lists([0x13, 1, 2, 1, 1, 1, 2, 3]);
+    put(&mut changed_image, 0x44c3, &[FIRST]);
+    assert!(super::starts(Lorom::new(&changed_image)).is_err());
 }
 
 #[test]
 fn a_named_start_beyond_its_list_is_refused() {
     let image = lists([0x12, 1, 2, 1, 1, 1, 2, 3]);
     assert!(super::starts(Lorom::new(&image)).is_err());
-    let image = lists([0x13, 1, 2, 1, 1, 1, 0, 3]);
-    assert!(super::starts(Lorom::new(&image)).is_err());
+    let alternate_image = lists([0x13, 1, 2, 1, 1, 1, 0, 3]);
+    assert!(super::starts(Lorom::new(&alternate_image)).is_err());
 }
 
 #[test]

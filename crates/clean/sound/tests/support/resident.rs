@@ -3,7 +3,7 @@ fn restarts(before: &SongState) -> bool {
     before.tracks[0].note.0.get() == 1
         && before.tracks[0].position == TrackPosition::Root { cursor: 1 }
 }
-pub fn resident_vector(row: &ResidentRow, mix: &SongMix) {
+pub(crate) fn resident_vector(row: &ResidentRow, mix: &SongMix) {
     let (song, tracks) = song(&row.tracks, row.mix.as_ref().unwrap_or(mix));
     let content = content(BTreeMap::new(), tracks);
     let resident = music_reply(&row.resident_identity, row.resident_reply_alias);

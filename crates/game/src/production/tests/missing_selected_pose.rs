@@ -10,17 +10,17 @@ fn missing_selected_body_refuses_after_an_actual_pose_transition() {
     let (mut production, mut candidate, rules) = movement();
     let mut control = production.clone();
     let world = empty_world();
-    let world = &world;
+    let current_world = &world;
     let input = || {
         movement_frame(
             super::super::MovementInputs {
                 pad: types::button::UP,
                 ..stimuli()
             },
-            world,
+            current_world,
         )
     };
-    control.advance(input()).unwrap();
+    let _ = control.advance(input()).unwrap();
     let before = production.world().movement.as_ref().unwrap();
     let after = control.world().movement.as_ref().unwrap();
     let initial = before.pose;
@@ -34,15 +34,15 @@ fn missing_selected_body_refuses_after_an_actual_pose_transition() {
     );
 
     let content = &mut candidate;
-    let content = content.movement.as_mut().unwrap();
+    let movement = content.movement.as_mut().unwrap();
     let remaining = data::assets::samus::map::MAP
         .iter()
         .filter(|entry| entry.key != selected)
-        .map(|entry| *content.pose(entry.key).unwrap())
+        .map(|entry| *movement.pose(entry.key).unwrap())
         .collect();
-    content.poses = super::MovementPoses::new(remaining).unwrap();
-    assert!(content.pose(initial).is_some());
-    assert!(content.pose(selected).is_none());
+    movement.poses = super::MovementPoses::new(remaining).unwrap();
+    assert!(movement.pose(initial).is_some());
+    assert!(movement.pose(selected).is_none());
     let identity = Identity::new(&candidate, &rules).unwrap();
     production.context = Arc::new(Context {
         content: candidate,
@@ -50,7 +50,7 @@ fn missing_selected_body_refuses_after_an_actual_pose_transition() {
         identity,
     });
 
-    let before = production.clone();
+    let original = production.clone();
     let checkpoint = production.save().unwrap();
     assert_eq!(
         production.advance(input()),
@@ -58,6 +58,6 @@ fn missing_selected_body_refuses_after_an_actual_pose_transition() {
             selected
         ))),
     );
-    assert_eq!(production, before);
+    assert_eq!(production, original);
     assert_eq!(production.save().unwrap(), checkpoint);
 }

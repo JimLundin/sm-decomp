@@ -141,7 +141,7 @@ impl TryFrom<Vec<FadingColour>> for FadingColours {
     fn try_from(colours: Vec<FadingColour>) -> Result<Self, Self::Error> {
         colours
             .try_into()
-            .map(|colours| Self(EnumMap::from_array(colours)))
+            .map(|entries| Self(EnumMap::from_array(entries)))
             .map_err(|_| "the scene has 256 colours")
     }
 }
@@ -172,7 +172,7 @@ impl<S> ScriptPlace<S> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum IntroPictures {}
+pub struct IntroPictures(core::convert::Infallible);
 
 impl program::Family for IntroPictures {
     type Shows = Shows;
@@ -394,7 +394,7 @@ impl StageWait {
     #[must_use]
     pub const fn new(frames: u16) -> Option<Self> {
         match Bounded::<u16, 0, LONGEST_STAGE_HOLD>::new(frames) {
-            Some(frames) => Some(Self::Counting(frames)),
+            Some(remaining) => Some(Self::Counting(remaining)),
             None if frames == WAIT_RAN_OUT_FROM_ZERO => Some(Self::ExpiredFromZero),
             None => None,
         }

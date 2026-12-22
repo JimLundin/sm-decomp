@@ -72,7 +72,7 @@ fn without_ridley_only_her_picture_is_written() {
     assert_eq!(spans.samus, Some(0..1));
     assert_eq!(spans.door, None);
     let art = art();
-    let room = RoomAsDrawn {
+    let drawn_room = RoomAsDrawn {
         view: Pair {
             x: Wrapping(0),
             y: Wrapping(0),
@@ -92,7 +92,7 @@ fn without_ridley_only_her_picture_is_written() {
             },
         }),
     };
-    let draws = picture.late_draws(&art, room);
+    let draws = picture.late_draws(&art, drawn_room);
     assert_eq!(draws.len(), 1);
 }
 
@@ -162,19 +162,20 @@ fn discarding_the_body_writer_still_spends_ridleys_retained_shake() {
             super::super::RidleyBodySink::Discard,
         ),
     ] {
-        room.write_ordinary_sprites(
-            video,
-            (None, room.camera.position()),
-            (
-                enemies,
-                &content,
-                super::super::PictureSinks {
-                    ridley_body: sink,
-                    ..super::super::PictureSinks::ENCODE
-                },
-            ),
-        )
-        .unwrap();
+        let _ = room
+            .write_ordinary_sprites(
+                video,
+                (None, room.camera.position()),
+                (
+                    enemies,
+                    &content,
+                    super::super::PictureSinks {
+                        ridley_body: sink,
+                        ..super::super::PictureSinks::ENCODE
+                    },
+                ),
+            )
+            .unwrap();
     }
     let clock = |enemies: &Enemies| enemies.actors.as_ref().unwrap().ridley().unwrap().clock;
     assert_eq!(clock(&enabled), ActorClock { count: 1, shake: 1 });

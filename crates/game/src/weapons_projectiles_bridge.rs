@@ -110,10 +110,10 @@ impl PowerContent {
             return Err(Fault::Content);
         }
         if let Some(picture) = body.picture {
-            sprite(&self.assets.power.sheet, picture)?;
+            let _ = sprite(&self.assets.power.sheet, picture)?;
         }
         if let Some(appearance) = body.trail_appearance {
-            self.trail(appearance)?;
+            let _ = self.trail(appearance)?;
         }
         Ok(())
     }
@@ -180,7 +180,7 @@ pub(crate) fn projectile_clip(
         .frames
         .iter()
         .map(|frame| {
-            sheet.sprite(frame.picture).ok_or(Fault::Picture)?;
+            let _ = sheet.sprite(frame.picture).ok_or(Fault::Picture)?;
             let trail_appearance = trail(frame.trail_appearance)?;
             Ok(beam::Frame {
                 hold: frame.hold,

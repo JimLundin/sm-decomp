@@ -25,7 +25,7 @@ use crate::support::source::Source;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ProgramVector {
+pub(crate) struct ProgramVector {
     pub id: String,
     pub source: Source,
     pub entries: Vec<String>,
@@ -63,12 +63,12 @@ impl CellRow {
     fn show<'a>(&'a self, names: &mut Vec<&'a str>) -> Step<clip::Clip<WarningEnglishCell>> {
         let Self(x, y, name, hold, stroke) = self;
         let cell = Pair { x: *x, y: *y };
-        let stroke = match stroke {
+        let selected = match stroke {
             Stroke::NoStroke => None,
             Stroke::Stroke => Some(WarningStroke),
         };
         if name == "blank" {
-            assert_eq!(stroke, None);
+            assert_eq!(selected, None);
             return clip::show(WarningEnglishCell::Blank(cell), *hold);
         }
         clip::show(
@@ -77,7 +77,7 @@ impl CellRow {
                     cell,
                     glyph: named_look(name, names),
                 },
-                stroke,
+                stroke: selected,
             },
             *hold,
         )
@@ -141,7 +141,7 @@ struct Frame<'a> {
 }
 
 impl ProgramVector {
-    pub fn check(&self) {
+    pub(crate) fn check(&self) {
         let mut names = vec!["Heading"];
         let english = self.english(&mut names);
         assert!(
@@ -284,21 +284,21 @@ impl ProgramVector {
     fn check_offers(&self, effects: &[WarningEffectsRow]) {
         let cuts = || effects.iter().enumerate();
         let glyphs: Vec<_> = cuts()
-            .filter_map(|(cut, effects)| {
-                let GlyphRow(x, y, name) = effects.glyph.as_ref()?;
+            .filter_map(|(cut, at_cut)| {
+                let GlyphRow(x, y, name) = at_cut.glyph.as_ref()?;
                 Some(GlyphOnCut(cut, *x, *y, name.clone()))
             })
             .collect();
         let strokes: Vec<_> = cuts()
-            .filter(|(_, effects)| effects.stroke.is_some())
+            .filter(|(_, at_cut)| at_cut.stroke.is_some())
             .map(|(cut, _)| cut)
             .collect();
         let subtitles: Vec<_> = cuts()
-            .filter(|(_, effects)| effects.subtitle.is_some())
+            .filter(|(_, at_cut)| at_cut.subtitle.is_some())
             .map(|(cut, _)| cut)
             .collect();
         let starts: Vec<_> = cuts()
-            .filter(|(_, effects)| effects.countdown.is_some())
+            .filter(|(_, at_cut)| at_cut.countdown.is_some())
             .map(|(cut, _)| cut)
             .collect();
         assert_eq!(glyphs, self.glyphs, "{} glyphs", self.id);

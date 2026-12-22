@@ -5,14 +5,14 @@ use render::light::{Progress, ScreenLight};
 
 use crate::options::fade;
 
-pub const fn start(cursor: DissolveCursor) -> OptionsStage {
+pub(crate) const fn start(cursor: DissolveCursor) -> OptionsStage {
     OptionsStage::DissolvingOut(Dissolving {
         cursor,
         blocks: BlockSize::SMALLEST,
     })
 }
 
-pub const fn darken(screen: &mut ScreenLight, dissolving: Dissolving) -> OptionsStage {
+pub(crate) const fn darken(screen: &mut ScreenLight, dissolving: Dissolving) -> OptionsStage {
     let grown = Dissolving {
         blocks: dissolving.blocks.grown(),
         ..dissolving
@@ -23,7 +23,7 @@ pub const fn darken(screen: &mut ScreenLight, dissolving: Dissolving) -> Options
     }
 }
 
-pub const fn brighten(screen: &mut ScreenLight, dissolving: Dissolving) -> OptionsStage {
+pub(crate) const fn brighten(screen: &mut ScreenLight, dissolving: Dissolving) -> OptionsStage {
     match fade::frame(screen, fade::BRIGHTENS) {
         Progress::Going => OptionsStage::DissolvingIn(Dissolving {
             blocks: dissolving.blocks.shrunk(),

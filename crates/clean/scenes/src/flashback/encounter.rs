@@ -82,7 +82,7 @@ fn first_beat(
     state.next_pair = Some(rings::FIRST_PAIR_DUE);
     land(state, impact);
     Effects {
-        missile_impact: impact.map(|impact| impact.shot),
+        missile_impact: impact.map(|hit| hit.shot),
         ring_knockback: None,
         palette: None,
         intro: None,
@@ -126,9 +126,9 @@ fn land(state: &mut EncounterState, impact: Option<MissileImpact>) {
 }
 
 fn bobbed(y: RoomBackgroundY, parity: Parity, travel: ShakeTravel) -> RoomBackgroundY {
-    let travel = i16::from(travel.get());
+    let distance = i16::from(travel.get());
     RoomBackgroundY(match parity {
-        Parity::Even => y.0.wrapping_add(travel),
-        Parity::Odd => y.0.wrapping_sub(travel),
+        Parity::Even => y.0.wrapping_add(distance),
+        Parity::Odd => y.0.wrapping_sub(distance),
     })
 }

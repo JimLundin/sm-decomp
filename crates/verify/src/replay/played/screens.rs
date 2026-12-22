@@ -210,10 +210,10 @@ impl Pairs {
         expected: &T,
         actual: &T,
     ) -> Result<(), Outcome> {
-        let expected = Observation::encoded(field, expected)?;
-        let actual = Observation::encoded(field, actual)?;
-        self.expected.push(expected);
-        self.actual.push(actual);
+        let expected_field = Observation::encoded(field, expected)?;
+        let actual_field = Observation::encoded(field, actual)?;
+        self.expected.push(expected_field);
+        self.actual.push(actual_field);
         Ok(())
     }
 }
@@ -287,8 +287,8 @@ pub(super) fn compared(
         i64::from(word(wram, source::RANDOM_NUMBER)?),
         i64::from(clock.random.number.0),
     );
-    if let Some(asked) = asked {
-        pairs.push_named("front-end.sounds", &asked.expected, &asked.played)?;
+    if let Some(requested) = asked {
+        pairs.push_named("front-end.sounds", &requested.expected, &requested.played)?;
     }
     match &screens.screen {
         Screen::Title(_) | Screen::Intro(_) => {}
@@ -341,10 +341,10 @@ enum RecordedChoice<T> {
 
 impl<T> RecordedChoice<T> {
     fn read(raw: u16, setting: Option<T>) -> Self {
-        let Some(setting) = setting else {
+        let Some(selected) = setting else {
             return Self::Unrecognized(raw);
         };
-        Self::Recognized(setting)
+        Self::Recognized(selected)
     }
 }
 

@@ -9,7 +9,7 @@ use crate::loader::geometry::{BuiltRoom, LoaderContent};
 use crate::loader::request::{Entrance, RoomId, RoomLoadRefusal, RoomLoadRequest, RoomVersion};
 
 #[derive(Clone, Copy, Debug)]
-pub struct RoomAndEntrance<'c> {
+pub(crate) struct RoomAndEntrance<'c> {
     pub room_id: RoomId,
     pub room: &'c RoomPlan,
     pub doorway: Option<(DoorwayId, &'c DoorwayPlan)>,
@@ -17,13 +17,13 @@ pub struct RoomAndEntrance<'c> {
 }
 
 #[derive(Clone, Debug)]
-pub struct ContentsColours<'c> {
+pub(crate) struct ContentsColours<'c> {
     pub beam: &'c SeenColours,
     pub species: Vec<(ColourOwner, &'c SeenColours)>,
 }
 
 #[derive(Clone, Debug)]
-pub struct Chosen<'c> {
+pub(crate) struct Chosen<'c> {
     pub destination: RoomVersion,
     pub plan: &'c VersionPlan,
     pub tileset: &'c Tileset,
@@ -108,7 +108,10 @@ fn every_part_and_family_taken(plan: &VersionPlan) -> Result<(), RoomLoadRefusal
 }
 
 impl<'c> RoomAndEntrance<'c> {
-    pub fn through(id: DoorwayId, content: &'c LoaderContent) -> Result<Self, RoomLoadRefusal> {
+    pub(crate) fn through(
+        id: DoorwayId,
+        content: &'c LoaderContent,
+    ) -> Result<Self, RoomLoadRefusal> {
         let entered = doorway(content, id)?;
         let room_id = entered.1.room;
         Ok(Self {
@@ -119,7 +122,7 @@ impl<'c> RoomAndEntrance<'c> {
         })
     }
 
-    pub fn start(
+    pub(crate) fn start(
         request: RoomLoadRequest,
         content: &'c LoaderContent,
     ) -> Result<Self, RoomLoadRefusal> {
@@ -133,14 +136,14 @@ impl<'c> RoomAndEntrance<'c> {
         let plan = content.rooms.get(&room_id);
         let place = match entrance {
             Entrance::Doorway(_) => None,
-            Entrance::Place(place) => plan.and_then(|plan| plan.start_place(place)),
+            Entrance::Place(place) => plan.and_then(|layout| layout.start_place(place)),
         };
         let entered_by = match entrance {
             Entrance::Doorway(id) => Some(id),
-            Entrance::Place(_) => place.and_then(|place| place.doorway),
+            Entrance::Place(_) => place.and_then(|placement| placement.doorway),
         };
         let entered = entered_by.map(|id| doorway(content, id)).transpose()?;
-        let plan = room(content, room_id)?;
+        let room_plan = room(content, room_id)?;
         if matches!(entered, Some((_, leads)) if leads.room != room_id) {
             return Err(RoomLoadRefusal::DoorwayIntoOtherRoom);
         }
@@ -149,7 +152,7 @@ impl<'c> RoomAndEntrance<'c> {
         }
         Ok(Self {
             room_id,
-            room: plan,
+            room: room_plan,
             doorway: entered,
             place,
         })
@@ -166,7 +169,7 @@ impl<'c> RoomAndEntrance<'c> {
         )
     }
 
-    pub fn choose(
+    pub(crate) fn choose(
         &self,
         content: &'c LoaderContent,
         sets: &OwnerSets,

@@ -12,13 +12,13 @@ lazy from pathlib import Path
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 from std.record import record
-lazy from std.collections import (
-    OrderedMapping,
-    ReadableMapping,
-    ReadableSequence,
-)
+lazy from std.collections import OrderedMapping, OrderedSequence
 
-from sm_tools.oracle.shell.record_caches import AMBIENT, batch, cache_reader
+from sm_tools.shell.interfaces.oracle.record_caches import (
+    AMBIENT,
+    batch,
+    cache_reader,
+)
 
 STUB: Final = f"""#!{executable}
 import os, shutil, sys, time
@@ -107,12 +107,8 @@ os.execv({checker!r}, [{checker!r}, *sys.argv[2:]])
 
 @final
 @record
-class Rig:
+class Paths:
     root: Path
-    checker_override: str
-    server: str = digest(b"")
-    pads: bytes = b"synthetic pad"
-    records: bytes = lean_record()
 
     @property
     def bundle(self) -> Path:
@@ -150,12 +146,22 @@ class Rig:
     def lsnes(self) -> Path:
         return self.root / "lsnes"
 
-    def called(self) -> FrozenList[str]:
-        return FrozenList(self.calls.read_text().splitlines())
 
-    def write_inputs(self, rows: ReadableSequence[str]) -> None:
-        state = digest(self.state.read_bytes())
-        _ = self.lock.write_text(
+@final
+@record
+class Rig:
+    paths: Paths
+    checker_override: str
+    server: str = digest(b"")
+    pads: bytes = b"synthetic pad"
+    records: bytes = lean_record()
+
+    def called(self) -> FrozenList[str]:
+        return FrozenList(self.paths.calls.read_text().splitlines())
+
+    def write_inputs(self, rows: OrderedSequence[str]) -> None:
+        state = digest(self.paths.state.read_bytes())
+        _ = self.paths.lock.write_text(
             (
                 'format = 2\noracle = { emulator = "synthetic", '
                 f'version = "test", server = "{self.server}", fixes = [] }}\n'
@@ -176,37 +182,39 @@ frames = 1
             "# sm-decomp record cache lean 3\nrow fixture\n"
             f"seed_record {state}\nseed_words -\n"
             f"pads {digest(self.pads)}\nframes 1\n"
-            f"lsnes {digest(self.lsnes.read_bytes())}\n"
+            f"lsnes {digest(self.paths.lsnes.read_bytes())}\n"
             f"server {self.server}\n"
             f"# frame offset length cut\n0 0 {len(self.records)} V\n"
         )
-        _ = (self.fixtures / "lean.txt").write_text(index)
+        _ = (self.paths.fixtures / "lean.txt").write_text(index)
 
     def add_pad(self, row: str) -> None:
-        _ = (self.bundle / "pads" / f"{row}.pads").write_bytes(self.pads)
+        _ = (self.paths.bundle / "pads" / f"{row}.pads").write_bytes(self.pads)
 
     def environment(
-        self, watches: str, env: ReadableMapping[str, str]
+        self,
+        watches: str,
+        env: OrderedMapping[str, str],
     ) -> FrozenOrderedDict[str, str]:
         return FrozenOrderedDict.of({
             **AMBIENT,
-            "ORACLE": str(self.stub),
-            "CALLS": str(self.calls),
+            "ORACLE": str(self.paths.stub),
+            "CALLS": str(self.paths.calls),
             "WATCH_PCS": watches,
-            "SM_LOCK": str(self.lock),
+            "SM_LOCK": str(self.paths.lock),
             "SM_TOOLS": self.checker_override,
-            "SM_LSNES": str(self.lsnes),
-            "FIXTURES": str(self.fixtures),
-            "FINAL_CACHE": str(self.cache),
+            "SM_LSNES": str(self.paths.lsnes),
+            "FIXTURES": str(self.paths.fixtures),
+            "FINAL_CACHE": str(self.paths.cache),
             **env,
         })
 
     def arguments(self, jobs: int) -> FrozenList[str]:
         return FrozenList((
             "-",
-            str(self.bundle),
-            str(self.rom),
-            str(self.cache),
+            str(self.paths.bundle),
+            str(self.paths.rom),
+            str(self.paths.cache),
             str(jobs),
         ))
 
@@ -215,12 +223,13 @@ frames = 1
         *rows: str,
         watches: str = "",
         jobs: int = 2,
-        env: ReadableMapping[str, str] = NO_OVERRIDES,
+        env: OrderedMapping[str, str] = NO_OVERRIDES,
     ) -> int:
-        self.write_inputs(rows)
+        self.write_inputs(FrozenList(rows))
+        stream = StringIO("\n".join(rows))
         return batch(
             self.arguments(jobs),
-            stdin=StringIO("\n".join(rows)),
+            stdin=stream,
             environment=self.environment(watches, env),
         )
 
@@ -230,46 +239,46 @@ frames = 1
 
 @pytest.fixture
 def rig(tmp_path: Path, checker_override: str) -> Rig:
-    made = Rig(root=tmp_path, checker_override=checker_override)
-    (made.bundle / "pads").mkdir(parents=True)
-    made.state.parent.mkdir(parents=True)
-    _ = made.state.write_bytes(b"synthetic seed")
-    made.fixtures.mkdir()
-    _ = (made.fixtures / "lean.bin").write_bytes(made.records)
-    made.rom.touch()
-    made.calls.touch()
-    _ = made.stub.write_text(STUB)
-    made.stub.chmod(0o755)
-    _ = made.lsnes.write_text("synthetic lsnes\n")
-    made.lsnes.chmod(0o755)
+    made = Rig(paths=Paths(root=tmp_path), checker_override=checker_override)
+    (made.paths.bundle / "pads").mkdir(parents=True)
+    made.paths.state.parent.mkdir(parents=True)
+    _ = made.paths.state.write_bytes(b"synthetic seed")
+    made.paths.fixtures.mkdir()
+    _ = (made.paths.fixtures / "lean.bin").write_bytes(made.records)
+    made.paths.rom.touch()
+    made.paths.calls.touch()
+    _ = made.paths.stub.write_text(STUB)
+    made.paths.stub.chmod(0o755)
+    _ = made.paths.lsnes.write_text("synthetic lsnes\n")
+    made.paths.lsnes.chmod(0o755)
     return made
 
 
 def test_missing_pad_fails_batch_and_other_rows_finish(rig: Rig) -> None:
     rig.add_pad("first")
     assert rig.run_batch("missing", "first") != 0
-    assert (rig.cache / "first" / "lean.txt").is_file()
+    assert (rig.paths.cache / "first" / "lean.txt").is_file()
 
 
 def test_failed_last_worker_fails_batch(rig: Rig) -> None:
     rig.add_pad("first")
     rig.add_pad("failed")
     assert rig.run_batch("first", "failed", jobs=8) != 0
-    assert (rig.cache / "first" / "lean.txt").is_file()
+    assert (rig.paths.cache / "first" / "lean.txt").is_file()
     assert sorted(rig.called()) == ["failed", "first"]
 
 
 def test_worker_can_start_when_a_later_worker_finishes_first(rig: Rig) -> None:
     for row in ("first", "second", "third"):
         rig.add_pad(row)
-    (rig.fixtures / "await-third").touch()
+    (rig.paths.fixtures / "await-third").touch()
     rig.assert_recorded("first", "second", "third")
     assert sorted(rig.called()) == ["first", "second", "third"]
 
 
 def test_warm_reuse_requires_records_and_requested_watches(rig: Rig) -> None:
     rig.add_pad("warm")
-    directory = rig.cache / "warm"
+    directory = rig.paths.cache / "warm"
     rig.assert_recorded("warm")
     (directory / "lean.bin").unlink()
     rig.assert_recorded("warm")
@@ -290,7 +299,7 @@ def test_warm_reuse_requires_records_and_requested_watches(rig: Rig) -> None:
 
 def test_truncated_and_stale_caches_are_regenerated(rig: Rig) -> None:
     rig.add_pad("stale")
-    directory = rig.cache / "stale"
+    directory = rig.paths.cache / "stale"
     rig.assert_recorded("stale")
     index = directory / "lean.txt"
     kept, *_ = index.read_text().rsplit("\n", 2)
@@ -301,7 +310,7 @@ def test_truncated_and_stale_caches_are_regenerated(rig: Rig) -> None:
     rig.assert_recorded("stale")
     _ = records.write_bytes(b"X" + rig.records[1:])
     rig.assert_recorded("stale")
-    _ = rig.state.write_bytes(b"new synthetic seed")
+    _ = rig.paths.state.write_bytes(b"new synthetic seed")
     rig.assert_recorded("stale")
     rig.assert_recorded("stale")
     assert rig.called() == ("stale",) * 5
@@ -311,7 +320,7 @@ def test_cache_reader_refuses_retired_wire_versions_and_tags(rig: Rig) -> None:
     row = "retired"
     rig.add_pad(row)
     rig.assert_recorded(row)
-    directory = rig.cache / row
+    directory = rig.paths.cache / row
     index = directory / "lean.txt"
     current = index.read_text()
     _ = index.write_text(current.replace("lean 3", "lean 2"))
@@ -337,7 +346,7 @@ def test_cache_reader_refuses_retired_wire_versions_and_tags(rig: Rig) -> None:
 def test_a_cache_from_another_lsnes_or_server_is_regenerated(rig: Rig) -> None:
     rig.add_pad("drift")
     rig.assert_recorded("drift")
-    _ = rig.lsnes.write_text("another synthetic lsnes\n")
+    _ = rig.paths.lsnes.write_text("another synthetic lsnes\n")
     rig.assert_recorded("drift")
     replace(rig, server=digest(b"another server")).assert_recorded("drift")
     assert rig.called() == ("drift",) * 3
@@ -346,18 +355,18 @@ def test_a_cache_from_another_lsnes_or_server_is_regenerated(rig: Rig) -> None:
 def test_unusable_checker_or_lock_preserves_warm_row(rig: Rig) -> None:
     rig.add_pad("warm")
     rig.assert_recorded("warm")
-    index = rig.cache / "warm" / "lean.txt"
+    index = rig.paths.cache / "warm" / "lean.txt"
     original = index.read_bytes()
-    old_tools = rig.root / "old-tools"
+    old_tools = rig.paths.root / "old-tools"
     _ = old_tools.write_text(f"#!{executable}\nraise SystemExit(1)\n")
     old_tools.chmod(0o755)
-    malformed_lock = rig.root / "malformed.toml"
+    malformed_lock = rig.paths.root / "malformed.toml"
     _ = malformed_lock.write_text("invalid")
     for change in (
         FrozenOrderedDict.of({"SM_TOOLS": str(old_tools)}),
         FrozenOrderedDict.of({"SM_TOOLS": "true"}),
         FrozenOrderedDict.of({"SM_LOCK": str(malformed_lock)}),
-        FrozenOrderedDict.of({"SM_LOCK": str(rig.root / "missing.toml")}),
+        FrozenOrderedDict.of({"SM_LOCK": str(rig.paths.root / "missing.toml")}),
     ):
         assert rig.run_batch("warm", env=change) != 0, change
         assert index.read_bytes() == original
@@ -373,7 +382,8 @@ def wait_for(signal: Path, running: Future[int]) -> None:
 
 
 def printed(
-    running: Future[int], capsys: pytest.CaptureFixture[str]
+    running: Future[int],
+    capsys: pytest.CaptureFixture[str],
 ) -> Iterator[str]:
     for _ in range(POLLS):
         yield capsys.readouterr().out
@@ -385,17 +395,22 @@ def first_line(running: Future[int], capsys: pytest.CaptureFixture[str]) -> str:
         (text for text in accumulate(printed(running, capsys)) if "\n" in text),
         "",
     )
-    return next(iter(seen.splitlines(keepends=True)), "")
+    lines = seen.splitlines(keepends=True)
+    return next(iter(lines), "")
 
 
 def test_parallel_requests_keep_both_watch_sets(
-    rig: Rig, capsys: pytest.CaptureFixture[str]
+    rig: Rig,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     rig.add_pad("warm")
-    rig.write_inputs(("warm",))
+    rig.write_inputs(FrozenList(("warm",)))
 
     def started(
-        pool: ThreadPoolExecutor, watches: str, *, held: bool
+        pool: ThreadPoolExecutor,
+        watches: str,
+        *,
+        held: bool,
     ) -> Future[int]:
         hold = FrozenOrderedDict.of({"HOLD_ORACLE": "1" if held else ""})
         return pool.submit(
@@ -408,13 +423,13 @@ def test_parallel_requests_keep_both_watch_sets(
     with ThreadPoolExecutor(max_workers=2) as pool:
         first = started(pool, "0080aa", held=True)
         try:
-            wait_for(rig.fixtures / "held", first)
+            wait_for(rig.paths.fixtures / "held", first)
             second = started(pool, "828080", held=False)
             line = first_line(second, capsys)
             assert line == "warm waits for another recorder\n"
             assert rig.called() == ("warm",)
         finally:
-            (rig.fixtures / "release").touch()
+            (rig.paths.fixtures / "release").touch()
         assert first.result(timeout=WAIT_SECONDS) == 0
         assert second.result(timeout=WAIT_SECONDS) == 0
 
@@ -431,9 +446,9 @@ def contents(folder: Path) -> OrderedMapping[str, bytes]:
 def test_failed_watch_refresh_preserves_previous_cache(rig: Rig) -> None:
     rig.add_pad("warm")
     rig.assert_recorded("warm")
-    row = rig.cache / "warm"
+    row = rig.paths.cache / "warm"
     original = contents(row)
-    (rig.fixtures / "interrupt").touch()
+    (rig.paths.fixtures / "interrupt").touch()
     assert rig.run_batch("warm", watches="828080") != 0
     assert contents(row) == original
     rig.assert_recorded("warm")
@@ -444,17 +459,17 @@ def test_corrupt_output_fails_even_when_oracle_returns_success(
     rig: Rig,
 ) -> None:
     rig.add_pad("corrupt")
-    _ = (rig.fixtures / "interrupt").write_text("success")
+    _ = (rig.paths.fixtures / "interrupt").write_text("success")
     assert rig.run_batch("corrupt") != 0
-    assert not (rig.cache / "corrupt" / "lean.txt").exists()
+    assert not (rig.paths.cache / "corrupt" / "lean.txt").exists()
 
 
 def test_interrupted_publication_is_not_reused(rig: Rig) -> None:
     rig.add_pad("interrupted")
-    marker = rig.fixtures / "interrupt"
+    marker = rig.paths.fixtures / "interrupt"
     marker.touch()
     assert rig.run_batch("interrupted") != 0
-    assert not (rig.cache / "interrupted" / "lean.txt").exists()
+    assert not (rig.paths.cache / "interrupted" / "lean.txt").exists()
     marker.unlink()
     rig.assert_recorded("interrupted")
     rig.assert_recorded("interrupted")

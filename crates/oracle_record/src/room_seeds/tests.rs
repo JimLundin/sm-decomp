@@ -75,7 +75,9 @@ fn every_committed_movie_table_parses() {
     for entry in std::fs::read_dir(&movies).unwrap() {
         let path = entry.unwrap().path();
         let name = path.file_name().unwrap().to_string_lossy().into_owned();
-        if name.starts_with("room-seeds-") && name.ends_with(".toml") {
+        if name.starts_with("room-seeds-")
+            && matches!(path.extension(), Some(extension) if extension == "toml")
+        {
             let table = MovieSeeds::read(&path).unwrap().into_captures();
             assert!(!table.is_empty(), "{name}");
             captures += table.len();

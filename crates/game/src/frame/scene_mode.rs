@@ -57,10 +57,10 @@ fn intro_file(
     if handoff.owner != Mode::Intro {
         return None;
     }
-    let selected = handoff.entry;
+    let handoff_entry = handoff.entry;
     Some(scenes::intro::HandOn {
-        settings: selected.settings,
-        profile: Box::new(selected.run.profile),
+        settings: handoff_entry.settings,
+        profile: Box::new(handoff_entry.run.profile),
     })
 }
 
@@ -78,5 +78,5 @@ pub(super) fn arrival_mode(stage: ArrivalStage) -> Result<Option<Mode>, Refused>
 }
 
 pub(super) fn rooms_handoff(lock: Option<ElevatorLock>) -> Option<HandOn<ElevatorLock>> {
-    lock.and_then(|lock| hand_on(Mode::Rooms, ModeEnd::ElevatorLocked, lock))
+    lock.and_then(|held| hand_on(Mode::Rooms, ModeEnd::ElevatorLocked, held))
 }

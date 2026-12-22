@@ -9,7 +9,7 @@ pub enum Supply {
     Ammo(Ammo),
 }
 
-pub trait Capacity {
+pub(crate) trait Capacity {
     fn capacity(&self, supply: Supply) -> u16;
 }
 

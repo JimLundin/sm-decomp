@@ -109,7 +109,6 @@ impl Samus {
         hit: Option<Hit>,
         last_draw: JumpButton,
     ) -> Result<Outcome, Refused<W::Reason>> {
-        // Spec: GetawayTravels.
         let MovementMoves {
             mut tick,
             start,
@@ -122,8 +121,8 @@ impl Samus {
         let (change, push_started, deferred_motion) = match start.getaway {
             Getaway::Idle => {
                 her.knockback.take(hit);
-                let (selection, push_started) = her.meet_the_hit(&start, selection, frame);
-                let change = her.take_pose(&made, selection, &mut tick)?;
+                let (next_selection, push_started) = her.meet_the_hit(&start, selection, frame);
+                let change = her.take_pose(&made, next_selection, &mut tick)?;
                 her.after_the_change(&start, push_started, tick.rules);
                 her.getaway_release_speed = None;
                 (change, push_started, DeferredMotion::Keep)

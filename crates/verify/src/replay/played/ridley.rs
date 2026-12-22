@@ -46,20 +46,21 @@ pub(crate) fn expected_sounds(
             .iter()
             .filter(|entry| entry.group == group && entry.number == number)
             .count();
-        let count = i64::try_from(count)
+        let quantity = i64::try_from(count)
             .map_err(|_| data_failure(Some(current.index), "recorded Ridley sound count"))?;
-        Ok(Observation::quantity(field, count))
+        Ok(Observation::quantity(field, quantity))
     });
     Ok([roar?, cry?, swish?])
 }
 
 pub(crate) fn sounds(run: Option<&RidleyRun>) -> Result<[Observation; 3], Outcome> {
     use sound::CueId::{CeresBabyCry, RidleyRoar, TailSwish};
-    let offers = run.into_iter().flat_map(|run| {
-        run.sounds
+    let offers = run.into_iter().flat_map(|current| {
+        current
+            .sounds
             .iter()
             .copied()
-            .chain(run.baby_picture_sound().map(|(_, cry)| cry))
+            .chain(current.baby_picture_sound().map(|(_, cry)| cry))
     });
     let [roar, cry, swish] =
         [(ROAR, RidleyRoar), (CRY, CeresBabyCry), (SWISH, TailSwish)].map(|(field, cue)| {
@@ -67,9 +68,9 @@ pub(crate) fn sounds(run: Option<&RidleyRun>) -> Result<[Observation; 3], Outcom
                 .clone()
                 .filter(|offer| *offer == sound::EffectOffer::usual(cue))
                 .count();
-            let count = i64::try_from(count)
+            let quantity = i64::try_from(count)
                 .map_err(|_| data_failure(None, "produced Ridley sound count"))?;
-            Ok(Observation::quantity(field, count))
+            Ok(Observation::quantity(field, quantity))
         });
     Ok([roar?, cry?, swish?])
 }

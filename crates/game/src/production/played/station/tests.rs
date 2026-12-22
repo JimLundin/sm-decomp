@@ -68,15 +68,19 @@ fn her_energy_as_the_frame_starts_reaches_his_hover() {
         Pair { x: 0, y: 0 },
     );
     let mut room = his_room(hovering, 29, Vec::new());
-    play(&mut room, types::Buttons::default(), Stage::Calm).unwrap();
+    let _ = play(&mut room, types::Buttons::default(), Stage::Calm).unwrap();
     let retreating = room.station.actors.ridley().unwrap();
     assert_eq!(retreating.phase, RidleyPhase::Retreating);
     assert_ne!(retreating.speed, hovering.speed);
 
-    let mut room = his_room(hovering, 30, Vec::new());
-    play(&mut room, types::Buttons::default(), Stage::Calm).unwrap();
+    let mut hovering_room = his_room(hovering, 30, Vec::new());
+    let _ = play(&mut hovering_room, types::Buttons::default(), Stage::Calm).unwrap();
     assert_eq!(
-        room.station.actors.ridley().map(|ridley| ridley.phase),
+        hovering_room
+            .station
+            .actors
+            .ridley()
+            .map(|ridley| ridley.phase),
         Some(hovering.phase)
     );
 }
@@ -84,7 +88,7 @@ fn her_energy_as_the_frame_starts_reaches_his_hover() {
 #[test]
 fn his_sideways_shake_reaches_the_rooms_quake() {
     let mut room = his_room(into_the_left_side(), 99, Vec::new());
-    play(&mut room, types::Buttons::default(), Stage::Calm).unwrap();
+    let _ = play(&mut room, types::Buttons::default(), Stage::Calm).unwrap();
     let ridley = room.station.actors.ridley().unwrap();
     assert_eq!(ridley.position.x, Wrapping(40));
     assert_eq!(ridley.speed.x, Wrapping(0));
@@ -233,8 +237,8 @@ fn a_door_finds_his_shake_under_way_and_starts_none() {
     assert!(outputs.station.ceres_doors[0].shake.is_some());
 
     let mut room = his_room(into_the_left_side(), 99, vec![far_door()]);
-    let outputs = play(&mut room, types::Buttons::default(), Stage::Escape).unwrap();
-    assert_eq!(outputs.station.ceres_doors[0].shake, None);
+    let hover_outputs = play(&mut room, types::Buttons::default(), Stage::Escape).unwrap();
+    assert_eq!(hover_outputs.station.ceres_doors[0].shake, None);
     let shake = room.quake.shake.expect("his shake runs");
     assert_eq!(shake.kind.direction, QuakeDirection::Sideways);
     assert_eq!(shake.remaining.get(), 11);

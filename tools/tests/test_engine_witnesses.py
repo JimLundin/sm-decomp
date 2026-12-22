@@ -3,18 +3,18 @@ from typing import Final, final
 lazy from pathlib import Path
 
 import pytest
-from std.collections import FrozenList, FrozenOrderedDict, ReadableSequence
+from std.collections import FrozenList, FrozenOrderedDict, OrderedSequence
 from std.record import record
 from std.result import Ok
 
-from sm_tools.ci.core.witnesses import failures, verdict_without_output
-from sm_tools.ci.shell.witnesses import Witnesses, exit_status
+from sm_tools.core.ci.witnesses import failures, verdict_without_output
 from sm_tools.core.engine_runner import (
     FAILURE_WIDTH,
     CargoPackageId,
     failed_line,
 )
-from sm_tools.shell.engine_runner import Selection, run_selection
+from sm_tools.shell.application.engine_runner import Selection, run_selection
+from sm_tools.shell.interfaces.ci.witnesses import Witnesses, exit_status
 from tests.receipts import saved_receipt, witness_detail
 from tests.test_engine_runner import artifact, cargo_calls, fake_cargo
 
@@ -72,7 +72,8 @@ exit(status)
 
 
 def assert_ran_the_selected_tests(
-    case: Case, commands: ReadableSequence[FrozenList[str]]
+    case: Case,
+    commands: OrderedSequence[FrozenList[str]],
 ) -> None:
     included = "--include-ignored" if case.target else "--ignored"
     listing, *runs = commands
@@ -221,7 +222,7 @@ def test_a_failed_witness_names_its_panic_site_but_not_its_output() -> None:
     assert not done.passed
     first, *_ = done.lines
     assert first == named
-    assert failures(("witness log", *done.lines)) == (named,)
+    assert failures(FrozenList(("witness log", *done.lines))) == (named,)
     assert "fixture contents" not in "\n".join(done.lines)
 
 
@@ -231,4 +232,4 @@ def test_the_failed_line_is_bounded() -> None:
     assert line == (
         f"Failed 7: {long[: FAILURE_WIDTH - 3]}...; f0; f1; f2; f3; 2 more"
     )
-    assert failed_line(("only",)) == "Failed 1: only"
+    assert failed_line(FrozenList(("only",))) == "Failed 1: only"

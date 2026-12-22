@@ -191,8 +191,8 @@ impl Clips {
         let hold = |n| Hold::new(n).unwrap();
         let shown = || AppearanceProgram::show(hold(1), None);
         let mut marks = ClipMarks::default();
-        if matches!(boost, Some(boost) if boost.marked_stride == super::StrideMark::Marked) {
-            marks.contacts.insert(Step(1));
+        if matches!(boost, Some(stride) if stride.marked_stride == super::StrideMark::Marked) {
+            let _ = marks.contacts.insert(Step(1));
         }
         let clip = Clip::new(
             program::Program(vec![
@@ -254,7 +254,7 @@ fn motion(row: &RoomOrderVector, energy: WholeEnergy) -> (State, Floor, PlayerFr
             Buttons::default(),
         )
     };
-    let mut held = held;
+    let mut current = held;
     let mut items = types::Set::default();
     let floor = Floor::new(row.touchdown.map(|_| 10));
     if row.boost.is_some() {
@@ -262,14 +262,14 @@ fn motion(row: &RoomOrderVector, energy: WholeEnergy) -> (State, Floor, PlayerFr
         state.appearance.animation.stage = BoostStage::Stage3;
         state.appearance.animation.laps_left = LapsLeft::WithBooster(Laps::ONE);
         state.appearance.animation.progress = ClipProgress::new(Step(1), Frames::LAST);
-        held = Buttons(types::button::RIGHT.0 | types::button::RUN.0);
+        current = Buttons(types::button::RIGHT.0 | types::button::RUN.0);
         items.insert(Item::SpeedBooster);
     }
     if row.hurt_palette == super::HurtPalette::Active {
         state.appearance.hurt_count = HurtCount::new(2).unwrap();
     }
     let inputs = PlayerFrame {
-        held,
+        held: current,
         pressed,
         items: items.into(),
         parity: Parity::Even,
@@ -435,17 +435,17 @@ fn ordinary(
         contact_geometry: ContactGeometry::Available,
     }
     .run((), &mut sound);
-    let cut = match cut {
-        Ok(cut) => cut,
+    let result = match cut {
+        Ok(completed) => completed,
         Err(error) => panic!("{}: {error:?}", row.id),
     };
-    let report = cut.player.map(Running::into_candidate);
+    let report = result.player.map(Running::into_candidate);
     assert_motion(row, report.as_ref());
     let warning = health::State::start_of_play(energy)
         .play_frame(Impact::Absent, &HealthRules::REFERENCE)
         .warning_sound;
     assert_eq!(
-        cut.population.unwrap().deferred,
+        result.population.unwrap().deferred,
         drawing,
         "{}: deferred picture publication",
         row.id,
@@ -621,17 +621,17 @@ fn supplied_room_sound_controls_visit_the_live_sender_in_play_order() {
             assert_eq!(report, Err(reason), "{id}");
             before
         } else {
-            let report = match report {
-                Ok(report) => report,
+            let outcome = match report {
+                Ok(completed_report) => completed_report,
                 Err(error) => panic!("{id}: {error:?}"),
             };
-            assert_eq!(receipt_rows(&report), row.offers, "{id}: ordered offers");
+            assert_eq!(receipt_rows(&outcome), row.offers, "{id}: ordered offers");
             let writes: Vec<_> = SoundGroup::IN_TURN_ORDER
                 .iter()
-                .filter_map(|&group| report.writes[group].map(|write| (group, write)))
+                .filter_map(|&group| outcome.writes[group].map(|write| (group, write)))
                 .collect();
             assert_eq!(writes, row.writes, "{id}: service writes");
-            let after = report.sender.into_state();
+            let after = outcome.sender.into_state();
             assert_eq!(
                 after.current.sounds,
                 row.permission_after.unwrap_or(before.current.sounds),
@@ -640,7 +640,7 @@ fn supplied_room_sound_controls_visit_the_live_sender_in_play_order() {
             after
         };
         assert_after(row, &after);
-        previous.insert(id.clone(), after);
+        let _ = previous.insert(id.clone(), after);
     }
 }
 

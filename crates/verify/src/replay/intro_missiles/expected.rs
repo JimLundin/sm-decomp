@@ -97,8 +97,8 @@ impl Expected {
             weapons.shots,
             (weapons.stock, weapons.selection, weapons.protection),
         )?;
-        if let Some(draws) = draws {
-            actual.push(Observation::encoded(OAM, &drawn_sprites(draws)?)?);
+        if let Some(observed) = draws {
+            actual.push(Observation::encoded(OAM, &drawn_sprites(observed)?)?);
             expected.push(Observation::encoded(OAM, &self.oam(frame)?)?);
         }
         Ok((expected, actual))

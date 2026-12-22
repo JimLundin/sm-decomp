@@ -81,7 +81,7 @@ fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position
         ..NO_PASS
     };
     ordinary.movement.request_getaway();
-    step_getaway(
+    let _ = step_getaway(
         &mut ordinary,
         (&inputs, adjusted_view, &empty_world()),
         (&[], &rules.ceres, &content.door_program),
@@ -132,9 +132,9 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     let mut content = tests::content();
     content.movement = getaway_radii(previous);
     let rules = tests::rules();
-    let advance = |her: &mut player::State| -> Outcome {
+    let advance = |current: &mut player::State| -> Outcome {
         step_getaway(
-            her,
+            current,
             (&inputs, NO_PASS, &geometry),
             (&[], &rules.ceres, &content.door_program),
             turn(&content, &rules),
@@ -150,7 +150,7 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
         pass: Some(GetawayPass),
         ..NO_PASS
     };
-    step_getaway(
+    let _ = step_getaway(
         &mut her,
         (&at_arm, cue, &geometry),
         (&[], &rules.ceres, &content.door_program),
@@ -177,13 +177,13 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     assert_eq!(her.movement.position.y.pixel(), Wrapping(75));
     assert!(first.travelled[Direction::Down].0 < types::px(Wrapping(5)));
     assert!(first.floor_response.is_none());
-    let mut blast = Some(());
+    let mut pending_blast = Some(());
     let mut leap = Some((backward_leap, ()));
     let mut other = Some((previous, ()));
-    first.deferred_motion.discard_blast_lift(&mut blast);
+    first.deferred_motion.discard_blast_lift(&mut pending_blast);
     first.deferred_motion.discard_pose(&mut leap);
     first.deferred_motion.discard_pose(&mut other);
-    assert!(blast.is_some() && leap.is_none() && other.is_some());
+    assert!(pending_blast.is_some() && leap.is_none() && other.is_some());
     let floor_y = her.movement.position.y;
     let saved = canonical::try_to_bytes(&her).unwrap();
     let mut resumed = canonical::from_bytes(&saved).unwrap();
@@ -191,7 +191,7 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     let mut adjusted = her.clone();
     let mut adjusted_rules = rules.clone();
     adjusted_rules.movement.push.step = types::px(Wrapping(3));
-    step_getaway(
+    let _ = step_getaway(
         &mut adjusted,
         (&inputs, NO_PASS, &geometry),
         (&[], &adjusted_rules.ceres, &content.door_program),
@@ -258,7 +258,7 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
         },
     );
     assert!(
-        matches!(fault, Err(Fault::Player(player::Unplayed::Clip(figure))) if figure.pose.action == Action::Recoiling)
+        matches!(fault, Err(Fault::Player(player::Unplayed::Clip(missing_figure))) if missing_figure.pose.action == Action::Recoiling)
     );
     assert_eq!(her, saved);
     assert!(
@@ -282,7 +282,7 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
     let content = tests::content();
     let rules = tests::rules();
     let turn = turn(&content, &rules);
-    step_getaway(
+    let _ = step_getaway(
         &mut her,
         (&inputs, NO_PASS, &empty_world()),
         (&[], &rules.ceres, &content.door_program),

@@ -4,7 +4,7 @@ use types::Set;
 
 use crate::menu::{self, CursorStep, MenuAction};
 
-pub trait CursorRing: Copy + PartialEq + 'static {
+pub(crate) trait CursorRing: Copy + PartialEq + 'static {
     const TOP_TO_BOTTOM: &'static [Self];
 }
 
@@ -22,7 +22,7 @@ impl CursorRing for SpecialItem {
     const TOP_TO_BOTTOM: &'static [Self] = &[Self::WeaponReset, Self::Moonwalk, Self::End];
 }
 
-pub fn moved<I: CursorRing>(
+pub(crate) fn moved<I: CursorRing>(
     cursor: I,
     actions: Set<MenuAction>,
     sounds: &mut Vec<EffectOffer>,

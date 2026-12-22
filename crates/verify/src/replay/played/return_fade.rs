@@ -160,7 +160,7 @@ fn compare_colours(
 ) -> Result<(), Outcome> {
     let shown = visible::shown(current)?;
     let visible =
-        |palette: &render::Palette| visible::rgb(&shown, palette.0.map(render::Colour::bits));
+        |colours: &render::Palette| visible::rgb(&shown, colours.0.map(render::Colour::bits));
     if super::shaft_native::word(current, 0x099c)? == 0xe2db {
         check!(
             cut,

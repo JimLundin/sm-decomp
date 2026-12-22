@@ -31,7 +31,7 @@ use std::{ops::RangeInclusive, path::Path};
 use types::program::{At, Cursor, Frames, Step, StepIndex, Times};
 use types::{Pair, Px};
 
-pub const OPENING_MASKED: &[&str] = &[
+pub(crate) const OPENING_MASKED: &[&str] = &[
     "opening art, text on the first page and eyes (E2)",
     "opening and first-page colours during setup (T1)",
     "the opening caret (E1)",
@@ -39,7 +39,7 @@ pub const OPENING_MASKED: &[&str] = &[
     "Samus, the room and colour effects before the encounter on Zebes",
 ];
 
-pub const MASKED: &[&str] = &[
+pub(crate) const MASKED: &[&str] = &[
     "last-page art, eyes and lettering (E2)",
     "the baby and the caret on the last page (E1)",
     "the colour blend's bands while a dissolve runs (E3)",
@@ -327,7 +327,7 @@ pub(crate) fn play(
         SEED_HELD
     };
     let admitted = word(&seed.wram, LANGUAGE).and_then(|language| {
-        let language = match language {
+        let selected_language = match language {
             0 => Language::English,
             _ => Language::Japanese,
         };
@@ -336,10 +336,10 @@ pub(crate) fn play(
             dependency: "the intro's Japanese pages".into(),
         };
         match part {
-            Part::Opening => intro::begins(language).map_err(japanese),
+            Part::Opening => intro::begins(selected_language).map_err(japanese),
             Part::Flashback | Part::Delivery | Part::LastPages => {
                 let state = reading.state(&seed.wram)?;
-                intro::admit(language, state, shown(&seed.wram)?).map_err(japanese)
+                intro::admit(selected_language, state, shown(&seed.wram)?).map_err(japanese)
             }
         }
     });
@@ -467,7 +467,7 @@ fn through(
             return Ok((held, Stop::At(outcome)));
         }
         if cut < end
-            && let Some((frame, arrival, input, ref goal)) = last_pages
+            && let Some((frame, arrival, last_input, ref goal)) = last_pages
             && let Some(journey) =
                 game::production::played::flight::Journey::after_intro(&run.intro(cut)?.scene)
         {
@@ -477,7 +477,7 @@ fn through(
                 controller,
                 arrival,
                 goal: goal.clone(),
-                input,
+                input: last_input,
             };
             let next = checkpoint.continue_flight(journey, cut)?;
             let (more, stop) =
@@ -550,12 +550,12 @@ impl Departure {
                 })
             },
         )?;
-        let journey = game::production::played::flight::Journey::after_intro(&restored.intro.scene)
+        let resumed = game::production::played::flight::Journey::after_intro(&restored.intro.scene)
             .filter(|after| *after == journey)
             .ok_or(Outcome::CheckpointFailure { cut })?;
         Ok(super::flight::Continuation {
             owners: game::production::flight_admission::Continuation {
-                journey,
+                journey: resumed,
                 arrival: restored.arrival,
                 goal: game::production::flight_admission::RoomGoal::Seeded(restored.goal),
                 opening: restored.intro.opening,
@@ -637,7 +637,7 @@ impl Run {
         if replayed != report || restored != self.selected {
             return Err(fail());
         }
-        let Some(SceneOutputs::Intro(report)) = report.scene else {
+        let Some(SceneOutputs::Intro(intro_report)) = report.scene else {
             return Err(fail());
         };
         let Some(SceneContent::Intro(content, _)) = &self.selected.content().scene else {
@@ -647,7 +647,7 @@ impl Run {
         let playback = self.intro(cut)?;
         let music = playback.opening.music();
         music_request::compare(input.current, cut, music, &music.reply())?;
-        let (mut actual, outputs) = actual(part, &playback.scene, report.as_deref())?;
+        let (mut actual, outputs) = actual(part, &playback.scene, intro_report.as_deref())?;
         actual.extend(outputs);
         crate::replay::compared(cut, &expected.fields, &actual)
     }
@@ -689,7 +689,7 @@ fn actual(
     state: &intro::State,
     report: Option<&Frame>,
 ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
-    let Some(report) = report else {
+    let Some(observed) = report else {
         let semantics = brightness(state.intro.brightness)?;
         let outputs = lag_observations(part)?;
         return Ok((semantics, outputs));
@@ -700,21 +700,21 @@ fn actual(
         colours: &state.colours,
     })?;
     let outputs = Reported {
-        caret: match report.caret {
+        caret: match observed.caret {
             Some(_) => CaretVisibility::Shown,
             None => CaretVisibility::Hidden,
         },
         clicks: count(
-            report,
+            observed,
             IntroEvent::Effect(sound::EffectOffer::usual(sound::CueId::IntroClick)),
         )?,
-        music: report
+        music: observed
             .music
             .iter()
             .map(crate::replay::music_request::words)
             .map(|offer| offer.map(|pair| pair[0]))
             .collect::<Result<_, _>>()?,
-        equipment: if report
+        equipment: if observed
             .events
             .contains(&IntroEvent::EquipmentSet(RETURNED_EQUIPMENT))
         {
@@ -723,29 +723,29 @@ fn actual(
             ReturnedEquipment::Unchanged
         },
     };
-    let mut outputs = outputs.observations()?;
+    let mut observations = outputs.observations()?;
     if part == Part::Flashback {
-        outputs.extend([
+        observations.extend([
             CutEnd::Finished.observation()?,
-            event_observation(&report.events)?,
-            PalettePublication::of(report.colours.as_ref()).observation()?,
+            event_observation(&observed.events)?,
+            PalettePublication::of(observed.colours.as_ref()).observation()?,
         ]);
-        if let Some(palette) = &report.colours {
-            outputs.extend([
+        if let Some(palette) = &observed.colours {
+            observations.extend([
                 published_palette(palette, PaletteRows::Main),
                 published_palette(palette, PaletteRows::SpriteSeven),
             ]);
         }
     }
-    Ok((semantics, outputs))
+    Ok((semantics, observations))
 }
 
 fn event_observation(events: &[IntroEvent]) -> Result<Observation, Outcome> {
-    let events: Vec<_> = events
+    let observed_events: Vec<_> = events
         .iter()
         .filter(|event| !matches!(event, IntroEvent::Effect(_) | IntroEvent::EquipmentSet(_)))
         .collect();
-    Observation::encoded("intro.events", &events)
+    Observation::encoded("intro.events", &observed_events)
 }
 
 #[derive(serde::Serialize)]
@@ -990,8 +990,8 @@ impl Reading {
                 Ok(IntroStage::Text)
             }
             SHOWN => Ok(IntroStage::Scene),
-            function => {
-                script_stage(function).ok_or_else(|| data_failure(None, "played intro stage"))
+            unknown => {
+                script_stage(unknown).ok_or_else(|| data_failure(None, "played intro stage"))
             }
         }
     }
@@ -1158,7 +1158,7 @@ fn script<S: Copy, const N: usize>(
     let (script, step) = places
         .iter()
         .zip(scripts)
-        .find_map(|(places, script)| places.step_at(pointer).map(|step| (script, step)))
+        .find_map(|(locations, script)| locations.step_at(pointer).map(|step| (script, step)))
         .ok_or_else(|| data_failure(None, "played intro list"))?;
     Ok(Some(ScriptPlace {
         script,
@@ -1453,12 +1453,12 @@ fn place<S: Copy + serde::Serialize>(
     let field = |part: &str| format!("intro.{name}.{part}");
     let which = script.map(|place| place.script);
     let cursor = script.map(|place| place.cursor);
-    let step = cursor.map(|cursor| match cursor.at {
+    let step = cursor.map(|current| match current.at {
         At::Before(StepIndex(0)) => At::Before(StepIndex(0)),
         At::Before(step) | At::On(step) => At::On(step),
     });
-    let hold = cursor.map(|cursor| cursor.hold);
-    let repeat = cursor.and_then(|cursor| cursor.counter);
+    let hold = cursor.map(|current| current.hold);
+    let repeat = cursor.and_then(|current| current.counter);
     Ok([
         Observation::encoded(&field("script"), &which)?,
         Observation::encoded(&field("step"), &step)?,
@@ -1504,10 +1504,10 @@ fn glows_observed(glows: &Glows) -> Observation {
 }
 
 const fn position(place: Option<Pair<Px>>) -> [Option<Px>; 2] {
-    let Some(place) = place else {
+    let Some(position) = place else {
         return [None, None];
     };
-    [Some(place.x), Some(place.y)]
+    [Some(position.x), Some(position.y)]
 }
 
 fn observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {

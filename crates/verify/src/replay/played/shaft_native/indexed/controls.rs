@@ -28,7 +28,7 @@ fn locked_vent_picture_ignores_a_hidden_tail_but_checks_a_shown_piece() -> Resul
         place: (&row, local),
     };
     let prior = run.restore_room(CUT - 1)?;
-    turn.fields(&mut run)?;
+    let _ = turn.fields(&mut run)?;
     let video = run.view()?.video;
     let display = crate::ppu::registers(&current.ppu);
     let native = SpritePicture::published(&current.oam, &display)?;
@@ -39,8 +39,8 @@ fn locked_vent_picture_ignores_a_hidden_tail_but_checks_a_shown_piece() -> Resul
         .find(|&slot| native.placements(slot..slot.saturating_add(1)).is_empty())
         .unwrap();
     let span = START..hidden.saturating_add(1);
-    let compare = |video: &RoomVideo| {
-        DrawComparison::at((video, prior.view()?.video), &turn, Lane::Published)?.compare(
+    let compare = |candidate: &RoomVideo| {
+        DrawComparison::at((candidate, prior.view()?.video), &turn, Lane::Published)?.compare(
             CUT,
             FIELD,
             span.clone(),

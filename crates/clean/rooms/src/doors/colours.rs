@@ -14,7 +14,7 @@ pub enum ColourGroup {
     Visor,
 }
 
-pub fn head_for_dark(
+pub(crate) fn head_for_dark(
     palettes: &mut Palettes,
     groups: &[ColourGroup; PALETTE_SLOTS],
     kept: Set<ColourGroup>,
@@ -31,7 +31,7 @@ pub fn head_for_dark(
 
 const VISOR_LIT: [u16; 3] = [0, 31, 14];
 
-pub fn light_visor(palettes: &mut Palettes, groups: &[ColourGroup; PALETTE_SLOTS]) {
+pub(crate) fn light_visor(palettes: &mut Palettes, groups: &[ColourGroup; PALETTE_SLOTS]) {
     for (now, &group) in palettes.current.0.iter_mut().zip(groups) {
         if group == ColourGroup::Visor {
             *now = Colour::from_channels(VISOR_LIT);
@@ -60,10 +60,10 @@ impl FadeTime {
         let Some(left) = u16::from(steps).checked_sub(before) else {
             return FadeStage::End;
         };
-        let Some(left) = NonZeroU16::new(left) else {
+        let Some(remaining) = NonZeroU16::new(left) else {
             return FadeStage::Goal;
         };
-        FadeStage::Toward(left)
+        FadeStage::Toward(remaining)
     }
 
     #[must_use]
@@ -81,7 +81,7 @@ impl FadeTime {
     }
 }
 
-pub fn fade(palettes: &mut Palettes, t: FadeTime, steps: u8) {
+pub(crate) fn fade(palettes: &mut Palettes, t: FadeTime, steps: u8) {
     let Palettes { current, target } = palettes;
     match t.stage(steps) {
         FadeStage::Start | FadeStage::End => {}
@@ -98,10 +98,10 @@ const CHANNEL_SCALE: Wrapping<u16> = Wrapping(256);
 
 fn faded(now: Colour, goal: Colour, left: NonZeroU16) -> Colour {
     let mut channels = now.channels();
-    for (channel, goal) in channels.iter_mut().zip(goal.channels()) {
-        let share = Wrapping((Wrapping(channel.abs_diff(goal)) * CHANNEL_SCALE).0 / left);
+    for (channel, target) in channels.iter_mut().zip(goal.channels()) {
+        let share = Wrapping((Wrapping(channel.abs_diff(target)) * CHANNEL_SCALE).0 / left);
         let scaled = Wrapping(*channel) * CHANNEL_SCALE;
-        let sum = if goal < *channel {
+        let sum = if target < *channel {
             scaled - share
         } else {
             scaled + share

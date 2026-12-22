@@ -27,7 +27,7 @@ fn a_missing_pending_strip_refuses_publication_before_writing_either_half() {
     prepare(&mut video.batch, standing_frame(), &art).unwrap();
     let last = video.batch.standing_strips.lower_second.unwrap();
     let before = video.clone();
-    art.uploads.remove(&last);
+    let _ = art.uploads.remove(&last);
     assert_eq!(
         video.publish_standing_strips(Some(&art)),
         Err(Fault::StandingPicture)

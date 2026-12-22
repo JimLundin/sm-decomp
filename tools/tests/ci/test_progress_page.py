@@ -3,26 +3,26 @@ from typing import Final, TypedDict, Unpack
 lazy from pathlib import Path
 
 import pytest
+from std.codec import Json, JsonValue
 from std.collections import FrozenList, FrozenOrderedDict
-from std.decode import decoded_json
 from std.result import Ok
-from std.schema import JsonValue
-lazy from std.collections import ReadableSequence
+lazy from std.collections import OrderedSequence
 
-from sm_tools.ci.core.codebase import percent
-from sm_tools.ci.core.replay_data import LOCK, PINS
-from sm_tools.ci.shell.codebase import snapshot
+from sm_tools.core.ci.codebase import percent
+from sm_tools.core.ci.replay_data import LOCK, PINS
 from sm_tools.core.engine_runner import Receipt, Result
-from sm_tools.repository.core.data import Stretch
-from sm_tools.repository.core.progress import stretch_gap
-from sm_tools.repository.shell.progress import (
+from sm_tools.core.repository.data import Stretch
+from sm_tools.core.repository.progress import stretch_gap
+from sm_tools.shell.application.checkout import ROOT
+from sm_tools.shell.application.repository.progress import (
     MOVIE_PROGRESS,
+    read_admitted,
     read_movie,
     read_progress,
 )
-from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.git import git
-from sm_tools.shell.run_context import source_identity
+from sm_tools.shell.interfaces.ci.codebase import snapshot
+from sm_tools.shell.interfaces.git import git
+from sm_tools.shell.interfaces.run_context import source_identity
 
 
 @pytest.mark.parametrize(
@@ -38,7 +38,9 @@ from sm_tools.shell.run_context import source_identity
     )),
 )
 def test_percentages_round_down_to_a_tenth(
-    frames: int, total: int, shown: str
+    frames: int,
+    total: int,
+    shown: str,
 ) -> None:
     assert percent(frames, total=total) == shown
 
@@ -65,7 +67,9 @@ def three() -> FrozenList[Stretch]:
     )),
 )
 def test_the_stretches_cover_the_milestone_back_to_back(
-    stretches: ReadableSequence[Stretch], total: int, why: str
+    stretches: OrderedSequence[Stretch],
+    total: int,
+    why: str,
 ) -> None:
     assert why in (stretch_gap(stretches, total=total) or "")
 
@@ -85,9 +89,13 @@ class Borrowed(TypedDict, closed=True):
 
 
 def measurement(root: Path, receipt: Path) -> Measurement:
-    data = decoded_json(snapshot(root, receipt=receipt), Measurement)
+    data = Json(Measurement).parse(snapshot(root, receipt=receipt))
     assert isinstance(data, Ok)
     return data.value
+
+
+def test_every_reviewed_masked_field_names_an_issue_or_a_tag() -> None:
+    assert all(row.issues or row.tags for row in read_admitted(ROOT))
 
 
 def test_snapshot_measures_reviewed_frames_without_claiming_credit(
@@ -217,7 +225,10 @@ class ReceiptOptions(TypedDict, total=False, closed=True):
 
 
 def write_receipt(
-    path: Path, root: Path, detail: str, **options: Unpack[ReceiptOptions]
+    path: Path,
+    root: Path,
+    detail: str,
+    **options: Unpack[ReceiptOptions],
 ) -> None:
     source = source_identity(root)
     assert source is not None
@@ -248,7 +259,8 @@ def write_receipt(
 
 
 def test_selected_power_on_run_supplies_credit_and_owner(
-    checkout: Path, tmp_path: Path
+    checkout: Path,
+    tmp_path: Path,
 ) -> None:
     receipt = tmp_path / "played.toml"
     write_receipt(receipt, checkout, DETAIL)
@@ -276,7 +288,8 @@ def test_selected_power_on_run_supplies_credit_and_owner(
 
 
 def test_power_on_disclosures_preserve_the_report_order_and_shared_owners(
-    checkout: Path, tmp_path: Path
+    checkout: Path,
+    tmp_path: Path,
 ) -> None:
     path = checkout / MOVIE_PROGRESS
     _ = path.write_text(
@@ -314,7 +327,8 @@ tags = ["E4"]
 
 
 def test_staged_receipts_bind_the_tree_and_reject_further_edits(
-    checkout: Path, tmp_path: Path
+    checkout: Path,
+    tmp_path: Path,
 ) -> None:
     progress = checkout / MOVIE_PROGRESS
     first = tmp_path / "first.toml"
@@ -349,7 +363,9 @@ def test_staged_receipts_bind_the_tree_and_reject_further_edits(
     "flag", FrozenList(("--assume-unchanged", "--skip-worktree"))
 )
 def test_staged_receipts_reject_paths_hidden_from_status(
-    checkout: Path, tmp_path: Path, flag: str
+    checkout: Path,
+    tmp_path: Path,
+    flag: str,
 ) -> None:
     progress = checkout / MOVIE_PROGRESS
     staged = POWER_ON + POWER_LOAN + SEEDED_LOAN
@@ -393,7 +409,10 @@ def test_staged_receipts_reject_paths_hidden_from_status(
     )),
 )
 def test_mismatched_reviewed_run_gives_unknown(
-    checkout: Path, tmp_path: Path, before: str, after: str
+    checkout: Path,
+    tmp_path: Path,
+    before: str,
+    after: str,
 ) -> None:
     path = tmp_path / "played.toml"
     write_receipt(path, checkout, DETAIL.replace(before, after, 1))
@@ -405,7 +424,8 @@ def test_mismatched_reviewed_run_gives_unknown(
 
 
 def test_missing_or_mismatched_job_evidence_gives_unknown(
-    checkout: Path, tmp_path: Path
+    checkout: Path,
+    tmp_path: Path,
 ) -> None:
     path = tmp_path / "played.toml"
     for options in FrozenList[ReceiptOptions]((
@@ -429,7 +449,9 @@ def test_missing_or_mismatched_job_evidence_gives_unknown(
     "content", FrozenList((b"\xff", b"passed = true\n[inputs]\n"))
 )
 def test_an_invalid_receipt_does_not_supply_credit(
-    checkout: Path, tmp_path: Path, content: bytes
+    checkout: Path,
+    tmp_path: Path,
+    content: bytes,
 ) -> None:
     path = tmp_path / "played.toml"
     _ = path.write_bytes(content)
@@ -441,7 +463,8 @@ def test_an_invalid_receipt_does_not_supply_credit(
 
 
 def test_a_receipt_directory_does_not_supply_credit(
-    checkout: Path, tmp_path: Path
+    checkout: Path,
+    tmp_path: Path,
 ) -> None:
     path = tmp_path / "played.toml"
     path.mkdir()
@@ -454,7 +477,9 @@ def test_a_receipt_directory_does_not_supply_credit(
 
 @pytest.mark.parametrize("name", FrozenList((LOCK, MOVIE_PROGRESS)))
 def test_credit_requires_indexed_proof_inputs(
-    checkout: Path, tmp_path: Path, name: str
+    checkout: Path,
+    tmp_path: Path,
+    name: str,
 ) -> None:
     _ = (checkout / ".git/info/exclude").write_text(
         f"/{name}\n", encoding="utf-8"
@@ -477,7 +502,10 @@ def test_credit_requires_indexed_proof_inputs(
     )),
 )
 def test_credit_requires_the_real_power_on_lock_row(
-    checkout: Path, tmp_path: Path, before: str, after: str
+    checkout: Path,
+    tmp_path: Path,
+    before: str,
+    after: str,
 ) -> None:
     _ = (checkout / LOCK).write_text(
         POWER_LOCK.replace(before, after), encoding="utf-8"
@@ -497,7 +525,10 @@ def test_credit_requires_the_real_power_on_lock_row(
     )),
 )
 def test_credit_requires_a_run_from_its_movies_power_on(
-    checkout: Path, tmp_path: Path, before: str, after: str
+    checkout: Path,
+    tmp_path: Path,
+    before: str,
+    after: str,
 ) -> None:
     declarations = POWER_ON + SEEDED_LOAN + POWER_LOAN
     _ = (checkout / MOVIE_PROGRESS).write_text(
@@ -513,7 +544,8 @@ def test_credit_requires_a_run_from_its_movies_power_on(
 
 
 def test_seeded_runs_alone_supply_neither_reach_nor_credit(
-    checkout: Path, tmp_path: Path
+    checkout: Path,
+    tmp_path: Path,
 ) -> None:
     _ = (checkout / MOVIE_PROGRESS).write_text(
         (POWER_ON + SEEDED_LOAN + POWER_LOAN).replace(

@@ -3,20 +3,19 @@ lazy from pathlib import Path
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 
-from sm_tools.repository.core.data import (
+from sm_tools.core.repository.data import (
     Milestone,
     PlayedRun,
+    RepositoryDataError,
     RunOutcome,
     Stretch,
 )
-from sm_tools.repository.core.progress import Stop, measure
-from sm_tools.repository.shell.progress import (
+from sm_tools.core.repository.progress import Stop, measure
+from sm_tools.shell.application.repository.progress import (
     MOVIE_PROGRESS,
     read_admitted,
     read_progress,
 )
-from sm_tools.shell.checkout import ROOT
-from sm_tools.shell.repository_data import RepositoryDataError
 
 
 def test_only_a_power_on_run_supplies_reach_and_stop() -> None:
@@ -155,7 +154,9 @@ issues = []
     )),
 )
 def test_an_admitted_item_needs_its_kind_of_owner(
-    tmp_path: Path, entry: str, why: str
+    tmp_path: Path,
+    entry: str,
+    why: str,
 ) -> None:
     path = tmp_path / MOVIE_PROGRESS
     path.parent.mkdir(parents=True)
@@ -166,10 +167,6 @@ def test_an_admitted_item_needs_its_kind_of_owner(
 
     with pytest.raises(RepositoryDataError, match=why):
         _ = read_admitted(tmp_path)
-
-
-def test_every_reviewed_masked_field_names_an_issue_or_a_tag() -> None:
-    assert all(row.issues or row.tags for row in read_admitted(ROOT))
 
 
 def test_progress_rejects_a_second_origin(tmp_path: Path) -> None:

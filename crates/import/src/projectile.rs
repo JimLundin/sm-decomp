@@ -44,32 +44,45 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
             return Err(read.refused(Why::Layout));
         }
     }
-    let read = read.record("power beam damage");
-    let descriptor = Place::new(SHOTS, read.word(Place::new(SHOTS, 0x83c1))?);
-    let damage = Damage::try_from(read.word(descriptor)?).map_err(|_| read.refused(Why::Range))?;
-    let mut pools = Pools::new(read);
-    let flight = headings(read, |heading| {
+    let damage_reader = read.record("power beam damage");
+    let descriptor = Place::new(SHOTS, damage_reader.word(Place::new(SHOTS, 0x83c1))?);
+    let damage = Damage::try_from(damage_reader.word(descriptor)?)
+        .map_err(|_| damage_reader.refused(Why::Range))?;
+    let mut pools = Pools::new(damage_reader);
+    let flight = headings(damage_reader, |heading| {
         let name = format!("power beam flight {heading:?}");
-        let read = read.record(&name);
+        let beam_reader = damage_reader.record(&name);
         let offset = direction_code(heading).wrapping_mul(2).wrapping_add(2);
-        let pointer = read.word(read.advance(descriptor, usize::from(offset))?)?;
-        pools.clip(read, pointer, ClipId::Flight(heading))
+        let pointer = beam_reader.word(beam_reader.advance(descriptor, usize::from(offset))?)?;
+        pools.clip(beam_reader, pointer, ClipId::Flight(heading))
     })?;
-    let read = read.record("power beam impact");
-    let impact = pools.clip(read, read.word(Place::new(SHOTS, 0x867b))?, ClipId::Impact)?;
+    let impact_reader = damage_reader.record("power beam impact");
+    let impact = pools.clip(
+        impact_reader,
+        impact_reader.word(Place::new(SHOTS, 0x867b))?,
+        ClipId::Impact,
+    )?;
     if impact.end != ClipEnding::Remove {
-        return Err(read.refused(Why::Layout));
+        return Err(impact_reader.refused(Why::Layout));
     }
-    let stationary = offsets(read.record("stationary muzzle offsets"), 0xc204, 0xc218)?;
-    let moving = offsets(read.record("moving muzzle offsets"), 0xc22c, 0xc240)?;
-    let read = read.record("power beam muzzle");
+    let stationary = offsets(
+        impact_reader.record("stationary muzzle offsets"),
+        0xc204,
+        0xc218,
+    )?;
+    let moving = offsets(
+        impact_reader.record("moving muzzle offsets"),
+        0xc22c,
+        0xc240,
+    )?;
+    let muzzle_reader = impact_reader.record("power beam muzzle");
     let definitions =
-        read.records::<DEFINITION_BYTES>(POSE_DEFINITIONS, usize::from(POSE_COUNT))?;
+        muzzle_reader.records::<DEFINITION_BYTES>(POSE_DEFINITIONS, usize::from(POSE_COUNT))?;
     let mut muzzles: Vec<Muzzle> = Vec::new();
     for entry in &map::MAP {
         let &[_, _, _, aim, lift, ..] = definitions
             .get(usize::from(entry.id.0))
-            .ok_or_else(|| read.refused(Why::Outside))?;
+            .ok_or_else(|| muzzle_reader.refused(Why::Outside))?;
         let muzzle = Muzzle {
             pose: entry.key,
             aim: muzzle_aim(aim)?,
@@ -78,7 +91,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
             moving,
         };
         match muzzles.iter().find(|existing| existing.pose == entry.key) {
-            Some(existing) if existing != &muzzle => return Err(read.refused(Why::Layout)),
+            Some(existing) if existing != &muzzle => return Err(muzzle_reader.refused(Why::Layout)),
             Some(_) => {}
             None => muzzles.push(muzzle),
         }
@@ -206,15 +219,15 @@ impl<'a> Pools<'a> {
                 let [left_x, left_y, right_x, right_y] = *bytes
                     .first_chunk::<4>()
                     .ok_or_else(|| read.refused(Why::Outside))?;
-                let offset = |value| i16::from(i8::from_le_bytes([value])).wrapping_sub(4);
+                let signed_offset = |value| i16::from(i8::from_le_bytes([value])).wrapping_sub(4);
                 TrailAppearance::PowerBeam(TrailOffsets {
                     left: Offset {
-                        x: offset(left_x),
-                        y: offset(left_y),
+                        x: signed_offset(left_x),
+                        y: signed_offset(left_y),
                     },
                     right: Offset {
-                        x: offset(right_x),
-                        y: offset(right_y),
+                        x: signed_offset(right_x),
+                        y: signed_offset(right_y),
                     },
                 })
             }
@@ -228,11 +241,11 @@ impl<'a> Pools<'a> {
                 .map(TrailAppearanceId)
                 .map_err(|_| read.refused(Why::Range));
         }
-        let id = TrailAppearanceId(
+        let trail_id = TrailAppearanceId(
             u16::try_from(self.trails.len()).map_err(|_| read.refused(Why::Range))?,
         );
         self.trails.push(appearance);
-        Ok(id)
+        Ok(trail_id)
     }
 
     fn clip(&mut self, read: Reader<'_>, start: u16, id: ClipId) -> Result<Clip, Refused> {

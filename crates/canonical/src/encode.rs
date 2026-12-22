@@ -17,11 +17,11 @@ impl Format {
     }
 
     fn length(self, len: usize) -> Result<[u8; 8], Error> {
-        let len = match self {
+        let encoded_len = match self {
             Self::Checkpoint => u64::from(u32::try_from(len).map_err(|_| length_overflow())?),
             Self::Identity => u64::try_from(len).map_err(|_| length_overflow())?,
         };
-        Ok(len.to_le_bytes())
+        Ok(encoded_len.to_le_bytes())
     }
 }
 
@@ -63,8 +63,8 @@ struct Counted<'e, 'o> {
 
 impl<'e, 'o> Counted<'e, 'o> {
     fn start(encoder: &'e mut Encoder<'o>, len: Option<usize>) -> Result<Self, Error> {
-        if let Some(len) = len {
-            encoder.format.length(len)?;
+        if let Some(known_len) = len {
+            let _ = encoder.format.length(known_len)?;
         }
         let at = encoder.out.len();
         let end = at
@@ -86,16 +86,19 @@ impl<'e, 'o> Counted<'e, 'o> {
     fn end(self) -> Result<(), Error> {
         let format = self.encoder.format;
         let len = format.length(self.count)?;
-        let (len, _) = len
+        let (length_bytes, _) = len
             .split_at_checked(format.length_width())
             .ok_or_else(length_overflow)?;
-        let end = self.at.checked_add(len.len()).ok_or_else(length_overflow)?;
+        let end = self
+            .at
+            .checked_add(length_bytes.len())
+            .ok_or_else(length_overflow)?;
         let slot = self
             .encoder
             .out
             .get_mut(self.at..end)
             .ok_or_else(|| Error::Custom(String::from("a length's place is gone")))?;
-        slot.copy_from_slice(len);
+        slot.copy_from_slice(length_bytes);
         Ok(())
     }
 }
@@ -150,10 +153,10 @@ impl<'e, 'o> ser::Serializer for &'e mut Encoder<'o> {
 
     fn serialize_bytes(self, value: &[u8]) -> Result<(), Error> {
         let len = self.format.length(value.len())?;
-        let (len, _) = len
+        let (length_bytes, _) = len
             .split_at_checked(self.format.length_width())
             .ok_or_else(length_overflow)?;
-        self.out.extend_from_slice(len);
+        self.out.extend_from_slice(length_bytes);
         self.out.extend_from_slice(value);
         Ok(())
     }
@@ -369,31 +372,4 @@ impl ser::SerializeStructVariant for &mut Encoder<'_> {
 }
 
 #[cfg(all(test, target_pointer_width = "64"))]
-mod tests {
-    use super::{Counted, Encoder, Format};
-
-    #[test]
-    fn counted_identity_length_keeps_bits_above_u32() {
-        let mut bytes = Vec::new();
-        let mut encoder = Encoder {
-            out: &mut bytes,
-            format: Format::Identity,
-        };
-        let mut counted = Counted::start(&mut encoder, None).unwrap();
-        counted.count = 0x1_0000_0000;
-        assert!(counted.end().is_ok());
-        assert_eq!(bytes, [0, 0, 0, 0, 1, 0, 0, 0]);
-    }
-
-    #[test]
-    fn counted_checkpoint_refuses_a_length_above_u32() {
-        let mut bytes = Vec::new();
-        let mut encoder = Encoder {
-            out: &mut bytes,
-            format: Format::Checkpoint,
-        };
-        let mut counted = Counted::start(&mut encoder, None).unwrap();
-        counted.count = 0x1_0000_0000;
-        assert!(counted.end().is_err());
-    }
-}
+mod tests;

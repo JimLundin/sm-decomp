@@ -7,7 +7,7 @@ use crate::intro::scene::clear_scene;
 
 const SLOW_PACE: u16 = 2;
 
-pub const SLOW_BRIGHTENS: FadeRow = FadeRow {
+pub(crate) const SLOW_BRIGHTENS: FadeRow = FadeRow {
     way: Way::Brighten,
     step: Levels::ONE,
     pace: Pace {
@@ -17,17 +17,17 @@ pub const SLOW_BRIGHTENS: FadeRow = FadeRow {
     at_end: AtEnd::Settles,
 };
 
-pub const SLOW_DARKENS: FadeRow = FadeRow {
+pub(crate) const SLOW_DARKENS: FadeRow = FadeRow {
     way: Way::Darken,
     at_end: AtEnd::CountLeftAtBlack,
     ..SLOW_BRIGHTENS
 };
 
-pub const fn light_fades(state: &mut IntroState, row: FadeRow) -> Progress {
+pub(crate) const fn light_fades(state: &mut IntroState, row: FadeRow) -> Progress {
     fades(&mut state.brightness, &mut state.fade, row)
 }
 
-pub fn intro_ends(state: &mut IntroState, report: &mut IntroReport) {
+pub(crate) fn intro_ends(state: &mut IntroState, report: &mut IntroReport) {
     state.stage = IntroStage::Done;
     clear_scene(state);
     report

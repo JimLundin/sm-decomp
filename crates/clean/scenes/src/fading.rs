@@ -1,14 +1,14 @@
 use render::light::{AtEnd, FadeCount, FadeRow, Levels, Pace, Progress, ScreenLight, Way, fade};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FadeBothWays {
+pub(crate) struct FadeBothWays {
     pub step: Levels,
     pub pace: Pace,
     pub at_end: AtEnd,
 }
 
 impl FadeBothWays {
-    pub const fn every_frame(step: Levels) -> Self {
+    pub(crate) const fn every_frame(step: Levels) -> Self {
         Self {
             step,
             pace: Pace::EVERY_FRAME,
@@ -16,11 +16,11 @@ impl FadeBothWays {
         }
     }
 
-    pub const fn brightens(self) -> FadeRow {
+    pub(crate) const fn brightens(self) -> FadeRow {
         self.toward(Way::Brighten)
     }
 
-    pub const fn darkens(self) -> FadeRow {
+    pub(crate) const fn darkens(self) -> FadeRow {
         self.toward(Way::Darken)
     }
 
@@ -34,13 +34,17 @@ impl FadeBothWays {
     }
 }
 
-pub const fn fades_without_count(light: &mut ScreenLight, row: FadeRow) -> Progress {
+pub(crate) const fn fades_without_count(light: &mut ScreenLight, row: FadeRow) -> Progress {
     let faded = fade(*light, FadeCount::ZERO, row);
     *light = faded.light;
     faded.progress
 }
 
-pub const fn fades(light: &mut ScreenLight, count: &mut FadeCount, row: FadeRow) -> Progress {
+pub(crate) const fn fades(
+    light: &mut ScreenLight,
+    count: &mut FadeCount,
+    row: FadeRow,
+) -> Progress {
     let faded = fade(*light, *count, row);
     *light = faded.light;
     *count = faded.count;

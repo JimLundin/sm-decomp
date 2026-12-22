@@ -69,8 +69,8 @@ fn finished_frame(
         }
         OptionsStage::DissolvingOut(dissolving) => dissolve::darken(screen, dissolving),
         OptionsStage::DissolvingIn(dissolving) => dissolve::brighten(screen, dissolving),
-        OptionsStage::Leaving { begins, .. } => {
-            leave::darken(screen, *stage, leave::into_game(begins))
+        OptionsStage::Leaving { begins: first, .. } => {
+            leave::darken(screen, *stage, leave::into_game(first))
         }
         OptionsStage::Returning(_) => leave::darken(screen, *stage, WayOut::FileSelectAgain),
         OptionsStage::HandedOn(way_out) => OptionsStage::HandedOn(way_out),

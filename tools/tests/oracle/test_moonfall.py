@@ -1,14 +1,25 @@
 from pathlib import Path
-from typing import Final
+from typing import Final, final
 
 import pytest
-from std.collections import FrozenList, ReadableSequence
+from std.collections import FrozenList, OrderedSequence
+from std.record import record
 from std.result import Err, raised
 
-from sm_tools.oracle.core.moonfall import Motion, Window, descent, observations
-from sm_tools.oracle.shell import record_moonfall
-from sm_tools.oracle.shell.recording import Segment
-from tests.oracle.raw_packets import APU, PPU, record
+from sm_tools.core.oracle.moonfall import Motion, Window, descent, observations
+from sm_tools.shell.interfaces.oracle import record_moonfall
+from tests.oracle import raw_packets
+from tests.oracle.raw_packets import APU, PPU
+
+
+@final
+@record
+class CaptureFiles:
+    row: str
+    folder: Path
+    tools: Path
+    data: Path
+
 
 WINDOW: Final = Window(
     first_cut=30,
@@ -81,9 +92,11 @@ def test_moonfall_rejects_changed_control(cut: int, changed: Motion) -> None:
     ids=("ppu-and-apu", "ppu-only", "short-apu"),
 )
 def test_checkpoints_validate_full_ppu_and_apu_before_use(
-    tmp_path: Path, streams: bytes, reason: str
+    tmp_path: Path,
+    streams: bytes,
+    reason: str,
 ) -> None:
-    def capture(command: ReadableSequence[str], *, temp: Path, row: str) -> str:
+    def capture(command: OrderedSequence[str], *, temp: Path, row: str) -> str:
         assert temp == tmp_path
         assert row == "row"
         assert "--streams" in command
@@ -91,12 +104,13 @@ def test_checkpoints_validate_full_ppu_and_apu_before_use(
         output = Path(destination)
         for index, section in (("0000", streams), ("0001", APU)):
             _ = (output / f"{index}.lss").write_bytes(b"synthetic state")
-            _ = (output / f"{index}.record").write_bytes(record() + section)
+            _ = (output / f"{index}.record").write_bytes(
+                raw_packets.record() + section
+            )
         return ""
 
-    run = Segment(
+    run = CaptureFiles(
         row="row",
-        lock=tmp_path / "lock.toml",
         data=tmp_path,
         tools=tmp_path,
         folder=tmp_path,
@@ -104,11 +118,15 @@ def test_checkpoints_validate_full_ppu_and_apu_before_use(
     if reason:
         with pytest.raises(ValueError, match=reason):
             _ = record_moonfall.checkpoints(
-                run, samples=(0, 0, 0), start=1, first=2, record=capture
+                run,
+                samples=FrozenList((0, 0, 0)),
+                start=1,
+                first=2,
+                record=capture,
             )
     else:
         assert record_moonfall.checkpoints(
-            run, samples=(0, 0, 0), start=1, first=2, record=capture
+            run, samples=FrozenList((0, 0, 0)), start=1, first=2, record=capture
         ) == (
             tmp_path / "checkpoints/0000.lss",
             tmp_path / "checkpoints/0001.lss",

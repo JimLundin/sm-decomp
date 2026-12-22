@@ -59,9 +59,9 @@ impl Appearance {
         figure: Figure,
         content: &impl AppearanceContent,
     ) -> Result<Figure, MissingClip> {
-        let Some(reach) = reach else {
+        let Some(distance) = reach else {
             return Ok(figure);
         };
-        self.stand(reach.figure(), reach.clip, content)
+        self.stand(distance.figure(), distance.clip, content)
     }
 }

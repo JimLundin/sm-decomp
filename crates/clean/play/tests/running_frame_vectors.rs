@@ -568,7 +568,7 @@ fn touchdown_and_drawing_keep_separate_spin_end_allowances() {
     {
         let mut airborne_sender = EffectSender::new(&bank, OfferCurrent::ENABLED);
         for _ in 0..waiting {
-            airborne_sender
+            let _ = airborne_sender
                 .offer(EffectOffer::usual(CueId::PlainSpin))
                 .unwrap();
         }
@@ -600,11 +600,11 @@ fn touchdown_and_drawing_keep_separate_spin_end_allowances() {
             );
         };
         assert_eq!(*touchdown, TOUCHDOWN_SPIN_END);
-        landing_sender.offer(*touchdown).unwrap();
+        let _ = landing_sender.offer(*touchdown).unwrap();
         assert_spin_queue(&landing_sender, waiting, touchdown_added, "after touchdown");
 
         let drawing = drawing_spin_end(&landing);
-        landing_sender.offer(drawing).unwrap();
+        let _ = landing_sender.offer(drawing).unwrap();
         assert_spin_queue(
             &landing_sender,
             waiting,
@@ -620,13 +620,13 @@ fn touchdown_and_drawing_keep_separate_spin_end_allowances() {
         let airborne = player(&state, &clips, &rules, (&air, &air.world()))
             .turn(&unspin, BoostSound::Observed(SoundsWaiting::NONE))
             .unwrap();
-        let movement = airborne.outcome.as_ref().unwrap();
+        let airborne_motion = airborne.outcome.as_ref().unwrap();
         assert_eq!(airborne.figure.pose.action, Action::Jumping);
-        assert_eq!(movement.floor_response, None);
-        assert_eq!(movement.touchdown_requests, []);
+        assert_eq!(airborne_motion.floor_response, None);
+        assert_eq!(airborne_motion.touchdown_requests, []);
 
-        let drawing = drawing_spin_end(&airborne);
-        airborne_sender.offer(drawing).unwrap();
+        let airborne_drawing = drawing_spin_end(&airborne);
+        let _ = airborne_sender.offer(airborne_drawing).unwrap();
         assert_spin_queue(
             &airborne_sender,
             waiting,
@@ -665,13 +665,13 @@ fn running_frame_uses_the_measured_count_or_the_queue_at_the_boost_offer() {
     let bank = boost_bank();
     let mut sender = EffectSender::new(&bank, OfferCurrent::ENABLED);
     for _ in 0..2 {
-        sender.offer(EffectOffer::usual(CueId::Footstep)).unwrap();
+        let _ = sender.offer(EffectOffer::usual(CueId::Footstep)).unwrap();
     }
     let carried = sender.state().clone();
 
     let contact = Step(1);
     let mut clips = Clips::striding();
-    clips
+    let _ = clips
         .stride
         .as_mut()
         .unwrap()

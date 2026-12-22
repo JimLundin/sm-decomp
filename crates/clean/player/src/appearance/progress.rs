@@ -50,12 +50,12 @@ impl ClipProgress {
     }
 
     pub(crate) fn on(step: Step, hold: Option<Hold>, slowdowns: &[ClipSlowdown]) -> Self {
-        let Some(hold) = hold else {
+        let Some(duration) = hold else {
             return Self::new(step, Frames::NONE);
         };
         let time = slowdowns
             .iter()
-            .fold(hold.frames(), |left, &by| left.slowed(by));
+            .fold(duration.frames(), |left, &by| left.slowed(by));
         Self::new(step, time)
     }
 

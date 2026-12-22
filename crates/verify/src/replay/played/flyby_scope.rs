@@ -25,9 +25,9 @@ impl Run<'_> {
             .checked_sub(1)
             .filter(|&cut| cut >= start)
             .ok_or_else(|| data_failure(Some(start), "flyby origin"))?;
-        let previous = self.prepare_flyby_origin(rows, previous, ready)?;
+        let prepared = self.prepare_flyby_origin(rows, previous, ready)?;
         let view = self.view()?;
-        let mut held = ridley::flyby::origin(view.state, &view.video.video, &previous)?;
+        let mut held = ridley::flyby::origin(view.state, &view.video.video, &prepared)?;
         held.extend(ceres_doors::actual(
             &self.view()?.state.station,
             &self.played.content().door_program,
@@ -38,9 +38,9 @@ impl Run<'_> {
         )?);
         held.extend(frame::actual(self.view()?.clock));
         hold_flyby_outputs(self.view()?.state, &mut held)?;
-        let controller = super::Controller::seeded(&previous.wram)?;
+        let controller = super::Controller::seeded(&prepared.wram)?;
         rows.replay(
-            Playback::new(previous, controller, cuts),
+            Playback::new(prepared, controller, cuts),
             (),
             |(), turn, _| {
                 let restored = self.restore_room(turn.cut)?;

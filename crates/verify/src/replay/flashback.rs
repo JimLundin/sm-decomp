@@ -97,10 +97,10 @@ pub(crate) fn actual(
     };
     let mut observations = expected::state(state)?;
     observations.extend(expected::effects(output.effects)?);
-    if let (Some(flash), Some((inputs, cut))) = (
+    if let (Some(flash), Some((inputs, scene_cut))) = (
         output.effects.and_then(|effects| effects.palette),
         projection,
-    ) && let Some(reached) = inputs.reached_colours(cut)?
+    ) && let Some(reached) = inputs.reached_colours(scene_cut)?
     {
         let mut palette = Palette([Colour::BLACK; PALETTE_SLOTS]);
         publish_flash(&mut palette, flash);
@@ -168,8 +168,8 @@ pub(crate) fn played_state(
             .ok_or_else(|| data_failure(None, "played intro encounter"))?;
         expected.extend(expected::state(&observed)?);
     }
-    if let Some(encounter) = encounter {
-        actual.extend(expected::state(encounter)?);
+    if let Some(current) = encounter {
+        actual.extend(expected::state(current)?);
     }
     Ok((expected, actual))
 }
@@ -214,7 +214,7 @@ fn flashback_checkpoint_is_bound_to_its_imported_shows() {
     let sources = super::played::tests::sources();
     let rom = super::cartridge::open(&sources.rom).unwrap();
     let mut art = super::cartridge::from_rom(&rom).unwrap().scenes.flashback;
-    let admit = |cursor, art: &data::assets::flashback::Scene| {
+    let admit = |cursor, scene_art: &data::assets::flashback::Scene| {
         let mut state = EncounterState::before_encounter(RoomBackgroundY(0));
         state.brain = Some(Brain {
             phase: BrainPhase::Endures {
@@ -225,7 +225,7 @@ fn flashback_checkpoint_is_bound_to_its_imported_shows() {
         });
         Production::admit_scene(
             ModeState::Intro(IntroState::Flashback(Box::new(state))),
-            SceneContent::Flashback(Box::new(art.clone())),
+            SceneContent::Flashback(Box::new(scene_art.clone())),
             Rules::default(),
         )
     };

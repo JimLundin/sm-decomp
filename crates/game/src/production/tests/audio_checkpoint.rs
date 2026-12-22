@@ -66,13 +66,13 @@ fn check_rejected_pitch(
 ) {
     let production = admit(state, content.clone());
     let mut saved = production.save().unwrap();
-    let alternate = admit(alternate, content).save().unwrap();
+    let alternate_save = admit(alternate, content).save().unwrap();
     let mut bytes = saved.state.into_vec();
-    let alternate = alternate.state.as_slice();
-    assert_eq!(bytes.len(), alternate.len());
+    let alternate_bytes = alternate_save.state.as_slice();
+    assert_eq!(bytes.len(), alternate_bytes.len());
     let changes: Vec<_> = bytes
         .iter()
-        .zip(alternate)
+        .zip(alternate_bytes)
         .enumerate()
         .filter(|(_, (left, right))| left != right)
         .map(|(index, (&left, &right))| (index, left, right))
@@ -146,7 +146,7 @@ fn audio_admits_the_appended_cue_with_its_checked_clip() {
 
     let mut graph = fixtures::audio_content().graph().clone();
     let clip = graph.effects[&CueId::Land].clone();
-    graph.effects.insert(CueId::ShaftExplosion, clip);
+    let _ = graph.effects.insert(CueId::ShaftExplosion, clip);
     let mut rows: Vec<sound::EffectBankRow> = graph.effect_bank.into();
     rows.push(sound::EffectBankRow::new(
         CueId::ShaftExplosion,

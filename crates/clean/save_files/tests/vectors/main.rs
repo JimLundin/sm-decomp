@@ -253,7 +253,7 @@ enum FrameSpec {
     Choosing { chosen: Option<SlotLabel> },
     Options { settings: Vec<ShownSetting> },
     Flight { phase: Option<FlightFrame> },
-    Arrival {},
+    Arrival(vector_file::EmptyTable),
 }
 
 #[derive(Deserialize)]
@@ -1020,20 +1020,20 @@ fn resume_choice(vector: &Vector) -> Facts {
     let saved_selection = owner.state.cartridge.selection;
     facts.pending_selection = Some([saved_selection.slot_word, saved_selection.check_word]);
     facts.pending_digest = Some(digest(&owner.state.cartridge));
-    let mut owner = restored(&owner);
-    let start = owner.continue_choice().unwrap();
+    let mut restored_owner = restored(&owner);
+    let start = restored_owner.continue_choice().unwrap();
     let whole = loaded(
         continuous
             .choose_file(slot, ChoiceStage::ChoiceLoaded)
             .unwrap(),
     );
-    facts.resumed_run = Some(if owner == continuous && start == whole {
+    facts.resumed_run = Some(if restored_owner == continuous && start == whole {
         ResumedRun::MatchesUninterrupted
     } else {
         ResumedRun::Diverges
     });
-    observe_cartridge(&mut facts, &before, &owner.state.cartridge);
-    observe_start(&mut facts, &owner, &start);
+    observe_cartridge(&mut facts, &before, &restored_owner.state.cartridge);
+    observe_start(&mut facts, &restored_owner, &start);
     facts
 }
 
@@ -1081,7 +1081,7 @@ fn work(owner: &mut SaveFiles<Fixture>, frame: FrameOfWork) -> SaveWork {
 fn oracle(id: &str, stop: OracleStop, row: &str) -> Facts {
     let mut owner = blank_owner();
     let mut facts = Facts::default();
-    owner.boot_files().unwrap();
+    let _ = owner.boot_files().unwrap();
     if stop == OracleStop::Boot {
         return facts;
     }
@@ -1104,7 +1104,7 @@ fn oracle(id: &str, stop: OracleStop, row: &str) -> Facts {
     match stop {
         OracleStop::Boot | OracleStop::Menu | OracleStop::Choice => facts,
         OracleStop::Options => {
-            work(
+            let _ = work(
                 &mut owner,
                 FrameOfWork::Options(settings_named(&[ShownSetting::Moonwalk])),
             );
@@ -1150,7 +1150,7 @@ fn frame_of(spec: &FrameSpec) -> FrameOfWork {
         }
         FrameSpec::Options { settings } => FrameOfWork::Options(settings_named(settings)),
         FrameSpec::Flight { phase } => FrameOfWork::Flight(phase.unwrap_or(FlightFrame::Continues)),
-        FrameSpec::Arrival {} => FrameOfWork::Arrival,
+        FrameSpec::Arrival(_) => FrameOfWork::Arrival,
     }
 }
 
@@ -1231,8 +1231,8 @@ fn run_vector(vector: &Vector) {
     match &vector.action {
         Action::Observed { at, row, want, .. } => {
             let observed = oracle(&vector.id, *at, row);
-            if let Some(want) = want {
-                want.check(&vector.id, &observed);
+            if let Some(value) = want {
+                value.check(&vector.id, &observed);
             }
         }
         Action::Work(steps) => frames(vector, steps),
@@ -1339,13 +1339,13 @@ fn requests_wait_for_a_pending_action_and_a_choice_for_the_menu() {
         owner.choose_file(Slot::First, ChoiceStage::ChoiceLoaded),
         Err(Refusal::MenuUninspected)
     );
-    owner.menu_files().unwrap();
-    owner
+    let _ = owner.menu_files().unwrap();
+    let _ = owner
         .choose_file(Slot::Second, ChoiceStage::SelectionWritten)
         .unwrap();
     assert_eq!(owner.read_slot(Slot::First), Err(Refusal::ActionPending));
     assert_eq!(owner.boot_files(), Err(Refusal::ActionPending));
     assert_eq!(owner.continue_write(), Err(Refusal::NothingToComplete));
-    owner.continue_choice().unwrap();
+    let _ = owner.continue_choice().unwrap();
     assert_eq!(owner.continue_choice(), Err(Refusal::NothingToComplete));
 }

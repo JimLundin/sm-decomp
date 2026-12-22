@@ -108,9 +108,9 @@ struct Loader<'v> {
 impl Loader<'_> {
     fn load(self, doorway: DoorwayId) -> Result<LoadedPassageRoom<LoadedRoom>, LoaderFault> {
         self.visits.push(doorway);
-        let replied = |doorway| {
+        let replied = |target| {
             Some(RoomLoadCompletion {
-                doorway,
+                doorway: target,
                 placement_music: sentinel_music(),
                 pending_draws: self.offered_draws.expect("the completion's pending draws"),
             })

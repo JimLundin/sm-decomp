@@ -1,5 +1,5 @@
 [toolchain]
-# An exact release: warnings are denied, so a new compiler must arrive in its own PR.
-channel = "1.99.1"
+# Shared source rules need the exact compiler and driver libraries pinned by Standards.
+channel = "nightly-2026-11-25"
 profile = "minimal"
-components = ["rustfmt", "clippy"]
+components = ["rustfmt", "clippy", "rustc-dev", "llvm-tools-preview"]

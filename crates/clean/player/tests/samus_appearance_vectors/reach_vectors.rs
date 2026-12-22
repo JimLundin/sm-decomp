@@ -32,7 +32,7 @@ struct RecoilState {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct RecoilVector {
+pub(crate) struct RecoilVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
@@ -65,9 +65,9 @@ impl RecoilVector {
             ]),
             library,
         };
-        let state = |given: &RecoilState| Appearance {
-            kept_action: given.kept,
-            ..untouched().with_progress(ClipProgress::new(Step(given.step), Frames(given.left)))
+        let state = |recoil: &RecoilState| Appearance {
+            kept_action: recoil.kept,
+            ..untouched().with_progress(ClipProgress::new(Step(recoil.step), Frames(recoil.left)))
         };
         let (after, outputs) = play(
             state(&self.before),
@@ -105,10 +105,7 @@ fn recoil_restart_vectors() {
     for vector in &file.recoil_restart {
         vector.run(&library);
     }
-    super::report(format_args!(
-        "{} recoil vectors passed",
-        file.recoil_restart.len()
-    ));
+    assert!(!file.recoil_restart.is_empty());
 }
 
 #[derive(Deserialize)]
@@ -139,7 +136,7 @@ struct Reach {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ReachVector {
+pub(crate) struct ReachVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
@@ -169,7 +166,7 @@ fn elevator_reach_vectors() {
         });
         let standing = held_clip(vector.hold);
         let clips = reach
-            .map(|reach| (reach.figure(), &standing))
+            .map(|extension| (extension.figure(), &standing))
             .into_iter()
             .collect();
         let content = VectorContent {
@@ -189,10 +186,7 @@ fn elevator_reach_vectors() {
             "{id} ({source}): her State"
         );
     }
-    super::report(format_args!(
-        "{} elevator reach vectors passed",
-        file.elevator_reach.len()
-    ));
+    assert!(!file.elevator_reach.is_empty());
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -204,7 +198,7 @@ enum Placement {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PlacementVector {
+pub(crate) struct PlacementVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
@@ -228,11 +222,13 @@ impl PlacementVector {
                 assert_eq!(placed, None, "{}: expected no placed pose", self.id);
                 None
             }
-            (Placement::RoomStart | Placement::Handoff, Some(placed)) => Some(StandingPlacement {
-                figure: placed,
-                remembered: self.remembered.pose,
-                start_slowdown: slowdown(self.start_slowdown),
-            }),
+            (Placement::RoomStart | Placement::Handoff, Some(position)) => {
+                Some(StandingPlacement {
+                    figure: position,
+                    remembered: self.remembered.pose,
+                    start_slowdown: slowdown(self.start_slowdown),
+                })
+            }
             (Placement::RoomStart | Placement::Handoff, None) => {
                 panic!("{}: expected a placed pose", self.id)
             }
@@ -243,7 +239,7 @@ impl PlacementVector {
         let placement = self.placement();
         let standing = held_clip(self.hold);
         let clips = placement
-            .map(|placement| (placement.figure, &standing))
+            .map(|placed_figure| (placed_figure.figure, &standing))
             .into_iter()
             .collect();
         let content = VectorContent { clips, library };
@@ -280,15 +276,12 @@ fn intro_placement_vectors() {
     for vector in &file.intro_placement {
         vector.run(&library);
     }
-    super::report(format_args!(
-        "{} intro placement vectors passed",
-        file.intro_placement.len()
-    ));
+    assert!(!file.intro_placement.is_empty());
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct DashVector {
+pub(crate) struct DashVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
@@ -316,8 +309,5 @@ fn dash_from_moves_vectors() {
             vector.source
         );
     }
-    super::report(format_args!(
-        "{} dash vectors passed",
-        file.dash_from_moves.len()
-    ));
+    assert!(!file.dash_from_moves.is_empty());
 }

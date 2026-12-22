@@ -84,11 +84,11 @@ fn sprite_figure(rows: &[PieceRow], names: &[&str]) -> SpriteFigure {
 }
 
 pub(crate) fn signed_figure(rows: &[(i16, i8, String)], names: &[&str]) -> SpriteFigure {
-    let rows: Vec<_> = rows
+    let look_index: Vec<_> = rows
         .iter()
         .map(|(x, y, name)| PieceRow::Plain(x.rem_euclid(512).cast_unsigned(), *y, name.clone()))
         .collect();
-    sprite_figure(&rows, names)
+    sprite_figure(&look_index, names)
 }
 
 #[derive(Deserialize)]
@@ -239,7 +239,7 @@ struct PictureAfter {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct PictureVector {
+pub(crate) struct PictureVector {
     pub id: String,
     pub source: Source,
     pub entries: Vec<String>,
@@ -276,10 +276,10 @@ fn point([x, y]: [u16; 2]) -> Pair<Px> {
 
 fn figure_names() -> Vec<(String, PictureFigure)> {
     let tips = (0..TIP_LOOKS).map(|look| {
-        let look = u8::try_from(look).unwrap();
+        let wing_beat = u8::try_from(look).unwrap();
         (
-            format!("Tip{look}"),
-            PictureFigure::Tip(TailTipLook::new(look).unwrap()),
+            format!("Tip{wing_beat}"),
+            PictureFigure::Tip(TailTipLook::new(wing_beat).unwrap()),
         )
     });
     let links = [
@@ -290,8 +290,11 @@ fn figure_names() -> Vec<(String, PictureFigure)> {
     .map(|(name, link)| (name.to_owned(), PictureFigure::Link(link)));
     let wings = [Side::Left, Side::Right].into_iter().flat_map(|facing| {
         (0..WING_BEATS).map(move |beat| {
-            let beat = WingBeat::new(u8::try_from(beat).unwrap()).unwrap();
-            let figure = PictureFigure::Wings { facing, beat };
+            let first_beat = WingBeat::new(u8::try_from(beat).unwrap()).unwrap();
+            let figure = PictureFigure::Wings {
+                facing,
+                beat: first_beat,
+            };
             (figure_name(figure), figure)
         })
     });
@@ -386,8 +389,11 @@ fn wing_figures(
     figure: impl Fn(PictureFigure) -> SpriteFigure,
 ) -> [SpriteFigure; WING_BEATS] {
     core::array::from_fn(|beat| {
-        let beat = WingBeat::new(u8::try_from(beat).unwrap()).unwrap();
-        figure(PictureFigure::Wings { facing, beat })
+        let next_beat = WingBeat::new(u8::try_from(beat).unwrap()).unwrap();
+        figure(PictureFigure::Wings {
+            facing,
+            beat: next_beat,
+        })
     })
 }
 
@@ -429,7 +435,7 @@ fn picture_art(vector: &PictureVector, names: &[&str]) -> RidleyArt {
 }
 
 impl PictureVector {
-    pub fn check(&self) -> Option<String> {
+    pub(crate) fn check(&self) -> Option<String> {
         if let Some(shown) = &self.colours {
             return self.check_colours(shown);
         }
@@ -598,8 +604,8 @@ impl PictureVector {
         let late_start = early.len().strict_add(body.requests.len());
         PictureAfter {
             early: drawn_rows(&early, (0, &frame.writes), art, names),
-            body: picture.body.map(|body| DrawRow {
-                figure: format!("Body{:?}", body.look),
+            body: picture.body.map(|shown_body| DrawRow {
+                figure: format!("Body{:?}", shown_body.look),
                 placing: Placing::Wrapping,
                 pieces: frame
                     .writes
@@ -712,7 +718,7 @@ fn ridley_content(sets: &SetsRow) -> RidleyContent {
         .iter()
         .map(|step| EyeColours(set(step)))
         .collect();
-    let eye_steps = match FadeSets::new(eye_steps) {
+    let eye_fades = match FadeSets::new(eye_steps) {
         Some(steps) => steps,
         None => stand_in.eye_steps.clone(),
     };
@@ -730,7 +736,7 @@ fn ridley_content(sets: &SetsRow) -> RidleyContent {
                 Some(_) | None => SeenColours::BLACK,
             },
         },
-        eye_steps,
+        eye_steps: eye_fades,
         getaway,
         ..stand_in
     }

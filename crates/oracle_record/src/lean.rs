@@ -24,7 +24,7 @@ impl MemoryRecord {
     #[must_use]
     pub fn at(position: u64) -> Self {
         match usize::try_from(position) {
-            Ok(position) if position.is_multiple_of(KEY_INTERVAL) => Self::Keyframe,
+            Ok(index) if index.is_multiple_of(KEY_INTERVAL) => Self::Keyframe,
             _ => Self::DeltaAllowed,
         }
     }
@@ -115,8 +115,8 @@ fn encode_into(
 }
 
 fn push_len(out: &mut Vec<u8>, len: usize, field: &'static str) -> Result<(), CodecError> {
-    let len = u32::try_from(len).map_err(|_| CodecError::TooLong(field))?;
-    out.extend_from_slice(&len.to_le_bytes());
+    let encoded = u32::try_from(len).map_err(|_| CodecError::TooLong(field))?;
+    out.extend_from_slice(&encoded.to_le_bytes());
     Ok(())
 }
 

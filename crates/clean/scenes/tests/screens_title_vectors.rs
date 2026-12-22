@@ -76,10 +76,10 @@ fn rules(overrides: &RuleOverrides) -> Rules {
 }
 
 fn screen((light, level): &(String, u8)) -> ScreenLight {
-    let level = Level::new(*level).unwrap();
+    let brightness = Level::new(*level).unwrap();
     match light.as_str() {
-        "blank" => ScreenLight::Blank(level),
-        "lit" => ScreenLight::Lit(level),
+        "blank" => ScreenLight::Blank(brightness),
+        "lit" => ScreenLight::Lit(brightness),
         other => panic!("unknown screen {other}"),
     }
 }
@@ -161,7 +161,7 @@ fn mismatches(vector: &Vector) -> Vec<String> {
     let report = match (outcome, after.support) {
         (Err(UnsupportedStage), Support::Unsupported) => return Vec::new(),
         (Ok(report), Support::Supported) => report,
-        (outcome, _) => return Vec::from([format!("outcome {outcome:?}")]),
+        (observed, _) => return Vec::from([format!("outcome {observed:?}")]),
     };
     let state = report.state;
     let mut found = Vec::new();
@@ -198,11 +198,18 @@ fn mismatches(vector: &Vector) -> Vec<String> {
             panic!("the cut finishes two works");
         };
         let rules = rules(&vector.rules);
-        let first = finish_work(before, rules, &first).expect("the first work finishes");
-        let second = finish_work(first.state, rules, &second).expect("the second work finishes");
-        assert_eq!(first.music, after.music, "the title set then opening theme");
-        assert!(second.music.is_empty(), "the second work makes no offer");
-        assert_eq!(second.state, report.state);
+        let first_result = finish_work(before, rules, &first).expect("the first work finishes");
+        let second_result =
+            finish_work(first_result.state, rules, &second).expect("the second work finishes");
+        assert_eq!(
+            first_result.music, after.music,
+            "the title set then opening theme"
+        );
+        assert!(
+            second_result.music.is_empty(),
+            "the second work makes no offer"
+        );
+        assert_eq!(second_result.state, report.state);
     }
     found
 }
@@ -282,8 +289,10 @@ fn leaving_snapshots_keep_their_numeric_count() {
 
 #[test]
 fn every_vector_passes() {
-    vector_file::check_cases(vectors().iter().map(|vector| {
-        vector_file::check_source(&vector.id, &vector.source);
+    let _ = vector_file::check_cases(vectors().iter().map(|vector| {
+        vector_file::check_source(&vector.id, &vector.source)
+            .expect("the case source is recognized");
         vector_file::case_result(&vector.id, &mismatches(vector))
-    }));
+    }))
+    .expect("every vector case passes");
 }

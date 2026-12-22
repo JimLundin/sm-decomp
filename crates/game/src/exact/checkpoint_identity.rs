@@ -19,7 +19,7 @@ pub(crate) struct Identity {
 }
 
 impl ContentDigest {
-    pub fn of(content: &ProductionContent) -> Result<Self, AdmissionFault> {
+    pub(crate) fn of(content: &ProductionContent) -> Result<Self, AdmissionFault> {
         digest(CONTENT_DOMAIN, content)
             .map(Self)
             .map_err(|_| AdmissionFault::ContentEncoding)
@@ -27,7 +27,7 @@ impl ContentDigest {
 }
 
 impl RulesDigest {
-    pub fn of(rules: &ProductionRules) -> Result<Self, AdmissionFault> {
+    pub(crate) fn of(rules: &ProductionRules) -> Result<Self, AdmissionFault> {
         let Some(flight) = &rules.ceres_flight else {
             return Self::encode(rules);
         };
@@ -42,7 +42,7 @@ impl RulesDigest {
 }
 
 impl Identity {
-    pub fn new(
+    pub(crate) fn new(
         content: &ProductionContent,
         rules: &ProductionRules,
     ) -> Result<Self, AdmissionFault> {
@@ -52,14 +52,14 @@ impl Identity {
         })
     }
 
-    pub fn check_content(self, candidate: ContentDigest) -> Result<(), AdmissionFault> {
+    pub(crate) fn check_content(self, candidate: ContentDigest) -> Result<(), AdmissionFault> {
         if candidate != self.content {
             return Err(AdmissionFault::ContentChanged);
         }
         Ok(())
     }
 
-    pub fn check_rules(self, candidate: RulesDigest) -> Result<(), AdmissionFault> {
+    pub(crate) fn check_rules(self, candidate: RulesDigest) -> Result<(), AdmissionFault> {
         if candidate != self.rules {
             return Err(AdmissionFault::RulesChanged);
         }

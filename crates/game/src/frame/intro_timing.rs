@@ -127,10 +127,10 @@ impl PlayingIntro {
             publication.show_caret(report.and_then(|intro| intro.caret.take()));
             return Ok(Some(publication));
         }
-        let Some(report) = report else {
+        let Some(observed) = report else {
             return Ok(None);
         };
-        if scenes::intro::discovery_picture_clear(published_stage, &self.scene.intro, report)
+        if scenes::intro::discovery_picture_clear(published_stage, &self.scene.intro, observed)
             .is_none()
         {
             return Ok(None);
@@ -148,7 +148,7 @@ impl PlayingIntro {
             },
             || Err(intro::Fault::IntroRoomTurn),
         )?;
-        publication.show_caret(report.caret.take());
+        publication.show_caret(observed.caret.take());
         Ok(Some(publication))
     }
 
@@ -195,24 +195,24 @@ impl PlayingIntro {
     }
 
     fn publish_room(&mut self, room: Option<scenes::intro::RoomPicture<Picture>>) {
-        let Some(room) = room else {
+        let Some(current) = room else {
             return;
         };
-        if let Some((set, colours)) = room.encounter.colours {
+        if let Some((set, colours)) = current.encounter.colours {
             self.scene.colours.replace_sprite_row(set, colours);
         }
-        if let Some((set, colours)) = room.samus.and_then(|picture| picture.colours) {
+        if let Some((set, colours)) = current.samus.and_then(|picture| picture.colours) {
             self.scene.colours.lay_over_sprite_set(set, &colours.seen());
         }
         if let Some(discovery) = &mut self.actors.discovery {
-            discovery.retain_publication(room.encounter.discovery);
+            discovery.retain_publication(current.encounter.discovery);
         }
         if let Some(battle) = &mut self.actors.battle {
-            battle.weapon_draws = room
+            battle.weapon_draws = current
                 .shots
                 .map(|picture| picture.weapons)
                 .unwrap_or_default();
-            battle.encounter_draw = room.encounter.encounter;
+            battle.encounter_draw = current.encounter.encounter;
         }
     }
 }

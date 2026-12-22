@@ -53,9 +53,9 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         intro_sources::RecordedRun { rows, seed: prior },
         segments,
         window.cuts.clone(),
-        |_, prior, current| {
-            inputs.push(stimulus(&prior.wram, &current.wram)?);
-            expected.push(native.observe(&prior.wram, current)?);
+        |_, previous, current| {
+            inputs.push(stimulus(&previous.wram, &current.wram)?);
+            expected.push(native.observe(&previous.wram, current)?);
             Ok(())
         },
     )?;
@@ -254,7 +254,7 @@ impl NativeTimeline {
         Ok(Self {
             start,
             holds,
-            tail: tail.map(|pointer| (pointer, total)),
+            tail: tail.map(|address| (address, total)),
         })
     }
 
@@ -453,7 +453,7 @@ pub(crate) fn actual(
     else {
         return Err(data_failure(None, "playback owned scope"));
     };
-    let (phase, place) = match *phase {
+    let (current, place) = match *phase {
         ScenePhase::Off => (Phase::Off, None),
         ScenePhase::Battle(place) => (Phase::Battle, Some(place)),
         ScenePhase::Approach(place) => (Phase::Approach, Some(place)),
@@ -462,7 +462,7 @@ pub(crate) fn actual(
         ScenePhase::Released => (Phase::Released, None),
     };
     let (progress, last) = place_fields(place);
-    let mut fields = state_fields(phase, progress, last)?;
+    let mut fields = state_fields(current, progress, last)?;
     fields.extend(Publication::actual(report).fields()?);
     Ok(fields)
 }

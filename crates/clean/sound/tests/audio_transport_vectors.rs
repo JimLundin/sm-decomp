@@ -42,13 +42,13 @@ const fn ep(value: u8) -> EffectPitch {
     EffectPitch::new(value).expect("admitted effect pitch")
 }
 fn song(tracks: &[TrackFixture], mix: &SongMix) -> (SongState, Vec<TrackContent>) {
-    let (tracks, graphs) = tracks
+    let (selected_tracks, graphs) = tracks
         .iter()
         .map(|fixture| (fixture.state.clone(), fixture.content.clone()))
         .unzip();
     (
         SongState {
-            tracks,
+            tracks: selected_tracks,
             mix: mix.clone(),
         },
         graphs,
@@ -120,8 +120,8 @@ fn play(state: &mut State, content: &Content, work: &[EffectWork], cadence: Fram
         .expect("admitted restored State");
     let mut live = AudioPlayback::restore(content, admission, state.clone(), None)
         .expect("admitted fixture State");
-    live.play(work, cadence).expect("admitted frame");
-    resumed
+    let _ = live.play(work, cadence).expect("admitted frame");
+    let _ = resumed
         .play(work, cadence)
         .expect("admitted restored frame");
     assert_eq!(
@@ -154,8 +154,8 @@ fn sender_vector(row: &SenderRow) {
         group,
         reply: row.reply,
     }];
-    live.apply(&work).unwrap();
-    resumed.apply(&work).unwrap();
+    let _ = live.apply(&work).unwrap();
+    let _ = resumed.apply(&work).unwrap();
     assert_eq!(resumed.state(), live.state(), "{id}");
     let sender = &live.state().senders[group];
     assert_eq!(sender.progress, row.after_progress, "{id}");
@@ -182,7 +182,7 @@ fn offer_vector(row: &OfferRow) {
     });
     before.senders[group].queue = row.queue.clone();
     let mut sender = EffectSender::restore(&bank, before).unwrap();
-    sender.offer(EffectOffer::usual(cue)).unwrap();
+    let _ = sender.offer(EffectOffer::usual(cue)).unwrap();
     assert_eq!(sender.state().senders[group].queue, row.after_queue, "{id}");
 }
 struct MusicTurn {
@@ -197,8 +197,8 @@ fn music_turn(
 ) -> MusicTurn {
     let (before, graphs) = song(tracks, mix);
     let mut state = fresh_state(before.clone());
-    if let Some(reserved) = reserved {
-        state.reservations.clone_from(reserved);
+    if let Some(held) = reserved {
+        state.reservations.clone_from(held);
     }
     play(
         &mut state,
@@ -316,16 +316,28 @@ fn restart_vector(row: &RestartRow, fixture_mix: &SongMix) {
         "{id}"
     );
     let song = &turn.state.song;
-    let (first, second) = (&song.tracks[0], &song.tracks[1]);
-    assert_eq!(first.note.0.get(), row.after_first_note, "{id}");
-    assert_eq!(second.note.0.get(), row.after_second_note, "{id}");
-    assert_eq!(first.loudness.0, row.after_first_volume, "{id}");
-    assert_eq!(second.loudness.0, row.after_second_volume, "{id}");
-    assert_eq!(ramp_turns(first), row.after_first_ramp_remaining, "{id}");
-    assert_eq!(ramp_turns(second), row.after_other_ramp_remaining, "{id}");
-    assert_eq!(repeats(second), row.after_other_repeat_remaining, "{id}");
+    let (first_track, second_track) = (&song.tracks[0], &song.tracks[1]);
+    assert_eq!(first_track.note.0.get(), row.after_first_note, "{id}");
+    assert_eq!(second_track.note.0.get(), row.after_second_note, "{id}");
+    assert_eq!(first_track.loudness.0, row.after_first_volume, "{id}");
+    assert_eq!(second_track.loudness.0, row.after_second_volume, "{id}");
+    assert_eq!(
+        ramp_turns(first_track),
+        row.after_first_ramp_remaining,
+        "{id}"
+    );
+    assert_eq!(
+        ramp_turns(second_track),
+        row.after_other_ramp_remaining,
+        "{id}"
+    );
+    assert_eq!(
+        repeats(second_track),
+        row.after_other_repeat_remaining,
+        "{id}"
+    );
     assert!(
-        matches!(second.position, TrackPosition::Root { .. }),
+        matches!(second_track.position, TrackPosition::Root { .. }),
         "{id}"
     );
     assert_eq!(song.mix.master.0, row.after_master_loudness, "{id}");
@@ -454,8 +466,8 @@ struct Choices<'a> {
     filter: Option<u16>,
 }
 fn agree<T: Copy + PartialEq + std::fmt::Debug>(id: &str, key: &str, declared: Option<T>, made: T) {
-    if let Some(declared) = declared {
-        assert_eq!(declared, made, "{id} {key}");
+    if let Some(declared_value) = declared {
+        assert_eq!(declared_value, made, "{id} {key}");
     }
 }
 fn check_choices(id: &str, graph: &TrackContent, declared: &Choices<'_>) {
@@ -541,6 +553,16 @@ fn inactive_vector(row: &InactiveRampRow, fixture_mix: &SongMix) {
     );
 }
 fn admission_vector(row: &AdmissionRow) {
+    let repeats = row
+        .root
+        .iter()
+        .any(|event| matches!(event, MusicEvent::Repeat { .. }));
+    assert_eq!(
+        repeats,
+        !row.repeated.is_empty(),
+        "{} repeated phrase",
+        row.id
+    );
     let first_boundary = row.root.iter().find(|event| {
         matches!(
             event,

@@ -16,14 +16,15 @@ fn arrival_writes_the_first_oam_word_and_publishes_the_room_palette() {
     let mut previous = seed;
     for cut in 1..=222 {
         let current = rows.record(cut).unwrap();
-        run.step(&super::rows::Turn {
-            controller,
-            previous: &previous,
-            current: &current,
-            cut,
-            place: (row, cut),
-        })
-        .unwrap();
+        let _ = run
+            .step(&super::rows::Turn {
+                controller,
+                previous: &previous,
+                current: &current,
+                cut,
+                place: (row, cut),
+            })
+            .unwrap();
         let video = &run.view().unwrap().video.video;
         if cut <= 192 {
             let native = landing_site::oam(&current).unwrap();

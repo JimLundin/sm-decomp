@@ -178,22 +178,29 @@ const fn screen((kind, level): (ScreenRecord, Level)) -> ScreenLight {
 
 fn check_outcome(actual: Outcome, wanted: &AfterRecord, rules: Rules, id: &str) {
     match (actual, wanted) {
-        (Outcome::PowerOn(state), AfterRecord::State(wanted)) => {
-            check_state(state, wanted, rules, id);
+        (Outcome::PowerOn(state), AfterRecord::State(expected_state)) => {
+            check_state(state, expected_state, rules, id);
         }
         (
             Outcome::TitleBegins {
                 screen: light,
                 frames,
             },
-            AfterRecord::Title(wanted),
+            AfterRecord::Title(expected_title),
         ) => {
             let TitleRecord {
                 hand_on: Receiver::Title,
                 ..
-            } = wanted;
-            assert_eq!(light, screen(wanted.screen), "{id}: light at release");
-            assert_eq!(frames, wanted.frames, "{id}: frame count at release");
+            } = expected_title;
+            assert_eq!(
+                light,
+                screen(expected_title.screen),
+                "{id}: light at release"
+            );
+            assert_eq!(
+                frames, expected_title.frames,
+                "{id}: frame count at release"
+            );
         }
         (Outcome::PowerOn(_), AfterRecord::Title(_)) => panic!("{id}: expected boot release"),
         (Outcome::TitleBegins { .. }, AfterRecord::State(_)) => {
@@ -243,7 +250,8 @@ fn vectors() -> VectorFile {
 
 #[test]
 fn every_vector_passes() {
-    vector_file::for_each_case(vectors().vector, check_vector);
+    let _ = vector_file::for_each_case(vectors().vector, check_vector)
+        .expect("the vector suite contains cases");
 }
 
 fn check_vector(vector: Vector) {
@@ -266,7 +274,7 @@ fn check_vector(vector: Vector) {
 
 #[test]
 fn handoff_carries_the_power_on_values() {
-    vector_file::for_each_case(vectors().handoff, |record| {
+    let _ = vector_file::for_each_case(vectors().handoff, |record| {
         let HandoffRecord {
             receiver: Receiver::Title,
             ..
@@ -287,7 +295,8 @@ fn handoff_carries_the_power_on_values() {
         };
         assert_eq!(light, screen(record.handoff.screen), "{}", record.id);
         assert_eq!(frames, record.handoff.frames, "{}", record.id);
-    });
+    })
+    .expect("the vector suite contains cases");
 }
 
 #[test]

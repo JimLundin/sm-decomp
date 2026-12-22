@@ -337,12 +337,12 @@ fn no_sets() -> DissolveSets {
 }
 
 fn sets(part: Option<&SetsOfDissolve>) -> DissolveSets {
-    let Some(part) = part else {
+    let Some(selected) = part else {
         return no_sets();
     };
     DissolveSets {
-        dims: part.dims.clone(),
-        brightens: part.brightens.clone(),
+        dims: selected.dims.clone(),
+        brightens: selected.brightens.clone(),
     }
 }
 
@@ -387,26 +387,26 @@ fn content(scene: Option<&Scene>) -> IntroContent {
             y: Wrapping(0),
         },
     };
-    let Some(scene) = scene else {
+    let Some(provided) = scene else {
         return content;
     };
-    for (name, steps) in scene.scripts.iter().flatten() {
+    for (name, steps) in provided.scripts.iter().flatten() {
         add_script(&mut content, name, steps);
     }
-    let given = scene.sets.as_ref();
+    let given = provided.sets.as_ref();
     content.sets[Dissolve::ToScene] = sets(given.and_then(|sets| sets.to_scene.as_ref()));
     content.sets[Dissolve::ToText] = sets(given.and_then(|sets| sets.to_text.as_ref()));
     content.sets[Dissolve::IntoFight] = sets(given.and_then(|sets| sets.into_fight.as_ref()));
     content.sets[Dissolve::OutOfFight] = sets(given.and_then(|sets| sets.out_of_fight.as_ref()));
     content.text = given.and_then(|sets| sets.text.clone()).unwrap_or_default();
-    content.full = full(scene);
-    content.caret_colours = scene
+    content.full = full(provided);
+    content.caret_colours = provided
         .caret_colours
         .iter()
         .flat_map(|rows| &rows.0)
         .map(|(&index, &colour)| IndexedColour { index, colour })
         .collect();
-    if let Some([x, y]) = scene.caret_home {
+    if let Some([x, y]) = provided.caret_home {
         content.caret_home = Pair {
             x: Wrapping(x),
             y: Wrapping(y),
@@ -422,11 +422,11 @@ struct Failures {
 
 impl Failures {
     fn check<T: PartialEq + Debug + Copy>(&mut self, what: &str, expected: Option<T>, actual: T) {
-        if let Some(expected) = expected
-            && expected != actual
+        if let Some(wanted) = expected
+            && wanted != actual
         {
             self.found
-                .push(format!("{what}: expected {expected:?}, got {actual:?}"));
+                .push(format!("{what}: expected {wanted:?}, got {actual:?}"));
         }
     }
 
@@ -645,7 +645,7 @@ fn check_flashback(failures: &mut Failures, output: &Output, report: &IntroRepor
             }
         })
         .collect();
-    let expected = output.picture.map(|picture| {
+    let expected_picture = output.picture.map(|picture| {
         Vec::from([match picture {
             Picture::Blend => PictureLayout::SplitBlend,
             Picture::Fight => PictureLayout::PlainFight,
@@ -653,22 +653,30 @@ fn check_flashback(failures: &mut Failures, output: &Output, report: &IntroRepor
             Picture::Text => PictureLayout::PlainText,
         }])
     });
-    failures.check("picture", expected.as_ref(), &layouts);
-    let expected = output.discovery.map(|asked| {
+    failures.check("picture", expected_picture.as_ref(), &layouts);
+    let expected_discovery = output.discovery.map(|asked| {
         Vec::from([match asked {
             DiscoveryAsked::Start => DiscoveryRequest::StartDiscovery,
             DiscoveryAsked::Finish => DiscoveryRequest::FinishDiscovery,
         }])
     });
-    failures.check("discovery", expected.as_ref(), &discovery_requests(report));
-    let expected = output.scene_selected.map(|selected| {
+    failures.check(
+        "discovery",
+        expected_discovery.as_ref(),
+        &discovery_requests(report),
+    );
+    let expected_selection = output.scene_selected.map(|selected| {
         Vec::from([match selected {
             Selected::Discovery => ScenePicture::Discovery,
             Selected::Delivery => ScenePicture::Delivery,
             Selected::Examination => ScenePicture::Examination,
         }])
     });
-    failures.check("scene selected", expected.as_ref(), &selections(report));
+    failures.check(
+        "scene selected",
+        expected_selection.as_ref(),
+        &selections(report),
+    );
     let lights = if happened(report, IntroEvent::FlashingLightsBegin) {
         Some(FightLights::Begin)
     } else {
@@ -766,21 +774,21 @@ fn rules(vector: &Vector) -> Rules {
 fn frame_inputs(inputs: Option<&Inputs>) -> FrameInputs {
     FrameInputs {
         pressed: inputs
-            .and_then(|inputs| inputs.press)
+            .and_then(|given| given.press)
             .unwrap_or(AdvancePress::None),
         music: MusicReply {
             waiting: inputs
-                .and_then(|inputs| inputs.track_waits)
+                .and_then(|given| given.track_waits)
                 .unwrap_or(MusicWaiting::Ready),
             set: None,
             track: MusicHeard::Silence,
         },
         encounters: EncounterReplies {
             fight: inputs
-                .and_then(|inputs| inputs.fight)
+                .and_then(|given| given.fight)
                 .unwrap_or(FightReply::Fighting),
             discovery: inputs
-                .and_then(|inputs| inputs.discovery)
+                .and_then(|given| given.discovery)
                 .unwrap_or(DiscoveryReply::Playing),
         },
     }
@@ -802,8 +810,8 @@ fn save(state: IntroState, turn: &RoomTurnAwaited) -> String {
 }
 
 fn load(saved: &str) -> (IntroState, RoomTurnAwaited) {
-    let saved: SavedCut = toml::from_str(saved).expect("the saved cut reads");
-    (saved.state, RoomTurnAwaited::restore(saved.turn))
+    let restored: SavedCut = toml::from_str(saved).expect("the saved cut reads");
+    (restored.state, RoomTurnAwaited::restore(restored.turn))
 }
 
 #[test]
@@ -926,8 +934,8 @@ fn run(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<S
     };
     let split = begin_frame(&mut split_state, frame.pressed, &frame.music, script);
     if vector.phase == Some(Phase::Setup) {
-        let (report, turn) = split.interrupt();
-        check_vector(&mut failures, vector, &split_state, &report);
+        let (interrupted_report, turn) = split.interrupt();
+        check_vector(&mut failures, vector, &split_state, &interrupted_report);
         let saved = save(split_state.clone(), &turn);
         let restored = load(&saved);
         failures.check("restored state", Some(&split_state), &restored.0);
@@ -939,7 +947,7 @@ fn run(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<S
             frame,
             whole: state,
         };
-        checkpoints.insert(vector.id.clone(), cut);
+        let _ = checkpoints.insert(vector.id.clone(), cut);
         return failures.found;
     }
     let split_report = split.finish(frame.encounters);
@@ -948,9 +956,9 @@ fn run(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<S
     let mut restored_state = build(before);
     let (_, turn) =
         begin_frame(&mut restored_state, frame.pressed, &frame.music, script).interrupt();
-    let (mut restored_state, turn) = load(&save(restored_state, &turn));
-    let _ = turn.resume(&mut restored_state, script, frame.encounters);
-    failures.check("restored frame's state", Some(&state), &restored_state);
+    let (mut reloaded, resumed) = load(&save(restored_state, &turn));
+    let _ = resumed.resume(&mut reloaded, script, frame.encounters);
+    failures.check("restored frame's state", Some(&state), &reloaded);
     check_vector(&mut failures, vector, &state, &report);
     failures.found
 }
@@ -970,10 +978,11 @@ fn every_vector_passes() {
             (vector.id, differences)
         })
         .collect();
-    vector_file::check_cases(results.into_iter().map(|(id, mut differences)| {
+    let _ = vector_file::check_cases(results.into_iter().map(|(id, mut differences)| {
         if checkpoints.contains_key(&id) {
             differences.push("setup was never continued".to_owned());
         }
         vector_file::case_result(&id, &differences)
-    }));
+    }))
+    .expect("every vector case passes");
 }

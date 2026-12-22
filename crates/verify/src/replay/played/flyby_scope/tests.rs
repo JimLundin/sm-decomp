@@ -34,13 +34,13 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
         );
         for cut in [1157, 1170, 1261, 1262, 1269, 1270] {
             let record = rows.record(cut).unwrap();
-            let seed = rows.record(1156).unwrap();
-            let mut resumed = Run::from_record(&seed, &content, &witnesses).unwrap();
+            let origin = rows.record(1156).unwrap();
+            let mut resumed = Run::from_record(&origin, &content, &witnesses).unwrap();
             resumed
                 .flyby_scope(
                     &mut rows,
                     super::SeededCuts {
-                        seed,
+                        seed: origin,
                         cuts: 1158..=cut,
                     },
                     |_, _, _| Ok(()),
@@ -68,24 +68,27 @@ fn flyby_restores_both_native_paths_through_the_warning_handoff() {
             );
         }
 
-        let seed = rows.record(1156).unwrap();
-        let mut live = Run::from_record(&seed, &content, &witnesses).unwrap();
-        let controller = seed_controller(&seed).unwrap();
+        let checkpoint = rows.record(1156).unwrap();
+        let mut live = Run::from_record(&checkpoint, &content, &witnesses).unwrap();
+        let controller = seed_controller(&checkpoint).unwrap();
         assert_eq!(
-            live.through(&mut rows, Playback::new(seed, controller, 1157..=1270))
-                .unwrap(),
+            live.through(
+                &mut rows,
+                Playback::new(checkpoint, controller, 1157..=1270)
+            )
+            .unwrap(),
             (114, Stop::End),
             "{row} live flyby"
         );
         let passed = rows.record(1270).unwrap();
         let mut restored = live.restore_room(1270).unwrap();
-        let controller = seed_controller(&passed).unwrap();
+        let resumed_controller = seed_controller(&passed).unwrap();
         for candidate in [&mut live, &mut restored] {
             assert_eq!(
                 candidate
                     .through(
                         &mut rows,
-                        Playback::new(passed.clone(), controller, 1271..=1271)
+                        Playback::new(passed.clone(), resumed_controller, 1271..=1271)
                     )
                     .unwrap(),
                 (1, Stop::End),
@@ -155,7 +158,7 @@ fn all_flyby_looks_publish_the_cartridge_tiles_into_the_live_room() {
         ),
         (),
         |(), turn, _| {
-            run.flyby_scoped_turn(turn)?;
+            let _ = run.flyby_scoped_turn(turn)?;
             if turn.cut == 1270 {
                 return Ok(());
             }

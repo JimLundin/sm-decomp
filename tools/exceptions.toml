@@ -1,49 +1,10 @@
 [[exception]]
-path = "src/sm_tools/**/*.py"
+path = "src/sm_tools/shell/infrastructure/programs.py"
 rule = "direct-io"
-names = [
-    "sm_tools.ci.shell.replay_data.extracted",
-    "sm_tools.ci.shell.replay_data.file_hash",
-    "sm_tools.ci.shell.replay_data.installed_asset",
-    "sm_tools.ci.shell.replay_data.installed_hashes",
-    "sm_tools.ci.shell.replay_data.sweep",
-    "sm_tools.ci.shell.rust_comments.read_sources",
-    "sm_tools.cleanroom.shell.cleanroom.cli.build_lexicon",
-    "sm_tools.cleanroom.shell.rules.files",
-    "sm_tools.cleanroom.shell.rules.tree",
-    "sm_tools.cleanroom.shell.rules.workspace",
-    "sm_tools.faults.shell.check_mutants.remove_stale",
-    "sm_tools.faults.shell.check_mutants.scratch_files",
-    "sm_tools.lane.shell.worktree.copy_seed_file",
-    "sm_tools.lane.shell.worktree.file_stats",
-    "sm_tools.lane.shell.worktree.free_bytes",
-    "sm_tools.lane.shell.worktree.is_lane",
-    "sm_tools.lane.shell.worktree.link_debug",
-    "sm_tools.lane.shell.worktree.matching_lanes",
-    "sm_tools.lane.shell.worktree.nested_checkout",
-    "sm_tools.lane.shell.worktree.seed_target",
-    "sm_tools.oracle.shell.record_caches.publish",
-    "sm_tools.oracle.shell.recording.watch_sites",
-    "sm_tools.oracle.shell.relock.held_seeds",
-    "sm_tools.oracle.shell.relock.is_seed_state",
-    "sm_tools.oracle.shell.relock.replace_records",
-    "sm_tools.repository.shell.inventory.worktree_file",
-    "sm_tools.shell.checkout.checkout_of",
-    "sm_tools.shell.engine_runner.copied",
-    "sm_tools.shell.engine_runner.snapshot",
-    "sm_tools.shell.engine_runner.store_receipt",
-    "sm_tools.shell.io.temporary_directory",
-    "sm_tools.shell.io.text_output",
-    "sm_tools.shell.process.output",
-    "sm_tools.shell.process.running",
-    "sm_tools.shell.worktree_lock.opened_gate",
-]
+names = ["sm_tools.shell.infrastructure.programs.running"]
 reason = """
-shell-effect: file_task joins the worker responsible for each tree scan, seed copy,
-manifest, installation or publication before releasing the caller's lock and files.
-The named callbacks use synchronous file APIs inside that worker, including copytree
-callbacks and iterators consumed there. Checkout discovery runs at import, even inside
-an active runtime. The caller holds temporary directories, redirects and locks across
-several effects. It starts foreground processes itself so interruption stops the
-process group and reaps the child before releasing those resources.
+shell-effect: std.command.command_lines cannot merge live stderr into stdout or
+inherit stdin. std.command.executed cannot stream merged lines to callers or
+redirect to their open descriptors. The foreground adapter must stop and reap the
+process group before returning its caller's file handles on interruption.
 """

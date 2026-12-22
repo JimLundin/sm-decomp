@@ -91,14 +91,14 @@ impl State {
     pub(super) fn after_opening(self, finished: u16, drawn: u16) -> Self {
         let mut random = self.random;
         for _ in 0..drawn {
-            shared_random::advance_random(&mut random);
+            let _ = shared_random::advance_random(&mut random);
         }
         Self::opening(self.finished_frames.wrapping_add(finished), random)
     }
 }
 
 pub(super) fn draw(mut random: shared_random::RandomSequence) -> shared_random::RandomSequence {
-    shared_random::advance_random(&mut random);
+    let _ = shared_random::advance_random(&mut random);
     random
 }
 

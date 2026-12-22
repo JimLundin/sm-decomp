@@ -61,7 +61,7 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Co
         entry_door,
         landing: landing_site::State::new(area, maps, shadow),
     };
-    let assets = Content {
+    let content = Content {
         shaft: owner::Content {
             figures,
             format,
@@ -78,7 +78,7 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Co
             (video, cartridge, clock),
             crate::replay::progress::decode(&record.wram)?,
         ),
-        assets,
+        content,
     ))
 }
 

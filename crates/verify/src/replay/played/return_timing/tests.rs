@@ -139,53 +139,54 @@ fn the_room_set_checkpoint_keeps_population_placement_pending() {
     let fixture = RoomFixture::load().unwrap();
     let (mut live, mut rows, seed) = fixture.start(CONTENTS_ROW, 0).unwrap();
     let controller = seed_controller(&seed).unwrap();
-    rows.replay(
-        Playback::new(seed, controller, 1..=279),
-        None,
-        |mut restored, turn, _| {
-            let live_output = turn.advance(&mut live)?;
-            if let Some(replayed) = restored.as_mut() {
-                turn.check_continuation(replayed, &live, &live_output)?;
-            }
-            if (178..=186).contains(&turn.cut) {
-                let expected = match turn.cut {
-                    179 => &[RoomSet][..],
-                    184 => &[Population][..],
-                    _ => &[],
-                };
-                assert_eq!(live_output.1.doors.contents, expected, "cut {}", turn.cut);
-            }
-            match turn.cut {
-                179 => {
-                    let replayed = live.restore_room(turn.cut)?;
-                    assert!(matches!(
-                        replayed.view().unwrap().state.passage.doors,
-                        Doors::Passing(Passage {
-                            contents: ContentsProgress::RoomSet,
-                            ..
-                        })
-                    ));
-                    restored = Some(replayed);
+    let _ = rows
+        .replay(
+            Playback::new(seed, controller, 1..=279),
+            None,
+            |mut restored, turn, _| {
+                let live_output = turn.advance(&mut live)?;
+                if let Some(replayed) = restored.as_mut() {
+                    turn.check_continuation(replayed, &live, &live_output)?;
                 }
-                186 => {
-                    assert!(matches!(
-                        live.view().unwrap().state.passage.doors,
-                        Doors::Passing(Passage {
-                            phase: Phase::Arriving {
-                                n: rooms::doors::WorkFrames::HIGHEST,
+                if (178..=186).contains(&turn.cut) {
+                    let expected = match turn.cut {
+                        179 => &[RoomSet][..],
+                        184 => &[Population][..],
+                        _ => &[],
+                    };
+                    assert_eq!(live_output.1.doors.contents, expected, "cut {}", turn.cut);
+                }
+                match turn.cut {
+                    179 => {
+                        let replayed = live.restore_room(turn.cut)?;
+                        assert!(matches!(
+                            replayed.view().unwrap().state.passage.doors,
+                            Doors::Passing(Passage {
+                                contents: ContentsProgress::RoomSet,
                                 ..
-                            },
-                            contents: ContentsProgress::Population,
-                            ..
-                        })
-                    ));
+                            })
+                        ));
+                        restored = Some(replayed);
+                    }
+                    186 => {
+                        assert!(matches!(
+                            live.view().unwrap().state.passage.doors,
+                            Doors::Passing(Passage {
+                                phase: Phase::Arriving {
+                                    n: rooms::doors::WorkFrames::HIGHEST,
+                                    ..
+                                },
+                                contents: ContentsProgress::Population,
+                                ..
+                            })
+                        ));
+                    }
+                    _ => {}
                 }
-                _ => {}
-            }
-            Ok(restored)
-        },
-    )
-    .unwrap();
+                Ok(restored)
+            },
+        )
+        .unwrap();
 }
 
 #[test]
@@ -256,7 +257,7 @@ fn an_unlisted_passage_has_no_default_timing() {
     let fixture = RoomFixture::load().unwrap();
     let (mut live, mut rows, seed) = fixture.start(CONTENTS_ROW, 0).unwrap();
     let mut witnesses = live.witnesses.clone();
-    witnesses.passages.remove(CONTENTS_ROW);
+    let _ = witnesses.passages.remove(CONTENTS_ROW);
     live.witnesses = &witnesses;
     let controller = seed_controller(&seed).unwrap();
     let result = rows.replay(

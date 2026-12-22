@@ -37,14 +37,14 @@ impl GetawaySlowdown {
     }
 }
 
-pub fn displacement(speed: Fixed, side: Side, carry: Fixed, limit: Px) -> Fixed {
+pub(crate) fn displacement(speed: Fixed, side: Side, carry: Fixed, limit: Px) -> Fixed {
     let signed = if side == Side::Left { -speed } else { speed } + carry;
-    let limit = limit.0.min(i16::MAX.cast_unsigned()).cast_signed();
+    let signed_limit = limit.0.min(i16::MAX.cast_unsigned()).cast_signed();
     let whole = signed
         .pixel()
         .0
         .cast_signed()
-        .clamp(limit.wrapping_neg(), limit);
+        .clamp(signed_limit.wrapping_neg(), signed_limit);
     fixed(num::Wrapping(whole.cast_unsigned()), signed.sub())
 }
 

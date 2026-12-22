@@ -77,7 +77,7 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
         let record = rows.record(cut).unwrap();
         let clock = clock(decode_clock(&record.wram).unwrap());
         if clock != (Beat::Closed, 1) {
-            first_held_clock_difference.get_or_insert(cut);
+            let _ = first_held_clock_difference.get_or_insert(cut);
         }
         if cut == 1156 {
             assert_eq!(clock, (Beat::Opening, 1));
@@ -265,7 +265,7 @@ fn compare_cartridge_strips(
 
 fn retain_omission(found: &mut Option<u64>, cut: u64, closed: &[u16], current: &[u16]) {
     if closed != current {
-        found.get_or_insert(cut);
+        let _ = found.get_or_insert(cut);
     }
 }
 

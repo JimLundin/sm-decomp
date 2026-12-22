@@ -22,7 +22,7 @@ pub struct Knockback {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Recoil {
+pub(crate) enum Recoil {
     Recoils,
     KeepsHerPose,
     Waits,
@@ -39,9 +39,9 @@ impl Knockback {
     }
 
     pub(crate) const fn take(&mut self, hit: Option<Hit>) {
-        if let Some(hit) = hit {
-            self.time_left = hit.push;
-            self.side = hit.side;
+        if let Some(impact) = hit {
+            self.time_left = impact.push;
+            self.side = impact.side;
         }
     }
 
@@ -60,7 +60,7 @@ impl Knockback {
 
 impl Recoil {
     #[must_use]
-    pub const fn of(pose: Pose) -> Self {
+    pub(crate) const fn of(pose: Pose) -> Self {
         match pose.action {
             Action::Turning(_)
             | Action::Crouching
@@ -88,7 +88,7 @@ impl Recoil {
 }
 
 #[must_use]
-pub const fn recoiling(facing: Facing) -> Pose {
+pub(crate) const fn recoiling(facing: Facing) -> Pose {
     Pose {
         body: Body::Upright,
         action: Action::Recoiling,

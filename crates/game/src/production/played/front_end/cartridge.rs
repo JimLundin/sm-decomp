@@ -185,20 +185,21 @@ const fn confirming(screen: &Screen) -> Option<Slot> {
 }
 
 fn after_screen(before: &State, after: &State) -> Option<FrameOfWork> {
-    let (State::Screens(before), State::Screens(after)) = (before, after) else {
+    let (State::Screens(prior_screens), State::Screens(next_screens)) = (before, after) else {
         return None;
     };
-    if before.retiring_options() || matches!(before.screen, Screen::Options(_)) {
-        return crate::production::scene_mode::options_settings(&after.screen)
+    if prior_screens.retiring_options() || matches!(prior_screens.screen, Screen::Options(_)) {
+        return crate::production::scene_mode::options_settings(&next_screens.screen)
             .map(FrameOfWork::Options);
     }
-    let Screen::FileSelect(file) = &before.screen else {
+    let Screen::FileSelect(file) = &prior_screens.screen else {
         return None;
     };
     let FileSelectStage::Menu(_) = file.menu.stage else {
         return None;
     };
-    let chosen = confirming(&after.screen).filter(|_| confirming(&before.screen).is_none());
+    let chosen =
+        confirming(&next_screens.screen).filter(|_| confirming(&prior_screens.screen).is_none());
     Some(FrameOfWork::FileSelect(FileSelectFrame::Menu(chosen)))
 }
 
@@ -283,7 +284,7 @@ impl State {
                 ..frame.end
             };
             let mut ahead_clock = *clock;
-            ahead.step_report((&mut ahead_clock, ending), &session, &answers)?;
+            let _ = ahead.step_report((&mut ahead_clock, ending), &session, &answers)?;
             after_screen(self, &ahead)
         } else {
             None

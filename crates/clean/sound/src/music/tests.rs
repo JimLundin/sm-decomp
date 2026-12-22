@@ -70,14 +70,14 @@ fn echo_space_changes_the_filter_on_a_song_turn() {
             echo_enabled: EchoWrites::Disabled,
         },
     };
-    let mut song = (crate::Admission {
+    let mut admitted_song = (crate::Admission {
         timbres: 1,
         echo_delay: 2,
     })
     .song(song, &content)
     .unwrap();
-    turn(&mut song);
-    assert_eq!(Some(song.mix.echo_delay), row.after_delay);
-    assert_eq!(Some(song.mix.feedback), row.after_feedback);
-    assert_eq!(Some(song.mix.filter), row.after_filter);
+    turn(&mut admitted_song);
+    assert_eq!(Some(admitted_song.mix.echo_delay), row.after_delay);
+    assert_eq!(Some(admitted_song.mix.feedback), row.after_feedback);
+    assert_eq!(Some(admitted_song.mix.filter), row.after_filter);
 }

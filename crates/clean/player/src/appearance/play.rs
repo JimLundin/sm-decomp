@@ -10,7 +10,7 @@ use crate::appearance::sounds::spin_cue;
 use crate::appearance::state::Animation;
 use crate::equipment::Spin;
 
-pub struct ClipPlay<'a> {
+pub(crate) struct ClipPlay<'a> {
     pub inputs: &'a Inputs,
     pub clip: &'a Clip,
     pub paces: &'a Paces,
@@ -18,7 +18,7 @@ pub struct ClipPlay<'a> {
 }
 
 impl ClipPlay<'_> {
-    pub fn play(
+    pub(crate) fn play(
         &self,
         animation: Animation,
         sound: &mut BoostSound<'_>,
@@ -43,8 +43,8 @@ impl ClipPlay<'_> {
             .after
             .and_then(|cursor| ClipProgress::try_from(cursor).ok());
         let progress = match (left, ran.handed.first()) {
-            (Some(left), Some(Event::Show { .. })) => turn.slowed_show(left),
-            (Some(left), _) => left,
+            (Some(remaining), Some(Event::Show { .. })) => turn.slowed_show(remaining),
+            (Some(remaining), _) => remaining,
             (None, _) => animation.progress,
         };
         Ok((turn.animation.with_progress(progress), turn.sound))
@@ -65,10 +65,10 @@ impl<'a> ClipTurn<'a, '_> {
         let step = shown.step();
         let hold = self.pace.and_then(|pace| pace.hold(step));
         let slowdown = self.playing.inputs.liquid.step_slowdown;
-        let Some(hold) = hold else {
+        let Some(duration) = hold else {
             return ClipProgress::new(step, shown.time_left().slowed(slowdown));
         };
-        ClipProgress::new(step, hold.frames().slowed(slowdown))
+        ClipProgress::new(step, duration.frames().slowed(slowdown))
     }
 
     fn restart_lap(&mut self) -> Option<&'a Pace> {

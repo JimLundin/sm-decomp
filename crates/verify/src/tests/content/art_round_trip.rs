@@ -37,7 +37,8 @@ struct Check {
 
 impl Check {
     fn bytes(&mut self, (kind, name): (Kind, &str), mut actual: Vec<u8>, expected: &[u8]) {
-        let different_at = |actual: &[u8]| actual.iter().zip(expected).position(|(a, b)| a != b);
+        let different_at =
+            |candidate: &[u8]| candidate.iter().zip(expected).position(|(a, b)| a != b);
         let path = self.path;
         assert_eq!(
             actual.len(),

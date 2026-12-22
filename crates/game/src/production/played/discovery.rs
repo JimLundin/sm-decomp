@@ -246,9 +246,9 @@ impl Publication {
 }
 
 fn scene_request((rank, figure): (usize, &SceneFigure)) -> Option<SpriteDrawRequest<'_>> {
-    let rank = SpriteRank::new(u8::try_from(rank.checked_add(1)?).ok()?)?;
+    let sprite_rank = SpriteRank::new(u8::try_from(rank.checked_add(1)?).ok()?)?;
     Some(cinematic_request(
-        rank,
+        sprite_rank,
         &figure.figure,
         figure.place,
         figure.row,

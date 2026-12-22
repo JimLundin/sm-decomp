@@ -16,5 +16,5 @@ sha2.workspace = true
 winnow.workspace = true
 toml.workspace = true
 
-[lints.rust]
-warnings = { level = "deny", priority = -1 }
+[lints]
+workspace = true

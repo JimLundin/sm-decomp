@@ -150,7 +150,7 @@ fn offer_all(
     offers: impl IntoIterator<Item = EffectOffer>,
 ) -> Result<(), EffectRefusal> {
     for offer in offers {
-        sender.offer(offer)?;
+        let _ = sender.offer(offer)?;
     }
     Ok(())
 }
@@ -163,9 +163,9 @@ fn service_room(
         RoomSoundService::All(opportunity) => sender.service(opportunity)?,
         RoomSoundService::Ambient(reply) => sender.service_group(SoundGroup::Ambient, reply)?,
     };
-    let (sender, offers) = sender.finish();
+    let (finished_sender, offers) = sender.finish();
     Ok(RoomSoundReport {
-        sender,
+        sender: finished_sender,
         offers,
         writes,
     })

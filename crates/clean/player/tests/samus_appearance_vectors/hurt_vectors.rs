@@ -30,7 +30,7 @@ enum HurtPart {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct HurtVector {
+pub(crate) struct HurtVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
@@ -103,7 +103,7 @@ struct After {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct DrawnEnergyVector {
+pub(crate) struct DrawnEnergyVector {
     id: String,
     source: String,
     #[serde(rename = "entries")]
@@ -156,12 +156,12 @@ const fn red_level(fixture: Fixture) -> u16 {
 
 fn row(red: u16) -> RowColours {
     RowColours(std::array::from_fn(|slot| {
-        let slot = u16::try_from(slot).expect("expected a row's colour below 16");
-        Colour::from_channels([red, slot, 0])
+        let colour_slot = u16::try_from(slot).expect("expected a row's colour below 16");
+        Colour::from_channels([red, colour_slot, 0])
     }))
 }
 
-pub fn invented_pulse_colours() -> PulseColours {
+pub(crate) fn invented_pulse_colours() -> PulseColours {
     PulseColours {
         hurt: row(red_level(Fixture::Hurt)),
         suits: EnumMap::from_fn(|suit| match suit {
@@ -467,10 +467,7 @@ fn every_hurt_colours_frame_passes() {
         assert_ne!(vector.source, "", "{}: expected a source", vector.id);
         run(vector, &library);
     }
-    super::report(format_args!(
-        "{} hurt colours frames passed",
-        file.hurt_colours.len()
-    ));
+    assert!(!file.hurt_colours.is_empty());
 }
 
 #[test]
@@ -484,10 +481,7 @@ fn every_drawn_energy_frame_passes() {
         assert_ne!(vector.source, "", "{}: expected a source", vector.id);
         run_drawn(vector, &library);
     }
-    super::report(format_args!(
-        "{} drawn energy frames passed",
-        file.drawn_energy.len()
-    ));
+    assert!(!file.drawn_energy.is_empty());
 }
 
 #[test]

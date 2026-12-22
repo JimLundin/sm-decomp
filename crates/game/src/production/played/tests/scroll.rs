@@ -129,7 +129,7 @@ fn check(game: &Production, third: ScreenKind, corner: Position, reservations: u
 
 fn smaller(game: Production, kind: ScreenKind, top: u16) {
     let mut carried = install(RoomAdmission::into_room(game).unwrap(), 1, 353, 250);
-    advance(&mut carried, Run::Runs);
+    let _ = advance(&mut carried, Run::Runs);
     check(&carried, kind, at(0, top), 0);
 }
 
@@ -155,7 +155,7 @@ fn a_downward_contact_changes_this_view_and_the_next_room() {
 #[test]
 fn a_restored_scroll_can_open_while_the_pad_holds_her() {
     let mut game = install(start(), 2, 355, 240);
-    advance(&mut game, Run::Paused);
+    let _ = advance(&mut game, Run::Paused);
     check(&game, Closed, at(3, 238), 1);
     assert_eq!(touched_corner(&game), (109, 130));
     let saved = game.save().unwrap();
@@ -200,7 +200,7 @@ fn room_entry_and_restore_require_the_grid_to_span_the_same_screens_as_the_camer
     }
     let mut restored = entry.admit(entry.restore(&valid).unwrap()).unwrap();
     assert_eq!(restored.save().unwrap(), valid);
-    advance(&mut restored, Run::Runs);
+    let _ = advance(&mut restored, Run::Runs);
 }
 
 fn invalid_snapshot(
@@ -264,7 +264,7 @@ fn room_entry_and_restore_reject_an_untouched_cycle_and_broken_reservations() {
     *free = Place::HeldUntilRun;
     invalid_snapshot(&entry, orphan, ScrollUnsupported::PendingPlacement);
 
-    advance(&mut game, Run::Paused);
+    let _ = advance(&mut game, Run::Paused);
     let mut pending = RoomAdmission::into_room(game).unwrap();
     let places = &mut pending.0.passage.room.blocks.places.0;
     let scroll = places
@@ -278,7 +278,7 @@ fn room_entry_and_restore_reject_an_untouched_cycle_and_broken_reservations() {
         .unwrap();
     *held = Place::Free;
     invalid_snapshot(&entry, pending.clone(), ScrollUnsupported::PendingPlacement);
-    let free = pending
+    let free_slot = pending
         .0
         .passage
         .room
@@ -288,7 +288,7 @@ fn room_entry_and_restore_reject_an_untouched_cycle_and_broken_reservations() {
         .iter_mut()
         .find(|place| **place == Place::Free)
         .unwrap();
-    *free = scroll;
+    *free_slot = scroll;
     invalid_snapshot(
         &entry,
         pending,
@@ -336,7 +336,7 @@ fn refused_player_inputs_preserve_the_turn_and_an_ordinary_retry_still_touches()
         Fault::HudInput(UnproducedInput::GrappleBeam)
     );
     check(&game, Closed, at(0, 240), 0);
-    advance(&mut game, Run::Runs);
+    let _ = advance(&mut game, Run::Runs);
     check(&game, Open, at(0, 246), 0);
 }
 

@@ -3,11 +3,11 @@ use types::Pair;
 
 pub type Place = Pair<i32>;
 
-pub const fn at(x: i32, y: i32) -> Place {
+pub(crate) const fn at(x: i32, y: i32) -> Place {
     Pair { x, y }
 }
 
-pub const fn plus(place: Place, by: Place) -> Place {
+pub(crate) const fn plus(place: Place, by: Place) -> Place {
     at(place.x.saturating_add(by.x), place.y.saturating_add(by.y))
 }
 

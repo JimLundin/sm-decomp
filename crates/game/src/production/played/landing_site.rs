@@ -170,7 +170,7 @@ impl State {
             return Err(Fault::Carried);
         }
 
-        shared_random::advance_random(random);
+        let _ = shared_random::advance_random(random);
         video.install_landing_display(live, next);
         background.install(video, display::RoomDisplay::Encode);
         *self = Self::Begun(Box::new(Begun { load, crateria }));

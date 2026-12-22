@@ -32,12 +32,12 @@ fn decode(
     surfaces: &[[u8; COLUMNS]],
     factors: &[[u8; FACTOR_BYTES]],
 ) -> Slopes {
-    let squares = squares.iter().map(|quadrants| {
+    let decoded_squares = squares.iter().map(|quadrants| {
         Shape::Square(Square {
             quarters: quadrants.map(quarter),
         })
     });
-    let surfaces =
+    let decoded_surfaces =
         surfaces
             .iter()
             .zip(factors)
@@ -48,7 +48,7 @@ fn decode(
                     factor: u16::from_le_bytes([low, high]),
                 })
             });
-    Slopes::from_shapes(squares.chain(surfaces).collect())
+    Slopes::from_shapes(decoded_squares.chain(decoded_surfaces).collect())
 }
 
 const fn quarter(byte: u8) -> Quarter {

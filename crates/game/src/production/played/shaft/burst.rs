@@ -110,8 +110,8 @@ impl ShaftEffects {
     pub(in crate::production) fn validate(&self, art: Option<&BurstArt>) -> Result<(), Fault> {
         match (self.art, art) {
             (None, _) if self.empty() => Ok(()),
-            (Some(expected), Some(art))
-                if expected == art.fingerprint && self.slots.admitted_by(&art.clips) =>
+            (Some(expected), Some(supplied))
+                if expected == supplied.fingerprint && self.slots.admitted_by(&supplied.clips) =>
             {
                 Ok(())
             }
@@ -131,8 +131,8 @@ impl EscapeShaft {
         if arrival.is_none() && self.effects.empty() {
             return Ok(());
         }
-        let art = art.ok_or(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))?;
-        self.effects.art = Some(art.fingerprint);
+        let effects = art.ok_or(Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))?;
+        self.effects.art = Some(effects.fingerprint);
         self.effects.slots.accept(arrival.map(|burst| Burst {
             kind: match burst.particle {
                 RumbleParticle::Smoke => BurstKind::Smoke,
@@ -142,7 +142,7 @@ impl EscapeShaft {
         }));
         self.effects
             .slots
-            .advance(PreScrollView(view.into()), &art.clips);
+            .advance(PreScrollView(view.into()), &effects.clips);
         Ok(())
     }
 

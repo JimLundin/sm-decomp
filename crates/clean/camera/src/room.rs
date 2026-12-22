@@ -56,8 +56,8 @@ impl Room {
 
 fn last_edge(count: usize) -> Result<Px, RoomError> {
     let last = count.checked_sub(1).ok_or(RoomError::NoScreens)?;
-    let last = u8::try_from(last).map_err(|_| RoomError::TooLarge)?;
-    Ok(Wrapping(u16::from(last)) * SCREEN)
+    let last_screen = u8::try_from(last).map_err(|_| RoomError::TooLarge)?;
+    Ok(Wrapping(u16::from(last_screen)) * SCREEN)
 }
 
 fn screen_number(p: Px) -> usize {

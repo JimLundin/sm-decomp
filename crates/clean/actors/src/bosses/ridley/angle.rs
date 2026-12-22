@@ -1,5 +1,5 @@
-pub const WHOLE_TURN: u16 = 256;
-pub const QUARTER_TURN: u16 = 64;
+pub(crate) const WHOLE_TURN: u16 = 256;
+pub(crate) const QUARTER_TURN: u16 = 64;
 const HALF_TURN: u16 = 128;
 
 const QUARTER_WAVE: [i16; 65] = [
@@ -9,7 +9,7 @@ const QUARTER_WAVE: [i16; 65] = [
     255, 255, 255, 256,
 ];
 
-pub fn sine(angle: u16) -> i32 {
+pub(crate) fn sine(angle: u16) -> i32 {
     let half = angle % HALF_TURN;
     let index = half.min(HALF_TURN.saturating_sub(half));
     let magnitude = i32::from(QUARTER_WAVE.get(usize::from(index)).copied().unwrap_or(0));
