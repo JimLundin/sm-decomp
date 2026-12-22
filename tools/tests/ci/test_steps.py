@@ -553,7 +553,8 @@ echo build >> '{tmp_path / "actions"}'
     )),
 )
 def test_a_failed_rust_build_stops_before_running_checks(
-    tmp_path: Path, instruction: str
+    tmp_path: Path,
+    instruction: str,
 ) -> None:
     fixture_checkout(tmp_path)
     write_executable(tmp_path / "uv", '#!/bin/sh\n[ "$1" = sync ] || exit 91\n')
