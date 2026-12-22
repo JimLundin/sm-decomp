@@ -55,7 +55,7 @@ pub(super) fn parse(bytes: &[u8]) -> Result<Vec<LagFrame>, String> {
 }
 
 fn decode(record: &[u8; RECORD], expected: u32) -> Result<LagFrame, String> {
-    let [
+    let &[
         f0,
         f1,
         f2,
@@ -74,7 +74,7 @@ fn decode(record: &[u8; RECORD], expected: u32) -> Result<LagFrame, String> {
         x1,
         y0,
         y1,
-    ] = *record;
+    ] = record;
     if u32::from_le_bytes([f0, f1, f2, f3]) != expected {
         return Err(format!("record {expected}: not movie frame {expected}"));
     }

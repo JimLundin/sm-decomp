@@ -1179,7 +1179,7 @@ fn check_suit_tint(
 
 fn move_encounter_piece(encounter: &super::encounter_picture::Expectations, oam: &mut [u8]) {
     let draw = encounter.oam(oam).unwrap();
-    let [x, y, tile, attributes, ..] = *draw.first_chunk::<5>().unwrap();
+    let &[x, y, tile, attributes, ..] = draw.first_chunk::<5>().unwrap();
     let first = oam[..512]
         .as_chunks_mut::<4>()
         .0

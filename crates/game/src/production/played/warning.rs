@@ -151,7 +151,7 @@ pub(super) fn run(
 ) -> Result<Output, Fault> {
     let bad = || Fault::Actor(ActorFault::WARNING_STATE);
     let colours = |origin: usize| {
-        let [_, slot_one, _, slot_three] = *palette.current.0.get(origin..)?.first_chunk::<4>()?;
+        let &[_, slot_one, _, slot_three] = palette.current.0.get(origin..)?.first_chunk::<4>()?;
         Some(WarningColourPair {
             slot_one,
             slot_three,

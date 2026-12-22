@@ -26,10 +26,11 @@ pub(super) struct TiledLayer {
 
 impl TiledLayer {
     pub(super) fn from_screen(view: &Registers, layer: usize) -> Result<Self, Outcome> {
-        let scroll = *view
+        let scroll = view
             .scroll
             .get(layer)
-            .ok_or_else(|| data_failure(None, "tiled scroll"))?;
+            .ok_or_else(|| data_failure(None, "tiled scroll"))
+            .copied()?;
         Self::at(view, layer, scroll)
     }
 
@@ -118,9 +119,10 @@ impl TiledLayer {
             .tile_address(cell.tile)
             .strict_add(axis(y, cell.flip_y));
         let pair = |at| {
-            let word: u16 = *vram
+            let word: u16 = vram
                 .get(at)
-                .ok_or_else(|| data_failure(None, "tiled picture row"))?;
+                .ok_or_else(|| data_failure(None, "tiled picture row"))
+                .copied()?;
             let bits = word >> bit;
             Ok::<_, Outcome>((bits & 1) | ((bits >> 7) & 2))
         };

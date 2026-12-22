@@ -66,12 +66,12 @@ impl Picture {
         (room, video, progress): (&played::State, &game::state::video::Video, &Progress),
         outputs: &played::Outputs,
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
-        let Frame {
+        let &Frame {
             previous,
             current,
             cut,
             ..
-        } = *frame;
+        } = frame;
         let bad = || data_failure(Some(cut), "Ceres warning picture");
         let state = room.station.actors.warning().ok_or_else(bad)?;
         let before = native::state(previous)?;

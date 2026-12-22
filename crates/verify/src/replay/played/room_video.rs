@@ -360,13 +360,13 @@ fn compare_arrival(
     frame: &super::Frame<'_>,
     (expected, actual): Fields<'_>,
 ) -> Result<(), Outcome> {
-    let super::Frame {
+    let &super::Frame {
         previous,
         current,
         cut,
         passing,
         ..
-    } = *frame;
+    } = frame;
     if let Some((field, progress)) = arrival_graphics(room, passing.admitted.start) {
         let expected_progress = crate::replay::compare::framed(field, &GraphicsProgress::Ready)?;
         let actual_progress = crate::replay::compare::framed(field, &progress)?;
@@ -720,12 +720,12 @@ fn compare_shaft_picture(
     trace: &RoomVideoWitnesses,
     (expected, actual): Fields<'_>,
 ) -> Result<(), super::Outcome> {
-    let super::Frame {
+    let &super::Frame {
         current: record,
         cut,
         place,
         ..
-    } = *frame;
+    } = frame;
     if let Some(&picture) = trace.picture(place) {
         let (lane, slot, pieces, field) = match picture {
             Picture::Prepare => (

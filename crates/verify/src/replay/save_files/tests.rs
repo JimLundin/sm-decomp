@@ -12,7 +12,7 @@ fn cartridge_projection_imports_nonzero_selected_cells() {
     let assets = crate::replay::cartridge::from_rom(&rom).unwrap();
     let format = Format(assets.save);
     let lorom = rom.lorom();
-    let [count] = *lorom
+    let &[count] = lorom
         .read(RomAddress::new(0x81, 0x8131), 1)
         .unwrap()
         .first_chunk()

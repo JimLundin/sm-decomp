@@ -66,7 +66,7 @@ impl SpeciesMap {
             .iter()
             .position(|&(known, _)| known == key)
             .and_then(|index| {
-                let (_, behaviour) = *self.species.get(index)?;
+                let &(_, behaviour) = self.species.get(index)?;
                 Some((SpeciesId(u16::try_from(index).ok()?), behaviour))
             })
     }

@@ -263,7 +263,7 @@ fn decode_slot(state: &mut EncounterState, record: &FrameRecord, slot: u8) -> Op
             });
         }
         (_, 0xcdef..=0xce09) => {
-            let path = *RING_PATHS.get(usize::from(progress))?;
+            let path = RING_PATHS.get(usize::from(progress)).copied()?;
             let moving_offset = if pointer >= 0xcdfd { 2 } else { 0 };
             let index = pointer.checked_sub(0xcdef_u16.saturating_add(moving_offset))? / 4;
             let position = usize::from(index);
@@ -286,7 +286,9 @@ fn decode_slot(state: &mut EncounterState, record: &FrameRecord, slot: u8) -> Op
                 (0xcdab, 3, LARGE_IMAGES)
             };
             let index = usize::from(pointer.checked_sub(start)? / 4);
-            let place = *BURST_PLACES.get(usize::from(progress).saturating_add(places))?;
+            let place = BURST_PLACES
+                .get(usize::from(progress).saturating_add(places))
+                .copied()?;
             if images.get(index) != Some(&art) || at(0x1abd) != 0xa00 {
                 return None;
             }

@@ -228,7 +228,7 @@ impl Writer<'_> {
     }
 
     fn cpu(&mut self, cpu: &CpuRegisters) {
-        let CpuRegisters {
+        let &CpuRegisters {
             a,
             x,
             y,
@@ -239,7 +239,7 @@ impl Writer<'_> {
             db,
             p,
             mode,
-        } = *cpu;
+        } = cpu;
         for word in [a, x, y, s, pc, d] {
             self.u16(word);
         }
@@ -248,7 +248,7 @@ impl Writer<'_> {
     }
 
     fn ppu(&mut self, ppu: &PpuRegisters) {
-        let PpuRegisters {
+        let &PpuRegisters {
             inidisp,
             obsel,
             bgmode,
@@ -274,7 +274,7 @@ impl Writer<'_> {
             hdmaen,
             memsel,
             dma,
-        } = *ppu;
+        } = ppu;
         self.bytes(&[inidisp, obsel, bgmode, mosaic]);
         self.bytes(&bg_sc);
         self.bytes(&[bg12nba, bg34nba]);

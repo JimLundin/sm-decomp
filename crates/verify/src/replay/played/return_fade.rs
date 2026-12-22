@@ -95,7 +95,7 @@ fn compare(
     (report, timing): (&rooms::doors::Report, CutTiming),
     fade: &super::witnesses::shaft::Fade,
 ) -> Result<(), Outcome> {
-    let Turn { current, cut, .. } = *turn;
+    let &Turn { current, cut, .. } = turn;
     let read = |at| super::shaft_native::word(current, at);
     let expected_phase = match read(0x099c)? {
         0xe29e => Phase::Quieting {

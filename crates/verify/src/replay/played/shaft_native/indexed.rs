@@ -141,13 +141,13 @@ impl<'a> Selection<'a> {
         witnesses: &'a crate::replay::played::witnesses::Witnesses,
         turn: &Turn<'_>,
     ) -> Result<Self, Outcome> {
-        let Turn {
+        let &Turn {
             place,
             previous,
             current,
             cut,
             ..
-        } = *turn;
+        } = turn;
         let shaft = witnesses.shaft()?;
         if !shaft.actors(place) {
             return Err(data_failure(Some(cut), "shaft picture actor trace"));
@@ -179,7 +179,7 @@ fn picture(
     selected: &Selection<'_>,
     retained: usize,
 ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
-    let Turn { current, cut, .. } = *turn;
+    let &Turn { current, cut, .. } = turn;
     let video = &room.video;
     let pending = |name: &str, slots: Span| {
         DrawComparison::at((room, prior), turn, Lane::Prepared)?.compare(cut, name, slots)

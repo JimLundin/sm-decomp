@@ -807,7 +807,7 @@ impl<'a> Run<'a> {
             None
         };
         let direct = self.step_with_room_handoff(turn, Some(rows))?;
-        let rows::Turn { current, cut, .. } = *turn;
+        let &rows::Turn { current, cut, .. } = turn;
         self.compare_departure_room(current, cut)?;
         self.compare_cartridge(current, cut)?;
         if let Some(restored) = checkpoint {
@@ -927,12 +927,12 @@ impl<'a> Run<'a> {
     }
 
     fn room_work(&mut self, turn: &rows::Turn<'_>) -> Result<played::passage::Passing, Outcome> {
-        let rows::Turn {
+        let &rows::Turn {
             previous,
             current,
             place,
             ..
-        } = *turn;
+        } = turn;
         let state = room(self.outgoing.as_ref().unwrap_or(&self.production))?.state;
         let doors = &state.passage.doors;
         let work = self
@@ -1053,13 +1053,13 @@ impl<'a> Run<'a> {
         turn: &rows::Turn<'_>,
         reporting: Option<&mut rows::Rows<'_>>,
     ) -> Result<RoomFrameResult, Outcome> {
-        let rows::Turn {
+        let &rows::Turn {
             controller,
             previous,
             current,
             cut,
             place,
-        } = *turn;
+        } = turn;
         let before = self.view()?.state;
         let preparing = before.arrival.preparing();
         if !preparing && polled(previous) {
@@ -1138,12 +1138,12 @@ impl<'a> Run<'a> {
     }
 
     fn room_inputs(&self, turn: &rows::Turn<'_>, doors: &Doors) -> Result<played::Inputs, Outcome> {
-        let rows::Turn {
+        let &rows::Turn {
             previous,
             current,
             controller,
             ..
-        } = *turn;
+        } = turn;
         let mut camera = ordinary::camera_frame(&previous.wram, &current.wram)?;
         if matches!(doors, Doors::Passing(_)) {
             camera.lead_set = None;
@@ -1234,12 +1234,12 @@ impl<'a> Run<'a> {
         (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
     ) -> Result<(), Outcome> {
         let live = self.view()?;
-        let Frame {
+        let &Frame {
             current,
             place,
             cut,
             ..
-        } = *frame;
+        } = frame;
         let front_end = self.witnesses.front_end()?;
         if let Some(published) = front_end.hud_publication(place) {
             use witnesses::HudPublication;
@@ -1467,9 +1467,9 @@ impl<'a> Run<'a> {
         outputs: &played::Outputs,
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
         let live = self.view()?;
-        let Frame {
+        let &Frame {
             previous, current, ..
-        } = *frame;
+        } = frame;
         let mut expected = self.expected(frame)?;
         let mut actual = self.actual(frame)?;
         colours::compare_publication(current, &live.video.video.memory.cgram, frame.cut)?;
@@ -1515,9 +1515,9 @@ impl<'a> Run<'a> {
         (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
     ) -> Result<(), Outcome> {
         let live = self.view()?;
-        let Frame {
+        let &Frame {
             previous, current, ..
-        } = *frame;
+        } = frame;
         if expected
             .iter()
             .any(|field| field.field == "ridley.tail.pace")

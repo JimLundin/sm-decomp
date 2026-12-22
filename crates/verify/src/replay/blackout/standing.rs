@@ -139,7 +139,7 @@ fn pending(record: &FrameRecord, rom: Lorom<'_>) -> Result<NativeStrips, Outcome
             .ok()
             .and_then(<[u8]>::first_chunk::<7>)
             .ok_or_else(bad)?;
-        let [
+        let &[
             low,
             high,
             bank,
@@ -147,7 +147,7 @@ fn pending(record: &FrameRecord, rom: Lorom<'_>) -> Result<NativeStrips, Outcome
             first_high,
             second_low,
             second_high,
-        ] = *bytes;
+        ] = bytes;
         let source = GraphicsRef {
             bank,
             offset: u16::from_le_bytes([low, high]),

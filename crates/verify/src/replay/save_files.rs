@@ -31,7 +31,7 @@ impl Capture {
                 .and_then(|bytes| bytes.try_into().ok())
                 .map(u16::from_le_bytes)
         };
-        let area = *AREAS.get(usize::from(read(0x079f)?))?;
+        let area = AREAS.get(usize::from(read(0x079f)?)).copied()?;
         let station = StationId(read(0x078b)?);
         let profile = profile_from_bytes(
             crate::source::SAMUS_PROFILE

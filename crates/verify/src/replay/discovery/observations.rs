@@ -274,8 +274,8 @@ fn collect_queue_sounds(
     queue: Queue,
     events: &mut Vec<Sound>,
 ) -> Option<()> {
-    let mut head = *previous.wram.get(queue.end)?;
-    let stop = *current.wram.get(queue.end)?;
+    let mut head = previous.wram.get(queue.end).copied()?;
+    let stop = current.wram.get(queue.end).copied()?;
     if head >= 16 || stop >= 16 {
         return None;
     }

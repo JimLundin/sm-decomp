@@ -152,9 +152,10 @@ fn run_vector(
     check_restore(prior, step, &id)?;
 
     if let Some(previous_id) = continues {
-        let previous = *completed
+        let previous = completed
             .get(&previous_id)
-            .ok_or_else(|| format!("{id}: continuation from missing result {previous_id}"))?;
+            .ok_or_else(|| format!("{id}: continuation from missing result {previous_id}"))
+            .copied()?;
         assert_eq!(previous, prior, "{id}: carried state from {previous_id}");
         assert_eq!(ordinary_opportunity(previous), step, "{id}: continuation");
         check_restore(previous, step, &id)?;

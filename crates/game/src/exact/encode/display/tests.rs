@@ -18,7 +18,7 @@ fn model_layers(layers: Layers) -> Option<Set<ModelLayer>> {
 }
 
 fn read(registers: &Registers) -> Option<DisplaySettings> {
-    let (small, large) = *OBJECT_SIZES.get(usize::from(
+    let &(small, large) = OBJECT_SIZES.get(usize::from(
         registers.objects.0.wrapping_shr(OBJECT_SIZE_AT),
     ))?;
     let tiles = match registers.mode.0 & TILE_SIZES {

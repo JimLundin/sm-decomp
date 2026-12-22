@@ -216,7 +216,7 @@ impl<'a> Pools<'a> {
                 let offset = usize::from(direction_code(heading).wrapping_mul(2));
                 let pointer = read.word(read.advance(table, offset)?)?;
                 let bytes = read.bytes(Place::new(0x9b, pointer), 4)?;
-                let [left_x, left_y, right_x, right_y] = *bytes
+                let &[left_x, left_y, right_x, right_y] = bytes
                     .first_chunk::<4>()
                     .ok_or_else(|| read.refused(Why::Outside))?;
                 let signed_offset = |value| i16::from(i8::from_le_bytes([value])).wrapping_sub(4);

@@ -233,7 +233,7 @@ struct ReportRow(
 
 impl ReportRow {
     fn report(&self) -> EffectOfferResult {
-        let Self(cue, occasion, queue, allowance, waiting, permission, result) = *self;
+        let &Self(cue, occasion, queue, allowance, waiting, permission, result) = self;
         EffectOfferResult {
             cue,
             occasion,

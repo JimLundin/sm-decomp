@@ -499,10 +499,11 @@ impl Cache {
     }
 
     fn read(&mut self, position: usize, bytes: &mut Vec<u8>) -> Result<FrameRecord, CacheError> {
-        let entry = *self
+        let entry = self
             .entries
             .get(position)
-            .ok_or(CacheError::OutOfRange(Frame(u64::MAX)))?;
+            .ok_or(CacheError::OutOfRange(Frame(u64::MAX)))
+            .copied()?;
         let records = &mut self.records;
         let next = records.at.take().and_then(|at| at.checked_add(1));
         let first = if next == Some(position) && !position.is_multiple_of(lean::KEY_INTERVAL) {
