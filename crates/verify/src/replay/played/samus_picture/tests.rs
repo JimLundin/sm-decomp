@@ -3,14 +3,14 @@ use super::{
 };
 
 #[test]
-fn samus_picture_counts_valid_spans_and_rejects_invalid_pairs() {
+fn samus_picture_accepts_valid_spans_and_rejects_invalid_pairs() {
     assert_eq!(
         compare_spans(&(0..0), &(OAM_SPRITES..OAM_SPRITES), 20),
-        Ok(0)
+        Ok(())
     );
     let full = 0..OAM_SPRITES;
-    assert_eq!(compare_spans(&full, &full, 20), Ok(128));
-    assert_eq!(compare_spans(&(3..4), &(1..2), 20), Ok(1));
+    assert_eq!(compare_spans(&full, &full, 20), Ok(()));
+    assert_eq!(compare_spans(&(3..4), &(1..2), 20), Ok(()));
     let reversed = Range { start: 3, end: 2 };
     let beyond = OAM_SPRITES..usize::MAX;
     for (active, native) in [
@@ -32,20 +32,18 @@ fn samus_picture_counts_valid_spans_and_rejects_invalid_pairs() {
 #[test]
 fn samus_picture_observes_native_counts_and_bytes() {
     let mut record = oracle_record::lsnes::blank();
-    let native = crate::source::OAM.read(&record.wram).unwrap();
-    assert!(native.iter().all(|&byte| byte == 0));
     record.oam[0] = 7;
-    for (span, count) in [(0..0, 0), (0..OAM_SPRITES, 128)] {
-        let verified = compare_spans(&span, &span, 20).unwrap();
-        let [_, pieces, prepared, physical] = native_picture(&record, span, verified).unwrap();
-        assert_eq!(
-            pieces,
-            Observation::quantity("samus-oam.piece-count", count)
-        );
-        assert_eq!(prepared.bytes.len(), usize::try_from(count).unwrap() * 5);
-        assert_eq!(prepared.bytes.first(), (count > 0).then_some(&0));
-        assert_eq!(physical.bytes.first(), (count > 0).then_some(&7));
-    }
+    let [_, empty, empty_prepared, empty_physical] = native_picture(&record, 0..0).unwrap();
+    assert_eq!(empty, Observation::quantity("samus-oam.piece-count", 0));
+    assert_eq!(empty_prepared.bytes.len(), 0);
+    assert_eq!(empty_physical.bytes.len(), 0);
+
+    let [_, full, prepared, physical] = native_picture(&record, 0..OAM_SPRITES).unwrap();
+    assert_eq!(full, Observation::quantity("samus-oam.piece-count", 128));
+    assert_eq!(prepared.bytes.len(), 640);
+    assert_eq!(physical.bytes.len(), 640);
+    assert_eq!(prepared.bytes.first(), Some(&0));
+    assert_eq!(physical.bytes.first(), Some(&7));
 }
 
 #[test]

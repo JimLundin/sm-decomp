@@ -42,7 +42,7 @@ pub(crate) fn compare(
         return Ok(());
     };
     let active = span.ok_or_else(|| differs("piece-count"))?;
-    let count = compare_spans(&active, &native, frame.cut)?;
+    compare_spans(&active, &native, frame.cut)?;
     compare_picture(
         &video.batch.oam,
         crate::source::OAM.read(&frame.current.wram).ok(),
@@ -57,11 +57,11 @@ pub(crate) fn compare(
         native.clone(),
     )
     .map_err(|slot| differs(&format!("physical[{slot}]")))?;
-    expected.extend(native_picture(frame.current, native, count)?);
+    expected.extend(native_picture(frame.current, native)?);
     Ok(())
 }
 
-fn compare_spans(active: &Range<usize>, native: &Range<usize>, cut: u64) -> Result<i64, Outcome> {
+fn compare_spans(active: &Range<usize>, native: &Range<usize>, cut: u64) -> Result<(), Outcome> {
     let length = |span: &Range<usize>| {
         span.end
             .checked_sub(span.start)
@@ -71,10 +71,10 @@ fn compare_spans(active: &Range<usize>, native: &Range<usize>, cut: u64) -> Resu
         cut,
         field: "samus-oam.piece-count".into(),
     };
-    let native_count = length(native)
+    length(native)
         .filter(|&count| Some(count) == length(active))
-        .ok_or_else(difference)?;
-    i64::try_from(native_count).map_err(|_| difference())
+        .map(|_| ())
+        .ok_or_else(difference)
 }
 
 fn compare_picture(
@@ -109,11 +109,7 @@ fn native_piece(bytes: &[u8], slot: usize) -> Option<([u8; 4], u8)> {
     Some((low, bits & 3))
 }
 
-fn native_picture(
-    record: &FrameRecord,
-    slots: Range<usize>,
-    count: i64,
-) -> Result<[Observation; 4], Outcome> {
+fn native_picture(record: &FrameRecord, slots: Range<usize>) -> Result<[Observation; 4], Outcome> {
     let prepared = crate::source::OAM
         .read(&record.wram)
         .map_err(|_| data_failure(Some(record.index), "ordinary body prepared OAM rectangle"))?;
@@ -123,12 +119,32 @@ fn native_picture(
             "ordinary body physical OAM rectangle",
         ));
     }
-    picture(slots, count, |slot| {
-        (
-            native_piece(prepared, slot),
-            native_piece(&record.oam, slot),
-        )
-    })
+    let mut prepared_bytes = Vec::new();
+    let mut physical_bytes = Vec::new();
+    let body = if slots.is_empty() {
+        BodyPicture::Hidden
+    } else {
+        BodyPicture::Visible
+    };
+    let visible = Observation::encoded("samus-oam.visible", &body)?;
+    let pieces = i64::try_from(slots.len())
+        .map_err(|_| data_failure(Some(record.index), "samus-oam.piece-count"))?;
+    for slot in slots {
+        append_piece(&mut prepared_bytes, native_piece(prepared, slot));
+        append_piece(&mut physical_bytes, native_piece(&record.oam, slot));
+    }
+    Ok([
+        visible,
+        Observation::quantity("samus-oam.piece-count", pieces),
+        Observation {
+            field: "samus-oam.prepared".into(),
+            bytes: prepared_bytes,
+        },
+        Observation {
+            field: "samus-oam.physical".into(),
+            bytes: physical_bytes,
+        },
+    ])
 }
 
 type Piece = ([u8; 4], u8);
@@ -144,39 +160,6 @@ fn append_piece(bytes: &mut Vec<u8>, piece: Option<Piece>) {
         bytes.extend(low);
         bytes.push(high);
     }
-}
-
-fn picture(
-    span: Range<usize>,
-    count: i64,
-    mut entries: impl FnMut(usize) -> (Option<Piece>, Option<Piece>),
-) -> Result<[Observation; 4], Outcome> {
-    let mut prepared = Vec::new();
-    let mut physical = Vec::new();
-    let body = if span.is_empty() {
-        BodyPicture::Hidden
-    } else {
-        BodyPicture::Visible
-    };
-    let visible = Observation::encoded("samus-oam.visible", &body)?;
-    let count = Observation::quantity("samus-oam.piece-count", count);
-    for slot in span {
-        let (batch, memory) = entries(slot);
-        append_piece(&mut prepared, batch);
-        append_piece(&mut physical, memory);
-    }
-    Ok([
-        visible,
-        count,
-        Observation {
-            field: "samus-oam.prepared".into(),
-            bytes: prepared,
-        },
-        Observation {
-            field: "samus-oam.physical".into(),
-            bytes: physical,
-        },
-    ])
 }
 
 #[test]

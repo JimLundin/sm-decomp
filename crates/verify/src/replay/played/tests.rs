@@ -737,7 +737,7 @@ fn selected_runs(
 }
 
 #[test]
-fn sm_played_selects_cases_in_a_child_process() {
+fn sm_played_selects_cases_in_a_child_process() -> Result<(), String> {
     use std::{env, ffi::OsStr, process::Command};
 
     use super::declarations::{Listed, Listing};
@@ -746,27 +746,27 @@ fn sm_played_selects_cases_in_a_child_process() {
     let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
     let listed = Listed::read(root).unwrap();
     if env::var_os(CHILD).is_some() {
-        let selected = selected_runs(&listed).unwrap_or_else(|error| panic!("{error}"));
+        let selected = selected_runs(&listed)?;
         for run in selected {
             diagnostic(format_args!("\nSELECTED {}", run.name()));
         }
-        return;
+        return Ok(());
     }
     let child = |selector: Option<&OsStr>| {
         let mut command = Command::new(env::current_exe().unwrap());
-        let command = command.env(CHILD, "1").args([
+        let configured = command.env(CHILD, "1").args([
             "--exact",
             "replay::played::tests::sm_played_selects_cases_in_a_child_process",
             "--nocapture",
         ]);
-        let command = match selector {
-            Some(value) => command.env("SM_PLAYED", value),
-            None => command.env_remove("SM_PLAYED"),
+        let invocation = match selector {
+            Some(value) => configured.env("SM_PLAYED", value),
+            None => configured.env_remove("SM_PLAYED"),
         };
-        command.output().unwrap()
+        invocation.output().unwrap()
     };
     let names = |output: std::process::Output| {
-        assert!(output.status.success());
+        assert_eq!(output.status.code(), Some(0));
         String::from_utf8(output.stdout)
             .unwrap()
             .lines()
@@ -788,12 +788,14 @@ fn sm_played_selects_cases_in_a_child_process() {
     );
     let rejects = |selector, error: &str| {
         let output = child(Some(selector));
-        assert!(!output.status.success());
-        assert!(String::from_utf8(output.stderr).unwrap().contains(error));
-        assert!(
-            !String::from_utf8(output.stdout)
-                .unwrap()
-                .contains("SELECTED ")
+        assert_eq!(output.status.code(), Some(101));
+        let _offset = String::from_utf8(output.stderr)
+            .unwrap()
+            .find(error)
+            .expect(error);
+        assert_eq!(
+            String::from_utf8(output.stdout).unwrap().find("SELECTED "),
+            None
         );
     };
     rejects(
@@ -806,6 +808,7 @@ fn sm_played_selects_cases_in_a_child_process() {
         use std::os::unix::ffi::OsStrExt;
         rejects(OsStr::from_bytes(b"\xff"), "SM_PLAYED is not Unicode");
     }
+    Ok(())
 }
 
 #[test]
@@ -817,7 +820,10 @@ fn reviewed_runs_hold() {
     let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
     let listed = Listed::read(root).unwrap();
     assert!(!listed.run.is_empty(), "{PATH} lists no run");
-    let selected = selected_runs(&listed).unwrap_or_else(|error| panic!("{error}"));
+    let selected = match selected_runs(&listed) {
+        Ok(runs) => runs,
+        Err(error) => panic!("{error}"),
+    };
     let sources = sources();
     let workers = std::env::var("NEXTEST_TEST_THREADS")
         .ok()
