@@ -229,13 +229,12 @@ pub(crate) fn enemy_tiles_written(
     } else {
         next.saturating_sub(0x800)
     };
-    let words = usize::from(next.saturating_sub(0x7000)) / 2;
+    // The validated source pointer represents 0x400 through 0x1400 words.
+    let words = next.saturating_sub(0x7000) / 2;
     let to = word(&current.wram, DESTINATION)?;
     Ok(
-        if to == 0x6c00_u16.saturating_add(u16::try_from(words).unwrap_or_default())
-            && word(&previous.wram, SOURCE)? == prior
-        {
-            Some(words)
+        if to == 0x6c00_u16.saturating_add(words) && word(&previous.wram, SOURCE)? == prior {
+            Some(usize::from(words))
         } else {
             None
         },

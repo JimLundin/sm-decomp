@@ -704,6 +704,110 @@ fn a_stop_with_no_error_is_still_different_from_reaching_the_end() {
     assert_eq!(observed.first_deviation, None);
 }
 
+fn selected_runs(
+    listed: &super::declarations::Listed,
+) -> Result<Vec<&super::declarations::Listing>, String> {
+    use super::declarations::{Listing, PATH};
+    use std::env::VarError;
+
+    let asked = match std::env::var("SM_PLAYED") {
+        // The reviewed runner sends an empty string when no selectors were requested.
+        Ok(asked) if asked.is_empty() => return Ok(listed.run.iter().collect()),
+        Ok(asked) => asked,
+        Err(VarError::NotPresent) => return Ok(listed.run.iter().collect()),
+        Err(VarError::NotUnicode(_)) => return Err("SM_PLAYED is not Unicode".into()),
+    };
+    let selectors: Vec<&str> = asked.split_whitespace().collect();
+    if selectors.is_empty() {
+        return Err("SM_PLAYED contains no selectors".into());
+    }
+    let selects = |selector: &str, run: &Listing| selector == run.row || selector == run.name();
+    let unknown: Vec<_> = selectors
+        .iter()
+        .filter(|selector| !listed.run.iter().any(|run| selects(selector, run)))
+        .collect();
+    if !unknown.is_empty() {
+        return Err(format!("SM_PLAYED names no run of {PATH}: {unknown:?}"));
+    }
+    Ok(listed
+        .run
+        .iter()
+        .filter(|run| selectors.iter().any(|selector| selects(selector, run)))
+        .collect())
+}
+
+#[test]
+fn sm_played_selects_cases_in_a_child_process() {
+    use std::{env, ffi::OsStr, process::Command};
+
+    use super::declarations::{Listed, Listing};
+
+    const CHILD: &str = "SM_PLAYED_SELECTOR_TEST_CHILD";
+    let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let listed = Listed::read(root).unwrap();
+    if env::var_os(CHILD).is_some() {
+        let selected = selected_runs(&listed).unwrap_or_else(|error| panic!("{error}"));
+        for run in selected {
+            diagnostic(format_args!("\nSELECTED {}", run.name()));
+        }
+        return;
+    }
+    let child = |selector: Option<&OsStr>| {
+        let mut command = Command::new(env::current_exe().unwrap());
+        let command = command.env(CHILD, "1").args([
+            "--exact",
+            "replay::played::tests::sm_played_selects_cases_in_a_child_process",
+            "--nocapture",
+        ]);
+        let command = match selector {
+            Some(value) => command.env("SM_PLAYED", value),
+            None => command.env_remove("SM_PLAYED"),
+        };
+        command.output().unwrap()
+    };
+    let names = |output: std::process::Output| {
+        assert!(output.status.success());
+        String::from_utf8(output.stdout)
+            .unwrap()
+            .lines()
+            .filter_map(|line| line.strip_prefix("SELECTED ").map(str::to_owned))
+            .collect::<Vec<_>>()
+    };
+    let all_names = listed.run.iter().map(Listing::name).collect::<Vec<_>>();
+    assert_eq!(names(child(None)), all_names);
+    assert_eq!(names(child(Some(OsStr::new("")))), all_names);
+    assert_eq!(
+        names(child(Some(OsStr::new(
+            "any-fly-to-ceres any-ceres-arrival/0-222"
+        )))),
+        [
+            "any-fly-to-ceres/0-802",
+            "any-fly-to-ceres/0-5799",
+            "any-ceres-arrival/0-222",
+        ]
+    );
+    let rejects = |selector, error: &str| {
+        let output = child(Some(selector));
+        assert!(!output.status.success());
+        assert!(String::from_utf8(output.stderr).unwrap().contains(error));
+        assert!(
+            !String::from_utf8(output.stdout)
+                .unwrap()
+                .contains("SELECTED ")
+        );
+    };
+    rejects(
+        OsStr::new("any-ceres-arrival/0-222 unknown-case"),
+        "SM_PLAYED names no run",
+    );
+    rejects(OsStr::new(" \t "), "SM_PLAYED contains no selectors");
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStrExt;
+        rejects(OsStr::from_bytes(b"\xff"), "SM_PLAYED is not Unicode");
+    }
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn reviewed_runs_hold() {
@@ -713,17 +817,7 @@ fn reviewed_runs_hold() {
     let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
     let listed = Listed::read(root).unwrap();
     assert!(!listed.run.is_empty(), "{PATH} lists no run");
-    let asked = std::env::var("SM_PLAYED").unwrap_or_default();
-    let selectors: Vec<&str> = asked.split_whitespace().collect();
-    let selects = |selector: &str, run: &Listing| selector == run.row || selector == run.name();
-    let unknown: Vec<_> = selectors
-        .iter()
-        .filter(|selector| !listed.run.iter().any(|run| selects(selector, run)))
-        .collect();
-    assert!(
-        unknown.is_empty(),
-        "SM_PLAYED names no run of {PATH}: {unknown:?}"
-    );
+    let selected = selected_runs(&listed).unwrap_or_else(|error| panic!("{error}"));
     let sources = sources();
     let workers = std::env::var("NEXTEST_TEST_THREADS")
         .ok()
@@ -741,16 +835,7 @@ fn reviewed_runs_hold() {
         });
         (run.name(), observed, duration)
     };
-    let reviewed: Vec<_> = pool.install(|| {
-        listed
-            .run
-            .par_iter()
-            .filter(|run| {
-                selectors.is_empty() || selectors.iter().any(|selector| selects(selector, run))
-            })
-            .map(review)
-            .collect()
-    });
+    let reviewed: Vec<_> = pool.install(|| selected.into_par_iter().map(review).collect());
     let mut receipt = Receipt {
         format: 1,
         run: Vec::with_capacity(reviewed.len()),

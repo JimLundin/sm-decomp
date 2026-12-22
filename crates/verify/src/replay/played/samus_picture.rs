@@ -41,13 +41,8 @@ pub(crate) fn compare(
     else {
         return Ok(());
     };
-    let Some(active) = span.filter(|candidate| {
-        candidate.start <= candidate.end
-            && candidate.end <= OAM_SPRITES
-            && candidate.len() == native.len()
-    }) else {
-        return Err(differs("piece-count"));
-    };
+    let active = span.ok_or_else(|| differs("piece-count"))?;
+    let count = compare_spans(&active, &native, frame.cut)?;
     compare_picture(
         &video.batch.oam,
         crate::source::OAM.read(&frame.current.wram).ok(),
@@ -62,8 +57,24 @@ pub(crate) fn compare(
         native.clone(),
     )
     .map_err(|slot| differs(&format!("physical[{slot}]")))?;
-    expected.extend(native_picture(frame.current, native)?);
+    expected.extend(native_picture(frame.current, native, count)?);
     Ok(())
+}
+
+fn compare_spans(active: &Range<usize>, native: &Range<usize>, cut: u64) -> Result<i64, Outcome> {
+    let length = |span: &Range<usize>| {
+        span.end
+            .checked_sub(span.start)
+            .filter(|_| span.end <= OAM_SPRITES)
+    };
+    let difference = || Outcome::Difference {
+        cut,
+        field: "samus-oam.piece-count".into(),
+    };
+    let native_count = length(native)
+        .filter(|&count| Some(count) == length(active))
+        .ok_or_else(difference)?;
+    i64::try_from(native_count).map_err(|_| difference())
 }
 
 fn compare_picture(
@@ -98,7 +109,11 @@ fn native_piece(bytes: &[u8], slot: usize) -> Option<([u8; 4], u8)> {
     Some((low, bits & 3))
 }
 
-fn native_picture(record: &FrameRecord, slots: Range<usize>) -> Result<[Observation; 4], Outcome> {
+fn native_picture(
+    record: &FrameRecord,
+    slots: Range<usize>,
+    count: i64,
+) -> Result<[Observation; 4], Outcome> {
     let prepared = crate::source::OAM
         .read(&record.wram)
         .map_err(|_| data_failure(Some(record.index), "ordinary body prepared OAM rectangle"))?;
@@ -108,7 +123,7 @@ fn native_picture(record: &FrameRecord, slots: Range<usize>) -> Result<[Observat
             "ordinary body physical OAM rectangle",
         ));
     }
-    picture(slots, |slot| {
+    picture(slots, count, |slot| {
         (
             native_piece(prepared, slot),
             native_piece(&record.oam, slot),
@@ -133,6 +148,7 @@ fn append_piece(bytes: &mut Vec<u8>, piece: Option<Piece>) {
 
 fn picture(
     span: Range<usize>,
+    count: i64,
     mut entries: impl FnMut(usize) -> (Option<Piece>, Option<Piece>),
 ) -> Result<[Observation; 4], Outcome> {
     let mut prepared = Vec::new();
@@ -143,10 +159,7 @@ fn picture(
         BodyPicture::Visible
     };
     let visible = Observation::encoded("samus-oam.visible", &body)?;
-    let count = Observation::quantity(
-        "samus-oam.piece-count",
-        i64::try_from(span.len()).unwrap_or_default(),
-    );
+    let count = Observation::quantity("samus-oam.piece-count", count);
     for slot in span {
         let (batch, memory) = entries(slot);
         append_piece(&mut prepared, batch);
@@ -236,3 +249,6 @@ fn compared_strip(cut: u64, name: &str, expected: &[u16], actual: &[u16]) -> Res
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;
