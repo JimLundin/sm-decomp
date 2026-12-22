@@ -562,59 +562,70 @@ fn cells(name: CellPictures) -> RoomCells {
     RoomCells::new(COLUMNS, cells).unwrap()
 }
 
-const ROOMS: [(&str, u16); 22] = [
-    ("Hall", 1),
-    ("BadTiles", 2),
-    ("BadSpecies", 3),
-    ("BadScreens", 4),
-    ("BadPlace", 5),
-    ("BadExit", 6),
-    ("Vast", 7),
-    ("BadPart", 8),
-    ("BadFamily", 9),
-    ("Attic", 10),
-    ("Flat", 11),
-    ("BadSlope", 12),
-    ("FarSlope", 13),
-    ("MarklessDoor", 14),
-    ("UnlistedDoor", 15),
-    ("ExitNowhere", 16),
-    ("BadAnswer", 17),
-    ("FarBoth", 18),
-    ("MixedDoors", 19),
-    ("BadOwner", 20),
-    ("BadGlow", 21),
-    ("Hazy", 22),
+struct NamedNumber<T> {
+    name: &'static str,
+    number: T,
+}
+
+impl<T> NamedNumber<T> {
+    const fn new(name: &'static str, number: T) -> Self {
+        Self { name, number }
+    }
+}
+
+const ROOMS: [NamedNumber<u16>; 22] = [
+    NamedNumber::new("Hall", 1),
+    NamedNumber::new("BadTiles", 2),
+    NamedNumber::new("BadSpecies", 3),
+    NamedNumber::new("BadScreens", 4),
+    NamedNumber::new("BadPlace", 5),
+    NamedNumber::new("BadExit", 6),
+    NamedNumber::new("Vast", 7),
+    NamedNumber::new("BadPart", 8),
+    NamedNumber::new("BadFamily", 9),
+    NamedNumber::new("Attic", 10),
+    NamedNumber::new("Flat", 11),
+    NamedNumber::new("BadSlope", 12),
+    NamedNumber::new("FarSlope", 13),
+    NamedNumber::new("MarklessDoor", 14),
+    NamedNumber::new("UnlistedDoor", 15),
+    NamedNumber::new("ExitNowhere", 16),
+    NamedNumber::new("BadAnswer", 17),
+    NamedNumber::new("FarBoth", 18),
+    NamedNumber::new("MixedDoors", 19),
+    NamedNumber::new("BadOwner", 20),
+    NamedNumber::new("BadGlow", 21),
+    NamedNumber::new("Hazy", 22),
 ];
-const DOORWAYS: [(&str, u16); 7] = [
-    ("IntoShaft", 1),
-    ("FromVault", 2),
-    ("IntoVast", 3),
-    ("IntoAttic", 4),
-    ("IntoCellar", 5),
-    ("Nowhere", 6),
-    ("IntoHazy", 7),
+const DOORWAYS: [NamedNumber<u16>; 7] = [
+    NamedNumber::new("IntoShaft", 1),
+    NamedNumber::new("FromVault", 2),
+    NamedNumber::new("IntoVast", 3),
+    NamedNumber::new("IntoAttic", 4),
+    NamedNumber::new("IntoCellar", 5),
+    NamedNumber::new("Nowhere", 6),
+    NamedNumber::new("IntoHazy", 7),
 ];
-const SPECIES: [(&str, u16); 8] = [
-    ("Drone", 1),
-    ("Vent", 2),
-    ("Hatch", 3),
-    ("Lamp", 4),
-    ("Crawler", 5),
-    ("Ghost", 6),
-    ("Wisp", 7),
-    ("Flare", 8),
+const SPECIES: [NamedNumber<u16>; 8] = [
+    NamedNumber::new("Drone", 1),
+    NamedNumber::new("Vent", 2),
+    NamedNumber::new("Hatch", 3),
+    NamedNumber::new("Lamp", 4),
+    NamedNumber::new("Crawler", 5),
+    NamedNumber::new("Ghost", 6),
+    NamedNumber::new("Wisp", 7),
+    NamedNumber::new("Flare", 8),
 ];
-const ACTOR_OWNERS: [(&str, u8); 9] = [
-    ("DroneOwner", D_SET),
-    ("VentOwner", V_SET),
-    ("HatchOwner", V_SET),
-    ("LampOwner", L_SET),
-    ("GhostOwner", L_SET),
-    ("CrawlerOwner", L_SET),
-    ("WispOwner", L_SET),
-    ("MixedDroneOwner", SUIT_SET),
-    ("FlareOwner", L_SET),
+const ACTOR_OWNERS: [NamedNumber<u8>; 9] = [
+    NamedNumber::new("DroneOwner", D_SET),
+    NamedNumber::new("VentOwner", V_SET),
+    NamedNumber::new("HatchOwner", V_SET),
+    NamedNumber::new("LampOwner", L_SET),
+    NamedNumber::new("GhostOwner", L_SET),
+    NamedNumber::new("CrawlerOwner", L_SET),
+    NamedNumber::new("WispOwner", L_SET),
+    NamedNumber::new("MixedDroneOwner", SUIT_SET),
+    NamedNumber::new("FlareOwner", L_SET),
 ];
 const STRAY_OWNER: &str = "StrayOwner";
 const FLASHING_SET: u8 = 0;
@@ -626,7 +637,7 @@ const COMMON_SET: u8 = 5;
 const BEAM_SET: u8 = 6;
 
 fn owner(name: &str) -> ColourOwner {
-    let number = match ACTOR_OWNERS.iter().position(|(listed, _)| *listed == name) {
+    let number = match ACTOR_OWNERS.iter().position(|row| row.name == name) {
         Some(number) => number,
         None if name == STRAY_OWNER => ACTOR_OWNERS.len(),
         None => panic!("unknown owner {name}"),
@@ -643,7 +654,7 @@ fn owner_sets() -> OwnerSets {
         common: set(COMMON_SET),
         actors_by_number: ACTOR_OWNERS
             .iter()
-            .map(|&(_, number)| ActorSet::Sprite(set(number)))
+            .map(|row| ActorSet::Sprite(set(row.number)))
             .collect(),
     }
 }
@@ -686,23 +697,23 @@ const RUST: TilesetId = TilesetId(2);
 const GLASS: TilesetId = TilesetId(3);
 const DOOR_TOP: [u16; 2] = [31, 8];
 
-fn named(table: &[(&str, u16)], name: &str) -> u16 {
-    let Some(&(_, number)) = table.iter().find(|(listed, _)| *listed == name) else {
+fn named_number(table: &[NamedNumber<u16>], name: &str) -> u16 {
+    let Some(row) = table.iter().find(|row| row.name == name) else {
         panic!("unknown name {name}")
     };
-    number
+    row.number
 }
 
 fn room_id(name: &str) -> RoomId {
-    RoomId(named(&ROOMS, name))
+    RoomId(named_number(&ROOMS, name))
 }
 
 fn doorway(name: &str) -> DoorwayId {
-    DoorwayId(named(&DOORWAYS, name))
+    DoorwayId(named_number(&DOORWAYS, name))
 }
 
 fn species(name: &str) -> Species {
-    Species(named(&SPECIES, name))
+    Species(named_number(&SPECIES, name))
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -1253,8 +1264,13 @@ fn plans() -> LoaderPlans {
         ]),
         species: SPECIES
             .iter()
-            .filter(|(name, _)| *name != "Ghost")
-            .map(|&(name, id)| (Species(id), colours(&format!("{name}Colours"))))
+            .filter(|row| row.name != "Ghost")
+            .map(|row| {
+                (
+                    Species(row.number),
+                    colours(&format!("{}Colours", row.name)),
+                )
+            })
             .collect(),
         her: HerColours {
             beams: BeamPalettes::new([BeamColours {
