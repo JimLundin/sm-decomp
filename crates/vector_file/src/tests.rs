@@ -27,7 +27,7 @@ fn a_domain_cannot_leave_the_vectors_folder() -> Result<(), String> {
     for domain in ["../vectors/demo", "a/b", ".."] {
         for read in [super::read, super::companion] {
             let error = read(domain).unwrap_err();
-            error_contains(error, "holds no")?;
+            error_contains(&error, "holds no")?;
         }
     }
     Ok(())
@@ -36,10 +36,10 @@ fn a_domain_cannot_leave_the_vectors_folder() -> Result<(), String> {
 #[test]
 fn an_unread_file_names_its_path() -> Result<(), String> {
     let error = super::read("no-such-domain").unwrap_err();
-    error_contains(error, "scenarios/vectors/no-such-domain.toml")
+    error_contains(&error, "scenarios/vectors/no-such-domain.toml")
 }
 
-fn error_contains(error: String, expected: &str) -> Result<(), String> {
+fn error_contains(error: &str, expected: &str) -> Result<(), String> {
     if error.contains(expected) {
         Ok(())
     } else {

@@ -61,9 +61,14 @@ fn lean_tier(root: &Path, row: &Row, frames: u64) -> std::io::Result<()> {
     std::fs::write(directory.join(FILES.0), index)
 }
 
-fn same(a: &FrameRecord, b: &FrameRecord) -> bool {
-    (a.index, &a.wram, &a.vram, &a.cgram) == (b.index, &b.wram, &b.vram, &b.cgram)
-        && (&a.oam, &a.sram) == (&b.oam, &b.sram)
+fn check_frame(read: &FrameRecord, index: u64) {
+    let expected = frame(index).expect("the generated frame fits");
+    assert_eq!(read.index, expected.index);
+    assert_eq!(read.wram, expected.wram, "frame {index}");
+    assert_eq!(read.vram, expected.vram, "frame {index}");
+    assert_eq!(read.cgram, expected.cgram, "frame {index}");
+    assert_eq!(read.oam, expected.oam, "frame {index}");
+    assert_eq!(read.sram, expected.sram, "frame {index}");
 }
 
 #[test]
@@ -74,7 +79,7 @@ fn the_records_read_in_order_and_out_of_it() -> Result<(), TryFromIntError> {
         assert_eq!(record.wram.get(0x200), Some(&group));
         assert_eq!(record.vram.get(0x40), Some(&u16::from(count)));
     }
-    assert!(frame(25_600).is_err());
+    let _ = frame(25_600).expect_err("the hundred-frame group must fit in one byte");
 
     let key = u64::try_from(lean::KEY_INTERVAL)?;
     let frames = key.saturating_add(40);
@@ -86,13 +91,13 @@ fn the_records_read_in_order_and_out_of_it() -> Result<(), TryFromIntError> {
         .records()
         .map(|record| record.expect("a record").1)
         .collect();
-    assert_eq!(in_order.len(), usize::try_from(frames).unwrap_or(0));
-    for (read, number) in in_order.iter().zip(0..) {
-        assert!(same(read, &frame(number)?), "frame {number}");
+    assert_eq!(in_order.len(), usize::try_from(frames)?);
+    for (number, read) in in_order.iter().enumerate() {
+        check_frame(read, u64::try_from(number)?);
     }
     for position in [frames.saturating_sub(1), 3, key.saturating_add(1), 0] {
         let read = cache.record(Frame(position)).expect("a record");
-        assert!(same(&read, &frame(position)?), "frame {position}");
+        check_frame(&read, position);
     }
     for missing in [Frame(frames), Frame(u64::MAX)] {
         assert!(matches!(
@@ -141,8 +146,8 @@ fn check_mismatched_delta(corrupt: impl FnOnce(&mut Entry, &Entry)) {
         [Ok(_), Err(CacheError::Mismatch(first)), Err(CacheError::Mismatch(second))]
             if *first == bad && *second == bad
     ));
-    assert!(same(&past_broken, &frame(after_key.0).unwrap()));
-    assert!(same(&recovered, &frame(0).unwrap()));
+    check_frame(&past_broken, after_key.0);
+    check_frame(&recovered, 0);
 }
 
 #[test]
