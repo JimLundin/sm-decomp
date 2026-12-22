@@ -6,7 +6,7 @@ use data::assets::art::{Cell, TileSheet};
 const BEAM_WORDS: usize = data::assets::landing_site::BEAM_TILES * TILE_WORDS;
 
 fn object_words(sheet: &TileSheet, words: usize) -> Option<Vec<u16>> {
-    if sheet.0.len().checked_mul(TILE_WORDS)? != words || !sheet.fits_4bpp() {
+    if sheet.as_slice().len().checked_mul(TILE_WORDS)? != words || !sheet.fits_4bpp() {
         return None;
     }
     Some(planar_words(sheet).collect())

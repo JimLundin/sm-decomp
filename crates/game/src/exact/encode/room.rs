@@ -38,7 +38,7 @@ pub(crate) struct StandardBackground {
 
 impl StandardBackground {
     pub(crate) fn byte_len(sheet: &TileSheet) -> Option<Bytes> {
-        super::tiles::word_bytes(sheet.0.len().checked_mul(TILE_SIDE)?)
+        super::tiles::word_bytes(sheet.as_slice().len().checked_mul(TILE_SIDE)?)
     }
 
     pub(crate) fn prepare(sheet: &TileSheet, (to, bytes): (VramWord, Bytes)) -> Option<Self> {
@@ -50,7 +50,7 @@ impl StandardBackground {
         {
             return None;
         }
-        let tiles = sheet.0.get(..length / TILE_BYTES)?;
+        let tiles = sheet.as_slice().get(..length / TILE_BYTES)?;
         Some(Self {
             to,
             words: planar_2bpp(tiles)?,
@@ -105,7 +105,7 @@ pub(crate) fn finish_standard_objects(
     sheet: &TileSheet,
     display: super::display::RoomDisplay,
 ) -> Option<()> {
-    if sheet.0.len() != OBJECT_TILES || !sheet.fits_4bpp() {
+    if sheet.as_slice().len() != OBJECT_TILES || !sheet.fits_4bpp() {
         return None;
     }
     display.stage(|| video.install_row(place(Room(RoomTarget::SpritePage)), planar_words(sheet)));

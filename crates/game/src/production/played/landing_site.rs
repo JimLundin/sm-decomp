@@ -267,7 +267,7 @@ fn model_content(content: &Graphics) -> Result<LandingContent, Fault> {
     let fills = content.fills;
     let words = content
         .sprites
-        .0
+        .as_slice()
         .len()
         .checked_mul(crate::exact::art::TILE_WORDS)
         .ok_or(Fault::Content)?;

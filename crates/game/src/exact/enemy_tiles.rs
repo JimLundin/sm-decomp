@@ -96,7 +96,7 @@ fn write_arrival_sheet(source: &mut [u8], first: TileRef, sheet: &TileSheet) -> 
         return None;
     }
     let start = usize::from(first.0).checked_mul(TILE_BYTES)?;
-    let end = start.checked_add(sheet.0.len().checked_mul(TILE_BYTES)?)?;
+    let end = start.checked_add(sheet.as_slice().len().checked_mul(TILE_BYTES)?)?;
     let words = source.get_mut(start..end)?.as_chunks_mut::<WORD_BYTES>().0;
     for (word, encoded) in words.iter_mut().zip(planar_words(sheet)) {
         *word = encoded.to_le_bytes();
@@ -131,7 +131,7 @@ fn install_tiles(
         }
         let start = sprite_page
             .checked_add(usize::from(tile.first_sprite_tile.0).checked_mul(TILE_WORDS)?)?;
-        let end = start.checked_add(sheet.0.len().checked_mul(TILE_WORDS)?)?;
+        let end = start.checked_add(sheet.as_slice().len().checked_mul(TILE_WORDS)?)?;
         let _ = vram.get(start..end)?;
         uploads.push((start..end, sheet));
     }

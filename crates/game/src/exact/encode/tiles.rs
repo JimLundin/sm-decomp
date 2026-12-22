@@ -26,13 +26,13 @@ const MAP_SIDE: usize = 32;
 #[must_use]
 pub fn warning_sheet_span(patch: &SheetPatch) -> Option<Range<usize>> {
     let first = usize::from(patch.first.0);
-    if first >= 1024 || patch.tiles.0.is_empty() {
+    if first >= 1024 || patch.tiles.as_slice().is_empty() {
         return None;
     }
     let start = index(RidleyWarning(WarningTarget::Tiles))
         .checked_add(first.checked_mul(TILE_WORDS)?)?
         % VRAM_WORDS;
-    let end = start.checked_add(patch.tiles.0.len().checked_mul(TILE_WORDS)?)?;
+    let end = start.checked_add(patch.tiles.as_slice().len().checked_mul(TILE_WORDS)?)?;
     Some(start..end)
 }
 
@@ -190,15 +190,15 @@ pub fn station_pages(
     use data::assets::art::TILE_SIDE;
 
     if map.drawing.len() > AFFINE_PAGE_CELLS
-        || graphics.0.len() != AFFINE_PAGE_CELLS / (TILE_SIDE * TILE_SIDE)
-        || sprites.0.len() != SCENE_SHEET_TILES
+        || graphics.as_slice().len() != AFFINE_PAGE_CELLS / (TILE_SIDE * TILE_SIDE)
+        || sprites.as_slice().len() != SCENE_SHEET_TILES
         || !sprites.fits_4bpp()
     {
         return None;
     }
     let base = index(Station(StationTarget::UpperMap));
     let map_cells = map.drawing.iter().chain(std::iter::repeat(&map.outside));
-    let pixels = graphics.0.iter().flat_map(|tile| tile.0).flatten();
+    let pixels = graphics.as_slice().iter().flat_map(|tile| tile.0).flatten();
     let words = video
         .memory
         .vram

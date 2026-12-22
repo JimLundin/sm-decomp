@@ -138,11 +138,11 @@ impl Content {
         self.scenes.intro_rooms.validate()?;
         self.ceres.graphics.standard.validate()?;
         let beam = &self.ceres.graphics.beam;
-        if beam.0.len() != landing_site::BEAM_TILES || !beam.fits_4bpp() {
+        if beam.as_slice().len() != landing_site::BEAM_TILES || !beam.fits_4bpp() {
             return Err(InvalidContent::ArrivalBeam);
         }
         let overlay = &self.ceres.graphics.shaft.overlay;
-        if overlay.0.len() != shaft::OVERLAY_TILES || !overlay.fits_4bpp() {
+        if overlay.as_slice().len() != shaft::OVERLAY_TILES || !overlay.fits_4bpp() {
             return Err(InvalidContent::ShaftOverlayTiles);
         }
         if self.ceres.graphics.shaft_effects.len() != shaft::EFFECT_CELLS {

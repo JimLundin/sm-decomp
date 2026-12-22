@@ -28,7 +28,7 @@ impl Art {
         {
             return Err(super::InvalidContent::ZebesMap);
         }
-        if self.zebes_tiles.0.len() != super::explosion::SCENE_SHEET_TILES
+        if self.zebes_tiles.as_slice().len() != super::explosion::SCENE_SHEET_TILES
             || !self.zebes_tiles.fits_4bpp()
         {
             return Err(super::InvalidContent::ZebesTiles);

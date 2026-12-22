@@ -74,6 +74,11 @@ impl Tile {
 
 impl TileSheet {
     #[must_use]
+    pub const fn as_slice(&self) -> &[Tile] {
+        self.0.as_slice()
+    }
+
+    #[must_use]
     pub fn fits_4bpp(&self) -> bool {
         self.0.iter().all(Tile::fits_4bpp)
     }

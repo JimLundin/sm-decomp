@@ -28,7 +28,9 @@ impl Strips {
         source: data::dma::GraphicsRef,
         strip: &TileStrip,
     ) -> Option<StandingStripId> {
-        let words = u16::try_from(strip.tiles().0.len()).ok()?.wrapping_mul(16);
+        let words = u16::try_from(strip.tiles().as_slice().len())
+            .ok()?
+            .wrapping_mul(16);
         let words_source = RomWords {
             from: source,
             words,

@@ -208,7 +208,7 @@ fn patch(
     }
     let first = words / TILE_WORDS;
     let tiles = sheet(bytes, Depth::Four).ok_or_else(|| read.refused(Why::Layout))?;
-    if tiles.0.len() > usize::from(capacity.saturating_sub(first)) {
+    if tiles.as_slice().len() > usize::from(capacity.saturating_sub(first)) {
         return Err(read.refused(Why::Layout));
     }
     Ok(SheetPatch {

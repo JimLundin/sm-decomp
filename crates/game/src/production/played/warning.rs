@@ -244,7 +244,7 @@ fn update(sheet: WarningSheet, patch: &SheetPatch) -> WarningArtUpdate<'_, Tile>
     WarningArtUpdate {
         sheet,
         first_tile: usize::from(patch.first.0),
-        tiles: &patch.tiles.0,
+        tiles: patch.tiles.as_slice(),
     }
 }
 

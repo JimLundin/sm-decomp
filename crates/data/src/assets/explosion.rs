@@ -42,8 +42,8 @@ impl Art {
         {
             return Err(super::InvalidContent::StationMap);
         }
-        if self.plane_tiles.0.len() != AFFINE_PAGE_CELLS / (TILE_SIDE * TILE_SIDE)
-            || self.sprite_tiles.0.len() != SCENE_SHEET_TILES
+        if self.plane_tiles.as_slice().len() != AFFINE_PAGE_CELLS / (TILE_SIDE * TILE_SIDE)
+            || self.sprite_tiles.as_slice().len() != SCENE_SHEET_TILES
             || !self.sprite_tiles.fits_4bpp()
         {
             return Err(super::InvalidContent::StationTiles);

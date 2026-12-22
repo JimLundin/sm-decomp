@@ -143,7 +143,7 @@ impl TryFrom<TileSheet> for TileStrip {
 
     fn try_from(tiles: TileSheet) -> Result<Self, Self::Error> {
         const TILES_PER_STRIP: usize = 8;
-        if !(1..=TILES_PER_STRIP).contains(&tiles.0.len()) {
+        if !(1..=TILES_PER_STRIP).contains(&tiles.as_slice().len()) {
             return Err("Samus strip tile count");
         }
         if !tiles.fits_4bpp() {

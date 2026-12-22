@@ -135,7 +135,7 @@ pub(super) fn compare(
         video.transfer_samus_tiles(uploads).unwrap();
         check.bytes(
             (Kind::Planar4, &format!("Samus ordinary first {id}")),
-            uploaded(&video, 0x6000, first, upload.first.tiles().0.len()),
+            uploaded(&video, 0x6000, first, upload.first.tiles().as_slice().len()),
             first.expected(rom),
         );
         assert_eq!(
@@ -148,7 +148,12 @@ pub(super) fn compare(
         if let Some((strip, second_source)) = upload.second.as_ref().zip(second) {
             check.bytes(
                 (Kind::Planar4, &format!("Samus ordinary second {id}")),
-                uploaded(&video, 0x6100, second_source, strip.tiles().0.len()),
+                uploaded(
+                    &video,
+                    0x6100,
+                    second_source,
+                    strip.tiles().as_slice().len(),
+                ),
                 second_source.expected(rom),
             );
             let _ = observed_spans.insert(second_source);

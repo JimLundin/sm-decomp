@@ -28,7 +28,7 @@ pub fn planar_4bpp(sheet: &TileSheet) -> Vec<u8> {
 }
 
 pub(crate) fn planar_words(sheet: &TileSheet) -> impl Iterator<Item = u16> {
-    sheet.0.iter().flat_map(planar_tile)
+    sheet.as_slice().iter().flat_map(planar_tile)
 }
 
 pub(crate) fn planar_tile(tile: &Tile) -> impl Iterator<Item = u16> {
