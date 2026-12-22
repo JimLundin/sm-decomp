@@ -573,12 +573,18 @@ impl DoorProgramVector {
         }
         let states = self.check_turns(roster(restored_door), steps, (&rules, &program));
         if let Some(art) = &self.borrowed_art {
-            art.check_presentations(&states[1..], &program);
+            let (_, visited) = states.split_first().unwrap();
+            art.check_presentations(visited, &program);
         }
         for &point in self.restore_after.as_ref().unwrap() {
-            let restored = round_trip(states[point], &program);
-            let resumed = self.check_turns(restored, &steps[point..], (&rules, &program));
-            assert_eq!(resumed, states[point..], "{}: resume at {point}", self.id);
+            let remaining = steps.get(point..).expect("restore turn within the program");
+            let expected = states.get(point..).expect("recorded door state suffix");
+            let saved = expected
+                .first()
+                .expect("the suffix starts at the saved turn");
+            let restored = round_trip(*saved, &program);
+            let resumed = self.check_turns(restored, remaining, (&rules, &program));
+            assert_eq!(resumed, expected, "{}: resume at {point}", self.id);
         }
     }
 
@@ -607,8 +613,14 @@ impl DoorProgramVector {
         for step in steps {
             let turn = step.receipt(&mut actors, default_her, (rules, program));
             assert_eq!(
-                (turn.door.variant, turn.door.position),
-                (door.variant, door.position)
+                turn.door.variant, door.variant,
+                "{}: door variant at {:?}",
+                self.id, door.cursor
+            );
+            assert_eq!(
+                turn.door.position, door.position,
+                "{}: door position at {:?}",
+                self.id, door.cursor
             );
             door = turn.door;
             let actual = observe(&turn, contact_rules, program);

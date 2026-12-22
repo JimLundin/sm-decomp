@@ -594,7 +594,7 @@ struct DoorRow {
     position: [Px; 2],
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct PhaseRow {
     phase: PhaseName,
@@ -3940,9 +3940,7 @@ impl StationVector {
             let actual: Vec<TurnRow> = turns.iter().map(turn_row).collect();
             compare(&mut failures, (id, "turns"), expected, &actual);
         }
-        if let Some(expected) = &after.doors {
-            self.check_doors(&mut failures, expected, (&actors, turns));
-        }
+        self.check_doors(&mut failures, &actors, turns);
         let started: Vec<usize> = turns
             .iter()
             .filter(|turn| turn.shake().is_some())
@@ -3978,12 +3976,10 @@ impl StationVector {
         failures
     }
 
-    fn check_doors(
-        &self,
-        failures: &mut Vec<String>,
-        expected: &[DoorLeftRow],
-        (actors, turns): (&StationActors, &[ActorTurn]),
-    ) {
+    fn check_doors(&self, failures: &mut Vec<String>, actors: &StationActors, turns: &[ActorTurn]) {
+        let Some(expected) = &self.after.doors else {
+            return;
+        };
         let doors: Vec<(Slot, CeresDoor)> = actors
             .occupied()
             .filter_map(|(at, actor)| match actor {
@@ -3999,12 +3995,20 @@ impl StationVector {
             let field = format!("door {}", at.ordinal());
             let (phase, step) =
                 phase_row(door.presentation(&door_fixture::reference()).unwrap().phase);
-            let wait = door.cursor.hold.get();
+            let observed = PhaseRow {
+                phase,
+                step,
+                wait: door.cursor.hold.get(),
+            };
             compare(
                 failures,
                 (id, &field),
-                &(row.phase, row.step, row.wait),
-                &(phase, step, wait),
+                &PhaseRow {
+                    phase: row.phase,
+                    step: row.step,
+                    wait: row.wait,
+                },
+                &observed,
             );
             let read = row.read.and_then(|_| match turn?.action {
                 ActorAction::Door {
