@@ -170,9 +170,8 @@ def test_nested_tuple_review_includes_game_wiring() -> None:
         diagnostic("tuple-arguments", "step"),
         diagnostic("tuple-arguments", "fixture", "game/src/tests.rs"),
     )
-    assert FrozenList(
-        review_sites(FrozenList((rows,)), root=Path("/work"))
-    ) == (
+    sites = review_sites(FrozenList((rows,)), root=Path("/work"))
+    assert FrozenList(sites) == (
         "tuple-arguments: crates/clean/actors/src/tail.rs:3: step",
         "tuple-arguments: crates/game/src/lib.rs:3: step",
     )
@@ -195,7 +194,8 @@ def test_known_malformed_encodings_stay_in_codec_tests() -> None:
     rows = report(
         diagnostic("positional-omission", "reject", "canonical/tests/codec.rs"),
     )
-    assert not FrozenList(findings(FrozenList((rows,)), root=Path("/work")))
+    issues = findings(FrozenList((rows,)), root=Path("/work"))
+    assert not FrozenList(issues)
 
 
 def test_unproven_zip_fails_in_the_model() -> None:
