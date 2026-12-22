@@ -1,5 +1,6 @@
 use super::{RoarActivity, Shows, actual, expected, presentation, seed, tail_segments};
 use crate::replay::compare::Observation;
+use crate::replay::tests::write_word;
 use actors::bosses::ridley::baby::BabyFigure;
 use actors::bosses::ridley::flyby::FlybyZoom;
 use actors::bosses::ridley::phase::{FlightPhase, RidleyPhase};
@@ -25,10 +26,6 @@ fn content() -> RidleyContent {
     ridley_content::basic_content(position, position, FlybyZoom::new(256).unwrap())
 }
 
-fn write(wram: &mut [u8], at: usize, value: u16) {
-    wram[at..at.saturating_add(2)].copy_from_slice(&value.to_le_bytes());
-}
-
 #[test]
 fn his_take_off_decodes_from_his_slot_and_his_hovers_word() {
     let mut takeoff = ridley_fixture::rows(PictureProgramKind::Takeoff);
@@ -51,18 +48,18 @@ fn his_take_off_decodes_from_his_slot_and_his_hovers_word() {
         (0x780a, 0xda7d),
         (0x780c, 7),
     ] {
-        write(&mut wram, at, value);
+        write_word(&mut wram, at, value);
     }
-    write(&mut wram, slot + 0x30, 0xA354);
-    write(&mut wram, slot + 0x1A, 0xE92F);
-    write(&mut wram, slot + 0x1C, 299);
-    write(&mut wram, slot + 0x16, 0xEA4F);
-    write(&mut wram, slot + 0x04, 0x4000);
-    write(&mut wram, slot + 0x34, 0xFEA0);
-    write(&mut wram, 0x7800, 5);
-    write(&mut wram, 0x2014, 1);
-    write(&mut wram, 0x201A, u16::MAX);
-    write(&mut wram, 0x201C, u16::MAX);
+    write_word(&mut wram, slot + 0x30, 0xA354);
+    write_word(&mut wram, slot + 0x1A, 0xE92F);
+    write_word(&mut wram, slot + 0x1C, 299);
+    write_word(&mut wram, slot + 0x16, 0xEA4F);
+    write_word(&mut wram, slot + 0x04, 0x4000);
+    write_word(&mut wram, slot + 0x34, 0xFEA0);
+    write_word(&mut wram, 0x7800, 5);
+    write_word(&mut wram, 0x2014, 1);
+    write_word(&mut wram, 0x201A, u16::MAX);
+    write_word(&mut wram, 0x201C, u16::MAX);
     let flying = seed(&wram, &content).unwrap().unwrap();
     assert_eq!(
         flying.ribs.beat,
@@ -87,12 +84,12 @@ fn his_take_off_decodes_from_his_slot_and_his_hovers_word() {
     assert_eq!(flying.speed.y, Wrapping(-352));
     assert_eq!(flying.hover_runs.get(), 5);
     for subposition in [slot + 0x04, slot + 0x08] {
-        write(&mut wram, subposition, 0x4001);
+        write_word(&mut wram, subposition, 0x4001);
         assert!(seed(&wram, &content).is_err());
-        write(&mut wram, subposition, 0x4000);
+        write_word(&mut wram, subposition, 0x4000);
     }
     assert!(seed(&wram, &content).is_ok());
-    write(&mut wram, slot + 0x1C, 301);
+    write_word(&mut wram, slot + 0x1C, 301);
     assert!(seed(&wram, &content).is_err());
 }
 
@@ -117,7 +114,7 @@ fn ridley_and_the_baby_decode_from_his_slot_and_its_words() {
         (0x8808, 0x0096),
         (0x201E, 16),
     ] {
-        write(&mut wram, at, value);
+        write_word(&mut wram, at, value);
     }
     let ridley = seed(&wram, &content).unwrap().unwrap();
     let seen = presentation(&wram, 2, ridley.phase, &content).unwrap();
@@ -141,12 +138,12 @@ fn ridley_and_the_baby_decode_from_his_slot_and_its_words() {
         &Observation::encoded("ridley.baby.routine", &Some(BabyFigure::Glow(2))).unwrap()
     ));
     assert!(fields.contains(&Observation::quantity("ridley.baby.runs", 3)));
-    write(&mut wram, 0x201E, 24);
+    write_word(&mut wram, 0x201E, 24);
     assert!(seed(&wram, &content).is_err());
-    write(&mut wram, 0x201E, 16);
-    write(&mut wram, 0x7808, 5);
+    write_word(&mut wram, 0x201E, 16);
+    write_word(&mut wram, 0x7808, 5);
     assert!(seed(&wram, &content).is_err());
-    write(&mut wram, 0x7808, 3);
+    write_word(&mut wram, 0x7808, 3);
 
     check_fading_tail(&mut wram, slot, &content);
 
@@ -164,7 +161,7 @@ fn check_roar_and_removal(wram: &mut [u8], slot: usize, content: &RidleyContent)
         (0x7804, 1),
         (0x781E, 0x59),
     ] {
-        write(wram, at, value);
+        write_word(wram, at, value);
     }
     let ridley = seed(wram, content).unwrap().unwrap();
     let seen = presentation(wram, 2, ridley.phase, content).unwrap();
@@ -179,12 +176,12 @@ fn check_roar_and_removal(wram: &mut [u8], slot: usize, content: &RidleyContent)
     ));
     assert_eq!(seen.flags, Shows::of(&ridley, content));
     assert_eq!(seen.picture.unwrap().runs, Some(7));
-    write(wram, slot.strict_add(0x1C), 97);
+    write_word(wram, slot.strict_add(0x1C), 97);
     assert!(seed(wram, content).is_err());
 
-    write(wram, slot.strict_add(0x1C), 90);
-    write(wram, slot.strict_add(0x16), 0xE983);
-    write(wram, 0x781E, 0);
+    write_word(wram, slot.strict_add(0x1C), 90);
+    write_word(wram, slot.strict_add(0x16), 0xE983);
+    write_word(wram, 0x781E, 0);
     let fields = expected(wram, content).unwrap();
     assert!(
         fields.contains(&Observation::encoded("ridley.look", &Some(RidleyLook::Rest)).unwrap())
@@ -202,8 +199,8 @@ fn check_roar_and_removal(wram: &mut [u8], slot: usize, content: &RidleyContent)
             .contains(&Observation::encoded("ridley.roaring", &RoarActivity::Roaring).unwrap())
     );
 
-    write(wram, slot.strict_add(0x1A), 0xE6AC);
-    write(wram, slot.strict_add(0x1C), u16::MAX);
+    write_word(wram, slot.strict_add(0x1A), 0xE6AC);
+    write_word(wram, slot.strict_add(0x1C), u16::MAX);
     let seeded_ridley = seed(wram, content).unwrap().unwrap();
     assert_eq!(
         seeded_ridley.picture,
@@ -218,18 +215,18 @@ fn check_roar_and_removal(wram: &mut [u8], slot: usize, content: &RidleyContent)
     );
     assert!(expected_fields.contains(&Observation::quantity("ridley.figure.runs", 0)));
 
-    write(wram, slot, 0);
+    write_word(wram, slot, 0);
     assert_eq!(seed(wram, content).unwrap(), None);
 }
 
 fn check_fading_tail(wram: &mut [u8], slot: usize, content: &RidleyContent) {
-    write(wram, slot.checked_add(0x30).unwrap(), 0xA3DF);
-    write(wram, slot.checked_add(0x38).unwrap(), 3 * 22);
-    write(wram, slot.checked_add(0x3A).unwrap(), 1);
+    write_word(wram, slot.checked_add(0x30).unwrap(), 0xA3DF);
+    write_word(wram, slot.checked_add(0x38).unwrap(), 3 * 22);
+    write_word(wram, slot.checked_add(0x3A).unwrap(), 1);
     let phase = seed(wram, content).unwrap().unwrap().phase;
     assert_eq!(phase, RidleyPhase::BodyFading { sets: 3, runs: 1 });
-    write(wram, 0x202C + 6 * 0x14, 0x0120);
-    write(wram, 0x202E + 6 * 0x14, 0x0090);
+    write_word(wram, 0x202C + 6 * 0x14, 0x0120);
+    write_word(wram, 0x202E + 6 * 0x14, 0x0090);
     let tail = tail_segments(wram, phase).unwrap();
     assert_eq!(
         tail[6],
@@ -245,6 +242,6 @@ fn check_fading_tail(wram: &mut [u8], slot: usize, content: &RidleyContent) {
             y: Wrapping(0)
         })
     );
-    write(wram, slot.checked_add(0x38).unwrap(), 3 * 22 + 1);
+    write_word(wram, slot.checked_add(0x38).unwrap(), 3 * 22 + 1);
     assert!(seed(wram, content).is_err());
 }
