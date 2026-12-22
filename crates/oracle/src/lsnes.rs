@@ -3,11 +3,11 @@ use crate::lock::Sha256;
 pub use crate::record::lsnes::Capture;
 use crate::record::{Beam, Cut, FrameRecord, Hit, Pad};
 use crate::{OracleError, OracleId, Start, Streams};
-use std::io::{BufRead, BufReader, Seek, SeekFrom, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use winnow::{
     ModalResult, Parser,
     ascii::dec_uint,
@@ -21,6 +21,7 @@ const STDERR: &str = "stderr.txt";
 const LUA_LOG: &str = "lua.log";
 const TRACE_LOG: &str = "trace.log";
 const CONFIG: &str = "config";
+const DIRECTORY_ATTEMPTS: u32 = 32;
 const START_TIMEOUT: Duration = Duration::from_secs(60);
 const STEP_TIMEOUT: Duration = Duration::from_secs(30);
 const QUIT_TIMEOUT: Duration = Duration::from_secs(5);
@@ -461,6 +462,43 @@ fn announced_size(
     }
 }
 
+fn create_session_directory(parent: &Path, now: SystemTime) -> std::io::Result<PathBuf> {
+    let (side, elapsed) = match now.duration_since(UNIX_EPOCH) {
+        Ok(elapsed) => ("after", elapsed),
+        Err(error) => ("before", error.duration()),
+    };
+    let prefix = format!(
+        "oracle-lsnes-{}-{side}-{}",
+        std::process::id(),
+        elapsed.as_nanos()
+    );
+    for attempt in 0..DIRECTORY_ATTEMPTS {
+        let directory = parent.join(format!("{prefix}-{attempt}"));
+        match std::fs::create_dir(&directory) {
+            Ok(()) => return Ok(directory),
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => (),
+            Err(error) => return Err(error),
+        }
+    }
+    Err(std::io::Error::new(
+        ErrorKind::AlreadyExists,
+        "exhausted lsnes session directory names",
+    ))
+}
+
+fn log_tail(path: &Path) -> String {
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) if bytes.is_empty() => return "[empty]".into(),
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == ErrorKind::NotFound => return "[missing]".into(),
+        Err(error) => return format!("[unreadable: {error}]"),
+    };
+    let text = String::from_utf8_lossy(&bytes);
+    let mut lines: Vec<_> = text.lines().rev().take(20).collect();
+    lines.reverse();
+    lines.join("\n")
+}
+
 impl Lsnes {
     pub fn open_watching(rom: &[u8], start: Start, addresses: &[u32]) -> Result<Self, OracleError> {
         Self::spawn(rom, start, addresses, None)
@@ -484,13 +522,22 @@ impl Lsnes {
         if !watch.iter().copied().all(is_pc) {
             return Err(OracleError::Watch);
         }
-        let directory = Self::directory();
-        std::fs::create_dir_all(&directory).map_err(|_| OracleError::Rom)?;
+        Self::spawn_with_command(rom, start, watch, peek, Command::new(executable()))
+    }
+
+    fn spawn_with_command(
+        rom: &[u8],
+        start: Start,
+        watch: &[u32],
+        peek: Option<u32>,
+        mut command: Command,
+    ) -> Result<Self, OracleError> {
+        let directory = create_session_directory(&std::env::temp_dir(), SystemTime::now())
+            .map_err(|_| OracleError::Rom)?;
         let rom_path = directory.join("game.sfc");
         let script = directory.join("server.lua");
         std::fs::write(&rom_path, rom).map_err(|_| OracleError::Rom)?;
         std::fs::write(&script, SERVER).map_err(|_| OracleError::Rom)?;
-        let mut command = Command::new(executable());
         let rom_option = match &start {
             Start::InitialMovie(_) => "--rom-a",
             Start::PowerOn | Start::State(_) => "--rom",
@@ -576,15 +623,6 @@ impl Lsnes {
         })
     }
 
-    fn directory() -> PathBuf {
-        let elapsed = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos();
-        let unique = format!("oracle-lsnes-{}-{elapsed}", std::process::id());
-        std::env::temp_dir().join(unique)
-    }
-
     fn send(&mut self, line: &str) -> Result<(), OracleError> {
         writeln!(self.requests, "{line}")
             .and_then(|()| self.requests.flush())
@@ -627,15 +665,7 @@ impl Lsnes {
             Ok(status) => status.to_string(),
             Err(error) => error.to_string(),
         };
-        let tail = |name: &str| {
-            let bytes = std::fs::read(self.directory.join(name)).unwrap_or_default();
-            let text = String::from_utf8_lossy(&bytes);
-            let lines: Vec<&str> = text.lines().collect();
-            lines
-                .get(lines.len().saturating_sub(20)..)
-                .unwrap_or_default()
-                .join("\n")
-        };
+        let tail = |name: &str| log_tail(&self.directory.join(name));
         let report = format!(
             "{status}; directory {}\nLua log:\n{}\nstderr:\n{}\nlsnes.log:\n{}",
             self.directory.display(),

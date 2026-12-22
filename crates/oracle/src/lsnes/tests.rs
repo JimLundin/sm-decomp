@@ -145,3 +145,75 @@ fn only_a_complete_trace_cut_advances_the_byte_cursor() {
     assert_eq!(first_cut.read, std::fs::metadata(&log).unwrap().len());
     std::fs::remove_file(log).unwrap();
 }
+
+#[test]
+fn a_session_directory_is_exclusive_at_the_same_time() {
+    let sandbox = super::protocol_tests::Sandbox::new();
+    let distance = Duration::from_nanos(17);
+    for now in [UNIX_EPOCH + distance, UNIX_EPOCH - distance] {
+        let first = create_session_directory(sandbox.path(), now).unwrap();
+        std::fs::write(first.join("game.sfc"), b"first session").unwrap();
+        let second = create_session_directory(sandbox.path(), now).unwrap();
+        assert_ne!(first, second);
+        assert!(!second.join("game.sfc").exists());
+        assert_eq!(
+            std::fs::read(first.join("game.sfc")).unwrap(),
+            b"first session"
+        );
+    }
+    assert_eq!(sandbox.path().read_dir().unwrap().count(), 4);
+}
+
+#[test]
+fn session_directory_retries_are_bounded() {
+    let sandbox = super::protocol_tests::Sandbox::new();
+    for _ in 0..DIRECTORY_ATTEMPTS {
+        let _ = create_session_directory(sandbox.path(), UNIX_EPOCH).unwrap();
+    }
+    let error = create_session_directory(sandbox.path(), UNIX_EPOCH).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::AlreadyExists);
+}
+
+#[cfg(unix)]
+fn shell_session(script: &str) -> Lsnes {
+    let mut command = Command::new("/bin/sh");
+    let _ = command.args(["-c", script, "oracle-session-test"]);
+    let mut session =
+        Lsnes::spawn_with_command(b"synthetic", Start::PowerOn, &[], None, command).unwrap();
+    session.disposal = SessionDirectory::Remove;
+    session
+}
+
+#[cfg(unix)]
+#[test]
+fn successful_session_removes_its_directory() {
+    let mut session = shell_session("read request");
+    let directory = session.directory.clone();
+    session.send("Q").unwrap();
+    assert!(session.child.wait().unwrap().success());
+    drop(session);
+    assert!(!directory.exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn failure_retains_the_session_and_distinguishes_log_states() {
+    let mut session = shell_session("read request; mkdir \"$OH_LOG\"; exit 7");
+    let directory = session.directory.clone();
+    let result = session.step(Pad(0));
+    let Err(OracleError::Lsnes(failure)) = result else {
+        panic!("expected the original child failure");
+    };
+    assert!(matches!(failure.cause, Cause::Exited));
+    assert_eq!(failure.step, 0);
+    assert!(failure.report.contains("exit status: 7"));
+    assert!(failure.report.contains("Lua log:\n[unreadable:"));
+    assert!(failure.report.contains("stderr:\n[empty]"));
+    assert!(failure.report.contains("lsnes.log:\n[missing]"));
+    drop(session);
+    assert_eq!(
+        std::fs::read(directory.join("game.sfc")).unwrap(),
+        b"synthetic"
+    );
+    std::fs::remove_dir_all(directory).unwrap();
+}
