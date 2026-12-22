@@ -347,7 +347,11 @@ impl DoorsRow {
     fn check_unlisted(&self, cells: &RoomCells, content: &RoomContent) {
         let door = self.placements().next().unwrap();
         let key = DoorPlace(door.key);
-        let at = cell(door.footprint[0]);
+        let &first = door
+            .footprint
+            .first()
+            .expect("door footprint for unlisted check");
+        let at = cell(first);
         let mut unlisted = content.clone();
         unlisted.doors = DoorExits::new(
             content
@@ -364,7 +368,7 @@ impl DoorsRow {
         assert_eq!(cells.door_contact(&unlisted, at), Err(refusal));
         let outside = cell((u16::from(self.size.0), 0));
         assert_eq!(live.door_contacts([outside, at]), Err(refusal));
-        let contact = self.expected_contact(door.footprint[0], None);
+        let contact = self.expected_contact(first, None);
         assert_eq!(
             cells.door_contact(content, outside),
             Ok(DoorContact::NotDoor)
@@ -425,63 +429,6 @@ impl DoorsRow {
             };
         }
         reach
-    }
-
-    fn approaches(
-        &self,
-        live: &RoomWorld<'_>,
-        (rows, expected): (&NonEmpty<TransitionRow>, &NonEmpty<ContactRow>),
-        observe: &mut impl FnMut(&[DoorContact], &TransitionRow),
-    ) -> Vec<String> {
-        let mut out = Vec::new();
-        let answer_at = |at| expected.iter().find(|check| check.at == at);
-        for row in rows {
-            let approach = self
-                .approaches
-                .iter()
-                .find(|a| a.name == row.approach)
-                .unwrap();
-            let reach = self.reached(live, approach);
-            let footprint: Vec<_> = reach
-                .cells
-                .iter()
-                .map(|at| (at.x, at.y))
-                .filter(|&at| self.placement_at(at).is_some())
-                .collect();
-            differ(
-                &format!("{} reached footprint", row.approach),
-                &footprint,
-                &row.reached,
-                &mut out,
-            );
-            let blocked = row
-                .reached
-                .iter()
-                .copied()
-                .filter_map(answer_at)
-                .any(|answer| matches!(answer.block, ContactBlock::Solid));
-            differ(
-                &format!("{} blocked", row.approach),
-                &(reach.end == ApproachEnd::Blocked),
-                &blocked,
-                &mut out,
-            );
-            let contacts = live.door_contacts(reach.cells.iter().copied()).unwrap();
-            let expected_contacts: Vec<_> = reach
-                .cells
-                .iter()
-                .map(|at| (at.x, at.y))
-                .map(|at| self.expected_contact(at, answer_at(at)))
-                .collect();
-            differ(
-                &format!("{} ordered contacts", row.approach),
-                &contacts,
-                &expected_contacts,
-                &mut out,
-            );
-            observe(&contacts, row);
-        }
-        out
     }
 
     pub(crate) fn check_contacts(
@@ -580,11 +527,66 @@ impl<'r> DoorRun<'r> {
         for (cells, content) in live {
             let active_world = world(cells, content);
             self.row.contacts(&active_world, self.expected, out);
-            let differences =
-                self.row
-                    .approaches(&active_world, (&stage.transition, self.expected), observe);
-            out.extend(differences);
+            out.extend(self.approaches(&active_world, &stage.transition, observe));
         }
+    }
+
+    fn approaches(
+        &self,
+        live: &RoomWorld<'_>,
+        transitions: &NonEmpty<TransitionRow>,
+        observe: &mut impl FnMut(&[DoorContact], &TransitionRow),
+    ) -> Vec<String> {
+        let mut out = Vec::new();
+        let answer_at = |at| self.expected.iter().find(|check| check.at == at);
+        for row in transitions {
+            let approach = self
+                .row
+                .approaches
+                .iter()
+                .find(|a| a.name == row.approach)
+                .unwrap();
+            let reach = self.row.reached(live, approach);
+            let footprint: Vec<_> = reach
+                .cells
+                .iter()
+                .map(|at| (at.x, at.y))
+                .filter(|&at| self.row.placement_at(at).is_some())
+                .collect();
+            differ(
+                &format!("{} reached footprint", row.approach),
+                &footprint,
+                &row.reached,
+                &mut out,
+            );
+            let blocked = row
+                .reached
+                .iter()
+                .copied()
+                .filter_map(answer_at)
+                .any(|answer| matches!(answer.block, ContactBlock::Solid));
+            differ(
+                &format!("{} blocked", row.approach),
+                &(reach.end == ApproachEnd::Blocked),
+                &blocked,
+                &mut out,
+            );
+            let contacts = live.door_contacts(reach.cells.iter().copied()).unwrap();
+            let expected_contacts: Vec<_> = reach
+                .cells
+                .iter()
+                .map(|at| (at.x, at.y))
+                .map(|at| self.row.expected_contact(at, answer_at(at)))
+                .collect();
+            differ(
+                &format!("{} ordered contacts", row.approach),
+                &contacts,
+                &expected_contacts,
+                &mut out,
+            );
+            observe(&contacts, row);
+        }
+        out
     }
 
     fn reopened(&self, stage: &DoorStage, fresh: RoomCells) -> SavedDoorRoom {
