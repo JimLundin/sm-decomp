@@ -21,13 +21,14 @@ fn screen_displacement_wraps_each_coordinate_in_its_own_axis() {
         y: i16::MIN,
     };
     let step = Displacement { dx: 1, dy: -1 };
-    assert_eq!(
-        edge + step,
-        ScreenPoint {
-            x: i16::MIN,
-            y: i16::MAX
-        }
-    );
+    let opposite = ScreenPoint {
+        x: i16::MIN,
+        y: i16::MAX,
+    };
+    assert_eq!(edge + step, opposite);
+    assert_eq!(opposite - step, edge);
+    assert_eq!(opposite - edge, step);
+    assert_eq!(edge - opposite, Displacement { dx: -1, dy: 1 });
     assert_eq!(
         edge + Displacement { dx: -2, dy: 3 },
         ScreenPoint {
@@ -35,6 +36,16 @@ fn screen_displacement_wraps_each_coordinate_in_its_own_axis() {
             y: -32765
         }
     );
+}
+
+#[test]
+fn screen_difference_keeps_direction_and_axis() {
+    let origin = ScreenPoint { x: 17, y: -31 };
+    let point = ScreenPoint { x: 3, y: 19 };
+    let offset = Displacement { dx: -14, dy: 50 };
+    assert_eq!(point - origin, offset);
+    assert_eq!(point - offset, origin);
+    assert_eq!(origin + offset, point);
 }
 
 #[test]

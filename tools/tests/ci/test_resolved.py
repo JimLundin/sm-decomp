@@ -59,6 +59,7 @@ def diagnostic(
         "inventory-boolean-parameter",
         "checked-vector-escape",
         "cloned-wire-vector",
+        "domain-arithmetic",
         "duplicate-fixture-enum",
         "filter-map-conversion",
         "keyed-table",

@@ -5,6 +5,12 @@ allow-expect-in-tests = true
 allow-unwrap-in-tests = true
 allow-panic-in-tests = true
 allow-indexing-slicing-in-tests = true
+arithmetic-side-effects-allowed-binary = [
+  ["shaft::picture::ScreenPoint", "shaft::picture::Displacement"],
+  ["shaft::picture::ScreenPoint", "shaft::picture::ScreenPoint"],
+  ["actors::shaft::picture::ScreenPoint", "actors::shaft::picture::Displacement"],
+  ["actors::shaft::picture::ScreenPoint", "actors::shaft::picture::ScreenPoint"],
+]
 
 disallowed-methods = [
   { path = "serde::Serializer::serialize_bool", reason = "use named wire cases" },

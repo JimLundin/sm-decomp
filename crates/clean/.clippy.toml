@@ -11,6 +11,12 @@ max-struct-bools = 0
 excessive-nesting-threshold = 5
 cognitive-complexity-threshold = 15
 too-many-arguments-threshold = 4
+arithmetic-side-effects-allowed-binary = [
+  ["shaft::picture::ScreenPoint", "shaft::picture::Displacement"],
+  ["shaft::picture::ScreenPoint", "shaft::picture::ScreenPoint"],
+  ["actors::shaft::picture::ScreenPoint", "actors::shaft::picture::Displacement"],
+  ["actors::shaft::picture::ScreenPoint", "actors::shaft::picture::ScreenPoint"],
+]
 
 # The clean room's capability rule (MODEL §5): a model computes, and reaches nothing outside its
 # own process. Files, the network, other processes, the environment and the terminal are

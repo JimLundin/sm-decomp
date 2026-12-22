@@ -1,5 +1,4 @@
 use std::cmp::Reverse;
-use std::ops::Add;
 
 use enum_map::Enum;
 use serde::{Deserialize, Serialize};
@@ -134,7 +133,7 @@ impl EffectSlots {
             .rev()
             .filter_map(move |(slot, effect)| {
                 let figure = clips[effect.burst.kind].figure(effect.cursor)?;
-                let origin = effect.burst.centre.relative_to(view.0).add(shake);
+                let origin = effect.burst.centre.relative_to(view.0) + shake;
                 Some(FigureRequest {
                     figure,
                     origin,

@@ -25,7 +25,7 @@ from sm_tools.shell.process import measured, output, streamed
 
 NIGHTLY: Final = "nightly-2026-11-25"
 STANDARDS: Final = "https://github.com/orchestra-dev/standards"
-REVISION: Final = "beccc7c985661447ade5c4fc1d6f7bfb72287e73"
+REVISION: Final = "60a39ce565b4544f57ce625316e107df965cd8ff"
 DRIVER: Final = "standards-rust-driver"
 RUST_CONFIG: Final = "packages/rust/src/standards_rust/config"
 BOUNDARIES: Final = "^(checked-variant|integer-wrapper-range|required-fixture|file-read-error|try-from-fallback)$"
@@ -45,6 +45,7 @@ RULES: Final = FrozenOrderedSet((
     "serde-bool-codec",
     "checked-vector-escape",
     "cloned-wire-vector",
+    "domain-arithmetic",
     "duplicate-fixture-enum",
     "filter-map-conversion",
     "keyed-table",

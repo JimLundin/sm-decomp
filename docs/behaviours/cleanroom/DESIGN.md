@@ -176,6 +176,11 @@ The spec states the first kind; the second is yours to replace.
   Where constant evaluation precludes it, a public shared `const fn` may directly widen
   its sole typed integer argument if the entire range fits on every supported target.
   Use the bounded type's `COUNT` for the number of distinct values.
+- Use `+` and `-` when the two domain types specify one operation for every input.
+  A screen point plus or minus a displacement yields a screen point. Subtracting two
+  screen points yields a displacement. Keep changes of coordinate system explicit.
+  Name the exact ordered operand paths in `crates/clean/.clippy.toml`. Keep primitive
+  arithmetic checked and test both ends of the range.
 - A private copy of state may accumulate a change until it succeeds. Commit every carried
   value together. Test failure against each original value, as in
   `unsupported_standing_looks_leave_the_room_unchanged`.

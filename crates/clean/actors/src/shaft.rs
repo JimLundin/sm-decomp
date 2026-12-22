@@ -5,8 +5,6 @@ pub mod pad;
 pub mod picture;
 pub mod rotation;
 
-use std::ops::Add;
-
 use crate::clock::{ActorClock, Participation};
 use crate::population::roster::{ActorTurn, StationActors};
 use crate::shaft::overlay::{OverlayFigure, OverlayTurn};
@@ -56,7 +54,7 @@ impl ActorDrawVisit {
         };
         FigureRequest {
             figure: self.figure,
-            origin: self.centre.relative_to(view.0).add(shift),
+            origin: self.centre.relative_to(view.0) + shift,
             order: ShaftPictureOrder::Overlay,
         }
     }

@@ -1,5 +1,5 @@
 use std::cmp::{Ordering, Reverse};
-use std::ops::Add;
+use std::ops::{Add, Sub};
 
 use serde::{Deserialize, Serialize};
 
@@ -51,7 +51,7 @@ impl DrawView {
             dx: clock.spend_shake(),
             dy: 0,
         };
-        let origin = mount.relative_to(self.0).add(offset).add(shake);
+        let origin = mount.relative_to(self.0) + offset + shake;
         if origin.in_picture_window() {
             Some(origin)
         } else {
@@ -82,6 +82,28 @@ impl Add<Displacement> for ScreenPoint {
         Self {
             x: self.x.wrapping_add(offset.dx),
             y: self.y.wrapping_add(offset.dy),
+        }
+    }
+}
+
+impl Sub<Displacement> for ScreenPoint {
+    type Output = Self;
+
+    fn sub(self, offset: Displacement) -> Self {
+        Self {
+            x: self.x.wrapping_sub(offset.dx),
+            y: self.y.wrapping_sub(offset.dy),
+        }
+    }
+}
+
+impl Sub for ScreenPoint {
+    type Output = Displacement;
+
+    fn sub(self, other: Self) -> Displacement {
+        Displacement {
+            dx: self.x.wrapping_sub(other.x),
+            dy: self.y.wrapping_sub(other.y),
         }
     }
 }
