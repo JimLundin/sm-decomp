@@ -61,6 +61,7 @@ class Source:
 
 INCLUDES: Final = FrozenOrderedSet(("include", "include_str"))
 READERS: Final = FrozenOrderedSet(("include", "include_str", "include_bytes"))
+VECTOR_TYPES: Final = FrozenOrderedSet(("NonEmpty", "Indexed"))
 VECTOR_LOADERS: Final = FrozenOrderedSet((
     "read",
     "companion",
@@ -285,7 +286,7 @@ def reads_vector_file(toks: Toks, *, at: int) -> bool:
         toks.word(at)
         and toks.text(at) == "vector_file"
         and not (
-            toks.punct(at + 1, text="::") and toks.text(at + 2) == "NonEmpty"
+            toks.punct(at + 1, text="::") and toks.text(at + 2) in VECTOR_TYPES
         )
         and not local_fn
         and not helper
