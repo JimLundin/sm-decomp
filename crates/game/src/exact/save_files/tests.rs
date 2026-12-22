@@ -115,3 +115,78 @@ fn destination_and_area_words_round_trip_even_when_unnamed() {
         }
     }
 }
+
+#[test]
+fn boot_testing_patterns_only_the_remaining_words() {
+    let initial =
+        BatteryImage::new(std::iter::repeat_n(0x55, ::save_files::IMAGE_BYTES).collect()).unwrap();
+    let full: Vec<u8> = (0_u16..4096).rev().flat_map(u16::to_le_bytes).collect();
+    assert_eq!(
+        BootProgress::Testing(0).image(initial.clone()).as_slice(),
+        full
+    );
+
+    let partial: Vec<u8> = std::iter::repeat_n(0, 8188).chain([1, 0, 0, 0]).collect();
+    assert_eq!(
+        BootProgress::Testing(4094)
+            .image(initial.clone())
+            .as_slice(),
+        partial
+    );
+    let expected = BatteryImage::zeroed();
+    assert_eq!(BootProgress::Testing(4095).image(initial.clone()), expected);
+    assert_eq!(BootProgress::Testing(4096).image(initial.clone()), expected);
+    assert_eq!(BootProgress::Testing(4097).image(initial.clone()), initial);
+}
+
+#[test]
+fn boot_restoring_patterns_only_the_prefix() {
+    let initial =
+        BatteryImage::new(std::iter::repeat_n(0x55, ::save_files::IMAGE_BYTES).collect()).unwrap();
+    let full: Vec<u8> = (0_u16..4096).rev().flat_map(u16::to_le_bytes).collect();
+    assert_eq!(
+        BootProgress::Restoring(4096)
+            .image(initial.clone())
+            .as_slice(),
+        full
+    );
+
+    let partial = BatteryImage::new(
+        [0xff, 0x0f]
+            .into_iter()
+            .chain(std::iter::repeat_n(0x55, 8190))
+            .collect(),
+    )
+    .unwrap();
+    assert_eq!(BootProgress::Restoring(1).image(initial.clone()), partial);
+    assert_eq!(BootProgress::Restoring(0).image(initial.clone()), initial);
+    assert_eq!(
+        BootProgress::Restoring(4097).image(initial.clone()),
+        initial
+    );
+}
+
+#[test]
+fn explored_map_keeps_bits_and_pages_in_cartridge_order() {
+    use types::Pair;
+
+    let mut marked = hud::MapCellSet::default();
+    for (x, y) in [(0, 0), (63, 0), (1, 31), (62, 31)] {
+        marked.insert(Pair { x, y });
+    }
+    let bitmap = explored_cells(&marked).to_bitmap();
+    let expected = core::array::from_fn(|byte| match byte {
+        0 => 0x80,
+        131 => 0x01,
+        124 => 0x40,
+        255 => 0x02,
+        _ => 0,
+    });
+    assert_eq!(bitmap, expected);
+    assert_eq!(
+        crate::content::map_cells(&data::map::MapCells::from_bitmap(&bitmap)),
+        marked
+    );
+    marked.insert(Pair { x: 0, y: 1 });
+    assert_eq!(explored_cells(&marked).to_bitmap().get(4), Some(&0x80));
+}

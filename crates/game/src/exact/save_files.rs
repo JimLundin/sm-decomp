@@ -160,6 +160,12 @@ pub enum BootProgress {
     ClearingFiles(u16),
 }
 
+const IMAGE_WORDS: u16 = {
+    let count = 4096;
+    assert!(::save_files::IMAGE_BYTES == types::bounded::word_index(count) * size_of::<u16>());
+    count
+};
+
 impl BootProgress {
     #[must_use]
     pub fn image(self, mut initial: BatteryImage) -> BatteryImage {
@@ -186,21 +192,32 @@ fn clear_words<'a>(words: impl Iterator<Item = &'a mut [u8; 2]>) {
 fn test_words(words: &mut [[u8; 2]], first: usize) {
     if let Some((cleared, testing)) = words.split_at_mut_checked(first) {
         cleared.fill([0; 2]);
-        pattern(testing, testing.len());
+        pattern(testing, first);
     }
 }
 
 fn restore_words(words: &mut [[u8; 2]], first: usize) {
-    let limit = words.len();
     if let Some((testing, _)) = words.split_at_mut_checked(first) {
-        pattern(testing, limit);
+        pattern(testing, 0);
     }
 }
 
-fn pattern(words: &mut [[u8; 2]], end: usize) {
-    for (word, value) in words.iter_mut().zip((0..end).rev()) {
-        *word = u16::try_from(value).unwrap_or_default().to_le_bytes();
+fn pattern(words: &mut [[u8; 2]], skip: usize) {
+    let values = (0..IMAGE_WORDS).rev().skip(skip);
+    for (word, value) in words.iter_mut().zip(values) {
+        *word = value.to_le_bytes();
     }
+}
+
+pub(crate) fn explored_cells(marked: &hud::MapCellSet) -> data::map::MapCells {
+    use data::map::{MAP_COLUMNS, MapCells};
+    let MapCells(mut rows) = MapCells::default();
+    for (y, bits) in (0..).zip(&mut rows) {
+        *bits = (0..i32::from(MAP_COLUMNS)).rev().fold(0, |row, x| {
+            (row << 1) | u64::from(marked.contains(types::Pair { x, y }))
+        });
+    }
+    MapCells(rows)
 }
 
 #[cfg(test)]
