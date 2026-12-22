@@ -869,6 +869,13 @@ mod convert {
             pictures: MapPictures::filled(pictures.map_blank),
             charted: MapCellSet::default(),
         };
+        let content = hud::HudContent {
+            look: hud::HudLook {
+                rules: &Rules::reference(),
+                pictures,
+            },
+            map: &map,
+        };
         let energy = case.energy.unwrap_or(WholeEnergy::ZERO);
         let capacity = WholeEnergy::new(COUNTDOWN_CAPACITY).ok_or("capacity out of range")?;
         let energy_inputs = InputsIn {
@@ -882,7 +889,7 @@ mod convert {
         for (index, frame) in case.frames.iter().enumerate() {
             require_next_frame(status, index)?;
             let played = match frame.step {
-                None => play_frame(hud, frame, &mut inputs, (pictures, &map))?,
+                None => play_frame(hud, frame, &mut inputs, content)?,
                 Some(CountdownStepIn::OutOfPlay) => Some(passage_step(hud, frame)?),
             };
             status = match &played {
@@ -1173,13 +1180,17 @@ mod convert {
         Ok(hud.state)
     }
 
-    type StepOutputs = (Option<CountdownExpiry>, CountdownPicture);
+    #[derive(Debug, PartialEq, Eq)]
+    struct StepOutputs {
+        expiry: Option<CountdownExpiry>,
+        picture: CountdownPicture,
+    }
 
     fn play_frame(
         hud: &mut HudState,
         frame: &CountdownFrameIn,
         inputs: &mut FrameInputs,
-        (pictures, map): (&HudPictures, &HerMap),
+        content: hud::HudContent<'_>,
     ) -> Result<Option<StepOutputs>, String> {
         if frame.passage_draws.is_some() {
             return Err("only a step outside play has passage_draws".to_owned());
@@ -1202,22 +1213,14 @@ mod convert {
             finished: FinishedFrames(frame.finished.unwrap_or(0)),
         };
         let before = hud.clone();
-        let result = hud.frame_of_play(
-            hud::HudContent {
-                look: hud::HudLook {
-                    rules: &Rules::reference(),
-                    pictures,
-                },
-                map,
-            },
-            inputs,
-        );
+        let result = hud.frame_of_play(content, inputs);
         if result.is_err() && *hud != before {
             return Err("a refused frame changed the State".to_owned());
         }
-        Ok(result
-            .ok()
-            .map(|outputs| (Some(outputs.countdown.expiry), outputs.countdown.picture)))
+        Ok(result.ok().map(|outputs| StepOutputs {
+            expiry: Some(outputs.countdown.expiry),
+            picture: outputs.countdown.picture,
+        }))
     }
 
     fn passage_step(hud: &mut HudState, frame: &CountdownFrameIn) -> Result<StepOutputs, String> {
@@ -1246,7 +1249,10 @@ mod convert {
         if *hud != before {
             return Err("a step outside play changed the State".to_owned());
         }
-        Ok((None, picture))
+        Ok(StepOutputs {
+            expiry: None,
+            picture,
+        })
     }
 
     const fn moved_by(given: Option<MovedByIn>) -> MovedBy {
@@ -1261,12 +1267,14 @@ mod convert {
     fn frame_outputs(frame: &CountdownFrameIn) -> Result<Option<StepOutputs>, String> {
         match (frame.step, frame.answer, frame.picture.as_ref()) {
             (None, None, None) => Ok(None),
-            (None, Some(expiry), Some(picture)) => {
-                Ok(Some((Some(expiry), countdown_picture(picture)?)))
-            }
-            (Some(CountdownStepIn::OutOfPlay), None, Some(picture)) => {
-                Ok(Some((None, countdown_picture(picture)?)))
-            }
+            (None, Some(expiry), Some(picture)) => Ok(Some(StepOutputs {
+                expiry: Some(expiry),
+                picture: countdown_picture(picture)?,
+            })),
+            (Some(CountdownStepIn::OutOfPlay), None, Some(picture)) => Ok(Some(StepOutputs {
+                expiry: None,
+                picture: countdown_picture(picture)?,
+            })),
             (None, Some(_), None) | (None, None, Some(_)) => {
                 Err("a frame gives both its answer and its picture, or neither".to_owned())
             }
@@ -1306,12 +1314,17 @@ mod convert {
         }
     }
 
-    type Laid = Option<(Vec<PlacedFigure>, u8, Draw)>;
+    #[derive(Debug, PartialEq, Eq)]
+    struct Layout {
+        figures: Vec<PlacedFigure>,
+        colours: u8,
+        draw: Draw,
+    }
 
     fn check_layout(
         picture: Option<CountdownPicture>,
         status: CountdownExpected,
-        expected: &Laid,
+        expected: Option<&Layout>,
         pieces: &FigurePieces,
     ) -> Result<Vec<String>, String> {
         let (actual_picture, mut problems) = match (picture, status, expected) {
@@ -1325,11 +1338,13 @@ mod convert {
             }
             (Some(shown), CountdownExpected::Pass, _) => (shown, Vec::new()),
         };
-        let laid: Laid = actual_picture
-            .layout(pieces)
-            .map(|laid| (laid.figures.to_vec(), laid.colours.number(), laid.draw));
+        let laid = actual_picture.layout(pieces).map(|laid| Layout {
+            figures: laid.figures.to_vec(),
+            colours: laid.colours.number(),
+            draw: laid.draw,
+        });
         match laid {
-            same if &same == expected => (),
+            same if same.as_ref() == expected => (),
             different => problems.push(format!("expected {expected:?}, got {different:?}")),
         }
         Ok(problems)
@@ -1346,12 +1361,12 @@ mod convert {
             check_layout(
                 picture_if_placed(&self.picture)?,
                 status,
-                &expected,
+                expected.as_ref(),
                 &pieces,
             )
         }
 
-        fn expected_layout(&self) -> Result<Laid, String> {
+        fn expected_layout(&self) -> Result<Option<Layout>, String> {
             let given = (self.figures.as_slice(), self.colours, self.draw.as_ref());
             let (colours, count) = match given {
                 ([], None, None) => return Ok(None),
@@ -1366,7 +1381,11 @@ mod convert {
                 _ => return Err("a layout gives its figures, colours and draw, or none".into()),
             };
             let figures = self.figures.iter().map(placed_figure).collect();
-            Ok(Some((figures, colours, Draw::Capped(Pieces(count)))))
+            Ok(Some(Layout {
+                figures,
+                colours,
+                draw: Draw::Capped(Pieces(count)),
+            }))
         }
     }
 
