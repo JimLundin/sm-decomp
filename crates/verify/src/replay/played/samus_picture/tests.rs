@@ -1,3 +1,6 @@
+use game::state::video::OamEntry;
+use oracle_record::{FrameRecord, lsnes};
+
 use super::{
     OAM_SPRITES, Oam, Observation, Outcome, Range, compare_picture, compare_spans, native_picture,
 };
@@ -31,8 +34,12 @@ fn samus_picture_accepts_valid_spans_and_rejects_invalid_pairs() {
 
 #[test]
 fn samus_picture_observes_native_counts_and_bytes() {
-    let mut record = oracle_record::lsnes::blank();
-    record.oam[0] = 7;
+    let record = FrameRecord {
+        oam: std::iter::once(7)
+            .chain(std::iter::repeat_n(0, 543))
+            .collect(),
+        ..lsnes::blank()
+    };
     let [_, empty, empty_prepared, empty_physical] = native_picture(&record, 0..0).unwrap();
     assert_eq!(empty, Observation::quantity("samus-oam.piece-count", 0));
     assert_eq!(empty_prepared.bytes.len(), 0);
@@ -48,9 +55,14 @@ fn samus_picture_observes_native_counts_and_bytes() {
 
 #[test]
 fn samus_picture_reports_the_first_different_native_slot() {
-    let mut oam = Oam::default();
-    oam.low[0].x = 1;
-    oam.low[1].x = 1;
+    let entry = OamEntry {
+        x: 1,
+        ..OamEntry::default()
+    };
+    let oam = Oam {
+        low: [entry; OAM_SPRITES],
+        ..Oam::default()
+    };
     let native = [0; 544];
     assert_eq!(compare_picture(&oam, Some(&native), 0..2, 3..5), Err(3));
 }

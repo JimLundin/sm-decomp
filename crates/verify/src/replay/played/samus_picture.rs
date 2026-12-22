@@ -62,19 +62,18 @@ pub(crate) fn compare(
 }
 
 fn compare_spans(active: &Range<usize>, native: &Range<usize>, cut: u64) -> Result<(), Outcome> {
-    let length = |span: &Range<usize>| {
-        span.end
-            .checked_sub(span.start)
-            .filter(|_| span.end <= OAM_SPRITES)
-    };
-    let difference = || Outcome::Difference {
-        cut,
-        field: "samus-oam.piece-count".into(),
-    };
-    length(native)
-        .filter(|&count| Some(count) == length(active))
-        .map(|_| ())
-        .ok_or_else(difference)
+    if valid_span(active) && valid_span(native) && active.len() == native.len() {
+        Ok(())
+    } else {
+        Err(Outcome::Difference {
+            cut,
+            field: "samus-oam.piece-count".into(),
+        })
+    }
+}
+
+const fn valid_span(span: &Range<usize>) -> bool {
+    span.start <= span.end && span.end <= OAM_SPRITES
 }
 
 fn compare_picture(
@@ -119,8 +118,6 @@ fn native_picture(record: &FrameRecord, slots: Range<usize>) -> Result<[Observat
             "ordinary body physical OAM rectangle",
         ));
     }
-    let mut prepared_bytes = Vec::new();
-    let mut physical_bytes = Vec::new();
     let body = if slots.is_empty() {
         BodyPicture::Hidden
     } else {
@@ -129,37 +126,31 @@ fn native_picture(record: &FrameRecord, slots: Range<usize>) -> Result<[Observat
     let visible = Observation::encoded("samus-oam.visible", &body)?;
     let pieces = i64::try_from(slots.len())
         .map_err(|_| data_failure(Some(record.index), "samus-oam.piece-count"))?;
-    for slot in slots {
-        append_piece(&mut prepared_bytes, native_piece(prepared, slot));
-        append_piece(&mut physical_bytes, native_piece(&record.oam, slot));
-    }
     Ok([
         visible,
         Observation::quantity("samus-oam.piece-count", pieces),
         Observation {
             field: "samus-oam.prepared".into(),
-            bytes: prepared_bytes,
+            bytes: oam_bytes(prepared, slots.clone()),
         },
         Observation {
             field: "samus-oam.physical".into(),
-            bytes: physical_bytes,
+            bytes: oam_bytes(&record.oam, slots),
         },
     ])
 }
 
-type Piece = ([u8; 4], u8);
+fn oam_bytes(bytes: &[u8], slots: Range<usize>) -> Vec<u8> {
+    slots
+        .filter_map(|slot| native_piece(bytes, slot))
+        .flat_map(|(low, high)| low.into_iter().chain([high]))
+        .collect()
+}
 
 #[derive(serde::Serialize)]
 enum BodyPicture {
     Hidden,
     Visible,
-}
-
-fn append_piece(bytes: &mut Vec<u8>, piece: Option<Piece>) {
-    if let Some((low, high)) = piece {
-        bytes.extend(low);
-        bytes.push(high);
-    }
 }
 
 #[test]
