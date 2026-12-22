@@ -179,3 +179,81 @@ fn optional_streams_are_exact_and_bare_records_clear_observations() {
         );
     }
 }
+
+fn register_packet() -> Vec<u8> {
+    [
+        MAGIC.as_slice(),
+        &[2],
+        &0x1234_5678_u32.to_le_bytes(),
+        b"S",
+        &0x4567_89AB_u32.to_le_bytes(),
+        b"W",
+        &[1, 2, 3, 4],
+        b"S",
+        &0xABCD_EF12_u32.to_le_bytes(),
+        &[5, 6],
+        &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+        b"ER",
+    ]
+    .concat()
+}
+
+#[test]
+fn register_order() {
+    let mut record = blank();
+    decode(&register_packet(), &mut record).unwrap();
+    assert_eq!(
+        record.cut,
+        Cut::NmiStillRunning {
+            interrupted_pc: 0x1234_5678
+        }
+    );
+    assert_eq!(record.joypad_reads, 0x4567_89AB);
+    assert_eq!(
+        record.wait_entry,
+        Some(Beam {
+            v: 0x0201,
+            h: 0x0403
+        })
+    );
+    assert_eq!(record.video_frame, 0xABCD_EF12);
+    assert_eq!(record.pad, Pad(0x0605));
+    assert_eq!(
+        record.cpu,
+        CpuRegisters {
+            a: 0x0201,
+            x: 0x0403,
+            y: 0x0605,
+            s: 0x0807,
+            pc: 0x0A09,
+            d: 0x0C0B,
+            k: 13,
+            db: 14,
+            p: 15,
+            mode: crate::CpuMode::Emulation,
+        }
+    );
+}
+
+#[test]
+fn captured_dma_offset() {
+    let packet = [
+        header().as_slice(),
+        STREAMS_MAGIC,
+        b"P",
+        &[0; 57],
+        &[19],
+        &[23; 88],
+    ]
+    .concat();
+    let mut record = blank();
+    decode(&packet, &mut record).unwrap();
+    assert_eq!(
+        record.ppu,
+        PpuRegisters {
+            setini: 19,
+            dma: [[23; 11]; 8],
+            ..PpuRegisters::default()
+        }
+    );
+}

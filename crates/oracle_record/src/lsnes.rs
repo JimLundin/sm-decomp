@@ -1,6 +1,7 @@
+use crate::codec::{CodecError, Reader};
 use crate::{
-    ApuAccess, ApuAccessKind, Beam, CpuMode, CpuRegisters, Cut, FrameRecord, Nmi, NmiKind, Pad,
-    PadPoll, PpuRegisters, ScanHeight,
+    ApuAccess, ApuAccessKind, Beam, CpuRegisters, Cut, FrameRecord, Nmi, NmiKind, Pad, PadPoll,
+    PpuRegisters, ScanHeight,
 };
 use core::fmt;
 
@@ -95,42 +96,9 @@ pub fn blank() -> FrameRecord {
 }
 
 fn decode_ppu(bytes: &[u8]) -> Result<PpuRegisters, RawError> {
-    let mut fields = bytes.iter().copied();
-    let mut byte = || fields.next().ok_or(RawError::StreamsCutShort(bytes.len()));
-    let mut ppu = PpuRegisters {
-        inidisp: byte()?,
-        obsel: byte()?,
-        bgmode: byte()?,
-        mosaic: byte()?,
-        ..PpuRegisters::default()
-    };
-    ppu.bg_sc = [byte()?, byte()?, byte()?, byte()?];
-    ppu.bg12nba = byte()?;
-    ppu.bg34nba = byte()?;
-    for layer in &mut ppu.bg_scroll {
-        for value in layer.iter_mut() {
-            *value = u16::from_le_bytes([byte()?, byte()?]);
-        }
-    }
-    ppu.m7sel = byte()?;
-    for value in &mut ppu.m7 {
-        *value = i16::from_le_bytes([byte()?, byte()?]);
-    }
-    ppu.window_select = [byte()?, byte()?, byte()?];
-    ppu.window_positions = [byte()?, byte()?, byte()?, byte()?];
-    ppu.wbglog = byte()?;
-    ppu.wobjlog = byte()?;
-    ppu.screens = [byte()?, byte()?, byte()?, byte()?];
-    ppu.cgwsel = byte()?;
-    ppu.cgadsub = byte()?;
-    ppu.fixed_color = [byte()?, byte()?, byte()?];
-    ppu.setini = byte()?;
-    for channel in &mut ppu.dma {
-        for value in channel.iter_mut() {
-            *value = byte()?;
-        }
-    }
-    Ok(ppu)
+    Reader { rest: bytes }
+        .captured_ppu()
+        .map_err(|_| RawError::StreamsCutShort(bytes.len()))
 }
 
 #[derive(Clone, Copy)]
@@ -177,31 +145,22 @@ pub fn decode_selected(
     decode_packet(bytes, record, Expected::Selected { capture, streams }).map(|_| ())
 }
 
-fn decode_packet(
-    bytes: &[u8],
-    record: &mut FrameRecord,
-    expected: Expected,
-) -> Result<Option<Streams>, RawError> {
-    let header = bytes
-        .first_chunk::<HEADER>()
-        .filter(|data| data.starts_with(MAGIC))
-        .ok_or(RawError::NoHeader(bytes.len()))?;
-    let capture = match header[42] {
-        b'F' if bytes.len() >= HEADER + MEMORIES => Capture::Full,
-        b'F' => return Err(RawError::ShortOfMemories(bytes.len())),
-        b'R' => Capture::Registers,
-        tag => {
-            return Err(RawError::Tag {
-                field: "payload",
-                tag,
-            });
-        }
-    };
-    expected.capture(capture, bytes.len())?;
-    let pad_poll = raw_tag("pad poll", header[9], &PadPoll::TAGS)?;
-    let interrupted_pc = u32::from_le_bytes([header[5], header[6], header[7], header[8]]);
-    let cut = match header[4] {
-        0 => Cut::NmiReturn(Nmi {
+struct Header {
+    cut: Cut,
+    joypad_reads: u32,
+    wait_entry: Option<Beam>,
+    scan: ScanHeight,
+    video_frame: u32,
+    pad: Pad,
+    cpu: CpuRegisters,
+}
+
+fn read_cut(fields: &mut Reader) -> Result<Cut, CodecError> {
+    let tag = fields.u8("cut")?;
+    let interrupted_pc = fields.u32("interrupted pc")?;
+    let pad_poll = fields.tag("pad poll", &PadPoll::TAGS)?;
+    match tag {
+        0 => Ok(Cut::NmiReturn(Nmi {
             kind: if crate::game::is_wait_site(interrupted_pc) {
                 NmiKind::Requested
             } else {
@@ -209,37 +168,82 @@ fn decode_packet(
             },
             interrupted_pc,
             pad_poll,
+        })),
+        1 => Ok(Cut::VblankWithoutNmi),
+        2 => Ok(Cut::NmiStillRunning { interrupted_pc }),
+        _ => Err(CodecError::BadTag { field: "cut", tag }),
+    }
+}
+
+fn read_wait(fields: &mut Reader) -> Result<Option<Beam>, CodecError> {
+    let tag = fields.u8("wait entry")?;
+    let beam = fields.beam()?;
+    match tag {
+        b'N' => Ok(None),
+        b'W' => Ok(Some(beam)),
+        _ => Err(CodecError::BadTag {
+            field: "wait entry",
+            tag,
         }),
-        1 => Cut::VblankWithoutNmi,
-        2 => Cut::NmiStillRunning { interrupted_pc },
-        other => return Err(RawError::Kind(other)),
+    }
+}
+
+fn read_header(bytes: &[u8]) -> Result<Header, CodecError> {
+    let mut fields = Reader { rest: bytes };
+    let header = Header {
+        cut: read_cut(&mut fields)?,
+        joypad_reads: fields.u32("joypad reads")?,
+        wait_entry: read_wait(&mut fields)?,
+        scan: fields.tag("scan", &ScanHeight::TAGS)?,
+        video_frame: fields.u32("video frame")?,
+        pad: Pad(fields.u16("pad")?),
+        cpu: fields.cpu()?,
     };
-    let wait_entry = match header[14] {
-        b'N' => None,
-        b'W' => Some(Beam {
-            v: u16::from_le_bytes([header[15], header[16]]),
-            h: u16::from_le_bytes([header[17], header[18]]),
+    if fields.rest.is_empty() {
+        Ok(header)
+    } else {
+        Err(CodecError::Trailing(fields.rest.len()))
+    }
+}
+
+fn header_error(error: CodecError) -> RawError {
+    match error {
+        CodecError::BadTag { field: "cut", tag } => RawError::Kind(tag),
+        CodecError::BadTag { field, tag } => RawError::Tag { field, tag },
+        CodecError::BadMagic
+        | CodecError::BadVersion(_)
+        | CodecError::Truncated(_)
+        | CodecError::TooLong(_)
+        | CodecError::Trailing(_)
+        | CodecError::NoBase => RawError::NoHeader(HEADER),
+    }
+}
+
+const fn capture_mode(tag: u8, length: usize) -> Result<Capture, RawError> {
+    match tag {
+        b'F' if length >= HEADER + MEMORIES => Ok(Capture::Full),
+        b'F' => Err(RawError::ShortOfMemories(length)),
+        b'R' => Ok(Capture::Registers),
+        _ => Err(RawError::Tag {
+            field: "payload",
+            tag,
         }),
-        tag => {
-            return Err(RawError::Tag {
-                field: "wait entry",
-                tag,
-            });
-        }
-    };
-    let scan = raw_tag("scan", header[19], &ScanHeight::TAGS)?;
-    let cpu = CpuRegisters {
-        a: u16::from_le_bytes([header[26], header[27]]),
-        x: u16::from_le_bytes([header[28], header[29]]),
-        y: u16::from_le_bytes([header[30], header[31]]),
-        s: u16::from_le_bytes([header[32], header[33]]),
-        pc: u16::from_le_bytes([header[34], header[35]]),
-        d: u16::from_le_bytes([header[36], header[37]]),
-        k: header[38],
-        db: header[39],
-        p: header[40],
-        mode: raw_tag("cpu mode", header[41], &CpuMode::TAGS)?,
-    };
+    }
+}
+
+fn decode_packet(
+    bytes: &[u8],
+    record: &mut FrameRecord,
+    expected: Expected,
+) -> Result<Option<Streams>, RawError> {
+    let (&tag, fields) = bytes
+        .first_chunk::<HEADER>()
+        .and_then(|data| data.strip_prefix(MAGIC))
+        .and_then(<[u8]>::split_last)
+        .ok_or(RawError::NoHeader(bytes.len()))?;
+    let capture = capture_mode(tag, bytes.len())?;
+    expected.capture(capture, bytes.len())?;
+    let header = read_header(fields).map_err(header_error)?;
     let end = match capture {
         Capture::Registers => HEADER,
         Capture::Full => HEADER + MEMORIES,
@@ -250,37 +254,46 @@ fn decode_packet(
             .ok_or(RawError::ShortOfMemories(bytes.len()))?,
     )?;
     expected.streams(streams.selection)?;
-    record.cut = cut;
-    record.joypad_reads = u32::from_le_bytes([header[10], header[11], header[12], header[13]]);
-    record.wait_entry = wait_entry;
-    record.scan = scan;
-    record.video_frame = u32::from_le_bytes([header[20], header[21], header[22], header[23]]);
-    record.pad = Pad(u16::from_le_bytes([header[24], header[25]]));
-    record.cpu = cpu;
-    record.ppu = streams.ppu;
-    record.apu_log = streams.apu_log;
+    let selection = streams.selection;
+    record.apply_capture(&header, streams);
     if matches!(capture, Capture::Full) {
+        record.load_memories(bytes)?;
+    }
+    Ok(selection)
+}
+
+impl FrameRecord {
+    fn apply_capture(&mut self, header: &Header, streams: DecodedStreams) {
+        self.cut = header.cut;
+        self.joypad_reads = header.joypad_reads;
+        self.wait_entry = header.wait_entry;
+        self.scan = header.scan;
+        self.video_frame = header.video_frame;
+        self.pad = header.pad;
+        self.cpu = header.cpu;
+        self.ppu = streams.ppu;
+        self.apu_log = streams.apu_log;
+    }
+
+    fn load_memories(&mut self, bytes: &[u8]) -> Result<(), RawError> {
         let mut remaining = bytes
             .get(HEADER..)
             .ok_or(RawError::ShortOfMemories(bytes.len()))?;
-        let mut take = |size| {
-            let (part, rest) = remaining
-                .split_at_checked(size)
-                .ok_or(RawError::ShortOfMemories(bytes.len()))?;
-            remaining = rest;
-            Ok::<_, RawError>(part)
-        };
-        record.wram.copy_from_slice(take(WRAM)?);
-        for (word, pair) in record.vram.iter_mut().zip(take(VRAM)?.as_chunks::<2>().0) {
-            *word = u16::from_le_bytes(*pair);
+        let short = || RawError::ShortOfMemories(bytes.len());
+        let mut take = |size| remaining.split_off(..size).ok_or_else(short);
+        self.wram.copy_from_slice(take(WRAM)?);
+        let (video, _) = take(VRAM)?.as_chunks::<2>();
+        for (word, &pair) in self.vram.iter_mut().zip(video) {
+            *word = u16::from_le_bytes(pair);
         }
-        for (word, pair) in record.cgram.iter_mut().zip(take(CGRAM)?.as_chunks::<2>().0) {
-            *word = u16::from_le_bytes(*pair);
+        let (colors, _) = take(CGRAM)?.as_chunks::<2>();
+        for (word, &pair) in self.cgram.iter_mut().zip(colors) {
+            *word = u16::from_le_bytes(pair);
         }
-        record.oam.copy_from_slice(take(OAM)?);
-        record.sram.copy_from_slice(take(SRAM)?);
+        self.oam.copy_from_slice(take(OAM)?);
+        self.sram.copy_from_slice(take(SRAM)?);
+        Ok(())
     }
-    Ok(streams.selection)
 }
 
 fn raw_tag<T: Copy>(field: &'static str, tag: u8, variants: &[(u8, T)]) -> Result<T, RawError> {

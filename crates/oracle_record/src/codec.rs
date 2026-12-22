@@ -286,8 +286,8 @@ impl Writer<'_> {
     }
 }
 
-struct Reader<'a> {
-    rest: &'a [u8],
+pub(crate) struct Reader<'a> {
+    pub(crate) rest: &'a [u8],
 }
 
 impl Reader<'_> {
@@ -300,16 +300,20 @@ impl Reader<'_> {
         Ok(*head)
     }
 
-    fn u8(&mut self, field: &'static str) -> Result<u8, CodecError> {
+    pub(crate) fn u8(&mut self, field: &'static str) -> Result<u8, CodecError> {
         self.array::<1>(field).map(u8::from_le_bytes)
     }
 
-    fn tag<T: Copy>(&mut self, field: &'static str, variants: &[(u8, T)]) -> Result<T, CodecError> {
+    pub(crate) fn tag<T: Copy>(
+        &mut self,
+        field: &'static str,
+        variants: &[(u8, T)],
+    ) -> Result<T, CodecError> {
         let tag = self.u8(field)?;
         crate::tagged(tag, variants).ok_or(CodecError::BadTag { field, tag })
     }
 
-    fn u16(&mut self, field: &'static str) -> Result<u16, CodecError> {
+    pub(crate) fn u16(&mut self, field: &'static str) -> Result<u16, CodecError> {
         self.array(field).map(u16::from_le_bytes)
     }
 
@@ -317,7 +321,7 @@ impl Reader<'_> {
         self.array(field).map(i16::from_le_bytes)
     }
 
-    fn u32(&mut self, field: &'static str) -> Result<u32, CodecError> {
+    pub(crate) fn u32(&mut self, field: &'static str) -> Result<u32, CodecError> {
         self.array(field).map(u32::from_le_bytes)
     }
 
@@ -376,14 +380,14 @@ impl Reader<'_> {
         }
     }
 
-    fn beam(&mut self) -> Result<Beam, CodecError> {
+    pub(crate) fn beam(&mut self) -> Result<Beam, CodecError> {
         Ok(Beam {
             v: self.u16("beam v")?,
             h: self.u16("beam h")?,
         })
     }
 
-    fn cpu(&mut self) -> Result<CpuRegisters, CodecError> {
+    pub(crate) fn cpu(&mut self) -> Result<CpuRegisters, CodecError> {
         Ok(CpuRegisters {
             a: self.u16("cpu a")?,
             x: self.u16("cpu x")?,
@@ -398,7 +402,7 @@ impl Reader<'_> {
         })
     }
 
-    fn ppu(&mut self) -> Result<PpuRegisters, CodecError> {
+    fn display(&mut self) -> Result<PpuRegisters, CodecError> {
         let field = "ppu";
         let [inidisp, obsel, bgmode, mosaic] = self.array(field)?;
         let bg_sc = self.array(field)?;
@@ -412,20 +416,6 @@ impl Reader<'_> {
         for value in &mut m7 {
             *value = self.i16(field)?;
         }
-        let window_select = self.array(field)?;
-        let window_positions = self.array(field)?;
-        let [wbglog, wobjlog] = self.array(field)?;
-        let screens = self.array(field)?;
-        let [cgwsel, cgadsub] = self.array(field)?;
-        let fixed_color = self.array(field)?;
-        let [setini, nmitimen] = self.array(field)?;
-        let htime = self.u16(field)?;
-        let vtime = self.u16(field)?;
-        let [hdmaen, memsel] = self.array(field)?;
-        let mut dma = [[0; 11]; 8];
-        for channel in &mut dma {
-            *channel = self.array(field)?;
-        }
         Ok(PpuRegisters {
             inidisp,
             obsel,
@@ -437,21 +427,45 @@ impl Reader<'_> {
             bg_scroll,
             m7sel,
             m7,
-            window_select,
-            window_positions,
-            wbglog,
-            wobjlog,
-            screens,
-            cgwsel,
-            cgadsub,
-            fixed_color,
-            setini,
-            nmitimen,
-            htime,
-            vtime,
-            hdmaen,
-            memsel,
-            dma,
+            window_select: self.array(field)?,
+            window_positions: self.array(field)?,
+            wbglog: self.u8(field)?,
+            wobjlog: self.u8(field)?,
+            screens: self.array(field)?,
+            cgwsel: self.u8(field)?,
+            cgadsub: self.u8(field)?,
+            fixed_color: self.array(field)?,
+            setini: self.u8(field)?,
+            ..PpuRegisters::default()
+        })
+    }
+
+    fn dma(&mut self) -> Result<[[u8; 11]; 8], CodecError> {
+        let mut dma = [[0; 11]; 8];
+        for channel in &mut dma {
+            *channel = self.array("ppu")?;
+        }
+        Ok(dma)
+    }
+
+    pub(crate) fn captured_ppu(&mut self) -> Result<PpuRegisters, CodecError> {
+        let display = self.display()?;
+        Ok(PpuRegisters {
+            dma: self.dma()?,
+            ..display
+        })
+    }
+
+    fn ppu(&mut self) -> Result<PpuRegisters, CodecError> {
+        let display = self.display()?;
+        Ok(PpuRegisters {
+            nmitimen: self.u8("ppu")?,
+            htime: self.u16("ppu")?,
+            vtime: self.u16("ppu")?,
+            hdmaen: self.u8("ppu")?,
+            memsel: self.u8("ppu")?,
+            dma: self.dma()?,
+            ..display
         })
     }
 }
