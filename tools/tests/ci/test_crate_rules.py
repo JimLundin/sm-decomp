@@ -1,15 +1,17 @@
 from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterator
+lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 
-from sm_tools.core.ci.crate_rules import source_findings
+from sm_tools.core.ci.crate_rules import inventory_findings, source_findings
+from sm_tools.shell.application.repository.cargo_graph import read_graph
 from sm_tools.shell.interfaces.ci.crate_rules import (
-    check_inventory,
     dependencies,
     fixture_findings,
+    lint_findings,
 )
 from tests.samples import Sample, rust_text, sample
 
@@ -197,8 +199,8 @@ def test_replay_debug_text_skips_test_modules_and_files() -> None:
 
 WORKSPACE: Final = """{
     "packages": [
-        {"id": "path+engine", "name": "engine"},
-        {"id": "path+types", "name": "types"},
+        {"id": "path+engine", "name": "engine", "manifest_path": "engine/Cargo.toml"},
+        {"id": "path+types", "name": "types", "manifest_path": "types/Cargo.toml"},
         {"id": "registry+types", "name": "types"}
     ],
     "workspace_members": ["path+engine", "path+types"],
@@ -213,8 +215,24 @@ CRATE_TABLE: Final = b'engine = ["types"]\ntypes = []\n'
 
 
 def inventory(data: bytes) -> Iterator[str]:
-    found = check_inventory(WORKSPACE, ledger=data)
+    found = inventory_findings(read_graph(WORKSPACE), table=dependencies(data))
     return (finding.detail for finding in found)
+
+
+def test_every_workspace_member_must_inherit_lints(tmp_path: Path) -> None:
+    graph = read_graph(WORKSPACE)
+    for name in ("engine", "types"):
+        folder = tmp_path / name
+        folder.mkdir()
+        _ = (folder / "Cargo.toml").write_text(
+            "[lints]\nworkspace = true\n", encoding="utf-8"
+        )
+    assert not FrozenList(lint_findings(graph, root=tmp_path))
+    engine = PurePosixPath("engine/Cargo.toml")
+    for text in ("", "[lints.rust]\nwarnings = 'deny'\n"):
+        _ = (tmp_path / engine).write_text(text, encoding="utf-8")
+        found = FrozenList(lint_findings(graph, root=tmp_path))
+        assert FrozenList(f.path for f in found) == (engine,)
 
 
 def test_crate_inventory_matches_workspace_member_edges() -> None:

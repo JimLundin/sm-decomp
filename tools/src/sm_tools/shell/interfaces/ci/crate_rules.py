@@ -17,11 +17,13 @@ from sm_tools.core.ci.crate_rules import (
     source_findings,
 )
 from sm_tools.shell.application.decoding import decoded, toml_bytes
-from sm_tools.shell.application.io import read_bytes
+from sm_tools.shell.application.io import read_bytes, read_text
 from sm_tools.shell.application.process import output
 from sm_tools.shell.application.repository.cargo_graph import read_graph
+from sm_tools.shell.application.repository.cargo_manifest import manifest
 from sm_tools.shell.interfaces.repository.inventory import cargo_metadata
 from sm_tools.shell.interfaces.sources import LISTED, rust_sources
+lazy from sm_tools.core.repository.cargo_graph import Graph
 
 FIXTURES: Final = (
     "scenarios/replay/*.toml",
@@ -79,15 +81,31 @@ def dependencies(data: bytes) -> OrderedMapping[str, FrozenOrderedSet[str]]:
     )
 
 
-def check_inventory(metadata: str, *, ledger: bytes) -> FrozenList[Finding]:
-    graph = read_graph(metadata)
-    return inventory_findings(graph, table=dependencies(ledger))
+def lint_findings(graph: Graph, *, root: Path) -> Iterator[Finding]:
+    for member in graph.members:
+        node = graph.nodes.get(member)
+        if node is None or node.path is None:
+            message = f"cargo metadata omitted the manifest for {member}"
+            raise ValueError(message)
+        path = PurePosixPath(node.path) / "Cargo.toml"
+        package = decoded(manifest(read_text(root / path)), str(path))
+        if not package.inherits_lints():
+            yield Finding(
+                path=path,
+                line=0,
+                rule="workspace lints",
+                detail="set workspace = true under [lints]",
+            )
 
 
 @catching(OSError, ValueError)
 def collect_inventory(root: Path) -> FrozenList[Finding]:
-    metadata = cargo_metadata(root, "--locked", "--all-features")
-    return check_inventory(metadata, ledger=read_bytes(root / LEDGER))
+    graph = read_graph(cargo_metadata(root, "--locked", "--all-features"))
+    table = dependencies(read_bytes(root / LEDGER))
+    return FrozenList((
+        *inventory_findings(graph, table=table),
+        *lint_findings(graph, root=root),
+    ))
 
 
 def main() -> int:

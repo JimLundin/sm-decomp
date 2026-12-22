@@ -288,7 +288,7 @@ def manifest_findings(
     workspace: WorkspaceTable,
     approved: OrderedMapping[str, Approval],
 ) -> Iterator[Finding]:
-    if manifest.lints is None or manifest.lints.workspace is not True:
+    if not manifest.inherits_lints():
         yield Finding(
             path=None, tag="lints-key", detail="no `[lints] workspace = true`"
         )

@@ -72,6 +72,9 @@ class Manifest:
     lints: Lints | None = None
     target: FrozenOrderedDict[str, Scope] = field(default_factory=no_targets)
 
+    def inherits_lints(self) -> bool:
+        return self.lints is not None and self.lints.workspace is True
+
     def scopes(self) -> Iterator[tuple[Dependencies, str]]:
         yield from self.scope.kinds()
         for scope in self.target.values():
