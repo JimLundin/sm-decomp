@@ -1,14 +1,13 @@
-"""Compare two complete Rust scans. A findings exit is expected from both controls."""
-
 import sys
+from itertools import batched
 from pathlib import Path, PurePosixPath
 from typing import Final, Literal, TypedDict, final
-lazy from collections.abc import Callable
+lazy from collections.abc import Callable, Iterator
 
 from std.codec import JsonValue
 from std.collections import FrozenList, FrozenOrderedDict, FrozenOrderedSet
 from std.record import record
-lazy from std.collections import OrderedMapping, OrderedSequence
+lazy from std.collections import OrderedMapping
 
 from sm_tools.core.ci.rust_comparison import (
     Finding,
@@ -27,10 +26,8 @@ from sm_tools.shell.application.io import (
 )
 from sm_tools.shell.application.lane.pyproject import standards_revision
 from sm_tools.shell.application.process import output
-lazy from sm_tools.core.ci.rust_comparison import Findings, Sources
+lazy from sm_tools.core.ci.rust_comparison import Findings
 
-# Only this new, disposable Cargo test target is excluded from the comparison.
-# Refuse to overwrite an existing file, including a tracked file of the same name.
 PROBE: Final = PurePosixPath("crates/app/tests/audit_controls.rs")
 CONTROL: Final = """type AuditByte = u8;
 
@@ -73,7 +70,7 @@ class Run(TypedDict, extra_items=JsonValue):
 @record
 class Snapshot:
     findings: Findings
-    sources: Sources
+    sources: FrozenOrderedDict[PurePosixPath, FrozenList[str]]
 
 
 def occurrence(row: Occurrence) -> Finding:
@@ -87,7 +84,7 @@ def occurrence(row: Occurrence) -> Finding:
         message = "Invalid Rust audit path"
         raise SystemExit(message)
     return Finding(
-        path=str(path),
+        path=path,
         line=row.get("line"),
         rule=row.get("rule"),
         message=row.get("message"),
@@ -124,7 +121,7 @@ def audit_findings(data: bytes, status: int) -> Findings:
     )
 
 
-def source_lines(checkout: Path, name: str) -> OrderedSequence[str]:
+def source_lines(checkout: Path, name: PurePosixPath) -> FrozenList[str]:
     path = resolved(checkout / name, strict=True)
     if not path.is_relative_to(checkout):
         message = "Rust source is outside the isolated checkout"
@@ -133,7 +130,10 @@ def source_lines(checkout: Path, name: str) -> OrderedSequence[str]:
 
 
 def scan_snapshot(
-    checkout: Path, *, standards: str, environment: OrderedMapping[str, str]
+    checkout: Path,
+    *,
+    standards: str,
+    environment: OrderedMapping[str, str],
 ) -> Snapshot:
     probe = checkout / PROBE
     if resolved(probe) != probe or file_task(probe.exists):
@@ -159,7 +159,10 @@ def scan_snapshot(
     return Snapshot(findings=findings, sources=sources)
 
 
-def renamed_files(base: str, head: str) -> FrozenOrderedDict[str, str]:
+def renamed_files(
+    base: str,
+    head: str,
+) -> Iterator[tuple[PurePosixPath, PurePosixPath]]:
     changes = output(
         "git",
         "diff",
@@ -173,11 +176,9 @@ def renamed_files(base: str, head: str) -> FrozenOrderedDict[str, str]:
         check=True,
     )
     fields = changes.stdout.decode().split("\0")
-    return FrozenOrderedDict(
-        (old, new)
-        for _, old, new in zip(
-            fields[0:-1:3], fields[1::3], fields[2::3], strict=True
-        )
+    return (
+        (PurePosixPath(old), PurePosixPath(new))
+        for _, old, new in batched(fields[:-1], 3, strict=True)
     )
 
 
@@ -228,9 +229,9 @@ def compare_revisions(
     result = compare_findings(
         old.findings,
         new.findings,
-        old.sources,
-        new.sources,
-        renamed_files(before, after),
+        base_sources=old.sources,
+        head_sources=new.sources,
+        renames=FrozenOrderedDict(renamed_files(before, after)),
     )
     revisions = f"Base `{before}` · Head `{after}` · Standards `{pin}`\n\n"
     write_text(report, revisions + render_comparison(result))

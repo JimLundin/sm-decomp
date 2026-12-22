@@ -30,6 +30,7 @@ from sm_tools.shell.interfaces.ci.steps import (
     rust_source_checks,
     unit_of,
 )
+from sm_tools.shell.interfaces.git import git
 from sm_tools.shell.interfaces.tool_pins.cli import standalone_version
 
 
@@ -617,3 +618,79 @@ raise SystemExit({status})
 def test_source_requires_an_explicit_rust_selection(part: SourcePart) -> None:
     with pytest.raises(SystemExit, match="explicit checks"):
         _ = rust_source_checks(part)
+
+
+def comparison_checkout(root: Path, standards: Path) -> None:
+    fixture_checkout(standards)
+    pin = git(str(standards), "rev-parse", "HEAD").stdout.strip()
+    fixture_checkout(root)
+    _ = (root / "pyproject.toml").write_text(
+        f'[tool.uv.sources]\nchecks = {{ rev = "{pin}" }}\n', encoding="utf-8"
+    )
+    old, new = root / "old.rs", root / "new.rs"
+    _ = old.write_text("fn unchanged() {}\n", encoding="utf-8")
+    git(str(root), "add", "pyproject.toml", "old.rs").check_returncode()
+    git(str(root), "commit", "-qm", "base").check_returncode()
+    _ = old.rename(new)
+    _ = new.write_text("// added\nfn unchanged() {}\n", encoding="utf-8")
+    git(str(root), "add", "-A").check_returncode()
+    git(str(root), "commit", "-qm", "head").check_returncode()
+    _ = new.write_text("uncommitted", encoding="utf-8")
+
+
+def test_rust_comparison_scans_only_committed_sources(tmp_path: Path) -> None:
+    root, standards = tmp_path / "repo", tmp_path / "standards"
+    root.mkdir()
+    standards.mkdir()
+    comparison_checkout(root, standards)
+    write_executable(
+        root / "uv",
+        f"""#!{executable}
+from json import dumps
+from os import environ
+from pathlib import Path
+from sys import argv
+from tomllib import loads
+assert not {{"GH_TOKEN", "GITHUB_TOKEN", "SM_ROM", "SM_REPLAY_DATA", "RUSTUP_TOOLCHAIN", "CARGO_REGISTRY_TOKEN"}} & environ.keys()
+assert not Path("uv").exists()
+if argv[1] == "sync":
+    raise SystemExit(0)
+assert argv[5:7] == ["--project", "{standards}/checks"]
+assert argv[10:] == ["checks", "run", "--static", "."]
+assert loads(Path("checks.toml").read_text())["part"][0]["checks"] == ["rules"]
+probe = Path("crates/app/tests/audit_controls.rs")
+assert "unwrap_or_default" in probe.read_text()
+def row(rule, line, path=probe):
+    return dict(rule=rule, line=line, message="report", path=str(path))
+rows = [row("construct-item-type", 1), row("discarded-result-error", 5)]
+if Path("old.rs").exists():
+    rows.append(row("first", 1, "old.rs"))
+else:
+    assert Path("new.rs").read_text().startswith("// added")
+    rows.extend([row("first", 2, "new.rs"), row("second", 1, "new.rs")])
+print(dumps(dict(record="check", language="rust", check="rules", scope=".", status="failed", reason=None, findings=rows)))
+print(dumps(dict(record="run", status="failed", errors=[])))
+raise SystemExit(1)
+""",
+    )
+    done = command(
+        root,
+        "steps.report_step(('rust-compare', 'HEAD^', 'delta.md'))",
+        FrozenOrderedDict.of({
+            **required_environment(root, tmp_path / "missing"),
+            "STANDARDS": str(standards),
+            "GH_TOKEN": "fixture",
+            "GITHUB_TOKEN": "fixture",
+            "CARGO_REGISTRY_TOKEN": "fixture",
+            "SM_ROM": "private-path",
+            "RUSTUP_TOOLCHAIN": "outside",
+        }),
+    )
+    assert done.returncode == 0, done.stderr
+    report = (root / "delta.md").read_text(encoding="utf-8")
+    assert report.startswith(done.stdout)
+    assert "| **Total** | | 1 | 0 | 1 | 1 | 0 | 0 |" in done.stdout
+    assert "- new.rs:1 · second · report" in report
+    assert "audit_controls" not in report
+    assert not (root / "crates").exists()
+    assert (root / "new.rs").read_text(encoding="utf-8") == "uncommitted"
