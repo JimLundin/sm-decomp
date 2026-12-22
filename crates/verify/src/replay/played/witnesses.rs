@@ -171,7 +171,7 @@ impl BodyTrace {
     }
 
     pub(crate) fn slots(&self, cut: u64) -> Option<core::ops::Range<usize>> {
-        let count = usize::from(*self.counts(cut, cut)?.first()?);
+        let count = usize::from(self.counts(cut, cut)?.first().copied()?);
         let slot = usize::from(self.slot);
         Some(slot..slot.checked_add(count)?)
     }

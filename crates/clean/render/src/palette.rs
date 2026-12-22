@@ -182,10 +182,11 @@ impl OwnerSets {
             ColourOwner::Suit => ActorSet::Sprite(self.suit),
             ColourOwner::Flashing => ActorSet::Sprite(self.flashing),
             ColourOwner::Common => ActorSet::Sprite(self.common),
-            ColourOwner::Actor(ActorOwner(number)) => *self
+            ColourOwner::Actor(ActorOwner(number)) => self
                 .actors_by_number
                 .get(usize::from(number))
-                .ok_or(NoOwnerSet(owner))?,
+                .ok_or(NoOwnerSet(owner))
+                .copied()?,
         };
         Ok(ShownColours::of_set(set))
     }

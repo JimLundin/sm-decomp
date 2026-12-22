@@ -101,7 +101,7 @@ impl Starts {
 
     #[must_use]
     pub fn place(&self, key: StartKey) -> Option<&StartPlace> {
-        self.places.get(*self.by_place.get(&key)?)
+        self.places.get(self.by_place.get(&key).copied()?)
     }
 
     #[must_use]

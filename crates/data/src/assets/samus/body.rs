@@ -137,7 +137,7 @@ impl Clips {
 
     #[must_use]
     pub fn get(&self, figure: Figure) -> Option<&Clip> {
-        let entry = self.figures.get(*self.by_figure.get(&figure)?)?;
+        let entry = self.figures.get(self.by_figure.get(&figure).copied()?)?;
         Some(&entry.clip)
     }
 

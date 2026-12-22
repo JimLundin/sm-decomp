@@ -145,9 +145,9 @@ impl TiledLayer {
     ) -> Result<Option<(BackgroundPriority, usize)>, Outcome> {
         let (at, offset) = self.square(point);
         let cell = Cell::from_tilemap_word(
-            *vram
-                .get(at)
-                .ok_or_else(|| data_failure(None, "tiled picture map"))?,
+            vram.get(at)
+                .ok_or_else(|| data_failure(None, "tiled picture map"))
+                .copied()?,
         );
         Ok(self
             .ink(vram, cell, offset)?

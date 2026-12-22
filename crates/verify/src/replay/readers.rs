@@ -156,14 +156,14 @@ impl InputReader {
                 .map_err(|fault| super::production_failure(cut, fault))
         };
         match self {
-            Self::Blackout(inputs) => scene(SceneFrame::Blackout(*inputs.at(cut)?)),
-            Self::IntroRooms(inputs) => scene(SceneFrame::IntroRooms(*inputs.at(cut)?)),
-            Self::Playback(inputs) => scene(SceneFrame::Playback(*inputs.at(cut)?)),
-            Self::Discovery(inputs) => scene(SceneFrame::Discovery(*inputs.at(cut)?)),
-            Self::LandingSite(inputs) => scene(SceneFrame::LandingSite(*inputs.at(cut)?)),
+            Self::Blackout(inputs) => scene(SceneFrame::Blackout(inputs.at(cut).copied()?)),
+            Self::IntroRooms(inputs) => scene(SceneFrame::IntroRooms(inputs.at(cut).copied()?)),
+            Self::Playback(inputs) => scene(SceneFrame::Playback(inputs.at(cut).copied()?)),
+            Self::Discovery(inputs) => scene(SceneFrame::Discovery(inputs.at(cut).copied()?)),
+            Self::LandingSite(inputs) => scene(SceneFrame::LandingSite(inputs.at(cut).copied()?)),
             Self::Intro(inputs) => scene(SceneFrame::Intro(
                 game::production::played::intro::ScriptCut {
-                    turn: *inputs.at(cut)?,
+                    turn: inputs.at(cut).copied()?,
                     load: flow::modes::MusicLoadTiming::NoReturn,
                 },
             )),

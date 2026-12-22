@@ -359,6 +359,6 @@ fn rom_word(rom: Lorom<'_>, bank: u8, address: u16) -> Result<u16, Outcome> {
         .read(RomAddress::new(bank, address), 2)
         .map_err(|_| bad())?;
     Ok(u16::from_le_bytes(
-        *bytes.first_chunk::<2>().ok_or_else(bad)?,
+        bytes.first_chunk::<2>().ok_or_else(bad).copied()?,
     ))
 }

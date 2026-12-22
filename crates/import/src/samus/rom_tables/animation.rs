@@ -75,8 +75,8 @@ fn item(bytes: &[u8]) -> Option<DelayItem> {
     let pose = |index: usize| operands.get(index).map(|&pose| PoseId(u16::from(pose)));
     let items = || {
         Some(ItemBits(u16::from_le_bytes([
-            *operands.first()?,
-            *operands.get(1)?,
+            operands.first().copied()?,
+            operands.get(1).copied()?,
         ])))
     };
     let instruction = match byte & 0x0F {
@@ -105,7 +105,7 @@ fn item(bytes: &[u8]) -> Option<DelayItem> {
             with: pose(3)?,
         },
         0x0D => Instruction::Transition(pose(0)?),
-        0x0E => Instruction::GoBack(*operands.first()?),
+        0x0E => Instruction::GoBack(operands.first().copied()?),
         0x0F => Instruction::Loop,
         _ => Instruction::NoOp(byte),
     };

@@ -280,9 +280,10 @@ fn collect_queue_sounds(
         return None;
     }
     while head != stop {
-        if *current
+        if current
             .wram
-            .get(queue.slots.checked_add(usize::from(head))?)?
+            .get(queue.slots.checked_add(usize::from(head))?)
+            .copied()?
             == queue.code
         {
             events.push((queue.library, queue.code, sound::CueAllowance::Six));

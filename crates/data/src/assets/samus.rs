@@ -286,12 +286,12 @@ impl SamusAssets {
     #[must_use]
     pub fn clip(&self, figure: Figure) -> Option<&PoseArt> {
         let shown = map::shown_figure(figure);
-        self.clips.get(*self.by_figure.get(&shown)?)
+        self.clips.get(self.by_figure.get(&shown).copied()?)
     }
 
     #[must_use]
     pub fn unkeyed(&self, id: PoseId) -> Option<&Unkeyed> {
-        self.unkeyed.get(*self.by_id.get(&id)?)
+        self.unkeyed.get(self.by_id.get(&id).copied()?)
     }
 }
 

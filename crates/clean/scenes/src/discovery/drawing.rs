@@ -82,7 +82,7 @@ pub(crate) fn drawings(state: &DiscoveryState, scene: &DiscoveryScene) -> Vec<Di
             DropletStage::Falling { .. } => {
                 scene.droplets.get(usize::from(droplet.identity.0))?.sprite
             }
-            DropletStage::Splashing { show } => *scene.splash.showing(show)?,
+            DropletStage::Splashing { show } => scene.splash.showing(show).copied()?,
         };
         Some(DiscoveryDrawing {
             figure: Figure::Droplet(droplet.identity),

@@ -125,7 +125,7 @@ impl ShaftOverlay {
             return None;
         }
         Some(OverlayFigure {
-            figure: *program.rows().showing(self.picture?)?,
+            figure: program.rows().showing(self.picture?).copied()?,
             anchor: self.anchor,
         })
     }

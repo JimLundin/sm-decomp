@@ -127,7 +127,7 @@ impl Pad {
             return None;
         }
         Some(PadFigure {
-            look: *program.rows().showing(self.cursor)?,
+            look: program.rows().showing(self.cursor).copied()?,
             position: self.position,
         })
     }

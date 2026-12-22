@@ -108,7 +108,7 @@ impl HudState {
         let cells = places.iter().rev().filter_map(|&place| {
             let digit = usize::from(rest % DECIMAL);
             rest /= DECIMAL;
-            Some((place, *pictures.digits.get(digit)?))
+            Some((place, pictures.digits.get(digit).copied()?))
         });
         self.write(cells, DIGIT_COLOURS);
     }

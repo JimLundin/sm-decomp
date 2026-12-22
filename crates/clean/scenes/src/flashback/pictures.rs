@@ -55,7 +55,7 @@ pub fn pictures(state: &EncounterState, content: &EncounterContent) -> Vec<Fight
         Some(FightDrawing {
             art: Art::MotherBrain,
             at: BRAIN_ORIGIN,
-            image: *content.brain.showing(brain.breath)?,
+            image: content.brain.showing(brain.breath).copied()?,
             palette: BOSS_PALETTE,
         })
     });
