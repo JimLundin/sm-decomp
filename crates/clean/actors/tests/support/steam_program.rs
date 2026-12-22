@@ -112,7 +112,7 @@ impl SavedVent {
         let vent = Vent {
             facing: self.facing,
             position: point(self.anchor),
-            phase: self.phase(&programs[self.facing]),
+            phase: self.phase(programs.for_facing(self.facing)),
         }
         .restore(programs)
         .unwrap();
@@ -606,7 +606,7 @@ impl InvalidRestore {
                 .and_then(FirstPuffWait::new)
                 .is_some();
         }
-        let index = self.row.unwrap().index(&programs[self.facing]);
+        let index = self.row.unwrap().index(programs.for_facing(self.facing));
         let Some(hold) = Frames::new(self.hold) else {
             return false;
         };
@@ -658,7 +658,7 @@ impl InvalidRestore {
         let saved: StationActors = toml::from_str(&toml::to_string(&actors).unwrap()).unwrap();
         saved.vents_admitted(programs)
             && matches!(
-                (self.phase, programs[self.facing].picture(cursor)),
+                (self.phase, programs.for_facing(self.facing).picture(cursor)),
                 (PhaseName::Puffing, Some(VentPicture::Puff { .. }))
                     | (PhaseName::Resting, Some(VentPicture::Rest { .. }))
             )

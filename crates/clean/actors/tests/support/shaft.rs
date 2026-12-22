@@ -646,7 +646,9 @@ impl MountedVentInput {
                 VentPhase::Placed(FirstPuffWait::new(active_remaining).unwrap())
             }
             MountedVentPhase::Puffing => VentPhase::Playing(
-                content.programs[VentFacing::Left]
+                content
+                    .programs
+                    .for_facing(VentFacing::Left)
                     .puff_cursor(1, Frames::new(u16::from(active_remaining)).unwrap())
                     .unwrap(),
             ),

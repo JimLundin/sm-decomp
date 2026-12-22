@@ -87,7 +87,7 @@ fn imports_the_six_actor_program_families_with_their_content() {
                 .pictures
                 .program(kind)
                 .rows()
-                .0
+                .steps()
                 .iter()
                 .filter(|row| matches!(row, Step::Show { .. }))
                 .count(),
@@ -99,17 +99,23 @@ fn imports_the_six_actor_program_families_with_their_content() {
             .ridley
             .baby_program
             .rows()
-            .0
+            .steps()
             .iter()
             .filter(|row| matches!(row, Step::Show { .. }))
             .count(),
         20
     );
     assert_eq!(
-        looks.shaft_vents.programs[VentFacing::Left].rows().0.len(),
+        looks
+            .shaft_vents
+            .programs
+            .for_facing(VentFacing::Left)
+            .rows()
+            .steps()
+            .len(),
         9
     );
-    assert_eq!(looks.pad_program.rows().0.len(), 3);
+    assert_eq!(looks.pad_program.rows().steps().len(), 3);
     let Some(Step::Show { shows, .. }) = looks.overlay_program.rows().steps().first() else {
         panic!("missing overlay show");
     };

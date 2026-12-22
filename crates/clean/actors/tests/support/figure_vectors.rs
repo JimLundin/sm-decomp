@@ -268,7 +268,9 @@ impl SteamVector {
         };
         let pivot = crate::point([pivot_axis(position.x.0, dx), pivot_axis(position.y.0, dy)]);
         let cursor = |(row, hold)| {
-            content.programs[case.facing]
+            content
+                .programs
+                .for_facing(case.facing)
                 .puff_cursor(row, hold)
                 .unwrap()
         };

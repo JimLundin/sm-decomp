@@ -377,7 +377,7 @@ impl VentRow {
         let anchor = pixels(self.mount.unwrap_or_default());
         let mut vent = Vent::place(VentFacing::Left, anchor, 0);
         let hold = Frames::of::<2>();
-        let program = &content.programs[vent.facing];
+        let program = content.programs.for_facing(vent.facing);
         let cursor = match self.figure {
             Some(id) => {
                 content.figures.puffs[vent.facing][index] = test_puff(id);

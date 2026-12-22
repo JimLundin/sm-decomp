@@ -141,11 +141,11 @@ fn reading_a_vent_requires_authored_puffs_followed_by_rest_and_return() {
     let content = vent_fixture::vent_content();
     round_trip(content.clone());
 
-    let mut rows = content.programs[VentFacing::Down].rows().clone();
+    let mut rows = content.programs.for_facing(VentFacing::Down).rows().clone();
     let _ = rows.0.remove(0);
     rejected::<VentProgram>(rows, "invalid vent program");
 
-    let mut up_rows = content.programs[VentFacing::Up].rows().clone();
+    let mut up_rows = content.programs.for_facing(VentFacing::Up).rows().clone();
     let authored_hold = up_rows
         .0
         .iter_mut()
@@ -160,7 +160,7 @@ fn reading_a_vent_requires_authored_puffs_followed_by_rest_and_return() {
     *authored_hold = VentHold::Rest;
     rejected::<VentProgram>(up_rows, "invalid vent program");
 
-    let mut left_rows = content.programs[VentFacing::Left].rows().clone();
+    let mut left_rows = content.programs.for_facing(VentFacing::Left).rows().clone();
     *left_rows.0.last_mut().unwrap() = Step::Goto(StepIndex(1));
     rejected::<VentProgram>(left_rows, "invalid vent program");
 }
