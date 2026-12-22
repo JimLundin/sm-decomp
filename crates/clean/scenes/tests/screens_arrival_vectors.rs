@@ -20,25 +20,29 @@ use types::{Facing, Pair, Px, Set, StationId};
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
-    vector: Vec<Vector>,
-    #[serde(default)]
-    saved_vector: Vec<saved_arrival::SavedVector>,
+    vector: vector_file::NonEmpty<Vector>,
+    saved_vector: vector_file::NonEmpty<saved_arrival::SavedVector>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Vector {
-    id: String,
-    source: Source,
-    entries: Vec<String>,
+    id: VectorName,
+    #[serde(rename = "source")]
+    _source: Source,
+    #[serde(rename = "entries")]
+    _entries: vector_file::NonEmpty<String>,
     rules: Option<RulesRow>,
     before: Option<StateRow>,
     begins: Option<BeginsRow>,
     inputs: Option<InputsRow>,
     after: StateRow,
     output: Option<OutputRow>,
-    continues: Option<String>,
+    continues: Option<VectorName>,
 }
+
+#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+struct VectorName(String);
 
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -463,27 +467,12 @@ before = { stage = "FadingIn", level = 1, screen = "Shown", count = 0 }
 after = { stage = "FadingIn", level = 2, screen = "Shown", count = 0 }
 "#;
 
-fn table_count(text: &str, header: &str) -> usize {
-    text.lines().filter(|line| line.starts_with(header)).count()
+fn read_file() -> VectorFile {
+    vector_file::load("screens-arrival").expect("the arrival vectors decode")
 }
 
-fn read_file(text: &str) -> VectorFile {
-    let file = toml::from_str::<VectorFile>(text).unwrap();
-    assert_ne!(file.vector.len(), 0);
-    assert_eq!(file.vector.len(), table_count(text, "[[vector]]"));
-    assert_eq!(
-        file.saved_vector.len(),
-        table_count(text, "[[saved_vector]]")
-    );
-    file
-}
-
-fn read_vectors(text: &str) -> Vec<Vector> {
-    read_file(text).vector
-}
-
-fn saved_vectors() -> Vec<saved_arrival::SavedVector> {
-    read_file(&vector_file::read("screens-arrival").unwrap()).saved_vector
+fn saved_vectors() -> vector_file::NonEmpty<saved_arrival::SavedVector> {
+    read_file().saved_vector
 }
 
 #[test]
@@ -492,9 +481,13 @@ fn every_saved_arrival_vector_passes() {
 }
 
 fn vectors() -> Vec<Vector> {
-    let mut vectors = read_vectors(&vector_file::read("screens-arrival").unwrap());
-    vectors.extend(read_vectors(FADE_ENDPOINT_VECTORS));
-    vectors
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Extra {
+        vector: vector_file::NonEmpty<Vector>,
+    }
+    let extra: Extra = toml::from_str(FADE_ENDPOINT_VECTORS).unwrap();
+    read_file().vector.into_iter().chain(extra.vector).collect()
 }
 
 #[test]
@@ -502,36 +495,47 @@ fn every_vector_passes() {
     vector_file::check_cases(
         vectors()
             .iter()
-            .map(|vector| vector_file::case_result(&vector.id, &run(vector))),
+            .map(|vector| vector_file::case_result(&vector.id.0, &run(vector))),
     );
 }
 
 #[test]
 fn a_continued_vector_starts_where_its_previous_frame_ended() {
     let vectors = vectors();
+    let mut by_name = std::collections::BTreeMap::new();
+    for vector in &vectors {
+        assert!(
+            by_name.insert(&vector.id, vector).is_none(),
+            "duplicate arrival vector {}",
+            vector.id.0
+        );
+    }
     for vector in &vectors {
         let Some(previous) = &vector.continues else {
             continue;
         };
-        let previous = vectors.iter().find(|v| &v.id == previous).unwrap();
+        let previous = by_name.get(previous).expect("unknown preceding vector");
         assert_eq!(
             previous.after.state(),
             vector.before.unwrap().state(),
             "{}",
-            vector.id
+            vector.id.0
         );
     }
 }
 
 #[test]
-fn every_vector_has_a_source_and_an_entry() {
-    for vector in vectors() {
-        assert!(!vector.entries.is_empty(), "{}", vector.id);
-        assert!(matches!(
-            vector.source,
-            Source::Recorded | Source::Constructed
-        ));
-    }
+fn an_arrival_requires_its_source_and_at_least_one_entry() {
+    let frame = r#"
+        id = "one"
+        before = { stage = "FadingIn", level = 0, screen = "Blanked", count = 1 }
+        after = { stage = "FadingIn", level = 0, screen = "Blanked", count = 0 }
+    "#;
+    let source = r#"source = "constructed""#;
+    let entries = r#"entries = ["PictureBrightens"]"#;
+    assert!(toml::from_str::<Vector>(&format!("{frame}{source}\n{entries}")).is_ok());
+    assert!(toml::from_str::<Vector>(&format!("{frame}{entries}")).is_err());
+    assert!(toml::from_str::<Vector>(&format!("{frame}{source}\nentries = []")).is_err());
 }
 
 fn restored(state: ArrivalState) -> ArrivalState {

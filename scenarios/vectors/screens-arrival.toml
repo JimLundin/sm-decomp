@@ -644,6 +644,7 @@ output = { play = "Begins" }
 # Saved receiver vectors use report, selected and cuts in place of before and after.
 # Saved receiver cases project the full typed payload and owners. Values of the
 # profile, bindings, flags and retained memory are invented. Station zero is a rule.
+# completion.lights gives the cut before the room hand-on, the hand-on and the following cut.
 # cut is relative to the Options report. work_count is the number of receiver starts.
 [[saved_vector]]
 id = "C-saved-dispatch"
@@ -716,9 +717,8 @@ cuts = [
 
 [[saved_vector]]
 id = "C-saved-no-write"
-completion_inputs = [{ cut = 3, light = "BelowFull" }, { cut = 4, light = "Full" }, { cut = 5, light = "Full" }]
 battery = [5, 11, 4]
-completion = { handons = [{ cut = 4, owner = "Rooms", admission = "ReportCut", first_work = "FollowingCut", room = "StationStart" }], first_room_work = [5], requests = [], receipts = [], save_write = "Idle", battery = [5, 11, 4], work_count = 1, battery_writes = 0 }
+completion = { lights = [{ cut = 3, light = "BelowFull" }, { cut = 4, light = "Full" }, { cut = 5, light = "Full" }], handons = [{ cut = 4, owner = "Rooms", admission = "ReportCut", first_work = "FollowingCut", room = "StationStart" }], first_room_work = [5], requests = [], receipts = [], save_write = "Idle", battery = [5, 11, 4], work_count = 1, battery_writes = 0 }
 source = "constructed"
 entries = ["ASavedArrivalBegins"]
 report = "CeresBegins"

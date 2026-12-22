@@ -57,7 +57,6 @@ pub struct SavedVector {
     installed_profile: Option<ProfileRow>,
     installed_progress: Option<ProgressRow>,
     carried: Option<CarriedRow>,
-    completion_inputs: Option<Vec<CompletionInput>>,
     #[serde(rename = "battery")]
     _battery: Option<OwnedElsewhere>,
     completion: Option<CompletionRow>,
@@ -246,7 +245,8 @@ struct RoomHandOnRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CompletionRow {
-    handons: Vec<RoomHandOnRow>,
+    lights: [CompletionInput; 3],
+    handons: [RoomHandOnRow; 1],
     #[serde(rename = "first_room_work")]
     _first_room_work: OwnedElsewhere,
     #[serde(rename = "requests")]
@@ -627,7 +627,7 @@ fn loading_news(state: ArrivalState) -> Set<LoadingNews> {
     news
 }
 
-fn lights_to_playing(begun: &SavedArrivalBegun) -> Vec<ScreenLight> {
+fn lights_to_playing(begun: &SavedArrivalBegun) -> (Vec<ScreenLight>, ScreenLight) {
     let content = station_content();
     let suit = render::SeenColours::BLACK;
     let sets = super::owner_sets();
@@ -645,11 +645,9 @@ fn lights_to_playing(begun: &SavedArrivalBegun) -> Vec<ScreenLight> {
         let report = scene.step(&mut state, news, &goal);
         lights.push(report.brightness);
         if report.play_begins() {
-            assert_eq!(
-                scene.step(&mut state, Set::default(), &goal).brightness,
-                report.brightness
-            );
-            return lights;
+            let following = scene.step(&mut state, Set::default(), &goal).brightness;
+            assert_eq!(following, report.brightness);
+            return (lights, following);
         }
     }
     panic!("the arrival reaches Playing");
@@ -657,7 +655,7 @@ fn lights_to_playing(begun: &SavedArrivalBegun) -> Vec<ScreenLight> {
 
 fn check_progression(vector: &SavedVector, begun: &SavedArrivalBegun, work_count: u32) {
     let id = &vector.id;
-    let lights = lights_to_playing(begun);
+    let (lights, following) = lights_to_playing(begun);
     let (last, fading) = lights.split_last().unwrap();
     assert_eq!(
         Light::of(*last),
@@ -673,24 +671,26 @@ fn check_progression(vector: &SavedVector, begun: &SavedArrivalBegun, work_count
     let Some(row) = &vector.completion else {
         return;
     };
-    let inputs = vector
-        .completion_inputs
-        .as_ref()
-        .expect("completion inputs");
-    let playing = inputs
-        .iter()
-        .position(|input| input.light == Light::Full)
-        .expect("a full-light cut");
-    for (input, light) in inputs[..playing].iter().rev().zip(fading.iter().rev()) {
-        assert_eq!(Light::of(*light), input.light, "{id}: cut {}", input.cut);
+    let [handon] = &row.handons;
+    let [before, at, after] = row.lights;
+    let preceding = fading.last().expect("play follows the fade");
+    for (sample, cut, actual) in [
+        (before, handon.cut.checked_sub(1), preceding),
+        (at, Some(handon.cut), last),
+        (after, handon.cut.checked_add(1), &following),
+    ] {
+        assert_eq!(
+            Some(sample.cut),
+            cut,
+            "{id}: expected a cut beside the hand-on"
+        );
+        assert_eq!(
+            Light::of(*actual),
+            sample.light,
+            "{id}: cut {} light",
+            sample.cut
+        );
     }
-    let [handon] = row.handons.as_slice() else {
-        panic!("{id}: one room hand-on");
-    };
-    assert_eq!(
-        handon.cut, inputs[playing].cut,
-        "{id}: play begins on the hand-on cut"
-    );
     assert_eq!(
         begun.station.destination, handon.room,
         "{id}: the room handed on"
@@ -766,4 +766,17 @@ pub fn check(vector: &SavedVector) {
         check_carried(vector, begun);
         check_progression(vector, begun, receiver.work_count);
     }
+}
+
+#[test]
+#[should_panic(expected = "C-saved-no-write: cut 5 light")]
+fn the_light_after_the_hand_on_is_compared() {
+    let mut rows = super::saved_vectors();
+    let vector = rows
+        .iter_mut()
+        .find(|row| row.completion.is_some())
+        .unwrap();
+    let [_, _, after] = &mut vector.completion.as_mut().unwrap().lights;
+    after.light = Light::BelowFull;
+    check(vector);
 }
