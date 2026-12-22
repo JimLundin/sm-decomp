@@ -8,10 +8,11 @@ lazy from std.collections import OrderedSequence
 
 from sm_tools.core.ci.replay_selection import PLAYED_TEST
 
-USAGE: Final = """usage: ci-steps verify | named-cases | rust-audit | part .|tools|dashboard | checks [STANDARDS] [--isolated [--source-only]] | required [STANDARDS] [--nightly] | duplication [BASE] | summary | current
+USAGE: Final = """usage: ci-steps verify | build-tests | named-cases | rust-audit | part .|tools|dashboard | checks [STANDARDS] [--isolated [--source-only]] | required [STANDARDS] [--nightly] | duplication [BASE] | summary | current
        ci-steps prune-caches FAMILY KEY
 
-verify: query Librarian for the configured checks and write the missing count to GITHUB_OUTPUT.
+verify: write the missing count and whether Rust tests need a build to GITHUB_OUTPUT.
+build-tests: compile the workspace test binaries before Standards runs the tests.
 named-cases: check Rust storage, parameters and serialization with the Standards compiler.
 rust-audit: run all Rust source rules on committed HEAD in isolation and write JSON Lines.
 part: run the checks of the named part.
@@ -92,6 +93,7 @@ class Verification:
     language: str = ""
     unproven: int = 0
     missing: int = 0
+    rust_tests: bool = False
 
 
 def checked_unit(state: Verification, unit: Unit) -> Verification | None:
@@ -106,6 +108,12 @@ def checked_unit(state: Verification, unit: Unit) -> Verification | None:
         state,
         language=unit.language,
         unproven=state.unproven + int(unit.status == "unproven"),
+        rust_tests=state.rust_tests
+        or (
+            unit.language == "rust"
+            and unit.check == "test"
+            and unit.status == "unproven"
+        ),
     )
 
 
@@ -116,6 +124,7 @@ def checked_run(state: Verification, unit: Unit) -> Verification | None:
     return Verification(
         completed=state.completed | FrozenOrderedSet((state.language,)),
         missing=state.missing + state.unproven,
+        rust_tests=state.rust_tests,
     )
 
 
@@ -134,11 +143,11 @@ def checked(
             return None
 
 
-def missing_checks(
+def verification(
     found: OrderedSequence[Unit | None],
     *,
     status: int,
-) -> int | None:
+) -> Verification | None:
     state = reduce(checked, found, Verification())
     if (
         state is None
@@ -147,7 +156,7 @@ def missing_checks(
         or status != int(state.missing > 0)
     ):
         return None
-    return state.missing
+    return state
 
 
 def checks_command(standards: str, *arguments: str) -> FrozenList[str]:

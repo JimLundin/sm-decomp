@@ -54,6 +54,8 @@ jobs:
       played-artifact: ${{ steps.played-artifact.outputs.artifact-id }}
     env:
       GH_TOKEN: ${{ github.token }}
+      # Keep test assertions and overflow checks without generating debug symbols.
+      CARGO_PROFILE_TEST_DEBUG: "0"
       DUPLICATION_BASE: >-
         ${{ github.event.pull_request.base.sha ||
             (github.event.before != '0000000000000000000000000000000000000000' && github.event.before) ||
@@ -107,6 +109,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends lua5.2
           lua -v
+      - name: Build the Rust test binaries when their pass is missing
+        if: steps.verify.outputs.rust_tests == 'true'
+        run: uv run --project tools --locked ci-steps build-tests
       - name: Run and verify the configured checks
         if: github.event_name != 'schedule' && !inputs.nightly && steps.verify.outputs.missing != '0'
         run: uv run --project tools --locked ci-steps checks

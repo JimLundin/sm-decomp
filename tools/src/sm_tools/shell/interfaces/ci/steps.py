@@ -28,9 +28,9 @@ from sm_tools.core.ci.steps import (
     Unit,
     checks_command,
     duplication_command,
-    missing_checks,
     reproduce,
     stale_caches,
+    verification,
 )
 from sm_tools.core.lane.worktree import GH_SECONDS
 from sm_tools.shell.application.decoding import decoded, json_bytes, toml_bytes
@@ -55,6 +55,7 @@ from sm_tools.shell.interfaces.console import measured
 from sm_tools.shell.interfaces.tool_pins.cli import standalone_version
 from sm_tools.shell.interfaces.worktree_lock import build_lock
 lazy from sm_tools.core.ci.replay_data import Pins
+lazy from sm_tools.core.ci.steps import Verification
 
 
 @keyed(camel)
@@ -123,7 +124,7 @@ def verified_checks(
     environment: OrderedMapping[str, str],
     *,
     cwd: Path | None = None,
-) -> int | None:
+) -> Verification | None:
     units = SimpleQueue[Unit | None]()
 
     def collect(line: str) -> None:
@@ -136,7 +137,7 @@ def verified_checks(
         env=environment,
         on_line=collect,
     )
-    return missing_checks(
+    return verification(
         FrozenList(units.get_nowait() for _ in range(units.qsize())),
         status=status,
     )
@@ -200,12 +201,31 @@ def verify(*, pins: Pins = PINS) -> int:
 
 
 def publish_verification(environment: OrderedMapping[str, str]) -> int:
-    missing = verified_checks(variable("STANDARDS"), environment)
-    if missing is None:
+    result = verified_checks(variable("STANDARDS"), environment)
+    if result is None:
         _ = sys.stderr.write(f"{VERIFY_ERROR}\n")
         return 2
-    appended("GITHUB_OUTPUT", f"missing={missing}\n")
+    build = "true" if result.rust_tests else "false"
+    appended("GITHUB_OUTPUT", f"missing={result.missing}\nrust_tests={build}\n")
     return 0
+
+
+def build_tests(
+    *,
+    cwd: Path | None = None,
+    env: OrderedMapping[str, str] | None = None,
+) -> int:
+    with build_lock(cwd or current_directory()), measured("ci build-tests"):
+        return streamed(
+            "cargo",
+            "nextest",
+            "run",
+            "--workspace",
+            "--locked",
+            "--no-run",
+            cwd=cwd,
+            env=env,
+        )
 
 
 def run_checks(
@@ -255,11 +275,11 @@ def verified_status(
     *,
     cwd: Path | None,
 ) -> int:
-    missing = verified_checks(standards, environment, cwd=cwd)
-    if missing is None:
+    result = verified_checks(standards, environment, cwd=cwd)
+    if result is None:
         _ = sys.stderr.write(f"{VERIFY_ERROR}\n")
         return 2
-    return int(missing > 0)
+    return int(result.missing > 0)
 
 
 def check_part(standards: str, part: str, *, pins: Pins = PINS) -> int:
@@ -406,6 +426,8 @@ def isolated_checks(
             return source_checks(
                 checkout, standards, mode=mode, environment=clean
             )
+        if status := build_tests(cwd=checkout, env=clean):
+            return status
         return checks(standards, cwd=checkout, env=environment, pins=pins)
 
 
@@ -657,6 +679,7 @@ def main() -> int:
             return duplication(variable("STANDARDS"), base)
         case [
             "verify"
+            | "build-tests"
             | "summary"
             | "current"
             | "named-cases"
@@ -672,6 +695,7 @@ def main() -> int:
 def simple_step(command: object) -> int:
     handlers = FrozenOrderedDict.of({
         "verify": verify,
+        "build-tests": build_tests,
         "rust-audit": audit,
         "named-cases": named_cases,
         "summary": summary,

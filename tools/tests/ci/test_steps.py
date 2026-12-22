@@ -15,8 +15,8 @@ from sm_tools.core.ci.steps import (
     REPLAY,
     TOOLS,
     checks_command,
-    missing_checks,
     stale_caches,
+    verification,
 )
 from sm_tools.shell.application.process import timed
 from sm_tools.shell.interfaces.ci.replay_data import (
@@ -102,7 +102,8 @@ def test_verify_requires_complete_results_from_both_parts(
     expected: int | None,
 ) -> None:
     units = FrozenList(map(unit_of, records))
-    assert missing_checks(units, status=status) == expected
+    result = verification(units, status=status)
+    assert (result.missing if result is not None else None) == expected
 
 
 def command(
@@ -181,6 +182,57 @@ def test_verify_refuses_damaged_fixtures_before_consulting_passes(
     assert done.returncode == 3
     assert not invoked.exists()
     assert not report.exists()
+
+
+@pytest.mark.parametrize(
+    ("records", "status", "expected"),
+    FrozenList((
+        (PASSED, 0, "missing=0\nrust_tests=false\n"),
+        (UNPROVEN, 1, "missing=2\nrust_tests=false\n"),
+        (
+            (
+                *PASSED[:4],
+                line("lint", "unproven", language="rust"),
+                line("test", "recorded", language="rust"),
+                terminal("failed"),
+            ),
+            1,
+            "missing=1\nrust_tests=false\n",
+        ),
+        (
+            (
+                line("test", "unproven", language="rust"),
+                terminal("failed"),
+                *PASSED[:4],
+            ),
+            1,
+            "missing=1\nrust_tests=true\n",
+        ),
+    )),
+)
+def test_verify_requests_a_build_only_for_unproven_rust_tests(
+    tmp_path: Path,
+    records: OrderedSequence[str],
+    status: int,
+    expected: str,
+) -> None:
+    report = tmp_path / "output"
+    listing = "\n".join(records)
+    write_executable(
+        tmp_path / "uv",
+        f"#!/bin/sh\nprintf '%s\\n' '{listing}'\nexit {status}\n",
+    )
+    done = command(
+        tmp_path,
+        "steps.publish_verification(steps.check_environment())",
+        FrozenOrderedDict.of({
+            "GITHUB_OUTPUT": str(report),
+            "GH_TOKEN": "fixture",
+            "PATH": pathsep.join((str(tmp_path), environ.get("PATH", ""))),
+        }),
+    )
+    assert done.returncode == 0, done.stderr
+    assert report.read_text(encoding="utf-8") == expected
 
 
 def test_commands_use_the_current_standards_cli() -> None:
@@ -467,6 +519,16 @@ def test_trusted_checks_run_and_verify_with_one_fixture_lease(
     install = tmp_path / "installed"
     pins = toy_install(install)
     fake_fixture_checker(tmp_path, install)
+    write_executable(
+        tmp_path / "cargo",
+        f"""#!/bin/sh
+set -eu
+test "$PWD" != '{tmp_path}'
+test -f checks.toml
+test "$*" = "nextest run --workspace --locked --no-run"
+echo build >> '{tmp_path / "actions"}'
+""",
+    )
     entry = "isolated_checks" if isolated else "checks"
     done = command(
         tmp_path,
@@ -479,7 +541,26 @@ def test_trusted_checks_run_and_verify_with_one_fixture_lease(
         }),
     )
     assert done.returncode == 0, done.stderr
-    assert (tmp_path / "actions").read_text(encoding="utf-8") == "run\nverify\n"
+    expected = "build\nrun\nverify\n" if isolated else "run\nverify\n"
+    assert (tmp_path / "actions").read_text(encoding="utf-8") == expected
+
+
+@pytest.mark.parametrize(
+    "instruction",
+    FrozenList((
+        "steps.simple_step('build-tests')",
+        "steps.isolated_checks('/s')",
+    )),
+)
+def test_a_failed_rust_build_stops_before_running_checks(
+    tmp_path: Path, instruction: str
+) -> None:
+    fixture_checkout(tmp_path)
+    write_executable(tmp_path / "uv", '#!/bin/sh\n[ "$1" = sync ] || exit 91\n')
+    write_executable(tmp_path / "cargo", "#!/bin/sh\nexit 17\n")
+    environment = required_environment(tmp_path, tmp_path / "missing")
+    done = command(tmp_path, instruction, environment)
+    assert done.returncode == 17, done.stderr
 
 
 def test_fork_source_excludes_only_the_private_rust_tests(
