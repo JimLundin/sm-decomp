@@ -1,5 +1,4 @@
 import sys
-from functools import reduce
 from pathlib import Path, PurePosixPath
 from typing import NotRequired, TypedDict, final
 lazy from collections.abc import Callable, Iterator
@@ -80,14 +79,17 @@ class Report:
     seen: FrozenOrderedSet[str] = FrozenOrderedSet()
     totals: FrozenOrderedDict[Check, int] = FrozenOrderedDict()
 
-    def emit(self, message: str) -> Report:
-        if not message or message in self.seen:
-            return self
-        _ = sys.stdout.write(f"{message}\n")
-        _ = sys.stdout.flush()
-        return Report(
-            seen=self.seen | FrozenOrderedSet((message,)), totals=self.totals
+    def emit(self, *messages: str) -> Report:
+        fresh = FrozenOrderedSet(
+            message
+            for message in messages
+            if message and message not in self.seen
         )
+        if not fresh:
+            return self
+        _ = sys.stdout.writelines(f"{message}\n" for message in fresh)
+        _ = sys.stdout.flush()
+        return Report(seen=self.seen | fresh, totals=self.totals)
 
     def measured(self, found: Record) -> Report:
         if found.get("record") != "check":
@@ -130,7 +132,7 @@ def stream_checks(
         found = record_of(line)
         if found is None:
             return report.emit(line.rstrip())
-        return reduce(Report.emit, diagnostics(found), report.measured(found))
+        return report.measured(found).emit(*diagnostics(found))
 
     report, status = folded_lines(
         command, cwd=cwd, env=env, initial=Report(), consume=consume

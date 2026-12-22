@@ -30,7 +30,11 @@ def test_standards_stream_prints_each_finding_once(
             "log": "/fixture/lint.log",
             "seconds": 0.25,
         }),
-        "findings": (finding,),
+        "findings": (
+            finding,
+            finding,
+            FrozenOrderedDict.of({**finding, "line": 5}),
+        ),
     })
     records = (
         *(
@@ -53,6 +57,7 @@ def test_standards_stream_prints_each_finding_once(
     assert FrozenList(capsys.readouterr().out.splitlines()) == (
         "python rules: log at /fixture/lint.log",
         "tools/example.py:3: [structure] split the long routine",
+        "tools/example.py:5: [structure] split the long routine",
         "python rules: 2 failed",
     )
     assert (
