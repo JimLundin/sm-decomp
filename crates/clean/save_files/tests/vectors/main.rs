@@ -547,7 +547,7 @@ fn run_words(run: &RunFields) -> EncodedRun {
         "only a working profile gives unencoded words"
     );
     let mut words = Vec::from_iter(std::iter::repeat_n(0, PAYLOAD_WORDS));
-    let fields = [
+    for (at, value) in [
         (fixture::ENERGY, run.energy),
         (fixture::CAPACITY, run.capacity),
         (
@@ -569,8 +569,7 @@ fn run_words(run: &RunFields) -> EncodedRun {
         (fixture::ITEM_COUNT, run.item_count),
         (fixture::MAP, run.map),
         (fixture::TAIL, run.tail),
-    ];
-    for (at, value) in fields {
+    ] {
         words[at] = value.unwrap_or(0);
     }
     payload_of(words)
@@ -658,13 +657,28 @@ impl Setup {
         )
     }
 
-    fn live_run(&self, fields: &RunFields) -> (SaveCut, RunSnapshot, ExploredCells) {
-        let run = Fixture.decode(&run_words(fields));
-        (
-            cut_for(&run),
-            run,
-            fixture::map_with(self.live_map.unwrap_or(0)),
-        )
+    fn live_run(&self, fields: &RunFields) -> SaveInput {
+        let snapshot = Fixture.decode(&run_words(fields));
+        SaveInput {
+            cut: cut_for(&snapshot),
+            snapshot,
+            explored: fixture::map_with(self.live_map.unwrap_or(0)),
+        }
+    }
+}
+
+struct SaveInput {
+    cut: SaveCut,
+    snapshot: RunSnapshot,
+    explored: ExploredCells,
+}
+
+impl SaveInput {
+    fn live(&self) -> LiveRun<'_> {
+        LiveRun {
+            snapshot: &self.snapshot,
+            explored: &self.explored,
+        }
     }
 }
 
@@ -718,43 +732,46 @@ fn code_of_area(area: StoredArea) -> Code {
     }
 }
 
-fn observe_run(facts: &mut Facts, run: &RunSnapshot) {
+fn observe_run(facts: Facts, run: &RunSnapshot) -> Facts {
     let profile = &run.profile;
-    facts.destination = Some(code_of_destination(run.restart.destination));
-    facts.area = Some(code_of_area(run.restart.area));
-    facts.station = Some(run.restart.station.0);
-    facts.energy = Some(profile.energy.count);
-    facts.capacity = Some(profile.energy.capacity);
-    facts.kept_profile = profile.retained.0.first().copied();
-    facts.saved_map = Some(u16::from(fixture::kept_map_byte(&run.maps)));
-    facts.tail = run.tail.0.first().copied();
     let time = profile.play_time;
-    facts.play_time = Some([
-        time.hours.get(),
-        time.minutes.get(),
-        time.seconds.get(),
-        time.frames.get(),
-    ]);
-    facts.placement_disabled = Some(profile.placement_disabled);
-    facts.startup_word = Some(profile.startup_word);
-    facts.maps_collected = Some(run.progress.maps_collected.members().collect());
-    facts.settings = Some(settings_names(profile.settings));
-    facts.directions = Some(
-        [
-            MoveDirection::Up,
-            MoveDirection::Down,
-            MoveDirection::Left,
-            MoveDirection::Right,
-        ]
-        .map(|direction| button_name(profile.directions[direction]))
-        .to_vec(),
-    );
-    facts.reserve_mode = Some(reserve_mode_name(profile.reserve_mode));
-    facts.spare_supply_word = Some(profile.spare_supply_word);
-    facts.unnamed_gear = Some(UnnamedGear {
-        owned: profile.owned.unnamed,
-        in_use: profile.in_use.unnamed,
-    });
+    Facts {
+        destination: Some(code_of_destination(run.restart.destination)),
+        area: Some(code_of_area(run.restart.area)),
+        station: Some(run.restart.station.0),
+        energy: Some(profile.energy.count),
+        capacity: Some(profile.energy.capacity),
+        kept_profile: profile.retained.0.first().copied(),
+        saved_map: Some(u16::from(fixture::kept_map_byte(&run.maps))),
+        tail: run.tail.0.first().copied(),
+        play_time: Some([
+            time.hours.get(),
+            time.minutes.get(),
+            time.seconds.get(),
+            time.frames.get(),
+        ]),
+        placement_disabled: Some(profile.placement_disabled),
+        startup_word: Some(profile.startup_word),
+        maps_collected: Some(run.progress.maps_collected.members().collect()),
+        settings: Some(settings_names(profile.settings)),
+        directions: Some(
+            [
+                MoveDirection::Up,
+                MoveDirection::Down,
+                MoveDirection::Left,
+                MoveDirection::Right,
+            ]
+            .map(|direction| button_name(profile.directions[direction]))
+            .to_vec(),
+        ),
+        reserve_mode: Some(reserve_mode_name(profile.reserve_mode)),
+        spare_supply_word: Some(profile.spare_supply_word),
+        unnamed_gear: Some(UnnamedGear {
+            owned: profile.owned.unnamed,
+            in_use: profile.in_use.unnamed,
+        }),
+        ..facts
+    }
 }
 
 fn trimmed(payload: &EncodedRun) -> Vec<u16> {
@@ -770,7 +787,8 @@ fn cleared_slots(before: &Cartridge, after: &Cartridge) -> Vec<String> {
         .into_iter()
         .map(|(slot, ())| slot)
         .filter(|&slot| {
-            let (was, is) = (&before.slots[slot].payload, &after.slots[slot].payload);
+            let was = &before.slots[slot].payload;
+            let is = &after.slots[slot].payload;
             was != is && *is == EncodedRun::zeroed()
         })
         .map(slot_name)
@@ -788,30 +806,39 @@ fn check_words(before: &Cartridge, after: &Cartridge) -> CheckWords {
     }
 }
 
-fn observe_cartridge(facts: &mut Facts, before: &Cartridge, after: &Cartridge) {
-    facts.cartridge_image = Some(CartridgeImage::compare(before, after));
-    facts.cleared = Some(cleared_slots(before, after));
-    facts.check_words = Some(check_words(before, after));
-    facts.selection = Some([after.selection.slot_word, after.selection.check_word]);
-    facts.image_digest = Some(digest(after));
+fn observe_cartridge(facts: Facts, before: &Cartridge, after: &Cartridge) -> Facts {
+    Facts {
+        cartridge_image: Some(CartridgeImage::compare(before, after)),
+        cleared: Some(cleared_slots(before, after)),
+        check_words: Some(check_words(before, after)),
+        selection: Some([after.selection.slot_word, after.selection.check_word]),
+        image_digest: Some(digest(after)),
+        ..facts
+    }
 }
 
-fn observe_working(facts: &mut Facts, owner: &SaveFiles<Fixture>) {
+fn observe_working(facts: Facts, owner: &SaveFiles<Fixture>) -> Facts {
     let working = &owner.state.working;
-    facts.working_profile = working.profile.retained.0.first().copied();
-    facts.working_map = Some(u16::from(fixture::kept_map_byte(&working.maps)));
+    Facts {
+        working_profile: working.profile.retained.0.first().copied(),
+        working_map: Some(u16::from(fixture::kept_map_byte(&working.maps))),
+        ..facts
+    }
 }
 
-fn observe_start(facts: &mut Facts, owner: &SaveFiles<Fixture>, start: &StartData) {
-    observe_run(facts, &start.run);
+fn observe_start(facts: Facts, owner: &SaveFiles<Fixture>, start: &StartData) -> Facts {
+    let run_facts = observe_run(facts, &start.run);
     let slot = owner.state.active.expect("a choice sets the active slot");
     let record = &owner.state.cartridge.slots[slot];
-    facts.slot = Some(slot_name(slot));
-    facts.read = Some(SlotRead::of(&start.receipt));
-    facts.begins = Some(begins_name(start.begins()));
-    facts.copied_words = Some(trimmed(&start.receipt.copied));
-    facts.primary = Some(pair_words(record.primary));
-    facts.mirror = Some(pair_words(record.mirror));
+    Facts {
+        slot: Some(slot_name(slot)),
+        read: Some(SlotRead::of(&start.receipt)),
+        begins: Some(begins_name(start.begins())),
+        copied_words: Some(trimmed(&start.receipt.copied)),
+        primary: Some(pair_words(record.primary)),
+        mirror: Some(pair_words(record.mirror)),
+        ..run_facts
+    }
 }
 
 fn read(vector: &Vector, times: usize) -> Facts {
@@ -821,7 +848,7 @@ fn read(vector: &Vector, times: usize) -> Facts {
         .map(|_| owner.read_slot(vector.setup.slot()).unwrap())
         .collect();
     let receipt = &receipts[0];
-    let mut facts = Facts {
+    let receipt_facts = Facts {
         read: Some(SlotRead::of(receipt)),
         second_read: receipts.get(1).map(SlotRead::of),
         copied_words: Some(trimmed(&receipt.copied)),
@@ -834,16 +861,16 @@ fn read(vector: &Vector, times: usize) -> Facts {
         ),
         ..Facts::default()
     };
-    match &receipt.outcome {
-        ReadOutcome::Decoded(run) => observe_run(&mut facts, run),
-        ReadOutcome::Empty { area, station } => {
-            facts.area = Some(code_of_area(StoredArea::Known(*area)));
-            facts.station = Some(station.0);
-        }
-    }
-    observe_cartridge(&mut facts, &before, &owner.state.cartridge);
-    observe_working(&mut facts, &owner);
-    facts
+    let outcome_facts = match &receipt.outcome {
+        ReadOutcome::Decoded(run) => observe_run(receipt_facts, run),
+        ReadOutcome::Empty { area, station } => Facts {
+            area: Some(code_of_area(StoredArea::Known(*area))),
+            station: Some(station.0),
+            ..receipt_facts
+        },
+    };
+    let cartridge_facts = observe_cartridge(outcome_facts, &before, &owner.state.cartridge);
+    observe_working(cartridge_facts, &owner)
 }
 
 fn boot(vector: &Vector) -> Facts {
@@ -851,7 +878,7 @@ fn boot(vector: &Vector) -> Facts {
     let before = owner.state.cartridge.clone();
     let report = owner.boot_files().unwrap();
     let mark = owner.state.cartridge.mark;
-    let mut facts = Facts {
+    let facts = Facts {
         inspected: Some(report.inspected.iter().map(|r| slot_name(r.slot)).collect()),
         mark: ["Completed", "Incomplete", "Other"]
             .into_iter()
@@ -860,23 +887,23 @@ fn boot(vector: &Vector) -> Facts {
         demos: Some(report.demos.sets()),
         ..Facts::default()
     };
-    observe_cartridge(&mut facts, &before, &owner.state.cartridge);
-    facts
+    observe_cartridge(facts, &before, &owner.state.cartridge)
 }
 
-fn menu_facts(owner: &mut SaveFiles<Fixture>, facts: &mut Facts) {
+fn menu_facts(owner: &mut SaveFiles<Fixture>) -> Facts {
     let report = owner.menu_files().unwrap();
-    facts.cursor = Some(slot_name(report.cursor));
-    facts.slot_reads = Some(report.receipts.iter().map(SlotRead::of).collect());
+    Facts {
+        cursor: Some(slot_name(report.cursor)),
+        slot_reads: Some(report.receipts.iter().map(SlotRead::of).collect()),
+        ..Facts::default()
+    }
 }
 
 fn menu(vector: &Vector) -> Facts {
     let mut owner = vector.owner();
     let before = owner.state.cartridge.clone();
-    let mut facts = Facts::default();
-    menu_facts(&mut owner, &mut facts);
-    observe_cartridge(&mut facts, &before, &owner.state.cartridge);
-    facts
+    let facts = menu_facts(&mut owner);
+    observe_cartridge(facts, &before, &owner.state.cartridge)
 }
 
 fn loaded(progress: ChoiceProgress) -> StartData {
@@ -889,23 +916,23 @@ fn loaded(progress: ChoiceProgress) -> StartData {
 fn choose(vector: &Vector) -> Facts {
     let mut owner = vector.owner();
     let before = owner.state.cartridge.clone();
-    let mut facts = Facts::default();
-    menu_facts(&mut owner, &mut facts);
+    let menu = menu_facts(&mut owner);
     let progress = owner.choose_file(vector.setup.slot(), ChoiceStage::ChoiceLoaded);
     let start = loaded(progress.unwrap());
-    observe_cartridge(&mut facts, &before, &owner.state.cartridge);
-    observe_start(&mut facts, &owner, &start);
-    facts
+    let cartridge = observe_cartridge(menu, &before, &owner.state.cartridge);
+    observe_start(cartridge, &owner, &start)
 }
 
 fn choose_then_save(vector: &Vector) -> Facts {
     let mut owner = vector.owner();
     let before = owner.state.cartridge.clone();
-    let mut facts = Facts::default();
-    menu_facts(&mut owner, &mut facts);
+    let menu = menu_facts(&mut owner);
     let progress = owner.choose_file(vector.setup.slot(), ChoiceStage::ChoiceLoaded);
     let start = loaded(progress.unwrap());
-    facts.choice_digest = Some(digest(&owner.state.cartridge));
+    let choice = Facts {
+        choice_digest: Some(digest(&owner.state.cartridge)),
+        ..menu
+    };
     let blank = ExploredCells::zeroed();
     owner
         .write_file(
@@ -917,9 +944,8 @@ fn choose_then_save(vector: &Vector) -> Facts {
             WriteStage::ChecksWritten,
         )
         .unwrap();
-    observe_cartridge(&mut facts, &before, &owner.state.cartridge);
-    observe_start(&mut facts, &owner, &start);
-    facts
+    let cartridge = observe_cartridge(choice, &before, &owner.state.cartridge);
+    observe_start(cartridge, &owner, &start)
 }
 
 fn restored(owner: &SaveFiles<Fixture>) -> SaveFiles<Fixture> {
@@ -927,12 +953,15 @@ fn restored(owner: &SaveFiles<Fixture>) -> SaveFiles<Fixture> {
     SaveFiles::new(Fixture, toml::from_str(&text).unwrap())
 }
 
-fn observe_saved(facts: &mut Facts, owner: &SaveFiles<Fixture>, slot: Slot) {
+fn observe_saved(facts: Facts, owner: &SaveFiles<Fixture>, slot: Slot) -> Facts {
     let record = &owner.state.cartridge.slots[slot];
-    observe_run(facts, &Fixture.decode(&record.payload));
-    facts.slot = owner.state.active.map(slot_name);
-    facts.primary = Some(pair_words(record.primary));
-    facts.mirror = Some(pair_words(record.mirror));
+    let run_facts = observe_run(facts, &Fixture.decode(&record.payload));
+    Facts {
+        slot: owner.state.active.map(slot_name),
+        primary: Some(pair_words(record.primary)),
+        mirror: Some(pair_words(record.mirror)),
+        ..run_facts
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -943,81 +972,74 @@ enum SavePath {
 
 fn save(vector: &Vector, path: SavePath) -> Facts {
     let slot = vector.setup.slot();
-    let mut owner = vector.owner();
-    owner.state.active = Some(slot);
-    let before = owner.state.cartridge.clone();
-    let mut continuous = owner.clone();
+    let initial = vector.owner();
+    let mut pending_owner = SaveFiles {
+        state: SaveFilesState {
+            active: Some(slot),
+            ..initial.state
+        },
+        ..initial
+    };
+    let before = pending_owner.state.cartridge.clone();
+    let mut continuous = pending_owner.clone();
     let setup = &vector.setup;
-    let (cut, run, live_map) = setup.live_run(setup.run.as_ref().expect("a save's run"));
-    owner
-        .write_file(
-            cut,
-            LiveRun {
-                snapshot: &run,
-                explored: &live_map,
-            },
-            WriteStage::PayloadWritten,
-        )
+    let run = setup.live_run(setup.run.as_ref().expect("a save's run"));
+    pending_owner
+        .write_file(run.cut, run.live(), WriteStage::PayloadWritten)
         .unwrap();
-    let record = &owner.state.cartridge.slots[slot];
-    let mut facts = Facts {
+    let record = &pending_owner.state.cartridge.slots[slot];
+    let pending = Facts {
         pending_primary: Some(pair_words(record.primary)),
         pending_mirror: Some(pair_words(record.mirror)),
-        pending_digest: Some(digest(&owner.state.cartridge)),
+        pending_digest: Some(digest(&pending_owner.state.cartridge)),
         ..Facts::default()
     };
-    if path == SavePath::Resume {
-        owner = restored(&owner);
+    let mut owner = if path == SavePath::Resume {
+        let mut resumed = restored(&pending_owner);
         let changed = setup.changed_after_checkpoint.clone().unwrap_or_default();
-        let (later_cut, later, later_map) = setup.live_run(&changed);
-        let refused = owner.write_file(
-            later_cut,
-            LiveRun {
-                snapshot: &later,
-                explored: &later_map,
-            },
-            WriteStage::ChecksWritten,
-        );
+        let later = setup.live_run(&changed);
+        let refused = resumed.write_file(later.cut, later.live(), WriteStage::ChecksWritten);
         assert_eq!(refused, Err(Refusal::ActionPending), "{}", vector.id);
-    }
+        resumed
+    } else {
+        pending_owner
+    };
     owner.continue_write().unwrap();
     continuous
-        .write_file(
-            cut,
-            LiveRun {
-                snapshot: &run,
-                explored: &live_map,
-            },
-            WriteStage::ChecksWritten,
-        )
+        .write_file(run.cut, run.live(), WriteStage::ChecksWritten)
         .unwrap();
-    facts.resumed_run = Some(if owner == continuous {
-        ResumedRun::MatchesUninterrupted
-    } else {
-        ResumedRun::Diverges
-    });
-    observe_cartridge(&mut facts, &before, &owner.state.cartridge);
-    observe_saved(&mut facts, &owner, slot);
-    facts
+    let comparison = Facts {
+        resumed_run: Some(if owner == continuous {
+            ResumedRun::MatchesUninterrupted
+        } else {
+            ResumedRun::Diverges
+        }),
+        ..pending
+    };
+    let cartridge = observe_cartridge(comparison, &before, &owner.state.cartridge);
+    observe_saved(cartridge, &owner, slot)
 }
 
 fn resume_choice(vector: &Vector) -> Facts {
     let slot = vector.setup.slot();
     let mut owner = vector.owner();
     let before = owner.state.cartridge.clone();
-    let mut facts = Facts::default();
-    menu_facts(&mut owner, &mut facts);
+    let menu = menu_facts(&mut owner);
     let mut continuous = owner.clone();
     let progress = owner
         .choose_file(slot, ChoiceStage::SelectionWritten)
         .unwrap();
-    facts.choice_stage = Some(match progress {
+    let choice_stage = match progress {
         ChoiceProgress::SelectionWritten => ChoiceStage::SelectionWritten,
         ChoiceProgress::Loaded(_) => ChoiceStage::ChoiceLoaded,
-    });
+    };
     let saved_selection = owner.state.cartridge.selection;
-    facts.pending_selection = Some([saved_selection.slot_word, saved_selection.check_word]);
-    facts.pending_digest = Some(digest(&owner.state.cartridge));
+    let pending = Facts {
+        choice_stage: Some(choice_stage),
+        pending_selection: Some([saved_selection.slot_word, saved_selection.check_word]),
+        pending_digest: Some(digest(&owner.state.cartridge)),
+        ..menu
+    };
     let mut restored_owner = restored(&owner);
     let start = restored_owner.continue_choice().unwrap();
     let whole = loaded(
@@ -1025,14 +1047,16 @@ fn resume_choice(vector: &Vector) -> Facts {
             .choose_file(slot, ChoiceStage::ChoiceLoaded)
             .unwrap(),
     );
-    facts.resumed_run = Some(if restored_owner == continuous && start == whole {
-        ResumedRun::MatchesUninterrupted
-    } else {
-        ResumedRun::Diverges
-    });
-    observe_cartridge(&mut facts, &before, &restored_owner.state.cartridge);
-    observe_start(&mut facts, &restored_owner, &start);
-    facts
+    let comparison = Facts {
+        resumed_run: Some(if restored_owner == continuous && start == whole {
+            ResumedRun::MatchesUninterrupted
+        } else {
+            ResumedRun::Diverges
+        }),
+        ..pending
+    };
+    let cartridge = observe_cartridge(comparison, &before, &restored_owner.state.cartridge);
+    observe_start(cartridge, &restored_owner, &start)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1078,41 +1102,48 @@ fn work(owner: &mut SaveFiles<Fixture>, frame: FrameOfWork) -> SaveWork {
 
 fn oracle(id: &str, stop: OracleStop, row: &str) -> Facts {
     let mut owner = blank_owner();
-    let mut facts = Facts::default();
     let _ = owner.boot_files().unwrap();
     if stop == OracleStop::Boot {
-        return facts;
+        return Facts::default();
     }
     let inspecting = FrameOfWork::FileSelect(FileSelectFrame::Loading(LoadStep::Step3));
     let SaveWork::Inspected(report) = work(&mut owner, inspecting) else {
         panic!("{id}: the fourth frame of work inspects");
     };
-    facts.cursor = Some(slot_name(report.cursor));
-    facts.slot_reads = Some(report.receipts.iter().map(SlotRead::of).collect());
+    let menu = Facts {
+        cursor: Some(slot_name(report.cursor)),
+        slot_reads: Some(report.receipts.iter().map(SlotRead::of).collect()),
+        ..Facts::default()
+    };
     if stop == OracleStop::Menu {
-        return facts;
+        return menu;
     }
     let choosing = FrameOfWork::FileSelect(FileSelectFrame::Menu(Some(Slot::First)));
     let SaveWork::Started(start) = work(&mut owner, choosing) else {
         panic!("{id}: the frame a file is chosen in starts it");
     };
     let selection = owner.state.cartridge.selection;
-    facts.selection = Some([selection.slot_word, selection.check_word]);
-    observe_start(&mut facts, &owner, &start);
+    let selection_facts = Facts {
+        selection: Some([selection.slot_word, selection.check_word]),
+        ..menu
+    };
+    let start_facts = observe_start(selection_facts, &owner, &start);
     match stop {
-        OracleStop::Boot | OracleStop::Menu | OracleStop::Choice => facts,
+        OracleStop::Boot | OracleStop::Menu | OracleStop::Choice => start_facts,
         OracleStop::Options => {
             let _ = work(
                 &mut owner,
                 FrameOfWork::Options(settings_named(&[ShownSetting::Moonwalk])),
             );
             let run = owner.state.run.as_ref().expect("a started run");
-            facts.settings = Some(settings_names(run.profile.settings));
-            facts
+            Facts {
+                settings: Some(settings_names(run.profile.settings)),
+                ..start_facts
+            }
         }
         OracleStop::Save => {
             oracle_save(id, row, &mut owner, &start.run);
-            facts
+            start_facts
         }
     }
 }
@@ -1171,7 +1202,7 @@ fn active_name(active: Option<Slot>) -> String {
 fn observe_frame(owner: &SaveFiles<Fixture>, before: &Cartridge, done: &SaveWork) -> FrameFacts {
     let state = &owner.state;
     let after = &state.cartridge;
-    let mut facts = FrameFacts {
+    let state_facts = FrameFacts {
         menu: Some(state.menu),
         cleared: Some(cleared_slots(before, after)),
         selection: Some([after.selection.slot_word, after.selection.check_word]),
@@ -1191,28 +1222,36 @@ fn observe_frame(owner: &SaveFiles<Fixture>, before: &Cartridge, done: &SaveWork
         cartridge_image: Some(CartridgeImage::compare(before, after)),
         ..FrameFacts::default()
     };
-    match done {
-        SaveWork::Inspected(report) => {
-            facts.cursor = Some(slot_name(report.cursor));
-            facts.slot_reads = Some(report.receipts.iter().map(SlotRead::of).collect());
-        }
-        SaveWork::Started(start) => facts.begins = Some(begins_name(start.begins())),
+    let work_facts = match done {
+        SaveWork::Inspected(report) => FrameFacts {
+            cursor: Some(slot_name(report.cursor)),
+            slot_reads: Some(report.receipts.iter().map(SlotRead::of).collect()),
+            ..state_facts
+        },
+        SaveWork::Started(start) => FrameFacts {
+            begins: Some(begins_name(start.begins())),
+            ..state_facts
+        },
         SaveWork::Nothing
         | SaveWork::SelectionWritten
         | SaveWork::SettingsFollowed
         | SaveWork::PayloadWritten
-        | SaveWork::Saved => {}
-    }
+        | SaveWork::Saved => state_facts,
+    };
     if let Some(slot) = state.active {
         let record = &after.slots[slot];
         let saved = Fixture.decode(&record.payload).restart;
-        facts.primary = Some(pair_words(record.primary));
-        facts.mirror = Some(pair_words(record.mirror));
-        facts.destination = Some(code_of_destination(saved.destination));
-        facts.area = Some(code_of_area(saved.area));
-        facts.station = Some(saved.station.0);
+        FrameFacts {
+            primary: Some(pair_words(record.primary)),
+            mirror: Some(pair_words(record.mirror)),
+            destination: Some(code_of_destination(saved.destination)),
+            area: Some(code_of_area(saved.area)),
+            station: Some(saved.station.0),
+            ..work_facts
+        }
+    } else {
+        work_facts
     }
-    facts
 }
 
 fn frames(vector: &Vector, frames: &NonEmpty<FrameCheck>) {
