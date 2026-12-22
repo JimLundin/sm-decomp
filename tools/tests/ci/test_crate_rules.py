@@ -1,17 +1,15 @@
 from pathlib import PurePosixPath
 from typing import Final
 lazy from collections.abc import Iterator
-lazy from pathlib import Path
 
 import pytest
 from std.collections import FrozenList, FrozenOrderedDict
 
-from sm_tools.core.ci.crate_rules import inventory_findings, source_findings
-from sm_tools.shell.application.repository.cargo_graph import read_graph
+from sm_tools.core.ci.crate_rules import source_findings
 from sm_tools.shell.interfaces.ci.crate_rules import (
+    check_inventory,
     dependencies,
     fixture_findings,
-    lint_findings,
 )
 from tests.samples import Sample, rust_text, sample
 
@@ -212,27 +210,25 @@ WORKSPACE: Final = """{
 }"""
 
 CRATE_TABLE: Final = b'engine = ["types"]\ntypes = []\n'
+INHERITED: Final = "[lints]\nworkspace = true\n"
 
 
 def inventory(data: bytes) -> Iterator[str]:
-    found = inventory_findings(read_graph(WORKSPACE), table=dependencies(data))
+    found = check_inventory(WORKSPACE, ledger=data, load=lambda _: INHERITED)
     return (finding.detail for finding in found)
 
 
-def test_every_workspace_member_must_inherit_lints(tmp_path: Path) -> None:
-    graph = read_graph(WORKSPACE)
-    for name in ("engine", "types"):
-        folder = tmp_path / name
-        folder.mkdir()
-        _ = (folder / "Cargo.toml").write_text(
-            "[lints]\nworkspace = true\n", encoding="utf-8"
-        )
-    assert not FrozenList(lint_findings(graph, root=tmp_path))
+@pytest.mark.parametrize(
+    "text", FrozenList(("", "[lints.rust]\nwarnings = 'deny'\n"))
+)
+def test_every_workspace_member_must_inherit_lints(text: str) -> None:
     engine = PurePosixPath("engine/Cargo.toml")
-    for text in ("", "[lints.rust]\nwarnings = 'deny'\n"):
-        _ = (tmp_path / engine).write_text(text, encoding="utf-8")
-        found = FrozenList(lint_findings(graph, root=tmp_path))
-        assert FrozenList(f.path for f in found) == (engine,)
+    found = check_inventory(
+        WORKSPACE,
+        ledger=CRATE_TABLE,
+        load=lambda path: text if path == engine else INHERITED,
+    )
+    assert FrozenList(f.path for f in found) == (engine,)
 
 
 def test_crate_inventory_matches_workspace_member_edges() -> None:

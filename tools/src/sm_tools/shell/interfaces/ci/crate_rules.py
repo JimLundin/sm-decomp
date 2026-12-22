@@ -1,7 +1,7 @@
 import sys
 from pathlib import Path, PurePosixPath
 from typing import Final
-lazy from collections.abc import Iterator
+lazy from collections.abc import Callable, Iterator
 
 from checks.base.schema import FrozenTomlValue
 from checks.languages.judging import readable_texts
@@ -16,6 +16,7 @@ from sm_tools.core.ci.crate_rules import (
     inventory_findings,
     source_findings,
 )
+from sm_tools.core.repository.cargo_graph import Resolved
 from sm_tools.shell.application.decoding import decoded, toml_bytes
 from sm_tools.shell.application.io import read_bytes, read_text
 from sm_tools.shell.application.process import output
@@ -81,14 +82,20 @@ def dependencies(data: bytes) -> OrderedMapping[str, FrozenOrderedSet[str]]:
     )
 
 
-def lint_findings(graph: Graph, *, root: Path) -> Iterator[Finding]:
+def lint_findings(
+    graph: Graph,
+    *,
+    load: Callable[[PurePosixPath], str],
+) -> Iterator[Finding]:
     for member in graph.members:
-        node = graph.nodes.get(member)
-        if node is None or node.path is None:
-            message = f"cargo metadata omitted the manifest for {member}"
-            raise ValueError(message)
-        path = PurePosixPath(node.path) / "Cargo.toml"
-        package = decoded(manifest(read_text(root / path)), str(path))
+        match graph.nodes.get(member):
+            case Resolved(path=str() as folder):
+                path = PurePosixPath(folder) / "Cargo.toml"
+            case _:
+                message = f"cargo metadata omitted the manifest for {member}"
+                raise ValueError(message)
+        text = load(path)
+        package = decoded(manifest(text), str(path))
         if not package.inherits_lints():
             yield Finding(
                 path=path,
@@ -98,14 +105,28 @@ def lint_findings(graph: Graph, *, root: Path) -> Iterator[Finding]:
             )
 
 
-@catching(OSError, ValueError)
-def collect_inventory(root: Path) -> FrozenList[Finding]:
-    graph = read_graph(cargo_metadata(root, "--locked", "--all-features"))
-    table = dependencies(read_bytes(root / LEDGER))
+def check_inventory(
+    metadata: str,
+    *,
+    ledger: bytes,
+    load: Callable[[PurePosixPath], str],
+) -> FrozenList[Finding]:
+    graph = read_graph(metadata)
+    table = dependencies(ledger)
     return FrozenList((
         *inventory_findings(graph, table=table),
-        *lint_findings(graph, root=root),
+        *lint_findings(graph, load=load),
     ))
+
+
+@catching(OSError, ValueError)
+def collect_inventory(root: Path) -> FrozenList[Finding]:
+    metadata = cargo_metadata(root, "--locked", "--all-features")
+    return check_inventory(
+        metadata,
+        ledger=read_bytes(root / LEDGER),
+        load=lambda path: read_text(root / path),
+    )
 
 
 def main() -> int:

@@ -342,7 +342,7 @@ def source_checks(
         return run_checks(standards, environment, cwd=checkout)
 
 
-def isolated_environment() -> FrozenOrderedDict[str, str]:
+def isolated_environment() -> OrderedMapping[str, str]:
     return FrozenOrderedDict(
         (name, value)
         for name, value in os.environ.items()
