@@ -463,8 +463,8 @@ impl State {
 
         self.prepare_play_tiles(room_video, uploads, (content, &camera, shaken.front, sinks));
 
-        self.samus
-            .played(selected.movement, &her, JumpButton::of(inputs.held));
+        let samus = selected.movement;
+        self.samus.played(samus, &her, JumpButton::of(inputs.held));
         self.station.pad_and_cover = selected.pad_and_cover;
         self.camera = camera;
         self.passage.doors = door_state;
