@@ -28,7 +28,7 @@ impl Body {
     fn validate_frames(&self, entry: &FigureClip) -> Result<(), InvalidContent> {
         if let Some(step) = (0..=u8::MAX)
             .map(Step)
-            .take(entry.clip.program().0.len())
+            .take(entry.clip.program().steps().len())
             .find(|&step| !matches!(entry.clip.frame(step), Some(frame) if self.frame_fits(frame)))
         {
             return Err(InvalidContent::BodyFrame(BodyLook {

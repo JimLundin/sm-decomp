@@ -1134,7 +1134,7 @@ fn door_due_to_open(program: &DoorProgram) -> StationActor {
     let variant = DoorVariant::DoorRight;
     let index = program
         .rows()
-        .0
+        .steps()
         .iter()
         .position(|row| {
             matches!(row, Step::Show { shows, .. }

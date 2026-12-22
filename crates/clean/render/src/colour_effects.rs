@@ -63,7 +63,7 @@ impl ColourEffect {
         first_colour: u8,
         program: Program<Clip<Vec<Colour>>>,
     ) -> Result<Self, BrokenContent> {
-        let Some((ending, shows)) = program.0.split_last() else {
+        let Some((ending, shows)) = program.steps().split_last() else {
             return Err(BrokenContent::NoSamples);
         };
         if !matches!(ending, Step::End | Step::Goto(StepIndex(0))) {

@@ -70,7 +70,7 @@ fn figure<'a>(wram: &[u8], content: &'a Content) -> Result<&'a Imported, Outcome
         .get(imported.figure)
         .ok_or_else(|| data_failure(None, "standing clip content"))?;
     if clip.marks != player::appearance::ClipMarks::default()
-        || clip.program().0.iter().any(|row| {
+        || clip.program().steps().iter().any(|row| {
             !matches!(
                 row,
                 types::program::Step::Show { .. }

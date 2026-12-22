@@ -129,7 +129,7 @@ fn reading_an_overlay_requires_one_show_and_its_return() {
     round_trip(overlay.clone());
 
     let mut rows = overlay.rows().clone();
-    rows.0.insert(0, rows.0[0].clone());
+    rows.0.insert(0, rows.steps()[0].clone());
     rejected::<OverlayProgram>(rows, "invalid overlay program");
     let mut overlay_rows = overlay.rows().clone();
     let _ = overlay_rows.0.pop();

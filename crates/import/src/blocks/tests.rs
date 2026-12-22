@@ -162,7 +162,7 @@ fn the_games_reactions_import_with_their_marks() {
         let steps = [Script::Broken, Script::Touched, Script::Revealed]
             .into_iter()
             .flat_map(|script| {
-                (0..reaction.rows.scripts[script].0.len()).map(move |step| (script, step))
+                (0..reaction.rows.scripts[script].steps().len()).map(move |step| (script, step))
             });
         for (script, step) in steps {
             let position = places.position_of(id, script, step).unwrap();

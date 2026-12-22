@@ -18,7 +18,7 @@ pub struct EncounterContent {
 impl EncounterContent {
     #[must_use]
     pub fn accepts_brain(&self) -> bool {
-        let Some((Step::Goto(StepIndex(0)), shows)) = self.brain.0.split_last() else {
+        let Some((Step::Goto(StepIndex(0)), shows)) = self.brain.steps().split_last() else {
             return false;
         };
         !shows.is_empty() && shows.iter().all(|step| matches!(step, Step::Show { .. }))

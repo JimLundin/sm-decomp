@@ -43,7 +43,7 @@ impl BabyFigure {
     pub fn step(self, program: &BabyProgram) -> Option<StepIndex> {
         program
             .rows()
-            .0
+            .steps()
             .iter()
             .position(|row| matches!(row, Step::Show { shows, .. } if shows.figure == self))
             .map(StepIndex)
@@ -139,19 +139,19 @@ impl BabyProgram {
 }
 
 fn valid_rows(rows: &Program<BabyFamily>) -> bool {
-    let allowed = rows.0.iter().all(|row| {
+    let allowed = rows.steps().iter().all(|row| {
         matches!(
             row,
             Step::Show { .. } | Step::Family(_) | Step::Goto(_) | Step::Signal(_)
         )
     });
     let choices = rows
-        .0
+        .steps()
         .iter()
         .filter(|row| matches!(row, Step::Family(_)))
         .count();
     let shows = rows
-        .0
+        .steps()
         .iter()
         .filter(|row| matches!(row, Step::Show { .. }))
         .count();
@@ -270,7 +270,7 @@ impl Baby {
         let At::On(step) = cursor.at else {
             return None;
         };
-        let Step::Show { shows, hold } = program.rows().0.get(step.0)? else {
+        let Step::Show { shows, hold } = program.rows().steps().get(step.0)? else {
             return None;
         };
         if cursor.counter.is_some() || cursor.hold > *hold {

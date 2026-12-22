@@ -304,7 +304,7 @@ fn assert_same_playback(base: &Clip, replacement: &Clip) {
     assert_eq!(base.marks, replacement.marks);
     let playback = |clip: &Clip| {
         clip.program()
-            .0
+            .steps()
             .iter()
             .map(|step| match step {
                 Row::Show { hold, .. } => player::appearance::AppearanceProgram::show(*hold, None),

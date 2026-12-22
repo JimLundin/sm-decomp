@@ -142,7 +142,7 @@ fn drawing_id(draw: &SceneDrawDescription, scene: &ExplosionScene) -> Option<Dra
         DrawSubject::Backdrop(frame) => (&sky.backdrop.drawings[frame], Draw::Backdrop(frame)),
         DrawSubject::Burst(id) => {
             let track = &scene.tracks[id.group];
-            let mut samples = track.program().0.iter().enumerate().filter(|(_, step)| {
+            let mut samples = track.program().steps().iter().enumerate().filter(|(_, step)| {
                 matches!(step, Step::Show { shows: BurstShow::Drawing(art), .. } if art.reference == draw.drawing)
             });
             let (index, _) = samples.next()?;

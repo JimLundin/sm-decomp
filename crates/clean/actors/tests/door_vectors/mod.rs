@@ -36,7 +36,7 @@ fn row_index(
     phase: Phase,
     matches_variant: impl Fn(DoorVariant) -> bool,
 ) -> Option<StepIndex> {
-    rows.0
+    rows.steps()
         .iter()
         .enumerate()
         .find_map(|(index, row)| match row {
@@ -245,7 +245,7 @@ impl DoorEdit {
             }
             Self::NearEntryLoop { variant, admitted } => {
                 let at = entries[variant];
-                let starting = target_of_jump(&rows.0[at.0]);
+                let starting = target_of_jump(&rows.steps()[at.0]);
                 rows.0[at.0] = Step::Family(DoorChoice {
                     when: DoorCondition::SamusNear,
                     then: at,
@@ -260,8 +260,8 @@ impl DoorEdit {
                 admitted,
             } => {
                 let at = entries[variant];
-                let starting = target_of_jump(&rows.0[at.0]);
-                let detour = StepIndex(rows.0.len());
+                let starting = target_of_jump(&rows.steps()[at.0]);
+                let detour = StepIndex(rows.steps().len());
                 rows.0.push(Step::Family(DoorChoice {
                     when: second,
                     then: starting,
@@ -281,7 +281,7 @@ impl DoorEdit {
                 admitted,
             } => {
                 let show = row_index(&rows, phase(name, None), |other| other == variant).unwrap();
-                check_ridley_draw(&rows.0[show.0], ridley_draw, admitted);
+                check_ridley_draw(&rows.steps()[show.0], ridley_draw, admitted);
                 return;
             }
             Self::HoldRole {
@@ -321,7 +321,7 @@ fn replace_opening_signals(rows: &mut Program<DoorFamily>, show: StepIndex, coun
     let opening = first_cue.next();
     assert!(matches!(rows.0[opening.0], Step::Show { shows, .. }
         if shows.presentation().phase == Phase::Opening(Quarter::First)));
-    let entrance = StepIndex(rows.0.len());
+    let entrance = StepIndex(rows.steps().len());
     rows.0
         .extend(std::iter::repeat_n(Step::Signal(OpeningSound), count));
     rows.0.push(Step::Goto(opening));

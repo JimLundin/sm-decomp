@@ -257,16 +257,20 @@ impl DoorProgram {
         entries: EnumMap<DoorVariant, StepIndex>,
         rows: Program<DoorFamily>,
     ) -> Option<Self> {
-        let within = |at: StepIndex| at.0 < rows.0.len();
-        let rows_fit = rows.0.iter().enumerate().all(|(index, row)| match row {
-            Step::Show { shows, hold } => {
-                hold.fits(shows.presentation.phase) && within(StepIndex(index).next())
-            }
-            Step::Signal(_) => within(StepIndex(index).next()),
-            Step::Goto(to) => within(*to),
-            Step::Family(choice) => within(choice.then) && within(choice.otherwise),
-            Step::End | Step::Repeat { .. } | Step::Spawn(_) => false,
-        });
+        let within = |at: StepIndex| at.0 < rows.steps().len();
+        let rows_fit = rows
+            .steps()
+            .iter()
+            .enumerate()
+            .all(|(index, row)| match row {
+                Step::Show { shows, hold } => {
+                    hold.fits(shows.presentation.phase) && within(StepIndex(index).next())
+                }
+                Step::Signal(_) => within(StepIndex(index).next()),
+                Step::Goto(to) => within(*to),
+                Step::Family(choice) => within(choice.then) && within(choice.otherwise),
+                Step::End | Step::Repeat { .. } | Step::Spawn(_) => false,
+            });
         let program = Self { entries, rows };
         if rows_fit && program.admits_turns() {
             Some(program)
@@ -280,7 +284,7 @@ impl DoorProgram {
             self.admits_entrance(variant, At::Before(entry), Phase::Placed)
                 && self
                     .rows
-                    .0
+                    .steps()
                     .iter()
                     .enumerate()
                     .all(|(index, row)| match row {

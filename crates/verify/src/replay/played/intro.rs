@@ -853,7 +853,7 @@ fn lag_observations(part: Part) -> Result<Vec<Observation>, Outcome> {
 
 fn repeat_times(content: &IntroContent) -> Option<u16> {
     content.baby[BabyScript::Examination]
-        .0
+        .steps()
         .iter()
         .find_map(|step| match step {
             Step::Repeat { times, .. } => Some(times.get()),

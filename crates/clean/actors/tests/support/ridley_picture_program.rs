@@ -343,7 +343,7 @@ pub(super) fn phase(name: RidleyPhaseName, wait: Option<u8>) -> RidleyPhase {
 
 fn step_index(kind: PictureProgramKind, row: RowName, rows: &Program<PictureFamily>) -> StepIndex {
     let ordinal = match (kind, row) {
-        (_, RowName::BeyondEnd) => return StepIndex(rows.0.len()),
+        (_, RowName::BeyondEnd) => return StepIndex(rows.steps().len()),
         (PictureProgramKind::Roar, RowName::Cue) => {
             return step_matching(rows, |step| {
                 matches!(step, Step::Signal(PictureSignal::Roar))
@@ -367,7 +367,7 @@ fn step_index(kind: PictureProgramKind, row: RowName, rows: &Program<PictureFami
         _ => panic!("{row:?} is not in {kind:?}"),
     };
     StepIndex(
-        rows.0
+        rows.steps()
             .iter()
             .enumerate()
             .filter(|(_, step)| matches!(step, Step::Show { .. }))
@@ -381,7 +381,7 @@ fn step_matching(
     rows: &Program<PictureFamily>,
     predicate: impl FnMut(&Step<PictureFamily>) -> bool,
 ) -> StepIndex {
-    StepIndex(rows.0.iter().position(predicate).unwrap())
+    StepIndex(rows.steps().iter().position(predicate).unwrap())
 }
 
 impl ShowRow {
@@ -460,7 +460,7 @@ impl Snapshot {
             y: Wrapping(speed_y),
         };
         let step = BabyFigure::Fidget(0).step(&content.baby_program).unwrap();
-        let Step::Show { hold, .. } = content.baby_program.rows().0[step.0] else {
+        let Step::Show { hold, .. } = content.baby_program.rows().steps()[step.0] else {
             panic!("the fixture starts on the first fidget show");
         };
         ridley.baby = Baby {
@@ -871,7 +871,9 @@ pub(crate) fn check_look_ownership(mut content: RidleyContent) {
     ridley.picture = Some(RidleyPicture {
         program,
         progress: PictureProgress::Timed(Cursor {
-            at: At::On(StepIndex(content.picture_program(program).rows().0.len())),
+            at: At::On(StepIndex(
+                content.picture_program(program).rows().steps().len(),
+            )),
             hold: Frames::ONE,
             counter: None,
         }),

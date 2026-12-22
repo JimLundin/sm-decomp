@@ -104,13 +104,13 @@ impl Reaction {
     #[must_use]
     pub fn regrows(&self, script: Script) -> bool {
         self.scripts[script]
-            .0
+            .steps()
             .contains(&Step::Family(OwnStep::Regrow))
     }
 }
 
 fn check_show_holds(script: Script, program: &Program<Blocks>) -> Result<(), ContentRefusal> {
-    for (index, step) in program.0.iter().enumerate() {
+    for (index, step) in program.steps().iter().enumerate() {
         if let Step::Show { hold, .. } = step
             && content_frames(hold.get()).is_none()
         {

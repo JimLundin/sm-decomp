@@ -263,12 +263,12 @@ impl SavedRow {
             Self::Control(ControlRow::Return) => StepIndex(
                 program
                     .rows()
-                    .0
+                    .steps()
                     .iter()
                     .position(|step| matches!(step, Step::Goto(_)))
                     .unwrap(),
             ),
-            Self::Control(ControlRow::BeyondEnd) => StepIndex(program.rows().0.len()),
+            Self::Control(ControlRow::BeyondEnd) => StepIndex(program.rows().steps().len()),
         }
     }
 }

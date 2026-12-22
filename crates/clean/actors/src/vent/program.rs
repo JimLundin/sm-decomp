@@ -89,7 +89,7 @@ impl VentProgram {
                 hold: VentHold::Rest,
             },
             Step::Goto(FIRST_SHOW),
-        ] = rows.0.as_slice()
+        ] = rows.steps()
             && visible.len() == PUFF_FIGURES
             && visible.iter().all(|row| {
                 matches!(
@@ -173,7 +173,7 @@ impl VentProgram {
         else {
             return None;
         };
-        match self.rows().0.get(at.0)? {
+        match self.rows().steps().get(at.0)? {
             Step::Show {
                 shows: VentImage::Puff(figure),
                 hold: VentHold::Authored(authored),

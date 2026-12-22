@@ -37,7 +37,7 @@ fn checked_warning_imports_from_the_cartridge() {
         97
     );
     assert_eq!(art.foreground.len(), 8);
-    let (end, rows) = art.english.cells.0.split_last().unwrap();
+    let (end, rows) = art.english.cells.steps().split_last().unwrap();
     assert_eq!(*end, Step::End);
     assert_eq!(rows.len(), 58);
     let mut printed = 0;
@@ -98,7 +98,7 @@ fn blanks_keep_their_hold_and_leave_the_next_stroke_armed() {
             hold: letter,
         },
         Step::End,
-    ] = english.cells.0.as_slice()
+    ] = english.cells.steps()
     else {
         panic!("expected a silent letter, a pause and an audible letter")
     };

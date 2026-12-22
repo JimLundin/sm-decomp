@@ -320,11 +320,11 @@ enum ProgramRow {
 impl ProgramRow {
     fn index(&self, program: &BabyProgram) -> StepIndex {
         match self {
-            Self::BeyondEnd => StepIndex(program.rows().0.len()),
+            Self::BeyondEnd => StepIndex(program.rows().steps().len()),
             Self::Choice => StepIndex(
                 program
                     .rows()
-                    .0
+                    .steps()
                     .iter()
                     .position(|row| matches!(row, Step::Family(_)))
                     .unwrap(),
@@ -332,7 +332,7 @@ impl ProgramRow {
             Self::FirstGlowColour => StepIndex(
                 program
                     .rows()
-                    .0
+                    .steps()
                     .iter()
                     .position(|row| matches!(row, Step::Signal(BabySignal::Colours(_))))
                     .unwrap(),
@@ -423,7 +423,7 @@ impl RefusedBaby {
 
 fn named_show(figure: BabyFigure, rows: &Program<BabyFamily>) -> StepIndex {
     StepIndex(
-        rows.0
+        rows.steps()
             .iter()
             .position(|row| matches!(row, Step::Show { shows, .. } if shows.figure == figure))
             .unwrap(),
@@ -442,12 +442,12 @@ impl NamedRow {
         match self {
             Self::FirstFidget => named_show(BabyFigure::Fidget(0), rows),
             Self::Choice => StepIndex(
-                rows.0
+                rows.steps()
                     .iter()
                     .position(|row| matches!(row, Step::Family(_)))
                     .unwrap(),
             ),
-            Self::BeyondEnd => StepIndex(rows.0.len()),
+            Self::BeyondEnd => StepIndex(rows.steps().len()),
         }
     }
 }

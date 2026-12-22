@@ -43,7 +43,7 @@ pub struct WarningEnglishProgram {
 impl WarningEnglishProgram {
     #[must_use]
     pub fn is_admissible(&self) -> bool {
-        let Some((Step::End, shows @ [_, ..])) = self.cells.0.split_last() else {
+        let Some((Step::End, shows @ [_, ..])) = self.cells.steps().split_last() else {
             return false;
         };
         shows.iter().all(Self::show_fits_plane)

@@ -159,13 +159,13 @@ fn lift_show(rows: &Program<PictureFamily>) -> Option<StepIndex> {
             ..
         },
         ..,
-    ] = rows.0.as_slice()
+    ] = rows.steps()
     else {
         return None;
     };
     let mut hops = 0_usize;
     let mut lift = None;
-    for (index, row) in rows.0.iter().enumerate().skip(1) {
+    for (index, row) in rows.steps().iter().enumerate().skip(1) {
         let show = StepIndex(index).next();
         let enters_timed_show = matches!(
             rows.0.get(show.0),
@@ -182,7 +182,7 @@ fn lift_show(rows: &Program<PictureFamily>) -> Option<StepIndex> {
             Step::Show {
                 hold: PictureHold::Settled,
                 ..
-            } if show.0 == rows.0.len() => {
+            } if show.0 == rows.steps().len() => {
                 return lift;
             }
             Step::Signal(PictureSignal::Hop(_)) if hops < HOPS && enters_timed_show => {
@@ -240,7 +240,7 @@ impl RidleyPictureProgram {
         let (step, _, runs) = self.held_show(progress)?;
         let number = self
             .rows
-            .0
+            .steps()
             .iter()
             .take(step.next().0)
             .filter(|row| matches!(row, Step::Show { .. }))
@@ -258,10 +258,10 @@ impl RidleyPictureProgram {
                 hold,
                 counter: None,
             }) => (index, Some(hold)),
-            PictureProgress::Settled => (StepIndex(self.rows.0.len().checked_sub(1)?), None),
+            PictureProgress::Settled => (StepIndex(self.rows.steps().len().checked_sub(1)?), None),
             PictureProgress::Timed(_) => return None,
         };
-        let Step::Show { shows, hold } = self.rows.0.get(index.0)? else {
+        let Step::Show { shows, hold } = self.rows.steps().get(index.0)? else {
             return None;
         };
         let runs = match (*hold, remaining) {
@@ -309,7 +309,7 @@ impl RidleyPictureProgram {
         let At::On(step) = after.at else {
             return None;
         };
-        let Step::Show { hold, .. } = self.rows.0.get(step.0)? else {
+        let Step::Show { hold, .. } = self.rows.steps().get(step.0)? else {
             return None;
         };
         let signals = ran.handed.into_iter().filter_map(|event| match event {

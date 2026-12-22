@@ -236,7 +236,7 @@ fn flashback_checkpoint_is_bound_to_its_imported_shows() {
     let current = admit(shown, &art).unwrap();
     let saved = current.save().unwrap();
     assert_eq!(current.restore_from(&saved).unwrap(), current);
-    let control = StepIndex(art.scene.brain.0.len() - 1);
+    let control = StepIndex(art.scene.brain.steps().len() - 1);
     for invalid in [
         clip::START,
         Cursor {

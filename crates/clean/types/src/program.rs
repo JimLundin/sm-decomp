@@ -239,7 +239,7 @@ struct ProgramTurn<'p, F: Family> {
 
 impl<F: Family> ProgramTurn<'_, F> {
     fn take(&mut self, at: StepIndex, walk: &mut Walk, owner: &mut impl Owner<F>) -> Went {
-        let Some(step) = self.program.0.get(at.0) else {
+        let Some(step) = self.program.steps().get(at.0) else {
             return Went::Ends;
         };
         match step {
@@ -264,6 +264,11 @@ impl<F: Family> ProgramTurn<'_, F> {
 }
 
 impl<F: Family> Program<F> {
+    #[must_use]
+    pub const fn steps(&self) -> &[Step<F>] {
+        self.0.as_slice()
+    }
+
     #[must_use]
     pub fn showing(&self, cursor: Cursor) -> Option<&F::Shows> {
         let At::On(step) = cursor.at else {

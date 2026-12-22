@@ -168,7 +168,7 @@ fn show(program: &DoorProgram, variant: DoorVariant, phase: Phase) -> Result<At,
     }
     let mut found = program
         .rows()
-        .0
+        .steps()
         .iter()
         .enumerate()
         .filter_map(|(index, row)| {

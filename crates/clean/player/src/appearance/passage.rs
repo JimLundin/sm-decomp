@@ -85,7 +85,7 @@ fn wall_jump_spin(clip: Option<&Clip>, progress: ClipProgress) -> Result<Spin, P
 }
 
 fn wall_jump_sections(clip: &Clip) -> Option<Branch> {
-    let mut branches = clip.program().0.iter().filter_map(|row| {
+    let mut branches = clip.program().steps().iter().filter_map(|row| {
         if let program::Step::Family(Control::Branch(branch)) = row {
             Some(*branch)
         } else {

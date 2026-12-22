@@ -17,7 +17,7 @@ pub fn stepped<T: program::Row>(cursor: Cursor, clip: &Program<Clip<T>>) -> Opti
 }
 
 fn leading_holds<T: program::Row>(clip: &Program<Clip<T>>) -> impl Iterator<Item = u16> + '_ {
-    clip.0.iter().map_while(|step| match step {
+    clip.steps().iter().map_while(|step| match step {
         Step::Show { hold, .. } => Some(hold.get()),
         Step::Goto(_)
         | Step::Repeat { .. }

@@ -44,7 +44,7 @@ fn check_text(drawing: &mut [u16], cache: &mut Cache, row: &str, art: &Art) {
         done.vram[span.clone()] == drawing[span],
         "{row} carried heading cells"
     );
-    for (index, step) in art.english.cells.0.iter().enumerate() {
+    for (index, step) in art.english.cells.steps().iter().enumerate() {
         let types::program::Step::Show { shows, .. } = step else {
             continue;
         };

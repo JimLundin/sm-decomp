@@ -110,7 +110,7 @@ fn imports_the_six_actor_program_families_with_their_content() {
         9
     );
     assert_eq!(looks.pad_program.rows().0.len(), 3);
-    let Some(Step::Show { shows, .. }) = looks.overlay_program.rows().0.first() else {
+    let Some(Step::Show { shows, .. }) = looks.overlay_program.rows().steps().first() else {
         panic!("missing overlay show");
     };
     assert!(

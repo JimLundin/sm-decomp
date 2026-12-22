@@ -27,7 +27,7 @@ impl PadProgram {
         deserializer: D,
     ) -> Result<Program<Clip<AlternatingLook>>, D::Error> {
         let rows = Program::deserialize(deserializer)?;
-        if let Some((Step::Goto(FIRST_ROW), shows @ [_, ..])) = rows.0.split_last()
+        if let Some((Step::Goto(FIRST_ROW), shows @ [_, ..])) = rows.steps().split_last()
             && shows.iter().all(|row| matches!(row, Step::Show { .. }))
         {
             Ok(rows)

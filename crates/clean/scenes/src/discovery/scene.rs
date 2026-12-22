@@ -137,7 +137,7 @@ impl DiscoveryScene {
 
 impl ShellPictures {
     fn accepts_markers(&self) -> bool {
-        let Some((Step::End, shows)) = self.hatch.0.split_last() else {
+        let Some((Step::End, shows)) = self.hatch.steps().split_last() else {
             return false;
         };
         let latest = self.scatter_at.max(self.release_at);

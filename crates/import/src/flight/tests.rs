@@ -107,7 +107,7 @@ fn the_scene_is_read_where_its_code_holds_it() {
             hold: pause,
         },
         Step::End,
-    ] = scene.label.0.as_slice()
+    ] = scene.label.steps()
     else {
         panic!("the first step types a letter");
     };

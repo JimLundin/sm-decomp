@@ -342,7 +342,7 @@ pub(super) fn held_door(
 ) -> actors::door::CeresDoor {
     use types::program::{At, Cursor, Frames, StepIndex};
     let program = door_fixture::reference();
-    (0..program.rows().0.len())
+    (0..program.rows().steps().len())
         .map(|index| actors::door::CeresDoor {
             variant,
             position,

@@ -155,7 +155,7 @@ impl WarningRow {
                 PhaseName::Typing
             }
             WarningPhase::Typing(WarningTypingProgress::EarlyEnd(rest)) => {
-                row.consumed = Some(lettering.english.cells.0.len().saturating_sub(1));
+                row.consumed = Some(lettering.english.cells.steps().len().saturating_sub(1));
                 row.wait = Some(rest.get());
                 row.beat = lettering.silent_after.last().copied();
                 row.typing = Some(TypingProgress::EarlyEnd);
