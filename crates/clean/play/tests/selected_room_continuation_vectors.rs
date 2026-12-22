@@ -23,9 +23,9 @@ use types::{Facing, Pair, Position, WholeEnergy, fixed};
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
-    continuation: Vec<ContinuationVector>,
-    scroll: Vec<scroll::Vector>,
-    scroll_scope: Vec<scroll::scope::Vector>,
+    continuation: vector_file::NonEmpty<ContinuationVector>,
+    scroll: vector_file::NonEmpty<scroll::Vector>,
+    scroll_scope: vector_file::NonEmpty<scroll::scope::Vector>,
     #[serde(rename = "observation")]
     _recorded: IgnoredAny,
 }

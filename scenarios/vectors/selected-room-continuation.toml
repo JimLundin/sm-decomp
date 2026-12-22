@@ -64,14 +64,14 @@ cut = 164
 sample = "CompletedMovement"
 
 # Ordinary scroll continuations. Each [[scroll]] starts a fresh preset room.
-# `room.screens` lists the room's own rows, with O Open, S Short and C Closed.
+# `room.screens` lists the room's own rows, using Open, Short and Closed.
 # Shapes are in screens. The level is open air with the named scroll placement.
 # `room.heights` lists the camera's aim heights in pixels when not rising and when rising.
 # The scroll placement's cell and the screen it changes both use their room coordinates.
 # Positions and radii are in pixels. Vertical speed is in pixels per frame. A position
 # given in the seed or by a load has zero fractions. No buttons are held or pressed.
 # The player starts upright, falling and facing right, with zero horizontal speed.
-# Each cut supplies `player` as Admitted or Held and `blocks` as Runs or Paused.
+# Each cut supplies `player` as Admitted with parity or Held and `blocks` as Runs or Paused.
 # Admitted cuts run the real player turn on the room cells using the cut's parity.
 # Held cuts use the held player report through the same ordinary continuation entry.
 # Pass that report to Play before the block and camera visits. `requests` is the
@@ -94,12 +94,11 @@ sample = "CompletedMovement"
 id = "C-scroll-contact-runs"
 entries = ["OrdinaryRoomContinuation"]
 source = "constructed"
-room = { screens = ["OS", "CS"], heights = [106, 150], scroll = { cell = [7, 23], screen = [0, 1], becomes = "Open" } }
+room = { screens = [["Open", "Short"], ["Closed", "Short"]], heights = [106, 150], scroll = { cell = [7, 23], screen = [0, 1], becomes = "Open" } }
 before = { player = [128, 355], radius = [5, 21], downward_speed = 5, camera = [0, 240], remembered = [128, 355] }
 
 [[scroll.cut]]
-player = "Admitted"
-parity = "Even"
+player = { Admitted = "Even" }
 blocks = "Runs"
 requests = [
     { inside = [8, 23], point = "Bottom" },
@@ -111,9 +110,8 @@ requests = [
 expect = { player = [128, 360], third_kind = "Open", touched = "No", reserved = 0, camera = [0, 246], remembered = [128, 360] }
 
 [[scroll.cut]]
-load = { screens = ["O", "O"], heights = [104, 150], player = [128, 353], camera = [0, 250], remembered = [128, 353] }
-player = "Admitted"
-parity = "Even"
+load = { screens = [["Open"], ["Open"]], heights = [104, 150], player = [128, 353], camera = [0, 250], remembered = [128, 353] }
+player = { Admitted = "Even" }
 blocks = "Runs"
 requests = [
     { inside = [8, 23], point = "Bottom" },
@@ -128,12 +126,11 @@ expect = { player = [128, 358], third_kind = "Open", reserved = 0, camera = [0, 
 id = "C-scroll-contact-held"
 entries = ["OrdinaryRoomContinuation"]
 source = "constructed"
-room = { screens = ["OS", "CS"], heights = [106, 150], scroll = { cell = [7, 23], screen = [0, 1], becomes = "Open" } }
+room = { screens = [["Open", "Short"], ["Closed", "Short"]], heights = [106, 150], scroll = { cell = [7, 23], screen = [0, 1], becomes = "Open" } }
 before = { player = [128, 355], radius = [5, 21], downward_speed = 5, camera = [0, 240], remembered = [128, 355] }
 
 [[scroll.cut]]
-player = "Admitted"
-parity = "Even"
+player = { Admitted = "Even" }
 blocks = "Paused"
 requests = [
     { inside = [8, 23], point = "Bottom" },
@@ -152,9 +149,8 @@ requests = []
 expect = { player = [128, 360], third_kind = "Closed", touched = "Yes", reserved = 1, camera = [6, 235], remembered = [128, 360] }
 
 [[scroll.cut]]
-load = { screens = ["O", "O"], heights = [104, 150], player = [128, 353], camera = [0, 250], remembered = [128, 353] }
-player = "Admitted"
-parity = "Even"
+load = { screens = [["Open"], ["Open"]], heights = [104, 150], player = [128, 353], camera = [0, 250], remembered = [128, 353] }
+player = { Admitted = "Even" }
 blocks = "Runs"
 requests = [
     { inside = [8, 23], point = "Bottom" },
@@ -173,9 +169,8 @@ requests = []
 expect = { player = [128, 360], third_kind = "Open", touched = "No", reserved = 0, camera = [3, 238], remembered = [128, 360] }
 
 [[scroll.cut]]
-load = { screens = ["O", "O"], heights = [104, 150], player = [128, 353], camera = [0, 250], remembered = [128, 353] }
-player = "Admitted"
-parity = "Even"
+load = { screens = [["Open"], ["Open"]], heights = [104, 150], player = [128, 353], camera = [0, 250], remembered = [128, 353] }
+player = { Admitted = "Even" }
 blocks = "Runs"
 requests = [
     { inside = [8, 23], point = "Bottom" },
@@ -190,12 +185,11 @@ expect = { player = [128, 358], third_kind = "Open", reserved = 0, camera = [0, 
 id = "C-scroll-contact-centre"
 entries = ["OrdinaryRoomContinuation"]
 source = "constructed"
-room = { screens = ["OS", "CS"], heights = [106, 150], scroll = { cell = [8, 22], screen = [0, 1], becomes = "Open" } }
+room = { screens = [["Open", "Short"], ["Closed", "Short"]], heights = [106, 150], scroll = { cell = [8, 22], screen = [0, 1], becomes = "Open" } }
 before = { player = [128, 355], radius = [5, 21], downward_speed = 5, camera = [0, 240], remembered = [128, 355] }
 
 [[scroll.cut]]
-player = "Admitted"
-parity = "Even"
+player = { Admitted = "Even" }
 blocks = "Runs"
 requests = [
     { inside = [8, 23], point = "Bottom" },
@@ -210,12 +204,11 @@ expect = { player = [128, 360], third_kind = "Open", touched = "No", reserved = 
 id = "C-scroll-contact-top"
 entries = ["OrdinaryRoomContinuation"]
 source = "constructed"
-room = { screens = ["OS", "CS"], heights = [106, 150], scroll = { cell = [8, 20], screen = [0, 1], becomes = "Open" } }
+room = { screens = [["Open", "Short"], ["Closed", "Short"]], heights = [106, 150], scroll = { cell = [8, 20], screen = [0, 1], becomes = "Open" } }
 before = { player = [128, 355], radius = [5, 21], downward_speed = 5, camera = [0, 240], remembered = [128, 355] }
 
 [[scroll.cut]]
-player = "Admitted"
-parity = "Even"
+player = { Admitted = "Even" }
 blocks = "Runs"
 requests = [
     { inside = [8, 23], point = "Bottom" },
@@ -230,12 +223,11 @@ expect = { player = [128, 360], third_kind = "Closed", touched = "No", reserved 
 id = "C-scroll-centre-across-edge"
 entries = ["OrdinaryRoomContinuation"]
 source = "constructed"
-room = { screens = ["O", "O"], heights = [104, 150], scroll = { cell = [0, 23], screen = [0, 2], becomes = "Open" } }
+room = { screens = [["Open"], ["Open"]], heights = [104, 150], scroll = { cell = [0, 23], screen = [0, 2], becomes = "Open" } }
 before = { player = [256, 353], radius = [5, 21], downward_speed = 5, camera = [0, 250], remembered = [256, 353] }
 
 [[scroll.cut]]
-player = "Admitted"
-parity = "Even"
+player = { Admitted = "Even" }
 blocks = "Runs"
 movement = [
     { inside = [16, 23], point = "Bottom" },
@@ -257,12 +249,11 @@ expect = { player = [256, 358], third_kind = "Open", touched = "No", reserved = 
 id = "C-scroll-touch-across-wrap"
 entries = ["OrdinaryRoomContinuation"]
 source = "constructed"
-room = { screens = ["O", "C", "O", "O", "O", "O", "O", "O", "O", "O", "O", "O", "O", "O", "O", "O", "O", "O"], heights = [106, 150], scroll = { cell = [0, 279], screen = [0, 1], becomes = "Open" } }
+room = { screens = [["Open"], ["Closed"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"], ["Open"]], heights = [106, 150], scroll = { cell = [0, 279], screen = [0, 1], becomes = "Open" } }
 before = { player = [0, 355], radius = [5, 21], downward_speed = 5, camera = [0, 240], remembered = [0, 355] }
 
 [[scroll.cut]]
-player = "Admitted"
-parity = "Even"
+player = { Admitted = "Even" }
 blocks = "Runs"
 movement = [
     { inside = [0, 23], point = "Bottom" },
@@ -299,12 +290,12 @@ source = "constructed"
 kind = "Player"
 fixture = "C-scroll-contact-held"
 cases = [
-  { fixture = "C-scroll-contact-centre", player = "Admitted", pose = "Running", pad = ["Right", "Run"], expect = { result = "Visits", motion = [], third_kind = "Open" } },
-  { fixture = "C-scroll-contact-centre", player = "Admitted", pose = "Running", pad = ["Right", "Run"], boost = "Stage3", expect = { result = "Visits", motion = [], third_kind = "Open" } },
-  { player = "Admitted", switched_on = ["SpeedBooster"], expect = { result = "Movement" } },
-  { player = "Admitted", switched_on = ["ScrewAttack"], expect = { result = "Movement" } },
-  { player = "Admitted", boost = "Boosting", expect = { result = "Movement" } },
-  { player = "Admitted", figure = "ScrewAttack", expect = { result = "Movement" } },
+  { fixture = "C-scroll-contact-centre", player = { Admitted = "Even" }, pose = "Running", pad = ["Right", "Run"], expect = { result = "Visits", motion = [], third_kind = "Open" } },
+  { fixture = "C-scroll-contact-centre", player = { Admitted = "Even" }, pose = "Running", pad = ["Right", "Run"], boost = "Stage3", expect = { result = "Visits", motion = [], third_kind = "Open" } },
+  { player = { Admitted = "Even" }, switched_on = ["SpeedBooster"], expect = { result = "Movement" } },
+  { player = { Admitted = "Even" }, switched_on = ["ScrewAttack"], expect = { result = "Movement" } },
+  { player = { Admitted = "Even" }, boost = "Boosting", expect = { result = "Movement" } },
+  { player = { Admitted = "Even" }, figure = "ScrewAttack", expect = { result = "Movement" } },
   { player = "Held", restore = "Waiting", blocks = "Runs", switched_on = ["SpeedBooster", "ScrewAttack"], boost = "Boosting", expect = { result = "Visits", requests = [], motion = [], third_kind = "Open" } },
 ]
 
@@ -356,9 +347,9 @@ source = "constructed"
 kind = "Inside"
 fixture = "C-scroll-centre-across-edge"
 cases = [
-  { screens = ["O", "C", "O"], player_at = [4096, 355], scroll_cell = [0, 38], scroll_screen = [0, 1], expect = { result = "Inside", target = [0, 38], retained_kind = "Closed" } },
+  { screens = [["Open"], ["Closed"], ["Open"]], player_at = [4096, 355], scroll_cell = [0, 38], scroll_screen = [0, 1], expect = { result = "Inside", target = [0, 38], retained_kind = "Closed" } },
   { fixture = "C-scroll-contact-held", player_at = [8192, 355], expect = { result = "Inside", retained_kind = "Closed" } },
-  { screens = ["O", "C", "O"], player_at = [4096, 355], stand_ins = [{ cell = [0, 38], way = "Down", reach = -16 }], scroll_cell = [0, 22], scroll_screen = [0, 1], expect = { result = "Inside", target = [0, 22], retained_kind = "Closed" } },
-  { screens = ["O", "C", "O"], player_at = [4095, 355], scroll_cell = [15, 37], scroll_screen = [0, 1], expect = { result = "Visits", target = [15, 37], changed_kind = "Open" } },
+  { screens = [["Open"], ["Closed"], ["Open"]], player_at = [4096, 355], stand_ins = [{ cell = [0, 38], way = "Down", reach = -16 }], scroll_cell = [0, 22], scroll_screen = [0, 1], expect = { result = "Inside", target = [0, 22], retained_kind = "Closed" } },
+  { screens = [["Open"], ["Closed"], ["Open"]], player_at = [4095, 355], scroll_cell = [15, 37], scroll_screen = [0, 1], expect = { result = "Visits", target = [15, 37], changed_kind = "Open" } },
   { fixture = "C-scroll-touch-across-wrap", player_at = [8, 4096], scroll_cell = [0, 0], expect = { result = "Inside", target = [0, 0], retained_kind = "Closed" } },
 ]

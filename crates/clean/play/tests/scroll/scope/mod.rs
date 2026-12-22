@@ -11,11 +11,12 @@ use types::{
     Buttons, Cell, GridCell, InsidePoint, Item, Pair, Parity, Parts, ScreenKind, Set, Span,
     SpanCell, Way, World, button,
 };
+use vector_file::NonEmpty;
 
 use super::{
-    BodySize, Candidate, Carried, Contact, Installed, PlacementRow, PlayerVisit, Receivers,
-    Vector as ScrollVector, check_contacts, complete, movement_report, no_reactions, player_inputs,
-    position, start_running, vector, xy,
+    BodySize, Candidate, Carried, CheckpointName, Contact, FixtureName, Installed, PlacementRow,
+    PlayerVisit, Receivers, ScreenGrid, Vector as ScrollVector, check_contacts, complete,
+    movement_report, no_reactions, player_inputs, position, start_running, vector, xy,
 };
 
 #[derive(Deserialize)]
@@ -35,14 +36,14 @@ pub(crate) struct Scope<T> {
     _entries: Vec<String>,
     #[serde(rename = "source")]
     _source: super::Source,
-    fixture: String,
-    cases: Vec<T>,
+    fixture: FixtureName,
+    cases: NonEmpty<T>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PlayerCase {
-    fixture: Option<String>,
+    fixture: Option<FixtureName>,
     player: PlayerVisit,
     pose: Option<Action>,
     #[serde(default)]
@@ -51,7 +52,7 @@ pub(crate) struct PlayerCase {
     switched_on: Vec<Item>,
     boost: Option<BoostStage>,
     figure: Option<Sprite>,
-    restore: Option<String>,
+    restore: Option<CheckpointName>,
     blocks: Option<Run>,
     expect: Expect,
 }
@@ -65,8 +66,8 @@ enum Pad {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct GeometryCase {
-    fixture: Option<String>,
-    origins: Vec<Origin>,
+    fixture: Option<FixtureName>,
+    origins: NonEmpty<Origin>,
     stand_ins: Vec<StandIn>,
     #[serde(default)]
     solid: Vec<[u16; 2]>,
@@ -110,10 +111,10 @@ impl From<StandIn> for Placement {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PlacesCase {
-    origins: Vec<Origin>,
+    origins: NonEmpty<Origin>,
     player: Option<PlayerVisit>,
     blocks: Option<Run>,
-    scrolls: Vec<Scroll>,
+    scrolls: NonEmpty<Scroll>,
     reserved: usize,
     expect: Expect,
 }
@@ -135,8 +136,8 @@ enum Pending {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct InsideCase {
-    fixture: Option<String>,
-    screens: Option<Vec<String>>,
+    fixture: Option<FixtureName>,
+    screens: Option<ScreenGrid>,
     player_at: [u16; 2],
     scroll_cell: Option<[u16; 2]>,
     scroll_screen: Option<[u16; 2]>,
@@ -181,7 +182,7 @@ impl Vector {
 }
 
 impl<T> Scope<T> {
-    fn check(&self, check: impl Fn(&str, &str, &T)) {
+    fn check(&self, check: impl Fn(&str, &FixtureName, &T)) {
         for (number, case) in self.cases.iter().enumerate() {
             let label = format!("{} case {}", self.id, number.saturating_add(1));
             check(&label, &self.fixture, case);
@@ -229,10 +230,9 @@ pub(super) enum VisitRefusal {
 pub(super) fn report(
     carried: &Carried,
     body: &BodySize,
-    visit: PlayerVisit,
-    inputs: &PlayerFrame,
+    inputs: Option<&PlayerFrame>,
 ) -> Result<PlayerReport, VisitRefusal> {
-    let PlayerVisit::Admitted = visit else {
+    let Some(inputs) = inputs else {
         return Ok(carried.player.held());
     };
     admit_scroll_player(&carried.player, &inputs.items).map_err(VisitRefusal::Player)?;
@@ -314,8 +314,8 @@ impl Expect {
     }
 }
 
-fn check_player(label: &str, default: &str, case: &PlayerCase) {
-    let fixture = vector(case.fixture.as_deref().unwrap_or(default));
+fn check_player(label: &str, default: &FixtureName, case: &PlayerCase) {
+    let fixture = vector(&case.fixture.as_ref().unwrap_or(default).0);
     let (installed, mut carried, body) = fixture.start();
     if let Some(waiting) = &case.restore {
         carried = waiting_checkpoint(&fixture, carried, (&installed, &body), waiting);
@@ -326,16 +326,18 @@ fn check_player(label: &str, default: &str, case: &PlayerCase) {
     }
     carried.player.appearance.animation.stage = case.boost.unwrap_or(BoostStage::Stage0);
     carried.player.figure.sprite = case.figure.unwrap_or(Sprite::Plain);
-    let mut inputs = player_inputs(&carried, Parity::Even);
-    inputs.held = Buttons(
-        case.pad
-            .iter()
-            .fold(0, |bits, pad| bits | pad_button(pad).0),
-    );
-    inputs.items = case.switched_on.iter().copied().collect::<Set<_>>().into();
+    let mut prepared_inputs = case.player.inputs(&carried);
+    if let Some(inputs) = &mut prepared_inputs {
+        inputs.held = Buttons(
+            case.pad
+                .iter()
+                .fold(0, |bits, pad| bits | pad_button(pad).0),
+        );
+        inputs.items = case.switched_on.iter().copied().collect::<Set<_>>().into();
+    }
     let mut receivers =
         Receivers::new(&installed, carried.camera, case.blocks.unwrap_or(Run::Runs));
-    let prepared = report(&carried, &body, case.player, &inputs);
+    let prepared = report(&carried, &body, prepared_inputs.as_ref());
     if case.expect.result == ResultKind::Visits {
         let completed = visit(&mut receivers, carried, prepared.expect(label), label);
         case.expect.completed(label, &completed, &receivers);
@@ -380,22 +382,25 @@ fn waiting_checkpoint(
     fixture: &ScrollVector,
     carried: Carried,
     (installed, body): (&Installed, &BodySize),
-    name: &str,
+    name: &CheckpointName,
 ) -> Carried {
-    let cut = fixture.cut.first().unwrap();
-    assert_eq!(cut.save.as_deref(), Some(name));
-    let inputs = player_inputs(&carried, cut.parity.unwrap());
-    let moved = report(&carried, body, cut.player, &inputs).unwrap();
+    let cut = fixture.cut.first();
+    assert_eq!(cut.save.as_ref(), Some(name));
+    let inputs = cut
+        .player
+        .inputs(&carried)
+        .expect("waiting begins with a player visit");
+    let moved = report(&carried, body, Some(&inputs)).unwrap();
     let mut receivers = Receivers::new(installed, carried.camera, cut.blocks);
-    let waiting = visit(&mut receivers, carried, moved, name);
+    let waiting = visit(&mut receivers, carried, moved, &name.0);
     let restored = Origin::Restored.carry(waiting);
     restored.blocks.admit_scroll(&no_reactions()).unwrap();
     assert_eq!(reserved_places(&restored), 1);
     restored
 }
 
-fn check_geometry(label: &str, default: &str, case: &GeometryCase) {
-    let mut fixture = vector(case.fixture.as_deref().unwrap_or(default));
+fn check_geometry(label: &str, default: &FixtureName, case: &GeometryCase) {
+    let mut fixture = vector(&case.fixture.as_ref().unwrap_or(default).0);
     if let Some(cell) = case.scroll_cell {
         fixture.room.scroll.as_mut().unwrap().cell = cell;
     }
@@ -441,7 +446,7 @@ fn check_geometry_origin(label: &str, fixture: &ScrollVector, case: &GeometryCas
         check_stand_in_answer(label, &carried, case.stand_ins[0].cell, target);
     }
     let inputs = player_inputs(&carried, Parity::Even);
-    let report = report(&carried, &body, PlayerVisit::Admitted, &inputs).expect(label);
+    let report = report(&carried, &body, Some(&inputs)).expect(label);
     let mut receivers = Receivers::new(&installed, carried.camera, Run::Runs);
     let completed = visit(&mut receivers, carried, report, label);
     case.expect.completed(label, &completed, &receivers);
@@ -477,8 +482,8 @@ fn check_stand_in_answer(label: &str, carried: &Carried, from: [u16; 2], target:
     );
 }
 
-fn check_places(label: &str, default: &str, case: &PlacesCase) {
-    let mut fixture = vector(default);
+fn check_places(label: &str, default: &FixtureName, case: &PlacesCase) {
+    let mut fixture = vector(&default.0);
     let placement = fixture.room.scroll.take().unwrap();
     for &origin in &case.origins {
         check_places_origin(
@@ -511,14 +516,11 @@ fn check_places_origin(
         return;
     }
     admitted.expect(label);
-    let inputs = player_inputs(&carried, Parity::Even);
-    let report = report(
-        &carried,
-        &body,
-        case.player.unwrap_or(PlayerVisit::Admitted),
-        &inputs,
-    )
-    .expect(label);
+    let inputs = case
+        .player
+        .unwrap_or(PlayerVisit::Admitted(Parity::Even))
+        .inputs(&carried);
+    let report = report(&carried, &body, inputs.as_ref()).expect(label);
     let mut receivers =
         Receivers::new(&installed, carried.camera, case.blocks.unwrap_or(Run::Runs));
     let completed = visit(&mut receivers, carried, report, label);
@@ -526,29 +528,25 @@ fn check_places_origin(
 }
 
 fn install_scroll_places(carried: &mut Carried, case: &PlacesCase, placement: &PlacementRow) {
-    let scrolls: Vec<_> = case
-        .scrolls
-        .iter()
-        .map(|scroll| Placement::Scroll {
-            cell: xy(scroll.cell),
+    for row in &case.scrolls {
+        let slot = carried
+            .blocks
+            .places
+            .0
+            .iter()
+            .rposition(|place| *place == Place::Free)
+            .expect("each authored scroll needs a place");
+        let scroll = Placement::Scroll {
+            cell: xy(row.cell),
             changes: vec![tilemap::ScreenChange {
                 screen: xy(placement.screen),
-                becomes: scroll.change,
+                becomes: row.change,
             }],
-        })
-        .collect();
-    carried.blocks.start_placements(&scrolls).unwrap();
-    let mounted = carried
-        .blocks
-        .places
-        .0
-        .iter_mut()
-        .rev()
-        .filter_map(|place| match place {
-            Place::Scroll(scroll) => Some(scroll),
-            Place::Free | Place::HeldUntilRun | Place::OtherPart | Place::Running(_) => None,
-        });
-    for (mounted, row) in mounted.zip(&case.scrolls) {
+        };
+        carried.blocks.start_placements(&[scroll]).unwrap();
+        let Place::Scroll(mounted) = &mut carried.blocks.places.0[slot] else {
+            panic!("the scroll did not take the highest free place");
+        };
         mounted.touched = match row.state {
             Pending::Touched => Touched::Yes,
             Pending::Untouched => Touched::No,
@@ -570,7 +568,7 @@ fn install_scroll_places(carried: &mut Carried, case: &PlacesCase, placement: &P
 fn assert_places_refusal(label: &str, case: &PlacesCase, actual: Result<(), ScrollUnsupported>) {
     let expected = match case.expect.result {
         ResultKind::DuplicatePlacement => {
-            ScrollUnsupported::DuplicatePlacement(xy(case.scrolls[0].cell))
+            ScrollUnsupported::DuplicatePlacement(xy(case.scrolls.first().cell))
         }
         ResultKind::PendingPlacement => ScrollUnsupported::PendingPlacement,
         other @ (ResultKind::Visits
@@ -582,8 +580,8 @@ fn assert_places_refusal(label: &str, case: &PlacesCase, actual: Result<(), Scro
     assert_eq!(actual, Err(expected), "{label}");
 }
 
-fn check_inside(label: &str, default: &str, case: &InsideCase) {
-    let mut fixture = vector(case.fixture.as_deref().unwrap_or(default));
+fn check_inside(label: &str, default: &FixtureName, case: &InsideCase) {
+    let mut fixture = vector(&case.fixture.as_ref().unwrap_or(default).0);
     if let Some(screens) = &case.screens {
         fixture.room.screens.clone_from(screens);
     }
@@ -606,7 +604,7 @@ fn check_inside(label: &str, default: &str, case: &InsideCase) {
     carried.blocks.admit_scroll(&no_reactions()).unwrap();
     let inputs = player_inputs(&carried, Parity::Even);
     check_movement_only_inside(label, &carried, case.expect.target);
-    let guarded = report(&carried, &body, PlayerVisit::Admitted, &inputs);
+    let guarded = report(&carried, &body, Some(&inputs));
     if case.expect.result == ResultKind::Inside {
         assert_inside_refusal(label, &carried, &body, &guarded);
         case.expect.retained(label, &installed, &carried);
