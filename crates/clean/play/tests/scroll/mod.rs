@@ -198,6 +198,16 @@ struct Installed {
     scroll: Option<(Cell, ScreenChange)>,
 }
 
+struct RoomInstallation {
+    installed: Installed,
+    blocks: tilemap::State,
+}
+
+struct Checkpoint {
+    installed: Installed,
+    carried: String,
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 struct Carried {
     player: player::State,
@@ -238,7 +248,7 @@ fn air() -> RoomCell {
 }
 
 impl RoomRow {
-    fn install(&self, preceding: Option<&Screens>) -> (Installed, tilemap::State) {
+    fn install(&self, preceding: Option<&Screens>) -> RoomInstallation {
         let ScreenGrid { size, preset } = &self.screens;
         let across = usize::from(size.across());
         let down = usize::from(size.down());
@@ -278,18 +288,36 @@ impl RoomRow {
             (cell, change)
         });
         blocks.admit_scroll(&no_reactions()).unwrap();
-        (Installed { room, scroll }, blocks)
+        RoomInstallation {
+            installed: Installed { room, scroll },
+            blocks,
+        }
     }
 }
 
 fn falling(at: Position, action: Action, speed: types::Fixed) -> player::State {
-    let mut player = player::State::appears(at, Facing::Right, energy());
-    player.figure.pose.action = action;
-    player.movement.pose = player.figure.pose;
-    player.movement.choices = Choices::starting_in(player.figure.pose);
-    player.movement.vertical.phase = Phase::Falling;
-    player.movement.vertical.speed = speed;
-    player
+    let player = player::State::appears(at, Facing::Right, energy());
+    let pose = Pose {
+        action,
+        ..player.figure.pose
+    };
+    player::State {
+        figure: Figure {
+            pose,
+            ..player.figure
+        },
+        movement: player::movement::Samus {
+            pose,
+            choices: Choices::starting_in(pose),
+            vertical: player::movement::Vertical {
+                phase: Phase::Falling,
+                speed,
+                ..player.movement.vertical
+            },
+            ..player.movement
+        },
+        ..player
+    }
 }
 
 struct BodySize {
@@ -601,14 +629,15 @@ fn check_contacts(label: &str, expected: &[Contact], actual: &[Request]) {
 fn complete(receivers: &mut Receivers<'_>, candidate: Candidate) -> Result<Carried, ScrollRefusal> {
     let samples = ordinary_samples(receivers, candidate)?;
     let finished = ordinary_doors(receivers, samples)?;
-    let mut carried = finished.candidate.carried;
-    carried.camera = finished.camera;
-    Ok(carried)
+    Ok(Carried {
+        camera: finished.camera,
+        ..finished.candidate.carried
+    })
 }
 
 impl Vector {
     fn start(&self) -> (Installed, Carried, BodySize) {
-        let (installed, blocks) = self.room.install(None);
+        let RoomInstallation { installed, blocks } = self.room.install(None);
         let before = &self.before;
         let carried = Carried {
             blocks,
@@ -629,13 +658,13 @@ impl Vector {
 
 pub(super) fn check(vector: &Vector) {
     let (mut installed, mut carried, body) = vector.start();
-    let mut saved = BTreeMap::new();
+    let mut saved = BTreeMap::<CheckpointName, Checkpoint>::new();
     for (number, cut) in vector.cut.iter().enumerate() {
         let label = format!("{} cut {}", vector.id.0, number.saturating_add(1));
         if let Some(name) = &cut.restore {
-            let (room, checkpoint): &(Installed, String) = &saved[name];
-            installed = room.clone();
-            carried = toml::from_str(checkpoint).unwrap();
+            let checkpoint = &saved[name];
+            installed = checkpoint.installed.clone();
+            carried = toml::from_str(&checkpoint.carried).unwrap();
             carried.blocks.admit_scroll(&no_reactions()).unwrap();
         }
         if let Some(load) = &cut.load {
@@ -644,13 +673,17 @@ pub(super) fn check(vector: &Vector) {
                 heights: load.heights,
                 scroll: None,
             };
-            (installed, carried.blocks) = next.install(Some(&carried.blocks.screens));
-            carried.player = falling(
-                position(load.player),
-                Action::Falling,
-                types::px(Wrapping(vector.before.downward_speed)),
-            );
-            carried.camera = viewport(load.camera, load.remembered);
+            let room = next.install(Some(&carried.blocks.screens));
+            installed = room.installed;
+            carried = Carried {
+                blocks: room.blocks,
+                player: falling(
+                    position(load.player),
+                    Action::Falling,
+                    types::px(Wrapping(vector.before.downward_speed)),
+                ),
+                camera: viewport(load.camera, load.remembered),
+            };
         }
         let inputs = cut.player.inputs(&carried);
         let report = scope::report(&carried, &body, inputs.as_ref()).expect(&label);
@@ -673,7 +706,10 @@ pub(super) fn check(vector: &Vector) {
         if let Some(name) = &cut.save {
             let _ = saved.insert(
                 name.clone(),
-                (installed.clone(), toml::to_string(&carried).unwrap()),
+                Checkpoint {
+                    installed: installed.clone(),
+                    carried: toml::to_string(&carried).unwrap(),
+                },
             );
         }
     }
@@ -758,7 +794,10 @@ fn a_floor_fit_look_reaches_the_scroll_owner_after_the_move() {
             becomes: ScreenKind::Open,
         }),
     };
-    let (installed, mut blocks) = room.install(None);
+    let RoomInstallation {
+        installed,
+        mut blocks,
+    } = room.install(None);
     lay_floor(&mut blocks, 12);
     let start = Pair {
         x: at(40, 173).x,
@@ -909,15 +948,18 @@ fn a_touch_refusal_asks_the_answered_room_cell_and_reports_the_geometric_questio
     let (installed, mut carried, body) = vector.start();
     let actual = installed.scroll.unwrap().0;
     let block = carried.blocks.cells.get_mut(actual).unwrap();
-    block.kind = CellKind::Reacting(ReactingKind {
-        reacts_to: ReactsTo::Touches,
-        body: ReactingBody::Block,
-    });
-    block.mark = Mark::Reacting(ReactingMark {
-        number: 0,
-        means: MarkMeaning::Inert,
-        inside: Inside::HoldsNoPlace,
-    });
+    *block = RoomCell {
+        kind: CellKind::Reacting(ReactingKind {
+            reacts_to: ReactsTo::Touches,
+            body: ReactingBody::Block,
+        }),
+        mark: Mark::Reacting(ReactingMark {
+            number: 0,
+            means: MarkMeaning::Inert,
+            inside: Inside::HoldsNoPlace,
+        }),
+        ..*block
+    };
     assert_eq!(
         player_report(&carried, &body, PlayerVisit::Admitted(Parity::Even)),
         Err(Unplayed::Refused(Refused {
@@ -941,8 +983,10 @@ fn a_pending_trigger_runs_while_both_player_and_camera_time_are_held() {
 
     let held_report = waiting.player.held();
     let stopped_at = waiting.camera.position();
-    let mut held = Receivers::new(&installed, waiting.camera, Run::Runs);
-    held.camera_time = camera::CameraTime::Stopped;
+    let mut held = Receivers {
+        camera_time: camera::CameraTime::Stopped,
+        ..Receivers::new(&installed, waiting.camera, Run::Runs)
+    };
     let resumed = complete(
         &mut held,
         Candidate {
