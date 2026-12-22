@@ -1,6 +1,6 @@
 import sys
 from pathlib import Path, PurePosixPath
-from typing import NotRequired, TypedDict, final
+from typing import Literal, NotRequired, TypedDict, final
 lazy from collections.abc import Callable, Iterator
 
 from std.codec import Json, JsonValue
@@ -71,6 +71,52 @@ def record_of(line: str) -> Record | None:
             return found
         case _:
             return None
+
+
+type AuditState = Literal["pending", "checked", "complete", "failed"]
+
+
+def audit_line(state: AuditState, line: str) -> AuditState:
+    found = record_of(line)
+    if found is None:
+        _ = sys.stderr.write(line)
+        return state
+    _ = sys.stdout.write(line)
+    match state, found:
+        case "pending", {
+            "record": "check",
+            "language": "rust",
+            "check": "rules",
+            "findings": findings,
+        }:
+            _ = sys.stderr.write(f"Rust source findings: {len(findings)}\n")
+            return (
+                "checked"
+                if not findings and found.get("status") == "passed"
+                else "failed"
+            )
+        case "checked", {"record": "run", "status": "passed", "errors": ()}:
+            return "complete"
+        case _:
+            return "failed"
+
+
+def rust_audit(
+    command: OrderedSequence[str],
+    *,
+    cwd: Path,
+    env: OrderedMapping[str, str],
+) -> int:
+    initial: AuditState = "pending"
+    state, status = folded_lines(
+        command, initial=initial, consume=audit_line, cwd=cwd, env=env
+    )
+    if status == 0 and state != "complete":
+        _ = sys.stderr.write(
+            "Missing or inconsistent Rust source audit result\n"
+        )
+        return 2
+    return status
 
 
 @final

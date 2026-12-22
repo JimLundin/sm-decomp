@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 from queue import SimpleQueue
 from subprocess import TimeoutExpired
-from typing import Final, NotRequired, TypedDict
+from typing import Final, Literal, NotRequired, TypedDict
 lazy from collections.abc import Callable
 
 from checks.runtime.installed_tools import read_pins
@@ -43,7 +43,7 @@ from sm_tools.shell.application.io import (
     text_output,
 )
 from sm_tools.shell.application.process import output, streamed, timed
-from sm_tools.shell.interfaces.ci.check_output import stream_checks
+from sm_tools.shell.interfaces.ci.check_output import rust_audit, stream_checks
 from sm_tools.shell.interfaces.ci.replay_data import (
     held_installation,
     installed,
@@ -301,10 +301,11 @@ def rust_source_checks(part: SourcePart) -> FrozenList[str]:
     return selected
 
 
-def fork_checks(
+def source_checks(
     checkout: Path,
     standards: str,
     *,
+    mode: Literal["fork", "rust-audit"],
     environment: OrderedMapping[str, str],
 ) -> int:
     config = checkout / "checks.toml"
@@ -317,7 +318,9 @@ def fork_checks(
     parts = FrozenList(
         FrozenOrderedDict.of({
             **part,
-            "checks": rust_source_checks(part),
+            "checks": FrozenList(("rules",))
+            if mode == "rust-audit"
+            else rust_source_checks(part),
         })
         if part.get("language") == "rust"
         else part
@@ -335,13 +338,19 @@ def fork_checks(
         if name not in FORK_OMISSIONS
     )
     with build_lock(checkout):
+        if mode == "rust-audit":
+            return rust_audit(
+                checks_command(standards, "run", "--static", "."),
+                cwd=checkout,
+                env=clean,
+            )
         return run_checks(standards, clean, cwd=checkout)
 
 
 def isolated_checks(
     standards: str,
     *,
-    source_only: bool = False,
+    mode: Literal["trusted", "fork", "rust-audit"] = "trusted",
     pins: Pins = PINS,
 ) -> int:
     with temporary_directory(prefix="sm-checks.") as folder:
@@ -372,8 +381,10 @@ def isolated_checks(
             for name, value in os.environ.items()
             if name not in {"GH_TOKEN", "GITHUB_TOKEN"}
         )
-        if source_only:
-            return fork_checks(checkout, standards, environment=environment)
+        if mode != "trusted":
+            return source_checks(
+                checkout, standards, mode=mode, environment=environment
+            )
         return checks(standards, cwd=checkout, env=environment, pins=pins)
 
 
@@ -599,13 +610,17 @@ def configured_step(command: str, arguments: OrderedSequence[str]) -> int:
         case "checks", ["--isolated"]:
             return isolated_checks(standards)
         case "checks", ["--isolated", "--source-only"]:
-            return isolated_checks(standards, source_only=True)
+            return isolated_checks(standards, mode="fork")
         case "required", []:
             return required(standards, nightly=False)
         case "required", ["--nightly"]:
             return required(standards, nightly=True)
         case _:
             return usage()
+
+
+def audit() -> int:
+    return isolated_checks(variable("STANDARDS"), mode="rust-audit")
 
 
 def main() -> int:
@@ -619,7 +634,13 @@ def main() -> int:
         case ["duplication", *bases] if len(bases) <= 1:
             base = next(iter(bases), "origin/main")
             return duplication(variable("STANDARDS"), base)
-        case ["verify" | "summary" | "current" | "named-cases" as command]:
+        case [
+            "verify"
+            | "summary"
+            | "current"
+            | "named-cases"
+            | "rust-audit" as command
+        ]:
             return simple_step(command)
         case ["prune-caches", family, key]:
             return prune_caches(family, key)
@@ -630,6 +651,7 @@ def main() -> int:
 def simple_step(command: object) -> int:
     handlers = FrozenOrderedDict.of({
         "verify": verify,
+        "rust-audit": audit,
         "named-cases": named_cases,
         "summary": summary,
         "current": current,

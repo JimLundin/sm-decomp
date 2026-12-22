@@ -18,3 +18,17 @@ Reimport after a ROM, schema or importer change.
 [Behaviour guide](docs/behaviours/README.md) · [Research](docs/behaviours/research/README.md)
 [Test inputs](docs/behaviours/cleanroom/DESIGN.md#tests-with-private-inputs)
 Original contributions are [MIT licensed](LICENSE). Super Metroid is a Nintendo trademark.
+
+## Rust source audit
+
+CI requires the shared workspace lints, separate test modules and exception checks.
+The [source audit](.github/workflows/rust-audit.yml) runs daily and on manual dispatch.
+It fails on any finding and saves the full report. Run it locally on committed HEAD
+with `STANDARDS` pointing to the external checkout pinned in [pyproject.toml](pyproject.toml).
+
+```sh
+uv run --locked --project tools ci-steps rust-audit > /tmp/rust-audit.jsonl
+```
+
+Use [repair lanes](docs/behaviours/cleanroom/PROCESS.md) for clean-room model changes.
+Restore `rules` to the Rust part in [checks.toml](checks.toml) when the audit passes.

@@ -531,6 +531,70 @@ if argv[11] == "verify":
 
 
 @pytest.mark.parametrize(
+    ("records", "status", "expected"),
+    FrozenList((
+        ((line("rules", "passed", language="rust"), terminal("passed")), 0, 0),
+        ((line("rules", "failed", language="rust"), terminal("failed")), 1, 1),
+        (
+            (
+                '{"record":"check","language":"rust","check":"rules","status":"passed","findings":[{"rule":"tuple-ours","message":"example"}]}',
+                terminal("passed"),
+            ),
+            0,
+            2,
+        ),
+        ((line("rules", "passed", language="rust"),), 0, 2),
+        ((line("lint", "passed", language="rust"), terminal("passed")), 0, 2),
+        ((), 0, 2),
+        ((), 7, 7),
+    )),
+)
+def test_rust_audit_requires_a_complete_isolated_rules_run(
+    tmp_path: Path,
+    records: OrderedSequence[str],
+    status: int,
+    expected: int,
+) -> None:
+    fixture_checkout(tmp_path)
+    config = tmp_path / "checks.toml"
+    _ = config.write_text("uncommitted", encoding="utf-8")
+    report = "".join(f"{record}\n" for record in records)
+    write_executable(
+        tmp_path / "uv",
+        f"""#!{executable}
+from os import environ
+from pathlib import Path
+from sys import argv
+from tomllib import loads
+assert argv[5:7] == ["--project", "/s/checks"]
+assert argv[10:] == ["checks", "run", "--static", "."]
+assert not {{"GH_TOKEN", "GITHUB_TOKEN", "SM_ROM", "SM_REPLAY_DATA"}} & environ.keys()
+rust, dashboard, python = loads(Path("checks.toml").read_text())["part"]
+assert rust["checks"] == ["rules"] and rust["path"] == "."
+assert python["checks"] == ["lint", "test"]
+assert "checks" not in dashboard
+assert str(Path.cwd().parent / "notes.git") in Path(".git/config").read_text()
+print({report!r}, end="")
+raise SystemExit({status})
+""",
+    )
+    done = command(
+        tmp_path,
+        "steps.simple_step('rust-audit')",
+        FrozenOrderedDict.of({
+            **required_environment(tmp_path, tmp_path / "missing"),
+            "GH_TOKEN": "fixture",
+            "GITHUB_TOKEN": "fixture",
+            "SM_ROM": "private-path",
+            "STANDARDS": "/s",
+        }),
+    )
+    assert done.returncode == expected, done.stderr
+    assert done.stdout == report
+    assert config.read_text(encoding="utf-8") == "uncommitted"
+
+
+@pytest.mark.parametrize(
     "part",
     FrozenList((
         SourcePart(language="rust"),
