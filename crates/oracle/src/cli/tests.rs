@@ -679,8 +679,8 @@ fn lua_lag_and_seed_callbacks_match_the_rust_readers() -> Result<(), String> {
         );
         match mode {
             None => check_no_seeds(sandbox.path()),
-            Some("form") => check_lag_seeds(sandbox.path(), &[2, 3]),
-            Some(_) => check_lag_seeds(sandbox.path(), &[2]),
+            Some("form") => check_lag_seeds(sandbox.path(), &[lag_seed(1, 2), lag_seed(2, 3)]),
+            Some(_) => check_lag_seeds(sandbox.path(), &[lag_seed(1, 2)]),
         }?;
     }
     Ok(())
@@ -694,14 +694,22 @@ fn check_no_seeds(directory: &Path) -> Result<(), String> {
     }
 }
 
-fn check_lag_seeds(directory: &Path, expected_frames: &[u64]) -> Result<(), String> {
+fn lag_seed(room_index: u32, frame: u16) -> RoomSeed {
+    RoomSeed {
+        room_index,
+        room: Room(0xDD58),
+        movie_frame: u64::from(frame),
+        nmi: Some(frame),
+    }
+}
+
+fn check_lag_seeds(directory: &Path, expected: &[RoomSeed]) -> Result<(), String> {
     use crate::record::room_seeds::RoomSeeds;
 
     let seeds = RoomSeeds::read_for(&directory.join("rooms.toml"), directory).unwrap();
-    assert_eq!(seeds.seed.len(), expected_frames.len(), "Lua seed count");
-    for (index, (seed, &frame)) in seeds.seed.iter().zip(expected_frames).enumerate() {
-        let ordinal = u32::try_from(index.strict_add(1)).unwrap();
-        check_lag_seed(seed, ordinal, frame);
+    assert_eq!(seeds.seed, expected, "Lua seed records");
+    for seed in expected {
+        let ordinal = seed.room_index;
         let wram = crate::seed::capture_wram(directory, ordinal).unwrap();
         check_fill(
             ordinal,
@@ -715,16 +723,6 @@ fn check_lag_seeds(directory: &Path, expected_frames: &[u64]) -> Result<(), Stri
         check_seed_memories(directory, ordinal)?;
     }
     Ok(())
-}
-
-fn check_lag_seed(seed: &RoomSeed, ordinal: u32, frame: u64) {
-    let expected = RoomSeed {
-        room_index: ordinal,
-        room: Room(0xDD58),
-        movie_frame: frame,
-        nmi: Some(u16::try_from(frame).unwrap()),
-    };
-    assert_eq!(seed, &expected);
 }
 
 fn lag_seed_mode(command: &mut std::process::Command, directory: &Path, mode: Option<&str>) {
