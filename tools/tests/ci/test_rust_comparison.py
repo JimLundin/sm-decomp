@@ -288,8 +288,8 @@ def test_internal_insertion_preserves_repeated_lines_when_order_is_unique() -> (
 def test_a_shared_closing_brace_cannot_hide_a_regression_in_another_function() -> (
     None
 ):
-    problem = "    risky().unwrap_or_default();"
-    clean = "    safe();"
+    problem = "    flagged statement"
+    clean = "    clean statement"
     before = _source("fn first() {", problem, "}", "fn last() {", clean, "}")
     after = _source("fn first() {", clean, "}", "fn last() {", problem, "}")
     result = compare_findings(

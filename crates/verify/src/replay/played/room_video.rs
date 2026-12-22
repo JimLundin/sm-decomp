@@ -387,8 +387,6 @@ fn compare_arrival(
 
 fn enemy_upload_progress(words: usize, cut: u64) -> Result<Observation, Outcome> {
     const FIELD: &str = "room-video.enemy-art-upload-progress";
-    // Each transfer publishes 0x400 words. The native source covers five transfers,
-    // and the live view returns a slice of VRAM, so both counts fit in i64.
     let transfers =
         i64::try_from(words / 0x400).map_err(|_| super::data_failure(Some(cut), FIELD))?;
     Ok(Observation::quantity(FIELD, transfers))

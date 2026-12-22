@@ -721,7 +721,6 @@ fn selected_runs(
         .iter()
         .filter(|selector| !listed.run.iter().any(|run| selects(selector, run)))
         .collect();
-    // The reviewed runner sends an empty string when no selectors were requested.
     if !asked.is_empty() && selectors.is_empty() {
         Err("SM_PLAYED contains no selectors".into())
     } else if !unknown.is_empty() {
