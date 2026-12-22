@@ -663,25 +663,30 @@ fn a_rumble_on_release_still_observes_the_hold() {
     let released = sender
         .apply(&[burst.into(), EffectWork::Release.into(), service])
         .unwrap();
-    assert_eq!(released[0].permission, OfferPermission::Disabled);
+    let joined = EffectOfferResult {
+        cue: CueId::ShaftExplosion,
+        occasion: EffectOccasion::Usual,
+        queue: group,
+        allowance: CueAllowance::Six,
+        waiting: SoundsWaiting::NONE,
+        permission: OfferPermission::Enabled,
+        result: EffectDisposition::Joined,
+    };
+    assert_eq!(
+        released,
+        [EffectOfferResult {
+            permission: OfferPermission::Disabled,
+            result: EffectDisposition::Disabled,
+            ..joined
+        }]
+    );
     assert_eq!(
         *sender.state(),
         SenderCheckpoint::new(OfferCurrent::ENABLED)
     );
 
     let served = sender.apply(&[burst.into(), service]).unwrap();
-    assert_eq!(
-        served[0],
-        EffectOfferResult {
-            cue: CueId::ShaftExplosion,
-            occasion: EffectOccasion::Usual,
-            queue: group,
-            allowance: CueAllowance::Six,
-            waiting: SoundsWaiting::NONE,
-            permission: OfferPermission::Enabled,
-            result: EffectDisposition::Joined,
-        }
-    );
+    assert_eq!(served, [joined]);
     assert_eq!(
         sender.state().senders[group].progress,
         SenderProgress::AwaitCue(CueId::ShaftExplosion)
@@ -715,6 +720,16 @@ fn resume_same_content<'a>(content: &'a Content, audio: &AudioPlayback<'_>) -> A
     resumed
 }
 
+const JOINED_BEAM: EffectOfferResult = EffectOfferResult {
+    cue: CueId::Beam,
+    occasion: EffectOccasion::Usual,
+    queue: SoundGroup::Action,
+    allowance: CueAllowance::Fifteen,
+    waiting: SoundsWaiting::NONE,
+    permission: OfferPermission::Enabled,
+    result: EffectDisposition::Joined,
+};
+
 #[test]
 fn an_offer_without_a_clip_restores_until_the_driver_consumes_it() {
     use sound::frame::AudioFrameError;
@@ -730,7 +745,21 @@ fn an_offer_without_a_clip_restores_until_the_driver_consumes_it() {
         music: TurnCount::ZERO,
     };
     let queued = audio.play(&[offer, beam], quiet).unwrap();
-    assert_eq!(queued.offers[0].result, EffectDisposition::Joined);
+    assert_eq!(
+        queued.offers,
+        [
+            EffectOfferResult {
+                cue: CueId::ContactSilence,
+                occasion: EffectOccasion::Blackout,
+                queue: SoundGroup::Contact,
+                allowance: CueAllowance::Fifteen,
+                waiting: SoundsWaiting::NONE,
+                permission: OfferPermission::Enabled,
+                result: EffectDisposition::Joined,
+            },
+            JOINED_BEAM,
+        ]
+    );
     assert_eq!(queued.service.into_array(), [None; 3]);
     assert_eq!(
         audio.state().sender.senders[contact].queue.cues(),
@@ -851,7 +880,7 @@ fn held_effect_service_clears_lines_and_keeps_the_waiting_cues_and_progress() {
         .unwrap();
 
     let sender = &audio.state().sender;
-    assert_eq!(reports.offers[0].result, EffectDisposition::Joined);
+    assert_eq!(reports.offers, [JOINED_BEAM]);
     assert_eq!(
         sender.senders[group].progress,
         SenderProgress::AwaitInterruptedClear
