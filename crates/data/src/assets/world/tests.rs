@@ -51,7 +51,8 @@ fn room(id: RoomId) -> Room {
 fn a_room_lists_its_conditional_versions_then_its_default() {
     let room = room(rooms::CERES_RIDLEY_ROOM);
     let is = |place: usize, version: &Version| matches!(room.version(place), Some(found) if core::ptr::eq(found, version));
-    assert!(is(0, &room.conditional[0].version));
+    let conditional = room.conditional.first().expect("a conditional version");
+    assert!(is(0, &conditional.version));
     assert!(is(1, &room.default));
     assert_eq!(room.version(2), None);
 }
@@ -148,26 +149,39 @@ fn a_door_leads_into_its_doorways_room_and_a_world_holds_every_doorway_once() {
 #[test]
 fn doors_can_share_cells_across_versions_but_footprints_cannot_overlap() {
     let mut source = room(rooms::MORPH_BALL_ROOM);
-    source.conditional[0].version.level = vec![Block::default(); source.size.blocks()];
-    source.default.level = source.conditional[0].version.level.clone();
+    let level = vec![Block::default(); source.size.blocks()];
+    let conditional = source
+        .conditional
+        .first_mut()
+        .expect("a conditional version");
+    conditional.version.level = level.clone();
+    source.default.level = level;
     let at = DoorCellPlacement {
         version: 0,
         cell: types::Cell { x: 0, y: 0 },
         flag: RoomMarkFlag::Set,
     };
-    source.doors[0].footprint.push(at);
-    source.doors[1]
+    let [first_door, second_door] = source.doors.first_chunk_mut().expect("two doors");
+    first_door.footprint.push(at);
+    second_door
         .footprint
         .push(DoorCellPlacement { version: 1, ..at });
-    let first = &source.level(0).unwrap()[0];
-    let second = &source.level(1).unwrap()[0];
+    let conditional_level = source.level(0).unwrap();
+    let default_level = source.level(1).unwrap();
+    let first = conditional_level.first().expect("a conditional door cell");
+    let second = default_level.first().expect("a default door cell");
     assert_eq!(first.kind, BlockKind::new(9, 128));
     assert_eq!(second.kind, BlockKind::new(9, 129));
     assert!(World::new(Vec::from([source.clone()]), Vec::from([INTO_FALLING_TILE])).is_ok());
 
     let refused = Err(Inconsistent::DoorFootprint(source.id));
     let mut bypass = source.clone();
-    bypass.default.level[1].kind = BlockKind::new(9, 0);
+    let unmarked = bypass
+        .default
+        .level
+        .get_mut(1)
+        .expect("a cell beside the door");
+    unmarked.kind = BlockKind::new(9, 0);
     assert_eq!(
         World::new(Vec::from([bypass]), Vec::from([INTO_FALLING_TILE])),
         refused
@@ -181,7 +195,8 @@ fn doors_can_share_cells_across_versions_but_footprints_cannot_overlap() {
         },
     ] {
         let mut modified = source.clone();
-        modified.doors[1].footprint.push(malformed);
+        let other_door = modified.doors.get_mut(1).expect("second door");
+        other_door.footprint.push(malformed);
         assert_eq!(
             World::new(Vec::from([modified]), Vec::from([INTO_FALLING_TILE])),
             refused
@@ -200,7 +215,8 @@ fn door_lists_admit_every_word_key_and_refuse_the_next() {
         usize::from(u16::MAX) + 1
     ];
     assert!(World::new(Vec::from([source.clone()]), Vec::new()).is_ok());
-    source.doors.push(source.doors[0].clone());
+    let extra = source.doors.first().expect("a full door list").clone();
+    source.doors.push(extra);
     let id = source.id;
     assert_eq!(
         World::new(Vec::from([source]), Vec::new()),
