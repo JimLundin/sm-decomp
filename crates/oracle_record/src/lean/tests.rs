@@ -93,25 +93,32 @@ fn short_and_long_bytes_are_refused() {
 
 #[test]
 fn retired_versions_and_unknown_memory_tags_are_refused() {
+    const LEAN_VERSION: usize = 4;
+    const KIND: usize = 5;
+    const FRAME_VERSION: usize = 14;
     let encoded = chain(&[record(0, 0), record(1, 9)]);
-    assert_eq!(&encoded[0][..6], b"SMFL\x02W");
-    assert_eq!(&encoded[1][..6], b"SMFL\x02D");
-    assert_eq!(&encoded[0][10..15], b"SMFR\x03");
-    let mut retired = encoded[0].clone();
-    retired[4] = 1;
+    let [whole, delta] = encoded.first_chunk().expect("whole and delta records");
+    assert_eq!(whole.first_chunk(), Some(b"SMFL\x02W"));
+    assert_eq!(delta.first_chunk(), Some(b"SMFL\x02D"));
+    let (_, body) = whole
+        .split_first_chunk::<10>()
+        .expect("header and body length");
+    assert_eq!(body.first_chunk(), Some(b"SMFR\x03"));
+    let mut retired = whole.clone();
+    *retired.get_mut(LEAN_VERSION).expect("lean version") = 1;
     assert_eq!(
         decode(&retired, &mut Memories::default()).map(|_| ()),
         Err(CodecError::BadVersion(1))
     );
-    let mut old_record = encoded[0].clone();
-    old_record[14] = 2;
+    let mut old_record = whole.clone();
+    *old_record.get_mut(FRAME_VERSION).expect("frame version") = 2;
     assert_eq!(
         decode(&old_record, &mut Memories::default()).map(|_| ()),
         Err(CodecError::BadVersion(2))
     );
     for tag in [0, 1, b'?'] {
-        let mut unknown = encoded[0].clone();
-        unknown[5] = tag;
+        let mut unknown = whole.clone();
+        *unknown.get_mut(KIND).expect("memory kind") = tag;
         assert_eq!(
             decode(&unknown, &mut Memories::default()).map(|_| ()),
             Err(CodecError::BadTag { field: "kind", tag })
