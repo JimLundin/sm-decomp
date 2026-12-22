@@ -155,7 +155,7 @@ fn a_session_directory_is_exclusive_at_the_same_time() {
         std::fs::write(first.join("game.sfc"), b"first session").unwrap();
         let second = create_session_directory(sandbox.path(), now).unwrap();
         assert_ne!(first, second);
-        assert!(!second.join("game.sfc").exists());
+        assert_eq!(second.read_dir().unwrap().count(), 0);
         assert_eq!(
             std::fs::read(first.join("game.sfc")).unwrap(),
             b"first session"
@@ -174,46 +174,66 @@ fn session_directory_retries_are_bounded() {
     assert_eq!(error.kind(), ErrorKind::AlreadyExists);
 }
 
-#[cfg(unix)]
-fn shell_session(script: &str) -> Lsnes {
-    let mut command = Command::new("/bin/sh");
-    let _ = command.args(["-c", script, "oracle-session-test"]);
-    let mut session =
-        Lsnes::spawn_with_command(b"synthetic", Start::PowerOn, &[], None, command).unwrap();
+const TEST_CHILD: &str = "SM_ORACLE_SESSION_TEST_CHILD";
+
+#[test]
+fn session_test_child() -> Result<(), &'static str> {
+    if std::env::var_os(TEST_CHILD).is_none() {
+        return Ok(());
+    }
+    let mut request = String::new();
+    let _ = std::io::stdin().read_line(&mut request).unwrap();
+    if request.trim_end() == "Q" {
+        return Ok(());
+    }
+    std::fs::create_dir(std::env::var_os("OH_LOG").unwrap()).unwrap();
+    Err("synthetic child failure")
+}
+
+fn test_session(parent: &Path) -> Lsnes {
+    let directory = create_session_directory(parent, SystemTime::now()).unwrap();
+    let stderr = std::fs::File::create(directory.join(STDERR)).unwrap();
+    let mut command = Command::new(std::env::current_exe().unwrap());
+    let _ = command
+        .args(["--exact", "lsnes::tests::session_test_child"])
+        .env(TEST_CHILD, "1");
+    let mut session = Lsnes::launch(command, directory, stderr, None).unwrap();
     session.disposal = SessionDirectory::Remove;
     session
 }
 
-#[cfg(unix)]
 #[test]
 fn successful_session_removes_its_directory() {
-    let mut session = shell_session("read request");
-    let directory = session.directory.clone();
+    let sandbox = super::protocol_tests::Sandbox::new();
+    let mut session = test_session(sandbox.path());
     session.send("Q").unwrap();
-    assert!(session.child.wait().unwrap().success());
+    assert_eq!(session.child.wait().unwrap().code(), Some(0));
     drop(session);
-    assert!(!directory.exists());
+    assert_eq!(sandbox.path().read_dir().unwrap().count(), 0);
 }
 
-#[cfg(unix)]
 #[test]
 fn failure_retains_the_session_and_distinguishes_log_states() {
-    let mut session = shell_session("read request; mkdir \"$OH_LOG\"; exit 7");
+    let sandbox = super::protocol_tests::Sandbox::new();
+    let mut session = test_session(sandbox.path());
     let directory = session.directory.clone();
-    let result = session.step(Pad(0));
-    let Err(OracleError::Lsnes(failure)) = result else {
+    let Err(OracleError::Lsnes(failure)) = session.step(Pad(0)) else {
         panic!("expected the original child failure");
     };
-    assert!(matches!(failure.cause, Cause::Exited));
+    let Cause::Exited = failure.cause else {
+        panic!("expected the child to exit");
+    };
     assert_eq!(failure.step, 0);
-    assert!(failure.report.contains("exit status: 7"));
-    assert!(failure.report.contains("Lua log:\n[unreadable:"));
-    assert!(failure.report.contains("stderr:\n[empty]"));
-    assert!(failure.report.contains("lsnes.log:\n[missing]"));
-    drop(session);
+    let status = session.child.wait().unwrap();
+    assert_ne!(status.code(), Some(0));
+    let log_error = std::fs::read(directory.join(LUA_LOG)).unwrap_err();
     assert_eq!(
-        std::fs::read(directory.join("game.sfc")).unwrap(),
-        b"synthetic"
+        failure.report,
+        format!(
+            "{status}; directory {}\nLua log:\n[unreadable: {log_error}]\nstderr:\n[empty]\nlsnes.log:\n[missing]",
+            directory.display()
+        )
     );
-    std::fs::remove_dir_all(directory).unwrap();
+    drop(session);
+    assert_eq!(directory.read_dir().unwrap().count(), 2);
 }

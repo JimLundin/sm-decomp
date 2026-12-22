@@ -463,15 +463,11 @@ fn announced_size(
 }
 
 fn create_session_directory(parent: &Path, now: SystemTime) -> std::io::Result<PathBuf> {
-    let (side, elapsed) = match now.duration_since(UNIX_EPOCH) {
-        Ok(elapsed) => ("after", elapsed),
-        Err(error) => ("before", error.duration()),
+    let elapsed = match now.duration_since(UNIX_EPOCH) {
+        Ok(elapsed) => elapsed.as_nanos().to_string(),
+        Err(error) => format!("-{}", error.duration().as_nanos()),
     };
-    let prefix = format!(
-        "oracle-lsnes-{}-{side}-{}",
-        std::process::id(),
-        elapsed.as_nanos()
-    );
+    let prefix = format!("oracle-lsnes-{}-{elapsed}", std::process::id());
     for attempt in 0..DIRECTORY_ATTEMPTS {
         let directory = parent.join(format!("{prefix}-{attempt}"));
         match std::fs::create_dir(&directory) {
@@ -522,22 +518,13 @@ impl Lsnes {
         if !watch.iter().copied().all(is_pc) {
             return Err(OracleError::Watch);
         }
-        Self::spawn_with_command(rom, start, watch, peek, Command::new(executable()))
-    }
-
-    fn spawn_with_command(
-        rom: &[u8],
-        start: Start,
-        watch: &[u32],
-        peek: Option<u32>,
-        mut command: Command,
-    ) -> Result<Self, OracleError> {
         let directory = create_session_directory(&std::env::temp_dir(), SystemTime::now())
             .map_err(|_| OracleError::Rom)?;
         let rom_path = directory.join("game.sfc");
         let script = directory.join("server.lua");
         std::fs::write(&rom_path, rom).map_err(|_| OracleError::Rom)?;
         std::fs::write(&script, SERVER).map_err(|_| OracleError::Rom)?;
+        let mut command = Command::new(executable());
         let rom_option = match &start {
             Start::InitialMovie(_) => "--rom-a",
             Start::PowerOn | Start::State(_) => "--rom",
@@ -581,15 +568,25 @@ impl Lsnes {
                 start: trace_start,
             })
         };
-        let mut child = command
+        let _ = command
             .arg(format!("{rom_option}={}", rom_path.display()))
             .arg(format!("--lua={}", script.display()))
             .arg("--unpause")
+            .env("HOME", &config)
+            .env("XDG_CONFIG_HOME", &config);
+        Self::launch(command, directory, stderr, trace)
+    }
+
+    fn launch(
+        mut command: Command,
+        directory: PathBuf,
+        stderr: std::fs::File,
+        trace: Option<Trace>,
+    ) -> Result<Self, OracleError> {
+        let mut child = command
             .current_dir(&directory)
             .env("OH_RECORD", directory.join("record.bin"))
             .env("OH_LOG", directory.join(LUA_LOG))
-            .env("HOME", &config)
-            .env("XDG_CONFIG_HOME", &config)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(stderr)
