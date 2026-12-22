@@ -181,7 +181,9 @@ def review_applies(rule: str, path: PurePosixPath) -> bool:
         case "model-encoded-field":
             return path.is_relative_to("crates/clean")
         case "model-test-sequence":
-            return path.is_relative_to("crates/clean") and not clean_source(path)
+            return path.is_relative_to("crates/clean") and not clean_source(
+                path
+            )
         case _:
             return rule in REVIEW and clean_source(path)
 
