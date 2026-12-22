@@ -18,10 +18,6 @@ use crate::intro::fade::{intro_ends, light_fades};
 use crate::intro::flashback::{
     FightReply, battle_begins, fight_signals, hide_asked_in, page_two_begins,
 };
-use crate::intro::opening::{
-    first_tune, intro_begins, opening_brightens, opening_darkens, opening_loads, opening_pause,
-    second_tune, second_tune_loads,
-};
 use crate::intro::page_one::{page_one_brightens, page_one_is_made_ready, page_one_loads};
 use crate::intro::pages::{
     letter_is_typed, letters_glow, page_five_begins, press_turns_the_page, take_signal,
@@ -264,14 +260,14 @@ impl FrameAwaitingReply<'_> {
         } = self;
         let settings = *rules;
         match state.stage {
-            IntroStage::Begins => intro_begins(state, report),
-            IntroStage::OpeningLoads => opening_loads(state, music),
-            IntroStage::OpeningBrightens => opening_brightens(state),
-            IntroStage::OpeningPause => opening_pause(state, report),
-            IntroStage::FirstTune => first_tune(state, report),
-            IntroStage::SecondTuneLoads => second_tune_loads(state, music),
-            IntroStage::SecondTune => second_tune(state),
-            IntroStage::OpeningDarkens => opening_darkens(state),
+            IntroStage::Begins => state.intro_begins(report),
+            IntroStage::OpeningLoads => state.opening_loads(music),
+            IntroStage::OpeningBrightens => state.opening_brightens(),
+            IntroStage::OpeningPause => state.opening_pause(report),
+            IntroStage::FirstTune => state.first_tune(report),
+            IntroStage::SecondTuneLoads => state.second_tune_loads(music),
+            IntroStage::SecondTune => state.second_tune(),
+            IntroStage::OpeningDarkens => state.opening_darkens(),
             IntroStage::PageOneMadeReady => page_one_is_made_ready(state, content, report),
             IntroStage::PageOneLoads => page_one_loads(state, music),
             IntroStage::PageOneBrightens => page_one_brightens(state),
