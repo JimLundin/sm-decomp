@@ -78,19 +78,7 @@ enum ShapeForm {
 struct Placement {
     at: [u16; 2],
     shape: u16,
-    flip: Orientation,
-}
-
-#[derive(Clone, Copy, Deserialize)]
-enum Orientation {
-    #[serde(rename = "")]
-    Plain,
-    #[serde(rename = "x")]
-    Across,
-    #[serde(rename = "y")]
-    Down,
-    #[serde(rename = "xy")]
-    Both,
+    flip: Flip,
 }
 
 #[derive(Deserialize)]
@@ -326,14 +314,8 @@ fn load(
             .checked_mul(stride)
             .and_then(|row| row.checked_add(usize::from(x)))
             .unwrap();
-        let axes = match flip {
-            Orientation::Plain => Flip::None,
-            Orientation::Across => Flip::Across,
-            Orientation::Down => Flip::Down,
-            Orientation::Both => Flip::Both,
-        };
         room.default.level[index].kind =
-            BlockKind::Slope(LevelSlope::packed(shape, axes, RoomMarkFlag::Clear));
+            BlockKind::Slope(LevelSlope::packed(shape, flip, RoomMarkFlag::Clear));
     };
     for placement in &case.cells {
         place(placement.at, placement.shape, placement.flip);
