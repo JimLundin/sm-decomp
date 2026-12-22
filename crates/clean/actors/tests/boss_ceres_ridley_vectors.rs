@@ -741,21 +741,22 @@ fn phase(name: PhaseName, sequence: Option<u8>) -> Phase {
     }
 }
 
-fn phase_row(phase: Phase) -> (PhaseName, Option<u8>) {
-    match phase {
-        Phase::Closed => (PhaseName::Closed, None),
-        Phase::Closing(quarter) => (PhaseName::Closing, Some(step(quarter))),
-        Phase::Lingering => (PhaseName::Lingering, None),
-        Phase::Locked => (PhaseName::Locked, None),
-        Phase::Open => (PhaseName::Open, None),
-        Phase::Opening(quarter) => (PhaseName::Opening, Some(step(quarter))),
-        Phase::Placed => (PhaseName::Placed, None),
-        Phase::Slammed => (PhaseName::Slammed, None),
-        Phase::Slamming(quarter) => (PhaseName::Slamming, Some(step(quarter))),
-        Phase::Standing => (PhaseName::Standing, None),
-        Phase::Starting => (PhaseName::Starting, None),
-        Phase::Unseen => (PhaseName::Unseen, None),
-        Phase::Wall => (PhaseName::Wall, None),
+fn phase_row(shown: Phase, wait: u16) -> PhaseRow {
+    let row = |phase, step| PhaseRow { phase, step, wait };
+    match shown {
+        Phase::Closed => row(PhaseName::Closed, None),
+        Phase::Closing(quarter) => row(PhaseName::Closing, Some(step(quarter))),
+        Phase::Lingering => row(PhaseName::Lingering, None),
+        Phase::Locked => row(PhaseName::Locked, None),
+        Phase::Open => row(PhaseName::Open, None),
+        Phase::Opening(quarter) => row(PhaseName::Opening, Some(step(quarter))),
+        Phase::Placed => row(PhaseName::Placed, None),
+        Phase::Slammed => row(PhaseName::Slammed, None),
+        Phase::Slamming(quarter) => row(PhaseName::Slamming, Some(step(quarter))),
+        Phase::Standing => row(PhaseName::Standing, None),
+        Phase::Starting => row(PhaseName::Starting, None),
+        Phase::Unseen => row(PhaseName::Unseen, None),
+        Phase::Wall => row(PhaseName::Wall, None),
     }
 }
 
@@ -856,7 +857,6 @@ fn after(
     let show = door
         .presentation(program)
         .expect("an admitted door presentation");
-    let (phase, step) = phase_row(show.phase);
     if let [offer] = sounds {
         let result = support::effects::resolve(*offer, CueId::Door);
         assert_eq!(
@@ -866,10 +866,11 @@ fn after(
     } else {
         assert!(sounds.is_empty(), "unexpected additional Door offers");
     }
+    let PhaseRow { phase, step, wait } = phase_row(show.phase, door.cursor.hold.get());
     After {
         phase,
         step,
-        wait: door.cursor.hold.get(),
+        wait,
         figure: door.figure(program),
         visibility: show.visibility,
         solidity: show.solidity,
@@ -3993,13 +3994,10 @@ impl StationVector {
         for ((at, door), row) in doors.iter().zip(expected) {
             let turn = turns.iter().find(|turn| turn.at == *at);
             let field = format!("door {}", at.ordinal());
-            let (phase, step) =
-                phase_row(door.presentation(&door_fixture::reference()).unwrap().phase);
-            let observed = PhaseRow {
-                phase,
-                step,
-                wait: door.cursor.hold.get(),
-            };
+            let observed = phase_row(
+                door.presentation(&door_fixture::reference()).unwrap().phase,
+                door.cursor.hold.get(),
+            );
             compare(
                 failures,
                 (id, &field),
