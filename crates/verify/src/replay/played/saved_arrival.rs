@@ -337,7 +337,7 @@ fn boot(
     battery: &::save_files::BatteryImage,
 ) -> Production {
     let mut video = Video::default();
-    video.memory.vram[0x7fff] = 0xbeef;
+    video.memory.vram.as_mut_slice()[0x7fff] = 0xbeef;
     let world = State {
         mode: Some(ModeState::FrontEnd(Box::new(front_end::Continuation {
             state: front_end::State::AT_POWER_ON,
@@ -552,9 +552,13 @@ fn check_first_room(
         "saved retained selected run"
     );
     let video = production.state().video.as_ref().unwrap().image();
-    assert_eq!(video.memory.vram[0x7fff], 0xbeef, "saved inherited VRAM");
+    assert_eq!(
+        video.memory.vram.as_slice()[0x7fff],
+        0xbeef,
+        "saved inherited VRAM"
+    );
     assert!(
-        &video.memory.vram[0x4000..0x4800] == standard_bg3,
+        &video.memory.vram.as_slice()[0x4000..0x4800] == standard_bg3,
         "saved first standard graphics"
     );
     assert_eq!(

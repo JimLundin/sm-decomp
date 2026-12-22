@@ -6,8 +6,9 @@ use data::map::MapCells;
 pub use data::room::Area;
 use enum_map::EnumMap;
 use rooms::landing_load::{
-    Bytes, Colours, Display, ExploredMap as ModelMap, LandingContent, LandingLoadState, MAP_CELLS,
-    MapAvailability, Opening, PreparedMap, Progress, RoomEntrance, Rules, Selection, UploadContent,
+    Acceptance, Bytes, Colours, Display, Drain, ExploredMap as ModelMap, LandingContent,
+    LandingLoadState, MAP_CELLS, MapAvailability, Opening, PreparedMap, RoomEntrance, Rules,
+    Selection,
 };
 use shared_random::RandomSequence;
 use types::NamedStart;
@@ -112,8 +113,8 @@ impl State {
                 bytes,
             ),
             Work::Drain => match rooms::landing_load::drain(&mut self.begun()?.load) {
-                Progress::Ready => Ok(()),
-                Progress::Accepted | Progress::Refused => Err(Fault::Work),
+                Drain::Ready => Ok(()),
+                Drain::Refused => Err(Fault::Work),
             },
         }
     }
@@ -150,13 +151,7 @@ impl State {
         else {
             return Err(Fault::Work);
         };
-        let Phase::Sprites(upload) = load.phase else {
-            return Err(Fault::Carried);
-        };
-        if load.selection.area != types::Area::Crateria
-            || hud.content != UploadContent::HudGraphics
-            || upload.content != UploadContent::SpriteGraphics
-        {
+        if load.selection.area != types::Area::Crateria {
             return Err(Fault::Carried);
         }
         let background = room::StandardBackground::prepare(
@@ -262,8 +257,8 @@ fn progress(
     bytes: Bytes,
 ) -> Result<(), Fault> {
     match rooms::landing_load::accept(load, content, bytes) {
-        Ok(Progress::Accepted) => Ok(()),
-        Ok(Progress::Ready | Progress::Refused) => Err(Fault::Work),
+        Ok(Acceptance::Accepted) => Ok(()),
+        Ok(Acceptance::Refused) => Err(Fault::Work),
         Err(rooms::landing_load::Unsupported) => Err(Fault::SpriteContent),
     }
 }

@@ -313,11 +313,10 @@ The station gives `actors::population::inputs::Inputs` for each turn.
   `Opening` and the other named continuations. All choices on the turn read the same
   inputs. An instant route that goes outside the program, cycles without reaching
   a show, reaches an incompatible show or gives a different cue count → refuse
-  the content [DP-opening-offer-admission]. The shaft's
-  ordinary left circuit and Ridley's ordinary right circuit, including the legacy
-  right `Starting` restore, are admitted by `DoorProgramRestores`
+  the content [DP-opening-offer-admission]. The shaft's ordinary left circuit and
+  Ridley's ordinary right circuit after lock release follow `DoorProgramRestores`
   [DP-program-admission, DP-ordinary-carry, DP-shaft-left-carry, DP-shaft-barrier-carry,
-  DP-ridley-carry, DP-ridley-starting-restore, DP-side-wall-carry].
+  DP-ridley-carry, DP-side-wall-carry].
 - A show begins → start with its supplied hold and apply its override when supplied.
   `Starting`, `Closed` and `Open` use the poll override from `Polling`. `Opening(n)`
   and `Closing(n)` use the shared slide override from `Opening` and `Closing`.
@@ -351,18 +350,15 @@ The station gives `actors::population::inputs::Inputs` for each turn.
   DP-placed-long-hold].
 - An ordinary door admits its own facing's ordinary shows. A shaft door admits the ordinary left
   shows and its barrier. Ridley's door admits `Lingering`, the slam and lock shows, and the
-  ordinary right shows. Each getaway wall admits its own two side presentations. Each kind
-  admits its matching placed entry [DP-shaft-left-carry, DP-shaft-barrier-carry, DP-ridley-carry,
+  right-facing `Closed`, `Opening`, `Open` and `Closing` shows. Each getaway wall admits its
+  own two side presentations. Each kind admits its matching placed entry
+  [DP-shaft-left-carry, DP-shaft-barrier-carry, DP-ridley-carry,
   DP-side-wall-carry, DP-invalid-restore].
-- A legacy semantic restore of Ridley's door in right-facing `Starting` → hold that ordinary
-  show and use its silent first proximity choice. Keep the door's identity and Back quake
-  reach. Authored placement and release follow `RidleyRoomStart` and `LockedIn`
-  [DP-ridley-starting-restore].
 - A cursor on an instant signal, choice or jump, at a before-position other than its designated
   entry, outside the program, or on a position assigned to another variant → reject it. A cursor
   carrying a repeat count also fails. A hold
   outside the positive word range fails before a cursor can be constructed [DP-invalid-restore].
-- checked: constructed (the placed, held, released, legacy and rejected restores).
+- checked: constructed (the placed, held, released and rejected restores).
 
 ### Waiting
 - kind: mechanic.
@@ -818,17 +814,16 @@ the last two.
   A held show supplies the authored look, including when both rows use
   the same look. A missing pad has no cursor [AP-fresh, AP-independent,
   AP-duplicate-look, AP-release, AP-invalid-restore].
-- The legacy `None` look selects the fresh entry. The legacy `First` and
-  `Second` names select reference row 1 and 2 with a remaining hold of one,
-  because the legacy figures held for one turn. Use the supplied row's look
-  and admission when resuming [E-first-run, E-wait-counts, AP-legacy].
+- A fresh pad starts before its first show. Resume a held show from its saved
+  row and remaining hold. Read the look from that row even if a different row
+  displays the same look [E-first-run, E-wait-counts, AP-row-identity].
 - For an active restore, refuse a cursor before a row, on a return, outside the clip, or
   with zero hold, more than the authored hold or a repeat count. Refuse a
   settled picture or a cursor in an absent pad [AP-invalid-restore].
 - A saved pad released at the floor keeps that absence on later room turns.
   A saved cover on its own can still do its height test. The arrival is the
   entry that places a new assembly [E-cover-alone, E-cover-stays, AP-release].
-- checked: constructed (fresh, held, same-look, legacy and refused restores).
+- checked: constructed (fresh, held, same-look, reordered and refused restores).
 
 ### CoverHides
 - kind: mechanic.
@@ -1142,11 +1137,8 @@ can restore the state as `BabyProgramRestores` says.
   a remaining hold from one through that show's authored hold and no repeat count.
   Recover the look from the admitted show and keep the saved optional position. A
   current look with no saved position gives no drawing until a baby turn supplies the
-  position [K-placed, K-held-elsewhere, BP-placement, BP-opportunity, BP-invalid-restore].
-- A semantic legacy restore names the fidget or glow show and its elapsed runs in
-  `1..=authored hold`. Admit the same show with `authored hold + 1 − elapsed runs`
-  remaining. Use the supplied content's row for the conversion and the look
-  [K-first-wait, K-glow-counts, BP-legacy, BP-invalid-restore].
+  position [K-placed, K-held-elsewhere, BP-placement, BP-opportunity,
+  BP-held-without-position, BP-invalid-restore].
 - A saved show carries the result of its entrance. Restoring it gives no cry or colour
   selection. A skipped turn preserves both the admitted state and its position. At
   the last fidget's next choice use the random number of the newly offered turn
@@ -1155,7 +1147,7 @@ can restore the state as `BabyProgramRestores` says.
   absent row, with a repeat count, or with a hold outside the show. Refuse a settled
   baby cursor and a `New` state supplied with an active hold or position
   [BP-invalid-restore].
-- checked: constructed (fresh, active, skipped, legacy and refused checkpoints).
+- checked: constructed (fresh, active, skipped and refused checkpoints).
 
 ## 13. Part 4a, Ceres Ridley wakes
 
@@ -1333,18 +1325,17 @@ hold counts eligible picture runs. A caller can restore both as specified by
 - `Rising`, `Slowing`, `Hovering`, an attack, `Retreating`, `CoastingAbove`, `FakeRetreat`
   and a getaway phase admit the takeoff show entered by the lift, a later timed show,
   or the settled picture. A held show with a lift still ahead fails admission. A
-  phase that offers no picture work keeps its carried state
+  phase that offers no picture work keeps its carried state. These phases require
+  a takeoff picture
   [FP-pre-lift-restore, FP-takeoff-settled, FP-takeoff-flight-exit,
   FP-takeoff-attack-choice, FP-takeoff-fake-retreat, FP-picture-invalid].
 - A restored takeoff show carries its exact remaining hold, position and speed. A
   hop or lift on the held show's entrance already happened. Advance from the held
   show on the next eligible turn without repeating that entrance event
   [FP-pre-lift-restore, FP-takeoff-program, FP-takeoff-settled].
-- Before the roar begins, the actor has no picture from these two programs. A legacy
-  checkpoint in `Rising` or another phase that admits the lift's show may lack its
-  picture. Keep the existing actor look in this case. A checkpoint that carries an
+- Before the roar begins, the actor carries its own look. A checkpoint that carries an
   admitted show gets its look from the show alone
-  [FP-takeoff-without-picture, FP-roar-program, FP-takeoff-settled, FP-picture-invalid].
+  [FP-roar-program, FP-takeoff-settled, FP-picture-invalid].
 - A cursor before a show, on an event or outside the program → refuse it. A terminal
   presentation needs the settled form. Refuse a repeat count, a hold greater than the
   selected show's authored hold or a zero hold. A `Roaring` restore with no picture or
@@ -2053,25 +2044,18 @@ hands that worth to samus-health with the hit.
   [SP-first-wait, SP-invalid-restore, ST-placed-touched, ST-waiting-untouched].
 - A visible restore identifies the current row of the facing's program. Its on-show cursor
   has no repeat count and holds from one through that row's authored hold. Its figure comes
-  from the row. The legacy visible form `Puffing(k, n)` identifies reference row `k`
-  and remaining hold `n`; admit against that row in the supplied content.
-  A hidden rest restores on the real rest show with its `1..=255` remaining
+  from the row. A hidden rest restores on the rest show with its `1..=255` remaining
   and no repeat count, including a count above the current rest rule
   [SP-authored-rows, SP-rest, SP-invalid-restore].
 - A restore preserves actor facing, anchor, and any mounted clock and draw offset.
   No turn or a skipped vent preserves the cursor and mounted state, and gives no new
   hit or mounted draw. The next selected turn reads contact from the held incoming figure
   and presents its resulting figure as usual [SP-first-wait, SP-authored-rows, SP-mounted].
-- A canonical station checkpoint, for an ordinary or a mounted vent → use the carried
+- A station checkpoint, for an ordinary or a mounted vent → use the carried
   vent facing to select the program, then admit the row and hold against that program.
-  The held row is a position in that facing's program. Canonical state carries one facing,
-  and the selected show supplies its own figure [SP-authored-rows, SP-mounted,
+  The held row is a position in that facing's program, and the selected show supplies
+  its own figure [SP-authored-rows, SP-mounted,
   SP-mounted-facing].
-- A legacy input that separately identifies the facing of its active picture → require
-  that facing to agree with the vent's facing before admitting the row and hold.
-  An agreeing tag uses the authored figure from that row. A differing tag fails
-  even when both facings have compatible rows and holds
-  [SP-tagged-facing].
 - Refuse an active cursor before a row, on the return control, or
   outside the program. Refuse a zero hold, a visible hold above the selected show's hold, a
   rest above 255, a repeat count, a settled picture or an active cursor on a placed or

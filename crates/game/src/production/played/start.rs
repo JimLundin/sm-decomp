@@ -89,7 +89,6 @@ impl State {
             Self {
                 blackout: None,
                 play_time,
-                saved_clock_picture: super::clock_picture::ClockPicture::default(),
                 sender: sound::SenderCheckpoint::new(sound::OfferCurrent::ENABLED),
                 room_tiles: super::ShaftBackground::Pending,
                 samus,

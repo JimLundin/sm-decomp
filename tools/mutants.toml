@@ -191,8 +191,8 @@ name = "connected-camera-omitted"
 rule = "world-camera/FollowingHer"
 responsibility = "played"
 file = "crates/game/src/frame.rs"
-before = "camera: selected(System::Camera),"
-after = "camera: None,"
+before = "flow::SelectedFrame::from_selection(selection)"
+after = "{ let mut frame = flow::SelectedFrame::from_selection(selection); frame.systems.camera = None; frame }"
 case = "chain-any-0003-DFD7/0-15"
 
 [[fault]]
@@ -2110,7 +2110,7 @@ name = "station-explosion-ship-map"
 responsibility = "played"
 file = "crates/game/src/exact/encode/tiles.rs"
 before = "    affine_drawing(video, target, map)"
-after = "    affine_drawing(video, target, map)?;\n    if matches!(target, StationTarget::UpperMap) {\n        *video.memory.vram.first_mut()? ^= 1;\n    }\n    Some(())"
+after = "    affine_drawing(video, target, map)?;\n    if matches!(target, StationTarget::UpperMap) {\n        *video.memory.vram.as_mut_slice().first_mut()? ^= 1;\n    }\n    Some(())"
 case = "chain-any-0011-DF45/239-2124"
 
 [[fault]]
@@ -2222,9 +2222,13 @@ after = '''let mut world = restore_music(*world, content)?;
             if let Some(crate::ModeState::Escape(state)) = &mut world.mode
                 && let crate::production::escape_departure::State::LandingSite(run) = state.as_mut()
                 && let crate::production::played::landing_site::State::Begun(begun) = &mut run.loader
-                && let crate::production::played::landing_site::Phase::Sprites(upload) = &mut begun.load.phase
+                && let crate::production::played::landing_site::Phase::Sprites(progress) = &mut begun.load.phase
             {
+                let mut upload = progress.upload();
                 upload.accepted.0 ^= 1;
+                if let Some(changed) = rooms::landing_load::SpriteProgress::new(upload.length, upload.accepted) {
+                    *progress = changed;
+                }
             }'''
 case = "landing-site/receiving-prefix"
 
@@ -3038,8 +3042,8 @@ name = "passage-room-silence-becomes-stop"
 rule = "world-doors/ArrivingMusic"
 responsibility = "doors"
 file = "crates/game/src/production/played.rs"
-before = "let (doors, _, report) = exports.into_parts();"
-after = '''let (doors, _, mut report) = exports.into_parts();
+before = "let (doors, _, report) = exports.into_parts().map_err(Fault::UnansweredRoomLoad)?;"
+after = '''let (doors, _, mut report) = exports.into_parts().map_err(Fault::UnansweredRoomLoad)?;
         for request in &mut report.music {
             if request.change == sound::MusicChange::Silence {
                 request.admission = sound::MusicAdmission::DropAtSeven;

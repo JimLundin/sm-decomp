@@ -351,7 +351,7 @@ fn tail_held(run: &Run<'_>, retreat: TailCoverage) -> Result<Vec<Observation>, O
         &run.played.content().ridley,
     )?);
     held.push(contact::actual("ridley.tail.hit", None)?);
-    held.extend(ridley::sounds(None));
+    held.extend(ridley::sounds(None)?);
     if let Some(tail) = run
         .view()?
         .state

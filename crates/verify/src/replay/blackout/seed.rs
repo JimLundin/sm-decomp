@@ -5,7 +5,7 @@ use data::assets::shaft::PlatformTile;
 use game::exact::save_files::Format;
 use game::production::blackout::{Owners, Platform, State};
 use game::production::played::front_end::Cartridge;
-use game::state::video::{CgramWord, Oam, OamEntry, Video, VramWord};
+use game::state::video::{CgramWord, Oam, OamEntry, Video, Vram, VramWord};
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
 use render::light::{Level, ScreenLight};
@@ -240,7 +240,7 @@ fn display(r: &FrameRecord) -> Result<Box<Video>, Outcome> {
     let bad = || data_failure(Some(r.index), "blackout video origin");
     let ram = &r.wram;
     let mut video = Box::<Video>::default();
-    video.memory.vram = r.vram.to_vec();
+    video.memory.vram = Vram::try_from(r.vram.to_vec()).map_err(|_| bad())?;
     video.memory.cgram = r
         .cgram
         .iter()

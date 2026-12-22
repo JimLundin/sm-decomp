@@ -51,7 +51,7 @@ impl RoomMap {
     pub fn iter(&self) -> impl Iterator<Item = (RoomKey, RoomId)> + '_ {
         self.keys
             .iter()
-            .zip(0..)
+            .zip(0..u16::MAX)
             .map(|(&key, id)| (key, RoomId(id)))
     }
 }
@@ -202,7 +202,7 @@ impl Room {
             .iter()
             .map(|entry| &entry.state)
             .chain(core::iter::once(&self.default))
-            .zip(0..)
+            .zip(0..=u8::MAX)
             .map(|(state, index)| (StateIndex(index), state))
     }
 }

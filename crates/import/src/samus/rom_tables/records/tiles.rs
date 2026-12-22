@@ -53,11 +53,11 @@ impl SamusTiles {
     }
 
     #[must_use]
-    pub fn new(frames: Vec<Vec<FrameTiles>>, definitions: Vec<TileDefinition>) -> Self {
+    pub fn new(frames: Vec<Vec<FrameTiles>>, definitions: Vec<TileDefinition>) -> Option<Self> {
         let pointers = (0..definitions.len())
-            .map(|index| u16::try_from(index.wrapping_mul(7)).unwrap_or(u16::MAX))
-            .collect();
-        Self::with_pointers(frames, pointers, definitions)
+            .map(|index| u16::try_from(index.checked_mul(7)?).ok())
+            .collect::<Option<_>>()?;
+        Some(Self::with_pointers(frames, pointers, definitions))
     }
 
     #[must_use]

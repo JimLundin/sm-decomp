@@ -78,38 +78,38 @@ struct AssemblyRow {
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
-struct SavedPad {
+pub(crate) struct SavedPad {
     wait: PadWait,
     position: [u16; 2],
     row: Option<usize>,
     remaining: Option<Frames>,
-    legacy_look: Option<AlternatingLook>,
     look: Option<AlternatingLook>,
 }
 
 impl SavedPad {
-    fn restore(&self, program: &PadProgram) -> Pad {
-        let cursor = match (self.row, self.remaining, self.legacy_look) {
-            (Some(row), Some(hold), None) => Cursor {
+    pub(crate) fn restore(&self, program: &PadProgram) -> Pad {
+        let cursor = match (self.row, self.remaining) {
+            (Some(row), Some(hold)) => Cursor {
                 at: At::On(show_index(row)),
                 hold,
                 counter: None,
             },
-            (None, None, legacy) => program.legacy_cursor(legacy).unwrap(),
-            _ => panic!("a held pad names a row and hold or a legacy look"),
+            (None, None) => clip::START,
+            _ => panic!("an active pad needs both a row and a remaining hold"),
         };
+        assert!(program.admits(cursor));
         let pad = Pad {
             wait: self.wait,
             position: point(self.position),
             cursor,
         };
         if let Some(look) = self.look {
-            assert_eq!(pad.figure(program).unwrap().look, look);
+            assert_eq!(pad.figure(program).map(|figure| figure.look), Some(look));
         }
         pad
     }
 
-    fn observed(pad: Pad, program: &PadProgram) -> Self {
+    pub(crate) fn observed(pad: Pad, program: &PadProgram) -> Self {
         let (row, remaining) = match pad.cursor.at {
             At::Before(_) => {
                 assert_eq!(pad.cursor, clip::START);
@@ -122,7 +122,6 @@ impl SavedPad {
             position: point_row(pad.position),
             row,
             remaining,
-            legacy_look: None,
             look: pad.figure(program).map(|figure| figure.look),
         }
     }

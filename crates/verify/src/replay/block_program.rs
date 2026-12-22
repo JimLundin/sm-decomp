@@ -1,7 +1,7 @@
 use import::rom::{Lorom, Rom, RomAddress};
 use tilemap::{
-    Direction, Frame, Line, Meeting, OtherParts, Place, Places, Report, Request, RoomCells,
-    RoomContent, Rules, Run, SCREEN_COUNT, Screens, ScreensSize, State, View,
+    Direction, DoorExits, Frame, Line, Meeting, OtherParts, Place, Places, Report, Request,
+    RoomCells, RoomContent, Rules, Run, SCREEN_COUNT, Screens, ScreensSize, State, View,
 };
 use types::room_cell::{CellKind, Mark, ReactionName};
 use types::{Cell, Heading, Pair, ScreenKind, Way};
@@ -72,7 +72,7 @@ fn native_block_import_runs_to_retirement() {
     cell.look = types::Look::default();
     let content = RoomContent {
         reactions: [(ReactionName(CRUMBLE.into()), reaction.rows.clone())].into(),
-        doors: Vec::new(),
+        doors: DoorExits::empty(),
     };
     let mut state = State {
         cells,

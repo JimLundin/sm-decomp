@@ -4,9 +4,17 @@ pub struct Registry<K> {
     key: fn(u16) -> K,
 }
 
+const CAPACITY: usize = 1 << u16::BITS;
+
 impl<K> Registry<K> {
     #[must_use]
-    pub const fn new(names: &'static [&'static str], key: fn(u16) -> K) -> Self {
+    pub(crate) const fn new(names: &'static [&'static str], key: fn(u16) -> K) -> Self {
+        assert!(names.len() <= CAPACITY, "too many registry names");
+        let mut remaining = names;
+        while let Some((&name, rest)) = remaining.split_first() {
+            assert!(!contains_name(rest, name), "duplicate registry name");
+            remaining = rest;
+        }
         Self { names, key }
     }
 
@@ -16,9 +24,7 @@ impl<K> Registry<K> {
     }
 
     pub fn ids(&self) -> impl Iterator<Item = K> + '_ {
-        (0..self.names.len())
-            .filter_map(|place| u16::try_from(place).ok())
-            .map(self.key)
+        (0..=u16::MAX).take(self.names.len()).map(self.key)
     }
 
     #[must_use]
@@ -28,12 +34,38 @@ impl<K> Registry<K> {
 
     #[must_use]
     pub fn id(&self, name: &str) -> Option<K> {
-        let place = self
-            .names
+        self.names
             .iter()
-            .position(|registered| *registered == name)?;
-        Some((self.key)(u16::try_from(place).ok()?))
+            .zip(0..=u16::MAX)
+            .find(|(registered, _)| **registered == name)
+            .map(|(_, place)| (self.key)(place))
     }
+}
+
+const fn contains_name(mut names: &[&str], name: &str) -> bool {
+    while let Some((&other, tail)) = names.split_first() {
+        if same_name(name.as_bytes(), other.as_bytes()) {
+            return true;
+        }
+        names = tail;
+    }
+    false
+}
+
+const fn same_name(mut left: &[u8], mut right: &[u8]) -> bool {
+    if left.len() != right.len() {
+        return false;
+    }
+    while let (Some((&byte, rest)), Some((&other, tail))) =
+        (left.split_first(), right.split_first())
+    {
+        if byte != other {
+            return false;
+        }
+        left = rest;
+        right = tail;
+    }
+    true
 }
 
 macro_rules! define_registry {

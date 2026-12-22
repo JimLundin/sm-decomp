@@ -16,7 +16,7 @@ pub(in crate::samus) fn load(rom: Lorom<'_>) -> Result<SamusSpritemaps, Refused>
     let indices = |name, address| -> Result<Vec<SpritemapIndex>, Refused> {
         Ok(read
             .record(name)
-            .words(address, POSE_COUNT)?
+            .words(address, usize::from(POSE_COUNT))?
             .into_iter()
             .map(SpritemapIndex)
             .collect())

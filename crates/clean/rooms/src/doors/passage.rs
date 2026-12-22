@@ -42,11 +42,8 @@ pub struct Passage {
     pub door: Door,
     pub arrival: Option<Arrival>,
     pub slide_frames: u16,
-    #[serde(default)]
     pub contents: ContentsProgress,
-    #[serde(default)]
     pub pending_music: Vec<MusicRequest>,
-    #[serde(default)]
     pub pending_draws: u16,
 }
 

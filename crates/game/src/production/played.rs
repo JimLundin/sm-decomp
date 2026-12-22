@@ -168,8 +168,6 @@ pub struct Rules {
 pub struct State {
     pub blackout: Option<super::blackout::LiveRoom>,
     pub play_time: types::PlayTime,
-    #[serde(rename = "clock_picture")]
-    pub saved_clock_picture: clock_picture::ClockPicture,
     pub room_tiles: ShaftBackground,
     pub samus: player::State,
     pub camera: ::camera::Camera,
@@ -243,6 +241,7 @@ pub enum Fault {
     Load(LoadFault),
     RoomLoad(rooms::RoomLoadRefusal),
     RoomLoadCompletion(rooms::doors::RoomLoadCompletionRefusal),
+    UnansweredRoomLoad(rooms::doors::UnansweredRoomLoad),
     Suit,
     NewArea,
     Hud,
@@ -456,7 +455,7 @@ impl State {
             (&mut enemies, content),
             (&hud_state, shaft_picture, picture),
         )?;
-        let (doors, room, report) = doors.into_parts();
+        let (doors, room, report) = doors.into_parts().map_err(Fault::UnansweredRoomLoad)?;
         let effects =
             frame::ordinary_effects(sound, admitted, &her, (health.warning_sound, &hud_outputs))?;
         self.sender = effects.sender.into_state();
@@ -807,7 +806,7 @@ impl State {
             .and_then(|taken| taken.placed.shaft_placement)
             .map(|placement| placement.upload);
         self.station.passed(&mut enemies, taken);
-        let (doors, _, report) = exports.into_parts();
+        let (doors, _, report) = exports.into_parts().map_err(Fault::UnansweredRoomLoad)?;
         self.camera = self
             .camera
             .change_lead(::camera::LeadChanges::after_passage(

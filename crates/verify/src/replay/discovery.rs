@@ -145,7 +145,7 @@ pub fn replay_hatch(
     }
     let input_count = inputs.len();
     let first_missing = u64::try_from(input_count.min(expected.len()))
-        .unwrap_or(u64::MAX)
+        .map_err(|_| data_failure(None, "hatch comparison schedule length"))?
         .saturating_add(1);
     let admitted = admit_cuts(
         (scene, Projection::Hatch),

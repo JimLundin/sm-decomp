@@ -4,7 +4,12 @@ use super::index::{Borrowed, Case, InputProvider, Responsibility, Start};
 use super::intro_sources::{Join, Room};
 use game::production::played::intro_rooms::Start as Scene;
 use serde::Deserialize;
-use std::{collections::BTreeMap, fmt, sync::Arc};
+use std::{
+    borrow::Cow,
+    collections::{BTreeMap, BTreeSet},
+    fmt,
+    sync::Arc,
+};
 
 #[derive(Clone, Default, Deserialize)]
 #[serde(from = "BTreeMap<String, Operation>")]
@@ -145,32 +150,53 @@ impl Operations {
     }
 }
 
+#[derive(Eq, Ord, PartialEq, PartialOrd)]
+struct OperationIdentity<'a> {
+    dependency: &'a str,
+    provider: Cow<'a, str>,
+    fields: BTreeSet<&'a str>,
+    phase: &'a str,
+}
+
+fn field_set(fields: &[String]) -> Option<BTreeSet<&str>> {
+    let set: BTreeSet<_> = fields.iter().map(String::as_str).collect();
+    if set.len() == fields.len() {
+        Some(set)
+    } else {
+        None
+    }
+}
+
 impl Borrowed {
-    fn describes(&self, dependency: &str, fields: &[String], phase: &str) -> bool {
-        self.dependency == dependency
-            && self.phase == phase
-            && fields.len() == self.fields.len()
-            && fields.iter().all(|field| self.fields.contains(field))
+    fn identity(&self) -> Option<OperationIdentity<'_>> {
+        Some(OperationIdentity {
+            dependency: &self.dependency,
+            provider: Cow::Borrowed(&self.provider),
+            fields: field_set(&self.fields)?,
+            phase: &self.phase,
+        })
     }
 }
 
 impl Operation {
-    fn describes(&self, input: &Borrowed) -> bool {
-        input.describes(&self.dependency, &self.fields, &self.phase)
-    }
-
-    fn admits(&self, case: &Case, input: &Borrowed) -> bool {
-        self.describes(input)
-            && match &self.provider {
-                Provider::Fixed(provider) => *provider == input.provider,
-                Provider::Selected {
-                    packet,
-                    prefix,
-                    suffix,
-                } => {
-                    matches!(input.provider.strip_prefix(prefix).and_then(|path| path.strip_suffix(suffix)), Some(path) if packet.selected(case) == Some(path))
-                }
+    fn identity(&self, case: &Case) -> Option<OperationIdentity<'_>> {
+        let provider = match &self.provider {
+            Provider::Fixed(provider) => Cow::Borrowed(provider.as_str()),
+            Provider::Selected {
+                packet,
+                prefix,
+                suffix,
+            } => {
+                let path = packet.selected(case)?;
+                Cow::Owned(format!("{prefix}{path}{suffix}"))
             }
+        };
+        Some(OperationIdentity {
+            dependency: &self.dependency,
+            provider,
+            fields: field_set(&self.fields)?,
+            phase: &self.phase,
+        })
     }
 }
 
@@ -184,16 +210,24 @@ pub(crate) fn valid(case: &Case) -> bool {
 }
 
 fn valid_for(case: &Case, origin: Option<escape::Origin>) -> bool {
-    let required: Vec<_> = case
+    let mut required = BTreeSet::new();
+    for operation in case
         .operations
         .0
         .values()
         .filter(|op| op.readers.contains(&case.inputs) && op.selection.applies(case, origin))
-        .collect();
-    case.borrowed.len() == required.len()
-        && required
-            .iter()
-            .all(|op| case.borrowed.iter().any(|input| op.admits(case, input)))
+    {
+        let Some(identity) = operation.identity(case) else {
+            return false;
+        };
+        if !required.insert(identity) {
+            return false;
+        }
+    }
+    case.borrowed
+        .iter()
+        .all(|input| matches!(input.identity(), Some(identity) if required.remove(&identity)))
+        && required.is_empty()
 }
 
 #[cfg(test)]

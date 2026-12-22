@@ -6,7 +6,7 @@ use crate::replay::sprites::TILE_WORDS;
 use data::assets::art::Cell;
 
 fn change_tile(video: &mut Video, address: usize) {
-    for word in &mut video.memory.vram[address..address.strict_add(TILE_WORDS)] {
+    for word in &mut video.memory.vram.as_mut_slice()[address..address.strict_add(TILE_WORDS)] {
         *word ^= u16::MAX;
     }
 }
@@ -52,9 +52,9 @@ fn arrival_hud_reads_only_the_selected_glyphs() -> Result<(), Outcome> {
             })
         );
     }
-    video.memory.vram[pattern(unused)] ^= u16::MAX;
+    video.memory.vram.as_mut_slice()[pattern(unused)] ^= u16::MAX;
     compare_arrival_hud(&video, &sample, cut)?;
-    video.memory.vram[pattern(used)] ^= u16::MAX;
+    video.memory.vram.as_mut_slice()[pattern(used)] ^= u16::MAX;
     assert_eq!(
         compare_arrival_hud(&video, &sample, cut),
         Err(Outcome::Difference {
@@ -82,12 +82,12 @@ fn shaft_affine_picture_reads_only_the_sampled_texels() -> Result<(), Outcome> {
     let [x, y] = picture_origin(&view).unwrap();
     let exposed = texel_address(&sample.vram, [x, y + SHAFT_HUD_LINES + 1]).unwrap();
 
-    video.memory.vram[0x3fff] ^= 1;
+    video.memory.vram.as_mut_slice()[0x3fff] ^= 1;
     sample.ppu.bgmode ^= 0x0e;
     compare_shaft_backdrop(&video, &sample, cut)?;
 
-    let index = video.memory.vram[exposed].to_le_bytes()[1];
-    video.memory.vram[exposed] ^= if index == 0 {
+    let index = video.memory.vram.as_slice()[exposed].to_le_bytes()[1];
+    video.memory.vram.as_mut_slice()[exposed] ^= if index == 0 {
         0x100
     } else {
         u16::from(index) << 8
@@ -149,7 +149,7 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
         "undrawn art changes no observation"
     );
     changed.edit_room(|(_, room, ..)| {
-        room.video.memory.vram[shown..shown + TILE_WORDS].fill(0);
+        room.video.memory.vram.as_mut_slice()[shown..shown + TILE_WORDS].fill(0);
     });
     let difference = Err(Outcome::Difference {
         cut,

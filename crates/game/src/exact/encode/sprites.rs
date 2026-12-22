@@ -9,8 +9,8 @@ use player::appearance::BodyDraw;
 use render::budget::Placing as Budget;
 use render::budget::{Placement, Rules, SettingIndex, SlotIndex, SlotsUsed};
 use render::sprite::{
-    self, SpriteContribution, SpriteDrawRequest, SpriteFigure, SpriteFrame, SpriteFrameOrder,
-    SpriteLayer, SpritePlacedPiece,
+    self, SpriteContribution, SpriteContributionRefused, SpriteDrawRequest, SpriteFigure,
+    SpriteFrame, SpriteFrameOrder, SpriteLayer, SpritePlacedPiece,
 };
 use types::Pair;
 
@@ -80,7 +80,7 @@ impl NmiBatch {
             self.sprites,
             core::slice::from_ref(request),
         )
-        .map_err(|_| Refusal::PastTheReach)?;
+        .map_err(|error| plan_refusal(&error))?;
         self.append_sprite_writes(&placed)
     }
 
@@ -140,7 +140,7 @@ impl NmiBatch {
             .collect();
         let order = SpriteFrameOrder::only(layer);
         sprite::contribution(Rules::REFERENCE, &order, self.sprites, &requests)
-            .map_err(|_| Refusal::PastTheReach)
+            .map_err(|error| plan_refusal(&error))
     }
 
     pub(crate) fn append_body(&mut self, groups: &[BodyDraw]) -> Result<(), Refusal> {
@@ -160,6 +160,13 @@ impl NmiBatch {
             self.oam
                 .write_entry(piece.placement, entry, placed_high(piece));
         }
+    }
+}
+
+const fn plan_refusal(reason: &SpriteContributionRefused) -> Refusal {
+    match reason {
+        SpriteContributionRefused::InvalidCursor(_) => Refusal::InvalidCursor,
+        SpriteContributionRefused::PastTheReach { .. } => Refusal::PastTheReach,
     }
 }
 

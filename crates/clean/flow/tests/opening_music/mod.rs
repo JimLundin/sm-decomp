@@ -1,10 +1,12 @@
+use core::convert::Infallible;
 use std::collections::VecDeque;
 
 use flow::modes::{
-    IntroCompletion, IntroCutTiming, IntroOpeningReport, Mode, ModeEnd, MusicLoadTiming,
-    OpeningCut, OpeningCutRefusal, OpeningCutReport, OpeningEvent, OpeningMusicCheckpoint,
-    OpeningMusicContext, OpeningMusicPass, OpeningMusicState, OpeningRecipient, OpeningSceneWork,
-    OpeningWorkReport, OpeningWorkTiming, hand_on, take_opening_cut,
+    BootProgress, IntroCompletion, IntroCutTiming, IntroOpeningReport, Mode, ModeEnd,
+    MusicLoadTiming, OpeningCut, OpeningCutFailure, OpeningCutRefusal, OpeningCutReport,
+    OpeningEvent, OpeningMusicCheckpoint, OpeningMusicContext, OpeningMusicPass, OpeningMusicState,
+    OpeningRecipient, OpeningSceneWork, OpeningWorkReport, OpeningWorkTiming, OptionsWork, hand_on,
+    take_opening_cut,
 };
 use render::light::{FadeCount, Level, ScreenLight};
 use scenes::file_select::{
@@ -462,7 +464,7 @@ impl Cut {
             },
             |reached| {
                 let row = work.next().expect("the cut names each reached scene");
-                Ok(row.report(reached, &mut staged, at))
+                Ok::<_, Infallible>(row.report(reached, &mut staged, at))
             },
         );
         assert!(work.next().is_none(), "{at}: unreached fixture work");
@@ -474,7 +476,8 @@ impl Cut {
                 journey.scene = staged;
                 report.reply
             }
-            Err(error) => {
+            Err(OpeningCutFailure::Scene(error)) => match error {},
+            Err(OpeningCutFailure::Opening(error)) => {
                 assert_eq!(
                     Some(error),
                     self.unsupported.as_ref().map(OpeningCutRefusal::from),
@@ -577,7 +580,13 @@ impl Work {
         at: &str,
     ) -> OpeningWorkReport {
         match (self.owner, reached) {
-            (Mode::PowerOn, OpeningSceneWork::PowerOn(_)) => OpeningWorkReport::PowerOn(self.end),
+            (Mode::PowerOn, OpeningSceneWork::PowerOn(_)) => {
+                OpeningWorkReport::PowerOn(match self.end {
+                    None => BootProgress::Running,
+                    Some(ModeEnd::BootSettled) => BootProgress::Settled,
+                    Some(end) => panic!("{at}: PowerOn cannot report {end:?}"),
+                })
+            }
             (Mode::Title, OpeningSceneWork::Title(frame)) => self.title_report(*frame, scene),
             (Mode::Options, OpeningSceneWork::Options(_)) => self.options_report(scene),
             (Mode::Options, OpeningSceneWork::OptionsLoad) => OpeningWorkReport::OptionsLoad(
@@ -622,14 +631,14 @@ impl Work {
                 piece.file_begins().map(flow::modes::file_start_end),
                 self.end
             );
-            return OpeningWorkReport::Options(Err(NextPiece(piece)));
+            return OpeningWorkReport::Options(OptionsWork::Dispatched(NextPiece(piece)));
         }
         match self.way_out {
             Some(WayOut::Options(out)) => scene.options = OptionsStage::HandedOn(out),
             Some(WayOut::FileSelect(_) | WayOut::Title(_)) => panic!("Options owns its way out"),
             None => {}
         }
-        OpeningWorkReport::Options(Ok(scene.options.way_out()))
+        OpeningWorkReport::Options(OptionsWork::Stepped(scene.options.way_out()))
     }
 
     fn file_report(&self, scene: &mut FixtureScene) -> OpeningWorkReport {

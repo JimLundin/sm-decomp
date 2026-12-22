@@ -2,7 +2,7 @@ use crate::frames::{Entry, FrameList, SheetBuilder};
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use crate::samus::rom_tables::records::Shot;
-use crate::samus::rom_tables::{POSE_COUNT, POSE_DEFINITIONS};
+use crate::samus::rom_tables::{DEFINITION_BYTES, POSE_COUNT, POSE_DEFINITIONS};
 use data::assets::projectile::{
     Clip, ClipId, Content, FLIGHT_HEADINGS, Frame, Muzzle, Offset, PowerBeam, TrailAppearance,
     TrailAppearanceId, TrailOffsets,
@@ -63,17 +63,12 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
     let stationary = offsets(read.record("stationary muzzle offsets"), 0xc204, 0xc218)?;
     let moving = offsets(read.record("moving muzzle offsets"), 0xc22c, 0xc240)?;
     let read = read.record("power beam muzzle");
-    let definitions = read.bytes(POSE_DEFINITIONS, POSE_COUNT.saturating_mul(8))?;
+    let definitions =
+        read.records::<DEFINITION_BYTES>(POSE_DEFINITIONS, usize::from(POSE_COUNT))?;
     let mut muzzles: Vec<Muzzle> = Vec::new();
     for entry in &map::MAP {
-        let start = usize::from(entry.id.0).saturating_mul(8);
-        let aim = definitions
-            .get(start.saturating_add(3))
-            .copied()
-            .ok_or_else(|| read.refused(Why::Outside))?;
-        let lift = definitions
-            .get(start.saturating_add(4))
-            .copied()
+        let &[_, _, _, aim, lift, ..] = definitions
+            .get(usize::from(entry.id.0))
             .ok_or_else(|| read.refused(Why::Outside))?;
         let muzzle = Muzzle {
             pose: entry.key,

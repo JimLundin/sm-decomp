@@ -16,36 +16,38 @@ const HEIGHT: u8 = 0x1f;
 
 pub fn load(rom: Lorom<'_>) -> Result<Slopes, Refused> {
     let read = Reader::new(rom, "square slope shapes");
-    let squares = read.bytes(SQUARES, SQUARE_SHAPES.wrapping_mul(4))?;
+    let squares = read.records::<4>(SQUARES, SQUARE_SHAPES)?;
     let surfaces = read
         .record("slope surfaces")
-        .bytes(SURFACES, SHAPES.wrapping_mul(COLUMNS))?;
+        .records::<COLUMNS>(SURFACES, SHAPES)?;
     let factors = read
         .record("slope speed factors")
-        .bytes(FACTORS, SHAPES.wrapping_mul(FACTOR_BYTES))?;
+        .records::<FACTOR_BYTES>(FACTORS, SHAPES)?;
     Ok(decode(squares, surfaces, factors))
 }
 
 #[must_use]
-fn decode(squares: &[u8], surfaces: &[u8], factors: &[u8]) -> Slopes {
-    let squares = squares.as_chunks::<4>().0.iter().map(|quadrants| {
+fn decode(
+    squares: &[[u8; 4]],
+    surfaces: &[[u8; COLUMNS]],
+    factors: &[[u8; FACTOR_BYTES]],
+) -> Slopes {
+    let squares = squares.iter().map(|quadrants| {
         Shape::Square(Square {
             quarters: quadrants.map(quarter),
         })
     });
-    let factors = factors.as_chunks::<FACTOR_BYTES>().0;
-    let surfaces = surfaces
-        .as_chunks::<COLUMNS>()
-        .0
-        .iter()
-        .zip(factors)
-        .skip(SQUARE_SHAPES)
-        .map(|(tops, &[_, _, low, high])| {
-            Shape::Surface(Surface {
-                tops: tops.map(|byte| byte & HEIGHT),
-                factor: u16::from_le_bytes([low, high]),
-            })
-        });
+    let surfaces =
+        surfaces
+            .iter()
+            .zip(factors)
+            .skip(SQUARE_SHAPES)
+            .map(|(tops, &[_, _, low, high])| {
+                Shape::Surface(Surface {
+                    tops: tops.map(|byte| byte & HEIGHT),
+                    factor: u16::from_le_bytes([low, high]),
+                })
+            });
     Slopes::from_shapes(squares.chain(surfaces).collect())
 }
 

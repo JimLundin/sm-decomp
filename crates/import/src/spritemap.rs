@@ -10,13 +10,8 @@ pub fn load(rom: Lorom<'_>, address: RomAddress) -> Result<Spritemap, Refused> {
 }
 
 #[must_use]
-pub(crate) fn decode(bytes: &[u8]) -> Spritemap {
-    let entries = bytes
-        .as_chunks::<ENTRY_BYTES>()
-        .0
-        .iter()
-        .map(|&bytes| entry(bytes))
-        .collect();
+pub(crate) fn decode(records: &[[u8; ENTRY_BYTES]]) -> Spritemap {
+    let entries = records.iter().copied().map(entry).collect();
     Spritemap { entries }
 }
 

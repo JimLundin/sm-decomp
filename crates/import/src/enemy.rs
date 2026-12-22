@@ -74,7 +74,7 @@ impl SpeciesMap {
     pub fn iter(&self) -> impl Iterator<Item = (SpeciesKey, SpeciesId, Behaviour)> + '_ {
         self.species
             .iter()
-            .zip(0_u16..)
+            .zip(0..u16::MAX)
             .map(|(&(key, behaviour), id)| (key, SpeciesId(id), behaviour))
     }
 }

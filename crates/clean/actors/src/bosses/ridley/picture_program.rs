@@ -238,41 +238,14 @@ impl RidleyPictureProgram {
     #[must_use]
     pub fn figure_runs(&self, progress: PictureProgress) -> Option<(usize, Option<u16>)> {
         let (step, _, runs) = self.held_show(progress)?;
-        let number = self.shows().take_while(|(index, _)| *index <= step).count();
-        Some((number, runs))
-    }
-
-    #[must_use]
-    pub fn progress_at_figure(&self, number: usize, runs: Option<u16>) -> Option<PictureProgress> {
-        let (index, hold) = self.shows().nth(number.checked_sub(1)?)?;
-        match (hold, runs) {
-            (PictureHold::Timed(authored), Some(runs)) => {
-                let hold = Frames::new(authored.get().checked_sub(runs.checked_sub(1)?)?)?;
-                Some(PictureProgress::Timed(Cursor {
-                    at: At::On(index),
-                    hold,
-                    counter: None,
-                }))
-            }
-            (PictureHold::Settled, None) => Some(PictureProgress::Settled),
-            (PictureHold::Timed(_), None) | (PictureHold::Settled, Some(_)) => None,
-        }
-    }
-
-    fn shows(&self) -> impl Iterator<Item = (StepIndex, PictureHold)> {
-        self.rows
+        let number = self
+            .rows
             .0
             .iter()
-            .enumerate()
-            .filter_map(|(index, row)| match row {
-                Step::Show { hold, .. } => Some((StepIndex(index), *hold)),
-                Step::Goto(_)
-                | Step::Repeat { .. }
-                | Step::Signal(_)
-                | Step::Spawn(_)
-                | Step::Family(_)
-                | Step::End => None,
-            })
+            .take(step.next().0)
+            .filter(|row| matches!(row, Step::Show { .. }))
+            .count();
+        Some((number, runs))
     }
 
     fn held_show(

@@ -42,7 +42,7 @@ pub(super) fn fields(
     let context = ClockScene {
         display: &display,
         area,
-        graphics: (&record.vram, &room_video.video.memory.vram),
+        graphics: (&record.vram, room_video.video.memory.vram.as_slice()),
         palettes: (
             &record.cgram,
             room_video.video.memory.cgram.map(|word| word.0),

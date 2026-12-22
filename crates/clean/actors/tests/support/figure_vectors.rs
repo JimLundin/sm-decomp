@@ -121,7 +121,6 @@ struct SteamVector {
 #[serde(deny_unknown_fields)]
 pub(crate) struct PuffRow {
     facing: VentFacing,
-    #[serde(alias = "figure")]
     index: PuffFigure,
     pieces: Vec<(i16, i8, u16)>,
     boxes: Vec<ContactBoxOffsets>,
@@ -139,8 +138,9 @@ struct HerRow {
 #[serde(deny_unknown_fields)]
 struct SteamCase {
     facing: VentFacing,
-    starting: (PuffFigure, u8),
-    remaining: (PuffFigure, u8),
+    starting: (usize, Frames),
+    remaining: (usize, Frames),
+    figure: PuffFigure,
     contact: TouchSide,
     hit_count: u8,
     draw: [u16; 3],
@@ -240,8 +240,8 @@ impl SteamVector {
             .iter()
             .find(|case| {
                 case.facing == replacement.facing
-                    && case.starting.0 == replacement.index
-                    && case.remaining.0 == replacement.index
+                    && case.starting.0 == case.remaining.0
+                    && case.figure == replacement.index
             })
             .unwrap();
         self.check_case(
@@ -267,12 +267,9 @@ impl SteamVector {
             u16::try_from(i32::from(anchor).strict_add(offset.strict_mul(2))).unwrap()
         };
         let pivot = crate::point([pivot_axis(position.x.0, dx), pivot_axis(position.y.0, dy)]);
-        let cursor = |(figure, hold): (PuffFigure, u8)| {
+        let cursor = |(row, hold)| {
             content.programs[case.facing]
-                .puff_cursor(
-                    usize::from(figure.get()),
-                    Frames::new(u16::from(hold)).unwrap(),
-                )
+                .puff_cursor(row, hold)
                 .unwrap()
         };
         let mut vent = MountedVent::new(Vent {
@@ -297,7 +294,7 @@ impl SteamVector {
             .unwrap();
         assert!(core::ptr::eq(
             request.figure,
-            content.figures.puff(case.facing, case.remaining.0)
+            content.figures.puff(case.facing, case.figure)
         ));
         let frame = frame(
             BudgetRules::REFERENCE,

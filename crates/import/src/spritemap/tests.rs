@@ -22,8 +22,16 @@ fn an_entry_decodes_its_offsets_size_and_attributes() {
 }
 
 #[test]
-fn a_spritemap_drops_a_partial_entry() {
-    let map = decode(&[0x02, 0x00, 0x00, 0x21, 0x38, 0xFF]);
+fn a_spritemap_requires_the_complete_declared_entries() {
+    let at = RomAddress::new(0x80, 0x8000);
+    let image = [0x01, 0x00, 0x02, 0x00, 0x00, 0x21, 0x38];
+    for size in 2..image.len() {
+        assert_eq!(
+            load(Lorom::new(&image[..size]), at),
+            Err(Refused::new("spritemap", crate::reader::Why::Outside))
+        );
+    }
+    let map = load(Lorom::new(&image), at).unwrap();
     assert_eq!(map.entries.len(), 1);
     assert_eq!(
         map.entries.first().map(|entry| entry.attributes.word()),

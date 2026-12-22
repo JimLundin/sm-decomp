@@ -4,7 +4,7 @@ use core::num::Wrapping;
 
 use serde::Deserialize;
 use types::program::clip::{self, Clip};
-use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
+use types::program::{Cursor, Frames, Program, Step, StepIndex};
 use types::{Fixed, Pair, Parts, Px};
 
 use crate::population::rules::Rules;
@@ -16,7 +16,6 @@ const COVER_Y: Px = Wrapping(97);
 const ONE_PIXEL: Px = Wrapping(1);
 
 const FIRST_ROW: StepIndex = StepIndex(0);
-const SECOND_ROW: StepIndex = StepIndex(1);
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PadProgram(
@@ -56,25 +55,6 @@ impl PadProgram {
     #[must_use]
     pub fn admits(&self, cursor: Cursor) -> bool {
         clip::admits(cursor, &self.0)
-    }
-
-    #[must_use]
-    pub fn legacy_cursor(&self, look: Option<AlternatingLook>) -> Option<Cursor> {
-        let row = match look {
-            None => return Some(clip::START),
-            Some(AlternatingLook::First) => FIRST_ROW,
-            Some(AlternatingLook::Second) => SECOND_ROW,
-        };
-        let cursor = Cursor {
-            at: At::On(row),
-            hold: Frames::ONE,
-            counter: None,
-        };
-        if self.admits(cursor) {
-            Some(cursor)
-        } else {
-            None
-        }
     }
 }
 

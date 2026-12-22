@@ -283,7 +283,7 @@ pub(super) fn latched_plane(video: &Video) -> Result<Vec<Observation>, Outcome> 
 
 pub(super) fn published(video: &Video, picture: &Picture) -> Result<Vec<Observation>, Outcome> {
     let mut fields = latched_plane(video)?;
-    fields.extend(picture.tiles(&video.memory.vram)?);
+    fields.extend(picture.tiles(video.memory.vram.as_slice())?);
     fields.push(picture.colours(&video.memory.cgram.map(|word| word.0))?);
     Ok(fields)
 }

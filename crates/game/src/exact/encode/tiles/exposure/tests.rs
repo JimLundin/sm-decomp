@@ -51,6 +51,7 @@ fn vram(video: &Video, from: u16, count: usize) -> Vec<u16> {
     video
         .memory
         .vram
+        .as_slice()
         .iter()
         .skip(usize::from(from))
         .take(count)

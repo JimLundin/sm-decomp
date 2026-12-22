@@ -510,7 +510,7 @@ fn project(
             super::count(
                 report,
                 IntroEvent::Effect(sound::EffectOffer::usual(sound::CueId::IntroClick)),
-            ),
+            )?,
         ));
     }
     actual_fields.extend(actual_outputs);

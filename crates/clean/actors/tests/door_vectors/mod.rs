@@ -16,11 +16,11 @@ use render::budget::Rules as BudgetRules;
 use render::sprite::{SpriteFrameOrder, frame};
 use serde::{Deserialize, Deserializer};
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
-use types::{Hitbox, Pair, Px, Radius};
+use types::{Hitbox, Pair, Px, Radius, Side};
 
 use crate::{
-    Admission, After, DoorRow, PhaseName, PhaseRow, RoomActor, Rules, RulesRow, SideName, Source,
-    Stage, StationActor, StationActors, after, door_variant, phase, point, position, rules, wait,
+    Admission, After, DoorRow, PhaseName, PhaseRow, RoomActor, Rules, RulesRow, Source, Stage,
+    StationActor, StationActors, after, door_variant, phase, point, position, rules, wait,
 };
 
 fn show_index(
@@ -516,12 +516,12 @@ struct InvalidRestore {
     at: AtName,
     row: RowName,
     kind: Option<DoorKind>,
-    facing: Option<SideName>,
+    facing: Option<Side>,
     phase: Option<PhaseName>,
     step: Option<u8>,
     hold: u32,
     door_kind: Option<DoorKind>,
-    door_facing: Option<SideName>,
+    door_facing: Option<Side>,
     counter: Option<Times>,
 }
 
@@ -828,11 +828,6 @@ fn placement_can_enter_its_first_show_directly() {
     }
     let placed = CeresDoor::place(DoorVariant::DoorRight, her, Stage::Calm, &program).door;
     assert!(!program.admits(DoorVariant::RidleyDoor, placed.cursor));
-    let on_starting = Cursor {
-        at: At::On(program.entry(DoorVariant::DoorRight)),
-        ..placed.cursor
-    };
-    assert!(program.admits(DoorVariant::RidleyDoor, on_starting));
 }
 
 #[test]

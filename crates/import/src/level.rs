@@ -23,27 +23,28 @@ pub fn decode(bytes: &[u8]) -> Result<Level, Refused> {
         .split_at_checked(usize::from(size))
         .ok_or_else(layout)?;
     let (bts, layer2) = rest.split_at_checked(blocks).ok_or_else(layout)?;
-    let words = |data: &[u8]| -> Vec<u16> {
-        data.as_chunks::<2>()
-            .0
-            .iter()
-            .map(|pair| u16::from_le_bytes(*pair))
-            .collect()
+    let (layer1, []) = layer1.as_chunks::<2>() else {
+        return Err(layout());
+    };
+    let (layer2, []) = layer2.as_chunks::<2>() else {
+        return Err(layout());
     };
     let layer2 = match layer2.len() {
         0 => None,
-        len if len == usize::from(size) => Some(
-            words(layer2)
-                .into_iter()
+        len if len == blocks => Some(
+            layer2
+                .iter()
+                .copied()
+                .map(u16::from_le_bytes)
                 .map(Layer2Block::from_word)
                 .collect(),
         ),
         _ => return Err(layout()),
     };
-    let layer1 = words(layer1)
-        .into_iter()
+    let layer1 = layer1
+        .iter()
         .zip(bts)
-        .map(|(word, &bts)| Block::new(word, bts))
+        .map(|(&word, &bts)| Block::new(u16::from_le_bytes(word), bts))
         .collect();
     Ok(Level { layer1, layer2 })
 }

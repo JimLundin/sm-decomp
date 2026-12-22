@@ -118,11 +118,8 @@ struct Vector {
     states: Vec<Seen>,
     blocking: Vec<ShutterBlocking>,
     clicks: Vec<usize>,
-    #[serde(default)]
     proposed_clicks: Option<Vec<usize>>,
-    #[serde(default)]
     radius: Option<[u16; 2]>,
-    #[serde(default)]
     draws: Option<Vec<u16>>,
 }
 

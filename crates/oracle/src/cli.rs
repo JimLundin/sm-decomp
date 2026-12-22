@@ -240,9 +240,9 @@ fn movie(arguments: &[String]) -> Result<(), requests::RequestError> {
     }
     let mut timing = MovieTiming::default();
     let started = Instant::now();
-    let run = u64::try_from(end).unwrap_or(u64::MAX);
+    let run = or_exit(u64::try_from(end).map_err(|_| "movie length exceeds u64"));
     for (frame, &pad) in pads.iter().enumerate().take(frames).skip(first) {
-        let step = u64::try_from(frame).unwrap_or(u64::MAX);
+        let step = or_exit(u64::try_from(frame).map_err(|_| "movie frame exceeds u64"));
         let mut requested = None;
         let save = save_due(&native, cutting.as_ref(), (step, run));
         oracle.capture = if save { Capture::Full } else { capture };

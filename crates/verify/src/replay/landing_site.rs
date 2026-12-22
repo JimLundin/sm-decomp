@@ -14,7 +14,7 @@ use game::production::played::landing_site::{
 };
 use game::production::played::zebes::Flow;
 use game::production::{Production, SceneContent, SceneFrame};
-use rooms::landing_load::{Bytes, MapAvailability};
+use rooms::landing_load::{Bytes, MapAvailability, Upload, UploadContent, UploadDestination};
 
 use game::state::video::{Oam, OamEntry};
 use oracle_record::{Cut, FrameRecord};
@@ -51,8 +51,9 @@ const SHADOW_WORDS: usize = 1024;
 const ROOM: [usize; 5] = [0x079b, 0x0911, 0x0915, 0x0af6, 0x0afa];
 const LANDING_ENTRANCE: u16 = 0x12;
 const COLOUR_QUEUE: [usize; 3] = [0x74, 0x75, 0x76];
+const UPLOAD_BYTES: u16 = 0x4000;
+
 pub(crate) fn opening_work(record: &FrameRecord) -> Result<Bytes, Outcome> {
-    const UPLOAD_BYTES: u16 = 0x4000;
     let [_, _, _, _, _, low, high, ..] = record.ppu.dma[1];
     let remaining = u16::from_le_bytes([low, high]);
     if !matches!(record.cut, Cut::VblankWithoutNmi)
@@ -485,18 +486,40 @@ pub(crate) fn light(registers: &game::state::video::Registers) -> Observation {
     Observation::quantity("landing.light", i64::from(brightness))
 }
 
+#[derive(serde::Serialize)]
+enum PipelineReading {
+    Pending,
+    Sprites(Upload),
+    Ready,
+}
+
+impl PipelineReading {
+    fn observation(self) -> Result<Observation, Outcome> {
+        Observation::unframed("landing.pipeline", &self)
+    }
+}
+
 pub(crate) fn upload(phase: Phase) -> Result<Observation, Outcome> {
-    Observation::unframed("landing.pipeline", &phase)
+    match phase {
+        Phase::Pending => PipelineReading::Pending,
+        Phase::Sprites(progress) => PipelineReading::Sprites(progress.upload()),
+        Phase::Ready => PipelineReading::Ready,
+    }
+    .observation()
 }
 
 pub(crate) fn observed_work(accepted: Bytes) -> Result<Observation, Outcome> {
-    use rooms::landing_load::{Upload, UploadContent, UploadDestination};
-    upload(Phase::Sprites(Upload {
+    let length = Bytes(u32::from(UPLOAD_BYTES));
+    if accepted > length {
+        return Err(data_failure(None, "landing sprite transfer length"));
+    }
+    PipelineReading::Sprites(Upload {
         content: UploadContent::SpriteGraphics,
         destination: UploadDestination::SpritePage,
-        length: Bytes(0x4000),
+        length,
         accepted,
-    }))
+    })
+    .observation()
 }
 
 fn expected(arrival: &FrameRecord, accepted: Bytes) -> Result<ExpectedCut, Outcome> {

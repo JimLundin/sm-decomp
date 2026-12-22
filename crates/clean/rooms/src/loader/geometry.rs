@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 
 use serde::Serialize;
 use session::progress::Version;
-use tilemap::{DoorContact, RoomCells, ScreensAtStart, ScreensSize};
+use tilemap::{DoorContact, Places, RoomCells, Screens, ScreensAtStart, ScreensSize, State};
 use types::Pair;
 
 use crate::doors::DoorCell;
@@ -26,10 +26,32 @@ struct RoomGeometry {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BuiltRoom {
-    pub cells: RoomCells,
-    pub size: ScreensSize,
-    pub camera: camera::Room,
-    pub door_cells: Vec<DoorCell>,
+    blocks: State,
+    screens: ScreensAtStart,
+    camera: camera::Room,
+    door_cells: Vec<DoorCell>,
+}
+
+impl BuiltRoom {
+    #[must_use]
+    pub fn start_blocks(&self, preceding_screens: Option<&Screens>) -> State {
+        let mut blocks = self.blocks.clone();
+        if preceding_screens.is_some() {
+            blocks.screens =
+                Screens::at_room_start(blocks.screens.size, &self.screens, preceding_screens);
+        }
+        blocks
+    }
+
+    #[must_use]
+    pub const fn camera(&self) -> &camera::Room {
+        &self.camera
+    }
+
+    #[must_use]
+    pub fn door_cells(&self) -> &[DoorCell] {
+        &self.door_cells
+    }
 }
 
 impl LoaderPlans {
@@ -104,20 +126,25 @@ fn build(
     let camera = camera::Room::new(plan.screens.kinds().len(), size, room.heights)
         .map_err(RoomLoadRefusal::CameraRoom)?;
     let held = ScreensSize::new(across, down).ok_or(RoomLoadRefusal::ScreensNotHeld)?;
-    plan.cells
-        .hold_placements(&plan.placements)
-        .map_err(RoomLoadRefusal::PlacementOutside)?;
     let mut cells = plan.cells.clone();
-    content
+    let door_cells = content
         .slope_shapes
         .place_packed(&mut cells, &plan.slopes)
-        .map_err(RoomLoadRefusal::SlopeNotPlaced)?;
-    let door_cells = door_cells(&cells, plan, content)?;
-    Ok(BuiltRoom {
+        .map_err(RoomLoadRefusal::SlopeNotPlaced)
+        .and_then(|()| door_cells(&cells, plan, content));
+    let mut blocks = State {
         cells,
-        size: held,
+        places: Places::default(),
+        screens: Screens::at_room_start(held, &plan.screens, None),
+    };
+    blocks
+        .start_placements(&plan.placements)
+        .map_err(RoomLoadRefusal::PlacementOutside)?;
+    Ok(BuiltRoom {
+        blocks,
+        screens: plan.screens.clone(),
         camera,
-        door_cells,
+        door_cells: door_cells?,
     })
 }
 

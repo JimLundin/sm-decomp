@@ -9,7 +9,7 @@ use enum_map::enum_map;
 
 use session::progress::{Asked, Condition, EnteredRoom, Progress, Rules, Version, WholeEnergy};
 use support::{
-    Answers, Asks, Check, DoorMemory, ItemLocation, MapKnowledge, Named, State, Vector, VectorFile,
+    Answers, Asks, Check, DoorMemory, ItemLocation, MapKnowledge, State, Vector, VectorFile,
 };
 use types::{Area, DoorwayId};
 
@@ -46,7 +46,7 @@ fn answer(asks: &Asks, progress: &Progress, area: Area, rules: &Rules) -> Answer
             DoorMemory::Unopened
         }
     };
-    let map_knowledge = |&Named(area): &Named<Area>| {
+    let map_knowledge = |&area| {
         if progress.maps[area].is_known() {
             MapKnowledge::Known
         } else {
@@ -141,8 +141,7 @@ fn run(vector: &Vector) -> Vec<String> {
         }
         Check::Asks { asks, answers } => {
             let mut out = Vec::new();
-            let Named(area) = vector.area;
-            let answers_given = answer(asks, &before, area, &rules);
+            let answers_given = answer(asks, &before, vector.area, &rules);
             differ(&mut out, "answers", &answers_given, answers);
             out
         }
@@ -213,6 +212,7 @@ fn questions(asks: &str, answers: &str) -> String {
 fn unknown_keys_and_names_fail_in_every_table() {
     let known = [
         frame("{}", "{ report = \"ZebetiteDestroyed\" }"),
+        frame("{ reserve_mode = \"NoTank\" }", ""),
         frame(
             "{ capacity = { energy = 1 }, maps = { Tourian = \"OnArrival\" } }",
             "",
@@ -249,7 +249,7 @@ fn unknown_keys_and_names_fail_in_every_table() {
         frame("{ maps = { Tourian = \"Unmapped\" } }", ""),
         frame("{ defeated = { Ceres = [\"Ridley\"] } }", ""),
         frame("{ items = [\"Boots\"] }", ""),
-        frame("{ reserve_mode = \"NoTank\" }", ""),
+        frame("{ reserve_mode = \"None\" }", ""),
         frame("{}", "{ report = \"ZebetiteDestroyed\", extra = 1 }"),
         frame("{}", "{ report = \"Exploded\" }"),
         frame("{}", "{ report = \"Taken\", item = \"Boots\" }"),
@@ -283,5 +283,34 @@ fn unknown_keys_and_names_fail_in_every_table() {
     ];
     for text in &unknown {
         assert!(read(text).is_err(), "an unknown key or name reads:\n{text}");
+    }
+}
+
+#[test]
+fn duplicate_members_fail_to_read() {
+    let duplicate = [
+        frame("{ items = [\"Bombs\", \"Bombs\"] }", ""),
+        frame("{ equipped = [\"Bombs\", \"Bombs\"] }", ""),
+        frame("{ beams = [\"Ice\", \"Ice\"] }", ""),
+        frame("{ beams_equipped = [\"Ice\", \"Ice\"] }", ""),
+        frame("{ events = [\"PlanetAwake\", \"PlanetAwake\"] }", ""),
+        frame(
+            "{ defeated = { Ceres = [\"MainBoss\", \"MainBoss\"] } }",
+            "",
+        ),
+        frame("{ emptied = [1, 1] }", ""),
+        frame("{ opened = [2, 2] }", ""),
+        frame("{ stations = { Crateria = [0, 0] } }", ""),
+        questions(
+            "{ room_states = [{ when = \"Defeated\", bosses = [\"Torizo\", \"Torizo\"] }, \
+             { when = \"Always\" }] }",
+            "{ room_state = 1 }",
+        ),
+    ];
+    for text in &duplicate {
+        let Err(error) = read(text) else {
+            panic!("duplicate members read:\n{text}");
+        };
+        assert!(error.to_string().contains("duplicate member"), "{error}");
     }
 }

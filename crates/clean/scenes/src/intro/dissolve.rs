@@ -1,4 +1,5 @@
 use crate::intro::state::{FadingColour, FadingColours, IntroStage, IntroState};
+use enum_map::EnumMap;
 use render::{Colour, Palette};
 
 use crate::intro::content::{Dissolve, IntroContent};
@@ -98,11 +99,9 @@ pub fn dissolve_begins(
     black: &[u8],
     report: &mut IntroReport,
 ) {
-    state.colours = FadingColours(content.full.0.map(at_full));
+    state.colours = FadingColours(EnumMap::from_array(content.full.0.map(at_full)));
     for &index in black {
-        if let Some(colour) = state.colours.colour_mut(index) {
-            colour.levels = FadingColour::STILL_BLACK.levels;
-        }
+        state.colours.colour_mut(index).levels = FadingColour::STILL_BLACK.levels;
     }
     report.colours = Some(shown(&state.colours));
     state.dissolve = DISSOLVE_FROM;
@@ -151,9 +150,8 @@ pub fn dissolve_frame(
 
 fn move_colours(colours: &mut FadingColours, members: &[u8], way: Move) {
     for &index in members {
-        if let Some(colour) = colours.colour_mut(index) {
-            *colour = moved(*colour, way);
-        }
+        let colour = colours.colour_mut(index);
+        *colour = moved(*colour, way);
     }
 }
 
@@ -197,7 +195,7 @@ fn caret_colours_shown(content: &IntroContent, shown: &mut Palette) {
 }
 
 fn shown(colours: &FadingColours) -> Palette {
-    Palette(colours.0.map(|colour| {
+    Palette(colours.0.as_array().map(|colour| {
         Colour::from_channels(
             colour
                 .levels

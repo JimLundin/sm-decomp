@@ -1,4 +1,7 @@
-use canonical::{DecodeError, from_bytes, try_identity_bytes, try_to_bytes};
+use canonical::{
+    CheckpointBytes, DecodeError, IdentityBytes, from_bytes, from_raw_bytes, try_identity_bytes,
+    try_to_bytes,
+};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,7 +74,8 @@ fn sample() -> State {
 fn round_trip_is_identity() {
     let state = sample();
     let encoded = try_to_bytes(&state).unwrap();
-    assert_eq!(from_bytes::<State>(&encoded), Ok(state));
+    let decode: fn(&CheckpointBytes) -> Result<State, DecodeError> = from_bytes;
+    assert_eq!(decode(&encoded), Ok(state));
 }
 
 #[test]
@@ -87,14 +91,14 @@ fn a_box_is_transparent() {
 
 #[test]
 fn a_boxed_state_rejects_invalid_or_incomplete_bytes() {
-    let mut bytes = try_to_bytes(&sample()).unwrap();
+    let mut bytes = try_to_bytes(&sample()).unwrap().into_vec();
     bytes.pop();
     assert_eq!(
-        from_bytes::<Box<State>>(&bytes),
+        from_raw_bytes::<Box<State>>(&bytes),
         Err(DecodeError::UnexpectedEnd)
     );
     assert_eq!(
-        from_bytes::<Box<Samus>>(&[0, 0, 4]),
+        from_raw_bytes::<Box<Samus>>(&[0, 0, 4]),
         Err(DecodeError::UnknownVariant {
             type_name: "Vertical",
             tag: 4,
@@ -112,16 +116,20 @@ fn encoding_is_byte_exact() {
         },
     };
     assert_eq!(
-        try_to_bytes(&samus).unwrap(),
+        try_to_bytes(&samus).unwrap().as_slice(),
         [0xfe, 0xff, 2, 0x23, 0x01, 4]
     );
     assert_eq!(
-        try_to_bytes(&Vec::from([Some(Direction::Down), None])).unwrap(),
+        try_to_bytes(&Vec::from([Some(Direction::Down), None]))
+            .unwrap()
+            .as_slice(),
         [2, 0, 0, 0, 1, 1, 0]
     );
-    assert_eq!(try_to_bytes(&Marker).unwrap(), [0u8; 0]);
+    assert_eq!(try_to_bytes(&Marker).unwrap().as_slice(), []);
     assert_eq!(
-        try_to_bytes(&std::marker::PhantomData::<u16>).unwrap(),
+        try_to_bytes(&std::marker::PhantomData::<u16>)
+            .unwrap()
+            .as_slice(),
         [0u8; 0]
     );
 }
@@ -134,7 +142,8 @@ fn identity_encodes_collection_lengths() {
     let expected = [
         1, 0, 0, 0, 0, 0, 0, 0, b'a', 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 3, 4,
     ];
-    assert_eq!(try_identity_bytes(&value).unwrap(), expected);
+    let encoded: IdentityBytes = try_identity_bytes(&value).unwrap();
+    assert_eq!(encoded.as_slice(), expected);
 }
 
 #[test]
@@ -149,10 +158,16 @@ fn identity_keeps_high_variant_indices_distinct() {
 
     let lower = Variant(255);
     let higher = Variant(256);
-    assert_eq!(try_to_bytes(&lower).unwrap(), [255]);
+    assert_eq!(try_to_bytes(&lower).unwrap().as_slice(), [255]);
     assert!(try_to_bytes(&higher).is_err());
-    assert_eq!(try_identity_bytes(&lower).unwrap(), [255, 0, 0, 0]);
-    assert_eq!(try_identity_bytes(&higher).unwrap(), [0, 1, 0, 0]);
+    assert_eq!(
+        try_identity_bytes(&lower).unwrap().as_slice(),
+        [255, 0, 0, 0]
+    );
+    assert_eq!(
+        try_identity_bytes(&higher).unwrap().as_slice(),
+        [0, 1, 0, 0]
+    );
 }
 
 #[cfg(target_pointer_width = "64")]
@@ -182,19 +197,19 @@ fn checkpoint_refuses_overwide_collection_lengths() {
 #[test]
 fn decode_rejects_bad_bytes() {
     assert_eq!(
-        from_bytes::<Vertical>(&[4]),
+        from_raw_bytes::<Vertical>(&[4]),
         Err(DecodeError::UnknownVariant {
             type_name: "Vertical",
             tag: 4
         })
     );
-    assert_eq!(from_bytes::<u16>(&[1]), Err(DecodeError::UnexpectedEnd));
+    assert_eq!(from_raw_bytes::<u16>(&[1]), Err(DecodeError::UnexpectedEnd));
     assert_eq!(
-        from_bytes::<u8>(&[1, 2]),
+        from_raw_bytes::<u8>(&[1, 2]),
         Err(DecodeError::TrailingBytes(1))
     );
     assert_eq!(
-        from_bytes::<Vec<u8>>(&[0xff, 0xff, 0xff, 0xff]),
+        from_raw_bytes::<Vec<u8>>(&[0xff, 0xff, 0xff, 0xff]),
         Err(DecodeError::UnexpectedEnd)
     );
 }
@@ -207,7 +222,7 @@ fn booleans_are_refused() {
     assert!(try_identity_bytes(&true).is_err());
     for byte in [0, 1, 2] {
         assert_eq!(
-            from_bytes::<bool>(&[byte]),
+            from_raw_bytes::<bool>(&[byte]),
             Err(DecodeError::BooleanUnsupported)
         );
     }
@@ -300,7 +315,7 @@ fn every_form_of_a_state_encodes_by_the_rules_and_decodes_back() {
         &[0xfe, 4, 3, 2, 1],
     ];
     let expected = fields.concat();
-    assert_eq!(encoding, expected);
+    assert_eq!(encoding.as_slice(), expected);
     assert_eq!(from_bytes::<Lift>(&encoding), Ok(busy()));
     let parked = Lift::default();
     assert_eq!(from_bytes(&try_to_bytes(&parked).unwrap()), Ok(parked));
@@ -308,10 +323,10 @@ fn every_form_of_a_state_encodes_by_the_rules_and_decodes_back() {
 
 #[test]
 fn bytes_that_dont_hold_the_state_are_refused_by_the_codecs_errors() {
-    let mut encoding = try_to_bytes(&busy()).unwrap();
+    let mut encoding = try_to_bytes(&busy()).unwrap().into_vec();
     encoding[1] = 7;
     assert_eq!(
-        from_bytes::<Lift>(&encoding),
+        from_raw_bytes::<Lift>(&encoding),
         Err(DecodeError::UnknownVariant {
             type_name: "Phase",
             tag: 7
@@ -320,7 +335,7 @@ fn bytes_that_dont_hold_the_state_are_refused_by_the_codecs_errors() {
     encoding[1] = 2;
     encoding[2] = 2;
     assert_eq!(
-        from_bytes::<Lift>(&encoding),
+        from_raw_bytes::<Lift>(&encoding),
         Err(DecodeError::UnknownVariant {
             type_name: "Doors",
             tag: 2,
@@ -329,12 +344,12 @@ fn bytes_that_dont_hold_the_state_are_refused_by_the_codecs_errors() {
     encoding[2] = 1;
     let short = encoding.len() - 1;
     assert_eq!(
-        from_bytes::<Lift>(&encoding[..short]),
+        from_raw_bytes::<Lift>(&encoding[..short]),
         Err(DecodeError::UnexpectedEnd)
     );
     encoding.push(0);
     assert_eq!(
-        from_bytes::<Lift>(&encoding),
+        from_raw_bytes::<Lift>(&encoding),
         Err(DecodeError::TrailingBytes(1))
     );
 }
@@ -353,7 +368,7 @@ fn a_skipped_field_is_refused_by_the_fallible_encoder() {
     };
     assert!(try_to_bytes(&skipped).is_err());
     assert!(try_identity_bytes(&skipped).is_err());
-    assert_eq!(try_to_bytes(&()).unwrap(), []);
+    assert_eq!(try_to_bytes(&()).unwrap().as_slice(), []);
 }
 
 #[test]
@@ -369,7 +384,7 @@ fn a_table_by_enum_is_its_entries_in_variant_order() {
     struct Shafts(EnumMap<Shaft, u16>);
     let shafts = Shafts(enum_map! { Shaft::East => 0x0102, Shaft::West => 0x0304 });
     let encoding = try_to_bytes(&shafts).unwrap();
-    assert_eq!(encoding, [2, 1, 4, 3]);
+    assert_eq!(encoding.as_slice(), [2, 1, 4, 3]);
     assert_eq!(
         from_bytes::<Shafts>(&encoding),
         Ok(Shafts(
@@ -382,10 +397,10 @@ fn a_table_by_enum_is_its_entries_in_variant_order() {
 fn a_constrained_integer_keeps_its_encoding_and_refuses_what_it_cant_hold() {
     use core::num::{NonZeroI16, NonZeroU8};
     let value = (NonZeroU8::new(7).unwrap(), NonZeroI16::new(-3).unwrap());
-    assert_eq!(try_to_bytes(&value).unwrap(), [7, 0xfd, 0xff]);
+    assert_eq!(try_to_bytes(&value).unwrap().as_slice(), [7, 0xfd, 0xff]);
     assert_eq!(from_bytes(&try_to_bytes(&value).unwrap()), Ok(value));
     assert_eq!(
-        from_bytes::<(NonZeroU8, NonZeroI16)>(&[0, 0xfd, 0xff]),
+        from_raw_bytes::<(NonZeroU8, NonZeroI16)>(&[0, 0xfd, 0xff]),
         Err(DecodeError::Refused)
     );
 }
@@ -398,10 +413,10 @@ fn a_big_array_is_its_elements_with_no_length() {
         cells: [u8; N],
     }
     let wide = Wide { cells: [5; 40] };
-    assert_eq!(try_to_bytes(&wide).unwrap(), [5; 40]);
-    assert_eq!(from_bytes(&[5; 40]), Ok(wide));
+    assert_eq!(try_to_bytes(&wide).unwrap().as_slice(), [5; 40]);
+    assert_eq!(from_raw_bytes(&[5; 40]), Ok(wide));
     assert_eq!(
-        from_bytes::<Wide<40>>(&[5; 39]),
+        from_raw_bytes::<Wide<40>>(&[5; 39]),
         Err(DecodeError::UnexpectedEnd)
     );
 }

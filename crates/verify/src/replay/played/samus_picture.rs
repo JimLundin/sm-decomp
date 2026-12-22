@@ -186,7 +186,8 @@ fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
         ("lower-second", 0x6180..0x6200),
     ];
     for (_, range) in &strips {
-        video.video.memory.vram[range.clone()].copy_from_slice(&seed.vram[range.clone()]);
+        video.video.memory.vram.as_mut_slice()[range.clone()]
+            .copy_from_slice(&seed.vram[range.clone()]);
     }
     run.production = run
         .played
@@ -208,7 +209,7 @@ fn ordinary_samus_strips_publish_through_restore() -> Result<(), Outcome> {
             let video = &run.view()?.video.video;
             for (name, range) in &strips {
                 let expected = &turn.current.vram[range.clone()];
-                let actual = &video.memory.vram[range.clone()];
+                let actual = &video.memory.vram.as_slice()[range.clone()];
                 compared_strip(turn.cut, name, expected, actual)?;
                 changed = changed
                     .saturating_add(usize::from(&turn.previous.vram[range.clone()] != expected));

@@ -1,7 +1,7 @@
 use crate::art::{Depth, cell, sheet, words};
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
-use data::assets::art::{BlockLook, Cell, PaletteSet, ROW_COLOURS};
+use data::assets::art::{BlockLook, PaletteSet, ROW_COLOURS};
 use data::assets::tilesets::{BlockSource, SharedElements, TILESETS, Tileset, Tilesets};
 use data::assets::world::World;
 use data::room::Area;
@@ -50,7 +50,8 @@ pub fn raw(rom: Lorom<'_>, id: TilesetId) -> Result<Raw, Refused> {
 
 pub fn import(rom: Lorom<'_>, world: &World) -> Result<Tilesets, Refused> {
     let shared = SharedElements {
-        looks: looks(&raw_shared(rom)?),
+        looks: looks(&raw_shared(rom)?)
+            .ok_or_else(|| Refused::new("shared tileset block looks", Why::Layout))?,
     };
     let sets = TILESETS
         .ids()
@@ -60,7 +61,8 @@ pub fn import(rom: Lorom<'_>, world: &World) -> Result<Tilesets, Refused> {
                 id,
                 sheet: sheet(&raw.tiles, Depth::Four)
                     .ok_or_else(|| tileset_fault(id, "tiles", Why::Layout))?,
-                looks: looks(&raw.tile_table),
+                looks: looks(&raw.tile_table)
+                    .ok_or_else(|| tileset_fault(id, "block looks", Why::Layout))?,
                 palettes: palettes(&raw.palette)
                     .ok_or_else(|| tileset_fault(id, "palette", Why::Layout))?,
                 block_source: block_source(world, id)?,
@@ -95,19 +97,13 @@ fn block_source(world: &World, id: TilesetId) -> Result<BlockSource, Refused> {
     }
 }
 
-fn looks(table: &[u8]) -> Vec<BlockLook> {
-    table
-        .as_chunks::<ENTRY_BYTES>()
-        .0
+fn looks(table: &[u8]) -> Option<Vec<BlockLook>> {
+    let (entries, []) = table.as_chunks::<ENTRY_BYTES>() else {
+        return None;
+    };
+    entries
         .iter()
-        .map(|entry| {
-            let (words, _) = entry.as_chunks::<2>();
-            let mut cells = [Cell::default(); 4];
-            for (out, &word) in cells.iter_mut().zip(words) {
-                *out = cell(u16::from_le_bytes(word));
-            }
-            BlockLook::from_cells(cells)
-        })
+        .map(|entry| Some(BlockLook::from_cells(words::<4>(entry)?.map(cell))))
         .collect()
 }
 

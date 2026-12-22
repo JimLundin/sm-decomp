@@ -11,6 +11,7 @@ from sm_tools.ci.shell.resolved import (
     Site,
     check_coverage,
     findings,
+    priority,
     reports_at,
     review_sites,
 )
@@ -56,6 +57,17 @@ def diagnostic(
         "serde-bool-codec",
         "numeric-choice",
         "inventory-boolean-parameter",
+        "checked-vector-escape",
+        "cloned-wire-vector",
+        "duplicate-fixture-enum",
+        "filter-map-conversion",
+        "keyed-table",
+        "narrow-zip-counter",
+        "partial-byte-record",
+        "redundant-option-default",
+        "canonical-unordered",
+        "positional-omission",
+        "checkpoint-tag",
     )),
 )
 def test_each_resolved_choice_rule_reaches_the_caller(rule: str) -> None:
@@ -120,11 +132,9 @@ def test_unknown_report_format_is_a_failed_check(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     "rule",
     FrozenList((
-        "tuple-arguments",
         "construct-expr-index",
         "model-split-choice",
         "model-parallel-sequences",
-        "model-enum-search",
         "model-optional-cases",
         "model-text-identity",
         "model-quantity-limits",
@@ -145,6 +155,40 @@ def test_clean_rust_review_is_separate_from_the_choice_gate(rule: str) -> None:
         f"{rule}: crates/clean/actors/src/tail.rs:3: step",
     )
     assert not FrozenList(findings(reports, root=Path("/work")))
+
+
+def test_nested_tuple_review_includes_game_wiring() -> None:
+    rows = report(
+        diagnostic("tuple-arguments", "step", "clean/actors/src/tail.rs"),
+        diagnostic("tuple-arguments", "step"),
+        diagnostic("tuple-arguments", "fixture", "game/src/tests.rs"),
+    )
+    assert FrozenList(
+        review_sites(FrozenList((rows,)), root=Path("/work"))
+    ) == (
+        "tuple-arguments: crates/clean/actors/src/tail.rs:3: step",
+        "tuple-arguments: crates/game/src/lib.rs:3: step",
+    )
+
+
+def test_optional_guards_come_before_ambiguous_records_and_ordered_offers() -> (
+    None
+):
+    sites = (
+        "model-optional-guard: conflicting inputs",
+        "model-optional-cases: cases",
+        "model-optional-order: independent offers",
+    )
+    guard, cases, order = sites
+    observed = (order, cases, guard)
+    assert FrozenList(sorted(observed, key=priority)) == sites
+
+
+def test_known_malformed_encodings_stay_in_codec_tests() -> None:
+    rows = report(
+        diagnostic("positional-omission", "reject", "canonical/tests/codec.rs"),
+    )
+    assert not FrozenList(findings(FrozenList((rows,)), root=Path("/work")))
 
 
 def test_unproven_zip_fails_in_the_model() -> None:

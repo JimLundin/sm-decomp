@@ -78,7 +78,7 @@ pub(crate) fn prepare_flyby(
         GetawayView::Room => (BgMode::TILED, Mode7Select(0)),
     };
     for patch in &patches {
-        video.memory.vram.get(patch.span()?)?;
+        video.memory.vram.as_slice().get(patch.span()?)?;
     }
     let transform = view.transform();
     let [a, b, c, d] = transform.matrix.map(i16::try_from);
@@ -119,7 +119,7 @@ pub(crate) fn publish_flyby(video: &mut Video, pending: &mut Option<FlybyBatch>)
     let Some(batch) = pending.as_ref() else {
         return Some(());
     };
-    let vram = &mut video.memory.vram;
+    let vram = video.memory.vram.as_mut_slice();
     let starts = batch
         .patches
         .iter()

@@ -96,6 +96,7 @@ pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome
         video
             .memory
             .vram
+            .as_mut_slice()
             .get_mut(span(start))
             .ok_or_else(|| data_failure(Some(seed.index), "ribs origin destination"))?
             .copy_from_slice(words);
@@ -127,7 +128,7 @@ pub(crate) fn compare(
     let tiles = picture(record)?;
     for (field, start) in [UPPER_FIELD, LOWER_FIELD].into_iter().zip(STRIP_STARTS) {
         expected.push(strip(field, start, &tiles, &record.vram)?);
-        actual.push(strip(field, start, &tiles, &video.memory.vram)?);
+        actual.push(strip(field, start, &tiles, video.memory.vram.as_slice())?);
     }
     Ok(())
 }

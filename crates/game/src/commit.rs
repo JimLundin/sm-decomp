@@ -58,7 +58,7 @@ impl Video {
     }
 
     pub(crate) fn install_row(&mut self, to: VramWord, words: impl Iterator<Item = u16>) {
-        write_words(&mut self.memory.vram, to, 1, words);
+        write_words(self.memory.vram.as_mut_slice(), to, 1, words);
     }
 
     pub fn commit_registers(&mut self) {
@@ -102,7 +102,7 @@ impl Video {
     fn publish_transfers(&mut self, transfers: &[VramTransfer]) {
         for transfer in transfers {
             write_words(
-                &mut self.memory.vram,
+                self.memory.vram.as_mut_slice(),
                 transfer.to,
                 transfer.step.words(),
                 transfer.words.iter().copied(),

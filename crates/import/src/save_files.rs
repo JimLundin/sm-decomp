@@ -15,19 +15,12 @@ pub fn load(rom: Lorom<'_>) -> Result<Layout, Refused> {
         return Err(read.refused(Why::Layout));
     }
     let read = read.record("packed map projection");
-    let counts = read.bytes(Place::new(0x81, 0x8131), MAP_AREAS)?;
-    let pointers = read.bytes(Place::new(0x81, 0x82d6), MAP_AREAS * 2)?;
+    let counts = read.array::<MAP_AREAS>(Place::new(0x81, 0x8131))?;
+    let pointers = read.word_array::<MAP_AREAS>(Place::new(0x81, 0x82d6))?;
     let mut projection = std::array::from_fn(|_| Vec::new());
-    for ((list, &count), &pointer) in projection
-        .iter_mut()
-        .zip(counts)
-        .zip(pointers.as_chunks::<2>().0)
-    {
+    for ((list, count), pointer) in projection.iter_mut().zip(counts).zip(pointers) {
         *list = read
-            .bytes(
-                Place::new(0x81, u16::from_le_bytes(pointer)),
-                usize::from(count),
-            )?
+            .bytes(Place::new(0x81, pointer), usize::from(count))?
             .to_vec();
     }
     if projection.iter().map(Vec::len).sum::<usize>() != PACKED_BYTES {

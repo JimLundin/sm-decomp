@@ -2,12 +2,7 @@
 #
 # Position pairs are whole pixels. Signed inputs denote wraps.
 # passage is "KeepsOldFront" or defaults to "FollowsDestination".
-# service_view belongs to the front lines. back_slide_view is a qualifying passage movement.
-# An ordinary turn supplies ordinary_view and quake_back when its quake output is present.
-# An ordinary view alone carries no preparation offer. aligned_start and prior_front_scroll
-# supply horizontal realignment.
-# Input lines contain an axis and edge distance. Placed lines contain the axis and first
-# picture-space block coordinates. Alignment, anchor and prepared back scroll default to
+# Alignment, anchor and prepared back scroll default to
 # zero, absent, and zero. back denotes a new preparation and publishable is the scroll
 # available if the publisher chooses to publish on this cut.
 # Each vector.cut sequence carries the three starting quantities. The Restore checkpoint
@@ -23,17 +18,15 @@ start = { alignment = [256, 512] }
 
 [[vector.cut]]
 after_alignment = [0, 0]
-lines = [["Column", 0]]
-placed = [["Column", 15, 32]]
+level_lines = { service_view = [252, 512], lines = [["Column", 0, [15, 32]]] }
+placed = [["Column", [15, 32], [15, 32]]]
 shaft_departure = [256, 512]
 after_anchor = [256, 512]
 back = [65532, 0]
 destination_form = "Turning"
 passage = "KeepsOldFront"
-service_view = [252, 512]
-aligned_start = [256, 512]
-prior_front_scroll = [256, 512]
-back_slide_view = [252, 512]
+departure = { aligned_start = [256, 512], prior_front_scroll = [256, 512] }
+back_preparation = { kind = "shaft_slide", view = [252, 512] }
 publishable = [65532, 0]
 
 [[vector]]
@@ -46,13 +39,11 @@ start = { alignment = [3840, 8704] }
 
 [[vector.cut]]
 after_alignment = [4096, 8448]
-lines = [["Column", 16]]
-placed = [["Column", 256, 544]]
+level_lines = { service_view = [-252, 256], lines = [["Column", 16, [0, 16]]] }
+placed = [["Column", [0, 16], [256, 544]]]
 destination_form = "Tiled"
 passage = "KeepsOldFront"
-service_view = [-252, 256]
-aligned_start = [-256, 256]
-prior_front_scroll = [3840, 8704]
+departure = { aligned_start = [-256, 256], prior_front_scroll = [3840, 8704] }
 
 [[vector]]
 id = "P-shaft-next-record"
@@ -67,12 +58,11 @@ after_alignment = [0, 0]
 after_anchor = [256, 512]
 back = [65516, 0]
 destination_form = "Turning"
-back_slide_view = [236, 512]
+back_preparation = { kind = "shaft_slide", view = [236, 512] }
 publishable = [65516, 0]
 passage = "KeepsOldFront"
-service_view = [236, 512]
-lines = [["Column", 0]]
-placed = [["Column", 14, 32]]
+level_lines = { service_view = [236, 512], lines = [["Column", 0, [14, 32]]] }
+placed = [["Column", [14, 32], [14, 32]]]
 
 [[vector]]
 id = "P-alignment-wrap"
@@ -82,13 +72,11 @@ start = { alignment = [3, 8] }
 
 [[vector.cut]]
 after_alignment = [65527, 65528]
-lines = [["Column", 0]]
-placed = [["Column", 0, 1]]
+level_lines = { service_view = [12, 32], lines = [["Column", 0, [0, 2]]] }
+placed = [["Column", [0, 2], [0, 1]]]
 destination_form = "Tiled"
 passage = "KeepsOldFront"
-service_view = [12, 32]
-aligned_start = [16, 32]
-prior_front_scroll = [7, 24]
+departure = { aligned_start = [16, 32], prior_front_scroll = [7, 24] }
 
 [[vector]]
 id = "P-front-both"
@@ -98,10 +86,9 @@ start = { alignment = [0, 1] }
 
 [[vector.cut]]
 after_alignment = [0, 1]
-lines = [["Column", 0], ["Row", 15]]
-placed = [["Column", 4095, 3], ["Row", 4095, 18]]
+level_lines = { service_view = [-4, 47], lines = [["Column", 0, [-1, 2]], ["Row", 15, [-1, 17]]] }
+placed = [["Column", [-1, 2], [4095, 3]], ["Row", [-1, 17], [4095, 18]]]
 destination_form = "Tiled"
-service_view = [-4, 47]
 
 [[vector]]
 id = "P-turning"
@@ -111,10 +98,9 @@ start = {}
 
 [[vector.cut]]
 after_alignment = [0, 0]
-lines = [["Column", 16]]
+level_lines = { service_view = [16, 0], lines = [["Column", 16, [17, 0]], ["Row", 15, [1, 15]]] }
 placed = []
 destination_form = "Turning"
-service_view = [16, 0]
 
 [[vector]]
 id = "P-old-before"
@@ -124,11 +110,10 @@ start = {}
 
 [[vector.cut]]
 after_alignment = [0, 0]
-lines = [["Column", 16]]
-placed = [["Column", 17, 0]]
+level_lines = { service_view = [16, 0], lines = [["Column", 16, [17, 0]], ["Row", 15, [1, 15]]] }
+placed = [["Column", [17, 0], [17, 0]], ["Row", [1, 15], [1, 15]]]
 destination_form = "Turning"
 passage = "KeepsOldFront"
-service_view = [16, 0]
 
 [[vector]]
 id = "P-old-first-arrival"
@@ -138,11 +123,10 @@ start = {}
 
 [[vector.cut]]
 after_alignment = [0, 0]
-lines = [["Column", 16]]
-placed = [["Column", 17, 0]]
+level_lines = { service_view = [16, 0], lines = [["Column", 16, [17, 0]]] }
+placed = [["Column", [17, 0], [17, 0]]]
 destination_form = "Turning"
 passage = "KeepsOldFront"
-service_view = [16, 0]
 
 [[vector]]
 id = "P-turning-after-arrival"
@@ -152,10 +136,9 @@ start = {}
 
 [[vector.cut]]
 after_alignment = [0, 0]
-lines = [["Column", 16]]
+level_lines = { service_view = [16, 0], lines = [["Column", 16, [17, 0]]] }
 placed = []
 destination_form = "Turning"
-service_view = [16, 0]
 
 [[vector]]
 id = "P-shaft-quake"
@@ -168,8 +151,7 @@ after_alignment = [0, 0]
 after_anchor = [16, 32]
 back = [65521, 65530]
 destination_form = "Turning"
-ordinary_view = [4, 29]
-quake_back = [-3, -3]
+back_preparation = { kind = "ordinary", view = [4, 29], quake = [-3, -3] }
 publishable = [65521, 65530]
 
 [[vector]]
@@ -182,8 +164,7 @@ start = {}
 after_alignment = [0, 0]
 back = []
 destination_form = "Turning"
-ordinary_view = [4, 29]
-quake_back = [0, 0]
+back_preparation = { kind = "ordinary", view = [4, 29], quake = [0, 0] }
 
 [[vector]]
 id = "P-shaft-no-pass"
@@ -197,7 +178,7 @@ after_anchor = [16, 32]
 back = []
 destination_form = "Turning"
 publishable = [0, 0]
-ordinary_view = [4, 29]
+back_preparation = { kind = "ordinary", view = [4, 29] }
 
 [[vector]]
 id = "P-other-left"
@@ -210,10 +191,8 @@ after_alignment = [0, 0]
 back = []
 destination_form = "Turning"
 passage = "KeepsOldFront"
-aligned_start = [16, 32]
-prior_front_scroll = [16, 32]
-ordinary_view = [12, 32]
-quake_back = [0, 0]
+departure = { aligned_start = [16, 32], prior_front_scroll = [16, 32] }
+back_preparation = { kind = "ordinary", view = [12, 32], quake = [0, 0] }
 
 [[vector]]
 id = "P-shaft-old-front"
@@ -225,13 +204,12 @@ start = { anchor = [256, 512] }
 
 [[vector.cut]]
 after_alignment = [0, 0]
-lines = [["Column", 0]]
-placed = [["Column", 3, 32]]
+level_lines = { service_view = [60, 512], lines = [["Column", 0, [3, 32]]] }
+placed = [["Column", [3, 32], [3, 32]]]
 destination_form = "Turning"
 passage = "KeepsOldFront"
-service_view = [60, 512]
 after_anchor = [256, 512]
-back_slide_view = [60, 512]
+back_preparation = { kind = "shaft_slide", view = [60, 512] }
 back = [65340, 0]
 publishable = [65340, 0]
 
@@ -245,10 +223,9 @@ start = {}
 
 [[vector.cut]]
 after_alignment = [0, 0]
-lines = [["Column", 0]]
+level_lines = { service_view = [44, 512], lines = [["Column", 0, [2, 32]]] }
 placed = []
 destination_form = "Turning"
-service_view = [44, 512]
 
 [[vector]]
 id = "P-ordinary-turning"
@@ -260,10 +237,9 @@ start = {}
 
 [[vector.cut]]
 after_alignment = [0, 0]
-lines = [["Row", 15]]
+level_lines = { service_view = [0, 18], lines = [["Row", 15, [0, 16]]] }
 placed = []
 destination_form = "Turning"
-service_view = [0, 18]
 
 [[vector]]
 id = "P-prior-shaken-scroll"
@@ -273,8 +249,7 @@ start = { alignment = [16, 32] }
 
 [[vector.cut]]
 destination_form = "Tiled"
-prior_front_scroll = [73, 94]
-aligned_start = [64, 96]
+departure = { aligned_start = [64, 96], prior_front_scroll = [73, 94] }
 after_alignment = [9, 65534]
 
 [[vector]]
@@ -286,12 +261,11 @@ start = { alignment = [19, 65520], anchor = [256, 512], prepared = [65532, 1] }
 [[vector.cut]]
 destination_form = "Turning"
 passage = "KeepsOldFront"
-service_view = [240, 527]
-lines = [["Column", 0]]
-back_slide_view = [240, 527]
+level_lines = { service_view = [240, 527], lines = [["Column", 0, [15, 32]]] }
+back_preparation = { kind = "shaft_slide", view = [240, 527] }
 after_alignment = [19, 65520]
 after_anchor = [256, 512]
-placed = [["Column", 16, 31]]
+placed = [["Column", [15, 32], [16, 31]]]
 back = [65520, 15]
 publishable = [65520, 15]
 
@@ -306,12 +280,11 @@ publication = { scroll = [65520, 15] }
 [[vector.cut]]
 destination_form = "Turning"
 passage = "KeepsOldFront"
-service_view = [236, 528]
-lines = [["Row", 15]]
-back_slide_view = [236, 528]
+level_lines = { service_view = [236, 528], lines = [["Row", 15, [14, 48]]] }
+back_preparation = { kind = "shaft_slide", view = [236, 528] }
 after_alignment = [19, 65520]
 after_anchor = [256, 512]
-placed = [["Row", 15, 47]]
+placed = [["Row", [14, 48], [15, 47]]]
 back = [65516, 16]
 publishable = [65516, 16]
 
@@ -323,10 +296,9 @@ start = {}
 
 [[vector.cut]]
 destination_form = "Tiled"
-service_view = [-1, -1]
 after_alignment = [0, 0]
-lines = [["Column", 16], ["Row", 15]]
-placed = [["Column", 4111, 4095], ["Row", 4095, 4110]]
+level_lines = { service_view = [-1, -1], lines = [["Column", 16, [15, -1]], ["Row", 15, [-1, 14]]] }
+placed = [["Column", [15, -1], [4111, 4095]], ["Row", [-1, 14], [4095, 4110]]]
 
 [[vector]]
 id = "P-back-tiled-destination"
@@ -337,8 +309,7 @@ start = { anchor = [256, 512], prepared = [65000, 12] }
 [[vector.cut]]
 destination_form = "Tiled"
 after_anchor = [256, 512]
-ordinary_view = [240, 512]
-quake_back = [0, 0]
+back_preparation = { kind = "ordinary", view = [240, 512], quake = [0, 0] }
 publishable = [65000, 12]
 after_alignment = [0, 0]
 
@@ -366,8 +337,7 @@ start = { anchor = [16, 32], prepared = [0, 0] }
 [[vector.cut]]
 destination_form = "Turning"
 after_anchor = [16, 32]
-ordinary_view = [4, 29]
-quake_back = [0, 0]
+back_preparation = { kind = "ordinary", view = [4, 29], quake = [0, 0] }
 back = [65524, 65533]
 publishable = [65524, 65533]
 after_alignment = [0, 0]

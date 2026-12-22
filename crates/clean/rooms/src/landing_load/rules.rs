@@ -23,21 +23,21 @@ pub struct Rules {
 const TOP_BAND: Run = Run {
     cells: 127,
     tile: FillTile::TopBand,
-    row: ColourRow::Row3,
+    row: ColourRow::TOP_BAND,
     priority: CellPriority::Front,
 };
 
 const FIRST_BLANK: Run = Run {
     cells: 896,
     tile: FillTile::FirstBlank,
-    row: ColourRow::Row0,
+    row: ColourRow::FIRST,
     priority: CellPriority::Behind,
 };
 
 const SECOND_BLANK: Run = Run {
     cells: 1023,
     tile: FillTile::SecondBlank,
-    row: ColourRow::Row0,
+    row: ColourRow::FIRST,
     priority: CellPriority::Behind,
 };
 

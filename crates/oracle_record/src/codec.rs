@@ -34,7 +34,16 @@ impl fmt::Display for CodecError {
 
 impl std::error::Error for CodecError {}
 
-pub fn encode(record: &FrameRecord, out: &mut Vec<u8>) {
+pub fn encode(record: &FrameRecord, out: &mut Vec<u8>) -> Result<(), CodecError> {
+    let start = out.len();
+    let result = encode_into(record, out);
+    if result.is_err() {
+        out.truncate(start);
+    }
+    result
+}
+
+fn encode_into(record: &FrameRecord, out: &mut Vec<u8>) -> Result<(), CodecError> {
     let mut w = Writer(out);
     w.bytes(&MAGIC);
     w.u8(VERSION);
@@ -58,24 +67,25 @@ pub fn encode(record: &FrameRecord, out: &mut Vec<u8>) {
     w.option(record.wait_entry.as_ref(), Writer::beam);
     w.u8(record.scan.tag());
     w.cpu(&record.cpu);
-    w.seq8(&record.wram);
-    w.seq16(&record.vram);
-    w.seq16(&record.cgram);
-    w.seq8(&record.oam);
-    w.seq8(&record.sram);
+    w.seq8(&record.wram, "wram")?;
+    w.seq16(&record.vram, "vram")?;
+    w.seq16(&record.cgram, "cgram")?;
+    w.seq8(&record.oam, "oam")?;
+    w.seq8(&record.sram, "sram")?;
     w.ppu(&record.ppu);
-    w.len(record.apu_log.len());
+    w.len(record.apu_log.len(), "apu_log")?;
     for access in &record.apu_log {
         w.u8(access.kind.tag());
         w.u8(access.port);
         w.u8(access.value);
     }
-    w.len(record.hits.len());
+    w.len(record.hits.len(), "hits")?;
     for hit in &record.hits {
         w.u32(hit.pc);
         w.beam(&hit.beam);
         w.bytes(&hit.peek);
     }
+    Ok(())
 }
 
 pub fn decode(bytes: &[u8]) -> Result<FrameRecord, CodecError> {
@@ -183,20 +193,23 @@ impl Writer<'_> {
         self.bytes(&value.to_le_bytes());
     }
 
-    fn len(&mut self, len: usize) {
-        self.u32(u32::try_from(len).unwrap_or(u32::MAX));
+    fn len(&mut self, len: usize, field: &'static str) -> Result<(), CodecError> {
+        self.u32(u32::try_from(len).map_err(|_| CodecError::TooLong(field))?);
+        Ok(())
     }
 
-    fn seq8(&mut self, bytes: &[u8]) {
-        self.len(bytes.len());
+    fn seq8(&mut self, bytes: &[u8], field: &'static str) -> Result<(), CodecError> {
+        self.len(bytes.len(), field)?;
         self.bytes(bytes);
+        Ok(())
     }
 
-    fn seq16(&mut self, words: &[u16]) {
-        self.len(words.len());
+    fn seq16(&mut self, words: &[u16], field: &'static str) -> Result<(), CodecError> {
+        self.len(words.len(), field)?;
         for &word in words {
             self.u16(word);
         }
+        Ok(())
     }
 
     fn option<T: ?Sized>(&mut self, value: Option<&T>, write: impl FnOnce(&mut Self, &T)) {

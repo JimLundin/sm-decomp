@@ -6,8 +6,7 @@ use data::assets::art::BlockLook;
 use data::assets::tilesets::Tilesets;
 use data::level::Tile;
 use render::level_lines::{
-    BackPreparation, FrontDeparture, FrontPicture, LevelLine, LineAxis, PassagePicture, PictureCut,
-    PlacedLine,
+    BackPreparation, FrontDeparture, FrontLine, FrontPicture, LineAxis, PassagePicture, PictureCut,
 };
 use rooms::doors::{EscapeContext, Exports, PassagePublication};
 use types::{Cell, Pair, Parts, Position};
@@ -68,7 +67,7 @@ impl super::State {
         } else {
             timing.publishes
         };
-        self.prepare_room_picture(room_video, content, (cut, latch));
+        self.prepare_room_picture(room_video, content, (&cut, latch));
         if report.layer_2.is_some() {
             commit_exposures(&mut room_video.video);
         }
@@ -92,7 +91,7 @@ impl super::State {
                 lines,
                 ..self.ordinary_picture_cut()
             };
-            self.prepare_room_picture(room_video, content, (cut, PassagePublication::Held));
+            self.prepare_room_picture(room_video, content, (&cut, PassagePublication::Held));
             Self::prepare_front_scroll(room_video, view.0, shake, sinks.front_scroll);
         });
     }
@@ -118,12 +117,11 @@ impl super::State {
         &self,
         room_video: &mut RoomVideo,
         content: &super::Content,
-        (cut, publication): (PictureCut, PassagePublication),
+        (cut, publication): (&PictureCut, PassagePublication),
     ) {
-        let update = room_video.picture.step(&cut);
-        let sources = cut.lines.into_iter().flat_map(|offer| offer.lines);
-        for (line, placed) in sources.zip(update.front_lines) {
-            self.expose_bg1(room_video, content, (line, placed));
+        let update = room_video.picture.step(cut);
+        for line in update.front_lines {
+            self.expose_bg1(room_video, content, line);
         }
         room_video.back_scroll(update.back, publication);
     }
@@ -168,20 +166,23 @@ impl super::State {
         &self,
         room_video: &mut RoomVideo,
         content: &super::Content,
-        (line, placed): (LevelLine, PlacedLine),
+        FrontLine {
+            source,
+            destination,
+        }: FrontLine,
     ) {
         let room = &self.passage.room;
         let level = Cell {
-            x: line.first_block.x.cast_unsigned(),
-            y: line.first_block.y.cast_unsigned(),
+            x: source.x.cast_unsigned(),
+            y: source.y.cast_unsigned(),
         };
-        let Some(looks) = line_looks(room, &content.rooms.tilesets, line.axis, level) else {
+        let Some(looks) = line_looks(room, &content.rooms.tilesets, destination.axis, level) else {
             return;
         };
         expose(
             &mut room_video.video.batch.level,
             ExposureTarget::Front,
-            placed,
+            destination,
             looks,
         );
     }

@@ -1,4 +1,4 @@
-use super::Depth;
+use super::{Depth, sheet};
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
 use data::assets::art::ROW_COLOURS;
@@ -34,4 +34,25 @@ fn sheets_read_two_plane_tiles_and_mode_7_pixels_in_picture_order() {
     let picture = read.sheet(START, Depth::Eight, 1).unwrap();
     assert_eq!(picture.0[0].0[0], [0, 1, 2, 3, 4, 5, 6, 7]);
     assert_eq!(picture.0[0].0[7], [56, 57, 58, 59, 60, 61, 62, 63]);
+}
+
+const fn whole_tiles(size: usize, tile_bytes: usize) -> Option<usize> {
+    if size.is_multiple_of(tile_bytes) {
+        size.checked_div(tile_bytes)
+    } else {
+        None
+    }
+}
+
+#[test]
+fn sheets_accept_only_whole_tiles_at_each_depth() {
+    let bytes = [0; 128];
+    for (depth, tile_bytes) in [(Depth::Two, 16), (Depth::Four, 32), (Depth::Eight, 64)] {
+        for size in 0..=bytes.len() {
+            assert_eq!(
+                sheet(&bytes[..size], depth).map(|tiles| tiles.0.len()),
+                whole_tiles(size, tile_bytes),
+            );
+        }
+    }
 }

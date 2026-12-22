@@ -10,7 +10,7 @@ macro_rules! fixed_length {
     ($name:ident, $value:ty, $vec:literal, $len:ident, $doc:literal) => {
         #[doc = $doc]
         #[derive(Clone, Debug, PartialEq, Eq, ::serde::Serialize, ::serde::Deserialize)]
-        #[serde(try_from = $vec, into = $vec)]
+        #[serde(try_from = $vec)]
         pub struct $name(Vec<$value>);
 
         impl $name {

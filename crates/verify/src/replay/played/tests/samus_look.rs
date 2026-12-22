@@ -27,7 +27,8 @@ fn named_look_changes_the_pending_and_published_played_body() -> Result<(), Outc
     let fixture = RoomFixture::load()?;
     let (mut base, mut rows, seed) = fixture.start(ROW, SEED)?;
     base.edit_room(|(_, video, ..)| {
-        video.video.memory.vram[SAMUS_TILES].copy_from_slice(&seed.vram[SAMUS_TILES]);
+        video.video.memory.vram.as_mut_slice()[SAMUS_TILES]
+            .copy_from_slice(&seed.vram[SAMUS_TILES]);
     });
     let (plain, mounted, pack) = installations(&fixture.content.assets);
     let plain = plain.station().unwrap().clone();
@@ -68,7 +69,7 @@ fn installations(assets: &data::assets::Content) -> (Production, Production, Pac
     let directory = tempfile::tempdir().unwrap();
     let base = directory.path().join("station.sm-content");
     let look = directory.path().join("standing.sm-look");
-    std::fs::write(&base, data::cache::encode(assets).unwrap()).unwrap();
+    std::fs::write(&base, data::cache::encode(assets).unwrap().as_slice()).unwrap();
     let step = |figure: &str| NamedStep {
         figure: figure.to_owned(),
         step: Step::FIRST,
@@ -81,7 +82,7 @@ fn installations(assets: &data::assets::Content) -> (Production, Production, Pac
             picture: step(STANDING),
         }],
     };
-    std::fs::write(&look, canonical::try_to_bytes(&pack).unwrap()).unwrap();
+    std::fs::write(&look, canonical::try_to_bytes(&pack).unwrap().as_slice()).unwrap();
     (
         Production::load(&base, None).unwrap(),
         Production::load(&base, Some(&look)).unwrap(),
@@ -482,7 +483,7 @@ fn pieces(oam: &Oam, span: Range<usize>) -> impl Iterator<Item = (OamEntry, u8)>
 }
 
 fn vram(video: &Video) -> &[u16] {
-    &video.memory.vram[SAMUS_TILES]
+    &video.memory.vram.as_slice()[SAMUS_TILES]
 }
 
 fn same_gameplay(base: &Run<'_>, other: &Run<'_>, cut: u64) {

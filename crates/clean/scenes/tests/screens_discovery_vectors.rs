@@ -80,7 +80,7 @@ struct Fields {
     phase: Option<String>,
     hatch_age: Option<u16>,
     baby_phase: Option<String>,
-    draw: Option<String>,
+    draw: Option<DiscoveryOrder>,
     egg: Option<String>,
     baby: Option<String>,
     x: Option<i32>,
@@ -432,12 +432,7 @@ fn restore(fields: &Fields, scene: &DiscoveryScene) -> DiscoveryState {
         baby,
         fragments: Fragments::new(fragments.collect()).unwrap(),
         droplets: Droplets::new(droplets.collect()).unwrap(),
-        order: match fields.draw.as_deref() {
-            None | Some("Hidden") => DiscoveryOrder::Hidden,
-            Some("SceneFirst") => DiscoveryOrder::SceneFirst,
-            Some("SamusFirst") => DiscoveryOrder::SamusFirst,
-            Some(other) => panic!("unknown draw order {other}"),
-        },
+        order: fields.draw.unwrap_or(DiscoveryOrder::Hidden),
     }
 }
 
@@ -511,7 +506,7 @@ fn observe(
             Egg::Absent | Egg::Waiting | Egg::Spent => None,
         },
         baby_phase: Some(baby_phase(state.baby.as_ref()).to_owned()),
-        draw: Some(format!("{:?}", state.order)),
+        draw: Some(state.order),
         egg: Some(picture_of(drawings, Figure::Shell, names)),
         baby: Some(picture_of(drawings, Figure::Baby, names)),
         x: state.baby.map(|baby| in_eighths(baby.place.x)),
@@ -645,16 +640,9 @@ fn run_constructed(vector: &Vector, encounter: &Encounter, names: &Names) -> Vec
             ));
         }
     }
-    make_legacy_encounter_visible(vector, &mut state);
     let observed = play_cut(vector, encounter, &mut state, names);
     found.extend(mismatches(&vector.after, &observed));
     found
-}
-
-fn make_legacy_encounter_visible(vector: &Vector, state: &mut DiscoveryState) {
-    if vector.before.draw.is_none() && state.egg != Egg::Absent {
-        state.order = DiscoveryOrder::SceneFirst;
-    }
 }
 
 fn room_replay(id: &str) -> &str {
@@ -739,7 +727,6 @@ fn run_recorded(
             .find(|row| row.id == room_replay(&vector.id))
             .unwrap();
         let mut before = restore(&replay.before, &encounter.scene);
-        make_legacy_encounter_visible(replay, &mut before);
         let played = play_cut(replay, encounter, &mut before, names);
         observed.room_work = played.room_work;
         observed.picture = played.picture;

@@ -191,7 +191,8 @@ pub(crate) fn room(
             places: tilemap::Places::default(),
             screens: screens(seed)?,
         },
-        content: game::content::loader::room_content(room),
+        content: game::content::loader::room_content(room)
+            .map_err(|_| data_failure(None, "played room doors"))?,
         enemies,
         camera: ordinary::camera_room(seed)?,
         music: played::passage::NO_MUSIC_NAMED,

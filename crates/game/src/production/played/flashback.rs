@@ -82,3 +82,6 @@ pub(in crate::production) fn advance(
         background_y: cut.drawing.map(|_| state.background_y),
     }
 }
+
+#[cfg(test)]
+mod tests;

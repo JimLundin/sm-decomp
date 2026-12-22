@@ -6,7 +6,7 @@ use crate::doors::ItemVisibility;
 use crate::doors::colours::{ColourGroup, FadeTime, fade, head_for_dark, light_visor};
 use crate::doors::contents::{ContentsOpportunity, ContentsProgress};
 use crate::doors::io::{
-    Activity, AskedLoad, Exports, Finishing, HerSound, Inputs, PassageLineEffects, PassageMiniMap,
+    Activity, Exports, Finishing, HerSound, Inputs, PassageLineEffects, PassageMiniMap,
     PassagePublication, PassageSoundPermission, PassageSounds, PassageTimer, PassageWork, Report,
     Scene, SlideScreen,
 };
@@ -68,7 +68,7 @@ impl Passage {
             inputs.turn_ready == PassageWork::Ready
         };
         let asked_load = if turn_ready && self.asks_for_the_room() {
-            Some(AskedLoad::through(self.door.doorway))
+            Some(self.door.doorway)
         } else {
             None
         };

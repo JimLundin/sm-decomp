@@ -1,6 +1,6 @@
 use crate::replay::compare::Observation;
 use crate::replay::result::Outcome;
-use crate::replay::{ceres, movement};
+use crate::replay::{ceres, data_failure, movement};
 use actors::door::DoorProgram;
 use game::production::played;
 use types::Hitbox;
@@ -95,28 +95,28 @@ pub(crate) fn seed_with_roster(
 }
 
 pub(crate) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
-    Ok(observations(
+    observations(
         ceres::doors(wram)?
             .into_iter()
             .map(|slot| ceres::expected(wram, slot))
             .collect::<Result<_, _>>()?,
-    ))
+    )
 }
 
 pub(crate) fn actual(
     station: &played::station::State,
     program: &DoorProgram,
 ) -> Result<Vec<Observation>, Outcome> {
-    Ok(observations(
+    observations(
         station
             .doors()
             .map(|door| ceres::initial(door, program))
             .collect::<Result<_, _>>()?,
-    ))
+    )
 }
 
-fn observations(doors: Vec<Vec<Observation>>) -> Vec<Observation> {
-    let count = i64::try_from(doors.len()).unwrap_or(i64::MAX);
+fn observations(doors: Vec<Vec<Observation>>) -> Result<Vec<Observation>, Outcome> {
+    let count = i64::try_from(doors.len()).map_err(|_| data_failure(None, "Ceres door count"))?;
     let mut fields = Vec::from([Observation::quantity("ceres.doors", count)]);
     for (place, parts) in doors.into_iter().enumerate() {
         fields.extend(parts.into_iter().map(|part| Observation {
@@ -124,5 +124,5 @@ fn observations(doors: Vec<Vec<Observation>>) -> Vec<Observation> {
             bytes: part.bytes,
         }));
     }
-    fields
+    Ok(fields)
 }

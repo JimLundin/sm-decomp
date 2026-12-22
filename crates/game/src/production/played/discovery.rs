@@ -15,26 +15,37 @@ use scenes::discovery::{
 };
 use scenes::flight::CINEMATIC_SPRITE_WINDOW;
 use scenes::intro::ShownPicture;
+use std::collections::BTreeMap;
+use std::sync::Arc;
 use types::Pair;
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Discovery {
     encounter: Encounter,
     maps: Vec<Spritemap>,
+    #[serde(skip)]
+    figures: BTreeMap<u16, Arc<SpriteFigure>>,
 }
 
 impl Discovery {
     pub fn new(scene: assets::Scene) -> Result<Self, &'static str> {
-        scene.validate_pictures()?;
+        scene.scene.validate_production()?;
+        let figures = scene.prepare_pictures()?;
         Ok(Self {
             encounter: Encounter::new(scene.scene),
             maps: scene.art,
+            figures,
         })
     }
 
     #[must_use]
     pub const fn scene(&self) -> &DiscoveryScene {
         &self.encounter.scene
+    }
+
+    #[must_use]
+    pub fn accepts_state(&self, state: &DiscoveryState) -> bool {
+        self.scene().accepts_state(state)
     }
 
     pub fn turn<E>(
@@ -77,15 +88,15 @@ impl Discovery {
         figures
             .into_iter()
             .filter_map(|drawing| {
-                let art = self.maps.get(usize::from(drawing.sprite.drawing.0))?;
+                let figure = Arc::clone(self.figures.get(&drawing.sprite.drawing.0)?);
                 let position = drawing.on_screen(scroll);
                 Some(SceneFigure {
-                    figure: art.wrapping_figure()?,
+                    figure,
                     place: Pair {
                         x: scene_coordinate(position.x),
                         y: scene_coordinate(position.y),
                     },
-                    row: SpriteColourRow::from_wrapped(drawing.sprite.palette.0)?,
+                    row: SpriteColourRow::from_wrapped(drawing.sprite.palette.0),
                 })
             })
             .collect()
@@ -131,7 +142,7 @@ pub struct Frame {
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct SceneFigure {
-    figure: SpriteFigure,
+    figure: Arc<SpriteFigure>,
     place: Pair<i16>,
     row: SpriteColourRow,
 }
@@ -262,3 +273,6 @@ const fn cinematic_request(
         window: Some(CINEMATIC_SPRITE_WINDOW),
     }
 }
+
+#[cfg(test)]
+mod tests;

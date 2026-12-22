@@ -117,39 +117,28 @@ fn work_frames_past_the_last_frame_are_refused() {
 }
 
 #[test]
-fn departure_choices_keep_their_checkpoint_tags() {
+fn departure_choices_round_trip() {
     use rooms::landing_load::MapAvailability;
     use scenes::zebes::content::SubtitleChoice;
 
-    for (tag, subtitles, map) in [
-        (0, SubtitleChoice::EnglishOnly, MapAvailability::Unmapped),
-        (1, SubtitleChoice::WithJapanese, MapAvailability::Mapped),
+    for (subtitles, map) in [
+        (SubtitleChoice::EnglishOnly, MapAvailability::Unmapped),
+        (SubtitleChoice::WithJapanese, MapAvailability::Mapped),
     ] {
-        let bytes = [tag];
-        assert_eq!(canonical::try_to_bytes(&subtitles).unwrap(), bytes);
-        assert_eq!(canonical::from_bytes(&bytes), Ok(subtitles));
-        assert_eq!(canonical::try_to_bytes(&map).unwrap(), bytes);
-        assert_eq!(canonical::from_bytes(&bytes), Ok(map));
+        round_trips(&subtitles);
+        round_trips(&map);
     }
 }
 
 #[test]
-fn departure_entry_door_keeps_the_prior_checkpoint_tags() {
+fn departure_checkpoint_round_trips_with_and_without_an_entry_door() {
     use flow::modes::DepartureState;
     use types::DoorwayId;
 
     #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
     struct Saved(#[serde(with = "super::departure")] DepartureState);
 
-    let door = DoorwayId(0x1234);
-    for (state, bytes) in [
-        (
-            DepartureState::dispatched(Some(door)),
-            &[0, 0, 0, 0, 0x34, 0x12][..],
-        ),
-        (DepartureState::dispatched(None), &[0, 0, 0, 1][..]),
-    ] {
-        assert_eq!(canonical::try_to_bytes(&Saved(state)).unwrap(), bytes);
-        assert_eq!(canonical::from_bytes::<Saved>(bytes), Ok(Saved(state)));
+    for door in [Some(DoorwayId(0x1234)), None] {
+        round_trips(&Saved(DepartureState::dispatched(door)));
     }
 }

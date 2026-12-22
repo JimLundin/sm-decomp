@@ -7,6 +7,7 @@ publish.workspace = true
 description = "Clean mode selection and scene handoffs"
 
 [dependencies]
+enum-map.workspace = true
 play = { path = "../play" }
 render = { path = "../render" }
 rooms = { path = "../rooms" }

@@ -1,6 +1,5 @@
 use super::super::{discovery, intro::Fault, intro_missiles, intro_rooms as rooms};
 use super::{ActorsContent, intro_actor::TurnOwners, intro_cannon::RecordedFire};
-use crate::exact::checkpoint::discovery::Publication as ArchivedPublication;
 use crate::production::playback::{self, Playback};
 use player::movement::UnknownPose;
 use scenes::intro::DiscoveryReply;
@@ -9,38 +8,12 @@ use types::supplies::Ammo;
 use types::{Pair, Parity, Parts};
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(from = "SavedDiscoveryRoom", into = "SavedDiscoveryRoom")]
+#[serde(deny_unknown_fields)]
 pub struct DiscoveryRoom {
     playback: Playback,
     encounter: discovery::DiscoveryState,
+    #[serde(skip)]
     publication: Option<discovery::Publication>,
-}
-
-#[derive(serde::Serialize, serde::Deserialize)]
-struct SavedDiscoveryRoom {
-    playback: Playback,
-    encounter: discovery::DiscoveryState,
-    publication: Option<ArchivedPublication>,
-}
-
-impl From<SavedDiscoveryRoom> for DiscoveryRoom {
-    fn from(saved: SavedDiscoveryRoom) -> Self {
-        Self {
-            playback: saved.playback,
-            encounter: saved.encounter,
-            publication: None,
-        }
-    }
-}
-
-impl From<DiscoveryRoom> for SavedDiscoveryRoom {
-    fn from(room: DiscoveryRoom) -> Self {
-        Self {
-            playback: room.playback,
-            encounter: room.encounter,
-            publication: None,
-        }
-    }
 }
 
 pub(in crate::production) struct DiscoveryTurn {
@@ -241,62 +214,15 @@ fn release(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::intent::SpriteDraw;
-    use actors::clock::Participation;
-    use sound::{CueId, EffectOffer};
-
-    #[derive(serde::Serialize)]
-    enum PriorDrawGroup {
-        Encounter(SpriteDraw),
-        Room,
-    }
-
-    #[derive(serde::Serialize)]
-    struct PriorPublication {
-        room: Participation,
-        sounds: Vec<EffectOffer>,
-        reply: discovery::DiscoveryReply,
-        groups: Option<Vec<PriorDrawGroup>>,
-    }
-
-    #[derive(serde::Serialize)]
-    struct PriorRoom {
-        playback: Playback,
-        encounter: discovery::DiscoveryState,
-        publication: Option<PriorPublication>,
-    }
 
     #[test]
-    fn saved_rooms_accept_a_legacy_picture_without_retaining_it() {
-        let mut draw = SpriteDraw::default();
-        draw.lone(
-            Pair { x: -1, y: 12 },
-            data::spritemap::SpriteAttributes {
-                tile: 17,
-                palette: 7,
-                priority: 2,
-                flip: types::Flip::Down,
-            },
-        );
-        let prior = PriorRoom {
+    fn saved_rooms_keep_the_encounter_and_its_playback() {
+        let room = DiscoveryRoom {
             playback: Playback::OFF,
             encounter: discovery::DiscoveryState::dormant(),
-            publication: Some(PriorPublication {
-                room: Participation::Ran,
-                sounds: vec![EffectOffer::usual(CueId::DiscoveryHatch)],
-                reply: discovery::DiscoveryReply::Playing,
-                groups: Some(vec![PriorDrawGroup::Encounter(draw), PriorDrawGroup::Room]),
-            }),
+            publication: None,
         };
-        let saved = canonical::try_to_bytes(&prior).unwrap();
-        let mut restored: DiscoveryRoom = canonical::from_bytes(&saved).unwrap();
-        assert!(restored.take_publication().is_none());
-        let written = canonical::try_to_bytes(&restored).unwrap();
-        let decoded: SavedDiscoveryRoom = canonical::from_bytes(&written).unwrap();
-        assert_eq!(decoded.playback, prior.playback);
-        assert_eq!(decoded.encounter, prior.encounter);
-        assert!(decoded.publication.is_none());
-        let recovered: DiscoveryRoom = canonical::from_bytes(&written).unwrap();
-        assert_eq!(recovered, restored);
+        let saved = canonical::try_to_bytes(&room).unwrap();
+        assert_eq!(canonical::from_bytes::<DiscoveryRoom>(&saved), Ok(room));
     }
 }

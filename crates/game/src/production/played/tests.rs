@@ -119,7 +119,6 @@ pub(super) fn state(doors: Vec<CeresDoor>) -> State {
         blackout: None,
         sender: sound::SenderCheckpoint::new(sound::OfferCurrent::ENABLED),
         play_time: ::save_files::NO_PLAY_TIME,
-        saved_clock_picture: super::clock_picture::ClockPicture::default(),
         room_tiles: super::ShaftBackground::Pending,
         samus: player::State {
             last_draw_jump: player::movement::JumpButton::Up,
@@ -398,7 +397,7 @@ pub(super) fn content_with(palettes: &data::assets::samus::palettes::SamusPalett
         effect_bank: room_bank(),
         loader: loader(&rooms),
         owner_sets: crate::content::loader::owner_sets().unwrap(),
-        ceres_colours: crate::content::loader::ceres_colours(&rooms.actors),
+        ceres_colours: crate::content::loader::ceres_colours(&rooms.actors).unwrap(),
         samus_uploads: None,
         ridley_picture: None,
         cartridge_format: crate::exact::save_files::Format::test_format(),
@@ -1034,27 +1033,17 @@ fn the_played_checkpoint_restores_the_room_video_clock() {
     use crate::production::{ProductionContent, Selection, System};
     use crate::{ModeState, VideoState};
 
-    let mut room = state(Vec::new());
     let mut video = super::room_video::RoomVideo::default();
-    let picture = super::clock_picture::ClockPicture {
+    video.clock_picture = super::clock_picture::ClockPicture {
         prepared: vec![[1, 2, 3, 4, 0]],
         published: vec![[5, 6, 7, 8, 1]],
     };
-    video.clock_picture = picture.clone();
-    room.saved_clock_picture = picture;
-    let mut world = crate::State {
-        mode: Some(ModeState::Played(Box::new(room))),
+    let world = crate::State {
+        mode: Some(ModeState::Played(Box::new(state(Vec::new())))),
         video: Some(VideoState::Room(Box::new(video))),
         ..crate::State::default()
     };
-    let expected = canonical::try_to_bytes(&world).unwrap();
-    let Some(ModeState::Played(room)) = &mut world.mode else {
-        panic!("played checkpoint");
-    };
-    room.saved_clock_picture = super::clock_picture::ClockPicture::default();
-
     let bytes = crate::exact::checkpoint::save_world(&world).unwrap();
-    assert_eq!(bytes, expected);
     let restored = crate::exact::checkpoint::restore_seed(
         &ProductionContent::default(),
         &bytes,
@@ -1072,12 +1061,12 @@ fn checkpoint_keeps_semantic_light_independent_of_held_registers() {
 
     let mut video = super::room_video::RoomVideo::default();
     crate::exact::light::publish(&mut video.video, ScreenLight::FULL);
-    let legacy = crate::State {
+    let mut current = crate::State {
         mode: Some(ModeState::Played(Box::new(state(Vec::new())))),
         video: Some(VideoState::Room(Box::new(video))),
         ..crate::State::default()
     };
-    let restore = |bytes: &[u8]| {
+    let restore = |bytes: &canonical::CheckpointBytes| {
         crate::exact::checkpoint::restore_seed(
             &ProductionContent::default(),
             bytes,
@@ -1085,19 +1074,6 @@ fn checkpoint_keeps_semantic_light_independent_of_held_registers() {
         )
         .unwrap()
     };
-    let decoded = restore(&canonical::try_to_bytes(&legacy).unwrap());
-    assert_eq!(
-        decoded
-            .video
-            .as_ref()
-            .unwrap()
-            .room()
-            .unwrap()
-            .published_light(),
-        Some(ScreenLight::FULL)
-    );
-
-    let mut current = legacy;
     let semantic = ScreenLight::Lit(Level::BLACK);
     current
         .video

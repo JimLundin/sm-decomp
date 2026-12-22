@@ -12,8 +12,8 @@ use rooms::doors::{
     PassageTimer, PassageWork, Phase, RoomLoadCompletion, RoomLoadCompletionRefusal, RoomMusic,
     Rules, Scene, SlideScreen, WorkFrames,
 };
+use serde::Deserialize;
 use serde::de::{IgnoredAny, MapAccess, Visitor};
-use serde::{Deserialize, Serialize};
 use sound::{
     CueId, EffectOffer, MusicAdmission, MusicChange, MusicHeard, MusicPasses, MusicPlace,
     MusicReply, MusicRequest, MusicSet, MusicTrack, MusicTrackSelection, MusicWaiting,
@@ -85,11 +85,11 @@ enum ContentsName {
     Population,
 }
 
-const fn contents(name: ContentsName) -> ContentsProgress {
+const fn contents(name: Option<ContentsName>) -> ContentsProgress {
     match name {
-        ContentsName::BeforeSet => ContentsProgress::BeforeSet,
-        ContentsName::RoomSet => ContentsProgress::RoomSet,
-        ContentsName::Population => ContentsProgress::Population,
+        None | Some(ContentsName::BeforeSet) => ContentsProgress::BeforeSet,
+        Some(ContentsName::RoomSet) => ContentsProgress::RoomSet,
+        Some(ContentsName::Population) => ContentsProgress::Population,
     }
 }
 
@@ -129,10 +129,6 @@ impl PassageRecord {
             pending_music: None,
             ..self.clone()
         }
-    }
-
-    fn contents(&self) -> ContentsProgress {
-        self.contents.map(contents).unwrap_or_default()
     }
 
     fn pending_music(&self) -> Vec<MusicRequest> {
@@ -393,7 +389,7 @@ fn passage_doors(record: &PassageRecord) -> Doors {
         door: door(record.door.unwrap_or(UNNAMED_DOOR_RECORD)),
         arrival: record.arrival.as_ref().map(arrival),
         slide_frames: record.slide.unwrap_or(0),
-        contents: record.contents(),
+        contents: contents(record.contents),
         pending_music: record.pending_music(),
         pending_draws: 0,
     })
@@ -618,7 +614,7 @@ fn inputs<'a>(
         groups,
         music_reply: &play.music_reply,
         room_music: &play.room_music,
-        contents: record.contents.map(contents).unwrap_or_default(),
+        contents: contents(record.contents),
         escape: rooms::doors::EscapeContext::NoEscape,
     }
 }
@@ -752,7 +748,7 @@ struct Stepped {
 
 impl Stepped {
     fn carried(self) -> (Doors, Scene) {
-        let (doors, scene, _) = self.exports.into_parts();
+        let (doors, scene, _) = self.exports.into_parts().unwrap();
         (doors, scene)
     }
 }
@@ -933,9 +929,14 @@ fn countdown_publication_takes_precedence_over_other_sprites() {
 
 #[test]
 fn every_vector_passes() {
+    let vectors = vectors();
+    let predecessors: BTreeSet<&str> = vectors
+        .iter()
+        .filter_map(|vector| vector.continues.as_deref())
+        .collect();
     let mut ids = BTreeSet::new();
     let mut carried = BTreeMap::new();
-    vector_file::check_cases(vectors().iter().map(|vector| {
+    vector_file::check_cases(vectors.iter().map(|vector| {
         assert!(
             ids.insert(vector.id.clone()),
             "a repeated id: {}",
@@ -946,7 +947,9 @@ fn every_vector_passes() {
         let stepped = vector.step(start);
         let result =
             vector_file::case_result(&vector.id, &differences(vector, &doors_before, &stepped));
-        carried.insert(vector.id.clone(), stepped.carried());
+        if predecessors.contains(vector.id.as_str()) {
+            carried.insert(vector.id.clone(), stepped.carried());
+        }
         result
     }));
 }
@@ -1212,40 +1215,36 @@ fn every_contents_step_offers_each_opportunity_once() {
         input.contents = step.observed;
         let exports = doors.step(contents_scene(), &input, &Rules::default());
         let result = vector_file::case_result(&step.id, &contents_differences(step, &exports));
-        previous = Some(exports.into_parts().0);
+        previous = Some(exports.into_parts().unwrap().0);
         result
     }));
 }
 
 #[test]
-fn a_passage_saved_without_contents_progress_starts_before_the_set() {
-    let passage = arriving(CONTENTS_WORK_FRAME, ContentsProgress::Population);
-    let older = SavedBeforeContents::Passing(PassageBeforeContents {
-        phase: passage.phase,
-        door: passage.door,
-        arrival: passage.arrival,
-        slide_frames: passage.slide_frames,
-    });
-    let saved = toml::to_string(&older).expect("an older saved passage");
-    let restored: Doors = toml::from_str(&saved).expect("a passage saved before the cursor loads");
-    assert_eq!(
-        restored,
-        Doors::Passing(Passage {
-            contents: ContentsProgress::BeforeSet,
-            pending_music: Vec::new(),
-            ..passage
-        })
-    );
-}
-
-#[test]
-fn a_saved_passage_keeps_its_contents_progress_and_pending_requests() {
+fn a_saved_passage_requires_its_contents_progress_music_and_draws() {
     let passage = Passage {
-        pending_music: fight_placement_music(),
+        pending_draws: 3,
+        pending_music: Vec::new(),
         ..arriving(CONTENTS_WORK_FRAME, ContentsProgress::Population)
     };
-    let saved = Doors::Passing(passage);
-    assert_eq!(checkpointed(&saved), saved);
+    let saved = toml::to_string(&passage).unwrap();
+    assert_eq!(toml::from_str::<Passage>(&saved).unwrap(), passage);
+
+    for field in ["contents", "pending_music", "pending_draws"] {
+        let key = format!("{field} = ");
+        let incomplete = saved
+            .lines()
+            .filter(|line| !line.starts_with(&key))
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert_ne!(incomplete.trim(), saved.trim(), "{field}");
+        let error = toml::from_str::<Passage>(&incomplete).unwrap_err();
+        assert!(
+            error
+                .message()
+                .contains(&format!("missing field `{field}`"))
+        );
+    }
 }
 
 #[test]
@@ -1307,19 +1306,6 @@ impl<'de> Deserialize<'de> for UnknownKeys {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         deserializer.deserialize_map(UnknownKeysVisitor)
     }
-}
-
-#[derive(Serialize)]
-enum SavedBeforeContents {
-    Passing(PassageBeforeContents),
-}
-
-#[derive(Serialize)]
-struct PassageBeforeContents {
-    phase: Phase,
-    door: Door,
-    arrival: Option<Arrival>,
-    slide_frames: u16,
 }
 
 fn pending_of(exports: &Exports) -> Option<(ContentsProgress, &[MusicRequest])> {
@@ -1391,6 +1377,9 @@ fn a_load_added_to_the_report_authorizes_nothing() {
 
 #[test]
 fn a_missing_or_mismatched_reply_is_refused() {
+    let mut expected = asked_load_step();
+    expected.room_load().unwrap().failed();
+    let expected = expected.into_parts().unwrap();
     let unchanged = (ContentsProgress::Population, vec![LAIR_SET_REQUEST]);
     let mut exports = asked_load_step();
     let pending = exports.room_load().expect("the asked load");
@@ -1403,6 +1392,7 @@ fn a_missing_or_mismatched_reply_is_refused() {
         None,
         "spent"
     );
+    assert_eq!(exports.into_parts().unwrap(), expected);
 
     let mut exports = asked_load_step();
     let pending = exports.room_load().expect("the asked load");
@@ -1424,20 +1414,47 @@ fn a_missing_or_mismatched_reply_is_refused() {
         "a refused reply leaves the passage's requests"
     );
     assert_eq!(
-        exports.into_parts(),
-        asked_load_step().into_parts(),
+        exports.into_parts().unwrap(),
+        expected,
         "a refused reply leaves the doors, scene and report as they were"
     );
 }
 
 #[test]
+fn an_unanswered_load_prevents_extracting_completed_parts() {
+    let mut exports = asked_load_step();
+    {
+        let pending = exports.room_load().expect("the asked load");
+        assert_eq!(pending.doorway(), DoorwayId(5));
+    }
+    assert!(exports.room_load().is_none());
+    assert_eq!(exports.into_parts().unwrap_err().doorway, DoorwayId(5));
+
+    let unclaimed = asked_load_step();
+    assert_eq!(unclaimed.into_parts().unwrap_err().doorway, DoorwayId(5));
+}
+
+#[test]
+fn an_explicit_failed_load_leaves_the_staged_passage_unchanged() {
+    let mut exports = asked_load_step();
+    let doors = exports.doors().clone();
+    let scene = exports.scene.clone();
+    let report = exports.report.clone();
+
+    exports.room_load().unwrap().failed();
+    assert!(exports.room_load().is_none());
+    assert_eq!(exports.into_parts().unwrap(), (doors, scene, report));
+}
+
+#[test]
 fn a_reply_updates_only_the_passage_that_asked() {
-    let untouched = asked_load_step();
+    let mut untouched = asked_load_step();
     let mut exports = asked_load_step();
     let requests = fight_placement_music();
     assert_eq!(complete(&mut exports, &requests), Ok(()));
-    let (untouched_doors, untouched_scene, untouched_report) = untouched.into_parts();
-    let (doors, scene, report) = exports.into_parts();
+    untouched.room_load().unwrap().failed();
+    let (untouched_doors, untouched_scene, untouched_report) = untouched.into_parts().unwrap();
+    let (doors, scene, report) = exports.into_parts().unwrap();
     assert_eq!(scene, untouched_scene, "the scene");
     assert_eq!(report, untouched_report, "the report");
     let (Doors::Passing(asked), Doors::Passing(completed)) = (untouched_doors, doors) else {

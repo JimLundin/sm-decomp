@@ -72,6 +72,7 @@ pub(crate) fn tileset(
     let vram = video
         .memory
         .vram
+        .as_mut_slice()
         .get_mut(start..start.checked_add(source.len())?)?;
     let shadow = source
         .get(room_region(RoomRegion::ShaftBg2Staging))
@@ -89,6 +90,7 @@ pub(crate) fn opening_hud(
     let words = video
         .memory
         .vram
+        .as_mut_slice()
         .get_mut(room_region(RoomRegion::OpeningHud))?;
     display.stage(|| {
         for (slot, word) in words.iter_mut().zip(cells.into_iter().map(cell_word)) {
@@ -103,8 +105,7 @@ pub(crate) fn finish_standard_objects(
     sheet: &TileSheet,
     display: super::display::RoomDisplay,
 ) -> Option<()> {
-    if sheet.0.len() != OBJECT_TILES || !sheet.fits_4bpp() || video.memory.vram.len() != VRAM_WORDS
-    {
+    if sheet.0.len() != OBJECT_TILES || !sheet.fits_4bpp() {
         return None;
     }
     display.stage(|| video.install_row(place(Room(RoomTarget::SpritePage)), planar_words(sheet)));
@@ -117,6 +118,7 @@ pub(crate) fn platform(video: &mut Video, start: VramWord, tiles: [PlatformTile;
     let words = video
         .memory
         .vram
+        .as_mut_slice()
         .get_mut(usize::from(start.0)..)
         .and_then(<[_]>::first_chunk_mut::<4>)?;
     for (word, PlatformTile(tile)) in words.iter_mut().zip(tiles) {

@@ -319,7 +319,7 @@ pub(crate) fn actual(prod: &Production, out: &Output) -> Result<Vec<Observation>
             Some(_) => Publication::Published,
             None => Publication::Held,
         }),
-        &video.memory.vram,
+        video.memory.vram.as_slice(),
     )
 }
 
@@ -374,7 +374,7 @@ pub(crate) fn compare_live(
         video.batch.registers.objects.0,
     )?;
     let published = SpritePicture::read(&oam_bytes(&video.memory.oam), video.committed.objects.0)?;
-    let images = (&record.vram[..], &video.memory.vram[..]);
+    let images = (&record.vram[..], video.memory.vram.as_slice());
     compare_draws((&native_pending, &pending), images, "pending", cut)?;
     compare_draws((&native_live, &published), images, "published", cut)?;
     let different = |field: &str| Outcome::Difference {
@@ -394,14 +394,14 @@ pub(crate) fn compare_live(
     let native_live = native_live.tiles(BODY_SLOTS);
     let live_tiles = published.tiles(BODY_SLOTS);
     for (name, base) in STRIPS {
-        if published_pixels(&live_tiles, base, &video.memory.vram)?
+        if published_pixels(&live_tiles, base, video.memory.vram.as_slice())?
             != published_pixels(&native_live, base, &record.vram)?
         {
             return Err(different(&format!("live-shaft.standing-{name}")));
         }
     }
     let hud_rows = 0x5820..0x5880;
-    if video.memory.vram.get(hud_rows.clone()) != record.vram.get(hud_rows) {
+    if video.memory.vram.as_slice().get(hud_rows.clone()) != record.vram.get(hud_rows) {
         return Err(different("live-shaft.hud-tilemap"));
     }
     Ok(())

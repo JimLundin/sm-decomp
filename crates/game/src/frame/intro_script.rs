@@ -1,8 +1,8 @@
 use super::{AdvancePress, EncounterReplies, Fault, FightInput, State};
 use flow::modes::{
-    IntroCutTiming, IntroOpeningReport, Mode, MusicLoadTiming, OpeningCut, OpeningCutRefusal,
-    OpeningMusicContext, OpeningMusicPass, OpeningMusicState, OpeningRecipient, OpeningSceneWork,
-    OpeningWorkReport, OpeningWorkTiming, take_opening_cut,
+    IntroCutTiming, IntroOpeningReport, Mode, MusicLoadTiming, OpeningCut, OpeningCutFailure,
+    OpeningCutRefusal, OpeningMusicContext, OpeningMusicPass, OpeningMusicState, OpeningRecipient,
+    OpeningSceneWork, OpeningWorkReport, OpeningWorkTiming, take_opening_cut,
 };
 use scenes::intro::state::{IntroRoom, IntroStage};
 use scenes::intro::{
@@ -98,14 +98,14 @@ impl Playback {
             bank,
             demo: DemoPlayback::Inactive,
         };
-        let mut output = Ok(None);
+        let mut output = None;
         let mut timing_state = IntroTiming {
             scene: self.scene.intro.clone(),
             room: self.scene.intro.stage.room(),
             work: std::mem::replace(&mut self.work, IntroWork::AtRest),
         };
-        let result = take_opening_cut(&mut self.opening, opening, music_context, |work| {
-            let input = cut.turn.input(work)?;
+        take_opening_cut(&mut self.opening, opening, music_context, |work| {
+            let input = cut.turn.input(work).map_err(Fault::Opening)?;
             let events = take_cut(
                 &mut timing_state,
                 &input,
@@ -113,14 +113,13 @@ impl Playback {
                 &mut cut.turn.receiver(),
             );
             let report = IntroOpeningReport::from_events(&events, timing_state.publication());
-            output = receipt(events, &mut timing_state.work).map(Some);
-            output
-                .as_ref()
-                .map(|_| OpeningWorkReport::Intro(report))
-                .map_err(|_| OpeningCutRefusal::SceneCoverage)
-        });
-        let output = output?;
-        result.map_err(Fault::Opening)?;
+            output = Some(receipt(events, &mut timing_state.work)?);
+            Ok(OpeningWorkReport::Intro(report))
+        })
+        .map_err(|failure| match failure {
+            OpeningCutFailure::Scene(fault) => fault,
+            OpeningCutFailure::Opening(reason) => Fault::Opening(reason),
+        })?;
         self.scene.intro = timing_state.scene;
         self.work = timing_state.work;
         if let Some(report) = &output {

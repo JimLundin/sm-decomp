@@ -142,7 +142,7 @@ pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
         })
         .collect::<Result<_, Refused>>()?;
     let unkeyed = (0..POSE_COUNT)
-        .filter_map(|id| u16::try_from(id).ok().map(PoseId))
+        .map(PoseId)
         .filter(|&id| {
             map::key_of(id).is_none()
                 && tables.poses.get(id).is_some()
@@ -174,14 +174,14 @@ struct Pools {
 }
 
 impl Pools {
-    fn sprite(&mut self, map: &Spritemap) -> SpriteId {
+    fn sprite(&mut self, map: &Spritemap) -> Result<SpriteId, Why> {
         if let Some(&id) = self.sprite_ids.get(map) {
-            return id;
+            return Ok(id);
         }
-        let id = SpriteId(u16::try_from(self.sprites.len()).unwrap_or(u16::MAX));
+        let id = SpriteId(u16::try_from(self.sprites.len()).map_err(|_| Why::Range)?);
         self.sprites.push(map.clone());
         self.sprite_ids.insert(map.clone(), id);
-        id
+        Ok(id)
     }
 }
 
@@ -215,18 +215,22 @@ fn frames(tables: &Tables, id: PoseId, pools: &mut Pools) -> Result<Vec<Frame>, 
         .ok_or_else(|| pose_fault(id, "definition or delays", Why::Unknown))?;
     (0..list.len())
         .map(|at| {
-            let frame = AnimationFrame(u16::try_from(at).unwrap_or(u16::MAX));
+            let frame = AnimationFrame(
+                u16::try_from(at).map_err(|_| pose_fault(id, "animation frame", Why::Range))?,
+            );
             let mut sprite = |half| {
                 tables
                     .spritemaps
                     .index(half, id, frame)
                     .and_then(|index| tables.spritemaps.spritemap(index))
                     .map(|map| pools.sprite(map))
+                    .transpose()
+                    .map_err(|why| pose_fault(id, "spritemap", why))
             };
-            let top = sprite(Half::Top);
+            let top = sprite(Half::Top)?;
             let lower = bottom_half(definition.movement, id, frame);
             let bottom = match lower {
-                BottomHalf::Drawn | BottomHalf::WithChest => sprite(Half::Bottom),
+                BottomHalf::Drawn | BottomHalf::WithChest => sprite(Half::Bottom)?,
                 BottomHalf::Hidden => None,
             };
             let tiles = tables.tiles.frame(id, frame).map(|uploads| FrameTiles {

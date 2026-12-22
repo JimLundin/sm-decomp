@@ -134,8 +134,7 @@ impl Receipt {
         if super::compare::compare(&expected.fields, null).is_ok() {
             count(&mut self.counts.null_cuts, 1)?;
         }
-        append_digest(&mut self.digest, cut, &expected.fields);
-        Ok(())
+        append_digest(&mut self.digest, cut, &expected.fields)
     }
 }
 

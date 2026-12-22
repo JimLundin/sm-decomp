@@ -1,5 +1,6 @@
 use crate::compression::decompress;
 use crate::rom::{AddressError, Lorom};
+use crate::spritemap::{self, ENTRY_BYTES};
 use data::assets::art::{Cell, Colour, RowColours, TileSheet};
 use data::spritemap::Spritemap;
 
@@ -83,9 +84,7 @@ impl<'a> Reader<'a> {
         count: usize,
     ) -> Result<impl Iterator<Item = u16> + 'a, Refused> {
         Ok(self
-            .bytes(at, count.saturating_mul(2))?
-            .as_chunks::<2>()
-            .0
+            .records(at, count)?
             .iter()
             .copied()
             .map(u16::from_le_bytes))
@@ -112,6 +111,17 @@ impl<'a> Reader<'a> {
         self.rom
             .read(at, count)
             .map_err(|error| self.address_fault(error))
+    }
+
+    pub(crate) fn records<const N: usize>(
+        self,
+        at: Place,
+        count: usize,
+    ) -> Result<&'a [[u8; N]], Refused> {
+        let (records, []) = self.bytes(at, count.saturating_mul(N))?.as_chunks::<N>() else {
+            return Err(self.refused(Why::Layout));
+        };
+        Ok(records)
     }
 
     pub fn advance(self, at: Place, count: usize) -> Result<Place, Refused> {
@@ -146,8 +156,8 @@ impl<'a> Reader<'a> {
     pub fn spritemap(self, at: Place) -> Result<Spritemap, Refused> {
         let count = usize::from(self.word(at)?);
         let first = self.advance(at, 2)?;
-        let bytes = self.bytes(first, count.saturating_mul(crate::spritemap::ENTRY_BYTES))?;
-        Ok(crate::spritemap::decode(bytes))
+        let entries = self.records::<ENTRY_BYTES>(first, count)?;
+        Ok(spritemap::decode(entries))
     }
 
     pub fn decompressed(self, at: Place) -> Result<Vec<u8>, Refused> {

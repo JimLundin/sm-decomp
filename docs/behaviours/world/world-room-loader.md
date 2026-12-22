@@ -495,10 +495,10 @@ Listed alphabetically: the order is §3's and §6's.
   families were given. Advance the carried number once per reported draw. The
   resulting number is the families' last draw.
   With a zero count it holds at its value after the opening
-  [RL-population-commit-held, RL-population-commit-same-cut, RL-population-legacy-ready].
+  [RL-population-commit-held, RL-population-commit-same-cut, RL-population-restored-zero].
 - A cut before placement → keep the pending count. A repeated report of
   placement spends nothing. A restored passage carries the count and progress
-  through those cuts [RL-population-commit-held, RL-population-legacy-ready].
+  through those cuts [RL-population-commit-held, RL-population-restored-zero].
 - The answer `Unsupported` → the turn gives `FamilyUnsupported` and changes nothing: no part of
   the room is made ready, no actor goes and the shared random number stays [RL-family-unsupported].
 - The families' reply names an owner that has no set in `render`'s content → the turn gives

@@ -255,8 +255,6 @@ after = { drawn_from = 368, random = 19 }
 # prepared population through actors::Population.random. opportunities lists
 # the new ordered contents reports, and spent is the draw count they yield.
 # restore_before loads the previous passage and clock from a fresh checkpoint.
-# named_field_restore gives the historical fields relevant to the check; the
-# passage uses the ordinary horizontal arrival fixture for its other fields.
 # rules supplies the Sliding adjustment using world-doors' vector notation.
 [[population_cuts]]
 id = "RL-population-commit-held"
@@ -290,11 +288,9 @@ cuts = [
 ]
 
 [[population_cuts]]
-id = "RL-population-legacy-ready"
+id = "RL-population-restored-zero"
 source = "constructed"
 entries = ["RoomLoadPlacesActors"]
-# The old loader advanced the sequence at Building. Two further openings ran
-# before restoring this named-field state. The pending_draws field is absent.
 named_field_restore = { phase = "Arriving", n = 1, placed = "Placed", slide_frames = 2, contents = "BeforeSet", random = 54463 }
 cuts = [
   { phase = "Arriving", n = 1, work_begins = "Began", ready = "Ready", contents = "BeforeSet", after = { phase = "Arriving", n = 2, random = 10444, pending_draws = 0, opportunities = ["RoomSet", "Population"], spent = 0 } },

@@ -377,9 +377,7 @@ struct IndexDocument {
     lock: PathBuf,
     #[serde(default)]
     fixture: Vec<FixturePair>,
-    #[serde(default)]
     played_witnesses: Option<Witnesses>,
-    #[serde(default)]
     native_packet: Option<Vec<NativePacket>>,
     #[serde(default, rename = "borrowed")]
     operations: Operations,

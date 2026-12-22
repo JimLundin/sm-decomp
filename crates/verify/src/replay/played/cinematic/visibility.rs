@@ -36,7 +36,12 @@ pub(super) fn check(record: &FrameRecord, video: &Video, cut: u64) -> Result<(),
             (&record.vram, &record.cgram),
             original,
         )?;
-        let actual = picture(shown, &oam, (&video.memory.vram, &palette), produced)?;
+        let actual = picture(
+            shown,
+            &oam,
+            (video.memory.vram.as_slice(), &palette),
+            produced,
+        )?;
         if expected != actual {
             return Err(Outcome::Difference {
                 cut,

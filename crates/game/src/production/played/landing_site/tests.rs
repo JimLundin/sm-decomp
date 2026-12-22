@@ -2,6 +2,7 @@ use super::*;
 use crate::state::video::{ColourWrite, FixedColour};
 use data::assets::art::{TILE_SIDE, Tile, TileSheet};
 use data::assets::landing_site::{BACKGROUND_TILES, OBJECT_TILES};
+use rooms::landing_load::{ColourRow, SpriteProgress};
 
 #[test]
 fn opening_landing_publishes_background_and_keeps_queued_colour_writes() {
@@ -41,7 +42,7 @@ fn opening_landing_publishes_background_and_keeps_queued_colour_writes() {
     };
     let last_tile = graphics.background.0.last_mut().unwrap();
     last_tile.0[TILE_SIDE - 1][0] = 2;
-    video.memory.vram[0x5000] = 0xbeef;
+    video.memory.vram.as_mut_slice()[0x5000] = 0xbeef;
     loader
         .advance(
             types::NamedStart::LandingSite,
@@ -55,7 +56,10 @@ fn opening_landing_publishes_background_and_keeps_queued_colour_writes() {
         .unwrap();
     assert_eq!(video.committed.colour_math.fixed, FixedColour::default());
     assert_eq!(video.batch.fixed_colour, queued);
-    assert_eq!(video.memory.vram[0x4fff..=0x5000], [0x8000, 0xbeef]);
+    assert_eq!(
+        video.memory.vram.as_slice()[0x4fff..=0x5000],
+        [0x8000, 0xbeef]
+    );
     video.commit_registers();
     assert_eq!(
         video.committed.colour_math.fixed,
@@ -64,5 +68,34 @@ fn opening_landing_publishes_background_and_keeps_queued_colour_writes() {
             green: 12,
             blue: 17
         }
+    );
+}
+
+#[test]
+fn the_landing_checkpoint_checks_sprite_progress_and_colour_rows() {
+    let length = Bytes(6);
+    for accepted in [Bytes(2), length] {
+        let phase = Phase::Sprites(SpriteProgress::new(length, accepted).unwrap());
+        let saved = canonical::try_to_bytes(&phase).unwrap();
+        assert_eq!(canonical::from_bytes::<Phase>(&saved).unwrap(), phase);
+    }
+    let invalid = canonical::try_to_bytes(&(length, Bytes(7))).unwrap();
+    assert_eq!(
+        canonical::from_bytes::<SpriteProgress>(&invalid),
+        Err(canonical::DecodeError::Refused)
+    );
+
+    for row in 0..=7 {
+        let colour_row = ColourRow::new(row).unwrap();
+        let saved = canonical::try_to_bytes(&colour_row).unwrap();
+        assert_eq!(
+            canonical::from_bytes::<ColourRow>(&saved).unwrap(),
+            colour_row
+        );
+    }
+    let invalid = canonical::try_to_bytes(&8_u8).unwrap();
+    assert_eq!(
+        canonical::from_bytes::<ColourRow>(&invalid),
+        Err(canonical::DecodeError::Refused)
     );
 }

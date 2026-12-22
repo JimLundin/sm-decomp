@@ -36,7 +36,7 @@ impl BurstArt {
     pub fn new(art: ShaftBurst) -> Result<Self, BurstArtEncoding> {
         let [smoke, smoke_rest @ ..] = &art.smoke;
         let [explosion, explosion_rest @ ..] = &art.small_explosion;
-        let explosion_start = u16::try_from(art.smoke.len()).unwrap_or(u16::MAX);
+        let explosion_start = u16::try_from(art.smoke.len()).map_err(|_| BurstArtEncoding)?;
         let clips = enum_map::enum_map! {
             BurstKind::Smoke => effect_clip(0, smoke, smoke_rest),
             BurstKind::SmallExplosion => effect_clip(explosion_start, explosion, explosion_rest),
@@ -167,7 +167,11 @@ impl EscapeShaft {
             .collect())
     }
 
-    pub fn restore_effects(&mut self, bytes: &[u8], art: Option<&BurstArt>) -> Result<(), Fault> {
+    pub fn restore_effects(
+        &mut self,
+        bytes: &canonical::CheckpointBytes,
+        art: Option<&BurstArt>,
+    ) -> Result<(), Fault> {
         let restored: ShaftEffects = canonical::from_bytes(bytes)
             .map_err(|_| Fault::Actor(ActorFault::SHAFT_EFFECT_CONTENT))?;
         restored.validate(art)?;

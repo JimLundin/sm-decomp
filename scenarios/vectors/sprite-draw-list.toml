@@ -19,14 +19,9 @@
 #   `count = n` stands for n equal pieces at slots s, s + 1, ... going round modulo the table's
 #   128 slots (after slot 127 comes slot 0), or past the end at k, k + 1, ...
 # Optional `decoded` is a point, "parked" or "sunk" for a placed piece.
-# Optional `mode` is the writing request's placing. `plan_refusal` checks the frame's budget refusal.
+# Optional `mode` is the writing request's placing.
 # Optional `survivors` checks the last ordinary low-write origin at each destination outside the
 # hide range. The harness projects this provenance from the ordered writes and hide range.
-# `missing_layers` reports requests absent from the order, in input order; empty if absent.
-# `dropped`: the requests their window drops, in the order given; empty if absent.
-# `unshown`: `{ request, count }` for each draw the budget leaves pieces unshown; empty if absent.
-# `refused`: the request of each draw the budget refuses, once per refused draw, in order: a
-#   `lone` request refused for each of its pieces is listed once per piece; empty if absent.
 # `hidden`: `{ from = a, to = b }`, the slots that show nothing once the frame's drawing ends, or
 #   `{}` when none.
 
@@ -84,7 +79,7 @@ requests = [
   { layer = "scene_objects", rank = 2, figure = "b", place = { x = 5, y = 5 }, placing = "capped", clip = "parks" },
 ]
 sprites = [{ request = 2, at = 0, column = 5, row = 5, picture = 2 }]
-dropped = [0, 1]
+outcomes = { kind = "from_writes", dropped = [0, 1] }
 hidden = { from = 1, to = 127 }
 
 [[vector]]
@@ -103,7 +98,7 @@ sprites = [
   { request = 0, at = 1, column = 18, row = 10, picture = 2 },
   { request = 2, at = 2, column = 20, row = 20, picture = 3 },
 ]
-dropped = [1]
+outcomes = { kind = "from_writes", dropped = [1] }
 hidden = { from = 3, to = 127 }
 
 [[vector]]
@@ -117,7 +112,7 @@ requests = [
   { layer = "actors_last", rank = 1, figure = "a", place = { x = -129, y = 10 }, placing = "wrapping", clip = "wraps", window = { rows = { from = -128, to = 383 }, columns = { from = -128, to = 383 } } },
 ]
 sprites = []
-dropped = [0, 1]
+outcomes = { kind = "from_writes", dropped = [0, 1] }
 hidden = { from = 0, to = 127 }
 
 # Constructed: wrapping pieces.
@@ -654,7 +649,7 @@ requests = [
   { layer = "scene_objects", figure = "b", place = { x = 2, y = 2 }, placing = "capped", clip = "parks" },
 ]
 sprites = [{ request = 1, at = 0, column = 2, row = 2, picture = 2 }]
-missing_layers = [0]
+outcomes = { kind = "from_writes", missing_layers = [0] }
 hidden = { from = 1, to = 127 }
 
 [[vector]]
@@ -750,7 +745,7 @@ sprites = [
   { request = 1, at = 20, count = 60, column = 60, row = 60, picture = 1 },
   { request = 0, at = 80, count = 48, column = 50, row = 50, picture = 1 },
 ]
-unshown = [{ request = 0, count = 12 }]
+outcomes = { kind = "from_writes", unshown = [{ request = 0, count = 12 }] }
 hidden = {}
 
 [[vector]]
@@ -822,8 +817,7 @@ sprites = [
   { request = 0, at = 0, count = 128, column = 0, row = 0, picture = 1 },
   { request = 1, beyond = 0, count = 8, column = 1, row = 1, picture = 2 },
 ]
-unshown = [{ request = 3, count = 2 }]
-refused = [2]
+outcomes = { kind = "from_writes", unshown = [{ request = 3, count = 2 }], refused = [2] }
 hidden = {}
 
 [[vector]]
@@ -842,7 +836,7 @@ sprites = [
   { request = 0, at = 0, count = 128, column = 0, row = 0, picture = 1 },
   { request = 1, beyond = 0, count = 8, column = 1, row = 1, picture = 2 },
 ]
-refused = [2, 2, 3]
+outcomes = { kind = "from_writes", refused = [2, 2, 3] }
 hidden = {}
 
 [[vector]]
@@ -926,7 +920,7 @@ sprites = [
   { request = 1, at = 1, column = 384, row = 224, picture = 2, decoded = "parked" },
   { request = 3, at = 2, column = 40, row = 40, picture = 2, decoded = { x = 40, y = 40 } },
 ]
-dropped = [2]
+outcomes = { kind = "from_writes", dropped = [2] }
 hidden = { from = 3, to = 127 }
 
 # Render append inputs group one or more requests in call order, using only SceneObjects.
@@ -1055,7 +1049,7 @@ sprites = [
   { request = 4, piece = 0, at = 0, count = 15, column = 8, row = 8, picture = 3 },
   { request = 0, piece = 1, at = 15, column = 14, row = 1, picture = 5, decoded = { x = 14, y = 1 } },
 ]
-expected_outcomes = [[1, 1, 1, 0], "missing_layer", "outside_window", [0, 0, 0, 0], [0, 15, 0, 0], [1, 0, 0, 0], [0, 0, 1, 0]]
+outcomes = { kind = "explicit", rows = [[1, 1, 1, 0], "missing_layer", "outside_window", [0, 0, 0, 0], [0, 15, 0, 0], [1, 0, 0, 0], [0, 0, 1, 0]] }
 hidden = {}
 
 [[vector]]
@@ -1079,7 +1073,7 @@ sprites = [
   { request = 3, piece = 1, at = 15, column = 391, row = 31, picture = 5, decoded = { x = 391, y = 31 } },
   { request = 3, piece = 2, at = 0, column = 392, row = 1, picture = 6, decoded = { x = 392, y = 1 } },
 ]
-expected_outcomes = [[0, 12, 0, 0], [0, 1, 0, 0], [0, 1, 0, 0], [0, 3, 0, 0]]
+outcomes = { kind = "explicit", rows = [[0, 12, 0, 0], [0, 1, 0, 0], [0, 1, 0, 0], [0, 3, 0, 0]] }
 hidden = { from = 1, to = 15 }
 surviving_points = [[0, 3, 2]]
 
@@ -1237,12 +1231,11 @@ requests = [
   { layer = "scene_objects", figure = "beyond", place = { x = 2, y = 2 }, placing = "lone", clip = "wraps" },
   { layer = "scene_objects", figure = "last", place = { x = 3, y = 3 }, placing = "lone", clip = "wraps" },
 ]
-expected_outcomes = [[0, 128, 0, 0], [0, 8, 0, 0], [0, 0, 0, 1]]
+outcomes = { kind = "explicit", rows = [[0, 128, 0, 0], [0, 8, 0, 0], [0, 0, 0, 1]] }
 sprites = [
   { request = 0, piece = 0, at = 0, count = 128, column = 1, row = 1, picture = 1, decoded = { x = 1, y = 1 }, mode = "capped" },
   { request = 1, piece = 0, beyond = 0, count = 8, column = 2, row = 2, picture = 2, decoded = { x = 2, y = 2 }, mode = "lone" },
 ]
-plan_refusal = "PastTheReach"
 hidden = {}
 
 [[vector]]
@@ -1253,7 +1246,7 @@ order = ["scene_objects"]
 figures = {}
 requests = []
 sprites = []
-expected_outcomes = []
+outcomes = { kind = "explicit", rows = [] }
 hidden = { from = 0, to = 127 }
 
 [[vector]]
@@ -1265,7 +1258,7 @@ order = ["scene_objects"]
 figures = {}
 requests = []
 sprites = []
-expected_outcomes = []
+outcomes = { kind = "explicit", rows = [] }
 hidden = { from = 0, to = 255 }
 
 

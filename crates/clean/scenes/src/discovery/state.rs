@@ -137,14 +137,7 @@ pub struct SlimeDroplet {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(
-    try_from = "Vec<T>",
-    into = "Vec<T>",
-    bound(
-        serialize = "T: Serialize + Clone",
-        deserialize = "T: Deserialize<'de>"
-    )
-)]
+#[serde(try_from = "Vec<T>")]
 pub struct Cohort<T, const MOST: usize>(Vec<T>);
 
 impl<T, const MOST: usize> Cohort<T, MOST> {
@@ -181,12 +174,6 @@ impl<T, const MOST: usize> TryFrom<Vec<T>> for Cohort<T, MOST> {
 
     fn try_from(pieces: Vec<T>) -> Result<Self, Self::Error> {
         Self::new(pieces).ok_or("a cohort holds too many pieces")
-    }
-}
-
-impl<T, const MOST: usize> From<Cohort<T, MOST>> for Vec<T> {
-    fn from(cohort: Cohort<T, MOST>) -> Self {
-        cohort.0
     }
 }
 

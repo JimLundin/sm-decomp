@@ -384,7 +384,7 @@ fn owner_writes_are_atomic_and_keep_the_carried_table() {
     let refused =
         contribution(Rules::REFERENCE, order, seeded.sprites, &[ordinary, beyond]).unwrap();
     assert_eq!(
-        seeded.append_sprite_writes(&refused),
+        seeded.write_sprite_group(&refused, 0..4),
         Err(Refusal::Unencodable(Unencodable::StrayWrite))
     );
     assert_eq!(seeded.oam, before);
@@ -450,6 +450,33 @@ fn owner_writes_are_atomic_and_keep_the_carried_table() {
         }
     );
     assert_eq!(seeded.oam.low[1].y, 7);
+}
+
+#[test]
+fn an_invalid_sprite_cursor_refuses_even_an_empty_group() {
+    use crate::production::sprite_budget::Refusal;
+    use render::budget::Rules;
+    use render::sprite::{SpriteDrawRequest, SpriteFigure, SpriteLayer};
+
+    let mut batch = batch(Rules::REFERENCE.slots.reach().strict_add(1));
+    let before = batch.clone();
+    let figure = SpriteFigure::new(Vec::new(), Vec::new()).unwrap();
+    let request = SpriteDrawRequest::unclipped(
+        SpriteLayer::Samus,
+        &figure,
+        Pair { x: 0, y: 0 },
+        Budget::Wrapping,
+    );
+    assert_eq!(
+        batch.append_sprite_request(&request),
+        Err(Refusal::InvalidCursor)
+    );
+    assert_eq!(batch, before);
+    assert_eq!(
+        batch.draw_sprites(Budget::Wrapping, &SpriteDraw::default()),
+        Err(Refusal::InvalidCursor)
+    );
+    assert_eq!(batch, before);
 }
 
 #[test]

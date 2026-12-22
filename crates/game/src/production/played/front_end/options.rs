@@ -1,6 +1,6 @@
 use super::{Answers, Fault, Options, Screen, ScreenOutput, Sound};
 use crate::production::scene_mode;
-use flow::modes::OpeningWorkReport;
+use flow::modes::OptionsWork;
 use scenes::options::{MenuBegins, NextPiece};
 
 impl Screen {
@@ -24,25 +24,24 @@ impl Screen {
         &mut self,
         work: scenes::menu::FrameEnd,
         output: &mut ScreenOutput,
-    ) -> Result<OpeningWorkReport, Fault> {
+    ) -> Result<OptionsWork, Fault> {
         let Self::Options(options) = self else {
             return Err(Fault::ModeEnd);
         };
         let begins = options.selected.begins;
-        let result = match scenes::options::step(&mut options.menu, work, begins) {
+        match scenes::options::step(&mut options.menu, work, begins) {
             Ok(sounds) => {
                 output.sounds.extend(sounds.into_iter().map(Sound::Effect));
-                Ok(options.menu.stage.way_out())
+                Ok(OptionsWork::Stepped(options.menu.stage.way_out()))
             }
-            Err(NextPiece(way)) => {
+            Err(piece @ NextPiece(way)) => {
                 let selected = ::save_files::SavedStart {
                     settings: options.menu.settings,
                     run: options.selected.entry.run.clone(),
                 };
                 *self = scene_mode::options_file(way, begins, selected, options.menu.screen)?;
-                Err(NextPiece(way))
+                Ok(OptionsWork::Dispatched(piece))
             }
-        };
-        Ok(OpeningWorkReport::Options(result))
+        }
     }
 }

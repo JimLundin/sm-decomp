@@ -77,7 +77,7 @@ after = { room_work = ["Turn", "Figures"], picture = ["Encounter", "Room"], phas
 id = "C-next-picture"
 source = "constructed"
 entries = ["EggHatches"]
-before = { phase = "hatching", hatch_age = 4, baby_phase = "inside" }
+before = { phase = "hatching", hatch_age = 4, baby_phase = "inside", draw = "SceneFirst" }
 inputs = { centre = [200, 147] }
 after = { phase = "hatching", hatch_age = 5, egg = "Open", reply = "Playing" }
 
@@ -106,21 +106,21 @@ fragments = [
 id = "C-fragment-floor"
 source = "constructed"
 entries = ["ShellScatters"]
-before = { phase = "hatching", hatch_age = 2, fragments = [{ bit = 0, x = 798, y = 1336, age = 1, splash = -1 }] }
+before = { phase = "hatching", hatch_age = 2, fragments = [{ bit = 0, x = 798, y = 1336, age = 1, splash = -1 }], draw = "SceneFirst" }
 after = { fragments = [], sound = [] }
 
 [[vector]]
 id = "C-fragment-exit"
 source = "constructed"
 entries = ["ShellScatters"]
-before = { phase = "hatching", hatch_age = 2, fragments = [{ bit = 1, x = 810, y = 1235, age = 1, splash = -1 }] }
+before = { phase = "hatching", hatch_age = 2, fragments = [{ bit = 1, x = 810, y = 1235, age = 1, splash = -1 }], draw = "SceneFirst" }
 after = { fragments = [], sound = [] }
 
 [[vector]]
 id = "C-rise-equal"
 source = "constructed"
 entries = ["BabyEmerges"]
-before = { phase = "hatching", hatch_age = 2, baby_phase = "rising", x = 720, y = 960, vy = -2 }
+before = { phase = "hatching", hatch_age = 2, baby_phase = "rising", x = 720, y = 960, vy = -2, draw = "SceneFirst" }
 inputs = { centre = [180, 152] }
 after = { baby_phase = "rising", vy = -1, y = 959, sound = [] }
 
@@ -128,7 +128,7 @@ after = { baby_phase = "rising", vy = -1, y = 959, sound = [] }
 id = "C-hover-start"
 source = "constructed"
 entries = ["BabyEmerges"]
-before = { phase = "hatching", hatch_age = 3, baby_phase = "rising", x = 720, y = 920, vy = -1 }
+before = { phase = "hatching", hatch_age = 3, baby_phase = "rising", x = 720, y = 920, vy = -1, draw = "SceneFirst" }
 inputs = { centre = [180, 147] }
 after = { baby_phase = "hover", hover = 128, vy = 0, y = 920, sound = [] }
 
@@ -143,7 +143,7 @@ after = { baby_phase = "following", hover = 0, x = 720, y = 920, vx = 0, vy = 0,
 id = "C-slime"
 source = "constructed"
 entries = ["SlimeFalls"]
-before = { phase = "hatching", hatch_age = 3, baby_phase = "rising", x = 722, y = 1165, vy = -7 }
+before = { phase = "hatching", hatch_age = 3, baby_phase = "rising", x = 722, y = 1165, vy = -7, draw = "SceneFirst" }
 [vector.after]
 y = 1157
 sound = ["BabyCry"]
@@ -159,7 +159,7 @@ drops = [
 id = "C-slime-repeat"
 source = "constructed"
 entries = ["SlimeFalls"]
-before = { phase = "hatching", hatch_age = 3, baby_phase = "rising", x = 720, y = 1165, vy = -2, slime = "Shed", drops = [{ bit = 0, x = 718, y = 1151, age = 1, splash = -1 }] }
+before = { phase = "hatching", hatch_age = 3, baby_phase = "rising", x = 720, y = 1165, vy = -2, slime = "Shed", drops = [{ bit = 0, x = 718, y = 1151, age = 1, splash = -1 }], draw = "SceneFirst" }
 inputs = { centre = [180, 147] }
 after = { y = 1162, vy = -3, slime = "Shed", sound = [], drops = [{ bit = 0, x = 716, y = 1159, age = 2, splash = -1 }] }
 
@@ -167,35 +167,35 @@ after = { y = 1162, vy = -3, slime = "Shed", sound = [], drops = [{ bit = 0, x =
 id = "C-impact"
 source = "constructed"
 entries = ["SlimeFalls"]
-before = { phase = "spent", drops = [{ bit = 0, x = 720, y = 1330, age = 5, splash = -1 }] }
+before = { phase = "spent", drops = [{ bit = 0, x = 720, y = 1330, age = 5, splash = -1 }], draw = "SceneFirst" }
 after = { drops = [{ bit = 0, x = 718, y = 1346, splash = 0 }] }
 
 [[vector]]
 id = "C-splash-end"
 source = "constructed"
 entries = ["SlimeFalls"]
-before = { phase = "spent", drops = [{ bit = 0, x = 718, y = 1346, splash = 2 }] }
+before = { phase = "spent", drops = [{ bit = 0, x = 718, y = 1346, splash = 2 }], draw = "SceneFirst" }
 after = { drops = [] }
 
 [[vector]]
 id = "C-first-pulse"
 source = "constructed"
 entries = ["BabyPulses"]
-before = { phase = "closed", baby_phase = "inside" }
+before = { phase = "closed", baby_phase = "inside", draw = "SceneFirst" }
 after = { baby_age = 0, baby = "Small" }
 
 [[vector]]
 id = "C-pulse-advance"
 source = "constructed"
 entries = ["BabyPulses"]
-before = { phase = "closed", baby_phase = "inside", baby_age = 9 }
+before = { phase = "closed", baby_phase = "inside", baby_age = 9, draw = "SceneFirst" }
 after = { baby_age = 10, baby = "Tall" }
 
 [[vector]]
 id = "C-pulse-loop"
 source = "constructed"
 entries = ["BabyPulses"]
-before = { phase = "closed", baby_phase = "inside", baby_age = 39 }
+before = { phase = "closed", baby_phase = "inside", baby_age = 39, draw = "SceneFirst" }
 after = { baby_age = 0, baby = "Small" }
 
 [[vector]]
@@ -218,28 +218,28 @@ after = { x = 700, y = 1137, vx = -20, vy = 17, draw = "SceneFirst" }
 id = "C-cry"
 source = "constructed"
 entries = ["BabyFollows"]
-before = { phase = "spent", baby_phase = "following", cry = 63 }
+before = { phase = "spent", baby_phase = "following", cry = 63, draw = "SceneFirst" }
 after = { cry = 64, sound = ["BabyCry"] }
 
 [[vector]]
 id = "C-quiet"
 source = "constructed"
 entries = ["BabyFollows"]
-before = { phase = "spent", baby_phase = "following", cry = 128 }
+before = { phase = "spent", baby_phase = "following", cry = 128, draw = "SceneFirst" }
 after = { cry = 128, sound = [] }
 
 [[vector]]
 id = "C-page-cue"
 source = "constructed"
 entries = ["PageThreeApproaches", "BabyFollows"]
-before = { phase = "hatching", hatch_age = 6, baby_phase = "following", x = 800, y = 1010, vx = 1, vy = 2 }
+before = { phase = "hatching", hatch_age = 6, baby_phase = "following", x = 800, y = 1010, vx = 1, vy = 2, draw = "SceneFirst" }
 after = { phase = "spent", egg = "EmptyShell", reply = "ReadyForPageThree", x = 802, y = 1013, draw = "SamusFirst" }
 
 [[vector]]
 id = "C-spent"
 source = "constructed"
 entries = ["PageThreeApproaches", "BabyPulses"]
-before = { phase = "spent", egg = "EmptyShell", baby_phase = "following", baby_age = 9 }
+before = { phase = "spent", egg = "EmptyShell", baby_phase = "following", baby_age = 9, draw = "SceneFirst" }
 after = { phase = "spent", egg = "EmptyShell", baby = "Tall", baby_age = 10, reply = "Playing" }
 
 [[vector]]

@@ -79,7 +79,7 @@ impl ShaftDraw {
             cgram: native.1,
         };
         let after = Art {
-            vram: &video.memory.vram,
+            vram: video.memory.vram.as_slice(),
             cgram: &produced.1,
         };
         record_pair(
@@ -191,7 +191,7 @@ pub(super) fn compare_arrival_hud(
         cgram: &record.cgram,
     };
     let played = Art {
-        vram: &video.memory.vram,
+        vram: video.memory.vram.as_slice(),
         cgram: &colours,
     };
     let hud = TiledLayer::from_screen(&view, 2)?;
@@ -232,7 +232,7 @@ pub(super) fn compare_shaft_backdrop(
         cgram: &record.cgram,
     };
     let played = Art {
-        vram: &video.memory.vram,
+        vram: video.memory.vram.as_slice(),
         cgram: &colours,
     };
     compare_affine_plane(native, played, origin, cut)
@@ -321,7 +321,7 @@ pub(super) fn compare_borrowed_draw_art(
             continue;
         };
         let native = read_tile(&record.vram, tile.address)?;
-        let produced = read_tile(&video.memory.vram, tile.address)?;
+        let produced = read_tile(video.memory.vram.as_slice(), tile.address)?;
         if !tile.pixels(&native).eq(tile.pixels(&produced)) {
             return Err(Outcome::Difference {
                 cut,
@@ -344,7 +344,7 @@ fn compare_banked_art(
     }
     let produced = draws.ink_from(banks, |native, actual| {
         if sheet_field(sheets, native).is_some() {
-            read_tile(&video.memory.vram, actual)
+            read_tile(video.memory.vram.as_slice(), actual)
         } else {
             read_tile(&record.vram, native)
         }

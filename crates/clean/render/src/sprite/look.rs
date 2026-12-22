@@ -36,9 +36,8 @@ impl SpriteColourRow {
     }
 
     #[must_use]
-    pub const fn from_wrapped(value: u16) -> Option<Self> {
-        let [low, _] = (value & LAST_COLOUR_ROW).to_le_bytes();
-        Self::new(low)
+    pub const fn from_wrapped(value: u16) -> Self {
+        Self(Bounded::from_wrapped(value))
     }
 }
 
@@ -129,5 +128,21 @@ const fn coloured(own: SpriteColourRow, colours: SpriteColours) -> SpriteColourR
         SpriteColours::Own => own,
         SpriteColours::Replaced(row) => row,
         SpriteColours::Joined(row) => SpriteColourRow(own.0.joined(row.0)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SpriteColourRow;
+
+    #[test]
+    fn wrapping_colour_rows_keep_the_low_three_bits_of_every_word() {
+        for value in u16::MIN..=u16::MAX {
+            assert_eq!(
+                u16::from(SpriteColourRow::from_wrapped(value).get()),
+                value % 8
+            );
+        }
+        assert_eq!(SpriteColourRow::new(8), None);
     }
 }

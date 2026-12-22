@@ -1,12 +1,4 @@
-use core::num::NonZeroU16;
-
-use scenes::playback::PadSample;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct PadHold {
-    pub turns: NonZeroU16,
-    pub sample: PadSample,
-}
+pub use scenes::playback::PadHold;
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ScenePad {

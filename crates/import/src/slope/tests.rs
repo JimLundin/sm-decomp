@@ -3,9 +3,10 @@ use types::Quarter::{Open, Solid};
 
 #[test]
 fn the_tables_decode_shape_by_shape() {
-    let mut squares = [0; 4 * SQUARE_SHAPES];
-    squares[..8].copy_from_slice(&[0x00, 0x00, 0x80, 0x80, 0x00, 0x80, 0x00, 0x80]);
-    let slopes = decode(&squares, &[0; 3 * COLUMNS], &[0; 3 * FACTOR_BYTES]);
+    let mut squares = [[0; 4]; SQUARE_SHAPES];
+    squares[0] = [0x00, 0x00, 0x80, 0x80];
+    squares[1] = [0x00, 0x80, 0x00, 0x80];
+    let slopes = decode(&squares, &[[0; COLUMNS]; 3], &[[0; FACTOR_BYTES]; 3]);
     let Some(Shape::Square(half)) = slopes.shape(0) else {
         panic!("shape 0 is square");
     };
@@ -15,10 +16,10 @@ fn the_tables_decode_shape_by_shape() {
     };
     assert_eq!(width.quarters(), [[Open, Solid], [Open, Solid]]);
     assert_eq!(slopes.shape(5), None, "the surface table is short");
-    let mut surfaces = [0; 8 * COLUMNS];
-    surfaces[7 * COLUMNS..7 * COLUMNS + 2].copy_from_slice(&[0x30, 0x0f]);
-    let mut factors = [0; 8 * FACTOR_BYTES];
-    factors[7 * FACTOR_BYTES..].copy_from_slice(&[0x00, 0x10, 0xc0, 0x00]);
+    let mut surfaces = [[0; COLUMNS]; 8];
+    surfaces[7][..2].copy_from_slice(&[0x30, 0x0f]);
+    let mut factors = [[0; FACTOR_BYTES]; 8];
+    factors[7] = [0x00, 0x10, 0xc0, 0x00];
     let complete = decode(&squares, &surfaces, &factors);
     let Some(Shape::Surface(surface)) = complete.shape(7) else {
         panic!("shape 7 is a surface");

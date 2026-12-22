@@ -200,7 +200,7 @@ pub(super) fn import_with_places(rom: Lorom<'_>) -> Result<(Scene, Places), Refu
     ] = lists.map(|(steps, _)| steps);
     let read = Reader::new(rom, "intro full palette");
     let full = Palette(read.colours(Place::new(TEXT, FULL_COLOURS))?);
-    let caret_colours = (FIRST_CARET_COLOUR..)
+    let caret_colours = (FIRST_CARET_COLOUR..=u8::MAX)
         .zip(
             read.record("intro caret colours")
                 .colours::<CARET_COLOUR_COUNT>(Place::new(TEXT, CARET_COLOURS))?,

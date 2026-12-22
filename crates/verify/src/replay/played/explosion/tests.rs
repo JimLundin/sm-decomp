@@ -84,8 +84,8 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
         game::VideoState::Room(_) => panic!("shaft uses platform video"),
     };
     let word = 0x5fff;
-    let changed = video.memory.vram[word] ^ 1;
-    video.memory.vram[word] = changed;
+    let changed = video.memory.vram.as_slice()[word] ^ 1;
+    video.memory.vram.as_mut_slice()[word] = changed;
     let mut live = super::shaft::admit_owned(shaft, content, 13_311)?;
 
     for cut in 13_312..=13_450 {
@@ -108,7 +108,7 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
                 .unwrap();
             assert_eq!(replayed, output);
             assert_eq!(restored, live);
-            assert_eq!(live.video().unwrap().memory.vram[word], changed);
+            assert_eq!(live.video().unwrap().memory.vram.as_slice()[word], changed);
             return Ok(());
         }
         previous = current;

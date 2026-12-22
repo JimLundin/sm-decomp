@@ -184,7 +184,7 @@ pub fn commit_exposures(video: &mut Video) {
     let [bg1_column, bg1_row] = layer_uploads(bg1);
     let [bg2_column, bg2_row] = layer_uploads(bg2);
     for upload in [bg1_column, bg2_column, bg1_row, bg2_row] {
-        upload.commit(&mut video.memory.vram);
+        upload.commit(video.memory.vram.as_mut_slice());
     }
 }
 

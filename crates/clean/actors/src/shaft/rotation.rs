@@ -53,11 +53,25 @@ impl TiltSample {
 pub struct TiltTrack<'a>(&'a [TiltSample]);
 
 impl<'a> TiltTrack<'a> {
+    const MIN_SAMPLES: usize = 2;
+
+    #[must_use]
+    pub const fn from_array<const N: usize>(samples: &'a [TiltSample; N]) -> Self {
+        const {
+            assert!(
+                N >= Self::MIN_SAMPLES,
+                "a tilt track needs at least two samples"
+            );
+        };
+        Self(samples)
+    }
+
     #[must_use]
     pub const fn new(samples: &'a [TiltSample]) -> Option<Self> {
-        match samples {
-            [_, _, ..] => Some(Self(samples)),
-            _ => None,
+        if samples.len() < Self::MIN_SAMPLES {
+            None
+        } else {
+            Some(Self(samples))
         }
     }
 

@@ -66,7 +66,7 @@ fn reference(
     let before = expected(&prior.wram)?;
     let after = expected(&current.wram)?;
     let mut cut_bytes = Vec::new();
-    append_digest(&mut cut_bytes, cut, &after);
+    append_digest(&mut cut_bytes, cut, &after).map_err(|error| failure_text(&error))?;
     digest.extend_from_slice(&cut_bytes);
     Ok(Reference {
         cut,

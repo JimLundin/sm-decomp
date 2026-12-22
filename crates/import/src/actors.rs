@@ -152,9 +152,9 @@ fn beacon(rom: Lorom<'_>) -> Result<BeaconColours, Refused> {
     const ROW_BYTES: usize = 16;
     const SHADE_BYTES: usize = 2 * BeaconColours::SHADES;
     let read = Reader::new(rom, "shaft beacon palettes");
-    let bytes = read.bytes(BEACON, ROW_BYTES * BeaconColours::STEPS)?;
+    let rows = read.records::<ROW_BYTES>(BEACON, BeaconColours::STEPS)?;
     let mut sets = [[Colour::BLACK; BeaconColours::SHADES]; BeaconColours::STEPS];
-    for (set, row) in sets.iter_mut().zip(bytes.as_chunks::<ROW_BYTES>().0) {
+    for (set, row) in sets.iter_mut().zip(rows) {
         let shades = row
             .first_chunk::<SHADE_BYTES>()
             .ok_or_else(|| read.refused(Why::Layout))?;

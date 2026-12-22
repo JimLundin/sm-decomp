@@ -239,7 +239,28 @@ impl Palette {
 
 #[cfg(test)]
 mod tests {
-    use super::Colour;
+    use super::{Colour, ColourOwner, OwnerSets, PALETTE_SLOTS, Palette, SpriteSet};
+
+    #[test]
+    fn beam_fills_only_the_visible_colours_of_its_sprite_row() {
+        let sets = OwnerSets {
+            beam: SpriteSet::new(6).unwrap(),
+            suit: SpriteSet::new(1).unwrap(),
+            flashing: SpriteSet::new(2).unwrap(),
+            common: SpriteSet::new(3).unwrap(),
+            actors_by_number: Vec::new(),
+        };
+        let old = Colour::new(31).unwrap();
+        let colours: [Colour; 15] =
+            core::array::from_fn(|i| Colour::new(u16::try_from(i).unwrap()).unwrap());
+        let mut palette = Palette([old; PALETTE_SLOTS]);
+        let mut expected = palette.clone();
+        expected.0[225..240].copy_from_slice(&colours);
+
+        palette.lay(&sets, ColourOwner::Beam, &colours).unwrap();
+
+        assert_eq!(palette, expected);
+    }
 
     #[test]
     fn the_three_channels_fill_exactly_the_admitted_colours() {

@@ -77,3 +77,87 @@ fn sparse_beam_rows_keep_their_order_in_the_content_identity() {
         canonical::try_identity_bytes(rows.as_slice()).unwrap(),
     );
 }
+
+#[test]
+fn packed_slopes_refuse_zero_width_and_indices_past_u16() {
+    use super::{ContentFault, packed_slopes};
+    use data::level::{Block, BlockKind, Slope};
+    use tilemap::{PackedSlope, PackedSlopes};
+    use types::room_cell::{RoomMarkFlag, ShapeNumber};
+    use types::{Cell, Flip};
+
+    assert_eq!(packed_slopes(&[], 0), Err(ContentFault::Geometry));
+    let mut level = vec![Block::default(); usize::from(u16::MAX)];
+    let slope = Slope::packed(1, Flip::Across, RoomMarkFlag::Set);
+    level.push(Block {
+        kind: BlockKind::Slope(slope),
+        ..Block::default()
+    });
+    assert_eq!(
+        packed_slopes(&level, 1),
+        Ok(PackedSlopes(vec![PackedSlope {
+            at: Cell { x: 0, y: u16::MAX },
+            shape: ShapeNumber(slope.shape),
+            flip: slope.flip(),
+            flag: slope.bit5,
+        }]))
+    );
+    level.push(Block::default());
+    assert_eq!(packed_slopes(&level, 1), Err(ContentFault::Geometry));
+}
+
+#[test]
+fn checked_room_geometry_keeps_the_content_and_checkpoint_encoding() {
+    use super::{DoorExit, DoorExits, DoorLeads, DoorPlace, RoomCells};
+    use types::DoorwayId;
+    use types::room_cell::{CellKind, Mark, RoomCell};
+
+    #[derive(serde::Serialize)]
+    struct SavedRoomCells {
+        width: u8,
+        cells: Vec<RoomCell>,
+    }
+
+    let cell = RoomCell {
+        kind: CellKind::Air,
+        mark: Mark::Number(0),
+        look: types::Look::default(),
+    };
+    let saved = SavedRoomCells {
+        width: 2,
+        cells: vec![cell; 4],
+    };
+    let checked = RoomCells::new(saved.width, saved.cells.clone()).unwrap();
+    let checkpoint = canonical::try_to_bytes(&saved).unwrap();
+    assert_eq!(canonical::try_to_bytes(&checked).unwrap(), checkpoint);
+    assert_eq!(
+        canonical::from_bytes::<RoomCells>(&checkpoint).unwrap(),
+        checked
+    );
+    assert_eq!(
+        canonical::try_identity_bytes(&saved).unwrap(),
+        canonical::try_identity_bytes(&checked).unwrap()
+    );
+
+    let rows = [
+        DoorExit {
+            key: DoorPlace(2),
+            exit: DoorLeads::Nowhere,
+        },
+        DoorExit {
+            key: DoorPlace(1),
+            exit: DoorLeads::ToAnotherRoom(DoorwayId(1)),
+        },
+    ];
+    let checked = DoorExits::new(rows.clone()).unwrap();
+    let checkpoint = canonical::try_to_bytes(rows.as_slice()).unwrap();
+    assert_eq!(canonical::try_to_bytes(&checked).unwrap(), checkpoint);
+    assert_eq!(
+        canonical::from_bytes::<DoorExits>(&checkpoint).unwrap(),
+        checked
+    );
+    assert_eq!(
+        canonical::try_identity_bytes(rows.as_slice()).unwrap(),
+        canonical::try_identity_bytes(&checked).unwrap()
+    );
+}

@@ -31,8 +31,12 @@ fn the_pinned_cartridge_supplies_the_required_content() {
     let path = directory.path().join("base.sm-content");
     let mut envelope: Envelope = canonical::from_bytes(&encode(&content).unwrap()).unwrap();
     let mut installed = |trial: &data::assets::Content| {
-        envelope.4 = canonical::try_to_bytes(trial).unwrap();
-        std::fs::write(&path, canonical::try_to_bytes(&envelope).unwrap()).unwrap();
+        envelope.4 = canonical::try_to_bytes(trial).unwrap().into_vec();
+        std::fs::write(
+            &path,
+            canonical::try_to_bytes(&envelope).unwrap().as_slice(),
+        )
+        .unwrap();
         Production::load(&path, None).err()
     };
     assert_eq!(installed(&content), None);

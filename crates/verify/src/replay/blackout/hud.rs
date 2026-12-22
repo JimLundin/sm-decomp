@@ -96,6 +96,6 @@ pub(crate) fn actual(production: &Production) -> Result<Vec<Observation>, Outcom
         hud::state_fields(&hud.model)?,
         clock.count.0,
         pending,
-        &video.memory.vram,
+        video.memory.vram.as_slice(),
     )
 }

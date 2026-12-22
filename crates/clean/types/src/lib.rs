@@ -611,15 +611,6 @@ pub fn set_of<K: Enum, const N: usize>(members: [K; N]) -> Set<K> {
     members.into_iter().collect()
 }
 
-#[must_use]
-pub fn by_member<K, R, const N: usize>(mut rows: [R; N], member: fn(&R) -> K) -> EnumMap<K, R>
-where
-    K: Enum<Array<R> = [R; N]>,
-{
-    rows.sort_unstable_by_key(|row| member(row).into_usize());
-    EnumMap::from_array(rows)
-}
-
 #[derive(
     Clone,
     Copy,

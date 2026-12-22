@@ -1,6 +1,6 @@
 use super::{ImportFault, RoomIntake};
 use crate::production::played::{departure, discovery, front_end, intro_missiles, intro_rooms};
-use crate::production::{RoomAdmission, flight_admission};
+use crate::production::{AdmissionFault, RoomAdmission, flight_admission};
 use data::assets::Content;
 use std::sync::Arc;
 
@@ -74,6 +74,11 @@ fn actors(
         ),
         missiles: intro_missiles::Content::new(assets.intro_missile.clone(), power)
             .map_err(|_| ImportFault::Missiles)?,
-        pad: assets.scenes.demo.clone().into(),
+        pad: assets
+            .scenes
+            .demo
+            .clone()
+            .try_into()
+            .map_err(|_| ImportFault::Admission(AdmissionFault::Playback))?,
     })
 }

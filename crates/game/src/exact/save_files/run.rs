@@ -272,13 +272,19 @@ fn decode_profile(raw: &[u16]) -> PlayerProfile {
     }
 }
 
+fn clock_part<Part: TryFrom<u8>>(word: u16, zero: Part) -> Part {
+    u8::try_from(word)
+        .ok()
+        .and_then(|value| Part::try_from(value).ok())
+        .unwrap_or(zero)
+}
+
 fn play_time(raw: &[u16]) -> PlayTime {
-    let byte = |index| u8::try_from(read(raw, index)).unwrap_or(u8::MAX);
     PlayTime {
-        frames: PlayFrames::new(byte(28)).unwrap_or(PlayFrames::ZERO),
-        seconds: PlaySeconds::new(byte(29)).unwrap_or(PlaySeconds::ZERO),
-        minutes: PlayMinutes::new(byte(30)).unwrap_or(PlayMinutes::ZERO),
-        hours: PlayHours::new(byte(31)).unwrap_or(PlayHours::ZERO),
+        frames: clock_part(read(raw, 28), PlayFrames::ZERO),
+        seconds: clock_part(read(raw, 29), PlaySeconds::ZERO),
+        minutes: clock_part(read(raw, 30), PlayMinutes::ZERO),
+        hours: clock_part(read(raw, 31), PlayHours::ZERO),
     }
 }
 

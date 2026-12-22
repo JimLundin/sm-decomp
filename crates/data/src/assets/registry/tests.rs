@@ -6,9 +6,12 @@ use crate::assets::{
 };
 
 fn check_registry<K: std::fmt::Debug + PartialEq>(registry: &Registry<K>) {
-    for (place, (&name, key)) in registry.names().iter().zip(registry.ids()).enumerate() {
+    let ids: Vec<_> = registry.ids().collect();
+    assert_eq!(ids.len(), registry.names().len());
+    for (place, (&name, key)) in registry.names().iter().zip(&ids).enumerate() {
         assert_eq!(registry.name(u16::try_from(place).unwrap()), Some(name));
-        assert_eq!(registry.id(name), Some(key));
+        assert_eq!(registry.id(name).as_ref(), Some(key));
+        assert!(!ids[..place].contains(key));
     }
     assert_eq!(
         registry.name(u16::try_from(registry.names().len()).unwrap()),
@@ -24,4 +27,17 @@ fn stable_names_resolve_to_unique_dense_keys() {
     check_registry(&TILESETS);
     check_registry(&SPECIES);
     check_registry(&crate::assets::samus::looks::FIGURES);
+}
+
+#[test]
+#[should_panic(expected = "too many registry names")]
+fn a_registry_refuses_names_past_the_id_range() {
+    static NAMES: [&str; CAPACITY + 1] = ["name"; CAPACITY + 1];
+    let _ = Registry::new(&NAMES, std::convert::identity);
+}
+
+#[test]
+#[should_panic(expected = "duplicate registry name")]
+fn a_registry_refuses_repeated_names() {
+    let _ = Registry::new(&["same", "other", "same"], std::convert::identity);
 }

@@ -122,8 +122,8 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     let english = program(read.record("Ceres warning English text"), letters, rest)?;
     let read = read.record("Ceres warning glow");
     let mut glow = [[Colour::BLACK; 3]; 16];
-    let source = read.bytes(RomAddress::new(BANK, GLOW), 96)?;
-    for (slot, words) in glow.iter_mut().zip(source.as_chunks::<6>().0) {
+    let source = read.records::<6>(RomAddress::new(BANK, GLOW), glow.len())?;
+    for (slot, words) in glow.iter_mut().zip(source) {
         *slot = crate::art::colours(words).ok_or_else(|| read.refused(Why::Range))?;
     }
     Ok(Art {

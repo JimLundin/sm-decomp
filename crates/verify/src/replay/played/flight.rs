@@ -632,7 +632,7 @@ impl Run {
         let (mut expected, mut actual) = if let Some(report) = &self.report {
             (
                 recorded.observations()?,
-                played(state, report, typed, self.content()?.scene()).observations()?,
+                played(state, report, typed, self.content()?.scene())?.observations()?,
             )
         } else {
             (
@@ -859,7 +859,7 @@ fn played(
     report: &FlightReport,
     typed: Option<TypedLetter>,
     scene: &Scene,
-) -> Fields {
+) -> Result<Fields, Outcome> {
     let stars = state.sprites.rushing_stars.map(|stars| Sprite {
         x: fixed(stars.place.x),
         y: fixed(stars.place.y),
@@ -888,7 +888,9 @@ fn played(
     });
     let label = if let FlightStage::Label(cursor) = state.stage {
         let step = match cursor.at {
-            At::On(step) => LabelStep::Showing(u64::try_from(step.0).unwrap_or(u64::MAX)),
+            At::On(step) => LabelStep::Showing(
+                u64::try_from(step.0).map_err(|_| data_failure(None, "flight label step"))?,
+            ),
             At::Before(_) => LabelStep::Before,
         };
         Some(Label {
@@ -898,7 +900,7 @@ fn played(
     } else {
         None
     };
-    Fields {
+    Ok(Fields {
         stage: Some(Stage::of(state.stage)),
         angle: i64::from(state.pose.angle.0),
         zoom: i64::from(state.pose.zoom.get()),
@@ -938,7 +940,7 @@ fn played(
             .into_iter()
             .collect(),
         ..Fields::brightness_of(state)
-    }
+    })
 }
 
 fn stage_of(function: u16) -> Option<Stage> {

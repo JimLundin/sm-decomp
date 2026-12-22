@@ -1,0 +1,296 @@
+use super::{Discovery, DiscoveryOrder, DiscoveryState, Frame};
+use crate::production::{AdmissionFault, Production, Rules, SceneContent, SceneFrame};
+use crate::{IntroState, ModeState};
+use data::assets::discovery::Scene;
+use data::spritemap::{Spritemap, SpritemapEntry};
+use scenes::discovery::scene::{
+    DiscoveryScene, DrawingRef, DropletContent, FragmentContent, PaletteRef, ShellPictures,
+    SpriteRef, Track,
+};
+use scenes::discovery::state::{
+    Cohort, Coord, DropletStage, Droplets, Egg, FlyingFragment, Fragments, MOST_DROPLETS,
+    MOST_FRAGMENTS, Offset, PieceId, SlimeDroplet,
+};
+use scenes::discovery::{CutEnd, DiscoveryReply, RoomView};
+use sound::{CueId, EffectOffer};
+use types::Pair;
+use types::program::clip::show;
+use types::program::{Frames, Program, Step, StepIndex};
+
+fn scene() -> Scene {
+    let sprite = SpriteRef {
+        drawing: DrawingRef(0),
+        palette: PaletteRef(1),
+    };
+    let home = Pair {
+        x: Coord(0),
+        y: Coord(0),
+    };
+    let shows = Program(vec![show(sprite, Frames::of::<5>()), Step::End]);
+    let track = Track::new(vec![Offset(65_536)]).unwrap();
+    Scene {
+        scene: DiscoveryScene {
+            home,
+            shell: ShellPictures {
+                closed: sprite,
+                hatch: shows.clone(),
+                spent: sprite,
+                scatter_at: 0,
+                release_at: 1,
+            },
+            baby: Program(vec![show(sprite, Frames::ONE), Step::Goto(StepIndex(0))]),
+            fragments: vec![
+                FragmentContent {
+                    sprite,
+                    anchor: home,
+                    drift: Offset(0),
+                    track: track.clone(),
+                };
+                MOST_FRAGMENTS
+            ],
+            droplets: vec![
+                DropletContent {
+                    sprite,
+                    drift: Offset(0),
+                    track,
+                };
+                MOST_DROPLETS
+            ],
+            splash: shows,
+            hatch_sound: EffectOffer::usual(CueId::DiscoveryHatch),
+            cry_sound: EffectOffer::usual(CueId::DiscoveryCry),
+        },
+        art: vec![Spritemap {
+            entries: vec![SpritemapEntry::default()],
+        }],
+    }
+}
+
+const FRAME: Frame = Frame {
+    cut: CutEnd::Finished,
+    request: None,
+    room: RoomView {
+        centre: Pair { x: 180, y: 149 },
+        scroll: Pair { x: 0, y: 0 },
+    },
+};
+
+fn mode(state: DiscoveryState) -> ModeState {
+    ModeState::Intro(IntroState::Discovery(Box::new(state)))
+}
+
+#[test]
+fn discovery_admits_only_usable_referenced_art() {
+    let mut art = scene();
+    art.art.push(Spritemap::default());
+    assert!(Discovery::new(art.clone()).is_ok());
+    art.scene.shell.spent.drawing = DrawingRef(1);
+    assert_eq!(Discovery::new(art.clone()), Err("discovery picture"));
+    let empty = art.art.last_mut().unwrap();
+    empty
+        .entries
+        .resize(usize::from(u16::MAX), SpritemapEntry::default());
+    assert!(Discovery::new(art.clone()).is_ok());
+    art.art
+        .last_mut()
+        .unwrap()
+        .entries
+        .push(SpritemapEntry::default());
+    assert_eq!(Discovery::new(art), Err("discovery picture"));
+
+    let mut art = scene();
+    art.scene.shell.closed.palette = PaletteRef(8);
+    assert_eq!(Discovery::new(art), Err("discovery picture"));
+}
+
+#[test]
+fn discovery_checks_cast_size_hatch_markers_and_droplet_descent() {
+    let mut missing = scene();
+    let fragment = missing.scene.fragments.pop().unwrap();
+    assert_eq!(Discovery::new(missing), Err("discovery fragment count"));
+    let mut surplus = scene();
+    surplus.scene.fragments.push(fragment);
+    assert_eq!(Discovery::new(surplus), Err("discovery fragment count"));
+
+    let mut at_limit = scene();
+    at_limit.scene.shell.scatter_at = 4;
+    at_limit.scene.shell.release_at = 4;
+    assert!(Discovery::new(at_limit.clone()).is_ok());
+    let mut late_scatter = at_limit.clone();
+    late_scatter.scene.shell.scatter_at = 5;
+    assert_eq!(Discovery::new(late_scatter), Err("discovery hatch marker"));
+    at_limit.scene.shell.release_at = 5;
+    assert_eq!(Discovery::new(at_limit), Err("discovery hatch marker"));
+
+    for last in [Offset(0), Offset(-1)] {
+        let mut art = scene();
+        art.scene.droplets.first_mut().unwrap().track =
+            Track::new(vec![Offset(65_536), last]).unwrap();
+        assert_eq!(Discovery::new(art), Err("discovery droplet descent"));
+    }
+}
+
+#[test]
+fn discovery_droplet_repeats_the_final_descent_at_saturation() {
+    let mut art = scene();
+    let mut steps = vec![Offset(0); usize::from(u16::MAX) + 2];
+    *steps.last_mut().unwrap() = Offset(65_536);
+    art.scene.droplets.first_mut().unwrap().track = Track::new(steps.clone()).unwrap();
+    assert_eq!(
+        Discovery::new(art.clone()),
+        Err("discovery droplet descent")
+    );
+    steps.pop();
+    *steps.last_mut().unwrap() = Offset(65_536);
+    art.scene.droplets.first_mut().unwrap().track = Track::new(steps).unwrap();
+    let discovery = Discovery::new(art).unwrap();
+    let mut state = DiscoveryState {
+        order: DiscoveryOrder::SceneFirst,
+        droplets: Droplets::new(vec![SlimeDroplet {
+            identity: PieceId(0),
+            place: Pair {
+                x: Coord(0),
+                y: Coord(166 << 16),
+            },
+            stage: DropletStage::Falling { steps: u16::MAX },
+        }])
+        .unwrap(),
+        ..DiscoveryState::dormant()
+    };
+    discovery.scoped(&mut state, FRAME);
+    assert_eq!(
+        state.droplets.as_slice().first().unwrap().stage,
+        DropletStage::Falling { steps: u16::MAX }
+    );
+    discovery.scoped(&mut state, FRAME);
+    assert!(matches!(
+        state.droplets.as_slice().first().unwrap().stage,
+        DropletStage::Splashing { .. }
+    ));
+}
+
+#[test]
+fn discovery_fragment_finishes_at_the_largest_finite_track_length() {
+    let mut art = scene();
+    let track_len = usize::from(u16::MAX);
+    art.scene.fragments.first_mut().unwrap().track =
+        Track::new(vec![Offset(0); track_len + 1]).unwrap();
+    assert_eq!(Discovery::new(art.clone()), Err("discovery fragment track"));
+    art.scene.fragments.first_mut().unwrap().track =
+        Track::new(vec![Offset(0); track_len]).unwrap();
+    let place = art.scene.home;
+    let discovery = Discovery::new(art).unwrap();
+    let mut state = DiscoveryState {
+        order: DiscoveryOrder::SceneFirst,
+        fragments: Fragments::new(vec![FlyingFragment {
+            identity: PieceId(0),
+            place,
+            steps: u16::MAX - 1,
+        }])
+        .unwrap(),
+        ..DiscoveryState::dormant()
+    };
+    discovery.scoped(&mut state, FRAME);
+    assert_eq!(state.fragments.as_slice().first().unwrap().steps, u16::MAX);
+    discovery.scoped(&mut state, FRAME);
+    assert_eq!(state.fragments, Fragments::empty());
+}
+
+#[test]
+fn discovery_fires_saturated_hatch_marker_once() {
+    let mut art = scene();
+    let shell = &mut art.scene.shell;
+    shell.scatter_at = u16::MAX;
+    shell.hatch = Program(vec![
+        show(shell.closed, Frames::of::<{ u16::MAX }>()),
+        show(shell.closed, Frames::of::<4>()),
+        Step::End,
+    ]);
+    let age = u16::MAX - 1;
+    let show = scenes::clip::at_age(&shell.hatch, age).unwrap();
+    let discovery = Discovery::new(art).unwrap();
+    let mut state = DiscoveryState {
+        order: DiscoveryOrder::SceneFirst,
+        egg: Egg::Hatching { age, show },
+        ..DiscoveryState::dormant()
+    };
+    let first = discovery.scoped(&mut state, FRAME);
+    assert_eq!(first.sounds, [EffectOffer::usual(CueId::DiscoveryHatch)]);
+    assert_eq!(state.fragments.as_slice().len(), MOST_FRAGMENTS);
+    for _ in 0..3 {
+        let continued = discovery.scoped(&mut state, FRAME);
+        assert_eq!(continued.sounds, []);
+        assert_eq!(continued.reply, DiscoveryReply::Playing);
+        assert_eq!(state.fragments, Fragments::empty());
+    }
+    let ended = discovery.scoped(&mut state, FRAME);
+    assert_eq!(ended.reply, DiscoveryReply::ReadyForPageThree);
+    assert_eq!(state.egg, Egg::Spent);
+}
+
+#[test]
+fn discovery_restore_checks_both_groups_and_preserves_the_next_turn() {
+    let art = scene();
+    let place = art.scene.home;
+    let discovery = Discovery::new(art).unwrap();
+    let state = |fragment_ids: &[u8], droplet_ids: &[u8]| DiscoveryState {
+        order: DiscoveryOrder::SceneFirst,
+        fragments: Fragments::gathered(fragment_ids.iter().map(|&id| FlyingFragment {
+            identity: PieceId(id),
+            place,
+            steps: 0,
+        })),
+        droplets: Droplets::gathered(droplet_ids.iter().map(|&id| SlimeDroplet {
+            identity: PieceId(id),
+            place,
+            stage: DropletStage::Falling { steps: 0 },
+        })),
+        ..DiscoveryState::dormant()
+    };
+    let rules = Rules::default();
+    let mut run = Production::admit_scene(
+        mode(state(&[5, 0], &[3, 0])),
+        SceneContent::Discovery(Box::new(discovery)),
+        rules.clone(),
+    )
+    .unwrap();
+    let saved = run.save().unwrap();
+    for (fragments, droplets) in [
+        (&[6][..], &[0][..]),
+        (&[3, 3][..], &[0][..]),
+        (&[0][..], &[4][..]),
+        (&[0][..], &[3, 3][..]),
+    ] {
+        let invalid = crate::State {
+            mode: Some(mode(state(fragments, droplets))),
+            ..crate::State::default()
+        };
+        let invalid = crate::production::SavedProduction {
+            state: canonical::try_to_bytes(&invalid).unwrap(),
+            ..saved.clone()
+        };
+        assert!(matches!(
+            Production::restore(&invalid, run.content().clone(), rules.clone()),
+            Err(AdmissionFault::WrongScope)
+        ));
+    }
+    let mut resumed = Production::restore(&saved, run.content().clone(), rules).unwrap();
+    let frame = SceneFrame::Discovery(FRAME);
+    assert_eq!(run.advance(frame.into()), resumed.advance(frame.into()));
+    assert_eq!(run.save().unwrap(), resumed.save().unwrap());
+}
+
+#[test]
+fn discovery_cohort_encoding_accepts_non_clone_elements() {
+    #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+    struct Element(u8);
+
+    let elements = vec![Element(2), Element(1)];
+    let checkpoint = canonical::try_to_bytes(&elements).unwrap();
+    let identity = canonical::try_identity_bytes(&elements).unwrap();
+    let cohort = Cohort::<_, 2>::new(elements).unwrap();
+    assert_eq!(canonical::try_to_bytes(&cohort).unwrap(), checkpoint);
+    assert_eq!(canonical::try_identity_bytes(&cohort).unwrap(), identity);
+    assert_eq!(canonical::from_bytes(&checkpoint), Ok(cohort));
+    assert!(canonical::from_bytes::<Cohort<Element, 1>>(&checkpoint).is_err());
+}

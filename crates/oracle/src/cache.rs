@@ -66,15 +66,16 @@ impl Writer {
 
     pub fn push(&mut self, record: &FrameRecord) -> std::io::Result<()> {
         self.scratch.clear();
-        if let Some(hits) = self.hits.as_mut() {
-            write_hits(hits, self.frames, record);
-        }
         lean::encode(
             record,
             &mut self.memories,
             lean::MemoryRecord::at(self.frames),
             &mut self.scratch,
-        );
+        )
+        .map_err(std::io::Error::other)?;
+        if let Some(hits) = self.hits.as_mut() {
+            write_hits(hits, self.frames, record);
+        }
         self.records.write_all(&self.scratch)?;
         let entry = Entry {
             frame: Frame(self.frames),

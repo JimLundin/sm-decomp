@@ -479,7 +479,7 @@ pub fn load(rom: Lorom<'_>) -> Result<Reactions, Refused> {
 
 pub fn load_with_places(rom: Lorom<'_>) -> Result<(Reactions, Places), Refused> {
     let mut places = Places::default();
-    for (entry, index) in ENTRIES.iter().zip(0_u16..) {
+    for (entry, index) in ENTRIES.iter().zip(0..=u16::MAX) {
         let id = ReactionId(index);
         if let Some(plm) = entry.touched {
             places.plms.push((plm, Runs::Script(id, Script::Touched)));

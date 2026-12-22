@@ -36,7 +36,7 @@ pub(super) fn compare(
         colours: &record.cgram,
     };
     let produced = Drawing {
-        vram: &video.memory.vram,
+        vram: video.memory.vram.as_slice(),
         colours: &colours,
     };
     let captions = footprint.captions(phase, scope);

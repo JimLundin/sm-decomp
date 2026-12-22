@@ -17,8 +17,8 @@ fn compare(
 ) -> Result<(), Box<dyn Error>> {
     actual.index = expected.index;
     let (mut a, mut b) = (Vec::new(), Vec::new());
-    codec::encode(expected, &mut a);
-    codec::encode(&actual, &mut b);
+    codec::encode(expected, &mut a)?;
+    codec::encode(&actual, &mut b)?;
     if a != b {
         let mut fields = Vec::new();
         macro_rules! check {

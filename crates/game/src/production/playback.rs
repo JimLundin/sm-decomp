@@ -2,28 +2,17 @@ use data::assets::playback as asset;
 pub use scenes::playback::{
     ActorTurn as TurnReport, Authority, CrossfadeCount, DemoPad, Handoff, SceneStart, WholeX,
 };
-use scenes::playback::{PadAction, PadHold, ScenePad, ScenePhase, TurnReadings};
+use scenes::playback::{PadAction, ScenePad, ScenePhase, TimelineFault, TurnReadings};
 use types::{Buttons, Set, button};
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Content(ScenePad);
 
-impl From<asset::ScenePad> for Content {
-    fn from(pad: asset::ScenePad) -> Self {
-        let holds = |timeline: Vec<asset::PadHold>| {
-            timeline
-                .into_iter()
-                .map(|hold| PadHold {
-                    turns: hold.turns,
-                    sample: hold.sample,
-                })
-                .collect()
-        };
-        Self(ScenePad {
-            battle: holds(pad.battle),
-            approach: holds(pad.approach),
-            watch: holds(pad.watch),
-        })
+impl TryFrom<asset::ScenePad> for Content {
+    type Error = TimelineFault;
+
+    fn try_from(pad: asset::ScenePad) -> Result<Self, Self::Error> {
+        ScenePad::new(pad.battle, pad.approach, pad.watch).map(Self)
     }
 }
 

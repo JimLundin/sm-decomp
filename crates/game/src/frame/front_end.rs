@@ -3,8 +3,9 @@ use super::{
     Session, Sound, State, finished,
 };
 use flow::modes::{
-    Mode, ModeEnd, OpeningCut, OpeningCutRefusal, OpeningEvent, OpeningMusicContext,
-    OpeningMusicState, OpeningRecipient, OpeningSceneWork, OpeningWorkReport, take_opening_cut,
+    BootProgress, Mode, ModeEnd, OpeningCut, OpeningCutFailure, OpeningCutRefusal, OpeningEvent,
+    OpeningMusicContext, OpeningMusicState, OpeningRecipient, OpeningSceneWork, OpeningWorkReport,
+    take_opening_cut,
 };
 use scenes::boot::{Outcome, PowerOnFrame};
 use scenes::menu::FrameEnd;
@@ -75,13 +76,13 @@ impl State {
             bank: &context.content.music,
             demo: sound::DemoPlayback::Inactive,
         };
-        let mut refused = None;
         let music = take_opening_cut(&mut opening, cut, bank, |work| {
-            let result = self.produce((work, end), (context, answers), &mut output);
-            refused = result.as_ref().err().copied();
-            result.map_err(|_| OpeningCutRefusal::SceneCoverage)
+            self.produce((work, end), (context, answers), &mut output)
         })
-        .map_err(|reason| opening_fault(reason, recipient, end.work, refused))?;
+        .map_err(|failure| match failure {
+            OpeningCutFailure::Scene(fault) => fault,
+            OpeningCutFailure::Opening(reason) => opening_fault(reason, recipient, end.work),
+        })?;
         let ceres_flight = music.events.iter().find_map(flight_handoff);
         if retiring_options || matches!(recipient, OpeningRecipient::Options(_)) {
             output.draws = finished(end.work);
@@ -137,7 +138,7 @@ impl State {
                 (rules.file_select, answers),
                 output,
             ),
-            (screen, Work::Options(frame)) => screen.options(*frame, output),
+            (screen, Work::Options(frame)) => screen.options(*frame, output).map(Report::Options),
             (Screen::Options(options), Work::OptionsLoad) => Ok(Report::OptionsLoad(
                 scenes::options::end_load_work(&mut options.menu),
             )),
@@ -148,17 +149,17 @@ impl State {
         }
     }
 
-    fn apply_boot(&mut self, outcome: Outcome, output: &mut ScreenOutput) -> Option<ModeEnd> {
+    fn apply_boot(&mut self, outcome: Outcome, output: &mut ScreenOutput) -> BootProgress {
         match outcome {
             Outcome::PowerOn(next) => {
                 *self = Self::PowerOn(next);
-                None
+                BootProgress::Running
             }
             Outcome::TitleBegins { screen, frames } => {
                 let sequence = shared_random::power_on_random_reset();
                 output.clock = Some(FrameClock::opening(frames.0, sequence));
                 *self = Self::Screens(Screens::settled(screen));
-                Some(ModeEnd::BootSettled)
+                BootProgress::Settled
             }
         }
     }
@@ -192,15 +193,7 @@ fn flight_handoff(event: &OpeningEvent) -> Option<flow::modes::HandOn<()>> {
     None
 }
 
-fn opening_fault(
-    reason: OpeningCutRefusal,
-    recipient: OpeningRecipient,
-    frame: FrameEnd,
-    refused: Option<Fault>,
-) -> Fault {
-    if let Some(fault) = refused {
-        return fault;
-    }
+fn opening_fault(reason: OpeningCutRefusal, recipient: OpeningRecipient, frame: FrameEnd) -> Fault {
     if let OpeningCutRefusal::IntroCoverage(coverage) = reason {
         return Fault::IntroCoverage(coverage);
     }

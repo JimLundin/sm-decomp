@@ -18,9 +18,9 @@ pub use intro_cut::{
     OpeningWorkTiming, UnsupportedCutCoverage, admit_intro_cut,
 };
 pub use opening::{
-    IntroCompletion, IntroOpeningReport, MusicLoadTiming, OpeningCut, OpeningCutRefusal,
-    OpeningCutReport, OpeningEvent, OpeningMusicCheckpoint, OpeningMusicContext, OpeningMusicPass,
-    OpeningMusicState, OpeningRecipient, OpeningSceneWork, OpeningWorkReport,
-    SavedOpeningMusicState, take_opening_cut,
+    BootProgress, IntroCompletion, IntroOpeningReport, MusicLoadTiming, OpeningCut,
+    OpeningCutFailure, OpeningCutRefusal, OpeningCutReport, OpeningEvent, OpeningMusicCheckpoint,
+    OpeningMusicContext, OpeningMusicPass, OpeningMusicState, OpeningRecipient, OpeningSceneWork,
+    OpeningWorkReport, OptionsWork, SavedOpeningMusicState, take_opening_cut,
 };
 pub use scene::{Mode, ModeEnd};

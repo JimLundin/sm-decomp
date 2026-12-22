@@ -273,7 +273,9 @@ pub enum MusicBankRow {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MusicBankError {
     UnknownSet,
+    DuplicateSet,
     DuplicatePlace,
+    DuplicateTrackName,
     ConflictingTrackName,
 }
 
@@ -281,7 +283,9 @@ impl fmt::Display for MusicBankError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::UnknownSet => "a track row names an undeclared music set",
+            Self::DuplicateSet => "a music set is declared more than once",
             Self::DuplicatePlace => "a music set has two rows for the same place",
+            Self::DuplicateTrackName => "a track name is declared more than once",
             Self::ConflictingTrackName => "a track name refers to different selections",
         })
     }
@@ -315,13 +319,24 @@ pub struct MusicBank {
 impl MusicBank {
     pub fn new(sets: Vec<MusicSet>, rows: Vec<MusicBankRow>) -> Result<Self, MusicBankError> {
         let mut bank = Self {
-            sets: sets.into_iter().map(|set| (set, BTreeMap::new())).collect(),
+            sets: BTreeMap::new(),
             tracks: BTreeMap::new(),
         };
+        for set in sets {
+            bank.declare(set)?;
+        }
         for row in rows {
             bank.add(row)?;
         }
         Ok(bank)
+    }
+
+    fn declare(&mut self, set: MusicSet) -> Result<(), MusicBankError> {
+        let Entry::Vacant(entry) = self.sets.entry(set) else {
+            return Err(MusicBankError::DuplicateSet);
+        };
+        entry.insert(BTreeMap::new());
+        Ok(())
     }
 
     fn add(&mut self, row: MusicBankRow) -> Result<(), MusicBankError> {
@@ -340,9 +355,10 @@ impl MusicBank {
         track: Option<MusicTrack>,
     ) -> Result<(), MusicBankError> {
         let places = self.sets.get_mut(set).ok_or(MusicBankError::UnknownSet)?;
-        if places.insert(place, track.clone()).is_some() {
+        let Entry::Vacant(entry) = places.entry(place) else {
             return Err(MusicBankError::DuplicatePlace);
-        }
+        };
+        entry.insert(track.clone());
         if let Some(track) = track {
             self.name_track(track, SelectedTrack::Place(place))?;
         }
@@ -358,7 +374,7 @@ impl MusicBank {
             Entry::Occupied(entry) if *entry.get() != choice => {
                 Err(MusicBankError::ConflictingTrackName)
             }
-            Entry::Occupied(_) => Ok(()),
+            Entry::Occupied(_) => Err(MusicBankError::DuplicateTrackName),
             Entry::Vacant(entry) => {
                 entry.insert(choice);
                 Ok(())

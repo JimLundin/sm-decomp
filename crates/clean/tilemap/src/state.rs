@@ -36,14 +36,10 @@ impl State {
 
     pub fn start_placements(&mut self, placements: &[Placement]) -> Result<(), Refused> {
         self.cells.hold_placements(placements)?;
-        self.lay_placements(placements);
-        Ok(())
-    }
-
-    pub fn lay_placements(&mut self, placements: &[Placement]) {
         for placement in placements {
             self.place(placement);
         }
+        Ok(())
     }
 
     fn place(&mut self, placement: &Placement) {
@@ -413,7 +409,7 @@ fn answer_request(
 }
 
 impl RoomCells {
-    pub fn hold_placements(&self, placements: &[Placement]) -> Result<(), Refused> {
+    fn hold_placements(&self, placements: &[Placement]) -> Result<(), Refused> {
         for cell in placements.iter().filter_map(Placement::cell) {
             self.get(cell).ok_or(Refused::OutsideTheRoom(cell))?;
         }

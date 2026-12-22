@@ -233,10 +233,11 @@ fn assert_restores(owners: &crate::production::blackout::Owners) {
 fn stored_shaft_and_fade_tags_restore_distinct_room_phases() {
     let (mut state, _, _, _, _) = pending();
     lit_room(&mut state, BlackoutPhase::Shaft);
-    let mut wire = canonical::try_to_bytes(&state.owners).unwrap();
+    let mut wire = canonical::try_to_bytes(&state.owners).unwrap().into_vec();
     for (stored_tag, phase) in [(0, BlackoutPhase::Shaft), (2, BlackoutPhase::Fade)] {
         wire[0] = stored_tag;
-        let restored = canonical::from_bytes::<crate::production::blackout::Owners>(&wire).unwrap();
+        let restored =
+            canonical::from_raw_bytes::<crate::production::blackout::Owners>(&wire).unwrap();
         assert_eq!(restored.scene.phase, phase);
     }
 }
@@ -350,7 +351,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
         BlackoutPhase::Hold(WaitPasses::new(37).unwrap()),
     );
     content.standing = Some(standing_art());
-    video.memory.vram[0x6100] = 0x55;
+    video.memory.vram.as_mut_slice()[0x6100] = 0x55;
     video.batch.oam.low[2] = OamEntry {
         x: 11,
         y: 18,
@@ -429,7 +430,7 @@ fn standing_rows_and_oam_wait_for_publication_across_a_checkpoint() {
     assert_eq!(video.batch.sprites, SlotsUsed(0));
     assert_eq!(published.standing_publication, strips);
     for (word, expected) in [(0x6000, 1), (0x6100, 0x55), (0x6080, 3), (0x6180, 7)] {
-        assert_eq!(video.memory.vram[word], expected);
+        assert_eq!(video.memory.vram.as_slice()[word], expected);
     }
     let repeated = state
         .advance((&mut video, &mut cartridge, &mut clock), publish, &content)

@@ -178,7 +178,7 @@ fn flying_shot_retains_the_saved_consumption_tags() {
     let state = state(128, 2);
     let body = state.slots[beam::ShotSlot::Slot0].body().unwrap();
     let mut saved = vec![1];
-    saved.extend(canonical::try_to_bytes(body).unwrap());
+    saved.extend_from_slice(canonical::try_to_bytes(body).unwrap().as_slice());
     for (tag, consumed) in [
         (0, ShotConsumption::Available),
         (1, ShotConsumption::Consumed),
@@ -188,8 +188,8 @@ fn flying_shot_retains_the_saved_consumption_tags() {
             consumed,
         };
         saved.push(tag);
-        assert_eq!(canonical::try_to_bytes(&flying).unwrap(), saved);
-        assert_eq!(canonical::from_bytes(&saved), Ok(flying));
+        assert_eq!(canonical::try_to_bytes(&flying).unwrap().as_slice(), saved);
+        assert_eq!(canonical::from_raw_bytes(&saved), Ok(flying));
         saved.pop();
     }
 }

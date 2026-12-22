@@ -40,7 +40,21 @@ pub fn encode(
     memories: &mut Memories,
     policy: MemoryRecord,
     out: &mut Vec<u8>,
-) {
+) -> Result<(), CodecError> {
+    let start = out.len();
+    let result = encode_into(record, memories, policy, out);
+    if result.is_err() {
+        out.truncate(start);
+    }
+    result
+}
+
+fn encode_into(
+    record: &FrameRecord,
+    memories: &mut Memories,
+    policy: MemoryRecord,
+    out: &mut Vec<u8>,
+) -> Result<(), CodecError> {
     let lengths = [
         record.wram.len(),
         record.vram.len().saturating_mul(2),
@@ -48,12 +62,6 @@ pub fn encode(
         record.oam.len(),
         record.sram.len(),
     ];
-    let mut image = Vec::with_capacity(lengths.iter().sum());
-    image.extend_from_slice(&record.wram);
-    image.extend(record.vram.iter().flat_map(|word| word.to_le_bytes()));
-    image.extend(record.cgram.iter().flat_map(|colour| colour.to_le_bytes()));
-    image.extend_from_slice(&record.oam);
-    image.extend_from_slice(&record.sram);
     let encoding = match policy {
         MemoryRecord::DeltaAllowed if memories.lengths == Some(lengths) => Encoding::Delta,
         MemoryRecord::Keyframe | MemoryRecord::DeltaAllowed => Encoding::Whole,
@@ -74,19 +82,25 @@ pub fn encode(
         ..record.clone()
     };
     let mut rest_bytes = Vec::new();
-    codec::encode(&rest, &mut rest_bytes);
-    push_len(out, rest_bytes.len());
+    codec::encode(&rest, &mut rest_bytes)?;
+    push_len(out, rest_bytes.len(), "rest")?;
     out.extend_from_slice(&rest_bytes);
     for length in lengths {
-        push_len(out, length);
+        push_len(out, length, "lengths")?;
     }
+    let mut image = Vec::with_capacity(lengths.iter().sum());
+    image.extend_from_slice(&record.wram);
+    image.extend(record.vram.iter().flat_map(|word| word.to_le_bytes()));
+    image.extend(record.cgram.iter().flat_map(|colour| colour.to_le_bytes()));
+    image.extend_from_slice(&record.oam);
+    image.extend_from_slice(&record.sram);
     if matches!(encoding, Encoding::Delta) {
         let runs = runs(&memories.image, &image);
-        push_len(out, runs.len());
+        push_len(out, runs.len(), "runs")?;
         let mut end = 0;
         for run in runs {
-            push_len(out, run.start.saturating_sub(end));
-            push_len(out, run.len());
+            push_len(out, run.start.saturating_sub(end), "run gap")?;
+            push_len(out, run.len(), "run length")?;
             out.extend(image.iter().copied().skip(run.start).take(run.len()));
             end = run.end;
         }
@@ -97,10 +111,13 @@ pub fn encode(
         image,
         lengths: Some(lengths),
     };
+    Ok(())
 }
 
-fn push_len(out: &mut Vec<u8>, len: usize) {
-    out.extend_from_slice(&u32::try_from(len).unwrap_or(u32::MAX).to_le_bytes());
+fn push_len(out: &mut Vec<u8>, len: usize, field: &'static str) -> Result<(), CodecError> {
+    let len = u32::try_from(len).map_err(|_| CodecError::TooLong(field))?;
+    out.extend_from_slice(&len.to_le_bytes());
+    Ok(())
 }
 
 fn runs(old: &[u8], new: &[u8]) -> Vec<core::ops::Range<usize>> {

@@ -11,7 +11,7 @@ use oracle_record::FrameRecord;
 pub(in crate::replay::played) use native::{PushOffer, SoundOffer};
 
 pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome> {
-    native::seed_tiles(&mut video.memory.vram, seed)?;
+    native::seed_tiles(video.memory.vram.as_mut_slice(), seed)?;
     let physical = crate::ppu::registers(&seed.ppu);
     for registers in [&mut video.committed, &mut video.published] {
         registers.mode = physical.mode;
@@ -54,7 +54,7 @@ fn actual(
     else {
         return Err(bad());
     };
-    let mut fields = native::owned(owned(state))?;
+    let mut fields = native::owned(owned(state)?)?;
     fields.extend(native::published(video, picture)?);
     if let GetawayView::Flyby { zoom, .. } = effects.view {
         fields.push(Observation::quantity(
@@ -78,7 +78,7 @@ fn actual(
 pub(crate) fn published(
     video: &Video,
 ) -> Result<(game::state::video::Registers, Vec<Observation>), Outcome> {
-    let tiles = native::Picture::complete_patches().tiles(&video.memory.vram)?;
+    let tiles = native::Picture::complete_patches().tiles(video.memory.vram.as_slice())?;
     Ok((video.published, tiles))
 }
 
@@ -92,19 +92,19 @@ pub(crate) fn origin(
     if let Some(RidleyPhase::Getaway(state)) =
         room.station.actors.last_ridley().map(|ridley| ridley.phase)
     {
-        fields.extend(native::owned(owned(state))?);
+        fields.extend(native::owned(owned(state)?)?);
     }
     Ok(fields)
 }
 
-fn owned(state: GetawayState) -> native::State {
+fn owned(state: GetawayState) -> Result<native::State, Outcome> {
     let beats = |beats: actors::bosses::ridley::getaway::progress::FlybyBeats| {
         (
             native::BabyBeat::Beat(beats.baby),
             native::WingBeat::Beat(beats.wings),
         )
     };
-    match state {
+    Ok(match state {
         GetawayState::GetawayReady(state) => {
             let (baby, wings) = beats(state);
             native::State::Ready { baby, wings }
@@ -112,7 +112,8 @@ fn owned(state: GetawayState) -> native::State {
         GetawayState::FlyingPast(state) => {
             let (baby, wings) = beats(state.beats);
             native::State::Flying {
-                shown: u16::try_from(state.shown.get()).unwrap_or(u16::MAX),
+                shown: u16::try_from(state.shown.get())
+                    .map_err(|_| data_failure(None, "Ridley flyby shown count"))?,
                 scroll: [state.scroll.x, state.scroll.y],
                 turn: state.turn.0,
                 baby,
@@ -120,5 +121,5 @@ fn owned(state: GetawayState) -> native::State {
             }
         }
         GetawayState::WarningReady => native::State::Warning,
-    }
+    })
 }

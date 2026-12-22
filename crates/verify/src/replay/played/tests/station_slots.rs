@@ -354,10 +354,11 @@ fn invalid_station_checkpoints_are_refused() {
         head: Some(HeadActor::Lights),
         rest: Vec::new(),
     })
-    .unwrap();
+    .unwrap()
+    .into_vec();
     malformed[1] = u8::MAX;
     assert!(matches!(
-        canonical::from_bytes::<StationActors>(&malformed),
+        canonical::from_raw_bytes::<StationActors>(&malformed),
         Err(canonical::DecodeError::UnknownVariant { .. })
     ));
 }

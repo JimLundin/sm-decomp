@@ -11,11 +11,11 @@ use types::room_cell::{
 use types::serde::{Deserialize, Serialize};
 use types::{Cell, DoorwayId, Flip, Quarter, Slope, SlopeFaces, SlopeFactor, bounded_quantity};
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(crate = "types::serde")]
 pub struct RoomContent {
     pub reactions: BTreeMap<ReactionName, Reaction>,
-    pub doors: Vec<DoorExit>,
+    pub doors: DoorExits,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -30,6 +30,60 @@ pub enum DoorLeads {
 pub struct DoorExit {
     pub key: DoorPlace,
     pub exit: DoorLeads,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DuplicateDoor(pub DoorPlace);
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(crate = "types::serde", transparent)]
+pub struct DoorExits {
+    rows: Vec<DoorExit>,
+    #[serde(skip)]
+    by_place: BTreeMap<DoorPlace, DoorLeads>,
+}
+
+impl DoorExits {
+    #[must_use]
+    pub const fn empty() -> Self {
+        Self {
+            rows: Vec::new(),
+            by_place: BTreeMap::new(),
+        }
+    }
+
+    pub fn new(rows: impl IntoIterator<Item = DoorExit>) -> Result<Self, DuplicateDoor> {
+        let mut exits = Self::empty();
+        for row in rows {
+            exits.declare(row)?;
+        }
+        Ok(exits)
+    }
+
+    fn declare(&mut self, row: DoorExit) -> Result<(), DuplicateDoor> {
+        let std::collections::btree_map::Entry::Vacant(entry) = self.by_place.entry(row.key) else {
+            return Err(DuplicateDoor(row.key));
+        };
+        entry.insert(row.exit);
+        self.rows.push(row);
+        Ok(())
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &DoorExit> {
+        self.rows.iter()
+    }
+}
+
+impl<'de> Deserialize<'de> for DoorExits {
+    fn deserialize<D: types::serde::Deserializer<'de>>(reader: D) -> Result<Self, D::Error> {
+        let rows = Vec::<DoorExit>::deserialize(reader)?;
+        Self::new(rows).map_err(|DuplicateDoor(place)| {
+            types::serde::de::Error::custom(format_args!(
+                "duplicate door declaration for {}",
+                place.0
+            ))
+        })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -58,10 +112,7 @@ impl RoomContent {
 
     #[must_use]
     pub fn door(&self, place: DoorPlace) -> Option<DoorLeads> {
-        self.doors
-            .iter()
-            .find(|door| door.key == place)
-            .map(|door| door.exit)
+        self.doors.by_place.get(&place).copied()
     }
 }
 

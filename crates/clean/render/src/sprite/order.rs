@@ -38,7 +38,7 @@ pub enum SpriteLayer {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "Vec<SpriteLayer>", into = "Vec<SpriteLayer>")]
+#[serde(try_from = "Vec<SpriteLayer>")]
 pub struct SpriteFrameOrder(Vec<SpriteLayer>);
 
 impl SpriteFrameOrder {
@@ -71,11 +71,5 @@ impl TryFrom<Vec<SpriteLayer>> for SpriteFrameOrder {
 
     fn try_from(layers: Vec<SpriteLayer>) -> Result<Self, Self::Error> {
         Self::new(layers).ok_or("a frame's order names each layer at most once")
-    }
-}
-
-impl From<SpriteFrameOrder> for Vec<SpriteLayer> {
-    fn from(order: SpriteFrameOrder) -> Self {
-        order.0
     }
 }

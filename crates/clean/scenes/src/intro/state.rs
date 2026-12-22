@@ -1,3 +1,4 @@
+use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
 
 use render::light::{FadeCount, ScreenLight};
@@ -115,20 +116,22 @@ impl FadingColour {
     };
 }
 
-pub const SCENE_COLOURS: usize = 256;
+pub const SCENE_COLOURS: usize = render::PALETTE_SLOTS;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "Vec<FadingColour>", into = "Vec<FadingColour>")]
-pub struct FadingColours(pub [FadingColour; SCENE_COLOURS]);
+pub struct FadingColours(pub EnumMap<u8, FadingColour>);
 
 impl FadingColours {
     #[must_use]
     pub const fn still_black() -> Self {
-        Self([FadingColour::STILL_BLACK; SCENE_COLOURS])
+        Self(EnumMap::from_array(
+            [FadingColour::STILL_BLACK; SCENE_COLOURS],
+        ))
     }
 
-    pub fn colour_mut(&mut self, index: u8) -> Option<&mut FadingColour> {
-        self.0.get_mut(usize::from(index))
+    pub fn colour_mut(&mut self, index: u8) -> &mut FadingColour {
+        &mut self.0[index]
     }
 }
 
@@ -138,14 +141,14 @@ impl TryFrom<Vec<FadingColour>> for FadingColours {
     fn try_from(colours: Vec<FadingColour>) -> Result<Self, Self::Error> {
         colours
             .try_into()
-            .map(Self)
+            .map(|colours| Self(EnumMap::from_array(colours)))
             .map_err(|_| "the scene has 256 colours")
     }
 }
 
 impl From<FadingColours> for Vec<FadingColour> {
     fn from(colours: FadingColours) -> Self {
-        Self::from(colours.0)
+        Self::from(colours.0.into_array())
     }
 }
 
@@ -304,7 +307,7 @@ pub struct Glow {
 pub const MOST_GLOWS: usize = 8;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "Vec<Glow>", into = "Vec<Glow>")]
+#[serde(try_from = "Vec<Glow>")]
 pub struct Glows(Vec<Glow>);
 
 impl Glows {
@@ -346,12 +349,6 @@ impl TryFrom<Vec<Glow>> for Glows {
     }
 }
 
-impl From<Glows> for Vec<Glow> {
-    fn from(glows: Glows) -> Self {
-        glows.0
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ClickTurn {
     Off,
@@ -368,6 +365,9 @@ impl ClickTurn {
     }
 }
 
+const BEFORE_FIRST_TUNE_FRAMES: u16 = 60;
+const FIRST_TUNE_FRAMES: u16 = 200;
+const SECOND_TUNE_FRAMES: u16 = 240;
 const LONGEST_STAGE_HOLD: u16 = 32_768;
 const WAIT_RAN_OUT_FROM_ZERO: u16 = u16::MAX;
 
@@ -379,35 +379,44 @@ pub enum Hold {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "u16", into = "u16")]
-pub struct StageWait(u16);
+pub enum StageWait {
+    Counting(Bounded<u16, 0, LONGEST_STAGE_HOLD>),
+    ExpiredFromZero,
+}
 
 impl StageWait {
-    pub const ZERO: Self = Self(0);
-    pub const BEFORE_FIRST_TUNE: Self = Self(60);
-    pub const FIRST_TUNE: Self = Self(200);
-    pub const SECOND_TUNE: Self = Self(240);
+    pub const ZERO: Self = Self::Counting(Bounded::LOWEST);
+    pub const BEFORE_FIRST_TUNE: Self =
+        Self::Counting(Bounded::constant::<BEFORE_FIRST_TUNE_FRAMES>());
+    pub const FIRST_TUNE: Self = Self::Counting(Bounded::constant::<FIRST_TUNE_FRAMES>());
+    pub const SECOND_TUNE: Self = Self::Counting(Bounded::constant::<SECOND_TUNE_FRAMES>());
 
     #[must_use]
     pub const fn new(frames: u16) -> Option<Self> {
-        if frames <= LONGEST_STAGE_HOLD || frames == WAIT_RAN_OUT_FROM_ZERO {
-            Some(Self(frames))
-        } else {
-            None
+        match Bounded::<u16, 0, LONGEST_STAGE_HOLD>::new(frames) {
+            Some(frames) => Some(Self::Counting(frames)),
+            None if frames == WAIT_RAN_OUT_FROM_ZERO => Some(Self::ExpiredFromZero),
+            None => None,
         }
     }
 
     #[must_use]
     pub const fn frames(self) -> u16 {
-        self.0
+        match self {
+            Self::Counting(frames) => frames.get(),
+            Self::ExpiredFromZero => WAIT_RAN_OUT_FROM_ZERO,
+        }
     }
 
     #[must_use]
     pub const fn counted_down(self) -> (Self, Hold) {
-        match self.0 {
-            0 => (Self(WAIT_RAN_OUT_FROM_ZERO), Hold::RanOut),
-            1 => (Self::ZERO, Hold::RanOut),
-            WAIT_RAN_OUT_FROM_ZERO => (self, Hold::RanOut),
-            frames => (Self(frames.wrapping_sub(1)), Hold::Holding),
+        match self {
+            Self::ExpiredFromZero => (self, Hold::RanOut),
+            Self::Counting(frames) => match frames.predecessor() {
+                None => (Self::ExpiredFromZero, Hold::RanOut),
+                Some(left) if left.get() == 0 => (Self::ZERO, Hold::RanOut),
+                Some(left) => (Self::Counting(left), Hold::Holding),
+            },
         }
     }
 }

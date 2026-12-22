@@ -14,7 +14,7 @@ pub use contents::{ContentsOpportunity, ContentsProgress};
 pub use io::{
     Activity, DoorActivity, Exports, Finishing, HerSound, Inputs, PassageLineEffects,
     PassageMiniMap, PassagePublication, PassageSoundPermission, PassageSounds, PassageTimer,
-    PassageWork, Report, Scene, SlideScreen,
+    PassageWork, Report, Scene, SlideScreen, UnansweredRoomLoad,
 };
 pub use load::{PendingRoomLoad, RoomLoadCompletion, RoomLoadCompletionRefusal};
 pub use music::RoomMusic;

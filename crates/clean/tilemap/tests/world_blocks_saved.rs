@@ -8,10 +8,11 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use sound::{CueId, EffectOccasion, EffectOffer};
 use tilemap::{
-    Answer, Becomes, Blocks, Direction, DoorExit, DoorLeads, Family, Frame, Meeting, OtherParts,
-    OwnStep, PLACE_COUNT, PackedSlope, PatternCell, PatternLine, Place, PlaceNumber, Places,
-    Reaction, Report, Request, RoomCells, RoomContent, Rules, Run, Running, SCREEN_COUNT,
-    ScreenChange, Screens, ScreensSize, Script, ScrollReaction, State, SurfaceDepth, Touched, View,
+    Answer, Becomes, Blocks, Direction, DoorExit, DoorExits, DoorLeads, DoorRefusal, DuplicateDoor,
+    Family, Frame, Meeting, OtherParts, OwnStep, PLACE_COUNT, PackedSlope, PatternCell,
+    PatternLine, Place, PlaceNumber, Placement, Places, Reaction, Refused, Report, Request,
+    RoomCells, RoomContent, Rules, Run, Running, SCREEN_COUNT, ScreenChange, Screens, ScreensSize,
+    Script, ScrollReaction, State, SurfaceDepth, Touched, View,
 };
 use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times};
 use types::room_cell::{
@@ -196,10 +197,11 @@ fn reaction() -> Reaction {
 fn room_content() -> RoomContent {
     RoomContent {
         reactions: BTreeMap::from([(ReactionName("bomb".into()), reaction())]),
-        doors: Vec::from([DoorExit {
+        doors: DoorExits::new([DoorExit {
             key: DoorPlace(128),
             exit: DoorLeads::ToAnotherRoom(DoorwayId(3)),
-        }]),
+        }])
+        .unwrap(),
     }
 }
 
@@ -212,7 +214,75 @@ fn room_cells_round_trip() {
 #[test]
 fn room_content_round_trips() {
     let content = room_content();
-    assert_eq!(round_trip(content.clone()), content);
+    let restored = round_trip(content.clone());
+    assert_eq!(restored, content);
+    assert_eq!(
+        restored.door(DoorPlace(128)),
+        Some(DoorLeads::ToAnotherRoom(DoorwayId(3)))
+    );
+}
+
+#[test]
+fn door_declarations_keep_their_order_and_refuse_duplicate_keys() {
+    let first = DoorExit {
+        key: DoorPlace(128),
+        exit: DoorLeads::Nowhere,
+    };
+    let second = DoorExit {
+        key: DoorPlace(1),
+        exit: DoorLeads::ToAnotherRoom(DoorwayId(3)),
+    };
+    let rows = [first.clone(), second.clone()];
+    let exits = DoorExits::new(rows.clone()).unwrap();
+    assert_eq!(
+        exits.iter().collect::<Vec<_>>(),
+        rows.iter().collect::<Vec<_>>()
+    );
+    assert_eq!(saved(exits), saved(rows));
+    for repeated in [
+        first.clone(),
+        DoorExit {
+            key: first.key,
+            ..second
+        },
+    ] {
+        let duplicate = [first.clone(), repeated];
+        assert!(!loads::<DoorExits>(&saved(&duplicate)));
+        assert_eq!(DoorExits::new(duplicate), Err(DuplicateDoor(first.key)));
+    }
+}
+
+#[test]
+fn a_late_placement_refusal_leaves_the_entire_batch_unchanged() {
+    let original = room_cells();
+    let mut cells = original.clone();
+    let inside = Cell { x: 0, y: 0 };
+    let outside = Cell { x: 2, y: 0 };
+    let place = DoorPlace(128);
+    assert_eq!(
+        cells.place_doors([(place, inside), (place, outside)]),
+        Err(DoorRefusal::Outside(outside))
+    );
+    assert_eq!(cells, original);
+
+    let mut state = State {
+        cells: original,
+        places: Places::default(),
+        screens: Screens {
+            size: ScreensSize::new(1, 1).unwrap(),
+            kinds: [ScreenKind::Open; SCREEN_COUNT],
+        },
+    };
+    let unchanged = state.clone();
+    let placements = [inside, outside].map(|cell| Placement::Scroll {
+        cell,
+        changes: Vec::new(),
+    });
+    assert_eq!(
+        state.start_placements(&placements),
+        Err(Refused::OutsideTheRoom(outside))
+    );
+    assert_eq!(state, unchanged);
 }
 
 fn saved_room(width: u8, count: usize) -> String {
@@ -340,7 +410,7 @@ fn a_full_pool_reuses_the_ended_scripts_place_on_the_next_frame_after_restore() 
     };
     let content = RoomContent {
         reactions: BTreeMap::from([(name.clone(), crumble)]),
-        doors: Vec::new(),
+        doors: DoorExits::empty(),
     };
     let ending = Running {
         reaction: name.clone(),
@@ -543,7 +613,7 @@ fn block_programs_keep_the_authored_cue_and_occasion_in_place_order() {
     };
     let content = RoomContent {
         reactions,
-        doors: Vec::new(),
+        doors: DoorExits::empty(),
     };
     let report = state.step(&Rules::default(), &content, frame).unwrap();
     assert_eq!(

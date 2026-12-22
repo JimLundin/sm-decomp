@@ -244,7 +244,7 @@ fn native_search_actual_query_refusal_retains_complete_state_and_output() {
     let air = data::level::cell::room_cell(data::level::Block::default(), None).unwrap();
     inputs.input.world = game::production::world::MovementWorld::new(
         tilemap::RoomCells::new(1, Vec::from([air])).unwrap(),
-        game::content::loader::exits([]),
+        tilemap::RoomContent::default(),
         Vec::new(),
     )
     .unwrap();

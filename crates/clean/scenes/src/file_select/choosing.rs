@@ -11,18 +11,41 @@ use sound::{CueId, EffectOffer};
 const CURSOR_OFFER: EffectOffer = EffectOffer::usual(CueId::MenuCursor);
 const BACK_OFFERS: &[EffectOffer] = &[CURSOR_OFFER, CURSOR_OFFER];
 
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+enum FileAction {
+    Choose,
+    Move(CursorStep),
+    Back,
+    Idle,
+}
+
+impl FileAction {
+    fn interpret(pressed: Set<MenuAction>) -> Self {
+        match (
+            pressed.contains(MenuAction::Choose),
+            pressed.contains(MenuAction::Up),
+            pressed.contains(MenuAction::Down),
+            pressed.contains(MenuAction::Back),
+        ) {
+            (true, _, _, _) => Self::Choose,
+            (false, true, _, _) => Self::Move(CursorStep::Up),
+            (false, false, true, _) => Self::Move(CursorStep::Down),
+            (false, false, false, true) => Self::Back,
+            (false, false, false, false) => Self::Idle,
+        }
+    }
+}
+
 pub fn choose(
     menu: &mut MenuState,
     pressed: Set<MenuAction>,
     turn: HelmetTurn,
 ) -> FileSelectReport {
-    let first = pressed.members().next();
-    match first {
-        Some(MenuAction::Choose) => press_item(menu, turn),
-        Some(MenuAction::Up) => move_cursor(menu, CursorStep::Up),
-        Some(MenuAction::Down) => move_cursor(menu, CursorStep::Down),
-        Some(MenuAction::Back) => go_out(menu, WayOut::TitleReturns, BACK_OFFERS),
-        Some(MenuAction::Sideways) | None => FileSelectReport::NOTHING,
+    match FileAction::interpret(pressed) {
+        FileAction::Choose => press_item(menu, turn),
+        FileAction::Move(step) => move_cursor(menu, step),
+        FileAction::Back => go_out(menu, WayOut::TitleReturns, BACK_OFFERS),
+        FileAction::Idle => FileSelectReport::NOTHING,
     }
 }
 

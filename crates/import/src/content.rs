@@ -150,8 +150,9 @@ mod tests {
             canonical::try_to_bytes(&decoded).unwrap() == encoded,
             "the runtime content has a different canonical encoding after reading"
         );
+        let encoded = encoded.as_slice();
         assert_eq!(
-            canonical::from_bytes::<Content>(&encoded[..encoded.len() - 1]).err(),
+            canonical::from_raw_bytes::<Content>(&encoded[..encoded.len() - 1]).err(),
             Some(canonical::DecodeError::UnexpectedEnd),
         );
 

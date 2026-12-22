@@ -47,12 +47,14 @@ pub type SavedOpeningMusicState = OpeningMusicState<MusicRequestCheckpoint>;
 
 impl SavedOpeningMusicState {
     pub fn restore(self, bank: &MusicBank) -> Result<OpeningMusicState, OpeningCutRefusal> {
-        Ok(OpeningMusicState {
+        let state = OpeningMusicState {
             continuation: self.continuation,
             music: bank
                 .restore(self.music)
                 .map_err(|_| OpeningCutRefusal::InvalidContinuation)?,
-        })
+        };
+        state.validate_continuation()?;
+        Ok(state)
     }
 }
 
@@ -124,9 +126,7 @@ impl OpeningMusicState {
     }
 
     pub fn validate(&self, active: Mode, bank: &MusicBank) -> Result<(), OpeningCutRefusal> {
-        if self.music.set_loading().is_some() && self.continuation != Continuation::Open {
-            return Err(OpeningCutRefusal::InvalidContinuation);
-        }
+        self.validate_continuation()?;
         let valid_owner = match self.continuation {
             Continuation::OptionsDispatched(file) => {
                 matches!(hand_on(Mode::Options, file_start_end(file), ()), Some(entry) if entry.owner == active)
@@ -142,5 +142,12 @@ impl OpeningMusicState {
         }
         bank.validate_state(&self.music)
             .map_err(|_| OpeningCutRefusal::InvalidContinuation)
+    }
+
+    fn validate_continuation(&self) -> Result<(), OpeningCutRefusal> {
+        if self.music.set_loading().is_some() && self.continuation != Continuation::Open {
+            return Err(OpeningCutRefusal::InvalidContinuation);
+        }
+        Ok(())
     }
 }

@@ -3,7 +3,11 @@ use data::level::{
     BlockKind, Slope as LevelSlope,
     slope::{Shape as LevelShape, Slopes, Square, Surface},
 };
-use game::production::{played::passage, room_loading::LoadFault, world::MovementWorld};
+use game::production::{
+    played::{self, passage},
+    room_loading::LoadFault,
+    world::MovementWorld,
+};
 use player::movement::{Choices, Phase, Samus};
 use player::pose::{Action, Body, LandedFrom, Pose, Turn};
 use serde::Deserialize;
@@ -68,7 +72,7 @@ struct Shape {
 }
 
 #[derive(Deserialize)]
-#[serde(untagged)]
+#[serde(untagged, deny_unknown_fields)]
 enum ShapeForm {
     Surface { depths: [u8; 16], factor: u16 },
     Square { square: [Quarter; 4] },
@@ -82,7 +86,7 @@ struct Placement {
 }
 
 #[derive(Deserialize)]
-#[serde(untagged)]
+#[serde(untagged, deny_unknown_fields)]
 enum Geometry {
     Floor { floor: [u16; 16], factor: u16 },
     Ceiling { ceiling: [u16; 16], factor: u16 },
@@ -124,7 +128,7 @@ struct Stage {
 }
 
 #[derive(Deserialize)]
-#[serde(untagged)]
+#[serde(untagged, deny_unknown_fields)]
 enum StageAction {
     Replace {
         replace: Replacement,
@@ -134,12 +138,14 @@ enum StageAction {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Replacement {
     at: [u16; 2],
     stepped: [Quarter; 4],
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Fresh {
     meets: Geometry,
 }
@@ -278,10 +284,29 @@ fn block_at(world: &MovementWorld, [x, y]: [u16; 2]) -> Block {
         .block
 }
 
-fn load(
-    case: &Terrain,
-    assets: &data::assets::Content,
-) -> Result<passage::Room, game::production::played::Fault> {
+fn place(
+    level: &mut [data::level::Block],
+    stride: usize,
+    placement: &Placement,
+) -> Result<(), LoadFault> {
+    let [x, y] = placement.at.map(usize::from);
+    if x >= stride {
+        return Err(LoadFault::Geometry);
+    }
+    let block = y
+        .checked_mul(stride)
+        .and_then(|row| row.checked_add(x))
+        .and_then(|index| level.get_mut(index))
+        .ok_or(LoadFault::Geometry)?;
+    block.kind = BlockKind::Slope(LevelSlope::packed(
+        placement.shape,
+        placement.flip,
+        RoomMarkFlag::Clear,
+    ));
+    Ok(())
+}
+
+fn load(case: &Terrain, assets: &data::assets::Content) -> Result<passage::Room, played::Fault> {
     let [width, height] = case.size;
     let mut rooms = assets.rooms.clone();
     let mut room = super::authored_room(&rooms, width, height);
@@ -309,16 +334,8 @@ fn load(
     }
 
     let stride = usize::from(room.size.blocks_across());
-    let mut place = |[x, y]: [u16; 2], shape, flip| {
-        let index = usize::from(y)
-            .checked_mul(stride)
-            .and_then(|row| row.checked_add(usize::from(x)))
-            .unwrap();
-        room.default.level[index].kind =
-            BlockKind::Slope(LevelSlope::packed(shape, flip, RoomMarkFlag::Clear));
-    };
     for placement in &case.cells {
-        place(placement.at, placement.shape, placement.flip);
+        place(&mut room.default.level, stride, placement).map_err(played::Fault::Load)?;
     }
     rooms.slopes = Slopes::from_shapes(shapes);
     super::install(&mut rooms, room, Vec::new(), Vec::new());
@@ -354,7 +371,7 @@ pub(crate) fn run(case: &Terrain) {
         LoadExpectation::Refused { .. } => {
             assert!(matches!(
                 loaded,
-                Err(game::production::played::Fault::Load(LoadFault::Content(
+                Err(played::Fault::Load(LoadFault::Content(
                     game::content::loader::ContentFault::Slope
                 )))
             ));
@@ -412,6 +429,7 @@ struct TerrainRule<'a> {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct RestoreStage {
     fresh: Fresh,
     restore: RestoreCheck,
@@ -465,3 +483,6 @@ impl TerrainReplay {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

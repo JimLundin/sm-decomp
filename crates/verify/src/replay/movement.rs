@@ -541,7 +541,8 @@ fn level_cells(
                 }
             },
         });
-    let room = game::content::loader::exits(doors);
+    let room =
+        game::content::loader::exits(doors).map_err(|_| data_failure(None, "room door content"))?;
     Ok((cells, room))
 }
 

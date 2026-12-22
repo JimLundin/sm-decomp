@@ -157,7 +157,7 @@ impl PopulationCuts {
                 };
                 load.begin((&self.id, &self.rules()), before, content)
             }
-            (None, Some(legacy)) => legacy.restore(),
+            (None, Some(saved)) => saved.restore(),
             _ => panic!("{}: expected one passage start", self.id),
         }
     }
@@ -236,7 +236,9 @@ impl LivePassage {
         }
         .opening(input.work_begins);
         let (doors, scene, report) =
-            step((doors, scene), (input.ready, input.contents, &music), rules).into_parts();
+            step((doors, scene), (input.ready, input.contents, &music), rules)
+                .into_parts()
+                .unwrap();
         assert_eq!(report.load, None, "{id}: only Building asks for a load");
         let after = &input.after;
         let at_population = report.contents.contains(&ContentsOpportunity::Population);
@@ -336,10 +338,7 @@ impl NamedFieldRestore {
         };
         let mut live = LivePassage::new(Doors::Passing(passage), self.random);
         let saved = toml::to_string(&live.checkpoint).unwrap();
-        let pending = "\npending_draws = 0\n";
-        assert_eq!(saved.matches(pending).count(), 1);
-        let legacy = saved.replacen(pending, "\n", 1);
-        live.checkpoint = toml::from_str(&legacy).unwrap();
+        live.checkpoint = toml::from_str(&saved).unwrap();
         assert_eq!(live.passage().pending_draws, 0);
         assert_eq!(live.passage().contents, self.contents);
         assert_eq!(live.checkpoint.random.number, self.random);
@@ -460,7 +459,7 @@ impl Load {
             family_seed, self.population_seed,
             "{id}: seed supplied to Actors"
         );
-        let (doors, mut scene, _) = exports.into_parts();
+        let (doors, mut scene, _) = exports.into_parts().unwrap();
         scene.palettes = arrival.palettes;
         let live = LivePassage {
             checkpoint: Checkpoint {

@@ -226,14 +226,21 @@ storage_form!(u8, u8, Some, core::convert::identity);
 storage_form!(u16, u16, Some, core::convert::identity);
 
 impl<const MAX: u16> Bounded<u8, 0, MAX> {
+    const LOW_BITS: () = assert!(
+        Self::holds_values() && (MAX & MAX.wrapping_add(1)) == 0,
+        "the bound must fit in a byte and have all its low bits set"
+    );
+
+    #[must_use]
+    pub const fn from_wrapped(number: u16) -> Self {
+        let () = Self::LOW_BITS;
+        let [low, _] = (number & MAX).to_le_bytes();
+        Self(low)
+    }
+
     #[must_use]
     pub const fn joined(self, other: Self) -> Self {
-        const {
-            assert!(
-                Self::holds_values() && (MAX & MAX.wrapping_add(1)) == 0,
-                "joining requires a bound with all its low bits set"
-            );
-        };
+        let () = Self::LOW_BITS;
         Self(self.0 | other.0)
     }
 }

@@ -6,7 +6,9 @@ use actors::bosses::ridley::fight::WingBeat;
 use actors::bosses::ridley::fight::wings::{FightWings, WingCount};
 use actors::bosses::ridley::flight::{HoverRuns, Speed};
 use actors::bosses::ridley::phase::{Attack, CoastRuns, FlightPhase, RidleyPhase};
-use actors::bosses::ridley::picture_program::{PictureHold, PictureProgramKind, RidleyPicture};
+use actors::bosses::ridley::picture_program::{
+    PictureHold, PictureProgramKind, PictureProgress, RidleyPicture,
+};
 use actors::bosses::ridley::roar::RidleyLook;
 use actors::bosses::ridley::tail::TailCurl;
 use actors::bosses::ridley::tail::flight::{
@@ -16,7 +18,7 @@ use actors::bosses::ridley::tail::flight::{
 use actors::bosses::ridley::wait::RidleyWait;
 use actors::bosses::ridley::waking::{ReadyWait, RidleyContent, RoarWait};
 use core::num::{NonZeroU16, Wrapping};
-use types::program::Step;
+use types::program::{At, Cursor, Frames, Step, StepIndex};
 use types::{Pair, Px};
 
 const SPECIES: u16 = 0xE13F;
@@ -161,6 +163,15 @@ const fn flyby_holds_body(phase: RidleyPhase) -> bool {
     )
 }
 
+fn observed_cursor(index: StepIndex, hold: Frames, runs: u16) -> Option<Cursor> {
+    let remaining = hold.get().checked_sub(runs.checked_sub(1)?)?;
+    Some(Cursor {
+        at: At::On(index),
+        hold: Frames::new(remaining)?,
+        counter: None,
+    })
+}
+
 pub(crate) fn seed(wram: &[u8], content: &RidleyContent) -> Result<Option<CeresRidley>, Outcome> {
     let Some(slot) = slot(wram)? else {
         return Ok(None);
@@ -173,8 +184,16 @@ pub(crate) fn seed(wram: &[u8], content: &RidleyContent) -> Result<Option<CeresR
         .transpose()?;
     let baby = match seen.baby_figure {
         Some((figure, runs)) => {
-            Baby::from_legacy(figure, runs, seen.baby_position, &content.baby_program)
-                .ok_or_else(|| unsupported("Ceres baby runs observation"))?
+            let bad = || unsupported("Ceres baby runs observation");
+            let program = &content.baby_program;
+            let step = figure.step(program).ok_or_else(bad)?;
+            let Some(Step::Show { hold, .. }) = program.rows().0.get(step.0) else {
+                return Err(bad());
+            };
+            Baby {
+                cursor: Some(observed_cursor(step, *hold, runs).ok_or_else(bad)?),
+                position: seen.baby_position,
+            }
         }
         None => Baby::NEW,
     };
@@ -582,15 +601,48 @@ struct PictureReading {
 
 impl PictureReading {
     fn restore(self, content: &RidleyContent) -> Result<RidleyPicture, Outcome> {
-        let progress = content
-            .picture_program(self.program)
-            .progress_at_figure(self.figure, self.runs)
-            .ok_or_else(|| unsupported("Ceres Ridley picture observation"))?;
+        let bad = || unsupported("Ceres Ridley picture observation");
+        let (index, hold) = picture_hold(
+            content,
+            self.program,
+            self.figure.checked_sub(1).ok_or_else(bad)?,
+        )
+        .ok_or_else(bad)?;
+        let progress = match (hold, self.runs) {
+            (PictureHold::Timed(authored), Some(runs)) => {
+                PictureProgress::Timed(observed_cursor(index, authored, runs).ok_or_else(bad)?)
+            }
+            (PictureHold::Settled, None) => PictureProgress::Settled,
+            (PictureHold::Timed(_), None) | (PictureHold::Settled, Some(_)) => return Err(bad()),
+        };
         Ok(RidleyPicture {
             program: self.program,
             progress,
         })
     }
+}
+
+fn picture_hold(
+    content: &RidleyContent,
+    program: PictureProgramKind,
+    index: usize,
+) -> Option<(StepIndex, PictureHold)> {
+    content
+        .picture_program(program)
+        .rows()
+        .0
+        .iter()
+        .enumerate()
+        .filter_map(|(step, row)| match row {
+            Step::Show { hold, .. } => Some((StepIndex(step), *hold)),
+            Step::Goto(_)
+            | Step::Repeat { .. }
+            | Step::Signal(_)
+            | Step::Spawn(_)
+            | Step::Family(_)
+            | Step::End => None,
+        })
+        .nth(index)
 }
 
 fn picture(
@@ -613,22 +665,7 @@ fn picture(
     let runs = if figure == labels.len() {
         None
     } else {
-        let hold = content
-            .picture_program(program)
-            .rows()
-            .0
-            .iter()
-            .filter_map(|row| match row {
-                Step::Show { hold, .. } => Some(*hold),
-                Step::Goto(_)
-                | Step::Repeat { .. }
-                | Step::Signal(_)
-                | Step::Spawn(_)
-                | Step::Family(_)
-                | Step::End => None,
-            })
-            .nth(index);
-        let Some(PictureHold::Timed(authored)) = hold else {
+        let Some((_, PictureHold::Timed(authored))) = picture_hold(content, program, index) else {
             return Err(bad());
         };
         let remaining = slot_word(wram, slot, source::ENEMY_INSTRUCTION_TIMER)?;

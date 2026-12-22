@@ -40,9 +40,9 @@ use super::figure_vectors::{PuffRow, VENT_STYLE, drawn_point, puff_figures};
 use super::population::{PALETTE_OWNERS, colour_sets};
 use super::shaft::reference_overlay_program;
 use super::source::Source;
+use crate::ProgramAdvance;
 use crate::support::population::VentPlacement;
 use crate::vent_fixture::visible_vent_shows;
-use crate::{Admission, ProgramAdvance};
 use crate::{HerRow, HitRow, hit_row, point, ridley_content, stand_in_content};
 
 #[derive(Deserialize)]
@@ -59,7 +59,6 @@ pub struct SteamProgramVector {
     restore_after: Option<Vec<usize>>,
     steps: Option<Vec<TurnRow>>,
     invalid: Option<Vec<InvalidRestore>>,
-    tagged: Option<Vec<TaggedRestore>>,
 }
 
 #[derive(Deserialize)]
@@ -87,7 +86,6 @@ struct SavedVent {
     phase: PhaseName,
     hold: Frames,
     row: Option<usize>,
-    legacy_figure: Option<PuffFigure>,
     #[serde(default)]
     mounted: VentPlacement,
     clock: Option<u16>,
@@ -97,18 +95,13 @@ struct SavedVent {
 impl SavedVent {
     fn phase(&self, program: &VentProgram) -> VentPhase {
         let wait = || FirstPuffWait::new(u8::try_from(self.hold.get()).unwrap()).unwrap();
-        match (self.phase, self.row, self.legacy_figure) {
-            (PhaseName::Placed, None, None) => VentPhase::Placed(wait()),
-            (PhaseName::Waiting, None, None) => VentPhase::AwaitingFirstPuff(wait()),
-            (PhaseName::Puffing, row, legacy) => {
-                let row = match (row, legacy) {
-                    (Some(row), None) => row,
-                    (None, Some(figure)) => usize::from(figure.get()),
-                    _ => panic!("a visible restore names one row"),
-                };
+        match (self.phase, self.row) {
+            (PhaseName::Placed, None) => VentPhase::Placed(wait()),
+            (PhaseName::Waiting, None) => VentPhase::AwaitingFirstPuff(wait()),
+            (PhaseName::Puffing, Some(row)) => {
                 VentPhase::Playing(program.puff_cursor(row, self.hold).unwrap())
             }
-            (PhaseName::Resting, None, None) => {
+            (PhaseName::Resting, None) => {
                 VentPhase::Playing(program.rest_cursor(self.hold).unwrap())
             }
             _ => panic!("only a visible restore names a row"),
@@ -535,42 +528,6 @@ impl Room {
     }
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct TaggedRestore {
-    phase: PhaseName,
-    facing: VentFacing,
-    program: VentFacing,
-    row: usize,
-    hold: Frames,
-    admitted: Admission,
-    figure: Option<PuffFigure>,
-}
-
-impl TaggedRestore {
-    fn check(&self, programs: &VentPrograms) {
-        assert_eq!(self.phase, PhaseName::Puffing);
-        let cursor = programs[self.program]
-            .puff_cursor(self.row, self.hold)
-            .unwrap();
-        let admitted = programs.restore_cursor(self.facing, self.program, cursor);
-        assert_eq!(
-            admitted.is_some(),
-            self.admitted == Admission::Admitted,
-            "{self:?}"
-        );
-        let selected = admitted.map(|cursor| {
-            let vent = Vent {
-                facing: self.facing,
-                position: point([120, 150]),
-                phase: VentPhase::Playing(cursor),
-            };
-            vent.shown_puff_figure(programs).unwrap()
-        });
-        assert_eq!(selected, self.figure, "{self:?}");
-    }
-}
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct InvalidRestore {
@@ -716,12 +673,6 @@ impl AuthoredShow {
     }
 }
 
-fn check_tagged(tagged: &[TaggedRestore], programs: &VentPrograms) {
-    for row in tagged {
-        row.check(programs);
-    }
-}
-
 impl SteamProgramVector {
     pub fn check(&self) {
         let mut shows = visible_vent_shows();
@@ -737,19 +688,14 @@ impl SteamProgramVector {
             &self.steps,
             &self.restore_after,
             &self.invalid,
-            &self.tagged,
         ) {
-            (Some(before), Some(steps), Some(restores), None, None) => {
+            (Some(before), Some(steps), Some(restores), None) => {
                 self.check_playback(before, (steps, restores), &content);
             }
-            (None, None, None, Some(invalid), None) => {
+            (None, None, None, Some(invalid)) => {
                 self.check_invalid(invalid, &content.programs);
             }
-            (None, None, None, None, Some(tagged)) => check_tagged(tagged, &content.programs),
-            _ => panic!(
-                "{} names playback, tagged restores or invalid restores",
-                self.id
-            ),
+            _ => panic!("{} names playback or invalid restores", self.id),
         }
     }
 

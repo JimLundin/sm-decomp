@@ -226,19 +226,16 @@ impl Report {
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
-pub struct AskedLoad {
-    doorway: DoorwayId,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UnansweredRoomLoad {
+    pub doorway: DoorwayId,
 }
 
-impl AskedLoad {
-    pub const fn through(doorway: DoorwayId) -> Self {
-        Self { doorway }
-    }
-
-    pub const fn doorway(&self) -> DoorwayId {
-        self.doorway
-    }
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum RoomLoadRequest {
+    None,
+    Offered(DoorwayId),
+    AwaitingReply(DoorwayId),
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -246,7 +243,7 @@ pub struct Exports {
     doors: Doors,
     pub scene: Scene,
     pub report: Report,
-    asked_load: Option<AskedLoad>,
+    room_load: RoomLoadRequest,
 }
 
 impl Exports {
@@ -254,13 +251,16 @@ impl Exports {
         doors: Doors,
         scene: Scene,
         report: Report,
-        asked_load: Option<AskedLoad>,
+        asked_load: Option<DoorwayId>,
     ) -> Self {
         Self {
             doors,
             scene,
             report,
-            asked_load,
+            room_load: match asked_load {
+                Some(doorway) => RoomLoadRequest::Offered(doorway),
+                None => RoomLoadRequest::None,
+            },
         }
     }
 
@@ -269,15 +269,25 @@ impl Exports {
         &self.doors
     }
 
-    #[must_use]
-    pub fn into_parts(self) -> (Doors, Scene, Report) {
-        (self.doors, self.scene, self.report)
+    pub fn into_parts(self) -> Result<(Doors, Scene, Report), UnansweredRoomLoad> {
+        match self.room_load {
+            RoomLoadRequest::None => Ok((self.doors, self.scene, self.report)),
+            RoomLoadRequest::Offered(doorway) | RoomLoadRequest::AwaitingReply(doorway) => {
+                Err(UnansweredRoomLoad { doorway })
+            }
+        }
     }
 
-    pub(crate) fn asked_passage(&mut self) -> Option<(AskedLoad, &mut Passage)> {
+    pub(super) const fn asked_passage(
+        &mut self,
+    ) -> Option<(DoorwayId, &mut Passage, &mut RoomLoadRequest)> {
         let Doors::Passing(passage) = &mut self.doors else {
             return None;
         };
-        Some((self.asked_load.take()?, passage))
+        let RoomLoadRequest::Offered(doorway) = self.room_load else {
+            return None;
+        };
+        self.room_load = RoomLoadRequest::AwaitingReply(doorway);
+        Some((doorway, passage, &mut self.room_load))
     }
 }

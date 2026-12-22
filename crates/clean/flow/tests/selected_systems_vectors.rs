@@ -1,8 +1,8 @@
 #![cfg(test)]
 
-use flow::SelectedFrame;
-use play::SelectedSystems;
+use flow::{SelectedFrame, System};
 use serde::Deserialize;
+use types::Set;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -10,102 +10,101 @@ struct VectorFile {
     selected_systems: Vec<SelectedVector>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-enum Owner {
-    Movement,
-    Appearance,
-    Camera,
-    Progress,
-    Audio,
-    Projectiles,
-    Scene,
+#[derive(Deserialize)]
+#[serde(tag = "source", rename_all = "lowercase", deny_unknown_fields)]
+enum SelectedVector {
+    Constructed(SelectedCase),
+    Recorded {
+        #[serde(rename = "id")]
+        _id: String,
+        #[serde(rename = "entries")]
+        _entries: Vec<String>,
+        #[serde(rename = "row")]
+        _row: Option<String>,
+        #[serde(rename = "cuts")]
+        _cuts: Option<Vec<u32>>,
+        #[serde(rename = "preceding_owner")]
+        _preceding_owner: Option<System>,
+        #[serde(rename = "reader")]
+        _reader: Option<String>,
+    },
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct SelectedVector {
+struct SelectedCase {
     id: String,
-    source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    #[serde(rename = "row")]
-    _row: Option<String>,
-    #[serde(rename = "cuts")]
-    _cuts: Option<Vec<u32>>,
-    #[serde(rename = "preceding_owner")]
-    _preceding_owner: Option<Owner>,
-    #[serde(rename = "reader")]
-    _reader: Option<String>,
-    selected: Option<Vec<Owner>>,
-    visited: Option<Vec<Owner>>,
-    refusal: Option<Owner>,
+    selected: UniqueOwners,
+    visited: Vec<System>,
+    refusal: Option<System>,
 }
 
-fn constructed(source: &str) -> bool {
-    source.starts_with("constructed")
-}
+#[derive(Deserialize)]
+#[serde(try_from = "Vec<System>")]
+struct UniqueOwners(Set<System>);
 
-fn vectors() -> Result<VectorFile, String> {
-    toml::from_str(&vector_file::read("selected-systems")?).map_err(|error| error.to_string())
-}
+impl TryFrom<Vec<System>> for UniqueOwners {
+    type Error = String;
 
-fn selected_frame(selected: &[Owner]) -> SelectedFrame<Owner> {
-    let chosen = |owner: Owner| {
-        if selected.contains(&owner) {
-            Some(owner)
-        } else {
-            None
+    fn try_from(owners: Vec<System>) -> Result<Self, Self::Error> {
+        let mut selected = Self(Set::default());
+        for owner in owners {
+            selected.insert(owner)?;
         }
-    };
-    SelectedFrame {
-        systems: SelectedSystems {
-            movement: chosen(Owner::Movement),
-            appearance: chosen(Owner::Appearance),
-            camera: chosen(Owner::Camera),
-            progress: chosen(Owner::Progress),
-            audio: chosen(Owner::Audio),
-            projectiles: chosen(Owner::Projectiles),
-        },
-        scene: chosen(Owner::Scene),
+        Ok(selected)
     }
 }
 
-fn selected_case(vector: &SelectedVector) -> Result<(), String> {
-    let (Some(selected), Some(expected)) = (&vector.selected, &vector.visited) else {
-        return Err(format!("{}: needs selected and visited owners", vector.id));
-    };
+impl UniqueOwners {
+    fn insert(&mut self, owner: System) -> Result<(), String> {
+        if self.0.contains(owner) {
+            return Err(format!("duplicate selected owner {owner:?}"));
+        }
+        self.0.insert(owner);
+        Ok(())
+    }
+}
+
+impl SelectedVector {
+    const fn constructed(&self) -> Option<&SelectedCase> {
+        match self {
+            Self::Constructed(case) => Some(case),
+            Self::Recorded { .. } => None,
+        }
+    }
+}
+
+fn selected_case(case: &SelectedCase) -> Result<(), String> {
     let mut visited = Vec::new();
-    let result = selected_frame(selected).visit(|owner| {
+    let result = SelectedFrame::from_selection(case.selected.0).visit(|owner| {
         visited.push(owner);
-        if vector.refusal == Some(owner) {
+        if case.refusal == Some(owner) {
             Err(owner)
         } else {
             Ok(())
         }
     });
-    if visited != *expected {
+    if visited != case.visited {
         return Err(format!(
-            "{}: visited {visited:?}, not {expected:?}",
-            vector.id
+            "{}: visited {visited:?}, expected {:?}",
+            case.id, case.visited
         ));
     }
-    if result.err() != vector.refusal {
-        return Err(format!(
-            "{}: expected refusal {:?}",
-            vector.id, vector.refusal
-        ));
+    if result.err() != case.refusal {
+        return Err(format!("{}: expected refusal {:?}", case.id, case.refusal));
     }
     Ok(())
 }
 
 #[test]
 fn constructed_selected_frames_visit_in_order_until_a_refusal() -> Result<(), String> {
-    for vector in vectors()?
+    let file: VectorFile = vector_file::load("selected-systems")?;
+    let cases = file
         .selected_systems
         .iter()
-        .filter(|vector| constructed(&vector.source))
-    {
-        selected_case(vector)?;
-    }
+        .filter_map(SelectedVector::constructed);
+    vector_file::check_cases(cases.map(selected_case));
     Ok(())
 }

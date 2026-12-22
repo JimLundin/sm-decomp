@@ -52,7 +52,8 @@ fn the_parts_constructor_keeps_definitions_seven_bytes_apart() {
             bottom: None,
         }])]),
         vec![TileDefinition::default(); 2],
-    );
+    )
+    .unwrap();
     assert_eq!(
         tiles
             .frame(PoseId(0), AnimationFrame(0))
@@ -63,6 +64,15 @@ fn the_parts_constructor_keeps_definitions_seven_bytes_apart() {
     assert_eq!(tiles.at_pointer(7), Some(TileDefinitionId(1)));
     assert_eq!(tiles.pointer(TileDefinitionId(1)), Some(7));
     assert_eq!(tiles.at_pointer(8), None);
+}
+
+#[test]
+fn the_parts_constructor_refuses_a_pointer_past_the_word_range() {
+    let count = usize::from(u16::MAX) / 7 + 1;
+    let mut definitions = vec![TileDefinition::default(); count];
+    assert!(SamusTiles::new(Vec::new(), definitions.clone()).is_some());
+    definitions.push(TileDefinition::default());
+    assert_eq!(SamusTiles::new(Vec::new(), definitions), None);
 }
 
 #[test]
@@ -129,7 +139,7 @@ fn the_tables_decode_as_the_bank_logs_say() {
     assert!(tiles.definition_count() > 300);
     let graphics = super::graphics(cartridge.lorom(), GRAPHICS_BANKS).unwrap();
     let tiles = &tiles;
-    let uploads = (0..u16::try_from(POSE_COUNT).unwrap())
+    let uploads = (0..POSE_COUNT)
         .flat_map(|pose| {
             (0..).map_while(move |frame| {
                 tiles

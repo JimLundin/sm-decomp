@@ -1,9 +1,12 @@
 use serde::{Deserialize, Serialize};
 
-use crate::discovery::state::{Offset, RoomPoint};
+use crate::discovery::state::{
+    DiscoveryState, MOST_DROPLETS, MOST_FRAGMENTS, Offset, PieceId, RoomPoint,
+};
 use sound::EffectOffer;
-use types::program::Program;
+use std::collections::BTreeSet;
 use types::program::clip::Clip;
+use types::program::{Program, Step};
 
 pub type PictureShow = Program<Clip<SpriteRef>>;
 
@@ -48,6 +51,14 @@ impl Track {
     pub fn at_or_last(&self, step: u16) -> Offset {
         self.at(step).unwrap_or(self.last)
     }
+
+    fn fits_finite(&self) -> bool {
+        self.leading.len() < usize::from(u16::MAX)
+    }
+
+    fn repeats_descent(&self) -> bool {
+        u16::try_from(self.leading.len()).is_ok() && self.last.0 > 0
+    }
 }
 
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq, serde::Deserialize)]
@@ -84,4 +95,53 @@ pub struct DiscoveryScene {
     pub splash: PictureShow,
     pub hatch_sound: EffectOffer,
     pub cry_sound: EffectOffer,
+}
+
+fn distinct_ids<const MOST: usize>(mut ids: impl Iterator<Item = PieceId>, count: usize) -> bool {
+    let mut seen = BTreeSet::new();
+    ids.all(|PieceId(id)| usize::from(id) < count.min(MOST) && seen.insert(id))
+}
+
+impl DiscoveryScene {
+    #[must_use]
+    pub fn accepts_state(&self, state: &DiscoveryState) -> bool {
+        distinct_ids::<MOST_FRAGMENTS>(
+            state.fragments.as_slice().iter().map(|part| part.identity),
+            self.fragments.len(),
+        ) && distinct_ids::<MOST_DROPLETS>(
+            state.droplets.as_slice().iter().map(|part| part.identity),
+            self.droplets.len(),
+        )
+    }
+
+    pub fn validate_production(&self) -> Result<(), &'static str> {
+        if self.fragments.len() != MOST_FRAGMENTS {
+            return Err("discovery fragment count");
+        }
+        if !self.shell.accepts_markers() {
+            return Err("discovery hatch marker");
+        }
+        if self.fragments.iter().any(|part| !part.track.fits_finite()) {
+            return Err("discovery fragment track");
+        }
+        if self
+            .droplets
+            .iter()
+            .any(|part| !part.track.repeats_descent())
+        {
+            return Err("discovery droplet descent");
+        }
+        Ok(())
+    }
+}
+
+impl ShellPictures {
+    fn accepts_markers(&self) -> bool {
+        let Some((Step::End, shows)) = self.hatch.0.split_last() else {
+            return false;
+        };
+        let latest = self.scatter_at.max(self.release_at);
+        shows.iter().all(|step| matches!(step, Step::Show { .. }))
+            && crate::clip::at_age(&self.hatch, latest).is_some()
+    }
 }

@@ -82,54 +82,77 @@ pub struct Upload {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LoadPhase {
     Pending,
-    Sprites(Upload),
+    Sprites(SpriteProgress),
     Ready,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum ColourRow {
-    Row0,
-    Row1,
-    Row2,
-    Row3,
-    Row4,
-    Row5,
-    Row6,
-    Row7,
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct SpriteProgress {
+    length: Bytes,
+    accepted: Bytes,
 }
 
-const COLOUR_ROWS: [ColourRow; 8] = [
-    ColourRow::Row0,
-    ColourRow::Row1,
-    ColourRow::Row2,
-    ColourRow::Row3,
-    ColourRow::Row4,
-    ColourRow::Row5,
-    ColourRow::Row6,
-    ColourRow::Row7,
-];
-
-impl ColourRow {
+impl SpriteProgress {
     #[must_use]
-    pub fn new(row: u8) -> Option<Self> {
-        COLOUR_ROWS
-            .into_iter()
-            .find(|candidate| candidate.get() == row)
-    }
-
-    #[must_use]
-    pub const fn get(self) -> u8 {
-        match self {
-            Self::Row0 => 0,
-            Self::Row1 => 1,
-            Self::Row2 => 2,
-            Self::Row3 => 3,
-            Self::Row4 => 4,
-            Self::Row5 => 5,
-            Self::Row6 => 6,
-            Self::Row7 => 7,
+    pub const fn new(length: Bytes, accepted: Bytes) -> Option<Self> {
+        if accepted.0 <= length.0 {
+            Some(Self { length, accepted })
+        } else {
+            None
         }
     }
+
+    #[must_use]
+    pub const fn upload(self) -> Upload {
+        Upload {
+            content: UploadContent::SpriteGraphics,
+            destination: UploadDestination::SpritePage,
+            length: self.length,
+            accepted: self.accepted,
+        }
+    }
+
+    pub(super) const fn started(length: Bytes) -> Self {
+        Self {
+            length,
+            accepted: Bytes(0),
+        }
+    }
+
+    pub(super) fn accepting(self, bytes: Bytes) -> Option<Self> {
+        Self::new(self.length, Bytes(self.accepted.0.checked_add(bytes.0)?))
+    }
+
+    pub(super) const fn fully_accepted(self) -> bool {
+        self.accepted.0 == self.length.0
+    }
+}
+
+impl<'de> Deserialize<'de> for SpriteProgress {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Progress {
+            length: Bytes,
+            accepted: Bytes,
+        }
+
+        let Progress { length, accepted } = Progress::deserialize(deserializer)?;
+        Self::new(length, accepted).ok_or_else(|| {
+            serde::de::Error::custom("accepted sprite bytes exceed the upload length")
+        })
+    }
+}
+
+types::bounded_quantity! {
+    pub struct ColourRow(Bounded<u8, 0, 7>) as u8;
+}
+
+const TOP_BAND_ROW: u16 = 3;
+
+impl ColourRow {
+    pub(super) const FIRST: Self = Self(Bounded::LOWEST);
+    pub(super) const TOP_BAND: Self = Self(Bounded::constant::<TOP_BAND_ROW>());
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -148,7 +171,7 @@ pub struct MapCell {
 pub const MAP_CELLS: usize = 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "Vec<MapCell>", into = "Vec<MapCell>")]
+#[serde(try_from = "Vec<MapCell>")]
 pub struct PreparedMap(Vec<MapCell>);
 
 impl PreparedMap {
@@ -181,12 +204,6 @@ impl TryFrom<Vec<MapCell>> for PreparedMap {
 
     fn try_from(cells: Vec<MapCell>) -> Result<Self, Self::Error> {
         Self::new(cells).ok_or("a prepared map holds 1,024 cells")
-    }
-}
-
-impl From<PreparedMap> for Vec<MapCell> {
-    fn from(map: PreparedMap) -> Self {
-        map.0
     }
 }
 

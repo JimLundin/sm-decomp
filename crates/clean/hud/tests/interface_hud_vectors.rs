@@ -257,9 +257,9 @@ mod shape {
 
     #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
     pub enum SceneIn {
-        MaintainCountdown,
-        PresentationOnly,
         Unknown,
+        #[serde(untagged)]
+        Known(hud::CountdownRuns),
     }
 
     #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -661,7 +661,6 @@ mod convert {
     use hud::{
         AreaMap, ItemControlAnswer, ItemControlOutcome, MiniMapTurn, MiniMapWake, MotherBrainFall,
     };
-    use serde::de::DeserializeOwned;
     use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
     use types::{Facing, WholeEnergy};
 
@@ -1187,7 +1186,7 @@ mod convert {
         }
         let scene = frame.scene.ok_or("a frame of play has a scene")?;
         inputs.moved_by = moved_by(frame.moved_by);
-        let Some(runs) = model_value::<CountdownRuns>(&format!("{scene:?}")) else {
+        let super::shape::SceneIn::Known(runs) = scene else {
             return Ok(None);
         };
         let start = frame
@@ -1395,13 +1394,6 @@ mod convert {
     }
 
     const COUNTDOWN_CAPACITY: u16 = 1499;
-
-    fn model_value<T: DeserializeOwned>(name: &str) -> Option<T> {
-        T::deserialize(
-            serde::de::IntoDeserializer::<serde::de::value::Error>::into_deserializer(name),
-        )
-        .ok()
-    }
 
     fn countdown_fixture(pictures: &HudPictures) -> Result<HudState, String> {
         let mut hud = state(&BeforeIn::default(), pictures)?;

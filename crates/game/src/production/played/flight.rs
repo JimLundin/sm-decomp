@@ -3,8 +3,9 @@ use crate::production::flight_admission::Cut;
 use crate::production::sprite_budget::Refusal;
 use crate::state::video::Video;
 use flow::modes::{
-    IntroCutTiming, Mode, OpeningCut, OpeningCutRefusal, OpeningMusicContext, OpeningMusicState,
-    OpeningRecipient, OpeningSceneWork, OpeningWorkReport, OpeningWorkTiming, take_opening_cut,
+    IntroCutTiming, Mode, OpeningCut, OpeningCutFailure, OpeningCutRefusal, OpeningMusicContext,
+    OpeningMusicState, OpeningRecipient, OpeningSceneWork, OpeningWorkReport, OpeningWorkTiming,
+    take_opening_cut,
 };
 use render::light::ScreenLight;
 use scenes::flight::state::State;
@@ -106,6 +107,7 @@ impl Journey {
             report = Some(finished);
             Ok(work)
         })
+        .map_err(OpeningCutFailure::refusal)
         .map_err(Fault::Opening)?;
         let draws = if flow.active == Mode::Arrival {
             let light = self.pending_arrival().ok_or(Fault::HandedOn)?;

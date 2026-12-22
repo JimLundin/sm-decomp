@@ -162,6 +162,18 @@ fn a_state_index_counts_the_conditional_states_then_the_default() {
 }
 
 #[test]
+fn states_include_the_default_at_the_last_representable_index() {
+    let image = synthetic();
+    let mut room = decode(Lorom::new(&image), SYNTHETIC).unwrap();
+    let conditional = room.conditional[0].clone();
+    room.conditional.resize(usize::from(u8::MAX), conditional);
+    assert_eq!(
+        room.states().last(),
+        Some((StateIndex(u8::MAX), &room.default))
+    );
+}
+
+#[test]
 fn unknown_areas_conditions_and_events_are_errors() {
     let mut image = synthetic();
     image[room_bank(0x8001)] = 9;

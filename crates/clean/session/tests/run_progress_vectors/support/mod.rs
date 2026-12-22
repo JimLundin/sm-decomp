@@ -1,5 +1,5 @@
 use core::num;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use enum_map::{Enum, EnumMap};
 use serde::{Deserialize, Deserializer};
@@ -24,7 +24,7 @@ pub struct Vector {
     pub source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    pub area: Named<Area>,
+    pub area: Area,
     #[serde(default)]
     rules: RulesRow,
     pub before: State,
@@ -49,7 +49,6 @@ pub enum Check<'a> {
 
 impl Vector {
     pub fn check(&self) -> Check<'_> {
-        let Named(area) = self.area;
         match (
             &self.reports,
             &self.after,
@@ -58,7 +57,7 @@ impl Vector {
             self.fill_energy,
         ) {
             (Some(reports), Some(after), None, None, fill_energy) => Check::Frame {
-                reports: reports.iter().map(|r| r.report(area)).collect(),
+                reports: reports.iter().map(|r| r.report(self.area)).collect(),
                 after: Box::new(after.progress()),
                 asked: asked(fill_energy),
             },
@@ -78,7 +77,7 @@ impl Vector {
         } = &self.rules;
         Rules {
             switches_off: match switches_off {
-                Some(rows) => switches_off_table(rows),
+                Some(rows) => per_member(rows, Clone::clone),
                 None => reference.switches_off,
             },
             divisors: match divisors {
@@ -96,16 +95,10 @@ fn asked(fill_energy: Option<WholeEnergy>) -> Asked {
     Asked::FillEnergy(capacity)
 }
 
-fn switches_off_table(rows: &BTreeMap<Named<Beam>, Vec<Named<Beam>>>) -> EnumMap<Beam, Vec<Beam>> {
-    per_member(rows, |beams| {
-        beams.iter().map(|&Named(beam)| beam).collect()
-    })
-}
-
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct RulesRow {
-    switches_off: Option<BTreeMap<Named<Beam>, Vec<Named<Beam>>>>,
+    switches_off: Option<BTreeMap<Beam, Vec<Beam>>>,
     divisors: Option<Divisors>,
 }
 
@@ -130,114 +123,6 @@ impl Divisors {
         })
     }
 }
-
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Named<T>(pub T);
-
-macro_rules! named_by {
-    ($model:ident, $names:ident { $($(#[$attr:meta])* $member:ident),* $(,)? }) => {
-        #[derive(Deserialize)]
-        enum $names {
-            $($(#[$attr])* $member),*
-        }
-
-        impl From<$names> for $model {
-            fn from(name: $names) -> Self {
-                match name {
-                    $($names::$member => Self::$member),*
-                }
-            }
-        }
-
-        impl From<$model> for $names {
-            fn from(member: $model) -> Self {
-                match member {
-                    $($model::$member => Self::$member),*
-                }
-            }
-        }
-
-        impl<'de> Deserialize<'de> for Named<$model> {
-            fn deserialize<D: Deserializer<'de>>(reader: D) -> Result<Self, D::Error> {
-                $names::deserialize(reader).map(|name| Named(name.into()))
-            }
-        }
-    };
-}
-
-named_by!(
-    Area,
-    AreaNames {
-        Brinstar,
-        Ceres,
-        Crateria,
-        Maridia,
-        Norfair,
-        Tourian,
-        WreckedShip,
-    }
-);
-
-named_by!(
-    Item,
-    ItemNames {
-        Bombs,
-        GrappleBeam,
-        GravitySuit,
-        HiJumpBoots,
-        MorphBall,
-        ScrewAttack,
-        SpaceJump,
-        SpeedBooster,
-        SpringBall,
-        VariaSuit,
-        XRayScope,
-    }
-);
-
-named_by!(
-    Beam,
-    BeamNames {
-        Charge,
-        Ice,
-        Plasma,
-        Spazer,
-        Wave,
-    }
-);
-
-named_by!(
-    Event,
-    EventNames {
-        AcidReceded,
-        AnimalsFreed,
-        DraygonStatueGrey,
-        GlassTunnelBroken,
-        KraidStatueGrey,
-        LavaQuakeOutrun,
-        MetroidRoom1Empty,
-        MetroidRoom2Empty,
-        MetroidRoom3Empty,
-        MetroidRoom4Empty,
-        MotherBrainTankBroken,
-        PhantoonStatueGrey,
-        PlanetAwake,
-        RidleyStatueGrey,
-        ShaktoolPath,
-        TimeBombSet,
-        TourianOpen,
-        TourianRoomsUnset,
-    }
-);
-
-named_by!(
-    BossKind,
-    BossKindNames {
-        MainBoss,
-        MiniBoss,
-        Torizo,
-    }
-);
 
 #[derive(Clone, Copy, Deserialize)]
 enum TankNames {
@@ -265,36 +150,51 @@ impl From<TankNames> for Supply {
     }
 }
 
-named_by!(
-    ReserveMode,
-    ReserveModeNames {
-        #[serde(rename = "None")]
-        NoTank,
-        Automatic,
-        Manual,
-    }
-);
+#[derive(Deserialize)]
+#[serde(try_from = "Vec<T>", bound(deserialize = "T: Deserialize<'de>"))]
+struct UniqueMembers<T: Ord>(BTreeSet<T>);
 
-named_by!(
-    MapStatus,
-    MapNames {
-        #[serde(skip_deserializing)]
-        Unmapped,
-        Downloaded,
-        OnArrival,
-    }
-);
+impl<T: Ord> TryFrom<Vec<T>> for UniqueMembers<T> {
+    type Error = &'static str;
 
-fn set<K: Enum + Copy>(names: &[Named<K>]) -> Set<K> {
-    names.iter().map(|&Named(member)| member).collect()
+    fn try_from(members: Vec<T>) -> Result<Self, Self::Error> {
+        let supplied = members.len();
+        let members = BTreeSet::from_iter(members);
+        if members.len() != supplied {
+            return Err("duplicate member");
+        }
+        Ok(Self(members))
+    }
+}
+
+impl<T: Ord> Default for UniqueMembers<T> {
+    fn default() -> Self {
+        Self(BTreeSet::new())
+    }
+}
+
+impl<K: Enum + Ord + Copy> UniqueMembers<K> {
+    fn enum_set(&self) -> Set<K> {
+        self.0.iter().copied().collect()
+    }
+}
+
+fn read_known_maps<'de, D: Deserializer<'de>>(
+    reader: D,
+) -> Result<BTreeMap<Area, MapStatus>, D::Error> {
+    let maps = BTreeMap::<Area, MapStatus>::deserialize(reader)?;
+    if maps.values().any(|status| !status.is_known()) {
+        return Err(serde::de::Error::custom("omit unmapped areas from maps"));
+    }
+    Ok(maps)
 }
 
 fn per_member<K: Enum + Copy, T, V: Default>(
-    rows: &BTreeMap<Named<K>, T>,
+    rows: &BTreeMap<K, T>,
     value: impl Fn(&T) -> V,
 ) -> EnumMap<K, V> {
     rows.iter()
-        .map(|(&Named(member), row)| (member, value(row)))
+        .map(|(&member, row)| (member, value(row)))
         .collect()
 }
 
@@ -303,44 +203,45 @@ const HEADER_ENERGY: WholeEnergy = WholeEnergy::new(99).unwrap();
 #[derive(Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct State {
-    items: Vec<Named<Item>>,
-    equipped: Vec<Named<Item>>,
-    beams: Vec<Named<Beam>>,
-    beams_equipped: Vec<Named<Beam>>,
+    items: UniqueMembers<Item>,
+    equipped: UniqueMembers<Item>,
+    beams: UniqueMembers<Beam>,
+    beams_equipped: UniqueMembers<Beam>,
     capacity: Capacity,
     reserve_energy: WholeEnergy,
     missiles: u16,
     super_missiles: u16,
     power_bombs: u16,
-    reserve_mode: Named<ReserveMode>,
-    events: Vec<Named<Event>>,
+    reserve_mode: ReserveMode,
+    events: UniqueMembers<Event>,
     zebetites: ZebetiteCount,
-    defeated: BTreeMap<Named<Area>, Vec<Named<BossKind>>>,
-    emptied: Vec<u16>,
-    opened: Vec<u16>,
-    maps: BTreeMap<Named<Area>, Named<MapStatus>>,
-    stations: BTreeMap<Named<Area>, Vec<u16>>,
+    defeated: BTreeMap<Area, UniqueMembers<BossKind>>,
+    emptied: UniqueMembers<LocationId>,
+    opened: UniqueMembers<DoorId>,
+    #[serde(deserialize_with = "read_known_maps")]
+    maps: BTreeMap<Area, MapStatus>,
+    stations: BTreeMap<Area, UniqueMembers<StationId>>,
     items_placed: u16,
 }
 
 impl Default for State {
     fn default() -> Self {
         Self {
-            items: Vec::new(),
-            equipped: Vec::new(),
-            beams: Vec::new(),
-            beams_equipped: Vec::new(),
+            items: UniqueMembers::default(),
+            equipped: UniqueMembers::default(),
+            beams: UniqueMembers::default(),
+            beams_equipped: UniqueMembers::default(),
             capacity: Capacity::default(),
             reserve_energy: WholeEnergy::ZERO,
             missiles: 0,
             super_missiles: 0,
             power_bombs: 0,
-            reserve_mode: Named(ReserveMode::NoTank),
-            events: Vec::new(),
+            reserve_mode: ReserveMode::NoTank,
+            events: UniqueMembers::default(),
             zebetites: ZebetiteCount::NONE,
             defeated: BTreeMap::new(),
-            emptied: Vec::new(),
-            opened: Vec::new(),
+            emptied: UniqueMembers::default(),
+            opened: UniqueMembers::default(),
             maps: BTreeMap::new(),
             stations: BTreeMap::new(),
             items_placed: 0,
@@ -389,29 +290,27 @@ impl State {
         });
         Progress {
             inventory: Inventory {
-                items: set(&self.items),
-                items_switched_on: set(&self.equipped),
-                beams: set(&self.beams),
-                beams_switched_on: set(&self.beams_equipped),
+                items: self.items.enum_set(),
+                items_switched_on: self.equipped.enum_set(),
+                beams: self.beams.enum_set(),
+                beams_switched_on: self.beams_equipped.enum_set(),
                 supplies: Supplies {
                     energy_capacity: capacity.energy,
                     reserve: Reserve {
                         energy: self.reserve_energy,
                         capacity: capacity.reserve,
-                        mode: self.reserve_mode.0,
+                        mode: self.reserve_mode,
                     },
                     ammunition,
                 },
             },
-            events: set(&self.events),
+            events: self.events.enum_set(),
             zebetites: self.zebetites,
-            defeated: per_member(&self.defeated, |kinds| set(kinds)),
-            emptied: Remembered(self.emptied.iter().map(|&id| LocationId(id)).collect()),
-            opened: Remembered(self.opened.iter().map(|&id| DoorId(id)).collect()),
-            maps: per_member(&self.maps, |&Named(map)| map),
-            stations: per_member(&self.stations, |ids| {
-                ids.iter().map(|&id| StationId(id)).collect()
-            }),
+            defeated: per_member(&self.defeated, UniqueMembers::enum_set),
+            emptied: Remembered(self.emptied.0.clone()),
+            opened: Remembered(self.opened.0.clone()),
+            maps: per_member(&self.maps, |&map| map),
+            stations: per_member(&self.stations, |ids| ids.0.clone()),
             items_placed: num::Wrapping(self.items_placed),
         }
     }
@@ -421,12 +320,12 @@ impl State {
 #[serde(tag = "report", deny_unknown_fields)]
 enum ReportRow {
     Happened {
-        event: Named<Event>,
+        event: Event,
     },
     ZebetiteDestroyed {},
     Defeated {
-        boss: Named<BossKind>,
-        area: Option<Named<Area>>,
+        boss: BossKind,
+        area: Option<Area>,
     },
     Taken {
         item: Taken,
@@ -437,17 +336,17 @@ enum ReportRow {
         door: Option<u16>,
     },
     MapStation {
-        area: Option<Named<Area>>,
+        area: Option<Area>,
     },
     MapOnArrival {
-        area: Option<Named<Area>>,
+        area: Option<Area>,
     },
     LeftArea {
-        area: Option<Named<Area>>,
+        area: Option<Area>,
     },
     Saved {
         station: u16,
-        area: Option<Named<Area>>,
+        area: Option<Area>,
     },
     ItemsPlaced {
         count: u16,
@@ -457,15 +356,15 @@ enum ReportRow {
 #[derive(Deserialize, Clone, Copy)]
 #[serde(untagged)]
 enum Taken {
-    Item(Named<Item>),
-    Beam(Named<Beam>),
+    Item(Item),
+    Beam(Beam),
     Tank(TankNames),
 }
 
 fn pickup(taken: Taken, amount: Option<u16>) -> Pickup {
     match (taken, amount) {
-        (Taken::Item(Named(item)), None) => Pickup::Item(item),
-        (Taken::Beam(Named(beam)), None) => Pickup::Beam(beam),
+        (Taken::Item(item), None) => Pickup::Item(item),
+        (Taken::Beam(beam), None) => Pickup::Beam(beam),
         (Taken::Tank(tank), Some(amount)) => Pickup::Tank {
             supply: tank.into(),
             amount,
@@ -478,21 +377,12 @@ fn pickup(taken: Taken, amount: Option<u16>) -> Pickup {
 
 impl ReportRow {
     fn report(&self, frame_area: Area) -> Report {
-        let area = |named: Option<Named<Area>>| match named {
-            Some(Named(area)) => area,
-            None => frame_area,
-        };
         match *self {
-            Self::Happened {
-                event: Named(event),
-            } => Report::Happened(event),
+            Self::Happened { event } => Report::Happened(event),
             Self::ZebetiteDestroyed {} => Report::ZebetiteDestroyed,
-            Self::Defeated {
-                boss: Named(boss),
-                area: named,
-            } => Report::Defeated {
+            Self::Defeated { boss, area } => Report::Defeated {
                 boss,
-                area: area(named),
+                area: area.unwrap_or(frame_area),
             },
             Self::Taken {
                 item,
@@ -503,14 +393,11 @@ impl ReportRow {
                 location: location.map(LocationId),
             },
             Self::DoorOpened { door } => Report::DoorOpened(door.map(DoorId)),
-            Self::MapStation { area: named } => Report::MapStation(area(named)),
-            Self::MapOnArrival { area: named } => Report::MapOnArrival(area(named)),
-            Self::LeftArea { area: named } => Report::LeftArea(area(named)),
-            Self::Saved {
-                station,
-                area: named,
-            } => Report::Saved {
-                area: area(named),
+            Self::MapStation { area } => Report::MapStation(area.unwrap_or(frame_area)),
+            Self::MapOnArrival { area } => Report::MapOnArrival(area.unwrap_or(frame_area)),
+            Self::LeftArea { area } => Report::LeftArea(area.unwrap_or(frame_area)),
+            Self::Saved { station, area } => Report::Saved {
+                area: area.unwrap_or(frame_area),
                 station: StationId(station),
             },
             Self::ItemsPlaced { count } => Report::ItemsPlaced(num::Wrapping(count)),
@@ -522,9 +409,9 @@ impl ReportRow {
 #[serde(tag = "when", deny_unknown_fields)]
 enum When {
     Always {},
-    Happened { event: Named<Event> },
-    Defeated { bosses: Vec<Named<BossKind>> },
-    Has { item: Named<Item> },
+    Happened { event: Event },
+    Defeated { bosses: UniqueMembers<BossKind> },
+    Has { item: Item },
     MorphBallAndMissiles {},
     PowerBombs {},
     EnteredBy { entrance: u16 },
@@ -534,11 +421,9 @@ impl When {
     fn condition(&self) -> Option<Condition> {
         Some(match self {
             Self::Always {} => return None,
-            Self::Happened {
-                event: Named(event),
-            } => Condition::Happened(*event),
-            Self::Defeated { bosses } => Condition::Defeated(set(bosses)),
-            Self::Has { item: Named(item) } => Condition::Has(*item),
+            Self::Happened { event } => Condition::Happened(*event),
+            Self::Defeated { bosses } => Condition::Defeated(bosses.enum_set()),
+            Self::Has { item } => Condition::Has(*item),
             Self::MorphBallAndMissiles {} => Condition::MorphBallAndMissiles,
             Self::PowerBombs {} => Condition::PowerBombs,
             Self::EnteredBy { entrance } => Condition::EnteredBy(DoorwayId(*entrance)),
@@ -561,7 +446,7 @@ pub struct Asks {
     pub percentage: AskFor,
     emptied: Option<Vec<u16>>,
     opened: Option<Vec<u16>>,
-    pub map_known: Option<Vec<Named<Area>>>,
+    pub map_known: Option<Vec<Area>>,
     pub zebetites: AskFor,
 }
 

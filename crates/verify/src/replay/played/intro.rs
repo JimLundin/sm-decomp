@@ -707,14 +707,17 @@ fn actual(
         clicks: count(
             report,
             IntroEvent::Effect(sound::EffectOffer::usual(sound::CueId::IntroClick)),
-        ),
+        )?,
         music: report
             .music
             .iter()
             .map(crate::replay::music_request::words)
             .map(|offer| offer.map(|pair| pair[0]))
             .collect::<Result<_, _>>()?,
-        equipment: if count(report, IntroEvent::EquipmentSet(RETURNED_EQUIPMENT)) > 0 {
+        equipment: if report
+            .events
+            .contains(&IntroEvent::EquipmentSet(RETURNED_EQUIPMENT))
+        {
             ReturnedEquipment::Returned
         } else {
             ReturnedEquipment::Unchanged
@@ -835,8 +838,9 @@ pub(crate) fn flashback_composite_row(
     crate::replay::flashback::composite_colours(current, colours, "intro.flashback-sprite7")
 }
 
-fn count(report: &Frame, event: IntroEvent) -> i64 {
-    i64::try_from(report.events.iter().filter(|&&of| of == event).count()).unwrap_or(i64::MAX)
+fn count(report: &Frame, event: IntroEvent) -> Result<i64, Outcome> {
+    i64::try_from(report.events.iter().filter(|&&of| of == event).count())
+        .map_err(|_| data_failure(None, "intro event count"))
 }
 
 fn lag_observations(part: Part) -> Result<Vec<Observation>, Outcome> {
@@ -1178,7 +1182,8 @@ fn table(wram: &[u8], table: WramWord, index: u16) -> Result<u16, Outcome> {
 
 fn colours(wram: &[u8]) -> Result<FadingColours, Outcome> {
     let mut colours = FadingColours::still_black();
-    for (colour, index) in colours.0.iter_mut().zip(0_u16..) {
+    for (slot, colour) in &mut colours.0 {
+        let index = u16::from(slot);
         let mut fading = FadingColour::STILL_BLACK;
         for ((level, step), (levels, steps)) in fading
             .levels
@@ -1532,8 +1537,7 @@ fn observations(view: &View<'_>) -> Result<Vec<Observation>, Outcome> {
                 .colours
                 .0
                 .iter()
-                .enumerate()
-                .filter(|&(slot, _)| super::colours::shown(slot))
+                .filter(|&(slot, _)| super::colours::shown(usize::from(slot)))
                 .flat_map(|(_, colour)| colour.levels.into_iter().chain(colour.steps))
                 .flat_map(u16::to_le_bytes)
                 .collect(),

@@ -1,7 +1,7 @@
 #[cfg(test)]
 use tilemap::MotionRefusal;
 use tilemap::{RoomContent, RoomWorld};
-use types::{Block, Cell, GridCell, Hitbox, Pair, Span, World};
+use types::{Block, Cell, GridCell, Hitbox, Span, World};
 
 pub type Room<'a> = RoomWorld<'a>;
 
@@ -74,12 +74,11 @@ impl MovementWorld {
 
     fn validate(&self) -> Result<(), WorldFault> {
         let room = self.room();
-        let width = u16::from(self.cells.width());
         let count = self.cells.cells().len();
-        let height = u16::try_from(self.cells.height()).unwrap_or(u16::MAX);
-        let mut cells = (0..height).flat_map(|y| {
-            (0..width).filter_map(move |x| Some((Pair { x, y }, GridCell::new(x, y)?)))
-        });
+        let mut cells = self
+            .cells
+            .iter_cells()
+            .filter_map(|(cell, _)| GridCell::try_from(cell).ok());
         let next = |at, _| match room.span(Span::one(at))() {
             Ok(types::SpanCell {
                 block: Block::StandsFor(Some(next)),
@@ -87,8 +86,8 @@ impl MovementWorld {
             }) => Some(next),
             Ok(_) | Err(_) => None,
         };
-        if let Some((start, _)) = cells.find(|&(_, at)| (0..=count).try_fold(at, next).is_some()) {
-            return Err(WorldFault::StandInLoop(start));
+        if let Some(start) = cells.find(|&at| (0..=count).try_fold(at, next).is_some()) {
+            return Err(WorldFault::StandInLoop(start.into()));
         }
         Ok(())
     }

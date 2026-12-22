@@ -117,6 +117,7 @@ const ANIMATION_DELAYS: RomAddress = RomAddress::new(0x91, 0xB010);
 const RUNNING_DELAYS: RomAddress = RomAddress::new(0x91, 0xB5D1);
 
 const LIST_BANK: u8 = 0x91;
+const CONTACT_COUNT: u16 = 10;
 
 pub fn delays(rom: Lorom<'_>, poses: &Poses) -> Result<AnimationDelays, Refused> {
     let read = Reader::new(rom, "Samus animation delays");
@@ -128,8 +129,8 @@ pub fn delays(rom: Lorom<'_>, poses: &Poses) -> Result<AnimationDelays, Refused>
         .map(|index| {
             let name = format!("Samus pose {index} animation delays");
             let read = read.record(&name);
-            let pointer = read.advance(ANIMATION_DELAYS, index.wrapping_mul(2))?;
-            let pose = PoseId(u16::try_from(index).unwrap_or(u16::MAX));
+            let pointer = read.advance(ANIMATION_DELAYS, usize::from(index).wrapping_mul(2))?;
+            let pose = PoseId(index);
             list_at(read, pointer, reached(poses, pose))
         })
         .collect::<Result<_, _>>()?;
@@ -141,12 +142,12 @@ pub fn delays(rom: Lorom<'_>, poses: &Poses) -> Result<AnimationDelays, Refused>
     let contact_start = RomAddress::new(0x90, 0xA424);
     let contact_bytes = read
         .record("Samus running contacts")
-        .bytes(contact_start, 10)?;
+        .bytes(contact_start, usize::from(CONTACT_COUNT))?;
     let contacts = contact_bytes
         .iter()
-        .enumerate()
-        .filter(|(_, mark)| **mark != 0)
-        .filter_map(|(index, _)| u16::try_from(index).ok().map(AnimationFrame))
+        .zip(0..CONTACT_COUNT)
+        .filter(|&(mark, _)| *mark != 0)
+        .map(|(_, index)| AnimationFrame(index))
         .collect();
     Ok(AnimationDelays::new(poses, running, contacts))
 }

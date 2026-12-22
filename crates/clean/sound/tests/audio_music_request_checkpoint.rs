@@ -218,6 +218,71 @@ fn the_bank_checks_named_and_shared_choices_and_accepts_an_unlabelled_place() {
 }
 
 #[test]
+fn the_bank_rejects_repeated_declarations() {
+    let sets = [MusicSet::TITLE, MusicSet::CERES];
+    let place = MusicPlace::new(1).unwrap();
+    let shared = MusicBankRow::Shared(MusicTrack::OPENING_THEME);
+    let local = |set, track| MusicBankRow::Local { set, place, track };
+
+    assert_eq!(
+        MusicBank::new(vec![MusicSet::TITLE, MusicSet::TITLE], Vec::new()),
+        Err(MusicBankError::DuplicateSet),
+    );
+    for (rows, error) in [
+        (
+            vec![shared.clone(), shared.clone()],
+            MusicBankError::DuplicateTrackName,
+        ),
+        (
+            vec![local(MusicSet::TITLE, None), local(MusicSet::TITLE, None)],
+            MusicBankError::DuplicatePlace,
+        ),
+        (
+            vec![
+                local(MusicSet::TITLE, Some(MusicTrack::TITLE_THEME)),
+                local(MusicSet::TITLE, Some(MusicTrack::TITLE_THEME)),
+            ],
+            MusicBankError::DuplicatePlace,
+        ),
+        (
+            vec![
+                local(MusicSet::TITLE, Some(MusicTrack::TITLE_THEME)),
+                local(MusicSet::CERES, Some(MusicTrack::TITLE_THEME)),
+            ],
+            MusicBankError::DuplicateTrackName,
+        ),
+        (
+            vec![
+                shared,
+                local(MusicSet::TITLE, Some(MusicTrack::OPENING_THEME)),
+            ],
+            MusicBankError::ConflictingTrackName,
+        ),
+    ] {
+        assert_eq!(MusicBank::new(sets.to_vec(), rows), Err(error));
+    }
+    assert!(
+        MusicBank::new(
+            sets.to_vec(),
+            vec![local(MusicSet::TITLE, None), local(MusicSet::CERES, None)],
+        )
+        .is_ok()
+    );
+}
+
+fn local_track_bank(name: &MusicTrack) -> MusicBank {
+    MusicBank::new(
+        vec![MusicSet::TITLE],
+        vec![MusicBankRow::Local {
+            set: MusicSet::TITLE,
+            place: MusicPlace::new(1).unwrap(),
+            track: Some(name.clone()),
+        }],
+    )
+    .unwrap()
+}
+
+#[test]
 fn a_bank_checks_current_active_and_waiting_selections_at_admission_and_restore() {
     let name = MusicTrack::new(Cow::Borrowed("foreign"));
     let sender = MusicBank::new(
@@ -226,15 +291,7 @@ fn a_bank_checks_current_active_and_waiting_selections_at_admission_and_restore(
     )
     .unwrap();
     let receiver = title_bank();
-    let misclassified = MusicBank::new(
-        vec![MusicSet::TITLE],
-        vec![MusicBankRow::Local {
-            set: MusicSet::TITLE,
-            place: MusicPlace::new(1).unwrap(),
-            track: Some(name.clone()),
-        }],
-    )
-    .unwrap();
+    let misclassified = local_track_bank(&name);
     assert!(sender.resolve_shared_track(&name).is_some());
     assert!(misclassified.resolve_shared_track(&name).is_none());
     assert!(receiver.resolve_set(&MusicSet::CERES).is_none());
@@ -259,13 +316,18 @@ fn a_bank_checks_current_active_and_waiting_selections_at_admission_and_restore(
         waiting: queued(MusicSelection::Track(local)),
         ..MusicRequestState::POWER_ON.into()
     };
-    let check = |checkpoint, expected| {
+    let check = |checkpoint, expected: Result<(), MusicOfferError>| {
         let state = sender
             .restore(checkpoint)
             .expect("valid in the sending bank");
         let saved = toml::to_string(&state).expect("save the state");
         let checkpoint: MusicRequestCheckpoint = toml::from_str(&saved).expect("decode names");
         assert_eq!(checkpoint, state.checkpoint());
+        assert_eq!(sender.validate_state(&state), Ok(()));
+        assert_eq!(receiver.validate_state(&state), expected);
+        assert_eq!(misclassified.validate_state(&state), expected);
+        assert_eq!(sender.restore(checkpoint.clone()), Ok(state));
+        let expected = expected.map_err(MusicCheckpointError::Selection);
         assert_eq!(receiver.restore(checkpoint.clone()).map(|_| ()), expected);
         assert_eq!(misclassified.restore(checkpoint).map(|_| ()), expected);
     };
@@ -314,7 +376,7 @@ fn a_bank_checks_current_active_and_waiting_selections_at_admission_and_restore(
             MusicOfferError::UnknownTrack,
         ),
     ] {
-        check(checkpoint, Err(MusicCheckpointError::Selection(expected)));
+        check(checkpoint, Err(expected));
     }
 }
 

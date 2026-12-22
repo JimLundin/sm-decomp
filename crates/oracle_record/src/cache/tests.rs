@@ -49,7 +49,8 @@ fn lean_tier(root: &Path, row: &Row, frames: u64) -> std::io::Result<()> {
             &mut memories,
             lean::MemoryRecord::at(number),
             &mut records,
-        );
+        )
+        .map_err(std::io::Error::other)?;
         let length = records.len().saturating_sub(offset);
         let _ = writeln!(index, "{number} {offset} {length} V");
     }
@@ -63,8 +64,8 @@ fn same(a: &FrameRecord, b: &FrameRecord) -> bool {
 }
 
 #[test]
-fn the_records_read_in_order_and_out_of_it() {
-    let key = u64::try_from(lean::KEY_INTERVAL).unwrap_or(u64::MAX);
+fn the_records_read_in_order_and_out_of_it() -> Result<(), std::num::TryFromIntError> {
+    let key = u64::try_from(lean::KEY_INTERVAL)?;
     let frames = key.saturating_add(40);
     let row = row(frames).expect("invented row pins");
     let root = std::env::temp_dir().join(format!("oracle-record-lean-tier-{}", std::process::id()));
@@ -93,6 +94,7 @@ fn the_records_read_in_order_and_out_of_it() {
     }
     drop(cache);
     std::fs::remove_dir_all(root).expect("fixture cleanup");
+    Ok(())
 }
 
 #[test]

@@ -38,10 +38,9 @@ pub fn import(rom: Lorom<'_>) -> Result<Shaft, Refused> {
     let platform = [first?, second?];
 
     let mut rotation = [RotationSample::default(); ROTATION_SAMPLES];
-    let (samples, _) = read
+    let samples = read
         .record("shaft rotation track")
-        .bytes(ROTATION, ROTATION_SAMPLES * 6)?
-        .as_chunks::<6>();
+        .records::<6>(ROTATION, ROTATION_SAMPLES)?;
     for (
         sample,
         &[

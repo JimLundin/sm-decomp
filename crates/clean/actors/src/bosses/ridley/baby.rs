@@ -252,29 +252,6 @@ impl Baby {
     }
 
     #[must_use]
-    pub fn from_legacy(
-        figure: BabyFigure,
-        runs: u16,
-        position: Option<Pair<Px>>,
-        program: &BabyProgram,
-    ) -> Option<Self> {
-        let step = figure.step(program)?;
-        let Step::Show { hold, .. } = program.rows().0.get(step.0)? else {
-            return None;
-        };
-        let remaining = hold.get().checked_sub(runs.checked_sub(1)?)?;
-        Self {
-            cursor: Some(Cursor {
-                at: At::On(step),
-                hold: Frames::new(remaining)?,
-                counter: None,
-            }),
-            position,
-        }
-        .restore(program)
-    }
-
-    #[must_use]
     pub fn showing(self, program: &BabyProgram) -> Option<BabyShow> {
         Self::held_show(self.cursor?, program).map(|(show, _)| show)
     }

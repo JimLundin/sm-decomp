@@ -74,6 +74,7 @@ impl<T, const N: usize> Slots<T, N> {
 
     #[must_use]
     pub fn slot(ordinal: u8) -> Option<Slot> {
+        let () = Self::CAPACITY;
         Self::slots().nth(usize::from(ordinal))
     }
 

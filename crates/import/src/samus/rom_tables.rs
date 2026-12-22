@@ -10,21 +10,20 @@ pub mod tiles;
 
 pub(crate) const POSE_DEFINITIONS: RomAddress = RomAddress::new(0x91, 0xB629);
 
-pub(crate) const POSE_COUNT: usize = 0xFD;
+pub(crate) const POSE_COUNT: u16 = 0xFD;
 
-const DEFINITION_BYTES: usize = 8;
+pub(crate) const DEFINITION_BYTES: usize = 8;
 
 pub fn poses(rom: Lorom<'_>) -> Result<Poses, Refused> {
     let read = Reader::new(rom, "Samus pose definitions");
-    let bytes = read.bytes(POSE_DEFINITIONS, POSE_COUNT.wrapping_mul(DEFINITION_BYTES))?;
-    decode_poses(bytes)
+    let entries = read.records::<DEFINITION_BYTES>(POSE_DEFINITIONS, usize::from(POSE_COUNT))?;
+    decode_poses(entries)
 }
 
-fn decode_poses(bytes: &[u8]) -> Result<Poses, Refused> {
-    let (entries, _) = bytes.as_chunks::<DEFINITION_BYTES>();
+fn decode_poses(entries: &[[u8; DEFINITION_BYTES]]) -> Result<Poses, Refused> {
     let definitions = entries
         .iter()
-        .zip(0_u16..)
+        .zip(0..POSE_COUNT)
         .map(|(entry, number)| definition(PoseId(number), *entry))
         .collect::<Result<_, _>>()?;
     Ok(Poses::new(definitions))

@@ -121,13 +121,10 @@ can build a passage in any phase this spec allows and read it back: a vector's `
 it and its `after` reads it.
 
 The passage also keeps the furthest contents opportunity reached. It starts before the
-room set and keeps that progress in the live passage checkpoint. Named-field passage data
-with the progress omitted also starts before the room set. The passage carries the
-population's pending draw count with this progress until it first reports `Population`.
-Named-field passage data with the count omitted restores with zero pending draws
-and leaves the supplied shared sequence as it stands. That sequence already
-includes any placement draws committed by the earlier loader
-[RL-population-legacy-ready](../../../scenarios/vectors/world-room-loader.toml).
+room set. A checkpoint must include that progress, the pending music and the pending
+population draw count. The passage keeps the count until it first reports `Population`.
+Restoring an explicit zero leaves the supplied shared sequence in place
+[RL-population-restored-zero](../../../scenarios/vectors/world-room-loader.toml).
 
 ### 1.3 What it reads (Inputs)
 

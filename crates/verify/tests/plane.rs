@@ -1,6 +1,6 @@
 use std::num::Wrapping;
 
-use canonical::{DecodeError, from_bytes, try_to_bytes};
+use canonical::{DecodeError, from_raw_bytes, try_to_bytes};
 use render::plane::{PlaneAngle, PlaneMatrix, PlanePose, PlaneZoom, transform};
 use serde::Deserialize;
 use types::{Fixed, Pair};
@@ -102,9 +102,9 @@ impl ZoomCase {
                 let bytes = self.input.to_le_bytes();
                 let saved = try_to_bytes(&zoom)
                     .map_err(|error| format!("{id} saved zoom failed with {error}"))?;
-                assert_eq!(saved, bytes, "{id} saved zoom");
+                assert_eq!(saved.as_slice(), bytes, "{id} saved zoom");
                 assert_eq!(
-                    from_bytes::<PlaneZoom>(&bytes),
+                    from_raw_bytes::<PlaneZoom>(&bytes),
                     Ok(zoom),
                     "{id} restored zoom"
                 );
@@ -112,7 +112,7 @@ impl ZoomCase {
             ZoomResult::Refused => {
                 assert_eq!(PlaneZoom::new(self.input), None, "{id} checked zoom");
                 assert_eq!(
-                    from_bytes::<PlaneZoom>(&self.input.to_le_bytes()),
+                    from_raw_bytes::<PlaneZoom>(&self.input.to_le_bytes()),
                     Err(DecodeError::Refused),
                     "{id} restored zoom"
                 );

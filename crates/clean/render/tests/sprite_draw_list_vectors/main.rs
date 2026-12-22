@@ -42,15 +42,7 @@ struct FrameVector {
     requests: Vec<RequestRow>,
     sprites: Vec<WriteRow>,
     #[serde(default)]
-    missing_layers: Vec<usize>,
-    #[serde(default)]
-    dropped: Vec<usize>,
-    #[serde(default)]
-    unshown: Vec<UnshownRow>,
-    #[serde(default)]
-    refused: Vec<usize>,
-    expected_outcomes: Option<Vec<OutcomeRow>>,
-    plan_refusal: Option<String>,
+    outcomes: ExpectedOutcomes,
     hidden: HiddenRow,
     survivors: Option<Vec<SurvivorRow>>,
     surviving_points: Option<Vec<(u16, usize, usize)>>,
@@ -126,6 +118,58 @@ struct WriteRow {
 struct UnshownRow {
     request: usize,
     count: u16,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum ExpectedOutcomes {
+    Explicit { rows: Vec<OutcomeRow> },
+    FromWrites(WriteExpectations),
+}
+
+impl Default for ExpectedOutcomes {
+    fn default() -> Self {
+        Self::FromWrites(WriteExpectations::default())
+    }
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WriteExpectations {
+    #[serde(default)]
+    missing_layers: Vec<usize>,
+    #[serde(default)]
+    dropped: Vec<usize>,
+    #[serde(default)]
+    unshown: Vec<UnshownRow>,
+    #[serde(default)]
+    refused: Vec<usize>,
+}
+
+#[derive(Clone, Copy)]
+enum RequestExpectation {
+    MissingLayer,
+    OutsideWindow,
+    Admitted {
+        written: u16,
+        capped: u16,
+        refused: u16,
+    },
+}
+
+#[derive(Clone, Copy)]
+enum PieceExpectation {
+    Written,
+    Capped,
+    Refused,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum OutcomeFault {
+    UnknownRequest(usize),
+    ConflictingRequest(usize),
+    InvalidCounts(usize),
+    WrongOutcomeCount { requests: usize, outcomes: usize },
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -373,63 +417,184 @@ fn check_survivors(vector: &FrameVector, frame: &SpriteFrame) {
     }
 }
 
-fn outcome_for(
-    vector: &FrameVector,
-    ordinal: usize,
-    request: &SpriteDrawRequest<'_>,
-) -> SpriteRequestOutcome {
-    if vector.missing_layers.contains(&ordinal) {
-        return SpriteRequestOutcome::MissingLayer;
-    }
-    if vector.dropped.contains(&ordinal) {
-        return SpriteRequestOutcome::OutsideWindow;
-    }
-    let written: u16 = vector
-        .sprites
-        .iter()
-        .filter(|row| row.request == ordinal)
-        .map(|row| row.count.unwrap_or(1))
-        .sum();
-    let capped: u16 = vector
-        .unshown
-        .iter()
-        .filter(|row| row.request == ordinal)
-        .map(|row| row.count)
-        .sum();
-    let refused_draws = vector
-        .refused
-        .iter()
-        .filter(|&&index| index == ordinal)
-        .count();
-    let authored = u16::try_from(request.figure.pieces().len()).unwrap();
-    let refused = match request.placing {
-        Placing::Lone | Placing::Capped => u16::try_from(refused_draws).unwrap(),
-        Placing::Wrapping if refused_draws != 0 => authored,
-        Placing::Wrapping => 0,
+impl RequestExpectation {
+    const EMPTY: Self = Self::Admitted {
+        written: 0,
+        capped: 0,
+        refused: 0,
     };
-    counts(
-        authored
-            .strict_sub(written)
-            .strict_sub(capped)
-            .strict_sub(refused),
-        written,
-        capped,
-        refused,
-    )
+
+    fn reject(&mut self, index: usize, status: Self) -> Result<(), OutcomeFault> {
+        if !matches!(self, Self::Admitted { .. }) {
+            return Err(OutcomeFault::ConflictingRequest(index));
+        }
+        *self = status;
+        Ok(())
+    }
+
+    fn pieces(
+        &mut self,
+        index: usize,
+        kind: PieceExpectation,
+        count: u16,
+    ) -> Result<(), OutcomeFault> {
+        let Self::Admitted {
+            written,
+            capped,
+            refused,
+        } = self
+        else {
+            return Err(OutcomeFault::ConflictingRequest(index));
+        };
+        let total = match kind {
+            PieceExpectation::Written => written,
+            PieceExpectation::Capped => capped,
+            PieceExpectation::Refused => refused,
+        };
+        *total = total
+            .checked_add(count)
+            .ok_or(OutcomeFault::InvalidCounts(index))?;
+        Ok(())
+    }
+
+    fn outcome(
+        self,
+        index: usize,
+        request: &SpriteDrawRequest<'_>,
+    ) -> Result<SpriteRequestOutcome, OutcomeFault> {
+        let (written, capped, refused) = match self {
+            Self::MissingLayer => return Ok(SpriteRequestOutcome::MissingLayer),
+            Self::OutsideWindow => return Ok(SpriteRequestOutcome::OutsideWindow),
+            Self::Admitted {
+                written,
+                capped,
+                refused,
+            } => (written, capped, refused),
+        };
+        let authored = u16::try_from(request.figure.pieces().len()).unwrap();
+        let refused = if request.placing == Placing::Wrapping && refused != 0 {
+            authored
+        } else {
+            refused
+        };
+        let clipped = authored
+            .checked_sub(written)
+            .and_then(|rest| rest.checked_sub(capped))
+            .and_then(|rest| rest.checked_sub(refused))
+            .ok_or(OutcomeFault::InvalidCounts(index))?;
+        Ok(counts(clipped, written, capped, refused))
+    }
+}
+
+impl WriteExpectations {
+    fn resolve(
+        &self,
+        writes: &[WriteRow],
+        requests: &[SpriteDrawRequest<'_>],
+    ) -> Result<Vec<SpriteRequestOutcome>, OutcomeFault> {
+        let mut entries = vec![RequestExpectation::EMPTY; requests.len()];
+        let missing = self
+            .missing_layers
+            .iter()
+            .map(|&index| (index, RequestExpectation::MissingLayer));
+        let dropped = self
+            .dropped
+            .iter()
+            .map(|&index| (index, RequestExpectation::OutsideWindow));
+        for (index, status) in missing.chain(dropped) {
+            let entry = entries
+                .get_mut(index)
+                .ok_or(OutcomeFault::UnknownRequest(index))?;
+            entry.reject(index, status)?;
+        }
+        let pieces = writes
+            .iter()
+            .map(|row| {
+                (
+                    row.request,
+                    PieceExpectation::Written,
+                    row.count.unwrap_or(1),
+                )
+            })
+            .chain(
+                self.unshown
+                    .iter()
+                    .map(|row| (row.request, PieceExpectation::Capped, row.count)),
+            )
+            .chain(
+                self.refused
+                    .iter()
+                    .map(|&index| (index, PieceExpectation::Refused, 1)),
+            );
+        for (index, kind, count) in pieces {
+            entries
+                .get_mut(index)
+                .ok_or(OutcomeFault::UnknownRequest(index))?
+                .pieces(index, kind, count)?;
+        }
+        entries
+            .into_iter()
+            .zip(requests)
+            .enumerate()
+            .map(|(index, (entry, request))| entry.outcome(index, request))
+            .collect()
+    }
 }
 
 fn expected_outcomes(
     vector: &FrameVector,
     requests: &[SpriteDrawRequest<'_>],
-) -> Vec<SpriteRequestOutcome> {
-    let Some(rows) = &vector.expected_outcomes else {
-        return requests
-            .iter()
-            .enumerate()
-            .map(|(index, request)| outcome_for(vector, index, request))
-            .collect();
-    };
-    rows.iter().map(OutcomeRow::outcome).collect()
+) -> Result<Vec<SpriteRequestOutcome>, OutcomeFault> {
+    let references = vector
+        .sprites
+        .iter()
+        .map(|row| row.request)
+        .chain(vector.survivors.iter().flatten().map(|row| row.request))
+        .chain(
+            vector
+                .surviving_points
+                .iter()
+                .flatten()
+                .map(|&(_, request, _)| request),
+        );
+    for index in references {
+        if requests.get(index).is_none() {
+            return Err(OutcomeFault::UnknownRequest(index));
+        }
+    }
+    match &vector.outcomes {
+        ExpectedOutcomes::Explicit { rows } if rows.len() == requests.len() => {
+            Ok(rows.iter().map(OutcomeRow::outcome).collect())
+        }
+        ExpectedOutcomes::Explicit { rows } => Err(OutcomeFault::WrongOutcomeCount {
+            requests: requests.len(),
+            outcomes: rows.len(),
+        }),
+        ExpectedOutcomes::FromWrites(authored) => authored.resolve(&vector.sprites, requests),
+    }
+}
+
+fn check_write_outcomes(
+    requests: usize,
+    writes: &[SpritePlacedPiece],
+    outcomes: &[SpriteRequestOutcome],
+    id: &str,
+) {
+    assert_eq!(outcomes.len(), requests, "{id}: one outcome per request");
+    let mut written = vec![0_u16; requests];
+    for write in writes {
+        let Some(count) = written.get_mut(write.request.0) else {
+            panic!("{id}: no outcome for write's request {}", write.request.0);
+        };
+        *count = count.strict_add(1);
+    }
+    for (index, (&outcome, count)) in outcomes.iter().zip(written).enumerate() {
+        let expected = match outcome {
+            SpriteRequestOutcome::Admitted { written, .. } => written.0,
+            SpriteRequestOutcome::MissingLayer | SpriteRequestOutcome::OutsideWindow => 0,
+        };
+        assert_eq!(count, expected, "{id}: writes for request {index}");
+    }
 }
 
 fn check_frame(vector: &FrameVector) {
@@ -440,23 +605,62 @@ fn check_frame(vector: &FrameVector) {
         .iter()
         .map(|row| request(row, &figures))
         .collect();
+    let expected = match expected_outcomes(vector, &requests) {
+        Ok(outcomes) => outcomes,
+        Err(fault) => panic!("{}: {fault:?}", vector.id),
+    };
     let frame = frame(rules, &vector.order, &requests);
+    check_write_outcomes(requests.len(), &frame.writes, &frame.outcomes, &vector.id);
     check_writes(&vector.sprites, &frame.writes, rules.slots, |index| {
         requests[index].placing
     });
-    let expected = expected_outcomes(vector, &requests);
     assert_eq!(frame.outcomes, expected, "{}: request outcomes", vector.id);
-    let refused = match vector.plan_refusal.as_deref() {
-        None => !vector.refused.is_empty(),
-        Some("PastTheReach") => true,
-        Some(word) => panic!("unknown refusal {word}"),
-    };
+    let refused = expected.iter().any(|outcome| {
+        matches!(outcome, SpriteRequestOutcome::Admitted { refused, .. } if *refused != Pieces(0))
+    });
     assert_eq!(frame.refusal().is_some(), refused, "budget refusal");
     let hidden = frame
         .hidden
         .map(|slots| (slots.first.get(), slots.last.get()));
     assert_eq!(hidden, vector.hidden.range(rules.slots).unwrap(), "cleanup");
     check_survivors(vector, &frame);
+}
+
+#[test]
+fn an_outcome_expectation_must_use_one_form() {
+    let mixed = r#"
+kind = "explicit"
+rows = ["missing_layer"]
+dropped = [0]
+"#;
+    assert!(toml::from_str::<ExpectedOutcomes>(mixed).is_err());
+}
+
+#[test]
+fn derived_outcomes_reject_unknown_requests_and_conflicting_statuses() {
+    let figure = SpriteFigure::new(Vec::new(), Vec::new()).unwrap();
+    let request = SpriteDrawRequest::unclipped(
+        SpriteLayer::SceneObjects,
+        &figure,
+        Pair { x: 0, y: 0 },
+        Placing::Wrapping,
+    );
+    for (source, fault) in [
+        ("missing_layers = [1]", OutcomeFault::UnknownRequest(1)),
+        ("dropped = [1]", OutcomeFault::UnknownRequest(1)),
+        (
+            "unshown = [{ request = 1, count = 1 }]",
+            OutcomeFault::UnknownRequest(1),
+        ),
+        ("refused = [1]", OutcomeFault::UnknownRequest(1)),
+        (
+            "missing_layers = [0]\ndropped = [0]",
+            OutcomeFault::ConflictingRequest(0),
+        ),
+    ] {
+        let expected: WriteExpectations = toml::from_str(source).unwrap();
+        assert_eq!(expected.resolve(&[], &[request]), Err(fault), "{source}");
+    }
 }
 
 #[test]

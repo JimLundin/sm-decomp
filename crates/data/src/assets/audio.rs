@@ -1,4 +1,8 @@
+use serde::Deserializer;
+use serde::de::{Error as _, MapAccess, Visitor};
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 
 pub use sound::audio::{
     Articulation, Content, CueAllowance, CueId, EffectClip, EffectPartContent, EffectPitch,
@@ -14,6 +18,7 @@ pub struct ResidentAudio {
     pub echo_delay: u8,
     pub instruments: Vec<Instrument>,
     pub samples: Vec<SampleSource>,
+    #[serde(deserialize_with = "read_aliases")]
     pub aliases: CueAliases,
 }
 
@@ -95,6 +100,40 @@ pub struct SampleSource {
 
 pub type CueAliases = BTreeMap<String, CueAlias>;
 
+fn add_alias<'de, A: MapAccess<'de>>(
+    aliases: &mut CueAliases,
+    name: String,
+    map: &mut A,
+) -> Result<(), A::Error> {
+    let Entry::Vacant(slot) = aliases.entry(name) else {
+        return Err(A::Error::custom("duplicate cue alias name"));
+    };
+    slot.insert(map.next_value()?);
+    Ok(())
+}
+
+struct Aliases;
+
+impl<'de> Visitor<'de> for Aliases {
+    type Value = CueAliases;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a map of unique cue aliases")
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+        let mut aliases = CueAliases::new();
+        while let Some(name) = map.next_key::<String>()? {
+            add_alias(&mut aliases, name, &mut map)?;
+        }
+        Ok(aliases)
+    }
+}
+
+fn read_aliases<'de, D: Deserializer<'de>>(deserializer: D) -> Result<CueAliases, D::Error> {
+    deserializer.deserialize_map(Aliases)
+}
+
 #[must_use]
 pub const fn cue_name(cue: CueId) -> &'static str {
     match cue {
@@ -157,5 +196,52 @@ mod tests {
             decoded.unwrap(),
             BTreeMap::from([("Land".to_owned(), alias)])
         );
+    }
+
+    #[test]
+    fn resident_audio_refuses_identical_and_conflicting_alias_declarations() {
+        let alias = |byte| CueAlias {
+            group: SoundGroup::Contact,
+            byte,
+        };
+        let audio = ResidentAudio {
+            content: Content {
+                effect_bank: EffectBank::new([]).unwrap(),
+                effects: BTreeMap::new(),
+                tracks: Vec::new(),
+            },
+            music_reply: ResidentMusicReply {
+                identity: String::new(),
+                original_byte: 0,
+            },
+            echo_delay: 0,
+            instruments: Vec::new(),
+            samples: Vec::new(),
+            aliases: CueAliases::from([("Land".to_owned(), alias(1))]),
+        };
+        let wire = |rows: &[(&str, CueAlias)]| {
+            canonical::try_to_bytes(&(
+                &audio.content,
+                &audio.music_reply,
+                audio.echo_delay,
+                &audio.instruments,
+                &audio.samples,
+                rows,
+            ))
+            .unwrap()
+        };
+        let single = wire(&[("Land", alias(1))]);
+        assert_eq!(canonical::try_to_bytes(&audio).unwrap(), single);
+        assert_eq!(
+            canonical::from_bytes::<ResidentAudio>(&single).as_ref(),
+            Ok(&audio)
+        );
+        for (first, second) in [(1, 1), (1, 2), (2, 1)] {
+            let repeated = wire(&[("Land", alias(first)), ("Land", alias(second))]);
+            assert_eq!(
+                canonical::from_bytes::<ResidentAudio>(&repeated),
+                Err(canonical::DecodeError::Refused)
+            );
+        }
     }
 }

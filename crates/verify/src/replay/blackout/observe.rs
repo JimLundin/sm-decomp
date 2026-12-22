@@ -349,7 +349,7 @@ pub(crate) fn actual(
     ]);
     let (oam, colours) = published_objects(video, out);
     let live = SpritePicture::read(&oam_bytes(oam), regs.objects.0)?;
-    let vram = &video.memory.vram;
+    let vram = video.memory.vram.as_slice();
     let drawing = live.drawing(0..TIMER_END, vram)?;
     let mut fields = Vec::from([
         field("scene", shape),
@@ -503,7 +503,7 @@ fn actual_picture(
     ShaftPicture {
         live,
         prepared,
-        vram: &video.memory.vram,
+        vram: video.memory.vram.as_slice(),
         cgram,
     }
     .fields(

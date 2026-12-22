@@ -5,7 +5,7 @@ use std::iter::repeat_n;
 use player::State;
 use player::movement::Phase;
 use player::pose::{Action, Pose};
-use tilemap::{RoomCells, RoomContent, RoomWorld};
+use tilemap::{DoorExits, RoomCells, RoomContent, RoomWorld};
 use types::room_cell::{CellKind, Mark, RoomCell};
 use types::weapons::FiringDirection;
 use types::{Facing, Look, Pair, Picture, Radius, WholeEnergy};
@@ -40,7 +40,7 @@ const COLUMNS: u8 = 16;
 const ROWS: u16 = 260;
 static CONTENT: RoomContent = RoomContent {
     reactions: BTreeMap::new(),
-    doors: Vec::new(),
+    doors: DoorExits::empty(),
 };
 
 impl Floor {

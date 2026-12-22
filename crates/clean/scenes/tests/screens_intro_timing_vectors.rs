@@ -548,11 +548,7 @@ fn timing(initial: &Initial) -> Timing {
     if let (Work::Opening, Some(colour)) =
         (initial.next, initial.next_picture.and_then(|p| p.colour))
     {
-        scene
-            .colours
-            .colour_mut(0)
-            .expect("the opening marker slot")
-            .levels = [colour, 0, 0];
+        scene.colours.colour_mut(0).levels = [colour, 0, 0];
     }
     let work = match initial.pending.unwrap_or(Pending::Nothing) {
         Pending::Nothing => IntroWork::AtRest,
@@ -640,7 +636,7 @@ fn opening_marker(frame: &Prepared) -> Option<u16> {
     if frame.scene.stage != IntroStage::OpeningLoads {
         return None;
     }
-    frame.scene.colours.0.first()?.levels.first().copied()
+    frame.scene.colours.0[0].levels.first().copied()
 }
 
 struct Failures<'a> {

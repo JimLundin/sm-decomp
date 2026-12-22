@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use canonical::CheckpointBytes;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -67,7 +68,7 @@ pub fn path() -> Result<PathBuf, Fault> {
     Ok(dirs.cache_dir().join(format!("{:016x}.sm-content", key.0)))
 }
 
-pub fn encode(assets: &Content) -> Result<Vec<u8>, Fault> {
+pub fn encode(assets: &Content) -> Result<CheckpointBytes, Fault> {
     let envelope = base(assets)?;
     canonical::try_to_bytes(&envelope).map_err(|_| Fault::Encoding)
 }
@@ -83,6 +84,7 @@ fn base(assets: &Content) -> Result<Envelope, Fault> {
         key: Key::current(),
         payload: canonical::try_to_bytes(assets)
             .map_err(|_| Fault::Encoding)?
+            .into_vec()
             .into(),
     };
     envelope.check_payload()?;
@@ -115,11 +117,11 @@ impl Envelope {
     }
 }
 
-pub fn decode(bytes: &[u8]) -> Result<Content, Fault> {
+pub fn decode(bytes: &CheckpointBytes) -> Result<Content, Fault> {
     let envelope: Envelope = canonical::from_bytes(bytes).map_err(Fault::Decode)?;
     envelope.check_header()?;
     let fingerprint = envelope.check_payload();
-    let assets: Content = canonical::from_bytes(&envelope.payload)
+    let assets: Content = canonical::from_raw_bytes(&envelope.payload)
         .map_err(|error| fingerprint.err().unwrap_or(Fault::Decode(error)))?;
     assets.validate().map_err(Fault::Content)?;
     fingerprint?;
@@ -127,11 +129,11 @@ pub fn decode(bytes: &[u8]) -> Result<Content, Fault> {
 }
 
 pub fn load(file: &Path) -> Result<Content, Fault> {
-    decode(&read(file, BASE_LIMIT)?)
+    decode(&CheckpointBytes::from_raw(read(file, BASE_LIMIT)?))
 }
 
 pub fn load_look(file: &Path) -> Result<crate::assets::samus::looks::Pack, Fault> {
-    canonical::from_bytes(&read(file, PACK_LIMIT)?).map_err(Fault::Decode)
+    canonical::from_raw_bytes(&read(file, PACK_LIMIT)?).map_err(Fault::Decode)
 }
 
 fn read(file: &Path, limit: u64) -> Result<Vec<u8>, Fault> {

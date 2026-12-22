@@ -5,7 +5,7 @@ use game::production::played::departure::{Carry, Room, Run, Scene};
 use game::production::played::landing_site::{
     self, Area, AreaMaps, Entrance, ExploredMap, ShadowTilemaps,
 };
-use game::state::video::VideoMemory;
+use game::state::video::{VideoMemory, Vram};
 use oracle_record::FrameRecord;
 use rooms::landing_load::MapAvailability;
 use scenes::explosion::state::ExplosionStage;
@@ -146,7 +146,8 @@ pub(super) fn origin(
     };
     let video = game::state::video::Video::seeded(
         VideoMemory {
-            vram: record.vram.to_vec(),
+            vram: Vram::try_from(record.vram.to_vec())
+                .map_err(|_| data_failure(Some(record.index), "departure video origin"))?,
             oam: sprites,
             cgram,
         },

@@ -30,10 +30,10 @@ fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
             .map_err(|_| data_failure(None, "HUD record word"))?,
     ))
 }
-fn place(x: usize, y: usize) -> Place {
+fn place(x: u16, y: u16) -> Place {
     Pair {
-        x: i32::try_from(x).unwrap_or(i32::MAX),
-        y: i32::try_from(y).unwrap_or(i32::MAX),
+        x: i32::from(x),
+        y: i32::from(y),
     }
 }
 fn look(value: u16) -> Result<Look, Outcome> {
@@ -64,6 +64,8 @@ fn bitmap(wram: &[u8]) -> Result<MapCellSet, Outcome> {
         .map_err(|_| data_failure(None, "HUD explored bitmap"))?;
     let mut set = MapCellSet::default();
     for (index, byte) in bytes.iter().enumerate() {
+        let index =
+            u16::try_from(index).map_err(|_| data_failure(None, "HUD explored bitmap index"))?;
         for bit in (0..8).filter(|&bit| byte & (0x80 >> bit) != 0) {
             set.insert(place(
                 (index / 128)
@@ -179,8 +181,8 @@ pub fn decode_state(wram: &[u8]) -> Result<HudState, Outcome> {
         look(first)?,
         ColourSet::new(0).ok_or_else(|| data_failure(None, "HUD colours"))?,
     ));
-    for cell in 0_usize..96 {
-        let value = word(wram, 0xc608_usize.saturating_add(cell.saturating_mul(2)))?;
+    for cell in 0_u16..96 {
+        let value = word(wram, 0xc608_usize.saturating_add(usize::from(cell) * 2))?;
         if value & 0x2000 == 0 {
             return Err(data_failure(None, "HUD priority"));
         }
@@ -407,7 +409,7 @@ fn selection_fields(
 
 pub(crate) fn explored_bitmap(state: &HudState) -> Vec<u8> {
     let mut explored = Vec::new();
-    for index in 0_usize..256 {
+    for index in 0_u16..256 {
         let byte = (0..8).fold(0_u8, |byte, bit| {
             (byte << 1)
                 | u8::from(

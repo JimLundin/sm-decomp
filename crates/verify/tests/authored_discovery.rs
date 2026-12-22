@@ -31,10 +31,19 @@ impl Hatches {
     ) -> Result<Discovery, &'static str> {
         use data::assets::discovery::Scene;
         use data::spritemap::{Spritemap, SpritemapEntry};
-        use scenes::discovery::scene::{DiscoveryScene, ShellPictures};
-        use scenes::discovery::state::Coord;
+        use scenes::discovery::scene::{DiscoveryScene, FragmentContent, ShellPictures, Track};
+        use scenes::discovery::state::{Coord, MOST_FRAGMENTS, Offset};
         use types::program::{Program, Step};
 
+        let fragment = FragmentContent {
+            sprite: self.shell,
+            anchor: Pair {
+                x: Coord(0),
+                y: Coord(0),
+            },
+            drift: Offset(0),
+            track: Track::new(vec![Offset(1)]).ok_or("fragment track")?,
+        };
         Discovery::new(Scene {
             art: vec![Spritemap {
                 entries: vec![SpritemapEntry::default()],
@@ -48,11 +57,11 @@ impl Hatches {
                     closed: self.shell,
                     hatch,
                     spent: self.shell,
-                    scatter_at: 3,
-                    release_at: 3,
+                    scatter_at: 0,
+                    release_at: 0,
                 },
                 baby: self.baby.clone(),
-                fragments: Vec::new(),
+                fragments: vec![fragment; MOST_FRAGMENTS],
                 droplets: Vec::new(),
                 splash: Program(vec![Step::End]),
                 hatch_sound: self.hatch_sound,

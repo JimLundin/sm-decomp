@@ -30,7 +30,7 @@ pub enum Attack {
     Swoop,
 }
 
-const AFTER_FIRST_COAST: u8 = 63;
+const AFTER_FIRST_COAST: u16 = 63;
 
 pub type CoastRuns = RemainingTurns<AFTER_FIRST_COAST>;
 

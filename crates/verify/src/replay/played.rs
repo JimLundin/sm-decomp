@@ -156,11 +156,11 @@ fn seed_contents_failure(fault: played::Fault) -> Outcome {
     }
 }
 
-fn warning_vram(seed: &FrameRecord) -> Result<Vec<u16>, Outcome> {
-    if seed.vram.len() != game::state::video::VRAM_WORDS {
-        return Err(data_failure(None, "warning admitted drawing"));
-    }
-    Ok(seed.vram.to_vec())
+fn warning_vram(seed: &FrameRecord) -> Result<game::state::video::Vram, Outcome> {
+    seed.vram
+        .to_vec()
+        .try_into()
+        .map_err(|_| data_failure(None, "warning admitted drawing"))
 }
 
 pub(crate) fn open_rows<'a>(
@@ -737,7 +737,6 @@ impl<'a> Run<'a> {
             blackout: None,
             sender: shaft_sound::seed(&seed.wram)?,
             play_time: play_time::read(&seed.wram)?,
-            saved_clock_picture: played::clock_picture::ClockPicture::default(),
             room_tiles: played::ShaftBackground::Pending,
             samus: samus::seed(&seed.wram, &content.appearance)?,
             camera: camera::seed(&seed.wram, &camera::Content)?,
@@ -1531,7 +1530,7 @@ impl<'a> Run<'a> {
         }
         if expected.iter().any(|field| field.field == "ridley.phase") {
             expected.extend(ridley::expected_sounds(previous, current)?);
-            actual.extend(ridley::sounds(outputs.station.ridley.as_ref()));
+            actual.extend(ridley::sounds(outputs.station.ridley.as_ref())?);
         }
         if !Self::retiring_return(live.state) {
             expected.extend(ridley::retreat::expected(current)?);

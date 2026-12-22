@@ -3,14 +3,12 @@
 use core::num::Wrapping;
 
 use render::level_lines::{
-    BackPreparation, BackgroundPicture, EdgeDistance, FrontAlignment, FrontDeparture, FrontPicture,
-    LevelLine, LevelLines, LineAxis, PassagePicture, PictureCut, PlacedLine, RoomBlock,
+    BackPreparation, BackgroundPicture, EdgeDistance, FrontAlignment, FrontDeparture, FrontLine,
+    FrontPicture, LevelLine, LevelLines, LineAxis, PassagePicture, PictureCut, PlacedLine,
     ShaftAnchor, ShaftDeparture,
 };
 use serde::Deserialize;
 use types::{Pair, Position, Px, fixed};
-
-const UNCITED_ROOM_BLOCK: RoomBlock = Pair { x: 0, y: 0 };
 
 type Whole = [i32; 2];
 
@@ -28,21 +26,43 @@ struct Cut {
     checkpoint: Option<Checkpoint>,
     destination_form: FrontPicture,
     passage: Option<PassagePicture>,
-    service_view: Option<Whole>,
-    lines: Option<Vec<(LineAxis, u8)>>,
-    aligned_start: Option<Whole>,
-    prior_front_scroll: Option<Whole>,
+    level_lines: Option<LineOffer>,
+    departure: Option<Departure>,
     shaft_departure: Option<Whole>,
-    back_slide_view: Option<Whole>,
-    ordinary_view: Option<Whole>,
-    quake_back: Option<[i16; 2]>,
+    back_preparation: Option<BackOffer>,
     publication: Option<Publication>,
     after_alignment: Option<Whole>,
     after_anchor: Option<Whole>,
     #[serde(default)]
-    placed: Vec<(LineAxis, u16, u16)>,
+    placed: Vec<(LineAxis, [i16; 2], [u16; 2])>,
     back: Option<Vec<i32>>,
     publishable: Option<Whole>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Departure {
+    aligned_start: Whole,
+    prior_front_scroll: Whole,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LineOffer {
+    service_view: Whole,
+    lines: Vec<(LineAxis, EdgeDistance, [i16; 2])>,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum BackOffer {
+    ShaftSlide {
+        view: Whole,
+    },
+    Ordinary {
+        view: Whole,
+        quake: Option<[i16; 2]>,
+    },
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -72,51 +92,48 @@ fn position(whole: Whole) -> Position {
     }
 }
 
-fn level_lines(cut: &Cut) -> Option<LevelLines> {
-    let service_view = position(cut.service_view?);
-    let lines = cut
-        .lines
-        .as_ref()?
-        .iter()
-        .map(|&(axis, edge)| LevelLine {
-            axis,
-            first_block: UNCITED_ROOM_BLOCK,
-            edge: EdgeDistance::new(edge).unwrap(),
-        })
-        .collect();
-    Some(LevelLines {
-        service_view,
-        lines,
-    })
+impl LineOffer {
+    fn model(&self) -> LevelLines {
+        LevelLines {
+            service_view: position(self.service_view),
+            lines: self
+                .lines
+                .iter()
+                .map(|&(axis, edge, [x, y])| LevelLine {
+                    axis,
+                    first_block: Pair { x, y },
+                    edge,
+                })
+                .collect(),
+        }
+    }
 }
 
-fn back_preparation(cut: &Cut) -> Option<BackPreparation> {
-    if let Some(view) = cut.back_slide_view {
-        return Some(BackPreparation::ShaftSlide(position(view)));
+impl BackOffer {
+    fn model(&self) -> Option<BackPreparation> {
+        match *self {
+            Self::ShaftSlide { view } => Some(BackPreparation::ShaftSlide(position(view))),
+            Self::Ordinary { view, quake } => quake.map(|[x, y]| BackPreparation::Ordinary {
+                view: position(view),
+                shake: Pair { x, y },
+            }),
+        }
     }
-    let [x, y] = cut.quake_back?;
-    Some(BackPreparation::Ordinary {
-        view: position(cut.ordinary_view?),
-        shake: Pair { x, y },
-    })
 }
 
 fn picture_cut(cut: &Cut) -> PictureCut {
     PictureCut {
         form: cut.destination_form,
         passage: cut.passage.unwrap_or(PassagePicture::FollowsDestination),
-        departure: cut
-            .aligned_start
-            .zip(cut.prior_front_scroll)
-            .map(|(start, scroll)| FrontDeparture {
-                aligned_start: position(start),
-                prior_front_scroll: pixels(scroll),
-            }),
-        lines: level_lines(cut),
+        departure: cut.departure.as_ref().map(|departure| FrontDeparture {
+            aligned_start: position(departure.aligned_start),
+            prior_front_scroll: pixels(departure.prior_front_scroll),
+        }),
+        lines: cut.level_lines.as_ref().map(LineOffer::model),
         shaft_departure: cut.shaft_departure.map(|start| ShaftDeparture {
             aligned_start: position(start),
         }),
-        back: back_preparation(cut),
+        back: cut.back_preparation.as_ref().and_then(BackOffer::model),
     }
 }
 
@@ -145,12 +162,18 @@ fn run_cut(id: &str, number: usize, picture: &mut BackgroundPicture, cut: &Cut) 
     }
     let anchor = cut.after_anchor.map(|anchor| ShaftAnchor(pixels(anchor)));
     assert_eq!(picture.anchor, anchor, "{at}: anchor");
-    let placed: Vec<PlacedLine> = cut
+    let placed: Vec<FrontLine> = cut
         .placed
         .iter()
-        .map(|&(axis, x, y)| PlacedLine {
-            axis,
-            first_block: Pair { x, y },
+        .map(|&(axis, [source_x, source_y], [x, y])| FrontLine {
+            source: Pair {
+                x: source_x,
+                y: source_y,
+            },
+            destination: PlacedLine {
+                axis,
+                first_block: Pair { x, y },
+            },
         })
         .collect();
     assert_eq!(request.front_lines, placed, "{at}: placed lines");
@@ -171,6 +194,19 @@ fn run_cut(id: &str, number: usize, picture: &mut BackgroundPicture, cut: &Cut) 
             publication.scroll.map(pixels),
             "{at}: published"
         );
+    }
+}
+
+#[test]
+fn partial_picture_offers_are_rejected() {
+    for offer in [
+        "departure = { aligned_start = [0, 0] }",
+        "level_lines = { service_view = [0, 0] }",
+        r#"back_preparation = { kind = "ordinary", quake = [0, 0] }"#,
+        r#"back_preparation = { kind = "shaft_slide", view = [0, 0], quake = [0, 0] }"#,
+    ] {
+        let cut = format!("destination_form = \"Tiled\"\n{offer}");
+        assert!(toml::from_str::<Cut>(&cut).is_err(), "{offer}");
     }
 }
 

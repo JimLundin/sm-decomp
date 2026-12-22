@@ -41,7 +41,6 @@ pub enum OpeningCutRefusal {
     SceneWayOut,
     UnscheduledWayOut,
     InvalidContinuation,
-    SceneCoverage,
     WrongReport,
     MusicOffer(MusicOfferError),
 }
@@ -58,15 +57,48 @@ impl From<MusicOfferError> for OpeningCutRefusal {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OpeningCutFailure<E> {
+    Scene(E),
+    Opening(OpeningCutRefusal),
+}
+
+impl OpeningCutFailure<OpeningCutRefusal> {
+    #[must_use]
+    pub const fn refusal(self) -> OpeningCutRefusal {
+        match self {
+            Self::Scene(reason) | Self::Opening(reason) => reason,
+        }
+    }
+}
+
+impl<E> From<OpeningCutRefusal> for OpeningCutFailure<E> {
+    fn from(refusal: OpeningCutRefusal) -> Self {
+        Self::Opening(refusal)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BootProgress {
+    Running,
+    Settled,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OptionsWork {
+    Stepped(Option<OptionsExit>),
+    Dispatched(NextPiece),
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OpeningWorkReport {
-    PowerOn(Option<ModeEnd>),
+    PowerOn(BootProgress),
     Title(TitleReport),
     FileSelect {
         report: FileSelectReport,
         way_out: Option<FileSelectExit>,
     },
-    Options(Result<Option<OptionsExit>, NextPiece>),
+    Options(OptionsWork),
     OptionsLoad(LoadWorkEnd),
     Intro(IntroOpeningReport),
     Flight {

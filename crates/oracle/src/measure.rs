@@ -251,7 +251,9 @@ pub fn decompressed_size(rom: &[u8], source: u32) -> (usize, [usize; 8]) {
     let mut address = source;
     let mut next = || {
         let bank = (address >> 16) & 0x7f;
-        let offset = usize::try_from((bank << 15) | (address & 0x7fff)).unwrap_or(usize::MAX);
+        const { assert!(usize::BITS >= 22) };
+        let offset = usize::try_from((bank << 15) | (address & 0x7fff))
+            .expect("22-bit ROM offset fits usize");
         address = if address & 0xffff == 0xffff {
             ((address & 0xff_0000) + 0x1_0000) | 0x8000
         } else {

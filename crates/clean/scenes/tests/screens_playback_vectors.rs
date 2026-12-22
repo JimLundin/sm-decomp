@@ -283,10 +283,13 @@ fn scene_pad(vector: &Vector, invented: &HashMap<String, ContentRecord>) -> Scen
         };
         timeline(&vector.id, holds)
     };
-    ScenePad {
-        battle: pick(chosen.and_then(|c| c.battle.as_ref()), &fallback.battle),
-        approach: pick(chosen.and_then(|c| c.approach.as_ref()), &fallback.approach),
-        watch: pick(chosen.and_then(|c| c.watch.as_ref()), &fallback.watch),
+    match ScenePad::new(
+        pick(chosen.and_then(|c| c.battle.as_ref()), &fallback.battle),
+        pick(chosen.and_then(|c| c.approach.as_ref()), &fallback.approach),
+        pick(chosen.and_then(|c| c.watch.as_ref()), &fallback.watch),
+    ) {
+        Ok(content) => content,
+        Err(fault) => panic!("{}: invalid content: {fault:?}", vector.id),
     }
 }
 
@@ -434,35 +437,11 @@ fn every_recorded_timeline_snapshot_has_invented_holds() {
     }
 }
 
-fn check_content(id: &str, scene_pad: &ScenePad) {
-    let timelines = [&scene_pad.battle, &scene_pad.approach, &scene_pad.watch];
-    for timeline in timelines {
-        assert!(!timeline.is_empty(), "{id}: an empty timeline");
-        for hold in timeline {
-            let pressed_held = hold
-                .sample
-                .pressed
-                .members()
-                .all(|action| hold.sample.held.contains(action));
-            assert!(pressed_held, "{id}: a fresh press not held");
-        }
-    }
-    for discovery in [&scene_pad.approach, &scene_pad.watch] {
-        let last = discovery.last().map(|hold| hold.sample.held);
-        assert_eq!(
-            last,
-            Some(PadSample::walking_left().held),
-            "{id}: a discovery timeline not ending on Left"
-        );
-    }
-}
-
 #[test]
 fn every_before_state_lies_in_valid_content() {
     let invented = invented();
     for vector in vectors() {
         let scene_pad = scene_pad(&vector, &invented);
-        check_content(&vector.id, &scene_pad);
         assert!(
             scene_pad.accepts_phase(phase(&vector.id, &vector.before)),
             "{}: invalid phase",

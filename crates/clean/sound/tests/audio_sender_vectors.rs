@@ -297,6 +297,50 @@ fn check_bad_contents(id: &str, rows: &[EffectBankRow], bad: &NonEmpty<BadConten
     }
 }
 
+#[test]
+fn a_cues_occasions_share_one_checked_queue() {
+    let usual = EffectBankRow::new(
+        CueId::Land,
+        SoundGroup::Action,
+        EffectOccasion::Usual,
+        CueAllowance::One,
+    );
+    let touchdown = EffectBankRow::new(
+        CueId::Land,
+        SoundGroup::Action,
+        EffectOccasion::Touchdown,
+        CueAllowance::Three,
+    );
+    let conflicting = EffectBankRow {
+        queue: Some(SoundGroup::Ambient),
+        ..touchdown
+    };
+    for (rows, error) in [
+        ([usual, conflicting], EffectBankError::ConflictingQueue),
+        ([conflicting, usual], EffectBankError::ConflictingQueue),
+        ([usual, usual], EffectBankError::DuplicateOccasion),
+    ] {
+        assert_eq!(EffectBank::new(rows), Err(error));
+        let saved = toml::to_string(&BTreeMap::from([("bank", rows)])).unwrap();
+        assert!(toml::from_str::<BTreeMap<String, EffectBank>>(&saved).is_err());
+    }
+
+    let bank = EffectBank::new([touchdown, usual]).unwrap();
+    assert_eq!(EffectBank::new([usual, touchdown]), Ok(bank.clone()));
+    let saved = toml::to_string(&BTreeMap::from([("bank", bank.clone())])).unwrap();
+    let decoded: BTreeMap<String, EffectBank> = toml::from_str(&saved).unwrap();
+    let restored = decoded.get("bank").unwrap();
+    assert_eq!(*restored, bank);
+    assert_eq!(
+        restored.resolve(EffectOffer::usual(CueId::Land)),
+        Ok((SoundGroup::Action, CueAllowance::One)),
+    );
+    assert_eq!(
+        restored.resolve(EffectOffer::new(CueId::Land, EffectOccasion::Touchdown)),
+        Ok((SoundGroup::Action, CueAllowance::Three)),
+    );
+}
+
 fn check_bad_saves(id: &str, bank: &EffectBank, saves: &NonEmpty<BadSave>) {
     for bad in saves {
         check_bad_save(id, bank, &bad.sender, bad.refusal);

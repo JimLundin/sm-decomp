@@ -11,8 +11,8 @@ use serde::Deserialize;
 use types::{Flip, Pair};
 
 use super::{
-    FigureRows, FixtureCheck, OutcomeRow, RequestRow, WriteRow, check_writes, destination, figures,
-    fixtures, request, rules,
+    FigureRows, FixtureCheck, OutcomeRow, RequestRow, WriteRow, check_write_outcomes, check_writes,
+    destination, figures, fixtures, request, rules,
 };
 
 #[derive(Deserialize)]
@@ -117,6 +117,7 @@ fn append_group(order: &SpriteFrameOrder, cursor: &mut SlotsUsed, group: &GroupR
     match group.refusal.as_deref() {
         None => {
             let accepted = result.unwrap();
+            check_write_outcomes(requests.len(), &accepted.writes, &accepted.outcomes, id);
             assert_eq!(accepted.outcomes, outcomes(&group.outcomes), "{id}");
             check_writes(
                 &group.writes,
@@ -247,6 +248,12 @@ impl CallRow {
     }
 
     fn check_accepted(&self, accepted: &SpriteContribution, id: &str) -> SlotsUsed {
+        check_write_outcomes(
+            self.requests.len(),
+            &accepted.writes,
+            &accepted.outcomes,
+            id,
+        );
         assert_eq!(accepted.outcomes, outcomes(&self.expected_outcomes), "{id}");
         let actual: Vec<_> = accepted
             .writes

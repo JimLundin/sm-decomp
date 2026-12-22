@@ -22,8 +22,8 @@ use crate::modes::intro_cut::{
 use crate::modes::scene::{Mode, ModeEnd};
 
 pub use report::{
-    IntroCompletion, IntroOpeningReport, OpeningCutRefusal, OpeningCutReport, OpeningEvent,
-    OpeningWorkReport,
+    BootProgress, IntroCompletion, IntroOpeningReport, OpeningCutFailure, OpeningCutRefusal,
+    OpeningCutReport, OpeningEvent, OpeningWorkReport, OptionsWork,
 };
 pub use state::{
     OpeningMusicCheckpoint, OpeningMusicPass, OpeningMusicState, SavedOpeningMusicState,
@@ -54,15 +54,15 @@ pub struct OpeningMusicContext<'a> {
     pub demo: DemoPlayback,
 }
 
-pub fn take_opening_cut(
+pub fn take_opening_cut<E>(
     state: &mut OpeningMusicState,
     cut: OpeningCut<'_>,
     context: OpeningMusicContext<'_>,
-    mut work: impl FnMut(&OpeningSceneWork) -> Result<OpeningWorkReport, OpeningCutRefusal>,
-) -> Result<OpeningCutReport, OpeningCutRefusal> {
+    mut work: impl FnMut(&OpeningSceneWork) -> Result<OpeningWorkReport, E>,
+) -> Result<OpeningCutReport, OpeningCutFailure<E>> {
     let active = cut.recipient.mode();
     if matches!(cut.recipient, OpeningRecipient::Outside(_)) && active.is_opening() {
-        return Err(OpeningCutRefusal::InvalidContinuation);
+        return Err(OpeningCutRefusal::InvalidContinuation.into());
     }
     state.validate(active, context.bank)?;
     let mut run = CutRun {
@@ -88,16 +88,16 @@ enum OpeningMusicWork {
     WaitingForSet,
 }
 
-struct CutRun<'a> {
+struct CutRun<'a, E> {
     state: OpeningMusicState,
     context: OpeningMusicContext<'a>,
     active: Mode,
     events: Vec<OpeningEvent>,
-    produce: &'a mut dyn FnMut(&OpeningSceneWork) -> Result<OpeningWorkReport, OpeningCutRefusal>,
+    produce: &'a mut dyn FnMut(&OpeningSceneWork) -> Result<OpeningWorkReport, E>,
 }
 
-impl CutRun<'_> {
-    fn take(&mut self, mut cut: OpeningCut<'_>) -> Result<(), OpeningCutRefusal> {
+impl<E> CutRun<'_, E> {
+    fn take(&mut self, mut cut: OpeningCut<'_>) -> Result<(), OpeningCutFailure<E>> {
         self.check_timing(cut)?;
         if matches!(self.state.continuation, Continuation::OptionsDispatched(_)) {
             self.retire_dispatch(cut.frames.cut());
@@ -118,7 +118,7 @@ impl CutRun<'_> {
             return Ok(());
         }
         if unscheduled(cut.recipient) {
-            return Err(OpeningCutRefusal::UnscheduledWayOut);
+            return Err(OpeningCutRefusal::UnscheduledWayOut.into());
         }
         if let FrameEnd::TwoFinished([first, last]) = cut.frames {
             self.opportunity(cut, FrameEnd::OneFinished(first))?;
@@ -134,20 +134,18 @@ impl CutRun<'_> {
         self.opportunity(cut, cut.frames)
     }
 
-    fn boot(&mut self, completion: CutEnd) -> Result<OpeningRecipient, OpeningCutRefusal> {
-        let OpeningWorkReport::PowerOn(end) = self.ask(&OpeningSceneWork::PowerOn(completion))?
+    fn boot(&mut self, completion: CutEnd) -> Result<OpeningRecipient, OpeningCutFailure<E>> {
+        let OpeningWorkReport::PowerOn(progress) =
+            self.ask(&OpeningSceneWork::PowerOn(completion))?
         else {
-            return Err(OpeningCutRefusal::WrongReport);
+            return Err(OpeningCutRefusal::WrongReport.into());
         };
-        let Some(end) = end else {
+        if progress == BootProgress::Running {
             return Ok(OpeningRecipient::PowerOn);
-        };
-        if end != ModeEnd::BootSettled {
-            return Err(OpeningCutRefusal::WrongReport);
         }
-        let entry = self.route(end)?;
+        let entry = self.route(ModeEnd::BootSettled)?;
         if entry.opportunity.first_work != FirstWork::ReportCut {
-            return Err(OpeningCutRefusal::TimingCoverage);
+            return Err(OpeningCutRefusal::TimingCoverage.into());
         }
         self.admit(entry);
         Ok(OpeningRecipient::Title(TitleStage::Begun))
@@ -185,7 +183,7 @@ impl CutRun<'_> {
         &mut self,
         cut: OpeningCut<'_>,
         frame: FrameEnd,
-    ) -> Result<(), OpeningCutRefusal> {
+    ) -> Result<(), OpeningCutFailure<E>> {
         let completion = frame.cut();
         match self.state.continuation {
             Continuation::IntroPublished => self.retire_intro(completion)?,
@@ -197,13 +195,17 @@ impl CutRun<'_> {
             }
             Continuation::Ready | Continuation::Open => self.advance(cut, frame)?,
             Continuation::OptionsDispatched(_) | Continuation::FlightFinished => {
-                return Err(OpeningCutRefusal::InvalidContinuation);
+                return Err(OpeningCutRefusal::InvalidContinuation.into());
             }
         }
         Ok(())
     }
 
-    fn advance(&mut self, cut: OpeningCut<'_>, frame: FrameEnd) -> Result<(), OpeningCutRefusal> {
+    fn advance(
+        &mut self,
+        cut: OpeningCut<'_>,
+        frame: FrameEnd,
+    ) -> Result<(), OpeningCutFailure<E>> {
         let intro = self.intro_permissions(cut, frame.cut())?;
         if self.service(cut.load, frame.cut())? == OpeningMusicWork::WaitingForSet {
             return Ok(());
@@ -213,9 +215,10 @@ impl CutRun<'_> {
         if matches!(cut.frames, FrameEnd::TwoFinished(_))
             && matches!(&result, WorkResult::WayOut(_) | WorkResult::Dispatch(_))
         {
-            return Err(OpeningCutRefusal::SceneWayOut);
+            return Err(OpeningCutRefusal::SceneWayOut.into());
         }
         self.finish(frame.cut(), result)
+            .map_err(OpeningCutFailure::Opening)
     }
 
     fn intro_permissions(
@@ -276,7 +279,7 @@ impl CutRun<'_> {
     fn advance_scene(
         &mut self,
         request: Option<&OpeningSceneWork>,
-    ) -> Result<WorkResult, OpeningCutRefusal> {
+    ) -> Result<WorkResult, OpeningCutFailure<E>> {
         let Some(request) = request else {
             return Ok(WorkResult::Open);
         };
@@ -290,12 +293,10 @@ impl CutRun<'_> {
                 OpeningSceneWork::FileSelect(_),
                 OpeningWorkReport::FileSelect { report, way_out },
             ) => Ok(file_work(report.frame, way_out)),
-            (OpeningSceneWork::Options(_), OpeningWorkReport::Options(Ok(way_out))) => {
-                Ok(options_work(way_out))
-            }
-            (OpeningSceneWork::Options(_), OpeningWorkReport::Options(Err(piece))) => {
-                Ok(WorkResult::Dispatch(piece.0.file_begins()))
-            }
+            (OpeningSceneWork::Options(_), OpeningWorkReport::Options(work)) => Ok(match work {
+                OptionsWork::Stepped(way_out) => options_work(way_out),
+                OptionsWork::Dispatched(piece) => WorkResult::Dispatch(piece.0.file_begins()),
+            }),
             (OpeningSceneWork::OptionsLoad, OpeningWorkReport::OptionsLoad(ended)) => {
                 Ok(load_work(ended))
             }
@@ -305,7 +306,7 @@ impl CutRun<'_> {
                 match report.completed {
                     IntroCompletion::Completed => Ok(complete_work(end)),
                     IntroCompletion::Pending if end.is_none() => Ok(WorkResult::Open),
-                    IntroCompletion::Pending => Err(OpeningCutRefusal::WrongReport),
+                    IntroCompletion::Pending => Err(OpeningCutRefusal::WrongReport.into()),
                 }
             }
             (
@@ -323,7 +324,7 @@ impl CutRun<'_> {
                 };
                 Ok(complete_work(end))
             }
-            _ => Err(OpeningCutRefusal::WrongReport),
+            _ => Err(OpeningCutRefusal::WrongReport.into()),
         }
     }
 
@@ -331,7 +332,7 @@ impl CutRun<'_> {
         &mut self,
         cut: OpeningCut<'_>,
         completion: CutEnd,
-    ) -> Result<(), OpeningCutRefusal> {
+    ) -> Result<(), OpeningCutFailure<E>> {
         let permissions = self.intro_permissions(cut, completion)?;
         if completion == CutEnd::Finished {
             self.state.continuation = Continuation::Ready;
@@ -344,7 +345,7 @@ impl CutRun<'_> {
         Ok(())
     }
 
-    fn publish_retained(&mut self) -> Result<(), OpeningCutRefusal> {
+    fn publish_retained(&mut self) -> Result<(), OpeningCutFailure<E>> {
         let work = OpeningSceneWork::Intro {
             permissions: CutPermissions {
                 publication: Offer::Offered,
@@ -353,14 +354,14 @@ impl CutRun<'_> {
             music: self.state.music.reply(),
         };
         let OpeningWorkReport::Intro(report) = self.ask(&work)? else {
-            return Err(OpeningCutRefusal::WrongReport);
+            return Err(OpeningCutRefusal::WrongReport.into());
         };
         if report.publication != Publication::Published
             || report.completed != IntroCompletion::Pending
             || report.sample.is_some()
             || !report.offers.is_empty()
         {
-            return Err(OpeningCutRefusal::WrongReport);
+            return Err(OpeningCutRefusal::WrongReport.into());
         }
         if let Some(end) = report.checked_end()? {
             self.transfer(end)?;
@@ -453,8 +454,11 @@ impl CutRun<'_> {
         }
     }
 
-    fn ask(&mut self, request: &OpeningSceneWork) -> Result<OpeningWorkReport, OpeningCutRefusal> {
-        let report = (self.produce)(request)?;
+    fn ask(
+        &mut self,
+        request: &OpeningSceneWork,
+    ) -> Result<OpeningWorkReport, OpeningCutFailure<E>> {
+        let report = (self.produce)(request).map_err(OpeningCutFailure::Scene)?;
         self.events.push(OpeningEvent::Work(self.active));
         Ok(report)
     }

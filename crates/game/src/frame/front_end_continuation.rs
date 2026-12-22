@@ -55,7 +55,9 @@ impl Continuation {
         content: &CheckpointContent,
         boot: scenes::boot::Rules,
     ) -> Result<(), Fault> {
-        if !Video::has_valid_image(video) {
+        if !Video::has_valid_image(video)
+            || matches!(&content.scenes.actors, Some(art) if !art.encounter.scene.accepts_brain())
+        {
             return Err(Fault::CheckpointContent);
         }
         let screens = match &self.state {
@@ -95,7 +97,12 @@ impl Continuation {
             .ok_or(Fault::CheckpointContent)?;
         if matches!(&actors.battle, Some(battle) if !art.pad.accepts_phase(battle.playback.phase())
                 || !scenes::flashback::admits(&battle.encounter, &art.encounter.scene))
-            || matches!(&actors.discovery, Some(encounter) if !encounter.accepts_playback(&art.pad))
+        {
+            return Err(Fault::CheckpointContent);
+        }
+        if let Some(encounter) = &actors.discovery
+            && (!encounter.accepts_playback(&art.pad)
+                || !matches!(&art.discovery, Some(discovery) if discovery.accepts_state(encounter.encounter())))
         {
             return Err(Fault::CheckpointContent);
         }

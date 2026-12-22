@@ -36,7 +36,8 @@ fn chain(records: &[FrameRecord]) -> Vec<Vec<u8>> {
                 &mut memories,
                 MemoryRecord::at(u64::try_from(position).unwrap()),
                 &mut bytes,
-            );
+            )
+            .expect("sample record encodes");
             bytes
         })
         .collect()

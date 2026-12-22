@@ -1,7 +1,9 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use actors::slots::{Family, Placement, Slots, TurnOrder, Turned};
 use serde::Deserialize;
+
+const SPEC: &str = include_str!("../../../../docs/behaviours/enemy/actor-slots.md");
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -38,24 +40,22 @@ struct Vector {
     capacity: u8,
     take: Take,
     visit: Visit,
-    #[serde(default)]
-    before: Option<Vec<String>>,
+    before: Option<Occupancy>,
     pass: Vec<Pass>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Pass {
+    room: Option<Vec<OccupantName>>,
     #[serde(default)]
-    room: Option<Vec<String>>,
-    #[serde(default)]
-    arrivals: Vec<String>,
+    arrivals: Vec<OccupantName>,
     #[serde(default)]
     work: SlotPass,
     #[serde(default)]
-    turns: BTreeMap<String, Scripted>,
-    visits: Vec<String>,
-    after: Vec<String>,
+    turns: BTreeMap<OccupantName, Scripted>,
+    visits: Vec<OccupantName>,
+    after: Occupancy,
 }
 
 #[derive(Default, PartialEq, Eq, Deserialize)]
@@ -77,10 +77,41 @@ enum OccupantDisposition {
 struct Scripted {
     #[serde(default)]
     occupant: OccupantDisposition,
+    becomes: Option<OccupantName>,
     #[serde(default)]
-    becomes: Option<String>,
-    #[serde(default)]
-    arrivals: Vec<String>,
+    arrivals: Vec<OccupantName>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[serde(try_from = "String")]
+struct OccupantName(String);
+
+impl OccupantName {
+    fn new(name: String) -> Option<Self> {
+        if name.is_empty() {
+            None
+        } else {
+            Some(Self(name))
+        }
+    }
+}
+
+impl TryFrom<String> for OccupantName {
+    type Error = &'static str;
+
+    fn try_from(name: String) -> Result<Self, Self::Error> {
+        Self::new(name).ok_or("an occupant name cannot be empty")
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(from = "Vec<String>")]
+struct Occupancy(Vec<Option<OccupantName>>);
+
+impl From<Vec<String>> for Occupancy {
+    fn from(names: Vec<String>) -> Self {
+        Self(names.into_iter().map(OccupantName::new).collect())
+    }
 }
 
 impl Vector {
@@ -107,14 +138,13 @@ impl Vector {
         }
     }
 
-    fn pool<const N: usize>(&self) -> Result<Slots<String, N>, String> {
+    fn pool<const N: usize>(&self) -> Result<Slots<OccupantName, N>, String> {
         let Some(before) = &self.before else {
             return Ok(Slots::new(self.family()));
         };
-        let places: [Option<String>; N] = before
-            .iter()
-            .map(|name| Some(name.clone()).filter(|name| !name.is_empty()))
-            .collect::<Vec<_>>()
+        let places = before
+            .0
+            .clone()
             .try_into()
             .map_err(|_| format!("{}: before holds other than {N} slots", self.id))?;
         Ok(Slots::restored(self.family(), places))
@@ -133,14 +163,18 @@ impl Vector {
             let visits = pass.run(&mut pool);
             let at = format!("{} pass {number}", self.id);
             assert_eq!(visits, pass.visits, "{at} visits");
-            assert_eq!(occupancy(&pool), pass.after, "{at} after");
+            assert_eq!(
+                pool.places().as_slice(),
+                pass.after.0.as_slice(),
+                "{at} after"
+            );
         }
         Ok(())
     }
 }
 
 impl Pass {
-    fn run<const N: usize>(&self, pool: &mut Slots<String, N>) -> Vec<String> {
+    fn run<const N: usize>(&self, pool: &mut Slots<OccupantName, N>) -> Vec<OccupantName> {
         if let Some(room) = &self.room {
             pool.replace(room.iter().cloned());
         }
@@ -159,7 +193,10 @@ impl Pass {
     }
 }
 
-fn scripted_turn(occupant: String, script: Option<&Scripted>) -> Turned<String, Vec<String>> {
+fn scripted_turn(
+    occupant: OccupantName,
+    script: Option<&Scripted>,
+) -> Turned<OccupantName, Vec<OccupantName>> {
     let Some(script) = script else {
         return Turned {
             stays: Some(occupant),
@@ -178,17 +215,27 @@ fn scripted_turn(occupant: String, script: Option<&Scripted>) -> Turned<String, 
     }
 }
 
-fn occupancy<const N: usize>(pool: &Slots<String, N>) -> Vec<String> {
-    pool.places()
-        .iter()
-        .map(|place| place.clone().unwrap_or_default())
-        .collect()
-}
-
 #[test]
 fn every_vector_runs_through_the_store() -> Result<(), Box<dyn std::error::Error>> {
     let suite: Suite = toml::from_str(&vector_file::read("actor-slots")?)?;
-    assert_eq!(suite.vector.len(), 10);
+    let mut ids = BTreeSet::new();
+    for vector in &suite.vector {
+        assert!(
+            ids.insert(vector.id.as_str()),
+            "duplicate vector {}",
+            vector.id
+        );
+    }
+    let required = SPEC
+        .split('[')
+        .skip(1)
+        .filter_map(|part| part.split_once(']'))
+        .flat_map(|(reference, _)| reference.split(','))
+        .map(str::trim)
+        .filter(|id| id.starts_with("C-slot-"));
+    for id in required {
+        assert!(ids.contains(id), "missing required vector {id}");
+    }
     for vector in &suite.vector {
         vector.run()?;
     }

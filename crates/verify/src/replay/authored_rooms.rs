@@ -160,7 +160,7 @@ fn load_through(
     let content = |fault| played::Fault::Load(LoadFault::Content(fault));
     let loader = loader(rooms).map_err(content)?;
     let owner_sets = game::content::loader::owner_sets().map_err(content)?;
-    let ceres_colours = game::content::loader::ceres_colours(&rooms.actors);
+    let ceres_colours = game::content::loader::ceres_colours(&rooms.actors).map_err(content)?;
     let progress = session::progress::Progress::default();
     let palettes = render::Palettes {
         current: render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]),

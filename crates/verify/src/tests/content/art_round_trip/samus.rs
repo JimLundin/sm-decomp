@@ -166,7 +166,7 @@ pub(super) fn compare(
 fn uploaded(video: &Video, start: usize, span: Span, tiles: usize) -> Vec<u8> {
     assert_eq!(tiles.saturating_mul(32), span.bytes, "Samus upload length");
     let end = start.checked_add(span.bytes / 2).unwrap();
-    words(video.memory.vram[start..end].iter().copied())
+    words(video.memory.vram.as_slice()[start..end].iter().copied())
 }
 
 fn standing(

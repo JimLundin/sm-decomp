@@ -1,5 +1,9 @@
 use crate::spritemap::Spritemap;
+use render::sprite::{SpriteColourRow, SpriteFigure};
 use scenes::discovery::scene::{DiscoveryScene, SpriteRef};
+use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
+use std::sync::Arc;
 use types::program::Step;
 use types::program::clip::Clip;
 
@@ -7,28 +11,49 @@ pub type Scene = super::Scene<DiscoveryScene, Vec<Spritemap>>;
 
 impl Scene {
     pub fn validate_pictures(&self) -> Result<(), &'static str> {
+        self.prepare_pictures().map(|_| ())
+    }
+
+    pub fn prepare_pictures(&self) -> Result<BTreeMap<u16, Arc<SpriteFigure>>, &'static str> {
         let content = &self.scene;
         let shows = [&content.shell.hatch, &content.baby, &content.splash]
             .into_iter()
             .flat_map(|clip| &clip.0)
             .filter_map(picture);
-        let resolves = [content.shell.closed, content.shell.spent]
+        let sprites = [content.shell.closed, content.shell.spent]
             .into_iter()
             .chain(content.fragments.iter().map(|part| part.sprite))
             .chain(content.droplets.iter().map(|part| part.sprite))
-            .chain(shows)
-            .all(|sprite| {
-                usize::from(sprite.drawing.0) < self.art.len()
-                    && u8::try_from(sprite.palette.0)
-                        .ok()
-                        .and_then(render::sprite::SpriteColourRow::new)
-                        .is_some()
-            });
-        if resolves {
-            Ok(())
-        } else {
-            Err("discovery picture")
+            .chain(shows);
+        let mut figures = BTreeMap::new();
+        for sprite in sprites {
+            self.prepare_sprite(sprite, &mut figures)?;
         }
+        Ok(figures)
+    }
+
+    fn prepare_sprite(
+        &self,
+        sprite: SpriteRef,
+        figures: &mut BTreeMap<u16, Arc<SpriteFigure>>,
+    ) -> Result<(), &'static str> {
+        if u8::try_from(sprite.palette.0)
+            .ok()
+            .and_then(SpriteColourRow::new)
+            .is_none()
+        {
+            return Err("discovery picture");
+        }
+        if let Entry::Vacant(drawing) = figures.entry(sprite.drawing.0) {
+            let figure = self
+                .art
+                .get(usize::from(sprite.drawing.0))
+                .and_then(Spritemap::wrapping_figure)
+                .filter(|figure| !figure.pieces().is_empty())
+                .ok_or("discovery picture")?;
+            drawing.insert(Arc::new(figure));
+        }
+        Ok(())
     }
 }
 

@@ -300,7 +300,8 @@ impl core::str::FromStr for WramWord {
 
 impl WramWord {
     pub fn read(self, wram: &[u8]) -> u16 {
-        let at = usize::try_from(self.offset).unwrap_or(usize::MAX);
+        const { assert!(usize::BITS >= u32::BITS) };
+        let at = usize::try_from(self.offset).expect("u32 WRAM offset fits usize");
         match wram.get(at..).and_then(<[u8]>::first_chunk::<2>) {
             Some(pair) => u16::from_le_bytes(*pair),
             None => 0,

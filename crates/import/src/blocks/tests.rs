@@ -145,8 +145,8 @@ fn the_games_reactions_import_with_their_marks() {
     let rom = crate::rom::required_rom();
     let (reactions, places) = load_with_places(rom.lorom()).unwrap();
     assert_eq!(reactions.all().len(), ENTRIES.len());
-    for (reaction, index) in reactions.all().iter().zip(0_u16..) {
-        let id = ReactionId(index);
+    for (index, reaction) in reactions.all().iter().enumerate() {
+        let id = ReactionId(u16::try_from(index).unwrap());
         assert_eq!(reactions.named(&reaction.name), Some(id));
         assert!(matches!(
             reaction.rows.scripts[Script::Broken].0.last(),

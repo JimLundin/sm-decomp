@@ -134,6 +134,14 @@ takes = [
     { mode = "LandingLoad", report = "ZebesFlightReady", next = "Unchanged" },
 ]
 
+[[vector]]
+id = "C-boot-foreign-end"
+source = "constructed: the options scene cannot end power-on"
+entries = ["SceneContinues"]
+takes = [
+    { mode = "PowerOn", report = "NewFileReady", next = "Unchanged" },
+]
+
 # Admission-only vectors check the provider and Flow seam before Intro effects.
 # Each declaration has `new_work`, `room_advance` and `publication`, each "Offered"
 # or "Withheld". The "Finished" or "Unfinished" completion is an independent

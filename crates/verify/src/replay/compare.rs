@@ -72,6 +72,7 @@ pub(super) fn encode<T: serde::Serialize + ?Sized>(
     state: &T,
 ) -> Result<Vec<u8>, Outcome> {
     canonical::try_to_bytes(state)
+        .map(canonical::CheckpointBytes::into_vec)
         .map_err(|_| data_failure(None, &format!("canonical encoding of {field}")))
 }
 

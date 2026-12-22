@@ -2,10 +2,8 @@ use serde::{Deserialize, Serialize};
 use types::ContactBoxOffsets;
 
 use super::look::SpriteLook;
-use crate::budget::TooManyPieces;
+use crate::budget::{Pieces, TooManyPieces};
 use crate::piece::PieceOffset;
-
-const MOST_PIECES: usize = 65_535;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpritePiece {
@@ -17,22 +15,30 @@ pub struct SpritePiece {
 #[serde(try_from = "FigureContent")]
 pub struct SpriteFigure {
     pieces: Vec<SpritePiece>,
+    #[serde(skip)]
+    count: Pieces,
     contact_boxes: Vec<ContactBoxOffsets>,
 }
 
 impl SpriteFigure {
     pub const EMPTY: Self = Self {
         pieces: Vec::new(),
+        count: Pieces(0),
         contact_boxes: Vec::new(),
     };
 
     #[must_use]
     pub fn new(pieces: Vec<SpritePiece>, contact_boxes: Vec<ContactBoxOffsets>) -> Option<Self> {
-        check_count(&pieces).ok()?;
         Some(Self {
+            count: piece_count(&pieces).ok()?,
             pieces,
             contact_boxes,
         })
+    }
+
+    #[must_use]
+    pub const fn count(&self) -> Pieces {
+        self.count
     }
 
     #[must_use]
@@ -46,18 +52,16 @@ impl SpriteFigure {
     }
 
     pub fn replace_pieces(&mut self, pieces: Vec<SpritePiece>) -> Result<(), TooManyPieces> {
-        check_count(&pieces)?;
+        self.count = piece_count(&pieces)?;
         self.pieces = pieces;
         Ok(())
     }
 }
 
-const fn check_count(pieces: &[SpritePiece]) -> Result<(), TooManyPieces> {
-    if pieces.len() <= MOST_PIECES {
-        Ok(())
-    } else {
-        Err(TooManyPieces)
-    }
+fn piece_count(pieces: &[SpritePiece]) -> Result<Pieces, TooManyPieces> {
+    u16::try_from(pieces.len())
+        .map(Pieces)
+        .map_err(|_| TooManyPieces)
 }
 
 #[derive(Deserialize)]

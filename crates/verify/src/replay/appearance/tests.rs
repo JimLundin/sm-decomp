@@ -99,9 +99,9 @@ fn installed_appearance(rom: &std::path::Path) -> (AppearanceContent, Pack) {
     let dir = tempfile::tempdir().unwrap();
     let base = dir.path().join("base.sm-content");
     let look = dir.path().join("crouching.sm-look");
-    std::fs::write(&base, data::cache::encode(&assets).unwrap()).unwrap();
+    std::fs::write(&base, data::cache::encode(&assets).unwrap().as_slice()).unwrap();
     let pack = standing_pack();
-    std::fs::write(&look, canonical::try_to_bytes(&pack).unwrap()).unwrap();
+    std::fs::write(&look, canonical::try_to_bytes(&pack).unwrap().as_slice()).unwrap();
     let plain = Production::load(&base, None).unwrap();
     let mounted = Production::load(&base, Some(&look)).unwrap();
     let plain = plain.station().unwrap().content();
@@ -134,7 +134,7 @@ fn installed_appearance(rom: &std::path::Path) -> (AppearanceContent, Pack) {
     let mut wrong = pack.clone();
     for hold in [0, 11, 128, u8::MAX] {
         wrong.replacements[0].hold = hold;
-        std::fs::write(&look, canonical::try_to_bytes(&wrong).unwrap()).unwrap();
+        std::fs::write(&look, canonical::try_to_bytes(&wrong).unwrap().as_slice()).unwrap();
         assert_eq!(
             Production::load(&base, Some(&look)).err(),
             Some(game::content::LoadFault::Look(Fault::ChangedHold(
@@ -149,7 +149,7 @@ fn installed_appearance(rom: &std::path::Path) -> (AppearanceContent, Pack) {
         .expect("imported standing clip has a control row");
     let mut control = pack.clone();
     control.replacements[0].target.step = row;
-    std::fs::write(&look, canonical::try_to_bytes(&control).unwrap()).unwrap();
+    std::fs::write(&look, canonical::try_to_bytes(&control).unwrap().as_slice()).unwrap();
     assert_eq!(
         Production::load(&base, Some(&look)).err(),
         Some(game::content::LoadFault::Look(Fault::ControlStep(

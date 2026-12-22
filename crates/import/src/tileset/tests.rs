@@ -1,5 +1,5 @@
 use super::*;
-use data::assets::art::{BackgroundPriority, Colour, PaletteRow, TileRef};
+use data::assets::art::{BackgroundPriority, Cell, Colour, PaletteRow, TileRef};
 use data::assets::art::{Tile, TileSheet};
 use data::assets::tilesets::{BRINSTAR, CERES, SHARED_BLOCKS};
 use data::level::AxisFlip;
@@ -9,7 +9,7 @@ fn an_entry_is_four_little_endian_words_in_reading_order_each_a_cell() {
     use AxisFlip::{Normal, Reversed};
     use BackgroundPriority::{Behind, Front};
 
-    let looks = looks(&[1, 0x20, 2, 0x44, 3, 0x88, 4, 0xdc, 9]);
+    let looks = looks(&[1, 0x20, 2, 0x44, 3, 0x88, 4, 0xdc]).unwrap();
     let cell = |tile, palette, priority, flip_x, flip_y| Cell {
         tile: TileRef(tile),
         palette: PaletteRow(palette),
@@ -43,12 +43,13 @@ fn a_tile_takes_each_pixel_from_a_bit_of_each_of_four_planes() {
 }
 
 #[test]
-fn tiles_and_palettes_that_end_partway_are_refused() {
+fn tiles_looks_and_palettes_that_end_partway_are_refused() {
     assert_eq!(
         sheet(&[0; 32], Depth::Four).map(|sheet| sheet.0.len()),
         Some(1)
     );
     assert_eq!(sheet(&[0; 32 + 1], Depth::Four), None);
+    assert_eq!(looks(&[0; ENTRY_BYTES + 1]), None);
     assert_eq!(palettes(&[0; ROW_BYTES - 2]), None);
 }
 
@@ -124,8 +125,7 @@ fn a_tileset_palette_keeps_the_ignored_bits_in_its_exact_words_and_codec() {
     expected[2] = Colour::new(0x5a93).unwrap();
     assert_eq!(palette.rows().next().unwrap().0, expected);
     assert_eq!(palette.words().collect::<Vec<_>>(), [words]);
-    let legacy_encoding = canonical::try_to_bytes(&Vec::from([words])).unwrap();
-    assert_eq!(canonical::try_to_bytes(&palette).unwrap(), legacy_encoding);
-    let restored: PaletteSet = canonical::from_bytes(&legacy_encoding).unwrap();
+    let encoded = canonical::try_to_bytes(&palette).unwrap();
+    let restored: PaletteSet = canonical::from_bytes(&encoded).unwrap();
     assert_eq!(restored.words().collect::<Vec<_>>(), [words]);
 }

@@ -666,10 +666,10 @@ after = { phase = "Open", wait = 4, figure = { look = "Open", facing = "Right" }
 # after; instead:
 # - Every position, height and count in part 2 is a 16-bit number written in decimal.
 # - arrival (placing vectors): [x, y], her position in pixels when the arrival places the pad.
-# - pad (optional, absent when gone): wait, frames; position = [x, y], pixels; look, "First"
-#   or "Second", absent for none (spec §7, `PadLook`). cover (optional, absent when gone):
-#   [x, y], pixels. her_y: her y, px, when they run (spec §7.3). her_fraction (optional,
-#   default 0): the fraction of a pixel below her y, in 1/65,536 px, before and in shaft_after.
+# - pad (optional, absent when gone): wait in frames and position = [x, y] in pixels.
+#   An active show has a one-based row and remaining hold in frames. Look describes its figure.
+#   cover (optional): [x, y] in pixels. her_y: her y in pixels when they run (spec §7.3).
+#   her_fraction (default 0): the fraction below her y in 1/65,536 px, before and in shaft_after.
 # - shaft_after: her_y, held ("Holds" or "Free"), pad and cover as above, after one step of the pad and the
 #   cover: one run of the pad and then the cover, or the placing. drawn (optional, compared when
 #   present): the figures that step reports (spec §7.4): pad = { look, position } as above, and
@@ -736,7 +736,7 @@ entries = ["PadWaits", "PadFlickers"]
 pad = { wait = 60, position = [320, 28] }
 cover = [320, 97]
 her_y = 0
-shaft_after = { her_y = 0, held = "Holds", pad = { wait = 59, position = [320, 28], look = "First" }, cover = [320, 97], drawn = { pad = { look = "First", position = [320, 28] }, cover = [320, 97] } }
+shaft_after = { her_y = 0, held = "Holds", pad = { wait = 59, position = [320, 28], row = 1, remaining = 1, look = "First" }, cover = [320, 97], drawn = { pad = { look = "First", position = [320, 28] }, cover = [320, 97] } }
 
 # ---------------------------------------------------------------- the wait
 
@@ -748,37 +748,37 @@ entries = ["PadWaits", "PadFlickers"]
 pad = { wait = 60, position = [320, 28] }
 cover = [320, 97]
 her_y = 0
-shaft_after = { her_y = 0, held = "Holds", pad = { wait = 59, position = [320, 28], look = "First" }, cover = [320, 97] }
+shaft_after = { her_y = 0, held = "Holds", pad = { wait = 59, position = [320, 28], row = 1, remaining = 1, look = "First" }, cover = [320, 97] }
 
 [[vector]]
 # recorded case A3: counting, the first look turns to the second
 id = "E-wait-counts"
 source = "constructed"
 entries = ["PadWaits", "PadFlickers"]
-pad = { wait = 29, position = [320, 28], look = "First" }
+pad = { wait = 29, position = [320, 28], row = 1, remaining = 1, look = "First" }
 cover = [320, 97]
 her_y = 0
-shaft_after = { her_y = 0, held = "Holds", pad = { wait = 28, position = [320, 28], look = "Second" }, cover = [320, 97] }
+shaft_after = { her_y = 0, held = "Holds", pad = { wait = 28, position = [320, 28], row = 2, remaining = 1, look = "Second" }, cover = [320, 97] }
 
 [[vector]]
 # recorded case A4: wait 2 drops to 1; she doesn't move yet
 id = "E-wait-two"
 source = "constructed"
 entries = ["PadWaits", "PadFlickers"]
-pad = { wait = 2, position = [320, 28], look = "Second" }
+pad = { wait = 2, position = [320, 28], row = 2, remaining = 1, look = "Second" }
 cover = [320, 97]
 her_y = 0
-shaft_after = { her_y = 0, held = "Holds", pad = { wait = 1, position = [320, 28], look = "First" }, cover = [320, 97] }
+shaft_after = { her_y = 0, held = "Holds", pad = { wait = 1, position = [320, 28], row = 1, remaining = 1, look = "First" }, cover = [320, 97] }
 
 [[vector]]
 # recorded case A5: wait 1 runs out and the same run lowers her her first pixel
 id = "E-wait-last"
 source = "constructed"
 entries = ["PadWaits", "PadCarries", "PadFlickers"]
-pad = { wait = 1, position = [320, 28], look = "First" }
+pad = { wait = 1, position = [320, 28], row = 1, remaining = 1, look = "First" }
 cover = [320, 97]
 her_y = 0
-shaft_after = { her_y = 1, held = "Holds", pad = { wait = 0, position = [320, 28], look = "Second" }, cover = [320, 97] }
+shaft_after = { her_y = 1, held = "Holds", pad = { wait = 0, position = [320, 28], row = 2, remaining = 1, look = "Second" }, cover = [320, 97] }
 
 # ---------------------------------------------------------------- the carry
 
@@ -787,27 +787,27 @@ shaft_after = { her_y = 1, held = "Holds", pad = { wait = 0, position = [320, 28
 id = "E-carry"
 source = "constructed"
 entries = ["PadWaits", "PadCarries", "PadFlickers", "CoverHides"]
-pad = { wait = 0, position = [320, 28], look = "Second" }
+pad = { wait = 0, position = [320, 28], row = 2, remaining = 1, look = "Second" }
 cover = [320, 97]
 her_y = 1
-shaft_after = { her_y = 2, held = "Holds", pad = { wait = 0, position = [320, 29], look = "First" }, cover = [320, 97] }
+shaft_after = { her_y = 2, held = "Holds", pad = { wait = 0, position = [320, 29], row = 1, remaining = 1, look = "First" }, cover = [320, 97] }
 
 [[vector]]
 # recorded case A7: from 71 to the floor at 72; the cover sees her there and is gone
 id = "E-carry-to-floor"
 source = "constructed"
 entries = ["PadCarries", "PadFlickers", "CoverHides"]
-pad = { wait = 0, position = [320, 98], look = "Second" }
+pad = { wait = 0, position = [320, 98], row = 2, remaining = 1, look = "Second" }
 cover = [320, 97]
 her_y = 71
-shaft_after = { her_y = 72, held = "Holds", pad = { wait = 0, position = [320, 99], look = "First" } }
+shaft_after = { her_y = 72, held = "Holds", pad = { wait = 0, position = [320, 99], row = 1, remaining = 1, look = "First" } }
 
 [[vector]]
 # recorded case A8: at the floor, the pad leaves her there, ends and lets her go
 id = "E-floor"
 source = "constructed"
 entries = ["PadCarries"]
-pad = { wait = 0, position = [320, 99], look = "First" }
+pad = { wait = 0, position = [320, 99], row = 1, remaining = 1, look = "First" }
 her_y = 72
 shaft_after = { her_y = 72, held = "Free" }
 
@@ -816,18 +816,18 @@ shaft_after = { her_y = 72, held = "Free" }
 id = "E-carry-fraction"
 source = "constructed"
 entries = ["PadCarries", "PadFlickers"]
-pad = { wait = 0, position = [320, 40], look = "First" }
+pad = { wait = 0, position = [320, 40], row = 1, remaining = 1, look = "First" }
 cover = [320, 97]
 her_y = 12
 her_fraction = 40960
-shaft_after = { her_y = 13, her_fraction = 40960, held = "Holds", pad = { wait = 0, position = [320, 40], look = "Second" }, cover = [320, 97] }
+shaft_after = { her_y = 13, her_fraction = 40960, held = "Holds", pad = { wait = 0, position = [320, 40], row = 2, remaining = 1, look = "Second" }, cover = [320, 97] }
 
 [[vector]]
 # set on the floor: her fraction of a pixel stays
 id = "E-floor-fraction"
 source = "constructed"
 entries = ["PadCarries"]
-pad = { wait = 0, position = [320, 99], look = "First" }
+pad = { wait = 0, position = [320, 99], row = 1, remaining = 1, look = "First" }
 her_y = 75
 her_fraction = 1
 shaft_after = { her_y = 72, her_fraction = 1, held = "Free" }
@@ -837,7 +837,7 @@ shaft_after = { her_y = 72, her_fraction = 1, held = "Free" }
 id = "E-below-floor"
 source = "constructed"
 entries = ["PadCarries", "CoverHides"]
-pad = { wait = 0, position = [320, 283], look = "First" }
+pad = { wait = 0, position = [320, 283], row = 1, remaining = 1, look = "First" }
 cover = [320, 97]
 her_y = 256
 shaft_after = { her_y = 72, held = "Free" }
@@ -847,7 +847,7 @@ shaft_after = { her_y = 72, held = "Free" }
 id = "E-wrap-below"
 source = "constructed"
 entries = ["PadCarries"]
-pad = { wait = 0, position = [320, 32866], look = "Second" }
+pad = { wait = 0, position = [320, 32866], row = 2, remaining = 1, look = "Second" }
 her_y = 32839
 shaft_after = { her_y = 72, held = "Free" }
 
@@ -856,9 +856,9 @@ shaft_after = { her_y = 72, held = "Free" }
 id = "E-wrap-above"
 source = "constructed"
 entries = ["PadCarries", "PadFlickers"]
-pad = { wait = 0, position = [320, 32867], look = "Second" }
+pad = { wait = 0, position = [320, 32867], row = 2, remaining = 1, look = "Second" }
 her_y = 32840
-shaft_after = { her_y = 32841, held = "Holds", pad = { wait = 0, position = [320, 32868], look = "First" } }
+shaft_after = { her_y = 32841, held = "Holds", pad = { wait = 0, position = [320, 32868], row = 1, remaining = 1, look = "First" } }
 
 [[vector]]
 # floor 40: at 40 the pad lets her go (with 72 it would lower her)
@@ -866,7 +866,7 @@ id = "E-floor-adjusted"
 source = "constructed"
 entries = ["PadCarries"]
 rules = { floor = 40 }
-pad = { wait = 0, position = [320, 67], look = "First" }
+pad = { wait = 0, position = [320, 67], row = 1, remaining = 1, look = "First" }
 her_y = 40
 shaft_after = { her_y = 40, held = "Free" }
 
@@ -876,10 +876,10 @@ id = "E-floor-adjusted-above"
 source = "constructed"
 entries = ["PadCarries", "CoverHides"]
 rules = { floor = 40 }
-pad = { wait = 0, position = [320, 66], look = "First" }
+pad = { wait = 0, position = [320, 66], row = 1, remaining = 1, look = "First" }
 cover = [320, 97]
 her_y = 39
-shaft_after = { her_y = 40, held = "Holds", pad = { wait = 0, position = [320, 67], look = "Second" } }
+shaft_after = { her_y = 40, held = "Holds", pad = { wait = 0, position = [320, 67], row = 2, remaining = 1, look = "Second" } }
 
 # ---------------------------------------------------------------- the cover alone
 
@@ -1029,9 +1029,8 @@ lights_after = { step = 4, platform = "Second" }
 #   - Otherwise one run of him and the baby: ridley = { phase, wait, look, position }: phase
 #     "Holding", "Waiting" or "Awake"; wait, frames, "Waiting" only; look "Rest", absent for none;
 #     position = [x, y], pixels, 16-bit, in decimal as in part 2. baby = { routine, step,
-#     runs }: routine "New" (no step or runs), "Fidget" (step 0 to 7) or "Glow" (step 0 to 11);
-#     runs, the runs it has shown its
-#     figure, 1 up to the figure's length. passing (default "Clear"): "UnderWay" for a door's passage
+#     hold }: routine "New" (no step or hold), "Fidget" (step 0 to 7) or "Glow" (step 0 to 11);
+#     hold counts remaining runs on the show. passing (default "Clear"): "UnderWay" for a door's passage
 #     under way as he runs. random (optional, default 0x0000): as the doors read it.
 #   - ridley_after: present (placing only, "Present" or "Absent"); phase, wait, look, position as above; baby =
 #     { routine, step, runs, look, position } (look "First", "Second" or "Third", absent with
@@ -1406,7 +1405,7 @@ id = "K-held-elsewhere"
 source = "constructed"
 entries = ["BabyHeld"]
 ridley = { phase = "Holding", look = "Rest", position = [512, 65520] }
-baby = { routine = "Fidget", step = 2, runs = 3 }
+baby = { routine = "Fidget", step = 2, hold = 8 }
 passing = "UnderWay"
 ridley_after = { phase = "Holding", look = "Rest", position = [512, 65520], baby = { routine = "Fidget", step = 2, runs = 4, look = "Third", position = [496, 6] }, visibility = "Shown", solidity = "Passable", cry = "Quiet" }
 
@@ -1416,7 +1415,7 @@ id = "K-first-wait"
 source = "constructed"
 entries = ["RidleyWaits", "BabyFidgets"]
 ridley = { phase = "Holding", look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 1, runs = 5 }
+baby = { routine = "Fidget", step = 1, hold = 6 }
 random = 0xFA6A
 ridley_after = { phase = "Waiting", wait = 511, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 1, runs = 6, look = "Second", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet" }
 
@@ -1426,7 +1425,7 @@ id = "K-wait-counts"
 source = "constructed"
 entries = ["RidleyWaits", "BabyFidgets"]
 ridley = { phase = "Waiting", wait = 511, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 1, runs = 6 }
+baby = { routine = "Fidget", step = 1, hold = 5 }
 random = 0xE523
 ridley_after = { phase = "Waiting", wait = 510, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 1, runs = 7, look = "Second", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet" }
 
@@ -1436,7 +1435,7 @@ id = "K-wake"
 source = "constructed"
 entries = ["RidleyWaits"]
 ridley = { phase = "Waiting", wait = 0, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 6, runs = 5 }
+baby = { routine = "Fidget", step = 6, hold = 6 }
 random = 0xC825
 ridley_after = { phase = "Awake", look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 6, runs = 6, look = "Third", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet" }
 
@@ -1447,7 +1446,7 @@ source = "constructed"
 entries = ["RidleyWaits"]
 rules = { wake = 10 }
 ridley = { phase = "Holding", look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 0, runs = 1 }
+baby = { routine = "Fidget", step = 0, hold = 10 }
 ridley_after = { phase = "Waiting", wait = 9, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 2, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet" }
 
 [[vector]]
@@ -1457,7 +1456,7 @@ source = "constructed"
 entries = ["RidleyWaits"]
 rules = { wake = 1 }
 ridley = { phase = "Holding", look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 0, runs = 1 }
+baby = { routine = "Fidget", step = 0, hold = 10 }
 ridley_after = { phase = "Waiting", wait = 0, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 2, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet" }
 
 [[vector]]
@@ -1466,7 +1465,7 @@ id = "K-fidget-next"
 source = "constructed"
 entries = ["BabyFidgets"]
 ridley = { phase = "Waiting", wait = 507, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 1, runs = 10 }
+baby = { routine = "Fidget", step = 1, hold = 1 }
 random = 0x10D4
 ridley_after = { phase = "Waiting", wait = 506, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 2, runs = 1, look = "Third", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet" }
 
@@ -1476,7 +1475,7 @@ id = "K-calm"
 source = "constructed"
 entries = ["BabyCries", "BabyFidgets"]
 ridley = { phase = "Waiting", wait = 447, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 7, runs = 10 }
+baby = { routine = "Fidget", step = 7, hold = 1 }
 random = 0x1BB5
 ridley_after = { phase = "Waiting", wait = 446, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 1, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet" }
 
@@ -1486,7 +1485,7 @@ id = "K-cries"
 source = "constructed"
 entries = ["BabyCries"]
 ridley = { phase = "Waiting", wait = 367, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 7, runs = 10 }
+baby = { routine = "Fidget", step = 7, hold = 1 }
 random = 0x667A
 ridley_after = { phase = "Waiting", wait = 366, look = "Rest", position = [186, 169], baby = { routine = "Glow", step = 0, runs = 1, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Cries", colours = "Glow1" }
 
@@ -1496,7 +1495,7 @@ id = "K-glow-counts"
 source = "constructed"
 entries = ["BabyCries", "BabyFidgets"]
 ridley = { phase = "Waiting", wait = 300, look = "Rest", position = [186, 169] }
-baby = { routine = "Glow", step = 4, runs = 1 }
+baby = { routine = "Glow", step = 4, hold = 2 }
 ridley_after = { phase = "Waiting", wait = 299, look = "Rest", position = [186, 169], baby = { routine = "Glow", step = 4, runs = 2, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet" }
 
 [[vector]]
@@ -1505,7 +1504,7 @@ id = "K-glow-next"
 source = "constructed"
 entries = ["BabyCries"]
 ridley = { phase = "Waiting", wait = 361, look = "Rest", position = [186, 169] }
-baby = { routine = "Glow", step = 0, runs = 6 }
+baby = { routine = "Glow", step = 0, hold = 1 }
 random = 0xFDE1
 ridley_after = { phase = "Waiting", wait = 360, look = "Rest", position = [186, 169], baby = { routine = "Glow", step = 1, runs = 1, look = "Second", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", colours = "Glow2" }
 
@@ -1515,7 +1514,7 @@ id = "K-glow-last"
 source = "constructed"
 entries = ["BabyCries"]
 ridley = { phase = "Waiting", wait = 305, look = "Rest", position = [186, 169] }
-baby = { routine = "Glow", step = 11, runs = 9 }
+baby = { routine = "Glow", step = 11, hold = 1 }
 ridley_after = { phase = "Waiting", wait = 304, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 1, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", colours = "Rest" }
 
 # ================================================================ part 4a: Ceres Ridley wakes
@@ -1526,8 +1525,9 @@ ridley_after = { phase = "Waiting", wait = 304, look = "Rest", position = [186, 
 #   the eye's colour set it names (0 up); body_sets, how many colour sets the body's fade has.
 # - ridley.phase and ridley_after.phase also "Awake" (part 3's: no step shown), "EyeFading"
 #   (steps: the eye's steps shown), "BodyFading" (sets: the body's sets shown; runs: the runs
-#   since its last set), "ReadyToRoar" (wait), "Roaring" (wait; figure, 1 to 5; figure_runs, its
-#   runs shown, absent for figure 5) and, in ridley_after only, "TakingOff" (no look: part 4c's).
+#   since its last set), "ReadyToRoar" (wait), and "Roaring" (wait and a named roar show with
+#   its remaining hold, omitted for the settled show). ridley_after records the roar's figure
+#   and elapsed runs or the "TakingOff" handoff.
 # - look also "Open" or "Wide".
 # - ridley_after also holds: tangible, moving, roaring, music (the fight's music asked for) and
 #   roar (the roar's sound asked for, queue limit 6), named outcomes; eye_colours, the number of the eye's
@@ -1548,7 +1548,7 @@ source = "constructed"
 entries = ["EyeFadesIn"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 ridley = { phase = "Awake", look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 6, runs = 6 }
+baby = { routine = "Fidget", step = 6, hold = 5 }
 random = 0xE9CA
 ridley_after = { phase = "EyeFading", steps = 1, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 6, runs = 7, look = "Third", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Untouchable", moving = "Still", roaring = "Quiet", music = "Quiet", roar = "Quiet", eye_colours = 3 }
 
@@ -1559,7 +1559,7 @@ source = "constructed"
 entries = ["EyeFadesIn"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 ridley = { phase = "EyeFading", steps = 1, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 6, runs = 7 }
+baby = { routine = "Fidget", step = 6, hold = 4 }
 random = 0x9203
 ridley_after = { phase = "EyeFading", steps = 2, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 6, runs = 8, look = "Third", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Untouchable", moving = "Still", roaring = "Quiet", music = "Quiet", roar = "Quiet", eye_colours = 2 }
 
@@ -1570,7 +1570,7 @@ source = "constructed"
 entries = ["EyeFadesIn"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 ridley = { phase = "EyeFading", steps = 3, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 2, runs = 5 }
+baby = { routine = "Fidget", step = 2, hold = 6 }
 ridley_after = { phase = "EyeFading", steps = 4, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 2, runs = 6, look = "Third", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Untouchable", moving = "Still", roaring = "Quiet", music = "Quiet", roar = "Quiet", eye_colours = 1 }
 
 [[vector]]
@@ -1580,7 +1580,7 @@ source = "constructed"
 entries = ["EyeFadesIn"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 ridley = { phase = "EyeFading", steps = 4, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 4, runs = 9 }
+baby = { routine = "Fidget", step = 4, hold = 2 }
 random = 0x6CEF
 ridley_after = { phase = "EyeFading", steps = 5, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 4, runs = 10, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Untouchable", moving = "Still", roaring = "Quiet", music = "Quiet", roar = "Quiet", eye_colours = 0 }
 
@@ -1591,7 +1591,7 @@ source = "constructed"
 entries = ["EyeFadesIn"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 ridley = { phase = "EyeFading", steps = 5, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 4, runs = 10 }
+baby = { routine = "Fidget", step = 4, hold = 1 }
 random = 0x21BC
 ridley_after = { phase = "BodyFading", sets = 0, runs = 0, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 5, runs = 1, look = "Second", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Untouchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet" }
 
@@ -1602,7 +1602,7 @@ source = "constructed"
 entries = ["EyeFadesIn"]
 content = { eye_steps = [2], body_sets = 4 }
 ridley = { phase = "Awake", look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 0, runs = 1 }
+baby = { routine = "Fidget", step = 0, hold = 10 }
 ridley_after = { phase = "EyeFading", steps = 1, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 2, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Untouchable", moving = "Still", roaring = "Quiet", music = "Quiet", roar = "Quiet", eye_colours = 2 }
 
 [[vector]]
@@ -1612,7 +1612,7 @@ source = "constructed"
 entries = ["EyeFadesIn"]
 content = { eye_steps = [2], body_sets = 4 }
 ridley = { phase = "EyeFading", steps = 1, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 0, runs = 2 }
+baby = { routine = "Fidget", step = 0, hold = 9 }
 ridley_after = { phase = "BodyFading", sets = 0, runs = 0, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 3, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Untouchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet" }
 
 [[vector]]
@@ -1622,7 +1622,7 @@ source = "constructed"
 entries = ["BodyFadesIn"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 ridley = { phase = "BodyFading", sets = 0, runs = 0, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 5, runs = 1 }
+baby = { routine = "Fidget", step = 5, hold = 10 }
 random = 0xA9BD
 ridley_after = { phase = "BodyFading", sets = 0, runs = 1, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 5, runs = 2, look = "Second", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Untouchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet" }
 
@@ -1633,7 +1633,7 @@ source = "constructed"
 entries = ["BodyFadesIn"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 ridley = { phase = "BodyFading", sets = 0, runs = 1, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 5, runs = 2 }
+baby = { routine = "Fidget", step = 5, hold = 9 }
 random = 0x51C2
 ridley_after = { phase = "BodyFading", sets = 1, runs = 0, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 5, runs = 3, look = "Second", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Untouchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", body_colours = 1 }
 
@@ -1644,7 +1644,7 @@ source = "constructed"
 entries = ["BodyFadesIn"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 ridley = { phase = "BodyFading", sets = 2, runs = 1, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 7, runs = 10 }
+baby = { routine = "Fidget", step = 7, hold = 1 }
 random = 0x945F
 ridley_after = { phase = "BodyFading", sets = 3, runs = 0, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 1, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Untouchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", body_colours = 3 }
 
@@ -1655,7 +1655,7 @@ source = "constructed"
 entries = ["BodyFadesIn", "EyeFadesIn"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 ridley = { phase = "BodyFading", sets = 3, runs = 1, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 0, runs = 2 }
+baby = { routine = "Fidget", step = 0, hold = 9 }
 ridley_after = { phase = "ReadyToRoar", wait = 4, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 3, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Theme", roar = "Quiet", body_colours = 4 }
 
 [[vector]]
@@ -1666,7 +1666,7 @@ entries = ["BodyFadesIn"]
 rules = { pace = 3 }
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 ridley = { phase = "BodyFading", sets = 1, runs = 1, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 3, runs = 4 }
+baby = { routine = "Fidget", step = 3, hold = 7 }
 ridley_after = { phase = "BodyFading", sets = 1, runs = 2, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 3, runs = 5, look = "Second", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Untouchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet" }
 
 [[vector]]
@@ -1677,7 +1677,7 @@ entries = ["BodyFadesIn"]
 rules = { pace = 3 }
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 ridley = { phase = "BodyFading", sets = 1, runs = 2, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 3, runs = 5 }
+baby = { routine = "Fidget", step = 3, hold = 6 }
 ridley_after = { phase = "BodyFading", sets = 2, runs = 0, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 3, runs = 6, look = "Second", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Untouchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", body_colours = 2 }
 
 [[vector]]
@@ -1688,7 +1688,7 @@ entries = ["BodyFadesIn"]
 rules = { pace = 3 }
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 ridley = { phase = "BodyFading", sets = 3, runs = 2, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 3, runs = 6 }
+baby = { routine = "Fidget", step = 3, hold = 5 }
 ridley_after = { phase = "ReadyToRoar", wait = 4, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 3, runs = 7, look = "Second", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Theme", roar = "Quiet", body_colours = 4 }
 
 [[vector]]
@@ -1699,7 +1699,7 @@ entries = ["BodyFadesIn"]
 rules = { pace = 1 }
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 ridley = { phase = "BodyFading", sets = 0, runs = 0, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 1, runs = 1 }
+baby = { routine = "Fidget", step = 1, hold = 10 }
 ridley_after = { phase = "BodyFading", sets = 1, runs = 0, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 1, runs = 2, look = "Second", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Untouchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", body_colours = 1 }
 
 [[vector]]
@@ -1709,7 +1709,7 @@ source = "constructed"
 entries = ["ReadyToRoar", "EyeFadesIn"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 ridley = { phase = "ReadyToRoar", wait = 4, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 0, runs = 3 }
+baby = { routine = "Fidget", step = 0, hold = 8 }
 random = 0x9372
 ridley_after = { phase = "ReadyToRoar", wait = 3, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 4, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet" }
 
@@ -1720,7 +1720,7 @@ source = "constructed"
 entries = ["ReadyToRoar"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 ridley = { phase = "ReadyToRoar", wait = 1, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 0, runs = 6 }
+baby = { routine = "Fidget", step = 0, hold = 5 }
 random = 0x1FB9
 ridley_after = { phase = "ReadyToRoar", wait = 0, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 7, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet" }
 
@@ -1731,7 +1731,7 @@ source = "constructed"
 entries = ["ReadyToRoar"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 ridley = { phase = "ReadyToRoar", wait = 0, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 0, runs = 7 }
+baby = { routine = "Fidget", step = 0, hold = 4 }
 random = 0x9FAE
 ridley_after = { phase = "Roaring", wait = 252, figure = 1, figure_runs = 1, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 8, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet" }
 
@@ -1741,8 +1741,8 @@ id = "F-roar-counts"
 source = "constructed"
 entries = ["Roars"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 252, figure = 1, figure_runs = 1, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 0, runs = 8 }
+ridley = { phase = "Roaring", wait = 252, show = { program = "Roar", row = "Waiting", hold = 6 }, look = "Rest", position = [186, 169] }
+baby = { routine = "Fidget", step = 0, hold = 3 }
 random = 0x1F77
 ridley_after = { phase = "Roaring", wait = 251, figure = 1, figure_runs = 2, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 9, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet" }
 
@@ -1752,8 +1752,8 @@ id = "F-roar-opens"
 source = "constructed"
 entries = ["Roars"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 247, figure = 1, figure_runs = 6, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 1, runs = 3 }
+ridley = { phase = "Roaring", wait = 247, show = { program = "Roar", row = "Waiting", hold = 1 }, look = "Rest", position = [186, 169] }
+baby = { routine = "Fidget", step = 1, hold = 8 }
 random = 0x5880
 ridley_after = { phase = "Roaring", wait = 246, figure = 2, figure_runs = 1, look = "Open", position = [186, 169], baby = { routine = "Fidget", step = 1, runs = 4, look = "Second", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Roaring", music = "Quiet", roar = "Roars" }
 
@@ -1763,8 +1763,8 @@ id = "F-roar-wide"
 source = "constructed"
 entries = ["Roars"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 239, figure = 2, figure_runs = 8, look = "Open", position = [186, 169] }
-baby = { routine = "Fidget", step = 2, runs = 1 }
+ridley = { phase = "Roaring", wait = 239, show = { program = "Roar", row = "Opening", hold = 1 }, look = "Open", position = [186, 169] }
+baby = { routine = "Fidget", step = 2, hold = 10 }
 random = 0x1578
 ridley_after = { phase = "Roaring", wait = 238, figure = 3, figure_runs = 1, look = "Wide", position = [186, 169], baby = { routine = "Fidget", step = 2, runs = 2, look = "Third", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Roaring", music = "Quiet", roar = "Quiet" }
 
@@ -1774,8 +1774,8 @@ id = "F-roar-wide-counts"
 source = "constructed"
 entries = ["Roars"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 167, figure = 3, figure_runs = 72, look = "Wide", position = [186, 169] }
-baby = { routine = "Fidget", step = 1, runs = 3 }
+ridley = { phase = "Roaring", wait = 167, show = { program = "Roar", row = "Wide", hold = 25 }, look = "Wide", position = [186, 169] }
+baby = { routine = "Fidget", step = 1, hold = 8 }
 random = 0xD9A1
 ridley_after = { phase = "Roaring", wait = 166, figure = 3, figure_runs = 73, look = "Wide", position = [186, 169], baby = { routine = "Fidget", step = 1, runs = 4, look = "Second", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Roaring", music = "Quiet", roar = "Quiet" }
 
@@ -1785,8 +1785,8 @@ id = "F-roar-shuts"
 source = "constructed"
 entries = ["Roars"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 143, figure = 3, figure_runs = 96, look = "Wide", position = [186, 169] }
-baby = { routine = "Fidget", step = 3, runs = 7 }
+ridley = { phase = "Roaring", wait = 143, show = { program = "Roar", row = "Wide", hold = 1 }, look = "Wide", position = [186, 169] }
+baby = { routine = "Fidget", step = 3, hold = 4 }
 random = 0x4529
 ridley_after = { phase = "Roaring", wait = 142, figure = 4, figure_runs = 1, look = "Open", position = [186, 169], baby = { routine = "Fidget", step = 3, runs = 8, look = "Second", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Roaring", music = "Quiet", roar = "Quiet" }
 
@@ -1796,8 +1796,8 @@ id = "F-roar-rests"
 source = "constructed"
 entries = ["Roars"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 135, figure = 4, figure_runs = 8, look = "Open", position = [186, 169] }
-baby = { routine = "Fidget", step = 4, runs = 5 }
+ridley = { phase = "Roaring", wait = 135, show = { program = "Roar", row = "Closing", hold = 1 }, look = "Open", position = [186, 169] }
+baby = { routine = "Fidget", step = 4, hold = 6 }
 random = 0xD301
 ridley_after = { phase = "Roaring", wait = 134, figure = 5, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 4, runs = 6, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet" }
 
@@ -1807,8 +1807,8 @@ id = "F-roar-held"
 source = "constructed"
 entries = ["Roars"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 134, figure = 5, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 4, runs = 6 }
+ridley = { phase = "Roaring", wait = 134, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [186, 169] }
+baby = { routine = "Fidget", step = 4, hold = 5 }
 random = 0x2016
 ridley_after = { phase = "Roaring", wait = 133, figure = 5, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 4, runs = 7, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet" }
 
@@ -1818,8 +1818,8 @@ id = "F-roar-last"
 source = "constructed"
 entries = ["Roars"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 1, figure = 5, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 3, runs = 7 }
+ridley = { phase = "Roaring", wait = 1, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [186, 169] }
+baby = { routine = "Fidget", step = 3, hold = 4 }
 random = 0xA8EE
 ridley_after = { phase = "Roaring", wait = 0, figure = 5, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 3, runs = 8, look = "Second", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet" }
 
@@ -1829,8 +1829,8 @@ id = "F-roar-flies"
 source = "constructed"
 entries = ["Roars"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 0, figure = 5, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 3, runs = 8 }
+ridley = { phase = "Roaring", wait = 0, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [186, 169] }
+baby = { routine = "Fidget", step = 3, hold = 3 }
 random = 0x4DB7
 ridley_after = { phase = "TakingOff", position = [186, 169], baby = { routine = "Fidget", step = 3, runs = 9, look = "Second", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet" }
 
@@ -1840,8 +1840,8 @@ id = "F-roar-flies-early"
 source = "constructed"
 entries = ["Roars"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 0, figure = 3, figure_runs = 10, look = "Wide", position = [186, 169] }
-baby = { routine = "Fidget", step = 2, runs = 2 }
+ridley = { phase = "Roaring", wait = 0, show = { program = "Roar", row = "Wide", hold = 87 }, look = "Wide", position = [186, 169] }
+baby = { routine = "Fidget", step = 2, hold = 9 }
 ridley_after = { phase = "TakingOff", position = [186, 169], baby = { routine = "Fidget", step = 2, runs = 3, look = "Third", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet" }
 
 [[vector]]
@@ -1850,8 +1850,8 @@ id = "F-baby-cries"
 source = "constructed"
 entries = ["Roars", "BabyCries", "BabyFidgets"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 100, figure = 5, look = "Rest", position = [186, 169] }
-baby = { routine = "Fidget", step = 7, runs = 10 }
+ridley = { phase = "Roaring", wait = 100, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [186, 169] }
+baby = { routine = "Fidget", step = 7, hold = 1 }
 random = 0xFC6C
 ridley_after = { phase = "Roaring", wait = 99, figure = 5, look = "Rest", position = [186, 169], baby = { routine = "Glow", step = 0, runs = 1, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Cries", colours = "Glow1", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet" }
 
@@ -1893,7 +1893,7 @@ source = "constructed"
 entries = ["TailAtRest", "TailHits"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 ridley = { phase = "EyeFading", steps = 5, look = "Rest", position = [186, 169], curl = 16 }
-baby = { routine = "Fidget", step = 4, runs = 10 }
+baby = { routine = "Fidget", step = 4, hold = 1 }
 random = 0x21BC
 her = { position = [207, 192], body = [5, 16], protection = 0 }
 ridley_after = { phase = "BodyFading", sets = 0, runs = 0, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 5, runs = 1, look = "Second", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Untouchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", curl = 16, tail = [218, 185] }
@@ -1905,7 +1905,7 @@ source = "constructed"
 entries = ["TailAtRest", "TailHits"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 ridley = { phase = "BodyFading", sets = 3, runs = 0, look = "Rest", position = [186, 169], curl = 16 }
-baby = { routine = "Fidget", step = 0, runs = 1 }
+baby = { routine = "Fidget", step = 0, hold = 10 }
 random = 0xE6EC
 her = { position = [216, 192], body = [5, 16], protection = 0 }
 ridley_after = { phase = "BodyFading", sets = 3, runs = 1, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 2, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Untouchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", curl = 16, tail = [218, 185] }
@@ -1917,7 +1917,7 @@ source = "constructed"
 entries = ["TailHits", "TailAtRest"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 ridley = { phase = "BodyFading", sets = 3, runs = 1, look = "Rest", position = [186, 169], curl = 16 }
-baby = { routine = "Fidget", step = 0, runs = 2 }
+baby = { routine = "Fidget", step = 0, hold = 9 }
 her = { position = [216, 192], body = [5, 16], protection = 0 }
 ridley_after = { phase = "ReadyToRoar", wait = 4, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 3, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Theme", roar = "Quiet", body_colours = 4, curl = 16, tail = [218, 185], hit = { side = "Left", push = 5 } }
 
@@ -1927,8 +1927,8 @@ id = "T-protected"
 source = "constructed"
 entries = ["TailHits"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 163, figure = 3, figure_runs = 76, look = "Wide", position = [186, 169], curl = 16 }
-baby = { routine = "Fidget", step = 1, runs = 7 }
+ridley = { phase = "Roaring", wait = 163, show = { program = "Roar", row = "Wide", hold = 21 }, look = "Wide", position = [186, 169], curl = 16 }
+baby = { routine = "Fidget", step = 1, hold = 4 }
 random = 0xF86D
 her = { position = [216, 187], body = [5, 21], protection = 1 }
 ridley_after = { phase = "Roaring", wait = 162, figure = 3, figure_runs = 77, look = "Wide", position = [186, 169], baby = { routine = "Fidget", step = 1, runs = 8, look = "Second", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Roaring", music = "Quiet", roar = "Quiet", curl = 16, tail = [218, 185] }
@@ -1939,8 +1939,8 @@ id = "T-hit-right"
 source = "constructed"
 entries = ["TailHits"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 162, figure = 3, figure_runs = 77, look = "Wide", position = [186, 169], curl = 16 }
-baby = { routine = "Fidget", step = 1, runs = 8 }
+ridley = { phase = "Roaring", wait = 162, show = { program = "Roar", row = "Wide", hold = 20 }, look = "Wide", position = [186, 169], curl = 16 }
+baby = { routine = "Fidget", step = 1, hold = 3 }
 random = 0xDB32
 her = { position = [220, 187], body = [5, 21], protection = 0 }
 ridley_after = { phase = "Roaring", wait = 161, figure = 3, figure_runs = 78, look = "Wide", position = [186, 169], baby = { routine = "Fidget", step = 1, runs = 9, look = "Second", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Roaring", music = "Quiet", roar = "Quiet", curl = 16, tail = [218, 185], hit = { side = "Right", push = 5 } }
@@ -1951,8 +1951,8 @@ id = "T-hit-jumping"
 source = "constructed"
 entries = ["TailHits"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 66, figure = 5, look = "Rest", position = [186, 169], curl = 16 }
-baby = { routine = "Glow", step = 8, runs = 2 }
+ridley = { phase = "Roaring", wait = 66, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [186, 169], curl = 16 }
+baby = { routine = "Glow", step = 8, hold = 5 }
 random = 0x228B
 her = { position = [234, 159], body = [5, 19], protection = 0 }
 ridley_after = { phase = "Roaring", wait = 65, figure = 5, look = "Rest", position = [186, 169], baby = { routine = "Glow", step = 8, runs = 3, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", curl = 16, tail = [218, 185], hit = { side = "Right", push = 5 } }
@@ -1964,7 +1964,7 @@ source = "constructed"
 entries = ["TailHits"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 ridley = { phase = "ReadyToRoar", wait = 2, look = "Rest", position = [186, 169], curl = 16 }
-baby = { routine = "Fidget", step = 0, runs = 1 }
+baby = { routine = "Fidget", step = 0, hold = 10 }
 her = { position = [210, 190], body = [5, 16], protection = 0 }
 ridley_after = { phase = "ReadyToRoar", wait = 1, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 2, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", curl = 16, tail = [218, 185], hit = { side = "Left", push = 5 } }
 
@@ -1974,8 +1974,8 @@ id = "T-reach-x-edge"
 source = "constructed"
 entries = ["TailHits"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 120, figure = 5, look = "Rest", position = [186, 169], curl = 16 }
-baby = { routine = "Fidget", step = 0, runs = 1 }
+ridley = { phase = "Roaring", wait = 120, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [186, 169], curl = 16 }
+baby = { routine = "Fidget", step = 0, hold = 10 }
 her = { position = [237, 185], body = [5, 16], protection = 0 }
 ridley_after = { phase = "Roaring", wait = 119, figure = 5, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 2, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", curl = 16, tail = [218, 185] }
 
@@ -1985,8 +1985,8 @@ id = "T-reach-x-inside"
 source = "constructed"
 entries = ["TailHits"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 120, figure = 5, look = "Rest", position = [186, 169], curl = 16 }
-baby = { routine = "Fidget", step = 0, runs = 1 }
+ridley = { phase = "Roaring", wait = 120, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [186, 169], curl = 16 }
+baby = { routine = "Fidget", step = 0, hold = 10 }
 her = { position = [200, 185], body = [5, 16], protection = 0 }
 ridley_after = { phase = "Roaring", wait = 119, figure = 5, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 2, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", curl = 16, tail = [218, 185], hit = { side = "Left", push = 5 } }
 
@@ -1996,8 +1996,8 @@ id = "T-reach-y-edge"
 source = "constructed"
 entries = ["TailHits"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 120, figure = 5, look = "Rest", position = [186, 169], curl = 16 }
-baby = { routine = "Fidget", step = 0, runs = 1 }
+ridley = { phase = "Roaring", wait = 120, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [186, 169], curl = 16 }
+baby = { routine = "Fidget", step = 0, hold = 10 }
 her = { position = [218, 215], body = [5, 16], protection = 0 }
 ridley_after = { phase = "Roaring", wait = 119, figure = 5, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 2, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", curl = 16, tail = [218, 185] }
 
@@ -2007,8 +2007,8 @@ id = "T-reach-y-inside"
 source = "constructed"
 entries = ["TailHits"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 120, figure = 5, look = "Rest", position = [186, 169], curl = 16 }
-baby = { routine = "Fidget", step = 0, runs = 1 }
+ridley = { phase = "Roaring", wait = 120, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [186, 169], curl = 16 }
+baby = { routine = "Fidget", step = 0, hold = 10 }
 her = { position = [218, 156], body = [5, 16], protection = 0 }
 ridley_after = { phase = "Roaring", wait = 119, figure = 5, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 2, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", curl = 16, tail = [218, 185], hit = { side = "Right", push = 5 } }
 
@@ -2018,8 +2018,8 @@ id = "T-side-left"
 source = "constructed"
 entries = ["TailHits"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 120, figure = 5, look = "Rest", position = [186, 169], curl = 16 }
-baby = { routine = "Fidget", step = 0, runs = 1 }
+ridley = { phase = "Roaring", wait = 120, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [186, 169], curl = 16 }
+baby = { routine = "Fidget", step = 0, hold = 10 }
 her = { position = [217, 185], body = [5, 16], protection = 0 }
 ridley_after = { phase = "Roaring", wait = 119, figure = 5, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 2, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", curl = 16, tail = [218, 185], hit = { side = "Left", push = 5 } }
 
@@ -2029,8 +2029,8 @@ id = "T-wrap"
 source = "constructed"
 entries = ["TailAtRest", "TailHits"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 120, figure = 5, look = "Rest", position = [65530, 100], curl = 16 }
-baby = { routine = "Fidget", step = 0, runs = 1 }
+ridley = { phase = "Roaring", wait = 120, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [65530, 100], curl = 16 }
+baby = { routine = "Fidget", step = 0, hold = 10 }
 her = { position = [20, 116], body = [5, 16], protection = 0 }
 ridley_after = { phase = "Roaring", wait = 119, figure = 5, look = "Rest", position = [65530, 100], baby = { routine = "Fidget", step = 0, runs = 2, look = "First", position = [65514, 122] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", curl = 16, tail = [26, 116], hit = { side = "Left", push = 5 } }
 
@@ -2040,8 +2040,8 @@ id = "T-wrap-across"
 source = "constructed"
 entries = ["TailAtRest", "TailHits"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 120, figure = 5, look = "Rest", position = [65500, 100], curl = 16 }
-baby = { routine = "Fidget", step = 0, runs = 1 }
+ridley = { phase = "Roaring", wait = 120, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [65500, 100], curl = 16 }
+baby = { routine = "Fidget", step = 0, hold = 10 }
 her = { position = [4, 110], body = [5, 16], protection = 0 }
 ridley_after = { phase = "Roaring", wait = 119, figure = 5, look = "Rest", position = [65500, 100], baby = { routine = "Fidget", step = 0, runs = 2, look = "First", position = [65484, 122] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", curl = 16, tail = [65532, 116], hit = { side = "Right", push = 5 } }
 
@@ -2051,8 +2051,8 @@ id = "T-wrap-y"
 source = "constructed"
 entries = ["TailAtRest", "TailHits"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 120, figure = 5, look = "Rest", position = [186, 65530], curl = 16 }
-baby = { routine = "Fidget", step = 0, runs = 1 }
+ridley = { phase = "Roaring", wait = 120, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [186, 65530], curl = 16 }
+baby = { routine = "Fidget", step = 0, hold = 10 }
 her = { position = [218, 65534], body = [5, 16], protection = 0 }
 ridley_after = { phase = "Roaring", wait = 119, figure = 5, look = "Rest", position = [186, 65530], baby = { routine = "Fidget", step = 0, runs = 2, look = "First", position = [170, 16] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", curl = 16, tail = [218, 10], hit = { side = "Right", push = 5 } }
 
@@ -2063,8 +2063,8 @@ source = "constructed"
 entries = ["TailHits"]
 rules = { tail_reach = 20 }
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 120, figure = 5, look = "Rest", position = [186, 169], curl = 16 }
-baby = { routine = "Fidget", step = 0, runs = 1 }
+ridley = { phase = "Roaring", wait = 120, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [186, 169], curl = 16 }
+baby = { routine = "Fidget", step = 0, hold = 10 }
 her = { position = [242, 185], body = [5, 16], protection = 0 }
 ridley_after = { phase = "Roaring", wait = 119, figure = 5, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 2, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", curl = 16, tail = [218, 185], hit = { side = "Right", push = 5 } }
 
@@ -2075,8 +2075,8 @@ source = "constructed"
 entries = ["TailHits"]
 rules = { tail_reach = 20 }
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 120, figure = 5, look = "Rest", position = [186, 169], curl = 16 }
-baby = { routine = "Fidget", step = 0, runs = 1 }
+ridley = { phase = "Roaring", wait = 120, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [186, 169], curl = 16 }
+baby = { routine = "Fidget", step = 0, hold = 10 }
 her = { position = [218, 210], body = [5, 5], protection = 0 }
 ridley_after = { phase = "Roaring", wait = 119, figure = 5, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 2, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", curl = 16, tail = [218, 185] }
 
@@ -2086,8 +2086,8 @@ id = "T-curl-least"
 source = "constructed"
 entries = ["TailCurls"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 120, figure = 5, look = "Rest", position = [186, 169], curl = 16 }
-baby = { routine = "Fidget", step = 0, runs = 1 }
+ridley = { phase = "Roaring", wait = 120, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [186, 169], curl = 16 }
+baby = { routine = "Fidget", step = 0, hold = 10 }
 random = 0xFF00
 her = { position = [100, 185], body = [5, 16], protection = 0 }
 ridley_after = { phase = "Roaring", wait = 119, figure = 5, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 2, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", curl = 8, tail = [218, 185] }
@@ -2098,8 +2098,8 @@ id = "T-curl-most"
 source = "constructed"
 entries = ["TailCurls"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 120, figure = 5, look = "Rest", position = [186, 169], curl = 9 }
-baby = { routine = "Fidget", step = 0, runs = 1 }
+ridley = { phase = "Roaring", wait = 120, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [186, 169], curl = 9 }
+baby = { routine = "Fidget", step = 0, hold = 10 }
 random = 0xFFFF
 her = { position = [100, 185], body = [5, 16], protection = 0 }
 ridley_after = { phase = "Roaring", wait = 119, figure = 5, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 2, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", curl = 23, tail = [218, 185] }
@@ -2110,8 +2110,8 @@ id = "T-curl-recorded"
 source = "constructed"
 entries = ["TailCurls"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 120, figure = 5, look = "Rest", position = [186, 169], curl = 16 }
-baby = { routine = "Fidget", step = 0, runs = 1 }
+ridley = { phase = "Roaring", wait = 120, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [186, 169], curl = 16 }
+baby = { routine = "Fidget", step = 0, hold = 10 }
 random = 0xFF69
 her = { position = [100, 185], body = [5, 16], protection = 0 }
 ridley_after = { phase = "Roaring", wait = 119, figure = 5, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 2, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", curl = 17, tail = [218, 185] }
@@ -2122,8 +2122,8 @@ id = "T-curl-below"
 source = "constructed"
 entries = ["TailCurls"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 120, figure = 5, look = "Rest", position = [186, 169], curl = 12 }
-baby = { routine = "Fidget", step = 0, runs = 1 }
+ridley = { phase = "Roaring", wait = 120, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [186, 169], curl = 12 }
+baby = { routine = "Fidget", step = 0, hold = 10 }
 random = 0xFEFF
 her = { position = [100, 185], body = [5, 16], protection = 0 }
 ridley_after = { phase = "Roaring", wait = 119, figure = 5, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 2, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Touchable", moving = "Moving", roaring = "Quiet", music = "Quiet", roar = "Quiet", curl = 12, tail = [218, 185] }
@@ -2135,7 +2135,7 @@ source = "constructed"
 entries = ["TailCurls", "TailAtRest"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 ridley = { phase = "EyeFading", steps = 2, look = "Rest", position = [186, 169], curl = 16 }
-baby = { routine = "Fidget", step = 0, runs = 1 }
+baby = { routine = "Fidget", step = 0, hold = 10 }
 random = 0xFFFF
 her = { position = [218, 185], body = [5, 16], protection = 0 }
 ridley_after = { phase = "EyeFading", steps = 3, look = "Rest", position = [186, 169], baby = { routine = "Fidget", step = 0, runs = 2, look = "First", position = [170, 191] }, visibility = "Shown", solidity = "Passable", cry = "Quiet", tangible = "Untouchable", moving = "Still", roaring = "Quiet", music = "Quiet", roar = "Quiet", eye_colours = 1, curl = 16 }
@@ -2275,7 +2275,7 @@ effects = { plane = "Room", scroll = [0, 0], origin = [0, 0], matrix = [0, 0, 0,
 id = "RT-first-pull"
 source = "recorded"
 entries = ["FliesOutOfReach"]
-ridley = { phase = "Hovering", position = [194, 49], fraction = [147, 6], speed = [50, 95], hover_runs = 78, look = "Rest", takeoff_figure = 5, curl = 17 }
+ridley = { phase = "Hovering", position = [194, 49], fraction = [147, 6], speed = [50, 95], hover_runs = 78, look = "Rest", show = { program = "Takeoff", row = "Settled" }, curl = 17 }
 her = { position = [235, 77], body = [5, 12], protection = 95 }
 random = 0x146E
 hits_taken = 11
@@ -2310,7 +2310,7 @@ segments = [
 id = "RT-pull-divisor"
 source = "recorded"
 entries = ["FliesOutOfReach"]
-ridley = { phase = "Retreating", position = [195, 47], fraction = [243, 111], speed = [17, -103], hover_runs = 78, look = "Rest", takeoff_figure = 5, curl = 17 }
+ridley = { phase = "Retreating", position = [195, 47], fraction = [243, 111], speed = [17, -103], hover_runs = 78, look = "Rest", show = { program = "Takeoff", row = "Settled" }, curl = 17 }
 her = { position = [183, 92], body = [5, 19], protection = 84 }
 random = 0xDF8E
 hits_taken = 11
@@ -2345,7 +2345,7 @@ segments = [
 id = "RT-crosses"
 source = "recorded"
 entries = ["FliesOutOfReach"]
-ridley = { phase = "Retreating", position = [192, 65409], fraction = [63, 67], speed = [23, -724], hover_runs = 78, look = "Rest", takeoff_figure = 5, curl = 17 }
+ridley = { phase = "Retreating", position = [192, 65409], fraction = [63, 67], speed = [23, -724], hover_runs = 78, look = "Rest", show = { program = "Takeoff", row = "Settled" }, curl = 17 }
 her = { position = [26, 76], body = [5, 10], protection = 0 }
 random = 0xF10D
 hits_taken = 11
@@ -2380,7 +2380,7 @@ segments = [
 id = "RT-coasts"
 source = "recorded"
 entries = ["FliesOutOfReach"]
-ridley = { phase = "Retreating", position = [192, 65406], fraction = [86, 110], speed = [23, -725], hover_runs = 78, look = "Rest", takeoff_figure = 5, curl = 17 }
+ridley = { phase = "Retreating", position = [192, 65406], fraction = [86, 110], speed = [23, -725], hover_runs = 78, look = "Rest", show = { program = "Takeoff", row = "Settled" }, curl = 17 }
 her = { position = [25, 76], body = [5, 19], protection = 0 }
 random = 0xB652
 hits_taken = 11
@@ -2415,7 +2415,7 @@ segments = [
 id = "RT-momentum"
 source = "recorded"
 entries = ["FliesOutOfReach"]
-ridley = { phase = "CoastingAbove", position = [192, 65403], fraction = [109, 156], speed = [23, -722], hover_runs = 78, look = "Rest", takeoff_figure = 5, curl = 17, coast_runs = 63 }
+ridley = { phase = "CoastingAbove", position = [192, 65403], fraction = [109, 156], speed = [23, -722], hover_runs = 78, look = "Rest", show = { program = "Takeoff", row = "Settled" }, curl = 17, coast_runs = 63 }
 her = { position = [25, 76], body = [5, 19], protection = 0 }
 random = 0x90AB
 hits_taken = 11
@@ -2450,7 +2450,7 @@ segments = [
 id = "RT-ceiling"
 source = "recorded"
 entries = ["FliesOutOfReach"]
-ridley = { phase = "CoastingAbove", position = [194, 65344], fraction = [80, 98], speed = [23, -722], hover_runs = 78, look = "Rest", takeoff_figure = 5, curl = 17, coast_runs = 42 }
+ridley = { phase = "CoastingAbove", position = [194, 65344], fraction = [80, 98], speed = [23, -722], hover_runs = 78, look = "Rest", show = { program = "Takeoff", row = "Settled" }, curl = 17, coast_runs = 42 }
 her = { position = [26, 76], body = [5, 19], protection = 0 }
 random = 0x3234
 hits_taken = 11
@@ -2485,7 +2485,7 @@ segments = [
 id = "RT-last-coast"
 source = "recorded"
 entries = ["FliesOutOfReach"]
-ridley = { phase = "CoastingAbove", position = [197, 65344], fraction = [255, 144], speed = [23, 0], hover_runs = 78, look = "Rest", takeoff_figure = 5, curl = 17, coast_runs = 1 }
+ridley = { phase = "CoastingAbove", position = [197, 65344], fraction = [255, 144], speed = [23, 0], hover_runs = 78, look = "Rest", show = { program = "Takeoff", row = "Settled" }, curl = 17, coast_runs = 1 }
 her = { position = [27, 76], body = [5, 19], protection = 0 }
 random = 0x921E
 hits_taken = 11
@@ -2520,7 +2520,7 @@ segments = [
 id = "RT-walls"
 source = "recorded"
 entries = ["FliesOutOfReach", "GetawayBackdrop"]
-ridley = { phase = "CoastingAbove", position = [198, 65344], fraction = [22, 144], speed = [23, 0], hover_runs = 78, look = "Rest", takeoff_figure = 5, curl = 17, coast_runs = 0 }
+ridley = { phase = "CoastingAbove", position = [198, 65344], fraction = [22, 144], speed = [23, 0], hover_runs = 78, look = "Rest", show = { program = "Takeoff", row = "Settled" }, curl = 17, coast_runs = 0 }
 her = { position = [26, 76], body = [5, 19], protection = 0 }
 random = 0xDBA7
 hits_taken = 11
@@ -2555,7 +2555,7 @@ segments = [
 id = "RT-at-height"
 source = "constructed"
 entries = ["FliesOutOfReach"]
-ridley = { phase = "Retreating", position = [192, 65408], fraction = [0, 0], speed = [0, -256], hover_runs = 78, look = "Rest", takeoff_figure = 5, curl = 17 }
+ridley = { phase = "Retreating", position = [192, 65408], fraction = [0, 0], speed = [0, -256], hover_runs = 78, look = "Rest", show = { program = "Takeoff", row = "Settled" }, curl = 17 }
 her = { position = [25, 76], body = [5, 19], protection = 0 }
 random = 0x0000
 hits_taken = 11
@@ -2590,7 +2590,7 @@ segments = [
 id = "RT-near-her"
 source = "constructed"
 entries = ["FliesOutOfReach"]
-ridley = { phase = "Retreating", position = [192, 49], fraction = [0, 0], speed = [0, 0], hover_runs = 78, look = "Rest", takeoff_figure = 5, curl = 17 }
+ridley = { phase = "Retreating", position = [192, 49], fraction = [0, 0], speed = [0, 0], hover_runs = 78, look = "Rest", show = { program = "Takeoff", row = "Settled" }, curl = 17 }
 her = { position = [228, 65], body = [12, 20], protection = 0 }
 random = 0xFFFF
 hits_taken = 11
@@ -2625,7 +2625,7 @@ segments = [
 id = "RT-walls-and-tip"
 source = "constructed"
 entries = ["GetawayBackdrop"]
-ridley = { phase = "CoastingAbove", position = [198, 65344], fraction = [22, 144], speed = [23, 0], hover_runs = 78, look = "Rest", takeoff_figure = 5, curl = 17, coast_runs = 0 }
+ridley = { phase = "CoastingAbove", position = [198, 65344], fraction = [22, 144], speed = [23, 0], hover_runs = 78, look = "Rest", show = { program = "Takeoff", row = "Settled" }, curl = 17, coast_runs = 0 }
 her = { position = [237, 65374], body = [1, 1], protection = 0 }
 random = 0xFFFF
 hits_taken = 11
@@ -2678,7 +2678,7 @@ id = "FT-takeoff"
 source = "constructed"
 entries = ["TailBends", "TailComesLoose", "TailFollows"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 0, figure = 5, look = "Rest", position = [186, 169], curl = 16 }
+ridley = { phase = "Roaring", wait = 0, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [186, 169], curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x4DB7
@@ -2703,7 +2703,7 @@ id = "FT-swing-ahead"
 source = "constructed"
 entries = ["TailBends", "TailFollows", "TailSwings"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "TakingOff", takeoff_figure = 1, takeoff_runs = 1, look = "Rest", position = [186, 169], fraction = [0, 0], speed = [0, 0], hover_runs = 0, curl = 16 }
+ridley = { phase = "TakingOff", show = { program = "Takeoff", row = "Poised", hold = 3 }, look = "Rest", position = [186, 169], fraction = [0, 0], speed = [0, 0], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x85A4
@@ -2740,7 +2740,7 @@ id = "FT-hop"
 source = "constructed"
 entries = ["TailBends"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "TakingOff", takeoff_figure = 1, takeoff_runs = 3, look = "Rest", position = [186, 169], fraction = [0, 0], speed = [0, 0], hover_runs = 0, curl = 16 }
+ridley = { phase = "TakingOff", show = { program = "Takeoff", row = "Poised", hold = 1 }, look = "Rest", position = [186, 169], fraction = [0, 0], speed = [0, 0], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x136A
@@ -2777,7 +2777,7 @@ id = "FT-turn-ahead"
 source = "constructed"
 entries = ["TailFollows", "TailSwings"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Rising", takeoff_figure = 4, takeoff_runs = 3, look = "TakeOff1", position = [183, 146], fraction = [0, 16], speed = [0, -384], hover_runs = 0, curl = 16 }
+ridley = { phase = "Rising", show = { program = "Takeoff", row = "Raised", hold = 15 }, look = "TakeOff1", position = [183, 146], fraction = [0, 16], speed = [0, -384], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0xD85E
@@ -2814,7 +2814,7 @@ id = "FT-chance-rising"
 source = "constructed"
 entries = ["TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Rising", takeoff_figure = 4, takeoff_runs = 6, look = "TakeOff1", position = [183, 141], fraction = [0, 48], speed = [0, -432], hover_runs = 0, curl = 16 }
+ridley = { phase = "Rising", show = { program = "Takeoff", row = "Raised", hold = 12 }, look = "TakeOff1", position = [183, 141], fraction = [0, 48], speed = [0, -432], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0xC6F5
@@ -2851,7 +2851,7 @@ id = "FT-hit-rising"
 source = "constructed"
 entries = ["TailBends", "TailHits", "TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Rising", takeoff_figure = 5, look = "Rest", position = [183, 116], fraction = [0, 16], speed = [0, -624], hover_runs = 0, curl = 16 }
+ridley = { phase = "Rising", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 116], fraction = [0, 16], speed = [0, -624], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x0059
@@ -2888,7 +2888,7 @@ id = "FT-protected"
 source = "constructed"
 entries = ["TailHits"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Rising", takeoff_figure = 5, look = "Rest", position = [183, 113], fraction = [0, 144], speed = [0, -640], hover_runs = 0, curl = 16 }
+ridley = { phase = "Rising", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 113], fraction = [0, 144], speed = [0, -640], hover_runs = 0, curl = 16 }
 energy = 39
 hits_taken = 11
 random = 0x2BCE
@@ -2925,7 +2925,7 @@ id = "FT-aim"
 source = "constructed"
 entries = ["TailSwings", "TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Slowing", takeoff_figure = 5, look = "Rest", position = [183, 79], fraction = [0, 160], speed = [0, -352], hover_runs = 0, curl = 16 }
+ridley = { phase = "Slowing", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 79], fraction = [0, 160], speed = [0, -352], hover_runs = 0, curl = 16 }
 energy = 39
 hits_taken = 11
 random = 0x3147
@@ -2963,7 +2963,7 @@ id = "FT-whip-stretch"
 source = "constructed"
 entries = ["TailStretches", "TailSwings", "TailSwishes"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [183, 78], fraction = [0, 84], speed = [0, -332], hover_runs = 0, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 78], fraction = [0, 84], speed = [0, -332], hover_runs = 0, curl = 16 }
 energy = 39
 hits_taken = 11
 random = 0xF774
@@ -3002,7 +3002,7 @@ id = "FT-stretch-past"
 source = "constructed"
 entries = ["TailStretches"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [183, 73], fraction = [10, 66], speed = [4, -320], hover_runs = 4, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 73], fraction = [10, 66], speed = [4, -320], hover_runs = 4, curl = 16 }
 energy = 39
 hits_taken = 11
 random = 0xC890
@@ -3041,7 +3041,7 @@ id = "FT-shrink"
 source = "constructed"
 entries = ["TailStretches"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [183, 72], fraction = [15, 5], speed = [5, -317], hover_runs = 5, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 72], fraction = [15, 5], speed = [5, -317], hover_runs = 5, curl = 16 }
 energy = 39
 hits_taken = 11
 random = 0xEBE1
@@ -3080,7 +3080,7 @@ id = "FT-reaim"
 source = "constructed"
 entries = ["TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [183, 64], fraction = [66, 232], speed = [11, -290], hover_runs = 11, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 64], fraction = [66, 232], speed = [11, -290], hover_runs = 11, curl = 16 }
 energy = 39
 hits_taken = 11
 random = 0x2D4B
@@ -3119,7 +3119,7 @@ id = "FT-whip-settles"
 source = "constructed"
 entries = ["TailBends", "TailSwings"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [183, 62], fraction = [91, 182], speed = [13, -278], hover_runs = 13, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 62], fraction = [91, 182], speed = [13, -278], hover_runs = 13, curl = 16 }
 energy = 39
 hits_taken = 11
 random = 0x72B9
@@ -3158,7 +3158,7 @@ id = "FT-swish"
 source = "constructed"
 entries = ["TailSwings", "TailSwishes"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [183, 60], fraction = [120, 156], speed = [15, -266], hover_runs = 15, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 60], fraction = [120, 156], speed = [15, -266], hover_runs = 15, curl = 16 }
 energy = 39
 hits_taken = 11
 random = 0x3A77
@@ -3197,7 +3197,7 @@ id = "FT-restart"
 source = "constructed"
 entries = ["TailRecovers", "TailSwishes", "TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [184, 51], fraction = [69, 133], speed = [25, -203], hover_runs = 25, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [184, 51], fraction = [69, 133], speed = [25, -203], hover_runs = 25, curl = 16 }
 energy = 39
 hits_taken = 11
 random = 0xD65D
@@ -3235,7 +3235,7 @@ id = "FT-lag-counts"
 source = "constructed"
 entries = ["TailBends", "TailFollows", "TailSwishes", "TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [184, 50], fraction = [95, 195], speed = [26, -194], hover_runs = 26, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [184, 50], fraction = [95, 195], speed = [26, -194], hover_runs = 26, curl = 16 }
 energy = 39
 hits_taken = 11
 random = 0x30E2
@@ -3272,7 +3272,7 @@ id = "FT-curl-flight"
 source = "constructed"
 entries = ["TailCurls"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [184, 48], fraction = [179, 179], speed = [29, -167], hover_runs = 29, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [184, 48], fraction = [179, 179], speed = [29, -167], hover_runs = 29, curl = 16 }
 energy = 39
 hits_taken = 11
 random = 0xFF69
@@ -3309,7 +3309,7 @@ id = "FT-passes-on"
 source = "constructed"
 entries = ["TailFollows"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [185, 45], fraction = [83, 247], speed = [34, -122], hover_runs = 34, curl = 17 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [185, 45], fraction = [83, 247], speed = [34, -122], hover_runs = 34, curl = 17 }
 energy = 39
 hits_taken = 11
 random = 0x0D9A
@@ -3346,7 +3346,7 @@ id = "FT-shrink-stops"
 source = "constructed"
 entries = ["TailStretches"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [186, 43], fraction = [178, 66], speed = [43, -41], hover_runs = 43, curl = 17 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [186, 43], fraction = [178, 66], speed = [43, -41], hover_runs = 43, curl = 17 }
 energy = 39
 hits_taken = 11
 random = 0xB1AB
@@ -3383,7 +3383,7 @@ id = "FT-turn-back"
 source = "constructed"
 entries = ["TailSwings"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [191, 45], fraction = [163, 88], speed = [66, 59], hover_runs = 66, curl = 17 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [191, 45], fraction = [163, 88], speed = [66, 59], hover_runs = 66, curl = 17 }
 energy = 39
 hits_taken = 11
 random = 0x7A7A
@@ -3420,7 +3420,7 @@ id = "FT-hit-hovering"
 source = "constructed"
 entries = ["TailBends", "TailHits"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [194, 48], fraction = [97, 167], speed = [53, 92], hover_runs = 77, curl = 17 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [194, 48], fraction = [97, 167], speed = [53, 92], hover_runs = 77, curl = 17 }
 energy = 39
 hits_taken = 11
 random = 0x9D79
@@ -3457,7 +3457,7 @@ id = "FT-takeoff-tight"
 source = "constructed"
 entries = ["TailComesLoose", "TailFollows"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 0, figure = 5, look = "Rest", position = [186, 169], curl = 20 }
+ridley = { phase = "Roaring", wait = 0, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [186, 169], curl = 20 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -3482,7 +3482,7 @@ id = "FT-lag-edge"
 source = "constructed"
 entries = ["TailFollows"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [183, 78], fraction = [0, 84], speed = [0, -332], hover_runs = 0, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 78], fraction = [0, 84], speed = [0, -332], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -3519,7 +3519,7 @@ id = "FT-swing-back"
 source = "constructed"
 entries = ["TailSwings"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [183, 78], fraction = [0, 84], speed = [0, -332], hover_runs = 0, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 78], fraction = [0, 84], speed = [0, -332], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -3556,7 +3556,7 @@ id = "FT-ahead-exact"
 source = "constructed"
 entries = ["TailSwings"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [183, 78], fraction = [0, 84], speed = [0, -332], hover_runs = 0, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 78], fraction = [0, 84], speed = [0, -332], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -3593,7 +3593,7 @@ id = "FT-aim-near"
 source = "constructed"
 entries = ["TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x00EF
@@ -3631,7 +3631,7 @@ id = "FT-aim-far"
 source = "constructed"
 entries = ["TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x00EF
@@ -3668,7 +3668,7 @@ id = "FT-aim-chance"
 source = "constructed"
 entries = ["TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x00F0
@@ -3706,7 +3706,7 @@ id = "FT-aim-rejected"
 source = "constructed"
 entries = ["TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x00F0
@@ -3743,7 +3743,7 @@ id = "FT-bearing-0"
 source = "constructed"
 entries = ["TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -3781,7 +3781,7 @@ id = "FT-bearing-1"
 source = "constructed"
 entries = ["TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -3819,7 +3819,7 @@ id = "FT-bearing-2"
 source = "constructed"
 entries = ["TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -3857,7 +3857,7 @@ id = "FT-bearing-3"
 source = "constructed"
 entries = ["TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -3895,7 +3895,7 @@ id = "FT-bearing-4"
 source = "constructed"
 entries = ["TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -3933,7 +3933,7 @@ id = "FT-bearing-5"
 source = "constructed"
 entries = ["TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -3971,7 +3971,7 @@ id = "FT-bearing-6"
 source = "constructed"
 entries = ["TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -4009,7 +4009,7 @@ id = "FT-bearing-7"
 source = "constructed"
 entries = ["TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -4047,7 +4047,7 @@ id = "FT-bearing-zero"
 source = "constructed"
 entries = ["TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -4085,7 +4085,7 @@ id = "FT-clamp-23"
 source = "constructed"
 entries = ["TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -4123,7 +4123,7 @@ id = "FT-clamp-24"
 source = "constructed"
 entries = ["TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [200, 40], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -4161,7 +4161,7 @@ id = "FT-aim-attack"
 source = "constructed"
 entries = ["TailWhips"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [200, 100], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [200, 100], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -4199,7 +4199,7 @@ id = "FT-restart-slow"
 source = "constructed"
 entries = ["TailRecovers"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [183, 78], fraction = [0, 84], speed = [0, -332], hover_runs = 0, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 78], fraction = [0, 84], speed = [0, -332], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -4237,7 +4237,7 @@ id = "FT-stretch-caps"
 source = "constructed"
 entries = ["TailStretches"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [183, 78], fraction = [0, 84], speed = [0, -332], hover_runs = 0, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 78], fraction = [0, 84], speed = [0, -332], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -4274,7 +4274,7 @@ id = "FT-stretch-edge"
 source = "constructed"
 entries = ["TailStretches"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [183, 78], fraction = [0, 84], speed = [0, -332], hover_runs = 0, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 78], fraction = [0, 84], speed = [0, -332], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -4311,7 +4311,7 @@ id = "FT-shrink-edge"
 source = "constructed"
 entries = ["TailStretches"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [183, 78], fraction = [0, 84], speed = [0, -332], hover_runs = 0, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 78], fraction = [0, 84], speed = [0, -332], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -4348,7 +4348,7 @@ id = "FT-place-wrap"
 source = "constructed"
 entries = ["TailBends"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "TakingOff", takeoff_figure = 1, takeoff_runs = 1, look = "Rest", position = [200, 65520], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
+ridley = { phase = "TakingOff", show = { program = "Takeoff", row = "Poised", hold = 3 }, look = "Rest", position = [200, 65520], fraction = [128, 0], speed = [0, 0], hover_runs = 1, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -4385,7 +4385,7 @@ id = "FT-swish-next"
 source = "constructed"
 entries = ["TailSwishes"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [183, 78], fraction = [0, 84], speed = [0, -332], hover_runs = 0, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 78], fraction = [0, 84], speed = [0, -332], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 0
 random = 0x0000
@@ -4422,7 +4422,7 @@ id = "FT-reach-reference"
 source = "constructed"
 entries = ["TailHits"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Rising", takeoff_figure = 5, look = "Rest", position = [183, 116], fraction = [0, 16], speed = [0, -624], hover_runs = 0, curl = 16 }
+ridley = { phase = "Rising", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 116], fraction = [0, 16], speed = [0, -624], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x0059
@@ -4460,7 +4460,7 @@ source = "constructed"
 entries = ["TailHits"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
 rules = { tail_reach = 3 }
-ridley = { phase = "Rising", takeoff_figure = 5, look = "Rest", position = [183, 116], fraction = [0, 16], speed = [0, -624], hover_runs = 0, curl = 16 }
+ridley = { phase = "Rising", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 116], fraction = [0, 16], speed = [0, -624], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x0059
@@ -4496,12 +4496,12 @@ segments = [
 #
 # Format of the part-4c-1a vectors (spec §15), ids L-: one run of him in the part-4a form
 # (content, ridley, random, ridley_after; no baby), with:
-# - ridley.takeoff_figure, 1 to 5, and ridley.takeoff_runs, 1 to its length, absent for figure 5
-#   (TakesOff); ridley.fraction = [x, y], his position's fractions, 0 to 255 (1/256 px);
+# - ridley.show names the takeoff row and remaining hold, omitted for the settled show
+#   (TakesOff). ridley.fraction = [x, y], his position's fractions, 0 to 255 (1/256 px);
 #   ridley.speed = [x, y], 1/256 px per run, signed, in decimal; ridley.hover_runs, 0 to 123
 #   (Hovers); ridley.curl as in part 4b. L-takeoff's ridley is in the part-4a form (Roaring).
 # - energy: her energy as he runs (samus-health); hits_taken: the hits he has taken (§15.3).
-# - ridley_after: the same fields after the run; tangible, moving, roaring, music and roar as in
+# - ridley_after records the takeoff figure and elapsed runs after the run; tangible, moving, roaring, music and roar as in
 #   part 4a (§15.4: "Touchable", "Moving", "Quiet", "Quiet", "Quiet" on every run of this part); held = [x, y],
 #   where the baby is held (BabyHeld); bound (absent for none): "Bottom", "Left", "Right" or "Top"; shake (absent for
 #   none): { pixels, frames }, the Back layers moving sideways. A run that gives up (phase
@@ -4517,7 +4517,7 @@ id = "L-takeoff"
 source = "constructed"
 entries = ["TakesOff", "Roars"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Roaring", wait = 0, figure = 5, look = "Rest", position = [186, 169], curl = 16 }
+ridley = { phase = "Roaring", wait = 0, show = { program = "Roar", row = "Resting" }, look = "Rest", position = [186, 169], curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x4DB7
@@ -4529,7 +4529,7 @@ id = "L-figure-counts"
 source = "constructed"
 entries = ["TakesOff"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "TakingOff", takeoff_figure = 1, takeoff_runs = 1, look = "Rest", position = [186, 169], fraction = [0, 0], speed = [0, 0], hover_runs = 0, curl = 16 }
+ridley = { phase = "TakingOff", show = { program = "Takeoff", row = "Poised", hold = 3 }, look = "Rest", position = [186, 169], fraction = [0, 0], speed = [0, 0], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x85A4
@@ -4541,7 +4541,7 @@ id = "L-hop-first"
 source = "constructed"
 entries = ["TakesOff", "BabyHeld"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "TakingOff", takeoff_figure = 1, takeoff_runs = 3, look = "Rest", position = [186, 169], fraction = [0, 0], speed = [0, 0], hover_runs = 0, curl = 16 }
+ridley = { phase = "TakingOff", show = { program = "Takeoff", row = "Poised", hold = 1 }, look = "Rest", position = [186, 169], fraction = [0, 0], speed = [0, 0], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x136A
@@ -4553,7 +4553,7 @@ id = "L-hop-second"
 source = "constructed"
 entries = ["TakesOff", "BabyHeld"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "TakingOff", takeoff_figure = 2, takeoff_runs = 4, look = "TakeOff1", position = [187, 157], fraction = [0, 0], speed = [0, 0], hover_runs = 0, curl = 16 }
+ridley = { phase = "TakingOff", show = { program = "Takeoff", row = "FirstHop", hold = 1 }, look = "TakeOff1", position = [187, 157], fraction = [0, 0], speed = [0, 0], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x0C26
@@ -4565,7 +4565,7 @@ id = "L-lift-off"
 source = "constructed"
 entries = ["TakesOff"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "TakingOff", takeoff_figure = 3, takeoff_runs = 5, look = "TakeOff2", position = [183, 149], fraction = [0, 0], speed = [0, 0], hover_runs = 0, curl = 16 }
+ridley = { phase = "TakingOff", show = { program = "Takeoff", row = "SecondHop", hold = 1 }, look = "TakeOff2", position = [183, 149], fraction = [0, 0], speed = [0, 0], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x8CBB
@@ -4577,7 +4577,7 @@ id = "L-rise-counts"
 source = "constructed"
 entries = ["Rises", "Flies", "TakesOff"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Rising", takeoff_figure = 4, takeoff_runs = 1, look = "TakeOff1", position = [183, 149], fraction = [0, 0], speed = [0, -352], hover_runs = 0, curl = 16 }
+ridley = { phase = "Rising", show = { program = "Takeoff", row = "Raised", hold = 17 }, look = "TakeOff1", position = [183, 149], fraction = [0, 0], speed = [0, -352], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0xC0B8
@@ -4589,7 +4589,7 @@ id = "L-figure-rest"
 source = "constructed"
 entries = ["TakesOff", "Rises"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Rising", takeoff_figure = 4, takeoff_runs = 17, look = "TakeOff1", position = [183, 118], fraction = [0, 128], speed = [0, -608], hover_runs = 0, curl = 16 }
+ridley = { phase = "Rising", show = { program = "Takeoff", row = "Raised", hold = 1 }, look = "TakeOff1", position = [183, 118], fraction = [0, 128], speed = [0, -608], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x5DA8
@@ -4601,7 +4601,7 @@ id = "L-rise-slows"
 source = "constructed"
 entries = ["Rises", "SlowsDown"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Rising", takeoff_figure = 5, look = "Rest", position = [183, 111], fraction = [0, 0], speed = [0, -656], hover_runs = 0, curl = 16 }
+ridley = { phase = "Rising", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 111], fraction = [0, 0], speed = [0, -656], hover_runs = 0, curl = 16 }
 energy = 39
 hits_taken = 11
 random = 0xDC17
@@ -4613,7 +4613,7 @@ id = "L-slow-counts"
 source = "constructed"
 entries = ["SlowsDown", "TakesOff"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Slowing", takeoff_figure = 5, look = "Rest", position = [183, 108], fraction = [0, 116], speed = [0, -652], hover_runs = 0, curl = 16 }
+ridley = { phase = "Slowing", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 108], fraction = [0, 116], speed = [0, -652], hover_runs = 0, curl = 16 }
 energy = 39
 hits_taken = 11
 random = 0x4D84
@@ -4625,7 +4625,7 @@ id = "L-slow-hovers"
 source = "constructed"
 entries = ["SlowsDown"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Slowing", takeoff_figure = 5, look = "Rest", position = [183, 79], fraction = [0, 160], speed = [0, -352], hover_runs = 0, curl = 16 }
+ridley = { phase = "Slowing", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 79], fraction = [0, 160], speed = [0, -352], hover_runs = 0, curl = 16 }
 energy = 39
 hits_taken = 11
 random = 0x3147
@@ -4637,7 +4637,7 @@ id = "L-hover-pull"
 source = "constructed"
 entries = ["Hovers", "PulledToHisPoint", "Flies", "TakesOff"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [183, 78], fraction = [0, 84], speed = [0, -332], hover_runs = 0, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 78], fraction = [0, 84], speed = [0, -332], hover_runs = 0, curl = 16 }
 energy = 39
 hits_taken = 11
 random = 0xF774
@@ -4649,7 +4649,7 @@ id = "L-pull-turns"
 source = "constructed"
 entries = ["PulledToHisPoint"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [187, 42], fraction = [104, 248], speed = [47, -5], hover_runs = 47, curl = 17 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [187, 42], fraction = [104, 248], speed = [47, -5], hover_runs = 47, curl = 17 }
 energy = 39
 hits_taken = 11
 random = 0x68D7
@@ -4661,7 +4661,7 @@ id = "L-pull-back"
 source = "constructed"
 entries = ["PulledToHisPoint", "Hovers"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [194, 48], fraction = [97, 167], speed = [53, 92], hover_runs = 77, curl = 17 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [194, 48], fraction = [97, 167], speed = [53, 92], hover_runs = 77, curl = 17 }
 energy = 39
 hits_taken = 11
 random = 0x9D79
@@ -4673,7 +4673,7 @@ id = "L-gives-up"
 source = "constructed"
 entries = ["Hovers"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [194, 49], fraction = [147, 6], speed = [50, 95], hover_runs = 78, curl = 17 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [194, 49], fraction = [147, 6], speed = [50, 95], hover_runs = 78, curl = 17 }
 energy = 24
 hits_taken = 11
 random = 0x146E
@@ -4685,7 +4685,7 @@ id = "L-energy-edge"
 source = "constructed"
 entries = ["Hovers", "PulledToHisPoint"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [194, 49], fraction = [147, 6], speed = [50, 95], hover_runs = 78, curl = 17 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [194, 49], fraction = [147, 6], speed = [50, 95], hover_runs = 78, curl = 17 }
 energy = 30
 hits_taken = 11
 random = 0x146E
@@ -4697,7 +4697,7 @@ id = "L-energy-edge-low"
 source = "constructed"
 entries = ["Hovers"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [194, 48], fraction = [97, 167], speed = [53, 92], hover_runs = 77, curl = 17 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [194, 48], fraction = [97, 167], speed = [53, 92], hover_runs = 77, curl = 17 }
 energy = 29
 hits_taken = 11
 random = 0x9D79
@@ -4709,7 +4709,7 @@ id = "L-fake-retreat"
 source = "constructed"
 entries = ["Hovers"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [194, 48], fraction = [97, 167], speed = [53, 92], hover_runs = 77, curl = 17 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [194, 48], fraction = [97, 167], speed = [53, 92], hover_runs = 77, curl = 17 }
 energy = 39
 hits_taken = 100
 random = 0x9D79
@@ -4721,7 +4721,7 @@ id = "L-hits-edge"
 source = "constructed"
 entries = ["Hovers"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [194, 48], fraction = [97, 167], speed = [53, 92], hover_runs = 77, curl = 17 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [194, 48], fraction = [97, 167], speed = [53, 92], hover_runs = 77, curl = 17 }
 energy = 39
 hits_taken = 99
 random = 0x9D79
@@ -4733,7 +4733,7 @@ id = "L-fake-retreat-low"
 source = "constructed"
 entries = ["Hovers"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [194, 49], fraction = [147, 6], speed = [50, 95], hover_runs = 78, curl = 17 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [194, 49], fraction = [147, 6], speed = [50, 95], hover_runs = 78, curl = 17 }
 energy = 24
 hits_taken = 100
 random = 0x146E
@@ -4745,7 +4745,7 @@ id = "L-near"
 source = "constructed"
 entries = ["Hovers", "PulledToHisPoint", "Flies"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [200, 110], fraction = [0, 0], speed = [-40, -30], hover_runs = 40, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [200, 110], fraction = [0, 0], speed = [-40, -30], hover_runs = 40, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x8015
@@ -4757,7 +4757,7 @@ id = "L-near-x-edge"
 source = "constructed"
 entries = ["Hovers"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [208, 84], fraction = [0, 0], speed = [10, 10], hover_runs = 3, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [208, 84], fraction = [0, 0], speed = [10, 10], hover_runs = 3, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x003A
@@ -4769,7 +4769,7 @@ id = "L-not-near-edge"
 source = "constructed"
 entries = ["Hovers", "PulledToHisPoint"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [209, 100], fraction = [0, 0], speed = [-20, 0], hover_runs = 50, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [209, 100], fraction = [0, 0], speed = [-20, 0], hover_runs = 50, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x0005
@@ -4781,7 +4781,7 @@ id = "L-not-near-y-edge"
 source = "constructed"
 entries = ["Hovers"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [192, 117], fraction = [0, 0], speed = [0, 0], hover_runs = 50, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [192, 117], fraction = [0, 0], speed = [0, 0], hover_runs = 50, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x0004
@@ -4793,7 +4793,7 @@ id = "L-attack-lunge-first"
 source = "constructed"
 entries = ["Hovers"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [192, 100], fraction = [0, 0], speed = [0, 0], hover_runs = 20, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [192, 100], fraction = [0, 0], speed = [0, 0], hover_runs = 20, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x1234
@@ -4805,7 +4805,7 @@ id = "L-attack-lunge-last"
 source = "constructed"
 entries = ["Hovers"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [192, 100], fraction = [0, 0], speed = [0, 0], hover_runs = 20, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [192, 100], fraction = [0, 0], speed = [0, 0], hover_runs = 20, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x5678
@@ -4817,7 +4817,7 @@ id = "L-attack-fireballs-9"
 source = "constructed"
 entries = ["Hovers"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [192, 100], fraction = [0, 0], speed = [0, 0], hover_runs = 20, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [192, 100], fraction = [0, 0], speed = [0, 0], hover_runs = 20, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x9AB9
@@ -4829,7 +4829,7 @@ id = "L-attack-swoop-last"
 source = "constructed"
 entries = ["Hovers"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [192, 100], fraction = [0, 0], speed = [0, 0], hover_runs = 20, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [192, 100], fraction = [0, 0], speed = [0, 0], hover_runs = 20, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x3C2E
@@ -4841,7 +4841,7 @@ id = "L-attack-fireballs-15"
 source = "constructed"
 entries = ["Hovers"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [192, 100], fraction = [0, 0], speed = [0, 0], hover_runs = 20, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [192, 100], fraction = [0, 0], speed = [0, 0], hover_runs = 20, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x7F0F
@@ -4853,7 +4853,7 @@ id = "L-patience"
 source = "constructed"
 entries = ["Hovers"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [150, 50], fraction = [0, 0], speed = [30, 20], hover_runs = 123, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [150, 50], fraction = [0, 0], speed = [30, 20], hover_runs = 123, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0xC0F3
@@ -4865,7 +4865,7 @@ id = "L-pull-at-point"
 source = "constructed"
 entries = ["PulledToHisPoint"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [192, 50], fraction = [0, 0], speed = [-7, 40], hover_runs = 10, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [192, 50], fraction = [0, 0], speed = [-7, 40], hover_runs = 10, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x1234
@@ -4877,7 +4877,7 @@ id = "L-pull-apart"
 source = "constructed"
 entries = ["PulledToHisPoint"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [150, 65520], fraction = [0, 0], speed = [20, 100], hover_runs = 10, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [150, 65520], fraction = [0, 0], speed = [20, 100], hover_runs = 10, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x1234
@@ -4889,7 +4889,7 @@ id = "L-pull-away"
 source = "constructed"
 entries = ["PulledToHisPoint"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [192, 20], fraction = [0, 0], speed = [0, -400], hover_runs = 10, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [192, 20], fraction = [0, 0], speed = [0, -400], hover_runs = 10, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x1234
@@ -4901,7 +4901,7 @@ id = "L-pull-turns-early"
 source = "constructed"
 entries = ["PulledToHisPoint"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [192, 52], fraction = [0, 0], speed = [0, -2], hover_runs = 10, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [192, 52], fraction = [0, 0], speed = [0, -2], hover_runs = 10, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x1234
@@ -4913,7 +4913,7 @@ id = "L-pull-turns-late"
 source = "constructed"
 entries = ["PulledToHisPoint"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [192, 36], fraction = [0, 0], speed = [0, -6], hover_runs = 10, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [192, 36], fraction = [0, 0], speed = [0, -6], hover_runs = 10, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x1234
@@ -4925,7 +4925,7 @@ id = "L-pull-top"
 source = "constructed"
 entries = ["PulledToHisPoint", "Flies"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [192, 20], fraction = [0, 0], speed = [0, 1278], hover_runs = 10, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [192, 20], fraction = [0, 0], speed = [0, 1278], hover_runs = 10, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x1234
@@ -4937,7 +4937,7 @@ id = "L-pull-wrap"
 source = "constructed"
 entries = ["PulledToHisPoint", "Flies"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [191, 60], fraction = [0, 0], speed = [32767, 0], hover_runs = 10, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [191, 60], fraction = [0, 0], speed = [32767, 0], hover_runs = 10, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x1234
@@ -4949,7 +4949,7 @@ id = "L-pull-behind"
 source = "constructed"
 entries = ["PulledToHisPoint"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [192, 150], fraction = [0, 0], speed = [0, -100], hover_runs = 10, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [192, 150], fraction = [0, 0], speed = [0, -100], hover_runs = 10, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x1234
@@ -4961,7 +4961,7 @@ id = "L-pull-back-turns"
 source = "constructed"
 entries = ["PulledToHisPoint"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [192, 118], fraction = [0, 0], speed = [0, 1], hover_runs = 10, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [192, 118], fraction = [0, 0], speed = [0, 1], hover_runs = 10, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x1234
@@ -4973,7 +4973,7 @@ id = "L-pull-bottom"
 source = "constructed"
 entries = ["PulledToHisPoint", "Flies"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Hovering", takeoff_figure = 5, look = "Rest", position = [192, 175], fraction = [0, 0], speed = [0, -1278], hover_runs = 10, curl = 16 }
+ridley = { phase = "Hovering", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [192, 175], fraction = [0, 0], speed = [0, -1278], hover_runs = 10, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x1234
@@ -4985,7 +4985,7 @@ id = "L-fraction-carry"
 source = "constructed"
 entries = ["Flies", "SlowsDown"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Slowing", takeoff_figure = 5, look = "Rest", position = [150, 90], fraction = [240, 0], speed = [32, -200], hover_runs = 0, curl = 16 }
+ridley = { phase = "Slowing", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [150, 90], fraction = [240, 0], speed = [32, -200], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x1234
@@ -4997,7 +4997,7 @@ id = "L-bound-left"
 source = "constructed"
 entries = ["Flies"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Slowing", takeoff_figure = 5, look = "Rest", position = [41, 90], fraction = [0, 0], speed = [-640, -200], hover_runs = 0, curl = 16 }
+ridley = { phase = "Slowing", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [41, 90], fraction = [0, 0], speed = [-640, -200], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x1234
@@ -5009,7 +5009,7 @@ id = "L-bound-left-slow"
 source = "constructed"
 entries = ["Flies"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Slowing", takeoff_figure = 5, look = "Rest", position = [40, 90], fraction = [0, 0], speed = [-1, -300], hover_runs = 0, curl = 16 }
+ridley = { phase = "Slowing", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [40, 90], fraction = [0, 0], speed = [-1, -300], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x1234
@@ -5021,7 +5021,7 @@ id = "L-bound-right"
 source = "constructed"
 entries = ["Flies"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Slowing", takeoff_figure = 5, look = "Rest", position = [223, 90], fraction = [128, 0], speed = [128, -200], hover_runs = 0, curl = 16 }
+ridley = { phase = "Slowing", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [223, 90], fraction = [128, 0], speed = [128, -200], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x1234
@@ -5033,7 +5033,7 @@ id = "L-bound-top"
 source = "constructed"
 entries = ["Flies", "SlowsDown"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Slowing", takeoff_figure = 5, look = "Rest", position = [150, 65506], fraction = [0, 0], speed = [0, -700], hover_runs = 0, curl = 16 }
+ridley = { phase = "Slowing", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [150, 65506], fraction = [0, 0], speed = [0, -700], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x1234
@@ -5045,7 +5045,7 @@ id = "L-bound-bottom"
 source = "constructed"
 entries = ["Flies", "Rises"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Rising", takeoff_figure = 4, takeoff_runs = 5, look = "TakeOff1", position = [150, 175], fraction = [0, 0], speed = [0, 300], hover_runs = 0, curl = 16 }
+ridley = { phase = "Rising", show = { program = "Takeoff", row = "Raised", hold = 13 }, look = "TakeOff1", position = [150, 175], fraction = [0, 0], speed = [0, 300], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x1234
@@ -5057,7 +5057,7 @@ id = "L-bound-corner"
 source = "constructed"
 entries = ["Flies"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Slowing", takeoff_figure = 5, look = "Rest", position = [41, 65506], fraction = [0, 0], speed = [-512, -700], hover_runs = 0, curl = 16 }
+ridley = { phase = "Slowing", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [41, 65506], fraction = [0, 0], speed = [-512, -700], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x1234
@@ -5069,7 +5069,7 @@ id = "L-rise-hovers"
 source = "constructed"
 entries = ["Rises", "SlowsDown"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "Rising", takeoff_figure = 5, look = "Rest", position = [183, 70], fraction = [0, 0], speed = [0, -400], hover_runs = 0, curl = 16 }
+ridley = { phase = "Rising", show = { program = "Takeoff", row = "Settled" }, look = "Rest", position = [183, 70], fraction = [0, 0], speed = [0, -400], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x1234
@@ -5081,7 +5081,7 @@ id = "L-hop-wrap"
 source = "constructed"
 entries = ["TakesOff"]
 content = { eye_steps = [3, 2, 1, 1, 0], body_sets = 4 }
-ridley = { phase = "TakingOff", takeoff_figure = 1, takeoff_runs = 3, look = "Rest", position = [186, 65508], fraction = [0, 0], speed = [0, 0], hover_runs = 0, curl = 16 }
+ridley = { phase = "TakingOff", show = { program = "Takeoff", row = "Poised", hold = 1 }, look = "Rest", position = [186, 65508], fraction = [0, 0], speed = [0, 0], hover_runs = 0, curl = 16 }
 energy = 54
 hits_taken = 11
 random = 0x1234
@@ -5092,15 +5092,14 @@ ridley_after = { phase = "TakingOff", takeoff_figure = 2, takeoff_runs = 1, look
 # Format of the part-5 vectors (spec §16), ids ST-: one run of the room's vents, or
 # (steam_placing = "Place") one vent's placing. Every position is a 16-bit number written in
 # decimal, x rightward and y downward, in pixels.
-# - vents: the room's vents in its order, each { facing, position = [x, y], phase, and its
-#   count }: facing "Down", "Left", "Right" or "Up"; phase "Placed" or "Waiting" with wait (1 to
-#   32), "Puffing" with figure (1 to 7) and runs (1 to 3), or "Resting" with runs (1 to 255).
+# - vents: the room's vents in order, each with facing, position, phase and remaining hold.
+#   Placed and waiting holds are 1 to 32, puffing also names a row from 1 to 7, and resting
+#   holds are 1 to 255.
 # - camera = [x, y]: the camera as the last frame left it.
 # - her (optional, absent: no her to reach): position = [x, y], where she is as the frame starts,
 #   before she moves; body = [half-width, half-height], px, of the body she started the frame
 #   in; protection, frames, her protection as the frame starts.
-# - vents_after: each vent at the run's end, in the same order: its phase and count as in vents,
-#   and shown, whether its puff is drawn (its figure is the phase's, Puffing only).
+# - vents_after: each vent's phase, wait or runs remaining, figure when puffing, and visibility.
 # - hit = { side, push }: the frame's hit, the shared hit (spec §16.4): side "Left" or "Right",
 #   push the push time, in frames; absent for none. Its worth, 0 whole energy, is PuffTouches'
 #   to state and production's to hand to samus-health; no vector holds it.
@@ -5152,7 +5151,7 @@ vents_after = [{ phase = "Placed", wait = 5, shown = "Hidden" }]
 id = "ST-first-run"
 source = "constructed"
 entries = ["VentWaits", "VentInView"]
-vents = [{ facing = "Up", position = [1112, 756], phase = "Placed", wait = 5 }]
+vents = [{ facing = "Up", position = [1112, 756], phase = "Placed", hold = 5 }]
 camera = [1000, 762]
 vents_after = [{ phase = "Waiting", wait = 5, shown = "Hidden" }]
 
@@ -5161,7 +5160,7 @@ vents_after = [{ phase = "Waiting", wait = 5, shown = "Hidden" }]
 id = "ST-wait"
 source = "constructed"
 entries = ["VentWaits"]
-vents = [{ facing = "Right", position = [1194, 776], phase = "Waiting", wait = 6 }]
+vents = [{ facing = "Right", position = [1194, 776], phase = "Waiting", hold = 6 }]
 camera = [1000, 781]
 vents_after = [{ phase = "Waiting", wait = 5, shown = "Hidden" }]
 
@@ -5171,7 +5170,7 @@ id = "ST-wait-ends"
 source = "constructed"
 entries = ["VentWaits", "VentPuffs"]
 puff_figures = [{ facing = "Up", index = 1, boxes = [], pieces = [[1, -1, 41]] }]
-vents = [{ facing = "Up", position = [1112, 756], phase = "Waiting", wait = 1 }]
+vents = [{ facing = "Up", position = [1112, 756], phase = "Waiting", hold = 1 }]
 camera = [1000, 745]
 vents_after = [{ phase = "Puffing", figure = 1, runs = 3, shown = "Shown" }]
 
@@ -5183,7 +5182,7 @@ id = "ST-puff-counts"
 source = "constructed"
 entries = ["VentPuffs"]
 puff_figures = [{ facing = "Left", index = 5, boxes = [[-42, -13, -25, 3]], pieces = [[5, -5, 45]] }]
-vents = [{ facing = "Left", position = [1062, 904], phase = "Puffing", figure = 5, runs = 3 }]
+vents = [{ facing = "Left", position = [1062, 904], phase = "Puffing", row = 5, hold = 3 }]
 camera = [1000, 856]
 vents_after = [{ phase = "Puffing", figure = 5, runs = 2, shown = "Shown" }]
 
@@ -5193,7 +5192,7 @@ id = "ST-puff-next"
 source = "constructed"
 entries = ["VentPuffs"]
 puff_figures = [{ facing = "Left", index = 4, boxes = [[-40, -12, -17, 7]], pieces = [[4, -4, 44]] }, { facing = "Left", index = 5, boxes = [], pieces = [[5, -5, 45]] }]
-vents = [{ facing = "Left", position = [1062, 904], phase = "Puffing", figure = 4, runs = 1 }]
+vents = [{ facing = "Left", position = [1062, 904], phase = "Puffing", row = 4, hold = 1 }]
 camera = [1000, 856]
 vents_after = [{ phase = "Puffing", figure = 5, runs = 3, shown = "Shown" }]
 
@@ -5203,7 +5202,7 @@ id = "ST-puff-last"
 source = "constructed"
 entries = ["VentPuffs", "VentRests"]
 puff_figures = [{ facing = "Up", index = 7, boxes = [], pieces = [[7, -7, 47]] }]
-vents = [{ facing = "Up", position = [1136, 1004], phase = "Puffing", figure = 7, runs = 1 }]
+vents = [{ facing = "Up", position = [1136, 1004], phase = "Puffing", row = 7, hold = 1 }]
 camera = [1000, 856]
 vents_after = [{ phase = "Resting", runs = 64, shown = "Hidden" }]
 
@@ -5214,7 +5213,7 @@ vents_after = [{ phase = "Resting", runs = 64, shown = "Hidden" }]
 id = "ST-rest-first"
 source = "constructed"
 entries = ["VentRests"]
-vents = [{ facing = "Up", position = [1136, 1004], phase = "Resting", runs = 64 }]
+vents = [{ facing = "Up", position = [1136, 1004], phase = "Resting", hold = 64 }]
 camera = [1000, 856]
 vents_after = [{ phase = "Resting", runs = 63, shown = "Hidden" }]
 
@@ -5223,7 +5222,7 @@ vents_after = [{ phase = "Resting", runs = 63, shown = "Hidden" }]
 id = "ST-rest"
 source = "constructed"
 entries = ["VentRests", "VentPuffs"]
-vents = [{ facing = "Down", position = [300, 100], phase = "Resting", runs = 30 }]
+vents = [{ facing = "Down", position = [300, 100], phase = "Resting", hold = 30 }]
 camera = [200, 0]
 vents_after = [{ phase = "Resting", runs = 29, shown = "Hidden" }]
 
@@ -5233,7 +5232,7 @@ id = "ST-rest-ends"
 source = "constructed"
 entries = ["VentRests"]
 puff_figures = [{ facing = "Up", index = 1, boxes = [], pieces = [[1, -1, 41]] }]
-vents = [{ facing = "Up", position = [1120, 878], phase = "Resting", runs = 1 }]
+vents = [{ facing = "Up", position = [1120, 878], phase = "Resting", hold = 1 }]
 camera = [1000, 726]
 vents_after = [{ phase = "Puffing", figure = 1, runs = 3, shown = "Shown" }]
 
@@ -5244,7 +5243,7 @@ source = "constructed"
 entries = ["VentRests", "VentPuffs"]
 puff_figures = [{ facing = "Right", index = 7, boxes = [], pieces = [[7, -7, 47]] }]
 rules = { steam_rest = 10 }
-vents = [{ facing = "Right", position = [300, 100], phase = "Puffing", figure = 7, runs = 1 }]
+vents = [{ facing = "Right", position = [300, 100], phase = "Puffing", row = 7, hold = 1 }]
 camera = [200, 0]
 vents_after = [{ phase = "Resting", runs = 10, shown = "Hidden" }]
 
@@ -5255,7 +5254,7 @@ source = "constructed"
 entries = ["VentRests", "VentPuffs"]
 puff_figures = [{ facing = "Right", index = 7, boxes = [], pieces = [[7, -7, 47]] }]
 rules = { steam_rest = 1 }
-vents = [{ facing = "Right", position = [300, 100], phase = "Puffing", figure = 7, runs = 1 }]
+vents = [{ facing = "Right", position = [300, 100], phase = "Puffing", row = 7, hold = 1 }]
 camera = [200, 0]
 vents_after = [{ phase = "Resting", runs = 1, shown = "Hidden" }]
 
@@ -5265,7 +5264,7 @@ id = "ST-rest-adjusted-counts"
 source = "constructed"
 entries = ["VentRests"]
 rules = { steam_rest = 200 }
-vents = [{ facing = "Left", position = [300, 100], phase = "Resting", runs = 150 }]
+vents = [{ facing = "Left", position = [300, 100], phase = "Resting", hold = 150 }]
 camera = [200, 0]
 vents_after = [{ phase = "Resting", runs = 149, shown = "Hidden" }]
 
@@ -5276,7 +5275,7 @@ vents_after = [{ phase = "Resting", runs = 149, shown = "Hidden" }]
 id = "ST-out-left"
 source = "constructed"
 entries = ["VentInView"]
-vents = [{ facing = "Up", position = [1160, 804], phase = "Placed", wait = 27 }]
+vents = [{ facing = "Up", position = [1160, 804], phase = "Placed", hold = 27 }]
 camera = [1169, 600]
 vents_after = [{ phase = "Placed", wait = 27, shown = "Hidden" }]
 
@@ -5285,7 +5284,7 @@ vents_after = [{ phase = "Placed", wait = 27, shown = "Hidden" }]
 id = "ST-view-left-edge"
 source = "constructed"
 entries = ["VentInView", "VentWaits"]
-vents = [{ facing = "Down", position = [1192, 666], phase = "Placed", wait = 13 }]
+vents = [{ facing = "Down", position = [1192, 666], phase = "Placed", hold = 13 }]
 camera = [1200, 600]
 vents_after = [{ phase = "Waiting", wait = 13, shown = "Hidden" }]
 
@@ -5295,7 +5294,7 @@ id = "ST-view-right-edge"
 source = "constructed"
 entries = ["VentInView", "VentPuffs"]
 puff_figures = [{ facing = "Left", index = 1, boxes = [[-17, -10, 0, 8]], pieces = [[1, -1, 41]] }]
-vents = [{ facing = "Left", position = [1440, 768], phase = "Puffing", figure = 1, runs = 2 }]
+vents = [{ facing = "Left", position = [1440, 768], phase = "Puffing", row = 1, hold = 2 }]
 camera = [1176, 600]
 vents_after = [{ phase = "Puffing", figure = 1, runs = 1, shown = "Shown" }]
 
@@ -5304,7 +5303,7 @@ vents_after = [{ phase = "Puffing", figure = 1, runs = 1, shown = "Shown" }]
 id = "ST-out-right"
 source = "constructed"
 entries = ["VentInView"]
-vents = [{ facing = "Up", position = [1352, 804], phase = "Resting", runs = 21 }]
+vents = [{ facing = "Up", position = [1352, 804], phase = "Resting", hold = 21 }]
 camera = [1087, 600]
 vents_after = [{ phase = "Resting", runs = 21, shown = "Hidden" }]
 
@@ -5313,7 +5312,7 @@ vents_after = [{ phase = "Resting", runs = 21, shown = "Hidden" }]
 id = "ST-view-bottom-edge"
 source = "constructed"
 entries = ["VentInView", "VentRests"]
-vents = [{ facing = "Up", position = [1120, 878], phase = "Resting", runs = 40 }]
+vents = [{ facing = "Up", position = [1120, 878], phase = "Resting", hold = 40 }]
 camera = [1000, 630]
 vents_after = [{ phase = "Resting", runs = 39, shown = "Hidden" }]
 
@@ -5322,7 +5321,7 @@ vents_after = [{ phase = "Resting", runs = 39, shown = "Hidden" }]
 id = "ST-out-bottom"
 source = "constructed"
 entries = ["VentInView"]
-vents = [{ facing = "Up", position = [300, 279], phase = "Resting", runs = 40 }]
+vents = [{ facing = "Up", position = [300, 279], phase = "Resting", hold = 40 }]
 camera = [200, 30]
 vents_after = [{ phase = "Resting", runs = 40, shown = "Hidden" }]
 
@@ -5331,7 +5330,7 @@ vents_after = [{ phase = "Resting", runs = 40, shown = "Hidden" }]
 id = "ST-view-top-edge"
 source = "constructed"
 entries = ["VentInView"]
-vents = [{ facing = "Down", position = [300, 92], phase = "Waiting", wait = 3 }]
+vents = [{ facing = "Down", position = [300, 92], phase = "Waiting", hold = 3 }]
 camera = [200, 100]
 vents_after = [{ phase = "Waiting", wait = 2, shown = "Hidden" }]
 
@@ -5340,7 +5339,7 @@ vents_after = [{ phase = "Waiting", wait = 2, shown = "Hidden" }]
 id = "ST-out-top"
 source = "constructed"
 entries = ["VentInView"]
-vents = [{ facing = "Down", position = [300, 91], phase = "Waiting", wait = 3 }]
+vents = [{ facing = "Down", position = [300, 91], phase = "Waiting", hold = 3 }]
 camera = [200, 100]
 vents_after = [{ phase = "Waiting", wait = 3, shown = "Hidden" }]
 
@@ -5350,7 +5349,7 @@ id = "ST-view-wrap"
 source = "constructed"
 entries = ["VentInView"]
 puff_figures = [{ facing = "Up", index = 3, boxes = [[-9, -34, 9, -7]], pieces = [[3, -3, 43]] }]
-vents = [{ facing = "Up", position = [4, 100], phase = "Puffing", figure = 3, runs = 2 }]
+vents = [{ facing = "Up", position = [4, 100], phase = "Puffing", row = 3, hold = 2 }]
 camera = [65530, 0]
 vents_after = [{ phase = "Puffing", figure = 3, runs = 1, shown = "Shown" }]
 
@@ -5360,7 +5359,7 @@ id = "ST-out-touching"
 source = "constructed"
 entries = ["VentInView", "PuffTouches"]
 puff_figures = [{ facing = "Right", index = 2, boxes = [[1, -10, 24, 8]], pieces = [[2, -2, 42]] }]
-vents = [{ facing = "Right", position = [300, 100], phase = "Puffing", figure = 2, runs = 2 }]
+vents = [{ facing = "Right", position = [300, 100], phase = "Puffing", row = 2, hold = 2 }]
 camera = [309, 0]
 her = { position = [310, 100], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Puffing", figure = 2, runs = 2, shown = "Shown" }]
@@ -5373,7 +5372,7 @@ id = "ST-hit-left"
 source = "constructed"
 entries = ["PuffTouches", "PuffReach", "VentPuffs"]
 puff_figures = [{ facing = "Up", index = 1, boxes = [[-9, -18, 9, 0]], pieces = [[1, -1, 41]] }]
-vents = [{ facing = "Up", position = [1112, 756], phase = "Puffing", figure = 1, runs = 3 }]
+vents = [{ facing = "Up", position = [1112, 756], phase = "Puffing", row = 1, hold = 3 }]
 camera = [1000, 600]
 her = { position = [1101, 725], body = [5, 19], protection = 0 }
 vents_after = [{ phase = "Puffing", figure = 1, runs = 2, shown = "Shown" }]
@@ -5385,7 +5384,7 @@ id = "ST-hit-right"
 source = "constructed"
 entries = ["PuffTouches", "PuffReach", "VentPuffs"]
 puff_figures = [{ facing = "Up", index = 2, boxes = [[-9, -25, 9, 0]], pieces = [[2, -2, 42]] }, { facing = "Up", index = 3, boxes = [], pieces = [[3, -3, 43]] }]
-vents = [{ facing = "Up", position = [1160, 804], phase = "Puffing", figure = 2, runs = 1 }]
+vents = [{ facing = "Up", position = [1160, 804], phase = "Puffing", row = 2, hold = 1 }]
 camera = [1011, 600]
 her = { position = [1171, 777], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Puffing", figure = 3, runs = 3, shown = "Shown" }]
@@ -5397,7 +5396,7 @@ id = "ST-protected-room-2"
 source = "constructed"
 entries = ["PuffTouches"]
 puff_figures = [{ facing = "Left", index = 1, boxes = [[-17, -10, 0, 8]], pieces = [[1, -1, 41]] }]
-vents = [{ facing = "Left", position = [1440, 768], phase = "Puffing", figure = 1, runs = 3 }]
+vents = [{ facing = "Left", position = [1440, 768], phase = "Puffing", row = 1, hold = 3 }]
 camera = [1256, 600]
 her = { position = [1429, 765], body = [5, 21], protection = 54 }
 vents_after = [{ phase = "Puffing", figure = 1, runs = 2, shown = "Shown" }]
@@ -5408,7 +5407,7 @@ id = "ST-protected-after-hit"
 source = "constructed"
 entries = ["PuffTouches"]
 puff_figures = [{ facing = "Up", index = 3, boxes = [[-9, -34, 9, -7]], pieces = [[3, -3, 43]] }]
-vents = [{ facing = "Up", position = [1160, 804], phase = "Puffing", figure = 3, runs = 3 }]
+vents = [{ facing = "Up", position = [1160, 804], phase = "Puffing", row = 3, hold = 3 }]
 camera = [1008, 600]
 her = { position = [1168, 772], body = [5, 12], protection = 95 }
 vents_after = [{ phase = "Puffing", figure = 3, runs = 2, shown = "Shown" }]
@@ -5419,7 +5418,7 @@ id = "ST-near-miss"
 source = "constructed"
 entries = ["PuffTouches"]
 puff_figures = [{ facing = "Up", index = 1, boxes = [[-9, -18, 9, 0]], pieces = [[1, -1, 41]] }]
-vents = [{ facing = "Up", position = [1120, 878], phase = "Puffing", figure = 1, runs = 3 }]
+vents = [{ facing = "Up", position = [1120, 878], phase = "Puffing", row = 1, hold = 3 }]
 camera = [1000, 723]
 her = { position = [1153, 835], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Puffing", figure = 1, runs = 2, shown = "Shown" }]
@@ -5430,7 +5429,7 @@ id = "ST-protected-one"
 source = "constructed"
 entries = ["PuffTouches"]
 puff_figures = [{ facing = "Down", index = 2, boxes = [[-10, -2, 10, 24]], pieces = [[2, -2, 42]] }]
-vents = [{ facing = "Down", position = [300, 100], phase = "Puffing", figure = 2, runs = 2 }]
+vents = [{ facing = "Down", position = [300, 100], phase = "Puffing", row = 2, hold = 2 }]
 camera = [200, 0]
 her = { position = [300, 120], body = [5, 21], protection = 1 }
 vents_after = [{ phase = "Puffing", figure = 2, runs = 1, shown = "Shown" }]
@@ -5441,7 +5440,7 @@ id = "ST-edge-left-in"
 source = "constructed"
 entries = ["PuffTouches", "PuffReach"]
 puff_figures = [{ facing = "Left", index = 4, boxes = [[-40, -12, -17, 7]], pieces = [[4, -4, 44]] }]
-vents = [{ facing = "Left", position = [300, 100], phase = "Puffing", figure = 4, runs = 2 }]
+vents = [{ facing = "Left", position = [300, 100], phase = "Puffing", row = 4, hold = 2 }]
 camera = [200, 0]
 her = { position = [256, 100], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Puffing", figure = 4, runs = 1, shown = "Shown" }]
@@ -5453,7 +5452,7 @@ id = "ST-edge-left-out"
 source = "constructed"
 entries = ["PuffTouches"]
 puff_figures = [{ facing = "Left", index = 4, boxes = [[-40, -12, -17, 7]], pieces = [[4, -4, 44]] }]
-vents = [{ facing = "Left", position = [300, 100], phase = "Puffing", figure = 4, runs = 2 }]
+vents = [{ facing = "Left", position = [300, 100], phase = "Puffing", row = 4, hold = 2 }]
 camera = [200, 0]
 her = { position = [255, 100], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Puffing", figure = 4, runs = 1, shown = "Shown" }]
@@ -5464,7 +5463,7 @@ id = "ST-edge-right-in"
 source = "constructed"
 entries = ["PuffTouches", "PuffReach"]
 puff_figures = [{ facing = "Left", index = 4, boxes = [[-40, -12, -17, 7]], pieces = [[4, -4, 44]] }]
-vents = [{ facing = "Left", position = [300, 100], phase = "Puffing", figure = 4, runs = 2 }]
+vents = [{ facing = "Left", position = [300, 100], phase = "Puffing", row = 4, hold = 2 }]
 camera = [200, 0]
 her = { position = [288, 100], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Puffing", figure = 4, runs = 1, shown = "Shown" }]
@@ -5476,7 +5475,7 @@ id = "ST-edge-right-out"
 source = "constructed"
 entries = ["PuffTouches"]
 puff_figures = [{ facing = "Left", index = 4, boxes = [[-40, -12, -17, 7]], pieces = [[4, -4, 44]] }]
-vents = [{ facing = "Left", position = [300, 100], phase = "Puffing", figure = 4, runs = 2 }]
+vents = [{ facing = "Left", position = [300, 100], phase = "Puffing", row = 4, hold = 2 }]
 camera = [200, 0]
 her = { position = [289, 100], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Puffing", figure = 4, runs = 1, shown = "Shown" }]
@@ -5487,7 +5486,7 @@ id = "ST-edge-top-in"
 source = "constructed"
 entries = ["PuffTouches", "PuffReach"]
 puff_figures = [{ facing = "Down", index = 5, boxes = [[-10, 23, 9, 38]], pieces = [[5, -5, 45]] }]
-vents = [{ facing = "Down", position = [300, 100], phase = "Puffing", figure = 5, runs = 3 }]
+vents = [{ facing = "Down", position = [300, 100], phase = "Puffing", row = 5, hold = 3 }]
 camera = [200, 0]
 her = { position = [303, 103], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Puffing", figure = 5, runs = 2, shown = "Shown" }]
@@ -5499,7 +5498,7 @@ id = "ST-edge-top-out"
 source = "constructed"
 entries = ["PuffTouches"]
 puff_figures = [{ facing = "Down", index = 5, boxes = [[-10, 23, 9, 38]], pieces = [[5, -5, 45]] }]
-vents = [{ facing = "Down", position = [300, 100], phase = "Puffing", figure = 5, runs = 3 }]
+vents = [{ facing = "Down", position = [300, 100], phase = "Puffing", row = 5, hold = 3 }]
 camera = [200, 0]
 her = { position = [303, 102], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Puffing", figure = 5, runs = 2, shown = "Shown" }]
@@ -5510,7 +5509,7 @@ id = "ST-edge-bottom-in"
 source = "constructed"
 entries = ["PuffTouches", "PuffReach"]
 puff_figures = [{ facing = "Down", index = 5, boxes = [[-10, 23, 9, 38]], pieces = [[5, -5, 45]] }]
-vents = [{ facing = "Down", position = [300, 100], phase = "Puffing", figure = 5, runs = 3 }]
+vents = [{ facing = "Down", position = [300, 100], phase = "Puffing", row = 5, hold = 3 }]
 camera = [200, 0]
 her = { position = [297, 159], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Puffing", figure = 5, runs = 2, shown = "Shown" }]
@@ -5522,7 +5521,7 @@ id = "ST-edge-bottom-out"
 source = "constructed"
 entries = ["PuffTouches"]
 puff_figures = [{ facing = "Down", index = 5, boxes = [[-10, 23, 9, 38]], pieces = [[5, -5, 45]] }]
-vents = [{ facing = "Down", position = [300, 100], phase = "Puffing", figure = 5, runs = 3 }]
+vents = [{ facing = "Down", position = [300, 100], phase = "Puffing", row = 5, hold = 3 }]
 camera = [200, 0]
 her = { position = [297, 160], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Puffing", figure = 5, runs = 2, shown = "Shown" }]
@@ -5533,7 +5532,7 @@ id = "ST-side-level"
 source = "constructed"
 entries = ["PuffTouches"]
 puff_figures = [{ facing = "Right", index = 1, boxes = [[-2, -10, 17, 8]], pieces = [[1, -1, 41]] }, { facing = "Right", index = 2, boxes = [], pieces = [[2, -2, 42]] }]
-vents = [{ facing = "Right", position = [300, 100], phase = "Puffing", figure = 1, runs = 1 }]
+vents = [{ facing = "Right", position = [300, 100], phase = "Puffing", row = 1, hold = 1 }]
 camera = [200, 0]
 her = { position = [300, 100], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Puffing", figure = 2, runs = 3, shown = "Shown" }]
@@ -5545,7 +5544,7 @@ id = "ST-wrap"
 source = "constructed"
 entries = ["PuffTouches", "PuffReach"]
 puff_figures = [{ facing = "Right", index = 1, boxes = [[-2, -10, 17, 8]], pieces = [[1, -1, 41]] }]
-vents = [{ facing = "Right", position = [65530, 100], phase = "Puffing", figure = 1, runs = 2 }]
+vents = [{ facing = "Right", position = [65530, 100], phase = "Puffing", row = 1, hold = 2 }]
 camera = [65400, 0]
 her = { position = [2, 100], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Puffing", figure = 1, runs = 1, shown = "Shown" }]
@@ -5557,7 +5556,7 @@ id = "ST-figure-6"
 source = "constructed"
 entries = ["PuffReach", "PuffTouches"]
 puff_figures = [{ facing = "Up", index = 6, boxes = [], pieces = [[6, -6, 46]] }]
-vents = [{ facing = "Up", position = [300, 100], phase = "Puffing", figure = 6, runs = 2 }]
+vents = [{ facing = "Up", position = [300, 100], phase = "Puffing", row = 6, hold = 2 }]
 camera = [200, 0]
 her = { position = [300, 80], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Puffing", figure = 6, runs = 1, shown = "Shown" }]
@@ -5568,7 +5567,7 @@ id = "ST-figure-7"
 source = "constructed"
 entries = ["PuffReach", "PuffTouches"]
 puff_figures = [{ facing = "Up", index = 7, boxes = [], pieces = [[7, -7, 47]] }]
-vents = [{ facing = "Up", position = [300, 100], phase = "Puffing", figure = 7, runs = 3 }]
+vents = [{ facing = "Up", position = [300, 100], phase = "Puffing", row = 7, hold = 3 }]
 camera = [200, 0]
 her = { position = [300, 80], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Puffing", figure = 7, runs = 2, shown = "Shown" }]
@@ -5579,7 +5578,7 @@ id = "ST-waiting-untouched"
 source = "constructed"
 entries = ["PuffReach", "PuffTouches", "VentWaits"]
 puff_figures = [{ facing = "Up", index = 1, boxes = [], pieces = [[1, -1, 41]] }]
-vents = [{ facing = "Up", position = [300, 100], phase = "Waiting", wait = 1 }]
+vents = [{ facing = "Up", position = [300, 100], phase = "Waiting", hold = 1 }]
 camera = [200, 0]
 her = { position = [300, 90], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Puffing", figure = 1, runs = 3, shown = "Shown" }]
@@ -5590,7 +5589,7 @@ id = "ST-rest-ends-untouched"
 source = "constructed"
 entries = ["PuffReach", "PuffTouches", "VentRests"]
 puff_figures = [{ facing = "Up", index = 1, boxes = [], pieces = [[1, -1, 41]] }]
-vents = [{ facing = "Up", position = [300, 100], phase = "Resting", runs = 1 }]
+vents = [{ facing = "Up", position = [300, 100], phase = "Resting", hold = 1 }]
 camera = [200, 0]
 her = { position = [300, 90], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Puffing", figure = 1, runs = 3, shown = "Shown" }]
@@ -5601,7 +5600,7 @@ id = "ST-touch-before-step"
 source = "constructed"
 entries = ["PuffTouches", "VentPuffs"]
 puff_figures = [{ facing = "Up", index = 5, boxes = [[-10, -44, 10, -22]], pieces = [[5, -5, 45]] }, { facing = "Up", index = 6, boxes = [], pieces = [[6, -6, 46]] }]
-vents = [{ facing = "Up", position = [300, 100], phase = "Puffing", figure = 5, runs = 1 }]
+vents = [{ facing = "Up", position = [300, 100], phase = "Puffing", row = 5, hold = 1 }]
 camera = [200, 0]
 her = { position = [304, 60], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Puffing", figure = 6, runs = 3, shown = "Shown" }]
@@ -5612,7 +5611,7 @@ hit = { side = "Right", push = 5 }
 id = "ST-placed-touched"
 source = "constructed"
 entries = ["PuffReach", "PuffTouches", "VentWaits"]
-vents = [{ facing = "Left", position = [300, 100], phase = "Placed", wait = 9 }]
+vents = [{ facing = "Left", position = [300, 100], phase = "Placed", hold = 9 }]
 camera = [200, 0]
 her = { position = [296, 110], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Waiting", wait = 9, shown = "Hidden" }]
@@ -5623,7 +5622,7 @@ hit = { side = "Left", push = 5 }
 id = "ST-placed-missed"
 source = "constructed"
 entries = ["PuffReach", "PuffTouches"]
-vents = [{ facing = "Left", position = [300, 100], phase = "Placed", wait = 9 }]
+vents = [{ facing = "Left", position = [300, 100], phase = "Placed", hold = 9 }]
 camera = [200, 0]
 her = { position = [295, 110], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Waiting", wait = 9, shown = "Hidden" }]
@@ -5634,7 +5633,7 @@ id = "ST-first-vent"
 source = "constructed"
 entries = ["PuffTouches"]
 puff_figures = [{ facing = "Up", index = 1, boxes = [[-9, -18, 10, -5]], pieces = [[1, -1, 41]] }]
-vents = [{ facing = "Up", position = [290, 140], phase = "Puffing", figure = 1, runs = 2 }, { facing = "Up", position = [310, 140], phase = "Puffing", figure = 1, runs = 2 }]
+vents = [{ facing = "Up", position = [290, 140], phase = "Puffing", row = 1, hold = 2 }, { facing = "Up", position = [310, 140], phase = "Puffing", row = 1, hold = 2 }]
 camera = [200, 0]
 her = { position = [300, 120], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Puffing", figure = 1, runs = 1, shown = "Shown" }, { phase = "Puffing", figure = 1, runs = 1, shown = "Shown" }]
@@ -5646,7 +5645,7 @@ id = "ST-second-vent"
 source = "constructed"
 entries = ["PuffTouches", "VentRests"]
 puff_figures = [{ facing = "Up", index = 2, boxes = [[-9, -25, 9, 0]], pieces = [[2, -2, 42]] }]
-vents = [{ facing = "Up", position = [290, 140], phase = "Resting", runs = 5 }, { facing = "Up", position = [310, 140], phase = "Puffing", figure = 2, runs = 3 }]
+vents = [{ facing = "Up", position = [290, 140], phase = "Resting", hold = 5 }, { facing = "Up", position = [310, 140], phase = "Puffing", row = 2, hold = 3 }]
 camera = [200, 0]
 her = { position = [300, 120], body = [5, 21], protection = 0 }
 vents_after = [{ phase = "Resting", runs = 4, shown = "Hidden" }, { phase = "Puffing", figure = 2, runs = 2, shown = "Shown" }]
@@ -6246,7 +6245,7 @@ id = "FP-spring"
 source = "constructed"
 entries = ["WingsBeat", "FightParts", "TakesOff"]
 before = [5, 8]
-body_before = { anchor = [55, 99], speed = [0, 0], figure = 3, runs = 5, phase = "TakingOff" }
+body_before = { anchor = [55, 99], speed = [0, 0], show = { program = "Takeoff", row = "SecondHop", hold = 1 }, phase = "TakingOff" }
 body_after = { anchor = [55, 99], speed = [0, -352], figure = 4, runs = 1, phase = "Rising" }
 facing = "Left"
 tail = "Hidden"
@@ -6328,7 +6327,7 @@ id = "FP-hop-picture"
 source = "constructed"
 entries = ["WingsBeat", "FightParts", "TakesOff"]
 before = [9, 4]
-body_before = { anchor = [55, 99], speed = [0, 0], figure = 1, runs = 3, phase = "TakingOff" }
+body_before = { anchor = [55, 99], speed = [0, 0], show = { program = "Takeoff", row = "Poised", hold = 1 }, phase = "TakingOff" }
 body_after = { anchor = [56, 87], speed = [0, 0], figure = 2, runs = 1, phase = "TakingOff" }
 facing = "Left"
 after = [9, 4]
@@ -8101,9 +8100,9 @@ camera = [20, 10]
 drawing_offset = [16, -4]
 her = { position = [89, 61], body = [1, 1], protection = 0 }
 cases = [
-  { facing = "Left", starting = [2, 2], remaining = [2, 1], contact = "Left", hit_count = 1, draw = [89, 47, 41] },
-  { facing = "Left", starting = [2, 1], remaining = [3, 3], contact = "Left", hit_count = 1, draw = [93, 47, 42] },
-  { facing = "Right", starting = [2, 2], remaining = [2, 1], contact = "None", hit_count = 0, draw = [101, 47, 43] },
+  { facing = "Left", starting = [2, 2], remaining = [2, 1], figure = 2, contact = "Left", hit_count = 1, draw = [89, 47, 41] },
+  { facing = "Left", starting = [2, 1], remaining = [3, 3], figure = 3, contact = "Left", hit_count = 1, draw = [93, 47, 42] },
+  { facing = "Right", starting = [2, 2], remaining = [2, 1], figure = 2, contact = "None", hit_count = 0, draw = [101, 47, 43] },
 ]
 look_replacement = { facing = "Left", index = 2, pieces = [[-4, 6, 44]], contact = "Left", draw = [92, 52, 44] }
 
@@ -8358,21 +8357,6 @@ steps = [
 ]
 
 [[door_program]]
-id = "DP-ridley-starting-restore"
-source = "constructed"
-entries = ["DoorProgramRestores", "Waiting", "RoomStart", "EscapeShakes"]
-door = { kind = "RidleyDoor", facing = "Right", position = [0x0140, 0x0090] }
-before = { phase = "Starting", wait = 2 }
-her = [0x0149, 0x0097]
-restore_after = [0, 2, 3]
-steps = [
-    { advance = "Skipped", stage = "Escape", after = { phase = "Starting", wait = 2, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable" } },
-    { stage = "Escape", shaking = 1, after = { phase = "Starting", wait = 1, figure = { look = "Closed", facing = "Right" }, visibility = "Hidden", solidity = "Passable" } },
-    { stage = "Escape", random = 0x0080, after = { phase = "Open", wait = 2, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable", shake = { pixels = 1, frames = 2, layers = "Back" } } },
-    { stage = "Escape", shaking = 1, after = { phase = "Open", wait = 1, figure = { look = "Open", facing = "Right" }, visibility = "Hidden", solidity = "Passable" } },
-]
-
-[[door_program]]
 id = "DP-authored-show"
 source = "constructed"
 entries = ["DoorProgramRows", "DoorProgramRestores", "Waiting", "RidleyRoomStart"]
@@ -8426,6 +8410,7 @@ door = { kind = "Door", facing = "Left", position = [0x0140, 0x0090] }
 invalid = [
     { at = "Before", row = "Entry", kind = "ShaftDoor", facing = "Left", hold = 1 },
     { at = "On", row = "Show", phase = "Closing", facing = "Right", step = 1, hold = 1 },
+    { at = "On", row = "Show", phase = "Starting", kind = "Door", facing = "Right", hold = 1, door_kind = "RidleyDoor", door_facing = "Right" },
     { at = "On", row = "Show", phase = "Slamming", facing = "Right", step = 1, hold = 1, door_kind = "ShaftDoor", door_facing = "Left" },
     { at = "On", row = "BeyondEnd", hold = 1 },
     { at = "Before", row = "Show", phase = "Closed", facing = "Left", hold = 1 },
@@ -8509,8 +8494,7 @@ content_admission = [
 # Advance defaults to "Ran". Entries in restore_after count completed opportunities.
 # For each restore, serialize and admit the actor's picture and phase state, then continue
 # with the same content. All visible state and action outputs are compared without reinjection.
-# An absent show carries other_look as the rest of the existing actor State. A fight table
-# supplies the boss turn its existing her_energy and hits_taken. The random number, when set,
+# A fight table supplies the boss turn its existing her_energy and hits_taken. The random number, when set,
 # is the same turn input used by the existing attack choice. Compare cue presence in RidleyRun.
 # Hop and Lift in the private sequence expectations identify the edge compared by position,
 # fractions, parts anchor, baby, phase and speed. They require no separate output receipt.
@@ -8607,18 +8591,6 @@ steps = [
   { after = { phase = "Rising", position = [151, 148], fraction = [0, 96], speed = [0, -416], baby_held = [135, 170], show = { program = "Takeoff", row = "Settled" }, look = "TakeOff2", roaring = "Quiet", events = [] } },
   { advance = "Skipped", after = { phase = "Rising", position = [151, 148], fraction = [0, 96], speed = [0, -416], baby_held = [135, 170], show = { program = "Takeoff", row = "Settled" }, look = "TakeOff2", roaring = "Quiet", events = [] } },
   { after = { phase = "Rising", position = [151, 146], fraction = [0, 176], speed = [0, -432], baby_held = [135, 168], show = { program = "Takeoff", row = "Settled" }, look = "TakeOff2", roaring = "Quiet", events = [] } },
-]
-
-[[ridley_picture_program]]
-id = "FP-takeoff-without-picture"
-source = "constructed"
-entries = ["TakesOff", "Rises", "RidleyPictureRestores"]
-[ridley_picture_program.case.Trace]
-restore_after = [0, 1]
-before = { phase = "Rising", position = [151, 150], fraction = [0, 0], speed = [0, -400], baby_held = [135, 172], other_look = "TakeOff2" }
-steps = [
-  { after = { phase = "Rising", position = [151, 148], fraction = [0, 96], speed = [0, -416], baby_held = [135, 170], other_look = "TakeOff2", look = "TakeOff2", roaring = "Quiet", events = [] } },
-  { after = { phase = "Rising", position = [151, 146], fraction = [0, 176], speed = [0, -432], baby_held = [135, 168], other_look = "TakeOff2", look = "TakeOff2", roaring = "Quiet", events = [] } },
 ]
 
 [[ridley_picture_program]]
@@ -8723,6 +8695,7 @@ case.Invalid = [
   { phase = "Rising", program = "Roar", row = "Resting", form = "Settled" },
   { phase = "Roaring", form = "Absent" },
   { phase = "TakingOff", form = "Absent" },
+  { phase = "Rising", form = "Absent" },
   { phase = "TakingOff", program = "Takeoff", row = "Settled", form = "Settled" },
   { phase = "TakingOff", program = "Takeoff", row = "Raised", at = "On", hold = 1 },
   { phase = "Rising", program = "Takeoff", row = "SecondHop", at = "On", hold = 1 },
@@ -8737,8 +8710,8 @@ case.Invalid = [
 # These cases use the reference content in §12 with the named authored fields replaced.
 # A show has a routine (Fidget or Glow), step (zero-based), look, and positive hold.
 # Change a glow's entrance colour by show name. Untouched rows and signals use §12.
-# The before form is New, a semantic show with its remaining hold, or a legacy show
-# with elapsed runs. Position is optional. In each after, runs is the projected elapsed
+# The before form is New or a named show with its remaining hold. Position is optional.
+# In each after, runs is the projected elapsed
 # count and events lists the boss turn receipts in order. Cry carries queue limit 6.
 # Colour names mean both the selection and its ColourRun over Baby. Any omitted look
 # or position gives no baby drawing for that state.
@@ -8753,8 +8726,7 @@ case.Invalid = [
 # For invalid cases use the actual shared cursor admission. Resolve show names and
 # Choice/FirstGlowColour to their actual typed program steps. BeyondEnd means the
 # first absent step. A remaining hold of zero fails Frames construction.
-# Legacy cases use the same content-aware admission as the K/F reader. For content
-# admission apply each described edit separately and check before offering any baby turn.
+# For content admission apply each described edit separately and check before offering any baby turn.
 
 [[ridley_baby_program]]
 id = "BP-placement"
@@ -8820,12 +8792,12 @@ steps = [
 ]
 
 [[ridley_baby_program]]
-id = "BP-legacy"
+id = "BP-held-without-position"
 source = "constructed"
 entries = ["BabyHeld", "BabyCries", "BabyProgramRestores"]
 authored = [{ routine = "Glow", step = 11, hold = 4, look = "First" }]
 [ridley_baby_program.case.Trace]
-before = { routine = "Glow", step = 11, legacy_runs = 3 }
+before = { routine = "Glow", step = 11, hold = 2 }
 restore_after = [0, 1, 2, 3]
 steps = [
   { advance = "Skipped", body = [109, 125], after = { routine = "Glow", step = 11, hold = 2, runs = 3, look = "First", events = [] } },
@@ -8876,8 +8848,6 @@ case.Invalid = [
   { form = "Settled", routine = "Fidget", step = 0 },
   { form = "New", hold = 1 },
   { form = "New", position = [19, 27] },
-  { form = "Legacy", routine = "Fidget", step = 0, legacy_runs = 4 },
-  { form = "Legacy", routine = "Fidget", step = 0, legacy_runs = 0 },
 ]
 
 # ---------------------------------------------------------------- the steam vent's picture program
@@ -8887,8 +8857,7 @@ case.Invalid = [
 # and local boxes where supplied. Omitted figure keys carry no pieces or boxes in
 # these fixtures. The placed invisible figure still has its point box. The
 # before and after show states identify the row and remaining hold, with figure
-# from the supplied content. The legacy figure/hold form identifies the reference
-# row and uses the same content-aware admission as the ST cases.
+# from the supplied content.
 #
 # clock is the mounted actor clock, measured in turns. offset is its signed
 # drawing offset. A camera offers the turn. `advance = "Skipped"` stays held even
@@ -8906,9 +8875,8 @@ case.Invalid = [
 # removal, the newly placed wait and resulting random number. The replacement
 # takes no turn on that cut. Count restore_after from zero at before. Resolve
 # the show, rest, return and first absent step using the actual typed program
-# before running the invalid cases. Zero fails Frames construction. Canonical mounted
-# vectors carry the actor in the station roster with its overlay. A tagged legacy input
-# separately names the picture facing, and its acceptance is checked at that adapter.
+# before running the invalid cases. Zero fails Frames construction. Mounted vectors
+# carry the actor in the station roster with its overlay.
 
 [[steam_program]]
 id = "SP-first-wait"
@@ -8929,12 +8897,12 @@ steps = [
 id = "SP-authored-rows"
 source = "constructed"
 entries = ["VentPuffs", "PuffReach", "PuffTouches", "VentProgramRestores"]
-before = { facing = "Left", anchor = [101, 149], phase = "Puffing", legacy_figure = 1, hold = 1 }
+before = { facing = "Left", anchor = [101, 149], phase = "Puffing", row = 1, hold = 1 }
 authored = [{ facing = "Left", row = 1, figure = 4, hold = 2 }, { facing = "Left", row = 2, figure = 2, hold = 1 }, { facing = "Left", row = 3, figure = 1, hold = 4 }]
 figures = [
-  { facing = "Left", figure = 4, boxes = [[-15, -5, -8, 5]], pieces = [[4, -3, 41]] },
-  { facing = "Left", figure = 2, boxes = [], pieces = [[7, 5, 22]] },
-  { facing = "Left", figure = 1, boxes = [[-12, -4, -8, 4]], pieces = [[11, -1, 35]] },
+  { facing = "Left", index = 4, boxes = [[-15, -5, -8, 5]], pieces = [[4, -3, 41]] },
+  { facing = "Left", index = 2, boxes = [], pieces = [[7, 5, 22]] },
+  { facing = "Left", index = 1, boxes = [[-12, -4, -8, 4]], pieces = [[11, -1, 35]] },
 ]
 restore_after = [0, 1, 2, 3, 4]
 steps = [
@@ -8976,7 +8944,7 @@ source = "constructed"
 entries = ["VentInView", "VentPuffs", "PuffReach", "PuffTouches", "VentDrawFollowsShaft", "MountedVentParticipation", "VentProgramRestores"]
 before = { facing = "Left", mounted = "Shaft", anchor = [120, 150], phase = "Puffing", row = 2, hold = 2, clock = 8, offset = [3, -4] }
 authored = [{ facing = "Left", row = 2, figure = 5, hold = 2 }, { facing = "Left", row = 3, figure = 4, hold = 4 }]
-figures = [{ facing = "Left", figure = 5, boxes = [[-13, -5, -9, 4]], pieces = [[4, 7, 19]] }]
+figures = [{ facing = "Left", index = 5, boxes = [[-13, -5, -9, 4]], pieces = [[4, 7, 19]] }]
 restore_after = [0, 1, 2, 3, 4]
 steps = [
   { camera = [129, 0], view = { pivot = [100, 180], diagonal = 256, cross = 0 }, after = { phase = "Puffing", row = 2, figure = 5, hold = 2, participation = "Skipped", clock = 8, offset = [3, -4] } },
@@ -9005,21 +8973,11 @@ source = "constructed"
 entries = ["VentProgramRestores", "PuffReach", "VentDrawFollowsShaft", "MountedVentParticipation"]
 before = { facing = "Right", mounted = "Shaft", anchor = [120, 150], phase = "Puffing", row = 2, hold = 2, clock = 8, offset = [3, -4] }
 authored = [{ facing = "Right", row = 2, figure = 3, hold = 2 }, { facing = "Right", row = 3, figure = 4, hold = 4 }, { facing = "Left", row = 2, figure = 6, hold = 2 }]
-figures = [{ facing = "Right", figure = 3, boxes = [[5, -4, 13, 4]], pieces = [[4, 7, 31]] }, { facing = "Left", figure = 6, boxes = [], pieces = [[7, 2, 47]] }]
+figures = [{ facing = "Right", index = 3, boxes = [[5, -4, 13, 4]], pieces = [[4, 7, 31]] }, { facing = "Left", index = 6, boxes = [], pieces = [[7, 2, 47]] }]
 restore_after = [0, 1, 2]
 steps = [
   { camera = [128, 0], view = { pivot = [100, 180], diagonal = 192, cross = 64 }, her = { position = [130, 150], body = [3, 6], protection = 0 }, after = { phase = "Puffing", row = 2, figure = 3, hold = 1, participation = "Ran", clock = 9, offset = [2, 13], hit = { side = "Right", push = 5 }, draw_figure = 3, draw_origin = [122, 163], draw_piece = [126, 170, 31] } },
   { camera = [128, 0], view = { pivot = [100, 180], diagonal = 256, cross = 0 }, after = { phase = "Puffing", row = 3, figure = 4, hold = 4, participation = "Ran", clock = 10, offset = [0, 0], draw_figure = 4, draw_origin = [120, 150] } },
-]
-
-[[steam_program]]
-id = "SP-tagged-facing"
-source = "constructed"
-entries = ["VentProgramRestores"]
-authored = [{ facing = "Right", row = 2, figure = 3, hold = 2 }, { facing = "Left", row = 2, figure = 6, hold = 2 }]
-tagged = [
-  { phase = "Puffing", facing = "Right", program = "Right", row = 2, hold = 2, admitted = "Admitted", figure = 3 },
-  { phase = "Puffing", facing = "Right", program = "Left", row = 2, hold = 2, admitted = "Refused" },
 ]
 
 [[steam_program]]
@@ -9048,8 +9006,7 @@ invalid = [
 # Authored rows replace either reference show by row number. A hold is in
 # eligible pad turns. The final show loops to the first. The existing pad wait
 # is separate. before and after name the pad's carried wait, location, and
-# optionally its current show and hold. A legacy look admits the reference row
-# with one run left, even when the supplied row has a different look or length.
+# optionally its current show and hold. The supplied row determines the look.
 #
 # her_y and her_fraction carry in order. The latter is in 1/65,536 px.
 # A placement uses the arrival entry. `advance = "Skipped"` withholds the program and
@@ -9110,11 +9067,11 @@ steps = [
 ]
 
 [[elevator_pad_program]]
-id = "AP-legacy"
+id = "AP-row-identity"
 source = "constructed"
 entries = ["PadFlickers", "PadPictureRestores"]
 authored = [{ row = 1, look = "Second", hold = 4 }, { row = 2, look = "First", hold = 2 }]
-before = { her_y = 13, held = "Holds", pad = { wait = 5, position = [107, 41], legacy_look = "Second" } }
+before = { her_y = 13, held = "Holds", pad = { wait = 5, position = [107, 41], row = 2, remaining = 1 } }
 restore_after = [0, 1, 2, 3]
 steps = [
   { advance = "Skipped", after = { her_y = 13, held = "Holds", pad = { wait = 5, position = [107, 41], row = 2, remaining = 1, look = "First" } } },
@@ -9297,8 +9254,7 @@ case.Reject = [
 # shows, remaining holds and supplied opportunity. Use the reference Ceres
 # programs. Restore carries the roster through its ordinary saved admission
 # before the turn. In Rising, start with the tail's takeoff shape at the supplied
-# boss position, then set its starting pace and swish count. A pictureless Rising
-# start uses the legacy admission in RidleyPictureRestores. For doors, position
+# boss position, then set its starting pace and swish count. For doors, position
 # and Samus's previous position are in whole pixels. After names the resulting
 # shows or swish count and the produced offers in order. Offer pairs name cue
 # and occasion. Reports and queue seeds use audio-sender's format.
@@ -9324,11 +9280,11 @@ source = "constructed"
 entries = ["TailSwishes", "BabyCries", "RidleyPictureRestores", "BabyProgramRestores"]
 restore = "Restore"
 random = 42
-ridley = { phase = "Rising", position = [139, 138], speed = [0, -256] }
+ridley = { phase = "Rising", position = [139, 138], speed = [0, -256], show = { program = "Takeoff", row = "Settled" } }
 baby = { routine = "Fidget", step = 7, hold = 1 }
 tail = { pace = 8, swish = 15 }
 before_queues = { Contact = ["Footstep", "Footstep", "Footstep", "Footstep", "Footstep"] }
-after = { swish = 0, baby = { routine = "Glow", step = 0, hold = 6 }, offers = [["TailSwish", "Usual"], ["CeresBabyCry", "Usual"]] }
+after = { show = { program = "Takeoff", row = "Settled" }, swish = 0, baby = { routine = "Glow", step = 0, hold = 6 }, offers = [["TailSwish", "Usual"], ["CeresBabyCry", "Usual"]] }
 reports = [
   ["TailSwish", "Usual", "Contact", "Six", 5, "Enabled", "Joined"],
   ["CeresBabyCry", "Usual", "Contact", "Six", 6, "Enabled", "AtLimit"],

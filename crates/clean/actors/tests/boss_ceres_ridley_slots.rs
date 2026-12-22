@@ -17,7 +17,7 @@ use actors::bosses::ridley::getaway::progress::{
 };
 use actors::bosses::ridley::outcome::RidleyOutcome;
 use actors::bosses::ridley::phase::{CoastRuns, FlightPhase, RidleyPassage, RidleyPhase};
-use actors::bosses::ridley::picture_program::{PictureProgramKind, RidleyPicture};
+use actors::bosses::ridley::picture_program::{PictureProgramKind, PictureProgress, RidleyPicture};
 use actors::bosses::ridley::tail::flight::{FlightTail, SwingPace, SwishRuns};
 use actors::bosses::ridley::waking::{RidleyContent, RoarWait};
 use actors::bosses::ridley::{CeresRidley, RidleyFrame, RidleyRun};
@@ -1226,17 +1226,25 @@ fn shaft_and_door_offers_precede_shutter_even_when_the_burst_is_culled() {
 #[test]
 fn ridley_offers_the_roar_or_swish_before_the_babys_cry() {
     let content = content();
-    let baby = Baby::from_legacy(BabyFigure::Fidget(7), 10, None, &content.baby_program).unwrap();
+    let baby = Baby {
+        cursor: Some(Cursor {
+            at: At::On(BabyFigure::Fidget(7).step(&content.baby_program).unwrap()),
+            hold: Frames::ONE,
+            counter: None,
+        }),
+        position: None,
+    };
     let roaring = CeresRidley {
         phase: RidleyPhase::Roaring {
             wait: RoarWait::FULL,
         },
         picture: Some(RidleyPicture {
             program: PictureProgramKind::Roar,
-            progress: content
-                .picture_program(PictureProgramKind::Roar)
-                .progress_at_figure(1, Some(6))
-                .unwrap(),
+            progress: PictureProgress::Timed(Cursor {
+                at: At::On(StepIndex(0)),
+                hold: Frames::ONE,
+                counter: None,
+            }),
         }),
         baby,
         ..ridley()
@@ -1246,6 +1254,10 @@ fn ridley_offers_the_roar_or_swish_before_the_babys_cry() {
     tail.swish = SwishRuns::new(15).unwrap();
     let flying = CeresRidley {
         phase: RidleyPhase::InFlight(FlightPhase::Rising),
+        picture: Some(RidleyPicture {
+            program: PictureProgramKind::Takeoff,
+            progress: PictureProgress::Settled,
+        }),
         flight_tail: Some(tail),
         baby,
         ..ridley()

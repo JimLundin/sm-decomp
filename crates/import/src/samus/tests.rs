@@ -1,9 +1,27 @@
 use super::rom_tables::records::tiles::TileDefinitionId;
 use super::*;
 use data::assets::samus::map::{MAP, NativeFigures, key_of};
+use data::spritemap::SpritemapEntry;
 use player::appearance::Figure;
 use player::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Pose, Sprite, Turn};
 use types::Facing;
+
+#[test]
+fn a_full_sprite_pool_refuses_new_maps_and_preserves_existing_ids() {
+    let map = |x| Spritemap {
+        entries: vec![SpritemapEntry {
+            x,
+            ..SpritemapEntry::default()
+        }],
+    };
+    let mut pools = Pools::default();
+    for id in 0..=u16::MAX {
+        assert_eq!(pools.sprite(&map(id.cast_signed())), Ok(SpriteId(id)));
+    }
+    assert_eq!(pools.sprite(&Spritemap::default()), Err(Why::Range));
+    assert_eq!(pools.sprite(&map(-1)), Ok(SpriteId(u16::MAX)));
+    assert_eq!(pools.sprites.len(), usize::from(u16::MAX) + 1);
+}
 
 #[test]
 fn every_imported_figure_maps_back_to_its_own_pose_id() {

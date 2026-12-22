@@ -189,26 +189,11 @@ fn pose_art_admission_rejects_duplicate_figure_and_id_rows() {
 }
 
 #[test]
-fn suit_rows_keep_the_three_legacy_palette_fields_in_order() {
+fn suit_rows_restore_each_suits_colours() {
     use crate::assets::art::RowColours;
     use enum_map::enum_map;
     use palettes::SamusPalettes;
     use types::suit::Suit;
-
-    #[derive(serde::Serialize)]
-    struct SuitRows {
-        power: RowColours,
-        varia: RowColours,
-        gravity: RowColours,
-    }
-
-    #[derive(serde::Serialize)]
-    struct Palettes {
-        suits: SuitRows,
-        hurt: RowColours,
-        cinematic_grey: RowColours,
-        beams: Vec<palettes::BeamPalette>,
-    }
 
     let row = |colour| RowColours([render::Colour::from_channels(colour); render::ROW_COLOURS]);
     let [power, varia, gravity, hurt, cinematic_grey] =
@@ -219,17 +204,6 @@ fn suit_rows_keep_the_three_legacy_palette_fields_in_order() {
         cinematic_grey,
         beams: Vec::new(),
     };
-    let legacy = Palettes {
-        suits: SuitRows {
-            power,
-            varia,
-            gravity,
-        },
-        hurt,
-        cinematic_grey,
-        beams: Vec::new(),
-    };
-    let bytes = canonical::try_to_bytes(&legacy).unwrap();
-    assert_eq!(canonical::try_to_bytes(&current).unwrap(), bytes);
+    let bytes = canonical::try_to_bytes(&current).unwrap();
     assert_eq!(canonical::from_bytes::<SamusPalettes>(&bytes), Ok(current));
 }

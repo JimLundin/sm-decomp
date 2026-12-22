@@ -34,7 +34,7 @@ fn shot() -> beam::ShotBody {
 fn archived(
     body: &beam::ShotBody,
     (clip, picture, appearance): (&str, Option<&str>, Option<&str>),
-) -> Vec<u8> {
+) -> canonical::CheckpointBytes {
     canonical::try_to_bytes(&(
         body.kind,
         body.position,

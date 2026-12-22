@@ -33,7 +33,13 @@ pub fn passage_load_handoff<O, R>(
     let Some(pending) = pending else {
         return Ok(None);
     };
-    let room = load(pending.doorway()).map_err(PassageLoadRefusal::Loader)?;
+    let room = match load(pending.doorway()) {
+        Ok(room) => room,
+        Err(refusal) => {
+            pending.failed();
+            return Err(PassageLoadRefusal::Loader(refusal));
+        }
+    };
     pending
         .loaded(room.completion)
         .map_err(PassageLoadRefusal::Rooms)?;

@@ -265,7 +265,8 @@ pub(crate) fn actual(
         Rotation {
             turning: rotation.mode,
             direction: rotation.direction,
-            sample: u16::try_from(rotation.next).unwrap_or(u16::MAX),
+            sample: u16::try_from(rotation.next)
+                .map_err(|_| data_failure(None, "shaft rotation sample"))?,
             hold: rotation.hold,
             matrix: rotation.view.matrix,
         },
@@ -369,7 +370,7 @@ fn check_placement(
         entries: version.population.clone(),
         random: placed_random.number,
     };
-    let colours = game::content::loader::ceres_colours(&rooms.actors);
+    let colours = game::content::loader::ceres_colours(&rooms.actors).map_err(|_| unknown())?;
     let Some((placing, reply)) = actors::answer_population(
         &population,
         actors::population::roster::StationProgress {

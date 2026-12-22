@@ -6,7 +6,7 @@ use game::production::{Production, ProductionFault, ProductionOutputs, Unsupport
 use game::production::{SceneContent, SceneFrame};
 
 use super::light::ObservedLight;
-use game::state::video::{NmiBatch, Oam, VideoMemory};
+use game::state::video::{NmiBatch, Oam, VideoMemory, Vram};
 use oracle_record::FrameRecord;
 use render::light::FadeCount;
 use scenes::zebes::content::{StarField, SubtitleChoice};
@@ -140,7 +140,8 @@ pub(crate) fn seed_state(
     let cgram = flight.colours.cgram();
     let video = game::state::video::Video::seeded(
         VideoMemory {
-            vram: seed.vram.to_vec(),
+            vram: Vram::try_from(seed.vram.to_vec())
+                .map_err(|_| data_failure(Some(seed.index), "flight seed VRAM"))?,
             oam,
             cgram,
         },

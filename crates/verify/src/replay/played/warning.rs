@@ -177,7 +177,7 @@ fn warning_activity(
     let music = warning
         .and_then(|warning| warning.music.as_ref())
         .map(|request| request.delay.get());
-    let strokes = warning.and_then(|warning| warning.stroke).iter().len();
+    let stroke = warning.and_then(|warning| warning.stroke).is_some();
     Ok(Vec::from([
         outcome("phase", &current)?,
         named("glow", i64::from(state.glow.get())),
@@ -188,7 +188,7 @@ fn warning_activity(
         )?,
         outcome("defeat-offer", &defeat)?,
         outcome("music", &music)?,
-        named("stroke", i64::try_from(strokes).unwrap_or(i64::MAX)),
+        named("stroke", i64::from(stroke)),
     ]))
 }
 

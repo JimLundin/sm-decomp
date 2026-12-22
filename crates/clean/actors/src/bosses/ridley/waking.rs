@@ -1,5 +1,6 @@
 use enum_map::EnumMap;
 use render::{Colour, SeenColours};
+use types::bounded::Bounded;
 
 use crate::bosses::ridley::baby::{BabyColours, BabyProgram};
 use crate::bosses::ridley::flyby::FlybyContent;
@@ -77,10 +78,10 @@ impl RidleyContent {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(try_from = "u8")]
-pub struct RemainingTurns<const LONGEST: u8>(u8);
+#[serde(transparent)]
+pub struct RemainingTurns<const LONGEST: u16>(Bounded<u8, 0, LONGEST>);
 
-impl<const LONGEST: u8> TryFrom<u8> for RemainingTurns<LONGEST> {
+impl<const LONGEST: u16> TryFrom<u8> for RemainingTurns<LONGEST> {
     type Error = &'static str;
 
     fn try_from(runs: u8) -> Result<Self, Self::Error> {
@@ -88,34 +89,33 @@ impl<const LONGEST: u8> TryFrom<u8> for RemainingTurns<LONGEST> {
     }
 }
 
-impl<const LONGEST: u8> RemainingTurns<LONGEST> {
-    pub const FULL: Self = Self(LONGEST);
+impl<const LONGEST: u16> RemainingTurns<LONGEST> {
+    pub const FULL: Self = Self(Bounded::HIGHEST);
 
     #[must_use]
     pub const fn new(runs: u8) -> Option<Self> {
-        if runs <= LONGEST {
-            Some(Self(runs))
-        } else {
-            None
+        match Bounded::<u8, 0, LONGEST>::new(runs) {
+            Some(runs) => Some(Self(runs)),
+            None => None,
         }
     }
 
     #[must_use]
     pub const fn runs(self) -> u8 {
-        self.0
+        self.0.get()
     }
 
     #[must_use]
     pub const fn counted_down(self) -> Option<Self> {
-        match self.0.checked_sub(1) {
+        match self.0.predecessor() {
             Some(runs) => Some(Self(runs)),
             None => None,
         }
     }
 }
 
-const READY_RUNS: u8 = 4;
-const ROAR_RUNS: u8 = 252;
+const READY_RUNS: u16 = 4;
+const ROAR_RUNS: u16 = 252;
 
 pub type ReadyWait = RemainingTurns<READY_RUNS>;
 pub type RoarWait = RemainingTurns<ROAR_RUNS>;

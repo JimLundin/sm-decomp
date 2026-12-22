@@ -118,7 +118,7 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
         }
         for start in STRIP_STARTS {
             assert!(
-                video.memory.vram[span(start)] == record.vram[span(start)],
+                video.memory.vram.as_slice()[span(start)] == record.vram[span(start)],
                 "ribs strip at fight cut {cut}, VRAM {start:#06x}"
             );
             retain_omission(
@@ -170,7 +170,7 @@ fn real_rib_reveals_publish_and_only_drawn_pixels_are_compared() -> Result<(), O
                 );
             }
             if matches!(turn.cut, 597 | 1158) {
-                let vram = &run.view()?.video.video.memory.vram;
+                let vram = run.view()?.video.video.memory.vram.as_slice();
                 check_drawn_pixels(turn.current, vram)?;
             }
             Ok(())
@@ -232,7 +232,7 @@ fn check_first_reveal(
     assert_eq!((cut, revealed), (FIRST_REVEAL, RibLook::Closed));
     for start in STRIP_STARTS {
         assert!(
-            video.memory.vram[span(start)] == native[span(start)],
+            video.memory.vram.as_slice()[span(start)] == native[span(start)],
             "doorway picture already shows the first reveal at {start:#06x}"
         );
     }
@@ -251,7 +251,7 @@ fn compare_cartridge_strips(
                 usize::from(receipt.bytes),
             )
             .unwrap();
-        let wrote = &video.memory.vram[span(receipt.destination)];
+        let wrote = &video.memory.vram.as_slice()[span(receipt.destination)];
         assert!(
             wrote
                 .iter()

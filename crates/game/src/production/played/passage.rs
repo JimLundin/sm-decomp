@@ -33,7 +33,7 @@ pub struct Room {
     pub music: RoomMusic,
 }
 
-pub struct RoomCheckpoint(Vec<u8>);
+pub struct RoomCheckpoint(canonical::CheckpointBytes);
 
 impl Room {
     pub fn checkpoint(&self) -> Result<RoomCheckpoint, canonical::EncodeError> {

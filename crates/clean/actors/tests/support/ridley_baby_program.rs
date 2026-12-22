@@ -91,23 +91,22 @@ impl AuthoredShow {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct SavedBaby {
+pub(crate) struct SavedBaby {
     routine: BabyRoutineName,
     step: Option<usize>,
     hold: Option<Frames>,
-    legacy_runs: Option<u16>,
     position: Option<[u16; 2]>,
 }
 
 impl SavedBaby {
-    pub(super) fn admitted(&self, program: &BabyProgram) -> Baby {
+    pub(crate) fn admitted(&self, program: &BabyProgram) -> Baby {
         let position = self.position.map(point);
-        let baby = match (self.routine.figure(self.step), self.hold, self.legacy_runs) {
-            (None, None, None) => Baby {
+        let baby = match (self.routine.figure(self.step), self.hold) {
+            (None, None) => Baby {
                 position,
                 ..Baby::NEW
             },
-            (Some(figure), Some(hold), None) => Baby {
+            (Some(figure), Some(hold)) => Baby {
                 cursor: Some(Cursor {
                     at: At::On(figure.step(program).unwrap()),
                     hold,
@@ -115,10 +114,7 @@ impl SavedBaby {
                 }),
                 position,
             },
-            (Some(figure), None, Some(runs)) => {
-                Baby::from_legacy(figure, runs, position, program).unwrap()
-            }
-            _ => panic!("a saved baby names its current hold or its elapsed runs"),
+            _ => panic!("only a held baby names its remaining hold"),
         };
         baby.restore(program).unwrap()
     }
@@ -162,6 +158,7 @@ impl BossStart {
         let [x, y] = self.fraction;
         CeresRidley {
             phase: RidleyPhase::CoastingAbove(CoastRuns::new(self.coast_runs).unwrap()),
+            picture: Some(super::ridley_picture_program::TAKEOFF_SETTLED),
             position: point(self.position),
             fraction: Pair { x, y },
             ..ridley
@@ -303,7 +300,6 @@ enum SavedForm {
     Cursor,
     Settled,
     New,
-    Legacy,
 }
 
 #[derive(Debug, Deserialize)]
@@ -353,7 +349,6 @@ struct RefusedBaby {
     row: Option<ProgramRow>,
     hold: Option<u16>,
     repeat: Option<Times>,
-    legacy_runs: Option<u16>,
     position: Option<[u16; 2]>,
 }
 
@@ -372,15 +367,6 @@ impl RefusedBaby {
                 assert!(toml::from_str::<Baby>(&saved).is_err(), "admitted {self:?}");
             }
             SavedForm::New => self.check_new(content),
-            SavedForm::Legacy => {
-                let baby = Baby::from_legacy(
-                    self.figure(),
-                    self.legacy_runs.unwrap(),
-                    self.position.map(point),
-                    program,
-                );
-                assert!(baby.is_none(), "admitted {self:?}");
-            }
         }
     }
 
@@ -713,10 +699,19 @@ pub fn check_longest_hold() {
     assert_eq!(run.ridley.baby.cursor.unwrap().hold.get(), 65_535);
     assert_eq!(run.ridley.baby.position, Some(point([65_521, 21])));
     assert_eq!((run.sounds, run.colours), (Vec::<EffectOffer>::new(), None));
-    for (runs, hold) in [(1, 65_535), (2, 65_534), (65_534, 2), (65_535, 1)] {
-        let baby = Baby::from_legacy(BabyFigure::Fidget(0), runs, None, &program).unwrap();
-        assert_eq!(baby.cursor.unwrap().hold.get(), hold);
-        assert_eq!(baby.runs_shown(&program), Some(runs));
-        assert_eq!(baby.showing(&program).unwrap().look, BabyLook::Third);
+    let at = At::On(BabyFigure::Fidget(0).step(&program).unwrap());
+    for (hold, runs) in [(65_535, 1), (65_534, 2), (2, 65_534), (1, 65_535)] {
+        let baby = Baby {
+            cursor: Some(Cursor {
+                at,
+                hold: Frames::new(hold).unwrap(),
+                counter: None,
+            }),
+            position: None,
+        };
+        let restored = toml::from_str::<Baby>(&toml::to_string(&baby).unwrap()).unwrap();
+        assert_eq!(restored.restore(&program), Some(baby));
+        assert_eq!(restored.runs_shown(&program), Some(runs));
+        assert_eq!(restored.showing(&program).unwrap().look, BabyLook::Third);
     }
 }

@@ -445,12 +445,7 @@ fn live_grid(
     slopes: &tilemap::SlopeShapes,
 ) -> Result<Vec<u8>, Outcome> {
     let mut bytes = u16::from(cells.width()).to_le_bytes().to_vec();
-    let width = u16::from(cells.width());
-    for (index, cell) in (0_u16..).zip(cells.cells()) {
-        let at = types::Cell {
-            x: index.checked_rem(width).unwrap_or(0),
-            y: index.checked_div(width).unwrap_or(0),
-        };
+    for (at, cell) in cells.iter_cells() {
         let source = state
             .packed_slopes
             .0

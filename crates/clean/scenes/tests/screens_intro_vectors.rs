@@ -8,8 +8,8 @@ use enum_map::EnumMap;
 use render::light::{FadeCount, Level, ScreenLight};
 use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::intro::state::{
-    Baby, BabyScript, Caret, CaretScript, ClickTurn, ColourSet, EyesScript, FadingColours,
-    FightVisibility, Glow, Glows, Hold, IntroStage, IntroState, PageScript, Pan,
+    Baby, BabyScript, Caret, CaretScript, ClickTurn, ColourSet, EyesScript, FadingColour,
+    FadingColours, FightVisibility, Glow, Glows, Hold, IntroStage, IntroState, PageScript, Pan,
     RoomTurnCheckpoint, Script, ScriptPlace, StageWait, TextPlace,
 };
 use scenes::intro::{
@@ -275,7 +275,7 @@ fn glow([column, row, next, left]: [u16; 4]) -> Glow {
 fn colours(part: &Part) -> FadingColours {
     let mut colours = FadingColours::still_black();
     for (key, [levels, steps]) in part.colours.iter().flat_map(|entries| &entries.0) {
-        let colour = colours.colour_mut(*key).unwrap();
+        let colour = colours.colour_mut(*key);
         colour.levels = *levels;
         colour.steps = *steps;
     }
@@ -497,7 +497,7 @@ fn check_caret(failures: &mut Failures, after: &Part, state: &IntroState) {
 
 fn check_colours(failures: &mut Failures, after: &Part, state: &IntroState) {
     for (key, [levels, steps]) in after.colours.iter().flat_map(|entries| &entries.0) {
-        let colour = state.colours.0[usize::from(*key)];
+        let colour = state.colours.0[*key];
         failures.check(
             &format!("colour {key} levels"),
             Some(*levels),
@@ -816,6 +816,7 @@ fn intro_quantities_keep_their_saved_bounds_and_expired_wait() {
     }
 
     let (wait, hold) = StageWait::ZERO.counted_down();
+    assert_eq!(wait, StageWait::ExpiredFromZero);
     assert_eq!(hold, Hold::RanOut);
     assert_eq!(wait.counted_down(), (wait, Hold::RanOut));
     assert_eq!(StageWait::new(65_535), Some(wait));
@@ -834,6 +835,31 @@ fn intro_quantities_keep_their_saved_bounds_and_expired_wait() {
     assert_eq!(saved.colours, colours);
     assert_eq!(saved.wait, wait);
     assert_eq!(toml::to_string(&saved).unwrap(), text);
+}
+
+#[test]
+fn intro_colours_cover_each_byte_index_and_serialize_in_array_order() {
+    #[derive(Serialize, Deserialize)]
+    struct Saved<T> {
+        colours: T,
+    }
+
+    let mut colours = FadingColours::still_black();
+    let ordered: Vec<_> = (0..=u8::MAX)
+        .map(|index| {
+            let colour = FadingColour {
+                levels: [u16::from(index); 3],
+                ..FadingColour::STILL_BLACK
+            };
+            *colours.colour_mut(index) = colour;
+            colour
+        })
+        .collect();
+    let actual = toml::to_string(&Saved { colours: &colours }).unwrap();
+    let expected = toml::to_string(&Saved { colours: &ordered }).unwrap();
+    assert_eq!(actual, expected);
+    let decoded: Saved<FadingColours> = toml::from_str(&expected).unwrap();
+    assert_eq!(decoded.colours, colours);
 }
 
 struct Checkpoint {

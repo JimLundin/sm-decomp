@@ -15,6 +15,29 @@ struct SavedPool {
 }
 
 #[test]
+fn screen_displacement_wraps_each_coordinate_in_its_own_axis() {
+    let edge = ScreenPoint {
+        x: i16::MAX,
+        y: i16::MIN,
+    };
+    let step = Displacement { dx: 1, dy: -1 };
+    assert_eq!(
+        edge + step,
+        ScreenPoint {
+            x: i16::MIN,
+            y: i16::MAX
+        }
+    );
+    assert_eq!(
+        edge + Displacement { dx: -2, dy: 3 },
+        ScreenPoint {
+            x: 32765,
+            y: -32765
+        }
+    );
+}
+
+#[test]
 fn restored_clock_advances_and_spends_shake() -> Result<(), Box<dyn std::error::Error>> {
     let original = ActorClock { count: 1, shake: 2 };
     let saved = toml::to_string(&original)?;

@@ -4,13 +4,14 @@ use enum_map::{EnumMap, enum_map};
 use render::Colour;
 use render::light::ScreenLight;
 use rooms::landing_load::{
-    BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourBlending, ColourRow, Colours, Display,
-    DisplaySettings, ExploredMap, FillTile, LandingContent, LandingLoadState, LandingView, Layer,
-    LoadPhase, MapAvailability, MapCell, MapSquare, Mosaic, MosaicSize, ObjectSizes, Opening,
-    PreparedMap, RoomEntrance, Rules, Scanning, Selection, TileSize, Unsupported, Upload,
-    UploadContent, WindowMask, accept, drain, open,
+    Acceptance, BackgroundMode, Bg3Placement, Bytes, CellPriority, ColourBlending, ColourRow,
+    Colours, Display, DisplaySettings, Drain, ExploredMap, FillTile, LandingContent,
+    LandingLoadState, LandingView, Layer, LoadPhase, MapAvailability, MapCell, MapSquare, Mosaic,
+    MosaicSize, ObjectSizes, Opening, PreparedMap, RoomEntrance, Rules, Scanning, Selection,
+    SpriteProgress, TileSize, Unsupported, Upload, UploadContent, WindowMask, accept, drain, open,
 };
 use serde::Deserialize;
+use shared_random::{RandomNumber, RandomSequence, advance_random};
 use types::NamedStart;
 use types::{Area, Picture};
 
@@ -22,7 +23,7 @@ struct Vector {
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     before: Before,
-    after: After,
+    after: Expected,
 }
 
 #[derive(Deserialize)]
@@ -98,14 +99,14 @@ enum NoneWord {
     None,
 }
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(untagged)]
 enum RunRecord {
     Kept(usize, KeptWord),
     Cells(usize, Tile, u8, String),
 }
 
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(untagged)]
 enum Tile {
     Named(String),
@@ -117,7 +118,7 @@ enum KeptWord {
     Kept,
 }
 
-#[derive(Deserialize, Default)]
+#[derive(Deserialize, Default, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct After {
     area: Option<String>,
@@ -145,7 +146,43 @@ struct After {
     palette: Option<Vec<u16>>,
     first_map: Option<Vec<RunRecord>>,
     second_map: Option<Vec<RunRecord>>,
-    result: Option<String>,
+}
+
+enum Expected {
+    Observed(Box<After>),
+    Unsupported,
+}
+
+impl<'de> Deserialize<'de> for Expected {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        enum ResultWord {
+            Unsupported,
+        }
+
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Refusal {
+            result: ResultWord,
+        }
+
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Record {
+            Observed(Box<After>),
+            Refused(Refusal),
+        }
+
+        match Record::deserialize(deserializer)? {
+            Record::Observed(after) if *after == After::default() => Err(serde::de::Error::custom(
+                "after requires an explicit expectation",
+            )),
+            Record::Observed(after) => Ok(Self::Observed(after)),
+            Record::Refused(Refusal {
+                result: ResultWord::Unsupported,
+            }) => Ok(Self::Unsupported),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -153,8 +190,7 @@ struct Surroundings {
     room: String,
     count: u16,
     energy: u16,
-    random: u16,
-    random_draws: u32,
+    random: RandomSequence,
     camera: [i32; 2],
     samus: [i32; 2],
     affine: String,
@@ -400,8 +436,9 @@ impl Run {
                 room: before.room.as_deref().unwrap_or("Shaft").to_owned(),
                 count: before.count.unwrap_or(12),
                 energy: before.energy.unwrap_or(37),
-                random: before.random.unwrap_or(19),
-                random_draws: 0,
+                random: RandomSequence {
+                    number: RandomNumber(before.random.unwrap_or(19)),
+                },
                 camera: [0, 256],
                 samus: [100, 200],
                 affine: "Cleared".to_owned(),
@@ -450,7 +487,7 @@ impl Run {
                     next: settings,
                 };
                 assert_eq!(hud.accepted, hud.length, "the HUD upload is whole");
-                self.around.random_draws = self.around.random_draws.wrapping_add(1);
+                advance_random(&mut self.around.random);
                 self.around.queued_sprites = 0;
                 self.around.hud_uploads_carried_out =
                     self.around.hud_uploads_carried_out.wrapping_add(1);
@@ -465,16 +502,16 @@ impl Run {
             return;
         }
         match accept(&mut self.state, &self.content, Bytes(bytes)) {
-            Ok(rooms::landing_load::Progress::Refused) => {
+            Ok(Acceptance::Refused) => {
                 self.around.refused = self.around.refused.wrapping_add(1);
             }
-            Ok(_) => {}
+            Ok(Acceptance::Accepted) => {}
             Err(unsupported) => self.unsupported = Some(unsupported),
         }
     }
 
     fn draining(&mut self) {
-        if drain(&mut self.state) == rooms::landing_load::Progress::Refused {
+        if drain(&mut self.state) == Drain::Refused {
             self.around.refused = self.around.refused.wrapping_add(1);
         }
     }
@@ -497,7 +534,7 @@ impl Run {
     }
 }
 
-fn upload_record(upload: &Upload) -> UploadRecord {
+fn upload_record(upload: Upload) -> UploadRecord {
     UploadRecord {
         content: format!("{:?}", upload.content),
         destination: format!("{:?}", upload.destination),
@@ -559,9 +596,9 @@ fn check_load(id: &str, after: &After, run: &Run) {
     check(id, "visited", after.visited.clone(), visited);
     let mapped = state.explored.available;
     check(id, "mapped", after.mapped, mapped);
-    let (phase, upload) = match &state.phase {
+    let (phase, upload) = match state.phase {
         LoadPhase::Pending => ("Pending", Maybe::None(NoneWord::None)),
-        LoadPhase::Sprites(upload) => ("Sprites", Maybe::Some(upload_record(upload))),
+        LoadPhase::Sprites(progress) => ("Sprites", Maybe::Some(upload_record(progress.upload()))),
         LoadPhase::Ready => ("Ready", Maybe::None(NoneWord::None)),
     };
     check(id, "phase", after.phase.as_deref(), phase);
@@ -610,7 +647,7 @@ fn check_view(id: &str, after: &After, run: &Run) {
     );
 }
 
-fn check_surroundings(id: &str, after: &After, before: &Surroundings, run: &Run) {
+fn check_surroundings(id: &str, after: &After, run: &Run) {
     let around = &run.around;
     check(id, "room", after.room.clone(), around.room.clone());
     check(id, "count", after.count, around.count);
@@ -632,26 +669,16 @@ fn check_surroundings(id: &str, after: &After, before: &Surroundings, run: &Run)
         around.queued_sprites,
     );
     check(id, "palette", after.palette.clone(), around.palette.clone());
-    check_random_draws(id, after.random, before.random, around.random_draws);
-}
-
-fn check_random_draws(id: &str, expected: Option<u16>, before: u16, draws: u32) {
-    if let Some(expected) = expected {
-        let expected_draws = u32::from(expected != before);
-        assert_eq!(draws, expected_draws, "{id}: random draws");
-    }
+    check(id, "random", after.random, around.random.number.0);
 }
 
 fn run_vector(vector: &Vector) {
     let mut run = Run::from_base(&vector.before);
-    let start = run.around.clone();
     run.apply(&vector.before);
-    let after = &vector.after;
-    if let Some(result) = &after.result {
-        assert_eq!(result, "Unsupported", "{}: result", vector.id);
-        assert!(run.unsupported.is_some(), "{}: result", vector.id);
+    let Expected::Observed(after) = &vector.after else {
+        assert_eq!(run.unsupported, Some(Unsupported), "{}: result", vector.id);
         return;
-    }
+    };
     assert!(
         run.unsupported.is_none(),
         "{}: went outside the model",
@@ -659,7 +686,7 @@ fn run_vector(vector: &Vector) {
     );
     check_load(&vector.id, after, &run);
     check_view(&vector.id, after, &run);
-    check_surroundings(&vector.id, after, &start, &run);
+    check_surroundings(&vector.id, after, &run);
     let began = run.state.phase != LoadPhase::Pending;
     assert_eq!(
         run.around.hud_uploads_carried_out,
@@ -680,4 +707,38 @@ fn every_vector_passes() {
         vector_file::check_source(&vector.id, &vector.source);
         run_vector(vector);
     });
+}
+
+#[test]
+fn vectors_require_an_observation_or_only_a_refusal() {
+    assert!(toml::from_str::<Expected>("").is_err());
+    assert!(toml::from_str::<Expected>("result = 'Unsupported'\nphase = 'Ready'").is_err());
+    assert!(matches!(
+        toml::from_str::<Expected>("uploaded = []").unwrap(),
+        Expected::Observed(_)
+    ));
+    assert!(matches!(
+        toml::from_str::<Expected>("result = 'Unsupported'").unwrap(),
+        Expected::Unsupported
+    ));
+}
+
+#[test]
+fn sprite_progress_requires_current_bounded_fields() {
+    let length = Bytes(6);
+    assert!(SpriteProgress::new(length, Bytes(7)).is_none());
+    let full = LoadPhase::Sprites(SpriteProgress::new(length, length).unwrap());
+    assert_ne!(full, LoadPhase::Ready);
+    let saved = toml::to_string(&full).unwrap();
+    assert_eq!(toml::from_str::<LoadPhase>(&saved).unwrap(), full);
+
+    for invalid in [
+        "length = 6\naccepted = 7",
+        "length = 6",
+        "accepted = 6",
+        "length = 6\naccepted = 6\ncontent = 'SpriteGraphics'",
+        "length = 6\naccepted = 6\ndestination = 'SpritePage'",
+    ] {
+        assert!(toml::from_str::<LoadPhase>(&format!("[Sprites]\n{invalid}")).is_err());
+    }
 }

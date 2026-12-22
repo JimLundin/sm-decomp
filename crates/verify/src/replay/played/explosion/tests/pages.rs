@@ -66,9 +66,9 @@ fn station_and_zebes_art_encoders_round_trip_the_cartridge() {
     }
 
     let mut standalone = standalone_pages(&sources.rom, &mut rows);
-    let setup = &standalone.video().unwrap().memory.vram;
+    let setup = standalone.video().unwrap().memory.vram.as_slice();
     assert!(
-        setup == &departure.video().unwrap().memory.vram,
+        setup == departure.video().unwrap().memory.vram.as_slice(),
         "the standalone seed and Station handoff publish the same Zebes VRAM"
     );
     for cut in ZEBES_SETUP + 1..=1985 {
@@ -87,9 +87,9 @@ fn check_departure_art(played: &Production, record: &oracle_record::FrameRecord,
         crate::replay::played::cinematic::departure(record, trial, cut)
     };
     check(&video).unwrap();
-    video.memory.vram[0x3fff] ^= 1;
+    video.memory.vram.as_mut_slice()[0x3fff] ^= 1;
     check(&video).unwrap();
-    video.memory.vram[0] ^= 1;
+    video.memory.vram.as_mut_slice()[0] ^= 1;
     if cut == STATION_FLASH {
         assert_eq!(
             check(&video),
@@ -178,7 +178,7 @@ fn check_departure_page(
             ],
         ),
         STATION_FLASH => {
-            let vram = &departure.video().unwrap().memory.vram;
+            let vram = departure.video().unwrap().memory.vram.as_slice();
             assert!(
                 vram[..0x4000]
                     .iter()
@@ -206,7 +206,7 @@ fn check_departure_page(
     };
     let project = |played: &Production| match output.escape() {
         Some(Output::Explosion(out)) => page_writes(played, &out.pages).unwrap(),
-        Some(Output::Zebes(_)) => page_observations(&played.video().unwrap().memory.vram)
+        Some(Output::Zebes(_)) => page_observations(played.video().unwrap().memory.vram.as_slice())
             .unwrap()
             .to_vec(),
         _ => panic!("departure art cut {cut}"),
@@ -263,7 +263,7 @@ fn detects_written_byte_changes(
         let Some(game::VideoState::Platform(video)) = world.video.as_mut() else {
             panic!("departure video at cut {cut}");
         };
-        video.memory.vram[at] ^= mask;
+        video.memory.vram.as_mut_slice()[at] ^= mask;
         let changed = Production::admit_scene_state(
             world,
             production.content().scene.clone().unwrap(),
@@ -294,11 +294,12 @@ fn words(values: &[u16]) -> Vec<u8> {
 fn page_writes(production: &Production, pages: &[Pages]) -> Result<Vec<Observation>, Outcome> {
     let mut fields = Vec::new();
     for page in pages {
-        let vram = &production
+        let vram = production
             .video()
             .ok_or_else(|| data_failure(None, "station published video"))?
             .memory
-            .vram;
+            .vram
+            .as_slice();
         fields.extend(published_page(vram, page)?);
     }
     Ok(fields)

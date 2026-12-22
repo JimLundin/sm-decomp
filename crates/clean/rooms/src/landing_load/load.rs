@@ -4,8 +4,8 @@ use types::Area;
 use crate::landing_load::content::LandingContent;
 use crate::landing_load::rules::{Rules, Run};
 use crate::landing_load::state::{
-    Bytes, ExploredMap, LandingLoadState, LoadPhase, MapCell, PreparedMap, Upload, UploadContent,
-    UploadDestination,
+    Bytes, ExploredMap, LandingLoadState, LoadPhase, MapCell, PreparedMap, SpriteProgress, Upload,
+    UploadContent, UploadDestination,
 };
 use types::NamedStart;
 
@@ -22,8 +22,13 @@ pub enum Opening {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Progress {
+pub enum Acceptance {
     Accepted,
+    Refused,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Drain {
     Ready,
     Refused,
 }
@@ -48,12 +53,17 @@ pub fn open(
     state.colours.backdrop = rules.backdrop;
     fill(&mut state.first_map, rules.first_map, content);
     fill(&mut state.second_map, rules.second_map, content);
+    let hud_length = content.lengths[UploadContent::HudGraphics];
     let hud = Upload {
-        accepted: content.lengths[UploadContent::HudGraphics],
-        ..started(UploadContent::HudGraphics, content)
+        content: UploadContent::HudGraphics,
+        destination: UploadDestination::HudPage,
+        length: hud_length,
+        accepted: hud_length,
     };
     state.finished.push(hud.content);
-    state.phase = LoadPhase::Sprites(started(UploadContent::SpriteGraphics, content));
+    state.phase = LoadPhase::Sprites(SpriteProgress::started(
+        content.lengths[UploadContent::SpriteGraphics],
+    ));
     Opening::Began {
         hud,
         view: LandingView::Loading,
@@ -64,51 +74,30 @@ pub fn accept(
     state: &mut LandingLoadState,
     content: &LandingContent,
     bytes: Bytes,
-) -> Result<Progress, Unsupported> {
-    let LoadPhase::Sprites(upload) = &mut state.phase else {
-        return Ok(Progress::Refused);
+) -> Result<Acceptance, Unsupported> {
+    let LoadPhase::Sprites(progress) = &mut state.phase else {
+        return Ok(Acceptance::Refused);
     };
-    let Some(accepted) = upload
-        .accepted
-        .0
-        .checked_add(bytes.0)
-        .filter(|&accepted| accepted <= upload.length.0)
-    else {
-        return Ok(Progress::Refused);
+    let Some(next) = progress.accepting(bytes) else {
+        return Ok(Acceptance::Refused);
     };
-    if accepted > content.readable_sprites.0 {
+    if next.upload().accepted > content.readable_sprites {
         return Err(Unsupported);
     }
-    upload.accepted = Bytes(accepted);
-    Ok(Progress::Accepted)
+    *progress = next;
+    Ok(Acceptance::Accepted)
 }
 
-pub fn drain(state: &mut LandingLoadState) -> Progress {
-    let LoadPhase::Sprites(upload) = state.phase else {
-        return Progress::Refused;
+pub fn drain(state: &mut LandingLoadState) -> Drain {
+    let LoadPhase::Sprites(progress) = state.phase else {
+        return Drain::Refused;
     };
-    if upload.accepted != upload.length {
-        return Progress::Refused;
+    if !progress.fully_accepted() {
+        return Drain::Refused;
     }
-    state.finished.push(upload.content);
+    state.finished.push(progress.upload().content);
     state.phase = LoadPhase::Ready;
-    Progress::Ready
-}
-
-const fn destination(content: UploadContent) -> UploadDestination {
-    match content {
-        UploadContent::HudGraphics => UploadDestination::HudPage,
-        UploadContent::SpriteGraphics => UploadDestination::SpritePage,
-    }
-}
-
-fn started(upload: UploadContent, content: &LandingContent) -> Upload {
-    Upload {
-        content: upload,
-        destination: destination(upload),
-        length: content.lengths[upload],
-        accepted: Bytes(0),
-    }
+    Drain::Ready
 }
 
 fn fill(map: &mut PreparedMap, runs: &[Run], content: &LandingContent) {

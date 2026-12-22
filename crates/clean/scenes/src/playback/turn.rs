@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::content::{PadHold, ScenePad, sample_at};
+use super::content::{ScenePad, Timeline};
 use super::state::{PadSample, ScenePhase, TimelinePlace, TimelineProgress};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -139,8 +139,8 @@ fn room_actor_turn(
     }
 }
 
-fn battle_turn(place: TimelinePlace, battle: &[PadHold]) -> Issued {
-    let Some(sample) = sample_at(battle, place.progress) else {
+fn battle_turn(place: TimelinePlace, battle: &Timeline) -> Issued {
+    let Some(sample) = battle.sample_at(place.progress) else {
         return finish(place, Handoff::StandLeft, ScenePhase::BattleLocked);
     };
     issue(
@@ -163,7 +163,7 @@ fn approach_turn(place: TimelinePlace, scene_pad: &ScenePad, samus_x: WholeX) ->
     }
 }
 
-fn watch_turn(place: TimelinePlace, watch: &[PadHold], crossfade: CrossfadeCount) -> Issued {
+fn watch_turn(place: TimelinePlace, watch: &Timeline, crossfade: CrossfadeCount) -> Issued {
     if crossfade == CrossfadeCount::ZERO {
         finish(place, Handoff::Release, ScenePhase::Released)
     } else {
@@ -174,9 +174,9 @@ fn watch_turn(place: TimelinePlace, watch: &[PadHold], crossfade: CrossfadeCount
 fn walk(
     phase: fn(TimelinePlace) -> ScenePhase,
     place: TimelinePlace,
-    timeline: &[PadHold],
+    timeline: &Timeline,
 ) -> Issued {
-    let Some(sample) = sample_at(timeline, place.progress) else {
+    let Some(sample) = timeline.sample_at(place.progress) else {
         return issue(phase, place, PadSample::walking_left(), place.progress);
     };
     issue(phase, place, sample, place.progress.after_turn())

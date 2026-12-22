@@ -1,6 +1,6 @@
 use crate::exact::art::{TILE_WORDS, cell_word, planar_words};
 use crate::exact::vram_map::{RoomRegion, RoomTarget, VideoLayout::Room, place, room_region};
-use crate::state::video::{NmiBatch, VRAM_WORDS, Video, VramStep, VramTransfer};
+use crate::state::video::{NmiBatch, Video, VramStep, VramTransfer};
 use data::assets::art::{Cell, TileSheet};
 
 const BEAM_WORDS: usize = data::assets::landing_site::BEAM_TILES * TILE_WORDS;
@@ -45,12 +45,9 @@ pub(crate) fn install_overlay(
     sheet: &TileSheet,
     display: super::super::display::RoomDisplay,
 ) -> Option<()> {
-    if video.memory.vram.len() != VRAM_WORDS {
-        return None;
-    }
     let span = room_region(RoomRegion::ShaftOverlay);
     let encoded = object_words(sheet, span.len())?;
-    let words = video.memory.vram.get_mut(span)?;
+    let words = video.memory.vram.as_mut_slice().get_mut(span)?;
     display.stage(|| words.copy_from_slice(&encoded));
     Some(())
 }
@@ -96,7 +93,7 @@ impl ShaftBackground {
         if fill.is_none() && effects.len() != span.len() {
             return None;
         }
-        let words = video.memory.vram.get_mut(span)?;
+        let words = video.memory.vram.as_mut_slice().get_mut(span)?;
         display.stage(|| match fill {
             Some(fill) => words.fill(fill),
             None => install_effects(words, effects),

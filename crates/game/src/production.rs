@@ -48,9 +48,9 @@ use escape_departure::State as Escape;
 pub use movement::MovementInputs;
 use played::{departure, landing_site};
 pub use systems::{
-    AudioFrame, Borrowed, Bus, Content, FrameInput, MovementFrame, ProjectileContent,
-    ProjectileFrame, ProjectileOutputs, Rules, SceneContent, SceneFrame, SceneOutputs, Selection,
-    System,
+    AudioFrame, Borrowed, Bus, Content, FrameInput, MovementAudioWork, MovementFrame,
+    ProjectileContent, ProjectileFrame, ProjectileOutputs, Rules, SceneContent, SceneFrame,
+    SceneOutputs, Selection, System,
 };
 
 pub use systems::{
@@ -124,7 +124,7 @@ pub enum ProductionFault {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SavedProduction {
     file: Option<journey::SavedFile>,
-    state: Vec<u8>,
+    state: canonical::CheckpointBytes,
     selection: Selection,
     identity: Identity,
 }

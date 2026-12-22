@@ -1,6 +1,7 @@
 use super::*;
 use crate::production::tests::{cell, content};
 use tilemap::RoomCells;
+use types::Pair;
 use types::room_cell::{CellKind, Mark, ReactingBody, ReactingKind, ReactsTo, StandInWay};
 
 fn world(width: u8, cells: Vec<types::room_cell::RoomCell>) -> Result<MovementWorld, WorldFault> {

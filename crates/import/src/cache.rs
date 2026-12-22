@@ -14,7 +14,7 @@ pub enum Fault {
 pub fn install(rom: &Rom, file: &Path) -> Result<(), Fault> {
     let (assets, _) = content(rom).map_err(Fault::Import)?;
     let bytes = cache::encode(&assets).map_err(Fault::Content)?;
-    replace(file, &bytes).map_err(|error| Fault::Write(error.kind()))
+    replace(file, bytes.as_slice()).map_err(|error| Fault::Write(error.kind()))
 }
 
 fn replace(file: &Path, bytes: &[u8]) -> std::io::Result<()> {

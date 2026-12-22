@@ -5,7 +5,7 @@ use super::back::{BackPreparation, BackScroll, ShaftAnchor, ShaftDeparture};
 use super::front::{
     FrontAlignment, FrontDeparture, FrontMode, FrontPicture, PassagePicture, PlacedLine,
 };
-use super::lines::LevelLines;
+use super::lines::{LevelLines, RoomBlock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BackgroundPicture {
@@ -33,8 +33,14 @@ impl PictureCut {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PictureRequest {
-    pub front_lines: Vec<PlacedLine>,
+    pub front_lines: Vec<FrontLine>,
     pub back: BackScroll,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrontLine {
+    pub source: RoomBlock,
+    pub destination: PlacedLine,
 }
 
 impl BackgroundPicture {
@@ -54,7 +60,7 @@ impl BackgroundPicture {
         }
     }
 
-    fn front(&mut self, cut: &PictureCut) -> Vec<PlacedLine> {
+    fn front(&mut self, cut: &PictureCut) -> Vec<FrontLine> {
         if let Some(departure) = cut.departure {
             self.alignment = departure.alignment();
         }
@@ -64,7 +70,10 @@ impl BackgroundPicture {
         offer
             .lines
             .iter()
-            .map(|&line| self.alignment.placed(line, offer.service_view))
+            .map(|&line| FrontLine {
+                source: line.first_block,
+                destination: self.alignment.placed(line, offer.service_view),
+            })
             .collect()
     }
 

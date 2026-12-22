@@ -42,12 +42,15 @@ fn pose_shot_bytes_decode_to_shared_checkpoint_directions() {
     ];
 
     for (byte, (direction, tag)) in (0_u8..).zip(directions) {
-        let poses = decode_poses(&[0, 0, 0xFF, byte, 0, 0, 0, 0]).unwrap();
+        let poses = decode_poses(&[[0, 0, 0xFF, byte, 0, 0, 0, 0]]).unwrap();
         let shot = poses.get(PoseId(0)).unwrap().shot;
         assert_eq!(shot, Shot::Fires(direction));
         assert_eq!(u8::from(shot), byte);
-        assert_eq!(canonical::try_to_bytes(&direction).unwrap(), [tag]);
-        assert_eq!(canonical::from_bytes(&[tag]), Ok(direction));
+        assert_eq!(
+            canonical::try_to_bytes(&direction).unwrap().as_slice(),
+            [tag]
+        );
+        assert_eq!(canonical::from_raw_bytes(&[tag]), Ok(direction));
     }
 }
 
@@ -62,8 +65,8 @@ fn every_facing_byte_round_trips() {
 #[test]
 fn an_entry_decodes_field_by_field() {
     let poses = decode_poses(&[
-        0x04, 0x00, 0xFF, 0x07, 0x06, 0x00, 0x15, 0x00, 0x08, 0x0F, 0x01, 0xFA, 0xFC, 0x00, 0x15,
-        0x00, 0x00,
+        [0x04, 0x00, 0xFF, 0x07, 0x06, 0x00, 0x15, 0x00],
+        [0x08, 0x0F, 0x01, 0xFA, 0xFC, 0x00, 0x15, 0x00],
     ])
     .unwrap();
     assert_eq!(poses.len(), 2);
@@ -94,20 +97,20 @@ fn an_entry_decodes_field_by_field() {
 
 #[test]
 fn a_bad_movement_type_or_shot_names_its_pose() {
-    let mut bytes = [0_u8; 16];
-    bytes[9] = 0x1C;
+    let mut entries = [[0; DEFINITION_BYTES]; 2];
+    entries[1][1] = 0x1C;
     assert_eq!(
-        decode_poses(&bytes),
+        decode_poses(&entries),
         Err(crate::samus::pose_fault(
             PoseId(1),
             "movement type",
             Why::Unknown
         ))
     );
-    bytes[9] = 0;
-    bytes[3] = 0x0A;
+    entries[1][1] = 0;
+    entries[0][3] = 0x0A;
     assert_eq!(
-        decode_poses(&bytes),
+        decode_poses(&entries),
         Err(crate::samus::pose_fault(
             PoseId(0),
             "shot direction",
@@ -121,7 +124,7 @@ fn a_bad_movement_type_or_shot_names_its_pose() {
 fn the_pose_table_decodes_as_the_bank_log_says() {
     let cartridge = crate::rom::required_rom();
     let poses = crate::samus::rom_tables::poses(cartridge.lorom()).unwrap();
-    assert_eq!(poses.len(), POSE_COUNT);
+    assert_eq!(poses.len(), usize::from(POSE_COUNT));
     assert_eq!(
         poses.get(PoseId(0)),
         Some(&PoseDefinition {

@@ -226,10 +226,7 @@ fn viewport(corner: [u16; 2], remembered: [u16; 2]) -> camera::Camera {
 }
 
 fn no_reactions() -> RoomContent {
-    RoomContent {
-        reactions: BTreeMap::new(),
-        doors: Vec::new(),
-    }
+    RoomContent::default()
 }
 
 fn air() -> RoomCell {

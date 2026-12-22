@@ -13,16 +13,16 @@ use actors::shaft::picture::FigureId;
 use actors::{PopulationFrame, PopulationScope, SupplementaryActors, take_population_turn};
 use serde::Deserialize;
 use sound::{CueId, EffectOccasion, EffectOffer};
-use types::Pair;
 use types::program::Frames;
+use types::{Pair, Side};
 
 use super::effects::{Queues, ReportRow, check_offers};
 use super::population::PALETTE_OWNERS;
 use super::ridley_baby_program::SavedBaby;
 use super::ridley_picture_program::{RidleyPhaseName, ShowRow, phase as ridley_phase};
 use crate::{
-    HeadActor, PhaseRow, RoomActor, Rules, SideName, Source, Stage, StationActor, StationActors,
-    compare, door_variant, door_vectors, frame, phase, point, swing_pace, vent_fixture, wait,
+    HeadActor, PhaseRow, RoomActor, Rules, Source, Stage, StationActor, StationActors, compare,
+    door_variant, door_vectors, frame, phase, point, swing_pace, vent_fixture, wait,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -73,7 +73,7 @@ struct TailRow {
 #[serde(deny_unknown_fields)]
 struct DoorRow {
     kind: DoorKind,
-    facing: SideName,
+    facing: Side,
     position: [u16; 2],
     before: PhaseRow,
 }

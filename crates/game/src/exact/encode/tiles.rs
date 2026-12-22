@@ -68,10 +68,10 @@ pub(crate) fn publish_warning(
 ) -> Option<()> {
     let mut updated = video.memory.vram.clone();
     for patch in art {
-        warning_sheet(&mut updated, patch)?;
+        warning_sheet(updated.as_mut_slice(), patch)?;
     }
     for glyph in text {
-        warning_letter(&mut updated, glyph)?;
+        warning_letter(updated.as_mut_slice(), glyph)?;
     }
     video.memory.vram = updated;
     Some(())
@@ -155,13 +155,12 @@ pub(crate) fn word_bytes(words: usize) -> Option<Bytes> {
 
 pub(crate) fn map_squares(cells: &MapCells) -> std::collections::BTreeSet<MapSquare> {
     let mut squares = std::collections::BTreeSet::new();
-    for (row, &word) in (0_u32..).zip(&cells.0) {
-        let start = row.wrapping_mul(u64::BITS);
+    for (row, &word) in (0..u16::from(data::map::MAP_ROWS)).zip(&cells.0) {
+        let start = row.strict_mul(u16::from(data::map::MAP_COLUMNS));
         squares.extend(
-            (0..u64::BITS)
-                .filter(|&column| word.wrapping_shr(column) & 1 != 0)
-                .filter_map(|column| u16::try_from(start.wrapping_add(column)).ok())
-                .map(MapSquare),
+            (0..u16::from(data::map::MAP_COLUMNS))
+                .filter(|&column| word.wrapping_shr(u32::from(column)) & 1 != 0)
+                .map(|column| MapSquare(start.strict_add(column))),
         );
     }
     squares
@@ -194,7 +193,6 @@ pub fn station_pages(
         || graphics.0.len() != AFFINE_PAGE_CELLS / (TILE_SIDE * TILE_SIDE)
         || sprites.0.len() != SCENE_SHEET_TILES
         || !sprites.fits_4bpp()
-        || video.memory.vram.len() != VRAM_WORDS
     {
         return None;
     }
@@ -204,12 +202,13 @@ pub fn station_pages(
     let words = video
         .memory
         .vram
+        .as_mut_slice()
         .get_mut(base..base.checked_add(AFFINE_PAGE_CELLS)?)?;
     for ((word, cell), pixel) in words.iter_mut().zip(map_cells).zip(pixels) {
         *word = u16::from_le_bytes([cell.0, pixel]);
     }
     crate::commit::write_words(
-        &mut video.memory.vram,
+        video.memory.vram.as_mut_slice(),
         place(Station(StationTarget::SpritePage)),
         1,
         planar_words(sprites),
@@ -236,7 +235,7 @@ fn affine_drawing(video: &mut Video, target: StationTarget, map: &[AffineTileInd
         return None;
     }
     crate::exact::art::affine_map_patch(
-        &mut video.memory.vram,
+        video.memory.vram.as_mut_slice(),
         index(Station(target)),
         map.iter().copied(),
     )
@@ -246,11 +245,8 @@ pub fn zebes_pages(video: &mut Video, pages: &data::assets::zebes::Art) -> Optio
     use crate::commit::write_words;
 
     pages.validate().ok()?;
-    if video.memory.vram.len() != VRAM_WORDS {
-        return None;
-    }
     affine_drawing(video, StationTarget::UpperMap, &pages.ship_map)?;
-    let vram = &mut video.memory.vram;
+    let vram = video.memory.vram.as_mut_slice();
     write_words(
         vram,
         place(Zebes(ZebesTarget::FlatMap)),

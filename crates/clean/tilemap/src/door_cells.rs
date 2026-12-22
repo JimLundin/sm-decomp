@@ -42,18 +42,16 @@ impl RoomCells {
         &mut self,
         footprint_cells: impl IntoIterator<Item = (DoorPlace, Cell)>,
     ) -> Result<(), DoorRefusal> {
-        for (door, at) in footprint_cells {
+        let placements = footprint_cells
+            .into_iter()
+            .map(|(door, at)| {
+                self.get(at).ok_or(DoorRefusal::Outside(at))?;
+                Ok((door, at))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        for (door, at) in placements {
             let cell = self.get_mut(at).ok_or(DoorRefusal::Outside(at))?;
-            cell.kind = CellKind::Door;
-            let flag = match cell.mark {
-                Mark::Door(mark) if mark.door == door => mark.flag,
-                Mark::Number(_)
-                | Mark::Door(_)
-                | Mark::Slope(_)
-                | Mark::Reach(_)
-                | Mark::Reacting(_) => RoomMarkFlag::Clear,
-            };
-            cell.mark = Mark::Door(DoorMark { door, flag });
+            stamp_door(cell, door);
         }
         Ok(())
     }
@@ -88,4 +86,15 @@ impl RoomCells {
             .map(|at| self.door_contact(content, at))
             .collect()
     }
+}
+
+fn stamp_door(cell: &mut RoomCell, door: DoorPlace) {
+    cell.kind = CellKind::Door;
+    let flag = match cell.mark {
+        Mark::Door(mark) if mark.door == door => mark.flag,
+        Mark::Number(_) | Mark::Door(_) | Mark::Slope(_) | Mark::Reach(_) | Mark::Reacting(_) => {
+            RoomMarkFlag::Clear
+        }
+    };
+    cell.mark = Mark::Door(DoorMark { door, flag });
 }

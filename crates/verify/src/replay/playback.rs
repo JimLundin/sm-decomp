@@ -38,7 +38,12 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             "prior page with no demo or actors",
         ));
     }
-    let production = admit_playback(assets.scenes.demo.into())
+    let playback = assets
+        .scenes
+        .demo
+        .try_into()
+        .map_err(|_| data_failure(Some(origin), "playback timeline"))?;
+    let production = admit_playback(playback)
         .map_err(|_| data_failure(Some(origin), "playback origin admission"))?;
     rows.require_watch(SAMUS_POSE_UPDATE);
     let native = NativeTimelines::read(rom.lorom())?;
@@ -481,13 +486,18 @@ pub(crate) fn initial(production: &Production) -> Result<Vec<Observation>, Outco
 
 #[test]
 fn holding_a_started_scene_keeps_its_phase_without_reissuing_the_handoff() {
+    let walking = scenes::playback::PadHold {
+        turns: core::num::NonZeroU16::MIN,
+        sample: PadSample::walking_left(),
+    };
     let mut production = admit_playback(
         data::assets::playback::ScenePad {
-            battle: Vec::new(),
-            approach: Vec::new(),
-            watch: Vec::new(),
+            battle: vec![walking],
+            approach: vec![walking],
+            watch: vec![walking],
         }
-        .into(),
+        .try_into()
+        .unwrap(),
     )
     .unwrap();
     let cut = Cut {

@@ -44,9 +44,9 @@ pub struct ProgramVector {
     subtitle_list: Vec<GlyphRow>,
     after: Vec<AfterCut>,
     glyphs: Vec<GlyphOnCut>,
-    stroke_on: Vec<u16>,
-    subtitle_on: Vec<u16>,
-    start_on: Vec<u16>,
+    stroke_on: Vec<usize>,
+    subtitle_on: Vec<usize>,
+    start_on: Vec<usize>,
     last_tiles: Vec<GlyphRow>,
 }
 
@@ -88,7 +88,7 @@ impl CellRow {
 struct AfterCut(u16, super::PhaseName, u16, usize, u16, i32);
 
 #[derive(Deserialize, Debug, PartialEq, Eq)]
-struct GlyphOnCut(u16, u16, u16, String);
+struct GlyphOnCut(usize, u16, u16, String);
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct ForegroundTile {
@@ -282,7 +282,7 @@ impl ProgramVector {
     }
 
     fn check_offers(&self, effects: &[WarningEffectsRow]) {
-        let cuts = || (0..).zip(effects);
+        let cuts = || effects.iter().enumerate();
         let glyphs: Vec<_> = cuts()
             .filter_map(|(cut, effects)| {
                 let GlyphRow(x, y, name) = effects.glyph.as_ref()?;

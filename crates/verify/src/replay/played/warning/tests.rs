@@ -31,7 +31,7 @@ fn warning_sign_samples_the_ink_and_its_published_colours() -> Result<(), Outcom
     let mut unused = live.clone();
     unused.memory.cgram[96].0 ^= 1;
     unused.memory.cgram[97].0 ^= 0x8000;
-    unused.memory.vram[0x7ef0] ^= u16::MAX;
+    unused.memory.vram.as_mut_slice()[0x7ef0] ^= u16::MAX;
     check(&unused)?;
 
     let mut glow = live.clone();
@@ -39,7 +39,7 @@ fn warning_sign_samples_the_ink_and_its_published_colours() -> Result<(), Outcom
     assert_eq!(check(&glow), Err(difference(1284, "ridley.warning.text")));
 
     let mut glyph = live.clone();
-    glyph.memory.vram[picture.footprint.heading.start] ^= 1;
+    glyph.memory.vram.as_mut_slice()[picture.footprint.heading.start] ^= 1;
     assert_eq!(check(&glyph), Err(difference(1284, "ridley.warning.text")));
 
     let mut restored = run.restore_room(1284)?;
@@ -85,7 +85,7 @@ fn warning_clock_checks_visible_art_and_the_held_publication() -> Result<(), Out
 
     let mut unused = live.clone();
     unused.video.memory.cgram[208].0 ^= 1;
-    unused.video.memory.vram[0x100] ^= 1;
+    unused.video.memory.vram.as_mut_slice()[0x100] ^= 1;
     unused.clock_picture.published.insert(0, [0, 240, 0, 0, 0]);
     check(&unused)?;
 
@@ -172,7 +172,7 @@ fn check_short_sheet(
     check(video)?;
 
     let mut missing = video.clone();
-    missing.video.memory.vram[0x7ef0..0x7f00].copy_from_slice(carried);
+    missing.video.memory.vram.as_mut_slice()[0x7ef0..0x7f00].copy_from_slice(carried);
     assert_eq!(
         check(&missing),
         Err(difference(1603, "ridley.warning.clock.published"))

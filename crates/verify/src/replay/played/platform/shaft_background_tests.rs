@@ -49,7 +49,7 @@ fn shaft_background_carries_across_native_fetch_cuts() {
         .unwrap();
     let mut video = game::state::video::Video::default();
     let origin = rows.record(221).unwrap();
-    video.memory.vram = origin.vram.to_vec();
+    video.memory.vram = origin.vram.to_vec().try_into().unwrap();
     for cut in 222..=278 {
         let current = rows.record(cut).unwrap();
         let before = background;
@@ -67,7 +67,7 @@ fn shaft_background_carries_across_native_fetch_cuts() {
         if before != background
             && background == game::production::played::ShaftBackground::EffectsTransferred
         {
-            let words = &video.memory.vram[0x5be0..0x6000];
+            let words = &video.memory.vram.as_slice()[0x5be0..0x6000];
             assert!(
                 super::super::room_video::rom_words_match(source, words),
                 "ROM effects at {cut}"
@@ -75,7 +75,7 @@ fn shaft_background_carries_across_native_fetch_cuts() {
         }
         if (225..=227).contains(&cut) {
             assert_eq!(
-                video.memory.vram.get(0x4800..0x5000),
+                video.memory.vram.as_slice().get(0x4800..0x5000),
                 current.vram.get(0x4800..0x5000),
                 "BG2 holds at {cut}"
             );
@@ -119,12 +119,12 @@ fn exact_background_layout(
     }
     if cut >= trace.effects_from {
         let span = 0x5880..0x6000;
-        let matches = video.memory.vram.get(span.clone()) == record.vram.get(span);
+        let matches = video.memory.vram.as_slice().get(span.clone()) == record.vram.get(span);
         assert!(matches, "shaft effect encoding at {cut}");
     }
     if cut >= trace.tiles_from {
         let span = 0x4800..0x5000;
-        let matches = video.memory.vram.get(span.clone()) == record.vram.get(span);
+        let matches = video.memory.vram.as_slice().get(span.clone()) == record.vram.get(span);
         assert!(matches, "shaft backdrop layout at {cut}");
     }
 }
@@ -169,12 +169,12 @@ fn shaft_backdrop_reads_the_published_upper_picture() -> Result<(), Outcome> {
 
     room.video.committed.tilemaps[BACK_LAYER].0 = 0;
     room.video.committed.tile_bases[0].0 ^= 0x10;
-    room.video.memory.vram[0x5fff] ^= u16::MAX;
-    room.video.memory.vram[0x4bff] ^= u16::MAX;
+    room.video.memory.vram.as_mut_slice()[0x5fff] ^= u16::MAX;
+    room.video.memory.vram.as_mut_slice()[0x4bff] ^= u16::MAX;
     sample.wram[usize::try_from(source::BG_TILEMAP_BUFFER.offset).unwrap()] ^= u8::MAX;
     compare_shaft_background(trace, (state, &room), &sample, cut)?;
 
-    room.video.memory.vram[pattern..pattern.strict_add(TILE_WORDS)].fill(0);
+    room.video.memory.vram.as_mut_slice()[pattern..pattern.strict_add(TILE_WORDS)].fill(0);
     assert_eq!(
         compare_shaft_background(trace, (state, &room), &sample, cut),
         Err(Outcome::Difference {
@@ -233,6 +233,7 @@ fn carried_shaft_backdrop_reads_the_published_map_and_bank() -> Result<(), Outco
         .video
         .memory
         .vram
+        .as_mut_slice()
         .copy_within(backdrop.map(), 0x6800);
     equivalent.video.committed.tilemaps[BACK_LAYER].0 = 0x69;
     compare_shaft_hud_backdrop(&equivalent, &sample, 228)?;

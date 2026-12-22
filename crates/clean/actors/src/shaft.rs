@@ -5,6 +5,8 @@ pub mod pad;
 pub mod picture;
 pub mod rotation;
 
+use std::ops::Add;
+
 use crate::clock::{ActorClock, Participation};
 use crate::population::roster::{ActorTurn, StationActors};
 use crate::shaft::overlay::{OverlayFigure, OverlayTurn};
@@ -47,14 +49,14 @@ impl ActorDrawVisit {
     }
 
     #[must_use]
-    pub const fn draw(self, clock: &mut ActorClock, view: DrawView) -> FigureRequest {
+    pub fn draw(self, clock: &mut ActorClock, view: DrawView) -> FigureRequest {
         let shift = Displacement {
             dx: clock.spend_shake(),
             dy: 0,
         };
         FigureRequest {
             figure: self.figure,
-            origin: self.centre.relative_to(view.0).shifted(shift),
+            origin: self.centre.relative_to(view.0).add(shift),
             order: ShaftPictureOrder::Overlay,
         }
     }

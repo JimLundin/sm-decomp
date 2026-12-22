@@ -382,10 +382,9 @@ impl TailSegment {
         if let Some(parent) = preceding {
             angle = angle.wrapping_add(parent.angle.0);
         }
-        let length = self.length.subpixels() / PIXEL;
         self.offset = Pair {
-            x: projected(angle, length),
-            y: projected(angle.wrapping_add(QUARTER_TURN), length),
+            x: projected(angle, self.length),
+            y: projected(angle.wrapping_add(QUARTER_TURN), self.length),
         };
     }
 
@@ -413,9 +412,13 @@ impl TailSegment {
     }
 }
 
-fn projected(angle: u16, length: u16) -> i16 {
+fn projected(angle: u16, length: TailLength) -> i16 {
+    let pixels = i32::from(length.subpixels() / PIXEL);
     let offset = sine(angle)
-        .saturating_mul(i32::from(length))
+        .saturating_mul(pixels)
         .div_euclid(i32::from(PIXEL));
-    i16::try_from(offset).unwrap_or(0)
+    let [low, high, ..] = offset
+        .clamp(i32::from(i16::MIN), i32::from(i16::MAX))
+        .to_le_bytes();
+    i16::from_le_bytes([low, high])
 }

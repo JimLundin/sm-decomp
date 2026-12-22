@@ -91,9 +91,9 @@ before adding a type: `types`, and each crate that gives a value to yours or tak
 - **A public name means one thing across `crates/clean`, and carries its domain.** Two crates
   don't each have a `Slowdown`, a `Palette` or a `MusicRequest` unless it is the same type, and
   a domain's report is a `FlightReport`, not a `Report`.
-- **An order or a priority is an explicit list.** Which runs first, which wins or which is drawn
-  on top is a list of members in that order, never an enum's declaration order. Two types that
-  still list one set of members list them in one order.
+- **The owner decides priority.** For a small fixed choice, resolve simultaneous
+  inputs to a typed action with an exhaustive match. Keep an ordered table for
+  a growing sequence. Changing an enum's declaration order must preserve the result.
 - **A vector test reads the model's own types.** The harness deserialises a vector into the
   types the model exports and calls the crate's frame entry. It holds no enum that mirrors a
   model enum, no table of names to variants and no copy of a production table, and it makes no

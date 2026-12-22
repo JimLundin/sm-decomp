@@ -36,7 +36,7 @@ fn world(opened: CollisionGrid, slopes: &SlopeShapes) -> Result<MovementWorld, F
         })
         .collect::<Result<Vec<_>, _>>()?;
     let cells = tilemap::RoomCells::new(width, cells).ok_or(Fault::Layout)?;
-    let content_of = crate::content::loader::exits([]);
+    let content_of = tilemap::RoomContent::default();
     MovementWorld::new(cells, content_of, Vec::new()).map_err(|_| Fault::Layout)
 }
 

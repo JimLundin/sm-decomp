@@ -1,3 +1,5 @@
+use core::num::{NonZeroU8, NonZeroUsize};
+
 use crate::block_program::{Becomes, PatternCell};
 use types::room_cell::{CellKind, ReactingBody, ReactingKind, RoomCell};
 use types::serde::{Deserialize, Serialize};
@@ -15,14 +17,15 @@ struct SavedRoomCells {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(crate = "types::serde", try_from = "SavedRoomCells")]
 pub struct RoomCells {
-    width: u8,
+    width: NonZeroU8,
     cells: Vec<RoomCell>,
 }
 
 impl RoomCells {
     #[must_use]
     pub fn new(width: u8, cells: Vec<RoomCell>) -> Option<Self> {
-        let rows_whole = cells.len().checked_rem(usize::from(width)) == Some(0);
+        let width = NonZeroU8::new(width)?;
+        let rows_whole = cells.len().is_multiple_of(usize::from(width.get()));
         let allowed = rows_whole && !cells.is_empty() && cells.len() <= MOST_CELLS;
         if allowed {
             Some(Self { width, cells })
@@ -33,15 +36,12 @@ impl RoomCells {
 
     #[must_use]
     pub const fn width(&self) -> u8 {
-        self.width
+        self.width.get()
     }
 
     #[must_use]
     pub fn height(&self) -> usize {
-        self.cells
-            .len()
-            .checked_div(usize::from(self.width))
-            .unwrap_or_default()
+        self.cells.len() / NonZeroUsize::from(self.width)
     }
 
     #[must_use]
@@ -68,7 +68,7 @@ impl RoomCells {
 
     pub(crate) fn count_of(&self, at: Cell) -> Option<usize> {
         let x = usize::from(at.x);
-        let width = usize::from(self.width);
+        let width = usize::from(self.width.get());
         let count = usize::from(at.y).checked_mul(width)?.checked_add(x)?;
         if x < width && count < self.cells.len() {
             Some(count)
@@ -82,10 +82,10 @@ impl RoomCells {
         if count >= self.cells.len() {
             return None;
         }
-        let width = usize::from(self.width);
+        let width = NonZeroUsize::from(self.width);
         Some(Pair {
-            x: u16::try_from(count.checked_rem(width)?).ok()?,
-            y: u16::try_from(count.checked_div(width)?).ok()?,
+            x: u16::try_from(count % width).ok()?,
+            y: u16::try_from(count / width).ok()?,
         })
     }
 }

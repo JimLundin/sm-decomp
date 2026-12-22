@@ -68,13 +68,13 @@ impl EscapeShaft {
         })
     }
 
-    pub(super) fn late_turn(
+    fn late_turn(
         &mut self,
         start: Option<StartShaftRotation>,
         track: &Track,
         (samus, earlier): (&player::movement::Samus, player::pose::Pose),
-    ) -> Result<Option<ElevatorLock>, Fault> {
-        let track = TiltTrack::new(track).ok_or(Fault::Escape)?;
+    ) -> Option<ElevatorLock> {
+        let track = TiltTrack::from_array(track);
         let standing = |side| {
             player::appearance::ElevatorReach {
                 side,
@@ -101,7 +101,7 @@ impl EscapeShaft {
         });
         let turn = turn_shaft(&mut self.rotation, start, track, placement);
         self.locked = self.locked.reached(turn.elevator);
-        Ok(turn.elevator)
+        turn.elevator
     }
 
     pub(super) fn update_entry(
@@ -175,10 +175,10 @@ impl play::LateReachReceiver for LateReach<'_> {
         &mut self,
         player: play::LateRoomReach,
     ) -> Result<Option<Self::Receipt>, Self::Refusal> {
-        self.shaft.late_turn(
+        Ok(self.shaft.late_turn(
             self.start,
             self.track,
             (player.current(), player.carried_pose()),
-        )
+        ))
     }
 }

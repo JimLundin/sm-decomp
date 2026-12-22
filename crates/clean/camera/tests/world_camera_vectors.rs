@@ -31,7 +31,6 @@ struct Vector {
     room: CameraRoom,
     #[serde(default)]
     lead: LeadSetting,
-    #[serde(default)]
     lead_set: Option<LeadSetting>,
     #[serde(default)]
     time: CameraTime,
@@ -97,7 +96,6 @@ struct LeadVector {
     before: LeadSetting,
     #[serde(default)]
     room_build: RoomBuild,
-    #[serde(default)]
     lead_set: Option<LeadSetting>,
     after: LeadSetting,
 }
@@ -144,7 +142,6 @@ struct State {
     seen: Pair<Fixed>,
     #[serde(default)]
     vertical_fraction: u16,
-    #[serde(default)]
     last: Option<Reading>,
 }
 
@@ -177,7 +174,6 @@ struct SamusShape {
     motion: MotionGate,
     #[serde(default)]
     ascent: Ascent,
-    #[serde(default)]
     placed: Option<u16>,
 }
 

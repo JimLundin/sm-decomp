@@ -25,18 +25,15 @@ from sm_tools.shell.process import measured, output, streamed
 
 NIGHTLY: Final = "nightly-2026-11-25"
 STANDARDS: Final = "https://github.com/orchestra-dev/standards"
-REVISION: Final = "3056922c6421ea7b3dd9089fdf3ed3f298fd5f45"
+REVISION: Final = "beccc7c985661447ade5c4fc1d6f7bfb72287e73"
 DRIVER: Final = "standards-rust-driver"
 RUST_CONFIG: Final = "packages/rust/src/standards_rust/config"
-BOUNDARIES: Final = (
-    "^(checked-variant|integer-wrapper-range|required-fixture|file-read-error)$"
-)
+BOUNDARIES: Final = "^(checked-variant|integer-wrapper-range|required-fixture|file-read-error|try-from-fallback)$"
 REVIEW: Final = FrozenOrderedSet((
     "tuple-arguments",
     "construct-expr-index",
     "model-split-choice",
     "model-parallel-sequences",
-    "model-enum-search",
     "model-optional-cases",
     "model-text-identity",
     "model-quantity-limits",
@@ -46,6 +43,14 @@ RULES: Final = FrozenOrderedSet((
     "bool-storage",
     "numeric-choice",
     "serde-bool-codec",
+    "checked-vector-escape",
+    "cloned-wire-vector",
+    "duplicate-fixture-enum",
+    "filter-map-conversion",
+    "keyed-table",
+    "narrow-zip-counter",
+    "partial-byte-record",
+    "redundant-option-default",
 ))
 VISITOR: Final = (
     "::deserialize::__FieldVisitor as serde::de::Visitor<'de>>::visit_bool"
@@ -134,22 +139,30 @@ def clean_source(path: PurePosixPath) -> bool:
     )
 
 
+def enforced(rule: str, path: PurePosixPath) -> bool:
+    match rule:
+        case "canonical-unordered" | "positional-omission" | "checkpoint-tag":
+            return "src" in path.parts
+        case "zip-pairs-by-position":
+            return clean_source(path)
+        case "construct-expr-cast":
+            return any(
+                path.is_relative_to(area)
+                for area in (
+                    "crates/clean",
+                    "crates/data",
+                    "crates/game",
+                    "crates/import",
+                )
+            )
+        case _:
+            return rule in RULES
+
+
 def detail(row: Diagnostic, path: PurePosixPath) -> str | None:
     rule = row.get("rule")
-    if rule == "zip-pairs-by-position" and clean_source(path):
-        return row.get("message")
-    if rule == "construct-expr-cast" and any(
-        path.is_relative_to(area)
-        for area in (
-            "crates/clean",
-            "crates/data",
-            "crates/game",
-            "crates/import",
-        )
-    ):
-        return row.get("message")
     if rule != "inventory-boolean-parameter":
-        return row.get("message") if rule in RULES else None
+        return row.get("message") if enforced(rule, path) else None
     owner = row.get("owner")
     if owner.endswith(VISITOR) or (
         path == PurePosixPath("crates/canonical/src/encode.rs")
@@ -178,6 +191,12 @@ def findings(
 
 def review_applies(rule: str, path: PurePosixPath) -> bool:
     match rule:
+        case "tuple-arguments" if path.is_relative_to("crates/game/src"):
+            return "tests" not in path.parts and not path.name.endswith(
+                "tests.rs"
+            )
+        case "model-optional-guard" | "model-optional-order":
+            return True
         case "model-encoded-field":
             return path.is_relative_to("crates/clean")
         case "model-test-sequence":
@@ -311,6 +330,14 @@ def inspect(root: Path, *, scratch: Path) -> FrozenList[Report]:
     return reports
 
 
+def priority(site: str) -> tuple[int, str]:
+    if site.startswith("model-optional-guard:"):
+        return (0, site)
+    if site.startswith("model-optional-order:"):
+        return (2, site)
+    return (1, site)
+
+
 def named_cases() -> int:
     root = Path.cwd()
     with (
@@ -326,7 +353,8 @@ def named_cases() -> int:
             item.text() for item in findings(result.value, root=root)
         )
     )
-    reviews = sorted(FrozenOrderedSet(review_sites(result.value, root=root)))
+    candidates = review_sites(result.value, root=root)
+    reviews = sorted(FrozenOrderedSet(candidates), key=priority)
     _ = sys.stdout.writelines(f"review: {site}\n" for site in reviews)
     _ = sys.stderr.writelines(f"{message}\n" for message in found)
     _ = sys.stdout.write(

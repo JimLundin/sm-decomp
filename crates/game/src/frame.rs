@@ -15,22 +15,11 @@ pub mod zebes;
 
 use super::played::{discovery, flashback, intro, intro_rooms};
 use crate::{IntroState, ModeState, State};
-use enum_map::Enum;
+pub use flow::System;
 use player::appearance;
 use player::movement::MovementRules;
 
 use super::{AdmissionFault, AppearanceContent, ProductionFault, Unsupported, animation, movement};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Enum)]
-pub enum System {
-    Movement,
-    Appearance,
-    Camera,
-    Progress,
-    Audio,
-    Projectiles,
-    Scene,
-}
 
 pub type Selection = types::Set<System>;
 
@@ -53,27 +42,6 @@ pub(super) fn check_scope(actual: Selection, expected: Selection) -> Result<(), 
         return Err(AdmissionFault::WrongScope);
     }
     Ok(())
-}
-
-fn selected_frame(selection: Selection) -> flow::SelectedFrame<System> {
-    let selected = |system| {
-        if selection.contains(system) {
-            Some(system)
-        } else {
-            None
-        }
-    };
-    flow::SelectedFrame {
-        systems: play::SelectedSystems {
-            movement: selected(System::Movement),
-            appearance: selected(System::Appearance),
-            camera: selected(System::Camera),
-            progress: selected(System::Progress),
-            audio: selected(System::Audio),
-            projectiles: selected(System::Projectiles),
-        },
-        scene: selected(System::Scene),
-    }
 }
 
 #[derive(serde::Serialize, Clone, Debug, Default, PartialEq, Eq)]
@@ -123,17 +91,33 @@ impl Default for Rules {
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Borrowed<'a> {
-    pub movement: Option<MovementFrame<'a>>,
-    pub touchdown: Option<super::movement_touchdown::Input<'a>>,
+    pub movement_audio: MovementAudioWork<'a>,
     pub appearance: Option<(
         &'a player::appearance::AppearanceFrame,
         sound::SoundsWaiting,
     )>,
     pub camera: Option<&'a camera::Frame<'a>>,
     pub progress: Option<&'a [session::progress::Report]>,
-    pub audio: Option<AudioFrame<'a>>,
     pub projectiles: Option<ProjectileFrame<'a>>,
     pub scene: Option<SceneFrame<'a>>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub enum MovementAudioWork<'a> {
+    Separate {
+        movement: Option<MovementFrame<'a>>,
+        audio: Option<AudioFrame<'a>>,
+    },
+    Touchdown(super::movement_touchdown::Input<'a>),
+}
+
+impl Default for MovementAudioWork<'_> {
+    fn default() -> Self {
+        Self::Separate {
+            movement: None,
+            audio: None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -298,7 +282,10 @@ impl<'a> From<MovementFrame<'a>> for super::AdvanceInput<'a> {
     fn from(frame: MovementFrame<'a>) -> Self {
         Self {
             borrowed: Borrowed {
-                movement: Some(frame),
+                movement_audio: MovementAudioWork::Separate {
+                    movement: Some(frame),
+                    audio: None,
+                },
                 ..Borrowed::default()
             },
         }
@@ -309,7 +296,10 @@ impl<'a> From<AudioFrame<'a>> for super::AdvanceInput<'a> {
     fn from(frame: AudioFrame<'a>) -> Self {
         Self {
             borrowed: Borrowed {
-                audio: Some(frame),
+                movement_audio: MovementAudioWork::Separate {
+                    movement: None,
+                    audio: Some(frame),
+                },
                 ..Borrowed::default()
             },
         }
@@ -472,10 +462,11 @@ fn validate_scene(
         (
             Some(ModeState::Intro(IntroState::Flashback(state))),
             Some(SceneContent::Flashback(art)),
-        ) if scenes::flashback::admits(state, &art.scene) => Ok(()),
-        (Some(ModeState::Intro(IntroState::Discovery(_))), Some(SceneContent::Discovery(_))) => {
-            Ok(())
-        }
+        ) if art.scene.accepts_brain() && scenes::flashback::admits(state, &art.scene) => Ok(()),
+        (
+            Some(ModeState::Intro(IntroState::Discovery(state))),
+            Some(SceneContent::Discovery(art)),
+        ) if art.accepts_state(state) => Ok(()),
         (
             Some(ModeState::Intro(IntroState::Script(script))),
             Some(SceneContent::Intro(_, bank)),
@@ -869,14 +860,12 @@ impl<'a> FrameWork<'a> {
         selection: Selection,
         borrowed: Borrowed<'_>,
     ) -> Result<Bus, ProductionFault> {
-        if borrowed.touchdown.is_some()
+        if matches!(borrowed.movement_audio, MovementAudioWork::Touchdown(_))
             != (self.figure.is_some() && !intro_room_selected(selection, self.mode.as_deref()))
-            || borrowed.touchdown.is_some()
-                && (borrowed.movement.is_some() || borrowed.audio.is_some())
         {
             return Err(ProductionFault::WrongScope);
         }
-        let selected = selected_frame(selection);
+        let selected = flow::SelectedFrame::from_selection(selection);
         let mut bus = Bus::default();
         selected.visit(|system| self.step(system, borrowed, &mut bus))?;
         Ok(bus)
@@ -891,7 +880,7 @@ impl<'a> FrameWork<'a> {
         let missing = ProductionFault::Unsupported(Unsupported::MissingSystemInput(system));
         match system {
             System::Movement => {
-                bus.movement = Some(self.step_movement(borrowed, missing)?);
+                bus.movement = Some(self.step_movement(borrowed.movement_audio, missing)?);
             }
             System::Appearance => {
                 let (state, content, rules) =
@@ -910,7 +899,7 @@ impl<'a> FrameWork<'a> {
                 let (state, rules) = self.progress.as_mut().ok_or(ProductionFault::WrongScope)?;
                 bus.progress = Some(state.apply(rules, borrowed.progress.ok_or(missing)?));
             }
-            System::Audio => self.step_audio(borrowed, bus, missing)?,
+            System::Audio => self.step_audio(borrowed.movement_audio, bus, missing)?,
             System::Projectiles => {
                 bus.projectiles = Some(self.projectiles(borrowed.projectiles.ok_or(missing)?)?);
             }
@@ -923,15 +912,14 @@ impl<'a> FrameWork<'a> {
 
     fn step_movement(
         &mut self,
-        borrowed: Borrowed<'_>,
+        work: MovementAudioWork<'_>,
         missing: ProductionFault,
     ) -> Result<player::movement::Outcome, ProductionFault> {
         let (state, content, rules) = self.movement.as_mut().ok_or(ProductionFault::WrongScope)?;
-        let frame = borrowed
-            .touchdown
-            .map(super::movement_touchdown::Input::movement_frame)
-            .or(borrowed.movement)
-            .ok_or(missing)?;
+        let frame = match work {
+            MovementAudioWork::Separate { movement, .. } => movement.ok_or(missing)?,
+            MovementAudioWork::Touchdown(input) => input.movement_frame(),
+        };
         if let Some(figure) = self.figure.as_deref()
             && frame.inputs.sprite_before_movement != figure.sprite
         {
@@ -945,32 +933,35 @@ impl<'a> FrameWork<'a> {
 
     fn step_audio(
         &mut self,
-        borrowed: Borrowed<'_>,
+        work: MovementAudioWork<'_>,
         bus: &mut Bus,
         missing: ProductionFault,
     ) -> Result<(), ProductionFault> {
         let (state, content) = self.audio.take().ok_or(ProductionFault::WrongScope)?;
-        if let Some(input) = borrowed.touchdown {
-            let (samus, ..) = self.movement.as_ref().ok_or(ProductionFault::WrongScope)?;
-            let figure = self
-                .figure
-                .as_deref_mut()
-                .ok_or(ProductionFault::WrongScope)?;
-            let movement = bus.movement.as_ref().ok_or(ProductionFault::WrongScope)?;
-            bus.touchdown = Some(super::movement_touchdown::publish(
-                (samus, figure),
-                movement,
-                (state, content),
-                input,
-            )?);
-        } else {
-            let frame = borrowed.audio.ok_or(missing)?;
-            bus.audio = Some(super::audio::play(
-                state,
-                content,
-                frame.work,
-                frame.cadence,
-            )?);
+        match work {
+            MovementAudioWork::Separate { audio, .. } => {
+                let frame = audio.ok_or(missing)?;
+                bus.audio = Some(super::audio::play(
+                    state,
+                    content,
+                    frame.work,
+                    frame.cadence,
+                )?);
+            }
+            MovementAudioWork::Touchdown(input) => {
+                let (samus, ..) = self.movement.as_ref().ok_or(ProductionFault::WrongScope)?;
+                let figure = self
+                    .figure
+                    .as_deref_mut()
+                    .ok_or(ProductionFault::WrongScope)?;
+                let movement = bus.movement.as_ref().ok_or(ProductionFault::WrongScope)?;
+                bus.touchdown = Some(super::movement_touchdown::publish(
+                    (samus, figure),
+                    movement,
+                    (state, content),
+                    input,
+                )?);
+            }
         }
         Ok(())
     }

@@ -1,6 +1,7 @@
 use crate::assets::art::{BLACK_ROW, Colour, ROW_COLOURS, RowColours, TileRef, TileSheet};
 use crate::assets::registry::define_registry;
 use crate::id::SpeciesId;
+use actors::shaft::lights::BeaconStep;
 use std::collections::BTreeMap;
 use types::bounded::Bounded;
 
@@ -137,7 +138,7 @@ impl Default for BeaconColours {
 }
 
 impl BeaconColours {
-    pub const STEPS: usize = 8;
+    pub const STEPS: usize = BeaconStep::COUNT;
     pub const SHADES: usize = 6;
     pub const FIRST: usize = 41;
 }

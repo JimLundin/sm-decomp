@@ -4,7 +4,7 @@ use rooms::loader::{RoomArrival, RoomParts, VersionSetup};
 use rooms::shaft_entry::door::{RoomSetup, start_room_setup};
 use rooms::shaft_entry::state::RoomView;
 use rooms::shaft_entry::view::{affine_off, after_door_setup, split_ended};
-use tilemap::{PackedSlopes, Places, RoomContent, Screens};
+use tilemap::{PackedSlopes, RoomContent, Screens};
 use types::{Area, Pair, Set, set_of};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Enum, types::serde::Deserialize)]
@@ -78,12 +78,7 @@ impl RoomEntry {
             let_go.insert(Belonging::LineEffects);
         }
         view = affine_off(view);
-        let mut blocks = tilemap::State {
-            cells: geometry.cells.clone(),
-            places: Places::default(),
-            screens: Screens::at_room_start(geometry.size, &plan.screens, preceding_screens),
-        };
-        blocks.lay_placements(&plan.placements);
+        let mut blocks = geometry.start_blocks(preceding_screens);
         if let Some(rule) = door {
             view = after_door_setup(view, rule);
         }
@@ -102,10 +97,10 @@ impl RoomEntry {
             blocks,
             content: plan.blocks.clone(),
             slopes: plan.slopes.clone(),
-            door_cells: geometry.door_cells.clone(),
+            door_cells: geometry.door_cells().to_vec(),
             music: plan.music.clone(),
             view,
-            camera: geometry.camera.clone(),
+            camera: geometry.camera().clone(),
             map: room_map(room.map_place, room.size),
             area: room.area,
             let_go,

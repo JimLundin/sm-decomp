@@ -9,11 +9,12 @@ use intro_cut_admission::IntroCutVector;
 use mode_report::Report;
 use opening_music::OpeningVector;
 use serde::Deserialize;
+use vector_file::NonEmpty;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ModesFile {
-    vector: Vec<TakeVector>,
+    vector: NonEmpty<TakeVector>,
     intro_cut_vector: Vec<IntroCutVector>,
     music_cut_vector: Vec<OpeningVector>,
 }
@@ -26,7 +27,7 @@ struct TakeVector {
     _source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    takes: Vec<Take>,
+    takes: NonEmpty<Take>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]

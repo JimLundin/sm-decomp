@@ -72,6 +72,6 @@ fn digest(domain: &[u8], value: &impl Serialize) -> Result<[u8; 32], canonical::
     let mut hash = Sha256::new();
     hash.update(domain);
     hash.update([0, IDENTITY_VERSION]);
-    hash.update(payload);
+    hash.update(payload.as_slice());
     Ok(hash.finalize().into())
 }

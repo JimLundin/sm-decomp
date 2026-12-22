@@ -54,7 +54,7 @@ fn flyby_compares_the_shown_plane_tiles_and_body_colours() -> Result<(), Outcome
     let mask = picture.cells[0];
     assert_ne!(mask, 0);
     let at = TILES[0].0 + usize::try_from(mask.trailing_zeros()).unwrap();
-    visible.memory.vram[at] ^= 1;
+    visible.memory.vram.as_mut_slice()[at] ^= 1;
     assert_eq!(check(&visible), Err(change(1158, "ridley.flyby.tiles.0")));
 
     let mut resumed = run.restore_room(1158)?;
@@ -71,7 +71,7 @@ fn flyby_compares_the_shown_plane_tiles_and_body_colours() -> Result<(), Outcome
     live.committed.mode7.matrix = [1; 4];
     live.committed.mode7.centre = [2; 2];
     live.committed.mode7.select.0 ^= 0xc3;
-    live.memory.vram[at] ^= 1;
+    live.memory.vram.as_mut_slice()[at] ^= 1;
     live.memory.cgram[shown_slot].0 ^= 1;
     check(&live)?;
 

@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
-use enum_map::{Enum, EnumMap};
-use types::{Heading, Look, MetAs, Picture, Set, Way, by_member};
+use enum_map::{EnumMap, enum_map};
+use types::{Heading, Look, MetAs, Picture, Set, Way};
 
 use types::room_cell::{CellKind, ReactingBody, RoomCell};
 
@@ -142,24 +142,23 @@ const REVEALS: Start = Start {
 impl Default for Rules {
     fn default() -> Self {
         Self {
-            families: by_member(FAMILY_ROWS, |row| row.member),
-            marked_nothing: by_member(MARKED_NOTHING_ROWS, |row| row.member),
+            families: enum_map! {
+                Family::Bomb => BOMB_BLOCKS,
+                Family::Crumble => CRUMBLE_BLOCKS,
+                Family::PowerBomb => POWER_BOMB_BLOCKS,
+                Family::Shot => SHOT_BLOCKS,
+                Family::Speed => SPEED_BLOCKS,
+                Family::SuperMissile => SUPER_MISSILE_BLOCKS,
+            },
+            marked_nothing: enum_map! {
+                MetAs::Bomb => NOTHING_AS_BOMB,
+                MetAs::Crumble => NOTHING_AS_CRUMBLE,
+                MetAs::Shot => NOTHING_AS_SHOT,
+            },
             limits: DrawLimits::REFERENCE,
         }
     }
 }
-
-const FAMILY_ROWS: <Family as Enum>::Array<Row<Family, Start>> = [
-    BOMB_BLOCKS,
-    CRUMBLE_BLOCKS,
-    POWER_BOMB_BLOCKS,
-    SHOT_BLOCKS,
-    SPEED_BLOCKS,
-    SUPER_MISSILE_BLOCKS,
-];
-
-const MARKED_NOTHING_ROWS: <MetAs as Enum>::Array<Row<MetAs, HoldUntilRun>> =
-    [NOTHING_AS_BOMB, NOTHING_AS_CRUMBLE, NOTHING_AS_SHOT];
 
 const EVERY_HIT: List<HitBy> = Cow::Borrowed(&[
     HitBy::Beam,

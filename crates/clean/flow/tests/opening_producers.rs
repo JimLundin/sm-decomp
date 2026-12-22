@@ -1,11 +1,13 @@
 #![cfg(test)]
 
+use core::convert::Infallible;
+use enum_map::EnumMap;
 use flow::modes::{
     Admission, FirstWork, IntroCompletion, IntroCutTiming, IntroOpeningReport, Mode, ModeEnd,
-    MusicLoadTiming, OpeningCut, OpeningCutRefusal, OpeningCutReport, OpeningEvent,
-    OpeningMusicCheckpoint, OpeningMusicContext, OpeningMusicPass, OpeningMusicState,
-    OpeningRecipient, OpeningSceneWork, OpeningWorkReport, OpeningWorkTiming, WorkOpportunity,
-    take_opening_cut,
+    MusicLoadTiming, OpeningCut, OpeningCutFailure, OpeningCutRefusal, OpeningCutReport,
+    OpeningEvent, OpeningMusicCheckpoint, OpeningMusicContext, OpeningMusicPass, OpeningMusicState,
+    OpeningRecipient, OpeningSceneWork, OpeningWorkReport, OpeningWorkTiming, OptionsWork,
+    WorkOpportunity, take_opening_cut,
 };
 use render::light::{FadeCount, Level, ScreenLight};
 use render::{Colour, PALETTE_SLOTS, Palette};
@@ -32,7 +34,7 @@ use types::options::{FileBegins, Settings};
 use types::program::Program;
 use types::{Pair, Parity, Set};
 
-type ResultOfCut = Result<OpeningCutReport, OpeningCutRefusal>;
+type ResultOfCut = Result<OpeningCutReport, OpeningCutFailure<Infallible>>;
 
 fn bank() -> MusicBank {
     MusicBank::new(
@@ -45,7 +47,7 @@ fn bank() -> MusicBank {
 fn play(
     state: &mut OpeningMusicState,
     cut: OpeningCut<'_>,
-    producer: impl FnMut(&OpeningSceneWork) -> Result<OpeningWorkReport, OpeningCutRefusal>,
+    producer: impl FnMut(&OpeningSceneWork) -> Result<OpeningWorkReport, Infallible>,
 ) -> ResultOfCut {
     let bank = bank();
     take_opening_cut(
@@ -121,7 +123,7 @@ fn title_holds_open_at_zero_ends_and_refuses_a_way_out_across_two_ends() {
     let before = (state.clone(), title);
     assert_eq!(
         title_cut(&mut state, &mut title, two()),
-        Err(OpeningCutRefusal::SceneWayOut)
+        Err(OpeningCutFailure::Opening(OpeningCutRefusal::SceneWayOut))
     );
     assert_eq!((state.clone(), title), before);
     let report = title_cut(&mut state, &mut title, one()).unwrap();
@@ -133,7 +135,9 @@ fn title_holds_open_at_zero_ends_and_refuses_a_way_out_across_two_ends() {
     let before = (state.clone(), title);
     assert_eq!(
         title_cut(&mut state, &mut title, FrameEnd::NoneFinished),
-        Err(OpeningCutRefusal::UnscheduledWayOut)
+        Err(OpeningCutFailure::Opening(
+            OpeningCutRefusal::UnscheduledWayOut
+        ))
     );
     assert_eq!((state, title), before);
 }
@@ -269,7 +273,7 @@ fn first_options_work(files: FileSelectStage, work: &OpeningSceneWork) -> Openin
         state.stage,
         OptionsStage::Loading(options::LoadStep::Second)
     );
-    OpeningWorkReport::Options(Ok(state.stage.way_out()))
+    OpeningWorkReport::Options(OptionsWork::Stepped(state.stage.way_out()))
 }
 
 fn hold_before_menu_work(flow: &mut OpeningMusicState, recipient: OpeningRecipient) {
@@ -341,7 +345,7 @@ fn assert_dispatch(way_out: WayOut, recipient: OpeningRecipient) {
     let before = (state.clone(), options);
     assert_eq!(
         options_cut(&mut state, &mut options, two()),
-        Err(OpeningCutRefusal::SceneWayOut)
+        Err(OpeningCutFailure::Opening(OpeningCutRefusal::SceneWayOut))
     );
     assert_eq!((state.clone(), options), before);
 
@@ -449,7 +453,9 @@ fn options_refuses_unsupported_dispatch_after_restore() {
     let before = (state.clone(), options);
     assert_eq!(
         options_cut(&mut state, &mut options, one()),
-        Err(OpeningCutRefusal::UnscheduledWayOut)
+        Err(OpeningCutFailure::Opening(
+            OpeningCutRefusal::UnscheduledWayOut
+        ))
     );
     assert_eq!((state, options), before);
 }
@@ -467,9 +473,11 @@ fn options_cut(
             let OpeningSceneWork::Options(frames) = work else {
                 panic!("expected Options work");
             };
-            let result = options::step(&mut staged, *frames, FileBegins::Intro)
-                .map(|_| staged.stage.way_out());
-            Ok(OpeningWorkReport::Options(result))
+            let work = match options::step(&mut staged, *frames, FileBegins::Intro) {
+                Ok(_) => OptionsWork::Stepped(staged.stage.way_out()),
+                Err(piece) => OptionsWork::Dispatched(piece),
+            };
+            Ok(OpeningWorkReport::Options(work))
         },
     )?;
     *options = staged;
@@ -591,18 +599,11 @@ fn an_untrusted_restore_refuses_before_touching_any_owner() {
     let saved = toml::to_string(&loaded)
         .unwrap()
         .replace("continuation = \"Open\"", "continuation = \"Ready\"");
-    let restored = toml::from_str::<flow::modes::SavedOpeningMusicState>(&saved)
-        .unwrap()
-        .restore(&bank())
-        .unwrap();
-    let cut = OpeningCut {
-        load: MusicLoadTiming::MayReturn,
-        ..ordinary(
-            OpeningRecipient::Title(TitleStage::Loading),
-            FrameEnd::NoneFinished,
-        )
-    };
-    assert_bad_cut(restored, cut);
+    let saved: flow::modes::SavedOpeningMusicState = toml::from_str(&saved).unwrap();
+    assert_eq!(
+        saved.restore(&bank()),
+        Err(OpeningCutRefusal::InvalidContinuation)
+    );
 
     let flight = OpeningMusicState::admit(
         OpeningMusicCheckpoint {
@@ -647,15 +648,32 @@ fn an_outside_recipient_cannot_disguise_an_opening_mode() {
 }
 
 #[test]
-fn boot_rejects_a_foreign_end_before_admission() {
+fn boot_rejects_a_reply_for_another_scene_before_admission() {
     let mut state = OpeningMusicState::POWER_ON;
     let cut = ordinary(OpeningRecipient::PowerOn, one());
     assert_eq!(
-        play(&mut state, cut, |_| Ok(OpeningWorkReport::PowerOn(Some(
-            ModeEnd::NewFileReady
-        )))),
-        Err(OpeningCutRefusal::WrongReport)
+        play(&mut state, cut, |_| Ok(OpeningWorkReport::Options(
+            OptionsWork::Stepped(None)
+        ))),
+        Err(OpeningCutFailure::Opening(OpeningCutRefusal::WrongReport))
     );
+    assert_eq!(state, OpeningMusicState::POWER_ON);
+}
+
+#[test]
+fn a_producer_failure_returns_its_error_without_committing_the_cut() {
+    let mut state = OpeningMusicState::POWER_ON;
+    let cut = ordinary(OpeningRecipient::Title(TitleStage::Loading), one());
+    let result = take_opening_cut(
+        &mut state,
+        cut,
+        OpeningMusicContext {
+            bank: &bank(),
+            demo: DemoPlayback::Inactive,
+        },
+        |_| Err("title work refused"),
+    );
+    assert_eq!(result, Err(OpeningCutFailure::Scene("title work refused")));
     assert_eq!(state, OpeningMusicState::POWER_ON);
 }
 
@@ -669,7 +687,7 @@ fn intro_rejects_a_foreign_end_in_new_work_and_retained_publication() {
         let cut = ordinary(OpeningRecipient::Intro(status), one());
         assert_eq!(
             play(&mut state, cut, |_| Ok(foreign_intro_end(completed))),
-            Err(OpeningCutRefusal::WrongReport)
+            Err(OpeningCutFailure::Opening(OpeningCutRefusal::WrongReport))
         );
         assert_eq!(state, OpeningMusicState::POWER_ON);
     }
@@ -719,12 +737,14 @@ fn assert_bad_cut(mut state: OpeningMusicState, cut: OpeningCut<'_>) {
     let before = state.clone();
     assert_eq!(
         play(&mut state, cut, unexpected_work),
-        Err(OpeningCutRefusal::InvalidContinuation)
+        Err(OpeningCutFailure::Opening(
+            OpeningCutRefusal::InvalidContinuation
+        ))
     );
     assert_eq!(state, before);
 }
 
-fn unexpected_work(work: &OpeningSceneWork) -> Result<OpeningWorkReport, OpeningCutRefusal> {
+fn unexpected_work(work: &OpeningSceneWork) -> Result<OpeningWorkReport, Infallible> {
     panic!("unexpected scene work {work:?}");
 }
 
@@ -739,7 +759,7 @@ fn intro_cut(
     intro: &mut IntroTiming<()>,
     frames: FrameEnd,
     permissions: CutPermissions,
-) -> Result<IntroReport, OpeningCutRefusal> {
+) -> Result<IntroReport, OpeningCutFailure<Infallible>> {
     let cut = OpeningCut {
         intro: IntroCutTiming::Exceptional(core::slice::from_ref(&permissions)),
         ..ordinary(OpeningRecipient::Intro(intro.publication()), frames)
@@ -751,7 +771,7 @@ fn play_intro(
     state: &mut OpeningMusicState,
     intro: &mut IntroTiming<()>,
     cut: OpeningCut<'_>,
-) -> Result<IntroReport, OpeningCutRefusal> {
+) -> Result<IntroReport, OpeningCutFailure<Infallible>> {
     let mut staged = intro.clone();
     let mut events = Vec::new();
     let cut = play(state, cut, |request| {
@@ -804,41 +824,16 @@ fn intro_fading() -> IntroTiming<()> {
 }
 
 fn content() -> IntroContent {
-    use scenes::intro::Dissolve;
-    use scenes::intro::state::{BabyScript, CaretScript, EyesScript, PageScript};
-    let pages = programs([
-        PageScript::One,
-        PageScript::Two,
-        PageScript::Three,
-        PageScript::Four,
-        PageScript::Five,
-        PageScript::Six,
-    ]);
-    let eyes = programs([EyesScript::Blinking, EyesScript::Staring]);
-    let baby = programs([BabyScript::Delivery, BabyScript::Examination]);
-    let caret = programs([CaretScript::Steady, CaretScript::Blinking]);
-    let sets = [
-        Dissolve::IntoFight,
-        Dissolve::OutOfFight,
-        Dissolve::ToScene,
-        Dissolve::ToText,
-    ]
-    .map(|key| {
-        (
-            key,
-            DissolveSets {
-                dims: Vec::new(),
-                brightens: Vec::new(),
-            },
-        )
-    });
     IntroContent {
-        pages: types::by_member(pages, |row| row.0).map(|_, (_, script)| script),
-        eyes: types::by_member(eyes, |row| row.0).map(|_, (_, script)| script),
-        baby: types::by_member(baby, |row| row.0).map(|_, (_, script)| script),
-        caret: types::by_member(caret, |row| row.0).map(|_, (_, script)| script),
+        pages: EnumMap::from_fn(|_| Program(Vec::new())),
+        eyes: EnumMap::from_fn(|_| Program(Vec::new())),
+        baby: EnumMap::from_fn(|_| Program(Vec::new())),
+        caret: EnumMap::from_fn(|_| Program(Vec::new())),
         full: Palette([Colour::BLACK; PALETTE_SLOTS]),
-        sets: types::by_member(sets, |row| row.0).map(|_, (_, sets)| sets),
+        sets: EnumMap::from_fn(|_| DissolveSets {
+            dims: Vec::new(),
+            brightens: Vec::new(),
+        }),
         text: Vec::new(),
         caret_colours: Vec::new(),
         caret_home: Pair {
@@ -846,10 +841,6 @@ fn content() -> IntroContent {
             y: core::num::Wrapping(0),
         },
     }
-}
-
-fn programs<K, const N: usize>(rows: [K; N]) -> [(K, scenes::intro::state::Script); N] {
-    rows.map(|key| (key, Program(Vec::new())))
 }
 
 struct NoRoom;

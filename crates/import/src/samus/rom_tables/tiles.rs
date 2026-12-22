@@ -3,7 +3,7 @@ use super::animation::reached;
 use super::records::Poses;
 use super::records::animation::{AnimationDelays, DelayList};
 use super::records::tiles::{FrameTiles, SamusTiles, TileDefinition, TileDefinitionId};
-use crate::reader::{Reader, Refused};
+use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use data::dma::{Graphics, GraphicsRef};
 use data::pose::PoseId;
@@ -82,12 +82,12 @@ pub(in crate::samus) fn load(
     poses: &Poses,
 ) -> Result<SamusTiles, Refused> {
     let read = Reader::new(rom, "Samus tile definitions");
-    let mut by_pose = Vec::with_capacity(POSE_COUNT);
+    let mut by_pose = Vec::with_capacity(usize::from(POSE_COUNT));
     for index in 0..POSE_COUNT {
         let first = read
-            .word(read.advance(ANIMATION_DEFINITIONS, index.wrapping_mul(2))?)
+            .word(read.advance(ANIMATION_DEFINITIONS, usize::from(index).wrapping_mul(2))?)
             .map_err(|error| error.in_record(&format!("pose {index}")))?;
-        let pose = PoseId(u16::try_from(index).unwrap_or(u16::MAX));
+        let pose = PoseId(index);
         let listed = delays.of(pose).map(DelayList::len).unwrap_or_default();
         let count = listed.max(
             reached(poses, pose)
@@ -114,22 +114,28 @@ pub(in crate::samus) fn load(
             Ok(decode_definition(bytes))
         })
         .collect::<Result<Vec<_>, Refused>>()?;
-    let id = |pointer: u16| {
-        let index = pointers.binary_search(&pointer).unwrap_or_default();
-        TileDefinitionId(u16::try_from(index).unwrap_or(u16::MAX))
+    let id = |pointer: u16| -> Result<TileDefinitionId, Refused> {
+        let index = pointers
+            .binary_search(&pointer)
+            .map_err(|_| read.refused(Why::Layout))?;
+        u16::try_from(index)
+            .map(TileDefinitionId)
+            .map_err(|_| read.refused(Why::Range))
     };
     let frames = by_pose
         .iter()
         .map(|frames| {
             frames
                 .iter()
-                .map(|&(top, bottom)| FrameTiles {
-                    top: id(top),
-                    bottom: bottom.map(id),
+                .map(|&(top, bottom)| {
+                    Ok(FrameTiles {
+                        top: id(top)?,
+                        bottom: bottom.map(id).transpose()?,
+                    })
                 })
-                .collect()
+                .collect::<Result<Vec<_>, Refused>>()
         })
-        .collect();
+        .collect::<Result<_, _>>()?;
     Ok(SamusTiles::with_pointers(frames, pointers, definitions))
 }
 

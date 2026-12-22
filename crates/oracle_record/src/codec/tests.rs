@@ -70,14 +70,14 @@ fn same(a: &FrameRecord, b: &FrameRecord) -> bool {
 fn a_record_decodes_to_itself() {
     let record = sample();
     let mut bytes = Vec::new();
-    encode(&record, &mut bytes);
+    encode(&record, &mut bytes).expect("sample record encodes");
     assert!(same(&decode(&bytes).expect("record decodes"), &record));
 }
 
 #[test]
 fn short_and_long_bytes_are_refused() {
     let mut bytes = Vec::new();
-    encode(&sample(), &mut bytes);
+    encode(&sample(), &mut bytes).expect("sample record encodes");
     let (_, short) = bytes.split_last().expect("encoded sample is nonempty");
     assert!(matches!(decode(short), Err(CodecError::Truncated(_))));
     bytes.push(0);
@@ -92,7 +92,7 @@ fn named_frame_tags_and_apu_ports_are_checked() {
     let mut record = sample();
     record.hits.clear();
     let mut bytes = Vec::new();
-    encode(&record, &mut bytes);
+    encode(&record, &mut bytes).expect("sample record encodes");
     let nmi_kind = 20;
     let pad_poll = 25;
     let scan = 35;

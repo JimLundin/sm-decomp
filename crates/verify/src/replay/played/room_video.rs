@@ -84,7 +84,7 @@ fn arrival_sprite_strips_match_rom_and_native_publication() -> Result<(), Outcom
             rom_words_match(rom, &prior.vram[range.clone()]),
             "native strip at {cut}"
         );
-        let actual = &run.view()?.video.video.memory.vram[range];
+        let actual = &run.view()?.video.video.memory.vram.as_slice()[range];
         assert!(rom_words_match(rom, actual), "published strip at {cut}");
     }
     let controller = seed_controller(&prior)?;
@@ -159,7 +159,7 @@ fn arrival_beam_cut_accepts_channel_residue_and_rejects_changed_art() -> Result<
 #[cfg(test)]
 fn compare_beam_upload(video: &Video, record: &FrameRecord, cut: u64) -> Result<(), Outcome> {
     let beam = 0x6300..0x6380;
-    if video.memory.vram.get(beam.clone()) != record.vram.get(beam) {
+    if video.memory.vram.as_slice().get(beam.clone()) != record.vram.get(beam) {
         return Err(Outcome::Difference {
             cut,
             field: "room-video.beam-tiles".into(),
@@ -183,26 +183,28 @@ fn shaft_overlay_placement_publishes_its_complete_strip() {
     let prior = rows.record(224).unwrap();
     let placed = rows.record(225).unwrap();
     let mut video = Video::default();
-    video.memory.vram = prior.vram.to_vec();
+    video.memory.vram = prior.vram.to_vec().try_into().unwrap();
     let before = video.clone();
     let strip = 0x7000..0x7200;
 
     let matches = prior.vram[strip.clone()] != placed.vram[strip.clone()];
     assert!(matches, "native strip changed");
     assert_eq!(ShaftOverlay::publish(&mut video, art), Some(()));
-    let matches = video.memory.vram[strip.clone()] == placed.vram[strip.clone()];
+    let matches = video.memory.vram.as_slice()[strip.clone()] == placed.vram[strip.clone()];
     assert!(matches, "published strip");
     let source = rom
         .lorom()
         .read(import::rom::RomAddress::new(0xb0, 0xc400), 0x400)
         .unwrap();
     assert!(
-        rom_words_match(source, &video.memory.vram[strip.clone()]),
+        rom_words_match(source, &video.memory.vram.as_slice()[strip.clone()]),
         "ROM strip"
     );
-    let matches = video.memory.vram[..strip.start] == before.memory.vram[..strip.start];
+    let actual = video.memory.vram.as_slice();
+    let prior = before.memory.vram.as_slice();
+    let matches = actual[..strip.start] == prior[..strip.start];
     assert!(matches, "prefix retained");
-    let matches = video.memory.vram[strip.end..] == before.memory.vram[strip.end..];
+    let matches = actual[strip.end..] == prior[strip.end..];
     assert!(matches, "suffix retained");
     let matches = video.batch == before.batch;
     assert!(matches, "pending batch retained");
@@ -427,7 +429,7 @@ fn arrival_produces_standard_background_before_hud() {
     assert_eq!(video.standard_objects(), Some(StandardObjects::Published));
     let prefix = 0x6000..0x7700;
     let retained = rows.record(85).unwrap();
-    let matches = video.video.memory.vram[prefix.clone()] == retained.vram[prefix];
+    let matches = video.video.memory.vram.as_slice()[prefix.clone()] == retained.vram[prefix];
     assert!(
         matches,
         "ROM-backed object words carried to the next sprite writer"
@@ -459,7 +461,7 @@ fn return_hall_publishes_the_complete_shaft_sheet() -> Result<(), Outcome> {
         let room = run.view()?.video;
         if turn.cut <= 224 {
             assert!(
-                room.video.memory.vram[..0x4000] == turn.current.vram[..0x4000],
+                room.video.memory.vram.as_slice()[..0x4000] == turn.current.vram[..0x4000],
                 "shaft tileset layout at hall cut {}", turn.cut
             );
         }
@@ -580,20 +582,20 @@ fn arrival_publishes_common_sprites_when_the_load_resumes() {
         Ok(Readiness::StandardObjectsFinished)
     );
     let mut video = RoomVideo::default();
-    video.video.memory.vram.fill(0x1234);
+    video.video.memory.vram.as_mut_slice().fill(0x1234);
     assert_eq!(video.standard_graphics(graphics), Some(()));
     assert!(
-        video.video.memory.vram[0x6000..]
+        video.video.memory.vram.as_slice()[0x6000..]
             .iter()
             .all(|&word| word == 0x1234)
     );
     assert_eq!(video.finish_standard_objects(&graphics.sprites), Some(()));
     assert_eq!(
-        video.video.memory.vram[0x6000..0x7700],
+        video.video.memory.vram.as_slice()[0x6000..0x7700],
         finished.vram[0x6000..0x7700]
     );
     assert!(
-        video.video.memory.vram[0x7700..]
+        video.video.memory.vram.as_slice()[0x7700..]
             .iter()
             .all(|&word| word == 0x1234)
     );
@@ -654,7 +656,9 @@ fn arrival_stages_enemy_tiles_before_publication() {
     let prior = rows.record(183).unwrap();
     let controller = seed_controller(&prior).unwrap();
     let mut occupied = run.clone();
-    occupied.edit_room(|(_, room, ..)| room.video.memory.vram[0x6c00..0x8000].fill(u16::MAX));
+    occupied.edit_room(|(_, room, ..)| {
+        room.video.memory.vram.as_mut_slice()[0x6c00..0x8000].fill(u16::MAX);
+    });
     rows.replay(
         Playback::new(prior, controller, 184..=188),
         None,
@@ -756,7 +760,7 @@ fn compare_shaft_picture(
         )?);
         actual.push(Observation::encoded(
             FIELD,
-            &platform_tiles(&room.video.memory.vram, cut)?,
+            &platform_tiles(room.video.memory.vram.as_slice(), cut)?,
         )?);
     }
 
@@ -1021,7 +1025,7 @@ fn fresh_arrival_produces_retained_bg1() {
             .unwrap(),
         (end, Stop::End)
     );
-    let actual = &run.view().unwrap().video.video.memory.vram[0x5000..0x5800];
+    let actual = &run.view().unwrap().video.video.memory.vram.as_slice()[0x5000..0x5800];
     let native = rows.record(end).unwrap();
     let expected = &native.vram[0x5000..0x5800];
     let differs = actual.iter().zip(expected).filter(|(a, b)| a != b).count();
@@ -1042,7 +1046,8 @@ fn assert_bg1(row: &str, origin: u64, end: u64) {
     let page = 0x5000..0x5800;
     let mut previous = rows.record(origin).unwrap();
     run.edit_room(|(_, room, ..)| {
-        room.video.memory.vram[page.clone()].copy_from_slice(&previous.vram[page.clone()]);
+        room.video.memory.vram.as_mut_slice()[page.clone()]
+            .copy_from_slice(&previous.vram[page.clone()]);
     });
     for cut in origin.saturating_add(1)..=end {
         let current = rows.record(cut).unwrap();
@@ -1053,7 +1058,7 @@ fn assert_bg1(row: &str, origin: u64, end: u64) {
             (1, Stop::End)
         );
         let expected = &current.vram[page.clone()];
-        let actual = &run.view().unwrap().video.video.memory.vram[page.clone()];
+        let actual = &run.view().unwrap().video.video.memory.vram.as_slice()[page.clone()];
         let differs = actual.iter().zip(expected).filter(|(a, b)| a != b).count();
         assert_eq!(differs, 0, "room-video.bg1 at {row} cut {cut}");
         previous = current;
@@ -1091,7 +1096,15 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
             .unwrap(),
         (177, Stop::End)
     );
-    let before = run.view().unwrap().video.video.memory.vram.clone();
+    let before = run
+        .view()
+        .unwrap()
+        .video
+        .video
+        .memory
+        .vram
+        .as_slice()
+        .to_vec();
 
     let prior = rows.record(177).unwrap();
     let current = rows.record(178).unwrap();
@@ -1106,9 +1119,9 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
         (1, Stop::End)
     );
     let published = &run.view().unwrap().video.video;
-    let same = published.memory.vram[..0x6d00] == before[..0x6d00];
+    let same = published.memory.vram.as_slice()[..0x6d00] == before[..0x6d00];
     assert!(same, "the doorway preserves the preceding VRAM");
-    let same = published.memory.vram[0x6d00..] == current.vram[0x6d00..];
+    let same = published.memory.vram.as_slice()[0x6d00..] == current.vram[0x6d00..];
     assert!(same, "the doorway publishes both sheets");
 
     let restored: Box<Video> =
@@ -1123,7 +1136,8 @@ fn ridley_doorway_publishes_the_selected_enemy_sheets() {
         (3, Stop::End)
     );
     let native = rows.record(181).unwrap();
-    let same = run.view().unwrap().video.video.memory.vram[0x6d00..] == native.vram[0x6d00..];
+    let vram = run.view().unwrap().video.video.memory.vram.as_slice();
+    let same = vram[0x6d00..] == native.vram[0x6d00..];
     assert!(same, "the sheets carry through actor placement");
 }
 
@@ -1141,7 +1155,7 @@ fn warning_object_upload_restores_the_live_video() {
     );
     let previous = rows.record(1271).unwrap();
     let published = &run.view().unwrap().video.video;
-    let same = published.memory.vram[0x7e00..0x7f00] == previous.vram[0x7e00..0x7f00];
+    let same = published.memory.vram.as_slice()[0x7e00..0x7f00] == previous.vram[0x7e00..0x7f00];
     assert!(same, "the first warning sheet reaches carried VRAM");
     let mut restored = run.clone();
     restored.edit_room(|(_, room, ..)| {

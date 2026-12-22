@@ -56,7 +56,7 @@ fn shaft_turn_publishes_after_vent_and_locks_only_in_play() {
             cross: 0,
         },
     ];
-    let track = TiltTrack::new(&samples).unwrap();
+    let track = TiltTrack::from_array(&samples);
     let her = ShaftPlacement {
         centre: point([144, 75]),
         vertical_speed: VerticalSpeed(types::ZERO),

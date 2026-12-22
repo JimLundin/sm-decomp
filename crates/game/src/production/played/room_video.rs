@@ -7,7 +7,7 @@ use crate::production::blackout::Platform;
 use crate::production::hud;
 use crate::production::systems::shaft_picture::{self, ShaftDraw};
 use crate::state::video::Sprites;
-use crate::state::video::{VRAM_WORDS, Video, VramTransfer};
+use crate::state::video::{Video, VramTransfer};
 use ::hud::HudState;
 use actors::bosses::ridley::flyby::GetawayView;
 use actors::shaft::look::AlternatingLook;
@@ -52,9 +52,7 @@ impl ShaftOverlay {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoomVideo {
     pub video: Box<Video>,
-    #[serde(skip)]
     pub published_light: Option<render::light::ScreenLight>,
-    #[serde(skip)]
     pub clock_picture: super::clock_picture::ClockPicture,
     standard_objects: Option<StandardObjects>,
     pending_platform: Option<Platform>,
@@ -134,9 +132,6 @@ impl RoomVideo {
         content: &Content,
     ) -> Result<(), Fault> {
         let art = &content.graphics.as_ref().ok_or(Fault::Escape)?.shaft;
-        if self.video.memory.vram.len() != VRAM_WORDS {
-            return Err(Fault::Escape);
-        }
         let mut batch = self.video.batch.clone();
         batch.restart_sprites();
         batch.clear_high_oam();
@@ -183,7 +178,7 @@ impl RoomVideo {
     pub fn uploaded_enemy_tiles(&self) -> Option<&[u16]> {
         self.enemy_uploads
             .as_ref()?
-            .uploaded(&self.video.memory.vram)
+            .uploaded(self.video.memory.vram.as_slice())
     }
 
     pub(super) fn queue_beam_tiles(&mut self, sheet: &TileSheet) -> Option<()> {
@@ -330,6 +325,7 @@ impl RoomVideo {
         self.video
             .memory
             .vram
+            .as_slice()
             .get(room_region(RoomRegion::StandardBg3))
     }
 }

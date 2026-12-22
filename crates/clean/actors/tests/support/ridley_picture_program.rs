@@ -74,11 +74,21 @@ enum PictureEvent {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct ShowRow {
+pub(crate) struct ShowRow {
     program: PictureProgramKind,
     row: RowName,
-    hold: Option<u16>,
+    hold: Option<Frames>,
 }
+
+pub(crate) const ROAR_SETTLED: RidleyPicture = RidleyPicture {
+    program: PictureProgramKind::Roar,
+    progress: PictureProgress::Settled,
+};
+
+pub(super) const TAKEOFF_SETTLED: RidleyPicture = RidleyPicture {
+    program: PictureProgramKind::Takeoff,
+    progress: PictureProgress::Settled,
+};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -101,7 +111,6 @@ struct Snapshot {
     baby_held: [u16; 2],
     wait: Option<u8>,
     show: Option<ShowRow>,
-    other_look: Option<RidleyLook>,
     look: Option<RidleyLook>,
     roaring: Option<Roaring>,
     events: Option<Vec<PictureEvent>>,
@@ -369,7 +378,7 @@ fn step_matching(
 }
 
 impl ShowRow {
-    pub(super) fn picture(&self, content: &RidleyContent) -> RidleyPicture {
+    pub(crate) fn picture(&self, content: &RidleyContent) -> RidleyPicture {
         let rows = content.picture_program(self.program).rows();
         let index = step_index(self.program, self.row, rows);
         let Some(hold) = self.hold else {
@@ -382,7 +391,7 @@ impl ShowRow {
             program: self.program,
             progress: PictureProgress::Timed(Cursor {
                 at: At::On(index),
-                hold: Frames::new(hold).unwrap(),
+                hold,
                 counter: None,
             }),
         }
@@ -435,7 +444,6 @@ impl Snapshot {
         let mut ridley = placed();
         ridley.phase = phase(self.phase, self.wait);
         ridley.picture = self.show.as_ref().map(|show| show.picture(content));
-        ridley.look = self.other_look;
         ridley.position = point(self.position);
         let [x, y] = self.fraction;
         ridley.fraction = Pair { x, y };
@@ -444,13 +452,18 @@ impl Snapshot {
             x: Wrapping(x),
             y: Wrapping(y),
         };
-        ridley.baby = Baby::from_legacy(
-            BabyFigure::Fidget(0),
-            1,
-            Some(point(self.baby_held)),
-            &content.baby_program,
-        )
-        .unwrap();
+        let step = BabyFigure::Fidget(0).step(&content.baby_program).unwrap();
+        let Step::Show { hold, .. } = content.baby_program.rows().0[step.0] else {
+            panic!("the fixture starts on the first fidget show");
+        };
+        ridley.baby = Baby {
+            cursor: Some(Cursor {
+                at: At::On(step),
+                hold,
+                counter: None,
+            }),
+            position: Some(point(self.baby_held)),
+        };
         ridley
             .restore(content)
             .expect("an admitted starting checkpoint")
@@ -491,10 +504,6 @@ impl Snapshot {
             ridley.baby.position,
             Some(point(self.baby_held)),
             "{id} turn {step}: baby anchor"
-        );
-        assert_eq!(
-            ridley.look, self.other_look,
-            "{id} turn {step}: carried look"
         );
         assert_eq!(
             ridley.drawing(content).ridley,
@@ -823,10 +832,13 @@ pub fn check_look_ownership(mut content: RidleyContent) {
     ridley.phase = RidleyPhase::InFlight(FlightPhase::Rising);
     for (progress, authored) in [
         (
-            content
-                .picture_program(program)
-                .progress_at_figure(4, Some(1))
-                .unwrap(),
+            ShowRow {
+                program,
+                row: RowName::Raised,
+                hold: Some(Frames::of::<17>()),
+            }
+            .picture(&content)
+            .progress,
             RidleyLook::TakeOff1,
         ),
         (PictureProgress::Settled, RidleyLook::TakeOff2),
@@ -862,6 +874,5 @@ pub fn check_look_ownership(mut content: RidleyContent) {
     assert_eq!(ridley.drawing(&content).ridley, None);
 
     ridley.picture = None;
-    let restored = round_trip(ridley, &content).unwrap();
-    assert_eq!(restored.look(&content), Some(RidleyLook::Wide));
+    assert!(round_trip(ridley, &content).is_none());
 }

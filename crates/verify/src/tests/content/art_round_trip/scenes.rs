@@ -54,7 +54,11 @@ fn standard(check: &mut Check, rom: Lorom<'_>, content: &Content) {
     view.finish_standard_objects(&standard.sprites).unwrap();
     check.bytes(
         (Kind::Planar4, "standard objects"),
-        words(view.video.memory.vram[0x6000..0x7700].iter().copied()),
+        words(
+            view.video.memory.vram.as_slice()[0x6000..0x7700]
+                .iter()
+                .copied(),
+        ),
         span(rom, 0x9a, 0xd200, 0x2e00),
     );
 }
@@ -77,7 +81,7 @@ fn station(
     )
     .unwrap();
     let [map, pixels, sprites] = &expected.station;
-    let vram = &video.memory.vram;
+    let vram = video.memory.vram.as_slice();
     check.bytes(
         (Kind::AffineMap, "station map"),
         lane(&vram[..AFFINE_PAGE], 0),
@@ -102,7 +106,7 @@ fn station(
     let [ship, empty] = &expected.flash;
     tiles::station_drawing(video, MapRegion::Upper, &station.art.ship_front).unwrap();
     tiles::station_drawing(video, MapRegion::Lower, &station.art.empty_map).unwrap();
-    let vram = &video.memory.vram;
+    let vram = video.memory.vram.as_slice();
     check.bytes(
         (Kind::AffineMap, "station draw ship"),
         lane(&vram[SHIP_MAP], 0),
@@ -128,7 +132,7 @@ fn zebes(
 ) {
     let [ship, pixels, flat, graphics] = &expected.zebes;
     tiles::zebes_pages(video, &zebes.art).unwrap();
-    let vram = &video.memory.vram;
+    let vram = video.memory.vram.as_slice();
     check.bytes(
         (Kind::AffineMap, "Zebes ship map"),
         lane(&vram[SHIP_MAP], 0),
@@ -241,7 +245,8 @@ fn warning_transfer(rom: Lorom<'_>, pointer: u16) -> Transfer<'_> {
 }
 
 fn warning(check: &mut Check, rom: Lorom<'_>, warning: &Art) {
-    let mut vram = Video::default().memory.vram;
+    let mut video = Video::default();
+    let vram = video.memory.vram.as_mut_slice();
     for (origin, name, patches) in [
         (
             0xc4cb_u16,
@@ -254,10 +259,11 @@ fn warning(check: &mut Check, rom: Lorom<'_>, warning: &Art) {
             warning.foreground.iter().map(|item| &item.patch).collect(),
         ),
     ] {
-        for (id, patch) in (0..).zip(patches) {
+        for (id, patch) in patches.into_iter().enumerate() {
+            let id = u16::try_from(id).unwrap();
             let address = origin.wrapping_add(u16::wrapping_mul(id, 7));
             let transfer = warning_transfer(rom, address);
-            let written = tiles::warning_sheet(&mut vram, patch).unwrap();
+            let written = tiles::warning_sheet(vram, patch).unwrap();
             assert_eq!(
                 written.start, transfer.start,
                 "{} {name} {id} destination",
@@ -271,7 +277,7 @@ fn warning(check: &mut Check, rom: Lorom<'_>, warning: &Art) {
         }
     }
     let transfer = warning_transfer(rom, 0xc15d);
-    let written = tiles::warning_line(&mut vram, &warning.heading).unwrap();
+    let written = tiles::warning_line(vram, &warning.heading).unwrap();
     assert_eq!(
         written.start, transfer.start,
         "{} warning heading destination",

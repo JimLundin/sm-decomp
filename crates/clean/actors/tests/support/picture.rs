@@ -146,16 +146,10 @@ struct TailRow {
     places: [[u16; 2]; 7],
 }
 
-#[derive(Deserialize, Clone, Copy)]
-enum SideName {
-    Left,
-    Right,
-}
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WingRow {
-    side: SideName,
+    side: Side,
     beat: u8,
     anchor: [u16; 2],
 }
@@ -673,10 +667,7 @@ fn parts(row: &PartsRow) -> FightParts {
             tip: TailTipLook::new(tail.tip).expect("the tip's look is 0 to 15"),
         }),
         wing: row.wing.as_ref().map(|wing| WingIntent {
-            facing: match wing.side {
-                SideName::Left => Side::Left,
-                SideName::Right => Side::Right,
-            },
+            facing: wing.side,
             beat: WingBeat::new(wing.beat).expect("a wing beat is 0 to 9"),
             anchor: point(wing.anchor),
         }),

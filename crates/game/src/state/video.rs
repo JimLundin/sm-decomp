@@ -42,8 +42,41 @@ impl Default for Oam {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(try_from = "Vec<u16>")]
+pub struct Vram(Vec<u16>);
+
+impl Vram {
+    #[must_use]
+    pub const fn as_slice(&self) -> &[u16] {
+        self.0.as_slice()
+    }
+
+    pub const fn as_mut_slice(&mut self) -> &mut [u16] {
+        self.0.as_mut_slice()
+    }
+}
+
+impl TryFrom<Vec<u16>> for Vram {
+    type Error = &'static str;
+
+    fn try_from(words: Vec<u16>) -> Result<Self, Self::Error> {
+        if words.len() == VRAM_WORDS {
+            Ok(Self(words))
+        } else {
+            Err("VRAM has the wrong word count")
+        }
+    }
+}
+
+impl Default for Vram {
+    fn default() -> Self {
+        Self(vec![0; VRAM_WORDS])
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct VideoMemory {
-    pub vram: Vec<u16>,
+    pub vram: Vram,
     #[serde(with = "serde_big_array::BigArray")]
     pub cgram: [CgramWord; CGRAM_COLOURS],
     pub oam: Oam,
@@ -52,7 +85,7 @@ pub struct VideoMemory {
 impl Default for VideoMemory {
     fn default() -> Self {
         Self {
-            vram: vec![0; VRAM_WORDS],
+            vram: Vram::default(),
             cgram: [CgramWord::default(); CGRAM_COLOURS],
             oam: Oam::default(),
         }
@@ -435,7 +468,7 @@ impl Video {
 
     #[must_use]
     pub(crate) const fn valid_image(&self) -> bool {
-        self.memory.vram.len() == VRAM_WORDS && self.batch.valid_cursor()
+        self.batch.valid_cursor()
     }
 
     #[must_use]
@@ -456,3 +489,6 @@ pub(crate) enum Sprites {
     Published,
     Pending,
 }
+
+#[cfg(test)]
+mod tests;

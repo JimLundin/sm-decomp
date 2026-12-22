@@ -119,6 +119,7 @@ pub(super) fn content() -> tilemap::RoomContent {
         key: types::room_cell::DoorPlace(0),
         exit: tilemap::DoorLeads::ToAnotherRoom(types::DoorwayId(0)),
     }])
+    .unwrap()
 }
 
 pub(super) fn terrain(
@@ -247,7 +248,9 @@ fn restore_refuses_other_rules_content_and_incomplete_state() {
         Err(AdmissionFault::RulesChanged)
     );
     let mut corrupted = production.save().unwrap();
-    corrupted.state.pop();
+    let mut bytes = corrupted.state.into_vec();
+    bytes.pop();
+    corrupted.state = canonical::CheckpointBytes::from_raw(bytes);
     let (_, mut changed_content, mut changed_rules) = movement();
     let content_values = &mut changed_content;
     content_values.movement = Some(Box::new(movement_content(Wrapping(6))));

@@ -165,7 +165,7 @@ fn all_flyby_looks_publish_the_cartridge_tiles_into_the_live_room() {
                 usize::from(u16::from_le_bytes(bytes))
             };
             let looks = [[0, 1, 2, 1][native_beat(0x802c)], native_beat(0x802e)];
-            let live = &run.view()?.video.video.memory.vram;
+            let live = run.view()?.video.video.memory.vram.as_slice();
             if finished.is_multiple_of(4) {
                 shown_looks[0] |= 1 << looks[0];
                 compare_patches(&baby[looks[0]], live, initial, turn.cut);

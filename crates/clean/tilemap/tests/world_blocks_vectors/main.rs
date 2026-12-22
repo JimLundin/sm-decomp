@@ -13,11 +13,12 @@ use tilemap::block_program::{
     PatternLine, Reaction, content_frames,
 };
 use tilemap::{
-    Answer, Bodies, Change, DoorLeads, Family, FirstStep, Frame, HitBy, HitRule, HoldUntilRun,
-    Line, Meeting, Motion, MotionRefusal, OtherDraw, OtherParts, PLACE_COUNT, Place, PlaceNumber,
-    Placement, Places, Refused, Report, Request, RoomCells, RoomContent, Row, Rules, Run, Running,
-    SCREEN_COUNT, ScreenChange, Screens, ScreensAtStart, ScreensSize, Script, ScrollReaction,
-    SlopeShape, SpanWay, Start, Starter, State, SurfaceDepth, TouchRule, Touched, View,
+    Answer, Bodies, Change, DoorExits, DoorLeads, Family, FirstStep, Frame, HitBy, HitRule,
+    HoldUntilRun, Line, Meeting, Motion, MotionRefusal, OtherDraw, OtherParts, PLACE_COUNT, Place,
+    PlaceNumber, Placement, Places, Refused, Report, Request, RoomCells, RoomContent, Row, Rules,
+    Run, Running, SCREEN_COUNT, ScreenChange, Screens, ScreensAtStart, ScreensSize, Script,
+    ScrollReaction, SlopeShape, SpanWay, Start, Starter, State, SurfaceDepth, TouchRule, Touched,
+    View,
 };
 use types::program::{self, At, Cursor, Frames, Program, StepIndex};
 use types::room_cell::{
@@ -920,7 +921,7 @@ fn reactions(file: &VectorFile) -> Reactions {
 fn content(reactions: &Reactions) -> RoomContent {
     RoomContent {
         reactions: reactions.clone(),
-        doors: Vec::new(),
+        doors: DoorExits::empty(),
     }
 }
 
@@ -1697,7 +1698,7 @@ fn motion_content(
     room: &MotionRoomRow,
 ) -> (RoomContent, BTreeMap<String, SlopeShape>) {
     let mut content = content(reactions);
-    content.doors = room
+    let doors = room
         .doors
         .iter()
         .flatten()
@@ -1705,8 +1706,8 @@ fn motion_content(
         .map(|(key, &exit)| tilemap::DoorExit {
             key: DoorPlace(u16::try_from(key).expect("a room-local door key")),
             exit,
-        })
-        .collect();
+        });
+    content.doors = DoorExits::new(doors).unwrap();
     let shapes = room
         .slopes
         .iter()
@@ -2096,10 +2097,7 @@ fn tall_span_answers_keep_room_coordinates_and_the_stand_in_limit() {
     tiles[4095].kind = CellKind::StandIn(StandInWay::Down);
     tiles[4095].mark = Mark::Reach(1);
     let room = RoomCells::new(1, tiles).unwrap();
-    let content = RoomContent {
-        reactions: BTreeMap::new(),
-        doors: Vec::new(),
-    };
+    let content = RoomContent::default();
     let world = authored::world(&room, &content);
     let span = Span {
         length: SpanLength::new(3).unwrap(),

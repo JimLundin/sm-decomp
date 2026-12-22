@@ -67,11 +67,12 @@ fn check_rejected_pitch(
     let production = admit(state, content.clone());
     let mut saved = production.save().unwrap();
     let alternate = admit(alternate, content).save().unwrap();
-    assert_eq!(saved.state.len(), alternate.state.len());
-    let changes: Vec<_> = saved
-        .state
+    let mut bytes = saved.state.into_vec();
+    let alternate = alternate.state.as_slice();
+    assert_eq!(bytes.len(), alternate.len());
+    let changes: Vec<_> = bytes
         .iter()
-        .zip(&alternate.state)
+        .zip(alternate)
         .enumerate()
         .filter(|(_, (left, right))| left != right)
         .map(|(index, (&left, &right))| (index, left, right))
@@ -80,7 +81,8 @@ fn check_rejected_pitch(
         panic!("expected one saved pitch byte to differ");
     };
     assert_eq!((*old, *new), (boundary, neighbour));
-    saved.state[*offset] = invalid;
+    bytes[*offset] = invalid;
+    saved.state = canonical::CheckpointBytes::from_raw(bytes);
     assert_eq!(
         production.restore_from(&saved).map(|_| ()),
         Err(AdmissionFault::Checkpoint(canonical::DecodeError::Refused)),
@@ -92,11 +94,11 @@ fn check_rejected_pitch(
 fn echo_writes_use_the_saved_choice_tags() {
     for (tag, writes) in [(0, EchoWrites::Disabled), (1, EchoWrites::Enabled)] {
         let saved = [tag];
-        assert_eq!(canonical::try_to_bytes(&writes).unwrap(), saved);
-        assert_eq!(canonical::from_bytes::<EchoWrites>(&saved), Ok(writes));
+        assert_eq!(canonical::try_to_bytes(&writes).unwrap().as_slice(), saved);
+        assert_eq!(canonical::from_raw_bytes::<EchoWrites>(&saved), Ok(writes));
     }
     assert_eq!(
-        canonical::from_bytes::<EchoWrites>(&[2]),
+        canonical::from_raw_bytes::<EchoWrites>(&[2]),
         Err(canonical::DecodeError::UnknownVariant {
             type_name: "EchoWrites",
             tag: 2,

@@ -382,6 +382,7 @@ fn platform_tiles(
     let cells = video
         .memory
         .vram
+        .as_slice()
         .get(usize::from(start.0)..)
         .and_then(<[_]>::first_chunk::<4>)
         .ok_or_else(|| data_failure(None, "shaft platform cells"))?;
@@ -396,8 +397,8 @@ fn live_picture(
     let picture = SpritePicture::published(&oam_bytes(oam), display)?;
     let colours = video.memory.cgram.map(|word| word.0);
     Ok((
-        picture.drawing(0..OAM_SPRITES, &video.memory.vram)?,
-        picture.colours(0..OAM_SPRITES, &video.memory.vram, &colours)?,
+        picture.drawing(0..OAM_SPRITES, video.memory.vram.as_slice())?,
+        picture.colours(0..OAM_SPRITES, video.memory.vram.as_slice(), &colours)?,
     ))
 }
 

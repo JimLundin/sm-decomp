@@ -1,7 +1,7 @@
 use std::borrow::Borrow;
 
 use enum_map::EnumMap;
-use render::budget::{Pieces, Placing, Rules, SlotsUsed};
+use render::budget::{Placing, Rules, SlotsUsed};
 use render::sprite::{
     SpriteColours, SpriteContribution, SpriteContributionRefused, SpriteDrawRequest, SpriteFigure,
     SpriteFrameOrder, SpriteLayer, contribution,
@@ -32,14 +32,10 @@ impl CountdownArt {
     #[must_use]
     pub fn pieces(&self) -> FigurePieces {
         FigurePieces {
-            time: pieces_of(&self.time),
-            digits: EnumMap::from_fn(|digit| pieces_of(&self.digits[digit])),
+            time: self.time.count(),
+            digits: EnumMap::from_fn(|digit| self.digits[digit].count()),
         }
     }
-}
-
-fn pieces_of(figure: &SpriteFigure) -> Pieces {
-    Pieces(u16::try_from(figure.pieces().len()).unwrap_or(u16::MAX))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

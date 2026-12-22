@@ -4,7 +4,7 @@ use crate::art::{Depth, cell, sheet as decode_sheet};
 use crate::frames::SheetBuilder;
 use crate::reader::{Place, Reader, Refused, Why};
 use crate::rom::Lorom;
-use data::assets::art::AffineTileIndex;
+use data::assets::art::{AffineTileIndex, Cell};
 use data::assets::zebes::{
     CaptionContent, CaptionHolds, Colour, ColourEffect, ColourEffectRef, DrawingPages,
     EffectContent, PageRefs, PaletteRef, PixelPoint, PlacedPicture, PlanetPictures,
@@ -30,7 +30,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
     let mut sheet = SheetBuilder::new(read);
     let placements = DRAW_ORDER
         .into_iter()
-        .zip(1u16..)
+        .zip(1..=u16::MAX)
         .map(|(source, id)| picture(read, source, id, &mut sheet))
         .collect::<Result<Vec<_>, _>>()?;
     let [planet, first, second, third, fourth, english, japanese] = placements.as_slice() else {
@@ -104,10 +104,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
         .skip(0x300)
         .map(AffineTileIndex)
         .collect();
-    let flat_map = words(&graphics(read.record("Zebes map"), 0x97, 0x8adb, 0x800)?)
-        .into_iter()
-        .map(cell)
-        .collect();
+    let flat_map = flat_map(read.record("Zebes map"))?;
     let tiles = read.record("Zebes tiles");
     let zebes_tiles = decode_sheet(&graphics(tiles, 0x96, 0xec76, 0x4000)?, Depth::Four)
         .ok_or_else(|| tiles.refused(Why::Layout))?;
@@ -203,12 +200,12 @@ fn effect(
         let duration = Frames::new(read.word(cursor)?)
             .filter(|frames| frames.get() < 0x8000)
             .ok_or_else(|| read.refused(Why::Range))?;
-        let bytes = read.bytes(read.advance(cursor, 2)?, width.saturating_mul(2))?;
-        let colours = words(bytes)
+        let colours = read
+            .words(read.advance(cursor, 2)?, width)?
             .into_iter()
             .map(|bits| Colour::new(bits).ok_or_else(|| read.refused(Why::Layout)))
             .collect::<Result<Vec<_>, _>>()?;
-        cursor = read.advance(cursor, bytes.len().saturating_add(2))?;
+        cursor = read.advance(cursor, width.saturating_mul(2).saturating_add(2))?;
         if read.word(cursor)? != 0xc595 {
             return Err(read.refused(Why::Layout));
         }
@@ -236,14 +233,17 @@ fn graphics(read: Reader<'_>, bank: u8, offset: u16, size: usize) -> Result<Vec<
         .ok_or_else(|| read.refused(Why::Layout))
 }
 
-fn words(bytes: &[u8]) -> Vec<u16> {
-    bytes
-        .as_chunks::<2>()
-        .0
+fn flat_map(read: Reader<'_>) -> Result<Vec<Cell>, Refused> {
+    let bytes = graphics(read, 0x97, 0x8adb, 0x800)?;
+    let (words, []) = bytes.as_chunks::<2>() else {
+        return Err(read.refused(Why::Layout));
+    };
+    Ok(words
         .iter()
         .copied()
         .map(u16::from_le_bytes)
-        .collect()
+        .map(cell)
+        .collect())
 }
 
 fn hold(read: Reader<'_>, at: Place) -> Result<NonZeroU16, Refused> {

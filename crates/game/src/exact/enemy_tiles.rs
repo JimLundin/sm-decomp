@@ -64,7 +64,9 @@ impl EnemyUploads {
         }
         let end = start.checked_add(ENEMY_UPLOAD_BYTES)?;
         let to = u16::try_from(index(Room(RoomTarget::EnemySheet)).checked_add(start / 2)?).ok()?;
-        let words = source.get(start..end)?.as_chunks::<2>().0;
+        let (words, []) = source.get(start..end)?.as_chunks::<2>() else {
+            return None;
+        };
         batch.vram.push(VramTransfer {
             to: VramWord(to),
             step: VramStep::Row,
@@ -108,7 +110,7 @@ pub(crate) fn install_door_tiles(
     sheets: &EnemySheets,
     display: super::encode::display::RoomDisplay,
 ) -> Option<()> {
-    install_tiles(&mut video.memory.vram, tiles, sheets, display)
+    install_tiles(video.memory.vram.as_mut_slice(), tiles, sheets, display)
 }
 
 fn install_tiles(

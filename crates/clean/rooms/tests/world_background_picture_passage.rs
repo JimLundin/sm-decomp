@@ -4,8 +4,8 @@ use core::num::Wrapping;
 
 use camera::{ExposureState, ExposureTurn, ViewPosition};
 use render::level_lines::{
-    BackPreparation, BackgroundPicture, FrontDeparture, FrontPicture, LineAxis, PassagePicture,
-    PictureCut, PlacedLine, ShaftDeparture,
+    BackPreparation, BackgroundPicture, FrontDeparture, FrontLine, FrontPicture, LineAxis,
+    PassagePicture, PictureCut, PlacedLine, ShaftDeparture,
 };
 use render::{Colour, PALETTE_SLOTS, Palette, Palettes};
 use rooms::doors::{
@@ -88,6 +88,7 @@ fn departure_cut(escape: EscapeContext) -> Report {
     setting_off()
         .step(scene, &inputs, &Rules::default())
         .into_parts()
+        .unwrap()
         .2
 }
 
@@ -138,9 +139,12 @@ fn the_escape_departure_toward_the_elevator_anchors_the_back_picture() {
     });
     assert_eq!(
         request.front_lines,
-        [PlacedLine {
-            axis: LineAxis::Column,
-            first_block: Pair { x: 15, y: 32 },
+        [FrontLine {
+            source: Pair { x: 15, y: 32 },
+            destination: PlacedLine {
+                axis: LineAxis::Column,
+                first_block: Pair { x: 15, y: 32 },
+            },
         }]
     );
     let back = Pair {

@@ -1,16 +1,12 @@
-use core::fmt::Debug;
-
-use super::*;
-
-fn names_every_member_once<K: Enum + Debug + PartialEq, A: Clone>(table: &str, rows: &[Row<K, A>]) {
-    for (member, ()) in EnumMap::<K, ()>::from_fn(|_| ()) {
-        let count = rows.iter().filter(|row| row.member == member).count();
-        assert_eq!(count, 1, "{table}: {member:?} is named by {count} rows");
-    }
-}
+use super::Rules;
 
 #[test]
 fn each_rule_table_names_every_member_of_its_enum_once() {
-    names_every_member_once("the families' rows", &FAMILY_ROWS);
-    names_every_member_once("the rows of the cells marked Nothing", &MARKED_NOTHING_ROWS);
+    let rules = Rules::default();
+    for (member, row) in rules.families {
+        assert_eq!(row.member, member);
+    }
+    for (member, row) in rules.marked_nothing {
+        assert_eq!(row.member, member);
+    }
 }

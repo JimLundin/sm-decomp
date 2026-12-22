@@ -1,12 +1,11 @@
 use core::num;
-use std::collections::BTreeMap;
 
 use crate::{MetRow, SlopeRow, SquareRow, SurfaceRow, cell, differ, met, plain, slope_shape};
 use player::pose::{Body, LandedFrom, Turn};
 use serde::{Deserialize, Serialize};
 use tilemap::{
-    DoorContact, DoorExit, DoorLeads, DoorRefusal, MissingShape, MotionRefusal, PackedSlope,
-    PackedSlopes, RoomCells, RoomContent, RoomWorld, SlopeRefusal, SlopeShapes,
+    DoorContact, DoorExit, DoorExits, DoorLeads, DoorRefusal, MissingShape, MotionRefusal,
+    PackedSlope, PackedSlopes, RoomCells, RoomContent, RoomWorld, SlopeRefusal, SlopeShapes,
 };
 use types::room_cell::{
     CellKind, DoorPlace, Mark, RoomCell, RoomMarkFlag, ShapeNumber, SlopeMark, TerrainGeometry,
@@ -274,15 +273,13 @@ impl DoorsRow {
     }
 
     fn content(&self) -> RoomContent {
+        let exits = self.placements().map(|row| DoorExit {
+            key: DoorPlace(row.key),
+            exit: row.exit.exit(),
+        });
         RoomContent {
-            reactions: BTreeMap::new(),
-            doors: self
-                .placements()
-                .map(|row| DoorExit {
-                    key: DoorPlace(row.key),
-                    exit: row.exit.exit(),
-                })
-                .collect(),
+            doors: DoorExits::new(exits).unwrap(),
+            ..RoomContent::default()
         }
     }
 
@@ -352,7 +349,14 @@ impl DoorsRow {
         let key = DoorPlace(door.key);
         let at = cell(door.footprint[0]);
         let mut unlisted = content.clone();
-        unlisted.doors.retain(|placed| placed.key != key);
+        unlisted.doors = DoorExits::new(
+            content
+                .doors
+                .iter()
+                .filter(|placed| placed.key != key)
+                .cloned(),
+        )
+        .unwrap();
         let live = world(cells, &unlisted);
         let span = Span::one(GridCell::try_from(at).unwrap());
         let refusal = DoorRefusal::Unlisted(key);
@@ -509,6 +513,19 @@ struct SavedDoorRoom {
     content: RoomContent,
 }
 
+impl RedirectRow {
+    fn apply(&self, content: &mut RoomContent) {
+        let key = DoorPlace(self.key);
+        let mut exits: Vec<_> = content.doors.iter().cloned().collect();
+        let door = exits
+            .iter_mut()
+            .find(|row| row.key == key)
+            .expect("redirected door");
+        door.exit = DoorLeads::ToAnotherRoom(DoorwayId(self.exit));
+        content.doors = DoorExits::new(exits).unwrap();
+    }
+}
+
 struct DoorRun<'r> {
     row: &'r DoorsRow,
     content: RoomContent,
@@ -527,12 +544,7 @@ impl<'r> DoorRun<'r> {
         out: &mut Vec<String>,
     ) {
         if let Some(redirect) = &stage.redirect {
-            self.content
-                .doors
-                .iter_mut()
-                .find(|door| door.key == DoorPlace(redirect.key))
-                .unwrap()
-                .exit = DoorLeads::ToAnotherRoom(DoorwayId(redirect.exit));
+            redirect.apply(&mut self.content);
         }
         if let Some(at) = stage.seal {
             let target = self.edited.get_mut(cell(at)).unwrap();
@@ -819,10 +831,7 @@ impl TerrainRoomRow {
             }
         };
         let room = room.unwrap();
-        let content = RoomContent {
-            doors: Vec::new(),
-            reactions: BTreeMap::new(),
-        };
+        let content = RoomContent::default();
         let mut out = Vec::new();
         for GeometryCheck { at, meets } in &checks.geometry {
             differ(

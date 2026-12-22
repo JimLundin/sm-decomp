@@ -244,41 +244,37 @@ impl CeresRidley {
     #[must_use]
     pub fn restore(self, content: &RidleyContent) -> Option<Self> {
         self.baby.restore(&content.baby_program)?;
-        let picture = match (self.phase, self.picture) {
-            (RidleyPhase::Roaring { .. } | RidleyPhase::InFlight(FlightPhase::TakingOff), None) => {
-                return None;
-            }
-            (_, None) => return Some(self),
-            (_, Some(picture)) => picture,
-        };
-        let program = content.picture_program(picture.program);
-        let phase_matches = match self.phase {
-            RidleyPhase::Roaring { .. } => picture.program == PictureProgramKind::Roar,
-            RidleyPhase::InFlight(FlightPhase::TakingOff) => {
-                picture.program == PictureProgramKind::Takeoff
-                    && program.before_lift(picture.progress)
-            }
+        let expected = match self.phase {
+            RidleyPhase::Roaring { .. } => Some(PictureProgramKind::Roar),
             RidleyPhase::InFlight(_)
             | RidleyPhase::Attacking(_)
             | RidleyPhase::Retreating
             | RidleyPhase::CoastingAbove(_)
             | RidleyPhase::FakeRetreat
-            | RidleyPhase::Getaway(_) => {
-                picture.program == PictureProgramKind::Takeoff
-                    && !program.before_lift(picture.progress)
-            }
+            | RidleyPhase::Getaway(_) => Some(PictureProgramKind::Takeoff),
             RidleyPhase::Awake
             | RidleyPhase::BodyFading { .. }
             | RidleyPhase::EyeFading { .. }
             | RidleyPhase::Holding
             | RidleyPhase::ReadyToRoar { .. }
-            | RidleyPhase::Waiting { .. } => false,
+            | RidleyPhase::Waiting { .. } => None,
         };
-        if phase_matches && self.look.is_none() {
-            program.showing(picture.progress).map(|_| self)
-        } else {
-            None
+        let picture = match (self.picture, expected) {
+            (None, None) => return Some(self),
+            (None, Some(_)) => return None,
+            (Some(picture), _) => picture,
+        };
+        if Some(picture.program) != expected || self.look.is_some() {
+            return None;
         }
+        let program = content.picture_program(picture.program);
+        if picture.program == PictureProgramKind::Takeoff
+            && program.before_lift(picture.progress)
+                != (self.phase == RidleyPhase::InFlight(FlightPhase::TakingOff))
+        {
+            return None;
+        }
+        program.showing(picture.progress).map(|_| self)
     }
 
     #[must_use]

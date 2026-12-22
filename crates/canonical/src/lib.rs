@@ -6,15 +6,53 @@ use serde::de::DeserializeOwned;
 mod decode;
 mod encode;
 
-pub fn try_to_bytes<T: Serialize + ?Sized>(value: &T) -> Result<Vec<u8>, EncodeError> {
-    encode::to_bytes(value, encode::Format::Checkpoint).map_err(EncodeError)
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CheckpointBytes(Vec<u8>);
+
+impl CheckpointBytes {
+    #[must_use]
+    pub const fn from_raw(bytes: Vec<u8>) -> Self {
+        Self(bytes)
+    }
+
+    #[must_use]
+    pub const fn as_slice(&self) -> &[u8] {
+        self.0.as_slice()
+    }
+
+    #[must_use]
+    pub fn into_vec(self) -> Vec<u8> {
+        self.0
+    }
 }
 
-pub fn try_identity_bytes<T: Serialize + ?Sized>(value: &T) -> Result<Vec<u8>, EncodeError> {
-    encode::to_bytes(value, encode::Format::Identity).map_err(EncodeError)
+#[derive(Debug, PartialEq, Eq)]
+pub struct IdentityBytes(Vec<u8>);
+
+impl IdentityBytes {
+    #[must_use]
+    pub const fn as_slice(&self) -> &[u8] {
+        self.0.as_slice()
+    }
 }
 
-pub fn from_bytes<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, DecodeError> {
+pub fn try_to_bytes<T: Serialize + ?Sized>(value: &T) -> Result<CheckpointBytes, EncodeError> {
+    encode::to_bytes(value, encode::Format::Checkpoint)
+        .map(CheckpointBytes)
+        .map_err(EncodeError)
+}
+
+pub fn try_identity_bytes<T: Serialize + ?Sized>(value: &T) -> Result<IdentityBytes, EncodeError> {
+    encode::to_bytes(value, encode::Format::Identity)
+        .map(IdentityBytes)
+        .map_err(EncodeError)
+}
+
+pub fn from_bytes<T: DeserializeOwned>(bytes: &CheckpointBytes) -> Result<T, DecodeError> {
+    decode::from_bytes(bytes.as_slice())
+}
+
+pub fn from_raw_bytes<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, DecodeError> {
     decode::from_bytes(bytes)
 }
 

@@ -6,14 +6,14 @@ use tilemap::{Meeting, OtherParts, Request, Run, ScreenChange, Touched};
 use types::{Facing, InsidePoint, Parts, Position, px};
 
 use super::{
-    Area, BTreeMap, Beam, CellKind, DISCOVERY_PICTURE, Deserialize, DoorRule, DoorwayId,
-    DoorwayPlan, Entrance, FIGHT_PICTURE, FIRST_RANDOM, FlashbackLoad, FlashbackLoadProgress,
-    FlashbackRooms, HazeColour, LoadPhase, LoadTurn, LoaderContent, Look, Mark, Pair, Palettes,
-    Phase, Picture, Place, Placement, PopulationReply, Progress, RandomNumber, RandomSequence,
-    RoomCell, RoomCells, RoomContent, RoomEntry, RoomId, RoomLoad, RoomLoadRequest, RoomPlan,
-    RoomStart, RoomView, SHAFT_ENTRY_VIEW, ScreenKind, ScreensAtStart, ScreensSize, Set,
-    StartPlace, VersionPlan, ViewPosition, Wrapping, calm, cell, faulty, heights, old_palette,
-    owner_sets, owners, plans, set_of,
+    Area, BTreeMap, Beam, CellKind, CellPictures, DISCOVERY_PICTURE, Deserialize, DoorRule,
+    DoorwayId, DoorwayPlan, Entrance, FIGHT_PICTURE, FIRST_RANDOM, FlashbackLoad,
+    FlashbackLoadProgress, FlashbackRooms, HazeColour, LoadPhase, LoadTurn, LoaderContent, Look,
+    Mark, Pair, Palettes, Phase, Picture, Place, Placement, PopulationReply, Progress,
+    RandomNumber, RandomSequence, RoomCell, RoomCells, RoomContent, RoomEntry, RoomId, RoomLoad,
+    RoomLoadRequest, RoomPlan, RoomStart, RoomView, SHAFT_ENTRY_VIEW, ScreenKind, ScreensAtStart,
+    ScreensSize, Set, StartPlace, VersionPlan, ViewPosition, Wrapping, calm, cell, faulty, heights,
+    old_palette, owner_sets, owners, plans, set_of,
 };
 
 #[derive(Deserialize)]
@@ -200,10 +200,7 @@ fn layout(screens: &ScreenRun, placement: Option<&ScrollPlacement>) -> LoaderCon
     };
     let usual = VersionPlan {
         cells: RoomCells::new(columns, vec![air; usize::from(columns).strict_mul(rows)]).unwrap(),
-        blocks: RoomContent {
-            reactions: BTreeMap::new(),
-            doors: Vec::new(),
-        },
+        blocks: RoomContent::default(),
         screens: screens.starting(),
         placements: placement
             .into_iter()
@@ -211,7 +208,7 @@ fn layout(screens: &ScreenRun, placement: Option<&ScrollPlacement>) -> LoaderCon
             .collect(),
         species: Vec::new(),
         population: Vec::new(),
-        ..calm("CalmCells")
+        ..calm(CellPictures::CalmCells)
     };
     let mut plans = plans();
     plans.rooms = BTreeMap::from([(

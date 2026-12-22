@@ -1,4 +1,5 @@
 use std::cmp::{Ordering, Reverse};
+use std::ops::Add;
 
 use serde::{Deserialize, Serialize};
 
@@ -50,7 +51,7 @@ impl DrawView {
             dx: clock.spend_shake(),
             dy: 0,
         };
-        let origin = mount.relative_to(self.0).shifted(offset).shifted(shake);
+        let origin = mount.relative_to(self.0).add(offset).add(shake);
         if origin.in_picture_window() {
             Some(origin)
         } else {
@@ -74,14 +75,18 @@ pub struct ScreenPoint {
 const PICTURE_MIN: i16 = -128;
 const PICTURE_MAX: i16 = 383;
 
-impl ScreenPoint {
-    pub(crate) const fn shifted(self, offset: Displacement) -> Self {
+impl Add<Displacement> for ScreenPoint {
+    type Output = Self;
+
+    fn add(self, offset: Displacement) -> Self {
         Self {
             x: self.x.wrapping_add(offset.dx),
             y: self.y.wrapping_add(offset.dy),
         }
     }
+}
 
+impl ScreenPoint {
     pub(crate) fn in_picture_window(self) -> bool {
         (PICTURE_MIN..=PICTURE_MAX).contains(&self.x)
             && (PICTURE_MIN..=PICTURE_MAX).contains(&self.y)
@@ -337,7 +342,11 @@ pub struct FigureRequest {
 impl FigureRequest {
     #[must_use]
     pub fn burst_piece_row(row: i32, hidden: u8) -> i32 {
-        i32::from(u8::try_from(row).unwrap_or(hidden))
+        if (i32::from(u8::MIN)..=i32::from(u8::MAX)).contains(&row) {
+            row
+        } else {
+            i32::from(hidden)
+        }
     }
 }
 

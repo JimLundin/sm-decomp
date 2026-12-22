@@ -1,3 +1,4 @@
+use core::num::NonZeroU16;
 use std::collections::BTreeMap;
 
 use actors::Species;
@@ -23,8 +24,8 @@ use rooms::loader::{
 };
 use rooms::shaft_entry::door::ShaftVersion;
 use tilemap::{
-    DoorExit, DoorLeads, PackedSlope, PackedSlopes, Placement, RoomCells, RoomContent,
-    ScreenChange, ScreensAtStart, SlopeShape, SlopeShapes, SurfaceDepth,
+    DoorExit, DoorExits, DoorLeads, DuplicateDoor, PackedSlope, PackedSlopes, Placement, RoomCells,
+    RoomContent, ScreenChange, ScreensAtStart, SlopeShape, SlopeShapes, SurfaceDepth,
 };
 use types::room_cell::{DoorPlace, ShapeNumber, SlopeMark};
 use types::{Cell, Pair};
@@ -39,6 +40,7 @@ pub enum ContentFault {
     StartPlace,
     FlashbackRoom,
     BeamPalette(DuplicateBeamPalette),
+    DuplicateDoor(DuplicateDoor),
 }
 
 pub fn loader_content(
@@ -96,11 +98,12 @@ enum CeresExtraOwner {
 }
 
 impl CeresExtraOwner {
-    fn number(self) -> ActorOwner {
-        ActorOwner(
-            u16::from(SpriteRow::ROWS)
-                .saturating_add(u16::try_from(self.into_usize()).unwrap_or(u16::MAX)),
-        )
+    fn number(self) -> Result<ActorOwner, ContentFault> {
+        let offset = u16::try_from(self.into_usize()).map_err(|_| ContentFault::SpriteRow)?;
+        u16::from(SpriteRow::ROWS)
+            .checked_add(offset)
+            .map(ActorOwner)
+            .ok_or(ContentFault::SpriteRow)
     }
 }
 
@@ -132,9 +135,8 @@ fn actor_number(row: SpriteRow) -> ActorOwner {
     ActorOwner(u16::from(row.get()))
 }
 
-#[must_use]
-pub fn ceres_colours(actors: &Actors) -> PopulationColourSets {
-    PopulationColourSets {
+pub fn ceres_colours(actors: &Actors) -> Result<PopulationColourSets, ContentFault> {
+    Ok(PopulationColourSets {
         doors: EnumMap::from_array([
             SeenColours(actors.ceres_doors.calm),
             SeenColours(actors.ceres_doors.escape),
@@ -147,12 +149,12 @@ pub fn ceres_colours(actors: &Actors) -> PopulationColourSets {
             doors: actor_number(SpriteRow::CERES_DOORS),
             his_door: actor_number(SpriteRow::RIDLEY_DOOR),
             baby: actor_number(SpriteRow::BABY),
-            ridley: CeresExtraOwner::Ridley.number(),
+            ridley: CeresExtraOwner::Ridley.number()?,
             ridley_species: actor_number(SpriteRow::RIDLEY_SECOND),
-            flyby: CeresExtraOwner::Flyby.number(),
-            wall_tiles: CeresExtraOwner::WallTiles.number(),
+            flyby: CeresExtraOwner::Flyby.number()?,
+            wall_tiles: CeresExtraOwner::WallTiles.number()?,
         },
-    }
+    })
 }
 
 pub fn flashback_rooms(intro: &IntroRooms) -> Result<FlashbackRooms, ContentFault> {
@@ -257,7 +259,7 @@ fn room_plan(
     shapes: &SlopeShapes,
 ) -> Result<RoomPlan, ContentFault> {
     let area = types::Area::try_from(room.place.area).map_err(ContentFault::Area)?;
-    let blocks = room_content(room);
+    let blocks = room_content(room)?;
     let version = |place: usize, version: &world::Version| {
         version_plan(room, (place, version), &blocks, (&rooms.reactions, shapes))
     };
@@ -408,54 +410,50 @@ pub fn packed_slopes(
     level: &[data::level::Block],
     width: u16,
 ) -> Result<PackedSlopes, ContentFault> {
-    let slopes = (0_u16..).zip(level).filter_map(|(index, block)| {
+    let width = NonZeroU16::new(width).ok_or(ContentFault::Geometry)?;
+    let mut slopes = Vec::new();
+    for (index, block) in level.iter().enumerate() {
+        let index = u16::try_from(index).map_err(|_| ContentFault::Geometry)?;
         let BlockKind::Slope(mark) = block.kind else {
-            return None;
+            continue;
         };
         let at = Cell {
-            x: index.checked_rem(width)?,
-            y: index.checked_div(width)?,
+            x: index % width,
+            y: index / width,
         };
-        Some(PackedSlope {
+        slopes.push(PackedSlope {
             at,
             shape: ShapeNumber(mark.shape),
             flip: mark.flip(),
             flag: mark.bit5,
-        })
-    });
-    let slopes: Vec<_> = slopes.collect();
-    let every_block = level
-        .iter()
-        .filter(|block| matches!(block.kind, BlockKind::Slope(_)));
-    if every_block.count() == slopes.len() {
-        Ok(PackedSlopes(slopes))
-    } else {
-        Err(ContentFault::Geometry)
+        });
     }
+    Ok(PackedSlopes(slopes))
 }
 
-#[must_use]
-pub fn room_content(room: &world::Room) -> RoomContent {
-    exits(
-        room.doors
-            .iter()
-            .zip(0_u16..)
-            .filter(|(door, _)| !door.footprint.is_empty())
-            .map(|(door, key)| DoorExit {
-                key: DoorPlace(key),
-                exit: match door.exit {
-                    Door::To(through) => DoorLeads::ToAnotherRoom(through),
-                    Door::Nowhere => DoorLeads::Nowhere,
-                },
-            }),
-    )
+pub fn room_content(room: &world::Room) -> Result<RoomContent, ContentFault> {
+    let mut rows = Vec::new();
+    for (index, door) in room.doors.iter().enumerate() {
+        let key = DoorPlace(u16::try_from(index).map_err(|_| ContentFault::Geometry)?);
+        if door.footprint.is_empty() {
+            continue;
+        }
+        rows.push(DoorExit {
+            key,
+            exit: match door.exit {
+                Door::To(through) => DoorLeads::ToAnotherRoom(through),
+                Door::Nowhere => DoorLeads::Nowhere,
+            },
+        });
+    }
+    exits(rows)
 }
 
-pub fn exits(doors: impl IntoIterator<Item = DoorExit>) -> RoomContent {
-    RoomContent {
+pub fn exits(doors: impl IntoIterator<Item = DoorExit>) -> Result<RoomContent, ContentFault> {
+    Ok(RoomContent {
         reactions: BTreeMap::new(),
-        doors: doors.into_iter().collect(),
-    }
+        doors: DoorExits::new(doors).map_err(ContentFault::DuplicateDoor)?,
+    })
 }
 
 pub fn slope_shapes(slopes: &Slopes) -> Result<SlopeShapes, ContentFault> {

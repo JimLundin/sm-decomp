@@ -21,14 +21,14 @@ fn the_queue_writes_in_order_and_empties() {
         transfer(0x11, VramStep::Row, vec![9]),
     ];
     video.process_vram_writes();
-    assert_eq!(video.memory.vram[0x10..0x13], [1, 9, 3]);
+    assert_eq!(video.memory.vram.as_slice()[0x10..0x13], [1, 9, 3]);
     assert_eq!(video.batch.vram, []);
 }
 
 #[test]
 fn an_empty_queue_keeps_the_picture() {
     let mut video = Video::default();
-    video.memory.vram[3] = 0x1234;
+    video.memory.vram.as_mut_slice()[3] = 0x1234;
     let before = video.clone();
     assert_eq!(video.process_vram_writes(), []);
     assert_eq!(video, before);
@@ -47,11 +47,11 @@ fn sprite_and_palette_publication_take_the_pending_picture() {
 #[test]
 fn a_column_upload_steps_a_row_of_the_tilemap_and_wraps() {
     let mut video = Video::default();
-    let last = u16::try_from(VRAM_WORDS - 32).unwrap();
+    let last = u16::try_from(VRAM_WORDS - 1).unwrap();
     video.batch.vram = vec![transfer(last, VramStep::Column, vec![7, 8])];
     video.process_vram_writes();
-    assert_eq!(video.memory.vram[VRAM_WORDS - 32], 7);
-    assert_eq!(video.memory.vram[0], 8);
+    assert_eq!(video.memory.vram.as_slice()[VRAM_WORDS - 1], 7);
+    assert_eq!(video.memory.vram.as_slice()[31], 8);
 }
 
 fn samus_strip(pixel: u8) -> TileStrip {
@@ -75,10 +75,10 @@ fn samus_halves_publish_both_parts() {
         bottom: Some(TilesId(0)),
     };
     video.transfer_samus_tiles(&samus_tiles(Some(2))).unwrap();
-    assert_eq!(video.memory.vram[0x6000..0x6008], [0xff; 8]);
-    assert_eq!(video.memory.vram[0x6100..0x6108], [0xff00; 8]);
-    assert_eq!(video.memory.vram[0x6080..0x6088], [0xff; 8]);
-    assert_eq!(video.memory.vram[0x6180..0x6188], [0xff00; 8]);
+    assert_eq!(video.memory.vram.as_slice()[0x6000..0x6008], [0xff; 8]);
+    assert_eq!(video.memory.vram.as_slice()[0x6100..0x6108], [0xff00; 8]);
+    assert_eq!(video.memory.vram.as_slice()[0x6080..0x6088], [0xff; 8]);
+    assert_eq!(video.memory.vram.as_slice()[0x6180..0x6188], [0xff00; 8]);
     assert!(video.batch.samus_tiles.top.is_some());
 }
 
@@ -90,8 +90,8 @@ fn an_absent_second_strip_and_an_empty_queue_transfer_nothing_more() {
     assert_eq!(video, before);
     video.batch.samus_tiles.top = Some(TilesId(0));
     video.transfer_samus_tiles(&samus_tiles(None)).unwrap();
-    assert_eq!(video.memory.vram[0x6000..0x6008], [0xff; 8]);
-    assert_eq!(video.memory.vram[0x6100], 0);
+    assert_eq!(video.memory.vram.as_slice()[0x6000..0x6008], [0xff; 8]);
+    assert_eq!(video.memory.vram.as_slice()[0x6100], 0);
 }
 
 #[test]
