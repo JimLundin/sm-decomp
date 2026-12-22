@@ -18,7 +18,8 @@ impl Digit {
     }
 
     fn units(number: u32) -> Self {
-        Self::from_usize(usize::try_from(number).unwrap_or_default())
+        let [units, ..] = (number % DECIMAL).to_le_bytes();
+        Self::from_usize(usize::from(units))
     }
 }
 
@@ -181,3 +182,6 @@ pub(crate) fn total_pieces(
         })
         .map(Pieces)
 }
+
+#[cfg(test)]
+mod tests;
