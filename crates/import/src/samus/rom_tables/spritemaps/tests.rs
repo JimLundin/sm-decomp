@@ -1,4 +1,4 @@
-use super::*;
+use super::{PoseHalves, PositionOffsets, SPRITEMAP_COUNT, SamusSpritemaps, SpritemapIndex, load};
 use crate::samus::rom_tables::records::animation::AnimationFrame;
 use crate::samus::rom_tables::records::spritemap::Half;
 use data::pose::PoseId;

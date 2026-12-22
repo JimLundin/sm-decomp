@@ -1,4 +1,4 @@
-use super::*;
+use super::{MAP_PICTURE_COLUMNS, MAP_ROWS, MapCells, load};
 use types::Area;
 
 #[test]

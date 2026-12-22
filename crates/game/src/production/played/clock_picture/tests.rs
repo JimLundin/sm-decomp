@@ -1,4 +1,4 @@
-use super::*;
+use super::{ClockPicture, CountdownPicture, Figures};
 
 #[test]
 fn a_saved_ready_picture_publishes_without_drawing_it_again() {

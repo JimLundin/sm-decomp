@@ -1,4 +1,4 @@
-use super::*;
+use super::{MovieSeeds, Path, Room, RoomSeed, RoomSeeds};
 
 const SEED: &str = "[[seed]]\nroom_index = 7\nroom = \"ABCD\"\nmovie_frame = 40\n";
 const SHARED: &str = r#"

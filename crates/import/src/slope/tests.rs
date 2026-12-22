@@ -1,4 +1,4 @@
-use super::*;
+use super::{COLUMNS, FACTOR_BYTES, SQUARE_SHAPES, Shape, decode, load};
 use types::Quarter::{Open, Solid};
 
 #[test]

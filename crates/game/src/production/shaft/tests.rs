@@ -1,4 +1,4 @@
-use super::*;
+use super::{Doors, LightsFault, PassageFade, Phase, passage_fade};
 use rooms::doors::FadeTime;
 
 use crate::production::played::tests::doors_at as passing;

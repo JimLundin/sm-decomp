@@ -1,4 +1,4 @@
-use super::*;
+use super::{Art, RibLook, Video, queue_ribs};
 use data::assets::art::{TILE_SIDE, Tile};
 use data::assets::ridley_ribs::STRIP_TILES;
 

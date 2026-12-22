@@ -1,4 +1,4 @@
-use super::*;
+use super::{ColourWrite, FixedColour, PartialWrite, colour, queued};
 
 #[test]
 fn queued_writes_set_every_component_or_none() {

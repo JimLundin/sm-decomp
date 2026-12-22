@@ -1,4 +1,4 @@
-use super::*;
+use super::{BatteryImage, BootProgress, EncodedRun, Format, SaveFormat, explored_cells};
 use types::Area;
 
 #[test]

@@ -1,4 +1,4 @@
-use super::*;
+use super::{CodecError, FrameRecord, Memories, MemoryRecord, decode, encode};
 use crate::Pad;
 
 fn record(index: u64, change: u8) -> FrameRecord {

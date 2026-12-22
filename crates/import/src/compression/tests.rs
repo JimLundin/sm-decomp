@@ -1,4 +1,4 @@
-use super::*;
+use super::{DecompressError, decompress};
 
 fn decoded(stream: &[u8]) -> Vec<u8> {
     let result = decompress(stream).unwrap();

@@ -1,4 +1,4 @@
-use super::*;
+use super::{DiscoveryRoom, Playback, discovery};
 
 #[test]
 fn saved_rooms_keep_the_encounter_and_its_playback() {

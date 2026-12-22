@@ -1,4 +1,4 @@
-use super::*;
+use super::{DustLook, NmiBatch, Placement, WallJumpDustArt, append};
 
 #[test]
 fn clipped_and_held_dust_preserve_the_next_slot_until_a_whole_sprite_uses_it() {

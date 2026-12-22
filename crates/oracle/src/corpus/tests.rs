@@ -1,4 +1,4 @@
-use super::*;
+use super::{InputPin, Pad, RowError, Sha256, Sources};
 use crate::lock::{FrameCount, Lock};
 
 #[test]
