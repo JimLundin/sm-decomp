@@ -26,24 +26,24 @@ impl Format {
 }
 
 pub(crate) fn to_bytes<T: Serialize + ?Sized>(value: &T, format: Format) -> Result<Vec<u8>, Error> {
-    let mut out = Vec::new();
-    value.serialize(&mut Encoder {
-        out: &mut out,
+    let mut encoder = Encoder {
+        out: Vec::new(),
         format,
-    })?;
-    Ok(out)
+    };
+    value.serialize(&mut encoder)?;
+    Ok(encoder.out)
 }
 
 fn length_overflow() -> Error {
     Error::Custom(String::from("the length exceeds the encoding format"))
 }
 
-struct Encoder<'o> {
-    out: &'o mut Vec<u8>,
+struct Encoder {
+    out: Vec<u8>,
     format: Format,
 }
 
-impl Encoder<'_> {
+impl Encoder {
     fn tag(&mut self, index: u32) -> Result<(), Error> {
         match self.format {
             Format::Checkpoint => self.out.push(u8::try_from(index).map_err(|_| {
@@ -55,14 +55,14 @@ impl Encoder<'_> {
     }
 }
 
-struct Counted<'e, 'o> {
-    encoder: &'e mut Encoder<'o>,
+struct Counted<'e> {
+    encoder: &'e mut Encoder,
     at: usize,
     count: usize,
 }
 
-impl<'e, 'o> Counted<'e, 'o> {
-    fn start(encoder: &'e mut Encoder<'o>, len: Option<usize>) -> Result<Self, Error> {
+impl Counted<'_> {
+    fn start(encoder: &mut Encoder, len: Option<usize>) -> Result<Counted<'_>, Error> {
         if let Some(known_len) = len {
             let _ = encoder.format.length(known_len)?;
         }
@@ -71,7 +71,7 @@ impl<'e, 'o> Counted<'e, 'o> {
             .checked_add(encoder.format.length_width())
             .ok_or_else(length_overflow)?;
         encoder.out.resize(end, 0);
-        Ok(Self {
+        Ok(Counted {
             encoder,
             at,
             count: 0,
@@ -112,14 +112,14 @@ macro_rules! encode_le {
     )*};
 }
 
-impl<'e, 'o> ser::Serializer for &'e mut Encoder<'o> {
+impl<'e> ser::Serializer for &'e mut Encoder {
     type Ok = ();
     type Error = Error;
-    type SerializeSeq = Counted<'e, 'o>;
+    type SerializeSeq = Counted<'e>;
     type SerializeTuple = Self;
     type SerializeTupleStruct = Self;
     type SerializeTupleVariant = Self;
-    type SerializeMap = Counted<'e, 'o>;
+    type SerializeMap = Counted<'e>;
     type SerializeStruct = Self;
     type SerializeStructVariant = Self;
 
@@ -207,7 +207,7 @@ impl<'e, 'o> ser::Serializer for &'e mut Encoder<'o> {
         value.serialize(self)
     }
 
-    fn serialize_seq(self, len: Option<usize>) -> Result<Counted<'e, 'o>, Error> {
+    fn serialize_seq(self, len: Option<usize>) -> Result<Counted<'e>, Error> {
         Counted::start(self, len)
     }
 
@@ -230,7 +230,7 @@ impl<'e, 'o> ser::Serializer for &'e mut Encoder<'o> {
         Ok(self)
     }
 
-    fn serialize_map(self, len: Option<usize>) -> Result<Counted<'e, 'o>, Error> {
+    fn serialize_map(self, len: Option<usize>) -> Result<Counted<'e>, Error> {
         Counted::start(self, len)
     }
 
@@ -254,7 +254,7 @@ impl<'e, 'o> ser::Serializer for &'e mut Encoder<'o> {
     }
 }
 
-impl ser::SerializeSeq for Counted<'_, '_> {
+impl ser::SerializeSeq for Counted<'_> {
     type Ok = ();
     type Error = Error;
 
@@ -267,7 +267,7 @@ impl ser::SerializeSeq for Counted<'_, '_> {
     }
 }
 
-impl ser::SerializeMap for Counted<'_, '_> {
+impl ser::SerializeMap for Counted<'_> {
     type Ok = ();
     type Error = Error;
 
@@ -284,7 +284,7 @@ impl ser::SerializeMap for Counted<'_, '_> {
     }
 }
 
-impl ser::SerializeTuple for &mut Encoder<'_> {
+impl ser::SerializeTuple for &mut Encoder {
     type Ok = ();
     type Error = Error;
 
@@ -297,7 +297,7 @@ impl ser::SerializeTuple for &mut Encoder<'_> {
     }
 }
 
-impl ser::SerializeTupleStruct for &mut Encoder<'_> {
+impl ser::SerializeTupleStruct for &mut Encoder {
     type Ok = ();
     type Error = Error;
 
@@ -310,7 +310,7 @@ impl ser::SerializeTupleStruct for &mut Encoder<'_> {
     }
 }
 
-impl ser::SerializeTupleVariant for &mut Encoder<'_> {
+impl ser::SerializeTupleVariant for &mut Encoder {
     type Ok = ();
     type Error = Error;
 
@@ -329,7 +329,7 @@ fn skipped(key: &'static str) -> Error {
     ))
 }
 
-impl ser::SerializeStruct for &mut Encoder<'_> {
+impl ser::SerializeStruct for &mut Encoder {
     type Ok = ();
     type Error = Error;
 
@@ -350,7 +350,7 @@ impl ser::SerializeStruct for &mut Encoder<'_> {
     }
 }
 
-impl ser::SerializeStructVariant for &mut Encoder<'_> {
+impl ser::SerializeStructVariant for &mut Encoder {
     type Ok = ();
     type Error = Error;
 

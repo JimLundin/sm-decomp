@@ -3,23 +3,22 @@ use serde::de::{self, DeserializeOwned, DeserializeSeed, IntoDeserializer, Visit
 use crate::{DecodeError, Error};
 
 pub(crate) fn from_bytes<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, DecodeError> {
-    let mut input = Reader { rest: bytes };
-    let value =
-        T::deserialize(&mut Decoder { input: &mut input }).map_err(|error| match error {
-            Error::Decode(cause) => cause,
-            Error::Custom(_) => DecodeError::Refused,
-        })?;
+    let mut input = Decoder { rest: bytes };
+    let value = T::deserialize(&mut input).map_err(|error| match error {
+        Error::Decode(cause) => cause,
+        Error::Custom(_) => DecodeError::Refused,
+    })?;
     match input.rest.len() {
         0 => Ok(value),
         left => Err(DecodeError::TrailingBytes(left)),
     }
 }
 
-struct Reader<'a> {
+struct Decoder<'a> {
     rest: &'a [u8],
 }
 
-impl<'a> Reader<'a> {
+impl<'a> Decoder<'a> {
     fn take<const N: usize>(&mut self) -> Result<[u8; N], DecodeError> {
         let (bytes, rest) = self
             .rest
@@ -37,30 +36,24 @@ impl<'a> Reader<'a> {
         self.rest = rest;
         Ok(bytes)
     }
-}
 
-struct Decoder<'r, 'a> {
-    input: &'r mut Reader<'a>,
-}
-
-impl Decoder<'_, '_> {
     fn len(&mut self) -> Result<usize, Error> {
-        let len = u32::from_le_bytes(self.input.take()?);
+        let len = u32::from_le_bytes(self.take()?);
         usize::try_from(len).map_err(|_| Error::Decode(DecodeError::UnexpectedEnd))
     }
 
     fn tag(&mut self) -> Result<u8, Error> {
-        let [tag] = self.input.take()?;
+        let [tag] = self.take()?;
         Ok(tag)
     }
 }
 
-struct Elements<'d, 'r, 'a> {
-    decoder: &'d mut Decoder<'r, 'a>,
+struct Elements<'d, 'a> {
+    decoder: &'d mut Decoder<'a>,
     left: usize,
 }
 
-impl<'de> de::SeqAccess<'de> for Elements<'_, '_, '_> {
+impl<'de> de::SeqAccess<'de> for Elements<'_, '_> {
     type Error = Error;
 
     fn next_element_seed<T: DeserializeSeed<'de>>(
@@ -79,7 +72,7 @@ impl<'de> de::SeqAccess<'de> for Elements<'_, '_, '_> {
     }
 }
 
-impl<'de> de::MapAccess<'de> for Elements<'_, '_, '_> {
+impl<'de> de::MapAccess<'de> for Elements<'_, '_> {
     type Error = Error;
 
     fn next_key_seed<K: DeserializeSeed<'de>>(
@@ -102,15 +95,15 @@ impl<'de> de::MapAccess<'de> for Elements<'_, '_, '_> {
     }
 }
 
-struct Variant<'d, 'r, 'a> {
-    decoder: &'d mut Decoder<'r, 'a>,
+struct Variant<'d, 'a> {
+    decoder: &'d mut Decoder<'a>,
     name: &'static str,
     count: usize,
 }
 
-impl<'de, 'd, 'r, 'a> de::EnumAccess<'de> for Variant<'d, 'r, 'a> {
+impl<'de, 'd, 'a> de::EnumAccess<'de> for Variant<'d, 'a> {
     type Error = Error;
-    type Variant = &'d mut Decoder<'r, 'a>;
+    type Variant = &'d mut Decoder<'a>;
 
     fn variant_seed<V: DeserializeSeed<'de>>(
         self,
@@ -128,7 +121,7 @@ impl<'de, 'd, 'r, 'a> de::EnumAccess<'de> for Variant<'d, 'r, 'a> {
     }
 }
 
-impl<'de> de::VariantAccess<'de> for &mut Decoder<'_, '_> {
+impl<'de> de::VariantAccess<'de> for &mut Decoder<'_> {
     type Error = Error;
 
     fn unit_variant(self) -> Result<(), Error> {
@@ -161,7 +154,7 @@ impl<'de> de::VariantAccess<'de> for &mut Decoder<'_, '_> {
 macro_rules! decode_le {
     ($($method:ident: $ty:ty => $visit:ident),* $(,)?) => {$(
         fn $method<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
-            visitor.$visit(<$ty>::from_le_bytes(self.input.take()?))
+            visitor.$visit(<$ty>::from_le_bytes(self.take()?))
         }
     )*};
 }
@@ -172,7 +165,7 @@ fn undescribed() -> Error {
     ))
 }
 
-impl<'de> de::Deserializer<'de> for &mut Decoder<'_, '_> {
+impl<'de> de::Deserializer<'de> for &mut Decoder<'_> {
     type Error = Error;
 
     decode_le!(
@@ -192,15 +185,15 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_, '_> {
     }
 
     fn deserialize_f32<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
-        visitor.visit_f32(f32::from_bits(u32::from_le_bytes(self.input.take()?)))
+        visitor.visit_f32(f32::from_bits(u32::from_le_bytes(self.take()?)))
     }
 
     fn deserialize_f64<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
-        visitor.visit_f64(f64::from_bits(u64::from_le_bytes(self.input.take()?)))
+        visitor.visit_f64(f64::from_bits(u64::from_le_bytes(self.take()?)))
     }
 
     fn deserialize_char<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
-        let code = u32::from_le_bytes(self.input.take()?);
+        let code = u32::from_le_bytes(self.take()?);
         let character = char::from_u32(code)
             .ok_or_else(|| Error::Custom(format!("{code:#x} is not a character")))?;
         visitor.visit_char(character)
@@ -208,7 +201,7 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_, '_> {
 
     fn deserialize_str<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         let len = self.len()?;
-        let bytes = self.input.take_slice(len)?;
+        let bytes = self.take_slice(len)?;
         let text = std::str::from_utf8(bytes)
             .map_err(|_| Error::Custom(String::from("a string isn't UTF-8")))?;
         visitor.visit_str(text)
@@ -220,7 +213,7 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_, '_> {
 
     fn deserialize_bytes<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
         let len = self.len()?;
-        visitor.visit_bytes(self.input.take_slice(len)?)
+        visitor.visit_bytes(self.take_slice(len)?)
     }
 
     fn deserialize_byte_buf<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
