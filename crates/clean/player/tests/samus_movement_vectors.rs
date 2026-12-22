@@ -205,17 +205,16 @@ enum GetawayPose {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
-    vector: Vec<Vector>,
-    distance_history: Vec<DistanceHistory>,
-    jump_history: Vec<JumpHistory>,
-    pose_step: Vec<PoseStep>,
-    getaway: Vec<GetawayVector>,
-    getaway_history: Vec<GetawayHistory>,
-    created: Vec<CreatedVector>,
-    stood: Vec<StoodVector>,
-    #[serde(default)]
-    ring_push: Vec<RingPushVector>,
-    bound_actions: Vec<BoundActionsVector>,
+    vector: vector_file::NonEmpty<Vector>,
+    distance_history: vector_file::NonEmpty<DistanceHistory>,
+    jump_history: vector_file::NonEmpty<JumpHistory>,
+    pose_step: vector_file::NonEmpty<PoseStep>,
+    getaway: vector_file::NonEmpty<GetawayVector>,
+    getaway_history: vector_file::NonEmpty<GetawayHistory>,
+    created: vector_file::NonEmpty<CreatedVector>,
+    stood: vector_file::NonEmpty<StoodVector>,
+    ring_push: vector_file::NonEmpty<RingPushVector>,
+    bound_actions: vector_file::NonEmpty<BoundActionsVector>,
 }
 
 #[derive(Deserialize)]
@@ -229,9 +228,17 @@ struct BoundActionsVector {
     bindings: Vec<(Control, Binding)>,
     held: Vec<ControllerButton>,
     pressed: Vec<ControllerButton>,
-    movement: Option<Vec<ButtonName>>,
-    starts: Option<Vec<ButtonName>>,
-    refused: Option<Control>,
+    expected: BoundResult,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+enum BoundResult {
+    Actions {
+        movement: Vec<ButtonName>,
+        starts: Vec<ButtonName>,
+    },
+    Refused(Control),
 }
 
 #[derive(Deserialize)]
@@ -511,23 +518,23 @@ struct StepAfter {
 #[serde(deny_unknown_fields)]
 struct RulesTable {
     speed_cap: Option<SpeedCapName>,
-    dash_gain: Option<Quantity>,
-    aim_step: Option<Quantity>,
-    elevator_descent: Option<Quantity>,
-    jump_speed: Option<Quantity>,
-    ground_pull: Option<Quantity>,
-    crouch_lowers: Option<Quantity>,
-    gravity: Option<GravityQuantity>,
-    wall_reach: Option<Quantity>,
+    dash_gain: Option<Fixed>,
+    aim_step: Option<Fixed>,
+    elevator_descent: Option<Fixed>,
+    jump_speed: Option<Fixed>,
+    ground_pull: Option<Fixed>,
+    crouch_lowers: Option<Fixed>,
+    gravity: Option<Fixed>,
+    wall_reach: Option<Fixed>,
     small_body: Option<u16>,
     bounce_threshold: Option<u16>,
     move_limit: Option<u16>,
-    push_rise: Option<Quantity>,
-    push_gain: Option<Quantity>,
-    push_brake: Option<Quantity>,
-    push_top: Option<Quantity>,
-    leap_gain: Option<Quantity>,
-    leap_top: Option<Quantity>,
+    push_rise: Option<Fixed>,
+    push_gain: Option<Fixed>,
+    push_brake: Option<Fixed>,
+    push_top: Option<Fixed>,
+    leap_gain: Option<Fixed>,
+    leap_top: Option<Fixed>,
 }
 
 impl RulesTable {
@@ -538,7 +545,7 @@ impl RulesTable {
         set(&mut rules.jump.without, self.jump_speed);
         set(&mut rules.ground_pull, self.ground_pull);
         set(&mut rules.crouch_lowers, self.crouch_lowers);
-        set(&mut rules.gravity, self.gravity.map(|g| Quantity(g.0)));
+        set(&mut rules.gravity, self.gravity);
         set(&mut rules.wall_reach, self.wall_reach);
         set(&mut rules.push_rise, self.push_rise);
         set(&mut rules.push.step, self.push_gain);
@@ -556,9 +563,9 @@ impl RulesTable {
     }
 }
 
-const fn set(value: &mut Fixed, q: Option<Quantity>) {
+const fn set(value: &mut Fixed, q: Option<Fixed>) {
     if let Some(q) = q {
-        *value = q.0;
+        *value = q;
     }
 }
 
@@ -619,35 +626,14 @@ enum OneOrMore<T> {
 struct SlopeTable {
     block: [u16; 2],
     surface: [u16; 16],
-    factor: Option<Factor>,
+    factor: Option<types::SlopeFactor>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SteppedTable {
     block: [u16; 2],
-    quarters: [QuarterRow; 2],
-}
-
-#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
-#[serde(try_from = "String")]
-struct QuarterRow([types::Quarter; 2]);
-
-impl TryFrom<String> for QuarterRow {
-    type Error = String;
-
-    fn try_from(text: String) -> Result<Self, String> {
-        let quarter = |c: char| match c {
-            '#' => Ok(types::Quarter::Solid),
-            '.' => Ok(types::Quarter::Open),
-            other => Err(format!("{text:?}: {other:?} is neither \"#\" nor \".\"")),
-        };
-        let solid = text.chars().map(quarter).collect::<Result<Vec<_>, _>>()?;
-        match solid[..] {
-            [left, right] => Ok(Self([left, right])),
-            _ => Err(format!("{text:?} is no row of two quarters")),
-        }
-    }
+    quarters: [[types::Quarter; 2]; 2],
 }
 
 #[derive(Deserialize)]
@@ -670,9 +656,9 @@ struct CellTable {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Before {
-    position: [Quantity; 2],
+    position: [Fixed; 2],
     speed_x: Option<Signed>,
-    dash: Option<Quantity>,
+    dash: Option<Fixed>,
     speed_y: Option<Signed>,
     #[serde(default)]
     bounces: u8,
@@ -710,19 +696,19 @@ struct After {
     floor_response: Option<ExpectedFloor>,
     touchdown_requests: Option<Vec<TouchdownCueName>>,
     touchdown_graphics: Option<TouchdownGraphics>,
-    pending_aim: Option<PendingAim>,
-    position: Option<[Quantity; 2]>,
-    position_after_moves: Option<[Quantity; 2]>,
+    pending_aim: Option<Observation<types::weapons::FiringDirection>>,
+    position: Option<[Fixed; 2]>,
+    position_after_moves: Option<[Fixed; 2]>,
     travelled: Option<DistanceMap>,
-    position_x: Option<Quantity>,
+    position_x: Option<Fixed>,
     speed_x: Option<Signed>,
     speed_y: Option<Signed>,
-    dash: Option<Quantity>,
+    dash: Option<Fixed>,
     bounces: Option<u8>,
     pose: Option<PoseTable>,
     jump_held: Option<u16>,
     landed_or_ended: Option<FrameBefore>,
-    placed: Option<Placed>,
+    placed: Option<Observation<Fixed>>,
     rising: Option<types::motion::Ascent>,
     skidding: Option<player::movement::Skid>,
     reached: Option<Vec<TouchTable>>,
@@ -1038,45 +1024,14 @@ impl DirectionName {
     }
 }
 
-#[derive(Deserialize, Clone, Copy)]
-#[serde(try_from = "String")]
-struct Quantity(Fixed);
-
-impl TryFrom<String> for Quantity {
-    type Error = String;
-
-    fn try_from(text: String) -> Result<Self, String> {
-        let (pixel, sub) = text
-            .split_once('.')
-            .ok_or_else(|| format!("{text:?} is no P.S quantity"))?;
-        let part = |p: &str| u16::from_str_radix(p, 16).map_err(|e| format!("{text:?}: {e}"));
-        Ok(Self(fixed(Wrapping(part(pixel)?), part(sub)?)))
-    }
-}
-
-#[derive(Deserialize, Clone, Copy)]
-#[serde(try_from = "String")]
-struct GravityQuantity(Fixed);
-
-impl TryFrom<String> for GravityQuantity {
-    type Error = String;
-    fn try_from(text: String) -> Result<Self, String> {
-        if text.starts_with(['+', '-']) {
-            Signed::try_from(text).map(|s| Self(s.value()))
-        } else {
-            Quantity::try_from(text).map(|q| Self(q.0))
-        }
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq)]
 enum Sign {
     Positive,
     Negative,
 }
 
 #[derive(Deserialize, Clone, Copy)]
-#[serde(try_from = "String")]
+#[serde(deny_unknown_fields)]
 struct Signed {
     sign: Sign,
     size: Fixed,
@@ -1086,20 +1041,6 @@ const STILL: Signed = Signed {
     sign: Sign::Positive,
     size: ZERO,
 };
-
-impl TryFrom<String> for Signed {
-    type Error = String;
-
-    fn try_from(text: String) -> Result<Self, String> {
-        let (sign, size) = match text.split_at_checked(1) {
-            Some(("+", size)) => (Sign::Positive, size),
-            Some(("-", size)) => (Sign::Negative, size),
-            _ => return Err(format!("{text:?} has no sign")),
-        };
-        let size = Quantity::try_from(size.to_owned())?.0;
-        Ok(Self { sign, size })
-    }
-}
 
 impl Signed {
     fn value(self) -> Fixed {
@@ -1120,20 +1061,18 @@ impl Signed {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(try_from = "String")]
-struct PendingAim(Option<types::weapons::FiringDirection>);
+#[derive(Deserialize, Clone, Copy)]
+enum Observation<T> {
+    Absent,
+    Present(T),
+}
 
-impl TryFrom<String> for PendingAim {
-    type Error = String;
-
-    fn try_from(text: String) -> Result<Self, String> {
-        if text == "None" {
-            return Ok(Self(None));
+impl<T> From<Observation<T>> for Option<T> {
+    fn from(observation: Observation<T>) -> Self {
+        match observation {
+            Observation::Absent => None,
+            Observation::Present(value) => Some(value),
         }
-        toml::from_str::<AimCheckpoint>(&format!("aim = {text:?}"))
-            .map(|value| Self(value.aim))
-            .map_err(|error| error.to_string())
     }
 }
 
@@ -1148,41 +1087,6 @@ fn show_aim(aim: Option<types::weapons::FiringDirection>) -> String {
         return "None".to_owned();
     };
     format!("{aim:?}")
-}
-
-#[derive(Deserialize, Clone, Copy)]
-#[serde(try_from = "String")]
-struct Placed(Option<Fixed>);
-
-impl TryFrom<String> for Placed {
-    type Error = String;
-
-    fn try_from(text: String) -> Result<Self, String> {
-        if text == "none" {
-            Ok(Self(None))
-        } else {
-            Quantity::try_from(text).map(|y| Self(Some(y.0)))
-        }
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(try_from = "String")]
-struct Factor(Fixed);
-
-impl TryFrom<String> for Factor {
-    type Error = String;
-
-    fn try_from(text: String) -> Result<Self, String> {
-        match text.split_once('.') {
-            Some((pixel, sub)) if sub.len() == 2 => {
-                u32::from_str_radix(&format!("{pixel}{sub}"), 16)
-                    .map(|f| Self(Wrapping(f)))
-                    .map_err(|e| format!("{text:?}: {e}"))
-            }
-            _ => Err(format!("{text:?} is no P.SS factor")),
-        }
-    }
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -1774,7 +1678,7 @@ fn slope(table: &SlopeTable, faces: SlopeFaces) -> ((u16, u16), Block) {
             n
         })
     });
-    let factor = slope_factor(table.factor.as_ref());
+    let factor = table.factor.unwrap_or(types::SlopeFactor(0x100));
     (
         corner(table.block),
         Block::Slope(Slope {
@@ -1785,18 +1689,8 @@ fn slope(table: &SlopeTable, faces: SlopeFaces) -> ((u16, u16), Block) {
     )
 }
 
-fn slope_factor(factor: Option<&Factor>) -> types::SlopeFactor {
-    let Some(f) = factor else {
-        return types::SlopeFactor(0x100);
-    };
-    types::SlopeFactor(u16::try_from(f.0.0).expect("dimensionless factor"))
-}
-
 fn stepped(table: &SteppedTable) -> ((u16, u16), Block) {
-    (
-        corner(table.block),
-        Block::Stepped(table.quarters.map(|row| row.0)),
-    )
+    (corner(table.block), Block::Stepped(table.quarters))
 }
 
 fn room(world: &WorldTable) -> Room {
@@ -1854,7 +1748,7 @@ fn start(before: &Before, pose: Pose) -> Samus {
         before.speed_x.unwrap_or(STILL),
         before.speed_y.unwrap_or(STILL),
     );
-    let dash = before.dash.unwrap_or(Quantity(ZERO)).0;
+    let dash = before.dash.unwrap_or(ZERO);
     let [x, y] = before.position;
     let bounces = model_bounces(before.bounces);
     let facing = Side::of(pose.facing);
@@ -1913,7 +1807,7 @@ fn start(before: &Before, pose: Pose) -> Samus {
         before: before.landed_or_ended,
     };
     Samus {
-        position: Position { x: x.0, y: y.0 },
+        position: Position { x, y },
         run: Run {
             speed: speed_x.size,
             way,
@@ -2373,11 +2267,11 @@ type Compared = (&'static str, Option<String>, String);
 
 #[derive(Default)]
 struct ExpectedState {
-    x: Option<Quantity>,
-    y: Option<Quantity>,
+    x: Option<Fixed>,
+    y: Option<Fixed>,
     pose: Option<Pose>,
     speed_x: Option<Signed>,
-    dash: Option<Quantity>,
+    dash: Option<Fixed>,
     speed_y: Option<Signed>,
     bounces: Option<u8>,
     dashing: Option<Dashing>,
@@ -2390,7 +2284,7 @@ struct ExpectedState {
     knockback_side: Option<SideName>,
     knockback_push: Option<PushName>,
     getaway: Option<GetawaySide>,
-    release_speed: Option<Placed>,
+    release_speed: Option<Observation<Fixed>>,
     latest_choice: Option<Pose>,
     choice_before: Option<EarlierChoice>,
 }
@@ -2421,11 +2315,11 @@ fn her_motion(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
     let motion = MotionName::of(&samus.run, Side::of(samus.pose.facing));
     let debug = |v: &dyn core::fmt::Debug| format!("{v:?}");
     Vec::from([
-        part("position.x", e.x.map(|q| q.0), samus.position.x, show),
-        part("position.y", e.y.map(|q| q.0), samus.position.y, show),
+        part("position.x", e.x, samus.position.x, show),
+        part("position.y", e.y, samus.position.y, show),
         part("pose", e.pose, samus.pose, |p| debug(&p)),
         part("speed_x", e.speed_x, speed_x(samus), Signed::show),
-        part("dash", e.dash.map(|q| q.0), samus.run.dash, show),
+        part("dash", e.dash, samus.run.dash, show),
         part(
             "speed_y",
             e.speed_y,
@@ -2481,7 +2375,7 @@ fn her_memory(e: &ExpectedState, samus: &Samus) -> Vec<Compared> {
         ),
         part(
             "release_speed",
-            e.release_speed.map(|p| p.0),
+            e.release_speed.map(Option::from),
             samus.getaway_release_speed,
             show_placed,
         ),
@@ -2507,14 +2401,14 @@ fn outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
     Vec::from([
         (
             "placed",
-            after.placed.as_ref().map(|p| show_placed(p.0)),
+            after.placed.map(|p| show_placed(p.into())),
             show_placed(outcome.placed),
         ),
         (
             "position_after_moves",
             after
                 .position_after_moves
-                .map(|[x, y]| format!("[{}, {}]", show(x.0), show(y.0))),
+                .map(|[x, y]| format!("[{}, {}]", show(x), show(y))),
             format!("[{}, {}]", show(moved_to.x), show(moved_to.y)),
         ),
         (
@@ -2600,7 +2494,7 @@ fn for_her_animation(after: &After, outcome: &Outcome) -> Vec<Compared> {
 fn frame_outputs(after: &After, outcome: &Outcome) -> Vec<Compared> {
     let mut fields = Vec::from([(
         "pending_aim",
-        after.pending_aim.as_ref().map(|aim| show_aim(aim.0)),
+        after.pending_aim.map(|aim| show_aim(aim.into())),
         show_aim(outcome.pending_aim),
     )]);
     fields.extend(compared_new_outputs(after, outcome));
@@ -2635,7 +2529,6 @@ fn compared_travels(expected: Option<&DistanceMap>, actual: &DirectionalTravels)
 #[test]
 fn every_distance_history() {
     let histories = file().distance_history;
-    assert!(!histories.is_empty(), "no distance histories");
     let mut misses = Vec::new();
     for history in &histories {
         let mut memory = TravelledDistances {
@@ -2674,7 +2567,6 @@ fn every_distance_history() {
 #[test]
 fn every_jump_history() {
     let histories = file().jump_history;
-    assert!(!histories.is_empty(), "no jump histories");
     let mut misses = Vec::new();
     for history in &histories {
         let mut memory = history.before.model();
@@ -2708,7 +2600,6 @@ fn file() -> VectorFile {
 #[test]
 fn every_vector() {
     let vectors = file().vector;
-    assert!(!vectors.is_empty(), "no vectors");
     let failing: Vec<Vec<String>> = vectors.iter().map(run).filter(|m| !m.is_empty()).collect();
     assert!(
         failing.is_empty(),
@@ -2731,13 +2622,12 @@ fn every_bound_actions_case_passes() {
             held: case.held.into_iter().collect(),
             pressed: case.pressed.into_iter().collect(),
         };
-        let expected = match (case.movement, case.starts, case.refused) {
-            (Some(held), Some(pressed), None) => Ok(MovementActions {
-                held: buttons(&held),
-                pressed: buttons(&pressed),
+        let expected = match case.expected {
+            BoundResult::Actions { movement, starts } => Ok(MovementActions {
+                held: buttons(&movement),
+                pressed: buttons(&starts),
             }),
-            (None, None, Some(control)) => Err(control),
-            _ => panic!("{}: give both action sets or a refusal", case.id),
+            BoundResult::Refused(control) => Err(control),
         };
         assert_eq!(sample.movement_actions(&bindings), expected, "{}", case.id);
     });
@@ -2746,7 +2636,6 @@ fn every_bound_actions_case_passes() {
 #[test]
 fn every_ring_push() {
     let vectors = file().ring_push;
-    assert!(!vectors.is_empty(), "no ring push vectors");
     for vector in vectors {
         let before = start(&vector.before, vector.pose.pose());
         let mut samus = before;
@@ -2777,7 +2666,6 @@ fn a_ring_grant_refuses_unknown_or_incomplete_offers() {
 #[test]
 fn every_pose_step() {
     let steps = file().pose_step;
-    assert!(!steps.is_empty(), "no pose steps");
     let misses: Vec<String> = steps.iter().filter_map(run_pose_step).collect();
     assert!(
         misses.is_empty(),
@@ -2789,17 +2677,18 @@ fn every_pose_step() {
 }
 
 #[test]
-fn stepped_quarters_are_hash_or_dot() {
-    let read = |text: &str| QuarterRow::try_from(text.to_owned());
-    assert_eq!(
-        read("#."),
-        Ok(QuarterRow([types::Quarter::Solid, types::Quarter::Open]))
-    );
-    assert_eq!(
-        read(".#"),
-        Ok(QuarterRow([types::Quarter::Open, types::Quarter::Solid]))
-    );
-    for refused in ["#x", "# ", "X.", "o#", "##.", "#", ""] {
+fn a_stepped_block_has_two_rows_of_two_known_quarters() {
+    use types::Quarter::{Open, Solid};
+    let read =
+        |rows: &str| toml::from_str::<SteppedTable>(&format!("block = [0, 0]\nquarters = {rows}"));
+    let rows = r#"[["Solid", "Open"], ["Open", "Solid"]]"#;
+    assert_eq!(read(rows).unwrap().quarters, [[Solid, Open], [Open, Solid]]);
+    for refused in [
+        r##"["#.", ".#"]"##,
+        r#"[["Solid"], ["Open", "Solid"]]"#,
+        r#"[["Open", "Solid"]]"#,
+        r#"[["Solid", "Other"], ["Open", "Solid"]]"#,
+    ] {
         assert!(read(refused).is_err(), "{refused:?} read as quarters");
     }
 }
@@ -2809,28 +2698,28 @@ id = "C-wall"
 source = "constructed"
 entries = ["WallsAndCeilings"]
 world = { floor_top = 288, wall_right = 256 }
-before = { position = ["00FA.0000", "010B.FFFF"], speed_x = "+0002.0000" }
+before = { position = [0x00FA_0000, 0x010B_FFFF], speed_x = { sign = "Positive", size = 0x0002_0000 } }
 pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
 pad = ["right"]
 jump_pressed = "NotPressed"
 "#;
 
 const RULES_KEYS: [(&str, &str, &str); 18] = [
-    ("push_rise", "\"0005.0000\"", "\"0004.0000\""),
-    ("push_gain", "\"0001.8000\"", "\"0001.0000\""),
-    ("push_brake", "\"0000.8000\"", "\"0000.4000\""),
-    ("push_top", "\"0005.0000\"", "\"0003.0000\""),
-    ("leap_gain", "\"0000.C000\"", "\"0001.0000\""),
-    ("leap_top", "\"0005.0000\"", "\"0003.0000\""),
+    ("push_rise", "0x0005_0000", "0x0004_0000"),
+    ("push_gain", "0x0001_8000", "0x0001_0000"),
+    ("push_brake", "0x0000_8000", "0x0000_4000"),
+    ("push_top", "0x0005_0000", "0x0003_0000"),
+    ("leap_gain", "0x0000_C000", "0x0001_0000"),
+    ("leap_top", "0x0005_0000", "0x0003_0000"),
     ("speed_cap", "\"Wordwise\"", "\"Exact\""),
-    ("dash_gain", "\"0000.1000\"", "\"0000.2000\""),
-    ("aim_step", "\"0001.0000\"", "\"0003.0000\""),
-    ("elevator_descent", "\"0001.0000\"", "\"0002.0000\""),
-    ("jump_speed", "\"0004.E000\"", "\"0003.0000\""),
-    ("ground_pull", "\"0001.0000\"", "\"0002.0000\""),
-    ("crouch_lowers", "\"0005.0000\"", "\"0003.0000\""),
-    ("gravity", "\"0000.1C00\"", "\"0000.4000\""),
-    ("wall_reach", "\"0008.0000\"", "\"0010.0000\""),
+    ("dash_gain", "0x0000_1000", "0x0000_2000"),
+    ("aim_step", "0x0001_0000", "0x0003_0000"),
+    ("elevator_descent", "0x0001_0000", "0x0002_0000"),
+    ("jump_speed", "0x0004_E000", "0x0003_0000"),
+    ("ground_pull", "0x0001_0000", "0x0002_0000"),
+    ("crouch_lowers", "0x0005_0000", "0x0003_0000"),
+    ("gravity", "0x0000_1C00", "0x0000_4000"),
+    ("wall_reach", "0x0008_0000", "0x0010_0000"),
     ("small_body", "8", "17"),
     ("bounce_threshold", "3", "2"),
     ("move_limit", "15", "8"),
@@ -2879,10 +2768,10 @@ const EVERY_TABLE: &str = r#"
 id = "every-table"
 source = "constructed"
 entries = ["Landing"]
-rules = { speed_cap = "Wordwise", dash_gain = "0000.1000", aim_step = "0001.0000", elevator_descent = "0001.0000", jump_speed = "0004.E000", ground_pull = "0001.0000", crouch_lowers = "0005.0000", gravity = "0000.1C00", wall_reach = "0008.0000", small_body = 8, bounce_threshold = 3, move_limit = 15, push_rise = "0005.0000", push_gain = "0001.8000", push_brake = "0000.8000", push_top = "0005.0000", leap_gain = "0000.C000", leap_top = "0005.0000"%0% }
+rules = { speed_cap = "Wordwise", dash_gain = 0x0000_1000, aim_step = 0x0001_0000, elevator_descent = 0x0001_0000, jump_speed = 0x0004_E000, ground_pull = 0x0001_0000, crouch_lowers = 0x0005_0000, gravity = 0x0000_1C00, wall_reach = 0x0008_0000, small_body = 8, bounce_threshold = 3, move_limit = 15, push_rise = 0x0005_0000, push_gain = 0x0001_8000, push_brake = 0x0000_8000, push_top = 0x0005_0000, leap_gain = 0x0000_C000, leap_top = 0x0005_0000%0% }
 items = ["MorphBall"]
-world = { floor_top = 288, slope_floor = { block = [256, 272], surface = [16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16], factor = "1.00"%1% }, slope_ceiling = { block = [256, 0], surface = [17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17]%2% }, stepped = { block = [0, 0], quarters = ["..", ".."]%3% }, enemy = { centre = [8, 8], radius = [1, 1]%4% }, cells = [{ block = [16, 0], kind = "Spikes"%5% }]%6% }
-before = { position = ["0100.0000", "0100.0000"], speed_y = "+0000.0000", motion = "Follows", vertical_motion = "MayMove", knockback = { time = 0, side = "Right", push = "None"%16% }%7% }
+world = { floor_top = 288, slope_floor = { block = [256, 272], surface = [16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16], factor = 0x1_00%1% }, slope_ceiling = { block = [256, 0], surface = [17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17]%2% }, stepped = { block = [0, 0], quarters = [["Open", "Open"], ["Open", "Open"]]%3% }, enemy = { centre = [8, 8], radius = [1, 1]%4% }, cells = [{ block = [16, 0], kind = "Spikes"%5% }]%6% }
+before = { position = [0x0100_0000, 0x0100_0000], speed_y = { sign = "Positive", size = 0x0000_0000 }, motion = "Follows", vertical_motion = "MayMove", knockback = { time = 0, side = "Right", push = "None"%16% }%7% }
 lead_in = [
   { pose = { body = "Upright", action = "Still", facing = "Right", radius = [5, 21]%8% }, pad = [], jump_pressed = "NotPressed", hit = { side = "Left", time = 5%17% }%9% },
 ]
@@ -2891,7 +2780,7 @@ next_pose = { body = "Upright", action = "Still", facing = "Right", radius = [5,
 hit = { side = "Left", time = 5%18% }
 pad = []
 jump_pressed = "NotPressed"
-after = { reached = [{ cell = [0, 0], way = "Down"%12% }], pose = { body = "Upright", action = "Still", facing = "Right"%13% }, travelled = { left = "+0000.0000", right = "+0000.0000", up = "+0000.0000", down = "+0000.0000"%15% }, knockback = { time = 4, side = "Left", push = "Up"%19% }, falling = "Steady", motion = "Follows"%14% }
+after = { reached = [{ cell = [0, 0], way = "Down"%12% }], pose = { body = "Upright", action = "Still", facing = "Right"%13% }, travelled = { left = { sign = "Positive", size = 0x0000_0000 }, right = { sign = "Positive", size = 0x0000_0000 }, up = { sign = "Positive", size = 0x0000_0000 }, down = { sign = "Positive", size = 0x0000_0000 }%15% }, knockback = { time = 4, side = "Left", push = "Up"%19% }, falling = "Steady", motion = "Follows"%14% }
 "#;
 
 const TABLES: usize = 20;
@@ -2945,7 +2834,10 @@ fn an_unknown_key_or_name_is_refused() {
     let known = with_unknown_key_in(EVERY_TABLE, TABLES, None);
     let names = [
         ("\"Wordwise\"", "\"Word\""),
-        ("\"0000.1C00\"", "\"1C00\""),
+        ("0x0000_1C00", "\"0000.1C00\""),
+        ("0x0000_1C00", "0x1_0000_0000"),
+        ("sign = \"Positive\"", "sign = \"Unknown\""),
+        ("sign = \"Positive\"", "sign = \"Positive\", extra = 1"),
         ("small_body = 8", "small_body = \"8\""),
         ("\"MorphBall\"", "\"Morph\""),
         ("\"Spikes\"", "\"Spike\""),
@@ -2953,7 +2845,7 @@ fn an_unknown_key_or_name_is_refused() {
         ("\"Still\"", "\"Rest\""),
         ("\"Right\"", "\"East\""),
         ("\"Down\"", "\"Downward\""),
-        ("\"0100.0000\"", "\"100\""),
+        ("0x0100_0000", "\"100\""),
         ("pad = []", "pad = [\"select\"]"),
         (
             "jump_pressed = \"NotPressed\"\nafter",
@@ -2980,7 +2872,7 @@ id = "refused-tables"
 source = "constructed"
 entries = ["TheRoomRefuses"]
 world = { floor_top = 288, refused = [[256, 256]], cells = [{ block = [256, 240], kind = "ReactingBlock", answer = "Refused"%0% }]%1% }
-before = { position = ["00FA.0000", "010B.FFFF"] }
+before = { position = [0x00FA_0000, 0x010B_FFFF] }
 pose = { body = "Upright", action = "Running", facing = "Right", radius = [5, 21] }
 pad = []
 jump_pressed = "NotPressed"
@@ -3024,9 +2916,9 @@ id = "history-tables"
 source = "constructed"
 entries = ["TravelledDistances"]
 refresh = "Kept"
-before = { left = "-0000.4000", right = "+0003.E000", up = "-0002.8000", down = "+0001.2000"%0% }
-travels = [{ kind = "Walk", direction = "Left", accepted = "-0000.8000"%1% }]
-after = { left = "-0000.8000", right = "+0003.E000", up = "-0002.8000", down = "+0001.2000"%2% }
+before = { left = { sign = "Negative", size = 0x0000_4000 }, right = { sign = "Positive", size = 0x0003_E000 }, up = { sign = "Negative", size = 0x0002_8000 }, down = { sign = "Positive", size = 0x0001_2000 }%0% }
+travels = [{ kind = "Walk", direction = "Left", accepted = { sign = "Negative", size = 0x0000_8000 }%1% }]
+after = { left = { sign = "Negative", size = 0x0000_8000 }, right = { sign = "Positive", size = 0x0003_E000 }, up = { sign = "Negative", size = 0x0002_8000 }, down = { sign = "Positive", size = 0x0001_2000 }%2% }
 "#;
 
 const HISTORY_MARKS: usize = 3;
@@ -3041,8 +2933,11 @@ fn distance_tables_refuse_unknown_or_missing_values() {
     for (from, to) in [
         ("kind = \"Walk\"", "kind = \"Teleport\""),
         ("direction = \"Left\"", "direction = \"West\""),
-        ("accepted = \"-0000.8000\"", "accepted = \"0000.8000\""),
-        (", down = \"+0001.2000\"", ""),
+        (
+            "accepted = { sign = \"Negative\", size = 0x0000_8000 }",
+            "accepted = 0x0000_8000",
+        ),
+        (", down = { sign = \"Positive\", size = 0x0001_2000 }", ""),
     ] {
         let unknown = known.replace(from, to);
         assert_ne!(unknown, known);
@@ -3052,7 +2947,7 @@ fn distance_tables_refuse_unknown_or_missing_values() {
         );
     }
     let movement = with_unknown_key_in(EVERY_TABLE, TABLES, None);
-    let missing = movement.replace(", down = \"+0000.0000\"", "");
+    let missing = movement.replace(", down = { sign = \"Positive\", size = 0x0000_0000 }", "");
     assert!(toml::from_str::<Vector>(&missing).is_err());
 }
 
@@ -3073,9 +2968,11 @@ fn caller_memory_preserves_complete_wrapping_values() {
         assert_eq!(memory.travels[Direction::Right], TravelDistance::ZERO);
     }
     let negative_fraction = TravelDistance(
-        Signed::try_from("-0000.4000".to_owned())
-            .expect("signed fraction")
-            .value(),
+        Signed {
+            sign: Sign::Negative,
+            size: Wrapping(0x0000_4000),
+        }
+        .value(),
     );
     assert_eq!(negative_fraction.0.words(), (0xFFFF, 0xC000));
 }
@@ -3131,7 +3028,7 @@ fn every_firing_direction_is_published_and_checkpointed_unchanged() {
                 "C-aim-jump-press" => (Some(direction), None),
                 _ => (None, Some(direction)),
             };
-            vector.after.pending_aim = Some(PendingAim(Some(direction)));
+            vector.after.pending_aim = Some(Observation::Present(direction));
             assert!(run(vector).is_empty(), "{id}: {direction:?}");
         }
         let mut retained = AimCheckpoint {
@@ -3163,8 +3060,9 @@ fn firing_content_and_expectations_are_strict() {
     for field in ["cannon_heading", "previous_cannon_heading"] {
         assert!(toml::from_str::<Vector>(&format!("{known}{field} = \"Upward\"\n")).is_err());
     }
-    assert!(PendingAim::try_from("Upward".to_owned()).is_err());
-    assert!(PendingAim::try_from("none".to_owned()).is_err());
+    for invalid in [r#""none""#, r#""Right""#, r#"{ Present = "Upward" }"#] {
+        assert!(toml::from_str::<After>(&format!("pending_aim = {invalid}")).is_err());
+    }
 }
 
 #[test]
@@ -3249,11 +3147,8 @@ fn lowering_needs_down_pressed_not_merely_held() {
     assert_eq!(buttons(&vector.pressed), button::DOWN);
     assert_eq!(run(vector), Vec::<String>::new());
     vector.after.pose = vector.next_pose.clone();
-    vector.after.position = Some([
-        Quantity(fixed(Wrapping(40), 0)),
-        Quantity(fixed(Wrapping(176), 0xFFFF)),
-    ]);
-    vector.after.placed = Some(Placed(Some(fixed(Wrapping(176), 0xFFFF))));
+    vector.after.position = Some([fixed(Wrapping(40), 0), fixed(Wrapping(176), 0xFFFF)]);
+    vector.after.placed = Some(Observation::Present(fixed(Wrapping(176), 0xFFFF)));
     assert_eq!(run(vector), Vec::<String>::new());
 
     vector.pressed.clear();
@@ -3261,8 +3156,8 @@ fn lowering_needs_down_pressed_not_merely_held() {
     vector.after = toml::from_str(
         r#"
 pose = { body = "Upright", action = "Still", facing = "Right", radius = [5, 21] }
-position = ["0028.0000", "00AB.FFFF"]
-placed = "none"
+position = [0x0028_0000, 0x00AB_FFFF]
+placed = "Absent"
 reached = [{ cell = [32, 192], way = "Down" }]
 "#,
     )
@@ -3274,8 +3169,8 @@ reached = [{ cell = [32, 192], way = "Down" }]
 #[test]
 fn new_output_tables_and_names_are_strict() {
     for text in [
-        "kind = \"UprightTouchdown\"\nspeed = \"+0001.1000\"\nbogus = 1",
-        "kind = \"Landed\"\nspeed = \"+0001.1000\"",
+        "kind = \"UprightTouchdown\"\nspeed = { sign = \"Positive\", size = 0x0001_1000 }\nbogus = 1",
+        "kind = \"Landed\"\nspeed = { sign = \"Positive\", size = 0x0001_1000 }",
     ] {
         assert!(toml::from_str::<FloorTable>(text).is_err());
     }
@@ -3295,7 +3190,7 @@ id = "choice-same-pose"
 source = "constructed"
 entries = ["WallJump"]
 world = { floor_top = 288 }
-before = { position = ["0100.0000", "010B.FFFF"] }
+before = { position = [0x0100_0000, 0x010B_FFFF] }
 pose = { body = "Upright", action = "Still", facing = "Right", radius = [5, 21] }
 pad = []
 jump_pressed = "NotPressed"
@@ -3307,7 +3202,7 @@ id = "choice-none"
 source = "constructed"
 entries = ["WallJump"]
 world = { floor_top = 288, elevator_moving = "Moving" }
-before = { position = ["0100.0000", "010B.FFFF"] }
+before = { position = [0x0100_0000, 0x010B_FFFF] }
 pose = { body = "Upright", action = "Still", facing = "Screen", radius = [5, 21] }
 pad = []
 jump_pressed = "NotPressed"
@@ -3365,13 +3260,13 @@ struct GetawayVector {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct GetawaySuccessor {
-    x: Quantity,
-    y: Quantity,
+    x: Fixed,
+    y: Fixed,
     down_travel: Signed,
     action: ActionName,
     landed_from: LandedFromName,
     facing: FacingName,
-    release_speed: Quantity,
+    release_speed: Fixed,
 }
 
 #[derive(Deserialize)]
@@ -3383,20 +3278,20 @@ enum GetawaySolid {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct GetawayTable {
-    x: Quantity,
-    y: Quantity,
-    speed: Quantity,
-    down: Quantity,
+    x: Fixed,
+    y: Fixed,
+    speed: Fixed,
+    down: Fixed,
     side: GetawaySide,
     facing: FacingName,
     radius: u16,
     #[serde(default)]
     recoil: GetawayPose,
     choice: Option<DeferredChoice>,
-    dash: Option<Quantity>,
+    dash: Option<Fixed>,
     vertical_phase: Option<Phase>,
     blast_lift: Option<Side>,
-    release_speed: Option<Quantity>,
+    release_speed: Option<Fixed>,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -3458,8 +3353,8 @@ impl GetawayTable {
 
     fn position(&self) -> Position {
         Pair {
-            x: self.x.0,
-            y: self.y.0,
+            x: self.x,
+            y: self.y,
         }
     }
 
@@ -3467,22 +3362,22 @@ impl GetawayTable {
         let pose = self.pose();
         let getaway = self.side.model();
         if let Some(down) = getaway.downward_speed() {
-            assert_eq!(down, self.down.0);
+            assert_eq!(down, self.down);
         }
         Samus {
             position: self.position(),
             run: Run {
-                speed: self.speed.0,
+                speed: self.speed,
                 way: Side::of(pose.facing),
                 carry: Carry::FollowsPad,
-                dash: self.dash.unwrap_or(Quantity(ZERO)).0,
+                dash: self.dash.unwrap_or(ZERO),
                 dashing: Dashing::Off,
             },
             vertical: Vertical {
                 speed: if self.recoil == GetawayPose::Recoil {
                     ZERO
                 } else {
-                    self.down.0
+                    self.down
                 },
                 phase: self.vertical_phase.unwrap_or(Phase::Ground),
                 bounces: Bounces::None,
@@ -3493,7 +3388,7 @@ impl GetawayTable {
             jump_held: JumpHeld::NONE,
             knockback: Knockback::spent(Side::of(pose.facing)),
             getaway,
-            getaway_release_speed: self.release_speed.map(|speed| speed.0),
+            getaway_release_speed: self.release_speed,
             pending_proposal: None,
         }
     }
@@ -3610,8 +3505,8 @@ fn check_getaway_successor(vector: &GetawayVector, after: &GetawaySuccessor, mut
     assert_eq!(
         samus.position,
         Pair {
-            x: after.x.0,
-            y: after.y.0
+            x: after.x,
+            y: after.y
         },
         "{name}: successor position"
     );
@@ -3627,7 +3522,7 @@ fn check_getaway_successor(vector: &GetawayVector, after: &GetawaySuccessor, mut
     assert_eq!(samus.run.dash, ZERO, "{name}: successor dash");
     assert_eq!(
         samus.getaway_release_speed.unwrap_or(ZERO),
-        after.release_speed.0,
+        after.release_speed,
         "{name}: successor release speed"
     );
     assert_eq!(
@@ -3712,7 +3607,7 @@ fn check_getaway(vector: &GetawayVector) {
                 "{name}: lift is not travel"
             );
             assert_eq!(
-                samus.vertical.speed, vector.before.down.0,
+                samus.vertical.speed, vector.before.down,
                 "{name}: ordinary motion retained"
             );
         }
@@ -3725,10 +3620,10 @@ fn check_getaway(vector: &GetawayVector) {
     assert_eq!(samus.pose, after.pose(), "{name}: pose");
     assert_eq!(radius, after.radius, "{name}: collision height");
     assert_eq!(samus.getaway, after.side.model(), "{name}: shove state");
-    assert_eq!(samus.run.speed, after.speed.0, "{name}: horizontal speed");
+    assert_eq!(samus.run.speed, after.speed, "{name}: horizontal speed");
     assert_eq!(
         samus.run.dash,
-        after.dash.unwrap_or(Quantity(ZERO)).0,
+        after.dash.unwrap_or(ZERO),
         "{name}: retained dash"
     );
     assert_eq!(
@@ -3742,7 +3637,7 @@ fn check_getaway(vector: &GetawayVector) {
             .getaway
             .downward_speed()
             .unwrap_or(samus.vertical.speed),
-        after.down.0,
+        after.down,
         "{name}: downward speed"
     );
     assert_eq!(
@@ -3758,7 +3653,7 @@ fn check_getaway(vector: &GetawayVector) {
     if let Some(speed) = after.release_speed {
         assert_eq!(
             samus.getaway_release_speed,
-            Some(speed.0),
+            Some(speed),
             "{name}: saved release speed"
         );
     }
@@ -3774,8 +3669,14 @@ fn getaway_release_keeps_the_reduced_speed_through_limit_and_respects_seating() 
         .into_iter()
         .find(|v| v.id == "Gm-release-drop")
         .unwrap();
-    vector.carry = Some(Signed::try_from("-0010.8000".to_owned()).unwrap());
-    vector.attempted_x = Some(Signed::try_from("-000F.0000".to_owned()).unwrap());
+    vector.carry = Some(Signed {
+        sign: Sign::Negative,
+        size: Wrapping(0x0010_8000),
+    });
+    vector.attempted_x = Some(Signed {
+        sign: Sign::Negative,
+        size: Wrapping(0x000F_0000),
+    });
     check_getaway(&vector);
 
     let mut seated = vector.after.samus();
@@ -3788,7 +3689,7 @@ fn getaway_release_keeps_the_reduced_speed_through_limit_and_respects_seating() 
         outcome.travelled[Direction::Down],
         TravelDistance(Wrapping(0x0001_0000))
     );
-    assert_eq!(seated.position.y, vector.after.y.0 + Wrapping(0x0001_0000));
+    assert_eq!(seated.position.y, vector.after.y + Wrapping(0x0001_0000));
     assert_eq!(seated.pose.action, Action::Falling);
     assert_eq!(seated.getaway_release_speed, None);
 }
@@ -3841,7 +3742,6 @@ fn every_getaway_vector() {
     for vector in &vectors {
         check_getaway(vector);
     }
-    assert!(!vectors.is_empty());
 }
 
 #[derive(Deserialize)]
@@ -3855,7 +3755,7 @@ struct GetawayHistory {
     prior: HistoryPose,
     older: HistoryPose,
     without_handoff: Option<WithoutHandoff>,
-    turns: Vec<HistoryTurn>,
+    turns: vector_file::NonEmpty<HistoryTurn>,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -3908,9 +3808,9 @@ struct HistoryTurn {
     prior: HistoryPose,
     older: HistoryPose,
     heading: Option<ReleaseHeading>,
-    down_speed: Option<Quantity>,
+    down_speed: Option<Fixed>,
     down_travel: Option<Signed>,
-    release_speed: Option<Quantity>,
+    release_speed: Option<Fixed>,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -3929,9 +3829,9 @@ enum ReleaseHeading {
 struct WithoutHandoff {
     visible_pose: HistoryPose,
     heading: ReleaseHeading,
-    down_speed: Quantity,
+    down_speed: Fixed,
     down_travel: Signed,
-    release_speed: Quantity,
+    release_speed: Fixed,
 }
 
 impl WithoutHandoff {
@@ -3966,7 +3866,7 @@ impl WithoutHandoff {
             "{name}: without handoff heading"
         );
         assert_eq!(
-            samus.vertical.speed, self.down_speed.0,
+            samus.vertical.speed, self.down_speed,
             "{name}: without handoff speed"
         );
         assert_eq!(
@@ -3977,8 +3877,8 @@ impl WithoutHandoff {
     }
 }
 
-fn saved_release(speed: Quantity) -> Option<Fixed> {
-    Some(speed.0).filter(|&speed| speed != ZERO)
+fn saved_release(speed: Fixed) -> Option<Fixed> {
+    Some(speed).filter(|&speed| speed != ZERO)
 }
 
 impl ReleaseHeading {
@@ -4026,10 +3926,7 @@ impl HistoryTurn {
         }
         let stopped = matches!(self.heading, Some(ReleaseHeading::None))
             || matches!(self.visible_pose, Some(HistoryPose::JumpLanding));
-        let speed =
-            self.down_speed
-                .map(|speed| speed.0)
-                .or(if stopped { Some(ZERO) } else { None });
+        let speed = self.down_speed.or(if stopped { Some(ZERO) } else { None });
         if let Some(speed) = speed {
             assert_eq!(samus.vertical.speed, speed, "{name}: vertical speed");
         }
@@ -4098,14 +3995,13 @@ fn check_release_motion(samus: &Samus, out: &Outcome, base: &GetawayVector, name
     );
     assert_eq!(out.floor_response, None, "{name}: shove floor response");
     assert_eq!(
-        samus.run.speed, base.after.speed.0,
+        samus.run.speed, base.after.speed,
         "{name}: horizontal speed"
     );
     assert_eq!(samus.run.dash, ZERO, "{name}: dash cleared");
     assert_eq!(samus.run.carry, Carry::FollowsPad, "{name}: acceleration");
     assert_eq!(
-        samus.getaway_release_speed,
-        base.after.release_speed.map(|speed| speed.0),
+        samus.getaway_release_speed, base.after.release_speed,
         "{name}: saved release speed"
     );
 }
@@ -4121,17 +4017,17 @@ fn check_getaway_history(vector: &GetawayHistory, release_drop: &GetawayVector) 
     let name = format!("{} ({})", vector.id, vector.source);
     let before: GetawayTable = toml::from_str(
         r#"
-x = "0060.0000"
-y = "008B.FFFF"
-speed = "0000.0000"
-down = "0000.0000"
+x = 0x0060_0000
+y = 0x008B_FFFF
+speed = 0x0000_0000
+down = 0x0000_0000
 side = "Idle"
 facing = "Right"
 radius = 21
 "#,
     )
     .unwrap();
-    let release = if vector.turns.first().unwrap().turn == GetawayTurn::Release {
+    let release = if vector.turns.first().turn == GetawayTurn::Release {
         Some(release_drop)
     } else {
         None
@@ -4222,12 +4118,13 @@ fn getaway_release_drops_the_command_when_fit_substitutes_a_pose() {
         .iter()
         .find(|v| v.id == "Gm-release-drop")
         .unwrap();
-    let release = &vectors
+    let release = vectors
         .getaway_history
         .iter()
         .find(|v| v.id == "Gm-release-choice")
         .unwrap()
-        .turns[0];
+        .turns
+        .first();
     let mut samus = base.before.samus();
     let recoil = samus.pose;
     let mut world = base.room();
@@ -4286,7 +4183,6 @@ fn every_getaway_history_vector() {
         .iter()
         .find(|v| v.id == "Gm-release-drop")
         .unwrap();
-    assert!(!vectors.getaway_history.is_empty());
     for vector in &vectors.getaway_history {
         check_getaway_history(vector, release_drop);
     }
@@ -4317,7 +4213,7 @@ struct StoodVector {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Creation {
-    position: [Quantity; 2],
+    position: [Fixed; 2],
     pose: BodilessPose,
 }
 
@@ -4355,10 +4251,10 @@ impl TryFrom<PoseTable> for BodilessPose {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WholeState {
-    position: [Quantity; 2],
+    position: [Fixed; 2],
     pose: BodilessPose,
     speed_x: Signed,
-    dash: Quantity,
+    dash: Fixed,
     speed_y: Signed,
     bounces: u8,
     dashing: Dashing,
@@ -4370,7 +4266,7 @@ struct WholeState {
     last_draw_held: JumpButton,
     knockback: KnockbackTable,
     getaway: GetawaySide,
-    release_speed: Placed,
+    release_speed: Observation<Fixed>,
     choices: ChoicesTable,
     travelled: DistanceMap,
 }
@@ -4420,7 +4316,7 @@ impl WholeState {
         Samus {
             seat: self.seated,
             getaway: self.getaway.model(),
-            getaway_release_speed: self.release_speed.0,
+            getaway_release_speed: self.release_speed.into(),
             pending_proposal: None,
             choices: Choices {
                 latest: self.choices.latest.0,
@@ -4504,12 +4400,11 @@ fn failing(id: &str, source: &str, fields: Vec<Compared>) -> Option<String> {
 #[test]
 fn every_creation() {
     let creations = file().created;
-    assert!(!creations.is_empty(), "no creations");
     let failed: Vec<String> = creations
         .iter()
         .filter_map(|vector| {
             let [x, y] = vector.creation.position;
-            let place = Position { x: x.0, y: y.0 };
+            let place = Position { x, y };
             let made = Samus::appears(place, vector.creation.standing_facing());
             let fields = vector
                 .after
@@ -4529,7 +4424,6 @@ fn every_creation() {
 #[test]
 fn every_stand() {
     let stands = file().stood;
-    assert!(!stands.is_empty(), "no stands");
     let failed: Vec<String> = stands
         .iter()
         .filter_map(|vector| {
@@ -4554,7 +4448,7 @@ fn every_stand() {
 fn marked_state(first: usize) -> String {
     let m = |n: usize| format!("%{}%", first.wrapping_add(n));
     format!(
-        r#"{{ position = ["0000.0000", "0000.0000"], pose = {{ body = "Upright", action = "Still", facing = "Right"{} }}, speed_x = "+0000.0000", dash = "0000.0000", speed_y = "+0000.0000", bounces = 0, dashing = "Off", falling = "Steady", motion = "Follows", seated = "Unseated", jump_held = 0, landed_or_ended = "Other", last_draw_held = "Up", knockback = {{ time = 0, side = "Left", push = "None"{} }}, getaway = "Idle", release_speed = "none", choices = {{ latest = {{ body = "Upright", action = "Still", facing = "Right"{} }}, before = {{ body = "Upright", action = "Still", facing = "Left"{} }}{} }}, travelled = {{ left = "+0000.0000", right = "+0000.0000", up = "+0000.0000", down = "+0000.0000"{} }}{} }}"#,
+        r#"{{ position = [0x0000_0000, 0x0000_0000], pose = {{ body = "Upright", action = "Still", facing = "Right"{} }}, speed_x = {{ sign = "Positive", size = 0x0000_0000 }}, dash = 0x0000_0000, speed_y = {{ sign = "Positive", size = 0x0000_0000 }}, bounces = 0, dashing = "Off", falling = "Steady", motion = "Follows", seated = "Unseated", jump_held = 0, landed_or_ended = "Other", last_draw_held = "Up", knockback = {{ time = 0, side = "Left", push = "None"{} }}, getaway = "Idle", release_speed = "Absent", choices = {{ latest = {{ body = "Upright", action = "Still", facing = "Right"{} }}, before = {{ body = "Upright", action = "Still", facing = "Left"{} }}{} }}, travelled = {{ left = {{ sign = "Positive", size = 0x0000_0000 }}, right = {{ sign = "Positive", size = 0x0000_0000 }}, up = {{ sign = "Positive", size = 0x0000_0000 }}, down = {{ sign = "Positive", size = 0x0000_0000 }}{} }}{} }}"#,
         m(0),
         m(1),
         m(2),
@@ -4573,7 +4467,7 @@ fn created_tables() -> String {
 id = "created-tables"
 source = "constructed"
 entries = ["NewlyCreated"]
-creation = {{ position = ["0000.0000", "0000.0000"], pose = {{ body = "Upright", action = "Still", facing = "Right"%0% }}%1% }}
+creation = {{ position = [0x0000_0000, 0x0000_0000], pose = {{ body = "Upright", action = "Still", facing = "Right"%0% }}%1% }}
 after = {}
 "#,
         marked_state(2)
@@ -4614,7 +4508,7 @@ fn a_creation_or_a_stand_refuses_unknown_or_missing_parts() {
     for (from, to) in [
         ("getaway = \"Idle\"", "getaway = \"Resting\""),
         ("getaway = \"Idle\"", "getaway = \"Travelling\""),
-        ("release_speed = \"none\"", "release_speed = \"None\""),
+        ("release_speed = \"Absent\"", "release_speed = \"None\""),
         ("motion = \"Follows\"", "motion = \"Follow\""),
         (
             "facing = \"Right\" }, speed_x",
@@ -4636,7 +4530,10 @@ fn a_creation_or_a_stand_refuses_unknown_or_missing_parts() {
     }
     for (from, to) in [
         ("getaway = \"Idle\"", "getaway = \"Left\""),
-        ("release_speed = \"none\"", "release_speed = \"0001.8000\""),
+        (
+            "release_speed = \"Absent\"",
+            "release_speed = { Present = 0x0001_8000 }",
+        ),
     ] {
         let other = known.replacen(from, to, 1);
         assert!(toml::from_str::<CreatedVector>(&other).is_ok(), "{other}");

@@ -8,23 +8,22 @@ use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::blackout::{
     BlackoutCut, BlackoutPhase, BlackoutPicture, BlackoutState, BlackoutTimer, CarriedOwners,
     CountdownRuns, Counts, DepartureHandoff, ElevatorEntry, ElevatorReach, FinishedPasses,
-    FlightRoute, Health, Mover, OrdinaryHudInputs, PassSprite, PreparedPicture, Reach, Request,
-    RoomName, RoomOpportunity, RoomPass, RoomPassResult, RoomWork, ShaftStage, StatusBarFrames,
-    StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite, WaitPasses,
-    WorkPass, advance, offer,
+    FlightRoute, Health, HudEvent, Mover, OrdinaryHudInputs, PassSprite, PreparedPicture, Reach,
+    Request, RoomName, RoomOpportunity, RoomPass, RoomPassResult, RoomWork, ShaftStage,
+    StatusBarFrames, StatusBarStock, Surroundings, TimerActivity, TimerCentiseconds, TimerSprite,
+    WaitPasses, WorkPass, advance, offer,
 };
+use scenes::zebes::content::SubtitleChoice;
 use serde::Deserialize;
 use sound::{CueId, EffectOccasion, EffectOffer, MusicAdmission, MusicChange, MusicRequest};
 use types::options::Language;
 use types::save_files::ExploredCells;
 use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies};
-use types::{Facing, Pair, WholeEnergy};
+use types::{Facing, NamedStart, Pair, WholeEnergy};
 
 const INVENTED_TIME: u32 = 4_321;
 const INVENTED_ENERGY: u16 = 99;
-const INVENTED_COLOURS: &str = "Colours-0";
-const PUBLISHED_COLOURS: &str = "Colours-1";
-const COLOURS_PREFIX: &str = "Colours-";
+const PUBLISHED_COLOURS: Colour = Colour::new(1).unwrap();
 const BLANK: u8 = 0;
 
 #[derive(Deserialize)]
@@ -35,7 +34,7 @@ struct Vector {
     #[serde(rename = "entries")]
     _entries: Vec<String>,
     before: Snapshot,
-    takes: Vec<Take>,
+    takes: vector_file::NonEmpty<Take>,
     input: Option<Input>,
     after: Snapshot,
 }
@@ -63,51 +62,51 @@ enum Admission {
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct Snapshot {
-    phase: Option<String>,
+    phase: Option<Phase>,
     hold: Option<u8>,
     timer: Option<u32>,
     light: Option<u8>,
     published_light: Option<u8>,
     finished: Option<u16>,
     room_work: Option<usize>,
-    target: Option<String>,
+    target: Option<FlightRoute>,
     timer_activity: Option<TimerActivity>,
     shaft: Option<ShaftStage>,
     publication: Option<RoomPublication>,
     pending_timer_pieces: Option<Vec<u16>>,
     displayed_timer_pieces: Option<Vec<u16>>,
-    events: Option<Vec<String>>,
+    events: Option<Vec<Event>>,
     hud_count: Option<u8>,
     energy: Option<u16>,
     supplies: Option<SupplyFields>,
-    language: Option<String>,
-    colours: Option<String>,
+    language: Option<Language>,
+    colours: Option<Colour>,
     ordinary: Option<Ordinary>,
     random_draws: Option<u32>,
     play_frames: Option<u32>,
     save_completions: Option<usize>,
-    clock: Option<String>,
-    sprite_order: Option<Vec<String>>,
+    clock: Option<CountdownRuns>,
+    sprite_order: Option<Vec<PassSprite>>,
     hud: Option<RoomHud>,
     hud_energy: Option<u16>,
     hud_frame: Option<u8>,
     hud_finished: Option<u16>,
     hud_carried: Option<Ordinary>,
     hud_supplies: Option<SupplyFields>,
-    hud_events: Option<Vec<String>>,
+    hud_events: Option<Vec<HudEvent>>,
     carried: Option<Carried>,
     admission: Option<Admission>,
     offer_count: Option<usize>,
     completed_count: Option<usize>,
     entry_count: Option<usize>,
-    observed_requests: Option<Vec<String>>,
+    observed_requests: Option<Vec<Event>>,
 }
 
 #[derive(Deserialize, Default, Clone)]
 #[serde(deny_unknown_fields)]
 struct Ordinary {
     position: Option<[u16; 2]>,
-    room: Option<String>,
+    room: Option<RoomName>,
 }
 
 #[derive(Deserialize, Default)]
@@ -176,10 +175,10 @@ impl SupplyFields {
 #[serde(deny_unknown_fields)]
 struct Carried {
     finished: Option<u16>,
-    subtitles: Option<String>,
-    destination: Option<String>,
+    subtitles: Option<SubtitleChoice>,
+    destination: Option<NamedStart>,
     sprites: Option<Vec<u16>>,
-    colours: Option<String>,
+    colours: Option<Colour>,
 }
 
 #[derive(Deserialize, Default)]
@@ -190,7 +189,7 @@ struct Input {
     drawn_timer: Option<u32>,
     accepted_hold: Option<u8>,
     prepared_timer_pieces: Option<Vec<u16>>,
-    published_colours: Option<String>,
+    published_colours: Option<Colour>,
 }
 
 #[derive(Deserialize, Clone, Copy, Default)]
@@ -217,15 +216,15 @@ fn energy(count: u16) -> WholeEnergy {
     WholeEnergy::new(count).expect("a whole-energy count")
 }
 
-fn palette(name: &str) -> Palette {
-    let Some(bits) = name
-        .strip_prefix(COLOURS_PREFIX)
-        .and_then(|number| number.parse().ok())
-        .and_then(Colour::new)
-    else {
-        panic!("unknown colours {name}");
+const fn palette(colour: Colour) -> Palette {
+    Palette([colour; PALETTE_SLOTS])
+}
+
+fn room_name(name: Option<RoomName>) -> RoomName {
+    let Some(room) = name else {
+        return RoomName("Invented".to_owned());
     };
-    Palette([bits; PALETTE_SLOTS])
+    room
 }
 
 fn ordinary_hud(ordinary: Option<&Ordinary>) -> OrdinaryHudInputs {
@@ -238,7 +237,7 @@ fn ordinary_hud(ordinary: Option<&Ordinary>) -> OrdinaryHudInputs {
             x: Wrapping(x),
             y: Wrapping(y),
         },
-        room: RoomName(given.room.as_deref().unwrap_or("Invented").to_owned()),
+        room: room_name(given.room),
         map: ExploredCells::zeroed(),
         mini_map_turn: hud::MiniMapTurn::Held,
         mini_map_power: hud::MiniMapPower::On,
@@ -252,7 +251,7 @@ fn check_ordinary(id: &str, want: &Ordinary, got: &OrdinaryHudInputs) {
         want.position,
         &[got.position.x.0, got.position.y.0],
     );
-    check(id, "hud room", want.room.clone(), &got.room.0);
+    check(id, "hud room", want.room.clone(), &got.room);
 }
 
 fn light(level: u8) -> ScreenLight {
@@ -269,38 +268,41 @@ fn level(shown: ScreenLight) -> u8 {
     level
 }
 
-fn route(name: Option<&str>) -> FlightRoute {
-    match name {
-        None | Some("ZebesFlight") => FlightRoute::ZebesFlight,
-        Some(other) => panic!("unknown target {other}"),
-    }
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum Phase {
+    Shaft,
+    Hold,
+    Fade,
+    AwaitBlank,
+    Saving,
+    Explosion,
+    Dispatched,
 }
 
 fn phase(before: &Snapshot) -> BlackoutPhase {
-    let carried = route(before.target.as_deref());
-    match before.phase.as_deref().unwrap_or("Shaft") {
-        "Shaft" => BlackoutPhase::Shaft,
-        "Hold" => BlackoutPhase::Hold(
+    let carried = before.target.unwrap_or(FlightRoute::ZebesFlight);
+    match before.phase.unwrap_or(Phase::Shaft) {
+        Phase::Shaft => BlackoutPhase::Shaft,
+        Phase::Hold => BlackoutPhase::Hold(
             WaitPasses::new(before.hold.expect("a wait")).expect("a wait of 1 to 60"),
         ),
-        "Fade" => BlackoutPhase::Fade,
-        "AwaitBlank" => BlackoutPhase::AwaitBlank,
-        "Saving" => BlackoutPhase::Saving(carried),
-        "Explosion" => BlackoutPhase::Explosion(carried),
-        "Dispatched" => BlackoutPhase::Dispatched(carried),
-        other => panic!("unknown phase {other}"),
+        Phase::Fade => BlackoutPhase::Fade,
+        Phase::AwaitBlank => BlackoutPhase::AwaitBlank,
+        Phase::Saving => BlackoutPhase::Saving(carried),
+        Phase::Explosion => BlackoutPhase::Explosion(carried),
+        Phase::Dispatched => BlackoutPhase::Dispatched(carried),
     }
 }
 
-const fn phase_name(phase: BlackoutPhase) -> &'static str {
+const fn phase_name(phase: BlackoutPhase) -> Phase {
     match phase {
-        BlackoutPhase::Shaft => "Shaft",
-        BlackoutPhase::Hold(_) => "Hold",
-        BlackoutPhase::Fade => "Fade",
-        BlackoutPhase::AwaitBlank => "AwaitBlank",
-        BlackoutPhase::Saving(_) => "Saving",
-        BlackoutPhase::Explosion(_) => "Explosion",
-        BlackoutPhase::Dispatched(_) => "Dispatched",
+        BlackoutPhase::Shaft => Phase::Shaft,
+        BlackoutPhase::Hold(_) => Phase::Hold,
+        BlackoutPhase::Fade => Phase::Fade,
+        BlackoutPhase::AwaitBlank => Phase::AwaitBlank,
+        BlackoutPhase::Saving(_) => Phase::Saving,
+        BlackoutPhase::Explosion(_) => Phase::Explosion,
+        BlackoutPhase::Dispatched(_) => Phase::Dispatched,
     }
 }
 
@@ -353,7 +355,25 @@ fn state(before: &Snapshot) -> BlackoutState {
     }
 }
 
-const fn request_name(request: &Request) -> Option<&'static str> {
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+enum Event {
+    RoomPass,
+    ContinueRoom,
+    StandAndLock,
+    DisableShaftInterrupts,
+    PrepareSpriteOnly,
+    CaptureEscapeSave,
+    StopMusic,
+    Music,
+    SilenceOne,
+    SilenceTwo,
+    SilenceThree,
+    UnexpectedEffect,
+    PrepareStationExplosion,
+    DispatchExplosion,
+}
+
+const fn request_name(request: &Request) -> Option<Event> {
     Some(match request {
         Request::RoomPass(RoomPass {
             work: RoomWork::Ordinary,
@@ -363,32 +383,32 @@ const fn request_name(request: &Request) -> Option<&'static str> {
         Request::RoomPass(RoomPass {
             work: RoomWork::Locked(_),
             ..
-        }) => "ContinueRoom",
-        Request::StandAndLock => "StandAndLock",
-        Request::DisableShaftInterrupts => "DisableShaftInterrupts",
-        Request::PrepareSpriteOnly => "PrepareSpriteOnly",
-        Request::CaptureEscapeSave(_) => "CaptureEscapeSave",
+        }) => Event::ContinueRoom,
+        Request::StandAndLock => Event::StandAndLock,
+        Request::DisableShaftInterrupts => Event::DisableShaftInterrupts,
+        Request::PrepareSpriteOnly => Event::PrepareSpriteOnly,
+        Request::CaptureEscapeSave(_) => Event::CaptureEscapeSave,
         Request::Music(MusicRequest {
             change: MusicChange::Silence,
             delay,
             admission: MusicAdmission::DropAtSeven,
-        }) if delay.get() == 8 => "StopMusic",
-        Request::Music(_) => "Music",
+        }) if delay.get() == 8 => Event::StopMusic,
+        Request::Music(_) => Event::Music,
         Request::Effect(EffectOffer {
             cue: CueId::SamusSilence,
             occasion: EffectOccasion::Usual,
-        }) => "SilenceOne",
+        }) => Event::SilenceOne,
         Request::Effect(EffectOffer {
             cue: CueId::BackgroundSilence,
             occasion: EffectOccasion::Usual,
-        }) => "SilenceTwo",
+        }) => Event::SilenceTwo,
         Request::Effect(EffectOffer {
             cue: CueId::ContactSilence,
             occasion: EffectOccasion::Blackout,
-        }) => "SilenceThree",
-        Request::Effect(_) => "UnexpectedEffect",
-        Request::PrepareStationExplosion(_) => "PrepareStationExplosion",
-        Request::DispatchExplosion(_) => "DispatchExplosion",
+        }) => Event::SilenceThree,
+        Request::Effect(_) => Event::UnexpectedEffect,
+        Request::PrepareStationExplosion(_) => Event::PrepareStationExplosion,
+        Request::DispatchExplosion(_) => Event::DispatchExplosion,
     })
 }
 
@@ -404,11 +424,7 @@ fn owners(before: &Snapshot) -> CarriedOwners {
             .unwrap_or(&unstated_supplies)
             .supplies(),
         ordinary_hud: ordinary_hud(before.ordinary.as_ref()),
-        language: match before.language.as_deref() {
-            None | Some("English") => Language::English,
-            Some("Japanese") => Language::Japanese,
-            Some(other) => panic!("unknown language {other}"),
-        },
+        language: before.language.unwrap_or_default(),
     }
 }
 
@@ -560,7 +576,7 @@ fn run(vector: &Vector) -> (BlackoutState, Run) {
             finished: FinishedPasses(vector.before.finished.unwrap_or(0)),
             status_bar_frames: StatusBarFrames(vector.before.hud_count.unwrap_or(0)),
         },
-        colours: palette(vector.before.colours.as_deref().unwrap_or(INVENTED_COLOURS)),
+        colours: palette(vector.before.colours.unwrap_or(Colour::BLACK)),
         carried_colours: None,
         requests: Vec::new(),
         exchanges: Vec::new(),
@@ -597,12 +613,7 @@ fn run(vector: &Vector) -> (BlackoutState, Run) {
         let finished = run.counts.finished;
         let requests = advance(&mut state, &mut run.counts, cut);
         if run.counts.finished != finished {
-            run.colours = palette(
-                input
-                    .published_colours
-                    .as_deref()
-                    .unwrap_or(PUBLISHED_COLOURS),
-            );
+            run.colours = palette(input.published_colours.unwrap_or(PUBLISHED_COLOURS));
         }
         run.take(requests);
     }
@@ -612,13 +623,6 @@ fn run(vector: &Vector) -> (BlackoutState, Run) {
 fn check<T: PartialEq + core::fmt::Debug>(id: &str, field: &str, want: Option<T>, got: &T) {
     if let Some(want) = want {
         assert_eq!(got, &want, "{id}: {field}");
-    }
-}
-
-const fn sprite_name(sprite: PassSprite) -> &'static str {
-    match sprite {
-        PassSprite::Countdown => "Timer",
-        PassSprite::StandingPicture => "Body",
     }
 }
 
@@ -655,17 +659,13 @@ fn check_last_pass(id: &str, after: &Snapshot, requests: &[Request]) {
         );
         return;
     };
-    let clock = match last.countdown() {
-        CountdownRuns::Counts => "Counting",
-        CountdownRuns::OnlyShows => "Frozen",
-    };
-    check(id, "clock", after.clock.as_deref(), &clock);
-    let order: Vec<String> = last
-        .sprites
-        .iter()
-        .map(|s| sprite_name(*s).to_owned())
-        .collect();
-    check(id, "sprite_order", after.sprite_order.clone(), &order);
+    check(id, "clock", after.clock, &last.countdown());
+    check(
+        id,
+        "sprite_order",
+        after.sprite_order.as_deref(),
+        &last.sprites.as_slice(),
+    );
     let bar = match &last.work {
         RoomWork::Locked(bar) => Some(bar),
         RoomWork::Ordinary => None,
@@ -685,8 +685,7 @@ fn check_last_pass(id: &str, after: &Snapshot, requests: &[Request]) {
     check(id, "hud_energy", after.hud_energy, &bar.energy.get());
     check(id, "hud_frame", after.hud_frame, &bar.frame.0);
     check(id, "hud_finished", after.hud_finished, &bar.finished.0);
-    let events: Vec<String> = bar.events.iter().map(|e| format!("{e:?}")).collect();
-    check(id, "hud_events", after.hud_events.clone(), &events);
+    check(id, "hud_events", after.hud_events.as_ref(), &&bar.events);
     if let Some(want) = &after.hud_carried {
         check_ordinary(id, want, &bar.ordinary);
     }
@@ -705,17 +704,12 @@ fn check_carried(
         panic!("{id}: no dispatch");
     };
     check(id, "carried finished", want.finished, &got.finished.0);
-    check(
-        id,
-        "carried subtitles",
-        want.subtitles.clone(),
-        &format!("{:?}", got.subtitles),
-    );
+    check(id, "carried subtitles", want.subtitles, &got.subtitles);
     check(
         id,
         "carried destination",
-        want.destination.clone(),
-        &format!("{:?}", got.destination),
+        want.destination,
+        &got.destination,
     );
     check(
         id,
@@ -726,14 +720,14 @@ fn check_carried(
     check(
         id,
         "carried colours",
-        want.colours.as_deref().map(|name| Some(palette(name))),
+        want.colours.map(|colour| Some(palette(colour))),
         &colours.cloned(),
     );
 }
 
-fn observed_name(request: &Request) -> Option<&'static str> {
+fn observed_name(request: &Request) -> Option<Event> {
     match request {
-        Request::RoomPass(_) => Some("RoomPass"),
+        Request::RoomPass(_) => Some(Event::RoomPass),
         other @ (Request::StandAndLock
         | Request::DisableShaftInterrupts
         | Request::PrepareSpriteOnly
@@ -763,15 +757,17 @@ fn check_vector(vector: &Vector) {
     let target = match state.phase {
         BlackoutPhase::Saving(route)
         | BlackoutPhase::Explosion(route)
-        | BlackoutPhase::Dispatched(route) => Some(format!("{route:?}")),
+        | BlackoutPhase::Dispatched(route) => Some(route),
         BlackoutPhase::Shaft
         | BlackoutPhase::Hold(_)
         | BlackoutPhase::Fade
         | BlackoutPhase::AwaitBlank => None,
     };
-    let names: Vec<&str> = requests.iter().filter_map(request_name).collect();
-    let room_work = names.iter().filter(|name| **name == "ContinueRoom").count();
-    let events: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
+    let events: Vec<_> = requests.iter().filter_map(request_name).collect();
+    let room_work = events
+        .iter()
+        .filter(|event| **event == Event::ContinueRoom)
+        .count();
     let save_completions = requests
         .iter()
         .filter(|request| **request == Request::FinishSaveWrite)
@@ -783,12 +779,7 @@ fn check_vector(vector: &Vector) {
             None
         }
     });
-    check(
-        id,
-        "phase",
-        after.phase.as_deref(),
-        &phase_name(state.phase),
-    );
+    check(id, "phase", after.phase, &phase_name(state.phase));
     check(id, "hold", after.hold, &hold);
     check(id, "timer", after.timer, &state.timer.time.0);
     check(id, "light", after.light, &level(state.light));
@@ -812,7 +803,7 @@ fn check_vector(vector: &Vector) {
         after.save_completions,
         &save_completions,
     );
-    check(id, "target", after.target.clone().map(Some), &target);
+    check(id, "target", after.target.map(Some), &target);
     check(
         id,
         "timer_activity",
@@ -851,21 +842,11 @@ fn check_pictures(id: &str, after: &Snapshot, state: &BlackoutState, colours: &P
         after.displayed_timer_pieces.clone(),
         &pieces(&state.published.timer_sprites),
     );
-    check(
-        id,
-        "colours",
-        after.colours.as_deref().map(palette),
-        colours,
-    );
+    check(id, "colours", after.colours.map(palette), colours);
 }
 
 fn check_exchange(id: &str, after: &Snapshot, run: &Run) {
-    let observed: Vec<String> = run
-        .requests
-        .iter()
-        .filter_map(observed_name)
-        .map(str::to_owned)
-        .collect();
+    let observed: Vec<_> = run.requests.iter().filter_map(observed_name).collect();
     check(
         id,
         "observed_requests",

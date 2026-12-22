@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 use enum_map::enum_map;
 use render::budget;
-use render::colour_effects::{ColourEffectRef, ColourEffectsState, Place, RunningEffect};
+use render::colour_effects::{ColourEffectRef, ColourEffectsState, Place};
 use render::light::{FadeCount, Level, ScreenLight};
 use render::piece::PieceOffset;
 use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
@@ -1153,9 +1153,6 @@ type Observation = StationObservation<CarriedHealth, Sprites>;
 type Refusal = Box<AdmissionRefused<CarriedHealth, Sprites>>;
 
 const UNLISTED_PLACES: u8 = 8;
-const UNLISTED_PALETTE: &str = "Colours-0";
-const PALETTE_PREFIX: &str = "Colours-";
-const LIGHT_PREFIX: &str = "Light-";
 const UNLISTED_HOLD: u16 = 1;
 
 #[derive(Deserialize)]
@@ -1167,7 +1164,7 @@ struct EntryVector {
     _entries: Vec<String>,
     entry: Option<CarriedRow>,
     before: Option<ObservedBefore>,
-    takes: Vec<Take>,
+    takes: vector_file::NonEmpty<Take>,
     after: EntryAfter,
 }
 
@@ -1187,10 +1184,10 @@ struct CarriedRow {
     finished: u16,
     subtitles: SubtitleChoice,
     health: CarriedHealth,
-    palette: Option<String>,
+    palette: Option<Colour>,
     sprites: Option<Sprites>,
     effect_places: Option<u8>,
-    places: Option<Vec<String>>,
+    places: Option<Vec<Place>>,
 }
 
 #[derive(Deserialize)]
@@ -1228,7 +1225,7 @@ struct EntryAfter {
     finished: Option<u16>,
     subtitles: Option<SubtitleChoice>,
     health: Option<CarriedHealth>,
-    palette: Option<String>,
+    palette: Option<Colour>,
     sprites: Option<Sprites>,
     effect_places: Option<usize>,
     active_effects: Option<usize>,
@@ -1247,31 +1244,8 @@ fn entry_vectors() -> Vec<EntryVector> {
     vector_file().entry_vector
 }
 
-fn palette_named(name: &str) -> Box<Palette> {
-    let bits = name
-        .strip_prefix(PALETTE_PREFIX)
-        .and_then(|number| number.parse().ok())
-        .expect("a palette name with a numeric suffix");
-    let colour = Colour::new(bits).expect("a colour of three five-bit channels");
+fn filled_palette(colour: Colour) -> Box<Palette> {
     Box::new(Palette([colour; PALETTE_SLOTS]))
-}
-
-fn place_named(name: &str) -> Place {
-    if name == "Free" {
-        return Place::Free;
-    }
-    let effect = name
-        .strip_prefix(LIGHT_PREFIX)
-        .and_then(|number| number.parse().ok())
-        .expect("a colour effect place with a numeric suffix");
-    Place::Running(RunningEffect {
-        effect: ColourEffectRef(effect),
-        cursor: program::Cursor {
-            at: program::At::On(program::StepIndex(0)),
-            hold: program::Frames::of::<2>(),
-            counter: None,
-        },
-    })
 }
 
 impl CarriedRow {
@@ -1279,7 +1253,7 @@ impl CarriedRow {
         HandOn {
             health: self.health.clone(),
             subtitles: self.subtitles,
-            palette: palette_named(self.palette.as_deref().unwrap_or(UNLISTED_PALETTE)),
+            palette: filled_palette(self.palette.unwrap_or(Colour::BLACK)),
             sprites: self.sprites.clone().unwrap_or_default(),
             destination: self.destination,
         }
@@ -1291,11 +1265,11 @@ impl CarriedRow {
     }
 
     fn places(&self) -> ColourEffectsState {
-        let Some(names) = &self.places else {
+        let Some(places) = &self.places else {
             return ColourEffectsState::all_free(self.capacity());
         };
         ColourEffectsState {
-            places: names.iter().map(|name| place_named(name)).collect(),
+            places: places.clone(),
         }
     }
 
@@ -1474,8 +1448,8 @@ fn check_carries(
     if let Some(health) = &after.health {
         gaps.check("health", health, &carried.health);
     }
-    if let Some(palette) = &after.palette {
-        gaps.check("palette", &palette_named(palette), &carried.palette);
+    if let Some(palette) = after.palette {
+        gaps.check("palette", &filled_palette(palette), &carried.palette);
     }
     if let Some(sprites) = &after.sprites {
         gaps.check("sprites", sprites, &carried.sprites);
@@ -1515,7 +1489,7 @@ fn check_admission(
         return;
     };
     assert!(
-        matches!(vector.takes.as_slice(), [Take::Admit]),
+        vector.takes.len() == 1 && matches!(vector.takes.first(), Take::Admit),
         "{}: an admission is read before any cut",
         vector.id
     );

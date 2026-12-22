@@ -39,8 +39,21 @@ impl<T> NonEmpty<T> {
         false
     }
 
+    pub fn iter_mut(&mut self) -> Chain<Once<&mut T>, slice::IterMut<'_, T>> {
+        once(&mut self.first).chain(&mut self.rest)
+    }
+
     pub fn iter(&self) -> Chain<Once<&T>, slice::Iter<'_, T>> {
         once(&self.first).chain(&self.rest)
+    }
+}
+
+impl<'a, T> IntoIterator for &'a mut NonEmpty<T> {
+    type Item = &'a mut T;
+    type IntoIter = Chain<Once<&'a mut T>, slice::IterMut<'a, T>>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter_mut()
     }
 }
 

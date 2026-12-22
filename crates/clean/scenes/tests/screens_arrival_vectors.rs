@@ -8,15 +8,14 @@ use core::num;
 use light_vectors::{RulesRow, ScreenRow};
 use render::light::{FadeCount, Level};
 use render::{
-    Colour, OwnerSets, PALETTE_SLOTS, Palette, ROW_COLOURS, RowColours, SEEN_COLOURS, SeenColours,
-    SpriteSet,
+    Colour, OwnerSets, PALETTE_SLOTS, Palette, ROW_COLOURS, RowColours, SeenColours, SpriteSet,
 };
 use scenes::arrival::state::{ArrivalStage, ArrivalState, PauseFrames, StatusBarWait};
 use scenes::arrival::{
     ArrivalReport, ArrivalScene, LoadingNews, NewGameStart, Rules, Start, a_new_game_begins,
 };
 use serde::Deserialize;
-use types::{Facing, Pair, Set, StationId};
+use types::{Facing, Pair, Px, Set, StationId};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -97,11 +96,11 @@ struct BeginsRow {
 #[serde(deny_unknown_fields)]
 struct InputsRow {
     start_loading: StartLoading,
-    arrival_x: String,
-    suit: Option<Vec<String>>,
+    arrival_x: Px,
+    suit: Option<SeenColours>,
     colours: Option<GoalColoursRow>,
     music_pause: Option<MusicPause>,
-    own: Option<Vec<String>>,
+    own: Option<RowColours>,
     start: Option<StartRow>,
 }
 
@@ -132,8 +131,8 @@ enum StartLoading {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct StartRow {
-    place: [String; 2],
-    view: [String; 2],
+    place: Pair<Px>,
+    view: Pair<Px>,
     station: u16,
 }
 
@@ -147,21 +146,21 @@ struct GoalColoursRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct GoalRow {
-    goal: String,
+    goal: Colour,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct IndexedGoal {
     index: usize,
-    goal: String,
+    goal: Colour,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct OutputRow {
-    arrives: Option<[String; 2]>,
-    pad: Option<[String; 2]>,
+    arrives: Option<Pair<Px>>,
+    pad: Option<Pair<Px>>,
     play: Option<PlayArrival>,
     status_bar: Option<BarArrival>,
     others: Option<Others>,
@@ -174,11 +173,11 @@ struct OutputRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct StartOutRow {
-    place: [String; 2],
-    prior: [String; 2],
+    place: Pair<Px>,
+    prior: Pair<Px>,
     facing: Facing,
-    view: [String; 2],
-    remembers: [String; 2],
+    view: Pair<Px>,
+    remembers: Pair<Px>,
     station: u16,
     goal: GoalAfter,
 }
@@ -199,41 +198,10 @@ enum GoalAfter {
 #[serde(deny_unknown_fields)]
 struct IndexedNow {
     index: usize,
-    now: String,
+    now: Colour,
 }
 
-const VECTOR_NUMBER_BASE: u32 = 16;
-
-fn hex(text: &str) -> u16 {
-    u16::from_str_radix(text, VECTOR_NUMBER_BASE).unwrap()
-}
-
-fn colour(text: &str) -> Colour {
-    Colour::new(hex(text)).unwrap()
-}
-
-fn place([x, y]: &[String; 2]) -> Pair<num::Wrapping<u16>> {
-    Pair {
-        x: num::Wrapping(hex(x)),
-        y: num::Wrapping(hex(y)),
-    }
-}
-
-fn row_colours(row: Option<&Vec<String>>) -> RowColours {
-    let mut colours = RowColours([Colour::BLACK; ROW_COLOURS]);
-    for (slot, text) in colours.0.iter_mut().zip(row.into_iter().flatten()) {
-        *slot = colour(text);
-    }
-    colours
-}
-
-fn suit_colours(row: Option<&Vec<String>>) -> SeenColours {
-    let mut colours = SeenColours([Colour::BLACK; SEEN_COLOURS]);
-    for (slot, text) in colours.0.iter_mut().zip(row.into_iter().flatten()) {
-        *slot = colour(text);
-    }
-    colours
-}
+const BLACK_ROW: RowColours = RowColours([Colour::BLACK; ROW_COLOURS]);
 
 const HER_SPRITE_SET: u8 = 4;
 
@@ -252,9 +220,9 @@ fn goal(row: Option<&GoalColoursRow>) -> Palette {
     let Some(row) = row else {
         return Palette([Colour::BLACK; PALETTE_SLOTS]);
     };
-    let mut goal = Palette([colour(&row.default.goal); PALETTE_SLOTS]);
+    let mut goal = Palette([row.default.goal; PALETTE_SLOTS]);
     for listed in &row.at {
-        goal.0[listed.index] = colour(&listed.goal);
+        goal.0[listed.index] = listed.goal;
     }
     goal
 }
@@ -262,14 +230,14 @@ fn goal(row: Option<&GoalColoursRow>) -> Palette {
 fn goal_after(before: &Palette, listed: Option<&Vec<IndexedGoal>>) -> Palette {
     let mut goal = before.clone();
     for listed in listed.into_iter().flatten() {
-        goal.0[listed.index] = colour(&listed.goal);
+        goal.0[listed.index] = listed.goal;
     }
     goal
 }
 
 fn start(inputs: Option<&InputsRow>) -> Start {
-    let arrival_x = num::Wrapping(inputs.map(|row| hex(&row.arrival_x)).unwrap_or_default());
-    let own = || row_colours(inputs.and_then(|row| row.own.as_ref()));
+    let arrival_x = inputs.map(|row| row.arrival_x).unwrap_or_default();
+    let own = || inputs.and_then(|row| row.own).unwrap_or(BLACK_ROW);
     let Some(given) = inputs.and_then(|row| row.start.as_ref()) else {
         return Start {
             place: Pair {
@@ -285,8 +253,8 @@ fn start(inputs: Option<&InputsRow>) -> Start {
         };
     };
     Start {
-        place: place(&given.place),
-        view: place(&given.view),
+        place: given.place,
+        view: given.view,
         station: StationId(given.station),
         own: own(),
     }
@@ -315,8 +283,8 @@ fn output_mismatches(
     goal: &Palette,
 ) -> Vec<String> {
     let mut wrong = Vec::new();
-    let arrives = output.and_then(|o| o.arrives.as_ref()).map(place);
-    let pad = output.and_then(|o| o.pad.as_ref()).map(place);
+    let arrives = output.and_then(|o| o.arrives);
+    let pad = output.and_then(|o| o.pad);
     let play = output.and_then(|o| o.play).unwrap_or(PlayArrival::Waiting);
     let bar = output
         .and_then(|o| o.status_bar)
@@ -355,7 +323,7 @@ fn colour_mismatches(row: &OutputRow, report: &ArrivalReport, goal: &Palette) ->
     let mut expected = goal.clone();
     assert!(row.others == Some(Others::Goal), "others must be \"goal\"");
     for listed in now {
-        expected.0[listed.index] = colour(&listed.now);
+        expected.0[listed.index] = listed.now;
     }
     palette_mismatches("colour", &expected, &arrival.colours)
 }
@@ -376,11 +344,11 @@ fn palette_mismatches(what: &str, expected: &Palette, got: &Palette) -> Vec<Stri
 fn start_mismatches(row: &StartOutRow, handed: &NewGameStart, goal: &Palette) -> Vec<String> {
     let GoalAfter::Kept = row.goal;
     let expected = NewGameStart {
-        place: place(&row.place),
-        prior_centre: place(&row.prior),
+        place: row.place,
+        prior_centre: row.prior,
         facing: row.facing,
-        view: place(&row.view),
-        remembered: place(&row.remembers),
+        view: row.view,
+        remembered: row.remembers,
         station: StationId(row.station),
         goal: goal.clone(),
     };
@@ -421,7 +389,9 @@ fn run_frame(vector: &Vector, mut state: ArrivalState) -> Vec<String> {
         rules.rhythm = row.rhythm;
     }
     let inputs = vector.inputs.as_ref();
-    let suit = suit_colours(inputs.and_then(|row| row.suit.as_ref()));
+    let suit = inputs
+        .and_then(|row| row.suit)
+        .unwrap_or(SeenColours::BLACK);
     let goal_before = goal(inputs.and_then(|row| row.colours.as_ref()));
     let report = ArrivalScene {
         start: &start(inputs),

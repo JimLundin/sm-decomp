@@ -20,8 +20,7 @@ use types::{Hitbox, Pair, Px, Radius};
 
 use crate::{
     Admission, After, DoorRow, PhaseName, PhaseRow, RoomActor, Rules, RulesRow, SideName, Source,
-    Stage, StationActor, StationActors, after, door_variant, hex, phase, point, position, rules,
-    wait,
+    Stage, StationActor, StationActors, after, door_variant, phase, point, position, rules, wait,
 };
 
 fn show_index(
@@ -101,7 +100,7 @@ impl From<Hitbox> for MovementContactRow {
 }
 
 fn position_words<'de, D: Deserializer<'de>>(fields: D) -> Result<Pair<Px>, D::Error> {
-    <[String; 2]>::deserialize(fields).map(|words| position(&words))
+    <[Px; 2]>::deserialize(fields).map(position)
 }
 
 fn radius_words<'de, D: Deserializer<'de>>(fields: D) -> Result<Radius, D::Error> {
@@ -139,7 +138,7 @@ pub struct DoorProgramVector {
     pub entries: Vec<String>,
     door: Option<DoorRow>,
     before: Option<PhaseRow>,
-    her: Option<[String; 2]>,
+    her: Option<[Px; 2]>,
     restore_after: Option<Vec<usize>>,
     #[serde(default)]
     rules: RulesRow,
@@ -495,10 +494,10 @@ impl BorrowedArt {
 #[serde(deny_unknown_fields)]
 struct Opportunity {
     advance: Option<Participation>,
-    her: Option<[String; 2]>,
+    her: Option<[Px; 2]>,
     stage: Option<Stage>,
     ridley_outcome: Option<RidleyOutcome>,
-    random: Option<String>,
+    random: Option<u16>,
     shaking: Option<u16>,
     after: After,
 }
@@ -564,7 +563,7 @@ impl DoorProgramVector {
         let door = restored(
             &program,
             variant,
-            position(&door.position),
+            position(door.position),
             (phase(before.phase, before.step), wait(before.wait)),
         );
         let steps = self.steps.as_ref().unwrap();
@@ -603,7 +602,7 @@ impl DoorProgramVector {
     ) -> Vec<CeresDoor> {
         let mut door = *actors.doors().next().unwrap();
         let mut states = vec![door];
-        let default_her = self.her.as_ref().unwrap();
+        let default_her = self.her.unwrap();
         let contact_rules = self.radius.map(|_| rules);
         for step in steps {
             let turn = step.receipt(&mut actors, default_her, (rules, program));
@@ -624,7 +623,7 @@ impl Opportunity {
     fn receipt(
         &self,
         actors: &mut StationActors,
-        default_her: &[String; 2],
+        default_her: [Px; 2],
         rules: (&Rules, &DoorProgram),
     ) -> Run {
         if self.advance == Some(Participation::Skipped) {
@@ -643,15 +642,15 @@ impl Opportunity {
         turn
     }
 
-    fn start(&self, default_her: &[String; 2]) -> FrameStart {
+    fn start(&self, default_her: [Px; 2]) -> FrameStart {
         FrameStart {
-            her: position(self.her.as_ref().unwrap_or(default_her)),
+            her: position(self.her.unwrap_or(default_her)),
             presence: HerPresence::InTheRoom,
             progress: StationProgress {
                 stage: self.stage.unwrap_or(Stage::Calm),
                 ridley: self.ridley_outcome.unwrap_or(RidleyOutcome::Undefeated),
             },
-            random: self.random.as_deref().map(hex).unwrap_or_default(),
+            random: self.random.unwrap_or_default(),
             shake_frames_left: self.shaking.unwrap_or(0),
         }
     }
@@ -721,7 +720,7 @@ impl InvalidRestore {
         };
         let roster = roster(CeresDoor {
             variant,
-            position: position(&door.position),
+            position: position(door.position),
             cursor: Cursor {
                 at,
                 hold,

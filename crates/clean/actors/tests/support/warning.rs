@@ -293,25 +293,32 @@ const fn alternating_stroke(printed: usize) -> Option<WarningStroke> {
     Some(WarningStroke)
 }
 
-fn art_run(names: &[String]) -> Vec<WarningArtUpdate<'_, &str>> {
+#[derive(Deserialize)]
+pub enum Art {
+    SpriteA,
+    SpriteB,
+    BackgroundA,
+    BackgroundB,
+    DoorA,
+}
+
+fn art_run(names: &[Art]) -> Vec<WarningArtUpdate<'static, &'static str>> {
     names
         .iter()
         .enumerate()
-        .map(|(first_tile, name)| WarningArtUpdate {
-            sheet: if name.starts_with("Background") {
-                WarningSheet::Foreground
-            } else {
-                WarningSheet::Sprites
-            },
-            first_tile,
-            tiles: match name.as_str() {
-                "SpriteA" => &["SpriteA"],
-                "SpriteB" => &["SpriteB"],
-                "BackgroundA" => &["BackgroundA"],
-                "BackgroundB" => &["BackgroundB"],
-                "DoorA" => &["DoorA"],
-                name => panic!("unknown fixture art {name}"),
-            },
+        .map(|(first_tile, name)| {
+            let (sheet, tiles) = match name {
+                Art::SpriteA => (WarningSheet::Sprites, &["SpriteA"]),
+                Art::SpriteB => (WarningSheet::Sprites, &["SpriteB"]),
+                Art::BackgroundA => (WarningSheet::Foreground, &["BackgroundA"]),
+                Art::BackgroundB => (WarningSheet::Foreground, &["BackgroundB"]),
+                Art::DoorA => (WarningSheet::Sprites, &["DoorA"]),
+            };
+            WarningArtUpdate {
+                sheet,
+                first_tile,
+                tiles,
+            }
         })
         .collect()
 }
@@ -449,10 +456,10 @@ fn effects_row(
 pub fn run(
     before: &WarningRow,
     inputs: WarningInputs,
-    art: Option<&[Vec<String>]>,
+    art: Option<&[Vec<Art>]>,
     text: &[EnglishCellRow],
 ) -> (WarningRow, WarningEffectsRow) {
-    let fallback = [Vec::from(["SpriteA".to_owned()])];
+    let fallback = [Vec::from([Art::SpriteA])];
     let art: Vec<_> = art
         .unwrap_or(&fallback)
         .iter()
@@ -464,9 +471,8 @@ pub fn run(
         cell: Pair { x: 11, y: 6 },
         glyph: look(0),
     }];
-    let subtitle: Vec<_> = [12, 12, 11, 11]
+    let subtitle: Vec<_> = [(12, 20), (12, 21), (11, 22), (11, 23)]
         .into_iter()
-        .zip(20..24)
         .flat_map(|(width, y)| {
             (10..10u16.saturating_add(width)).map(move |x| PositionedGlyph {
                 cell: Pair { x, y },

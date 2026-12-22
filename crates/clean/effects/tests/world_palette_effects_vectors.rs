@@ -16,7 +16,7 @@ use types::program::{At, Cursor, Frames, Program, Step, StepIndex, Times, clip};
 #[serde(deny_unknown_fields)]
 struct VectorFile {
     effects: BTreeMap<String, EffectRow>,
-    vector: Vec<Vector>,
+    vector: vector_file::NonEmpty<Vector>,
 }
 
 #[derive(Deserialize)]
@@ -86,7 +86,7 @@ enum RequestRow {
 #[serde(deny_unknown_fields)]
 struct Snapshot {
     places: Vec<PlaceRow>,
-    palette: BTreeMap<String, Colour>,
+    palette: vector_file::Indexed<Colour>,
 }
 
 #[derive(Deserialize)]
@@ -174,10 +174,9 @@ fn observed_cursor(shown: u16, left: u16) -> Cursor {
     }
 }
 
-fn colours(listed: &BTreeMap<String, Colour>, mut palette: Palette) -> Palette {
-    for (number, colour) in listed {
-        let number: usize = number.parse().unwrap();
-        palette.0[number] = *colour;
+fn colours(listed: &vector_file::Indexed<Colour>, mut palette: Palette) -> Palette {
+    for (&number, &colour) in &listed.0 {
+        palette.0[usize::from(number)] = colour;
     }
     palette
 }

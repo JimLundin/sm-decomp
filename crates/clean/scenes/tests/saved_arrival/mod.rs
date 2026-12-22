@@ -423,7 +423,7 @@ fn station_content() -> Start {
         place: STATION_PLACE,
         view: STATION_VIEW,
         station: STATION_ZERO.station,
-        own: super::row_colours(None),
+        own: super::BLACK_ROW,
     }
 }
 
@@ -629,7 +629,7 @@ fn loading_news(state: ArrivalState) -> Set<LoadingNews> {
 
 fn lights_to_playing(begun: &SavedArrivalBegun) -> Vec<ScreenLight> {
     let content = station_content();
-    let suit = super::suit_colours(None);
+    let suit = render::SeenColours::BLACK;
     let sets = super::owner_sets();
     let goal = super::goal(None);
     let scene = ArrivalScene {

@@ -308,12 +308,12 @@ fn check_writes(
     table: TableSize,
     mode: impl Fn(usize) -> Placing,
 ) {
-    let expanded: Vec<_> = rows
+    let mut observed = writes.iter();
+    for (row, ahead) in rows
         .iter()
         .flat_map(|row| (0..row.count.unwrap_or(1)).map(move |ahead| (row, ahead)))
-        .collect();
-    assert_eq!(expanded.len(), writes.len(), "number of writes");
-    for ((row, ahead), write) in expanded.into_iter().zip(writes) {
+    {
+        let write = observed.next().expect("missing sprite write");
         assert_eq!(write.request.0, row.request, "request index for {write:?}");
         if let Some(piece) = row.piece {
             assert_eq!(
@@ -342,6 +342,7 @@ fn check_writes(
         );
         assert_eq!(write.look, row.look(), "look for {write:?}");
     }
+    assert!(observed.next().is_none(), "extra sprite write");
 }
 
 fn ordinary_slot(write: &SpritePlacedPiece) -> u16 {

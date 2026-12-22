@@ -336,7 +336,7 @@ struct Vector {
     entries: Vec<String>,
     #[serde(default)]
     rules: RulesRow,
-    random: Option<String>,
+    random: Option<u16>,
     ridley_outcome: Option<RidleyOutcome>,
     door: Option<DoorRow>,
     before: Option<PhaseRow>,
@@ -368,7 +368,7 @@ struct Vector {
     language: Option<WarningLanguage>,
     fade_steps: Option<u8>,
     passage: Option<WarningPassage>,
-    art: Option<Vec<Vec<String>>>,
+    art: Option<Vec<Vec<warning_vectors::Art>>>,
     text: Option<Vec<EnglishCellRow>>,
     arrival: Option<[u16; 2]>,
     pad: Option<PadRow>,
@@ -391,7 +391,7 @@ struct Vector {
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum HerField {
-    Door([String; 2]),
+    Door([Px; 2]),
     Hitter(HerRow),
 }
 
@@ -464,7 +464,7 @@ impl Vector {
         }
     }
 
-    fn door_her(&self) -> Option<&[String; 2]> {
+    fn door_her(&self) -> Option<&[Px; 2]> {
         match &self.her {
             Some(HerField::Door(her)) => Some(her),
             Some(HerField::Hitter(_)) | None => None,
@@ -487,7 +487,7 @@ impl Vector {
     }
 
     fn random(&self) -> u16 {
-        self.random.as_deref().map(hex).unwrap_or_default()
+        self.random.unwrap_or_default()
     }
 
     const fn names_pad(&self) -> bool {
@@ -588,7 +588,7 @@ struct RulesRow {
 struct DoorRow {
     kind: DoorKind,
     facing: SideName,
-    position: [String; 2],
+    position: [Px; 2],
 }
 
 #[derive(Deserialize)]
@@ -691,20 +691,8 @@ fn vectors() -> Vec<Vector> {
     vector_file().vector
 }
 
-const HEX: u32 = 16;
-
-fn hex(text: &str) -> u16 {
-    let Ok(bits) = u16::from_str_radix(text, HEX) else {
-        panic!("{text} is not 16-bit hex");
-    };
-    bits
-}
-
-fn position([x, y]: &[String; 2]) -> Pair<Px> {
-    Pair {
-        x: Wrapping(hex(x)),
-        y: Wrapping(hex(y)),
-    }
+const fn position([x, y]: [Px; 2]) -> Pair<Px> {
+    Pair { x, y }
 }
 
 fn wait(frames: u16) -> Frames {
@@ -884,7 +872,7 @@ fn door(row: &DoorRow, before: &PhaseRow) -> CeresDoor {
     door_vectors::restored(
         &door_fixture::reference(),
         door_variant(row.kind, row.facing),
-        position(&row.position),
+        position(row.position),
         (phase(before.phase, before.step), wait(before.wait)),
     )
 }
@@ -946,7 +934,7 @@ fn placed(vector: &Vector) -> After {
     let program = &door_fixture::reference();
     let placement = CeresDoor::place(
         door_variant(row.kind, row.facing),
-        position(&row.position),
+        position(row.position),
         door_stage(vector),
         program,
     );
@@ -961,7 +949,7 @@ fn run(vector: &Vector) -> After {
     let before = vector.before.as_ref().expect("a run starts from a before");
     let her = vector.door_her().expect("a run reads where she was");
     let inputs = Inputs {
-        her: position(her),
+        her: position(*her),
         stage: door_stage(vector),
         random: vector.random(),
         shake_frames_left: vector.shaking.unwrap_or(0),
@@ -2216,7 +2204,7 @@ fn steam_step(vector: &Vector, content: &VentContent) -> (Vec<Vent>, Option<Hit>
                  its wait is drawn from alone"
         );
         let row = vector.vent.as_ref().expect("a placing names its vent");
-        let random = vector.random.as_deref().map(hex);
+        let random = vector.random;
         let placed = Vent::place(
             vent_facing(row.facing),
             point(row.position),
@@ -3502,8 +3490,8 @@ struct StationVector {
     stage: Option<StageName>,
     ridley_outcome: Option<RidleyOutcome>,
     shaking: Option<u16>,
-    random: Option<String>,
-    her: Option<[String; 2]>,
+    random: Option<u16>,
+    her: Option<[Px; 2]>,
     runs: Option<StationWork>,
     actors: Vec<ActorRow>,
     after: StationAfter,
@@ -3577,7 +3565,7 @@ struct StationAfter {
     doors: Option<Vec<DoorLeftRow>>,
     shake: Option<ShakeStartRow>,
     started: Option<Vec<usize>>,
-    random: Option<String>,
+    random: Option<u16>,
     stage: Option<StageName>,
     ridley_outcome: Option<RidleyOutcome>,
     hit: Option<FrameHitRow>,
@@ -3591,7 +3579,7 @@ struct StationAfter {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BoxRow {
-    centre: [String; 2],
+    centre: [Px; 2],
     radius: [u16; 2],
 }
 
@@ -3599,7 +3587,7 @@ impl BoxRow {
     fn hitbox(&self) -> Hitbox {
         let [x, y] = self.radius;
         Hitbox {
-            centre: position(&self.centre),
+            centre: position(self.centre),
             radius: Pair {
                 x: Wrapping(x),
                 y: Wrapping(y),
@@ -3613,7 +3601,7 @@ impl BoxRow {
 struct TurnRow {
     at: usize,
     shake: Option<SizeRow>,
-    drew: Option<String>,
+    drew: Option<u16>,
     stage: Option<StageName>,
     ridley_outcome: Option<RidleyOutcome>,
     hit: Option<ActorHit>,
@@ -3939,7 +3927,7 @@ fn turn_row(turn: &ActorTurn) -> TurnRow {
     TurnRow {
         at: turn.at.index(),
         shake: turn.shake().map(size_row),
-        drew: turn.drew().map(|number| format!("{number:04X}")),
+        drew: turn.drew(),
         stage: turn.stage().map(stage_name),
         ridley_outcome: match turn.action {
             ActorAction::Warning {
@@ -4006,10 +3994,10 @@ impl StationVector {
                 ridley: self.ridley_outcome.unwrap_or(RidleyOutcome::Undefeated),
             },
             shake_frames_left: self.shaking.unwrap_or(0),
-            random: self.random.as_deref().map(hex).unwrap_or_default(),
+            random: self.random.unwrap_or_default(),
         };
         if let Some(row) = &self.her {
-            start.her = position(row);
+            start.her = position(*row);
             start.presence = HerPresence::InTheRoom;
         }
         start
@@ -4023,7 +4011,7 @@ impl StationVector {
         if self.runs == Some(StationWork::Held) {
             return None;
         }
-        let after_draw = self.after.random.as_deref().map(hex);
+        let after_draw = self.after.random;
         let quiet = OwnTurnRow::default();
         let frame = actors.take_turns_with(
             start,
@@ -4154,8 +4142,8 @@ impl StationVector {
                 &progress.ridley,
             );
         }
-        if let Some(expected) = after.random.as_deref() {
-            compare(failures, (id, "random"), &hex(expected), &random);
+        if let Some(expected) = after.random {
+            compare(failures, (id, "random"), &expected, &random);
         }
     }
 

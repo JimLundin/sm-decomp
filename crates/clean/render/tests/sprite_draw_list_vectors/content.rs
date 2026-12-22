@@ -467,15 +467,16 @@ impl MultipartContent {
         let figures: Vec<_> = self
             .parts
             .iter()
-            .map(|part| SpriteFigure::new(piece_rows(&part.pieces), part.boxes.clone()).unwrap())
+            .map(|part| {
+                let figure =
+                    SpriteFigure::new(piece_rows(&part.pieces), part.boxes.clone()).unwrap();
+                (part.offset, figure)
+            })
             .collect();
-        let requests: Vec<_> = self
-            .parts
+        let requests: Vec<_> = figures
             .iter()
-            .zip(&figures)
-            .map(|(part, figure)| {
+            .map(|&((dx, dy), ref figure)| {
                 let (x, y) = self.origin;
-                let (dx, dy) = part.offset;
                 let place = Pair {
                     x: x.strict_add(dx),
                     y: y.strict_add(dy),

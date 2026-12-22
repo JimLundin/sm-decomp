@@ -8,7 +8,7 @@
 #   left = <frames left> }`. For a shared cursor, shown 0 and left 0 mean before the first
 #   show, holding one frame. For shown n > 0, stand on show n, counting from one, with hold
 #   left + 1. See the spec's cursor admission cases for direct cursor inputs.
-# palette: colours by palette number, each a 15-bit colour (red in bits 0 to 4, green in 5 to 9,
+# palette: [index, colour] pairs, each a 15-bit colour (red in bits 0 to 4, green in 5 to 9,
 #   blue in 10 to 14). An unlisted colour in before is 0. In expected.state, a listed colour must
 #   equal the value given and a colour not listed must equal its value before.
 # Requests run in order and default to none. `kind` is "Start", "StopAll" or
@@ -136,8 +136,8 @@ id = "R-lag-holds"
 source = "recorded"
 entries = ["SampleShows"]
 frames = 0
-before = { places = [{ effect = "Port", shown = 6, left = 0 }], palette = { 70 = 10, 71 = 21 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Port", shown = 6, left = 0 }], palette = { 70 = 10, 71 = 21 } } }
+before = { places = [{ effect = "Port", shown = 6, left = 0 }], palette = [[70, 10], [71, 21]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Port", shown = 6, left = 0 }], palette = [[70, 10], [71, 21]] } }
 
 [[vector]]
 id = "R-two-frames"
@@ -145,90 +145,90 @@ source = "recorded"
 entries = ["SampleShows", "EffectStarts"]
 requests = [{ kind = "StopAll" }, { kind = "Start", effect = "Port" }]
 frames = 2
-before = { places = [], palette = { 70 = 5, 71 = 5 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Port", shown = 1, left = 2 }], palette = { 70 = 0, 71 = 31 } } }
+before = { places = [], palette = [[70, 5], [71, 5]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Port", shown = 1, left = 2 }], palette = [[70, 0], [71, 31]] } }
 
 [[vector]]
 id = "R-stop-and-start"
 source = "recorded"
 entries = ["EffectStarts", "SampleShows"]
 requests = [{ kind = "StopAll" }, { kind = "Start", effect = "Beacon" }]
-before = { places = [{ effect = "Port", shown = 6, left = 0 }], palette = { 40 = 31, 70 = 10, 71 = 21 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 1, left = 0 }], palette = { 40 = 0x7C00, 70 = 10, 71 = 21 } } }
+before = { places = [{ effect = "Port", shown = 6, left = 0 }], palette = [[40, 31], [70, 10], [71, 21]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 1, left = 0 }], palette = [[40, 31744], [70, 10], [71, 21]] } }
 
 [[vector]]
 id = "R-alternates"
 source = "recorded"
 entries = ["SampleShows"]
-before = { places = [{ effect = "Beacon", shown = 1, left = 0 }], palette = { 40 = 0x7C00 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 2, left = 0 }], palette = { 40 = 0x03E0 } } }
+before = { places = [{ effect = "Beacon", shown = 1, left = 0 }], palette = [[40, 31744]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 2, left = 0 }], palette = [[40, 992]] } }
 
 [[vector]]
 id = "R-starts-over"
 source = "recorded"
 entries = ["AfterTheLastSample"]
-before = { places = [{ effect = "Beacon", shown = 2, left = 0 }], palette = { 40 = 0x03E0 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 1, left = 0 }], palette = { 40 = 0x7C00 } } }
+before = { places = [{ effect = "Beacon", shown = 2, left = 0 }], palette = [[40, 992]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 1, left = 0 }], palette = [[40, 31744]] } }
 
 [[vector]]
 id = "R-second-place"
 source = "recorded"
 entries = ["EffectStarts", "SampleShows", "AfterTheLastSample"]
 requests = [{ kind = "Start", effect = "Glow" }]
-before = { places = [{ effect = "Beacon", shown = 2, left = 0 }], palette = { 40 = 0x03E0, 200 = 0x7FFF, 201 = 0x7FFF, 202 = 0x7FFF } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 1, left = 0 }, { effect = "Glow", shown = 1, left = 2 }], palette = { 40 = 0x7C00, 200 = 0, 201 = 0, 202 = 0 } } }
+before = { places = [{ effect = "Beacon", shown = 2, left = 0 }], palette = [[40, 992], [200, 32767], [201, 32767], [202, 32767]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 1, left = 0 }, { effect = "Glow", shown = 1, left = 2 }], palette = [[40, 31744], [200, 0], [201, 0], [202, 0]] } }
 
 [[vector]]
 id = "R-holds"
 source = "recorded"
 entries = ["SampleShows"]
-before = { places = [{ effect = "Beacon", shown = 1, left = 0 }, { effect = "Glow", shown = 1, left = 2 }], palette = { 40 = 0x7C00 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 2, left = 0 }, { effect = "Glow", shown = 1, left = 1 }], palette = { 40 = 0x03E0 } } }
+before = { places = [{ effect = "Beacon", shown = 1, left = 0 }, { effect = "Glow", shown = 1, left = 2 }], palette = [[40, 31744]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 2, left = 0 }, { effect = "Glow", shown = 1, left = 1 }], palette = [[40, 992]] } }
 
 [[vector]]
 id = "R-next-sample"
 source = "recorded"
 entries = ["SampleShows"]
-before = { places = [{ effect = "Beacon", shown = 1, left = 0 }, { effect = "Glow", shown = 1, left = 0 }], palette = { 40 = 0x7C00 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 2, left = 0 }, { effect = "Glow", shown = 2, left = 2 }], palette = { 40 = 0x03E0, 200 = 4, 201 = 128, 202 = 4096 } } }
+before = { places = [{ effect = "Beacon", shown = 1, left = 0 }, { effect = "Glow", shown = 1, left = 0 }], palette = [[40, 31744]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 2, left = 0 }, { effect = "Glow", shown = 2, left = 2 }], palette = [[40, 992], [200, 4], [201, 128], [202, 4096]] } }
 
 [[vector]]
 id = "R-ends"
 source = "recorded"
 entries = ["AfterTheLastSample"]
-before = { places = [{ effect = "Beacon", shown = 2, left = 0 }, { effect = "Glow", shown = 8, left = 0 }], palette = { 40 = 0x03E0, 200 = 28, 201 = 896, 202 = 28672 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 1, left = 0 }], palette = { 40 = 0x7C00, 200 = 28, 201 = 896, 202 = 28672 } } }
+before = { places = [{ effect = "Beacon", shown = 2, left = 0 }, { effect = "Glow", shown = 8, left = 0 }], palette = [[40, 992], [200, 28], [201, 896], [202, 28672]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 1, left = 0 }], palette = [[40, 31744], [200, 28], [201, 896], [202, 28672]] } }
 
 [[vector]]
 id = "R-free-place-reused"
 source = "recorded"
 entries = ["EffectStarts", "SampleShows"]
 requests = [{ kind = "Start", effect = "Dim" }]
-before = { places = [{ effect = "Beacon", shown = 2, left = 0 }], palette = { 40 = 0x03E0, 200 = 28, 201 = 896, 202 = 28672 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 1, left = 0 }, { effect = "Dim", shown = 1, left = 2 }], palette = { 40 = 0x7C00, 200 = 28, 201 = 896, 202 = 28672 } } }
+before = { places = [{ effect = "Beacon", shown = 2, left = 0 }], palette = [[40, 992], [200, 28], [201, 896], [202, 28672]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 1, left = 0 }, { effect = "Dim", shown = 1, left = 2 }], palette = [[40, 31744], [200, 28], [201, 896], [202, 28672]] } }
 
 [[vector]]
 id = "R-dim-ends"
 source = "recorded"
 entries = ["AfterTheLastSample"]
-before = { places = [{ effect = "Beacon", shown = 2, left = 0 }, { effect = "Dim", shown = 8, left = 0 }], palette = { 40 = 0x03E0 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 1, left = 0 }], palette = { 40 = 0x7C00, 200 = 0, 201 = 0, 202 = 0 } } }
+before = { places = [{ effect = "Beacon", shown = 2, left = 0 }, { effect = "Dim", shown = 8, left = 0 }], palette = [[40, 992]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 1, left = 0 }], palette = [[40, 31744], [200, 0], [201, 0], [202, 0]] } }
 
 [[vector]]
 id = "C-first-free"
 source = "constructed"
 entries = ["EffectStarts", "SampleShows"]
 requests = [{ kind = "Start", effect = "Long" }]
-before = { places = [{ effect = "Beacon", shown = 1, left = 0 }, {}, { effect = "Solo", shown = 1, left = 2 }], palette = { 40 = 0x7C00, 60 = 0x0010 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 2, left = 0 }, { effect = "Long", shown = 1, left = 4 }, { effect = "Solo", shown = 1, left = 1 }], palette = { 10 = 0x1111, 40 = 0x03E0, 60 = 0x0010 } } }
+before = { places = [{ effect = "Beacon", shown = 1, left = 0 }, {}, { effect = "Solo", shown = 1, left = 2 }], palette = [[40, 31744], [60, 16]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 2, left = 0 }, { effect = "Long", shown = 1, left = 4 }, { effect = "Solo", shown = 1, left = 1 }], palette = [[10, 4369], [40, 992], [60, 16]] } }
 
 [[vector]]
 id = "C-same-effect-twice"
 source = "constructed"
 entries = ["EffectStarts", "SampleShows"]
 requests = [{ kind = "Start", effect = "Beacon" }]
-before = { places = [{ effect = "Beacon", shown = 1, left = 0 }], palette = { 40 = 0x7C00 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 2, left = 0 }, { effect = "Beacon", shown = 1, left = 0 }], palette = { 40 = 0x7C00 } } }
+before = { places = [{ effect = "Beacon", shown = 1, left = 0 }], palette = [[40, 31744]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 2, left = 0 }, { effect = "Beacon", shown = 1, left = 0 }], palette = [[40, 31744]] } }
 
 [[vector]]
 id = "C-start-without-frame"
@@ -236,29 +236,29 @@ source = "constructed"
 entries = ["EffectStarts", "SampleShows"]
 frames = 0
 requests = [{ kind = "Start", effect = "Long" }]
-before = { places = [], palette = { 10 = 5 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Long", shown = 0, left = 0 }], palette = { 10 = 5 } } }
+before = { places = [], palette = [[10, 5]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Long", shown = 0, left = 0 }], palette = [[10, 5]] } }
 
 [[vector]]
 id = "C-long-starts"
 source = "constructed"
 entries = ["SampleShows"]
-before = { places = [{ effect = "Long", shown = 0, left = 0 }], palette = { 10 = 5 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Long", shown = 1, left = 4 }], palette = { 10 = 0x1111 } } }
+before = { places = [{ effect = "Long", shown = 0, left = 0 }], palette = [[10, 5]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Long", shown = 1, left = 4 }], palette = [[10, 4369]] } }
 
 [[vector]]
 id = "C-long-counts"
 source = "constructed"
 entries = ["SampleShows"]
-before = { places = [{ effect = "Long", shown = 1, left = 1 }], palette = { 10 = 0x1111 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Long", shown = 1, left = 0 }], palette = { 10 = 0x1111 } } }
+before = { places = [{ effect = "Long", shown = 1, left = 1 }], palette = [[10, 4369]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Long", shown = 1, left = 0 }], palette = [[10, 4369]] } }
 
 [[vector]]
 id = "C-last-colours"
 source = "constructed"
 entries = ["SampleShows"]
-before = { places = [{ effect = "Wide", shown = 0, left = 0 }], palette = { 249 = 0x7FFF } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Wide", shown = 1, left = 0 }], palette = { 249 = 0x7FFF, 250 = 1, 251 = 2, 252 = 3, 253 = 4, 254 = 5, 255 = 6 } } }
+before = { places = [{ effect = "Wide", shown = 0, left = 0 }], palette = [[249, 32767]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Wide", shown = 1, left = 0 }], palette = [[249, 32767], [250, 1], [251, 2], [252, 3], [253, 4], [254, 5], [255, 6]] } }
 
 [[vector]]
 id = "C-full-drops"
@@ -270,13 +270,13 @@ before = { places = [
     { effect = "Solo", shown = 1, left = 3 }, { effect = "Solo", shown = 1, left = 3 },
     { effect = "Solo", shown = 1, left = 3 }, { effect = "Solo", shown = 1, left = 3 },
     { effect = "Solo", shown = 1, left = 3 }, { effect = "Solo", shown = 1, left = 3 },
-], palette = { 60 = 0x0010 } }
+], palette = [[60, 16]] }
 expected = { outcome = "Applied", state = { places = [
     { effect = "Solo", shown = 1, left = 2 }, { effect = "Solo", shown = 1, left = 2 },
     { effect = "Solo", shown = 1, left = 2 }, { effect = "Solo", shown = 1, left = 2 },
     { effect = "Solo", shown = 1, left = 2 }, { effect = "Solo", shown = 1, left = 2 },
     { effect = "Solo", shown = 1, left = 2 }, { effect = "Solo", shown = 1, left = 2 },
-], palette = { 40 = 0, 60 = 0x0010 } } }
+], palette = [[40, 0], [60, 16]] } }
 
 [[vector]]
 id = "C-adjusted-places"
@@ -284,8 +284,8 @@ source = "constructed"
 entries = ["EffectStarts"]
 rules = { places = 2 }
 requests = [{ kind = "Start", effect = "Glow" }]
-before = { places = [{ effect = "Beacon", shown = 1, left = 0 }, { effect = "Solo", shown = 1, left = 3 }], palette = { 40 = 0x7C00, 60 = 0x0010, 200 = 0x7FFF } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 2, left = 0 }, { effect = "Solo", shown = 1, left = 2 }], palette = { 40 = 0x03E0, 60 = 0x0010, 200 = 0x7FFF } } }
+before = { places = [{ effect = "Beacon", shown = 1, left = 0 }, { effect = "Solo", shown = 1, left = 3 }], palette = [[40, 31744], [60, 16], [200, 32767]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 2, left = 0 }, { effect = "Solo", shown = 1, left = 2 }], palette = [[40, 992], [60, 16], [200, 32767]] } }
 
 [[vector]]
 id = "C-ending-still-full"
@@ -297,65 +297,65 @@ before = { places = [
     { effect = "OneShot", shown = 1, left = 0 }, { effect = "Solo", shown = 1, left = 3 },
     { effect = "Solo", shown = 1, left = 3 }, { effect = "Solo", shown = 1, left = 3 },
     { effect = "Solo", shown = 1, left = 3 }, { effect = "Solo", shown = 1, left = 3 },
-], palette = { 60 = 0x0010, 61 = 0x0200 } }
+], palette = [[60, 16], [61, 512]] }
 expected = { outcome = "Applied", state = { places = [
     { effect = "Solo", shown = 1, left = 2 }, { effect = "Solo", shown = 1, left = 2 },
     {}, { effect = "Solo", shown = 1, left = 2 },
     { effect = "Solo", shown = 1, left = 2 }, { effect = "Solo", shown = 1, left = 2 },
     { effect = "Solo", shown = 1, left = 2 }, { effect = "Solo", shown = 1, left = 2 },
-], palette = { 40 = 0, 60 = 0x0010, 61 = 0x0200 } } }
+], palette = [[40, 0], [60, 16], [61, 512]] } }
 
 [[vector]]
 id = "C-stop-all"
 source = "constructed"
 entries = ["EffectStarts"]
 requests = [{ kind = "StopAll" }]
-before = { places = [{ effect = "Beacon", shown = 1, left = 0 }, { effect = "Glow", shown = 3, left = 1 }, { effect = "Solo", shown = 1, left = 0 }], palette = { 40 = 0x7C00, 60 = 1, 200 = 8, 201 = 256, 202 = 8192 } }
-expected = { outcome = "Applied", state = { places = [], palette = { 40 = 0x7C00, 60 = 1, 200 = 8, 201 = 256, 202 = 8192 } } }
+before = { places = [{ effect = "Beacon", shown = 1, left = 0 }, { effect = "Glow", shown = 3, left = 1 }, { effect = "Solo", shown = 1, left = 0 }], palette = [[40, 31744], [60, 1], [200, 8], [201, 256], [202, 8192]] }
+expected = { outcome = "Applied", state = { places = [], palette = [[40, 31744], [60, 1], [200, 8], [201, 256], [202, 8192]] } }
 
 [[vector]]
 id = "C-later-place-shows"
 source = "constructed"
 entries = ["SampleShows"]
-before = { places = [{ effect = "Beacon", shown = 1, left = 0 }, { effect = "Flash", shown = 0, left = 0 }], palette = { 40 = 0 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 2, left = 0 }, { effect = "Flash", shown = 1, left = 1 }], palette = { 40 = 0x7FFF } } }
+before = { places = [{ effect = "Beacon", shown = 1, left = 0 }, { effect = "Flash", shown = 0, left = 0 }], palette = [[40, 0]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 2, left = 0 }, { effect = "Flash", shown = 1, left = 1 }], palette = [[40, 32767]] } }
 
 [[vector]]
 id = "C-earlier-shows-over-holding"
 source = "constructed"
 entries = ["SampleShows"]
-before = { places = [{ effect = "Beacon", shown = 2, left = 0 }, { effect = "Flash", shown = 1, left = 1 }], palette = { 40 = 0x7FFF } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 1, left = 0 }, { effect = "Flash", shown = 1, left = 0 }], palette = { 40 = 0x7C00 } } }
+before = { places = [{ effect = "Beacon", shown = 2, left = 0 }, { effect = "Flash", shown = 1, left = 1 }], palette = [[40, 32767]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 1, left = 0 }, { effect = "Flash", shown = 1, left = 0 }], palette = [[40, 31744]] } }
 
 [[vector]]
 id = "C-single-starts-over"
 source = "constructed"
 entries = ["AfterTheLastSample"]
-before = { places = [{ effect = "Solo", shown = 1, left = 0 }], palette = { 60 = 1 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Solo", shown = 1, left = 3 }], palette = { 60 = 0x0010 } } }
+before = { places = [{ effect = "Solo", shown = 1, left = 0 }], palette = [[60, 1]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Solo", shown = 1, left = 3 }], palette = [[60, 16]] } }
 
 [[vector]]
 id = "C-single-ends"
 source = "constructed"
 entries = ["AfterTheLastSample"]
-before = { places = [{ effect = "OneShot", shown = 1, left = 0 }], palette = { 61 = 0x0200 } }
-expected = { outcome = "Applied", state = { places = [], palette = { 61 = 0x0200 } } }
+before = { places = [{ effect = "OneShot", shown = 1, left = 0 }], palette = [[61, 512]] }
+expected = { outcome = "Applied", state = { places = [], palette = [[61, 512]] } }
 
 [[vector]]
 id = "C-start-then-stop"
 source = "constructed"
 entries = ["EffectStarts"]
 requests = [{ kind = "Start", effect = "Long" }, { kind = "StopAll" }]
-before = { places = [{ effect = "Solo", shown = 1, left = 2 }], palette = { 10 = 5, 60 = 0x0010 } }
-expected = { outcome = "Applied", state = { places = [], palette = { 10 = 5, 60 = 0x0010 } } }
+before = { places = [{ effect = "Solo", shown = 1, left = 2 }], palette = [[10, 5], [60, 16]] }
+expected = { outcome = "Applied", state = { places = [], palette = [[10, 5], [60, 16]] } }
 
 [[vector]]
 id = "C-two-starts"
 source = "constructed"
 entries = ["EffectStarts", "SampleShows"]
 requests = [{ kind = "Start", effect = "Long" }, { kind = "Start", effect = "Wide" }]
-before = { places = [{}, { effect = "Solo", shown = 1, left = 2 }], palette = { 60 = 0x0010 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Long", shown = 1, left = 4 }, { effect = "Solo", shown = 1, left = 1 }, { effect = "Wide", shown = 1, left = 0 }], palette = { 10 = 0x1111, 60 = 0x0010, 250 = 1, 251 = 2, 252 = 3, 253 = 4, 254 = 5, 255 = 6 } } }
+before = { places = [{}, { effect = "Solo", shown = 1, left = 2 }], palette = [[60, 16]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Long", shown = 1, left = 4 }, { effect = "Solo", shown = 1, left = 1 }, { effect = "Wide", shown = 1, left = 0 }], palette = [[10, 4369], [60, 16], [250, 1], [251, 2], [252, 3], [253, 4], [254, 5], [255, 6]] } }
 
 [[vector]]
 id = "C-unknown-refuses-cut"
@@ -363,35 +363,35 @@ source = "constructed"
 entries = ["RefusedInput"]
 requests = [{ kind = "StopAll" }, { kind = "Start", effect = "Missing" }]
 expected = { outcome = "Unsupported" }
-before = { places = [{ effect = "Beacon", shown = 1, left = 0 }], palette = { 40 = 0x7C00 } }
+before = { places = [{ effect = "Beacon", shown = 1, left = 0 }], palette = [[40, 31744]] }
 
 [[vector]]
 id = "C-restore-unknown-effect"
 source = "constructed"
 entries = ["RefusedInput"]
 expected = { outcome = "Unsupported" }
-before = { places = [{ effect = "Missing", shown = 1, left = 0 }], palette = { 40 = 0x7C00 } }
+before = { places = [{ effect = "Missing", shown = 1, left = 0 }], palette = [[40, 31744]] }
 
 [[vector]]
 id = "C-restore-shown-above-count"
 source = "constructed"
 entries = ["RefusedInput"]
 expected = { outcome = "Unsupported" }
-before = { places = [{ effect = "Beacon", shown = 3, left = 0 }], palette = { 40 = 0x7C00 } }
+before = { places = [{ effect = "Beacon", shown = 3, left = 0 }], palette = [[40, 31744]] }
 
 [[vector]]
 id = "C-restore-held-before-first"
 source = "constructed"
 entries = ["RefusedInput"]
 expected = { outcome = "Unsupported" }
-before = { places = [{ effect = "Long", shown = 0, left = 2 }], palette = { 10 = 5 } }
+before = { places = [{ effect = "Long", shown = 0, left = 2 }], palette = [[10, 5]] }
 
 [[vector]]
 id = "C-restore-held-past-duration"
 source = "constructed"
 entries = ["RefusedInput"]
 expected = { outcome = "Unsupported" }
-before = { places = [{ effect = "Long", shown = 1, left = 5 }], palette = { 10 = 0x1111 } }
+before = { places = [{ effect = "Long", shown = 1, left = 5 }], palette = [[10, 4369]] }
 
 [[vector]]
 id = "C-two-frames"
@@ -399,16 +399,16 @@ source = "constructed"
 entries = ["SampleShows", "EffectStarts"]
 requests = [{ kind = "Start", effect = "Beacon" }]
 frames = 2
-before = { places = [], palette = { 40 = 0 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 2, left = 0 }], palette = { 40 = 0x03E0 } } }
+before = { places = [], palette = [[40, 0]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 2, left = 0 }], palette = [[40, 992]] } }
 
 [[vector]]
 id = "C-first-of-two-free"
 source = "constructed"
 entries = ["EffectStarts", "SampleShows"]
 requests = [{ kind = "Start", effect = "Long" }]
-before = { places = [{ effect = "Beacon", shown = 1, left = 0 }, {}, { effect = "Solo", shown = 1, left = 2 }, {}], palette = { 40 = 0x7C00, 60 = 0x0010 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 2, left = 0 }, { effect = "Long", shown = 1, left = 4 }, { effect = "Solo", shown = 1, left = 1 }, {}], palette = { 10 = 0x1111, 40 = 0x03E0, 60 = 0x0010 } } }
+before = { places = [{ effect = "Beacon", shown = 1, left = 0 }, {}, { effect = "Solo", shown = 1, left = 2 }, {}], palette = [[40, 31744], [60, 16]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Beacon", shown = 2, left = 0 }, { effect = "Long", shown = 1, left = 4 }, { effect = "Solo", shown = 1, left = 1 }, {}], palette = [[10, 4369], [40, 992], [60, 16]] } }
 
 [[vector]]
 id = "C-unknown-after-start"
@@ -416,7 +416,7 @@ source = "constructed"
 entries = ["RefusedInput"]
 requests = [{ kind = "Start", effect = "Long" }, { kind = "Start", effect = "Missing" }]
 expected = { outcome = "Unsupported" }
-before = { places = [{ effect = "Beacon", shown = 1, left = 0 }], palette = { 10 = 5, 40 = 0x7C00 } }
+before = { places = [{ effect = "Beacon", shown = 1, left = 0 }], palette = [[10, 5], [40, 31744]] }
 
 [[vector]]
 id = "C-restore-past-places"
@@ -426,22 +426,22 @@ expected = { outcome = "Unsupported" }
 before = { places = [
     {}, {}, {}, {}, {}, {}, {}, {},
     { effect = "Beacon", shown = 1, left = 0 },
-], palette = { 40 = 0x7C00 } }
+], palette = [[40, 31744]] }
 
 [[vector]]
 id = "C-max-show-hold"
 source = "constructed"
 entries = ["EffectStarts", "SampleShows"]
 requests = [{ kind = "Start", effect = "Longest" }]
-before = { places = [], palette = { 100 = 0 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Longest", shown = 1, left = 65534 }], palette = { 100 = 31 } } }
+before = { places = [], palette = [[100, 0]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Longest", shown = 1, left = 65534 }], palette = [[100, 31]] } }
 
 [[vector]]
 id = "C-max-show-counts"
 source = "constructed"
 entries = ["SampleShows"]
-before = { places = [{ effect = "Longest", shown = 1, left = 65534 }], palette = { 100 = 0 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Longest", shown = 1, left = 65533 }], palette = { 100 = 0 } } }
+before = { places = [{ effect = "Longest", shown = 1, left = 65534 }], palette = [[100, 0]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Longest", shown = 1, left = 65533 }], palette = [[100, 0]] } }
 
 [[vector]]
 id = "C-replace-on-lag"
@@ -449,22 +449,22 @@ source = "constructed"
 entries = ["EffectStarts", "SampleShows"]
 requests = [{ kind = "ReplaceActive", effect = "Long" }]
 frames = 0
-before = { places = [{ effect = "Beacon", shown = 1, left = 0 }, { effect = "Solo", shown = 1, left = 0 }], palette = { 10 = 5, 40 = 2, 60 = 3 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Long", shown = 0, left = 0 }], palette = {} } }
+before = { places = [{ effect = "Beacon", shown = 1, left = 0 }, { effect = "Solo", shown = 1, left = 0 }], palette = [[10, 5], [40, 2], [60, 3]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Long", shown = 0, left = 0 }], palette = [] } }
 
 [[vector]]
 id = "C-show-original-colours"
 source = "constructed"
 entries = ["SampleShows", "AfterTheLastSample"]
-before = { places = [{ effect = "OriginalColours", shown = 1, left = 0 }], palette = { 253 = 7 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "OriginalColours", shown = 1, left = 2 }], palette = { 254 = 8, 255 = 16 } } }
+before = { places = [{ effect = "OriginalColours", shown = 1, left = 0 }], palette = [[253, 7]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "OriginalColours", shown = 1, left = 2 }], palette = [[254, 8], [255, 16]] } }
 
 [[vector]]
 id = "C-show-replacement-colours"
 source = "constructed"
 entries = ["SampleShows", "AfterTheLastSample"]
-before = { places = [{ effect = "ReplacementColours", shown = 1, left = 0 }], palette = { 253 = 7 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "ReplacementColours", shown = 1, left = 2 }], palette = { 254 = 2, 255 = 4 } } }
+before = { places = [{ effect = "ReplacementColours", shown = 1, left = 0 }], palette = [[253, 7]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "ReplacementColours", shown = 1, left = 2 }], palette = [[254, 2], [255, 4]] } }
 
 [[vector]]
 id = "C-unknown-replacement"
@@ -473,7 +473,7 @@ entries = ["RefusedInput"]
 requests = [{ kind = "Start", effect = "Long" }, { kind = "ReplaceActive", effect = "Missing" }]
 frames = 0
 expected = { outcome = "Unsupported" }
-before = { places = [{ effect = "Solo", shown = 1, left = 2 }], palette = { 60 = 17 } }
+before = { places = [{ effect = "Solo", shown = 1, left = 2 }], palette = [[60, 17]] }
 
 [[vector]]
 id = "C-narrower-show"
@@ -481,5 +481,5 @@ source = "constructed"
 entries = ["SampleShows"]
 requests = [{ kind = "Start", effect = "Narrowing" }]
 frames = 2
-before = { places = [], palette = { 252 = 3 } }
-expected = { outcome = "Applied", state = { places = [{ effect = "Narrowing", shown = 2, left = 1 }], palette = { 253 = 9, 254 = 5, 255 = 6 } } }
+before = { places = [], palette = [[252, 3]] }
+expected = { outcome = "Applied", state = { places = [{ effect = "Narrowing", shown = 2, left = 1 }], palette = [[253, 9], [254, 5], [255, 6]] } }

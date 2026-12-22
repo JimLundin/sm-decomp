@@ -1,192 +1,132 @@
 #![cfg(test)]
 
-use core::num;
-
-use rooms::intro_rooms::state::{CollisionGrid, DemoPad, GridSize, IntroActor, RoomStart};
+use rooms::intro_rooms::state::{CollisionGrid, DemoPad, IntroActor, RoomStart};
 use rooms::intro_rooms::{RoomCue, place_samus_in_intro_room, show_intro_room};
 use serde::Deserialize;
-use types::room_cell::{CellKind, DoorMark, DoorPlace, Mark, RoomCell, RoomMarkFlag, StandInWay};
-use types::supplies::{Ammo, Selectable};
-use types::{Buttons, Flip, Look, Pair, Picture, Position, Px, button, fixed};
+use types::supplies::Selectable;
+use types::{Buttons, Position, button};
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Vector {
-    id: String,
-    source: String,
-    entries: Vec<String>,
-    before: Side,
-    input: Option<Input>,
-    after: Side,
+#[serde(untagged)]
+enum Vector {
+    Room(Case<CollisionGrid, Option<Opening>, Show>),
+    Placement(Case<Actor, Placement, Place>),
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Side {
-    size: Option<[u16; 2]>,
-    cells: Option<Vec<String>>,
-    marks: Option<Vec<String>>,
-    centre: Option<[u16; 4]>,
-    previous: Option<[u16; 4]>,
-    selection: Option<String>,
-    pad: Option<Pad>,
+struct Case<State, Input, Entry> {
+    id: String,
+    #[serde(rename = "source")]
+    _source: Source,
+    #[serde(rename = "entries")]
+    _entries: [Entry; 1],
+    before: State,
+    input: Input,
+    after: State,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Source {
+    Constructed,
+    Oracle,
+}
+
+#[derive(Deserialize)]
+enum Show {
+    ShowIntroRoom,
+}
+
+#[derive(Deserialize)]
+enum Place {
+    PlaceSamusInIntroRoom,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Opening {
+    start: RoomStart,
+    content: CollisionGrid,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Placement {
+    start: RoomStart,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Actor {
+    centre: Position,
+    previous: Position,
+    selection: Item,
+    pad: Pad,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Item {
+    Selected(Selectable),
+    Empty(NoItem),
+}
+
+#[derive(Deserialize)]
+enum NoItem {
+    None,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Pad {
-    held: Vec<String>,
-    new: Vec<String>,
+    held: Vec<Control>,
+    new: Vec<Control>,
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Input {
-    start: String,
-    size: Option<[u16; 2]>,
-    cells: Option<Vec<String>>,
+enum Control {
+    Left,
+    Right,
+    B,
+    X,
 }
 
-fn start(name: &str) -> RoomStart {
-    match name {
-        "fight" => RoomStart::Fight,
-        "discovery" => RoomStart::Discovery,
-        other => panic!("unknown start {other}"),
-    }
-}
-
-const fn size([columns, rows]: [u16; 2]) -> GridSize {
-    GridSize { columns, rows }
-}
-
-fn cell(name: &str, mark: Mark) -> RoomCell {
-    let (kind, picture, flip) = match name {
-        "stand-in-look" => (CellKind::StandIn(StandInWay::Across), 31, Flip::Across),
-        "spike-look" => (CellKind::Spikes, 32, Flip::Down),
-        "grapple-look" => (CellKind::GrappleBlock, 33, Flip::Both),
-        _ => return lettered_cell(name, mark),
-    };
-    RoomCell {
-        kind,
-        mark,
-        look: Look {
-            picture: Picture::new(picture).unwrap(),
-            flip,
-        },
-    }
-}
-
-fn lettered_cell(name: &str, mark: Mark) -> RoomCell {
-    let [letter] = name.as_bytes() else {
-        panic!("unknown cell {name}")
-    };
-    let kind = match letter {
-        b'a' | b'h' | b'y' => CellKind::Air,
-        b'b' | b'i' | b'z' => CellKind::Solid,
-        b'c' | b'p' | b'x' => CellKind::Door,
-        b'd' | b'g' | b'q' | b'u' | b'w' => CellKind::PlainAir,
-        b'e' | b'r' => CellKind::Spikes,
-        b'f' | b's' | b't' => CellKind::AirWithSpikes,
-        _ => panic!("unknown cell {name}"),
-    };
-    RoomCell {
-        kind,
-        mark,
-        look: Look::unflipped(Picture::new(u16::from(*letter)).unwrap()),
-    }
-}
-
-fn mark(name: &str) -> Mark {
-    match name {
-        "neutral" => Mark::Number(0),
-        "one" => Mark::Number(1),
-        "two" => Mark::Number(2),
-        "reach-mark" => Mark::Reach(-2),
-        "door-mark" => Mark::Door(DoorMark {
-            door: DoorPlace(5),
-            flag: RoomMarkFlag::Set,
-        }),
-        other => panic!("unknown mark {other}"),
-    }
-}
-
-fn grid(side: &Side) -> CollisionGrid {
-    let cells = side.cells.as_ref().expect("cells");
-    let marks = side.marks.as_ref().expect("marks");
-    assert_eq!(cells.len(), marks.len(), "one mark per backed cell");
-    CollisionGrid {
-        size: size(side.size.expect("size")),
-        cells: cells
-            .iter()
-            .zip(marks)
-            .map(|(c, m)| cell(c, mark(m)))
-            .collect(),
-    }
-}
-
-fn position([x, x_fraction, y, y_fraction]: [u16; 4]) -> Position {
-    Pair {
-        x: fixed(Px::from(num::Wrapping(x)), x_fraction),
-        y: fixed(Px::from(num::Wrapping(y)), y_fraction),
-    }
-}
-
-fn selection(name: &str) -> Option<Selectable> {
-    match name {
-        "None" => None,
-        "Missiles" => Some(Selectable::Ammo(Ammo::Missiles)),
-        other => panic!("unknown selection {other}"),
-    }
-}
-
-fn buttons(names: &[String]) -> Buttons {
-    Buttons(names.iter().fold(0, |set, name| {
-        let one = match name.as_str() {
-            "Left" => button::LEFT,
-            "Right" => button::RIGHT,
-            "B" => button::RUN,
-            "X" => button::SHOOT,
-            other => panic!("unknown button {other}"),
+fn buttons(controls: &[Control]) -> Buttons {
+    controls.iter().fold(Buttons::default(), |held, control| {
+        let press = match control {
+            Control::Left => button::LEFT,
+            Control::Right => button::RIGHT,
+            Control::B => button::RUN,
+            Control::X => button::SHOOT,
         };
-        set | one.0
-    }))
-}
-
-fn actor(side: &Side) -> IntroActor {
-    let pad = side.pad.as_ref().expect("pad");
-    IntroActor {
-        centre: position(side.centre.expect("centre")),
-        previous: position(side.previous.expect("previous")),
-        selection: selection(side.selection.as_deref().expect("selection")),
-        pad: DemoPad {
-            held: buttons(&pad.held),
-            pressed: buttons(&pad.new),
-        },
-    }
-}
-
-const LOADED_MARK: Mark = Mark::Number(3);
-
-fn content(vector: &Vector) -> Option<(RoomStart, CollisionGrid)> {
-    vector.input.as_ref().map(|input| {
-        let content = CollisionGrid {
-            size: size(input.size.expect("input size")),
-            cells: input
-                .cells
-                .iter()
-                .flatten()
-                .map(|c| cell(c, LOADED_MARK))
-                .collect(),
-        };
-        (start(&input.start), content)
+        Buttons(held.0 | press.0)
     })
 }
 
-fn room_after(vector: &Vector, show: fn(&mut CollisionGrid, RoomCue<'_>)) -> CollisionGrid {
-    let mut room = grid(&vector.before);
-    let opening = content(vector);
-    let cue = match &opening {
-        Some((start, content)) => RoomCue::Opens {
+impl Actor {
+    fn actor(&self) -> IntroActor {
+        IntroActor {
+            centre: self.centre,
+            previous: self.previous,
+            selection: match self.selection {
+                Item::Selected(selection) => Some(selection),
+                Item::Empty(NoItem::None) => None,
+            },
+            pad: DemoPad {
+                held: buttons(&self.pad.held),
+                pressed: buttons(&self.pad.new),
+            },
+        }
+    }
+}
+
+type RoomCase = Case<CollisionGrid, Option<Opening>, Show>;
+
+fn room_after(case: &RoomCase, show: fn(&mut CollisionGrid, RoomCue<'_>)) -> CollisionGrid {
+    let mut room = case.before.clone();
+    let cue = match &case.input {
+        Some(Opening { start, content }) => RoomCue::Opens {
             start: *start,
             content,
         },
@@ -196,74 +136,63 @@ fn room_after(vector: &Vector, show: fn(&mut CollisionGrid, RoomCue<'_>)) -> Col
     room
 }
 
-fn run_room(vector: &Vector) {
-    let room = room_after(vector, show_intro_room);
-    let expected = grid(&vector.after);
-    assert_eq!(room.size, expected.size, "{}: size", vector.id);
-    assert_eq!(room.cells.len(), expected.cells.len(), "{}", vector.id);
-    for (i, (cell, want)) in room.cells.iter().zip(&expected.cells).enumerate() {
-        assert_eq!(cell.kind, want.kind, "{}: kind {i}", vector.id);
-        assert_eq!(cell.look, want.look, "{}: look {i}", vector.id);
-        assert_eq!(cell.mark, want.mark, "{}: mark {i}", vector.id);
-    }
-}
-
 fn show_looks_only(room: &mut CollisionGrid, cue: RoomCue<'_>) {
-    let kinds: Vec<CellKind> = room.cells.iter().map(|cell| cell.kind).collect();
+    let original = room.clone();
     show_intro_room(room, cue);
-    for (cell, kind) in room.cells.iter_mut().zip(kinds) {
-        cell.kind = kind;
+    for (index, cell) in room.cells.iter_mut().enumerate() {
+        cell.kind = original.cells[index].kind;
     }
-}
-
-fn room_vectors(vectors: &vector_file::NonEmpty<Vector>) -> impl Iterator<Item = &Vector> {
-    vectors
-        .iter()
-        .filter(|v| v.entries.iter().any(|e| e == "ShowIntroRoom"))
-}
-
-fn run_placement(vector: &Vector) {
-    let input = vector.input.as_ref().expect("input");
-    assert!(
-        input.size.is_none() && input.cells.is_none(),
-        "{}",
-        vector.id
-    );
-    let mut samus = actor(&vector.before);
-    place_samus_in_intro_room(&mut samus, start(&input.start));
-    assert_eq!(samus, actor(&vector.after), "{}", vector.id);
 }
 
 fn vectors() -> vector_file::NonEmpty<Vector> {
     vector_file::load_vectors("world-intro-rooms").expect("the vector file reads")
 }
 
+fn room_vectors(vectors: &vector_file::NonEmpty<Vector>) -> impl Iterator<Item = &RoomCase> {
+    vectors.iter().filter_map(|vector| match vector {
+        Vector::Room(case) => Some(case),
+        Vector::Placement(_) => None,
+    })
+}
+
 #[test]
 fn every_vector_passes() {
-    let vectors = vectors();
-    vector_file::for_each_case(&vectors, |vector| {
-        assert!(
-            ["constructed", "oracle"].contains(&vector.source.as_str()),
-            "{}: unknown source {}",
-            vector.id,
-            vector.source
-        );
-        let [name] = vector.entries.as_slice() else {
-            panic!("{}: one entry per vector", vector.id)
-        };
-        match name.as_str() {
-            "ShowIntroRoom" => run_room(vector),
-            "PlaceSamusInIntroRoom" => run_placement(vector),
-            other => panic!("{}: unknown entry {other}", vector.id),
+    for vector in vectors() {
+        match vector {
+            Vector::Room(case) => assert_eq!(
+                room_after(&case, show_intro_room),
+                case.after,
+                "{}",
+                case.id
+            ),
+            Vector::Placement(case) => {
+                let mut samus = case.before.actor();
+                place_samus_in_intro_room(&mut samus, case.input.start);
+                assert_eq!(samus, case.after.actor(), "{}", case.id);
+            }
         }
-    });
+    }
+}
+
+#[test]
+fn a_backed_cell_requires_its_own_mark() {
+    let input = vector_file::read("world-intro-rooms").unwrap();
+    let missing = input.replacen(", mark = { Number = 1 }", "", 1);
+    assert_ne!(missing, input);
+    assert!(toml::from_str::<File>(&missing).is_err());
+}
+
+#[derive(Deserialize)]
+struct File {
+    #[serde(rename = "vector")]
+    _cases: vector_file::NonEmpty<Vector>,
 }
 
 #[test]
 fn some_vector_holds_cells_of_different_kinds() {
     let vectors = vectors();
-    let mixed = room_vectors(&vectors).any(|vector| {
-        let cells = grid(&vector.before).cells;
+    let mixed = room_vectors(&vectors).any(|case| {
+        let cells = &case.before.cells;
         cells.iter().any(|cell| cell.kind != cells[0].kind)
     });
     assert!(mixed, "no vector's cells differ in kind");
@@ -272,8 +201,7 @@ fn some_vector_holds_cells_of_different_kinds() {
 #[test]
 fn a_model_copying_only_looks_fails_the_vectors() {
     let vectors = vectors();
-    let caught = room_vectors(&vectors)
-        .any(|vector| room_after(vector, show_looks_only) != grid(&vector.after));
+    let caught = room_vectors(&vectors).any(|case| room_after(case, show_looks_only) != case.after);
     assert!(
         caught,
         "the vectors pass a model that copies only the looks"

@@ -91,3 +91,13 @@ fn decoded_cases_require_a_first_entry_and_preserve_order() {
     assert_eq!((&cases).into_iter().copied().collect::<Vec<_>>(), [4, 2, 3]);
     assert_eq!(cases.into_iter().collect::<Vec<_>>(), [4, 2, 3]);
 }
+
+#[test]
+fn editing_cases_preserves_the_first_and_the_order() {
+    let mut cases = super::NonEmpty::try_from(vec![4_u8, 2, 3]).unwrap();
+    for case in &mut cases {
+        *case = case.strict_add(1);
+    }
+    assert_eq!(*cases.first(), 5);
+    assert_eq!(cases.into_iter().collect::<Vec<_>>(), [5, 3, 4]);
+}

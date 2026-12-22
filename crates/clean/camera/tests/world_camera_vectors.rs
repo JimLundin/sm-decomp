@@ -14,7 +14,7 @@ use types::{Facing, Fixed, Pair, Parts, ScreenKind, fixed};
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
-    vector: Vec<Vector>,
+    vector: vector_file::NonEmpty<Vector>,
     #[serde(default)]
     distance_vector: Vec<DistanceVector>,
     #[serde(default)]
@@ -28,7 +28,7 @@ struct Vector {
     source: Source,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    room: RoomShape,
+    room: CameraRoom,
     #[serde(default)]
     lead: LeadSetting,
     #[serde(default)]
@@ -45,7 +45,7 @@ struct Vector {
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct AdjustedRules {
-    extra: Option<Ps>,
+    extra: Option<Fixed>,
     ahead: Option<[u16; 2]>,
     push: Option<u16>,
     margin: Option<u16>,
@@ -55,7 +55,7 @@ impl AdjustedRules {
     fn rules(self) -> Rules {
         let mut rules = Rules::REFERENCE;
         if let Some(extra) = self.extra {
-            rules.extra = extra.0;
+            rules.extra = extra;
         }
         if let Some([right, left]) = self.ahead {
             rules.ahead = Leads {
@@ -85,9 +85,6 @@ struct DistanceVector {
     operation: Operation,
     before: u16,
     after: u16,
-    samus_y: Option<Ps>,
-    seen_y: Option<Ps>,
-    placed: Option<u16>,
 }
 
 #[derive(Deserialize)]
@@ -106,8 +103,13 @@ struct LeadVector {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 enum Operation {
-    Follow,
+    Follow {
+        samus_y: Fixed,
+        seen_y: Fixed,
+        placed: Option<u16>,
+    },
     Retain,
     Initialize,
 }
@@ -122,38 +124,24 @@ enum Source {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RoomShape {
-    screens: Vec<Screens>,
+    screens: vector_file::NonEmpty<Vec<ScreenKind>>,
     #[serde(default)]
-    below: Option<Screens>,
+    below: Vec<ScreenKind>,
     heights: [u16; 2],
 }
 
 #[derive(Deserialize)]
-#[serde(try_from = "String")]
-struct Screens(Vec<ScreenKind>);
-
-impl TryFrom<String> for Screens {
-    type Error = String;
-
-    fn try_from(screens: String) -> Result<Self, String> {
-        screens
-            .chars()
-            .map(|c| match c {
-                'C' => Ok(ScreenKind::Closed),
-                'O' => Ok(ScreenKind::Open),
-                'S' => Ok(ScreenKind::Short),
-                other => Err(format!("unknown screen {other}")),
-            })
-            .collect::<Result<_, _>>()
-            .map(Self)
-    }
+#[serde(try_from = "RoomShape")]
+struct CameraRoom {
+    room: Room,
+    screens: Vec<ScreenKind>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct State {
-    camera: [Ps; 2],
-    seen: [Ps; 2],
+    camera: Pair<Fixed>,
+    seen: Pair<Fixed>,
     #[serde(default)]
     vertical_fraction: u16,
     #[serde(default)]
@@ -163,8 +151,8 @@ struct State {
 impl State {
     fn camera(&self, lead: LeadSetting) -> Camera {
         Camera::restore(
-            ViewPosition(pair(self.camera)),
-            RememberedPosition(pair(self.seen)),
+            ViewPosition(self.camera),
+            RememberedPosition(self.seen),
             VerticalFraction(self.vertical_fraction),
             lead,
         )
@@ -175,7 +163,7 @@ impl State {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SamusShape {
-    position: [Ps; 2],
+    position: Pair<Fixed>,
     facing: Facing,
     #[serde(default)]
     skid: Travel,
@@ -213,7 +201,7 @@ impl SamusShape {
             ascent: self.ascent,
         };
         Samus {
-            position: pair(self.position),
+            position: self.position,
             facing: self.facing,
             motion: if self.motion == MotionGate::Held {
                 Motion::Held
@@ -244,58 +232,32 @@ impl SamusShape {
     }
 }
 
-#[derive(Deserialize, Clone, Copy)]
-#[serde(try_from = "String")]
-struct Ps(Fixed);
+impl TryFrom<RoomShape> for CameraRoom {
+    type Error = &'static str;
 
-impl TryFrom<String> for Ps {
-    type Error = String;
-
-    fn try_from(s: String) -> Result<Self, String> {
-        let four_hex_digits = |p: &str| p.len() == 4 && p.chars().all(|c| c.is_ascii_hexdigit());
-        let part = |p: &str| u16::from_str_radix(p, 16).ok();
-        s.split_once('.')
-            .filter(|&(p, sub)| four_hex_digits(p) && four_hex_digits(sub))
-            .and_then(|(p, sub)| Some(fixed(num::Wrapping(part(p)?), part(sub)?)))
-            .map(Self)
-            .ok_or_else(|| format!("not a P.S quantity: {s}"))
-    }
-}
-
-const fn pair([x, y]: [Ps; 2]) -> Pair<Fixed> {
-    Pair { x: x.0, y: y.0 }
-}
-
-impl RoomShape {
-    fn room(self) -> (Room, Vec<ScreenKind>) {
-        let width = match self.screens.as_slice() {
-            [first, ..] => first.0.len(),
-            [] => 0,
-        };
-        assert!(
-            self.screens.iter().all(|row| row.0.len() == width),
-            "rows of one width"
-        );
+    fn try_from(shape: RoomShape) -> Result<Self, Self::Error> {
+        let width = shape.screens.first().len();
+        if shape.screens.iter().any(|row| row.len() != width) {
+            return Err("room rows differ in width");
+        }
         let size = Pair {
             x: width,
-            y: self.screens.len(),
+            y: shape.screens.len(),
         };
-        let below = self.below.map(|b| b.0).unwrap_or_default();
-        let screens: Vec<_> = self
+        let screens: Vec<_> = shape
             .screens
             .into_iter()
-            .flat_map(|row| row.0)
-            .chain(below)
+            .flatten()
+            .chain(shape.below)
             .collect();
-        let [while_not_rising, while_rising] = self.heights;
+        let [while_not_rising, while_rising] = shape.heights;
         let heights = Heights {
             while_not_rising: num::Wrapping(while_not_rising),
             while_rising: num::Wrapping(while_rising),
         };
-        (
-            Room::new(screens.len(), size, heights).expect("a valid room"),
-            screens,
-        )
+        let room =
+            Room::new(screens.len(), size, heights).map_err(|_| "invalid room dimensions")?;
+        Ok(Self { room, screens })
     }
 }
 
@@ -326,7 +288,7 @@ fn run(v: Vector) -> (String, Result<(), String>) {
         matches!(source, Source::Constructed),
         "{id}: full frames are constructed"
     );
-    let (room, screens) = room.room();
+    let CameraRoom { room, screens } = room;
     let frame = Frame {
         samus: samus.samus(),
         room: &room,
@@ -410,7 +372,10 @@ fn run_distance(v: DistanceVector) -> (String, Result<(), String>) {
     let view = ViewPosition(Pair { x: zero, y: zero });
     let remembered = RememberedPosition(Pair {
         x: zero,
-        y: v.seen_y.unwrap_or(Ps(zero)).0,
+        y: match v.operation {
+            Operation::Follow { seen_y, .. } => seen_y,
+            Operation::Retain | Operation::Initialize => zero,
+        },
     });
     let camera = Camera::restore(
         view,
@@ -419,7 +384,9 @@ fn run_distance(v: DistanceVector) -> (String, Result<(), String>) {
         LeadSetting::Ahead,
     );
     let got = match v.operation {
-        Operation::Follow => {
+        Operation::Follow {
+            samus_y, placed, ..
+        } => {
             let room = Room::new(
                 1,
                 Pair { x: 1, y: 1 },
@@ -429,18 +396,17 @@ fn run_distance(v: DistanceVector) -> (String, Result<(), String>) {
                 },
             )
             .unwrap();
-            assert!(v.seen_y.is_some(), "following needs remembered y");
             camera.step(
                 &Rules::REFERENCE,
                 &Frame {
                     samus: Samus {
                         position: Pair {
                             x: zero,
-                            y: v.samus_y.unwrap().0,
+                            y: samus_y,
                         },
                         facing: Facing::Right,
                         motion: Motion::Runs(MotionOutputs {
-                            placed: v.placed.map(PlacementY),
+                            placed: placed.map(PlacementY),
                             turns: TurnsRound::default(),
                             leap: Travel::WithFacing,
                             ascent: Ascent::NotRising,
@@ -516,10 +482,10 @@ const ONE: &str = r#"
 id = "one"
 source = "constructed"
 entries = ["Settling"]
-room = { screens = ["O"], heights = [104, 150] }
-before = { camera = ["0000.0000", "0000.0000"], seen = ["0000.0000", "0000.0000"] }
-samus = { position = ["0000.0000", "0000.0000"], facing = "Right" }
-after = { camera = ["0000.0000", "0000.0000"], seen = ["0000.0000", "0000.0000"] }
+room = { screens = [["Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0x0000_0000 }, seen = { x = 0x0000_0000, y = 0x0000_0000 } }
+samus = { position = { x = 0x0000_0000, y = 0x0000_0000 }, facing = "Right" }
+after = { camera = { x = 0x0000_0000, y = 0x0000_0000 }, seen = { x = 0x0000_0000, y = 0x0000_0000 } }
 "#;
 
 #[test]
@@ -534,7 +500,9 @@ fn a_key_or_a_name_the_shape_doesnt_know_fails_the_read() {
         ("facing = \"Right\"", "facing = \"Right\", extra = 1"),
         ("after = { camera", "after = { extra = 1, camera"),
         ("\"constructed\"", "\"unknown\""),
-        ("[\"O\"]", "[\"X\"]"),
+        ("[[\"Open\"]]", "[[\"X\"]]"),
+        ("[[\"Open\"]]", "[[\"Open\"], []]"),
+        ("[[\"Open\"]]", "[]"),
         ("\"Right\"", "\"Up\""),
         (
             "facing = \"Right\"",
@@ -551,10 +519,11 @@ fn a_key_or_a_name_the_shape_doesnt_know_fails_the_read() {
         ),
         ("source", "lead_set = \"Far\"\nsource"),
         ("source", "lead = \"Far\"\nsource"),
-        ("\"0000.0000\"", "\"0.0\""),
+        ("0x0000_0000", "\"0000.0000\""),
+        ("0x0000_0000", "0x1_0000_0000"),
         (
             "source",
-            "rules = { extra = \"0001.0000\", unknown = 1 }\nsource",
+            "rules = { extra = 0x0001_0000, unknown = 1 }\nsource",
         ),
         ("source", "rules = { extra = \"0.0\" }\nsource"),
         ("facing = \"Right\"", "facing = \"Right\", placed = 65536"),

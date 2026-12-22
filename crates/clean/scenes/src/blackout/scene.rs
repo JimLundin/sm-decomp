@@ -59,7 +59,7 @@ pub enum RoomWork {
     Locked(LockedStatusBar),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum PassSprite {
     Countdown,
     StandingPicture,

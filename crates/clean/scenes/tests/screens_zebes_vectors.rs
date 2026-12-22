@@ -1,87 +1,25 @@
 #![cfg(test)]
 
-use std::collections::BTreeMap;
-
-use enum_map::EnumMap;
 use render::colour_effects::ColourEffectRef;
 use render::light::{FadeCount, Level, ScreenLight};
-use render::plane::{PlaneAngle, PlanePose, PlaneZoom, transform};
+use render::plane::{PlanePose, transform};
 use scenes::zebes::content::{
-    CaptionContent, CaptionHolds, DrawingPages, PageRefs, PaletteRef, PixelPoint, PlacedPicture,
-    PlanetPictures, SpriteGraphicsRef, SpritePictureRef, StarField, SubtitleChoice,
-    TileGraphicsRef, TileMapRef, ZebesScene,
+    DrawingPages, PixelPoint, SpritePictureRef, StarField, SubtitleChoice, ZebesScene,
 };
 use scenes::zebes::{
     CaptionAge, ColourEffectRequest, FrameAdvance, MosaicWidth, PictureMotion, PlacedPictures,
-    QuarterBeat, Rules, StartingPalette, UpwardSpeed, ZebesPicture, ZebesReport, ZebesStage,
-    ZebesState, ZebesView,
+    QuarterBeat, Rules, StartingPalette, ZebesPicture, ZebesReport, ZebesStage, ZebesState,
+    ZebesView,
 };
 use serde::Deserialize;
 use types::program::Frames;
-use types::{Fixed, Pair, Parts};
-
-const NAMES: [&str; 23] = [
-    "Grid",
-    "FlatTiles",
-    "Scout",
-    "ShipTiles",
-    "NightSky",
-    "AmberPulse",
-    "Planet",
-    "UpperLeft",
-    "UpperRight",
-    "LowerLeft",
-    "LowerRight",
-    "English",
-    "Japanese",
-    "PlanetPalette",
-    "UpperLeftPalette",
-    "UpperRightPalette",
-    "LowerLeftPalette",
-    "LowerRightPalette",
-    "EnglishPalette",
-    "JapanesePalette",
-    "CaptionBrightening",
-    "CaptionDimming",
-    "Spare",
-];
-
-const STAR_LABELS: [(&str, StarField); 4] = [
-    ("UpperLeft", StarField::First),
-    ("UpperRight", StarField::Second),
-    ("LowerLeft", StarField::Third),
-    ("LowerRight", StarField::Fourth),
-];
-
-const SHIP_ORIGIN: PixelPoint = PixelPoint { x: 64, y: 48 };
+use types::{Pair, Parts};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
-    scene: SampleScene,
-    vector: Vec<Vector>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SampleScene {
-    places: BTreeMap<String, [i16; 2]>,
-    last_field: String,
-    engine_accent: String,
-    graphics: PageNames,
-    holds: [u16; 4],
-    english: [i16; 2],
-    japanese: [i16; 2],
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct PageNames {
-    flat_map: String,
-    flat_tiles: String,
-    ship_map: String,
-    ship_tiles: String,
-    sprite_graphics: String,
+    scene: ZebesScene,
+    vector: vector_file::NonEmpty<Vector>,
 }
 
 #[derive(Deserialize)]
@@ -96,7 +34,7 @@ struct Vector {
     output: Option<Output>,
     subtitles: Option<SubtitleChoice>,
     rules: Option<VectorRules>,
-    last_field: Option<String>,
+    last_field: Option<StarField>,
 }
 
 #[derive(Deserialize)]
@@ -108,23 +46,23 @@ struct VectorRules {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Snapshot {
-    stage: String,
-    view: Option<String>,
+    stage: Stage,
+    view: Option<ZebesView>,
     level: Option<u8>,
     block: Option<u8>,
     beat: Option<u8>,
     fade: Option<u8>,
     age: Option<u16>,
     hold: Option<u16>,
-    pose: Option<[Number; 4]>,
-    pictures: Option<BTreeMap<String, [Number; 3]>>,
+    pose: Option<PlanePose>,
+    pictures: Option<PictureList>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Output {
-    events: Option<Vec<String>>,
-    install: Option<PageNames>,
+    events: Option<Vec<CaptionEvent>>,
+    install: Option<DrawingPages>,
     palette_replace: Option<PaletteReplace>,
     handoff: Option<LandingHandoff>,
     matrix: Option<[i32; 4]>,
@@ -140,123 +78,68 @@ enum LandingHandoff {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PaletteReplace {
-    effect: String,
+    effect: ColourEffectRef,
     starting_palette: StartingPalette,
 }
 
-#[derive(Clone, Copy, Deserialize)]
-#[serde(untagged)]
-enum Number {
-    Whole(i64),
-    Decimal(f64),
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum Stage {
+    Pending,
+    Revealing,
+    Caption,
+    Rightward,
+    Banking,
+    Leftward,
+    Still,
+    Sliding,
+    Leaving,
+    Complete,
 }
 
-impl Number {
-    fn in_65536ths(self) -> i32 {
-        let scaled = match self {
-            Self::Whole(whole) => whole.checked_mul(65_536).unwrap(),
-            Self::Decimal(decimal) => format!("{}", decimal * 65_536.0)
-                .parse()
-                .expect("a position is a whole number of 65,536ths"),
-        };
-        i32::try_from(scaled).expect("a position fits")
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+enum CaptionEvent {
+    CaptionBrightens,
+    CaptionDims,
+}
 
-    fn whole(self) -> i64 {
-        match self {
-            Self::Whole(whole) => whole,
-            Self::Decimal(decimal) => panic!("expected a whole number, got {decimal}"),
+#[derive(Deserialize)]
+#[serde(try_from = "Vec<(ZebesPicture, PictureMotion)>")]
+struct PictureList(PlacedPictures);
+
+impl TryFrom<Vec<(ZebesPicture, PictureMotion)>> for PictureList {
+    type Error = &'static str;
+
+    fn try_from(rows: Vec<(ZebesPicture, PictureMotion)>) -> Result<Self, Self::Error> {
+        pictures(rows).map(Self)
+    }
+}
+
+fn pictures(rows: Vec<(ZebesPicture, PictureMotion)>) -> Result<PlacedPictures, &'static str> {
+    let mut pictures = PlacedPictures::default();
+    for (key, motion) in rows {
+        if pictures[key].replace(motion).is_some() {
+            return Err("repeated picture");
         }
     }
+    Ok(pictures)
 }
 
-fn content_id(name: &str) -> u16 {
-    let Some(place) = NAMES.iter().position(|known| *known == name) else {
-        panic!("unknown content name {name}");
-    };
-    u16::try_from(place).unwrap()
-}
-
-fn label(name: &str) -> ZebesPicture {
-    match name {
-        "Planet" => ZebesPicture::Planet,
-        "English" => ZebesPicture::English,
-        "Japanese" => ZebesPicture::Japanese,
-        star => ZebesPicture::Stars(star_field(star)),
-    }
-}
-
-fn star_field(name: &str) -> StarField {
-    let Some((_, field)) = STAR_LABELS.iter().find(|(known, _)| *known == name) else {
-        panic!("unknown picture label {name}");
-    };
-    *field
+#[test]
+fn one_picture_cannot_have_two_motions() {
+    let one = (ZebesPicture::Planet, PictureMotion::placed(point([1, 3])));
+    let other = (ZebesPicture::Planet, PictureMotion::placed(point([4, 5])));
+    assert!(PictureList::try_from(vec![one, other]).is_err());
+    assert!(PictureList::try_from(vec![one]).is_ok());
 }
 
 const fn point([x, y]: [i16; 2]) -> PixelPoint {
     PixelPoint { x, y }
 }
 
-fn placed(name: &str, anchor: [i16; 2]) -> PlacedPicture {
-    PlacedPicture {
-        picture: SpritePictureRef(content_id(name)),
-        palette: PaletteRef(content_id(&format!("{name}Palette"))),
-        anchor: point(anchor),
-    }
-}
-
-fn hold(frames: u16) -> std::num::NonZeroU16 {
-    std::num::NonZeroU16::new(frames).expect("a caption hold is positive")
-}
-
-fn pages(graphics: &PageNames) -> DrawingPages {
-    DrawingPages {
-        flat: PageRefs {
-            map: TileMapRef(content_id(&graphics.flat_map)),
-            graphics: TileGraphicsRef(content_id(&graphics.flat_tiles)),
-        },
-        ship: PageRefs {
-            map: TileMapRef(content_id(&graphics.ship_map)),
-            graphics: TileGraphicsRef(content_id(&graphics.ship_tiles)),
-        },
-        ship_origin: SHIP_ORIGIN,
-        sprite_graphics: SpriteGraphicsRef(content_id(&graphics.sprite_graphics)),
-    }
-}
-
-fn scene(sample: &SampleScene, last_field: Option<&str>) -> ZebesScene {
-    let star_fields = EnumMap::from_fn(|field| {
-        let (name, _) = STAR_LABELS.iter().find(|(_, f)| *f == field).unwrap();
-        placed(name, sample.places[*name])
-    });
-    let [hidden_lead, english_lead, full_caption, fading_caption] = sample.holds.map(hold);
-    ZebesScene {
-        pages: pages(&sample.graphics),
-        planet: PlanetPictures {
-            planet: placed("Planet", sample.places["Planet"]),
-            star_fields,
-            last_field: star_field(last_field.unwrap_or(&sample.last_field)),
-        },
-        caption: CaptionContent {
-            english: placed("English", sample.english),
-            japanese: Some(placed("Japanese", sample.japanese)),
-            holds: CaptionHolds {
-                hidden_lead,
-                english_lead,
-                full_caption,
-                fading_caption,
-            },
-            brightening: ColourEffectRef(content_id("CaptionBrightening")),
-            dimming: ColourEffectRef(content_id("CaptionDimming")),
-        },
-        engine_accent: ColourEffectRef(content_id(&sample.engine_accent)),
-    }
-}
-
 fn stage(snapshot: &Snapshot) -> ZebesStage {
-    match snapshot.stage.as_str() {
-        "Pending" => ZebesStage::Pending,
-        "Revealing" => ZebesStage::Revealing {
+    match snapshot.stage {
+        Stage::Pending => ZebesStage::Pending,
+        Stage::Revealing => ZebesStage::Revealing {
             fade: if snapshot.fade == Some(1) {
                 FadeCount::ONE
             } else {
@@ -264,28 +147,18 @@ fn stage(snapshot: &Snapshot) -> ZebesStage {
             },
             beat: QuarterBeat::new(snapshot.beat.unwrap_or(0)).unwrap(),
         },
-        "Caption" => ZebesStage::Caption {
+        Stage::Caption => ZebesStage::Caption {
             age: CaptionAge(snapshot.age.unwrap_or(0)),
         },
-        "Rightward" => ZebesStage::Rightward,
-        "Banking" => ZebesStage::Banking,
-        "Leftward" => ZebesStage::Leftward,
-        "Still" => ZebesStage::Still {
+        Stage::Rightward => ZebesStage::Rightward,
+        Stage::Banking => ZebesStage::Banking,
+        Stage::Leftward => ZebesStage::Leftward,
+        Stage::Still => ZebesStage::Still {
             hold: Frames::new(snapshot.hold.unwrap()).unwrap(),
         },
-        "Sliding" => ZebesStage::Sliding,
-        "Leaving" => ZebesStage::Leaving,
-        "Complete" => ZebesStage::Complete,
-        other => panic!("unknown stage {other}"),
-    }
-}
-
-fn view(name: &str) -> ZebesView {
-    match name {
-        "MosaicPage" => ZebesView::MosaicPage,
-        "ShipAndSprites" => ZebesView::ShipAndSprites,
-        "SpritesOnly" => ZebesView::SpritesOnly,
-        other => panic!("unknown view {other}"),
+        Stage::Sliding => ZebesStage::Sliding,
+        Stage::Leaving => ZebesStage::Leaving,
+        Stage::Complete => ZebesStage::Complete,
     }
 }
 
@@ -296,63 +169,39 @@ fn light(level: u8) -> ScreenLight {
     }
 }
 
-fn position(x: Number, y: Number) -> Pair<Fixed> {
-    Pair {
-        x: std::num::Wrapping(x.in_65536ths().cast_unsigned()),
-        y: std::num::Wrapping(y.in_65536ths().cast_unsigned()),
-    }
-}
-
-fn pose([angle, zoom, x, y]: [Number; 4]) -> PlanePose {
-    PlanePose {
-        angle: PlaneAngle(u8::try_from(angle.whole()).unwrap()),
-        zoom: PlaneZoom::new(u16::try_from(zoom.whole()).unwrap()).expect("a valid plane zoom"),
-        scroll: position(x, y),
-    }
-}
-
-fn pictures(listed: &BTreeMap<String, [Number; 3]>) -> PlacedPictures {
-    let mut pictures = PlacedPictures::default();
-    for (name, [x, y, speed]) in listed {
-        pictures[label(name)] = Some(PictureMotion {
-            position: position(*x, *y),
-            speed: UpwardSpeed(u16::try_from(speed.whole()).unwrap()),
-        });
-    }
-    pictures
-}
-
-const fn zero_pose() -> [Number; 4] {
-    [Number::Whole(0); 4]
-}
-
 fn state(before: &Snapshot) -> ZebesState {
     ZebesState {
         stage: stage(before),
-        view: view(before.view.as_deref().unwrap_or("MosaicPage")),
+        view: before.view.unwrap_or(ZebesView::MosaicPage),
         light: light(before.level.unwrap_or(0)),
         mosaic: MosaicWidth::new(before.block.unwrap_or(1)).unwrap(),
-        pose: pose(before.pose.unwrap_or(zero_pose())),
-        pictures: before.pictures.as_ref().map(pictures).unwrap_or_default(),
+        pose: before.pose.unwrap_or(PlanePose::CLEARED),
+        pictures: before
+            .pictures
+            .as_ref()
+            .map(|rows| rows.0)
+            .unwrap_or_default(),
     }
 }
 
-fn stage_fields(stage: ZebesStage) -> (String, u8, u8, u16, u16) {
-    let name = format!("{stage:?}");
-    let name = name.split([' ', '{']).next().unwrap().to_owned();
+fn stage_fields(stage: ZebesStage) -> (Stage, u8, u8, u16, u16) {
     match stage {
-        ZebesStage::Revealing { fade, beat } => {
-            (name, beat.get(), u8::try_from(fade.get()).unwrap(), 0, 0)
-        }
-        ZebesStage::Caption { age } => (name, 0, 0, age.0, 0),
-        ZebesStage::Still { hold } => (name, 0, 0, 0, hold.get()),
-        ZebesStage::Pending
-        | ZebesStage::Rightward
-        | ZebesStage::Banking
-        | ZebesStage::Leftward
-        | ZebesStage::Sliding
-        | ZebesStage::Leaving
-        | ZebesStage::Complete => (name, 0, 0, 0, 0),
+        ZebesStage::Revealing { fade, beat } => (
+            Stage::Revealing,
+            beat.get(),
+            u8::try_from(fade.get()).unwrap(),
+            0,
+            0,
+        ),
+        ZebesStage::Caption { age } => (Stage::Caption, 0, 0, age.0, 0),
+        ZebesStage::Still { hold } => (Stage::Still, 0, 0, 0, hold.get()),
+        ZebesStage::Pending => (Stage::Pending, 0, 0, 0, 0),
+        ZebesStage::Rightward => (Stage::Rightward, 0, 0, 0, 0),
+        ZebesStage::Banking => (Stage::Banking, 0, 0, 0, 0),
+        ZebesStage::Leftward => (Stage::Leftward, 0, 0, 0, 0),
+        ZebesStage::Sliding => (Stage::Sliding, 0, 0, 0, 0),
+        ZebesStage::Leaving => (Stage::Leaving, 0, 0, 0, 0),
+        ZebesStage::Complete => (Stage::Complete, 0, 0, 0, 0),
     }
 }
 
@@ -370,8 +219,8 @@ fn check_state(id: &str, after: &Snapshot, actual: &ZebesState) {
             assert_eq!(got, expected, "{id}: {field}");
         }
     }
-    if let Some(name) = &after.view {
-        assert_eq!(actual.view, view(name), "{id}: view");
+    if let Some(expected) = after.view {
+        assert_eq!(actual.view, expected, "{id}: view");
     }
     if let Some(level) = after.level {
         assert_eq!(actual.light, light(level), "{id}: level");
@@ -380,22 +229,22 @@ fn check_state(id: &str, after: &Snapshot, actual: &ZebesState) {
         assert_eq!(actual.mosaic.get(), block, "{id}: block");
     }
     if let Some(expected) = after.pose {
-        assert_eq!(actual.pose, pose(expected), "{id}: pose");
+        assert_eq!(actual.pose, expected, "{id}: pose");
     }
     if let Some(expected) = &after.pictures {
-        assert_eq!(actual.pictures, pictures(expected), "{id}: pictures");
+        assert_eq!(actual.pictures, expected.0, "{id}: pictures");
     }
 }
 
-fn caption_events(report: &ZebesReport, scene: &ZebesScene) -> Vec<String> {
+fn caption_events(report: &ZebesReport, scene: &ZebesScene) -> Vec<CaptionEvent> {
     match report.requests.colour_effect {
         Some(ColourEffectRequest::CaptionBrightens(effect)) => {
             assert_eq!(effect, scene.caption.brightening);
-            Vec::from(["CaptionBrightens".to_owned()])
+            Vec::from([CaptionEvent::CaptionBrightens])
         }
         Some(ColourEffectRequest::CaptionDims(effect)) => {
             assert_eq!(effect, scene.caption.dimming);
-            Vec::from(["CaptionDims".to_owned()])
+            Vec::from([CaptionEvent::CaptionDims])
         }
         Some(ColourEffectRequest::ReplaceActive { .. }) | None => Vec::new(),
     }
@@ -406,13 +255,13 @@ fn check_requests(id: &str, output: &Output, report: &ZebesReport, scene: &Zebes
         assert_eq!(&caption_events(report, scene), events, "{id}: events");
     }
     if let Some(install) = &output.install {
-        let mut expected = pages(install);
+        let mut expected = *install;
         expected.ship_origin = scene.pages.ship_origin;
         assert_eq!(report.requests.pages, Some(expected), "{id}: install");
     }
     if let Some(replace) = &output.palette_replace {
         let expected = ColourEffectRequest::ReplaceActive {
-            accent: ColourEffectRef(content_id(&replace.effect)),
+            accent: replace.effect,
             starting_palette: replace.starting_palette,
         };
         assert_eq!(
@@ -470,21 +319,12 @@ fn check_sprites(id: &str, report: &ZebesReport, state: &ZebesState, scene: &Zeb
 #[test]
 fn published_pictures_follow_compositing_order() {
     let file = load();
-    let mut scene = scene(&file.scene, None);
+    let mut scene = file.scene;
     let mut state = ZebesState::pending();
     for motion in state.pictures.values_mut() {
         *motion = Some(PictureMotion::placed(point([0, 0])));
     }
-    let expected = [
-        "Planet",
-        "UpperLeft",
-        "UpperRight",
-        "LowerLeft",
-        "LowerRight",
-        "English",
-        "Japanese",
-    ]
-    .map(|name| SpritePictureRef(content_id(name)));
+    let expected = [6, 7, 8, 9, 10, 11, 12].map(SpritePictureRef);
     let drawn = |scene: &ZebesScene| {
         scenes::zebes::report::publish(&state, scene)
             .sprites
@@ -500,7 +340,7 @@ fn published_pictures_follow_compositing_order() {
 #[test]
 fn sliding_planet_publishes_signed_whole_pixel_anchor() {
     let file = load();
-    let scene = scene(&file.scene, None);
+    let scene = file.scene;
     let planet = scene.planet.planet;
     let quarter_pixel = 16_384;
     let zero = PictureMotion::placed(point([planet.anchor.x, 0]));
@@ -543,8 +383,11 @@ fn load() -> VectorFile {
     vector_file::load("screens-zebes").expect("the vector file reads")
 }
 
-fn run(sample: &SampleScene, vector: &Vector) {
-    let scene = scene(sample, vector.last_field.as_deref());
+fn run(sample: &ZebesScene, vector: &Vector) {
+    let mut scene = *sample;
+    if let Some(field) = vector.last_field {
+        scene.planet.last_field = field;
+    }
     let mut rules = Rules::PLANET_REFERENCE;
     if let Some(adjusted) = &vector.rules {
         rules.hold_frames = Frames::new(adjusted.hold_frames).unwrap();
@@ -584,57 +427,66 @@ fn every_vector_passes() {
     });
 }
 
-fn fly(subtitles: SubtitleChoice, rules: Rules) -> (Vec<String>, Vec<ZebesReport>) {
-    let file = load();
-    let scene = scene(&file.scene, None);
+struct Turn {
+    stage: Stage,
+    report: ZebesReport,
+}
+
+fn fly(subtitles: SubtitleChoice, rules: Rules) -> Vec<Turn> {
+    let scene = load().scene;
     let mut state = ZebesState::pending();
-    let mut stages = Vec::new();
-    let mut reports = Vec::new();
+    let mut turns = Vec::new();
     for _ in 0..20_000 {
         let report = scenes::zebes::step(
             &mut state,
             &scene,
             FrameAdvance::Finished { rules, subtitles },
         );
-        stages.push(stage_fields(state.stage).0);
-        reports.push(report);
-        if stages.iter().rev().take(3).all(|name| name == "Complete") {
+        turns.push(Turn {
+            stage: stage_fields(state.stage).0,
+            report,
+        });
+        if turns
+            .iter()
+            .rev()
+            .take(3)
+            .all(|turn| turn.stage == Stage::Complete)
+        {
             break;
         }
     }
-    (stages, reports)
-}
-
-fn seen_in_order(stages: &[String]) -> Vec<String> {
-    let mut seen = stages.to_vec();
-    seen.dedup();
-    seen
+    turns
 }
 
 #[test]
 fn a_flight_is_seen_in_order_with_one_handoff_on_its_last_cut() {
-    let (stages, reports) = fly(SubtitleChoice::EnglishOnly, Rules::PLANET_REFERENCE);
+    let turns = fly(SubtitleChoice::EnglishOnly, Rules::PLANET_REFERENCE);
     let order = [
-        "Revealing",
-        "Caption",
-        "Rightward",
-        "Banking",
-        "Leftward",
-        "Still",
-        "Sliding",
-        "Leaving",
-        "Complete",
+        Stage::Revealing,
+        Stage::Caption,
+        Stage::Rightward,
+        Stage::Banking,
+        Stage::Leftward,
+        Stage::Still,
+        Stage::Sliding,
+        Stage::Leaving,
+        Stage::Complete,
     ];
-    assert_eq!(seen_in_order(&stages), order);
-    let handoffs: Vec<usize> = reports
+    let mut stages: Vec<_> = turns.iter().map(|turn| turn.stage).collect();
+    stages.dedup();
+    assert_eq!(stages, order);
+    let handoffs: Vec<usize> = turns
         .iter()
         .enumerate()
-        .filter(|(_, report)| report.requests.handoff.is_some())
+        .filter(|(_, turn)| turn.report.requests.handoff.is_some())
         .map(|(frame, _)| frame)
         .collect();
-    let first_complete = stages.iter().position(|name| name == "Complete").unwrap();
+    let first_complete = turns
+        .iter()
+        .position(|turn| turn.stage == Stage::Complete)
+        .unwrap();
     assert_eq!(handoffs, [first_complete]);
-    let last = &reports[first_complete];
+    let last = &turns[first_complete].report;
     assert_eq!(last.picture.light, ScreenLight::BLACK);
     assert_eq!(last.picture.sprites.len(), 0);
     assert_eq!(last.picture.view, ZebesView::SpritesOnly);
@@ -644,17 +496,23 @@ fn a_flight_is_seen_in_order_with_one_handoff_on_its_last_cut() {
 #[test]
 fn the_subtitle_shows_only_when_chosen() {
     let japanese = |subtitles| {
-        let (_, reports) = fly(subtitles, Rules::PLANET_REFERENCE);
+        let turns = fly(subtitles, Rules::PLANET_REFERENCE);
         let file = load();
-        let scene = scene(&file.scene, None);
+        let scene = file.scene;
         let subtitle = scene.caption.japanese.unwrap().picture;
-        reports
+        turns
             .iter()
-            .filter(|report| report.picture.sprites.iter().any(|s| s.picture == subtitle))
+            .filter(|turn| {
+                turn.report
+                    .picture
+                    .sprites
+                    .iter()
+                    .any(|s| s.picture == subtitle)
+            })
             .count()
     };
     let file = load();
-    let [_, _, full_caption, _] = file.scene.holds;
+    let full_caption = file.scene.caption.holds.full_caption.get();
     assert_eq!(
         japanese(SubtitleChoice::WithJapanese),
         usize::from(full_caption)
@@ -668,8 +526,11 @@ fn the_hold_lasts_the_adjusted_frames() {
         let rules = Rules {
             hold_frames: Frames::new(frames).unwrap(),
         };
-        let (stages, _) = fly(SubtitleChoice::EnglishOnly, rules);
-        let still = stages.iter().filter(|name| *name == "Still").count();
+        let turns = fly(SubtitleChoice::EnglishOnly, rules);
+        let still = turns
+            .iter()
+            .filter(|turn| turn.stage == Stage::Still)
+            .count();
         assert_eq!(still, usize::from(frames), "hold of {frames}");
     }
 }
@@ -677,12 +538,12 @@ fn the_hold_lasts_the_adjusted_frames() {
 #[test]
 fn a_borrowed_lag_cut_holds_the_picture_and_sends_nothing() {
     let file = load();
-    let scene = scene(&file.scene, None);
+    let scene = file.scene;
     let mut state = ZebesState::pending();
     let subtitles = SubtitleChoice::WithJapanese;
     let mut next_pack = scene;
     next_pack.pages.ship_origin = point([-17, 23]);
-    next_pack.planet.planet.picture = SpritePictureRef(content_id("Spare"));
+    next_pack.planet.planet.picture = SpritePictureRef(22);
     for _ in 0..400 {
         let published = scenes::zebes::step(
             &mut state,

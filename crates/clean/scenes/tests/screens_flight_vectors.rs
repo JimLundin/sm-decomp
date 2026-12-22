@@ -16,9 +16,9 @@ use render::sprite::{
     SpritePiece, SpritePriority, SpriteRequestOutcome, SpriteSize,
 };
 use scenes::flight::state::{
-    Drift, Drifter, DriftingSprite, FlightSprites, FlightStage, Keystroke, LabelPlace, RushSpeed,
-    Scene, SceneSetup, SceneTurn, SpriteColourRows, SpriteLooks, SpritePlacement, SpriteWrap,
-    StarRush, TypedLetter, VortexLook, VortexProgram, VortexSprite,
+    Drift, Drifter, DriftingSprite, FlightSprite, FlightSprites, FlightStage, Keystroke,
+    LabelPlace, RushSpeed, Scene, SceneSetup, SceneTurn, SpriteColourRows, SpriteLooks,
+    SpritePlacement, SpriteWrap, StarRush, TypedLetter, VortexLook, VortexProgram, VortexSprite,
 };
 use scenes::flight::{
     Appearance, Completion, DrawnSprite, Flight, FlightReport, FlightView, PlaneOverflow,
@@ -59,18 +59,17 @@ enum FlightEntry {
     Frame,
 }
 
-type PlaceRow = [(i16, String); 2];
+type PlaceRow = [(i16, u16); 2];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct StateRow {
-    stage: String,
-    angle: String,
+    stage: FlightStage,
+    angle: PlaneAngle,
     zoom: PlaneZoom,
     plane: PlaceRow,
     sprites: SpritesRow,
     flash: [u16; 3],
-    label: Option<LabelRow>,
     level: Level,
     screen: ScreenRow,
     count: FadeCount,
@@ -79,13 +78,13 @@ struct StateRow {
 }
 
 #[derive(Deserialize)]
-struct DrifterRow(i16, String, i16, String, i32, SpriteWrap);
+struct DrifterRow(i16, u16, i16, u16, i32, SpriteWrap);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SpritesRow {
     #[serde(rename = "RushingStars")]
-    rushing_stars: Option<(i16, String, i16, String, i16)>,
+    rushing_stars: Option<(i16, u16, i16, u16, i16)>,
     #[serde(rename = "Station")]
     station: Option<DrifterRow>,
     #[serde(rename = "SmallAsteroids")]
@@ -96,13 +95,6 @@ struct SpritesRow {
     vortex: Option<DrifterRow>,
     #[serde(rename = "DistantStars")]
     distant_stars: Option<DrifterRow>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct LabelRow {
-    step: usize,
-    hold: Frames,
 }
 
 #[derive(Deserialize)]
@@ -163,7 +155,7 @@ struct LooksRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ReadyRow {
-    angle: String,
+    angle: PlaneAngle,
     zoom: PlaneZoom,
     plane: [i16; 2],
     stars: [i16; 2],
@@ -173,7 +165,7 @@ struct ReadyRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TurnRow {
-    angle: String,
+    angle: PlaneAngle,
     plane: [i16; 2],
     sprites: TurnSpritesRow,
 }
@@ -302,17 +294,16 @@ impl HandsOnRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DrawnRow {
-    kind: String,
+    kind: Appearance,
     x: i16,
     y: i16,
-    look: Option<VortexLook>,
     pieces: Option<Vec<PieceRow>>,
 }
 
 #[derive(Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct AdmittedRow {
-    kind: String,
+    kind: FlightSprite,
     request: usize,
 }
 
@@ -320,7 +311,13 @@ struct AdmittedRow {
 #[serde(untagged)]
 enum PieceRow {
     Shown([i16; 2]),
-    Hidden(String),
+    Hidden(Parked),
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Parked {
+    Hidden,
 }
 
 #[derive(Deserialize)]
@@ -349,20 +346,15 @@ struct TypedRow {
     row: u16,
 }
 
-fn angle(hex: &str) -> PlaneAngle {
-    PlaneAngle(u8::from_str_radix(hex, 16).expect("an angle is a hex byte"))
-}
-
-fn part(whole: i16, fraction: &str) -> Fixed {
-    let fraction = u16::from_str_radix(fraction, 16).expect("a fraction is 4 hex digits");
+fn part(whole: i16, fraction: u16) -> Fixed {
     fixed(Wrapping(whole.cast_unsigned()), fraction)
 }
 
-fn place(row: &PlaceRow) -> Pair<Fixed> {
+fn place(row: PlaceRow) -> Pair<Fixed> {
     let [(x, xf), (y, yf)] = row;
     Pair {
-        x: part(*x, xf),
-        y: part(*y, yf),
+        x: part(x, xf),
+        y: part(y, yf),
     }
 }
 
@@ -376,8 +368,8 @@ fn whole(row: [i16; 2]) -> Pair<i16> {
 fn drifting(DrifterRow(x, xf, y, yf, drift, wrap): &DrifterRow) -> DriftingSprite {
     DriftingSprite {
         place: Pair {
-            x: part(*x, xf),
-            y: part(*y, yf),
+            x: part(*x, *xf),
+            y: part(*y, *yf),
         },
         drift: Drift(*drift),
         wrap: *wrap,
@@ -425,8 +417,8 @@ fn sprites(row: &SpritesRow, vortex_cursor: Option<Cursor>) -> FlightSprites {
             .as_ref()
             .map(|(x, xf, y, yf, speed)| StarRush {
                 place: Pair {
-                    x: part(*x, xf),
-                    y: part(*y, yf),
+                    x: part(*x, *xf),
+                    y: part(*y, *yf),
                 },
                 speed: RushSpeed(*speed),
             }),
@@ -450,30 +442,13 @@ fn sprites(row: &SpritesRow, vortex_cursor: Option<Cursor>) -> FlightSprites {
     }
 }
 
-fn stage(row: &StateRow) -> FlightStage {
-    let label = row
-        .label
-        .as_ref()
-        .map(|label| on_show(StepIndex(label.step), label.hold));
-    match (row.stage.as_str(), label) {
-        ("Starting", None) => FlightStage::Starting,
-        ("WaitingForMusic", None) => FlightStage::WaitingForMusic,
-        ("RushingIn", None) => FlightStage::RushingIn,
-        ("FlyingAway", None) => FlightStage::FlyingAway,
-        ("Label", Some(progress)) => FlightStage::Label(progress),
-        ("FadingOut", None) => FlightStage::FadingOut,
-        ("Done", None) => FlightStage::Done,
-        (other, _) => panic!("unknown stage {other}, or a label outside the label stage"),
-    }
-}
-
 fn state(row: &StateRow) -> State {
     State {
-        stage: stage(row),
+        stage: row.stage,
         pose: PlanePose {
-            angle: angle(&row.angle),
+            angle: row.angle,
             zoom: row.zoom,
-            scroll: place(&row.plane),
+            scroll: place(row.plane),
         },
         sprites: sprites(&row.sprites, vortex_cursor(row)),
         flash: Colour::from_channels(row.flash),
@@ -501,7 +476,7 @@ fn turn(row: Option<&TurnRow>) -> SceneTurn {
     };
     let sprites = &row.sprites;
     SceneTurn {
-        angle: angle(&row.angle),
+        angle: row.angle,
         plane: whole(row.plane),
         sprites: by_kind(
             [
@@ -622,7 +597,7 @@ fn setup(ready: Option<&ReadyRow>) -> SceneSetup {
         return STAND_IN_SETUP;
     };
     SceneSetup {
-        angle: angle(&ready.angle),
+        angle: ready.angle,
         zoom: ready.zoom,
         plane: whole(ready.plane),
         stars: whole(ready.stars),
@@ -834,23 +809,10 @@ fn event_differences(output: &OutputRow, report: &FlightReport) -> Vec<String> {
     differences
 }
 
-fn appearance(row: &DrawnRow) -> Appearance {
-    match (row.kind.as_str(), row.look) {
-        ("RushingStars", None) => Appearance::RushingStars,
-        ("Station", None) => Appearance::Drifting(Drifter::Station),
-        ("SmallAsteroids", None) => Appearance::Drifting(Drifter::SmallAsteroids),
-        ("LargeAsteroids", None) => Appearance::Drifting(Drifter::LargeAsteroids),
-        ("DistantStars", None) => Appearance::Drifting(Drifter::DistantStars),
-        ("Vortex", Some(look)) => Appearance::Vortex(look),
-        (other, _) => panic!("unknown kind {other}, or a look on a sprite other than the vortex"),
-    }
-}
-
 fn landing(row: &PieceRow) -> Option<Pair<i16>> {
     match row {
         PieceRow::Shown(place) => Some(whole(*place)),
-        PieceRow::Hidden(word) if word == "hidden" => None,
-        PieceRow::Hidden(other) => panic!("a piece is [x, y] or \"hidden\", not {other:?}"),
+        PieceRow::Hidden(Parked::Hidden) => None,
     }
 }
 
@@ -889,7 +851,7 @@ fn capped_draws(report: &FlightReport) -> Vec<Draw> {
 }
 
 fn drawn_as(row: &DrawnRow, got: &DrawnSprite, frame: &SpriteFrame) -> bool {
-    let placed = appearance(row) == got.appearance && Pair { x: row.x, y: row.y } == got.place;
+    let placed = row.kind == got.appearance && Pair { x: row.x, y: row.y } == got.place;
     let Some(pieces) = row.pieces.as_ref() else {
         return placed;
     };
@@ -902,11 +864,11 @@ fn drawn_difference(
     frame: &SpriteFrame,
 ) -> Option<String> {
     let wanted = output.drawn.as_ref()?;
-    let same = wanted.len() == got.len()
-        && wanted
-            .iter()
-            .zip(got)
-            .all(|(row, sprite)| drawn_as(row, sprite, frame));
+    let mut actual = got.iter();
+    let same = wanted
+        .iter()
+        .all(|row| matches!(actual.next(), Some(sprite) if drawn_as(row, sprite, frame)))
+        && actual.next().is_none();
     if same {
         None
     } else {
@@ -922,9 +884,9 @@ fn check_draw_list(output: &OutputRow, report: &FlightReport, id: &str) {
             .iter()
             .map(|sprite| {
                 let kind = match sprite.appearance {
-                    Appearance::RushingStars => "RushingStars".to_owned(),
-                    Appearance::Drifting(kind) => format!("{kind:?}"),
-                    Appearance::Vortex(_) => "Vortex".to_owned(),
+                    Appearance::RushingStars => FlightSprite::RushingStars,
+                    Appearance::Drifting(kind) => FlightSprite::Drifting(kind),
+                    Appearance::Vortex(_) => FlightSprite::Vortex,
                 };
                 AdmittedRow {
                     kind,
@@ -1094,7 +1056,7 @@ fn vortex_spends_its_hold_outside_the_view() {
         let picture = scene.step(&mut state, &queue_status(MusicWaiting::Ready));
         let vortex = state.sprites.vortex.unwrap();
         assert_eq!(vortex.cursor, Some(on_show(show, remaining)));
-        assert_eq!(vortex.motion.place.x, part(x, "0000"));
+        assert_eq!(vortex.motion.place.x, part(x, 0));
         assert_eq!(picture.sprites, []);
         assert_eq!(picture.sprite_frame.writes, []);
     }

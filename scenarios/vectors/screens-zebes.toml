@@ -1,6 +1,5 @@
-# One finished frame per vector. Pose is [angle in 256ths of a turn, zoom in 256ths, x, y].
-# Positions are signed screen pixels with fractions in 65,536ths. Pictures are indexed by a
-# scene label and hold [x, y, upward speed in 256ths of a pixel per frame].
+# A pose carries the angle, zoom and scroll. Positions store wrapping fixed-point pixels
+# with sixteen fractional bits. Each picture is paired with its position and upward speed.
 # before/after use stage, view, level (0 means blanked), block (pixels), beat (frames modulo 4),
 # fade, age and hold (frames), pose and pictures. Omitted assertions are unconstrained.
 # A before with omitted fields means MosaicPage, blanked, block 1, beat/fade/age/hold 0, zero
@@ -14,21 +13,18 @@
 # the same rule is checked independently by the recorded scene replay.
 
 [scene]
-places = { Planet = [112, 98], UpperLeft = [20, 33], UpperRight = [219, 31], LowerLeft = [27, 177], LowerRight = [213, 180] }
-last_field = "LowerRight"
-engine_accent = "AmberPulse"
-graphics = { flat_map = "Grid", flat_tiles = "FlatTiles", ship_map = "Scout", ship_tiles = "ShipTiles", sprite_graphics = "NightSky" }
-holds = [5, 2, 4, 3]
-english = [100, 168]
-japanese = [102, 181]
+pages = { flat = { map = 0, graphics = 1 }, ship = { map = 2, graphics = 3 }, ship_origin = { x = 64, y = 48 }, sprite_graphics = 4 }
+planet = { planet = { picture = 6, palette = 13, anchor = { x = 112, y = 98 } }, star_fields = { First = { picture = 7, palette = 14, anchor = { x = 20, y = 33 } }, Second = { picture = 8, palette = 15, anchor = { x = 219, y = 31 } }, Third = { picture = 9, palette = 16, anchor = { x = 27, y = 177 } }, Fourth = { picture = 10, palette = 17, anchor = { x = 213, y = 180 } } }, last_field = "Fourth" }
+caption = { english = { picture = 11, palette = 18, anchor = { x = 100, y = 168 } }, japanese = { picture = 12, palette = 19, anchor = { x = 102, y = 181 } }, holds = { hidden_lead = 5, english_lead = 2, full_caption = 4, fading_caption = 3 }, brightening = 20, dimming = 21 }
+engine_accent = 5
 
 [[vector]]
 id = "C-setup"
 source = "constructed"
 entries = ["GunshipAppears"]
 before = { stage = "Pending", level = 4 }
-after = { stage = "Revealing", view = "MosaicPage", level = 0, block = 9, beat = 1, fade = 1, pose = [0, 256, 0, 0], pictures = {} }
-output = { install = { flat_map = "Grid", flat_tiles = "FlatTiles", ship_map = "Scout", ship_tiles = "ShipTiles", sprite_graphics = "NightSky" }, palette_replace = { effect = "AmberPulse", starting_palette = "ColoursOnScreen" }, matrix = [256, 0, 0, 256], scroll = [0, 0] }
+after = { stage = "Revealing", view = "MosaicPage", level = 0, block = 9, beat = 1, fade = 1, pose = { angle = 0, zoom = 256, scroll = { x = 0, y = 0 } }, pictures = [] }
+output = { install = { flat = { map = 0, graphics = 1 }, ship = { map = 2, graphics = 3 }, ship_origin = { x = 64, y = 48 }, sprite_graphics = 4 }, palette_replace = { effect = 5, starting_palette = "ColoursOnScreen" }, matrix = [256, 0, 0, 256], scroll = [0, 0] }
 
 [[vector]]
 id = "R-fade-waits"
@@ -70,7 +66,7 @@ id = "R-planet"
 source = "recorded"
 entries = ["PlanetAppears", "GunshipAppears"]
 before = { stage = "Revealing", level = 15, block = 2, beat = 0 }
-after = { stage = "Caption", view = "ShipAndSprites", level = 15, block = 1, age = 0, pose = [32, 256, 128, -104] }
+after = { stage = "Caption", view = "ShipAndSprites", level = 15, block = 1, age = 0, pose = { angle = 32, zoom = 256, scroll = { x = 8388608, y = 4288151552 } } }
 output = { matrix = [181, 181, -181, 181], scroll = [128, -104] }
 
 [[vector]]
@@ -78,15 +74,15 @@ id = "C-planet"
 source = "constructed"
 entries = ["PlanetAppears"]
 before = { stage = "Revealing", level = 15, block = 2 }
-after = { stage = "Caption", view = "ShipAndSprites", age = 0, pictures = { Planet = [112, 98, 0], UpperLeft = [20, 33, 0], UpperRight = [219, 31, 0], LowerLeft = [27, 177, 0], LowerRight = [213, 180, 0] } }
+after = { stage = "Caption", view = "ShipAndSprites", age = 0, pictures = [["Planet", { position = { x = 7340032, y = 6422528 }, speed = 0 }], [{ Stars = "First" }, { position = { x = 1310720, y = 2162688 }, speed = 0 }], [{ Stars = "Second" }, { position = { x = 14352384, y = 2031616 }, speed = 0 }], [{ Stars = "Third" }, { position = { x = 1769472, y = 11599872 }, speed = 0 }], [{ Stars = "Fourth" }, { position = { x = 13959168, y = 11796480 }, speed = 0 }]] }
 output = { events = [] }
 
 [[vector]]
 id = "C-caption-start"
 source = "constructed"
 entries = ["PlanetIsNamed"]
-before = { stage = "Caption", age = 4, pictures = { Planet = [112, 98, 0] } }
-after = { stage = "Caption", age = 5, pictures = { Planet = [112, 98, 0], English = [100, 168, 0] } }
+before = { stage = "Caption", age = 4, pictures = [["Planet", { position = { x = 7340032, y = 6422528 }, speed = 0 }]] }
+after = { stage = "Caption", age = 5, pictures = [["Planet", { position = { x = 7340032, y = 6422528 }, speed = 0 }], ["English", { position = { x = 6553600, y = 11010048 }, speed = 0 }]] }
 output = { events = ["CaptionBrightens"] }
 
 [[vector]]
@@ -94,8 +90,8 @@ id = "C-subtitle"
 source = "constructed"
 entries = ["PlanetIsNamed"]
 subtitles = "WithJapanese"
-before = { stage = "Caption", age = 6, pictures = { English = [100, 168, 0] } }
-after = { stage = "Caption", age = 7, pictures = { English = [100, 168, 0], Japanese = [102, 181, 0] } }
+before = { stage = "Caption", age = 6, pictures = [["English", { position = { x = 6553600, y = 11010048 }, speed = 0 }]] }
+after = { stage = "Caption", age = 7, pictures = [["English", { position = { x = 6553600, y = 11010048 }, speed = 0 }], ["Japanese", { position = { x = 6684672, y = 11862016 }, speed = 0 }]] }
 output = { events = [] }
 
 [[vector]]
@@ -103,8 +99,8 @@ id = "C-english"
 source = "constructed"
 entries = ["PlanetIsNamed"]
 subtitles = "EnglishOnly"
-before = { stage = "Caption", age = 6, pictures = { English = [100, 168, 0] } }
-after = { stage = "Caption", age = 7, pictures = { English = [100, 168, 0] } }
+before = { stage = "Caption", age = 6, pictures = [["English", { position = { x = 6553600, y = 11010048 }, speed = 0 }]] }
+after = { stage = "Caption", age = 7, pictures = [["English", { position = { x = 6553600, y = 11010048 }, speed = 0 }]] }
 output = { events = [] }
 
 [[vector]]
@@ -112,8 +108,8 @@ id = "C-caption-holds"
 source = "constructed"
 entries = ["PlanetIsNamed"]
 subtitles = "WithJapanese"
-before = { stage = "Caption", view = "ShipAndSprites", level = 15, age = 7, pictures = { English = [100, 168, 0], Japanese = [102, 181, 0] } }
-after = { stage = "Caption", view = "ShipAndSprites", level = 15, age = 8, pictures = { English = [100, 168, 0], Japanese = [102, 181, 0] } }
+before = { stage = "Caption", view = "ShipAndSprites", level = 15, age = 7, pictures = [["English", { position = { x = 6553600, y = 11010048 }, speed = 0 }], ["Japanese", { position = { x = 6684672, y = 11862016 }, speed = 0 }]] }
+after = { stage = "Caption", view = "ShipAndSprites", level = 15, age = 8, pictures = [["English", { position = { x = 6553600, y = 11010048 }, speed = 0 }], ["Japanese", { position = { x = 6684672, y = 11862016 }, speed = 0 }]] }
 output = { events = [] }
 
 [[vector]]
@@ -121,85 +117,85 @@ id = "C-caption-dims"
 source = "constructed"
 entries = ["PlanetIsNamed"]
 subtitles = "WithJapanese"
-before = { stage = "Caption", age = 10, pictures = { English = [100, 168, 0], Japanese = [102, 181, 0] } }
-after = { stage = "Caption", age = 11, pictures = { English = [100, 168, 0] } }
+before = { stage = "Caption", age = 10, pictures = [["English", { position = { x = 6553600, y = 11010048 }, speed = 0 }], ["Japanese", { position = { x = 6684672, y = 11862016 }, speed = 0 }]] }
+after = { stage = "Caption", age = 11, pictures = [["English", { position = { x = 6553600, y = 11010048 }, speed = 0 }]] }
 output = { events = ["CaptionDims"] }
 
 [[vector]]
 id = "C-caption-ends"
 source = "constructed"
 entries = ["PlanetIsNamed"]
-before = { stage = "Caption", age = 13, pose = [32, 256, 128, -104], pictures = { English = [100, 168, 0] } }
-after = { stage = "Rightward", pose = [32, 16, 62, -112], pictures = {} }
+before = { stage = "Caption", age = 13, pose = { angle = 32, zoom = 256, scroll = { x = 8388608, y = 4288151552 } }, pictures = [["English", { position = { x = 6553600, y = 11010048 }, speed = 0 }]] }
+after = { stage = "Rightward", pose = { angle = 32, zoom = 16, scroll = { x = 4063232, y = 4287627264 } }, pictures = [] }
 output = { events = [], matrix = [11, 11, -11, 11], scroll = [62, -112] }
 
 [[vector]]
 id = "R-right"
 source = "recorded"
 entries = ["ShipApproachesPlanet"]
-before = { stage = "Rightward", pose = [32, 16, 62, -112] }
-after = { stage = "Rightward", pose = [32, 20, 61.5, -111.875] }
+before = { stage = "Rightward", pose = { angle = 32, zoom = 16, scroll = { x = 4063232, y = 4287627264 } } }
+after = { stage = "Rightward", pose = { angle = 32, zoom = 20, scroll = { x = 4030464, y = 4287635456 } } }
 output = { matrix = [14, 14, -14, 14], scroll = [61, -112] }
 
 [[vector]]
 id = "R-bank-starts"
 source = "recorded"
 entries = ["ShipApproachesPlanet"]
-before = { stage = "Rightward", pose = [32, 1152, -80, -76.5] }
-after = { stage = "Banking", pose = [32, 1152, -80.5, -76.375] }
+before = { stage = "Rightward", pose = { angle = 32, zoom = 1152, scroll = { x = 4289724416, y = 4289953792 } } }
+after = { stage = "Banking", pose = { angle = 32, zoom = 1152, scroll = { x = 4289691648, y = 4289961984 } } }
 
 [[vector]]
 id = "R-bank"
 source = "recorded"
 entries = ["ShipApproachesPlanet"]
-before = { stage = "Banking", pose = [32, 1152, -80.5, -76.375] }
-after = { stage = "Banking", pose = [31, 1168, -81, -76.25] }
+before = { stage = "Banking", pose = { angle = 32, zoom = 1152, scroll = { x = 4289691648, y = 4289961984 } } }
+after = { stage = "Banking", pose = { angle = 31, zoom = 1168, scroll = { x = 4289658880, y = 4289970176 } } }
 output = { matrix = [844, 803, -803, 844], scroll = [-81, -77] }
 
 [[vector]]
 id = "C-turn-wrap"
 source = "constructed"
 entries = ["ShipApproachesPlanet"]
-before = { stage = "Banking", pose = [0, 256, 0, 0] }
-after = { stage = "Banking", pose = [255, 272, -0.5, 0.125] }
+before = { stage = "Banking", pose = { angle = 0, zoom = 256, scroll = { x = 0, y = 0 } } }
+after = { stage = "Banking", pose = { angle = 255, zoom = 272, scroll = { x = 4294934528, y = 8192 } } }
 output = { matrix = [270, -7, 7, 270], scroll = [-1, 0] }
 
 [[vector]]
 id = "R-bank-held"
 source = "recorded"
 entries = ["ShipApproachesPlanet"]
-before = { stage = "Banking", pose = [224, 2656, -127.5, -64.625] }
-after = { stage = "Banking", pose = [224, 2672, -128, -64.5] }
+before = { stage = "Banking", pose = { angle = 224, zoom = 2656, scroll = { x = 4286611456, y = 4290732032 } } }
+after = { stage = "Banking", pose = { angle = 224, zoom = 2672, scroll = { x = 4286578688, y = 4290740224 } } }
 
 [[vector]]
 id = "R-left-starts"
 source = "recorded"
 entries = ["ShipApproachesPlanet"]
-before = { stage = "Banking", pose = [224, 2672, -128, -64.5] }
-after = { stage = "Leftward", pose = [224, 2672, -128.5, -64.375] }
+before = { stage = "Banking", pose = { angle = 224, zoom = 2672, scroll = { x = 4286578688, y = 4290740224 } } }
+after = { stage = "Leftward", pose = { angle = 224, zoom = 2672, scroll = { x = 4286545920, y = 4290748416 } } }
 
 [[vector]]
 id = "R-left"
 source = "recorded"
 entries = ["ShipApproachesPlanet"]
-before = { stage = "Leftward", pose = [224, 2672, -128.5, -64.375] }
-after = { stage = "Leftward", pose = [224, 2704, -128.375, -64.25] }
+before = { stage = "Leftward", pose = { angle = 224, zoom = 2672, scroll = { x = 4286545920, y = 4290748416 } } }
+after = { stage = "Leftward", pose = { angle = 224, zoom = 2704, scroll = { x = 4286554112, y = 4290756608 } } }
 output = { matrix = [1911, -1912, 1912, 1911], scroll = [-129, -65] }
 
 [[vector]]
 id = "R-hold-starts"
 source = "recorded"
 entries = ["ShipApproachesPlanet", "PlanetHolds"]
-before = { stage = "Leftward", view = "ShipAndSprites", pose = [224, 8208, -106.875, -42.75] }
-after = { stage = "Still", view = "SpritesOnly", pose = [224, 8208, -106.75, -42.625], hold = 64 }
+before = { stage = "Leftward", view = "ShipAndSprites", pose = { angle = 224, zoom = 8208, scroll = { x = 4287963136, y = 4292165632 } } }
+after = { stage = "Still", view = "SpritesOnly", pose = { angle = 224, zoom = 8208, scroll = { x = 4287971328, y = 4292173824 } }, hold = 64 }
 
 [[vector]]
 id = "C-short-hold"
 source = "constructed"
 entries = ["ShipApproachesPlanet", "PlanetHolds"]
 rules = { hold_frames = 3 }
-before = { stage = "Leftward", view = "ShipAndSprites", pose = [224, 8192, 0, 0] }
-after = { stage = "Still", view = "SpritesOnly", pose = [224, 8192, 0.125, 0.125], hold = 3 }
+before = { stage = "Leftward", view = "ShipAndSprites", pose = { angle = 224, zoom = 8192, scroll = { x = 0, y = 0 } } }
+after = { stage = "Still", view = "SpritesOnly", pose = { angle = 224, zoom = 8192, scroll = { x = 8192, y = 8192 } }, hold = 3 }
 
 [[vector]]
 id = "R-hold-ticks"
@@ -212,71 +208,71 @@ after = { stage = "Still", hold = 63 }
 id = "R-slide-starts"
 source = "recorded"
 entries = ["PlanetHolds"]
-before = { stage = "Still", hold = 1, pose = [224, 8208, -106.75, -42.625] }
-after = { stage = "Sliding", hold = 0, pose = [224, 8208, -106.75, -42.625] }
+before = { stage = "Still", hold = 1, pose = { angle = 224, zoom = 8208, scroll = { x = 4287971328, y = 4292173824 } } }
+after = { stage = "Sliding", hold = 0, pose = { angle = 224, zoom = 8208, scroll = { x = 4287971328, y = 4292173824 } } }
 
 [[vector]]
 id = "R-slide-first"
 source = "recorded"
 entries = ["PlanetAndStarsSlide"]
-before = { stage = "Sliding", pictures = { Planet = [136, 111, 0], LowerRight = [208, 207, 0] } }
-after = { stage = "Sliding", pictures = { Planet = [136, 110.75, 64], LowerRight = [208, 206.875, 32] } }
+before = { stage = "Sliding", pictures = [["Planet", { position = { x = 8912896, y = 7274496 }, speed = 0 }], [{ Stars = "Fourth" }, { position = { x = 13631488, y = 13565952 }, speed = 0 }]] }
+after = { stage = "Sliding", pictures = [["Planet", { position = { x = 8912896, y = 7258112 }, speed = 64 }], [{ Stars = "Fourth" }, { position = { x = 13631488, y = 13557760 }, speed = 32 }]] }
 
 [[vector]]
 id = "C-slide-floor"
 source = "constructed"
 entries = ["PlanetAndStarsSlide"]
-before = { stage = "Sliding", pictures = { LowerRight = [213, -127, 224] } }
-after = { stage = "Sliding", pictures = { LowerRight = [213, -128, 256] } }
+before = { stage = "Sliding", pictures = [[{ Stars = "Fourth" }, { position = { x = 13959168, y = 4286644224 }, speed = 224 }]] }
+after = { stage = "Sliding", pictures = [[{ Stars = "Fourth" }, { position = { x = 13959168, y = 4286578688 }, speed = 256 }]] }
 
 [[vector]]
 id = "R-slide-removes"
 source = "recorded"
 entries = ["PlanetAndStarsSlide"]
-before = { stage = "Sliding", pictures = { Planet = [136, -125.5, 2752] } }
-after = { stage = "Sliding", pictures = {} }
+before = { stage = "Sliding", pictures = [["Planet", { position = { x = 8912896, y = 4286742528 }, speed = 2752 }]] }
+after = { stage = "Sliding", pictures = [] }
 output = { events = [] }
 
 [[vector]]
 id = "R-last-star"
 source = "recorded"
 entries = ["PlanetAndStarsSlide"]
-before = { stage = "Sliding", pictures = { LowerRight = [208, -121.5, 2304] } }
-after = { stage = "Leaving", pictures = {} }
+before = { stage = "Sliding", pictures = [[{ Stars = "Fourth" }, { position = { x = 13631488, y = 4287004672 }, speed = 2304 }]] }
+after = { stage = "Leaving", pictures = [] }
 output = { events = [] }
 
 [[vector]]
 id = "C-last-star"
 source = "constructed"
 entries = ["PlanetAndStarsSlide"]
-last_field = "UpperRight"
-before = { stage = "Sliding", pictures = { UpperRight = [219, -128, 0], LowerRight = [213, 31, 0] } }
-after = { stage = "Leaving", pictures = { LowerRight = [213, 30.875, 32] } }
+last_field = "Second"
+before = { stage = "Sliding", pictures = [[{ Stars = "Second" }, { position = { x = 14352384, y = 4286578688 }, speed = 0 }], [{ Stars = "Fourth" }, { position = { x = 13959168, y = 2031616 }, speed = 0 }]] }
+after = { stage = "Leaving", pictures = [[{ Stars = "Fourth" }, { position = { x = 13959168, y = 2023424 }, speed = 32 }]] }
 output = { events = [] }
 
 [[vector]]
 id = "C-unmarked-star"
 source = "constructed"
 entries = ["PlanetAndStarsSlide"]
-last_field = "UpperRight"
-before = { stage = "Sliding", pictures = { LowerRight = [213, -128, 0], UpperRight = [219, 31, 0] } }
-after = { stage = "Sliding", pictures = { UpperRight = [219, 30.875, 32] } }
+last_field = "Second"
+before = { stage = "Sliding", pictures = [[{ Stars = "Fourth" }, { position = { x = 13959168, y = 4286578688 }, speed = 0 }], [{ Stars = "Second" }, { position = { x = 14352384, y = 2031616 }, speed = 0 }]] }
+after = { stage = "Sliding", pictures = [[{ Stars = "Second" }, { position = { x = 14352384, y = 2023424 }, speed = 32 }]] }
 output = { events = [] }
 
 [[vector]]
 id = "R-handoff"
 source = "recorded"
 entries = ["LandingSiteLoadBegins"]
-before = { stage = "Leaving", view = "SpritesOnly", level = 15, pose = [224, 8208, -106.75, -42.625] }
-after = { stage = "Complete", view = "SpritesOnly", level = 0, pose = [0, 0, 0, 0], pictures = {} }
+before = { stage = "Leaving", view = "SpritesOnly", level = 15, pose = { angle = 224, zoom = 8208, scroll = { x = 4287971328, y = 4292173824 } } }
+after = { stage = "Complete", view = "SpritesOnly", level = 0, pose = { angle = 0, zoom = 0, scroll = { x = 0, y = 0 } }, pictures = [] }
 output = { handoff = "LoadingLandingSite", matrix = [0, 0, 0, 0], scroll = [0, 0] }
 
 [[vector]]
 id = "C-handoff"
 source = "constructed"
 entries = ["LandingSiteLoadBegins"]
-before = { stage = "Leaving", view = "SpritesOnly", level = 15, pose = [128, 481, 5.25, 6.5], pictures = { UpperRight = [219, 30.875, 32] } }
-after = { stage = "Complete", view = "SpritesOnly", level = 0, pose = [0, 0, 0, 0], pictures = {} }
+before = { stage = "Leaving", view = "SpritesOnly", level = 15, pose = { angle = 128, zoom = 481, scroll = { x = 344064, y = 425984 } }, pictures = [[{ Stars = "Second" }, { position = { x = 14352384, y = 2023424 }, speed = 32 }]] }
+after = { stage = "Complete", view = "SpritesOnly", level = 0, pose = { angle = 0, zoom = 0, scroll = { x = 0, y = 0 } }, pictures = [] }
 output = { handoff = "LoadingLandingSite", matrix = [0, 0, 0, 0], scroll = [0, 0] }
 
 [[vector]]
@@ -284,5 +280,5 @@ id = "C-complete"
 source = "constructed"
 entries = ["LandingSiteLoadBegins"]
 before = { stage = "Complete", view = "SpritesOnly" }
-after = { stage = "Complete", view = "SpritesOnly", level = 0, pose = [0, 0, 0, 0], pictures = {} }
+after = { stage = "Complete", view = "SpritesOnly", level = 0, pose = { angle = 0, zoom = 0, scroll = { x = 0, y = 0 } }, pictures = [] }
 output = { handoff = "InFlight" }

@@ -27,7 +27,7 @@ pub const DRAW_ORDER: [FlightSprite; 6] = [
     FlightSprite::Drifting(Drifter::DistantStars),
 ];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 pub enum Appearance {
     RushingStars,
     Drifting(Drifter),

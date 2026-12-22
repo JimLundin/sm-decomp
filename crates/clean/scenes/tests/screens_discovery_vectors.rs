@@ -323,18 +323,22 @@ fn scene(rows: &SceneRows, names: &mut Names) -> DiscoveryScene {
         scatter_at: rows.burst_at,
         release_at: rows.rise_at,
     };
-    let fragments = (0..)
-        .zip(&rows.fragment)
-        .map(|(index, (x, y, drift, steps)): (u8, _)| FragmentContent {
+    let fragments = rows
+        .fragment
+        .iter()
+        .enumerate()
+        .map(|(index, (x, y, drift, steps))| FragmentContent {
             sprite: names.sprite(&format!("Fragment{index}")),
             anchor: point(*x, *y),
             drift: offset(*drift),
             track: track(steps),
         })
         .collect();
-    let droplets = (0..)
-        .zip(&rows.drop)
-        .map(|(index, (drift, steps)): (u8, _)| DropletContent {
+    let droplets = rows
+        .drop
+        .iter()
+        .enumerate()
+        .map(|(index, (drift, steps))| DropletContent {
             sprite: names.sprite(&format!("Droplet{index}")),
             drift: offset(*drift),
             track: track(steps),

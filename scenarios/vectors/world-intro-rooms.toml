@@ -1,88 +1,274 @@
-# Sizes are [width, height] in cells. Cells and marks list every backed cell in row-major
-# order, so their length is the backed cell count. The input names the room start and
-# carries the room's content: its size and its loaded cells. Centres are
-# [x, x fraction, y, y fraction], with whole pixels and fractions in 65536ths of a pixel.
-# A pad lists its held and new presses; an empty list is neutral.
-# "stand-in-look" is a StandIn Across with look 31 flipped across. "spike-look" is Spikes with
-# look 32 flipped down. "grapple-look" is a GrappleBlock with look 33 flipped both ways.
-# "reach-mark" is a Reach mark of -2 cells.
-# "door-mark" is a Door mark with door place 5 and flag set.
+# Each grid lists all backed cells in row-major order, including those outside its visible size.
+# Every cell carries its kind, look and mark. The loaded mark is Number(3).
+# Coordinates use fixed-point pixels with sixteen fractional bits.
+# Pad entries list held and newly pressed controls.
 
 [[vector]]
 id = "C-fight-room"
 source = "constructed"
 entries = ["ShowIntroRoom"]
-before = { size = [2, 2], cells = ["a", "b", "c", "d", "e", "f"], marks = ["one", "neutral", "two", "neutral", "one", "two"] }
-input = { start = "fight", size = [2, 2], cells = ["g", "h"] }
-after = { size = [2, 2], cells = ["g", "h", "c", "d", "e", "f"], marks = ["neutral", "neutral", "neutral", "neutral", "neutral", "neutral"] }
+
+[vector.before]
+size = { columns = 2, rows = 2 }
+cells = [
+    { kind = "Air", look = { picture = 97, flip = "None" }, mark = { Number = 1 } },
+    { kind = "Solid", look = { picture = 98, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Door", look = { picture = 99, flip = "None" }, mark = { Number = 2 } },
+    { kind = "PlainAir", look = { picture = 100, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Spikes", look = { picture = 101, flip = "None" }, mark = { Number = 1 } },
+    { kind = "AirWithSpikes", look = { picture = 102, flip = "None" }, mark = { Number = 2 } },
+]
+
+[vector.input]
+start = "Fight"
+[vector.input.content]
+size = { columns = 2, rows = 2 }
+cells = [
+    { kind = "PlainAir", look = { picture = 103, flip = "None" }, mark = { Number = 3 } },
+    { kind = "Air", look = { picture = 104, flip = "None" }, mark = { Number = 3 } },
+]
+
+[vector.after]
+size = { columns = 2, rows = 2 }
+cells = [
+    { kind = "PlainAir", look = { picture = 103, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Air", look = { picture = 104, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Door", look = { picture = 99, flip = "None" }, mark = { Number = 0 } },
+    { kind = "PlainAir", look = { picture = 100, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Spikes", look = { picture = 101, flip = "None" }, mark = { Number = 0 } },
+    { kind = "AirWithSpikes", look = { picture = 102, flip = "None" }, mark = { Number = 0 } },
+]
 
 [[vector]]
 id = "C-fight-resizes"
 source = "constructed"
 entries = ["ShowIntroRoom"]
-before = { size = [3, 2], cells = ["a", "b", "c", "d", "e", "f"], marks = ["one", "two", "neutral", "one", "two", "one"] }
-input = { start = "fight", size = [2, 2], cells = ["w", "x", "y", "z"] }
-after = { size = [2, 2], cells = ["w", "x", "y", "z", "e", "f"], marks = ["neutral", "neutral", "neutral", "neutral", "neutral", "neutral"] }
+
+[vector.before]
+size = { columns = 3, rows = 2 }
+cells = [
+    { kind = "Air", look = { picture = 97, flip = "None" }, mark = { Number = 1 } },
+    { kind = "Solid", look = { picture = 98, flip = "None" }, mark = { Number = 2 } },
+    { kind = "Door", look = { picture = 99, flip = "None" }, mark = { Number = 0 } },
+    { kind = "PlainAir", look = { picture = 100, flip = "None" }, mark = { Number = 1 } },
+    { kind = "Spikes", look = { picture = 101, flip = "None" }, mark = { Number = 2 } },
+    { kind = "AirWithSpikes", look = { picture = 102, flip = "None" }, mark = { Number = 1 } },
+]
+
+[vector.input]
+start = "Fight"
+[vector.input.content]
+size = { columns = 2, rows = 2 }
+cells = [
+    { kind = "PlainAir", look = { picture = 119, flip = "None" }, mark = { Number = 3 } },
+    { kind = "Door", look = { picture = 120, flip = "None" }, mark = { Number = 3 } },
+    { kind = "Air", look = { picture = 121, flip = "None" }, mark = { Number = 3 } },
+    { kind = "Solid", look = { picture = 122, flip = "None" }, mark = { Number = 3 } },
+]
+
+[vector.after]
+size = { columns = 2, rows = 2 }
+cells = [
+    { kind = "PlainAir", look = { picture = 119, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Door", look = { picture = 120, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Air", look = { picture = 121, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Solid", look = { picture = 122, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Spikes", look = { picture = 101, flip = "None" }, mark = { Number = 0 } },
+    { kind = "AirWithSpikes", look = { picture = 102, flip = "None" }, mark = { Number = 0 } },
+]
 
 [[vector]]
 id = "C-discovery-room"
 source = "constructed"
 entries = ["ShowIntroRoom"]
-before = { size = [2, 2], cells = ["a", "b", "c", "d", "e", "f"], marks = ["neutral", "two", "neutral", "neutral", "one", "two"] }
-input = { start = "discovery", size = [3, 2], cells = ["g", "h", "i"] }
-after = { size = [3, 2], cells = ["g", "h", "i", "d", "e", "f"], marks = ["neutral", "two", "neutral", "neutral", "one", "two"] }
+
+[vector.before]
+size = { columns = 2, rows = 2 }
+cells = [
+    { kind = "Air", look = { picture = 97, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Solid", look = { picture = 98, flip = "None" }, mark = { Number = 2 } },
+    { kind = "Door", look = { picture = 99, flip = "None" }, mark = { Number = 0 } },
+    { kind = "PlainAir", look = { picture = 100, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Spikes", look = { picture = 101, flip = "None" }, mark = { Number = 1 } },
+    { kind = "AirWithSpikes", look = { picture = 102, flip = "None" }, mark = { Number = 2 } },
+]
+
+[vector.input]
+start = "Discovery"
+[vector.input.content]
+size = { columns = 3, rows = 2 }
+cells = [
+    { kind = "PlainAir", look = { picture = 103, flip = "None" }, mark = { Number = 3 } },
+    { kind = "Air", look = { picture = 104, flip = "None" }, mark = { Number = 3 } },
+    { kind = "Solid", look = { picture = 105, flip = "None" }, mark = { Number = 3 } },
+]
+
+[vector.after]
+size = { columns = 3, rows = 2 }
+cells = [
+    { kind = "PlainAir", look = { picture = 103, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Air", look = { picture = 104, flip = "None" }, mark = { Number = 2 } },
+    { kind = "Solid", look = { picture = 105, flip = "None" }, mark = { Number = 0 } },
+    { kind = "PlainAir", look = { picture = 100, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Spikes", look = { picture = 101, flip = "None" }, mark = { Number = 1 } },
+    { kind = "AirWithSpikes", look = { picture = 102, flip = "None" }, mark = { Number = 2 } },
+]
 
 [[vector]]
 id = "C-discovery-rows"
 source = "constructed"
 entries = ["ShowIntroRoom"]
-before = { size = [2, 2], cells = ["a", "b", "c", "d", "e", "f", "g", "h"], marks = ["one", "neutral", "two", "neutral", "one", "two", "neutral", "one"] }
-input = { start = "discovery", size = [3, 2], cells = ["p", "q", "r", "s", "t", "u"] }
-after = { size = [3, 2], cells = ["p", "q", "r", "s", "t", "u", "g", "h"], marks = ["one", "neutral", "two", "neutral", "one", "two", "neutral", "one"] }
+
+[vector.before]
+size = { columns = 2, rows = 2 }
+cells = [
+    { kind = "Air", look = { picture = 97, flip = "None" }, mark = { Number = 1 } },
+    { kind = "Solid", look = { picture = 98, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Door", look = { picture = 99, flip = "None" }, mark = { Number = 2 } },
+    { kind = "PlainAir", look = { picture = 100, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Spikes", look = { picture = 101, flip = "None" }, mark = { Number = 1 } },
+    { kind = "AirWithSpikes", look = { picture = 102, flip = "None" }, mark = { Number = 2 } },
+    { kind = "PlainAir", look = { picture = 103, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Air", look = { picture = 104, flip = "None" }, mark = { Number = 1 } },
+]
+
+[vector.input]
+start = "Discovery"
+[vector.input.content]
+size = { columns = 3, rows = 2 }
+cells = [
+    { kind = "Door", look = { picture = 112, flip = "None" }, mark = { Number = 3 } },
+    { kind = "PlainAir", look = { picture = 113, flip = "None" }, mark = { Number = 3 } },
+    { kind = "Spikes", look = { picture = 114, flip = "None" }, mark = { Number = 3 } },
+    { kind = "AirWithSpikes", look = { picture = 115, flip = "None" }, mark = { Number = 3 } },
+    { kind = "AirWithSpikes", look = { picture = 116, flip = "None" }, mark = { Number = 3 } },
+    { kind = "PlainAir", look = { picture = 117, flip = "None" }, mark = { Number = 3 } },
+]
+
+[vector.after]
+size = { columns = 3, rows = 2 }
+cells = [
+    { kind = "Door", look = { picture = 112, flip = "None" }, mark = { Number = 1 } },
+    { kind = "PlainAir", look = { picture = 113, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Spikes", look = { picture = 114, flip = "None" }, mark = { Number = 2 } },
+    { kind = "AirWithSpikes", look = { picture = 115, flip = "None" }, mark = { Number = 0 } },
+    { kind = "AirWithSpikes", look = { picture = 116, flip = "None" }, mark = { Number = 1 } },
+    { kind = "PlainAir", look = { picture = 117, flip = "None" }, mark = { Number = 2 } },
+    { kind = "PlainAir", look = { picture = 103, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Air", look = { picture = 104, flip = "None" }, mark = { Number = 1 } },
+]
 
 [[vector]]
 id = "C-fight-keeps-tail-kinds"
 source = "constructed"
 entries = ["ShowIntroRoom"]
-before = { size = [2, 2], cells = ["a", "b", "stand-in-look", "grapple-look"], marks = ["one", "two", "reach-mark", "door-mark"] }
-input = { start = "fight", size = [2, 2], cells = ["spike-look", "b"] }
-after = { size = [2, 2], cells = ["spike-look", "b", "stand-in-look", "grapple-look"], marks = ["neutral", "neutral", "neutral", "neutral"] }
+
+[vector.before]
+size = { columns = 2, rows = 2 }
+cells = [
+    { kind = "Air", look = { picture = 97, flip = "None" }, mark = { Number = 1 } },
+    { kind = "Solid", look = { picture = 98, flip = "None" }, mark = { Number = 2 } },
+    { kind = { StandIn = "Across" }, look = { picture = 31, flip = "Across" }, mark = { Reach = -2 } },
+    { kind = "GrappleBlock", look = { picture = 33, flip = "Both" }, mark = { Door = { door = 5, flag = "Set" } } },
+]
+
+[vector.input]
+start = "Fight"
+[vector.input.content]
+size = { columns = 2, rows = 2 }
+cells = [
+    { kind = "Spikes", look = { picture = 32, flip = "Down" }, mark = { Number = 3 } },
+    { kind = "Solid", look = { picture = 98, flip = "None" }, mark = { Number = 3 } },
+]
+
+[vector.after]
+size = { columns = 2, rows = 2 }
+cells = [
+    { kind = "Spikes", look = { picture = 32, flip = "Down" }, mark = { Number = 0 } },
+    { kind = "Solid", look = { picture = 98, flip = "None" }, mark = { Number = 0 } },
+    { kind = { StandIn = "Across" }, look = { picture = 31, flip = "Across" }, mark = { Number = 0 } },
+    { kind = "GrappleBlock", look = { picture = 33, flip = "Both" }, mark = { Number = 0 } },
+]
 
 [[vector]]
 id = "C-discovery-keeps-typed-marks"
 source = "constructed"
 entries = ["ShowIntroRoom"]
-before = { size = [2, 2], cells = ["stand-in-look", "b", "c", "grapple-look"], marks = ["reach-mark", "two", "neutral", "door-mark"] }
-input = { start = "discovery", size = [2, 2], cells = ["spike-look", "b"] }
-after = { size = [2, 2], cells = ["spike-look", "b", "c", "grapple-look"], marks = ["reach-mark", "two", "neutral", "door-mark"] }
+
+[vector.before]
+size = { columns = 2, rows = 2 }
+cells = [
+    { kind = { StandIn = "Across" }, look = { picture = 31, flip = "Across" }, mark = { Reach = -2 } },
+    { kind = "Solid", look = { picture = 98, flip = "None" }, mark = { Number = 2 } },
+    { kind = "Door", look = { picture = 99, flip = "None" }, mark = { Number = 0 } },
+    { kind = "GrappleBlock", look = { picture = 33, flip = "Both" }, mark = { Door = { door = 5, flag = "Set" } } },
+]
+
+[vector.input]
+start = "Discovery"
+[vector.input.content]
+size = { columns = 2, rows = 2 }
+cells = [
+    { kind = "Spikes", look = { picture = 32, flip = "Down" }, mark = { Number = 3 } },
+    { kind = "Solid", look = { picture = 98, flip = "None" }, mark = { Number = 3 } },
+]
+
+[vector.after]
+size = { columns = 2, rows = 2 }
+cells = [
+    { kind = "Spikes", look = { picture = 32, flip = "Down" }, mark = { Reach = -2 } },
+    { kind = "Solid", look = { picture = 98, flip = "None" }, mark = { Number = 2 } },
+    { kind = "Door", look = { picture = 99, flip = "None" }, mark = { Number = 0 } },
+    { kind = "GrappleBlock", look = { picture = 33, flip = "Both" }, mark = { Door = { door = 5, flag = "Set" } } },
+]
 
 [[vector]]
 id = "C-room-kept"
 source = "constructed"
 entries = ["ShowIntroRoom"]
-before = { size = [3, 2], cells = ["g", "h", "i", "d", "e", "f"], marks = ["neutral", "neutral", "neutral", "neutral", "one", "two"] }
-after = { size = [3, 2], cells = ["g", "h", "i", "d", "e", "f"], marks = ["neutral", "neutral", "neutral", "neutral", "one", "two"] }
+
+[vector.before]
+size = { columns = 3, rows = 2 }
+cells = [
+    { kind = "PlainAir", look = { picture = 103, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Air", look = { picture = 104, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Solid", look = { picture = 105, flip = "None" }, mark = { Number = 0 } },
+    { kind = "PlainAir", look = { picture = 100, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Spikes", look = { picture = 101, flip = "None" }, mark = { Number = 1 } },
+    { kind = "AirWithSpikes", look = { picture = 102, flip = "None" }, mark = { Number = 2 } },
+]
+
+[vector.after]
+size = { columns = 3, rows = 2 }
+cells = [
+    { kind = "PlainAir", look = { picture = 103, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Air", look = { picture = 104, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Solid", look = { picture = 105, flip = "None" }, mark = { Number = 0 } },
+    { kind = "PlainAir", look = { picture = 100, flip = "None" }, mark = { Number = 0 } },
+    { kind = "Spikes", look = { picture = 101, flip = "None" }, mark = { Number = 1 } },
+    { kind = "AirWithSpikes", look = { picture = 102, flip = "None" }, mark = { Number = 2 } },
+]
 
 [[vector]]
 id = "C-fight-place"
 source = "constructed"
 entries = ["PlaceSamusInIntroRoom"]
-before = { centre = [0, 0, 0, 0], previous = [0, 0, 0, 0], selection = "None", pad = { held = ["Left", "B"], new = ["B"] } }
-input = { start = "fight" }
-after = { centre = [155, 0, 115, 0], previous = [155, 0, 115, 0], selection = "Missiles", pad = { held = [], new = [] } }
+before = { centre = { x = 0, y = 0 }, previous = { x = 0, y = 0 }, selection = "None", pad = { held = ["Left", "B"], new = ["B"] } }
+input = { start = "Fight" }
+after = { centre = { x = 10158080, y = 7536640 }, previous = { x = 10158080, y = 7536640 }, selection = { Ammo = "Missiles" }, pad = { held = [], new = [] } }
 
 [[vector]]
 id = "C-fight-place-fractions"
 source = "constructed"
 entries = ["PlaceSamusInIntroRoom"]
-before = { centre = [200, 4096, 90, 49152], previous = [201, 1, 91, 2], selection = "Missiles", pad = { held = [], new = ["X"] } }
-input = { start = "fight" }
-after = { centre = [155, 4096, 115, 49152], previous = [155, 1, 115, 2], selection = "Missiles", pad = { held = [], new = [] } }
+before = { centre = { x = 13111296, y = 5947392 }, previous = { x = 13172737, y = 5963778 }, selection = { Ammo = "Missiles" }, pad = { held = [], new = ["X"] } }
+input = { start = "Fight" }
+after = { centre = { x = 10162176, y = 7585792 }, previous = { x = 10158081, y = 7536642 }, selection = { Ammo = "Missiles" }, pad = { held = [], new = [] } }
 
 [[vector]]
 id = "C-discovery-place"
 source = "constructed"
 entries = ["PlaceSamusInIntroRoom"]
-before = { centre = [380, 8192, 150, 65535], previous = [379, 4660, 149, 32768], selection = "Missiles", pad = { held = ["Right"], new = ["Right"] } }
-input = { start = "discovery" }
-after = { centre = [376, 8192, 147, 65535], previous = [376, 4660, 147, 32768], selection = "None", pad = { held = [], new = [] } }
+before = { centre = { x = 24911872, y = 9895935 }, previous = { x = 24842804, y = 9797632 }, selection = { Ammo = "Missiles" }, pad = { held = ["Right"], new = ["Right"] } }
+input = { start = "Discovery" }
+after = { centre = { x = 24649728, y = 9699327 }, previous = { x = 24646196, y = 9666560 }, selection = "None", pad = { held = [], new = [] } }

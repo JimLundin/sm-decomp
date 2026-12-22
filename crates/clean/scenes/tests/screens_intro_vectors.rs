@@ -10,28 +10,26 @@ use render::{Colour, PALETTE_SLOTS, Palette};
 use scenes::intro::state::{
     Baby, BabyScript, Caret, CaretScript, ClickTurn, ColourSet, EyesScript, FadingColours,
     FightVisibility, Glow, Glows, Hold, IntroStage, IntroState, PageScript, Pan,
-    RoomTurnCheckpoint, ScriptPlace, StageWait, TextPlace,
+    RoomTurnCheckpoint, Script, ScriptPlace, StageWait, TextPlace,
 };
 use scenes::intro::{
     AdvancePress, DiscoveryReply, DiscoveryRequest, Dissolve, DissolveSets, EncounterReplies,
     FightReply, FlashbackRequest, FrameInputs, IndexedColour, IntroContent, IntroEvent,
-    IntroReport, LENT_EQUIPMENT, Letter, PictureLayout, PictureName, RETURNED_EQUIPMENT,
-    RoomTurnAwaited, Rules, ScenePicture, ScriptContext, Shows, Signal, Step, TextTiles,
-    begin_frame, step,
+    IntroReport, LENT_EQUIPMENT, PictureLayout, RETURNED_EQUIPMENT, RoomTurnAwaited, Rules,
+    ScenePicture, ScriptContext, TextTiles, begin_frame, step,
 };
 use serde::{Deserialize, Serialize};
 use sound::{CueId, EffectOffer, MusicHeard, MusicReply, MusicRequest, MusicWaiting};
 use types::Pair;
-use types::program::{At, Cursor, Frames, Program, StepIndex, Times};
+use types::program::{At, Cursor, Frames, Program, Times};
 
-const HEX: u32 = 16;
 const ALL_BLACK: Palette = Palette([Colour::BLACK; PALETTE_SLOTS]);
 const BABY_X: u16 = 112;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
-    vector: Vec<Vector>,
+    vector: vector_file::NonEmpty<Vector>,
     #[serde(rename = "timing_vector")]
     _timing: serde::de::IgnoredAny,
 }
@@ -88,14 +86,14 @@ struct Part {
     stage: Option<IntroStage>,
     dissolve: Option<u16>,
     wait: Option<u16>,
-    colours: Option<BTreeMap<String, [[u16; 3]; 2]>>,
+    colours: Option<vector_file::Indexed<[[u16; 3]; 2]>>,
     pan: Option<u16>,
     height: Option<i16>,
     fight: Option<FightVisibility>,
-    baby: Option<Placed>,
-    page: Option<Placed>,
-    eyes: Option<Placed>,
-    caret: Option<Placed>,
+    baby: Option<Placed<BabyScript>>,
+    page: Option<Placed<PageScript>>,
+    eyes: Option<Placed<EyesScript>>,
+    caret: Option<Placed<CaretScript>>,
     glows: Option<Vec<[u16; 4]>>,
     click: Option<ClickTurn>,
     level: Option<u8>,
@@ -105,13 +103,13 @@ struct Part {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Placed {
+struct Placed<S> {
     x: Option<u16>,
     y: Option<u16>,
-    script: Option<String>,
-    step: Option<i64>,
-    hold: Option<u16>,
-    count: Option<u16>,
+    script: Option<S>,
+    step: Option<At>,
+    hold: Option<Frames>,
+    count: Option<Times>,
 }
 
 #[derive(Deserialize)]
@@ -127,10 +125,10 @@ struct Inputs {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Scene {
-    scripts: Option<BTreeMap<String, Vec<StepPart>>>,
+    scripts: Option<BTreeMap<ScriptKey, Script>>,
     sets: Option<Sets>,
-    full: Option<BTreeMap<String, [u16; 3]>>,
-    caret_colours: Option<BTreeMap<String, String>>,
+    full: Option<vector_file::Indexed<[u16; 3]>>,
+    caret_colours: Option<vector_file::Indexed<Colour>>,
     caret_home: Option<[u16; 2]>,
 }
 
@@ -149,11 +147,6 @@ struct Sets {
 struct SetsOfDissolve {
     dims: Vec<u8>,
     brightens: Vec<u8>,
-}
-
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-enum ScriptControl {
-    End,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -182,23 +175,8 @@ enum FightLights {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct StepPart {
-    picture: Option<String>,
-    letter: Option<String>,
-    column: Option<u16>,
-    row: Option<u16>,
-    hold: Option<u16>,
-    back: Option<usize>,
-    repeat: Option<usize>,
-    times: Option<u16>,
-    signal: Option<String>,
-    control: Option<ScriptControl>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Output {
-    shown: Option<BTreeMap<String, String>>,
+    shown: Option<vector_file::Indexed<Colour>>,
     typed: Option<Vec<Typed>>,
     clicks: Option<usize>,
     text_clear: Option<TextClear>,
@@ -247,7 +225,7 @@ enum Picture {
 #[derive(Deserialize, Debug, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 struct Typed {
-    letter: String,
+    letter: char,
     column: u16,
     row: u16,
 }
@@ -261,86 +239,28 @@ enum Gone {
     Caret,
 }
 
-enum Named {
-    Page(PageScript),
-    Eyes(EyesScript),
-    Baby(BabyScript),
-    Caret(CaretScript),
+#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "snake_case")]
+enum ScriptKey {
+    Page1,
+    Page2,
+    Page3,
+    Page4,
+    Page5,
+    Page6,
+    Eyes,
+    EyesSix,
+    Baby,
+    Delivery,
+    CaretSteady,
+    CaretBlink,
 }
 
-fn named(name: &str) -> Named {
-    match name {
-        "page1" => Named::Page(PageScript::One),
-        "page2" => Named::Page(PageScript::Two),
-        "page3" => Named::Page(PageScript::Three),
-        "page4" => Named::Page(PageScript::Four),
-        "page5" => Named::Page(PageScript::Five),
-        "page6" => Named::Page(PageScript::Six),
-        "eyes" => Named::Eyes(EyesScript::Blinking),
-        "eyes_six" => Named::Eyes(EyesScript::Staring),
-        "baby" => Named::Baby(BabyScript::Examination),
-        "delivery" => Named::Baby(BabyScript::Delivery),
-        "caret_steady" => Named::Caret(CaretScript::Steady),
-        "caret_blink" => Named::Caret(CaretScript::Blinking),
-        other => panic!("unknown script {other}"),
-    }
-}
-
-fn page_script(name: Option<&String>) -> PageScript {
-    match named(name.expect("a page names its script")) {
-        Named::Page(page) => page,
-        Named::Eyes(_) | Named::Baby(_) | Named::Caret(_) => panic!("not a page's script"),
-    }
-}
-
-fn eyes_script(name: Option<&String>) -> EyesScript {
-    match named(name.expect("the eyes name their script")) {
-        Named::Eyes(eyes) => eyes,
-        Named::Page(_) | Named::Baby(_) | Named::Caret(_) => panic!("not the eyes' script"),
-    }
-}
-
-fn baby_script(name: Option<&String>) -> BabyScript {
-    match named(name.expect("the baby names its script")) {
-        Named::Baby(baby) => baby,
-        Named::Page(_) | Named::Eyes(_) | Named::Caret(_) => panic!("not the baby's script"),
-    }
-}
-
-fn caret_script(name: Option<&String>) -> CaretScript {
-    match named(name.expect("the caret names its script")) {
-        Named::Caret(caret) => caret,
-        Named::Page(_) | Named::Baby(_) | Named::Eyes(_) => panic!("not the caret's script"),
-    }
-}
-
-fn index(key: &str) -> u8 {
-    key.parse().expect("a colour index is 0 to 255")
-}
-
-fn step_at(step: i64) -> At {
-    if step == -1 {
-        At::Before(StepIndex(0))
-    } else {
-        At::On(StepIndex(
-            usize::try_from(step).expect("a nonnegative step"),
-        ))
-    }
-}
-
-fn frames(hold: u16) -> Frames {
-    Frames::new(hold).expect("a hold is positive")
-}
-
-fn repetitions(count: u16) -> Times {
-    Times::new(count).expect("a repeat count is positive")
-}
-
-fn cursor(placed: &Placed) -> Cursor {
+fn cursor<S>(placed: &Placed<S>) -> Cursor {
     Cursor {
-        at: step_at(placed.step.expect("a script's step")),
-        hold: frames(placed.hold.expect("a script's hold")),
-        counter: placed.count.map(repetitions),
+        at: placed.step.expect("a script's step"),
+        hold: placed.hold.expect("a script's hold"),
+        counter: placed.count,
     }
 }
 
@@ -354,8 +274,8 @@ fn glow([column, row, next, left]: [u16; 4]) -> Glow {
 
 fn colours(part: &Part) -> FadingColours {
     let mut colours = FadingColours::still_black();
-    for (key, [levels, steps]) in part.colours.iter().flatten() {
-        let colour = colours.colour_mut(index(key)).unwrap();
+    for (key, [levels, steps]) in part.colours.iter().flat_map(|entries| &entries.0) {
+        let colour = colours.colour_mut(*key).unwrap();
         colour.levels = *levels;
         colour.steps = *steps;
     }
@@ -377,16 +297,16 @@ fn build(part: &Part) -> IntroState {
                 y: Wrapping(baby.y.expect("the baby's y")),
             },
             script: ScriptPlace {
-                script: baby_script(baby.script.as_ref()),
+                script: baby.script.expect("a placed baby names its script"),
                 cursor: cursor(baby),
             },
         }),
         page: part.page.as_ref().map(|page| ScriptPlace {
-            script: page_script(page.script.as_ref()),
+            script: page.script.expect("a placed page names its script"),
             cursor: cursor(page),
         }),
         eyes: part.eyes.as_ref().map(|eyes| ScriptPlace {
-            script: eyes_script(eyes.script.as_ref()),
+            script: eyes.script.expect("a placed eyes names its script"),
             cursor: cursor(eyes),
         }),
         caret: part.caret.as_ref().map(|caret| Caret {
@@ -395,7 +315,7 @@ fn build(part: &Part) -> IntroState {
                 y: Wrapping(caret.y.expect("the caret's y")),
             },
             script: ScriptPlace {
-                script: caret_script(caret.script.as_ref()),
+                script: caret.script.expect("a placed caret names its script"),
                 cursor: cursor(caret),
             },
         }),
@@ -406,59 +326,6 @@ fn build(part: &Part) -> IntroState {
             .unwrap_or(ScreenRow::Shown)
             .at(Level::new(part.level.unwrap_or(Level::FULL.get())).unwrap()),
         fade: FadeCount::new(part.count.unwrap_or(0)).unwrap(),
-    }
-}
-
-fn signal(name: &str) -> Signal {
-    match name {
-        "page5" => Signal::PageFive,
-        "page4" => Signal::PageFour,
-        "wait" => Signal::WaitForPress,
-        "fight" => Signal::WaitForPressThenFight,
-        "wait_discovery" => Signal::WaitForDiscovery,
-        "wait_delivery" => Signal::WaitForDelivery,
-        "wait_examination" => Signal::WaitForExamination,
-        "blink" => Signal::CaretBlinks,
-        "finish" => Signal::Finish,
-        other => panic!("unknown signal {other}"),
-    }
-}
-
-fn shows(part: &StepPart) -> Shows {
-    if let Some(picture) = &part.picture {
-        return Shows::Image(PictureName(picture.clone()));
-    }
-    let Some(letter) = &part.letter else {
-        return Shows::Nothing;
-    };
-    Shows::Text(Letter {
-        glyph: letter.chars().next().expect("a letter"),
-        at: TextPlace {
-            column: part.column.expect("a letter's column"),
-            row: part.row.expect("a letter's row"),
-        },
-    })
-}
-
-fn script_step(part: &StepPart) -> Step {
-    if let Some(to) = part.back {
-        return Step::Goto(StepIndex(to));
-    }
-    if let Some(from) = part.repeat {
-        return Step::Repeat {
-            from: StepIndex(from),
-            times: repetitions(part.times.expect("a repeat's times")),
-        };
-    }
-    if let Some(name) = &part.signal {
-        return Step::Signal(signal(name));
-    }
-    if part.control == Some(ScriptControl::End) {
-        return Step::End;
-    }
-    Step::Show {
-        shows: shows(part),
-        hold: frames(part.hold.expect("a step's hold")),
     }
 }
 
@@ -479,24 +346,28 @@ fn sets(part: Option<&SetsOfDissolve>) -> DissolveSets {
     }
 }
 
-fn add_script(content: &mut IntroContent, name: &str, steps: &[StepPart]) {
-    let script = Program(steps.iter().map(script_step).collect());
-    match named(name) {
-        Named::Page(page) => content.pages[page] = script,
-        Named::Eyes(eyes) => content.eyes[eyes] = script,
-        Named::Baby(baby) => content.baby[baby] = script,
-        Named::Caret(caret) => content.caret[caret] = script,
-    }
-}
-
-fn colour(hex: &str) -> Colour {
-    Colour::new(u16::from_str_radix(hex, HEX).unwrap()).unwrap()
+fn add_script(content: &mut IntroContent, name: &ScriptKey, script: &Script) {
+    let destination = match name {
+        ScriptKey::Page1 => &mut content.pages[PageScript::One],
+        ScriptKey::Page2 => &mut content.pages[PageScript::Two],
+        ScriptKey::Page3 => &mut content.pages[PageScript::Three],
+        ScriptKey::Page4 => &mut content.pages[PageScript::Four],
+        ScriptKey::Page5 => &mut content.pages[PageScript::Five],
+        ScriptKey::Page6 => &mut content.pages[PageScript::Six],
+        ScriptKey::Eyes => &mut content.eyes[EyesScript::Blinking],
+        ScriptKey::EyesSix => &mut content.eyes[EyesScript::Staring],
+        ScriptKey::Baby => &mut content.baby[BabyScript::Examination],
+        ScriptKey::Delivery => &mut content.baby[BabyScript::Delivery],
+        ScriptKey::CaretSteady => &mut content.caret[CaretScript::Steady],
+        ScriptKey::CaretBlink => &mut content.caret[CaretScript::Blinking],
+    };
+    destination.clone_from(script);
 }
 
 fn full(scene: &Scene) -> Palette {
     let mut full = ALL_BLACK;
-    for (key, channels) in scene.full.iter().flatten() {
-        full.0[usize::from(index(key))] = Colour::from_channels(*channels);
+    for (key, channels) in scene.full.iter().flat_map(|entries| &entries.0) {
+        full.0[usize::from(*key)] = Colour::from_channels(*channels);
     }
     full
 }
@@ -532,11 +403,8 @@ fn content(scene: Option<&Scene>) -> IntroContent {
     content.caret_colours = scene
         .caret_colours
         .iter()
-        .flatten()
-        .map(|(key, hex)| IndexedColour {
-            index: index(key),
-            colour: colour(hex),
-        })
+        .flat_map(|rows| &rows.0)
+        .map(|(&index, &colour)| IndexedColour { index, colour })
         .collect();
     if let Some([x, y]) = scene.caret_home {
         content.caret_home = Pair {
@@ -566,20 +434,12 @@ impl Failures {
         self.found.push(format!("{what}: expected there, absent"));
     }
 
-    fn script(&mut self, what: &str, expected: &Placed, actual: Cursor) {
-        self.check(
-            &format!("{what} step"),
-            expected.step.map(step_at),
-            actual.at,
-        );
-        self.check(
-            &format!("{what} hold"),
-            expected.hold.map(frames),
-            actual.hold,
-        );
+    fn script<S>(&mut self, what: &str, expected: &Placed<S>, actual: Cursor) {
+        self.check(&format!("{what} step"), expected.step, actual.at);
+        self.check(&format!("{what} hold"), expected.hold, actual.hold);
         self.check(
             &format!("{what} count"),
-            Some(expected.count.map(repetitions)),
+            Some(expected.count),
             actual.counter,
         );
     }
@@ -591,7 +451,7 @@ fn check_scripts(failures: &mut Failures, after: &Part, state: &IntroState) {
             Some(baby) => {
                 failures.check("baby x", expected.x.map(Wrapping), baby.place.x);
                 failures.check("baby y", expected.y.map(Wrapping), baby.place.y);
-                let script = expected.script.as_ref().map(|name| baby_script(Some(name)));
+                let script = expected.script;
                 failures.check("baby script", script, baby.script.script);
                 failures.script("baby", expected, baby.script.cursor);
             }
@@ -601,7 +461,7 @@ fn check_scripts(failures: &mut Failures, after: &Part, state: &IntroState) {
     if let Some(expected) = &after.page {
         match state.page {
             Some(page) => {
-                let script = expected.script.as_ref().map(|name| page_script(Some(name)));
+                let script = expected.script;
                 failures.check("page script", script, page.script);
                 failures.script("page", expected, page.cursor);
             }
@@ -611,7 +471,7 @@ fn check_scripts(failures: &mut Failures, after: &Part, state: &IntroState) {
     if let Some(expected) = &after.eyes {
         match state.eyes {
             Some(eyes) => {
-                let script = expected.script.as_ref().map(|name| eyes_script(Some(name)));
+                let script = expected.script;
                 failures.check("eyes script", script, eyes.script);
                 failures.script("eyes", expected, eyes.cursor);
             }
@@ -630,17 +490,14 @@ fn check_caret(failures: &mut Failures, after: &Part, state: &IntroState) {
     };
     failures.check("caret x", expected.x.map(Wrapping), caret.place.x);
     failures.check("caret y", expected.y.map(Wrapping), caret.place.y);
-    let script = expected
-        .script
-        .as_ref()
-        .map(|name| caret_script(Some(name)));
+    let script = expected.script;
     failures.check("caret script", script, caret.script.script);
     failures.script("caret", expected, caret.script.cursor);
 }
 
 fn check_colours(failures: &mut Failures, after: &Part, state: &IntroState) {
-    for (key, [levels, steps]) in after.colours.iter().flatten() {
-        let colour = state.colours.0[usize::from(index(key))];
+    for (key, [levels, steps]) in after.colours.iter().flat_map(|entries| &entries.0) {
+        let colour = state.colours.0[usize::from(*key)];
         failures.check(
             &format!("colour {key} levels"),
             Some(*levels),
@@ -681,8 +538,12 @@ fn check_gone(failures: &mut Failures, gone: &[Gone], state: &IntroState) {
     }
 }
 
-fn check_shown(failures: &mut Failures, shown: &BTreeMap<String, String>, report: &IntroReport) {
-    if shown.is_empty() {
+fn check_shown(
+    failures: &mut Failures,
+    shown: &vector_file::Indexed<Colour>,
+    report: &IntroReport,
+) {
+    if shown.0.is_empty() {
         failures.check("colours taken", Some(false), report.colours.is_some());
         return;
     }
@@ -690,9 +551,9 @@ fn check_shown(failures: &mut Failures, shown: &BTreeMap<String, String>, report
         failures.missing("colours shown");
         return;
     };
-    for (key, hex) in shown {
-        let actual = palette.0[usize::from(index(key))];
-        failures.check(&format!("shown {key}"), Some(colour(hex)), actual);
+    for (key, &colour) in &shown.0 {
+        let actual = palette.0[usize::from(*key)];
+        failures.check(&format!("shown {key}"), Some(colour), actual);
     }
 }
 
@@ -708,7 +569,7 @@ fn check_output(failures: &mut Failures, output: &Output, report: &IntroReport) 
         .typed
         .iter()
         .map(|letter| Typed {
-            letter: letter.glyph.to_string(),
+            letter: letter.glyph,
             column: letter.at.column,
             row: letter.at.row,
         })
@@ -1068,7 +929,7 @@ fn run(vector: &Vector, checkpoints: &mut BTreeMap<String, Checkpoint>) -> Vec<S
     failures.found
 }
 
-fn vectors() -> Vec<Vector> {
+fn vectors() -> vector_file::NonEmpty<Vector> {
     let file: VectorFile = vector_file::load("screens-intro").expect("the vector file reads");
     file.vector
 }

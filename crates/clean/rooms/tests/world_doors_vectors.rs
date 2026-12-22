@@ -18,7 +18,7 @@ use sound::{
     CueId, EffectOffer, MusicAdmission, MusicChange, MusicHeard, MusicPasses, MusicPlace,
     MusicReply, MusicRequest, MusicSet, MusicTrack, MusicTrackSelection, MusicWaiting,
 };
-use types::{Cell, DoorwayId, Fixed, Heading, Pair, Parts, Position, Px, Set, Touch, Way, fixed};
+use types::{Cell, DoorwayId, Fixed, Heading, Pair, Parts, Position, Px, Set, Touch, Way};
 
 const UNNAMED_DOOR: Door = Door {
     doorway: DoorwayId(1),
@@ -29,8 +29,8 @@ const UNNAMED_DOOR_RECORD: DoorRecord = door_record(UNNAMED_DOOR);
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorFile {
-    vector: Vec<Vector>,
-    contents_step: Vec<ContentsStep>,
+    vector: vector_file::NonEmpty<Vector>,
+    contents_step: vector_file::NonEmpty<ContentsStep>,
 }
 
 #[derive(Deserialize)]
@@ -45,9 +45,9 @@ struct Vector {
     rules: Option<RulesRecord>,
     complete_load: Option<Vec<MusicRequest>>,
     before: PassageRecord,
-    her: [String; 2],
-    seen: [String; 2],
-    camera: [String; 2],
+    her: Position,
+    seen: Pair<Px>,
+    camera: Position,
     #[serde(default)]
     colours: Vec<ColourRecord>,
     #[serde(default)]
@@ -156,18 +156,10 @@ enum PhaseName {
 #[derive(Deserialize, Debug, PartialEq, Eq, Clone)]
 #[serde(deny_unknown_fields)]
 struct ArrivalRecord {
-    way: WayName,
-    view: [String; 2],
-    speed: Option<String>,
-    spawn: Option<[String; 2]>,
-}
-
-#[derive(Deserialize, Debug, PartialEq, Eq, Clone, Copy)]
-enum WayName {
-    Down,
-    Left,
-    Right,
-    Up,
+    way: Heading,
+    view: Pair<Px>,
+    speed: Option<Fixed>,
+    spawn: Option<Position>,
 }
 
 #[derive(Deserialize)]
@@ -189,16 +181,17 @@ struct SlideRecord {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SpeedsRecord {
-    across: Option<String>,
-    down_up: Option<String>,
+    across: Option<Fixed>,
+    down_up: Option<Fixed>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ColourRecord {
-    now: String,
-    goal: String,
+    now: Colour,
+    goal: Colour,
     group: GroupName,
+    after: GoalRecord,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -232,68 +225,37 @@ struct InputsRecord {
 #[serde(deny_unknown_fields)]
 struct MusicReplyRecord {
     waiting: Option<MusicWaiting>,
-    set: Option<String>,
-    track: Option<HeardRecord>,
+    set: Option<CurrentSet>,
+    track: Option<MusicHeard>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RoomMusicRecord {
-    set: Option<String>,
-    track: Option<HeardRecord>,
+    set: Option<MusicSet>,
+    track: Option<MusicHeard>,
 }
 
-#[derive(Clone, Deserialize)]
-#[serde(untagged)]
-enum HeardRecord {
-    Track(MusicTrackSelection),
-    Silence(SilenceRecord),
-}
-
-#[derive(Clone, Deserialize)]
-enum SilenceRecord {
-    Silence,
-}
-
-impl From<HeardRecord> for MusicHeard {
-    fn from(record: HeardRecord) -> Self {
-        match record {
-            HeardRecord::Track(track) => Self::Track(track),
-            HeardRecord::Silence(SilenceRecord::Silence) => Self::Silence,
-        }
-    }
+#[derive(Deserialize)]
+enum CurrentSet {
+    Named(MusicSet),
+    None,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ReachRecord {
     cell: [u16; 2],
-    way: ReachWay,
+    way: Way,
     #[serde(rename = "through")]
     _through: Option<[u16; 2]>,
-}
-
-#[derive(Deserialize, Clone, Copy)]
-enum ReachWay {
-    Down,
-    Left,
-    Look,
-    Right,
-    Up,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DoorCellRecord {
     cell: [u16; 2],
-    doorway: Option<u16>,
-    items_dark: Option<rooms::doors::ItemVisibility>,
-    nowhere: Option<NoExit>,
-}
-
-#[derive(Clone, Copy, Deserialize)]
-enum NoExit {
-    Nowhere,
+    leads: Leads,
 }
 
 #[derive(Debug, Deserialize)]
@@ -307,11 +269,9 @@ struct AfterRecord {
     #[serde(flatten)]
     passage: PassageRecord,
     completed_load: Option<LoadCompletion>,
-    her: [String; 2],
-    seen: [String; 2],
-    camera: [String; 2],
-    #[serde(default)]
-    colours: Vec<GoalRecord>,
+    her: Position,
+    seen: Pair<Px>,
+    camera: Position,
     runs: Vec<RunName>,
     load: Option<u16>,
     lines_end: Option<PassageLineEffects>,
@@ -330,8 +290,8 @@ struct AfterRecord {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct GoalRecord {
-    now: String,
-    goal: String,
+    now: Colour,
+    goal: Colour,
 }
 
 #[derive(Deserialize, Clone, Copy)]
@@ -369,83 +329,26 @@ enum ScreenName {
     Sprites,
 }
 
-fn hex(text: &str) -> u16 {
-    assert_eq!(text.len(), 4, "a hex part is 4 digits: {text}");
-    let Ok(number) = u16::from_str_radix(text, 16) else {
-        panic!("not hex: {text}")
-    };
-    number
-}
-
-fn ps(text: &str) -> Fixed {
-    let Some((pixel, sub)) = text.split_once('.') else {
-        panic!("not P.S: {text}")
-    };
-    fixed(Wrapping(hex(pixel)), hex(sub))
-}
-
 fn ps_text(value: Fixed) -> String {
     format!("{:04X}.{:04X}", value.pixel().0, value.sub())
 }
 
-fn position(texts: &[String; 2]) -> Position {
-    Pair {
-        x: ps(&texts[0]),
-        y: ps(&texts[1]),
-    }
-}
-
-fn pixels(texts: &[String; 2]) -> Pair<Px> {
-    Pair {
-        x: Wrapping(hex(&texts[0])),
-        y: Wrapping(hex(&texts[1])),
-    }
-}
-
-fn colour(text: &str) -> Colour {
-    let Some(colour) = Colour::new(hex(text)) else {
-        panic!("not a 15-bit colour: {text}")
-    };
-    colour
-}
-
-const fn way(name: WayName) -> Heading {
-    match name {
-        WayName::Down => Heading::Down,
-        WayName::Left => Heading::Left,
-        WayName::Right => Heading::Right,
-        WayName::Up => Heading::Up,
-    }
-}
-
-const fn way_name(way: Heading) -> WayName {
-    match way {
-        Heading::Down => WayName::Down,
-        Heading::Left => WayName::Left,
-        Heading::Right => WayName::Right,
-        Heading::Up => WayName::Up,
-    }
-}
-
-fn arrival(record: &ArrivalRecord) -> Arrival {
+const fn arrival(record: &ArrivalRecord) -> Arrival {
     Arrival {
-        way: way(record.way),
-        view: pixels(&record.view),
-        speed: record.speed.as_deref().map(ps),
-        spawn: record.spawn.as_ref().map(position),
+        way: record.way,
+        view: record.view,
+        speed: record.speed,
+        spawn: record.spawn,
         escape_route: rooms::doors::EscapeRoute::Elsewhere,
     }
 }
 
-fn arrival_record(arrival: Arrival) -> ArrivalRecord {
+const fn arrival_record(arrival: Arrival) -> ArrivalRecord {
     ArrivalRecord {
-        way: way_name(arrival.way),
-        view: [
-            format!("{:04X}", arrival.view.x.0),
-            format!("{:04X}", arrival.view.y.0),
-        ],
-        speed: arrival.speed.map(ps_text),
-        spawn: arrival.spawn.map(|Pair { x, y }| [ps_text(x), ps_text(y)]),
+        way: arrival.way,
+        view: arrival.view,
+        speed: arrival.speed,
+        spawn: arrival.spawn,
     }
 }
 
@@ -599,11 +502,11 @@ fn rules(record: Option<&RulesRecord>) -> Rules {
         rules.slide_length[Axis::DownUp] = down_up;
     }
     let speeds = record.speeds.as_ref();
-    if let Some(across) = speeds.and_then(|speeds| speeds.across.as_deref()) {
-        rules.carry_speed[Axis::Across] = ps(across);
+    if let Some(across) = speeds.and_then(|speeds| speeds.across) {
+        rules.carry_speed[Axis::Across] = across;
     }
-    if let Some(down_up) = speeds.and_then(|speeds| speeds.down_up.as_deref()) {
-        rules.carry_speed[Axis::DownUp] = ps(down_up);
+    if let Some(down_up) = speeds.and_then(|speeds| speeds.down_up) {
+        rules.carry_speed[Axis::DownUp] = down_up;
     }
     rules
 }
@@ -628,8 +531,8 @@ fn palettes(colours: &[ColourRecord]) -> Palettes {
         target: Palette([Colour::BLACK; PALETTE_SLOTS]),
     };
     for (i, record) in colours.iter().enumerate() {
-        palettes.current.0[i] = colour(&record.now);
-        palettes.target.0[i] = colour(&record.goal);
+        palettes.current.0[i] = record.now;
+        palettes.target.0[i] = record.goal;
     }
     palettes
 }
@@ -653,13 +556,7 @@ impl PlayRecords {
                 .iter()
                 .map(|reach| Touch {
                     cell: cell(reach.cell),
-                    way: match reach.way {
-                        ReachWay::Down => Way::Move(Heading::Down),
-                        ReachWay::Left => Way::Move(Heading::Left),
-                        ReachWay::Look => Way::Look,
-                        ReachWay::Right => Way::Move(Heading::Right),
-                        ReachWay::Up => Way::Move(Heading::Up),
-                    },
+                    way: reach.way,
                 })
                 .collect(),
             door_cells: record
@@ -667,18 +564,7 @@ impl PlayRecords {
                 .iter()
                 .map(|door| DoorCell {
                     cell: cell(door.cell),
-                    leads: match (door.doorway, door.nowhere) {
-                        (Some(doorway), None) => Leads::Doorway {
-                            doorway: DoorwayId(doorway),
-                            items_dark: door
-                                .items_dark
-                                .unwrap_or(rooms::doors::ItemVisibility::Visible),
-                        },
-                        (None, Some(NoExit::Nowhere)) if door.items_dark.is_none() => {
-                            Leads::Nowhere
-                        }
-                        _ => panic!("a door cell leads to a doorway or nowhere"),
-                    },
+                    leads: door.leads,
                 })
                 .collect(),
             music_reply: music_reply(record.music.as_ref()),
@@ -687,36 +573,27 @@ impl PlayRecords {
     }
 }
 
-const NONE: &str = "None";
-const CURRENT_SET: &str = "Station";
-
-fn set_named(name: &str) -> Option<MusicSet> {
-    Some(name)
-        .filter(|&name| name != NONE)
-        .map(|name| MusicSet::new(Cow::Owned(name.to_owned())))
-}
-
 fn music_reply(record: Option<&MusicReplyRecord>) -> MusicReply {
-    let waiting = record.and_then(|record| record.waiting);
-    let set = record.and_then(|record| record.set.as_deref());
-    let track = record
-        .and_then(|record| record.track.clone())
-        .unwrap_or(HeardRecord::Track(MusicTrackSelection::Place(
-            MusicPlace::new(2).unwrap(),
-        )));
+    let set = match record.and_then(|reply| reply.set.as_ref()) {
+        Some(CurrentSet::Named(name)) => Some(name.clone()),
+        Some(CurrentSet::None) => None,
+        None => Some(MusicSet::new(Cow::Borrowed("Station"))),
+    };
     MusicReply {
-        waiting: waiting.unwrap_or(MusicWaiting::Ready),
-        set: set_named(set.unwrap_or(CURRENT_SET)),
-        track: MusicHeard::from(track),
+        waiting: record
+            .and_then(|reply| reply.waiting)
+            .unwrap_or(MusicWaiting::Ready),
+        set,
+        track: record.and_then(|reply| reply.track.clone()).unwrap_or({
+            MusicHeard::Track(MusicTrackSelection::Place(MusicPlace::new(2).unwrap()))
+        }),
     }
 }
 
 fn room_music(record: Option<&RoomMusicRecord>) -> RoomMusic {
-    let set = record.and_then(|record| record.set.as_deref());
-    let track = record.and_then(|record| record.track.clone());
     RoomMusic {
-        set: set_named(set.unwrap_or(NONE)),
-        track: track.map(MusicHeard::from),
+        set: record.and_then(|room| room.set.clone()),
+        track: record.and_then(|room| room.track.clone()),
     }
 }
 
@@ -805,9 +682,9 @@ impl Vector {
         (
             doors(&self.before),
             Scene {
-                her: position(&self.her),
-                seen: pixels(&self.seen),
-                camera: position(&self.camera),
+                her: self.her,
+                seen: self.seen,
+                camera: self.camera,
                 palettes: palettes(&self.colours),
             },
         )
@@ -819,8 +696,8 @@ impl Vector {
 
     fn frame_inputs<'a>(&self, play: &'a PlayRecords) -> Inputs<'a> {
         let mut groups = [ColourGroup::Other; PALETTE_SLOTS];
-        for (entry, record) in groups.iter_mut().zip(&self.colours) {
-            *entry = group(record.group);
+        for (slot, record) in self.colours.iter().enumerate() {
+            groups[slot] = group(record.group);
         }
         inputs(&self.inputs, play, groups)
     }
@@ -924,20 +801,11 @@ fn progress_differences(vector: &Vector, expected: &Doors, stepped: &Stepped) ->
 }
 
 fn check_colours(vector: &Vector, scene: &Scene, check: &mut impl FnMut(&str, String, String)) {
-    let after = &vector.after;
-    assert_eq!(
-        after.colours.len(),
-        vector.colours.len(),
-        "after gives each colour before gives"
-    );
-    for (i, record) in after.colours.iter().enumerate() {
+    for (i, colour) in vector.colours.iter().enumerate() {
+        let record = &colour.after;
         check(
             &format!("colour {i}"),
-            format!(
-                "{:04X} {:04X}",
-                colour(&record.now).bits(),
-                colour(&record.goal).bits()
-            ),
+            format!("{:04X} {:04X}", record.now.bits(), record.goal.bits()),
             format!(
                 "{:04X} {:04X}",
                 scene.palettes.current.0[i].bits(),
@@ -965,8 +833,8 @@ fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<
         format!("{:?}", record_of(exports.doors())),
     );
     for (name, expected, actual) in [
-        ("her", position(&after.her), scene.her),
-        ("camera", position(&after.camera), scene.camera),
+        ("her", after.her, scene.her),
+        ("camera", after.camera, scene.camera),
     ] {
         check(
             name,
@@ -976,7 +844,7 @@ fn differences(vector: &Vector, doors_before: &Doors, stepped: &Stepped) -> Vec<
     }
     check(
         "seen",
-        format!("{:?}", pixels(&after.seen)),
+        format!("{:?}", after.seen),
         format!("{:?}", scene.seen),
     );
     check_colours(vector, scene, &mut check);
@@ -1039,7 +907,7 @@ fn vector_file() -> VectorFile {
     vector_file::load("world-doors").expect("the vector file reads")
 }
 
-fn vectors() -> Vec<Vector> {
+fn vectors() -> vector_file::NonEmpty<Vector> {
     vector_file().vector
 }
 
@@ -1103,7 +971,7 @@ fn continued_start(
     (checkpointed(&doors), scene)
 }
 
-fn named_vector<'a>(vectors: &'a [Vector], id: &str) -> &'a Vector {
+fn named_vector<'a>(vectors: &'a vector_file::NonEmpty<Vector>, id: &str) -> &'a Vector {
     let Some(vector) = vectors.iter().find(|vector| vector.id == id) else {
         panic!("missing vector {id}")
     };
@@ -1251,7 +1119,7 @@ impl ContentsStep {
                 PassageWork::Pending => PassagePublication::Held,
             }),
             room_music: Some(RoomMusicRecord {
-                set: Some(CONTENTS_ROOM_SET.to_owned()),
+                set: Some(MusicSet::new(Cow::Borrowed(CONTENTS_ROOM_SET))),
                 track: None,
             }),
             ..InputsRecord::default()
@@ -1266,9 +1134,18 @@ fn checkpointed(doors: &Doors) -> Doors {
 
 fn contents_scene() -> Scene {
     Scene {
-        her: position(&["00F0.C800".to_owned(), "0094.FFFF".to_owned()]),
-        seen: pixels(&["00F0".to_owned(), "0094".to_owned()]),
-        camera: position(&["0004.D900".to_owned(), "0000.A400".to_owned()]),
+        her: Pair {
+            x: Wrapping(0x00F0_C800),
+            y: Wrapping(0x0094_FFFF),
+        },
+        seen: Pair {
+            x: Wrapping(0x00F0),
+            y: Wrapping(0x0094),
+        },
+        camera: Pair {
+            x: Wrapping(0x0004_D900),
+            y: Wrapping(0x0000_A400),
+        },
         palettes: palettes(&[]),
     }
 }
@@ -1372,13 +1249,26 @@ fn a_saved_passage_keeps_its_contents_progress_and_pending_requests() {
 }
 
 #[test]
+fn each_colour_requires_a_bounded_goal_and_an_observed_result() {
+    let valid = r#"now = 0x7FFF
+goal = 0
+group = "Other"
+after = { now = 0, goal = 0 }"#;
+    let reads = |text: &str| toml::from_str::<ColourRecord>(text).is_ok();
+    assert!(reads(valid));
+    assert!(!reads(&valid.replace("0x7FFF", "0x8000")));
+    assert!(!reads(&valid.replace("0x7FFF", r#""7FFF""#)));
+    assert!(!reads(valid.split_once("after").unwrap().0));
+}
+
+#[test]
 fn an_after_key_no_field_takes_is_kept_for_rejection() {
     let after: AfterRecord = toml::from_str(
         r#"
 phase = "Play"
-her = ["0000.0000", "0000.0000"]
-seen = ["0000", "0000"]
-camera = ["0000.0000", "0000.0000"]
+her = { x = 0, y = 0 }
+seen = { x = 0, y = 0 }
+camera = { x = 0, y = 0 }
 runs = []
 sounds = []
 her_sounds = []

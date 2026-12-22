@@ -4,15 +4,15 @@
 # - Each [[vector]] is one frame of the camera, from its state at the frame's start to its state at
 #   the end: id; source ("constructed": every vector here is); entries (the spec's behaviours it
 #   exercises); room; lead (optional); time (optional); before; samus; after.
-# - A P.S quantity is "PPPP.SSSS": the pixel part and the subpixel part, both hex (spec, Notation).
+# - A P.S quantity is 0xPPPP_SSSS: the pixel part and the subpixel part, both hex (spec, Notation).
 #   x grows rightward, y downward.
 # - room: the room's screens and heights (spec §1.3), invented: no room's screens, size or heights
 #   are the game's.
-#   - screens: one string a row of screens, top row first; one character a screen, left to right:
-#     "C" Closed, "O" Open, "S" Short (spec §1.3, Screen kinds). The room is as many screens across
+#   - screens: rows of screen kinds from the top, each in left-to-right order.
+#     Use "Closed", "Open" or "Short" (spec §1.3, Screen kinds). The room is as many screens across
 #     as a row's length (w) and as many down as there are rows (h).
-#   - below (optional, default none): one string, the run of screens the room's loading left after
-#     the room's last screen, in the same characters (spec `BelowTheRoom`). It continues the room's
+#   - below (optional, default none): the run of screens the room's loading left after
+#     the room's last screen, using the same kinds (spec `BelowTheRoom`). It continues the room's
 #     screens as one run: its first w screens are the row below the room's last row, left to right,
 #     the next w the row below that, and so on, so only its end can fall short of a whole row. A
 #     screen past its end is Closed. The screen right of a row's last column is the next in the
@@ -28,9 +28,9 @@
 #   lead setting; room_build (optional, default "Unchanged"), with "Built" on a room load; lead_set
 #   (optional, default none), the lead a boss sets this frame. They need no room.
 # - time (optional, default "Running"): "Running" or "Stopped" (spec `TimeStopped`).
-# - before: the camera at the frame's start (spec §1): camera = [x, y], the view's top-left corner
-#   in the room; seen = [x, y], where it last saw her.
-# - samus: what the camera reads of her this frame (spec §1.3): position = [x, y], after everything
+# - before: the camera at the frame's start (spec §1): camera = { x, y }, the view's top-left corner
+#   in the room; seen = { x, y }, where it last saw her.
+# - samus: what the camera reads of her this frame (spec §1.3): position = { x, y }, after everything
 #   that moved her this frame; facing, "Left", "Right" or "Screen"; skid, moonwalk, push, leap
 #   (each optional, default "WithFacing"): "Backwards" for a skid, a moonwalk, a push or a
 #   backward leap (spec §1.3, `GoingBackwards`); motion ("Held" or default "Runs"): her motion
@@ -44,7 +44,7 @@
 #   read her, going backwards and rising, on the last frame her motion ran (spec §1, `HeldFrames`).
 #   after.last, when given, is compared; absent, it is before.last on a held frame and the
 #   frame's own reads otherwise.
-# - after: compared at the end of the frame: camera = [x, y] and seen = [x, y], as in before.
+# - after: compared at the end of the frame: camera = { x, y } and seen = { x, y }, as in before.
 # - before.vertical_fraction defaults to zero; after.vertical_fraction is the retained
 #   fractional height difference as a subpixel count (65536 per pixel) (RememberedHeightFraction).
 # - rules optionally overrides extra (P.S), ahead ([right, left] px), push (px), or margin
@@ -72,297 +72,297 @@
 id = "C-lead-near-right"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "GoingBackwards"]
-room = { screens = ["OOOO"], heights = [104, 150] }
+room = { screens = [["Open", "Open", "Open", "Open"]], heights = [104, 150] }
 lead = "Near"
-before = { camera = ["0140.0000", "0010.0000"], seen = ["0180.0000", "0108.0000"] }
-samus = { position = ["0182.0000", "0108.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0142.0000", "0010.0000"], seen = ["0182.0000", "0108.0000"] }
+before = { camera = { x = 0x0140_0000, y = 0x0010_0000 }, seen = { x = 0x0180_0000, y = 0x0108_0000 } }
+samus = { position = { x = 0x0182_0000, y = 0x0108_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0142_0000, y = 0x0010_0000 }, seen = { x = 0x0182_0000, y = 0x0108_0000 } }
 [[vector]]
 # Near, she faces left: 80 px
 id = "C-lead-near-left"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer"]
-room = { screens = ["OOOO"], heights = [104, 150] }
+room = { screens = [["Open", "Open", "Open", "Open"]], heights = [104, 150] }
 lead = "Near"
-before = { camera = ["0130.8000", "0010.0000"], seen = ["0180.0000", "0108.0000"] }
-samus = { position = ["0182.0000", "0108.0000"], facing = "Left" }
-after = { vertical_fraction = 0, camera = ["0132.0000", "0010.0000"], seen = ["0182.0000", "0108.0000"] }
+before = { camera = { x = 0x0130_8000, y = 0x0010_0000 }, seen = { x = 0x0180_0000, y = 0x0108_0000 } }
+samus = { position = { x = 0x0182_0000, y = 0x0108_0000 }, facing = "Left" }
+after = { vertical_fraction = 0, camera = { x = 0x0132_0000, y = 0x0010_0000 }, seen = { x = 0x0182_0000, y = 0x0108_0000 } }
 [[vector]]
 # KeepLeft, she faces left: 32 px
 id = "C-lead-keep-left"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer"]
-room = { screens = ["OOOO"], heights = [104, 150] }
+room = { screens = [["Open", "Open", "Open", "Open"]], heights = [104, 150] }
 lead = "KeepLeft"
-before = { camera = ["0160.0000", "0010.0000"], seen = ["0180.0000", "0108.0000"] }
-samus = { position = ["0182.0000", "0108.0000"], facing = "Left" }
-after = { vertical_fraction = 0, camera = ["0162.0000", "0010.0000"], seen = ["0182.0000", "0108.0000"] }
+before = { camera = { x = 0x0160_0000, y = 0x0010_0000 }, seen = { x = 0x0180_0000, y = 0x0108_0000 } }
+samus = { position = { x = 0x0182_0000, y = 0x0108_0000 }, facing = "Left" }
+after = { vertical_fraction = 0, camera = { x = 0x0162_0000, y = 0x0010_0000 }, seen = { x = 0x0182_0000, y = 0x0108_0000 } }
 [[vector]]
 # KeepRight, she faces right: 224 px
 id = "C-lead-keep-right"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer"]
-room = { screens = ["OOOO"], heights = [104, 150] }
+room = { screens = [["Open", "Open", "Open", "Open"]], heights = [104, 150] }
 lead = "KeepRight"
-before = { camera = ["00A4.0000", "0010.0000"], seen = ["0180.0000", "0108.0000"] }
-samus = { position = ["0182.0000", "0108.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["00A2.0000", "0010.0000"], seen = ["0182.0000", "0108.0000"] }
+before = { camera = { x = 0x00A4_0000, y = 0x0010_0000 }, seen = { x = 0x0180_0000, y = 0x0108_0000 } }
+samus = { position = { x = 0x0182_0000, y = 0x0108_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x00A2_0000, y = 0x0010_0000 }, seen = { x = 0x0182_0000, y = 0x0108_0000 } }
 [[vector]]
 # she faces the screen: the lead is the one when she faces right
 id = "C-facing-screen"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer"]
-room = { screens = ["OOOO"], heights = [104, 150] }
-before = { camera = ["0120.0000", "0010.0000"], seen = ["0180.0000", "0108.0000"] }
-samus = { position = ["0182.0000", "0108.0000"], facing = "Screen" }
-after = { vertical_fraction = 0, camera = ["0122.0000", "0010.0000"], seen = ["0182.0000", "0108.0000"] }
+room = { screens = [["Open", "Open", "Open", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0120_0000, y = 0x0010_0000 }, seen = { x = 0x0180_0000, y = 0x0108_0000 } }
+samus = { position = { x = 0x0182_0000, y = 0x0108_0000 }, facing = "Screen" }
+after = { vertical_fraction = 0, camera = { x = 0x0122_0000, y = 0x0010_0000 }, seen = { x = 0x0182_0000, y = 0x0108_0000 } }
 [[vector]]
 # pose fit placed her at her y: she did not move up for the camera
 id = "C-placed"
 source = "constructed"
 entries = ["Remembering", "Settling"]
-room = { screens = ["OO", "OO", "OO"], heights = [104, 150] }
-before = { camera = ["0100.0000", "0080.0000"], seen = ["0180.0000", "00F8.0000"] }
-samus = { position = ["0180.0000", "00F0.0000"], facing = "Right", placed = 240 }
-after = { vertical_fraction = 0, camera = ["0100.0000", "0080.0000"], seen = ["0180.0000", "00F0.0000"] }
+room = { screens = [["Open", "Open"], ["Open", "Open"], ["Open", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_0000, y = 0x0080_0000 }, seen = { x = 0x0180_0000, y = 0x00F8_0000 } }
+samus = { position = { x = 0x0180_0000, y = 0x00F0_0000 }, facing = "Right", placed = 240 }
+after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0080_0000 }, seen = { x = 0x0180_0000, y = 0x00F0_0000 } }
 [[vector]]
 # the placement takes the pixel part only: the kept subpixel makes her creep up inside a pixel, so the ease is 2 px
 id = "C-placed-pixel"
 source = "constructed"
 entries = ["Remembering", "Settling", "CreepReadsRightward"]
-room = { screens = ["C", "O"], heights = [104, 150] }
-before = { camera = ["0000.0000", "00F0.0000"], seen = ["0080.0000", "0148.8000"] }
-samus = { position = ["0080.0000", "0144.4000"], facing = "Right", placed = 324 }
-after = { vertical_fraction = 49152, camera = ["0000.0000", "00F2.0000"], seen = ["0080.0000", "0144.4000"] }
+room = { screens = [["Closed"], ["Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0x00F0_0000 }, seen = { x = 0x0080_0000, y = 0x0148_8000 } }
+samus = { position = { x = 0x0080_0000, y = 0x0144_4000 }, facing = "Right", placed = 324 }
+after = { vertical_fraction = 49152, camera = { x = 0x0000_0000, y = 0x00F2_0000 }, seen = { x = 0x0080_0000, y = 0x0144_4000 } }
 [[vector]]
 # she rose 3 px and her upward speed is now exactly 0, a rise at 0: the rising height
 id = "C-rise-at-0"
 source = "constructed"
 entries = ["AimingHeight", "FollowingHer"]
-room = { screens = ["O", "O"], heights = [104, 150] }
-before = { camera = ["0000.0000", "00B0.0000"], seen = ["0080.0000", "0146.0000"] }
-samus = { position = ["0080.0000", "0143.0000"], facing = "Right", ascent = "Rising" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "00AD.0000"], seen = ["0080.0000", "0143.0000"] }
+room = { screens = [["Open"], ["Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0x00B0_0000 }, seen = { x = 0x0080_0000, y = 0x0146_0000 } }
+samus = { position = { x = 0x0080_0000, y = 0x0143_0000 }, facing = "Right", ascent = "Rising" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00AD_0000 }, seen = { x = 0x0080_0000, y = 0x0143_0000 } }
 [[vector]]
 # the frame that spends her rise: her speed now points down but she is still rising, so the rising height
 id = "C-rise-spent"
 source = "constructed"
 entries = ["AimingHeight", "FollowingHer", "Remembering"]
-room = { screens = ["O", "O"], heights = [104, 150] }
-before = { camera = ["0000.0000", "0080.0000"], seen = ["0080.0000", "00F6.0800"] }
-samus = { position = ["0080.0000", "00F5.F800"], facing = "Right", ascent = "Rising" }
-after = { vertical_fraction = 4096, camera = ["0000.0000", "007E.F000"], seen = ["0080.0000", "00F5.F800"] }
+room = { screens = [["Open"], ["Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0x0080_0000 }, seen = { x = 0x0080_0000, y = 0x00F6_0800 } }
+samus = { position = { x = 0x0080_0000, y = 0x00F5_F800 }, facing = "Right", ascent = "Rising" }
+after = { vertical_fraction = 4096, camera = { x = 0x0000_0000, y = 0x007E_F000 }, seen = { x = 0x0080_0000, y = 0x00F5_F800 } }
 [[vector]]
 # the same move, not rising: the other height
 id = "C-not-rising"
 source = "constructed"
 entries = ["AimingHeight", "FollowingHer"]
-room = { screens = ["O", "O"], heights = [104, 150] }
-before = { camera = ["0000.0000", "00B0.0000"], seen = ["0080.0000", "0148.0000"] }
-samus = { position = ["0080.0000", "0145.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "00B4.0000"], seen = ["0080.0000", "0145.0000"] }
+room = { screens = [["Open"], ["Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0x00B0_0000 }, seen = { x = 0x0080_0000, y = 0x0148_0000 } }
+samus = { position = { x = 0x0080_0000, y = 0x0145_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00B4_0000 }, seen = { x = 0x0080_0000, y = 0x0145_0000 } }
 [[vector]]
 # right of the last column the view reads the first screen of the row below, open here, so it eases past the room's right edge (and down out of the closed screen)
 id = "C-wrap"
 source = "constructed"
 entries = ["ScreensRunOn", "Settling"]
-room = { screens = ["OC", "OO", "SC"], heights = [104, 150] }
-before = { camera = ["0100.0000", "0010.0000"], seen = ["0150.0000", "0088.0000"] }
-samus = { position = ["0150.0000", "0088.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0103.0000", "0013.0000"], seen = ["0150.0000", "0088.0000"] }
+room = { screens = [["Open", "Closed"], ["Open", "Open"], ["Short", "Closed"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_0000, y = 0x0010_0000 }, seen = { x = 0x0150_0000, y = 0x0088_0000 } }
+samus = { position = { x = 0x0150_0000, y = 0x0088_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0103_0000, y = 0x0013_0000 }, seen = { x = 0x0150_0000, y = 0x0088_0000 } }
 [[vector]]
 # the same frame with no placement: she moved up 8 px
 id = "C-unplaced"
 source = "constructed"
 entries = ["Remembering", "FollowingHer", "AimingHeight"]
-room = { screens = ["OO", "OO", "OO"], heights = [104, 150] }
-before = { camera = ["0100.0000", "0080.0000"], seen = ["0180.0000", "00F8.0000"] }
-samus = { position = ["0180.0000", "00F0.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0100.0000", "0088.0000"], seen = ["0180.0000", "00F0.0000"] }
+room = { screens = [["Open", "Open"], ["Open", "Open"], ["Open", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_0000, y = 0x0080_0000 }, seen = { x = 0x0180_0000, y = 0x00F8_0000 } }
+samus = { position = { x = 0x0180_0000, y = 0x00F0_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0088_0000 }, seen = { x = 0x0180_0000, y = 0x00F0_0000 } }
 [[vector]]
 # the screen holding the left edge is closed: 3 px right
 id = "C-ease-right"
 source = "constructed"
 entries = ["Settling", "ClosedScreens"]
-room = { screens = ["COO"], heights = [104, 150] }
-before = { camera = ["00F0.0000", "0010.0000"], seen = ["0150.8000", "0088.0000"] }
-samus = { position = ["0150.8000", "0088.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["00F3.0000", "0010.0000"], seen = ["0150.8000", "0088.0000"] }
+room = { screens = [["Closed", "Open", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x00F0_0000, y = 0x0010_0000 }, seen = { x = 0x0150_8000, y = 0x0088_0000 } }
+samus = { position = { x = 0x0150_8000, y = 0x0088_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x00F3_0000, y = 0x0010_0000 }, seen = { x = 0x0150_8000, y = 0x0088_0000 } }
 [[vector]]
 # as C-ease-right, but she crept left inside a pixel: 2 px
 id = "C-creep"
 source = "constructed"
 entries = ["CreepReadsRightward", "Settling"]
-room = { screens = ["COO"], heights = [104, 150] }
-before = { camera = ["00F0.0000", "0010.0000"], seen = ["0150.8000", "0088.0000"] }
-samus = { position = ["0150.4000", "0088.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["00F2.0000", "0010.0000"], seen = ["0150.4000", "0088.0000"] }
+room = { screens = [["Closed", "Open", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x00F0_0000, y = 0x0010_0000 }, seen = { x = 0x0150_8000, y = 0x0088_0000 } }
+samus = { position = { x = 0x0150_4000, y = 0x0088_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x00F2_0000, y = 0x0010_0000 }, seen = { x = 0x0150_4000, y = 0x0088_0000 } }
 [[vector]]
 # the ease reaches the next screen: it stops on its edge
 id = "C-ease-right-snap"
 source = "constructed"
 entries = ["Settling"]
-room = { screens = ["COO"], heights = [104, 150] }
-before = { camera = ["00FE.0000", "0010.0000"], seen = ["0150.0000", "0088.0000"] }
-samus = { position = ["0150.0000", "0088.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0100.0000", "0010.0000"], seen = ["0150.0000", "0088.0000"] }
+room = { screens = [["Closed", "Open", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x00FE_0000, y = 0x0010_0000 }, seen = { x = 0x0150_0000, y = 0x0088_0000 } }
+samus = { position = { x = 0x0150_0000, y = 0x0088_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0010_0000 }, seen = { x = 0x0150_0000, y = 0x0088_0000 } }
 [[vector]]
 # both screens closed: it drops to the edge of the screen its ease is in; down, nothing is given below the room, so it drops to 0 too
 id = "C-ease-both-closed"
 source = "constructed"
 entries = ["Settling"]
-room = { screens = ["CCO"], heights = [104, 150] }
-before = { camera = ["0010.0000", "0010.0000"], seen = ["0150.0000", "0088.0000"] }
-samus = { position = ["0150.0000", "0088.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "0000.0000"], seen = ["0150.0000", "0088.0000"] }
+room = { screens = [["Closed", "Closed", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0010_0000, y = 0x0010_0000 }, seen = { x = 0x0150_0000, y = 0x0088_0000 } }
+samus = { position = { x = 0x0150_0000, y = 0x0088_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x0000_0000 }, seen = { x = 0x0150_0000, y = 0x0088_0000 } }
 [[vector]]
 # the screen right of it is closed: 3 px left
 id = "C-ease-left"
 source = "constructed"
 entries = ["Settling"]
-room = { screens = ["OCO"], heights = [104, 150] }
-before = { camera = ["0020.0000", "0010.0000"], seen = ["0050.0000", "0088.0000"] }
-samus = { position = ["0050.0000", "0088.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["001D.0000", "0010.0000"], seen = ["0050.0000", "0088.0000"] }
+room = { screens = [["Open", "Closed", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0020_0000, y = 0x0010_0000 }, seen = { x = 0x0050_0000, y = 0x0088_0000 } }
+samus = { position = { x = 0x0050_0000, y = 0x0088_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x001D_0000, y = 0x0010_0000 }, seen = { x = 0x0050_0000, y = 0x0088_0000 } }
 [[vector]]
 # the ease left passes the screen's edge: it stops on it
 id = "C-ease-left-snap"
 source = "constructed"
 entries = ["Settling"]
-room = { screens = ["OCO"], heights = [104, 150] }
-before = { camera = ["0001.0000", "0010.0000"], seen = ["0050.0000", "0088.0000"] }
-samus = { position = ["0050.0000", "0088.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "0010.0000"], seen = ["0050.0000", "0088.0000"] }
+room = { screens = [["Open", "Closed", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0001_0000, y = 0x0010_0000 }, seen = { x = 0x0050_0000, y = 0x0088_0000 } }
+samus = { position = { x = 0x0050_0000, y = 0x0088_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x0010_0000 }, seen = { x = 0x0050_0000, y = 0x0088_0000 } }
 [[vector]]
 # as C-ease-right with time stopped: it holds
 id = "C-stopped"
 source = "constructed"
 entries = ["TimeStopped"]
-room = { screens = ["COO"], heights = [104, 150] }
+room = { screens = [["Closed", "Open", "Open"]], heights = [104, 150] }
 time = "Stopped"
-before = { camera = ["00F0.0000", "0010.0000"], seen = ["0150.8000", "0088.0000"] }
-samus = { position = ["0150.8000", "0088.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["00F0.0000", "0010.0000"], seen = ["0150.8000", "0088.0000"] }
+before = { camera = { x = 0x00F0_0000, y = 0x0010_0000 }, seen = { x = 0x0150_8000, y = 0x0088_0000 } }
+samus = { position = { x = 0x0150_8000, y = 0x0088_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x00F0_0000, y = 0x0010_0000 }, seen = { x = 0x0150_8000, y = 0x0088_0000 } }
 [[vector]]
 # the screen holding its top is closed: 3 px down
 id = "C-ease-down"
 source = "constructed"
 entries = ["Settling"]
-room = { screens = ["C", "O", "O"], heights = [104, 150] }
-before = { camera = ["0000.0000", "00F0.0000"], seen = ["0080.0000", "0148.0000"] }
-samus = { position = ["0080.0000", "0148.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "00F3.0000"], seen = ["0080.0000", "0148.0000"] }
+room = { screens = [["Closed"], ["Open"], ["Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0x00F0_0000 }, seen = { x = 0x0080_0000, y = 0x0148_0000 } }
+samus = { position = { x = 0x0080_0000, y = 0x0148_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00F3_0000 }, seen = { x = 0x0080_0000, y = 0x0148_0000 } }
 [[vector]]
 # the screen below is closed, the top's screen open: up 3 px, no higher than 31 px below its edge
 id = "C-ease-up"
 source = "constructed"
 entries = ["Settling", "ShortScreens"]
-room = { screens = ["O", "C"], heights = [104, 150] }
-before = { camera = ["0000.0000", "0030.0000"], seen = ["0080.0000", "0088.0000"] }
-samus = { position = ["0080.0000", "0088.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "002D.0000"], seen = ["0080.0000", "0088.0000"] }
+room = { screens = [["Open"], ["Closed"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0x0030_0000 }, seen = { x = 0x0080_0000, y = 0x0088_0000 } }
+samus = { position = { x = 0x0080_0000, y = 0x0088_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x002D_0000 }, seen = { x = 0x0080_0000, y = 0x0088_0000 } }
 [[vector]]
 # the top's screen short: up to its edge
 id = "C-ease-up-short"
 source = "constructed"
 entries = ["Settling", "ShortScreens"]
-room = { screens = ["S", "C"], heights = [104, 150] }
-before = { camera = ["0000.0000", "0002.0000"], seen = ["0080.0000", "0088.0000"] }
-samus = { position = ["0080.0000", "0088.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "0000.0000"], seen = ["0080.0000", "0088.0000"] }
+room = { screens = [["Short"], ["Closed"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0x0002_0000 }, seen = { x = 0x0080_0000, y = 0x0088_0000 } }
+samus = { position = { x = 0x0080_0000, y = 0x0088_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x0000_0000 }, seen = { x = 0x0080_0000, y = 0x0088_0000 } }
 [[vector]]
 # the bottom screen became short: it settles 31 px up at once
 id = "C-settle-into-room-down"
 source = "constructed"
 entries = ["Settling", "ShortScreens", "RoomEdges"]
-room = { screens = ["O", "S"], heights = [104, 150] }
-before = { camera = ["0000.0000", "011F.0000"], seen = ["0080.0000", "0188.0000"] }
-samus = { position = ["0080.0000", "0188.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "0100.0000"], seen = ["0080.0000", "0188.0000"] }
+room = { screens = [["Open"], ["Short"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0x011F_0000 }, seen = { x = 0x0080_0000, y = 0x0188_0000 } }
+samus = { position = { x = 0x0080_0000, y = 0x0188_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x0100_0000 }, seen = { x = 0x0080_0000, y = 0x0188_0000 } }
 [[vector]]
 # running right towards a closed screen: it backs off 2 px
 id = "C-push-right-back"
 source = "constructed"
 entries = ["ClosedScreens", "FollowingHer", "LeadingHer"]
-room = { screens = ["OOC"], heights = [104, 150] }
-before = { camera = ["0110.0000", "0010.0000"], seen = ["01A0.0000", "0088.0000"] }
-samus = { position = ["01A2.0000", "0088.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["010E.0000", "0010.0000"], seen = ["01A2.0000", "0088.0000"] }
+room = { screens = [["Open", "Open", "Closed"]], heights = [104, 150] }
+before = { camera = { x = 0x0110_0000, y = 0x0010_0000 }, seen = { x = 0x01A0_0000, y = 0x0088_0000 } }
+samus = { position = { x = 0x01A2_0000, y = 0x0088_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x010E_0000, y = 0x0010_0000 }, seen = { x = 0x01A2_0000, y = 0x0088_0000 } }
 [[vector]]
 # running left into a closed screen: it eases 2 px right
 id = "C-push-left-back"
 source = "constructed"
 entries = ["ClosedScreens", "FollowingHer", "LeadingHer"]
-room = { screens = ["COO"], heights = [104, 150] }
-before = { camera = ["00F0.0000", "0010.0000"], seen = ["0180.0000", "0088.0000"] }
-samus = { position = ["017E.0000", "0088.0000"], facing = "Left" }
-after = { vertical_fraction = 0, camera = ["00F2.0000", "0010.0000"], seen = ["017E.0000", "0088.0000"] }
+room = { screens = [["Closed", "Open", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x00F0_0000, y = 0x0010_0000 }, seen = { x = 0x0180_0000, y = 0x0088_0000 } }
+samus = { position = { x = 0x017E_0000, y = 0x0088_0000 }, facing = "Left" }
+after = { vertical_fraction = 0, camera = { x = 0x00F2_0000, y = 0x0010_0000 }, seen = { x = 0x017E_0000, y = 0x0088_0000 } }
 [[vector]]
 # rising into a closed screen above: it eases 2 px down
 id = "C-push-up-back"
 source = "constructed"
 entries = ["ClosedScreens", "FollowingHer", "AimingHeight"]
-room = { screens = ["C", "O"], heights = [104, 150] }
-before = { camera = ["0000.0000", "00F0.0000"], seen = ["0100.0000", "014A.0000"] }
-samus = { position = ["0100.0000", "0146.0000"], facing = "Right", ascent = "Rising" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "00F2.0000"], seen = ["0100.0000", "0146.0000"] }
+room = { screens = [["Closed"], ["Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0x00F0_0000 }, seen = { x = 0x0100_0000, y = 0x014A_0000 } }
+samus = { position = { x = 0x0100_0000, y = 0x0146_0000 }, facing = "Right", ascent = "Rising" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00F2_0000 }, seen = { x = 0x0100_0000, y = 0x0146_0000 } }
 [[vector]]
 # falling towards a closed screen: it backs up 2 px, staying 31 px or more past its screen's top edge
 id = "C-push-down-back"
 source = "constructed"
 entries = ["ClosedScreens", "ShortScreens", "FollowingHer", "AimingHeight"]
-room = { screens = ["O", "O", "C"], heights = [104, 150] }
-before = { camera = ["0000.0000", "0130.0000"], seen = ["0080.0000", "01D3.0000"] }
-samus = { position = ["0080.0000", "01D8.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "012E.0000"], seen = ["0080.0000", "01D8.0000"] }
+room = { screens = [["Open"], ["Open"], ["Closed"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0x0130_0000 }, seen = { x = 0x0080_0000, y = 0x01D3_0000 } }
+samus = { position = { x = 0x0080_0000, y = 0x01D8_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x012E_0000 }, seen = { x = 0x0080_0000, y = 0x01D8_0000 } }
 [[vector]]
 # the move down crosses into the next screen, whose next is closed: it backs up past the aim
 id = "C-ahead"
 source = "constructed"
 entries = ["DownwardLooksAhead", "ClosedScreens", "FollowingHer"]
-room = { screens = ["O", "O", "C"], heights = [104, 150] }
-before = { camera = ["0000.0000", "00FA.0000"], seen = ["0080.0000", "0160.0000"] }
-samus = { position = ["0080.0000", "0166.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "00F8.0000"], seen = ["0080.0000", "0166.0000"] }
+room = { screens = [["Open"], ["Open"], ["Closed"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0x00FA_0000 }, seen = { x = 0x0080_0000, y = 0x0160_0000 } }
+samus = { position = { x = 0x0080_0000, y = 0x0166_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00F8_0000 }, seen = { x = 0x0080_0000, y = 0x0166_0000 } }
 [[vector]]
 # the same move in a room two screens high, nothing given below it: closed
 # The room-loader screen history vectors give this move its resulting run from room and block turns.
 id = "C-below-closed"
 source = "constructed"
 entries = ["BelowTheRoom", "DownwardLooksAhead"]
-room = { screens = ["O", "O"], heights = [104, 150] }
-before = { camera = ["0000.0000", "00FA.0000"], seen = ["0080.0000", "0160.0000"] }
-samus = { position = ["0080.0000", "0166.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "00F8.0000"], seen = ["0080.0000", "0166.0000"] }
+room = { screens = [["Open"], ["Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0x00FA_0000 }, seen = { x = 0x0080_0000, y = 0x0160_0000 } }
+samus = { position = { x = 0x0080_0000, y = 0x0166_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00F8_0000 }, seen = { x = 0x0080_0000, y = 0x0166_0000 } }
 [[vector]]
 # the same with an open screen left below the room: it stops on the aim
 id = "C-below-open"
 source = "constructed"
 entries = ["BelowTheRoom", "DownwardLooksAhead"]
-room = { screens = ["O", "O"], heights = [104, 150], below = "O" }
-before = { camera = ["0000.0000", "00FA.0000"], seen = ["0080.0000", "0160.0000"] }
-samus = { position = ["0080.0000", "0166.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "00FE.0000"], seen = ["0080.0000", "0166.0000"] }
+room = { screens = [["Open"], ["Open"]], heights = [104, 150], below = ["Open"] }
+before = { camera = { x = 0x0000_0000, y = 0x00FA_0000 }, seen = { x = 0x0080_0000, y = 0x0160_0000 } }
+samus = { position = { x = 0x0080_0000, y = 0x0166_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00FE_0000 }, seen = { x = 0x0080_0000, y = 0x0166_0000 } }
 [[vector]]
 # placed left of the room, she moves right: the move takes it to FFF3, which exceeds the room's
 # right edge 0100, so it stops there (by `before` FFF3 is left of it)
 id = "C-edge-right-from-left"
 source = "constructed"
 entries = ["RoomEdges", "FollowingHer"]
-room = { screens = ["OO"], heights = [104, 150] }
-before = { camera = ["FFF0.0000", "0010.0000"], seen = ["0100.0000", "0088.0000"] }
-samus = { position = ["0102.0000", "0088.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0100.0000", "0010.0000"], seen = ["0102.0000", "0088.0000"] }
+room = { screens = [["Open", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0xFFF0_0000, y = 0x0010_0000 }, seen = { x = 0x0100_0000, y = 0x0088_0000 } }
+samus = { position = { x = 0x0102_0000, y = 0x0088_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0010_0000 }, seen = { x = 0x0102_0000, y = 0x0088_0000 } }
 [[vector]]
 # placed above the room, she moves down: FFF3 exceeds the room's bottom, so it backs up onto it,
 # 011F (the screen its top is in lies below the room's rows: Closed, so 31 rows)
 id = "C-edge-down-from-above"
 source = "constructed"
 entries = ["RoomEdges", "FollowingHer", "ShortScreens", "BelowTheRoom"]
-room = { screens = ["O", "O"], heights = [104, 150] }
-before = { camera = ["0000.0000", "FFF0.0000"], seen = ["0080.0000", "00F8.0000"] }
-samus = { position = ["0080.0000", "00FA.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "011F.0000"], seen = ["0080.0000", "00FA.0000"] }
+room = { screens = [["Open"], ["Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0xFFF0_0000 }, seen = { x = 0x0080_0000, y = 0x00F8_0000 } }
+samus = { position = { x = 0x0080_0000, y = 0x00FA_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x011F_0000 }, seen = { x = 0x0080_0000, y = 0x00FA_0000 } }
 [[vector]]
 # left below the room, she moves down 2 px: speed 3, so the move takes it from 0150 to 0153 (her
 # aim 0192 is below that), which exceeds the room's bottom 011F (an open screen, 31 rows); it backs
@@ -371,20 +371,20 @@ after = { vertical_fraction = 0, camera = ["0000.0000", "011F.0000"], seen = ["0
 id = "C-edge-down-from-below"
 source = "constructed"
 entries = ["RoomEdges", "FollowingHer"]
-room = { screens = ["O", "O"], heights = [104, 150] }
-before = { camera = ["0000.0000", "0150.0000"], seen = ["0080.0000", "01F8.0000"] }
-samus = { position = ["0080.0000", "01FA.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "014E.0000"], seen = ["0080.0000", "01FA.0000"] }
+room = { screens = [["Open"], ["Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0x0150_0000 }, seen = { x = 0x0080_0000, y = 0x01F8_0000 } }
+samus = { position = { x = 0x0080_0000, y = 0x01FA_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x014E_0000 }, seen = { x = 0x0080_0000, y = 0x01FA_0000 } }
 [[vector]]
 # placed left of the room, she still, the first screen closed: brought to 0, its ease from FFF0 is
 # FFF3, which exceeds the next screen's edge 0100, so it stops on that edge
 id = "C-settle-reach-from-left"
 source = "constructed"
 entries = ["Settling", "ClosedScreens"]
-room = { screens = ["CO"], heights = [104, 150] }
-before = { camera = ["FFF0.0000", "0010.0000"], seen = ["0150.0000", "0088.0000"] }
-samus = { position = ["0150.0000", "0088.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0100.0000", "0010.0000"], seen = ["0150.0000", "0088.0000"] }
+room = { screens = [["Closed", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0xFFF0_0000, y = 0x0010_0000 }, seen = { x = 0x0150_0000, y = 0x0088_0000 } }
+samus = { position = { x = 0x0150_0000, y = 0x0088_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0010_0000 }, seen = { x = 0x0150_0000, y = 0x0088_0000 } }
 [[vector]]
 # she moved 8000 px left, the camera far right of her aim: it moves left onto the aim 00FF, in a
 # closed screen; the push from where its move took it is 8100, which exceeds the edge 0100, so it
@@ -392,20 +392,20 @@ after = { vertical_fraction = 0, camera = ["0100.0000", "0010.0000"], seen = ["0
 id = "C-push-left-far"
 source = "constructed"
 entries = ["ClosedScreens", "FollowingHer", "LeadingHer"]
-room = { screens = ["CO"], heights = [104, 150] }
-before = { camera = ["80FE.0000", "0010.0000"], seen = ["815F.0000", "0088.0000"] }
-samus = { position = ["015F.0000", "0088.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0100.0000", "0010.0000"], seen = ["015F.0000", "0088.0000"] }
+room = { screens = [["Closed", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x80FE_0000, y = 0x0010_0000 }, seen = { x = 0x815F_0000, y = 0x0088_0000 } }
+samus = { position = { x = 0x015F_0000, y = 0x0088_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0010_0000 }, seen = { x = 0x015F_0000, y = 0x0088_0000 } }
 [[vector]]
 # the aim 8010 is exactly 8000 right of the camera: it is `before` it, so the camera moves left
 # by its speed of 2 px
 id = "C-aim-half-way"
 source = "constructed"
 entries = ["FollowingHer", "LeadingHer"]
-room = { screens = ["OO"], heights = [104, 150] }
-before = { camera = ["0010.0000", "0010.0000"], seen = ["806F.0000", "0088.0000"] }
-samus = { position = ["8070.0000", "0088.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["000E.0000", "0010.0000"], seen = ["8070.0000", "0088.0000"] }
+room = { screens = [["Open", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0010_0000, y = 0x0010_0000 }, seen = { x = 0x806F_0000, y = 0x0088_0000 } }
+samus = { position = { x = 0x8070_0000, y = 0x0088_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x000E_0000, y = 0x0010_0000 }, seen = { x = 0x8070_0000, y = 0x0088_0000 } }
 [[vector]]
 # as C-below-open in a room two screens across, read in its right column: the run below the room
 # holds one screen, under the left column, so the one under the right column is past its end,
@@ -413,10 +413,10 @@ after = { vertical_fraction = 0, camera = ["000E.0000", "0010.0000"], seen = ["8
 id = "C-below-short-row"
 source = "constructed"
 entries = ["BelowTheRoom", "DownwardLooksAhead"]
-room = { screens = ["OO", "OO"], heights = [104, 150], below = "O" }
-before = { camera = ["0100.0000", "00FA.0000"], seen = ["0180.0000", "0160.0000"] }
-samus = { position = ["0180.0000", "0166.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0100.0000", "00F8.0000"], seen = ["0180.0000", "0166.0000"] }
+room = { screens = [["Open", "Open"], ["Open", "Open"]], heights = [104, 150], below = ["Open"] }
+before = { camera = { x = 0x0100_0000, y = 0x00FA_0000 }, seen = { x = 0x0180_0000, y = 0x0160_0000 } }
+samus = { position = { x = 0x0180_0000, y = 0x0166_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x00F8_0000 }, seen = { x = 0x0180_0000, y = 0x0166_0000 } }
 [[vector]]
 # placed right of the room, she still, the next screen (past the room) Closed: brought to the
 # right edge 0100, it eases back from where the frame found it, 0150 − 3 = 014D, which is in an
@@ -424,10 +424,10 @@ after = { vertical_fraction = 0, camera = ["0100.0000", "00F8.0000"], seen = ["0
 id = "C-settle-back-right-of-room"
 source = "constructed"
 entries = ["Settling", "ClosedScreens", "ScreensRunOn"]
-room = { screens = ["OO"], heights = [104, 150] }
-before = { camera = ["0150.0000", "0010.0000"], seen = ["01A0.0000", "0088.0000"] }
-samus = { position = ["01A0.0000", "0088.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["014D.0000", "0010.0000"], seen = ["01A0.0000", "0088.0000"] }
+room = { screens = [["Open", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0150_0000, y = 0x0010_0000 }, seen = { x = 0x01A0_0000, y = 0x0088_0000 } }
+samus = { position = { x = 0x01A0_0000, y = 0x0088_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x014D_0000, y = 0x0010_0000 }, seen = { x = 0x01A0_0000, y = 0x0088_0000 } }
 [[vector]]
 # as C-settle-back-right-of-room from 0250: the ease back to 024D lands in the column after the
 # last, which runs on to the first screen of the row below, Closed, so it goes on to that column's next
@@ -435,10 +435,10 @@ after = { vertical_fraction = 0, camera = ["014D.0000", "0010.0000"], seen = ["0
 id = "C-settle-back-far-right"
 source = "constructed"
 entries = ["Settling", "ClosedScreens", "ScreensRunOn"]
-room = { screens = ["OO", "CO"], heights = [104, 150] }
-before = { camera = ["0250.0000", "0010.0000"], seen = ["01A0.0000", "0088.0000"] }
-samus = { position = ["01A0.0000", "0088.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0300.0000", "0010.0000"], seen = ["01A0.0000", "0088.0000"] }
+room = { screens = [["Open", "Open"], ["Closed", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0250_0000, y = 0x0010_0000 }, seen = { x = 0x01A0_0000, y = 0x0088_0000 } }
+samus = { position = { x = 0x01A0_0000, y = 0x0088_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0300_0000, y = 0x0010_0000 }, seen = { x = 0x01A0_0000, y = 0x0088_0000 } }
 [[vector]]
 # as C-edge-down-from-above in a room of short screens: the top FFF3 its move took it to is in
 # the 256th row, below the room and Closed, so rows is 31 and it stops on 011F; read as the
@@ -446,10 +446,10 @@ after = { vertical_fraction = 0, camera = ["0300.0000", "0010.0000"], seen = ["0
 id = "C-edge-down-from-above-short"
 source = "constructed"
 entries = ["RoomEdges", "ShortScreens", "DownwardLooksAhead", "BelowTheRoom", "FollowingHer"]
-room = { screens = ["S", "S"], heights = [104, 150] }
-before = { camera = ["0000.0000", "FFF0.0000"], seen = ["0080.0000", "00F8.0000"] }
-samus = { position = ["0080.0000", "00FA.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "011F.0000"], seen = ["0080.0000", "00FA.0000"] }
+room = { screens = [["Short"], ["Short"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0xFFF0_0000 }, seen = { x = 0x0080_0000, y = 0x00F8_0000 } }
+samus = { position = { x = 0x0080_0000, y = 0x00FA_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x011F_0000 }, seen = { x = 0x0080_0000, y = 0x00FA_0000 } }
 [[vector]]
 # placed at FFFF, she still, the first screen closed: brought to 0, its ease ahead(FFFF) passes
 # FFFF and carries, 0003 rather than 0002; down, its ease 0013 is followed by a screen below the
@@ -457,10 +457,10 @@ after = { vertical_fraction = 0, camera = ["0000.0000", "011F.0000"], seen = ["0
 id = "C-push-carries"
 source = "constructed"
 entries = ["PushCarries", "Settling", "ClosedScreens"]
-room = { screens = ["CO"], heights = [104, 150] }
-before = { camera = ["FFFF.0000", "0010.0000"], seen = ["0150.0000", "0088.0000"] }
-samus = { position = ["0150.0000", "0088.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0003.0000", "0000.0000"], seen = ["0150.0000", "0088.0000"] }
+room = { screens = [["Closed", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0xFFFF_0000, y = 0x0010_0000 }, seen = { x = 0x0150_0000, y = 0x0088_0000 } }
+samus = { position = { x = 0x0150_0000, y = 0x0088_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0003_0000, y = 0x0000_0000 }, seen = { x = 0x0150_0000, y = 0x0088_0000 } }
 [[vector]]
 # in the room, the first screen closed: she moves 4 px left, the camera 5 px from 0003 to FFFE,
 # and stops on its aim 0002; the push from FFFE carries, 0006 rather than 0005; down as in
@@ -468,10 +468,10 @@ after = { vertical_fraction = 0, camera = ["0003.0000", "0000.0000"], seen = ["0
 id = "C-push-carries-move"
 source = "constructed"
 entries = ["PushCarries", "ClosedScreens", "FollowingHer", "LeadingHer"]
-room = { screens = ["CO"], heights = [104, 150] }
-before = { camera = ["0003.0000", "0010.0000"], seen = ["0066.0000", "0088.0000"] }
-samus = { position = ["0062.0000", "0088.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0006.0000", "0000.0000"], seen = ["0062.0000", "0088.0000"] }
+room = { screens = [["Closed", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0003_0000, y = 0x0010_0000 }, seen = { x = 0x0066_0000, y = 0x0088_0000 } }
+samus = { position = { x = 0x0062_0000, y = 0x0088_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0006_0000, y = 0x0000_0000 }, seen = { x = 0x0062_0000, y = 0x0088_0000 } }
 [[vector]]
 # placed below the room, she still: the rows its top was in before it settles (2, below the room,
 # Closed) give rows 31, so it is brought to 0100 + 31 = 011F; the screen its top is then in is
@@ -480,10 +480,10 @@ after = { vertical_fraction = 0, camera = ["0006.0000", "0000.0000"], seen = ["0
 id = "C-settle-up-from-below-short"
 source = "constructed"
 entries = ["Settling", "ShortScreens", "RoomEdges", "BelowTheRoom"]
-room = { screens = ["O", "S"], heights = [104, 150] }
-before = { camera = ["0000.0000", "0250.0000"], seen = ["0080.0000", "0188.0000"] }
-samus = { position = ["0080.0000", "0188.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "011F.0000"], seen = ["0080.0000", "0188.0000"] }
+room = { screens = [["Open"], ["Short"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0x0250_0000 }, seen = { x = 0x0080_0000, y = 0x0188_0000 } }
+samus = { position = { x = 0x0080_0000, y = 0x0188_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x011F_0000 }, seen = { x = 0x0080_0000, y = 0x0188_0000 } }
 [[vector]]
 # she falls 11F px, the aim 00F8: the move takes the camera's top from 00F0 to 0210, in the row
 # below the room (the run's first w, Open, so rows 31); the screen under it is the run's second w
@@ -491,10 +491,10 @@ after = { vertical_fraction = 0, camera = ["0000.0000", "011F.0000"], seen = ["0
 id = "C-below-second-row"
 source = "constructed"
 entries = ["BelowTheRoom", "DownwardLooksAhead", "FollowingHer"]
-room = { screens = ["OO", "OO"], heights = [104, 150], below = "OOO" }
-before = { camera = ["0000.0000", "00F0.0000"], seen = ["0080.0000", "0041.0000"] }
-samus = { position = ["0080.0000", "0160.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "00F8.0000"], seen = ["0080.0000", "0160.0000"] }
+room = { screens = [["Open", "Open"], ["Open", "Open"]], heights = [104, 150], below = ["Open", "Open", "Open"] }
+before = { camera = { x = 0x0000_0000, y = 0x00F0_0000 }, seen = { x = 0x0080_0000, y = 0x0041_0000 } }
+samus = { position = { x = 0x0080_0000, y = 0x0160_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x00F8_0000 }, seen = { x = 0x0080_0000, y = 0x0160_0000 } }
 [[vector]]
 # she still, the view on the right edge of the room's last row, in a closed screen: the screen
 # after it is the run's first, Open, so it eases 3 px right; read as Closed it would hold on 0100.
@@ -502,446 +502,446 @@ after = { vertical_fraction = 0, camera = ["0000.0000", "00F8.0000"], seen = ["0
 id = "C-wrap-into-below"
 source = "constructed"
 entries = ["ScreensRunOn", "BelowTheRoom", "Settling"]
-room = { screens = ["OO", "OC"], heights = [104, 150], below = "O" }
-before = { camera = ["0100.0000", "0100.0000"], seen = ["0180.0000", "0188.0000"] }
-samus = { position = ["0180.0000", "0188.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0103.0000", "0100.0000"], seen = ["0180.0000", "0188.0000"] }
+room = { screens = [["Open", "Open"], ["Open", "Closed"]], heights = [104, 150], below = ["Open"] }
+before = { camera = { x = 0x0100_0000, y = 0x0100_0000 }, seen = { x = 0x0180_0000, y = 0x0188_0000 } }
+samus = { position = { x = 0x0180_0000, y = 0x0188_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0103_0000, y = 0x0100_0000 }, seen = { x = 0x0180_0000, y = 0x0188_0000 } }
 [[vector]]
 # the read point across: the view's top is 80h px into its screen, so the point 128 px below it lies at the top of the screens below, where the next screen is closed: the view backs 2 px from its move right; the row above's next screen is open
 id = "C-read-point-across"
 source = "constructed"
 entries = ["ClosedScreens", "FollowingHer", "LeadingHer"]
-room = { screens = ["OO", "OC"], heights = [104, 150] }
-before = { camera = ["0010.0000", "0080.0000"], seen = ["0080.0000", "0100.0000"] }
-samus = { position = ["0082.0000", "0100.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["000E.0000", "0080.0000"], seen = ["0082.0000", "0100.0000"] }
+room = { screens = [["Open", "Open"], ["Open", "Closed"]], heights = [104, 150] }
+before = { camera = { x = 0x0010_0000, y = 0x0080_0000 }, seen = { x = 0x0080_0000, y = 0x0100_0000 } }
+samus = { position = { x = 0x0082_0000, y = 0x0100_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x000E_0000, y = 0x0080_0000 }, seen = { x = 0x0082_0000, y = 0x0100_0000 } }
 [[vector]]
 # the read point down: the view's left edge is 80h px into its screen, so the point 128 px right of it lies at the left of the next column, whose screen below is closed: the view backs 2 px from its move down; the column before it is open below
 id = "C-read-point-down"
 source = "constructed"
 entries = ["ClosedScreens", "FollowingHer", "AimingHeight"]
-room = { screens = ["OO", "OC"], heights = [104, 150] }
-before = { camera = ["0080.0000", "0040.0000"], seen = ["0100.0000", "0100.0000"] }
-samus = { position = ["0100.0000", "0102.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0080.0000", "003E.0000"], seen = ["0100.0000", "0102.0000"] }
+room = { screens = [["Open", "Open"], ["Open", "Closed"]], heights = [104, 150] }
+before = { camera = { x = 0x0080_0000, y = 0x0040_0000 }, seen = { x = 0x0100_0000, y = 0x0100_0000 } }
+samus = { position = { x = 0x0100_0000, y = 0x0102_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0080_0000, y = 0x003E_0000 }, seen = { x = 0x0100_0000, y = 0x0102_0000 } }
 [[vector]]
 # the read point across, a pixel higher: the view's top is 7Fh px into its screen, so the point 128 px below it lies at the bottom of the top row, whose next screen is closed: the view backs 2 px; the row below's next screen is open
 id = "C-read-point-across-7F"
 source = "constructed"
 entries = ["ClosedScreens", "FollowingHer", "LeadingHer"]
-room = { screens = ["OC", "OO"], heights = [104, 150] }
-before = { camera = ["0010.0000", "007F.0000"], seen = ["0080.0000", "0100.0000"] }
-samus = { position = ["0082.0000", "0100.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["000E.0000", "007F.0000"], seen = ["0082.0000", "0100.0000"] }
+room = { screens = [["Open", "Closed"], ["Open", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0010_0000, y = 0x007F_0000 }, seen = { x = 0x0080_0000, y = 0x0100_0000 } }
+samus = { position = { x = 0x0082_0000, y = 0x0100_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x000E_0000, y = 0x007F_0000 }, seen = { x = 0x0082_0000, y = 0x0100_0000 } }
 [[vector]]
 # her backward leap while the push still moves her: the two turn the lead round twice, so she is not going backwards and the view aims 96 px left of her, the way she faces; it moves right through open screens
 id = "C-leap-in-push"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "Settling", "Remembering", "GoingBackwards"]
-room = { screens = ["OOOO"], heights = [104, 150] }
-before = { camera = ["0150.0000", "0000.0000"], seen = ["01D3.A000", "00B0.0000"] }
-samus = { position = ["01CF.E000", "00B0.0000"], facing = "Right", push = "Backwards", leap = "Backwards" }
-after = { vertical_fraction = 0, camera = ["0154.C000", "0000.0000"], seen = ["01CF.E000", "00B0.0000"] }
+room = { screens = [["Open", "Open", "Open", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0150_0000, y = 0x0000_0000 }, seen = { x = 0x01D3_A000, y = 0x00B0_0000 } }
+samus = { position = { x = 0x01CF_E000, y = 0x00B0_0000 }, facing = "Right", push = "Backwards", leap = "Backwards" }
+after = { vertical_fraction = 0, camera = { x = 0x0154_C000, y = 0x0000_0000 }, seen = { x = 0x01CF_E000, y = 0x00B0_0000 } }
 [[vector]]
 # she moves down 2 px but her aim is above the room's top: the view moves up onto the aim and stops on the top, its subpixel 0; across she is still and the next screen is closed, so it holds on its screen's edge
 id = "C-aim-above-top"
 source = "constructed"
 entries = ["Settling", "FollowingHer", "AimingHeight", "RoomEdges", "Remembering"]
-room = { screens = ["COCO", "OOCS"], heights = [104, 150] }
-before = { camera = ["0100.C000", "0000.FC01"], seen = ["0180.1000", "0064.0000"] }
-samus = { position = ["0180.1000", "0066.0000"], facing = "Screen" }
-after = { vertical_fraction = 0, camera = ["0100.C000", "0000.0000"], seen = ["0180.1000", "0066.0000"] }
+room = { screens = [["Closed", "Open", "Closed", "Open"], ["Open", "Open", "Closed", "Short"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_C000, y = 0x0000_FC01 }, seen = { x = 0x0180_1000, y = 0x0064_0000 } }
+samus = { position = { x = 0x0180_1000, y = 0x0066_0000 }, facing = "Screen" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_C000, y = 0x0000_0000 }, seen = { x = 0x0180_1000, y = 0x0066_0000 } }
 [[vector]]
 # as C-aim-above-top, the view on the room's right edge: across, the screen after its last column is past the run below the room, closed, so it holds
 id = "C-aim-above-top-right-edge"
 source = "constructed"
 entries = ["Settling", "FollowingHer", "AimingHeight", "RoomEdges", "Remembering"]
-room = { screens = ["CS"], heights = [104, 150] }
-before = { camera = ["0100.5000", "0000.0400"], seen = ["0195.0000", "0063.6BFF"] }
-samus = { position = ["0195.0000", "0066.7BFF"], facing = "Left" }
-after = { vertical_fraction = 4096, camera = ["0100.5000", "0000.0000"], seen = ["0195.0000", "0066.7BFF"] }
+room = { screens = [["Closed", "Short"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_5000, y = 0x0000_0400 }, seen = { x = 0x0195_0000, y = 0x0063_6BFF } }
+samus = { position = { x = 0x0195_0000, y = 0x0066_7BFF }, facing = "Left" }
+after = { vertical_fraction = 4096, camera = { x = 0x0100_5000, y = 0x0000_0000 }, seen = { x = 0x0195_0000, y = 0x0066_7BFF } }
 [[vector]]
 # she moves down 2 px: the view moves down 1 px onto its aim; the screen below is closed, but the view is within 31 px of its screen's top edge, so it stays where the move put it
 id = "C-down-within-margin"
 source = "constructed"
 entries = ["Settling", "FollowingHer", "ClosedScreens", "AimingHeight", "Remembering"]
-room = { screens = ["OOCS", "OCCO", "OCCC"], heights = [104, 150] }
-before = { camera = ["0100.C000", "0000.0000"], seen = ["0180.1000", "0067.0000"] }
-samus = { position = ["0180.1000", "0069.0000"], facing = "Screen" }
-after = { vertical_fraction = 0, camera = ["0100.C000", "0001.0000"], seen = ["0180.1000", "0069.0000"] }
+room = { screens = [["Open", "Open", "Closed", "Short"], ["Open", "Closed", "Closed", "Open"], ["Open", "Closed", "Closed", "Closed"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_C000, y = 0x0000_0000 }, seen = { x = 0x0180_1000, y = 0x0067_0000 } }
+samus = { position = { x = 0x0180_1000, y = 0x0069_0000 }, facing = "Screen" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_C000, y = 0x0001_0000 }, seen = { x = 0x0180_1000, y = 0x0069_0000 } }
 [[vector]]
 # the move down crosses into the room's last row and stops on its aim; the screen under it, the second of the run below the room, is open, so it stays there
 id = "C-down-into-last-row"
 source = "constructed"
 entries = ["BelowTheRoom", "Settling", "FollowingHer", "AimingHeight", "Remembering"]
-room = { screens = ["CCCS", "CSOO", "SSSO"], heights = [104, 150], below = "CO" }
-before = { camera = ["0100.C000", "01FD.0000"], seen = ["0180.1000", "0265.0000"] }
-samus = { position = ["0180.1000", "0267.0000"], facing = "Screen" }
-after = { vertical_fraction = 0, camera = ["0100.C000", "01FF.0000"], seen = ["0180.1000", "0267.0000"] }
+room = { screens = [["Closed", "Closed", "Closed", "Short"], ["Closed", "Short", "Open", "Open"], ["Short", "Short", "Short", "Open"]], heights = [104, 150], below = ["Closed", "Open"] }
+before = { camera = { x = 0x0100_C000, y = 0x01FD_0000 }, seen = { x = 0x0180_1000, y = 0x0265_0000 } }
+samus = { position = { x = 0x0180_1000, y = 0x0267_0000 }, facing = "Screen" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_C000, y = 0x01FF_0000 }, seen = { x = 0x0180_1000, y = 0x0267_0000 } }
 [[vector]]
 # as C-down-into-last-row, the screen under it short, which holds no more than an open one would; across the view moves left onto its aim
 id = "C-down-into-last-row-moving-left"
 source = "constructed"
 entries = ["BelowTheRoom", "LeadingHer", "FollowingHer", "AimingHeight", "Remembering"]
-room = { screens = ["COS", "COC", "SSO"], heights = [104, 150], below = "CS" }
-before = { camera = ["0163.0000", "01FE.8C00"], seen = ["0203.6800", "0266.A3FF"] }
-samus = { position = ["0200.9800", "0267.4BFF"], facing = "Left" }
-after = { vertical_fraction = 43008, camera = ["0160.0000", "01FF.0000"], seen = ["0200.9800", "0267.4BFF"] }
+room = { screens = [["Closed", "Open", "Short"], ["Closed", "Open", "Closed"], ["Short", "Short", "Open"]], heights = [104, 150], below = ["Closed", "Short"] }
+before = { camera = { x = 0x0163_0000, y = 0x01FE_8C00 }, seen = { x = 0x0203_6800, y = 0x0266_A3FF } }
+samus = { position = { x = 0x0200_9800, y = 0x0267_4BFF }, facing = "Left" }
+after = { vertical_fraction = 43008, camera = { x = 0x0160_0000, y = 0x01FF_0000 }, seen = { x = 0x0200_9800, y = 0x0267_4BFF } }
 [[vector]]
 # on the room's right edge she faces left and moves left, but her aim is 3 px right of the view: it moves right, the aim stops it, and the room's right edge brings it back to the edge, its subpixel 0
 id = "C-right-onto-edge"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "Settling", "ShortScreens", "Remembering", "GoingBackwards"]
-room = { screens = ["OC", "CS", "CC"], heights = [104, 150] }
-before = { camera = ["0100.B000", "0100.2400"], seen = ["01AB.9FFF", "0183.FFFF"] }
-samus = { position = ["01A3.BFFF", "0183.FFFF"], facing = "Left" }
-after = { vertical_fraction = 0, camera = ["0100.0000", "0100.2400"], seen = ["01A3.BFFF", "0183.FFFF"] }
+room = { screens = [["Open", "Closed"], ["Closed", "Short"], ["Closed", "Closed"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_B000, y = 0x0100_2400 }, seen = { x = 0x01AB_9FFF, y = 0x0183_FFFF } }
+samus = { position = { x = 0x01A3_BFFF, y = 0x0183_FFFF }, facing = "Left" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0100_2400 }, seen = { x = 0x01A3_BFFF, y = 0x0183_FFFF } }
 [[vector]]
 # she faces left at the room's left edge and her aim is left of the room: the view moves onto it and stops on the left edge
 id = "C-left-past-edge"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "Settling", "ShortScreens", "Remembering"]
-room = { screens = ["O", "S", "S", "C"], heights = [104, 150] }
-before = { camera = ["0000.0000", "0200.2400"], seen = ["00A3.BFFF", "0283.FFFF"] }
-samus = { position = ["009B.CFFF", "0283.FFFF"], facing = "Left" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "0200.2400"], seen = ["009B.CFFF", "0283.FFFF"] }
+room = { screens = [["Open"], ["Short"], ["Short"], ["Closed"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0x0200_2400 }, seen = { x = 0x00A3_BFFF, y = 0x0283_FFFF } }
+samus = { position = { x = 0x009B_CFFF, y = 0x0283_FFFF }, facing = "Left" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x0200_2400 }, seen = { x = 0x009B_CFFF, y = 0x0283_FFFF } }
 [[vector]]
 # she creeps left inside a pixel, still on both axes, the view on the room's right edge with the screens after it and below it closed: it holds on both
 id = "C-hold-creep"
 source = "constructed"
 entries = ["Settling", "Remembering"]
-room = { screens = ["OS"], heights = [104, 150] }
-before = { camera = ["0100.8000", "0000.2400"], seen = ["0184.4FFF", "0083.FFFF"] }
-samus = { position = ["0184.1FFF", "0083.FFFF"], facing = "Left" }
-after = { vertical_fraction = 0, camera = ["0100.8000", "0000.2400"], seen = ["0184.1FFF", "0083.FFFF"] }
+room = { screens = [["Open", "Short"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_8000, y = 0x0000_2400 }, seen = { x = 0x0184_4FFF, y = 0x0083_FFFF } }
+samus = { position = { x = 0x0184_1FFF, y = 0x0083_FFFF }, facing = "Left" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_8000, y = 0x0000_2400 }, seen = { x = 0x0184_1FFF, y = 0x0083_FFFF } }
 [[vector]]
 # she creeps up inside a pixel, still on both axes, the screens after the view and below it closed: it holds on both
 id = "C-hold-creep-up"
 source = "constructed"
 entries = ["Settling", "Remembering"]
-room = { screens = ["CS"], heights = [104, 150] }
-before = { camera = ["0100.F000", "0000.F800"], seen = ["01BB.FFFF", "009D.C7FF"] }
-samus = { position = ["01BB.FFFF", "009D.37FF"], facing = "Right", ascent = "Rising" }
-after = { vertical_fraction = 28672, camera = ["0100.F000", "0000.F800"], seen = ["01BB.FFFF", "009D.37FF"] }
+room = { screens = [["Closed", "Short"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_F000, y = 0x0000_F800 }, seen = { x = 0x01BB_FFFF, y = 0x009D_C7FF } }
+samus = { position = { x = 0x01BB_FFFF, y = 0x009D_37FF }, facing = "Right", ascent = "Rising" }
+after = { vertical_fraction = 28672, camera = { x = 0x0100_F000, y = 0x0000_F800 }, seen = { x = 0x01BB_FFFF, y = 0x009D_37FF } }
 [[vector]]
 # time stopped and she is still: the view stays as it is
 id = "C-stopped-hold"
 source = "constructed"
 entries = ["TimeStopped", "Remembering"]
-room = { screens = ["CO"], heights = [104, 150] }
+room = { screens = [["Closed", "Open"]], heights = [104, 150] }
 time = "Stopped"
-before = { camera = ["0100.E000", "0000.2400"], seen = ["0144.FFFF", "0088.FFFF"] }
-samus = { position = ["0144.FFFF", "0088.FFFF"], facing = "Left" }
-after = { vertical_fraction = 0, camera = ["0100.E000", "0000.2400"], seen = ["0144.FFFF", "0088.FFFF"] }
+before = { camera = { x = 0x0100_E000, y = 0x0000_2400 }, seen = { x = 0x0144_FFFF, y = 0x0088_FFFF } }
+samus = { position = { x = 0x0144_FFFF, y = 0x0088_FFFF }, facing = "Left" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_E000, y = 0x0000_2400 }, seen = { x = 0x0144_FFFF, y = 0x0088_FFFF } }
 [[vector]]
 # as C-stopped-hold, in a room with the other heights
 id = "C-stopped-hold-other-heights"
 source = "constructed"
 entries = ["TimeStopped", "Remembering"]
-room = { screens = ["CC", "OS"], heights = [128, 150] }
+room = { screens = [["Closed", "Closed"], ["Open", "Short"]], heights = [128, 150] }
 time = "Stopped"
-before = { camera = ["0100.1000", "00FD.0000"], seen = ["01D4.3000", "017B.FFFF"] }
-samus = { position = ["01D4.3000", "017B.FFFF"], facing = "Left" }
-after = { vertical_fraction = 0, camera = ["0100.1000", "00FD.0000"], seen = ["01D4.3000", "017B.FFFF"] }
+before = { camera = { x = 0x0100_1000, y = 0x00FD_0000 }, seen = { x = 0x01D4_3000, y = 0x017B_FFFF } }
+samus = { position = { x = 0x01D4_3000, y = 0x017B_FFFF }, facing = "Left" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_1000, y = 0x00FD_0000 }, seen = { x = 0x01D4_3000, y = 0x017B_FFFF } }
 [[vector]]
 # rising, she moves left and up: across the view moves right onto its aim and the room's right edge stops it; down its aim is above the room, so it stops on the top, its subpixel kept
 id = "C-rise-into-corner"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "AimingHeight", "Remembering"]
-room = { screens = ["CO"], heights = [104, 150] }
-before = { camera = ["0100.9001", "0000.2800"], seen = ["01A4.A000", "005A.0FFF"] }
-samus = { position = ["01A2.5000", "0056.2BFF"], facing = "Left", ascent = "Rising" }
-after = { vertical_fraction = 58368, camera = ["0100.0000", "0000.4400"], seen = ["01A2.5000", "0056.2BFF"] }
+room = { screens = [["Closed", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_9001, y = 0x0000_2800 }, seen = { x = 0x01A4_A000, y = 0x005A_0FFF } }
+samus = { position = { x = 0x01A2_5000, y = 0x0056_2BFF }, facing = "Left", ascent = "Rising" }
+after = { vertical_fraction = 58368, camera = { x = 0x0100_0000, y = 0x0000_4400 }, seen = { x = 0x01A2_5000, y = 0x0056_2BFF } }
 [[vector]]
 # across the view is on its aim and stays; rising, her aim is above the room, so down it stops on the top, its subpixel kept
 id = "C-at-aim-across-rising"
 source = "constructed"
 entries = ["FollowingHer", "LeadingHer", "AimingHeight", "RoomEdges", "Remembering"]
-room = { screens = ["CO"], heights = [104, 150] }
-before = { camera = ["0100.0000", "0000.4400"], seen = ["01A2.5000", "0056.2BFF"] }
-samus = { position = ["01A0.0000", "0052.63FF"], facing = "Left", ascent = "Rising" }
-after = { vertical_fraction = 51200, camera = ["0100.0000", "0000.7C00"], seen = ["01A0.0000", "0052.63FF"] }
+room = { screens = [["Closed", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_0000, y = 0x0000_4400 }, seen = { x = 0x01A2_5000, y = 0x0056_2BFF } }
+samus = { position = { x = 0x01A0_0000, y = 0x0052_63FF }, facing = "Left", ascent = "Rising" }
+after = { vertical_fraction = 51200, camera = { x = 0x0100_0000, y = 0x0000_7C00 }, seen = { x = 0x01A0_0000, y = 0x0052_63FF } }
 [[vector]]
 # across the view is on its aim and stays; down she is still and the screen below is closed, so it holds
 id = "C-at-aim-across"
 source = "constructed"
 entries = ["FollowingHer", "LeadingHer", "Settling", "ShortScreens", "Remembering"]
-room = { screens = ["SO"], heights = [104, 150] }
-before = { camera = ["0000.0000", "0000.3400"], seen = ["005D.FFFF", "00A3.FFFF"] }
-samus = { position = ["0060.FFFF", "00A3.FFFF"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "0000.3400"], seen = ["0060.FFFF", "00A3.FFFF"] }
+room = { screens = [["Short", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0x0000_3400 }, seen = { x = 0x005D_FFFF, y = 0x00A3_FFFF } }
+samus = { position = { x = 0x0060_FFFF, y = 0x00A3_FFFF }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x0000_3400 }, seen = { x = 0x0060_FFFF, y = 0x00A3_FFFF } }
 [[vector]]
 # she moves right, but her aim is left of the room: the view moves left past the room's left edge, which stops it on 0 with its subpixel kept; down the screen below is closed and the view stays within 31 px of its screen's top edge
 id = "C-left-edge-keeps-subpixel"
 source = "constructed"
 entries = ["LeadingHer", "RoomEdges", "FollowingHer", "ClosedScreens", "AimingHeight", "Remembering"]
-room = { screens = ["CO", "OC", "OO", "OS"], heights = [104, 150] }
-before = { camera = ["0000.4000", "0300.5800"], seen = ["0022.CFFF", "0383.FFFF"] }
-samus = { position = ["002A.8FFF", "0387.BFFF"], facing = "Right" }
-after = { vertical_fraction = 49152, camera = ["0000.8000", "0305.1800"], seen = ["002A.8FFF", "0387.BFFF"] }
+room = { screens = [["Closed", "Open"], ["Open", "Closed"], ["Open", "Open"], ["Open", "Short"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_4000, y = 0x0300_5800 }, seen = { x = 0x0022_CFFF, y = 0x0383_FFFF } }
+samus = { position = { x = 0x002A_8FFF, y = 0x0387_BFFF }, facing = "Right" }
+after = { vertical_fraction = 49152, camera = { x = 0x0000_8000, y = 0x0305_1800 }, seen = { x = 0x002A_8FFF, y = 0x0387_BFFF } }
 [[vector]]
 # the move down passes the room's bottom, its last row not short: the view backs up to 31 px below the last row's top edge
 id = "C-down-to-bottom-31"
 source = "constructed"
 entries = ["Settling", "RoomEdges", "ShortScreens", "FollowingHer", "AimingHeight", "Remembering"]
-room = { screens = ["OCO", "OOC"], heights = [104, 150] }
-before = { camera = ["0100.0000", "011E.5400"], seen = ["013B.FFFF", "0196.9FFF"] }
-samus = { position = ["013B.FFFF", "0198.7BFF"], facing = "Right" }
-after = { vertical_fraction = 56320, camera = ["0100.0000", "011F.3000"], seen = ["013B.FFFF", "0198.7BFF"] }
+room = { screens = [["Open", "Closed", "Open"], ["Open", "Open", "Closed"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_0000, y = 0x011E_5400 }, seen = { x = 0x013B_FFFF, y = 0x0196_9FFF } }
+samus = { position = { x = 0x013B_FFFF, y = 0x0198_7BFF }, facing = "Right" }
+after = { vertical_fraction = 56320, camera = { x = 0x0100_0000, y = 0x011F_3000 }, seen = { x = 0x013B_FFFF, y = 0x0198_7BFF } }
 [[vector]]
 # down the view is on its aim and stays; across she is still and neither screen it reads is closed, so it stays
 id = "C-at-aim-down"
 source = "constructed"
 entries = ["Settling", "FollowingHer", "Remembering"]
-room = { screens = ["SSCO", "OSSC"], heights = [104, 150] }
-before = { camera = ["0100.C000", "0100.0000"], seen = ["0181.0000", "0169.8000"] }
-samus = { position = ["0181.0000", "0168.8000"], facing = "Screen" }
-after = { vertical_fraction = 0, camera = ["0100.C000", "0100.0000"], seen = ["0181.0000", "0168.8000"] }
+room = { screens = [["Short", "Short", "Closed", "Open"], ["Open", "Short", "Short", "Closed"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_C000, y = 0x0100_0000 }, seen = { x = 0x0181_0000, y = 0x0169_8000 } }
+samus = { position = { x = 0x0181_0000, y = 0x0168_8000 }, facing = "Screen" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_C000, y = 0x0100_0000 }, seen = { x = 0x0181_0000, y = 0x0168_8000 } }
 [[vector]]
 # down the view is on its aim and stays; across she is still, the next screen closed, and the view holds on its screen's edge
 id = "C-at-aim-down-held-across"
 source = "constructed"
 entries = ["Settling", "FollowingHer", "Remembering"]
-room = { screens = ["COC", "OCS"], heights = [104, 150] }
-before = { camera = ["0100.4000", "0000.0000"], seen = ["01AC.8000", "0066.B3FF"] }
-samus = { position = ["01AC.8000", "0068.C7FF"], facing = "Right" }
-after = { vertical_fraction = 5120, camera = ["0100.4000", "0000.0000"], seen = ["01AC.8000", "0068.C7FF"] }
+room = { screens = [["Closed", "Open", "Closed"], ["Open", "Closed", "Short"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_4000, y = 0x0000_0000 }, seen = { x = 0x01AC_8000, y = 0x0066_B3FF } }
+samus = { position = { x = 0x01AC_8000, y = 0x0068_C7FF }, facing = "Right" }
+after = { vertical_fraction = 5120, camera = { x = 0x0100_4000, y = 0x0000_0000 }, seen = { x = 0x01AC_8000, y = 0x0068_C7FF } }
 [[vector]]
 # she moves up 1 px: the view moves up onto its aim into an open screen
 id = "C-up-to-aim"
 source = "constructed"
 entries = ["Settling", "FollowingHer", "AimingHeight", "Remembering"]
-room = { screens = ["OSCC", "COSO", "CSSC"], heights = [104, 150] }
-before = { camera = ["0100.C000", "0200.0000"], seen = ["0181.0000", "0268.8000"] }
-samus = { position = ["0181.0000", "0267.8000"], facing = "Screen" }
-after = { vertical_fraction = 0, camera = ["0100.C000", "01FF.0000"], seen = ["0181.0000", "0267.8000"] }
+room = { screens = [["Open", "Short", "Closed", "Closed"], ["Closed", "Open", "Short", "Open"], ["Closed", "Short", "Short", "Closed"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_C000, y = 0x0200_0000 }, seen = { x = 0x0181_0000, y = 0x0268_8000 } }
+samus = { position = { x = 0x0181_0000, y = 0x0267_8000 }, facing = "Screen" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_C000, y = 0x01FF_0000 }, seen = { x = 0x0181_0000, y = 0x0267_8000 } }
 [[vector]]
 # she creeps left inside a pixel and is still down; the view partly shows no closed screen, so it stays
 id = "C-settle-open-creep"
 source = "constructed"
 entries = ["Settling", "Remembering"]
-room = { screens = ["CCSC", "CSOC", "OSSO"], heights = [104, 150] }
-before = { camera = ["01F9.8000", "01D3.C000"], seen = ["027D.C000", "023B.FFFF"] }
-samus = { position = ["027D.8000", "023B.FFFF"], facing = "Left" }
-after = { vertical_fraction = 0, camera = ["01F9.8000", "01D3.C000"], seen = ["027D.8000", "023B.FFFF"] }
+room = { screens = [["Closed", "Closed", "Short", "Closed"], ["Closed", "Short", "Open", "Closed"], ["Open", "Short", "Short", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x01F9_8000, y = 0x01D3_C000 }, seen = { x = 0x027D_C000, y = 0x023B_FFFF } }
+samus = { position = { x = 0x027D_8000, y = 0x023B_FFFF }, facing = "Left" }
+after = { vertical_fraction = 0, camera = { x = 0x01F9_8000, y = 0x01D3_C000 }, seen = { x = 0x027D_8000, y = 0x023B_FFFF } }
 [[vector]]
 # skidding, she faces right and goes left: the view moves left onto its aim; rising, the move down passes the room's bottom, its last row short, and the view backs up onto the last row's top edge
 id = "C-skid-rising-down-to-bottom"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "ShortScreens", "AimingHeight", "Remembering", "GoingBackwards"]
-room = { screens = ["SOO", "SSC"], heights = [104, 150] }
-before = { camera = ["00F3.0000", "0100.1800"], seen = ["0193.2400", "019F.27FF"] }
-samus = { position = ["0192.E400", "019A.B7FF"], facing = "Right", skid = "Backwards", ascent = "Rising" }
-after = { vertical_fraction = 28672, camera = ["00F2.0000", "0100.0000"], seen = ["0192.E400", "019A.B7FF"] }
+room = { screens = [["Short", "Open", "Open"], ["Short", "Short", "Closed"]], heights = [104, 150] }
+before = { camera = { x = 0x00F3_0000, y = 0x0100_1800 }, seen = { x = 0x0193_2400, y = 0x019F_27FF } }
+samus = { position = { x = 0x0192_E400, y = 0x019A_B7FF }, facing = "Right", skid = "Backwards", ascent = "Rising" }
+after = { vertical_fraction = 28672, camera = { x = 0x00F2_0000, y = 0x0100_0000 }, seen = { x = 0x0192_E400, y = 0x019A_B7FF } }
 [[vector]]
 # rising, the view moves up onto its aim into a closed screen and is pushed back to its edge; across it moves right into a screen it may show
 id = "C-rise-up-to-closed-edge"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "AimingHeight", "ClosedScreens", "Remembering"]
-room = { screens = ["CCO", "SCC", "CSS"], heights = [104, 150] }
-before = { camera = ["00F2.0000", "0200.0000"], seen = ["0192.E400", "0296.63FF"] }
-samus = { position = ["0193.A400", "0292.2BFF"], facing = "Right", ascent = "Rising" }
-after = { vertical_fraction = 14336, camera = ["00F3.C000", "0200.0000"], seen = ["0193.A400", "0292.2BFF"] }
+room = { screens = [["Closed", "Closed", "Open"], ["Short", "Closed", "Closed"], ["Closed", "Short", "Short"]], heights = [104, 150] }
+before = { camera = { x = 0x00F2_0000, y = 0x0200_0000 }, seen = { x = 0x0192_E400, y = 0x0296_63FF } }
+samus = { position = { x = 0x0193_A400, y = 0x0292_2BFF }, facing = "Right", ascent = "Rising" }
+after = { vertical_fraction = 14336, camera = { x = 0x00F3_C000, y = 0x0200_0000 }, seen = { x = 0x0193_A400, y = 0x0292_2BFF } }
 [[vector]]
 # as C-rise-up-to-closed-edge, going left across
 id = "C-rise-up-to-closed-edge-moving-left"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "AimingHeight", "ClosedScreens", "Remembering"]
-room = { screens = ["SSCC", "OOCO", "CSCO"], heights = [104, 150] }
-before = { camera = ["01A6.8000", "0200.0000"], seen = ["023D.D000", "0298.5BFF"] }
-samus = { position = ["023B.5000", "0293.B3FF"], facing = "Left", ascent = "Rising" }
-after = { vertical_fraction = 43008, camera = ["01A3.0000", "0200.0000"], seen = ["023B.5000", "0293.B3FF"] }
+room = { screens = [["Short", "Short", "Closed", "Closed"], ["Open", "Open", "Closed", "Open"], ["Closed", "Short", "Closed", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x01A6_8000, y = 0x0200_0000 }, seen = { x = 0x023D_D000, y = 0x0298_5BFF } }
+samus = { position = { x = 0x023B_5000, y = 0x0293_B3FF }, facing = "Left", ascent = "Rising" }
+after = { vertical_fraction = 43008, camera = { x = 0x01A3_0000, y = 0x0200_0000 }, seen = { x = 0x023B_5000, y = 0x0293_B3FF } }
 [[vector]]
 # the move down, from a short screen with a closed one below, is pushed back onto the short screen's top edge; across it moves right and the room's right edge stops it, its subpixel kept
 id = "C-down-short-closed-below"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "ClosedScreens", "ShortScreens", "AimingHeight", "Remembering"]
-room = { screens = ["CS", "CC", "SO"], heights = [104, 150] }
-before = { camera = ["0100.9000", "0000.1400"], seen = ["01B0.EC00", "0083.FFFF"] }
-samus = { position = ["01AB.6C00", "0086.FFFF"], facing = "Left" }
-after = { vertical_fraction = 0, camera = ["0100.1000", "0000.1400"], seen = ["01AB.6C00", "0086.FFFF"] }
+room = { screens = [["Closed", "Short"], ["Closed", "Closed"], ["Short", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_9000, y = 0x0000_1400 }, seen = { x = 0x01B0_EC00, y = 0x0083_FFFF } }
+samus = { position = { x = 0x01AB_6C00, y = 0x0086_FFFF }, facing = "Left" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_1000, y = 0x0000_1400 }, seen = { x = 0x01AB_6C00, y = 0x0086_FFFF } }
 [[vector]]
 # skidding, she faces right and goes left: the view moves left into a closed screen and is pushed back onto its edge
 id = "C-skid-left-to-closed-edge"
 source = "constructed"
 entries = ["LeadingHer", "ClosedScreens", "FollowingHer", "Settling", "Remembering", "GoingBackwards"]
-room = { screens = ["COO", "COC", "CCO"], heights = [104, 150] }
-before = { camera = ["0100.8000", "0000.6800"], seen = ["019B.8000", "0053.FFFF"] }
-samus = { position = ["019C.0000", "0053.FFFF"], facing = "Right", skid = "Backwards" }
-after = { vertical_fraction = 0, camera = ["0100.0000", "0000.6800"], seen = ["019C.0000", "0053.FFFF"] }
+room = { screens = [["Closed", "Open", "Open"], ["Closed", "Open", "Closed"], ["Closed", "Closed", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_8000, y = 0x0000_6800 }, seen = { x = 0x019B_8000, y = 0x0053_FFFF } }
+samus = { position = { x = 0x019C_0000, y = 0x0053_FFFF }, facing = "Right", skid = "Backwards" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0000_6800 }, seen = { x = 0x019C_0000, y = 0x0053_FFFF } }
 [[vector]]
 # moonwalking, she faces left and goes right: the view moves right towards a closed screen and is pushed back onto its edge, its subpixel kept
 id = "C-moonwalk-right-to-closed-edge"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "ClosedScreens", "Settling", "Remembering", "GoingBackwards"]
-room = { screens = ["OSO", "SSC"], heights = [104, 150] }
-before = { camera = ["0100.FFFF", "0100.5400"], seen = ["01DB.3FFF", "0183.FFFF"] }
-samus = { position = ["01DA.BFFF", "0183.FFFF"], facing = "Left", moonwalk = "Backwards" }
-after = { vertical_fraction = 0, camera = ["0100.7FFF", "0100.5400"], seen = ["01DA.BFFF", "0183.FFFF"] }
+room = { screens = [["Open", "Short", "Open"], ["Short", "Short", "Closed"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_FFFF, y = 0x0100_5400 }, seen = { x = 0x01DB_3FFF, y = 0x0183_FFFF } }
+samus = { position = { x = 0x01DA_BFFF, y = 0x0183_FFFF }, facing = "Left", moonwalk = "Backwards" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_7FFF, y = 0x0100_5400 }, seen = { x = 0x01DA_BFFF, y = 0x0183_FFFF } }
 [[vector]]
 # moonwalking, she faces left and goes right, but her aim is left of the view: it moves left onto the aim
 id = "C-moonwalk-left-to-aim"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "Settling", "Remembering", "GoingBackwards"]
-room = { screens = ["SSCO", "OOOC"], heights = [128, 150] }
-before = { camera = ["01AC.2000", "0101.7400"], seen = ["020C.7FFF", "017B.FFFF"] }
-samus = { position = ["020B.FFFF", "017B.FFFF"], facing = "Left", moonwalk = "Backwards" }
-after = { vertical_fraction = 0, camera = ["01AB.0000", "0101.7400"], seen = ["020B.FFFF", "017B.FFFF"] }
+room = { screens = [["Short", "Short", "Closed", "Open"], ["Open", "Open", "Open", "Closed"]], heights = [128, 150] }
+before = { camera = { x = 0x01AC_2000, y = 0x0101_7400 }, seen = { x = 0x020C_7FFF, y = 0x017B_FFFF } }
+samus = { position = { x = 0x020B_FFFF, y = 0x017B_FFFF }, facing = "Left", moonwalk = "Backwards" }
+after = { vertical_fraction = 0, camera = { x = 0x01AB_0000, y = 0x0101_7400 }, seen = { x = 0x020B_FFFF, y = 0x017B_FFFF } }
 [[vector]]
 # a knockback while she faces right: the lead turns round, aiming as when she faces left, and the view moves left
 id = "C-knockback-left"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "Settling", "Remembering", "GoingBackwards"]
-room = { screens = ["OSS"], heights = [104, 150] }
-before = { camera = ["0200.6000", "0000.E000"], seen = ["026F.5FFF", "00A1.FFFF"] }
-samus = { position = ["0273.9FFF", "00A1.FFFF"], facing = "Right", push = "Backwards", ascent = "Rising" }
-after = { vertical_fraction = 0, camera = ["01FB.2000", "0000.E000"], seen = ["0273.9FFF", "00A1.FFFF"] , last = { travel = "Backwards", ascent = "Rising" } }
+room = { screens = [["Open", "Short", "Short"]], heights = [104, 150] }
+before = { camera = { x = 0x0200_6000, y = 0x0000_E000 }, seen = { x = 0x026F_5FFF, y = 0x00A1_FFFF } }
+samus = { position = { x = 0x0273_9FFF, y = 0x00A1_FFFF }, facing = "Right", push = "Backwards", ascent = "Rising" }
+after = { vertical_fraction = 0, camera = { x = 0x01FB_2000, y = 0x0000_E000 }, seen = { x = 0x0273_9FFF, y = 0x00A1_FFFF } , last = { travel = "Backwards", ascent = "Rising" } }
 [[vector]]
 # a knockback while she faces left, rising: across the lead turns round and the view moves right; down the move, from a short screen with a closed one below, is pushed back onto the short screen's top edge
 id = "C-knockback-rising-down-closed"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "ClosedScreens", "ShortScreens", "AimingHeight", "Remembering", "GoingBackwards"]
-room = { screens = ["COS", "OSC"], heights = [128, 150] }
-before = { camera = ["01B1.4000", "0000.5000"], seen = ["024E.8FFF", "00A1.FFFF"] }
-samus = { position = ["024F.4FFF", "009C.FFFF"], facing = "Left", push = "Backwards", ascent = "Rising" }
-after = { vertical_fraction = 0, camera = ["01B3.0000", "0000.5000"], seen = ["024F.4FFF", "009C.FFFF"] }
+room = { screens = [["Closed", "Open", "Short"], ["Open", "Short", "Closed"]], heights = [128, 150] }
+before = { camera = { x = 0x01B1_4000, y = 0x0000_5000 }, seen = { x = 0x024E_8FFF, y = 0x00A1_FFFF } }
+samus = { position = { x = 0x024F_4FFF, y = 0x009C_FFFF }, facing = "Left", push = "Backwards", ascent = "Rising" }
+after = { vertical_fraction = 0, camera = { x = 0x01B3_0000, y = 0x0000_5000 }, seen = { x = 0x024F_4FFF, y = 0x009C_FFFF } }
 [[vector]]
 # the view moves right onto the edge of the screen after the row's last column, closed, and is held there; the move down passes the room's bottom, its last row short, and is brought back to that last row's top edge
 id = "C-right-to-closed-edge-down-to-bottom"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "ClosedScreens", "RoomEdges", "ShortScreens", "AimingHeight", "Remembering"]
-room = { screens = ["SCOS"], heights = [104, 150] }
-before = { camera = ["02FF.4000", "0000.0400"], seen = ["036C.FFFF", "0095.D3FF"] }
-samus = { position = ["036D.1FFF", "0096.0BFF"], facing = "Right" }
-after = { vertical_fraction = 14336, camera = ["0300.6000", "0000.3C00"], seen = ["036D.1FFF", "0096.0BFF"] }
+room = { screens = [["Short", "Closed", "Open", "Short"]], heights = [104, 150] }
+before = { camera = { x = 0x02FF_4000, y = 0x0000_0400 }, seen = { x = 0x036C_FFFF, y = 0x0095_D3FF } }
+samus = { position = { x = 0x036D_1FFF, y = 0x0096_0BFF }, facing = "Right" }
+after = { vertical_fraction = 14336, camera = { x = 0x0300_6000, y = 0x0000_3C00 }, seen = { x = 0x036D_1FFF, y = 0x0096_0BFF } }
 [[vector]]
 # in a room with the other heights: across the view moves right and the room's right edge stops it; down its aim is above the room, and it stops on the top, its subpixel kept
 id = "C-corner-other-heights"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "AimingHeight", "Remembering"]
-room = { screens = ["OC", "OC"], heights = [128, 150] }
-before = { camera = ["0100.8000", "0000.1000"], seen = ["01D7.1FFF", "0073.6FFF"] }
-samus = { position = ["01D5.DFFF", "0077.43FF"], facing = "Left" }
-after = { vertical_fraction = 54272, camera = ["0100.C000", "0000.3C00"], seen = ["01D5.DFFF", "0077.43FF"] }
+room = { screens = [["Open", "Closed"], ["Open", "Closed"]], heights = [128, 150] }
+before = { camera = { x = 0x0100_8000, y = 0x0000_1000 }, seen = { x = 0x01D7_1FFF, y = 0x0073_6FFF } }
+samus = { position = { x = 0x01D5_DFFF, y = 0x0077_43FF }, facing = "Left" }
+after = { vertical_fraction = 54272, camera = { x = 0x0100_C000, y = 0x0000_3C00 }, seen = { x = 0x01D5_DFFF, y = 0x0077_43FF } }
 [[vector]]
 # in a room with the other heights: the view moves up through open screens; across the room's right edge stops it
 id = "C-up-other-heights"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "AimingHeight", "Remembering"]
-room = { screens = ["OO", "CO"], heights = [128, 150] }
-before = { camera = ["0100.1000", "00FA.D400"], seen = ["01D7.3000", "0176.FFFF"] }
-samus = { position = ["01D4.3000", "0172.1BFF"], facing = "Left" }
-after = { vertical_fraction = 58368, camera = ["0100.1000", "00F4.F000"], seen = ["01D4.3000", "0172.1BFF"] }
+room = { screens = [["Open", "Open"], ["Closed", "Open"]], heights = [128, 150] }
+before = { camera = { x = 0x0100_1000, y = 0x00FA_D400 }, seen = { x = 0x01D7_3000, y = 0x0176_FFFF } }
+samus = { position = { x = 0x01D4_3000, y = 0x0172_1BFF }, facing = "Left" }
+after = { vertical_fraction = 58368, camera = { x = 0x0100_1000, y = 0x00F4_F000 }, seen = { x = 0x01D4_3000, y = 0x0172_1BFF } }
 [[vector]]
 # rising, the view moves up into an open screen; across she is still at the room's right edge, the screen after it closed, and the view holds
 id = "C-rise-up-free"
 source = "constructed"
 entries = ["Settling", "FollowingHer", "AimingHeight", "Remembering"]
-room = { screens = ["OO", "OS"], heights = [104, 150] }
-before = { camera = ["0100.4000", "0100.0000"], seen = ["01EB.79FF", "0181.FFFF"] }
-samus = { position = ["01EB.D9FF", "017B.FFFF"], facing = "Right", ascent = "Rising" }
-after = { vertical_fraction = 0, camera = ["0100.4000", "00F9.0000"], seen = ["01EB.D9FF", "017B.FFFF"] }
+room = { screens = [["Open", "Open"], ["Open", "Short"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_4000, y = 0x0100_0000 }, seen = { x = 0x01EB_79FF, y = 0x0181_FFFF } }
+samus = { position = { x = 0x01EB_D9FF, y = 0x017B_FFFF }, facing = "Right", ascent = "Rising" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_4000, y = 0x00F9_0000 }, seen = { x = 0x01EB_D9FF, y = 0x017B_FFFF } }
 [[vector]]
 # the view moves right through open screens; down she creeps up inside a pixel and the screen below is closed, so it holds
 id = "C-right-free-creep-up"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "Settling", "Remembering"]
-room = { screens = ["CCOO", "OCSO"], heights = [104, 150] }
-before = { camera = ["01E8.4000", "0100.DC00"], seen = ["027A.FFFF", "0193.9400"] }
-samus = { position = ["027C.3FFF", "0193.0000"], facing = "Right" }
-after = { vertical_fraction = 27648, camera = ["01EA.8000", "0100.DC00"], seen = ["027C.3FFF", "0193.0000"] }
+room = { screens = [["Closed", "Closed", "Open", "Open"], ["Open", "Closed", "Short", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x01E8_4000, y = 0x0100_DC00 }, seen = { x = 0x027A_FFFF, y = 0x0193_9400 } }
+samus = { position = { x = 0x027C_3FFF, y = 0x0193_0000 }, facing = "Right" }
+after = { vertical_fraction = 27648, camera = { x = 0x01EA_8000, y = 0x0100_DC00 }, seen = { x = 0x027C_3FFF, y = 0x0193_0000 } }
 [[vector]]
 # a rise at 0: the view moves up onto its aim with the rising height; across it moves left through open screens
 id = "C-rise-at-0-to-aim"
 source = "constructed"
 entries = ["AimingHeight", "FollowingHer", "Remembering"]
-room = { screens = ["SOCC", "SSOC", "OSSO"], heights = [104, 150] }
-before = { camera = ["01E4.9900", "0200.0000"], seen = ["024A.58FF", "0298.F3FF"] }
-samus = { position = ["0241.CCFF", "0295.F3FF"], facing = "Left", ascent = "Rising" }
-after = { vertical_fraction = 0, camera = ["01DB.0D00", "01FF.0000"], seen = ["0241.CCFF", "0295.F3FF"] }
+room = { screens = [["Short", "Open", "Closed", "Closed"], ["Short", "Short", "Open", "Closed"], ["Open", "Short", "Short", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x01E4_9900, y = 0x0200_0000 }, seen = { x = 0x024A_58FF, y = 0x0298_F3FF } }
+samus = { position = { x = 0x0241_CCFF, y = 0x0295_F3FF }, facing = "Left", ascent = "Rising" }
+after = { vertical_fraction = 0, camera = { x = 0x01DB_0D00, y = 0x01FF_0000 }, seen = { x = 0x0241_CCFF, y = 0x0295_F3FF } }
 [[vector]]
 # her backward leap, the push over, facing right and travelling left: she goes backwards, so the view aims 160 px left of her, which is its own x, and stays on its aim, subpixel included; down the move passes the room's bottom, a short row, and backs up onto it
 id = "C-leap-on-aim"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "ShortScreens", "Remembering", "GoingBackwards"]
-room = { screens = ["OOO", "OOS"], heights = [104, 150] }
-before = { camera = ["0200.0000", "0100.0C00"], seen = ["02A6.2000", "019D.BBFF"] }
-samus = { position = ["02A0.6000", "019E.63FF"], facing = "Right", leap = "Backwards" }
-after = { vertical_fraction = 43008, camera = ["0200.0000", "0100.B400"], seen = ["02A0.6000", "019E.63FF"] }
+room = { screens = [["Open", "Open", "Open"], ["Open", "Open", "Short"]], heights = [104, 150] }
+before = { camera = { x = 0x0200_0000, y = 0x0100_0C00 }, seen = { x = 0x02A6_2000, y = 0x019D_BBFF } }
+samus = { position = { x = 0x02A0_6000, y = 0x019E_63FF }, facing = "Right", leap = "Backwards" }
+after = { vertical_fraction = 43008, camera = { x = 0x0200_0000, y = 0x0100_B400 }, seen = { x = 0x02A0_6000, y = 0x019E_63FF } }
 [[vector]]
 # her backward leap, the push over: going backwards, her aim is left of the room and the view moves left past the room's left edge, which stops it on 0 with its subpixel kept
 id = "C-leap-left-edge-keeps-subpixel"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "ShortScreens", "Remembering", "GoingBackwards"]
-room = { screens = ["OO", "SS"], heights = [104, 150] }
-before = { camera = ["0000.0000", "0100.7800"], seen = ["009B.6000", "019F.27FF"] }
-samus = { position = ["0095.A000", "01A0.07FF"], facing = "Right", leap = "Backwards" }
-after = { vertical_fraction = 57344, camera = ["0000.4000", "0100.5800"], seen = ["0095.A000", "01A0.07FF"] }
+room = { screens = [["Open", "Open"], ["Short", "Short"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0x0100_7800 }, seen = { x = 0x009B_6000, y = 0x019F_27FF } }
+samus = { position = { x = 0x0095_A000, y = 0x01A0_07FF }, facing = "Right", leap = "Backwards" }
+after = { vertical_fraction = 57344, camera = { x = 0x0000_4000, y = 0x0100_5800 }, seen = { x = 0x0095_A000, y = 0x01A0_07FF } }
 [[vector]]
 # her backward leap, the push over: the view moves right past the room's right edge, which stops it there with its subpixel kept; down she is still and it holds on the room's bottom
 id = "C-right-edge-keeps-subpixel"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "Settling", "ShortScreens", "Remembering", "GoingBackwards"]
-room = { screens = ["OOO", "OOS"], heights = [104, 150] }
-before = { camera = ["0200.C000", "0100.9C00"], seen = ["02C6.6000", "019C.17FF"] }
-samus = { position = ["02C0.A000", "019C.17FF"], facing = "Right", leap = "Backwards" }
-after = { vertical_fraction = 0, camera = ["0200.8000", "0100.9C00"], seen = ["02C0.A000", "019C.17FF"] }
+room = { screens = [["Open", "Open", "Open"], ["Open", "Open", "Short"]], heights = [104, 150] }
+before = { camera = { x = 0x0200_C000, y = 0x0100_9C00 }, seen = { x = 0x02C6_6000, y = 0x019C_17FF } }
+samus = { position = { x = 0x02C0_A000, y = 0x019C_17FF }, facing = "Right", leap = "Backwards" }
+after = { vertical_fraction = 0, camera = { x = 0x0200_8000, y = 0x0100_9C00 }, seen = { x = 0x02C0_A000, y = 0x019C_17FF } }
 [[vector]]
 # she rises 1 px inside the room's top screen: the view moves up past the room's top, which stops it on 0 with its subpixel kept; across she is still and it holds
 id = "C-top-edge-keeps-subpixel"
 source = "constructed"
 entries = ["AimingHeight", "FollowingHer", "RoomEdges", "Settling", "Remembering"]
-room = { screens = ["OS", "OO"], heights = [104, 150] }
-before = { camera = ["0100.8000", "0000.C000"], seen = ["0168.A000", "0044.4FFF"] }
-samus = { position = ["0168.F000", "0043.CFFF"], facing = "Right", ascent = "Rising" }
-after = { vertical_fraction = 32768, camera = ["0100.8000", "0000.4000"], seen = ["0168.F000", "0043.CFFF"] }
+room = { screens = [["Open", "Short"], ["Open", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_8000, y = 0x0000_C000 }, seen = { x = 0x0168_A000, y = 0x0044_4FFF } }
+samus = { position = { x = 0x0168_F000, y = 0x0043_CFFF }, facing = "Right", ascent = "Rising" }
+after = { vertical_fraction = 32768, camera = { x = 0x0100_8000, y = 0x0000_4000 }, seen = { x = 0x0168_F000, y = 0x0043_CFFF } }
 [[vector]]
 # she moves right with her aim left of the room: the move left passes the aim first, which stops it there with its subpixel 0, and the room's left edge then stops it on 0; down it follows her into open screens
 id = "C-left-edge-after-aim"
 source = "constructed"
 entries = ["LeadingHer", "FollowingHer", "RoomEdges", "ShortScreens", "Remembering"]
-room = { screens = ["OO", "OO", "SO"], heights = [104, 150] }
-before = { camera = ["0000.E800", "01E4.A400"], seen = ["0058.EC00", "0253.FFFF"] }
-samus = { position = ["005D.1C00", "0257.FFFF"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "01E9.A400"], seen = ["005D.1C00", "0257.FFFF"] }
+room = { screens = [["Open", "Open"], ["Open", "Open"], ["Short", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_E800, y = 0x01E4_A400 }, seen = { x = 0x0058_EC00, y = 0x0253_FFFF } }
+samus = { position = { x = 0x005D_1C00, y = 0x0257_FFFF }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x01E9_A400 }, seen = { x = 0x005D_1C00, y = 0x0257_FFFF } }
 [[vector]]
 id = "C-adjust-extra"
 source = "constructed"
 entries = ["FollowingHer"]
-room = { screens = ["O", "O"], heights = [104, 150] }
-before = { camera = ["0000.0000", "0080.0000"], seen = ["0080.0000", "00F6.0800"] }
-samus = { position = ["0080.0000", "00F5.F800"], facing = "Right", ascent = "Rising" }
-after = { vertical_fraction = 4096, camera = ["0000.0000", "007D.B000"], seen = ["0080.0000", "00F5.F800"] }
-rules = { extra = "0002.4000" }
+room = { screens = [["Open"], ["Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0x0080_0000 }, seen = { x = 0x0080_0000, y = 0x00F6_0800 } }
+samus = { position = { x = 0x0080_0000, y = 0x00F5_F800 }, facing = "Right", ascent = "Rising" }
+after = { vertical_fraction = 4096, camera = { x = 0x0000_0000, y = 0x007D_B000 }, seen = { x = 0x0080_0000, y = 0x00F5_F800 } }
+rules = { extra = 0x0002_4000 }
 
 [[vector]]
 id = "C-adjust-ahead"
 source = "constructed"
 entries = ["LeadingHer"]
-room = { screens = ["OOOO"], heights = [104, 150] }
-before = { camera = ["0120.0000", "0010.0000"], seen = ["0180.0000", "0108.0000"] }
-samus = { position = ["0182.0000", "0108.0000"], facing = "Screen" }
-after = { vertical_fraction = 0, camera = ["0123.0000", "0010.0000"], seen = ["0182.0000", "0108.0000"] }
+room = { screens = [["Open", "Open", "Open", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0120_0000, y = 0x0010_0000 }, seen = { x = 0x0180_0000, y = 0x0108_0000 } }
+samus = { position = { x = 0x0182_0000, y = 0x0108_0000 }, facing = "Screen" }
+after = { vertical_fraction = 0, camera = { x = 0x0123_0000, y = 0x0010_0000 }, seen = { x = 0x0182_0000, y = 0x0108_0000 } }
 rules = { ahead = [88, 160] }
 
 [[vector]]
 id = "C-adjust-push"
 source = "constructed"
 entries = ["ClosedScreens"]
-room = { screens = ["COO"], heights = [104, 150] }
-before = { camera = ["00F0.0000", "0010.0000"], seen = ["0150.8000", "0088.0000"] }
-samus = { position = ["0150.8000", "0088.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["00F5.0000", "0010.0000"], seen = ["0150.8000", "0088.0000"] }
+room = { screens = [["Closed", "Open", "Open"]], heights = [104, 150] }
+before = { camera = { x = 0x00F0_0000, y = 0x0010_0000 }, seen = { x = 0x0150_8000, y = 0x0088_0000 } }
+samus = { position = { x = 0x0150_8000, y = 0x0088_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x00F5_0000, y = 0x0010_0000 }, seen = { x = 0x0150_8000, y = 0x0088_0000 } }
 rules = { push = 4 }
 
 [[vector]]
 id = "C-adjust-margin"
 source = "constructed"
 entries = ["ShortScreens"]
-room = { screens = ["O", "O"], heights = [104, 150] }
-before = { camera = ["0000.0000", "FFF0.0000"], seen = ["0080.0000", "00F8.0000"] }
-samus = { position = ["0080.0000", "00FA.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0000.0000", "0117.0000"], seen = ["0080.0000", "00FA.0000"] }
+room = { screens = [["Open"], ["Open"]], heights = [104, 150] }
+before = { camera = { x = 0x0000_0000, y = 0xFFF0_0000 }, seen = { x = 0x0080_0000, y = 0x00F8_0000 } }
+samus = { position = { x = 0x0080_0000, y = 0x00FA_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0000_0000, y = 0x0117_0000 }, seen = { x = 0x0080_0000, y = 0x00FA_0000 } }
 rules = { margin = 23 }
 
 [[vector]]
@@ -949,190 +949,174 @@ rules = { margin = 23 }
 id = "C-leap-skid"
 source = "constructed"
 entries = ["GoingBackwards", "LeadingHer", "FollowingHer", "Settling", "Remembering"]
-room = { screens = ["OSS"], heights = [104, 150] }
-before = { camera = ["0200.6000", "0000.E000"], seen = ["026F.5FFF", "00A1.FFFF"] }
-samus = { position = ["0273.9FFF", "00A1.FFFF"], facing = "Right", leap = "Backwards", skid = "Backwards", ascent = "Rising" }
-after = { vertical_fraction = 0, camera = ["0200.A000", "0000.E000"], seen = ["0273.9FFF", "00A1.FFFF"] }
+room = { screens = [["Open", "Short", "Short"]], heights = [104, 150] }
+before = { camera = { x = 0x0200_6000, y = 0x0000_E000 }, seen = { x = 0x026F_5FFF, y = 0x00A1_FFFF } }
+samus = { position = { x = 0x0273_9FFF, y = 0x00A1_FFFF }, facing = "Right", leap = "Backwards", skid = "Backwards", ascent = "Rising" }
+after = { vertical_fraction = 0, camera = { x = 0x0200_A000, y = 0x0000_E000 }, seen = { x = 0x0273_9FFF, y = 0x00A1_FFFF } }
 [[vector]]
 # a push moves her and she skids: the two count as one, she goes backwards as for either; C-knockback-left's frame
 id = "C-push-skid"
 source = "constructed"
 entries = ["GoingBackwards", "LeadingHer", "FollowingHer", "Settling", "Remembering"]
-room = { screens = ["OSS"], heights = [104, 150] }
-before = { camera = ["0200.6000", "0000.E000"], seen = ["026F.5FFF", "00A1.FFFF"] }
-samus = { position = ["0273.9FFF", "00A1.FFFF"], facing = "Right", push = "Backwards", skid = "Backwards", ascent = "Rising" }
-after = { vertical_fraction = 0, camera = ["01FB.2000", "0000.E000"], seen = ["0273.9FFF", "00A1.FFFF"] }
+room = { screens = [["Open", "Short", "Short"]], heights = [104, 150] }
+before = { camera = { x = 0x0200_6000, y = 0x0000_E000 }, seen = { x = 0x026F_5FFF, y = 0x00A1_FFFF } }
+samus = { position = { x = 0x0273_9FFF, y = 0x00A1_FFFF }, facing = "Right", push = "Backwards", skid = "Backwards", ascent = "Rising" }
+after = { vertical_fraction = 0, camera = { x = 0x01FB_2000, y = 0x0000_E000 }, seen = { x = 0x0273_9FFF, y = 0x00A1_FFFF } }
 [[vector]]
 # in her backward leap a push moves her and she skids: one turn for the two, one for the leap, so she goes forwards; C-knockback-left's frame
 id = "C-leap-push-skid"
 source = "constructed"
 entries = ["GoingBackwards", "LeadingHer", "FollowingHer", "Settling", "Remembering"]
-room = { screens = ["OSS"], heights = [104, 150] }
-before = { camera = ["0200.6000", "0000.E000"], seen = ["026F.5FFF", "00A1.FFFF"] }
-samus = { position = ["0273.9FFF", "00A1.FFFF"], facing = "Right", leap = "Backwards", push = "Backwards", skid = "Backwards", ascent = "Rising" }
-after = { vertical_fraction = 0, camera = ["0200.A000", "0000.E000"], seen = ["0273.9FFF", "00A1.FFFF"] }
+room = { screens = [["Open", "Short", "Short"]], heights = [104, 150] }
+before = { camera = { x = 0x0200_6000, y = 0x0000_E000 }, seen = { x = 0x026F_5FFF, y = 0x00A1_FFFF } }
+samus = { position = { x = 0x0273_9FFF, y = 0x00A1_FFFF }, facing = "Right", leap = "Backwards", push = "Backwards", skid = "Backwards", ascent = "Rising" }
+after = { vertical_fraction = 0, camera = { x = 0x0200_A000, y = 0x0000_E000 }, seen = { x = 0x0273_9FFF, y = 0x00A1_FFFF } }
 [[vector]]
 # the elevator carries her down while her motion doesn't run, her last frame of motion standing: the rise and the skid given aren't read, so the view aims 104 px above her, not 150, and 96 px left of her, the way she faces; C-skid-rising-down-to-bottom's frame
 id = "C-held-carried-down"
 source = "constructed"
 entries = ["HeldFrames", "LeadingHer", "FollowingHer", "AimingHeight", "RoomEdges", "ShortScreens", "Remembering"]
-room = { screens = ["SOO", "SSC"], heights = [104, 150] }
-before = { camera = ["00F3.0000", "0100.1800"], seen = ["0193.2400", "019F.27FF"] }
-samus = { position = ["0192.E400", "019A.B7FF"], facing = "Right", skid = "Backwards", ascent = "Rising", motion = "Held" }
-after = { vertical_fraction = 28672, camera = ["00F4.4000", "0100.8800"], seen = ["0192.E400", "019A.B7FF"] , last = { travel = "WithFacing", ascent = "NotRising" } }
+room = { screens = [["Short", "Open", "Open"], ["Short", "Short", "Closed"]], heights = [104, 150] }
+before = { camera = { x = 0x00F3_0000, y = 0x0100_1800 }, seen = { x = 0x0193_2400, y = 0x019F_27FF } }
+samus = { position = { x = 0x0192_E400, y = 0x019A_B7FF }, facing = "Right", skid = "Backwards", ascent = "Rising", motion = "Held" }
+after = { vertical_fraction = 28672, camera = { x = 0x00F4_4000, y = 0x0100_8800 }, seen = { x = 0x0192_E400, y = 0x019A_B7FF } , last = { travel = "WithFacing", ascent = "NotRising" } }
 [[vector]]
 # carried left while her motion doesn't run, a placement and a push read: neither counts, so the view follows from where it last saw her and aims the way she faces; C-knockback-left's frame
 id = "C-held-carried-left"
 source = "constructed"
 entries = ["HeldFrames", "LeadingHer", "FollowingHer", "Settling", "Remembering"]
-room = { screens = ["OSS"], heights = [104, 150] }
-before = { camera = ["0200.6000", "0000.E000"], seen = ["026F.5FFF", "00A1.FFFF"] }
-samus = { position = ["0273.9FFF", "00A1.FFFF"], facing = "Right", push = "Backwards", placed = 160, motion = "Held" }
-after = { vertical_fraction = 0, camera = ["0200.A000", "0000.E000"], seen = ["0273.9FFF", "00A1.FFFF"] , last = { travel = "WithFacing", ascent = "NotRising" } }
+room = { screens = [["Open", "Short", "Short"]], heights = [104, 150] }
+before = { camera = { x = 0x0200_6000, y = 0x0000_E000 }, seen = { x = 0x026F_5FFF, y = 0x00A1_FFFF } }
+samus = { position = { x = 0x0273_9FFF, y = 0x00A1_FFFF }, facing = "Right", push = "Backwards", placed = 160, motion = "Held" }
+after = { vertical_fraction = 0, camera = { x = 0x0200_A000, y = 0x0000_E000 }, seen = { x = 0x0273_9FFF, y = 0x00A1_FFFF } , last = { travel = "WithFacing", ascent = "NotRising" } }
 [[vector]]
 # held and still, a rise and a placement given: neither is read, so she didn't move and the view settles as on any still frame (read, the placement would move the view down 1 px); C-down-within-margin's room
 id = "C-held-still"
 source = "constructed"
 entries = ["HeldFrames", "Settling", "Remembering"]
-room = { screens = ["OOCS", "OCCO", "OCCC"], heights = [104, 150] }
-before = { camera = ["0100.C000", "0000.0000"], seen = ["0180.1000", "0069.0000"] }
-samus = { position = ["0180.1000", "0069.0000"], facing = "Screen", ascent = "Rising", placed = 64, motion = "Held" }
-after = { vertical_fraction = 0, camera = ["0100.C000", "0000.0000"], seen = ["0180.1000", "0069.0000"] , last = { travel = "WithFacing", ascent = "NotRising" } }
+room = { screens = [["Open", "Open", "Closed", "Short"], ["Open", "Closed", "Closed", "Open"], ["Open", "Closed", "Closed", "Closed"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_C000, y = 0x0000_0000 }, seen = { x = 0x0180_1000, y = 0x0069_0000 } }
+samus = { position = { x = 0x0180_1000, y = 0x0069_0000 }, facing = "Screen", ascent = "Rising", placed = 64, motion = "Held" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_C000, y = 0x0000_0000 }, seen = { x = 0x0180_1000, y = 0x0069_0000 } , last = { travel = "WithFacing", ascent = "NotRising" } }
 [[vector]]
 # a frame the elevator carries her down 2 px, her motion running (the ride), facing the screen: standing, the view aims 112 px above her and stops on its aim; across she is still and it holds on its screen's edge, the next screen closed (area-brinstar:100, moved four screens left into an invented room)
 id = "C-ride-recorded"
 source = "constructed"
 entries = ["HeldFrames", "AimingHeight", "FollowingHer", "Settling", "Remembering"]
-room = { screens = ["COC", "COC", "SSS"], heights = [112, 160] }
-before = { camera = ["0100.C000", "0026.0000"], seen = ["0180.1000", "0096.0000"] }
-samus = { position = ["0180.1000", "0098.0000"], facing = "Screen" }
-after = { vertical_fraction = 0, camera = ["0100.C000", "0028.0000"], seen = ["0180.1000", "0098.0000"], last = { travel = "WithFacing", ascent = "NotRising" } }
+room = { screens = [["Closed", "Open", "Closed"], ["Closed", "Open", "Closed"], ["Short", "Short", "Short"]], heights = [112, 160] }
+before = { camera = { x = 0x0100_C000, y = 0x0026_0000 }, seen = { x = 0x0180_1000, y = 0x0096_0000 } }
+samus = { position = { x = 0x0180_1000, y = 0x0098_0000 }, facing = "Screen" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_C000, y = 0x0028_0000 }, seen = { x = 0x0180_1000, y = 0x0098_0000 }, last = { travel = "WithFacing", ascent = "NotRising" } }
 [[vector]]
 # a frame the pad holds her, her motion not running, while she is lowered 4.8 px, facing the screen: as her last frame of motion left her, standing, the view aims 112 px above her and stops on its aim; across she is still between open screens and stays (chain-0012-91F8:2, moved four screens left into an invented room)
 id = "C-held-recorded"
 source = "constructed"
 entries = ["HeldFrames", "AimingHeight", "FollowingHer", "Settling", "Remembering"]
-room = { screens = ["OO", "OO", "OO", "OO", "SS"], heights = [112, 160] }
-before = { camera = ["0000.C000", "00A0.8000"], seen = ["0080.0000", "0110.0000"] }
-samus = { position = ["0080.0000", "0114.8000"], facing = "Screen", motion = "Held" }
-after = { vertical_fraction = 32768, camera = ["0000.C000", "00A4.0000"], seen = ["0080.0000", "0114.8000"], last = { travel = "WithFacing", ascent = "NotRising" } }
+room = { screens = [["Open", "Open"], ["Open", "Open"], ["Open", "Open"], ["Open", "Open"], ["Short", "Short"]], heights = [112, 160] }
+before = { camera = { x = 0x0000_C000, y = 0x00A0_8000 }, seen = { x = 0x0080_0000, y = 0x0110_0000 } }
+samus = { position = { x = 0x0080_0000, y = 0x0114_8000 }, facing = "Screen", motion = "Held" }
+after = { vertical_fraction = 32768, camera = { x = 0x0000_C000, y = 0x00A4_0000 }, seen = { x = 0x0080_0000, y = 0x0114_8000 }, last = { travel = "WithFacing", ascent = "NotRising" } }
 [[vector]]
 # held mid-rise and mid-skid: her last frame of motion read her going backwards and rising, so the view aims as C-skid-rising-down-to-bottom does, though the frame gives neither
 id = "C-held-carried-down-rising"
 source = "constructed"
 entries = ["HeldFrames", "LeadingHer", "FollowingHer", "AimingHeight", "RoomEdges", "ShortScreens", "Remembering"]
-room = { screens = ["SOO", "SSC"], heights = [104, 150] }
-before = { camera = ["00F3.0000", "0100.1800"], seen = ["0193.2400", "019F.27FF"], last = { travel = "Backwards", ascent = "Rising" } }
-samus = { position = ["0192.E400", "019A.B7FF"], facing = "Right", motion = "Held" }
-after = { vertical_fraction = 28672, camera = ["00F2.0000", "0100.0000"], seen = ["0192.E400", "019A.B7FF"], last = { travel = "Backwards", ascent = "Rising" } }
+room = { screens = [["Short", "Open", "Open"], ["Short", "Short", "Closed"]], heights = [104, 150] }
+before = { camera = { x = 0x00F3_0000, y = 0x0100_1800 }, seen = { x = 0x0193_2400, y = 0x019F_27FF }, last = { travel = "Backwards", ascent = "Rising" } }
+samus = { position = { x = 0x0192_E400, y = 0x019A_B7FF }, facing = "Right", motion = "Held" }
+after = { vertical_fraction = 28672, camera = { x = 0x00F2_0000, y = 0x0100_0000 }, seen = { x = 0x0192_E400, y = 0x019A_B7FF }, last = { travel = "Backwards", ascent = "Rising" } }
 [[vector]]
 # the first frame her motion runs after a hold that kept her going backwards and rising: the frame's own reads count, standing, and are remembered; C-right-onto-edge's frame
 id = "C-held-resumes"
 source = "constructed"
 entries = ["HeldFrames", "LeadingHer", "FollowingHer", "RoomEdges", "Settling", "ShortScreens", "Remembering"]
-room = { screens = ["OC", "CS", "CC"], heights = [104, 150] }
-before = { camera = ["0100.B000", "0100.2400"], seen = ["01AB.9FFF", "0183.FFFF"], last = { travel = "Backwards", ascent = "Rising" } }
-samus = { position = ["01A3.BFFF", "0183.FFFF"], facing = "Left" }
-after = { vertical_fraction = 0, camera = ["0100.0000", "0100.2400"], seen = ["01A3.BFFF", "0183.FFFF"], last = { travel = "WithFacing", ascent = "NotRising" } }
+room = { screens = [["Open", "Closed"], ["Closed", "Short"], ["Closed", "Closed"]], heights = [104, 150] }
+before = { camera = { x = 0x0100_B000, y = 0x0100_2400 }, seen = { x = 0x01AB_9FFF, y = 0x0183_FFFF }, last = { travel = "Backwards", ascent = "Rising" } }
+samus = { position = { x = 0x01A3_BFFF, y = 0x0183_FFFF }, facing = "Left" }
+after = { vertical_fraction = 0, camera = { x = 0x0100_0000, y = 0x0100_2400 }, seen = { x = 0x01A3_BFFF, y = 0x0183_FFFF }, last = { travel = "WithFacing", ascent = "NotRising" } }
 [[vector]]
 # held, her last frame of motion going backwards but not rising: the view leads the way she travels and aims 104 px above her; C-skid-rising-down-to-bottom's frame
 id = "C-held-carried-down-backwards"
 source = "constructed"
 entries = ["HeldFrames", "LeadingHer", "FollowingHer", "AimingHeight", "RoomEdges", "ShortScreens", "Remembering"]
-room = { screens = ["SOO", "SSC"], heights = [104, 150] }
-before = { camera = ["00F3.0000", "0100.1800"], seen = ["0193.2400", "019F.27FF"], last = { travel = "Backwards", ascent = "NotRising" } }
-samus = { position = ["0192.E400", "019A.B7FF"], facing = "Right", motion = "Held" }
-after = { vertical_fraction = 28672, camera = ["00F2.0000", "0100.8800"], seen = ["0192.E400", "019A.B7FF"], last = { travel = "Backwards", ascent = "NotRising" } }
+room = { screens = [["Short", "Open", "Open"], ["Short", "Short", "Closed"]], heights = [104, 150] }
+before = { camera = { x = 0x00F3_0000, y = 0x0100_1800 }, seen = { x = 0x0193_2400, y = 0x019F_27FF }, last = { travel = "Backwards", ascent = "NotRising" } }
+samus = { position = { x = 0x0192_E400, y = 0x019A_B7FF }, facing = "Right", motion = "Held" }
+after = { vertical_fraction = 28672, camera = { x = 0x00F2_0000, y = 0x0100_8800 }, seen = { x = 0x0192_E400, y = 0x019A_B7FF }, last = { travel = "Backwards", ascent = "NotRising" } }
 [[vector]]
 # in her backward leap she moonwalks too: the moonwalk turns the leap's way round again, so she goes forwards; C-knockback-left's frame
 id = "C-leap-moonwalk"
 source = "constructed"
 entries = ["GoingBackwards", "LeadingHer", "FollowingHer", "Settling", "Remembering"]
-room = { screens = ["OSS"], heights = [104, 150] }
-before = { camera = ["0200.6000", "0000.E000"], seen = ["026F.5FFF", "00A1.FFFF"] }
-samus = { position = ["0273.9FFF", "00A1.FFFF"], facing = "Right", leap = "Backwards", moonwalk = "Backwards", ascent = "Rising" }
-after = { vertical_fraction = 0, camera = ["0200.A000", "0000.E000"], seen = ["0273.9FFF", "00A1.FFFF"] }
+room = { screens = [["Open", "Short", "Short"]], heights = [104, 150] }
+before = { camera = { x = 0x0200_6000, y = 0x0000_E000 }, seen = { x = 0x026F_5FFF, y = 0x00A1_FFFF } }
+samus = { position = { x = 0x0273_9FFF, y = 0x00A1_FFFF }, facing = "Right", leap = "Backwards", moonwalk = "Backwards", ascent = "Rising" }
+after = { vertical_fraction = 0, camera = { x = 0x0200_A000, y = 0x0000_E000 }, seen = { x = 0x0273_9FFF, y = 0x00A1_FFFF } }
 [[vector]]
 # the frame starts with Ahead and a boss sets Near: this frame's follow already aims 64 px right of the view's left edge, as C-lead-near-right does (with Ahead it would aim 96 px and move left)
 id = "C-lead-set-aims"
 source = "constructed"
 entries = ["TheLeadSetting", "LeadingHer", "FollowingHer"]
-room = { screens = ["OOOO"], heights = [104, 150] }
+room = { screens = [["Open", "Open", "Open", "Open"]], heights = [104, 150] }
 lead_set = "Near"
-before = { camera = ["0140.0000", "0010.0000"], seen = ["0180.0000", "0108.0000"] }
-samus = { position = ["0182.0000", "0108.0000"], facing = "Right" }
-after = { vertical_fraction = 0, camera = ["0142.0000", "0010.0000"], seen = ["0182.0000", "0108.0000"] }
+before = { camera = { x = 0x0140_0000, y = 0x0010_0000 }, seen = { x = 0x0180_0000, y = 0x0108_0000 } }
+samus = { position = { x = 0x0182_0000, y = 0x0108_0000 }, facing = "Right" }
+after = { vertical_fraction = 0, camera = { x = 0x0142_0000, y = 0x0010_0000 }, seen = { x = 0x0182_0000, y = 0x0108_0000 } }
 [[distance_vector]]
 id = "D-up-borrow"
 source = "constructed"
 entries = ["RememberedHeightFraction"]
-operation = "Follow"
+operation = { Follow = { samus_y = 0x0063_C000, seen_y = 0x0064_2000 } }
 before = 77
 after = 24576
-samus_y = "0063.C000"
-seen_y = "0064.2000"
 
 [[distance_vector]]
 id = "D-down-borrow"
 source = "constructed"
 entries = ["RememberedHeightFraction"]
-operation = "Follow"
+operation = { Follow = { samus_y = 0x0065_2000, seen_y = 0x0064_C000 } }
 before = 77
 after = 24576
-samus_y = "0065.2000"
-seen_y = "0064.C000"
 
 [[distance_vector]]
 id = "D-same-pixel"
 source = "constructed"
 entries = ["RememberedHeightFraction"]
-operation = "Follow"
+operation = { Follow = { samus_y = 0x0064_2000, seen_y = 0x0064_C000 } }
 before = 77
 after = 24576
-samus_y = "0064.2000"
-seen_y = "0064.C000"
 
 [[distance_vector]]
 id = "D-half-turn"
 source = "constructed"
 entries = ["RememberedHeightFraction"]
-operation = "Follow"
+operation = { Follow = { samus_y = 0x8064_C000, seen_y = 0x0064_2000 } }
 before = 77
 after = 24576
-samus_y = "8064.C000"
-seen_y = "0064.2000"
 
 [[distance_vector]]
 id = "D-placement-turns"
 source = "constructed"
 entries = ["RememberedHeightFraction"]
-operation = "Follow"
+operation = { Follow = { samus_y = 0x0063_C000, seen_y = 0x0064_2000, placed = 98 } }
 before = 77
 after = 40960
-samus_y = "0063.C000"
-seen_y = "0064.2000"
-placed = 98
 
 [[distance_vector]]
 id = "D-placement-keeps-fraction"
 source = "constructed"
 entries = ["RememberedHeightFraction"]
-operation = "Follow"
+operation = { Follow = { samus_y = 0x0065_2000, seen_y = 0x0064_C000, placed = 101 } }
 before = 77
 after = 24576
-samus_y = "0065.2000"
-seen_y = "0064.C000"
-placed = 101
 
 [[distance_vector]]
 id = "D-still-replaces"
 source = "constructed"
 entries = ["RememberedHeightFraction"]
-operation = "Follow"
+operation = { Follow = { samus_y = 0x0064_2000, seen_y = 0x0064_2000 } }
 before = 48879
 after = 0
-samus_y = "0064.2000"
-seen_y = "0064.2000"
 
 [[distance_vector]]
 id = "D-retain-nonzero"
@@ -1156,10 +1140,8 @@ source = "recorded"
 entries = ["RememberedHeightFraction"]
 row = "r12"
 frame = 17
-operation = "Follow"
+operation = { Follow = { samus_y = 0x0087_1FFF, seen_y = 0x008B_FFFF } }
 before = 0
-samus_y = "0087.1FFF"
-seen_y = "008B.FFFF"
 after = 57344
 
 [[distance_vector]]
@@ -1168,10 +1150,8 @@ source = "recorded"
 entries = ["RememberedHeightFraction"]
 row = "r12"
 frame = 19
-operation = "Follow"
+operation = { Follow = { samus_y = 0x0087_3BFF, seen_y = 0x0087_1FFF } }
 before = 0
-samus_y = "0087.3BFF"
-seen_y = "0087.1FFF"
 after = 7168
 
 [[distance_vector]]
@@ -1180,10 +1160,8 @@ source = "recorded"
 entries = ["RememberedHeightFraction"]
 row = "r12"
 frame = 22
-operation = "Follow"
+operation = { Follow = { samus_y = 0x0088_37FF, seen_y = 0x0087_C7FF } }
 before = 21504
-samus_y = "0088.37FF"
-seen_y = "0087.C7FF"
 after = 28672
 
 [[distance_vector]]
@@ -1192,12 +1170,9 @@ source = "recorded"
 entries = ["RememberedHeightFraction"]
 row = "r12"
 frame = 54
-operation = "Follow"
+operation = { Follow = { samus_y = 0x00D3_0000, seen_y = 0x00CC_07FF, placed = 211 } }
 before = 54272
-samus_y = "00D3.0000"
-seen_y = "00CC.07FF"
 after = 63489
-placed = 211
 
 [[distance_vector]]
 id = "D-recorded-82"
@@ -1205,10 +1180,8 @@ source = "recorded"
 entries = ["RememberedHeightFraction"]
 row = "r12"
 frame = 82
-operation = "Follow"
+operation = { Follow = { samus_y = 0x00FD_5BFF, seen_y = 0x0102_1FFF } }
 before = 57344
-samus_y = "00FD.5BFF"
-seen_y = "0102.1FFF"
 after = 50176
 
 [[distance_vector]]
@@ -1217,12 +1190,9 @@ source = "recorded"
 entries = ["RememberedHeightFraction"]
 row = "r12"
 frame = 121
-operation = "Follow"
+operation = { Follow = { samus_y = 0x0153_0000, seen_y = 0x014A_3FFF, placed = 339 } }
 before = 3072
-samus_y = "0153.0000"
-seen_y = "014A.3FFF"
 after = 49153
-placed = 339
 
 [[distance_vector]]
 id = "D-recorded-retain"

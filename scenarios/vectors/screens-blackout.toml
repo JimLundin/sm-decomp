@@ -10,7 +10,7 @@
 # receiving contract. Timer content here is represented by centiseconds.
 # random_draws and play_frames count the random draws and the frames of play
 # time the scene asks for across the takes, and save_completions the cartridge
-# writes it finishes. clock is Counting or Frozen for the last room pass;
+# writes it finishes. clock is Counts or OnlyShows for the last room pass;
 # sprite_order lists that pass's sprites in drawing order; hud identifies the
 # room pass and locked status bar, hud_energy, hud_frame and
 # hud_finished what the bar read as its energy, frame count and count of
@@ -19,8 +19,8 @@
 # HUD's carried inputs; hud_carried is what the bar read of them.
 # supplies and hud_supplies give the current and displayed tank fields.
 # hud_events gives the HUD events it read, none listed meaning none at all.
-# colours in a before snapshot names the colours the last publication left;
-# carried.colours is that name. hud_count is the status bar frame count.
+# colours gives the 15-bit value that fills the published palette.
+# carried.colours is the carried fill value. hud_count is the status bar frame count.
 # energy and language are her whole energy and the chosen language.
 # carried is what the dispatch hands the explosion, its listed fields
 # asserted; its sprites are the published picture's timer pieces.
@@ -50,7 +50,7 @@ entries = ["ElevatorStopsSamus", "PlatformWait"]
 before = { phase = "Hold", hold = 3, timer = 886 }
 takes = ["Begin"]
 input = { reach = "AtPlatform", drawn_timer = 885 }
-after = { phase = "Hold", hold = 2, timer = 886, hud = "Locked", sprite_order = ["Timer", "Body"], events = ["ContinueRoom"] }
+after = { phase = "Hold", hold = 2, timer = 886, hud = "Locked", sprite_order = ["Countdown", "StandingPicture"], events = ["ContinueRoom"] }
 
 [[vector]]
 id = "B-wait"
@@ -139,7 +139,7 @@ entries = ["CutsMakeWork", "LockedRoomPass"]
 before = { timer = 888, light = 15, finished = 7 }
 takes = ["Begin", "Publish"]
 input = { reach = "BeforePlatform", drawn_timer = 886 }
-after = { phase = "Shaft", finished = 8, room_work = 0, random_draws = 1, play_frames = 1, clock = "Counting", sprite_order = ["Timer"], hud = "Ordinary", events = [] }
+after = { phase = "Shaft", finished = 8, room_work = 0, random_draws = 1, play_frames = 1, clock = "Counts", sprite_order = ["Countdown"], hud = "Ordinary", events = [] }
 
 [[vector]]
 id = "B-begin-unpublished"
@@ -196,15 +196,15 @@ source = "constructed"
 entries = ["LockedRoomPass", "LockedStatusBar", "PlatformWait"]
 before = { phase = "Fade", light = 9, published_light = 9, finished = 300, hud_count = 43, energy = 31, supplies = { capacity = 299, reserve = 57, reserve_capacity = 100, reserve_mode = "Automatic", missiles = [7, 15], super_missiles = [3, 11], power_bombs = [2, 9] }, ordinary = { position = [131, 75], room = "Shaft" } }
 takes = ["Begin", "Publish"]
-after = { phase = "Fade", light = 8, published_light = 8, finished = 301, hud_count = 44, room_work = 1, random_draws = 1, play_frames = 1, clock = "Frozen", sprite_order = ["Timer", "Body"], hud = "ElevatorLocked", hud_energy = 31, hud_frame = 43, hud_finished = 300, hud_supplies = { capacity = 299, reserve = 57, reserve_capacity = 100, reserve_mode = "Automatic", missiles = [7, 15], super_missiles = [3, 11], power_bombs = [2, 9] }, hud_carried = { position = [131, 75], room = "Shaft" }, hud_events = [], events = ["ContinueRoom"] }
+after = { phase = "Fade", light = 8, published_light = 8, finished = 301, hud_count = 44, room_work = 1, random_draws = 1, play_frames = 1, clock = "OnlyShows", sprite_order = ["Countdown", "StandingPicture"], hud = "ElevatorLocked", hud_energy = 31, hud_frame = 43, hud_finished = 300, hud_supplies = { capacity = 299, reserve = 57, reserve_capacity = 100, reserve_mode = "Automatic", missiles = [7, 15], super_missiles = [3, 11], power_bombs = [2, 9] }, hud_carried = { position = [131, 75], room = "Shaft" }, hud_events = [], events = ["ContinueRoom"] }
 
 [[vector]]
 id = "B-carry"
 source = "constructed"
 entries = ["DepartureHandoff"]
-before = { phase = "Explosion", target = "ZebesFlight", light = 0, published_light = 0, timer_activity = "Retired", shaft = "Cleared", finished = 517, publication = "Published", displayed_timer_pieces = [51, 52, 53], colours = "Colours-77", language = "Japanese" }
+before = { phase = "Explosion", target = "ZebesFlight", light = 0, published_light = 0, timer_activity = "Retired", shaft = "Cleared", finished = 517, publication = "Published", displayed_timer_pieces = [51, 52, 53], colours = 77, language = "Japanese" }
 takes = ["Begin"]
-after = { phase = "Dispatched", random_draws = 0, play_frames = 0, events = ["DispatchExplosion"], carried = { finished = 517, subtitles = "WithJapanese", destination = "LandingSite", sprites = [51, 52, 53], colours = "Colours-77" } }
+after = { phase = "Dispatched", random_draws = 0, play_frames = 0, events = ["DispatchExplosion"], carried = { finished = 517, subtitles = "WithJapanese", destination = "LandingSite", sprites = [51, 52, 53], colours = 77 } }
 
 [[vector]]
 id = "B-carry-english"
@@ -221,7 +221,7 @@ entries = ["CutsMakeWork", "LockedRoomPass", "ElevatorStopsSamus"]
 before = { timer = 4916, light = 15, finished = 11957 }
 takes = ["Begin", "Publish"]
 input = { reach = "AtPlatform", drawn_timer = 4914 }
-after = { phase = "Hold", hold = 60, timer = 4914, light = 15, published_light = 15, finished = 11958, random_draws = 1, play_frames = 1, clock = "Counting", events = ["StandAndLock"] }
+after = { phase = "Hold", hold = 60, timer = 4914, light = 15, published_light = 15, finished = 11958, random_draws = 1, play_frames = 1, clock = "Counts", events = ["StandAndLock"] }
 
 [[vector]]
 id = "R-wait-200"
@@ -229,7 +229,7 @@ source = "recorded: chain-any-0011-DF45 cut 199 to 200"
 entries = ["CutsMakeWork", "LockedRoomPass", "LockedStatusBar", "PlatformWait"]
 before = { phase = "Hold", hold = 25, timer = 4914, light = 15, finished = 11993, hud_count = 216, energy = 24 }
 takes = ["Begin", "Publish"]
-after = { phase = "Hold", hold = 24, timer = 4914, light = 15, published_light = 15, finished = 11994, room_work = 1, random_draws = 1, play_frames = 1, clock = "Frozen", sprite_order = ["Timer", "Body"], hud = "ElevatorLocked", hud_energy = 24, hud_frame = 216, hud_finished = 11993, hud_count = 217, events = ["ContinueRoom"] }
+after = { phase = "Hold", hold = 24, timer = 4914, light = 15, published_light = 15, finished = 11994, room_work = 1, random_draws = 1, play_frames = 1, clock = "OnlyShows", sprite_order = ["Countdown", "StandingPicture"], hud = "ElevatorLocked", hud_energy = 24, hud_frame = 216, hud_finished = 11993, hud_count = 217, events = ["ContinueRoom"] }
 
 [[vector]]
 id = "R-blank-239"
@@ -321,25 +321,25 @@ entries = ["AdmitElevatorWork"]
 before = { timer = 4916, light = 15, finished = 11957, hud_count = 180 }
 takes = ["Admit", "Publish", "Offer", "Complete", "Publish"]
 input = { accepted_hold = 60, drawn_timer = 4914 }
-after = { phase = "Hold", hold = 59, timer = 4914, light = 15, published_light = 15, finished = 11959, hud_count = 182, offer_count = 1, completed_count = 1, entry_count = 1, clock = "Frozen", random_draws = 1, play_frames = 1 }
+after = { phase = "Hold", hold = 59, timer = 4914, light = 15, published_light = 15, finished = 11959, hud_count = 182, offer_count = 1, completed_count = 1, entry_count = 1, clock = "OnlyShows", random_draws = 1, play_frames = 1 }
 
 [[vector]]
 id = "B-entry-held"
 source = "constructed"
 entries = ["AdmitElevatorWork"]
-before = { timer = 900, light = 9, published_light = 8, finished = 65535, hud_count = 255, colours = "Colours-6", displayed_timer_pieces = [2, 3] }
+before = { timer = 900, light = 9, published_light = 8, finished = 65535, hud_count = 255, colours = 6, displayed_timer_pieces = [2, 3] }
 takes = ["Admit", "Restore", "Interrupt", "Offer"]
 input = { accepted_hold = 60, drawn_timer = 898, prepared_timer_pieces = [5, 7] }
-after = { phase = "Hold", hold = 60, timer = 898, light = 9, published_light = 8, finished = 65535, hud_count = 255, colours = "Colours-6", displayed_timer_pieces = [2, 3], pending_timer_pieces = [5, 7], publication = "Prepared", offer_count = 0, entry_count = 1, random_draws = 0, play_frames = 0 }
+after = { phase = "Hold", hold = 60, timer = 898, light = 9, published_light = 8, finished = 65535, hud_count = 255, colours = 6, displayed_timer_pieces = [2, 3], pending_timer_pieces = [5, 7], publication = "Prepared", offer_count = 0, entry_count = 1, random_draws = 0, play_frames = 0 }
 
 [[vector]]
 id = "B-entry-publish"
 source = "constructed"
 entries = ["AdmitElevatorWork"]
-before = { timer = 900, light = 9, published_light = 8, finished = 65535, hud_count = 255, colours = "Colours-6", displayed_timer_pieces = [2, 3] }
+before = { timer = 900, light = 9, published_light = 8, finished = 65535, hud_count = 255, colours = 6, displayed_timer_pieces = [2, 3] }
 takes = ["Admit", "Restore", "Interrupt", "Publish", "Publish"]
-input = { accepted_hold = 60, drawn_timer = 898, prepared_timer_pieces = [5, 7], published_colours = "Colours-11" }
-after = { phase = "Hold", hold = 60, timer = 898, light = 9, published_light = 9, finished = 0, hud_count = 0, colours = "Colours-11", displayed_timer_pieces = [5, 7], publication = "Published", offer_count = 0, entry_count = 1, random_draws = 0, play_frames = 0 }
+input = { accepted_hold = 60, drawn_timer = 898, prepared_timer_pieces = [5, 7], published_colours = 11 }
+after = { phase = "Hold", hold = 60, timer = 898, light = 9, published_light = 9, finished = 0, hud_count = 0, colours = 11, displayed_timer_pieces = [5, 7], publication = "Published", offer_count = 0, entry_count = 1, random_draws = 0, play_frames = 0 }
 
 [[vector]]
 id = "B-entry-first-wait"
@@ -348,7 +348,7 @@ entries = ["AdmitElevatorWork"]
 before = { light = 9, finished = 200, hud_count = 100, energy = 31, ordinary = { position = [131, 75], room = "Shaft" } }
 takes = ["Admit", "Publish", "Offer", "Complete"]
 input = { accepted_hold = 60, drawn_timer = 898, prepared_timer_pieces = [5, 7] }
-after = { phase = "Hold", hold = 59, timer = 898, finished = 201, hud_count = 101, hud_energy = 31, hud_frame = 101, hud_finished = 201, hud_carried = { position = [131, 75], room = "Shaft" }, displayed_timer_pieces = [5, 7], pending_timer_pieces = [5, 7], offer_count = 1, completed_count = 1, entry_count = 1, clock = "Frozen", random_draws = 1, play_frames = 1 }
+after = { phase = "Hold", hold = 59, timer = 898, finished = 201, hud_count = 101, hud_energy = 31, hud_frame = 101, hud_finished = 201, hud_carried = { position = [131, 75], room = "Shaft" }, displayed_timer_pieces = [5, 7], pending_timer_pieces = [5, 7], offer_count = 1, completed_count = 1, entry_count = 1, clock = "OnlyShows", random_draws = 1, play_frames = 1 }
 
 [[vector]]
 id = "B-exchange-ordinary"
@@ -357,7 +357,7 @@ entries = ["RoomPassExchange"]
 before = { timer = 900, light = 9, finished = 61, hud_count = 8 }
 takes = ["Offer", "Complete", "Offer"]
 input = { prepared_timer_pieces = [6, 8] }
-after = { phase = "Shaft", hold = 0, timer = 900, light = 9, finished = 61, hud_count = 8, pending_timer_pieces = [6, 8], offer_count = 1, completed_count = 1, entry_count = 0, clock = "Counting", random_draws = 1, play_frames = 1 }
+after = { phase = "Shaft", hold = 0, timer = 900, light = 9, finished = 61, hud_count = 8, pending_timer_pieces = [6, 8], offer_count = 1, completed_count = 1, entry_count = 0, clock = "Counts", random_draws = 1, play_frames = 1 }
 
 [[vector]]
 id = "B-exchange-reach"
@@ -366,7 +366,7 @@ entries = ["RoomPassExchange"]
 before = { timer = 900, light = 9, finished = 61, hud_count = 8 }
 takes = ["Offer", "Complete", "Offer"]
 input = { reach = "AtPlatform", drawn_timer = 898, prepared_timer_pieces = [5, 7] }
-after = { phase = "Hold", hold = 60, timer = 898, light = 9, finished = 61, hud_count = 8, pending_timer_pieces = [5, 7], offer_count = 1, completed_count = 1, entry_count = 1, clock = "Counting", random_draws = 1, play_frames = 1, events = ["StandAndLock"], observed_requests = ["RoomPass", "StandAndLock"] }
+after = { phase = "Hold", hold = 60, timer = 898, light = 9, finished = 61, hud_count = 8, pending_timer_pieces = [5, 7], offer_count = 1, completed_count = 1, entry_count = 1, clock = "Counts", random_draws = 1, play_frames = 1, events = ["StandAndLock"], observed_requests = ["RoomPass", "StandAndLock"] }
 
 [[vector]]
 id = "B-exchange-locked"
@@ -375,39 +375,39 @@ entries = ["RoomPassExchange"]
 before = { phase = "Fade", light = 4, timer = 898, energy = 31, finished = 200, hud_count = 100 }
 takes = ["Offer", "Complete", "Offer"]
 input = { reach = "AtPlatform", drawn_timer = 897, prepared_timer_pieces = [6, 8] }
-after = { phase = "Fade", hold = 0, timer = 898, light = 3, published_light = 4, finished = 200, hud_count = 100, hud_energy = 31, hud_frame = 100, hud_finished = 200, pending_timer_pieces = [6, 8], offer_count = 1, completed_count = 1, entry_count = 0, clock = "Frozen", random_draws = 1, play_frames = 1, events = ["ContinueRoom"] }
+after = { phase = "Fade", hold = 0, timer = 898, light = 3, published_light = 4, finished = 200, hud_count = 100, hud_energy = 31, hud_frame = 100, hud_finished = 200, pending_timer_pieces = [6, 8], offer_count = 1, completed_count = 1, entry_count = 0, clock = "OnlyShows", random_draws = 1, play_frames = 1, events = ["ContinueRoom"] }
 
 [[vector]]
 id = "B-exchange-blocked"
 source = "constructed"
 entries = ["RoomPassExchange"]
-before = { phase = "Explosion", target = "ZebesFlight", light = 0, published_light = 1, finished = 88, hud_count = 19, timer_activity = "Retired", shaft = "Cleared", pending_timer_pieces = [6, 8], displayed_timer_pieces = [4, 5], colours = "Colours-6" }
+before = { phase = "Explosion", target = "ZebesFlight", light = 0, published_light = 1, finished = 88, hud_count = 19, timer_activity = "Retired", shaft = "Cleared", pending_timer_pieces = [6, 8], displayed_timer_pieces = [4, 5], colours = 6 }
 takes = ["Offer", "Restore", "Offer"]
-after = { phase = "Explosion", finished = 88, hud_count = 19, published_light = 1, pending_timer_pieces = [6, 8], displayed_timer_pieces = [4, 5], colours = "Colours-6", offer_count = 0, completed_count = 0, entry_count = 0, random_draws = 0, play_frames = 0, events = [] }
+after = { phase = "Explosion", finished = 88, hud_count = 19, published_light = 1, pending_timer_pieces = [6, 8], displayed_timer_pieces = [4, 5], colours = 6, offer_count = 0, completed_count = 0, entry_count = 0, random_draws = 0, play_frames = 0, events = [] }
 
 [[vector]]
 id = "B-entry-bad-hold"
 source = "constructed"
 entries = ["AdmitElevatorWork"]
-before = { timer = 900, light = 9, finished = 61, hud_count = 8, displayed_timer_pieces = [4, 5], colours = "Colours-6" }
+before = { timer = 900, light = 9, finished = 61, hud_count = 8, displayed_timer_pieces = [4, 5], colours = 6 }
 takes = ["Admit"]
 input = { accepted_hold = 3, drawn_timer = 898 }
-after = { admission = "Refused", offer_count = 0, entry_count = 0, random_draws = 0, play_frames = 0, finished = 61, hud_count = 8, timer = 900, displayed_timer_pieces = [4, 5], pending_timer_pieces = [], colours = "Colours-6", publication = "Published" }
+after = { admission = "Refused", offer_count = 0, entry_count = 0, random_draws = 0, play_frames = 0, finished = 61, hud_count = 8, timer = 900, displayed_timer_pieces = [4, 5], pending_timer_pieces = [], colours = 6, publication = "Published" }
 
 [[vector]]
 id = "B-entry-blank"
 source = "constructed"
 entries = ["AdmitElevatorWork"]
-before = { timer = 900, light = 0, finished = 61, hud_count = 8, displayed_timer_pieces = [4, 5], colours = "Colours-6" }
+before = { timer = 900, light = 0, finished = 61, hud_count = 8, displayed_timer_pieces = [4, 5], colours = 6 }
 takes = ["Admit"]
 input = { accepted_hold = 60, drawn_timer = 898 }
-after = { admission = "Refused", offer_count = 0, entry_count = 0, random_draws = 0, play_frames = 0, finished = 61, hud_count = 8, timer = 900, displayed_timer_pieces = [4, 5], pending_timer_pieces = [], colours = "Colours-6", publication = "Published" }
+after = { admission = "Refused", offer_count = 0, entry_count = 0, random_draws = 0, play_frames = 0, finished = 61, hud_count = 8, timer = 900, displayed_timer_pieces = [4, 5], pending_timer_pieces = [], colours = 6, publication = "Published" }
 
 [[vector]]
 id = "B-exchange-terminal"
 source = "constructed"
 entries = ["RoomPassExchange", "DepartureHandoff"]
-before = { phase = "Explosion", target = "ZebesFlight", light = 0, published_light = 1, finished = 88, hud_count = 19, timer_activity = "Retired", shaft = "Cleared", pending_timer_pieces = [6, 8], displayed_timer_pieces = [4, 5], colours = "Colours-6", language = "Japanese" }
+before = { phase = "Explosion", target = "ZebesFlight", light = 0, published_light = 1, finished = 88, hud_count = 19, timer_activity = "Retired", shaft = "Cleared", pending_timer_pieces = [6, 8], displayed_timer_pieces = [4, 5], colours = 6, language = "Japanese" }
 takes = ["Offer", "Publish", "Offer", "Offer"]
-input = { published_colours = "Colours-11" }
-after = { phase = "Dispatched", finished = 89, hud_count = 20, published_light = 0, offer_count = 0, completed_count = 0, entry_count = 0, random_draws = 0, play_frames = 0, observed_requests = ["DispatchExplosion"], carried = { finished = 89, subtitles = "WithJapanese", destination = "LandingSite", colours = "Colours-11", sprites = [6, 8] } }
+input = { published_colours = 11 }
+after = { phase = "Dispatched", finished = 89, hud_count = 20, published_light = 0, offer_count = 0, completed_count = 0, entry_count = 0, random_draws = 0, play_frames = 0, observed_requests = ["DispatchExplosion"], carried = { finished = 89, subtitles = "WithJapanese", destination = "LandingSite", colours = 11, sprites = [6, 8] } }

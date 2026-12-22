@@ -89,8 +89,8 @@ fn append_group(order: &SpriteFrameOrder, cursor: &mut SlotsUsed, group: &GroupR
     let figures: Vec<_> = group
         .runs
         .iter()
-        .map(|(_, count)| {
-            SpriteFigure::new(
+        .map(|(mode, count)| {
+            let figure = SpriteFigure::new(
                 pieces
                     .by_ref()
                     .take(*count)
@@ -98,14 +98,13 @@ fn append_group(order: &SpriteFrameOrder, cursor: &mut SlotsUsed, group: &GroupR
                     .collect(),
                 Vec::new(),
             )
-            .unwrap()
+            .unwrap();
+            (*mode, figure)
         })
         .collect();
-    let requests: Vec<_> = group
-        .runs
+    let requests: Vec<_> = figures
         .iter()
-        .zip(&figures)
-        .map(|((mode, _), figure)| {
+        .map(|(mode, figure)| {
             SpriteDrawRequest::unclipped(
                 SpriteLayer::SceneObjects,
                 figure,
