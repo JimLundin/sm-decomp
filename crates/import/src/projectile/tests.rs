@@ -117,12 +117,13 @@ fn invented_content_keeps_heading_offsets_holds_pictures_and_unsigned_lift() {
     let image = fixture();
     let imported = import(Lorom::new(&image)).unwrap();
     let power = &imported.content.power;
-    assert!(power.damage.get() == 0, "invented field equality");
-    assert!(
-        power.impact.frames[0].hold.get() == 32767,
+    assert_eq!(power.damage.get(), 0, "invented field equality");
+    assert_eq!(
+        power.impact.frames[0].hold.get(),
+        32767,
         "invented field equality"
     );
-    assert!(power.impact.frames.len() == 2, "invented field equality");
+    assert_eq!(power.impact.frames.len(), 2, "invented field equality");
     assert!(
         power.impact.end == ClipEnding::Remove,
         "invented field equality"
@@ -130,7 +131,7 @@ fn invented_content_keeps_heading_offsets_holds_pictures_and_unsigned_lift() {
     for (index, heading) in FLIGHT_HEADINGS.iter().copied().enumerate() {
         assert_eq!(imported.places.clips[index].id, ClipId::Flight(heading));
         let clip = &power.flight[heading];
-        assert!(clip.frames[0].hold.get() == 0, "invented field equality");
+        assert_eq!(clip.frames[0].hold.get(), 0, "invented field equality");
         assert!(
             clip.frames[0].radius
                 == Pair {
@@ -156,14 +157,14 @@ fn invented_content_keeps_heading_offsets_holds_pictures_and_unsigned_lift() {
             "invented field equality"
         );
         let picture = power.sheet.sprite(clip.frames[0].picture).unwrap();
-        assert!(picture.entries[0].x == -7, "invented field equality");
-        assert!(picture.entries[0].y == 254, "invented field equality");
+        assert_eq!(picture.entries[0].x, -7, "invented field equality");
+        assert_eq!(picture.entries[0].y, 254, "invented field equality");
         for muzzle in &imported.content.muzzles {
             assert!(
                 muzzle.aim == MuzzleAim::PreviousAim,
                 "invented field equality"
             );
-            assert!(muzzle.lift == 240, "invented field equality");
+            assert_eq!(muzzle.lift, 240, "invented field equality");
             assert!(
                 muzzle.stationary[heading].x == -23 + i16::try_from(index).unwrap(),
                 "invented field equality"
