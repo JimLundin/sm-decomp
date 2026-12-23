@@ -424,8 +424,13 @@ fn differing_field<T: PartialEq + core::fmt::Debug>(
     }
 }
 
+struct PlayedOptions {
+    state: OptionsState,
+    sounds: Vec<EffectOffer>,
+}
+
 enum Outcome {
-    Played(OptionsState, Vec<EffectOffer>),
+    Played(PlayedOptions),
     Unsupported,
     NotBegun,
 }
@@ -438,7 +443,7 @@ fn outcome(vector: &Vector) -> Outcome {
             let Ok(sounds) = step(&mut state, frame_end, reported_begins(&vector.input)) else {
                 return Outcome::Unsupported;
             };
-            Outcome::Played(state, sounds)
+            Outcome::Played(PlayedOptions { state, sounds })
         }
         (None, Some(stage)) => {
             match begin(
@@ -446,7 +451,10 @@ fn outcome(vector: &Vector) -> Outcome {
                 file_start(&vector.input),
                 frame_end,
             ) {
-                MenuBegins::Begun(begun) => Outcome::Played(begun, Vec::new()),
+                MenuBegins::Begun(begun) => Outcome::Played(PlayedOptions {
+                    state: begun,
+                    sounds: Vec::new(),
+                }),
                 MenuBegins::NotYet => Outcome::NotBegun,
                 MenuBegins::NoWayToStart => Outcome::Unsupported,
             }
@@ -459,15 +467,13 @@ fn differences(vector: &Vector) -> Vec<String> {
     let after = &vector.after;
     let support = after.support;
     let beginning = after.beginning.unwrap_or(OptionsBeginning::Begun);
-    let (state, sounds) = match (outcome(vector), support, beginning) {
+    let PlayedOptions { state, sounds } = match (outcome(vector), support, beginning) {
         (Outcome::Unsupported, Support::Unsupported, OptionsBeginning::Begun)
         | (Outcome::NotBegun, Support::Supported, OptionsBeginning::FileSelectStays) => {
             return Vec::new();
         }
-        (Outcome::Played(state, sounds), Support::Supported, OptionsBeginning::Begun) => {
-            (state, sounds)
-        }
-        (Outcome::Played(state, _), ..) => {
+        (Outcome::Played(played), Support::Supported, OptionsBeginning::Begun) => played,
+        (Outcome::Played(PlayedOptions { state, .. }), ..) => {
             return Vec::from([format!(
                 "support {support:?}, beginning {beginning:?}, got the State {state:?}"
             )]);
