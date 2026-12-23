@@ -2,16 +2,27 @@ pub(crate) const OUTPUT_LIMIT: usize = 0x1_0000;
 
 const END: u8 = 0xff;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Command {
     DirectCopy,
     ByteFill,
     WordFill,
     SigmaFill,
-    DictionaryCopy,
-    InvertedDictionaryCopy,
-    SlidingCopy,
-    InvertedSlidingCopy,
+    DictionaryCopy(CopyBits),
+    SlidingCopy(CopyBits),
+}
+
+enum CopyBits {
+    Preserve,
+    Invert,
+}
+
+impl CopyBits {
+    const fn mask(self) -> u8 {
+        match self {
+            Self::Preserve => 0,
+            Self::Invert => 0xff,
+        }
+    }
 }
 
 impl Command {
@@ -21,10 +32,35 @@ impl Command {
             1 => Self::ByteFill,
             2 => Self::WordFill,
             3 => Self::SigmaFill,
-            4 => Self::DictionaryCopy,
-            5 => Self::InvertedDictionaryCopy,
-            6 => Self::SlidingCopy,
-            7..=u8::MAX => Self::InvertedSlidingCopy,
+            4 => Self::DictionaryCopy(CopyBits::Preserve),
+            5 => Self::DictionaryCopy(CopyBits::Invert),
+            6 => Self::SlidingCopy(CopyBits::Preserve),
+            7..=u8::MAX => Self::SlidingCopy(CopyBits::Invert),
+        }
+    }
+}
+
+struct Instruction {
+    command: Command,
+    length: usize,
+}
+
+impl Instruction {
+    fn read(input: &mut Source<'_>) -> Result<Option<Self>, DecompressError> {
+        let header = input.byte()?;
+        match header {
+            END => Ok(None),
+            0xe0..=u8::MAX => {
+                let low = input.byte()?;
+                Ok(Some(Self {
+                    command: Command::from_code(header >> 2),
+                    length: usize::from(u16::from_be_bytes([header & 3, low])).wrapping_add(1),
+                }))
+            }
+            _ => Ok(Some(Self {
+                command: Command::from_code(header >> 5),
+                length: usize::from(header & 0x1f).wrapping_add(1),
+            })),
         }
     }
 }
@@ -85,39 +121,23 @@ pub(crate) fn decompress(source: &[u8]) -> Result<Decompressed, DecompressError>
         length: source.len(),
     };
     let mut output = Vec::new();
-    loop {
-        let header = input.byte()?;
-        if header == END {
-            return Ok(Decompressed {
-                bytes: output,
-                consumed: input.consumed(),
-            });
-        }
-        let (command, length) = if header >> 5 == 7 {
-            let low = input.byte()?;
-            (
-                Command::from_code(header >> 2),
-                usize::from(u16::from_be_bytes([header & 3, low])).wrapping_add(1),
-            )
-        } else {
-            (
-                Command::from_code(header >> 5),
-                usize::from(header & 0x1f).wrapping_add(1),
-            )
-        };
-        if output.len().saturating_add(length) > OUTPUT_LIMIT {
-            return Err(DecompressError::TooLong);
-        }
-        run(command, length, &mut input, &mut output)?;
+    while let Some(instruction) = Instruction::read(&mut input)? {
+        run(instruction, &mut input, &mut output)?;
     }
+    Ok(Decompressed {
+        bytes: output,
+        consumed: input.consumed(),
+    })
 }
 
 fn run(
-    command: Command,
-    length: usize,
+    Instruction { command, length }: Instruction,
     input: &mut Source<'_>,
     output: &mut Vec<u8>,
 ) -> Result<(), DecompressError> {
+    if output.len().saturating_add(length) > OUTPUT_LIMIT {
+        return Err(DecompressError::TooLong);
+    }
     match command {
         Command::DirectCopy => input.copy_to(length, output)?,
         Command::ByteFill => {
@@ -135,33 +155,25 @@ fn run(
                     .take(length),
             );
         }
-        Command::DictionaryCopy | Command::InvertedDictionaryCopy => {
+        Command::DictionaryCopy(bits) => {
             let offset = usize::from(u16::from_le_bytes([input.byte()?, input.byte()?]));
-            copy(command, Some(offset), length, output)?;
+            copy(bits, Some(offset), length, output)?;
         }
-        Command::SlidingCopy | Command::InvertedSlidingCopy => {
+        Command::SlidingCopy(bits) => {
             let distance = usize::from(input.byte()?);
-            copy(command, output.len().checked_sub(distance), length, output)?;
+            copy(bits, output.len().checked_sub(distance), length, output)?;
         }
     }
     Ok(())
 }
 
 fn copy(
-    command: Command,
+    bits: CopyBits,
     from: Option<usize>,
     length: usize,
     output: &mut Vec<u8>,
 ) -> Result<(), DecompressError> {
-    let mask = match command {
-        Command::InvertedDictionaryCopy | Command::InvertedSlidingCopy => 0xff,
-        Command::DirectCopy
-        | Command::ByteFill
-        | Command::WordFill
-        | Command::SigmaFill
-        | Command::DictionaryCopy
-        | Command::SlidingCopy => 0,
-    };
+    let mask = bits.mask();
     for step in 0..length {
         let source = from.map(|origin| origin.wrapping_add(step));
         let value = source.and_then(|index| output.get(index)).ok_or(
