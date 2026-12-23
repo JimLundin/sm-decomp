@@ -193,6 +193,56 @@ struct Piece {
     splash: i32,
 }
 
+impl Piece {
+    fn fragment(&self) -> FlyingFragment {
+        FlyingFragment {
+            identity: PieceId(self.bit),
+            place: point(self.x, self.y),
+            steps: self.age.unwrap_or(0),
+        }
+    }
+
+    fn droplet(&self, splash: &PictureShow) -> SlimeDroplet {
+        SlimeDroplet {
+            identity: PieceId(self.bit),
+            place: point(self.x, self.y),
+            stage: if self.splash < 0 {
+                DropletStage::Falling {
+                    steps: self.age.unwrap_or(0),
+                }
+            } else {
+                DropletStage::Splashing {
+                    show: cursor_at(splash, u16::try_from(self.splash).unwrap()),
+                }
+            },
+        }
+    }
+
+    fn from_fragment(fragment: &FlyingFragment) -> Self {
+        Self {
+            bit: fragment.identity.0,
+            x: in_eighths(fragment.place.x),
+            y: in_eighths(fragment.place.y),
+            age: Some(fragment.steps),
+            splash: -1,
+        }
+    }
+
+    fn from_droplet(droplet: &SlimeDroplet, splash_show: &PictureShow) -> Self {
+        let (age, splash) = match droplet.stage {
+            DropletStage::Falling { steps } => (Some(steps), -1),
+            DropletStage::Splashing { show } => (None, i32::from(age_of(splash_show, show))),
+        };
+        Self {
+            bit: droplet.identity.0,
+            x: in_eighths(droplet.place.x),
+            y: in_eighths(droplet.place.y),
+            age,
+            splash,
+        }
+    }
+}
+
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct Inputs {
@@ -356,83 +406,76 @@ fn scene(rows: &SceneRows, names: &mut Names) -> DiscoveryScene {
     }
 }
 
-fn restore(fields: &Fields, scene: &DiscoveryScene) -> DiscoveryState {
-    let home = scene.home;
-    let egg = match fields.phase.as_deref() {
-        None | Some("absent") => Egg::Absent,
-        Some("closed") => Egg::Waiting,
-        Some("hatching") => {
-            let age = fields.hatch_age.unwrap_or(0);
-            Egg::Hatching {
-                age,
-                show: cursor_at(&scene.shell.hatch, age),
+impl Fields {
+    fn restore_egg(&self, shell: &ShellPictures) -> Egg {
+        match self.phase.as_deref() {
+            None | Some("absent") => Egg::Absent,
+            Some("closed") => Egg::Waiting,
+            Some("hatching") => {
+                let age = self.hatch_age.unwrap_or(0);
+                Egg::Hatching {
+                    age,
+                    show: cursor_at(&shell.hatch, age),
+                }
             }
+            Some("spent") => Egg::Spent,
+            Some(other) => panic!("unknown egg phase {other}"),
         }
-        Some("spent") => Egg::Spent,
-        Some(other) => panic!("unknown egg phase {other}"),
-    };
-    let velocity = Pair {
-        x: Speed(fields.vx.unwrap_or(0)),
-        y: Speed(fields.vy.unwrap_or(0)),
-    };
-    let motion = match fields.baby_phase.as_deref() {
-        None | Some("absent") => None,
-        Some("inside") => Some(BabyMotion::Inside),
-        Some("rising") => Some(BabyMotion::Rising {
-            vertical: velocity.y,
-            slime: fields.slime.unwrap_or(Slime::Clinging),
-        }),
-        Some("hover") => Some(BabyMotion::Hovering {
-            left: fields.hover.unwrap_or(0),
-        }),
-        Some("following") => Some(BabyMotion::Following {
-            velocity,
-            cry: fields.cry.unwrap_or(0),
-        }),
-        Some(other) => panic!("unknown baby phase {other}"),
-    };
-    let baby = motion.map(|movement| Hatchling {
-        place: Pair {
-            x: match fields.x {
-                Some(x) => coord(x),
-                None => home.x,
+    }
+
+    fn restore_baby(&self, scene: &DiscoveryScene) -> Option<Hatchling> {
+        let velocity = Pair {
+            x: Speed(self.vx.unwrap_or(0)),
+            y: Speed(self.vy.unwrap_or(0)),
+        };
+        let motion = match self.baby_phase.as_deref() {
+            None | Some("absent") => None,
+            Some("inside") => Some(BabyMotion::Inside),
+            Some("rising") => Some(BabyMotion::Rising {
+                vertical: velocity.y,
+                slime: self.slime.unwrap_or(Slime::Clinging),
+            }),
+            Some("hover") => Some(BabyMotion::Hovering {
+                left: self.hover.unwrap_or(0),
+            }),
+            Some("following") => Some(BabyMotion::Following {
+                velocity,
+                cry: self.cry.unwrap_or(0),
+            }),
+            Some(other) => panic!("unknown baby phase {other}"),
+        };
+        motion.map(|movement| Hatchling {
+            place: Pair {
+                x: match self.x {
+                    Some(x) => coord(x),
+                    None => scene.home.x,
+                },
+                y: match self.y {
+                    Some(y) => coord(y),
+                    None => scene.home.y,
+                },
             },
-            y: match fields.y {
-                Some(y) => coord(y),
-                None => home.y,
-            },
-        },
-        motion: movement,
-        pulse: restored_pulse(&scene.baby, fields.baby_age),
-    });
-    let fragments = fields
-        .fragments
-        .iter()
-        .flatten()
-        .map(|piece| FlyingFragment {
-            identity: PieceId(piece.bit),
-            place: point(piece.x, piece.y),
-            steps: piece.age.unwrap_or(0),
-        });
-    let droplets = fields.drops.iter().flatten().map(|piece| SlimeDroplet {
-        identity: PieceId(piece.bit),
-        place: point(piece.x, piece.y),
-        stage: if piece.splash < 0 {
-            DropletStage::Falling {
-                steps: piece.age.unwrap_or(0),
-            }
-        } else {
-            DropletStage::Splashing {
-                show: cursor_at(&scene.splash, u16::try_from(piece.splash).unwrap()),
-            }
-        },
-    });
-    DiscoveryState {
-        egg,
-        baby,
-        fragments: Fragments::new(fragments.collect()).unwrap(),
-        droplets: Droplets::new(droplets.collect()).unwrap(),
-        order: fields.draw.unwrap_or(DiscoveryOrder::Hidden),
+            motion: movement,
+            pulse: restored_pulse(&scene.baby, self.baby_age),
+        })
+    }
+
+    fn restore(&self, scene: &DiscoveryScene) -> DiscoveryState {
+        let egg = self.restore_egg(&scene.shell);
+        let baby = self.restore_baby(scene);
+        let fragments = self.fragments.iter().flatten().map(Piece::fragment);
+        let droplets = self
+            .drops
+            .iter()
+            .flatten()
+            .map(|piece| piece.droplet(&scene.splash));
+        DiscoveryState {
+            egg,
+            baby,
+            fragments: Fragments::new(fragments.collect()).unwrap(),
+            droplets: Droplets::new(droplets.collect()).unwrap(),
+            order: self.draw.unwrap_or(DiscoveryOrder::Hidden),
+        }
     }
 }
 
@@ -482,26 +525,12 @@ fn observe(
 ) -> Fields {
     let CutObservation { report, drawings } = observed;
     let motion = state.baby.map(|baby| baby.motion);
-    let fragments = state.fragments.as_slice().iter().map(|fragment| Piece {
-        bit: fragment.identity.0,
-        x: in_eighths(fragment.place.x),
-        y: in_eighths(fragment.place.y),
-        age: Some(fragment.steps),
-        splash: -1,
-    });
-    let drops = state.droplets.as_slice().iter().map(|droplet| {
-        let (age, splash) = match droplet.stage {
-            DropletStage::Falling { steps } => (Some(steps), -1),
-            DropletStage::Splashing { show } => (None, i32::from(age_of(&scene.splash, show))),
-        };
-        Piece {
-            bit: droplet.identity.0,
-            x: in_eighths(droplet.place.x),
-            y: in_eighths(droplet.place.y),
-            age,
-            splash,
-        }
-    });
+    let fragments = state.fragments.as_slice().iter().map(Piece::from_fragment);
+    let drops = state
+        .droplets
+        .as_slice()
+        .iter()
+        .map(|droplet| Piece::from_droplet(droplet, &scene.splash));
     Fields {
         phase: Some(
             match state.egg {
@@ -570,7 +599,7 @@ fn mismatches(expected: &Fields, observed: &Fields) -> Vec<String> {
 }
 
 struct CutInputs {
-    centre: Pair<i32>,
+    room: SampleRoom,
     cut: Cut,
 }
 
@@ -580,9 +609,12 @@ impl Inputs {
         let request = self.request;
         let end = self.work.unwrap_or(CutEnd::Finished);
         CutInputs {
-            centre: Pair {
-                x: centre[0],
-                y: centre[1],
+            room: SampleRoom {
+                centre: Pair {
+                    x: centre[0],
+                    y: centre[1],
+                },
+                work: Vec::new(),
             },
             cut: Cut { request, end },
         }
@@ -631,11 +663,7 @@ fn play_cut(
     state: &mut DiscoveryState,
     names: &Names,
 ) -> Fields {
-    let CutInputs { centre, cut } = vector.inputs.for_cut();
-    let mut room = SampleRoom {
-        centre,
-        work: Vec::new(),
-    };
+    let CutInputs { mut room, cut } = vector.inputs.for_cut();
     let report = encounter.step(state, &mut room, cut).unwrap();
     let drawings = encounter.drawings(state);
     let fields = observe(
@@ -655,7 +683,7 @@ fn play_cut(
 }
 
 fn run_constructed(vector: &Vector, encounter: &Encounter, names: &Names) -> Vec<String> {
-    let mut state = restore(&vector.before, &encounter.scene);
+    let mut state = vector.before.restore(&encounter.scene);
     let mut found = Vec::new();
     if let Some(egg) = &vector.before.egg {
         let shown = picture_of(&encounter.drawings(&state), Figure::Shell, names);
@@ -719,7 +747,7 @@ fn run_recorded(
             .or_else(|| implied_baby_phase(&vector.after)),
         ..vector.after.clone()
     };
-    let state = restore(&observation, &encounter.scene);
+    let state = observation.restore(&encounter.scene);
     let saved = toml::to_string(&state).unwrap();
     let reloaded: DiscoveryState = toml::from_str(&saved).unwrap();
     let mut found = Vec::new();
@@ -754,7 +782,7 @@ fn run_recorded(
             .iter()
             .find(|row| row.id == room_replay(&vector.id))
             .unwrap();
-        let mut before = restore(&replay.before, &encounter.scene);
+        let mut before = replay.before.restore(&encounter.scene);
         let played = play_cut(replay, encounter, &mut before, names);
         let supplemented = Fields {
             room_work: played.room_work,
@@ -833,13 +861,9 @@ fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
         .iter()
         .find(|row| row.id == "C-unfinished-finish")
         .unwrap();
-    let mut state = restore(&vector.before, &encounter.scene);
+    let mut state = vector.before.restore(&encounter.scene);
     let before = state.clone();
-    let CutInputs { centre, cut } = vector.inputs.for_cut();
-    let mut room = SampleRoom {
-        centre,
-        work: Vec::new(),
-    };
+    let CutInputs { mut room, cut } = vector.inputs.for_cut();
 
     assert_eq!(encounter.step(&mut state, &mut room, cut).unwrap(), quiet());
     assert_eq!(state, before);
@@ -903,7 +927,7 @@ fn failed_last_room_turn_keeps_the_encounter_visible() {
         file, encounter, ..
     } = load();
     let vector = file.vector.iter().find(|row| row.id == "C-hide").unwrap();
-    let before = restore(&vector.before, &encounter.scene);
+    let before = vector.before.restore(&encounter.scene);
     let mut state = before.clone();
     let mut room = FailingRoom::default();
 
