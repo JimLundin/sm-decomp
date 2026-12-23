@@ -165,7 +165,7 @@ impl Trace {
     fn parse(line: &str, detail: TraceDetail, rti: u32) -> Option<TraceLine> {
         alt((
             preceded("cut ", cut_number).map(|_| TraceLine::Cut),
-            preceded("pc ", trace_hit).verify_map(|(pc, beam, peek)| {
+            preceded("pc ", trace_hit).verify_map(|TraceHit { pc, beam, peek }| {
                 let captured = match peek {
                     Some(value) => value.to_be_bytes(),
                     None if matches!(detail, TraceDetail::Beam) || pc == rti => [0; 4],
@@ -246,7 +246,13 @@ fn cut_number(input: &mut &str) -> ModalResult<u64> {
     dec_uint.parse_next(input)
 }
 
-fn trace_hit(input: &mut &str) -> ModalResult<(u32, Beam, Option<u32>)> {
+struct TraceHit {
+    pc: u32,
+    beam: Beam,
+    peek: Option<u32>,
+}
+
+fn trace_hit(input: &mut &str) -> ModalResult<TraceHit> {
     let hex = |size| {
         take_while(size, |ch: char| ch.is_ascii_hexdigit())
             .try_map(|digits| u32::from_str_radix(digits, 16))
@@ -258,7 +264,11 @@ fn trace_hit(input: &mut &str) -> ModalResult<(u32, Beam, Option<u32>)> {
         opt(preceded(' ', hex(8))),
     )
         .parse_next(input)?;
-    Ok((pc, Beam { v, h }, peek))
+    Ok(TraceHit {
+        pc,
+        beam: Beam { v, h },
+        peek,
+    })
 }
 
 const BOUNDARY_LINE: u16 = 241;

@@ -234,7 +234,7 @@ fn index(frames: &str) -> String {
 
 #[test]
 fn an_index_gives_its_pins_and_frames() {
-    let (header, entries) = parse_index(Path::new("lean.txt"), &index("2")).unwrap();
+    let Index { header, entries } = parse_index(Path::new("lean.txt"), &index("2")).unwrap();
     assert_eq!(header.row, RowId("area-brinstar".to_owned()));
     assert_eq!(header.seed_record, Sha256::try_from(SHA).ok());
     assert_eq!(header.seed_words, None);
@@ -305,7 +305,7 @@ fn an_index_of_an_older_layout_version_is_refused_as_older() -> Result<(), Strin
 #[test]
 fn a_hits_file_gives_the_watched_addresses_and_each_frames_hits() {
     let text = "# watched 90bf25,8081a6\n# frame pc line dot peek\n3 90bf25 40 512 0000a201\n3 8081a6 41 8 00000000\n7 90bf25 2 0 00000000\n";
-    let (watched, hits) = parse_hits(Path::new("hits.txt"), text).unwrap();
+    let Hits { watched, hits } = parse_hits(Path::new("hits.txt"), text).unwrap();
     assert_eq!(watched, [0x90_BF25, 0x80_81A6]);
     assert_eq!(hits.keys().copied().collect::<Vec<_>>(), [3, 7]);
     assert_eq!(
@@ -358,7 +358,7 @@ fn stale_pin(error: &CacheError, expected: Pin) -> Result<(), String> {
 
 #[test]
 fn the_first_stale_pin_precedes_later_mismatches() -> Result<(), String> {
-    let (header, entries) = parse_index(Path::new("lean.txt"), &index("2")).unwrap();
+    let Index { header, entries } = parse_index(Path::new("lean.txt"), &index("2")).unwrap();
     let mut expected = row(3).unwrap();
     expected.seed_words = Some(expected.pads);
     expected.pads = Sha256::try_from(SERVER).unwrap();
@@ -383,7 +383,7 @@ fn the_first_stale_pin_precedes_later_mismatches() -> Result<(), String> {
 #[test]
 fn lean_header_and_rows_round_trip_in_the_installed_format() {
     let fixture = index("2");
-    let (header, entries) = parse_index(Path::new("lean.txt"), &fixture).unwrap();
+    let Index { header, entries } = parse_index(Path::new("lean.txt"), &fixture).unwrap();
     let mut encoded = header.to_string();
     for entry in entries {
         writeln!(encoded, "{entry}").unwrap();

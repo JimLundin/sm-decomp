@@ -195,7 +195,11 @@ impl Records {
     }
 }
 
-type Hits = (Vec<u32>, BTreeMap<u64, Vec<Hit>>);
+#[derive(Debug, Default)]
+struct Hits {
+    watched: Vec<u32>,
+    hits: BTreeMap<u64, Vec<Hit>>,
+}
 
 fn parse_hits(path: &Path, text: &str) -> Result<Hits, CacheError> {
     let malformed = |line: usize| CacheError::Malformed {
@@ -231,7 +235,7 @@ fn parse_hits(path: &Path, text: &str) -> Result<Hits, CacheError> {
             .or_default()
             .push(hit);
     }
-    Ok((watched, hits))
+    Ok(Hits { watched, hits })
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -370,7 +374,13 @@ impl<'a> IndexLines<'a> {
     }
 }
 
-fn read_index(path: &Path) -> Result<(Header, Vec<Entry>), CacheError> {
+#[derive(Debug)]
+struct Index {
+    header: Header,
+    entries: Vec<Entry>,
+}
+
+fn read_index(path: &Path) -> Result<Index, CacheError> {
     let bytes = std::fs::read(path).map_err(|error| CacheError::Io {
         path: path.to_owned(),
         error,
@@ -387,7 +397,7 @@ fn read_index(path: &Path) -> Result<(Header, Vec<Entry>), CacheError> {
     parse_index(path, text)
 }
 
-fn parse_index(path: &Path, text: &str) -> Result<(Header, Vec<Entry>), CacheError> {
+fn parse_index(path: &Path, text: &str) -> Result<Index, CacheError> {
     let mut source = IndexLines {
         path,
         lines: text.lines(),
@@ -413,15 +423,15 @@ fn parse_index(path: &Path, text: &str) -> Result<(Header, Vec<Entry>), CacheErr
             .ok_or_else(|| source.malformed())?;
         entries.push(parsed);
     }
-    Ok((header, entries))
+    Ok(Index { header, entries })
 }
 
 impl Cache {
     pub fn open(root: &Path, row: &Row) -> Result<Self, CacheError> {
         let directory = root.join(&row.id.0);
         let (index_name, records_name) = FILES;
-        let (index, entries) = read_index(&directory.join(index_name))?;
-        index.validate(row, entries.len())?;
+        let Index { header, entries } = read_index(&directory.join(index_name))?;
+        header.validate(row, entries.len())?;
         let records_path = directory.join(records_name);
         let io = |error| CacheError::Io {
             path: records_path.clone(),
@@ -434,11 +444,9 @@ impl Cache {
             error: std::io::ErrorKind::FileTooLarge.into(),
         })?;
         let hits_path = directory.join("hits.txt");
-        let (watched, hits) = match std::fs::read(&hits_path) {
+        let Hits { watched, hits } = match std::fs::read(&hits_path) {
             Ok(text) => parse_hits(&hits_path, &String::from_utf8_lossy(&text))?,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                (Vec::new(), BTreeMap::new())
-            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Hits::default(),
             Err(error) => {
                 return Err(CacheError::Io {
                     path: hits_path,
@@ -447,7 +455,7 @@ impl Cache {
             }
         };
         Ok(Self {
-            recorder: index.recorder,
+            recorder: header.recorder,
             entries,
             records: Records {
                 file: records,
