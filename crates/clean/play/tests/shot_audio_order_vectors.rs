@@ -529,15 +529,14 @@ fn send_crossing<A: AppearanceContent>(
     service: RoomSoundService,
 ) -> Result<RoomSoundReport, RoomSoundRefusal> {
     PassageRoomSound {
-        room,
-        actors: &PopulationSoundOffers {
+        actors: PopulationSoundOffers {
             turns: offers.to_vec(),
             ..PopulationSoundOffers::default()
         },
         drawing: None,
-        appearance,
+        service,
     }
-    .run(sender.clone(), service)
+    .run(sender.clone(), room, appearance)
 }
 
 #[test]
@@ -706,11 +705,12 @@ fn held_wall_jump() -> State {
 }
 
 fn passage_appearance<'a>(
-    held: &'a State,
+    held: &State,
     content: &'a WallJump,
 ) -> PassageSoundAppearance<'a, WallJump> {
     PassageSoundAppearance {
-        held,
+        figure: held.figure,
+        progress: held.appearance.animation.progress,
         content,
         shoot_held: ButtonHold::Held,
         charge: Charge::new(Charge::QUIET_BELOW).unwrap(),
@@ -869,16 +869,19 @@ fn quieting_gives_held_drawing_the_new_permission() {
     let quieting = passage_cut(start.clone(), PassageWork::Ready, PassageSounds::Pending);
     let visit = passage_jump_history(&start, WorkStart::Began, &quieting.report);
     let report = PassageRoomSound {
-        room: &quieting.report,
-        actors: &PopulationSoundOffers::default(),
+        actors: PopulationSoundOffers::default(),
         drawing: visit.drawing_sound(&held),
-        appearance: Some(PassageSoundAppearance {
+        service: NO_SERVICE,
+    }
+    .run(
+        sender,
+        &quieting.report,
+        Some(PassageSoundAppearance {
             shoot_held: ButtonHold::Released,
             charge: Charge::new(0).unwrap(),
             ..passage_appearance(&held, &content)
         }),
-    }
-    .run(sender, NO_SERVICE)
+    )
     .unwrap();
     assert_eq!(
         named(&report.offers),
@@ -912,15 +915,18 @@ fn last_brightening_draws_on_the_overrun_and_keeps_the_release_continuation_quie
     assert_eq!(pending.report.finishing, Finishing::Overrun);
     let visit = passage_jump_history(&start, WorkStart::Began, &pending.report);
     let draw = PassageRoomSound {
-        room: &pending.report,
-        actors: &PopulationSoundOffers {
+        actors: PopulationSoundOffers {
             turns: Vec::from([SHAFT]),
             ..PopulationSoundOffers::default()
         },
         drawing: visit.drawing_sound(&held),
-        appearance: Some(passage_appearance(&held, &content)),
+        service: NO_SERVICE,
     }
-    .run(sender, NO_SERVICE)
+    .run(
+        sender,
+        &pending.report,
+        Some(passage_appearance(&held, &content)),
+    )
     .unwrap();
     assert_eq!(
         named(&draw.offers),
@@ -935,12 +941,15 @@ fn last_brightening_draws_on_the_overrun_and_keeps_the_release_continuation_quie
     assert_eq!(*release.doors(), Doors::Play);
     let resumed_visit = passage_jump_history(&start, WorkStart::Continues, &release.report);
     let released = PassageRoomSound {
-        room: &release.report,
-        actors: &PopulationSoundOffers::default(),
+        actors: PopulationSoundOffers::default(),
         drawing: resumed_visit.drawing_sound(&held),
-        appearance: Some(passage_appearance(&held, &content)),
+        service: NO_SERVICE,
     }
-    .run(draw.sender, NO_SERVICE)
+    .run(
+        draw.sender,
+        &release.report,
+        Some(passage_appearance(&held, &content)),
+    )
     .unwrap();
     assert_eq!(released.offers, []);
     assert_eq!(released.sender.state().current.sounds, Sounds::Enabled);
@@ -1043,15 +1052,14 @@ fn passage_orders_the_doorway_hold_release_restart_and_later_shaft_offer() {
     assert_eq!(*release.doors(), Doors::Play);
     let door = EffectOffer::usual(CueId::Door);
     let finished = PassageRoomSound {
-        room: &release.report,
-        actors: &PopulationSoundOffers {
+        actors: PopulationSoundOffers {
             turns: Vec::from([SHAFT, door]),
             ..PopulationSoundOffers::default()
         },
         drawing: Some(STOP_SPIN),
-        appearance: appearance(),
+        service: NO_SERVICE,
     }
-    .run(restored_sender, NO_SERVICE)
+    .run(restored_sender, &release.report, appearance())
     .unwrap();
     assert_eq!(
         named(&finished.offers),

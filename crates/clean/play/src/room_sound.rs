@@ -1,9 +1,9 @@
 use hud::HudEvent;
 use player::appearance::{
-    AppearanceContent, ButtonHold, Charge, PassageSpinOpportunity, PassageSpinRefusal, at_the_door,
-    passage_spin_restart,
+    AppearanceContent, ButtonHold, Charge, ClipProgress, Figure, PassageSpinOpportunity,
+    PassageSpinRefusal, at_the_door, passage_spin_restart,
 };
-use player::{PlayerReport, PlayerSoundOffers, State};
+use player::{PlayerReport, PlayerSoundOffers};
 use rooms::doors::{HerSound, PassageSoundPermission, Report};
 use sound::{
     EffectBatch, EffectOffer, EffectOfferResult, EffectRefusal, EffectSender, EffectService,
@@ -11,7 +11,8 @@ use sound::{
 };
 
 pub struct PassageSoundAppearance<'a, A> {
-    pub held: &'a State,
+    pub figure: Figure,
+    pub progress: ClipProgress,
     pub shoot_held: ButtonHold,
     pub charge: Charge,
     pub content: &'a A,
@@ -168,67 +169,57 @@ fn service_room(
     })
 }
 
-pub struct PassageRoomSound<'a, A> {
-    pub room: &'a Report,
-    pub actors: &'a PopulationSoundOffers,
+pub struct PassageRoomSound {
+    pub actors: PopulationSoundOffers,
     pub drawing: Option<EffectOffer>,
-    pub appearance: Option<PassageSoundAppearance<'a, A>>,
+    pub service: RoomSoundService,
 }
 
-impl<A: AppearanceContent> PassageRoomSound<'_, A> {
-    pub fn run(
+impl PassageRoomSound {
+    pub fn run<A: AppearanceContent>(
         self,
         sender: EffectSender,
-        service: RoomSoundService,
+        room: &Report,
+        appearance: Option<PassageSoundAppearance<'_, A>>,
     ) -> Result<RoomSoundReport, RoomSoundRefusal> {
         let mut batch = sender.batch();
-        if self.room.her_sound == Some(HerSound::AtTheDoor) {
-            let at_entry = self
-                .appearance
+        if room.her_sound == Some(HerSound::AtTheDoor) {
+            let at_entry = appearance
                 .as_ref()
                 .ok_or(RoomSoundRefusal::MissingAppearance(HerSound::AtTheDoor))?;
             offer_all(
                 &mut batch,
-                at_the_door(at_entry.held.figure, at_entry.shoot_held, at_entry.charge),
+                at_the_door(at_entry.figure, at_entry.shoot_held, at_entry.charge),
             )?;
         }
-        offer_all(&mut batch, self.room.sound_offer)?;
-        if self.room.sound_permission == Some(PassageSoundPermission::Hold) {
+        offer_all(&mut batch, room.sound_offer)?;
+        if room.sound_permission == Some(PassageSoundPermission::Hold) {
             batch.effect(EffectWork::Hold)?;
         }
         offer_all(
             &mut batch,
             self.actors
                 .turns
-                .iter()
-                .copied()
+                .into_iter()
                 .chain(self.drawing)
-                .chain(self.actors.picture.iter().copied())
-                .chain(self.actors.late_room.iter().copied()),
+                .chain(self.actors.picture)
+                .chain(self.actors.late_room),
         )?;
-        if self.room.sound_permission == Some(PassageSoundPermission::Release) {
+        if room.sound_permission == Some(PassageSoundPermission::Release) {
             batch.effect(EffectWork::Release)?;
         }
-        if self.room.her_sound == Some(HerSound::SpinAgain) {
-            let at_release = self
-                .appearance
-                .ok_or(RoomSoundRefusal::MissingAppearance(HerSound::SpinAgain))?;
-            let restart = at_release
-                .restart()
-                .map_err(RoomSoundRefusal::SpinRestart)?;
+        if room.her_sound == Some(HerSound::SpinAgain) {
+            let at_release =
+                appearance.ok_or(RoomSoundRefusal::MissingAppearance(HerSound::SpinAgain))?;
+            let restart = passage_spin_restart(
+                PassageSpinOpportunity::Restart,
+                at_release.figure,
+                at_release.progress,
+                at_release.content,
+            )
+            .map_err(RoomSoundRefusal::SpinRestart)?;
             offer_all(&mut batch, restart)?;
         }
-        Ok(service_room(batch, service)?)
-    }
-}
-
-impl<A: AppearanceContent> PassageSoundAppearance<'_, A> {
-    fn restart(&self) -> Result<Option<EffectOffer>, PassageSpinRefusal> {
-        passage_spin_restart(
-            PassageSpinOpportunity::Restart,
-            self.held.figure,
-            self.held.appearance.animation.progress,
-            self.content,
-        )
+        Ok(service_room(batch, self.service)?)
     }
 }

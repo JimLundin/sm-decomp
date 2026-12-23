@@ -526,17 +526,21 @@ fn crossing(row: &RoomOrderVector, cut: PassageCut, sender: &EffectSender) -> Ro
         assert_eq!(doorway_sound, CueId::SamusSilence);
     }
     PassageRoomSound {
-        room: &rooms.report,
-        actors: &actor_offers(row),
+        actors: actor_offers(row),
         drawing: None,
-        appearance: Some(play::PassageSoundAppearance {
-            held: &state,
+        service: row.service,
+    }
+    .run(
+        sender.clone(),
+        &rooms.report,
+        Some(play::PassageSoundAppearance {
+            figure: state.figure,
+            progress: state.appearance.animation.progress,
             shoot_held: ButtonHold::Released,
             charge: Charge::new(0).unwrap(),
             content: &Clips::new(None),
         }),
-    }
-    .run(sender.clone(), row.service)
+    )
     .unwrap()
 }
 

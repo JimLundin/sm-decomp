@@ -751,7 +751,7 @@ impl State {
         let effects = self.passage_effects(
             (inputs, content, &passing.admitted),
             (&exports.report, visit),
-            &sounds,
+            sounds,
         )?;
         self.sender = effects.sender.into_state();
         self.station.pad_and_cover = pad_and_cover;

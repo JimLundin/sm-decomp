@@ -370,20 +370,23 @@ impl super::State {
         &self,
         (inputs, content, admitted): (&super::Inputs, &Content, &passage::Admitted),
         (room, visit): (&Report, play::JumpHistoryVisit),
-        actors: &sound::PopulationSoundOffers,
+        actors: sound::PopulationSoundOffers,
     ) -> Result<play::RoomSoundReport, Fault> {
+        let drawing = visit.drawing_sound(&self.samus);
+        let appearance = play::PassageSoundAppearance {
+            figure: self.samus.figure,
+            progress: self.samus.appearance.animation.progress,
+            shoot_held: player::appearance::ButtonHold::of(inputs.held, types::button::SHOOT),
+            charge: inputs.charge,
+            content: &content.appearance,
+        };
+        let sender = self.effect_sender(content)?;
         play::PassageRoomSound {
-            room,
             actors,
-            drawing: visit.drawing_sound(&self.samus),
-            appearance: Some(play::PassageSoundAppearance {
-                held: &self.samus,
-                shoot_held: player::appearance::ButtonHold::of(inputs.held, types::button::SHOOT),
-                charge: inputs.charge,
-                content: &content.appearance,
-            }),
+            drawing,
+            service: admitted.audio.service,
         }
-        .run(self.effect_sender(content)?, admitted.audio.service)
+        .run(sender, room, Some(appearance))
         .map_err(Fault::RoomSound)
     }
 }

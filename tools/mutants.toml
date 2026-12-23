@@ -2545,14 +2545,11 @@ name = "shaft-sound-ignore-room-hold"
 rule = "audio-sender/EffectJoins"
 responsibility = "audio-sender"
 file = "crates/game/src/production/played/frame.rs"
-before = '''        .run(self.effect_sender(content)?, admitted.audio.service)'''
-after = '''        .run({
-            let mut sender = self.effect_sender(content)?;
-            if actors.turns.iter().any(|offer| offer.cue == sound::CueId::ShaftExplosion) {
-                sender.apply(&[sound::SenderWork::Effect(sound::EffectWork::Release)]).map_err(Fault::Sound)?;
-            }
-            sender
-        }, admitted.audio.service)'''
+before = '''        let sender = self.effect_sender(content)?;'''
+after = '''        let mut sender = self.effect_sender(content)?;
+        if actors.turns.iter().any(|offer| offer.cue == sound::CueId::ShaftExplosion) {
+            sender.apply(&[sound::SenderWork::Effect(sound::EffectWork::Release)]).map_err(Fault::Sound)?;
+        }'''
 case = "audio-sender/shaft-bursts"
 
 [[fault]]
