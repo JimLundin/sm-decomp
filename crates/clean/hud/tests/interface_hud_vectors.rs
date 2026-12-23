@@ -677,9 +677,9 @@ mod convert {
         AfterIn, AtStartIn, BeforeIn, BegunIn, BossName, BossScreensIn, CancelIn,
         CountdownExpected, CountdownFrameIn, CountdownIn, CountdownPictureIn, CountdownStepIn,
         CurrentCountdownIn, DormantIn, DrawIn, DropWhatIn, DropWhenIn, DroppedIn, Equipment,
-        FiguresIn, HudPlaceIn, IconsIn, InputsIn, ItemName, LayoutIn, MapIn, MiniMapIn, MovedByIn,
-        MuteIn, OpeningPlaceIn, PicturesIn, PlaceIn, PlacedFigureIn, PlacingIn, PreviewPlaceIn,
-        RoomIn, RulesIn, SelectIn, ShownIn, ShownPictureIn, StartupIn, StartupObservedIn, StepIn,
+        FiguresIn, HudPlaceIn, InputsIn, ItemName, LayoutIn, MapIn, MiniMapIn, MovedByIn, MuteIn,
+        OpeningPlaceIn, PicturesIn, PlaceIn, PlacedFigureIn, PlacingIn, PreviewPlaceIn, RoomIn,
+        RulesIn, SelectIn, ShownIn, ShownPictureIn, StartupIn, StartupObservedIn, StepIn,
         UnshownIn, VectorFile, VectorIn,
     };
 
@@ -753,13 +753,7 @@ mod convert {
     }
 
     pub(crate) fn pictures(pictures: &PicturesIn) -> HudPictures {
-        let IconsIn {
-            missiles,
-            super_missiles,
-            power_bombs,
-            grapple_beam,
-            x_ray_scope,
-        } = &pictures.icons;
+        let icons = &pictures.icons;
         HudPictures {
             blank: pictures.blank.picture,
             digits: pictures.digits,
@@ -767,11 +761,11 @@ mod convert {
             empty_tank: pictures.empty_tank,
             reserve_sign: pictures.reserve_sign,
             icons: Icons {
-                missiles: *missiles,
-                super_missiles: *super_missiles,
-                power_bombs: *power_bombs,
-                grapple_beam: *grapple_beam,
-                x_ray_scope: *x_ray_scope,
+                missiles: icons.missiles,
+                super_missiles: icons.super_missiles,
+                power_bombs: icons.power_bombs,
+                grapple_beam: icons.grapple_beam,
+                x_ray_scope: icons.x_ray_scope,
             },
             map_blank: pictures.map_blank,
             diagonal: pictures.diagonal.picture,
