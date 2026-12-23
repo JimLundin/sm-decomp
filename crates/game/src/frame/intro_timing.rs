@@ -268,7 +268,7 @@ impl Receiver<'_> {
                 | IntroEvent::TextUpdates(_) => None,
             },
         ));
-        let mut presentation = self
+        let presentation = self
             .actors
             .battle
             .as_ref()
@@ -283,25 +283,29 @@ impl Receiver<'_> {
             (self.pressed, self.parity),
             actors_content(self.assets)?,
         )?;
-        let mut encounter_picture = Picture::default();
-        if let Some(flash) = fight.flash {
-            let set = render::SpriteSet::new(flash.sprite.0).ok_or(intro::Fault::IntroRoomTurn)?;
-            encounter_picture.colours = Some((set, flash.row_colours()));
-        }
-        let mut samus = Picture::default();
-        if let Some(tint) = fight.suit {
-            let set = render::SpriteSet::new(data::assets::actors::SpriteRow::SUIT.get())
-                .ok_or(intro::Fault::IntroRoomTurn)?;
-            samus.colours = Some((set, tint));
-        }
-        let mut shots = Picture::default();
-        if let (Some(battle), Some((encounter_before, weapons_before))) =
-            (&mut self.actors.battle, presentation.take())
-        {
-            encounter_picture.encounter =
-                std::mem::replace(&mut battle.encounter_draw, encounter_before);
-            shots.weapons = std::mem::replace(&mut battle.weapon_draws, weapons_before);
-        }
+        let encounter_colours = match fight.flash {
+            Some(flash) => {
+                let set =
+                    render::SpriteSet::new(flash.sprite.0).ok_or(intro::Fault::IntroRoomTurn)?;
+                Some((set, flash.row_colours()))
+            }
+            None => None,
+        };
+        let samus_colours = match fight.suit {
+            Some(tint) => {
+                let set = render::SpriteSet::new(data::assets::actors::SpriteRow::SUIT.get())
+                    .ok_or(intro::Fault::IntroRoomTurn)?;
+                Some((set, tint))
+            }
+            None => None,
+        };
+        let (encounter_draw, weapon_draws) = match (&mut self.actors.battle, presentation) {
+            (Some(battle), Some((encounter_before, weapons_before))) => (
+                std::mem::replace(&mut battle.encounter_draw, encounter_before),
+                std::mem::replace(&mut battle.weapon_draws, weapons_before),
+            ),
+            _ => Default::default(),
+        };
         Ok(scenes::intro::IntroRoomTurned {
             replies: EncounterReplies {
                 fight: fight.reply,
@@ -309,9 +313,19 @@ impl Receiver<'_> {
             },
             sounds: fight.sounds,
             picture: scenes::intro::RoomContributions {
-                encounter: encounter_picture,
-                samus,
-                shots,
+                encounter: Picture {
+                    encounter: encounter_draw,
+                    colours: encounter_colours,
+                    ..Picture::default()
+                },
+                samus: Picture {
+                    colours: samus_colours,
+                    ..Picture::default()
+                },
+                shots: Picture {
+                    weapons: weapon_draws,
+                    ..Picture::default()
+                },
             },
         })
     }
