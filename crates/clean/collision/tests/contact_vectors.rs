@@ -314,3 +314,16 @@ protection = 0
         assert!(toml::from_str::<Conditions>(&old).is_err(), "{key}");
     }
 }
+
+#[test]
+fn carried_radius_does_not_skip_the_other_axis() {
+    let body = figure([1, 5], [u16::MAX, 3]);
+    let separated = figure([0, 0], [2, 2]);
+    let one_pixel = figure([0, 1], [2, 2]);
+    let closer = figure([1, 1], [2, 2]);
+
+    assert!(!radii_overlap(body, separated));
+    assert!(radii_overlap(body, one_pixel));
+    assert!(!wrapped_radii_overlap(body, one_pixel));
+    assert!(wrapped_radii_overlap(body, closer));
+}
