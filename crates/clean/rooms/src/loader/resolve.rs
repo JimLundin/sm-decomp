@@ -1,10 +1,11 @@
+use crate::doors::DoorRule;
 use actors::ActorFamily;
 use render::{ColourOwner, OwnerSets, SeenColours};
 use session::progress::{EnteredRoom, Progress, Version};
 use tilemap::Placement;
 use types::DoorwayId;
 
-use crate::loader::content::{DoorwayPlan, RoomPlan, StartPlacePlan, Tileset, VersionPlan};
+use crate::loader::content::{RoomPlan, StartPlacePlan, Tileset, VersionPlan};
 use crate::loader::geometry::{BuiltRoom, LoaderContent};
 use crate::loader::request::{Entrance, RoomId, RoomLoadRefusal, RoomLoadRequest, RoomVersion};
 
@@ -12,14 +13,15 @@ use crate::loader::request::{Entrance, RoomId, RoomLoadRefusal, RoomLoadRequest,
 pub(crate) struct RoomAndEntrance<'c> {
     pub room_id: RoomId,
     pub room: &'c RoomPlan,
-    pub doorway: Option<EnteredDoor<'c>>,
+    pub doorway: Option<EnteredDoor>,
     pub place: Option<&'c StartPlacePlan>,
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct EnteredDoor<'c> {
+pub(crate) struct EnteredDoor {
     id: DoorwayId,
-    pub plan: &'c DoorwayPlan,
+    room: RoomId,
+    pub rule: DoorRule,
 }
 
 #[derive(Clone, Debug)]
@@ -43,11 +45,15 @@ pub(crate) struct Chosen<'c> {
     pub colours: ContentsColours<'c>,
 }
 
-fn doorway(content: &LoaderContent, id: DoorwayId) -> Result<EnteredDoor<'_>, RoomLoadRefusal> {
+fn doorway(content: &LoaderContent, id: DoorwayId) -> Result<EnteredDoor, RoomLoadRefusal> {
     content
         .doorways
         .get(&id)
-        .map(|plan| EnteredDoor { id, plan })
+        .map(|plan| EnteredDoor {
+            id,
+            room: plan.room,
+            rule: plan.rule,
+        })
         .ok_or(RoomLoadRefusal::UnknownDoorway)
 }
 
@@ -126,7 +132,7 @@ impl<'c> RoomAndEntrance<'c> {
         content: &'c LoaderContent,
     ) -> Result<Self, RoomLoadRefusal> {
         let entered = doorway(content, id)?;
-        let room_id = entered.plan.room;
+        let room_id = entered.room;
         Ok(Self {
             room_id,
             room: room(content, room_id)?,
@@ -157,7 +163,7 @@ impl<'c> RoomAndEntrance<'c> {
         };
         let entered = entered_by.map(|id| doorway(content, id)).transpose()?;
         let room_plan = room(content, room_id)?;
-        if matches!(entered, Some(door) if door.plan.room != room_id) {
+        if matches!(entered, Some(door) if door.room != room_id) {
             return Err(RoomLoadRefusal::DoorwayIntoOtherRoom);
         }
         if matches!(entrance, Entrance::Place(_)) && place.is_none() {

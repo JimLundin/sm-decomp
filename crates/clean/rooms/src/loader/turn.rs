@@ -108,7 +108,7 @@ impl<'c> LoadTurn<'c> {
                 room: entering.room,
                 plan: chosen.plan,
                 geometry: chosen.built,
-                door: entering.doorway.map(|door| door.plan.rule),
+                door: entering.doorway.map(|door| door.rule),
                 arrival,
             },
             placed,
