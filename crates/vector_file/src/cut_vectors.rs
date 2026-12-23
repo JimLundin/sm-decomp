@@ -45,13 +45,14 @@ pub fn parse<Start: DeserializeOwned, Cut: DeserializeOwned>(
             if matches!(vector.source, Source::Recorded)
                 && (vector.row.is_none() || vector.frame.is_none())
             {
-                return Err(format!("{id}: a recorded vector names its row and frame"));
+                Err(format!("{id}: a recorded vector names its row and frame"))
+            } else {
+                Ok(CutVector {
+                    id,
+                    start: vector.start,
+                    cuts: vector.cut,
+                })
             }
-            Ok(CutVector {
-                id,
-                start: vector.start,
-                cuts: vector.cut,
-            })
         })
         .collect()
 }

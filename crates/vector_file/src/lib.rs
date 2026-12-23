@@ -80,9 +80,10 @@ pub fn for_each_case<T>(
         count = count.strict_add(1);
     }
     if count == 0 {
-        return Err("the file holds no cases".into());
+        Err("the file holds no cases".into())
+    } else {
+        Ok(count)
     }
-    Ok(count)
 }
 
 pub fn check_cases(cases: impl IntoIterator<Item = Result<(), String>>) -> Result<usize, String> {
@@ -93,13 +94,14 @@ pub fn check_cases(cases: impl IntoIterator<Item = Result<(), String>>) -> Resul
         }
     })?;
     if failures.is_empty() {
-        return Ok(count);
+        Ok(count)
+    } else {
+        Err(format!(
+            "{} of {count} cases failed:\n{}",
+            failures.len(),
+            failures.join("\n")
+        ))
     }
-    Err(format!(
-        "{} of {count} cases failed:\n{}",
-        failures.len(),
-        failures.join("\n")
-    ))
 }
 
 pub fn case_result(id: &str, differences: &[String]) -> Result<(), String> {

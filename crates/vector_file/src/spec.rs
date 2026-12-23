@@ -222,7 +222,11 @@ impl<'a> Block<'a> {
         })
     }
 
-    fn read<T>(&self, bullet: &Bullet<'_>, word: fn(&str) -> Option<T>) -> Result<T, String> {
+    fn read<T>(
+        &self,
+        bullet: &Bullet<'_>,
+        word: impl FnOnce(&str) -> Option<T>,
+    ) -> Result<T, String> {
         word(&plain(&bullet.value)).ok_or_else(|| {
             format!(
                 "line {}: {}: `{}: {}` is outside the schema",
