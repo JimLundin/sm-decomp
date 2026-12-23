@@ -284,15 +284,12 @@ fn run_passes(vector: &Vector, music: &mut MusicRequestState, bank: &MusicBank) 
         "{}: scheduled pass range",
         vector.id
     );
-    let mut changes = Vec::new();
-    let mut dispositions = Vec::new();
-    let mut waiting = Vec::new();
-    let mut held = Vec::new();
+    let mut observed = PassObservations::default();
     for pass in 0..passes {
         if !vector.no_service.contains(&pass)
             && let Some(change) = music.service()
         {
-            changes.push(Change { pass, change });
+            observed.changes.push(Change { pass, change });
         }
         if music.set_loading().is_some() {
             music
@@ -300,7 +297,7 @@ fn run_passes(vector: &Vector, music: &mut MusicRequestState, bank: &MusicBank) 
                 .expect("completion of the same service");
         }
         for ask in vector.asks.iter().filter(|ask| ask.pass == pass) {
-            dispositions.extend(offers(
+            observed.dispositions.extend(offers(
                 music,
                 bank,
                 &ask.requests,
@@ -308,26 +305,42 @@ fn run_passes(vector: &Vector, music: &mut MusicRequestState, bank: &MusicBank) 
             ));
         }
         if music.reply().waiting.is_waiting() {
-            waiting.push(pass);
+            observed.waiting.push(pass);
         }
         if !vector.no_effect_step.contains(&pass) && music.effect_step() == MusicEffects::Held {
-            held.push(pass);
+            observed.held.push(pass);
         }
     }
-    assert_eq!(changes, vector.changes, "{}: selections", vector.id);
-    assert_eq!(dispositions, vector.dispositions, "{}: offers", vector.id);
     assert_eq!(
-        ranges(&waiting),
+        observed.changes, vector.changes,
+        "{}: selections",
+        vector.id
+    );
+    assert_eq!(
+        observed.dispositions, vector.dispositions,
+        "{}: offers",
+        vector.id
+    );
+    assert_eq!(
+        ranges(&observed.waiting),
         vector.waiting,
         "{}: pending passes",
         vector.id
     );
     assert_eq!(
-        ranges(&held),
+        ranges(&observed.held),
         vector.held,
         "{}: held effect steps",
         vector.id
     );
+}
+
+#[derive(Default)]
+struct PassObservations {
+    held: Vec<usize>,
+    waiting: Vec<usize>,
+    dispositions: Vec<MusicOfferResult>,
+    changes: Vec<Change>,
 }
 
 #[derive(Default)]
