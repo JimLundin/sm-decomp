@@ -236,7 +236,8 @@ fn blocks(spec: &str) -> Vec<Block<'_>> {
     let mut blocks: Vec<Block<'_>> = Vec::new();
     let mut place = Place::Outside;
     let mut fence = Fence::Prose;
-    for (line, text) in (1..).zip(spec.lines()) {
+    for (index, text) in spec.lines().enumerate() {
+        let line = index.strict_add(1);
         if text.trim_start().starts_with("```") {
             fence = fence.crossed();
             place = place.closed();
@@ -333,16 +334,14 @@ fn plain(value: &str) -> String {
 }
 
 fn kinds(line: &str) -> Option<Vec<Kind>> {
-    let words: Vec<&str> = line
+    let kinds: Vec<Kind> = line
         .split(',')
         .flat_map(|part| part.split(" and "))
         .map(str::trim)
         .filter(|word| !word.is_empty())
-        .collect();
-    if words.is_empty() {
-        return None;
-    }
-    words.into_iter().map(kind).collect()
+        .map(kind)
+        .collect::<Option<Vec<Kind>>>()?;
+    if kinds.is_empty() { None } else { Some(kinds) }
 }
 
 fn kind(word: &str) -> Option<Kind> {
