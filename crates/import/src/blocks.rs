@@ -392,22 +392,28 @@ fn list(read: Reader<'_>, plm: u16) -> Result<u16, Refused> {
     read.word(Place::new(PLM_BANK, plm.wrapping_add(2)))
 }
 
+#[derive(Clone, Copy)]
+struct BtsTable {
+    address: u16,
+    entries: u8,
+}
+
 fn by_bts(
     read: Reader<'_>,
-    common: (u16, u8),
-    areas: (u16, u8),
+    common: BtsTable,
+    areas: BtsTable,
     area: u16,
 ) -> Result<[Option<u16>; 256], Refused> {
     let mut plms = [None; 256];
     let area_table = read.word(Place::new(
         COLLISION_BANK,
-        areas.0.wrapping_add(area.wrapping_mul(2)),
+        areas.address.wrapping_add(area.wrapping_mul(2)),
     ))?;
     for (bts, plm) in (0_u8..=255).zip(plms.iter_mut()) {
         let (table, index, entries) = if bts & AREA_TABLE == 0 {
-            (common.0, bts, common.1)
+            (common.address, bts, common.entries)
         } else {
-            (area_table, bts & !AREA_TABLE, areas.1)
+            (area_table, bts & !AREA_TABLE, areas.entries)
         };
         if index < entries {
             *plm = Some(read.word(Place::new(
@@ -424,8 +430,14 @@ fn resolve_tables(read: Reader<'_>, places: &Places) -> Result<Tables, Refused> 
     for area in (0_u16..).take(AREAS) {
         let special = by_bts(
             read,
-            (table::SPECIAL, 0x50),
-            (table::SPECIAL_AREAS, 0x10),
+            BtsTable {
+                address: table::SPECIAL,
+                entries: 0x50,
+            },
+            BtsTable {
+                address: table::SPECIAL_AREAS,
+                entries: 0x10,
+            },
             area,
         )?;
         tables.special.push(special.map(|plm| {
@@ -436,8 +448,14 @@ fn resolve_tables(read: Reader<'_>, places: &Places) -> Result<Tables, Refused> 
         }));
         let bombed = by_bts(
             read,
-            (table::SPECIAL_BOMBED, 0x50),
-            (table::SPECIAL_BOMBED_AREAS, 0x08),
+            BtsTable {
+                address: table::SPECIAL_BOMBED,
+                entries: 0x50,
+            },
+            BtsTable {
+                address: table::SPECIAL_BOMBED_AREAS,
+                entries: 0x08,
+            },
             area,
         )?;
         tables.special_bombed.push(bombed.map(|plm| match plm {
@@ -446,14 +464,31 @@ fn resolve_tables(read: Reader<'_>, places: &Places) -> Result<Tables, Refused> 
         }));
         let shootable = by_bts(
             read,
-            (table::SHOOTABLE, 0x50),
-            (table::SHOOTABLE_AREAS, 0x08),
+            BtsTable {
+                address: table::SHOOTABLE,
+                entries: 0x50,
+            },
+            BtsTable {
+                address: table::SHOOTABLE_AREAS,
+                entries: 0x08,
+            },
             area,
         )?;
         tables
             .shootable
             .push(shootable.map(|plm| plm.and_then(|entry| places.mark_of(entry, MetAs::Shot))));
-        let inside = by_bts(read, (0, 0), (table::INSIDE_AREAS, 0x10), area)?;
+        let inside = by_bts(
+            read,
+            BtsTable {
+                address: 0,
+                entries: 0,
+            },
+            BtsTable {
+                address: table::INSIDE_AREAS,
+                entries: 0x10,
+            },
+            area,
+        )?;
         tables.inside.push(inside.map(|plm| match plm {
             Some(kind) if INSIDE_NOTHING.contains(&kind) => Inside::HoldsPlace,
             _ => Inside::HoldsNoPlace,

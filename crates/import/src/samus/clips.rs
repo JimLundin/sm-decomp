@@ -113,7 +113,7 @@ fn imported(
 ) -> Result<(Clip, Vec<AnimationFrame>), Refused> {
     use animation::Instruction as I;
     let id = entry.id;
-    let (frames, items): (Vec<AnimationFrame>, Vec<DelayItem>) = list.steps().unzip();
+    let frames: Vec<AnimationFrame> = list.steps().map(|(frame, _)| frame).collect();
     let step_at = |at: Option<usize>| -> Result<Step, Refused> {
         let frame = at.and_then(|position| u16::try_from(position).ok());
         let step = frames.iter().position(|each| Some(each.0) == frame);
@@ -121,10 +121,9 @@ fn imported(
             .map(Step)
             .ok_or_else(|| pose_fault(id, "clip step", Why::Layout))
     };
-    let rows = frames
-        .iter()
-        .zip(&items)
-        .map(|(&frame, &item)| {
+    let rows = list
+        .steps()
+        .map(|(frame, item)| {
             let at = usize::from(frame.0);
             let instruction = match item {
                 DelayItem::Delay(delay) => {
@@ -151,7 +150,11 @@ fn imported(
             }))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    let [kick, fast_fall, rising] = marks(id);
+    let FrameMarks {
+        kick,
+        fast_fall,
+        rising,
+    } = marks(id);
     let mark = |frame: Option<AnimationFrame>| {
         frame
             .map(|current| step_at(Some(usize::from(current.0))))
@@ -174,7 +177,13 @@ fn imported(
     Ok((Clip::new(Program(rows), marks), frames))
 }
 
-fn marks(id: PoseId) -> [Option<AnimationFrame>; 3] {
+struct FrameMarks {
+    kick: Option<AnimationFrame>,
+    fast_fall: Option<AnimationFrame>,
+    rising: Option<AnimationFrame>,
+}
+
+fn marks(id: PoseId) -> FrameMarks {
     let at = |poses: &[PoseId], frame| {
         if poses.contains(&id) {
             Some(frame)
@@ -182,11 +191,11 @@ fn marks(id: PoseId) -> [Option<AnimationFrame>; 3] {
             None
         }
     };
-    [
-        at(&KICKS, wall_jump_frame(id)),
-        at(&FAST_FALLS, FAST_FALL_FRAME),
-        at(&RISINGS, RISING_FRAME),
-    ]
+    FrameMarks {
+        kick: at(&KICKS, wall_jump_frame(id)),
+        fast_fall: at(&FAST_FALLS, FAST_FALL_FRAME),
+        rising: at(&RISINGS, RISING_FRAME),
+    }
 }
 
 fn pace(delays: &[u8]) -> Result<Pace, Refused> {

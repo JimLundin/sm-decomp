@@ -41,21 +41,27 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
         read_clip(read.record("flashback large burst"), LARGE, |image, _| {
             Some(image)
         })?;
+    let (brain_program, brain_art) = brain;
     Ok(Scene {
         scene: EncounterContent {
             normal_palette,
-            brain: brain.0,
+            brain: brain_program,
             ring,
             small_burst,
             large_burst,
         },
         art: data::assets::flashback::Art {
-            brain: brain.1,
+            brain: brain_art,
             ring: ring_art,
             small_burst: small_art,
             large_burst: large_art,
         },
     })
+}
+
+struct RepeatTarget {
+    destination: u16,
+    step: StepIndex,
 }
 
 fn read_clip<T: Row>(
@@ -88,22 +94,29 @@ fn read_clip<T: Row>(
                 if span == RING && moving.is_none() && !rows.is_empty() =>
             {
                 let next = read.advance(at, 2)?;
-                moving = Some((next.offset, StepIndex(rows.len())));
+                moving = Some(RepeatTarget {
+                    destination: next.offset,
+                    step: StepIndex(rows.len()),
+                });
                 list = FrameList::new(read, next, 0, ART_BANK);
             }
             Entry::Control(REPEAT) => break at,
             Entry::Control(_) => return Err(bad()),
         }
     };
-    let (destination, from) = moving.unwrap_or((span.start, StepIndex(0)));
+    let fallback = RepeatTarget {
+        destination: span.start,
+        step: StepIndex(0),
+    };
+    let target = moving.as_ref().unwrap_or(&fallback);
     if (span == RING) != moving.is_some()
-        || from.0 >= rows.len()
+        || target.step.0 >= rows.len()
         || read.advance(repeat, 4)?.offset != span.end
-        || read.word(read.advance(repeat, 2)?)? != destination
+        || read.word(read.advance(repeat, 2)?)? != target.destination
     {
         return Err(bad());
     }
-    rows.push(Step::Goto(from));
+    rows.push(Step::Goto(target.step));
     Ok((Program(rows), sheet.finish().0.sprites))
 }
 
