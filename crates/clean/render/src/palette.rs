@@ -230,10 +230,10 @@ impl Palette {
         let Some(room) = self.0.get_mut(first..) else {
             return;
         };
-        if let Some(target) = room.get_mut(..colours.len()) {
-            target.copy_from_slice(colours);
-        } else if let Some(source) = colours.get(..room.len()) {
-            room.copy_from_slice(source);
+        let length = room.len().min(colours.len());
+        let spans = room.get_mut(..length).zip(colours.get(..length));
+        if let Some((target, source)) = spans {
+            target.copy_from_slice(source);
         }
     }
 }
