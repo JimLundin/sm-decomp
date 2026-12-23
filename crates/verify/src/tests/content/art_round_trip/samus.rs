@@ -6,6 +6,7 @@ use data::dma::{GraphicsRef, StandingStripSources};
 use game::exact::art::planar_4bpp;
 use game::state::video::Video;
 use import::rom::Lorom;
+use render::ROW_COLOURS;
 
 #[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
 struct Span {
@@ -257,7 +258,7 @@ fn row_bytes(row: render::RowColours) -> Vec<u8> {
     let mut palette = render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]);
     palette
         .0
-        .first_chunk_mut::<{ render::ROW_COLOURS }>()
+        .first_chunk_mut::<ROW_COLOURS>()
         .unwrap()
         .copy_from_slice(&row.0);
     let encoded = game::exact::encode::colours::palette(&palette);

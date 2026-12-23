@@ -6,6 +6,7 @@ use data::assets::art::BackgroundPriority;
 use game::production::played::{ShaftBackground, room_video::RoomVideo};
 use game::state::video::{BgMode, Layer};
 use oracle_record::{Cut, FrameRecord, NmiKind, PadPoll};
+use rooms::doors::LAST_ARRIVING;
 use rooms::doors::{Doors, Passage, PassageSounds, PassageWork, Phase, WorkFrames};
 use rooms::shaft_entry::state::{ScreenLines, ViewSplit};
 use types::Parity;
@@ -164,7 +165,7 @@ pub(crate) fn fetch_under_way(doors: &Doors) -> bool {
     matches!(arriving(doors), Some(n) if n != WorkFrames::LOWEST)
 }
 
-const fn arriving(doors: &Doors) -> Option<WorkFrames<{ rooms::doors::LAST_ARRIVING }>> {
+const fn arriving(doors: &Doors) -> Option<WorkFrames<LAST_ARRIVING>> {
     match doors {
         Doors::Passing(Passage {
             phase: Phase::Arriving { n, .. },
