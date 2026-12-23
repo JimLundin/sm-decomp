@@ -65,9 +65,9 @@ impl SpeciesMap {
     pub fn get(&self, key: SpeciesKey) -> Option<(SpeciesId, Behaviour)> {
         self.species
             .iter()
-            .position(|&(known, _)| known == key)
-            .and_then(|index| {
-                let &(_, behaviour) = self.species.get(index)?;
+            .enumerate()
+            .find(|&(_, &(known, _))| known == key)
+            .and_then(|(index, &(_, behaviour))| {
                 Some((SpeciesId(u16::try_from(index).ok()?), behaviour))
             })
     }
@@ -259,8 +259,9 @@ pub struct SpeciesTable {
 impl SpeciesTable {
     pub fn load(rom: Lorom<'_>, map: SpeciesMap) -> Result<Self, Refused> {
         let species = map
+            .species
             .iter()
-            .map(|(key, _, _)| species(rom, key))
+            .map(|&(key, _)| species(rom, key))
             .collect::<Result<_, _>>()?;
         Ok(Self { map, species })
     }
