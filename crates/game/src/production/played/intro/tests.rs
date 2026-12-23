@@ -53,8 +53,12 @@ fn scene() -> IntroContent {
 }
 
 fn fading() -> State {
+    intro_start(IntroStage::FadingOut)
+}
+
+fn intro_start(stage: IntroStage) -> State {
     let intro = IntroState {
-        stage: IntroStage::FadingOut,
+        stage,
         wait: StageWait::ZERO,
         colours: FadingColours::still_black(),
         dissolve: 0,
@@ -159,9 +163,7 @@ fn the_intro_begins_dark_and_lends_the_equipment_on_its_first_frame() {
 
 #[test]
 fn the_fight_start_requires_its_room_to_run() {
-    let mut state = fading();
-    state.intro.stage = IntroStage::PageOneWaits;
-    let mut game = player(state);
+    let mut game = player(intro_start(IntroStage::PageOneWaits));
     let before = game.clone();
     let mut pressed = types::Set::default();
     pressed.insert(types::ControllerButton::A);
@@ -177,8 +179,7 @@ fn the_fight_start_requires_its_room_to_run() {
 
 #[test]
 fn room_play_sees_the_start_and_the_last_visible_frame() {
-    let mut state = fading();
-    state.intro.stage = IntroStage::PageOneWaits;
+    let mut state = intro_start(IntroStage::PageOneWaits);
     let content = scene();
     let script = ScriptContext {
         content: &content,
