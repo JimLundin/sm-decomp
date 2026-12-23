@@ -119,11 +119,14 @@ fn program_admission_cases_at_construction_and_load() {
         })
         .unwrap();
         let loaded = toml::from_str::<ColourEffect>(&text);
-        if let Ok(effect) = built {
-            assert_eq!(toml::to_string(&effect).unwrap(), text, "{id}");
-            assert_eq!(loaded.unwrap(), effect, "{id}");
-        } else {
-            assert!(loaded.is_err(), "{id}");
+        match built {
+            Ok(effect) => {
+                assert_eq!(toml::to_string(&effect).unwrap(), text, "{id}");
+                assert_eq!(loaded.unwrap(), effect, "{id}");
+            }
+            Err(_) => {
+                assert!(loaded.is_err(), "{id}");
+            }
         }
     }
 }
