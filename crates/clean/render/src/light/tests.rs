@@ -1,4 +1,6 @@
-use super::*;
+use super::{
+    AtEnd, Due, FadeCount, FadeRow, Fading, Level, Levels, Pace, Progress, ScreenLight, Way, fade,
+};
 
 fn level(number: u8) -> Level {
     Level::new(number).unwrap()
