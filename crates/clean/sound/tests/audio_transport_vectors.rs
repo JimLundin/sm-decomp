@@ -41,18 +41,22 @@ const fn mp(value: u8) -> MusicalPitch {
 const fn ep(value: u8) -> EffectPitch {
     EffectPitch::new(value).expect("admitted effect pitch")
 }
-fn song(tracks: &[TrackFixture], mix: &SongMix) -> (SongState, Vec<TrackContent>) {
+struct SongFixture {
+    state: SongState,
+    graphs: Vec<TrackContent>,
+}
+fn song(tracks: &[TrackFixture], mix: &SongMix) -> SongFixture {
     let (selected_tracks, graphs) = tracks
         .iter()
         .map(|fixture| (fixture.state.clone(), fixture.content.clone()))
         .unzip();
-    (
-        SongState {
+    SongFixture {
+        state: SongState {
             tracks: selected_tracks,
             mix: mix.clone(),
         },
         graphs,
-    )
+    }
 }
 fn silent_song(mix: &SongMix) -> SongState {
     SongState {
@@ -195,7 +199,10 @@ fn music_turn(
     mix: &SongMix,
     reserved: Option<&BTreeSet<EffectVoiceId>>,
 ) -> MusicTurn {
-    let (before, graphs) = song(tracks, mix);
+    let SongFixture {
+        state: before,
+        graphs,
+    } = song(tracks, mix);
     let mut state = fresh_state(before.clone());
     if let Some(held) = reserved {
         state.reservations.clone_from(held);
@@ -224,21 +231,21 @@ const fn repeats(track: &TrackState) -> u8 {
 fn progress_vector(row: &ProgressRow, fixture_mix: &SongMix) {
     let id = &row.id;
     let turn = music_turn(&row.tracks, row.mix.as_ref().unwrap_or(fixture_mix), None);
-    let before = &turn.before.tracks[0];
+    let before = turn.before.tracks.first().expect("first saved track");
     assert_eq!(before.note.0.get(), row.note, "{id} note");
     assert_eq!(before.release, row.gate, "{id} gate");
     assert_eq!(before.duration.0.get(), row.duration, "{id} duration");
     assert_eq!(before.articulation, row.ratio, "{id} ratio");
     check_choices(
         id,
-        &turn.content.tracks[0],
+        turn.content.tracks.first().expect("first track graph"),
         &Choices {
             duration: Some(row.duration),
             ratio: Some(row.ratio),
             ..Choices::default()
         },
     );
-    let track = &turn.state.song.tracks[0];
+    let track = turn.state.song.tracks.first().expect("first played track");
     assert_eq!(track.note.0.get(), row.after_note, "{id}");
     assert_eq!(track.release, row.after_gate, "{id}");
 }
@@ -246,11 +253,11 @@ fn phrase_vector(row: &PhraseRow, fixture_mix: &SongMix) {
     let id = &row.id;
     let turn = music_turn(&row.tracks, row.mix.as_ref().unwrap_or(fixture_mix), None);
     assert_eq!(
-        repeats(&turn.before.tracks[0]),
+        repeats(turn.before.tracks.first().expect("first saved track")),
         row.remaining,
         "{id} remaining"
     );
-    let track = &turn.state.song.tracks[0];
+    let track = turn.state.song.tracks.first().expect("first played track");
     let (phrase, cursor) = match track.position {
         TrackPosition::Root { cursor } => (0, cursor),
         TrackPosition::Repeated { phrase, cursor, .. } => (phrase, cursor),
@@ -271,18 +278,18 @@ fn phrase_vector(row: &PhraseRow, fixture_mix: &SongMix) {
 fn ramp_vector(row: &RampRow, fixture_mix: &SongMix) {
     let id = &row.id;
     let turn = music_turn(&row.tracks, row.mix.as_ref().unwrap_or(fixture_mix), None);
-    let before = &turn.before.tracks[0];
+    let before = turn.before.tracks.first().expect("first saved track");
     assert_eq!(before.loudness.0, row.volume, "{id} volume");
     check_choices(
         id,
-        &turn.content.tracks[0],
+        turn.content.tracks.first().expect("first track graph"),
         &Choices {
             target: Some(row.target),
             length: Some(row.length),
             ..Choices::default()
         },
     );
-    let track = &turn.state.song.tracks[0];
+    let track = turn.state.song.tracks.first().expect("first played track");
     let ramp = ramp_from(before.loudness, nz(row.length), row.target);
     assert_eq!(ramp.increment, row.delta, "{id}");
     assert_eq!(track.loudness.0, row.after_volume, "{id}");
@@ -304,12 +311,13 @@ fn restart_vector(row: &RestartRow, fixture_mix: &SongMix) {
     assert_eq!(turn.before.mix.master.0, row.master_loudness, "{id}");
     assert_eq!(first.loudness.0, row.first_volume, "{id}");
     assert_eq!(second.loudness.0, row.second_volume, "{id}");
-    let intro = intro_choices(&turn.content.tracks[0]);
+    let [first_graph, second_graph] = turn.content.tracks.first_chunk().expect("two track graphs");
+    let intro = intro_choices(first_graph);
     assert_eq!(intro.duration, row.intro_first_duration, "{id}");
     assert_eq!(intro.ramp_length, row.intro_first_ramp_length, "{id}");
     assert_eq!(intro.ramp_target, row.intro_first_ramp_target, "{id}");
     assert_eq!(
-        intro_choices(&turn.content.tracks[1]).duration,
+        intro_choices(second_graph).duration,
         row.intro_second_duration,
         "{id}"
     );
@@ -345,7 +353,10 @@ fn restart_vector(row: &RestartRow, fixture_mix: &SongMix) {
 fn control_vector(row: &ControlRow, fixture_mix: &SongMix) {
     let id = &row.id;
     if matches!(row.filter, Some(filter) if filter != 0) {
-        let (before, graphs) = song(&row.tracks, row.mix.as_ref().unwrap_or(fixture_mix));
+        let SongFixture {
+            state: before,
+            graphs,
+        } = song(&row.tracks, row.mix.as_ref().unwrap_or(fixture_mix));
         let content = content(BTreeMap::new(), graphs);
         let admission = Admission {
             timbres: 2,
@@ -363,7 +374,7 @@ fn control_vector(row: &ControlRow, fixture_mix: &SongMix) {
         row.mix.as_ref().unwrap_or(fixture_mix),
         row.reserved_voices.as_ref(),
     );
-    let before = &turn.before.tracks[0];
+    let before = turn.before.tracks.first().expect("first saved track");
     if let Some(remaining) = row.ramp_remaining {
         assert_eq!(ramp_turns(before), remaining, "{id} ramp_remaining");
     }
@@ -373,7 +384,7 @@ fn control_vector(row: &ControlRow, fixture_mix: &SongMix) {
     }
     check_choices(
         id,
-        &turn.content.tracks[0],
+        turn.content.tracks.first().expect("first track graph"),
         &Choices {
             duration: row.duration,
             ratio: row.ratio,
@@ -539,7 +550,10 @@ fn check_choice(id: &str, event: &MusicEvent, declared: &Choices<'_>) {
 fn inactive_vector(row: &InactiveRampRow, fixture_mix: &SongMix) {
     assert_ne!(row.first_target, row.second_target);
     assert_ne!(row.first_delta, row.second_delta);
-    let (song, graphs) = song(&row.tracks, row.mix.as_ref().unwrap_or(fixture_mix));
+    let SongFixture {
+        state: song,
+        graphs,
+    } = song(&row.tracks, row.mix.as_ref().unwrap_or(fixture_mix));
     assert!(song.tracks.iter().all(|t| t.ramp.is_none()));
     let content = content(BTreeMap::new(), graphs);
     let mut first = fresh_state(song.clone());

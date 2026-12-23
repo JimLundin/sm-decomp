@@ -25,15 +25,25 @@ fn every_cue_clip() -> BTreeMap<CueId, EffectClip> {
     .map(|cue| (cue, clip.clone()))
     .collect()
 }
-fn frame_song(row: &FrameRow, mix: &SongMix) -> (SongState, Vec<TrackContent>) {
+fn frame_song(row: &FrameRow, mix: &SongMix) -> SongFixture {
     let active_mix = row.mix.as_ref().unwrap_or(mix);
-    let Some(tracks) = &row.tracks else {
-        return (silent_song(active_mix), Vec::new());
-    };
-    song(tracks, active_mix)
+    match &row.tracks {
+        Some(tracks) => song(tracks, active_mix),
+        None => SongFixture {
+            state: silent_song(active_mix),
+            graphs: Vec::new(),
+        },
+    }
 }
-fn frame_state(row: &FrameRow, mix: &SongMix) -> (State, Vec<TrackContent>) {
-    let (song, tracks) = frame_song(row, mix);
+struct FrameFixture {
+    state: State,
+    content: Content,
+}
+fn frame_fixture(row: &FrameRow, mix: &SongMix) -> FrameFixture {
+    let SongFixture {
+        state: song,
+        graphs,
+    } = frame_song(row, mix);
     let group = row.group;
     let mut state = fresh_state(song);
     state.sender.senders[group] = SenderState {
@@ -49,7 +59,15 @@ fn frame_state(row: &FrameRow, mix: &SongMix) -> (State, Vec<TrackContent>) {
         state.resident_music_reply.original_byte = alias;
         state.music_reply.original_byte = row.music_reply.expect("music reply");
     }
-    (state, tracks)
+    let mut content = content(every_cue_clip(), graphs);
+    let mut rows = Vec::<EffectBankRow>::from(content.effect_bank);
+    for entry in &mut rows {
+        if entry.occasion == EffectOccasion::Usual {
+            entry.allowance = 3;
+        }
+    }
+    content.effect_bank = EffectBank::new(rows).unwrap();
+    FrameFixture { state, content }
 }
 fn check_frame_cut(expect: &FrameCut, state: &State, group: SoundGroup, label: &str) {
     assert_eq!(
@@ -83,15 +101,7 @@ pub(crate) fn frame_vector(row: &FrameRow, mix: &SongMix) {
         assert!(!source.trim().is_empty(), "{} has an empty source", row.id);
     }
     let group = row.group;
-    let (mut state, tracks) = frame_state(row, mix);
-    let mut content = content(every_cue_clip(), tracks);
-    let mut rows = Vec::<EffectBankRow>::from(content.effect_bank);
-    for entry in &mut rows {
-        if entry.occasion == EffectOccasion::Usual {
-            entry.allowance = 3;
-        }
-    }
-    content.effect_bank = EffectBank::new(rows).unwrap();
+    let FrameFixture { mut state, content } = frame_fixture(row, mix);
     for (number, step) in row.frames.iter().enumerate() {
         let offers: Vec<_> = step
             .offers

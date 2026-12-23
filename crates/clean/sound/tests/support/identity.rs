@@ -18,7 +18,10 @@ fn every_echo_subset_leaves_effect_ownership_alone() {
         .iter()
         .find(|r| r.id == "M-echo-all-voices")
         .expect("echo choice vector");
-    let (song, mut tracks) = song(&control.tracks, control.mix.as_ref().unwrap_or(mix));
+    let SongFixture {
+        state: song,
+        graphs: mut tracks,
+    } = song(&control.tracks, control.mix.as_ref().unwrap_or(mix));
     let effect = root
         .effect
         .iter()
@@ -46,13 +49,15 @@ fn every_echo_subset_leaves_effect_ownership_alone() {
         let mut remaining = selected.clone();
         let _ = remaining.remove(&VoiceId::Effect(EffectVoiceId::V7));
         assert_eq!(state.song.mix.echo_voices, remaining);
-        let choice = &mut tracks[0].phrases[0][0];
-        let voices = if let MusicEvent::EchoMix { voices, .. } = choice {
-            Some(voices)
-        } else {
-            None
+        let choice = tracks
+            .first_mut()
+            .and_then(|track| track.phrases.first_mut())
+            .and_then(|phrase| phrase.first_mut())
+            .expect("first event of the first echo track");
+        let MusicEvent::EchoMix { voices, .. } = choice else {
+            panic!("an echo choice");
         };
-        voices.expect("an echo choice").clone_from(&selected);
+        voices.clone_from(&selected);
         let music = content(fixture.content.effects.clone(), tracks.clone());
         play(&mut state, &music, &[], ONE_MUSIC_TURN);
         assert_eq!(state.song.mix.echo_voices, selected);

@@ -408,12 +408,13 @@ fn restored(bank: &EffectBank, sender: &EffectSender) -> EffectSender {
     EffectSender::restore(bank, checkpoint).expect("admitted saved sender")
 }
 
-fn play_sender(
-    id: &str,
-    row: &Work,
-    bank: &EffectBank,
-    before: &SenderCheckpoint,
-) -> (SenderCheckpoint, Vec<EffectOfferResult>) {
+#[derive(Debug, PartialEq, Eq)]
+struct SenderRun {
+    checkpoint: SenderCheckpoint,
+    reports: Vec<EffectOfferResult>,
+}
+
+fn play_sender(id: &str, row: &Work, bank: &EffectBank, before: &SenderCheckpoint) -> SenderRun {
     let mut sender = EffectSender::restore(bank, before.clone()).unwrap();
     let mut pending = Vec::new();
     let mut reports = Vec::new();
@@ -449,7 +450,10 @@ fn play_sender(
         }
     }
     assert_eq!(delivered, row.expect.delivered, "{id}: delivered");
-    (sender.into_state(), reports)
+    SenderRun {
+        checkpoint: sender.into_state(),
+        reports,
+    }
 }
 
 const fn empty_song() -> SongState {
@@ -474,7 +478,7 @@ fn play_with_staged(
     row: &Work,
     bank: &EffectBank,
     before: SenderCheckpoint,
-) -> (SenderCheckpoint, Vec<EffectOfferResult>) {
+) -> SenderRun {
     let groups = EnumMap::from_fn(|group| GroupState {
         history: vec![ReleaseMemory::Inactive; if group == SoundGroup::Contact { 2 } else { 1 }],
         handled: Request::Absent,
@@ -525,7 +529,10 @@ fn play_with_staged(
         .unwrap();
     let after = audio.into_state();
     assert_eq!(after.groups, groups, "{id}: audio driver is unchanged");
-    (after.sender, reports.offers)
+    SenderRun {
+        checkpoint: after.sender,
+        reports: reports.offers,
+    }
 }
 
 fn check_work(id: &str, row: &Work, bank: &EffectBank) {
@@ -539,13 +546,18 @@ fn check_work(id: &str, row: &Work, bank: &EffectBank) {
         &row.before,
         current(row.before_permission.unwrap_or(OfferPermission::Enabled)),
     );
-    let (after, reports) = play_sender(id, row, bank, &before);
+    let run = play_sender(id, row, bank, &before);
     if !row.driver_staged.is_empty() {
         assert_eq!(
             play_with_staged(id, row, bank, before),
-            (after.clone(), reports.clone())
+            run,
+            "{id}: staged sender"
         );
     }
+    let SenderRun {
+        checkpoint: after,
+        reports,
+    } = run;
     let expected: Vec<_> = row.expect.reports.iter().map(ReportRow::report).collect();
     assert_eq!(reports, expected, "{id}: offer reports");
     let expected_checkpoint = checkpoint(

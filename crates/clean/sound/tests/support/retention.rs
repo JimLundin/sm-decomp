@@ -12,7 +12,10 @@ fn clip(spans: Vec<EffectSpan>) -> EffectClip {
     }
 }
 fn prepared_footstep(root: &Vectors, retained: ReleaseHistory) -> (State, Vec<TrackContent>) {
-    let (song, tracks) = song(&root.progress.first().tracks, &root.fixture_mix);
+    let SongFixture {
+        state: song,
+        graphs: tracks,
+    } = song(&root.progress.first().tracks, &root.fixture_mix);
     let mut state = fresh_state(song);
     state.groups[GROUP] = GroupState {
         history: retained,

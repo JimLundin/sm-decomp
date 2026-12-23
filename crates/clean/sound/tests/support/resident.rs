@@ -1,10 +1,13 @@
 use super::*;
 fn restarts(before: &SongState) -> bool {
-    before.tracks[0].note.0.get() == 1
-        && before.tracks[0].position == TrackPosition::Root { cursor: 1 }
+    let first = before.tracks.first().expect("first resident track");
+    first.note.0.get() == 1 && first.position == TrackPosition::Root { cursor: 1 }
 }
 pub(crate) fn resident_vector(row: &ResidentRow, mix: &SongMix) {
-    let (song, tracks) = song(&row.tracks, row.mix.as_ref().unwrap_or(mix));
+    let SongFixture {
+        state: song,
+        graphs: tracks,
+    } = song(&row.tracks, row.mix.as_ref().unwrap_or(mix));
     let content = content(BTreeMap::new(), tracks);
     let resident = music_reply(&row.resident_identity, row.resident_reply_alias);
     let mut state = fresh_state(song);
@@ -29,7 +32,10 @@ pub(crate) fn resident_vector(row: &ResidentRow, mix: &SongMix) {
 fn every_original_byte_is_published_as_supplied() {
     let root = vectors();
     let row = root.resident_reply.first();
-    let (song, tracks) = song(&row.tracks, row.mix.as_ref().unwrap_or(&root.fixture_mix));
+    let SongFixture {
+        state: song,
+        graphs: tracks,
+    } = song(&row.tracks, row.mix.as_ref().unwrap_or(&root.fixture_mix));
     let content = content(BTreeMap::new(), tracks);
     for original_byte in 0..=u8::MAX {
         let resident = music_reply("independent caller identity", original_byte);
