@@ -114,8 +114,9 @@ fn check_clear_view(played: &Production, record: &oracle_record::FrameRecord, cu
     let colour_math = published.colour_math;
     let windows = published.windows;
     let mut changed = video.clone();
-    let check = |trial: &game::state::video::Video| {
-        crate::replay::played::cinematic::zebes(record, trial, cut)
+    let mut check = |registers| {
+        changed.committed = registers;
+        crate::replay::played::cinematic::zebes(record, &changed, cut)
     };
     let difference = |field: &str| {
         Err(Outcome::Difference {
@@ -123,31 +124,31 @@ fn check_clear_view(played: &Production, record: &oracle_record::FrameRecord, cu
             field: field.into(),
         })
     };
-    changed.committed = Registers {
+    let visibility = Registers {
         settings: DisplaySettings(published.settings.0 ^ 2),
         ..published
     };
     if cut == 1016 {
-        check(&changed).unwrap();
+        check(visibility).unwrap();
     } else {
-        assert_eq!(check(&changed), difference("cinematic.visibility"));
+        assert_eq!(check(visibility), difference("cinematic.visibility"));
     }
-    changed.committed = Registers {
+    let math = Registers {
         colour_math: ColourMath {
             select: ColourMathSelect(0xc0),
             ..colour_math
         },
         ..published
     };
-    assert_eq!(check(&changed), difference("cinematic.visibility"));
-    changed.committed = Registers {
+    assert_eq!(check(math), difference("cinematic.visibility"));
+    let tile_size = Registers {
         mode: BgMode(published.mode.0 ^ 0x10),
         ..published
     };
     if cut == 1016 {
-        assert_eq!(check(&changed), difference("cinematic.plane.tile-side"));
+        assert_eq!(check(tile_size), difference("cinematic.plane.tile-side"));
     } else {
-        check(&changed).unwrap();
+        check(tile_size).unwrap();
     }
     if matches!(cut, 1046 | 1500) {
         let wanted = if cut == 1500 {
@@ -155,30 +156,30 @@ fn check_clear_view(played: &Production, record: &oracle_record::FrameRecord, cu
         } else {
             Ok(())
         };
-        changed.committed = Registers {
+        let mosaic = Registers {
             mosaic: Mosaic(0x71),
             ..published
         };
-        assert_eq!(check(&changed), wanted);
-        changed.committed = Registers {
+        assert_eq!(check(mosaic), wanted);
+        let math_layers = Registers {
             colour_math: ColourMath {
                 select: ColourMathSelect(published.colour_math.select.0 | 1),
                 ..colour_math
             },
             ..published
         };
-        assert_eq!(check(&changed), wanted);
+        assert_eq!(check(math_layers), wanted);
     }
     if cut == 1985 {
-        changed.committed = Registers {
+        let objects = Registers {
             settings: DisplaySettings(published.settings.0 ^ 8),
             ..published
         };
-        assert_eq!(check(&changed), difference("cinematic.visibility"));
+        assert_eq!(check(objects), difference("cinematic.visibility"));
         let mut main_window_mask = published.main_window_mask;
         main_window_mask.insert(Layer::Objects);
         let [first, second, _] = published.windows.select;
-        changed.committed = Registers {
+        let object_window = Registers {
             main_window_mask,
             windows: Windows {
                 select: [first, second, WindowSettings(2)],
@@ -187,8 +188,8 @@ fn check_clear_view(played: &Production, record: &oracle_record::FrameRecord, cu
             },
             ..published
         };
-        check(&changed).unwrap();
-        changed.committed = Registers {
+        check(object_window).unwrap();
+        let hidden_math = Registers {
             colour_math: ColourMath {
                 select: ColourMathSelect(2),
                 layers: ColourMathLayers(0x60),
@@ -196,7 +197,7 @@ fn check_clear_view(played: &Production, record: &oracle_record::FrameRecord, cu
             },
             ..published
         };
-        check(&changed).unwrap();
+        check(hidden_math).unwrap();
     }
 }
 

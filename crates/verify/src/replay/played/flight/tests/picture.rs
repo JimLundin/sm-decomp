@@ -118,21 +118,13 @@ type Trial<'a> = dyn Fn(&dyn Fn(&mut FrameRecord)) -> Result<(), Outcome> + 'a;
 
 fn check_reveal(trial: &Trial<'_>) {
     assert_eq!(trial(&|record| record.ppu.m7sel ^= 0x20), Ok(()));
-    rejects(
-        trial(&|record| record.ppu.m7[0] ^= 1),
-        84,
-        "cinematic.plane.transform",
-    );
-    rejects(
-        trial(&|record| record.ppu.m7[1] ^= 1),
-        84,
-        "cinematic.plane.transform",
-    );
-    rejects(
-        trial(&|record| record.ppu.m7[4] ^= 1),
-        84,
-        "cinematic.plane.transform",
-    );
+    for coefficient in [0, 1, 4] {
+        rejects(
+            trial(&|record| record.ppu.m7[coefficient] ^= 1),
+            84,
+            "cinematic.plane.transform",
+        );
+    }
     for select in [0x80, 0x01] {
         rejects(
             trial(&|record| record.ppu.m7sel ^= select),

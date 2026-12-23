@@ -2,7 +2,7 @@ use super::{super::display, super::plane, super::published, *};
 use crate::replay::compared;
 use crate::replay::played::ReplayStop;
 use crate::replay::played::{rows::Playback, seed_controller, tests::RoomFixture};
-use game::state::video::{BgMode, Video};
+use game::state::video::{BgMode, Mode7, Mode7Select, Video};
 
 #[test]
 #[ignore = "pinned record cache and player ROM"]
@@ -70,9 +70,11 @@ fn flyby_compares_the_shown_plane_tiles_and_body_colours() -> Result<(), Outcome
     let mut resumed_video = resumed.view()?.video.video.clone();
     let check_last = |video: &Video| compare(&last, &last_picture, &last_expected, video);
     check_last(&resumed_video)?;
-    resumed_video.committed.mode7.matrix = [1; 4];
-    resumed_video.committed.mode7.centre = [2; 2];
-    resumed_video.committed.mode7.select.0 ^= 0xc3;
+    resumed_video.committed.mode7 = Mode7 {
+        matrix: [1; 4],
+        centre: [2; 2],
+        select: Mode7Select(resumed_video.committed.mode7.select.0 ^ 0xc3),
+    };
     resumed_video.memory.vram.as_mut_slice()[at] ^= 1;
     resumed_video.memory.cgram[shown_slot].0 ^= 1;
     check_last(&resumed_video)?;
