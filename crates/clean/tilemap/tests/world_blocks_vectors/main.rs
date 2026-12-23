@@ -2157,22 +2157,31 @@ fn motion_compares_each_span_against_the_authored_expectation() {
     assert!(differences[0].starts_with("  ask 0 meets:"));
 }
 
+fn stand_in_room() -> RoomCells {
+    let look = Look::unflipped(Picture::new(0).unwrap());
+    let tiles = (0..4097)
+        .map(|row| match row {
+            4095 => RoomCell {
+                kind: CellKind::StandIn(StandInWay::Down),
+                mark: Mark::Reach(1),
+                look,
+            },
+            _ => RoomCell {
+                kind: CellKind::Air,
+                mark: Mark::Number(0),
+                look,
+            },
+        })
+        .collect();
+    RoomCells::new(1, tiles).unwrap()
+}
+
 #[test]
 fn tall_span_answers_keep_room_coordinates_and_the_stand_in_limit() {
     use types::SpanCell;
 
     let from = GridCell::new(4095, 0).unwrap();
-    let mut tiles = vec![
-        RoomCell {
-            kind: CellKind::Air,
-            mark: Mark::Number(0),
-            look: Look::unflipped(Picture::new(0).unwrap()),
-        };
-        4097
-    ];
-    tiles[4095].kind = CellKind::StandIn(StandInWay::Down);
-    tiles[4095].mark = Mark::Reach(1);
-    let room = RoomCells::new(1, tiles).unwrap();
+    let room = stand_in_room();
     let content = RoomContent::default();
     let world = authored::world(&room, &content);
     let span = Span {
