@@ -187,9 +187,15 @@ pub fn run_family<R>(
     })
 }
 
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct Visit {
+    step: StepIndex,
+    counter: Option<Times>,
+}
+
 struct Walk {
     counter: Option<Times>,
-    reached: BTreeSet<(StepIndex, Option<Times>)>,
+    reached: BTreeSet<Visit>,
 }
 
 impl Walk {
@@ -205,7 +211,10 @@ impl Walk {
             counter: cursor.counter,
             reached: BTreeSet::new(),
         };
-        while walk.reached.insert((at, walk.counter)) {
+        while walk.reached.insert(Visit {
+            step: at,
+            counter: walk.counter,
+        }) {
             match take(at, &mut walk) {
                 Went::To(next) => at = next,
                 Went::Holds(stands, hold) => return Some(walk.standing(stands, hold)),
@@ -279,7 +288,7 @@ impl<F: Family> Program<F> {
         let At::On(step) = cursor.at else {
             return None;
         };
-        match self.0.get(step.0)? {
+        match self.step(step)? {
             Step::Show { shows, .. } => Some(shows),
             Step::Goto(_)
             | Step::Repeat { .. }
