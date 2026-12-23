@@ -347,15 +347,15 @@ fn presentation(
 }
 
 fn read_look(wram: &[u8], slot: u16) -> Result<Option<RidleyLook>, Outcome> {
-    Ok(match slot_word(wram, slot, source::ENEMY_SPRITEMAP)? {
-        0x804F => None,
-        0xE983 => Some(RidleyLook::Rest),
-        0xE9C7 => Some(RidleyLook::Open),
-        0xE9E9 => Some(RidleyLook::Wide),
-        0xEA4F => Some(RidleyLook::TakeOff1),
-        0xEA71 => Some(RidleyLook::TakeOff2),
-        _ => return Err(unsupported("Ceres Ridley look observation")),
-    })
+    match slot_word(wram, slot, source::ENEMY_SPRITEMAP)? {
+        0x804F => Ok(None),
+        0xE983 => Ok(Some(RidleyLook::Rest)),
+        0xE9C7 => Ok(Some(RidleyLook::Open)),
+        0xE9E9 => Ok(Some(RidleyLook::Wide)),
+        0xEA4F => Ok(Some(RidleyLook::TakeOff1)),
+        0xEA71 => Ok(Some(RidleyLook::TakeOff2)),
+        _ => Err(unsupported("Ceres Ridley look observation")),
+    }
 }
 
 fn fight_wings(wram: &[u8]) -> Result<FightWings, Outcome> {
@@ -416,11 +416,11 @@ fn flight_tail(wram: &[u8]) -> Result<FlightTail, Outcome> {
         )
     };
     let pace = match word(0x2014)? {
-        1 => SwingPace::Slow,
-        2 => SwingPace::Quick,
-        8 => SwingPace::Whip,
-        _ => return Err(bad()),
-    };
+        1 => Ok(SwingPace::Slow),
+        2 => Ok(SwingPace::Quick),
+        8 => Ok(SwingPace::Whip),
+        _ => Err(bad()),
+    }?;
     let mark = word(0x201A)?;
     let normalized_mark = if mark.cast_signed() < 0 {
         None
@@ -453,10 +453,10 @@ fn flight_tail(wram: &[u8]) -> Result<FlightTail, Outcome> {
                 return Err(bad());
             }
             let stretch = match get(8)? {
-                0 => TailStretch::Restoring,
-                3072 => TailStretch::Growing,
-                _ => return Err(bad()),
-            };
+                0 => Ok(TailStretch::Restoring),
+                3072 => Ok(TailStretch::Growing),
+                _ => Err(bad()),
+            }?;
             Ok(TailSegment {
                 swing: if get(0)?.cast_signed() < 0 {
                     TailSwing::Swinging
@@ -497,42 +497,42 @@ fn phase(wram: &[u8], slot: u16) -> Result<RidleyPhase, Outcome> {
     let [function, .., count, wait] = source::ENEMY_AI_VARIABLES;
     let count_word = slot_word(wram, slot, count)?;
     let wait_word = slot_word(wram, slot, wait)?;
-    Ok(match slot_word(wram, slot, function)? {
-        0xA35B => RidleyPhase::Holding,
-        0xA377 => RidleyPhase::Waiting {
+    match slot_word(wram, slot, function)? {
+        0xA35B => Ok(RidleyPhase::Holding),
+        0xA377 => Ok(RidleyPhase::Waiting {
             wait: RidleyWait::new(wait_word).ok_or_else(wait_unsupported)?,
-        },
+        }),
         0xA389 => match NonZeroU16::new(count_word) {
-            None => RidleyPhase::Awake,
-            Some(steps) if count_word < 0x8000 => RidleyPhase::EyeFading { steps },
-            Some(_) => return Err(unsupported("Ceres Ridley eye observation")),
+            None => Ok(RidleyPhase::Awake),
+            Some(steps) if count_word < 0x8000 => Ok(RidleyPhase::EyeFading { steps }),
+            Some(_) => Err(unsupported("Ceres Ridley eye observation")),
         },
-        0xA3DF if count_word % BODY_SET_BYTES == 0 => RidleyPhase::BodyFading {
+        0xA3DF if count_word % BODY_SET_BYTES == 0 => Ok(RidleyPhase::BodyFading {
             sets: count_word / BODY_SET_BYTES,
             runs: runs(wait_word)?,
-        },
-        0xA3DF => return Err(unsupported("Ceres Ridley body observation")),
-        0xA455 => RidleyPhase::ReadyToRoar {
+        }),
+        0xA3DF => Err(unsupported("Ceres Ridley body observation")),
+        0xA455 => Ok(RidleyPhase::ReadyToRoar {
             wait: ReadyWait::new(runs(wait_word)?).ok_or_else(wait_unsupported)?,
-        },
-        0xA478 => RidleyPhase::Roaring {
+        }),
+        0xA478 => Ok(RidleyPhase::Roaring {
             wait: RoarWait::new(runs(wait_word)?).ok_or_else(wait_unsupported)?,
-        },
-        0xA354 => RidleyPhase::InFlight(FlightPhase::TakingOff),
-        0xA6AF => RidleyPhase::InFlight(FlightPhase::Rising),
-        0xA6C8 => RidleyPhase::InFlight(FlightPhase::Slowing),
-        0xA6E8 => RidleyPhase::InFlight(FlightPhase::Hovering),
-        0xA782 => RidleyPhase::Attacking(Attack::Fireballs),
-        0xA83C => RidleyPhase::Attacking(Attack::Lunge),
-        0xA88D => RidleyPhase::Attacking(Attack::Swoop),
-        0xA971 => RidleyPhase::Retreating,
-        0xA9A0 => RidleyPhase::CoastingAbove(
+        }),
+        0xA354 => Ok(RidleyPhase::InFlight(FlightPhase::TakingOff)),
+        0xA6AF => Ok(RidleyPhase::InFlight(FlightPhase::Rising)),
+        0xA6C8 => Ok(RidleyPhase::InFlight(FlightPhase::Slowing)),
+        0xA6E8 => Ok(RidleyPhase::InFlight(FlightPhase::Hovering)),
+        0xA782 => Ok(RidleyPhase::Attacking(Attack::Fireballs)),
+        0xA83C => Ok(RidleyPhase::Attacking(Attack::Lunge)),
+        0xA88D => Ok(RidleyPhase::Attacking(Attack::Swoop)),
+        0xA971 => Ok(RidleyPhase::Retreating),
+        0xA9A0 => Ok(RidleyPhase::CoastingAbove(
             CoastRuns::new(runs(wait_word)?).ok_or_else(wait_unsupported)?,
-        ),
-        code @ (0xAA11 | 0xAA4F | 0xC04E | 0xAA50) => return getaway(wram, code),
-        0xBD9A => RidleyPhase::FakeRetreat,
-        _ => return Err(unsupported("Ceres Ridley phase observation")),
-    })
+        )),
+        code @ (0xAA11 | 0xAA4F | 0xC04E | 0xAA50) => getaway(wram, code),
+        0xBD9A => Ok(RidleyPhase::FakeRetreat),
+        _ => Err(unsupported("Ceres Ridley phase observation")),
+    }
 }
 
 fn getaway(wram: &[u8], code: u16) -> Result<RidleyPhase, Outcome> {
@@ -553,17 +553,17 @@ fn getaway(wram: &[u8], code: u16) -> Result<RidleyPhase, Outcome> {
         return Ok(RidleyPhase::Getaway(GetawayState::WarningReady));
     }
     let baby = match get(0x802c)? {
-        0 => FlybyBabyBeat::First,
-        1 => FlybyBabyBeat::ToThird,
-        2 => FlybyBabyBeat::Third,
-        3 => FlybyBabyBeat::ToFirst,
-        _ => return Err(bad()),
-    };
+        0 => Ok(FlybyBabyBeat::First),
+        1 => Ok(FlybyBabyBeat::ToThird),
+        2 => Ok(FlybyBabyBeat::Third),
+        3 => Ok(FlybyBabyBeat::ToFirst),
+        _ => Err(bad()),
+    }?;
     let wings = match get(0x802e)? {
-        0 => FlybyWingBeat::First,
-        1 => FlybyWingBeat::Second,
-        _ => return Err(bad()),
-    };
+        0 => Ok(FlybyWingBeat::First),
+        1 => Ok(FlybyWingBeat::Second),
+        _ => Err(bad()),
+    }?;
     let beats = FlybyBeats { baby, wings };
     let state = if code == 0xaa11 {
         GetawayState::GetawayReady(beats)
