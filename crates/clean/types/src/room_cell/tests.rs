@@ -1,4 +1,4 @@
-use super::*;
+use super::{DoorMark, DoorPlace, RoomMarkFlag};
 
 #[test]
 fn door_marks_can_key_shared_content() {
