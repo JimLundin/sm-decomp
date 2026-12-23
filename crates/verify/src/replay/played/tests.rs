@@ -490,7 +490,13 @@ fn review_run(
         Some(observed) if observed.held == run.held && observed.stop == expected => Verdict::Held,
         Some(_) | None => Verdict::Deviated,
     };
-    let labels = |items: &[&str]| items.iter().copied().map(str::to_owned).collect::<Vec<_>>();
+    let labels = |items: &[&str]| {
+        items
+            .iter()
+            .copied()
+            .map(str::to_owned)
+            .collect::<Vec<String>>()
+    };
     let borrowed_labels = borrowed.map(labels);
     let masked_labels = masked.map(labels);
     let observed_outcome = match played {

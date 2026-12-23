@@ -68,7 +68,7 @@ impl ShaftDraw {
                     .iter()
                     .copied()
                     .map(u16::from_le_bytes)
-                    .collect::<Vec<_>>();
+                    .collect::<Vec<u16>>();
                 let shadow = record
                     .wram
                     .get(crate::replay::ridley_warning_native::SHADOW_OAM)

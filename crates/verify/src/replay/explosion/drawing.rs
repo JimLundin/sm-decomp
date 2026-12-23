@@ -95,7 +95,7 @@ pub(super) fn backdrop(sky: Vec<u16>, frame: BackdropFrame) -> Result<Observatio
     let mut at = sky
         .into_iter()
         .flat_map(u16::to_le_bytes)
-        .collect::<Vec<_>>();
+        .collect::<Vec<u8>>();
     at.extend(encode("explosion.sky", &frame)?);
     Ok(bytes("sky", at))
 }

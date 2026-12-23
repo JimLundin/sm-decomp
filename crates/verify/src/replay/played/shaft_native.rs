@@ -386,7 +386,7 @@ fn check_placement(
     for _ in 0..reply.draws {
         let _ = shared_random::advance_random(&mut placed_random);
     }
-    let mounted: Vec<_> = placing
+    let mounted: Vec<actors::vent::Vent> = placing
         .actors
         .mounted_vents()
         .map(|(_, vent)| vent.vent)

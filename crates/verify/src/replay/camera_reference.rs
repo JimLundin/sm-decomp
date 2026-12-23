@@ -108,7 +108,7 @@ pub fn window(sources: &Sources, candidate: &str, first: u64, last: u64) -> Resu
     let mut digest = Vec::new();
     let cuts = (first..=last)
         .map(|cut| reference(&mut last_cache, cut, None, &mut digest))
-        .collect::<Result<_, _>>()?;
+        .collect::<Result<Vec<Reference>, String>>()?;
     Ok(Window {
         reference_sha256: Sha256::of(&digest).to_string(),
         cuts,

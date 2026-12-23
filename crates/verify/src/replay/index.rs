@@ -451,7 +451,7 @@ impl TryFrom<IndexDocument> for Index {
             .cases
             .into_iter()
             .map(|declared| case(declared, &doc.operations))
-            .collect::<Option<Vec<_>>>()
+            .collect::<Option<Vec<Case>>>()
             .ok_or("invalid case or borrowed input operation")?;
         for case in &mut cases {
             inherit_requirements(case, shared_witnesses.as_ref(), &declarations, &by_provider)?;
@@ -561,7 +561,7 @@ pub enum IndexFault {
 }
 
 fn scope_valid(case: &Case) -> bool {
-    let owners: BTreeSet<_> = case.responsibilities.iter().collect();
+    let owners: BTreeSet<&Responsibility> = case.responsibilities.iter().collect();
     owners.len() == case.responsibilities.len()
         && output_cut_valid(case)
         && super::recorded::Witness::valid_for(case)
@@ -689,13 +689,13 @@ impl Case {
 
     pub fn validate(&self) -> Result<(), IndexFault> {
         let case = self;
-        let observations: Vec<_> = case
+        let observations: Vec<&String> = case
             .expectations
             .fields
             .iter()
             .chain(&case.expectations.outputs)
             .collect();
-        let unique: BTreeSet<_> = observations.iter().copied().collect();
+        let unique: BTreeSet<&String> = observations.iter().copied().collect();
         if case.inputs.uses_played_witnesses() != case.played_witnesses.is_some()
             || matches!(case.played_witnesses.as_ref(), Some(data) if !data.valid())
         {
@@ -809,7 +809,7 @@ impl Index {
         for id in ids {
             validate_selection(id, &mut unique, &self.cases)?;
         }
-        let selected: Vec<_> = self
+        let selected: Vec<&Case> = self
             .cases
             .iter()
             .filter(|case| ids.is_empty() || ids.contains(&case.id))

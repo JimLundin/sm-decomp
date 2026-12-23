@@ -159,7 +159,7 @@ struct OperationIdentity<'a> {
 }
 
 fn field_set(fields: &[String]) -> Option<BTreeSet<&str>> {
-    let set: BTreeSet<_> = fields.iter().map(String::as_str).collect();
+    let set: BTreeSet<&str> = fields.iter().map(String::as_str).collect();
     if set.len() == fields.len() {
         Some(set)
     } else {

@@ -481,7 +481,7 @@ fn flight_tail(wram: &[u8]) -> Result<FlightTail, Outcome> {
                 },
             })
         })
-        .collect::<Result<Vec<_>, Outcome>>()?
+        .collect::<Result<Vec<TailSegment>, Outcome>>()?
         .try_into()
         .map_err(|_| bad())?;
     Ok(FlightTail {

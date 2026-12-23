@@ -9,7 +9,7 @@ fn an_inverted_or_combined_window_only_masks_its_selected_pixels() {
     let masked = |select, logic| {
         (0..=30)
             .filter(|&x| window(windows, x, select, logic))
-            .collect::<Vec<_>>()
+            .collect::<Vec<u8>>()
     };
     assert_eq!(masked(2, 0), (7..=18).collect::<Vec<_>>());
     assert_eq!(masked(3, 0), (0..7).chain(19..=30).collect::<Vec<_>>());

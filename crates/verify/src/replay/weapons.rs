@@ -229,7 +229,7 @@ pub(crate) fn terrain(wram: &[u8]) -> Result<QuietBeamWorld, Outcome> {
         .map(|(bytes, block_type)| {
             data::level::Block::new(u16::from_le_bytes(*bytes), *block_type).kind
         })
-        .collect::<Vec<_>>();
+        .collect::<Vec<data::level::BlockKind>>();
     QuietBeamWorld::new(width, height, &cells)
         .map_err(|_| unsupported("weapons terrain production capability"))
 }

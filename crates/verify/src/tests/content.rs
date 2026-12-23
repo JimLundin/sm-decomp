@@ -339,7 +339,7 @@ fn all_placed_items_count_a_hundred_percent() {
         },
     )
     .unwrap();
-    let reports: Vec<_> = population
+    let reports: Vec<Report> = population
         .items
         .iter()
         .map(|(&location, &pickup)| Report::Taken {

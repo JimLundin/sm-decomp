@@ -759,7 +759,7 @@ fn actual(
 }
 
 fn event_observation(events: &[IntroEvent]) -> Result<Observation, Outcome> {
-    let observed_events: Vec<_> = events
+    let observed_events: Vec<&IntroEvent> = events
         .iter()
         .filter(|event| !matches!(event, IntroEvent::Effect(_) | IntroEvent::EquipmentSet(_)))
         .collect();

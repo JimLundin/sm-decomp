@@ -193,7 +193,7 @@ fn descriptors(
         usize::from(count).saturating_mul(5),
     );
     let (chunks, _) = source.as_chunks::<5>();
-    let expected: Vec<_> = chunks
+    let expected: Vec<u8> = chunks
         .iter()
         .flat_map(|&[x, x_size, y, tile, attributes]| {
             [x, y, tile, attributes, (x_size & 1) | ((x_size >> 6) & 2)]

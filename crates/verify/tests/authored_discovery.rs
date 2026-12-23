@@ -97,7 +97,7 @@ fn authored_hatches_share_production_admission_and_replay() {
     let scenes = scenes().unwrap();
     for (hatch, last) in [(&scenes.quick, 3), (&scenes.slow, 4)] {
         assert_eq!(hatch.last, last);
-        let inputs: Vec<_> = (1..=last).map(frame).collect();
+        let inputs: Vec<Frame> = (1..=last).map(frame).collect();
         let run = |sequence, expected: &[HatchObservation]| {
             replay_hatch(
                 scenes.scene(hatch.clip.clone()).unwrap(),

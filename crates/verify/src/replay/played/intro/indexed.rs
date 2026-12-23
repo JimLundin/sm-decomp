@@ -70,7 +70,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let mut began = seed.clone();
     let mut previous = seed;
     let first = start.saturating_add(1);
-    let schedule: Vec<_> = (first..=case.end.cut_inclusive).collect();
+    let schedule: Vec<u64> = (first..=case.end.cut_inclusive).collect();
     let mut inputs = CutTape::new(first, Vec::with_capacity(schedule.len()));
     let mut expected = CutTape::new(first, Vec::with_capacity(schedule.len()));
     for &cut in &schedule {

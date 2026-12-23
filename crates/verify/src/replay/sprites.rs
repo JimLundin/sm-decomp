@@ -373,7 +373,7 @@ impl SpriteTile {
     }
 
     fn append_drawing(&self, art: &data::assets::art::Tile, drawing: &mut Vec<u8>) {
-        let shown: Vec<_> = self.pixels(art).collect();
+        let shown: Vec<u8> = self.pixels(art).collect();
         if shown.iter().any(|&index| index != 0) {
             drawing.extend(self.coverage());
             drawing.extend(shown);

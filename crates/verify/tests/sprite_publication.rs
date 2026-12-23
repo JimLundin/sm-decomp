@@ -151,7 +151,7 @@ fn append(batch: &mut NmiBatch, groups: &[Group], resets: &[[usize; 1]]) -> Resu
             .runs
             .iter()
             .map(|&(_, count)| {
-                let pieces: Vec<_> = input.by_ref().take(count).collect();
+                let pieces: Vec<SpritePiece> = input.by_ref().take(count).collect();
                 assert_eq!(pieces.len(), count);
                 SpriteFigure::new(pieces, Vec::new()).unwrap()
             })
@@ -299,8 +299,8 @@ impl Publication {
     fn run(&self, cases: &Cases) {
         assert_eq!(self.source, "constructed");
         assert_eq!(self.entries, ["SpritePicturePublication"]);
-        let appends: Vec<_> = cases.append.iter().filter(|a| a.id == self.plan).collect();
-        let frames: Vec<_> = cases.vector.iter().filter(|v| v.id == self.plan).collect();
+        let appends: Vec<&Append> = cases.append.iter().filter(|a| a.id == self.plan).collect();
+        let frames: Vec<&Frame> = cases.vector.iter().filter(|v| v.id == self.plan).collect();
         let mut video = Video::default();
         let batch = &mut video.batch;
         batch.sprites = SlotsUsed(

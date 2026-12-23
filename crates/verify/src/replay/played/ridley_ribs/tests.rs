@@ -270,7 +270,7 @@ fn retain_omission(found: &mut Option<u64>, cut: u64, closed: &[u16], current: &
 }
 
 fn check_reveal_receipt(cut: u64, video: &mut Video, native: &[Receipt]) {
-    let destinations = native.iter().map(|r| r.destination).collect::<Vec<_>>();
+    let destinations = native.iter().map(|r| r.destination).collect::<Vec<u16>>();
     if cut == FIRST_REVEAL {
         let mut omitted = video.clone();
         omitted.batch.vram.clear();

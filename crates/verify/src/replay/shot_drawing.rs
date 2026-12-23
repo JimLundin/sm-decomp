@@ -266,7 +266,7 @@ enum Update {
 }
 
 fn updates(events: impl Iterator<Item = Update>) -> Result<Observation, Outcome> {
-    Observation::encoded("weapons.update-events", &events.collect::<Vec<_>>())
+    Observation::encoded("weapons.update-events", &events.collect::<Vec<Update>>())
 }
 
 fn field(name: &str, bytes: Vec<u8>) -> Observation {

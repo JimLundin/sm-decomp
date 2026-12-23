@@ -413,7 +413,8 @@ fn set_warning_typing(
 ) {
     use actors::warning::state::WarningPhase;
 
-    let mut occupied: Vec<_> = actors.occupied().map(|(_, actor)| actor.clone()).collect();
+    let mut occupied: Vec<StationActor> =
+        actors.occupied().map(|(_, actor)| actor.clone()).collect();
     let StationActor::Head(head) = &mut occupied[0] else {
         panic!("missing warning head")
     };

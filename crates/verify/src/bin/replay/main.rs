@@ -190,7 +190,7 @@ fn run(args: &[String]) -> Result<String, String> {
     let selected = index
         .select(&options.ids, options.rule.as_deref(), options.kind)
         .map_err(|fault| format!("case selection: {fault:?}"))?;
-    let cases: Vec<_> = selected
+    let cases: Vec<&Case> = selected
         .into_iter()
         .enumerate()
         .filter(|(ordinal, _)| in_shard(*ordinal, options.shard))
@@ -217,7 +217,7 @@ fn run(args: &[String]) -> Result<String, String> {
         return Err(output);
     }
     if let Some(reviewed) = &validated_baseline {
-        let ids: Vec<_> = cases.iter().map(|case| case.id.clone()).collect();
+        let ids: Vec<CaseId> = cases.iter().map(|case| case.id.clone()).collect();
         let summary = reviewed
             .check_selected(&ids, &results)
             .map_err(|fault| baseline_failure(&output, &fault))?;
@@ -325,7 +325,7 @@ fn measure(
         cases
             .iter()
             .map(|case| replay::run(case, sources))
-            .collect::<Vec<_>>()
+            .collect::<Vec<CaseResult>>()
     };
     let mut frozen = if command == Operation::Benchmark {
         let warmup = run();

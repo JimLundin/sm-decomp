@@ -393,7 +393,7 @@ pub(crate) fn affine_publication(
 pub(crate) fn seeded(record: &FrameRecord) -> Result<State, Outcome> {
     let mut state = observed(record)?;
     let (width, cells) = recorded_cells(record)?;
-    let level: Vec<_> = cells
+    let level: Vec<Block> = cells
         .map(|(word, mark)| Block::new(u16::from_le_bytes(word), mark))
         .collect();
     state.packed_slopes = packed_slopes(&level, width)

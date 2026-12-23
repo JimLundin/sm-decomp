@@ -147,7 +147,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             &format!("blackout admission {}", crate::replay::failure_text(&why)),
         )
     })?;
-    let schedule: Vec<_> = (frame.saturating_add(1)..=case.end.cut_inclusive).collect();
+    let schedule: Vec<u64> = (frame.saturating_add(1)..=case.end.cut_inclusive).collect();
     let mut inputs = Vec::new();
     let mut expected = Vec::new();
     for &cut in &schedule {

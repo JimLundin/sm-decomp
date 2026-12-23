@@ -152,7 +152,7 @@ impl Expectations {
                 let hex = core::str::from_utf8(digits).ok()?;
                 u8::from_str_radix(hex, 16).ok()
             })
-            .collect::<Option<Vec<_>>>()
+            .collect::<Option<Vec<u8>>>()
             .ok_or_else(|| data_failure(Some(cut), "early Map bitmap encoding"))?;
         let mut fields = Vec::from(map_observations(
             position,

@@ -522,7 +522,7 @@ fn native_bank(path: &Path) -> Result<EffectBank, Outcome> {
 fn constructed_bank(control: &SenderOfferControl, cut: u64) -> Result<EffectBank, Outcome> {
     use std::collections::BTreeSet;
 
-    let cues: BTreeSet<_> = control
+    let cues: BTreeSet<CueId> = control
         .seed
         .cues()
         .iter()

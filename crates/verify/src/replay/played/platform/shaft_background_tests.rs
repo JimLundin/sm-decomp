@@ -83,7 +83,7 @@ fn shaft_background_carries_across_native_fetch_cuts() {
         if cut == 227 {
             let prepared = source::BG_TILEMAP_BUFFER.read(&current.wram).unwrap();
             let (chunks, _) = prepared.as_chunks::<2>();
-            let words: Vec<_> = chunks.iter().copied().map(u16::from_le_bytes).collect();
+            let words: Vec<u16> = chunks.iter().copied().map(u16::from_le_bytes).collect();
             let split = words.iter().position(|&word| word == 0x0338).unwrap();
             assert_eq!(split, 477);
             assert!(words.iter().take(split).all(|&word| word == 0x184e));

@@ -301,7 +301,7 @@ fn aliases_match(aliases: &CueAliases, observed: &[Alias]) -> bool {
         && observed
             .iter()
             .map(|alias| cue_name(alias.cue))
-            .collect::<BTreeSet<_>>()
+            .collect::<BTreeSet<&str>>()
             .len()
             == aliases.len()
         && observed.iter().all(|expected| {
@@ -418,9 +418,9 @@ fn validate_provenance(fixture: &Fixture, packet: &AudioPacket) -> Result<(), Pr
 
 fn validate_order(fixture: &Fixture) -> Result<(), ProviderFault> {
     let ordered = |at: &[Instant]| at.is_sorted();
-    let cuts: Vec<_> = fixture.cuts.iter().map(|cut| cut.at).collect();
-    let publications: Vec<_> = fixture.publications.iter().map(|at| at.at).collect();
-    let inputs: Vec<_> = fixture.inputs.iter().map(|input| input.at).collect();
+    let cuts: Vec<Instant> = fixture.cuts.iter().map(|cut| cut.at).collect();
+    let publications: Vec<Instant> = fixture.publications.iter().map(|at| at.at).collect();
+    let inputs: Vec<Instant> = fixture.inputs.iter().map(|input| input.at).collect();
     let prefixes = fixture.cuts.iter().all(|cut| {
         fixture
             .publications

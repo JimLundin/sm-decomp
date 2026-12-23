@@ -158,7 +158,7 @@ fn check_reversed_contacts(
     input: &rooms::doors::Inputs<'_>,
     rules: &rooms::doors::Rules,
 ) {
-    let reached: Vec<_> = input.play.reached.iter().copied().rev().collect();
+    let reached: Vec<Touch> = input.play.reached.iter().copied().rev().collect();
     let door_inputs = rooms::doors::Inputs {
         play: rooms::doors::FrameOfPlay {
             reached: &reached,
@@ -282,7 +282,7 @@ impl DoorCase {
             .find(|a| a.name == expected.approach)
             .unwrap();
         let (samus, reached) = approach.travel(&super::geometry(live), &self.motion);
-        let contacts: Vec<_> = reached
+        let contacts: Vec<&Touch> = reached
             .iter()
             .filter(|touch| {
                 let point = [touch.cell.x, touch.cell.y];
@@ -518,7 +518,7 @@ pub(crate) fn run(case: &DoorCase) {
         if let Some(contacts) = &stage.contacts {
             DoorCase::check_contacts(&rooms, &live, contacts);
         }
-        let cuts: Vec<_> = stage
+        let cuts: Vec<Vec<rooms::doors::Exports>> = stage
             .transition
             .iter()
             .map(|expected| case.observe((&rooms, program), &live, expected))

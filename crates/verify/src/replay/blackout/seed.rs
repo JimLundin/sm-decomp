@@ -243,7 +243,7 @@ fn display(r: &FrameRecord) -> Result<Box<Video>, Outcome> {
         .iter()
         .copied()
         .map(CgramWord)
-        .collect::<Vec<_>>()
+        .collect::<Vec<CgramWord>>()
         .try_into()
         .map_err(|_| bad())?;
     video.memory.oam = oam(&r.oam).ok_or_else(bad)?;

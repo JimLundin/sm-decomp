@@ -52,7 +52,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let origin = read(first)?;
     let seed = seed(&origin)?;
     let world = super::weapons::terrain(&origin.wram)?;
-    let schedule: Vec<_> = (first..=case.end.cut_inclusive).collect();
+    let schedule: Vec<u64> = (first..=case.end.cut_inclusive).collect();
     let mut inputs = Inputs::new(inputs::Demo::load(rom)?, world, first);
     let observations = Expected::load(rom)?;
     let mut expected = Vec::with_capacity(schedule.len());

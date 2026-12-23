@@ -192,7 +192,7 @@ fn music_waiting(wram: &[u8]) -> Result<sound::MusicWaiting, Outcome> {
         .ok_or_else(bad)?
         .iter()
         .map(|word| u16::from_le_bytes(*word))
-        .collect::<Vec<_>>();
+        .collect::<Vec<u16>>();
     if word(wram, MUSIC_TIMER)? == 1 {
         let start = usize::from(word(wram, MUSIC_QUEUE_START)? / 2) % MUSIC_ENTRIES;
         if let Some(leaving) = timers.get_mut(start) {
