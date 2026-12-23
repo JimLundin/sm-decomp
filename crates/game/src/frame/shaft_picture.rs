@@ -150,10 +150,10 @@ pub(crate) const fn tilt(
     direction: rooms::shaft_entry::state::RotationDirection,
 ) -> actors::shaft::rotation::TiltDirection {
     use actors::shaft::rotation::TiltDirection;
-    use rooms::shaft_entry::state::RotationDirection as Rotation;
+    use rooms::shaft_entry::state::RotationDirection;
     match direction {
-        Rotation::Clockwise => TiltDirection::Forward,
-        Rotation::Counterclockwise => TiltDirection::Backward,
+        RotationDirection::Clockwise => TiltDirection::Forward,
+        RotationDirection::Counterclockwise => TiltDirection::Backward,
     }
 }
 

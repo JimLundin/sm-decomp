@@ -1,4 +1,4 @@
-use data::assets::playback as asset;
+use data::assets::playback;
 pub use scenes::playback::{
     ActorTurn as TurnReport, Authority, CrossfadeCount, DemoPad, Handoff, SceneStart, WholeX,
 };
@@ -8,10 +8,10 @@ use types::{Buttons, Set, button};
 #[derive(serde::Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct Content(ScenePad);
 
-impl TryFrom<asset::ScenePad> for Content {
+impl TryFrom<playback::ScenePad> for Content {
     type Error = TimelineFault;
 
-    fn try_from(pad: asset::ScenePad) -> Result<Self, Self::Error> {
+    fn try_from(pad: playback::ScenePad) -> Result<Self, Self::Error> {
         ScenePad::new(pad.battle, pad.approach, pad.watch).map(Self)
     }
 }

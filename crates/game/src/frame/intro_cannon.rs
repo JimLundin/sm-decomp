@@ -1,4 +1,4 @@
-use super::super::{intro::Fault, intro_missiles as missiles, intro_rooms as rooms};
+use super::super::{intro::Fault, intro_missiles as missiles, intro_rooms};
 use player::movement::{Direction, DirectionalTravels};
 use player::pose::Action;
 use projectiles as w1;
@@ -27,7 +27,7 @@ pub(super) struct RecordedFire {
 
 impl RecordedFire {
     pub(super) const fn of(
-        pad: rooms::DemoPad,
+        pad: intro_rooms::DemoPad,
         previous: w1::ShootPress,
         mode: types::weapons::UpdateMode,
     ) -> Self {
@@ -55,7 +55,7 @@ impl RecordedFire {
 impl Cannon {
     pub(super) fn inputs(
         &self,
-        actor: &rooms::Actor,
+        actor: &intro_rooms::Actor,
         fire: RecordedFire,
         content: &missiles::Content,
     ) -> Result<PreparedInput, Fault> {
@@ -109,7 +109,7 @@ impl Cannon {
 
     pub(super) fn publish(
         &mut self,
-        actor: &mut rooms::Actor,
+        actor: &mut intro_rooms::Actor,
         stock: &mut Stock,
         prepared: missiles::Prepared,
     ) -> Result<Vec<w1::MissileCandidate>, Fault> {
@@ -158,7 +158,7 @@ pub(super) struct PreparedInput {
 impl PreparedInput {
     pub(super) fn update(
         &self,
-        actor: &rooms::Actor,
+        actor: &intro_rooms::Actor,
         stock: Stock,
         content: &missiles::Content,
     ) -> Result<missiles::Prepared, Fault> {
@@ -173,7 +173,7 @@ impl PreparedInput {
     pub(super) fn continue_release(
         &self,
         spaced: missiles::SpacedRelease,
-        (actor, stock): (&rooms::Actor, Stock),
+        (actor, stock): (&intro_rooms::Actor, Stock),
         content: &missiles::Content,
     ) -> Result<missiles::Prepared, Fault> {
         let mut world = NoTerrain;
@@ -181,7 +181,7 @@ impl PreparedInput {
         spaced.prepare(turn, self.supply(stock, actor))
     }
 
-    const fn supply(&self, stock: Stock, actor: &rooms::Actor) -> w1::MissileSupply {
+    const fn supply(&self, stock: Stock, actor: &intro_rooms::Actor) -> w1::MissileSupply {
         missiles::missile_supply(stock, actor.carry.selection, self.release)
     }
 }

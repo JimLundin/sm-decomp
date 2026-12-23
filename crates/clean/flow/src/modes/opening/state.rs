@@ -69,20 +69,21 @@ impl OpeningMusicState {
         active: Mode,
         bank: &MusicBank,
     ) -> Result<Self, OpeningCutRefusal> {
-        use OpeningMusicPass as Pass;
         let continuation = match (
             checkpoint.pass,
             checkpoint.pending_end,
             checkpoint.dispatched_file,
         ) {
-            (Pass::AwaitingPass, None, None) => Continuation::Ready,
-            (Pass::Open, None, None) => Continuation::Open,
-            (Pass::AwaitingDispatchEnd, None, Some(file)) => Continuation::OptionsDispatched(file),
-            (Pass::AwaitingFrameEnd, None, None) => Continuation::WorkEnded,
-            (Pass::AwaitingFrameEnd, Some(ModeEnd::IntroFinished), None) => {
+            (OpeningMusicPass::AwaitingPass, None, None) => Continuation::Ready,
+            (OpeningMusicPass::Open, None, None) => Continuation::Open,
+            (OpeningMusicPass::AwaitingDispatchEnd, None, Some(file)) => {
+                Continuation::OptionsDispatched(file)
+            }
+            (OpeningMusicPass::AwaitingFrameEnd, None, None) => Continuation::WorkEnded,
+            (OpeningMusicPass::AwaitingFrameEnd, Some(ModeEnd::IntroFinished), None) => {
                 Continuation::IntroPublished
             }
-            (Pass::AwaitingPass, Some(ModeEnd::CeresFlightFinished), None) => {
+            (OpeningMusicPass::AwaitingPass, Some(ModeEnd::CeresFlightFinished), None) => {
                 Continuation::FlightFinished
             }
             _ => return Err(OpeningCutRefusal::InvalidContinuation),

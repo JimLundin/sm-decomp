@@ -16,15 +16,18 @@ pub enum ContentsOpportunity {
 impl ContentsProgress {
     #[must_use]
     pub const fn advance(self, observed: Self) -> (Self, &'static [ContentsOpportunity]) {
-        use ContentsOpportunity as Opportunity;
-
         match (self, observed) {
-            (Self::BeforeSet, Self::RoomSet) => (Self::RoomSet, &[Opportunity::RoomSet]),
+            (Self::BeforeSet, Self::RoomSet) => (Self::RoomSet, &[ContentsOpportunity::RoomSet]),
             (Self::BeforeSet, Self::Population) => (
                 Self::Population,
-                &[Opportunity::RoomSet, Opportunity::Population],
+                &[
+                    ContentsOpportunity::RoomSet,
+                    ContentsOpportunity::Population,
+                ],
             ),
-            (Self::RoomSet, Self::Population) => (Self::Population, &[Opportunity::Population]),
+            (Self::RoomSet, Self::Population) => {
+                (Self::Population, &[ContentsOpportunity::Population])
+            }
             (Self::BeforeSet, Self::BeforeSet)
             | (Self::RoomSet, Self::BeforeSet | Self::RoomSet)
             | (Self::Population, Self::BeforeSet | Self::RoomSet | Self::Population) => (self, &[]),

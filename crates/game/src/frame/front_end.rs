@@ -108,22 +108,20 @@ impl State {
         (context, answers): (&Session<'_>, &impl Answers),
         output: &mut ScreenOutput,
     ) -> Result<OpeningWorkReport, Fault> {
-        use OpeningSceneWork as Work;
-        use OpeningWorkReport as Report;
         let rules = context.rules;
-        if let (Self::PowerOn(boot), Work::PowerOn(completion)) = (&*self, work) {
+        if let (Self::PowerOn(boot), OpeningSceneWork::PowerOn(completion)) = (&*self, work) {
             let frame = PowerOnFrame {
                 work: *completion,
                 upload: end.upload,
             };
             let outcome = scenes::boot::step(rules.power_on, *boot, frame);
-            return Ok(Report::PowerOn(self.apply_boot(outcome, output)));
+            return Ok(OpeningWorkReport::PowerOn(self.apply_boot(outcome, output)));
         }
         let Self::Screens(screens) = self else {
             return Err(Fault::ModeEnd);
         };
         match (&mut screens.screen, work) {
-            (Screen::Title(state), Work::Title(frame)) => {
+            (Screen::Title(state), OpeningSceneWork::Title(frame)) => {
                 let report = scenes::title::end_frame(*state, rules.title, frame)
                     .map_err(|_| Fault::TitleLeft)?;
                 *state = report.state;
@@ -131,20 +129,22 @@ impl State {
                 output
                     .sounds
                     .extend(report.music.iter().cloned().map(Sound::Music));
-                Ok(Report::Title(report))
+                Ok(OpeningWorkReport::Title(report))
             }
-            (screen, Work::FileSelect(pressed)) => screen.select(
+            (screen, OpeningSceneWork::FileSelect(pressed)) => screen.select(
                 FrameEnd::OneFinished(*pressed),
                 (rules.file_select, answers),
                 output,
             ),
-            (screen, Work::Options(frame)) => screen.options(*frame, output).map(Report::Options),
-            (Screen::Options(options), Work::OptionsLoad) => Ok(Report::OptionsLoad(
-                scenes::options::end_load_work(&mut options.menu),
-            )),
-            (Screen::Intro(intro), Work::Intro { permissions, music }) => intro
+            (screen, OpeningSceneWork::Options(frame)) => screen
+                .options(*frame, output)
+                .map(OpeningWorkReport::Options),
+            (Screen::Options(options), OpeningSceneWork::OptionsLoad) => Ok(
+                OpeningWorkReport::OptionsLoad(scenes::options::end_load_work(&mut options.menu)),
+            ),
+            (Screen::Intro(intro), OpeningSceneWork::Intro { permissions, music }) => intro
                 .advance_timing((end.work, *permissions, music), (context, answers), output)
-                .map(Report::Intro),
+                .map(OpeningWorkReport::Intro),
             _ => Err(Fault::ModeEnd),
         }
     }
