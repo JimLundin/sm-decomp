@@ -47,13 +47,14 @@ pub(super) fn lag_difference(
         .chain(positions.iter().copied().flatten())
         .collect();
     if differences.is_empty() {
-        return Ok(None);
+        Ok(None)
+    } else {
+        Ok(Some(format!(
+            "frame {frame}: {} fields differ [{}]",
+            differences.len(),
+            differences.join(", ")
+        )))
     }
-    Ok(Some(format!(
-        "frame {frame}: {} fields differ [{}]",
-        differences.len(),
-        differences.join(", ")
-    )))
 }
 
 pub(super) struct SeedObserver {
