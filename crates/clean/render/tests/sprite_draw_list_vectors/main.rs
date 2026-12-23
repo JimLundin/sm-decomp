@@ -330,19 +330,27 @@ impl WriteRow {
         named(word)
     }
 
-    fn destination(&self, ahead: u16, table: TableSize) -> (Option<u16>, Option<u16>) {
+    fn destination(&self, ahead: u16, table: TableSize) -> Destination {
         match (self.at, self.beyond) {
-            (Some(at), None) => (Some(at.strict_add(ahead).strict_rem(table.slots())), None),
-            (None, Some(beyond)) => (None, Some(beyond.strict_add(ahead))),
+            (Some(at), None) => Destination::Slot(at.strict_add(ahead).strict_rem(table.slots())),
+            (None, Some(beyond)) => Destination::Beyond(beyond.strict_add(ahead)),
             _ => panic!("a write is either at a slot or beyond the end"),
         }
     }
 }
 
-fn destination(piece: &SpritePlacedPiece) -> (Option<u16>, Option<u16>) {
-    match piece.placement {
-        Placement::Slot(slot) => (Some(slot.get()), None),
-        Placement::Beyond(setting) => (None, Some(setting.get())),
+#[derive(Debug, PartialEq, Eq)]
+enum Destination {
+    Slot(u16),
+    Beyond(u16),
+}
+
+impl Destination {
+    fn observed(placement: Placement) -> Self {
+        match placement {
+            Placement::Slot(slot) => Self::Slot(slot.get()),
+            Placement::Beyond(setting) => Self::Beyond(setting.get()),
+        }
     }
 }
 
@@ -367,7 +375,7 @@ fn check_writes(
             );
         }
         assert_eq!(
-            destination(write),
+            Destination::observed(write.placement),
             row.destination(ahead, table),
             "destination for {write:?}"
         );

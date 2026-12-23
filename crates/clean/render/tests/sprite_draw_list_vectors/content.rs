@@ -232,8 +232,8 @@ impl DefaultVector {
             panic!("{}: expected one write", self.id);
         };
         assert_eq!(
-            super::destination(write),
-            (Some(self.write.at), None),
+            super::Destination::observed(write.placement),
+            super::Destination::Slot(self.write.at),
             "{}",
             self.id
         );

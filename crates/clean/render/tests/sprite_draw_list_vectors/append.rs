@@ -11,8 +11,8 @@ use serde::Deserialize;
 use types::{Flip, Pair};
 
 use super::{
-    FigureRows, FixtureCheck, OutcomeRow, RequestRow, WriteRow, check_write_outcomes, check_writes,
-    destination, figures, fixtures, request, rules,
+    Destination, FigureRows, FixtureCheck, OutcomeRow, RequestRow, WriteRow, check_write_outcomes,
+    check_writes, figures, fixtures, request, rules,
 };
 
 #[derive(Deserialize)]
@@ -258,7 +258,11 @@ impl CallRow {
         let actual: Vec<_> = accepted
             .writes
             .iter()
-            .map(|write| (write.request.0, write.piece.0, destination(write)))
+            .map(|write| ExpectedPlacement {
+                request: write.request.0,
+                piece: write.piece.0,
+                destination: Destination::observed(write.placement),
+            })
             .collect();
         let expected: Vec<_> = self
             .placement_runs
@@ -271,17 +275,20 @@ impl CallRow {
     }
 }
 
-type ExpectedPlacement = (usize, usize, (Option<u16>, Option<u16>));
+#[derive(Debug, PartialEq, Eq)]
+struct ExpectedPlacement {
+    request: usize,
+    piece: usize,
+    destination: Destination,
+}
 
 fn expand_placements(
     (request, piece, slot, count): (usize, usize, u16, u16),
 ) -> impl Iterator<Item = ExpectedPlacement> {
-    (0..count).map(move |ahead| {
-        (
-            request,
-            piece.strict_add(usize::from(ahead)),
-            (Some(slot.strict_add(ahead)), None),
-        )
+    (0..count).map(move |ahead| ExpectedPlacement {
+        request,
+        piece: piece.strict_add(usize::from(ahead)),
+        destination: Destination::Slot(slot.strict_add(ahead)),
     })
 }
 
