@@ -1,7 +1,7 @@
 use core::num;
 
 use render::plane::{PlaneAngle, PlanePose};
-use types::Fixed;
+use types::{Fixed, Pair};
 
 use crate::hold::Rules;
 use crate::zebes::hold;
@@ -20,15 +20,20 @@ const LEFT_BOUND: i16 = -128;
 const LEFTWARD_ZOOM_STEP: i16 = 32;
 const VANISH_ZOOM: u16 = 8_192;
 
-fn drift(pose: &mut PlanePose, shift_x: i32) {
-    pose.scroll.x += num::Wrapping(shift_x.cast_unsigned());
-    pose.scroll.y += SHIFT_Y;
+fn drifted(pose: PlanePose, shift_x: i32) -> PlanePose {
+    PlanePose {
+        scroll: Pair {
+            x: pose.scroll.x + num::Wrapping(shift_x.cast_unsigned()),
+            y: pose.scroll.y + SHIFT_Y,
+        },
+        ..pose
+    }
 }
 
 impl ZebesState {
     pub(crate) fn fly_rightward(&mut self) {
         let zoom = self.pose.zoom;
-        drift(&mut self.pose, SHIFT_X_APPROACHING);
+        self.pose = drifted(self.pose, SHIFT_X_APPROACHING);
         if zoom.get() < BANK_ZOOM {
             self.pose.zoom = zoom.shifted(RIGHTWARD_ZOOM_STEP);
         } else {
@@ -37,20 +42,26 @@ impl ZebesState {
     }
 
     pub(crate) fn bank(&mut self) {
-        drift(&mut self.pose, SHIFT_X_APPROACHING);
-        if self.pose.whole_pixels().x < LEFT_BOUND {
+        let pose = drifted(self.pose, SHIFT_X_APPROACHING);
+        if pose.whole_pixels().x < LEFT_BOUND {
+            self.pose = pose;
             self.stage = ZebesStage::Leftward;
             return;
         }
-        self.pose.zoom = self.pose.zoom.shifted(BANKING_ZOOM_STEP);
-        if self.pose.angle != BANKED_ANGLE {
-            self.pose.angle = self.pose.angle.turned(-1);
-        }
+        self.pose = PlanePose {
+            zoom: pose.zoom.shifted(BANKING_ZOOM_STEP),
+            angle: if pose.angle == BANKED_ANGLE {
+                pose.angle
+            } else {
+                pose.angle.turned(-1)
+            },
+            scroll: pose.scroll,
+        };
     }
 
     pub(crate) fn fly_leftward(&mut self, rules: Rules) {
         let zoom = self.pose.zoom;
-        drift(&mut self.pose, SHIFT_X_RECEDING);
+        self.pose = drifted(self.pose, SHIFT_X_RECEDING);
         if zoom.get() < VANISH_ZOOM {
             self.pose.zoom = zoom.shifted(LEFTWARD_ZOOM_STEP);
         } else {

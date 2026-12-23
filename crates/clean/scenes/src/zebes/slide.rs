@@ -1,6 +1,7 @@
 use core::num;
 
 use crate::zebes::content::ZebesScene;
+use types::Pair;
 
 use crate::zebes::state::{PictureMotion, UpwardSpeed, ZebesPicture, ZebesStage, ZebesState};
 
@@ -20,10 +21,11 @@ const fn acceleration(which: ZebesPicture) -> Option<u16> {
 fn rise(motion: PictureMotion, acceleration: u16) -> PictureMotion {
     let speed = motion.speed.0.saturating_add(acceleration);
     let rise = num::Wrapping(u32::from(speed).wrapping_mul(POSITION_PER_SPEED));
-    let mut position = motion.position;
-    position.y -= rise;
     PictureMotion {
-        position,
+        position: Pair {
+            x: motion.position.x,
+            y: motion.position.y - rise,
+        },
         speed: UpwardSpeed(speed),
     }
 }
