@@ -611,6 +611,29 @@ pub(super) fn passing() -> Passing {
     }
 }
 
+fn held_passage() -> Passing {
+    let ready = passing();
+    Passing {
+        timing: Timing {
+            work_done: rooms::doors::PassageWork::Pending,
+            publishes: rooms::doors::PassagePublication::Held,
+            ..ready.timing
+        },
+        ..ready
+    }
+}
+
+fn completing_passage() -> Passing {
+    let ready = passing();
+    Passing {
+        timing: Timing {
+            work_begun: session::modes::WorkStart::Continues,
+            ..ready.timing
+        },
+        ..ready
+    }
+}
+
 #[test]
 fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
     let mut clock = clock();
@@ -642,12 +665,14 @@ fn each_falling_frame_leaves_the_camera_at_her_new_remembered_centre() {
 
 #[test]
 fn two_finished_room_frames_draw_twice_and_wrap_their_own_counters() {
-    let mut clock = clock();
+    let mut clock = frame::State {
+        count: FrameCount(254),
+        finished_frames: u16::MAX,
+        ..clock()
+    };
     let mut room_video = super::room_video::RoomVideo::default();
     let mut progress = Progress::default();
     let mut state = state(Vec::new());
-    clock.count = FrameCount(254);
-    clock.finished_frames = u16::MAX;
     let mut sequence = clock.random;
     let content = content();
     let input = inputs(types::Buttons::default());
@@ -683,16 +708,12 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     state.passage.doors = doors_at(rooms::doors::Phase::Brightening(rooms::doors::FadeTime(14)));
     let content = content();
     let rules = rules();
-    let mut passing = passing();
-
-    passing.timing.work_done = rooms::doors::PassageWork::Pending;
-    passing.timing.publishes = rooms::doors::PassagePublication::Held;
     let _ = state
         .step(
             (&mut room_video, &mut clock, &mut progress),
             Frame {
                 inputs: &inputs(Buttons::default()),
-                passing: &passing,
+                passing: &held_passage(),
                 hud: &hud_frame(),
             },
             (&content, &rules),
@@ -701,15 +722,12 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     assert!(matches!(state.passage.doors, Doors::Passing(_)));
     assert_eq!(state.samus.last_draw_jump, JumpButton::Up);
 
-    passing.timing.work_done = rooms::doors::PassageWork::Ready;
-    passing.timing.publishes = rooms::doors::PassagePublication::Publishes;
-    passing.timing.work_begun = session::modes::WorkStart::Continues;
     let _ = state
         .step(
             (&mut room_video, &mut clock, &mut progress),
             Frame {
                 inputs: &inputs(JUMP),
-                passing: &passing,
+                passing: &completing_passage(),
                 hud: &hud_frame(),
             },
             (&content, &rules),
@@ -719,15 +737,16 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     assert_eq!(state.samus.last_draw_jump, JumpButton::Up);
     assert_eq!(state.samus.movement.jump_held.frames.0, 0);
 
-    passing.timing.work_begun = session::modes::WorkStart::Began;
-    let mut input = inputs(JUMP);
-    input.pressed = Buttons::default();
+    let input = Inputs {
+        pressed: Buttons::default(),
+        ..inputs(JUMP)
+    };
     let _ = state
         .step(
             (&mut room_video, &mut clock, &mut progress),
             Frame {
                 inputs: &input,
-                passing: &passing,
+                passing: &passing(),
                 hud: &hud_frame(),
             },
             (&content, &rules),
@@ -805,8 +824,10 @@ fn armed_jump_is_spent_before_the_active_draw_counts() {
         frames: Wrapping(5),
         before: FrameBefore::LandedOrEnded,
     };
-    let mut input = inputs(JUMP);
-    input.pressed = Buttons::default();
+    let input = Inputs {
+        pressed: Buttons::default(),
+        ..inputs(JUMP)
+    };
     let _ = state
         .step(
             (&mut room_video, &mut clock, &mut progress),
@@ -933,8 +954,9 @@ fn station_rejects_scoped_cartridges_and_binds_movement_before_item_buttons() {
         let run = start(map);
         let mut resumed = run.restore_from(&run.save().unwrap()).unwrap();
         let (inputs, hud) = resumed.station_turn(pad, &map).unwrap();
+        let (_, cancel) = hud.buttons;
         assert_eq!(
-            hud.buttons.1,
+            cancel,
             if map == controls {
                 CancelButton::Held
             } else {
@@ -1104,7 +1126,11 @@ fn selected_population_commits_the_supplementary_turn_once() {
             y: Wrapping(108),
         },
     };
-    let (mut room, mut video, mut content) = supplementary_fixture(Some(fixture));
+    let SupplementaryFixture {
+        mut room,
+        mut video,
+        mut content,
+    } = supplementary_fixture(Some(fixture));
     let progress = Progress::default();
     let rules = rules();
     let clock = clock();
@@ -1202,8 +1228,16 @@ fn ordinary_loading_distinguishes_empty_and_unknown_populations() {
             y: Wrapping(108),
         },
     };
-    let (mut control, mut control_video, control_content) = supplementary_fixture(None);
-    let (mut unknown, mut unknown_video, unknown_content) = supplementary_fixture(Some(fixture));
+    let SupplementaryFixture {
+        room: mut control,
+        video: mut control_video,
+        content: control_content,
+    } = supplementary_fixture(None);
+    let SupplementaryFixture {
+        room: mut unknown,
+        video: mut unknown_video,
+        content: unknown_content,
+    } = supplementary_fixture(Some(fixture));
     let progress = Progress::default();
     let rules = rules();
     control
@@ -1246,7 +1280,11 @@ fn room_loading_uses_ceres_defeat_before_placing_actors_or_haze() {
         },
     };
     let load = |area, haze, actor, saved_progress| {
-        let (mut state, mut video, mut content) = supplementary_fixture(actor);
+        let SupplementaryFixture {
+            room: mut state,
+            mut video,
+            mut content,
+        } = supplementary_fixture(actor);
         state.station.stage = Stage::Escape;
         let mut plans = content.loader.into_plans();
         let plan = plans.rooms.get_mut(&state.passage.room.id).unwrap();
@@ -1283,9 +1321,13 @@ fn room_loading_uses_ceres_defeat_before_placing_actors_or_haze() {
     assert_eq!(elsewhere.passage.room.entry.haze, Haze::Absent);
 }
 
-fn supplementary_fixture(
-    fixture: Option<actors::PopulationEntry>,
-) -> (State, super::room_video::RoomVideo, Content) {
+struct SupplementaryFixture {
+    room: State,
+    video: super::room_video::RoomVideo,
+    content: Content,
+}
+
+fn supplementary_fixture(fixture: Option<actors::PopulationEntry>) -> SupplementaryFixture {
     let mut content = content();
     let mut room = grounded();
     let mut plans = content.loader.into_plans();
@@ -1312,7 +1354,11 @@ fn supplementary_fixture(
         .extend(fixture);
     content.loader = plans.prepare();
     room.station.stage = Stage::Calm;
-    (room, super::room_video::RoomVideo::default(), content)
+    SupplementaryFixture {
+        room,
+        video: super::room_video::RoomVideo::default(),
+        content,
+    }
 }
 
 #[test]
@@ -1326,7 +1372,11 @@ fn a_late_seed_refusal_keeps_the_previous_room_and_video_for_retry() {
             y: Wrapping(108),
         },
     };
-    let (mut state, mut video, rejected) = supplementary_fixture(Some(vent));
+    let SupplementaryFixture {
+        room: mut state,
+        mut video,
+        content: rejected,
+    } = supplementary_fixture(Some(vent));
     state.passage.map_room.cell.y = 93;
     state.passage.room.enemies.push(types::Hitbox {
         centre: Pair {
@@ -1355,7 +1405,7 @@ fn a_late_seed_refusal_keeps_the_previous_room_and_video_for_retry() {
     ));
     assert_eq!(state, before);
     assert_eq!(video, original_video);
-    let (_, _, accepted) = supplementary_fixture(None);
+    let accepted = supplementary_fixture(None).content;
     let mut control = before;
     let mut control_video = original_video;
     load(&mut control, &mut control_video, &accepted).unwrap();

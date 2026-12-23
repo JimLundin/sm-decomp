@@ -16,7 +16,9 @@ fn at(x: u16, y: u16) -> Position {
 }
 
 fn admission(width: u8) -> RoomAdmission {
-    let (room, _, mut content) = supplementary_fixture(None);
+    let SupplementaryFixture {
+        room, mut content, ..
+    } = supplementary_fixture(None);
     let mut plans = content.loader.into_plans();
     let plan = plans.rooms.get_mut(&room.passage.room.id).unwrap();
     plan.size = Pair { x: width, y: 2 };
@@ -66,10 +68,19 @@ fn install(mut snapshot: RoomSnapshot, width: u8, her_y: u16, top: u16) -> Produ
     )
     .unwrap();
     let her = at(128, her_y);
-    room.samus.movement = fixtures::samus();
-    room.samus.movement.position = her;
-    room.samus.movement.vertical.speed = px(Wrapping(5));
-    room.samus.figure = figure();
+    let movement = fixtures::samus();
+    room.samus = player::State {
+        movement: player::movement::Samus {
+            position: her,
+            vertical: player::movement::Vertical {
+                speed: px(Wrapping(5)),
+                ..movement.vertical
+            },
+            ..movement
+        },
+        figure: figure(),
+        ..room.samus
+    };
     room.station.pad_and_cover = crate::production::shaft::GONE;
     let view = ViewPosition(at(0, top));
     room.camera = ::camera::Camera::initialise(view, RememberedPosition(her));
@@ -133,10 +144,13 @@ fn smaller(game: Production, kind: ScreenKind, top: u16) {
     check(&carried, kind, at(0, top), 0);
 }
 
-fn touched_corner(game: &Production) -> (i32, i32) {
+fn touched_corner(game: &Production) -> Pair<i32> {
     use crate::intent::on_screen;
     let front = game.video().unwrap().batch.registers.scroll[0];
-    (on_screen(112, front.x), on_screen(368, front.y))
+    Pair {
+        x: on_screen(112, front.x),
+        y: on_screen(368, front.y),
+    }
 }
 
 #[test]
@@ -148,25 +162,45 @@ fn a_downward_contact_changes_this_view_and_the_next_room() {
     assert_eq!(touch.way, types::Way::Move(types::Heading::Down));
     assert_eq!(current(&game).camera.seen(), at(128, 360));
     check(&game, Open, at(0, 246), 0);
-    assert_eq!(touched_corner(&game), (112, 122));
+    assert_eq!(touched_corner(&game), Pair { x: 112, y: 122 });
     smaller(game, Open, 254);
 }
 
 #[test]
 fn a_restored_scroll_can_open_while_the_pad_holds_her() {
+    struct ScrollAfterRestore {
+        opportunity: Run,
+        kind: ScreenKind,
+        corner: Position,
+        reservations: usize,
+        next_room_top: u16,
+    }
+
     let mut game = install(start(), 2, 355, 240);
     let _ = advance(&mut game, Run::Paused);
     check(&game, Closed, at(3, 238), 1);
-    assert_eq!(touched_corner(&game), (109, 130));
+    assert_eq!(touched_corner(&game), Pair { x: 109, y: 130 });
     let saved = game.save().unwrap();
     drop(game);
     let entry = admission(2);
-    for (opportunity, kind, x, y, waiting, top) in [
-        (Run::Paused, Closed, 6, 235, 1, 248),
-        (Run::Runs, Open, 3, 238, 0, 254),
+    for case in [
+        ScrollAfterRestore {
+            opportunity: Run::Paused,
+            kind: Closed,
+            corner: at(6, 235),
+            reservations: 1,
+            next_room_top: 248,
+        },
+        ScrollAfterRestore {
+            opportunity: Run::Runs,
+            kind: Open,
+            corner: at(3, 238),
+            reservations: 0,
+            next_room_top: 254,
+        },
     ] {
         let mut snapshot = entry.restore(&saved).unwrap();
-        let room = &mut snapshot.0;
+        let (room, ..) = &mut snapshot;
         let pos = room.samus.movement.position;
         room.station.pad_and_cover = PadAndCover::arrival(
             Pair {
@@ -177,9 +211,9 @@ fn a_restored_scroll_can_open_while_the_pad_holds_her() {
         )
         .pad_and_cover;
         let mut restored = entry.admit(snapshot).unwrap();
-        assert_eq!(advance(&mut restored, opportunity).movement, None);
-        check(&restored, kind, at(x, y), waiting);
-        smaller(restored, kind, top);
+        assert_eq!(advance(&mut restored, case.opportunity).movement, None);
+        check(&restored, case.kind, case.corner, case.reservations);
+        smaller(restored, case.kind, case.next_room_top);
     }
 }
 
@@ -190,7 +224,8 @@ fn room_entry_and_restore_require_the_grid_to_span_the_same_screens_as_the_camer
     let valid = game.save().unwrap();
     for (width, count) in [(16, 256), (16, 1024), (32, 512)] {
         let mut snapshot = entry.restore(&valid).unwrap();
-        let blocks = &mut snapshot.0.passage.room.blocks;
+        let (room, ..) = &mut snapshot;
+        let blocks = &mut room.passage.room.blocks;
         blocks.cells = terrain_cells(
             width,
             std::iter::repeat_n(types::room_cell::CellKind::Air, count),
@@ -322,8 +357,10 @@ fn refused_player_inputs_preserve_the_turn_and_an_ordinary_retry_still_touches()
         (types::Item::ScrewAttack, ScrewAttack),
         (types::Item::SpeedBooster, SpeedBooster),
     ] {
-        let mut input = inputs(types::Buttons::default());
-        input.items = Set::from_fn(|candidate| candidate == item).into();
+        let input = Inputs {
+            items: Set::from_fn(|candidate| candidate == item).into(),
+            ..inputs(types::Buttons::default())
+        };
         assert_eq!(
             refused(&mut game, &input, &hud_frame()),
             Fault::ScrollPlayer(reason)
@@ -343,7 +380,8 @@ fn refused_player_inputs_preserve_the_turn_and_an_ordinary_retry_still_touches()
 #[test]
 fn a_large_inside_sample_is_refused_before_it_can_alias_room_cells() {
     let mut snapshot = RoomAdmission::into_room(install(start(), 2, 355, 240)).unwrap();
-    snapshot.0.samus.movement.position = at(4096, 355);
+    let (room, ..) = &mut snapshot;
+    room.samus.movement.position = at(4096, 355);
     let mut game = admission(2).admit(snapshot).unwrap();
     let reason = refused(&mut game, &inputs(types::Buttons::default()), &hud_frame());
     let Fault::Player(player::Unplayed::Refused(player::movement::Refused {
@@ -359,11 +397,12 @@ fn a_large_inside_sample_is_refused_before_it_can_alias_room_cells() {
 #[test]
 fn a_passage_refuses_a_grid_smaller_than_its_destination_before_replacing_the_room() {
     let mut snapshot = RoomAdmission::into_room(install(start(), 2, 355, 240)).unwrap();
-    snapshot.0.passage.doors = doors_at(rooms::doors::Phase::BUILDING);
+    let (room, ..) = &mut snapshot;
+    room.passage.doors = doors_at(rooms::doors::Phase::BUILDING);
     let entry = admission(2);
     let mut content = entry.content().clone();
     let mut plans = content.loader.into_plans();
-    let plan = plans.rooms.get_mut(&snapshot.0.passage.room.id).unwrap();
+    let plan = plans.rooms.get_mut(&room.passage.room.id).unwrap();
     plan.usual.cells = terrain_cells(
         16,
         std::iter::repeat_n(types::room_cell::CellKind::Air, 256),

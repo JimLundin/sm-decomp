@@ -211,15 +211,10 @@ fn brightening_draws_once_at_work_start_and_releases_on_completion() {
         ..doorway()
     });
     let mut game = begin(room);
-    let mut overrun = passing();
-    overrun.timing.work_done = rooms::doors::PassageWork::Pending;
-    overrun.timing.publishes = rooms::doors::PassagePublication::Held;
-    let draw = advance(&mut game, &overrun, RoomDisplay::Discard).unwrap();
+    let draw = advance(&mut game, &held_passage(), RoomDisplay::Discard).unwrap();
     assert_eq!(draw.effects, [suppressed_spin(0)]);
     assert_eq!(sender(&game).current.sounds, Sounds::Disabled);
-    let mut completion = passing();
-    completion.timing.work_begun = session::modes::WorkStart::Continues;
-    let resumed = advance(&mut game, &completion, RoomDisplay::Discard).unwrap();
+    let resumed = advance(&mut game, &completing_passage(), RoomDisplay::Discard).unwrap();
     assert_eq!(resumed.effects, []);
     assert_eq!(sender(&game).current.sounds, Sounds::Enabled);
 }
@@ -260,8 +255,10 @@ fn room_service_uses_replies_only_at_an_admitted_opportunity() {
         {
             let group = offer.queue;
             assert_eq!(sent.effect_writes[group], Some(Request::Cue(offer.cue)));
-            expected.senders[group].queue = sound::CueQueue::default();
-            expected.senders[group].progress = SenderProgress::AwaitCue(offer.cue);
+            expected.senders[group] = sound::SenderState {
+                queue: sound::CueQueue::default(),
+                progress: SenderProgress::AwaitCue(offer.cue),
+            };
             expected.request_lines[group] = Request::Cue(offer.cue);
         }
         assert_eq!(sender(&delivered), &expected);
@@ -324,7 +321,8 @@ fn room_save_uses_effect_rows_independently_of_their_order() {
         .unwrap()
         .restore(&saved)
         .unwrap();
-    assert_eq!(restored.0, room);
+    let (restored_room, ..) = restored;
+    assert_eq!(restored_room, room);
 
     let first = rows.first_mut().unwrap();
     assert_ne!(first.allowance, CueAllowance::One.cues());
