@@ -157,14 +157,25 @@ enum TakeoffSequence {
     Lifted(StepIndex),
 }
 
-fn lift_show(rows: &Program<PictureFamily>) -> Option<StepIndex> {
+impl TakeoffSequence {
+    const fn accept(self, signal: PictureSignal, following: StepIndex) -> Option<Self> {
+        match (self, signal) {
+            (Self::BeforeFirstHop, PictureSignal::Hop(_)) => Some(Self::BeforeSecondHop),
+            (Self::BeforeSecondHop, PictureSignal::Hop(_)) => Some(Self::BeforeLift),
+            (Self::BeforeLift, PictureSignal::Lift(_)) => Some(Self::Lifted(following)),
+            _ => None,
+        }
+    }
+}
+
+fn takeoff_prefix(rows: &[Step<PictureFamily>]) -> Option<&[Step<PictureFamily>]> {
     let (
         Step::Show {
             hold: PictureHold::Settled,
             ..
         },
         timed,
-    ) = rows.steps().split_last()?
+    ) = rows.split_last()?
     else {
         return None;
     };
@@ -178,28 +189,31 @@ fn lift_show(rows: &Program<PictureFamily>) -> Option<StepIndex> {
     ) {
         return None;
     }
+    Some(timed)
+}
+
+fn lift_show(rows: &Program<PictureFamily>) -> Option<StepIndex> {
+    let timed = takeoff_prefix(rows.steps())?;
     let mut sequence = TakeoffSequence::BeforeFirstHop;
     for (index, row) in timed.iter().enumerate().skip(1) {
         let following = StepIndex(index).next();
-        sequence = match (&sequence, row) {
-            (
-                _,
-                Step::Show {
-                    hold: PictureHold::Timed(_),
-                    ..
-                },
-            ) => continue,
-            (TakeoffSequence::BeforeFirstHop, Step::Signal(PictureSignal::Hop(_))) => {
-                TakeoffSequence::BeforeSecondHop
+        let signal = match row {
+            Step::Show {
+                hold: PictureHold::Timed(_),
+                ..
+            } => continue,
+            &Step::Signal(signal) => signal,
+            Step::Show {
+                hold: PictureHold::Settled,
+                ..
             }
-            (TakeoffSequence::BeforeSecondHop, Step::Signal(PictureSignal::Hop(_))) => {
-                TakeoffSequence::BeforeLift
-            }
-            (TakeoffSequence::BeforeLift, Step::Signal(PictureSignal::Lift(_))) => {
-                TakeoffSequence::Lifted(following)
-            }
-            _ => return None,
+            | Step::Goto(_)
+            | Step::Repeat { .. }
+            | Step::Spawn(_)
+            | Step::Family(_)
+            | Step::End => return None,
         };
+        sequence = sequence.accept(signal, following)?;
         if !matches!(
             timed.get(following.0),
             Some(Step::Show {
