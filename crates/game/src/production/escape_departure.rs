@@ -96,11 +96,9 @@ impl State {
         };
         video.published = video.committed;
         let mut run = shaft
-            .dispatch(
-                (video, &content.departure),
-                &dispatch,
-                rules.station.effects,
-            )
+            .dispatch(&dispatch, rules.station.effects)
+            .map_err(departure_fault)?;
+        run.validate(Some(video), &content.departure)
             .map_err(departure_fault)?;
         let outcome = run
             .advance(
@@ -117,7 +115,6 @@ impl State {
 impl Shaft {
     fn dispatch(
         &self,
-        (video, content): (&Video, &departure::Content),
         receipt: &blackout::Dispatch,
         effects: effects::palette::Rules,
     ) -> Result<departure::Run, departure::Fault> {
@@ -140,12 +137,10 @@ impl Shaft {
             room: self.room.clone(),
             landing: self.landing.clone(),
         };
-        let departure_run = departure::Run::from_station(
+        Ok(departure::Run::from_station(
             station,
             flow::modes::DepartureState::dispatched(self.entry_door),
             carry,
-        );
-        departure_run.validate(Some(video), content)?;
-        Ok(departure_run)
+        ))
     }
 }
