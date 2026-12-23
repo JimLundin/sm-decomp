@@ -760,31 +760,57 @@ fn first_active_draw_reads_the_last_draw_after_a_poll_gap() {
     assert_eq!(state.samus.movement.jump_held.frames.0, 0);
 }
 
+fn with_starting_pose(base: &player::State, movement: player::movement::Samus) -> player::State {
+    let pose = movement.pose;
+    let figure = base.figure;
+    player::State {
+        movement: player::movement::Samus {
+            choices: player::movement::Choices::starting_in(pose),
+            ..movement
+        },
+        figure: Figure { pose, ..figure },
+        ..*base
+    }
+}
+
 fn grounded() -> State {
-    use player::movement::{Choices, JumpButton, Phase};
+    use player::movement::{JumpButton, Phase};
     use player::pose::Action;
 
-    let mut state = state(Vec::new());
-    let samus = &mut state.samus.movement;
-    samus.pose.action = Action::Still;
-    samus.vertical.phase = Phase::Ground;
-    samus.position.y = Wrapping(108 * 65536 - 1);
-    samus.choices = Choices::starting_in(samus.pose);
-    state.samus.figure.pose = samus.pose;
-    state.samus.last_draw_jump = JumpButton::Held;
-    let room = &mut state.passage.room;
-    room.blocks.cells = terrain_cells(
+    let mut start = state(Vec::new());
+    let movement = start.samus.movement;
+    let prior_pose = movement.pose;
+    let pose = player::pose::Pose {
+        action: Action::Still,
+        ..prior_pose
+    };
+    let vertical = movement.vertical;
+    let position = movement.position;
+    let grounded = player::movement::Samus {
+        pose,
+        vertical: player::movement::Vertical {
+            phase: Phase::Ground,
+            ..vertical
+        },
+        position: Pair {
+            y: Wrapping(108 * 65536 - 1),
+            ..position
+        },
+        ..movement
+    };
+    let aligned = with_starting_pose(&start.samus, grounded);
+    start.samus = player::State {
+        last_draw_jump: JumpButton::Held,
+        ..aligned
+    };
+    start.passage.room.blocks.cells = terrain_cells(
         16,
-        (0..16 * 16).map(|index| {
-            if index < 16 * 8 {
-                types::room_cell::CellKind::Air
-            } else {
-                types::room_cell::CellKind::Solid
-            }
-        }),
+        std::iter::repeat_n(types::room_cell::CellKind::Air, 16 * 8).chain(std::iter::repeat_n(
+            types::room_cell::CellKind::Solid,
+            16 * 8,
+        )),
     );
-
-    state
+    start
 }
 
 #[test]
@@ -905,13 +931,29 @@ fn station_rejects_scoped_cartridges_and_binds_movement_before_item_buttons() {
     let entry = RoomAdmission::new(content(), rules()).unwrap();
     let start = |controls| {
         let format = &entry.content().cartridge_format;
-        let mut cartridge =
-            front_end::Cartridge::power_on(format, &crate::production::save_files::fresh_battery());
-        let mut file = format.decode(&EncodedRun::zeroed());
-        file.profile.controls = controls;
-        file.restart.destination = save_files::Destination::CeresArrival;
-        cartridge.state.active = Some(types::file_select::Slot::First);
-        cartridge.state.run = Some(file);
+        let powered = crate::production::save_files::power_on(
+            format,
+            &crate::production::save_files::fresh_battery(),
+        );
+        let decoded = format.decode(&EncodedRun::zeroed());
+        let profile = decoded.profile;
+        let restart = decoded.restart;
+        let file = save_files::RunSnapshot {
+            profile: save_files::PlayerProfile {
+                controls,
+                ..profile
+            },
+            restart: save_files::RestartPoint {
+                destination: save_files::Destination::CeresArrival,
+                ..restart
+            },
+            ..decoded
+        };
+        let cartridge = front_end::Cartridge::from_saved_state(save_files::SaveFilesState {
+            active: Some(types::file_select::Slot::First),
+            run: Some(file),
+            ..powered
+        });
         let room = falling();
         entry
             .admit((
@@ -1110,6 +1152,31 @@ fn checkpoint_keeps_semantic_light_independent_of_held_registers() {
     );
 }
 
+fn approaching_shutter(base: &player::State) -> player::State {
+    let movement = base.movement;
+    let prior_pose = movement.pose;
+    let pose = player::pose::Pose {
+        facing: types::Facing::Right,
+        ..prior_pose
+    };
+    let position = movement.position;
+    let prior_run = movement.run;
+    let approaching = player::movement::Samus {
+        pose,
+        position: Pair {
+            x: types::fixed(Wrapping(67), 0),
+            ..position
+        },
+        run: player::movement::Run {
+            way: types::Side::Right,
+            speed: types::fixed(Wrapping(2), 0),
+            ..prior_run
+        },
+        ..movement
+    };
+    with_starting_pose(base, approaching)
+}
+
 #[test]
 fn selected_population_commits_the_supplementary_turn_once() {
     use player::appearance::AppearanceContent as _;
@@ -1124,7 +1191,7 @@ fn selected_population_commits_the_supplementary_turn_once() {
     let SupplementaryFixture {
         mut room,
         mut video,
-        mut content,
+        content,
     } = supplementary_fixture(Some(fixture));
     let progress = Progress::default();
     let rules = rules();
@@ -1137,12 +1204,7 @@ fn selected_population_commits_the_supplementary_turn_once() {
     .unwrap();
     assert_eq!(room.station.supplementary.blocking().len(), 1);
     room.passage.doors = Doors::Play;
-    room.samus.movement.pose.facing = types::Facing::Right;
-    room.samus.movement.choices = player::movement::Choices::starting_in(room.samus.movement.pose);
-    room.samus.figure.pose = room.samus.movement.pose;
-    room.samus.movement.position.x = types::fixed(Wrapping(67), 0);
-    room.samus.movement.run.way = types::Side::Right;
-    room.samus.movement.run.speed = types::fixed(Wrapping(2), 0);
+    room.samus = approaching_shutter(&room.samus);
     let at = room.samus.movement.position.x;
 
     let inputs = inputs(types::button::RIGHT);
@@ -1166,13 +1228,19 @@ fn selected_population_commits_the_supplementary_turn_once() {
             .unwrap()
     };
     let mut live = admit(room.clone(), video.clone(), content.clone());
-    content.appearance = AppearanceContent::new(
-        Vec::new(),
-        content.appearance.paces().clone(),
-        *content.appearance.pulse_colours(),
-    )
-    .unwrap();
-    let mut refused = admit(room, video, content);
+    let incomplete = {
+        let base = content;
+        Content {
+            appearance: AppearanceContent::new(
+                Vec::new(),
+                base.appearance.paces().clone(),
+                *base.appearance.pulse_colours(),
+            )
+            .unwrap(),
+            ..base
+        }
+    };
+    let mut refused = admit(room, video, incomplete);
     let before = refused.save().unwrap();
     assert!(
         refused
