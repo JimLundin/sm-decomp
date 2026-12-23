@@ -7,7 +7,7 @@ use actors::population::placing::{PopulationColourSets, RidleyRoomColours};
 use data::assets::Rooms;
 use data::assets::actors::{Actors, FLYBY_TILE_ROW, GETAWAY_WALLS_TILE_ROW, SpriteRow};
 use data::assets::samus::palettes::SamusPalettes;
-use data::assets::world::{self, Door};
+use data::assets::world::{self, Door, PlacedDoor};
 use data::level::slope::{Shape, Slopes};
 use data::level::{BlockKind, ScrollArea};
 use data::plm::{PlmKind, PlmPopulation};
@@ -412,42 +412,71 @@ pub fn packed_slopes(
     room_width: u16,
 ) -> Result<PackedSlopes, ContentFault> {
     let width = NonZeroU16::new(room_width).ok_or(ContentFault::Geometry)?;
-    let mut slopes = Vec::new();
-    for (position, block) in level.iter().enumerate() {
-        let index = u16::try_from(position).map_err(|_| ContentFault::Geometry)?;
-        let BlockKind::Slope(mark) = block.kind else {
-            continue;
-        };
-        let at = Cell {
-            x: index % width,
-            y: index / width,
-        };
-        slopes.push(PackedSlope {
-            at,
+    level
+        .iter()
+        .enumerate()
+        .filter_map(|(position, block)| packed_slope(position, block.kind, width).transpose())
+        .collect::<Result<Vec<PackedSlope>, ContentFault>>()
+        .map(PackedSlopes)
+}
+
+fn packed_slope(
+    position: usize,
+    kind: BlockKind,
+    width: NonZeroU16,
+) -> Result<Option<PackedSlope>, ContentFault> {
+    let index = u16::try_from(position).map_err(|_| ContentFault::Geometry)?;
+    Ok(match kind {
+        BlockKind::Slope(mark) => Some(PackedSlope {
+            at: Cell {
+                x: index % width,
+                y: index / width,
+            },
             shape: ShapeNumber(mark.shape),
             flip: mark.flip(),
             flag: mark.bit5,
-        });
-    }
-    Ok(PackedSlopes(slopes))
+        }),
+        BlockKind::Air(_)
+        | BlockKind::SpikeAir(_)
+        | BlockKind::SpecialAir(_)
+        | BlockKind::ShootableAir(_)
+        | BlockKind::HorizontalExtension(_)
+        | BlockKind::UnusedAir(_)
+        | BlockKind::BombableAir(_)
+        | BlockKind::Solid(_)
+        | BlockKind::Door(_)
+        | BlockKind::Spike(_)
+        | BlockKind::Special(_)
+        | BlockKind::Shootable(_)
+        | BlockKind::VerticalExtension(_)
+        | BlockKind::Grapple(_)
+        | BlockKind::Bombable(_) => None,
+    })
 }
 
 pub fn room_content(room: &world::Room) -> Result<RoomContent, ContentFault> {
-    let mut rows = Vec::new();
-    for (index, door) in room.doors.iter().enumerate() {
-        let key = DoorPlace(u16::try_from(index).map_err(|_| ContentFault::Geometry)?);
-        if door.footprint.is_empty() {
-            continue;
-        }
-        rows.push(DoorExit {
+    let rows = room
+        .doors
+        .iter()
+        .enumerate()
+        .filter_map(|(position, door)| door_exit(position, door).transpose())
+        .collect::<Result<Vec<DoorExit>, ContentFault>>()?;
+    exits(rows)
+}
+
+fn door_exit(position: usize, door: &PlacedDoor) -> Result<Option<DoorExit>, ContentFault> {
+    let key = DoorPlace(u16::try_from(position).map_err(|_| ContentFault::Geometry)?);
+    if door.footprint.is_empty() {
+        Ok(None)
+    } else {
+        Ok(Some(DoorExit {
             key,
             exit: match door.exit {
                 Door::To(through) => DoorLeads::ToAnotherRoom(through),
                 Door::Nowhere => DoorLeads::Nowhere,
             },
-        });
+        }))
     }
-    exits(rows)
 }
 
 pub fn exits(doors: impl IntoIterator<Item = DoorExit>) -> Result<RoomContent, ContentFault> {
