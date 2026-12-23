@@ -53,30 +53,40 @@ impl Phase {
             name if name.starts_with("any-intro-") => Some(Mode::Intro),
             _ => None,
         };
-        if let Some(mode) = front_end {
-            let phase = super::screens::expected_mode(&record.wram, mode)?;
-            return match phase {
-                Mode::PowerOn => Ok(Self::PowerOn),
-                Mode::Title => Ok(Self::Title),
-                Mode::FileSelect => Ok(Self::FileSelect),
-                Mode::Options => Ok(Self::Options),
-                Mode::Intro => Ok(Self::Intro),
-                Mode::FlightToCeres => Ok(Self::FlightToCeres),
-                Mode::Arrival
-                | Mode::Rooms
-                | Mode::Blackout
-                | Mode::Station
-                | Mode::FlightToZebes
-                | Mode::LandingLoad => Err(data_failure(Some(frame), "recorded lag phase")),
-            };
+
+        match front_end {
+            Some(mode) => {
+                Self::front_end_phase(super::screens::expected_mode(&record.wram, mode)?, frame)
+            }
+            None => match super::word(&record.wram, source::GAME_STATE)? {
+                0x1f => Ok(Self::Arrival),
+                0x0b => Ok(Self::Passage),
+                0x21 => Ok(Self::Station),
+                0x22 => Ok(Self::FlightToZebes),
+                0x06 => Ok(Self::LandingLoad),
+                _ => Err(data_failure(Some(frame), "recorded lag phase")),
+            },
         }
-        match super::word(&record.wram, source::GAME_STATE)? {
-            0x1f => Ok(Self::Arrival),
-            0x0b => Ok(Self::Passage),
-            0x21 => Ok(Self::Station),
-            0x22 => Ok(Self::FlightToZebes),
-            0x06 => Ok(Self::LandingLoad),
-            _ => Err(data_failure(Some(frame), "recorded lag phase")),
+    }
+
+    fn front_end_phase(
+        phase: game::production::played::front_end::Mode,
+        frame: u64,
+    ) -> Result<Self, Outcome> {
+        use game::production::played::front_end::Mode;
+        match phase {
+            Mode::PowerOn => Ok(Self::PowerOn),
+            Mode::Title => Ok(Self::Title),
+            Mode::FileSelect => Ok(Self::FileSelect),
+            Mode::Options => Ok(Self::Options),
+            Mode::Intro => Ok(Self::Intro),
+            Mode::FlightToCeres => Ok(Self::FlightToCeres),
+            Mode::Arrival
+            | Mode::Rooms
+            | Mode::Blackout
+            | Mode::Station
+            | Mode::FlightToZebes
+            | Mode::LandingLoad => Err(data_failure(Some(frame), "recorded lag phase")),
         }
     }
 }
@@ -251,14 +261,14 @@ pub struct Counts {
 }
 
 fn ordered_cuts(frames: impl IntoIterator<Item = u64>) -> bool {
-    let mut previous = 0;
-    for frame in frames {
+    let step = |previous, frame| {
         if frame <= previous || frame > LAST {
-            return false;
+            None
+        } else {
+            Some(frame)
         }
-        previous = frame;
-    }
-    true
+    };
+    frames.into_iter().try_fold(0, step).is_some()
 }
 
 pub fn census(sources: &Sources) -> Result<Schedule, Outcome> {
