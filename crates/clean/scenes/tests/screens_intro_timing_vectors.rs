@@ -416,20 +416,25 @@ impl IntroRoomPlay for Room {
     }
 }
 
+impl RoomSound {
+    fn authored(name: &str) -> Self {
+        let cue = match name {
+            "actor" => CueId::SpinEnded,
+            "encounter" => CueId::ScrewAttackEnded,
+            other => panic!("unknown room offer {other}"),
+        };
+        Self {
+            offer: EffectOffer::usual(cue),
+            name: name.to_owned(),
+        }
+    }
+}
+
 fn room_sounds(names: &[String]) -> Vec<RoomSound> {
     names
         .iter()
-        .map(|name| {
-            let cue = match name.as_str() {
-                "actor" => CueId::SpinEnded,
-                "encounter" => CueId::ScrewAttackEnded,
-                other => panic!("unknown room offer {other}"),
-            };
-            RoomSound {
-                offer: EffectOffer::usual(cue),
-                name: name.clone(),
-            }
-        })
+        .map(String::as_str)
+        .map(RoomSound::authored)
         .collect()
 }
 
@@ -662,19 +667,19 @@ impl Shown {
     fn record(&self) -> PictureRecord {
         match self {
             Self::Prior(record) => *record,
-            Self::Published(frame) => PictureRecord {
-                colour: frame
-                    .room
-                    .as_ref()
-                    .and_then(art_of)
-                    .map(|art| art.colour)
-                    .or_else(|| opening_marker(frame)),
-                sprite: frame.room.as_ref().and_then(art_of).map(|art| art.sprite),
-                page: frame.scene.page.map(|page| page_number(page.script)),
-                text_cleared: Some(TextClear::observed(&frame.report)),
-                stage: Some(frame.scene.stage),
-                fade: Some(frame.scene.fade.get()),
-            },
+            Self::Published(frame) => {
+                let art = frame.room.as_ref().and_then(art_of);
+                PictureRecord {
+                    colour: art
+                        .map(|room_art| room_art.colour)
+                        .or_else(|| opening_marker(frame)),
+                    sprite: art.map(|room_art| room_art.sprite),
+                    page: frame.scene.page.map(|page| page_number(page.script)),
+                    text_cleared: Some(TextClear::observed(&frame.report)),
+                    stage: Some(frame.scene.stage),
+                    fade: Some(frame.scene.fade.get()),
+                }
+            }
         }
     }
 }
