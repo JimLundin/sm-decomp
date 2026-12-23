@@ -585,7 +585,12 @@ fn pair_words(pair: CheckPair) -> [u16; 2] {
     [pair.sum, pair.complement]
 }
 
-fn record_of(spec: &SlotSpec) -> SlotRecord {
+fn record_of(supplied: Option<&SlotSpec>) -> SlotRecord {
+    let blank = SlotSpec::default();
+    let spec = match supplied {
+        Some(authored) => authored,
+        None => &blank,
+    };
     let payload = match (&spec.words, &spec.run) {
         (Some(words), None) => payload_of(words.clone()),
         (None, Some(run)) => run_words(run),
@@ -600,14 +605,12 @@ fn record_of(spec: &SlotSpec) -> SlotRecord {
 }
 
 impl Setup {
-    fn spec(&self, slot: Slot) -> SlotSpec {
+    fn spec(&self, slot: Slot) -> Option<&SlotSpec> {
         match slot {
-            Slot::First => &self.slot_a,
-            Slot::Second => &self.slot_b,
-            Slot::Third => &self.slot_c,
+            Slot::First => self.slot_a.as_ref(),
+            Slot::Second => self.slot_b.as_ref(),
+            Slot::Third => self.slot_c.as_ref(),
         }
-        .clone()
-        .unwrap_or_default()
     }
 
     fn slot(&self) -> Slot {
@@ -618,7 +621,7 @@ impl Setup {
         let [slot_word, check_word] = self.selection.unwrap_or([u16::MAX, u16::MAX]);
         let fill = self.retained_fill.unwrap_or(0);
         Cartridge {
-            slots: EnumMap::from_fn(|slot| record_of(&self.spec(slot))),
+            slots: EnumMap::from_fn(|slot| record_of(self.spec(slot))),
             selection: RememberedSelection {
                 slot_word,
                 check_word,
