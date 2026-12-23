@@ -326,7 +326,7 @@ impl DoorProgram {
                 inputs: &inputs,
                 rules: &rules,
             };
-            let (expected, cues) = turn.expected_entrance(variant.kind(), phase);
+            let expected = turn.expected_entrance(variant.kind(), phase);
             let ran = program::run(cursor, self.rows(), &mut turn);
             let show = ran
                 .after
@@ -337,8 +337,8 @@ impl DoorProgram {
                 .filter(|event| matches!(event, Event::Signal(_)))
                 .count();
             matches!(show, Some(visible)
-                if visible.admits(variant) && visible.presentation.phase == expected)
-                && cue_count == cues
+                if visible.admits(variant) && visible.presentation.phase == expected.phase)
+                && cue_count == expected.cues
         })
     }
 
@@ -381,14 +381,15 @@ fn entrance_inputs(her_positions: [Pair<Px>; 2]) -> impl Iterator<Item = Inputs>
     let outcomes = [RidleyOutcome::Undefeated, RidleyOutcome::Defeated];
     [Stage::Calm, Stage::Getaway, Stage::Escape]
         .into_iter()
-        .flat_map(move |stage| outcomes.map(|ridley| (stage, ridley)))
-        .flat_map(move |(stage, ridley)| {
-            her_positions.map(|her| Inputs {
-                her,
-                stage,
-                ridley,
-                random: 0,
-                shake_frames_left: 0,
+        .flat_map(move |stage| {
+            outcomes.into_iter().flat_map(move |ridley| {
+                her_positions.map(|her| Inputs {
+                    her,
+                    stage,
+                    ridley,
+                    random: 0,
+                    shake_frames_left: 0,
+                })
             })
         })
 }
@@ -399,8 +400,13 @@ pub(super) struct DoorTurn<'a> {
     pub rules: &'a Rules,
 }
 
+struct DoorEntrance {
+    phase: Phase,
+    cues: usize,
+}
+
 impl DoorTurn<'_> {
-    fn expected_entrance(&self, kind: DoorKind, phase: Phase) -> (Phase, usize) {
+    fn expected_entrance(&self, kind: DoorKind, phase: Phase) -> DoorEntrance {
         let near = self.passes(DoorCondition::SamusNear);
         let cues = usize::from(phase == Phase::Closed && near);
         let next = match phase {
@@ -426,7 +432,7 @@ impl DoorTurn<'_> {
             Phase::Standing | Phase::Unseen => self.wall_phase(),
             Phase::Wall => Phase::Wall,
         };
-        (next, cues)
+        DoorEntrance { phase: next, cues }
     }
 
     fn first_phase(&self, kind: DoorKind) -> Phase {

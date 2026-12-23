@@ -20,8 +20,8 @@ use crate::colour::PaletteOwners;
 use crate::door::DoorProgram;
 use crate::population::contact::Her;
 use crate::population::roster::{
-    ActorAction, ActorTurn, ActorsFrame, FlybyRequests, FrameHit, FrameStart, HeadActor,
-    HerPresence, PlacedWalls, RoomActor, ShownColours, StationActor, StationActors,
+    ActorAction, ActorTurn, ActorsFrame, DoorRules, FlybyRequests, FrameHit, FrameStart, HeadActor,
+    HerPresence, PlacedWalls, RoomActor, ShownColours, StationActor, StationActors, StationTurn,
     WarningGlowUpdate,
 };
 use crate::population::rules::Rules;
@@ -84,13 +84,22 @@ pub fn take_population_turn(
     if start.presence == HerPresence::InPassage {
         inputs.contact = None;
     }
-    let (updated_actors, station) =
-        actors.take_turns(start, (rules, inputs.door_program), |at, actor, _, hit| {
+    let StationTurn {
+        actors: updated_actors,
+        frame: station,
+    } = actors.take_turns(
+        start,
+        DoorRules {
+            rules,
+            program: inputs.door_program,
+        },
+        |at, actor, _, hit| {
             if hit.is_some() {
                 inputs.contact = None;
             }
             actor_turn(at, actor, &inputs, rules)
-        })?;
+        },
+    )?;
     let overlay = station.overlay();
     let mut blocking = station.blocking.clone();
     let mut sound_offers = PopulationSoundOffers {

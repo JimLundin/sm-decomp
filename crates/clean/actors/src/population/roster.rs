@@ -288,6 +288,22 @@ pub struct ActorsFrame {
     pub random: u16,
 }
 
+pub(super) struct DoorRules<'a> {
+    pub(super) rules: &'a Rules,
+    pub(super) program: &'a DoorProgram,
+}
+
+pub(super) struct StationTurn {
+    pub(super) actors: StationActors,
+    pub(super) frame: ActorsFrame,
+}
+
+struct TurnOffer<'a, F> {
+    start: &'a FrameStart,
+    doors: DoorRules<'a>,
+    address: F,
+}
+
 impl ActorsFrame {
     pub fn colours(&self) -> impl Iterator<Item = &ShownColours> + '_ {
         self.turns.iter().flat_map(|turn| turn.colours.iter())
@@ -352,18 +368,18 @@ impl ActorsFrame {
 
     fn offer(
         &self,
-        (at, actor): (Slot, &mut StationActor),
-        start: &FrameStart,
-        ((rules, door_program), turn_actor): (
-            (&Rules, &DoorProgram),
-            &mut impl FnMut(Slot, &mut StationActor, u16, Option<FrameHit>) -> Option<ActorTurn>,
-        ),
+        at: Slot,
+        actor: &mut StationActor,
+        offer: &mut TurnOffer<
+            '_,
+            impl FnMut(Slot, &mut StationActor, u16, Option<FrameHit>) -> Option<ActorTurn>,
+        >,
     ) -> Option<ActorTurn> {
         let StationActor::Room(RoomActor::Door(door)) = actor else {
-            return turn_actor(at, actor, self.random, self.hit);
+            return (offer.address)(at, actor, self.random, self.hit);
         };
-        let inputs = self.door_inputs(start);
-        let run = door.run(&inputs, rules, door_program)?;
+        let inputs = self.door_inputs(offer.start);
+        let run = door.run(&inputs, offer.doors.rules, offer.doors.program)?;
         *door = run.door;
         Some(ActorTurn::new(
             at,
@@ -695,17 +711,21 @@ impl StationActors {
         door_rules: (&Rules, &DoorProgram),
         mut turn_actor: impl FnMut(Slot, &StationActor, u16) -> Option<ActorTurn>,
     ) -> Option<(Self, ActorsFrame)> {
-        self.take_turns(start, door_rules, |at, actor, random, _| {
-            turn_actor(at, actor, random)
-        })
+        let (rules, program) = door_rules;
+        self.take_turns(
+            start,
+            DoorRules { rules, program },
+            |at, actor, random, _| turn_actor(at, actor, random),
+        )
+        .map(|turn| (turn.actors, turn.frame))
     }
 
     pub(super) fn take_turns(
         &self,
         start: &FrameStart,
-        door_rules: (&Rules, &DoorProgram),
+        door_rules: DoorRules<'_>,
         mut turn_actor: impl FnMut(Slot, &mut StationActor, u16, Option<FrameHit>) -> Option<ActorTurn>,
-    ) -> Option<(Self, ActorsFrame)> {
+    ) -> Option<StationTurn> {
         let mut candidate = self.clone();
         candidate.warning_takes_his_place();
         let mut free = candidate.slots.free();
@@ -713,16 +733,20 @@ impl StationActors {
             turns: Vec::new(),
             shake: None,
             hit: None,
-            blocking: self.blocking(door_rules.0, door_rules.1),
+            blocking: self.blocking(door_rules.rules, door_rules.program),
             goal: None,
             flyby: None,
             progress: start.progress,
             random: start.random,
         };
         let mut complete = Some(());
+        let mut offer = TurnOffer {
+            start,
+            doors: door_rules,
+            address: &mut turn_actor,
+        };
         candidate.slots.take_turns(|at, mut actor| {
-            let turn = complete
-                .and_then(|()| frame.offer((at, &mut actor), start, (door_rules, &mut turn_actor)));
+            let turn = complete.and_then(|()| frame.offer(at, &mut actor, &mut offer));
             complete = turn.as_ref().map(|_| ());
             let arrivals =
                 turn.and_then(|arrival_turn| frame.fold(arrival_turn, start.presence, &mut free));
@@ -732,7 +756,10 @@ impl StationActors {
             }
         });
         complete?;
-        Some((candidate, frame))
+        Some(StationTurn {
+            actors: candidate,
+            frame,
+        })
     }
 
     pub fn leave(&mut self) {
