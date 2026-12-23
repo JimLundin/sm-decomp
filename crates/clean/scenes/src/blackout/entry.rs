@@ -21,12 +21,13 @@ impl ElevatorReach {
     pub const FULL_HOLD: u8 = WaitPasses::WHOLE.get();
 
     pub fn wait(self, light: ScreenLight) -> Result<WaitPasses, AdmissionFault> {
-        if !matches!(light, ScreenLight::Lit(level) if level != Level::BLACK) {
-            return Err(AdmissionFault::Light);
+        if matches!(light, ScreenLight::Lit(level) if level != Level::BLACK) {
+            WaitPasses::new(self.hold)
+                .filter(|wait| *wait == WaitPasses::WHOLE)
+                .ok_or(AdmissionFault::Hold)
+        } else {
+            Err(AdmissionFault::Light)
         }
-        WaitPasses::new(self.hold)
-            .filter(|wait| *wait == WaitPasses::WHOLE)
-            .ok_or(AdmissionFault::Hold)
     }
 }
 
@@ -46,20 +47,19 @@ pub struct AdmissionRefused {
 
 impl ElevatorEntry {
     pub fn admit(self) -> Result<BlackoutState, Box<AdmissionRefused>> {
-        let wait = match self.reach.wait(self.light) {
-            Ok(wait) => wait,
-            Err(fault) => return Err(Box::new(AdmissionRefused { entry: self, fault })),
-        };
-        Ok(BlackoutState {
-            phase: BlackoutPhase::Hold(wait),
-            light: self.light,
-            published: self.published,
-            pass: WorkPass::Prepared(self.picture),
-            timer: BlackoutTimer {
-                time: self.reach.countdown,
-                activity: TimerActivity::Active,
-            },
-            shaft: ShaftStage::Rotating,
-        })
+        match self.reach.wait(self.light) {
+            Ok(wait) => Ok(BlackoutState {
+                phase: BlackoutPhase::Hold(wait),
+                light: self.light,
+                published: self.published,
+                pass: WorkPass::Prepared(self.picture),
+                timer: BlackoutTimer {
+                    time: self.reach.countdown,
+                    activity: TimerActivity::Active,
+                },
+                shaft: ShaftStage::Rotating,
+            }),
+            Err(fault) => Err(Box::new(AdmissionRefused { entry: self, fault })),
+        }
     }
 }
