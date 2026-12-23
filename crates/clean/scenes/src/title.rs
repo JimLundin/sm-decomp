@@ -92,18 +92,17 @@ mod end {
         rules: Rules,
         frame_end: &FrameEnd,
     ) -> Result<TitleReport, UnsupportedStage> {
+        let finished = finished(frame_end);
         let mut report = TitleReport {
-            state,
+            state: if finished.is_empty() {
+                still_working(state)?
+            } else {
+                state
+            },
             music: Vec::new(),
         };
-        let finished = finished(frame_end);
-        if finished.is_empty() {
-            report.state = still_working(state)?;
-        }
         for pressed in finished {
-            let work = finish_work(report.state, rules, pressed)?;
-            report.state = work.state;
-            report.music.extend(work.music);
+            finish(&mut report.state, rules, pressed, &mut report.music)?;
         }
         Ok(report)
     }
@@ -132,22 +131,32 @@ mod end {
         pressed: &Set<ControllerButton>,
     ) -> Result<TitleReport, UnsupportedStage> {
         let mut music = Vec::new();
+        finish(&mut state, rules, pressed, &mut music)?;
+        Ok(TitleReport { state, music })
+    }
+
+    fn finish(
+        state: &mut TitleState,
+        rules: Rules,
+        pressed: &Set<ControllerButton>,
+        music: &mut Vec<MusicRequest>,
+    ) -> Result<(), UnsupportedStage> {
         match state.stage {
             TitleStage::Begun => state.stage = TitleStage::Loading,
-            TitleStage::Loading => finish_load(&mut state, &mut music, rules, pressed),
-            TitleStage::SkipDimming => skip_dim(&mut state, &mut music, rules),
+            TitleStage::Loading => finish_load(state, music, rules, pressed),
+            TitleStage::SkipDimming => skip_dim(state, music, rules),
             TitleStage::Preparing => state.stage = TitleStage::Brightening,
-            TitleStage::Brightening => brighten(&mut state, rules),
-            TitleStage::TitleScreen { countdown } => wait(&mut state, rules, countdown, pressed),
+            TitleStage::Brightening => brighten(state, rules),
+            TitleStage::TitleScreen { countdown } => wait(state, rules, countdown, pressed),
             TitleStage::Leaving {
                 countdown,
                 next_dim,
-            } => leave(&mut state, rules, countdown, next_dim),
+            } => leave(state, rules, countdown, next_dim),
             TitleStage::OpeningPlays | TitleStage::DemoBegins | TitleStage::FileSelectBegins => {
                 return Err(UnsupportedStage);
             }
         }
-        Ok(TitleReport { state, music })
+        Ok(())
     }
 
     const fn finished(frame_end: &FrameEnd) -> &[Set<ControllerButton>] {
