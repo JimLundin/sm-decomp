@@ -12,7 +12,6 @@ use actors::shaft::rotation::{
     EarlierShaftPose, ElevatorLock, ShaftPlacement, ShaftRotation, ShaftRotationMode, TiltSample,
     TiltTrack, turn_shaft,
 };
-use core::num::Wrapping;
 use types::ceres_shaft::ShaftView;
 use types::{Pair, Parts as _, Side, VerticalSpeed};
 
@@ -44,8 +43,6 @@ impl EscapeShaft {
     const CENTRE_SAMPLE: usize = data::assets::shaft::ROTATION_SAMPLES / 2;
 
     pub(super) fn place(entry: &crate::production::shaft_entry::View) -> Result<Self, Fault> {
-        let transform = entry.transform();
-        let [x, y] = transform.centre;
         let next = Self::CENTRE_SAMPLE
             .checked_add_signed(isize::from(entry.rotation.sample))
             .filter(|&index| index < data::assets::shaft::ROTATION_SAMPLES)
@@ -57,13 +54,7 @@ impl EscapeShaft {
                 next,
                 direction: crate::production::systems::shaft_picture::tilt(entry.rotation.reverse),
                 hold: entry.rotation.hold,
-                view: ShaftView {
-                    matrix: transform.matrix,
-                    pivot: Pair {
-                        x: Wrapping(x.cast_unsigned()),
-                        y: Wrapping(y.cast_unsigned()),
-                    },
-                },
+                view: entry.room.transform,
             },
             locked: ElevatorAtStart::Unlocked,
         })

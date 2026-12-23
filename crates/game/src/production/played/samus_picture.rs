@@ -5,7 +5,7 @@ use player::appearance::{
     PassageDrawing, RotatingView, ShaftView, TimedSpecialColour,
 };
 use player::health::PlayedFrame;
-use types::{Pair, Parity, Position};
+use types::{Parity, Position};
 
 use super::{Content, Fault, State};
 use crate::production::played::Inputs;
@@ -45,19 +45,15 @@ pub(super) struct OrdinaryBodyFrame<'a> {
 }
 
 impl State {
-    fn rotating_view(&self) -> Option<RotatingView> {
+    const fn rotating_view(&self) -> Option<RotatingView> {
         let view = self.passage.room.entry.view;
         let true = view.affine() else {
             return None;
         };
-        let transform = view.transform();
+        let transform = view.room.transform;
         let [diagonal, cross, ..] = transform.matrix;
-        let [x, y] = transform.centre;
         Some(RotatingView {
-            pivot: Pair {
-                x: core::num::Wrapping(x.cast_unsigned()),
-                y: core::num::Wrapping(y.cast_unsigned()),
-            },
+            pivot: transform.pivot,
             view: ShaftView { diagonal, cross },
         })
     }
@@ -113,8 +109,10 @@ impl State {
         if content.samus_uploads.is_none() {
             return Ok(None);
         }
-        let mut her = self.samus.held();
-        her.samus = samus;
+        let her = PlayerReport {
+            samus,
+            ..self.samus.held()
+        };
         let drawing = PassageDrawing {
             body: her.body_drawing(camera, self.rotating_view()),
             flicker: OrdinaryBodyDraw {
