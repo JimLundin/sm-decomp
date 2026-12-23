@@ -6,7 +6,7 @@ use data::assets::samus::{
     body::{Standing, StandingStripId},
 };
 use data::spritemap::{SpriteAttributes, SpriteSize};
-use player::appearance::{BodyRow, ElevatorBody, ObjectSize};
+use player::appearance::{BodyPlacement, BodyRow, ElevatorBody, ObjectSize, ScreenPoint};
 use render::budget;
 use render::sprite::SpriteLayer;
 use types::Pair;
@@ -16,37 +16,11 @@ pub(crate) fn queue(
     body: &ElevatorBody<&StandingStripId>,
     art: &Standing,
 ) -> Result<(), Fault> {
-    let start = usize::from(batch.sprites.0);
+    let budget::SlotsUsed(used) = batch.sprites;
+    let start = usize::from(used);
     let end = start.saturating_add(body.placements.len());
     let draw = SpriteDraw {
-        pieces: body
-            .placements
-            .iter()
-            .map(|piece| {
-                let at = piece.position.0;
-                let style = piece.style;
-                let low = |pixels: i64| {
-                    let [a, b, c, d, ..] = pixels.to_le_bytes();
-                    i32::from_le_bytes([a, b, c, d])
-                };
-                SpritePiece {
-                    at: Pair {
-                        x: low(at.x),
-                        y: low(at.y),
-                    },
-                    look: SpriteAttributes {
-                        tile: style.tile,
-                        palette: style.palette,
-                        priority: style.priority,
-                        flip: style.flip,
-                    },
-                    placing: Placing::Mapped(match style.size {
-                        ObjectSize::Small => SpriteSize::Small,
-                        ObjectSize::Large => SpriteSize::Large,
-                    }),
-                }
-            })
-            .collect(),
+        pieces: body.placements.iter().map(standing_piece).collect(),
     };
     let strips = StandingStrips {
         upper_first: body.strips[BodyRow::UpperFirst].copied(),
@@ -65,6 +39,32 @@ pub(crate) fn queue(
         .map_err(Fault::Sprites)?;
     batch.standing_strips = strips;
     Ok(())
+}
+
+const fn standing_piece(piece: &BodyPlacement) -> SpritePiece {
+    let ScreenPoint(at) = piece.position;
+    let style = piece.style;
+    SpritePiece {
+        at: Pair {
+            x: low_pixels(at.x),
+            y: low_pixels(at.y),
+        },
+        look: SpriteAttributes {
+            tile: style.tile,
+            palette: style.palette,
+            priority: style.priority,
+            flip: style.flip,
+        },
+        placing: Placing::Mapped(match style.size {
+            ObjectSize::Small => SpriteSize::Small,
+            ObjectSize::Large => SpriteSize::Large,
+        }),
+    }
+}
+
+const fn low_pixels(pixels: i64) -> i32 {
+    let [a, b, c, d, ..] = pixels.to_le_bytes();
+    i32::from_le_bytes([a, b, c, d])
 }
 
 pub(crate) struct StandingUploads<T> {
