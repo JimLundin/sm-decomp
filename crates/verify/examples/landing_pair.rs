@@ -93,33 +93,59 @@ impl Source {
     }
 }
 
-fn observe(source: &mut Source, cache: &mut Cache, server: Sha256) -> Result<(), Box<dyn Error>> {
-    let recorder = cache.recorder();
-    source.lsnes_sha256 = Some(recorder.lsnes.to_string());
-    source.recorded_server_sha256 = Some(recorder.server.to_string());
-    if recorder.server != server {
-        source.failure = Some(Failure::RecorderServer);
-        return Ok(());
-    }
+impl Source {
+    fn observe(&mut self, cache: &mut Cache, server: Sha256) -> Result<(), Box<dyn Error>> {
+        let recorder = cache.recorder();
+        self.lsnes_sha256 = Some(recorder.lsnes.to_string());
+        self.recorded_server_sha256 = Some(recorder.server.to_string());
+        if recorder.server != server {
+            self.failure = Some(Failure::RecorderServer);
+            return Ok(());
+        }
 
-    let watched = cache.watched();
-    let missing_watch: Vec<u32> = REQUIRED_WATCH
-        .into_iter()
-        .filter(|pc| !watched.contains(pc))
-        .collect();
-    source.watched = Some(watched.to_vec());
-    if !source.missing_watch.insert(missing_watch).is_empty() {
-        source.failure = Some(Failure::MissingWatch);
-        return Ok(());
+        let watched = cache.watched();
+        let missing_watch: Vec<u32> = REQUIRED_WATCH
+            .into_iter()
+            .filter(|pc| !watched.contains(pc))
+            .collect();
+        self.watched = Some(watched.to_vec());
+        if !self.missing_watch.insert(missing_watch).is_empty() {
+            self.failure = Some(Failure::MissingWatch);
+            return Ok(());
+        }
+        let LandingEvidence {
+            checked_through_cut,
+            landing,
+            failure,
+        } = scan_landing(cache, self.expected_cut)?;
+        self.checked_through_cut = checked_through_cut;
+        self.landing = landing;
+        self.failure = failure;
+        Ok(())
     }
+}
 
+struct LandingEvidence {
+    checked_through_cut: Option<u64>,
+    landing: Option<Landing>,
+    failure: Option<Failure>,
+}
+
+fn scan_landing(
+    cache: &mut Cache,
+    expected_landing: u64,
+) -> Result<LandingEvidence, Box<dyn Error>> {
+    let mut checked_through_cut = None;
     for (expected_cut, record) in (0..).zip(cache.records()) {
         let (cut, observed) = record?;
         if cut.0 != expected_cut {
-            source.failure = Some(Failure::CutCoverage);
-            return Ok(());
+            return Ok(LandingEvidence {
+                checked_through_cut,
+                landing: None,
+                failure: Some(Failure::CutCoverage),
+            });
         }
-        source.checked_through_cut = Some(cut.0);
+        checked_through_cut = Some(cut.0);
         if !observed.hits.iter().any(|hit| hit.pc == UPRIGHT_ENTRY) {
             continue;
         }
@@ -141,12 +167,17 @@ fn observe(source: &mut Source, cache: &mut Cache, server: Sha256) -> Result<(),
                 Cut::NmiStillRunning { .. } => CutCompletion::NmiStillRunning,
             },
         };
-        source.failure = landing.failure(source.expected_cut);
-        source.landing = Some(landing);
-        return Ok(());
+        return Ok(LandingEvidence {
+            checked_through_cut,
+            failure: landing.failure(expected_landing),
+            landing: Some(landing),
+        });
     }
-    source.failure = Some(Failure::UprightEntryAbsent);
-    Ok(())
+    Ok(LandingEvidence {
+        checked_through_cut,
+        landing: None,
+        failure: Some(Failure::UprightEntryAbsent),
+    })
 }
 
 #[derive(PartialEq, Eq, Serialize)]
@@ -262,12 +293,8 @@ fn compare(root: &Path, lock: &Lock, recipe: Recipe) -> Result<Receipt, Box<dyn 
 
     if definition_failure.is_none() {
         let server = lock.header.oracle.server;
-        observe(&mut control, &mut Cache::open(root, control_row)?, server)?;
-        observe(
-            &mut candidate,
-            &mut Cache::open(root, candidate_row)?,
-            server,
-        )?;
+        control.observe(&mut Cache::open(root, control_row)?, server)?;
+        candidate.observe(&mut Cache::open(root, candidate_row)?, server)?;
     }
     let start_failure = if control_row.start == candidate_row.start
         && control_row.seed_record == candidate_row.seed_record
