@@ -14,17 +14,59 @@ const BANK: u8 = 0xa6;
 const WINGS: u16 = 0xdb02;
 const TIPS: u16 = 0xdcba;
 
-const BODIES: [(RidleyLook, u16, u16); 5] = [
-    (RidleyLook::Rest, 0xe983, 0xe9a5),
-    (RidleyLook::Open, 0xe9c7, 0xea0b),
-    (RidleyLook::Wide, 0xe9e9, 0xea2d),
-    (RidleyLook::TakeOff1, 0xea4f, 0xea93),
-    (RidleyLook::TakeOff2, 0xea71, 0xeab5),
+#[derive(Clone, Copy)]
+struct BodyMaps {
+    look: RidleyLook,
+    left: u16,
+    right: u16,
+}
+
+#[derive(Clone, Copy)]
+struct BabyMap {
+    look: BabyLook,
+    offset: u16,
+}
+
+const BODIES: [BodyMaps; 5] = [
+    BodyMaps {
+        look: RidleyLook::Rest,
+        left: 0xe983,
+        right: 0xe9a5,
+    },
+    BodyMaps {
+        look: RidleyLook::Open,
+        left: 0xe9c7,
+        right: 0xea0b,
+    },
+    BodyMaps {
+        look: RidleyLook::Wide,
+        left: 0xe9e9,
+        right: 0xea2d,
+    },
+    BodyMaps {
+        look: RidleyLook::TakeOff1,
+        left: 0xea4f,
+        right: 0xea93,
+    },
+    BodyMaps {
+        look: RidleyLook::TakeOff2,
+        left: 0xea71,
+        right: 0xeab5,
+    },
 ];
-const BABIES: [(BabyLook, u16); 3] = [
-    (BabyLook::First, 0xbffd),
-    (BabyLook::Second, 0xc018),
-    (BabyLook::Third, 0xc033),
+const BABIES: [BabyMap; 3] = [
+    BabyMap {
+        look: BabyLook::First,
+        offset: 0xbffd,
+    },
+    BabyMap {
+        look: BabyLook::Second,
+        offset: 0xc018,
+    },
+    BabyMap {
+        look: BabyLook::Third,
+        offset: 0xc033,
+    },
 ];
 
 pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
@@ -32,14 +74,19 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     let mut contacts = ContactFamily::default();
     let mut bodies = EnumMap::default();
     let mut right = EnumMap::default();
-    for (look, left, other) in BODIES {
+    for BodyMaps {
+        look,
+        left,
+        right: other,
+    } in BODIES
+    {
         bodies[look] = extended(read, Place::new(BANK, left), 4, &mut contacts)?;
         right[look] = extended(read, Place::new(BANK, other), 4, &mut contacts)?;
     }
     let front = extended(read, Place::new(BANK, 0xead7), 1, &mut contacts)?;
     let baby = read.record("Ceres Ridley baby");
     let mut babies = EnumMap::from_fn(|_| SpriteFigure::EMPTY);
-    for (look, offset) in BABIES {
+    for BabyMap { look, offset } in BABIES {
         let simple = baby.spritemap(Place::new(BANK, offset))?;
         if simple.entries.len() != 5 {
             return Err(baby.refused(Why::Layout));

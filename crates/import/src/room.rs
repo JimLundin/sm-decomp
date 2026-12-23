@@ -60,10 +60,25 @@ impl RoomMap {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct BossBits(pub u8);
 
-const BOSS_KINDS: [(u8, BossKind); 3] = [
-    (1, BossKind::MainBoss),
-    (2, BossKind::MiniBoss),
-    (4, BossKind::Torizo),
+#[derive(Clone, Copy)]
+struct BossFlag {
+    bit: u8,
+    kind: BossKind,
+}
+
+const BOSS_KINDS: [BossFlag; 3] = [
+    BossFlag {
+        bit: 1,
+        kind: BossKind::MainBoss,
+    },
+    BossFlag {
+        bit: 2,
+        kind: BossKind::MiniBoss,
+    },
+    BossFlag {
+        bit: 4,
+        kind: BossKind::Torizo,
+    },
 ];
 
 impl BossBits {
@@ -71,15 +86,15 @@ impl BossBits {
 
     #[must_use]
     pub fn kinds(self) -> Option<Set<BossKind>> {
-        let known = BOSS_KINDS.iter().fold(0, |all, &(bit, _)| all | bit);
+        let known = BOSS_KINDS.iter().fold(0, |all, row| all | row.bit);
         if self.0 & !known != 0 {
             return None;
         }
         Some(
             BOSS_KINDS
                 .into_iter()
-                .filter(|&(bit, _)| self.0 & bit != 0)
-                .map(|(_, kind)| kind)
+                .filter(|row| self.0 & row.bit != 0)
+                .map(|row| row.kind)
                 .collect(),
         )
     }

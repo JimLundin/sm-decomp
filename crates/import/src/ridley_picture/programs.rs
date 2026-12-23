@@ -98,8 +98,8 @@ fn show(
     let frame = list.frame()?;
     let look = BODIES
         .into_iter()
-        .find(|(_, left, _)| *left == frame.picture.offset)
-        .map(|(look, _, _)| look)
+        .find(|entry| entry.left == frame.picture.offset)
+        .map(|entry| entry.look)
         .ok_or_else(|| read.refused(Why::Unknown))?;
     Ok(Step::Show {
         shows: RidleyPictureShow { look, roaring },
@@ -191,8 +191,8 @@ fn baby_show(
     let frame = list.frame()?;
     let look = BABIES
         .into_iter()
-        .find(|(_, source)| *source == frame.picture.offset)
-        .map(|(look, _)| look)
+        .find(|entry| entry.offset == frame.picture.offset)
+        .map(|entry| entry.look)
         .ok_or_else(|| read.refused(Why::Unknown))?;
     Ok(Step::Show {
         shows: BabyShow { figure, look },

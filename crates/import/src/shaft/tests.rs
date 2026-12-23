@@ -17,7 +17,7 @@ fn station_assets_preserve_order_and_signed_coefficients() {
     image[rotation_at..rotation_at + 6].copy_from_slice(&[2, 1, 254, 255, 0, 1]);
     image[platform_at..platform_at + 8].copy_from_slice(&[1, 2, 3, 4, 8, 7, 6, 5]);
     image[overlay_at] = 0x42;
-    for (_, offset, pieces) in OVERLAY_FIGURES {
+    for super::OverlayFigure { offset, pieces, .. } in OVERLAY_FIGURES {
         write_test_words(
             &mut image,
             RomAddress::new(DOOR_BANK, offset),
@@ -74,7 +74,14 @@ fn the_overlay_program_imports_the_alternate_figure_and_checks_the_loop() {
     let mut image = vec![0; Rom::SIZE];
     let at = RomAddress::new(DOOR_BANK, OVERLAY_LIST);
     let show = at.advance(2).unwrap();
-    let [_, (alternate, alternate_map, _)] = OVERLAY_FIGURES;
+    let [
+        _,
+        super::OverlayFigure {
+            id: alternate,
+            offset: alternate_map,
+            ..
+        },
+    ] = OVERLAY_FIGURES;
     let words = |loop_target| [0xf68b, 7, alternate_map, 0x80ed, loop_target];
     write_test_words(&mut image, at, &words(show.offset));
     let program = overlay_program(Lorom::new(&image)).unwrap();
@@ -93,7 +100,15 @@ fn the_overlay_program_imports_the_alternate_figure_and_checks_the_loop() {
 #[test]
 fn the_pad_rows_accept_authored_holds_and_reject_a_control_as_a_hold() {
     let mut image = vec![0; Rom::SIZE];
-    let [(first, first_map), (_, second_map)] = PAD_FIGURES;
+    let [
+        super::PadFigure {
+            look: first,
+            offset: first_map,
+        },
+        super::PadFigure {
+            offset: second_map, ..
+        },
+    ] = PAD_FIGURES;
     let at = RomAddress::new(PAD_BANK, PAD_LIST);
     for offset in [first_map, second_map] {
         write_test_words(&mut image, RomAddress::new(PAD_ART_BANK, offset), &[4]);

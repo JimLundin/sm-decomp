@@ -121,7 +121,7 @@ fn block_allowance(
     opcode: u16,
     scripts: &[u16],
 ) -> Result<CueAllowance, Refused> {
-    let (group, allowance) = block_dispatch(read, opcode)?;
+    let Enqueue { group, allowance } = block_dispatch(read, opcode)?;
     if group != alias.group {
         return Err(read.refused(Why::Layout));
     }
@@ -139,24 +139,43 @@ const LOAD_INDEXED_Y: u8 = 0xb9;
 const STORE_LONG: u8 = 0x8f;
 const CALL_LONG: u8 = 0x22;
 const QUEUE_BANK: u8 = 0x80;
-const QUEUE_ENTRIES: [(SoundGroup, u16); 3] = [
-    (SoundGroup::Action, 0x9021),
-    (SoundGroup::Ambient, 0x90a3),
-    (SoundGroup::Contact, 0x9125),
+struct QueueEntry {
+    group: SoundGroup,
+    start: u16,
+}
+
+const QUEUE_ENTRIES: [QueueEntry; 3] = [
+    QueueEntry {
+        group: SoundGroup::Action,
+        start: 0x9021,
+    },
+    QueueEntry {
+        group: SoundGroup::Ambient,
+        start: 0x90a3,
+    },
+    QueueEntry {
+        group: SoundGroup::Contact,
+        start: 0x9125,
+    },
 ];
+
+struct Enqueue {
+    group: SoundGroup,
+    allowance: CueAllowance,
+}
 const ALLOWANCE_ENTRIES: [u16; 5] = [0, 0x0a, 0x14, 0x1e, 0x28];
 const ALLOWANCE_LOAD: usize = 6;
 
-fn read_enqueue(read: Reader<'_>, at: Place) -> Result<(SoundGroup, CueAllowance), Refused> {
+fn read_enqueue(read: Reader<'_>, at: Place) -> Result<Enqueue, Refused> {
     let [opcode, low, high, bank] = read.array(at)?;
     if opcode != CALL_LONG || bank != QUEUE_BANK {
         return Err(read.refused(Why::Unknown));
     }
     let target = address_from_long([low, high, bank]);
-    let (group, _) = QUEUE_ENTRIES
+    let QueueEntry { group, .. } = QUEUE_ENTRIES
         .into_iter()
-        .find(|&(_, start)| {
-            matches!(target.offset.checked_sub(start), Some(relative) if ALLOWANCE_ENTRIES.contains(&relative))
+        .find(|entry| {
+            matches!(target.offset.checked_sub(entry.start), Some(relative) if ALLOWANCE_ENTRIES.contains(&relative))
         })
         .ok_or_else(|| read.refused(Why::Unknown))?;
     let [instruction, count] = read.array(read.advance(target, ALLOWANCE_LOAD)?)?;
@@ -164,7 +183,7 @@ fn read_enqueue(read: Reader<'_>, at: Place) -> Result<(SoundGroup, CueAllowance
         return Err(read.refused(Why::Unknown));
     }
     let allowance = CueAllowance::from_count(count).map_err(|_| read.refused(Why::Range))?;
-    Ok((group, allowance))
+    Ok(Enqueue { group, allowance })
 }
 
 fn before(read: Reader<'_>, at: Place, bytes: u16) -> Result<Place, Refused> {
@@ -199,7 +218,7 @@ fn read_call(
             read.word(Place::new(bank, table))?
         }
     };
-    let (group, allowance) = read_enqueue(read, call)?;
+    let Enqueue { group, allowance } = read_enqueue(read, call)?;
     if cue != u16::from(alias.byte) || group != alias.group {
         Err(read.refused(Why::Unknown))
     } else {
@@ -230,7 +249,7 @@ const FIRST_BLOCK_SOUND: u16 = 0x8c07;
 const LAST_BLOCK_SOUND: u16 = 0x8c85;
 const BLOCK_SOUND_STRIDE: u16 = 9;
 
-fn block_dispatch(read: Reader<'_>, opcode: u16) -> Result<(SoundGroup, CueAllowance), Refused> {
+fn block_dispatch(read: Reader<'_>, opcode: u16) -> Result<Enqueue, Refused> {
     let wrapper = Place::new(BLOCK_BANK, opcode);
     if read.operand(wrapper, LOAD_INDEXED_Y)? != 0 {
         Err(read.refused(Why::Unknown))
@@ -255,7 +274,7 @@ pub(crate) fn block_offer(
     {
         return Ok(None);
     }
-    let (group, _) = block_dispatch(read, opcode)?;
+    let Enqueue { group, .. } = block_dispatch(read, opcode)?;
     let byte = block_number(read, at)?;
     let cue = cue_for_native(group, byte).ok_or_else(|| read.refused(Why::Unknown))?;
     cue_source(cue)

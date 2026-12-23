@@ -14,16 +14,41 @@ const OVERLAY_RADIUS: RomAddress = RomAddress::new(0xa0, 0xe247);
 const OVERLAY: RomAddress = RomAddress::new(0xb0, 0xc400);
 const DOOR_BANK: u8 = 0xa6;
 const OVERLAY_LIST: u16 = 0xf610;
-const OVERLAY_FIGURES: [(FigureId, u16, usize); 2] = [
-    (FigureId(1), 0xf921, 12),
-    (FigureId(2), crate::actors::LEFT_CLOSED_FIGURE, 8),
+struct OverlayFigure {
+    id: FigureId,
+    offset: u16,
+    pieces: usize,
+}
+
+const OVERLAY_FIGURES: [OverlayFigure; 2] = [
+    OverlayFigure {
+        id: FigureId(1),
+        offset: 0xf921,
+        pieces: 12,
+    },
+    OverlayFigure {
+        id: FigureId(2),
+        offset: crate::actors::LEFT_CLOSED_FIGURE,
+        pieces: 8,
+    },
 ];
 const PAD_BANK: u8 = 0x86;
 const PAD_ART_BANK: u8 = 0x8d;
 const PAD_LIST: u16 = 0xa28d;
-const PAD_FIGURES: [(AlternatingLook, u16); 2] = [
-    (AlternatingLook::First, 0xb1ba),
-    (AlternatingLook::Second, 0xb1d0),
+struct PadFigure {
+    look: AlternatingLook,
+    offset: u16,
+}
+
+const PAD_FIGURES: [PadFigure; 2] = [
+    PadFigure {
+        look: AlternatingLook::First,
+        offset: 0xb1ba,
+    },
+    PadFigure {
+        look: AlternatingLook::Second,
+        offset: 0xb1d0,
+    },
 ];
 const PLATFORM: RomAddress = RomAddress::new(0xa6, 0xf918);
 const ROTATION: RomAddress = RomAddress::new(0x89, 0xad5f);
@@ -71,13 +96,13 @@ pub fn import(rom: Lorom<'_>) -> Result<Shaft, Refused> {
 
 fn overlays(rom: Lorom<'_>) -> Result<[(FigureId, SpriteFigure); 2], Refused> {
     let read = Reader::new(rom, "shaft overlay figures");
-    let [whole, alternate] = OVERLAY_FIGURES.map(|(key, offset, pieces)| {
+    let [whole, alternate] = OVERLAY_FIGURES.map(|OverlayFigure { id, offset, pieces }| {
         let map = read.spritemap(RomAddress::new(DOOR_BANK, offset))?;
         if map.entries.len() != pieces {
             return Err(read.refused(Why::Layout));
         }
         Ok((
-            key,
+            id,
             map.wrapping_figure()
                 .ok_or_else(|| read.refused(Why::Range))?,
         ))
@@ -94,8 +119,8 @@ pub fn overlay_program(rom: Lorom<'_>) -> Result<OverlayProgram, Refused> {
     list.expect_words([0x80ed, first])?;
     let figure = OVERLAY_FIGURES
         .into_iter()
-        .find(|(_, offset, _)| *offset == frame.picture.offset)
-        .map(|(key, _, _)| key)
+        .find(|figure| figure.offset == frame.picture.offset)
+        .map(|figure| figure.id)
         .ok_or_else(|| read.refused(Why::Unknown))?;
     Ok(OverlayProgram::new(figure, frame.frames(read)?))
 }
@@ -107,8 +132,8 @@ pub fn pad_program(rom: Lorom<'_>) -> Result<PadProgram, Refused> {
         let frame = list.frame()?;
         let look = PAD_FIGURES
             .into_iter()
-            .find(|(_, offset)| *offset == frame.picture.offset)
-            .map(|(look, _)| look)
+            .find(|figure| figure.offset == frame.picture.offset)
+            .map(|figure| figure.look)
             .ok_or_else(|| read.refused(Why::Unknown))?;
         let hold = frame.frames(read)?;
         let map = read.spritemap(frame.picture)?;

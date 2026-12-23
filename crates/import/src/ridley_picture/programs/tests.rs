@@ -10,7 +10,8 @@ use crate::rom::{Rom, write_test_words};
 fn the_terminal_roar_show_must_lead_to_sleep() {
     let mut image = vec![0; Rom::SIZE];
     let at = Place::new(BANK, ROAR_START);
-    let (_, map, _) = BODIES[0];
+    let [first, ..] = BODIES;
+    let map = first.left;
     let words = [
         FACE, ROAR_END, 11, map, CUE_ROAR, 13, map, 17, map, 19, map, QUIET, 23, map, SLEEP,
     ];
@@ -32,7 +33,8 @@ fn the_terminal_roar_show_must_lead_to_sleep() {
 #[test]
 fn takeoff_reads_signed_motion_and_checks_the_lift_handler() {
     let mut image = vec![0; Rom::SIZE];
-    let (_, map, _) = BODIES[0];
+    let [first, ..] = BODIES;
+    let map = first.left;
     let hop = Pair {
         x: -9_i16,
         y: 11_i16,
@@ -90,7 +92,8 @@ fn takeoff_reads_signed_motion_and_checks_the_lift_handler() {
 fn a_glow_requires_a_known_colour_source() {
     let mut image = vec![0; Rom::SIZE];
     let at = Place::new(BANK, BABY_ENTRY);
-    let (_, map) = BABIES[0];
+    let [first, ..] = BABIES;
+    let map = first.offset;
     let mut words = Vec::new();
     let fidgets = [17, map].repeat(4);
     for _ in 0..2 {
