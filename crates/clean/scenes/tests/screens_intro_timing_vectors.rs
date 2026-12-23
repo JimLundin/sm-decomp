@@ -351,6 +351,21 @@ struct Room {
     heard: Vec<HeardStageStep>,
 }
 
+impl Room {
+    const fn empty() -> Self {
+        Self {
+            sounds: Vec::new(),
+            art: UNNAMED_ART,
+            answer: Installation::Accepted,
+            installed: None,
+            calls: Vec::new(),
+            untimely: Vec::new(),
+            turns: Installation::Accepted,
+            heard: Vec::new(),
+        }
+    }
+}
+
 const fn turned_room(turn: IntroRoomTurn) -> IntroRoom {
     match turn {
         IntroRoomTurn::Fight { .. } => IntroRoom::Fight,
@@ -449,29 +464,42 @@ fn content() -> IntroContent {
     }
 }
 
-const fn work_stage(work: Work) -> (IntroStage, u16) {
-    match work {
-        Work::Opening => (IntroStage::Begins, 0),
-        Work::FightStart => (IntroStage::PageOneWaits, 0),
-        Work::Fight => (IntroStage::Fight, u16::MAX),
-        Work::FightHide => (IntroStage::OutOfFight, 1),
-        Work::Text => (IntroStage::Text, u16::MAX),
-        Work::DiscoveryStart => (IntroStage::PageTwoWaits, u16::MAX),
-        Work::Discovery => (IntroStage::Discovery, u16::MAX),
-    }
+struct WorkStart {
+    stage: IntroStage,
+    dissolve: u16,
+    pressed: AdvancePress,
 }
 
-const fn work_pad(work: Work) -> AdvancePress {
-    match work {
-        Work::FightStart | Work::DiscoveryStart => AdvancePress::Any,
-        Work::Opening | Work::Fight | Work::FightHide | Work::Text | Work::Discovery => {
-            AdvancePress::None
+impl WorkStart {
+    const fn new(stage: IntroStage, dissolve: u16, pressed: AdvancePress) -> Self {
+        Self {
+            stage,
+            dissolve,
+            pressed,
         }
     }
 }
 
-fn scene(initial: &Initial) -> IntroState {
-    let (stage, dissolve) = work_stage(initial.next);
+impl Work {
+    const fn start(self) -> WorkStart {
+        match self {
+            Self::Opening => WorkStart::new(IntroStage::Begins, 0, AdvancePress::None),
+            Self::FightStart => WorkStart::new(IntroStage::PageOneWaits, 0, AdvancePress::Any),
+            Self::Fight => WorkStart::new(IntroStage::Fight, u16::MAX, AdvancePress::None),
+            Self::FightHide => WorkStart::new(IntroStage::OutOfFight, 1, AdvancePress::None),
+            Self::Text => WorkStart::new(IntroStage::Text, u16::MAX, AdvancePress::None),
+            Self::DiscoveryStart => {
+                WorkStart::new(IntroStage::PageTwoWaits, u16::MAX, AdvancePress::Any)
+            }
+            Self::Discovery => WorkStart::new(IntroStage::Discovery, u16::MAX, AdvancePress::None),
+        }
+    }
+}
+
+fn scene(initial: &Initial, start: &WorkStart) -> IntroState {
+    let WorkStart {
+        stage, dissolve, ..
+    } = *start;
     let page = match (
         initial.prior_picture.and_then(|p| p.page),
         &initial.text_sounds,
@@ -555,8 +583,9 @@ type Prepared = PreparedFrame<Drawn>;
 type Event = IntroCutEvent<Drawn>;
 
 fn timing(initial: &Initial) -> Timing {
-    let mut scene = scene(initial);
-    let default_pad = work_pad(initial.next);
+    let start = initial.next.start();
+    let default_pad = start.pressed;
+    let mut scene = scene(initial, &start);
     let sample = IntroSample {
         pressed: initial.pad.unwrap_or(default_pad),
         music: music(initial.track_waits.unwrap_or(MusicWaiting::Ready)),
@@ -805,7 +834,7 @@ struct CutTaken {
 impl Run {
     fn from_initial(initial: &Initial, answer: Installation) -> Self {
         let installed = initial.installed.as_deref().and_then(room_named);
-        let default_pad = work_pad(initial.next);
+        let default_pad = initial.next.start().pressed;
         Self {
             state: timing(initial),
             room: Room {
@@ -1233,9 +1262,10 @@ const PAGE_ONE_HEIGHT: i16 = 8;
 
 #[test]
 fn the_fight_starts_from_the_current_picture_height() {
-    let (mut state, mut room) = whole_fight(Installation::Accepted);
-    state.scene.height = PAGE_ONE_HEIGHT;
-    let events = take_whole_fight_cut(&mut state, &mut room);
+    let mut fight = FightTurn::from_vector(Installation::Accepted);
+    fight.state.scene.height = PAGE_ONE_HEIGHT;
+    fight.take_cut();
+    let FightTurn { room, events, .. } = fight;
     assert_eq!(
         room.calls,
         [
@@ -1305,51 +1335,45 @@ struct FightTurn {
 }
 
 fn fight_turn_on_one_cut(turns: Installation) -> FightTurn {
-    let (mut state, mut room) = whole_fight(turns);
-    let events = take_whole_fight_cut(&mut state, &mut room);
-    FightTurn {
-        state,
-        room,
-        events,
+    let mut fight = FightTurn::from_vector(turns);
+    fight.take_cut();
+    fight
+}
+
+impl FightTurn {
+    fn from_vector(turns: Installation) -> Self {
+        let vectors = timing_vectors();
+        let start = vectors
+            .iter()
+            .find(|vector| vector.id == "C-uninterrupted")
+            .expect("the file holds C-uninterrupted");
+        let Ok(Case::Scene(initial, _)) = start.case() else {
+            panic!("C-uninterrupted is a scene case");
+        };
+        Self {
+            state: timing(initial),
+            room: Room {
+                turns,
+                ..Room::empty()
+            },
+            events: Vec::new(),
+        }
     }
-}
 
-fn whole_fight(turns: Installation) -> (Timing, Room) {
-    let vectors = timing_vectors();
-    let start = vectors
-        .iter()
-        .find(|vector| vector.id == "C-uninterrupted")
-        .expect("the file holds C-uninterrupted");
-    let Ok(Case::Scene(initial, _)) = start.case() else {
-        panic!("C-uninterrupted is a scene case");
-    };
-    let state = timing(initial);
-    let room = Room {
-        sounds: Vec::new(),
-        art: UNNAMED_ART,
-        answer: Installation::Accepted,
-        installed: None,
-        calls: Vec::new(),
-        untimely: Vec::new(),
-        turns,
-        heard: Vec::new(),
-    };
-    (state, room)
-}
-
-fn take_whole_fight_cut(state: &mut Timing, room: &mut Room) -> Vec<Event> {
-    let content = content();
-    let cut = IntroCut {
-        permissions: CutPermissions::ALL,
-        pressed: AdvancePress::Any,
-        music: music(MusicWaiting::Ready),
-        frame_count: Parity::Even,
-    };
-    let script = ScriptContext {
-        content: &content,
-        rules: Rules::REFERENCE,
-    };
-    take_cut(state, &cut, script, room)
+    fn take_cut(&mut self) {
+        let content = content();
+        let cut = IntroCut {
+            permissions: CutPermissions::ALL,
+            pressed: AdvancePress::Any,
+            music: music(MusicWaiting::Ready),
+            frame_count: Parity::Even,
+        };
+        let script = ScriptContext {
+            content: &content,
+            rules: Rules::REFERENCE,
+        };
+        self.events = take_cut(&mut self.state, &cut, script, &mut self.room);
+    }
 }
 
 #[test]
