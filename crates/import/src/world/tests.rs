@@ -322,8 +322,10 @@ fn imported_room_lighting_survives_unrelated_header_flags() {
     let cartridge = crate::rom::required_rom();
     let decoded = decode(cartridge.lorom(), CERES_ELEVATOR_ROOM).unwrap();
     let imported = |flags| {
-        let mut room = decoded.clone();
-        room.cre = flags;
+        let room = room::Room {
+            cre: flags,
+            ..decoded.clone()
+        };
         from_decoded(
             cartridge.lorom(),
             CERES_ELEVATOR_ROOM,
