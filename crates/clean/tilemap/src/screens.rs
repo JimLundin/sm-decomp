@@ -142,15 +142,16 @@ impl Screens {
         at_start: &ScreensAtStart,
         preceding: Option<&Self>,
     ) -> Self {
-        let own = match at_start {
-            ScreensAtStart::Table(kinds) => {
-                return Self {
-                    size,
-                    kinds: *kinds,
-                };
-            }
-            ScreensAtStart::Preset(own) => own,
-        };
+        match at_start {
+            ScreensAtStart::Table(kinds) => Self {
+                size,
+                kinds: *kinds,
+            },
+            ScreensAtStart::Preset(own) => Self::with_preset(size, own, preceding),
+        }
+    }
+
+    fn with_preset(size: ScreensSize, own: &[ScreenKind], preceding: Option<&Self>) -> Self {
         let mut kinds = [ScreenKind::Closed; SCREEN_COUNT];
         if let Some(screens) = preceding {
             kinds.copy_from_slice(&screens.kinds);
