@@ -45,10 +45,11 @@ fn incoherent_figure_refuses_and_restored_owner_plays_on() {
         };
         let asking = &inputs.world;
         let before = admitted.production.save().unwrap();
+        let movement = inputs.movement;
         let wrong_figure = Input {
             movement: MovementInputs {
                 sprite_before_movement: Sprite::ScrewAttack,
-                ..inputs.movement
+                ..movement
             },
             ..opportunity(&inputs, asking)
         };
@@ -142,8 +143,7 @@ fn graphics_and_contact_obey_separate_permissions() {
         };
         let asking = &inputs.world;
         let mut owner = admitted.production.clone();
-        let mut no_floor = opportunity(&inputs, asking);
-        no_floor.world = &open;
+        let no_floor = opportunity(&inputs, &open);
         let no_contact = advance_without_enqueue(&mut owner, no_floor);
         assert!(no_contact.movement.floor_response.is_none());
         assert_eq!(
@@ -153,8 +153,14 @@ fn graphics_and_contact_obey_separate_permissions() {
         assert_eq!(no_contact.publications.ordered.len(), 0);
 
         let mut production = admitted.production.clone();
-        let mut cinematic = opportunity(&inputs, asking);
-        cinematic.movement.cinematic = player::movement::MovementCinematic::Active;
+        let movement = inputs.movement;
+        let cinematic = Input {
+            movement: MovementInputs {
+                cinematic: player::movement::MovementCinematic::Active,
+                ..movement
+            },
+            ..opportunity(&inputs, asking)
+        };
         let silent = advance_without_enqueue(&mut production, cinematic);
         assert!(silent.movement.floor_response.is_some());
         assert_eq!(silent.movement.touchdown_requests.len(), 0);
@@ -170,8 +176,14 @@ fn graphics_and_contact_obey_separate_permissions() {
         ));
 
         let mut restored = admitted.production;
-        let mut demo = opportunity(&inputs, asking);
-        demo.suppression.demo = sound::DemoPlayback::Active;
+        let suppression = inputs.suppression;
+        let demo = Input {
+            suppression: OfferCurrent {
+                demo: sound::DemoPlayback::Active,
+                ..suppression
+            },
+            ..opportunity(&inputs, asking)
+        };
         let suppressed = advance_without_enqueue(&mut restored, demo);
         assert!(matches!(
             suppressed.publications.ordered.as_slice(),
