@@ -17,6 +17,7 @@ use super::Format;
 use crate::exact::pad;
 
 const PROFILE: usize = 48;
+const PROFILE_BYTES: usize = PROFILE * 2;
 const PROGRESS_BYTES: usize = 244;
 const PROGRESS: std::ops::Range<usize> = 96..96 + PROGRESS_BYTES;
 const MAP: std::ops::Range<usize> = 348..348 + PACKED_BYTES;
@@ -358,6 +359,11 @@ fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unenco
         Stored::Known(Some(Selectable::XRayScope)) => 5,
     };
     write(raw, 24, weapon);
+    encode_play_settings(profile, raw);
+    Ok(())
+}
+
+fn encode_play_settings(profile: &PlayerProfile, raw: &mut [u16]) {
     let clock = profile.play_time;
     let old = play_time(raw);
     for (index, value, prev) in [
@@ -389,7 +395,6 @@ fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unenco
     }
     write(raw, 34, profile.placement_disabled);
     write(raw, 35, profile.startup_word);
-    Ok(())
 }
 
 fn window<T>(raw: &[T], range: std::ops::Range<usize>) -> &[T] {
@@ -549,7 +554,7 @@ fn pack_map<'a>(
     packed: &mut impl Iterator<Item = &'a mut u8>,
 ) {
     let mut original = [0; types::save_files::MAP_BYTES];
-    let values: Vec<_> = old.take(indices.len()).collect();
+    let values: Vec<u8> = old.take(indices.len()).collect();
     unpack_map(&mut original, indices, &mut values.iter().copied());
     for ((&index, previous), out) in indices.iter().zip(values).zip(packed) {
         let position = usize::from(index);
@@ -565,7 +570,7 @@ fn pack_map<'a>(
 impl Format {
     pub(super) fn decode_run(&self, payload: &EncodedRun) -> RunSnapshot {
         let words = payload.as_slice();
-        let bytes: Vec<_> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+        let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
         let mut maps = blank_maps();
         let map = window(&bytes, MAP);
         let mut packed = map.iter().copied();
@@ -625,7 +630,7 @@ impl Format {
         };
         write(words, 172, area);
         write(words, 173, run.progress.item_count);
-        let mut bytes: Vec<_> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
+        let mut bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
         encode_progress(&run.progress, bytes.get_mut(PROGRESS).unwrap_or_default());
         let mut old = run
             .progress
@@ -662,9 +667,9 @@ impl Format {
 }
 
 #[must_use]
-pub fn profile_from_bytes(bytes: &[u8; PROFILE * 2]) -> PlayerProfile {
+pub fn profile_from_bytes(bytes: &[u8; PROFILE_BYTES]) -> PlayerProfile {
     let (pairs, _) = bytes.as_chunks::<2>();
-    let words: Vec<_> = pairs.iter().copied().map(u16::from_le_bytes).collect();
+    let words: Vec<u16> = pairs.iter().copied().map(u16::from_le_bytes).collect();
     decode_profile(&words)
 }
 
@@ -673,10 +678,10 @@ pub fn progress_from_bytes(bytes: &[u8; PROGRESS_BYTES], item_count: u16) -> Pro
     decode_progress(bytes, item_count, &[])
 }
 
-pub fn profile_bytes(profile: &PlayerProfile) -> Result<[u8; PROFILE * 2], Unencodable> {
+pub fn profile_bytes(profile: &PlayerProfile) -> Result<[u8; PROFILE_BYTES], Unencodable> {
     let mut words = [0; PROFILE];
     encode_profile(profile, &mut words)?;
-    let mut bytes = [0; PROFILE * 2];
+    let mut bytes = [0; PROFILE_BYTES];
     let (pairs, _) = bytes.as_chunks_mut::<2>();
     for (out, word) in pairs.iter_mut().zip(words) {
         *out = word.to_le_bytes();
