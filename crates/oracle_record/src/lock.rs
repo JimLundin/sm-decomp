@@ -331,17 +331,17 @@ impl Lock {
             lock_error(text, offset, ErrorKind::InvalidToml)
         })?;
         let &format = document.format.get_ref();
-        if format != FORMAT {
-            return Err(lock_error(
+        match format {
+            FORMAT => Ok(Self {
+                header: header(text, document.oracle, document.bundles)?,
+                rows: rows(text, document.rows)?,
+            }),
+            other => Err(lock_error(
                 text,
                 document.format.span().start,
-                ErrorKind::Format(format),
-            ));
+                ErrorKind::Format(other),
+            )),
         }
-        Ok(Self {
-            header: header(text, document.oracle, document.bundles)?,
-            rows: rows(text, document.rows)?,
-        })
     }
 
     #[must_use]
