@@ -193,20 +193,19 @@ fn flight_handoff(event: &OpeningEvent) -> Option<flow::modes::HandOn<()>> {
     None
 }
 
-fn opening_fault(reason: OpeningCutRefusal, recipient: OpeningRecipient, frame: FrameEnd) -> Fault {
-    if let OpeningCutRefusal::IntroCoverage(coverage) = reason {
-        return Fault::IntroCoverage(coverage);
-    }
-    if reason == OpeningCutRefusal::SceneWayOut && matches!(recipient, OpeningRecipient::Title(_)) {
-        return Fault::TitleLeft;
-    }
-    if matches!(
-        reason,
-        OpeningCutRefusal::SceneWayOut | OpeningCutRefusal::TimingCoverage
-    ) && matches!(frame, FrameEnd::TwoFinished(_))
-    {
-        Fault::TwoFinished
-    } else {
-        Fault::Opening(reason)
+const fn opening_fault(
+    reason: OpeningCutRefusal,
+    recipient: OpeningRecipient,
+    frame: FrameEnd,
+) -> Fault {
+    match (reason, recipient, frame) {
+        (OpeningCutRefusal::IntroCoverage(coverage), _, _) => Fault::IntroCoverage(coverage),
+        (OpeningCutRefusal::SceneWayOut, OpeningRecipient::Title(_), _) => Fault::TitleLeft,
+        (
+            OpeningCutRefusal::SceneWayOut | OpeningCutRefusal::TimingCoverage,
+            _,
+            FrameEnd::TwoFinished(_),
+        ) => Fault::TwoFinished,
+        _ => Fault::Opening(reason),
     }
 }
