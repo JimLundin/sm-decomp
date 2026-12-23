@@ -236,7 +236,7 @@ fn transfer_list<T, const N: usize>(
             offset = offset.wrapping_add(TRANSFER_BYTES);
             Ok(value)
         })
-        .collect::<Result<Vec<_>, Refused>>()?;
+        .collect::<Result<Vec<T>, Refused>>()?;
     if read.word(RomAddress::new(BANK, offset))? != 0 {
         return Err(read.refused(Why::Layout));
     }
@@ -313,7 +313,7 @@ fn caption(read: Reader<'_>, dest: u16, bytes: &[u8], palette: u8) -> Result<Lin
     {
         return Err(read.refused(Why::Layout));
     }
-    let cells: Vec<_> = words
+    let cells: Vec<Cell> = words
         .iter()
         .map(|&word| cell(u16::from_le_bytes(word)))
         .collect();

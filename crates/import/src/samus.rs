@@ -48,14 +48,14 @@ pub fn import(rom: Lorom<'_>) -> Result<SamusAssets, Refused> {
     from_tables(&read_tables(rom)?)
 }
 
-pub(super) struct ImportedArt {
+pub(crate) struct ImportedArt {
     pub body: Body,
     pub standing: Standing,
     pub clips: clips::Clips,
     pub standing_sources: StandingStripSources,
 }
 
-pub(super) fn pose_content(poses: &Poses) -> Result<Vec<PoseContent>, Refused> {
+pub(crate) fn pose_content(poses: &Poses) -> Result<Vec<PoseContent>, Refused> {
     map::MAP
         .iter()
         .map(|entry| {
@@ -77,7 +77,7 @@ pub(super) fn pose_content(poses: &Poses) -> Result<Vec<PoseContent>, Refused> {
         .collect()
 }
 
-pub(super) fn art_from_tables(
+pub(crate) fn art_from_tables(
     tables: &Tables,
     paces: &rom_tables::records::animation::RunPaces,
 ) -> Result<ImportedArt, Refused> {
@@ -140,7 +140,7 @@ pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
                 frames,
             })
         })
-        .collect::<Result<_, Refused>>()?;
+        .collect::<Result<Vec<PoseArt>, Refused>>()?;
     let unkeyed = (0..POSE_COUNT)
         .map(PoseId)
         .filter(|&id| {
@@ -154,7 +154,7 @@ pub fn from_tables(tables: &Tables) -> Result<SamusAssets, Refused> {
                 frames: frames(tables, id, &mut pools)?,
             })
         })
-        .collect::<Result<_, Refused>>()?;
+        .collect::<Result<Vec<Unkeyed>, Refused>>()?;
     SamusAssets::new(
         SpriteSheet {
             sprites: pools.sprites,

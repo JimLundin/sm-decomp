@@ -5,7 +5,7 @@ const AT: Place = Place::new(0x80, 0x8000);
 
 fn boxes(family: &mut ContactFamily, rows: &[[u16; 6]]) -> Result<Vec<[i16; 4]>, Why> {
     let count = u16::try_from(rows.len()).unwrap();
-    let bytes: Vec<_> = std::iter::once(count)
+    let bytes: Vec<u8> = std::iter::once(count)
         .chain(rows.iter().flatten().copied())
         .flat_map(u16::to_le_bytes)
         .collect();
@@ -79,7 +79,7 @@ fn each_contact_requires_known_reactions_and_ordered_bounds() {
 fn a_contact_list_cannot_finish_in_the_next_bank() {
     let mut bytes = vec![0; 0x1_0000];
     let row = [1, 0, 0, 0, 0, PLACED_TOUCH, PLACED_SHOT];
-    let data: Vec<_> = row.into_iter().flat_map(u16::to_le_bytes).collect();
+    let data: Vec<u8> = row.into_iter().flat_map(u16::to_le_bytes).collect();
     bytes[0x7ff4..][..data.len()].copy_from_slice(&data);
     let read = Reader::new(Lorom::new(&bytes), "contact overflow");
     assert_eq!(
@@ -97,13 +97,13 @@ fn invisible_parts_keep_their_point_and_recoloured_art_requires_a_blank_row() {
         &part
             .into_iter()
             .flat_map(u16::to_le_bytes)
-            .collect::<Vec<_>>(),
+            .collect::<Vec<u8>>(),
     );
     bytes[32..46].copy_from_slice(
         &contact
             .into_iter()
             .flat_map(u16::to_le_bytes)
-            .collect::<Vec<_>>(),
+            .collect::<Vec<u8>>(),
     );
     let read = Reader::new(Lorom::new(&bytes), "placed");
     let (_, art) = ContactFamily::default().part(read, AT, 0).unwrap();

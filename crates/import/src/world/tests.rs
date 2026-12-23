@@ -156,7 +156,7 @@ fn a_door_names_the_room_it_leads_to_by_id() {
     let cartridge = crate::rom::required_rom();
     let world = import(cartridge.lorom(), &[MORPH_BALL_ROOM, CERES_RIDLEY_ROOM]).unwrap();
     let leads_to = |id| {
-        let mut names: Vec<_> = world
+        let mut names: Vec<&str> = world
             .room(id)
             .unwrap()
             .doors

@@ -166,6 +166,6 @@ fn the_pose_table_decodes_as_the_bank_log_says() {
         .filter(|&number| {
             poses.get(PoseId(number)).map(|pose| pose.facing) == Some(PoseFacing::Forward)
         })
-        .collect::<Vec<_>>();
+        .collect::<Vec<u16>>();
     assert_eq!(forward, [0, 0x9B]);
 }

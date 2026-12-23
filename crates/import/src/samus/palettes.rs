@@ -27,7 +27,7 @@ pub fn import(rom: Lorom<'_>) -> Result<SamusPalettes, Refused> {
                 palette: record_reader.palette(at)?,
             })
         })
-        .collect::<Result<_, Refused>>()?;
+        .collect::<Result<Vec<BeamPalette>, Refused>>()?;
     Ok(SamusPalettes {
         suits: enum_map! {
             Suit::Power => read.record("Samus power suit palette").palette(POWER)?,

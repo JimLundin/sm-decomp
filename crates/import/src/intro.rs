@@ -171,7 +171,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
     import_with_places(rom).map(|(scene, _)| scene)
 }
 
-pub(super) fn import_with_places(rom: Lorom<'_>) -> Result<(Scene, Places), Refused> {
+pub(crate) fn import_with_places(rom: Lorom<'_>) -> Result<(Scene, Places), Refused> {
     let lists = lists(rom)?;
     let places = place_table(lists.each_ref().map(|list| list.places.clone()));
     let [

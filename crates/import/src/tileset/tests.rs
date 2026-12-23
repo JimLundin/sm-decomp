@@ -119,7 +119,7 @@ fn a_tileset_palette_keeps_the_ignored_bits_in_its_exact_words_and_codec() {
     let mut words = [0x001f; ROW_COLOURS];
     words[2] = 0xda93;
     words[ROW_COLOURS - 1] |= 0x8000;
-    let bytes: Vec<_> = words.into_iter().flat_map(u16::to_le_bytes).collect();
+    let bytes: Vec<u8> = words.into_iter().flat_map(u16::to_le_bytes).collect();
     let palette = palettes(&bytes).unwrap();
     let mut expected = [Colour::new(0x001f).unwrap(); ROW_COLOURS];
     expected[2] = Colour::new(0x5a93).unwrap();

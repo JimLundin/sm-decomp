@@ -310,7 +310,7 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
                     track,
                 })
             })
-            .collect::<Result<_, Refused>>()?,
+            .collect::<Result<Vec<FragmentContent>, Refused>>()?,
         droplets: drops
             .into_iter()
             .map(|flight| {
@@ -321,7 +321,7 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
                     track,
                 })
             })
-            .collect::<Result<_, Refused>>()?,
+            .collect::<Result<Vec<DropletContent>, Refused>>()?,
         splash: splash.program(palette_ref, Step::End),
         hatch_sound,
         cry_sound,

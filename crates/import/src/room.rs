@@ -225,7 +225,7 @@ impl Rooms {
                 record(&mut addresses, id, &decoded);
                 Ok(decoded)
             })
-            .collect::<Result<_, Refused>>()?;
+            .collect::<Result<Vec<Room>, Refused>>()?;
         Ok((Self { map, rooms }, addresses))
     }
 
@@ -366,7 +366,7 @@ fn door_list<'a>(
             .next_word()?;
             Ok(Door::leading_to(destination))
         })
-        .collect::<Result<_, Refused>>()?;
+        .collect::<Result<Vec<Door>, Refused>>()?;
     Ok(DoorList { at, doors })
 }
 

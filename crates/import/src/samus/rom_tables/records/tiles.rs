@@ -56,7 +56,7 @@ impl SamusTiles {
     pub fn new(frames: Vec<Vec<FrameTiles>>, definitions: Vec<TileDefinition>) -> Option<Self> {
         let pointers = (0..definitions.len())
             .map(|index| u16::try_from(index.checked_mul(7)?).ok())
-            .collect::<Option<_>>()?;
+            .collect::<Option<Vec<u16>>>()?;
         Some(Self::with_pointers(frames, pointers, definitions))
     }
 

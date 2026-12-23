@@ -106,7 +106,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Actors, Refused> {
             };
             Ok(Species { id, palette })
         })
-        .collect::<Result<_, Refused>>()?;
+        .collect::<Result<Vec<Species>, Refused>>()?;
     Ok(Actors {
         species,
         common: Reader::new(rom, "common sprite palette").palette(COMMON)?,
