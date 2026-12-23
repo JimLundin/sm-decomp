@@ -5,7 +5,10 @@ use data::assets::shaft::PlatformTile;
 use game::exact::save_files::Format;
 use game::production::blackout::{Owners, Platform, State};
 use game::production::played::front_end::Cartridge;
-use game::state::video::{CgramWord, Oam, Video, Vram, VramStep, VramTransfer, VramWord};
+use game::state::video::{
+    CgramWord, NmiBatch, NmiRequest, Oam, Registers, Video, VideoMemory, Vram, VramStep,
+    VramTransfer, VramWord,
+};
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
 use render::light::{Level, ScreenLight};
@@ -233,9 +236,8 @@ fn transfer(ram: &[u8], [ll, lh, sl, sh, bank, dl, dh]: [u8; 7]) -> Option<VramT
 fn display(r: &FrameRecord) -> Result<Box<Video>, Outcome> {
     let bad = || data_failure(Some(r.index), "blackout video origin");
     let ram = &r.wram;
-    let mut video = Box::<Video>::default();
-    video.memory.vram = Vram::try_from(r.vram.to_vec()).map_err(|_| bad())?;
-    video.memory.cgram = r
+    let vram = Vram::try_from(r.vram.to_vec()).map_err(|_| bad())?;
+    let cgram = r
         .cgram
         .iter()
         .copied()
@@ -243,19 +245,33 @@ fn display(r: &FrameRecord) -> Result<Box<Video>, Outcome> {
         .collect::<Vec<CgramWord>>()
         .try_into()
         .map_err(|_| bad())?;
-    video.memory.oam = oam(&r.oam).ok_or_else(bad)?;
-    video.committed = crate::ppu::registers(&r.ppu);
-    video.batch.registers = video.committed;
-    video.batch.oam = oam(crate::source::OAM.read(ram).map_err(|_| bad())?).ok_or_else(bad)?;
+    let memory = VideoMemory {
+        vram,
+        cgram,
+        oam: oam(&r.oam).ok_or_else(bad)?,
+    };
+    let committed = crate::ppu::registers(&r.ppu);
+    let batch_oam = oam(crate::source::OAM.read(ram).map_err(|_| bad())?).ok_or_else(bad)?;
     let (palette, _) = crate::source::PALETTE_BUFFER
         .read(ram)
         .map_err(|_| bad())?
         .as_chunks::<2>();
-    for (colour, bytes) in video.batch.cgram.iter_mut().zip(palette) {
-        *colour = CgramWord(u16::from_le_bytes(*bytes));
-    }
-
-    Ok(video)
+    let batch_cgram = std::array::from_fn(|index| match palette.get(index) {
+        Some(&bytes) => CgramWord(u16::from_le_bytes(bytes)),
+        None => CgramWord::default(),
+    });
+    Ok(Box::new(Video {
+        memory,
+        committed,
+        published: Registers::default(),
+        batch: NmiBatch {
+            registers: committed,
+            oam: batch_oam,
+            cgram: batch_cgram,
+            ..NmiBatch::default()
+        },
+        nmi_requested: NmiRequest::default(),
+    }))
 }
 
 pub(crate) fn supplies(r: &FrameRecord) -> Result<Supplies, Outcome> {
