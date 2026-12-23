@@ -1,23 +1,16 @@
 #![cfg(test)]
 
-use core::num::Wrapping;
+mod screens_intro_fixture;
 
-use enum_map::EnumMap;
-use render::light::{FadeCount, ScreenLight};
-use render::{Colour, PALETTE_SLOTS, Palette};
-use scenes::intro::state::{
-    Caret, CaretScript, ClickTurn, FadingColours, FightVisibility, Glows, IntroRoom, IntroStage,
-    IntroState, Pan, ScriptPlace, StageWait,
-};
+use scenes::intro::state::{FightVisibility, IntroStage};
 use scenes::intro::{
-    AdvancePress, CutPermissions, DiscoveryPictureClear, DissolveSets, EncounterReplies,
-    Installation, IntroContent, IntroCut, IntroCutEvent, IntroInstallation, IntroRoomContext,
-    IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, IntroTiming, IntroWork, PreparedFrame,
+    DiscoveryPictureClear, EncounterReplies, Installation, IntroCutEvent, IntroInstallation,
+    IntroRoomContext, IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, PreparedFrame,
     RoomContributions, Rules, SamusTurn, ScriptContext, discovery_picture_clear, encounter_parity,
     take_cut,
 };
-use sound::{MusicHeard, MusicReply, MusicWaiting};
-use types::{Pair, Parity};
+use screens_intro_fixture::{discovery_cut, empty_content, returning_from_discovery};
+use types::Parity;
 
 #[derive(Default)]
 struct CountedDiscovery {
@@ -50,78 +43,20 @@ impl IntroRoomPlay for CountedDiscovery {
     }
 }
 
-fn content() -> IntroContent {
-    IntroContent {
-        pages: EnumMap::from_fn(|_| types::program::Program(Vec::new())),
-        eyes: EnumMap::from_fn(|_| types::program::Program(Vec::new())),
-        baby: EnumMap::from_fn(|_| types::program::Program(Vec::new())),
-        caret: EnumMap::from_fn(|_| types::program::Program(Vec::new())),
-        full: Palette([Colour::BLACK; PALETTE_SLOTS]),
-        sets: EnumMap::from_fn(|_| DissolveSets {
-            dims: Vec::new(),
-            brightens: Vec::new(),
-        }),
-        text: Vec::new(),
-        caret_colours: Vec::new(),
-        caret_home: Pair {
-            x: Wrapping(8),
-            y: Wrapping(16),
-        },
-    }
+struct PublishedCut {
+    frame: PreparedFrame<()>,
+    turns: Vec<IntroRoomTurn>,
 }
 
-fn returning_from_discovery(dissolve: u16) -> IntroState {
-    IntroState {
-        stage: IntroStage::OutOfDiscovery,
-        wait: StageWait::ZERO,
-        colours: FadingColours::still_black(),
-        dissolve,
-        pan: Pan::AT_REST,
-        height: 0,
-        fight: FightVisibility::InFront,
-        baby: None,
-        page: None,
-        eyes: None,
-        caret: Some(Caret {
-            place: Pair {
-                x: Wrapping(8),
-                y: Wrapping(16),
-            },
-            script: ScriptPlace::start(CaretScript::Steady),
-        }),
-        glows: Glows::none(),
-        click: ClickTurn::Off,
-        brightness: ScreenLight::FULL,
-        fade: FadeCount::ZERO,
-    }
-}
-
-fn cut() -> IntroCut {
-    IntroCut {
-        permissions: CutPermissions::ALL,
-        pressed: AdvancePress::None,
-        music: MusicReply {
-            waiting: MusicWaiting::Ready,
-            set: None,
-            track: MusicHeard::Silence,
-        },
-        frame_count: Parity::Even,
-    }
-}
-
-fn published(dissolve: u16) -> (PreparedFrame<()>, Vec<IntroRoomTurn>) {
-    let mut state = IntroTiming {
-        scene: returning_from_discovery(dissolve),
-        room: Some(IntroRoom::Discovery),
-        work: IntroWork::AtRest,
-    };
-    let content = content();
+fn published(dissolve: u16) -> PublishedCut {
+    let mut state = returning_from_discovery(dissolve);
+    let content = empty_content();
     let script = ScriptContext {
         content: &content,
         rules: Rules::REFERENCE,
     };
     let mut room = CountedDiscovery::default();
-    let events = take_cut(&mut state, &cut(), script, &mut room);
+    let events = take_cut(&mut state, &discovery_cut(), script, &mut room);
     let frame = events
         .into_iter()
         .find_map(|event| {
@@ -131,12 +66,15 @@ fn published(dissolve: u16) -> (PreparedFrame<()>, Vec<IntroRoomTurn>) {
             Some(*frame)
         })
         .expect("the frame is published");
-    (frame, room.turns)
+    PublishedCut {
+        frame,
+        turns: room.turns,
+    }
 }
 
 #[test]
 fn the_settled_discovery_return_clears_the_discovery_picture() {
-    let (frame, turns) = published(0);
+    let PublishedCut { frame, turns } = published(0);
     assert_eq!(turns, []);
     assert!(frame.room.is_none());
     assert_eq!(
@@ -147,7 +85,7 @@ fn the_settled_discovery_return_clears_the_discovery_picture() {
 
 #[test]
 fn the_closing_discovery_step_keeps_the_discovery_picture() {
-    let (frame, turns) = published(1);
+    let PublishedCut { frame, turns } = published(1);
     assert_eq!(turns, [IntroRoomTurn::Discovery]);
     assert_eq!(
         discovery_picture_clear(IntroStage::OutOfDiscovery, &frame.scene, &frame.report),

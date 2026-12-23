@@ -1,22 +1,13 @@
 #![cfg(test)]
 
-use core::num::Wrapping;
+mod screens_intro_fixture;
 
-use enum_map::EnumMap;
-use render::light::{FadeCount, ScreenLight};
-use render::{Colour, PALETTE_SLOTS, Palette};
-use scenes::intro::state::{
-    Caret, CaretScript, ClickTurn, FadingColours, FightVisibility, Glows, IntroRoom, IntroStage,
-    IntroState, Pan, ScriptPlace, StageWait,
-};
 use scenes::intro::{
-    AdvancePress, CutPermissions, DiscoveryRequest, DissolveSets, EncounterReplies, Installation,
-    IntroContent, IntroCut, IntroCutEvent, IntroEvent, IntroInstallation, IntroRoomContext,
-    IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, IntroTiming, IntroWork, RoomContributions,
-    Rules, ScriptContext, take_cut,
+    DiscoveryRequest, EncounterReplies, Installation, IntroCutEvent, IntroEvent, IntroInstallation,
+    IntroRoomContext, IntroRoomPlay, IntroRoomTurn, IntroRoomTurned, RoomContributions, Rules,
+    ScriptContext, take_cut,
 };
-use sound::{MusicHeard, MusicReply, MusicWaiting};
-use types::{Pair, Parity};
+use screens_intro_fixture::{discovery_cut, empty_content, returning_from_discovery};
 
 #[derive(Default)]
 struct Discovery {
@@ -50,70 +41,11 @@ impl IntroRoomPlay for Discovery {
     }
 }
 
-fn content() -> IntroContent {
-    IntroContent {
-        pages: EnumMap::from_fn(|_| types::program::Program(Vec::new())),
-        eyes: EnumMap::from_fn(|_| types::program::Program(Vec::new())),
-        baby: EnumMap::from_fn(|_| types::program::Program(Vec::new())),
-        caret: EnumMap::from_fn(|_| types::program::Program(Vec::new())),
-        full: Palette([Colour::BLACK; PALETTE_SLOTS]),
-        sets: EnumMap::from_fn(|_| DissolveSets {
-            dims: Vec::new(),
-            brightens: Vec::new(),
-        }),
-        text: Vec::new(),
-        caret_colours: Vec::new(),
-        caret_home: Pair {
-            x: Wrapping(8),
-            y: Wrapping(16),
-        },
-    }
-}
-
-fn finishing_discovery() -> IntroState {
-    IntroState {
-        stage: IntroStage::OutOfDiscovery,
-        wait: StageWait::ZERO,
-        colours: FadingColours::still_black(),
-        dissolve: 1,
-        pan: Pan::AT_REST,
-        height: 0,
-        fight: FightVisibility::InFront,
-        baby: None,
-        page: None,
-        eyes: None,
-        caret: Some(Caret {
-            place: Pair {
-                x: Wrapping(8),
-                y: Wrapping(16),
-            },
-            script: ScriptPlace::start(CaretScript::Steady),
-        }),
-        glows: Glows::none(),
-        click: ClickTurn::Off,
-        brightness: ScreenLight::FULL,
-        fade: FadeCount::ZERO,
-    }
-}
-
 #[test]
 fn the_discovery_finish_reaches_its_final_turn() {
-    let mut state = IntroTiming {
-        scene: finishing_discovery(),
-        room: Some(IntroRoom::Discovery),
-        work: IntroWork::AtRest,
-    };
-    let content = content();
-    let cut = IntroCut {
-        permissions: CutPermissions::ALL,
-        pressed: AdvancePress::None,
-        music: MusicReply {
-            waiting: MusicWaiting::Ready,
-            set: None,
-            track: MusicHeard::Silence,
-        },
-        frame_count: Parity::Even,
-    };
+    let mut state = returning_from_discovery(1);
+    let content = empty_content();
+    let cut = discovery_cut();
     let script = ScriptContext {
         content: &content,
         rules: Rules::REFERENCE,
