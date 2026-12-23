@@ -129,12 +129,14 @@ const fn exit(end: ModeEnd) -> ModeExit {
 
 pub fn hand_on<Entry>(current: Mode, end: ModeEnd, entry: Entry) -> Option<HandOn<Entry>> {
     let exit = exit(end);
-    if exit.from != current {
-        return None;
+
+    if exit.from == current {
+        Some(HandOn {
+            owner: exit.to,
+            opportunity: exit.opportunity,
+            entry,
+        })
+    } else {
+        None
     }
-    Some(HandOn {
-        owner: exit.to,
-        opportunity: exit.opportunity,
-        entry,
-    })
 }
