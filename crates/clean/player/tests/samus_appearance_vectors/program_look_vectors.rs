@@ -30,7 +30,9 @@ struct MountedArt {
 
 #[derive(Deserialize)]
 #[serde(try_from = "ArtRows")]
-struct ClipArt(BTreeMap<Step, Art>);
+struct ClipArt {
+    by_step: BTreeMap<Step, Art>,
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -49,7 +51,7 @@ impl TryFrom<ArtRows> for ClipArt {
         {
             Err("duplicate art for a clip step")
         } else {
-            Ok(Self(art))
+            Ok(Self { by_step: art })
         }
     }
 }
@@ -133,7 +135,9 @@ impl<'a> Labels<'a> {
 }
 
 fn by_step(rows: &ClipArt, labels: &Labels<'_>) -> impl Iterator<Item = (Step, MountedFrame)> {
-    rows.0.iter().map(|(&step, art)| (step, labels.frame(art)))
+    rows.by_step
+        .iter()
+        .map(|(&step, art)| (step, labels.frame(art)))
 }
 
 impl BodyContent for VectorContent<'_> {
@@ -211,7 +215,7 @@ impl ProgramLookVector {
             self.base
                 .values()
                 .chain(self.replacement.values())
-                .flat_map(|rows| rows.0.values()),
+                .flat_map(|rows| rows.by_step.values()),
         );
         let mut mounted_clips = Vec::new();
         for (name, figure) in figures {
