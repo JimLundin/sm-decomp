@@ -31,13 +31,6 @@ const fn placed(x: i16, y: i16, delay: u16) -> Placement {
 }
 
 const AT_ONCE: u16 = 1;
-const BURST_ORDER: [BurstGroup; 4] = [
-    BurstGroup::Final,
-    BurstGroup::First,
-    BurstGroup::Middle,
-    BurstGroup::Last,
-];
-
 const FIRST_GROUP: [Placement; 5] = [
     placed(16, -16, 1),
     placed(-16, 16, 16),
@@ -199,14 +192,22 @@ pub(crate) fn update(bursts: &mut Vec<Burst>, tracks: &EnumMap<BurstGroup, Burst
 }
 
 pub(crate) fn order_front_to_back(bursts: &mut [Burst]) {
-    bursts.sort_by_key(front_to_back);
+    bursts.sort_by(front_to_back);
 }
 
-fn front_to_back(burst: &Burst) -> (Option<usize>, num::NonZeroU8) {
-    let group = BURST_ORDER
-        .iter()
-        .position(|group| *group == burst.id.group);
-    (group, burst.id.occurrence)
+fn front_to_back(front: &Burst, back: &Burst) -> core::cmp::Ordering {
+    depth(front.id.group)
+        .cmp(&depth(back.id.group))
+        .then(front.id.occurrence.cmp(&back.id.occurrence))
+}
+
+const fn depth(group: BurstGroup) -> u8 {
+    match group {
+        BurstGroup::Final => 0,
+        BurstGroup::First => 1,
+        BurstGroup::Middle => 2,
+        BurstGroup::Last => 3,
+    }
 }
 
 pub(crate) fn validate(
