@@ -20,20 +20,15 @@ pub(in crate::replay::played) fn shown(record: &FrameRecord) -> Result<Shown, Ou
     if !super::super::cinematic::lit(&display) {
         return Ok(seen);
     }
-    if let Some(backdrop) = seen.first_mut() {
-        *backdrop = Sample::Fetched;
-    }
+    let [backdrop, ..] = &mut seen;
+    *backdrop = Sample::Fetched;
     let affine = matches!(record.wram.get(0x07ec),Some(mode) if mode & 7 == 7);
     let rows = if affine { HUD_LINES } else { HEIGHT };
-    for (index, layer, from) in [
-        (0, Layer::Bg1, rows),
-        (1, Layer::Bg2, rows),
-        (2, Layer::Bg3, HUD_LINES),
-    ] {
-        if display.main_screen.contains(layer)
-            || (layer == Layer::Bg3 && display.sub_screen.contains(layer))
+    for band in background_bands(rows) {
+        if display.main_screen.contains(band.layer)
+            || (band.layer == Layer::Bg3 && display.sub_screen.contains(band.layer))
         {
-            background(record, &display, (index, from), &mut seen)?;
+            background(record, &display, band, &mut seen)?;
         }
     }
     if display.main_screen.contains(Layer::Objects) {
@@ -65,13 +60,39 @@ fn mark(seen: &mut Shown, start: usize, index: u16) {
     }
 }
 
+struct BackgroundBand {
+    index: usize,
+    layer: Layer,
+    rows: usize,
+}
+
+const fn background_bands(rows: usize) -> [BackgroundBand; 3] {
+    [
+        BackgroundBand {
+            index: 0,
+            layer: Layer::Bg1,
+            rows,
+        },
+        BackgroundBand {
+            index: 1,
+            layer: Layer::Bg2,
+            rows,
+        },
+        BackgroundBand {
+            index: 2,
+            layer: Layer::Bg3,
+            rows: HUD_LINES,
+        },
+    ]
+}
+
 fn background(
     record: &FrameRecord,
     display: &Registers,
-    (layer, rows): (usize, usize),
+    BackgroundBand { index, rows, .. }: BackgroundBand,
     seen: &mut Shown,
 ) -> Result<(), Outcome> {
-    let plane = TiledLayer::from_screen(display, layer)?;
+    let plane = TiledLayer::from_screen(display, index)?;
     let coords = (1..=rows).flat_map(|line| (0..WIDTH).map(move |column| [column, line]));
     for point in coords {
         if let Some(sample) = plane.sample(point, &record.vram)? {
