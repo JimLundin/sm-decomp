@@ -1,9 +1,7 @@
 use enum_map::EnumMap;
 use types::Parity;
-use types::program::clip::{Clip, START};
+use types::program::clip::Clip;
 use types::program::{At, Cursor, Program, Row};
-
-use crate::clip;
 
 use crate::flashback::brain::{self, FightCue, MissileImpact, Toll};
 use crate::flashback::bursts;
@@ -12,9 +10,7 @@ use crate::flashback::content::EncounterContent;
 use crate::flashback::palette::FlashRow;
 use crate::flashback::rings::{self, RingKnockback};
 use crate::flashback::rules::{Rules, ShakeTravel};
-use crate::flashback::state::{
-    Brain, BrainPhase, EncounterState, FlashBeats, PendingStart, PriorHits, RoomBackgroundY,
-};
+use crate::flashback::state::{BrainPhase, EncounterState, PendingStart, RoomBackgroundY};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Effects {
@@ -58,70 +54,62 @@ pub fn beat(
     content: &EncounterContent,
 ) -> Effects {
     match state.start {
-        PendingStart::Pending => first_beat(state, rules, turn.play, content),
-        PendingStart::Clear => later_beat(state, rules, turn, content),
+        PendingStart::Pending => state.first_beat(rules, turn.play, content),
+        PendingStart::Clear => state.later_beat(rules, turn, content),
     }
 }
 
-fn first_beat(
-    state: &mut EncounterState,
-    rules: Rules,
-    play: &RoomPlay,
-    content: &EncounterContent,
-) -> Effects {
-    let mut brain = Brain {
-        phase: BrainPhase::Endures {
-            hits: PriorHits::NONE,
-        },
-        flash: FlashBeats::NONE,
-        breath: clip::advanced(START, &content.brain),
-    };
-    let impact = brain::endure(&mut brain, PriorHits::NONE, rules, play);
-    state.start = PendingStart::Clear;
-    state.brain = Some(brain);
-    state.next_pair = Some(rings::FIRST_PAIR_DUE);
-    land(state, impact);
-    Effects {
-        missile_impact: impact.map(|hit| hit.shot),
-        ring_knockback: None,
-        palette: None,
-        intro: None,
+impl EncounterState {
+    fn first_beat(&mut self, rules: Rules, play: &RoomPlay, content: &EncounterContent) -> Effects {
+        let opening = brain::first_beat(rules, play, content);
+        let impact = opening.impact;
+        self.start = PendingStart::Clear;
+        self.brain = opening.brain;
+        self.next_pair = Some(rings::FIRST_PAIR_DUE);
+        self.land(impact);
+        Effects {
+            missile_impact: impact.map(|hit| hit.shot),
+            ring_knockback: None,
+            palette: None,
+            intro: None,
+        }
     }
-}
 
-fn later_beat(
-    state: &mut EncounterState,
-    rules: Rules,
-    turn: EncounterTurn<'_>,
-    content: &EncounterContent,
-) -> Effects {
-    let phase_at_start = state.brain.map(|brain| brain.phase);
-    let brain_beat = brain::step(&mut state.brain, rules, turn, content);
-    let ring_knockback = rings::advance(state, phase_at_start, turn.play, &content.ring);
-    if brain_beat.intro == Some(FightCue::HideSamus) {
-        state.bursts = EnumMap::default();
-    } else {
-        bursts::pulse(&mut state.bursts, content);
+    fn later_beat(
+        &mut self,
+        rules: Rules,
+        turn: EncounterTurn<'_>,
+        content: &EncounterContent,
+    ) -> Effects {
+        let phase_at_start = self.brain.map(|brain| brain.phase);
+        let brain_beat = brain::step(self.brain, rules, turn, content);
+        self.brain = brain_beat.brain;
+        let ring_knockback = rings::advance(self, phase_at_start, turn.play, &content.ring);
+        if brain_beat.intro == Some(FightCue::HideSamus) {
+            self.bursts = EnumMap::default();
+        } else {
+            bursts::pulse(&mut self.bursts, content);
+        }
+        self.land(brain_beat.impact);
+        if let Some(BrainPhase::Shaking { .. } | BrainPhase::Returning) = phase_at_start {
+            self.background_y = bobbed(self.background_y, turn.parity, rules.shake_travel);
+        }
+        Effects {
+            missile_impact: brain_beat.impact.map(|impact| impact.shot),
+            ring_knockback,
+            palette: brain_beat.palette,
+            intro: brain_beat.intro,
+        }
     }
-    land(state, brain_beat.impact);
-    if let Some(BrainPhase::Shaking { .. } | BrainPhase::Returning) = phase_at_start {
-        state.background_y = bobbed(state.background_y, turn.parity, rules.shake_travel);
-    }
-    Effects {
-        missile_impact: brain_beat.impact.map(|impact| impact.shot),
-        ring_knockback,
-        palette: brain_beat.palette,
-        intro: brain_beat.intro,
-    }
-}
 
-fn land(state: &mut EncounterState, impact: Option<MissileImpact>) {
-    if let Some(MissileImpact {
-        toll: Toll::Decisive,
-        ..
-    }) = impact
-    {
-        bursts::reserve(state);
+    fn land(&mut self, impact: Option<MissileImpact>) {
+        if let Some(MissileImpact {
+            toll: Toll::Decisive,
+            ..
+        }) = impact
+        {
+            bursts::reserve(self);
+        }
     }
 }
 
