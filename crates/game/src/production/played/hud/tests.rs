@@ -47,8 +47,11 @@ fn the_doors_read_the_countdown_started_by_the_hud() {
 
     let played = state(Vec::new());
     assert!(!has_timer_activity(played.clone()));
-    let mut after = post_move(&played, &played.samus.movement);
-    after.countdown_start = StartTime::new(1, 0);
+    let seed = post_move(&played, &played.samus.movement);
+    let after = super::PostMoveHud {
+        countdown_start: StartTime::new(1, 0),
+        ..seed
+    };
     let (hud, _) = played
         .hud_frame(
             (clock(), &session::progress::Progress::default()),
@@ -73,8 +76,10 @@ fn a_running_countdown_takes_the_rhythm_of_the_count_of_finished_frames_state_ca
     for (finished, left) in [(0, 5999), (1, 5998)] {
         let mut played = state(Vec::new());
         played.hud.countdown = Countdown::Begun(begun);
-        let mut clock = clock();
-        clock.finished_frames = finished;
+        let clock = super::super::frame::State {
+            finished_frames: finished,
+            ..clock()
+        };
         let _ = frame_of_play(&mut played, clock, &hud_frame());
         let Countdown::Begun(after) = played.hud.countdown else {
             panic!("the countdown stays begun");
