@@ -1,4 +1,4 @@
-use super::*;
+use super::{Ammo, MissileSelection, Selectable, Selection};
 
 #[test]
 fn cinematic_release_reads_the_whole_selection() {

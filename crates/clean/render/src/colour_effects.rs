@@ -124,9 +124,10 @@ const fn check_show(step: &Step<Clip<Vec<Colour>>>, available: usize) -> Result<
         return Err(BrokenContent::NoColours);
     }
     if colours.len() > available {
-        return Err(BrokenContent::PastTheLastColour);
+        Err(BrokenContent::PastTheLastColour)
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 pub type EffectContent = BTreeMap<ColourEffectRef, ColourEffect>;

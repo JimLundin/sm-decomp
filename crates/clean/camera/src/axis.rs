@@ -182,9 +182,10 @@ impl<'a> Line<'a> {
             return ROOM_START;
         }
         if self.screen(c) == ScreenKind::Closed {
-            return min_by_exceeds(next_edge(c), self.push_ahead(m.reached));
+            min_by_exceeds(next_edge(c), self.push_ahead(m.reached))
+        } else {
+            c
         }
-        c
     }
 
     fn limit_forward(&self, m: Move) -> Px {

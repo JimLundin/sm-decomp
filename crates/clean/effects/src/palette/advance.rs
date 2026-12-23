@@ -24,9 +24,12 @@ fn advance_place(place: &mut Place, content: &EffectContent, palette: &mut Palet
             Event::Signal(_) | Event::Spawn(_) => {}
         }
     }
-    if let Some(cursor) = ran.after {
-        running.cursor = cursor;
-    } else {
-        *place = Place::Free;
+    match ran.after {
+        Some(cursor) => {
+            running.cursor = cursor;
+        }
+        None => {
+            *place = Place::Free;
+        }
     }
 }
