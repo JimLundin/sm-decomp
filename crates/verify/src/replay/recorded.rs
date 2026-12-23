@@ -312,7 +312,7 @@ fn recipe(
     cache: &mut Cache,
 ) -> Result<Recipe, Outcome> {
     let wram = &start.wram;
-    let (source, actual, seed, content, rules) = match case.responsibilities.as_slice() {
+    Ok(match case.responsibilities.as_slice() {
         [Responsibility::Weapons, Responsibility::Contact] => {
             return weapons_recipe(wram, sources, case, cache);
         }
@@ -321,13 +321,13 @@ fn recipe(
                 camera: Some(camera::seed(wram)?),
                 ..game::State::default()
             };
-            (
-                Context::Camera,
-                Actual::Camera,
-                (Box::new(world), types::set_of([System::Camera])),
-                WorldContent::default(),
-                ProductionRules::default(),
-            )
+            Recipe {
+                source: Context::Camera,
+                actual: Actual::Camera,
+                seed: (Box::new(world), types::set_of([System::Camera])),
+                content: WorldContent::default(),
+                rules: ProductionRules::default(),
+            }
         }
         [Responsibility::Appearance] => return appearance_recipe(wram, sources),
         [Responsibility::ColourEffects] => {
@@ -336,13 +336,13 @@ fn recipe(
             }
             let (state, flight) = super::zebes::seed_state(&sources.rom, start)?;
             let shared_flight = Arc::new(flight);
-            (
-                Context::ColourEffects(shared_flight.clone()),
-                Actual::ColourEffects,
-                scene_seed(state),
-                scene_content(SceneContent::Zebes(Box::new((*shared_flight).clone()))),
-                ProductionRules::default(),
-            )
+            Recipe {
+                source: Context::ColourEffects(shared_flight.clone()),
+                actual: Actual::ColourEffects,
+                seed: scene_seed(state),
+                content: scene_content(SceneContent::Zebes(Box::new((*shared_flight).clone()))),
+                rules: ProductionRules::default(),
+            }
         }
         [Responsibility::Explosion] => {
             if case.inputs != InputProvider::StationFinishedFrames {
@@ -350,41 +350,34 @@ fn recipe(
             }
             let (seed, departure) = super::played::explosion::seed(&sources.rom, start)?;
             let station = Arc::new(departure.station.clone());
-            (
-                Context::Explosion {
+            Recipe {
+                source: Context::Explosion {
                     requested: super::explosion::scoped::requested(start)?,
                 },
-                Actual::Explosion(station),
-                scene_seed(seed),
-                scene_content(SceneContent::Departure(Box::new(departure))),
-                ProductionRules::default(),
-            )
+                actual: Actual::Explosion(station),
+                seed: scene_seed(seed),
+                content: scene_content(SceneContent::Departure(Box::new(departure))),
+                rules: ProductionRules::default(),
+            }
         }
         [Responsibility::Departure] => return departure_recipe(case, sources, start),
-        [Responsibility::Progress] => (
-            Context::Progress,
-            Actual::Progress,
-            (
+        [Responsibility::Progress] => Recipe {
+            source: Context::Progress,
+            actual: Actual::Progress,
+            seed: (
                 Box::new(game::State {
                     progress: Some(progress::decode(wram)?),
                     ..game::State::default()
                 }),
                 types::set_of([System::Progress]),
             ),
-            WorldContent::default(),
-            game::production::Rules {
+            content: WorldContent::default(),
+            rules: game::production::Rules {
                 progress: session::progress::Rules::reference(),
                 ..game::production::Rules::default()
             },
-        ),
+        },
         _ => return Err(data_failure(None, "recorded production recipe")),
-    };
-    Ok(Recipe {
-        source,
-        actual,
-        seed,
-        content,
-        rules,
     })
 }
 
