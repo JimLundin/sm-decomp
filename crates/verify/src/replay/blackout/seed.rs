@@ -5,7 +5,7 @@ use data::assets::shaft::PlatformTile;
 use game::exact::save_files::Format;
 use game::production::blackout::{Owners, Platform, State};
 use game::production::played::front_end::Cartridge;
-use game::state::video::{CgramWord, Oam, OamEntry, Video, Vram, VramWord};
+use game::state::video::{CgramWord, Oam, Video, Vram, VramWord};
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
 use render::light::{Level, ScreenLight};
@@ -21,18 +21,10 @@ use types::{Pair, WholeEnergy, file_select::Slot};
 
 fn oam(bytes: &[u8]) -> Option<Oam> {
     let (low, high) = bytes.split_at_checked(512)?;
-    let mut oam = Oam {
+    let oam = Oam {
         high: high.try_into().ok()?,
-        ..Oam::default()
+        low: super::super::sprites::oam_low(low)?,
     };
-    for (entry, &[x, y, tile, attributes]) in oam.low.iter_mut().zip(low.as_chunks::<4>().0) {
-        *entry = OamEntry {
-            x,
-            y,
-            tile,
-            attributes,
-        };
-    }
     Some(oam)
 }
 

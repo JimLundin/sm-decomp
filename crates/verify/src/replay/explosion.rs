@@ -5,7 +5,7 @@ pub(crate) mod scoped;
 use super::data_failure;
 use super::result::Outcome;
 use game::production::played::explosion::{Cut, State};
-use game::state::video::{Oam, OamEntry};
+use game::state::video::Oam;
 use oracle_record::FrameRecord;
 
 pub(crate) use drawing::actual;
@@ -138,22 +138,18 @@ pub(crate) fn seed_state(
     seed: &FrameRecord,
     content: &data::assets::explosion::Station,
 ) -> Result<State, Outcome> {
-    let mut oam = Oam::default();
-    let (low, high) = seed
+    let (low, high_bytes) = seed
         .oam
         .split_at_checked(512)
         .ok_or_else(|| data_failure(Some(seed.index), "station seed sprite entries"))?;
-    oam.high = high
+    let high = high_bytes
         .try_into()
         .map_err(|_| data_failure(Some(seed.index), "station high sprite entries"))?;
-    for (entry, &[x, y, tile, attributes]) in oam.low.iter_mut().zip(low.as_chunks::<4>().0) {
-        *entry = OamEntry {
-            x,
-            y,
-            tile,
-            attributes,
-        };
-    }
+    let oam = Oam {
+        low: super::sprites::oam_low(low)
+            .ok_or_else(|| data_failure(Some(seed.index), "station seed sprite entries"))?,
+        high,
+    };
     let health = super::health_tail::decode(&seed.wram, Some(seed.index))?;
     let destination = super::zebes::destination(word(seed, DESTINATION)?)
         .ok_or_else(|| data_failure(Some(seed.index), "station entry destination"))?;

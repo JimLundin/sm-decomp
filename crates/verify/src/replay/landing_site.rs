@@ -16,7 +16,7 @@ use game::production::played::zebes::Flow;
 use game::production::{Production, SceneContent, SceneFrame};
 use rooms::landing_load::{Bytes, MapAvailability, Upload, UploadContent, UploadDestination};
 
-use game::state::video::{Oam, OamEntry};
+use game::state::video::Oam;
 use oracle_record::{Cut, FrameRecord};
 use shared_random::{RandomNumber, RandomSequence};
 use types::NamedStart;
@@ -281,24 +281,18 @@ fn tilemap(record: &FrameRecord, address: usize) -> Result<Vec<u16>, Outcome> {
 }
 
 pub(crate) fn oam(record: &FrameRecord) -> Result<Oam, Outcome> {
-    let mut result = Oam::default();
-    let (low, high) = record
+    let (low, high_bytes) = record
         .oam
         .split_at_checked(512)
         .ok_or_else(|| data_failure(Some(record.index), "landing low OAM"))?;
-    if high.len() != result.high.len() {
-        return Err(data_failure(Some(record.index), "landing high OAM"));
-    }
-    for (entry, &[x, y, tile, attributes]) in result.low.iter_mut().zip(low.as_chunks::<4>().0) {
-        *entry = OamEntry {
-            x,
-            y,
-            tile,
-            attributes,
-        };
-    }
-    result.high.copy_from_slice(high);
-    Ok(result)
+    let high = high_bytes
+        .try_into()
+        .map_err(|_| data_failure(Some(record.index), "landing high OAM"))?;
+    Ok(Oam {
+        low: super::sprites::oam_low(low)
+            .ok_or_else(|| data_failure(Some(record.index), "landing low OAM"))?,
+        high,
+    })
 }
 
 fn values(field: &str, bytes: Vec<u8>) -> Observation {

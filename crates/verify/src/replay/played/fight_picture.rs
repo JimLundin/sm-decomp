@@ -1,6 +1,6 @@
 use core::ops::Range;
 
-use game::state::video::{Oam, OamEntry, Video};
+use game::state::video::{Oam, Video};
 use oracle_record::FrameRecord;
 
 use crate::replay::index::PlayedWindow;
@@ -45,18 +45,10 @@ pub(crate) fn admit(video: &mut Video, seed: &FrameRecord) -> Result<(), Outcome
     let image = seed.wram.get(SHADOW).ok_or_else(bad)?;
     let (low, high) = image.split_at_checked(LOW_BYTES).ok_or_else(bad)?;
     let high_bytes = high.try_into().map_err(|_| bad())?;
-    let mut prepared = Oam {
+    let prepared = Oam {
         high: high_bytes,
-        ..Oam::default()
+        low: crate::replay::sprites::oam_low(low).ok_or_else(bad)?,
     };
-    for (output, &[x, y, tile, attributes]) in prepared.low.iter_mut().zip(low.as_chunks::<4>().0) {
-        *output = OamEntry {
-            x,
-            y,
-            tile,
-            attributes,
-        };
-    }
     video.batch.oam = prepared;
     video.memory.oam = crate::replay::landing_site::oam(seed)?;
     Ok(())

@@ -98,24 +98,22 @@ pub(crate) fn seed_state(
         .ok_or_else(|| data_failure(Some(seed.index), "flight loading context"))?;
     let content = content(rom)?;
     let palette = super::colour_effects::seed_palette(seed, "flight initial palette")?;
-    let mut oam = Oam::default();
-    let low = seed
+    let low_bytes = seed
         .oam
         .get(..512)
         .ok_or_else(|| data_failure(Some(seed.index), "flight seed low OAM"))?;
-    for (out, &[x, y, tile, attributes]) in oam.low.iter_mut().zip(low.as_chunks::<4>().0) {
-        *out = game::state::video::OamEntry {
-            x,
-            y,
-            tile,
-            attributes,
-        };
-    }
+    let low = super::sprites::oam_low(low_bytes)
+        .ok_or_else(|| data_failure(Some(seed.index), "flight seed low OAM"))?;
     let high = seed
         .oam
         .get(512..544)
         .ok_or_else(|| data_failure(Some(seed.index), "flight seed high OAM"))?;
-    oam.high.copy_from_slice(high);
+    let oam = Oam {
+        low,
+        high: high
+            .try_into()
+            .map_err(|_| data_failure(Some(seed.index), "flight seed high OAM"))?,
+    };
     let flight = State::start(
         SceneSeed {
             health: super::health_tail::decode(&seed.wram, Some(seed.index))?,

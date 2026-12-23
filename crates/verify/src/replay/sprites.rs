@@ -1,6 +1,6 @@
 use super::{data_failure, result::Outcome};
 use data::level::AxisFlip;
-use game::state::video::{OAM_SPRITES, Oam, ObjectSelect, Registers};
+use game::state::video::{OAM_SPRITES, Oam, OamEntry, ObjectSelect, Registers};
 
 fn words(values: impl IntoIterator<Item = u16>) -> Vec<u8> {
     values.into_iter().flat_map(u16::to_le_bytes).collect()
@@ -12,6 +12,19 @@ pub(crate) fn oam_bytes(o: &Oam) -> Vec<u8> {
         .flat_map(|e| [e.x, e.y, e.tile, e.attributes])
         .chain(o.high.iter().copied())
         .collect()
+}
+
+pub(crate) fn oam_low(bytes: &[u8]) -> Option<[OamEntry; OAM_SPRITES]> {
+    let (chunks, []) = bytes.as_chunks::<4>() else {
+        return None;
+    };
+    let entries: &[[u8; 4]; OAM_SPRITES] = chunks.try_into().ok()?;
+    Some(entries.map(|[x, y, tile, attributes]| OamEntry {
+        x,
+        y,
+        tile,
+        attributes,
+    }))
 }
 
 pub(crate) fn packed_oam(raw: &[u8], slots: core::ops::Range<usize>) -> Option<Vec<u8>> {
