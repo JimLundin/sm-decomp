@@ -7,7 +7,7 @@ fn progress_carries_ordered_world_reports_through_a_checkpoint() {
             progress: Some(session::progress::Progress::default()),
             ..State::default()
         },
-        Selection::from_fn(|system| system == System::Progress),
+        types::set_of([System::Progress]),
         Content::default(),
         Rules::default(),
     )

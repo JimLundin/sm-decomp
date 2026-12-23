@@ -9,7 +9,7 @@ fn selected_camera_requires_state_at_admission() {
     assert_eq!(
         Production::admit_world(
             State::default(),
-            Selection::from_fn(|system| system == System::Camera),
+            types::set_of([System::Camera]),
             Content::default(),
             rules,
         ),
@@ -41,7 +41,7 @@ fn camera_checkpoint_refuses_changed_unselected_movement_content() {
             camera: Some(camera_seed()),
             ..State::default()
         },
-        Selection::from_fn(|system| system == System::Camera),
+        types::set_of([System::Camera]),
         Content {
             movement: Some(Box::new(super::movement_content(Wrapping(5)))),
             ..Content::default()
@@ -104,7 +104,7 @@ fn stopped_camera_carries_fractional_receipt_through_checkpoint() {
             camera: Some(camera),
             ..State::default()
         },
-        Selection::from_fn(|system| system == System::Camera),
+        types::set_of([System::Camera]),
         content.clone(),
         rules.clone(),
     )
@@ -212,7 +212,7 @@ fn animation() -> (
                 appearance: Some(state),
                 ..State::default()
             }),
-            Selection::from_fn(|system| system == System::Appearance),
+            types::set_of([System::Appearance]),
         ),
         content.clone(),
         rules.clone(),
@@ -299,12 +299,7 @@ fn selected_systems_commit_together_after_the_later_input_arrives() {
             progress: Some(session::progress::Progress::default()),
             ..appearance.world().clone()
         },
-        Selection::from_fn(|system| {
-            matches!(
-                system,
-                System::Appearance | System::Camera | System::Progress
-            )
-        }),
+        types::set_of([System::Appearance, System::Camera, System::Progress]),
         content,
         Rules::default(),
     )

@@ -138,7 +138,7 @@ fn playback_refuses_invalid_timelines_after_asset_decode() {
 fn selected_scene_advances_and_preserves_unselected_play_across_restore() {
     use crate::State;
     use crate::production::tests::{fixtures, movement_content};
-    use crate::production::{Content, SceneFrame, SceneOutputs, Selection, System, playback};
+    use crate::production::{Content, SceneFrame, SceneOutputs, System, playback};
     use core::num::Wrapping;
 
     let mut sample = PadSample::walking_left();
@@ -172,7 +172,7 @@ fn selected_scene_advances_and_preserves_unselected_play_across_restore() {
             movement: Some(movement),
             ..State::default()
         },
-        Selection::from_fn(|system| system == System::Scene),
+        types::set_of([System::Scene]),
         content.clone(),
         rules.clone(),
     )

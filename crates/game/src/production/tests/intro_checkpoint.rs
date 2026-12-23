@@ -85,9 +85,7 @@ fn intro_checkpoints_round_trip_and_require_the_admitted_content() {
         crate::exact::checkpoint::restore_seed(
             &receiving,
             &bytes,
-            crate::production::Selection::from_fn(
-                |system| system == crate::production::System::Scene
-            )
+            types::set_of([crate::production::System::Scene])
         ),
         Err(AdmissionFault::WrongScope),
     );

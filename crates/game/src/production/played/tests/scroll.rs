@@ -358,7 +358,7 @@ fn refused_player_inputs_preserve_the_turn_and_an_ordinary_retry_still_touches()
         (types::Item::SpeedBooster, SpeedBooster),
     ] {
         let input = Inputs {
-            items: Set::from_fn(|candidate| candidate == item).into(),
+            items: types::set_of([item]).into(),
             ..inputs(types::Buttons::default())
         };
         assert_eq!(

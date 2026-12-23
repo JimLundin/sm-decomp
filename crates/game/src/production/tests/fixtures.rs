@@ -56,13 +56,13 @@ pub(in crate::production) fn admit_audio(
     state: sound::State,
     content: crate::production::audio::Content,
 ) -> Result<crate::production::Production, crate::production::AdmissionFault> {
-    use crate::production::{Production, Rules, Selection, System};
+    use crate::production::{Production, Rules, System};
     Production::admit_world(
         crate::State {
             audio: Some(Box::new(state)),
             ..crate::State::default()
         },
-        Selection::from_fn(|system| system == System::Audio),
+        types::set_of([System::Audio]),
         audio_system_content(content),
         Rules::default(),
     )

@@ -37,7 +37,7 @@ fn the_tank_request_updates_health_without_adding_energy_to_progress() {
 
 #[test]
 fn checkpoint_restores_tank_progress_and_asks_for_the_next_fill() {
-    use crate::production::{Bus, Content, Production, Selection, System};
+    use crate::production::{Bus, Content, Production, System};
     let rules = crate::production::Rules {
         progress: Rules::reference(),
         ..crate::production::Rules::default()
@@ -47,7 +47,7 @@ fn checkpoint_restores_tank_progress_and_asks_for_the_next_fill() {
             progress: Some(session::progress::Progress::default()),
             ..crate::State::default()
         },
-        Selection::from_fn(|system| system == System::Progress),
+        types::set_of([System::Progress]),
         Content::default(),
         rules.clone(),
     )

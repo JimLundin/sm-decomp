@@ -32,7 +32,7 @@ fn a_cell_outside_the_populated_rectangle_is_the_intros_refusal_and_a_touch_is_h
 
 #[test]
 fn movement_uses_the_fight_rooms_opened_marks() {
-    use crate::production::{Content, SceneContent, Selection, System};
+    use crate::production::{Content, SceneContent, System};
     use crate::{IntroState, ModeState};
     use rooms::intro_rooms::state::{CollisionGrid, GridSize, IntroActor};
     use rooms::loader::FlashbackRooms;
@@ -102,7 +102,7 @@ fn movement_uses_the_fight_rooms_opened_marks() {
     };
     scoped.room.phase = Some(super::Phase::Pending(super::Start::Fight));
     scoped.room.movement_world_cache = live.room.movement_world_cache;
-    let selection = Selection::from_fn(|system| system == System::Scene);
+    let selection = types::set_of([System::Scene]);
     let saved_world = canonical::try_to_bytes(&world).unwrap();
     let actual = crate::exact::checkpoint::restore_seed(
         &Content {

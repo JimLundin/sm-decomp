@@ -51,7 +51,7 @@ fn movement_seed(samus: player::movement::Samus) -> (Box<State>, Selection) {
             movement: Some(samus),
             ..State::default()
         }),
-        Selection::from_fn(|system| system == System::Movement),
+        types::set_of([System::Movement]),
     )
 }
 

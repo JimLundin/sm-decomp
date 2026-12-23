@@ -412,7 +412,7 @@ fn intro_missile_point_refusal_keeps_stock_protection_and_picture_until_retry() 
     let mut production = Production::admit(
         (
             Box::new(start.clone()),
-            Selection::from_fn(|system| system == System::Projectiles),
+            types::set_of([System::Projectiles]),
         ),
         content.clone(),
         rules.clone(),
@@ -484,7 +484,7 @@ fn admit(state: beam::State) -> (Production, ProductionContent, ProductionRules)
                     projectiles: Some(Box::new(state)),
                     ..State::default()
                 }),
-                Selection::from_fn(|system| system == System::Projectiles),
+                types::set_of([System::Projectiles]),
             ),
             content.clone(),
             rules.clone(),

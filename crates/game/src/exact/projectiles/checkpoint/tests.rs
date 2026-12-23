@@ -96,7 +96,7 @@ fn world_checkpoint_restores_occupied_shot_and_exhaust_slots() {
     let restored = crate::exact::checkpoint::restore_seed(
         &crate::production::ProductionContent::default(),
         &bytes,
-        crate::production::Selection::from_fn(|_| false),
+        crate::production::Selection::default(),
     )
     .unwrap();
     assert_eq!(*restored, world);
