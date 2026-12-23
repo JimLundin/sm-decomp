@@ -40,7 +40,8 @@ const CHEST: Chest = Chest {
     attributes: SpriteAttributes::from_word(0x3821),
 };
 
-const FACING_SCREEN: [u16; 2] = [0x00, 0x9B];
+const FACING_SCREEN_PRIMARY: u16 = 0x00;
+const FACING_SCREEN_SECONDARY: u16 = 0x9B;
 const FIRST_LANDING: u16 = 0xA4;
 const FIRST_TRANSITION: u16 = 0x35;
 
@@ -274,19 +275,19 @@ fn source_y(
     frame: AnimationFrame,
     offsets: &PositionOffsets,
 ) -> Option<i16> {
+    const LAST_LANDING: u16 = FIRST_LANDING + 3;
+    const LAST_TRANSITION: u16 = FIRST_TRANSITION + 0xB;
     let at = usize::from(frame.0);
-    match movement {
-        MovementType::Standing if FACING_SCREEN.contains(&pose.0) && signed(frame) >= 2 => Some(-1),
-        MovementType::Standing if (FIRST_LANDING..FIRST_LANDING + 4).contains(&pose.0) => {
+    match (movement, pose.0, signed(frame)) {
+        (MovementType::Standing, FACING_SCREEN_PRIMARY | FACING_SCREEN_SECONDARY, 2..) => Some(-1),
+        (MovementType::Standing, FIRST_LANDING..=LAST_LANDING, _) => {
             let row = usize::from(pose.0.wrapping_sub(FIRST_LANDING)) * 4;
             offsets
                 .landing
                 .get(row.wrapping_add(at))
                 .map(|&up| i16::from(up).wrapping_neg())
         }
-        MovementType::CrouchingTransition
-            if (FIRST_TRANSITION..=FIRST_TRANSITION + 0xB).contains(&pose.0) =>
-        {
+        (MovementType::CrouchingTransition, FIRST_TRANSITION..=LAST_TRANSITION, _) => {
             let row = usize::from(pose.0.wrapping_sub(FIRST_TRANSITION)) * 2;
             offsets
                 .transition
@@ -294,38 +295,42 @@ fn source_y(
                 .copied()
                 .map(i16::from)
         }
-        MovementType::Shinespark if matches!(pose.0, 0xE8 | 0xE9) => {
+        (MovementType::Shinespark, 0xE8 | 0xE9, _) => {
             offsets.drained.get(at).copied().map(i16::from)
         }
-        MovementType::Shinespark if matches!(pose.0, 0xEA | 0xEB) && signed(frame) >= 5 => Some(-3),
-        MovementType::Standing
-        | MovementType::Running
-        | MovementType::NormalJumping
-        | MovementType::SpinJumping
-        | MovementType::MorphBallOnGround
-        | MovementType::Crouching
-        | MovementType::Falling
-        | MovementType::Unused07
-        | MovementType::MorphBallFalling
-        | MovementType::Unused09
-        | MovementType::KnockbackOrCrystalFlashEnding
-        | MovementType::Unused0B
-        | MovementType::Unused0C
-        | MovementType::Unused0D
-        | MovementType::TurningAroundOnGround
-        | MovementType::CrouchingTransition
-        | MovementType::Moonwalking
-        | MovementType::SpringBallOnGround
-        | MovementType::SpringBallInAir
-        | MovementType::SpringBallFalling
-        | MovementType::WallJumping
-        | MovementType::RanIntoWall
-        | MovementType::Grappling
-        | MovementType::TurningAroundJumping
-        | MovementType::TurningAroundFalling
-        | MovementType::DamageBoost
-        | MovementType::GrabbedByDraygon
-        | MovementType::Shinespark => None,
+        (MovementType::Shinespark, 0xEA | 0xEB, 5..) => Some(-3),
+        (
+            MovementType::Standing
+            | MovementType::Running
+            | MovementType::NormalJumping
+            | MovementType::SpinJumping
+            | MovementType::MorphBallOnGround
+            | MovementType::Crouching
+            | MovementType::Falling
+            | MovementType::Unused07
+            | MovementType::MorphBallFalling
+            | MovementType::Unused09
+            | MovementType::KnockbackOrCrystalFlashEnding
+            | MovementType::Unused0B
+            | MovementType::Unused0C
+            | MovementType::Unused0D
+            | MovementType::TurningAroundOnGround
+            | MovementType::CrouchingTransition
+            | MovementType::Moonwalking
+            | MovementType::SpringBallOnGround
+            | MovementType::SpringBallInAir
+            | MovementType::SpringBallFalling
+            | MovementType::WallJumping
+            | MovementType::RanIntoWall
+            | MovementType::Grappling
+            | MovementType::TurningAroundJumping
+            | MovementType::TurningAroundFalling
+            | MovementType::DamageBoost
+            | MovementType::GrabbedByDraygon
+            | MovementType::Shinespark,
+            _,
+            _,
+        ) => None,
     }
 }
 
@@ -336,76 +341,58 @@ enum BottomHalf {
     Hidden,
 }
 
-fn bottom_half(movement: MovementType, pose: PoseId, frame: AnimationFrame) -> BottomHalf {
-    let frame_number = signed(frame);
-    match movement {
-        MovementType::Standing if pose.0 == FACING_SCREEN[0] => BottomHalf::WithChest,
-        MovementType::Standing
-        | MovementType::Running
-        | MovementType::NormalJumping
-        | MovementType::Crouching
-        | MovementType::Falling
-        | MovementType::Unused0B
-        | MovementType::Unused0C
-        | MovementType::TurningAroundOnGround
-        | MovementType::Moonwalking
-        | MovementType::RanIntoWall
-        | MovementType::Grappling
-        | MovementType::TurningAroundJumping
-        | MovementType::TurningAroundFalling
-        | MovementType::GrabbedByDraygon => BottomHalf::Drawn,
-        MovementType::SpinJumping
-            if matches!(pose.0, 0x81 | 0x82 | 0x1B | 0x1C)
-                || frame_number == 0
-                || frame_number >= 11 =>
-        {
-            BottomHalf::Drawn
-        }
-        MovementType::KnockbackOrCrystalFlashEnding
-            if !matches!(pose.0, 0xD7 | 0xD8) || frame_number >= 3 =>
-        {
-            BottomHalf::Drawn
-        }
-        MovementType::Unused0D if !matches!(pose.0, 0x65 | 0x66) || frame_number < 1 => {
-            BottomHalf::Drawn
-        }
-        MovementType::CrouchingTransition if pose.0 >= 0xF1 => BottomHalf::Drawn,
-        MovementType::CrouchingTransition if pose.0 >= 0xDB => {
-            if frame_number == if pose.0 < 0xDD { 0 } else { 2 } {
-                BottomHalf::Drawn
-            } else {
-                BottomHalf::Hidden
-            }
-        }
-        MovementType::CrouchingTransition if matches!(pose.0, 0x35 | 0x36 | 0x3B | 0x3C) => {
-            BottomHalf::Drawn
-        }
-        MovementType::WallJumping if !(3..13).contains(&frame_number) => BottomHalf::Drawn,
-        MovementType::DamageBoost if !(2..9).contains(&frame_number) => BottomHalf::Drawn,
-        MovementType::Shinespark if pose.0 < 0xCF => {
-            if matches!(pose.0, 0xCB | 0xCC) {
-                BottomHalf::Hidden
-            } else {
-                BottomHalf::Drawn
-            }
-        }
-        MovementType::Shinespark if !matches!(pose.0, 0xE8 | 0xE9) || frame_number >= 2 => {
-            BottomHalf::Drawn
-        }
-        MovementType::MorphBallOnGround
-        | MovementType::Unused07
-        | MovementType::MorphBallFalling
-        | MovementType::Unused09
-        | MovementType::SpringBallOnGround
-        | MovementType::SpringBallInAir
-        | MovementType::SpringBallFalling
-        | MovementType::SpinJumping
-        | MovementType::KnockbackOrCrystalFlashEnding
-        | MovementType::Unused0D
-        | MovementType::CrouchingTransition
-        | MovementType::WallJumping
-        | MovementType::DamageBoost
-        | MovementType::Shinespark => BottomHalf::Hidden,
+const fn bottom_half(movement: MovementType, pose: PoseId, frame: AnimationFrame) -> BottomHalf {
+    match (movement, pose.0, signed(frame)) {
+        (MovementType::Standing, FACING_SCREEN_PRIMARY, _) => BottomHalf::WithChest,
+        (
+            MovementType::Standing
+            | MovementType::Running
+            | MovementType::NormalJumping
+            | MovementType::Crouching
+            | MovementType::Falling
+            | MovementType::Unused0B
+            | MovementType::Unused0C
+            | MovementType::TurningAroundOnGround
+            | MovementType::Moonwalking
+            | MovementType::RanIntoWall
+            | MovementType::Grappling
+            | MovementType::TurningAroundJumping
+            | MovementType::TurningAroundFalling
+            | MovementType::GrabbedByDraygon,
+            _,
+            _,
+        )
+        | (MovementType::SpinJumping, 0x81 | 0x82 | 0x1B | 0x1C, _)
+        | (MovementType::SpinJumping, _, 0 | 11..)
+        | (MovementType::KnockbackOrCrystalFlashEnding, ..0xD7 | 0xD9.., _)
+        | (MovementType::KnockbackOrCrystalFlashEnding, _, 3..)
+        | (MovementType::Unused0D, ..0x65 | 0x67.., _)
+        | (MovementType::Unused0D, _, ..1)
+        | (MovementType::CrouchingTransition, 0x35 | 0x36 | 0x3B | 0x3C | 0xF1.., _)
+        | (MovementType::CrouchingTransition, 0xDB..=0xDC, 0)
+        | (MovementType::CrouchingTransition, 0xDD..=0xF0, 2)
+        | (MovementType::WallJumping, _, ..3 | 13..)
+        | (MovementType::DamageBoost, _, ..2 | 9..)
+        | (MovementType::Shinespark, ..0xCB | 0xCD..0xE8 | 0xEA.., _)
+        | (MovementType::Shinespark, 0xE8 | 0xE9, 2..) => BottomHalf::Drawn,
+        (
+            MovementType::MorphBallOnGround
+            | MovementType::Unused07
+            | MovementType::MorphBallFalling
+            | MovementType::Unused09
+            | MovementType::SpringBallOnGround
+            | MovementType::SpringBallInAir
+            | MovementType::SpringBallFalling
+            | MovementType::SpinJumping
+            | MovementType::KnockbackOrCrystalFlashEnding
+            | MovementType::Unused0D
+            | MovementType::CrouchingTransition
+            | MovementType::WallJumping
+            | MovementType::DamageBoost
+            | MovementType::Shinespark,
+            _,
+            _,
+        ) => BottomHalf::Hidden,
     }
 }
 
