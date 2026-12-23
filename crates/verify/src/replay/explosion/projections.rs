@@ -65,31 +65,93 @@ impl NativeBurstTrack {
     }
 }
 
+struct BurstTiming {
+    group: BurstGroup,
+    first: u16,
+    frames: u16,
+    pictures: u16,
+    repeated: Option<RepeatedBurst>,
+    blank: u16,
+}
+
+struct RepeatedBurst {
+    count: u16,
+    frames: u16,
+}
+
+impl BurstTiming {
+    const FIRST: Self = Self {
+        group: BurstGroup::First,
+        first: 0xccdf,
+        frames: 3,
+        pictures: 6,
+        repeated: None,
+        blank: 0,
+    };
+    const MIDDLE: Self = Self {
+        group: BurstGroup::Middle,
+        first: 0xccfd,
+        frames: 3,
+        pictures: 6,
+        repeated: Some(RepeatedBurst {
+            count: 6,
+            frames: 34,
+        }),
+        blank: 16,
+    };
+    const LAST: Self = Self {
+        group: BurstGroup::Last,
+        first: 0xcd23,
+        frames: 5,
+        pictures: 4,
+        repeated: Some(RepeatedBurst {
+            count: 7,
+            frames: 28,
+        }),
+        blank: 8,
+    };
+    const FINAL: Self = Self {
+        group: BurstGroup::Final,
+        first: 0xce1f,
+        frames: 5,
+        pictures: 6,
+        repeated: None,
+        blank: 0,
+    };
+
+    fn track(self, pointer: u16, timer: u16, loops: u16) -> Option<NativeBurstTrack> {
+        let index = pointer.checked_sub(self.first)?.checked_div(4)?;
+        let repeated = match self.repeated {
+            Some(pass) => pass.count.checked_sub(loops)?.checked_mul(pass.frames)?,
+            None => 0,
+        };
+        let elapsed = repeated
+            .checked_add(self.frames.checked_mul(index.min(self.pictures))?)?
+            .checked_add(if index == self.pictures {
+                self.blank
+            } else {
+                self.frames
+            })?;
+        Some(NativeBurstTrack {
+            group: self.group,
+            age: i32::from(elapsed).checked_sub(i32::from(timer))?,
+        })
+    }
+}
+
 pub(super) fn track(pointer: u16, timer: u16, loops: u16) -> Option<NativeBurstTrack> {
-    let (group, first, frames, pictures, pass_frames, passes, blank) = match pointer {
+    let timing = match pointer {
         0xccdb => return Some(NativeBurstTrack::waiting(BurstGroup::First, timer)),
         0xccf5 => return Some(NativeBurstTrack::waiting(BurstGroup::Middle, timer)),
         0xcd1b => return Some(NativeBurstTrack::waiting(BurstGroup::Last, timer)),
         0xce1b => return Some(NativeBurstTrack::waiting(BurstGroup::Final, timer)),
-        0xccdf..=0xccf3 => (BurstGroup::First, 0xccdf, 3u16, 6u16, 0u16, None, 0u16),
-        0xccfd..=0xcd15 => (BurstGroup::Middle, 0xccfd, 3, 6, 34, Some(6u16), 16),
-        0xcd23..=0xcd33 => (BurstGroup::Last, 0xcd23, 5, 4, 28, Some(7), 8),
-        0xce1f..=0xce33 => (BurstGroup::Final, 0xce1f, 5, 6, 0, None, 0),
+        0xccdf..=0xccf3 => BurstTiming::FIRST,
+        0xccfd..=0xcd15 => BurstTiming::MIDDLE,
+        0xcd23..=0xcd33 => BurstTiming::LAST,
+        0xce1f..=0xce33 => BurstTiming::FINAL,
         _ => return None,
     };
-    let index = pointer.checked_sub(first)?.checked_div(4)?;
-    let completed_passes = match passes {
-        Some(count) => count.checked_sub(loops)?,
-        None => 0,
-    };
-    let elapsed = completed_passes
-        .checked_mul(pass_frames)?
-        .checked_add(frames.checked_mul(index.min(pictures))?)?
-        .checked_add(if index == pictures { blank } else { frames })?;
-    Some(NativeBurstTrack {
-        group,
-        age: i32::from(elapsed).checked_sub(i32::from(timer))?,
-    })
+    timing.track(pointer, timer, loops)
 }
 
 fn native_point(record: &FrameRecord, offset: usize) -> Result<[u16; 4], Outcome> {
