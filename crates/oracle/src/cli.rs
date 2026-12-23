@@ -732,20 +732,21 @@ fn report_change(
     Ok(())
 }
 
-struct CorpusWatch<'a> {
-    id: &'a str,
+struct CorpusWatch {
     frame: u64,
-    addresses: &'a [usize],
     last: Vec<Option<u16>>,
     cached: Option<crate::cache::Writer>,
 }
 
-impl CorpusWatch<'_> {
-    fn record(&mut self, record: &FrameRecord) -> Result<(), String> {
+impl CorpusWatch {
+    fn record(
+        &mut self,
+        id: &str,
+        addresses: &[usize],
+        record: &FrameRecord,
+    ) -> Result<(), String> {
         let Self {
-            id,
             frame,
-            addresses,
             last,
             cached,
         } = self;
@@ -896,14 +897,12 @@ fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
             })
             .transpose()?;
         let mut watch = CorpusWatch {
-            id,
             frame: 0,
-            addresses: &watched,
             last: vec![None; watched.len()],
             cached,
         };
         let run = match crate::corpus::run_row_with(&image, &sources, &observing, &mut |record| {
-            watch.record(record)
+            watch.record(id, &watched, record)
         }) {
             Ok(run) => run,
             Err(crate::corpus::RowError::Observation(error)) => return Err(error.into()),
