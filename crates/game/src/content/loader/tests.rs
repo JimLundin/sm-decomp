@@ -108,8 +108,7 @@ fn packed_slopes_refuse_zero_width_and_indices_past_u16() {
 
 #[test]
 fn checked_room_geometry_keeps_the_content_and_checkpoint_encoding() {
-    use super::{DoorExit, DoorExits, DoorLeads, DoorPlace, RoomCells};
-    use types::DoorwayId;
+    use super::RoomCells;
     use types::room_cell::{CellKind, Mark, RoomCell};
 
     #[derive(serde::Serialize)]
@@ -138,6 +137,12 @@ fn checked_room_geometry_keeps_the_content_and_checkpoint_encoding() {
         canonical::try_identity_bytes(&saved).unwrap(),
         canonical::try_identity_bytes(&checked).unwrap()
     );
+}
+
+#[test]
+fn checked_door_exits_keep_the_content_and_checkpoint_encoding() {
+    use super::{DoorExit, DoorExits, DoorLeads, DoorPlace};
+    use types::DoorwayId;
 
     let rows = [
         DoorExit {
