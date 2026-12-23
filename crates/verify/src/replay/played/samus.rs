@@ -2,7 +2,7 @@ use crate::replay::compare::Observation;
 use crate::replay::result::Outcome;
 use crate::replay::{appearance, movement, ordinary};
 use crate::source::WramWord;
-use player::movement::{Phase, Push, Samus};
+use player::movement::{Phase, Push, Samus, Vertical};
 use player::pose::Action;
 use types::{PushFrames, ZERO};
 
@@ -45,7 +45,23 @@ pub(crate) fn expected(
     wram: &[u8],
     content: &appearance::Content,
 ) -> Result<Vec<Observation>, Outcome> {
-    let mut seeded = movement::observed_state(wram)?;
+    let seeded = movement::observed_state(wram)?;
+    let vertical = observed_vertical(previous, wram, &seeded)?;
+    let mut fields = parts(&seeded, vertical)?;
+    fields.push(last_draw_observation(last_draw(wram)?)?);
+    fields.extend(movement::expected(wram, &movement::POSITION)?);
+    let drawn = appearance::animation_owner(wram, content)?;
+    fields.extend(appearance::initial(drawn.animation, content)?);
+    fields.push(appearance::hurt_observation(appearance::hurt_count(wram)?));
+    fields.push(appearance::drawn_energy_observation(
+        appearance::drawn_energy(wram)?,
+    ));
+    fields.push(ordinary::playing_observation(drawn.figure)?);
+    Ok(fields)
+}
+
+fn observed_vertical(previous: &[u8], wram: &[u8], seeded: &Samus) -> Result<Vertical, Outcome> {
+    let vertical = seeded.vertical;
     if seeded.getaway == player::movement::Getaway::Idle
         && movement::getaway(previous)? == player::movement::Getaway::Idle
         && seeded.vertical.speed == ZERO
@@ -66,19 +82,13 @@ pub(crate) fn expected(
         } else {
             RunAfterPush::Unstopped
         };
-        seeded.vertical.phase = phase_after_push(&before, &seeded, run);
+        Ok(Vertical {
+            phase: phase_after_push(&before, seeded, run),
+            ..vertical
+        })
+    } else {
+        Ok(vertical)
     }
-    let mut fields = parts(&seeded)?;
-    fields.push(last_draw_observation(last_draw(wram)?)?);
-    fields.extend(movement::expected(wram, &movement::POSITION)?);
-    let drawn = appearance::animation_owner(wram, content)?;
-    fields.extend(appearance::initial(drawn.animation, content)?);
-    fields.push(appearance::hurt_observation(appearance::hurt_count(wram)?));
-    fields.push(appearance::drawn_energy_observation(
-        appearance::drawn_energy(wram)?,
-    ));
-    fields.push(ordinary::playing_observation(drawn.figure)?);
-    Ok(fields)
 }
 
 pub(crate) fn actual(
@@ -86,7 +96,7 @@ pub(crate) fn actual(
     content: &appearance::Content,
 ) -> Result<Vec<Observation>, Outcome> {
     let samus = &state.movement;
-    let mut fields = parts(samus)?;
+    let mut fields = parts(samus, samus.vertical)?;
     fields.push(last_draw_observation(state.last_draw_jump)?);
     fields.extend([
         Observation::quantity("movement.position.x", i64::from(samus.position.x.0)),
@@ -101,19 +111,19 @@ pub(crate) fn actual(
     Ok(fields)
 }
 
-fn parts(samus: &player::movement::Samus) -> Result<Vec<Observation>, Outcome> {
-    let mut vertical = samus.vertical;
-    if let Some(speed) = samus.getaway.downward_speed() {
-        vertical = player::movement::Vertical {
+fn parts(samus: &Samus, vertical: Vertical) -> Result<Vec<Observation>, Outcome> {
+    let observed_vertical = match samus.getaway.downward_speed() {
+        Some(speed) => Vertical {
             speed,
             phase: Phase::Falling,
             bounces: vertical.bounces,
-        };
-    }
+        },
+        None => vertical,
+    };
     Ok(Vec::from([
         Observation::encoded("movement.pose", &samus.pose)?,
         run(&samus.run)?,
-        Observation::encoded("movement.vertical", &vertical)?,
+        Observation::encoded("movement.vertical", &observed_vertical)?,
         Observation::encoded("movement.seat", &samus.seat)?,
         Observation::encoded(
             "movement.choices",
