@@ -114,7 +114,7 @@ impl HisPicture {
                 frames_left: shake.frames_left,
             };
         };
-        let (place, frames_left) = shaken(on_screen(body.position, view), shake);
+        let ShakenBody { place, frames_left } = shake.at(on_screen(body.position, view));
         let colours = self.parts_palette();
         let requests = art.bodies[body.look]
             .iter()
@@ -238,15 +238,28 @@ const fn clipped(
     }
 }
 
-const fn shaken(place: Pair<i16>, shake: BodyShake) -> (Pair<i16>, BodyShakeFrames) {
-    let Some(left) = shake.frames_left.0.predecessor() else {
-        return (place, shake.frames_left);
-    };
-    let moved = Pair {
-        x: place.x.wrapping_add(shake_offset(shake.runs)),
-        y: place.y,
-    };
-    (moved, BodyShakeFrames(left))
+struct ShakenBody {
+    place: Pair<i16>,
+    frames_left: BodyShakeFrames,
+}
+
+impl BodyShake {
+    const fn at(self, place: Pair<i16>) -> ShakenBody {
+        let BodyShakeFrames(frames) = self.frames_left;
+        match frames.predecessor() {
+            Some(left) => ShakenBody {
+                place: Pair {
+                    x: place.x.wrapping_add(shake_offset(self.runs)),
+                    y: place.y,
+                },
+                frames_left: BodyShakeFrames(left),
+            },
+            None => ShakenBody {
+                place,
+                frames_left: self.frames_left,
+            },
+        }
+    }
 }
 
 fn part_origin(body: Pair<i16>, offset: Pair<i16>) -> Option<Pair<i16>> {

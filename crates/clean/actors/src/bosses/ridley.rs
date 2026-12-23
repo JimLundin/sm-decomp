@@ -132,6 +132,29 @@ pub struct RidleyRun {
     pub hurt_refresh: Option<u16>,
 }
 
+struct OrdinaryPicturePose {
+    ridley: CeresRidley,
+    reveal: Option<RibLook>,
+    parts: FightParts,
+}
+
+impl CeresRidley {
+    fn picture_pose(mut self, picture: FightPictureInputs) -> OrdinaryPicturePose {
+        let wings = self.wings.ran(self.speed);
+        let reveal = self.ribs.run();
+        let ridley = Self { wings, ..self };
+        let tail = ridley
+            .tail()
+            .map(TailIntent::resting)
+            .or_else(|| ridley.flight_tail.as_ref().map(TailIntent::in_flight));
+        OrdinaryPicturePose {
+            ridley,
+            reveal,
+            parts: FightParts::at_anchor(wings, ridley.position, tail, picture),
+        }
+    }
+}
+
 impl RidleyRun {
     const fn handoff(ridley: CeresRidley) -> Self {
         Self {
@@ -163,24 +186,23 @@ impl RidleyRun {
         }
     }
 
-    fn ordinary_picture(mut self, picture: FightPictureInputs) -> Self {
-        self.hurt_refresh = picture.flash.refresh();
+    fn ordinary_picture(self, picture: FightPictureInputs) -> Self {
+        let hurt_refresh = picture.flash.refresh();
         if self.ridley.phase.moving() {
-            let ridley = &mut self.ridley;
-            ridley.wings = ridley.wings.ran(ridley.speed);
-            self.rib_reveal = ridley.ribs.run();
-            let tail = ridley
-                .tail()
-                .map(TailIntent::resting)
-                .or_else(|| ridley.flight_tail.as_ref().map(TailIntent::in_flight));
-            self.parts = Some(FightParts::at_anchor(
-                ridley.wings,
-                ridley.position,
-                tail,
-                picture,
-            ));
+            let next = self.ridley.picture_pose(picture);
+            Self {
+                ridley: next.ridley,
+                rib_reveal: next.reveal,
+                parts: Some(next.parts),
+                hurt_refresh,
+                ..self
+            }
+        } else {
+            Self {
+                hurt_refresh,
+                ..self
+            }
         }
-        self
     }
 }
 

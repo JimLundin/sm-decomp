@@ -14,12 +14,24 @@ pub enum RibBeat {
 }
 
 impl RibBeat {
-    const fn reveal(self) -> (RibLook, Self) {
+    const fn reveal(self) -> RibTurn {
         match self {
-            Self::Closed => (RibLook::Closed, Self::Opening),
-            Self::Opening => (RibLook::PartlyOpen, Self::Wide),
-            Self::Wide => (RibLook::Wide, Self::Closing),
-            Self::Closing => (RibLook::PartlyOpen, Self::Closed),
+            Self::Closed => RibTurn {
+                look: RibLook::Closed,
+                beat: Self::Opening,
+            },
+            Self::Opening => RibTurn {
+                look: RibLook::PartlyOpen,
+                beat: Self::Wide,
+            },
+            Self::Wide => RibTurn {
+                look: RibLook::Wide,
+                beat: Self::Closing,
+            },
+            Self::Closing => RibTurn {
+                look: RibLook::PartlyOpen,
+                beat: Self::Closed,
+            },
         }
     }
 }
@@ -42,13 +54,23 @@ impl FightRibs {
     };
 
     pub(crate) const fn run(&mut self) -> Option<RibLook> {
-        if let Some(left) = RibWait::admitted(self.remaining.0.predecessor()) {
-            self.remaining = left;
-            return None;
+        let RibWait(remaining) = self.remaining;
+        match RibWait::admitted(remaining.predecessor()) {
+            Some(left) => {
+                self.remaining = left;
+                None
+            }
+            None => {
+                let turn = self.beat.reveal();
+                self.beat = turn.beat;
+                self.remaining = RibWait(Bounded::HIGHEST);
+                Some(turn.look)
+            }
         }
-        let (look, next) = self.beat.reveal();
-        self.beat = next;
-        self.remaining = RibWait(Bounded::HIGHEST);
-        Some(look)
     }
+}
+
+struct RibTurn {
+    look: RibLook,
+    beat: RibBeat,
 }
