@@ -252,11 +252,12 @@ struct TraceHit {
     peek: Option<u32>,
 }
 
+const fn hex_word(digits: &str) -> Result<u32, std::num::ParseIntError> {
+    u32::from_str_radix(digits, 16)
+}
+
 fn trace_hit(input: &mut &str) -> ModalResult<TraceHit> {
-    let hex = |size| {
-        take_while(size, |ch: char| ch.is_ascii_hexdigit())
-            .try_map(|digits| u32::from_str_radix(digits, 16))
-    };
+    let hex = |size| take_while(size, |ch: char| ch.is_ascii_hexdigit()).try_map(hex_word);
     let (pc, v, h, peek) = (
         hex(6),
         preceded(' ', dec_uint),
@@ -318,7 +319,7 @@ impl core::str::FromStr for WramWord {
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         let bad = || format!("{text}: expected OFFSET=VALUE in hexadecimal");
         let (offset, value) = text.split_once('=').ok_or_else(bad)?;
-        let address = u32::from_str_radix(offset, 16).map_err(|_| bad())?;
+        let address = hex_word(offset).map_err(|_| bad())?;
         let word = u16::from_str_radix(value, 16).map_err(|_| bad())?;
         if !matches!(usize::try_from(address), Ok(index) if index < WRAM.strict_sub(1)) {
             return Err(format!("{text}: the word lies outside work RAM"));
