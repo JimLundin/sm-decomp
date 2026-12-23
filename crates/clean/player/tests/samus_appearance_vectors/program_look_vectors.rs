@@ -148,11 +148,10 @@ impl BodyContent for VectorContent<'_> {
     }
 }
 
-fn borrowed(mounted: &[(Figure, Clip)]) -> Vec<(Figure, &Clip)> {
-    mounted
-        .iter()
-        .map(|(figure, clip)| (*figure, clip))
-        .collect()
+struct MountedClip {
+    figure: Figure,
+    original: Clip,
+    replacement: Clip,
 }
 
 struct MountedLooks<'a> {
@@ -165,6 +164,17 @@ struct MountedLooks<'a> {
 struct ObservedCut {
     after: Appearance,
     outputs: FrameOutputs,
+}
+
+struct PlayedCut<'a> {
+    input: &'a Cut,
+    observed: ObservedCut,
+}
+
+struct SavedCut<'a> {
+    state: Appearance,
+    figure: Figure,
+    art: [&'a Art; 2],
 }
 
 impl ProgramLookVector {
@@ -205,8 +215,7 @@ impl ProgramLookVector {
                 .chain(self.replacement.values())
                 .flat_map(|rows| rows.0.values()),
         );
-        let mut base = Vec::new();
-        let mut alternate = Vec::new();
+        let mut mounted_clips = Vec::new();
         for (name, figure) in figures {
             let table = self
                 .clips
@@ -222,16 +231,25 @@ impl ProgramLookVector {
             let mut adjusted = original.clone();
             replace(&mut adjusted, self.replacement.get(name), &labels, name);
             assert_same_playback(&original, &adjusted);
-            base.push((figure, original));
-            alternate.push((figure, adjusted));
+            mounted_clips.push(MountedClip {
+                figure,
+                original,
+                replacement: adjusted,
+            });
         }
         let looks = MountedLooks {
             base: VectorContent {
-                clips: borrowed(&base),
+                clips: mounted_clips
+                    .iter()
+                    .map(|clip| (clip.figure, &clip.original))
+                    .collect(),
                 library,
             },
             alternate: VectorContent {
-                clips: borrowed(&alternate),
+                clips: mounted_clips
+                    .iter()
+                    .map(|clip| (clip.figure, &clip.replacement))
+                    .collect(),
                 library,
             },
             labels,
@@ -249,17 +267,31 @@ impl ProgramLookVector {
         for cut in &self.cut {
             let observed = cut.play(state, looks, &self.id);
             state = observed.after;
-            uninterrupted.push((cut, observed));
+            uninterrupted.push(PlayedCut {
+                input: cut,
+                observed,
+            });
         }
-        let saved_cuts = uninterrupted.iter().map(|(cut, observed)| {
-            (
-                observed.after,
-                inputs(&cut.inputs).figure_after,
-                [&cut.base, &cut.look],
-            )
+        let saved_cuts = uninterrupted.iter().map(|cut| SavedCut {
+            state: cut.observed.after,
+            figure: inputs(&cut.input.inputs).figure_after,
+            art: [&cut.input.base, &cut.input.look],
         });
-        let cuts = std::iter::once((initial, first, initial_art)).chain(saved_cuts);
-        for (resume, (save, figure, art)) in cuts.enumerate() {
+        let initial_cut = SavedCut {
+            state: initial,
+            figure: first,
+            art: initial_art,
+        };
+        let cuts = std::iter::once(initial_cut).chain(saved_cuts);
+        for (
+            resume,
+            SavedCut {
+                state: save,
+                figure,
+                art,
+            },
+        ) in cuts.enumerate()
+        {
             let resumed = kept(save);
             assert_eq!(
                 resumed, save,
@@ -276,22 +308,20 @@ impl ProgramLookVector {
             );
             looks.check_art(figure, resumed, art);
             let tail = uninterrupted
-                .iter()
-                .skip(resume)
-                .map(|(cut, seen)| (*cut, seen));
+                .get(resume..)
+                .expect("cut is inside the history");
             self.resume(resumed, looks, tail);
         }
         self.cut.len()
     }
 
-    fn resume<'a>(
-        &self,
-        mut state: Appearance,
-        looks: &MountedLooks<'_>,
-        tail: impl Iterator<Item = (&'a Cut, &'a ObservedCut)>,
-    ) {
-        for (cut, expected) in tail {
-            let observed = cut.play(state, looks, &self.id);
+    fn resume(&self, mut state: Appearance, looks: &MountedLooks<'_>, tail: &[PlayedCut<'_>]) {
+        for PlayedCut {
+            input,
+            observed: expected,
+        } in tail
+        {
+            let observed = input.play(state, looks, &self.id);
             assert_eq!(&observed, expected, "{}: resumed history", self.id);
             state = observed.after;
         }

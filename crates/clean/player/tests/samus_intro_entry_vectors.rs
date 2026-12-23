@@ -342,7 +342,12 @@ fn restore(state: &mut IntroEntryState, before: &StateFields) {
     }
 }
 
-fn run(vector: &Vector, start: IntroEntryState) -> (IntroEntryState, Option<Creation>) {
+struct EntryResult {
+    state: IntroEntryState,
+    creation: Option<Creation>,
+}
+
+fn run(vector: &Vector, start: IntroEntryState) -> EntryResult {
     let mut state = start;
     restore(&mut state, &vector.before);
     let rules = rules(vector);
@@ -356,7 +361,7 @@ fn run(vector: &Vector, start: IntroEntryState) -> (IntroEntryState, Option<Crea
         (Event::Hold, None) => None,
         _ => panic!("{}: the input doesn't fit the event", vector.id),
     };
-    (state, creation)
+    EntryResult { state, creation }
 }
 
 fn differ<T: PartialEq + Debug>(expected: &T, actual: &T) -> Option<String> {
@@ -437,7 +442,10 @@ fn every_vector_passes() {
     let mut results: HashMap<String, IntroEntryState> = HashMap::new();
     let _ = vector_file::check_cases(vectors().into_iter().map(|vector| {
         let start = continued_state(&vector, &results);
-        let (mut state, creation) = run(&vector, start);
+        let EntryResult {
+            mut state,
+            creation,
+        } = run(&vector, start);
         let differences = mismatches(&mut state, creation, &vector.after);
         let result = vector_file::case_result(&vector.id, &differences);
         let _ = results.insert(vector.id, state);
