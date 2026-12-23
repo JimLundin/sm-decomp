@@ -36,17 +36,18 @@ pub(super) struct TouchdownOpportunities {
 }
 
 fn touchdown_sounds(prior_action: Action, sprite: Sprite, cue: Option<CueId>) -> Vec<EffectOffer> {
-    let mut requests = Vec::new();
-    if prior_action.spins() {
-        let offer = if prior_action == Action::Spinning && sprite == Sprite::ScrewAttack {
-            EffectOffer::usual(CueId::ScrewAttackEnded)
-        } else {
-            EffectOffer::new(CueId::SpinEnded, EffectOccasion::Touchdown)
-        };
-        requests.push(offer);
-    }
-    requests.extend(cue.map(EffectOffer::usual));
-    requests
+    let ended = if prior_action.spins() {
+        Some(match (prior_action, sprite) {
+            (Action::Spinning, Sprite::ScrewAttack) => EffectOffer::usual(CueId::ScrewAttackEnded),
+            _ => EffectOffer::new(CueId::SpinEnded, EffectOccasion::Touchdown),
+        })
+    } else {
+        None
+    };
+    ended
+        .into_iter()
+        .chain(cue.map(EffectOffer::usual))
+        .collect()
 }
 
 const fn is_touchdown_response(kind: FloorResponseKind) -> bool {
@@ -60,13 +61,12 @@ const fn is_touchdown_response(kind: FloorResponseKind) -> bool {
 }
 
 fn touchdown_cue(speed: VerticalSpeed) -> Option<CueId> {
-    let parts = speed.0;
-    if parts.pixel().0 >= HARD_SPEED {
-        Some(CueId::HardLand)
-    } else if parts.sub() != 0 {
-        Some(CueId::Land)
-    } else {
-        None
+    let VerticalSpeed(parts) = speed;
+    let (pixel, fraction) = parts.words();
+    match (pixel, fraction) {
+        (HARD_SPEED.., _) => Some(CueId::HardLand),
+        (_, 0) => None,
+        _ => Some(CueId::Land),
     }
 }
 
@@ -89,17 +89,15 @@ pub(super) fn opportunities(
         };
     };
     let cue = touchdown_cue(accepted.speed);
-    let graphics = if cue.is_some() {
-        TouchdownGraphics::Published
-    } else {
-        TouchdownGraphics::Held
+    let graphics = match cue {
+        Some(_) => TouchdownGraphics::Published,
+        None => TouchdownGraphics::Held,
     };
-    if frame.cinematic == MovementCinematic::Active {
-        return TouchdownOpportunities {
-            requests: Vec::new(),
-            graphics,
-        };
-    }
-    let requests = touchdown_sounds(prior_action, frame.sprite_before_movement, cue);
+    let requests = match frame.cinematic {
+        MovementCinematic::Active => Vec::new(),
+        MovementCinematic::Inactive => {
+            touchdown_sounds(prior_action, frame.sprite_before_movement, cue)
+        }
+    };
     TouchdownOpportunities { requests, graphics }
 }
