@@ -36,12 +36,12 @@ const SCREEN_ROWS: SpriteSpan =
 const PARTS_WINDOW: core::ops::RangeInclusive<i32> = -128..=383;
 const MOST_SHAKE_FRAMES: u16 = 64;
 const DOORS_COLOUR_ROW: u16 = 7;
-const HIS_DOOR_COLOUR_ROW: u16 = 2;
+const DOOR_COLOUR_ROW: u16 = 2;
 const NORMAL_COLOURS: SpriteColours =
     SpriteColours::Replaced(SpriteColourRow::of::<DOORS_COLOUR_ROW>());
 const HURT_COLOURS: SpriteColours = SpriteColours::Replaced(SpriteColourRow::FIRST);
 const DOOR_COLOURS: SpriteColours =
-    SpriteColours::Replaced(SpriteColourRow::of::<HIS_DOOR_COLOUR_ROW>());
+    SpriteColours::Replaced(SpriteColourRow::of::<DOOR_COLOUR_ROW>());
 
 const DOOR_LINES: u16 = 256;
 const DOOR_SHAKE_FRAMES: u16 = 4;
@@ -94,7 +94,7 @@ pub struct HisPicture {
 impl HisPicture {
     #[must_use]
     pub fn early_draws(self, art: &RidleyArt, room: RoomAsDrawn) -> Vec<SpriteDrawRequest<'_>> {
-        let mut draws = self.tail_and_wings(art, room.view);
+        let mut draws = self.appendage_draws(art, room.view);
         if self.order.opportunity == RoomLayerOrder::Before {
             draws.extend(self.baby_and_door(art, room, SpriteLayer::ActorsDuringTurns));
         }
@@ -170,7 +170,7 @@ impl HisPicture {
         }
     }
 
-    fn tail_and_wings(self, art: &RidleyArt, view: Pair<Px>) -> Vec<SpriteDrawRequest<'_>> {
+    fn appendage_draws(self, art: &RidleyArt, view: Pair<Px>) -> Vec<SpriteDrawRequest<'_>> {
         let Some(parts) = self.parts else {
             return Vec::new();
         };

@@ -264,7 +264,7 @@ impl Room {
     }
 
     fn restore(&mut self, checkpoint: &SupplementaryActors) -> Observed {
-        self.actors = saved_and_loaded(checkpoint);
+        self.actors = roundtrip_actors(checkpoint);
         self.standing()
     }
 
@@ -302,7 +302,7 @@ struct Checkpoint {
     actors: SupplementaryActors,
 }
 
-fn saved_and_loaded(actors: &SupplementaryActors) -> SupplementaryActors {
+fn roundtrip_actors(actors: &SupplementaryActors) -> SupplementaryActors {
     let saved = toml::to_string(&Checkpoint {
         actors: actors.clone(),
     })
@@ -531,7 +531,7 @@ fn an_empty_roster_saves_and_loads_as_empty() {
     assert_eq!(seen(&loaded), Seen::Unplaced(Unplaced::Empty));
     assert_eq!(loaded.blocking(), Vec::new());
     let replaced = admit_shutters(0).expect("an empty room is admitted");
-    assert_eq!(saved_and_loaded(&replaced), empty);
+    assert_eq!(roundtrip_actors(&replaced), empty);
 }
 
 #[test]

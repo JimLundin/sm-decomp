@@ -152,13 +152,13 @@ impl Placing {
         Some(())
     }
 
-    fn mounted_vent_supported(&self) -> bool {
+    fn can_mount_vent(&self) -> bool {
         self.station.stage == Stage::Escape
             && matches!(self.roster.first(), Some(StationActor::Head(head)) if matches!(**head, HeadActor::Overlay(_)))
     }
 
     fn mounted(&mut self, facing: VentFacing, place: Pair<Px>) -> Option<RoomActor> {
-        if !self.mounted_vent_supported() {
+        if !self.can_mount_vent() {
             return None;
         }
         let vent = Vent::place(facing, place, self.draw());

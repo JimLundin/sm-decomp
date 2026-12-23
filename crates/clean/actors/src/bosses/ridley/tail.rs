@@ -52,7 +52,7 @@ pub(super) fn tail_hit(
     tip: Pair<Px>,
     reach: u8,
 ) -> Option<Hit> {
-    let vulnerable = her.filter(|target| phase.tangible() && target.unprotected())?;
+    let vulnerable = her.filter(|target| phase.tangible() && target.is_unprotected())?;
     let distance = Wrapping(u16::from(reach));
     let tip_box = Hitbox {
         centre: tip,

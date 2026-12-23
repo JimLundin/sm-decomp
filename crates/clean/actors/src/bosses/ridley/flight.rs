@@ -153,7 +153,7 @@ pub(super) fn hover(
     random: u16,
 ) -> Steered {
     let pulled_speed = pulled_to(position, HIS_POINT, speed, PULL_DIVISOR);
-    let hovers_on = if near_his_point(position) {
+    let hovers_on = if is_near_hover(position) {
         None
     } else {
         hover_runs.one_more()
@@ -168,7 +168,7 @@ pub(super) fn hover(
     Steered::flying(FlightPhase::Hovering, pulled_speed, remaining_hovers)
 }
 
-const fn near_his_point(position: Pair<Px>) -> bool {
+const fn is_near_hover(position: Pair<Px>) -> bool {
     pixel_distance(position.x, HIS_POINT.x) <= NEAR_HIS_POINT
         && pixel_distance(position.y, HIS_POINT.y) <= NEAR_HIS_POINT
 }

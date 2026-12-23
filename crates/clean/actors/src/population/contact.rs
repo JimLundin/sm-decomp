@@ -40,7 +40,7 @@ impl Her {
         }
     }
 
-    pub(crate) const fn unprotected(&self) -> bool {
+    pub(crate) const fn is_unprotected(&self) -> bool {
         self.protection == 0
     }
 }

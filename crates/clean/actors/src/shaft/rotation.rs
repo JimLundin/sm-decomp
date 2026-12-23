@@ -133,7 +133,7 @@ pub struct ShaftPlacement {
 }
 
 impl ShaftPlacement {
-    fn at_elevator(self) -> bool {
+    fn is_at_elevator(self) -> bool {
         let Pair { x, y } = self.centre;
         x > REACH_LEFT
             && x <= REACH_RIGHT
@@ -162,7 +162,7 @@ pub fn elevator_reached(
     ordinary_play: Option<ShaftPlacement>,
 ) -> Option<ElevatorLock> {
     let her =
-        ordinary_play.filter(|her| mode == ShaftRotationMode::Turning && her.at_elevator())?;
+        ordinary_play.filter(|her| mode == ShaftRotationMode::Turning && her.is_at_elevator())?;
     let standing = Side::of(her.facing);
     let animation = if her.earlier_pose == EarlierShaftPose::Standing(standing) {
         ElevatorAnimation::Preserve

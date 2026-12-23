@@ -95,7 +95,7 @@ impl BabyProgram {
     #[must_use]
     pub fn new(rows: Program<BabyFamily>) -> Option<Self> {
         let program = Self(rows);
-        if !valid_rows(program.rows()) || !program.follows(At::Before(StepIndex(0)), None) {
+        if !has_valid_rows(program.rows()) || !program.follows(At::Before(StepIndex(0)), None) {
             return None;
         }
         let expected = (0..FIDGET_SHOWS)
@@ -138,7 +138,7 @@ impl BabyProgram {
     }
 }
 
-fn valid_rows(rows: &Program<BabyFamily>) -> bool {
+fn has_valid_rows(rows: &Program<BabyFamily>) -> bool {
     let allowed = rows.steps().iter().all(|row| {
         matches!(
             row,

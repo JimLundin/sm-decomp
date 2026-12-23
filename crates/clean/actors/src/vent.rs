@@ -164,7 +164,7 @@ impl Vent {
     }
 
     fn hit(self, her: &Her, content: &VentContent) -> Option<Hit> {
-        if !her.unprotected() {
+        if !her.is_unprotected() {
             return None;
         }
         let body = her.hitbox();
