@@ -9,8 +9,8 @@ fn playback_rejects_missing_parts_and_release_history_before_advancing() {
     };
     let clips = BTreeMap::from([(cue, EffectClip { parts: vec![part] })]);
     for (parts, history) in [
-        (vec![], vec![ReleaseMemory::Inactive]),
-        (vec![PartState::Finished], vec![]),
+        (Vec::new(), vec![ReleaseMemory::Inactive]),
+        (vec![PartState::Finished], Vec::new()),
         (
             vec![PartState::Finished; 2],
             vec![ReleaseMemory::Inactive; 2],

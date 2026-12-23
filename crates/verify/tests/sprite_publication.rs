@@ -153,7 +153,7 @@ fn append(batch: &mut NmiBatch, groups: &[Group], resets: &[[usize; 1]]) -> Resu
             .map(|&(_, count)| {
                 let pieces: Vec<_> = input.by_ref().take(count).collect();
                 assert_eq!(pieces.len(), count);
-                SpriteFigure::new(pieces, vec![]).unwrap()
+                SpriteFigure::new(pieces, Vec::new()).unwrap()
             })
             .collect();
         assert_eq!(input.len(), 0);
@@ -190,7 +190,10 @@ impl Frame {
             .iter()
             .map(|(name, rows)| {
                 let pieces = rows.iter().flat_map(Piece::repeated);
-                (name, SpriteFigure::new(pieces.collect(), vec![]).unwrap())
+                (
+                    name,
+                    SpriteFigure::new(pieces.collect(), Vec::new()).unwrap(),
+                )
             })
             .collect::<BTreeMap<_, _>>();
         let requests: Vec<_> = self

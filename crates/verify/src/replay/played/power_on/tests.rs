@@ -1057,7 +1057,7 @@ fn intro_required_cut_rejects_missing_and_conflicting_offers() {
     play_cuts(&mut run, &mut rows, &mut previous, 1..569);
     let current = rows.record(569).unwrap();
     for (declarations, expected) in [
-        (vec![], UnsupportedCutCoverage::DeclarationMissing),
+        (Vec::new(), UnsupportedCutCoverage::DeclarationMissing),
         (
             vec![CutPermissions::ALL, CutPermissions::NONE],
             UnsupportedCutCoverage::DeclarationsConflict,

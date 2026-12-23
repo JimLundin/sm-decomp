@@ -29,7 +29,7 @@ fn assets() -> asset::Content {
             trails: vec![asset::TrailAppearance::Inactive],
             trail_presentation: asset::TrailPresentation::EndsImmediately,
         },
-        muzzles: vec![],
+        muzzles: Vec::new(),
     }
 }
 

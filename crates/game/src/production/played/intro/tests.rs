@@ -25,8 +25,8 @@ use types::program::{Frames, Program, Step};
 
 fn scene() -> IntroContent {
     let none = || DissolveSets {
-        dims: vec![],
-        brightens: vec![],
+        dims: Vec::new(),
+        brightens: Vec::new(),
     };
     let wait = Program(vec![
         Step::Show {
@@ -43,8 +43,8 @@ fn scene() -> IntroContent {
         caret: EnumMap::from_fn(|_| wait.clone()),
         full: Palette([Colour::BLACK; 256]),
         sets: EnumMap::from_fn(|_| none()),
-        text: vec![],
-        caret_colours: vec![],
+        text: Vec::new(),
+        caret_colours: Vec::new(),
         caret_home: types::Pair {
             x: core::num::Wrapping(8),
             y: core::num::Wrapping(24),

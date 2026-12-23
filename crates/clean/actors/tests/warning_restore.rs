@@ -211,7 +211,7 @@ fn english_admission_accepts_altered_lettering_and_timing() {
 fn english_admission_requires_shows_followed_by_one_end() {
     let show = || clip::show(WarningEnglishCell::Blank(LETTER.cell), Frames::ONE);
     for steps in [
-        vec![],
+        Vec::new(),
         vec![Step::End],
         vec![show()],
         vec![show(), Step::End, show()],
@@ -280,7 +280,7 @@ fn reading_a_subtitle_requires_one_single_run_show() {
     }
 
     let delay = Frames::of::<3>();
-    for cells in [vec![LETTER], vec![]] {
+    for cells in [vec![LETTER], Vec::new()] {
         let subtitle = WarningSubtitle::new(delay, cells);
         let stored = toml::to_string(&subtitle).unwrap();
         assert_eq!(
@@ -289,7 +289,7 @@ fn reading_a_subtitle_requires_one_single_run_show() {
         );
     }
     for rows in [
-        vec![],
+        Vec::new(),
         vec![clip::show(vec![LETTER], Frames::of::<2>())],
         vec![clip::show(vec![LETTER], Frames::ONE), Step::End],
     ] {

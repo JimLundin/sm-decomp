@@ -271,7 +271,7 @@ fn check_staged(
         sender: before,
         groups: groups.clone(),
         song: SongState {
-            tracks: vec![],
+            tracks: Vec::new(),
             mix: SongMix {
                 master: Loudness(0),
                 percussion: 0,

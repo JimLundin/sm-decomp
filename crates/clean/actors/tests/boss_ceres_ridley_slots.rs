@@ -707,7 +707,7 @@ fn saved_cases() -> [SavedRoster; 5] {
     [
         SavedRoster {
             head: None,
-            rest: vec![],
+            rest: Vec::new(),
         },
         SavedRoster {
             head: None,

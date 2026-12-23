@@ -589,8 +589,8 @@ fn a_stop_at_the_seed_precedes_the_first_unplayed_cut() {
             dependency: "a power-on run from a later cut".into(),
         }),
         seed_held: &[],
-        borrowed: vec![],
-        masked: vec![],
+        borrowed: Vec::new(),
+        masked: Vec::new(),
     };
     let reviewed = review_run(&listed, run, Ok(played));
     let wire = serialized_run(reviewed);
@@ -615,8 +615,8 @@ fn the_first_changed_boundary_precedes_a_later_stop() {
         held: run.held,
         stop: Stop::At(run.outcome.clone()),
         seed_held: &[],
-        borrowed: vec![],
-        masked: vec![],
+        borrowed: Vec::new(),
+        masked: Vec::new(),
     };
     let same = review_run(&listed, run, Ok(played.clone()));
     assert_eq!(same.verdict, Verdict::Held);
@@ -696,8 +696,8 @@ fn a_stop_with_no_error_is_still_different_from_reaching_the_end() {
         held: run.held,
         stop: Stop::At(Outcome::Pass),
         seed_held: &[],
-        borrowed: vec![],
-        masked: vec![],
+        borrowed: Vec::new(),
+        masked: Vec::new(),
     };
     let observed = review_run(&listed, run, Ok(played));
     assert_eq!(observed.verdict, Verdict::Deviated);
