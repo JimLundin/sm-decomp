@@ -407,20 +407,20 @@ fn contact_response<W: World>(
     contact: &Contact,
     world: &mut W,
 ) -> ContactResult<ContactResponse, W> {
-    let mut response = ContactResponse::Blocks;
-    for ordinal in 0..contact.cell_count {
-        let cell = world
+    let scan_cell = |response, ordinal| {
+        world
             .contact_cell(contact, ordinal)
+            .map(|cell| match cell {
+                ContactResponse::Passes => ContactResponse::Passes,
+                ContactResponse::Blocks => response,
+            })
             .map_err(|reason| ContactRefusal::Cell {
                 contact: *contact,
                 ordinal,
                 reason,
-            })?;
-        if cell == ContactResponse::Passes {
-            response = ContactResponse::Passes;
-        }
-    }
-    Ok(response)
+            })
+    };
+    (0..contact.cell_count).try_fold(ContactResponse::Blocks, scan_cell)
 }
 pub fn burst(
     projectile: &mut ShotState,
