@@ -26,7 +26,7 @@ fn figure(tile: u16, palette: u8) -> SpriteFigure {
 fn art() -> RidleyArt {
     use actors::bosses::ridley::roar::RidleyLook;
     let mut art = RidleyArt {
-        tips: [const { SpriteFigure::EMPTY }; actors::bosses::ridley::art::TIP_LOOKS],
+        tips: [SpriteFigure::EMPTY; actors::bosses::ridley::art::TIP_LOOKS],
         links: enum_map::EnumMap::from_fn(|_| SpriteFigure::EMPTY),
         wings: WingFigures {
             left: core::array::from_fn(|_| SpriteFigure::EMPTY),

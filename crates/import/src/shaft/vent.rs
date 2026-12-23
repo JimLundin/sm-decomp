@@ -8,7 +8,7 @@ use actors::vent::figures::VentFigures;
 use actors::vent::program::{VentPrograms, VentShow};
 use actors::vent::puff::{PUFF_FIGURES, PuffFigure, VentFacing};
 use data::spritemap::SpriteFigure;
-use enum_map::enum_map;
+use enum_map::{EnumMap, enum_map};
 use types::program::Frames;
 
 const BANK: u8 = 0xa6;
@@ -104,9 +104,9 @@ pub(super) fn figures(rom: Lorom<'_>) -> Result<VentFigures, Refused> {
     let mut initial = ContactFamily::default();
     let placed = figure(read, PLACED, &mut initial)?;
     let mut puffs = ContactFamily::default();
-    let mut direction = |facing| {
+    let figures = EnumMap::try_from_fn(|facing| {
         let first = Place::new(BANK, picture_start(facing));
-        let mut figures = [const { SpriteFigure::EMPTY }; PUFF_FIGURES];
+        let mut figures = [SpriteFigure::EMPTY; PUFF_FIGURES];
         for (index, slot) in figures.iter_mut().enumerate() {
             *slot = figure(
                 read,
@@ -115,13 +115,7 @@ pub(super) fn figures(rom: Lorom<'_>) -> Result<VentFigures, Refused> {
             )?;
         }
         Ok::<_, Refused>(figures)
-    };
-    let figures = enum_map! {
-        VentFacing::Up => direction(VentFacing::Up)?,
-        VentFacing::Left => direction(VentFacing::Left)?,
-        VentFacing::Down => direction(VentFacing::Down)?,
-        VentFacing::Right => direction(VentFacing::Right)?,
-    };
+    })?;
     Ok(VentFigures {
         placed,
         placed_reactions: initial.reactions,

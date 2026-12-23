@@ -686,15 +686,15 @@ fn parts(row: &PartsRow) -> FightParts {
 
 pub(crate) fn empty_art() -> RidleyArt {
     RidleyArt {
-        tips: [const { SpriteFigure::EMPTY }; TIP_LOOKS],
+        tips: [SpriteFigure::EMPTY; TIP_LOOKS],
         links: enum_map! { _ => SpriteFigure::EMPTY },
         wings: WingFigures {
-            left: [const { SpriteFigure::EMPTY }; WING_BEATS],
-            right: [const { SpriteFigure::EMPTY }; WING_BEATS],
+            left: [SpriteFigure::EMPTY; WING_BEATS],
+            right: [SpriteFigure::EMPTY; WING_BEATS],
         },
         babies: enum_map! { _ => SpriteFigure::EMPTY },
         door: SpriteFigure::EMPTY,
-        bodies: enum_map! { _ => Vec::new() },
+        bodies: enum_map::EnumMap::default(),
         body_reactions: None,
     }
 }

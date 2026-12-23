@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-use enum_map::enum_map;
+use enum_map::{EnumMap, enum_map};
 use hud::{
     Ammo, BegunCountdown, CancelButton, ClickContext, ColourSet, Controls, Countdown, CountdownAge,
     CountdownInputs, CountdownPlace, CountdownRuns, Dropped, FinishedFrames, Flip, FrameCount,
@@ -96,7 +96,7 @@ fn restore(original: HudState) -> HudState {
 #[test]
 fn complete_state_round_trips_all_selection_and_power_cases() {
     let mut cases = Vec::from([Selection::None]);
-    let items = enum_map! { _ => () };
+    let items = EnumMap::<Selectable, ()>::default();
     for (item, ()) in items {
         cases.push(Selection::Item(item));
         cases.push(Selection::OneShot(item));
