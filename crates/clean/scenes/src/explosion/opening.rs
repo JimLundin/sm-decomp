@@ -1,5 +1,5 @@
 use crate::explosion::state::{
-    DarkFrames, ExplosionScene, ExplosionStage, ExplosionState, PlaneView,
+    DarkFrames, ExplosionScene, ExplosionStage, ExplosionState, PictureAge, PlaneView,
 };
 use crate::fading::fades;
 use render::light::{AtEnd, Due, FadeCount, FadeRow, Levels, Pace, Progress, ScreenLight, Way};
@@ -49,27 +49,29 @@ pub(crate) fn wait_in_dark(
 }
 
 fn prepare(state: &mut ExplosionState, scene: &ExplosionScene) -> Vec<SceneEvent> {
-    state.view = PlaneView::Station;
-    state.pose = INITIAL_POSE;
-    sky::place(state, &scene.sky);
-    state.light = ScreenLight::BLACK;
-    state.fade = STATION_BRIGHTENS.begins();
-    state.stage = ExplosionStage::WaitingForMusic;
-    let mut events = vec![
+    let asteroids = sky::starting_asteroids(&scene.sky);
+    let mut bursts = core::mem::take(&mut state.bursts);
+    bursts.clear();
+    *state = ExplosionState {
+        stage: ExplosionStage::WaitingForMusic,
+        light: ScreenLight::BLACK,
+        fade: STATION_BRIGHTENS.begins(),
+        pose: INITIAL_POSE,
+        view: PlaneView::Station,
+        age: PictureAge(1),
+        asteroids,
+        bursts,
+    };
+    let [music_set, music_track] = STATION_PICTURE_ARRIVES;
+    Vec::from([
         SceneEvent::InstallArt(scene.art.clone()),
         SceneEvent::ReplaceSpacePalette(scene.space_palette.clone()),
-    ];
-    events.extend(start_navigation_light(scene));
-    events.push(SceneEvent::Music(MusicRequest::stop()));
-    events.extend(STATION_PICTURE_ARRIVES.map(SceneEvent::Music));
-    events
-}
-
-const fn start_navigation_light(scene: &ExplosionScene) -> [SceneEvent; 2] {
-    [
         SceneEvent::StopColourEffects,
         SceneEvent::StartColourEffect(scene.navigation_light),
-    ]
+        SceneEvent::Music(MusicRequest::stop()),
+        SceneEvent::Music(music_set),
+        SceneEvent::Music(music_track),
+    ])
 }
 
 pub(crate) const fn await_music(state: &mut ExplosionState, music: &MusicReply) {
