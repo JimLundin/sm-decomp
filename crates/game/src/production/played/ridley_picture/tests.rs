@@ -71,6 +71,10 @@ fn without_ridley_only_her_picture_is_written() {
         .unwrap();
     assert_eq!(spans.samus, Some(0..1));
     assert_eq!(spans.door, None);
+}
+
+#[test]
+fn baby_draw_is_available_without_parts_or_body() {
     let art = art();
     let drawn_room = RoomAsDrawn {
         view: Pair {
