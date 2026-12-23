@@ -107,9 +107,11 @@ pub(super) fn expected(
 }
 
 pub(super) fn display(record: &FrameRecord) -> Result<Registers, Outcome> {
-    let mut display = crate::ppu::registers(&record.ppu);
-    display.mode = BgMode(byte(&record.wram, 0x07ec)?);
-    Ok(display)
+    let published = crate::ppu::registers(&record.ppu);
+    Ok(Registers {
+        mode: BgMode(byte(&record.wram, 0x07ec)?),
+        ..published
+    })
 }
 
 #[derive(serde::Serialize)]
@@ -177,25 +179,62 @@ impl WingBeat {
     }
 }
 
-pub(super) fn owned(state: State) -> Result<Vec<Observation>, Outcome> {
-    let (phase, shown, scroll, turn, baby, wings) = match state {
-        State::Ready { baby, wings } => (Phase::Ready, 0, [0, 0], 0, baby, wings),
-        State::Flying {
-            shown,
-            scroll,
-            turn,
+struct Pose {
+    phase: Phase,
+    shown: u16,
+    scroll: [i16; 2],
+    turn: u16,
+    baby: BabyBeat,
+    wings: WingBeat,
+}
+
+impl Pose {
+    const fn stationary(phase: Phase, baby: BabyBeat, wings: WingBeat) -> Self {
+        Self {
+            phase,
+            shown: 0,
+            scroll: [0, 0],
+            turn: 0,
             baby,
             wings,
-        } => (Phase::Flying, shown, scroll, turn, baby, wings),
-        State::Warning => (
-            Phase::Warning,
-            0,
-            [0, 0],
-            0,
-            BabyBeat::Beat(FlybyBabyBeat::First),
-            WingBeat::Beat(FlybyWingBeat::First),
-        ),
-    };
+        }
+    }
+
+    const fn at(state: State) -> Self {
+        match state {
+            State::Ready { baby, wings } => Self::stationary(Phase::Ready, baby, wings),
+            State::Flying {
+                shown,
+                scroll,
+                turn,
+                baby,
+                wings,
+            } => Self {
+                phase: Phase::Flying,
+                shown,
+                scroll,
+                turn,
+                baby,
+                wings,
+            },
+            State::Warning => Self::stationary(
+                Phase::Warning,
+                BabyBeat::Beat(FlybyBabyBeat::First),
+                WingBeat::Beat(FlybyWingBeat::First),
+            ),
+        }
+    }
+}
+
+pub(super) fn owned(state: State) -> Result<Vec<Observation>, Outcome> {
+    let Pose {
+        phase,
+        shown,
+        scroll,
+        turn,
+        baby,
+        wings,
+    } = Pose::at(state);
     Ok(Vec::from([
         Observation::encoded("ridley.flyby.phase", &phase)?,
         Observation::quantity("ridley.flyby.shown", i64::from(shown)),
