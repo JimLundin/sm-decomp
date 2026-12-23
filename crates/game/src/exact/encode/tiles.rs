@@ -25,7 +25,8 @@ const MAP_SIDE: usize = 32;
 
 #[must_use]
 pub fn warning_sheet_span(patch: &SheetPatch) -> Option<Range<usize>> {
-    let first = usize::from(patch.first.0);
+    let TileRef(tile) = patch.first;
+    let first = usize::from(tile);
     if first >= 1024 || patch.tiles.as_slice().is_empty() {
         return None;
     }
@@ -125,14 +126,20 @@ pub fn map_cell_word(cell: MapCell) -> u16 {
 
 #[must_use]
 pub fn map_word_cell(word: u16) -> Option<MapCell> {
-    let cell = Cell::from_tilemap_word(word);
-    if cell.flip_x.reversed() || cell.flip_y.reversed() {
+    let Cell {
+        tile: TileRef(tile),
+        palette: PaletteRow(palette),
+        priority,
+        flip_x,
+        flip_y,
+    } = Cell::from_tilemap_word(word);
+    if flip_x.reversed() || flip_y.reversed() {
         return None;
     }
     Some(MapCell {
-        tile: Picture::new(cell.tile.0)?,
-        row: ColourRow::new(cell.palette.0)?,
-        priority: match cell.priority {
+        tile: Picture::new(tile)?,
+        row: ColourRow::new(palette)?,
+        priority: match priority {
             BackgroundPriority::Front => CellPriority::Front,
             BackgroundPriority::Behind => CellPriority::Behind,
         },
@@ -153,9 +160,9 @@ pub(crate) fn word_bytes(words: usize) -> Option<Bytes> {
         .map(Bytes)
 }
 
-pub(crate) fn map_squares(cells: &MapCells) -> std::collections::BTreeSet<MapSquare> {
+pub(crate) fn map_squares(MapCells(rows): &MapCells) -> std::collections::BTreeSet<MapSquare> {
     let mut squares = std::collections::BTreeSet::new();
-    for (row, &word) in (0..u16::from(data::map::MAP_ROWS)).zip(&cells.0) {
+    for (row, &word) in (0..u16::from(data::map::MAP_ROWS)).zip(rows) {
         let start = row.strict_mul(u16::from(data::map::MAP_COLUMNS));
         squares.extend(
             (0..u16::from(data::map::MAP_COLUMNS))
@@ -167,15 +174,13 @@ pub(crate) fn map_squares(cells: &MapCells) -> std::collections::BTreeSet<MapSqu
 }
 
 pub(crate) fn map_cells<'a>(squares: impl IntoIterator<Item = &'a MapSquare>) -> Option<MapCells> {
-    let mut cells = MapCells::default();
-    for square in squares {
-        let index = u32::from(square.0);
-        let word = cells
-            .0
-            .get_mut(usize::try_from(index.checked_div(u64::BITS)?).ok()?)?;
+    let MapCells(mut rows) = MapCells::default();
+    for &MapSquare(square) in squares {
+        let index = u32::from(square);
+        let word = rows.get_mut(usize::try_from(index.checked_div(u64::BITS)?).ok()?)?;
         *word |= 1_u64.wrapping_shl(index.checked_rem(u64::BITS)?);
     }
-    Some(cells)
+    Some(MapCells(rows))
 }
 
 #[cfg(test)]
