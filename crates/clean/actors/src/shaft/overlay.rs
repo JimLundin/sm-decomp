@@ -265,7 +265,7 @@ pub fn turn_shaft_overlay(
 }
 
 fn burst(anchor: Pair<Px>, point: BurstPoint, random: u16) -> RumbleBurst {
-    let (x, y) = burst_offset(point);
+    let Pair { x, y } = burst_offset(point);
     RumbleBurst {
         particle: if random < SMOKE_LIMIT {
             RumbleParticle::Smoke
@@ -280,12 +280,12 @@ fn burst(anchor: Pair<Px>, point: BurstPoint, random: u16) -> RumbleBurst {
     }
 }
 
-const fn burst_offset(point: BurstPoint) -> (i16, i16) {
+const fn burst_offset(point: BurstPoint) -> Pair<i16> {
     match point {
-        BurstPoint::First => (2, 12),
-        BurstPoint::Second => (-2, 22),
-        BurstPoint::Third => (0, 4),
-        BurstPoint::Fourth => (-4, -8),
+        BurstPoint::First => Pair { x: 2, y: 12 },
+        BurstPoint::Second => Pair { x: -2, y: 22 },
+        BurstPoint::Third => Pair { x: 0, y: 4 },
+        BurstPoint::Fourth => Pair { x: -4, y: -8 },
     }
 }
 
