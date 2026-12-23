@@ -209,7 +209,31 @@ const fn quiet_group(history: ReleaseHistory) -> GroupState {
         playback: Playback::Empty,
     }
 }
+#[derive(Clone, Copy)]
+enum ContactCheckpoint {
+    Quiet,
+    Prepared { cue: CueId, staged: Request },
+}
+
+impl ContactCheckpoint {
+    fn group(self) -> GroupState {
+        let history = Vec::from([ReleaseMemory::Inactive, ReleaseMemory::Active(positive(2))]);
+        match self {
+            Self::Quiet => quiet_group(history),
+            Self::Prepared { cue, staged } => GroupState {
+                playback: Playback::Prepared { cue },
+                staged,
+                ..quiet_group(history)
+            },
+        }
+    }
+}
+
 fn new_audio() -> State {
+    audio_with_contact(ContactCheckpoint::Quiet)
+}
+
+fn audio_with_contact(contact: ContactCheckpoint) -> State {
     let resident = ResidentMusicReply {
         identity: "ordinary caller arrangement".into(),
         original_byte: 42,
@@ -219,7 +243,7 @@ fn new_audio() -> State {
         groups: enum_map::enum_map! {
             SoundGroup::Action => quiet_group(vec![ReleaseMemory::Inactive]),
             SoundGroup::Ambient => quiet_group(vec![ReleaseMemory::Inactive]),
-            SoundGroup::Contact => quiet_group(vec![ReleaseMemory::Inactive, ReleaseMemory::Active(positive(2))]),
+            SoundGroup::Contact => contact.group(),
         },
         song: invented_song(),
         music_reply: resident.clone(),
@@ -923,8 +947,10 @@ fn a_partial_voice_allocation_refuses_the_frame() {
 
     let content = invented_content();
     let group = SoundGroup::Contact;
-    let mut state = new_audio();
-    state.groups[group].playback = Playback::Prepared { cue: CueId::Door };
+    let mut state = audio_with_contact(ContactCheckpoint::Prepared {
+        cue: CueId::Door,
+        staged: Request::Absent,
+    });
     state.reservations = BTreeSet::from([
         EffectVoiceId::V7,
         EffectVoiceId::V6,
@@ -987,9 +1013,10 @@ fn held_effect_service_clears_lines_and_keeps_the_waiting_cues_and_progress() {
 fn a_protected_effect_acknowledges_a_cue_it_does_not_select() {
     let content = invented_content();
     let group = SoundGroup::Contact;
-    let mut state = new_audio();
-    state.groups[group].playback = Playback::Prepared { cue: CueId::Door };
-    state.groups[group].staged = Request::Cue(CueId::ContactSilence);
+    let state = audio_with_contact(ContactCheckpoint::Prepared {
+        cue: CueId::Door,
+        staged: Request::Cue(CueId::ContactSilence),
+    });
     let mut audio = AudioPlayback::restore(&content, INVENTED, state, None).unwrap();
     let _ = audio.play(&[], EVERY_FRAME).unwrap();
     let driver = &audio.state().groups[group];
