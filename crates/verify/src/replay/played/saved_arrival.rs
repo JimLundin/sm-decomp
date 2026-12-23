@@ -31,24 +31,18 @@ fn cartridge(production: &Production) -> &front_end::Cartridge {
     production.state().cartridge.as_deref().unwrap()
 }
 
-fn buttons(button: Option<ControllerButton>) -> Set<ControllerButton> {
-    let mut pressed = Set::default();
-    if let Some(key) = button {
-        pressed.insert(key);
-    }
-    pressed
-}
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum LanguageChoice {
     Change,
     Keep,
 }
 
-fn opening_button(
-    screen: &front_end::Screen,
-    language: &mut LanguageChoice,
-) -> Option<ControllerButton> {
+struct OpeningChoice {
+    button: Option<ControllerButton>,
+    language: LanguageChoice,
+}
+
+fn opening_button(screen: &front_end::Screen, language: LanguageChoice) -> OpeningChoice {
     use front_end::Screen;
     match screen {
         Screen::Title(title)
@@ -57,28 +51,47 @@ fn opening_button(
                 scenes::title::TitleStage::Loading | scenes::title::TitleStage::TitleScreen { .. }
             ) =>
         {
-            Some(ControllerButton::Start)
+            OpeningChoice {
+                button: Some(ControllerButton::Start),
+                language,
+            }
         }
         Screen::FileSelect(file) if matches!(file.menu.stage, FileSelectStage::Menu(menu) if menu.phase == MenuPhase::Choosing) => {
-            Some(ControllerButton::A)
+            OpeningChoice {
+                button: Some(ControllerButton::A),
+                language,
+            }
         }
         Screen::Options(options) => options_button(options.menu.stage, language),
         Screen::Title(_) | Screen::FileSelect(_) | Screen::Intro(_) | Screen::SavedArrival(_) => {
-            None
+            OpeningChoice {
+                button: None,
+                language,
+            }
         }
     }
 }
 
-fn options_button(stage: OptionsStage, language: &mut LanguageChoice) -> Option<ControllerButton> {
+const fn options_button(stage: OptionsStage, language: LanguageChoice) -> OpeningChoice {
     match stage {
-        OptionsStage::Choosing(OptionsItem::StartGame) if *language == LanguageChoice::Change => {
-            Some(ControllerButton::Down)
+        OptionsStage::Choosing(OptionsItem::StartGame)
+            if matches!(language, LanguageChoice::Change) =>
+        {
+            OpeningChoice {
+                button: Some(ControllerButton::Down),
+                language,
+            }
         }
         OptionsStage::Choosing(OptionsItem::EnglishText | OptionsItem::JapaneseText) => {
-            *language = LanguageChoice::Keep;
-            Some(ControllerButton::A)
+            OpeningChoice {
+                button: Some(ControllerButton::A),
+                language: LanguageChoice::Keep,
+            }
         }
-        OptionsStage::Choosing(OptionsItem::StartGame) => Some(ControllerButton::A),
+        OptionsStage::Choosing(OptionsItem::StartGame) => OpeningChoice {
+            button: Some(ControllerButton::A),
+            language,
+        },
         OptionsStage::Loading(_)
         | OptionsStage::Brightening(_)
         | OptionsStage::Choosing(OptionsItem::ControllerSettings | OptionsItem::SpecialSettings)
@@ -87,7 +100,10 @@ fn options_button(stage: OptionsStage, language: &mut LanguageChoice) -> Option<
         | OptionsStage::DissolvingIn(_)
         | OptionsStage::Leaving { .. }
         | OptionsStage::Returning(_)
-        | OptionsStage::HandedOn(_) => None,
+        | OptionsStage::HandedOn(_) => OpeningChoice {
+            button: None,
+            language,
+        },
     }
 }
 
@@ -97,18 +113,24 @@ fn opening(
     room: FirstCut<'_>,
 ) -> Result<(), Outcome> {
     for cut in 1..=5_000 {
-        let (button, upload) = match front(production) {
-            front_end::State::PowerOn(boot) if boot.position == SOUND_LOADING => {
-                (None, DriverUpload::Ended)
-            }
-            front_end::State::PowerOn(_) => (None, DriverUpload::Continuing),
-            front_end::State::Screens(screens) => (
-                opening_button(&screens.screen, &mut language),
-                DriverUpload::Continuing,
+        let frame = match front(production) {
+            front_end::State::PowerOn(boot) => opening_cut(
+                scenes::menu::FrameEnd::OneFinished(Set::default()),
+                if boot.position == SOUND_LOADING {
+                    DriverUpload::Ended
+                } else {
+                    DriverUpload::Continuing
+                },
             ),
+            front_end::State::Screens(screens) => {
+                let key = opening_button(&screens.screen, language);
+                language = key.language;
+                opening_cut(
+                    scenes::menu::FrameEnd::OneFinished(key.button.into_iter().collect()),
+                    DriverUpload::Continuing,
+                )
+            }
         };
-        let pressed = buttons(button);
-        let frame = opening_cut(scenes::menu::FrameEnd::OneFinished(pressed), upload);
         if let front_end::State::Screens(screens) = front(production)
             && let front_end::Screen::Options(options) = &screens.screen
             && matches!(options.menu.stage, OptionsStage::HandedOn(_))
