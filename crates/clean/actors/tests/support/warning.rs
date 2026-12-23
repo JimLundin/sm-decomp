@@ -1,5 +1,7 @@
 pub(crate) mod program;
 
+use core::fmt;
+
 use actors::bosses::ridley::outcome::CeresDefeat;
 use actors::population::stage::Stage;
 use actors::warning::picture::{
@@ -63,7 +65,7 @@ pub(crate) struct WarningRow {
 impl WarningRow {
     fn build(
         &self,
-        content: &WarningContent<'_, &str>,
+        content: &WarningContent<'_, Art>,
         lettering: &CompactLettering<'_>,
     ) -> WarningState {
         let phase = match self.phase {
@@ -324,7 +326,7 @@ const fn alternating_stroke(printed: usize) -> Option<WarningStroke> {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(PartialEq, Eq, Deserialize)]
 pub(crate) enum Art {
     SpriteA,
     SpriteB,
@@ -333,23 +335,54 @@ pub(crate) enum Art {
     DoorA,
 }
 
-fn art_run(names: &[Art]) -> Vec<WarningArtUpdate<'static, &'static str>> {
+impl Art {
+    const fn label(&self) -> &str {
+        match self {
+            Self::SpriteA => "SpriteA",
+            Self::SpriteB => "SpriteB",
+            Self::BackgroundA => "BackgroundA",
+            Self::BackgroundB => "BackgroundB",
+            Self::DoorA => "DoorA",
+        }
+    }
+}
+
+impl fmt::Debug for Art {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(self.label(), formatter)
+    }
+}
+
+fn art_run(names: &[Art]) -> Vec<WarningArtUpdate<'static, Art>> {
     names
         .iter()
         .enumerate()
-        .map(|(first_tile, name)| {
-            let (sheet, tiles) = match name {
-                Art::SpriteA => (WarningSheet::Sprites, &["SpriteA"]),
-                Art::SpriteB => (WarningSheet::Sprites, &["SpriteB"]),
-                Art::BackgroundA => (WarningSheet::Foreground, &["BackgroundA"]),
-                Art::BackgroundB => (WarningSheet::Foreground, &["BackgroundB"]),
-                Art::DoorA => (WarningSheet::Sprites, &["DoorA"]),
-            };
-            WarningArtUpdate {
-                sheet,
+        .map(|(first_tile, name)| match name {
+            Art::SpriteA => WarningArtUpdate {
+                sheet: WarningSheet::Sprites,
                 first_tile,
-                tiles,
-            }
+                tiles: &[Art::SpriteA],
+            },
+            Art::SpriteB => WarningArtUpdate {
+                sheet: WarningSheet::Sprites,
+                first_tile,
+                tiles: &[Art::SpriteB],
+            },
+            Art::BackgroundA => WarningArtUpdate {
+                sheet: WarningSheet::Foreground,
+                first_tile,
+                tiles: &[Art::BackgroundA],
+            },
+            Art::BackgroundB => WarningArtUpdate {
+                sheet: WarningSheet::Foreground,
+                first_tile,
+                tiles: &[Art::BackgroundB],
+            },
+            Art::DoorA => WarningArtUpdate {
+                sheet: WarningSheet::Sprites,
+                first_tile,
+                tiles: &[Art::DoorA],
+            },
         })
         .collect()
 }
@@ -403,7 +436,7 @@ fn record_colours(
 }
 
 fn record_words(
-    effects: &WarningEffects<'_, &str>,
+    effects: &WarningEffects<'_, Art>,
     words: (&[PositionedGlyph], &[PositionedGlyph]),
     glyph_names: &[&str],
     row: &mut WarningEffectsRow,
@@ -454,8 +487,8 @@ fn record_stroke(offer: sound::EffectOffer) -> StrokeOffer {
 }
 
 fn effects_row(
-    effects: &WarningEffects<'_, &str>,
-    content: &WarningContent<'_, &str>,
+    effects: &WarningEffects<'_, Art>,
+    content: &WarningContent<'_, Art>,
     glyph_names: &[&str],
     subtitle: &[PositionedGlyph],
 ) -> WarningEffectsRow {
@@ -485,7 +518,7 @@ fn effects_row(
                     .picture
                     .art
                     .iter()
-                    .flat_map(|update| update.tiles.iter().map(|name| (*name).to_owned()))
+                    .flat_map(|update| update.tiles.iter().map(|name| name.label().to_owned()))
                     .collect(),
             )
         },
@@ -569,7 +602,7 @@ pub(crate) fn escape_activation_survives_restore() {
     let art = [WarningArtUpdate {
         sheet: WarningSheet::Sprites,
         first_tile: 0,
-        tiles: &["SpriteA"],
+        tiles: &[Art::SpriteA],
     }];
     let heading = [PositionedGlyph {
         cell: Pair { x: 11, y: 6 },

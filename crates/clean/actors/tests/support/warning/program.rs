@@ -18,7 +18,7 @@ use types::program::{Frames, Program, Step, clip};
 use types::{Look, Pair};
 
 use super::{
-    GlyphRow, REFERENCE_REST, WarningEffectsRow, WarningLanguage, cell_progress, effects_row,
+    Art, GlyphRow, REFERENCE_REST, WarningEffectsRow, WarningLanguage, cell_progress, effects_row,
     foreground, glow_palettes, look,
 };
 use crate::support::source::Source;
@@ -68,20 +68,19 @@ impl CellRow {
             Stroke::NoStroke => None,
             Stroke::Stroke => Some(WarningStroke),
         };
-        if name == "blank" {
+        let shows = if name == "blank" {
             assert_eq!(selected, None);
-            return clip::show(WarningEnglishCell::Blank(cell), *hold);
-        }
-        clip::show(
+            WarningEnglishCell::Blank(cell)
+        } else {
             WarningEnglishCell::Letter {
                 glyph: PositionedGlyph {
                     cell,
                     glyph: named_look(name, names),
                 },
                 stroke: selected,
-            },
-            *hold,
-        )
+            }
+        };
+        clip::show(shows, *hold)
     }
 }
 
@@ -105,7 +104,7 @@ struct Checkpoint {
 }
 
 impl Checkpoint {
-    fn apply(&mut self, picture: &WarningPictureUpdates<'_, &str>) {
+    fn apply(&mut self, picture: &WarningPictureUpdates<'_, Art>) {
         for write in picture.text() {
             self.write_text(write);
         }
@@ -138,7 +137,7 @@ impl Checkpoint {
 #[derive(Debug, PartialEq, Eq)]
 struct Frame<'a> {
     after: Checkpoint,
-    effects: WarningEffects<'a, &'static str>,
+    effects: WarningEffects<'a, Art>,
 }
 
 impl ProgramVector {
@@ -161,7 +160,7 @@ impl ProgramVector {
         let art = [WarningArtUpdate {
             sheet: WarningSheet::Foreground,
             first_tile: 0,
-            tiles: &["BackgroundA"],
+            tiles: &[Art::BackgroundA],
         }];
         let heading = [PositionedGlyph {
             cell: Pair { x: 11, y: 6 },
@@ -227,7 +226,7 @@ impl ProgramVector {
         &self,
         from: u16,
         mut checkpoint: Checkpoint,
-        content: &WarningContent<'a, &'static str>,
+        content: &WarningContent<'a, Art>,
     ) -> Vec<Frame<'a>> {
         let mut trace = Vec::new();
         for cut in from..=self.end {
