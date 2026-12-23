@@ -37,14 +37,20 @@ fn held_clean_states_round_trip() {
     });
     round_trips(&save_files::WriteStage::ChecksWritten);
     round_trips(&save_files::ChoiceStage::ChoiceLoaded);
+}
 
+#[test]
+fn arrival_state_round_trips() {
     round_trips(&scenes::arrival::Start {
         place: view(),
         view: view(),
         station: types::StationId(0),
         own: render::RowColours([render::Colour::new(0x0123).unwrap(); 16]),
     });
+}
 
+#[test]
+fn intro_states_round_trip() {
     round_trips(&scenes::intro::RoomTurnAwaited::restore(
         scenes::intro::state::RoomTurnCheckpoint {
             hide: scenes::intro::state::FightHide::Asked,
@@ -60,7 +66,10 @@ fn held_clean_states_round_trip() {
         scenes::playback::WholeX(178),
         scenes::playback::CrossfadeCount(3),
     ));
+}
 
+#[test]
+fn door_phases_round_trip() {
     for phase in [
         rooms::doors::Phase::Arriving {
             placed: rooms::doors::ArrivalPlacement::Placed,
@@ -69,38 +78,42 @@ fn held_clean_states_round_trip() {
         rooms::doors::Phase::Landing(rooms::doors::WorkFrames::new(1).unwrap()),
         rooms::doors::Phase::Brightening(rooms::doors::FadeTime(14)),
     ] {
-        round_trips(&rooms::doors::Doors::Passing(rooms::doors::Passage {
-            phase,
-            door: rooms::doors::Door {
-                doorway: types::DoorwayId(2),
-                items_dark: rooms::doors::ItemVisibility::Dark,
-            },
-            arrival: Some(rooms::doors::Arrival {
-                way: types::Heading::Left,
-                view: view(),
-                speed: None,
-                spawn: None,
-                escape_route: rooms::doors::EscapeRoute::Elsewhere,
-            }),
-            slide_frames: 4,
-            contents: if phase == rooms::doors::Phase::CONTENTS_WORK {
-                rooms::doors::ContentsProgress::RoomSet
-            } else {
-                rooms::doors::ContentsProgress::Population
-            },
-            pending_draws: if phase == rooms::doors::Phase::CONTENTS_WORK {
-                11
-            } else {
-                0
-            },
-            pending_music: if phase == rooms::doors::Phase::CONTENTS_WORK {
-                vec![sound::MusicRequest::stop()]
-            } else {
-                Vec::new()
-            },
-        }));
+        round_trips(&rooms::doors::Doors::Passing(passage(phase)));
     }
     round_trips(&rooms::doors::Doors::Play);
+}
+
+fn passage(phase: rooms::doors::Phase) -> rooms::doors::Passage {
+    rooms::doors::Passage {
+        phase,
+        door: rooms::doors::Door {
+            doorway: types::DoorwayId(2),
+            items_dark: rooms::doors::ItemVisibility::Dark,
+        },
+        arrival: Some(rooms::doors::Arrival {
+            way: types::Heading::Left,
+            view: view(),
+            speed: None,
+            spawn: None,
+            escape_route: rooms::doors::EscapeRoute::Elsewhere,
+        }),
+        slide_frames: 4,
+        contents: if phase == rooms::doors::Phase::CONTENTS_WORK {
+            rooms::doors::ContentsProgress::RoomSet
+        } else {
+            rooms::doors::ContentsProgress::Population
+        },
+        pending_draws: if phase == rooms::doors::Phase::CONTENTS_WORK {
+            11
+        } else {
+            0
+        },
+        pending_music: if phase == rooms::doors::Phase::CONTENTS_WORK {
+            vec![sound::MusicRequest::stop()]
+        } else {
+            Vec::new()
+        },
+    }
 }
 
 #[test]
