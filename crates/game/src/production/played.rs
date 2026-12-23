@@ -419,11 +419,7 @@ impl State {
         let mut sound = play::RoomSound::new(self.effect_sender(content)?);
         let candidates =
             self.play_actors_and_samus((turn, *clock, progress), (content, rules), &mut sound)?;
-        let PreparedCandidate {
-            candidate,
-            random,
-            uploads,
-        } = self.prepare_ordinary_candidate(candidates, content)?;
+        let prepared = self.prepare_ordinary_candidate(candidates, content)?;
         let mut receivers = frame::OrdinaryReceivers {
             state: self,
             turn,
@@ -432,9 +428,9 @@ impl State {
             content,
             rules,
         };
-        let samples = play::ordinary_samples(&mut receivers, candidate)?;
-        let countdown = samples.hud_outputs().countdown.picture;
-        let clock_picture = RoomVideo::draw_clock(content, countdown)?;
+        let samples = play::ordinary_samples(&mut receivers, prepared.candidate)?;
+        let clock_picture =
+            RoomVideo::draw_clock(content, samples.hud_outputs().countdown.picture)?;
         let play::OrdinaryDoors {
             candidate: selected,
             camera,
@@ -471,7 +467,11 @@ impl State {
             frame::ordinary_effects(sound, admitted, &her, (health.warning_sound, &hud_outputs))?;
         self.sender = effects.sender.into_state();
 
-        self.prepare_play_tiles(room_video, uploads, (content, &camera, shaken.front, sinks));
+        if let Some(pending) = prepared.uploads {
+            room_video.video.batch.samus_tiles = pending;
+        }
+        let view = ::camera::ViewPosition(camera.position());
+        self.prepare_play_picture(room_video, content, (view, shaken.front, sinks));
 
         let jump = JumpButton::of(turn.inputs.held);
         self.samus.played(selected.movement, &her, jump);
@@ -491,7 +491,7 @@ impl State {
             &mut enemies,
             (*timing, quake, shaken, shaft_update),
         );
-        self.finish_room_frame(clock, (report.finishing, *timing), random);
+        self.finish_room_frame(clock, (report.finishing, *timing), prepared.random);
         let arrival_mode = self.after_play(
             (room_video, *timing, sinks.display),
             progress,
@@ -559,27 +559,6 @@ impl State {
             enemies.ridley.as_ref(),
             content.ridley_ribs_art.as_ref(),
         )
-    }
-
-    fn prepare_play_tiles(
-        &mut self,
-        room_video: &mut RoomVideo,
-        uploads: Option<crate::state::video::SamusTileUploads>,
-        (content, camera, shake, sinks): (
-            &Content,
-            &::camera::Camera,
-            effects::quake::Offset,
-            PictureSinks,
-        ),
-    ) {
-        if let Some(pending) = uploads {
-            room_video.video.batch.samus_tiles = pending;
-        }
-        self.prepare_play_picture(
-            room_video,
-            content,
-            (::camera::ViewPosition(camera.position()), shake, sinks),
-        );
     }
 
     fn finish_room_actors(
