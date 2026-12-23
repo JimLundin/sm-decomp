@@ -251,7 +251,7 @@ fn opportunity(
     } else if matches!(w(0x0f8e)?, 0 | 0x804d) {
         collision::DoorContact::WithoutFigure
     } else {
-        if radius.x.0 != w(0x0f82)? || radius.y.0 != w(0x0f84)? {
+        if radius.x != Wrapping(w(0x0f82)?) || radius.y != Wrapping(w(0x0f84)?) {
             return Err(unsupported("Ceres door box differs from its species"));
         }
         collision::DoorContact::Box(types::Hitbox {

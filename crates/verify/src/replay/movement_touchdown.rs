@@ -284,9 +284,9 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let [first, second] = observed.current_solid_actors;
     if observed.movement_seed_cut != start
         || observed.room_terrain_source_cut != start
-        || samus.position.x.0 != observed.movement_entry_x_fp16
-        || samus.position.y.0 != observed.movement_entry_y_fp16
-        || samus.vertical.speed.0 != observed.movement_entry_downward_speed_fp16
+        || samus.position.x != Wrapping(observed.movement_entry_x_fp16)
+        || samus.position.y != Wrapping(observed.movement_entry_y_fp16)
+        || samus.vertical.speed != Wrapping(observed.movement_entry_downward_speed_fp16)
         || samus.pose.action != observed.current_action.action()
         || !matches!(prior_pose, Some(pose) if pose.action == observed.previous_action.action())
         || samus.pose.facing != observed.facing
