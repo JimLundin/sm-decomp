@@ -1,3 +1,5 @@
+use sound::{GroupState, ResidentMusicReply, SenderCheckpoint};
+
 use super::{
     BTreeMap, Content, CueId, EffectBank, EffectBankRow, EffectClip, EffectOccasion, EffectOffer,
     EffectPartContent, EffectSpan, EffectTurns, EffectWork, FrameCut, FrameRow, SenderState,
@@ -49,31 +51,98 @@ fn frame_fixture(row: &FrameRow, mix: &SongMix) -> FrameFixture {
         state: song,
         graphs,
     } = frame_song(row, mix);
-    let group = row.group;
-    let mut state = fresh_state(song);
-    state.sender.senders[group] = SenderState {
-        queue: row.queue.clone(),
-        progress: row.progress.clone(),
+    let state = frame_state(row, song);
+    let base = content(every_cue_clip(), graphs);
+    let rows = Vec::<EffectBankRow>::from(base.effect_bank);
+    let effect_bank = EffectBank::new(rows.into_iter().map(frame_allowance)).unwrap();
+    let content = Content {
+        effect_bank,
+        ..base
     };
-    state.sender.request_lines[group] = row.request;
-    let audio = &mut state.groups[group];
-    audio.staged = row.staged;
-    audio.handled = row.handled;
-    audio.reply = row.reply;
-    if let Some(alias) = row.resident_reply_alias {
-        state.resident_music_reply.original_byte = alias;
-        state.music_reply.original_byte = row.music_reply.expect("music reply");
-    }
-    let mut content = content(every_cue_clip(), graphs);
-    let mut rows = Vec::<EffectBankRow>::from(content.effect_bank);
-    for entry in &mut rows {
-        if entry.occasion == EffectOccasion::Usual {
-            entry.allowance = 3;
-        }
-    }
-    content.effect_bank = EffectBank::new(rows).unwrap();
     FrameFixture { state, content }
 }
+
+fn frame_state(row: &FrameRow, song: super::SongState) -> State {
+    let initial = fresh_state(song);
+    let group = row.group;
+    let line = row.request;
+    let sender = SenderCheckpoint {
+        senders: initial
+            .sender
+            .senders
+            .map(|slot, saved| frame_sender(row, slot, saved)),
+        request_lines: initial
+            .sender
+            .request_lines
+            .map(|slot, old| if slot == group { line } else { old }),
+        current: initial.sender.current,
+    };
+    let groups = initial
+        .groups
+        .map(|slot, saved| frame_group(row, slot, saved));
+    let addressed = State {
+        sender,
+        groups,
+        ..initial
+    };
+    frame_music_reply(addressed, row)
+}
+
+fn frame_sender(row: &FrameRow, slot: SoundGroup, saved: SenderState) -> SenderState {
+    if slot == row.group {
+        SenderState {
+            queue: row.queue.clone(),
+            progress: row.progress.clone(),
+        }
+    } else {
+        saved
+    }
+}
+
+fn frame_group(row: &FrameRow, slot: SoundGroup, saved: GroupState) -> GroupState {
+    if slot == row.group {
+        GroupState {
+            staged: row.staged,
+            handled: row.handled,
+            reply: row.reply,
+            ..saved
+        }
+    } else {
+        saved
+    }
+}
+
+fn frame_music_reply(state: State, row: &FrameRow) -> State {
+    let Some(alias) = row.resident_reply_alias else {
+        return state;
+    };
+    let State {
+        music_reply,
+        resident_music_reply,
+        ..
+    } = state;
+    State {
+        resident_music_reply: ResidentMusicReply {
+            original_byte: alias,
+            ..resident_music_reply
+        },
+        music_reply: ResidentMusicReply {
+            original_byte: row.music_reply.expect("music reply"),
+            ..music_reply
+        },
+        ..state
+    }
+}
+
+fn frame_allowance(entry: EffectBankRow) -> EffectBankRow {
+    let allowance = if entry.occasion == EffectOccasion::Usual {
+        3
+    } else {
+        entry.allowance
+    };
+    EffectBankRow { allowance, ..entry }
+}
+
 fn check_frame_cut(expect: &FrameCut, state: &State, group: SoundGroup, label: &str) {
     assert_eq!(
         state.sender.senders[group].progress, expect.progress,

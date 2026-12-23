@@ -104,11 +104,8 @@ fn content(effects: BTreeMap<CueId, EffectClip>, tracks: Vec<TrackContent>) -> C
 struct Saved<T> {
     saved: T,
 }
-fn roundtrip<T: Clone + serde::Serialize + serde::de::DeserializeOwned>(state: &T) -> T {
-    let saved = toml::to_string(&Saved {
-        saved: state.clone(),
-    })
-    .expect("State serialization");
+fn roundtrip<T: serde::Serialize + serde::de::DeserializeOwned>(state: &T) -> T {
+    let saved = toml::to_string(&Saved { saved: state }).expect("State serialization");
     toml::from_str::<Saved<T>>(&saved)
         .expect("State restoration")
         .saved
