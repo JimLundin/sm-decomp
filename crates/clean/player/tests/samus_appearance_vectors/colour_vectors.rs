@@ -189,34 +189,33 @@ struct Observations {
     hit_colour_pulse: super::Presence,
 }
 
+fn authored_text(authored: Option<&String>, carried: String) -> String {
+    authored.cloned().unwrap_or(carried)
+}
+
+fn authored_presence(
+    authored: Option<super::Presence>,
+    carried: super::Presence,
+) -> super::Presence {
+    authored.unwrap_or(carried)
+}
+
 impl Observations {
-    fn with(mut self, changes: &ObservationChanges) -> Self {
-        macro_rules! replace {
-            ($($field:ident),*) => {
-                $(
-                    if let Some(value) = &changes.$field {
-                        self.$field = value.clone();
-                    }
-                )*
-            };
+    fn with(self, changes: &ObservationChanges) -> Self {
+        Self {
+            pulse_suit: changes.pulse_suit.clone().or(self.pulse_suit),
+            completed_suit: authored_text(changes.completed_suit.as_ref(), self.completed_suit),
+            room_colours: authored_text(changes.room_colours.as_ref(), self.room_colours),
+            water_present: authored_presence(changes.water_present, self.water_present),
+            lava_present: authored_presence(changes.lava_present, self.lava_present),
+            grapple: authored_text(changes.grapple.as_ref(), self.grapple),
+            stored_glow: authored_presence(changes.stored_glow, self.stored_glow),
+            weapon_charging: authored_presence(changes.weapon_charging, self.weapon_charging),
+            override_colours: authored_presence(changes.override_colours, self.override_colours),
+            special_colours: authored_presence(changes.special_colours, self.special_colours),
+            speed_glow: authored_presence(changes.speed_glow, self.speed_glow),
+            hit_colour_pulse: authored_presence(changes.hit_colour_pulse, self.hit_colour_pulse),
         }
-        if let Some(suit) = &changes.pulse_suit {
-            self.pulse_suit = Some(suit.clone());
-        }
-        replace!(
-            completed_suit,
-            room_colours,
-            water_present,
-            lava_present,
-            grapple,
-            stored_glow,
-            weapon_charging,
-            override_colours,
-            special_colours,
-            speed_glow,
-            hit_colour_pulse
-        );
-        self
     }
 
     fn opportunity(&self) -> PaletteOpportunity {
