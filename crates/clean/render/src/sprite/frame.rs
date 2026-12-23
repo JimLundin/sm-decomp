@@ -115,8 +115,9 @@ pub fn contribution(
     from: SlotsUsed,
     requests: &[SpriteDrawRequest<'_>],
 ) -> Result<SpriteContribution, SpriteContributionRefused> {
-    let used =
-        SlotsUsed::restore(rules, from.0).map_err(SpriteContributionRefused::InvalidCursor)?;
+    let used = from
+        .checked(rules)
+        .map_err(SpriteContributionRefused::InvalidCursor)?;
     let planned = plan(rules, order, used, requests);
     if refusal(&planned.outcomes).is_some() {
         Err(SpriteContributionRefused::PastTheReach {

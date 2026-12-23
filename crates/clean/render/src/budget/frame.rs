@@ -34,8 +34,13 @@ impl SlotsUsed {
     }
 
     pub const fn restore(rules: Rules, raw: u16) -> Result<Self, InvalidCursor> {
+        Self(raw).checked(rules)
+    }
+
+    pub(crate) const fn checked(self, rules: Rules) -> Result<Self, InvalidCursor> {
+        let Self(raw) = self;
         if raw <= rules.slots.reach() {
-            Ok(Self(raw))
+            Ok(self)
         } else {
             Err(InvalidCursor)
         }
@@ -60,12 +65,14 @@ pub const fn begin_frame(used: &mut SlotsUsed) {
 }
 
 pub fn draw(rules: Rules, used: &mut SlotsUsed, draw: Draw) -> Result<Drawn, PastTheReach> {
+    let Pieces(requested) = draw.pieces();
+    let placing = draw.placing();
     let mut placements = Vec::new();
-    for shown in 0..draw.pieces().0 {
-        let Some(placement) = used.place(rules, draw.placing())? else {
+    for shown in 0..requested {
+        let Some(placement) = used.place(rules, placing)? else {
             return Ok(Drawn {
                 placements,
-                unshown: Pieces(draw.pieces().0.strict_sub(shown)),
+                unshown: Pieces(requested.strict_sub(shown)),
             });
         };
         placements.push(placement);
@@ -92,7 +99,7 @@ pub const fn finish_checked(
     rules: Rules,
     used: &mut SlotsUsed,
 ) -> Result<Option<HiddenSlots>, InvalidCursor> {
-    match SlotsUsed::restore(rules, used.0) {
+    match used.checked(rules) {
         Ok(_) => Ok(finish_frame(rules, used)),
         Err(invalid) => Err(invalid),
     }

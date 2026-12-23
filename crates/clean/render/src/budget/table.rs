@@ -40,24 +40,25 @@ impl TableSize {
     }
 
     #[must_use]
-    pub const fn reaches_the_end(self, used: SlotsUsed, pieces: Pieces) -> bool {
-        match used.0.checked_add(pieces.0) {
+    pub const fn reaches_the_end(self, SlotsUsed(used): SlotsUsed, Pieces(pieces): Pieces) -> bool {
+        match used.checked_add(pieces) {
             Some(end) => end >= self.slots(),
             None => true,
         }
     }
 
     #[must_use]
-    pub(crate) fn wrapped(self, used: SlotsUsed, ahead: u16) -> SlotIndex {
-        let from = used.0 % self.0;
-        SlotIndex(from.strict_add(ahead % self.0) % self.0)
+    pub(crate) fn wrapped(self, SlotsUsed(used): SlotsUsed, ahead: u16) -> SlotIndex {
+        let Self(length) = self;
+        let from = used % length;
+        SlotIndex(from.strict_add(ahead % length) % length)
     }
 
-    pub(crate) const fn next(self, used: SlotsUsed) -> Next {
-        if used.0 < self.slots() {
-            Next::Free(SlotIndex(used.0))
-        } else if used.0 < self.reach() {
-            Next::PastTheEnd(SettingIndex(used.0.strict_sub(self.slots())))
+    pub(crate) const fn next(self, SlotsUsed(used): SlotsUsed) -> Next {
+        if used < self.slots() {
+            Next::Free(SlotIndex(used))
+        } else if used < self.reach() {
+            Next::PastTheEnd(SettingIndex(used.strict_sub(self.slots())))
         } else {
             Next::AtTheReach
         }
