@@ -21,17 +21,21 @@ enum FileAction {
 
 impl FileAction {
     fn interpret(pressed: Set<MenuAction>) -> Self {
-        match (
-            pressed.contains(MenuAction::Choose),
-            pressed.contains(MenuAction::Up),
-            pressed.contains(MenuAction::Down),
-            pressed.contains(MenuAction::Back),
-        ) {
-            (true, _, _, _) => Self::Choose,
-            (false, true, _, _) => Self::Move(CursorStep::Up),
-            (false, false, true, _) => Self::Move(CursorStep::Down),
-            (false, false, false, true) => Self::Back,
-            (false, false, false, false) => Self::Idle,
+        let priority = [
+            MenuAction::Choose,
+            MenuAction::Up,
+            MenuAction::Down,
+            MenuAction::Back,
+        ];
+        match priority
+            .into_iter()
+            .find(|&action| pressed.contains(action))
+        {
+            Some(MenuAction::Choose) => Self::Choose,
+            Some(MenuAction::Up) => Self::Move(CursorStep::Up),
+            Some(MenuAction::Down) => Self::Move(CursorStep::Down),
+            Some(MenuAction::Back) => Self::Back,
+            Some(MenuAction::Sideways) | None => Self::Idle,
         }
     }
 }

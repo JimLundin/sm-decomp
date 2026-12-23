@@ -70,10 +70,12 @@ impl ArrivalScene<'_> {
                 goal: her_block::with_her_block(goal, &self.start.own),
             }
         });
-        let goal_now = match (&status_bar_up, news.contains(LoadingNews::StartReady)) {
-            (_, false) => return (status_bar_up, None),
-            (Some(up), true) => &up.goal,
-            (None, true) => goal,
+        if !news.contains(LoadingNews::StartReady) {
+            return (status_bar_up, None);
+        }
+        let goal_now = match &status_bar_up {
+            Some(up) => &up.goal,
+            None => goal,
         };
         state.stage = ArrivalStage::FadingIn;
         state.count = self.rules.rhythm;
