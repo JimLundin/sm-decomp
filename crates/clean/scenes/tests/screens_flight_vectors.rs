@@ -358,11 +358,8 @@ fn place(row: PlaceRow) -> Pair<Fixed> {
     }
 }
 
-fn whole(row: [i16; 2]) -> Pair<i16> {
-    Pair {
-        x: row[0],
-        y: row[1],
-    }
+fn whole([x, y]: [i16; 2]) -> Pair<i16> {
+    Pair { x, y }
 }
 
 fn drifting(DrifterRow(x, xf, y, yf, drift, wrap): &DrifterRow) -> DriftingSprite {
@@ -649,10 +646,12 @@ fn run(vector: &Vector) -> Vec<String> {
         }
         return Vec::from([format!("begins: expected {expected:?}, got {begun:?}")]);
     }
-    let mut rules = Rules::REFERENCE;
-    if let Some(adjusted) = vector.rules.as_ref() {
-        rules.rhythm = adjusted.rhythm;
-    }
+    let rules = Rules {
+        rhythm: match vector.rules.as_ref() {
+            Some(adjusted) => adjusted.rhythm,
+            None => Rules::REFERENCE.rhythm,
+        },
+    };
     let inputs = vector.inputs.as_ref();
     let music = supplied_music(inputs);
     let scene = scene(inputs.and_then(|given| given.scene.as_ref()));
@@ -982,15 +981,28 @@ fn reference_flight(scene: Scene) -> Flight {
 
 #[test]
 fn flight_display_selects_picture() {
-    let mut scene = scene(None);
-    scene.setup.zoom = PlaneZoom::held(16);
-    scene.turn.angle = PlaneAngle(0x20);
-    scene.turn.sprites[Drifter::Station] =
-        Some(placement(&PlacementRow(60, 140, 4096, SpriteWrap::Wraps)));
-    scene.label.0.push(Step::Show {
+    let mut defaults = scene(None);
+    defaults.label.0.push(Step::Show {
         shows: Keystroke::Pause,
         hold: Frames::ONE,
     });
+    let scene = Scene {
+        setup: SceneSetup {
+            zoom: PlaneZoom::held(16),
+            ..defaults.setup
+        },
+        turn: SceneTurn {
+            angle: PlaneAngle(0x20),
+            sprites: enum_map! {
+                Drifter::Station => Some(placement(&PlacementRow(60, 140, 4096, SpriteWrap::Wraps))),
+                Drifter::SmallAsteroids => None,
+                Drifter::LargeAsteroids => None,
+                Drifter::DistantStars => None,
+            },
+            ..defaults.turn
+        },
+        ..defaults
+    };
     let mut state = State::begins();
     let origin = whole([56, 24]);
     let reference = reference_flight(scene);
@@ -1036,17 +1048,25 @@ fn flight_display_selects_picture() {
 
 #[test]
 fn vortex_spends_its_hold_outside_the_view() {
-    let mut scene = scene(None);
+    let mut defaults = scene(None);
     let first = vortex_show(VortexLook::First);
     let second = vortex_show(VortexLook::Second);
     let hold = Frames::new(2).unwrap();
-    scene.vortex.0[first.0] = Step::Show {
+    defaults.vortex.0[first.0] = Step::Show {
         shows: VortexLook::First,
         hold,
     };
-    scene.turn.vortex = Some(placement(&PlacementRow(10, 383, 65536, SpriteWrap::RunsOn)));
-    let mut state = State::begins();
-    state.stage = FlightStage::RushingIn;
+    let scene = Scene {
+        turn: SceneTurn {
+            vortex: Some(placement(&PlacementRow(10, 383, 65536, SpriteWrap::RunsOn))),
+            ..defaults.turn
+        },
+        ..defaults
+    };
+    let mut state = State {
+        stage: FlightStage::RushingIn,
+        ..State::begins()
+    };
     let reference = reference_flight(scene);
 
     for (show, remaining, x) in [
@@ -1066,14 +1086,22 @@ fn vortex_spends_its_hold_outside_the_view() {
 #[test]
 fn station_keeps_the_imported_origin() {
     let origin = whole([-7, 39]);
-    let mut scene = scene(None);
-    scene.origin = origin;
-    let mut state = State::begins();
-    state.stage = FlightStage::FlyingAway;
-    state.brightness = ScreenLight::FULL;
-    state.pose.zoom = PlaneZoom::held(8160);
+    let prepared = Scene {
+        origin,
+        ..scene(None)
+    };
+    let start = State::begins();
+    let mut state = State {
+        stage: FlightStage::FlyingAway,
+        brightness: ScreenLight::FULL,
+        pose: PlanePose {
+            zoom: PlaneZoom::held(8160),
+            ..start.pose
+        },
+        ..start
+    };
     let ready = queue_status(MusicWaiting::Ready);
-    let reference = reference_flight(scene);
+    let reference = reference_flight(prepared);
     let flying = reference.step(&mut state, &ready);
     check_picture(&flying, FlightView::GunshipPlane, origin, ScreenRow::Shown);
     let station = reference.step(&mut state, &ready);

@@ -493,6 +493,7 @@ enum Exchange {
 }
 
 struct Run {
+    state: BlackoutState,
     colours: Palette,
     carried_colours: Option<Palette>,
     counts: Counts,
@@ -517,13 +518,8 @@ impl Run {
         self.requests.extend(requests);
     }
 
-    fn offer(
-        &mut self,
-        state: &mut BlackoutState,
-        owners: CarriedOwners,
-        completion: Option<RoomPassResult>,
-    ) {
-        let grant = match offer(state, self.counts, owners) {
+    fn offer(&mut self, owners: CarriedOwners, completion: Option<RoomPassResult>) {
+        let grant = match offer(&mut self.state, self.counts, owners) {
             RoomOpportunity::Pass(grant) => grant,
             RoomOpportunity::Dispatched(handoff) => {
                 self.take(vec![Request::DispatchExplosion(handoff)]);
@@ -538,25 +534,35 @@ impl Run {
         self.requests.push(Request::RoomPass(grant.pass().clone()));
         if let Some(result) = completion {
             self.exchanges.push(Exchange::Completed);
-            self.take(grant.complete(result));
+            let requests = grant.complete(result);
+            self.take(requests);
         }
     }
 
-    fn admit(&mut self, state: &mut BlackoutState, input: &Input) {
-        match entry(state, input).admit() {
+    fn admit(&mut self, input: &Input) {
+        match entry(&self.state, input).admit() {
             Ok(admitted) => {
-                *state = admitted;
+                self.state = admitted;
                 self.exchanges.push(Exchange::Admitted);
             }
             Err(refused) => {
                 assert_eq!(
                     refused.entry,
-                    entry(state, input),
+                    entry(&self.state, input),
                     "a refused entry comes back whole"
                 );
                 self.exchanges.push(Exchange::Refused);
             }
         }
+    }
+
+    fn cut(&mut self, cut: BlackoutCut, published_colours: Colour) {
+        let finished = self.counts.finished;
+        let requests = advance(&mut self.state, &mut self.counts, cut);
+        if self.counts.finished != finished {
+            self.colours = palette(published_colours);
+        }
+        self.take(requests);
     }
 
     fn count(&self, exchange: Exchange) -> usize {
@@ -567,11 +573,11 @@ impl Run {
     }
 }
 
-fn run(vector: &Vector) -> (BlackoutState, Run) {
+fn run(vector: &Vector) -> Run {
     let unstated = Input::default();
     let input = vector.input.as_ref().unwrap_or(&unstated);
-    let mut state = state(&vector.before);
     let mut run = Run {
+        state: state(&vector.before),
         counts: Counts {
             finished: FinishedPasses(vector.before.finished.unwrap_or(0)),
             status_bar_frames: StatusBarFrames(vector.before.hud_count.unwrap_or(0)),
@@ -593,31 +599,26 @@ fn run(vector: &Vector) -> (BlackoutState, Run) {
             Take::VblankEnded => BlackoutCut::VerticalIntervalEnded,
             Take::SaveFinished => BlackoutCut::SaveCompleted,
             Take::Restore => {
-                state = restored(&state);
+                run.state = restored(&run.state);
                 run.counts = toml::from_str(&toml::to_string(&run.counts).unwrap()).unwrap();
                 continue;
             }
             Take::Admit => {
-                run.admit(&mut state, input);
+                run.admit(input);
                 continue;
             }
             Take::Offer => {
                 let completion = takes
                     .next_if(|next| matches!(next, Take::Complete))
                     .map(|_| result(input));
-                run.offer(&mut state, owners(&vector.before), completion);
+                run.offer(owners(&vector.before), completion);
                 continue;
             }
             Take::Complete => panic!("{}: a completion without its offer", vector.id),
         };
-        let finished = run.counts.finished;
-        let requests = advance(&mut state, &mut run.counts, cut);
-        if run.counts.finished != finished {
-            run.colours = palette(input.published_colours.unwrap_or(PUBLISHED_COLOURS));
-        }
-        run.take(requests);
+        run.cut(cut, input.published_colours.unwrap_or(PUBLISHED_COLOURS));
     }
-    (state, run)
+    run
 }
 
 fn check<T: PartialEq + core::fmt::Debug>(id: &str, field: &str, want: Option<T>, got: &T) {
@@ -741,7 +742,8 @@ fn observed_name(request: &Request) -> Option<Event> {
 }
 
 fn check_vector(vector: &Vector) {
-    let (state, run) = run(vector);
+    let run = run(vector);
+    let state = &run.state;
     let requests = run.requests.as_slice();
     let after = &vector.after;
     let id = vector.id.as_str();
@@ -812,7 +814,7 @@ fn check_vector(vector: &Vector) {
     );
     check(id, "shaft", after.shaft, &state.shaft);
     check(id, "events", after.events.clone(), &events);
-    check_pictures(id, after, &state, &run.colours);
+    check_pictures(id, after, state, &run.colours);
     check_exchange(id, after, &run);
     check_last_pass(id, after, requests);
     if let Some(want) = &after.carried {

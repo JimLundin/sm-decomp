@@ -391,19 +391,19 @@ fn restore(fields: &Fields, scene: &DiscoveryScene) -> DiscoveryState {
         }),
         Some(other) => panic!("unknown baby phase {other}"),
     };
-    let baby = motion.map(|movement| {
-        let mut place = home;
-        if let Some(x) = fields.x {
-            place.x = coord(x);
-        }
-        if let Some(y) = fields.y {
-            place.y = coord(y);
-        }
-        Hatchling {
-            place,
-            motion: movement,
-            pulse: restored_pulse(&scene.baby, fields.baby_age),
-        }
+    let baby = motion.map(|movement| Hatchling {
+        place: Pair {
+            x: match fields.x {
+                Some(x) => coord(x),
+                None => home.x,
+            },
+            y: match fields.y {
+                Some(y) => coord(y),
+                None => home.y,
+            },
+        },
+        motion: movement,
+        pulse: restored_pulse(&scene.baby, fields.baby_age),
     });
     let fragments = fields
         .fragments
@@ -726,7 +726,7 @@ fn run_recorded(
     if reloaded != state {
         found.push("the saved snapshot reloads differently".to_owned());
     }
-    let mut observed = observe(
+    let observed = observe(
         &reloaded,
         &CutObservation {
             report: &quiet(),
@@ -748,23 +748,31 @@ fn run_recorded(
             ));
         }
     }
-    let mut expected = vector.after.clone();
-    if vector.after.room_work.is_some() || vector.after.picture.is_some() {
+    let expected = vector.after.clone();
+    let differences = if expected.room_work.is_some() || expected.picture.is_some() {
         let replay = vectors
             .iter()
             .find(|row| row.id == room_replay(&vector.id))
             .unwrap();
         let mut before = restore(&replay.before, &encounter.scene);
         let played = play_cut(replay, encounter, &mut before, names);
-        observed.room_work = played.room_work;
-        observed.picture = played.picture;
-        observed.sound = played.sound;
-        observed.reply = played.reply;
+        let supplemented = Fields {
+            room_work: played.room_work,
+            picture: played.picture,
+            sound: played.sound,
+            reply: played.reply,
+            ..observed
+        };
+        mismatches(&expected, &supplemented)
     } else {
-        expected.sound = None;
-        expected.reply = None;
-    }
-    found.extend(mismatches(&expected, &observed));
+        let snapshot_only = Fields {
+            sound: None,
+            reply: None,
+            ..expected
+        };
+        mismatches(&snapshot_only, &observed)
+    };
+    found.extend(differences);
     found
 }
 
@@ -781,16 +789,30 @@ fn implied_baby_phase(observed: &Fields) -> Option<String> {
     Some(phase.to_owned())
 }
 
-fn load() -> (VectorFile, Encounter, Names) {
+struct DiscoveryVectors {
+    file: VectorFile,
+    encounter: Encounter,
+    names: Names,
+}
+
+fn load() -> DiscoveryVectors {
     let file: VectorFile = vector_file::load("screens-discovery").expect("the vector file reads");
     let mut names = Names::default();
     let encounter = Encounter::new(scene(&file.scene, &mut names));
-    (file, encounter, names)
+    DiscoveryVectors {
+        file,
+        encounter,
+        names,
+    }
 }
 
 #[test]
 fn every_vector_passes() {
-    let (file, encounter, names) = load();
+    let DiscoveryVectors {
+        file,
+        encounter,
+        names,
+    } = load();
     let _ = vector_file::check_cases(file.vector.iter().map(|vector| {
         let differences = match vector.source {
             Source::Constructed => run_constructed(vector, &encounter, &names),
@@ -803,7 +825,9 @@ fn every_vector_passes() {
 
 #[test]
 fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
-    let (file, encounter, _) = load();
+    let DiscoveryVectors {
+        file, encounter, ..
+    } = load();
     let vector = file
         .vector
         .iter()
@@ -855,7 +879,7 @@ fn an_unfinished_finish_request_does_not_carry_into_the_next_cut() {
 
 #[test]
 fn failed_finished_start_preserves_the_incoming_snapshot() {
-    let (_, encounter, _) = load();
+    let DiscoveryVectors { encounter, .. } = load();
     let before = DiscoveryState::dormant();
     let mut state = before.clone();
     let mut room = FailingRoom::default();
@@ -875,7 +899,9 @@ fn failed_finished_start_preserves_the_incoming_snapshot() {
 
 #[test]
 fn failed_last_room_turn_keeps_the_encounter_visible() {
-    let (file, encounter, _) = load();
+    let DiscoveryVectors {
+        file, encounter, ..
+    } = load();
     let vector = file.vector.iter().find(|row| row.id == "C-hide").unwrap();
     let before = restore(&vector.before, &encounter.scene);
     let mut state = before.clone();
@@ -897,7 +923,7 @@ fn failed_last_room_turn_keeps_the_encounter_visible() {
 
 #[test]
 fn interrupted_room_query_reads_carried_visibility() {
-    let (_, encounter, _) = load();
+    let DiscoveryVectors { encounter, .. } = load();
     let mut state = DiscoveryState::dormant();
     let mut room = SampleRoom {
         centre: ROOM_FIGURE.anchor,
@@ -936,7 +962,11 @@ fn interrupted_room_query_reads_carried_visibility() {
 
 #[test]
 fn a_restored_pulse_age_stays_within_the_cycle() {
-    let (file, encounter, names) = load();
+    let DiscoveryVectors {
+        file,
+        encounter,
+        names,
+    } = load();
     let cycle = &encounter.scene.baby;
     let length = file.scene.baby.iter().map(|(_, hold)| *hold).sum::<u16>();
     for age in [0, 9, 10, 39] {
@@ -953,7 +983,7 @@ fn a_restored_pulse_age_stays_within_the_cycle() {
 
 #[test]
 fn every_vector_names_an_entry() {
-    let (file, ..) = load();
+    let DiscoveryVectors { file, .. } = load();
     for vector in &file.vector {
         assert!(!vector.entries.is_empty(), "{} names no entry", vector.id);
     }
@@ -961,7 +991,7 @@ fn every_vector_names_an_entry() {
 
 #[test]
 fn every_entry_a_vector_names_has_a_constructed_one() {
-    let (file, ..) = load();
+    let DiscoveryVectors { file, .. } = load();
     for name in file.vector.iter().flat_map(|vector| &vector.entries) {
         let constructed = file
             .vector

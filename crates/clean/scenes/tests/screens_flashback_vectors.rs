@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use render::{Colour, RowColours};
 use scenes::flashback::{
-    Art, Brain, BrainPhase, BurstPlace, BurstSize, ContactLine, DrawRank, Effects,
+    Art, Brain, BrainPhase, BurstPlace, BurstSize, ContactLine, ContactRules, DrawRank, Effects,
     EncounterContent, EncounterState, EncounterTurn, FightCue, FightDrawing, FlashBeats,
     FlashContents, FlashRow, FlashbackBurst, HitThreshold, PairSchedule, PendingStart, PriorHits,
     ReturnDissolve, Ring, RingKnockback, RingPair, RingPath, RoomBackgroundY, RoomPlay, Rules,
@@ -261,23 +261,31 @@ fn hold(beats: u16) -> Frames {
 }
 
 fn rules_of(doc: Option<&RulesDoc>) -> Rules {
-    let mut rules = Rules::REFERENCE;
-    let Some(document) = doc else { return rules };
-    if let Some(contact) = &document.contact {
-        if let Some(limit) = contact.limit {
-            rules.contact.limit = ContactLine(limit);
-        }
-        if let Some(hits) = contact.hits {
-            rules.contact.hits = HitThreshold::new(hits).expect("a hit threshold");
-        }
+    let Some(document) = doc else {
+        return Rules::REFERENCE;
+    };
+    let reference = Rules::REFERENCE;
+    let contact = document.contact.as_ref();
+    let limit = contact
+        .and_then(|given| given.limit)
+        .unwrap_or(reference.contact.limit.0);
+    let hits = contact
+        .and_then(|given| given.hits)
+        .map(|hits| HitThreshold::new(hits).expect("a hit threshold"));
+    let shake_travel = document
+        .shake_travel
+        .map(|travel| ShakeTravel::new(travel).expect("a shake travel"));
+    let shake_hold = document
+        .shake_hold
+        .map(|beats| ShakeHold::new(beats).expect("a shake hold"));
+    Rules {
+        contact: ContactRules {
+            limit: ContactLine(limit),
+            hits: hits.unwrap_or(reference.contact.hits),
+        },
+        shake_travel: shake_travel.unwrap_or(reference.shake_travel),
+        shake_hold: shake_hold.unwrap_or(reference.shake_hold),
     }
-    if let Some(travel) = document.shake_travel {
-        rules.shake_travel = ShakeTravel::new(travel).expect("a shake travel");
-    }
-    if let Some(beats) = document.shake_hold {
-        rules.shake_hold = ShakeHold::new(beats).expect("a shake hold");
-    }
-    rules
 }
 
 fn brain_of(doc: &BrainDoc) -> Brain {
@@ -346,14 +354,18 @@ fn burst_step_of(cursor: Cursor) -> i8 {
 }
 
 fn state_of(doc: &StateDoc) -> EncounterState {
-    let mut state = EncounterState::before_encounter(RoomBackgroundY(doc.offset.unwrap_or(0)));
-    state.start = doc.pending_start.unwrap_or(PendingStart::Clear);
-    if let Some(Maybe::Value(brain)) = &doc.brain {
-        state.brain = Some(brain_of(brain));
-    }
-    if let Some(Maybe::Value(pair)) = &doc.pair {
-        state.next_pair = Some(pair_of(pair));
-    }
+    let mut state = EncounterState {
+        start: doc.pending_start.unwrap_or(PendingStart::Clear),
+        brain: match &doc.brain {
+            Some(Maybe::Value(brain)) => Some(brain_of(brain)),
+            _ => None,
+        },
+        next_pair: match &doc.pair {
+            Some(Maybe::Value(pair)) => Some(pair_of(pair)),
+            _ => None,
+        },
+        ..EncounterState::before_encounter(RoomBackgroundY(doc.offset.unwrap_or(0)))
+    };
     for (name, ring) in doc.rings.iter().flatten() {
         state.rings[by_name(&RING_NAMES, name)] = Some(Ring {
             position: Pair {
@@ -480,7 +492,7 @@ fn normal_palette() -> RowColours {
 
 fn flash_row_doc(write: FlashRow) -> FlashRowDoc {
     let row = write.row_colours();
-    let mut doc = FlashRowDoc {
+    let description = FlashRowDoc {
         sprite: Some(write.sprite.0),
         colours: Some(row.0.len()),
         ..FlashRowDoc::default()
@@ -488,15 +500,20 @@ fn flash_row_doc(write: FlashRow) -> FlashRowDoc {
     match write.colours {
         FlashContents::Fill(colour) => {
             assert!(row.0.iter().all(|&entry| entry == colour));
-            doc.fill = Some(colour.channels());
+            FlashRowDoc {
+                fill: Some(colour.channels()),
+                ..description
+            }
         }
         FlashContents::Normal(imported) => {
             assert_eq!(imported, normal_palette());
             assert_eq!(row, normal_palette());
-            doc.source = Some("normal".to_owned());
+            FlashRowDoc {
+                source: Some("normal".to_owned()),
+                ..description
+            }
         }
     }
-    doc
 }
 
 fn burst_art_doc(drawing: FightDrawing) -> Option<BurstArtDoc> {
