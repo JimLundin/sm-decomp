@@ -110,32 +110,77 @@ impl Ladder {
 }
 
 const PLAIN_END: usize = 0x3_244b;
-const PARTS: [(&str, usize, usize); 12] = [
-    ("magic", 0, 4),
-    ("cut", 4, 20),
-    ("frame", 20, 24),
-    ("pad", 24, 26),
-    ("cpu", 26, 42),
-    ("capture", 42, 43),
-    ("wram", 43, 0x2_002b),
-    ("vram", 0x2_002b, 0x3_002b),
-    ("cgram", 0x3_002b, 0x3_022b),
-    ("oam", 0x3_022b, 0x3_044b),
-    ("sram", 0x3_044b, PLAIN_END),
-    ("streams", PLAIN_END, usize::MAX),
+struct RecordPart {
+    name: &'static str,
+    bytes: core::ops::Range<usize>,
+}
+
+fn present(record: &[u8], bytes: core::ops::Range<usize>) -> &[u8] {
+    match record.get(bytes.start..bytes.end.min(record.len())) {
+        Some(present) => present,
+        None => &[],
+    }
+}
+
+const PARTS: &[RecordPart] = &[
+    RecordPart {
+        name: "magic",
+        bytes: 0..4,
+    },
+    RecordPart {
+        name: "cut",
+        bytes: 4..20,
+    },
+    RecordPart {
+        name: "frame",
+        bytes: 20..24,
+    },
+    RecordPart {
+        name: "pad",
+        bytes: 24..26,
+    },
+    RecordPart {
+        name: "cpu",
+        bytes: 26..42,
+    },
+    RecordPart {
+        name: "capture",
+        bytes: 42..43,
+    },
+    RecordPart {
+        name: "wram",
+        bytes: 43..0x2_002b,
+    },
+    RecordPart {
+        name: "vram",
+        bytes: 0x2_002b..0x3_002b,
+    },
+    RecordPart {
+        name: "cgram",
+        bytes: 0x3_002b..0x3_022b,
+    },
+    RecordPart {
+        name: "oam",
+        bytes: 0x3_022b..0x3_044b,
+    },
+    RecordPart {
+        name: "sram",
+        bytes: 0x3_044b..PLAIN_END,
+    },
+    RecordPart {
+        name: "streams",
+        bytes: PLAIN_END..usize::MAX,
+    },
 ];
 
 pub fn differences(left: &[u8], right: &[u8]) -> Vec<(&'static str, usize)> {
     let mut parts: Vec<(&'static str, usize)> = PARTS
         .iter()
-        .filter_map(|&(name, start, end)| {
-            fn part(bytes: &[u8], start: usize, end: usize) -> &[u8] {
-                match bytes.get(start..end.min(bytes.len())) {
-                    Some(part) => part,
-                    None => &[],
-                }
-            }
-            let (a, b) = (part(left, start, end), part(right, start, end));
+        .filter_map(|part| {
+            let start = part.bytes.start;
+            let end = part.bytes.end;
+            let a = present(left, start..end);
+            let b = present(right, start..end);
             let differing = a
                 .iter()
                 .zip(b)
@@ -143,7 +188,7 @@ pub fn differences(left: &[u8], right: &[u8]) -> Vec<(&'static str, usize)> {
                 .count()
                 .strict_add(a.len().abs_diff(b.len()));
             if differing > 0 {
-                Some((name, differing))
+                Some((part.name, differing))
             } else {
                 None
             }
