@@ -97,7 +97,12 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
     let (mut shaft, content) = super::shaft::seed(&sources.rom, &previous)?;
     let video = match shaft.video.as_mut().unwrap() {
         game::VideoState::Platform(video) => video,
-        game::VideoState::Room(_) => panic!("shaft uses platform video"),
+        game::VideoState::Room(_) => {
+            return Err(crate::replay::data_failure(
+                None,
+                "shaft uses platform video",
+            ));
+        }
     };
     let word = 0x5fff;
     let changed = video.memory.vram.as_slice()[word] ^ 1;
@@ -122,14 +127,23 @@ fn leaving_the_shaft_uses_the_current_world_video() -> Result<(), super::Outcome
             let replayed = restored
                 .advance(SceneFrame::Departure(&input).into())
                 .unwrap();
-            assert_eq!(replayed, output);
-            assert_eq!(restored, live);
+            assert!(
+                replayed == output,
+                "restored departure publishes the same output"
+            );
+            assert!(
+                restored == live,
+                "restored production follows the live departure"
+            );
             assert_eq!(live.video().unwrap().memory.vram.as_slice()[word], changed);
             return Ok(());
         }
         previous = current;
     }
-    panic!("shaft never entered the Station scene");
+    Err(crate::replay::data_failure(
+        None,
+        "shaft never entered the Station scene",
+    ))
 }
 
 fn check_current_dispatch_owners(
@@ -144,7 +158,7 @@ fn check_current_dispatch_owners(
     let (Some(game::VideoState::Platform(video)), Some(SceneContent::Escape(content))) =
         (&mut world.video, &shaft.content().scene)
     else {
-        panic!("shaft admission at {cut}");
+        return Err(crate::replay::data_failure(Some(cut), "shaft admission"));
     };
     let slot = 0xfe;
     let colour = &mut video.memory.cgram[slot].0;
@@ -178,17 +192,23 @@ fn check_current_dispatch_owners(
             .departure()
             .expect("Station departure is admitted");
         let Scene::Station(station) = &run.scene else {
-            panic!("station at {cut}");
+            return Err(crate::replay::data_failure(Some(cut), "station dispatch"));
         };
         assert_eq!(station.model.carried.palette.0[slot].bits(), expected);
         assert_eq!(production.world().frame_clock, Some(clock));
-        assert_eq!(production.world().progress.as_ref(), Some(&saved_progress));
-        assert_eq!(
-            production.world().cartridge.as_deref(),
-            Some(saved_cartridge.as_ref())
+        assert!(
+            production.world().progress.as_ref() == Some(&saved_progress),
+            "station dispatch preserves progress"
+        );
+        assert!(
+            production.world().cartridge.as_deref() == Some(saved_cartridge.as_ref()),
+            "station dispatch preserves the cartridge",
         );
     }
-    assert_eq!(live, restored);
+    assert!(
+        live == restored,
+        "restored station dispatch matches live production"
+    );
     Ok(())
 }
 
@@ -206,18 +226,27 @@ pub(super) fn check_native_publication_rollback(
     };
 
     let Input::Shaft { work, .. } = input else {
-        panic!("shaft cut {cut}");
+        return Err(crate::replay::data_failure(
+            Some(cut),
+            "shaft publication input",
+        ));
     };
     assert_eq!(work.publication, Publication::Publishes);
     let Some(game::VideoState::Platform(video)) = &live.world().video else {
-        panic!("shaft video at cut {cut}");
+        return Err(crate::replay::data_failure(
+            Some(cut),
+            "shaft publication video",
+        ));
     };
     assert_ne!(
         video.batch.standing_strips,
         game::state::video::StandingStrips::default()
     );
     let Some(SceneContent::Escape(assets)) = &live.content().scene else {
-        panic!("shaft content at cut {cut}");
+        return Err(crate::replay::data_failure(
+            Some(cut),
+            "shaft publication content",
+        ));
     };
     let mut missing = assets.clone();
     missing.shaft.standing = None;
@@ -270,7 +299,10 @@ pub(super) fn check_native_publication_rollback(
         "retried checkpoint at {cut}"
     );
     let Some(game::production::escape_departure::Output::Blackout(output)) = wanted.escape() else {
-        panic!("blackout publication at cut {cut}");
+        return Err(crate::replay::data_failure(
+            Some(cut),
+            "blackout publication output",
+        ));
     };
     assert_ne!(
         output.standing_publication,
