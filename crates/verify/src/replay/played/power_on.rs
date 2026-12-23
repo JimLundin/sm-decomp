@@ -26,6 +26,12 @@ use std::sync::Arc;
 use std::{ops::RangeInclusive, path::Path};
 use types::file_select::Slot;
 
+struct TurnResult {
+    owner: front_end::Mode,
+    journey: Option<flow::modes::HandOn<()>>,
+    work: ModelWork,
+}
+
 const HOLD_LEFT: source::WramWord = source::WramWord {
     name: "LOGO_TIMER",
     offset: 0x0DE2,
@@ -99,7 +105,11 @@ pub(crate) fn play(
             Boundary::Intro(..) => rows.admit(&[INTRO], MASKED),
         }
         let observed = ObservedCut::new(&previous, &current, cut);
-        let (owner, journey, work) = match run.step(observed, rows.checkpoint_before(cut)) {
+        let TurnResult {
+            owner,
+            journey,
+            work,
+        } = match run.step(observed, rows.checkpoint_before(cut)) {
             Ok(output) => output,
             Err(outcome) => return Ok(rows.report(report_seed, held, Stop::At(outcome))),
         };
@@ -438,7 +448,7 @@ impl Run {
         &mut self,
         observed: ObservedCut<'_>,
         checkpoint: Option<u64>,
-    ) -> Result<(front_end::Mode, Option<flow::modes::HandOn<()>>, ModelWork), Outcome> {
+    ) -> Result<TurnResult, Outcome> {
         let (record, cut) = (observed.record, observed.cut);
         let before = self.state()?.clone();
         let upload =
@@ -525,7 +535,11 @@ impl Run {
                 Err(data_failure(Some(cut), "played front end back at power-on"))
             }
         }?;
-        Ok((report.music.active, report.ceres_flight, front_end_work))
+        Ok(TurnResult {
+            owner: report.music.active,
+            journey: report.ceres_flight,
+            work: front_end_work,
+        })
     }
 
     fn advance(

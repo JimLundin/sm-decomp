@@ -257,7 +257,7 @@ fn power_on_resumes_after_opening_and_battle_setup() {
         let prior = cut.saturating_sub(1);
         let checkpoint = Some(prior)
             .filter(|earlier| checkpoints.contains(earlier) || unfinished.contains(earlier));
-        let (_, journey, _) = uninterrupted
+        let super::TurnResult { journey, .. } = uninterrupted
             .step(ObservedCut::new(&previous, &frame, cut), checkpoint)
             .unwrap();
         restored += usize::from(checkpoint.is_some());
