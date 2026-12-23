@@ -366,15 +366,15 @@ fn add_script(content: &mut IntroContent, name: &ScriptKey, script: &Script) {
 }
 
 fn full(scene: &Scene) -> Palette {
-    let mut full = ALL_BLACK;
+    let Palette(mut slots) = ALL_BLACK;
     for (key, channels) in scene.full.iter().flat_map(|entries| &entries.0) {
-        full.0[usize::from(*key)] = Colour::from_channels(*channels);
+        slots[usize::from(*key)] = Colour::from_channels(*channels);
     }
-    full
+    Palette(slots)
 }
 
 fn content(scene: Option<&Scene>) -> IntroContent {
-    let mut content = IntroContent {
+    let mut scripts = IntroContent {
         pages: EnumMap::from_fn(|_| Program(Vec::new())),
         eyes: EnumMap::from_fn(|_| Program(Vec::new())),
         baby: EnumMap::from_fn(|_| Program(Vec::new())),
@@ -389,31 +389,45 @@ fn content(scene: Option<&Scene>) -> IntroContent {
         },
     };
     let Some(provided) = scene else {
-        return content;
+        return scripts;
     };
     for (name, steps) in provided.scripts.iter().flatten() {
-        add_script(&mut content, name, steps);
+        add_script(&mut scripts, name, steps);
     }
     let given = provided.sets.as_ref();
-    content.sets[Dissolve::ToScene] = sets(given.and_then(|sets| sets.to_scene.as_ref()));
-    content.sets[Dissolve::ToText] = sets(given.and_then(|sets| sets.to_text.as_ref()));
-    content.sets[Dissolve::IntoFight] = sets(given.and_then(|sets| sets.into_fight.as_ref()));
-    content.sets[Dissolve::OutOfFight] = sets(given.and_then(|sets| sets.out_of_fight.as_ref()));
-    content.text = given.and_then(|sets| sets.text.clone()).unwrap_or_default();
-    content.full = full(provided);
-    content.caret_colours = provided
+    for kind in [
+        Dissolve::ToScene,
+        Dissolve::ToText,
+        Dissolve::IntoFight,
+        Dissolve::OutOfFight,
+    ] {
+        let authored = given.and_then(|table| match kind {
+            Dissolve::ToScene => table.to_scene.as_ref(),
+            Dissolve::ToText => table.to_text.as_ref(),
+            Dissolve::IntoFight => table.into_fight.as_ref(),
+            Dissolve::OutOfFight => table.out_of_fight.as_ref(),
+        });
+        scripts.sets[kind] = sets(authored);
+    }
+    let text = given.and_then(|sets| sets.text.clone()).unwrap_or_default();
+    let full = full(provided);
+    let caret_colours = provided
         .caret_colours
         .iter()
         .flat_map(|rows| &rows.0)
         .map(|(&index, &colour)| IndexedColour { index, colour })
         .collect();
-    if let Some([x, y]) = provided.caret_home {
-        content.caret_home = Pair {
+    let [x, y] = provided.caret_home.unwrap_or_default();
+    IntroContent {
+        text,
+        full,
+        caret_colours,
+        caret_home: Pair {
             x: Wrapping(x),
             y: Wrapping(y),
-        };
+        },
+        ..scripts
     }
-    content
 }
 
 #[derive(Default)]
