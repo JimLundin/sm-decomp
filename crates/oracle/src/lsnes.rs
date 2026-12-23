@@ -162,6 +162,21 @@ enum TraceLine {
 }
 
 impl Trace {
+    fn configure(&self, command: &mut Command, watch: &[u32], peek: Option<u32>) {
+        let list: Vec<String> = watch
+            .iter()
+            .chain([&self.rti])
+            .map(|address| format!("{address:06x}"))
+            .collect();
+        let _ = command
+            .env("OH_TRACE", list.join(","))
+            .env("OH_TRACE_LOG", &self.log);
+        let _ = match peek {
+            Some(address) => command.env("OH_TRACE_PEEK", format!("{address:05x}")),
+            None => command.env_remove("OH_TRACE_PEEK"),
+        };
+    }
+
     fn parse(line: &str, detail: TraceDetail, rti: u32) -> Option<TraceLine> {
         alt((
             preceded("cut ", cut_number).map(|_| TraceLine::Cut),
@@ -351,6 +366,12 @@ pub struct NativeSeed {
     pub words: Vec<WramWord>,
 }
 
+#[derive(Clone, Copy)]
+struct SeedPins {
+    state: Sha256,
+    words: Option<Sha256>,
+}
+
 impl NativeSeed {
     fn words_path(path: &Path) -> PathBuf {
         path.with_extension("words")
@@ -365,13 +386,13 @@ impl NativeSeed {
         state: Sha256,
         words: Option<Sha256>,
     ) -> Result<Self, RowError> {
-        Self::read_checked(path, Some((state, words)))
+        Self::read_checked(path, Some(SeedPins { state, words }))
     }
 
-    fn read_checked(path: &Path, pins: Option<(Sha256, Option<Sha256>)>) -> Result<Self, RowError> {
+    fn read_checked(path: &Path, pins: Option<SeedPins>) -> Result<Self, RowError> {
         let state = std::fs::read(path)
             .map_err(|error| format!("native seed {}: {error}", path.display()))?;
-        if matches!(pins, Some((pin, _)) if Sha256::of(&state) != pin) {
+        if matches!(pins, Some(expected) if Sha256::of(&state) != expected.state) {
             return Err(RowError::Pin(InputPin::Seed));
         }
         let words_path = Self::words_path(path);
@@ -380,7 +401,7 @@ impl NativeSeed {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
             Err(error) => return Err(format!("{}: {error}", words_path.display()).into()),
         };
-        if matches!(pins, Some((_, pin)) if bytes.as_deref().map(Sha256::of) != pin) {
+        if matches!(pins, Some(expected) if bytes.as_deref().map(Sha256::of) != expected.words) {
             return Err(RowError::Pin(InputPin::SeedWords));
         }
         let words = match bytes {
@@ -428,26 +449,6 @@ pub const IDENTITY: OracleId = OracleId {
 
 pub(crate) const fn is_pc(address: u32) -> bool {
     address <= 0xff_ffff
-}
-
-fn configure_trace(
-    command: &mut Command,
-    watch: &[u32],
-    (rti, log): (u32, &Path),
-    peek: Option<u32>,
-) {
-    let list: Vec<String> = watch
-        .iter()
-        .chain([&rti])
-        .map(|address| format!("{address:06x}"))
-        .collect();
-    let _ = command
-        .env("OH_TRACE", list.join(","))
-        .env("OH_TRACE_LOG", log);
-    let _ = match peek {
-        Some(address) => command.env("OH_TRACE_PEEK", format!("{address:05x}")),
-        None => command.env_remove("OH_TRACE_PEEK"),
-    };
 }
 
 fn forward_replies(
@@ -592,10 +593,8 @@ impl Lsnes {
             None
         } else {
             let rti = nmi_rti(rom).ok_or(OracleError::Rom)?;
-            let log = directory.join(TRACE_LOG);
-            configure_trace(&mut command, watch, (rti, &log), peek);
-            Some(Trace {
-                log,
+            let trace = Trace {
+                log: directory.join(TRACE_LOG),
                 read: 0,
                 rti,
                 detail: match peek {
@@ -604,7 +603,9 @@ impl Lsnes {
                 },
                 carried: Vec::new(),
                 start: trace_start,
-            })
+            };
+            trace.configure(&mut command, watch, peek);
+            Some(trace)
         };
         let _ = command
             .arg(format!("{rom_option}={}", rom_path.display()))
