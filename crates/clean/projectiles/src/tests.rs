@@ -1032,16 +1032,13 @@ struct IntroShot {
 fn intro_shot(r: &IntroShotRecord) -> Result<IntroShot, String> {
     let slot = slot(r.slot.ok_or("missing slot")?)?;
     let kind = r.kind.unwrap_or(ShotKind::Missile(MissileLaunch::Launched));
-    let impact = match r.phase.unwrap_or(ShotPhase::Flying) {
-        ShotPhase::Flying => false,
-        ShotPhase::Impact => true,
-        ShotPhase::Free => return Err("use an empty slot list for a free intro shot".into()),
-    };
-    let clip = match (kind, impact) {
-        (ShotKind::Beam, false) => POWER,
-        (ShotKind::Beam, true) => IMPACT,
-        (ShotKind::Missile(_), false) => ClipId::CinematicMissileFlight,
-        (ShotKind::Missile(_), true) => ClipId::CinematicMissileImpact,
+    let phase = r.phase.unwrap_or(ShotPhase::Flying);
+    let clip = match (kind, phase) {
+        (ShotKind::Beam, ShotPhase::Flying) => POWER,
+        (ShotKind::Beam, ShotPhase::Impact) => IMPACT,
+        (ShotKind::Missile(_), ShotPhase::Flying) => ClipId::CinematicMissileFlight,
+        (ShotKind::Missile(_), ShotPhase::Impact) => ClipId::CinematicMissileImpact,
+        (_, ShotPhase::Free) => return Err("use an empty slot list for a free intro shot".into()),
     };
     let [x, y] = MISSILE_AT;
     let body = ShotBody {
@@ -1065,7 +1062,7 @@ fn intro_shot(r: &IntroShotRecord) -> Result<IntroShot, String> {
         picture: Some(r.picture.unwrap_or(DART)),
         trail_appearance: Some(PLUME),
     };
-    let projectile = if impact {
+    let projectile = if phase == ShotPhase::Impact {
         ShotState::Impact { body }
     } else {
         ShotState::Flying {
