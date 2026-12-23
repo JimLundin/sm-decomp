@@ -26,7 +26,7 @@ use rooms::doors::{Doors, PassageSounds, PassageWork};
 use sound::{
     CueAllowance, CueId, EffectBank, EffectBankRow, EffectBatch, EffectOccasion, EffectOffer,
     EffectRefusal, EffectSender, OfferCurrent, PopulationSoundOffers, Request, SenderCheckpoint,
-    SenderProgress, SoundGroup, Sounds,
+    SenderProgress, SenderState, SoundGroup, Sounds,
 };
 use types::item_controls::ItemControlOutcome;
 use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies};
@@ -72,21 +72,31 @@ fn bank() -> EffectBank {
 }
 
 fn opening(row: &RoomOrderVector) -> SenderCheckpoint {
-    let mut checkpoint = SenderCheckpoint::new(OfferCurrent {
+    let current = OfferCurrent {
         sounds: row.permission_before.unwrap_or(Sounds::Enabled),
         ..OfferCurrent::ENABLED
-    });
-    for group in SoundGroup::IN_TURN_ORDER {
-        checkpoint.senders[group].queue = row.before.get(&group).cloned().unwrap_or_default();
-        let line = row.before_lines.get(&group).copied().map(Request::Cue);
-        checkpoint.request_lines[group] = line.unwrap_or(Request::Absent);
-        checkpoint.senders[group].progress = row
-            .before_progress
-            .get(&group)
-            .cloned()
-            .unwrap_or(SenderProgress::Ready);
+    };
+    let SenderCheckpoint {
+        senders,
+        request_lines,
+        ..
+    } = SenderCheckpoint::new(current);
+    let given_lines = &row.before_lines;
+    SenderCheckpoint {
+        current,
+        senders: senders.map(|group, _| SenderState {
+            queue: row.before.get(&group).cloned().unwrap_or_default(),
+            progress: row
+                .before_progress
+                .get(&group)
+                .cloned()
+                .unwrap_or(SenderProgress::Ready),
+        }),
+        request_lines: request_lines.map(|group, absent| match given_lines.get(&group) {
+            Some(&cue) => Request::Cue(cue),
+            None => absent,
+        }),
     }
-    checkpoint
 }
 
 struct ActorOffers {

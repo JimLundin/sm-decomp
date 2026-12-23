@@ -238,16 +238,18 @@ fn energy() -> WholeEnergy {
 }
 
 fn upright_from(centre: Position, action: Action) -> State {
-    let mut state = State::appears(centre, Facing::Right, energy());
-    state.figure = Figure {
-        pose: Pose {
-            action,
-            ..RUNNING.pose
-        },
-        ..RUNNING
+    let base = State::appears(centre, Facing::Right, energy());
+    let movement = base.movement;
+    let running_pose = RUNNING.pose;
+    let pose = Pose {
+        action,
+        ..running_pose
     };
-    state.movement.pose = state.figure.pose;
-    state
+    State {
+        figure: Figure { pose, ..RUNNING },
+        movement: player::movement::Samus { pose, ..movement },
+        ..base
+    }
 }
 
 fn hold(frames: u8) -> Hold {
