@@ -12,6 +12,11 @@ pub struct Ladder {
     rungs: BTreeMap<u64, String>,
 }
 
+pub(crate) struct StoredRung {
+    pub(crate) bytes: Vec<u8>,
+    pub(crate) streams: Option<Streams>,
+}
+
 impl Ladder {
     pub fn open(root: &Path, inputs: &Path) -> Result<Self, String> {
         let name = inputs
@@ -55,7 +60,7 @@ impl Ladder {
         self.rungs.get(&frame).map(String::as_str)
     }
 
-    pub(crate) fn read_record(&self, frame: u64) -> Result<(Vec<u8>, Option<Streams>), String> {
+    pub(crate) fn read_record(&self, frame: u64) -> Result<StoredRung, String> {
         let path = self.record_path(frame);
         let bytes = std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
         let sha = hex(&Sha256::digest(&bytes));
@@ -66,7 +71,7 @@ impl Ladder {
         }
         let (_, streams) = crate::record::lsnes::read_with_streams(&bytes)
             .map_err(|error| format!("rung {frame}'s record: {error}"))?;
-        Ok((bytes, streams))
+        Ok(StoredRung { bytes, streams })
     }
 
     pub(crate) fn resume_path(&self, frame: u64) -> Result<PathBuf, String> {

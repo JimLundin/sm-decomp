@@ -624,7 +624,10 @@ fn check_rung(
         end: to,
     } = frames;
     let path = ladder.resume_path(from)?;
-    let (stored, streams) = ladder.read_record(to)?;
+    let crate::ladder::StoredRung {
+        bytes: stored,
+        streams,
+    } = ladder.read_record(to)?;
     let state = std::fs::read(&path).map_err(|error| format!("{}: {error}", path.display()))?;
     let steps = usize::try_from(from)
         .ok()
