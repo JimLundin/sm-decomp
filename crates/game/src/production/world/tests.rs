@@ -9,9 +9,10 @@ fn world(width: u8, cells: Vec<types::room_cell::RoomCell>) -> Result<MovementWo
 }
 
 fn reaching(way: StandInWay, reach: i8) -> types::room_cell::RoomCell {
-    let mut stand_in = cell(CellKind::StandIn(way));
-    stand_in.mark = Mark::Reach(reach);
-    stand_in
+    types::room_cell::RoomCell {
+        mark: Mark::Reach(reach),
+        ..cell(CellKind::StandIn(way))
+    }
 }
 
 #[test]
