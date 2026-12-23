@@ -226,6 +226,21 @@ struct Candidate {
     report: PlayerReport,
 }
 
+fn reserved_places(carried: &Carried) -> usize {
+    carried
+        .blocks
+        .places
+        .iter()
+        .filter(|place| matches!(place, Place::HeldUntilRun))
+        .count()
+}
+
+fn screen_index(screens: &Screens, screen: types::Screen) -> usize {
+    usize::from(screen.y)
+        .saturating_mul(usize::from(screens.size.across()))
+        .saturating_add(usize::from(screen.x))
+}
+
 fn xy<T>([x, y]: [T; 2]) -> Pair<T> {
     Pair { x, y }
 }
@@ -774,17 +789,10 @@ impl Expect {
         if let Some(kind) = self.changed_kind {
             let InstalledScroll { change, .. } =
                 installed.scroll.expect("a changed screen needs a scroll");
-            let index = usize::from(change.screen.y)
-                .saturating_mul(usize::from(carried.blocks.screens.size.across()))
-                .saturating_add(usize::from(change.screen.x));
+            let index = screen_index(&carried.blocks.screens, change.screen);
             assert_eq!(kinds[index], kind, "{label}: changed kind");
         }
-        let reserved = carried
-            .blocks
-            .places
-            .iter()
-            .filter(|place| **place == Place::HeldUntilRun)
-            .count();
+        let reserved = reserved_places(carried);
         assert_eq!(reserved, self.reserved, "{label}: reservations");
     }
 }
@@ -1133,19 +1141,38 @@ fn lay_floor(blocks: &mut tilemap::State, y: u16) {
 fn start_running(carried: &mut Carried) {
     lay_floor(&mut carried.blocks, 24);
     let player = &mut carried.player;
-    player.movement.position = Pair {
-        x: at(136, 363).x,
-        y: types::fixed(Wrapping(363), u16::MAX),
+    let Figure {
+        pose: prior_pose,
+        sprite,
+    } = player.figure;
+    let pose = Pose {
+        action: Action::Running,
+        ..prior_pose
     };
-    player.figure.pose.action = Action::Running;
-    player.movement.pose = player.figure.pose;
-    player.movement.choices = Choices::starting_in(player.figure.pose);
-    player.movement.vertical.phase = Phase::Ground;
-    player.movement.vertical.speed = ZERO;
-    player.movement.run.speed = types::fixed(Wrapping(2), 0xC000);
-    player.movement.run.dashing = Dashing::On;
-    player.appearance.kept_action = Action::Running;
-    player.movement.run.dash = MovementRules::default().dash_cap.without;
+    let movement = player.movement;
+    let player::movement::Samus { vertical, run, .. } = movement;
+    player.movement = player::movement::Samus {
+        position: Pair {
+            x: at(136, 363).x,
+            y: types::fixed(Wrapping(363), u16::MAX),
+        },
+        pose,
+        choices: Choices::starting_in(pose),
+        vertical: player::movement::Vertical {
+            phase: Phase::Ground,
+            speed: ZERO,
+            ..vertical
+        },
+        run: player::movement::Run {
+            speed: types::fixed(Wrapping(2), 0xC000),
+            dashing: Dashing::On,
+            dash: MovementRules::default().dash_cap.without,
+            ..run
+        },
+        ..movement
+    };
+    player.figure = Figure { pose, sprite };
+    player.appearance.prepare_action(Action::Running);
 }
 
 #[test]

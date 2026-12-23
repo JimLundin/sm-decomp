@@ -16,7 +16,8 @@ use vector_file::NonEmpty;
 use super::{
     BodySize, Candidate, Carried, CheckpointName, Contact, FixtureName, Installed, PlacementRow,
     PlayerVisit, Receivers, ScreenGrid, Vector as ScrollVector, check_contacts, complete,
-    movement_report, no_reactions, player_inputs, position, start_running, vector, xy,
+    movement_report, no_reactions, player_inputs, position, reserved_places, screen_index,
+    start_running, vector, xy,
 };
 
 #[derive(Deserialize)]
@@ -96,6 +97,11 @@ struct StandIn {
     cell: [u16; 2],
     way: StandInWay,
     reach: i8,
+}
+
+fn mount_stand_ins(blocks: &mut tilemap::State, stand_ins: &[StandIn]) {
+    let placements: Vec<_> = stand_ins.iter().copied().map(Placement::from).collect();
+    blocks.start_placements(&placements).unwrap();
 }
 
 impl From<StandIn> for Placement {
@@ -265,20 +271,9 @@ fn visit(
     completed
 }
 
-fn reserved_places(carried: &Carried) -> usize {
-    carried
-        .blocks
-        .places
-        .iter()
-        .filter(|place| **place == Place::HeldUntilRun)
-        .count()
-}
-
 fn changed_kind(installed: &Installed, carried: &Carried) -> ScreenKind {
     let change = installed.scroll.unwrap().change;
-    let index = usize::from(change.screen.y)
-        .saturating_mul(usize::from(carried.blocks.screens.size.across()))
-        .saturating_add(usize::from(change.screen.x));
+    let index = screen_index(&carried.blocks.screens, change.screen);
     carried.blocks.screens.kinds[index]
 }
 
@@ -421,13 +416,7 @@ fn check_geometry_origin(label: &str, fixture: &ScrollVector, case: &GeometryCas
         mut carried,
         body,
     } = fixture.start();
-    let placements: Vec<_> = case
-        .stand_ins
-        .iter()
-        .copied()
-        .map(Placement::from)
-        .collect();
-    carried.blocks.start_placements(&placements).unwrap();
+    mount_stand_ins(&mut carried.blocks, &case.stand_ins);
     for &at in &case.solid {
         carried.blocks.cells.get_mut(xy(at)).unwrap().kind = CellKind::Solid;
     }
@@ -615,13 +604,7 @@ fn check_inside(label: &str, default: &FixtureName, case: &InsideCase) {
         mut carried,
         body,
     } = fixture.start();
-    let placements: Vec<_> = case
-        .stand_ins
-        .iter()
-        .copied()
-        .map(Placement::from)
-        .collect();
-    carried.blocks.start_placements(&placements).unwrap();
+    mount_stand_ins(&mut carried.blocks, &case.stand_ins);
     carried.player.movement.position = position(case.player_at);
     carried.camera = super::viewport(fixture.before.camera, case.player_at);
     carried.blocks.admit_scroll(&no_reactions()).unwrap();
