@@ -406,7 +406,10 @@ enum PictureScope {
 
 struct SeededRoom {
     room: seed::Room,
-    snapshot: game::production::RoomSnapshot,
+    state: played::State,
+    video: Box<played::room_video::RoomVideo>,
+    clock: played::frame::State,
+    progress: Progress,
 }
 
 struct RoomEntry {
@@ -419,18 +422,9 @@ struct RoomEntry {
 
 fn room_content(
     content: &ordinary::Content,
-    language: types::options::Language,
-    (area, opening_hud): (types::Area, game::content::OpeningHud),
+    intake: game::content::RoomIntake,
 ) -> Result<game::production::RoomAdmission, Outcome> {
-    game::production::RoomAdmission::from_cartridge(
-        &content.assets,
-        game::content::RoomIntake {
-            area,
-            language,
-            opening_hud,
-        },
-    )
-    .map_err(|fault| {
+    game::production::RoomAdmission::from_cartridge(&content.assets, intake).map_err(|fault| {
         data_failure(
             None,
             &format!("room content {}", crate::replay::failure_text(&fault)),
@@ -472,7 +466,14 @@ fn admit_room(
                 .station_start()
                 .and_then(|place| types::Area::try_from(place.key.area).ok())
                 .ok_or_else(|| data_failure(None, "station start area"))?;
-            let played = room_content(content, language, (area, game::content::OpeningHud::Load))?;
+            let played = room_content(
+                content,
+                game::content::RoomIntake {
+                    area,
+                    language,
+                    opening_hud: game::content::OpeningHud::Load,
+                },
+            )?;
             let start::AdmittedArrival { production, room } = arrival.admit(&played)?;
             if room.area != area {
                 return Err(data_failure(None, "station start map"));
@@ -490,12 +491,18 @@ fn admit_room(
             let recorded = seed::room(seed, content, &assets.rooms.world)?;
             let played = room_content(
                 content,
-                language,
-                (recorded.held.area, game::content::OpeningHud::Omit),
+                game::content::RoomIntake {
+                    area: recorded.held.area,
+                    language,
+                    opening_hud: game::content::OpeningHud::Omit,
+                },
             )?;
             let SeededRoom {
                 room,
-                snapshot: (mut state, mut video, cartridge, clock, progress),
+                mut state,
+                mut video,
+                clock,
+                progress,
             } = Run::seeded(seed, content, recorded, &played)?;
             let picture = warning::Picture::at_entry(&origin, content, &mut video)?;
             if let Some(through) = room.seeded_inside_contents {
@@ -511,7 +518,7 @@ fn admit_room(
                 fight_picture::admit(&mut video.video, fight)?;
             }
             let production = played
-                .admit((state, video, cartridge, clock, progress))
+                .admit((state, video, None, clock, progress))
                 .map_err(|fault| data_failure(None, &crate::replay::failure_text(&fault)))?;
             RoomEntry {
                 production,
@@ -855,13 +862,10 @@ impl<'a> Run<'a> {
         };
         Ok(SeededRoom {
             room,
-            snapshot: (
-                state,
-                Box::new(room_video),
-                None,
-                frame::seed(&seed.wram)?,
-                progress,
-            ),
+            state,
+            video: Box::new(room_video),
+            clock: frame::seed(&seed.wram)?,
+            progress,
         })
     }
 
@@ -1100,8 +1104,8 @@ impl<'a> Run<'a> {
     fn compare_paired(
         &mut self,
         turn: &rows::Turn<'_>,
-        (frame, blackout): (played::Frame<'_>, Option<ReadyForBlank>),
-        outputs: &played::Outputs,
+        frame: played::Frame<'_>,
+        result: &game::production::RoomOutput,
     ) -> Result<(), Outcome> {
         let live = room(self.outgoing.as_ref().unwrap_or(&self.production))?;
         if let Some(pair) = &mut self.paired_gameplay {
@@ -1113,8 +1117,8 @@ impl<'a> Run<'a> {
                     live.video,
                     live.clock,
                     live.progress,
-                    outputs,
-                    blackout,
+                    &result.room,
+                    result.blackout,
                 ),
             )?;
         }
@@ -1198,7 +1202,7 @@ impl<'a> Run<'a> {
             };
             let result = self.advance_room(frame, turn)?;
             #[cfg(test)]
-            self.compare_paired(turn, (frame, result.blackout), &result.room)?;
+            self.compare_paired(turn, frame, &result)?;
             result
         } else {
             let pad = controller.pad();
@@ -1232,24 +1236,23 @@ impl<'a> Run<'a> {
             place,
         };
         let still_preparing = self.view()?.state.arrival.preparing();
-        let ObservationLanes {
-            mut expected,
-            mut actual,
-        } = if still_preparing {
+        let mut fields = if still_preparing {
             self.preparing_fields(current, place)?
         } else {
             self.compared(&frame, &outputs)?
         };
         if preparing && !still_preparing {
             let fresh = super::progress::decode(&current.wram)?;
-            expected.push(fresh_progress(&fresh, &fresh)?);
-            actual.push(fresh_progress(&fresh, self.view()?.progress)?);
+            fields.expected.push(fresh_progress(&fresh, &fresh)?);
+            fields
+                .actual
+                .push(fresh_progress(&fresh, self.view()?.progress)?);
         }
         self.compare_health_tail(&frame, &outputs, previous_shown)?;
         self.compare_ordinary_outputs(&frame, &outputs)?;
-        self.compare_room_publications(&outputs, &frame, (&mut expected, &mut actual))?;
+        self.compare_room_publications(&outputs, &frame, &mut fields)?;
         Ok(RoomFrameResult {
-            fields: expected,
+            fields: fields.expected,
             outputs,
             blackout,
         })
@@ -1351,8 +1354,9 @@ impl<'a> Run<'a> {
         &self,
         outputs: &played::Outputs,
         frame: &Frame<'_>,
-        (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
+        fields: &mut ObservationLanes<Vec<Observation>>,
     ) -> Result<(), Outcome> {
+        let ObservationLanes { expected, actual } = fields;
         let live = self.view()?;
         let &Frame {
             current,
@@ -1595,10 +1599,13 @@ impl<'a> Run<'a> {
         let &Frame {
             previous, current, ..
         } = frame;
-        let mut expected = self.expected(frame)?;
-        let mut actual = self.actual(frame)?;
+        let mut fields = ObservationLanes {
+            expected: self.expected(frame)?,
+            actual: self.actual(frame)?,
+        };
         colours::compare_publication(current, &live.video.video.memory.cgram, frame.cut)?;
-        self.population_fields(frame, (&mut expected, &mut actual))?;
+        self.population_fields(frame, &mut fields)?;
+        let ObservationLanes { expected, actual } = &mut fields;
         if frame.witnesses.shaft()?.actors(frame.place) {
             let loading = platform::room_load_left(current)?;
             let shown = |o: &Observation| loading.is_none() || o.field != shaft_native::PLACED;
@@ -1621,24 +1628,27 @@ impl<'a> Run<'a> {
             actual.push(steam::actual_hit(outputs.station.steam_hit)?);
         }
         if finished(current) {
-            self.ridley_fields(frame, outputs, (&mut expected, &mut actual))?;
-            expected.extend(quake::expected(
+            self.ridley_fields(frame, outputs, &mut fields)?;
+            fields.expected.extend(quake::expected(
                 previous,
                 current,
                 quake::FrontLayer::for_outputs(outputs),
             )?);
-            actual.extend(quake::actual(self.view()?.state, outputs.quake)?);
+            fields
+                .actual
+                .extend(quake::actual(self.view()?.state, outputs.quake)?);
         }
-        self.warning_fields(frame, outputs, (&mut expected, &mut actual))?;
-        Ok(ObservationLanes { expected, actual })
+        self.warning_fields(frame, outputs, &mut fields)?;
+        Ok(fields)
     }
 
     fn ridley_fields(
         &self,
         frame: &Frame<'_>,
         outputs: &played::Outputs,
-        (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
+        fields: &mut ObservationLanes<Vec<Observation>>,
     ) -> Result<(), Outcome> {
+        let ObservationLanes { expected, actual } = fields;
         let live = self.view()?;
         let &Frame {
             previous, current, ..
@@ -1688,8 +1698,9 @@ impl<'a> Run<'a> {
     fn population_fields(
         &self,
         frame: &Frame<'_>,
-        (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
+        fields: &mut ObservationLanes<Vec<Observation>>,
     ) -> Result<(), Outcome> {
+        let ObservationLanes { expected, actual } = fields;
         let live = self.view()?;
         let current = frame.current;
         if matches!(
@@ -1739,15 +1750,16 @@ impl<'a> Run<'a> {
             frame.place.1,
         )?;
 
-        self.partial_shaft_fields(frame, load, (expected, actual))
+        self.partial_shaft_fields(frame, load, fields)
     }
 
     fn partial_shaft_fields(
         &self,
         frame: &Frame<'_>,
         load: Option<platform::RoomLoadLeft>,
-        (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
+        fields: &mut ObservationLanes<Vec<Observation>>,
     ) -> Result<(), Outcome> {
+        let ObservationLanes { expected, actual } = fields;
         let live = self.view()?;
         let current = frame.current;
         if finished(current) {
@@ -1772,8 +1784,9 @@ impl<'a> Run<'a> {
         &mut self,
         frame: &Frame<'_>,
         outputs: &played::Outputs,
-        (expected, actual): (&mut Vec<Observation>, &mut Vec<Observation>),
+        fields: &mut ObservationLanes<Vec<Observation>>,
     ) -> Result<(), Outcome> {
+        let ObservationLanes { expected, actual } = fields;
         let live = room(self.outgoing.as_ref().unwrap_or(&self.production))?;
         let warning_turn = matches!(
             frame.doors_before,
