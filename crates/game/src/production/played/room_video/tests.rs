@@ -17,6 +17,12 @@ fn sprites_with_first(first: Tile) -> TileSheet {
     TileSheet(sprites)
 }
 
+fn sparse_tile(row: usize, pixels: [u8; TILE_SIDE]) -> Tile {
+    let Tile(mut rows) = Tile::default();
+    rows[row] = pixels;
+    Tile(rows)
+}
+
 fn restore(room: RoomVideo) -> RoomVideo {
     let bytes = canonical::try_to_bytes(&room).unwrap();
     drop(room);
@@ -88,10 +94,8 @@ fn restored_arrival_publishes_the_sprite_sheet_once() {
 
 #[test]
 fn room_video_restore_stages_then_services_the_original_enemy_bytes() {
-    let mut first = Tile::default();
-    first.0[0] = [1, 2, 3, 0, 1, 2, 3, 0];
-    let mut last = Tile::default();
-    last.0[7] = [4, 8, 12, 0, 4, 8, 12, 0];
+    let first = sparse_tile(0, [1, 2, 3, 0, 1, 2, 3, 0]);
+    let last = sparse_tile(7, [4, 8, 12, 0, 4, 8, 12, 0]);
     let common = EnemyTileSource::Common;
     let doors = EnemyTileSource::Species(data::assets::actors::CERES_DOOR);
     let sheets = EnemySheets::from([
@@ -172,8 +176,7 @@ fn room_video_restore_keeps_shaft_shadow_and_pending_publication() {
         super::super::RoomDisplay::Encode,
     )
     .unwrap();
-    let mut tile = Tile::default();
-    tile.0[0] = [1, 2, 4, 8, 3, 12, 0, 0];
+    let tile = sparse_tile(0, [1, 2, 4, 8, 3, 12, 0, 0]);
     let source = EnemyTileSource::Species(data::assets::actors::CERES_DOOR);
     let sheets = EnemySheets::from([(source, TileSheet(::std::vec::Vec::from([tile])))]);
     room.room_loaded(::std::vec::Vec::from([DoorEnemyTiles {

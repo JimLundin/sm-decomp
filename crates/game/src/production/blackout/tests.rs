@@ -1,6 +1,6 @@
 use super::*;
 use ::save_files::SaveFormat;
-use ::save_files::{BatteryImage, EncodedRun};
+use ::save_files::{BatteryImage, EncodedRun, SaveFilesState};
 use scenes::blackout::{
     BlackoutPicture, BlackoutTimer, PreparedPicture, RoomName, StatusBarStock, TimerSprite,
     WaitPasses,
@@ -36,9 +36,11 @@ pub(in crate::production) fn supplies() -> Supplies {
 
 fn pending() -> (State, Video, Cartridge, Clock, Content) {
     let format = Format::test_format();
-    let mut files = save_files::power_on(&format, &BatteryImage::zeroed());
-    files.active = Some(types::file_select::Slot::Second);
-    let o = Owners {
+    let files = SaveFilesState {
+        active: Some(types::file_select::Slot::Second),
+        ..save_files::power_on(&format, &BatteryImage::zeroed())
+    };
+    let owners = Owners {
         scene: BlackoutState {
             phase: BlackoutPhase::AwaitBlank,
             light: ScreenLight::BLACK,
@@ -76,7 +78,7 @@ fn pending() -> (State, Video, Cartridge, Clock, Content) {
     };
     (
         State {
-            owners: o,
+            owners,
             platform: None,
             hud: None,
         },

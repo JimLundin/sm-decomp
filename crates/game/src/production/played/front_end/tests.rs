@@ -11,7 +11,7 @@ use types::file_select::Slot;
 use types::options::{FileBegins, Settings, SpecialSetting};
 use types::{ControllerButton, Set, set_of};
 
-struct NewGame;
+const NEW_GAME: Begins = Begins(Some(FileBegins::Intro));
 
 struct Begins(Option<FileBegins>);
 
@@ -27,23 +27,13 @@ impl scenes::file_select::SaveMemory for Begins {
 
 impl Answers for Begins {
     fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_> {
-        NewGame.intro_timing()
+        flow::modes::IntroCutTiming::Ordinary
     }
     fn pending_buttons(&self) -> Set<ControllerButton> {
         Set::default()
     }
     fn file(&self) -> Option<FileStart> {
         self.0.map(|begins| file_start(begins, selected_run()))
-    }
-}
-
-impl scenes::file_select::SaveMemory for NewGame {
-    fn files(&self) -> Set<Slot> {
-        Set::default()
-    }
-
-    fn last_chosen(&self) -> Option<Slot> {
-        None
     }
 }
 
@@ -80,18 +70,6 @@ fn file_start(begins: FileBegins, run: Box<::save_files::RunSnapshot>) -> FileSt
             file: scenes::options::FileStart::Starts(run.profile.settings),
             run,
         },
-    }
-}
-
-impl Answers for NewGame {
-    fn intro_timing(&self) -> flow::modes::IntroCutTiming<'_> {
-        flow::modes::IntroCutTiming::Ordinary
-    }
-    fn pending_buttons(&self) -> Set<ControllerButton> {
-        Set::default()
-    }
-    fn file(&self) -> Option<FileStart> {
-        Some(file_start(FileBegins::Intro, selected_run()))
     }
 }
 
@@ -143,14 +121,7 @@ fn step(
     clock: &mut Option<FrameClock>,
     frame: FrameInput,
 ) -> Result<Vec<Sound>, Fault> {
-    state.step(
-        (clock, frame),
-        &super::Session {
-            rules: &Rules::REFERENCE,
-            content: &content(),
-        },
-        &NewGame,
-    )
+    step_with(state, clock, frame, &NEW_GAME)
 }
 
 fn power_on(state: &State) -> scenes::boot::PowerOnState {
