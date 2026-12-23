@@ -1,6 +1,5 @@
 use canonical::{
-    CheckpointBytes, DecodeError, IdentityBytes, from_bytes, from_raw_bytes, try_identity_bytes,
-    try_to_bytes,
+    DecodeError, IdentityBytes, from_bytes, from_raw_bytes, try_identity_bytes, try_to_bytes,
 };
 use serde::{Deserialize, Serialize};
 
@@ -74,8 +73,7 @@ fn sample() -> State {
 fn round_trip_is_identity() {
     let state = sample();
     let encoded = try_to_bytes(&state).unwrap();
-    let decode: fn(&CheckpointBytes) -> Result<State, DecodeError> = from_bytes;
-    assert_eq!(decode(&encoded), Ok(state));
+    assert_eq!(from_bytes::<State>(&encoded), Ok(state));
 }
 
 #[test]
