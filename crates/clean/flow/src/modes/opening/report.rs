@@ -1,8 +1,8 @@
-use scenes::file_select::{FileSelectReport, WayOut as FileSelectExit};
+use scenes::file_select::{self, FileSelectReport};
 use scenes::flight::{Completion, FlightReport};
 use scenes::intro::state::IntroStage;
 use scenes::intro::{IntroCutEvent, Publication};
-use scenes::options::{LoadWorkEnd, NextPiece, WayOut as OptionsExit};
+use scenes::options::{self, LoadWorkEnd, NextPiece};
 use scenes::title::TitleReport;
 use sound::{
     MusicEffects, MusicOfferError, MusicOfferResult, MusicReply, MusicRequest, MusicSelection,
@@ -86,7 +86,7 @@ pub enum BootProgress {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OptionsWork {
-    Stepped(Option<OptionsExit>),
+    Stepped(Option<options::WayOut>),
     Dispatched(NextPiece),
 }
 
@@ -96,7 +96,7 @@ pub enum OpeningWorkReport {
     Title(TitleReport),
     FileSelect {
         report: FileSelectReport,
-        way_out: Option<FileSelectExit>,
+        way_out: Option<file_select::WayOut>,
     },
     Options(OptionsWork),
     OptionsLoad(LoadWorkEnd),

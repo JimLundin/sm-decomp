@@ -94,7 +94,8 @@ fn declaration(declared: &[CutPermissions]) -> Result<CutPermissions, Unsupporte
             || other.room_advance != first.room_advance
             || other.publication != first.publication
     }) {
-        return Err(UnsupportedCutCoverage::DeclarationsConflict);
+        Err(UnsupportedCutCoverage::DeclarationsConflict)
+    } else {
+        Ok(*first)
     }
-    Ok(*first)
 }

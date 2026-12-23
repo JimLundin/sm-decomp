@@ -1,5 +1,5 @@
 use scenes::cut::CutEnd;
-use scenes::file_select::{FileSelectStage, FileSelectState, WayOut as FileSelectExit};
+use scenes::file_select::{self, FileSelectStage, FileSelectState};
 use scenes::intro::{CutPermissions, Publication};
 use scenes::menu::FrameEnd;
 use scenes::options::{OptionsStage, OptionsState};
@@ -31,10 +31,14 @@ impl OpeningRecipient {
 
     #[must_use]
     pub const fn from_file_select(files: FileSelectState) -> Self {
-        if matches!(files.stage.way_out(), Some(FileSelectExit::OptionsBegin)) {
-            return Self::Options(OptionsState::FIRST_STAGE);
+        if matches!(
+            files.stage.way_out(),
+            Some(file_select::WayOut::OptionsBegin)
+        ) {
+            Self::Options(OptionsState::FIRST_STAGE)
+        } else {
+            Self::FileSelect(files.stage)
         }
-        Self::FileSelect(files.stage)
     }
 
     #[must_use]

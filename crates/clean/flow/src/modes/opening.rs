@@ -3,11 +3,11 @@ mod state;
 mod work;
 
 use scenes::cut::CutEnd;
-use scenes::file_select::{FrameOfWork, WayOut as FileSelectExit};
+use scenes::file_select::{self, FrameOfWork};
 use scenes::flight::Completion;
 use scenes::intro::{CutPermissions, Offer, Publication};
 use scenes::menu::FrameEnd;
-use scenes::options::{LoadWorkEnd, WayOut as OptionsExit};
+use scenes::options::{self, LoadWorkEnd};
 use scenes::title::TitleStage;
 use serde::Deserialize;
 use sound::{DemoPlayback, MusicBank, MusicReply, MusicRequest};
@@ -174,9 +174,10 @@ impl<E> CutRun<'_, E> {
                         | OpeningRecipient::FlightToCeres
                 ))
         {
-            return Err(OpeningCutRefusal::TimingCoverage);
+            Err(OpeningCutRefusal::TimingCoverage)
+        } else {
+            Ok(())
         }
-        Ok(())
     }
 
     fn opportunity(
@@ -555,15 +556,17 @@ const fn unscheduled(recipient: OpeningRecipient) -> bool {
     }
 }
 
-const fn file_work(work: FrameOfWork, exit: Option<FileSelectExit>) -> WorkResult {
+const fn file_work(work: FrameOfWork, exit: Option<file_select::WayOut>) -> WorkResult {
     match (work, exit) {
-        (_, Some(FileSelectExit::OptionsBegin)) => WorkResult::WayOut(Some(ModeEnd::OptionsReady)),
+        (_, Some(file_select::WayOut::OptionsBegin)) => {
+            WorkResult::WayOut(Some(ModeEnd::OptionsReady))
+        }
         (
             _,
             Some(
-                FileSelectExit::CopyBegins
-                | FileSelectExit::ClearBegins
-                | FileSelectExit::TitleReturns,
+                file_select::WayOut::CopyBegins
+                | file_select::WayOut::ClearBegins
+                | file_select::WayOut::TitleReturns,
             ),
         ) => WorkResult::WayOut(None),
         (FrameOfWork::Ends, None) => WorkResult::Ended,
@@ -578,7 +581,7 @@ const fn complete_work(end: Option<ModeEnd>) -> WorkResult {
     }
 }
 
-const fn options_work(way_out: Option<OptionsExit>) -> WorkResult {
+const fn options_work(way_out: Option<options::WayOut>) -> WorkResult {
     match way_out {
         Some(_) => WorkResult::WayOut(None),
         None => WorkResult::Ended,

@@ -132,12 +132,13 @@ pub(crate) fn failures(vectors: &[IntroCutVector]) -> Vec<String> {
             let actual = admitted(&vector.admission);
             let expected = &vector.expected_admission;
             if &actual == expected {
-                return None;
+                None
+            } else {
+                Some(format!(
+                    "{}: expected {expected:?}, got {actual:?}",
+                    vector.id
+                ))
             }
-            Some(format!(
-                "{}: expected {expected:?}, got {actual:?}",
-                vector.id
-            ))
         })
         .collect()
 }

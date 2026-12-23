@@ -146,8 +146,9 @@ impl OpeningMusicState {
 
     fn validate_continuation(&self) -> Result<(), OpeningCutRefusal> {
         if self.music.set_loading().is_some() && self.continuation != Continuation::Open {
-            return Err(OpeningCutRefusal::InvalidContinuation);
+            Err(OpeningCutRefusal::InvalidContinuation)
+        } else {
+            Ok(())
         }
-        Ok(())
     }
 }
