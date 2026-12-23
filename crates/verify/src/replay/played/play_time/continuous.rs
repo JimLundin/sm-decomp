@@ -54,11 +54,17 @@ fn ceres_clock_first_carry() {
     check(End::FirstCarry);
 }
 
+#[derive(Clone, Copy)]
+struct RowBounds {
+    first: u64,
+    last: u64,
+}
+
 fn bind_rows<'a>(
     pinned_rows: &'a [PinnedRow],
     sources: &Sources,
     lock: &Lock,
-) -> BTreeMap<&'a str, (u64, u64)> {
+) -> BTreeMap<&'a str, RowBounds> {
     let root = sources.lock.ancestors().nth(3).unwrap();
     let mut rows = open_rows(sources, lock, BOOT).unwrap();
     let mut seeds = crate::replay::seeds::Seeds::new(root);
@@ -71,28 +77,28 @@ fn bind_rows<'a>(
             Some(Sha256::try_from(pinned.seed_record.as_str()).unwrap())
         );
         assert_eq!(row.pads, Sha256::try_from(pinned.pads.as_str()).unwrap());
-        assert_eq!(pinned.cuts[0], 0);
-        assert!(pinned.cuts[1] < row.frames.0);
+        let [start, end] = pinned.cuts;
+        assert_eq!(start, 0);
+        assert!(end < row.frames.0);
         let _ = Cache::open(&sources.cache, row).unwrap();
         let first = seeds.first_frame(row).unwrap();
-        let last = first.checked_add(pinned.cuts[1]).unwrap();
+        let last = first.checked_add(end).unwrap();
         if let Some(last_end) = previous_end {
             assert_eq!(first, last_end.checked_add(1).unwrap());
         }
         previous_end = Some(last);
-        assert!(bounds.insert(pinned.id.as_str(), (first, last)).is_none());
+        assert!(
+            bounds
+                .insert(pinned.id.as_str(), RowBounds { first, last })
+                .is_none()
+        );
     }
 
     for pinned in pinned_rows {
-        let (first, last) = bounds[pinned.id.as_str()];
-        assert_eq!(
-            rows.place(first).unwrap(),
-            (pinned.id.clone(), pinned.cuts[0])
-        );
-        assert_eq!(
-            rows.place(last).unwrap(),
-            (pinned.id.clone(), pinned.cuts[1])
-        );
+        let RowBounds { first, last } = bounds[pinned.id.as_str()];
+        let [start, end] = pinned.cuts;
+        assert_eq!(rows.place(first).unwrap(), (pinned.id.clone(), start));
+        assert_eq!(rows.place(last).unwrap(), (pinned.id.clone(), end));
     }
     bounds
 }
@@ -109,7 +115,7 @@ fn check(end: End) {
     let sources = tests::sources();
     let lock = read_lock(&sources).unwrap();
     let bounds = bind_rows(&fixture.row, &sources, &lock);
-    let (first, _) = bounds[fixture.row[0].id.as_str()];
+    let first = bounds[fixture.row[0].id.as_str()].first;
     let carry = fixture
         .case
         .iter()
@@ -118,7 +124,10 @@ fn check(end: End) {
     for case in &fixture.case {
         assert!(!case.spans.is_empty(), "{}", case.id);
         for span in &case.spans {
-            let (first_cut, last) = bounds[span.row.as_str()];
+            let RowBounds {
+                first: first_cut,
+                last,
+            } = bounds[span.row.as_str()];
             let [low, high] = span.cuts;
             assert!(
                 low <= high && high <= last.checked_sub(first_cut).unwrap(),
@@ -128,9 +137,10 @@ fn check(end: End) {
         }
     }
     let held_span = &carry.spans[0];
+    let [_, carry_last_cut] = held_span.cuts;
     let carry_cut = bounds[held_span.row.as_str()]
-        .0
-        .checked_add(held_span.cuts[1])
+        .first
+        .checked_add(carry_last_cut)
         .unwrap();
 
     let last = match end {
@@ -165,21 +175,22 @@ fn check(end: End) {
         .iter()
         .flat_map(|case| case.spans.iter().map(move |span| (&case.id, span)));
     for (id, span) in spans {
-        let (row_start, _) = bounds[span.row.as_str()];
-        let first_cut = row_start.checked_add(span.cuts[0]).unwrap();
+        let row_start = bounds[span.row.as_str()].first;
+        let [authored_start, authored_end] = span.cuts;
+        let first_cut = row_start.checked_add(authored_start).unwrap();
         if first_cut > last {
             continue;
         }
         let last_cut = last.checked_sub(row_start).unwrap();
-        let held_end = span.cuts[1].min(last_cut);
-        let label = if held_end == span.cuts[1] {
+        let held_end = authored_end.min(last_cut);
+        let label = if held_end == authored_end {
             ""
         } else {
             " (partial)"
         };
         tests::diagnostic(format_args!(
             "{} {} cuts {}..={}{}",
-            id, span.row, span.cuts[0], held_end, label,
+            id, span.row, authored_start, held_end, label,
         ));
     }
 }
