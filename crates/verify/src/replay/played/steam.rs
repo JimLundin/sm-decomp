@@ -25,6 +25,29 @@ pub(crate) fn slots(wram: &[u8]) -> Result<Vec<u16>, Outcome> {
         .collect()
 }
 
+pub(super) struct SlottedVent {
+    pub(super) slot: u16,
+    pub(super) vent: Vent,
+}
+
+impl SlottedVent {
+    fn read(wram: &[u8], slot: u16, programs: &VentPrograms) -> Result<Self, Outcome> {
+        let vent = read_vent(wram, slot, Place::Ceres)?.restore(programs)?;
+        Ok(Self { slot, vent })
+    }
+}
+
+pub(super) fn decode_station(
+    wram: &[u8],
+    programs: &VentPrograms,
+) -> Result<Vec<SlottedVent>, Outcome> {
+    slots(wram)?
+        .into_iter()
+        .map(|slot| SlottedVent::read(wram, slot, programs))
+        .collect()
+}
+
+#[cfg(test)]
 pub(crate) fn decode(wram: &[u8], programs: &VentPrograms) -> Result<Vec<Vent>, Outcome> {
     decode_vents(wram, Place::Ceres, programs)
 }
@@ -89,6 +112,7 @@ impl Reading {
     }
 }
 
+#[cfg(test)]
 fn decode_vents(wram: &[u8], place: Place, programs: &VentPrograms) -> Result<Vec<Vent>, Outcome> {
     slots(wram)?
         .into_iter()

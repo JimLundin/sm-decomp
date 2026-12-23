@@ -1,6 +1,12 @@
 use crate::replay::result::Outcome;
 use crate::replay::{ceres, ridley, shaft};
+use actors::population::roster::RoomActor;
 use game::production::played;
+
+struct RoomSlot {
+    slot: usize,
+    occupant: RoomActor,
+}
 
 pub(crate) fn seed(
     wram: &[u8],
@@ -8,7 +14,7 @@ pub(crate) fn seed(
     stage: actors::population::stage::Stage,
     content: &played::Content,
 ) -> Result<played::station::State, Outcome> {
-    use actors::population::roster::{HeadActor, RoomActor, StationActor, StationActors};
+    use actors::population::roster::{HeadActor, StationActor, StationActors};
     let door_slots = if doors.is_empty() {
         Vec::new()
     } else {
@@ -17,8 +23,7 @@ pub(crate) fn seed(
             .map(|slot| usize::from(slot.0))
             .collect()
     };
-    let vent_slots = super::steam::slots(wram)?.into_iter().map(usize::from);
-    let vents = super::steam::decode(wram, &content.vent_content.programs)?;
+    let vents = super::steam::decode_station(wram, &content.vent_content.programs)?;
     let ridley = ridley::seed(wram, &content.ridley)?;
     let head = match ridley {
         Some(seeded_ridley) => Some(HeadActor::Ridley(seeded_ridley)),
@@ -28,18 +33,23 @@ pub(crate) fn seed(
     let mut rest: Vec<_> = door_slots
         .into_iter()
         .zip(doors)
-        .map(|(slot, door)| (slot, RoomActor::Door(door)))
-        .chain(
-            vent_slots
-                .zip(vents)
-                .map(|(slot, vent)| (slot, RoomActor::Vent(vent))),
-        )
+        .map(|(slot, door)| RoomSlot {
+            slot,
+            occupant: RoomActor::Door(door),
+        })
+        .chain(vents.into_iter().map(|entry| RoomSlot {
+            slot: usize::from(entry.slot),
+            occupant: RoomActor::Vent(entry.vent),
+        }))
         .collect();
-    rest.sort_by_key(|&(slot, _)| slot);
+    rest.sort_by_key(|entry| entry.slot);
     let roster = head
         .into_iter()
         .map(|actor| StationActor::Head(Box::new(actor)))
-        .chain(rest.into_iter().map(|(_, actor)| StationActor::Room(actor)))
+        .chain(
+            rest.into_iter()
+                .map(|entry| StationActor::Room(entry.occupant)),
+        )
         .collect();
     let actors = StationActors::new(roster).map_err(|reason| Outcome::Unsupported {
         cut: None,
