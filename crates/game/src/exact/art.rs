@@ -11,14 +11,8 @@ pub(crate) const TILE_WORDS: usize = 2 * TILE_SIDE;
 pub fn planar_2bpp(tiles: &[Tile]) -> Option<Vec<u16>> {
     tiles
         .iter()
-        .flat_map(|Tile(rows)| rows)
-        .map(|row| {
-            if row.iter().any(|&pixel| pixel > 3) {
-                return None;
-            }
-            let [low, high, ..] = row_planes(*row);
-            Some(u16::from_le_bytes([low, high]))
-        })
+        .flat_map(|Tile(rows)| rows.iter().copied())
+        .map(two_plane_row)
         .collect()
 }
 
@@ -33,15 +27,33 @@ pub(crate) fn planar_words(sheet: &TileSheet) -> impl Iterator<Item = u16> {
 
 pub(crate) fn planar_tile(Tile(rows): &Tile) -> impl Iterator<Item = u16> {
     let planes = rows.map(row_planes);
-    let low = planes.map(|[a, b, ..]| u16::from_le_bytes([a, b]));
-    let high = planes.map(|[_, _, c, d]| u16::from_le_bytes([c, d]));
+    let low = planes.each_ref().map(|row| row.low);
+    let high = planes.map(|row| row.high);
     low.into_iter().chain(high)
 }
 
-fn row_planes(row: [u8; TILE_SIDE]) -> [u8; 4] {
-    row.into_iter()
+fn two_plane_row(row: [u8; TILE_SIDE]) -> Option<u16> {
+    if row.iter().any(|&pixel| pixel > 3) {
+        None
+    } else {
+        Some(row_planes(row).low)
+    }
+}
+
+struct PlaneWords {
+    low: u16,
+    high: u16,
+}
+
+fn row_planes(row: [u8; TILE_SIDE]) -> PlaneWords {
+    let [a, b, c, d] = row
+        .into_iter()
         .enumerate()
-        .fold([0; 4], |planes, (x, pixel)| add_pixel(planes, x, pixel))
+        .fold([0; 4], |planes, (x, pixel)| add_pixel(planes, x, pixel));
+    PlaneWords {
+        low: u16::from_le_bytes([a, b]),
+        high: u16::from_le_bytes([c, d]),
+    }
 }
 
 const fn add_pixel([zero, one, two, three]: [u8; 4], x: usize, pixel: u8) -> [u8; 4] {
