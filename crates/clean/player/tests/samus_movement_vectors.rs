@@ -861,27 +861,26 @@ impl ExpectedFloor {
 }
 
 fn show_floor(response: Option<player::movement::FloorResponse>) -> String {
-    let Some(r) = response else {
+    use player::movement::FloorResponseKind;
+
+    let Some(floor) = response else {
         return "None".to_owned();
     };
-    let (kind, count) = match r.kind {
-        player::movement::FloorResponseKind::UprightTouchdown => {
-            (FloorKindName::UprightTouchdown, None)
-        }
-        player::movement::FloorResponseKind::BallSettles => (FloorKindName::BallSettles, None),
-        player::movement::FloorResponseKind::SpringHop => (FloorKindName::SpringHop, None),
-        player::movement::FloorResponseKind::Rebound(b) => {
-            (FloorKindName::Rebound, Some(bounces(b)))
-        }
-        player::movement::FloorResponseKind::ChangingBodyStops => {
-            (FloorKindName::ChangingBodyStops, None)
-        }
-        player::movement::FloorResponseKind::TurningStops => (FloorKindName::TurningStops, None),
-        player::movement::FloorResponseKind::GroundedBallStops => {
-            (FloorKindName::GroundedBallStops, None)
-        }
+    let kind = match floor.kind {
+        FloorResponseKind::UprightTouchdown => FloorKindName::UprightTouchdown,
+        FloorResponseKind::BallSettles => FloorKindName::BallSettles,
+        FloorResponseKind::SpringHop => FloorKindName::SpringHop,
+        FloorResponseKind::Rebound(_) => FloorKindName::Rebound,
+        FloorResponseKind::ChangingBodyStops => FloorKindName::ChangingBodyStops,
+        FloorResponseKind::TurningStops => FloorKindName::TurningStops,
+        FloorResponseKind::GroundedBallStops => FloorKindName::GroundedBallStops,
     };
-    format!("{kind:?} {count:?} {}", speed_y(r.speed.0).show())
+    let count = if let FloorResponseKind::Rebound(ball) = floor.kind {
+        Some(bounces(ball))
+    } else {
+        None
+    };
+    format!("{kind:?} {count:?} {}", speed_y(floor.speed.0).show())
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -953,15 +952,15 @@ struct DistanceMap {
 
 impl DistanceMap {
     fn model(&self) -> DirectionalTravels {
-        [
-            (Direction::Left, self.left),
-            (Direction::Right, self.right),
-            (Direction::Up, self.up),
-            (Direction::Down, self.down),
-        ]
-        .into_iter()
-        .map(|(d, s)| (d, TravelDistance(s.value())))
-        .collect()
+        DirectionalTravels::from_fn(|direction| {
+            let signed = match direction {
+                Direction::Left => self.left,
+                Direction::Right => self.right,
+                Direction::Up => self.up,
+                Direction::Down => self.down,
+            };
+            TravelDistance(signed.value())
+        })
     }
 }
 
@@ -1213,16 +1212,29 @@ enum MotionName {
     Skids,
 }
 
+struct RunDirection {
+    way: Side,
+    carry: Carry,
+}
+
 impl MotionName {
-    fn model(self, ahead: Side) -> (Side, Carry) {
-        let behind = match ahead {
-            Side::Left => Side::Right,
-            Side::Right => Side::Left,
-        };
+    fn model(self, ahead: Side) -> RunDirection {
         match self {
-            Self::Follows => (ahead, Carry::FollowsPad),
-            Self::CarriesOn => (ahead, Carry::CarriesOn),
-            Self::Skids => (behind, Carry::CarriesOn),
+            Self::Follows => RunDirection {
+                way: ahead,
+                carry: Carry::FollowsPad,
+            },
+            Self::CarriesOn => RunDirection {
+                way: ahead,
+                carry: Carry::CarriesOn,
+            },
+            Self::Skids => RunDirection {
+                way: match ahead {
+                    Side::Left => Side::Right,
+                    Side::Right => Side::Left,
+                },
+                carry: Carry::CarriesOn,
+            },
         }
     }
 
@@ -1712,13 +1724,13 @@ fn room(world: &WorldTable) -> Room {
             block: c.kind.model(names),
         }
     });
-    let floors: Vec<&SlopeTable> = match &world.slope_floor {
-        Some(OneOrMore::One(one)) => Vec::from([one]),
-        Some(OneOrMore::More(more)) => more.iter().collect(),
-        None => Vec::new(),
+    let floors = match &world.slope_floor {
+        Some(OneOrMore::One(one)) => core::slice::from_ref(one),
+        Some(OneOrMore::More(more)) => more.as_slice(),
+        None => &[],
     };
     let blocks = cells
-        .chain(floors.into_iter().map(|s| slope(s, SlopeFaces::Floor)))
+        .chain(floors.iter().map(|s| slope(s, SlopeFaces::Floor)))
         .chain(
             world
                 .slope_ceiling
@@ -1776,7 +1788,7 @@ fn start(before: &Before, pose: Pose) -> Samus {
             "a push's pose: speed_x points its side"
         );
     }
-    let (way, carry) = match (before.motion, pushed) {
+    let RunDirection { way, carry } = match (before.motion, pushed) {
         (Some(motion), _) => motion.model(facing),
         (None, Some(_)) => MotionName::Follows.model(facing),
         (None, None) => {
@@ -1792,7 +1804,7 @@ fn start(before: &Before, pose: Pose) -> Samus {
             } else {
                 Carry::CarriesOn
             };
-            (way, carry)
+            RunDirection { way, carry }
         }
     };
     let airborne = matches!(
