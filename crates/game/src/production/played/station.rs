@@ -188,6 +188,12 @@ pub(super) struct OwnerInputs {
     pub(super) palette: Palettes,
 }
 
+struct EnemyVisit {
+    running: Running,
+    position: Position,
+    scope: PopulationScope,
+}
+
 pub(super) struct Population<'a> {
     pub(super) state: &'a super::State,
     pub(super) timing: Timing,
@@ -216,15 +222,13 @@ impl PopulationTurn for Population<'_> {
             presence: offer.view.presence,
             contact,
         };
-        self.state.enemies(
-            (
-                (running, self.timing, position),
-                self.clock,
-                self.progress,
-                PopulationScope::Room,
-            ),
-            (self.content, self.rules),
-            (&mut inputs.random, &mut inputs.palette),
+        self.enemies(
+            EnemyVisit {
+                running,
+                position,
+                scope: PopulationScope::Room,
+            },
+            inputs,
         )
     }
 }
@@ -421,19 +425,22 @@ impl super::State {
             })
             .transpose()
     }
+}
 
+impl Population<'_> {
     fn enemies(
-        &self,
-        ((running, timing, position), clock, progress, scope): (
-            (Running, Timing, Position),
-            super::frame::State,
-            &session::progress::Progress,
-            PopulationScope,
-        ),
-        (content, rules): (&Content, &Rules),
-        (random, palette): (&mut shared_random::RandomSequence, &mut Palettes),
+        self,
+        EnemyVisit {
+            running,
+            position,
+            scope,
+        }: EnemyVisit,
+        OwnerInputs { random, palette }: &mut OwnerInputs,
     ) -> Result<PopulationReceipt<Enemies, Deferred>, Fault> {
-        let station = &self.station;
+        let room = self.state;
+        let clock = self.clock;
+        let content = self.content;
+        let station = &room.station;
         let (presence, ridley_passage) = running.passage();
         let start = FrameStart {
             her: Pair {
@@ -441,14 +448,14 @@ impl super::State {
                 y: position.y.pixel(),
             },
             presence,
-            progress: progress_at(station.stage, progress),
-            shake_frames_left: self.quake.remaining().0,
+            progress: progress_at(station.stage, self.progress),
+            shake_frames_left: room.quake.remaining().0,
             random: random.number.0,
         };
-        let ridley = self.ridley_turn(
+        let ridley = room.ridley_turn(
             (ridley_passage, running.contact.as_ref(), clock),
             *random,
-            (content, rules),
+            (content, self.rules),
         )?;
         let warning = station
             .actors
@@ -461,8 +468,8 @@ impl super::State {
                 warning::run(
                     state,
                     loaded,
-                    (clock, running.warning_mode(timing)),
-                    (&self.passage.doors, &self.palette),
+                    (clock, running.warning_mode(self.timing)),
+                    (&room.passage.doors, &room.palette),
                 )
             })
             .transpose()?;
@@ -485,8 +492,8 @@ impl super::State {
                     },
                     sound: output.stroke,
                 }),
-            lights: self.shaft_lights(clock)?,
-            camera: self.vent_camera(),
+            lights: room.shaft_lights(clock)?,
+            camera: room.vent_camera(),
             contact: running.contact,
             view: station
                 .escape_shaft
@@ -498,12 +505,12 @@ impl super::State {
             (&station.actors, &station.supplementary),
             (&start, scope),
             inputs,
-            &rules.ceres,
+            &self.rules.ceres,
         )
         .ok_or(Fault::Actor(ActorFault::STATION_STATE))?;
         let frame = &population.station;
         random.number = shared_random::RandomNumber(frame.random);
-        let mut quake = self.quake;
+        let mut quake = room.quake;
         if let Some(under_way) = frame.shake {
             effects::quake::start_or_stop(&mut quake, ceres_doors::order(under_way.start)?);
         }
@@ -512,7 +519,7 @@ impl super::State {
         if let Some(current) = &mut shaft {
             current.advance_effects(
                 overlay.and_then(|turn| turn.burst),
-                self.vent_camera(),
+                room.vent_camera(),
                 content.shaft_burst_art.as_ref(),
             )?;
         }
@@ -604,25 +611,33 @@ impl super::State {
         {
             return Err(Fault::Actor(ActorFault::RIDLEY_GETAWAY_PUSH));
         }
-        let mut random = clock.drawn(passing.timing);
-        let mut palette = self.palette.clone();
-        let population = self.enemies(
-            (
-                (
-                    Running {
-                        presence: PlayerPresence::Ordinary(ContactGeometry::Withheld),
-                        contact: None,
-                    },
-                    passing.timing,
-                    self.samus.movement.position,
-                ),
-                *clock,
-                progress,
-                PopulationScope::RidleyFlyby,
-            ),
-            (content, rules),
-            (&mut random, &mut palette),
+        let mut owners = OwnerInputs {
+            random: clock.drawn(passing.timing),
+            palette: self.palette.clone(),
+        };
+        let population = Population {
+            state: self,
+            timing: passing.timing,
+            clock: *clock,
+            progress,
+            content,
+            rules,
+        }
+        .enemies(
+            EnemyVisit {
+                running: Running {
+                    presence: PlayerPresence::Ordinary(ContactGeometry::Withheld),
+                    contact: None,
+                },
+                position: self.samus.movement.position,
+                scope: PopulationScope::RidleyFlyby,
+            },
+            &mut owners,
         )?;
+        let OwnerInputs {
+            random,
+            mut palette,
+        } = owners;
         let mut enemies = population.owner.candidate;
         let run = enemies
             .ridley

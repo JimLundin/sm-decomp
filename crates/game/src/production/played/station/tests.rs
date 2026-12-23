@@ -1,4 +1,4 @@
-use super::{PopulationScope, Running};
+use super::{EnemyVisit, OwnerInputs, Population, PopulationScope, Running};
 use crate::production::played::State;
 use crate::production::played::tests::{content, passing, play, rules, state};
 use crate::production::tests::fixtures;
@@ -187,8 +187,10 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
         locked: actors::shaft::picture::ElevatorAtStart::Unlocked,
     });
     let clock = super::super::tests::clock();
-    let mut random = clock.random;
-    let mut palette = room.palette.clone();
+    let mut owners = OwnerInputs {
+        random: clock.random,
+        palette: room.palette.clone(),
+    };
     let mut content = content();
     let picture = || data::assets::room_effects::Picture {
         hold: core::num::NonZeroU16::MIN,
@@ -201,27 +203,28 @@ fn the_shaft_door_reads_the_overlay_bursts_draw() {
         })
         .unwrap(),
     );
-    let actors = room
-        .enemies(
-            (
-                (
-                    Running {
-                        presence: play::PlayerPresence::Passage,
-                        contact: None,
-                    },
-                    passing().timing,
-                    room.samus.movement.position,
-                ),
-                clock,
-                &session::progress::Progress::default(),
-                PopulationScope::Room,
-            ),
-            (&content, &rules()),
-            (&mut random, &mut palette),
-        )
-        .unwrap()
-        .owner
-        .candidate;
+    let actors = Population {
+        state: &room,
+        timing: passing().timing,
+        clock,
+        progress: &session::progress::Progress::default(),
+        content: &content,
+        rules: &rules(),
+    }
+    .enemies(
+        EnemyVisit {
+            running: Running {
+                presence: play::PlayerPresence::Passage,
+                contact: None,
+            },
+            position: room.samus.movement.position,
+            scope: PopulationScope::Room,
+        },
+        &mut owners,
+    )
+    .unwrap()
+    .owner
+    .candidate;
     assert!(actors.shaft_actors.and_then(|turn| turn.burst).is_some());
     let shake = actors.quake.shake.unwrap();
     assert_eq!(shake.kind.reach, QuakeReach::Whole);
