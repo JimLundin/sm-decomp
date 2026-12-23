@@ -26,7 +26,8 @@ impl Drawing {
 pub(super) fn fields(
     record: &FrameRecord,
     room_video: &played::room_video::RoomVideo,
-    (clock, publication): (hud::BegunCountdown, rooms::doors::PassagePublication),
+    clock: hud::BegunCountdown,
+    publication: rooms::doors::PassagePublication,
 ) -> Result<ClockObservations, Outcome> {
     let bad = || data_failure(Some(record.index), "Ceres countdown drawing");
     let display = crate::ppu::registers(&record.ppu);
@@ -77,29 +78,39 @@ impl ClockScene<'_> {
         let pieces = packed(image)?;
         let slots = attributed(&pieces, self.area);
         let expected = project(
-            phase,
-            (image, &slots),
-            self.display,
-            (self.native_vram, self.native_cgram),
+            self,
+            ClockProjection {
+                phase,
+                memory: PictureMemory::Native,
+            },
+            image,
+            &slots,
         )?;
         let composed = compose(pieces, &slots, result)?;
         let actual = project(
-            phase,
-            (&composed.image, &composed.slots),
-            self.display,
-            (self.played_vram, &self.played_cgram),
+            self,
+            ClockProjection {
+                phase,
+                memory: PictureMemory::Played,
+            },
+            &composed.image,
+            &composed.slots,
         )?;
         Ok(ClockObservations { expected, actual })
     }
 }
 
 fn project(
-    phase: Drawing,
-    (image, slots): (&[u8], &[usize]),
-    display: &Registers,
-    (vram, cgram): (&[u16], &[u16]),
+    context: &ClockScene,
+    ClockProjection { phase, memory }: ClockProjection,
+    image: &[u8],
+    slots: &[usize],
 ) -> Result<Vec<Observation>, Outcome> {
-    let scene = SpritePicture::published(image, display)?;
+    let scene = SpritePicture::published(image, context.display)?;
+    let (vram, cgram) = match memory {
+        PictureMemory::Native => (context.native_vram, context.native_cgram),
+        PictureMemory::Played => (context.played_vram, context.played_cgram.as_slice()),
+    };
     let mut art = Vec::new();
     let mut colours = match phase {
         Drawing::Prepared => None,
@@ -127,6 +138,16 @@ fn project(
         });
     }
     Ok(fields)
+}
+
+enum PictureMemory {
+    Native,
+    Played,
+}
+
+struct ClockProjection {
+    phase: Drawing,
+    memory: PictureMemory,
 }
 
 #[derive(Clone, Copy)]

@@ -165,7 +165,8 @@ impl Picture {
         let observations = clock::fields(
             record,
             room_video,
-            (countdown, frame.passing.timing.publishes),
+            countdown,
+            frame.passing.timing.publishes,
         )?;
         self.last_clock.clone_from(&observations.actual);
         Ok(observations)

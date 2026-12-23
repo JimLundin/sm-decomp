@@ -79,7 +79,8 @@ fn warning_clock_checks_visible_art_and_the_held_publication() -> Result<(), Out
         let super::ClockObservations { expected, actual } = clock::fields(
             &before,
             video,
-            (countdown, rooms::doors::PassagePublication::Publishes),
+            countdown,
+            rooms::doors::PassagePublication::Publishes,
         )?;
         compared(1610, &expected, &actual)
     };
@@ -120,10 +121,8 @@ fn warning_clock_checks_visible_art_and_the_held_publication() -> Result<(), Out
                 let super::ClockObservations { expected, actual } = clock::fields(
                     turn.current,
                     &stale,
-                    (
-                        current_countdown,
-                        rooms::doors::PassagePublication::Publishes,
-                    ),
+                    current_countdown,
+                    rooms::doors::PassagePublication::Publishes,
                 )?;
                 assert_eq!(
                     compared(1611, &expected, &actual),
@@ -147,7 +146,7 @@ fn check_pending(
     let countdown = begun(record)?;
     let check = |sample, at| {
         let super::ClockObservations { expected, actual } =
-            clock::fields(record, sample, (countdown, at))?;
+            clock::fields(record, sample, countdown, at)?;
         compared(record.index, &expected, &actual)
     };
     check(video, Held)?;
@@ -172,7 +171,8 @@ fn check_short_sheet(
         let super::ClockObservations { expected, actual } = clock::fields(
             record,
             sample,
-            (countdown, rooms::doors::PassagePublication::Publishes),
+            countdown,
+            rooms::doors::PassagePublication::Publishes,
         )?;
         compared(record.index, &expected, &actual)
     };
