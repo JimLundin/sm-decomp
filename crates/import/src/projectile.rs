@@ -226,10 +226,7 @@ impl<'a> Pools<'a> {
                 let table = Place::new(0x9b, read.word(Place::new(0x9b, 0xa4b3))?);
                 let offset = usize::from(direction_code(heading).wrapping_mul(2));
                 let pointer = read.word(read.advance(table, offset)?)?;
-                let bytes = read.bytes(Place::new(0x9b, pointer), 4)?;
-                let &[left_x, left_y, right_x, right_y] = bytes
-                    .first_chunk::<4>()
-                    .ok_or_else(|| read.refused(Why::Outside))?;
+                let [left_x, left_y, right_x, right_y] = read.array(Place::new(0x9b, pointer))?;
                 let signed_offset = |value| i16::from(i8::from_le_bytes([value])).wrapping_sub(4);
                 TrailAppearance::PowerBeam(TrailOffsets {
                     left: Offset {
