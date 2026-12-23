@@ -9,7 +9,7 @@ use scenes::title::TitleStage;
 use shared_random::{RandomNumber, power_on_random_reset};
 use types::file_select::Slot;
 use types::options::{FileBegins, Settings, SpecialSetting};
-use types::{ControllerButton, Set};
+use types::{ControllerButton, Set, set_of};
 
 struct NewGame;
 
@@ -48,26 +48,28 @@ impl scenes::file_select::SaveMemory for NewGame {
 }
 
 fn selected_run() -> Box<::save_files::RunSnapshot> {
-    use ::save_files::{EncodedRun, Gear, SaveFormat};
+    use ::save_files::{EncodedRun, Gear, PlayerProfile, SaveFormat};
     use types::supplies::Stock;
     let format = crate::exact::save_files::Format::test_format();
     let mut run = format.decode(&EncodedRun::zeroed());
-    let profile = &mut run.profile;
     let no_gear = Gear {
         items: Set::default(),
         beams: Set::default(),
         unnamed: ::save_files::UnnamedParts::NONE,
     };
-    profile.energy = Stock {
-        count: 99,
-        capacity: 99,
+    run.profile = PlayerProfile {
+        energy: Stock {
+            count: 99,
+            capacity: 99,
+        },
+        reserves: Stock::EMPTY,
+        owned: no_gear,
+        in_use: no_gear,
+        controls: types::save_files::default_controls(),
+        ammunition: enum_map::EnumMap::from_fn(|_| Stock::EMPTY),
+        settings: Settings::default(),
+        ..run.profile
     };
-    profile.reserves = Stock::EMPTY;
-    profile.owned = no_gear;
-    profile.in_use = no_gear;
-    profile.controls = types::save_files::default_controls();
-    profile.ammunition = enum_map::EnumMap::from_fn(|_| Stock::EMPTY);
-    profile.settings = Settings::default();
     Box::new(run)
 }
 
@@ -451,8 +453,7 @@ fn a_file_saved_at_the_ceres_arrival_hands_on_to_the_arrival() {
     let save = Begins(Some(FileBegins::CeresArrival));
     let mut clock = Some(fixture_clock());
     let mut state = in_saved_arrival_options();
-    let mut a = Set::default();
-    a.insert(ControllerButton::A);
+    let a = set_of([ControllerButton::A]);
     let _ = step_with(
         &mut state,
         &mut clock,
@@ -551,8 +552,7 @@ fn two_frames_finished_in_the_open_menu_each_draw_and_ask_for_their_sounds() {
         }),
         enemy_staging: crate::production::played::room_video::EnemyStaging::Cleared,
     });
-    let mut up = Set::default();
-    up.insert(ControllerButton::Up);
+    let up = set_of([ControllerButton::Up]);
     let sounds = step(
         &mut state,
         &mut clock,
@@ -643,8 +643,7 @@ fn two_frames_finished_in_the_options_play_in_turn_each_with_its_presses() {
         screen: ScreenLight::Lit(Level::new(15).unwrap()),
         settings: Settings::default(),
     });
-    let mut down = Set::default();
-    down.insert(ControllerButton::Down);
+    let down = set_of([ControllerButton::Down]);
     let sounds = step_with(
         &mut state,
         &mut clock,
@@ -736,8 +735,7 @@ fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
     let mut clock = Some(fixture_clock());
     let mut state = in_saved_arrival_options();
     let content = content();
-    let mut a = Set::default();
-    a.insert(ControllerButton::A);
+    let a = set_of([ControllerButton::A]);
     for pressed in std::iter::once(a).chain(std::iter::repeat_n(Set::default(), 32)) {
         let report = state
             .step_with_cartridge_report(
@@ -815,8 +813,7 @@ fn the_started_run_takes_a_setting_the_options_frame_switched() {
         screen: ScreenLight::Lit(Level::new(15).unwrap()),
         settings: Settings::default(),
     });
-    let mut a = Set::default();
-    a.insert(ControllerButton::A);
+    let a = set_of([ControllerButton::A]);
     let _ = play_with_cartridge(&mut state, (&mut cartridge, &mut clock), &format, a).unwrap();
     let settings = cartridge.started().unwrap().profile.settings;
     assert_eq!(settings.language, Language::Japanese);
