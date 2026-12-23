@@ -4,7 +4,13 @@ use crate::replay::{
     result::{CaseResult, Counts, Outcome},
 };
 
-fn fixture() -> (IndexSnapshot, Baseline, CaseResult) {
+struct BaselineFixture {
+    snapshot: IndexSnapshot,
+    baseline: Baseline,
+    result: CaseResult,
+}
+
+fn fixture() -> BaselineFixture {
     let text = crate::replay::REPLAY_INDEX_TEXT;
     let (second_case, _) = text.match_indices("[[case]]").nth(1).unwrap();
     let snapshot = IndexSnapshot::parse(text.get(..second_case).unwrap()).unwrap();
@@ -38,7 +44,11 @@ fn fixture() -> (IndexSnapshot, Baseline, CaseResult) {
             observation_sha256: hash,
         }]),
     };
-    (snapshot, baseline, result)
+    BaselineFixture {
+        snapshot,
+        baseline,
+        result,
+    }
 }
 
 #[test]
@@ -116,7 +126,11 @@ limits = ["invented scope A"]
 
 #[test]
 fn a_validated_pair_requires_each_selected_case_exactly_once() {
-    let (snapshot, mut baseline, result) = fixture();
+    let BaselineFixture {
+        snapshot,
+        mut baseline,
+        result,
+    } = fixture();
     let selected = std::slice::from_ref(&result.id);
     let validated = baseline.validated(&snapshot).unwrap();
     assert_eq!(
@@ -143,7 +157,11 @@ fn a_validated_pair_requires_each_selected_case_exactly_once() {
 
 #[test]
 fn exact_receipt_metadata_and_observation_atoms_are_required() {
-    let (snapshot, baseline, result) = fixture();
+    let BaselineFixture {
+        snapshot,
+        baseline,
+        result,
+    } = fixture();
     assert_eq!(
         baseline
             .check(&snapshot, std::slice::from_ref(&result))
@@ -201,7 +219,9 @@ fn exact_receipt_metadata_and_observation_atoms_are_required() {
 
 #[test]
 fn boundary_credit_requires_an_unsupported_result() {
-    let (snapshot, baseline, _) = fixture();
+    let BaselineFixture {
+        snapshot, baseline, ..
+    } = fixture();
     let mut boundary = baseline;
     let floor = &mut boundary.cases[0];
     floor.claim = Claim::Boundary;
