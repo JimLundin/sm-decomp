@@ -322,6 +322,9 @@ const fn hold_release(live: &mut LivePart, release: &mut ReleaseMemory) -> bool 
     *release = ReleaseMemory::Active(left);
     true
 }
+
+const MAX_FRACTION: u16 = u16::from_le_bytes([u8::MAX, 0]);
+
 impl LivePart {
     fn start_span(&mut self, index: usize, span: &EffectSpan) {
         self.cursor = index.saturating_add(1);
@@ -335,7 +338,7 @@ impl LivePart {
         let Some(slide) = &self.motion else {
             return;
         };
-        let before = Bounded::<u16, 0, 255>::from_byte(self.fraction);
+        let before = Bounded::<u16, 0, MAX_FRACTION>::from_byte(self.fraction);
         let speed = Bounded::from_byte(slide.speed.get());
         let sum = before.add_with_overflow(speed);
         let [fraction, _] = sum.value.get().to_le_bytes();
