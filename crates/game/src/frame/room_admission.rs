@@ -370,7 +370,7 @@ impl played::HudFrame {
     ) -> (hud::StockAtStart, hud::AreaMap) {
         let inventory = &progress.inventory;
         let stock = hud::StockAtStart {
-            counts: enum_map::EnumMap::from_fn(|kind| inventory.supplies.ammunition[kind].count),
+            counts: inventory.supplies.ammunition.map(|_, stock| stock.count),
             equipped: inventory.items_switched_on,
         };
         let map = if progress.maps[area].is_known() {
@@ -403,8 +403,12 @@ pub(super) fn advance_room(
     let room_id = room.passage.room.id;
     let selected = cartridge.as_deref().and_then(front_end::Cartridge::started);
     let equipped = equipment_at_start(progress, selected);
-    let before = *clock;
     let timing = cut.frame.passing.timing;
+    let reach = blackout::RoomCut {
+        finished_before_work: FinishedPasses(clock.finished_frames),
+        status_bar_before_work: StatusBarFrames(clock.count.0),
+        publication: timing.publishes,
+    };
     let played_fault = |fault| ProductionFault::Unsupported(Unsupported::Played(fault));
     let mut output = room
         .step_with_picture_sinks(
@@ -417,12 +421,6 @@ pub(super) fn advance_room(
         let receipt = published.arrival_published(&content.cartridge_format);
         output.cartridge_work = Some(receipt.map_err(cartridge_fault).map_err(played_fault)?);
     }
-    let publication = timing.publishes;
-    let reach = blackout::RoomCut {
-        finished_before_work: FinishedPasses(before.finished_frames),
-        status_bar_before_work: StatusBarFrames(before.count.0),
-        publication,
-    };
     let blackout_fault = |fault| ProductionFault::Unsupported(Unsupported::Blackout(fault));
     let blackout = match (
         &room.blackout,
@@ -459,7 +457,7 @@ pub(super) fn advance_room(
             )
             .map_err(blackout_fault)?
         }
-        (Some(live), None, _) if publication.publishes() && live.pending_publication() => {
+        (Some(live), None, _) if reach.publication.publishes() && live.pending_publication() => {
             room.publish_blackout((video, *clock), (reach, cut.pictures.display))
                 .map_err(blackout_fault)?;
             None
