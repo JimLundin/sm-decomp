@@ -52,23 +52,29 @@ struct AdjustedRules {
 
 impl AdjustedRules {
     fn rules(self) -> Rules {
-        let mut rules = Rules::REFERENCE;
-        if let Some(extra) = self.extra {
-            rules.extra = extra;
+        let reference = Rules::REFERENCE;
+        Rules {
+            extra: match self.extra {
+                Some(extra) => extra,
+                None => reference.extra,
+            },
+            ahead: match self.ahead {
+                Some([right, left]) => Leads {
+                    right: num::Wrapping(right),
+                    left: num::Wrapping(left),
+                },
+                None => reference.ahead,
+            },
+            push: match self.push {
+                Some(push) => num::Wrapping(push),
+                None => reference.push,
+            },
+            margin: match self.margin {
+                Some(margin) => num::Wrapping(margin),
+                None => reference.margin,
+            },
+            ..reference
         }
-        if let Some([right, left]) = self.ahead {
-            rules.ahead = Leads {
-                right: num::Wrapping(right),
-                left: num::Wrapping(left),
-            };
-        }
-        if let Some(push) = self.push {
-            rules.push = num::Wrapping(push);
-        }
-        if let Some(margin) = self.margin {
-            rules.margin = num::Wrapping(margin);
-        }
-        rules
     }
 }
 
