@@ -10,6 +10,10 @@ use types::{Pair, Px};
 
 #[must_use]
 pub fn draw(state: &EncounterState, content: &Scene, camera: Pair<Px>) -> SpriteDraw {
+    let Pair {
+        x: core::num::Wrapping(camera_x),
+        y: core::num::Wrapping(camera_y),
+    } = camera;
     let mut draw = SpriteDraw::default();
     for picture in scenes::flashback::pictures(state, &content.scene) {
         let clip = match picture.art {
@@ -23,16 +27,21 @@ pub fn draw(state: &EncounterState, content: &Scene, camera: Pair<Px>) -> Sprite
         let Some(map) = data::assets::flashback::picture(clip, picture.image) else {
             continue;
         };
+        let Pair {
+            x: core::num::Wrapping(x),
+            y: core::num::Wrapping(y),
+        } = picture.at;
+        let scenes::flashback::ImagePalette(palette) = picture.palette;
         let next = draw.pieces.len();
         draw.place(
             map,
             Pair {
-                x: on_screen(picture.at.x.0, camera.x.0),
-                y: on_screen(picture.at.y.0, camera.y.0),
+                x: on_screen(x, camera_x),
+                y: on_screen(y, camera_y),
             },
         );
         for piece in draw.pieces.iter_mut().skip(next) {
-            piece.look.palette |= picture.palette.0;
+            piece.look.palette |= palette;
         }
     }
     draw
