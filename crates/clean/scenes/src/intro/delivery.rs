@@ -19,18 +19,51 @@ const EXAMINATION_BABY_PLACE: Pair<Px> = Pair {
     y: Wrapping(111),
 };
 
-pub(crate) fn delivery_begins(
-    state: &mut IntroState,
-    content: &IntroContent,
-    report: &mut IntroReport,
-) {
-    report
-        .events
-        .push(IntroEvent::PictureSelected(ScenePicture::Delivery));
-    state.pan = Pan::WIDEST;
-    state.height = DELIVERY_HEIGHT;
-    state.baby = Some(baby_at_start(BabyScript::Delivery, DELIVERY_BABY_PLACE));
-    text_gives_way(state, Crossing::IntoDelivery, content, report);
+struct BabySceneOpening {
+    picture: ScenePicture,
+    crossing: Crossing,
+    pan: Pan,
+    height: i16,
+    baby: Baby,
+}
+
+impl BabyScript {
+    const fn opening(self) -> BabySceneOpening {
+        match self {
+            Self::Delivery => BabySceneOpening {
+                picture: ScenePicture::Delivery,
+                crossing: Crossing::IntoDelivery,
+                pan: Pan::WIDEST,
+                height: DELIVERY_HEIGHT,
+                baby: baby_at_start(self, DELIVERY_BABY_PLACE),
+            },
+            Self::Examination => BabySceneOpening {
+                picture: ScenePicture::Examination,
+                crossing: Crossing::ToScene,
+                pan: Pan::AT_REST,
+                height: EXAMINATION_HEIGHT,
+                baby: baby_at_start(self, EXAMINATION_BABY_PLACE),
+            },
+        }
+    }
+}
+
+impl IntroState {
+    pub(crate) fn begin_baby_scene(
+        &mut self,
+        script: BabyScript,
+        content: &IntroContent,
+        report: &mut IntroReport,
+    ) {
+        let opening = script.opening();
+        report
+            .events
+            .push(IntroEvent::PictureSelected(opening.picture));
+        self.pan = opening.pan;
+        self.height = opening.height;
+        self.baby = Some(opening.baby);
+        text_gives_way(self, opening.crossing, content, report);
+    }
 }
 
 pub(crate) fn page_four_begins(
@@ -39,23 +72,6 @@ pub(crate) fn page_four_begins(
     report: &mut IntroReport,
 ) {
     text_returns(state, ReturnPage::Four, content, report);
-}
-
-pub(crate) fn examination_begins(
-    state: &mut IntroState,
-    content: &IntroContent,
-    report: &mut IntroReport,
-) {
-    report
-        .events
-        .push(IntroEvent::PictureSelected(ScenePicture::Examination));
-    state.pan = Pan::AT_REST;
-    state.height = EXAMINATION_HEIGHT;
-    state.baby = Some(baby_at_start(
-        BabyScript::Examination,
-        EXAMINATION_BABY_PLACE,
-    ));
-    text_gives_way(state, Crossing::ToScene, content, report);
 }
 
 const fn baby_at_start(script: BabyScript, place: Pair<Px>) -> Baby {

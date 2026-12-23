@@ -9,7 +9,7 @@ use crate::fade_rhythm::Rules;
 use crate::flashback::FightCue;
 use crate::intro::baby::{baby_crosses_the_picture, baby_leaves, baby_rises};
 use crate::intro::content::IntroContent;
-use crate::intro::delivery::{delivery_begins, examination_begins, page_four_begins};
+use crate::intro::delivery::page_four_begins;
 use crate::intro::discovery::{
     DiscoveryReply, discovery_begins, discovery_signals, page_three_begins,
 };
@@ -289,7 +289,7 @@ impl FrameAwaitingReply<'_> {
                 dissolve_frame(state, Crossing::OutOfDiscovery, content, report);
             }
             (IntroStage::PageThreeWaits, AdvancePress::Any) => {
-                delivery_begins(state, content, report);
+                state.begin_baby_scene(crate::intro::state::BabyScript::Delivery, content, report);
             }
             (IntroStage::IntoDelivery, _) => {
                 dissolve_frame(state, Crossing::IntoDelivery, content, report);
@@ -299,7 +299,11 @@ impl FrameAwaitingReply<'_> {
                 dissolve_frame(state, Crossing::OutOfDelivery, content, report);
             }
             (IntroStage::PageFourWaits, AdvancePress::Any) => {
-                examination_begins(state, content, report);
+                state.begin_baby_scene(
+                    crate::intro::state::BabyScript::Examination,
+                    content,
+                    report,
+                );
             }
             (IntroStage::ToScene, _) => {
                 dissolve_frame(state, Crossing::ToScene, content, report);
