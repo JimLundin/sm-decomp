@@ -1,4 +1,4 @@
-use render::{ActorOwner, Colour, ColourOwner};
+use render::{ActorOwner, Colour, ColourOwner, SeenColours};
 
 use crate::bosses::ridley::RidleyRun;
 use crate::bosses::ridley::flyby::GetawayView;
@@ -23,30 +23,35 @@ impl RidleyRun {
         content: &RidleyContent,
         owners: PaletteOwners,
     ) -> Vec<(RidleyColours, ColourRun)> {
-        let laid = |set, owner, shades: &[Colour]| (set, over(owner, shades));
+        let laid = |set, run: ColourRun| (set, run);
         let mut runs = Vec::new();
         if let Some(set) = self.colours {
-            let shades = &content.baby_sets[set].0;
-            runs.push(laid(RidleyColours::Baby, owners.baby, shades));
+            let SeenColours(shades) = &content.baby_sets[set];
+            runs.push(laid(RidleyColours::Baby, over(owners.baby, shades)));
         }
         if let Some(eye) = self.eye_colours {
-            let shades = his_colours(BodyColours::BLACK, eye);
-            runs.push(laid(RidleyColours::Eye, owners.ridley, &shades));
+            runs.push(laid(
+                RidleyColours::Eye,
+                his_colours(owners.ridley, BodyColours::BLACK, eye),
+            ));
         }
         if let Some(body) = self.body_colours {
-            let shades = his_colours(body, content.eye_steps.last());
+            let BodyColours(body_rows) = &body;
             runs.extend([
-                laid(RidleyColours::Body, owners.ridley, &shades),
-                laid(RidleyColours::Body, owners.ridley_species, &body.0),
+                laid(
+                    RidleyColours::Body,
+                    his_colours(owners.ridley, body, content.eye_steps.last()),
+                ),
+                laid(RidleyColours::Body, over(owners.ridley_species, body_rows)),
             ]);
         }
         if self.backdrop.is_some() {
             let body = &content.getaway.body_colours;
             let walls = &content.getaway.wall_colours;
             runs.extend([
-                laid(RidleyColours::GetawayBody, owners.flyby, body),
-                laid(RidleyColours::GetawayWalls, owners.wall_tiles, walls),
-                laid(RidleyColours::GetawaySpriteWalls, owners.doors, walls),
+                laid(RidleyColours::GetawayBody, over(owners.flyby, body)),
+                laid(RidleyColours::GetawayWalls, over(owners.wall_tiles, walls)),
+                laid(RidleyColours::GetawaySpriteWalls, over(owners.doors, walls)),
             ]);
         }
         runs
@@ -68,6 +73,13 @@ fn over(owner: ActorOwner, colours: &[Colour]) -> ColourRun {
     }
 }
 
-fn his_colours(body: BodyColours, eye: EyeColours) -> Vec<Colour> {
-    body.0.into_iter().chain(eye.0).collect()
+fn his_colours(
+    owner: ActorOwner,
+    BodyColours(body): BodyColours,
+    EyeColours(eye): EyeColours,
+) -> ColourRun {
+    ColourRun {
+        over: ColourOwner::Actor(owner),
+        colours: body.into_iter().chain(eye).collect(),
+    }
 }
