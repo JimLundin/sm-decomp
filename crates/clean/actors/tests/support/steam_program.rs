@@ -236,7 +236,7 @@ impl VentPosition {
                 Self::waiting(PhaseName::Waiting, u16::from(wait.runs()))
             }
             VentPhase::Playing(cursor) => {
-                Self::drawing(programs[vent.facing].picture(cursor).unwrap())
+                Self::drawing(programs.for_facing(vent.facing).picture(cursor).unwrap())
             }
         }
     }
