@@ -264,29 +264,34 @@ fn refusing<R>(span: Span, cell: GridCell) -> impl FnOnce(R) -> Refused<R> {
     }
 }
 
+struct ResolvedCell {
+    answer: SpanCell,
+    coordinate: GridCell,
+}
+
 impl<W: World> MovementTurn<'_, W> {
     fn ask_one(&self, cell: GridCell) -> Asked<SpanCell, W> {
         let span = Span::one(cell);
         (self.world.span(span))().map_err(refusing(span, cell))
     }
 
-    fn follow(
-        &self,
-        mut answer: SpanCell,
-        mut coordinate: GridCell,
-    ) -> Asked<(SpanCell, GridCell), W> {
+    fn follow(&self, mut answer: SpanCell, mut coordinate: GridCell) -> Asked<ResolvedCell, W> {
         while let Block::StandsFor(Some(next)) = answer.block {
             coordinate = next;
             answer = self.ask_one(next)?;
         }
-        if answer.block == Block::StandsFor(None) {
-            answer.block = Block::Air;
-        }
-        Ok((answer, coordinate))
-    }
-
-    fn resolve(&self, cell: GridCell) -> Asked<(SpanCell, GridCell), W> {
-        self.follow(self.ask_one(cell)?, cell)
+        let resolved = if answer.block == Block::StandsFor(None) {
+            SpanCell {
+                block: Block::Air,
+                ..answer
+            }
+        } else {
+            answer
+        };
+        Ok(ResolvedCell {
+            answer: resolved,
+            coordinate,
+        })
     }
 
     fn touch(&self, reached: ReachedTouch) -> Asked<TouchPassage, W> {
@@ -317,7 +322,8 @@ impl<W: World> MovementTurn<'_, W> {
             x: b.at.x.pixel(),
             y: edge(b.at.y.pixel(), b.r.y, h),
         };
-        let (answer, _) = self.resolve(GridCell::holding(at))?;
+        let cell = GridCell::holding(at);
+        let ResolvedCell { answer, .. } = self.follow(self.ask_one(cell)?, cell)?;
         let Block::Slope(surface) = answer.block else {
             return Ok(None);
         };
@@ -351,10 +357,10 @@ impl<W: World> MovementTurn<'_, W> {
                     .world
                     .inside_sample(cell)
                     .map_err(refusing(Span::one(cell), cell))?;
-                let (followed, coordinate) = self.follow(answer, cell)?;
+                let resolved = self.follow(answer, cell)?;
                 Ok(InsideTouch {
-                    cell: coordinate.into(),
-                    room_cell: followed.cell,
+                    cell: resolved.coordinate.into(),
+                    room_cell: resolved.answer.cell,
                     point,
                 })
             })
@@ -440,13 +446,13 @@ impl<W: World> MovementTurn<'_, W> {
         cell: GridCell,
         answer: SpanCell,
     ) -> Asked<Option<Moved>, W> {
-        let (
-            SpanCell {
+        let ResolvedCell {
+            answer: SpanCell {
                 cell: room_cell,
                 block,
             },
             coordinate,
-        ) = self.follow(answer, cell)?;
+        } = self.follow(answer, cell)?;
         let reached = ReachedTouch {
             touch: Touch {
                 cell: coordinate.into(),
