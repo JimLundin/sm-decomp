@@ -68,29 +68,45 @@ fn read_hold(read: Reader, at: Place, stop: Stop) -> Result<PadHold, Refused> {
     }
 }
 
+struct PadBinding {
+    bit: u16,
+    action: PadAction,
+}
+
+const BINDINGS: [PadBinding; 4] = [
+    PadBinding {
+        bit: 0x0200,
+        action: PadAction::Left,
+    },
+    PadBinding {
+        bit: 0x0080,
+        action: PadAction::Jump,
+    },
+    PadBinding {
+        bit: 0x0040,
+        action: PadAction::Fire,
+    },
+    PadBinding {
+        bit: 0x0010,
+        action: PadAction::AimUp,
+    },
+];
+
 fn sample(held: u16, pressed: u16) -> Option<PadSample> {
-    let bindings = [
-        (0x0200, PadAction::Left),
-        (0x0080, PadAction::Jump),
-        (0x0040, PadAction::Fire),
-        (0x0010, PadAction::AimUp),
-    ];
-    if (held & !bindings.iter().fold(0, |mask, (bit, _)| mask | bit)) != 0 || (pressed & !held) != 0
-    {
+    let supported = BINDINGS.iter().fold(0, |mask, binding| mask | binding.bit);
+    if (held & !supported) != 0 || (pressed & !held) != 0 {
         return None;
     }
-    let mut sample = PadSample::neutral();
-    for (bit, action) in bindings {
-        if held & bit != 0 {
-            sample.held.insert(action);
-        } else {
-            sample.held.remove(action);
-        }
-        if pressed & bit != 0 {
-            sample.pressed.insert(action);
-        } else {
-            sample.pressed.remove(action);
-        }
-    }
-    Some(sample)
+    Some(PadSample {
+        held: actions(held),
+        pressed: actions(pressed),
+    })
+}
+
+fn actions(bits: u16) -> types::Set<PadAction> {
+    BINDINGS
+        .into_iter()
+        .filter(|binding| bits & binding.bit != 0)
+        .map(|binding| binding.action)
+        .collect()
 }
