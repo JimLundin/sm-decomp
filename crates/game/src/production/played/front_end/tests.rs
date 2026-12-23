@@ -66,7 +66,7 @@ fn selected_run() -> Box<::save_files::RunSnapshot> {
         owned: no_gear,
         in_use: no_gear,
         controls: types::save_files::default_controls(),
-        ammunition: enum_map::EnumMap::from_fn(|_| Stock::EMPTY),
+        ammunition: enum_map::EnumMap::default(),
         settings: Settings::default(),
         ..run.profile
     };

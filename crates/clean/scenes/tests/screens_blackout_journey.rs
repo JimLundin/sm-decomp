@@ -19,7 +19,7 @@ use sound::{
 use types::NamedStart;
 use types::options::Language;
 use types::save_files::ExploredCells;
-use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
+use types::supplies::{Reserve, ReserveMode, Supplies};
 use types::{Facing, Pair, WholeEnergy};
 
 const NOTHING: [Request; 0] = [];
@@ -55,7 +55,7 @@ fn owners() -> CarriedOwners {
                 capacity: WholeEnergy::new(100).unwrap(),
                 mode: ReserveMode::Automatic,
             },
-            ammunition: EnumMap::from_fn(|_| Stock::EMPTY),
+            ammunition: EnumMap::default(),
         },
         ordinary_hud: ordinary_hud(),
         language: Language::Japanese,

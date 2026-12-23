@@ -5,7 +5,7 @@ use scenes::blackout::{
     BlackoutPicture, BlackoutTimer, PreparedPicture, RoomName, StatusBarStock, TimerSprite,
     WaitPasses,
 };
-use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
+use types::supplies::{Reserve, ReserveMode, Supplies};
 
 pub(in crate::production) fn ordinary() -> OrdinaryHudInputs {
     OrdinaryHudInputs {
@@ -30,7 +30,7 @@ pub(in crate::production) fn supplies() -> Supplies {
             capacity: types::WholeEnergy::ZERO,
             mode: ReserveMode::Manual,
         },
-        ammunition: enum_map::EnumMap::from_fn(|_| Stock::EMPTY),
+        ammunition: enum_map::EnumMap::default(),
     }
 }
 

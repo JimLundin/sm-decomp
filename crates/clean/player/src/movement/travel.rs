@@ -36,7 +36,7 @@ impl TravelledDistances {
     #[must_use]
     pub fn fresh() -> Self {
         Self {
-            travels: DirectionalTravels::from_fn(|_| TravelDistance::ZERO),
+            travels: DirectionalTravels::default(),
         }
     }
 

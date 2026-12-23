@@ -1086,7 +1086,7 @@ fn profile(entry: &EntryPart) -> PlayerProfile {
         reserves: Stock::EMPTY,
         reserve_mode: Stored::Known(types::supplies::ReserveMode::NoTank),
         spare_supply_word: 0,
-        ammunition: EnumMap::from_fn(|_| Stock::EMPTY),
+        ammunition: EnumMap::default(),
         weapon: Stored::Known(None),
         play_time: NO_PLAY_TIME,
         placement_disabled: 0,

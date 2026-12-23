@@ -77,7 +77,7 @@ fn fresh_profile(working: &PlayerProfile) -> PlayerProfile {
         reserves: Stock::EMPTY,
         reserve_mode: Stored::Known(ReserveMode::NoTank),
         spare_supply_word: FRESH_SPARE_SUPPLY_WORD,
-        ammunition: EnumMap::from_fn(|_| Stock::EMPTY),
+        ammunition: EnumMap::default(),
         weapon: Stored::Known(None),
         play_time: NO_PLAY_TIME,
         placement_disabled: FRESH_STARTUP_VALUE,
