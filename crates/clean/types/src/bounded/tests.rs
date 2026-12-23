@@ -1,7 +1,7 @@
 use serde::de::IntoDeserializer;
 use serde::de::value::Error;
 
-use super::*;
+use super::{Bounded, OutOfRange, byte_index, num, word_index};
 
 type Byte = Bounded<u8, 0, 255>;
 type Word = Bounded<u16, 0, 65_535>;
