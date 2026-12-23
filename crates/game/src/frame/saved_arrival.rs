@@ -82,7 +82,11 @@ impl Production {
             rooms::doors::PassagePublication::Publishes,
         );
         let station = begun.station;
-        let (progress, hud, energy) = owners(&begun).ok_or(wrong)?;
+        let ArrivalOwners {
+            progress,
+            hud,
+            energy,
+        } = owners(&begun).ok_or(wrong)?;
         let (state, mut room_video) = played::State::saved_arrival(
             begun,
             (cut.content, &progress),
@@ -99,9 +103,14 @@ impl Production {
             scene: Some(SceneContent::Played(Arc::clone(cut.content))),
             ..self.context.content.clone()
         };
-        let mut rules = self.context.rules.clone();
-        rules.front_end = None;
-        rules.played = Some(Arc::clone(cut.rules));
+        let rules = {
+            let previous = self.context.rules.clone();
+            super::Rules {
+                front_end: None,
+                played: Some(Arc::clone(cut.rules)),
+                ..previous
+            }
+        };
         systems::validate(&candidate, self.selection, &content, &rules).map_err(|_| wrong)?;
         let identity = Identity::new(&content, &rules).map_err(|_| wrong)?;
         input.scene = Some(SceneFrame::Played(cut.frame.into()));
@@ -125,7 +134,13 @@ impl Production {
     }
 }
 
-fn owners(begun: &SavedArrivalBegun) -> Option<(Progress, hud::HudState, WholeEnergy)> {
+struct ArrivalOwners {
+    progress: Progress,
+    hud: hud::HudState,
+    energy: WholeEnergy,
+}
+
+fn owners(begun: &SavedArrivalBegun) -> Option<ArrivalOwners> {
     let run = &begun.run.run;
     let profile = &run.profile;
     let stored = &run.progress;
@@ -167,5 +182,9 @@ fn owners(begun: &SavedArrivalBegun) -> Option<(Progress, hud::HudState, WholeEn
     let bitmap = run.maps[area].as_slice().try_into().ok()?;
     let explored = crate::content::map_cells(&data::map::MapCells::from_bitmap(bitmap));
     let hud = hud::HudState::before_opening(begun.countdown, &explored);
-    Some((progress, hud, WholeEnergy::new(profile.energy.count)?))
+    Some(ArrivalOwners {
+        progress,
+        hud,
+        energy: WholeEnergy::new(profile.energy.count)?,
+    })
 }
