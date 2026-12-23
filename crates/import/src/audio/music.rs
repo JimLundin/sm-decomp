@@ -195,37 +195,36 @@ impl Tracks<'_> {
         reader: &mut Reader<'_>,
         resources: &mut Resources<'_, '_>,
     ) -> Result<MusicEvent, Refused> {
-        let event = match opcode {
+        match opcode {
             0xe0 => {
                 let [instrument] = reader.take()?;
                 let number = NonZeroU8::new(instrument).ok_or_else(track_fault)?;
-                MusicEvent::Timbre(resources.instrument(number.get())?)
+                Ok(MusicEvent::Timbre(resources.instrument(number.get())?))
             }
             0xe5 => {
                 let [value] = reader.take()?;
-                MusicEvent::MasterLoudness(value)
+                Ok(MusicEvent::MasterLoudness(value))
             }
             0xed => {
                 let [value] = reader.take()?;
-                MusicEvent::Loudness(value)
+                Ok(MusicEvent::Loudness(value))
             }
             0xee => {
                 let [turns, target] = reader.take()?;
-                MusicEvent::Ramp {
+                Ok(MusicEvent::Ramp {
                     turns: NonZeroU8::new(turns).ok_or_else(track_fault)?,
                     target,
-                }
+                })
             }
-            0xf4 if reader.take::<1>()? == [0] => MusicEvent::Offset(PitchOffset::Zero),
-            0xf5 => echo_mix(reader)?,
-            0xf7 => self.echo_space(reader)?,
+            0xf4 if reader.take::<1>()? == [0] => Ok(MusicEvent::Offset(PitchOffset::Zero)),
+            0xf5 => echo_mix(reader),
+            0xf7 => self.echo_space(reader),
             0xfa => {
                 let [percussion] = reader.take()?;
-                MusicEvent::Percussion(u16::from(percussion))
+                Ok(MusicEvent::Percussion(u16::from(percussion)))
             }
-            _ => return Err(track_fault()),
-        };
-        Ok(event)
+            _ => Err(track_fault()),
+        }
     }
 
     fn echo_space(&mut self, reader: &mut Reader<'_>) -> Result<MusicEvent, Refused> {
@@ -235,13 +234,14 @@ impl Tracks<'_> {
             || filter != 0
             || *self.echo_delay.get_or_insert(delay) != delay
         {
-            return Err(track_fault());
+            Err(track_fault())
+        } else {
+            Ok(MusicEvent::EchoSpace {
+                delay,
+                feedback,
+                filter: u16::from(filter),
+            })
         }
-        Ok(MusicEvent::EchoSpace {
-            delay,
-            feedback,
-            filter: u16::from(filter),
-        })
     }
 }
 

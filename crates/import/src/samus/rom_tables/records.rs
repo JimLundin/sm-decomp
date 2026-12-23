@@ -162,12 +162,13 @@ impl TryFrom<u8> for Shot {
 
     fn try_from(value: u8) -> Result<Self, u8> {
         if value & 0xF0 != 0 {
-            return Ok(Self::Withheld(value));
+            Ok(Self::Withheld(value))
+        } else {
+            FLIGHT_HEADINGS
+                .get(usize::from(value))
+                .map(|&direction| Self::Fires(direction))
+                .ok_or(value)
         }
-        FLIGHT_HEADINGS
-            .get(usize::from(value))
-            .map(|&direction| Self::Fires(direction))
-            .ok_or(value)
     }
 }
 

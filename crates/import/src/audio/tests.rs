@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    CERES_ELEVATOR_ROOM, DEAD_SCIENTIST_ROOM, MAGNET_STAIRS_ROOM, Refused, Upload, Why,
+    effect_bank, resident_ceres, selection_fault,
+};
 use data::assets::audio::{CueId, SoundGroup, Unfit, cue_name};
 
 #[test]

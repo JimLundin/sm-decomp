@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    AnimationFrame, BySpeed, DelayItem, Instruction, ItemBits, PoseId, decode_delays,
+    decode_through, reached,
+};
 use crate::samus::rom_tables::records::animation::{SCREW_ATTACK_WALL_JUMP_FRAME, WALL_JUMP_FRAME};
 
 #[test]

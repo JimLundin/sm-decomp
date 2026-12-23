@@ -180,9 +180,10 @@ fn part(
         }
     };
     if spans.is_empty() || matches!(loop_start, Some(index) if index >= spans.len()) {
-        return Err(effect_fault());
+        Err(effect_fault())
+    } else {
+        Ok((EffectPartContent { spans, loop_start }, reader.at))
     }
-    Ok((EffectPartContent { spans, loop_start }, reader.at))
 }
 
 fn span(
@@ -194,14 +195,15 @@ fn span(
     let [_, _, note, duration] = reader.take()?;
     let pitch = pitch(note)?;
     if matches!(&motion, Some(slide) if slide.target.get() <= pitch.get()) {
-        return Err(effect_fault());
+        Err(effect_fault())
+    } else {
+        Ok(EffectSpan {
+            duration: EffectTurns(NonZeroU8::new(duration).ok_or_else(effect_fault)?),
+            pitch,
+            timbre: resources.instrument(instrument)?,
+            motion,
+        })
     }
-    Ok(EffectSpan {
-        duration: EffectTurns(NonZeroU8::new(duration).ok_or_else(effect_fault)?),
-        pitch,
-        timbre: resources.instrument(instrument)?,
-        motion,
-    })
 }
 
 fn pitch(value: u8) -> Result<EffectPitch, Refused> {

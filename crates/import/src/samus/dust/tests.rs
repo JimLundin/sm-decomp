@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    FOLLOWING_CLOCKS, INITIAL_CLOCK, LOOKS, Lorom, NonZeroU16, Refused, SpriteAttributes, Why,
+    import,
+};
 
 #[test]
 fn dust_looks_keep_their_order_attributes_and_visible_durations() {

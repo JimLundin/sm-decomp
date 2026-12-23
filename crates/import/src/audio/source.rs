@@ -191,9 +191,10 @@ impl<'rom, 'source> Resources<'rom, 'source> {
             .iter()
             .any(|block| block.start > at && block.start < range.end)
         {
-            return Err(resource_fault());
+            Err(resource_fault())
+        } else {
+            self.common.slice(range).map_err(|_| resource_fault())
         }
-        self.common.slice(range).map_err(|_| resource_fault())
     }
 }
 

@@ -201,9 +201,10 @@ fn read_call(
     };
     let (group, allowance) = read_enqueue(read, call)?;
     if cue != u16::from(alias.byte) || group != alias.group {
-        return Err(read.refused(Why::Unknown));
+        Err(read.refused(Why::Unknown))
+    } else {
+        Ok(allowance)
     }
-    Ok(allowance)
 }
 
 fn call_allowance(
@@ -232,9 +233,10 @@ const BLOCK_SOUND_STRIDE: u16 = 9;
 fn block_dispatch(read: Reader<'_>, opcode: u16) -> Result<(SoundGroup, CueAllowance), Refused> {
     let wrapper = Place::new(BLOCK_BANK, opcode);
     if read.operand(wrapper, LOAD_INDEXED_Y)? != 0 {
-        return Err(read.refused(Why::Unknown));
+        Err(read.refused(Why::Unknown))
+    } else {
+        read_enqueue(read, read.advance(wrapper, 3)?)
     }
-    read_enqueue(read, read.advance(wrapper, 3)?)
 }
 
 fn block_number(read: Reader<'_>, at: Place) -> Result<u8, Refused> {
