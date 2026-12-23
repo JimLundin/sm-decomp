@@ -435,27 +435,26 @@ fn station_content() -> Start {
     }
 }
 
-fn options_picture(vector: &SavedVector) -> (Level, Settings) {
-    let Some(prior) = &vector.prior else {
-        return (Level::new(LEAVING_LEVEL).unwrap(), final_settings(vector));
-    };
-    let settings = Settings {
-        moonwalk: prior.options.moonwalk,
-        ..Settings::default()
-    };
-    (prior.options.level, settings)
-}
-
 fn options_before_the_report(vector: &SavedVector) -> OptionsState {
     let begins = vector.report.file_begins().expect("a report into the game");
-    let (level, settings) = options_picture(vector);
-    OptionsState {
-        stage: OptionsStage::Leaving {
-            cursor: OptionsItem::StartGame,
-            begins,
+    let stage = OptionsStage::Leaving {
+        cursor: OptionsItem::StartGame,
+        begins,
+    };
+    match &vector.prior {
+        None => OptionsState {
+            stage,
+            screen: ScreenLight::Lit(Level::new(LEAVING_LEVEL).unwrap()),
+            settings: final_settings(vector),
         },
-        screen: ScreenLight::Lit(level),
-        settings,
+        Some(prior) => OptionsState {
+            stage,
+            screen: ScreenLight::Lit(prior.options.level),
+            settings: Settings {
+                moonwalk: prior.options.moonwalk,
+                ..Settings::default()
+            },
+        },
     }
 }
 
