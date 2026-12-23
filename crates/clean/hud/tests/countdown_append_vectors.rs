@@ -61,11 +61,11 @@ struct CountdownVector {
     normalized_offset: Option<PieceOffset>,
     output_piece: Option<OutputPieceIn>,
     #[serde(rename = "publishes")]
-    _publication_is_the_adapters: Option<Publication>,
+    _adapter_publication: Option<Publication>,
     #[serde(rename = "displayed_before")]
-    _displayed_before_is_the_adapters: Option<IgnoredAny>,
+    _adapter_displayed_before: Option<IgnoredAny>,
     #[serde(rename = "displayed")]
-    _displayed_is_the_adapters: Option<IgnoredAny>,
+    _adapter_displayed: Option<IgnoredAny>,
 }
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,22 +93,22 @@ struct CutIn {
     picture: PictureKind,
     prepared: String,
     #[serde(rename = "publishes")]
-    _publication_is_the_adapters: Publication,
+    _adapter_publication: Publication,
     #[serde(rename = "displayed")]
-    _displayed_is_the_adapters: String,
+    _adapter_displayed: String,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct InputPieceIn {
     #[serde(rename = "x")]
-    _x_is_the_adapters: IgnoredAny,
+    _adapter_x: IgnoredAny,
     #[serde(rename = "y")]
-    _y_is_the_adapters: IgnoredAny,
+    _adapter_y: IgnoredAny,
     #[serde(rename = "picture")]
-    _picture_is_the_adapters: IgnoredAny,
+    _adapter_picture: IgnoredAny,
     #[serde(rename = "priority")]
-    _priority_is_the_adapters: IgnoredAny,
+    _adapter_priority: IgnoredAny,
     colour: SpriteColourRow,
     size: SpriteSize,
     flip: Flip,

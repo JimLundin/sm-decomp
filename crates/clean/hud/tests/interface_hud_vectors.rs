@@ -732,7 +732,7 @@ mod convert {
         load_text(&vector_file::read("interface-hud")?)
     }
 
-    pub(super) fn load_changed(edit: &FixtureEdit) -> Result<VectorFile, String> {
+    pub(crate) fn load_changed(edit: &FixtureEdit) -> Result<VectorFile, String> {
         let FixtureEdit {
             original,
             replacement,
@@ -1670,7 +1670,7 @@ mod convert {
                 capacity: WholeEnergy::ZERO,
                 mode: ReserveMode::NoTank,
             },
-            ammunition: enum_map! { _ => Stock::EMPTY },
+            ammunition: EnumMap::default(),
         }
     }
 
