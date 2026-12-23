@@ -34,6 +34,10 @@ pub enum OtherMetAs {
     Crumble,
 }
 
+impl Mark {
+    const NO_FAMILY: Self = Self::Other(OtherMetAs::NoFamily);
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refused {
     PastTable { kind: u8, bts: u8 },
@@ -124,8 +128,8 @@ impl Reactions {
     }
 
     #[must_use]
-    pub fn get(&self, id: ReactionId) -> Option<&Reaction> {
-        self.all.get(usize::from(id.0))
+    pub fn get(&self, ReactionId(id): ReactionId) -> Option<&Reaction> {
+        self.all.get(usize::from(id))
     }
 
     #[must_use]
@@ -152,7 +156,7 @@ impl Reactions {
             BlockKind::ShootableAir(PlmChoice::Common(_)) | BlockKind::Shootable(_) => Some(
                 by_area(&self.tables.shootable, area, bts)
                     .flatten()
-                    .unwrap_or(Mark::Other(OtherMetAs::NoFamily)),
+                    .unwrap_or(Mark::NO_FAMILY),
             ),
             BlockKind::ShootableAir(PlmChoice::Area(_))
             | BlockKind::BombableAir(BombableBts::Inert(_))
@@ -163,7 +167,7 @@ impl Reactions {
                     .bombable
                     .get(usize::from(bts))
                     .copied()
-                    .unwrap_or(Mark::Other(OtherMetAs::NoFamily)),
+                    .unwrap_or(Mark::NO_FAMILY),
             ),
             BlockKind::Air(_)
             | BlockKind::Slope(_)
