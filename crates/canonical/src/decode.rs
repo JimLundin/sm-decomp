@@ -20,12 +20,12 @@ struct Decoder<'a> {
 
 impl<'a> Decoder<'a> {
     fn take<const N: usize>(&mut self) -> Result<[u8; N], DecodeError> {
-        let (bytes, rest) = self
+        let (&bytes, rest) = self
             .rest
             .split_first_chunk::<N>()
             .ok_or(DecodeError::UnexpectedEnd)?;
         self.rest = rest;
-        Ok(*bytes)
+        Ok(bytes)
     }
 
     fn take_slice(&mut self, len: usize) -> Result<&'a [u8], DecodeError> {
@@ -140,10 +140,7 @@ impl<'de> de::VariantAccess<'de> for &mut Decoder<'_> {
         fields: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value, Error> {
-        visitor.visit_seq(Elements {
-            decoder: self,
-            left: fields.len(),
-        })
+        self.tuple_variant(fields.len(), visitor)
     }
 }
 
@@ -248,11 +245,8 @@ impl<'de> de::Deserializer<'de> for &mut Decoder<'_> {
     }
 
     fn deserialize_seq<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Error> {
-        let left = self.len()?;
-        visitor.visit_seq(Elements {
-            decoder: self,
-            left,
-        })
+        let len = self.len()?;
+        self.deserialize_tuple(len, visitor)
     }
 
     fn deserialize_tuple<V: Visitor<'de>>(self, len: usize, visitor: V) -> Result<V::Value, Error> {
