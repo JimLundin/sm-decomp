@@ -105,11 +105,11 @@ impl Native {
         };
         let particles = particles(r)?;
         let order = match word(r, 0x1a57) {
-            0 => DiscoveryOrder::Hidden,
-            1 => DiscoveryOrder::SceneFirst,
-            0xffff => DiscoveryOrder::SamusFirst,
-            _ => return None,
-        };
+            0 => Some(DiscoveryOrder::Hidden),
+            1 => Some(DiscoveryOrder::SceneFirst),
+            0xffff => Some(DiscoveryOrder::SamusFirst),
+            _ => None,
+        }?;
         Some(Snapshot {
             egg,
             baby,
@@ -149,23 +149,23 @@ impl HatchObservation {
 
 fn hatchling(r: &FrameRecord, slime: Slime) -> Option<Baby> {
     let motion = match word(r, 0x1b57) {
-        0xba5e => BabyMotion::Inside,
-        0xba73 => BabyMotion::Rising {
+        0xba5e => Some(BabyMotion::Inside),
+        0xba73 => Some(BabyMotion::Rising {
             vertical: speed(r, 0x1a4f)?,
             slime,
-        },
-        0xbb0d => BabyMotion::Hovering {
+        }),
+        0xbb0d => Some(BabyMotion::Hovering {
             left: u8::try_from(word(r, 0x1a4d)).ok()?,
-        },
-        0xbb24 => BabyMotion::Following {
+        }),
+        0xbb24 => Some(BabyMotion::Following {
             velocity: Pair {
                 x: speed(r, 0x1a4d)?,
                 y: speed(r, 0x1a4f)?,
             },
             cry: u8::try_from(word(r, 0x1b97)).ok()?,
-        },
-        _ => return None,
-    };
+        }),
+        _ => None,
+    }?;
     let pulse = match word(r, 0x1b37) {
         0xcc2b => None,
         ptr @ (0xcc2f | 0xcc33 | 0xcc37 | 0xcc3b) => Some(
