@@ -1,8 +1,8 @@
 use enum_map::Enum;
 use render::RowColours;
 use sound::{EffectOffer, EffectRefusal};
-use types::Set;
 use types::item_controls::ItemControlOutcome;
+use types::{Set, WholeEnergy};
 
 use crate::appearance::colours::{
     DryColourOutcome, HurtCount, PaletteObservations, PaletteOpportunity, PulseObservations,
@@ -143,35 +143,22 @@ pub fn update(
     content: &impl AppearanceContent,
     rules: &AppearanceRules,
 ) -> Result<(Appearance, FrameOutputs), AppearanceRefusal> {
+    let prepared = prepare_appearance(state, frame);
+    let motion = appearance_motion(&prepared, (frame, &mut sound), content, rules)?;
+    Ok(finish_appearance(prepared, &motion, frame, content))
+}
+
+fn finish_appearance<C: AppearanceContent>(
+    prepared: Appearance,
+    motion: &AppearanceMotion,
+    frame: &AppearanceFrame,
+    content: &C,
+) -> (Appearance, FrameOutputs) {
     let (inputs, parts) = (&frame.inputs, &frame.parts);
-    let mut initialized = if parts.contains(FramePart::Initialization) {
-        Appearance::initialized(inputs.energy)
-    } else {
-        state
-    }
-    .after_item_controls(frame.item_controls);
-    let cannon = initialized.cannon;
-    if parts.contains(FramePart::Preparation) {
-        initialized.prepare_action(inputs.figure.pose.action);
-    }
-    let (animation, contact, hurt_count, mut sounds) = if parts.contains(FramePart::Movement) {
-        let moved = move_her(initialized.animation, (inputs, &mut sound), content, rules)?;
-        (
-            moved.animation,
-            moved.contact,
-            pushed(initialized.hurt_count, inputs),
-            moved.sounds,
-        )
-    } else {
-        (
-            initialized.animation,
-            None,
-            initialized.hurt_count,
-            PlayerSoundOffers::NONE,
-        )
-    };
+    let hurt_count = motion.hurt_count;
+    let mut sounds = motion.sounds;
     let (colours, dry_colours) =
-        ordinary_dry_colours(initialized.colours, frame.palette, inputs, hurt_count);
+        ordinary_dry_colours(prepared.colours, frame.palette, inputs, hurt_count);
     let (pulsed, hurt_colours) = palette_pulse(hurt_count, frame.palette, inputs, content);
     sounds.palette = pulsed.sound;
     let passage_entry = if parts.contains(FramePart::PassageEntry) {
@@ -179,29 +166,91 @@ pub fn update(
     } else {
         None
     };
-    let (next_hurt, drawn_energy) = if parts.contains(FramePart::Drawing) {
-        sounds.drawing = spin_end(initialized.kept_action, inputs.figure_after.pose.action);
-        drawn(pulsed.count, initialized.drawn_energy, inputs.energy)
-    } else {
-        (pulsed.count, initialized.drawn_energy)
-    };
+    let draw = post_movement_draw(&prepared, frame, pulsed.count, &mut sounds);
     let after = Appearance {
-        animation,
-        cannon,
+        animation: motion.animation,
         colours,
-        hurt_count: next_hurt,
-        drawn_energy,
-        ..initialized
+        hurt_count: draw.hurt_count,
+        drawn_energy: draw.energy,
+        ..prepared
     };
     let outputs = FrameOutputs {
-        contact,
+        contact: motion.contact,
         dry_colours,
         her_colours: pulsed.row,
         hurt_colours,
         sounds,
         passage_entry,
     };
-    Ok((after, outputs))
+    (after, outputs)
+}
+
+struct AppearanceDraw {
+    hurt_count: HurtCount,
+    energy: WholeEnergy,
+}
+
+fn post_movement_draw(
+    state: &Appearance,
+    frame: &AppearanceFrame,
+    count: HurtCount,
+    sounds: &mut PlayerSoundOffers,
+) -> AppearanceDraw {
+    if frame.parts.contains(FramePart::Drawing) {
+        sounds.drawing = spin_end(state.kept_action, frame.inputs.figure_after.pose.action);
+        let (hurt_count, energy) = drawn(count, state.drawn_energy, frame.inputs.energy);
+        AppearanceDraw { hurt_count, energy }
+    } else {
+        AppearanceDraw {
+            hurt_count: count,
+            energy: state.drawn_energy,
+        }
+    }
+}
+
+fn prepare_appearance(state: Appearance, frame: &AppearanceFrame) -> Appearance {
+    let mut next = if frame.parts.contains(FramePart::Initialization) {
+        Appearance::initialized(frame.inputs.energy)
+    } else {
+        state
+    }
+    .after_item_controls(frame.item_controls);
+    if frame.parts.contains(FramePart::Preparation) {
+        next.prepare_action(frame.inputs.figure.pose.action);
+    }
+    next
+}
+
+struct AppearanceMotion {
+    animation: Animation,
+    contact: Option<GraphicalContact>,
+    hurt_count: HurtCount,
+    sounds: PlayerSoundOffers,
+}
+
+fn appearance_motion<C: AppearanceContent>(
+    state: &Appearance,
+    (frame, sound): (&AppearanceFrame, &mut BoostSound<'_>),
+    content: &C,
+    rules: &AppearanceRules,
+) -> Result<AppearanceMotion, AppearanceRefusal> {
+    let motion = if frame.parts.contains(FramePart::Movement) {
+        let moved = move_her(state.animation, (&frame.inputs, sound), content, rules)?;
+        AppearanceMotion {
+            animation: moved.animation,
+            contact: moved.contact,
+            hurt_count: pushed(state.hurt_count, &frame.inputs),
+            sounds: moved.sounds,
+        }
+    } else {
+        AppearanceMotion {
+            animation: state.animation,
+            contact: None,
+            hurt_count: state.hurt_count,
+            sounds: PlayerSoundOffers::NONE,
+        }
+    };
+    Ok(motion)
 }
 
 fn palette_pulse(
