@@ -253,10 +253,10 @@ struct BindingWords {
 
 fn binding_words(profile: &PlayerProfile) -> Result<BindingWords, Unencodable> {
     let directions = encode_bindings(
-        profile
-            .directions
-            .iter()
-            .map(|(way, &key)| (direction(way), key)),
+        profile.directions.iter().map(|(way, &key)| BindingWord {
+            offset: direction(way),
+            key,
+        }),
         4,
     )?;
     Ok(BindingWords {
@@ -359,20 +359,26 @@ pub fn control_words(
     controls: &types::save_files::ControlBindings,
 ) -> Result<[u16; 7], Unencodable> {
     encode_bindings(
-        controls
-            .iter()
-            .map(|(control, &key)| (binding(control), key)),
+        controls.iter().map(|(control, &key)| BindingWord {
+            offset: binding(control),
+            key,
+        }),
         8,
     )
 }
 
+struct BindingWord {
+    offset: usize,
+    key: Binding,
+}
+
 fn encode_bindings<const N: usize>(
-    bindings: impl IntoIterator<Item = (usize, Binding)>,
+    bindings: impl IntoIterator<Item = BindingWord>,
     base: usize,
 ) -> Result<[u16; N], Unencodable> {
     let mut values = [0; N];
-    for (index, key) in bindings {
-        write(&mut values, index.wrapping_sub(base), button_word(key)?);
+    for BindingWord { offset, key } in bindings {
+        write(&mut values, offset.wrapping_sub(base), button_word(key)?);
     }
     Ok(values)
 }
