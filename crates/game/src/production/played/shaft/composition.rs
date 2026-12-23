@@ -74,9 +74,9 @@ impl State {
         let opportunity = self.shaft_picture_opportunity(route, enemies);
         let when = route.ordinary_draw(|| samus_picture::DrawFrame::new(view, inputs));
         let body = self.ordinary_fight_body(
+            her,
             samus_picture::OrdinaryBodyFrame {
-                her,
-                health,
+                protection: health.protection_drawn,
                 shaft_picture: opportunity,
                 draw: when,
             },

@@ -4,7 +4,6 @@ use player::appearance::{
     BodyContent, BodyDraw, BodyLook, Figure, MountedFrame, OrdinaryBodyDraw, PassageBodies,
     PassageDrawing, RotatingView, ShaftView, TimedSpecialColour,
 };
-use player::health::PlayedFrame;
 use types::{Parity, Position};
 
 use super::{Content, Fault, State};
@@ -37,9 +36,8 @@ impl DrawFrame {
     }
 }
 
-pub(super) struct OrdinaryBodyFrame<'a> {
-    pub her: &'a PlayerReport,
-    pub health: PlayedFrame,
+pub(super) struct OrdinaryBodyFrame {
+    pub protection: player::health::ProtectionFrames,
     pub shaft_picture: ShaftPictureOpportunity,
     pub draw: Option<DrawFrame>,
 }
@@ -60,7 +58,8 @@ impl State {
 
     pub(super) fn ordinary_fight_body(
         &self,
-        frame: OrdinaryBodyFrame<'_>,
+        her: &PlayerReport,
+        frame: OrdinaryBodyFrame,
         content: &Content,
     ) -> Result<Option<Vec<BodyDraw>>, Fault> {
         let fight = self.station.stage == Stage::Calm && self.station.actors.ridley().is_some();
@@ -80,16 +79,15 @@ impl State {
             return Ok(None);
         };
         let chance = OrdinaryBodyDraw {
-            protection_while_drawn: frame.health.protection_drawn,
-            push_time: frame.her.push_at_draw,
+            protection_while_drawn: frame.protection,
+            push_time: her.push_at_draw,
             timed_special_colour,
             finished_frame_parity: parity,
         };
         if !chance.body_drawn() {
             return Ok(Some(Vec::new()));
         }
-        let draws = frame
-            .her
+        let draws = her
             .body_drawing(camera, self.rotating_view())
             .picture(content)
             .map_err(|missing| Fault::SamusBody(missing.0.figure))?;
