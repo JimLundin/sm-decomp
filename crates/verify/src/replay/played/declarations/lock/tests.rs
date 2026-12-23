@@ -1,4 +1,4 @@
-use super::{Listed, Listing, Origin, PLAYED, Seeds};
+use super::{Listed, Origin, PLAYED, Seeds};
 use crate::replay::result::Outcome;
 
 fn committed() -> (std::path::PathBuf, String) {
@@ -7,12 +7,103 @@ fn committed() -> (std::path::PathBuf, String) {
     (root.to_path_buf(), text)
 }
 
-type Fault = fn(&mut Listing) -> Option<()>;
+#[derive(Clone, Copy)]
+enum Fault {
+    UnknownRow,
+    Longer,
+    Shorter,
+    PastAdjacentRows,
+    LaterSeed,
+    LaterLastFrame,
+    OtherOrigin,
+    NoDependency,
+    LaterBoundary,
+    CompletedAtRefusal,
+}
+
+impl core::fmt::Debug for Fault {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        formatter.write_str(match self {
+            Self::UnknownRow => "a row not in the lock",
+            Self::Longer => "one more cut held",
+            Self::Shorter => "one fewer cut held",
+            Self::PastAdjacentRows => "an end past the rows played back to back",
+            Self::LaterSeed => "the seed's frame one later",
+            Self::LaterLastFrame => "the last frame held one later",
+            Self::OtherOrigin => "power-on the other way",
+            Self::NoDependency => "an unsupported outcome with no dependency",
+            Self::LaterBoundary => "a boundary one cut late",
+            Self::CompletedAtRefusal => "a completed outcome at an unsupported boundary",
+        })
+    }
+}
+
+impl Fault {
+    fn plant(self, mut file: Listed, index: usize) -> Option<Listed> {
+        let run = file.run.get_mut(index)?;
+        match self {
+            Self::UnknownRow => run.row = format!("{}-NONE", run.row),
+            Self::Longer => shift(&mut run.held, 1)?,
+            Self::Shorter => run.held = run.held.checked_sub(1)?,
+            Self::PastAdjacentRows => shift(&mut run.end, 1_000_000)?,
+            Self::LaterSeed => shift(&mut run.seed_frame, 1)?,
+            Self::LaterLastFrame => {
+                let [_, last] = run.frames.as_mut()?;
+                shift(last, 1)?;
+            }
+            Self::OtherOrigin => run.origin = other_origin(run.origin),
+            Self::NoDependency => unsupported_dependency(&mut run.outcome)?.clear(),
+            Self::LaterBoundary => {
+                let cut = boundary(&mut run.outcome)?;
+                shift(cut, 1)?;
+            }
+            Self::CompletedAtRefusal => run.outcome = completed_refusal(&run.outcome)?,
+        }
+        Some(file)
+    }
+}
+
+const fn other_origin(origin: Origin) -> Origin {
+    match origin {
+        Origin::PowerOn => Origin::Seeded,
+        Origin::Seeded => Origin::PowerOn,
+    }
+}
+
+const fn unsupported_dependency(outcome: &mut Outcome) -> Option<&mut String> {
+    match outcome {
+        Outcome::Unsupported { dependency, .. } => Some(dependency),
+        Outcome::Difference { .. }
+        | Outcome::CheckpointFailure { .. }
+        | Outcome::DataFailure { .. }
+        | Outcome::Pass => None,
+    }
+}
+
+const fn completed_refusal(outcome: &Outcome) -> Option<Outcome> {
+    match outcome {
+        Outcome::Unsupported { .. } => Some(Outcome::Pass),
+        Outcome::Difference { .. }
+        | Outcome::CheckpointFailure { .. }
+        | Outcome::DataFailure { .. }
+        | Outcome::Pass => None,
+    }
+}
+
+const fn boundary(outcome: &mut Outcome) -> Option<&mut u64> {
+    match outcome {
+        Outcome::Difference { cut, .. }
+        | Outcome::CheckpointFailure { cut }
+        | Outcome::Unsupported { cut: Some(cut), .. }
+        | Outcome::DataFailure { cut: Some(cut), .. } => Some(cut),
+        Outcome::Pass
+        | Outcome::Unsupported { cut: None, .. }
+        | Outcome::DataFailure { cut: None, .. } => None,
+    }
+}
 
 fn faulted(text: &str, index: usize, fault: Fault) -> Option<Listed> {
-    let mut file = Listed::parse(text).unwrap();
-    fault(file.run.get_mut(index)?)?;
-    Some(file)
+    fault.plant(Listed::parse(text).unwrap(), index)
 }
 
 fn shift(value: &mut u64, by: u64) -> Option<()> {
@@ -34,64 +125,24 @@ fn the_committed_runs_agree_with_the_lock() {
     );
     let count = Listed::parse(&text).unwrap().run.len();
     assert_eq!(runs.as_ref().map(Vec::len), Ok(count));
-    let faults: [(&str, Fault); 10] = [
-        ("a row not in the lock", |run| {
-            run.row = format!("{}-NONE", run.row);
-            Some(())
-        }),
-        ("one more cut held", |run| shift(&mut run.held, 1)),
-        ("one fewer cut held", |run| {
-            run.held = run.held.checked_sub(1)?;
-            Some(())
-        }),
-        ("an end past the rows played back to back", |run| {
-            shift(&mut run.end, 1_000_000)
-        }),
-        ("the seed's frame one later", |run| {
-            shift(&mut run.seed_frame, 1)
-        }),
-        ("the last frame held one later", |run| {
-            let [_, last] = run.frames.as_mut()?;
-            shift(last, 1)
-        }),
-        ("power-on the other way", |run| {
-            run.origin = match run.origin {
-                Origin::PowerOn => Origin::Seeded,
-                Origin::Seeded => Origin::PowerOn,
-            };
-            Some(())
-        }),
-        ("an unsupported outcome with no dependency", |run| {
-            let Outcome::Unsupported { dependency, .. } = &mut run.outcome else {
-                return None;
-            };
-            dependency.clear();
-            Some(())
-        }),
-        ("a boundary one cut late", |run| match &mut run.outcome {
-            Outcome::Difference { cut, .. }
-            | Outcome::CheckpointFailure { cut }
-            | Outcome::Unsupported { cut: Some(cut), .. }
-            | Outcome::DataFailure { cut: Some(cut), .. } => shift(cut, 1),
-            Outcome::Pass
-            | Outcome::Unsupported { cut: None, .. }
-            | Outcome::DataFailure { cut: None, .. } => None,
-        }),
-        ("a completed outcome at an unsupported boundary", |run| {
-            if !matches!(run.outcome, Outcome::Unsupported { .. }) {
-                return None;
-            }
-            run.outcome = Outcome::Pass;
-            Some(())
-        }),
-    ];
-    for (fault, plant) in faults {
+    for fault in [
+        Fault::UnknownRow,
+        Fault::Longer,
+        Fault::Shorter,
+        Fault::PastAdjacentRows,
+        Fault::LaterSeed,
+        Fault::LaterLastFrame,
+        Fault::OtherOrigin,
+        Fault::NoDependency,
+        Fault::LaterBoundary,
+        Fault::CompletedAtRefusal,
+    ] {
         let planted: Vec<(usize, Listed)> = (0..count)
-            .filter_map(|index| Some((index, faulted(&text, index, plant)?)))
+            .filter_map(|index| Some((index, faulted(&text, index, fault)?)))
             .collect();
-        assert!(!planted.is_empty(), "{fault} fits no run");
+        assert!(!planted.is_empty(), "{fault:?} fits no run");
         for (index, mutation) in planted {
-            assert!(listed(mutation).is_err(), "run {index}: {fault}");
+            assert!(listed(mutation).is_err(), "run {index}: {fault:?}");
         }
     }
     let mut other = Listed::parse(&text).unwrap();
