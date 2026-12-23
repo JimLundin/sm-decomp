@@ -9,7 +9,7 @@ use sound::{MusicReply, MusicRequest};
 use crate::fade_rhythm::Rules;
 use crate::flight::drawing::{DrawnSprite, drawn};
 use crate::flight::sprites::{advance_vortex, drift, rush};
-use crate::flight::stages::{StageEvents, advance};
+use crate::flight::stages::StageEvents;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RandomDraws {
@@ -95,7 +95,7 @@ impl Flight {
             typed,
             music: requests,
             music_sample,
-        } = advance(state, &self.scene, music, self.rules);
+        } = state.advance_stage(&self.scene, music, self.rules);
         if state.stage == FlightStage::RushingIn {
             rush(&mut state.sprites, &mut state.pose.scroll);
         }

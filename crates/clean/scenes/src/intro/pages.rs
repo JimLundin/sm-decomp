@@ -24,7 +24,7 @@ pub(crate) fn page_five_begins(
     report: &mut IntroReport,
 ) {
     state.stage = IntroStage::ToText;
-    begin_page(state, PageScript::Five, content);
+    state.begin_page(PageScript::Five, content);
     dissolve_begins(state, content, &content.text, report);
 }
 
@@ -35,26 +35,9 @@ pub(crate) fn press_turns_the_page(
 ) {
     state.stage = IntroStage::Text;
     report.events.push(IntroEvent::TextCleared);
-    begin_page(state, PageScript::Six, content);
+    state.begin_page(PageScript::Six, content);
     state.eyes = Some(ScriptPlace::start(EyesScript::Staring));
     report.music.push(MusicRequest::stop());
-}
-
-pub(crate) const fn begin_page(state: &mut IntroState, page: PageScript, content: &IntroContent) {
-    place_page(state, page);
-    caret_at_home(state, content);
-}
-
-pub(crate) const fn place_page(state: &mut IntroState, page: PageScript) {
-    state.page = Some(ScriptPlace::start(page));
-    state.click = ClickTurn::Off;
-}
-
-pub(crate) const fn caret_at_home(state: &mut IntroState, content: &IntroContent) {
-    state.caret = Some(Caret {
-        place: content.caret_home,
-        script: ScriptPlace::start(CaretScript::Steady),
-    });
 }
 
 pub(crate) fn take_signal(
@@ -75,27 +58,16 @@ pub(crate) fn take_signal(
             IntroStage::PageFourPending,
             report,
         ),
-        Signal::WaitForPress => page_waits(state, IntroStage::WaitingForPress),
-        Signal::WaitForPressThenFight => page_waits(state, IntroStage::PageOneWaits),
-        Signal::WaitForDiscovery => page_waits(state, IntroStage::PageTwoWaits),
-        Signal::WaitForDelivery => page_waits(state, IntroStage::PageThreeWaits),
-        Signal::WaitForExamination => page_waits(state, IntroStage::PageFourWaits),
-        Signal::CaretBlinks => caret_blinks(state),
+        Signal::WaitForPress => state.page_waits(IntroStage::WaitingForPress),
+        Signal::WaitForPressThenFight => state.page_waits(IntroStage::PageOneWaits),
+        Signal::WaitForDiscovery => state.page_waits(IntroStage::PageTwoWaits),
+        Signal::WaitForDelivery => state.page_waits(IntroStage::PageThreeWaits),
+        Signal::WaitForExamination => state.page_waits(IntroStage::PageFourWaits),
+        Signal::CaretBlinks => state.caret_blinks(),
         Signal::Finish => {
             state.stage = IntroStage::FadingOut;
             state.fade = rules.rhythm;
         }
-    }
-}
-
-const fn page_waits(state: &mut IntroState, wait: IntroStage) {
-    state.stage = wait;
-    caret_blinks(state);
-}
-
-const fn caret_blinks(state: &mut IntroState) {
-    if let Some(caret) = &mut state.caret {
-        caret.script = ScriptPlace::start(CaretScript::Blinking);
     }
 }
 
@@ -159,4 +131,34 @@ pub(crate) fn letters_glow(state: &mut IntroState, report: &mut IntroReport) {
             ..glow
         })
     });
+}
+
+impl IntroState {
+    pub(crate) const fn begin_page(&mut self, page: PageScript, content: &IntroContent) {
+        self.place_page(page);
+        self.caret_at_home(content);
+    }
+
+    pub(crate) const fn place_page(&mut self, page: PageScript) {
+        self.page = Some(ScriptPlace::start(page));
+        self.click = ClickTurn::Off;
+    }
+
+    pub(crate) const fn caret_at_home(&mut self, content: &IntroContent) {
+        self.caret = Some(Caret {
+            place: content.caret_home,
+            script: ScriptPlace::start(CaretScript::Steady),
+        });
+    }
+
+    const fn page_waits(&mut self, wait: IntroStage) {
+        self.stage = wait;
+        self.caret_blinks();
+    }
+
+    const fn caret_blinks(&mut self) {
+        if let Some(caret) = &mut self.caret {
+            caret.script = ScriptPlace::start(CaretScript::Blinking);
+        }
+    }
 }

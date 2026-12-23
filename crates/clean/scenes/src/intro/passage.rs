@@ -5,7 +5,6 @@ use types::{Pair, Px};
 
 use crate::intro::content::IntroContent;
 use crate::intro::dissolve::{Crossing, dissolve_begins};
-use crate::intro::pages::begin_page;
 use crate::intro::report::{IntroEvent, IntroReport, PictureLayout, TextTiles};
 
 const CARET_OFFSCREEN: Pair<Px> = Pair {
@@ -49,7 +48,7 @@ pub(crate) fn text_returns(
         ReturnPage::Four => (Crossing::OutOfDelivery, PageScript::Four),
     };
     state.stage = crossing.stage();
-    begin_page(state, next_page, content);
+    state.begin_page(next_page, content);
     report.events.extend([
         IntroEvent::Layout(PictureLayout::SplitBlend),
         IntroEvent::TextUpdates(TextTiles::Resumed),
