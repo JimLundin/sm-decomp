@@ -10,12 +10,12 @@ fn every_registered_room_has_one_place() {
         let label = ROOMS.name(room.0).unwrap();
         assert_eq!(key(room).and_then(id), Some(room), "{label}");
     }
-    for (place, &(_, pointer)) in PLACES.iter().enumerate() {
+    for (place, entry) in PLACES.iter().enumerate() {
         assert!(
             PLACES
                 .iter()
                 .take(place)
-                .all(|&(_, other)| other != pointer)
+                .all(|previous| previous.address != entry.address)
         );
     }
 }
@@ -24,9 +24,15 @@ fn every_registered_room_has_one_place() {
 fn every_registered_doorway_and_tileset_has_one_place() {
     for id in REGISTERED_DOORWAYS.ids() {
         let label = REGISTERED_DOORWAYS.name(id.0).unwrap();
-        let places: Vec<_> = DOORWAYS.iter().filter(|&&(known, _)| known == id).collect();
+        let places: Vec<_> = DOORWAYS.iter().filter(|entry| entry.id == id).collect();
         assert_eq!(places.len(), 1, "{label}");
-        assert_eq!(doorway(RomAddress::new(DOOR_BANK, places[0].1)), Some(id));
+        assert_eq!(
+            doorway(RomAddress::new(
+                DOOR_BANK,
+                places.first().expect(label).address
+            )),
+            Some(id)
+        );
     }
     assert_eq!(DOORWAYS.len(), REGISTERED_DOORWAYS.names().len());
     for id in REGISTERED_TILESETS.ids() {
@@ -36,7 +42,7 @@ fn every_registered_doorway_and_tileset_has_one_place() {
         assert_eq!(
             TILESETS
                 .iter()
-                .filter(|&&(_, known)| Some(known) == index)
+                .filter(|entry| Some(entry.address) == index)
                 .count(),
             1
         );
@@ -111,8 +117,8 @@ fn every_loaded_doorway_preserves_its_arrival_content() {
     let cartridge = crate::rom::required_rom();
     let image = cartridge.lorom();
     let world = import(image, &LOADED).unwrap();
-    for (id, pointer) in DOORWAYS {
-        let header = image.read(RomAddress::new(DOOR_BANK, pointer), 10).unwrap();
+    for NativeLocation { id, address } in DOORWAYS {
+        let header = image.read(RomAddress::new(DOOR_BANK, address), 10).unwrap();
         let held = world.doorway(id).unwrap().arrival;
         assert_eq!(held.spawn, None, "{id:?}: authored spawn");
         let direction = match held.way {
@@ -213,10 +219,11 @@ fn a_condition_names_progress_terms_and_refuses_what_has_no_id() {
         condition(room, room::Condition::Door(RomAddress::new(0x83, 0x8000))),
         Err(room_refusal(room, "doorway condition", Why::Unknown))
     );
-    let through = RomAddress::new(DOOR_BANK, DOORWAYS[0].1);
+    let first = DOORWAYS.first().expect("first registered doorway");
+    let through = RomAddress::new(DOOR_BANK, first.address);
     assert_eq!(
         condition(room, room::Condition::Door(through)),
-        Ok(world::Condition::EnteredBy(DOORWAYS[0].0))
+        Ok(world::Condition::EnteredBy(first.id))
     );
 }
 
@@ -321,7 +328,10 @@ fn imported_room_lighting_survives_unrelated_header_flags() {
             cartridge.lorom(),
             CERES_ELEVATOR_ROOM,
             room,
-            (&mut BTreeMap::new(), &mut EnemySheets::new()),
+            &mut ImportedWorld {
+                doorways: BTreeMap::new(),
+                enemy_sheets: EnemySheets::new(),
+            },
         )
         .unwrap()
     };
@@ -361,7 +371,10 @@ fn a_version_short_of_blocks_or_scroll_areas_or_with_unknown_setup_code_is_refus
         change(&mut state);
         version(
             cartridge.lorom(),
-            (id, decoded.size),
+            VersionSource {
+                room: id,
+                size: decoded.size,
+            },
             state,
             &mut EnemySheets::new(),
         )
@@ -389,7 +402,7 @@ fn a_version_short_of_blocks_or_scroll_areas_or_with_unknown_setup_code_is_refus
 fn each_doorway_names_the_rule_its_door_code_runs() {
     let cartridge = crate::rom::required_rom();
     let world = import(cartridge.lorom(), &LOADED).unwrap();
-    for &(id, _) in &DOORWAYS {
+    for NativeLocation { id, .. } in DOORWAYS {
         let rule = world.doorway(id).map(|doorway| doorway.rule);
         let expected = match id {
             ELEVATOR_TO_FALLING_TILE => DoorRule::FromCeresElevatorShaft,
@@ -398,7 +411,8 @@ fn each_doorway_names_the_rule_its_door_code_runs() {
         };
         assert_eq!(rule, Some(expected), "{:?}", doorway_name(id));
     }
-    let header = RomAddress::new(DOOR_BANK, DOORWAYS[0].1);
+    let first = DOORWAYS.first().expect("first registered doorway");
+    let header = RomAddress::new(DOOR_BANK, first.address);
     assert_eq!(
         door_rule(Reader::new(cartridge.lorom(), "test door rule"), header),
         Ok(DoorRule::Nothing)

@@ -33,85 +33,96 @@ use data::room::{DOOR_BANK, RoomKey, Screens};
 use rooms::loader::{RoomId, TilesetId};
 use types::DoorwayId;
 
-const PLACES: [(RoomId, u16); 10] = [
-    (MORPH_BALL_ROOM, 0x9e9f),
-    (CERES_ELEVATOR_ROOM, 0xdf45),
-    (FALLING_TILE_ROOM, 0xdf8d),
-    (MAGNET_STAIRS_ROOM, 0xdfd7),
-    (DEAD_SCIENTIST_ROOM, 0xe021),
-    (ESCAPE_ROOM_58, 0xe06b),
-    (CERES_RIDLEY_ROOM, 0xe0b5),
-    (GREEN_HILL_ZONE, 0x9e52),
-    (CONSTRUCTION_ZONE, 0x9f11),
-    (BLUE_BRINSTAR_ELEVATOR_ROOM, 0x97b5),
+struct NativeLocation<Id, Address> {
+    id: Id,
+    address: Address,
+}
+
+impl<Id, Address> NativeLocation<Id, Address> {
+    const fn new(id: Id, address: Address) -> Self {
+        Self { id, address }
+    }
+}
+
+const PLACES: [NativeLocation<RoomId, u16>; 10] = [
+    NativeLocation::new(MORPH_BALL_ROOM, 0x9e9f),
+    NativeLocation::new(CERES_ELEVATOR_ROOM, 0xdf45),
+    NativeLocation::new(FALLING_TILE_ROOM, 0xdf8d),
+    NativeLocation::new(MAGNET_STAIRS_ROOM, 0xdfd7),
+    NativeLocation::new(DEAD_SCIENTIST_ROOM, 0xe021),
+    NativeLocation::new(ESCAPE_ROOM_58, 0xe06b),
+    NativeLocation::new(CERES_RIDLEY_ROOM, 0xe0b5),
+    NativeLocation::new(GREEN_HILL_ZONE, 0x9e52),
+    NativeLocation::new(CONSTRUCTION_ZONE, 0x9f11),
+    NativeLocation::new(BLUE_BRINSTAR_ELEVATOR_ROOM, 0x97b5),
 ];
 
 const ROOM_BANK: u8 = 0x8f;
 
-const DOORWAYS: [(DoorwayId, u16); 13] = [
-    (MORPH_BALL_TO_GREEN_HILL, 0x8e9e),
-    (MORPH_BALL_TO_CONSTRUCTION, 0x8eaa),
-    (MORPH_BALL_TO_ELEVATOR, 0x8eb6),
-    (ELEVATOR_TO_FALLING_TILE, 0xab4c),
-    (FALLING_TILE_TO_ELEVATOR, 0xab58),
-    (FALLING_TILE_TO_MAGNET_STAIRS, 0xab64),
-    (MAGNET_STAIRS_TO_FALLING_TILE, 0xab70),
-    (MAGNET_STAIRS_TO_DEAD_SCIENTIST, 0xab7c),
-    (DEAD_SCIENTIST_TO_MAGNET_STAIRS, 0xab88),
-    (DEAD_SCIENTIST_TO_ESCAPE_58, 0xab94),
-    (ESCAPE_58_TO_DEAD_SCIENTIST, 0xaba0),
-    (ESCAPE_58_TO_RIDLEY, 0xabac),
-    (RIDLEY_TO_ESCAPE_58, 0xabb8),
+const DOORWAYS: [NativeLocation<DoorwayId, u16>; 13] = [
+    NativeLocation::new(MORPH_BALL_TO_GREEN_HILL, 0x8e9e),
+    NativeLocation::new(MORPH_BALL_TO_CONSTRUCTION, 0x8eaa),
+    NativeLocation::new(MORPH_BALL_TO_ELEVATOR, 0x8eb6),
+    NativeLocation::new(ELEVATOR_TO_FALLING_TILE, 0xab4c),
+    NativeLocation::new(FALLING_TILE_TO_ELEVATOR, 0xab58),
+    NativeLocation::new(FALLING_TILE_TO_MAGNET_STAIRS, 0xab64),
+    NativeLocation::new(MAGNET_STAIRS_TO_FALLING_TILE, 0xab70),
+    NativeLocation::new(MAGNET_STAIRS_TO_DEAD_SCIENTIST, 0xab7c),
+    NativeLocation::new(DEAD_SCIENTIST_TO_MAGNET_STAIRS, 0xab88),
+    NativeLocation::new(DEAD_SCIENTIST_TO_ESCAPE_58, 0xab94),
+    NativeLocation::new(ESCAPE_58_TO_DEAD_SCIENTIST, 0xaba0),
+    NativeLocation::new(ESCAPE_58_TO_RIDLEY, 0xabac),
+    NativeLocation::new(RIDLEY_TO_ESCAPE_58, 0xabb8),
 ];
 
-const TILESETS: [(TilesetId, TilesetIndex); 7] = [
-    (BRINSTAR, TilesetIndex(6)),
-    (CERES, TilesetIndex(15)),
-    (CERES_ESCAPE, TilesetIndex(16)),
-    (CERES_ELEVATOR, TilesetIndex(17)),
-    (CERES_ELEVATOR_ESCAPE, TilesetIndex(18)),
-    (CERES_RIDLEY, TilesetIndex(19)),
-    (CERES_RIDLEY_ESCAPE, TilesetIndex(20)),
+const TILESETS: [NativeLocation<TilesetId, TilesetIndex>; 7] = [
+    NativeLocation::new(BRINSTAR, TilesetIndex(6)),
+    NativeLocation::new(CERES, TilesetIndex(15)),
+    NativeLocation::new(CERES_ESCAPE, TilesetIndex(16)),
+    NativeLocation::new(CERES_ELEVATOR, TilesetIndex(17)),
+    NativeLocation::new(CERES_ELEVATOR_ESCAPE, TilesetIndex(18)),
+    NativeLocation::new(CERES_RIDLEY, TilesetIndex(19)),
+    NativeLocation::new(CERES_RIDLEY_ESCAPE, TilesetIndex(20)),
 ];
 
 #[must_use]
 pub fn key(id: RoomId) -> Option<RoomKey> {
     PLACES
         .iter()
-        .find(|(known, _)| *known == id)
-        .map(|&(_, pointer)| RoomKey::from_room_pointer(pointer))
+        .find(|entry| entry.id == id)
+        .map(|entry| RoomKey::from_room_pointer(entry.address))
 }
 
 #[must_use]
 pub fn id(key: RoomKey) -> Option<RoomId> {
     PLACES
         .iter()
-        .find(|(_, pointer)| RoomKey::from_room_pointer(*pointer) == key)
-        .map(|&(id, _)| id)
+        .find(|entry| RoomKey::from_room_pointer(entry.address) == key)
+        .map(|entry| entry.id)
 }
 
 #[must_use]
 pub fn tileset_index(id: TilesetId) -> Option<TilesetIndex> {
     TILESETS
         .iter()
-        .find(|(known, _)| *known == id)
-        .map(|&(_, index)| index)
+        .find(|entry| entry.id == id)
+        .map(|entry| entry.address)
 }
 
 #[must_use]
 pub fn doorway(at: RomAddress) -> Option<DoorwayId> {
     DOORWAYS
         .iter()
-        .find(|(_, pointer)| RomAddress::new(DOOR_BANK, *pointer) == at)
-        .map(|&(doorway, _)| doorway)
+        .find(|entry| RomAddress::new(DOOR_BANK, entry.address) == at)
+        .map(|entry| entry.id)
 }
 
 #[must_use]
 pub fn doorway_pointer(door: DoorwayId) -> Option<u16> {
     DOORWAYS
         .iter()
-        .find(|(id, _)| *id == door)
-        .map(|&(_, pointer)| pointer)
+        .find(|entry| entry.id == door)
+        .map(|entry| entry.address)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -136,22 +147,26 @@ fn decode(rom: Lorom<'_>, id: RoomId) -> Result<room::Room, Refused> {
     room::decode(rom, key).map_err(|error| error.in_record(&format!("world room {}", id.0)))
 }
 
+struct ImportedWorld {
+    enemy_sheets: EnemySheets,
+    doorways: BTreeMap<DoorwayId, Doorway>,
+}
+
 pub fn import(rom: Lorom<'_>, ids: &[RoomId]) -> Result<World, Refused> {
-    let mut doorways = BTreeMap::new();
-    let mut enemy_sheets = EnemySheets::new();
+    let mut imported = ImportedWorld {
+        doorways: BTreeMap::new(),
+        enemy_sheets: EnemySheets::new(),
+    };
     let rooms = ids
         .iter()
-        .map(|&id| {
-            from_decoded(
-                rom,
-                id,
-                decode(rom, id)?,
-                (&mut doorways, &mut enemy_sheets),
-            )
-        })
+        .map(|&id| from_decoded(rom, id, decode(rom, id)?, &mut imported))
         .collect::<Result<Vec<_>, _>>()?;
-    World::with_enemy_sheets(rooms, doorways.into_values().collect(), enemy_sheets)
-        .map_err(|error| Refused::new(&format!("world {error:?}"), Why::Layout))
+    World::with_enemy_sheets(
+        rooms,
+        imported.doorways.into_values().collect(),
+        imported.enemy_sheets,
+    )
+    .map_err(|error| Refused::new(&format!("world {error:?}"), Why::Layout))
 }
 
 fn door_header(rom: Lorom<'_>, list: &room::DoorList, place: usize) -> Option<RomAddress> {
@@ -207,7 +222,7 @@ fn from_decoded(
     rom: Lorom<'_>,
     id: RoomId,
     decoded: room::Room,
-    (doorways, enemy_sheets): (&mut BTreeMap<DoorwayId, Doorway>, &mut EnemySheets),
+    imported: &mut ImportedWorld,
 ) -> Result<Room, Refused> {
     let mut doors = decoded
         .doors
@@ -225,7 +240,7 @@ fn from_decoded(
                 let doorway = doorway(at).ok_or_else(|| {
                     room_refusal(id, &format!("door {place} doorway"), Why::Unknown)
                 })?;
-                let _ = doorways.insert(
+                let _ = imported.doorways.insert(
                     doorway,
                     Doorway {
                         id: doorway,
@@ -256,17 +271,21 @@ fn from_decoded(
             })
         })
         .collect::<Result<Vec<_>, _>>()?;
+    let source = VersionSource {
+        room: id,
+        size: decoded.size,
+    };
     let mut conditional = decoded
         .conditional
         .into_iter()
         .map(|entry| {
             Ok(Conditional {
                 condition: condition(id, entry.condition)?,
-                version: version(rom, (id, decoded.size), entry.state, enemy_sheets)?,
+                version: version(rom, source, entry.state, &mut imported.enemy_sheets)?,
             })
         })
         .collect::<Result<Vec<_>, _>>()?;
-    let mut default = version(rom, (id, decoded.size), decoded.default, enemy_sheets)?;
+    let mut default = version(rom, source, decoded.default, &mut imported.enemy_sheets)?;
     let width = usize::from(decoded.size.blocks_across());
     for (place, version) in conditional
         .iter_mut()
@@ -347,17 +366,23 @@ fn condition(room: RoomId, condition: room::Condition) -> Result<world::Conditio
     }
 }
 
+#[derive(Clone, Copy)]
+struct VersionSource {
+    room: RoomId,
+    size: Screens,
+}
+
 fn version(
     image: Lorom<'_>,
-    (room, size): (RoomId, Screens),
+    VersionSource { room, size }: VersionSource,
     state: RoomState,
     enemy_sheets: &mut EnemySheets,
 ) -> Result<Version, Refused> {
     let index = TilesetIndex(state.tileset);
     let tileset = TILESETS
         .iter()
-        .find(|(_, known)| *known == index)
-        .map(|&(id, _)| id)
+        .find(|entry| entry.address == index)
+        .map(|entry| entry.id)
         .ok_or_else(|| room_refusal(room, "tileset", Why::Unknown))?;
     let back = match state.layers.layer2 {
         Some(_) => Back::Level,
