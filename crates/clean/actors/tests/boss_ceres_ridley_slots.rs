@@ -21,6 +21,7 @@ use actors::bosses::ridley::picture_program::{PictureProgramKind, PictureProgres
 use actors::bosses::ridley::tail::flight::{FlightTail, SwingPace, SwishRuns};
 use actors::bosses::ridley::waking::{RidleyContent, RoarWait};
 use actors::bosses::ridley::{CeresRidley, RidleyFrame, RidleyRun};
+use actors::clock::ActorClock;
 use actors::colour::PaletteOwners;
 use actors::door::phase::Phase;
 use actors::door::{CeresDoor, DoorKind, DoorProgram, DoorVariant};
@@ -366,6 +367,35 @@ fn a_lights_only_head_steps_its_lights() {
     assert_eq!(actors.head(), Some(&HeadActor::Lights));
 }
 
+#[derive(Clone, Copy)]
+enum ShaftSupport {
+    Neither,
+    WithoutRotation,
+    WithRotation,
+    Either,
+}
+
+impl ShaftSupport {
+    const fn expected(self, rotation: types::Membership) -> types::Membership {
+        use types::Membership::{Absent, Present};
+        match self {
+            Self::Neither => Absent,
+            Self::WithoutRotation => match rotation {
+                Absent => Present,
+                Present => Absent,
+            },
+            Self::WithRotation => rotation,
+            Self::Either => Present,
+        }
+    }
+}
+
+struct ShaftCase {
+    roster: Vec<StationActor>,
+    before_escape: ShaftSupport,
+    escape: ShaftSupport,
+}
+
 #[test]
 fn shaft_support_follows_stage_overlay_and_mounted_vents() {
     use types::Membership::{Absent, Present};
@@ -381,33 +411,44 @@ fn shaft_support_follows_stage_overlay_and_mounted_vents() {
         },
     };
     let cases = [
-        (vec![ordinary_door()], [Present, Absent], [Present, Absent]),
-        (
-            vec![head(&HeadActor::Lights)],
-            [Present, Absent],
-            [Absent, Absent],
-        ),
-        (
-            vec![head(&overlay())],
-            [Present, Present],
-            [Absent, Present],
-        ),
-        (
-            vec![
+        ShaftCase {
+            roster: vec![ordinary_door()],
+            before_escape: ShaftSupport::WithoutRotation,
+            escape: ShaftSupport::WithoutRotation,
+        },
+        ShaftCase {
+            roster: vec![head(&HeadActor::Lights)],
+            before_escape: ShaftSupport::WithoutRotation,
+            escape: ShaftSupport::Neither,
+        },
+        ShaftCase {
+            roster: vec![head(&overlay())],
+            before_escape: ShaftSupport::Either,
+            escape: ShaftSupport::WithRotation,
+        },
+        ShaftCase {
+            roster: vec![
                 head(&overlay()),
                 StationActor::Room(RoomActor::MountedVent(MOUNTED)),
             ],
-            [Absent, Absent],
-            [Absent, Present],
-        ),
+            before_escape: ShaftSupport::Neither,
+            escape: ShaftSupport::WithRotation,
+        },
     ];
-    for (roster, before_escape, escape) in cases {
+    for ShaftCase {
+        roster,
+        before_escape,
+        escape,
+    } in cases
+    {
         let actors = StationActors::new(roster).unwrap();
-        for (stage, [without_rotation, with_rotation]) in [
-            (Stage::Calm, before_escape),
-            (Stage::Getaway, before_escape),
-            (Stage::Escape, escape),
-        ] {
+        for stage in [Stage::Calm, Stage::Getaway, Stage::Escape] {
+            let support = match stage {
+                Stage::Calm | Stage::Getaway => before_escape,
+                Stage::Escape => escape,
+            };
+            let without_rotation = support.expected(Absent);
+            let with_rotation = support.expected(Present);
             assert_eq!(
                 actors.accepts_shaft(stage, None),
                 without_rotation == Present,
@@ -981,6 +1022,16 @@ fn the_first_steam_touch_wins_in_slot_order() {
     assert_eq!(later.hit, None);
 }
 
+fn shaking_vent(vent: MountedVent, shake: u16) -> StationActor {
+    StationActor::Room(RoomActor::MountedVent(MountedVent {
+        clock: ActorClock {
+            count: vent.clock.count,
+            shake,
+        },
+        ..vent
+    }))
+}
+
 #[test]
 fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
     let content = vent_fixture::vent_content();
@@ -1006,16 +1057,13 @@ fn mounted_vent_pictures_use_the_actual_slot_and_visits() {
     let mut actors = StationActors::new(vec![
         head(&overlay()),
         StationActor::Room(RoomActor::Vent(puff)),
-        StationActor::Room(RoomActor::MountedVent(MountedVent::new(outside))),
+        shaking_vent(MountedVent::new(outside), 1),
         ordinary_door(),
-        StationActor::Room(RoomActor::MountedVent(MountedVent::new(puff))),
-        StationActor::Room(RoomActor::MountedVent(MountedVent::new(clipped))),
-        StationActor::Room(RoomActor::MountedVent(MOUNTED)),
+        shaking_vent(MountedVent::new(puff), 2),
+        shaking_vent(MountedVent::new(clipped), 1),
+        shaking_vent(MOUNTED, 1),
     ])
     .unwrap();
-    for (at, shake) in [(2, 1), (4, 2), (5, 1), (6, 1)] {
-        actors.mounted_vent_mut(slot(at)).unwrap().clock.shake = shake;
-    }
     let mut frame = advance(&mut actors, &start());
     let overlay = (frame.overlay.unwrap(), 0);
     let draw_camera = Pair {
