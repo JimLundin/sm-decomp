@@ -285,7 +285,29 @@ pub struct ColourWrite(pub u8);
 const COLOUR_INTENSITY: u8 = 0x1F;
 const COLOUR_SELECTS: [u8; 3] = [0x20, 0x40, 0x80];
 
+pub(crate) enum ColourCoverage {
+    None,
+    Partial,
+    All,
+}
+
 impl ColourWrite {
+    pub(crate) const CLEAR: [Self; 3] = {
+        let [red, green, blue] = COLOUR_SELECTS;
+        [Self(red), Self(green), Self(blue)]
+    };
+
+    pub(crate) fn coverage(writes: [Self; 3]) -> ColourCoverage {
+        let selected = writes.into_iter().fold(0, |mask, Self(bits)| mask | bits);
+        let [red, green, blue] = COLOUR_SELECTS;
+        let all = red | green | blue;
+        match selected & all {
+            0 => ColourCoverage::None,
+            covered if covered == all => ColourCoverage::All,
+            _ => ColourCoverage::Partial,
+        }
+    }
+
     const fn component(self, select: u8, old: u8) -> u8 {
         if self.0 & select == 0 {
             old

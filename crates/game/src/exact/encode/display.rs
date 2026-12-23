@@ -335,7 +335,7 @@ pub(crate) fn setup_zebes(registers: &mut Registers, fixed_colour: &mut [ColourW
         sub_window_mask: Layers::default(),
         ..*registers
     };
-    *fixed_colour = [ColourWrite(0x20), ColourWrite(0x40), ColourWrite(0x80)];
+    *fixed_colour = ColourWrite::CLEAR;
 }
 
 #[cfg(test)]

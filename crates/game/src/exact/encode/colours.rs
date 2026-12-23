@@ -1,4 +1,4 @@
-use crate::state::video::{CgramWord, ColourWrite, FixedColour};
+use crate::state::video::{CgramWord, ColourCoverage, ColourWrite, FixedColour};
 use render::{Colour, PALETTE_SLOTS, Palette};
 
 #[must_use]
@@ -6,14 +6,12 @@ pub fn palette(palette: &Palette) -> [CgramWord; PALETTE_SLOTS] {
     palette.0.map(|colour| CgramWord(colour.bits()))
 }
 
-pub(crate) fn read_palette(
-    words: &[crate::state::video::CgramWord; render::PALETTE_SLOTS],
-) -> Option<render::Palette> {
-    let mut palette = render::Palette([render::Colour::BLACK; render::PALETTE_SLOTS]);
-    for (colour, word) in palette.0.iter_mut().zip(words) {
-        *colour = render::Colour::new(word.0)?;
+pub(crate) fn read_palette(words: &[CgramWord; PALETTE_SLOTS]) -> Option<Palette> {
+    let mut colours = [Colour::BLACK; PALETTE_SLOTS];
+    for (colour, &CgramWord(bits)) in colours.iter_mut().zip(words) {
+        *colour = Colour::new(bits)?;
     }
-    Some(palette)
+    Some(Palette(colours))
 }
 
 #[must_use]
@@ -31,20 +29,14 @@ pub fn fixed(colour: Colour) -> FixedColour {
 pub struct PartialWrite;
 
 pub fn queued(base: FixedColour, writes: [ColourWrite; 3]) -> Result<Option<Colour>, PartialWrite> {
-    let selects = writes
-        .iter()
-        .fold(0, |selects, write| selects | (write.0 & !INTENSITY));
-    match selects {
-        0 => Ok(None),
-        ALL_COMPONENTS => Ok(Some(colour(
+    match ColourWrite::coverage(writes) {
+        ColourCoverage::None => Ok(None),
+        ColourCoverage::All => Ok(Some(colour(
             writes.into_iter().fold(base, FixedColour::with),
         ))),
-        _ => Err(PartialWrite),
+        ColourCoverage::Partial => Err(PartialWrite),
     }
 }
-
-const INTENSITY: u8 = 0x1F;
-const ALL_COMPONENTS: u8 = !INTENSITY;
 
 #[cfg(test)]
 mod tests;
