@@ -1120,10 +1120,7 @@ fn a_missing_logo_hold_names_the_expected_field() {
 #[ignore = "pinned record cache and player ROM"]
 fn flashback_picture_exposes_encounter_draw_and_colours_when_work_resumes() {
     const RECOVERY: u64 = 2_427;
-    const TRANSPARENT_ENCOUNTER_COLOUR: usize = 240;
     const VISIBLE_ENCOUNTER_COLOUR: usize = 241;
-    const UNFETCHED_ENCOUNTER_COLOUR: usize = 254;
-    const DORMANT_OBJ_COLOUR: usize = 129;
 
     let sources = super::super::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
@@ -1135,16 +1132,7 @@ fn flashback_picture_exposes_encounter_draw_and_colours_when_work_resumes() {
     for cut in 1..=RECOVERY {
         let current = rows.record(cut).unwrap();
         if super::intro_picture_boundary(cut).is_some() {
-            let mut changed = current.clone();
-            changed.cgram[TRANSPARENT_ENCOUNTER_COLOUR] ^= 1;
-            changed.cgram[UNFETCHED_ENCOUNTER_COLOUR] ^= 1;
-            changed.cgram[DORMANT_OBJ_COLOUR] ^= 1;
-            let (chunks, _) = changed.oam[..512].as_chunks_mut::<4>();
-            let hidden = chunks
-                .iter_mut()
-                .find(|piece| piece[1] == game::exact::oam::HIDDEN_Y)
-                .unwrap();
-            hidden[2] ^= 1;
+            let mut changed = unsampled_encounter(&current);
             let restored = cut.checked_sub(1);
             let _ = run
                 .fork(cut)
@@ -1187,6 +1175,28 @@ fn flashback_picture_exposes_encounter_draw_and_colours_when_work_resumes() {
         let _ = run.step(cut_observation, None).unwrap();
         previous = current;
     }
+}
+
+fn unsampled_encounter(current: &oracle_record::FrameRecord) -> oracle_record::FrameRecord {
+    const TRANSPARENT_ENCOUNTER_COLOUR: usize = 240;
+    const UNFETCHED_ENCOUNTER_COLOUR: usize = 254;
+    const DORMANT_OBJ_COLOUR: usize = 129;
+
+    let mut changed = current.clone();
+    for slot in [
+        TRANSPARENT_ENCOUNTER_COLOUR,
+        UNFETCHED_ENCOUNTER_COLOUR,
+        DORMANT_OBJ_COLOUR,
+    ] {
+        changed.cgram[slot] ^= 1;
+    }
+    let (chunks, _) = changed.oam[..512].as_chunks_mut::<4>();
+    let hidden = chunks
+        .iter_mut()
+        .find(|piece| piece[1] == game::exact::oam::HIDDEN_Y)
+        .unwrap();
+    hidden[2] ^= 1;
+    changed
 }
 
 fn check_suit_tint(
