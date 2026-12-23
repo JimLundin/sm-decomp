@@ -177,7 +177,10 @@ fn split_dispatch(production: &Production, first: FirstCut<'_>, end: SceneFrame<
             .advance(SceneFrame::SavedArrival(first).into())
             .is_err()
     );
-    assert_eq!(split.save().unwrap(), saved);
+    assert!(
+        split.save().unwrap() == saved,
+        "restoration must preserve the saved checkpoint"
+    );
     let Some(SceneOutputs::FrontEnd(retired)) = split.advance(end.into()).unwrap().scene else {
         panic!("missing retirement")
     };
