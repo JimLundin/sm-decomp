@@ -22,14 +22,25 @@ fn situations() -> Vec<&'static Situation> {
         .collect()
 }
 
-fn every_outcome() -> Vec<(&'static Next, String)> {
+struct Outcome {
+    next: &'static Next,
+    row: String,
+}
+
+fn every_outcome() -> Vec<Outcome> {
     let pad = situations()
         .into_iter()
         .flat_map(|s| s.rows.iter().chain([&s.last]));
     pad.chain(table::MOVES_MET)
         .chain(table::ANIMATION_ENDS)
-        .map(|r| (&r.next, format!("{:?}", r.id)))
-        .chain([(&table::STEP_BLOCKED, "the blocked step's".to_owned())])
+        .map(|r| Outcome {
+            next: &r.next,
+            row: format!("{:?}", r.id),
+        })
+        .chain([Outcome {
+            next: &table::STEP_BLOCKED,
+            row: "the blocked step's".to_owned(),
+        }])
         .collect()
 }
 
@@ -40,7 +51,7 @@ fn a_crouch_and_a_morph_lower_her_by_their_distances() {
         morph_lowers: px(Wrapping(11)),
         ..MovementRules::default()
     };
-    for (next, row) in every_outcome() {
+    for Outcome { next, row } in every_outcome() {
         let lowered = next.lower.map(|by| adjusted.lowers(by));
         let expected = match next.action {
             Some(Crouching) => Some(adjusted.crouch_lowers),
@@ -273,7 +284,12 @@ fn moments() -> Vec<Moment> {
         .collect()
 }
 
-fn tie(s: &'static Situation, pose: Pose, moment: &Moment) -> Option<(Vec<RowId>, String)> {
+struct Tie {
+    rows: Vec<RowId>,
+    example: String,
+}
+
+fn tie(s: &'static Situation, pose: Pose, moment: &Moment) -> Option<Tie> {
     let reading = Reading {
         moment,
         pose,
@@ -298,10 +314,13 @@ fn tie(s: &'static Situation, pose: Pose, moment: &Moment) -> Option<(Vec<RowId>
         "{:?} rows {tied:?} are left, e.g. {pose:?} {moment:?}",
         pose.action
     );
-    Some((tied, line))
+    Some(Tie {
+        rows: tied,
+        example: line,
+    })
 }
 
-fn ties(s: &'static Situation) -> Vec<(Vec<RowId>, String)> {
+fn ties(s: &'static Situation) -> Vec<Tie> {
     let pads = pads(s);
     let moments: Vec<Moment> = moments()
         .into_iter()
@@ -318,22 +337,23 @@ fn ties(s: &'static Situation) -> Vec<(Vec<RowId>, String)> {
 
 #[test]
 fn every_tie_is_decided() {
-    let failures = situations().into_iter().flat_map(ties).fold(
-        Vec::<(Vec<RowId>, String)>::new(),
-        |mut failures, found| {
-            if !failures.iter().any(|failure| failure.0 == found.0) {
-                failures.push(found);
-            }
-            failures
-        },
-    );
+    let failures =
+        situations()
+            .into_iter()
+            .flat_map(ties)
+            .fold(Vec::<Tie>::new(), |mut failures, found| {
+                if !failures.iter().any(|failure| failure.rows == found.rows) {
+                    failures.push(found);
+                }
+                failures
+            });
     assert!(
         failures.is_empty(),
         "{} ties left undecided:\n{}",
         failures.len(),
         failures
             .iter()
-            .map(|f| f.1.clone())
+            .map(|f| f.example.as_str())
             .collect::<Vec<_>>()
             .join("\n")
     );
