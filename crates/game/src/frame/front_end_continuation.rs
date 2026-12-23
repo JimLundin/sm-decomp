@@ -1,5 +1,5 @@
+use super::{Actors, ActorsContent, FrameClock, PlayingIntro, Screen, Screens, State};
 use super::{Cartridge, CartridgeFrame, Content, Fault, FrameInput, FrameReport, Rules};
-use super::{FrameClock, Screen, Screens, State};
 use crate::exact::save_files::Format;
 use crate::state::video::Video;
 use flow::modes::{OpeningMusicState, SavedOpeningMusicState};
@@ -60,53 +60,11 @@ impl Continuation {
         {
             return Err(Fault::CheckpointContent);
         }
-        let screens = match &self.state {
-            State::PowerOn(state) if boot.admits_position(state.position) => return Ok(()),
-            State::PowerOn(_) => return Err(Fault::CheckpointContent),
-            State::Screens(screens) => screens,
-        };
-        screens
-            .opening
-            .validate(screens.recipient().mode(), &content.scenes.music)
-            .map_err(Fault::Opening)?;
-        let intro = match &screens.screen {
-            Screen::Intro(intro) => intro,
-            Screen::SavedArrival(entry) if !entry.can_begin() => {
-                return Err(Fault::CheckpointContent);
-            }
-            Screen::Title(_)
-            | Screen::FileSelect(_)
-            | Screen::Options(_)
-            | Screen::SavedArrival(_) => {
-                return Ok(());
-            }
-        };
-        if screens.opening.pending_end() == Some(flow::modes::ModeEnd::IntroFinished)
-            && intro.scene.intro.stage != scenes::intro::state::IntroStage::Done
-        {
-            return Err(Fault::CheckpointContent);
+        match &self.state {
+            State::PowerOn(state) if boot.admits_position(state.position) => Ok(()),
+            State::PowerOn(_) => Err(Fault::CheckpointContent),
+            State::Screens(screens) => screens.validate(&content.scenes),
         }
-        let actors = &intro.actors;
-        if actors.rooms.is_none() && actors.battle.is_none() && actors.discovery.is_none() {
-            return Ok(());
-        }
-        let art = content
-            .scenes
-            .actors
-            .as_ref()
-            .ok_or(Fault::CheckpointContent)?;
-        if matches!(&actors.battle, Some(battle) if !art.pad.accepts_phase(battle.playback.phase())
-                || !scenes::flashback::admits(&battle.encounter, &art.encounter.scene))
-        {
-            return Err(Fault::CheckpointContent);
-        }
-        if let Some(encounter) = &actors.discovery
-            && (!encounter.accepts_playback(&art.pad)
-                || !matches!(&art.discovery, Some(discovery) if discovery.accepts_state(encounter.encounter())))
-        {
-            return Err(Fault::CheckpointContent);
-        }
-        Ok(())
     }
 
     pub(crate) fn reattach(&mut self, content: &CheckpointContent) -> Result<(), Fault> {
@@ -144,5 +102,58 @@ impl Continuation {
                 intro: cut.intro,
             },
         )
+    }
+}
+
+impl Screens {
+    fn validate(&self, content: &Content) -> Result<(), Fault> {
+        self.opening
+            .validate(self.recipient().mode(), &content.music)
+            .map_err(Fault::Opening)?;
+        match &self.screen {
+            Screen::Intro(intro) => intro.validate(&self.opening, content.actors.as_ref()),
+            Screen::SavedArrival(entry) if !entry.can_begin() => Err(Fault::CheckpointContent),
+            Screen::Title(_)
+            | Screen::FileSelect(_)
+            | Screen::Options(_)
+            | Screen::SavedArrival(_) => Ok(()),
+        }
+    }
+}
+
+impl PlayingIntro {
+    fn validate(
+        &self,
+        opening: &OpeningMusicState,
+        art: Option<&ActorsContent>,
+    ) -> Result<(), Fault> {
+        if opening.pending_end() == Some(flow::modes::ModeEnd::IntroFinished)
+            && self.scene.intro.stage != scenes::intro::state::IntroStage::Done
+        {
+            return Err(Fault::CheckpointContent);
+        }
+        self.actors.validate(art)
+    }
+}
+
+impl Actors {
+    fn validate(&self, art: Option<&ActorsContent>) -> Result<(), Fault> {
+        if self.rooms.is_none() && self.battle.is_none() && self.discovery.is_none() {
+            return Ok(());
+        }
+        let content = art.ok_or(Fault::CheckpointContent)?;
+        if matches!(&self.battle, Some(battle) if !content.pad.accepts_phase(battle.playback.phase())
+                || !scenes::flashback::admits(&battle.encounter, &content.encounter.scene))
+        {
+            return Err(Fault::CheckpointContent);
+        }
+        if let Some(encounter) = &self.discovery
+            && (!encounter.accepts_playback(&content.pad)
+                || !matches!(&content.discovery, Some(discovery) if discovery.accepts_state(encounter.encounter())))
+        {
+            Err(Fault::CheckpointContent)
+        } else {
+            Ok(())
+        }
     }
 }
