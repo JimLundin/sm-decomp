@@ -5,16 +5,23 @@ fn charge_keeps_one_beam_palette_and_only_its_visible_colours() {
     use render::{Colour, RowColours, SeenColours};
     use types::Beam;
 
+    const LAST_INPUT: usize = render::ROW_COLOURS - 1;
+    const LAST_VISIBLE: usize = render::SEEN_COLOURS - 1;
     let wave = std::iter::once(Beam::Wave).collect();
     let wave_and_charge = [Beam::Wave, Beam::Charge].into_iter().collect();
     let distinct = Colour::from_channels([1, 2, 3]);
-    let mut row = RowColours([Colour::BLACK; render::ROW_COLOURS]);
-    row.0[0] = Colour::from_channels([2, 3, 4]);
-    row.0[1] = distinct;
-    row.0[render::ROW_COLOURS - 1] = Colour::from_channels([3, 4, 5]);
-    let mut expected = SeenColours::BLACK;
-    expected.0[0] = distinct;
-    expected.0[render::SEEN_COLOURS - 1] = Colour::from_channels([3, 4, 5]);
+    let last = Colour::from_channels([3, 4, 5]);
+    let row = RowColours(core::array::from_fn(|position| match position {
+        0 => Colour::from_channels([2, 3, 4]),
+        1 => distinct,
+        LAST_INPUT => last,
+        _ => Colour::BLACK,
+    }));
+    let expected = SeenColours(core::array::from_fn(|position| match position {
+        0 => distinct,
+        LAST_VISIBLE => last,
+        _ => Colour::BLACK,
+    }));
     for supplied in [wave, wave_and_charge] {
         let palettes = SamusPalettes {
             beams: Vec::from([BeamPalette {
