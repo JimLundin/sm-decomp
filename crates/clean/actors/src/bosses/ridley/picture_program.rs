@@ -150,59 +150,66 @@ fn timed_voice(row: &Step<PictureFamily>, presence: RoarPresence) -> bool {
     matches!(row, Step::Show { shows, hold: PictureHold::Timed(_) } if shows.roaring == presence)
 }
 
-fn lift_show(rows: &Program<PictureFamily>) -> Option<StepIndex> {
-    const HOPS: usize = 2;
+enum TakeoffSequence {
+    BeforeFirstHop,
+    BeforeSecondHop,
+    BeforeLift,
+    Lifted(StepIndex),
+}
 
-    let [
+fn lift_show(rows: &Program<PictureFamily>) -> Option<StepIndex> {
+    use TakeoffSequence::{BeforeFirstHop, BeforeLift, BeforeSecondHop, Lifted};
+
+    let (
         Step::Show {
-            hold: PictureHold::Timed(_),
+            hold: PictureHold::Settled,
             ..
         },
-        ..,
-    ] = rows.steps()
+        timed,
+    ) = rows.steps().split_last()?
     else {
         return None;
     };
-    let mut hops = 0_usize;
-    let mut lift = None;
-    for (index, row) in rows.steps().iter().enumerate().skip(1) {
-        let show = StepIndex(index).next();
-        let enters_timed_show = matches!(
-            rows.0.get(show.0),
+
+    if !matches!(
+        timed.first(),
+        Some(Step::Show {
+            hold: PictureHold::Timed(_),
+            ..
+        })
+    ) {
+        return None;
+    }
+    let mut sequence = BeforeFirstHop;
+    for (index, row) in timed.iter().enumerate().skip(1) {
+        let following = StepIndex(index).next();
+        sequence = match (&sequence, row) {
+            (
+                _,
+                Step::Show {
+                    hold: PictureHold::Timed(_),
+                    ..
+                },
+            ) => continue,
+            (BeforeFirstHop, Step::Signal(PictureSignal::Hop(_))) => BeforeSecondHop,
+            (BeforeSecondHop, Step::Signal(PictureSignal::Hop(_))) => BeforeLift,
+            (BeforeLift, Step::Signal(PictureSignal::Lift(_))) => Lifted(following),
+            _ => return None,
+        };
+        if !matches!(
+            timed.get(following.0),
             Some(Step::Show {
                 hold: PictureHold::Timed(_),
                 ..
             })
-        );
-        match row {
-            Step::Show {
-                hold: PictureHold::Timed(_),
-                ..
-            } => (),
-            Step::Show {
-                hold: PictureHold::Settled,
-                ..
-            } if show.0 == rows.steps().len() => {
-                return lift;
-            }
-            Step::Signal(PictureSignal::Hop(_)) if hops < HOPS && enters_timed_show => {
-                hops = hops.saturating_add(1);
-            }
-            Step::Signal(PictureSignal::Lift(_))
-                if hops == HOPS && lift.is_none() && enters_timed_show =>
-            {
-                lift = Some(show);
-            }
-            Step::Show { .. }
-            | Step::Signal(_)
-            | Step::Goto(_)
-            | Step::Repeat { .. }
-            | Step::Spawn(_)
-            | Step::Family(_)
-            | Step::End => return None,
+        ) {
+            return None;
         }
     }
-    None
+    match sequence {
+        Lifted(show) => Some(show),
+        BeforeFirstHop | BeforeSecondHop | BeforeLift => None,
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

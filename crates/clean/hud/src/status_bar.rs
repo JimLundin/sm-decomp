@@ -147,12 +147,11 @@ impl HudState {
         if selected == self.shown.highlighted {
             return false;
         }
-        let icons = [(selected, HIGHLIGHTED), (self.shown.highlighted, PLAIN)];
-        for (item, colours) in icons
-            .into_iter()
-            .filter_map(|(icon, colours)| Some((icon?, colours)))
-        {
-            self.colour_icon(pictures, item, colours);
+        if let Some(item) = selected {
+            self.colour_icon(pictures, item, HIGHLIGHTED);
+        }
+        if let Some(item) = self.shown.highlighted {
+            self.colour_icon(pictures, item, PLAIN);
         }
         self.shown.highlighted = selected;
         true

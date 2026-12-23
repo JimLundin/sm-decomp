@@ -34,22 +34,21 @@ pub enum BackPreparation {
     Ordinary { view: Position, shake: Pair<i16> },
 }
 
-const NO_SHAKE: Pair<i16> = Pair { x: 0, y: 0 };
-
 impl BackPreparation {
     pub(crate) fn shaken_view(self, form: FrontPicture) -> Option<Pair<Px>> {
-        let (view, shake) = match (self, form) {
-            (Self::ShaftSlide(view), FrontPicture::Tiled | FrontPicture::Turning) => {
-                (view, NO_SHAKE)
-            }
-            (Self::Ordinary { view, shake }, FrontPicture::Turning) => (view, shake),
-            (Self::Ordinary { .. }, FrontPicture::Tiled) => return None,
-        };
-        let pixel_view = pixels(view);
-        Some(Pair {
-            x: pixel_view.x + Wrapping(shake.x.cast_unsigned()),
-            y: pixel_view.y + Wrapping(shake.y.cast_unsigned()),
-        })
+        match self {
+            Self::ShaftSlide(view) => Some(pixels(view)),
+            Self::Ordinary { view, shake } => match form {
+                FrontPicture::Tiled => None,
+                FrontPicture::Turning => {
+                    let pixel_view = pixels(view);
+                    Some(Pair {
+                        x: pixel_view.x + Wrapping(shake.x.cast_unsigned()),
+                        y: pixel_view.y + Wrapping(shake.y.cast_unsigned()),
+                    })
+                }
+            },
+        }
     }
 }
 

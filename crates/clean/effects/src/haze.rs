@@ -38,23 +38,26 @@ pub struct HazeStep {
 
 #[must_use]
 pub fn ordinary_opportunity(mut state: HazeState) -> HazeStep {
-    let (change, bands) = match state.fade {
+    let change = match state.fade {
         HazeFade::Brightening(peak) => {
             if let Some(level) = peak.level_to_prepare() {
                 state.bands = gradient(level);
                 state.fade = HazeFade::Brightening(level.following_peak());
-                (HazeChange::BrightEdgeGrew, BandIntent::Prepare)
+                HazeChange::BrightEdgeGrew
             } else {
                 state.fade = HazeFade::Steady;
-                (HazeChange::ReachedSteady, BandIntent::Retain)
+                HazeChange::ReachedSteady
             }
         }
-        HazeFade::Steady => (HazeChange::StayedSteady, BandIntent::Retain),
+        HazeFade::Steady => HazeChange::StayedSteady,
     };
     HazeStep {
         state,
         display: DisplayIntent {
-            bands,
+            bands: match change {
+                HazeChange::BrightEdgeGrew => BandIntent::Prepare,
+                HazeChange::ReachedSteady | HazeChange::StayedSteady => BandIntent::Retain,
+            },
             backdrop: Colour::BLACK,
             third_background: ThirdBackground::Excluded,
         },
