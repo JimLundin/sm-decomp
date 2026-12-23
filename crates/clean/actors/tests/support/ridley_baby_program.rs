@@ -189,10 +189,12 @@ struct BabyAfter {
 impl BabyAfter {
     fn check(
         &self,
-        (ridley, run): (CeresRidley, Option<&RidleyRun>),
+        record: &RecordedTurn<Opportunity>,
         content: &RidleyContent,
         (id, cut): (&str, usize),
     ) {
+        let ridley = record.after;
+        let run = record.receipt.as_ref();
         let baby = ridley.baby;
         let program = &content.baby_program;
         let show = baby.showing(program);
@@ -223,12 +225,12 @@ impl BabyAfter {
             boss_phase: self.boss_phase.map(|_| BossPhase::observed(ridley.phase)),
         };
         assert_eq!(&actual, self, "{id} cut {cut}: held baby");
-        self.check_picture((ridley, run), content, (id, cut));
+        self.check_picture(record, content, (id, cut));
     }
 
     fn check_picture(
         &self,
-        (ridley, run): (CeresRidley, Option<&RidleyRun>),
+        record: &RecordedTurn<Opportunity>,
         content: &RidleyContent,
         (id, cut): (&str, usize),
     ) {
@@ -241,7 +243,7 @@ impl BabyAfter {
                 position: point(position),
             });
         assert_eq!(
-            ridley.drawing(content).baby,
+            record.after.drawing(content).baby,
             drawing,
             "{id} cut {cut}: draw"
         );
@@ -252,8 +254,9 @@ impl BabyAfter {
             }),
             BabyEvent::Cry => None,
         });
-        let actual = run
-            .into_iter()
+        let actual = record
+            .receipt
+            .iter()
             .flat_map(|turn_result| turn_result.colour_runs(content, PALETTE_OWNERS))
             .filter(|(owner, _)| *owner == RidleyColours::Baby)
             .map(|(_, colour_run)| colour_run);
@@ -664,16 +667,14 @@ impl BabyProgramVector {
             assert_eq!(turn.after.boss_phase.is_some(), boss.is_some());
             let run = turn.run(ridley, cut, turn_content);
             ridley = after_turn(ridley, run.as_ref());
-            turn.after.check(
-                (ridley, run.as_ref()),
-                turn_content.content,
-                (&self.id, cut),
-            );
-            turns.push(RecordedTurn {
+            let record = RecordedTurn {
                 row: turn,
                 after: ridley,
                 receipt: run,
-            });
+            };
+            turn.after
+                .check(&record, turn_content.content, (&self.id, cut));
+            turns.push(record);
         }
         for &start in restore_after {
             check_replay(

@@ -389,19 +389,17 @@ impl ShowRow {
     pub(crate) fn picture(&self, content: &RidleyContent) -> RidleyPicture {
         let rows = content.picture_program(self.program).rows();
         let index = step_index(self.program, self.row, rows);
-        let Some(hold) = self.hold else {
-            return RidleyPicture {
-                program: self.program,
-                progress: settled_at(rows, index),
-            };
-        };
-        RidleyPicture {
-            program: self.program,
-            progress: PictureProgress::Timed(Cursor {
+        let progress = match self.hold {
+            Some(hold) => PictureProgress::Timed(Cursor {
                 at: At::On(index),
                 hold,
                 counter: None,
             }),
+            None => settled_at(rows, index),
+        };
+        RidleyPicture {
+            program: self.program,
+            progress,
         }
     }
 }
@@ -481,48 +479,48 @@ impl Snapshot {
         .restore(content)
         .expect("an admitted starting checkpoint")
     }
+}
 
-    fn check(
-        &self,
-        (before, ridley, run): (CeresRidley, CeresRidley, Option<&RidleyRun>),
-        content: &RidleyContent,
-        (id, step): (&str, usize),
-    ) {
+impl RecordedTurn<'_, TurnRow> {
+    fn check(&self, before: CeresRidley, content: &RidleyContent, (id, step): (&str, usize)) {
+        let ridley = self.after;
+        let run = self.receipt.as_ref();
+        let expected = &self.row.after;
         assert_eq!(
             ridley.phase,
-            phase(self.phase, self.wait),
+            phase(expected.phase, expected.wait),
             "{id} turn {step}: phase and wait"
         );
         assert_eq!(
             ridley.picture,
-            self.show.as_ref().map(|show| show.picture(content)),
+            expected.show.as_ref().map(|show| show.picture(content)),
             "{id} turn {step}: picture"
         );
         assert_eq!(
             ridley.position,
-            point(self.position),
+            point(expected.position),
             "{id} turn {step}: position"
         );
         assert_eq!(
             [ridley.fraction.x, ridley.fraction.y],
-            self.fraction,
+            expected.fraction,
             "{id} turn {step}: fraction"
         );
         assert_eq!(
             [ridley.speed.x.0, ridley.speed.y.0],
-            self.speed,
+            expected.speed,
             "{id} turn {step}: speed"
         );
         assert_eq!(
             ridley.baby.position,
-            Some(point(self.baby_held)),
+            Some(point(expected.baby_held)),
             "{id} turn {step}: baby anchor"
         );
         assert_eq!(
             ridley.drawing(content).ridley,
-            self.look.map(|look| Drawn {
+            expected.look.map(|look| Drawn {
                 look,
-                position: point(self.position)
+                position: point(expected.position)
             }),
             "{id} turn {step}: body draw"
         );
@@ -532,7 +530,7 @@ impl Snapshot {
             } else {
                 Roaring::Quiet
             }),
-            self.roaring,
+            expected.roaring,
             "{id} turn {step}: roaring"
         );
         let events = run
@@ -540,13 +538,13 @@ impl Snapshot {
             .unwrap_or_default();
         assert_eq!(
             Some(&events),
-            self.events.as_ref(),
+            expected.events.as_ref(),
             "{id} turn {step}: events"
         );
-        if let Some(expected) = self.parts_anchor {
+        if let Some(anchor) = expected.parts_anchor {
             check_parts_anchor(
                 run.expect("parts are offered on actor turns"),
-                point(expected),
+                point(anchor),
             );
         }
     }
@@ -626,23 +624,16 @@ pub(crate) fn round_trip(ridley: CeresRidley, content: &RidleyContent) -> Option
 }
 
 pub(crate) fn after_turn(ridley: CeresRidley, receipt: Option<&RidleyRun>) -> CeresRidley {
-    let Some(run) = receipt else {
-        return ridley;
-    };
-    run.ridley
+    match receipt {
+        Some(run) => run.ridley,
+        None => ridley,
+    }
 }
 
 pub(super) struct RecordedTurn<'a, T> {
     pub row: &'a T,
     pub after: CeresRidley,
     pub receipt: Option<RidleyRun>,
-}
-
-fn checkpoint_after<T>(initial: CeresRidley, past: &[RecordedTurn<'_, T>]) -> CeresRidley {
-    let Some(last) = past.last() else {
-        return initial;
-    };
-    last.after
 }
 
 pub(super) fn check_replay<T>(
@@ -654,7 +645,10 @@ pub(super) fn check_replay<T>(
     let (past, remaining) = turns
         .split_at_checked(start)
         .expect("the checkpoint cut exists");
-    let checkpoint = checkpoint_after(initial, past);
+    let checkpoint = match past.last() {
+        Some(last) => last.after,
+        None => initial,
+    };
     let mut ridley = round_trip(checkpoint, content).expect("an admitted checkpoint");
     assert_eq!(ridley, checkpoint, "{id} checkpoint {start}");
     for (offset, record) in remaining.iter().enumerate() {
@@ -786,22 +780,19 @@ impl PictureProgramVector {
         for (step, row) in steps.iter().enumerate() {
             let run = row.run(prior, step, turn_content);
             let ridley = after_turn(prior, run.as_ref());
-            row.after.check(
-                (prior, ridley, run.as_ref()),
-                &content,
-                (&self.id, step.saturating_add(1)),
-            );
+            let record = RecordedTurn {
+                row,
+                after: ridley,
+                receipt: run,
+            };
+            record.check(prior, &content, (&self.id, step.saturating_add(1)));
             assert!(
-                run.is_some() || ridley == prior,
+                record.receipt.is_some() || ridley == prior,
                 "{} turn {}: a pause preserves the full actor",
                 self.id,
                 step.saturating_add(1)
             );
-            turns.push(RecordedTurn {
-                row,
-                after: ridley,
-                receipt: run,
-            });
+            turns.push(record);
             prior = ridley;
         }
         for &start in restore_after {
