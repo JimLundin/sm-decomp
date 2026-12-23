@@ -144,6 +144,11 @@ impl SavedProduction {
     }
 }
 
+struct StationTurn {
+    inputs: played::Inputs,
+    hud: played::HudFrame,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Production {
     journey: Option<journey::Journey>,

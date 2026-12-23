@@ -953,8 +953,8 @@ fn station_rejects_scoped_cartridges_and_binds_movement_before_item_buttons() {
     ] {
         let run = start(map);
         let mut resumed = run.restore_from(&run.save().unwrap()).unwrap();
-        let (inputs, hud) = resumed.station_turn(pad, &map).unwrap();
-        let (_, cancel) = hud.buttons;
+        let station = resumed.station_turn(pad, &map).unwrap();
+        let (_, cancel) = station.hud.buttons;
         assert_eq!(
             cancel,
             if map == controls {
@@ -964,8 +964,8 @@ fn station_rejects_scoped_cartridges_and_binds_movement_before_item_buttons() {
             }
         );
         let frame = Frame {
-            inputs: &inputs,
-            hud: &hud,
+            inputs: &station.inputs,
+            hud: &station.hud,
             passing: &work,
         };
         let _ = resumed

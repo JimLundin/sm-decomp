@@ -120,22 +120,26 @@ impl super::State {
         display.stage(|| room_video.video.publish_oam(passing.timing.publishes));
         self.arrival.arrival = arrival;
         if let Some(up) = status_bar_up {
-            self.palette.target.0 = up.goal.0;
+            self.palette.target.clone_from(&up.goal);
         }
         let upper_row = opening.map(|visible| {
-            let explored = self.hud.explored;
-            self.hud = visible.state;
-            self.hud.explored = explored;
+            let state = visible.state;
+            self.hud = hud::HudState {
+                explored: self.hud.explored,
+                ..state
+            };
             visible.upper_row
         });
         if let Some(arrived) = report.and_then(|passage| passage.arrival) {
             let samus = &mut self.samus.movement;
-            samus.position.x = types::fixed(arrived.place.x, 0);
-            samus.position.y = types::fixed(arrived.place.y, 0);
+            samus.position = types::Pair {
+                x: types::fixed(arrived.place.x, 0),
+                y: types::fixed(arrived.place.y, 0),
+            };
             samus.pose.facing = arrived.facing;
             self.station.pad_and_cover =
                 PadAndCover::arrival(arrived.place, &rules.ceres).pad_and_cover;
-            self.palette.current.0 = arrived.colours.0;
+            self.palette.current = arrived.colours;
             display.stage(|| self.prepare_room_palette(room_video, passing.timing));
         }
         let doors = rooms::doors::Report {
