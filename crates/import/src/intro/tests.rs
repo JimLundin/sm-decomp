@@ -22,20 +22,57 @@ impl Image {
     }
 }
 
+struct ListLink {
+    header: u16,
+    list: u16,
+}
+
+const LIST_LINKS: [ListLink; 10] = [
+    ListLink {
+        header: 0xcf43,
+        list: 0x9200,
+    },
+    ListLink {
+        header: 0xcf49,
+        list: 0x9250,
+    },
+    ListLink {
+        header: 0xcf4f,
+        list: 0x9100,
+    },
+    ListLink {
+        header: 0xcf55,
+        list: 0x9100,
+    },
+    ListLink {
+        header: 0xce65,
+        list: 0x9000,
+    },
+    ListLink {
+        header: 0xcf5b,
+        list: 0x9000,
+    },
+    ListLink {
+        header: 0xcf61,
+        list: 0x9100,
+    },
+    ListLink {
+        header: 0xcf67,
+        list: 0x9100,
+    },
+    ListLink {
+        header: 0xce6b,
+        list: 0x9000,
+    },
+    ListLink {
+        header: 0xce71,
+        list: 0x9100,
+    },
+];
+
 fn scene() -> Image {
     let mut image = Image(vec![0; 0x68000]);
-    for (header, list) in [
-        (0xcf43, 0x9200),
-        (0xcf49, 0x9250),
-        (0xcf4f, 0x9100),
-        (0xcf55, 0x9100),
-        (0xce65, 0x9000),
-        (0xcf5b, 0x9000),
-        (0xcf61, 0x9100),
-        (0xcf67, 0x9100),
-        (0xce6b, 0x9000),
-        (0xce71, 0x9100),
-    ] {
+    for ListLink { header, list } in LIST_LINKS {
         image.put(0x8b, header, &[list]);
     }
     image.put(
