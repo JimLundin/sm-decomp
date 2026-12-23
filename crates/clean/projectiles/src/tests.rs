@@ -1279,72 +1279,78 @@ fn intro_supply(r: &IntroUpdateBefore) -> MissileSupply {
         ammo: r.ammo.unwrap_or(MISSILE_AMMO),
     }
 }
+struct IntroEvents {
+    debit: usize,
+    protection: u16,
+    sounds: Vec<SoundRequest>,
+    selection: SelectionChange,
+    exhaust: Vec<[usize; 3]>,
+}
+
+fn point_row(slot: ShotSlot, centre: Pair<u16>) -> [usize; 3] {
+    [
+        slot_number(slot),
+        usize::from(centre.x),
+        usize::from(centre.y),
+    ]
+}
+
+fn intro_events(events: &[Event]) -> IntroEvents {
+    let mut debit = 0_usize;
+    let mut protection = None;
+    let mut sounds = Vec::new();
+    let mut selection = SelectionChange::Retained;
+    let mut exhaust = Vec::new();
+    for event in events {
+        match event {
+            Event::MissileDebit => debit = debit.strict_add(1),
+            Event::Protection(n) => {
+                let _ = protection.get_or_insert(n.0);
+            }
+            Event::FireSound { slot, .. } => sounds.push(SoundRequest::Fire(*slot)),
+            Event::ImpactSound { slot, .. } => sounds.push(SoundRequest::Impact(*slot)),
+            Event::ClearSelection => selection = SelectionChange::Cleared,
+            Event::PuffRequest { slot, centre, .. } => exhaust.push(point_row(*slot, *centre)),
+            Event::PendingAimConsumed | Event::Trail { .. } => {}
+        }
+    }
+    IntroEvents {
+        debit,
+        protection: protection.unwrap_or(0),
+        sounds,
+        selection,
+        exhaust,
+    }
+}
+
 fn intro_outcome(
     s: &State,
     outcome: &IntroFightUpdate,
     world: &ScriptedWorld,
     missile: &MissileContent,
 ) -> IntroUpdateAfter {
-    let events = &outcome.events;
-    let debit = events.iter().filter(|e| **e == Event::MissileDebit).count();
-    let protection = events
-        .iter()
-        .find_map(|e| {
-            if let Event::Protection(n) = e {
-                Some(n.0)
-            } else {
-                None
-            }
-        })
-        .unwrap_or(0);
-    let sounds = events
-        .iter()
-        .filter_map(|event| match event {
-            Event::FireSound { slot, .. } => Some(SoundRequest::Fire(*slot)),
-            Event::ImpactSound { slot, .. } => Some(SoundRequest::Impact(*slot)),
-            Event::Protection(_)
-            | Event::PendingAimConsumed
-            | Event::Trail { .. }
-            | Event::MissileDebit
-            | Event::ClearSelection
-            | Event::PuffRequest { .. } => None,
-        })
-        .collect::<Vec<SoundRequest>>();
-    let exhaust = events
-        .iter()
-        .filter_map(|e| {
-            if let Event::PuffRequest { slot, centre, .. } = e {
-                Some([
-                    slot_number(*slot),
-                    usize::from(centre.x),
-                    usize::from(centre.y),
-                ])
-            } else {
-                None
-            }
-        })
-        .collect::<Vec<_>>();
+    let IntroEvents {
+        debit,
+        protection,
+        sounds,
+        selection,
+        exhaust,
+    } = intro_events(&outcome.events);
     let contacts = world
         .points
         .iter()
-        .map(|point| {
-            [
-                slot_number(point.slot),
-                usize::from(point.centre.x),
-                usize::from(point.centre.y),
-            ]
-        })
-        .collect::<Vec<_>>();
+        .map(|point| point_row(point.slot, point.centre))
+        .collect();
     let candidates = outcome
         .candidates
         .iter()
         .map(|c| [slot_number(c.slot), usize::from(c.whole_x)])
-        .collect::<Vec<_>>();
+        .collect();
     let shots = s
         .slots
         .iter()
         .filter_map(|(slot, shot)| intro_shot_value(slot, shot))
-        .collect::<Vec<_>>();
+        .collect();
     IntroUpdateAfter {
         ammo: None,
         cooldown: Some(s.cooldown.0),
@@ -1355,20 +1361,18 @@ fn intro_outcome(
         contacts: Some(contacts),
         candidates: Some(candidates),
         shots: Some(shots),
-        selection: Some(if events.contains(&Event::ClearSelection) {
-            SelectionChange::Cleared
-        } else {
-            SelectionChange::Retained
-        }),
+        selection: Some(selection),
         exhaust: Some(exhaust),
         puffs: Some(puffs_value(s, plume_frames(missile))),
         hit: None,
     }
 }
 impl IntroUpdateAfter {
-    fn with_ammo(mut self, ammo: u16) -> Self {
-        self.ammo = Some(usize::from(ammo).saturating_sub(self.debit.unwrap_or(0)));
-        self
+    fn with_ammo(self, ammo: u16) -> Self {
+        Self {
+            ammo: Some(usize::from(ammo).saturating_sub(self.debit.unwrap_or(0))),
+            ..self
+        }
     }
 }
 fn intro_draw(r: &IntroDrawBefore) -> Result<IntroDrawAfter, String> {
@@ -1472,13 +1476,16 @@ fn empty_state() -> State {
     State::newly_created()
 }
 fn slot_zero_state(cooldown: ShotCooldown, count: ShotCount, shot: ShotState) -> State {
-    let mut state = State {
+    let State {
+        mut slots, exhaust, ..
+    } = empty_state();
+    slots[ShotSlot::Slot0] = shot;
+    State {
         cooldown,
         count,
-        ..empty_state()
-    };
-    state.slots[ShotSlot::Slot0] = shot;
-    state
+        slots,
+        exhaust,
+    }
 }
 
 fn flying_alone(body: ShotBody) -> State {
@@ -2217,9 +2224,8 @@ enum Ending {
 }
 fn ending(r: &EndBefore, operation: Ending) -> Result<EndAfter, String> {
     let flying = r.phase == ShotPhase::Flying;
-    let mut s = empty_state();
-    s.count = ShotCount(r.count.unwrap_or(1));
-    s.slots[ShotSlot::Slot0] = shot(&ShotRecord {
+    let count = ShotCount(r.count.unwrap_or(1));
+    let initial = shot(&ShotRecord {
         phase: r.phase,
         consumed: if flying {
             Some(r.consumed.unwrap_or(ShotConsumption::Available))
@@ -2232,6 +2238,7 @@ fn ending(r: &EndBefore, operation: Ending) -> Result<EndAfter, String> {
             ..BodyRecord::default()
         },
     })?;
+    let mut s = slot_zero_state(ShotCooldown(0), count, initial);
     if operation == Ending::Consume {
         s.consume(ShotSlot::Slot0);
     } else {
@@ -2297,12 +2304,7 @@ fn animation(r: &ClipBefore) -> Result<BodyAfter, String> {
     })
 }
 fn mode_observation(r: &SpacingBefore, rules: Rules) -> Result<ModeAfter, String> {
-    let mut s = State {
-        cooldown: ShotCooldown(r.cooldown),
-        count: ShotCount(1),
-        ..empty_state()
-    };
-    s.slots[ShotSlot::Slot0] = ShotState::Flying {
+    let initial = ShotState::Flying {
         body: body(&BodyRecord {
             remaining: Some(2),
             trail: Some(2),
@@ -2311,7 +2313,8 @@ fn mode_observation(r: &SpacingBefore, rules: Rules) -> Result<ModeAfter, String
         })?,
         consumed: ShotConsumption::Available,
     };
-    let before = s.slots[ShotSlot::Slot0].clone();
+    let mut s = slot_zero_state(ShotCooldown(r.cooldown), ShotCount(1), initial.clone());
+    let before = initial;
     let i = input(&InputRecord {
         mode: Some(UpdateMode::ShotsOnly),
         clock: Some(r.clock),
@@ -2685,14 +2688,14 @@ fn fresh_muzzle_impact_outside_view() {
     let events = BeamTurn::new(&input, &content, Rules::REFERENCE, &mut world)
         .update(&mut state)
         .unwrap();
-    let mut expected = State {
-        cooldown: ShotCooldown(HELD_SPACING),
-        ..empty_state()
-    };
-    expected.slots[ShotSlot::Slot0] = ShotState::Free {
-        trail: WrappingTimer(INITIAL_TRAIL),
-        retained_fraction: axes([PixelFraction(0), PixelFraction(0)]),
-    };
+    let expected = slot_zero_state(
+        ShotCooldown(HELD_SPACING),
+        ShotCount(0),
+        ShotState::Free {
+            trail: WrappingTimer(INITIAL_TRAIL),
+            retained_fraction: axes([PixelFraction(0), PixelFraction(0)]),
+        },
+    );
     assert_eq!(state, expected);
     assert_eq!(
         events,
@@ -2750,8 +2753,10 @@ fn unusual_restored_state_and_content() -> Result<(), String> {
         count: ShotCount(RESTORED_COUNT),
         ..empty_state()
     };
-    let mut content = invented_content(radius(TEST_RADIUS));
-    content.damage = Damage::new(0).unwrap();
+    let mut content = PowerBeam {
+        damage: Damage::new(0).unwrap(),
+        ..invented_content(radius(TEST_RADIUS))
+    };
     content
         .clips
         .get_mut(&POWER)
@@ -3173,10 +3178,19 @@ fn ordinary_zero_content_hold_and_trail_interval() -> Result<(), String> {
 
 #[test]
 fn missile_speed_and_position_wrap_together() -> Result<(), String> {
-    let mut shot = body(&BodyRecord::default())?;
-    shot.kind = ShotKind::Missile(MissileLaunch::Launched);
-    shot.position.x = FixedPosition(0xffff_ff00);
-    shot.speed.x = BeamSpeed(i16::MIN);
+    let base = body(&BodyRecord::default())?;
+    let mut shot = ShotBody {
+        kind: ShotKind::Missile(MissileLaunch::Launched),
+        position: Pair {
+            x: FixedPosition(0xffff_ff00),
+            y: base.position.y,
+        },
+        speed: Pair {
+            x: BeamSpeed(i16::MIN),
+            y: base.speed.y,
+        },
+        ..base
+    };
     missile_travel(&mut shot, Inheritance::stationary());
     assert_eq!(shot.speed.x, BeamSpeed(32_688));
     assert_eq!(shot.position.x, FixedPosition(8_367_872));
@@ -3186,20 +3200,24 @@ fn missile_speed_and_position_wrap_together() -> Result<(), String> {
 #[test]
 fn restored_zero_exhaust_hold_wraps() -> Result<(), String> {
     let mut state = empty_state();
-    let mut puff = ExhaustPuff {
+    let initial_puff = ExhaustPuff {
         position: Pair { x: 0, y: 0 },
         appearance: PLUME,
         picture: Some(AIR1),
         next_frame: ClipFrame::at(1),
         remaining_hold: WrappingTimer(0),
     };
-    state.exhaust[0] = ExhaustSlot::Puff(puff.clone());
+    state.exhaust[0] = ExhaustSlot::Puff(initial_puff.clone());
     let mut restored = roundtrip(&state)?;
     let pictures = intro_pictures(
         &mut restored,
         ScreenOrigin(Pair { x: 0, y: 0 }),
         &missile_content(),
     );
+    let puff = ExhaustPuff {
+        remaining_hold: WrappingTimer(u16::MAX),
+        ..initial_puff
+    };
     assert_eq!(
         pictures.exhaust,
         [ExhaustIntent {
@@ -3208,15 +3226,18 @@ fn restored_zero_exhaust_hold_wraps() -> Result<(), String> {
             screen: ScreenCentre(puff.position),
         }]
     );
-    puff.remaining_hold = WrappingTimer(u16::MAX);
     assert_eq!(restored.exhaust[0], ExhaustSlot::Puff(puff));
     Ok(())
 }
 
 #[test]
 fn beam_only_update_holds_a_missile() -> Result<(), String> {
-    let mut s = empty_state();
-    s.count = ShotCount(2);
+    let State {
+        mut slots,
+        exhaust,
+        cooldown,
+        ..
+    } = empty_state();
     let IntroShot {
         slot: missile_slot,
         shot: missile,
@@ -3224,14 +3245,20 @@ fn beam_only_update_holds_a_missile() -> Result<(), String> {
         slot: Some(1),
         ..IntroShotRecord::default()
     })?;
-    s.slots[missile_slot] = missile.clone();
-    s.slots[ShotSlot::Slot0] = ShotState::Flying {
+    slots[missile_slot] = missile.clone();
+    slots[ShotSlot::Slot0] = ShotState::Flying {
         body: body(&BodyRecord {
             remaining: Some(2),
             trail: Some(2),
             ..BodyRecord::default()
         })?,
         consumed: ShotConsumption::Available,
+    };
+    let mut s = State {
+        count: ShotCount(2),
+        slots,
+        exhaust,
+        cooldown,
     };
     let beam_before = s.slots[ShotSlot::Slot0].clone();
     let i = input(&InputRecord {
