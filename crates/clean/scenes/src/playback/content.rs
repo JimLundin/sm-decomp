@@ -68,11 +68,12 @@ impl Timeline {
     fn walking(holds: Vec<PadHold>) -> Result<Self, TimelineFault> {
         let timeline = Self::new(holds)?;
         if timeline.holds.last().map(|hold| hold.sample.held)
-            != Some(PadSample::walking_left().held)
+            == Some(PadSample::walking_left().held)
         {
-            return Err(TimelineFault::DoesNotFinishWalking);
+            Ok(timeline)
+        } else {
+            Err(TimelineFault::DoesNotFinishWalking)
         }
-        Ok(timeline)
     }
 
     pub(super) fn sample_at(&self, progress: TimelineProgress) -> Option<PadSample> {

@@ -157,9 +157,10 @@ fn drawing_id(draw: &SceneDrawDescription, scene: &ExplosionScene) -> Option<Dra
         }
     };
     if drawing.reference != draw.drawing || draw.colours != sky.palette {
-        return None;
+        None
+    } else {
+        Some(id)
     }
-    Some(id)
 }
 
 pub(crate) fn actual(

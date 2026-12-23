@@ -84,10 +84,11 @@ pub struct Cut {
 
 impl Cut {
     fn check_standing(self, body: Option<StandingFrame>) -> Result<(), Fault> {
-        if body != self.standing {
-            return Err(Fault::StandingPicture);
+        if body == self.standing {
+            Ok(())
+        } else {
+            Err(Fault::StandingPicture)
         }
-        Ok(())
     }
 }
 

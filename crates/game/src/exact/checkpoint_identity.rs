@@ -53,17 +53,19 @@ impl Identity {
     }
 
     pub(crate) fn check_content(self, candidate: ContentDigest) -> Result<(), AdmissionFault> {
-        if candidate != self.content {
-            return Err(AdmissionFault::ContentChanged);
+        if candidate == self.content {
+            Ok(())
+        } else {
+            Err(AdmissionFault::ContentChanged)
         }
-        Ok(())
     }
 
     pub(crate) fn check_rules(self, candidate: RulesDigest) -> Result<(), AdmissionFault> {
-        if candidate != self.rules {
-            return Err(AdmissionFault::RulesChanged);
+        if candidate == self.rules {
+            Ok(())
+        } else {
+            Err(AdmissionFault::RulesChanged)
         }
-        Ok(())
     }
 }
 

@@ -38,10 +38,11 @@ pub(super) fn scene_selection() -> Selection {
 }
 
 pub(super) fn check_scope(actual: Selection, expected: Selection) -> Result<(), AdmissionFault> {
-    if actual != expected {
-        return Err(AdmissionFault::WrongScope);
+    if actual == expected {
+        Ok(())
+    } else {
+        Err(AdmissionFault::WrongScope)
     }
-    Ok(())
 }
 
 #[derive(serde::Serialize, Clone, Debug, Default, PartialEq, Eq)]

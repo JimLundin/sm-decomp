@@ -372,9 +372,10 @@ fn continue_checkpoint(
     if restored.production.state() != proof.production.state()
         || !touchdown_outputs_hold(proof.reader.inputs, &restored.actual, proof.actual)
     {
-        return Err(failed);
+        Err(failed)
+    } else {
+        Ok(write)
     }
-    Ok(write)
 }
 
 fn compared_restoration(
