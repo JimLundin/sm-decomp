@@ -85,7 +85,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         .clone();
     let arrival = rows.successor(first, &last)?;
     let accepted = opening_work(&arrival)?;
-    let mut inputs = vec![Work::Open(accepted)];
+    let mut inputs = ::std::vec::Vec::from([Work::Open(accepted)]);
     let mut observations = vec![expected(&arrival, accepted)?];
     let mut total = accepted;
     for cut in window.cuts.clone().skip(1) {

@@ -140,7 +140,7 @@ impl HatchObservation {
         let egg = Observation::encoded("discovery.egg", &self.egg)?;
         Ok(ExpectedCut {
             fields: vec![egg.clone(), page_three(self.reply)?],
-            semantics: vec![egg],
+            semantics: ::std::vec::Vec::from([egg]),
             semantic_count: 1,
             output_count: 1,
             replies: 0,

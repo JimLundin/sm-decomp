@@ -256,7 +256,7 @@ fn baseline_failure(output: &str, fault: &BaselineFault) -> String {
         | BaselineFault::InvalidClaim(id)
         | BaselineFault::Metadata(id)
         | BaselineFault::Result(id)
-        | BaselineFault::Counts(id) => vec![id],
+        | BaselineFault::Counts(id) => ::std::vec::Vec::from([id]),
         BaselineFault::Digest(changed) => changed.iter().map(|item| &item.id).collect(),
         BaselineFault::Missing
         | BaselineFault::Syntax

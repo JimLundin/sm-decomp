@@ -20,7 +20,7 @@ fn a_published_slide_and_an_interrupted_music_transfer_hold_room_work() {
         enemy_sheets: None,
         shaft_effects: None,
         service: Some(33..38),
-        early_fade: vec![3],
+        early_fade: ::std::vec::Vec::from([3]),
     };
     assert!(timing.is_valid());
     assert_eq!(timing.work_start(11, WorkStart::Began), WorkStart::Began);
@@ -56,9 +56,9 @@ fn a_published_slide_and_an_interrupted_music_transfer_hold_room_work() {
     assert!(!timing.is_valid());
     timing.service = None;
     assert!(timing.is_valid());
-    timing.early_fade = vec![3, 3];
+    timing.early_fade = ::std::vec::Vec::from([3, 3]);
     assert!(!timing.is_valid());
-    timing.early_fade = vec![12];
+    timing.early_fade = ::std::vec::Vec::from([12]);
     assert!(!timing.is_valid());
     timing.early_fade.clear();
     timing.ready = 13;

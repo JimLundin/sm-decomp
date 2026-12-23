@@ -129,7 +129,10 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         production,
         actual: ActualReader::IntroRooms { missiles },
         schedule: Vec::from([first, last]),
-        inputs: InputReader::IntroRooms(CutTape::new(first, vec![setup, completion])),
+        inputs: InputReader::IntroRooms(CutTape::new(
+            first,
+            ::std::vec::Vec::from([setup, completion]),
+        )),
         expected: ExpectedReader::RecordedCuts(CutTape::new(
             first,
             Vec::from([expected(&pending)?, expected(&done)?]),
