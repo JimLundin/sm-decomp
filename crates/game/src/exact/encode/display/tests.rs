@@ -8,17 +8,11 @@ fn model_layers(layers: Layers) -> Option<Set<ModelLayer>> {
     if layers.contains(Layer::Bg4) {
         return None;
     }
-    Some(
-        LAYERS
-            .into_iter()
-            .filter(|(_, ppu)| layers.contains(*ppu))
-            .map(|(model, _)| model)
-            .collect(),
-    )
+    Some(Set::from_fn(|model| layers.contains(register_layer(model))))
 }
 
 fn read(registers: &Registers) -> Option<DisplaySettings> {
-    let &(small, large) = OBJECT_SIZES.get(usize::from(
+    let &object_sizes = OBJECT_SIZES.get(usize::from(
         registers.objects.0.wrapping_shr(OBJECT_SIZE_AT),
     ))?;
     let tiles = match registers.mode.0 & TILE_SIZES {
@@ -44,7 +38,7 @@ fn read(registers: &Registers) -> Option<DisplaySettings> {
             Bg3Placement::Front
         },
         tiles,
-        object_sizes: ObjectSizes { small, large },
+        object_sizes,
         primary: model_layers(registers.main_screen)?,
         secondary: model_layers(registers.sub_screen)?,
         windows: if registers.windows != Windows::default()
@@ -121,14 +115,14 @@ fn landing_loading_encodes_the_same_profile_for_both_register_sets() {
 
 #[test]
 fn the_flight_display_round_trips() {
-    let mut registers = Registers {
+    let registers = Registers {
         forced_blank: ForcedBlank::Active,
         objects: ObjectSelect(3),
         mode: BgMode(7),
         mosaic: Mosaic(1),
+        main_screen: std::iter::once(Layer::Objects).collect(),
         ..Registers::default()
     };
-    registers.main_screen.insert(Layer::Objects);
     let settings = read(&registers).unwrap();
     let mut encoded = registers;
     write(&mut encoded, &settings).unwrap();

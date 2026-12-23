@@ -68,29 +68,51 @@ const OBJECT_BASES: u8 = 0x1F;
 const MOSAIC_SIZE_AT: u32 = 4;
 const INTERLACE: u8 = 0x01;
 
-const OBJECT_SIZES: [(u8, u8); 6] = [(8, 16), (8, 32), (8, 64), (16, 32), (16, 64), (32, 64)];
-
-const LAYERS: [(ModelLayer, Layer); 4] = [
-    (ModelLayer::Bg1, Layer::Bg1),
-    (ModelLayer::Bg2, Layer::Bg2),
-    (ModelLayer::Bg3, Layer::Bg3),
-    (ModelLayer::Objects, Layer::Objects),
+const OBJECT_SIZES: [ObjectSizes; 6] = [
+    ObjectSizes {
+        small: 8,
+        large: 16,
+    },
+    ObjectSizes {
+        small: 8,
+        large: 32,
+    },
+    ObjectSizes {
+        small: 8,
+        large: 64,
+    },
+    ObjectSizes {
+        small: 16,
+        large: 32,
+    },
+    ObjectSizes {
+        small: 16,
+        large: 64,
+    },
+    ObjectSizes {
+        small: 32,
+        large: 64,
+    },
 ];
 
+const fn register_layer(layer: ModelLayer) -> Layer {
+    match layer {
+        ModelLayer::Bg1 => Layer::Bg1,
+        ModelLayer::Bg2 => Layer::Bg2,
+        ModelLayer::Bg3 => Layer::Bg3,
+        ModelLayer::Objects => Layer::Objects,
+    }
+}
+
 fn layers(set: Set<ModelLayer>) -> Layers {
-    LAYERS
-        .into_iter()
-        .filter(|(model, _)| set.contains(*model))
-        .map(|(_, ppu)| ppu)
-        .collect()
+    set.members().map(register_layer).collect()
 }
 
 #[must_use]
 pub fn write(registers: &mut Registers, settings: &DisplaySettings) -> Option<()> {
-    let ObjectSizes { small, large } = settings.object_sizes;
     let size = OBJECT_SIZES
         .iter()
-        .position(|&sizes| sizes == (small, large))
+        .position(|&sizes| sizes == settings.object_sizes)
         .and_then(|size| u8::try_from(size).ok())?;
     if settings.mode.0 > MODE_BITS
         || settings.windows == WindowMask::Applied
@@ -99,10 +121,8 @@ pub fn write(registers: &mut Registers, settings: &DisplaySettings) -> Option<()
     {
         return None;
     }
-    let mut mosaic_layers = settings.mosaic.layers;
-    mosaic_layers.remove(ModelLayer::Objects);
     let mosaic = settings.mosaic.size.get().wrapping_shl(MOSAIC_SIZE_AT)
-        | u8::try_from(layers(mosaic_layers).bits).ok()?;
+        | u8::try_from(layers(settings.mosaic.layers).bits).ok()?;
     *registers = Registers {
         mode: BgMode(
             settings.mode.0
