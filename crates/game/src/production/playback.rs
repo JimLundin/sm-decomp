@@ -95,10 +95,8 @@ pub fn buttons(actions: Set<PadAction>) -> Buttons {
         (PadAction::Fire, button::SHOOT),
         (PadAction::AimUp, button::AIM_UP),
     ];
-    Buttons(
-        bindings
-            .into_iter()
-            .filter(|(action, _)| actions.contains(*action))
-            .fold(0, |bits, (_, button)| bits | button.0),
-    )
+    bindings
+        .into_iter()
+        .filter(|(action, _)| actions.contains(*action))
+        .fold(Buttons::default(), |bits, (_, button)| bits.union(button))
 }

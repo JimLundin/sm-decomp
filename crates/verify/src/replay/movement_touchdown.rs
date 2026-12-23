@@ -148,7 +148,7 @@ fn controls(controls: Vec<Control>) -> Buttons {
                 Control::AimUp => button::AIM_UP,
                 Control::AimDown => button::AIM_DOWN,
             };
-            Buttons(held.0 | button.0)
+            held.union(button)
         })
 }
 

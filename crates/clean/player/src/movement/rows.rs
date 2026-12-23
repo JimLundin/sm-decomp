@@ -1,14 +1,13 @@
 use crate::movement::knockback::Push;
 use crate::movement::rules::{Gait, Lowers};
 use crate::pose::{Action, Aim, Body, Gun, Legs, Part, Pose, PoseSet, Turn};
-use types::button::{self, AIM_DOWN, AIM_UP, DOWN, JUMP, LEFT, RIGHT, RUN, SHOOT, UP};
+use types::button::{self, JUMP, LEFT, RIGHT, RUN, SHOOT};
 use types::{Buttons, Facing, Item, Side};
 
 pub(crate) const FORWARD: Buttons = Buttons(0x200);
 pub(crate) const BACK: Buttons = Buttons(0x400);
 pub(crate) const SIDES: Buttons = LEFT.union(RIGHT);
-pub(crate) const PAD: Buttons =
-    Buttons(RUN.0 | JUMP.0 | SHOOT.0 | LEFT.0 | RIGHT.0 | UP.0 | DOWN.0 | AIM_UP.0 | AIM_DOWN.0);
+pub(crate) const PAD: Buttons = RUN.union(JUMP).union(SHOOT).union(SIDES).union(UDA);
 
 #[must_use]
 pub(crate) const fn seen(pad: Buttons, facing: Facing) -> Buttons {
@@ -17,14 +16,14 @@ pub(crate) const fn seen(pad: Buttons, facing: Facing) -> Buttons {
     } else {
         (RIGHT, LEFT)
     };
-    let mut seen = pad.0 & PAD.0;
+    let mut seen = pad.intersection(PAD);
     if pad.any(ahead) {
-        seen |= FORWARD.0;
+        seen = seen.union(FORWARD);
     }
     if pad.any(behind) {
-        seen |= BACK.0;
+        seen = seen.union(BACK);
     }
-    Buttons(seen)
+    seen
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -233,8 +233,13 @@ impl Buttons {
     }
 
     #[must_use]
+    pub const fn intersection(self, other: Self) -> Self {
+        Self(self.0 & other.0)
+    }
+
+    #[must_use]
     pub const fn any(self, these: Self) -> bool {
-        self.0 & these.0 != 0
+        self.intersection(these).0 != 0
     }
 }
 
