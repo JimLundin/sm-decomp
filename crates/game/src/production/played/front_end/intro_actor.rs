@@ -61,6 +61,11 @@ pub(in crate::production) struct FightWork {
     pub(in crate::production) parity: Parity,
 }
 
+struct ActorTiming {
+    dissolve: playback::CrossfadeCount,
+    parity: Parity,
+}
+
 #[derive(Default)]
 struct SamusTurn {
     missiles: Vec<projectiles::MissileCandidate>,
@@ -79,17 +84,15 @@ impl Battle {
     fn actor_turn(
         &mut self,
         (room, owners): (&mut rooms::State, &mut TurnOwners<'_>),
-        (dissolve, parity): (u16, Parity),
+        ActorTiming { dissolve, parity }: ActorTiming,
         content: &ActorsContent,
     ) -> Result<SamusTurn, Fault> {
         let motion = motion(content, owners.entry_items)?;
         let x = room.actor.samus.movement.position.x.pixel();
         let phase = self.playback.phase();
-        let turn = self.playback.turn(
-            &content.pad,
-            playback::WholeX(x.0),
-            playback::CrossfadeCount(dissolve),
-        );
+        let turn = self
+            .playback
+            .turn(&content.pad, playback::WholeX(x.0), dissolve);
         let control = room
             .actor
             .enter_turn(phase, motion.movement)
@@ -147,7 +150,7 @@ impl Battle {
 
     fn encounter_turn(
         &mut self,
-        (dissolve, parity): (flashback::ReturnDissolve, Parity),
+        work: FightWork,
         play: &flashback::RoomPlay,
         programs: &scenes::flashback::EncounterContent,
     ) -> flashback::Effects {
@@ -155,8 +158,8 @@ impl Battle {
             &mut self.encounter,
             flashback::Rules::REFERENCE,
             flashback::EncounterTurn {
-                parity,
-                dissolve,
+                parity: work.parity,
+                dissolve: work.returning,
                 play,
             },
             programs,
@@ -360,7 +363,14 @@ impl Actors {
                 cannon: &mut self.cannon,
                 entry_items: self.gear.items,
             };
-            battle.actor_turn((room, &mut owners), (turn.dissolve, parity), content)?
+            battle.actor_turn(
+                (room, &mut owners),
+                ActorTiming {
+                    dissolve: playback::CrossfadeCount(turn.dissolve),
+                    parity,
+                },
+                content,
+            )?
         } else {
             SamusTurn::default()
         };
@@ -376,11 +386,7 @@ impl Actors {
                 })
                 .collect(),
         };
-        let effects = battle.encounter_turn(
-            (turn.returning, turn.parity),
-            &play,
-            &content.encounter.scene,
-        );
+        let effects = battle.encounter_turn(turn, &play, &content.encounter.scene);
         if let Some(hit) = effects.missile_impact {
             apply_impact(&mut room.actor.shots, hit.0, &content.missiles)?;
         }
