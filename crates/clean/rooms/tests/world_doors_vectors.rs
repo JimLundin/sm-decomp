@@ -1392,7 +1392,7 @@ fn a_missing_or_mismatched_reply_is_refused() {
     let mut failed_step = asked_load_step();
     failed_step.room_load().unwrap().failed();
     let expected = failed_step.into_parts().unwrap();
-    let unchanged = (ContentsProgress::Population, vec![LAIR_SET_REQUEST]);
+    let unchanged = (ContentsProgress::Population, Vec::from([LAIR_SET_REQUEST]));
     let mut exports = asked_load_step();
     let pending = exports.room_load().expect("the asked load");
     assert_eq!(

@@ -171,9 +171,8 @@ fn door_cells(
             .map(|doorway| doorway.items_dark)
             .ok_or(RoomLoadRefusal::ExitToUnknownDoorway(exit))
     };
-    let mut door_cells = Vec::new();
-    for contact in contacts {
-        door_cells.extend(DoorCell::from_contact(contact, dark_beyond)?);
-    }
-    Ok(door_cells)
+    contacts
+        .into_iter()
+        .filter_map(|contact| DoorCell::from_contact(contact, dark_beyond).transpose())
+        .collect()
 }

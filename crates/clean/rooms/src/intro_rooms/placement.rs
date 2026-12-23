@@ -35,8 +35,10 @@ const fn spot(start: RoomStart) -> Spot {
 
 pub fn place_samus_in_intro_room(samus: &mut IntroActor, start: RoomStart) {
     let spot = spot(start);
-    samus.centre = at_pixels(spot.centre, samus.centre);
-    samus.previous = at_pixels(spot.centre, samus.previous);
-    samus.selection = spot.selection;
-    samus.pad = DemoPad::NEUTRAL;
+    *samus = IntroActor {
+        centre: at_pixels(spot.centre, samus.centre),
+        previous: at_pixels(spot.centre, samus.previous),
+        selection: spot.selection,
+        pad: DemoPad::NEUTRAL,
+    };
 }

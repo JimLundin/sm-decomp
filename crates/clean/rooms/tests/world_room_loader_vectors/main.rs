@@ -1585,7 +1585,7 @@ fn run(vector: &Vector, content: &LoaderContent) -> Outcome {
                 vector.id
             );
             return Some(((), PopulationReply {
-                colours: vec![reply],
+                colours: Vec::from([reply]),
                 draws: 0,
                 music,
             }));
@@ -2145,12 +2145,12 @@ fn prepared_geometry_refuses_only_the_selected_version_in_load_order() {
         Some(RoomLoadRefusal::FamilyNotTaken)
     );
 
-    vector.before.beams = Some(vec![Beam::Ice]);
+    vector.before.beams = Some(Vec::from([Beam::Ice]));
     assert_eq!(
         run(&vector, &updated).seen.refused,
         Some(RoomLoadRefusal::NoBeamColours)
     );
-    vector.before.defeated = Some(vec![DefeatedBoss::CeresRidley]);
+    vector.before.defeated = Some(Vec::from([DefeatedBoss::CeresRidley]));
     assert_eq!(
         run(&vector, &updated).seen.refused,
         Some(RoomLoadRefusal::ScreensNotRoomSize)
