@@ -453,14 +453,14 @@ impl State {
             shake: draw_shake,
             refresh: shaken.actor_shake,
             timer: hud_outputs.countdown.picture,
-            body: body.drawn,
+            body,
             held_body: None,
             samus_turn: Some(&mut her),
         };
         let sprites = self.assemble_play_picture(
             (room_video, sinks),
             (&mut enemies, content),
-            (&hud_state, body.shaft_picture, picture),
+            (&hud_state, picture),
         )?;
         let (door_state, room, report) = doors.into_parts().map_err(Fault::UnansweredRoomLoad)?;
         let effects =

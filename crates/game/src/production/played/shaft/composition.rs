@@ -41,7 +41,7 @@ pub(in crate::production::played) struct PictureFrame<'a> {
     pub(in crate::production::played) shake: effects::quake::Offset,
     pub(in crate::production::played) refresh: ActorShake,
     pub(in crate::production::played) timer: CountdownPicture,
-    pub(in crate::production::played) body: Option<Vec<BodyDraw>>,
+    pub(in crate::production::played) body: OrdinaryBody,
     pub(in crate::production::played) held_body: Option<Vec<BodyDraw>>,
     pub(in crate::production::played) samus_turn: Option<&'a mut player::PlayerReport>,
 }
@@ -92,21 +92,17 @@ impl State {
         &self,
         (room_video, sinks): (&mut RoomVideo, super::super::PictureSinks),
         (enemies, content): (&mut Enemies, &Content),
-        (hud, opportunity, frame): (&hud::HudState, ShaftPictureOpportunity, PictureFrame<'_>),
+        (hud, frame): (&hud::HudState, PictureFrame<'_>),
     ) -> Result<Spans, Fault> {
         Self::queue_ridley_ribs(room_video, enemies, content)?;
         let refresh = frame.refresh;
         let ordinary = if enemies.shaft.is_some() {
-            self.prepare_shaft_picture(
-                (room_video, sinks.shaft),
-                (enemies, content),
-                (opportunity, frame),
-            )?;
+            self.prepare_shaft_picture((room_video, sinks.shaft), (enemies, content), frame)?;
             Spans::default()
         } else {
             self.write_ordinary_sprites(
                 room_video,
-                (frame.body.as_deref(), frame.view),
+                (frame.body.drawn.as_deref(), frame.view),
                 (enemies, content, sinks),
             )?
         };
@@ -136,20 +132,23 @@ impl State {
             shake: effects::quake::drawn_offset(enemies.quake, effects::quake::Time::Running),
             refresh: ActorShake::Unasked,
             timer: CountdownPicture::Absent,
-            body,
+            body: OrdinaryBody {
+                drawn: body,
+                shaft_picture: opportunity,
+            },
             held_body,
             samus_turn: None,
         };
-        self.prepare_shaft_picture((room_video, sink), (enemies, content), (opportunity, frame))
+        self.prepare_shaft_picture((room_video, sink), (enemies, content), frame)
     }
 
     fn prepare_shaft_picture(
         &self,
         (room_video, sink): (&mut RoomVideo, ShaftPictureSink),
         (enemies, content): (&mut Enemies, &Content),
-        (opportunity, frame): (ShaftPictureOpportunity, PictureFrame<'_>),
+        frame: PictureFrame<'_>,
     ) -> Result<(), Fault> {
-        let ShaftPictureOpportunity::Prepare(preparation) = opportunity else {
+        let ShaftPictureOpportunity::Prepare(preparation) = frame.body.shaft_picture else {
             return Ok(());
         };
         let sampled = self.sample_shaft_picture(enemies, (preparation, frame), content)?;
@@ -192,7 +191,7 @@ impl State {
             .transpose()?
             .unwrap_or(super::dust::Placement::None);
         let mut draws =
-            self.shaft_body_draws(preparation, frame.view, (frame.body, frame.held_body));
+            self.shaft_body_draws(preparation, frame.view, (frame.body.drawn, frame.held_body));
         draws.extend(countdown_draw(frame.timer));
         draws.extend(
             stationary
