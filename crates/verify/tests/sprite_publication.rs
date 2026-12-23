@@ -136,32 +136,44 @@ fn piece(x: i16, y: u8, tile: u16, size: u8) -> SpritePiece {
     .unwrap()
 }
 
+struct AppendFigure {
+    figure: SpriteFigure,
+    placing: Placing,
+}
+
+fn append_figures(group: &Group) -> Vec<AppendFigure> {
+    let mut input = group
+        .pieces
+        .as_ref()
+        .expect("explicit publication pieces")
+        .iter()
+        .copied()
+        .map(|(x, y, tile, size)| piece(x, y, tile, size));
+    let figures = group
+        .runs
+        .iter()
+        .map(|&(placing, count)| {
+            let pieces: Vec<SpritePiece> = input.by_ref().take(count).collect();
+            assert_eq!(pieces.len(), count);
+            AppendFigure {
+                figure: SpriteFigure::new(pieces, Vec::new()).unwrap(),
+                placing,
+            }
+        })
+        .collect();
+    assert_eq!(input.len(), 0);
+    figures
+}
+
 fn append(batch: &mut NmiBatch, groups: &[Group], resets: &[[usize; 1]]) -> Result<(), Refusal> {
     let layer = SpriteLayer::SceneObjects;
     let order = SpriteFrameOrder::only(layer);
     for (index, group) in groups.iter().enumerate() {
-        let mut input = group
-            .pieces
-            .as_ref()
-            .expect("explicit publication pieces")
-            .iter()
-            .copied()
-            .map(|(x, y, tile, size)| piece(x, y, tile, size));
-        let figures: Vec<_> = group
-            .runs
-            .iter()
-            .map(|&(_, count)| {
-                let pieces: Vec<SpritePiece> = input.by_ref().take(count).collect();
-                assert_eq!(pieces.len(), count);
-                SpriteFigure::new(pieces, Vec::new()).unwrap()
-            })
-            .collect();
-        assert_eq!(input.len(), 0);
+        let figures = append_figures(group);
         let requests: Vec<_> = figures
             .iter()
-            .zip(group.runs.iter().copied())
-            .map(|(figure, (mode, _))| {
-                SpriteDrawRequest::unclipped(layer, figure, Pair { x: 0, y: 0 }, mode)
+            .map(|row| {
+                SpriteDrawRequest::unclipped(layer, &row.figure, Pair { x: 0, y: 0 }, row.placing)
             })
             .collect();
         let placed = sprite::contribution(Rules::REFERENCE, &order, batch.sprites, &requests)
