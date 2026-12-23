@@ -16,26 +16,43 @@ const BEAT: usize = 0x1a51;
 const DEMO_FIRST: u16 = 0x8694;
 const DEMO_ENTRIES: u16 = 17;
 
-pub(crate) struct Demo(Vec<[u16; 2]>);
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Buttons {
+    held: u16,
+    fresh: u16,
+}
+
+struct DemoEntry {
+    first: Buttons,
+    duration: usize,
+}
+
+pub(crate) struct Demo(Vec<Buttons>);
 
 impl Demo {
     pub(crate) fn load(rom: Lorom<'_>) -> Result<Self, Outcome> {
         let mut controls = Vec::new();
         for entry in 0..DEMO_ENTRIES {
             let address = RomAddress::new(0x91, DEMO_FIRST.wrapping_add(entry.wrapping_mul(6)));
-            let ([held, fresh], duration) = demo_entry(rom, address)?;
-            controls.push([held, fresh]);
-            controls.extend(std::iter::repeat_n([held, 0], duration.saturating_sub(1)));
+            let DemoEntry { first, duration } = demo_entry(rom, address)?;
+            controls.push(first);
+            controls.extend(std::iter::repeat_n(
+                Buttons { fresh: 0, ..first },
+                duration.saturating_sub(1),
+            ));
         }
         Ok(Self(controls))
     }
 
-    fn at(&self, beat: usize) -> [u16; 2] {
-        self.0.get(beat).copied().unwrap_or([0, 0])
+    fn at(&self, beat: usize) -> Buttons {
+        self.0
+            .get(beat)
+            .copied()
+            .unwrap_or(Buttons { held: 0, fresh: 0 })
     }
 }
 
-fn demo_entry(rom: Lorom<'_>, address: RomAddress) -> Result<([u16; 2], usize), Outcome> {
+fn demo_entry(rom: Lorom<'_>, address: RomAddress) -> Result<DemoEntry, Outcome> {
     let bytes = rom
         .read(address, 6)
         .map_err(|_| data_failure(None, "demo controls ROM"))?;
@@ -44,10 +61,13 @@ fn demo_entry(rom: Lorom<'_>, address: RomAddress) -> Result<([u16; 2], usize), 
     };
     let frames = usize::from(u16::from_le_bytes(*duration));
     if (1..=256).contains(&frames) {
-        Ok((
-            [u16::from_le_bytes(*buttons), u16::from_le_bytes(*presses)],
-            frames,
-        ))
+        Ok(DemoEntry {
+            first: Buttons {
+                held: u16::from_le_bytes(*buttons),
+                fresh: u16::from_le_bytes(*presses),
+            },
+            duration: frames,
+        })
     } else {
         Err(data_failure(None, "demo control hold"))
     }
@@ -171,12 +191,16 @@ impl Inputs {
         frame: &FrameRecord,
         content: &Content,
     ) -> Result<Work, Outcome> {
-        let [held, fresh] = self.demo.at(self.elapsed);
+        let buttons = self.demo.at(self.elapsed);
         self.elapsed = self.elapsed.saturating_add(1);
-        if [held, fresh] != [word(frame, 0x0a84)?, word(frame, 0x0a86)?] {
+        let recorded = Buttons {
+            held: word(frame, 0x0a84)?,
+            fresh: word(frame, 0x0a86)?,
+        };
+        if buttons != recorded {
             return Err(data_failure(Some(frame.index), "authored missile controls"));
         }
-        let (update, eligible) = cannon(prior, held, fresh, content)?;
+        let CannonReading { update, eligible } = cannon(prior, buttons, content)?;
         let target = if word(prior, 0x1b3d)? == 0xb786 {
             Target::Enduring
         } else {
@@ -231,12 +255,16 @@ fn view(record: &FrameRecord) -> Result<w1::ScreenOrigin, Outcome> {
     }))
 }
 
+struct CannonReading {
+    update: w1::UpdateInput,
+    eligible: ShotPermission,
+}
+
 fn cannon(
     prior: &FrameRecord,
-    held: u16,
-    fresh: u16,
+    Buttons { held, fresh }: Buttons,
     content: &Content,
-) -> Result<(w1::UpdateInput, ShotPermission), Outcome> {
+) -> Result<CannonReading, Outcome> {
     let at = |address| word(prior, address);
     let mode = match at(0x0a42)? {
         0xe6c9 => types::weapons::UpdateMode::CannonAndShots,
@@ -317,5 +345,5 @@ fn cannon(
     } else {
         ShotPermission::Held
     };
-    Ok((update, eligible))
+    Ok(CannonReading { update, eligible })
 }
