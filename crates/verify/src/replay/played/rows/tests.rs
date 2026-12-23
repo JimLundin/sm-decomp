@@ -23,7 +23,7 @@ fn a_run_reaches_the_rows_that_continue_it_and_counts_its_cuts_on_through_them()
     let ids: Vec<_> = chain
         .reached
         .iter()
-        .map(|(at, row)| (*at, row.id.0.as_str()))
+        .map(|entry| (entry.first, entry.row.id.0.as_str()))
         .collect();
     assert_eq!(
         ids,
@@ -55,7 +55,7 @@ fn a_run_goes_on_into_the_row_of_another_capture_seeded_at_the_next_movie_frame(
     let root = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
     let mut chain = super::Chain::new(&lock, root, "any-ceres-arrival").unwrap();
     assert_eq!(chain.place(arrival).unwrap(), (1, 0));
-    assert_eq!(chain.reached[1].1.id.0, "chain-any-0001-DF45");
+    assert_eq!(chain.reached[1].row.id.0, "chain-any-0001-DF45");
 }
 
 const BAD_RECORD: &[u8] = b"FAIL";

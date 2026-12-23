@@ -9,11 +9,23 @@ use std::{collections::BTreeMap, path::Path};
 
 use super::lag_schedule::{ModelWork, Schedule};
 
+#[derive(Clone, Copy)]
+struct ReachedRow<'a> {
+    first: u64,
+    row: &'a Row,
+}
+
+impl ReachedRow<'_> {
+    const fn end(self) -> u64 {
+        self.first.saturating_add(self.row.frames.0)
+    }
+}
+
 struct Chain<'a> {
     lock: &'a Lock,
     root: &'a Path,
     seeds: seeds::Seeds<'a>,
-    reached: Vec<(u64, &'a Row)>,
+    reached: Vec<ReachedRow<'a>>,
 }
 
 impl<'a> Chain<'a> {
@@ -25,38 +37,35 @@ impl<'a> Chain<'a> {
             lock,
             root,
             seeds: seeds::Seeds::new(root),
-            reached: Vec::from([(0, locked_row)]),
+            reached: Vec::from([ReachedRow {
+                first: 0,
+                row: locked_row,
+            }]),
         })
     }
 
     fn place(&mut self, cut: u64) -> Result<(usize, u64), Outcome> {
-        let mut place = self.try_place(cut)?;
-        while place.is_none() {
-            place = self.try_place(cut)?;
-        }
-        place.ok_or_else(|| data_failure(Some(cut), "played rows"))
-    }
-
-    fn try_place(&mut self, cut: u64) -> Result<Option<(usize, u64)>, Outcome> {
-        let place = self.reached.len().saturating_sub(1);
-        let &(first, row) = self
+        let mut current = self
             .reached
             .last()
+            .copied()
             .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
-        let next = first.saturating_add(row.frames.0);
-        if cut < next {
-            let own = cut
-                .checked_sub(first)
-                .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
-            return Ok(Some((place, own)));
+        while cut >= current.end() {
+            let following = self
+                .seeds
+                .following(self.lock, current.row)
+                .map_err(|_| data_failure(Some(cut), "played seed frames"))?
+                .ok_or_else(|| data_failure(Some(cut), "played row continuing the last row"))?;
+            current = ReachedRow {
+                first: current.end(),
+                row: following,
+            };
+            self.reached.push(current);
         }
-        let following = self
-            .seeds
-            .following(self.lock, row)
-            .map_err(|_| data_failure(Some(cut), "played seed frames"))?
-            .ok_or_else(|| data_failure(Some(cut), "played row continuing the last row"))?;
-        self.reached.push((next, following));
-        Ok(None)
+        let own = cut
+            .checked_sub(current.first)
+            .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
+        Ok((self.reached.len().saturating_sub(1), own))
     }
 }
 
@@ -307,7 +316,7 @@ impl<'a> Rows<'a> {
     }
 
     pub(super) fn extra_finished(&self) -> Result<Vec<u64>, Outcome> {
-        let (_, start) = self
+        let start = self
             .chain
             .reached
             .first()
@@ -317,7 +326,7 @@ impl<'a> Rows<'a> {
             None => self
                 .witnesses()?
                 .front_end()?
-                .extra_finished(&start.id.0)
+                .extra_finished(&start.row.id.0)
                 .to_vec(),
         })
     }
@@ -332,12 +341,12 @@ impl<'a> Rows<'a> {
 
     pub(crate) fn place(&mut self, cut: u64) -> Result<(String, u64), Outcome> {
         let (place, own) = self.chain.place(cut)?;
-        let (_, row) = self
+        let reached = self
             .chain
             .reached
             .get(place)
             .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
-        Ok((row.id.0.clone(), own))
+        Ok((reached.row.id.0.clone(), own))
     }
 
     pub(crate) fn joined(
@@ -367,7 +376,7 @@ impl<'a> Rows<'a> {
     pub(crate) fn record(&mut self, cut: u64) -> Result<FrameRecord, Outcome> {
         let (place, own) = self.chain.place(cut)?;
         while self.opened.len() <= place {
-            let &(first, row) = self
+            let &ReachedRow { first, row } = self
                 .chain
                 .reached
                 .get(self.opened.len())
