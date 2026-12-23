@@ -28,7 +28,7 @@ impl OverlayProgram {
         deserializer: D,
     ) -> Result<Program<Clip<FigureId>>, D::Error> {
         let rows = Program::deserialize(deserializer)?;
-        if matches!(rows.0.as_slice(), [Step::Show { .. }, Step::Goto(SHOW_ROW)]) {
+        if matches!(rows.steps(), [Step::Show { .. }, Step::Goto(SHOW_ROW)]) {
             Ok(rows)
         } else {
             Err(serde::de::Error::custom("invalid overlay program"))

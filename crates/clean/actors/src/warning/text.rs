@@ -80,7 +80,7 @@ impl TryFrom<WarningSubtitleRows> for WarningSubtitle {
 
     fn try_from(subtitle: WarningSubtitleRows) -> Result<Self, Self::Error> {
         if matches!(
-            subtitle.rows.0.as_slice(),
+            subtitle.rows.steps(),
             [Step::Show { hold, .. }] if *hold == Frames::ONE
         ) {
             Ok(Self {

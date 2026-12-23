@@ -130,7 +130,7 @@ impl RidleyPictures {
 
 fn admits_roar(rows: &Program<PictureFamily>) -> bool {
     matches!(
-        rows.0.as_slice(),
+        rows.steps(),
         [
             waiting,
             Step::Signal(PictureSignal::Roar),
@@ -329,7 +329,7 @@ impl RidleyPictureProgram {
         let At::On(step) = after.at else {
             return None;
         };
-        let Step::Show { hold, .. } = self.rows.steps().get(step.0)? else {
+        let Step::Show { hold, .. } = self.rows.step(step)? else {
             return None;
         };
         let signals = ran.handed.into_iter().filter_map(|event| match event {
