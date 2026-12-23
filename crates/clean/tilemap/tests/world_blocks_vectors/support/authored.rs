@@ -1,6 +1,8 @@
 use core::num;
 
-use crate::{MetRow, SlopeRow, SquareRow, SurfaceRow, cell, differ, met, plain, slope_shape};
+use crate::{
+    MetRow, SlopeRow, SquareRow, SurfaceRow, VectorPoint, differ, met, plain, slope_shape,
+};
 use player::pose::{Body, LandedFrom, Turn};
 use serde::{Deserialize, Serialize};
 use tilemap::{
@@ -22,7 +24,7 @@ enum JumpPress {
     Absent,
 }
 
-type At = (u16, u16);
+type At = VectorPoint<u16>;
 
 #[derive(Deserialize)]
 #[serde(tag = "kind", deny_unknown_fields)]
@@ -61,7 +63,7 @@ pub struct DoorsRow {
     source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    size: (u8, u16),
+    size: RoomSize,
     version: String,
     placements: Vec<PlacementRow>,
     pub arrivals: Vec<ArrivalRow>,
@@ -223,13 +225,26 @@ enum ApproachEnd {
     Blocked,
 }
 
-fn empty(size: (u8, u16)) -> RoomCells {
+#[derive(Clone, Copy)]
+struct RoomSize {
+    width: u8,
+    height: u16,
+}
+
+impl<'de> Deserialize<'de> for RoomSize {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let (width, height) = Deserialize::deserialize(deserializer)?;
+        Ok(Self { width, height })
+    }
+}
+
+fn empty(size: RoomSize) -> RoomCells {
     RoomCells::new(
-        size.0,
+        size.width,
         Vec::from_iter(std::iter::repeat_n(
             plain(),
-            usize::from(size.0)
-                .checked_mul(usize::from(size.1))
+            usize::from(size.width)
+                .checked_mul(usize::from(size.height))
                 .unwrap(),
         )),
     )
@@ -246,7 +261,7 @@ pub(crate) fn world<'a>(cells: &'a RoomCells, content: &'a RoomContent) -> RoomW
 
 fn live_block(cells: &RoomCells, content: &RoomContent, at: At) -> Result<Block, MotionRefusal> {
     let room = world(cells, content);
-    room.span(Span::one(GridCell::try_from(cell(at)).unwrap()))().map(|met| met.block)
+    room.span(Span::one(GridCell::try_from(at.pair()).unwrap()))().map(|met| met.block)
 }
 
 #[derive(Serialize, Deserialize)]
@@ -289,7 +304,7 @@ impl DoorsRow {
             row.footprint
                 .iter()
                 .copied()
-                .map(|at| (DoorPlace(row.key), cell(at)))
+                .map(|at| (DoorPlace(row.key), at.pair()))
         });
         cells.place_doors(footprints).unwrap();
         cells
@@ -331,7 +346,7 @@ impl DoorsRow {
                 out,
             );
         }
-        let reached = expected.iter().map(|check| cell(check.at));
+        let reached = expected.iter().map(|check| check.at.pair());
         let contacts: Vec<_> = expected
             .iter()
             .map(|check| self.expected_contact(check.at, Some(check)))
@@ -351,22 +366,27 @@ impl DoorsRow {
             .footprint
             .first()
             .expect("door footprint for unlisted check");
-        let at = cell(first);
-        let mut unlisted = content.clone();
-        unlisted.doors = DoorExits::new(
-            content
-                .doors
-                .iter()
-                .filter(|placed| placed.key != key)
-                .cloned(),
-        )
-        .unwrap();
+        let at = first.pair();
+        let unlisted = RoomContent {
+            reactions: content.reactions.clone(),
+            doors: DoorExits::new(
+                content
+                    .doors
+                    .iter()
+                    .filter(|placed| placed.key != key)
+                    .cloned(),
+            )
+            .unwrap(),
+        };
         let live = world(cells, &unlisted);
         let span = Span::one(GridCell::try_from(at).unwrap());
         let refusal = DoorRefusal::Unlisted(key);
         assert_eq!(live.span(span)().map(|met| met.block), Ok(Block::Solid));
         assert_eq!(cells.door_contact(&unlisted, at), Err(refusal));
-        let outside = cell((u16::from(self.size.0), 0));
+        let outside = Pair {
+            x: u16::from(self.size.width),
+            y: 0,
+        };
         assert_eq!(live.door_contacts([outside, at]), Err(refusal));
         let contact = self.expected_contact(first, None);
         assert_eq!(
@@ -388,10 +408,17 @@ impl DoorsRow {
             DoorAction::Rolling => assert_eq!(approach.body, Body::SpringBall),
             DoorAction::Running => assert_eq!(approach.body, Body::Upright),
         }
-        let ((x, y), (wide, high)) = (approach.position, approach.radius);
+        let VectorPoint { x, y } = approach.position;
+        let VectorPoint { x: wide, y: high } = approach.radius;
         let edge = (types::px(num::Wrapping(x) + num::Wrapping(wide)) + movement.speed_x).pixel();
         let top = num::Wrapping(y) - num::Wrapping(high);
-        let room_bottom = self.size.1.checked_mul(16).unwrap().checked_sub(1).unwrap();
+        let room_bottom = self
+            .size
+            .height
+            .checked_mul(16)
+            .unwrap()
+            .checked_sub(1)
+            .unwrap();
         let bottom = (num::Wrapping(y) + num::Wrapping(high) - num::Wrapping(1))
             .min(num::Wrapping(room_bottom));
         Span {
@@ -461,15 +488,15 @@ struct SavedDoorRoom {
 }
 
 impl RedirectRow {
-    fn apply(&self, content: &mut RoomContent) {
+    fn exits(&self, doors: &DoorExits) -> DoorExits {
         let key = DoorPlace(self.key);
-        let mut exits: Vec<_> = content.doors.iter().cloned().collect();
+        let mut exits: Vec<_> = doors.iter().cloned().collect();
         let door = exits
             .iter_mut()
             .find(|row| row.key == key)
             .expect("redirected door");
         door.exit = DoorLeads::ToAnotherRoom(DoorwayId(self.exit));
-        content.doors = DoorExits::new(exits).unwrap();
+        DoorExits::new(exits).unwrap()
     }
 }
 
@@ -491,10 +518,10 @@ impl<'r> DoorRun<'r> {
         out: &mut Vec<String>,
     ) {
         if let Some(redirect) = &stage.redirect {
-            redirect.apply(&mut self.content);
+            self.content.doors = redirect.exits(&self.content.doors);
         }
         if let Some(at) = stage.seal {
-            let target = self.edited.get_mut(cell(at)).unwrap();
+            let target = self.edited.get_mut(at.pair()).unwrap();
             self.sealed = Some(target.clone());
             target.kind = CellKind::Solid;
         }
@@ -514,18 +541,17 @@ impl<'r> DoorRun<'r> {
             self.restored = Some(self.reopened(stage, room));
         }
         if let Some(at) = stage.unseal {
-            self.unseal(cell(at));
+            self.unseal(at.pair());
         }
         if let Some(contacts) = &stage.contacts {
             self.expected = contacts;
         }
-        let live = core::iter::once((&self.edited, &self.content)).chain(
-            self.restored
-                .iter()
-                .map(|room| (&room.cells, &room.content)),
-        );
-        for (cells, content) in live {
-            let active_world = world(cells, content);
+        let edited = world(&self.edited, &self.content);
+        let restored = self
+            .restored
+            .iter()
+            .map(|room| world(&room.cells, &room.content));
+        for active_world in core::iter::once(edited).chain(restored) {
             self.row.contacts(&active_world, self.expected, out);
             out.extend(self.approaches(&active_world, &stage.transition, observe));
         }
@@ -550,7 +576,8 @@ impl<'r> DoorRun<'r> {
             let footprint: Vec<_> = reach
                 .cells
                 .iter()
-                .map(|at| (at.x, at.y))
+                .copied()
+                .map(VectorPoint::from)
                 .filter(|&at| self.row.placement_at(at).is_some())
                 .collect();
             differ(
@@ -575,7 +602,8 @@ impl<'r> DoorRun<'r> {
             let expected_contacts: Vec<_> = reach
                 .cells
                 .iter()
-                .map(|at| (at.x, at.y))
+                .copied()
+                .map(VectorPoint::from)
                 .map(|at| self.row.expected_contact(at, answer_at(at)))
                 .collect();
             differ(
@@ -639,7 +667,7 @@ pub struct TerrainRoomRow {
     source: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
-    size: (u8, u16),
+    size: RoomSize,
     #[serde(rename = "version")]
     _version: String,
     terrain: Vec<TerrainRow>,
@@ -808,7 +836,7 @@ impl TerrainRoomRow {
             self.cells
                 .iter()
                 .map(|row| PackedSlope {
-                    at: cell(row.at),
+                    at: row.at.pair(),
                     shape: ShapeNumber(row.shape),
                     flip: row.flip,
                     flag: RoomMarkFlag::Clear,
@@ -894,7 +922,7 @@ impl TerrainStage {
             return self.at.unwrap();
         };
         let [a, b, c, d] = row.stepped;
-        let target = room.get_mut(cell(row.at)).unwrap();
+        let target = room.get_mut(row.at.pair()).unwrap();
         let Mark::Slope(mark) = target.mark else {
             panic!("expected terrain")
         };
@@ -939,7 +967,7 @@ impl ProbeRow {
                 assert_eq!(moved, self.after.x);
                 let column = usize::from(moved.pixel().0 % CELL_PIXELS);
                 let depth = surface.depth[column].0;
-                let top = (y.pixel() - num::Wrapping(self.pose.radius.1)).0 % CELL_PIXELS;
+                let top = (y.pixel() - num::Wrapping(self.pose.radius.y)).0 % CELL_PIXELS;
                 let ceiling = CELL_PIXELS.saturating_sub(depth);
                 let correction = ceiling.saturating_sub(top);
                 assert_eq!(y + types::px(num::Wrapping(correction)), self.after.y);
@@ -962,22 +990,21 @@ impl TerrainMove {
         assert_eq!(self.jump_pressed, JumpPress::Absent);
         let [x, y] = self.before.position;
         let speed = self.before.speed_y.unwrap();
-        let foot = y + speed + types::px(core::num::Wrapping(self.pose.radius.1));
+        let foot = y + speed + types::px(core::num::Wrapping(self.pose.radius.y));
         let first = GridCell::holding(Pair {
             x: x.pixel(),
             y: foot.pixel(),
         });
-        let Ok(Block::Stepped(quarters)) = live_block(room, content, (first.x(), first.y())) else {
+        let terrain = world(room, content).span(Span::one(first))().map(|met| met.block);
+        let Ok(Block::Stepped(quarters)) = terrain else {
             panic!("expected stepped terrain")
         };
-        let (column, row) = (
-            usize::from(x.pixel().0 % 16 / 8),
-            usize::from(foot.pixel().0 % 16 / 8),
-        );
+        let column = usize::from(x.pixel().0 % 16 / 8);
+        let row = usize::from(foot.pixel().0 % 16 / 8);
         assert_eq!(quarters[row][column], types::Quarter::Solid);
         let surface = foot.pixel().0 & !7;
         let landing = fixed(
-            num::Wrapping(surface) - num::Wrapping(self.pose.radius.1),
+            num::Wrapping(surface) - num::Wrapping(self.pose.radius.y),
             u16::MAX,
         );
         assert_eq!([x, landing], self.after.position);

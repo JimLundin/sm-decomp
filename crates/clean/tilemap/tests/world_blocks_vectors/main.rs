@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Debug;
+use std::fmt::{Debug, Formatter};
 
 use core::num;
 
@@ -13,12 +13,12 @@ use tilemap::block_program::{
     PatternLine, Reaction, content_frames,
 };
 use tilemap::{
-    Answer, Bodies, Change, DoorExits, DoorLeads, Family, FirstStep, Frame, HitBy, HitRule,
-    HoldUntilRun, Line, Meeting, Motion, MotionRefusal, OtherDraw, OtherParts, PLACE_COUNT, Place,
-    PlaceNumber, Placement, Places, Refused, Report, Request, RoomCells, RoomContent, Row, Rules,
-    Run, Running, SCREEN_COUNT, ScreenChange, Screens, ScreensAtStart, ScreensSize, Script,
-    ScrollReaction, SlopeShape, SpanWay, Start, Starter, State, SurfaceDepth, TouchRule, Touched,
-    View,
+    Answer, Bodies, Change, DoorExits, DoorLeads, DrawLimits, Family, FirstStep, Frame, HitBy,
+    HitRule, HoldUntilRun, Line, Meeting, Motion, MotionRefusal, OtherDraw, OtherParts,
+    PLACE_COUNT, Place, PlaceNumber, Placement, Places, Refused, Report, Request, RoomCells,
+    RoomContent, Row, Rules, Run, Running, SCREEN_COUNT, ScreenChange, Screens, ScreensAtStart,
+    ScreensSize, Script, ScrollReaction, SlopeShape, SpanWay, Start, Starter, State, SurfaceDepth,
+    TouchRule, Touched, View,
 };
 use types::program::{self, At, Cursor, Frames, Program, StepIndex};
 use types::room_cell::{
@@ -27,7 +27,7 @@ use types::room_cell::{
     StandInWay,
 };
 use types::{
-    Block, Cell, Flip, GridCell, Heading, InsidePoint, Look, MetAs, Pair, Picture, ScreenKind, Set,
+    Block, Flip, GridCell, Heading, InsidePoint, Look, MetAs, Pair, Picture, ScreenKind, Set,
     Slope, SlopeFaces, SlopeFactor, Span, SpanLength, Way, World,
 };
 use vector_file::NonEmpty;
@@ -36,6 +36,44 @@ pub mod support {
     pub mod authored;
 }
 use support::authored;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct VectorPoint<T> {
+    x: T,
+    y: T,
+}
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for VectorPoint<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let (x, y) = Deserialize::deserialize(deserializer)?;
+        Ok(Self { x, y })
+    }
+}
+
+impl<T: Debug> Debug for VectorPoint<T> {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_tuple("")
+            .field(&self.x)
+            .field(&self.y)
+            .finish()
+    }
+}
+
+impl<T: Copy> VectorPoint<T> {
+    const fn pair(self) -> Pair<T> {
+        Pair {
+            x: self.x,
+            y: self.y,
+        }
+    }
+}
+
+impl<T> From<Pair<T>> for VectorPoint<T> {
+    fn from(Pair { x, y }: Pair<T>) -> Self {
+        Self { x, y }
+    }
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -118,7 +156,7 @@ struct ShowLinesRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PatternLineRow {
-    offset: (i16, i16),
+    offset: VectorPoint<i16>,
     direction: Direction,
     cells: Vec<(String, Look)>,
 }
@@ -233,14 +271,14 @@ struct After {
     #[serde(rename = "screens_after")]
     beyond: Option<String>,
     answers: Option<Vec<String>>,
-    written: Option<Vec<(u16, u16)>>,
+    written: Option<Vec<VectorPoint<u16>>>,
     sounds: Option<Vec<SoundRow>>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CellRow {
-    at: (u16, u16),
+    at: VectorPoint<u16>,
     kind: String,
     look: Option<Look>,
     reaction: Option<String>,
@@ -269,7 +307,7 @@ struct RunningRow {
     place: usize,
     reaction: String,
     script: String,
-    cell: (u16, u16),
+    cell: VectorPoint<u16>,
     next: usize,
     wait: u16,
     remembers: Option<String>,
@@ -280,18 +318,18 @@ struct RunningRow {
 struct ScrollRow {
     place: usize,
     scroll: Vec<ChangeRow>,
-    cell: (u16, u16),
+    cell: VectorPoint<u16>,
     touched: Option<Touched>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ChangeRow {
-    screen: (u16, u16),
+    screen: VectorPoint<u16>,
     becomes: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct FrameRow {
     moving: Option<Vec<Motion>>,
@@ -322,21 +360,21 @@ enum RequestRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct InsideRow {
-    inside: (u16, u16),
+    inside: VectorPoint<u16>,
     point: String,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct TouchRow {
-    touch: (u16, u16),
+    touch: VectorPoint<u16>,
     way: String,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct HitRow {
-    hit: (u16, u16),
+    hit: VectorPoint<u16>,
     by: String,
 }
 
@@ -357,7 +395,7 @@ enum PlacementRow {
 #[serde(deny_unknown_fields)]
 struct ScrollPlacementRow {
     scroll: Vec<ChangeRow>,
-    cell: (u16, u16),
+    cell: VectorPoint<u16>,
 }
 
 #[derive(Deserialize)]
@@ -365,7 +403,7 @@ struct ScrollPlacementRow {
 struct StandInRow {
     stand_in: String,
     reach: i8,
-    cell: (u16, u16),
+    cell: VectorPoint<u16>,
 }
 
 #[derive(Deserialize)]
@@ -389,7 +427,7 @@ struct DrawCheck {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct DrawFrameRow {
-    view: (u16, u16),
+    view: VectorPoint<u16>,
     others: Option<u32>,
     draws: Option<Vec<DrawRow>>,
     holding: Option<Vec<usize>>,
@@ -422,7 +460,7 @@ struct OtherDrawRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct LineRow {
-    at: (u16, u16),
+    at: VectorPoint<u16>,
     way: Direction,
     looks: Vec<String>,
 }
@@ -503,8 +541,8 @@ struct AskRow {
 }
 
 fn grid_cell<'de, D: Deserializer<'de>>(deserializer: D) -> Result<GridCell, D::Error> {
-    let at = <(u16, u16)>::deserialize(deserializer)?;
-    GridCell::try_from(cell(at)).map_err(D::Error::custom)
+    let at = VectorPoint::<u16>::deserialize(deserializer)?;
+    GridCell::try_from(at.pair()).map_err(D::Error::custom)
 }
 
 #[derive(Deserialize)]
@@ -795,10 +833,6 @@ fn stand_in(name: &str) -> StandInWay {
     }
 }
 
-const fn cell((x, y): (u16, u16)) -> Cell {
-    Pair { x, y }
-}
-
 fn frames(count: u16) -> Frames {
     content_frames(count).expect("frames within the content's bound, 1 to 32,767")
 }
@@ -824,10 +858,7 @@ fn pattern_cell(to: &str, look: Look) -> PatternCell {
 impl PatternLineRow {
     fn line(&self) -> PatternLine {
         PatternLine {
-            offset: Pair {
-                x: self.offset.0,
-                y: self.offset.1,
-            },
+            offset: self.offset.pair(),
             direction: self.direction,
             cells: self
                 .cells
@@ -1012,19 +1043,15 @@ fn rules(given: Option<&RulesRow>) -> Rules {
             );
         }
     }
-    let limits = &mut rules.limits;
-    let given_limits = [
-        (&mut limits.row, supplied.row),
-        (&mut limits.crossing_row, supplied.crossing_row),
-        (&mut limits.column, supplied.column),
-        (&mut limits.buffer_blocks, supplied.buffer_blocks),
-    ];
-    for (limit, override_value) in given_limits {
-        if let Some(provided) = override_value {
-            *limit = provided;
-        }
+    Rules {
+        limits: DrawLimits {
+            row: supplied.row.unwrap_or(rules.limits.row),
+            crossing_row: supplied.crossing_row.unwrap_or(rules.limits.crossing_row),
+            column: supplied.column.unwrap_or(rules.limits.column),
+            buffer_blocks: supplied.buffer_blocks.unwrap_or(rules.limits.buffer_blocks),
+        },
+        ..rules
     }
-    rules
 }
 
 fn named(reactions: &Reactions, name: &str) -> ReactionName {
@@ -1043,21 +1070,22 @@ struct Names<'a> {
 }
 
 fn meaning(names: &Names, row: &CellRow) -> Option<MarkMeaning> {
-    let given = (
-        row.reaction.as_deref(),
-        row.mark.as_deref(),
-        row.met_as.as_deref(),
-    );
-    Some(match given {
-        (Some(name), None, None) => MarkMeaning::Reaction(named(names.reactions, name)),
-        (None, Some("Scroll"), None) => MarkMeaning::Scroll,
-        (None, Some("Nothing"), Some(family)) => MarkMeaning::Nothing(met_as(family)),
-        (None, Some("Inert"), None) => MarkMeaning::Inert,
-        (None, Some("Other"), None) => MarkMeaning::Other(OtherMetAs::NoFamily),
-        (None, Some("Other"), Some("Crumble")) => MarkMeaning::Other(OtherMetAs::Crumble),
-        (None, None, None) => return None,
-        _ => panic!("a reacting mark the format doesn't give at {:?}", row.at),
-    })
+    Some(
+        match (
+            row.reaction.as_deref(),
+            row.mark.as_deref(),
+            row.met_as.as_deref(),
+        ) {
+            (Some(name), None, None) => MarkMeaning::Reaction(named(names.reactions, name)),
+            (None, Some("Scroll"), None) => MarkMeaning::Scroll,
+            (None, Some("Nothing"), Some(family)) => MarkMeaning::Nothing(met_as(family)),
+            (None, Some("Inert"), None) => MarkMeaning::Inert,
+            (None, Some("Other"), None) => MarkMeaning::Other(OtherMetAs::NoFamily),
+            (None, Some("Other"), Some("Crumble")) => MarkMeaning::Other(OtherMetAs::Crumble),
+            (None, None, None) => return None,
+            _ => panic!("a reacting mark the format doesn't give at {:?}", row.at),
+        },
+    )
 }
 
 fn inside(name: Option<&str>) -> Inside {
@@ -1141,24 +1169,27 @@ fn room_cells(names: &Names, rows: &[CellRow], size: Pair<usize>) -> RoomCells {
     let mut cells = RoomCells::new(width, Vec::from_iter(std::iter::repeat_n(plain(), count)))
         .expect("a room the spec allows");
     for row in rows {
-        *cells.get_mut(cell(row.at)).expect("in the room") = room_cell(names, row);
+        *cells.get_mut(row.at.pair()).expect("in the room") = room_cell(names, row);
     }
     cells
 }
 
 fn room_size(vector: &Vector) -> Pair<usize> {
     let cells = vector.before.cells.iter().chain(&vector.after.cells);
-    let (x, y) = cells.fold((0, 0), |(x, y), row| (x.max(row.at.0), y.max(row.at.1)));
+    let last = cells.fold(Pair { x: 0, y: 0 }, |last, row| Pair {
+        x: last.x.max(row.at.x),
+        y: last.y.max(row.at.y),
+    });
     Pair {
-        x: usize::from(x).saturating_add(1),
-        y: usize::from(y).saturating_add(1),
+        x: usize::from(last.x).saturating_add(1),
+        y: usize::from(last.y).saturating_add(1),
     }
 }
 
 fn changes(rows: &[ChangeRow]) -> Vec<ScreenChange> {
     rows.iter()
         .map(|row| ScreenChange {
-            screen: cell(row.screen),
+            screen: row.screen.pair(),
             becomes: screen_kind_named(&row.becomes),
         })
         .collect()
@@ -1186,7 +1217,7 @@ fn running(reactions: &Reactions, row: &RunningRow) -> Place {
         reaction: name,
         script,
         grows_back_as,
-        cell: cell(row.cell),
+        cell: row.cell.pair(),
         cursor,
     })
 }
@@ -1194,7 +1225,7 @@ fn running(reactions: &Reactions, row: &RunningRow) -> Place {
 fn cursor(steps: &Program<Blocks>, next: usize, wait: Frames) -> Cursor {
     let held_on = |on: usize| {
         matches!(
-            steps.0.get(on),
+            steps.steps().get(on),
             Some(program::Step::Show { .. } | program::Step::Family(OwnStep::Regrow))
         )
     };
@@ -1218,7 +1249,7 @@ fn next_and_wait(cursor: Cursor) -> (usize, u16) {
 
 fn scroll(row: &ScrollRow) -> Place {
     Place::Scroll(ScrollReaction {
-        cell: cell(row.cell),
+        cell: row.cell.pair(),
         changes: changes(&row.scroll),
         touched: row.touched.unwrap_or(Touched::No),
     })
@@ -1320,7 +1351,12 @@ fn before(reactions: &Reactions, vector: &Vector) -> State {
     }
 }
 
-fn after(reactions: &Reactions, vector: &Vector) -> (State, Report) {
+struct ExpectedFrame {
+    state: State,
+    report: Report,
+}
+
+fn after(reactions: &Reactions, vector: &Vector) -> ExpectedFrame {
     let side = &vector.after;
     let names = Names {
         reactions,
@@ -1338,34 +1374,39 @@ fn after(reactions: &Reactions, vector: &Vector) -> (State, Report) {
     };
     let report = Report {
         answers: side.answers.iter().flatten().map(|a| answer(a)).collect(),
-        written: side.written.iter().flatten().map(|&at| cell(at)).collect(),
+        written: side.written.iter().flatten().map(|&at| at.pair()).collect(),
         drawn: Vec::new(),
         sounds: side.sounds.iter().flatten().map(sample_offer).collect(),
     };
-    (state, report)
+    ExpectedFrame { state, report }
 }
 
 fn request(row: &RequestRow) -> Request {
-    let (at, meeting) = match row {
-        RequestRow::Inside(inside) => (inside.inside, Meeting::Inside(point(&inside.point))),
-        RequestRow::Touch(touch) => (touch.touch, Meeting::Touch(way(&touch.way))),
-        RequestRow::Hit(hit) => (hit.hit, Meeting::Hit(hit_by(&hit.by))),
-        RequestRow::Other(OtherPart::OtherPart) => return Request::OtherPart,
-    };
-    Request::Meets {
-        cell: cell(at),
-        meeting,
+    match row {
+        RequestRow::Inside(inside) => Request::Meets {
+            cell: inside.inside.pair(),
+            meeting: Meeting::Inside(point(&inside.point)),
+        },
+        RequestRow::Touch(touch) => Request::Meets {
+            cell: touch.touch.pair(),
+            meeting: Meeting::Touch(way(&touch.way)),
+        },
+        RequestRow::Hit(hit) => Request::Meets {
+            cell: hit.hit.pair(),
+            meeting: Meeting::Hit(hit_by(&hit.by)),
+        },
+        RequestRow::Other(OtherPart::OtherPart) => Request::OtherPart,
     }
 }
 
 fn placement(row: &PlacementRow) -> Placement {
     match row {
         PlacementRow::Scroll(scroll) => Placement::Scroll {
-            cell: cell(scroll.cell),
+            cell: scroll.cell.pair(),
             changes: changes(&scroll.scroll),
         },
         PlacementRow::StandIn(proxy) => Placement::StandIn {
-            cell: cell(proxy.cell),
+            cell: proxy.cell.pair(),
             way: stand_in(&proxy.stand_in),
             reach: proxy.reach,
         },
@@ -1417,21 +1458,17 @@ fn run_frame(
     frame: Option<&FrameRow>,
 ) -> Report {
     let others = no_others();
-    let mut given = Frame {
-        requests: &[],
-        moving: Set::default(),
-        run: Run::Runs,
+    let idle = FrameRow::default();
+    let current = frame.unwrap_or(&idle);
+    start_room(state, current);
+    let requests: Vec<_> = current.requests.iter().flatten().map(request).collect();
+    let given = Frame {
+        requests: &requests,
+        moving: current.moving.iter().flatten().copied().collect(),
+        run: current.run.unwrap_or(Run::Runs),
         view: BLOCKS_VIEW,
         others: &others,
     };
-    let requests: Vec<Request>;
-    if let Some(current) = frame {
-        start_room(state, current);
-        requests = current.requests.iter().flatten().map(request).collect();
-        given.requests = &requests;
-        given.moving = current.moving.iter().flatten().copied().collect();
-        given.run = current.run.unwrap_or(Run::Runs);
-    }
     state
         .step(rules, content, given)
         .expect("requests in the room")
@@ -1491,7 +1528,7 @@ fn labelled(labels: &Labels, label: &str) -> Look {
 
 fn line(labels: &Labels, row: &LineRow) -> Line {
     Line {
-        first: cell(row.at),
+        first: row.at.pair(),
         direction: row.way,
         looks: row
             .looks
@@ -1505,13 +1542,18 @@ fn lines(labels: &Labels, rows: &[LineRow]) -> Vec<Line> {
     rows.iter().map(|row| line(labels, row)).collect()
 }
 
-fn drawing_reaction(labels: &Labels, rows: &[LineRow], number: usize) -> (Reaction, Place) {
+struct DrawingStep {
+    reaction: Reaction,
+    running: Running,
+}
+
+fn drawing_reaction(labels: &Labels, rows: &[LineRow], number: usize) -> DrawingStep {
     let pattern: Vec<PatternLine> = rows
         .iter()
         .map(|row| PatternLine {
             offset: Pair {
-                x: i16::try_from(row.at.0).expect("a line's first column within an offset"),
-                y: i16::try_from(row.at.1).expect("a line's first row within an offset"),
+                x: i16::try_from(row.at.x).expect("a line's first column within an offset"),
+                y: i16::try_from(row.at.y).expect("a line's first row within an offset"),
             },
             direction: row.way,
             cells: row
@@ -1536,7 +1578,7 @@ fn drawing_reaction(labels: &Labels, rows: &[LineRow], number: usize) -> (Reacti
             Script::Revealed | Script::Touched => Program(Vec::new()),
         },
     };
-    let place = Place::Running(Running {
+    let running = Running {
         reaction: ReactionName(format!("the step at place {number}")),
         script: Script::Broken,
         grows_back_as: None,
@@ -1546,21 +1588,28 @@ fn drawing_reaction(labels: &Labels, rows: &[LineRow], number: usize) -> (Reacti
             hold: Frames::ONE,
             counter: None,
         },
-    });
-    (reaction, place)
+    };
+    DrawingStep { reaction, running }
 }
 
 fn drawing_room_size(frame: &DrawFrameRow) -> Pair<usize> {
     step_lines(frame).fold(Pair { x: 1, y: 1 }, |size, row| {
         let length = row.looks.len();
-        let (x, y) = (usize::from(row.at.0), usize::from(row.at.1));
-        let (last_x, last_y) = match row.way {
-            Direction::Across => (x.saturating_add(length), y.saturating_add(1)),
-            Direction::Down => (x.saturating_add(1), y.saturating_add(length)),
+        let x = usize::from(row.at.x);
+        let y = usize::from(row.at.y);
+        let end = match row.way {
+            Direction::Across => Pair {
+                x: x.saturating_add(length),
+                y: y.saturating_add(1),
+            },
+            Direction::Down => Pair {
+                x: x.saturating_add(1),
+                y: y.saturating_add(length),
+            },
         };
         Pair {
-            x: size.x.max(last_x),
-            y: size.y.max(last_y),
+            x: size.x.max(end.x),
+            y: size.y.max(end.y),
         }
     })
 }
@@ -1573,14 +1622,12 @@ struct DrawingRun {
 
 impl DrawingRun {
     fn step_at(&mut self, labels: &Labels, number: usize, rows: &[LineRow]) {
-        let (reaction, place) = drawing_reaction(labels, rows, number);
-        if let Place::Running(running) = &place {
-            let _ = self
-                .content
-                .reactions
-                .insert(running.reaction.clone(), reaction);
-        }
-        put(&mut self.places, number, place);
+        let DrawingStep { reaction, running } = drawing_reaction(labels, rows, number);
+        let _ = self
+            .content
+            .reactions
+            .insert(running.reaction.clone(), reaction);
+        put(&mut self.places, number, Place::Running(running));
     }
 }
 
@@ -1658,7 +1705,7 @@ fn run_drawing_frame(
         requests: &[],
         moving: Set::default(),
         run: Run::Runs,
-        view: View(cell(frame.view)),
+        view: View(frame.view.pair()),
         others: &run.others,
     };
     let drawn = state.step(rules, &run.content, given);
@@ -1702,11 +1749,8 @@ fn slope_shape(row: &SlopeRow) -> SlopeShape {
     }
 }
 
-fn motion_content(
-    reactions: &Reactions,
-    room: &MotionRoomRow,
-) -> (RoomContent, BTreeMap<String, SlopeShape>) {
-    let mut content = content(reactions);
+fn motion_content(reactions: &Reactions, room: &MotionRoomRow) -> RoomContent {
+    let content = content(reactions);
     let doors = room
         .doors
         .iter()
@@ -1716,14 +1760,10 @@ fn motion_content(
             key: DoorPlace(u16::try_from(key).expect("a room-local door key")),
             exit,
         });
-    content.doors = DoorExits::new(doors).unwrap();
-    let shapes = room
-        .slopes
-        .iter()
-        .flatten()
-        .map(|(name, row)| (name.clone(), slope_shape(row)))
-        .collect();
-    (content, shapes)
+    RoomContent {
+        doors: DoorExits::new(doors).unwrap(),
+        ..content
+    }
 }
 
 fn span(row: &AskRow) -> Span {
@@ -1770,8 +1810,16 @@ fn met(row: &MetRow) -> Result<Block, MotionRefusal> {
 
 fn check_motion(reactions: &Reactions, vector: &MotionVector) -> Vec<String> {
     let room = &vector.room;
-    let (content, shapes) = motion_content(reactions, room);
-    let names = Names { reactions, shapes };
+    let content = motion_content(reactions, room);
+    let names = Names {
+        reactions,
+        shapes: room
+            .slopes
+            .iter()
+            .flatten()
+            .map(|(name, row)| (name.clone(), slope_shape(row)))
+            .collect(),
+    };
     let size = Pair {
         x: usize::from(room.width),
         y: usize::from(room.height),
@@ -1822,7 +1870,10 @@ fn check(rules: &Rules, reactions: &Reactions, vector: &Vector) -> Vec<String> {
         &mut state,
         vector.frame.as_ref(),
     );
-    let (expected, expected_report) = after(reactions, vector);
+    let ExpectedFrame {
+        state: expected,
+        report: expected_report,
+    } = after(reactions, vector);
     let mut out = Vec::new();
     differ_cells(&state.cells, &expected.cells, &mut out);
     for (number, (got, want)) in state.places.0.iter().zip(&expected.places.0).enumerate() {
@@ -1966,7 +2017,7 @@ fn replacement_looks_draw_in_the_imported_lines() {
         report.drawn,
         [
             Line {
-                first: cell((4, 7)),
+                first: Pair { x: 4, y: 7 },
                 direction: Direction::Down,
                 looks: vec![
                     Look {
@@ -1980,7 +2031,7 @@ fn replacement_looks_draw_in_the_imported_lines() {
                 ],
             },
             Line {
-                first: cell((5, 7)),
+                first: Pair { x: 5, y: 7 },
                 direction: Direction::Across,
                 looks: vec![Look {
                     picture: Picture::new(0x382).unwrap(),
