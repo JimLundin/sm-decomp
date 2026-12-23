@@ -229,48 +229,48 @@ fn from_decoded(
         .doors
         .iter()
         .enumerate()
-        .map(|(place, &door)| match door {
-            room::Door::ToRoom(key) => {
-                let destination = self::id(key).ok_or_else(|| {
-                    room_refusal(id, &format!("door {place} destination"), Why::Unknown)
-                })?;
-                let at = door_header(rom, &decoded.doors, place).ok_or_else(|| {
-                    room_refusal(id, &format!("door {place} doorway"), Why::Unknown)
-                })?;
-                let doorway = doorway(at).ok_or_else(|| {
-                    room_refusal(id, &format!("door {place} doorway"), Why::Unknown)
-                })?;
-                let _ = imported.doorways.insert(
-                    doorway,
-                    Doorway {
-                        id: doorway,
-                        room: destination,
-                        arrival: arrival(
-                            Reader::new(rom, &format!("doorway {} arrival", doorway.0)),
-                            at,
-                        )?,
-                        rule: door_rule(
-                            Reader::new(rom, &format!("doorway {} rule", doorway.0)),
-                            at,
-                        )?,
-                    },
-                );
-                Ok(world::Door::To(doorway))
-            }
-            room::Door::Nowhere => Ok(world::Door::Nowhere),
-            room::Door::HeaderInRam(_) => Err(room_refusal(
-                id,
-                &format!("door {place} header"),
-                Why::Layout,
-            )),
-        })
-        .map(|exit| {
-            exit.map(|destination| world::PlacedDoor {
-                exit: destination,
+        .map(|(place, &door)| {
+            let exit = match door {
+                room::Door::ToRoom(key) => {
+                    let missing_destination =
+                        || room_refusal(id, &format!("door {place} destination"), Why::Unknown);
+                    let destination = self::id(key).ok_or_else(missing_destination)?;
+                    let missing_doorway =
+                        || room_refusal(id, &format!("door {place} doorway"), Why::Unknown);
+                    let at = door_header(rom, &decoded.doors, place).ok_or_else(missing_doorway)?;
+                    let doorway = doorway(at).ok_or_else(missing_doorway)?;
+                    let arrival = arrival(
+                        Reader::new(rom, &format!("doorway {} arrival", doorway.0)),
+                        at,
+                    )?;
+                    let rule =
+                        door_rule(Reader::new(rom, &format!("doorway {} rule", doorway.0)), at)?;
+                    let _ = imported.doorways.insert(
+                        doorway,
+                        Doorway {
+                            id: doorway,
+                            room: destination,
+                            arrival,
+                            rule,
+                        },
+                    );
+                    world::Door::To(doorway)
+                }
+                room::Door::Nowhere => world::Door::Nowhere,
+                room::Door::HeaderInRam(_) => {
+                    return Err(room_refusal(
+                        id,
+                        &format!("door {place} header"),
+                        Why::Layout,
+                    ));
+                }
+            };
+            Ok(world::PlacedDoor {
+                exit,
                 footprint: Vec::new(),
             })
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<world::PlacedDoor>, Refused>>()?;
     let source = VersionSource {
         room: id,
         size: decoded.size,
