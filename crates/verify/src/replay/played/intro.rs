@@ -549,15 +549,27 @@ fn advance_last_pages(
         PassageWork::Pending
     };
     *frame = frame.after_intro_frame(work);
-    let mut expected = super::frame::expected(&current.wram)?.to_vec();
-    let mut actual = super::frame::actual(*frame).to_vec();
-    if work == PassageWork::Ready {
-        expected.push(super::frame::random_observation(super::frame::random(
-            &current.wram,
-        )?));
-        actual.push(super::frame::random_observation(frame.random));
-    }
-    Ok(ObservationLanes { expected, actual })
+    let expected = super::frame::expected(&current.wram)?;
+    let actual = super::frame::actual(*frame);
+    Ok(match work {
+        PassageWork::Ready => {
+            let recorded_random = super::frame::random(&current.wram)?;
+            ObservationLanes {
+                expected: expected
+                    .into_iter()
+                    .chain([super::frame::random_observation(recorded_random)])
+                    .collect(),
+                actual: actual
+                    .into_iter()
+                    .chain([super::frame::random_observation(frame.random)])
+                    .collect(),
+            }
+        }
+        PassageWork::Pending => ObservationLanes {
+            expected: Vec::from(expected),
+            actual: Vec::from(actual),
+        },
+    })
 }
 
 #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -1320,11 +1332,13 @@ fn music_requests(began: &FrameRecord, current: &FrameRecord) -> Result<Vec<u16>
 }
 
 fn returned(began: &FrameRecord, current: &FrameRecord) -> Result<ReturnedEquipment, Outcome> {
-    let missiles = |record: &FrameRecord| -> Result<[u16; 2], Outcome> {
-        Ok([
-            word(&record.wram, source::SAMUS_MISSILES)?,
-            word(&record.wram, source::SAMUS_MAX_MISSILES)?,
-        ])
+    use types::supplies::Stock;
+
+    let missiles = |record: &FrameRecord| -> Result<Stock, Outcome> {
+        Ok(Stock {
+            count: word(&record.wram, source::SAMUS_MISSILES)?,
+            capacity: word(&record.wram, source::SAMUS_MAX_MISSILES)?,
+        })
     };
     for binding in 0..BINDING_COUNT {
         if table(&current.wram, BINDINGS, binding)?
@@ -1333,7 +1347,7 @@ fn returned(began: &FrameRecord, current: &FrameRecord) -> Result<ReturnedEquipm
             return Ok(ReturnedEquipment::Unchanged);
         }
     }
-    if missiles(began)? != [0, 0] && missiles(current)? == [0, 0] {
+    if missiles(began)? != Stock::EMPTY && missiles(current)? == Stock::EMPTY {
         Ok(ReturnedEquipment::Returned)
     } else {
         Ok(ReturnedEquipment::Unchanged)
