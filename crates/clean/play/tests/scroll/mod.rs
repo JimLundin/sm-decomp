@@ -1138,9 +1138,21 @@ fn lay_floor(blocks: &mut tilemap::State, y: u16) {
     }
 }
 
-fn start_running(carried: &mut Carried) {
-    lay_floor(&mut carried.blocks, 24);
-    let player = &mut carried.player;
+fn start_running(carried: Carried) -> Carried {
+    let Carried {
+        mut blocks,
+        player,
+        camera,
+    } = carried;
+    lay_floor(&mut blocks, 24);
+    Carried {
+        blocks,
+        player: running_player(&player),
+        camera,
+    }
+}
+
+fn running_player(player: &player::State) -> player::State {
     let Figure {
         pose: prior_pose,
         sprite,
@@ -1149,9 +1161,21 @@ fn start_running(carried: &mut Carried) {
         action: Action::Running,
         ..prior_pose
     };
-    let movement = player.movement;
+    let running = running_movement(player.movement, pose);
+    let mut appearance = player.appearance;
+    appearance.prepare_action(Action::Running);
+    player::State {
+        movement: running,
+        figure: Figure { pose, sprite },
+        appearance,
+        last_draw_jump: player.last_draw_jump,
+        travelled: player.travelled,
+    }
+}
+
+fn running_movement(movement: player::movement::Samus, pose: Pose) -> player::movement::Samus {
     let player::movement::Samus { vertical, run, .. } = movement;
-    player.movement = player::movement::Samus {
+    player::movement::Samus {
         position: Pair {
             x: at(136, 363).x,
             y: types::fixed(Wrapping(363), u16::MAX),
@@ -1170,9 +1194,7 @@ fn start_running(carried: &mut Carried) {
             ..run
         },
         ..movement
-    };
-    player.figure = Figure { pose, sprite };
-    player.appearance.prepare_action(Action::Running);
+    }
 }
 
 #[test]

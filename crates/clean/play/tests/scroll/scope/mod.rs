@@ -313,18 +313,45 @@ fn check_player(label: &str, default: &FixtureName, case: &PlayerCase) {
     let initial = fixture.start();
     let InitialRoom {
         installed,
-        mut carried,
+        carried: installed_state,
         body,
     } = match &case.restore {
         Some(waiting) => waiting_checkpoint(&fixture, initial, waiting),
         None => initial,
     };
-    if let Some(pose) = case.pose {
-        assert_eq!(pose, Action::Running, "{label}");
-        start_running(&mut carried);
-    }
-    carried.player.appearance.animation.stage = case.boost.unwrap_or(BoostStage::Stage0);
-    carried.player.figure.sprite = case.figure.unwrap_or(Sprite::Plain);
+    let started = match case.pose {
+        Some(pose) => {
+            assert_eq!(pose, Action::Running, "{label}");
+            start_running(installed_state)
+        }
+        None => installed_state,
+    };
+    let Carried {
+        player,
+        blocks,
+        camera,
+    } = started;
+    let appearance = player.appearance;
+    let animation = appearance.animation;
+    let figure = player.figure;
+    let carried = Carried {
+        player: player::State {
+            appearance: player::appearance::Appearance {
+                animation: player::appearance::Animation {
+                    stage: case.boost.unwrap_or(BoostStage::Stage0),
+                    ..animation
+                },
+                ..appearance
+            },
+            figure: player::appearance::Figure {
+                sprite: case.figure.unwrap_or(Sprite::Plain),
+                ..figure
+            },
+            ..player
+        },
+        blocks,
+        camera,
+    };
     let prepared_inputs = case
         .player
         .inputs(&carried)
