@@ -1,7 +1,10 @@
+use core::num::Wrapping;
+
 use crate::exact::vram_map::{VideoLayout, ZebesTarget, place};
 use crate::state::video::{
     BgMode, ColourMath, ColourMathLayers, ColourMathSelect, ColourWrite, DisplaySettings as Setini,
-    Layer, Layers, Mode7Select, Mosaic, Registers, Scroll, TileBases, TilemapBase, Video, Windows,
+    Layer, Layers, Mode7Select, Mosaic, Registers, Scroll, TileBases, TilemapBase, Video, VramWord,
+    Windows,
 };
 use render::light::ScreenLight;
 use rooms::landing_load::{
@@ -47,9 +50,13 @@ pub enum FrontScrollSink {
 impl FrontScrollSink {
     pub(crate) const fn prepare(self, video: &mut Video, pixels: Pair<Px>, shake: Pair<i16>) {
         if matches!(self, Self::Encode) {
+            let Pair {
+                x: Wrapping(horizontal),
+                y: Wrapping(vertical),
+            } = pixels;
             video.batch.registers.scroll[0] = Scroll {
-                x: pixels.x.0.wrapping_add_signed(shake.x),
-                y: pixels.y.0.wrapping_add_signed(shake.y),
+                x: horizontal.wrapping_add_signed(shake.x),
+                y: vertical.wrapping_add_signed(shake.y),
             };
         }
     }
@@ -260,10 +267,10 @@ impl BackgroundRegisters {
 pub(crate) fn select_zebes(registers: &mut Registers, view: ZebesView) {
     let background = match view {
         ZebesView::MosaicPage => {
-            let [map, _] = place(VideoLayout::Zebes(ZebesTarget::FlatMap))
-                .0
-                .to_be_bytes();
-            let [tiles, _] = (place(VideoLayout::Zebes(ZebesTarget::Tiles)).0 >> 12).to_le_bytes();
+            let VramWord(map_address) = place(VideoLayout::Zebes(ZebesTarget::FlatMap));
+            let [map, _] = map_address.to_be_bytes();
+            let VramWord(tile_address) = place(VideoLayout::Zebes(ZebesTarget::Tiles));
+            let [tiles, _] = (tile_address >> 12).to_le_bytes();
             BackgroundRegisters {
                 mode: BgMode(1),
                 tilemap: TilemapBase(map),
