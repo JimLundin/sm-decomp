@@ -1,10 +1,20 @@
-use super::*;
+use super::{
+    Fault, HudFrame, Inputs, Outputs, Passing, State, SupplementaryFixture, UnproducedInput, clock,
+    doors_at, figure, hud_frame, inputs, passage, passing, rules, state, supplementary_fixture,
+};
+use crate::production::played::Frame;
+use crate::production::tests::{fixtures, terrain_cells};
 use crate::production::{
     AdmissionFault, Production, ProductionFault, RoomAdmission, RoomSnapshot, SceneFrame,
     SceneOutputs, Unsupported,
 };
+use ::camera::{RememberedPosition, ViewPosition};
 use actors::shaft::pad::PadAndCover;
+use core::num::Wrapping;
+use data::assets::art::{TILE_SIDE, Tile};
+use session::progress::Progress;
 use tilemap::{Place, Placement, Run, ScreenChange, ScreensAtStart, Touched};
+use types::Pair;
 use types::ScreenKind::{Closed, Open, Short};
 use types::{Parts, Position, ScreenKind, px};
 
@@ -16,28 +26,50 @@ fn at(x: u16, y: u16) -> Position {
 }
 
 struct ScrollRoom {
-    width: u8,
+    layout: ScreenLayout,
     lower_threshold: u16,
     her_y: u16,
     view_top: u16,
 }
 
+enum ScreenLayout {
+    WithContact,
+    Carried,
+}
+
+struct GridExtent {
+    width: u8,
+    cells: usize,
+}
+
+impl GridExtent {
+    fn air(self) -> tilemap::RoomCells {
+        terrain_cells(
+            self.width,
+            std::iter::repeat_n(types::room_cell::CellKind::Air, self.cells),
+        )
+    }
+}
+
 const WITH_TOUCH: ScrollRoom = ScrollRoom {
-    width: 2,
+    layout: ScreenLayout::WithContact,
     lower_threshold: 106,
     her_y: 355,
     view_top: 240,
 };
 
 const CARRIED: ScrollRoom = ScrollRoom {
-    width: 1,
+    layout: ScreenLayout::Carried,
     lower_threshold: 104,
     her_y: 353,
     view_top: 250,
 };
 
 fn admission(shape: &ScrollRoom) -> RoomAdmission {
-    let width = shape.width;
+    let width: u8 = match shape.layout {
+        ScreenLayout::WithContact => 2,
+        ScreenLayout::Carried => 1,
+    };
     let SupplementaryFixture {
         room, mut content, ..
     } = supplementary_fixture(None);
@@ -48,23 +80,25 @@ fn admission(shape: &ScrollRoom) -> RoomAdmission {
         while_not_rising: Wrapping(shape.lower_threshold),
         while_rising: Wrapping(150),
     };
-    let cells = width.strict_mul(16);
+    let cell_width = width.strict_mul(16);
     let version = &mut plan.usual;
-    version.cells = crate::production::tests::terrain_cells(
-        cells,
-        std::iter::repeat_n(types::room_cell::CellKind::Air, usize::from(cells) * 32),
-    );
-    version.screens = if width == 2 {
-        version.placements.push(Placement::Scroll {
-            cell: Pair { x: 7, y: 23 },
-            changes: Vec::from([ScreenChange {
-                screen: Pair { x: 0, y: 1 },
-                becomes: Open,
-            }]),
-        });
-        ScreensAtStart::Preset(Vec::from([Open, Short, Closed, Short]))
-    } else {
-        ScreensAtStart::Preset(Vec::from([Open, Open]))
+    version.cells = GridExtent {
+        width: cell_width,
+        cells: usize::from(cell_width) * 32,
+    }
+    .air();
+    version.screens = match shape.layout {
+        ScreenLayout::WithContact => {
+            version.placements.push(Placement::Scroll {
+                cell: Pair { x: 7, y: 23 },
+                changes: Vec::from([ScreenChange {
+                    screen: Pair { x: 0, y: 1 },
+                    becomes: Open,
+                }]),
+            });
+            ScreensAtStart::Preset(Vec::from([Open, Short, Closed, Short]))
+        }
+        ScreenLayout::Carried => ScreensAtStart::Preset(Vec::from([Open, Open])),
     };
     content.loader = plans.prepare();
     RoomAdmission::new(content, rules()).unwrap()
@@ -268,14 +302,24 @@ fn room_entry_and_restore_require_the_grid_to_span_the_same_screens_as_the_camer
     let entry = admission(&WITH_TOUCH);
     let game = install(start(), &WITH_TOUCH);
     let valid = game.save().unwrap();
-    for (width, count) in [(16, 256), (16, 1024), (32, 512)] {
+    for extent in [
+        GridExtent {
+            width: 16,
+            cells: 256,
+        },
+        GridExtent {
+            width: 16,
+            cells: 1024,
+        },
+        GridExtent {
+            width: 32,
+            cells: 512,
+        },
+    ] {
         let mut snapshot = entry.restore(&valid).unwrap();
         let (room, ..) = &mut snapshot;
         let blocks = &mut room.passage.room.blocks;
-        blocks.cells = terrain_cells(
-            width,
-            std::iter::repeat_n(types::room_cell::CellKind::Air, count),
-        );
+        blocks.cells = extent.air();
         blocks.places = tilemap::Places::default();
         rejected(&entry, snapshot, &AdmissionFault::Played(Fault::CameraTurn));
     }
@@ -443,10 +487,11 @@ fn a_passage_refuses_a_grid_smaller_than_its_destination_before_replacing_the_ro
     let mut content = entry.content().clone();
     let mut plans = content.loader.into_plans();
     let plan = plans.rooms.get_mut(&room.passage.room.id).unwrap();
-    plan.usual.cells = terrain_cells(
-        16,
-        std::iter::repeat_n(types::room_cell::CellKind::Air, 256),
-    );
+    plan.usual.cells = GridExtent {
+        width: 16,
+        cells: 256,
+    }
+    .air();
     plan.usual.placements.clear();
     content.loader = plans.prepare();
     content
