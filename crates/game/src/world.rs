@@ -54,50 +54,44 @@ impl VideoState {
     }
 
     pub(crate) fn platform(&self) -> Option<&Video> {
-        if let Self::Platform(video) = self {
-            Some(video)
-        } else {
-            None
+        match self {
+            Self::Platform(video) => Some(video),
+            Self::Room(..) => None,
         }
     }
 
     pub(crate) fn platform_mut(&mut self) -> Option<&mut Video> {
-        if let Self::Platform(video) = self {
-            Some(video)
-        } else {
-            None
+        match self {
+            Self::Platform(video) => Some(video),
+            Self::Room(..) => None,
         }
     }
 
     pub(crate) fn into_platform(self) -> Option<Box<Video>> {
-        if let Self::Platform(video) = self {
-            Some(video)
-        } else {
-            None
+        match self {
+            Self::Platform(video) => Some(video),
+            Self::Room(..) => None,
         }
     }
 
     pub(crate) fn room(&self) -> Option<&RoomVideo> {
-        if let Self::Room(room) = self {
-            Some(room)
-        } else {
-            None
+        match self {
+            Self::Room(room) => Some(room),
+            Self::Platform(..) => None,
         }
     }
 
     pub(crate) fn room_mut(&mut self) -> Option<&mut RoomVideo> {
-        if let Self::Room(room) = self {
-            Some(room)
-        } else {
-            None
+        match self {
+            Self::Room(room) => Some(room),
+            Self::Platform(..) => None,
         }
     }
 
     pub(crate) fn into_room(self) -> Option<Box<RoomVideo>> {
-        if let Self::Room(room) = self {
-            Some(room)
-        } else {
-            None
+        match self {
+            Self::Room(room) => Some(room),
+            Self::Platform(..) => None,
         }
     }
 }
