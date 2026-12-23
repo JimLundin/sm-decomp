@@ -90,9 +90,14 @@ impl fmt::Display for OutOfRange {
     }
 }
 
+struct Endpoints<S> {
+    lowest: S,
+    highest: S,
+}
+
 impl<S: Holds<MIN> + Holds<MAX>, const MIN: u16, const MAX: u16> Bounded<S, MIN, MAX> {
-    const ENDS: Option<(S, S)> = match (<S as Holds<MIN>>::VALUE, <S as Holds<MAX>>::VALUE) {
-        (Some(lowest), Some(highest)) if MIN <= MAX => Some((lowest, highest)),
+    const ENDS: Option<Endpoints<S>> = match (<S as Holds<MIN>>::VALUE, <S as Holds<MAX>>::VALUE) {
+        (Some(lowest), Some(highest)) if MIN <= MAX => Some(Endpoints { lowest, highest }),
         _ => None,
     };
     pub const COUNT: usize = if Self::holds_values() {
@@ -150,7 +155,7 @@ macro_rules! storage_form {
             #[must_use]
             pub const fn new(number: $number) -> Option<Self> {
                 match (Self::ENDS, $store(number)) {
-                    (Some((lowest, highest)), Some(stored))
+                    (Some(Endpoints { lowest, highest }), Some(stored))
                         if $read(lowest) <= number && number <= $read(highest) =>
                     {
                         Some(Self(stored))
