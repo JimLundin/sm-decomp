@@ -216,23 +216,47 @@ pub(crate) fn music_reply(wram: &[u8]) -> Result<sound::MusicReply, Outcome> {
     })
 }
 
-const SOUND_QUEUE_STARTS: usize = 0x0643;
-const SOUND_QUEUE_NEXTS: usize = 0x0646;
-const SOUND_LIBRARIES: usize = 3;
+const SOUND_QUEUE_STARTS: core::ops::Range<usize> = 0x0643..0x0646;
+const SOUND_QUEUE_NEXTS: core::ops::Range<usize> = 0x0646..0x0649;
+
+struct SoundQueue {
+    start: u8,
+    next: u8,
+}
+
+impl SoundQueue {
+    const fn is_empty(&self) -> bool {
+        self.next % 16 == self.start % 16
+    }
+}
 
 pub(crate) fn passage_sounds(wram: &[u8]) -> Result<PassageSounds, Outcome> {
     let bad = || data_failure(None, "played sound queues");
-    let starts = wram
-        .get(SOUND_QUEUE_STARTS..SOUND_QUEUE_STARTS + SOUND_LIBRARIES)
+    let [action, ambient, contact] = wram
+        .get(SOUND_QUEUE_STARTS)
+        .and_then(|cursors| cursors.try_into().ok())
         .ok_or_else(bad)?;
-    let nexts = wram
-        .get(SOUND_QUEUE_NEXTS..SOUND_QUEUE_NEXTS + SOUND_LIBRARIES)
+    let [next_action, next_ambient, next_contact] = wram
+        .get(SOUND_QUEUE_NEXTS)
+        .and_then(|cursors| cursors.try_into().ok())
         .ok_or_else(bad)?;
     Ok(
-        if starts
-            .iter()
-            .zip(nexts)
-            .all(|(start, next)| next.wrapping_sub(*start) % 16 == 0)
+        if [
+            SoundQueue {
+                start: action,
+                next: next_action,
+            },
+            SoundQueue {
+                start: ambient,
+                next: next_ambient,
+            },
+            SoundQueue {
+                start: contact,
+                next: next_contact,
+            },
+        ]
+        .iter()
+        .all(SoundQueue::is_empty)
         {
             PassageSounds::Sent
         } else {
