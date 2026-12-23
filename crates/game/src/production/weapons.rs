@@ -74,14 +74,14 @@ struct ClearanceAxis {
 }
 
 impl ClearanceAxis {
-    fn is_clear(&self, acceleration: beam::BeamSpeed) -> bool {
-        let travel = u32::from(self.speed.0.unsigned_abs())
-            .saturating_add(u32::from(acceleration.0.unsigned_abs()))
+    fn is_clear(&self, beam::BeamSpeed(acceleration): beam::BeamSpeed) -> bool {
+        let beam::BeamSpeed(speed) = self.speed;
+        let beam::Radius(radius) = self.radius;
+        let travel = u32::from(speed.unsigned_abs())
+            .saturating_add(u32::from(acceleration.unsigned_abs()))
             .min(u32::from(i16::MIN.unsigned_abs()))
             .div_ceil(SPEED_UNITS_PER_PIXEL);
-        let margin = u32::from(self.radius.0)
-            .saturating_add(travel)
-            .saturating_add(1);
+        let margin = u32::from(radius).saturating_add(travel).saturating_add(1);
         let end = u32::from(self.blocks).saturating_mul(u32::from(BLOCK_PIXELS));
         (margin..end.saturating_sub(margin)).contains(&u32::from(self.centre))
     }
@@ -150,9 +150,12 @@ impl QuietBeamWorld {
         }
     }
 
-    fn validate_room(&self, room: beam::RoomScreens) -> Result<(), ProductionFault> {
-        if room.0.x.checked_mul(BLOCKS_PER_SCREEN) != Some(self.width)
-            || room.0.y.checked_mul(BLOCKS_PER_SCREEN) != Some(self.height)
+    fn validate_room(
+        &self,
+        beam::RoomScreens(room): beam::RoomScreens,
+    ) -> Result<(), ProductionFault> {
+        if room.x.checked_mul(BLOCKS_PER_SCREEN) != Some(self.width)
+            || room.y.checked_mul(BLOCKS_PER_SCREEN) != Some(self.height)
         {
             Err(unsupported(Unsupported::BeamWorld))
         } else {
@@ -166,7 +169,8 @@ impl QuietBeamWorld {
         radius: types::Pair<beam::Radius>,
         (speed, acceleration): (types::Pair<beam::BeamSpeed>, beam::BeamSpeed),
     ) -> Result<(), ProductionFault> {
-        if radius.x.0.max(radius.y.0) > MAX_SAFE_RADIUS {
+        let beam::Radius(radius_limit) = largest_radius(radius.x, radius.y);
+        if radius_limit > MAX_SAFE_RADIUS {
             return Err(unsupported(Unsupported::BeamSpan));
         }
         let axes = [
@@ -198,13 +202,17 @@ impl QuietBeamWorld {
     ) -> Result<(), ProductionFault> {
         for body in state.slots.values().filter_map(beam::ShotState::body) {
             let radius = types::Pair {
-                x: beam::Radius(largest.x.0.max(body.radius.x.0)),
-                y: beam::Radius(largest.y.0.max(body.radius.y.0)),
+                x: largest_radius(largest.x, body.radius.x),
+                y: largest_radius(largest.y, body.radius.y),
             };
             self.check_clearance(body.centre(), radius, (body.speed, acceleration))?;
         }
         Ok(())
     }
+}
+
+fn largest_radius(beam::Radius(a): beam::Radius, beam::Radius(b): beam::Radius) -> beam::Radius {
+    beam::Radius(a.max(b))
 }
 
 const fn unsupported(reason: Unsupported) -> ProductionFault {
@@ -323,10 +331,10 @@ fn update(
     if input.mode == types::weapons::UpdateMode::CannonAndShots
         && input.clock.running()
         && input.cannon.is_firing()
-        && let Some((heading, centre)) = beam::cannon_origin(&input.cannon)
+        && let Some((heading, beam::SamusCentre(centre))) = beam::cannon_origin(&input.cannon)
     {
         let speed = beam::inherited_motion(heading, input.inheritance);
-        world.check_clearance(centre.0, largest, (speed, rules.acceleration))?;
+        world.check_clearance(centre, largest, (speed, rules.acceleration))?;
     }
     let events = beam::BeamTurn::new(input, content.model(), rules, &mut world)
         .update(state)
@@ -371,13 +379,13 @@ fn draw_flying(
     }
     let figures = art
         .into_iter()
-        .map(|(map, screen)| Some((map.wrapping_figure()?, screen.0)))
+        .map(|(map, screen)| Some((map.wrapping_figure()?, screen)))
         .collect::<Option<Vec<_>>>()
         .ok_or_else(|| unsupported(Unsupported::BeamDrawing))?;
     let layer = SpriteLayer::SamusShots;
     let requests: Vec<_> = figures
         .iter()
-        .map(|(figure, screen)| {
+        .map(|(figure, beam::ScreenCentre(screen))| {
             let place = types::Pair {
                 x: screen.x.cast_signed(),
                 y: screen.y.cast_signed(),
@@ -400,9 +408,10 @@ fn draw_flying(
     batch
         .append_sprite_writes(&placed)
         .map_err(|refusal| unsupported(Unsupported::Sprites(refusal)))?;
+    let render::budget::SlotsUsed(first_sprite) = used;
     Ok(FlyingPicture {
         pictures: flying,
-        first_sprite: used.0,
+        first_sprite,
         batch,
     })
 }
