@@ -14,6 +14,41 @@ pub struct Memories {
     lengths: Option<[usize; 5]>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct MemoryLengths {
+    wram: usize,
+    vram: usize,
+    cgram: usize,
+    oam: usize,
+    sram: usize,
+}
+
+impl MemoryLengths {
+    fn of(record: &FrameRecord) -> Self {
+        Self {
+            wram: record.wram.len(),
+            vram: record.vram.len().saturating_mul(2),
+            cgram: record.cgram.len().saturating_mul(2),
+            oam: record.oam.len(),
+            sram: record.sram.len(),
+        }
+    }
+
+    fn from_reader(reader: &mut Reader) -> Result<Self, CodecError> {
+        Ok(Self {
+            wram: reader.len("lengths")?,
+            vram: reader.len("lengths")?,
+            cgram: reader.len("lengths")?,
+            oam: reader.len("lengths")?,
+            sram: reader.len("lengths")?,
+        })
+    }
+
+    const fn wire_order(self) -> [usize; 5] {
+        [self.wram, self.vram, self.cgram, self.oam, self.sram]
+    }
+}
+
 #[derive(Clone, Copy)]
 pub enum MemoryRecord {
     Keyframe,
@@ -55,19 +90,15 @@ fn encode_into(
     policy: MemoryRecord,
     out: &mut Vec<u8>,
 ) -> Result<(), CodecError> {
-    let lengths = [
-        record.wram.len(),
-        record.vram.len().saturating_mul(2),
-        record.cgram.len().saturating_mul(2),
-        record.oam.len(),
-        record.sram.len(),
-    ];
+    let lengths = MemoryLengths::of(record);
     let encoding = match policy {
-        MemoryRecord::DeltaAllowed if memories.lengths == Some(lengths) => Encoding::Delta,
+        MemoryRecord::DeltaAllowed if memories.lengths == Some(lengths.wire_order()) => {
+            Encoding::Delta
+        }
         MemoryRecord::Keyframe | MemoryRecord::DeltaAllowed => Encoding::Whole,
     };
     write_header(record, &encoding, lengths, out)?;
-    let mut image = Vec::with_capacity(lengths.iter().sum());
+    let mut image = Vec::with_capacity(lengths.wire_order().into_iter().sum());
     image.extend_from_slice(&record.wram);
     image.extend(record.vram.iter().flat_map(|word| word.to_le_bytes()));
     image.extend(record.cgram.iter().flat_map(|colour| colour.to_le_bytes()));
@@ -79,7 +110,7 @@ fn encode_into(
     }
     *memories = Memories {
         image,
-        lengths: Some(lengths),
+        lengths: Some(lengths.wire_order()),
     };
     Ok(())
 }
@@ -87,7 +118,7 @@ fn encode_into(
 fn write_header(
     record: &FrameRecord,
     encoding: &Encoding,
-    lengths: [usize; 5],
+    lengths: MemoryLengths,
     out: &mut Vec<u8>,
 ) -> Result<(), CodecError> {
     out.extend_from_slice(&MAGIC);
@@ -96,20 +127,11 @@ fn write_header(
         Encoding::Whole => b'W',
         Encoding::Delta => b'D',
     });
-    let rest = FrameRecord {
-        wram: Box::default(),
-        vram: Box::default(),
-        cgram: Box::default(),
-        oam: Box::default(),
-        sram: Box::default(),
-        hits: Vec::new(),
-        ..record.clone()
-    };
     let mut rest_bytes = Vec::new();
-    codec::encode(&rest, &mut rest_bytes)?;
+    codec::encode_payload(record, codec::Payload::LeanHeader, &mut rest_bytes)?;
     push_len(out, rest_bytes.len(), "rest")?;
     out.extend_from_slice(&rest_bytes);
-    for length in lengths {
+    for length in lengths.wire_order() {
         push_len(out, length, "lengths")?;
     }
     Ok(())
@@ -175,10 +197,7 @@ fn decode_into(bytes: &[u8], memories: &mut Memories) -> Result<FrameRecord, Cod
     };
     let rest_len = r.len("rest")?;
     let mut record = codec::decode(r.take("rest", rest_len)?)?;
-    let mut lengths = [0; 5];
-    for length in &mut lengths {
-        *length = r.len("lengths")?;
-    }
+    let lengths = MemoryLengths::from_reader(&mut r)?;
     read_memories(&mut r, memories, &encoding, lengths)?;
     if !r.rest.is_empty() {
         return Err(CodecError::Trailing(r.rest.len()));
@@ -191,10 +210,10 @@ fn read_memories(
     r: &mut Reader<'_>,
     memories: &mut Memories,
     encoding: &Encoding,
-    lengths: [usize; 5],
+    lengths: MemoryLengths,
 ) -> Result<(), CodecError> {
     if matches!(encoding, Encoding::Delta) {
-        if memories.lengths != Some(lengths) {
+        if memories.lengths != Some(lengths.wire_order()) {
             return Err(CodecError::NoBase);
         }
         let mut end = 0_usize;
@@ -211,12 +230,13 @@ fn read_memories(
         }
     } else {
         let total = lengths
-            .iter()
-            .try_fold(0_usize, |total, &length| total.checked_add(length))
+            .wire_order()
+            .into_iter()
+            .try_fold(0_usize, usize::checked_add)
             .ok_or(CodecError::TooLong("memories"))?;
         memories.image.clear();
         memories.image.extend_from_slice(r.take("memories", total)?);
-        memories.lengths = Some(lengths);
+        memories.lengths = Some(lengths.wire_order());
     }
     Ok(())
 }
@@ -224,10 +244,16 @@ fn read_memories(
 fn restore_image(
     record: &mut FrameRecord,
     image: &[u8],
-    lengths: [usize; 5],
+    lengths: MemoryLengths,
 ) -> Result<(), CodecError> {
     let mut reader = Reader { rest: image };
-    let [wram, vram, cgram, oam, sram] = lengths;
+    let MemoryLengths {
+        wram,
+        vram,
+        cgram,
+        oam,
+        sram,
+    } = lengths;
     record.wram = Box::from(reader.take("wram", wram)?);
     record.vram = words(reader.take("vram", vram)?, "vram")?;
     record.cgram = words(reader.take("cgram", cgram)?, "cgram")?;

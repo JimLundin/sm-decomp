@@ -34,16 +34,43 @@ impl fmt::Display for CodecError {
 
 impl std::error::Error for CodecError {}
 
+#[derive(Clone, Copy)]
+pub(crate) enum Payload {
+    Complete,
+    LeanHeader,
+}
+
+impl Payload {
+    const fn stored<T>(self, values: &[T]) -> &[T] {
+        match self {
+            Self::Complete => values,
+            Self::LeanHeader => &[],
+        }
+    }
+}
+
 pub fn encode(record: &FrameRecord, out: &mut Vec<u8>) -> Result<(), CodecError> {
+    encode_payload(record, Payload::Complete, out)
+}
+
+pub(crate) fn encode_payload(
+    record: &FrameRecord,
+    payload: Payload,
+    out: &mut Vec<u8>,
+) -> Result<(), CodecError> {
     let start = out.len();
-    let result = encode_into(record, out);
+    let result = encode_into(record, payload, out);
     if result.is_err() {
         out.truncate(start);
     }
     result
 }
 
-fn encode_into(record: &FrameRecord, out: &mut Vec<u8>) -> Result<(), CodecError> {
+fn encode_into(
+    record: &FrameRecord,
+    payload: Payload,
+    out: &mut Vec<u8>,
+) -> Result<(), CodecError> {
     let mut w = Writer(out);
     w.bytes(&MAGIC);
     w.u8(VERSION);
@@ -67,11 +94,11 @@ fn encode_into(record: &FrameRecord, out: &mut Vec<u8>) -> Result<(), CodecError
     w.optional_beam(record.wait_entry);
     w.u8(record.scan.tag().byte);
     w.cpu(&record.cpu);
-    w.seq8(&record.wram, "wram")?;
-    w.seq16(&record.vram, "vram")?;
-    w.seq16(&record.cgram, "cgram")?;
-    w.seq8(&record.oam, "oam")?;
-    w.seq8(&record.sram, "sram")?;
+    w.seq8(payload.stored(&record.wram), "wram")?;
+    w.seq16(payload.stored(&record.vram), "vram")?;
+    w.seq16(payload.stored(&record.cgram), "cgram")?;
+    w.seq8(payload.stored(&record.oam), "oam")?;
+    w.seq8(payload.stored(&record.sram), "sram")?;
     w.ppu(&record.ppu);
     w.len(record.apu_log.len(), "apu_log")?;
     for access in &record.apu_log {
@@ -79,8 +106,9 @@ fn encode_into(record: &FrameRecord, out: &mut Vec<u8>) -> Result<(), CodecError
         w.u8(access.port);
         w.u8(access.value);
     }
-    w.len(record.hits.len(), "hits")?;
-    for hit in &record.hits {
+    let hits = payload.stored(&record.hits);
+    w.len(hits.len(), "hits")?;
+    for hit in hits {
         w.u32(hit.pc);
         w.beam(hit.beam);
         w.bytes(&hit.peek);
