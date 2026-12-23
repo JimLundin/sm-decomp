@@ -56,8 +56,8 @@ pub(crate) const fn mark_of(byte: u8) -> CompletionMark {
     CompletionMark([byte; MARK_BYTES])
 }
 
-fn first_word(words: &RetainedWords) -> u16 {
-    words.0.first().copied().unwrap_or(0)
+fn first_word(retained: &RetainedWords) -> u16 {
+    retained.words().first().copied().unwrap_or(0)
 }
 
 fn opaque_word(value: OpaqueValue) -> u16 {

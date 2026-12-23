@@ -108,6 +108,13 @@ pub struct RestartPoint {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RetainedWords(pub Vec<u16>);
 
+impl RetainedWords {
+    #[must_use]
+    pub const fn words(&self) -> &[u16] {
+        self.0.as_slice()
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UnnamedParts(pub u16);
 

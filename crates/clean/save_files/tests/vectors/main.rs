@@ -741,9 +741,9 @@ fn observe_run(facts: Facts, run: &RunSnapshot) -> Facts {
         station: Some(run.restart.station.0),
         energy: Some(profile.energy.count),
         capacity: Some(profile.energy.capacity),
-        kept_profile: profile.retained.0.first().copied(),
+        kept_profile: profile.retained.words().first().copied(),
         saved_map: Some(u16::from(fixture::kept_map_byte(&run.maps))),
-        tail: run.tail.0.first().copied(),
+        tail: run.tail.words().first().copied(),
         play_time: Some([
             time.hours.get(),
             time.minutes.get(),
@@ -820,7 +820,7 @@ fn observe_cartridge(facts: Facts, before: &Cartridge, after: &Cartridge) -> Fac
 fn observe_working(facts: Facts, owner: &SaveFiles<Fixture>) -> Facts {
     let working = &owner.state.working;
     Facts {
-        working_profile: working.profile.retained.0.first().copied(),
+        working_profile: working.profile.retained.words().first().copied(),
         working_map: Some(u16::from(fixture::kept_map_byte(&working.maps))),
         ..facts
     }
