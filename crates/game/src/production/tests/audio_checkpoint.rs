@@ -59,10 +59,26 @@ fn audio_checkpoint_refuses_another_ruleset() {
     );
 }
 
+struct PitchValues {
+    boundary: u8,
+    neighbour: u8,
+    invalid: u8,
+}
+
+struct PitchByte {
+    offset: usize,
+    old: u8,
+    new: u8,
+}
+
 fn check_rejected_pitch(
     [state, alternate]: [State; 2],
     content: Content,
-    [boundary, neighbour, invalid]: [u8; 3],
+    PitchValues {
+        boundary,
+        neighbour,
+        invalid,
+    }: PitchValues,
 ) {
     let production = admit(state, content.clone());
     let mut saved = production.save().unwrap();
@@ -75,9 +91,9 @@ fn check_rejected_pitch(
         .zip(alternate_bytes)
         .enumerate()
         .filter(|(_, (left, right))| left != right)
-        .map(|(index, (&left, &right))| (index, left, right))
+        .map(|(offset, (&old, &new))| PitchByte { offset, old, new })
         .collect();
-    let [(offset, old, new)] = changes.as_slice() else {
+    let [PitchByte { offset, old, new }] = changes.as_slice() else {
         panic!("expected one saved pitch byte to differ");
     };
     assert_eq!((*old, *new), (boundary, neighbour));
@@ -111,7 +127,11 @@ fn restore_refuses_music_pitch_below_minimum() {
     check_rejected_pitch(
         [music_history(19), music_history(20)],
         fixtures::audio_content(),
-        [19, 20, 18],
+        PitchValues {
+            boundary: 19,
+            neighbour: 20,
+            invalid: 18,
+        },
     );
 }
 
@@ -120,7 +140,11 @@ fn restore_refuses_music_pitch_above_maximum() {
     check_rejected_pitch(
         [music_history(51), music_history(50)],
         fixtures::audio_content(),
-        [51, 50, 52],
+        PitchValues {
+            boundary: 51,
+            neighbour: 50,
+            invalid: 52,
+        },
     );
 }
 
@@ -129,7 +153,11 @@ fn restore_refuses_effect_pitch_above_maximum() {
     check_rejected_pitch(
         [effect_history(71), effect_history(70)],
         fixtures::audio_content(),
-        [71, 70, 72],
+        PitchValues {
+            boundary: 71,
+            neighbour: 70,
+            invalid: 72,
+        },
     );
 }
 
