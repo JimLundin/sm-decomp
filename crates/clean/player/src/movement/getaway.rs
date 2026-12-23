@@ -33,7 +33,7 @@ impl GetawaySlowdown {
     const MAX_APPLIED: u8 = 4;
 
     pub(crate) fn reduce(self, magnitude: Fixed) -> Fixed {
-        num::Wrapping(magnitude.0 >> self.get().min(Self::MAX_APPLIED))
+        magnitude >> usize::from(self.get().min(Self::MAX_APPLIED))
     }
 }
 
