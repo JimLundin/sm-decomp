@@ -8,25 +8,103 @@ use types::supplies::{Ammo, Reserve, ReserveMode, Stock, Supplies};
 use types::{Area, Beam, BossKind, Event, Item, Membership, Set, StationId, WholeEnergy};
 
 const PLANET_AWAKE_SETTER: u32 = 0x84_BE0B;
-const EVENTS: [(u16, Event, &str); 18] = [
-    (0, Event::PlanetAwake, "PlanetAwake"),
-    (2, Event::MotherBrainTankBroken, "MotherBrainTankBroken"),
-    (6, Event::PhantoonStatueGrey, "PhantoonStatueGrey"),
-    (7, Event::RidleyStatueGrey, "RidleyStatueGrey"),
-    (8, Event::DraygonStatueGrey, "DraygonStatueGrey"),
-    (9, Event::KraidStatueGrey, "KraidStatueGrey"),
-    (10, Event::TourianOpen, "TourianOpen"),
-    (11, Event::GlassTunnelBroken, "GlassTunnelBroken"),
-    (12, Event::AcidReceded, "AcidReceded"),
-    (13, Event::ShaktoolPath, "ShaktoolPath"),
-    (14, Event::TimeBombSet, "TimeBombSet"),
-    (15, Event::AnimalsFreed, "AnimalsFreed"),
-    (16, Event::MetroidRoom1Empty, "MetroidRoom1Empty"),
-    (17, Event::MetroidRoom2Empty, "MetroidRoom2Empty"),
-    (18, Event::MetroidRoom3Empty, "MetroidRoom3Empty"),
-    (19, Event::MetroidRoom4Empty, "MetroidRoom4Empty"),
-    (20, Event::TourianRoomsUnset, "TourianRoomsUnset"),
-    (21, Event::LavaQuakeOutrun, "LavaQuakeOutrun"),
+struct EventBit {
+    index: u16,
+    event: Event,
+    label: &'static str,
+}
+
+const EVENTS: &[EventBit] = &[
+    EventBit {
+        index: 0,
+        event: Event::PlanetAwake,
+        label: "PlanetAwake",
+    },
+    EventBit {
+        index: 2,
+        event: Event::MotherBrainTankBroken,
+        label: "MotherBrainTankBroken",
+    },
+    EventBit {
+        index: 6,
+        event: Event::PhantoonStatueGrey,
+        label: "PhantoonStatueGrey",
+    },
+    EventBit {
+        index: 7,
+        event: Event::RidleyStatueGrey,
+        label: "RidleyStatueGrey",
+    },
+    EventBit {
+        index: 8,
+        event: Event::DraygonStatueGrey,
+        label: "DraygonStatueGrey",
+    },
+    EventBit {
+        index: 9,
+        event: Event::KraidStatueGrey,
+        label: "KraidStatueGrey",
+    },
+    EventBit {
+        index: 10,
+        event: Event::TourianOpen,
+        label: "TourianOpen",
+    },
+    EventBit {
+        index: 11,
+        event: Event::GlassTunnelBroken,
+        label: "GlassTunnelBroken",
+    },
+    EventBit {
+        index: 12,
+        event: Event::AcidReceded,
+        label: "AcidReceded",
+    },
+    EventBit {
+        index: 13,
+        event: Event::ShaktoolPath,
+        label: "ShaktoolPath",
+    },
+    EventBit {
+        index: 14,
+        event: Event::TimeBombSet,
+        label: "TimeBombSet",
+    },
+    EventBit {
+        index: 15,
+        event: Event::AnimalsFreed,
+        label: "AnimalsFreed",
+    },
+    EventBit {
+        index: 16,
+        event: Event::MetroidRoom1Empty,
+        label: "MetroidRoom1Empty",
+    },
+    EventBit {
+        index: 17,
+        event: Event::MetroidRoom2Empty,
+        label: "MetroidRoom2Empty",
+    },
+    EventBit {
+        index: 18,
+        event: Event::MetroidRoom3Empty,
+        label: "MetroidRoom3Empty",
+    },
+    EventBit {
+        index: 19,
+        event: Event::MetroidRoom4Empty,
+        label: "MetroidRoom4Empty",
+    },
+    EventBit {
+        index: 20,
+        event: Event::TourianRoomsUnset,
+        label: "TourianRoomsUnset",
+    },
+    EventBit {
+        index: 21,
+        event: Event::LavaQuakeOutrun,
+        label: "LavaQuakeOutrun",
+    },
 ];
 struct Flag<E> {
     mask: u16,
@@ -159,7 +237,7 @@ pub(crate) fn decode(wram: &[u8]) -> Result<Progress, Outcome> {
         inventory: decode_inventory(wram)?,
         ..initial
     };
-    for (index, event, _) in EVENTS {
+    for &EventBit { index, event, .. } in EVENTS {
         if bit(wram, 0xD820, index)? != 0 {
             progress.events.insert(event);
         } else {
@@ -227,13 +305,13 @@ pub(crate) fn input(record: &FrameRecord) -> Vec<Report> {
 
 pub(crate) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
     let mut observations = EVENTS
-        .into_iter()
-        .map(|(index, _, name)| {
+        .iter()
+        .map(|&EventBit { index, label, .. }| {
             let membership = match bit(wram, 0xD820, index)? {
                 0 => Membership::Absent,
                 _ => Membership::Present,
             };
-            Observation::encoded(&format!("progress.events.{name}"), &membership)
+            Observation::encoded(&format!("progress.events.{label}"), &membership)
         })
         .collect::<Result<Vec<_>, Outcome>>()?;
     observations.push(Observation::quantity(
@@ -245,14 +323,14 @@ pub(crate) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {
 
 pub(crate) fn actual(progress: &Progress) -> Result<Vec<Observation>, Outcome> {
     let mut observations = EVENTS
-        .into_iter()
-        .map(|(_, event, name)| {
+        .iter()
+        .map(|&EventBit { event, label, .. }| {
             let membership = if progress.events.contains(event) {
                 Membership::Present
             } else {
                 Membership::Absent
             };
-            Observation::encoded(&format!("progress.events.{name}"), &membership)
+            Observation::encoded(&format!("progress.events.{label}"), &membership)
         })
         .collect::<Result<Vec<_>, Outcome>>()?;
     observations.push(Observation::quantity(
