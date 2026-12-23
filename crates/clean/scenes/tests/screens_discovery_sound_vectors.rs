@@ -158,7 +158,7 @@ impl Scene {
             .map(|(picture, hold)| show(picture.sprite(), Frames::new(*hold).unwrap()))
             .chain([Step::End])
             .collect();
-        let stationary = Track::new(vec![Offset(0)]).unwrap();
+        let stationary = Track::new(::std::vec::Vec::from([Offset(0)])).unwrap();
         Encounter::new(DiscoveryScene {
             home,
             shell: ShellPictures {

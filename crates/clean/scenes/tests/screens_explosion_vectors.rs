@@ -986,7 +986,7 @@ fn held_draws_uses_the_scene_tracks_to_admit_the_cursor() {
         cursor: cursor_at_update(&scene.tracks[BurstGroup::First], 1),
         position: point(120.0, 100.0),
     };
-    let station = restore_station(700, vec![burst]);
+    let station = restore_station(700, ::std::vec::Vec::from([burst]));
 
     assert!(
         scene
@@ -1801,7 +1801,7 @@ fn check_restored_cursors(vector: &CursorVector, explosion: &Explosion<'_>) {
 fn check_restored_cut(case: &RestoredCut, explosion: &Explosion<'_>, id: &str) {
     let music = music_reply(MusicWaiting::Pending);
     let burst = restored_burst(case.id, case.cursor, case.at);
-    let mut station = restore_station(700, vec![burst]);
+    let mut station = restore_station(700, ::std::vec::Vec::from([burst]));
     let before = station.clone();
     let before_finished = FinishedPasses(300);
     let mut finished = before_finished;
@@ -1954,8 +1954,8 @@ fn invalid_burst_programs() -> impl IntoIterator<Item = (&'static str, BurstProg
     let show = || clip::show(BurstShow::Blank, program::Frames::ONE);
     let repeat = || burst_repeat(0, 2);
     [
-        ("no rows", vec![]),
-        ("no shows", vec![program::Step::End]),
+        ("no rows", ::std::vec::Vec::new()),
+        ("no shows", ::std::vec::Vec::from([program::Step::End])),
         ("empty repeat", vec![repeat(), program::Step::End]),
         ("no end", vec![show()]),
         ("rows after end", vec![show(), program::Step::End, show()]),
@@ -2053,7 +2053,7 @@ fn the_station_admits_every_reachable_burst_sample_through_the_last_pass() {
             },
             position: point(120.0, 100.0),
         };
-        let mut station = restore_station(700, vec![burst]);
+        let mut station = restore_station(700, ::std::vec::Vec::from([burst]));
         station.scene.stage = ExplosionStage::WaitingForMusic;
         let mut finished = FinishedPasses(300);
         let live_frames = longest_delay + pass_frames * passes;
@@ -2120,11 +2120,11 @@ fn the_station_refuses_counters_from_a_different_track() {
             cursor,
             position: point(120.0, 100.0),
         };
-        let station = restore_station(700, vec![burst]);
+        let station = restore_station(700, ::std::vec::Vec::from([burst]));
         assert_eq!(station.validate_bursts(Some(&scene.tracks)), Ok(()));
         for group in [BurstGroup::Middle, BurstGroup::Final] {
             burst.id.group = group;
-            let reloaded_station = restore_station(700, vec![burst]);
+            let reloaded_station = restore_station(700, ::std::vec::Vec::from([burst]));
             let without_counter = Burst {
                 cursor: program::Cursor {
                     counter: None,
