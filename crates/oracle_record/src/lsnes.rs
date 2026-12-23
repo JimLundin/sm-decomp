@@ -324,8 +324,13 @@ fn decode_streams(bytes: &[u8]) -> Result<DecodedStreams, RawError> {
     let (ppu, tail) = payload.split_at_checked(PPU_BYTES).ok_or_else(short)?;
     let apu_log = match selection {
         Streams::PpuAndApuLog => decode_apu(tail, bytes.len())?,
-        Streams::Ppu if tail.is_empty() => Vec::new(),
-        Streams::Ppu => return Err(RawError::TrailingStreams(tail.len())),
+        Streams::Ppu => {
+            if tail.is_empty() {
+                Vec::new()
+            } else {
+                return Err(RawError::TrailingStreams(tail.len()));
+            }
+        }
     };
     Ok(DecodedStreams {
         selection: Some(selection),
