@@ -1070,9 +1070,11 @@ fn an_authored_blank_holds_while_drifting_then_ends() {
         palette,
     )
     .unwrap();
-    let mut station = stand_in_station(ExplosionState::begun());
-    station.scene.stage = ExplosionStage::Station;
-    station.scene.age = PictureAge(128);
+    let mut station = stand_in_station(ExplosionState {
+        stage: ExplosionStage::Station,
+        age: PictureAge(128),
+        ..ExplosionState::begun()
+    });
     let explosion = model(&scene, Rules::SPACE_REFERENCE);
     let advance = |current: &mut Station| {
         let music = music_reply(MusicWaiting::Pending);
@@ -1764,12 +1766,13 @@ struct RefusedBurst {
 }
 
 fn restore_station(age: u32, bursts: Vec<Burst>) -> Station {
-    let mut station = stand_in_station(ExplosionState::begun());
-    station.scene.stage = ExplosionStage::Dimming;
-    station.scene.light = ScreenLight::FULL;
-    station.scene.age = PictureAge(age);
-    station.scene.bursts = bursts;
-    restored(&station)
+    restored(&stand_in_station(ExplosionState {
+        stage: ExplosionStage::Dimming,
+        light: ScreenLight::FULL,
+        age: PictureAge(age),
+        bursts,
+        ..ExplosionState::begun()
+    }))
 }
 
 #[derive(Clone, Copy, Deserialize)]
