@@ -14,9 +14,9 @@ pub use contents::{ContentsOpportunity, ContentsProgress};
 pub use io::{
     Activity, DoorActivity, Exports, Finishing, HerSound, Inputs, PassageLineEffects,
     PassageMiniMap, PassagePublication, PassageSoundPermission, PassageSounds, PassageTimer,
-    PassageWork, Report, Scene, SlideScreen, UnansweredRoomLoad,
+    PassageWork, PendingRoomLoad, Report, Scene, SlideScreen, UnansweredRoomLoad,
 };
-pub use load::{PendingRoomLoad, RoomLoadCompletion, RoomLoadCompletionRefusal};
+pub use load::{RoomLoadCompletion, RoomLoadCompletionRefusal};
 pub use music::RoomMusic;
 pub use passage::{
     Arrival, ArrivalMusic, ArrivalPlacement, Door, DoorRule, Doors, EscapeContext, EscapeRoute,

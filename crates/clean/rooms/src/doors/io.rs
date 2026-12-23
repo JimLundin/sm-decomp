@@ -7,6 +7,7 @@ use types::{DoorwayId, Fixed, Heading, Pair, Position, Px, Set, Side};
 
 use crate::doors::colours::ColourGroup;
 use crate::doors::contents::{ContentsOpportunity, ContentsProgress};
+use crate::doors::load::{RoomLoadCompletion, RoomLoadCompletionRefusal};
 use crate::doors::music::RoomMusic;
 use crate::doors::passage::{Arrival, Doors, EscapeContext, Passage};
 use crate::doors::touch::FrameOfPlay;
@@ -283,9 +284,7 @@ impl Exports {
         }
     }
 
-    pub(super) const fn asked_passage(
-        &mut self,
-    ) -> Option<(DoorwayId, &mut Passage, &mut RoomLoadRequest)> {
+    pub const fn room_load(&mut self) -> Option<PendingRoomLoad<'_>> {
         let Doors::Passing(passage) = &mut self.doors else {
             return None;
         };
@@ -293,6 +292,54 @@ impl Exports {
             return None;
         };
         self.room_load = RoomLoadRequest::AwaitingReply(doorway);
-        Some((doorway, passage, &mut self.room_load))
+        Some(PendingRoomLoad {
+            doorway,
+            passage,
+            request: &mut self.room_load,
+        })
+    }
+}
+
+#[derive(Debug)]
+#[must_use]
+pub struct PendingRoomLoad<'e> {
+    doorway: DoorwayId,
+    passage: &'e mut Passage,
+    request: &'e mut RoomLoadRequest,
+}
+
+impl PendingRoomLoad<'_> {
+    #[must_use]
+    pub const fn doorway(&self) -> DoorwayId {
+        self.doorway
+    }
+
+    pub fn loaded(
+        self,
+        reply: Option<RoomLoadCompletion>,
+    ) -> Result<(), RoomLoadCompletionRefusal> {
+        *self.request = RoomLoadRequest::None;
+        let completion = reply.ok_or(RoomLoadCompletionRefusal::Missing)?;
+        let asked = self.doorway;
+        if completion.doorway != asked {
+            return Err(RoomLoadCompletionRefusal::OtherDoorway {
+                asked,
+                completed: completion.doorway,
+            });
+        }
+        self.passage.accept_load(completion);
+        Ok(())
+    }
+
+    pub const fn failed(self) {
+        *self.request = RoomLoadRequest::None;
+    }
+}
+
+impl Passage {
+    fn accept_load(&mut self, completion: RoomLoadCompletion) {
+        self.pending_music = completion.placement_music;
+        self.pending_draws = completion.pending_draws;
+        self.contents = ContentsProgress::BeforeSet;
     }
 }
