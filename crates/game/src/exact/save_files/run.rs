@@ -516,17 +516,11 @@ fn area_flag_bytes(ContentFlags(flags): &ContentFlags) -> EnumMap<Area, u8> {
 }
 
 fn decode_progress(raw: &[u8], item_count: u16, packed: &[u8]) -> Progress {
-    let mut events = Set::default();
-    for number in 0..64 {
-        let Some(event) = data::room::event(number) else {
-            continue;
-        };
-        if read(raw, usize::from(number / 8)) & (1 << (number % 8)) != 0 {
-            events.insert(event);
-        } else {
-            events.remove(event);
-        }
-    }
+    let events = data::room::EVENTS
+        .into_iter()
+        .filter(|&(number, _)| read(raw, usize::from(number / 8)) & (1 << (number % 8)) != 0)
+        .map(|(_, event)| event)
+        .collect();
     let mut bosses = EnumMap::default();
     let mut maps_collected = Set::default();
     let mut stations = Vec::new();
@@ -557,8 +551,8 @@ fn encode_progress(progress: &Progress, raw: &mut [u8]) {
     for (out, &value) in raw.iter_mut().zip(progress.pass_through.words()) {
         *out = value.to_le_bytes()[0];
     }
-    for number in 0..64 {
-        write_progress_event(progress, raw, number);
+    for (number, event) in data::room::EVENTS {
+        write_progress_event(progress, raw, number, event);
     }
     let stations = area_flag_bytes(&progress.stations);
     let elevators = area_flag_bytes(&progress.elevators);
@@ -602,10 +596,8 @@ const fn restart_destination(value: u16) -> Destination {
     }
 }
 
-fn write_progress_event(progress: &Progress, raw: &mut [u8], number: u8) {
-    if let Some(event) = data::room::event(number)
-        && let Some(byte) = raw.get_mut(usize::from(number / 8))
-    {
+fn write_progress_event(progress: &Progress, raw: &mut [u8], number: u8, event: types::Event) {
+    if let Some(byte) = raw.get_mut(usize::from(number / 8)) {
         let mask = 1 << (number % 8);
         *byte = (*byte & !mask)
             | if progress.events.contains(event) {
