@@ -13,45 +13,82 @@ pub struct MovementActions {
     pub pressed: Buttons,
 }
 
-const DIRECTIONS: [(ControllerButton, Buttons); 4] = [
-    (ControllerButton::Left, button::LEFT),
-    (ControllerButton::Right, button::RIGHT),
-    (ControllerButton::Up, button::UP),
-    (ControllerButton::Down, button::DOWN),
-];
+enum InputButton {
+    Fixed(ControllerButton),
+    Bound(Control),
+}
 
-const MOVEMENT_BINDINGS: [(Control, Buttons); 5] = [
-    (Control::Run, button::RUN),
-    (Control::Jump, button::JUMP),
-    (Control::Shoot, button::SHOOT),
-    (Control::AimUp, button::AIM_UP),
-    (Control::AimDown, button::AIM_DOWN),
+struct MovementBinding {
+    input: InputButton,
+    action: Buttons,
+}
+
+impl MovementBinding {
+    const fn fixed(button: ControllerButton, action: Buttons) -> Self {
+        Self {
+            input: InputButton::Fixed(button),
+            action,
+        }
+    }
+
+    const fn bound(control: Control, action: Buttons) -> Self {
+        Self {
+            input: InputButton::Bound(control),
+            action,
+        }
+    }
+
+    fn translate(
+        &self,
+        actions: MovementActions,
+        sample: &ControllerSample,
+        bindings: &ControlBindings,
+    ) -> Result<MovementActions, Control> {
+        let button = match self.input {
+            InputButton::Fixed(button) => button,
+            InputButton::Bound(control) => bound_button(bindings, control)?,
+        };
+        Ok(MovementActions {
+            held: self.add_to(actions.held, &sample.held, button),
+            pressed: self.add_to(actions.pressed, &sample.pressed, button),
+        })
+    }
+
+    fn add_to(
+        &self,
+        actions: Buttons,
+        buttons: &Set<ControllerButton>,
+        button: ControllerButton,
+    ) -> Buttons {
+        if buttons.contains(button) {
+            actions.union(self.action)
+        } else {
+            actions
+        }
+    }
+}
+
+const MOVEMENT_BINDINGS: [MovementBinding; 9] = [
+    MovementBinding::fixed(ControllerButton::Left, button::LEFT),
+    MovementBinding::fixed(ControllerButton::Right, button::RIGHT),
+    MovementBinding::fixed(ControllerButton::Up, button::UP),
+    MovementBinding::fixed(ControllerButton::Down, button::DOWN),
+    MovementBinding::bound(Control::Run, button::RUN),
+    MovementBinding::bound(Control::Jump, button::JUMP),
+    MovementBinding::bound(Control::Shoot, button::SHOOT),
+    MovementBinding::bound(Control::AimUp, button::AIM_UP),
+    MovementBinding::bound(Control::AimDown, button::AIM_DOWN),
 ];
 
 impl ControllerSample {
     pub fn movement_actions(&self, bindings: &ControlBindings) -> Result<MovementActions, Control> {
-        let mut actions = MovementActions {
-            held: Buttons::default(),
-            pressed: Buttons::default(),
-        };
-        for (button, action) in DIRECTIONS {
-            actions.add(self, button, action);
-        }
-        for (control, action) in MOVEMENT_BINDINGS {
-            actions.add(self, bound_button(bindings, control)?, action);
-        }
-        Ok(actions)
-    }
-}
-
-impl MovementActions {
-    fn add(&mut self, sample: &ControllerSample, button: ControllerButton, action: Buttons) {
-        if sample.held.contains(button) {
-            self.held = self.held.union(action);
-        }
-        if sample.pressed.contains(button) {
-            self.pressed = self.pressed.union(action);
-        }
+        MOVEMENT_BINDINGS.iter().try_fold(
+            MovementActions {
+                held: Buttons::default(),
+                pressed: Buttons::default(),
+            },
+            |actions, row| row.translate(actions, self, bindings),
+        )
     }
 }
 
