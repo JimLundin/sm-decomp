@@ -40,7 +40,7 @@ const fn look(index: u16, flip: Flip) -> Look {
     }
 }
 
-fn state() -> HudState {
+fn state(countdown: Countdown) -> HudState {
     let mut grid = HudGrid::filled(Tile::new(look(0, Flip::None), ColourSet::new(0).unwrap()));
     for y in 0_i32..3 {
         for x in 0..32 {
@@ -81,7 +81,7 @@ fn state() -> HudState {
         selection: Selection::OneShot(Selectable::Ammo(Ammo::Missiles)),
         explored,
         mini_map: MiniMapPower::Off,
-        countdown: hud::Countdown::Dormant,
+        countdown,
     }
 }
 
@@ -103,7 +103,7 @@ fn complete_state_round_trips_all_selection_and_power_cases() {
     }
     for selection in cases {
         for mini_map in [MiniMapPower::On, MiniMapPower::Off] {
-            let base = state();
+            let base = state(Countdown::Dormant);
             let shown = base.shown;
             let control = HudState {
                 selection,
@@ -164,8 +164,7 @@ fn fixture_map() -> HerMap {
 
 #[test]
 fn fresh_restoration_continues_with_equal_complete_state_and_events() {
-    let mut control = state();
-    control.countdown = begun();
+    let mut control = state(begun());
     let mut restored = restore(control.clone());
     let pictures = pictures();
     let map = fixture_map();
@@ -340,8 +339,7 @@ fn check_switch_outcome(outcome: hud::ItemControlOutcome, after: Selectable) {
 #[test]
 fn a_start_on_a_frame_that_only_shows_the_countdown_is_refused_before_any_effect() {
     let map = HerMap::default();
-    let mut hud = state();
-    hud.countdown = begun();
+    let mut hud = state(begun());
     let before = hud.clone();
     let inputs = FrameInputs {
         frame: FrameCount(0),
@@ -408,8 +406,7 @@ fn a_start_on_a_frame_that_only_shows_the_countdown_is_refused_before_any_effect
 
 #[test]
 fn a_begun_countdown_round_trips_and_its_parts_keep_their_ranges() {
-    let mut control = state();
-    control.countdown = begun();
+    let control = state(begun());
     assert_eq!(restore(control.clone()), control);
     assert!(CountdownAge::try_from(97).is_err());
     assert!(TimeLeft::try_from(600_000).is_err());
