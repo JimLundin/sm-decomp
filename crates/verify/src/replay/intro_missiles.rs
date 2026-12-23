@@ -20,8 +20,9 @@ use projectiles as w1;
 use scenes::intro::state::FightVisibility;
 use types::supplies::Stock;
 
-pub(crate) use expected::{Expected, WeaponState};
+pub(crate) use expected::Expected;
 pub(crate) use inputs::Inputs;
+pub(crate) use observe::WeaponState;
 
 pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedCase, Outcome> {
     let super::index::Start::CacheCut { frame: first } = case.start else {
@@ -156,8 +157,12 @@ pub(crate) fn actual(
     let Some(game::ModeState::Intro(game::IntroState::Missiles(state))) = &world.mode else {
         return Err(missing());
     };
-    let mut observations =
-        observe::weapon_state(weapons, (state.stock, state.selection, state.protection))?;
+    let mut observations = observe::weapon_state(WeaponState {
+        shots: weapons,
+        stock: state.stock,
+        selection: state.selection,
+        protection: state.protection,
+    })?;
     observations.extend(observe::actual_output(output)?);
     Ok(observations)
 }

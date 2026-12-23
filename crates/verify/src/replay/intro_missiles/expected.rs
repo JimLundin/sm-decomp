@@ -2,7 +2,7 @@ use super::{
     data_failure,
     observe::{
         Arming, Body, CLOCK, EXHAUST, Exhaust, ExhaustPicture, OAM, OamPiece, SLOTS, Shot,
-        expected_events, field, pieces, stock,
+        WeaponState, expected_events, field, pieces, stock,
     },
     word,
 };
@@ -10,24 +10,14 @@ use crate::replay::{
     compare::Observation, played::platform::finished, readers::ExpectedCut, result::Outcome,
 };
 use data::spritemap::Spritemap;
-use hud::Selection;
 use import::rom::{Lorom, RomAddress};
 use oracle_record::FrameRecord;
 use projectiles as w1;
-use types::supplies::Stock;
 
 const FLIGHT: u16 = 0x9f03;
 const IMPACT: u16 = 0xa039;
 const EXHAUST_START: u16 = 0xb5a1;
 const SPRITES: u8 = 0x93;
-
-#[derive(Clone, Copy)]
-pub(crate) struct WeaponState<'a> {
-    pub shots: &'a projectiles::State,
-    pub stock: Stock,
-    pub selection: Selection,
-    pub protection: u16,
-}
 
 #[derive(Clone)]
 pub(crate) struct Expected {
@@ -87,10 +77,7 @@ impl Expected {
         draws: Option<&[game::intent::SpriteDraw; 2]>,
     ) -> Result<crate::replay::compare::ObservationLanes<Vec<Observation>>, Outcome> {
         let mut expected = self.state(frame)?;
-        let mut actual = super::observe::weapon_state(
-            weapons.shots,
-            (weapons.stock, weapons.selection, weapons.protection),
-        )?;
+        let mut actual = super::observe::weapon_state(weapons)?;
         if let Some(observed) = draws {
             actual.push(Observation::encoded(OAM, &drawn_sprites(observed)?)?);
             expected.push(Observation::encoded(OAM, &self.oam(frame)?)?);

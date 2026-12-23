@@ -58,9 +58,21 @@ pub(super) fn stock(count: u16, arming: Arming, protection: u16) -> Result<Obser
     Observation::encoded(STOCK, &(count, arming, protection))
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct WeaponState<'a> {
+    pub shots: &'a w1::State,
+    pub stock: Stock,
+    pub selection: Selection,
+    pub protection: u16,
+}
+
 pub(crate) fn weapon_state(
-    weapons: &w1::State,
-    (ammo, selection, protection): (Stock, Selection, u16),
+    WeaponState {
+        shots: weapons,
+        stock: ammo,
+        selection,
+        protection,
+    }: WeaponState<'_>,
 ) -> Result<Vec<Observation>, Outcome> {
     let arming = match selection {
         Selection::Item(ITEM) => Arming::Missile,
