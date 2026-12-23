@@ -17,7 +17,13 @@ mod intro_checkpoint;
 mod playback;
 mod weapons;
 
-pub(super) fn movement() -> (Production, ProductionContent, ProductionRules) {
+pub(crate) struct MovementFixture {
+    pub(crate) production: Production,
+    pub(crate) content: ProductionContent,
+    pub(crate) rules: ProductionRules,
+}
+
+pub(crate) fn movement() -> MovementFixture {
     let content = Content {
         movement: Some(Box::new(movement_content(Wrapping(5)))),
         ..Content::default()
@@ -29,7 +35,11 @@ pub(super) fn movement() -> (Production, ProductionContent, ProductionRules) {
         rules.clone(),
     )
     .unwrap();
-    (production, content, rules)
+    MovementFixture {
+        production,
+        content,
+        rules,
+    }
 }
 
 fn movement_content(width: types::Px) -> MovementContent {
@@ -142,7 +152,11 @@ pub(super) fn terrain_cells(
 
 #[test]
 fn carried_movement_and_restored_continuation_preserve_accumulated_fall() {
-    let (mut carried, content, rules) = movement();
+    let MovementFixture {
+        production: mut carried,
+        content,
+        rules,
+    } = movement();
     let world = empty_world();
     let frame = || movement_frame(stimuli(), &world);
     let first = carried.advance(frame()).unwrap();
@@ -163,7 +177,11 @@ fn carried_movement_and_restored_continuation_preserve_accumulated_fall() {
 
 #[test]
 fn unknown_movement_pose_refuses_without_committing() {
-    let (mut production, content, _) = movement();
+    let MovementFixture {
+        mut production,
+        content,
+        ..
+    } = movement();
     let world = &mut production.state;
     let samus = world.movement.as_mut().unwrap();
     samus.pose.facing = types::Facing::Screen;
@@ -194,7 +212,7 @@ fn unknown_movement_pose_refuses_without_committing() {
 
 #[test]
 fn admitted_screen_pose_still_refuses_a_moving_elevator() {
-    let (_, content, rules) = movement();
+    let MovementFixture { content, rules, .. } = movement();
     let base = fixtures::samus();
     let samus = player::movement::Samus {
         pose: data::assets::samus::map::MAP
@@ -221,7 +239,7 @@ fn admitted_screen_pose_still_refuses_a_moving_elevator() {
 
 #[test]
 fn missing_input_leaves_movement_and_checkpoint_unchanged() {
-    let (mut production, _, _) = movement();
+    let MovementFixture { mut production, .. } = movement();
     let saved = production.save().unwrap();
     assert_eq!(
         production.advance(FrameInput::default()),
@@ -234,7 +252,11 @@ fn missing_input_leaves_movement_and_checkpoint_unchanged() {
 
 #[test]
 fn restore_refuses_other_rules_content_and_incomplete_state() {
-    let (production, content, rules) = movement();
+    let MovementFixture {
+        production,
+        content,
+        rules,
+    } = movement();
     assert_eq!(
         Production::restore(
             &production.save().unwrap(),
@@ -258,7 +280,11 @@ fn restore_refuses_other_rules_content_and_incomplete_state() {
     let mut bytes = corrupted.state.into_vec();
     let _ = bytes.pop();
     corrupted.state = canonical::CheckpointBytes::from_raw(bytes);
-    let (_, mut changed_content, mut changed_rules) = movement();
+    let MovementFixture {
+        content: mut changed_content,
+        rules: mut changed_rules,
+        ..
+    } = movement();
     let content_values = &mut changed_content;
     content_values.movement = Some(Box::new(movement_content(Wrapping(6))));
     let rule_values = &mut changed_rules;
@@ -291,8 +317,12 @@ fn restore_refuses_other_rules_content_and_incomplete_state() {
 
 #[test]
 fn restore_accepts_independently_admitted_equal_contexts() {
-    let (production, _, _) = movement();
-    let (independent, content, rules) = movement();
+    let MovementFixture { production, .. } = movement();
+    let MovementFixture {
+        production: independent,
+        content,
+        rules,
+    } = movement();
     let released = Arc::downgrade(&production.context);
     let saved = production.save().unwrap();
     drop(production);
@@ -304,7 +334,7 @@ fn restore_accepts_independently_admitted_equal_contexts() {
 
 #[test]
 fn systems_checkpoint_keeps_owner_bytes_and_selection() {
-    let (production, _, _) = movement();
+    let MovementFixture { production, .. } = movement();
     let world = production.state();
     let selection = production.selection;
     let saved = production.save().unwrap();
@@ -315,7 +345,7 @@ fn systems_checkpoint_keeps_owner_bytes_and_selection() {
 
 #[test]
 fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
-    let (_, content, rules) = movement();
+    let MovementFixture { content, rules, .. } = movement();
     let base = fixtures::samus();
     let player::movement::Samus { pose, run, .. } = base;
     let seed = player::movement::Samus {
@@ -383,7 +413,7 @@ pub(super) fn screens() -> tilemap::Screens {
 
 #[test]
 fn the_rooms_refusal_reaches_the_caller_and_leaves_her_state() {
-    let (mut production, _, _) = movement();
+    let MovementFixture { mut production, .. } = movement();
     let before = production.clone();
     let world = terrain(32, vec![types::room_cell::CellKind::Air; 32]);
     let refused = production.advance(movement_frame(stimuli(), &world));

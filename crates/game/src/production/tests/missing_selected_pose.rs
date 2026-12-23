@@ -7,7 +7,11 @@ use std::sync::Arc;
 
 #[test]
 fn missing_selected_body_refuses_after_an_actual_pose_transition() {
-    let (mut production, mut candidate, rules) = movement();
+    let super::super::tests::MovementFixture {
+        mut production,
+        content: mut candidate,
+        rules,
+    } = movement();
     let mut control = production.clone();
     let world = empty_world();
     let current_world = &world;

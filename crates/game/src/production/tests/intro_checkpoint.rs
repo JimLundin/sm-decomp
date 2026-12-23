@@ -14,7 +14,11 @@ use types::program::Program;
 
 #[test]
 fn intro_checkpoints_round_trip_and_require_the_admitted_content() {
-    let (systems, systems_content, systems_rules) = movement();
+    let super::MovementFixture {
+        production: systems,
+        content: systems_content,
+        rules: systems_rules,
+    } = movement();
     let saved = systems.save().unwrap();
     let bank = Arc::new(data::assets::music::bank().unwrap());
     let elevator = MusicTrack::new("elevator".into());
