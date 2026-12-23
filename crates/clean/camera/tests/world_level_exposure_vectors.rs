@@ -65,11 +65,12 @@ fn service(cut: &Cut, at: &str) -> ViewPosition {
     view(required(cut.service_view, at, "a service view"))
 }
 
-fn run_cut(
-    at: &str,
-    state: Option<ExposureState>,
-    cut: &Cut,
-) -> (ExposureState, Option<LevelLines>) {
+struct ExposureCut {
+    after: ExposureState,
+    lines: Option<LevelLines>,
+}
+
+fn run_cut(at: &str, state: Option<ExposureState>, cut: &Cut) -> ExposureCut {
     let mut carried_state = state.map(|current| {
         if matches!(cut.restore, Some(Checkpoint::Restored)) {
             toml::from_str(&toml::to_string(&current).unwrap()).unwrap()
@@ -81,15 +82,24 @@ fn run_cut(
     let mut serviced = |turn: ExposureTurn| {
         let mut initial_state = carried();
         let lines = initial_state.passage(turn);
-        (initial_state, lines)
+        ExposureCut {
+            after: initial_state,
+            lines,
+        }
     };
     match cut.turn {
         None => {
             let mut next_state = carried();
             let lines = next_state.play(service(cut, at));
-            (next_state, lines)
+            ExposureCut {
+                after: next_state,
+                lines,
+            }
         }
-        Some(TurnShape::Start) => (ExposureState::filled(service(cut, at)), None),
+        Some(TurnShape::Start) => ExposureCut {
+            after: ExposureState::filled(service(cut, at)),
+            lines: None,
+        },
         Some(TurnShape::Depart) => serviced(ExposureTurn::Depart {
             service: service(cut, at),
             travel: required(cut.direction, at, "a direction"),
@@ -128,7 +138,7 @@ fn every_vector_holds() {
         });
         for (number, cut) in vector.cuts.iter().enumerate() {
             let at = format!("{} cut {number}", vector.id);
-            let (after, lines) = run_cut(&at, state, cut);
+            let ExposureCut { after, lines } = run_cut(&at, state, cut);
             assert_eq!(after.serviced, blocks(cut.after), "{at}: last serviced");
             assert_eq!(lines, expected(cut), "{at}: lines");
             state = Some(after);
