@@ -242,7 +242,7 @@ impl PictureEdit {
 
     fn change_presence(&self, rows: &mut Program<PictureFamily>, row: RowName) {
         let index = step_index(self.program, row, rows);
-        let Step::Show { shows, .. } = &mut rows.0[index.0] else {
+        let Step::Show { shows, .. } = &mut rows.steps_mut()[index.0] else {
             panic!("the edit names a held show");
         };
         shows.roaring = self.presence.unwrap();
@@ -268,7 +268,7 @@ fn roar_cue_must_enter_opening() {
     let mut roar = ridley_fixture::rows(kind);
     let takeoff = ridley_fixture::rows(PictureProgramKind::Takeoff);
     let opening = step_index(kind, RowName::Opening, &roar);
-    let Step::Show { shows, hold } = &mut roar.0[opening.0] else {
+    let Step::Show { shows, hold } = &mut roar.steps_mut()[opening.0] else {
         panic!("Opening names a timed show");
     };
     shows.look = RidleyLook::Wide;
@@ -278,7 +278,7 @@ fn roar_cue_must_enter_opening() {
     let Step::Show {
         shows: opening_shows,
         ..
-    } = &mut roar.0[opening.0]
+    } = &mut roar.steps_mut()[opening.0]
     else {
         panic!("Opening names a show");
     };
@@ -420,7 +420,7 @@ fn settled_at(rows: &Program<PictureFamily>, index: StepIndex) -> PictureProgres
 impl AuthoredRow {
     fn edit(&self, rows: &mut Program<PictureFamily>) {
         let StepIndex(index) = step_index(self.program, self.row, rows);
-        let Step::Show { shows, hold } = &mut rows.0[index] else {
+        let Step::Show { shows, hold } = &mut rows.steps_mut()[index] else {
             panic!("an authored row names a show")
         };
         if let Some(look) = self.look {
@@ -435,12 +435,12 @@ impl AuthoredRow {
 
     fn edit_entrance(&self, rows: &mut Program<PictureFamily>, index: usize) {
         if let Some([x, y]) = self.hop {
-            let row = &mut rows.0[index.checked_sub(1).unwrap()];
+            let row = &mut rows.steps_mut()[index.checked_sub(1).unwrap()];
             assert!(matches!(row, Step::Signal(PictureSignal::Hop(_))));
             *row = Step::Signal(PictureSignal::Hop(Pair { x, y }));
         }
         if let Some(speed) = self.lift_speed {
-            let row = &mut rows.0[index.checked_sub(1).unwrap()];
+            let row = &mut rows.steps_mut()[index.checked_sub(1).unwrap()];
             assert!(matches!(row, Step::Signal(PictureSignal::Lift(_))));
             *row = Step::Signal(PictureSignal::Lift(speed));
         }

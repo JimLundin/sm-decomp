@@ -67,7 +67,7 @@ impl AuthoredShow {
     fn edit(&self, rows: &mut Program<BabyFamily>) {
         let figure = self.routine.figure(Some(self.step)).unwrap();
         let StepIndex(index) = named_show(figure, rows);
-        let Step::Show { shows, hold } = &mut rows.0[index] else {
+        let Step::Show { shows, hold } = &mut rows.steps_mut()[index] else {
             panic!("an authored row names a show");
         };
         if let Some(look) = self.look {
@@ -81,7 +81,7 @@ impl AuthoredShow {
         };
         assert!(matches!(figure, BabyFigure::Glow(_)));
         let Step::Signal(BabySignal::Colours(entrance)) =
-            &mut rows.0[index.checked_sub(1).unwrap()]
+            &mut rows.steps_mut()[index.checked_sub(1).unwrap()]
         else {
             panic!("a glow show follows its colour signal");
         };
@@ -518,7 +518,10 @@ impl BabyEdit {
                 admitted,
             } => {
                 let index = named_show(routine.figure(Some(step)).unwrap(), &rows);
-                rename_show(&mut rows.0[index.0], routine.figure(Some(name)).unwrap());
+                rename_show(
+                    &mut rows.steps_mut()[index.0],
+                    routine.figure(Some(name)).unwrap(),
+                );
                 admitted
             }
         };
@@ -532,7 +535,7 @@ impl BabyEdit {
 
 fn parity_choice(rows: &mut Program<BabyFamily>) -> &mut BabyChoice {
     let index = NamedRow::Choice.index(rows);
-    let Step::Family(choice) = &mut rows.0[index.0] else {
+    let Step::Family(choice) = &mut rows.steps_mut()[index.0] else {
         panic!("the row is the parity choice")
     };
     choice
