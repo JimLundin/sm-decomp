@@ -158,8 +158,6 @@ enum TakeoffSequence {
 }
 
 fn lift_show(rows: &Program<PictureFamily>) -> Option<StepIndex> {
-    use TakeoffSequence::{BeforeFirstHop, BeforeLift, BeforeSecondHop, Lifted};
-
     let (
         Step::Show {
             hold: PictureHold::Settled,
@@ -180,7 +178,7 @@ fn lift_show(rows: &Program<PictureFamily>) -> Option<StepIndex> {
     ) {
         return None;
     }
-    let mut sequence = BeforeFirstHop;
+    let mut sequence = TakeoffSequence::BeforeFirstHop;
     for (index, row) in timed.iter().enumerate().skip(1) {
         let following = StepIndex(index).next();
         sequence = match (&sequence, row) {
@@ -191,9 +189,15 @@ fn lift_show(rows: &Program<PictureFamily>) -> Option<StepIndex> {
                     ..
                 },
             ) => continue,
-            (BeforeFirstHop, Step::Signal(PictureSignal::Hop(_))) => BeforeSecondHop,
-            (BeforeSecondHop, Step::Signal(PictureSignal::Hop(_))) => BeforeLift,
-            (BeforeLift, Step::Signal(PictureSignal::Lift(_))) => Lifted(following),
+            (TakeoffSequence::BeforeFirstHop, Step::Signal(PictureSignal::Hop(_))) => {
+                TakeoffSequence::BeforeSecondHop
+            }
+            (TakeoffSequence::BeforeSecondHop, Step::Signal(PictureSignal::Hop(_))) => {
+                TakeoffSequence::BeforeLift
+            }
+            (TakeoffSequence::BeforeLift, Step::Signal(PictureSignal::Lift(_))) => {
+                TakeoffSequence::Lifted(following)
+            }
             _ => return None,
         };
         if !matches!(
@@ -207,8 +211,10 @@ fn lift_show(rows: &Program<PictureFamily>) -> Option<StepIndex> {
         }
     }
     match sequence {
-        Lifted(show) => Some(show),
-        BeforeFirstHop | BeforeSecondHop | BeforeLift => None,
+        TakeoffSequence::Lifted(show) => Some(show),
+        TakeoffSequence::BeforeFirstHop
+        | TakeoffSequence::BeforeSecondHop
+        | TakeoffSequence::BeforeLift => None,
     }
 }
 
