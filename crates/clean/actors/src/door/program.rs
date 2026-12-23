@@ -79,14 +79,14 @@ impl DoorShow {
             | Phase::Closing(_)
             | Phase::Open
             | Phase::Opening(_)
-            | Phase::Starting => DoorKind::Door,
+            | Phase::Starting => Some(DoorKind::Door),
             Phase::Lingering | Phase::Locked | Phase::Slammed | Phase::Slamming(_) => {
-                DoorKind::RidleyDoor
+                Some(DoorKind::RidleyDoor)
             }
-            Phase::Standing | Phase::Unseen => DoorKind::GetawayWall,
-            Phase::Wall => DoorKind::ShaftDoor,
-            Phase::Placed => return None,
-        };
+            Phase::Standing | Phase::Unseen => Some(DoorKind::GetawayWall),
+            Phase::Wall => Some(DoorKind::ShaftDoor),
+            Phase::Placed => None,
+        }?;
         if variant.kind() != kind || presentation.ridley_draw(kind) != ridley_draw {
             None
         } else {
