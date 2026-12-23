@@ -301,11 +301,9 @@ fn run(v: Vector) -> Result<(), String> {
     let before_camera = before.camera(lead);
     let got = before_camera.step(&rules.rules(), &frame);
     let lead_after = lead_set.unwrap_or(lead);
-    let last_after = 'expected: {
-        let Some(last) = after.last else {
-            break 'expected samus.reading(before_camera.last_read());
-        };
-        last
+    let last_after = match after.last {
+        Some(last) => last,
+        None => samus.reading(before_camera.last_read()),
     };
     let mut wrong = Vec::new();
     if got.lead() != lead_after {
