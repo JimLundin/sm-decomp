@@ -270,7 +270,8 @@ impl Oam {
     }
 
     pub(crate) fn hide(&mut self, slots: RangeInclusive<u16>) {
-        let (first, last) = (usize::from(*slots.start()), usize::from(*slots.end()));
+        let first = usize::from(*slots.start());
+        let last = usize::from(*slots.end());
         let Some(hidden) = self.low.get_mut(first..=last) else {
             return;
         };
