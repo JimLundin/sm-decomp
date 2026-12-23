@@ -113,7 +113,8 @@ pub fn write(registers: &mut Registers, settings: &DisplaySettings) -> Option<()
         .iter()
         .position(|&sizes| sizes == settings.object_sizes)
         .and_then(|size| u8::try_from(size).ok())?;
-    if settings.mode.0 > MODE_BITS
+    let BackgroundMode(mode) = settings.mode;
+    if mode > MODE_BITS
         || settings.windows == WindowMask::Applied
         || settings.blending == ColourBlending::On
         || settings.mosaic.layers.contains(ModelLayer::Objects)
@@ -124,15 +125,13 @@ pub fn write(registers: &mut Registers, settings: &DisplaySettings) -> Option<()
         | u8::try_from(layers(settings.mosaic.layers).bits).ok()?;
     *registers = Registers {
         mode: BgMode(
-            settings.mode.0
-                | match settings.bg3 {
-                    Bg3Placement::Front => BG3_FRONT,
-                    Bg3Placement::Usual => 0,
-                }
-                | match settings.tiles {
-                    TileSize::Large => TILE_SIZES,
-                    TileSize::Small => 0,
-                },
+            mode | match settings.bg3 {
+                Bg3Placement::Front => BG3_FRONT,
+                Bg3Placement::Usual => 0,
+            } | match settings.tiles {
+                TileSize::Large => TILE_SIZES,
+                TileSize::Small => 0,
+            },
         ),
         mosaic: Mosaic(mosaic),
         windows: Windows::default(),

@@ -1,5 +1,5 @@
 use super::*;
-use crate::state::video::{ForcedBlank, Mode7, ObjectSelect};
+use crate::state::video::{Brightness, ForcedBlank, Mode7, ObjectSelect};
 use render::light::Level;
 const BRIGHTNESS_BITS: u8 = 0x0F;
 const MOSAIC_LAYERS: u8 = 0x0F;
@@ -12,25 +12,33 @@ fn model_layers(layers: Layers) -> Option<Set<ModelLayer>> {
 }
 
 fn read(registers: &Registers) -> Option<DisplaySettings> {
-    let &object_sizes = OBJECT_SIZES.get(usize::from(registers.objects.0.wrapping_shr(5)))?;
-    let tiles = match registers.mode.0 & TILE_SIZES {
+    let Registers {
+        objects: ObjectSelect(objects),
+        mode: BgMode(mode),
+        mosaic: Mosaic(mosaic),
+        brightness: Brightness(brightness),
+        settings: Setini(scanning),
+        ..
+    } = registers;
+    let &object_sizes = OBJECT_SIZES.get(usize::from(objects.wrapping_shr(5)))?;
+    let tiles = match mode & TILE_SIZES {
         0 => TileSize::Small,
         TILE_SIZES => TileSize::Large,
         _ => return None,
     };
     let mosaic_layers = Layers {
-        bits: u32::from(registers.mosaic.0 & MOSAIC_LAYERS),
+        bits: u32::from(mosaic & MOSAIC_LAYERS),
         members: std::marker::PhantomData,
     };
-    let level = Level::new(registers.brightness.0 & BRIGHTNESS_BITS)?;
+    let level = Level::new(brightness & BRIGHTNESS_BITS)?;
     Some(DisplaySettings {
         brightness: if registers.is_forced_blank() {
             ScreenLight::Blank(level)
         } else {
             ScreenLight::Lit(level)
         },
-        mode: BackgroundMode(registers.mode.0 & MODE_BITS),
-        bg3: if registers.mode.0 & BG3_FRONT == 0 {
+        mode: BackgroundMode(mode & MODE_BITS),
+        bg3: if mode & BG3_FRONT == 0 {
             Bg3Placement::Usual
         } else {
             Bg3Placement::Front
@@ -56,13 +64,13 @@ fn read(registers: &Registers) -> Option<DisplaySettings> {
         } else {
             ColourBlending::On
         },
-        scanning: if registers.settings.0 & INTERLACE == 0 {
+        scanning: if scanning & INTERLACE == 0 {
             Scanning::Noninterlaced
         } else {
             Scanning::Interlaced
         },
         mosaic: ModelMosaic {
-            size: MosaicSize::new(registers.mosaic.0.wrapping_shr(MOSAIC_SIZE_AT))?,
+            size: MosaicSize::new(mosaic.wrapping_shr(MOSAIC_SIZE_AT))?,
             layers: model_layers(mosaic_layers)?,
         },
     })
