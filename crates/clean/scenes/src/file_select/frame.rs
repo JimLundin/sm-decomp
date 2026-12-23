@@ -39,30 +39,35 @@ pub(crate) fn finished_frame(
     save: &impl SaveMemory,
     rules: Rules,
 ) -> FileSelectReport {
-    let menu = match state.stage {
+    match state.stage {
         FileSelectStage::Loading(step) => {
             let (next_stage, report) =
                 load::load_frame(step, &mut state.screen, save, rules.menu_pace);
             state.stage = next_stage;
-            return report;
+            report
         }
-        FileSelectStage::Menu(ref mut menu) => menu,
-    };
+        FileSelectStage::Menu(ref mut menu) => menu_frame(menu, pressed, &mut state.screen, rules),
+    }
+}
+
+fn menu_frame(
+    menu: &mut crate::file_select::state::MenuState,
+    pressed: Set<ControllerButton>,
+    screen: &mut render::light::ScreenLight,
+    rules: Rules,
+) -> FileSelectReport {
     match menu.phase {
         MenuPhase::LoadEnding => load::end_load(menu),
-        MenuPhase::Brightening => fade::frame(
-            menu,
-            &mut state.screen,
-            rules.menu_brightens(),
-            MenuPhase::Choosing,
-        ),
+        MenuPhase::Brightening => {
+            fade::frame(menu, screen, rules.menu_brightens(), MenuPhase::Choosing)
+        }
         MenuPhase::Choosing => choosing::choose(menu, menu::actions(pressed), rules.helmet_turn),
         MenuPhase::Confirming { chosen, turn_left } => {
             confirming::turn(menu, chosen, turn_left, menu::actions(pressed))
         }
         MenuPhase::Leaving => fade::frame(
             menu,
-            &mut state.screen,
+            screen,
             rules.menu_dims(),
             MenuPhase::Out(WayOut::OptionsBegin),
         ),
