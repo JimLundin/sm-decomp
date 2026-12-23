@@ -48,16 +48,21 @@ pub(crate) const fn icon_top_left(item: Selectable) -> Place {
 
 pub(crate) const HER_CELL: Place = at(28, 1);
 
+pub(crate) struct PictureCell {
+    pub place: Place,
+    pub look: Look,
+}
+
 pub(crate) fn laid<'p>(
     top_left: Place,
     rows: impl IntoIterator<Item = &'p [Look]>,
-) -> impl Iterator<Item = (Place, Look)> {
+) -> impl Iterator<Item = PictureCell> {
     let mut y = top_left.y;
     rows.into_iter().flat_map(move |row| {
         let mut place = at(top_left.x, y);
         y = y.saturating_add(1);
         row.iter().map(move |&look| {
-            let cell = (place, look);
+            let cell = PictureCell { place, look };
             place.x = place.x.saturating_add(1);
             cell
         })

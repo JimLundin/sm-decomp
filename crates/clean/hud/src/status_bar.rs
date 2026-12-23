@@ -3,13 +3,15 @@ use std::mem;
 use enum_map::EnumMap;
 use player::pose::Action;
 use sound::{CueId, EffectOffer};
+use types::WholeEnergy;
 use types::supplies::{Ammo, Reserve, ReserveMode, Selectable, Stock, Supplies};
-use types::{Look, WholeEnergy};
 
 use crate::events::HudEvent;
 use crate::grid::Place;
 use crate::inputs::{ClickContext, FrameCount, FrameInputs};
-use crate::layout::{ENERGY_DIGITS, RESERVE_SIGN, TANKS, ammo_digits, icon_top_left, laid};
+use crate::layout::{
+    ENERGY_DIGITS, PictureCell, RESERVE_SIGN, TANKS, ammo_digits, icon_top_left, laid,
+};
 use crate::pictures::{HudPictures, rows};
 use crate::rules::Rules;
 use crate::state::HudState;
@@ -108,7 +110,10 @@ impl HudState {
         let cells = places.iter().rev().filter_map(|&place| {
             let digit = usize::from(rest % DECIMAL);
             rest /= DECIMAL;
-            Some((place, pictures.digits.get(digit).copied()?))
+            Some(PictureCell {
+                place,
+                look: pictures.digits.get(digit).copied()?,
+            })
         });
         self.write(cells, DIGIT_COLOURS);
     }
@@ -136,8 +141,8 @@ impl HudState {
         }
     }
 
-    fn write(&mut self, cells: impl IntoIterator<Item = (Place, Look)>, colours: ColourSet) {
-        for (place, look) in cells {
+    fn write(&mut self, cells: impl IntoIterator<Item = PictureCell>, colours: ColourSet) {
+        for PictureCell { place, look } in cells {
             self.grid.set(place, Tile::new(look, colours));
         }
     }
@@ -168,7 +173,7 @@ impl HudState {
 
     fn colour_icon(&mut self, pictures: &HudPictures, item: Selectable, colours: ColourSet) {
         let blank_cell = pictures.blank_cell();
-        for (place, _) in laid(icon_top_left(item), pictures.icons.of(item)) {
+        for PictureCell { place, .. } in laid(icon_top_left(item), pictures.icons.of(item)) {
             match self.grid.get(place) {
                 Some(tile) if tile != blank_cell => self.grid.set(place, tile.in_colours(colours)),
                 Some(_) | None => (),

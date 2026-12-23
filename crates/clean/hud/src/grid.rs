@@ -26,12 +26,13 @@ impl<T: Copy, const COLUMNS: usize, const ROWS: usize> Grid<T, COLUMNS, ROWS> {
 
     #[must_use]
     pub fn get(&self, place: Place) -> Option<T> {
-        let (x, y) = index(place)?;
+        let Pair { x, y } = grid_position(place)?;
         self.rows.get(y)?.get(x).copied()
     }
 
     pub fn set(&mut self, place: Place, value: T) {
-        let destination = index(place).and_then(|(x, y)| self.rows.get_mut(y)?.get_mut(x));
+        let destination =
+            grid_position(place).and_then(|Pair { x, y }| self.rows.get_mut(y)?.get_mut(x));
         if let Some(cell) = destination {
             *cell = value;
         }
@@ -57,9 +58,9 @@ impl<T: Copy + Default, const COLUMNS: usize, const ROWS: usize> Default
     }
 }
 
-fn index(place: Place) -> Option<(usize, usize)> {
-    Some((
-        usize::try_from(place.x).ok()?,
-        usize::try_from(place.y).ok()?,
-    ))
+fn grid_position(place: Place) -> Option<Pair<usize>> {
+    Some(Pair {
+        x: usize::try_from(place.x).ok()?,
+        y: usize::try_from(place.y).ok()?,
+    })
 }
