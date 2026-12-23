@@ -427,9 +427,7 @@ fn refuse_retired_intro(opening: &Production) {
 }
 
 fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flight: &Production) {
-    use game::production::{
-        AdmissionFault, Selection, System, flight_admission::CheckpointContent,
-    };
+    use game::production::{AdmissionFault, System, flight_admission::CheckpointContent};
     use std::sync::Arc;
     let Some(SceneContent::CeresFlight(assets)) = &flight.content().scene else {
         panic!("missing flight assets");
@@ -439,13 +437,8 @@ fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flig
         front_end: Some(super::RULES),
         ..ProductionRules::default()
     };
-    let mut trial = Production::admit_world(
-        world,
-        Selection::from_fn(|system| system == System::Scene),
-        content,
-        rules,
-    )
-    .unwrap();
+    let mut trial =
+        Production::admit_world(world, types::set_of([System::Scene]), content, rules).unwrap();
     let before = trial.save().unwrap();
     let early = flow::modes::HandOn {
         owner: flow::modes::Mode::Intro,
@@ -480,7 +473,7 @@ fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flig
 
 fn check_room_entry(mut trial: Production, rules: game::production::flight_admission::Rules) {
     use crate::replay::played;
-    use game::production::{AdmissionFault, Selection, System, played::flight::Stage};
+    use game::production::{AdmissionFault, System, played::flight::Stage};
     let sources = played::tests::sources();
     let lock = played::read_lock(&sources).unwrap();
     let mut rows = played::open_rows(&sources, &lock, "any-ceres-arrival").unwrap();
@@ -512,7 +505,7 @@ fn check_room_entry(mut trial: Production, rules: game::production::flight_admis
     );
     let mut ready = Production::admit_world(
         world,
-        Selection::from_fn(|system| system == System::Scene),
+        types::set_of([System::Scene]),
         trial.content().clone(),
         ProductionRules {
             ceres_flight: Some(rules),
@@ -802,10 +795,7 @@ fn discovery_caret(sources: &crate::replay::Sources) -> render::sprite::SpriteFi
 }
 
 fn discovery_cases() -> crate::replay::index::Index {
-    crate::replay::index::Index::parse(include_str!(
-        "../../../../../../scenarios/replay/index.toml"
-    ))
-    .unwrap()
+    crate::replay::index::Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap()
 }
 
 fn discovery_entry_cuts(first: u64, cut: u64) -> Option<Vec<scenes::intro::CutPermissions>> {
@@ -1131,9 +1121,8 @@ fn flashback_picture_exposes_encounter_draw_and_colours_when_work_resumes() {
             changed.cgram[TRANSPARENT_ENCOUNTER_COLOUR] ^= 1;
             changed.cgram[UNFETCHED_ENCOUNTER_COLOUR] ^= 1;
             changed.cgram[DORMANT_OBJ_COLOUR] ^= 1;
-            let hidden = changed.oam[..512]
-                .as_chunks_mut::<4>()
-                .0
+            let (chunks, _) = changed.oam[..512].as_chunks_mut::<4>();
+            let hidden = chunks
                 .iter_mut()
                 .find(|piece| piece[1] == game::exact::oam::HIDDEN_Y)
                 .unwrap();
@@ -1214,9 +1203,8 @@ fn check_suit_tint(
 fn move_encounter_piece(encounter: &super::encounter_picture::Expectations, oam: &mut [u8]) {
     let draw = encounter.oam(oam).unwrap();
     let &[x, y, tile, attributes, ..] = draw.first_chunk::<5>().unwrap();
-    let first = oam[..512]
-        .as_chunks_mut::<4>()
-        .0
+    let (chunks, _) = oam[..512].as_chunks_mut::<4>();
+    let first = chunks
         .iter_mut()
         .find(|piece| **piece == [x, y, tile, attributes])
         .unwrap();

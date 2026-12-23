@@ -980,21 +980,19 @@ pub(super) fn restored_shaft(
     cut: u64,
 ) -> game::production::Production {
     use game::production::played::front_end::Cartridge;
-    use game::production::{Production, SceneContent, Selection, ShaftAdmissionFault, System};
+    use game::production::{Production, SceneContent, ShaftAdmissionFault, System};
 
     let (world, mut content, mut rules) = room_with_queue(run);
     let admit = |selection| {
         Production::admit_world(world.clone(), selection, content.clone(), rules.clone()).unwrap()
     };
     let enter = |production: &mut Production| production.enter_shaft(departure);
-    let mut selected_audio = admit(Selection::from_fn(|system| {
-        matches!(system, System::Scene | System::Audio)
-    }));
+    let mut selected_audio = admit(types::set_of([System::Scene, System::Audio]));
     let before = selected_audio.save().unwrap();
     assert_eq!(enter(&mut selected_audio), Err(ShaftAdmissionFault::Scope));
     assert_eq!(selected_audio.save().unwrap(), before);
 
-    let mut carried = admit(Selection::from_fn(|system| system == System::Scene));
+    let mut carried = admit(types::set_of([System::Scene]));
     let mut restored = carried.restore_from(&carried.save().unwrap()).unwrap();
     enter(&mut carried).unwrap();
     enter(&mut restored).unwrap();
@@ -1084,10 +1082,9 @@ fn at_station(
 #[ignore = "pinned record cache and player ROM"]
 fn first_spin_offers_the_equipped_cue() {
     const ROW: &str = "chain-any-0001-DF45";
-    let listed = super::declarations::Listed::parse(include_str!(
-        "../../../../../scenarios/replay/movie-progress.toml"
-    ))
-    .unwrap();
+    const MOVIE_PROGRESS_TEXT: &str =
+        include_str!("../../../../../scenarios/replay/movie-progress.toml");
+    let listed = super::declarations::Listed::parse(MOVIE_PROGRESS_TEXT).unwrap();
     let shaft = listed
         .run
         .iter()
@@ -1178,7 +1175,7 @@ fn first_spin(
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ordinary_running_carries_contact_and_first_wrap() {
-    use game::production::{Production, Selection, System};
+    use game::production::{Production, System};
     use player::appearance::GraphicalContact;
     let sources = sources();
     let lock = super::read_lock(&sources).unwrap();
@@ -1191,7 +1188,7 @@ fn ordinary_running_carries_contact_and_first_wrap() {
     let queue = world.audio.clone().unwrap();
     run.production = Production::admit_world(
         world,
-        Selection::from_fn(|system| system == System::Scene),
+        types::set_of([System::Scene]),
         queued_content.clone(),
         rules.clone(),
     )

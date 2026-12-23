@@ -138,8 +138,8 @@ fn malformed_values_are_omitted_from_diagnostics() {
 
 #[test]
 fn the_committed_lsnes_lock_reads() {
-    let lock = Lock::parse(include_str!("../../../../scenarios/locks/lsnes.toml"))
-        .expect("the committed lock parses");
+    const LSNES_LOCK_TEXT: &str = include_str!("../../../../scenarios/locks/lsnes.toml");
+    let lock = Lock::parse(LSNES_LOCK_TEXT).expect("the committed lock parses");
     assert_eq!(lock.header.oracle.emulator, "lsnes-bsnes");
     assert_eq!(lock.header.bundles.len(), 1);
     assert_eq!(lock.rows.len(), 651);

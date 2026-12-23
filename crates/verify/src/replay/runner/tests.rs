@@ -4,7 +4,7 @@ use crate::replay::{Sources, admission, index::Index, readers::ExpectedReader, r
 #[test]
 #[ignore = "uses the pinned landing row and ROM"]
 fn a_single_floor_opportunity_restores_from_its_predecessor() {
-    let index = Index::parse(include_str!("../../../../../scenarios/replay/index.toml")).unwrap();
+    let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
     let mut case = index
         .cases
         .into_iter()
@@ -35,7 +35,7 @@ fn a_single_floor_opportunity_restores_from_its_predecessor() {
 
 #[test]
 fn an_early_difference_keeps_the_matching_prefix_digest() {
-    let index = Index::parse(include_str!("../../../../../scenarios/replay/index.toml")).unwrap();
+    let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
     let mut case = index
         .cases
         .iter()
@@ -74,7 +74,7 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
     use crate::replay::readers::ActualReader;
     use crate::replay::result::Counts;
 
-    let index = Index::parse(include_str!("../../../../../scenarios/replay/index.toml")).unwrap();
+    let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
     let find = |name| index.cases.iter().find(|case| case.id.0 == name).unwrap();
     let case = find("sender-offer/ordered-pair");
     let sources = Sources::default();
@@ -139,7 +139,7 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
 #[test]
 #[ignore = "private pinned native capture"]
 fn native_expected_mutation_cannot_change_carried_production() {
-    let index = Index::parse(include_str!("../../../../../scenarios/replay/index.toml")).unwrap();
+    let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
     let mut case = index
         .cases
         .iter()

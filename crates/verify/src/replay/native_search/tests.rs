@@ -13,7 +13,7 @@ fn source() -> (PathBuf, PathBuf) {
     )
 }
 fn named_case(packet: &Path, id: &str) -> crate::replay::index::Case {
-    let index = Index::parse(include_str!("../../../../../scenarios/replay/index.toml")).unwrap();
+    let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
     let mut case = index
         .cases
         .into_iter()

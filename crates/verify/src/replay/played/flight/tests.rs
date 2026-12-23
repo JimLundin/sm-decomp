@@ -53,11 +53,9 @@ fn an_adjusted_origin_reaches_the_station_tiles(rom: &std::path::Path) {
     use import::rom::Rom;
     use scenes::flight::{Flight, FlightView, Rules, State};
     use types::Pair;
-    let vectors: DisplayVectors = toml::from_str(include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../scenarios/vectors/screens-flight-display.toml"
-    )))
-    .unwrap();
+    const FLIGHT_DISPLAY_TEXT: &str =
+        include_str!("../../../../../../scenarios/vectors/screens-flight-display.toml");
+    let vectors: DisplayVectors = toml::from_str(FLIGHT_DISPLAY_TEXT).unwrap();
     let (case, [x, y]) = vectors
         .vector
         .into_iter()

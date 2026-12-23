@@ -6,7 +6,7 @@ use game::production::{
 use player::appearance::TouchdownGraphics;
 
 fn admitted_windows() -> [AdmittedCase; 2] {
-    let cases = Index::parse(include_str!("../../../../../scenarios/replay/index.toml")).unwrap();
+    let cases = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
     let sources = Sources {
         cache: std::env::var_os("SM_CACHE").unwrap().into(),
         native: std::env::var_os("SM_AUDIO_NATIVE").unwrap().into(),

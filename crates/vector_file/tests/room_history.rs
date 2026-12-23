@@ -15,12 +15,12 @@ struct Loader {
 
 #[test]
 fn each_screen_history_citation_names_a_rule_of_its_owners() -> Result<(), String> {
+    const ROOM_LOADER_TEXT: &str =
+        include_str!("../../../docs/behaviours/world/world-room-loader.md");
+    const WORLD_BLOCKS_TEXT: &str = include_str!("../../../docs/behaviours/world/world-blocks.md");
+    const WORLD_CAMERA_TEXT: &str = include_str!("../../../docs/behaviours/world/world-camera.md");
     let mut rules = BTreeSet::new();
-    for spec in [
-        include_str!("../../../docs/behaviours/world/world-room-loader.md"),
-        include_str!("../../../docs/behaviours/world/world-blocks.md"),
-        include_str!("../../../docs/behaviours/world/world-camera.md"),
-    ] {
+    for spec in [ROOM_LOADER_TEXT, WORLD_BLOCKS_TEXT, WORLD_CAMERA_TEXT] {
         rules.extend(entries(spec)?.into_iter().map(|entry| entry.id));
     }
     let cases: Loader = vector_file::load("world-room-loader")?;

@@ -39,8 +39,8 @@ fn measurements_read_the_trace_peek_in_wram_order() {
 
 #[test]
 fn the_committed_lock_pins_the_server_this_build_runs() {
-    let lock = crate::lock::Lock::parse(include_str!("../../../../scenarios/locks/lsnes.toml"))
-        .expect("valid capture lock");
+    const LSNES_LOCK_TEXT: &str = include_str!("../../../../scenarios/locks/lsnes.toml");
+    let lock = crate::lock::Lock::parse(LSNES_LOCK_TEXT).expect("valid capture lock");
     assert_eq!(lock.header.oracle.server, server_sha256());
 }
 

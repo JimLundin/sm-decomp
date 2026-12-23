@@ -40,8 +40,8 @@ impl Origin {
     ) -> Result<Self, Outcome> {
         let packet: Self = declaration.origin.read(&sources.native)?;
         let lock = if sources.lock.as_os_str().is_empty() {
-            Lock::parse(include_str!("../../../../../scenarios/locks/lsnes.toml"))
-                .map_err(|_| data_failure(None, "record lock schema"))?
+            const LSNES_LOCK_TEXT: &str = include_str!("../../../../../scenarios/locks/lsnes.toml");
+            Lock::parse(LSNES_LOCK_TEXT).map_err(|_| data_failure(None, "record lock schema"))?
         } else {
             read_lock(sources)?
         };

@@ -45,7 +45,7 @@ fn opening_ceres_rom_content_matches_resident_observations() {
         ))
     );
 
-    let index = Index::parse(include_str!("../../../../../scenarios/replay/index.toml")).unwrap();
+    let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
     let case = index
         .cases
         .iter()

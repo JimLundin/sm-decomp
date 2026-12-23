@@ -39,14 +39,11 @@ fn sample(cases: Vec<Controls>, id: &str) -> Result<(ControllerSample, ControlBi
 
 #[test]
 fn movement_and_items_share_the_controller_sample() -> Result<(), String> {
-    let movement: Movement = toml::from_str(include_str!(
-        "../../../scenarios/vectors/samus-movement.toml"
-    ))
-    .unwrap();
-    let hud: Items = toml::from_str(include_str!(
-        "../../../scenarios/vectors/interface-hud.toml"
-    ))
-    .unwrap();
+    const SAMUS_MOVEMENT_TEXT: &str =
+        include_str!("../../../scenarios/vectors/samus-movement.toml");
+    const INTERFACE_HUD_TEXT: &str = include_str!("../../../scenarios/vectors/interface-hud.toml");
+    let movement: Movement = toml::from_str(SAMUS_MOVEMENT_TEXT).unwrap();
+    let hud: Items = toml::from_str(INTERFACE_HUD_TEXT).unwrap();
     let actions = sample(movement.bound_actions, "C-bound-shared")?;
     let items = sample(hud.bound_items, "C-bound-items-shared")?;
     assert_eq!(items, actions);

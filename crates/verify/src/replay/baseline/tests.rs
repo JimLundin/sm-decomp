@@ -5,7 +5,7 @@ use crate::replay::{
 };
 
 fn fixture() -> (IndexSnapshot, Baseline, CaseResult) {
-    let text = include_str!("../../../../../scenarios/replay/index.toml");
+    let text = crate::replay::REPLAY_INDEX_TEXT;
     let second_case = text.match_indices("[[case]]").nth(1).unwrap().0;
     let snapshot = IndexSnapshot::parse(text.get(..second_case).unwrap()).unwrap();
     let case = snapshot.index().cases.first().unwrap();

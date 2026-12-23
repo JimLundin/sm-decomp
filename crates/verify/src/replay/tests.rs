@@ -11,7 +11,7 @@ pub(super) fn write_word(wram: &mut [u8], at: usize, value: u16) {
 
 #[test]
 fn missing_native_data_fails_before_any_cut_is_credited() {
-    let index = Index::parse(include_str!("../../../../scenarios/replay/index.toml")).unwrap();
+    let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
     let case = index
         .cases
         .iter()
@@ -24,7 +24,7 @@ fn missing_native_data_fails_before_any_cut_is_credited() {
 
 #[test]
 fn directly_constructed_invalid_recipe_cannot_reach_admission() {
-    let index = Index::parse(include_str!("../../../../scenarios/replay/index.toml")).unwrap();
+    let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
     let mut case = index.cases.first().unwrap().clone();
     case.expectations.fields.clear();
     case.expectations.outputs.clear();
@@ -41,7 +41,7 @@ fn directly_constructed_invalid_recipe_cannot_reach_admission() {
 #[test]
 #[ignore = "private pinned native capture"]
 fn native_control_production_receipt() {
-    let index = Index::parse(include_str!("../../../../scenarios/replay/index.toml")).unwrap();
+    let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
     let case = index
         .cases
         .iter()
@@ -73,7 +73,7 @@ fn native_control_production_receipt() {
 #[test]
 #[ignore = "private pinned indexed captures"]
 fn indexed_recorded_case_receipt() {
-    let index = Index::parse(include_str!("../../../../scenarios/replay/index.toml")).unwrap();
+    let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
     let id = std::env::var("SM_REPLAY_CASE").expect("set SM_REPLAY_CASE to an indexed capture");
     let case = index.cases.iter().find(|case| case.id.0 == id).unwrap();
     let path = |name| {

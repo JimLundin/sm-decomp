@@ -98,11 +98,10 @@ fn bind_rows<'a>(
 }
 
 fn check(end: End) {
-    let fixture: Fixture = toml::from_str(include_str!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../docs/behaviours/research/game/play-time-ceres.sources.toml"
-    )))
-    .unwrap();
+    const CERES_CLOCK_TEXT: &str = include_str!(
+        "../../../../../../docs/behaviours/research/game/play-time-ceres.sources.toml"
+    );
+    let fixture: Fixture = toml::from_str(CERES_CLOCK_TEXT).unwrap();
     assert_eq!(fixture.indexed_case, "play-time/ceres-continuous-clock");
     assert_eq!(fixture.consumer, "played::play_time");
     assert_eq!(fixture.fields, ["hours", "minutes", "seconds", "frames"]);

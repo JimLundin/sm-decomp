@@ -258,7 +258,7 @@ pub(crate) fn read(root: &std::path::Path) -> Result<Witnesses, Outcome> {
 
 #[cfg(test)]
 pub(crate) fn indexed() -> Result<Witnesses, Outcome> {
-    parse(include_str!("../../../../../scenarios/replay/index.toml"))
+    parse(crate::replay::REPLAY_INDEX_TEXT)
 }
 
 pub(crate) fn selected(case: &crate::replay::index::Case) -> Result<&Witnesses, Outcome> {

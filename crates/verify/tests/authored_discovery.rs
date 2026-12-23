@@ -88,7 +88,8 @@ const fn frame(cut: u64) -> Frame {
 }
 
 fn scenes() -> Result<Hatches, toml::de::Error> {
-    toml::from_str(include_str!("../../../scenarios/replay/fixture_hatch.toml"))
+    const FIXTURE_HATCH_TEXT: &str = include_str!("../../../scenarios/replay/fixture_hatch.toml");
+    toml::from_str(FIXTURE_HATCH_TEXT)
 }
 
 #[test]

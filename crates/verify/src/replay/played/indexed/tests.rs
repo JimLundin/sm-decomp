@@ -2,10 +2,7 @@ use crate::replay::index::{DoorAppend, Index, PlayedWindow};
 
 #[test]
 fn a_played_window_belongs_to_its_provider() {
-    let index = Index::parse(include_str!(
-        "../../../../../../scenarios/replay/index.toml"
-    ))
-    .unwrap();
+    let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
     let mut flyby = index
         .cases
         .iter()

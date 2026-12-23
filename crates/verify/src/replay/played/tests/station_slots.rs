@@ -113,13 +113,12 @@ fn the_added_shutter_opens_once_during_ordinary_replay() {
         |mut run, mut records, playback| {
             use data::assets::world::rooms::CERES_RIDLEY_ROOM;
             use game::production::RoomAdmission;
+            const FIXTURE_SHUTTER_TEXT: &str =
+                include_str!("../../../../../../scenarios/replay/fixture_shutter.toml");
             let mut content = run.played.content().clone();
             let mut plans = content.loader.into_plans();
             let room = plans.rooms.get_mut(&CERES_RIDLEY_ROOM).unwrap();
-            let shutter = toml::from_str(include_str!(
-                "../../../../../../scenarios/replay/fixture_shutter.toml"
-            ))
-            .unwrap();
+            let shutter = toml::from_str(FIXTURE_SHUTTER_TEXT).unwrap();
             room.usual.population.push(shutter);
             content.loader = plans.prepare();
             run.played = RoomAdmission::new(content, run.played.rules().clone()).unwrap();

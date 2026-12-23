@@ -66,6 +66,9 @@ use index::{Case, Start};
 use result::{CaseResult, Outcome};
 use std::path::{Path, PathBuf};
 
+#[cfg(test)]
+const REPLAY_INDEX_TEXT: &str = include_str!("../../../scenarios/replay/index.toml");
+
 #[derive(Clone, Debug, Default)]
 pub struct Sources {
     pub cache: PathBuf,

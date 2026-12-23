@@ -3,8 +3,8 @@ use crate::lock::{FrameCount, Lock};
 
 #[test]
 fn a_row_reads_the_pinned_native_seed_and_pads_without_movies() {
-    let mut lock = Lock::parse(include_str!("../../../verify/src/lock/format2.toml"))
-        .expect("the fixture parses");
+    const FORMAT2_TEXT: &str = include_str!("../../../verify/src/lock/format2.toml");
+    let mut lock = Lock::parse(FORMAT2_TEXT).expect("the fixture parses");
     let row = &mut lock.rows[0];
     let bundle = std::env::temp_dir().join(format!("oracle-corpus-sources-{}", std::process::id()));
     let seed_dir = bundle.join("seeds/capture-a");

@@ -36,10 +36,7 @@ fn first_flash_compares_exposed_obj_rgb() {
 }
 
 fn played_through(sources: &Sources, stop: u64) -> Vec<Observation> {
-    let index = Index::parse(include_str!(
-        "../../../../../../scenarios/replay/index.toml"
-    ))
-    .unwrap();
+    let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
     let case = index
         .cases
         .iter()

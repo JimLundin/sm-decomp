@@ -179,8 +179,7 @@ pub(crate) fn played_state(
 fn an_observed_actor_turn_survives_a_held_input_clock() -> Result<(), Outcome> {
     let sources = super::played::tests::sources();
     let lock = super::read_lock(&sources).unwrap();
-    let index = super::index::Index::parse(include_str!("../../../../scenarios/replay/index.toml"))
-        .unwrap();
+    let index = super::index::Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
     let case = index
         .cases
         .iter()

@@ -3,10 +3,7 @@ use crate::replay::{borrowed, index::Index};
 
 #[test]
 fn checking_the_admitted_origin_rejects_the_other_valid_standing_contract() {
-    let index = Index::parse(include_str!(
-        "../../../../../../scenarios/replay/index.toml"
-    ))
-    .unwrap();
+    let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
     let find = |id| index.cases.iter().find(|case| case.id.0 == id).unwrap();
     let mut suspended = find("appearance/elevator-standing-suspended").clone();
     let locked = find("appearance/elevator-standing-picture");
