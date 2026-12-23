@@ -512,11 +512,16 @@ fn sender_before(bank: &EffectBank, row: &RoomSoundVector) -> EffectSender {
 }
 
 fn rooms_report(row: &RoomSoundVector) -> Report {
-    let mut report = Report::play();
-    if row.release == Some(SoundRelease::LetThrough) {
-        report.sound_permission = Some(PassageSoundPermission::Release);
+    let base = Report::play();
+    let sound_permission = if row.release == Some(SoundRelease::LetThrough) {
+        Some(PassageSoundPermission::Release)
+    } else {
+        base.sound_permission
+    };
+    Report {
+        sound_permission,
+        ..base
     }
-    report
 }
 
 const AMBIENT_SERVICE: RoomSoundService = RoomSoundService::Ambient(Request::Absent);
@@ -696,12 +701,29 @@ impl AppearanceContent for WallJump {
 }
 
 fn held_wall_jump() -> State {
-    let mut state = State::appears(Pair { x: ZERO, y: ZERO }, Facing::Right, WholeEnergy::ZERO);
-    state.figure.pose.action = Action::WallJumping;
-    state.figure.sprite = Sprite::Plain;
-    state.movement.pose = state.figure.pose;
-    state.appearance.animation.progress = ClipProgress::new(WALL_SCREW_START, Frames::NONE);
-    state
+    let base = State::appears(Pair { x: ZERO, y: ZERO }, Facing::Right, WholeEnergy::ZERO);
+    let Figure { pose: before, .. } = base.figure;
+    let pose = player::pose::Pose {
+        action: Action::WallJumping,
+        ..before
+    };
+    let movement = base.movement;
+    let appearance = base.appearance;
+    let animation = appearance
+        .animation
+        .with_progress(ClipProgress::new(WALL_SCREW_START, Frames::NONE));
+    State {
+        figure: Figure {
+            pose,
+            sprite: Sprite::Plain,
+        },
+        movement: player::movement::Samus { pose, ..movement },
+        appearance: player::appearance::Appearance {
+            animation,
+            ..appearance
+        },
+        ..base
+    }
 }
 
 fn passage_appearance<'a>(
@@ -796,9 +818,15 @@ fn named(results: &[EffectOfferResult]) -> Vec<(EffectOffer, EffectDisposition)>
 }
 
 fn held_after_spin() -> State {
-    let mut held = State::appears(Pair { x: ZERO, y: ZERO }, Facing::Right, WholeEnergy::ZERO);
-    held.appearance.kept_action = Action::Spinning;
-    held
+    let base = State::appears(Pair { x: ZERO, y: ZERO }, Facing::Right, WholeEnergy::ZERO);
+    let appearance = base.appearance;
+    State {
+        appearance: player::appearance::Appearance {
+            kept_action: Action::Spinning,
+            ..appearance
+        },
+        ..base
+    }
 }
 
 fn ordinary_held_offers(
