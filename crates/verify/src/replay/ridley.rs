@@ -5,6 +5,7 @@ use actors::bosses::ridley::baby::{Baby, BabyFigure};
 use actors::bosses::ridley::fight::WingBeat;
 use actors::bosses::ridley::fight::wings::{FightWings, WingCount};
 use actors::bosses::ridley::flight::{HoverRuns, Speed};
+use actors::bosses::ridley::getaway::progress::GetawayState;
 use actors::bosses::ridley::phase::{Attack, CoastRuns, FlightPhase, RidleyPhase};
 use actors::bosses::ridley::picture_program::{
     PictureHold, PictureProgramKind, PictureProgress, RidleyPicture,
@@ -536,7 +537,7 @@ fn phase(wram: &[u8], slot: u16) -> Result<RidleyPhase, Outcome> {
 
 fn getaway(wram: &[u8], code: u16) -> Result<RidleyPhase, Outcome> {
     use actors::bosses::ridley::getaway::progress::{
-        FlybyBabyBeat, FlybyBeats, FlybyProgress, FlybyTurn, FlybyWingBeat, GetawayState,
+        FlybyBabyBeat, FlybyBeats, FlybyProgress, FlybyTurn, FlybyWingBeat,
     };
     let get = |offset| {
         read(
@@ -728,25 +729,66 @@ enum PhaseKind {
     WarningReady,
 }
 
-fn phase_fields(phase: RidleyPhase) -> (PhaseKind, u16, u8, u16) {
-    use actors::bosses::ridley::getaway::progress::GetawayState;
+struct PhaseFields {
+    kind: PhaseKind,
+    count: u16,
+    runs: u8,
+    wait: u16,
+}
 
+impl PhaseFields {
+    const fn new(kind: PhaseKind) -> Self {
+        Self {
+            kind,
+            count: 0,
+            runs: 0,
+            wait: 0,
+        }
+    }
+}
+
+fn phase_fields(phase: RidleyPhase) -> PhaseFields {
     match phase {
-        RidleyPhase::Holding => (PhaseKind::Holding, 0, 0, 0),
-        RidleyPhase::Waiting { wait } => (PhaseKind::Waiting, 0, 0, wait.runs()),
-        RidleyPhase::Awake => (PhaseKind::Awake, 0, 0, 0),
-        RidleyPhase::EyeFading { steps } => (PhaseKind::EyeFading, steps.get(), 0, 0),
-        RidleyPhase::BodyFading { sets, runs } => (PhaseKind::BodyFading, sets, runs, 0),
-        RidleyPhase::ReadyToRoar { wait } => (PhaseKind::ReadyToRoar, 0, 0, u16::from(wait.runs())),
-        RidleyPhase::Roaring { wait } => (PhaseKind::Roaring, 0, 0, u16::from(wait.runs())),
-        RidleyPhase::InFlight(flight) => (PhaseKind::InFlight(flight), 0, 0, 0),
-        RidleyPhase::Attacking(attack) => (PhaseKind::Attacking(attack), 0, 0, 0),
-        RidleyPhase::Retreating => (PhaseKind::Retreating, 0, 0, 0),
-        RidleyPhase::FakeRetreat => (PhaseKind::FakeRetreat, 0, 0, 0),
-        RidleyPhase::CoastingAbove(runs) => (PhaseKind::CoastingAbove, 0, runs.runs(), 0),
-        RidleyPhase::Getaway(GetawayState::GetawayReady(_)) => (PhaseKind::GetawayReady, 0, 0, 0),
-        RidleyPhase::Getaway(GetawayState::FlyingPast(_)) => (PhaseKind::FlyingPast, 0, 0, 0),
-        RidleyPhase::Getaway(GetawayState::WarningReady) => (PhaseKind::WarningReady, 0, 0, 0),
+        RidleyPhase::Holding => PhaseFields::new(PhaseKind::Holding),
+        RidleyPhase::Waiting { wait } => PhaseFields {
+            wait: wait.runs(),
+            ..PhaseFields::new(PhaseKind::Waiting)
+        },
+        RidleyPhase::Awake => PhaseFields::new(PhaseKind::Awake),
+        RidleyPhase::EyeFading { steps } => PhaseFields {
+            count: steps.get(),
+            ..PhaseFields::new(PhaseKind::EyeFading)
+        },
+        RidleyPhase::BodyFading { sets, runs } => PhaseFields {
+            count: sets,
+            runs,
+            ..PhaseFields::new(PhaseKind::BodyFading)
+        },
+        RidleyPhase::ReadyToRoar { wait } => PhaseFields {
+            wait: u16::from(wait.runs()),
+            ..PhaseFields::new(PhaseKind::ReadyToRoar)
+        },
+        RidleyPhase::Roaring { wait } => PhaseFields {
+            wait: u16::from(wait.runs()),
+            ..PhaseFields::new(PhaseKind::Roaring)
+        },
+        RidleyPhase::InFlight(flight) => PhaseFields::new(PhaseKind::InFlight(flight)),
+        RidleyPhase::Attacking(attack) => PhaseFields::new(PhaseKind::Attacking(attack)),
+        RidleyPhase::Retreating => PhaseFields::new(PhaseKind::Retreating),
+        RidleyPhase::FakeRetreat => PhaseFields::new(PhaseKind::FakeRetreat),
+        RidleyPhase::CoastingAbove(runs) => PhaseFields {
+            runs: runs.runs(),
+            ..PhaseFields::new(PhaseKind::CoastingAbove)
+        },
+        RidleyPhase::Getaway(GetawayState::GetawayReady(_)) => {
+            PhaseFields::new(PhaseKind::GetawayReady)
+        }
+        RidleyPhase::Getaway(GetawayState::FlyingPast(_)) => {
+            PhaseFields::new(PhaseKind::FlyingPast)
+        }
+        RidleyPhase::Getaway(GetawayState::WarningReady) => {
+            PhaseFields::new(PhaseKind::WarningReady)
+        }
     }
 }
 
@@ -841,7 +883,12 @@ fn observations(
     tail: &[Tail],
 ) -> Result<Vec<Observation>, Outcome> {
     let mut fields = Vec::from([placed]);
-    let (phase, count, runs, wait) = phase_fields(cut.phase);
+    let PhaseFields {
+        kind: phase,
+        count,
+        runs,
+        wait,
+    } = phase_fields(cut.phase);
     let picture = |program| seen.picture.filter(|picture| picture.program == program);
     let roar = picture(PictureProgramKind::Roar);
     let takeoff = picture(PictureProgramKind::Takeoff);
