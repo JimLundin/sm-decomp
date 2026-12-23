@@ -243,44 +243,36 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() -> Result<(), Outcome
     let content = Arc::new(borrowed.played.content().clone());
     let rules = Arc::new(borrowed.played.rules().clone());
     let battery = ::save_files::BatteryImage::new(native.sram.to_vec()).unwrap();
-    let arrival = SavedArrival {
-        native: &native,
-        borrowed: &borrowed,
-        standard_bg3,
-        content: &content,
-        rules: &rules,
-        opening_scenes: &opening_scenes,
+    let arrival = ArrivalFixture {
+        room_seed: borrowed.room,
+        native,
+        played: content,
+        rules,
+        opening_scenes,
     };
-    let (slot, original) = arrival.exercise(&battery, LanguageChoice::Change)?;
-    let mut invented = original;
-    invented.profile.energy.count = 73;
-    invented.profile.energy.capacity = 199;
-    invented.profile.ammunition[types::supplies::Ammo::Missiles] = types::supplies::Stock {
-        count: 4,
-        capacity: 5,
+    let SelectedRun {
+        slot,
+        snapshot: original,
+    } = arrival.exercise(standard_bg3, &battery, LanguageChoice::Change)?;
+    let invented = invented_control(original);
+    let mut writer = front_end::Cartridge::power_on(&arrival.played.cartridge_format, &battery);
+    let powered_on = writer.state;
+    writer.state = ::save_files::SaveFilesState {
+        active: Some(slot),
+        run: Some(invented.clone()),
+        ..powered_on
     };
-    invented.profile.controls[types::save_files::Control::Shoot] =
-        types::save_files::Binding::Button(ControllerButton::Y);
-    invented.profile.play_time.minutes = types::PlayMinutes::new(12).unwrap();
-    invented.profile.owned.items.insert(types::Item::MorphBall);
-    invented.profile.in_use.items.insert(types::Item::MorphBall);
-    let _ = invented.progress.stations.0.insert(2);
-    invented
-        .progress
-        .maps_collected
-        .insert(types::Area::Crateria);
-    let mut writer = front_end::Cartridge::power_on(&content.cartridge_format, &battery);
-    writer.state.active = Some(slot);
-    writer.state.run = Some(invented.clone());
     writer
         .frame_end(
-            &content.cartridge_format,
+            &arrival.played.cartridge_format,
             ::save_files::FrameOfWork::Flight(::save_files::FlightFrame::HandsOn),
             scenes::cut::CutEnd::Finished,
         )
         .unwrap();
-    let saved = writer.image(&content.cartridge_format);
-    let (_, loaded) = arrival.exercise(&saved, LanguageChoice::Keep)?;
+    let saved = writer.image(&arrival.played.cartridge_format);
+    let SelectedRun {
+        snapshot: loaded, ..
+    } = arrival.exercise(standard_bg3, &saved, LanguageChoice::Keep)?;
     assert!(
         loaded.profile.energy == invented.profile.energy,
         "reloaded energy matches the saved control"
@@ -293,33 +285,83 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() -> Result<(), Outcome
     Ok(())
 }
 
-struct SavedArrival<'a, 'run> {
-    native: &'a oracle_record::FrameRecord,
-    borrowed: &'a Run<'run>,
-    standard_bg3: &'a [u16],
-    content: &'a Arc<played::Content>,
-    rules: &'a Arc<played::Rules>,
-    opening_scenes: &'a scenes::intro::IntroContent,
+fn invented_control(original: ::save_files::RunSnapshot) -> ::save_files::RunSnapshot {
+    let profile = original.profile;
+    let energy = types::supplies::Stock {
+        count: 73,
+        capacity: 199,
+    };
+    let mut ammunition = profile.ammunition;
+    ammunition[types::supplies::Ammo::Missiles] = types::supplies::Stock {
+        count: 4,
+        capacity: 5,
+    };
+    let mut controls = profile.controls;
+    controls[types::save_files::Control::Shoot] =
+        types::save_files::Binding::Button(ControllerButton::Y);
+    let original_time = profile.play_time;
+    let play_time = types::PlayTime {
+        minutes: types::PlayMinutes::new(12).unwrap(),
+        ..original_time
+    };
+    let mut owned = profile.owned;
+    owned.items.insert(types::Item::MorphBall);
+    let mut in_use = profile.in_use;
+    in_use.items.insert(types::Item::MorphBall);
+    let progress = invented_progress(original.progress);
+    ::save_files::RunSnapshot {
+        profile: ::save_files::PlayerProfile {
+            energy,
+            ammunition,
+            controls,
+            play_time,
+            owned,
+            in_use,
+            ..profile
+        },
+        progress,
+        ..original
+    }
 }
 
-impl SavedArrival<'_, '_> {
+fn invented_progress(progress: ::save_files::Progress) -> ::save_files::Progress {
+    let ::save_files::ContentFlags(mut stations) = progress.stations;
+    let _ = stations.insert(2);
+    let mut maps_collected = progress.maps_collected;
+    maps_collected.insert(types::Area::Crateria);
+    ::save_files::Progress {
+        stations: ::save_files::ContentFlags(stations),
+        maps_collected,
+        ..progress
+    }
+}
+
+struct ArrivalFixture {
+    room_seed: Option<super::seed::Room>,
+    native: oracle_record::FrameRecord,
+    played: Arc<played::Content>,
+    rules: Arc<played::Rules>,
+    opening_scenes: scenes::intro::IntroContent,
+}
+
+impl ArrivalFixture {
     fn exercise(
         &self,
+        standard_bg3: &[u16],
         battery: &::save_files::BatteryImage,
         language: LanguageChoice,
-    ) -> Result<(types::file_select::Slot, ::save_files::RunSnapshot), Outcome> {
-        let mut production = boot(self.content, self.opening_scenes, battery);
-        let room = self.borrowed.room.as_ref().unwrap();
+    ) -> Result<SelectedRun, Outcome> {
+        let mut production = boot(&self.played, &self.opening_scenes, battery);
+        let room = self.room_seed.as_ref().unwrap();
         let input = room.inputs.at_seed(&self.native.wram).unwrap();
-        let hud = super::hud::frame(&room.hud, super::seed_controller(self.native).unwrap());
-        let owners = (&input, &hud);
+        let hud = super::hud::frame(&room.hud, super::seed_controller(&self.native).unwrap());
         let first = passing(
             Readiness::StandardBackground,
             rooms::doors::PassageWork::Pending,
         );
         let first_cut = FirstCut {
-            content: self.content,
-            rules: self.rules,
+            content: &self.played,
+            rules: &self.rules,
             frame: played::Frame {
                 inputs: &input,
                 passing: &first,
@@ -327,16 +369,20 @@ impl SavedArrival<'_, '_> {
             },
         };
         opening(&mut production, language, first_cut)?;
-        let saved = selected(&production, self.content, (battery, language))?;
-        let restored = first_room(&mut production, first_cut, &saved, self.standard_bg3)?;
-        continue_in_rooms((&mut production, restored), owners, self.content, &saved)?;
-        Ok((saved.slot, saved.original))
+        let saved = selected(&production, &self.played, battery, language)?;
+        let restored = first_room(&mut production, first_cut, &saved, standard_bg3)?;
+        continue_in_rooms(&mut production, restored, first_cut, &saved)?;
+        Ok(saved.run)
     }
 }
 
-struct Selected {
+struct SelectedRun {
     slot: types::file_select::Slot,
-    original: ::save_files::RunSnapshot,
+    snapshot: ::save_files::RunSnapshot,
+}
+
+struct Selected {
+    run: SelectedRun,
     expected: ::save_files::RunSnapshot,
     battery: ::save_files::BatteryImage,
     inherited_video: Box<Video>,
@@ -387,7 +433,8 @@ fn boot(
 fn selected(
     production: &Production,
     content: &played::Content,
-    (battery, language): (&::save_files::BatteryImage, LanguageChoice),
+    battery: &::save_files::BatteryImage,
+    language: LanguageChoice,
 ) -> Result<Selected, Outcome> {
     let (front_end::State::Screens(screens), Some(VideoState::Platform(video))) =
         (front(production), &production.state().video)
@@ -405,13 +452,13 @@ fn selected(
     };
     let inherited_video = video.clone();
     let slot = cartridge(production).state.active.unwrap();
-    let original = ::save_files::SaveFiles::new(
+    let reading = ::save_files::SaveFiles::new(
         content.cartridge_format.clone(),
         front_end::Cartridge::power_on(&content.cartridge_format, battery).state,
     )
     .read_slot(slot)
     .unwrap();
-    let ::save_files::ReadOutcome::Decoded(decoded) = original.outcome else {
+    let ::save_files::ReadOutcome::Decoded(decoded) = reading.outcome else {
         return Err(data_failure(
             None,
             "the independently read slot must be usable",
@@ -431,37 +478,55 @@ fn selected(
         language == LanguageChoice::Change,
         "saved final Options setting"
     );
-    let mut expected = (*decoded).clone();
-    expected.profile.settings = pending.start.settings;
+    let original = *decoded;
+    let copied = original.clone();
+    let profile = copied.profile;
+    let expected = ::save_files::RunSnapshot {
+        profile: ::save_files::PlayerProfile {
+            settings: pending.start.settings,
+            ..profile
+        },
+        ..copied
+    };
     assert!(
         cartridge(production).started() == Some(&expected),
         "saved effective settings"
     );
     if language == LanguageChoice::Keep {
-        let mut duplicate = cartridge(production).clone();
-        duplicate
-            .frame_end(
-                &content.cartridge_format,
-                ::save_files::FrameOfWork::Flight(::save_files::FlightFrame::HandsOn),
-                scenes::cut::CutEnd::Finished,
-            )
-            .unwrap();
-        assert!(
-            duplicate.image(&content.cartridge_format) == battery_image,
-            "the duplicate fixture has the same battery image"
-        );
-        tests::diagnostic(format_args!(
-            "SAVED ARRIVAL duplicate control has identical battery image"
-        ));
+        assert_duplicate_battery(production, content, &battery_image);
     }
     Ok(Selected {
-        slot,
-        original: *decoded,
+        run: SelectedRun {
+            slot,
+            snapshot: original,
+        },
         expected,
         battery: battery_image,
         inherited_video,
         language,
     })
+}
+
+fn assert_duplicate_battery(
+    production: &Production,
+    content: &played::Content,
+    battery_image: &::save_files::BatteryImage,
+) {
+    let mut duplicate = cartridge(production).clone();
+    duplicate
+        .frame_end(
+            &content.cartridge_format,
+            ::save_files::FrameOfWork::Flight(::save_files::FlightFrame::HandsOn),
+            scenes::cut::CutEnd::Finished,
+        )
+        .unwrap();
+    assert!(
+        &duplicate.image(&content.cartridge_format) == battery_image,
+        "the duplicate fixture has the same battery image"
+    );
+    tests::diagnostic(format_args!(
+        "SAVED ARRIVAL duplicate control has identical battery image"
+    ));
 }
 
 fn first_room(
@@ -553,16 +618,9 @@ fn check_first_room(
         expected.profile.play_time,
         "saved play time"
     );
+    let progress = production.state().progress.as_ref().unwrap();
     assert_eq!(
-        production
-            .state()
-            .progress
-            .as_ref()
-            .unwrap()
-            .inventory
-            .supplies
-            .energy_capacity
-            .get(),
+        progress.inventory.supplies.energy_capacity.get(),
         expected.profile.energy.capacity,
         "saved capacity"
     );
@@ -570,11 +628,16 @@ fn check_first_room(
         production.state().frame_clock.unwrap().finished_frames,
         before_finished
     );
-    assert_eq!(cartridge(production).state.active, Some(saved.slot));
+    assert_eq!(cartridge(production).state.active, Some(saved.run.slot));
     assert!(
         cartridge(production).started() == Some(expected),
         "saved retained selected run"
     );
+    assert_initial_video(production, standard_bg3);
+    assert_loaded_progress(production, saved);
+}
+
+fn assert_initial_video(production: &Production, standard_bg3: &[u16]) {
     let video = production.state().video.as_ref().unwrap().image();
     assert_eq!(
         video.memory.vram.as_slice()[0x7fff],
@@ -594,6 +657,10 @@ fn check_first_room(
         Some(render::light::ScreenLight::BLACK),
         "saved first physical light"
     );
+}
+
+fn assert_loaded_progress(production: &Production, saved: &Selected) {
+    let expected = &saved.expected;
     let progress = production.state().progress.as_ref().unwrap();
     assert_eq!(
         progress.inventory.supplies.ammunition, expected.profile.ammunition,
@@ -634,18 +701,10 @@ enum RoomsHandoff {
 
 fn assert_idle_cartridge(
     production: &Production,
-    (content, saved): (&played::Content, &Selected),
-    work: Option<&(::save_files::FrameOfWork, ::save_files::SaveWork)>,
+    content: &played::Content,
+    saved: &Selected,
     cut: usize,
 ) {
-    assert_eq!(
-        work,
-        Some(&(
-            ::save_files::FrameOfWork::Arrival,
-            ::save_files::SaveWork::Nothing
-        )),
-        "saved cartridge request and receipt at room cut {cut}"
-    );
     assert_eq!(
         cartridge(production).state.pending,
         ::save_files::PendingAction::Idle,
@@ -658,9 +717,9 @@ fn assert_idle_cartridge(
 }
 
 fn continue_in_rooms(
-    (production, mut restored): (&mut Production, Production),
-    (input, hud): (&played::Inputs, &played::HudFrame),
-    content: &played::Content,
+    production: &mut Production,
+    mut restored: Production,
+    first_cut: FirstCut<'_>,
     saved: &Selected,
 ) -> Result<(), Outcome> {
     let before_hud = room(production).hud.explored;
@@ -687,11 +746,11 @@ fn continue_in_rooms(
                 start
             };
         let passing = passing(current_readiness, rooms::doors::PassageWork::Ready);
+        let seed = first_cut.frame;
         let work = SceneFrame::Played(
             played::Frame {
-                inputs: input,
                 passing: &passing,
-                hud,
+                ..seed
             }
             .into(),
         );
@@ -715,12 +774,15 @@ fn continue_in_rooms(
             "saved arrival produced blackout work at {cut}"
         );
         let room_output = out.room;
-        assert_idle_cartridge(
-            production,
-            (content, saved),
+        assert_eq!(
             room_output.cartridge_work.as_ref(),
-            cut,
+            Some(&(
+                ::save_files::FrameOfWork::Arrival,
+                ::save_files::SaveWork::Nothing
+            )),
+            "saved cartridge request and receipt at room cut {cut}"
         );
+        assert_idle_cartridge(production, first_cut.content, saved, cut);
         if room_output.opening_hud.is_some() {
             hud_seen = ArrivalHud::Published;
             assert_eq!(room(production).hud.explored, before_hud, "saved Ceres map");
