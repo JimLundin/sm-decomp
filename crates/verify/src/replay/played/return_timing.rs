@@ -197,20 +197,26 @@ impl ReturnTiming {
                     ..
                 })
             );
-        let early = darkening && fade == PassageWork::Ready;
-        let publishes = publication == PassagePublication::Publishes;
-        let ready = *self == Self::Available && (publishes || early);
-        if publishes {
-            *self = Self::Available;
-        } else if ready {
-            *self = Self::AwaitingPublication;
-        }
+        let early = if darkening {
+            fade
+        } else {
+            PassageWork::Pending
+        };
+        let ready = match (self, publication, early) {
+            (state, PassagePublication::Publishes, _) => {
+                match std::mem::replace(state, Self::Available) {
+                    Self::Available => PassageWork::Ready,
+                    Self::AwaitingPublication => PassageWork::Pending,
+                }
+            }
+            (state @ Self::Available, PassagePublication::Held, PassageWork::Ready) => {
+                *state = Self::AwaitingPublication;
+                PassageWork::Ready
+            }
+            (_, PassagePublication::Held, _) => PassageWork::Pending,
+        };
         CutTiming {
-            ready: if ready {
-                rooms::doors::PassageWork::Ready
-            } else {
-                rooms::doors::PassageWork::Pending
-            },
+            ready,
             publishes: publication,
         }
     }
