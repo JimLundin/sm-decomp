@@ -14,7 +14,7 @@ pub fn integrity_pair(payload: &EncodedRun) -> CheckPair {
     let sum = payload
         .as_slice()
         .iter()
-        .fold(0, |sum: u16, &word| sum.wrapping_add(word));
+        .fold(0_u16, |sum, &word| sum.wrapping_add(word));
     CheckPair {
         sum,
         complement: u16::MAX.wrapping_sub(sum),

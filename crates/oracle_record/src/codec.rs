@@ -64,7 +64,7 @@ fn encode_into(record: &FrameRecord, out: &mut Vec<u8>) -> Result<(), CodecError
         }
     }
     w.u32(record.joypad_reads);
-    w.option(record.wait_entry, Writer::beam);
+    w.optional_beam(record.wait_entry);
     w.u8(record.scan.tag().byte);
     w.cpu(&record.cpu);
     w.seq8(&record.wram, "wram")?;
@@ -212,11 +212,11 @@ impl Writer<'_> {
         Ok(())
     }
 
-    fn option<T>(&mut self, value: Option<T>, write: impl FnOnce(&mut Self, T)) {
+    fn optional_beam(&mut self, value: Option<Beam>) {
         match value {
             Some(present) => {
                 self.u8(1);
-                write(self, present);
+                self.beam(present);
             }
             None => self.u8(0),
         }

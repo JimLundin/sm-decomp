@@ -128,7 +128,7 @@ impl<'rom, 'source> Resources<'rom, 'source> {
         if let Some(&id) = self.timbres.get(&index) {
             return Ok(id);
         }
-        let at = entry::<INSTRUMENT_ENTRY>(INSTRUMENTS, DIRECTORY, index)?;
+        let at = entry(INSTRUMENTS, DIRECTORY, index, INSTRUMENT_ENTRY)?;
         let [sample, attack_decay, sustain, gain, scale_hi, scale_lo] = self.read(at)?;
         if sample & 0x80 != 0 {
             return Err(resource_fault());
@@ -154,7 +154,7 @@ impl<'rom, 'source> Resources<'rom, 'source> {
         if let Some(&id) = self.sample_ids.get(&index) {
             return Ok(id);
         }
-        let at = entry::<SAMPLE_ENTRY>(DIRECTORY, SAMPLE_DATA, index)?;
+        let at = entry(DIRECTORY, SAMPLE_DATA, index, SAMPLE_ENTRY)?;
         let [start_lo, start_hi, loop_lo, loop_hi] = self.read(at)?;
         let start = usize::from(u16::from_le_bytes([start_lo, start_hi]));
         let loop_at = usize::from(u16::from_le_bytes([loop_lo, loop_hi]));
@@ -258,9 +258,9 @@ fn upload_block<'rom>(
     )))
 }
 
-fn entry<const N: usize>(base: usize, end: usize, index: u8) -> Result<usize, Refused> {
-    let at = base.saturating_add(usize::from(index).saturating_mul(N));
-    if at.saturating_add(N) > end {
+fn entry(base: usize, end: usize, index: u8, width: usize) -> Result<usize, Refused> {
+    let at = base.saturating_add(usize::from(index).saturating_mul(width));
+    if at.saturating_add(width) > end {
         return Err(resource_fault());
     }
     Ok(at)

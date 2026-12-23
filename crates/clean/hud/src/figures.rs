@@ -177,7 +177,7 @@ pub(crate) fn total_pieces(
 ) -> Option<Pieces> {
     figures
         .iter()
-        .try_fold(0, |total: u16, placed| {
+        .try_fold(0_u16, |total, placed| {
             total.checked_add(pieces.of(placed.figure).0)
         })
         .map(Pieces)

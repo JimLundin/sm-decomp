@@ -354,7 +354,7 @@ fn append_room_targets(
     room_headers: &std::ops::Range<u16>,
     todo: &mut Vec<u16>,
 ) {
-    let doors = (0..).map(|door: u16| {
+    let doors = (0_u16..).map(|door| {
         let at = list.offset.wrapping_add(door.wrapping_mul(2));
         source_word(image, RomAddress::new(list.bank, at))
     });

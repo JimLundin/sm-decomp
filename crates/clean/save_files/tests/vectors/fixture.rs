@@ -111,7 +111,7 @@ fn members_word<K: Enum + Copy>(set: &Set<K>) -> u16 {
 }
 
 fn word_members<K: Enum>(word: u16) -> Set<K> {
-    Set::from_fn(|member: K| {
+    Set::<K>::from_fn(|member| {
         let bit = member.into_usize();
         bit < WORD_BITS && word >> bit & 1 == 1
     })
