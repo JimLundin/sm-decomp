@@ -80,9 +80,9 @@ impl<W> MovementMoves<'_, W> {
         }
         self.selection.choice = getaway_choice(
             self.start.pose,
-            candidate.map(|mut choice| {
-                choice.decided_by = Decider::GetawayCandidate;
-                choice
+            candidate.map(|choice| Choice {
+                decided_by: Decider::GetawayCandidate,
+                ..choice
             }),
         );
     }
