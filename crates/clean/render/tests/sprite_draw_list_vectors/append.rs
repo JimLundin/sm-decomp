@@ -39,6 +39,11 @@ struct GroupRow {
     refusal: Option<String>,
 }
 
+struct FigureRun {
+    mode: Placing,
+    figure: SpriteFigure,
+}
+
 #[derive(Clone, Copy, Deserialize)]
 struct InputPiece(u16, u8, SpritePicture, u8);
 
@@ -86,22 +91,18 @@ fn append_group(order: &SpriteFrameOrder, cursor: &mut SlotsUsed, group: &GroupR
     let figures: Vec<_> = group
         .runs
         .iter()
-        .map(|(mode, count)| {
-            let figure = SpriteFigure::new(
-                pieces
-                    .by_ref()
-                    .take(*count)
-                    .map(InputPiece::piece)
-                    .collect(),
+        .map(|&(mode, count)| FigureRun {
+            mode,
+            figure: SpriteFigure::new(
+                pieces.by_ref().take(count).map(InputPiece::piece).collect(),
                 Vec::new(),
             )
-            .unwrap();
-            (*mode, figure)
+            .unwrap(),
         })
         .collect();
     let requests: Vec<_> = figures
         .iter()
-        .map(|(mode, figure)| {
+        .map(|FigureRun { mode, figure }| {
             SpriteDrawRequest::unclipped(
                 SpriteLayer::SceneObjects,
                 figure,
