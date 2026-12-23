@@ -145,14 +145,18 @@ pub(super) fn reply(
     began: &FrameRecord,
     current: &FrameRecord,
 ) -> Result<EncounterReplies, Outcome> {
-    let mut replies = EncounterReplies::QUIET;
-    if word(&began.wram, EGG_SCRIPT)? == 0xcb91
+    let discovery = if word(&began.wram, EGG_SCRIPT)? == 0xcb91
         && word(&began.wram, EGG_HOLD)? == 1
         && word(&current.wram, EGG_SCRIPT)? == 0xcb9b
     {
-        replies.discovery = DiscoveryReply::ReadyForPageThree;
-    }
-    Ok(replies)
+        DiscoveryReply::ReadyForPageThree
+    } else {
+        DiscoveryReply::Playing
+    };
+    Ok(EncounterReplies {
+        fight: scenes::intro::FightReply::Fighting,
+        discovery,
+    })
 }
 
 const fn discovery_start() -> [IntroEvent; 3] {
@@ -168,7 +172,20 @@ struct Publications {
     palette: PalettePublication,
 }
 
-fn events(
+impl Publications {
+    const fn published(events: Vec<IntroEvent>) -> Self {
+        Self {
+            events,
+            palette: PalettePublication::Published,
+        }
+    }
+
+    const fn during_fade(palette: PalettePublication, events: Vec<IntroEvent>) -> Self {
+        Self { events, palette }
+    }
+}
+
+fn publications_for(
     super::FlashbackCut { stage: from, count }: super::FlashbackCut,
     stage: IntroStage,
 ) -> Publications {
@@ -178,53 +195,48 @@ fn events(
         ToScene,
     };
     use PictureLayout::{PlainScene, PlainText, SplitBlend};
-    let step_colour = matches!(
+    let fade = if matches!(
         from,
         IntoDiscovery | IntoDelivery | OutOfDiscovery | OutOfDelivery
-    ) && count % 4 == 0;
-    let events = match (from, stage) {
-        (PageTwoWaits, IntoDiscovery) => discovery_start().to_vec(),
-        (IntoDiscovery, Discovery) | (IntoDelivery, Delivery) => {
-            Vec::from([IntroEvent::TextCleared, IntroEvent::Layout(PlainScene)])
-        }
-        (Discovery, PageThreePending) | (Delivery, PageFourPending) => {
-            Vec::from([IntroEvent::TextUpdates(TextTiles::Paused)])
-        }
-        (PageThreePending, OutOfDiscovery) | (PageFourPending, OutOfDelivery) => Vec::from([
-            IntroEvent::Layout(SplitBlend),
-            IntroEvent::TextUpdates(TextTiles::Resumed),
-        ]),
-        (OutOfDiscovery, OutOfDiscovery) if count == 1 => {
-            Vec::from([IntroEvent::Discovery(DiscoveryRequest::FinishDiscovery)])
-        }
-        (OutOfDiscovery | OutOfDelivery, Text) => Vec::from([IntroEvent::Layout(PlainText)]),
-        (PageThreeWaits, IntoDelivery) => Vec::from([
-            IntroEvent::PictureSelected(ScenePicture::Delivery),
-            IntroEvent::Layout(SplitBlend),
-        ]),
-        (PageFourWaits, ToScene) => Vec::from([
-            IntroEvent::PictureSelected(ScenePicture::Examination),
-            IntroEvent::Layout(SplitBlend),
-        ]),
-        _ => Vec::new(),
-    };
-    let publishes = step_colour
-        || matches!(
-            (from, stage),
-            (PageTwoWaits, IntoDiscovery)
-                | (PageThreePending, OutOfDiscovery)
-                | (PageThreeWaits, IntoDelivery)
-                | (PageFourPending, OutOfDelivery)
-                | (PageFourWaits, ToScene)
-        );
-    let publication = if publishes {
+    ) && count % 4 == 0
+    {
         PalettePublication::Published
     } else {
         PalettePublication::Held
     };
-    Publications {
-        events,
-        palette: publication,
+
+    match (from, stage) {
+        (PageTwoWaits, IntoDiscovery) => Publications::published(discovery_start().to_vec()),
+        (PageThreePending, OutOfDiscovery) | (PageFourPending, OutOfDelivery) => {
+            Publications::published(Vec::from([
+                IntroEvent::Layout(SplitBlend),
+                IntroEvent::TextUpdates(TextTiles::Resumed),
+            ]))
+        }
+        (PageThreeWaits, IntoDelivery) => Publications::published(Vec::from([
+            IntroEvent::PictureSelected(ScenePicture::Delivery),
+            IntroEvent::Layout(SplitBlend),
+        ])),
+        (PageFourWaits, ToScene) => Publications::published(Vec::from([
+            IntroEvent::PictureSelected(ScenePicture::Examination),
+            IntroEvent::Layout(SplitBlend),
+        ])),
+        (IntoDiscovery, Discovery) | (IntoDelivery, Delivery) => Publications::during_fade(
+            fade,
+            Vec::from([IntroEvent::TextCleared, IntroEvent::Layout(PlainScene)]),
+        ),
+        (Discovery, PageThreePending) | (Delivery, PageFourPending) => Publications::during_fade(
+            fade,
+            Vec::from([IntroEvent::TextUpdates(TextTiles::Paused)]),
+        ),
+        (OutOfDiscovery, OutOfDiscovery) if count == 1 => Publications::during_fade(
+            fade,
+            Vec::from([IntroEvent::Discovery(DiscoveryRequest::FinishDiscovery)]),
+        ),
+        (OutOfDiscovery | OutOfDelivery, Text) => {
+            Publications::during_fade(fade, Vec::from([IntroEvent::Layout(PlainText)]))
+        }
+        _ => Publications::during_fade(fade, Vec::new()),
     }
 }
 
@@ -507,7 +519,7 @@ fn project(
             palette: PalettePublication::Held,
         }
     } else {
-        events(prior, expected.stage)
+        publications_for(prior, expected.stage)
     };
     confirm_publications(&events, &current.wram)?;
     let published = if palette_published == PalettePublication::Published {
