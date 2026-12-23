@@ -23,12 +23,10 @@ impl RoomMusic {
     pub(crate) fn track_request(&self, current: &MusicReply) -> Option<MusicRequest> {
         let heard = self.track.as_ref()?;
         let change = match heard {
-            MusicHeard::Silence => MusicChange::Silence,
-            MusicHeard::Track(_) if self.set == current.set && *heard == current.track => {
-                return None;
-            }
-            MusicHeard::Track(track) => MusicChange::SelectedTrack(track.clone()),
-        };
+            MusicHeard::Silence => Some(MusicChange::Silence),
+            MusicHeard::Track(_) if self.set == current.set && *heard == current.track => None,
+            MusicHeard::Track(track) => Some(MusicChange::SelectedTrack(track.clone())),
+        }?;
         Some(MusicRequest {
             change,
             delay: MusicPasses::MINIMUM,
