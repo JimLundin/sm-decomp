@@ -1461,11 +1461,6 @@ mod convert {
                 ),
             );
         }
-        hud.shown.energy = 299;
-        hud.shown.ammo =
-            enum_map! { Ammo::Missiles => 5, Ammo::SuperMissiles => 99, Ammo::PowerBombs => 7 };
-        hud.shown.highlighted = Some(Selectable::XRayScope);
-        hud.selection = Selection::OneShot(Selectable::GrappleBeam);
         for cell in [
             Pair { x: 31, y: 30 },
             Pair { x: 32, y: 31 },
@@ -1473,8 +1468,16 @@ mod convert {
         ] {
             hud.explored.insert(cell);
         }
-        hud.mini_map = MiniMapPower::Off;
-        Ok(hud)
+        Ok(HudState {
+            shown: hud::Shown {
+                energy: 299,
+                ammo: enum_map! { Ammo::Missiles => 5, Ammo::SuperMissiles => 99, Ammo::PowerBombs => 7 },
+                highlighted: Some(Selectable::XRayScope),
+            },
+            selection: Selection::OneShot(Selectable::GrappleBeam),
+            mini_map: MiniMapPower::Off,
+            ..hud
+        })
     }
 
     fn rules(given: Option<&RulesIn>) -> Rules {
