@@ -263,20 +263,7 @@ impl Step<'_> {
         match request {
             Request::PrepareSpriteOnly => display::blackout_sprites_only(self.video),
             Request::CaptureEscapeSave(FlightRoute::ZebesFlight) => {
-                let (area, station) = o.location;
-                let mut capture = o.run.clone();
-                capture.profile.energy.count = o.health.energy.whole.get();
-                let _ = save_files::advance(
-                    &mut self.cartridge.state,
-                    &content.format,
-                    save_files::Input::Write {
-                        cut: ::save_files::SaveCut::CeresEscape { area, station },
-                        run: &capture,
-                        live_map: &o.live_map,
-                        stage: ::save_files::WriteStage::PayloadWritten,
-                    },
-                )
-                .map_err(Fault::Save)?;
+                self.capture_escape_save(&content.format)?;
             }
             Request::FinishSaveWrite => {
                 let _ = save_files::advance(
@@ -295,15 +282,7 @@ impl Step<'_> {
                     .unwrap_or(&mut o.countdown);
                 *countdown = Countdown::Dormant;
             }
-            Request::DispatchExplosion(run) => {
-                return Ok(Some(Box::new(Dispatch {
-                    run: (**run).clone(),
-                    colours: crate::exact::encode::colours::read_palette(&self.video.memory.cgram)
-                        .ok_or(Fault::Picture)?,
-                    health: o.health,
-                    oam: self.video.memory.oam,
-                })));
-            }
+            Request::DispatchExplosion(run) => return self.dispatch(run).map(Some),
             Request::RoomPass(_)
             | Request::StandAndLock
             | Request::DisableShaftInterrupts
@@ -311,6 +290,35 @@ impl Step<'_> {
             | Request::Effect(_) => {}
         }
         Ok(None)
+    }
+
+    fn capture_escape_save(&mut self, format: &Format) -> Result<(), Fault> {
+        let o = &self.state.owners;
+        let (area, station) = o.location;
+        let mut capture = o.run.clone();
+        capture.profile.energy.count = o.health.energy.whole.get();
+        let _ = save_files::advance(
+            &mut self.cartridge.state,
+            format,
+            save_files::Input::Write {
+                cut: ::save_files::SaveCut::CeresEscape { area, station },
+                run: &capture,
+                live_map: &o.live_map,
+                stage: ::save_files::WriteStage::PayloadWritten,
+            },
+        )
+        .map_err(Fault::Save)?;
+        Ok(())
+    }
+
+    fn dispatch(&self, run: &DepartureHandoff) -> Result<Box<Dispatch>, Fault> {
+        Ok(Box::new(Dispatch {
+            run: run.clone(),
+            colours: crate::exact::encode::colours::read_palette(&self.video.memory.cgram)
+                .ok_or(Fault::Picture)?,
+            health: self.state.owners.health,
+            oam: self.video.memory.oam,
+        }))
     }
 
     fn scene_cut(&mut self, part: Part) -> Vec<Request> {
