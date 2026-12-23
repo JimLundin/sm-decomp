@@ -338,7 +338,7 @@ impl DoorProgram {
                 .count();
             matches!(show, Some(visible)
                 if visible.admits(variant) && visible.presentation.phase == expected.phase)
-                && cue_count == expected.cues
+                && cue_count == expected.cue.as_slice().len()
         })
     }
 
@@ -402,13 +402,17 @@ pub(super) struct DoorTurn<'a> {
 
 struct DoorEntrance {
     phase: Phase,
-    cues: usize,
+    cue: Option<OpeningSound>,
 }
 
 impl DoorTurn<'_> {
     fn expected_entrance(&self, kind: DoorKind, phase: Phase) -> DoorEntrance {
         let near = self.passes(DoorCondition::SamusNear);
-        let cues = usize::from(phase == Phase::Closed && near);
+        let cue = if phase == Phase::Closed && near {
+            Some(OpeningSound)
+        } else {
+            None
+        };
         let next = match phase {
             Phase::Placed => self.first_phase(kind),
             Phase::Starting | Phase::Open if near => Phase::Open,
@@ -432,7 +436,7 @@ impl DoorTurn<'_> {
             Phase::Standing | Phase::Unseen => self.wall_phase(),
             Phase::Wall => Phase::Wall,
         };
-        DoorEntrance { phase: next, cues }
+        DoorEntrance { phase: next, cue }
     }
 
     fn first_phase(&self, kind: DoorKind) -> Phase {
