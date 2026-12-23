@@ -1,7 +1,7 @@
 use core::ops::Range;
 
 use data::assets::samus::looks::{FIGURES, NamedStep, Pack, Replacement};
-use game::production::{Production, RoomAdmission, played as engine};
+use game::production::{Production, RoomAdmission, RoomOutput, played as engine};
 use game::state::video::{NmiBatch, Oam, OamEntry, SamusTileUploads, Video};
 use player::appearance::{BodyLook, Step};
 use render::budget::{Rules, SlotsUsed};
@@ -269,7 +269,7 @@ fn compare_look<'a>(
     let mut passing = plain_pending.room_work(&turn)?;
     let hud = played::hud::frame(&origin.room.as_ref().unwrap().hud, turn.controller);
     assert!(passing.timing.publishes());
-    let (mut published, handoff) = mounted.advance_room(
+    let publication = mounted.advance_room(
         engine::Frame {
             inputs: &inputs,
             passing: &passing,
@@ -277,7 +277,8 @@ fn compare_look<'a>(
         },
         &turn,
     )?;
-    assert!(handoff.is_none());
+    assert!(publication.blackout.is_none());
+    let mut published = publication.room;
     let published_span = published.samus_body.take().unwrap();
     published.samus_body.clone_from(&base_output.samus_body);
     published
@@ -294,7 +295,7 @@ fn compare_look<'a>(
         hud: &hud,
     };
     let _ = plain_pending.advance_room(prepare, &turn)?;
-    let (prepared, _) = mounted_pending.advance_room(prepare, &turn)?;
+    let RoomOutput { room: prepared, .. } = mounted_pending.advance_room(prepare, &turn)?;
     assert_eq!(prepared.samus_body.as_ref(), Some(&published_span));
     same_gameplay(&plain_pending, &mounted_pending, LOOK_CUT);
     check_oam(

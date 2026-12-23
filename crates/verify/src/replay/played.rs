@@ -523,7 +523,12 @@ impl<'content> CutCheck<'_, 'content> {
     }
 }
 
-type RoomFrameResult = (Vec<Observation>, played::Outputs, Option<ReadyForBlank>);
+#[derive(PartialEq, Eq)]
+struct RoomFrameResult {
+    fields: Vec<Observation>,
+    outputs: played::Outputs,
+    blackout: Option<ReadyForBlank>,
+}
 
 struct Room<'a> {
     state: &'a played::State,
@@ -845,7 +850,11 @@ impl<'a> Run<'a> {
         if let Some(restored) = checkpoint {
             self.compare_room_checkpoint(restored, turn, &direct)?;
         }
-        let (fields, outputs, room_progress) = direct;
+        let RoomFrameResult {
+            fields,
+            outputs,
+            blackout,
+        } = direct;
         #[cfg(test)]
         if fields.iter().any(|field| field.field == play_time::FIELD) {
             rows.clock_cuts.push(cut);
@@ -865,7 +874,7 @@ impl<'a> Run<'a> {
                 vents_live: self.view()?.state.station.actors.vents().count(),
             },
         );
-        Ok((fields, room_progress))
+        Ok((fields, blackout))
     }
 
     fn compare_room_checkpoint(
@@ -1018,7 +1027,7 @@ impl<'a> Run<'a> {
         turn: &rows::Turn<'_>,
     ) -> Result<(Vec<Observation>, played::Outputs), Outcome> {
         self.step_with_room_handoff(turn, None)
-            .map(|(fields, outputs, _)| (fields, outputs))
+            .map(|result| (result.fields, result.outputs))
     }
 
     #[cfg(test)]
@@ -1113,7 +1122,7 @@ impl<'a> Run<'a> {
         if let Some(rows) = reporting {
             self.report_room_inputs(rows, &passing.admitted)?;
         }
-        let (outputs, room_progress) = if let Some(seed) = &self.room {
+        let room_output = if let Some(seed) = &self.room {
             let inputs = self.room_inputs(turn, &doors)?;
             let hud = hud::frame(&seed.hud, controller);
             let frame = played::Frame {
@@ -1123,7 +1132,7 @@ impl<'a> Run<'a> {
             };
             let result = self.advance_room(frame, turn)?;
             #[cfg(test)]
-            self.compare_paired(turn, (frame, result.1), &result.0)?;
+            self.compare_paired(turn, (frame, result.blackout), &result.room)?;
             result
         } else {
             let pad = controller.pad();
@@ -1135,6 +1144,10 @@ impl<'a> Run<'a> {
                 turn,
             )?
         };
+        let game::production::RoomOutput {
+            room: outputs,
+            blackout,
+        } = room_output;
         if self.production.state().cartridge.is_some()
             && arrival::handoff(previous, current)? != outputs.next_mode
         {
@@ -1166,7 +1179,11 @@ impl<'a> Run<'a> {
         self.compare_health_tail(&frame, &outputs, previous_shown)?;
         self.compare_ordinary_outputs(&frame, &outputs)?;
         self.compare_room_publications(&outputs, &frame, (&mut expected, &mut actual))?;
-        Ok((expected, outputs, room_progress))
+        Ok(RoomFrameResult {
+            fields: expected,
+            outputs,
+            blackout,
+        })
     }
 
     fn room_inputs(&self, turn: &rows::Turn<'_>, doors: &Doors) -> Result<played::Inputs, Outcome> {
@@ -1329,7 +1346,7 @@ impl<'a> Run<'a> {
         &mut self,
         frame: played::Frame<'_>,
         turn: &rows::Turn<'_>,
-    ) -> Result<(played::Outputs, Option<ReadyForBlank>), Outcome> {
+    ) -> Result<game::production::RoomOutput, Outcome> {
         self.run_room(
             game::production::SceneFrame::Played(game::production::RoomCut {
                 frame,
@@ -1344,7 +1361,7 @@ impl<'a> Run<'a> {
         &mut self,
         input: game::production::SceneFrame<'_>,
         turn: &rows::Turn<'_>,
-    ) -> Result<(played::Outputs, Option<ReadyForBlank>), Outcome> {
+    ) -> Result<game::production::RoomOutput, Outcome> {
         use game::production::SceneOutputs;
         let cut = turn.cut;
         let unsupported = |fault: game::production::ProductionFault| Outcome::Unsupported {
@@ -1360,7 +1377,7 @@ impl<'a> Run<'a> {
         if before_blackout && let Some(scene) = &self.view()?.state.blackout {
             super::blackout::observe::check_entry(turn.previous, scene.ordinary(), cut)?;
         }
-        Ok((played.room, played.blackout))
+        Ok(*played)
     }
 
     fn preparing_fields(
