@@ -16,12 +16,29 @@ impl Format {
         }
     }
 
-    fn length(self, len: usize) -> Result<[u8; 8], Error> {
-        let encoded_len = match self {
-            Self::Checkpoint => u64::from(u32::try_from(len).map_err(|_| length_overflow())?),
-            Self::Identity => u64::try_from(len).map_err(|_| length_overflow())?,
-        };
-        Ok(encoded_len.to_le_bytes())
+    fn length(self, len: usize) -> Result<Length, Error> {
+        match self {
+            Self::Checkpoint => u32::try_from(len)
+                .map(|size| Length::Checkpoint(size.to_le_bytes()))
+                .map_err(|_| length_overflow()),
+            Self::Identity => u64::try_from(len)
+                .map(|size| Length::Identity(size.to_le_bytes()))
+                .map_err(|_| length_overflow()),
+        }
+    }
+}
+
+enum Length {
+    Checkpoint([u8; 4]),
+    Identity([u8; 8]),
+}
+
+impl Length {
+    const fn bytes(&self) -> &[u8] {
+        match self {
+            Self::Checkpoint(encoded) => encoded.as_slice(),
+            Self::Identity(encoded) => encoded.as_slice(),
+        }
     }
 }
 
@@ -86,9 +103,7 @@ impl Counted<'_> {
     fn end(self) -> Result<(), Error> {
         let format = self.encoder.format;
         let len = format.length(self.count)?;
-        let (length_bytes, _) = len
-            .split_at_checked(format.length_width())
-            .ok_or_else(length_overflow)?;
+        let length_bytes = len.bytes();
         let end = self
             .at
             .checked_add(length_bytes.len())
@@ -153,10 +168,7 @@ impl<'e> ser::Serializer for &'e mut Encoder {
 
     fn serialize_bytes(self, value: &[u8]) -> Result<(), Error> {
         let len = self.format.length(value.len())?;
-        let (length_bytes, _) = len
-            .split_at_checked(self.format.length_width())
-            .ok_or_else(length_overflow)?;
-        self.out.extend_from_slice(length_bytes);
+        self.out.extend_from_slice(len.bytes());
         self.out.extend_from_slice(value);
         Ok(())
     }
