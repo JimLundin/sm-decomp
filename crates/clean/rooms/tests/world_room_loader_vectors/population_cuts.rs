@@ -28,7 +28,7 @@ use super::{
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct PopulationCuts {
+pub(crate) struct PopulationCuts {
     id: String,
     source: String,
     entries: Vec<String>,

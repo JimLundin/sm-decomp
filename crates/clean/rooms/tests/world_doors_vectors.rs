@@ -1237,7 +1237,7 @@ fn a_saved_passage_requires_its_contents_progress_music_and_draws() {
         let incomplete = saved
             .lines()
             .filter(|line| !line.starts_with(&key))
-            .collect::<Vec<_>>()
+            .collect::<Vec<&str>>()
             .join("\n");
         assert_ne!(incomplete.trim(), saved.trim(), "{field}");
         let error = toml::from_str::<Passage>(&incomplete).unwrap_err();

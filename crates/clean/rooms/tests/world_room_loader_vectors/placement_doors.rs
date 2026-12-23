@@ -8,7 +8,7 @@ use types::program::{Frames, Program, Step, StepIndex};
 
 type Row = Step<DoorFamily>;
 
-pub(super) fn program() -> DoorProgram {
+pub(crate) fn program() -> DoorProgram {
     let mut rows = Vec::new();
     let [left, _] = ordinary(&mut rows, DoorVariant::DoorLeft);
     let [right, right_closed] = ordinary(&mut rows, DoorVariant::DoorRight);

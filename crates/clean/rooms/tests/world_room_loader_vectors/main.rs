@@ -1954,7 +1954,7 @@ fn check_given_actors(actors: &ActorsRecord, population: Option<&Population>, fo
     }
     if let Some(placed) = &actors.placed {
         let expected: Vec<ActorFamily> = placed.iter().copied().map(Into::into).collect();
-        let actual: Vec<_> = population
+        let actual: Vec<ActorFamily> = population
             .into_iter()
             .flat_map(|group| &group.entries)
             .map(|entry| entry.family)

@@ -324,7 +324,7 @@ impl Continuation {
 
     fn blocks_turn(&mut self, run: Run, touch: Option<[u16; 2]>) {
         let room = self.room.as_mut().expect("a playable room");
-        let requests: Vec<_> = touch
+        let requests: Vec<Request> = touch
             .into_iter()
             .map(|at| Request::Meets {
                 cell: cell(at),
@@ -494,7 +494,7 @@ fn scroll_touched(room: &PlayableRoom) -> Option<Touched> {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct HistoryCase {
+pub(crate) struct HistoryCase {
     id: String,
     source: String,
     covers: Vec<String>,
