@@ -486,51 +486,111 @@ samus = { position = { x = 0x0000_0000, y = 0x0000_0000 }, facing = "Right" }
 after = { camera = { x = 0x0000_0000, y = 0x0000_0000 }, seen = { x = 0x0000_0000, y = 0x0000_0000 } }
 "#;
 
+struct TextEdit {
+    from: &'static str,
+    to: &'static str,
+}
+
+const REFUSED_EDITS: &[TextEdit] = &[
+    TextEdit {
+        from: "[[vector]]",
+        to: "extra = 1\n[[vector]]",
+    },
+    TextEdit {
+        from: "id = \"one\"",
+        to: "id = \"one\"\nextra = 1",
+    },
+    TextEdit {
+        from: "heights = [104, 150]",
+        to: "heights = [104, 150], extra = 1",
+    },
+    TextEdit {
+        from: "before = { camera",
+        to: "before = { extra = 1, camera",
+    },
+    TextEdit {
+        from: "facing = \"Right\"",
+        to: "facing = \"Right\", extra = 1",
+    },
+    TextEdit {
+        from: "after = { camera",
+        to: "after = { extra = 1, camera",
+    },
+    TextEdit {
+        from: "\"constructed\"",
+        to: "\"unknown\"",
+    },
+    TextEdit {
+        from: "[[\"Open\"]]",
+        to: "[[\"X\"]]",
+    },
+    TextEdit {
+        from: "[[\"Open\"]]",
+        to: "[[\"Open\"], []]",
+    },
+    TextEdit {
+        from: "[[\"Open\"]]",
+        to: "[]",
+    },
+    TextEdit {
+        from: "\"Right\"",
+        to: "\"Up\"",
+    },
+    TextEdit {
+        from: "facing = \"Right\"",
+        to: "facing = \"Right\", backwards = \"Backwards\"",
+    },
+    TextEdit {
+        from: "facing = \"Right\"",
+        to: "facing = \"Right\", skid = [\"Backwards\"]",
+    },
+    TextEdit {
+        from: "facing = \"Right\"",
+        to: "facing = \"Right\", skid = \"yes\"",
+    },
+    TextEdit {
+        from: "after = { camera",
+        to: "after = { last = { travel = \"Backwards\" }, camera",
+    },
+    TextEdit {
+        from: "source",
+        to: "lead_set = \"Far\"\nsource",
+    },
+    TextEdit {
+        from: "source",
+        to: "lead = \"Far\"\nsource",
+    },
+    TextEdit {
+        from: "0x0000_0000",
+        to: "\"0000.0000\"",
+    },
+    TextEdit {
+        from: "0x0000_0000",
+        to: "0x1_0000_0000",
+    },
+    TextEdit {
+        from: "source",
+        to: "rules = { extra = 0x0001_0000, unknown = 1 }\nsource",
+    },
+    TextEdit {
+        from: "source",
+        to: "rules = { extra = \"0.0\" }\nsource",
+    },
+    TextEdit {
+        from: "facing = \"Right\"",
+        to: "facing = \"Right\", placed = 65536",
+    },
+    TextEdit {
+        from: "facing = \"Right\"",
+        to: "facing = \"Right\", placed = \"0001.8000\"",
+    },
+];
+
 #[test]
 fn a_key_or_a_name_the_shape_doesnt_know_fails_the_read() {
     let reads = |text: &str| toml::from_str::<VectorFile>(text).is_ok();
     assert!(reads(ONE), "the vector reads as it stands");
-    let changes = [
-        ("[[vector]]", "extra = 1\n[[vector]]"),
-        ("id = \"one\"", "id = \"one\"\nextra = 1"),
-        ("heights = [104, 150]", "heights = [104, 150], extra = 1"),
-        ("before = { camera", "before = { extra = 1, camera"),
-        ("facing = \"Right\"", "facing = \"Right\", extra = 1"),
-        ("after = { camera", "after = { extra = 1, camera"),
-        ("\"constructed\"", "\"unknown\""),
-        ("[[\"Open\"]]", "[[\"X\"]]"),
-        ("[[\"Open\"]]", "[[\"Open\"], []]"),
-        ("[[\"Open\"]]", "[]"),
-        ("\"Right\"", "\"Up\""),
-        (
-            "facing = \"Right\"",
-            "facing = \"Right\", backwards = \"Backwards\"",
-        ),
-        (
-            "facing = \"Right\"",
-            "facing = \"Right\", skid = [\"Backwards\"]",
-        ),
-        ("facing = \"Right\"", "facing = \"Right\", skid = \"yes\""),
-        (
-            "after = { camera",
-            "after = { last = { travel = \"Backwards\" }, camera",
-        ),
-        ("source", "lead_set = \"Far\"\nsource"),
-        ("source", "lead = \"Far\"\nsource"),
-        ("0x0000_0000", "\"0000.0000\""),
-        ("0x0000_0000", "0x1_0000_0000"),
-        (
-            "source",
-            "rules = { extra = 0x0001_0000, unknown = 1 }\nsource",
-        ),
-        ("source", "rules = { extra = \"0.0\" }\nsource"),
-        ("facing = \"Right\"", "facing = \"Right\", placed = 65536"),
-        (
-            "facing = \"Right\"",
-            "facing = \"Right\", placed = \"0001.8000\"",
-        ),
-    ];
-    for (from, to) in changes {
+    for TextEdit { from, to } in REFUSED_EDITS {
         assert!(!reads(&ONE.replacen(from, to, 1)), "{to} reads");
     }
 }
