@@ -1,8 +1,8 @@
 use data::assets::samus::{TileStrip, TileUpload, TilesId};
 
 use crate::state::video::{
-    Brightness, CgramWord, ColourWrite, FixedColour, Registers, SamusTileUploads, Scroll,
-    VRAM_WORDS, Video, VramStep, VramTransfer, VramWord,
+    Brightness, CgramWord, ColourWrite, FixedColour, NmiBatch, Registers, SamusTileUploads, Scroll,
+    VRAM_WORDS, Video, VideoMemory, VramStep, VramTransfer, VramWord,
 };
 
 fn transfer(to: u16, step: VramStep, words: Vec<u16>) -> VramTransfer {
@@ -15,11 +15,17 @@ fn transfer(to: u16, step: VramStep, words: Vec<u16>) -> VramTransfer {
 
 #[test]
 fn the_queue_writes_in_order_and_empties() {
-    let mut video = Video::default();
-    video.batch.vram = vec![
-        transfer(0x10, VramStep::Row, vec![1, 2, 3]),
-        transfer(0x11, VramStep::Row, vec![9]),
-    ];
+    let mut video = Video::seeded(
+        VideoMemory::default(),
+        Registers::default(),
+        NmiBatch {
+            vram: Vec::from([
+                transfer(0x10, VramStep::Row, vec![1, 2, 3]),
+                transfer(0x11, VramStep::Row, vec![9]),
+            ]),
+            ..NmiBatch::default()
+        },
+    );
     let _ = video.process_vram_writes();
     assert_eq!(video.memory.vram.as_slice()[0x10..0x13], [1, 9, 3]);
     assert_eq!(video.batch.vram, []);
@@ -67,13 +73,23 @@ fn samus_tiles(second: Option<u8>) -> [TileUpload; 1] {
     }]
 }
 
+fn video_with_uploads(uploads: SamusTileUploads) -> Video {
+    Video::seeded(
+        VideoMemory::default(),
+        Registers::default(),
+        NmiBatch {
+            samus_tiles: uploads,
+            ..NmiBatch::default()
+        },
+    )
+}
+
 #[test]
 fn samus_halves_publish_both_parts() {
-    let mut video = Video::default();
-    video.batch.samus_tiles = SamusTileUploads {
+    let mut video = video_with_uploads(SamusTileUploads {
         top: Some(TilesId(0)),
         bottom: Some(TilesId(0)),
-    };
+    });
     video.transfer_samus_tiles(&samus_tiles(Some(2))).unwrap();
     assert_eq!(video.memory.vram.as_slice()[0x6000..0x6008], [0xff; 8]);
     assert_eq!(video.memory.vram.as_slice()[0x6100..0x6108], [0xff00; 8]);
@@ -96,11 +112,10 @@ fn an_absent_second_strip_and_an_empty_queue_transfer_nothing_more() {
 
 #[test]
 fn a_missing_samus_upload_refuses_the_whole_batch() {
-    let mut video = Video::default();
-    video.batch.samus_tiles = SamusTileUploads {
+    let mut video = video_with_uploads(SamusTileUploads {
         top: Some(TilesId(0)),
         bottom: Some(TilesId(1)),
-    };
+    });
     let before = video.clone();
     assert_eq!(
         video.transfer_samus_tiles(&samus_tiles(None)),
