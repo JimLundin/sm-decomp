@@ -275,9 +275,10 @@ fn glow([column, row, next, left]: [u16; 4]) -> Glow {
 fn colours(part: &Part) -> FadingColours {
     let mut colours = FadingColours::still_black();
     for (key, [levels, steps]) in part.colours.iter().flat_map(|entries| &entries.0) {
-        let colour = colours.colour_mut(*key);
-        colour.levels = *levels;
-        colour.steps = *steps;
+        *colours.colour_mut(*key) = FadingColour {
+            levels: *levels,
+            steps: *steps,
+        };
     }
     colours
 }

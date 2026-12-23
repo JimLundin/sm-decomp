@@ -4,7 +4,8 @@ use render::colour_effects::ColourEffectRef;
 use render::light::{FadeCount, Level, ScreenLight};
 use render::plane::{PlanePose, transform};
 use scenes::zebes::content::{
-    DrawingPages, PixelPoint, SpritePictureRef, StarField, SubtitleChoice, ZebesScene,
+    CaptionContent, DrawingPages, PixelPoint, PlacedPicture, PlanetPictures, SpritePictureRef,
+    StarField, SubtitleChoice, ZebesScene,
 };
 use scenes::zebes::{
     CaptionAge, ColourEffectRequest, FrameAdvance, MosaicWidth, PictureMotion, PlacedPictures,
@@ -348,11 +349,11 @@ fn check_sprites(id: &str, report: &ZebesReport, state: &ZebesState, scene: &Zeb
 #[test]
 fn published_pictures_follow_compositing_order() {
     let file = load();
-    let mut scene = file.scene;
-    let mut state = ZebesState::pending();
-    for motion in state.pictures.values_mut() {
-        *motion = Some(PictureMotion::placed(point([0, 0])));
-    }
+    let scene = file.scene;
+    let state = ZebesState {
+        pictures: PlacedPictures::from_fn(|_| Some(PictureMotion::placed(point([0, 0])))),
+        ..ZebesState::pending()
+    };
     let expected = [6, 7, 8, 9, 10, 11, 12].map(SpritePictureRef);
     let drawn = |current: &ZebesScene| {
         scenes::zebes::report::publish(&state, current)
@@ -362,8 +363,14 @@ fn published_pictures_follow_compositing_order() {
             .collect::<Vec<SpritePictureRef>>()
     };
     assert_eq!(drawn(&scene), expected);
-    scene.caption.japanese = None;
-    assert_eq!(drawn(&scene), expected[..expected.len() - 1]);
+    let english_only = ZebesScene {
+        caption: CaptionContent {
+            japanese: None,
+            ..scene.caption
+        },
+        ..scene
+    };
+    assert_eq!(drawn(&english_only), expected[..expected.len() - 1]);
 }
 
 #[test]
@@ -378,15 +385,21 @@ fn sliding_planet_publishes_signed_whole_pixel_anchor() {
         (quarter_pixel + 1, 0),
         (quarter_pixel, 0),
     ] {
-        let mut state = ZebesState::pending();
-        state.stage = ZebesStage::Sliding;
-        state.pictures[ZebesPicture::Planet] = Some(PictureMotion {
+        let motion = PictureMotion {
             position: Pair {
                 y: zero.position.y.with_sub(before_subpixel),
                 ..zero.position
             },
             ..zero
-        });
+        };
+        let mut state = ZebesState {
+            stage: ZebesStage::Sliding,
+            pictures: PlacedPictures::from_fn(|kind| match kind {
+                ZebesPicture::Planet => Some(motion),
+                ZebesPicture::Stars(_) | ZebesPicture::English | ZebesPicture::Japanese => None,
+            }),
+            ..ZebesState::pending()
+        };
 
         let report = scenes::zebes::step(
             &mut state,
@@ -413,14 +426,19 @@ fn load() -> VectorFile {
 }
 
 fn run(sample: &ZebesScene, vector: &Vector) {
-    let mut scene = *sample;
-    if let Some(field) = vector.last_field {
-        scene.planet.last_field = field;
-    }
-    let mut rules = Rules::PLANET_REFERENCE;
-    if let Some(adjusted) = &vector.rules {
-        rules.hold_frames = Frames::new(adjusted.hold_frames).unwrap();
-    }
+    let scene = ZebesScene {
+        planet: PlanetPictures {
+            last_field: vector.last_field.unwrap_or(sample.planet.last_field),
+            ..sample.planet
+        },
+        ..*sample
+    };
+    let rules = Rules {
+        hold_frames: match &vector.rules {
+            Some(adjusted) => Frames::new(adjusted.hold_frames).unwrap(),
+            None => Rules::PLANET_REFERENCE.hold_frames,
+        },
+    };
     let subtitles = vector.subtitles.unwrap_or(SubtitleChoice::EnglishOnly);
     let mut state = state(&vector.before);
     let report = scenes::zebes::step(
@@ -572,9 +590,20 @@ fn a_borrowed_lag_cut_holds_the_picture_and_sends_nothing() {
     let scene = file.scene;
     let mut state = ZebesState::pending();
     let subtitles = SubtitleChoice::WithJapanese;
-    let mut next_pack = scene;
-    next_pack.pages.ship_origin = point([-17, 23]);
-    next_pack.planet.planet.picture = SpritePictureRef(22);
+    let next_pack = ZebesScene {
+        pages: DrawingPages {
+            ship_origin: point([-17, 23]),
+            ..scene.pages
+        },
+        planet: PlanetPictures {
+            planet: PlacedPicture {
+                picture: SpritePictureRef(22),
+                ..scene.planet.planet
+            },
+            ..scene.planet
+        },
+        ..scene
+    };
     for _ in 0..400 {
         let published = scenes::zebes::step(
             &mut state,

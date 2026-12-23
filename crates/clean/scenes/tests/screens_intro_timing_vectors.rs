@@ -802,6 +802,60 @@ struct CutTaken {
     calls: Vec<Call>,
 }
 
+impl Run {
+    fn from_initial(initial: &Initial, answer: Installation) -> Self {
+        let installed = initial.installed.as_deref().and_then(room_named);
+        let default_pad = work_pad(initial.next);
+        Self {
+            state: timing(initial),
+            room: Room {
+                sounds: room_sounds(initial.room_sounds.as_deref().unwrap_or_default()),
+                art: EncounterArt::of(initial.next_picture).unwrap_or(UNNAMED_ART),
+                answer,
+                installed,
+                calls: Vec::new(),
+                untimely: Vec::new(),
+                turns: Installation::Accepted,
+                heard: Vec::new(),
+            },
+            pad: initial.pad.unwrap_or(default_pad),
+            track_waits: initial.track_waits.unwrap_or(MusicWaiting::Ready),
+            frame_count: initial.prior_parity.unwrap_or(Parity::Even),
+            sample: None,
+            shown: Shown::Prior(initial.prior_picture.unwrap_or_default()),
+        }
+    }
+
+    fn apply(
+        &mut self,
+        cut: &CutPart,
+        script: ScriptContext<'_>,
+        failures: &mut Failures<'_>,
+    ) -> CutTaken {
+        if cut.restore == Some(Checkpoint::Restore) {
+            self.state = restored(&self.state, failures);
+        }
+        self.pad = cut.pad.unwrap_or(self.pad);
+        self.track_waits = cut.track_waits.unwrap_or(self.track_waits);
+        if let Some(next) = EncounterArt::of(cut.next_picture) {
+            self.room.art = next;
+        }
+        let offered = IntroCut {
+            permissions: cut
+                .offer
+                .with_end(cut.scene_work_end.unwrap_or(Offer::Withheld)),
+            pressed: self.pad,
+            music: music(self.track_waits),
+            frame_count: self.frame_count,
+        };
+        let events = take_cut(&mut self.state, &offered, script, &mut self.room);
+        let calls = core::mem::take(&mut self.room.calls);
+        check_calls(failures, &cut.expect, &events, &calls);
+        check_cut(failures, &cut.expect, &events, self);
+        CutTaken { events, calls }
+    }
+}
+
 fn run_cuts(
     initial: &Initial,
     cuts: &[CutPart],
@@ -813,54 +867,13 @@ fn run_cuts(
         content: &scene,
         rules: Rules::REFERENCE,
     };
-    let installed = initial.installed.as_deref().and_then(room_named);
-    let default_pad = work_pad(initial.next);
-    let mut run = Run {
-        state: timing(initial),
-        room: Room {
-            sounds: room_sounds(initial.room_sounds.as_deref().unwrap_or_default()),
-            art: EncounterArt::of(initial.next_picture).unwrap_or(UNNAMED_ART),
-            answer,
-            installed,
-            calls: Vec::new(),
-            untimely: Vec::new(),
-            turns: Installation::Accepted,
-            heard: Vec::new(),
-        },
-        pad: initial.pad.unwrap_or(default_pad),
-        track_waits: initial.track_waits.unwrap_or(MusicWaiting::Ready),
-        frame_count: initial.prior_parity.unwrap_or(Parity::Even),
-        sample: None,
-        shown: Shown::Prior(initial.prior_picture.unwrap_or_default()),
-    };
-    let mut taken_cuts = Vec::new();
+    let mut run = Run::from_initial(initial, answer);
+    let mut taken = Vec::new();
     for cut in cuts {
-        if cut.restore == Some(Checkpoint::Restore) {
-            run.state = restored(&run.state, failures);
-        }
-        run.pad = cut.pad.unwrap_or(run.pad);
-        if let Some(waiting) = cut.track_waits {
-            run.track_waits = waiting;
-        }
-        if let Some(next) = EncounterArt::of(cut.next_picture) {
-            run.room.art = next;
-        }
-        let taken = IntroCut {
-            permissions: cut
-                .offer
-                .with_end(cut.scene_work_end.unwrap_or(Offer::Withheld)),
-            pressed: run.pad,
-            music: music(run.track_waits),
-            frame_count: run.frame_count,
-        };
-        let events = take_cut(&mut run.state, &taken, script, &mut run.room);
-        let calls = core::mem::take(&mut run.room.calls);
-        check_calls(failures, &cut.expect, &events, &calls);
-        check_cut(failures, &cut.expect, &events, &mut run);
-        taken_cuts.push(CutTaken { events, calls });
+        taken.push(run.apply(cut, script, failures));
     }
     failures.check("untimely room calls", Some(Vec::new()), &run.room.untimely);
-    taken_cuts
+    taken
 }
 
 fn check_calls(failures: &mut Failures, expect: &Expect, events: &[Event], calls: &[Call]) {
@@ -962,6 +975,11 @@ fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &m
     failures.check("sounds", expect.sounds.clone(), &sounds);
     failures.check("pending", expect.pending, &pending(&run.state.work));
     check_shown(failures, expect.shown, &run.shown);
+    check_room_and_actor(failures, expect, events);
+    check_fight(failures, expect, events, run);
+}
+
+fn check_room_and_actor(failures: &mut Failures, expect: &Expect, events: &[Event]) {
     let refused = events
         .iter()
         .any(|event| matches!(event, IntroCutEvent::RoomRefused(_)));
@@ -982,7 +1000,6 @@ fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &m
     failures.check("actor turns", expect.actor, &plays);
     failures.check("weapon turns", expect.weapons, &plays);
     failures.check("health ticks", expect.health, &plays);
-    check_fight(failures, expect, events, run);
 }
 
 fn check_fight(failures: &mut Failures, expect: &Expect, events: &[Event], run: &Run) {

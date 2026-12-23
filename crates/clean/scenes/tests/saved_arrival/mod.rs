@@ -329,40 +329,42 @@ fn base_profile(stored: Settings) -> PlayerProfile {
     }
 }
 
-fn apply_profile(profile: &mut PlayerProfile, row: ProfileRow) {
-    profile.energy.count = row.energy;
-    if let Some(capacity) = row.energy_capacity {
-        profile.energy.capacity = capacity;
-    }
-    let missiles = &mut profile.ammunition[Ammo::Missiles];
-    if let Some(count) = row.missiles {
-        missiles.count = count;
-    }
-    if let Some(capacity) = row.missiles_capacity {
-        missiles.capacity = capacity;
-    }
+fn with_profile_row(mut profile: PlayerProfile, row: ProfileRow) -> PlayerProfile {
+    let missiles = profile.ammunition[Ammo::Missiles];
+    profile.ammunition[Ammo::Missiles] = Stock {
+        count: row.missiles.unwrap_or(missiles.count),
+        capacity: row.missiles_capacity.unwrap_or(missiles.capacity),
+    };
     if let Some(button) = row.jump {
         profile.controls[Control::Jump] = Binding::Button(button);
     }
-    if let Some((hours, minutes, seconds, frames)) = row.play_time {
-        profile.play_time = PlayTime {
-            hours,
-            minutes,
-            seconds,
-            frames,
-        };
-    }
-    if let Some(word) = row.retained_word {
-        profile.retained = RetainedWords(Vec::from([word]));
+    PlayerProfile {
+        energy: Stock {
+            count: row.energy,
+            capacity: row.energy_capacity.unwrap_or(profile.energy.capacity),
+        },
+        play_time: match row.play_time {
+            Some((hours, minutes, seconds, frames)) => PlayTime {
+                hours,
+                minutes,
+                seconds,
+                frames,
+            },
+            None => profile.play_time,
+        },
+        retained: match row.retained_word {
+            Some(word) => RetainedWords(Vec::from([word])),
+            None => profile.retained,
+        },
+        ..profile
     }
 }
 
-fn progress(row: Option<&ProgressRow>) -> (Progress, RememberedMaps) {
-    let mut maps = blank_maps();
-    let mut progress = Progress {
+fn progress(row: Option<&ProgressRow>) -> Progress {
+    Progress {
         events: Set::default(),
         bosses: EnumMap::default(),
-        item_count: 0,
+        item_count: row.map(|entry| entry.item_count).unwrap_or_default(),
         items: ContentFlags::default(),
         changed_locations: ContentFlags::default(),
         doors: ContentFlags::default(),
@@ -370,13 +372,16 @@ fn progress(row: Option<&ProgressRow>) -> (Progress, RememberedMaps) {
         elevators: ContentFlags::default(),
         maps_collected: Set::default(),
         pass_through: RetainedWords(Vec::new()),
-    };
+    }
+}
+
+fn maps(row: Option<&ProgressRow>) -> RememberedMaps {
+    let mut maps = blank_maps();
     if let Some(entry) = row {
-        progress.item_count = entry.item_count;
         let cells = maps[entry.remembered_area].as_mut_slice();
         cells[..entry.remembered_cells.len()].copy_from_slice(&entry.remembered_cells);
     }
-    (progress, maps)
+    maps
 }
 
 const fn destination(selected: FileBegins) -> Destination {
@@ -400,17 +405,20 @@ fn final_settings(vector: &SavedVector) -> Settings {
 }
 
 fn saved_start(vector: &SavedVector) -> SavedStart {
-    let mut profile = base_profile(read_settings(vector.stored_settings));
-    if let Some(row) = vector.profile {
-        apply_profile(&mut profile, row);
-    }
-    let (progress, maps) = progress(vector.progress.as_ref());
+    let base = base_profile(read_settings(vector.stored_settings));
+    let profile = match vector.profile {
+        Some(row) => with_profile_row(base, row),
+        None => base,
+    };
+    let progress_row = vector.progress.as_ref();
+    let remembered = maps(progress_row);
+    let progress = progress(progress_row);
     let location = vector.saved_location.unwrap_or(STATION_ZERO);
     SavedStart {
         run: Box::new(RunSnapshot {
             profile,
             progress,
-            maps,
+            maps: remembered,
             restart: location.restart(destination(vector.selected)),
             tail: RetainedWords(Vec::new()),
         }),
@@ -497,8 +505,7 @@ fn check_profile(id: &str, expected: Option<ProfileRow>, got: &PlayerProfile) {
     let Some(row) = expected else {
         return;
     };
-    let mut wanted = got.clone();
-    apply_profile(&mut wanted, row);
+    let wanted = with_profile_row(got.clone(), row);
     assert_eq!(got, &wanted, "{id}: the profile");
 }
 
@@ -627,7 +634,12 @@ fn loading_news(state: ArrivalState) -> Set<LoadingNews> {
     news
 }
 
-fn lights_to_playing(begun: &SavedArrivalBegun) -> (Vec<ScreenLight>, ScreenLight) {
+struct ArrivalLights {
+    through_handoff: Vec<ScreenLight>,
+    after_handoff: ScreenLight,
+}
+
+fn lights_to_playing(begun: &SavedArrivalBegun) -> ArrivalLights {
     let content = station_content();
     let suit = render::SeenColours::BLACK;
     let sets = super::owner_sets();
@@ -647,7 +659,10 @@ fn lights_to_playing(begun: &SavedArrivalBegun) -> (Vec<ScreenLight>, ScreenLigh
         if report.play_begins() {
             let following = scene.step(&mut state, Set::default(), &goal).brightness;
             assert_eq!(following, report.brightness);
-            return (lights, following);
+            return ArrivalLights {
+                through_handoff: lights,
+                after_handoff: following,
+            };
         }
     }
     panic!("the arrival reaches Playing");
@@ -655,8 +670,11 @@ fn lights_to_playing(begun: &SavedArrivalBegun) -> (Vec<ScreenLight>, ScreenLigh
 
 fn check_progression(vector: &SavedVector, begun: &SavedArrivalBegun, work_count: u32) {
     let id = &vector.id;
-    let (lights, following) = lights_to_playing(begun);
-    let (last, fading) = lights.split_last().unwrap();
+    let ArrivalLights {
+        through_handoff,
+        after_handoff,
+    } = lights_to_playing(begun);
+    let (last, fading) = through_handoff.split_last().unwrap();
     assert_eq!(
         Light::of(*last),
         Light::Full,
@@ -677,7 +695,7 @@ fn check_progression(vector: &SavedVector, begun: &SavedArrivalBegun, work_count
     for (sample, cut, actual) in [
         (before, handon.cut.checked_sub(1), preceding),
         (at, Some(handon.cut), last),
-        (after, handon.cut.checked_add(1), &following),
+        (after, handon.cut.checked_add(1), &after_handoff),
     ] {
         assert_eq!(
             Some(sample.cut),
