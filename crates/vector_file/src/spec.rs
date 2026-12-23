@@ -237,15 +237,13 @@ impl<'a> Block<'a> {
 fn blocks(spec: &str) -> Vec<Block<'_>> {
     let mut blocks: Vec<Block<'_>> = Vec::new();
     let mut place = Place::Outside;
-    let mut fence = Fence::Prose;
     for (index, text) in spec.lines().enumerate() {
         let line = index.strict_add(1);
         if text.trim_start().starts_with("```") {
-            fence = fence.crossed();
-            place = place.closed();
+            place = place.crossed();
             continue;
         }
-        if matches!(fence, Fence::Code) {
+        if matches!(place, Place::CodeOutside | Place::CodeInBlock) {
             continue;
         }
         let mut block = blocks.last_mut().filter(|_| place != Place::Outside);
@@ -277,32 +275,29 @@ fn blocks(spec: &str) -> Vec<Block<'_>> {
     blocks
 }
 
-enum Fence {
-    Prose,
-    Code,
-}
-
-impl Fence {
-    const fn crossed(self) -> Self {
-        match self {
-            Self::Prose => Self::Code,
-            Self::Code => Self::Prose,
-        }
-    }
-}
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Place {
     Outside,
     Block,
     Bullet,
+    CodeOutside,
+    CodeInBlock,
 }
 
 impl Place {
+    const fn crossed(self) -> Self {
+        match self {
+            Self::Outside => Self::CodeOutside,
+            Self::Block | Self::Bullet => Self::CodeInBlock,
+            Self::CodeOutside => Self::Outside,
+            Self::CodeInBlock => Self::Block,
+        }
+    }
+
     const fn closed(self) -> Self {
         match self {
-            Self::Outside => Self::Outside,
-            Self::Block | Self::Bullet => Self::Block,
+            Self::Bullet => Self::Block,
+            Self::Outside | Self::Block | Self::CodeOutside | Self::CodeInBlock => self,
         }
     }
 }
