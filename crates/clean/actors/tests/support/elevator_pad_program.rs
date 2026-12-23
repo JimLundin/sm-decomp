@@ -116,7 +116,10 @@ impl SavedPad {
                 assert_eq!(pad.cursor, clip::START);
                 (None, None)
             }
-            At::On(index) => (Some(index.next().0), Some(pad.cursor.hold)),
+            At::On(index) => {
+                let StepIndex(row) = index.next();
+                (Some(row), Some(pad.cursor.hold))
+            }
         };
         Self {
             wait: pad.wait,
@@ -363,7 +366,8 @@ impl ElevatorPadProgramVector {
         let mut shows = REFERENCE_SHOWS;
         for authored in &self.authored {
             assert!(authored.look.is_some() || authored.hold.is_some());
-            let (look, hold) = &mut shows[show_index(authored.row).0];
+            let StepIndex(row) = show_index(authored.row);
+            let (look, hold) = &mut shows[row];
             *look = authored.look.unwrap_or(*look);
             *hold = authored.hold.unwrap_or(*hold);
         }

@@ -227,8 +227,8 @@ impl PictureEdit {
 
     fn move_hop(&self, rows: &mut Program<PictureFamily>, from: RowName) {
         let entrance = |program: &Program<PictureFamily>, row| {
-            let show = step_index(self.program, row, program.steps());
-            let index = show.0.checked_sub(1).unwrap();
+            let StepIndex(show) = step_index(self.program, row, program.steps());
+            let index = show.checked_sub(1).unwrap();
             assert!(matches!(
                 program.0[index],
                 Step::Signal(PictureSignal::Hop(_))
@@ -236,9 +236,11 @@ impl PictureEdit {
             index
         };
         let entrance_row = entrance(rows, from);
-        let hop = rows.0.remove(entrance_row);
+        let Program(steps) = rows;
+        let hop = steps.remove(entrance_row);
         let to = entrance(rows, self.before.unwrap());
-        rows.0.insert(to, hop);
+        let Program(destination) = rows;
+        destination.insert(to, hop);
     }
 
     fn change_presence(&self, rows: &mut [Step<PictureFamily>], row: RowName) {
