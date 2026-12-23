@@ -40,9 +40,10 @@ fn positions<T, K: Eq + core::hash::Hash + Copy>(
     let mut index = std::collections::HashMap::with_capacity(rows.len());
     for (position, row) in rows.iter().enumerate() {
         let row_key = key(row);
-        if index.insert(row_key, position).is_some() {
+        let std::collections::hash_map::Entry::Vacant(slot) = index.entry(row_key) else {
             return Err(row_key);
-        }
+        };
+        let _ = slot.insert(position);
     }
     Ok(index)
 }
