@@ -161,18 +161,27 @@ impl State {
         progress(&mut load, &supplied, bytes)?;
         let mut live = video.committed;
         let mut next = video.batch.registers;
-        load.display = display::write_landing(&mut live, &mut next, view).ok_or(Fault::Carried)?;
-        live.colour_math.fixed = colours::fixed(load.colours.backdrop);
-        if colours::queued(live.colour_math.fixed, video.batch.fixed_colour)
-            != Ok(load.colours.queued)
-        {
+        let display = display::write_landing(&mut live, &mut next, view).ok_or(Fault::Carried)?;
+        let fixed = colours::fixed(load.colours.backdrop);
+        if colours::queued(fixed, video.batch.fixed_colour) != Ok(load.colours.queued) {
             return Err(Fault::Carried);
         }
 
         let _ = shared_random::advance_random(random);
-        video.install_landing_display(live, next);
+        let colour_math = live.colour_math;
+        let registers = crate::state::video::Registers {
+            colour_math: crate::state::video::ColourMath {
+                fixed,
+                ..colour_math
+            },
+            ..live
+        };
+        video.install_landing_display(registers, next);
         background.install(video, display::RoomDisplay::Encode);
-        *self = Self::Begun(Box::new(Begun { load, crateria }));
+        *self = Self::Begun(Box::new(Begun {
+            load: LandingLoadState { display, ..load },
+            crateria,
+        }));
         Ok(())
     }
 
