@@ -26,7 +26,7 @@ fn a_single_floor_opportunity_restores_from_its_predecessor() {
             &admitted.actual,
         )
         .unwrap()
-        .map(|(cut, _, _)| cut)
+        .map(|checkpoint| checkpoint.cut)
     };
     assert_eq!(checkpoint(&case), Some(case.cache_window().unwrap().origin));
     case.expectations.outputs.clear();
@@ -120,14 +120,14 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
     let mut result = super::Receipt::default();
     verify_checkpoints(&mut proof, &checkpoints, None, &mut result).unwrap();
     assert_eq!(result.counts.restorations, 3);
-    let original = checkpoints[1].clone();
+    let saved = checkpoints[1].saved.clone();
     for middle in [
         capture_checkpoint(&alternative.production, &admitted.actual, 1).unwrap(),
-        (
-            1,
-            original.1,
-            ActualReader::SenderOffer(sound::SoundGroup::Action, None),
-        ),
+        super::CutCheckpoint {
+            cut: 1,
+            saved,
+            actual: ActualReader::SenderOffer(sound::SoundGroup::Action, None),
+        },
     ] {
         checkpoints[1] = middle;
         result.counts = Counts::default();
@@ -175,9 +175,9 @@ fn native_expected_mutation_cannot_change_carried_production() {
     let observed = tape
         .cuts
         .iter_mut()
-        .find(|(cut, _)| *cut == 1)
+        .find(|cut| cut.number == 1)
         .unwrap()
-        .1
+        .value
         .fields
         .first_mut()
         .unwrap();
@@ -197,7 +197,7 @@ fn native_expected_mutation_cannot_change_carried_production() {
     let ExpectedReader::Audio(audio_tape) = &mut altered.expected else {
         panic!()
     };
-    audio_tape.cuts.retain(|(cut, _)| *cut != 1);
+    audio_tape.cuts.retain(|cut| cut.number != 1);
     assert!(matches!(
         altered.expected.read(1),
         Err(Outcome::DataFailure { cut: Some(1), .. })

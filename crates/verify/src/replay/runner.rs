@@ -334,7 +334,11 @@ fn continue_checkpoint(
     suffix: CheckpointSuffix<'_>,
     checkpoint: &CutCheckpoint,
 ) -> Result<SaveWrite, Outcome> {
-    let (start, saved, projection) = checkpoint;
+    let CutCheckpoint {
+        cut: start,
+        saved,
+        actual: projection,
+    } = checkpoint;
     let failed = Outcome::CheckpointFailure { cut: *start };
     let mut restored = Restored {
         production: proof
@@ -358,7 +362,7 @@ fn continue_checkpoint(
     let boundary_failure = suffix.stop.map(|_| &failed);
     for cut in compared_suffix {
         compared_restoration(proof, &mut restored, *cut, boundary_failure)?;
-        if let Some((ordinal, next)) = later.next_if(|(_, (at, _, _))| at == cut)
+        if let Some((ordinal, next)) = later.next_if(|(_, next)| &next.cut == cut)
             && let Some(saved_write) = joined_checkpoint(&mut restored, next)
         {
             let _ = joined.insert(ordinal, saved_write);
@@ -391,7 +395,11 @@ fn compared_restoration(
 }
 
 fn joined_checkpoint(restored: &mut Restored, checkpoint: &CutCheckpoint) -> Option<SaveWrite> {
-    let (_, next_save, next_actual) = checkpoint;
+    let CutCheckpoint {
+        saved: next_save,
+        actual: next_actual,
+        ..
+    } = checkpoint;
     if &restored.actual != next_actual {
         return None;
     }
@@ -445,14 +453,22 @@ fn pending_write(production: &Production) -> SaveWrite {
     }
 }
 
-type CutCheckpoint = (u64, SavedProduction, ActualReader);
+pub(super) struct CutCheckpoint {
+    cut: u64,
+    saved: SavedProduction,
+    actual: ActualReader,
+}
 
 fn capture_checkpoint(
     production: &Production,
     actual: &ActualReader,
     cut: u64,
 ) -> Result<CutCheckpoint, Outcome> {
-    Ok((cut, save_cut(production, cut)?, actual.clone()))
+    Ok(CutCheckpoint {
+        cut,
+        saved: save_cut(production, cut)?,
+        actual: actual.clone(),
+    })
 }
 
 fn origin_checkpoint(

@@ -1,4 +1,4 @@
-use super::{NativeAudioArm, ProviderFault, load};
+use super::{NativeAudioArm, ProviderFault, ReplayContract, load};
 use crate::replay::index::{Case, Index, Start};
 use crate::replay::result::Counts;
 use crate::replay::{Sources, data_failure, run};
@@ -63,7 +63,16 @@ fn pinned_audio_tape_must_have_the_declared_extent() {
         };
         let (packet, _) = case.audio_declaration().unwrap();
         assert_eq!(
-            load(&sources.native.join(path), sha256, 64, (packet, wrong_arm)).err(),
+            load(
+                &sources.native.join(path),
+                sha256,
+                64,
+                ReplayContract {
+                    packet,
+                    arm: wrong_arm
+                }
+            )
+            .err(),
             Some(ProviderFault::Admission("native audio capture extent"))
         );
     }

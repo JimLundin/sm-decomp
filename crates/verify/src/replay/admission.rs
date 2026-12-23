@@ -107,19 +107,24 @@ fn audio(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     };
     let (packet, arm) = case.audio_declaration()?;
     let origin = audio::room_load::Origin::load(sources, packet, arm, sha256)?;
-    let (input_tape, expected_tape) =
-        audio::load(&absolute, sha256, case.end.cut_inclusive, (packet, arm)).map_err(|fault| {
-            match fault {
-                audio::ProviderFault::Admission(source) => data_failure(None, source),
-                audio::ProviderFault::Observation(observation) => observation,
-                audio::ProviderFault::Pin => data_failure(None, "native fixture pin"),
-                audio::ProviderFault::Missing => data_failure(None, "native fixture file"),
-            }
-        })?;
-    let (seed, content, aliases) = audio::room_load::admit(sources, origin, &input_tape)?;
+    let audio::ReplayTapes {
+        inputs: input_tape,
+        expected: expected_tape,
+    } = audio::load(
+        &absolute,
+        sha256,
+        case.end.cut_inclusive,
+        audio::ReplayContract { packet, arm },
+    )
+    .map_err(audio_fault)?;
+    let audio::room_load::Admitted {
+        state: seed,
+        content,
+        aliases,
+    } = audio::room_load::admit(sources, origin, &input_tape)?;
     let production =
         admit_audio(seed, content).map_err(|_| data_failure(None, "production audio admission"))?;
-    let schedule = input_tape.frames.iter().map(|(cut, _)| *cut).collect();
+    let schedule = input_tape.frames.iter().map(|frame| frame.number).collect();
     Ok(AdmittedCase {
         production,
         actual: ActualReader::Audio(aliases),
@@ -127,6 +132,15 @@ fn audio(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
         inputs: InputReader::Audio(Box::new(input_tape)),
         expected: ExpectedReader::Audio(Box::new(expected_tape)),
     })
+}
+
+fn audio_fault(fault: audio::ProviderFault) -> Outcome {
+    match fault {
+        audio::ProviderFault::Admission(source) => data_failure(None, source),
+        audio::ProviderFault::Observation(observation) => observation,
+        audio::ProviderFault::Pin => data_failure(None, "native fixture pin"),
+        audio::ProviderFault::Missing => data_failure(None, "native fixture file"),
+    }
 }
 
 pub(crate) fn admit_audio(

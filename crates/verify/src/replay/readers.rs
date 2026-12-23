@@ -427,8 +427,8 @@ fn read_audio_cut(tape: &audio::ExpectedTape, cut: u64) -> Result<ExpectedCut, O
     let capture = tape
         .cuts
         .iter()
-        .find(|(number, _)| *number == cut)
-        .map(|(_, expected)| expected)
+        .find(|capture| capture.number == cut)
+        .map(|capture| &capture.value)
         .ok_or_else(|| data_failure(Some(cut), "missing native expected cut"))?;
     Ok(ExpectedCut {
         fields: capture.fields.clone(),

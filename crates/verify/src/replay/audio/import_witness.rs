@@ -1,4 +1,4 @@
-use super::{aliases_match, load};
+use super::{ReplayContract, aliases_match, load};
 use crate::lock::Sha256;
 use crate::replay::index::{Index, Start};
 use data::assets::audio::ResidentAudio;
@@ -56,13 +56,14 @@ fn opening_ceres_rom_content_matches_resident_observations() {
     };
     let native = PathBuf::from(std::env::var_os("SM_AUDIO_NATIVE").unwrap());
     let (packet, arm) = case.audio_declaration().unwrap();
-    let (observed, _) = load(
+    let observed = load(
         &native.join(path),
         sha256,
         case.end.cut_inclusive,
-        (packet, arm),
+        ReplayContract { packet, arm },
     )
-    .unwrap();
+    .unwrap()
+    .inputs;
     assert!(
         imported.content.tracks == observed.content.tracks,
         "song graph"

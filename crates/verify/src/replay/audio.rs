@@ -251,12 +251,23 @@ pub(crate) struct Frame {
     pub cadence: FrameCadence,
 }
 
+pub(crate) struct TimedCut<T> {
+    pub(crate) number: u64,
+    pub(crate) value: T,
+}
+
+struct PresentedWrite {
+    group: SoundGroup,
+    byte: u8,
+    at: Instant,
+}
+
 pub(crate) struct InputTape {
     pub seed: Seed,
     pub content: ObservedGraph,
     pub initial_replies: [u8; 4],
     aliases: Vec<Alias>,
-    pub frames: Vec<(u64, Frame)>,
+    pub frames: Vec<TimedCut<Frame>>,
 }
 
 pub(crate) struct ExpectedCut {
@@ -266,7 +277,7 @@ pub(crate) struct ExpectedCut {
 }
 
 pub(crate) struct ExpectedTape {
-    pub cuts: Vec<(u64, ExpectedCut)>,
+    pub cuts: Vec<TimedCut<ExpectedCut>>,
 }
 
 pub(crate) const fn group(value: u8) -> Result<SoundGroup, ProviderFault> {
@@ -330,12 +341,22 @@ fn read(path: &Path, hash: &str) -> Result<Fixture, ProviderFault> {
     Ok(fixture)
 }
 
+pub(crate) struct ReplayContract<'a> {
+    pub(crate) packet: &'a AudioPacket,
+    pub(crate) arm: NativeAudioArm,
+}
+
+pub(crate) struct ReplayTapes {
+    pub(crate) inputs: InputTape,
+    pub(crate) expected: ExpectedTape,
+}
+
 pub(crate) fn load(
     path: &Path,
     hash: &str,
     end: u64,
-    (packet, arm): (&AudioPacket, NativeAudioArm),
-) -> Result<(InputTape, ExpectedTape), ProviderFault> {
+    ReplayContract { packet, arm }: ReplayContract<'_>,
+) -> Result<ReplayTapes, ProviderFault> {
     let fixture = read(path, hash)?;
     validate_extent(arm, fixture.extent, end, packet)?;
     validate_provenance(&fixture, packet)?;
@@ -343,12 +364,18 @@ pub(crate) fn load(
     let writes = fixture
         .inputs
         .iter()
-        .map(|input| Ok((group(input.group)?, input.byte, input.at)))
+        .map(|input| {
+            Ok(PresentedWrite {
+                group: group(input.group)?,
+                byte: input.byte,
+                at: input.at,
+            })
+        })
         .collect::<Result<Vec<_>, ProviderFault>>()?;
     let frames = frames(&fixture, &writes, end)?;
     let expected = expected(&fixture, &writes, end)?;
-    Ok((
-        InputTape {
+    Ok(ReplayTapes {
+        inputs: InputTape {
             seed: fixture.seed,
             content: fixture.content,
             initial_replies: fixture.initial_replies,
@@ -356,7 +383,7 @@ pub(crate) fn load(
             frames,
         },
         expected,
-    ))
+    })
 }
 
 fn validate_extent(
@@ -452,9 +479,9 @@ fn turns(count: usize) -> Result<TurnCount, ProviderFault> {
 
 fn frames(
     fixture: &Fixture,
-    writes: &[(SoundGroup, u8, Instant)],
+    writes: &[PresentedWrite],
     end: u64,
-) -> Result<Vec<(u64, Frame)>, ProviderFault> {
+) -> Result<Vec<TimedCut<Frame>>, ProviderFault> {
     let completed: Vec<Instant> = fixture
         .publications
         .iter()
@@ -474,15 +501,15 @@ fn frames(
         if number > end {
             break;
         }
-        let (work, service) = frame_work(fixture, writes, index, &mut presented)?;
+        let FrameWork { offers, service } = frame_work(fixture, writes, index, &mut presented)?;
         let in_frame = |at: &&Instant| within(&fixture.cuts, index, **at);
         let effect = completed.iter().filter(in_frame).count();
         let before = earlier_turns(&completed, in_frame, service, effect);
         let after = effect.saturating_sub(before);
-        frames.push((
+        frames.push(TimedCut {
             number,
-            Frame {
-                work,
+            value: Frame {
+                work: offers,
                 cadence: FrameCadence {
                     effects: EffectCadence::AroundService {
                         before: turns(before)?,
@@ -491,31 +518,40 @@ fn frames(
                     music: turns(music.iter().filter(in_frame).count())?,
                 },
             },
-        ));
+        });
     }
     Ok(frames)
 }
 
+struct FrameWork {
+    offers: Vec<EffectWork>,
+    service: Option<Instant>,
+}
+
 fn frame_work(
     fixture: &Fixture,
-    writes: &[(SoundGroup, u8, Instant)],
+    writes: &[PresentedWrite],
     index: usize,
     presented: &mut enum_map::EnumMap<SoundGroup, u8>,
-) -> Result<(Vec<EffectWork>, Option<Instant>), ProviderFault> {
-    let mut work = Vec::new();
+) -> Result<FrameWork, ProviderFault> {
+    let mut offers = Vec::new();
     let mut service = None;
-    for &(line, byte, at) in writes
+    for &PresentedWrite {
+        group: line,
+        byte,
+        at,
+    } in writes
         .iter()
-        .filter(|(_, _, at)| within(&fixture.cuts, index, *at))
+        .filter(|write| within(&fixture.cuts, index, write.at))
     {
         let _ = service.get_or_insert(at);
         if byte != 0 && byte != presented[line] {
             let cue = presented_cue(&fixture.aliases, line, byte)?;
-            work.push(EffectWork::Offer(EffectOffer::usual(cue)));
+            offers.push(EffectWork::Offer(EffectOffer::usual(cue)));
         }
         presented[line] = byte;
     }
-    Ok((work, service))
+    Ok(FrameWork { offers, service })
 }
 
 fn presented_cue(aliases: &[Alias], line: SoundGroup, byte: u8) -> Result<CueId, ProviderFault> {
@@ -544,7 +580,7 @@ fn earlier_turns(
 
 fn expected(
     fixture: &Fixture,
-    writes: &[(SoundGroup, u8, Instant)],
+    writes: &[PresentedWrite],
     end: u64,
 ) -> Result<ExpectedTape, ProviderFault> {
     let mut cuts = Vec::new();
@@ -553,14 +589,17 @@ fn expected(
         if number > end {
             break;
         }
-        cuts.push((number, expected_cut(fixture, writes, cut)?));
+        cuts.push(TimedCut {
+            number,
+            value: expected_cut(fixture, writes, cut)?,
+        });
     }
     Ok(ExpectedTape { cuts })
 }
 
 fn expected_cut(
     fixture: &Fixture,
-    writes: &[(SoundGroup, u8, Instant)],
+    writes: &[PresentedWrite],
     cut: &Cut,
 ) -> Result<ExpectedCut, ProviderFault> {
     let published = |line: Line| {
@@ -608,15 +647,15 @@ fn expected_cut(
 
 fn request_byte(
     fixture: &Fixture,
-    writes: &[(SoundGroup, u8, Instant)],
+    writes: &[PresentedWrite],
     cut: Instant,
     line: SoundGroup,
 ) -> Result<u8, ProviderFault> {
-    if let Some((_, byte, _)) = writes
+    if let Some(write) = writes
         .iter()
-        .rfind(|(group, _, at)| *group == line && *at <= cut)
+        .rfind(|write| write.group == line && write.at <= cut)
     {
-        return Ok(*byte);
+        return Ok(write.byte);
     }
     encode(&fixture.aliases, line, fixture.seed.requests[line])
         .ok_or(ProviderFault::Admission("seed request alias"))
@@ -630,8 +669,8 @@ pub(crate) fn advance(
     let frame = tape
         .frames
         .iter()
-        .find(|(number, _)| *number == cut)
-        .map(|(_, frame)| frame)
+        .find(|frame| frame.number == cut)
+        .map(|frame| &frame.value)
         .ok_or_else(|| super::data_failure(Some(cut), "borrowed audio frame"))?;
     production
         .advance(

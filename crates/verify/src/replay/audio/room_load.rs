@@ -74,11 +74,17 @@ fn by_group<T>(groups: Groups<T>) -> enum_map::EnumMap<SoundGroup, T> {
     enum_map::EnumMap::from_array([groups.action, groups.ambient, groups.contact])
 }
 
+pub(crate) struct Admitted {
+    pub(crate) state: State,
+    pub(crate) content: audio::Content,
+    pub(crate) aliases: CueAliases,
+}
+
 pub(crate) fn admit(
     sources: &Sources,
     origin: Origin,
     tape: &InputTape,
-) -> Result<(State, audio::Content, CueAliases), Outcome> {
+) -> Result<Admitted, Outcome> {
     let image = std::fs::read(&sources.rom).map_err(|_| data_failure(None, "opening Ceres ROM"))?;
     let rom = import::rom::Rom::new(image)
         .map_err(|_| data_failure(None, "opening Ceres ROM identity"))?;
@@ -137,5 +143,9 @@ pub(crate) fn admit(
     let aliases = bank.aliases.clone();
     let content = audio::Content::resident(bank)
         .map_err(|_| data_failure(None, "resident audio bank admission"))?;
-    Ok((state, content, aliases))
+    Ok(Admitted {
+        state,
+        content,
+        aliases,
+    })
 }
