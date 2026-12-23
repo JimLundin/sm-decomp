@@ -259,17 +259,24 @@ impl Clip {
     }
 
     pub fn mount_frame(&mut self, step: Step, frame: MountedFrame) -> Result<(), Step> {
-        if self.is_control(step) {
-            let _ = self.control_frames.insert(step, frame);
-        } else if let Some(program::Step::Show { shows, .. }) = self
-            .program
-            .step_mut(types::program::StepIndex(step.index()))
-        {
-            *shows = Some(frame);
-        } else {
-            return Err(step);
+        match self.program.step_mut(step.into()) {
+            Some(program::Step::Family(_)) => {
+                let _ = self.control_frames.insert(step, frame);
+                Ok(())
+            }
+            Some(program::Step::Show { shows, .. }) => {
+                *shows = Some(frame);
+                Ok(())
+            }
+            Some(
+                program::Step::Goto(_)
+                | program::Step::Repeat { .. }
+                | program::Step::Signal(_)
+                | program::Step::Spawn(_)
+                | program::Step::End,
+            )
+            | None => Err(step),
         }
-        Ok(())
     }
 
     #[must_use]
