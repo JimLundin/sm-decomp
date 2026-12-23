@@ -331,7 +331,12 @@ fn run_door(vector: &Vector) {
 #[test]
 fn every_vector_passes() {
     let file = file();
-    let _ = vector_file::for_each_case(&file.vector, |vector| match vector.input.setup {
+    let _ = vector_file::for_each_case(&file.vector, run_vector)
+        .expect("the vector suite contains cases");
+}
+
+fn run_vector(vector: &Vector) {
+    match vector.input.setup {
         Setup::ShaftView
         | Setup::LinesEnd
         | Setup::LinesHeld
@@ -343,8 +348,7 @@ fn every_vector_passes() {
         Setup::SealEntrance | Setup::RunBlockScripts | Setup::OrdinaryVersion => {
             run_door(vector);
         }
-    })
-    .expect("the vector suite contains cases");
+    }
 }
 
 #[derive(Deserialize)]
