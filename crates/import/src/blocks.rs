@@ -256,11 +256,11 @@ impl Places {
     }
 
     fn script_positions(&self, id: ReactionId, script: Script) -> Option<&Vec<Vec<u16>>> {
-        let scripts = self.positions.get(usize::from(id.0))?;
+        let [broken, revealed, touched] = self.positions.get(usize::from(id.0))?;
         Some(match script {
-            Script::Broken => &scripts[0],
-            Script::Revealed => &scripts[1],
-            Script::Touched => &scripts[2],
+            Script::Broken => broken,
+            Script::Revealed => revealed,
+            Script::Touched => touched,
         })
     }
 
@@ -344,7 +344,20 @@ fn first_wait(read: Reader<'_>, source: Option<u16>) -> Result<Frames, Refused> 
     }
 }
 
-fn script(read: Reader<'_>, at: u16) -> Result<(Program<Blocks>, Vec<Vec<u16>>), Refused> {
+#[derive(Debug, PartialEq, Eq)]
+struct ImportedScript {
+    positions: Vec<Vec<u16>>,
+    program: Program<Blocks>,
+}
+
+impl ImportedScript {
+    const EMPTY: Self = Self {
+        program: Program(Vec::new()),
+        positions: Vec::new(),
+    };
+}
+
+fn script(read: Reader<'_>, at: u16) -> Result<ImportedScript, Refused> {
     let mut steps = Vec::new();
     let mut positions = Vec::new();
     let mut leading = Vec::new();
@@ -382,7 +395,10 @@ fn script(read: Reader<'_>, at: u16) -> Result<(Program<Blocks>, Vec<Vec<u16>>),
         steps.push(step);
         positions.push(core::mem::take(&mut leading));
         if end {
-            return Ok((Program(steps), positions));
+            return Ok(ImportedScript {
+                program: Program(steps),
+                positions,
+            });
         }
         cursor = cursor.wrapping_add(length);
     }
@@ -543,20 +559,21 @@ pub fn load_with_places(rom: Lorom<'_>) -> Result<(Reactions, Places), Refused> 
             let record_reader = read.record(&name);
             script(record_reader, list(record_reader, plm)?)
         };
-        let (broken, broken_at) = read_script("broken", entry.plm)?;
-        let (touched, touched_at) = match entry.touched {
+        let broken = read_script("broken", entry.plm)?;
+        let touched = match entry.touched {
             Some(plm) => read_script("touched", plm)?,
-            None => (Program(Vec::new()), Vec::new()),
+            None => ImportedScript::EMPTY,
         };
-        let (revealed, revealed_at) = match entry.revealed {
-            Revealed::None => (Program(Vec::new()), Vec::new()),
+        let revealed = match entry.revealed {
+            Revealed::None => ImportedScript::EMPTY,
             Revealed::Plm(plm) => read_script("revealed", plm)?,
             Revealed::List(at) => {
                 let name = format!("{} revealed", entry.name);
                 script(read.record(&name), at)?
             }
         };
-        if entry.setup.family == Family::Bomb && !matches!(broken.0.first(), Some(Step::Signal(_)))
+        if entry.setup.family == Family::Bomb
+            && !matches!(broken.program.0.first(), Some(Step::Signal(_)))
         {
             return Err(read.refused(Why::Layout));
         }
@@ -568,9 +585,9 @@ pub fn load_with_places(rom: Lorom<'_>) -> Result<(Reactions, Places), Refused> 
             None => None,
         };
         let mut scripts = EnumMap::from_fn(|_| Program(Vec::new()));
-        scripts[Script::Broken] = broken;
-        scripts[Script::Revealed] = revealed;
-        scripts[Script::Touched] = touched;
+        scripts[Script::Broken] = broken.program;
+        scripts[Script::Revealed] = revealed.program;
+        scripts[Script::Touched] = touched.program;
         let rows = Rows {
             family: entry.setup.family,
             whole_look,
@@ -589,7 +606,9 @@ pub fn load_with_places(rom: Lorom<'_>) -> Result<(Reactions, Places), Refused> 
             name: entry.name.to_owned(),
             rows: admitted,
         });
-        places.positions.push([broken_at, revealed_at, touched_at]);
+        places
+            .positions
+            .push([broken.positions, revealed.positions, touched.positions]);
     }
     Ok((Reactions::new(all, tables), places))
 }

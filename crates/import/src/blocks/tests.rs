@@ -36,7 +36,7 @@ fn invented() -> Vec<u8> {
 #[test]
 fn a_list_reads_as_its_steps_its_go_to_followed() {
     let image = invented();
-    let (steps, positions) =
+    let ImportedScript { program, positions } =
         script(Reader::new(Lorom::new(&image), "test block script"), 0x9000).unwrap();
     let picture = |index| Picture::new(index).unwrap();
     let pattern = Vec::from([
@@ -76,7 +76,7 @@ fn a_list_reads_as_its_steps_its_go_to_followed() {
         },
     ]);
     assert_eq!(
-        steps.0,
+        program.0,
         [
             Step::Show {
                 shows: pattern,
