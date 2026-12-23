@@ -177,20 +177,31 @@ impl SavedSlots {
     }
 
     fn pool(&self) -> EffectSlots {
-        let mut places = *EffectSlots::default().places();
-        for (index, place) in places.iter_mut().enumerate() {
-            *place = self
-                .occupied
+        let places = core::array::from_fn(|index| {
+            self.occupied
                 .iter()
                 .rev()
                 .find(|(slot, _)| *slot == index)
-                .map(|(_, effect)| *effect);
-        }
+                .map(|(_, effect)| *effect)
+        });
         EffectSlots::from(places)
     }
 }
 
-type Turn = (EffectSlots, Vec<FigureRequest>);
+#[derive(PartialEq, Eq)]
+struct Turn {
+    pool: EffectSlots,
+    drawn: Vec<FigureRequest>,
+}
+
+impl core::fmt::Debug for Turn {
+    fn fmt(&self, out: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        out.debug_tuple("")
+            .field(&self.pool)
+            .field(&self.drawn)
+            .finish()
+    }
+}
 
 fn continuation(mut pool: EffectSlots, clips: &EffectClips) -> Vec<Turn> {
     [0, 0, 100, 100, 100, 100]
@@ -201,7 +212,10 @@ fn continuation(mut pool: EffectSlots, clips: &EffectClips) -> Vec<Turn> {
             let drawn = pool
                 .pictures(DrawView(view), Displacement { dx: 0, dy: 0 }, clips)
                 .collect();
-            (pool.clone(), drawn)
+            Turn {
+                pool: pool.clone(),
+                drawn,
+            }
         })
         .collect()
 }
@@ -241,7 +255,7 @@ fn mixed_slot_admission_witness() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(continuation(restored, &clips), uninterrupted);
     let figures: Vec<Vec<u16>> = uninterrupted
         .iter()
-        .map(|(_, drawn)| drawn.iter().map(|request| request.figure.0).collect())
+        .map(|turn| turn.drawn.iter().map(|request| request.figure.0).collect())
         .collect();
     assert_eq!(
         figures,
