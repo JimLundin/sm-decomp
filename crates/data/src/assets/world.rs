@@ -179,6 +179,33 @@ impl Room {
             })
     }
 
+    fn validate_sheets(&self, sheets: &EnemySheets) -> Result<(), Inconsistent> {
+        for source in self.enemy_tile_sources() {
+            let _ = sheets
+                .get(&source)
+                .ok_or(Inconsistent::MissingEnemySheet(self.id, source))?;
+        }
+        Ok(())
+    }
+
+    fn validate_footprints(&self) -> Result<(), Inconsistent> {
+        let last_version = self.conditional.len();
+        let invalid = Inconsistent::DoorFootprint(self.id);
+        match self
+            .doors
+            .iter()
+            .flat_map(|door| &door.footprint)
+            .find(|cell| cell.version > last_version)
+        {
+            Some(_) => Err(invalid),
+            None => Ok(()),
+        }?;
+        for version in 0..=last_version {
+            let _ = self.level(version).ok_or(invalid)?;
+        }
+        Ok(())
+    }
+
     #[must_use]
     pub fn level(&self, version: usize) -> Option<Vec<Block>> {
         let mut level = self.version(version)?.level.clone();
@@ -260,44 +287,39 @@ impl World {
             doorways,
             enemy_sheets,
         } = self;
-        if let Some(id) = repeated(rooms, |room| room.id) {
-            return Err(Inconsistent::RepeatedRoom(id));
+        match repeated(rooms, |room| room.id) {
+            Some(id) => Err(Inconsistent::RepeatedRoom(id)),
+            None => Ok(()),
+        }?;
+        match repeated(doorways, |doorway| doorway.id) {
+            Some(id) => Err(Inconsistent::RepeatedDoorway(id)),
+            None => Ok(()),
+        }?;
+        for room in rooms {
+            let _ = u16::try_from(room.doors.len().saturating_sub(1))
+                .map_err(|_| Inconsistent::DoorCapacity(room.id))?;
         }
-        if let Some(id) = repeated(doorways, |doorway| doorway.id) {
-            return Err(Inconsistent::RepeatedDoorway(id));
+        for room in rooms {
+            self.validate_doorways(room)?;
         }
-        if let Some(room) = rooms
-            .iter()
-            .find(|room| u16::try_from(room.doors.len().saturating_sub(1)).is_err())
-        {
-            return Err(Inconsistent::DoorCapacity(room.id));
+        for room in rooms {
+            room.validate_footprints()?;
         }
-        let held = |id: DoorwayId| doorways.iter().any(|doorway| doorway.id == id);
-        let missing = rooms.iter().find(|room| {
-            room.doors
-                .iter()
-                .any(|door| matches!(door.exit, Door::To(id) if !held(id)))
+        for room in rooms {
+            room.validate_sheets(enemy_sheets)?;
+        }
+        Ok(())
+    }
+
+    fn validate_doorways(&self, room: &Room) -> Result<(), Inconsistent> {
+        let entrances = room.doors.iter().filter_map(|door| match door.exit {
+            Door::To(id) => Some(id),
+            Door::Nowhere => None,
         });
-        if let Some(room) = missing {
-            return Err(Inconsistent::MissingDoorway(room.id));
-        }
-        if let Some(room) = rooms.iter().find(|room| {
-            room.doors
-                .iter()
-                .flat_map(|door| &door.footprint)
-                .any(|cell| cell.version > room.conditional.len())
-                || (0..=room.conditional.len()).any(|version| room.level(version).is_none())
-        }) {
-            return Err(Inconsistent::DoorFootprint(room.id));
-        }
-        let missing_sheet = rooms.iter().find_map(|room| {
-            let source = room
-                .enemy_tile_sources()
-                .find(|source| !enemy_sheets.contains_key(source))?;
-            Some(Inconsistent::MissingEnemySheet(room.id, source))
-        });
-        if let Some(error) = missing_sheet {
-            return Err(error);
+        for id in entrances {
+            let _ = self
+                .doorway(id)
+                .ok_or(Inconsistent::MissingDoorway(room.id))?;
         }
         Ok(())
     }
