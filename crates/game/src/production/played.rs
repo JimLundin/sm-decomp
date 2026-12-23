@@ -148,7 +148,7 @@ fn serialize_track<S: serde::Serializer>(
     track
         .borrow()
         .as_ref()
-        .map(<[_; data::assets::shaft::ROTATION_SAMPLES]>::as_slice)
+        .map(shaft::Track::as_slice)
         .serialize(serializer)
 }
 
