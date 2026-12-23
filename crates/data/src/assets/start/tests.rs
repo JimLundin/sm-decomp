@@ -1,4 +1,4 @@
-use super::*;
+use super::{Area, InvalidContent, NamedStart, RoomId, StartKey, StartPlace, Starts};
 use crate::assets::world::rooms::{CERES_ELEVATOR_ROOM, FALLING_TILE_ROOM};
 
 fn place(area: Area, number: u16, room: Option<RoomId>) -> StartPlace {
