@@ -1411,16 +1411,24 @@ impl<'a> Run<'a> {
                 (expected, actual),
             )?;
         }
-        shaft_dust::observations(self, frame, (expected, actual))?;
-        ridley_ribs::compare(*frame, (live.state, &live.video.video), (expected, actual))?;
-        expected.push(play_time::observation(play_time::read(&current.wram)?));
-        actual.push(play_time::observation(live.state.play_time));
-        compare(expected, actual).map_err(|fault| comparison_failure(cut, fault))?;
+        shaft_dust::observations(self, frame, fields)?;
+        let ObservationLanes {
+            expected: recorded,
+            actual: produced,
+        } = fields;
+        ridley_ribs::compare(
+            *frame,
+            (live.state, &live.video.video),
+            (recorded, produced),
+        )?;
+        recorded.push(play_time::observation(play_time::read(&current.wram)?));
+        produced.push(play_time::observation(live.state.play_time));
+        compare(recorded, produced).map_err(|fault| comparison_failure(cut, fault))?;
         samus_picture::compare(
             frame,
             &live.video.video,
             outputs.samus_body.clone(),
-            expected,
+            recorded,
         )?;
         Ok(())
     }

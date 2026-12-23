@@ -5,7 +5,12 @@ use oracle_record::FrameRecord;
 use player::appearance::DustLook;
 
 use super::{PictureScope, Run};
-use crate::replay::{compare::Observation, data_failure, result::Outcome, sprites::oam_bytes};
+use crate::replay::{
+    compare::{Observation, ObservationLanes},
+    data_failure,
+    result::Outcome,
+    sprites::oam_bytes,
+};
 
 use super::shaft_native::word;
 
@@ -22,6 +27,14 @@ const WALL_JUMP_DUST: u16 = 6;
 const HIDDEN_Y: u8 = 240;
 const LOW_BYTES: usize = OAM_SPRITES * 4;
 const PREPARED_OAM: Range<usize> = 0x0370..0x0590;
+
+#[derive(serde::Serialize)]
+struct DustObservation {
+    x: u16,
+    y: u16,
+    look: DustLook,
+    visits_left: u16,
+}
 
 fn expected(
     record: &FrameRecord,
@@ -44,12 +57,12 @@ fn expected(
                     ));
                 }
             };
-            Some((
-                word(record, SLOT_3_X)?,
-                word(record, SLOT_3_Y)?,
-                selected,
-                word(record, SLOT_3_CLOCK)?,
-            ))
+            Some(DustObservation {
+                x: word(record, SLOT_3_X)?,
+                y: word(record, SLOT_3_Y)?,
+                look: selected,
+                visits_left: word(record, SLOT_3_CLOCK)?,
+            })
         }
         _ => {
             return Err(data_failure(
@@ -65,28 +78,28 @@ fn expected(
         .ok_or_else(|| data_failure(Some(record.index), "native prepared dust OAM"))?;
     let published = picture(PUBLISHED, &record.oam, looks)
         .ok_or_else(|| data_failure(Some(record.index), "native published dust OAM"))?;
-    Ok([state_observation(state)?, prepared, published])
+    Ok([Observation::encoded(STATE, &state)?, prepared, published])
 }
 
 fn actual(run: &Run<'_>, looks: &[SpriteAttributes; 4]) -> Result<[Observation; 3], Outcome> {
-    let state = run.view()?.state.samus.appearance.dust.map(|dust| {
-        (
-            dust.centre.x.0,
-            dust.centre.y.0,
-            dust.look,
-            dust.visits_left.get(),
-        )
-    });
+    let state = run
+        .view()?
+        .state
+        .samus
+        .appearance
+        .dust
+        .map(|dust| DustObservation {
+            x: dust.centre.x.0,
+            y: dust.centre.y.0,
+            look: dust.look,
+            visits_left: dust.visits_left.get(),
+        });
     let video = &run.view()?.video.video;
     let prepared = picture(PREPARED, &oam_bytes(&video.batch.oam), looks)
         .ok_or_else(|| data_failure(None, "produced prepared dust OAM"))?;
     let published = picture(PUBLISHED, &oam_bytes(&video.memory.oam), looks)
         .ok_or_else(|| data_failure(None, "produced published dust OAM"))?;
-    Ok([state_observation(state)?, prepared, published])
-}
-
-fn state_observation(state: Option<(u16, u16, DustLook, u16)>) -> Result<Observation, Outcome> {
-    Observation::encoded(STATE, &state)
+    Ok([Observation::encoded(STATE, &state)?, prepared, published])
 }
 
 fn picture(field: &str, bytes: &[u8], looks: &[SpriteAttributes; 4]) -> Option<Observation> {
@@ -114,7 +127,10 @@ fn picture(field: &str, bytes: &[u8], looks: &[SpriteAttributes; 4]) -> Option<O
 pub(crate) fn observations(
     run: &Run<'_>,
     frame: &super::Frame<'_>,
-    (native, written): (&mut Vec<Observation>, &mut Vec<Observation>),
+    ObservationLanes {
+        expected: native,
+        actual: written,
+    }: &mut ObservationLanes<Vec<Observation>>,
 ) -> Result<(), Outcome> {
     let trace = frame.witnesses.shaft()?;
     if trace.elevator.contains(frame.place) {
