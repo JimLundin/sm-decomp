@@ -2,7 +2,7 @@ use super::{
     BlockCell, BlockLook, Cell, ExposureTarget, LayerUploads, LevelUploads, LineAxis, PlacedLine,
     TilemapPart, UploadRequests, Video, VramWord, commit_exposures, expose,
 };
-use crate::state::video::{ColumnUpload, RowUpload};
+use crate::state::video::{ColumnUpload, NmiBatch, Registers, RowUpload, VideoMemory};
 
 fn entry(word: u16) -> Cell {
     data::assets::art::Cell::from_tilemap_word(word)
@@ -96,9 +96,23 @@ fn a_row_goes_along_the_tilemap_and_its_bottom_half_is_20h_on() {
 
 #[test]
 fn later_bg2_lines_win_when_both_layers_target_the_same_cells() {
-    let mut video = Video::default();
-    video.batch.level.bg1.column = column(64, 0);
-    video.batch.level.bg2.column = column(60, 4);
+    let mut video = Video::seeded(
+        VideoMemory::default(),
+        Registers::default(),
+        NmiBatch {
+            level: LevelUploads {
+                bg1: LayerUploads {
+                    column: column(64, 0),
+                    ..LayerUploads::default()
+                },
+                bg2: LayerUploads {
+                    column: column(60, 4),
+                    ..LayerUploads::default()
+                },
+            },
+            ..NmiBatch::default()
+        },
+    );
     video.batch.level.bg2.column.left[0] = entry(0x153);
     commit_exposures(&mut video);
     assert_eq!(vram(&video, 0x5010, 1), [0x153]);
