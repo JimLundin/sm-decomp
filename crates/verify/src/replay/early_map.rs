@@ -66,12 +66,14 @@ impl Expectations {
     ) -> Result<Vec<Observation>, Outcome> {
         let mut fields = map_actual(&state.hud, [position.x.0, position.y.0], cut)?;
         if cut == self.captured.required_carried_owner_cut {
-            fields.extend(carry(CompletedOwners {
-                movement: &state.samus.movement,
-                appearance: state.samus.appearance.animation,
-                playing: state.samus.figure,
-                camera: state.camera,
-            })?);
+            fields.extend(carry(
+                &state.samus.movement,
+                CompletedPicture {
+                    appearance: state.samus.appearance.animation,
+                    playing: state.samus.figure,
+                    camera: state.camera,
+                },
+            )?);
         }
         Ok(fields)
     }
@@ -119,12 +121,14 @@ impl Expectations {
         }
         let drawn = appearance::running_animation(&record.wram, &content.appearance)?;
         let camera = camera::seed(&record.wram)?;
-        let carry = carry(CompletedOwners {
-            movement: &movement,
-            appearance: drawn.animation,
-            playing: drawn.figure,
-            camera,
-        })?;
+        let carry = carry(
+            &movement,
+            CompletedPicture {
+                appearance: drawn.animation,
+                playing: drawn.figure,
+                camera,
+            },
+        )?;
         Ok(Self { captured, carry })
     }
 
@@ -195,20 +199,19 @@ fn map_observations(
     ]
 }
 
-struct CompletedOwners<'a> {
-    movement: &'a player::movement::Samus,
+struct CompletedPicture {
     appearance: player::appearance::Animation,
     playing: player::appearance::Figure,
     camera: ::camera::Camera,
 }
 
 fn carry(
-    CompletedOwners {
-        movement,
+    movement: &player::movement::Samus,
+    CompletedPicture {
         appearance,
         playing,
         camera,
-    }: CompletedOwners<'_>,
+    }: CompletedPicture,
 ) -> Result<Vec<Observation>, Outcome> {
     let movement_observation =
         ordinary::state_observation("movement.ordinary-completion", movement)?;
