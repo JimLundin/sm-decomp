@@ -40,7 +40,6 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let mut stimuli = Inputs::new(&records.seed, first)?;
     let native = expected::Expectations::new(rom)?;
     let mut expected = Vec::new();
-    let mut last_turn = None;
     intro_sources::visit(records, segments, cuts.clone(), |cut, prior, current| {
         let phase = if cut == first {
             inputs::CutPhase::Setup
@@ -48,17 +47,17 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
             inputs::CutPhase::Ongoing
         };
         let timing = inputs::timing(prior, current, cut, phase)?;
-        let previous = last_turn.as_ref().unwrap_or(prior);
-        let (observations, reached) = native.read_record(prior, current, cut)?;
+        let record = native.read_record(prior, current, cut)?;
         stimuli.read(
-            inputs::ActorTurn { previous, current },
-            timing,
-            (cut, reached),
+            prior,
+            current,
+            inputs::CutReading {
+                cut,
+                timing,
+                reached: record.reached,
+            },
         )?;
-        expected.push(observations);
-        if timing.takes_turn() {
-            last_turn = Some(current.clone());
-        }
+        expected.push(record.observations);
         Ok(())
     })?;
 
@@ -195,7 +194,10 @@ fn an_observed_actor_turn_survives_a_held_input_clock() -> Result<(), Outcome> {
     );
     let rom = Rom::new(std::fs::read(&sources.rom).unwrap()).unwrap();
     let native = expected::Expectations::new(rom.lorom()).unwrap();
-    let (receipt, _) = native.read_record(&pending, &current, first_turn).unwrap();
+    let receipt = native
+        .read_record(&pending, &current, first_turn)
+        .unwrap()
+        .observations;
     let turn = Observation::encoded("flashback.turn", &actors::clock::Participation::Ran)?;
     assert!(receipt.fields.contains(&turn));
     Ok(())

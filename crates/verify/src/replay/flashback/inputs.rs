@@ -106,10 +106,10 @@ struct Input {
     camera: Option<Pair<Px>>,
 }
 
-#[derive(Clone, Copy)]
-pub(crate) struct ActorTurn<'a> {
-    pub previous: &'a FrameRecord,
-    pub current: &'a FrameRecord,
+pub(super) struct CutReading {
+    pub cut: u64,
+    pub timing: Timing,
+    pub reached: Option<Reached>,
 }
 
 struct RecordedCut {
@@ -119,6 +119,7 @@ struct RecordedCut {
 
 pub(crate) struct Inputs {
     background_y: RoomBackgroundY,
+    last_actor: Option<MissileHistory>,
     tape: CutTape<RecordedCut>,
 }
 
@@ -133,17 +134,21 @@ impl Inputs {
         }
         Ok(Self {
             background_y: RoomBackgroundY(word(handoff, 0x1997).cast_signed()),
+            last_actor: None,
             tape: CutTape::new(first, Vec::new()),
         })
     }
 
     pub(super) fn read(
         &mut self,
-        records: ActorTurn<'_>,
-        timing: Timing,
-        (cut, reached): (u64, Option<Reached>),
+        previous: &FrameRecord,
+        current: &FrameRecord,
+        CutReading {
+            cut,
+            timing,
+            reached,
+        }: CutReading,
     ) -> Result<(), Outcome> {
-        let ActorTurn { previous, current } = records;
         let work = match timing.permission {
             Permission::Start => Work::Start(self.background_y),
             Permission::Actor => Work::Turn {
@@ -159,7 +164,10 @@ impl Inputs {
                 },
                 play: RoomPlay {
                     samus_x: Wrapping(word(current, SAMUS_X)),
-                    shots: missiles(previous, current, cut)?,
+                    shots: match &self.last_actor {
+                        Some(history) => missiles(history, current, cut)?,
+                        None => missiles(&MissileHistory::read(previous), current, cut)?,
+                    },
                 },
             },
             Permission::Held => Work::Held,
@@ -175,6 +183,9 @@ impl Inputs {
             input: Input { work, camera },
             reached,
         });
+        if timing.takes_turn() {
+            self.last_actor = Some(MissileHistory::read(current));
+        }
         Ok(())
     }
 
@@ -223,74 +234,124 @@ struct MissileMotion {
     velocity: i32,
 }
 
+enum RecordedMotion {
+    Other,
+    Misaligned,
+    Flight { x: u32, velocity: i32 },
+}
+
+struct RecordedMissile {
+    id: ShotId,
+    damage: u16,
+    motion: RecordedMotion,
+}
+
+impl RecordedMissile {
+    fn read(record: &FrameRecord, id: ShotId) -> Self {
+        let ShotId(number) = id;
+        let slot = usize::from(number).saturating_mul(2);
+        let damage = word(record, SHOT_DAMAGE.saturating_add(slot));
+        let kind = word(record, SHOT_TYPE.saturating_add(slot)) & SHOT_KIND;
+        let motion = match kind {
+            MISSILE => missile_motion(record, slot),
+            _ => RecordedMotion::Other,
+        };
+        Self { id, damage, motion }
+    }
+
+    fn motion(&self, cut: u64) -> Result<Option<MissileMotion>, Outcome> {
+        match self.motion {
+            RecordedMotion::Other => Ok(None),
+            RecordedMotion::Misaligned => Err(data_failure(
+                Some(cut),
+                "flashback missile candidate alignment",
+            )),
+            RecordedMotion::Flight { x, velocity } => Ok(Some(MissileMotion { x, velocity })),
+        }
+    }
+}
+
+fn missile_motion(record: &FrameRecord, slot: usize) -> RecordedMotion {
+    match word(record, SHOT_HEADING.saturating_add(slot)) & 15 {
+        7 => {
+            let velocity = word(record, SHOT_VELOCITY.saturating_add(slot)).cast_signed();
+            RecordedMotion::Flight {
+                x: centre(record, slot),
+                velocity: i32::from(velocity).wrapping_sub(80),
+            }
+        }
+        _ => RecordedMotion::Misaligned,
+    }
+}
+
+const SHOTS: [ShotId; 5] = [ShotId(0), ShotId(1), ShotId(2), ShotId(3), ShotId(4)];
+
+struct MissileHistory {
+    stock: u16,
+    pose: u16,
+    x: u16,
+    shots: [RecordedMissile; 5],
+}
+
+impl MissileHistory {
+    fn read(record: &FrameRecord) -> Self {
+        Self {
+            stock: word(record, MISSILES),
+            pose: word(record, SAMUS_POSE),
+            x: word(record, SAMUS_X),
+            shots: SHOTS.map(|id| RecordedMissile::read(record, id)),
+        }
+    }
+}
+
 fn missiles(
-    previous: &FrameRecord,
+    history: &MissileHistory,
     current: &FrameRecord,
     cut: u64,
 ) -> Result<Vec<ShotCandidate>, Outcome> {
     let bad = || data_failure(Some(cut), "flashback missile candidate alignment");
-    let debit = word(previous, MISSILES)
+    let debit = history
+        .stock
         .checked_sub(word(current, MISSILES))
         .ok_or_else(bad)?;
     let born = match debit {
         0 => None,
-        1 if word(previous, SAMUS_POSE) == 2 => Some(
-            (0..5_u8)
-                .find(|&slot| {
-                    word(
-                        previous,
-                        SHOT_DAMAGE.saturating_add(usize::from(slot).saturating_mul(2)),
-                    ) == 0
-                })
-                .ok_or_else(bad)?,
+        1 if history.pose == 2 => Some(
+            history
+                .shots
+                .iter()
+                .find(|shot| shot.damage == 0)
+                .ok_or_else(bad)?
+                .id,
         ),
         _ => return Err(bad()),
     };
     let mut shots = Vec::new();
-    for id in (0..5_u8).rev() {
-        let slot = usize::from(id).saturating_mul(2);
+    for prior in history.shots.iter().rev() {
+        let id = prior.id;
         let candidate = if born == Some(id) {
             Some(MissileMotion {
-                x: u32::from(word(previous, SAMUS_X).wrapping_sub(11)) << 16,
+                x: u32::from(history.x.wrapping_sub(11)) << 16,
                 velocity: -256,
             })
         } else {
-            earlier_missile(previous, slot, cut)?
+            prior.motion(cut)?
         };
         let Some(MissileMotion { x, velocity }) = candidate else {
             continue;
         };
         let next_x = x.wrapping_add_signed(velocity << 8);
+        let ShotId(number) = id;
+        let slot = usize::from(number).saturating_mul(2);
         if next_x != centre(current, slot) {
             return Err(bad());
         }
         let [_, _, lo, hi] = next_x.to_le_bytes();
         shots.push(ShotCandidate {
-            id: ShotId(id),
+            id,
             kind: ShotKind::Missile,
             x: Wrapping(u16::from_le_bytes([lo, hi])),
         });
     }
     Ok(shots)
-}
-
-fn earlier_missile(
-    record: &FrameRecord,
-    slot: usize,
-    cut: u64,
-) -> Result<Option<MissileMotion>, Outcome> {
-    if word(record, SHOT_TYPE.saturating_add(slot)) & SHOT_KIND != MISSILE {
-        return Ok(None);
-    }
-    if word(record, SHOT_HEADING.saturating_add(slot)) & 15 != 7 {
-        return Err(data_failure(
-            Some(cut),
-            "flashback missile candidate alignment",
-        ));
-    }
-    let velocity = word(record, SHOT_VELOCITY.saturating_add(slot)).cast_signed();
-    Ok(Some(MissileMotion {
-        x: centre(record, slot),
-        velocity: i32::from(velocity).wrapping_sub(80),
-    }))
 }

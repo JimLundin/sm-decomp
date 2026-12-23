@@ -54,6 +54,11 @@ const RING_IMAGES: [u16; 7] = [0x8c8d, 0x8ca3, 0x8cb9, 0x8ca3, 0x8c8d, 0x8ca3, 0
 const SMALL_IMAGES: [u16; 8] = [0, 0x97f7, 0x97fe, 0x9805, 0x981b, 0x9831, 0x9847, 0];
 const LARGE_IMAGES: [u16; 8] = [0, 0x985d, 0x9864, 0x987a, 0x9890, 0x98a6, 0x98bc, 0];
 
+pub(super) struct CutReading {
+    pub observations: ExpectedCut,
+    pub reached: Option<Reached>,
+}
+
 #[derive(Clone)]
 pub(crate) struct Expectations {
     encounter_tiles: BTreeSet<u16>,
@@ -87,7 +92,7 @@ impl Expectations {
         previous: &FrameRecord,
         current: &FrameRecord,
         cut: u64,
-    ) -> Result<(ExpectedCut, Option<Reached>), Outcome> {
+    ) -> Result<CutReading, Outcome> {
         let bad = || data_failure(Some(cut), "flashback encounter record");
         let start = pending_start(current);
         let observed = decode(current, start).ok_or_else(bad)?;
@@ -129,8 +134,8 @@ impl Expectations {
         };
         fields.push(oam(drawing.as_deref())?);
         fields.push(background(y)?);
-        Ok((
-            ExpectedCut {
+        Ok(CutReading {
+            observations: ExpectedCut {
                 semantic_count: semantics.len(),
                 output_count: fields.len().saturating_sub(semantics.len()),
                 fields,
@@ -138,7 +143,7 @@ impl Expectations {
                 replies: 0,
             },
             reached,
-        ))
+        })
     }
 
     pub(crate) fn oam(&self, oam: &[u8]) -> Option<Vec<u8>> {

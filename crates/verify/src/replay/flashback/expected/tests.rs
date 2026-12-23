@@ -17,15 +17,17 @@ fn first_flash_compares_exposed_obj_rgb() {
     let row = super::super::colours::FLASH_CGRAM;
     current.cgram[row] ^= 1;
     current.cgram[row + UNFETCHED] ^= 1;
-    let (benign, _) = reader
+    let benign = reader
         .read_record(&previous, &current, FIRST_FLASH)
-        .unwrap();
+        .unwrap()
+        .observations;
     crate::replay::compared(FIRST_FLASH, &benign.fields, &actual).unwrap();
 
     current.cgram[row + FIRST_USED] ^= 1;
-    let (visible, _) = reader
+    let visible = reader
         .read_record(&previous, &current, FIRST_FLASH)
-        .unwrap();
+        .unwrap()
+        .observations;
     assert_eq!(
         crate::replay::compared(FIRST_FLASH, &visible.fields, &actual),
         Err(crate::replay::Outcome::Difference {
