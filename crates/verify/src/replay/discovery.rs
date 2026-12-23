@@ -233,12 +233,15 @@ impl Played {
         records: NativeCut<'_>,
         encounter: (Option<&DiscoveryState>, Option<&Discovery>),
         end: CutEnd,
-    ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+    ) -> Result<super::compare::ObservationLanes<Vec<Observation>>, Outcome> {
         let NativeCut { previous, current } = records;
         if room_in_front(previous)? != Some(Start::Discovery)
             && room_in_front(current)? != Some(Start::Discovery)
         {
-            return Ok((Vec::new(), Vec::new()));
+            return Ok(super::compare::ObservationLanes {
+                expected: Vec::new(),
+                actual: Vec::new(),
+            });
         }
         let expected = self
             .0
@@ -246,14 +249,17 @@ impl Played {
             .ok_or_else(|| data_failure(None, "played discovery native observations"))?
             .fields()?;
         if matches!(end, CutEnd::Unfinished) {
-            return Ok((Vec::new(), Vec::new()));
+            return Ok(super::compare::ObservationLanes {
+                expected: Vec::new(),
+                actual: Vec::new(),
+            });
         }
         let (state, scene) = encounter;
         let dormant = DiscoveryState::dormant();
         let actual = observations::state(state.unwrap_or(&dormant), scene.map(Discovery::scene))
             .ok_or_else(|| data_failure(None, "played discovery picture position"))?
             .fields()?;
-        Ok((expected, actual))
+        Ok(super::compare::ObservationLanes { expected, actual })
     }
 }
 

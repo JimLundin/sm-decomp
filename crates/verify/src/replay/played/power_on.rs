@@ -854,7 +854,7 @@ impl Run {
         let opening = crate::replay::intro_rooms::opening_fields(actors, &record.wram)?;
         pairs.expected.extend(opening.expected);
         pairs.actual.extend(opening.actual);
-        let (expected_scene, actual_scene) = self
+        let discovery = self
             .discovery_observations
             .compared(
                 crate::replay::discovery::NativeCut {
@@ -873,8 +873,8 @@ impl Run {
                 observed.ending,
             )
             .map_err(|outcome| super::at(cut, outcome))?;
-        pairs.expected.extend(expected_scene);
-        pairs.actual.extend(actual_scene);
+        pairs.expected.extend(discovery.expected);
+        pairs.actual.extend(discovery.actual);
         self.compare_weapons(intro_frame, observed, &mut pairs)?;
         Ok(pairs)
     }
