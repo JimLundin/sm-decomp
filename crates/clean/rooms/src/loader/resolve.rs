@@ -57,10 +57,6 @@ fn doorway(content: &LoaderContent, id: DoorwayId) -> Result<EnteredDoor, RoomLo
         .ok_or(RoomLoadRefusal::UnknownDoorway)
 }
 
-fn room(content: &LoaderContent, id: RoomId) -> Result<&RoomPlan, RoomLoadRefusal> {
-    content.rooms.get(&id).ok_or(RoomLoadRefusal::UnknownRoom)
-}
-
 fn tileset<'c>(
     content: &'c LoaderContent,
     plan: &VersionPlan,
@@ -135,7 +131,10 @@ impl<'c> RoomAndEntrance<'c> {
         let room_id = entered.room;
         Ok(Self {
             room_id,
-            room: room(content, room_id)?,
+            room: content
+                .rooms
+                .get(&room_id)
+                .ok_or(RoomLoadRefusal::UnknownRoom)?,
             doorway: Some(entered),
             place: None,
         })
@@ -162,7 +161,7 @@ impl<'c> RoomAndEntrance<'c> {
             Entrance::Place(_) => place.and_then(|placement| placement.doorway),
         };
         let entered = entered_by.map(|id| doorway(content, id)).transpose()?;
-        let room_plan = room(content, room_id)?;
+        let room_plan = plan.ok_or(RoomLoadRefusal::UnknownRoom)?;
         if matches!(entered, Some(door) if door.room != room_id) {
             return Err(RoomLoadRefusal::DoorwayIntoOtherRoom);
         }
