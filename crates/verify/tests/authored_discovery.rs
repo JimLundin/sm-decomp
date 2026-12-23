@@ -123,10 +123,17 @@ fn authored_hatches_share_production_admission_and_replay() {
             );
         };
         let surplus = last + 1;
-        let mut surplus_inputs = inputs.clone();
-        surplus_inputs.push(frame(surplus));
-        let mut surplus_expected = hatch.expected.clone();
-        surplus_expected.push(*hatch.expected.last().unwrap());
+        let surplus_inputs: Vec<Frame> = inputs
+            .iter()
+            .copied()
+            .chain(std::iter::once(frame(surplus)))
+            .collect();
+        let surplus_expected: Vec<HatchObservation> = hatch
+            .expected
+            .iter()
+            .copied()
+            .chain(std::iter::once(*hatch.expected.last().unwrap()))
+            .collect();
         check_error(
             surplus_inputs.clone(),
             &hatch.expected,
@@ -158,8 +165,15 @@ fn authored_hatches_share_production_admission_and_replay() {
 fn the_program_cannot_shorten_or_rewrite_the_expected_window() {
     let scenes = scenes().unwrap();
     let quick = &scenes.quick;
-    let mut wrong_reply = quick.expected.clone();
-    wrong_reply.last_mut().unwrap().reply = scenes::discovery::DiscoveryReply::Playing;
+    let (ending, earlier) = quick.expected.split_last().unwrap();
+    let wrong_reply: Vec<HatchObservation> = earlier
+        .iter()
+        .copied()
+        .chain(std::iter::once(HatchObservation {
+            reply: scenes::discovery::DiscoveryReply::Playing,
+            egg: ending.egg,
+        }))
+        .collect();
     assert_eq!(
         replay_hatch(
             scenes.scene(quick.clip.clone()).unwrap(),
