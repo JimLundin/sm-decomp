@@ -260,14 +260,10 @@ fn blocks(spec: &str) -> Vec<Block<'_>> {
             place = Place::Block;
         } else if text.starts_with('#') {
             place = Place::Outside;
-        } else if let Some((field, value)) = bullet(text)
-            && let Some(current) = block.as_deref_mut()
+        } else if let Some(current) = block.as_deref_mut()
+            && let Some(parsed) = bullet(line, text)
         {
-            current.bullets.push(Bullet {
-                field,
-                value: value.to_owned(),
-                line,
-            });
+            current.bullets.push(parsed);
             place = Place::Bullet;
         } else if let Some(open) = block.and_then(|current| current.bullets.last_mut())
             && place == Place::Bullet
@@ -313,10 +309,14 @@ impl Place {
     }
 }
 
-fn bullet(text: &str) -> Option<(&str, &str)> {
+fn bullet(line: usize, text: &str) -> Option<Bullet<'_>> {
     let (field, value) = text.strip_prefix("- ")?.split_once(':')?;
     if field.chars().all(|c| c.is_ascii_alphabetic()) {
-        Some((field, value.trim()))
+        Some(Bullet {
+            field,
+            value: value.trim().to_owned(),
+            line,
+        })
     } else {
         None
     }
