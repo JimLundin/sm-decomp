@@ -350,10 +350,9 @@ fn compare(root: &Path, lock: &Lock, recipe: Recipe) -> Result<Receipt, Box<dyn 
     } else {
         KnownCase::NotReproduced
     };
-    let criterion = if first_failure.is_none() {
-        Criterion::Satisfied
-    } else {
-        Criterion::Refused
+    let criterion = match first_failure {
+        None => Criterion::Satisfied,
+        Some(_) => Criterion::Refused,
     };
     Ok(Receipt {
         case: recipe.case,

@@ -194,14 +194,15 @@ pub(crate) fn actual(
         }
     }
     let held;
-    let descriptions = if let Some(observed) = output {
-        &observed.scene.draws
-    } else {
-        held = content
-            .scene
-            .held_draws(scene)
-            .map_err(|_| data_failure(None, "held station draws"))?;
-        &held
+    let descriptions = match output {
+        Some(observed) => &observed.scene.draws,
+        None => {
+            held = content
+                .scene
+                .held_draws(scene)
+                .map_err(|_| data_failure(None, "held station draws"))?;
+            &held
+        }
     };
     for draw in descriptions {
         let subject = drawing_id(draw, &content.scene)

@@ -88,10 +88,9 @@ fn recorded(record: &FrameRecord) -> Result<Recorded, Outcome> {
 }
 
 fn recorded_split(wram: &[u8]) -> Result<ViewSplit, Outcome> {
-    Ok(if active_program(wram, &[0xd939, 0xd945])?.is_some() {
-        ViewSplit::HudAbove(HUD_LINES)
-    } else {
-        ViewSplit::Unsplit
+    Ok(match active_program(wram, &[0xd939, 0xd945])? {
+        Some(_) => ViewSplit::HudAbove(HUD_LINES),
+        None => ViewSplit::Unsplit,
     })
 }
 
