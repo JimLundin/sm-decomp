@@ -627,33 +627,39 @@ fn check<T: PartialEq + core::fmt::Debug>(id: &str, field: &str, want: Option<T>
     }
 }
 
+fn room_pass(request: &Request) -> Option<&RoomPass> {
+    match request {
+        Request::RoomPass(pass) => Some(pass),
+        Request::StandAndLock
+        | Request::DisableShaftInterrupts
+        | Request::PrepareSpriteOnly
+        | Request::CaptureEscapeSave(_)
+        | Request::FinishSaveWrite
+        | Request::Music(_)
+        | Request::Effect(_)
+        | Request::PrepareStationExplosion(_)
+        | Request::DispatchExplosion(_) => None,
+    }
+}
+
 fn check_last_pass(id: &str, after: &Snapshot, requests: &[Request]) {
-    let passes: Vec<&RoomPass> = requests
-        .iter()
-        .filter_map(|request| {
-            if let Request::RoomPass(pass) = request {
-                Some(pass)
-            } else {
-                None
-            }
-        })
-        .collect();
-    let sum = |count: fn(&RoomPass) -> u8| -> u32 {
-        passes.iter().map(|pass| u32::from(count(pass))).sum()
-    };
+    let mut passes = requests.iter().filter_map(room_pass);
     check(
         id,
         "random_draws",
         after.random_draws,
-        &sum(|p| p.random_draws),
+        &passes
+            .clone()
+            .map(|pass| u32::from(pass.random_draws))
+            .sum(),
     );
     check(
         id,
         "play_frames",
         after.play_frames,
-        &sum(|p| p.play_frames),
+        &passes.clone().map(|pass| u32::from(pass.play_frames)).sum(),
     );
-    let Some(last) = passes.last() else {
+    let Some(last) = passes.next_back() else {
         assert!(
             after.clock.is_none() && after.hud.is_none(),
             "{id}: no room pass"
