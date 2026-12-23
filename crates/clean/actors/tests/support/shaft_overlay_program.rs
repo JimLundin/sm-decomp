@@ -431,8 +431,9 @@ fn place(row: &OverlayRow, trace: &OverlayTrace) -> StationActors {
         }
     );
     assert_eq!(overlay.map(|shown| shown.door_colours.colours), row.colours);
-    assert_eq!(reply.colours[0].over, sets.owners.of(DoorOwner::Doors));
-    assert_eq!(reply.colours[0].colours, sets.doors[row.colours.unwrap()].0);
+    let first_colour = reply.colours.first().expect("missing door-colour reply");
+    assert_eq!(first_colour.over, sets.owners.of(DoorOwner::Doors));
+    assert_eq!(first_colour.colours, sets.doors[row.colours.unwrap()].0);
     assert!(matches!(
         placement.actors.head(),
         Some(HeadActor::Overlay(_))
