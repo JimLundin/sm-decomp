@@ -77,7 +77,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let &first = window.cuts.start();
     let lock = super::read_lock(sources)?;
     let mut rows = open_rows(sources, &lock, window.row)?;
-    let (world, last) = carry_flight(sources, &mut rows, window.origin)?;
+    let CarriedFlight { world, last } = carry_flight(sources, &mut rows, window.origin)?;
     let graphics = super::cartridge::load(&sources.rom)?
         .ceres
         .graphics
@@ -113,10 +113,13 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     })
 }
 
-fn flight_origin(
-    rows: &mut Rows<'_>,
-    departure: u64,
-) -> Result<(u64, FrameRecord, ExploredMap), Outcome> {
+struct FlightOrigin {
+    cut: u64,
+    record: FrameRecord,
+    crateria: ExploredMap,
+}
+
+fn flight_origin(rows: &mut Rows<'_>, departure: u64) -> Result<FlightOrigin, Outcome> {
     let mut previous = rows.record(0)?;
     let mut crateria = None;
     for cut in 1..=departure {
@@ -131,7 +134,11 @@ fn flight_origin(
         {
             let region =
                 crateria.ok_or_else(|| data_failure(Some(cut), "landing prior shaft map"))?;
-            return Ok((cut, current, region));
+            return Ok(FlightOrigin {
+                cut,
+                record: current,
+                crateria: region,
+            });
         }
         previous = current;
     }
@@ -141,12 +148,21 @@ fn flight_origin(
     ))
 }
 
+struct CarriedFlight {
+    world: game::State,
+    last: FrameRecord,
+}
+
 fn carry_flight(
     sources: &Sources,
     rows: &mut Rows<'_>,
     departure: u64,
-) -> Result<(game::State, FrameRecord), Outcome> {
-    let (seed, mut last, crateria) = flight_origin(rows, departure)?;
+) -> Result<CarriedFlight, Outcome> {
+    let FlightOrigin {
+        cut: seed,
+        record: mut last,
+        crateria,
+    } = flight_origin(rows, departure)?;
     let mut random = RandomSequence {
         number: RandomNumber(word(&last, 0x05e5)?),
     };
@@ -201,8 +217,8 @@ fn carry_flight(
     let world = production.world();
     let mut clock = world.frame_clock.ok_or_else(missing)?;
     clock.random = random;
-    Ok((
-        game::State {
+    Ok(CarriedFlight {
+        world: game::State {
             mode: Some(game::ModeState::Escape(Box::new(Escape::LandingSite(
                 Box::new(run),
             )))),
@@ -212,7 +228,7 @@ fn carry_flight(
             ..game::State::default()
         },
         last,
-    ))
+    })
 }
 
 fn bytes(record: &FrameRecord, address: usize, length: usize) -> Result<&[u8], Outcome> {

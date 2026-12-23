@@ -19,7 +19,8 @@ impl Content {
         path: &std::path::Path,
     ) -> Result<(Self, import::intro::Places), Outcome> {
         let rom = super::cartridge::open(path)?;
-        let (assets, places) = super::cartridge::with_places(&rom)?;
+        let super::cartridge::ContentWithPlaces { assets, places } =
+            super::cartridge::with_places(&rom)?;
         Ok((
             Self {
                 movement: game::production::MovementContent::from_cartridge(&assets)

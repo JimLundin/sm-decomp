@@ -28,20 +28,19 @@ fn oam(bytes: &[u8]) -> Option<Oam> {
     Some(oam)
 }
 
+pub(crate) struct StartOwners {
+    pub(crate) state: State,
+    pub(crate) video: Box<Video>,
+    pub(crate) cartridge: Box<Cartridge>,
+    pub(crate) clock: game::production::played::frame::State,
+}
+
 pub(crate) fn read(
     r: &FrameRecord,
     rom: Lorom<'_>,
     format: &Format,
     entry: super::Entry,
-) -> Result<
-    (
-        State,
-        Box<Video>,
-        Box<Cartridge>,
-        game::production::played::frame::State,
-    ),
-    Outcome,
-> {
+) -> Result<StartOwners, Outcome> {
     let bad = || data_failure(Some(r.index), "blackout start owners");
     let ram = &r.wram;
     let light = |n| {
@@ -136,12 +135,12 @@ pub(crate) fn read(
         platform,
         hud: None,
     };
-    Ok((
+    Ok(StartOwners {
         state,
         video,
-        Box::new(Cartridge::from_saved_state(files)),
-        crate::replay::played::frame::seed(ram)?,
-    ))
+        cartridge: Box::new(Cartridge::from_saved_state(files)),
+        clock: crate::replay::played::frame::seed(ram)?,
+    })
 }
 
 pub(crate) struct EntryHud {

@@ -36,7 +36,7 @@ fn first_locked_turn_reads_the_carried_look() -> Result<(), Outcome> {
         ..Mode7::default()
     };
     let standing = StandingFrame::from_locked(&samus, camera.position(), view);
-    let (_, places) = crate::replay::cartridge::with_places(&image)?;
+    let places = crate::replay::cartridge::with_places(&image)?.places;
     assert_eq!(
         standing,
         standing::LockedLook::read(&prior, &places.samus_clips)?.drawing(&prior)?
@@ -67,8 +67,12 @@ fn first_owners(
     let assets = crate::replay::cartridge::from_rom(image)?;
     let format = game::exact::save_files::Format(assets.save.clone());
     let rom = image.lorom();
-    let (mut state, video, cartridge, clock) =
-        seed::read(prior, rom, &format, super::Entry::Ordinary)?;
+    let seed::StartOwners {
+        mut state,
+        video,
+        cartridge,
+        clock,
+    } = seed::read(prior, rom, &format, super::Entry::Ordinary)?;
     let hud = carried_hud(prior, &assets.screens, &mut state)?;
     let standing = assets.standing_samus.clone();
     Ok((

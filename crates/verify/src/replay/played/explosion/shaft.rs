@@ -37,14 +37,19 @@ fn entry_at(flow: u16, cut: Cut) -> Option<blackout::Entry> {
 
 pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Content), Outcome> {
     let image = crate::replay::cartridge::open(path)?;
-    let (assets, places) = crate::replay::cartridge::with_places(&image)?;
+    let crate::replay::cartridge::ContentWithPlaces { assets, places } =
+        crate::replay::cartridge::with_places(&image)?;
     let rom = image.lorom();
     let format = Format(assets.save.clone());
     let figures = assets.looks.clock.clone();
     let entry =
         entry_at(explosion::word(record, 0x998)?, record.cut).unwrap_or(blackout::Entry::Ordinary);
-    let (mut blackout, mut video, cartridge, clock) =
-        blackout::seed::read(record, rom, &format, entry)?;
+    let blackout::seed::StartOwners {
+        state: mut blackout,
+        mut video,
+        cartridge,
+        clock,
+    } = blackout::seed::read(record, rom, &format, entry)?;
     let hud = blackout::hud::admit(record, &assets.screens, &mut blackout)?;
     blackout::standing::prepare_art(
         record,

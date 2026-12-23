@@ -98,14 +98,20 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     };
     let mut cache = super::row_cache(sources, &case.row, case.end.cut_inclusive)?;
     let rom = super::cartridge::open(&sources.rom)?;
-    let (assets, places) = super::cartridge::with_places(&rom)?;
+    let super::cartridge::ContentWithPlaces { assets, places } =
+        super::cartridge::with_places(&rom)?;
     let format = game::exact::save_files::Format(assets.save.clone());
     let mut previous = record(&mut cache, frame)?;
     let origin = origin(case, &previous)?;
     let body = matches!(origin, Origin::Standing | Origin::SuspendedStanding);
     origin.check(case, frame)?;
     let entry = Entry::from(origin);
-    let (state, mut video, cartridge, clock) = seed::read(&previous, rom.lorom(), &format, entry)?;
+    let seed::StartOwners {
+        state,
+        mut video,
+        cartridge,
+        clock,
+    } = seed::read(&previous, rom.lorom(), &format, entry)?;
     let locked_look = if origin == Origin::Standing {
         Some(standing::LockedLook::read(&previous, &places.samus_clips)?)
     } else {

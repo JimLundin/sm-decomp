@@ -215,7 +215,8 @@ pub(crate) struct Scenes {
 impl Scenes {
     pub(crate) fn import(rom: &Path, part: Part) -> Result<Self, Outcome> {
         let image = crate::replay::cartridge::open(rom)?;
-        let (assets, places) = crate::replay::cartridge::with_places(&image)?;
+        let crate::replay::cartridge::ContentWithPlaces { assets, places } =
+            crate::replay::cartridge::with_places(&image)?;
         Ok(Self::from_import(&assets, places.intro, part))
     }
 
