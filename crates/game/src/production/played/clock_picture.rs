@@ -4,7 +4,7 @@ use render::budget::{Rules, SlotsUsed};
 use rooms::doors::PassagePublication;
 use serde::{Deserialize, Serialize};
 
-use super::passage::Timing;
+use super::Fault;
 use crate::exact::encode::sprites::{ClockSprite, clock};
 use crate::production::hud::countdown_art;
 
@@ -15,31 +15,37 @@ pub struct ClockPicture {
 }
 
 impl ClockPicture {
-    pub(super) fn play(
-        &self,
+    pub(super) fn draw(
         figures: &Figures,
         picture: CountdownPicture,
-        timing: Timing,
-    ) -> Option<Self> {
-        let mut drawn = self.clone();
-        drawn.prepare(figures, picture)?;
-        if matches!(timing.publishes, PassagePublication::Publishes) {
-            drawn.publish();
-        }
-        Some(drawn)
-    }
-
-    pub(super) fn prepare(&mut self, figures: &Figures, picture: CountdownPicture) -> Option<()> {
+    ) -> Result<Option<Vec<ClockSprite>>, Fault> {
         let contribution = picture
             .sprite_contribution(|| countdown_art(figures), Rules::REFERENCE, SlotsUsed::NONE)
-            .ok()?;
-        if let Some(prepared) = clock(contribution).ok()? {
+            .map_err(|_| Fault::Hud)?;
+        clock(contribution).map_err(|_| Fault::Hud)
+    }
+
+    pub(super) fn install(
+        &mut self,
+        drawn: Option<Vec<ClockSprite>>,
+        publication: PassagePublication,
+    ) {
+        if let Some(prepared) = drawn {
             self.prepared = prepared;
         }
+        if publication.publishes() {
+            self.publish();
+        }
+    }
+
+    #[cfg(test)]
+    fn prepare(&mut self, figures: &Figures, picture: CountdownPicture) -> Option<()> {
+        let drawn = Self::draw(figures, picture).ok()?;
+        self.install(drawn, PassagePublication::Held);
         Some(())
     }
 
-    pub(super) fn publish(&mut self) {
+    fn publish(&mut self) {
         self.published.clone_from(&self.prepared);
     }
 }

@@ -2412,8 +2412,8 @@ name = "ridley-warning-quieting-clock-publication-withheld"
 rule = "boss-ceres-ridley/WarningEnds"
 responsibility = "played"
 file = "crates/game/src/production/played.rs"
-before = "room_video.draw_clock(content, countdown, passing.timing)?"
-after = "room_video.draw_clock(content, countdown, Timing { publishes: if matches!(countdown, ::hud::CountdownPicture::Shown { .. }) { passing.timing.publishes } else { rooms::doors::PassagePublication::Held }, ..passing.timing })?"
+before = '''room_video.install_clock(clock_picture, passing.timing.publishes);'''
+after = '''room_video.install_clock(clock_picture, if matches!(countdown, ::hud::CountdownPicture::Shown { .. }) { passing.timing.publishes } else { rooms::doors::PassagePublication::Held });'''
 case = "chain-any-0006-E0B5/0-3149"
 
 [[fault]]

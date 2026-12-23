@@ -433,8 +433,8 @@ impl State {
             rules,
         };
         let samples = play::ordinary_samples(&mut receivers, candidate)?;
-        let clock_picture =
-            room_video.draw_clock(content, samples.hud_outputs().countdown.picture, *timing)?;
+        let countdown = samples.hud_outputs().countdown.picture;
+        let clock_picture = RoomVideo::draw_clock(content, countdown)?;
         let play::OrdinaryDoors {
             candidate: selected,
             camera,
@@ -485,7 +485,7 @@ impl State {
         self.health = health.state;
         self.record_warning_progress(progress, enemies.warning.as_ref())?;
         self.hud = hud_state;
-        room_video.clock_picture = clock_picture;
+        room_video.install_clock(clock_picture, timing.publishes);
         self.finish_room_actors(
             (room_video, sinks.display),
             &mut enemies,
@@ -763,7 +763,7 @@ impl State {
             &exports,
         );
         let countdown = self.hud.countdown.passage_picture(out_of_play.doors_draw);
-        let clock_picture = room_video.draw_clock(content, countdown, passing.timing)?;
+        let clock_picture = RoomVideo::draw_clock(content, countdown)?;
         self.prepare_passage_shaft_picture(
             (room_video, sinks.shaft),
             (&mut enemies, content),
@@ -813,7 +813,7 @@ impl State {
             .display
             .stage(|| self.prepare_room_palette(room_video, passing.timing));
         *clock = clock.after(report.finishing, random);
-        room_video.clock_picture = clock_picture;
+        room_video.install_clock(clock_picture, passing.timing.publishes);
         let _ = self.hud.out_of_play(&out_of_play);
         self.finish_passage(doors, &report);
         Ok(Outputs {

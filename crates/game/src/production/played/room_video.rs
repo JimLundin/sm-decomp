@@ -89,14 +89,18 @@ impl RoomVideo {
     }
 
     pub(super) fn draw_clock(
-        &self,
         content: &super::Content,
         countdown: ::hud::CountdownPicture,
-        timing: super::passage::Timing,
-    ) -> Result<super::clock_picture::ClockPicture, Fault> {
-        self.clock_picture
-            .play(&content.clock_figures, countdown, timing)
-            .ok_or(Fault::Hud)
+    ) -> Result<Option<Vec<crate::exact::encode::sprites::ClockSprite>>, Fault> {
+        super::clock_picture::ClockPicture::draw(&content.clock_figures, countdown)
+    }
+
+    pub(super) fn install_clock(
+        &mut self,
+        drawn: Option<Vec<crate::exact::encode::sprites::ClockSprite>>,
+        publication: PassagePublication,
+    ) {
+        self.clock_picture.install(drawn, publication);
     }
 
     pub(super) fn back_scroll(&mut self, scroll: BackScroll, publication: PassagePublication) {
