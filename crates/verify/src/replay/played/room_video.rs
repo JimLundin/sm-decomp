@@ -731,9 +731,10 @@ fn compare_shaft_picture(
     } = frame;
     if let Some(&picture) = trace.picture(place) {
         let draw = shaft_draw(picture, trace.overlay_pieces);
-        draw.compare(room, frame, Fields { expected, actual })?;
-        if matches!(picture, Picture::Prepare | Picture::Publish) {
-            platform_publication(cut, picture, room, Fields { expected, actual })?;
+        draw.sprites
+            .compare(room, frame, Fields { expected, actual })?;
+        if let Some(queued) = draw.platform {
+            platform_publication(cut, queued, room, Fields { expected, actual })?;
         }
     }
     if trace.platform.iter().any(|window| window.contains(place)) {
@@ -751,57 +752,65 @@ fn compare_shaft_picture(
     Ok(())
 }
 
-fn shaft_draw(picture: Picture, overlay_pieces: u8) -> ShaftDraw {
-    let (lane, slot, pieces, field) = match picture {
-        Picture::Prepare => (
-            Lane::Prepared,
-            0,
-            overlay_pieces,
-            "room-video.shaft-overlay-prepared",
-        ),
-        Picture::Publish => (
-            Lane::Published,
-            0,
-            overlay_pieces,
-            "room-video.shaft-overlay-published",
-        ),
-        Picture::FirstEffect { lane, slot } => (lane, slot, 1, "room-video.shaft-effects-first"),
-        Picture::Overlay { slot } => (
-            Lane::Prepared,
-            slot,
-            overlay_pieces,
-            "room-video.shaft-overlay-after-effects",
-        ),
-    };
-    let start = usize::from(slot);
-    ShaftDraw {
-        field,
-        lane,
-        slots: start..start.saturating_add(usize::from(pieces)),
-        kind: if matches!(picture, Picture::FirstEffect { .. }) {
-            ShaftSprite::Effect
-        } else {
-            ShaftSprite::Overlay
+#[derive(Clone, Copy, serde::Serialize)]
+enum PlatformPublication {
+    Pending,
+    Clear,
+}
+
+struct ShaftPublication {
+    sprites: ShaftDraw,
+    platform: Option<PlatformPublication>,
+}
+
+fn shaft_draw(picture: Picture, overlay_pieces: u8) -> ShaftPublication {
+    match picture {
+        Picture::Prepare => ShaftPublication {
+            sprites: ShaftDraw {
+                field: "room-video.shaft-overlay-prepared",
+                lane: Lane::Prepared,
+                kind: ShaftSprite::Overlay,
+                slots: 0..usize::from(overlay_pieces),
+            },
+            platform: Some(PlatformPublication::Pending),
+        },
+        Picture::Publish => ShaftPublication {
+            sprites: ShaftDraw {
+                field: "room-video.shaft-overlay-published",
+                lane: Lane::Published,
+                kind: ShaftSprite::Overlay,
+                slots: 0..usize::from(overlay_pieces),
+            },
+            platform: Some(PlatformPublication::Clear),
+        },
+        Picture::FirstEffect { lane, slot } => ShaftPublication {
+            sprites: ShaftDraw {
+                field: "room-video.shaft-effects-first",
+                lane,
+                kind: ShaftSprite::Effect,
+                slots: usize::from(slot)..usize::from(slot).saturating_add(1),
+            },
+            platform: None,
+        },
+        Picture::Overlay { slot } => ShaftPublication {
+            sprites: ShaftDraw {
+                field: "room-video.shaft-overlay-after-effects",
+                lane: Lane::Prepared,
+                kind: ShaftSprite::Overlay,
+                slots: usize::from(slot)
+                    ..usize::from(slot).saturating_add(usize::from(overlay_pieces)),
+            },
+            platform: None,
         },
     }
 }
 
 fn platform_publication(
     cut: u64,
-    picture: Picture,
+    queued: PlatformPublication,
     room: &RoomVideo,
     fields: Fields<'_>,
 ) -> Result<(), Outcome> {
-    #[derive(serde::Serialize)]
-    enum PlatformPublication {
-        Pending,
-        Clear,
-    }
-    let queued = if matches!(picture, Picture::Prepare) {
-        PlatformPublication::Pending
-    } else {
-        PlatformPublication::Clear
-    };
     let pending = match room.pending_platform() {
         Some(_) => PlatformPublication::Pending,
         None => PlatformPublication::Clear,
