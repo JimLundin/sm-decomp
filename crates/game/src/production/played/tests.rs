@@ -950,22 +950,15 @@ fn station_rejects_scoped_cartridges_and_binds_movement_before_item_buttons() {
         controls[refused] = Binding::Button(R);
     }
     pad.held.insert(R);
-    for (map, expected) in [
-        (controls, JumpButton::Held),
-        (default_controls(), JumpButton::Up),
+    for (map, expected_jump, expected_cancel) in [
+        (controls, JumpButton::Held, CancelButton::Held),
+        (default_controls(), JumpButton::Up, CancelButton::NotPressed),
     ] {
         let run = start(map);
         let mut resumed = run.restore_from(&run.save().unwrap()).unwrap();
         let station = resumed.station_turn(pad, &map).unwrap();
         let (_, cancel) = station.hud.buttons;
-        assert_eq!(
-            cancel,
-            if map == controls {
-                CancelButton::Held
-            } else {
-                CancelButton::NotPressed
-            }
-        );
+        assert_eq!(cancel, expected_cancel);
         let frame = Frame {
             inputs: &station.inputs,
             hud: &station.hud,
@@ -975,7 +968,7 @@ fn station_rejects_scoped_cartridges_and_binds_movement_before_item_buttons() {
             .advance(SceneFrame::Played(frame.into()).into())
             .unwrap();
         let (room, ..) = RoomAdmission::into_room(resumed).unwrap();
-        assert_eq!(room.samus.last_draw_jump, expected);
+        assert_eq!(room.samus.last_draw_jump, expected_jump);
     }
 }
 
