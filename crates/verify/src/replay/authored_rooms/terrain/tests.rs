@@ -10,22 +10,22 @@ const CEILING: &str = "ceiling = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
 fn terrain_placement_rejects_columns_before_they_can_alias_another_row() {
     let blank = Block::default();
     let mut level = [blank; 6];
-    let mut placement = Placement {
-        at: [2, 0],
+    let valid = Placement {
+        at: [1, 0],
         shape: 1,
         flip: Flip::None,
     };
-    assert_eq!(place(&mut level, 2, &placement), Err(LoadFault::Geometry));
-    placement.at = [3, 0];
-    assert_eq!(place(&mut level, 2, &placement), Err(LoadFault::Geometry));
-    placement.at = [0, 3];
-    assert_eq!(place(&mut level, 2, &placement), Err(LoadFault::Geometry));
+    let rejected = [[2, 0], [3, 0], [0, 3]];
+    for at in rejected {
+        let outside = Placement { at, ..valid };
+        assert_eq!(place(&mut level, 2, &outside), Err(LoadFault::Geometry));
+    }
     assert_eq!(level, [blank; 6]);
 
-    placement.at = [1, 0];
-    place(&mut level, 2, &placement).unwrap();
-    assert!(matches!(level[1].kind, BlockKind::Slope(_)));
-    assert_eq!(level[2], blank);
+    place(&mut level, 2, &valid).unwrap();
+    let [_, shifted, next_row, ..] = level;
+    assert!(matches!(shifted.kind, BlockKind::Slope(_)));
+    assert_eq!(next_row, blank);
 }
 
 #[test]

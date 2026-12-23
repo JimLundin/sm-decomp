@@ -203,13 +203,14 @@ fn exact_receipt_metadata_and_observation_atoms_are_required() {
 fn boundary_credit_requires_an_unsupported_result() {
     let (snapshot, baseline, _) = fixture();
     let mut boundary = baseline;
-    boundary.cases[0].claim = Claim::Boundary;
-    boundary.cases[0].expected = Outcome::Unsupported {
+    let floor = &mut boundary.cases[0];
+    floor.claim = Claim::Boundary;
+    floor.expected = Outcome::Unsupported {
         cut: None,
         dependency: "producer".to_owned(),
     };
-    boundary.cases[0].counts = Counts::default();
-    boundary.cases[0].observation_sha256.clear();
+    floor.counts = Counts::default();
+    floor.observation_sha256.clear();
     assert!(boundary.validate_index(&snapshot).is_ok());
     boundary.cases[0].expected = Outcome::Pass;
     assert!(matches!(
