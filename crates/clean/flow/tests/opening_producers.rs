@@ -39,7 +39,7 @@ type ResultOfCut = Result<OpeningCutReport, OpeningCutFailure<Infallible>>;
 fn bank() -> MusicBank {
     MusicBank::new(
         Vec::from([MusicSet::TITLE, MusicSet::OPENING_FIRST]),
-        vec![MusicBankRow::Shared(MusicTrack::OPENING_THEME)],
+        Vec::from([MusicBankRow::Shared(MusicTrack::OPENING_THEME)]),
     )
     .unwrap()
 }
