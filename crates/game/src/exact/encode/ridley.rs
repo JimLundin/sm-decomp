@@ -64,24 +64,11 @@ pub(crate) fn prepare_flyby(
     view: GetawayView,
     art: Option<&ridley_flyby::Art>,
 ) -> Option<()> {
-    let mut patches = Vec::new();
-    let (mode, select) = match view {
-        GetawayView::Flyby {
-            baby_look,
-            wing_look,
-            ..
-        } => {
-            let available = art?;
-            if let Some(look) = baby_look {
-                patches.extend_from_slice(available.baby.get(usize::from(look.index()))?);
-            }
-            if let Some(look) = wing_look {
-                patches.extend_from_slice(available.wings.get(usize::from(look.index()))?);
-            }
-            (BgMode::AFFINE, Mode7Select(0x80))
-        }
-        GetawayView::Room => (BgMode::TILED, Mode7Select(0)),
-    };
+    let FlybyPicture {
+        mut patches,
+        mode,
+        select,
+    } = flyby_picture(view, art)?;
     for patch in &patches {
         let _ = video.memory.vram.as_slice().get(patch.span()?)?;
     }
@@ -157,6 +144,41 @@ pub(crate) fn publish_flyby(video: &mut Video, pending: &mut Option<FlybyBatch>)
     });
     *pending = None;
     Some(())
+}
+
+struct FlybyPicture {
+    patches: Vec<MapPatch>,
+    mode: BgMode,
+    select: Mode7Select,
+}
+
+fn flyby_picture(view: GetawayView, art: Option<&ridley_flyby::Art>) -> Option<FlybyPicture> {
+    match view {
+        GetawayView::Flyby {
+            baby_look,
+            wing_look,
+            ..
+        } => {
+            let available = art?;
+            let mut patches = Vec::new();
+            if let Some(look) = baby_look {
+                patches.extend_from_slice(available.baby.get(usize::from(look.index()))?);
+            }
+            if let Some(look) = wing_look {
+                patches.extend_from_slice(available.wings.get(usize::from(look.index()))?);
+            }
+            Some(FlybyPicture {
+                patches,
+                mode: BgMode::AFFINE,
+                select: Mode7Select(0x80),
+            })
+        }
+        GetawayView::Room => Some(FlybyPicture {
+            patches: Vec::new(),
+            mode: BgMode::TILED,
+            select: Mode7Select(0),
+        }),
+    }
 }
 
 #[cfg(test)]
