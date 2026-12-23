@@ -161,9 +161,13 @@ enum SelectedTrack {
 
 impl SelectedTrack {
     fn named(&self) -> MusicTrackSelection {
+        self.clone().into_named()
+    }
+
+    fn into_named(self) -> MusicTrackSelection {
         match self {
-            Self::Shared(track) => MusicTrackSelection::Shared(track.name().clone()),
-            Self::Place(place) => MusicTrackSelection::Place(*place),
+            Self::Shared(SharedTrackId(name)) => MusicTrackSelection::Shared(name),
+            Self::Place(place) => MusicTrackSelection::Place(place),
         }
     }
 }
@@ -177,10 +181,14 @@ enum SelectedMusic {
 
 impl SelectedMusic {
     fn named(&self) -> MusicSelection {
+        self.clone().into_named()
+    }
+
+    fn into_named(self) -> MusicSelection {
         match self {
             Self::Silence => MusicSelection::Silence,
-            Self::Track(track) => MusicSelection::Track(track.named()),
-            Self::Set(set) => MusicSelection::Set(set.name().clone()),
+            Self::Track(track) => MusicSelection::Track(track.into_named()),
+            Self::Set(MusicSetId(name)) => MusicSelection::Set(name),
         }
     }
 }
@@ -827,7 +835,7 @@ impl MusicRequestState {
             }
             None => {
                 self.select(&change);
-                Some(change.named())
+                Some(change.into_named())
             }
         }
     }
