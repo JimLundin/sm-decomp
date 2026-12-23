@@ -173,10 +173,13 @@ fn ink(palette: &[u16], row: usize, index: u8) -> Result<Option<render::Colour>,
     if index == 0 {
         return Ok(None);
     }
+    palette_colour(palette, row.strict_add(usize::from(index))).map(Some)
+}
+
+fn palette_colour(palette: &[u16], slot: usize) -> Result<render::Colour, Outcome> {
     palette
-        .get(row.strict_add(usize::from(index)))
+        .get(slot)
         .and_then(|&rgb| render::Colour::new(rgb & 0x7fff))
-        .map(Some)
         .ok_or_else(|| data_failure(None, "room art colour"))
 }
 
@@ -505,30 +508,18 @@ fn tiled_object_colour(
     background: Option<BackgroundPixel>,
     object: Option<SpriteInk>,
 ) -> Result<render::Colour, Outcome> {
-    let slot = match (object, background) {
-        (Some(sprite), None) => sprite.slot,
-        (Some(sprite), Some(_))
-            if matches!(
-                ObjectOrder::from_ink(sprite),
-                ObjectOrder::AheadOfBackgrounds
-            ) =>
-        {
-            sprite.slot
-        }
-        (
-            Some(sprite),
-            Some(BackgroundPixel {
-                priority: BackgroundPriority::Behind,
-                ..
-            }),
-        ) if matches!(ObjectOrder::from_ink(sprite), ObjectOrder::AheadOfLowTiles) => sprite.slot,
-        (_, Some(BackgroundPixel { colour, .. })) => return Ok(colour),
-        (None, None) => 0,
-    };
-    palette
-        .get(slot)
-        .and_then(|rgb| render::Colour::new(rgb & 0x7fff))
-        .ok_or_else(|| data_failure(None, "room art colour"))
+    match (object, background) {
+        (None, None) => palette_colour(palette, 0),
+        (None, Some(tile)) => Ok(tile.colour),
+        (Some(sprite), None) => palette_colour(palette, sprite.slot),
+        (Some(sprite), Some(tile)) => match (ObjectOrder::from_ink(sprite), tile.priority) {
+            (ObjectOrder::AheadOfBackgrounds, _)
+            | (ObjectOrder::AheadOfLowTiles, BackgroundPriority::Behind) => {
+                palette_colour(palette, sprite.slot)
+            }
+            (ObjectOrder::AheadOfLowTiles | ObjectOrder::BehindBackgrounds, _) => Ok(tile.colour),
+        },
+    }
 }
 
 #[cfg(test)]
