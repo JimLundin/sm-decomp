@@ -244,12 +244,12 @@ impl Step<'_> {
             &mut self.video.batch.registers,
             self.state.owners.scene.light,
         );
-        let (standing_publication, regular_publication) = self.publish(cut, content)?;
+        let PublishedVideo { standing, regular } = self.publish(cut, content)?;
         Ok(Output {
             requests,
             dispatch,
-            standing_publication,
-            regular_publication,
+            standing_publication: standing,
+            regular_publication: regular,
         })
     }
 
@@ -458,31 +458,33 @@ impl Step<'_> {
         Ok(Some(frame))
     }
 
-    fn publish(
-        &mut self,
-        cut: Cut,
-        content: &Content,
-    ) -> Result<(StandingStrips, Vec<VramTransfer>), Fault> {
+    fn publish(&mut self, cut: Cut, content: &Content) -> Result<PublishedVideo, Fault> {
         let unpublished = matches!(self.state.owners.scene.pass, WorkPass::Prepared(_));
         if !cut.publication.publishes() {
-            return Ok(Default::default());
+            return Ok(PublishedVideo::default());
         }
         let _ = self.scene_cut(Part::Published);
         if !unpublished || !matches!(self.state.owners.scene.pass, WorkPass::Finished) {
-            return Ok(Default::default());
+            return Ok(PublishedVideo::default());
         }
         self.video
             .publish_blackout_display()
             .map_err(Fault::Sprites)?;
-        let serviced = self
+        let standing = self
             .video
             .publish_standing_strips(content.standing.as_ref())?;
         let regular = self.video.process_vram_writes();
         if let Some(platform) = self.state.platform.take() {
             platform.publish(self.video)?;
         }
-        Ok((serviced, regular))
+        Ok(PublishedVideo { standing, regular })
     }
+}
+
+#[derive(Default)]
+struct PublishedVideo {
+    standing: StandingStrips,
+    regular: Vec<VramTransfer>,
 }
 
 const fn counts(clock: Clock) -> Counts {

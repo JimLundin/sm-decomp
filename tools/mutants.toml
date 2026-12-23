@@ -2088,9 +2088,9 @@ rule = "screens-blackout/DepartureHandoff"
 responsibility = "blackout"
 file = "crates/game/src/production/blackout.rs"
 before = '''            dispatch,
-            standing_publication,'''
+            standing_publication: standing,'''
 after = '''            dispatch: dispatch.filter(|_| false),
-            standing_publication,'''
+            standing_publication: standing,'''
 case = "blackout/elevator-through-dispatch"
 
 [[fault]]
@@ -2477,11 +2477,11 @@ rule = "samus-appearance/ElevatorStandingPicture"
 responsibility = "appearance"
 file = "crates/game/src/production/blackout.rs"
 before = '''        if !cut.publication.publishes() {
-            return Ok(Default::default());
+            return Ok(PublishedVideo::default());
         }'''
 after = '''        if !cut.publication.publishes() {
-            let serviced = self.video.publish_standing_strips(content.standing.as_ref())?;
-            return Ok((serviced, Vec::new()));
+            let standing = self.video.publish_standing_strips(content.standing.as_ref())?;
+            return Ok(PublishedVideo { standing, regular: Vec::new() });
         }'''
 case = "appearance/elevator-standing-picture"
 
@@ -2490,10 +2490,10 @@ name = "appearance-elevator-body-drops-resumed-publication"
 rule = "samus-appearance/ElevatorStandingPicture"
 responsibility = "appearance"
 file = "crates/game/src/production/blackout.rs"
-before = '''        let serviced = self
+before = '''        let standing = self
             .video
             .publish_standing_strips(content.standing.as_ref())?;'''
-after = '''        let serviced = if matches!(cut.work, Work::SaveCompleted) {
+after = '''        let standing = if matches!(cut.work, Work::SaveCompleted) {
             StandingStrips::default()
         } else {
             self.video.publish_standing_strips(content.standing.as_ref())?
@@ -2505,24 +2505,24 @@ name = "appearance-elevator-body-loses-lower-second-row"
 rule = "samus-appearance/ElevatorStandingPicture"
 responsibility = "appearance"
 file = "crates/game/src/production/blackout.rs"
-before = '''        let serviced = self
+before = '''        let standing = self
             .video
             .publish_standing_strips(content.standing.as_ref())?;'''
-after = '''        let serviced = self.video.batch.standing_strips;
+after = '''        let standing = self.video.batch.standing_strips;
         self.video.batch.standing_strips.lower_second = None;
         self.video.publish_standing_strips(content.standing.as_ref())?;
-        self.video.batch.standing_strips = serviced;'''
+        self.video.batch.standing_strips = standing;'''
 case = "appearance/elevator-standing-picture"
 
 [[fault]]
 name = "hud-locked-shaft-drops-pending-regular-upload"
 responsibility = "played"
 file = "crates/game/src/production/blackout.rs"
-before = '''        let (standing_publication, regular_publication) = self.publish(cut, content)?;'''
+before = '''        let PublishedVideo { standing, regular } = self.publish(cut, content)?;'''
 after = '''        if !cut.publication.publishes() {
             self.video.batch.vram.clear();
         }
-        let (standing_publication, regular_publication) = self.publish(cut, content)?;'''
+        let PublishedVideo { standing, regular } = self.publish(cut, content)?;'''
 case = "any-power-on/0-15196"
 
 
