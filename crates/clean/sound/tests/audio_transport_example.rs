@@ -317,19 +317,17 @@ fn restore_effect_pitch_at_saved_boundaries() {
         effects: EffectCadence::WithoutService(TurnCount::ONE),
         music: TurnCount::ZERO,
     };
+    let cue = CueId::PlainSpin;
     for pitch in [0, 71] {
         let mut content = invented_content();
-        let spin = content
-            .effects
-            .get_mut(&CueId::PlainSpin)
-            .expect("spin clip");
+        let spin = content.effects.get_mut(&cue).expect("spin clip");
         let part = spin.parts.first_mut().expect("spin part");
         part.spans.first_mut().expect("spin span").pitch = ep(pitch);
         let restored_content = restore_pitch(&content);
         let mut audio = new_audio();
-        audio.sender.request_lines[SoundGroup::Action] = Request::Cue(CueId::PlainSpin);
+        audio.sender.request_lines[SoundGroup::Action] = Request::Cue(cue);
         let action = &mut audio.groups[SoundGroup::Action];
-        action.staged = Request::Cue(CueId::PlainSpin);
+        action.staged = Request::Cue(cue);
         action.handled = action.staged;
         let first_voice = action
             .history
@@ -337,7 +335,7 @@ fn restore_effect_pitch_at_saved_boundaries() {
             .expect("first action voice history");
         *first_voice = ReleaseMemory::Active(positive(2));
         action.playback = Playback::Active {
-            cue: CueId::PlainSpin,
+            cue,
             parts: Vec::from([PartState::Live(LivePart {
                 voice: EffectVoiceId::V7,
                 cursor: 1,
