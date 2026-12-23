@@ -1414,14 +1414,19 @@ fn placement(row: &PlacementRow) -> Placement {
     }
 }
 
-fn screens_at_start(row: &RoomScreensRow) -> (ScreensSize, ScreensAtStart) {
+struct ScreenStart {
+    size: ScreensSize,
+    screens: ScreensAtStart,
+}
+
+fn screens_at_start(row: &RoomScreensRow) -> ScreenStart {
     let size = ScreensSize::new(row.across, row.down).expect("a room's size in screens");
     let screens = match (&row.table, &row.preset) {
         (Some(table), None) => ScreensAtStart::Table(fifty(screen_kinds(table))),
         (None, Some(preset)) => ScreensAtStart::Preset(screen_kinds(preset)),
         _ => panic!("room_screens gives a table or a preset"),
     };
-    (size, screens)
+    ScreenStart { size, screens }
 }
 
 const BLOCKS_VIEW: View = View(Pair { x: 0, y: 0 });
@@ -1437,12 +1442,12 @@ fn start_room(state: &mut State, frame: &FrameRow) {
     if frame.placements.is_none() && frame.room_screens.is_none() {
         return;
     }
-    let (size, screens) = match frame.room_screens.as_ref() {
+    let ScreenStart { size, screens } = match frame.room_screens.as_ref() {
         Some(room_screens) => screens_at_start(room_screens),
-        None => (
-            state.screens.size,
-            ScreensAtStart::Preset(state.screens.kinds.to_vec()),
-        ),
+        None => ScreenStart {
+            size: state.screens.size,
+            screens: ScreensAtStart::Preset(state.screens.kinds.to_vec()),
+        },
     };
     let placements: Vec<Placement> = frame.placements.iter().flatten().map(placement).collect();
     state.start_screens(size, &screens);
