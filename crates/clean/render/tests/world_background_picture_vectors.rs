@@ -143,12 +143,15 @@ fn restored(picture: &BackgroundPicture) -> BackgroundPicture {
 }
 
 fn starting(start: &Start) -> BackgroundPicture {
-    let mut picture = BackgroundPicture::fresh(pixels(start.prepared.unwrap_or([0, 0])));
-    if let Some(alignment) = start.alignment {
-        picture.alignment = FrontAlignment(pixels(alignment));
+    let fresh = BackgroundPicture::fresh(pixels(start.prepared.unwrap_or([0, 0])));
+    BackgroundPicture {
+        alignment: match start.alignment {
+            Some(alignment) => FrontAlignment(pixels(alignment)),
+            None => fresh.alignment,
+        },
+        anchor: start.anchor.map(|anchor| ShaftAnchor(pixels(anchor))),
+        ..fresh
     }
-    picture.anchor = start.anchor.map(|anchor| ShaftAnchor(pixels(anchor)));
-    picture
 }
 
 fn run_cut(id: &str, number: usize, picture: &mut BackgroundPicture, cut: &Cut) {
