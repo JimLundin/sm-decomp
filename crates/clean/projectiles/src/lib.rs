@@ -674,28 +674,24 @@ impl<'a, W: World> UpdatePass<'a, W> {
         let Some(clips) = self.clips(kind) else {
             return Ok(());
         };
-        let removed = match &state.slots[slot] {
+        let removal = match &state.slots[slot] {
             ShotState::Flying {
                 consumed: ShotConsumption::Consumed,
                 ..
             } => {
                 remove_shot(&mut state.slots[slot], &mut state.count);
-                true
+                ShotRemoval::Removed
             }
             ShotState::Flying { .. } => {
                 match kind {
                     ShotKind::Beam => self.fly_beam(&mut state.slots[slot], slot)?,
                     ShotKind::Missile(_) => self.fly_missile(state, slot)?,
                 }
-                remove_outside_lifetime_view(
-                    &mut state.slots[slot],
-                    &mut state.count,
-                    self.input.camera,
-                )
+                expire_outside_view(&mut state.slots[slot], &mut state.count, self.input.camera)
             }
-            ShotState::Free { .. } | ShotState::Impact { .. } => false,
+            ShotState::Free { .. } | ShotState::Impact { .. } => ShotRemoval::Unchanged,
         };
-        if removed {
+        if matches!(removal, ShotRemoval::Removed) {
             return Ok(());
         }
         let projectile = &mut state.slots[slot];
@@ -790,11 +786,8 @@ impl<'a, W: World> UpdatePass<'a, W> {
         };
         self.muzzle_contact(&mut state.slots[slot], slot)?;
         if matches!(state.slots[slot], ShotState::Impact { .. }) {
-            let _ = remove_outside_lifetime_view(
-                &mut state.slots[slot],
-                &mut state.count,
-                self.input.camera,
-            );
+            let _ =
+                expire_outside_view(&mut state.slots[slot], &mut state.count, self.input.camera);
         }
         Ok(())
     }
@@ -932,19 +925,25 @@ fn missile_candidates(state: &State) -> Vec<MissileCandidate> {
         })
         .collect()
 }
-fn remove_outside_lifetime_view(
+enum ShotRemoval {
+    Unchanged,
+    Removed,
+}
+
+fn expire_outside_view(
     shot: &mut ShotState,
     count: &mut ShotCount,
     camera: ScreenOrigin,
-) -> bool {
+) -> ShotRemoval {
     let Some(body) = shot.body() else {
-        return false;
+        return ShotRemoval::Unchanged;
     };
-    let outside = !within_lifetime_view(body.centre(), camera);
-    if outside {
+    if within_lifetime_view(body.centre(), camera) {
+        ShotRemoval::Unchanged
+    } else {
         remove_shot(shot, count);
+        ShotRemoval::Removed
     }
-    outside
 }
 #[must_use]
 pub struct BeamTurn<'a, W>(UpdatePass<'a, W>);
