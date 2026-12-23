@@ -46,7 +46,7 @@ impl CheckpointShots for Option<Box<beam::State>> {
         deserializer: D,
     ) -> Result<Self, D::Error> {
         Option::<StateValue>::deserialize(deserializer)
-            .map(|state| state.map(|saved| Box::new(saved.0)))
+            .map(|state| state.map(|StateValue(saved)| Box::new(saved)))
     }
 }
 
@@ -103,7 +103,7 @@ mod slots {
         deserializer: D,
     ) -> Result<EnumMap<beam::ShotSlot, beam::ShotState>, D::Error> {
         EnumMap::<beam::ShotSlot, ShotValue>::deserialize(deserializer)
-            .map(|slots| slots.map(|_, slot| slot.0))
+            .map(|slots| slots.map(|_, ShotValue(slot)| slot))
     }
 }
 
@@ -129,7 +129,7 @@ mod exhaust {
         deserializer: D,
     ) -> Result<[beam::ExhaustSlot; beam::EXHAUST_POSITIONS], D::Error> {
         <[ExhaustValue; beam::EXHAUST_POSITIONS]>::deserialize(deserializer)
-            .map(|puffs| puffs.map(|puff| puff.0))
+            .map(|puffs| puffs.map(|ExhaustValue(puff)| puff))
     }
 }
 
@@ -210,7 +210,7 @@ fn deserialize_clip<'de, D: Deserializer<'de>>(deserializer: D) -> Result<beam::
 
 fn appearance_name(appearance: beam::TrailAppearanceId) -> String {
     match appearance {
-        beam::TrailAppearanceId::PowerBeam(index) => index.0.to_string(),
+        beam::TrailAppearanceId::PowerBeam(beam::PowerTrailId(index)) => index.to_string(),
         beam::TrailAppearanceId::CinematicMissileExhaust => "cinematic-missile-exhaust".to_owned(),
     }
 }

@@ -25,8 +25,8 @@ pub const fn archived_clip_name(clip: ClipId) -> &'static str {
 }
 
 #[must_use]
-pub fn archived_picture_name(picture: PictureId) -> String {
-    picture.0.to_string()
+pub fn archived_picture_name(PictureId(picture): PictureId) -> String {
+    picture.to_string()
 }
 
 fn clip_id(name: &str) -> Option<ClipId> {
