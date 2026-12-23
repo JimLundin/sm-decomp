@@ -323,7 +323,7 @@ impl ser::SerializeTupleVariant for &mut Encoder {
     }
 }
 
-fn skipped(key: &'static str) -> Error {
+fn skipped(key: &str) -> Error {
     Error::Custom(format!(
         "field {key} is skipped, which the format can't place"
     ))
