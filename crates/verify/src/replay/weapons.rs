@@ -335,10 +335,10 @@ fn observed_slot(
     }
     let heading = heading(direction & 15)?;
     let id = match w(0x0c18)? {
-        0x8000 => asset::ClipId::Flight(heading),
-        0x8700 => asset::ClipId::Impact,
-        _ => return Err(unsupported("weapons phase observation")),
-    };
+        0x8000 => Ok(asset::ClipId::Flight(heading)),
+        0x8700 => Ok(asset::ClipId::Impact),
+        _ => Err(unsupported("weapons phase observation")),
+    }?;
     let places = content
         .places
         .clips
@@ -346,10 +346,10 @@ fn observed_slot(
         .find(|places| places.id == id)
         .ok_or_else(|| data_failure(None, "weapons clip observation"))?;
     let cursor = match places.frames.iter().position(|at| *at == pointer) {
-        Some(at) => at,
-        None if pointer == places.end => places.frames.len(),
-        None => return Err(data_failure(None, "weapons cursor observation")),
-    };
+        Some(at) => Ok(at),
+        None if pointer == places.end => Ok(places.frames.len()),
+        None => Err(data_failure(None, "weapons cursor observation")),
+    }?;
     let body = beam::ShotBody {
         kind: beam::ShotKind::Beam,
         position: types::Pair {
