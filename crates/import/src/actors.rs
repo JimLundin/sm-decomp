@@ -146,10 +146,10 @@ pub fn attached_ridley_door(rom: Lorom<'_>) -> Result<Spritemap, Refused> {
 
 fn ceres_tail_worth(rom: Lorom<'_>) -> Result<u16, Refused> {
     let read = Reader::new(rom, "Ceres Ridley tail hit worth");
-    let code = read.bytes(TAIL_WORTH_LOAD, 7)?;
+    let code = read.array::<7>(TAIL_WORTH_LOAD)?;
     match code {
-        [LOAD, low, high, store @ ..] if *store == TAIL_WORTH_STORE => {
-            Some(u16::from_le_bytes([*low, *high]))
+        [LOAD, low, high, store @ ..] if store == TAIL_WORTH_STORE => {
+            Some(u16::from_le_bytes([low, high]))
                 .filter(|&worth| worth <= MOST_WORTH)
                 .ok_or_else(|| read.refused(Why::Range))
         }
