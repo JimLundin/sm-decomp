@@ -364,7 +364,7 @@ fn drawn_rows(
 }
 
 impl PictureAfter {
-    fn use_plane_coordinates(&mut self) {
+    fn with_plane_coordinates(mut self) -> Self {
         for draw in self
             .early
             .iter_mut()
@@ -373,6 +373,7 @@ impl PictureAfter {
         {
             draw.use_plane_coordinates();
         }
+        self
     }
 }
 
@@ -441,8 +442,7 @@ impl PictureVector {
             return self.check_colours(shown);
         }
         let actual = self.picture();
-        let mut expected = self.after.clone();
-        expected.use_plane_coordinates();
+        let expected = self.after.clone().with_plane_coordinates();
         if actual == expected {
             return None;
         }
