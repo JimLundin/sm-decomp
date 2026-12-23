@@ -30,17 +30,17 @@ pub(crate) fn decode(bytes: &[u8]) -> Result<Level, Refused> {
         return Err(layout());
     };
     let background = match background_words.len() {
-        0 => None,
-        len if len == blocks => Some(
+        0 => Ok(None),
+        len if len == blocks => Ok(Some(
             background_words
                 .iter()
                 .copied()
                 .map(u16::from_le_bytes)
                 .map(Layer2Block::from_word)
                 .collect(),
-        ),
-        _ => return Err(layout()),
-    };
+        )),
+        _ => Err(layout()),
+    }?;
     let words_layer = foreground_words
         .iter()
         .zip(bts)
