@@ -11,8 +11,8 @@ use crate::state::video::Video;
 use ::save_files::RunSnapshot;
 use flow::modes::{DepartureScene, DepartureState};
 use rooms::landing_load::MapAvailability;
-use types::DoorwayId;
 use types::Parts;
+use types::{DoorwayId, StationId};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Room {
@@ -40,14 +40,18 @@ impl super::State {
             .as_slice()
             .try_into()
             .ok()?;
+        let pixels = |position: types::Position| {
+            [position.x.pixel(), position.y.pixel()].map(|core::num::Wrapping(pixel)| pixel)
+        };
+        let StationId(station) = self.passage.station;
         Some((
             Room {
                 placement: landing_site::Placement {
                     room: room.id,
-                    camera: [camera.x.pixel().0, camera.y.pixel().0],
-                    samus: [samus.x.pixel().0, samus.y.pixel().0],
+                    camera: pixels(camera),
+                    samus: pixels(samus),
                 },
-                station: self.passage.station.0,
+                station,
             },
             room.entered_through,
             landing_site::Area::from(room.area),

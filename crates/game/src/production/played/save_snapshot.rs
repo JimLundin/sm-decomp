@@ -1,6 +1,7 @@
 use ::save_files::{ContentFlags, Gear, PlayerProfile, Progress, RunSnapshot, Stored};
 use data::map::MapCells;
 use hud::HudState;
+use session::progress::{DoorId, LocationId, Remembered};
 use types::save_files::ExploredCells;
 use types::supplies::Stock;
 use types::{Area, StationId};
@@ -29,15 +30,21 @@ pub fn capture(
     (room, progress): (&super::State, &session::progress::Progress),
     location: (Area, StationId),
 ) -> Option<Capture> {
-    let inventory = &progress.inventory;
+    let session::progress::Progress {
+        inventory,
+        emptied: Remembered(emptied),
+        opened: Remembered(opened),
+        ..
+    } = progress;
+    let core::num::Wrapping(item_count) = progress.items_placed;
     let run = RunSnapshot {
         profile: captured_profile(&selected.profile, room, inventory),
         progress: Progress {
             events: progress.events,
             bosses: progress.defeated,
-            item_count: progress.items_placed.0,
-            items: ContentFlags(progress.emptied.0.iter().map(|place| place.0).collect()),
-            doors: ContentFlags(progress.opened.0.iter().map(|door| door.0).collect()),
+            item_count,
+            items: ContentFlags(emptied.iter().map(|&LocationId(id)| id).collect()),
+            doors: ContentFlags(opened.iter().map(|&DoorId(id)| id).collect()),
             maps_collected: types::Set::from_fn(|area| progress.maps[area].is_known()),
             changed_locations: selected.progress.changed_locations.clone(),
             stations: selected.progress.stations.clone(),
