@@ -86,19 +86,20 @@ pub struct ContactConditions {
 impl ContactConditions {
     #[must_use]
     pub const fn allowed_box(self, door: DoorContact, count: ShotCount) -> Option<Hitbox> {
-        if !matches!(self.actor_updates, ActorUpdates::Enabled)
-            || !matches!(self.interactions, Interactions::Enabled)
-            || matches!(self.samus_time, ContactTime::Stopped)
-            || matches!(self.enemies_time, ContactTime::Stopped)
-            || !matches!(self.processing_membership, ProcessingMembership::Present)
-            || self.protection_remaining.0 != 0
-            || count.is_empty()
-        {
-            return None;
-        }
-        match door {
-            DoorContact::Box(figure) => Some(figure),
-            DoorContact::Passable | DoorContact::WithoutFigure => None,
+        match (self, door, count) {
+            (
+                Self {
+                    actor_updates: ActorUpdates::Enabled,
+                    interactions: Interactions::Enabled,
+                    samus_time: ContactTime::Running,
+                    enemies_time: ContactTime::Running,
+                    processing_membership: ProcessingMembership::Present,
+                    protection_remaining: ProtectionFrames(0),
+                },
+                DoorContact::Box(figure),
+                ShotCount(1..),
+            ) => Some(figure),
+            _ => None,
         }
     }
 }
