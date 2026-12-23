@@ -438,7 +438,7 @@ pub(crate) fn tilemap(state: &HudState) -> Result<Vec<u8>, TilemapFault> {
 
 pub(crate) fn state_fields(state: &HudState) -> Result<Vec<Observation>, Outcome> {
     let tiles = tilemap(state).map_err(|_| data_failure(None, "HUD complete tilemap"))?;
-    let mut fields = Vec::from([
+    let layout = [
         Observation {
             field: "hud.grid".to_owned(),
             bytes: tiles,
@@ -447,23 +447,26 @@ pub(crate) fn state_fields(state: &HudState) -> Result<Vec<Observation>, Outcome
             field: "hud.explored".to_owned(),
             bytes: explored_bitmap(state),
         },
-    ]);
-    fields.extend(
-        [
-            ("energy", state.shown.energy),
-            ("missiles", state.shown.ammo[Ammo::Missiles]),
-            ("supers", state.shown.ammo[Ammo::SuperMissiles]),
-            ("bombs", state.shown.ammo[Ammo::PowerBombs]),
-        ]
-        .map(|(name, value)| Observation::quantity(format!("hud.{name}"), i64::from(value))),
-    );
-    fields.extend(selection_fields(
+    ];
+    let stock = [
+        ("energy", state.shown.energy),
+        ("missiles", state.shown.ammo[Ammo::Missiles]),
+        ("supers", state.shown.ammo[Ammo::SuperMissiles]),
+        ("bombs", state.shown.ammo[Ammo::PowerBombs]),
+    ]
+    .map(|(name, value)| Observation::quantity(format!("hud.{name}"), i64::from(value)));
+    let selection = selection_fields(
         state.shown.highlighted,
         state.selection.item(),
         state.selection.one_shot(),
-    )?);
-    fields.push(Observation::encoded("hud.map-off", &state.mini_map)?);
-    Ok(fields)
+    )?;
+    let map = Observation::encoded("hud.map-off", &state.mini_map)?;
+    Ok(layout
+        .into_iter()
+        .chain(stock)
+        .chain(selection)
+        .chain([map])
+        .collect())
 }
 
 #[cfg(test)]
