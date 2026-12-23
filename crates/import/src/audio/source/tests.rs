@@ -3,8 +3,7 @@ use crate::audio::tests::blocks;
 
 #[test]
 fn resource_lookup_observes_area_overrides_and_refuses_missing_or_noise_samples() {
-    let mut sample = [0_u8; 9];
-    sample[0] = 3;
+    let sample: [u8; 9] = [3, 0, 0, 0, 0, 0, 0, 0, 0];
     let common_image = blocks(&[
         (0x6c00, &[0, 0x80, 0, 0, 1, 0]),
         (0x6d00, &[0, 0x6e, 0, 0x6e]),
