@@ -1,4 +1,6 @@
-use super::*;
+use super::{
+    Outcome, Production, Rom, blackout, data_failure, hud, record, seed, standing, word, work,
+};
 use crate::replay::{appearance, camera, compared, played};
 use game::production::blackout::StandingFrame;
 use game::state::video::Mode7;
