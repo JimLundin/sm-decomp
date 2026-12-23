@@ -6,8 +6,8 @@ use types::Position;
 use crate::after_door::{ActorsAfterDoor, actors_after_door_report};
 use crate::brightening::{BrighteningTurn, admitted_brightening_turns};
 use crate::population::{
-    OwnerCandidate, PlayerPresence, PopulationOffer, PopulationOpportunity, PopulationTurn,
-    PopulationView,
+    OwnerCandidate, PlayerPresence, PopulationOffer, PopulationOpportunity, PopulationReceipt,
+    PopulationTurn, PopulationView,
 };
 
 pub trait DoorExport {
@@ -39,6 +39,32 @@ pub struct PassageCandidates<I, C, D, X> {
     pub sounds: PopulationSoundOffers,
 }
 
+impl<I, C, D, X> PassageCandidates<I, C, D, X> {
+    fn from_receipt(inputs: I, export: X, receipt: Option<PopulationReceipt<C, D>>) -> Self {
+        match receipt {
+            Some(PopulationReceipt {
+                owner,
+                encounter,
+                sounds,
+            }) => {
+                drop(encounter);
+                Self {
+                    inputs,
+                    population: Some(owner),
+                    export,
+                    sounds,
+                }
+            }
+            None => Self {
+                inputs,
+                population: None,
+                export,
+                sounds: PopulationSoundOffers::default(),
+            },
+        }
+    }
+}
+
 pub type PassageOutcome<A, E> = Result<
     PassageCandidates<
         <A as PopulationTurn>::Inputs,
@@ -58,6 +84,11 @@ pub struct PassageCut<'a, A, E> {
     pub export: E,
 }
 
+enum PopulationTiming<A, R> {
+    Turned(R),
+    Waiting(A),
+}
+
 impl<A: PopulationTurn, E: DoorExport<Inputs = A::Inputs>> PassageCut<'_, A, E> {
     pub fn run(self, mut inputs: A::Inputs) -> PassageOutcome<A, E> {
         let Self {
@@ -75,37 +106,40 @@ impl<A: PopulationTurn, E: DoorExport<Inputs = A::Inputs>> PassageCut<'_, A, E> 
                 presence: PlayerPresence::Passage,
             },
         };
-        let (late_population, early) = if offers_before_export(doors, work, fade) {
-            let receipt = population
-                .turn(offer(PopulationOpportunity::BeforeExport), &mut inputs)
-                .map_err(PassageRefusal::Population)?;
-            (None, Some(receipt))
+        let timing = if offers_before_export(doors, work, fade) {
+            PopulationTiming::Turned(
+                population
+                    .turn(offer(PopulationOpportunity::BeforeExport), &mut inputs)
+                    .map_err(PassageRefusal::Population)?,
+            )
         } else {
-            (Some(population), None)
+            PopulationTiming::Waiting(population)
         };
         let exported = export
             .export(doors, fade, &mut inputs)
             .map_err(PassageRefusal::Export)?;
-        let late = match (
-            late_population,
-            actors_after_door_report(doors, E::report(&exported)),
-        ) {
-            (Some(placed), ActorsAfterDoor::Opportunity) => Some(
-                placed
-                    .turn(offer(PopulationOpportunity::AfterExport), &mut inputs)
-                    .map_err(PassageRefusal::Population)?,
-            ),
-            (None, _) | (_, ActorsAfterDoor::Held) => None,
-        };
-        let (early_population, sounds) = early
-            .or(late)
-            .map(|receipt| (Some(receipt.owner), receipt.sounds))
-            .unwrap_or_default();
-        Ok(PassageCandidates {
-            inputs,
-            population: early_population,
-            export: exported,
-            sounds,
+        Ok(match timing {
+            PopulationTiming::Turned(receipt) => {
+                // If reporting unwinds, discard the export before the already completed turn.
+                let candidate = exported;
+                let _ = actors_after_door_report(doors, E::report(&candidate));
+                PassageCandidates::from_receipt(inputs, candidate, Some(receipt))
+            }
+            PopulationTiming::Waiting(placed) => {
+                // Move the waiting owner into the match before reporting the export.
+                let receipt = match (
+                    placed,
+                    actors_after_door_report(doors, E::report(&exported)),
+                ) {
+                    (owner, ActorsAfterDoor::Opportunity) => Some(
+                        owner
+                            .turn(offer(PopulationOpportunity::AfterExport), &mut inputs)
+                            .map_err(PassageRefusal::Population)?,
+                    ),
+                    (_, ActorsAfterDoor::Held) => None,
+                };
+                PassageCandidates::from_receipt(inputs, exported, receipt)
+            }
         })
     }
 }
