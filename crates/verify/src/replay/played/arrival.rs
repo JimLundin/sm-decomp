@@ -109,16 +109,18 @@ impl Preparation {
             Readiness::EnemyGraphics,
             Readiness::EnemyActors,
         ];
-        let Some((last, rest)) = self.work.split_last() else {
+        let Some(((_, last), rest)) = self.work.split_last() else {
             return false;
         };
         !self.row.is_empty()
-            && last.1 == Readiness::Ready
+            && matches!(last, Readiness::Ready)
             && REQUIRED
                 .iter()
                 .all(|needed| rest.iter().any(|(_, event)| event == needed))
             && matches!(self.work.first(), Some((cut, _)) if *cut > 0)
-            && self.work.is_sorted_by(|a, b| a.0 < b.0)
+            && self
+                .work
+                .is_sorted_by(|(cut, _), (next_cut, _)| cut < next_cut)
             && rest
                 .iter()
                 .all(|(_, work)| !matches!(work, Readiness::Ready | Readiness::NotYet))
@@ -131,7 +133,7 @@ impl Preparation {
                 dependency: format!("room preparation timing for {row}"),
             });
         }
-        let Some((_, work)) = self.work.iter().find(|entry| entry.0 == local) else {
+        let Some((_, work)) = self.work.iter().find(|&&(at, _)| at == local) else {
             return Ok(Readiness::NotYet);
         };
         Ok(*work)
