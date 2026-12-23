@@ -105,7 +105,21 @@ struct ImportedList {
     places: ListPlaces,
 }
 
-fn lists(rom: Lorom<'_>) -> Result<[ImportedList; 12], Refused> {
+impl ImportedList {
+    fn into_places(self) -> ListPlaces {
+        self.places
+    }
+}
+
+struct Lists {
+    pages: [ImportedList; 6],
+    eyes: [ImportedList; 2],
+    baby: ImportedList,
+    delivery: ImportedList,
+    caret: [ImportedList; 2],
+}
+
+fn lists(rom: Lorom<'_>) -> Result<Lists, Refused> {
     let read = Reader::new(rom, "intro");
     let object = |name, bank, object, list| {
         let record_reader = read.record(name);
@@ -113,58 +127,50 @@ fn lists(rom: Lorom<'_>) -> Result<[ImportedList; 12], Refused> {
         let start = Place::new(bank, record_reader.word(header)?);
         script(record_reader, start, list)
     };
-    Ok([
-        object("intro page one", TEXT, PAGE_ONE, List::Text)?,
-        object("intro page two", TEXT, PAGE_TWO, List::Text)?,
-        object("intro page three", TEXT, PAGE_THREE, List::Text)?,
-        object("intro page four", TEXT, PAGE_FOUR, List::Text)?,
-        object("intro page five", TEXT, PAGE_FIVE, List::Text)?,
-        object("intro page six", TEXT, PAGE_SIX, List::Text)?,
-        object("intro eyes blinking", TEXT, EYES, List::Text)?,
-        script(
-            read.record("intro eyes staring"),
-            Place::new(TEXT, EYES_STARING),
-            List::Text,
-        )?,
-        object("intro baby", SPRITES, BABY, List::Sprite)?,
-        object("intro delivery", SPRITES, DELIVERY, List::Sprite)?,
-        object("intro caret steady", SPRITES, CARET, List::Sprite)?,
-        script(
-            read.record("intro caret blinking"),
-            Place::new(SPRITES, CARET_BLINKING),
-            List::Sprite,
-        )?,
-    ])
+    let one = object("intro page one", TEXT, PAGE_ONE, List::Text)?;
+    let two = object("intro page two", TEXT, PAGE_TWO, List::Text)?;
+    let three = object("intro page three", TEXT, PAGE_THREE, List::Text)?;
+    let four = object("intro page four", TEXT, PAGE_FOUR, List::Text)?;
+    let five = object("intro page five", TEXT, PAGE_FIVE, List::Text)?;
+    let six = object("intro page six", TEXT, PAGE_SIX, List::Text)?;
+    let eyes_blinking = object("intro eyes blinking", TEXT, EYES, List::Text)?;
+    let eyes_staring = script(
+        read.record("intro eyes staring"),
+        Place::new(TEXT, EYES_STARING),
+        List::Text,
+    )?;
+    let baby = object("intro baby", SPRITES, BABY, List::Sprite)?;
+    let delivery = object("intro delivery", SPRITES, DELIVERY, List::Sprite)?;
+    let caret_steady = object("intro caret steady", SPRITES, CARET, List::Sprite)?;
+    let caret_blinking = script(
+        read.record("intro caret blinking"),
+        Place::new(SPRITES, CARET_BLINKING),
+        List::Sprite,
+    )?;
+    Ok(Lists {
+        pages: [one, two, three, four, five, six],
+        eyes: [eyes_blinking, eyes_staring],
+        baby,
+        delivery,
+        caret: [caret_steady, caret_blinking],
+    })
 }
 
 pub fn list_places(rom: Lorom<'_>) -> Result<Places, Refused> {
-    Ok(place_table(lists(rom)?.map(|list| list.places)))
-}
-
-fn place_table(places: [ListPlaces; 12]) -> Places {
-    let [
-        page_one,
-        page_two,
-        page_three,
-        page_four,
-        page_five,
-        page_six,
-        blinking,
-        staring,
+    let Lists {
+        pages,
+        eyes,
         baby,
         delivery,
-        steady,
-        caret_blinking,
-    ] = places;
-    Places {
-        pages: [
-            page_one, page_two, page_three, page_four, page_five, page_six,
-        ],
-        eyes: [blinking, staring],
-        baby,
-        delivery,
-        caret: [steady, caret_blinking],
-    }
+        caret,
+    } = lists(rom)?;
+    Ok(Places {
+        pages: pages.map(ImportedList::into_places),
+        eyes: eyes.map(ImportedList::into_places),
+        baby: baby.into_places(),
+        delivery: delivery.into_places(),
+        caret: caret.map(ImportedList::into_places),
+    })
 }
 
 pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
@@ -172,67 +178,62 @@ pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
 }
 
 pub(crate) fn import_with_places(rom: Lorom<'_>) -> Result<(Scene, Places), Refused> {
-    let lists = lists(rom)?;
-    let places = place_table(lists.each_ref().map(|list| list.places.clone()));
-    let [
-        page_one,
-        page_two,
-        page_three,
-        page_four,
-        page_five,
-        page_six,
-        eyes_blinking,
-        eyes_staring,
+    let Lists {
+        pages,
+        eyes,
         baby,
         delivery,
-        caret_steady,
-        caret_blinking,
-    ] = lists.map(|list| list.script);
-    let read = Reader::new(rom, "intro full palette");
-    let full = Palette(read.colours(Place::new(TEXT, FULL_COLOURS))?);
-    let caret_colours = (FIRST_CARET_COLOUR..=u8::MAX)
-        .zip(
-            read.record("intro caret colours")
-                .colours::<CARET_COLOUR_COUNT>(Place::new(TEXT, CARET_COLOURS))?,
-        )
-        .map(|(index, colour)| IndexedColour { index, colour })
-        .collect();
-    let caret = read.record("intro caret figure");
-    let caret_figure = caret
-        .spritemap(Place::new(TEXT, CARET_PICTURE))?
-        .figure()
-        .ok_or_else(|| caret.refused(Why::Layout))?;
-    let indices = |ranges: &[core::ops::Range<u8>]| -> Vec<u8> {
-        ranges.iter().flat_map(Clone::clone).collect()
+        caret: caret_lists,
+    } = lists(rom)?;
+    let [one, two, three, four, five, six] = pages;
+    let [eyes_blinking, eyes_staring] = eyes;
+    let [caret_steady, caret_blinking] = caret_lists;
+    let places = Places {
+        pages: [
+            one.places,
+            two.places,
+            three.places,
+            four.places,
+            five.places,
+            six.places,
+        ],
+        eyes: [eyes_blinking.places, eyes_staring.places],
+        baby: baby.places,
+        delivery: delivery.places,
+        caret: [caret_steady.places, caret_blinking.places],
     };
-    let fight = || FIGHT_COLOURS.into_iter().flatten().collect();
+    let one_script = one.script;
+    let two_script = two.script;
+    let three_script = three.script;
+    let four_script = four.script;
+    let five_script = five.script;
+    let six_script = six.script;
+    let eyes_blinking_script = eyes_blinking.script;
+    let eyes_staring_script = eyes_staring.script;
+    let baby_script = baby.script;
+    let delivery_script = delivery.script;
+    let caret_steady_script = caret_steady.script;
+    let caret_blinking_script = caret_blinking.script;
+    let SceneArt {
+        full,
+        caret_colours,
+        caret_figure,
+    } = scene_art(rom)?;
     let [x, y] = CARET_HOME;
     let scene = IntroContent {
         pages: EnumMap::from_array([
-            page_one, page_two, page_three, page_four, page_five, page_six,
+            one_script,
+            two_script,
+            three_script,
+            four_script,
+            five_script,
+            six_script,
         ]),
-        eyes: EnumMap::from_array([eyes_blinking, eyes_staring]),
-        baby: EnumMap::from_array([delivery, baby]),
-        caret: EnumMap::from_array([caret_steady, caret_blinking]),
+        eyes: EnumMap::from_array([eyes_blinking_script, eyes_staring_script]),
+        baby: EnumMap::from_array([delivery_script, baby_script]),
+        caret: EnumMap::from_array([caret_steady_script, caret_blinking_script]),
         full,
-        sets: enum_map! {
-            Dissolve::IntoFight => DissolveSets {
-            dims: indices(&TEXT_AND_FRAME),
-            brightens: fight(),
-        },
-            Dissolve::OutOfFight => DissolveSets {
-            dims: fight(),
-            brightens: indices(&TEXT_COLOURS),
-        },
-            Dissolve::ToScene => DissolveSets {
-            dims: indices(&TEXT_AND_FRAME),
-            brightens: indices(&PICTURE_COLOURS),
-        },
-            Dissolve::ToText => DissolveSets {
-            dims: indices(&PICTURE_COLOURS),
-            brightens: indices(&TEXT_COLOURS),
-        },
-        },
+        sets: dissolve_sets(),
         text: indices(&TEXT_COLOURS),
         caret_colours,
         caret_home: Pair {
@@ -247,6 +248,60 @@ pub(crate) fn import_with_places(rom: Lorom<'_>) -> Result<(Scene, Places), Refu
         },
         places,
     ))
+}
+
+struct SceneArt {
+    full: Palette,
+    caret_colours: Vec<IndexedColour>,
+    caret_figure: data::spritemap::SpriteFigure,
+}
+
+fn scene_art(rom: Lorom<'_>) -> Result<SceneArt, Refused> {
+    let read = Reader::new(rom, "intro full palette");
+    let full = Palette(read.colours(Place::new(TEXT, FULL_COLOURS))?);
+    let caret_colours = (FIRST_CARET_COLOUR..=u8::MAX)
+        .zip(
+            read.record("intro caret colours")
+                .colours::<CARET_COLOUR_COUNT>(Place::new(TEXT, CARET_COLOURS))?,
+        )
+        .map(|(index, colour)| IndexedColour { index, colour })
+        .collect();
+    let caret = read.record("intro caret figure");
+    let caret_figure = caret
+        .spritemap(Place::new(TEXT, CARET_PICTURE))?
+        .figure()
+        .ok_or_else(|| caret.refused(Why::Layout))?;
+    Ok(SceneArt {
+        full,
+        caret_colours,
+        caret_figure,
+    })
+}
+
+fn indices(ranges: &[core::ops::Range<u8>]) -> Vec<u8> {
+    ranges.iter().flat_map(Clone::clone).collect()
+}
+
+fn dissolve_sets() -> EnumMap<Dissolve, DissolveSets> {
+    let fight = || FIGHT_COLOURS.into_iter().flatten().collect();
+    enum_map! {
+        Dissolve::IntoFight => DissolveSets {
+        dims: indices(&TEXT_AND_FRAME),
+        brightens: fight(),
+    },
+        Dissolve::OutOfFight => DissolveSets {
+        dims: fight(),
+        brightens: indices(&TEXT_COLOURS),
+    },
+        Dissolve::ToScene => DissolveSets {
+        dims: indices(&TEXT_AND_FRAME),
+        brightens: indices(&PICTURE_COLOURS),
+    },
+        Dissolve::ToText => DissolveSets {
+        dims: indices(&PICTURE_COLOURS),
+        brightens: indices(&TEXT_COLOURS),
+    },
+    }
 }
 
 pub fn room_cells(rom: Lorom<'_>) -> Result<data::assets::intro::RoomCells, Refused> {
