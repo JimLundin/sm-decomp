@@ -74,7 +74,8 @@ pub fn encode(assets: &Content) -> Result<CheckpointBytes, Fault> {
 }
 
 pub fn verify_base(assets: &Content) -> Result<(), Fault> {
-    base(assets).map(drop)
+    let _ = base(assets)?;
+    Ok(())
 }
 
 fn base(assets: &Content) -> Result<Envelope, Fault> {
