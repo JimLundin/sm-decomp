@@ -284,9 +284,11 @@ fn check_requests(id: &str, output: &Output, report: &ZebesReport, scene: &Zebes
     if let Some(events) = &output.events {
         assert_eq!(&caption_events(report, scene), events, "{id}: events");
     }
-    if let Some(install) = &output.install {
-        let mut expected = *install;
-        expected.ship_origin = scene.pages.ship_origin;
+    if let Some(install) = output.install {
+        let expected = DrawingPages {
+            ship_origin: scene.pages.ship_origin,
+            ..install
+        };
         assert_eq!(report.requests.pages, Some(expected), "{id}: install");
     }
     if let Some(replace) = &output.palette_replace {
