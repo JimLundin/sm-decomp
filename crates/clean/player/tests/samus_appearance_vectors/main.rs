@@ -222,33 +222,21 @@ impl Default for AheadTable {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields, default)]
+#[serde(deny_unknown_fields)]
 struct Before {
+    #[serde(default)]
     step: u8,
+    #[serde(default)]
     left: u8,
+    #[serde(default)]
     stage: u8,
+    #[serde(default)]
     laps: u8,
-    kept: Action,
+    kept: Option<Action>,
     cannon_delay: Option<u8>,
     visor_delay: Option<u8>,
     visor_step: Option<u8>,
     charge_glow_position: Option<u8>,
-}
-
-impl Default for Before {
-    fn default() -> Self {
-        Self {
-            step: 0,
-            left: 0,
-            stage: 0,
-            laps: 0,
-            kept: Action::Still,
-            cannon_delay: None,
-            visor_delay: None,
-            visor_step: None,
-            charge_glow_position: None,
-        }
-    }
 }
 
 #[derive(Deserialize)]
@@ -596,7 +584,7 @@ fn before_state(given: &Before, unnamed: Appearance) -> Appearance {
     };
     memory.over(Appearance {
         animation: animation(given.step, given.left, given.stage, given.laps),
-        kept_action: given.kept,
+        kept_action: given.kept.unwrap_or(Action::Still),
         ..unnamed
     })
 }
