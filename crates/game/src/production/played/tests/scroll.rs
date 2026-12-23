@@ -58,18 +58,18 @@ fn start() -> RoomSnapshot {
     )
 }
 
-fn install(mut snapshot: RoomSnapshot, width: u8, her_y: u16, top: u16) -> Production {
+fn install(snapshot: RoomSnapshot, width: u8, her_y: u16, top: u16) -> Production {
     let entry = admission(width);
-    let (room, video, _, clock, progress) = &mut snapshot;
+    let (mut room, mut video, cartridge, clock, progress) = snapshot;
     room.load_whole_at_seed(
-        (video, *clock, progress),
+        (&mut video, clock, &progress),
         types::DoorwayId(0),
         (entry.content(), entry.rules()),
     )
     .unwrap();
     let her = at(128, her_y);
     let movement = fixtures::samus();
-    room.samus = player::State {
+    let samus = player::State {
         movement: player::movement::Samus {
             position: her,
             vertical: player::movement::Vertical {
@@ -83,24 +83,48 @@ fn install(mut snapshot: RoomSnapshot, width: u8, her_y: u16, top: u16) -> Produ
     };
     room.station.pad_and_cover = crate::production::shaft::GONE;
     let view = ViewPosition(at(0, top));
-    room.camera = ::camera::Camera::initialise(view, RememberedPosition(her));
-    room.exposure = ::camera::ExposureState::filled(view);
-    entry.admit(snapshot).unwrap()
+    let installed = State {
+        samus,
+        camera: ::camera::Camera::initialise(view, RememberedPosition(her)),
+        exposure: ::camera::ExposureState::filled(view),
+        ..room
+    };
+    entry
+        .admit((installed, video, cartridge, clock, progress))
+        .unwrap()
+}
+
+fn room_turn(
+    game: &mut Production,
+    inputs: &Inputs,
+    hud: &HudFrame,
+    blocks: Run,
+) -> Result<Option<SceneOutputs>, ProductionFault> {
+    let base = passing();
+    let passing = Passing {
+        admitted: passage::Admitted {
+            blocks,
+            ..base.admitted
+        },
+        ..base
+    };
+    let frame = Frame {
+        inputs,
+        hud,
+        passing: &passing,
+    };
+    game.advance(SceneFrame::Played(frame.into()).into())
+        .map(|outputs| outputs.scene)
 }
 
 fn advance(game: &mut Production, blocks: Run) -> Outputs {
-    let mut turn = passing();
-    turn.admitted.blocks = blocks;
-    let frame = Frame {
-        inputs: &inputs(types::Buttons::default()),
-        passing: &turn,
-        hud: &hud_frame(),
-    };
-    let Some(SceneOutputs::Played(out)) = game
-        .advance(SceneFrame::Played(frame.into()).into())
-        .unwrap()
-        .scene
-    else {
+    let Some(SceneOutputs::Played(out)) = room_turn(
+        game,
+        &inputs(types::Buttons::default()),
+        &hud_frame(),
+        blocks,
+    )
+    .unwrap() else {
         panic!("expected room turn");
     };
     out.room
@@ -265,8 +289,8 @@ fn room_entry_and_restore_reject_an_untouched_cycle_and_broken_reservations() {
     let mut game = install(start(), 2, 355, 240);
     let mut cycle = RoomAdmission::into_room(game.clone()).unwrap();
     let origin = Pair { x: 0, y: 22 };
-    cycle
-        .0
+    let (cycle_room, ..) = &mut cycle;
+    cycle_room
         .passage
         .room
         .blocks
@@ -286,8 +310,8 @@ fn room_entry_and_restore_reject_an_untouched_cycle_and_broken_reservations() {
     invalid_snapshot(&entry, cycle, ScrollUnsupported::StandInCycle(origin));
 
     let mut orphan = RoomAdmission::into_room(game.clone()).unwrap();
-    let free = orphan
-        .0
+    let (orphan_room, ..) = &mut orphan;
+    let free = orphan_room
         .passage
         .room
         .blocks
@@ -301,7 +325,8 @@ fn room_entry_and_restore_reject_an_untouched_cycle_and_broken_reservations() {
 
     let _ = advance(&mut game, Run::Paused);
     let mut pending = RoomAdmission::into_room(game).unwrap();
-    let places = &mut pending.0.passage.room.blocks.places.0;
+    let (pending_room, ..) = &mut pending;
+    let places = &mut pending_room.passage.room.blocks.places.0;
     let scroll = places
         .iter()
         .find(|place| matches!(place, Place::Scroll(_)))
@@ -313,8 +338,8 @@ fn room_entry_and_restore_reject_an_untouched_cycle_and_broken_reservations() {
         .unwrap();
     *held = Place::Free;
     invalid_snapshot(&entry, pending.clone(), ScrollUnsupported::PendingPlacement);
-    let free_slot = pending
-        .0
+    let (duplicate_room, ..) = &mut pending;
+    let free_slot = duplicate_room
         .passage
         .room
         .blocks
@@ -333,15 +358,8 @@ fn room_entry_and_restore_reject_an_untouched_cycle_and_broken_reservations() {
 
 fn refused(game: &mut Production, inputs: &Inputs, hud: &HudFrame) -> Fault {
     let before = game.save().unwrap();
-    let mut turn = passing();
-    turn.admitted.blocks = Run::Runs;
-    let frame = Frame {
-        inputs,
-        hud,
-        passing: &turn,
-    };
     let Err(ProductionFault::Unsupported(Unsupported::Played(reason))) =
-        game.advance(SceneFrame::Played(frame.into()).into())
+        room_turn(game, inputs, hud, Run::Runs)
     else {
         panic!("expected a room refusal")
     };
