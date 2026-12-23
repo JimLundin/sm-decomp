@@ -53,16 +53,6 @@ const FLIGHT: u16 = 0x1e;
 const FIRST_FRAME: u16 = 0xbca0;
 const LABEL_FUNCTION: u16 = 0xa38f;
 
-const STAGES: [(u16, Stage); 7] = [
-    (FIRST_FRAME, Stage::Starting),
-    (0xbde4, Stage::WaitingForMusic),
-    (0xbdf9, Stage::RushingIn),
-    (0xbfda, Stage::FlyingAway),
-    (LABEL_FUNCTION, Stage::Label),
-    (0xc0c5, Stage::FadingOut),
-    (0xc100, Stage::Done),
-];
-
 const ANGLE: WramWord = wram("MODE7_ANGLE", 0x198d);
 const ZOOM: WramWord = wram("MODE7_ZOOM", 0x198f);
 const X: [WramWord; 2] = [wram("BG1_X", 0x1993), wram("BG1_X_FRACTION", 0x1991)];
@@ -101,8 +91,6 @@ const fn drifter_name(kind: Drifter) -> &'static str {
 
 const VORTEX_SLOT: usize = 12;
 const SPRITE_MAP: usize = 0x1a5d;
-const VORTEX_LOOKS: [(u16, VortexLook); 2] =
-    [(0xcc5b, VortexLook::First), (0xcc5f, VortexLook::Second)];
 const ROW_TEST_SHIFT: u16 = 0x80;
 const ROW_TEST_LIMIT: u16 = 0x1ff;
 
@@ -518,7 +506,7 @@ impl Run {
         let music = self.owners()?.opening.music();
         music_request::compare(current, cut, music, &copied.music.reply)?;
         let previous_function = word(&previous.wram, source::CINEMATIC_ACTIVE).map_err(at)?;
-        let waiting = STAGES.contains(&(previous_function, Stage::WaitingForMusic));
+        let waiting = stage_of(previous_function) == Some(Stage::WaitingForMusic);
         let sampled = if waiting && super::finished(current) {
             Some(music_request::reply(&current.wram).map_err(at)?)
         } else {
@@ -717,6 +705,12 @@ struct Sprite {
     speed: Option<i64>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Vortex {
+    sprite: Sprite,
+    look: Option<VortexLook>,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
 enum Display {
     #[default]
@@ -743,6 +737,13 @@ struct Label {
     hold: u16,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct LetterObservation {
+    row: u32,
+    column: u32,
+    letter: char,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Fields {
     stage: Option<Stage>,
@@ -756,9 +757,9 @@ struct Fields {
     label: Option<Label>,
     stars: Option<Sprite>,
     drifting: EnumMap<Drifter, Option<Sprite>>,
-    vortex: Option<(Sprite, Option<VortexLook>)>,
+    vortex: Option<Vortex>,
     others: i64,
-    typed: Vec<(u32, u32, char)>,
+    typed: Vec<LetterObservation>,
     views: Vec<SpriteView>,
     end: FlightEnd,
 }
@@ -810,20 +811,16 @@ impl Fields {
             "flight.label.hold",
             &self.label.map(|label| label.hold),
         )?);
-        let sprites = std::iter::once(("RushingStars", self.stars))
-            .chain(
-                self.drifting
-                    .iter()
-                    .map(|(kind, sprite)| (drifter_name(kind), *sprite)),
-            )
-            .chain(std::iter::once((
-                "Vortex",
-                self.vortex.map(|(sprite, _)| sprite),
-            )));
-        for (kind, sprite) in sprites {
-            sprite_observations(&mut fields, kind, sprite)?;
+        sprite_observations(&mut fields, "RushingStars", self.stars)?;
+        for (kind, sprite) in &self.drifting {
+            sprite_observations(&mut fields, drifter_name(kind), *sprite)?;
         }
-        if let Some((_, look)) = self.vortex {
+        sprite_observations(
+            &mut fields,
+            "Vortex",
+            self.vortex.map(|vortex| vortex.sprite),
+        )?;
+        if let Some(Vortex { look, .. }) = self.vortex {
             fields.push(Observation::encoded("flight.sprite.Vortex.look", &look)?);
         }
         fields.push(quantity("flight.sprite.others", self.others));
@@ -834,8 +831,8 @@ impl Fields {
             bytes: self
                 .typed
                 .iter()
-                .flat_map(|&(row, column, letter)| {
-                    [row, column, u32::from(letter)]
+                .flat_map(|typed| {
+                    [typed.row, typed.column, u32::from(typed.letter)]
                         .into_iter()
                         .flat_map(u32::to_le_bytes)
                 })
@@ -903,14 +900,14 @@ fn played(
             .cursor
             .and_then(|cursor| scene.vortex.showing(cursor))
             .copied();
-        (
-            Sprite {
+        Vortex {
+            sprite: Sprite {
                 x: fixed(vortex.motion.place.x),
                 y: fixed(vortex.motion.place.y),
                 speed: None,
             },
             look,
-        )
+        }
     });
     let label = if let FlightStage::Label(cursor) = state.stage {
         let step = match cursor.at {
@@ -956,12 +953,10 @@ fn played(
             scenes::flight::Completion::Arrived => FlightEnd::Done,
         },
         typed: typed
-            .map(|current| {
-                (
-                    u32::from(current.place.row),
-                    u32::from(current.place.column),
-                    current.letter,
-                )
+            .map(|current| LetterObservation {
+                row: u32::from(current.place.row),
+                column: u32::from(current.place.column),
+                letter: current.letter,
             })
             .into_iter()
             .collect(),
@@ -969,11 +964,17 @@ fn played(
     })
 }
 
-fn stage_of(function: u16) -> Option<Stage> {
-    STAGES
-        .iter()
-        .find(|(at, _)| *at == function)
-        .map(|&(_, stage)| stage)
+const fn stage_of(function: u16) -> Option<Stage> {
+    match function {
+        FIRST_FRAME => Some(Stage::Starting),
+        0xbde4 => Some(Stage::WaitingForMusic),
+        0xbdf9 => Some(Stage::RushingIn),
+        0xbfda => Some(Stage::FlyingAway),
+        LABEL_FUNCTION => Some(Stage::Label),
+        0xc0c5 => Some(Stage::FadingOut),
+        0xc100 => Some(Stage::Done),
+        _ => None,
+    }
 }
 
 struct NativeFlight<'a> {
@@ -1094,7 +1095,7 @@ impl SpritePhase {
 struct Sprites {
     stars: Option<Sprite>,
     drifting: EnumMap<Drifter, Option<Sprite>>,
-    vortex: Option<(Sprite, Option<VortexLook>)>,
+    vortex: Option<Vortex>,
     others: i64,
     drawn: Vec<SpriteView>,
 }
@@ -1143,16 +1144,20 @@ fn sprites(wram: &[u8], phase: SpritePhase) -> Result<Sprites, Outcome> {
         && let Some(placed) = sprite(wram, VORTEX_SLOT, SpriteMotion::Placed)?
     {
         let list = slot(SPRITE_LIST, VORTEX_SLOT)?;
-        let look = VORTEX_LOOKS
-            .iter()
-            .find(|(at, _)| *at == list)
-            .map(|&(_, look)| look);
-        vortex = Some((placed, look));
+        let look = match list {
+            0xcc5b => Some(VortexLook::First),
+            0xcc5f => Some(VortexLook::Second),
+            _ => None,
+        };
+        vortex = Some(Vortex {
+            sprite: placed,
+            look,
+        });
     }
     let mut drawn = Vec::new();
     for at in drawn_slots(wram)? {
         let y = slot(SPRITE_Y, at)?.cast_signed();
-        let kind = phase.drawn_kind(at, vortex.and_then(|(_, look)| look));
+        let kind = phase.drawn_kind(at, vortex.and_then(|placed| placed.look));
         let x = slot(SPRITE_X, at)?.cast_signed();
         drawn.push(SpriteView { kind, x, y });
     }
@@ -1193,7 +1198,7 @@ fn slot_word(wram: &[u8], table: usize, slot: usize) -> Result<u16, Outcome> {
         .ok_or_else(|| data_failure(None, "played flight sprites"))
 }
 
-fn typed(previous: &FrameRecord, current: &FrameRecord) -> Result<Vec<(u32, u32, char)>, Outcome> {
+fn typed(previous: &FrameRecord, current: &FrameRecord) -> Result<Vec<LetterObservation>, Outcome> {
     fn layer(record: &FrameRecord) -> Result<&[[u16; LAYER_WIDTH]], Outcome> {
         record
             .vram
@@ -1215,7 +1220,11 @@ fn typed(previous: &FrameRecord, current: &FrameRecord) -> Result<Vec<(u32, u32,
     Ok(tiles
         .filter(|(_, _, old, new)| old != new)
         .filter_map(|(row, column, _, &new)| {
-            import::flight::letter(new).map(|letter| (row, column, letter))
+            import::flight::letter(new).map(|letter| LetterObservation {
+                row,
+                column,
+                letter,
+            })
         })
         .collect())
 }
