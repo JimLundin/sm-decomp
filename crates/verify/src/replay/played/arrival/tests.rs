@@ -107,18 +107,73 @@ fn enemy_upload_records(prior: u16, next: u16) -> EnemyUpload {
     EnemyUpload { previous, current }
 }
 
+struct UploadCase {
+    prior: u16,
+    next: u16,
+    destination: u16,
+    uploaded: Option<usize>,
+}
+
+const UPLOAD_CASES: &[UploadCase] = &[
+    UploadCase {
+        prior: 0,
+        next: 0x7000,
+        destination: 0x6c00,
+        uploaded: None,
+    },
+    UploadCase {
+        prior: 0,
+        next: 0x7800,
+        destination: 0x7000,
+        uploaded: Some(0x400),
+    },
+    UploadCase {
+        prior: 0x7000,
+        next: 0x7800,
+        destination: 0x7000,
+        uploaded: None,
+    },
+    UploadCase {
+        prior: 0x7800,
+        next: 0x8000,
+        destination: 0x7400,
+        uploaded: Some(0x800),
+    },
+    UploadCase {
+        prior: 0x8800,
+        next: 0x9001,
+        destination: 0x7c00,
+        uploaded: None,
+    },
+    UploadCase {
+        prior: 0x9000,
+        next: 0x9800,
+        destination: 0x8000,
+        uploaded: Some(0x1400),
+    },
+    UploadCase {
+        prior: 0x9000,
+        next: 0x9800,
+        destination: 0x7fff,
+        uploaded: None,
+    },
+    UploadCase {
+        prior: 0x9800,
+        next: 0xa000,
+        destination: 0x8400,
+        uploaded: None,
+    },
+];
+
 #[test]
 fn enemy_tiles_written_checks_both_edges_of_the_native_upload() {
-    for (prior, next, dest, uploaded) in [
-        (0, 0x7000, 0x6c00, None),
-        (0, 0x7800, 0x7000, Some(0x400)),
-        (0x7000, 0x7800, 0x7000, None),
-        (0x7800, 0x8000, 0x7400, Some(0x800)),
-        (0x8800, 0x9001, 0x7c00, None),
-        (0x9000, 0x9800, 0x8000, Some(0x1400)),
-        (0x9000, 0x9800, 0x7fff, None),
-        (0x9800, 0xa000, 0x8400, None),
-    ] {
+    for &UploadCase {
+        prior,
+        next,
+        destination: dest,
+        uploaded,
+    } in UPLOAD_CASES
+    {
         let EnemyUpload {
             previous,
             mut current,
