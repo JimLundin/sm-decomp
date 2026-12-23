@@ -432,7 +432,8 @@ fn check_transfers(opening: &Production, handoff: &flow::modes::HandOn<()>, flig
     let Some(SceneContent::CeresFlight(assets)) = &flight.content().scene else {
         panic!("missing flight assets");
     };
-    let (world, content) = super::super::tests::queued_audio(opening);
+    let super::super::tests::QueuedAudio { world, content } =
+        super::super::tests::queued_audio(opening);
     let rules = ProductionRules {
         front_end: Some(super::RULES),
         ..ProductionRules::default()

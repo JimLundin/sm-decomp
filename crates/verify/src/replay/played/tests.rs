@@ -857,6 +857,12 @@ fn check_selector_children(listed: &super::declarations::Listed) -> Result<(), S
     Ok(())
 }
 
+struct TimedReview {
+    name: String,
+    observed: ReviewedRun,
+    duration: std::time::Duration,
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn reviewed_runs_hold() -> Result<(), String> {
@@ -885,7 +891,11 @@ fn reviewed_runs_hold() -> Result<(), String> {
             let played = super::play(&sources, &run.row, run.start, run.end);
             review_run(&listed, run, played)
         });
-        (run.name(), observed, duration)
+        TimedReview {
+            name: run.name(),
+            observed,
+            duration,
+        }
     };
     let reviewed: Vec<_> = pool.install(|| selected.into_par_iter().map(review).collect());
     let mut receipt = Receipt {
@@ -893,7 +903,12 @@ fn reviewed_runs_hold() -> Result<(), String> {
         run: Vec::with_capacity(reviewed.len()),
     };
     let mut wrong = Vec::new();
-    for (name, observed, elapsed) in reviewed {
+    for TimedReview {
+        name,
+        observed,
+        duration: elapsed,
+    } in reviewed
+    {
         diagnostic(format_args!(
             "TIMING played case={name} seconds={:.6}",
             elapsed.as_secs_f64()
@@ -946,27 +961,41 @@ fn a_report_only_borrows_inputs_reached_in_its_window() {
     }
 }
 
-fn room_with_queue(
-    run: &super::Run<'_>,
-) -> (
-    game::State,
-    game::production::Content,
-    game::production::Rules,
-) {
+struct QueuedRoom {
+    world: game::State,
+    content: game::production::Content,
+    rules: game::production::Rules,
+}
+
+fn room_with_queue(run: &super::Run<'_>) -> QueuedRoom {
     use game::production::Rules;
-    let (world, content) = queued_audio(run.outgoing.as_ref().unwrap_or(&run.production));
-    let mut rules = Rules {
+    let QueuedAudio { world, content } =
+        queued_audio(run.outgoing.as_ref().unwrap_or(&run.production));
+    let rules = Rules {
         played: Some(std::sync::Arc::new(run.played.rules().clone())),
         ..Rules::default()
     };
     assert_ne!(rules.camera.margin, rules.camera.ahead.left);
-    rules.camera.margin = rules.camera.ahead.left;
-    (world, content, rules)
+    let camera = rules.camera;
+    QueuedRoom {
+        world,
+        content,
+        rules: Rules {
+            camera: camera::Rules {
+                margin: camera.ahead.left,
+                ..camera
+            },
+            ..rules
+        },
+    }
 }
 
-pub(super) fn queued_audio(
-    room: &game::production::Production,
-) -> (game::State, game::production::Content) {
+pub(super) struct QueuedAudio {
+    pub(super) world: game::State,
+    pub(super) content: game::production::Content,
+}
+
+pub(super) fn queued_audio(room: &game::production::Production) -> QueuedAudio {
     use sound::{CueId, CueQueue, SenderProgress, SenderState, SoundGroup};
 
     let queue = CueQueue::try_from(std::collections::VecDeque::from([CueId::Land])).unwrap();
@@ -994,7 +1023,7 @@ pub(super) fn queued_audio(
         audio: Some(Box::new(game::production::audio::Content::silent(bank))),
         ..starting_content
     };
-    (world, content)
+    QueuedAudio { world, content }
 }
 
 pub(super) fn restored_shaft(
@@ -1005,7 +1034,11 @@ pub(super) fn restored_shaft(
     use game::production::played::front_end::Cartridge;
     use game::production::{Production, SceneContent, ShaftAdmissionFault, System};
 
-    let (world, content, rules) = room_with_queue(run);
+    let QueuedRoom {
+        world,
+        content,
+        rules,
+    } = room_with_queue(run);
     let admit = |selection| {
         Production::admit_world(world.clone(), selection, content.clone(), rules.clone()).unwrap()
     };
@@ -1213,7 +1246,11 @@ fn ordinary_running_carries_contact_and_first_wrap() {
     let content = super::ordinary::Content::load(&sources.rom).unwrap();
     let witnesses = rows.witnesses().unwrap();
     let mut run = super::Run::from_record(&seed, &content, &witnesses).unwrap();
-    let (world, queued_content, rules) = room_with_queue(&run);
+    let QueuedRoom {
+        world,
+        content: queued_content,
+        rules,
+    } = room_with_queue(&run);
     let queue = world.audio.clone().unwrap();
     run.production = Production::admit_world(
         world,
