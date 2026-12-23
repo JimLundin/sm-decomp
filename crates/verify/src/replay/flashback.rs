@@ -116,12 +116,12 @@ pub(super) fn composite_colours(
     record: &FrameRecord,
     palette: &Palette,
     field: &str,
-) -> Result<(Observation, Observation), Outcome> {
+) -> Result<crate::replay::compare::ObservationLanes<Observation>, Outcome> {
     let reached = colours::Reached::read(record)?;
-    Ok((
-        reached.recorded(record, field)?,
-        reached.produced(palette, field),
-    ))
+    Ok(crate::replay::compare::ObservationLanes {
+        expected: reached.recorded(record, field)?,
+        actual: reached.produced(palette, field),
+    })
 }
 
 fn word(record: &FrameRecord, address: usize) -> u16 {
@@ -145,7 +145,7 @@ pub(crate) fn played_state(
     record: &FrameRecord,
     visibility: FightVisibility,
     encounter: Option<&scenes::flashback::EncounterState>,
-) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+) -> Result<crate::replay::compare::ObservationLanes<Vec<Observation>>, Outcome> {
     let recorded = if visibility == FightVisibility::InFront && word(record, 0x1b1d) != 0 {
         EncounterPresence::Onstage
     } else {
@@ -166,7 +166,7 @@ pub(crate) fn played_state(
     if let Some(current) = encounter {
         actual.extend(expected::state(current)?);
     }
-    Ok((expected, actual))
+    Ok(crate::replay::compare::ObservationLanes { expected, actual })
 }
 
 #[test]

@@ -859,7 +859,8 @@ pub(super) fn suit_tint(record: &FrameRecord, colours: &Palette) -> Result<(), O
 pub(crate) fn flashback_composite_row(
     current: &FrameRecord,
     colours: &Palette,
-) -> Result<(Observation, Observation), Outcome> {
+) -> Result<crate::replay::compare::ObservationLanes<crate::replay::compare::Observation>, Outcome>
+{
     crate::replay::flashback::composite_colours(current, colours, "intro.flashback-sprite7")
 }
 

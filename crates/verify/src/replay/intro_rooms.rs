@@ -477,7 +477,7 @@ enum ActorAdmission {
 pub(crate) fn opening_fields(
     actors: &Actors,
     wram: &[u8],
-) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+) -> Result<crate::replay::compare::ObservationLanes<Vec<Observation>>, Outcome> {
     use types::supplies::Ammo;
 
     let raw = |address| raw_word(wram, address, "intro actor entry");
@@ -556,7 +556,7 @@ pub(crate) fn opening_fields(
     )?);
     expected.push(recorded_controls(wram, "intro-actor.buttons", 0x09b2)?);
     actual.push(played_controls("intro-actor.buttons", actors.buttons())?);
-    Ok((expected, actual))
+    Ok(crate::replay::compare::ObservationLanes { expected, actual })
 }
 
 fn played_active_actor(
@@ -629,7 +629,7 @@ pub(crate) fn populated(
     content: &rooms::Content,
     wram: &[u8],
     native_room: Option<rooms::Start>,
-) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+) -> Result<crate::replay::compare::ObservationLanes<Vec<Observation>>, Outcome> {
     let quantity = Observation::quantity;
     let visibility = |start: Option<rooms::Start>| match start {
         Some(_) => FightVisibility::InFront,
@@ -678,7 +678,7 @@ pub(crate) fn populated(
                 .collect(),
         });
     }
-    Ok((expected, actual))
+    Ok(crate::replay::compare::ObservationLanes { expected, actual })
 }
 
 const fn room_cut(record: &oracle_record::FrameRecord) -> scenes::cut::CutEnd {

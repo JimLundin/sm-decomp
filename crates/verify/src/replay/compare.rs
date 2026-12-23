@@ -63,6 +63,11 @@ pub(super) fn recorded_rows<S, R, V, E>(
         .collect()
 }
 
+pub(crate) struct ObservationLanes<T> {
+    pub(crate) expected: T,
+    pub(crate) actual: T,
+}
+
 pub(super) fn played_rows<S, R, V>(
     rows: &[Row<S, R, V>],
     state: &S,

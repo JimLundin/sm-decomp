@@ -371,7 +371,7 @@ fn view_fields(
 pub(crate) fn affine_publication(
     record: &FrameRecord,
     physical: &Registers,
-) -> Result<(Observation, Observation), Outcome> {
+) -> Result<crate::replay::compare::ObservationLanes<Observation>, Outcome> {
     let native = crate::ppu::registers(&record.ppu);
     let wram = &record.wram;
     let modes = PictureModes {
@@ -387,7 +387,10 @@ pub(crate) fn affine_publication(
         let picture = edge.map(|boundary| PublishedTransform::from_plane(plane, boundary));
         Observation::unframed("shaft-entry.published-transform", &picture)
     };
-    Ok((field(native.mode7)?, field(physical.mode7)?))
+    Ok(crate::replay::compare::ObservationLanes {
+        expected: field(native.mode7)?,
+        actual: field(physical.mode7)?,
+    })
 }
 
 pub(crate) fn seeded(record: &FrameRecord) -> Result<State, Outcome> {

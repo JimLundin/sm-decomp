@@ -1242,8 +1242,10 @@ impl<'a> Run<'a> {
             let health = outputs
                 .health
                 .ok_or_else(|| data_failure(Some(frame.cut), "played Health tail output"))?;
-            let (expected_tail, actual_tail) =
-                observed.played(self.view()?.state, health, previous_shown)?;
+            let crate::replay::compare::ObservationLanes {
+                expected: expected_tail,
+                actual: actual_tail,
+            } = observed.played(self.view()?.state, health, previous_shown)?;
             compare(&expected_tail, &actual_tail)
                 .map_err(|fault| comparison_failure(frame.cut, fault))?;
         }
@@ -1664,8 +1666,10 @@ impl<'a> Run<'a> {
             &self.played.content().loader.slope_shapes,
             &crate::ppu::registers(&current.ppu),
         )?);
-        let (native, published) =
-            super::shaft_entry::affine_publication(current, &live.video.video.committed)?;
+        let crate::replay::compare::ObservationLanes {
+            expected: native,
+            actual: published,
+        } = super::shaft_entry::affine_publication(current, &live.video.video.committed)?;
         expected.push(native);
         actual.push(published);
         platform::compare_shaft_background(

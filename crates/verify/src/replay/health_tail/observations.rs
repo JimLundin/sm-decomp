@@ -92,7 +92,7 @@ impl Expected {
         state: &game::production::played::State,
         health: player::health::PlayedFrame,
         previous_shown: u16,
-    ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+    ) -> Result<crate::replay::compare::ObservationLanes<Vec<Observation>>, Outcome> {
         let expected = self.project()?;
         let actual = project(&Cut {
             health: &Maintenance::new(state.health, WarningSound::try_from(health.warning_sound)?),
@@ -107,7 +107,7 @@ impl Expected {
             },
             gauge_words: gauge_words(&state.hud)?,
         })?;
-        Ok((expected, actual))
+        Ok(crate::replay::compare::ObservationLanes { expected, actual })
     }
 
     fn project(&self) -> Result<Vec<Observation>, Outcome> {

@@ -85,13 +85,7 @@ impl Expected {
         frame: &FrameRecord,
         weapons: WeaponState<'_>,
         draws: Option<&[game::intent::SpriteDraw; 2]>,
-    ) -> Result<
-        (
-            Vec<crate::replay::compare::Observation>,
-            Vec<crate::replay::compare::Observation>,
-        ),
-        Outcome,
-    > {
+    ) -> Result<crate::replay::compare::ObservationLanes<Vec<Observation>>, Outcome> {
         let mut expected = self.state(frame)?;
         let mut actual = super::observe::weapon_state(
             weapons.shots,
@@ -101,21 +95,18 @@ impl Expected {
             actual.push(Observation::encoded(OAM, &drawn_sprites(observed)?)?);
             expected.push(Observation::encoded(OAM, &self.oam(frame)?)?);
         }
-        Ok((expected, actual))
+        Ok(crate::replay::compare::ObservationLanes { expected, actual })
     }
 
     pub(crate) fn made(
         &self,
         frame: &FrameRecord,
         shots: &projectiles::State,
-    ) -> Result<
-        (
-            Vec<crate::replay::compare::Observation>,
-            Vec<crate::replay::compare::Observation>,
-        ),
-        Outcome,
-    > {
-        Ok((self.shots(frame)?, super::observe::shots(shots)?.into()))
+    ) -> Result<crate::replay::compare::ObservationLanes<Vec<Observation>>, Outcome> {
+        Ok(crate::replay::compare::ObservationLanes {
+            expected: self.shots(frame)?,
+            actual: super::observe::shots(shots)?.into(),
+        })
     }
 
     pub(crate) fn read(

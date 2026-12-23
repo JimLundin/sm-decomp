@@ -231,8 +231,10 @@ pub(super) fn compare(
         compare_shaft_backdrop(&room.video, frame.current, frame.cut)?;
     }
     if trace.shaft_transform.contains(frame.place) {
-        let (native, published) =
-            crate::replay::shaft_entry::affine_publication(frame.current, &room.video.committed)?;
+        let crate::replay::compare::ObservationLanes {
+            expected: native,
+            actual: published,
+        } = crate::replay::shaft_entry::affine_publication(frame.current, &room.video.committed)?;
         expected.push(native);
         actual.push(published);
         if room.standard_objects().is_some() {

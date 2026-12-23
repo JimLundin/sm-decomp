@@ -116,7 +116,8 @@ fn the_affine_reader_uses_the_lower_split_and_physical_publication() -> Result<(
 
     for record in [&before, &entry, &shaft] {
         let live = crate::ppu::registers(&record.ppu);
-        let (expected, actual) = affine_publication(record, &live)?;
+        let crate::replay::compare::ObservationLanes { expected, actual } =
+            affine_publication(record, &live)?;
         assert!(expected == actual, "reference at {}", record.index);
         let stale = Registers {
             mode7: Mode7 {
@@ -125,13 +126,19 @@ fn the_affine_reader_uses_the_lower_split_and_physical_publication() -> Result<(
             },
             ..live
         };
-        let (expected_picture, stale_picture) = affine_publication(record, &stale)?;
+        let crate::replay::compare::ObservationLanes {
+            expected: expected_picture,
+            actual: stale_picture,
+        } = affine_publication(record, &stale)?;
         assert_eq!(expected_picture == stale_picture, record.index == 221);
     }
 
     let mut repeated = crate::ppu::registers(&entry.ppu);
     repeated.mode7.centre = [4, 6];
-    let (expected, repeated_picture) = affine_publication(&entry, &repeated)?;
+    let crate::replay::compare::ObservationLanes {
+        expected,
+        actual: repeated_picture,
+    } = affine_publication(&entry, &repeated)?;
     assert!(
         expected == repeated_picture,
         "a wrapped identity ignores its pivot"
@@ -139,10 +146,16 @@ fn the_affine_reader_uses_the_lower_split_and_physical_publication() -> Result<(
 
     let mut live = crate::ppu::registers(&shaft.ppu);
     live.mode7.centre = live.mode7.centre.map(|axis| axis ^ 0x6000);
-    let (expected_shaft, actual) = affine_publication(&shaft, &live)?;
+    let crate::replay::compare::ObservationLanes {
+        expected: expected_shaft,
+        actual,
+    } = affine_publication(&shaft, &live)?;
     assert!(expected_shaft == actual, "unused physical pivot bits");
     live.mode7.centre = live.mode7.centre.map(|axis| axis ^ 0x0020);
-    let (expected_live, actual_live) = affine_publication(&shaft, &live)?;
+    let crate::replay::compare::ObservationLanes {
+        expected: expected_live,
+        actual: actual_live,
+    } = affine_publication(&shaft, &live)?;
     let pivot_changed_picture = expected_live != actual_live;
     assert!(pivot_changed_picture, "an active tilted pivot");
     Ok(())

@@ -689,9 +689,9 @@ impl Run {
                 field: "front-end.intro-encounter-draw".into(),
             });
         }
-        let (expected_composite, actual_composite) =
+        let composite =
             super::intro::flashback_composite_row(observed.record, &intro.scene.colours)?;
-        differs(&[expected_composite], &[actual_composite], cut)
+        differs(&[composite.expected], &[composite.actual], cut)
     }
 
     fn compare_screens(
@@ -797,10 +797,10 @@ impl Run {
                 .map_err(|outcome| super::at(cut, outcome))?;
         }
         if matches!(record.video_frame, 2331 | 2335) && observed.finished() {
-            let (expected_flashback, actual_flashback) =
+            let flashback =
                 super::intro::flashback_composite_row(record, &intro_frame.intro.scene.colours)?;
-            pairs.expected.push(expected_flashback);
-            pairs.actual.push(actual_flashback);
+            pairs.expected.push(flashback.expected);
+            pairs.actual.push(flashback.actual);
         }
         let actors = &intro_frame.intro.actors;
         let fight = match &actors.rooms {
@@ -825,7 +825,7 @@ impl Run {
             .as_ref()
             .ok_or_else(|| data_failure(Some(cut), "power-on intro room content"))?;
         let visibility = crate::replay::intro_rooms::fight_visibility(&record.wram)?;
-        let (expected_population, actual_population) = crate::replay::intro_rooms::populated(
+        let population = crate::replay::intro_rooms::populated(
             room,
             &content.room.rooms,
             &record.wram,
@@ -837,8 +837,8 @@ impl Run {
                 (FightVisibility::InFront, _) => Some(rooms::Start::Fight),
             },
         )?;
-        pairs.expected.extend(expected_population);
-        pairs.actual.extend(actual_population);
+        pairs.expected.extend(population.expected);
+        pairs.actual.extend(population.actual);
         let encounter = actors
             .battle
             .as_ref()
@@ -848,14 +848,12 @@ impl Run {
             Some(scenes::intro::ScenePicture::Discovery) => FightVisibility::Hidden,
             _ => visibility,
         };
-        let (expected_station, actual_station) =
-            crate::replay::flashback::played_state(record, active_fight, encounter)?;
-        pairs.expected.extend(expected_station);
-        pairs.actual.extend(actual_station);
-        let (expected_opening, actual_opening) =
-            crate::replay::intro_rooms::opening_fields(actors, &record.wram)?;
-        pairs.expected.extend(expected_opening);
-        pairs.actual.extend(actual_opening);
+        let station = crate::replay::flashback::played_state(record, active_fight, encounter)?;
+        pairs.expected.extend(station.expected);
+        pairs.actual.extend(station.actual);
+        let opening = crate::replay::intro_rooms::opening_fields(actors, &record.wram)?;
+        pairs.expected.extend(opening.expected);
+        pairs.actual.extend(opening.actual);
         let (expected_scene, actual_scene) = self
             .discovery_observations
             .compared(
@@ -899,7 +897,7 @@ impl Run {
                 .rooms
                 .as_ref()
                 .ok_or_else(|| data_failure(Some(cut), "played battle room"))?;
-            let (expected, actual) = self.missile_observations.played(
+            let missiles = self.missile_observations.played(
                 record,
                 crate::replay::intro_missiles::WeaponState {
                     shots: &room.actor.shots,
@@ -912,14 +910,14 @@ impl Run {
                     CutEnd::Unfinished => None,
                 },
             )?;
-            pairs.expected.extend(expected);
-            pairs.actual.extend(actual);
+            pairs.expected.extend(missiles.expected);
+            pairs.actual.extend(missiles.actual);
         } else if intro.actors.discovery.is_none()
             && let Some(room) = &intro.actors.rooms
         {
-            let (expected, actual) = self.missile_observations.made(record, &room.actor.shots)?;
-            pairs.expected.extend(expected);
-            pairs.actual.extend(actual);
+            let missiles = self.missile_observations.made(record, &room.actor.shots)?;
+            pairs.expected.extend(missiles.expected);
+            pairs.actual.extend(missiles.actual);
         }
         Ok(())
     }
