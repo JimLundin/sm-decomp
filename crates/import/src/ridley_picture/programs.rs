@@ -53,14 +53,14 @@ fn roar(read: Reader<'_>) -> Result<Program<PictureFamily>, Refused> {
     let closing = show(read, &mut list, RoarPresence::Voiced)?;
     list.expect_words([QUIET])?;
     let end = settled(read, &mut list, ROAR_END)?;
-    Ok(Program(vec![
+    Ok(Program(::std::vec::Vec::from([
         first,
         Step::Signal(PictureSignal::Roar),
         opening,
         wide,
         closing,
         end,
-    ]))
+    ])))
 }
 
 fn takeoff(read: Reader<'_>) -> Result<Program<PictureFamily>, Refused> {

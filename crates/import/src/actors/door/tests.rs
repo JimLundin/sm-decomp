@@ -57,7 +57,7 @@ fn the_boss_lock_rejects_a_return_to_the_show_operand() {
     let mut image = vec![0; Rom::SIZE];
     let at = Place::new(BANK, FIRST);
     let lock = at.advance(0x24).unwrap();
-    let mut words = vec![PASSABLE, HIDE, 17, LEFT_CLOSED_FIGURE, SOLID, VISIBLE];
+    let mut words = ::std::vec::Vec::from([PASSABLE, HIDE, 17, LEFT_CLOSED_FIGURE, SOLID, VISIBLE]);
     for _ in QUARTERS {
         words.extend([19, LEFT_CLOSED_FIGURE]);
     }

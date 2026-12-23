@@ -430,13 +430,13 @@ fn vented(mount: world::VentMount) -> Version {
         enemies: Vec::new(),
         starting_enemy_tiles: Vec::new(),
         door_enemy_tiles: Vec::new(),
-        population: vec![world::PopulationEntry {
+        population: ::std::vec::Vec::from([world::PopulationEntry {
             family: world::ActorFamily::Vent(mount),
             place: Pair {
                 x: core::num::Wrapping(0),
                 y: core::num::Wrapping(0),
             },
-        }],
+        }]),
         setup: RoomSetup::Nothing,
     }
 }
