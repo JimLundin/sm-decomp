@@ -8,36 +8,15 @@ use game::production::{
 
 pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     match case.inputs {
-        InputProvider::Blackout => return super::blackout::admit(case, sources),
-        InputProvider::ScopedIntroInputs => {
-            return super::played::intro::indexed::admit(case, sources);
-        }
-        InputProvider::IntroRoomJoinInputs => return super::intro_rooms::admit(case, sources),
-        InputProvider::FlashbackInputs => return super::flashback::admit(case, sources),
-        InputProvider::IntroMissileInputs => return super::intro_missiles::admit(case, sources),
-        InputProvider::DiscoveryInputs => return super::discovery::admit(case, sources),
-        InputProvider::LandingSiteTiming => return super::landing_site::admit(case, sources),
-        InputProvider::NativeTouchdownInputs => {
-            return super::movement_touchdown::admit(case, sources);
-        }
-        InputProvider::Unavailable => {
-            let dependency = match case.responsibilities.as_slice() {
-                [Responsibility::Blocks] => {
-                    "independent complete block seed and ordered reaction requests"
-                }
-                [Responsibility::AudioSender] => {
-                    "independent CPU sender seed and ordered queue/service inputs"
-                }
-                [Responsibility::Appearance] => {
-                    "actual palette opportunities past the admitted opening returns"
-                }
-                _ => return Err(data_failure(None, "unavailable provider scope")),
-            };
-            return Err(Outcome::Unsupported {
-                cut: None,
-                dependency: dependency.to_owned(),
-            });
-        }
+        InputProvider::Blackout => super::blackout::admit(case, sources),
+        InputProvider::ScopedIntroInputs => super::played::intro::indexed::admit(case, sources),
+        InputProvider::IntroRoomJoinInputs => super::intro_rooms::admit(case, sources),
+        InputProvider::FlashbackInputs => super::flashback::admit(case, sources),
+        InputProvider::IntroMissileInputs => super::intro_missiles::admit(case, sources),
+        InputProvider::DiscoveryInputs => super::discovery::admit(case, sources),
+        InputProvider::LandingSiteTiming => super::landing_site::admit(case, sources),
+        InputProvider::NativeTouchdownInputs => super::movement_touchdown::admit(case, sources),
+        InputProvider::Unavailable => unavailable(case),
         InputProvider::PlayedCeresInputs
         | InputProvider::ScopedCeresFlyby
         | InputProvider::ScopedCeresWarning
@@ -60,8 +39,28 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         | InputProvider::PrecedingCutAppearanceInputs
         | InputProvider::ObservedFixedProgressEvents
         | InputProvider::SenderOffers
-        | InputProvider::NativeFrameInputs => {}
+        | InputProvider::NativeFrameInputs => by_responsibility(case, sources),
     }
+}
+
+fn unavailable(case: &Case) -> Result<AdmittedCase, Outcome> {
+    let dependency = match case.responsibilities.as_slice() {
+        [Responsibility::Blocks] => "independent complete block seed and ordered reaction requests",
+        [Responsibility::AudioSender] => {
+            "independent CPU sender seed and ordered queue/service inputs"
+        }
+        [Responsibility::Appearance] => {
+            "actual palette opportunities past the admitted opening returns"
+        }
+        _ => return Err(data_failure(None, "unavailable provider scope")),
+    };
+    Err(Outcome::Unsupported {
+        cut: None,
+        dependency: dependency.to_owned(),
+    })
+}
+
+fn by_responsibility(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     match case.responsibilities.as_slice() {
         [Responsibility::Audio] => audio(case, sources),
         [Responsibility::Playback] => super::playback::admit(case, sources),
