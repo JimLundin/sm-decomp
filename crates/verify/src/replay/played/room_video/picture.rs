@@ -305,41 +305,6 @@ fn texel_address(art: &[u16], [x, y]: [usize; 2]) -> Option<usize> {
     Some(row.strict_mul(TILE_SIDE).strict_add(x % TILE_SIDE))
 }
 
-struct Sheet {
-    field: &'static str,
-    span: core::ops::Range<usize>,
-}
-
-const ARRIVAL_ART: &[Sheet] = &[
-    Sheet {
-        field: "room-video.arrival-beam-art",
-        span: 0x6300..0x6380,
-    },
-    Sheet {
-        field: "room-video.arrival-enemy-art",
-        span: 0x6c00..0x7000,
-    },
-    Sheet {
-        field: "room-video.arrival-overlay-art",
-        span: 0x7000..0x7200,
-    },
-    Sheet {
-        field: "room-video.arrival-enemy-art",
-        span: 0x7200..0x8000,
-    },
-];
-const RIDLEY_ART: &[Sheet] = &[Sheet {
-    field: "room-video.ridley-doorway-art",
-    span: 0x6d00..0x8000,
-}];
-
-fn sheet_field(sheets: &[Sheet], address: usize) -> Option<&str> {
-    sheets
-        .iter()
-        .find(|sheet| sheet.span.contains(&address))
-        .map(|sheet| sheet.field)
-}
-
 #[derive(Clone, Copy)]
 pub(super) enum BorrowedArt {
     Arrival(ObjectSelect),
@@ -347,10 +312,18 @@ pub(super) enum BorrowedArt {
 }
 
 impl BorrowedArt {
-    const fn sheets(&self) -> &[Sheet] {
+    const fn field(&self, address: usize) -> Option<&str> {
         match self {
-            Self::Arrival(_) => ARRIVAL_ART,
-            Self::RidleyDoorway => RIDLEY_ART,
+            Self::Arrival(_) => match address {
+                0x6300..=0x637f => Some("room-video.arrival-beam-art"),
+                0x6c00..=0x6fff | 0x7200..=0x7fff => Some("room-video.arrival-enemy-art"),
+                0x7000..=0x71ff => Some("room-video.arrival-overlay-art"),
+                _ => None,
+            },
+            Self::RidleyDoorway => match address {
+                0x6d00..=0x7fff => Some("room-video.ridley-doorway-art"),
+                _ => None,
+            },
         }
     }
 }
@@ -381,7 +354,7 @@ pub(super) fn compare_borrowed_draw_art(
         );
     }
     for tile in draws.tiles(0..OAM_SPRITES) {
-        let Some(field) = sheet_field(art.sheets(), tile.address) else {
+        let Some(field) = art.field(tile.address) else {
             continue;
         };
         let native = read_tile(&record.vram, tile.address)?;
@@ -418,13 +391,13 @@ fn compare_banked_art(
     banks: ObjectSelect,
     cut: u64,
 ) -> Result<(), Outcome> {
-    let sheets = ARRIVAL_ART;
+    let art = BorrowedArt::Arrival(banks);
     let mut shown = BTreeMap::<_, ComparedInk>::new();
     for ink in draws.ink(&record.vram)? {
         shown.entry([ink.x, ink.y]).or_default().native = Some(ink);
     }
     let produced = draws.ink_from(banks, |native, actual| {
-        if sheet_field(sheets, native).is_some() {
+        if art.field(native).is_some() {
             read_tile(video.memory.vram.as_slice(), actual)
         } else {
             read_tile(&record.vram, native)
@@ -445,12 +418,8 @@ fn compare_banked_art(
     for ([x, y], ComparedInk { native, played }) in shown {
         let Some(field) = native
             .as_ref()
-            .and_then(|ink| sheet_field(sheets, ink.address))
-            .or_else(|| {
-                played
-                    .as_ref()
-                    .and_then(|ink| sheet_field(sheets, ink.address))
-            })
+            .and_then(|ink| art.field(ink.address))
+            .or_else(|| played.as_ref().and_then(|ink| art.field(ink.address)))
         else {
             continue;
         };
