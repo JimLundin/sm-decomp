@@ -10,10 +10,15 @@ fn playback_rejects_missing_parts_and_release_history_before_advancing() {
         spans: Vec::new(),
         loop_start: None,
     };
-    let clips = BTreeMap::from([(cue, EffectClip { parts: vec![part] })]);
+    let clips = BTreeMap::from([(
+        cue,
+        EffectClip {
+            parts: ::std::vec::Vec::from([part]),
+        },
+    )]);
     for (parts, history) in [
-        (Vec::new(), vec![ReleaseMemory::Inactive]),
-        (vec![PartState::Finished], Vec::new()),
+        (Vec::new(), ::std::vec::Vec::from([ReleaseMemory::Inactive])),
+        (::std::vec::Vec::from([PartState::Finished]), Vec::new()),
         (
             vec![PartState::Finished; 2],
             vec![ReleaseMemory::Inactive; 2],
@@ -38,18 +43,23 @@ fn inactive_history_survives_admission_and_an_effect_replacement() {
         spans: Vec::new(),
         loop_start: None,
     };
-    let clips = BTreeMap::from([(cue, EffectClip { parts: vec![part] })]);
+    let clips = BTreeMap::from([(
+        cue,
+        EffectClip {
+            parts: ::std::vec::Vec::from([part]),
+        },
+    )]);
     let state = GroupState {
-        history: vec![
+        history: ::std::vec::Vec::from([
             ReleaseMemory::Inactive,
             ReleaseMemory::Active(NonZeroU8::MIN),
-        ],
+        ]),
         handled: Request::Absent,
         staged: Request::Absent,
         reply: Request::Absent,
         playback: Playback::Active {
             cue,
-            parts: vec![PartState::Finished],
+            parts: ::std::vec::Vec::from([PartState::Finished]),
         },
     };
     let mut group = AdmittedGroup::restore(state.clone(), &clips).unwrap();
