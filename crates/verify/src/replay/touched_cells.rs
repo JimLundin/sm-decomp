@@ -174,13 +174,16 @@ pub(crate) fn difference(field: &str, expected: &[u8], actual: &[u8]) -> Option<
 }
 
 fn reached_difference(expected: &Reached, actual: &Reached) -> Option<String> {
-    if let Some(axis) = axis(&expected.cell, &actual.cell) {
-        return Some(format!(".cell{axis}"));
+    match axis(&expected.cell, &actual.cell) {
+        Some(axis) => Some(format!(".cell{axis}")),
+        None => {
+            if expected.way == actual.way {
+                None
+            } else {
+                Some(String::from(".way"))
+            }
+        }
     }
-    if expected.way != actual.way {
-        return Some(String::from(".way"));
-    }
-    None
 }
 
 const fn axis(expected: &Xy<u16>, actual: &Xy<u16>) -> Option<&'static str> {
@@ -209,16 +212,17 @@ fn first_difference<T: DeserializeOwned>(
     };
     let expected_value = read(expected)?;
     let actual_value = read(actual)?;
-    if expected_value.len() != actual_value.len() {
-        return Some(String::from(".count"));
+    if expected_value.len() == actual_value.len() {
+        expected_value
+            .iter()
+            .zip(&actual_value)
+            .enumerate()
+            .find_map(|(index, (expected_item, actual_item))| {
+                differs(expected_item, actual_item).map(|path| format!("[{index}]{path}"))
+            })
+    } else {
+        Some(String::from(".count"))
     }
-    expected_value
-        .iter()
-        .zip(&actual_value)
-        .enumerate()
-        .find_map(|(index, (expected_item, actual_item))| {
-            differs(expected_item, actual_item).map(|path| format!("[{index}]{path}"))
-        })
 }
 
 #[cfg(test)]
