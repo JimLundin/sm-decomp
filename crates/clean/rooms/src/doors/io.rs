@@ -202,7 +202,8 @@ impl Report {
         }
     }
 
-    pub(crate) const fn slid(&mut self, service_view: Position) {
+    pub(crate) const fn slid(&mut self, step: Pair<Fixed>, service_view: Position) {
+        self.layer_2 = Some(step);
         self.exposure = ExposureTurn::Slide(ViewPosition(service_view));
     }
 

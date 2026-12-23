@@ -35,6 +35,13 @@ impl Doors {
     }
 }
 
+impl Scene {
+    fn place_her(&mut self, position: Position) {
+        self.her = position;
+        self.seen = view::pixels(self.her);
+    }
+}
+
 struct PassageChange<'a> {
     scene: &'a mut Scene,
     report: &'a mut Report,
@@ -91,11 +98,11 @@ impl Passage {
             return;
         };
         if placed == ArrivalPlacement::Pending {
-            scene.her = match self.arrival.and_then(|arrival| arrival.spawn) {
+            let her = match self.arrival.and_then(|arrival| arrival.spawn) {
                 Some(spawn) => spawn,
                 None => placement::on_screen(scene.her, scene.camera),
             };
-            scene.seen = view::pixels(scene.her);
+            scene.place_her(her);
             self.phase = Phase::Arriving {
                 placed: ArrivalPlacement::Placed,
                 n,
@@ -237,11 +244,10 @@ impl Passage {
         if moves {
             let step = view::toward(arrival.way, px(rules.slide_step));
             scene.camera = view::plus(scene.camera, step);
-            report.layer_2 = Some(step);
-            report.slid(scene.camera);
+            report.slid(step, scene.camera);
             let speed = arrival.speed.unwrap_or(rules.carry_speed[axis]);
-            scene.her = view::plus(scene.her, view::toward(arrival.way, speed));
-            scene.seen = view::pixels(scene.her);
+            let her = view::plus(scene.her, view::toward(arrival.way, speed));
+            scene.place_her(her);
         }
         if self.slide_frames >= rules.slide_length[axis] {
             scene.camera = placement::at_pixels(arrival.view, scene.camera);
