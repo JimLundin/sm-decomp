@@ -55,13 +55,13 @@ fn position(wram: &[u8], x: AxisWords, y: AxisWords) -> Result<types::Position, 
 }
 
 fn lead(wram: &[u8]) -> Result<LeadSetting, Outcome> {
-    Ok(match word(wram, 0x0941)? {
-        0 => LeadSetting::Ahead,
-        2 => LeadSetting::Near,
-        4 => LeadSetting::KeepLeft,
-        6 => LeadSetting::KeepRight,
-        _ => return Err(data_failure(None, "camera lead observation")),
-    })
+    match word(wram, 0x0941)? {
+        0 => Ok(LeadSetting::Ahead),
+        2 => Ok(LeadSetting::Near),
+        4 => Ok(LeadSetting::KeepLeft),
+        6 => Ok(LeadSetting::KeepRight),
+        _ => Err(data_failure(None, "camera lead observation")),
+    }
 }
 
 fn outputs(wram: &[u8]) -> Result<MotionOutputs, Outcome> {
@@ -157,11 +157,11 @@ fn screens(wram: &[u8]) -> Result<&[u8], Outcome> {
 
 pub(crate) fn input(prior: &[u8]) -> Result<OwnedInput, Outcome> {
     let facing = match word(prior, 0x0a1e)?.to_le_bytes()[0] {
-        0 => Facing::Screen,
-        4 => Facing::Left,
-        8 => Facing::Right,
-        _ => return Err(data_failure(None, "camera facing observation")),
-    };
+        0 => Ok(Facing::Screen),
+        4 => Ok(Facing::Left),
+        8 => Ok(Facing::Right),
+        _ => Err(data_failure(None, "camera facing observation")),
+    }?;
     let screen_kinds = super::played::seed::screen_kinds(prior)?;
     let room = Room::new(
         screen_kinds.len(),

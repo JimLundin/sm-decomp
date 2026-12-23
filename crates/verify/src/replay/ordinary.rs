@@ -61,13 +61,13 @@ pub(crate) fn camera_room(bytes: &[u8]) -> Result<::camera::Room, Outcome> {
 }
 
 fn lead(bytes: &[u8]) -> Result<::camera::LeadSetting, Outcome> {
-    Ok(match word(bytes, 0x0941)? {
-        0 => ::camera::LeadSetting::Ahead,
-        2 => ::camera::LeadSetting::Near,
-        4 => ::camera::LeadSetting::KeepLeft,
-        6 => ::camera::LeadSetting::KeepRight,
-        _ => return Err(data_failure(None, "ordinary camera lead")),
-    })
+    match word(bytes, 0x0941)? {
+        0 => Ok(::camera::LeadSetting::Ahead),
+        2 => Ok(::camera::LeadSetting::Near),
+        4 => Ok(::camera::LeadSetting::KeepLeft),
+        6 => Ok(::camera::LeadSetting::KeepRight),
+        _ => Err(data_failure(None, "ordinary camera lead")),
+    }
 }
 
 pub(crate) fn camera_frame(before: &[u8], after: &[u8]) -> Result<CameraFrame, Outcome> {
