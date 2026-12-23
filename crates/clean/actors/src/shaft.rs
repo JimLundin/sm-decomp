@@ -38,12 +38,13 @@ impl ActorDrawVisit {
         let visible = shown?;
         let centre = visible.anchor.into();
         if participation == Participation::Skipped || !overlay_in_view(centre, radius, view) {
-            return None;
+            None
+        } else {
+            Some(Self {
+                centre,
+                figure: visible.figure,
+            })
         }
-        Some(Self {
-            centre,
-            figure: visible.figure,
-        })
     }
 
     #[must_use]

@@ -91,7 +91,8 @@ fn admitted_picture_keys_select_their_authored_figures() {
 #[derive(Deserialize)]
 pub(crate) struct FigureVector {
     pub id: String,
-    pub source: Source,
+    #[serde(rename = "source")]
+    pub _source: Source,
     pub entries: Vec<String>,
     #[serde(flatten)]
     case: FigureCase,
@@ -434,7 +435,8 @@ impl FigureVector {
 #[derive(Deserialize)]
 pub(crate) struct MultipartVector {
     pub id: String,
-    pub source: Source,
+    #[serde(rename = "source")]
+    pub _source: Source,
     pub entries: Vec<String>,
     #[serde(flatten)]
     case: MultipartCase,
@@ -646,7 +648,8 @@ impl PartDrawVector {
 #[serde(deny_unknown_fields)]
 pub(crate) struct FigureColourVector {
     pub id: String,
-    pub source: Source,
+    #[serde(rename = "source")]
+    pub _source: Source,
     pub entries: Vec<String>,
     cases: NonEmpty<ColourCase>,
 }

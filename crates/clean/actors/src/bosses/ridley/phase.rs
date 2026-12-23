@@ -141,24 +141,27 @@ impl RidleyPhase {
         content: &RidleyContent,
         rules: &Rules,
     ) -> PhaseStep {
-        let waking = match self {
-            Self::Holding if passage == RidleyPassage::UnderWay => PhaseRun::at_rest(Self::Holding),
-            Self::Holding => PhaseRun::at_rest(Self::Waiting {
+        match self {
+            Self::Holding if passage == RidleyPassage::UnderWay => {
+                PhaseStep::Waking(PhaseRun::at_rest(Self::Holding))
+            }
+            Self::Holding => PhaseStep::Waking(PhaseRun::at_rest(Self::Waiting {
                 wait: rules.wake.first_count(),
-            }),
-            Self::Waiting { wait } => PhaseRun::at_rest(wait_for_wake(wait)),
-            Self::Awake => eye_step(0, content),
-            Self::EyeFading { steps } => eye_step(steps.get(), content),
-            Self::BodyFading { sets, runs } => body_step(sets, runs, content, rules),
-            Self::ReadyToRoar { wait } => return ready_to_roar(wait),
-            Self::Roaring { wait } => return roaring(wait),
-            Self::InFlight(flight) => return PhaseStep::Flies(flight),
-            Self::Retreating => return PhaseStep::PullsAway,
-            Self::CoastingAbove(runs) => return PhaseStep::Coasts(runs),
-            Self::Getaway(state) => return PhaseStep::Flyby(state),
-            Self::Attacking(_) | Self::FakeRetreat => return PhaseStep::HandedOver,
-        };
-        PhaseStep::Waking(waking)
+            })),
+            Self::Waiting { wait } => PhaseStep::Waking(PhaseRun::at_rest(wait_for_wake(wait))),
+            Self::Awake => PhaseStep::Waking(eye_step(0, content)),
+            Self::EyeFading { steps } => PhaseStep::Waking(eye_step(steps.get(), content)),
+            Self::BodyFading { sets, runs } => {
+                PhaseStep::Waking(body_step(sets, runs, content, rules))
+            }
+            Self::ReadyToRoar { wait } => ready_to_roar(wait),
+            Self::Roaring { wait } => roaring(wait),
+            Self::InFlight(flight) => PhaseStep::Flies(flight),
+            Self::Retreating => PhaseStep::PullsAway,
+            Self::CoastingAbove(runs) => PhaseStep::Coasts(runs),
+            Self::Getaway(state) => PhaseStep::Flyby(state),
+            Self::Attacking(_) | Self::FakeRetreat => PhaseStep::HandedOver,
+        }
     }
 }
 

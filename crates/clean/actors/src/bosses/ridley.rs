@@ -272,9 +272,10 @@ impl CeresRidley {
             && program.before_lift(picture.progress)
                 != (self.phase == RidleyPhase::InFlight(FlightPhase::TakingOff))
         {
-            return None;
+            None
+        } else {
+            program.showing(picture.progress).map(|_| self)
         }
-        program.showing(picture.progress).map(|_| self)
     }
 
     #[must_use]
@@ -674,7 +675,8 @@ fn rising(y: Px, speed: Pair<Speed>, hover_runs: HoverRuns) -> Steered {
         ..speed
     };
     if short_of(y, SLOWS_ABOVE) {
-        return slowed(y, flight_speed, hover_runs);
+        slowed(y, flight_speed, hover_runs)
+    } else {
+        Steered::flying(FlightPhase::Rising, flight_speed, hover_runs)
     }
-    Steered::flying(FlightPhase::Rising, flight_speed, hover_runs)
 }

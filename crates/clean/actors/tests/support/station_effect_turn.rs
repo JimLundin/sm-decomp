@@ -35,7 +35,8 @@ enum CheckpointUse {
 #[serde(deny_unknown_fields)]
 pub(crate) struct StationEffectVector {
     pub id: String,
-    pub source: Source,
+    #[serde(rename = "source")]
+    pub _source: Source,
     pub entries: Vec<String>,
     restore: CheckpointUse,
     random: Option<u16>,

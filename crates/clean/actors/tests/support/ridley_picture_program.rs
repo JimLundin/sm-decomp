@@ -157,7 +157,8 @@ struct InvalidRow {
 #[serde(deny_unknown_fields)]
 pub(crate) struct PictureProgramVector {
     pub id: String,
-    pub source: Source,
+    #[serde(rename = "source")]
+    pub _source: Source,
     pub entries: Vec<String>,
     #[serde(default)]
     authored: Vec<AuthoredRow>,
@@ -617,10 +618,11 @@ pub(crate) fn round_trip(ridley: CeresRidley, content: &RidleyContent) -> Option
     .unwrap();
     let saved = toml::to_string(&roster).unwrap();
     let restored: StationActors = toml::from_str(&saved).unwrap();
-    if !restored.ridley_picture_admitted(content) {
-        return None;
+    if restored.ridley_picture_admitted(content) {
+        restored.ridley().copied()
+    } else {
+        None
     }
-    restored.ridley().copied()
 }
 
 pub(crate) fn after_turn(ridley: CeresRidley, receipt: Option<&RidleyRun>) -> CeresRidley {

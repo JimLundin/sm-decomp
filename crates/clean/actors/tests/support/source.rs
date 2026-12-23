@@ -26,11 +26,3 @@ impl TryFrom<String> for Source {
         }
     }
 }
-
-impl Source {
-    pub(crate) fn check<T>(&self, run: impl FnOnce() -> T) -> T {
-        match self {
-            Self::Constructed | Self::Recorded | Self::Oracle => run(),
-        }
-    }
-}

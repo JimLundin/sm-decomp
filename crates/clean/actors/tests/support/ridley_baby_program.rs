@@ -584,7 +584,8 @@ fn insert_step(rows: &mut Program<BabyFamily>, index: StepIndex, step: Step<Baby
 #[serde(deny_unknown_fields)]
 pub(crate) struct BabyProgramVector {
     pub id: String,
-    pub source: Source,
+    #[serde(rename = "source")]
+    pub _source: Source,
     pub entries: Vec<String>,
     #[serde(default)]
     authored: Vec<AuthoredShow>,

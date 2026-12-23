@@ -103,7 +103,8 @@ fn restore<T: Serialize + DeserializeOwned>(state: &T) -> T {
 #[serde(deny_unknown_fields)]
 pub(crate) struct OverlayVector {
     pub id: String,
-    pub source: Source,
+    #[serde(rename = "source")]
+    pub _source: Source,
     pub entries: Vec<String>,
     before: Option<OverlayPhaseRow>,
     input: OverlayInput,
@@ -332,7 +333,8 @@ const fn reference_show() -> Cursor {
 #[serde(deny_unknown_fields)]
 pub(crate) struct RotationVector {
     pub id: String,
-    pub source: Source,
+    #[serde(rename = "source")]
+    pub _source: Source,
     pub entries: Vec<String>,
     track: Vec<TiltRow>,
     #[serde(default)]
@@ -405,7 +407,8 @@ impl RotationVector {
 #[serde(deny_unknown_fields)]
 pub(crate) struct ReachVector {
     pub id: String,
-    pub source: Source,
+    #[serde(rename = "source")]
+    pub _source: Source,
     pub entries: Vec<String>,
     input: ReachInput,
     arrival: Option<ArrivalRow>,
@@ -498,7 +501,8 @@ impl ReachVector {
 #[serde(deny_unknown_fields)]
 pub(crate) struct ProjectionVector {
     pub id: String,
-    pub source: Source,
+    #[serde(rename = "source")]
+    pub _source: Source,
     pub entries: Vec<String>,
     before: [i32; 2],
     input: ProjectionInput,
@@ -570,7 +574,8 @@ impl ProjectionVector {
 #[serde(deny_unknown_fields)]
 pub(crate) struct MountedVentVector {
     pub id: String,
-    pub source: Source,
+    #[serde(rename = "source")]
+    pub _source: Source,
     pub entries: Vec<String>,
     input: MountedVentInput,
     after: MountedVentAfter,

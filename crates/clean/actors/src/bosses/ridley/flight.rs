@@ -254,7 +254,7 @@ impl PointLies {
     }
 
     fn odd_unit(self, p: Px, q: Px) -> Speed {
-        let c = p.0 >= q.0;
+        let c = p >= q;
         let odd = match self {
             Self::Ahead => c,
             Self::Behind => !c,

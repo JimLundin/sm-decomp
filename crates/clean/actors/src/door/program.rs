@@ -88,12 +88,13 @@ impl DoorShow {
             Phase::Placed => return None,
         };
         if variant.kind() != kind || presentation.ridley_draw(kind) != ridley_draw {
-            return None;
+            None
+        } else {
+            Some(Self {
+                variant,
+                presentation,
+            })
         }
-        Some(Self {
-            variant,
-            presentation,
-        })
     }
 
     #[must_use]

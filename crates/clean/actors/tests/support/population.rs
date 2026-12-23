@@ -35,7 +35,8 @@ use actors::bosses::ridley::outcome::RidleyOutcome;
 #[serde(deny_unknown_fields)]
 pub(crate) struct PopulationVector {
     pub id: String,
-    pub source: Source,
+    #[serde(rename = "source")]
+    pub _source: Source,
     pub entries: Vec<String>,
     stage: StageName,
     ridley_outcome: RidleyOutcome,

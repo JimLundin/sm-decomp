@@ -49,7 +49,8 @@ use crate::{HerRow, HitRow, hit_row, point, ridley_content, stand_in_content};
 #[serde(deny_unknown_fields)]
 pub(crate) struct SteamProgramVector {
     pub id: String,
-    pub source: Source,
+    #[serde(rename = "source")]
+    pub _source: Source,
     pub entries: Vec<String>,
     before: Option<SavedVent>,
     #[serde(default)]

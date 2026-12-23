@@ -551,7 +551,8 @@ pub(crate) struct ScheduleAfter {
 #[serde(deny_unknown_fields)]
 pub(crate) struct ScheduleVector {
     pub id: String,
-    pub source: super::source::Source,
+    #[serde(rename = "source")]
+    pub _source: super::source::Source,
     pub entries: Vec<String>,
     #[serde(rename = "row")]
     _row: Option<String>,

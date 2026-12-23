@@ -25,7 +25,8 @@ enum PadRelease {
 #[serde(deny_unknown_fields)]
 pub(crate) struct ElevatorPadProgramVector {
     pub id: String,
-    pub source: Source,
+    #[serde(rename = "source")]
+    pub _source: Source,
     pub entries: Vec<String>,
     authored: Vec<AuthoredShow>,
     #[serde(default)]

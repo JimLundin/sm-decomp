@@ -59,7 +59,8 @@ enum RotationStart {
 pub(crate) struct OverlayProgramVector {
     pub id: String,
     pub entries: Vec<String>,
-    pub source: Source,
+    #[serde(rename = "source")]
+    pub _source: Source,
     program: AuthoredShow,
     anchor: [u16; 2],
     case: OverlayCase,

@@ -343,11 +343,12 @@ impl TailSegment {
             self.swing_back(next);
             return true;
         }
-        let limit = if let Some(target) = mark {
-            self.stretch = TailStretch::Growing;
-            target.angle()
-        } else {
-            FORWARD_LIMIT
+        let limit = match mark {
+            Some(target) => {
+                self.stretch = TailStretch::Growing;
+                target.angle()
+            }
+            None => FORWARD_LIMIT,
         };
         let next = self.angle.0.wrapping_sub(units);
         if next.wrapping_sub(1).wrapping_sub(limit.0).cast_signed() >= 0 {

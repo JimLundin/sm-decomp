@@ -45,9 +45,10 @@ impl Lights {
 
 fn beacon(inputs: LightsInputs, rules: &Rules) -> Option<BeaconStep> {
     if inputs.fade_steps_taken.under_way() {
-        return None;
+        None
+    } else {
+        BeaconStep::new(inputs.finished_frames / rules.rhythm % BEACON_STEPS)
     }
-    BeaconStep::new(inputs.finished_frames / rules.rhythm % BEACON_STEPS)
 }
 
 const fn platform(finished_frames: u16) -> AlternatingLook {

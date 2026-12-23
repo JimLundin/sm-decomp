@@ -32,7 +32,8 @@ struct StepsRow {
 #[serde(deny_unknown_fields)]
 pub(crate) struct FadeStepsVector {
     pub id: String,
-    pub source: Source,
+    #[serde(rename = "source")]
+    pub _source: Source,
     pub entries: Vec<String>,
     #[serde(rename = "row")]
     _row: Option<String>,
@@ -59,11 +60,12 @@ impl FadeStepsVector {
             steps: FadeSteps::taken(fade).steps(),
         };
         if actual == self.after {
-            return None;
+            None
+        } else {
+            Some(format!(
+                "{}: expected {:?}, got {actual:?}",
+                self.id, self.after
+            ))
         }
-        Some(format!(
-            "{}: expected {:?}, got {actual:?}",
-            self.id, self.after
-        ))
     }
 }

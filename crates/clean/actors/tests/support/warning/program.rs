@@ -27,7 +27,8 @@ use crate::support::source::Source;
 #[serde(deny_unknown_fields)]
 pub(crate) struct ProgramVector {
     pub id: String,
-    pub source: Source,
+    #[serde(rename = "source")]
+    pub _source: Source,
     pub entries: Vec<String>,
     restore_after: u16,
     language: WarningLanguage,

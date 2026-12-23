@@ -133,16 +133,16 @@ fn actor_turn(
     inputs: &TurnInputs<'_>,
     rules: &Rules,
 ) -> Option<ActorTurn> {
-    let turn = match actor {
-        StationActor::Head(head) => head_turn(at, head, inputs, rules)?,
-        StationActor::Room(RoomActor::Door(_)) => return None,
+    match actor {
+        StationActor::Head(head) => head_turn(at, head, inputs, rules),
+        StationActor::Room(RoomActor::Door(_)) => None,
         StationActor::Room(RoomActor::Vent(vent)) => {
             let touch = vent.run(
                 inputs.camera,
                 inputs.contact.as_ref(),
                 (inputs.vent_content, rules),
             );
-            vent_turn(at, VentTurn::Unmounted { touch })
+            Some(vent_turn(at, VentTurn::Unmounted { touch }))
         }
         StationActor::Room(RoomActor::MountedVent(mounted)) => {
             let participation = mounted.run(
@@ -150,10 +150,9 @@ fn actor_turn(
                 inputs.contact.as_ref(),
                 (inputs.vent_content, rules),
             );
-            vent_turn(at, VentTurn::Mounted(participation))
+            Some(vent_turn(at, VentTurn::Mounted(participation)))
         }
-    };
-    Some(turn)
+    }
 }
 
 fn head_turn(

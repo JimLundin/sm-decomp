@@ -153,64 +153,39 @@ impl VectorFile {
         assert_eq!(self.shaft_reach.len(), 10);
         assert_eq!(self.shaft_vent_projection.len(), 3);
         assert_eq!(self.mounted_vent_turn.len(), 6);
-        let _ = vector_file::for_each_case(&self.shaft_overlay, |vector| {
-            vector.source.check(|| vector.check());
-        })
-        .expect("the vector suite contains cases");
-        let _ = vector_file::for_each_case(&self.shaft_overlay_program, |vector| {
-            vector.source.check(|| vector.check());
-        })
-        .expect("the vector suite contains cases");
-        let _ = vector_file::for_each_case(&self.shaft_rotation, |vector| {
-            vector.source.check(|| vector.check());
-        })
-        .expect("the vector suite contains cases");
-        let _ = vector_file::for_each_case(&self.shaft_reach, |vector| {
-            vector.source.check(|| vector.check());
-        })
-        .expect("the vector suite contains cases");
-        let _ = vector_file::for_each_case(&self.shaft_vent_projection, |vector| {
-            vector.source.check(|| vector.check());
-        })
-        .expect("the vector suite contains cases");
-        let _ = vector_file::for_each_case(&self.mounted_vent_turn, |vector| {
-            vector.source.check(|| vector.check());
-        })
-        .expect("the vector suite contains cases");
+        let _ = vector_file::for_each_case(&self.shaft_overlay, OverlayVector::check)
+            .expect("the vector suite contains cases");
+        let _ =
+            vector_file::for_each_case(&self.shaft_overlay_program, OverlayProgramVector::check)
+                .expect("the vector suite contains cases");
+        let _ = vector_file::for_each_case(&self.shaft_rotation, RotationVector::check)
+            .expect("the vector suite contains cases");
+        let _ = vector_file::for_each_case(&self.shaft_reach, ReachVector::check)
+            .expect("the vector suite contains cases");
+        let _ = vector_file::for_each_case(&self.shaft_vent_projection, ProjectionVector::check)
+            .expect("the vector suite contains cases");
+        let _ = vector_file::for_each_case(&self.mounted_vent_turn, MountedVentVector::check)
+            .expect("the vector suite contains cases");
     }
 
     fn later_cases(&self) -> impl Iterator<Item = Option<String>> {
         assert_eq!(self.figure_contact.len(), 3);
-        let _ = vector_file::for_each_case(&self.figure_contact, |vector| {
-            vector.source.check(|| vector.check());
-        })
-        .expect("the vector suite contains cases");
+        let _ = vector_file::for_each_case(&self.figure_contact, FigureVector::check)
+            .expect("the vector suite contains cases");
         assert_eq!(self.multipart_picture.len(), 2);
-        let _ = vector_file::for_each_case(&self.multipart_picture, |vector| {
-            vector.source.check(|| vector.check());
-        })
-        .expect("the vector suite contains cases");
+        let _ = vector_file::for_each_case(&self.multipart_picture, MultipartVector::check)
+            .expect("the vector suite contains cases");
         assert_eq!(self.figure_colour.len(), 1);
-        let _ = vector_file::for_each_case(&self.figure_colour, |vector| {
-            vector.source.check(|| vector.check());
-        })
-        .expect("the vector suite contains cases");
+        let _ = vector_file::for_each_case(&self.figure_colour, FigureColourVector::check)
+            .expect("the vector suite contains cases");
         assert_eq!(self.ridley_picture.len(), 41);
         assert_eq!(self.fade_steps.len(), 7);
         assert_eq!(self.warning_schedule.len(), 5);
         self.ridley_picture
             .iter()
-            .map(|vector| vector.source.check(|| vector.check()))
-            .chain(
-                self.fade_steps
-                    .iter()
-                    .map(|vector| vector.source.check(|| vector.check())),
-            )
-            .chain(
-                self.warning_schedule
-                    .iter()
-                    .map(|vector| vector.source.check(|| vector.check())),
-            )
+            .map(PictureVector::check)
+            .chain(self.fade_steps.iter().map(FadeStepsVector::check))
+            .chain(self.warning_schedule.iter().map(ScheduleVector::check))
     }
 }
 
@@ -220,7 +195,8 @@ struct Vector {
     id: String,
     #[serde(default)]
     placing: PlacementVisit,
-    source: Source,
+    #[serde(rename = "source")]
+    _source: Source,
     entries: Vec<String>,
     #[serde(default)]
     rules: RulesRow,
@@ -2590,7 +2566,8 @@ fn retreat_hands_off_to_the_flyby_on_the_next_run() {
 #[serde(deny_unknown_fields)]
 struct FightPictureVector {
     id: String,
-    source: Source,
+    #[serde(rename = "source")]
+    _source: Source,
     entries: Vec<String>,
     #[serde(default)]
     placed: PlacementVisit,
@@ -3241,7 +3218,7 @@ fn every_vector_passes() {
     file.check_tilting_room();
     assert_eq!(file.fight_picture.len(), 24);
     let _ = vector_file::for_each_case(&file.fight_picture, |vector| {
-        vector.source.check(|| vector.check(&file.vector));
+        vector.check(&file.vector);
     })
     .expect("the vector suite contains cases");
     assert_eq!(file.fight_ribs.len(), 12);
@@ -3252,12 +3229,8 @@ fn every_vector_passes() {
     let _ = vector_file::check_cases(
         file.station
             .iter()
-            .map(|vector| vector.source.check(|| vector.check()))
-            .chain(
-                file.station_rooms
-                    .iter()
-                    .map(|vector| vector.source.check(|| vector.check())),
-            )
+            .map(StationVector::check)
+            .chain(file.station_rooms.iter().map(RoomsVector::check))
             .map(|differences| match differences.as_slice() {
                 [] => Ok(()),
                 problems => Err(problems.join("\n")),
@@ -3265,13 +3238,14 @@ fn every_vector_passes() {
     )
     .expect("every vector case passes");
     assert_eq!(file.population.len(), 10);
-    let _ = vector_file::check_cases(file.population.iter().map(|vector| {
-        match vector.source.check(|| vector.check()).as_slice() {
-            [] => Ok(()),
-            differences => Err(differences.join("\n")),
-        }
-    }))
-    .expect("every vector case passes");
+    let _ =
+        vector_file::check_cases(file.population.iter().map(
+            |vector| match vector.check().as_slice() {
+                [] => Ok(()),
+                differences => Err(differences.join("\n")),
+            },
+        ))
+        .expect("every vector case passes");
     let _ = vector_file::check_cases(file.later_cases().map(|failure| {
         let Some(problem) = failure else {
             return Ok(());
@@ -3296,10 +3270,7 @@ fn every_vector_passes() {
         12
     );
     let _ = vector_file::check_cases(vectors.iter().map(|vector| {
-        let Some(failure) = vector
-            .source
-            .check(|| check(vector, &file.warning_reference))
-        else {
+        let Some(failure) = check(vector, &file.warning_reference) else {
             return Ok(());
         };
         Err(failure)
@@ -3311,10 +3282,8 @@ fn every_vector_passes() {
 fn warning_program_traces_survive_restore() {
     let file = vector_file();
     assert_eq!(file.warning_program.len(), 5);
-    let _ = vector_file::for_each_case(&file.warning_program, |vector| {
-        vector.source.check(|| vector.check());
-    })
-    .expect("the vector suite contains cases");
+    let _ = vector_file::for_each_case(&file.warning_program, ProgramVector::check)
+        .expect("the vector suite contains cases");
 }
 
 #[test]
@@ -3446,7 +3415,8 @@ enum MotionName {
 #[serde(deny_unknown_fields)]
 struct StationVector {
     id: String,
-    source: Source,
+    #[serde(rename = "source")]
+    _source: Source,
     #[serde(rename = "row")]
     _row: Option<String>,
     #[serde(rename = "frame")]
@@ -3597,7 +3567,8 @@ struct FrameHitRow {
 #[serde(deny_unknown_fields)]
 struct RoomsVector {
     id: String,
-    source: Source,
+    #[serde(rename = "source")]
+    _source: Source,
     #[serde(rename = "row")]
     _row: Option<String>,
     #[serde(rename = "frame")]
@@ -4213,7 +4184,7 @@ fn the_door_program_carries_and_restores_its_presentations() {
             "{}: a vector names its entries",
             vector.id
         );
-        vector.source.check(|| vector.check());
+        vector.check();
     }
 }
 
@@ -4223,12 +4194,8 @@ fn restored_station_turns_offer_effects_in_order() {
     assert_eq!(vectors.len(), 3);
     let content = ridley_content(&stand_in_content());
     let doors = door_fixture::reference();
-    let _ = vector_file::check_cases(
-        vectors
-            .iter()
-            .map(|vector| vector.source.check(|| vector.check(&content, &doors))),
-    )
-    .expect("every vector case passes");
+    let _ = vector_file::check_cases(vectors.iter().map(|vector| vector.check(&content, &doors)))
+        .expect("every vector case passes");
 }
 
 #[test]
@@ -4239,9 +4206,7 @@ fn ridley_picture_program_traces_survive_restore() {
     let doors = door_fixture::reference();
     let rules = Rules::default();
     for vector in vectors {
-        vector
-            .source
-            .check(|| vector.check(&content, &doors, &rules));
+        vector.check(&content, &doors, &rules);
     }
 }
 
@@ -4258,9 +4223,7 @@ fn the_held_baby_program_carries_and_restores_its_shows() {
     let doors = door_fixture::reference();
     let rules = Rules::default();
     for vector in vectors {
-        vector
-            .source
-            .check(|| vector.check(&content, &doors, &rules));
+        vector.check(&content, &doors, &rules);
     }
 }
 
@@ -4274,7 +4237,7 @@ fn steam_program_carries_and_restores_its_shows() {
     let vectors = vector_file().steam_program;
     assert_eq!(vectors.len(), 8);
     for vector in vectors {
-        vector.source.check(|| vector.check());
+        vector.check();
     }
 }
 
@@ -4283,7 +4246,7 @@ fn elevator_pad_program_carries_and_restores_its_shows() {
     let vectors = vector_file().elevator_pad_program;
     assert_eq!(vectors.len(), 7);
     for vector in vectors {
-        vector.source.check(|| vector.check());
+        vector.check();
     }
 }
 
