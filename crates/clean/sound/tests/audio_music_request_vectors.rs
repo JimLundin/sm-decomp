@@ -387,10 +387,6 @@ fn run_cut(
         *music = restored;
         *sample = sample.as_ref().map(round_trip);
     }
-    let single_work = Work {
-        during_work: None,
-        offers: cut.offers.clone(),
-    };
     let mut work_rows = cut.work.iter().flatten();
     let requested = cut.requested.as_ref().unwrap_or(&cut.opportunities);
     let mut result = CutResult::default();
@@ -406,14 +402,18 @@ fn run_cut(
                 *sample = Some(music.reply());
                 let row = work_rows.next();
                 assert_eq!(row.is_some(), cut.work.is_some(), "one row for each work");
-                let work = row.unwrap_or(&single_work);
-                assert_sample(sample.as_ref(), work.during_work.as_ref(), "admitted work");
-                result.dispositions.extend(offers(
-                    music,
-                    bank,
-                    &work.offers,
-                    DemoPlayback::Inactive,
-                ));
+                assert_sample(
+                    sample.as_ref(),
+                    row.and_then(|work| work.during_work.as_ref()),
+                    "admitted work",
+                );
+                let requests = match row {
+                    Some(work) => work.offers.as_slice(),
+                    None => cut.offers.as_slice(),
+                };
+                result
+                    .dispositions
+                    .extend(offers(music, bank, requests, DemoPlayback::Inactive));
             }
             Opportunity::Effects => result.effects.push(music.effect_step()),
         }
