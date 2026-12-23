@@ -287,12 +287,27 @@ fn whole_look(word: u16) -> Option<Picture> {
         .map(|look| look.picture)
 }
 
-fn pattern(read: Reader<'_>, at: u16) -> Result<Vec<PatternLine>, Refused> {
-    let mut lines = Vec::new();
-    let mut offset = Pair { x: 0, y: 0 };
-    let mut cursor = at;
-    loop {
-        let header = read.word(Place::new(PLM_BANK, cursor))?;
+struct PatternCursor {
+    offset: Pair<i16>,
+    at: u16,
+}
+
+impl PatternCursor {
+    const fn place(&self) -> Place {
+        Place::new(PLM_BANK, self.at)
+    }
+
+    fn follow(&mut self, next: u16) {
+        let [x, y] = next.to_le_bytes();
+        self.offset = Pair {
+            x: i16::from(x.cast_signed()),
+            y: i16::from(y.cast_signed()),
+        };
+        self.at = self.at.wrapping_add(2);
+    }
+
+    fn line(&mut self, read: Reader<'_>) -> Result<PatternLine, Refused> {
+        let header = read.word(self.place())?;
         let direction = if header & COLUMN == 0 {
             Direction::Across
         } else {
@@ -302,37 +317,50 @@ fn pattern(read: Reader<'_>, at: u16) -> Result<Vec<PatternLine>, Refused> {
         if count == 0 {
             return Err(read.refused(Why::Layout));
         }
-        cursor = cursor.wrapping_add(2);
+        self.at = self.at.wrapping_add(2);
         let mut cells = Vec::with_capacity(usize::from(count));
         for _ in 0..count {
-            let block = read.word(Place::new(PLM_BANK, cursor))?;
-            let becomes = match block >> TYPE_SHIFT {
-                0x0 => Becomes::Air,
-                0xb => Becomes::Block(ReactsTo::Touches),
-                0xc => Becomes::Block(ReactsTo::Shots),
-                0xf => Becomes::Block(ReactsTo::Bombs),
-                0x5 => Becomes::StandIn(StandInWay::Across),
-                0xd => Becomes::StandIn(StandInWay::Down),
-                _ => return Err(read.refused(Why::Unknown)),
-            };
-            let look = look(block).ok_or_else(|| read.refused(Why::Unknown))?;
-            cells.push(PatternCell { becomes, look });
-            cursor = cursor.wrapping_add(2);
+            let block = read.word(self.place())?;
+            cells.push(pattern_cell(block).ok_or_else(|| read.refused(Why::Unknown))?);
+            self.at = self.at.wrapping_add(2);
         }
-        lines.push(PatternLine {
-            offset,
+        Ok(PatternLine {
+            offset: self.offset,
             direction,
             cells,
-        });
-        let next = read.word(Place::new(PLM_BANK, cursor))?;
+        })
+    }
+}
+
+fn pattern_cell(block: u16) -> Option<PatternCell> {
+    let becomes = match block >> TYPE_SHIFT {
+        0x0 => Becomes::Air,
+        0xb => Becomes::Block(ReactsTo::Touches),
+        0xc => Becomes::Block(ReactsTo::Shots),
+        0xf => Becomes::Block(ReactsTo::Bombs),
+        0x5 => Becomes::StandIn(StandInWay::Across),
+        0xd => Becomes::StandIn(StandInWay::Down),
+        _ => return None,
+    };
+    Some(PatternCell {
+        becomes,
+        look: look(block)?,
+    })
+}
+
+fn pattern(read: Reader<'_>, at: u16) -> Result<Vec<PatternLine>, Refused> {
+    let mut lines = Vec::new();
+    let mut cursor = PatternCursor {
+        offset: Pair { x: 0, y: 0 },
+        at,
+    };
+    loop {
+        lines.push(cursor.line(read)?);
+        let next = read.word(cursor.place())?;
         if next == DRAW_END {
             return Ok(lines);
         }
-        let [x, y] = next
-            .to_le_bytes()
-            .map(|byte| i16::from(i8::from_le_bytes([byte])));
-        offset = Pair { x, y };
-        cursor = cursor.wrapping_add(2);
+        cursor.follow(next);
     }
 }
 
@@ -397,33 +425,64 @@ impl Instruction {
     }
 }
 
-fn script(read: Reader<'_>, at: u16) -> Result<ImportedScript, Refused> {
-    let mut steps = Vec::new();
-    let mut positions = Vec::new();
-    let mut leading = Vec::new();
-    let mut seen = Vec::new();
-    let mut cursor = at;
-    loop {
-        if seen.contains(&cursor) {
+struct ScriptWalk {
+    seen: Vec<u16>,
+    leading: Vec<u16>,
+    result: ImportedScript,
+    cursor: u16,
+}
+
+impl ScriptWalk {
+    const fn start(cursor: u16) -> Self {
+        Self {
+            seen: Vec::new(),
+            leading: Vec::new(),
+            result: ImportedScript::EMPTY,
+            cursor,
+        }
+    }
+
+    fn instruction(&mut self, read: Reader<'_>) -> Result<Instruction, Refused> {
+        let cursor = self.cursor;
+        if self.seen.contains(&cursor) {
             return Err(read.refused(Why::Layout));
         }
-        seen.push(cursor);
-        leading.push(cursor);
-        match Instruction::read(read, Place::new(PLM_BANK, cursor))? {
-            Instruction::Jump(destination) => cursor = destination,
-            Instruction::Advance { step, bytes } => {
-                steps.push(step);
-                positions.push(core::mem::take(&mut leading));
-                cursor = cursor.wrapping_add(bytes);
-            }
-            Instruction::End => {
-                steps.push(Step::End);
-                positions.push(leading);
-                return Ok(ImportedScript {
-                    program: Program(steps),
-                    positions,
-                });
-            }
+        self.seen.push(cursor);
+        self.leading.push(cursor);
+        Instruction::read(read, Place::new(PLM_BANK, cursor))
+    }
+
+    fn append(&mut self, step: Step<Blocks>) {
+        let ImportedScript {
+            positions,
+            program: Program(steps),
+        } = &mut self.result;
+        steps.push(step);
+        positions.push(core::mem::take(&mut self.leading));
+    }
+
+    fn advance(&mut self, step: Step<Blocks>, bytes: u16) {
+        self.append(step);
+        self.cursor = self.cursor.wrapping_add(bytes);
+    }
+
+    const fn jump(&mut self, destination: u16) {
+        self.cursor = destination;
+    }
+
+    fn finish(mut self) -> ImportedScript {
+        self.append(Step::End);
+        self.result
+    }
+}
+
+fn script(read: Reader<'_>, at: u16) -> Result<ImportedScript, Refused> {
+    let mut walk = ScriptWalk::start(at);
+    loop {
+        match walk.instruction(read)? {
+            Instruction::Jump(destination) => walk.jump(destination),
+            Instruction::Advance { step, bytes } => walk.advance(step, bytes),
+            Instruction::End => return Ok(walk.finish()),
         }
     }
 }
