@@ -1987,7 +1987,6 @@ fn run(vector: &Vector) -> Vec<String> {
     let mut parity = first_parity(vector.frame.model(), frames.len());
     let mut misses = Vec::new();
     let mut outcome = None;
-    let mut refusal = None;
     let mut steps = frames.into_iter().enumerate().peekable();
     while let Some((n, PreparedFrame { content, step })) = steps.next() {
         let last = steps.peek().is_none();
@@ -2024,7 +2023,10 @@ fn run(vector: &Vector) -> Vec<String> {
         }
         match stepped {
             Ok(frame_outcome) => outcome = Some(frame_outcome),
-            Err(Unmoved::Refused(refused)) if last => refusal = Some(refused),
+            Err(Unmoved::Refused(refused)) if last => {
+                misses.extend(mismatches(&name, &vector.after, &samus, Err(&refused)));
+                return misses;
+            }
             Err(Unmoved::Refused(refused)) => {
                 let reason = show_refused(&refused);
                 misses.push(format!("{name}: frame {n} refused: {reason}"));
@@ -2035,7 +2037,7 @@ fn run(vector: &Vector) -> Vec<String> {
                 return misses;
             }
         }
-        let expected = if last && (after_pose.is_some() || refusal.is_some()) {
+        let expected = if last && after_pose.is_some() {
             None
         } else {
             end.map(|e| e.pose)
@@ -2047,19 +2049,9 @@ fn run(vector: &Vector) -> Vec<String> {
             ));
         }
     }
-    let played = played(refusal.as_ref(), outcome.as_ref());
+    let played = Ok(outcome.as_ref().expect("a checked frame"));
     misses.extend(mismatches(&name, &vector.after, &samus, played));
     misses
-}
-
-fn played<'a>(
-    refusal: Option<&'a Refused<Refusal>>,
-    outcome: Option<&'a Outcome>,
-) -> Result<&'a Outcome, &'a Refused<Refusal>> {
-    if let Some(refused) = refusal {
-        return Err(refused);
-    }
-    Ok(outcome.expect("a checked frame"))
 }
 
 fn show_played(played: Result<&Outcome, &Refused<Refusal>>) -> String {
@@ -3514,6 +3506,13 @@ fn getaway_travels(table: Option<[Signed; 4]>) -> DirectionalTravels {
     }
 }
 
+fn down_only(distance: TravelDistance) -> DirectionalTravels {
+    enum_map::enum_map! {
+        Direction::Left | Direction::Right | Direction::Up => TravelDistance::ZERO,
+        Direction::Down => distance,
+    }
+}
+
 fn getaway_frame() -> MovementFrame<'static> {
     MovementFrame {
         view_left: Wrapping(0),
@@ -3585,8 +3584,7 @@ fn check_getaway_successor(vector: &GetawayVector, after: &GetawaySuccessor, mut
         },
         "{name}: successor position"
     );
-    let mut travel = TravelledDistances::fresh().travels;
-    travel[Direction::Down] = TravelDistance(after.down_travel.value());
+    let travel = down_only(TravelDistance(after.down_travel.value()));
     assert_eq!(outcome.travelled, travel, "{name}: successor travel");
     assert_eq!(
         outcome.floor_response.map(|response| response.kind),
@@ -3923,8 +3921,7 @@ impl WithoutHandoff {
         start.getaway_release_speed = None;
         let mut samus = start;
         let out = play(&mut samus);
-        let mut travelled = TravelledDistances::fresh().travels;
-        travelled[Direction::Down] = TravelDistance(self.down_travel.value());
+        let travelled = down_only(TravelDistance(self.down_travel.value()));
         assert_eq!(out.travelled, travelled, "{name}: without handoff travel");
         assert_eq!(
             samus.position.x, start.position.x,
@@ -4023,8 +4020,7 @@ impl HistoryTurn {
         if let Some(vertical_speed) = down
             && self.turn == GetawayTurn::Ordinary
         {
-            let mut expected = TravelledDistances::fresh().travels;
-            expected[Direction::Down] = vertical_speed;
+            let expected = down_only(vertical_speed);
             assert_eq!(out.travelled, expected, "{name}: ordinary accepted travel");
         }
         if let Some(release_speed) = self.release_speed {
