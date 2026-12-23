@@ -59,13 +59,19 @@ impl PendingRoomLoad<'_> {
                 completed: completion.doorway,
             });
         }
-        self.passage.pending_music = completion.placement_music;
-        self.passage.pending_draws = completion.pending_draws;
-        self.passage.contents = ContentsProgress::BeforeSet;
+        self.passage.accept_load(completion);
         Ok(())
     }
 
     pub const fn failed(self) {
         *self.request = RoomLoadRequest::None;
+    }
+}
+
+impl Passage {
+    fn accept_load(&mut self, completion: RoomLoadCompletion) {
+        self.pending_music = completion.placement_music;
+        self.pending_draws = completion.pending_draws;
+        self.contents = ContentsProgress::BeforeSet;
     }
 }
