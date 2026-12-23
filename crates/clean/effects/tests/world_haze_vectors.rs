@@ -145,7 +145,7 @@ fn run_vector(
     let step = ordinary_opportunity(prior);
     assert_eq!(step.state, expected, "{id} ({source:?}): after");
     output.check(step.display, &id);
-    let expected_changes: Vec<_> = entries.into_iter().map(HazeChange::from).collect();
+    let expected_changes: Vec<HazeChange> = entries.into_iter().map(HazeChange::from).collect();
     assert_eq!(expected_changes, [step.change], "{id}: haze change");
     check_restore(prior, step, &id)?;
 

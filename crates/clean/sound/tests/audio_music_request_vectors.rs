@@ -156,7 +156,7 @@ fn bank(rows: Option<&[BankRow]>) -> Result<MusicBank, String> {
         Some(provided) => provided
             .iter()
             .map(BankRow::music_row)
-            .collect::<Result<Vec<_>, _>>()?,
+            .collect::<Result<Vec<MusicBankRow>, &str>>()?,
         None => ["one", "two", "three", "four"]
             .map(|name| MusicBankRow::Shared(MusicTrack::new(Cow::Borrowed(name))))
             .to_vec(),

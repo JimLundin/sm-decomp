@@ -844,7 +844,7 @@ fn observe_start(facts: Facts, owner: &SaveFiles<Fixture>, start: &StartData) ->
 fn read(vector: &Vector, times: usize) -> Facts {
     let mut owner = vector.owner();
     let before = owner.state.cartridge.clone();
-    let receipts: Vec<_> = (0..times)
+    let receipts: Vec<ReadReceipt> = (0..times)
         .map(|_| owner.read_slot(vector.setup.slot()).unwrap())
         .collect();
     let receipt = &receipts[0];

@@ -16,14 +16,14 @@ use super::{FixtureCheck, HiddenRow, PieceRow, counts, fixtures, flip, named, pi
 
 #[derive(Deserialize)]
 #[serde(untagged)]
-pub(super) enum AdmissionVector {
+pub(crate) enum AdmissionVector {
     Spans(SpanVector),
     Defaults(DefaultVector),
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct SpanVector {
+pub(crate) struct SpanVector {
     id: String,
     #[serde(rename = "source")]
     _source: String,
@@ -161,7 +161,7 @@ impl WindowRow {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct DefaultVector {
+pub(crate) struct DefaultVector {
     id: String,
     #[serde(rename = "source")]
     _source: String,
@@ -271,7 +271,7 @@ fn every_request_admission_vector_passes() {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct CleanupVector {
+pub(crate) struct CleanupVector {
     id: String,
     #[serde(rename = "source")]
     _source: String,
@@ -306,14 +306,14 @@ fn every_cleanup_fixture_admission_vector_passes() {
 
 #[derive(Deserialize)]
 #[serde(untagged)]
-pub(super) enum FigureVector {
+pub(crate) enum FigureVector {
     Content(FigureContent),
     Multipart(MultipartContent),
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct FigureContent {
+pub(crate) struct FigureContent {
     id: String,
     #[serde(rename = "source")]
     _source: String,
@@ -391,7 +391,7 @@ impl FigureRow {
 
 impl FigureContent {
     fn check(&self) {
-        let mut fixtures: BTreeMap<_, _> = self
+        let mut fixtures: BTreeMap<&String, SpriteFigure> = self
             .figures
             .iter()
             .map(|row| (&row.key, row.figure(&self.id)))
@@ -399,7 +399,7 @@ impl FigureContent {
         let art = &self.replacement;
         let figure = fixtures.get_mut(&art.key).unwrap();
         figure.replace_pieces(piece_rows(&art.pieces)).unwrap();
-        let pictures: Vec<_> = figure
+        let pictures: Vec<SpritePicture> = figure
             .pieces()
             .iter()
             .map(|piece| piece.look.picture)
@@ -441,7 +441,7 @@ impl FigureContent {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct MultipartContent {
+pub(crate) struct MultipartContent {
     id: String,
     #[serde(rename = "source")]
     _source: String,

@@ -171,7 +171,7 @@ fn assert_draw(vector: &Vector, sequence: &mut RandomSequence) {
 fn recorded_vectors_check_reset_and_advance() -> Result<(), Box<dyn std::error::Error>> {
     let vectors = all_vectors()?;
     let name = "PowerOnRandomReset";
-    let oracle_ids: Vec<_> = vectors
+    let oracle_ids: Vec<&str> = vectors
         .power_on_reset
         .iter()
         .filter(|vector| {
@@ -186,7 +186,7 @@ fn recorded_vectors_check_reset_and_advance() -> Result<(), Box<dyn std::error::
     );
 
     let entry_name = "AdvanceRandom";
-    let expected_ids: Vec<_> = vectors
+    let expected_ids: Vec<&str> = vectors
         .vector
         .iter()
         .filter(|vector| {

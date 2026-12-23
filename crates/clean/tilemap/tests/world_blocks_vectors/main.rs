@@ -1461,7 +1461,7 @@ fn run_frame(
     let idle = FrameRow::default();
     let current = frame.unwrap_or(&idle);
     start_room(state, current);
-    let requests: Vec<_> = current.requests.iter().flatten().map(request).collect();
+    let requests: Vec<Request> = current.requests.iter().flatten().map(request).collect();
     let given = Frame {
         requests: &requests,
         moving: current.moving.iter().flatten().copied().collect(),
@@ -1931,7 +1931,7 @@ fn run_vector(vector: &VectorRow, reactions: &Reactions) -> Vec<String> {
 
 fn run_selected(id: &str) {
     let file = parse();
-    let rows: Vec<_> = file.vector.iter().filter(|row| row.id() == id).collect();
+    let rows: Vec<&VectorRow> = file.vector.iter().filter(|row| row.id() == id).collect();
     let [row] = rows.as_slice() else {
         panic!("expected exactly one authored row for {id}");
     };

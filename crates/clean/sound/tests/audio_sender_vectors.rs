@@ -512,7 +512,7 @@ fn play_with_staged(
         echo_delay: 2,
     };
     let mut audio = AudioPlayback::restore(&content, admission, state, None).unwrap();
-    let work: Vec<_> = row
+    let work: Vec<EffectWork> = row
         .steps
         .iter()
         .flat_map(Step::composed_offers)
@@ -558,7 +558,8 @@ fn check_work(id: &str, row: &Work, bank: &EffectBank) {
         checkpoint: after,
         reports,
     } = run;
-    let expected: Vec<_> = row.expect.reports.iter().map(ReportRow::report).collect();
+    let expected: Vec<EffectOfferResult> =
+        row.expect.reports.iter().map(ReportRow::report).collect();
     assert_eq!(reports, expected, "{id}: offer reports");
     let expected_checkpoint = checkpoint(
         &row.expect.after,

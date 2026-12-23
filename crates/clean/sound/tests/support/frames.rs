@@ -86,7 +86,7 @@ fn check_frame_cut(expect: &FrameCut, state: &State, group: SoundGroup, label: &
     assert_eq!(audio.staged, expect.staged, "{label} staged");
     assert_eq!(audio.reply, expect.reply, "{label} reply");
     if let Some(expected) = &expect.notes {
-        let notes: Vec<_> = state.song.tracks.iter().map(|t| t.note.0.get()).collect();
+        let notes: Vec<u8> = state.song.tracks.iter().map(|t| t.note.0.get()).collect();
         assert_eq!(&notes, expected, "{label} notes");
     }
     if let Some(expected) = expect.music_reply {
@@ -154,7 +154,7 @@ fn frame_fixture_requires_a_paired_step_and_typed_values() {
             SINGLE_FRAME
                 .lines()
                 .filter(|line| !line.starts_with("cadence ="))
-                .collect::<Vec<_>>()
+                .collect::<Vec<&str>>()
                 .join("\n"),
             "missing field `cadence`",
         ),

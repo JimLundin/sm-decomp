@@ -45,7 +45,7 @@ enum PictureToken {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct DisplayVector {
+pub(crate) struct DisplayVector {
     id: String,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
@@ -85,7 +85,7 @@ fn published(publication: Publication<PictureToken>, previous: PictureToken) -> 
     }
 }
 
-pub(super) fn check_display(vector: &DisplayVector) {
+pub(crate) fn check_display(vector: &DisplayVector) {
     let id = &vector.id;
     let end = vector
         .cut_end

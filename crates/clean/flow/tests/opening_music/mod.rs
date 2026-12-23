@@ -495,10 +495,10 @@ impl Cut {
     }
 
     fn check_events(&self, report: &OpeningCutReport, at: &str) {
-        let schedule: Vec<_> = report.events.iter().filter_map(event_name).collect();
-        let selections: Vec<_> = report.events.iter().filter_map(selected).collect();
+        let schedule: Vec<String> = report.events.iter().filter_map(event_name).collect();
+        let selections: Vec<&MusicSelection> = report.events.iter().filter_map(selected).collect();
         let actual_samples: Vec<_> = report.events.iter().filter_map(sampled).collect();
-        let delivered: Vec<_> = report.events.iter().filter_map(offered).collect();
+        let delivered: Vec<&MusicRequest> = report.events.iter().filter_map(offered).collect();
         assert_eq!(schedule, self.schedule, "{at}: schedule");
         assert_eq!(
             selections,

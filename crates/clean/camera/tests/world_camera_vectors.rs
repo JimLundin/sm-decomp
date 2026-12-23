@@ -240,7 +240,7 @@ impl TryFrom<RoomShape> for CameraRoom {
             x: width,
             y: shape.screens.len(),
         };
-        let screens: Vec<_> = shape
+        let screens: Vec<ScreenKind> = shape
             .screens
             .into_iter()
             .flatten()

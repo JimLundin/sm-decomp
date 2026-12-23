@@ -1287,7 +1287,7 @@ fn intro_outcome(
             | Event::ClearSelection
             | Event::PuffRequest { .. } => None,
         })
-        .collect::<Vec<_>>();
+        .collect::<Vec<SoundRequest>>();
     let exhaust = events
         .iter()
         .filter_map(|e| {

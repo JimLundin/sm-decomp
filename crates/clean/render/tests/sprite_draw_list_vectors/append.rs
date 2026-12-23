@@ -17,7 +17,7 @@ use super::{
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct AppendVector {
+pub(crate) struct AppendVector {
     id: String,
     #[serde(rename = "source")]
     _source: String,
@@ -163,14 +163,14 @@ fn every_append_plan_passes() {
 
 #[derive(Deserialize)]
 #[serde(untagged)]
-pub(super) enum ContributionVector {
+pub(crate) enum ContributionVector {
     Ordered(OrderedVector),
     Cursor(CursorVector),
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct OrderedVector {
+pub(crate) struct OrderedVector {
     id: String,
     #[serde(rename = "source")]
     _source: String,
@@ -287,7 +287,7 @@ fn expand_placements(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct CursorVector {
+pub(crate) struct CursorVector {
     id: String,
     #[serde(rename = "source")]
     _source: String,

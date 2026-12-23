@@ -347,7 +347,7 @@ impl DoorsRow {
             );
         }
         let reached = expected.iter().map(|check| check.at.pair());
-        let contacts: Vec<_> = expected
+        let contacts: Vec<DoorContact> = expected
             .iter()
             .map(|check| self.expected_contact(check.at, Some(check)))
             .collect();
@@ -490,7 +490,7 @@ struct SavedDoorRoom {
 impl RedirectRow {
     fn exits(&self, doors: &DoorExits) -> DoorExits {
         let key = DoorPlace(self.key);
-        let mut exits: Vec<_> = doors.iter().cloned().collect();
+        let mut exits: Vec<DoorExit> = doors.iter().cloned().collect();
         let door = exits
             .iter_mut()
             .find(|row| row.key == key)
@@ -599,7 +599,7 @@ impl<'r> DoorRun<'r> {
                 &mut out,
             );
             let contacts = live.door_contacts(reach.cells.iter().copied()).unwrap();
-            let expected_contacts: Vec<_> = reach
+            let expected_contacts: Vec<DoorContact> = reach
                 .cells
                 .iter()
                 .copied()
