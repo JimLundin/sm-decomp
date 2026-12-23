@@ -288,12 +288,10 @@ impl MovementRules {
 
     #[must_use]
     pub fn cap(&self, speed: Fixed, top: Fixed) -> Fixed {
-        let ((p, s), (tp, ts)) = (speed.words(), top.words());
-        let keep = match self.speed_cap {
-            SpeedCap::Wordwise => part_below(p, tp) || p == tp && (s == ts || part_below(s, ts)),
-            SpeedCap::Exact => speed <= top,
-        };
-        if keep { speed } else { top }
+        match self.speed_cap {
+            SpeedCap::Wordwise => wordwise_cap(speed, top),
+            SpeedCap::Exact => speed.min(top),
+        }
     }
 
     #[must_use]
@@ -304,8 +302,24 @@ impl MovementRules {
         {
             return speed;
         }
-        let ((p, s), (d, e)) = (speed.words(), dash.words());
-        fixed(Wrapping(p) + Wrapping(d >> 1), s.wrapping_add(e))
+        let (pixel, fraction) = speed.words();
+        let (dash_pixel, dash_fraction) = dash.words();
+        fixed(
+            Wrapping(pixel) + Wrapping(dash_pixel >> 1),
+            fraction.wrapping_add(dash_fraction),
+        )
+    }
+}
+
+fn wordwise_cap(speed: Fixed, top: Fixed) -> Fixed {
+    let (pixel, fraction) = speed.words();
+    let (top_pixel, top_fraction) = top.words();
+    if part_below(pixel, top_pixel)
+        || pixel == top_pixel && (fraction == top_fraction || part_below(fraction, top_fraction))
+    {
+        speed
+    } else {
+        top
     }
 }
 
