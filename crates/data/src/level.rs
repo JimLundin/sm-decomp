@@ -282,25 +282,25 @@ impl BlockKind {
 
     #[must_use]
     pub fn cartridge_bts(self) -> Option<u8> {
-        Some(match self {
+        match self {
             Self::Air(raw)
             | Self::SpikeAir(raw)
             | Self::SpecialAir(raw)
             | Self::UnusedAir(raw)
             | Self::Solid(raw)
             | Self::Spike(raw)
-            | Self::Grapple(raw) => raw.0,
-            Self::Slope(slope) => return slope.cartridge_bts(),
+            | Self::Grapple(raw) => Some(raw.0),
+            Self::Slope(slope) => slope.cartridge_bts(),
             Self::ShootableAir(choice) | Self::Special(choice) | Self::Shootable(choice) => {
-                choice.bts()
+                Some(choice.bts())
             }
             Self::HorizontalExtension(offset) | Self::VerticalExtension(offset) => {
                 let [byte] = offset.0.to_le_bytes();
-                byte
+                Some(byte)
             }
-            Self::BombableAir(bombable) | Self::Bombable(bombable) => bombable.bts(),
-            Self::Door(door) => return door_bts(door),
-        })
+            Self::BombableAir(bombable) | Self::Bombable(bombable) => Some(bombable.bts()),
+            Self::Door(door) => door_bts(door),
+        }
     }
 }
 

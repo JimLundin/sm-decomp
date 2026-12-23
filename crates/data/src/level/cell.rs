@@ -62,16 +62,16 @@ pub fn look(tile: Tile) -> Option<Look> {
 
 #[must_use]
 pub const fn layout_mark(kind: BlockKind) -> Option<Mark> {
-    Some(match kind {
+    match kind {
         BlockKind::Air(raw)
         | BlockKind::UnusedAir(raw)
         | BlockKind::Solid(raw)
         | BlockKind::SpikeAir(raw)
         | BlockKind::Spike(raw)
-        | BlockKind::Grapple(raw) => Mark::Number(raw.0),
-        BlockKind::Door(door) => Mark::Door(door),
+        | BlockKind::Grapple(raw) => Some(Mark::Number(raw.0)),
+        BlockKind::Door(door) => Some(Mark::Door(door)),
         BlockKind::HorizontalExtension(offset) | BlockKind::VerticalExtension(offset) => {
-            Mark::Reach(offset.0)
+            Some(Mark::Reach(offset.0))
         }
         BlockKind::Slope(_)
         | BlockKind::SpecialAir(_)
@@ -79,8 +79,8 @@ pub const fn layout_mark(kind: BlockKind) -> Option<Mark> {
         | BlockKind::BombableAir(_)
         | BlockKind::Special(_)
         | BlockKind::Shootable(_)
-        | BlockKind::Bombable(_) => return None,
-    })
+        | BlockKind::Bombable(_) => None,
+    }
 }
 
 #[must_use]

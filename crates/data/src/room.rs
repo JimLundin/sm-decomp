@@ -73,16 +73,16 @@ impl TryFrom<Area> for types::Area {
     type Error = Area;
 
     fn try_from(area: Area) -> Result<Self, Area> {
-        Ok(match area {
-            Area::Crateria => Self::Crateria,
-            Area::Brinstar => Self::Brinstar,
-            Area::Norfair => Self::Norfair,
-            Area::WreckedShip => Self::WreckedShip,
-            Area::Maridia => Self::Maridia,
-            Area::Tourian => Self::Tourian,
-            Area::Ceres => Self::Ceres,
-            Area::Debug => return Err(area),
-        })
+        match area {
+            Area::Crateria => Ok(Self::Crateria),
+            Area::Brinstar => Ok(Self::Brinstar),
+            Area::Norfair => Ok(Self::Norfair),
+            Area::WreckedShip => Ok(Self::WreckedShip),
+            Area::Maridia => Ok(Self::Maridia),
+            Area::Tourian => Ok(Self::Tourian),
+            Area::Ceres => Ok(Self::Ceres),
+            Area::Debug => Err(area),
+        }
     }
 }
 

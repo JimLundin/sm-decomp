@@ -96,18 +96,18 @@ const LAST_TRACK: u16 = 0x7f;
 
 #[must_use]
 pub fn track_at(number: u16) -> Option<MusicHeard> {
-    let selection = match number {
-        0 => return Some(MusicHeard::Silence),
+    match number {
+        0 => Some(MusicHeard::Silence),
         1..=LAST_SHARED => {
-            let (track, _) = SHARED.into_iter().find(|(_, id)| *id == number)?;
-            MusicTrackSelection::Shared(track)
+            let (track, _) = SHARED.into_iter().find(|&(_, id)| id == number)?;
+            Some(MusicHeard::Track(MusicTrackSelection::Shared(track)))
         }
         5..=LAST_TRACK => {
-            MusicTrackSelection::Place(MusicPlace::new(number.checked_sub(LAST_SHARED)?)?)
+            let place = MusicPlace::new(number.checked_sub(LAST_SHARED)?)?;
+            Some(MusicHeard::Track(MusicTrackSelection::Place(place)))
         }
-        _ => return None,
-    };
-    Some(MusicHeard::Track(selection))
+        _ => None,
+    }
 }
 
 #[must_use]

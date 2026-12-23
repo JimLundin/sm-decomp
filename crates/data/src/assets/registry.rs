@@ -34,11 +34,12 @@ impl<K> Registry<K> {
 
     #[must_use]
     pub fn id(&self, name: &str) -> Option<K> {
-        self.names
+        let position = self
+            .names
             .iter()
-            .zip(0..=u16::MAX)
-            .find(|(registered, _)| **registered == name)
-            .map(|(_, place)| (self.key)(place))
+            .position(|&registered| registered == name)?;
+        let place = u16::try_from(position).ok()?;
+        Some((self.key)(place))
     }
 }
 

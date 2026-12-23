@@ -136,18 +136,7 @@ impl Content {
         samus::PoseContent::validate(&self.samus_poses).map_err(InvalidContent::SamusPose)?;
         self.standing_samus.validate(&self.samus_body)?;
         self.scenes.intro_rooms.validate()?;
-        self.ceres.graphics.standard.validate()?;
-        let beam = &self.ceres.graphics.beam;
-        if beam.as_slice().len() != landing_site::BEAM_TILES || !beam.fits_4bpp() {
-            return Err(InvalidContent::ArrivalBeam);
-        }
-        let overlay = &self.ceres.graphics.shaft.overlay;
-        if overlay.as_slice().len() != shaft::OVERLAY_TILES || !overlay.fits_4bpp() {
-            return Err(InvalidContent::ShaftOverlayTiles);
-        }
-        if self.ceres.graphics.shaft_effects.len() != shaft::EFFECT_CELLS {
-            return Err(InvalidContent::ShaftEffects);
-        }
+        self.ceres.graphics.validate()?;
         self.ceres.flyby.art.validate()?;
         self.scenes.flashback.validate()?;
         self.scenes.zebes.validate()?;
@@ -178,6 +167,29 @@ impl Content {
         }
         .content(&self.sound.content)
         .map_err(|_| InvalidContent::Audio)?;
+        Ok(())
+    }
+}
+
+impl RoomGraphics {
+    fn validate(&self) -> Result<(), InvalidContent> {
+        let Self {
+            standard,
+            beam,
+            shaft,
+            shaft_effects,
+        } = self;
+        standard.validate()?;
+        if beam.as_slice().len() != landing_site::BEAM_TILES || !beam.fits_4bpp() {
+            return Err(InvalidContent::ArrivalBeam);
+        }
+        let overlay = &shaft.overlay;
+        if overlay.as_slice().len() != shaft::OVERLAY_TILES || !overlay.fits_4bpp() {
+            return Err(InvalidContent::ShaftOverlayTiles);
+        }
+        if shaft_effects.len() != shaft::EFFECT_CELLS {
+            return Err(InvalidContent::ShaftEffects);
+        }
         Ok(())
     }
 }
