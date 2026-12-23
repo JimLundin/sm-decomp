@@ -17,28 +17,40 @@ pub fn finish_scene_cut<Health, Sprites>(
     scheduled: ScheduledCut<Health, Sprites>,
     done: WorkDone,
 ) -> CutTaken<Health, Sprites> {
-    let taken = match scheduled.taker {
-        Taker::Station { cuts, stage } => station_takes(state, cuts, stage, done.end()),
-        Taker::FlightStarts(hands_on) => flight_starts(state, done.end(), hands_on),
-        Taker::Flight(destination) => flight_takes(state, destination, done),
-        Taker::Refused => CutTaken::Refused,
+    let before = *state;
+    let transition = match scheduled.taker {
+        Taker::Station { cuts, stage } => station_takes(before, cuts, stage, done.end()),
+        Taker::FlightStarts(hands_on) => flight_starts(before, done.end(), hands_on),
+        Taker::Flight(destination) => flight_takes(before, destination, done),
+        Taker::Refused => return CutTaken::Refused,
     };
+    let DepartureTransition { next, taken } = transition;
+    *state = next;
     if taken.draw() == RandomDraw::Drawn {
         let _ = advance_random(random);
     }
     taken
 }
 
+struct DepartureTransition<Health, Sprites> {
+    next: DepartureState,
+    taken: CutTaken<Health, Sprites>,
+}
+
 const fn station_takes<Health, Sprites>(
-    state: &mut DepartureState,
+    state: DepartureState,
     cuts: StationCuts,
     station: StationStage,
     end: CutEnd,
-) -> CutTaken<Health, Sprites> {
-    state.scene = DepartureScene::Station(StationCuts::Underway);
-    state.entry_door = entry_door_kept(station, state.entry_door);
-    state.next_cut = next_cut_after(end);
-    CutTaken::Station(station_draw(cuts, station, end))
+) -> DepartureTransition<Health, Sprites> {
+    DepartureTransition {
+        next: DepartureState {
+            scene: DepartureScene::Station(StationCuts::Underway),
+            entry_door: entry_door_kept(station, state.entry_door),
+            next_cut: next_cut_after(end),
+        },
+        taken: CutTaken::Station(station_draw(cuts, station, end)),
+    }
 }
 
 const fn station_draw(cuts: StationCuts, station: StationStage, end: CutEnd) -> RandomDraw {
@@ -64,37 +76,50 @@ const fn entry_door_kept(station: StationStage, door: Option<DoorwayId>) -> Opti
 }
 
 const fn flight_starts<Health, Sprites>(
-    state: &mut DepartureState,
+    state: DepartureState,
     end: CutEnd,
     hands_on: HandOn<Health, Sprites>,
-) -> CutTaken<Health, Sprites> {
-    state.scene = DepartureScene::Flight(hands_on.destination);
-    let draw = flight_frame(state, end);
-    CutTaken::FlightStarts(hands_on, draw)
+) -> DepartureTransition<Health, Sprites> {
+    let draw = flight_draw(state.next_cut);
+    DepartureTransition {
+        next: DepartureState {
+            scene: DepartureScene::Flight(hands_on.destination),
+            next_cut: next_cut_after(end),
+            entry_door: state.entry_door,
+        },
+        taken: CutTaken::FlightStarts(hands_on, draw),
+    }
 }
 
 const fn flight_takes<Health, Sprites>(
-    state: &mut DepartureState,
+    state: DepartureState,
     destination: NamedStart,
     done: WorkDone,
-) -> CutTaken<Health, Sprites> {
-    let draw = flight_frame(state, done.end());
-    if matches!(done.load_ask(), LoadAsk::Asked) {
-        state.scene = DepartureScene::Loading {
+) -> DepartureTransition<Health, Sprites> {
+    let draw = flight_draw(state.next_cut);
+    let next_cut = next_cut_after(done.end());
+    let scene = match done.load_ask() {
+        LoadAsk::Asked => DepartureScene::Loading {
             destination,
             load: LoadStage::Waiting,
-        };
+        },
+        LoadAsk::NotAsked => state.scene,
+    };
+    DepartureTransition {
+        next: DepartureState {
+            scene,
+            next_cut,
+            entry_door: state.entry_door,
+        },
+        taken: CutTaken::Flight(draw),
     }
-    CutTaken::Flight(draw)
 }
 
-const fn flight_frame(state: &mut DepartureState, end: CutEnd) -> RandomDraw {
-    let draw = match state.next_cut {
+const fn flight_draw(next_cut: NextCut) -> RandomDraw {
+    match next_cut {
         NextCut::BeginsNewWork => RandomDraw::Drawn,
         NextCut::ContinuesWork => RandomDraw::Skipped,
-    };
-    state.next_cut = next_cut_after(end);
-    draw
+    }
 }
 
 const fn next_cut_after(end: CutEnd) -> NextCut {
@@ -111,32 +136,25 @@ pub const fn take_loader_cut<Health, Sprites>(
     let DepartureScene::Loading { destination, load } = state.scene else {
         return CutTaken::Refused;
     };
-    match (work, load, state.next_cut) {
+    let taken = match (work, load, state.next_cut) {
         (LoaderWork::Open, LoadStage::Waiting, NextCut::BeginsNewWork) => {
-            let entry = LandingLoadEntry {
+            CutTaken::LoaderOpens(LandingLoadEntry {
                 start: destination,
                 entry_door: state.entry_door,
-            };
-            loader_accepted(state, destination, CutTaken::LoaderOpens(entry))
+            })
         }
-        (LoaderWork::Continue, LoadStage::Opened, _) => {
-            loader_accepted(state, destination, CutTaken::LoaderContinues)
-        }
+        (LoaderWork::Continue, LoadStage::Opened, _) => CutTaken::LoaderContinues,
         (LoaderWork::Open, LoadStage::Waiting, NextCut::ContinuesWork)
         | (LoaderWork::Open, LoadStage::Opened, _)
-        | (LoaderWork::Continue, LoadStage::Waiting, _) => CutTaken::Refused,
-    }
-}
-
-const fn loader_accepted<Health, Sprites>(
-    state: &mut DepartureState,
-    destination: NamedStart,
-    taken: CutTaken<Health, Sprites>,
-) -> CutTaken<Health, Sprites> {
-    state.scene = DepartureScene::Loading {
-        destination,
-        load: LoadStage::Opened,
+        | (LoaderWork::Continue, LoadStage::Waiting, _) => return CutTaken::Refused,
     };
-    state.next_cut = NextCut::ContinuesWork;
+    *state = DepartureState {
+        scene: DepartureScene::Loading {
+            destination,
+            load: LoadStage::Opened,
+        },
+        next_cut: NextCut::ContinuesWork,
+        entry_door: state.entry_door,
+    };
     taken
 }
