@@ -42,11 +42,9 @@ struct PassageChange<'a> {
 
 impl Passage {
     fn step(self, scene: Scene, inputs: &Inputs, rules: &Rules) -> Exports {
-        let picture = self.phase.picture();
         let down_the_shaft =
             matches!(self.arrival, Some(arrival) if arrival.down_the_shaft(inputs.escape));
         let mut exports = self.cut(scene, inputs, rules);
-        exports.report.picture = picture;
         if down_the_shaft {
             exports.report.down_the_shaft();
         }
@@ -54,8 +52,7 @@ impl Passage {
     }
 
     fn cut(mut self, mut scene: Scene, inputs: &Inputs, rules: &Rules) -> Exports {
-        let mut report = Report::of_passage();
-        report.finishing = self.finishing(inputs.publishes);
+        let mut report = Report::of_passage(self.finishing(inputs.publishes), self.phase.picture());
 
         self.while_arriving(&mut scene, &mut report, rules);
         if self.phase == Phase::CONTENTS_WORK {

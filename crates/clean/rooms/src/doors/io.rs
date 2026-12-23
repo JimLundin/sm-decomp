@@ -168,14 +168,18 @@ pub struct Report {
 impl Report {
     #[must_use]
     pub fn play() -> Self {
-        Self::blank(DoorActivity::Play, Finishing::Finished)
+        Self::blank(
+            DoorActivity::Play,
+            Finishing::Finished,
+            PassagePicture::FollowsDestination,
+        )
     }
 
-    pub(crate) fn of_passage() -> Self {
-        Self::blank(DoorActivity::Passing, Finishing::Overrun)
+    pub(crate) fn of_passage(finishing: Finishing, picture: PassagePicture) -> Self {
+        Self::blank(DoorActivity::Passing, finishing, picture)
     }
 
-    fn blank(passing: DoorActivity, finishing: Finishing) -> Self {
+    fn blank(passing: DoorActivity, finishing: Finishing, picture: PassagePicture) -> Self {
         Self {
             passing,
             runs: Set::default(),
@@ -191,7 +195,7 @@ impl Report {
             contents: &[],
             population_draws: 0,
             exposure: ExposureTurn::Hold,
-            picture: PassagePicture::FollowsDestination,
+            picture,
             aligned_start: None,
             shaft_departure: None,
             back: None,
