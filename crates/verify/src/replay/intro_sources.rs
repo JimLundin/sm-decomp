@@ -203,10 +203,10 @@ pub(crate) fn visit(
         }
         before = last;
     }
-    if let Some(cut) = cuts.next() {
-        return Err(data_failure(Some(cut), "incomplete intro horizon"));
+    match cuts.next() {
+        Some(cut) => Err(data_failure(Some(cut), "incomplete intro horizon")),
+        None => Ok(()),
     }
-    Ok(())
 }
 
 fn require_consecutive(
