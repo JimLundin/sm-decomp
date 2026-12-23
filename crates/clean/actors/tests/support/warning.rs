@@ -3,8 +3,8 @@ pub(crate) mod program;
 use actors::bosses::ridley::outcome::CeresDefeat;
 use actors::population::stage::Stage;
 use actors::warning::picture::{
-    PositionedGlyph, WarningArtUpdate, WarningColourPair, WarningContent, WarningForeground,
-    WarningPalette, WarningSheet,
+    PositionedGlyph, WarningArtUpdate, WarningColourPair, WarningColourWrite, WarningContent,
+    WarningForeground, WarningPalette, WarningSheet,
 };
 use actors::warning::state::{
     HeadingHold, WARNING_GLOW_LOOKS, WarningArtProgress, WarningGlow, WarningPhase, WarningState,
@@ -363,41 +363,42 @@ fn glow_palettes() -> [[Colour; 3]; WARNING_GLOW_LOOKS] {
     })
 }
 
+enum RecordedColours {
+    Unchanged,
+    Glow(u8),
+    Copy(Vec<[u8; 4]>),
+}
+
 fn record_colours(
-    effects: &WarningEffects<'_, &str>,
-    content: &WarningContent<'_, &str>,
-    row: &mut WarningEffectsRow,
-) {
-    let colours = &effects.picture.colours;
-    match colours.len() {
-        0 => {}
-        3 => {
-            let slots: Vec<_> = colours
+    colours: &[WarningColourWrite],
+    glow_palettes: &[[Colour; 3]; WARNING_GLOW_LOOKS],
+) -> RecordedColours {
+    match colours {
+        [] => RecordedColours::Unchanged,
+        [first, second, third] => {
+            for write in [first, second, third] {
+                assert_eq!(write.palette, WarningPalette::HeadingText);
+            }
+            let slots = [first.slot, second.slot, third.slot];
+            let visible = [first.colour, second.colour, third.colour];
+            let look = glow_palettes
                 .iter()
-                .map(|write| {
-                    assert_eq!(write.palette, WarningPalette::HeadingText);
-                    (write.slot, write.colour)
-                })
-                .collect();
-            let look = content
-                .glow_palettes
-                .iter()
-                .position(|pair| slots == [(1, pair[0]), (2, pair[1]), (3, pair[2])])
+                .position(|palette| slots == [1, 2, 3] && palette == &visible)
                 .unwrap();
-            row.glow_palette = Some(u8::try_from(look).unwrap());
+            RecordedColours::Glow(u8::try_from(look).unwrap())
         }
-        4 => {
-            row.colour_copy = Some(
-                colours
-                    .iter()
-                    .map(|write| {
-                        let colour = u8::try_from(write.colour.bits()).unwrap();
-                        [colour / 10, colour % 10, write.palette.number(), write.slot]
-                    })
-                    .collect(),
-            );
+        copy @ [_, _, _, _] => RecordedColours::Copy(
+            copy.iter()
+                .map(|write| {
+                    let colour = u8::try_from(write.colour.bits()).unwrap();
+                    [colour / 10, colour % 10, write.palette.number(), write.slot]
+                })
+                .collect(),
+        ),
+        writes => {
+            let count = writes.len();
+            panic!("unexpected {count} colour writes")
         }
-        count => panic!("unexpected {count} colour writes"),
     }
 }
 
@@ -431,57 +432,91 @@ fn record_words(
     }
 }
 
+fn record_music(request: &MusicRequest) -> u16 {
+    assert_eq!(
+        *request,
+        MusicRequest {
+            change: MusicChange::Track(MusicTrack::ESCAPE),
+            delay: MusicPasses::new(8).expect("the usual delay"),
+            admission: MusicAdmission::DropAtSeven,
+        }
+    );
+    request.delay.get()
+}
+
+fn record_stroke(offer: sound::EffectOffer) -> StrokeOffer {
+    let result = super::effects::resolve(offer, sound::CueId::WarningStroke);
+    assert_eq!(
+        (result.queue, result.allowance.cues()),
+        (sound::SoundGroup::Ambient, 3)
+    );
+    StrokeOffer::Offered
+}
+
 fn effects_row(
     effects: &WarningEffects<'_, &str>,
     content: &WarningContent<'_, &str>,
     glyph_names: &[&str],
     subtitle: &[PositionedGlyph],
 ) -> WarningEffectsRow {
-    let mut row = WarningEffectsRow::default();
-    record_colours(effects, content, &mut row);
-    record_words(effects, (content.heading, subtitle), glyph_names, &mut row);
-    if !effects.picture.art.is_empty() {
-        row.art = Some(
-            effects
-                .picture
-                .art
-                .iter()
-                .flat_map(|update| update.tiles.iter().map(|name| (*name).to_owned()))
-                .collect(),
-        );
-    }
-    row.music_delay = effects.music.as_ref().map(|request| {
-        assert_eq!(
-            *request,
-            MusicRequest {
-                change: MusicChange::Track(MusicTrack::ESCAPE),
-                delay: MusicPasses::new(8).expect("the usual delay"),
-                admission: MusicAdmission::DropAtSeven,
+    let (colour_copy, glow_palette) =
+        match record_colours(&effects.picture.colours, content.glow_palettes) {
+            RecordedColours::Unchanged => (None, None),
+            RecordedColours::Glow(look) => (None, Some(look)),
+            RecordedColours::Copy(writes) => (Some(writes), None),
+        };
+    let mut labels = WarningEffectsRow {
+        colour_copy,
+        glow_palette,
+        ..WarningEffectsRow::default()
+    };
+    record_words(
+        effects,
+        (content.heading, subtitle),
+        glyph_names,
+        &mut labels,
+    );
+    let row = WarningEffectsRow {
+        art: if effects.picture.art.is_empty() {
+            None
+        } else {
+            Some(
+                effects
+                    .picture
+                    .art
+                    .iter()
+                    .flat_map(|update| update.tiles.iter().map(|name| (*name).to_owned()))
+                    .collect(),
+            )
+        },
+        ..labels
+    };
+    let music_delay = effects.music.as_ref().map(record_music);
+    let stroke = effects.stroke.map(record_stroke);
+    match effects.activation {
+        Some(activation) => {
+            assert_eq!(activation.stage, Stage::Escape);
+            let CountdownStart {
+                minutes,
+                seconds,
+                hundredths,
+            } = activation.countdown;
+            assert_eq!(hundredths, 0);
+            WarningEffectsRow {
+                music_delay,
+                stroke,
+                stage: Some(EscapeStageRow::Escape),
+                defeat: Some(activation.defeat),
+                countdown: Some([minutes, seconds]),
+                ..row
             }
-        );
-        request.delay.get()
-    });
-    row.stroke = effects.stroke.map(|offer| {
-        let result = super::effects::resolve(offer, sound::CueId::WarningStroke);
-        assert_eq!(
-            (result.queue, result.allowance.cues()),
-            (sound::SoundGroup::Ambient, 3)
-        );
-        StrokeOffer::Offered
-    });
-    if let Some(activation) = effects.activation {
-        assert_eq!(activation.stage, Stage::Escape);
-        row.stage = Some(EscapeStageRow::Escape);
-        row.defeat = Some(activation.defeat);
-        let CountdownStart {
-            minutes,
-            seconds,
-            hundredths,
-        } = activation.countdown;
-        assert_eq!(hundredths, 0);
-        row.countdown = Some([minutes, seconds]);
+        }
+        None => WarningEffectsRow {
+            music_delay,
+            stroke,
+            ..row
+        },
     }
-    row
 }
 
 pub(crate) fn run(
