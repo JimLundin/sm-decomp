@@ -41,7 +41,8 @@ pub(crate) const fn hold(state: &mut ExplosionState, left: Frames) {
 pub(crate) fn black_out(state: &mut ExplosionState) -> Vec<SceneEvent> {
     if fades(&mut state.light, &mut state.fade, SCENE_BLACKS_OUT) == Progress::Done {
         state.stage = ExplosionStage::Complete;
-        return Vec::from([SceneEvent::BeginZebesFlight]);
+        Vec::from([SceneEvent::BeginZebesFlight])
+    } else {
+        Vec::new()
     }
-    Vec::new()
 }
