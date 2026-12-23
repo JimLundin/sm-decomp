@@ -43,10 +43,13 @@ fn opening_selection(rom: Lorom<'_>, selected: RoomId) -> Result<Music, Refused>
     let decode_room = |id| {
         let key = crate::world::key(id).ok_or_else(|| selection_fault(id))?;
         let decoded = room::decode(rom, key)?;
-        if decoded.area != Area::Ceres {
-            return Err(selection_fault(id));
+
+        match decoded {
+            ceres @ room::Room {
+                area: Area::Ceres, ..
+            } => Ok(ceres),
+            _ => Err(selection_fault(id)),
         }
-        Ok(decoded)
     };
     let entrance = decode_room(CERES_ELEVATOR_ROOM)?;
     let selection = entrance.default.music;
