@@ -205,6 +205,44 @@ const fn rumble_starts() -> ShaftOverlayPhase {
     }
 }
 
+enum PhaseEffect {
+    Lights(Lights),
+    Burst(RumbleBurst),
+    StartRotation,
+    Quiet,
+}
+
+impl PhaseEffect {
+    const fn with_figure(self, figure: Option<OverlayFigure>) -> OverlayTurn {
+        let draw = OverlayTurn {
+            figure,
+            lights: None,
+            burst: None,
+            start_rotation: None,
+        };
+        match self {
+            Self::Lights(lights) => OverlayTurn {
+                lights: Some(lights),
+                ..draw
+            },
+            Self::Burst(burst) => OverlayTurn {
+                burst: Some(burst),
+                ..draw
+            },
+            Self::StartRotation => OverlayTurn {
+                start_rotation: Some(StartShaftRotation),
+                ..draw
+            },
+            Self::Quiet => draw,
+        }
+    }
+}
+
+struct PhaseTurn {
+    phase: ShaftOverlayPhase,
+    effect: PhaseEffect,
+}
+
 pub fn turn_shaft_overlay(
     overlay: &mut ShaftOverlay,
     lights: LightsInputs,
@@ -212,56 +250,57 @@ pub fn turn_shaft_overlay(
     (program, rules): (&OverlayProgram, &Rules),
 ) -> OverlayTurn {
     overlay.clock.advance(Participation::Ran);
-    let mut out = OverlayTurn {
-        figure: None,
-        lights: None,
-        burst: None,
-        start_rotation: None,
-    };
-    overlay.phase = match overlay.phase {
+    let PhaseTurn { phase, effect } = match overlay.phase {
         ShaftOverlayPhase::Opening => {
-            out.lights = Some(Lights::step(lights, rules));
-            match lights.stage {
+            let effect = PhaseEffect::Lights(Lights::step(lights, rules));
+            let phase = match lights.stage {
                 Stage::Escape => rumble_starts(),
                 Stage::Calm | Stage::Getaway => ShaftOverlayPhase::Opening,
-            }
+            };
+            PhaseTurn { phase, effect }
         }
         ShaftOverlayPhase::Rumbling {
             remaining: RumbleTurns::ZERO,
             ..
-        } => {
-            out.start_rotation = Some(StartShaftRotation);
-            ShaftOverlayPhase::Hidden
-        }
+        } => PhaseTurn {
+            phase: ShaftOverlayPhase::Hidden,
+            effect: PhaseEffect::StartRotation,
+        },
         ShaftOverlayPhase::Rumbling {
             remaining,
             wait: BurstWait::ZERO,
             point,
         } => {
-            out.burst = Some(burst(overlay.anchor, point, draw_random()));
-            ShaftOverlayPhase::Rumbling {
-                remaining: remaining.count_down(),
-                wait: BurstWait::MAX,
-                point: next_point(point),
+            let effect = PhaseEffect::Burst(burst(overlay.anchor, point, draw_random()));
+            PhaseTurn {
+                phase: ShaftOverlayPhase::Rumbling {
+                    remaining: remaining.count_down(),
+                    wait: BurstWait::MAX,
+                    point: next_point(point),
+                },
+                effect,
             }
         }
         ShaftOverlayPhase::Rumbling {
             remaining,
             wait,
             point,
-        } => ShaftOverlayPhase::Rumbling {
-            remaining: remaining.count_down(),
-            wait: wait.count_down(),
-            point,
+        } => PhaseTurn {
+            phase: ShaftOverlayPhase::Rumbling {
+                remaining: remaining.count_down(),
+                wait: wait.count_down(),
+                point,
+            },
+            effect: PhaseEffect::Quiet,
         },
-        ShaftOverlayPhase::Hidden => {
-            out.lights = Some(Lights::step(lights, rules));
-            ShaftOverlayPhase::Hidden
-        }
+        ShaftOverlayPhase::Hidden => PhaseTurn {
+            phase: ShaftOverlayPhase::Hidden,
+            effect: PhaseEffect::Lights(Lights::step(lights, rules)),
+        },
     };
+    overlay.phase = phase;
     overlay.advance_picture(program);
-    out.figure = overlay.figure(program);
-    out
+    effect.with_figure(overlay.figure(program))
 }
 
 fn burst(anchor: Pair<Px>, point: BurstPoint, random: u16) -> RumbleBurst {
