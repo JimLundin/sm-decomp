@@ -187,7 +187,7 @@ pub(crate) fn seed(wram: &[u8], content: &RidleyContent) -> Result<Option<CeresR
             let bad = || unsupported("Ceres baby runs observation");
             let program = &content.baby_program;
             let step = figure.step(program).ok_or_else(bad)?;
-            let Some(Step::Show { hold, .. }) = program.rows().steps().get(step.0) else {
+            let Some(Step::Show { hold, .. }) = program.rows().step(step) else {
                 return Err(bad());
             };
             Baby {

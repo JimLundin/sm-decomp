@@ -173,7 +173,7 @@ impl VentProgram {
         else {
             return None;
         };
-        match self.rows().steps().get(at.0)? {
+        match self.rows().step(at)? {
             Step::Show {
                 shows: VentImage::Puff(figure),
                 hold: VentHold::Authored(authored),

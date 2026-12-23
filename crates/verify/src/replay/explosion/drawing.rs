@@ -210,7 +210,7 @@ fn burst_age(burst: &Burst, track: &BurstTrack) -> Option<i16> {
     let At::On(step) = burst.cursor.at else {
         return i16::try_from(remaining).ok()?.checked_neg();
     };
-    let Step::Show { hold, .. } = track.program().steps().get(step.0)? else {
+    let Step::Show { hold, .. } = track.program().step(step)? else {
         return None;
     };
     let mut pass = 0_u32;

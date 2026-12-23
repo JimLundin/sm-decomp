@@ -402,7 +402,7 @@ fn page_frame(
     let ran = walk(page.cursor, script);
     state.page = ran.after.map(|cursor| ScriptPlace { cursor, ..page });
     if let Some((step, letter)) = take_picture_events(state, ran.handed, rules, report) {
-        letter_is_typed(state, letter, script.steps().get(step.next().0), report);
+        letter_is_typed(state, letter, script.step(step.next()), report);
     }
 }
 

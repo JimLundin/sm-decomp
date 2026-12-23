@@ -242,7 +242,7 @@ impl Clip {
 
     #[must_use]
     pub fn at(&self, step: Step) -> Option<&program::Step<AppearanceProgram>> {
-        self.program.steps().get(step.index())
+        self.program.step(step.into())
     }
 
     #[must_use]

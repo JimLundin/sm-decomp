@@ -270,7 +270,7 @@ impl Baby {
         let At::On(step) = cursor.at else {
             return None;
         };
-        let Step::Show { shows, hold } = program.rows().steps().get(step.0)? else {
+        let Step::Show { shows, hold } = program.rows().step(step)? else {
             return None;
         };
         if cursor.counter.is_some() || cursor.hold > *hold {
