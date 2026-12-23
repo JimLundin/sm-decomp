@@ -14,7 +14,7 @@ use actors::bosses::ridley::fight::picture::{
     TailTipLook, WingIntent,
 };
 use actors::bosses::ridley::flyby::{FlybyZoom, GetawayEffects, GetawayView};
-use actors::bosses::ridley::getaway::GetawayBackdrop;
+use actors::bosses::ridley::getaway::{GetawayBackdrop, GetawayContent};
 use actors::bosses::ridley::picture::{
     BodyDraw, BodyShake, BodyShakeFrames, HisPicture, RoomAsDrawn,
 };
@@ -46,16 +46,38 @@ enum PieceRow {
     Coloured(u16, i8, String, u8),
 }
 
+struct PieceCells<'a> {
+    word: u16,
+    y: i8,
+    look: &'a str,
+    palette: u8,
+}
+
 impl PieceRow {
-    fn cells(&self) -> (u16, i8, &str, u8) {
+    fn cells(&self) -> PieceCells<'_> {
         match self {
-            Self::Plain(word, y, look) => (*word, *y, look, 0),
-            Self::Coloured(word, y, look, palette) => (*word, *y, look, *palette),
+            Self::Plain(word, y, look) => PieceCells {
+                word: *word,
+                y: *y,
+                look,
+                palette: 0,
+            },
+            Self::Coloured(word, y, look, palette) => PieceCells {
+                word: *word,
+                y: *y,
+                look,
+                palette: *palette,
+            },
         }
     }
 
     fn piece(&self, names: &[&str]) -> SpritePiece {
-        let (word, y, look, palette) = self.cells();
+        let PieceCells {
+            word,
+            y,
+            look,
+            palette,
+        } = self.cells();
         let x = match word {
             0..=255 => word.cast_signed(),
             256..=511 => word.cast_signed().strict_sub(512),
@@ -505,7 +527,7 @@ impl PictureVector {
             .values()
             .flatten()
             .chain(self.bodies.values().flatten().flat_map(|part| &part.pieces))
-            .map(|piece| piece.cells().2)
+            .map(|piece| piece.cells().look)
             .collect();
         names.sort_unstable();
         names.dedup();
@@ -560,14 +582,16 @@ impl PictureVector {
             room_before.view = point(before);
         }
         let early = picture.early_draws(art, room_before);
-        let mut shake = BodyShake {
-            frames_left: BodyShakeFrames::NONE,
-            runs: 0,
+        let shake = match &self.body_shake {
+            Some(row) => BodyShake {
+                frames_left: BodyShakeFrames::new(row.frames).expect("his shake is 0 to 64"),
+                runs: row.runs,
+            },
+            None => BodyShake {
+                frames_left: BodyShakeFrames::NONE,
+                runs: 0,
+            },
         };
-        if let Some(row) = &self.body_shake {
-            shake.frames_left = BodyShakeFrames::new(row.frames).expect("his shake is 0 to 64");
-            shake.runs = row.runs;
-        }
         let body = body_with_clock(
             picture,
             art,
@@ -726,13 +750,18 @@ fn ridley_content(sets: &SetsRow) -> RidleyContent {
         Some(steps) => steps,
         None => stand_in.eye_steps.clone(),
     };
-    let mut getaway = stand_in.getaway;
-    if let Some(row) = sets.getaway_body.as_deref() {
-        getaway.body_colours = set(row);
-    }
-    if let Some(row) = sets.walls.as_deref() {
-        getaway.wall_colours = set(row);
-    }
+    let getaway = GetawayContent {
+        left_wall: stand_in.getaway.left_wall,
+        right_wall: stand_in.getaway.right_wall,
+        body_colours: match sets.getaway_body.as_deref() {
+            Some(row) => set(row),
+            None => stand_in.getaway.body_colours,
+        },
+        wall_colours: match sets.walls.as_deref() {
+            Some(row) => set(row),
+            None => stand_in.getaway.wall_colours,
+        },
+    };
     RidleyContent {
         baby_sets: enum_map! {
             shown => match sets.baby.as_deref() {
