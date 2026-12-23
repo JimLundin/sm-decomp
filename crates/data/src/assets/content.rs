@@ -180,13 +180,13 @@ impl RoomGraphics {
             shaft_effects,
         } = self;
         standard.validate()?;
-        if beam.as_slice().len() != landing_site::BEAM_TILES || !beam.fits_4bpp() {
-            return Err(InvalidContent::ArrivalBeam);
-        }
-        let overlay = &shaft.overlay;
-        if overlay.as_slice().len() != shaft::OVERLAY_TILES || !overlay.fits_4bpp() {
-            return Err(InvalidContent::ShaftOverlayTiles);
-        }
+
+        beam.check_layout(landing_site::BEAM_TILES, art::TileFormat::Indexed4)
+            .map_err(|_| InvalidContent::ArrivalBeam)?;
+        shaft
+            .overlay
+            .check_layout(shaft::OVERLAY_TILES, art::TileFormat::Indexed4)
+            .map_err(|_| InvalidContent::ShaftOverlayTiles)?;
         if shaft_effects.len() == shaft::EFFECT_CELLS {
             Ok(())
         } else {
@@ -327,8 +327,9 @@ fn validate_doorway(doorway: &world::Doorway) -> Result<(), InvalidContent> {
     if world::doorways::name(doorway.id).is_none() {
         return Err(InvalidContent::Doorway(doorway.id));
     }
-    if world::rooms::name(doorway.room).is_none() {
-        return Err(InvalidContent::Room(doorway.room));
+
+    match world::rooms::name(doorway.room) {
+        Some(_) => Ok(()),
+        None => Err(InvalidContent::Room(doorway.room)),
     }
-    Ok(())
 }

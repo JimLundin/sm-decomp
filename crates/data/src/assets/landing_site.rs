@@ -20,19 +20,11 @@ pub struct Fills {
 
 impl Graphics {
     pub fn validate(&self) -> Result<(), super::InvalidContent> {
-        if self.background.as_slice().len() != BACKGROUND_TILES
-            || self
-                .background
-                .as_slice()
-                .iter()
-                .any(|tile| tile.0.iter().flatten().any(|&pixel| pixel > 3))
-        {
-            return Err(super::InvalidContent::StandardBackground);
-        }
-        if self.sprites.as_slice().len() != OBJECT_TILES || !self.sprites.fits_4bpp() {
-            Err(super::InvalidContent::StandardSprites)
-        } else {
-            Ok(())
-        }
+        self.background
+            .check_layout(BACKGROUND_TILES, super::art::TileFormat::Indexed2)
+            .map_err(|_| super::InvalidContent::StandardBackground)?;
+        self.sprites
+            .check_layout(OBJECT_TILES, super::art::TileFormat::Indexed4)
+            .map_err(|_| super::InvalidContent::StandardSprites)
     }
 }

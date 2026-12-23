@@ -99,6 +99,51 @@ impl TileSheet {
     pub fn fits_4bpp(&self) -> bool {
         self.0.iter().all(Tile::fits_4bpp)
     }
+
+    pub(crate) fn check_layout(
+        &self,
+        count: usize,
+        format: TileFormat,
+    ) -> Result<(), TileSheetFault> {
+        let tiles = self.as_slice();
+        if tiles.len() == count {
+            format.check_pixels(tiles)
+        } else {
+            Err(TileSheetFault::Count)
+        }
+    }
+}
+
+#[derive(Debug)]
+pub(crate) enum TileSheetFault {
+    Count,
+    Pixels,
+}
+
+pub(crate) enum TileFormat {
+    Unrestricted,
+    Indexed2,
+    Indexed4,
+}
+
+impl TileFormat {
+    fn check_pixels(self, tiles: &[Tile]) -> Result<(), TileSheetFault> {
+        let bad = match self {
+            Self::Unrestricted => None,
+            Self::Indexed2 => tiles.iter().find(|tile| !tile.is_2bpp()),
+            Self::Indexed4 => tiles.iter().find(|tile| !tile.fits_4bpp()),
+        };
+        match bad {
+            Some(_) => Err(TileSheetFault::Pixels),
+            None => Ok(()),
+        }
+    }
+}
+
+impl Tile {
+    fn is_2bpp(&self) -> bool {
+        self.0.iter().flatten().all(|&pixel| pixel < 4)
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]

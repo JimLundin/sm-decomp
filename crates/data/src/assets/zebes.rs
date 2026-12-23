@@ -26,14 +26,14 @@ impl Art {
         if self.flat_map.len() != 32 * 32
             || self.ship_map.len() != super::explosion::AFFINE_DRAWING_CELLS
         {
-            return Err(super::InvalidContent::ZebesMap);
-        }
-        if self.zebes_tiles.as_slice().len() != super::explosion::SCENE_SHEET_TILES
-            || !self.zebes_tiles.fits_4bpp()
-        {
-            Err(super::InvalidContent::ZebesTiles)
+            Err(super::InvalidContent::ZebesMap)
         } else {
-            Ok(())
+            self.zebes_tiles
+                .check_layout(
+                    super::explosion::SCENE_SHEET_TILES,
+                    super::art::TileFormat::Indexed4,
+                )
+                .map_err(|_| super::InvalidContent::ZebesTiles)
         }
     }
 }

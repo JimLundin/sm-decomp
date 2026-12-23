@@ -36,19 +36,23 @@ pub const SCENE_SHEET_TILES: usize = 512;
 impl Art {
     pub(crate) fn validate(&self) -> Result<(), super::InvalidContent> {
         use super::art::TILE_SIDE;
+
         if self.station_map.drawing.len() > AFFINE_PAGE_CELLS
             || self.ship_front.len() != AFFINE_DRAWING_CELLS
             || self.empty_map.len() != AFFINE_DRAWING_CELLS
         {
-            return Err(super::InvalidContent::StationMap);
-        }
-        if self.plane_tiles.as_slice().len() != AFFINE_PAGE_CELLS / (TILE_SIDE * TILE_SIDE)
-            || self.sprite_tiles.as_slice().len() != SCENE_SHEET_TILES
-            || !self.sprite_tiles.fits_4bpp()
-        {
-            Err(super::InvalidContent::StationTiles)
+            Err(super::InvalidContent::StationMap)
         } else {
-            Ok(())
+            let tiles_fault = |_| super::InvalidContent::StationTiles;
+            self.plane_tiles
+                .check_layout(
+                    AFFINE_PAGE_CELLS / (TILE_SIDE * TILE_SIDE),
+                    super::art::TileFormat::Unrestricted,
+                )
+                .map_err(tiles_fault)?;
+            self.sprite_tiles
+                .check_layout(SCENE_SHEET_TILES, super::art::TileFormat::Indexed4)
+                .map_err(tiles_fault)
         }
     }
 }
