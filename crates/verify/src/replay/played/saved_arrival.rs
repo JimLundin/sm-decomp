@@ -596,13 +596,13 @@ fn check_first_room(
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum ArrivalHud {
     Waiting,
     Published,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum RoomsHandoff {
     Waiting,
     Sent,
@@ -728,12 +728,14 @@ fn continue_in_rooms(
             tests::diagnostic(format_args!("SAVED ARRIVAL Rooms handoff room cut {cut}"));
         }
     }
-    assert!(
-        hud_seen == ArrivalHud::Published,
+    assert_eq!(
+        hud_seen,
+        ArrivalHud::Published,
         "saved profile reached the HUD"
     );
-    assert!(
-        handoff == RoomsHandoff::Sent,
+    assert_eq!(
+        handoff,
+        RoomsHandoff::Sent,
         "saved Arrival reached ordinary Rooms"
     );
 }
