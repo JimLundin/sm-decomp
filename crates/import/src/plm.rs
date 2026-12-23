@@ -41,25 +41,27 @@ fn scroll_changes(read: Reader<'_>, at: RomAddress) -> Result<Vec<ScrollChange>,
     }
 }
 
-pub(crate) fn population(
-    rom: Lorom<'_>,
-    at: RomAddress,
-) -> Result<(PlmPopulation, ScrollLists), Refused> {
+#[derive(Default)]
+pub(crate) struct DecodedPopulation {
+    pub(crate) plms: PlmPopulation,
+    pub(crate) scroll_lists: ScrollLists,
+}
+
+pub(crate) fn population(rom: Lorom<'_>, at: RomAddress) -> Result<DecodedPopulation, Refused> {
     let read = Reader::new(rom, "PLM population");
-    let mut decoded = PlmPopulation::default();
-    let mut lists = ScrollLists::default();
+    let mut decoded = DecodedPopulation::default();
     let mut cursor = at;
     loop {
         let id = read.word(cursor)?;
         let after_id = read.advance(cursor, 2)?;
         if id == 0 {
-            return Ok((decoded, lists));
+            return Ok(decoded);
         }
         let [x, y, argument_low, argument_high] = read.array(after_id)?;
         let next = read.advance(after_id, 4)?;
         let argument = u16::from_le_bytes([argument_low, argument_high]);
         let kind = match id {
-            SCROLL => PlmKind::Scroll(scroll_list(read, &mut lists, &mut decoded, argument)?),
+            SCROLL => PlmKind::Scroll(scroll_list(read, &mut decoded, argument)?),
             RIGHT_EXTENSION => PlmKind::Extension(Extension::Right),
             LEFT_EXTENSION => PlmKind::Extension(Extension::Left),
             DOWN_EXTENSION => PlmKind::Extension(Extension::Down),
@@ -70,26 +72,24 @@ pub(crate) fn population(
                 argument,
             },
         };
-        decoded.entries.push(PlmEntry { kind, x, y });
+        decoded.plms.entries.push(PlmEntry { kind, x, y });
         cursor = next;
     }
 }
 
 fn scroll_list(
     read: Reader<'_>,
-    lists: &mut ScrollLists,
-    population: &mut PlmPopulation,
+    DecodedPopulation { plms, scroll_lists }: &mut DecodedPopulation,
     argument: u16,
 ) -> Result<ScrollChangesId, Refused> {
     let at = RomAddress::new(ROOM_BANK, argument);
-    if let Some(known) = lists.id(at) {
+    if let Some(known) = scroll_lists.id(at) {
         return Ok(known);
     }
-    let index = u16::try_from(lists.0.len()).map_err(|_| read.refused(Why::Range))?;
-    population
-        .scroll_changes
+    let index = u16::try_from(scroll_lists.0.len()).map_err(|_| read.refused(Why::Range))?;
+    plms.scroll_changes
         .push(scroll_changes(read.record("scroll changes"), at)?);
-    lists.0.push(at);
+    scroll_lists.0.push(at);
     Ok(ScrollChangesId(index))
 }
 

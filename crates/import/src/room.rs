@@ -1,6 +1,6 @@
 pub use crate::address_map::{AddressMap, Location, StatePart};
 use crate::level::{Level, decode as decode_level, scroll_areas};
-use crate::plm::{ScrollLists, population};
+use crate::plm::{DecodedPopulation, ScrollLists, population};
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, RomAddress};
 use data::level::{BlockKind, ScrollArea};
@@ -370,14 +370,22 @@ fn door_list<'a>(
     Ok(DoorList { at, doors })
 }
 
-fn level(rom: Lorom<'_>, at: RomAddress) -> Result<(LevelData, Level), Refused> {
+struct DecodedLevel {
+    data: LevelData,
+    layers: Level,
+}
+
+fn level(rom: Lorom<'_>, at: RomAddress) -> Result<DecodedLevel, Refused> {
     let read = Reader::new(rom, "level data");
     let level = LevelData {
         at,
         bytes: read.decompressed(at)?,
     };
     let layers = decode_level(&level.bytes)?;
-    Ok((level, layers))
+    Ok(DecodedLevel {
+        data: level,
+        layers,
+    })
 }
 
 fn condition(reader: &mut Cursor<'_>) -> Result<Option<Condition>, Refused> {
@@ -421,8 +429,11 @@ fn state(rom: Lorom<'_>, at: RomAddress, size: Screens) -> Result<RoomState, Ref
     let library_background = reader.pointer(ROOM_BANK)?;
     let setup_code = reader.pointer(ROOM_BANK)?;
     let level_at = crate::rom::address_from_long([level_low, level_high, level_bank]);
-    let (plms, scroll_lists) = population(rom, plm_population)?;
-    let (level, layers) = level(rom, level_at)?;
+    let DecodedPopulation { plms, scroll_lists } = population(rom, plm_population)?;
+    let DecodedLevel {
+        data: level,
+        layers,
+    } = level(rom, level_at)?;
     let scroll_areas = scroll_areas(rom, scroll, size)?;
     Ok(RoomState {
         at,

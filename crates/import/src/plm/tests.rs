@@ -26,11 +26,19 @@ fn each_entry_decodes_to_its_kind_and_a_shared_list_once() {
         0x80, 0x03, 0xb7, 87, 10, 0x00, 0x90, 0x23, 0xef, 69, 41, 0x1a, 0x00, 0x00, 0x00,
     ];
     let rom = image(&population, &[(0x9000, &[18, 2, 13, 0, 0x80])]);
-    let (decoded, lists) = super::population(Lorom::new(&rom), AT).unwrap();
+    let decoded = super::population(Lorom::new(&rom), AT).unwrap();
     let first = ScrollChangesId(0);
-    assert_eq!(lists.id(RomAddress::new(0x8f, 0x9000)), Some(first));
-    assert_eq!(lists.id(RomAddress::new(0x8f, 0x8000)), None);
-    let kinds: Vec<PlmKind> = decoded.entries.iter().map(|entry| entry.kind).collect();
+    assert_eq!(
+        decoded.scroll_lists.id(RomAddress::new(0x8f, 0x9000)),
+        Some(first)
+    );
+    assert_eq!(decoded.scroll_lists.id(RomAddress::new(0x8f, 0x8000)), None);
+    let kinds: Vec<PlmKind> = decoded
+        .plms
+        .entries
+        .iter()
+        .map(|entry| entry.kind)
+        .collect();
     assert_eq!(
         kinds,
         [
@@ -41,10 +49,13 @@ fn each_entry_decodes_to_its_kind_and_a_shared_list_once() {
             PlmKind::Item(ItemPlm::MorphBall, 0x1a),
         ]
     );
-    assert_eq!((decoded.entries[0].x, decoded.entries[0].y), (31, 43));
-    assert_eq!(decoded.scroll_changes.len(), 1);
     assert_eq!(
-        decoded.changes(first),
+        (decoded.plms.entries[0].x, decoded.plms.entries[0].y),
+        (31, 43)
+    );
+    assert_eq!(decoded.plms.scroll_changes.len(), 1);
+    assert_eq!(
+        decoded.plms.changes(first),
         Some(
             [
                 ScrollChange {
@@ -64,7 +75,7 @@ fn each_entry_decodes_to_its_kind_and_a_shared_list_once() {
 }
 
 fn population_at(image: &[u8]) -> PlmPopulation {
-    population(Lorom::new(image), AT).unwrap().0
+    population(Lorom::new(image), AT).unwrap().plms
 }
 
 #[test]
@@ -100,10 +111,11 @@ fn an_unmodelled_plm_keeps_its_id_and_argument_and_a_byte_no_area_has_is_kept() 
 #[ignore = "requires the player's ROM"]
 fn the_morph_ball_rooms_plms_decode_as_the_bank_log_says() {
     let cartridge = crate::rom::required_rom();
-    let (decoded, places) = population(cartridge.lorom(), RomAddress::new(0x8f, 0x867e)).unwrap();
-    assert_eq!(decoded.entries.len(), 17);
+    let decoded = population(cartridge.lorom(), RomAddress::new(0x8f, 0x867e)).unwrap();
+    assert_eq!(decoded.plms.entries.len(), 17);
     let count = |wanted: fn(PlmKind) -> bool| {
         decoded
+            .plms
             .entries
             .iter()
             .filter(|entry| wanted(entry.kind))
@@ -115,17 +127,17 @@ fn the_morph_ball_rooms_plms_decode_as_the_bank_log_says() {
         count(|kind| kind == PlmKind::Extension(Extension::Right)),
         3
     );
-    let last = decoded.entries.last().unwrap();
+    let last = decoded.plms.entries.last().unwrap();
     assert_eq!(last.kind, PlmKind::Item(ItemPlm::MorphBall, 0x1a));
     assert_eq!((last.x, last.y), (69, 41));
     let lists: Vec<(u16, Vec<ScrollChange>)> = [0x9f05, 0x9f08, 0x9f0b, 0x9f0e]
         .into_iter()
         .filter_map(|at| {
-            let id = places.id(RomAddress::new(0x8f, at))?;
-            Some((at, decoded.changes(id)?.to_vec()))
+            let id = decoded.scroll_lists.id(RomAddress::new(0x8f, at))?;
+            Some((at, decoded.plms.changes(id)?.to_vec()))
         })
         .collect();
-    assert_eq!(decoded.scroll_changes.len(), lists.len());
+    assert_eq!(decoded.plms.scroll_changes.len(), lists.len());
     let change = |screen, area| Vec::from([ScrollChange { screen, area }]);
     assert_eq!(
         lists,
