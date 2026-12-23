@@ -6,7 +6,7 @@ const TURN: u16 = 256;
 const RIGHT: u16 = 64;
 const UP: u16 = 128;
 const OCTANT_DIVISOR: u16 = 8;
-const DOWN_FROM_HER: u16 = 24;
+const DOWN_FROM_HER: Px = core::num::Wrapping(24);
 const REACH: u16 = 128;
 const CHANCE_FROM: u16 = 240;
 const FORWARD_ARC: u16 = 16_128;
@@ -37,12 +37,7 @@ impl TailAim {
             return None;
         };
         let dx = (her.x - previous_root.x).0.cast_signed();
-        let dy = her
-            .y
-            .0
-            .wrapping_add(DOWN_FROM_HER)
-            .wrapping_sub(previous_root.y.0)
-            .cast_signed();
+        let dy = (her.y + DOWN_FROM_HER - previous_root.y).0.cast_signed();
         let bearing = bearing(dx, dy);
         let offset = if (FORBIDDEN_START..FORBIDDEN_END).contains(&bearing) {
             FORBIDDEN_END

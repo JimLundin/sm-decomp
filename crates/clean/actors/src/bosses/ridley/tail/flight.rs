@@ -14,14 +14,14 @@ use crate::population::contact::Her;
 
 pub const TAIL_SEGMENTS: usize = 7;
 const PIXEL: u16 = 256;
-const REST_ANGLE: u16 = 16_384;
-const INITIAL_ANGLE_STEP: u16 = 16;
+const REST_ANGLE: TailAngle = TailAngle(16_384);
+const INITIAL_ANGLE_STEP: i16 = 16;
 const INITIAL_LAG: u16 = 17;
 const MAX_LAG: u16 = 30;
 const LAST_SWISH_RUN: u16 = 15;
 const FORWARD_LIMIT: TailAngle = TailAngle(16_368);
 const BACK_LIMIT: TailAngle = TailAngle(16_448);
-const RECOVERY_X: u16 = 112;
+const RECOVERY_X: Px = num::Wrapping(112);
 const GROWTH: u16 = 240;
 const SHRINKAGE: u16 = 128;
 const STRETCH_THRESHOLD: u16 = 3_072;
@@ -69,6 +69,16 @@ const LIMITS: [SegmentLimits; TAIL_SEGMENTS] = [
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TailAngle(pub u16);
+
+impl TailAngle {
+    const fn shifted(self, units: i16) -> Self {
+        Self(self.0.wrapping_add_signed(units))
+    }
+
+    const fn offset_from(self, Self(origin): Self) -> i16 {
+        self.0.wrapping_sub(origin).cast_signed()
+    }
+}
 
 bounded_quantity! {
     pub struct TailLength(Bounded<u16, 0, MAX_LENGTH>) as u16;
@@ -213,13 +223,13 @@ impl FlightTail {
                     swing: TailSwing::Swinging,
                     lag: SwingLag::Counting(LagCount(Bounded::constant::<INITIAL_LAG>())),
                     way: SwingWay::Ahead,
-                    angle: TailAngle(angle),
+                    angle,
                     length: limits.rest,
                     stretch: TailStretch::Restoring,
                     offset: Pair { x: 0, y: 0 },
                     place: place_at_rest(position),
                 };
-                angle = angle.wrapping_add(INITIAL_ANGLE_STEP);
+                angle = angle.shifted(INITIAL_ANGLE_STEP);
                 segment
             }),
         }
@@ -257,7 +267,7 @@ impl FlightTail {
     }
 
     fn aim_or_recover(&mut self, aim: TailAim, her: Option<&Her>) {
-        let recovery_pace = if matches!(her, Some(target) if target.position.x.0 >= RECOVERY_X) {
+        let recovery_pace = if matches!(her, Some(target) if target.position.x >= RECOVERY_X) {
             SwingPace::Quick
         } else {
             SwingPace::Slow
@@ -337,9 +347,9 @@ impl TailSegment {
     }
 
     fn swing(&mut self, pace: SwingPace, mark: Option<TailMark>, preceding: Option<Self>) -> bool {
-        let units = u16::from(pace.units());
+        let units = i16::from(pace.units());
         if self.way == SwingWay::Back {
-            let next = self.angle.0.wrapping_add(units);
+            let next = self.angle.shifted(units);
             self.swing_back(next);
             return true;
         }
@@ -350,9 +360,9 @@ impl TailSegment {
             }
             None => FORWARD_LIMIT,
         };
-        let next = self.angle.0.wrapping_sub(units);
-        if next.wrapping_sub(1).wrapping_sub(limit.0).cast_signed() >= 0 {
-            self.angle = TailAngle(next);
+        let next = self.angle.shifted(units.wrapping_neg());
+        if next.shifted(-1).offset_from(limit) >= 0 {
+            self.angle = next;
             return true;
         }
         self.way = SwingWay::Back;
@@ -368,9 +378,9 @@ impl TailSegment {
         true
     }
 
-    const fn swing_back(&mut self, next: u16) {
-        if next.wrapping_sub(BACK_LIMIT.0).cast_signed() < 0 {
-            self.angle = TailAngle(next);
+    const fn swing_back(&mut self, next: TailAngle) {
+        if next.offset_from(BACK_LIMIT) < 0 {
+            self.angle = next;
             return;
         }
         self.way = SwingWay::Ahead;
@@ -378,13 +388,14 @@ impl TailSegment {
     }
 
     fn bend(&mut self, preceding: Option<Self>) {
-        let mut angle = self.angle.0;
+        let mut angle = self.angle;
         if let Some(parent) = preceding {
-            angle = angle.wrapping_add(parent.angle.0);
+            let TailAngle(parent_angle) = parent.angle;
+            angle = angle.shifted(parent_angle.cast_signed());
         }
         self.offset = Pair {
             x: projected(angle, self.length),
-            y: projected(angle.wrapping_add(QUARTER_TURN), self.length),
+            y: projected(angle.shifted(QUARTER_TURN.cast_signed()), self.length),
         };
     }
 
@@ -412,7 +423,7 @@ impl TailSegment {
     }
 }
 
-fn projected(angle: u16, length: TailLength) -> i16 {
+fn projected(TailAngle(angle): TailAngle, length: TailLength) -> i16 {
     let pixels = i32::from(length.subpixels() / PIXEL);
     let offset = sine(angle)
         .saturating_mul(pixels)
