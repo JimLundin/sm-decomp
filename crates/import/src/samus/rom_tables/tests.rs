@@ -1,4 +1,6 @@
-use super::*;
+use super::{
+    DEFINITION_BYTES, MovementType, POSE_COUNT, PoseDefinition, PoseId, Why, decode_poses,
+};
 use crate::samus::rom_tables::records::{PoseFacing, Shot};
 use types::weapons::FiringDirection;
 
