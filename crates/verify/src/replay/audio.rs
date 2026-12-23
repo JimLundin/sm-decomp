@@ -458,9 +458,10 @@ fn validate_order(fixture: &Fixture) -> Result<(), ProviderFault> {
             == cut.publications
     });
     if !ordered(&cuts) || !ordered(&publications) || !ordered(&inputs) || !prefixes {
-        return Err(ProviderFault::Admission("native capture order"));
+        Err(ProviderFault::Admission("native capture order"))
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 fn within(cuts: &[Cut], index: usize, at: Instant) -> bool {
@@ -652,14 +653,14 @@ fn request_byte(
     cut: Instant,
     line: SoundGroup,
 ) -> Result<u8, ProviderFault> {
-    if let Some(write) = writes
+    match writes
         .iter()
         .rfind(|write| write.group == line && write.at <= cut)
     {
-        return Ok(write.byte);
+        Some(write) => Ok(write.byte),
+        None => encode(&fixture.aliases, line, fixture.seed.requests[line])
+            .ok_or(ProviderFault::Admission("seed request alias")),
     }
-    encode(&fixture.aliases, line, fixture.seed.requests[line])
-        .ok_or(ProviderFault::Admission("seed request alias"))
 }
 
 pub(crate) fn advance(
