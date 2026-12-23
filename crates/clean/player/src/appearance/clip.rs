@@ -261,7 +261,9 @@ impl Clip {
     pub fn mount_frame(&mut self, step: Step, frame: MountedFrame) -> Result<(), Step> {
         if self.is_control(step) {
             let _ = self.control_frames.insert(step, frame);
-        } else if let Some(program::Step::Show { shows, .. }) = self.program.0.get_mut(step.index())
+        } else if let Some(program::Step::Show { shows, .. }) = self
+            .program
+            .step_mut(types::program::StepIndex(step.index()))
         {
             *shows = Some(frame);
         } else {
@@ -284,7 +286,10 @@ impl Clip {
     }
 
     pub fn replace_frame(&mut self, step: Step, frame: MountedFrame) -> Option<MountedFrame> {
-        let mounted = match self.program.0.get_mut(step.index())? {
+        let mounted = match self
+            .program
+            .step_mut(types::program::StepIndex(step.index()))?
+        {
             program::Step::Show { shows, .. } => shows.as_mut(),
             program::Step::Family(_) => self.control_frames.get_mut(&step),
             program::Step::Goto(_)

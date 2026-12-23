@@ -61,13 +61,13 @@ fn equipped_suits_choose_the_front_facing_figure() {
     assert_eq!(baseline.outcome.sprite, Sprite::Plain);
 
     for (items, sprite) in [
-        (vec![ItemName::SpaceJump], Sprite::Plain),
+        (Vec::from([ItemName::SpaceJump]), Sprite::Plain),
         (
-            vec![ItemName::VariaSuit, ItemName::ScrewAttack],
+            Vec::from([ItemName::VariaSuit, ItemName::ScrewAttack]),
             Sprite::OtherSuit,
         ),
         (
-            vec![ItemName::GravitySuit, ItemName::SpaceJump],
+            Vec::from([ItemName::GravitySuit, ItemName::SpaceJump]),
             Sprite::OtherSuit,
         ),
     ] {
@@ -4817,8 +4817,8 @@ mod spin_end_offers {
                 ..original.world
             },
             next_pose: Some(next),
-            pad: vec![ButtonName::Shoot],
-            pressed: vec![ButtonName::Shoot],
+            pad: Vec::from([ButtonName::Shoot]),
+            pressed: Vec::from([ButtonName::Shoot]),
             ..original
         };
         let before = Figure {

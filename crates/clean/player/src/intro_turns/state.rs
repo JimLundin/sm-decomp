@@ -1,5 +1,5 @@
 use crate::pose::Pose;
-use types::serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize};
 use types::{Position, Radius};
 
 use crate::intro_turns::control::{ControlTurn, EntryLock};
@@ -14,7 +14,6 @@ pub struct MissingBody {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
 pub struct PoseHistory {
     pub last: Pose,
     pub older: Pose,
@@ -28,7 +27,6 @@ impl PoseHistory {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(crate = "types::serde")]
 pub struct IntroTurnsState {
     pub radius: Radius,
     pub poses: PoseHistory,

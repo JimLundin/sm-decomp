@@ -55,14 +55,14 @@ const fn place(action: Action) -> usize {
 
 #[must_use]
 pub fn every_pose() -> Vec<Pose> {
-    let mut poses = vec![Pose {
+    let mut poses = Vec::from([Pose {
         body: Body::Upright,
         action: Action::Still,
         facing: Facing::Left,
         aim: Aim::Forward,
         gun: Gun::Stowed,
         legs: Legs::Together,
-    }];
+    }]);
     let bodies = [Body::Upright, Body::Crouched, Body::Ball, Body::SpringBall];
     let aims = [
         Aim::Forward,

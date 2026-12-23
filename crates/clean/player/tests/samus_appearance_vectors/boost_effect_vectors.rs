@@ -27,7 +27,7 @@ const BOOSTING: EffectOffer = EffectOffer::usual(CueId::Boosting);
 #[test]
 fn boost_uses_the_chosen_queue_after_the_earlier_stride() {
     let (file, library) = read_file();
-    let clip = running_clip(file.clips.get("run").unwrap().steps.clone(), vec![4]);
+    let clip = running_clip(file.clips.get("run").unwrap().steps.clone(), Vec::from([4]));
     let bank = effect_bank(SoundGroup::Ambient);
     let mut before = SenderCheckpoint::new(OfferCurrent::ENABLED);
     before.senders[SoundGroup::Contact].queue = queue([CueId::Land; 4]);
@@ -160,7 +160,7 @@ fn boost(
             pose: super::upright(player::pose::Action::Running),
             dash: player::appearance::Dash::On,
             run_held: player::appearance::ButtonHold::Held,
-            items: vec![types::Item::SpeedBooster],
+            items: Vec::from([types::Item::SpeedBooster]),
             ..VectorInputs::default()
         },
         set_of([FramePart::Movement]),
