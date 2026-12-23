@@ -341,7 +341,7 @@ struct Owner {
 impl ShotOwner for Owner {
     type Contact = AdmittedContact;
     type ContactReceipt = ContactReceipt;
-    type Draw = ();
+    type Draw = ShotDraw;
     type DrawOutput = Drawing;
     type Refusal = Refused;
 
@@ -362,7 +362,7 @@ impl ShotOwner for Owner {
         }
     }
 
-    fn draw(&mut self, (): ()) -> Result<Drawing, Refused> {
+    fn draw(&mut self, _: ShotDraw) -> Result<Drawing, Refused> {
         self.visits.push("Draw".to_owned());
         match self.refusal {
             Some(Refused::Draw) => Err(Refused::Draw),
@@ -388,7 +388,7 @@ struct ShotRun {
     result: ShotResult,
 }
 
-fn run_shot(contacts: &[u8], draw: Option<()>, refusal: Option<Refused>) -> ShotRun {
+fn run_shot(contacts: &[u8], draw: Option<ShotDraw>, refusal: Option<Refused>) -> ShotRun {
     let mut owner = Owner {
         refusal,
         visits: Vec::new(),
@@ -414,12 +414,7 @@ fn each_constructed_shot_visits_update_contacts_in_order_then_draw() {
         .filter(|row| row.source == Source::Constructed)
     {
         let id = &row.id;
-        let draw = if row.draw == Some(ShotDraw::Requested) {
-            Some(())
-        } else {
-            None
-        };
-        let ShotRun { owner, result } = run_shot(&row.contacts, draw, row.refusal);
+        let ShotRun { owner, result } = run_shot(&row.contacts, row.draw, row.refusal);
         assert_eq!(owner.visits, row.visits, "{id}: visits");
         assert_eq!(result.as_ref().err().copied(), row.refusal, "{id}: refusal");
         let Ok(report) = result else { continue };
@@ -446,7 +441,8 @@ fn each_constructed_shot_visits_update_contacts_in_order_then_draw() {
 
 #[test]
 fn a_refused_draw_reaches_the_caller_after_the_contacts() {
-    let ShotRun { owner, result } = run_shot(&[1, 0], Some(()), Some(Refused::Draw));
+    let ShotRun { owner, result } =
+        run_shot(&[1, 0], Some(ShotDraw::Requested), Some(Refused::Draw));
     assert_eq!(owner.visits, ["Update", "Contact1", "Contact0", "Draw"]);
     assert_eq!(owner.consumed, [ShotSlot::Slot0]);
     assert_eq!(result.err(), Some(Refused::Draw));
