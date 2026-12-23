@@ -214,20 +214,18 @@ impl<'a> ObservedCut<'a> {
         } else {
             CutPermissions::NONE
         };
-        if previous == Mode::Intro {
-            let permission = declared
-                .and_then(|rows| rows.first())
-                .copied()
-                .unwrap_or(ordinary);
-            return Ok(Window::Intro(permission));
-        }
-        if finished == 2 && previous == Mode::Title {
-            return Ok(Window::ExtraTitle);
-        }
-        if matches!(previous, Mode::Title | Mode::FileSelect | Mode::Options) {
-            Ok(Window::Menu(previous))
-        } else {
-            Err(data_failure(Some(self.cut), "opening music owner"))
+
+        match (previous, finished) {
+            (Mode::Intro, _) => {
+                let permission = declared
+                    .and_then(|rows| rows.first())
+                    .copied()
+                    .unwrap_or(ordinary);
+                Ok(Window::Intro(permission))
+            }
+            (Mode::Title, 2) => Ok(Window::ExtraTitle),
+            (mode @ (Mode::Title | Mode::FileSelect | Mode::Options), _) => Ok(Window::Menu(mode)),
+            _ => Err(data_failure(Some(self.cut), "opening music owner")),
         }
     }
 
@@ -299,13 +297,14 @@ fn compare_battery(
     record: &FrameRecord,
     cut: u64,
 ) -> Result<(), Outcome> {
-    if cartridge.image(format).as_slice() != record.sram.as_ref() {
-        return Err(Outcome::Difference {
+    if cartridge.image(format).as_slice() == record.sram.as_ref() {
+        Ok(())
+    } else {
+        Err(Outcome::Difference {
             cut,
             field: "save-files.battery".into(),
-        });
+        })
     }
-    Ok(())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -437,14 +436,15 @@ impl Run {
         }
         let declarations = intro.declarations(observed.cut);
         if observed.finished() && declarations.is_empty() {
-            return None;
+            None
+        } else {
+            Some(
+                declarations
+                    .into_iter()
+                    .map(super::witnesses::IntroPermission::permissions)
+                    .collect(),
+            )
         }
-        Some(
-            declarations
-                .into_iter()
-                .map(super::witnesses::IntroPermission::permissions)
-                .collect(),
-        )
     }
 
     fn step(
@@ -562,15 +562,18 @@ impl Run {
         let Some(game::production::SceneOutputs::FrontEnd(report)) = output.scene else {
             return Err(Outcome::CheckpointFailure { cut });
         };
-        if let Some(boot) = &report.cartridge_boot
-            && NUM_DEMO_SETS.read(&observed.record.wram).ok() != Some(boot.demos.sets())
-        {
-            return Err(Outcome::Difference {
-                cut,
-                field: "save-files.demos".to_owned(),
-            });
+
+        match &report.cartridge_boot {
+            Some(boot)
+                if NUM_DEMO_SETS.read(&observed.record.wram).ok() != Some(boot.demos.sets()) =>
+            {
+                Err(Outcome::Difference {
+                    cut,
+                    field: "save-files.demos".to_owned(),
+                })
+            }
+            _ => Ok(*report),
         }
-        Ok(*report)
     }
 
     fn admit_queues(&mut self, observed: ObservedCut<'_>) -> Result<(), Outcome> {
@@ -588,13 +591,14 @@ impl Run {
             return Ok(());
         };
         let profile = profile_bytes(&run.profile).map_err(unencodable(Some(cut)))?;
-        if SAMUS_PROFILE.read(&record.wram).ok() != Some(&profile) {
-            return Err(Outcome::Difference {
+        if SAMUS_PROFILE.read(&record.wram).ok() == Some(&profile) {
+            Ok(())
+        } else {
+            Err(Outcome::Difference {
                 cut,
                 field: "save-files.working-profile".to_owned(),
-            });
+            })
         }
-        Ok(())
     }
 
     fn compare_power_on(
