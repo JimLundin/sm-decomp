@@ -247,11 +247,12 @@ impl Reactions {
 
     #[must_use]
     pub const fn class(family: Family) -> (u8, u8) {
-        match family {
-            Family::Crumble | Family::Speed => (0xb, 0x3),
-            Family::PowerBomb | Family::Shot | Family::SuperMissile => (0xc, 0x4),
-            Family::Bomb => (0xf, 0x7),
-        }
+        let met = match family {
+            Family::Crumble | Family::Speed => MetAs::Crumble,
+            Family::PowerBomb | Family::Shot | Family::SuperMissile => MetAs::Shot,
+            Family::Bomb => MetAs::Bomb,
+        };
+        Self::met_class(met)
     }
 
     #[must_use]

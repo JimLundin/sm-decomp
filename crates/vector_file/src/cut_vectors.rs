@@ -38,21 +38,20 @@ pub fn parse<Start: DeserializeOwned, Cut: DeserializeOwned>(
     text: &str,
 ) -> Result<Vec<CutVector<Start, Cut>>, String> {
     let file: File<Start, Cut> = toml::from_str(text).map_err(|error| error.to_string())?;
-    file.vector
-        .into_iter()
-        .map(|vector| {
-            let id = vector.id;
-            if matches!(vector.source, Source::Recorded)
-                && (vector.row.is_none() || vector.frame.is_none())
-            {
-                Err(format!("{id}: a recorded vector names its row and frame"))
-            } else {
-                Ok(CutVector {
-                    id,
-                    start: vector.start,
-                    cuts: vector.cut,
-                })
-            }
-        })
-        .collect()
+    file.vector.into_iter().map(Envelope::admit).collect()
+}
+
+impl<Start, Cut> Envelope<Start, Cut> {
+    fn admit(self) -> Result<CutVector<Start, Cut>, String> {
+        let id = self.id;
+        if matches!(self.source, Source::Recorded) && (self.row.is_none() || self.frame.is_none()) {
+            Err(format!("{id}: a recorded vector names its row and frame"))
+        } else {
+            Ok(CutVector {
+                id,
+                start: self.start,
+                cuts: self.cut,
+            })
+        }
+    }
 }
