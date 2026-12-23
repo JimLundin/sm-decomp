@@ -31,6 +31,22 @@ struct ObservedEffect {
     shown: Option<ShownFrame>,
 }
 
+impl ObservedEffect {
+    const fn from_live(current: actors::effect::ActiveEffect) -> Self {
+        let shown = match current.cursor.at {
+            At::Before(_) => None,
+            At::On(StepIndex(frame)) => Some(ShownFrame {
+                index: frame,
+                remaining: current.cursor.hold.get(),
+            }),
+        };
+        Self {
+            burst: current.burst,
+            shown,
+        }
+    }
+}
+
 #[derive(serde::Serialize)]
 struct ShownFrame {
     index: usize,
@@ -83,22 +99,7 @@ pub(crate) fn actual(pool: &EffectSlots) -> Result<Vec<Observation>, Outcome> {
         .iter()
         .copied()
         .enumerate()
-        .map(|(index, effect)| {
-            let projected = effect.map(|current| {
-                let shown = match current.cursor.at {
-                    At::Before(_) => None,
-                    At::On(StepIndex(frame)) => Some(ShownFrame {
-                        index: frame,
-                        remaining: current.cursor.hold.get(),
-                    }),
-                };
-                ObservedEffect {
-                    burst: current.burst,
-                    shown,
-                }
-            });
-            observation(index, projected.as_ref())
-        })
+        .map(|(index, effect)| observation(index, effect.map(ObservedEffect::from_live).as_ref()))
         .collect()
 }
 
@@ -122,13 +123,14 @@ fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Ou
     for cut in 1..=518 {
         let current = rows.record(cut)?;
         let (row, local) = rows.place(cut)?;
-        let fields = run.step(&super::super::rows::Turn {
+        let turn = super::super::rows::Turn {
             controller,
             previous: &previous,
             current: &current,
             cut,
             place: (&row, local),
-        })?;
+        };
+        let fields = run.step(&turn)?;
         slot_checks = slot_checks.saturating_add(
             fields
                 .iter()
@@ -137,13 +139,7 @@ fn live_bursts_restore_pending_fade_and_ordinary_room_effects() -> Result<(), Ou
         );
         for continuation in &mut restored {
             let resumed: &mut Run<'_> = continuation;
-            let replayed = resumed.step(&super::super::rows::Turn {
-                controller,
-                previous: &previous,
-                current: &current,
-                cut,
-                place: (&row, local),
-            })?;
+            let replayed = resumed.step(&turn)?;
             assert!(
                 compare(&fields, &replayed).is_ok(),
                 "restored effect observations at {cut}"
