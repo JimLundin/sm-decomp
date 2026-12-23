@@ -4,11 +4,11 @@ use types::program::{At, Cursor, Frames, Program, Step, StepIndex};
 
 #[test]
 fn a_representable_age_can_restore_a_show_ending_beyond_the_age_limit() {
-    let clip = Program(vec![
+    let clip = Program(Vec::from([
         show(1_u8, Frames::of::<65_535>()),
         show(2, Frames::of::<2>()),
         Step::End,
-    ]);
+    ]));
     let second = Cursor {
         at: At::On(StepIndex(1)),
         hold: Frames::of::<2>(),
@@ -21,11 +21,11 @@ fn a_representable_age_can_restore_a_show_ending_beyond_the_age_limit() {
 
 #[test]
 fn age_is_defined_only_for_the_pictures_before_the_first_control_row() {
-    let clip = Program(vec![
+    let clip = Program(Vec::from([
         show(1_u8, Frames::of::<2>()),
         show(2, Frames::ONE),
         Step::Goto(StepIndex(0)),
-    ]);
+    ]));
     let mut cursor = clip::begun(&clip).unwrap();
     for age in 0..3 {
         assert_eq!(clip::at_age(&clip, age), Some(cursor));
