@@ -39,10 +39,32 @@ const QUARTERS: [Quarter; 4] = [
     Quarter::Fourth,
 ];
 
-type Display = (Visibility, Solidity, RidleyDraw);
-const HIDDEN_OPEN: Display = (Visibility::Hidden, Solidity::Passable, RidleyDraw::Separate);
-const SHOWN_SOLID: Display = (Visibility::Shown, Solidity::Solid, RidleyDraw::Separate);
-const HIDDEN_SOLID: Display = (Visibility::Hidden, Solidity::Solid, RidleyDraw::Separate);
+struct Display {
+    visibility: Visibility,
+    solidity: Solidity,
+    ridley_draw: RidleyDraw,
+}
+
+struct DoorFrame {
+    figure: Option<Figure>,
+    frames: Frames,
+}
+
+const HIDDEN_OPEN: Display = Display {
+    visibility: Visibility::Hidden,
+    solidity: Solidity::Passable,
+    ridley_draw: RidleyDraw::Separate,
+};
+const SHOWN_SOLID: Display = Display {
+    visibility: Visibility::Shown,
+    solidity: Solidity::Solid,
+    ridley_draw: RidleyDraw::Separate,
+};
+const HIDDEN_SOLID: Display = Display {
+    visibility: Visibility::Hidden,
+    solidity: Solidity::Solid,
+    ridley_draw: RidleyDraw::Separate,
+};
 
 pub fn door_program(rom: Lorom<'_>) -> Result<DoorProgram, Refused> {
     let read = Reader::new(rom, "Ceres door program");
@@ -127,11 +149,15 @@ impl<'a> DoorList<'a> {
     fn show(
         &mut self,
         (variant, phase): (DoorVariant, Phase),
-        (visibility, solidity, ridley_draw): Display,
+        Display {
+            visibility,
+            solidity,
+            ridley_draw,
+        }: Display,
         hold: fn(Frames) -> DoorHold,
     ) -> Result<(), Refused> {
         let _ = self.mark();
-        let (figure, frames) = self.frame()?;
+        let DoorFrame { figure, frames } = self.frame()?;
         self.rows.push(Row::Typed(Step::Show {
             shows: DoorShow::new(
                 variant,
@@ -149,11 +175,11 @@ impl<'a> DoorList<'a> {
         Ok(())
     }
 
-    fn frame(&mut self) -> Result<(Option<Figure>, Frames), Refused> {
+    fn frame(&mut self) -> Result<DoorFrame, Refused> {
         let frame = self.source.frame()?;
-        let hold = frame.frames(self.read)?;
+        let frames = frame.frames(self.read)?;
         let figure = figure_key(self.read, frame.picture.offset)?;
-        Ok((figure, hold))
+        Ok(DoorFrame { figure, frames })
     }
 
     fn branch(&mut self, opcode: u16, when: DoorCondition) -> Result<u16, Refused> {
@@ -227,14 +253,20 @@ impl<'a> DoorList<'a> {
         self.source.expect_words([BORROW])?;
         self.show(
             (variant, Phase::Slammed),
-            (Visibility::Shown, Solidity::Solid, RidleyDraw::WithRidley),
+            Display {
+                ridley_draw: RidleyDraw::WithRidley,
+                ..SHOWN_SOLID
+            },
             DoorHold::Fixed,
         )?;
         self.source.expect_words([HIDE])?;
         let locked = self.offset();
         self.show(
             (variant, Phase::Locked),
-            (Visibility::Hidden, Solidity::Solid, RidleyDraw::WithRidley),
+            Display {
+                ridley_draw: RidleyDraw::WithRidley,
+                ..HIDDEN_SOLID
+            },
             DoorHold::Fixed,
         )?;
         let lock_again = self.branch(IF_ALIVE, DoorCondition::RidleyDefeated)?;
@@ -260,7 +292,10 @@ impl<'a> DoorList<'a> {
         let entry = self.index();
         self.source.expect_words([PASSABLE])?;
         let at = self.offset();
-        let (figure, hold) = self.frame()?;
+        let DoorFrame {
+            figure,
+            frames: hold,
+        } = self.frame()?;
         self.source.expect_words([GOTO, at])?;
         let standing = entry.next();
         let unseen = standing.next().next();
