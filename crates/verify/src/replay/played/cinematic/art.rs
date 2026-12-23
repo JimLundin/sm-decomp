@@ -104,11 +104,22 @@ fn compare_row(row: &PlaneRow, words: ComparedVideoWords<'_>, cut: u64) -> Resul
     for point in (0..WIDTH).filter_map(|column| row.point(column)) {
         let expected = affine_index(words.original.vram, point)?;
         let actual = affine_index(words.produced.vram, point)?;
-        if rgb(words.original.palette, expected)? != rgb(words.produced.palette, actual)? {
-            return Err(background_difference(cut));
-        }
+        compare_colours(words, expected, actual, cut)?;
     }
     Ok(())
+}
+
+fn compare_colours(
+    words: ComparedVideoWords,
+    expected: usize,
+    actual: usize,
+    cut: u64,
+) -> Result<(), Outcome> {
+    if rgb(words.original.palette, expected)? == rgb(words.produced.palette, actual)? {
+        Ok(())
+    } else {
+        Err(background_difference(cut))
+    }
 }
 
 pub(in crate::replay::played) struct PlaneRow {
@@ -215,9 +226,7 @@ fn compare_tiles(
             .sample(point(actual_step), words.produced.vram)?
             .map(|sample| sample.slot)
             .unwrap_or_default();
-        if rgb(words.original.palette, expected)? != rgb(words.produced.palette, actual)? {
-            return Err(background_difference(cut));
-        }
+        compare_colours(words, expected, actual, cut)?;
     }
     Ok(())
 }
