@@ -55,41 +55,7 @@ fn restore_music(
         cartridge,
         frame_clock,
     } = world;
-    let active_mode = match (mode, &content.scene) {
-        (None, _) => None,
-        (Some(ModeState::Intro(intro)), scene) => Some(ModeState::Intro(match intro {
-            IntroState::Missiles(state) => IntroState::Missiles(state),
-            IntroState::Rooms(state) => IntroState::Rooms(state),
-            IntroState::Flashback(state) => IntroState::Flashback(state),
-            IntroState::Discovery(state) => IntroState::Discovery(state),
-            IntroState::Playback(state) => IntroState::Playback(state),
-            IntroState::Script(state) => {
-                let Some(SceneContent::Intro(_, bank)) = scene else {
-                    return Err(AdmissionFault::WrongScope);
-                };
-                let restored = state
-                    .restore_music(bank)
-                    .map_err(|_| AdmissionFault::WrongScope)?;
-                IntroState::Script(Box::new(restored))
-            }
-        })),
-        (Some(ModeState::FrontEnd(state)), Some(SceneContent::FrontEnd(front_end))) => {
-            Some(ModeState::FrontEnd(Box::new(
-                state
-                    .restore_music(front_end)
-                    .map_err(AdmissionFault::FrontEnd)?,
-            )))
-        }
-        (Some(ModeState::CeresFlight(state)), Some(SceneContent::CeresFlight(flight))) => Some(
-            ModeState::CeresFlight(Box::new(state.restore_music(flight)?)),
-        ),
-        (Some(ModeState::Escape(state)), _) => Some(ModeState::Escape(state)),
-        (Some(ModeState::Played(state)), _) => Some(ModeState::Played(state)),
-        (Some(ModeState::Blackout(state)), _) => Some(ModeState::Blackout(state)),
-        (Some(ModeState::FrontEnd(_) | ModeState::CeresFlight(_)), _) => {
-            return Err(AdmissionFault::WrongScope);
-        }
-    };
+    let active_mode = restore_mode_music(mode, content.scene.as_ref())?;
     Ok(State {
         movement,
         figure,
@@ -102,6 +68,56 @@ fn restore_music(
         video,
         cartridge,
         frame_clock,
+    })
+}
+
+fn restore_mode_music(
+    mode: Option<ModeState<SavedOpeningMusicState>>,
+    scene: Option<&SceneContent>,
+) -> Result<Option<ModeState>, AdmissionFault> {
+    match (mode, scene) {
+        (None, _) => Ok(None),
+        (Some(ModeState::Intro(intro)), intro_scene) => Ok(Some(ModeState::Intro(
+            restore_intro_music(intro, intro_scene)?,
+        ))),
+        (Some(ModeState::FrontEnd(state)), Some(SceneContent::FrontEnd(front_end))) => {
+            Ok(Some(ModeState::FrontEnd(Box::new(
+                state
+                    .restore_music(front_end)
+                    .map_err(AdmissionFault::FrontEnd)?,
+            ))))
+        }
+        (Some(ModeState::CeresFlight(state)), Some(SceneContent::CeresFlight(flight))) => Ok(Some(
+            ModeState::CeresFlight(Box::new(state.restore_music(flight)?)),
+        )),
+        (Some(ModeState::Escape(state)), _) => Ok(Some(ModeState::Escape(state))),
+        (Some(ModeState::Played(state)), _) => Ok(Some(ModeState::Played(state))),
+        (Some(ModeState::Blackout(state)), _) => Ok(Some(ModeState::Blackout(state))),
+        (Some(ModeState::FrontEnd(_) | ModeState::CeresFlight(_)), _) => {
+            Err(AdmissionFault::WrongScope)
+        }
+    }
+}
+
+fn restore_intro_music(
+    intro: IntroState<SavedOpeningMusicState>,
+    scene: Option<&SceneContent>,
+) -> Result<IntroState, AdmissionFault> {
+    Ok(match intro {
+        IntroState::Missiles(state) => IntroState::Missiles(state),
+        IntroState::Rooms(state) => IntroState::Rooms(state),
+        IntroState::Flashback(state) => IntroState::Flashback(state),
+        IntroState::Discovery(state) => IntroState::Discovery(state),
+        IntroState::Playback(state) => IntroState::Playback(state),
+        IntroState::Script(state) => {
+            let Some(SceneContent::Intro(_, bank)) = scene else {
+                return Err(AdmissionFault::WrongScope);
+            };
+            let restored = state
+                .restore_music(bank)
+                .map_err(|_| AdmissionFault::WrongScope)?;
+            IntroState::Script(Box::new(restored))
+        }
     })
 }
 
