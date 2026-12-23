@@ -1,8 +1,8 @@
 use data::assets::samus::{TileStrip, TileUpload, TilesId};
 
 use crate::state::video::{
-    Brightness, CgramWord, ColourWrite, FixedColour, NmiBatch, Registers, SamusTileUploads, Scroll,
-    VRAM_WORDS, Video, VideoMemory, VramStep, VramTransfer, VramWord,
+    Brightness, CgramWord, ColourWrite, FixedColour, NmiBatch, Oam, Registers, SamusTileUploads,
+    Scroll, VRAM_WORDS, Video, VideoMemory, VramStep, VramTransfer, VramWord,
 };
 
 fn transfer(to: u16, step: VramStep, words: Vec<u16>) -> VramTransfer {
@@ -42,9 +42,17 @@ fn an_empty_queue_keeps_the_picture() {
 
 #[test]
 fn sprite_and_palette_publication_take_the_pending_picture() {
-    let mut video = Video::default();
-    video.batch.oam.high[0] = 0x80;
-    video.batch.cgram[7] = CgramWord(0x100);
+    let mut video = Video {
+        batch: NmiBatch {
+            oam: Oam {
+                high: core::array::from_fn(|index| if index == 0 { 0x80 } else { 0 }),
+                ..Oam::default()
+            },
+            cgram: core::array::from_fn(|index| CgramWord(if index == 7 { 0x100 } else { 0 })),
+            ..NmiBatch::default()
+        },
+        ..Video::default()
+    };
     video.upload_oam_and_cgram();
     assert_eq!(video.memory.oam, video.batch.oam);
     assert_eq!(video.memory.cgram, video.batch.cgram);
@@ -52,9 +60,16 @@ fn sprite_and_palette_publication_take_the_pending_picture() {
 
 #[test]
 fn a_column_upload_steps_a_row_of_the_tilemap_and_wraps() {
-    let mut video = Video::default();
+    let memory = VideoMemory::default();
     let last = u16::try_from(VRAM_WORDS - 1).unwrap();
-    video.batch.vram = vec![transfer(last, VramStep::Column, vec![7, 8])];
+    let mut video = Video::seeded(
+        memory,
+        Registers::default(),
+        NmiBatch {
+            vram: vec![transfer(last, VramStep::Column, vec![7, 8])],
+            ..NmiBatch::default()
+        },
+    );
     let _ = video.process_vram_writes();
     assert_eq!(video.memory.vram.as_slice()[VRAM_WORDS - 1], 7);
     assert_eq!(video.memory.vram.as_slice()[31], 8);
@@ -126,11 +141,16 @@ fn a_missing_samus_upload_refuses_the_whole_batch() {
 
 #[test]
 fn the_palette_buffer_and_mirrors_commit() {
-    let mut video = Video::default();
-    video.batch.cgram[5] = CgramWord(0x8000);
-    video.batch.registers = Registers {
-        brightness: Brightness(15),
-        ..Registers::default()
+    let mut video = Video {
+        batch: NmiBatch {
+            cgram: core::array::from_fn(|index| CgramWord(if index == 5 { 0x8000 } else { 0 })),
+            registers: Registers {
+                brightness: Brightness(15),
+                ..Registers::default()
+            },
+            ..NmiBatch::default()
+        },
+        ..Video::default()
     };
     video.upload_oam_and_cgram();
     video.commit_registers();
@@ -162,8 +182,14 @@ fn the_scroll_keeps_ten_bits_and_coldata_sets_what_it_selects() {
 fn discarded_vram_writes_still_service_the_same_transfers() {
     use crate::exact::encode::display::RoomDisplay;
 
-    let mut encoded = Video::default();
-    encoded.batch.vram = vec![transfer(0x10, VramStep::Row, vec![1, 2, 3])];
+    let mut encoded = Video::seeded(
+        VideoMemory::default(),
+        Registers::default(),
+        NmiBatch {
+            vram: vec![transfer(0x10, VramStep::Row, vec![1, 2, 3])],
+            ..NmiBatch::default()
+        },
+    );
     let mut discarded = encoded.clone();
     let before = discarded.memory.vram.clone();
     let expected = encoded.service_vram_writes(RoomDisplay::Encode);
