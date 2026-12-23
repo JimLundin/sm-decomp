@@ -389,16 +389,22 @@ fn reported(state: &State, early: Position, completed: Position) -> PlayerReport
     let clips = Clips::striding();
     let rules = MovementRules::default();
     let floor = Floor::new(None);
-    let mut report = player(state, &floor.world(), clips.content(&floor, &rules))
+    let report = player(state, &floor.world(), clips.content(&floor, &rules))
         .turn(&running_right(), BoostSound::Observed(SoundsWaiting::NONE))
         .expect("expected her turn on open floor");
-    report.samus.position = completed;
-    report
-        .outcome
-        .as_mut()
-        .expect("expected a movement outcome")
-        .position_after_moves = early;
-    report
+    let samus = report.samus;
+    let outcome = report.outcome.expect("expected a movement outcome");
+    PlayerReport {
+        samus: player::movement::Samus {
+            position: completed,
+            ..samus
+        },
+        outcome: Some(player::movement::Outcome {
+            position_after_moves: early,
+            ..outcome
+        }),
+        ..report
+    }
 }
 
 #[test]
