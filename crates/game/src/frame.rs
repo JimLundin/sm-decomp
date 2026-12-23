@@ -527,7 +527,7 @@ struct SceneOwners<'a> {
     state: Option<&'a mut ModeState>,
     video: Option<&'a mut VideoState>,
     cartridge: Option<&'a mut front_end::Cartridge>,
-    clock: Option<&'a mut Option<played::frame::State>>,
+    clock: &'a mut Option<played::frame::State>,
     progress: Option<&'a mut Progress>,
 }
 
@@ -539,14 +539,15 @@ fn advance_video_mode(
         clock,
         progress,
     }: SceneOwners<'_>,
-    admitted: Option<(&SceneContent, &Rules)>,
+    scene: Option<&SceneContent>,
+    rules: &Rules,
     input: SceneFrame<'_>,
 ) -> Result<SceneOutputs, ProductionFault> {
     let missing = ProductionFault::WrongScope;
-    match (state, admitted, input) {
+    match (state, scene, input) {
         (
             Some(ModeState::FrontEnd(front_end)),
-            Some((SceneContent::FrontEnd(content), rules)),
+            Some(SceneContent::FrontEnd(content)),
             SceneFrame::FrontEnd(cut),
         ) => {
             let front_end_rules = rules.front_end.as_ref().ok_or(missing)?;
@@ -555,7 +556,7 @@ fn advance_video_mode(
                     (
                         video.and_then(VideoState::platform_mut).ok_or(missing)?,
                         cartridge.ok_or(missing)?,
-                        clock.ok_or(missing)?,
+                        clock,
                     ),
                     (content, front_end_rules),
                     cut,
@@ -565,7 +566,7 @@ fn advance_video_mode(
         }
         (
             Some(ModeState::CeresFlight(flight)),
-            Some((SceneContent::CeresFlight(content), rules)),
+            Some(SceneContent::CeresFlight(content)),
             SceneFrame::CeresFlight(cut),
         ) if rules.ceres_flight == Some(content.rules()) => content
             .advance(
@@ -573,19 +574,19 @@ fn advance_video_mode(
                     flight,
                     video.and_then(VideoState::platform_mut).ok_or(missing)?,
                     cartridge,
-                    clock.and_then(Option::as_mut).ok_or(missing)?,
+                    clock.as_mut().ok_or(missing)?,
                 ),
                 cut,
             )
             .map(|report| SceneOutputs::CeresFlight(Box::new(report)))
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::CeresFlight(fault))),
-        (Some(ModeState::Escape(escape)), Some((content, rules)), frame) => advance_escape(
+        (Some(ModeState::Escape(escape)), Some(content), frame) => advance_escape(
             escape,
             (
                 video.and_then(VideoState::platform_mut),
                 progress.as_deref(),
                 cartridge,
-                clock.and_then(Option::as_mut),
+                clock.as_mut(),
                 content,
             ),
             rules,
@@ -594,14 +595,14 @@ fn advance_video_mode(
         .map(SceneOutputs::Escape),
         (
             Some(ModeState::Played(played)),
-            Some((SceneContent::Played(content), rules)),
+            Some(SceneContent::Played(content)),
             SceneFrame::Played(cut),
         ) => super::room_admission::advance_room(
             (
                 played,
                 video.and_then(VideoState::room_mut).ok_or(missing)?,
                 cartridge,
-                clock.and_then(Option::as_mut).ok_or(missing)?,
+                clock.as_mut().ok_or(missing)?,
                 progress.ok_or(missing)?,
             ),
             cut,
@@ -610,13 +611,13 @@ fn advance_video_mode(
         .map(|out| SceneOutputs::Played(Box::new(out))),
         (
             Some(ModeState::Played(played)),
-            Some((SceneContent::Played(content), rules)),
+            Some(SceneContent::Played(content)),
             SceneFrame::RidleyFlyby(passing),
         ) => played
             .step_flyby(
                 (
                     video.and_then(VideoState::room_mut).ok_or(missing)?,
-                    clock.and_then(Option::as_mut).ok_or(missing)?,
+                    clock.as_mut().ok_or(missing)?,
                     progress.ok_or(missing)?,
                 ),
                 passing,
@@ -626,14 +627,14 @@ fn advance_video_mode(
             .map_err(|fault| ProductionFault::Unsupported(Unsupported::Played(fault))),
         (
             Some(ModeState::Blackout(blackout)),
-            Some((SceneContent::Blackout(content), _)),
+            Some(SceneContent::Blackout(content)),
             SceneFrame::Blackout(cut),
         ) => blackout
             .output(
                 (
                     video.and_then(VideoState::platform_mut).ok_or(missing)?,
                     cartridge.ok_or(missing)?,
-                    clock.and_then(Option::as_mut).ok_or(missing)?,
+                    clock.as_mut().ok_or(missing)?,
                 ),
                 content,
                 cut,
@@ -751,67 +752,21 @@ fn advance_escape(
     }
 }
 
-#[derive(Default)]
 pub(super) struct FrameWork<'a> {
-    mode: Option<&'a mut ModeState>,
-    video: Option<&'a mut VideoState>,
-    cartridge: Option<&'a mut front_end::Cartridge>,
-    clock: Option<&'a mut Option<played::frame::State>>,
-    scene: Option<(&'a SceneContent, &'a Rules)>,
-    figure: Option<&'a mut appearance::Figure>,
-    movement: Option<(
-        &'a mut player::movement::Samus,
-        &'a super::MovementContent,
-        &'a MovementRules,
-    )>,
-    appearance: Option<(
-        &'a mut appearance::Appearance,
-        &'a AppearanceContent,
-        &'a appearance::AppearanceRules,
-    )>,
-    camera: Option<(&'a mut camera::Camera, &'a camera::Rules)>,
-    progress: Option<(
-        &'a mut session::progress::Progress,
-        &'a session::progress::Rules,
-    )>,
-    audio: Option<(&'a mut sound::State, &'a super::audio::Content)>,
-    projectiles: Option<(
-        &'a mut projectiles::State,
-        &'a ProjectileContent,
-        projectiles::Rules,
-    )>,
+    world: &'a mut State,
+    content: &'a Content,
+    rules: &'a Rules,
+    appearance: Option<&'a AppearanceContent>,
 }
 
 impl<'a> FrameWork<'a> {
     pub(super) fn systems(world: &'a mut State, content: &'a Content, rules: &'a Rules) -> Self {
+        let appearance = content.appearance.as_deref();
         Self {
-            mode: world.mode.as_mut(),
-            video: world.video.as_mut(),
-            cartridge: world.cartridge.as_deref_mut(),
-            clock: Some(&mut world.frame_clock),
-            scene: content.scene.as_ref().map(|scene| (scene, rules)),
-            figure: world.figure.as_mut(),
-            movement: world
-                .movement
-                .as_mut()
-                .zip(content.movement.as_deref())
-                .map(|(state, movement)| (state, movement, &rules.movement)),
-            appearance: world
-                .appearance
-                .as_mut()
-                .zip(content.appearance.as_deref())
-                .map(|(state, appearance)| (state, appearance, &rules.appearance)),
-            camera: world.camera.as_mut().map(|state| (state, &rules.camera)),
-            progress: world
-                .progress
-                .as_mut()
-                .map(|state| (state, &rules.progress)),
-            audio: world.audio.as_deref_mut().zip(content.audio.as_deref()),
-            projectiles: world
-                .projectiles
-                .as_deref_mut()
-                .zip(content.projectiles.as_ref())
-                .map(|(state, projectiles)| (state, projectiles, rules.projectiles)),
+            world,
+            content,
+            rules,
+            appearance,
         }
     }
 
@@ -820,34 +775,27 @@ impl<'a> FrameWork<'a> {
         rules: &camera::Rules,
         frame: &camera::Frame<'_>,
     ) -> Result<camera::Camera, ProductionFault> {
-        let work = FrameWork {
-            camera: Some((&mut camera, rules)),
-            ..FrameWork::default()
-        };
         let borrowed = Borrowed {
             camera: Some(frame),
             ..Borrowed::default()
         };
-        let _ = work.advance(types::set_of([System::Camera]), borrowed)?;
+        let selected = Self::selected(types::set_of([System::Camera]));
+        if selected.systems.camera.is_some() {
+            Self::step_camera(&mut camera, rules, borrowed)?;
+        }
         Ok(camera)
     }
 
     pub(super) fn progress(
-        state: &'a mut session::progress::Progress,
-        rules: &'a session::progress::Rules,
+        state: &mut Progress,
+        rules: &session::progress::Rules,
         reports: &[session::progress::Report],
     ) -> Result<session::progress::Asked, ProductionFault> {
-        let work = Self {
-            progress: Some((state, rules)),
-            ..Self::default()
-        };
         let borrowed = Borrowed {
             progress: Some(reports),
             ..Borrowed::default()
         };
-        work.advance(types::set_of([System::Progress]), borrowed)?
-            .progress
-            .ok_or(ProductionFault::WrongScope)
+        Self::step_progress(state, rules, borrowed)
     }
 
     pub(super) fn advance(
@@ -856,14 +804,19 @@ impl<'a> FrameWork<'a> {
         borrowed: Borrowed<'_>,
     ) -> Result<Bus, ProductionFault> {
         if matches!(borrowed.movement_audio, MovementAudioWork::Touchdown(_))
-            != (self.figure.is_some() && !intro_room_selected(selection, self.mode.as_deref()))
+            != (self.world.figure.is_some()
+                && !intro_room_selected(selection, self.world.mode.as_ref()))
         {
             return Err(ProductionFault::WrongScope);
         }
-        let selected = flow::SelectedFrame::from_selection(selection);
+        let selected = Self::selected(selection);
         let mut bus = Bus::default();
         selected.visit(|system| self.step(system, borrowed, &mut bus))?;
         Ok(bus)
+    }
+
+    fn selected(selection: Selection) -> flow::SelectedFrame<System> {
+        flow::SelectedFrame::from_selection(selection)
     }
 
     fn step(
@@ -873,26 +826,26 @@ impl<'a> FrameWork<'a> {
         bus: &mut Bus,
     ) -> Result<(), ProductionFault> {
         let missing = ProductionFault::Unsupported(Unsupported::MissingSystemInput(system));
+        let world: &mut State = self.world;
+        let wrong = ProductionFault::WrongScope;
         match system {
             System::Movement => {
                 bus.movement = Some(self.step_movement(borrowed.movement_audio, missing)?);
             }
             System::Appearance => {
-                let (state, content, rules) =
-                    self.appearance.take().ok_or(ProductionFault::WrongScope)?;
-                let frame = borrowed.appearance.ok_or(missing)?;
-                bus.appearance = Some(
-                    animation::play(state, content, rules, frame)
-                        .map_err(ProductionFault::Appearance)?,
-                );
+                bus.appearance = Some(self.step_appearance(borrowed, missing)?);
             }
-            System::Camera => {
-                let (state, rules) = self.camera.take().ok_or(ProductionFault::WrongScope)?;
-                *state = state.step(rules, borrowed.camera.ok_or(missing)?);
-            }
+            System::Camera => Self::step_camera(
+                world.camera.as_mut().ok_or(wrong)?,
+                &self.rules.camera,
+                borrowed,
+            )?,
             System::Progress => {
-                let (state, rules) = self.progress.as_mut().ok_or(ProductionFault::WrongScope)?;
-                bus.progress = Some(state.apply(rules, borrowed.progress.ok_or(missing)?));
+                bus.progress = Some(Self::step_progress(
+                    world.progress.as_mut().ok_or(wrong)?,
+                    &self.rules.progress,
+                    borrowed,
+                )?);
             }
             System::Audio => self.step_audio(borrowed.movement_audio, bus, missing)?,
             System::Projectiles => {
@@ -905,25 +858,65 @@ impl<'a> FrameWork<'a> {
         Ok(())
     }
 
+    fn step_appearance(
+        &mut self,
+        borrowed: Borrowed<'_>,
+        missing: ProductionFault,
+    ) -> Result<appearance::FrameOutputs, ProductionFault> {
+        let wrong = ProductionFault::WrongScope;
+        let state = self.world.appearance.as_mut().ok_or(wrong)?;
+        let content = self.appearance.take().ok_or(wrong)?;
+        let frame = borrowed.appearance.ok_or(missing)?;
+        animation::play(state, content, &self.rules.appearance, frame)
+            .map_err(ProductionFault::Appearance)
+    }
+
+    fn step_camera(
+        state: &mut camera::Camera,
+        rules: &camera::Rules,
+        borrowed: Borrowed<'_>,
+    ) -> Result<(), ProductionFault> {
+        let missing = ProductionFault::Unsupported(Unsupported::MissingSystemInput(System::Camera));
+        *state = state.step(rules, borrowed.camera.ok_or(missing)?);
+        Ok(())
+    }
+
+    fn step_progress(
+        state: &mut Progress,
+        rules: &session::progress::Rules,
+        borrowed: Borrowed<'_>,
+    ) -> Result<session::progress::Asked, ProductionFault> {
+        let missing =
+            ProductionFault::Unsupported(Unsupported::MissingSystemInput(System::Progress));
+        Ok(state.apply(rules, borrowed.progress.ok_or(missing)?))
+    }
+
     fn step_movement(
         &mut self,
         work: MovementAudioWork<'_>,
         missing: ProductionFault,
     ) -> Result<player::movement::Outcome, ProductionFault> {
-        let (state, content, rules) = self.movement.as_mut().ok_or(ProductionFault::WrongScope)?;
+        let wrong = ProductionFault::WrongScope;
+        let state = self.world.movement.as_mut().ok_or(wrong)?;
+        let content = self.content.movement.as_deref().ok_or(wrong)?;
         let frame = match work {
             MovementAudioWork::Separate { movement, .. } => movement.ok_or(missing)?,
             MovementAudioWork::Touchdown(input) => input.movement_frame(),
         };
-        if let Some(figure) = self.figure.as_deref()
+        if let Some(figure) = self.world.figure.as_ref()
             && frame.inputs.sprite_before_movement != figure.sprite
         {
             return Err(ProductionFault::Unsupported(
                 Unsupported::MovementTouchdownCurrent,
             ));
         }
-        movement::advance_scoped(state, (content, rules), &frame.inputs, &frame.world.room())?
-            .map_err(ProductionFault::Movement)
+        movement::advance_scoped(
+            state,
+            (content, &self.rules.movement),
+            &frame.inputs,
+            &frame.world.room(),
+        )?
+        .map_err(ProductionFault::Movement)
     }
 
     fn step_audio(
@@ -932,7 +925,9 @@ impl<'a> FrameWork<'a> {
         bus: &mut Bus,
         missing: ProductionFault,
     ) -> Result<(), ProductionFault> {
-        let (state, content) = self.audio.take().ok_or(ProductionFault::WrongScope)?;
+        let wrong = ProductionFault::WrongScope;
+        let state = self.world.audio.as_deref_mut().ok_or(wrong)?;
+        let content = self.content.audio.as_deref().ok_or(wrong)?;
         match work {
             MovementAudioWork::Separate { audio, .. } => {
                 let frame = audio.ok_or(missing)?;
@@ -944,11 +939,9 @@ impl<'a> FrameWork<'a> {
                 )?);
             }
             MovementAudioWork::Touchdown(input) => {
-                let (samus, ..) = self.movement.as_ref().ok_or(ProductionFault::WrongScope)?;
-                let figure = self
-                    .figure
-                    .as_deref_mut()
-                    .ok_or(ProductionFault::WrongScope)?;
+                let samus = self.world.movement.as_ref().ok_or(wrong)?;
+                let _ = self.content.movement.as_deref().ok_or(wrong)?;
+                let figure = self.world.figure.as_mut().ok_or(wrong)?;
                 let movement = bus.movement.as_ref().ok_or(ProductionFault::WrongScope)?;
                 bus.touchdown = Some(super::movement_touchdown::publish(
                     (samus, figure),
@@ -961,17 +954,19 @@ impl<'a> FrameWork<'a> {
         Ok(())
     }
     fn scene(&mut self, input: SceneFrame<'_>) -> Result<SceneOutputs, ProductionFault> {
-        match (self.mode.as_deref_mut(), self.scene, input) {
+        let rules = self.rules;
+        match (self.world.mode.as_mut(), self.content.scene.as_ref(), input) {
             (
                 Some(ModeState::Intro(IntroState::Rooms(state))),
-                Some((SceneContent::IntroRooms(rooms), _)),
+                Some(SceneContent::IntroRooms(rooms)),
                 SceneFrame::IntroRooms(intro_input),
             ) => {
-                let (movement, movement_content, movement_rules) =
-                    self.movement.take().ok_or(ProductionFault::WrongScope)?;
-                let (appearance, appearance_content, appearance_rules) =
-                    self.appearance.take().ok_or(ProductionFault::WrongScope)?;
-                let figure = self.figure.take().ok_or(ProductionFault::WrongScope)?;
+                let missing = ProductionFault::WrongScope;
+                let movement = self.world.movement.as_mut().ok_or(missing)?;
+                let movement_content = self.content.movement.as_deref().ok_or(missing)?;
+                let appearance = self.world.appearance.as_mut().ok_or(missing)?;
+                let appearance_content = self.appearance.take().ok_or(missing)?;
+                let figure = self.world.figure.as_mut().ok_or(missing)?;
                 state
                     .advance(
                         (movement, appearance, figure),
@@ -981,8 +976,8 @@ impl<'a> FrameWork<'a> {
                             motion: &intro_rooms::Motion {
                                 movement: movement_content,
                                 appearance: appearance_content,
-                                movement_rules,
-                                appearance_rules,
+                                movement_rules: &rules.movement,
+                                appearance_rules: &rules.appearance,
                                 items: intro_input.items,
                                 sounds_waiting: intro_input.sounds_waiting,
                                 charge: intro_input.charge,
@@ -995,14 +990,14 @@ impl<'a> FrameWork<'a> {
             }
             (
                 Some(ModeState::Intro(IntroState::Playback(phase))),
-                Some((SceneContent::Playback(content), _)),
+                Some(SceneContent::Playback(content)),
                 SceneFrame::Playback(cut),
             ) => Ok(SceneOutputs::Playback(super::playback::advance(
                 phase, content, cut,
             ))),
             (
                 Some(ModeState::Intro(IntroState::Flashback(state))),
-                Some((SceneContent::Flashback(art), rules)),
+                Some(SceneContent::Flashback(art)),
                 SceneFrame::Flashback(cut),
             ) => Ok(SceneOutputs::Flashback(Box::new(flashback::advance(
                 state,
@@ -1012,12 +1007,12 @@ impl<'a> FrameWork<'a> {
             )))),
             (
                 Some(ModeState::Intro(IntroState::Discovery(state))),
-                Some((SceneContent::Discovery(art), _)),
+                Some(SceneContent::Discovery(art)),
                 SceneFrame::Discovery(cut),
             ) => Ok(SceneOutputs::Discovery(Box::new(art.scoped(state, cut)))),
             (
                 Some(ModeState::Intro(IntroState::Script(state))),
-                Some((SceneContent::Intro(content, bank), rules)),
+                Some(SceneContent::Intro(content, bank)),
                 SceneFrame::Intro(cut),
             ) => state
                 .advance((content, rules.intro), bank, cut)
@@ -1026,12 +1021,13 @@ impl<'a> FrameWork<'a> {
             (state, content, scene_input) => advance_video_mode(
                 SceneOwners {
                     state,
-                    video: self.video.as_deref_mut(),
-                    cartridge: self.cartridge.as_deref_mut(),
-                    clock: self.clock.as_deref_mut(),
-                    progress: self.progress.as_mut().map(|(progress, _)| &mut **progress),
+                    video: self.world.video.as_mut(),
+                    cartridge: self.world.cartridge.as_deref_mut(),
+                    clock: &mut self.world.frame_clock,
+                    progress: self.world.progress.as_mut(),
                 },
                 content,
+                rules,
                 scene_input,
             ),
         }
@@ -1058,8 +1054,11 @@ impl<'a> FrameWork<'a> {
         &mut self,
         frame: ProjectileFrame<'_>,
     ) -> Result<ProjectileOutputs, ProductionFault> {
-        let (state, content, rules) = self.projectiles.take().ok_or(ProductionFault::WrongScope)?;
-        match (content, frame, self.mode.as_deref_mut()) {
+        let wrong = ProductionFault::WrongScope;
+        let state = self.world.projectiles.as_deref_mut().ok_or(wrong)?;
+        let content = self.content.projectiles.as_ref().ok_or(wrong)?;
+        let rules = self.rules.projectiles;
+        match (content, frame, self.world.mode.as_mut()) {
             (
                 ProjectileContent::Ordinary(ordinary),
                 ProjectileFrame::Ordinary { shot, drawing },
