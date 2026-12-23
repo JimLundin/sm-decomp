@@ -901,10 +901,10 @@ fn run_cuts(
         rules: Rules::REFERENCE,
     };
     let mut run = Run::from_initial(initial, answer);
-    let mut taken = Vec::new();
-    for cut in cuts {
-        taken.push(run.apply(cut, script, failures));
-    }
+    let taken = cuts
+        .iter()
+        .map(|cut| run.apply(cut, script, failures))
+        .collect();
     failures.check("untimely room calls", Some(Vec::new()), &run.room.untimely);
     taken
 }
