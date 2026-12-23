@@ -38,12 +38,11 @@ pub(crate) fn stepped(from: MenuItem, step: CursorStep, offer: CopyAndClear) -> 
 }
 
 fn past_skips(next: MenuItem, step: CursorStep) -> MenuItem {
-    for skip in skips(step) {
-        if skip.onto == next {
-            return skip.to;
-        }
-    }
-    next
+    skips(step)
+        .iter()
+        .find(|skip| skip.onto == next)
+        .map(|skip| skip.to)
+        .unwrap_or(next)
 }
 
 #[must_use]
