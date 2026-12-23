@@ -863,11 +863,7 @@ fn validate_selection<'a>(
 
 #[must_use]
 pub fn valid_hash(hash: &str) -> bool {
-    valid_hex(hash, 64)
-}
-
-fn valid_hex(hash: &str, width: usize) -> bool {
-    hash.len() == width
+    hash.len() == 64
         && hash
             .bytes()
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
