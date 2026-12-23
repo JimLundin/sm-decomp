@@ -695,22 +695,31 @@ impl FigureColourVector {
     }
 }
 
+impl ColourCue {
+    fn picture(&self, base: HisPicture) -> HisPicture {
+        let colour = match self {
+            Self::Normal => Some(FightColours::Normal),
+            Self::Hurt => Some(FightColours::Hurt),
+            Self::NoParts => None,
+        };
+        HisPicture {
+            order: FightPictureStage::BeforeOrdinaryAnimation.order(),
+            parts: colour.map(|colours| FightParts {
+                wing: None,
+                tail: None,
+                colours,
+            }),
+            ..base
+        }
+    }
+}
+
 impl ColourCase {
     fn check(&self) {
         let mut art = empty_art();
-        let mut picture = picture_at([40, 40]);
-        picture.order = FightPictureStage::BeforeOrdinaryAnimation.order();
-        let origin = picture.body.unwrap().position;
-        let colour = match self.cue {
-            ColourCue::Normal => Some(FightColours::Normal),
-            ColourCue::Hurt => Some(FightColours::Hurt),
-            ColourCue::NoParts => None,
-        };
-        picture.parts = colour.map(|colours| FightParts {
-            wing: None,
-            tail: None,
-            colours,
-        });
+        let base = picture_at([40, 40]);
+        let origin = base.body.unwrap().position;
+        let picture = self.cue.picture(base);
         let painted =
             SpriteFigure::new(vec![sprite_piece(0, 0, 1, self.authored_row)], Vec::new()).unwrap();
         let room = RoomAsDrawn {
@@ -718,62 +727,76 @@ impl ColourCase {
             door: None,
             shaking: 0,
         };
-        let mut requests = Vec::new();
-        match self.subject {
+        let requests = match self.subject {
             ColourSubject::Tail => {
                 art.tips[0] = painted;
-                picture.parts.as_mut().unwrap().tail = Some(TailIntent {
-                    anchors: [origin; TAIL_SEGMENTS],
-                    tip: TailTipLook::new(0).unwrap(),
-                });
-                requests.extend(picture.early_draws(&art, room));
+                let parts = picture.parts.unwrap();
+                HisPicture {
+                    parts: Some(FightParts {
+                        tail: Some(TailIntent {
+                            anchors: [origin; TAIL_SEGMENTS],
+                            tip: TailTipLook::new(0).unwrap(),
+                        }),
+                        ..parts
+                    }),
+                    ..picture
+                }
+                .early_draws(&art, room)
             }
             ColourSubject::Wings => {
                 art.wings.left[0] = painted;
-                picture.parts.as_mut().unwrap().wing = Some(WingIntent {
-                    facing: Side::Left,
-                    beat: WingBeat::new(0).unwrap(),
-                    anchor: origin,
-                });
-                requests.extend(picture.early_draws(&art, room));
+                let parts = picture.parts.unwrap();
+                HisPicture {
+                    parts: Some(FightParts {
+                        wing: Some(WingIntent {
+                            facing: Side::Left,
+                            beat: WingBeat::new(0).unwrap(),
+                            anchor: origin,
+                        }),
+                        ..parts
+                    }),
+                    ..picture
+                }
+                .early_draws(&art, room)
             }
             ColourSubject::Body => {
                 art.bodies[RidleyLook::Rest] = vec![BodyPart {
                     offset: Pair { x: 0, y: 0 },
                     figure: painted,
                 }];
-                requests.extend(
-                    picture
-                        .body_draw(
-                            &art,
-                            BodyView {
-                                view: room.view,
-                                depth: ACTOR_DEPTH,
-                            },
-                            NO_SHAKE,
-                        )
-                        .requests,
-                );
+                picture
+                    .body_draw(
+                        &art,
+                        BodyView {
+                            view: room.view,
+                            depth: ACTOR_DEPTH,
+                        },
+                        NO_SHAKE,
+                    )
+                    .requests
             }
             ColourSubject::Baby => {
                 art.babies[BabyLook::First] = painted;
-                picture.baby = Some(Drawn {
-                    look: BabyLook::First,
-                    position: origin,
-                });
-                requests.extend(picture.early_draws(&art, room));
+                HisPicture {
+                    baby: Some(Drawn {
+                        look: BabyLook::First,
+                        position: origin,
+                    }),
+                    ..picture
+                }
+                .early_draws(&art, room)
             }
             ColourSubject::Door => {
                 art.door = painted;
-                requests.extend(picture.early_draws(
+                picture.early_draws(
                     &art,
                     RoomAsDrawn {
                         door: Some(origin),
                         ..room
                     },
-                ));
+                )
             }
-        }
+        };
         let order = SpriteFrameOrder::new(::std::vec::Vec::from([
             SpriteLayer::ActorsDuringTurns,
             ACTOR_LAYER,
