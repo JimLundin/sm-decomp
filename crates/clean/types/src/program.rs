@@ -195,8 +195,8 @@ pub fn run_family<R>(
     rows: &[R],
     mut carry_out: impl FnMut(StepIndex, &R) -> Flow,
 ) -> Option<Cursor> {
-    Walk::run(cursor, |at, _| {
-        let Some(row) = rows.get(at.0) else {
+    Walk::run(cursor, |at @ StepIndex(index), _| {
+        let Some(row) = rows.get(index) else {
             return Went::Ends;
         };
         carry_out(at, row).from(at)
