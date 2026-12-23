@@ -59,12 +59,6 @@ const TEXT_GO_TO: u16 = 0x971e;
 const DRAW_NOTHING: u16 = 0x8849;
 const DRAW_LETTER: u16 = 0x884d;
 const DRAW_BLOCK: u16 = 0x88fd;
-const EYES_DRAWINGS: [(u16, &str); 4] = [
-    (0xd781, "EyesOpen"),
-    (0xd791, "EyesHalfOpen"),
-    (0xd7a1, "EyesClosed"),
-    (0xd7b1, "EyesStaring"),
-];
 
 const SET_COUNT: u16 = 0x94d6;
 const COUNT_DOWN_AND_GO_TO: u16 = 0x94c3;
@@ -72,15 +66,6 @@ const START_PAGE_FOUR: u16 = 0xb346;
 const START_PAGE_FIVE: u16 = 0xb34e;
 const SPRITE_GO_TO: u16 = 0x94bc;
 const NO_SPRITE: u16 = 0;
-const SPRITE_PICTURES: [(u16, &str); 7] = [
-    (0x8cf3, "DeliveryFirst"),
-    (0x8d13, "DeliverySecond"),
-    (0x8d33, "DeliveryThird"),
-    (0x8d53, "BabyFirst"),
-    (0x8d5a, "BabySecond"),
-    (0x8d61, "BabyThird"),
-    (CARET_PICTURE, "Caret"),
-];
 
 const FONT_FIRST: u16 = 0x2000;
 const FONT: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,.':";
@@ -115,7 +100,12 @@ pub struct Places {
     pub caret: [ListPlaces; 2],
 }
 
-fn lists(rom: Lorom<'_>) -> Result<[(Script, ListPlaces); 12], Refused> {
+struct ImportedList {
+    script: Script,
+    places: ListPlaces,
+}
+
+fn lists(rom: Lorom<'_>) -> Result<[ImportedList; 12], Refused> {
     let read = Reader::new(rom, "intro");
     let object = |name, bank, object, list| {
         let record_reader = read.record(name);
@@ -148,7 +138,7 @@ fn lists(rom: Lorom<'_>) -> Result<[(Script, ListPlaces); 12], Refused> {
 }
 
 pub fn list_places(rom: Lorom<'_>) -> Result<Places, Refused> {
-    Ok(place_table(lists(rom)?.map(|(_, places)| places)))
+    Ok(place_table(lists(rom)?.map(|list| list.places)))
 }
 
 fn place_table(places: [ListPlaces; 12]) -> Places {
@@ -183,7 +173,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
 
 pub(super) fn import_with_places(rom: Lorom<'_>) -> Result<(Scene, Places), Refused> {
     let lists = lists(rom)?;
-    let places = place_table(lists.each_ref().map(|(_, places)| places.clone()));
+    let places = place_table(lists.each_ref().map(|list| list.places.clone()));
     let [
         page_one,
         page_two,
@@ -197,7 +187,7 @@ pub(super) fn import_with_places(rom: Lorom<'_>) -> Result<(Scene, Places), Refu
         delivery,
         caret_steady,
         caret_blinking,
-    ] = lists.map(|(steps, _)| steps);
+    ] = lists.map(|list| list.script);
     let read = Reader::new(rom, "intro full palette");
     let full = Palette(read.colours(Place::new(TEXT, FULL_COLOURS))?);
     let caret_colours = (FIRST_CARET_COLOUR..=u8::MAX)
@@ -295,7 +285,7 @@ enum List {
     Sprite,
 }
 
-fn script(read: Reader<'_>, start: Place, list: List) -> Result<(Script, ListPlaces), Refused> {
+fn script(read: Reader<'_>, start: Place, list: List) -> Result<ImportedList, Refused> {
     let mut steps = Vec::new();
     let mut after = Vec::new();
     let mut control = ScriptControl::default();
@@ -333,7 +323,10 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<(Script, ListPla
                 start: start.offset,
                 after,
             };
-            return Ok((Program(steps), places));
+            return Ok(ImportedList {
+                script: Program(steps),
+                places,
+            });
         }
         if ends {
             break;
@@ -346,7 +339,12 @@ fn script(read: Reader<'_>, start: Place, list: List) -> Result<(Script, ListPla
 #[derive(Default)]
 struct ScriptControl {
     addresses: Vec<u16>,
-    count: Option<(u16, Times)>,
+    count: Option<LoopCount>,
+}
+
+struct LoopCount {
+    set_at: u16,
+    times: Times,
 }
 
 impl ScriptControl {
@@ -364,7 +362,10 @@ impl ScriptControl {
         if self.count.is_some() {
             return Err(read.refused(Why::Layout));
         }
-        self.count = Some((here.offset, times));
+        self.count = Some(LoopCount {
+            set_at: here.offset,
+            times,
+        });
         Ok(())
     }
 
@@ -399,7 +400,7 @@ impl ScriptControl {
             (List::Sprite, COUNT_DOWN_AND_GO_TO) => {
                 let target = read.word(read.advance(here, 2)?)?;
                 let times = match self.count.take() {
-                    Some((set_at, times)) if set_at < target => times,
+                    Some(LoopCount { set_at, times }) if set_at < target => times,
                     _ => return Err(read.refused(Why::Layout)),
                 };
                 let from = self.index_of(read, target)?;
@@ -447,24 +448,39 @@ fn text_drawing(read: Reader<'_>, step: Place) -> Result<Shows, Refused> {
                 row: row.into(),
             },
         })),
-        DRAW_BLOCK => EYES_DRAWINGS
-            .iter()
-            .find(|(of, _)| *of == drawing.offset)
-            .map(|&(_, picture)| Shows::Image(PictureName(picture.into())))
-            .ok_or_else(|| read.refused(Why::Unknown)),
+        DRAW_BLOCK => {
+            let picture = match drawing.offset {
+                0xd781 => Some("EyesOpen"),
+                0xd791 => Some("EyesHalfOpen"),
+                0xd7a1 => Some("EyesClosed"),
+                0xd7b1 => Some("EyesStaring"),
+                _ => None,
+            };
+            picture
+                .map(|name| Shows::Image(PictureName(name.into())))
+                .ok_or_else(|| read.refused(Why::Unknown))
+        }
         _ => Err(read.refused(Why::Unknown)),
     }
 }
 
 fn sprite_picture(read: Reader<'_>, step: Place) -> Result<Shows, Refused> {
-    let picture = read.word(read.advance(step, 2)?)?;
-    if picture == NO_SPRITE {
+    let pointer = read.word(read.advance(step, 2)?)?;
+    if pointer == NO_SPRITE {
         return Ok(Shows::Nothing);
     }
-    SPRITE_PICTURES
-        .iter()
-        .find(|(of, _)| *of == picture)
-        .map(|&(_, image)| Shows::Image(PictureName(image.into())))
+    let picture = match pointer {
+        0x8cf3 => Some("DeliveryFirst"),
+        0x8d13 => Some("DeliverySecond"),
+        0x8d33 => Some("DeliveryThird"),
+        0x8d53 => Some("BabyFirst"),
+        0x8d5a => Some("BabySecond"),
+        0x8d61 => Some("BabyThird"),
+        CARET_PICTURE => Some("Caret"),
+        _ => None,
+    };
+    picture
+        .map(|name| Shows::Image(PictureName(name.into())))
         .ok_or_else(|| read.refused(Why::Unknown))
 }
 

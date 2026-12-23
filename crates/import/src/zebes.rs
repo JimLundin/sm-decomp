@@ -15,14 +15,42 @@ use types::program::{Frames, Program, Step, StepIndex, clip};
 
 const SCENE: u8 = 0x8b;
 const PALETTES: u8 = 0x8d;
-const DRAW_ORDER: [(u16, u16); 7] = [
-    (0xc83b, 0xccad),
-    (0xc943, 0xcd85),
-    (0xc957, 0xcd8d),
-    (0xc96b, 0xcd95),
-    (0xc97f, 0xcd9d),
-    (0xc992, 0xccc3),
-    (0xc9e6, 0xccd7),
+
+#[derive(Clone, Copy)]
+struct DrawingSource {
+    initializer: u16,
+    list: u16,
+}
+
+const DRAW_ORDER: [DrawingSource; 7] = [
+    DrawingSource {
+        initializer: 0xc83b,
+        list: 0xccad,
+    },
+    DrawingSource {
+        initializer: 0xc943,
+        list: 0xcd85,
+    },
+    DrawingSource {
+        initializer: 0xc957,
+        list: 0xcd8d,
+    },
+    DrawingSource {
+        initializer: 0xc96b,
+        list: 0xcd95,
+    },
+    DrawingSource {
+        initializer: 0xc97f,
+        list: 0xcd9d,
+    },
+    DrawingSource {
+        initializer: 0xc992,
+        list: 0xccc3,
+    },
+    DrawingSource {
+        initializer: 0xc9e6,
+        list: 0xccd7,
+    },
 ];
 
 pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
@@ -76,18 +104,18 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
             sprite_graphics: SpriteGraphicsRef(1),
         },
         planet: PlanetPictures {
-            planet: planet.0,
+            planet: planet.placement,
             star_fields: enum_map::enum_map! {
-                StarField::First => first.0,
-                StarField::Second => second.0,
-                StarField::Third => third.0,
-                StarField::Fourth => fourth.0,
+                StarField::First => first.placement,
+                StarField::Second => second.placement,
+                StarField::Third => third.placement,
+                StarField::Fourth => fourth.placement,
             },
             last_field: StarField::Fourth,
         },
         caption: CaptionContent {
-            english: english.0,
-            japanese: Some(japanese.0),
+            english: english.placement,
+            japanese: Some(japanese.placement),
             holds: CaptionHolds {
                 hidden_lead: caption_hold(0xccbb)?,
                 english_lead: caption_hold(0xccc1)?,
@@ -116,7 +144,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Zebes, Refused> {
             zebes_tiles,
             pictures: placements
                 .into_iter()
-                .map(|(placement, map)| (placement.picture, map))
+                .map(|drawing| (drawing.placement.picture, drawing.map))
                 .collect(),
             effects,
             navigation_light: light,
@@ -136,24 +164,29 @@ pub fn navigation_light(rom: Lorom<'_>) -> Result<(ColourEffectRef, ColourEffect
     ))
 }
 
+struct DecodedDrawing {
+    placement: PlacedPicture,
+    map: Spritemap,
+}
+
 fn picture(
     read: Reader<'_>,
-    (init, list): (u16, u16),
+    source: DrawingSource,
     id: u16,
     sheet: &mut SheetBuilder<'_>,
-) -> Result<(PlacedPicture, Spritemap), Refused> {
+) -> Result<DecodedDrawing, Refused> {
     let record = format!("Zebes drawing {id}");
     let record_reader = read.record(&record);
     let operand = |offset| record_reader.operand(Place::new(SCENE, offset), 0xa9);
     let anchor = PixelPoint {
-        x: operand(init)?.cast_signed(),
-        y: operand(init.wrapping_add(6))?.cast_signed(),
+        x: operand(source.initializer)?.cast_signed(),
+        y: operand(source.initializer.wrapping_add(6))?.cast_signed(),
     };
-    let palette = operand(init.wrapping_add(12))?;
+    let palette = operand(source.initializer.wrapping_add(12))?;
     if palette & !0x0e00 != 0 {
         return Err(record_reader.refused(Why::Layout));
     }
-    let address = Place::new(0x8c, record_reader.word(Place::new(SCENE, list))?);
+    let address = Place::new(0x8c, record_reader.word(Place::new(SCENE, source.list))?);
     let sprite = sheet.drawing(address, record_reader.name())?;
     let drawing = sheet
         .get(sprite)
@@ -161,14 +194,14 @@ fn picture(
     if drawing.entries.len() >= 128 {
         return Err(record_reader.refused(Why::Layout));
     }
-    Ok((
-        PlacedPicture {
+    Ok(DecodedDrawing {
+        placement: PlacedPicture {
             picture: SpritePictureRef(id),
             palette: PaletteRef(palette >> 9),
             anchor,
         },
-        drawing.clone(),
-    ))
+        map: drawing.clone(),
+    })
 }
 
 #[derive(Clone, Copy)]

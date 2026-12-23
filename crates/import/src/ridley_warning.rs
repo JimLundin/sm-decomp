@@ -30,26 +30,94 @@ const VRAM_WORDS: u16 = 0x8000;
 const TILE_WORDS: u16 = 16;
 const MAP_WIDTH: u16 = 32;
 
-const SPRITES: [(u16, u16); 7] = [
-    (0x7e00, 0x200),
-    (0x7f00, 0x120),
-    (0x7820, 0x200),
-    (0x7920, 0x200),
-    (0x7a20, 0x200),
-    (0x7b20, 0x200),
-    (0x7c20, 0x100),
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct TransferShape {
+    destination: u16,
+    bytes: u16,
+}
+
+const SPRITES: [TransferShape; 7] = [
+    TransferShape {
+        destination: 0x7e00,
+        bytes: 0x200,
+    },
+    TransferShape {
+        destination: 0x7f00,
+        bytes: 0x120,
+    },
+    TransferShape {
+        destination: 0x7820,
+        bytes: 0x200,
+    },
+    TransferShape {
+        destination: 0x7920,
+        bytes: 0x200,
+    },
+    TransferShape {
+        destination: 0x7a20,
+        bytes: 0x200,
+    },
+    TransferShape {
+        destination: 0x7b20,
+        bytes: 0x200,
+    },
+    TransferShape {
+        destination: 0x7c20,
+        bytes: 0x100,
+    },
 ];
-const FOREGROUND: [(u16, u16); 8] = [
-    (0x1820, 0x200),
-    (0x1920, 0x200),
-    (0x1a20, 0x200),
-    (0x1b20, 0x200),
-    (0x1c20, 0x100),
-    (0x0d00, 0x200),
-    (0x0e00, 0x200),
-    (0x0f00, 0x200),
+const FOREGROUND: [TransferShape; 8] = [
+    TransferShape {
+        destination: 0x1820,
+        bytes: 0x200,
+    },
+    TransferShape {
+        destination: 0x1920,
+        bytes: 0x200,
+    },
+    TransferShape {
+        destination: 0x1a20,
+        bytes: 0x200,
+    },
+    TransferShape {
+        destination: 0x1b20,
+        bytes: 0x200,
+    },
+    TransferShape {
+        destination: 0x1c20,
+        bytes: 0x100,
+    },
+    TransferShape {
+        destination: 0x0d00,
+        bytes: 0x200,
+    },
+    TransferShape {
+        destination: 0x0e00,
+        bytes: 0x200,
+    },
+    TransferShape {
+        destination: 0x0f00,
+        bytes: 0x200,
+    },
 ];
-const SUBTITLE: [(u16, u16); 4] = [(0x528a, 24), (0x52aa, 24), (0x52ca, 22), (0x52ea, 22)];
+const SUBTITLE: [TransferShape; 4] = [
+    TransferShape {
+        destination: 0x528a,
+        bytes: 24,
+    },
+    TransferShape {
+        destination: 0x52aa,
+        bytes: 24,
+    },
+    TransferShape {
+        destination: 0x52ca,
+        bytes: 22,
+    },
+    TransferShape {
+        destination: 0x52ea,
+        bytes: 22,
+    },
+];
 const ENGLISH_ROWS: [(u16, u16); 3] = [(0x5105, 22), (0x5145, 18), (0x5185, 18)];
 
 pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
@@ -83,9 +151,15 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
         return Err(transfer_reader.refused(Why::Layout));
     }
     let heading_reader = transfer_reader.record("Ceres warning heading");
-    let heading = transfer(heading_reader, HEADING, (0x50cb, 18), |dest, bytes| {
-        caption(heading_reader, dest, bytes, 6)
-    })?;
+    let heading = transfer(
+        heading_reader,
+        HEADING,
+        TransferShape {
+            destination: 0x50cb,
+            bytes: 18,
+        },
+        |dest, bytes| caption(heading_reader, dest, bytes, 6),
+    )?;
     let subtitle_reader = heading_reader.record("Ceres warning subtitle");
     let subtitle = transfer_list(subtitle_reader, SUBTITLE_LIST, SUBTITLE, |dest, bytes| {
         caption(subtitle_reader, dest, bytes, 7)
@@ -152,7 +226,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
 fn transfer_list<T, const N: usize>(
     read: Reader<'_>,
     mut offset: u16,
-    shape: [(u16, u16); N],
+    shape: [TransferShape; N],
     convert: impl Fn(u16, &[u8]) -> Result<T, Refused>,
 ) -> Result<[T; N], Refused> {
     let values = shape
@@ -172,7 +246,7 @@ fn transfer_list<T, const N: usize>(
 fn transfer<T>(
     read: Reader<'_>,
     offset: u16,
-    shape: (u16, u16),
+    shape: TransferShape,
     convert: impl FnOnce(u16, &[u8]) -> Result<T, Refused>,
 ) -> Result<T, Refused> {
     let [
@@ -189,7 +263,11 @@ fn transfer<T>(
     };
     let size = u16::from_le_bytes([*size_lo, *size_hi]);
     let dest = u16::from_le_bytes([*dest_lo, *dest_hi]);
-    if (dest, size) != shape {
+    if (TransferShape {
+        destination: dest,
+        bytes: size,
+    }) != shape
+    {
         return Err(read.refused(Why::Layout));
     }
     let source = RomAddress::new(*page, u16::from_le_bytes([*source_lo, *source_hi]));

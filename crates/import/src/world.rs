@@ -160,27 +160,14 @@ fn door_header(rom: Lorom<'_>, list: &room::DoorList, place: usize) -> Option<Ro
     Some(RomAddress::new(DOOR_BANK, read.word(at).ok()?))
 }
 
-const DOOR_RULES: [(u16, DoorRule); 3] = [
-    (0, DoorRule::Nothing),
-    (0xe4e0, DoorRule::ToCeresElevatorShaft),
-    (0xe513, DoorRule::FromCeresElevatorShaft),
-];
-
-const SETUPS: [(u16, RoomSetup); 5] = [
-    (0x91bc, RoomSetup::Nothing),
-    (0x91d5, RoomSetup::Nothing),
-    (0xc96e, RoomSetup::CeresHazeDoorShut { top: [15, 38] }),
-    (0xc976, RoomSetup::CeresHaze),
-    (0xc97b, RoomSetup::CeresRidleyHaze),
-];
-
 fn door_rule(read: Reader<'_>, at: RomAddress) -> Result<DoorRule, Refused> {
     let pointer = read.word(read.advance(at, 10)?)?;
-    DOOR_RULES
-        .iter()
-        .find(|(known, _)| *known == pointer)
-        .map(|&(_, rule)| rule)
-        .ok_or_else(|| read.refused(Why::Unknown))
+    match pointer {
+        0 => Ok(DoorRule::Nothing),
+        0xe4e0 => Ok(DoorRule::ToCeresElevatorShaft),
+        0xe513 => Ok(DoorRule::FromCeresElevatorShaft),
+        _ => Err(read.refused(Why::Unknown)),
+    }
 }
 
 fn arrival(read: Reader<'_>, at: RomAddress) -> Result<Arrival, Refused> {
@@ -383,11 +370,13 @@ fn version(
         return Err(room_refusal(room, "scroll size", Why::Layout));
     }
     let in_room = |error: Refused| error.in_record(&format!("room {}", room.0));
-    let setup = SETUPS
-        .iter()
-        .find(|(pointer, _)| RomAddress::new(ROOM_BANK, *pointer) == state.setup_code)
-        .map(|&(_, setup)| setup)
-        .ok_or_else(|| room_refusal(room, "setup", Why::Unknown))?;
+    let setup = match (state.setup_code.bank, state.setup_code.offset) {
+        (ROOM_BANK, 0x91bc | 0x91d5) => Ok(RoomSetup::Nothing),
+        (ROOM_BANK, 0xc96e) => Ok(RoomSetup::CeresHazeDoorShut { top: [15, 38] }),
+        (ROOM_BANK, 0xc976) => Ok(RoomSetup::CeresHaze),
+        (ROOM_BANK, 0xc97b) => Ok(RoomSetup::CeresRidleyHaze),
+        _ => Err(room_refusal(room, "setup", Why::Unknown)),
+    }?;
     Ok(Version {
         music: data::assets::music::room_music(state.music.data, state.music.track)
             .ok_or_else(|| room_refusal(room, "music", Why::Unknown))?,
