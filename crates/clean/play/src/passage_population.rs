@@ -120,13 +120,11 @@ impl<A: PopulationTurn, E: DoorExport<Inputs = A::Inputs>> PassageCut<'_, A, E> 
             .map_err(PassageRefusal::Export)?;
         Ok(match timing {
             PopulationTiming::Turned(receipt) => {
-                // If reporting unwinds, discard the export before the already completed turn.
                 let candidate = exported;
                 let _ = actors_after_door_report(doors, E::report(&candidate));
                 PassageCandidates::from_receipt(inputs, candidate, Some(receipt))
             }
             PopulationTiming::Waiting(placed) => {
-                // Move the waiting owner into the match before reporting the export.
                 let receipt = match (
                     placed,
                     actors_after_door_report(doors, E::report(&exported)),
