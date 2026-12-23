@@ -10,10 +10,11 @@ const COMMON: EnemyTileSource = EnemyTileSource::Common;
 const DOORS: EnemyTileSource = EnemyTileSource::Species(CERES_DOOR);
 
 fn sheets() -> EnemySheets {
-    let mut common = Tile::default();
-    common.0[0] = [1, 2, 4, 8, 3, 12, 0, 0];
-    let mut doors = Tile::default();
-    doors.0[7] = [4, 8, 12, 0, 4, 8, 12, 0];
+    let rows = |drawn, pixels| {
+        [0, 1, 2, 3, 4, 5, 6, 7].map(|row| if row == drawn { pixels } else { [0; 8] })
+    };
+    let common = Tile(rows(0, [1, 2, 4, 8, 3, 12, 0, 0]));
+    let doors = Tile(rows(7, [4, 8, 12, 0, 4, 8, 12, 0]));
     EnemySheets::from([
         (COMMON, TileSheet(::std::vec::Vec::from([common]))),
         (DOORS, TileSheet(::std::vec::Vec::from([doors]))),
