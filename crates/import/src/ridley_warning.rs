@@ -118,29 +118,56 @@ const SUBTITLE: [TransferShape; 4] = [
         bytes: 22,
     },
 ];
-const ENGLISH_ROWS: [(u16, u16); 3] = [(0x5105, 22), (0x5145, 18), (0x5185, 18)];
+struct EnglishRow {
+    destination: u16,
+    count: u16,
+}
+
+const ENGLISH_ROWS: [EnglishRow; 3] = [
+    EnglishRow {
+        destination: 0x5105,
+        count: 22,
+    },
+    EnglishRow {
+        destination: 0x5145,
+        count: 18,
+    },
+    EnglishRow {
+        destination: 0x5185,
+        count: 18,
+    },
+];
+
+struct EnglishScript {
+    letters: Vec<Letter>,
+    rest: u16,
+}
+
+struct SheetWindow {
+    base: u16,
+    capacity: u16,
+}
+
+const SPRITE_TILES: SheetWindow = SheetWindow {
+    base: SPRITE_BASE,
+    capacity: 512,
+};
+const FOREGROUND_TILES: SheetWindow = SheetWindow {
+    base: FOREGROUND_BASE,
+    capacity: 1024,
+};
 
 pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     let read = Reader::new(rom, "Ceres warning sprite transfers");
     let sprites = transfer_list(read, SPRITE_LIST, SPRITES, |dest, bytes| {
-        patch(read, dest, bytes, (SPRITE_BASE, 512))
+        patch(read, dest, bytes, SPRITE_TILES)
     })?;
     let transfer_reader = read.record("Ceres warning foreground transfers");
     let foreground = transfer_list(
         transfer_reader,
         FOREGROUND_LIST,
         FOREGROUND,
-        |dest, bytes| {
-            let art = if dest < 0x1000 {
-                ForegroundArt::Doors
-            } else {
-                ForegroundArt::Lettering
-            };
-            Ok(ForegroundPatch {
-                art,
-                patch: patch(transfer_reader, dest, bytes, (FOREGROUND_BASE, 1024))?,
-            })
-        },
+        |dest, bytes| foreground_patch(transfer_reader, dest, bytes),
     )?;
     if !sprites
         .iter()
@@ -164,7 +191,8 @@ pub fn import(rom: Lorom<'_>) -> Result<Art, Refused> {
     let subtitle = transfer_list(subtitle_reader, SUBTITLE_LIST, SUBTITLE, |dest, bytes| {
         caption(subtitle_reader, dest, bytes, 7)
     })?;
-    let (letters, rest) = english(subtitle_reader.record("Ceres warning English text"))?;
+    let EnglishScript { letters, rest } =
+        english(subtitle_reader.record("Ceres warning English text"))?;
     let cells = heading
         .cells
         .iter()
@@ -274,11 +302,23 @@ fn transfer<T>(
     convert(dest, read.bytes(source, usize::from(size))?)
 }
 
+fn foreground_patch(read: Reader<'_>, dest: u16, bytes: &[u8]) -> Result<ForegroundPatch, Refused> {
+    let art = if dest < 0x1000 {
+        ForegroundArt::Doors
+    } else {
+        ForegroundArt::Lettering
+    };
+    Ok(ForegroundPatch {
+        art,
+        patch: patch(read, dest, bytes, FOREGROUND_TILES)?,
+    })
+}
+
 fn patch(
     read: Reader<'_>,
     dest: u16,
     bytes: &[u8],
-    (base, capacity): (u16, u16),
+    SheetWindow { base, capacity }: SheetWindow,
 ) -> Result<SheetPatch, Refused> {
     let words = dest.wrapping_sub(base) & VRAM_WORDS.wrapping_sub(1);
     if !words.is_multiple_of(TILE_WORDS) {
@@ -325,16 +365,16 @@ fn caption(read: Reader<'_>, dest: u16, bytes: &[u8], palette: u8) -> Result<Lin
     Ok(Line { first, cells })
 }
 
-fn english(read: Reader<'_>) -> Result<(Vec<Letter>, u16), Refused> {
+fn english(read: Reader<'_>) -> Result<EnglishScript, Refused> {
     let rest = read.word(RomAddress::new(BANK, ENGLISH.wrapping_add(2)))?;
     if read.word(RomAddress::new(BANK, ENGLISH))? != ENGLISH_TIMING || rest != 2 {
         return Err(read.refused(Why::Layout));
     }
     let mut cursor = ENGLISH.wrapping_add(4);
     let mut slots = Vec::new();
-    for (dest, count) in ENGLISH_ROWS {
+    for EnglishRow { destination, count } in ENGLISH_ROWS {
         if read.word(RomAddress::new(BANK, cursor))? != ENGLISH_PLACE
-            || read.word(RomAddress::new(BANK, cursor.wrapping_add(2)))? != dest
+            || read.word(RomAddress::new(BANK, cursor.wrapping_add(2)))? != destination
         {
             return Err(read.refused(Why::Layout));
         }
@@ -344,7 +384,8 @@ fn english(read: Reader<'_>) -> Result<(Vec<Letter>, u16), Refused> {
         {
             let glyph = english_glyph(read, letter)?;
             slots.push(Letter {
-                place: place(dest.wrapping_add(column)).ok_or_else(|| read.refused(Why::Layout))?,
+                place: place(destination.wrapping_add(column))
+                    .ok_or_else(|| read.refused(Why::Layout))?,
                 glyph,
             });
         }
@@ -353,7 +394,10 @@ fn english(read: Reader<'_>) -> Result<(Vec<Letter>, u16), Refused> {
     if read.word(RomAddress::new(BANK, cursor))? != 0 {
         return Err(read.refused(Why::Layout));
     }
-    Ok((slots, rest))
+    Ok(EnglishScript {
+        letters: slots,
+        rest,
+    })
 }
 
 fn position(place: Place) -> Pair<u16> {
