@@ -13,9 +13,14 @@ use oracle_record::FrameRecord;
 use scenes::explosion::state::{BackdropFrame, BurstGroup};
 use scenes::zebes::content::SubtitleChoice;
 
+struct BurstIdentity {
+    group: BurstGroup,
+    occurrence: u16,
+}
+
 #[derive(Default)]
 pub(crate) struct Observed {
-    slots: [Option<(BurstGroup, u16)>; 13],
+    slots: [Option<BurstIdentity>; 13],
     launched: EnumMap<BurstGroup, u16>,
     requested: Option<u16>,
 }
@@ -46,12 +51,26 @@ pub(super) fn sample(group: BurstGroup, picture: u16) -> Option<u16> {
         .and_then(|index| u16::try_from(index.saturating_add(1)).ok())
 }
 
-pub(super) fn track(pointer: u16, timer: u16, loops: u16) -> Option<(BurstGroup, i32)> {
+pub(super) struct NativeBurstTrack {
+    pub(super) group: BurstGroup,
+    age: i32,
+}
+
+impl NativeBurstTrack {
+    fn waiting(group: BurstGroup, timer: u16) -> Self {
+        Self {
+            group,
+            age: i32::from(timer).saturating_neg(),
+        }
+    }
+}
+
+pub(super) fn track(pointer: u16, timer: u16, loops: u16) -> Option<NativeBurstTrack> {
     let (group, first, frames, pictures, pass_frames, passes, blank) = match pointer {
-        0xccdb => return Some((BurstGroup::First, i32::from(timer).saturating_neg())),
-        0xccf5 => return Some((BurstGroup::Middle, i32::from(timer).saturating_neg())),
-        0xcd1b => return Some((BurstGroup::Last, i32::from(timer).saturating_neg())),
-        0xce1b => return Some((BurstGroup::Final, i32::from(timer).saturating_neg())),
+        0xccdb => return Some(NativeBurstTrack::waiting(BurstGroup::First, timer)),
+        0xccf5 => return Some(NativeBurstTrack::waiting(BurstGroup::Middle, timer)),
+        0xcd1b => return Some(NativeBurstTrack::waiting(BurstGroup::Last, timer)),
+        0xce1b => return Some(NativeBurstTrack::waiting(BurstGroup::Final, timer)),
         0xccdf..=0xccf3 => (BurstGroup::First, 0xccdf, 3u16, 6u16, 0u16, None, 0u16),
         0xccfd..=0xcd15 => (BurstGroup::Middle, 0xccfd, 3, 6, 34, Some(6u16), 16),
         0xcd23..=0xcd33 => (BurstGroup::Last, 0xcd23, 5, 4, 28, Some(7), 8),
@@ -67,7 +86,10 @@ pub(super) fn track(pointer: u16, timer: u16, loops: u16) -> Option<(BurstGroup,
         .checked_mul(pass_frames)?
         .checked_add(frames.checked_mul(index.min(pictures))?)?
         .checked_add(if index == pictures { blank } else { frames })?;
-    Some((group, i32::from(elapsed).checked_sub(i32::from(timer))?))
+    Some(NativeBurstTrack {
+        group,
+        age: i32::from(elapsed).checked_sub(i32::from(timer))?,
+    })
 }
 
 fn native_point(record: &FrameRecord, offset: usize) -> Result<[u16; 4], Outcome> {
@@ -167,7 +189,7 @@ impl Observed {
 fn observed_burst(
     record: &FrameRecord,
     rank: usize,
-    slot: &mut Option<(BurstGroup, u16)>,
+    slot: &mut Option<BurstIdentity>,
     launched: &mut EnumMap<BurstGroup, u16>,
 ) -> Result<Option<ObservedBurst>, Outcome> {
     let offset = 14usize.saturating_sub(rank).saturating_mul(2);
@@ -176,7 +198,7 @@ fn observed_burst(
         *slot = None;
         return Ok(None);
     }
-    let (group, age) = track(
+    let NativeBurstTrack { group, age } = track(
         pointer,
         word(record, 0x1b5dusize.saturating_add(offset))?,
         word(record, 0x1b7dusize.saturating_add(offset))?,
@@ -201,18 +223,21 @@ fn observed_burst(
 }
 
 fn burst_identity(
-    slot: &mut Option<(BurstGroup, u16)>,
+    slot: &mut Option<BurstIdentity>,
     launched: &mut EnumMap<BurstGroup, u16>,
     group: BurstGroup,
 ) -> u16 {
-    if let Some((previous, id)) = *slot
-        && group == previous
+    if let Some(previous) = slot
+        && group == previous.group
     {
-        return id;
+        return previous.occurrence;
     }
     let count = &mut launched[group];
     *count = count.saturating_add(1);
-    *slot = Some((group, *count));
+    *slot = Some(BurstIdentity {
+        group,
+        occurrence: *count,
+    });
     *count
 }
 

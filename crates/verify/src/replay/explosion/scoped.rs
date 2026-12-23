@@ -105,12 +105,12 @@ fn native_draw(record: &FrameRecord, slot: usize) -> Result<Option<(Draw, u16, u
             if SPAWNER.contains(&pointer) {
                 return Ok(None);
             }
-            let (group, _) = track(pointer, at(TIMERS)?, at(PASSES)?)
+            let burst = track(pointer, at(TIMERS)?, at(PASSES)?)
                 .ok_or_else(|| data_failure(Some(record.index), "native station burst track"))?;
-            let sample_picture = sample(group, picture)
+            let sample_picture = sample(burst.group, picture)
                 .ok_or_else(|| data_failure(Some(record.index), "native station burst picture"))?;
             Draw::Burst {
-                group,
+                group: burst.group,
                 picture: sample_picture,
             }
         }
