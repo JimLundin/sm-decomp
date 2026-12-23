@@ -1,7 +1,9 @@
 use super::{compare::Observation, data_failure, result::Outcome};
 use core::num::Wrapping;
 use oracle_record::FrameRecord;
-use session::progress::{DoorId, LocationId, MapStatus, Progress, Report, ZebetiteCount};
+use session::progress::{
+    DoorId, Inventory, LocationId, MapStatus, Progress, Report, ZebetiteCount,
+};
 use types::supplies::{Ammo, ReserveMode, Stock};
 use types::{Area, Beam, BossKind, Event, Item, Membership, Set, StationId, WholeEnergy};
 
@@ -26,25 +28,41 @@ const EVENTS: [(u16, Event, &str); 18] = [
     (20, Event::TourianRoomsUnset, "TourianRoomsUnset"),
     (21, Event::LavaQuakeOutrun, "LavaQuakeOutrun"),
 ];
-const ITEMS: [(u16, Item); 11] = [
-    (1, Item::VariaSuit),
-    (2, Item::SpringBall),
-    (4, Item::MorphBall),
-    (8, Item::ScrewAttack),
-    (0x20, Item::GravitySuit),
-    (0x100, Item::HiJumpBoots),
-    (0x200, Item::SpaceJump),
-    (0x1000, Item::Bombs),
-    (0x2000, Item::SpeedBooster),
-    (0x4000, Item::GrappleBeam),
-    (0x8000, Item::XRayScope),
+struct Flag<E> {
+    mask: u16,
+    member: E,
+}
+
+impl<E> Flag<E> {
+    const fn new(mask: u16, member: E) -> Self {
+        Self { mask, member }
+    }
+}
+
+const ITEMS: [Flag<Item>; 11] = [
+    Flag::new(1, Item::VariaSuit),
+    Flag::new(2, Item::SpringBall),
+    Flag::new(4, Item::MorphBall),
+    Flag::new(8, Item::ScrewAttack),
+    Flag::new(0x20, Item::GravitySuit),
+    Flag::new(0x100, Item::HiJumpBoots),
+    Flag::new(0x200, Item::SpaceJump),
+    Flag::new(0x1000, Item::Bombs),
+    Flag::new(0x2000, Item::SpeedBooster),
+    Flag::new(0x4000, Item::GrappleBeam),
+    Flag::new(0x8000, Item::XRayScope),
 ];
-const BEAMS: [(u16, Beam); 5] = [
-    (1, Beam::Wave),
-    (2, Beam::Ice),
-    (4, Beam::Spazer),
-    (8, Beam::Plasma),
-    (0x1000, Beam::Charge),
+const BEAMS: [Flag<Beam>; 5] = [
+    Flag::new(1, Beam::Wave),
+    Flag::new(2, Beam::Ice),
+    Flag::new(4, Beam::Spazer),
+    Flag::new(8, Beam::Plasma),
+    Flag::new(0x1000, Beam::Charge),
+];
+const BOSS_FLAGS: [Flag<BossKind>; 3] = [
+    Flag::new(1, BossKind::MainBoss),
+    Flag::new(2, BossKind::MiniBoss),
+    Flag::new(4, BossKind::Torizo),
 ];
 const AREAS: [Area; 7] = [
     Area::Crateria,
@@ -55,10 +73,28 @@ const AREAS: [Area; 7] = [
     Area::Tourian,
     Area::Ceres,
 ];
-const AMMUNITION: [(Ammo, usize, usize); 3] = [
-    (Ammo::Missiles, 0x09C8, 0x09C6),
-    (Ammo::SuperMissiles, 0x09CC, 0x09CA),
-    (Ammo::PowerBombs, 0x09D0, 0x09CE),
+struct AmmunitionWords {
+    ammo: Ammo,
+    count: usize,
+    capacity: usize,
+}
+
+const AMMUNITION: [AmmunitionWords; 3] = [
+    AmmunitionWords {
+        ammo: Ammo::Missiles,
+        count: 0x09C6,
+        capacity: 0x09C8,
+    },
+    AmmunitionWords {
+        ammo: Ammo::SuperMissiles,
+        count: 0x09CA,
+        capacity: 0x09CC,
+    },
+    AmmunitionWords {
+        ammo: Ammo::PowerBombs,
+        count: 0x09CE,
+        capacity: 0x09D0,
+    },
 ];
 
 fn byte(wram: &[u8], at: usize) -> Result<u8, Outcome> {
@@ -75,13 +111,13 @@ fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
 fn bit(wram: &[u8], base: usize, index: u16) -> Result<u8, Outcome> {
     Ok((byte(wram, base.saturating_add(usize::from(index / 8)))? >> (index % 8)) & 1)
 }
-fn flags<E: enum_map::Enum + Copy>(value: u16, table: &[(u16, E)]) -> Result<Set<E>, Outcome> {
-    let known = table.iter().fold(0, |bits, (mask, _)| bits | mask);
+fn flags<E: enum_map::Enum + Copy>(value: u16, table: &[Flag<E>]) -> Result<Set<E>, Outcome> {
+    let known = table.iter().fold(0, |bits, flag| bits | flag.mask);
     if (value & !known) != 0 {
         return Err(data_failure(None, "progress unnamed flag observation"));
     }
     let mut result = Set::default();
-    for &(mask, member) in table {
+    for &Flag { mask, member } in table {
         if (value & mask) != 0 {
             result.insert(member);
         } else {
@@ -91,17 +127,16 @@ fn flags<E: enum_map::Enum + Copy>(value: u16, table: &[(u16, E)]) -> Result<Set
     Ok(result)
 }
 
-pub(crate) fn decode(wram: &[u8]) -> Result<Progress, Outcome> {
-    let mut progress = Progress::default();
-    progress.inventory.items = flags(word(wram, 0x09A4)?, &ITEMS)?;
-    progress.inventory.items_switched_on = flags(word(wram, 0x09A2)?, &ITEMS)?;
-    progress.inventory.beams = flags(word(wram, 0x09A8)?, &BEAMS)?;
-    progress.inventory.beams_switched_on = flags(word(wram, 0x09A6)?, &BEAMS)?;
+fn decode_inventory(wram: &[u8], inventory: &mut Inventory) -> Result<(), Outcome> {
+    inventory.items = flags(word(wram, 0x09A4)?, &ITEMS)?;
+    inventory.items_switched_on = flags(word(wram, 0x09A2)?, &ITEMS)?;
+    inventory.beams = flags(word(wram, 0x09A8)?, &BEAMS)?;
+    inventory.beams_switched_on = flags(word(wram, 0x09A6)?, &BEAMS)?;
     let whole = |at| {
         WholeEnergy::new(word(wram, at)?)
             .ok_or_else(|| data_failure(None, "progress energy capacity or reserve"))
     };
-    let supplies = &mut progress.inventory.supplies;
+    let supplies = &mut inventory.supplies;
     supplies.energy_capacity = whole(0x09C4)?;
     supplies.reserve.energy = whole(0x09D6)?;
     supplies.reserve.capacity = whole(0x09D4)?;
@@ -111,12 +146,18 @@ pub(crate) fn decode(wram: &[u8]) -> Result<Progress, Outcome> {
         2 => ReserveMode::Manual,
         _ => return Err(data_failure(None, "progress reserve mode")),
     };
-    for (ammo, capacity, count) in AMMUNITION {
-        supplies.ammunition[ammo] = Stock {
-            count: word(wram, count)?,
-            capacity: word(wram, capacity)?,
+    for words in AMMUNITION {
+        supplies.ammunition[words.ammo] = Stock {
+            count: word(wram, words.count)?,
+            capacity: word(wram, words.capacity)?,
         };
     }
+    Ok(())
+}
+
+pub(crate) fn decode(wram: &[u8]) -> Result<Progress, Outcome> {
+    let mut progress = Progress::default();
+    decode_inventory(wram, &mut progress.inventory)?;
     for (index, event, _) in EVENTS {
         if bit(wram, 0xD820, index)? != 0 {
             progress.events.insert(event);
@@ -129,11 +170,7 @@ pub(crate) fn decode(wram: &[u8]) -> Result<Progress, Outcome> {
     for (index, area) in AREAS.into_iter().enumerate() {
         progress.defeated[area] = flags(
             u16::from(byte(wram, 0xD828_usize.saturating_add(index))?),
-            &[
-                (1, BossKind::MainBoss),
-                (2, BossKind::MiniBoss),
-                (4, BossKind::Torizo),
-            ],
+            &BOSS_FLAGS,
         )?;
         progress.maps[area] = match byte(wram, 0xD908_usize.saturating_add(index))? {
             0 => MapStatus::Unmapped,
