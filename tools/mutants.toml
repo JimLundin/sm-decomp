@@ -1008,7 +1008,7 @@ name = "played-doors-read-no-shake-left"
 rule = "boss-ceres-ridley/EscapeShakes"
 responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
-before = "            shake_frames_left: self.quake.remaining().0,"
+before = "            shake_frames_left: room.quake.remaining().0,"
 after = "            shake_frames_left: 0,"
 case = "chain-any-0007-E06B/0-258"
 
