@@ -109,10 +109,10 @@ pub fn advance(state: &mut BlackoutState, counts: &mut Counts, cut: BlackoutCut)
     match cut {
         BlackoutCut::Begin(surroundings) => begin(state, *counts, surroundings),
         BlackoutCut::Continue => Vec::new(),
-        BlackoutCut::VerticalIntervalEnded => vertical_interval_ended(state),
-        BlackoutCut::SaveCompleted => save_completed(state),
+        BlackoutCut::VerticalIntervalEnded => state.vertical_interval_ended(),
+        BlackoutCut::SaveCompleted => state.save_completed(),
         BlackoutCut::Published => {
-            publish(state, counts);
+            state.publish(counts);
             Vec::new()
         }
     }
@@ -154,13 +154,13 @@ impl RoomGrant<'_> {
         };
         self.scene.pass = WorkPass::Prepared(PreparedPicture { timer_sprites });
         match self.end {
-            PassEnd::Shaft => reached(self.scene, result.reach),
+            PassEnd::Shaft => self.scene.reached(result.reach),
             PassEnd::Wait(wait) => {
                 self.scene.phase = waited(wait);
                 Vec::new()
             }
             PassEnd::Dim => {
-                dim(self.scene);
+                self.scene.dim();
                 Vec::new()
             }
         }
@@ -185,7 +185,7 @@ pub fn offer(
             grant(state, RoomWork::Locked(bar), PassEnd::Dim)
         }
         (BlackoutPhase::Explosion(route), WorkPass::Finished) => RoomOpportunity::Dispatched(
-            Box::new(dispatch(state, counts.finished, route, owners.language)),
+            Box::new(state.dispatch(counts.finished, route, owners.language)),
         ),
         (
             BlackoutPhase::Shaft
@@ -233,18 +233,6 @@ fn grant(state: &mut BlackoutState, work: RoomWork, end: PassEnd) -> RoomOpportu
     })
 }
 
-fn reached(state: &mut BlackoutState, reach: Reach) -> Vec<Request> {
-    let Reach::Reached(reached) = reach else {
-        return Vec::new();
-    };
-    let Ok(wait) = reached.wait(state.light) else {
-        return Vec::new();
-    };
-    state.timer.time = reached.countdown;
-    state.phase = BlackoutPhase::Hold(wait);
-    vec![Request::StandAndLock]
-}
-
 fn locked_status_bar(counts: Counts, owners: CarriedOwners) -> LockedStatusBar {
     LockedStatusBar {
         mover: Mover::StationElevator,
@@ -272,96 +260,114 @@ pub(crate) const PLATFORM_DIMS: FadeRow = FadeRow {
     at_end: AtEnd::Settles,
 };
 
-const fn dim(state: &mut BlackoutState) {
-    if matches!(
-        fades_without_count(&mut state.light, PLATFORM_DIMS),
-        Progress::Done
-    ) {
-        state.phase = BlackoutPhase::AwaitBlank;
+impl BlackoutState {
+    fn reached(&mut self, reach: Reach) -> Vec<Request> {
+        let Reach::Reached(reached) = reach else {
+            return Vec::new();
+        };
+        let Ok(wait) = reached.wait(self.light) else {
+            return Vec::new();
+        };
+        self.timer.time = reached.countdown;
+        self.phase = BlackoutPhase::Hold(wait);
+        vec![Request::StandAndLock]
     }
-}
 
-fn vertical_interval_ended(state: &mut BlackoutState) -> Vec<Request> {
-    match state.phase {
-        BlackoutPhase::AwaitBlank => {
-            let route = FlightRoute::ZebesFlight;
-            state.phase = BlackoutPhase::Saving(route);
-            vec![
-                Request::DisableShaftInterrupts,
-                Request::PrepareSpriteOnly,
-                Request::CaptureEscapeSave(route),
-            ]
+    const fn dim(&mut self) {
+        if matches!(
+            fades_without_count(&mut self.light, PLATFORM_DIMS),
+            Progress::Done
+        ) {
+            self.phase = BlackoutPhase::AwaitBlank;
         }
-        BlackoutPhase::Shaft
-        | BlackoutPhase::Hold(_)
-        | BlackoutPhase::Fade
-        | BlackoutPhase::Saving(_)
-        | BlackoutPhase::Explosion(_)
-        | BlackoutPhase::Dispatched(_) => Vec::new(),
     }
-}
 
-fn save_completed(state: &mut BlackoutState) -> Vec<Request> {
-    match state.phase {
-        BlackoutPhase::Saving(route) => {
-            state.shaft = ShaftStage::Cleared;
-            state.timer.activity = TimerActivity::Retired;
-            state.phase = BlackoutPhase::Explosion(route);
-            vec![
-                Request::FinishSaveWrite,
-                Request::Music(MusicRequest::stop()),
-                Request::Effect(EffectOffer::usual(CueId::SamusSilence)),
-                Request::Effect(EffectOffer::usual(CueId::BackgroundSilence)),
-                Request::Effect(EffectOffer::new(
-                    CueId::ContactSilence,
-                    EffectOccasion::Blackout,
-                )),
-                Request::PrepareStationExplosion(route),
-            ]
-        }
-        BlackoutPhase::Shaft
-        | BlackoutPhase::Hold(_)
-        | BlackoutPhase::Fade
-        | BlackoutPhase::AwaitBlank
-        | BlackoutPhase::Explosion(_)
-        | BlackoutPhase::Dispatched(_) => Vec::new(),
-    }
-}
-
-fn publish(state: &mut BlackoutState, counts: &mut Counts) {
-    match state.phase {
-        BlackoutPhase::AwaitBlank | BlackoutPhase::Saving(_) => {}
-        BlackoutPhase::Shaft
-        | BlackoutPhase::Hold(_)
-        | BlackoutPhase::Fade
-        | BlackoutPhase::Explosion(_)
-        | BlackoutPhase::Dispatched(_) => {
-            if let WorkPass::Prepared(picture) =
-                core::mem::replace(&mut state.pass, WorkPass::Finished)
-            {
-                state.published = BlackoutPicture {
-                    light: state.light,
-                    timer_sprites: picture.timer_sprites,
-                };
-                counts.finished = counts.finished.counted_up();
-                counts.status_bar_frames = counts.status_bar_frames.counted_up();
+    fn vertical_interval_ended(&mut self) -> Vec<Request> {
+        match self.phase {
+            BlackoutPhase::AwaitBlank => {
+                let route = FlightRoute::ZebesFlight;
+                self.phase = BlackoutPhase::Saving(route);
+                vec![
+                    Request::DisableShaftInterrupts,
+                    Request::PrepareSpriteOnly,
+                    Request::CaptureEscapeSave(route),
+                ]
             }
+            BlackoutPhase::Shaft
+            | BlackoutPhase::Hold(_)
+            | BlackoutPhase::Fade
+            | BlackoutPhase::Saving(_)
+            | BlackoutPhase::Explosion(_)
+            | BlackoutPhase::Dispatched(_) => Vec::new(),
+        }
+    }
+
+    fn save_completed(&mut self) -> Vec<Request> {
+        match self.phase {
+            BlackoutPhase::Saving(route) => {
+                self.shaft = ShaftStage::Cleared;
+                self.timer.activity = TimerActivity::Retired;
+                self.phase = BlackoutPhase::Explosion(route);
+                vec![
+                    Request::FinishSaveWrite,
+                    Request::Music(MusicRequest::stop()),
+                    Request::Effect(EffectOffer::usual(CueId::SamusSilence)),
+                    Request::Effect(EffectOffer::usual(CueId::BackgroundSilence)),
+                    Request::Effect(EffectOffer::new(
+                        CueId::ContactSilence,
+                        EffectOccasion::Blackout,
+                    )),
+                    Request::PrepareStationExplosion(route),
+                ]
+            }
+            BlackoutPhase::Shaft
+            | BlackoutPhase::Hold(_)
+            | BlackoutPhase::Fade
+            | BlackoutPhase::AwaitBlank
+            | BlackoutPhase::Explosion(_)
+            | BlackoutPhase::Dispatched(_) => Vec::new(),
+        }
+    }
+
+    fn publish(&mut self, counts: &mut Counts) {
+        match self.phase {
+            BlackoutPhase::AwaitBlank | BlackoutPhase::Saving(_) => return,
+            BlackoutPhase::Shaft
+            | BlackoutPhase::Hold(_)
+            | BlackoutPhase::Fade
+            | BlackoutPhase::Explosion(_)
+            | BlackoutPhase::Dispatched(_) => {}
+        }
+        if let WorkPass::Prepared(picture) = core::mem::replace(&mut self.pass, WorkPass::Finished)
+        {
+            self.published = BlackoutPicture {
+                light: self.light,
+                timer_sprites: picture.timer_sprites,
+            };
+            counts.published();
+        }
+    }
+
+    fn dispatch(
+        &mut self,
+        finished: FinishedPasses,
+        route: FlightRoute,
+        language: Language,
+    ) -> DepartureHandoff {
+        self.phase = BlackoutPhase::Dispatched(route);
+        DepartureHandoff {
+            finished,
+            subtitles: subtitles(language),
+            destination: destination(route),
+            sprites: self.published.timer_sprites.clone(),
         }
     }
 }
 
-fn dispatch(
-    state: &mut BlackoutState,
-    finished: FinishedPasses,
-    route: FlightRoute,
-    language: Language,
-) -> DepartureHandoff {
-    state.phase = BlackoutPhase::Dispatched(route);
-    DepartureHandoff {
-        finished,
-        subtitles: subtitles(language),
-        destination: destination(route),
-        sprites: state.published.timer_sprites.clone(),
+impl Counts {
+    const fn published(&mut self) {
+        self.finished = self.finished.counted_up();
+        self.status_bar_frames = self.status_bar_frames.counted_up();
     }
 }
 
