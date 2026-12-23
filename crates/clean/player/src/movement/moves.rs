@@ -115,7 +115,7 @@ impl Samus {
         let mut made = MovesMade::still(*self);
         self.vertical.end_rise(situation.doing, t.frame.pad);
         let stop = if self.rides_the_elevator(t.frame) {
-            self.ride_down(&mut made, t)?;
+            let _ = self.vertical_step(t.rules.elevator_descent, &mut made.travelled, t)?;
             None
         } else if self.pose.facing == Facing::Screen {
             None
@@ -381,18 +381,6 @@ impl Samus {
             met: self.vertical.end_move(course, travel, footing),
             floor_stop,
         })
-    }
-
-    fn ride_down<W: World>(
-        &mut self,
-        made: &mut MovesMade,
-        t: &mut MovementTurn<W>,
-    ) -> Asked<(), W> {
-        let descent = t.rules.elevator_descent;
-        let moved = self.move_up_or_down(descent, t)?;
-        made.travelled[vertical_heading(descent)] = moved.accepted;
-        self.take_result(&moved);
-        Ok(())
     }
 
     fn move_up_or_down<W: World>(&mut self, by: Fixed, t: &mut MovementTurn<W>) -> Asked<Moved, W> {
