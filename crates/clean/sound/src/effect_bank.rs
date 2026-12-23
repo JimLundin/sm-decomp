@@ -205,6 +205,11 @@ impl CueRows {
 #[serde(try_from = "Vec<EffectBankRow>", into = "Vec<EffectBankRow>")]
 pub struct EffectBank(Arc<BTreeMap<CueId, CueRows>>);
 
+pub(crate) struct OfferRule {
+    pub(crate) group: SoundGroup,
+    pub(crate) allowance: CueAllowance,
+}
+
 impl EffectBank {
     pub fn new(rows: impl IntoIterator<Item = EffectBankRow>) -> Result<Self, EffectBankError> {
         let mut cues = BTreeMap::new();
@@ -250,12 +255,20 @@ impl EffectBank {
     }
 
     pub fn resolve(&self, offer: EffectOffer) -> Result<(SoundGroup, CueAllowance), EffectRefusal> {
+        let OfferRule { group, allowance } = self.offer_rule(offer)?;
+        Ok((group, allowance))
+    }
+
+    pub(crate) fn offer_rule(&self, offer: EffectOffer) -> Result<OfferRule, EffectRefusal> {
         let rows = self.0.get(&offer.cue).ok_or(EffectRefusal::UnknownCue)?;
-        let allowance = rows
+        let &allowance = rows
             .allowances
             .get(&offer.occasion)
             .ok_or(EffectRefusal::UnknownOccasion)?;
-        Ok((rows.queue, *allowance))
+        Ok(OfferRule {
+            group: rows.queue,
+            allowance,
+        })
     }
 }
 

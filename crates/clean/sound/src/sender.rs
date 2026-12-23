@@ -1,5 +1,6 @@
 use crate::effect_bank::{
-    CueAllowance, CueId, EffectBank, EffectOccasion, EffectOffer, EffectRefusal, SoundGroup,
+    CueAllowance, CueId, EffectBank, EffectOccasion, EffectOffer, EffectRefusal, OfferRule,
+    SoundGroup,
 };
 use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
@@ -153,20 +154,51 @@ impl TryFrom<VecDeque<CueId>> for CueQueue {
 }
 
 impl From<CueQueue> for VecDeque<CueId> {
-    fn from(queue: CueQueue) -> Self {
-        queue.0
+    fn from(CueQueue(cues): CueQueue) -> Self {
+        cues
     }
 }
 
 impl CueQueue {
     #[must_use]
     pub const fn cues(&self) -> &VecDeque<CueId> {
-        &self.0
+        let Self(cues) = self;
+        cues
     }
 
     #[must_use]
     pub fn waiting(&self) -> SoundsWaiting {
-        waiting_count(self.0.len()).unwrap_or(SoundsWaiting::FULL)
+        waiting_count(self.cues().len()).unwrap_or(SoundsWaiting::FULL)
+    }
+}
+
+impl OfferRule {
+    fn receive(
+        self,
+        pending: &mut CueQueue,
+        offer: EffectOffer,
+        current: OfferCurrent,
+    ) -> EffectOfferResult {
+        let Self {
+            group: queue,
+            allowance,
+        } = self;
+        let waiting = pending.waiting();
+        let permission = current.permission();
+        let result = EffectDisposition::decide(waiting, allowance, permission);
+        if result == EffectDisposition::Joined {
+            let CueQueue(cues) = pending;
+            cues.push_back(offer.cue);
+        }
+        EffectOfferResult {
+            cue: offer.cue,
+            occasion: offer.occasion,
+            queue,
+            allowance,
+            waiting,
+            permission,
+            result,
+        }
     }
 }
 
@@ -334,23 +366,9 @@ impl SenderCheckpoint {
         offer: EffectOffer,
         current: OfferCurrent,
     ) -> Result<EffectOfferResult, EffectRefusal> {
-        let (queue, allowance) = bank.resolve(offer)?;
-        let pending = &mut self.senders[queue].queue;
-        let waiting = pending.waiting();
-        let permission = current.permission();
-        let result = EffectDisposition::decide(waiting, allowance, permission);
-        if result == EffectDisposition::Joined {
-            pending.0.push_back(offer.cue);
-        }
-        Ok(EffectOfferResult {
-            cue: offer.cue,
-            occasion: offer.occasion,
-            queue,
-            allowance,
-            waiting,
-            permission,
-            result,
-        })
+        let rule = bank.offer_rule(offer)?;
+        let pending = &mut self.senders[rule.group].queue;
+        Ok(rule.receive(pending, offer, current))
     }
 
     fn serve(&mut self, group: SoundGroup, reply: Request) -> Option<Request> {
