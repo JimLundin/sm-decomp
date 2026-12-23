@@ -41,6 +41,11 @@ impl WrappingTimer {
         self.0 = self.0.wrapping_sub(1);
         self.0 == 0
     }
+
+    #[must_use]
+    pub const fn counter_word(self) -> u16 {
+        self.0
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

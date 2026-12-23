@@ -1195,13 +1195,14 @@ fn picture_for(
         return None;
     }
     if impact && matches!(view, DrawView::Normal(_)) && !screen.within_impact_width() {
-        return None;
+        None
+    } else {
+        Some(PictureIntent {
+            slot,
+            picture,
+            screen,
+        })
     }
-    Some(PictureIntent {
-        slot,
-        picture,
-        screen,
-    })
 }
 
 #[cfg(test)]

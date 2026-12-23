@@ -1071,9 +1071,9 @@ fn intro_shot_value(slot: ShotSlot, projectile: &ShotState) -> Option<IntroShotR
         x: Some(b.position.x.0),
         y: Some(b.position.y.0),
         speed: Some(b.speed.x.0),
-        trail: Some(b.trail.0),
+        trail: Some(b.trail.counter_word()),
         damage: Some(b.damage.get()),
-        hold: Some(b.remaining_hold.0),
+        hold: Some(b.remaining_hold.counter_word()),
         next_frame: Some(b.next_frame.index()),
         radius: Some(pair(b.radius).map(|v| v.0)),
         picture: b.picture,
@@ -1117,7 +1117,7 @@ fn exhaust_age(puff: &ExhaustPuff, frames: &[ExhaustFrame]) -> i64 {
         .take(puff.next_frame.index())
         .map(|f| i64::from(f.hold.get()))
         .fold(0_i64, i64::wrapping_add);
-    held.wrapping_sub(i64::from(puff.remaining_hold.0))
+    held.wrapping_sub(i64::from(puff.remaining_hold.counter_word()))
 }
 fn plume_frames(missile: &MissileContent) -> &[ExhaustFrame] {
     &missile.exhaust[&PLUME].frames
@@ -1335,7 +1335,7 @@ fn intro_outcome(
     IntroUpdateAfter {
         ammo: None,
         cooldown: Some(s.cooldown.0),
-        count: Some(s.count.0),
+        count: Some(s.count.active_shots()),
         debit: Some(debit),
         protection: Some(protection),
         sounds: Some(sounds),
@@ -1518,9 +1518,9 @@ fn body_value(b: &ShotBody) -> BodyRecord {
         speed: Some(pair(b.speed).map(|v| v.0.cast_unsigned())),
         radius: Some(pair(b.radius).map(|v| v.0)),
         damage: Some(b.damage.get()),
-        trail: Some(b.trail.0),
+        trail: Some(b.trail.counter_word()),
         clip: Some(b.clip),
-        remaining: Some(b.remaining_hold.0),
+        remaining: Some(b.remaining_hold.counter_word()),
         next: Some(b.next_frame.index()),
         picture: b.picture,
         appearance: b.trail_appearance,
@@ -1555,7 +1555,7 @@ fn shot_value(s: &ShotState) -> ShotRecord {
             consumed: None,
             retained_fraction: Some(pair(*retained_fraction).map(|v| v.0)),
             body: BodyRecord {
-                trail: Some(trail.0),
+                trail: Some(trail.counter_word()),
                 ..BodyRecord::default()
             },
         },
@@ -1576,7 +1576,7 @@ fn shot_value(s: &ShotState) -> ShotRecord {
 fn state_value(s: &State) -> StateRecord {
     StateRecord {
         cooldown: s.cooldown.0,
-        count: s.count.0,
+        count: s.count.active_shots(),
         slots: s.slots.values().map(shot_value).collect(),
     }
 }
@@ -1945,7 +1945,7 @@ fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
     let out = SpawnAfter {
         launch: Some(CannonLaunch::NoShot),
         cooldown: Some(state.cooldown.0),
-        count: Some(state.count.0),
+        count: Some(state.count.active_shots()),
         ..SpawnAfter::default()
     };
     let Some(s) = spawned else {
@@ -1974,9 +1974,9 @@ fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
         } else {
             PendingAimUse::Unused
         }),
-        trail: Some(b.trail.0),
+        trail: Some(b.trail.counter_word()),
         damage: Some(b.damage.get()),
-        remaining: Some(b.remaining_hold.0),
+        remaining: Some(b.remaining_hold.counter_word()),
         next: Some(b.next_frame.index()),
         radius: Some(pair(b.radius).map(|v| v.0)),
         fire_sound: Some(
@@ -2188,7 +2188,7 @@ fn trail(r: &BodyRecord, rules: Rules) -> Result<TrailAfter, String> {
     let mut events = Vec::new();
     update_trail(&mut b, ShotSlot::Slot0, rules, &mut events);
     Ok(TrailAfter {
-        trail: Some(b.trail.0),
+        trail: Some(b.trail.counter_word()),
         publication: Some(if events.is_empty() {
             TrailPublication::Waiting
         } else {
@@ -2243,8 +2243,8 @@ fn ending(r: &EndBefore, operation: Ending) -> Result<EndAfter, String> {
         }
     );
     let actual_trail = match current {
-        ShotState::Free { trail, .. } => trail.0,
-        ShotState::Flying { body, .. } | ShotState::Impact { body } => body.trail.0,
+        ShotState::Free { trail, .. } => trail.counter_word(),
+        ShotState::Flying { body, .. } | ShotState::Impact { body } => body.trail.counter_word(),
     };
     Ok(EndAfter {
         phase: Some(phase(current)),
@@ -2253,7 +2253,7 @@ fn ending(r: &EndBefore, operation: Ending) -> Result<EndAfter, String> {
         } else {
             ShotConsumption::Available
         }),
-        count: Some(s.count.0),
+        count: Some(s.count.active_shots()),
         trail: Some(actual_trail),
     })
 }
