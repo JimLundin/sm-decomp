@@ -791,17 +791,54 @@ fn check_fill(index: u32, region: &str, bytes: &[u8], expected: Fill) -> Result<
     }
 }
 
+struct MemorySample {
+    region: &'static str,
+    expected: Fill,
+}
+
+const MEMORY_SAMPLES: &[MemorySample] = &[
+    MemorySample {
+        region: "vram",
+        expected: Fill {
+            size: 0x10000,
+            byte: 2,
+        },
+    },
+    MemorySample {
+        region: "cgram",
+        expected: Fill {
+            size: 0x200,
+            byte: 3,
+        },
+    },
+    MemorySample {
+        region: "oam",
+        expected: Fill {
+            size: 0x220,
+            byte: 4,
+        },
+    },
+    MemorySample {
+        region: "sram",
+        expected: Fill {
+            size: 0x2000,
+            byte: 5,
+        },
+    },
+    MemorySample {
+        region: "apuram",
+        expected: Fill {
+            size: 0x10000,
+            byte: 6,
+        },
+    },
+];
+
 fn check_seed_memories(directory: &Path, index: u32) -> Result<(), String> {
-    for (region, size, fill) in [
-        ("vram", 0x10000, 2),
-        ("cgram", 0x200, 3),
-        ("oam", 0x220, 4),
-        ("sram", 0x2000, 5),
-        ("apuram", 0x10000, 6),
-    ] {
+    for &MemorySample { region, expected } in MEMORY_SAMPLES {
         let sample = directory.join(format!("{index:04}-DD58-{region}.bin"));
         let bytes = std::fs::read(sample).unwrap();
-        check_fill(index, region, &bytes, Fill { size, byte: fill })?;
+        check_fill(index, region, &bytes, expected)?;
     }
     Ok(())
 }
