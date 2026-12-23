@@ -4,36 +4,50 @@ use types::Set;
 
 use crate::menu::{self, CursorStep, MenuAction};
 
-pub(crate) trait CursorRing: Copy + PartialEq + 'static {
-    const TOP_TO_BOTTOM: &[Self];
-}
+const OPTIONS: &[OptionsItem] = &[
+    OptionsItem::StartGame,
+    OptionsItem::EnglishText,
+    OptionsItem::JapaneseText,
+    OptionsItem::ControllerSettings,
+    OptionsItem::SpecialSettings,
+];
 
-impl CursorRing for OptionsItem {
-    const TOP_TO_BOTTOM: &[Self] = &[
-        Self::StartGame,
-        Self::EnglishText,
-        Self::JapaneseText,
-        Self::ControllerSettings,
-        Self::SpecialSettings,
-    ];
-}
+const SPECIAL: &[SpecialItem] = &[
+    SpecialItem::WeaponReset,
+    SpecialItem::Moonwalk,
+    SpecialItem::End,
+];
 
-impl CursorRing for SpecialItem {
-    const TOP_TO_BOTTOM: &[Self] = &[Self::WeaponReset, Self::Moonwalk, Self::End];
-}
-
-pub(crate) fn moved<I: CursorRing>(
-    cursor: I,
+pub(crate) fn options(
+    cursor: OptionsItem,
     actions: Set<MenuAction>,
     sounds: &mut Vec<EffectOffer>,
-) -> I {
+) -> OptionsItem {
+    let Some(direction) = step(actions, sounds) else {
+        return cursor;
+    };
+    menu::neighbour(OPTIONS, cursor, direction)
+}
+
+pub(crate) fn special(
+    cursor: SpecialItem,
+    actions: Set<MenuAction>,
+    sounds: &mut Vec<EffectOffer>,
+) -> SpecialItem {
+    let Some(direction) = step(actions, sounds) else {
+        return cursor;
+    };
+    menu::neighbour(SPECIAL, cursor, direction)
+}
+
+fn step(actions: Set<MenuAction>, sounds: &mut Vec<EffectOffer>) -> Option<CursorStep> {
     let step = if actions.contains(MenuAction::Up) {
         CursorStep::Up
     } else if actions.contains(MenuAction::Down) {
         CursorStep::Down
     } else {
-        return cursor;
+        return None;
     };
     sounds.push(EffectOffer::usual(CueId::MenuCursor));
-    menu::neighbour(I::TOP_TO_BOTTOM, cursor, step)
+    Some(step)
 }

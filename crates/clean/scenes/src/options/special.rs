@@ -13,7 +13,7 @@ pub(crate) fn special_settings(
     settings: &mut Settings,
     sounds: &mut Vec<EffectOffer>,
 ) -> OptionsStage {
-    let moved = cursor::moved(cursor, actions, sounds);
+    let moved = cursor::special(cursor, actions, sounds);
     let switches = actions.contains(MenuAction::Choose) || actions.contains(MenuAction::Sideways);
     if !actions.contains(MenuAction::Back) && !switches {
         return OptionsStage::Special(moved);

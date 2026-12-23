@@ -17,7 +17,7 @@ pub(crate) fn choose(
     let OptionsStage::Choosing(cursor) = state.stage else {
         return state.stage;
     };
-    let moved = cursor::moved(cursor, actions, sounds);
+    let moved = cursor::options(cursor, actions, sounds);
     if actions.contains(MenuAction::Back) {
         return OptionsStage::Returning(moved);
     }
