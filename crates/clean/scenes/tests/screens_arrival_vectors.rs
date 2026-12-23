@@ -392,10 +392,10 @@ fn run_begins(vector: &Vector, begins: &BeginsRow) -> Vec<String> {
 }
 
 fn run_frame(vector: &Vector, mut state: ArrivalState) -> Vec<String> {
-    let mut rules = Rules::REFERENCE;
-    if let Some(row) = vector.rules.as_ref() {
-        rules.rhythm = row.rhythm;
-    }
+    let rules = match vector.rules.as_ref() {
+        Some(row) => Rules { rhythm: row.rhythm },
+        None => Rules::REFERENCE,
+    };
     let inputs = vector.inputs.as_ref();
     let suit = inputs
         .and_then(|row| row.suit)
