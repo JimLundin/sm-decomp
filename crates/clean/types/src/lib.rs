@@ -580,9 +580,7 @@ impl<K: Enum> Set<K> {
 
     #[must_use]
     pub fn intersects(&self, other: &Self) -> bool {
-        self.0
-            .iter()
-            .any(|(key, &state)| state == Membership::Present && other.contains(key))
+        self.members().any(|member| other.contains(member))
     }
 
     #[must_use]
@@ -595,10 +593,10 @@ impl<K: Enum> Set<K> {
     }
 
     pub fn members(&self) -> impl Iterator<Item = K> + '_ {
-        self.0
-            .iter()
-            .filter(|(_, member)| **member == Membership::Present)
-            .map(|(key, _)| key)
+        self.0.iter().filter_map(|(key, &member)| match member {
+            Membership::Present => Some(key),
+            Membership::Absent => None,
+        })
     }
 }
 
