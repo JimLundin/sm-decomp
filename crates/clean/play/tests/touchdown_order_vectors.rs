@@ -134,10 +134,10 @@ fn completed_figure() -> Figure {
     }
 }
 
-fn offers(case: ContactCase) -> &'static [EffectOffer] {
+const fn offers(case: ContactCase) -> Option<EffectOffer> {
     match case {
-        ContactCase::Land | ContactCase::Refused => &[LANDING],
-        ContactCase::Empty => &[],
+        ContactCase::Land | ContactCase::Refused => Some(LANDING),
+        ContactCase::Empty => None,
     }
 }
 
@@ -172,8 +172,9 @@ fn the_fixture_tells_the_before_figure_from_the_completed_one() {
 fn each_touchdown_visits_contact_then_landing_graphics_with_its_values() {
     for row in vectors() {
         let id = &row.id;
+        let offered = offers(row.contact);
         let publication = TouchdownPublication {
-            offers: offers(row.contact),
+            offers: offered.as_slice(),
             moves: moves(row.graphics),
             completed: completed_figure(),
         };
