@@ -502,7 +502,7 @@ impl Video {
 
     #[must_use]
     pub(crate) const fn valid_image(&self) -> bool {
-        self.batch.valid_cursor()
+        self.batch.is_cursor_admitted()
     }
 
     #[must_use]

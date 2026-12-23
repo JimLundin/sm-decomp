@@ -37,7 +37,7 @@ impl NmiBatch {
         self.append_sprite_writes(&group)
     }
 
-    pub(crate) const fn valid_cursor(&self) -> bool {
+    pub(crate) const fn is_cursor_admitted(&self) -> bool {
         SlotsUsed::restore(Rules::REFERENCE, self.sprites.0).is_ok()
     }
 
