@@ -151,8 +151,10 @@ fn exact_receipt_metadata_and_observation_atoms_are_required() {
             .passed_cases,
         1
     );
-    let mut forged = result.clone();
-    forged.kind = crate::replay::index::CaseKind::Integrated;
+    let forged = CaseResult {
+        kind: crate::replay::index::CaseKind::Integrated,
+        ..result.clone()
+    };
     assert!(matches!(
         baseline.check(&snapshot, &[forged]),
         Err(BaselineFault::Metadata(_))
@@ -165,14 +167,23 @@ fn exact_receipt_metadata_and_observation_atoms_are_required() {
     ));
     let validated = baseline.validated(&snapshot).unwrap();
     let selected = std::slice::from_ref(&result.id);
-    let mut invalid = result.clone();
-    invalid.counts.outputs = 3;
+    let base = result.clone();
+    let counts = base.counts;
+    let invalid = CaseResult {
+        counts: Counts {
+            outputs: 3,
+            ..counts
+        },
+        ..base
+    };
     assert_eq!(
         validated.check_selected(selected, &[invalid]),
         Err(BaselineFault::Counts(result.id.clone()))
     );
-    let mut inconsistent = result.clone();
-    inconsistent.outcome = Outcome::CheckpointFailure { cut: 156 };
+    let inconsistent = CaseResult {
+        outcome: Outcome::CheckpointFailure { cut: 156 },
+        ..result.clone()
+    };
     assert_eq!(
         validated.check_selected(selected, &[inconsistent]),
         Err(BaselineFault::Result(result.id.clone()))
