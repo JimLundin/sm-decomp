@@ -250,14 +250,21 @@ fn update(sheet: WarningSheet, patch: &SheetPatch) -> WarningArtUpdate<'_, Tile>
 }
 
 fn positioned_line(line: &Line) -> Option<Vec<PositionedGlyph>> {
+    let Place {
+        column,
+        row: first_row,
+    } = line.first;
+    let first_column = u16::from(column);
+    let row = u16::from(first_row);
     line.cells
         .iter()
         .enumerate()
         .map(|(offset, &glyph)| {
-            let mut cell = position(line.first);
-            cell.x = cell.x.checked_add(u16::try_from(offset).ok()?)?;
             Some(PositionedGlyph {
-                cell,
+                cell: Pair {
+                    x: first_column.checked_add(u16::try_from(offset).ok()?)?,
+                    y: row,
+                },
                 glyph: glyph.look()?,
             })
         })
@@ -266,11 +273,4 @@ fn positioned_line(line: &Line) -> Option<Vec<PositionedGlyph>> {
 
 const fn cell(look: Look, palette: u8) -> Cell {
     Cell::from_look(look, PaletteRow(palette), BackgroundPriority::Front)
-}
-
-fn position(place: Place) -> Pair<u16> {
-    Pair {
-        x: u16::from(place.column),
-        y: u16::from(place.row),
-    }
 }
