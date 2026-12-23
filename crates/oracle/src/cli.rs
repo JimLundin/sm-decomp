@@ -732,22 +732,22 @@ fn report_change(
     Ok(())
 }
 
+struct WatchedWord {
+    address: usize,
+    previous: Option<u16>,
+}
+
 struct CorpusWatch {
     frame: u64,
-    last: Vec<Option<u16>>,
+    words: Vec<WatchedWord>,
     cached: Option<crate::cache::Writer>,
 }
 
 impl CorpusWatch {
-    fn record(
-        &mut self,
-        id: &str,
-        addresses: &[usize],
-        record: &FrameRecord,
-    ) -> Result<(), String> {
+    fn record(&mut self, id: &str, record: &FrameRecord) -> Result<(), String> {
         let Self {
             frame,
-            last,
+            words,
             cached,
         } = self;
         if let Some(writer) = cached {
@@ -761,9 +761,9 @@ impl CorpusWatch {
                 hit.pc, hit.beam.v, hit.beam.h
             ))?;
         }
-        for (&address, prior) in addresses.iter().zip(last) {
-            let value = word(&record.wram, address)?;
-            report_change((id, *frame), address, prior.replace(value), value)?;
+        for WatchedWord { address, previous } in words {
+            let value = word(&record.wram, *address)?;
+            report_change((id, *frame), *address, previous.replace(value), value)?;
         }
         *frame = frame.strict_add(1);
         Ok(())
@@ -898,11 +898,17 @@ fn corpus(arguments: &[String]) -> Result<i32, requests::RequestError> {
             .transpose()?;
         let mut watch = CorpusWatch {
             frame: 0,
-            last: vec![None; watched.len()],
+            words: watched
+                .iter()
+                .map(|&address| WatchedWord {
+                    address,
+                    previous: None,
+                })
+                .collect(),
             cached,
         };
         let run = match crate::corpus::run_row_with(&image, &sources, &observing, &mut |record| {
-            watch.record(id, &watched, record)
+            watch.record(id, record)
         }) {
             Ok(run) => run,
             Err(crate::corpus::RowError::Observation(error)) => return Err(error.into()),
