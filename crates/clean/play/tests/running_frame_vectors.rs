@@ -263,6 +263,19 @@ struct Clips {
 }
 
 impl Clips {
+    fn content<'a>(
+        &'a self,
+        movement: &'a Floor,
+        rules: &'a MovementRules,
+    ) -> PlayerContent<'a, Floor, Self> {
+        PlayerContent {
+            movement,
+            appearance: self,
+            movement_rules: rules,
+            appearance_rules: &AppearanceRules::VANILLA,
+        }
+    }
+
     fn of(stride: Option<Clip>) -> Self {
         let pace = || Pace(Vec::from([hold(3), hold(3)]));
         let black = RowColours([Colour::BLACK; 16]);
@@ -334,19 +347,13 @@ fn running_right() -> PlayerFrame {
 
 fn player<'a>(
     state: &'a State,
-    clips: &'a Clips,
-    rules: &'a MovementRules,
-    (floor, world): (&'a Floor, &'a tilemap::RoomWorld<'a>),
+    world: &'a tilemap::RoomWorld<'a>,
+    content: PlayerContent<'a, Floor, Clips>,
 ) -> Player<'a, tilemap::RoomWorld<'a>, Floor, Clips> {
     Player {
         state,
         world,
-        content: PlayerContent {
-            movement: floor,
-            appearance: clips,
-            movement_rules: rules,
-            appearance_rules: &AppearanceRules::VANILLA,
-        },
+        content,
     }
 }
 
@@ -382,7 +389,7 @@ fn reported(state: &State, early: Position, completed: Position) -> PlayerReport
     let clips = Clips::striding();
     let rules = MovementRules::default();
     let floor = Floor::new(None);
-    let mut report = player(state, &clips, &rules, (&floor, &floor.world()))
+    let mut report = player(state, &floor.world(), clips.content(&floor, &rules))
         .turn(&running_right(), BoostSound::Observed(SoundsWaiting::NONE))
         .expect("expected her turn on open floor");
     report.samus.position = completed;
@@ -464,7 +471,7 @@ fn a_refused_player_candidate_supplies_nothing() {
         let world = floor.world();
         let frame = RunningFrame {
             player: CountedPlayerTurn {
-                turn: player(&state, &clips, &rules, (&floor, &world)),
+                turn: player(&state, &world, clips.content(&floor, &rules)),
                 player_turns: &mut player_turns,
             },
             map: row.map,
@@ -489,13 +496,13 @@ fn the_real_player_turn_gives_the_appearance_candidate() {
         let inputs = running_right();
         let floor = Floor::new(None);
         let world = floor.world();
-        let expected = player(&state, &clips, &rules, (&floor, &world))
+        let expected = player(&state, &world, clips.content(&floor, &rules))
             .turn(&inputs, BoostSound::Observed(SoundsWaiting::NONE))
             .unwrap();
         let mut player_turns = 0;
         let frame = RunningFrame {
             player: CountedPlayerTurn {
-                turn: player(&state, &clips, &rules, (&floor, &world)),
+                turn: player(&state, &world, clips.content(&floor, &rules)),
                 player_turns: &mut player_turns,
             },
             map,
@@ -588,7 +595,7 @@ fn touchdown_and_drawing_keep_separate_spin_end_allowances() {
             ..running_right()
         };
 
-        let landing = player(&state, &clips, &rules, (&platform, &platform.world()))
+        let landing = player(&state, &platform.world(), clips.content(&platform, &rules))
             .turn(&inputs, BoostSound::Observed(SoundsWaiting::NONE))
             .unwrap();
         let movement = landing.outcome.as_ref().unwrap();
@@ -627,7 +634,7 @@ fn touchdown_and_drawing_keep_separate_spin_end_allowances() {
             pressed: types::button::SHOOT,
             ..inputs
         };
-        let airborne = player(&state, &clips, &rules, (&air, &air.world()))
+        let airborne = player(&state, &air.world(), clips.content(&air, &rules))
             .turn(&unspin, BoostSound::Observed(SoundsWaiting::NONE))
             .unwrap();
         let airborne_motion = airborne.outcome.as_ref().unwrap();
@@ -702,7 +709,7 @@ fn running_frame_uses_the_measured_count_or_the_queue_at_the_boost_offer() {
     state.appearance.animation.laps_left = LapsLeft::WithBooster(Laps::ONE);
     state.appearance.animation.progress = ClipProgress::new(contact, Frames::LAST);
     let frame = || RunningFrame {
-        player: player(&state, &clips, &rules, (&floor, &world)),
+        player: player(&state, &world, clips.content(&floor, &rules)),
         map: EarlyMiniMap::Absent,
     };
     let inputs = PlayerFrame {
