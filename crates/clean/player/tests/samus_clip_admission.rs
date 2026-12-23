@@ -3,8 +3,8 @@
 use enum_map::EnumMap;
 use player::State;
 use player::appearance::{
-    AppearanceProgram, BoostStage, Branch, Clip, ClipMarks, ClipProgress, Control, Figure, Frames,
-    Hold, MountedFrame, Pace, Paces, Step,
+    Appearance, AppearanceProgram, BoostStage, Branch, Clip, ClipMarks, ClipProgress, Control,
+    Figure, Frames, Hold, MountedFrame, Pace, Paces, Step,
 };
 use player::pose::{Action, Aim, Body, Gun, LandedFrom, Legs, Pose, Sprite};
 use types::program::{Program, Step as Row, StepIndex, Times};
@@ -250,9 +250,17 @@ fn the_report_uses_one_look_for_the_selected_figure_and_step() {
         x: types::ZERO,
         y: types::ZERO,
     };
-    let mut state = State::appears(position, Facing::Right, WholeEnergy::ZERO);
-    state.figure = BASE;
-    state.appearance.animation.progress = ClipProgress::new(Step::SECOND, Frames::NONE);
+    let base = State::appears(position, Facing::Right, WholeEnergy::ZERO);
+    let appearance = base.appearance;
+    let progress = ClipProgress::new(Step::SECOND, Frames::NONE);
+    let state = State {
+        figure: BASE,
+        appearance: Appearance {
+            animation: appearance.animation.with_progress(progress),
+            ..appearance
+        },
+        ..base
+    };
     let report = state.held();
     let look = report.body_look();
     assert_eq!(look.figure, BASE);

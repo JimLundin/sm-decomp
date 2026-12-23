@@ -174,10 +174,12 @@ impl StationEffectVector {
             picture: row.show.as_ref().map(|show| show.picture(content)),
             baby: self.baby.as_ref().unwrap().admitted(&content.baby_program),
             flight_tail: self.tail.as_ref().map(|seed| {
-                let mut tail = FlightTail::comes_loose(position);
-                tail.pace = swing_pace(seed.pace);
-                tail.swish = seed.swish;
-                tail
+                let base = FlightTail::comes_loose(position);
+                FlightTail {
+                    pace: swing_pace(seed.pace),
+                    swish: seed.swish,
+                    ..base
+                }
             }),
             ..CeresRidley::place(RidleyOutcome::Undefeated)
                 .unwrap()

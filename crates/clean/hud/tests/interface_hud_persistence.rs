@@ -103,10 +103,17 @@ fn complete_state_round_trips_all_selection_and_power_cases() {
     }
     for selection in cases {
         for mini_map in [MiniMapPower::On, MiniMapPower::Off] {
-            let mut control = state();
-            control.selection = selection;
-            control.mini_map = mini_map;
-            control.shown.highlighted = selection.item();
+            let base = state();
+            let shown = base.shown;
+            let control = HudState {
+                selection,
+                mini_map,
+                shown: Shown {
+                    highlighted: selection.item(),
+                    ..shown
+                },
+                ..base
+            };
             assert_eq!(restore(control.clone()), control);
         }
     }
