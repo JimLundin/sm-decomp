@@ -271,7 +271,12 @@ fn play_her_clip(
     playing: &ClipPlay<'_>,
     sound: &mut BoostSound<'_>,
 ) -> Result<(Animation, Option<EffectOffer>), EffectRefusal> {
-    let (inputs, clip, rules) = (playing.inputs, playing.clip, playing.rules);
+    let &ClipPlay {
+        inputs,
+        clip,
+        rules,
+        ..
+    } = playing;
     let begun = dash_began(animation, inputs, rules);
     let progress = standing_restart(begun.progress, inputs, rules);
     let wall_ready = wall_jump_ready(progress, inputs, clip);

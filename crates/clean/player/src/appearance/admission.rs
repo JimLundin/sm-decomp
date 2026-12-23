@@ -11,7 +11,7 @@ const LONGEST_CLIP: usize = 256;
 impl Clip {
     #[must_use]
     pub fn admits(&self, figure: Figure, paces: &Paces) -> bool {
-        let rows = &self.program().0;
+        let rows = self.program().steps();
         (SHORTEST_CLIP..=LONGEST_CLIP).contains(&rows.len())
             && self.shows_at(Step::FIRST)
             && matches!(rows.last(), Some(program::Step::Family(_)))

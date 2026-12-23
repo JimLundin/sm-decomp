@@ -36,7 +36,7 @@ impl BodyDraw {
             .pieces
             .iter()
             .map(sprite_piece)
-            .collect::<Option<_>>()?;
+            .collect::<Option<Vec<SpritePiece>>>()?;
         Some(BodySpriteGroup {
             placing: self.placing,
             figure: SpriteFigure::new(pieces, Vec::new())?,
