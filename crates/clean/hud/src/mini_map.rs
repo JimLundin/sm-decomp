@@ -120,13 +120,8 @@ const fn is_diagonal(picture: Picture, diagonal: Picture) -> bool {
     picture.index() % PICTURE_NUMBER_MODULUS == diagonal.index() % PICTURE_NUMBER_MODULUS
 }
 
-fn window() -> impl Iterator<Item = (Place, Place)> {
-    ROWS.into_iter().flat_map(|y| {
-        COLUMNS.map(|x| {
-            let offset = at(x, y);
-            (plus(HER_CELL, offset), offset)
-        })
-    })
+fn window_offsets() -> impl Iterator<Item = Place> {
+    ROWS.into_iter().flat_map(|y| COLUMNS.map(|x| at(x, y)))
 }
 
 fn preview_cells(preview: &OpeningPreview) -> impl Iterator<Item = (Place, PreviewCell)> {
@@ -173,7 +168,8 @@ impl HudState {
         let her = screen_cell(inputs.room.cell, her_screen(inputs.position));
         self.explored.insert(her);
         let reading = reading(her.x);
-        for (place, offset) in window() {
+        for offset in window_offsets() {
+            let place = plus(HER_CELL, offset);
             let cell =
                 self.window_cell(content, inputs.map_collected, reading.at(plus(her, offset)));
             self.grid.set(place, cell.tile(content.look.pictures));
@@ -208,8 +204,11 @@ impl HudState {
     }
 
     pub fn boss_blanks_the_map(&mut self, look: HudLook<'_>, boss: Boss, room: Place) {
-        for (place, _) in window() {
-            self.grid.set(place, WindowCell::Blank.tile(look.pictures));
+        for offset in window_offsets() {
+            self.grid.set(
+                plus(HER_CELL, offset),
+                WindowCell::Blank.tile(look.pictures),
+            );
         }
         for &screen in &look.rules.boss_screens[boss] {
             self.explored.insert(screen_cell(room, screen));
