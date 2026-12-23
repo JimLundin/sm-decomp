@@ -5,6 +5,7 @@ use render::budget;
 use sound::MusicReply;
 
 use super::report::{ExplosionRefusal, ExplosionReport};
+use crate::explosion::draws::FrameDraws;
 use crate::explosion::events::SceneEvent;
 use crate::explosion::{bursts, departure, opening, sky, station};
 use crate::hold::Rules;
@@ -43,15 +44,17 @@ impl Explosion<'_> {
         let state = &mut station.scene;
         let mut next = state.clone();
         let events = apply_stage(&mut next, music, self.scene, self.rules);
-        let (draws, picture) = if pictures_run(state.stage, next.stage) {
+        let FrameDraws { draws, picture } = if pictures_run(state.stage, next.stage) {
             sky::advance(&mut next, &self.scene.sky);
             bursts::launch_scheduled(&mut next, self.scene.pivot);
             bursts::update(&mut next.bursts, &self.scene.tracks);
             bursts::validate(&next.bursts, Some(&self.scene.tracks))?;
-            let (draws, picture) = self.scene.publish_picture(&next, self.sprite_budget)?;
-            (draws, Some(picture))
+            self.scene.publish_picture(&next, self.sprite_budget)?
         } else {
-            (self.scene.describe_admitted_draws(&next)?, None)
+            FrameDraws {
+                draws: self.scene.describe_admitted_draws(&next)?,
+                picture: None,
+            }
         };
         *state = next;
         *finished = finished.counted_on(completed);

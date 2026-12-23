@@ -1,3 +1,5 @@
+use core::iter::once;
+
 use crate::explosion::state::{
     AsteroidField, Burst, ExplosionScene, ExplosionStage, ExplosionState, PictureColours,
     SpriteDrawing,
@@ -13,6 +15,27 @@ use super::report::{
     DrawSubject, ExplosionRefusal, OriginOutsideRows, PublishedPicture, SceneDrawDescription,
 };
 use super::{bursts, sky};
+
+pub(super) struct FrameDraws {
+    pub(super) draws: Vec<SceneDrawDescription>,
+    pub(super) picture: Option<PublishedPicture>,
+}
+
+const LARGE_ASTEROID_RANK: u16 = 0;
+const BURST_RANK: u16 = 1;
+const SMALL_ASTEROID_RANK: u16 = 2;
+const BACKDROP_RANK: u16 = 3;
+
+impl DrawSubject {
+    const fn rank(self) -> SpriteRank {
+        match self {
+            Self::LargeAsteroids => SpriteRank::of::<LARGE_ASTEROID_RANK>(),
+            Self::Burst(_) => SpriteRank::of::<BURST_RANK>(),
+            Self::SmallAsteroids => SpriteRank::of::<SMALL_ASTEROID_RANK>(),
+            Self::Backdrop(_) => SpriteRank::of::<BACKDROP_RANK>(),
+        }
+    }
+}
 
 struct SceneDraw<'scene> {
     subject: DrawSubject,
@@ -38,9 +61,9 @@ impl<'scene> SceneDraw<'scene> {
         })
     }
 
-    const fn request(&self, rank: SpriteRank) -> SpriteDrawRequest<'scene> {
+    const fn request(&self) -> SpriteDrawRequest<'scene> {
         SpriteDrawRequest {
-            rank,
+            rank: self.subject.rank(),
             colours: SpriteColours::Replaced(self.colours.row),
             clip: SpriteClip::Parks,
             ..SpriteDrawRequest::unclipped(
@@ -71,8 +94,7 @@ impl ExplosionScene {
         }
         let mut ordered = state.bursts.clone();
         bursts::sort_frontmost_first(&mut ordered);
-        self.draw_groups(state, &ordered)
-            .flatten()
+        self.draws(state, &ordered)
             .map(|draw| draw.describe())
             .collect()
     }
@@ -81,22 +103,12 @@ impl ExplosionScene {
         &self,
         state: &ExplosionState,
         sprite_budget: budget::Rules,
-    ) -> Result<(Vec<SceneDrawDescription>, PublishedPicture), ExplosionRefusal> {
+    ) -> Result<FrameDraws, ExplosionRefusal> {
         let mut descriptions = Vec::new();
         let mut requests = Vec::new();
-        let ranked =
-            self.draw_groups(state, &state.bursts)
-                .enumerate()
-                .flat_map(|(index, group)| {
-                    let rank = u8::try_from(index)
-                        .ok()
-                        .and_then(SpriteRank::new)
-                        .unwrap_or(SpriteRank::of::<0>());
-                    group.map(move |draw| (draw, rank))
-                });
-        for (draw, rank) in ranked {
+        for draw in self.draws(state, &state.bursts) {
             descriptions.push(draw.describe()?);
-            requests.push(draw.request(rank));
+            requests.push(draw.request());
         }
         let picture = PublishedPicture {
             sprite_frame: sprite::frame(
@@ -106,14 +118,17 @@ impl ExplosionScene {
             ),
             plane: transform(state.pose),
         };
-        Ok((descriptions, picture))
+        Ok(FrameDraws {
+            draws: descriptions,
+            picture: Some(picture),
+        })
     }
 
-    fn draw_groups<'scene>(
+    fn draws<'scene>(
         &'scene self,
         state: &ExplosionState,
         ordered_bursts: &'scene [Burst],
-    ) -> impl Iterator<Item = impl Iterator<Item = SceneDraw<'scene>>> {
+    ) -> impl Iterator<Item = SceneDraw<'scene>> {
         let sky = &self.sky;
         let asteroid = |field: AsteroidField, subject| {
             let content = &sky.asteroids[field];
@@ -129,26 +144,18 @@ impl ExplosionScene {
         };
         let backdrop = sky::backdrop_frame(state.age);
 
-        let shown_burst = |burst: &Burst| self.draw_burst(burst);
         let background = SceneDraw {
             subject: DrawSubject::Backdrop(backdrop),
             drawing: &sky.backdrop.drawings[backdrop],
             place: sky.backdrop.place,
             colours: &sky.palette,
         };
-        let single = |draw| (Some(draw), &[][..]);
-        [
-            single(asteroid(AsteroidField::Large, DrawSubject::LargeAsteroids)),
-            (None, ordered_bursts),
-            single(asteroid(AsteroidField::Small, DrawSubject::SmallAsteroids)),
-            single(background),
-        ]
-        .into_iter()
-        .map(move |(fixed, bursts)| {
-            fixed
-                .into_iter()
-                .chain(bursts.iter().filter_map(shown_burst))
-        })
+        let large = asteroid(AsteroidField::Large, DrawSubject::LargeAsteroids);
+        let small = asteroid(AsteroidField::Small, DrawSubject::SmallAsteroids);
+        let bursts = ordered_bursts
+            .iter()
+            .filter_map(|burst| self.draw_burst(burst));
+        once(large).chain(bursts).chain([small, background])
     }
 
     fn draw_burst(&self, burst: &Burst) -> Option<SceneDraw<'_>> {
