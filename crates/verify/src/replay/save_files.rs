@@ -48,22 +48,9 @@ impl Capture {
                 .ok()?,
             read(0xd91a)?,
         );
-        let mut maps = blank_maps();
-        for (region, bytes) in AREAS.into_iter().zip(
-            crate::source::EXPLORED_MAPS
-                .read(&record.wram)
-                .ok()?
-                .as_chunks::<MAP_BYTES>()
-                .0,
-        ) {
-            maps[region].as_mut_slice().copy_from_slice(bytes);
-        }
-        let live_map = ExploredCells::new(
-            crate::source::MAP_TILES_EXPLORED
-                .read(&record.wram)
-                .ok()?
-                .to_vec(),
-        )?;
+        let maps = recorded_maps(record)?;
+        let explored = crate::source::MAP_TILES_EXPLORED.read(&record.wram).ok()?;
+        let live_map = ExploredCells::new(explored.to_vec())?;
         Some(Self {
             profile,
             progress,
@@ -73,6 +60,20 @@ impl Capture {
             station,
         })
     }
+}
+
+fn recorded_maps(record: &oracle_record::FrameRecord) -> Option<RememberedMaps> {
+    let mut maps = blank_maps();
+    for (region, bytes) in AREAS.into_iter().zip(
+        crate::source::EXPLORED_MAPS
+            .read(&record.wram)
+            .ok()?
+            .as_chunks::<MAP_BYTES>()
+            .0,
+    ) {
+        maps[region].as_mut_slice().copy_from_slice(bytes);
+    }
+    Some(maps)
 }
 
 #[cfg(test)]
