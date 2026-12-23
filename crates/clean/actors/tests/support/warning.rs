@@ -117,15 +117,8 @@ impl WarningRow {
         }
     }
 
-    fn record_english(&mut self, cursor: Cursor, lettering: &CompactLettering<'_>) {
-        let (consumed, hold) = cell_progress(cursor);
-        self.consumed = Some(consumed);
-        self.wait = Some(hold.saturating_sub(1));
-        self.beat = Some(lettering.silent_after[consumed]);
-    }
-
     fn record(state: WarningState, lettering: &CompactLettering<'_>) -> Self {
-        let mut row = Self {
+        let blank = Self {
             phase: PhaseName::WarningReady,
             glow: state.glow.get(),
             loaded: None,
@@ -135,43 +128,80 @@ impl WarningRow {
             beat: None,
             typing: None,
         };
-        row.phase = match state.phase {
-            WarningPhase::WarningReady => PhaseName::WarningReady,
-            WarningPhase::SettingArt(progress) => {
-                row.loaded = Some(progress.get());
-                PhaseName::SettingArt
-            }
-            WarningPhase::Heading(left) => {
-                row.left = Some(u16::from(left.get()));
-                PhaseName::Heading
-            }
+        match state.phase {
+            WarningPhase::WarningReady => blank,
+            WarningPhase::SettingArt(progress) => Self {
+                phase: PhaseName::SettingArt,
+                loaded: Some(progress.get()),
+                ..blank
+            },
+            WarningPhase::Heading(left) => Self {
+                phase: PhaseName::Heading,
+                left: Some(u16::from(left.get())),
+                ..blank
+            },
             WarningPhase::SubtitleWait { subtitle, english } => {
-                row.left = Some(subtitle.hold.get());
-                row.record_english(english, lettering);
-                PhaseName::SubtitleWait
+                let left = Some(subtitle.hold.get());
+                Self {
+                    phase: PhaseName::SubtitleWait,
+                    left,
+                    ..blank
+                }
+                .with_english(english, lettering)
             }
-            WarningPhase::Typing(WarningTypingProgress::Running(english)) => {
-                row.record_english(english, lettering);
-                PhaseName::Typing
+            WarningPhase::Typing(WarningTypingProgress::Running(english)) => Self {
+                phase: PhaseName::Typing,
+                ..blank
             }
-            WarningPhase::Typing(WarningTypingProgress::EarlyEnd(rest)) => {
-                row.consumed = Some(lettering.english.cells.steps().len().saturating_sub(1));
-                row.wait = Some(rest.get());
-                row.beat = lettering.silent_after.last().copied();
-                row.typing = Some(TypingProgress::EarlyEnd);
-                PhaseName::Typing
-            }
-            WarningPhase::EscapeReady => PhaseName::EscapeReady,
-            WarningPhase::Escape => PhaseName::Escape,
-        };
-        row
+            .with_english(english, lettering),
+            WarningPhase::Typing(WarningTypingProgress::EarlyEnd(rest)) => Self {
+                phase: PhaseName::Typing,
+                consumed: Some(lettering.english.cells.steps().len().saturating_sub(1)),
+                wait: Some(rest.get()),
+                beat: lettering.silent_after.last().copied(),
+                typing: Some(TypingProgress::EarlyEnd),
+                ..blank
+            },
+            WarningPhase::EscapeReady => Self {
+                phase: PhaseName::EscapeReady,
+                ..blank
+            },
+            WarningPhase::Escape => Self {
+                phase: PhaseName::Escape,
+                ..blank
+            },
+        }
+    }
+
+    fn with_english(self, cursor: Cursor, lettering: &CompactLettering<'_>) -> Self {
+        let CellProgress { consumed, hold } = cell_progress(cursor);
+        Self {
+            consumed: Some(consumed),
+            wait: Some(hold.saturating_sub(1)),
+            beat: Some(lettering.silent_after[consumed]),
+            ..self
+        }
     }
 }
 
-fn cell_progress(cursor: Cursor) -> (usize, u16) {
+struct CellProgress {
+    consumed: usize,
+    hold: u16,
+}
+
+fn cell_progress(cursor: Cursor) -> CellProgress {
     match cursor.at {
-        At::Before(_) => (0, 0),
-        At::On(step) => (step.next().0, cursor.hold.get()),
+        At::Before(_) => CellProgress {
+            consumed: 0,
+            hold: 0,
+        },
+        At::On(step) => {
+            let StepIndex(consumed) = step.next();
+            CellProgress {
+                consumed,
+                hold: cursor.hold.get(),
+            }
+        }
     }
 }
 

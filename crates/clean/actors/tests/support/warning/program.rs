@@ -262,13 +262,14 @@ impl ProgramVector {
 
     fn check_observations(&self, trace: &[Frame<'_>], names: &[&str]) {
         for expected in &self.after {
-            let phase = trace[usize::from(expected.0)].after.warning.phase;
+            let &AfterCut(cut, ..) = expected;
+            let phase = trace[usize::from(cut)].after.warning.phase;
             assert_eq!(
                 *expected,
-                self.progress(expected.0, phase),
+                self.progress(cut, phase),
                 "{} cut {}",
                 self.id,
-                expected.0
+                cut
             );
         }
         let tiles = &trace.last().unwrap().after.foreground;
@@ -312,7 +313,7 @@ impl ProgramVector {
         use super::PhaseName;
         match phase {
             WarningPhase::SubtitleWait { subtitle, english } => {
-                let (consumed, hold) = cell_progress(english);
+                let super::CellProgress { consumed, hold } = cell_progress(english);
                 AfterCut(
                     cut,
                     PhaseName::SubtitleWait,
@@ -323,7 +324,7 @@ impl ProgramVector {
                 )
             }
             WarningPhase::Typing(WarningTypingProgress::Running(english)) => {
-                let (consumed, hold) = cell_progress(english);
+                let super::CellProgress { consumed, hold } = cell_progress(english);
                 AfterCut(cut, PhaseName::Typing, 0, consumed, hold, -1)
             }
             WarningPhase::Typing(WarningTypingProgress::EarlyEnd(rest)) => AfterCut(
