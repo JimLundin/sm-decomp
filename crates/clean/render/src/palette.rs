@@ -77,13 +77,13 @@ pub struct Palettes {
     pub target: Palette,
 }
 
-const LAST_ROW_OF_A_KIND: u16 = 7;
+const MAX_SET_INDEX: u16 = 7;
 const SPRITE_ROWS_FROM: usize = 8;
 const BACKGROUND_SETS: usize = 8;
 const BACKGROUND_COLOURS: usize = BACKGROUND_SETS * ROW_COLOURS;
-const SET_FIRST_COLOUR_UNSEEN: usize = 1;
+const HIDDEN_COLOUR_COUNT: usize = 1;
 
-pub const SEEN_COLOURS: usize = ROW_COLOURS - SET_FIRST_COLOUR_UNSEEN;
+pub const SEEN_COLOURS: usize = ROW_COLOURS - HIDDEN_COLOUR_COUNT;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SeenColours(pub [Colour; SEEN_COLOURS]);
@@ -103,11 +103,11 @@ impl TileColours {
 }
 
 bounded_quantity! {
-    pub struct SpriteSet(Bounded<u8, 0, LAST_ROW_OF_A_KIND>) as u8;
+    pub struct SpriteSet(Bounded<u8, 0, MAX_SET_INDEX>) as u8;
 }
 
 bounded_quantity! {
-    pub struct TileSet(Bounded<u8, 0, LAST_ROW_OF_A_KIND>) as u8;
+    pub struct TileSet(Bounded<u8, 0, MAX_SET_INDEX>) as u8;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -152,7 +152,7 @@ impl ShownColours {
         Self {
             first: row
                 .saturating_mul(ROW_COLOURS)
-                .saturating_add(SET_FIRST_COLOUR_UNSEEN),
+                .saturating_add(HIDDEN_COLOUR_COUNT),
             span: SEEN_COLOURS,
         }
     }
