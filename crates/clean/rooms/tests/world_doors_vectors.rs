@@ -673,17 +673,23 @@ fn finishing(after: &AfterRecord) -> Finishing {
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
+struct PassageStart {
+    doors: Doors,
+    scene: Scene,
+}
+
 impl Vector {
-    fn start(&self) -> (Doors, Scene) {
-        (
-            doors(&self.before),
-            Scene {
+    fn start(&self) -> PassageStart {
+        PassageStart {
+            doors: doors(&self.before),
+            scene: Scene {
                 her: self.her,
                 seen: self.seen,
                 camera: self.camera,
                 palettes: palettes(&self.colours),
             },
-        )
+        }
     }
 
     fn play(&self) -> PlayRecords {
@@ -698,7 +704,7 @@ impl Vector {
         inputs(&self.inputs, play, groups)
     }
 
-    fn step_alone(&self, (doors, scene): (Doors, Scene)) -> Exports {
+    fn step_alone(&self, PassageStart { doors, scene }: PassageStart) -> Exports {
         let play = self.play();
         doors.step(
             scene,
@@ -707,7 +713,7 @@ impl Vector {
         )
     }
 
-    fn step(&self, start: (Doors, Scene)) -> Stepped {
+    fn step(&self, start: PassageStart) -> Stepped {
         let mut exports = self.step_alone(start);
         let completed_load =
             self.complete_load
@@ -747,9 +753,9 @@ struct Stepped {
 }
 
 impl Stepped {
-    fn carried(self) -> (Doors, Scene) {
+    fn carried(self) -> PassageStart {
         let (doors, scene, _) = self.exports.into_parts().unwrap();
-        (doors, scene)
+        PassageStart { doors, scene }
     }
 }
 
@@ -943,7 +949,7 @@ fn every_vector_passes() {
             vector.id
         );
         let start = continued_start(vector, &mut carried);
-        let doors_before = start.0.clone();
+        let doors_before = start.doors.clone();
         let stepped = vector.step(start);
         let result =
             vector_file::case_result(&vector.id, &differences(vector, &doors_before, &stepped));
@@ -955,24 +961,23 @@ fn every_vector_passes() {
     .expect("every vector case passes");
 }
 
-fn continued_start(
-    vector: &Vector,
-    carried: &mut BTreeMap<String, (Doors, Scene)>,
-) -> (Doors, Scene) {
+fn continued_start(vector: &Vector, carried: &mut BTreeMap<String, PassageStart>) -> PassageStart {
     let start = vector.start();
     let Some(previous) = &vector.continues else {
         return start;
     };
-    let Some((doors, scene)) = carried.remove(previous) else {
+    let Some(carried_start) = carried.remove(previous) else {
         panic!("{}: {previous} has not run", vector.id)
     };
     assert_eq!(
-        (&doors, &scene),
-        (&start.0, &start.1),
+        carried_start, start,
         "{}: before continues {previous}",
         vector.id
     );
-    (checkpointed(&doors), scene)
+    PassageStart {
+        doors: checkpointed(&carried_start.doors),
+        ..carried_start
+    }
 }
 
 fn named_vector<'a>(vectors: &'a vector_file::NonEmpty<Vector>, id: &str) -> &'a Vector {
@@ -994,7 +999,7 @@ fn interrupted_darkening_carries_phase_and_colours_to_publication() {
     let mut start = cuts[0].start();
     for cut in cuts {
         assert_eq!(start, cut.start(), "{}: carried state at start", cut.id);
-        let doors_before = start.0.clone();
+        let doors_before = start.doors.clone();
         let stepped = cut.step(start);
         let failures = differences(cut, &doors_before, &stepped);
         assert!(failures.is_empty(), "{}: {failures:?}", cut.id);
@@ -1014,8 +1019,13 @@ fn independent_signals_preserve_the_slide_wait_and_restarts() {
         ("forced-wait", [held, published]),
     ] {
         let vector = named_vector(&vectors, id);
-        let (doors, scene) = vector.start();
-        let expected = vector.step((doors.clone(), scene.clone())).exports;
+        let PassageStart { doors, scene } = vector.start();
+        let expected = vector
+            .step(PassageStart {
+                doors: doors.clone(),
+                scene: scene.clone(),
+            })
+            .exports;
         let play = vector.play();
         let mut input = vector.frame_inputs(&play);
         for (signal, publishes) in signals {
