@@ -25,14 +25,50 @@ pub(crate) const RULE: &str = "samus-appearance/ElevatorStandingPicture";
 const SEMANTIC_FIELDS: usize = 2;
 const OUTPUT_FIELDS: usize = 6;
 
-type NativeStrips = [Option<RomWords>; 4];
+struct NativeStrips {
+    upper: NativeHalf,
+    lower: NativeHalf,
+}
+
+struct NativeHalf {
+    first: Option<RomWords>,
+    second: Option<RomWords>,
+}
+
+impl NativeStrips {
+    const fn in_publication_order(&self) -> [Option<RomWords>; 4] {
+        [
+            self.upper.first,
+            self.upper.second,
+            self.lower.first,
+            self.lower.second,
+        ]
+    }
+}
 
 const OTHER_SUITS: u16 = 0x21;
-const STRIPS: [(&str, usize); 4] = [
-    ("upper-first", 0x6000),
-    ("upper-second", 0x6100),
-    ("lower-first", 0x6080),
-    ("lower-second", 0x6180),
+struct StripRegion {
+    field: &'static str,
+    base: usize,
+}
+
+const STRIPS: [StripRegion; 4] = [
+    StripRegion {
+        field: "upper-first",
+        base: 0x6000,
+    },
+    StripRegion {
+        field: "upper-second",
+        base: 0x6100,
+    },
+    StripRegion {
+        field: "lower-first",
+        base: 0x6080,
+    },
+    StripRegion {
+        field: "lower-second",
+        base: 0x6180,
+    },
 ];
 const STRIP_WORDS: usize = 0x80;
 const BODY_SLOTS: core::ops::Range<usize> = TIMER_END..BODY_END;
@@ -116,12 +152,12 @@ pub(crate) fn prepare_art(
             .ok_or_else(|| data_failure(Some(record.index), "carried standing body strip"))?;
         Ok(Some(id))
     };
-    let [upper_first, upper_second, lower_first, lower_second] = pending(record, rom)?;
+    let pending = pending(record, rom)?;
     video.batch.standing_strips = StandingStrips {
-        upper_first: id(upper_first)?,
-        upper_second: id(upper_second)?,
-        lower_first: id(lower_first)?,
-        lower_second: id(lower_second)?,
+        upper_first: id(pending.upper.first)?,
+        upper_second: id(pending.upper.second)?,
+        lower_first: id(pending.lower.first)?,
+        lower_second: id(pending.lower.second)?,
     };
     Ok(())
 }
@@ -131,7 +167,10 @@ fn pending(record: &FrameRecord, rom: Lorom<'_>) -> Result<NativeStrips, Outcome
     let half = |flag, pointer| {
         let bad = || data_failure(Some(record.index), "standing body tile descriptor");
         if super::byte(ram, flag)? == 0 {
-            return Ok((None, None));
+            return Ok(NativeHalf {
+                first: None,
+                second: None,
+            });
         }
         let descriptor = RomAddress::new(0x92, word(ram, pointer)?);
         let bytes = rom
@@ -158,9 +197,9 @@ fn pending(record: &FrameRecord, rom: Lorom<'_>) -> Result<NativeStrips, Outcome
             from,
             words: size / 2,
         };
-        Ok((
-            Some(strip(source, first)),
-            if second == 0 {
+        Ok(NativeHalf {
+            first: Some(strip(source, first)),
+            second: if second == 0 {
                 None
             } else {
                 Some(strip(
@@ -171,17 +210,18 @@ fn pending(record: &FrameRecord, rom: Lorom<'_>) -> Result<NativeStrips, Outcome
                     second,
                 ))
             },
-        ))
+        })
     };
-    let (upper_first, upper_second) = half(0x71d, 0x71f)?;
-    let (lower_first, lower_second) = half(0x71e, 0x721)?;
-    Ok([upper_first, upper_second, lower_first, lower_second])
+    Ok(NativeStrips {
+        upper: half(0x71d, 0x71f)?,
+        lower: half(0x71e, 0x721)?,
+    })
 }
 
-fn native_art(strips: NativeStrips, rom: Lorom<'_>) -> Result<StripArt, Outcome> {
+fn native_art(strips: &NativeStrips, rom: Lorom<'_>) -> Result<StripArt, Outcome> {
     let bad = || data_failure(None, "native standing body art");
     let mut art = StripArt::default();
-    for (target, source) in art.iter_mut().zip(strips) {
+    for (target, source) in art.iter_mut().zip(strips.in_publication_order()) {
         let Some(strip) = source else { continue };
         let address = RomAddress::new(strip.from.bank, strip.from.offset);
         let bytes = rom
@@ -252,7 +292,7 @@ fn prepared_pixels(tiles: &[SpriteTile], art: &StripArt) -> Vec<StripUpdate> {
     STRIPS
         .iter()
         .zip(art)
-        .flat_map(|(&(_, base), strip)| strip_pixels(tiles, base, strip.as_deref()))
+        .flat_map(|(region, strip)| strip_pixels(tiles, region.base, strip.as_deref()))
         .collect()
 }
 
@@ -267,8 +307,13 @@ fn published_pixels(tiles: &[SpriteTile], base: usize, vram: &[u16]) -> Result<V
     Ok(pixels)
 }
 
+struct StandingPictures {
+    pending: SpritePicture,
+    published: SpritePicture,
+}
+
 fn observe(
-    (pending, published): (SpritePicture, SpritePicture),
+    StandingPictures { pending, published }: StandingPictures,
     art: &StripArt,
     serviced: [Publication; 4],
     vram: &[u16],
@@ -288,7 +333,7 @@ fn observe(
         field("published-oam", published.placements(BODY_SLOTS)),
         Observation::encoded("standing-body.publication", &serviced)?,
     ]);
-    for (name, base) in STRIPS {
+    for StripRegion { field: name, base } in STRIPS {
         observations.push(field(name, published_pixels(&published_tiles, base, vram)?));
     }
     Ok(observations)
@@ -302,13 +347,16 @@ pub(crate) fn actual(prod: &Production, out: &Output) -> Result<Vec<Observation>
     };
     let art = content.standing.as_ref().ok_or_else(bad)?;
     observe(
-        (
-            SpritePicture::read(
+        StandingPictures {
+            pending: SpritePicture::read(
                 &oam_bytes(&video.batch.oam),
                 video.batch.registers.objects.0,
             )?,
-            SpritePicture::read(&oam_bytes(&video.memory.oam), video.committed.objects.0)?,
-        ),
+            published: SpritePicture::read(
+                &oam_bytes(&video.memory.oam),
+                video.committed.objects.0,
+            )?,
+        },
         &prepared_art(video.batch.standing_strips, art)?,
         strips(out.standing_publication).map(|strip| match strip {
             Some(_) => Publication::Published,
@@ -330,12 +378,12 @@ pub(crate) fn expected(record: &FrameRecord, rom: Lorom<'_>) -> Result<ExpectedC
         .read(&record.wram)
         .map_err(|_| data_failure(Some(record.index), "standing body OAM buffer"))?;
     let fields = observe(
-        (
-            SpritePicture::read(shadow, record.ppu.obsel)?,
-            SpritePicture::read(&record.oam, record.ppu.obsel)?,
-        ),
-        &native_art(pending, rom)?,
-        pending.map(|strip| {
+        StandingPictures {
+            pending: SpritePicture::read(shadow, record.ppu.obsel)?,
+            published: SpritePicture::read(&record.oam, record.ppu.obsel)?,
+        },
+        &native_art(&pending, rom)?,
+        pending.in_publication_order().map(|strip| {
             if strip.is_some() {
                 publication
             } else {
@@ -381,14 +429,14 @@ pub(crate) fn compare_live(
     }
     let native_tiles = native_pending.tiles(BODY_SLOTS);
     let pending_tiles = pending.tiles(BODY_SLOTS);
-    let observed = native_art(self::pending(record, rom)?, rom)?;
+    let observed = native_art(&self::pending(record, rom)?, rom)?;
     let prepared = prepared_art(video.batch.standing_strips, art)?;
     if prepared_pixels(&native_tiles, &observed) != prepared_pixels(&pending_tiles, &prepared) {
         return Err(different("live-shaft.standing-strips"));
     }
     let native_body = native_live.tiles(BODY_SLOTS);
     let live_tiles = published.tiles(BODY_SLOTS);
-    for (name, base) in STRIPS {
+    for StripRegion { field: name, base } in STRIPS {
         if published_pixels(&live_tiles, base, video.memory.vram.as_slice())?
             != published_pixels(&native_body, base, &record.vram)?
         {
