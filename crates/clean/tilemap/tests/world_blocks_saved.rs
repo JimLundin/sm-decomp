@@ -375,12 +375,13 @@ fn places() -> Places {
 }
 
 fn screens() -> Screens {
-    let mut kinds = [ScreenKind::Closed; SCREEN_COUNT];
-    kinds[1] = ScreenKind::Open;
-    kinds[2] = ScreenKind::Short;
     Screens {
         size: ScreensSize::new(2, 1).expect("a room of two screens"),
-        kinds,
+        kinds: core::array::from_fn(|index| match index {
+            1 => ScreenKind::Open,
+            2 => ScreenKind::Short,
+            _ => ScreenKind::Closed,
+        }),
     }
 }
 
