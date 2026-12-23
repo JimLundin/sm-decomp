@@ -193,7 +193,7 @@ pub(crate) fn check(
         cut,
         field: format!("departure.{field}"),
     };
-    if clock.random.number.0 != word(record, 0x05e5)? {
+    if clock.random.number != shared_random::RandomNumber(word(record, 0x05e5)?) {
         return Err(differs("random"));
     }
     let RecordedRoom { placement, shadow } = room(record)?;

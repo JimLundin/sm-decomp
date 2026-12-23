@@ -178,7 +178,7 @@ fn carry_flight(
         if !matches!(output.escape(), Some(EscapeOutput::Zebes(_))) {
             return Err(data_failure(Some(cut), "landing preceding flight scope"));
         }
-        if random.number.0 != word(&current, 0x05e5)? {
+        if random.number != RandomNumber(word(&current, 0x05e5)?) {
             return Err(Outcome::Difference {
                 cut,
                 field: "landing.carried.random".to_owned(),
