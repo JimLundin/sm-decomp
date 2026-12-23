@@ -305,7 +305,7 @@ impl PopulationTurn for Actors {
             owner,
             encounter: self.reply,
             sounds: sound::PopulationSoundOffers {
-                turns: vec![SHAFT_BURST],
+                turns: Vec::from([SHAFT_BURST]),
                 ..sound::PopulationSoundOffers::default()
             },
         })

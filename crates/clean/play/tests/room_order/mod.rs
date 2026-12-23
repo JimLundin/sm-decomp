@@ -48,31 +48,26 @@ fn bank() -> EffectBank {
     };
     use EffectOccasion::{PassageSpinRestart, Usual};
     use SoundGroup::{Action, Ambient, Contact};
-    EffectBank::new(
-        [
-            (Footstep, Contact, Usual, Six),
-            (Land, Contact, Usual, Six),
-            (Door, Contact, Usual, Six),
-            (CeresBabyCry, Contact, Usual, Six),
-            (Boosting, Contact, Usual, Six),
-            (LowEnergyWarning, Contact, Usual, Six),
-            (SpinEnded, Action, Usual, Fifteen),
-            (SamusSilence, Action, Usual, Fifteen),
-            (BackgroundSilence, Ambient, Usual, Fifteen),
-            (PlainSpin, Action, Usual, Six),
-            (PlainSpin, Action, PassageSpinRestart, Nine),
-            (Beam, Action, Usual, Six),
-            (Hurt, Action, Usual, Six),
-            (ItemSwitchClick, Action, Usual, Six),
-            (RidleyGetaway, Ambient, Usual, Six),
-            (RidleyRoar, Ambient, Usual, Six),
-            (TailSwish, Contact, Usual, Six),
-            (ShaftExplosion, Ambient, Usual, Six),
-        ]
-        .map(|(cue, group, occasion, allowance)| {
-            EffectBankRow::new(cue, group, occasion, allowance)
-        }),
-    )
+    EffectBank::new([
+        EffectBankRow::new(Footstep, Contact, Usual, Six),
+        EffectBankRow::new(Land, Contact, Usual, Six),
+        EffectBankRow::new(Door, Contact, Usual, Six),
+        EffectBankRow::new(CeresBabyCry, Contact, Usual, Six),
+        EffectBankRow::new(Boosting, Contact, Usual, Six),
+        EffectBankRow::new(LowEnergyWarning, Contact, Usual, Six),
+        EffectBankRow::new(SpinEnded, Action, Usual, Fifteen),
+        EffectBankRow::new(SamusSilence, Action, Usual, Fifteen),
+        EffectBankRow::new(BackgroundSilence, Ambient, Usual, Fifteen),
+        EffectBankRow::new(PlainSpin, Action, Usual, Six),
+        EffectBankRow::new(PlainSpin, Action, PassageSpinRestart, Nine),
+        EffectBankRow::new(Beam, Action, Usual, Six),
+        EffectBankRow::new(Hurt, Action, Usual, Six),
+        EffectBankRow::new(ItemSwitchClick, Action, Usual, Six),
+        EffectBankRow::new(RidleyGetaway, Ambient, Usual, Six),
+        EffectBankRow::new(RidleyRoar, Ambient, Usual, Six),
+        EffectBankRow::new(TailSwish, Contact, Usual, Six),
+        EffectBankRow::new(ShaftExplosion, Ambient, Usual, Six),
+    ])
     .unwrap()
 }
 

@@ -161,7 +161,7 @@ fn recorded_windows_keep_their_roles_and_masks() {
         ],
         "labels, masks, distinctions and the fields each window carries"
     );
-    let [running, release, distinct, equal] = &recorded[..] else {
+    let [running, release, distinct, equal] = recorded.as_slice() else {
         panic!("expected four recorded windows");
     };
 

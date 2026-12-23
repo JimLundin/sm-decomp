@@ -555,7 +555,7 @@ fn each_constructed_room_sound_turn_goes_to_the_carried_sender() {
         let id = &row.id;
         let sender = sender_before(&bank, row);
         let queued_before = sender.waiting(CueId::ShaftExplosion).unwrap().get();
-        let offers: &[_] = if row.cue == Some(RoomCue::Burst) {
+        let offers: &[EffectOffer] = if row.cue == Some(RoomCue::Burst) {
             &[SHAFT]
         } else {
             &[]
@@ -918,7 +918,7 @@ fn last_brightening_draws_on_the_overrun_and_keeps_the_release_continuation_quie
     let draw = PassageRoomSound {
         room: &pending.report,
         actors: &PopulationSoundOffers {
-            turns: vec![SHAFT],
+            turns: Vec::from([SHAFT]),
             ..PopulationSoundOffers::default()
         },
         drawing: visit.drawing_sound(&held),
@@ -1049,7 +1049,7 @@ fn passage_orders_the_doorway_hold_release_restart_and_later_shaft_offer() {
     let finished = PassageRoomSound {
         room: &release.report,
         actors: &PopulationSoundOffers {
-            turns: vec![SHAFT, door],
+            turns: Vec::from([SHAFT, door]),
             ..PopulationSoundOffers::default()
         },
         drawing: Some(STOP_SPIN),

@@ -173,7 +173,7 @@ impl Candidate {
             report: player.held(),
             screens: Screens::at_room_start(
                 ScreensSize::new(1, 1).unwrap(),
-                &ScreensAtStart::Preset(vec![types::ScreenKind::Open]),
+                &ScreensAtStart::Preset(Vec::from([types::ScreenKind::Open])),
                 None,
             ),
         }
