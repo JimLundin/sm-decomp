@@ -1,10 +1,10 @@
-use types::{Fixed, Pair, Parts, Px, below, px};
+use types::{Fixed, Pair, Parts, Px, is_pixel_below, px};
 
 use crate::input::{Ascent, Frame, LeadSetting, Reading, Travel};
 use crate::rules::Rules;
 
 pub(crate) const fn before(a: Px, b: Px) -> bool {
-    below(a.0, b.0)
+    is_pixel_below(a, b)
 }
 
 pub(crate) const fn exceeds(a: Px, b: Px) -> bool {
