@@ -22,7 +22,7 @@ pub struct EnteredRoom {
 }
 
 impl Condition {
-    fn holds(self, progress: &Progress, room: EnteredRoom) -> bool {
+    fn is_met(self, progress: &Progress, room: EnteredRoom) -> bool {
         let inventory = &progress.inventory;
         let has_capacity = |ammo| Supply::Ammo(ammo).capacity(&inventory.supplies) != 0;
         match self {
@@ -51,7 +51,7 @@ impl EnteredRoom {
         progress: &Progress,
         mut conditions: impl Iterator<Item = Condition>,
     ) -> Version {
-        let Some(index) = conditions.position(|condition| condition.holds(progress, self)) else {
+        let Some(index) = conditions.position(|condition| condition.is_met(progress, self)) else {
             return Version::Default;
         };
         Version::Conditional(index)
