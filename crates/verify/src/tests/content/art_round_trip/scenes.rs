@@ -26,10 +26,9 @@ pub(super) fn compare(check: &mut Check, rom: Lorom<'_>, content: &Content) {
     let mut departure = Departure {
         video: Video::default(),
         expected: CartridgePages::read(Reader::new(rom, "departure art sources")),
-        rom,
     };
-    departure.station(check, &scenes.explosion);
-    departure.zebes(check, &scenes.zebes);
+    departure.station(check, rom, &scenes.explosion);
+    departure.zebes(check, rom, &scenes.zebes);
     check.palette.bytes(
         "Intro colours",
         words(colours::palette(&scenes.intro.scene.full).map(|word| word.0)),
@@ -66,19 +65,28 @@ fn standard(check: &mut Check, rom: Lorom<'_>, content: &Content) {
     );
 }
 
-fn lane(words: &[u16], byte: usize) -> Vec<u8> {
-    words.iter().map(|word| word.to_le_bytes()[byte]).collect()
+enum AffineLane {
+    Map,
+    Pixels,
 }
 
-struct Departure<'a> {
+impl AffineLane {
+    fn bytes(&self, words: &[u16]) -> Vec<u8> {
+        let bytes = words.iter().copied().map(u16::to_le_bytes);
+        match self {
+            Self::Map => bytes.map(|[map, _]| map).collect(),
+            Self::Pixels => bytes.map(|[_, pixels]| pixels).collect(),
+        }
+    }
+}
+
+struct Departure {
     expected: CartridgePages,
     video: Video,
-    rom: Lorom<'a>,
 }
 
-impl Departure<'_> {
-    fn station(&mut self, check: &mut Check, station: &Station) {
-        let rom = self.rom;
+impl Departure {
+    fn station(&mut self, check: &mut Check, rom: Lorom<'_>, station: &Station) {
         let expected = &self.expected;
         let video = &mut self.video;
         tiles::station_pages(
@@ -90,12 +98,14 @@ impl Departure<'_> {
         .unwrap();
         let [map, pixels, sprites] = &expected.station;
         let vram = video.memory.vram.as_slice();
-        check
-            .affine_map
-            .bytes("station map", lane(&vram[..AFFINE_PAGE], 0), &map.bytes);
+        check.affine_map.bytes(
+            "station map",
+            AffineLane::Map.bytes(&vram[..AFFINE_PAGE]),
+            &map.bytes,
+        );
         check.affine_pixels.bytes(
             "station tiles",
-            lane(&vram[..AFFINE_PAGE], 1),
+            AffineLane::Pixels.bytes(&vram[..AFFINE_PAGE]),
             &pixels.bytes,
         );
         check.planar_4.bytes(
@@ -115,31 +125,32 @@ impl Departure<'_> {
         let video_vram = video.memory.vram.as_slice();
         check.affine_map.bytes(
             "station draw ship",
-            lane(&video_vram[SHIP_MAP], 0),
+            AffineLane::Map.bytes(&video_vram[SHIP_MAP]),
             &ship.bytes,
         );
         check.affine_map.bytes(
             "station draw blank lower map",
-            lane(&video_vram[LOWER_MAP], 0),
+            AffineLane::Map.bytes(&video_vram[LOWER_MAP]),
             &empty.bytes,
         );
         check.affine_pixels.bytes(
             "station redraw preserves pixels",
-            lane(&video_vram[..AFFINE_PAGE], 1),
+            AffineLane::Pixels.bytes(&video_vram[..AFFINE_PAGE]),
             &pixels.bytes,
         );
     }
 
-    fn zebes(&mut self, check: &mut Check, zebes: &Zebes) {
-        let rom = self.rom;
+    fn zebes(&mut self, check: &mut Check, rom: Lorom<'_>, zebes: &Zebes) {
         let expected = &self.expected;
         let video = &mut self.video;
         let [ship, pixels, flat, graphics] = &expected.zebes;
         tiles::zebes_pages(video, &zebes.art).unwrap();
         let vram = video.memory.vram.as_slice();
-        check
-            .affine_map
-            .bytes("Zebes ship map", lane(&vram[SHIP_MAP], 0), &ship.bytes);
+        check.affine_map.bytes(
+            "Zebes ship map",
+            AffineLane::Map.bytes(&vram[SHIP_MAP]),
+            &ship.bytes,
+        );
         check.tilemap_word.bytes(
             "Zebes flat map",
             words(vram[0x5c00..0x6000].iter().copied()),
@@ -152,7 +163,7 @@ impl Departure<'_> {
         );
         check.affine_pixels.bytes(
             "Zebes map upload preserves pixels",
-            lane(&vram[..AFFINE_PAGE], 1),
+            AffineLane::Pixels.bytes(&vram[..AFFINE_PAGE]),
             &pixels.bytes,
         );
 
