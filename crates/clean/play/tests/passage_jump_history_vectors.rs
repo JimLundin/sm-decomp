@@ -49,12 +49,13 @@ fn vectors() -> Vec<VisitVector> {
 }
 
 fn passing(phase: Phase) -> Doors {
-    let mut passage = Passage::through(Door {
-        doorway: DoorwayId(0),
-        items_dark: ItemVisibility::Visible,
-    });
-    passage.phase = phase;
-    Doors::Passing(passage)
+    Doors::Passing(Passage {
+        phase,
+        ..Passage::through(Door {
+            doorway: DoorwayId(0),
+            items_dark: ItemVisibility::Visible,
+        })
+    })
 }
 
 fn cuts_in(kind: PhaseKind) -> Vec<Doors> {
@@ -78,12 +79,13 @@ fn cuts_in(kind: PhaseKind) -> Vec<Doors> {
 }
 
 fn report(draw: RoomDraw) -> Report {
-    let mut report = Report::play();
-    report.runs = match draw {
-        RoomDraw::Drawn => set_of([Activity::Drawn, Activity::Enemies]),
-        RoomDraw::Held => set_of([Activity::Enemies]),
-    };
-    report
+    Report {
+        runs: match draw {
+            RoomDraw::Drawn => set_of([Activity::Drawn, Activity::Enemies]),
+            RoomDraw::Held => set_of([Activity::Enemies]),
+        },
+        ..Report::play()
+    }
 }
 
 fn either<T: Copy>(given: Option<T>, both: [T; 2]) -> Vec<T> {

@@ -1332,8 +1332,10 @@ fn stand_in_station(scene: ExplosionState) -> Station {
 }
 
 fn observed_station(before: &ObservedBefore, stage: &str) -> Station {
-    let mut scene = ExplosionState::begun();
-    scene.stage = stage_of(stage, Some(UNLISTED_HOLD), before.dark);
+    let scene = ExplosionState {
+        stage: stage_of(stage, Some(UNLISTED_HOLD), before.dark),
+        ..ExplosionState::begun()
+    };
     before
         .flight
         .as_ref()

@@ -57,15 +57,17 @@ fn vectors() -> Cases<Cut, Constructed> {
 }
 
 fn carried(phase: CarriedPhase) -> Doors {
-    let mut passage = Passage::through(Door {
-        doorway: DoorwayId(0),
-        items_dark: ItemVisibility::Visible,
-    });
-    passage.phase = match phase {
+    let passage_phase = match phase {
         CarriedPhase::Darkening => Phase::Darkening(FadeTime::START),
         CarriedPhase::Brightening => Phase::Brightening(FadeTime::START),
     };
-    Doors::Passing(passage)
+    Doors::Passing(Passage {
+        phase: passage_phase,
+        ..Passage::through(Door {
+            doorway: DoorwayId(0),
+            items_dark: ItemVisibility::Visible,
+        })
+    })
 }
 
 fn report(actors: ReportedActors) -> Report {
