@@ -39,7 +39,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Flyby, Refused> {
                 zoom,
             })
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<PathPicture>, Refused>>()?;
     if read.word(read.advance(Place::new(BANK, ZOOM), PICTURES.saturating_mul(2))?)? != u16::MAX {
         return Err(read.refused(Why::Layout));
     }
@@ -75,8 +75,8 @@ fn looks<const N: usize>(
                 Place::new(BANK, pointer),
                 writes.saturating_mul(DESCRIPTOR_BYTES),
             )?;
-            match read.bytes(end, 1)? {
-                [0] => Ok(patches),
+            match read.byte(end)? {
+                0 => Ok(patches),
                 _ => Err(read.refused(Why::Layout)),
             }
         })
@@ -86,10 +86,7 @@ fn looks<const N: usize>(
 }
 
 fn tiles(read: Reader<'_>, table: u16, offset: usize) -> Result<MapPatch, Refused> {
-    let bytes = read.bytes(
-        read.advance(Place::new(BANK, table), offset)?,
-        DESCRIPTOR_BYTES,
-    )?;
+    let bytes = read.array::<DESCRIPTOR_BYTES>(read.advance(Place::new(BANK, table), offset)?)?;
     let [
         0x80,
         low,
@@ -100,7 +97,7 @@ fn tiles(read: Reader<'_>, table: u16, offset: usize) -> Result<MapPatch, Refuse
         start_low,
         start_high,
         0,
-    ] = *bytes
+    ] = bytes
     else {
         return Err(read.refused(Why::Layout));
     };
