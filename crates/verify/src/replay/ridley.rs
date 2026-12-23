@@ -184,7 +184,7 @@ pub(crate) fn seed(wram: &[u8], content: &RidleyContent) -> Result<Option<CeresR
         .map(|picture| picture.restore(content))
         .transpose()?;
     let baby = match seen.baby_figure {
-        Some((figure, runs)) => {
+        Some(BabyReading { figure, runs }) => {
             let bad = || unsupported("Ceres baby runs observation");
             let program = &content.baby_program;
             let step = figure.step(program).ok_or_else(bad)?;
@@ -603,7 +603,7 @@ struct PictureReading {
 impl PictureReading {
     fn restore(self, content: &RidleyContent) -> Result<RidleyPicture, Outcome> {
         let bad = || unsupported("Ceres Ridley picture observation");
-        let (index, hold) = picture_hold(
+        let PictureStep { index, hold } = picture_hold(
             content,
             self.program,
             self.figure.checked_sub(1).ok_or_else(bad)?,
@@ -623,11 +623,16 @@ impl PictureReading {
     }
 }
 
+struct PictureStep {
+    index: StepIndex,
+    hold: PictureHold,
+}
+
 fn picture_hold(
     content: &RidleyContent,
     program: PictureProgramKind,
     index: usize,
-) -> Option<(StepIndex, PictureHold)> {
+) -> Option<PictureStep> {
     content
         .picture_program(program)
         .rows()
@@ -635,7 +640,10 @@ fn picture_hold(
         .iter()
         .enumerate()
         .filter_map(|(step, row)| match row {
-            Step::Show { hold, .. } => Some((StepIndex(step), *hold)),
+            Step::Show { hold, .. } => Some(PictureStep {
+                index: StepIndex(step),
+                hold: *hold,
+            }),
             Step::Goto(_)
             | Step::Repeat { .. }
             | Step::Signal(_)
@@ -666,7 +674,11 @@ fn picture(
     let runs = if figure == labels.len() {
         None
     } else {
-        let Some((_, PictureHold::Timed(authored))) = picture_hold(content, program, index) else {
+        let Some(PictureStep {
+            hold: PictureHold::Timed(authored),
+            ..
+        }) = picture_hold(content, program, index)
+        else {
             return Err(bad());
         };
         let remaining = slot_word(wram, slot, source::ENEMY_INSTRUCTION_TIMER)?;
@@ -688,7 +700,13 @@ fn picture(
     })
 }
 
-fn baby_figure(wram: &[u8]) -> Result<Option<(BabyFigure, u16)>, Outcome> {
+#[derive(Clone, Copy)]
+struct BabyReading {
+    figure: BabyFigure,
+    runs: u16,
+}
+
+fn baby_figure(wram: &[u8]) -> Result<Option<BabyReading>, Outcome> {
     let list = read(wram, BABY_LIST)?;
     if list == BABY_NEW {
         return Ok(None);
@@ -707,7 +725,10 @@ fn baby_figure(wram: &[u8]) -> Result<Option<(BabyFigure, u16)>, Outcome> {
             }
         })
         .ok_or_else(|| unsupported("Ceres baby routine observation"))?;
-    Ok(Some((figure, read(wram, BABY_RUNS)?)))
+    Ok(Some(BabyReading {
+        figure,
+        runs: read(wram, BABY_RUNS)?,
+    }))
 }
 
 #[derive(serde::Serialize)]
@@ -797,7 +818,7 @@ struct Presentation {
     flags: Shows,
     look: Option<RidleyLook>,
     picture: Option<PictureReading>,
-    baby_figure: Option<(BabyFigure, u16)>,
+    baby_figure: Option<BabyReading>,
     baby_position: Option<Pair<Px>>,
 }
 
@@ -865,7 +886,8 @@ pub(crate) fn actual(
         baby_figure: baby
             .showing(program)
             .map(|show| show.figure)
-            .zip(baby.runs_shown(program)),
+            .zip(baby.runs_shown(program))
+            .map(|(figure, runs)| BabyReading { figure, runs }),
         baby_position: baby.position,
     };
     observations(
@@ -892,10 +914,10 @@ fn observations(
     let picture = |program| seen.picture.filter(|picture| picture.program == program);
     let roar = picture(PictureProgramKind::Roar);
     let takeoff = picture(PictureProgramKind::Takeoff);
-    let routine = seen.baby_figure.map(|(figure, _)| figure);
+    let routine = seen.baby_figure.map(|reading| reading.figure);
     let baby_runs = seen
         .baby_figure
-        .map(|(_, figure_runs)| figure_runs)
+        .map(|reading| reading.runs)
         .unwrap_or_default();
     let quantity = Observation::quantity;
     fields.extend([
