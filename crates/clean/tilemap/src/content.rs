@@ -181,28 +181,29 @@ const FAR_PAST: u8 = 17;
 impl SlopeShape {
     #[must_use]
     pub fn oriented(self, flip: Flip) -> TerrainGeometry {
-        let across = matches!(flip, Flip::Across | Flip::Both);
-        let down = matches!(flip, Flip::Down | Flip::Both);
-        let (depths, factor) = match self {
-            Self::Square(quarters) => {
-                return TerrainGeometry::Quarters(orient_quarters(quarters, flip));
-            }
-            Self::Surface { depths, factor } => (depths, factor),
-        };
-        let mut depth = depths.map(|depth| num::Wrapping(u16::from(depth.get().min(FAR_PAST))));
-        if across {
-            depth.reverse();
+        match self {
+            Self::Square(quarters) => TerrainGeometry::Quarters(orient_quarters(quarters, flip)),
+            Self::Surface { depths, factor } => orient_surface(depths, factor, flip),
         }
-        TerrainGeometry::Surface(Slope {
-            faces: if down {
-                SlopeFaces::Ceiling
-            } else {
-                SlopeFaces::Floor
-            },
-            depth,
-            factor,
-        })
     }
+}
+
+fn orient_surface(depths: [SurfaceDepth; 16], factor: SlopeFactor, flip: Flip) -> TerrainGeometry {
+    let across = matches!(flip, Flip::Across | Flip::Both);
+    let down = matches!(flip, Flip::Down | Flip::Both);
+    let mut depth = depths.map(|depth| num::Wrapping(u16::from(depth.get().min(FAR_PAST))));
+    if across {
+        depth.reverse();
+    }
+    TerrainGeometry::Surface(Slope {
+        faces: if down {
+            SlopeFaces::Ceiling
+        } else {
+            SlopeFaces::Floor
+        },
+        depth,
+        factor,
+    })
 }
 
 const fn orient_quarters(
