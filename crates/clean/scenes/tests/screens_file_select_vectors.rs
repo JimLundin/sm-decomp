@@ -374,16 +374,20 @@ fn frame_end_of(vector: &Vector) -> FrameEnd {
 }
 
 fn rules(vector: &Vector) -> Rules {
-    let mut rules = Rules::REFERENCE;
-    if let Some(adjusted) = &vector.rules {
-        if let Some(pace) = adjusted.menu_pace {
-            rules.menu_pace = MenuPace::new(pace).expect("a pace 1 to 256");
-        }
-        if let Some(turn) = adjusted.helmet_turn {
-            rules.helmet_turn = HelmetTurn::new(turn).expect("a turn 1 to 255");
-        }
+    let reference = Rules::REFERENCE;
+    match &vector.rules {
+        Some(adjusted) => Rules {
+            menu_pace: match adjusted.menu_pace {
+                Some(pace) => MenuPace::new(pace).expect("a pace 1 to 256"),
+                None => reference.menu_pace,
+            },
+            helmet_turn: match adjusted.helmet_turn {
+                Some(turn) => HelmetTurn::new(turn).expect("a turn 1 to 255"),
+                None => reference.helmet_turn,
+            },
+        },
+        None => reference,
     }
-    rules
 }
 
 fn compare<T: PartialEq + std::fmt::Debug>(
