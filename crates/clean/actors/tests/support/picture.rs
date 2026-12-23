@@ -580,14 +580,15 @@ impl PictureVector {
     fn draws(&self, art: &RidleyArt, names: &[&str]) -> PictureAfter {
         let picture = self.his_picture();
         let view = point(self.view);
-        let mut room_before = RoomAsDrawn {
-            view,
-            door: self.door(RoomLayerOrder::Before),
+        let earlier_door = self.door(RoomLayerOrder::Before);
+        let room_before = RoomAsDrawn {
+            view: match self.view_before {
+                Some(before) => point(before),
+                None => view,
+            },
+            door: earlier_door,
             shaking: self.shaking,
         };
-        if let Some(before) = self.view_before {
-            room_before.view = point(before);
-        }
         let early = picture.early_draws(art, room_before);
         let shake = match &self.body_shake {
             Some(row) => BodyShake {
