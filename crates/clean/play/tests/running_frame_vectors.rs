@@ -544,7 +544,7 @@ fn drawing_spin_end(report: &PlayerReport) -> EffectOffer {
 }
 
 fn assert_spin_queue(sender: &EffectSender, waiting: u8, added: usize, stage: &str) {
-    let expected: Vec<_> = repeat_n(CueId::PlainSpin, usize::from(waiting))
+    let expected: Vec<CueId> = repeat_n(CueId::PlainSpin, usize::from(waiting))
         .chain(repeat_n(CueId::SpinEnded, added))
         .collect();
     let queue = &sender.state().senders[SoundGroup::Action].queue;

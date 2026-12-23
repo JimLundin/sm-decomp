@@ -440,8 +440,9 @@ fn assert_transcript(id: &str, log: &[Received], trace: &[String]) {
         );
         operation.apply(&mut expected);
     }
-    let offered: Vec<_> = offers(log).iter().map(|offer| offer.opportunity).collect();
-    let staged: Vec<_> = log.iter().filter_map(Received::staged).collect();
+    let offered: Vec<PopulationOpportunity> =
+        offers(log).iter().map(|offer| offer.opportunity).collect();
+    let staged: Vec<PopulationOpportunity> = log.iter().filter_map(Received::staged).collect();
     assert_eq!(staged, offered, "{id}: actors staged each offer's payload");
     assert!(offered.len() <= 1, "{id}: at most one population offer");
 }
@@ -543,8 +544,9 @@ fn check_running(row: &RunningVector) {
         presence: PlayerPresence::Ordinary(row.contact_geometry),
     };
     assert_offered_views(id, &log, view);
-    let player_received: Vec<_> = log.iter().filter_map(Received::player).collect();
-    let expected: Vec<_> = row
+    let player_received: Vec<PopulationEncounter> =
+        log.iter().filter_map(Received::player).collect();
+    let expected: Vec<PopulationEncounter> = row
         .player_received
         .iter()
         .map(|name| encounter_named(name))

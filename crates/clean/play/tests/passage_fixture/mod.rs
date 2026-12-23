@@ -20,7 +20,7 @@ const NO_DOOR_TOUCH: FrameOfPlay<'static> = FrameOfPlay {
     here_dark: ItemVisibility::Visible,
 };
 
-pub(super) const fn quiet_passage_inputs(
+pub(crate) const fn quiet_passage_inputs(
     turn_ready: PassageWork,
     publishes: PassagePublication,
     contents: ContentsProgress,
@@ -40,7 +40,7 @@ pub(super) const fn quiet_passage_inputs(
     }
 }
 
-pub(super) const fn dark_palettes() -> Palettes {
+pub(crate) const fn dark_palettes() -> Palettes {
     Palettes {
         current: Palette([Colour::BLACK; PALETTE_SLOTS]),
         target: Palette([Colour::BLACK; PALETTE_SLOTS]),

@@ -2,14 +2,14 @@ use serde::Deserialize;
 use vector_file::NonEmpty;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-pub(super) enum CutCompletion {
+pub(crate) enum CutCompletion {
     Overrun,
     Finished,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Recording<Cut> {
+pub(crate) struct Recording<Cut> {
     pub id: String,
     pub entries: NonEmpty<String>,
     pub row: String,
@@ -38,7 +38,7 @@ enum Case<Cut, Example> {
     try_from = "Vec<Case<Cut, Example>>",
     bound(deserialize = "Cut: Deserialize<'de>, Example: Deserialize<'de>")
 )]
-pub(super) struct Cases<Cut, Example> {
+pub(crate) struct Cases<Cut, Example> {
     pub recorded: NonEmpty<Recording<Cut>>,
     pub constructed: NonEmpty<Example>,
 }

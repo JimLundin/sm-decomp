@@ -701,7 +701,7 @@ fn recorded_receipts_run_with_their_stated_owner_opportunities() {
             "R-actor-sound-moments" => {
                 actor_sound_moments(&mut row);
                 let report = ordinary(&row, &sender).unwrap();
-                let cues: Vec<_> = report.offers.iter().map(|offer| offer.cue).collect();
+                let cues: Vec<CueId> = report.offers.iter().map(|offer| offer.cue).collect();
                 assert_eq!(
                     cues,
                     [

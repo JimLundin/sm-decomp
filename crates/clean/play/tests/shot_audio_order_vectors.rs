@@ -424,7 +424,7 @@ fn each_constructed_shot_visits_update_contacts_in_order_then_draw() {
         assert_eq!(result.as_ref().err().copied(), row.refusal, "{id}: refusal");
         let Ok(report) = result else { continue };
         assert_eq!(report.events, UPDATE_EVENTS, "{id}: ordered update events");
-        let receipts: Vec<_> = row
+        let receipts: Vec<ContactReceipt> = row
             .contacts
             .iter()
             .map(|&index| ContactReceipt {

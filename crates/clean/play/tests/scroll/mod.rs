@@ -1,6 +1,6 @@
 use super::{Source, at, door_exports, energy, hud_outputs, hud_state};
 
-pub(super) mod scope;
+pub(crate) mod scope;
 use core::num::Wrapping;
 use enum_map::EnumMap;
 use hud::{FrameOutputs, HudState};
@@ -31,7 +31,7 @@ use vector_file::NonEmpty;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Vector {
+pub(crate) struct Vector {
     id: FixtureName,
     #[serde(rename = "entries")]
     _entries: Vec<String>,
@@ -628,7 +628,7 @@ fn geometric_contacts(report: &PlayerReport) -> Vec<Request> {
 }
 
 fn check_contacts(label: &str, expected: &[Contact], actual: &[Request]) {
-    let requests: Vec<_> = expected.iter().copied().map(Request::from).collect();
+    let requests: Vec<Request> = expected.iter().copied().map(Request::from).collect();
     assert_eq!(actual, requests, "{label}: contacts");
 }
 
@@ -676,7 +676,7 @@ impl Vector {
     }
 }
 
-pub(super) fn check(vector: &Vector) {
+pub(crate) fn check(vector: &Vector) {
     let InitialRoom {
         mut installed,
         mut carried,
