@@ -91,11 +91,11 @@ impl ExposureState {
 }
 
 const fn travel(axis: LineAxis, step: i16) -> Heading {
-    match (axis, step.is_negative()) {
-        (LineAxis::Column, false) => Heading::Right,
-        (LineAxis::Column, true) => Heading::Left,
-        (LineAxis::Row, false) => Heading::Down,
-        (LineAxis::Row, true) => Heading::Up,
+    match (axis, step) {
+        (LineAxis::Column, ..0) => Heading::Left,
+        (LineAxis::Column, _) => Heading::Right,
+        (LineAxis::Row, ..0) => Heading::Up,
+        (LineAxis::Row, _) => Heading::Down,
     }
 }
 
