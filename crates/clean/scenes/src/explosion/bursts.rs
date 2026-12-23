@@ -188,10 +188,10 @@ pub(crate) fn update(bursts: &mut Vec<Burst>, tracks: &EnumMap<BurstGroup, Burst
         burst.cursor = cursor;
         true
     });
-    order_front_to_back(bursts);
+    sort_frontmost_first(bursts);
 }
 
-pub(crate) fn order_front_to_back(bursts: &mut [Burst]) {
+pub(crate) fn sort_frontmost_first(bursts: &mut [Burst]) {
     bursts.sort_by(front_to_back);
 }
 

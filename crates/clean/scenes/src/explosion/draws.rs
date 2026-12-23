@@ -70,7 +70,7 @@ impl ExplosionScene {
             return Ok(Vec::new());
         }
         let mut ordered = state.bursts.clone();
-        bursts::order_front_to_back(&mut ordered);
+        bursts::sort_frontmost_first(&mut ordered);
         self.draw_groups(state, &ordered)
             .flatten()
             .map(|draw| draw.describe())

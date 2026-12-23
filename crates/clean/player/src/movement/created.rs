@@ -27,7 +27,7 @@ const fn standing_still(facing: Facing) -> Pose {
     }
 }
 
-const SIDE_BEFORE_ANY_HIT: Side = Side::Left;
+const DEFAULT_KNOCKBACK_SIDE: Side = Side::Left;
 
 impl Samus {
     #[must_use]
@@ -51,7 +51,7 @@ impl Samus {
             choices: Choices::starting_in(pose),
             seat: Seat::Unseated,
             jump_held: JumpHeld::NONE,
-            knockback: Knockback::spent(SIDE_BEFORE_ANY_HIT),
+            knockback: Knockback::spent(DEFAULT_KNOCKBACK_SIDE),
             getaway: Getaway::Idle,
             getaway_release_speed: None,
             pending_proposal: None,

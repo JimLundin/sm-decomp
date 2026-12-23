@@ -369,7 +369,7 @@ const BEFORE_FIRST_TUNE_FRAMES: u16 = 60;
 const FIRST_TUNE_FRAMES: u16 = 200;
 const SECOND_TUNE_FRAMES: u16 = 240;
 const LONGEST_STAGE_HOLD: u16 = 32_768;
-const WAIT_RAN_OUT_FROM_ZERO: u16 = u16::MAX;
+const EXPIRED_FROM_ZERO: u16 = u16::MAX;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hold {
@@ -395,7 +395,7 @@ impl StageWait {
     pub const fn new(frames: u16) -> Option<Self> {
         match Bounded::<u16, 0, LONGEST_STAGE_HOLD>::new(frames) {
             Some(remaining) => Some(Self::Counting(remaining)),
-            None if frames == WAIT_RAN_OUT_FROM_ZERO => Some(Self::ExpiredFromZero),
+            None if frames == EXPIRED_FROM_ZERO => Some(Self::ExpiredFromZero),
             None => None,
         }
     }
@@ -404,7 +404,7 @@ impl StageWait {
     pub const fn frames(self) -> u16 {
         match self {
             Self::Counting(frames) => frames.get(),
-            Self::ExpiredFromZero => WAIT_RAN_OUT_FROM_ZERO,
+            Self::ExpiredFromZero => EXPIRED_FROM_ZERO,
         }
     }
 

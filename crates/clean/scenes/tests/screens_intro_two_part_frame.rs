@@ -186,11 +186,7 @@ struct SavedCut {
     turn: RoomTurnCheckpoint,
 }
 
-fn saved_cut_finishes_the_frame(
-    stage: IntroStage,
-    dissolve: u16,
-    pressed: AdvancePress,
-) -> FightHide {
+fn finish_restored_frame(stage: IntroStage, dissolve: u16, pressed: AdvancePress) -> FightHide {
     let scene = scene();
     let start = at(stage, dissolve);
     let mut whole = start.clone();
@@ -225,13 +221,13 @@ fn saved_cut_finishes_the_frame(
 
 #[test]
 fn a_saved_discovery_start_restores_its_turn() {
-    let hide = saved_cut_finishes_the_frame(IntroStage::PageTwoWaits, u16::MAX, AdvancePress::Any);
+    let hide = finish_restored_frame(IntroStage::PageTwoWaits, u16::MAX, AdvancePress::Any);
     assert_eq!(hide, FightHide::NotAsked);
 }
 
 #[test]
 fn a_saved_cut_keeps_the_hide_it_asked_for() {
-    let hide = saved_cut_finishes_the_frame(IntroStage::OutOfFight, 1, AdvancePress::None);
+    let hide = finish_restored_frame(IntroStage::OutOfFight, 1, AdvancePress::None);
     assert_eq!(hide, FightHide::Asked);
 }
 

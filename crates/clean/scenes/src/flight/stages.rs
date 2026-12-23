@@ -39,7 +39,7 @@ impl StageEvents {
     }
 }
 
-const FLIGHT_IS_MADE_READY: [MusicRequest; 2] = MusicRequest::set_then_track(
+const FLIGHT_READY_MUSIC: [MusicRequest; 2] = MusicRequest::set_then_track(
     MusicSet::CERES,
     MusicTrack::STATION_THEME,
     AFTER_ITS_SET,
@@ -123,7 +123,7 @@ impl State {
         self.brightness = ScreenLight::BLACK;
         StageEvents {
             typed: None,
-            music: FLIGHT_IS_MADE_READY.to_vec(),
+            music: FLIGHT_READY_MUSIC.to_vec(),
             music_sample: None,
         }
     }
