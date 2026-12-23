@@ -81,7 +81,7 @@ impl Inventory {
                 Some(supplies.energy_capacity)
             }
             Supply::Reserve => {
-                take_reserve_tank(&mut supplies.reserve, amount);
+                supplies.reserve = reserve_with_tank(supplies.reserve, amount);
                 None
             }
             Supply::Ammo(ammo) => {
@@ -94,12 +94,22 @@ impl Inventory {
     }
 }
 
-fn take_reserve_tank(reserve: &mut Reserve, amount: u16) {
-    reserve.capacity = grow_capacity(reserve.capacity, amount);
-    reserve.mode = match reserve.mode {
-        ReserveMode::NoTank => ReserveMode::Automatic,
-        mode @ (ReserveMode::Automatic | ReserveMode::Manual) => mode,
-    };
+fn reserve_with_tank(
+    Reserve {
+        energy,
+        capacity,
+        mode,
+    }: Reserve,
+    amount: u16,
+) -> Reserve {
+    Reserve {
+        energy,
+        capacity: grow_capacity(capacity, amount),
+        mode: match mode {
+            ReserveMode::NoTank | ReserveMode::Automatic => ReserveMode::Automatic,
+            ReserveMode::Manual => ReserveMode::Manual,
+        },
+    }
 }
 
 fn grow_capacity(capacity: WholeEnergy, amount: u16) -> WholeEnergy {
