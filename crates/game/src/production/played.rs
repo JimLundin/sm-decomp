@@ -713,13 +713,9 @@ impl State {
             sounds,
             mut exports,
             mut enemies,
-            inputs:
-                station::OwnerInputs {
-                    mut random,
-                    mut palette,
-                },
+            inputs: mut owners,
         } = self.passage_population(passing, (*clock, progress), (content, rules))?;
-        shared_random::advance_random_by(&mut random, exports.report.population_draws);
+        shared_random::advance_random_by(&mut owners.random, exports.report.population_draws);
         let view = exports.scene.camera;
         let visit = play::passage_jump_history(
             &self.passage.doors,
@@ -761,7 +757,7 @@ impl State {
         let taken = self.load_passage_room(
             (room_video, progress, sinks.display),
             exports.room_load(),
-            (content, (&mut palette, &mut random)),
+            (content, &mut owners),
         )?;
         self.passage_video(
             room_video,
@@ -787,11 +783,11 @@ impl State {
                 report.load,
                 inputs.camera_frame.lead_set,
             ));
-        self.palette = palette;
+        self.palette = owners.palette;
         sinks
             .display
             .stage(|| self.prepare_room_palette(room_video, passing.timing));
-        *clock = clock.after(report.finishing, random);
+        *clock = clock.after(report.finishing, owners.random);
         room_video.install_clock(clock_picture, passing.timing.publishes);
         let _ = self.hud.out_of_play(&out_of_play);
         self.finish_passage(doors, &report);

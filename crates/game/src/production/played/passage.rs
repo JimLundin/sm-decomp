@@ -357,12 +357,9 @@ impl super::State {
         &mut self,
         (room_video, progress, display): (&mut RoomVideo, &Progress, super::RoomDisplay),
         load: Option<rooms::doors::PendingRoomLoad<'_>>,
-        (content, carry): (
-            &Content,
-            (&mut Palettes, &mut shared_random::RandomSequence),
-        ),
+        (content, owners): (&Content, &mut super::station::OwnerInputs),
     ) -> Result<Option<Taken>, Fault> {
-        let (palette, random) = carry;
+        let super::station::OwnerInputs { palette, random } = owners;
         let ready = play::passage_load_handoff(load, |doorway| {
             let mut ready = self.next_room(doorway, (progress, content), (palette, *random))?;
             Ok(play::LoadedPassageRoom {
