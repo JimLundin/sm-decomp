@@ -461,6 +461,11 @@ struct PartRow {
     boxes: Vec<ContactBoxOffsets>,
 }
 
+struct FigureAtOffset {
+    offset: Pair<i16>,
+    figure: SpriteFigure,
+}
+
 impl MultipartContent {
     fn check(&self) {
         let layer = SpriteLayer::SceneObjects;
@@ -470,16 +475,20 @@ impl MultipartContent {
             .map(|part| {
                 let figure =
                     SpriteFigure::new(piece_rows(&part.pieces), part.boxes.clone()).unwrap();
-                (part.offset, figure)
+                let (x, y) = part.offset;
+                FigureAtOffset {
+                    offset: Pair { x, y },
+                    figure,
+                }
             })
             .collect();
         let requests: Vec<_> = figures
             .iter()
-            .map(|&((dx, dy), ref figure)| {
+            .map(|FigureAtOffset { offset, figure }| {
                 let (x, y) = self.origin;
                 let place = Pair {
-                    x: x.strict_add(dx),
-                    y: y.strict_add(dy),
+                    x: x.strict_add(offset.x),
+                    y: y.strict_add(offset.y),
                 };
                 SpriteDrawRequest::unclipped(layer, figure, place, Placing::Capped)
             })
