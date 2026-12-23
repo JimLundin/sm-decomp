@@ -36,6 +36,11 @@ impl DoorContact {
     }
 }
 
+struct DoorStamp {
+    door: DoorPlace,
+    at: Cell,
+}
+
 impl RoomCells {
     pub fn place_doors(
         &mut self,
@@ -45,10 +50,10 @@ impl RoomCells {
             .into_iter()
             .map(|(door, at)| {
                 let _ = self.get(at).ok_or(DoorRefusal::Outside(at))?;
-                Ok((door, at))
+                Ok(DoorStamp { door, at })
             })
             .collect::<Result<Vec<_>, DoorRefusal>>()?;
-        for (door, at) in placements {
+        for DoorStamp { door, at } in placements {
             let cell = self.get_mut(at).ok_or(DoorRefusal::Outside(at))?;
             stamp_door(cell, door);
         }
