@@ -91,10 +91,11 @@ fn place(read: Reader<'_>, key: StartKey, list: u16) -> Result<StartPlace, Refus
 pub fn beam_tiles(rom: Lorom<'_>) -> Result<TileSheet, Refused> {
     let read = Reader::new(rom, "new game beam tiles");
     let source = RomAddress::new(0x9a, 0xf200);
-    if read.word(RomAddress::new(0x90, 0xc3b1))? != source.offset {
-        return Err(read.refused(Why::Layout));
+    if read.word(RomAddress::new(0x90, 0xc3b1))? == source.offset {
+        read.sheet(source, Depth::Four, data::assets::landing_site::BEAM_TILES)
+    } else {
+        Err(read.refused(Why::Layout))
     }
-    read.sheet(source, Depth::Four, data::assets::landing_site::BEAM_TILES)
 }
 
 #[cfg(test)]

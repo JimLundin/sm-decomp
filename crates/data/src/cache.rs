@@ -103,10 +103,11 @@ impl Envelope {
         if self.key.schema != current.schema {
             return Err(Fault::Schema);
         }
-        if self.key.importer != current.importer {
-            return Err(Fault::Importer);
+        if self.key.importer == current.importer {
+            Ok(())
+        } else {
+            Err(Fault::Importer)
         }
-        Ok(())
     }
 
     fn check_payload(&self) -> Result<(), Fault> {

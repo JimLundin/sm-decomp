@@ -323,13 +323,14 @@ impl Footprint {
                 let _ = letter.glyph?;
                 Some(tiles::warning_text_span(letter.place, 1)?.start)
             });
-        if !text.eq(self.text_writes(previous, current).map(Some)) {
-            return Err(Outcome::Difference {
+        if text.eq(self.text_writes(previous, current).map(Some)) {
+            Ok(())
+        } else {
+            Err(Outcome::Difference {
                 cut,
                 field: "ridley.warning.text".into(),
-            });
+            })
         }
-        Ok(())
     }
 
     fn loaded_art(&self, phase: native::Phase) -> &[Range<usize>] {

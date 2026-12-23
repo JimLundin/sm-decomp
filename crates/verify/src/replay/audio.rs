@@ -404,10 +404,11 @@ fn validate_extent(
             "expiry ends before the external repeat-count intervention",
         ));
     }
-    if !matches!(usize::try_from(end), Ok(limit) if limit < packet.cuts) {
-        return Err(ProviderFault::Admission("audio comparison beyond capture"));
+    if matches!(usize::try_from(end), Ok(limit) if limit < packet.cuts) {
+        Ok(())
+    } else {
+        Err(ProviderFault::Admission("audio comparison beyond capture"))
     }
-    Ok(())
 }
 
 fn validate_provenance(fixture: &Fixture, packet: &AudioPacket) -> Result<(), ProviderFault> {

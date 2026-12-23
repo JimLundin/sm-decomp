@@ -59,11 +59,12 @@ pub(super) fn compare_publication(
         return Ok(());
     }
     let seen = visible::shown(current)?;
-    if !visible::rgb(&seen, native).eq(visible::rgb(&seen, actual)) {
-        return Err(Outcome::Difference {
+    if visible::rgb(&seen, native).eq(visible::rgb(&seen, actual)) {
+        Ok(())
+    } else {
+        Err(Outcome::Difference {
             cut,
             field: "doors.colours.published".into(),
-        });
+        })
     }
-    Ok(())
 }

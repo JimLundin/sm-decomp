@@ -116,13 +116,14 @@ fn settled(
         return Err(read.refused(Why::Layout));
     };
     list.expect_words([SLEEP])?;
-    if list.place().offset != end {
-        return Err(read.refused(Why::Layout));
+    if list.place().offset == end {
+        Ok(Step::Show {
+            shows,
+            hold: PictureHold::Settled,
+        })
+    } else {
+        Err(read.refused(Why::Layout))
     }
-    Ok(Step::Show {
-        shows,
-        hold: PictureHold::Settled,
-    })
 }
 
 pub(super) fn baby(rom: Lorom<'_>) -> Result<BabyProgram, Refused> {

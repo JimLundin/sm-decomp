@@ -273,10 +273,11 @@ fn room(
     cells: Vec<data::level::Block>,
 ) -> Result<data::assets::intro::IntroRoom, Refused> {
     let room = data::assets::intro::IntroRoom { size, cells };
-    if !room.fits_grid() {
-        return Err(Refused::new(record, Why::Layout));
+    if room.fits_grid() {
+        Ok(room)
+    } else {
+        Err(Refused::new(record, Why::Layout))
     }
-    Ok(room)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

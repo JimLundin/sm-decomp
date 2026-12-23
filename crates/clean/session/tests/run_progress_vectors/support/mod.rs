@@ -160,10 +160,11 @@ impl<T: Ord> TryFrom<Vec<T>> for UniqueMembers<T> {
     fn try_from(members: Vec<T>) -> Result<Self, Self::Error> {
         let supplied = members.len();
         let unique = BTreeSet::from_iter(members);
-        if unique.len() != supplied {
-            return Err("duplicate member");
+        if unique.len() == supplied {
+            Ok(Self(unique))
+        } else {
+            Err("duplicate member")
         }
-        Ok(Self(unique))
     }
 }
 

@@ -355,10 +355,11 @@ impl<'a> Rows<'a> {
         previous: &FrameRecord,
     ) -> Result<FrameRecord, Outcome> {
         let current = self.record(cut)?;
-        if current.video_frame != previous.video_frame.wrapping_add(1) {
-            return Err(data_failure(Some(cut), "played rows join"));
+        if current.video_frame == previous.video_frame.wrapping_add(1) {
+            Ok(current)
+        } else {
+            Err(data_failure(Some(cut), "played rows join"))
         }
-        Ok(current)
     }
 
     pub(crate) fn successor(
@@ -367,10 +368,11 @@ impl<'a> Rows<'a> {
         previous: &FrameRecord,
     ) -> Result<FrameRecord, Outcome> {
         let current = self.record(cut)?;
-        if current.video_frame != previous.video_frame.wrapping_add(1) {
-            return Err(data_failure(Some(cut), "disconnected native video frames"));
+        if current.video_frame == previous.video_frame.wrapping_add(1) {
+            Ok(current)
+        } else {
+            Err(data_failure(Some(cut), "disconnected native video frames"))
         }
-        Ok(current)
     }
 
     pub(crate) fn record(&mut self, cut: u64) -> Result<FrameRecord, Outcome> {

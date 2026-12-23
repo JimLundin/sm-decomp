@@ -121,15 +121,16 @@ impl State {
         if self.flow.destination() != NamedStart::LandingSite {
             return Err(Fault::Destination(self.flow.destination()));
         }
-        if matches!(self.flow, Flow::Loading(_)) != (self.scene.stage == ZebesStage::Complete) {
-            return Err(Fault::State);
+        if matches!(self.flow, Flow::Loading(_)) == (self.scene.stage == ZebesStage::Complete) {
+            effects::palette::check_state(
+                &self.colours.effects,
+                &content.art.effects,
+                effects::palette::Rules::REFERENCE,
+            )
+            .map_err(Fault::ColourEffect)
+        } else {
+            Err(Fault::State)
         }
-        effects::palette::check_state(
-            &self.colours.effects,
-            &content.art.effects,
-            effects::palette::Rules::REFERENCE,
-        )
-        .map_err(Fault::ColourEffect)
     }
 
     pub(in crate::production) fn advance(

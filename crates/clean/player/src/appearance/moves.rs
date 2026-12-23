@@ -20,10 +20,11 @@ pub(crate) fn standing_restart(
     inputs: &Inputs,
     rules: &AppearanceRules,
 ) -> ClipProgress {
-    if !inputs.moves.contains(MoveEvent::StandingRestart) {
-        return progress;
+    if inputs.moves.contains(MoveEvent::StandingRestart) {
+        ClipProgress::new(Step::FIRST, rules.restart_frames.before_the_run_down())
+    } else {
+        progress
     }
-    ClipProgress::new(Step::FIRST, rules.restart_frames.before_the_run_down())
 }
 
 #[must_use]
@@ -67,8 +68,9 @@ pub(crate) fn rising_hold(
     let holds = inputs.heading_down != super::inputs::DrawVerticalHeading::Down
         && clip.marks.rising == Some(progress.step())
         && progress.time_left() == Frames::LAST;
-    if !holds {
-        return progress;
+    if holds {
+        ClipProgress::new(progress.step(), rules.rising_frames.before_the_run_down())
+    } else {
+        progress
     }
-    ClipProgress::new(progress.step(), rules.rising_frames.before_the_run_down())
 }

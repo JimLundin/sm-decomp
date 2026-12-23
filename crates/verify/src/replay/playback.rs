@@ -302,10 +302,11 @@ impl NativeTimeline {
 }
 
 fn require_pose(found: u16, expected: u16, detail: &'static str) -> Result<(), Outcome> {
-    if found != expected {
-        return Err(data_failure(None, detail));
+    if found == expected {
+        Ok(())
+    } else {
+        Err(data_failure(None, detail))
     }
-    Ok(())
 }
 
 struct NativeTimelines {

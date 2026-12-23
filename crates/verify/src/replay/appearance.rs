@@ -359,10 +359,11 @@ pub(crate) fn suit_and_grapple(wram: &[u8]) -> Result<(Suit, GrappleActivity), O
     if word(wram, 0x0a74)? != 0 {
         return Err(data_failure(None, "observed suit selection"));
     }
-    if word(wram, 0x0d32)? != 0xc4f0 {
-        return Err(data_failure(None, "observed grapple activity"));
+    if word(wram, 0x0d32)? == 0xc4f0 {
+        Ok((Suit::Power, GrappleActivity::Dormant))
+    } else {
+        Err(data_failure(None, "observed grapple activity"))
     }
-    Ok((Suit::Power, GrappleActivity::Dormant))
 }
 
 pub(crate) fn hurt(wram: &[u8]) -> Result<PulseObservations, Outcome> {

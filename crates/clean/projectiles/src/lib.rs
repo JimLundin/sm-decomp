@@ -385,19 +385,20 @@ impl ShotBody {
     fn contact(&self, slot: ShotSlot, axis: Axis, room: RoomScreens) -> Option<Contact> {
         let centre = self.centre();
         let edge = edge_geometry(centre, self.radius, axis.component(self.speed), axis);
-        if !edge.requested(axis.component(room.0)) {
-            return None;
+        if edge.requested(axis.component(room.0)) {
+            Some(Contact {
+                slot,
+                heading: self.heading,
+                axis,
+                centre,
+                radius: self.radius,
+                leading_boundary: edge.leading,
+                perpendicular_start: edge.start,
+                cell_count: edge.span_minus_one.saturating_add(1),
+            })
+        } else {
+            None
         }
-        Some(Contact {
-            slot,
-            heading: self.heading,
-            axis,
-            centre,
-            radius: self.radius,
-            leading_boundary: edge.leading,
-            perpendicular_start: edge.start,
-            cell_count: edge.span_minus_one.saturating_add(1),
-        })
     }
 }
 type ContactResult<T, W> = Result<T, ContactRefusal<<W as World>::Refusal>>;
@@ -1079,14 +1080,15 @@ fn flying_missile_picture(
     }
     let picture = body.picture?;
     let screen = view.relative_centre(body.centre());
-    if !screen.is_within_height() {
-        return None;
+    if screen.is_within_height() {
+        Some(PictureIntent {
+            slot,
+            picture,
+            screen,
+        })
+    } else {
+        None
     }
-    Some(PictureIntent {
-        slot,
-        picture,
-        screen,
-    })
 }
 fn visit_puff(
     exhaust: &mut ExhaustSlot,
@@ -1103,14 +1105,15 @@ fn visit_puff(
     }
     let picture = puff.picture?;
     let screen = view.relative_centre(puff.position);
-    if !screen.is_within_screen() {
-        return None;
+    if screen.is_within_screen() {
+        Some(ExhaustIntent {
+            position,
+            picture,
+            screen,
+        })
+    } else {
+        None
     }
-    Some(ExhaustIntent {
-        position,
-        picture,
-        screen,
-    })
 }
 impl ExhaustPuff {
     fn advance_clip(&mut self, missile: &MissileContent) -> ClipProgress {

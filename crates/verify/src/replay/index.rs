@@ -854,10 +854,11 @@ fn validate_selection<'a>(
     if !unique.insert(id) {
         return Err(IndexFault::DuplicateSelection(id.clone()));
     }
-    if !cases.iter().any(|case| &case.id == id) {
-        return Err(IndexFault::UnknownCase(id.clone()));
+    if cases.iter().any(|case| &case.id == id) {
+        Ok(())
+    } else {
+        Err(IndexFault::UnknownCase(id.clone()))
     }
-    Ok(())
 }
 
 #[must_use]

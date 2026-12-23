@@ -231,14 +231,15 @@ pub fn station_drawing(
 }
 
 fn affine_drawing(video: &mut Video, target: StationTarget, map: &[AffineTileIndex]) -> Option<()> {
-    if map.len() != AFFINE_DRAWING_CELLS {
-        return None;
+    if map.len() == AFFINE_DRAWING_CELLS {
+        crate::exact::art::affine_map_patch(
+            video.memory.vram.as_mut_slice(),
+            index(Station(target)),
+            map.iter().copied(),
+        )
+    } else {
+        None
     }
-    crate::exact::art::affine_map_patch(
-        video.memory.vram.as_mut_slice(),
-        index(Station(target)),
-        map.iter().copied(),
-    )
 }
 
 pub fn zebes_pages(video: &mut Video, pages: &data::assets::zebes::Art) -> Option<()> {

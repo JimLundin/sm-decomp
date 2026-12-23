@@ -183,10 +183,11 @@ impl QuietBeamWorld {
                 blocks: self.height,
             },
         ];
-        if !axes.iter().all(|axis| axis.is_clear(acceleration)) {
-            return Err(unsupported(Unsupported::BeamContinuation));
+        if axes.iter().all(|axis| axis.is_clear(acceleration)) {
+            Ok(())
+        } else {
+            Err(unsupported(Unsupported::BeamContinuation))
         }
-        Ok(())
     }
 
     fn check_shots(

@@ -187,10 +187,11 @@ impl RoomGraphics {
         if overlay.as_slice().len() != shaft::OVERLAY_TILES || !overlay.fits_4bpp() {
             return Err(InvalidContent::ShaftOverlayTiles);
         }
-        if shaft_effects.len() != shaft::EFFECT_CELLS {
-            return Err(InvalidContent::ShaftEffects);
+        if shaft_effects.len() == shaft::EFFECT_CELLS {
+            Ok(())
+        } else {
+            Err(InvalidContent::ShaftEffects)
         }
-        Ok(())
     }
 }
 

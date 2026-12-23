@@ -112,13 +112,14 @@ fn read(
         .map(|slot| position(wram, slot).map(|position| Cover { position }))
         .transpose()?;
     if (word(wram, SAMUS_NEW_STATE_HANDLER)? == HELD_HANDLER)
-        != (pad.is_some() || elevator.is_locked())
+        == (pad.is_some() || elevator.is_locked())
     {
-        return Err(unsupported(
+        Ok((PadAndCover { pad, cover }, look.flatten()))
+    } else {
+        Err(unsupported(
             "her lock without the Ceres pad, or the pad without her lock",
-        ));
+        ))
     }
-    Ok((PadAndCover { pad, cover }, look.flatten()))
 }
 
 pub(crate) fn expected(
@@ -140,10 +141,11 @@ pub(crate) fn actual(
     state: &PadAndCover,
     program: &PadProgram,
 ) -> Result<[Observation; 2], Outcome> {
-    if !state.admitted_by(program) {
-        return Err(unsupported("Ceres pad cursor"));
+    if state.admitted_by(program) {
+        observations(state, shown(state, program))
+    } else {
+        Err(unsupported("Ceres pad cursor"))
     }
-    observations(state, shown(state, program))
 }
 
 fn observations(

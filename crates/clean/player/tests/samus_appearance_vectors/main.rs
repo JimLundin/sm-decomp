@@ -859,13 +859,14 @@ fn run(vector: &Vector, library: &Library) -> Result<(), String> {
             vector.id, vector.source
         ));
     }
-    if before.cannon.may_follow() != after.cannon.may_follow() {
-        return Err(format!(
+    if before.cannon.may_follow() == after.cannon.may_follow() {
+        Ok(())
+    } else {
+        Err(format!(
             "{} ({}): movement changed cannon readiness from {:?} to {:?}",
             vector.id, vector.source, before.cannon, after.cannon
-        ));
+        ))
     }
-    Ok(())
 }
 
 #[test]

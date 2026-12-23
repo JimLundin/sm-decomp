@@ -357,12 +357,13 @@ fn caption(read: Reader<'_>, dest: u16, bytes: &[u8], palette: u8) -> Result<Lin
         .iter()
         .map(|&word| cell(u16::from_le_bytes(word)))
         .collect();
-    if !cells.iter().all(|cell| {
+    if cells.iter().all(|cell| {
         cell.priority == data::assets::art::BackgroundPriority::Front && cell.palette.0 == palette
     }) {
-        return Err(read.refused(Why::Layout));
+        Ok(Line { first, cells })
+    } else {
+        Err(read.refused(Why::Layout))
     }
-    Ok(Line { first, cells })
 }
 
 fn english(read: Reader<'_>) -> Result<EnglishScript, Refused> {
@@ -391,13 +392,14 @@ fn english(read: Reader<'_>) -> Result<EnglishScript, Refused> {
         }
         cursor = cursor.wrapping_add(count);
     }
-    if read.word(RomAddress::new(BANK, cursor))? != 0 {
-        return Err(read.refused(Why::Layout));
+    if read.word(RomAddress::new(BANK, cursor))? == 0 {
+        Ok(EnglishScript {
+            letters: slots,
+            rest,
+        })
+    } else {
+        Err(read.refused(Why::Layout))
     }
-    Ok(EnglishScript {
-        letters: slots,
-        rest,
-    })
 }
 
 fn position(place: Place) -> Pair<u16> {

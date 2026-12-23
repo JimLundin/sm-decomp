@@ -190,13 +190,14 @@ pub(crate) fn projectile_clip(
             })
         })
         .collect::<Result<Vec<_>, Fault>>()?;
-    if !clip.end.fits(frames.len()) {
-        return Err(Fault::Content);
+    if clip.end.fits(frames.len()) {
+        Ok(beam::Clip {
+            frames,
+            ending: clip.end,
+        })
+    } else {
+        Err(Fault::Content)
     }
-    Ok(beam::Clip {
-        frames,
-        ending: clip.end,
-    })
 }
 
 fn power_appearance(

@@ -616,10 +616,11 @@ impl CeresRidley {
 
     #[must_use]
     pub fn tail(&self) -> Option<Pair<Px>> {
-        if !self.phase.tail_at_rest() {
-            return None;
+        if self.phase.tail_at_rest() {
+            Some(place_at_rest(self.position))
+        } else {
+            None
         }
-        Some(place_at_rest(self.position))
     }
 
     fn tail_hit(&self, her: Option<&Her>, rules: &Rules) -> Option<Hit> {

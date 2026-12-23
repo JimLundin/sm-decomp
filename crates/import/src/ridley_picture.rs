@@ -142,10 +142,11 @@ fn extended(
     (0..count)
         .map(|index| {
             let (offset, figure) = contacts.part(read, at, index)?;
-            if !(1..=32).contains(&figure.pieces().len()) {
-                return Err(read.refused(Why::Layout));
+            if (1..=32).contains(&figure.pieces().len()) {
+                Ok(BodyPart { offset, figure })
+            } else {
+                Err(read.refused(Why::Layout))
             }
-            Ok(BodyPart { offset, figure })
         })
         .collect()
 }

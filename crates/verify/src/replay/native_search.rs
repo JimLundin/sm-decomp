@@ -207,13 +207,14 @@ fn advance_failure(cut: u64, initial_pose: player::pose::Pose, fault: Production
 
 impl Expected {
     pub(crate) fn read(&self, cut: u64) -> Result<Vec<Observation>, Outcome> {
-        if cut != self.coordinates.video_frame {
-            return Err(data_failure(
+        if cut == self.coordinates.video_frame {
+            super::touched_cells::expected(&self.work_root, &self.projection, self.coordinates)
+        } else {
+            Err(data_failure(
                 Some(cut),
                 "native search expectation opportunity",
-            ));
+            ))
         }
-        super::touched_cells::expected(&self.work_root, &self.projection, self.coordinates)
     }
 }
 

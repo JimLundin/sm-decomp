@@ -23,12 +23,13 @@ pub fn load(rom: Lorom<'_>) -> Result<Layout, Refused> {
             .bytes(Place::new(0x81, pointer), usize::from(count))?
             .to_vec();
     }
-    if projection.iter().map(Vec::len).sum::<usize>() != PACKED_BYTES {
-        return Err(projection_reader.refused(Why::Layout));
+    if projection.iter().map(Vec::len).sum::<usize>() == PACKED_BYTES {
+        Ok(Layout {
+            completed,
+            incomplete,
+            projection,
+        })
+    } else {
+        Err(projection_reader.refused(Why::Layout))
     }
-    Ok(Layout {
-        completed,
-        incomplete,
-        projection,
-    })
 }

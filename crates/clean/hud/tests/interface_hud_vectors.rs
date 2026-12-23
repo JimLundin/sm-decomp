@@ -588,10 +588,11 @@ mod shape {
     }
 
     fn coordinate(value: i32, bound: i32) -> Result<i32, String> {
-        if !(0..bound).contains(&value) {
-            return Err(format!("coordinate {value} outside 0..{bound}"));
+        if (0..bound).contains(&value) {
+            Ok(value)
+        } else {
+            Err(format!("coordinate {value} outside 0..{bound}"))
         }
-        Ok(value)
     }
 
     impl<const COLUMNS: i32, const ROWS: i32> TryFrom<[i32; 2]> for PlaceIn<COLUMNS, ROWS> {

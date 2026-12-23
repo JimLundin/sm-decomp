@@ -394,13 +394,14 @@ fn flyby(
         },
     )?;
 
-    if result.counts.outputs != output_fields {
-        return Err(data_failure(
+    if result.counts.outputs == output_fields {
+        Ok(())
+    } else {
+        Err(data_failure(
             Some(case.end.cut_inclusive),
             "flyby output witnesses",
-        ));
+        ))
     }
-    Ok(())
 }
 
 fn warning_semantic(field: &str) -> bool {

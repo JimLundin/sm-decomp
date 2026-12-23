@@ -193,10 +193,11 @@ impl Vent {
         her: Option<&Her>,
         (content, rules): (&VentContent, &Rules),
     ) -> Option<Hit> {
-        if !self.in_view(camera) {
-            return None;
+        if self.in_view(camera) {
+            self.run_in_view(her, (content, rules))
+        } else {
+            None
         }
-        self.run_in_view(her, (content, rules))
     }
 
     fn run_in_view(

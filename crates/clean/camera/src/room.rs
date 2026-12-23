@@ -35,14 +35,15 @@ impl Room {
             x: last_edge(size.x)?,
             y: last_edge(size.y)?,
         };
-        if !matches!(size.x.checked_mul(size.y), Some(room) if room <= screen_count) {
-            return Err(RoomError::MissingScreens);
+        if matches!(size.x.checked_mul(size.y), Some(room) if room <= screen_count) {
+            Ok(Self {
+                width: size.x,
+                last,
+                heights,
+            })
+        } else {
+            Err(RoomError::MissingScreens)
         }
-        Ok(Self {
-            width: size.x,
-            last,
-            heights,
-        })
     }
 
     pub(crate) fn screen(&self, screens: &[ScreenKind], at: Pair<Px>) -> ScreenKind {

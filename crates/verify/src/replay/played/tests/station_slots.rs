@@ -213,17 +213,18 @@ fn room_population(run: &Run<'_>, turn: rows::Turn<'_>, change: u64) -> Result<(
                 .into_iter()
                 .map(|(slot, occupant)| (usize::from(slot), StationActor::Room(occupant))),
         );
-    if !actors
+    if actors
         .occupied()
         .map(|(slot, actor)| (slot.index(), actor.clone()))
         .eq(expected_actor)
     {
-        return Err(Outcome::Difference {
+        Ok(())
+    } else {
+        Err(Outcome::Difference {
             cut: turn.cut,
             field: "ceres.station.room-population".into(),
-        });
+        })
     }
-    Ok(())
 }
 
 fn wall_slots(run: &Run<'_>, turn: rows::Turn<'_>) -> Result<(), Outcome> {

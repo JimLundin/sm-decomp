@@ -192,16 +192,17 @@ impl super::State {
         if !self.station.shaft_overlay() {
             return Ok(None);
         }
-        if !self.station.accepts_shaft() {
-            return Err(Fault::Escape);
+        if self.station.accepts_shaft() {
+            shaft::light_inputs(
+                clock.finished_frames,
+                &self.passage.doors,
+                self.station.stage,
+            )
+            .map(Some)
+            .map_err(Fault::Lights)
+        } else {
+            Err(Fault::Escape)
         }
-        shaft::light_inputs(
-            clock.finished_frames,
-            &self.passage.doors,
-            self.station.stage,
-        )
-        .map(Some)
-        .map_err(Fault::Lights)
     }
 }
 

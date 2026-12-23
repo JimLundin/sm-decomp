@@ -32,12 +32,13 @@ pub(super) struct Timeline {
 }
 
 fn count_turns(total: u32, hold: &PadHold) -> Result<u32, TimelineFault> {
-    if !hold.sample.is_valid() {
-        return Err(TimelineFault::PressWithoutHold);
+    if hold.sample.is_valid() {
+        total
+            .checked_add(u32::from(hold.turns.get()))
+            .ok_or(TimelineFault::TooLong)
+    } else {
+        Err(TimelineFault::PressWithoutHold)
     }
-    total
-        .checked_add(u32::from(hold.turns.get()))
-        .ok_or(TimelineFault::TooLong)
 }
 
 fn sample_in(holds: &[PadHold], progress: TimelineProgress) -> Option<PadSample> {

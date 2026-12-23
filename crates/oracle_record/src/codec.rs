@@ -147,27 +147,28 @@ pub fn decode(bytes: &[u8]) -> Result<FrameRecord, CodecError> {
             peek: hit.array("hit peek")?,
         })
     })?;
-    if !r.rest.is_empty() {
-        return Err(CodecError::Trailing(r.rest.len()));
+    if r.rest.is_empty() {
+        Ok(FrameRecord {
+            index,
+            video_frame,
+            pad,
+            cut,
+            joypad_reads,
+            wait_entry,
+            scan,
+            cpu,
+            wram,
+            vram,
+            cgram,
+            oam,
+            sram,
+            ppu,
+            apu_log,
+            hits,
+        })
+    } else {
+        Err(CodecError::Trailing(r.rest.len()))
     }
-    Ok(FrameRecord {
-        index,
-        video_frame,
-        pad,
-        cut,
-        joypad_reads,
-        wait_entry,
-        scan,
-        cpu,
-        wram,
-        vram,
-        cgram,
-        oam,
-        sram,
-        ppu,
-        apu_log,
-        hits,
-    })
 }
 
 struct Writer<'a>(&'a mut Vec<u8>);

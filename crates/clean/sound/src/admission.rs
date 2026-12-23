@@ -20,14 +20,15 @@ impl Admission {
         if !content.tracks.iter().all(|track| self.admits_track(track)) {
             return Err(Inadmissible::SongGraph);
         }
-        if !content
+        if content
             .effects
             .iter()
             .all(|(cue, clip)| self.admits_cue_clip(content, *cue, clip))
         {
-            return Err(Inadmissible::EffectContent);
+            Ok(())
+        } else {
+            Err(Inadmissible::EffectContent)
         }
-        Ok(())
     }
     pub fn state(
         self,

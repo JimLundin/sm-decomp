@@ -44,10 +44,11 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
             .next()
             .ok_or_else(|| data_failure(Some(cut), "missile record cut"))?
             .map_err(cache_failure(Some(cut)))?;
-        if actual.0 != cut {
-            return Err(data_failure(Some(cut), "missile record coordinate"));
+        if actual.0 == cut {
+            Ok(frame)
+        } else {
+            Err(data_failure(Some(cut), "missile record coordinate"))
         }
-        Ok(frame)
     };
     let origin = read(first)?;
     let seed = seed(&origin)?;

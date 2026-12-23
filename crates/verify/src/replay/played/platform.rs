@@ -37,13 +37,14 @@ impl Controller {
         if word(wram, source::JOYPAD1_LASTKEYS)? != self.held {
             return Err(data_failure(None, "played pad alignment"));
         }
-        if word(wram, source::JOYPAD1_NEWKEYS)? != self.pressed {
-            return Err(Outcome::Difference {
+        if word(wram, source::JOYPAD1_NEWKEYS)? == self.pressed {
+            Ok(())
+        } else {
+            Err(Outcome::Difference {
                 cut,
                 field: "controller.pressed".to_owned(),
-            });
+            })
         }
-        Ok(())
     }
 
     pub(crate) const fn read(self, record: &FrameRecord) -> Self {

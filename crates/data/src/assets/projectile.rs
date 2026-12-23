@@ -163,10 +163,11 @@ impl Content {
         {
             return Err(Invalid::RepeatedMuzzle(pose));
         }
-        if !super::samus::map::MAP.iter().any(|entry| entry.key == pose) {
-            return Err(Invalid::UnknownMuzzle(pose));
+        if super::samus::map::MAP.iter().any(|entry| entry.key == pose) {
+            Ok(())
+        } else {
+            Err(Invalid::UnknownMuzzle(pose))
         }
-        Ok(())
     }
 }
 

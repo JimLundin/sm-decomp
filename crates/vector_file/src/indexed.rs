@@ -12,10 +12,11 @@ impl<T> TryFrom<Vec<(u8, T)>> for Indexed<T> {
     fn try_from(values: Vec<(u8, T)>) -> Result<Self, Self::Error> {
         let supplied = values.len();
         let by_index = BTreeMap::from_iter(values);
-        if by_index.len() != supplied {
-            return Err("duplicate index");
+        if by_index.len() == supplied {
+            Ok(Self(by_index))
+        } else {
+            Err("duplicate index")
         }
-        Ok(Self(by_index))
     }
 }
 

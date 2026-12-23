@@ -77,13 +77,14 @@ pub(crate) fn dash_began(
 
 #[must_use]
 pub(crate) const fn dash_lost(animation: Animation, inputs: &Inputs) -> Animation {
-    if !inputs.dash.lost() {
-        return animation;
-    }
-    Animation {
-        stage: BoostStage::Stage0,
-        laps_left: LapsLeft::WithoutBooster,
-        ..animation
+    if inputs.dash.lost() {
+        Animation {
+            stage: BoostStage::Stage0,
+            laps_left: LapsLeft::WithoutBooster,
+            ..animation
+        }
+    } else {
+        animation
     }
 }
 

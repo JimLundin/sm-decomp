@@ -43,13 +43,14 @@ fn demo_entry(rom: Lorom<'_>, address: RomAddress) -> Result<([u16; 2], usize), 
         return Err(data_failure(None, "demo control entry"));
     };
     let frames = usize::from(u16::from_le_bytes(*duration));
-    if !(1..=256).contains(&frames) {
-        return Err(data_failure(None, "demo control hold"));
+    if (1..=256).contains(&frames) {
+        Ok((
+            [u16::from_le_bytes(*buttons), u16::from_le_bytes(*presses)],
+            frames,
+        ))
+    } else {
+        Err(data_failure(None, "demo control hold"))
     }
-    Ok((
-        [u16::from_le_bytes(*buttons), u16::from_le_bytes(*presses)],
-        frames,
-    ))
 }
 
 pub(crate) fn visibility(frame: &FrameRecord) -> Result<FightVisibility, Outcome> {

@@ -135,12 +135,13 @@ pub(super) fn countdown_start(output: Option<&Output>) -> Result<Option<hud::Sta
         return Ok(None);
     };
     let time = activation.countdown;
-    if time.hundredths != 0 {
-        return Err(Fault::Actor(ActorFault::WARNING_STATE));
+    if time.hundredths == 0 {
+        hud::StartTime::new(time.minutes, time.seconds)
+            .map(Some)
+            .ok_or(Fault::Actor(ActorFault::WARNING_STATE))
+    } else {
+        Err(Fault::Actor(ActorFault::WARNING_STATE))
     }
-    hud::StartTime::new(time.minutes, time.seconds)
-        .map(Some)
-        .ok_or(Fault::Actor(ActorFault::WARNING_STATE))
 }
 
 pub(super) fn run(

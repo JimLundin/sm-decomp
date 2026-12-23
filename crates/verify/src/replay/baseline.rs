@@ -182,10 +182,11 @@ impl ValidatedBaseline<'_> {
         if let Some(id) = expected_ids.difference(&ids).next() {
             return Err(BaselineFault::MissingCase((*id).clone()));
         }
-        if !changed.is_empty() {
-            return Err(BaselineFault::Digest(changed));
+        if changed.is_empty() {
+            Ok(summary)
+        } else {
+            Err(BaselineFault::Digest(changed))
         }
-        Ok(summary)
     }
 }
 
@@ -210,10 +211,11 @@ impl Summary {
 }
 
 fn insert_id<'a>(ids: &mut BTreeSet<&'a CaseId>, id: &'a CaseId) -> Result<(), BaselineFault> {
-    if !ids.insert(id) {
-        return Err(BaselineFault::DuplicateCase(id.clone()));
+    if ids.insert(id) {
+        Ok(())
+    } else {
+        Err(BaselineFault::DuplicateCase(id.clone()))
     }
-    Ok(())
 }
 
 fn unique_ids(selected: &[CaseId]) -> Result<BTreeSet<&CaseId>, BaselineFault> {
