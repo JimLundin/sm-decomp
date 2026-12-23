@@ -209,15 +209,10 @@ fn sweep(
 }
 
 const fn kept_ring(fate: RingFate, phase_at_start: Option<BrainPhase>) -> Option<Ring> {
-    if matches!(
-        (fate, phase_at_start),
+    match (fate, phase_at_start) {
         (RingFate::Moving(_), Some(BrainPhase::Shaking { .. }))
-    ) {
-        return None;
-    }
-    match fate {
-        RingFate::Forming(ring) | RingFate::Moving(ring) => Some(ring),
-        RingFate::Leaves | RingFate::MeetsSamus => None,
+        | (RingFate::Leaves | RingFate::MeetsSamus, _) => None,
+        (RingFate::Forming(ring) | RingFate::Moving(ring), _) => Some(ring),
     }
 }
 
