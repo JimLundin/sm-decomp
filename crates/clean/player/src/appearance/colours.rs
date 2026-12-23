@@ -128,13 +128,11 @@ const ADMITTED_DRY_MOVEMENTS: PoseSet = PoseSet::doing(
     ],
 );
 
-const ADMITTED_WITHOUT_SCREW_ATTACK: PoseSet =
-    PoseSet::doing(Part::OneOf(&[Body::Upright]), &[Action::Spinning]);
+const ORDINARY_SPIN: PoseSet = PoseSet::doing(Part::OneOf(&[Body::Upright]), &[Action::Spinning]);
 
-fn admits_dry_movement(figure: Figure, items: &Set<Item>) -> bool {
+fn is_reset_pose(figure: Figure, items: &Set<Item>) -> bool {
     ADMITTED_DRY_MOVEMENTS.contains(figure.pose)
-        || (!items.contains(Item::ScrewAttack)
-            && ADMITTED_WITHOUT_SCREW_ATTACK.contains(figure.pose))
+        || (!items.contains(Item::ScrewAttack) && ORDINARY_SPIN.contains(figure.pose))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -179,7 +177,7 @@ impl PaletteObservations {
         let room_colours = self.room_colours.read()?;
         let levels = self.levels.read()?;
         let effects = self.effects.read()?;
-        if admits_dry_movement(figure, items)
+        if is_reset_pose(figure, items)
             && !hurt.pulsing()
             && suit == Suit::Power
             && room_colours == RoomColours::Standard
