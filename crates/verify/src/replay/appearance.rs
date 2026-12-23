@@ -39,6 +39,37 @@ impl Content {
             poses,
         }
     }
+
+    fn standing_figure(&self, wram: &[u8]) -> Result<&Imported, Outcome> {
+        let id = word(wram, 0x0a1c)?;
+        if !matches!(id, 1 | 2 | 0x27 | 0x28) {
+            return Err(unsupported("appearance standing figure interval"));
+        }
+        let imported = self
+            .clips
+            .of(PoseId(id))
+            .ok_or_else(|| data_failure(None, "appearance figure content"))?;
+        let clip = self
+            .model
+            .get(imported.figure)
+            .ok_or_else(|| data_failure(None, "standing clip content"))?;
+        if clip.marks != player::appearance::ClipMarks::default()
+            || clip.program().steps().iter().any(|row| {
+                !matches!(
+                    row,
+                    types::program::Step::Show { .. }
+                        | types::program::Step::Family(
+                            player::appearance::Control::Breathe
+                                | player::appearance::Control::Again(_)
+                        )
+                )
+            })
+        {
+            Err(unsupported("appearance standing clip movement marks"))
+        } else {
+            Ok(imported)
+        }
+    }
 }
 
 fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
@@ -54,37 +85,6 @@ fn unsupported(dependency: &str) -> Outcome {
     Outcome::Unsupported {
         cut: None,
         dependency: dependency.to_owned(),
-    }
-}
-
-fn figure<'a>(wram: &[u8], content: &'a Content) -> Result<&'a Imported, Outcome> {
-    let id = word(wram, 0x0a1c)?;
-    if !matches!(id, 1 | 2 | 0x27 | 0x28) {
-        return Err(unsupported("appearance standing figure interval"));
-    }
-    let imported = content
-        .clips
-        .of(PoseId(id))
-        .ok_or_else(|| data_failure(None, "appearance figure content"))?;
-    let clip = content
-        .model
-        .get(imported.figure)
-        .ok_or_else(|| data_failure(None, "standing clip content"))?;
-    if clip.marks != player::appearance::ClipMarks::default()
-        || clip.program().steps().iter().any(|row| {
-            !matches!(
-                row,
-                types::program::Step::Show { .. }
-                    | types::program::Step::Family(
-                        player::appearance::Control::Breathe
-                            | player::appearance::Control::Again(_)
-                    )
-            )
-        })
-    {
-        Err(unsupported("appearance standing clip movement marks"))
-    } else {
-        Ok(imported)
     }
 }
 
@@ -235,7 +235,7 @@ pub(crate) fn hurt_observation(count: HurtCount) -> Observation {
 }
 
 pub(crate) fn seed(wram: &[u8], content: &Content) -> Result<Appearance, Outcome> {
-    whole(wram, content, figure(wram, content)?)
+    whole(wram, content, content.standing_figure(wram)?)
 }
 
 pub(crate) struct DrawnAnimation {
@@ -290,7 +290,7 @@ pub(crate) fn animation_owner(wram: &[u8], content: &Content) -> Result<DrawnAni
 }
 
 pub(crate) fn input(prior: &[u8], content: &Content) -> Result<AppearanceFrame, Outcome> {
-    let imported = figure(prior, content)?;
+    let imported = content.standing_figure(prior)?;
     let held = word(prior, 0x008b)?;
     let shoot_held = player::appearance::ButtonHold::of(
         types::Buttons(held),
@@ -400,7 +400,7 @@ pub(crate) fn charge(wram: &[u8]) -> Result<Charge, Outcome> {
 }
 
 pub(crate) fn expected(wram: &[u8], content: &Content) -> Result<Vec<Observation>, Outcome> {
-    initial(animation(wram, figure(wram, content)?)?, content)
+    initial(animation(wram, content.standing_figure(wram)?)?, content)
 }
 
 pub(crate) fn actual(state: &Appearance, content: &Content) -> Result<Vec<Observation>, Outcome> {

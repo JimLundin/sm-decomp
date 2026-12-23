@@ -1,5 +1,5 @@
 use super::{
-    Appearance, AppearanceContent, Content, Frames, Outcome, actual, expected, figure, input, seed,
+    Appearance, AppearanceContent, Content, Frames, Outcome, actual, expected, input, seed,
     sounds_waiting, validate_step,
 };
 use crate::replay::tests::write_word;
@@ -204,7 +204,7 @@ fn standing_look_changes_only_its_picture_and_tiles_across_restore() {
     let content = Content::load(&sources.rom).unwrap();
     let mut prior = record(&mut cache, 434).unwrap();
     let initial = seed(&prior.wram, &content).unwrap();
-    let figure = figure(&prior.wram, &content).unwrap().figure;
+    let figure = content.standing_figure(&prior.wram).unwrap().figure;
     let step = initial.animation.progress.step();
     assert!(initial.animation.progress.time_left() > Frames::LAST);
     let base = content.model.get(figure).unwrap();
