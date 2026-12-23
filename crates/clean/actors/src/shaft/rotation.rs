@@ -1,13 +1,14 @@
+use core::num::Wrapping;
 use serde::{Deserialize, Serialize};
 use types::ceres_shaft::ShaftView;
 use types::{Facing, Pair, Px, Side, VerticalSpeed, ZERO};
 
 use crate::shaft::overlay::StartShaftRotation;
 
-const REACH_LEFT: u16 = 112;
-const REACH_RIGHT: u16 = 144;
-const REACH_TOP: u16 = 75;
-const REACH_BOTTOM: u16 = 128;
+const REACH_LEFT: Px = Wrapping(112);
+const REACH_RIGHT: Px = Wrapping(144);
+const REACH_TOP: Px = Wrapping(75);
+const REACH_BOTTOM: Px = Wrapping(128);
 const ELEVATOR_HOLD: u8 = 60;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -134,9 +135,9 @@ pub struct ShaftPlacement {
 impl ShaftPlacement {
     fn at_elevator(self) -> bool {
         let Pair { x, y } = self.centre;
-        x.0 > REACH_LEFT
-            && x.0 <= REACH_RIGHT
-            && (REACH_TOP..REACH_BOTTOM).contains(&y.0)
+        x > REACH_LEFT
+            && x <= REACH_RIGHT
+            && (REACH_TOP..REACH_BOTTOM).contains(&y)
             && self.vertical_speed.0 == ZERO
     }
 }
