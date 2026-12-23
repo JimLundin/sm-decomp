@@ -96,6 +96,25 @@ fn decode_vents(wram: &[u8], place: Place, programs: &VentPrograms) -> Result<Ve
         .collect()
 }
 
+struct VentEncoding {
+    facing: VentFacing,
+    list: u16,
+    first_figure: u16,
+}
+
+impl VentEncoding {
+    const LEFT: Self = Self {
+        facing: VentFacing::Left,
+        list: 0xf081,
+        first_figure: 0xf188,
+    };
+    const RIGHT: Self = Self {
+        facing: VentFacing::Right,
+        list: 0xf0e9,
+        first_figure: 0xf214,
+    };
+}
+
 fn read_vent(wram: &[u8], slot: u16, place: Place) -> Result<Reading, Outcome> {
     let bad = || data_failure(None, "steam vent encoding");
     let read = |field: SlotField| {
@@ -104,13 +123,25 @@ fn read_vent(wram: &[u8], slot: u16, place: Place) -> Result<Reading, Outcome> {
             .and_then(|descriptor| descriptor.read(wram))
             .map_err(|_| bad())
     };
-    let (facing, list, first_figure): (_, u16, u16) = match read(source::ENEMY_PARAMETER_1)? {
-        0 => (VentFacing::Up, 0xf04d, 0xf142),
-        1 => (VentFacing::Left, 0xf081, 0xf188),
-        2 => (VentFacing::Down, 0xf0b5, 0xf1ce),
-        3 => (VentFacing::Right, 0xf0e9, 0xf214),
-        4 if place == Place::TurningShaft => (VentFacing::Left, 0xf081, 0xf188),
-        5 if place == Place::TurningShaft => (VentFacing::Right, 0xf0e9, 0xf214),
+    let VentEncoding {
+        facing,
+        list,
+        first_figure,
+    } = match read(source::ENEMY_PARAMETER_1)? {
+        0 => VentEncoding {
+            facing: VentFacing::Up,
+            list: 0xf04d,
+            first_figure: 0xf142,
+        },
+        1 => VentEncoding::LEFT,
+        2 => VentEncoding {
+            facing: VentFacing::Down,
+            list: 0xf0b5,
+            first_figure: 0xf1ce,
+        },
+        3 => VentEncoding::RIGHT,
+        4 if place == Place::TurningShaft => VentEncoding::LEFT,
+        5 if place == Place::TurningShaft => VentEncoding::RIGHT,
         4 | 5 => {
             return Err(Outcome::Unsupported {
                 cut: None,
