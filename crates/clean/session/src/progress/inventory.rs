@@ -1,6 +1,6 @@
-use enum_map::{EnumMap, enum_map};
+use enum_map::EnumMap;
 use serde::{Deserialize, Serialize};
-use types::supplies::{Reserve, ReserveMode, Stock, Supplies};
+use types::supplies::{Reserve, ReserveMode, Supplies};
 
 use crate::progress::supply::Supply;
 use types::{Beam, Item, Set, WholeEnergy};
@@ -39,7 +39,7 @@ impl Default for Inventory {
                     capacity: WholeEnergy::ZERO,
                     mode: ReserveMode::NoTank,
                 },
-                ammunition: enum_map! { _ => Stock::EMPTY },
+                ammunition: EnumMap::default(),
             },
         }
     }
