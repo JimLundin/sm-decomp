@@ -284,12 +284,11 @@ fn run_door(vector: &Vector) {
     let before = vector.before.as_door();
     let after = vector.after.as_door();
     let mut grid = grid_of(&before.cells);
-    let mut placement = if before.placement == PlacementPresence::Pending {
+    let carried_placement = if before.placement == PlacementPresence::Pending {
         DoorPlacement::Pending(cell(before.cells[0].at))
     } else {
         DoorPlacement::Absent
     };
-    let mut haze = before.haze;
     let version = match vector.input.setup {
         Setup::SealEntrance => Some(ShaftVersion::Escape),
         Setup::OrdinaryVersion => Some(ShaftVersion::Ordinary),
@@ -301,23 +300,26 @@ fn run_door(vector: &Vector) {
         | Setup::ShaftExit
         | Setup::RunBlockScripts => None,
     };
-    if let Some(selected) = version {
+    let sealed = if let Some(selected) = version {
         let top = cell(vector.input.door_top.expect("a door top"));
         match start_room_setup(selected, top, &mut grid).expect("a door inside the shaft") {
-            RoomSetup::Unchanged => {}
-            RoomSetup::Sealed(next) => {
-                placement = next;
-                haze = Some(HazeRecord::Placed);
-            }
+            RoomSetup::Unchanged => None,
+            RoomSetup::Sealed(next) => Some(next),
         }
     } else {
         assert_eq!(vector.input.setup, Setup::RunBlockScripts);
-    }
-    match vector.input.then {
-        None if version.is_some() => {}
-        None | Some(Setup::RunBlockScripts) => placement = block_script_turn(placement),
+        None
+    };
+    let placement_before_scripts = sealed.unwrap_or(carried_placement);
+    let haze = match sealed {
+        Some(_) => Some(HazeRecord::Placed),
+        None => before.haze,
+    };
+    let placement = match vector.input.then {
+        None if version.is_some() => placement_before_scripts,
+        None | Some(Setup::RunBlockScripts) => block_script_turn(placement_before_scripts),
         Some(other) => panic!("{other:?} can't follow a setup"),
-    }
+    };
     assert_eq!(grid, grid_of(&after.cells), "{} cells", vector.id);
     assert_eq!(
         PlacementPresence::of(placement),
@@ -410,12 +412,14 @@ impl ShaftInTheGetaway {
     }
 }
 
-struct ShaftEntry {
+#[derive(Clone, Copy)]
+struct ShaftObservation {
     view: RoomView,
     placement: DoorPlacement,
+    haze: HazeRecord,
 }
 
-fn enter_shaft(view: RoomView, grid: &mut RoomCells) -> ShaftEntry {
+fn enter_shaft(view: RoomView, grid: &mut RoomCells) -> ShaftObservation {
     let updated_view = after_door_setup(
         affine_off(split_ended(view)),
         DoorRule::ToCeresElevatorShaft,
@@ -424,47 +428,40 @@ fn enter_shaft(view: RoomView, grid: &mut RoomCells) -> ShaftEntry {
     let Some(RoomSetup::Sealed(placement)) = setup else {
         panic!("the escape version seals the door");
     };
-    ShaftEntry {
+    ShaftObservation {
         view: updated_view,
         placement,
+        haze: HazeRecord::Placed,
     }
 }
 
-#[test]
-fn every_observation_holds() {
-    let file = file();
-    let mut shaft = ShaftInTheGetaway::new();
-    let mut view = RoomView {
-        mode: ScreenMode::Tiled,
-        affine: rooms::shaft_entry::state::AffineView::Off,
-        transform: ShaftView {
-            pivot: pivot([0, 0]),
-            matrix: [7, 7, 7, 7],
-        },
-        split: ViewSplit::HudAbove(ScreenLines(31)),
-        rotation: RotationSeed {
-            sample: RotationSample::OffCentre,
-            next: RotationDirection::Counterclockwise,
-            hold: HoldTurns(3),
-        },
-    };
-    let mut placement = DoorPlacement::Absent;
-    let mut haze = HazeRecord::None;
-    assert_eq!(file.observation.len(), 5);
-    let _ = vector_file::for_each_case(&file.observation, |record| {
-        match record.id.as_str() {
-            "R-entry-setup" => {
-                ShaftEntry { view, placement } = enter_shaft(view, &mut shaft.grid);
-                haze = HazeRecord::Placed;
-            }
-            "R-placement-retired" => placement = block_script_turn(placement),
-            "R-exit-split-ends" => view = split_ended(view),
-            "R-exit-built" => {
-                view = after_door_setup(affine_off(view), DoorRule::FromCeresElevatorShaft);
-            }
-            "R-exit-setup" => {}
+impl ShaftObservation {
+    fn advance(self, id: &str, grid: &mut RoomCells) -> Self {
+        match id {
+            "R-entry-setup" => enter_shaft(self.view, grid),
+            "R-placement-retired" => Self {
+                placement: block_script_turn(self.placement),
+                ..self
+            },
+            "R-exit-split-ends" => Self {
+                view: split_ended(self.view),
+                ..self
+            },
+            "R-exit-built" => Self {
+                view: after_door_setup(affine_off(self.view), DoorRule::FromCeresElevatorShaft),
+                ..self
+            },
+            "R-exit-setup" => self,
             other => panic!("unknown observation {other}"),
         }
+    }
+
+    fn check(self, record: &Observation, shaft: &ShaftInTheGetaway) {
+        let Self {
+            view,
+            placement,
+            haze,
+        } = self;
         let id = &record.id;
         if let Some(mode) = record.room_mode {
             assert_eq!(view.mode, mode, "{id}");
@@ -484,6 +481,36 @@ fn every_observation_holds() {
         if let Some(expected) = record.haze {
             assert_eq!(haze, expected, "{id}");
         }
+    }
+}
+
+#[test]
+fn every_observation_holds() {
+    let file = file();
+    let mut shaft = ShaftInTheGetaway::new();
+    let view = RoomView {
+        mode: ScreenMode::Tiled,
+        affine: rooms::shaft_entry::state::AffineView::Off,
+        transform: ShaftView {
+            pivot: pivot([0, 0]),
+            matrix: [7, 7, 7, 7],
+        },
+        split: ViewSplit::HudAbove(ScreenLines(31)),
+        rotation: RotationSeed {
+            sample: RotationSample::OffCentre,
+            next: RotationDirection::Counterclockwise,
+            hold: HoldTurns(3),
+        },
+    };
+    let mut carried = ShaftObservation {
+        view,
+        placement: DoorPlacement::Absent,
+        haze: HazeRecord::None,
+    };
+    assert_eq!(file.observation.len(), 5);
+    let _ = vector_file::for_each_case(&file.observation, |record| {
+        carried = carried.advance(&record.id, &mut shaft.grid);
+        carried.check(record, &shaft);
     })
     .expect("the vector suite contains cases");
 }
