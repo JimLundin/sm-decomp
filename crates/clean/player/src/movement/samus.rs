@@ -80,11 +80,18 @@ impl StandingAnimation {
 
 #[must_use]
 pub(crate) fn sprite(pose: Pose, equipment: &Equipment) -> Sprite {
-    match (pose.action.spins(), equipment.spin()) {
-        (true, Spin::ScrewAttack) => Sprite::ScrewAttack,
-        (true, Spin::SpaceJump) => Sprite::SpaceJump,
-        _ if pose.facing == Facing::Screen && equipment.suit() != Suit::Power => Sprite::OtherSuit,
-        _ => Sprite::Plain,
+    let spin = if pose.action.spins() {
+        equipment.spin()
+    } else {
+        Spin::Plain
+    };
+    match spin {
+        Spin::ScrewAttack => Sprite::ScrewAttack,
+        Spin::SpaceJump => Sprite::SpaceJump,
+        Spin::Plain if pose.facing == Facing::Screen && equipment.suit() != Suit::Power => {
+            Sprite::OtherSuit
+        }
+        Spin::Plain => Sprite::Plain,
     }
 }
 

@@ -299,11 +299,10 @@ impl<W: World> MovementTurn<'_, W> {
 
     fn span(&self, a: &Axis) -> Span {
         let (lo, hi) = extent(a.across.pixel(), a.rc);
-        let odd = self.frame.parity == Parity::Odd;
-        let (way, from) = match (a.heading.vertical(), odd) {
-            (false, _) => (SpanWay::Down, lo),
-            (true, false) => (SpanWay::Right, lo),
-            (true, true) => (SpanWay::Left, hi),
+        let (way, from) = match (a.heading, self.frame.parity) {
+            (Heading::Left | Heading::Right, _) => (SpanWay::Down, lo),
+            (Heading::Up | Heading::Down, Parity::Even) => (SpanWay::Right, lo),
+            (Heading::Up | Heading::Down, Parity::Odd) => (SpanWay::Left, hi),
         };
         Span {
             first: GridCell::holding(Pair::from_along(a.heading, a.lead(), from)),
