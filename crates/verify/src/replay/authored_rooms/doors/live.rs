@@ -37,14 +37,25 @@ impl Scenario {
 
     fn enter(state: &mut played::State, approach: &Approach, motion: &Motion) {
         let samus = approach.samus(motion);
-        state.samus.movement = samus;
-        state.samus.figure.pose = samus.pose;
-        state.samus.figure.sprite = player::pose::Sprite::Plain;
-        state.samus.appearance =
-            player::appearance::Appearance::initialized(state.health.energy.whole);
+        let player::State {
+            last_draw_jump,
+            travelled,
+            ..
+        } = state.samus;
+        state.samus = player::State {
+            movement: samus,
+            figure: player::appearance::Figure {
+                pose: samus.pose,
+                sprite: player::pose::Sprite::Plain,
+            },
+            appearance: player::appearance::Appearance::initialized(state.health.energy.whole),
+            last_draw_jump,
+            travelled,
+        };
         let [x, y] = approach.position;
+        let [_, half_height] = approach.radius;
         let below = y
-            .checked_add(approach.radius[1])
+            .checked_add(half_height)
             .and_then(|edge| edge.checked_add(1))
             .unwrap();
         if below.is_multiple_of(16) {
