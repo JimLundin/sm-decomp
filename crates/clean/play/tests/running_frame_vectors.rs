@@ -696,7 +696,7 @@ fn running_frame_uses_the_measured_count_or_the_queue_at_the_boost_offer() {
         map: EarlyMiniMap::Absent,
     };
     let inputs = PlayerFrame {
-        held: Buttons(types::button::RIGHT.0 | types::button::RUN.0),
+        held: types::button::RIGHT.union(types::button::RUN),
         items: set_of([Item::SpeedBooster]).into(),
         ..running_right()
     };

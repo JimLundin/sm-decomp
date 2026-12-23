@@ -39,7 +39,7 @@ fn buttons(buttons: &[Button]) -> Buttons {
             Button::Right => button::RIGHT,
             Button::Run => button::RUN,
         };
-        Buttons(bits.0 | mask.0)
+        bits.union(mask)
     })
 }
 
@@ -79,10 +79,12 @@ pub(crate) fn advance(
     let mut owner =
         super::super::admission::admit_movement(samus, MovementContent::new(poses).unwrap())
             .unwrap();
-    let mut pressed = buttons(&pad.pressed);
-    if matches!(pad.jump_pressed, JumpPress::Pressed) {
-        pressed.0 |= button::JUMP.0;
-    }
+    let buttons_pressed = buttons(&pad.pressed);
+    let pressed = if matches!(pad.jump_pressed, JumpPress::Pressed) {
+        buttons_pressed.union(button::JUMP)
+    } else {
+        buttons_pressed
+    };
     let inputs = MovementInputs {
         sprite_before_movement: player::pose::Sprite::Plain,
         cinematic: player::movement::MovementCinematic::Inactive,

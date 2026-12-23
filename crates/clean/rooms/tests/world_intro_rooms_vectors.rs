@@ -100,7 +100,7 @@ fn buttons(controls: &[Control]) -> Buttons {
             Control::B => button::RUN,
             Control::X => button::SHOOT,
         };
-        Buttons(held.0 | press.0)
+        held.union(press)
     })
 }
 

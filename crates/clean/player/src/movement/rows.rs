@@ -6,7 +6,7 @@ use types::{Buttons, Facing, Item, Side};
 
 pub(crate) const FORWARD: Buttons = Buttons(0x200);
 pub(crate) const BACK: Buttons = Buttons(0x400);
-pub(crate) const SIDES: Buttons = Buttons(LEFT.0 | RIGHT.0);
+pub(crate) const SIDES: Buttons = LEFT.union(RIGHT);
 pub(crate) const PAD: Buttons =
     Buttons(RUN.0 | JUMP.0 | SHOOT.0 | LEFT.0 | RIGHT.0 | UP.0 | DOWN.0 | AIM_UP.0 | AIM_DOWN.0);
 
@@ -310,9 +310,9 @@ pub(crate) enum RowId {
     UnmorphingEnds,
 }
 
-pub(crate) const AIM: Buttons = Buttons(button::AIM_UP.0 | button::AIM_DOWN.0);
-pub(crate) const UP_DOWN: Buttons = Buttons(button::UP.0 | button::DOWN.0);
-pub(crate) const UDA: Buttons = Buttons(UP_DOWN.0 | AIM.0);
+pub(crate) const AIM: Buttons = button::AIM_UP.union(button::AIM_DOWN);
+pub(crate) const UP_DOWN: Buttons = button::UP.union(button::DOWN);
+pub(crate) const UDA: Buttons = UP_DOWN.union(AIM);
 
 pub(crate) const NO_CHANGE: Row = Row {
     id: RowId::AnythingElse,

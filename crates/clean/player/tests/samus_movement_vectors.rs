@@ -1567,7 +1567,7 @@ impl WallTestName {
 fn buttons(names: &[ButtonName]) -> Buttons {
     names
         .iter()
-        .fold(Buttons::default(), |pad, b| Buttons(pad.0 | b.model().0))
+        .fold(Buttons::default(), |pad, b| pad.union(b.model()))
 }
 
 const fn px_pair([x, y]: [u16; 2]) -> Pair<Px> {
@@ -1885,7 +1885,7 @@ fn step_of(f: &FrameTable) -> Step {
     Step {
         body,
         pad: buttons(&f.pad),
-        pressed: Buttons(buttons(&f.pressed).0 | jump.0),
+        pressed: buttons(&f.pressed).union(jump),
         animation_ends: f.animation_ends.map(EndName::model),
         spin_turned_far: f.spin_turned_far,
         hit: f.hit.map(HitTable::model),
@@ -2099,7 +2099,7 @@ fn run_pose_step(step: &PoseStep) -> Option<String> {
     } else {
         Buttons::default()
     };
-    let pressed = Buttons(buttons(&step.pressed).0 | jump.0);
+    let pressed = buttons(&step.pressed).union(jump);
     let (met, animation_ends) = step.met.model();
     let items: Set<Item> = step.items.iter().map(|i| i.model()).collect();
     let moment = Moment {
@@ -2841,7 +2841,7 @@ fn with_unknown_key_in(text: &str, marks: usize, n: Option<usize>) -> String {
     })
 }
 
-fn refuses_every_unknown_key<T: for<'de> Deserialize<'de>>(text: &str, marks: usize) -> bool {
+fn refuses_every_unknown_key<T: serde::de::DeserializeOwned>(text: &str, marks: usize) -> bool {
     let known = with_unknown_key_in(text, marks, None);
     let mut unknown = (0..marks).map(|n| with_unknown_key_in(text, marks, Some(n)));
     toml::from_str::<T>(&known).is_ok()
@@ -3758,7 +3758,7 @@ fn getaway_retains_non_leap_candidates_and_their_commands() {
     let mut samus = vector.before.samus();
     let mut body = |_| px_pair([5, 21]);
     let frame = MovementFrame {
-        pad: Buttons(button::LEFT.0 | button::JUMP.0),
+        pad: button::LEFT.union(button::JUMP),
         ..getaway_frame()
     };
     let world = vector.room();

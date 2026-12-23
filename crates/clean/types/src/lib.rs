@@ -227,6 +227,12 @@ pub mod button {
 
 impl Buttons {
     #[must_use]
+    pub const fn union(self, other: Self) -> Self {
+        let Self(bits) = other;
+        Self(self.0 | bits)
+    }
+
+    #[must_use]
     pub const fn any(self, these: Self) -> bool {
         self.0 & these.0 != 0
     }

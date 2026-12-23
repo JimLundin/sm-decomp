@@ -30,7 +30,7 @@ impl JumpHeld {
 
     pub(crate) fn pressed(self, pressed: Buttons, r: &MovementRules) -> Buttons {
         if self.presses(r) {
-            Buttons(pressed.0 | JUMP.0)
+            pressed.union(JUMP)
         } else {
             pressed
         }

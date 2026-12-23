@@ -47,10 +47,10 @@ impl ControllerSample {
 impl MovementActions {
     fn add(&mut self, sample: &ControllerSample, button: ControllerButton, action: Buttons) {
         if sample.held.contains(button) {
-            self.held.0 |= action.0;
+            self.held = self.held.union(action);
         }
         if sample.pressed.contains(button) {
-            self.pressed.0 |= action.0;
+            self.pressed = self.pressed.union(action);
         }
     }
 }

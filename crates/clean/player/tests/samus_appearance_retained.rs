@@ -404,7 +404,7 @@ fn a_player_turn_uses_the_same_spin_for_its_figure_and_offer() {
     state.movement.pose = running.pose;
     state.movement.run.speed = types::fixed(Wrapping(2), 0xc000);
     let frame = player::PlayerFrame {
-        held: types::Buttons(types::button::RIGHT.0 | types::button::JUMP.0),
+        held: types::button::RIGHT.union(types::button::JUMP),
         pressed: types::button::JUMP,
         ..player_frame(inputs(running, running))
     };

@@ -344,7 +344,7 @@ const TO_ROLLING: Next = Next {
 };
 
 const ANY_BUTTON: Buttons = Buttons(u16::MAX);
-const NAMED: Buttons = Buttons(FORWARD.0 | BACK.0 | SHOOT.0 | UDA.0);
+const NAMED: Buttons = FORWARD.union(BACK).union(SHOOT).union(UDA);
 
 static FACING_THE_SCREEN: Situation = Situation {
     doing: Doing::Standing,

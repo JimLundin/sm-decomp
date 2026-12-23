@@ -237,9 +237,7 @@ pub(crate) fn pad(value: u16) -> Buttons {
     ]
     .into_iter()
     .filter(|(bit, _)| value & bit != 0)
-    .fold(Buttons::default(), |out, (_, button)| {
-        Buttons(out.0 | button.0)
-    })
+    .fold(Buttons::default(), |out, (_, button)| out.union(button))
 }
 
 pub(crate) fn items(value: u16) -> Set<Item> {
@@ -509,9 +507,8 @@ fn level_cells(
         data::room::RoomKey::from_room_pointer(word(wram, source::ROOM_PTR)?),
     )
     .map_err(|_| data_failure(None, "room door content"))?;
-    let level: Vec<data::level::Block> = words
-        .as_chunks::<2>()
-        .0
+    let (chunks, _) = words.as_chunks::<2>();
+    let level: Vec<data::level::Block> = chunks
         .iter()
         .zip(bts)
         .map(|(bytes, attribute)| data::level::Block::new(u16::from_le_bytes(*bytes), *attribute))
