@@ -145,7 +145,7 @@ fn boost(
 ) -> Result<(Appearance, FrameOutputs), AppearanceRefusal> {
     let fixture = clip(running, []);
     let mut paces = library.paces.clone();
-    let first_holds = EnumMap::<BoostStage, _>::from_array([9, 7, 5, 3, 1]);
+    let first_holds = EnumMap::<BoostStage, u8>::from_array([9, 7, 5, 3, 1]);
     for (stage, pace) in &mut paces.boosted {
         let first_hold = first_holds[stage];
         *pace.0.first_mut().unwrap() = hold(first_hold);

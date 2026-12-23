@@ -234,7 +234,7 @@ fn room_outputs(
                 .find(|reader| reader.field == field)
                 .ok_or_else(|| data_failure(None, &format!("unknown played-room output {field}")))
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<&OutputReader>, _>>()?;
     let quiet = readers
         .iter()
         .map(|reader| (reader.quiet)(reader.field, &room.seed))

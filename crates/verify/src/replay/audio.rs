@@ -371,7 +371,7 @@ pub(crate) fn load(
                 at: input.at,
             })
         })
-        .collect::<Result<Vec<_>, ProviderFault>>()?;
+        .collect::<Result<Vec<PresentedWrite>, ProviderFault>>()?;
     let frames = frames(&fixture, &writes, end)?;
     let expected = expected(&fixture, &writes, end)?;
     Ok(ReplayTapes {
