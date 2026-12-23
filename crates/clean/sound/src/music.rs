@@ -59,54 +59,50 @@ fn consume(track: &mut TrackState, graph: &TrackContent, mix: &mut SongMix) -> P
 }
 
 fn event_at<'a>(graph: &'a TrackContent, position: &TrackPosition) -> Option<&'a MusicEvent> {
-    let (phrase, cursor) = match position {
-        TrackPosition::Root { cursor } => (0, *cursor),
-        TrackPosition::Repeated { phrase, cursor, .. } => (*phrase, *cursor),
-    };
-    graph
-        .phrases
-        .get(phrase)
-        .and_then(|events| events.get(cursor))
-}
-const fn next_event(position: &mut TrackPosition) {
-    match position {
-        TrackPosition::Root { cursor } | TrackPosition::Repeated { cursor, .. } => {
-            *cursor = cursor.saturating_add(1);
-        }
+    match *position {
+        TrackPosition::Root { cursor } => graph.event(0, cursor),
+        TrackPosition::Repeated { phrase, cursor, .. } => graph.event(phrase, cursor),
     }
 }
-const fn enter_phrase(position: &mut TrackPosition, phrase: usize, count: NonZeroU8) {
-    let continuation = match position {
-        TrackPosition::Root { cursor } | TrackPosition::Repeated { cursor, .. } => {
-            cursor.saturating_add(1)
+impl TrackPosition {
+    const fn advance(&mut self) {
+        match self {
+            Self::Root { cursor } | Self::Repeated { cursor, .. } => {
+                *cursor = cursor.saturating_add(1);
+            }
         }
-    };
-    *position = TrackPosition::Repeated {
-        phrase,
-        cursor: 0,
-        remaining: count,
-        continuation,
-    };
-}
-const fn complete_phrase(position: &mut TrackPosition) -> Option<Pass> {
-    let TrackPosition::Repeated {
-        remaining,
-        cursor,
-        continuation,
-        ..
-    } = position
-    else {
-        return Some(Pass::RootCompleted);
-    };
-    if let Some(left) = count_down(*remaining) {
-        *remaining = left;
-        *cursor = 0;
-    } else {
-        *position = TrackPosition::Root {
-            cursor: *continuation,
+    }
+    const fn enter_phrase(&mut self, phrase: usize, count: NonZeroU8) {
+        let continuation = match self {
+            Self::Root { cursor } | Self::Repeated { cursor, .. } => cursor.saturating_add(1),
+        };
+        *self = Self::Repeated {
+            phrase,
+            cursor: 0,
+            remaining: count,
+            continuation,
         };
     }
-    None
+    const fn complete_phrase(&mut self) -> Option<Pass> {
+        let Self::Repeated {
+            remaining,
+            cursor,
+            continuation,
+            ..
+        } = self
+        else {
+            return Some(Pass::RootCompleted);
+        };
+        if let Some(left) = count_down(*remaining) {
+            *remaining = left;
+            *cursor = 0;
+        } else {
+            *self = Self::Root {
+                cursor: *continuation,
+            };
+        }
+        None
+    }
 }
 
 pub(crate) fn fractional(whole: u8) -> u16 {
@@ -150,13 +146,13 @@ impl TrackState {
     fn take(&mut self, mix: &mut SongMix, event: &MusicEvent) -> Option<Pass> {
         match event {
             MusicEvent::Repeat { phrase, count } => {
-                enter_phrase(&mut self.position, *phrase, *count);
+                self.position.enter_phrase(*phrase, *count);
                 None
             }
-            MusicEvent::Complete => complete_phrase(&mut self.position),
+            MusicEvent::Complete => self.position.complete_phrase(),
             MusicEvent::Tone(_) | MusicEvent::Sustain => {
                 self.apply(mix, event);
-                next_event(&mut self.position);
+                self.position.advance();
                 self.start_note();
                 Some(Pass::Sounding)
             }
@@ -170,7 +166,7 @@ impl TrackState {
             | MusicEvent::EchoMix { .. }
             | MusicEvent::EchoSpace { .. } => {
                 self.apply(mix, event);
-                next_event(&mut self.position);
+                self.position.advance();
                 None
             }
         }

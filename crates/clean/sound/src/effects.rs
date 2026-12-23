@@ -43,9 +43,9 @@ enum Current<'a> {
 
 #[derive(Clone, Debug)]
 pub(crate) struct AdmittedGroup<'a> {
-    pub handled: Request,
-    pub staged: Request,
-    pub reply: Request,
+    handled: Request,
+    staged: Request,
+    pub(crate) reply: Request,
     current: Current<'a>,
     dormant: Vec<ReleaseMemory>,
 }
@@ -98,7 +98,7 @@ impl<'a> AdmittedGroup<'a> {
         })
     }
 
-    fn protected(&self) -> bool {
+    fn is_protected(&self) -> bool {
         match &self.current {
             Current::Prepared { cue, .. } => *cue == CueId::Door,
             Current::Active { cue, .. } => {
@@ -129,12 +129,32 @@ impl<'a> AdmittedGroup<'a> {
         self.handled = self.staged;
         if let Request::Cue(cue) = self.staged
             && changed
-            && !self.protected()
+            && !self.is_protected()
         {
             let clip = clips.get(&cue).ok_or(EffectTurnError::MissingClip(cue))?;
             self.prepare(cue, clip);
             return Ok(());
         }
+        self.activate(occupied, echo_voices)?;
+        let Current::Active { parts, .. } = &mut self.current else {
+            return Ok(());
+        };
+        for part in parts {
+            part.advance();
+        }
+        Ok(())
+    }
+
+    pub(crate) const fn publish(&mut self, line: Request) {
+        self.reply = self.handled;
+        self.staged = line;
+    }
+
+    fn activate(
+        &mut self,
+        occupied: &BTreeSet<EffectVoiceId>,
+        echo_voices: &mut BTreeSet<VoiceId>,
+    ) -> Result<(), EffectTurnError> {
         if let Current::Prepared { cue, clip } = self.current {
             let states = allocate(clip.parts.len(), occupied, echo_voices)
                 .ok_or(EffectTurnError::InsufficientVoices(cue))?;
@@ -143,12 +163,6 @@ impl<'a> AdmittedGroup<'a> {
                 pair(states, clip, &mut history).ok_or(EffectTurnError::PartMismatch(cue))?;
             self.dormant = history.collect();
             self.current = Current::Active { cue, parts };
-        }
-        let Current::Active { parts, .. } = &mut self.current else {
-            return Ok(());
-        };
-        for part in parts {
-            advance_part(&mut part.state, &mut part.release, part.graph);
         }
         Ok(())
     }
@@ -236,22 +250,30 @@ fn allocate(
             .collect(),
     )
 }
-fn advance_part(part: &mut PartState, release: &mut ReleaseMemory, graph: &EffectPartContent) {
-    let PartState::Live(live) = part else {
-        return;
-    };
-    live.instruction = live.instruction.wrapping_sub(1);
-    if live.instruction != 0 {
-        motion(live);
-        return;
-    }
-    if live.motion.is_none() && hold_release(live, release) {
-        return;
-    }
-    *release = ReleaseMemory::Inactive;
-    match next_span(live, graph) {
-        Some((index, span)) => start_span(live, index, span),
-        None => *part = PartState::Finished,
+impl PlayingPart<'_> {
+    fn advance(&mut self) {
+        let PartState::Live(live) = &mut self.state else {
+            return;
+        };
+        live.instruction = live.instruction.wrapping_sub(1);
+        if live.instruction != 0 {
+            motion(live);
+            return;
+        }
+        if live.motion.is_none() && hold_release(live, &mut self.release) {
+            return;
+        }
+        self.release = ReleaseMemory::Inactive;
+        let cursor = live.cursor;
+        let index = if cursor < self.graph.spans.len() {
+            cursor
+        } else {
+            self.graph.loop_start.unwrap_or(cursor)
+        };
+        match self.graph.spans.get(index) {
+            Some(span) => start_span(live, index, span),
+            None => self.state = PartState::Finished,
+        }
     }
 }
 const fn hold_release(live: &mut LivePart, release: &mut ReleaseMemory) -> bool {
@@ -269,14 +291,6 @@ const fn hold_release(live: &mut LivePart, release: &mut ReleaseMemory) -> bool 
     };
     *release = ReleaseMemory::Active(left);
     true
-}
-fn next_span<'a>(live: &LivePart, graph: &'a EffectPartContent) -> Option<(usize, &'a EffectSpan)> {
-    let index = if live.cursor < graph.spans.len() {
-        live.cursor
-    } else {
-        graph.loop_start?
-    };
-    graph.spans.get(index).map(|span| (index, span))
 }
 fn start_span(live: &mut LivePart, index: usize, span: &EffectSpan) {
     live.cursor = index.saturating_add(1);

@@ -107,16 +107,16 @@ impl Admission {
             })
     }
     fn admits_event(self, event: &MusicEvent) -> bool {
-        match event {
+        match *event {
             MusicEvent::Timbre(timbre) => usize::from(timbre.0) < self.timbres,
             MusicEvent::EchoMix { left, right, .. } => {
-                *left <= MOST_ECHO_LEVEL && *right <= MOST_ECHO_LEVEL
+                left <= MOST_ECHO_LEVEL && right <= MOST_ECHO_LEVEL
             }
             MusicEvent::EchoSpace {
                 delay,
                 feedback,
                 filter,
-            } => *delay == self.echo_delay && *feedback <= MOST_ECHO_LEVEL && *filter == 0,
+            } => delay == self.echo_delay && feedback <= MOST_ECHO_LEVEL && filter == 0,
             MusicEvent::Timing { .. }
             | MusicEvent::Tone(_)
             | MusicEvent::Sustain
@@ -155,7 +155,8 @@ impl Admission {
         content: &[TrackContent],
     ) -> Result<AdmittedSong<'_>, Inadmissible> {
         let mut tracks = Vec::with_capacity(content.len());
-        self.match_tracks((song.tracks, &song.mix), content, |state, graph| {
+        self.check_mix(&song.mix)?;
+        self.match_tracks(song.tracks, content, |state, graph| {
             tracks.push(AdmittedTrack { state, graph });
         })?;
         Ok(AdmittedSong {
@@ -165,18 +166,16 @@ impl Admission {
     }
 
     fn check_song(self, song: &SongState, content: &[TrackContent]) -> Result<(), Inadmissible> {
-        self.match_tracks((&song.tracks, &song.mix), content, |_, _| {})
+        self.check_mix(&song.mix)?;
+        self.match_tracks(&song.tracks, content, |_, _| {})
     }
 
     fn match_tracks<'a, T: std::borrow::Borrow<TrackState>>(
         self,
-        (states, mix): (impl IntoIterator<Item = T>, &SongMix),
+        states: impl IntoIterator<Item = T>,
         graphs: &'a [TrackContent],
         mut accept: impl FnMut(T, &'a TrackContent),
     ) -> Result<(), Inadmissible> {
-        if !self.admits_mix(mix) {
-            return Err(Inadmissible::SavedSong);
-        }
         let mut graph_iter = graphs.iter();
         for state in states {
             let graph = graph_iter.next().ok_or(Inadmissible::SavedSong)?;
@@ -196,12 +195,18 @@ impl Admission {
         }
     }
 
-    fn admits_mix(self, mix: &SongMix) -> bool {
-        mix.echo_delay == self.echo_delay
+    fn check_mix(self, mix: &SongMix) -> Result<(), Inadmissible> {
+        let maximum = fractional(MOST_ECHO_LEVEL);
+        if mix.echo_delay == self.echo_delay
             && mix.feedback <= MOST_ECHO_LEVEL
             && mix.filter == 0
-            && mix.echo_left <= fractional(MOST_ECHO_LEVEL)
-            && mix.echo_right <= fractional(MOST_ECHO_LEVEL)
+            && mix.echo_left <= maximum
+            && mix.echo_right <= maximum
+        {
+            Ok(())
+        } else {
+            Err(Inadmissible::SavedSong)
+        }
     }
 }
 const fn sounds(event: &MusicEvent) -> bool {
@@ -232,14 +237,8 @@ const fn is_placed(
     }
 }
 fn is_positioned(position: &TrackPosition, graph: &TrackContent) -> bool {
-    let event = |phrase: usize, cursor: usize| {
-        graph
-            .phrases
-            .get(phrase)
-            .and_then(|events| events.get(cursor))
-    };
-    match position {
-        TrackPosition::Root { cursor } => event(0, *cursor).is_some(),
+    match *position {
+        TrackPosition::Root { cursor } => graph.event(0, cursor).is_some(),
         TrackPosition::Repeated {
             phrase,
             cursor,
@@ -248,12 +247,12 @@ fn is_positioned(position: &TrackPosition, graph: &TrackContent) -> bool {
         } => {
             let entered = continuation
                 .checked_sub(1)
-                .and_then(|before| event(0, before));
-            *phrase > 0
-                && event(*phrase, *cursor).is_some()
-                && matches!(entered, Some(MusicEvent::Repeat { phrase: target, count })
+                .and_then(|before| graph.event(0, before));
+            phrase > 0
+                && graph.event(phrase, cursor).is_some()
+                && matches!(entered, Some(&MusicEvent::Repeat { phrase: target, count })
                     if target == phrase && remaining <= count)
-                && event(0, *continuation).is_some()
+                && graph.event(0, continuation).is_some()
         }
     }
 }

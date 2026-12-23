@@ -97,6 +97,11 @@ pub enum MusicEvent {
 pub struct TrackContent {
     pub phrases: Vec<Vec<MusicEvent>>,
 }
+impl TrackContent {
+    pub(crate) fn event(&self, phrase: usize, cursor: usize) -> Option<&MusicEvent> {
+        self.phrases.get(phrase)?.get(cursor)
+    }
+}
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TrackState {
     pub position: TrackPosition,

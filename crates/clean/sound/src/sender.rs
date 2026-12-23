@@ -74,11 +74,15 @@ impl OfferCurrent {
         power_bomb: ExplosionSuppression::Inactive,
     };
 
-    const fn sampled(self, mut current: Self) -> Self {
+    const fn sampled(self, current: Self) -> Self {
         if matches!(self.sounds, Sounds::Disabled) {
-            current.sounds = Sounds::Disabled;
+            Self {
+                sounds: Sounds::Disabled,
+                ..current
+            }
+        } else {
+            current
         }
-        current
     }
 
     #[must_use]
@@ -208,16 +212,65 @@ impl SenderState {
     }
 
     const fn reset_delay(&mut self, turns: NonZeroU8) {
-        let Some(left) = count_down(turns) else {
-            self.progress = SenderProgress::Ready;
-            return;
+        self.progress = match count_down(turns) {
+            Some(left) => SenderProgress::ResetDelay(left),
+            None => SenderProgress::Ready,
         };
-        self.progress = SenderProgress::ResetDelay(left);
     }
 
     const fn interrupt_delivery(&mut self) {
         if matches!(self.progress, SenderProgress::AwaitCue(_)) {
             self.progress = SenderProgress::AwaitInterruptedClear;
+        }
+    }
+
+    fn serve(&mut self, reply: Request) -> Option<Request> {
+        match self.progress {
+            SenderProgress::Ready => self.deliver(),
+            SenderProgress::AwaitCue(cue) => self.await_reply(Request::Cue(cue), reply),
+            SenderProgress::AwaitInterruptedClear => self.await_reply(Request::Absent, reply),
+            SenderProgress::ClearDelay(turns) => self.advance_clear_delay(turns),
+            SenderProgress::AwaitClear if reply == Request::Absent => self.deliver(),
+            SenderProgress::AwaitClear => Some(Request::Absent),
+            SenderProgress::ResetDelay(turns) => {
+                self.reset_delay(turns);
+                None
+            }
+        }
+    }
+
+    fn await_reply(&mut self, expected: Request, reply: Request) -> Option<Request> {
+        if reply == expected {
+            self.progress = clear_delay();
+            None
+        } else {
+            Some(expected)
+        }
+    }
+
+    const fn advance_clear_delay(&mut self, turns: NonZeroU8) -> Option<Request> {
+        match count_down(turns) {
+            Some(left) => {
+                self.progress = SenderProgress::ClearDelay(left);
+                None
+            }
+            None => {
+                self.progress = SenderProgress::AwaitClear;
+                Some(Request::Absent)
+            }
+        }
+    }
+
+    fn deliver(&mut self) -> Option<Request> {
+        match self.queue.0.pop_front() {
+            Some(cue) => {
+                self.progress = SenderProgress::AwaitCue(cue);
+                Some(Request::Cue(cue))
+            }
+            None => {
+                self.progress = SenderProgress::Ready;
+                None
+            }
         }
     }
 }
@@ -271,9 +324,10 @@ impl SenderCheckpoint {
         if self.senders[group].progress == SenderProgress::AwaitInterruptedClear
             && line != Request::Absent
         {
-            return Err(EffectRefusal::InterruptedLine);
+            Err(EffectRefusal::InterruptedLine)
+        } else {
+            Ok(())
         }
-        Ok(())
     }
 
     pub(crate) fn offer(
@@ -302,7 +356,7 @@ impl SenderCheckpoint {
     }
 
     fn serve(&mut self, group: SoundGroup, reply: Request) -> Option<Request> {
-        let write = serve(&mut self.senders[group], reply);
+        let write = self.senders[group].serve(reply);
         if let Some(request) = write {
             self.request_lines[group] = request;
         }
@@ -527,57 +581,6 @@ impl EffectBatch {
     pub fn finish(self) -> (EffectSender, Vec<EffectOfferResult>) {
         (self.sender, self.offers)
     }
-}
-
-fn serve(sender: &mut SenderState, reply: Request) -> Option<Request> {
-    match sender.progress {
-        SenderProgress::Ready => deliver(sender),
-        SenderProgress::AwaitCue(cue) => {
-            if reply == Request::Cue(cue) {
-                sender.progress = clear_delay();
-                None
-            } else {
-                Some(Request::Cue(cue))
-            }
-        }
-        SenderProgress::AwaitInterruptedClear => {
-            if reply == Request::Absent {
-                sender.progress = clear_delay();
-                None
-            } else {
-                Some(Request::Absent)
-            }
-        }
-        SenderProgress::ClearDelay(turns) => {
-            if let Some(left) = count_down(turns) {
-                sender.progress = SenderProgress::ClearDelay(left);
-                None
-            } else {
-                sender.progress = SenderProgress::AwaitClear;
-                Some(Request::Absent)
-            }
-        }
-        SenderProgress::AwaitClear => {
-            if reply == Request::Absent {
-                deliver(sender)
-            } else {
-                Some(Request::Absent)
-            }
-        }
-        SenderProgress::ResetDelay(turns) => {
-            sender.reset_delay(turns);
-            None
-        }
-    }
-}
-
-fn deliver(sender: &mut SenderState) -> Option<Request> {
-    let Some(cue) = sender.queue.0.pop_front() else {
-        sender.progress = SenderProgress::Ready;
-        return None;
-    };
-    sender.progress = SenderProgress::AwaitCue(cue);
-    Some(Request::Cue(cue))
 }
 
 const fn clear_delay() -> SenderProgress {

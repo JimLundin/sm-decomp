@@ -39,6 +39,16 @@ pub enum AudioFrameError {
     InsufficientVoices { group: SoundGroup, cue: CueId },
 }
 
+impl AudioFrameError {
+    const fn from_turn(group: SoundGroup, error: EffectTurnError) -> Self {
+        match error {
+            EffectTurnError::PartMismatch(cue) => Self::PartMismatch { group, cue },
+            EffectTurnError::MissingClip(cue) => Self::MissingClip { group, cue },
+            EffectTurnError::InsufficientVoices(cue) => Self::InsufficientVoices { group, cue },
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AudioFrameReport {
     pub offers: Vec<EffectOfferResult>,
@@ -184,7 +194,7 @@ impl<'a> AudioPlayback<'a> {
             .sender
             .apply_effects(&self.content.effect_bank, work)
             .map_err(AudioFrameError::Offer)?;
-        let service = advance(&mut self.state, self.content, cadence)?;
+        let service = self.state.advance(self.content, cadence)?;
         Ok((self, AudioFrameReport { offers, service }))
     }
 }
@@ -202,69 +212,70 @@ impl From<LiveState<'_>> for State {
     }
 }
 
-fn advance<'a>(
-    state: &mut LiveState<'a>,
-    content: &'a Content,
-    cadence: FrameCadence,
-) -> Result<EffectServiceResult, AudioFrameError> {
-    let service = match cadence.effects {
-        EffectCadence::AroundService { before, after }
-        | EffectCadence::AroundHeldService { before, after } => {
-            effect_turns(state, content, before)?;
-            let opportunity = if matches!(cadence.effects, EffectCadence::AroundHeldService { .. })
-            {
-                EffectService::Held
-            } else {
-                EffectService::Ordinary(EnumMap::from_fn(|group| state.groups[group].reply))
-            };
-            let service = state.sender.service(opportunity);
-            effect_turns(state, content, after)?;
-            service
+impl<'a> LiveState<'a> {
+    fn advance(
+        &mut self,
+        content: &'a Content,
+        cadence: FrameCadence,
+    ) -> Result<EffectServiceResult, AudioFrameError> {
+        let service = match cadence.effects {
+            EffectCadence::AroundService { before, after }
+            | EffectCadence::AroundHeldService { before, after } => {
+                self.effect_turns(content, before)?;
+                let opportunity = self.service_opportunity(cadence.effects);
+                let service = self.sender.service(opportunity);
+                self.effect_turns(content, after)?;
+                service
+            }
+            EffectCadence::WithoutService(turns) => {
+                self.effect_turns(content, turns)?;
+                self.sender.service(EffectService::Withheld)
+            }
+        };
+        for _ in 0..cadence.music.get() {
+            music::turn(&mut self.song);
+            self.music_reply.clone_from(&self.resident_music_reply);
         }
-        EffectCadence::WithoutService(turns) => {
-            effect_turns(state, content, turns)?;
-            state.sender.service(EffectService::Withheld)
+        Ok(service)
+    }
+
+    fn service_opportunity(&self, cadence: EffectCadence) -> EffectService {
+        match cadence {
+            EffectCadence::AroundService { .. } => {
+                EffectService::Ordinary(EnumMap::from_fn(|group| self.groups[group].reply))
+            }
+            EffectCadence::AroundHeldService { .. } => EffectService::Held,
+            EffectCadence::WithoutService(_) => EffectService::Withheld,
         }
-    };
-    for _ in 0..cadence.music.get() {
-        music::turn(&mut state.song);
-        state.music_reply.clone_from(&state.resident_music_reply);
     }
-    Ok(service)
-}
-fn effect_turns<'a>(
-    state: &mut LiveState<'a>,
-    content: &'a Content,
-    turns: TurnCount,
-) -> Result<(), AudioFrameError> {
-    for _ in 0..turns.get() {
-        effect_turn(state, content)?;
+
+    fn effect_turns(
+        &mut self,
+        content: &'a Content,
+        turns: TurnCount,
+    ) -> Result<(), AudioFrameError> {
+        for _ in 0..turns.get() {
+            self.effect_turn(content)?;
+        }
+        Ok(())
     }
-    Ok(())
-}
-fn effect_turn<'a>(state: &mut LiveState<'a>, content: &'a Content) -> Result<(), AudioFrameError> {
-    for group in SoundGroup::IN_TURN_ORDER {
-        let occupied = occupied_beyond(state, group);
-        let audio = &mut state.groups[group];
-        audio
-            .turn(&content.effects, &occupied, &mut state.song.mix.echo_voices)
-            .map_err(|error| match error {
-                EffectTurnError::PartMismatch(cue) => AudioFrameError::PartMismatch { group, cue },
-                EffectTurnError::MissingClip(cue) => AudioFrameError::MissingClip { group, cue },
-                EffectTurnError::InsufficientVoices(cue) => {
-                    AudioFrameError::InsufficientVoices { group, cue }
-                }
-            })?;
-        audio.reply = audio.handled;
-        audio.staged = state.sender.request_lines[group];
+    fn effect_turn(&mut self, content: &'a Content) -> Result<(), AudioFrameError> {
+        for group in SoundGroup::IN_TURN_ORDER {
+            let occupied = self.occupied_beyond(group);
+            let audio = &mut self.groups[group];
+            audio
+                .turn(&content.effects, &occupied, &mut self.song.mix.echo_voices)
+                .map_err(|error| AudioFrameError::from_turn(group, error))?;
+            audio.publish(self.sender.request_lines[group]);
+        }
+        Ok(())
     }
-    Ok(())
-}
-fn occupied_beyond(state: &LiveState<'_>, group: SoundGroup) -> BTreeSet<EffectVoiceId> {
-    let others = state
-        .groups
-        .iter()
-        .filter(|(other, _)| *other != group)
-        .flat_map(|(_, audio)| audio.owned_voices());
-    state.reservations.iter().copied().chain(others).collect()
+    fn occupied_beyond(&self, group: SoundGroup) -> BTreeSet<EffectVoiceId> {
+        let others = self
+            .groups
+            .iter()
+            .filter(|(other, _)| *other != group)
+            .flat_map(|(_, audio)| audio.owned_voices());
+        self.reservations.iter().copied().chain(others).collect()
+    }
 }
