@@ -70,24 +70,21 @@ const MAX_STEPS: usize = 64;
 const DRAW_TILES: u16 = 0x88b7;
 const DRAW_NOTHING: u16 = 0x8849;
 
-const FONT: [(u16, char); 9] = [
-    (0x1ed, 'S'),
-    (0x1ee, 'P'),
-    (0x1ef, 'A'),
-    (0x1f7, 'C'),
-    (0x1f8, 'E'),
-    (0x1f9, 'O'),
-    (0x1fa, 'L'),
-    (0x1fb, 'N'),
-    (0x1b9, 'Y'),
-];
-
 #[must_use]
-pub fn letter(word: u16) -> Option<char> {
+pub const fn letter(word: u16) -> Option<char> {
     let tile = crate::art::cell(word).tile.0;
-    FONT.iter()
-        .find(|(known, _)| *known == tile)
-        .map(|&(_, letter)| letter)
+    match tile {
+        0x1ed => Some('S'),
+        0x1ee => Some('P'),
+        0x1ef => Some('A'),
+        0x1f7 => Some('C'),
+        0x1f8 => Some('E'),
+        0x1f9 => Some('O'),
+        0x1fa => Some('L'),
+        0x1fb => Some('N'),
+        0x1b9 => Some('Y'),
+        _ => None,
+    }
 }
 
 pub fn import(rom: Lorom<'_>) -> Result<Scene, Refused> {
