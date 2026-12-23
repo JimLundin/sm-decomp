@@ -395,6 +395,10 @@ fn the_delay_is_built_and_restored_only_in_its_range() {
         None,
         "expected a delay of 255 refused"
     );
+}
+
+#[test]
+fn an_out_of_range_saved_cannon_delay_is_refused() {
     let initial = initialized();
     let text = toml::to_string(&initial).expect("expected the appearance State to save");
     assert!(
