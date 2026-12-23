@@ -134,7 +134,7 @@ fn preview_cells(preview: &OpeningPreview) -> impl Iterator<Item = (Place, Previ
 }
 
 impl HudState {
-    pub(crate) const fn mini_map_turned_on(&mut self, turned_on: MiniMapWake) {
+    pub(crate) const fn apply_map_wake(&mut self, turned_on: MiniMapWake) {
         if matches!(turned_on, MiniMapWake::TurnOn) {
             self.mini_map = MiniMapPower::On;
         }
@@ -142,7 +142,7 @@ impl HudState {
 
     pub(crate) fn mini_map_turn(&mut self, content: HudContent<'_>, inputs: &FrameInputs) {
         let mini_map = &inputs.mini_map;
-        self.mini_map_turned_on(mini_map.turned_on);
+        self.apply_map_wake(mini_map.turned_on);
         if inputs.mother_brain_falls == MotherBrainFall::Falls {
             self.boss_blanks_the_map(content.look, Boss::MotherBrain, mini_map.room.cell);
         }

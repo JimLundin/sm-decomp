@@ -54,7 +54,7 @@ impl HudState {
     }
 
     pub const fn out_of_play(&mut self, inputs: &OutOfPlayInputs<'_>) -> CountdownPicture {
-        self.mini_map_turned_on(inputs.mini_map_turned_on);
+        self.apply_map_wake(inputs.mini_map_turned_on);
         if let NewArea::Entered(explored) = inputs.new_area {
             self.explored = *explored;
         }
