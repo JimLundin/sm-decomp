@@ -24,9 +24,9 @@ impl OneCaseIndex {
             .cases
             .into_iter()
             .filter(|case| case.id.as_str() == id)
-            .map(|mut case| {
-                case.played_witnesses = None;
-                case
+            .map(|case| Case {
+                played_witnesses: None,
+                ..case
             })
             .collect();
         Self {
@@ -77,8 +77,10 @@ fn indexes_declare_every_played_witness_table() {
 
 #[test]
 fn unrelated_current_recipes_can_omit_the_shared_played_witnesses() {
-    let mut document = OneCaseIndex::with_case("audio/native-control");
-    document.played_witnesses = None;
+    let document = OneCaseIndex {
+        played_witnesses: None,
+        ..OneCaseIndex::with_case("audio/native-control")
+    };
     assert!(Index::parse(&document.text()).is_ok());
 }
 
