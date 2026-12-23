@@ -125,28 +125,16 @@ impl Video {
             return Ok(strips);
         }
         let missing = crate::production::blackout::Fault::StandingPicture;
-        let art = standing.filter(|art| strips.matches(art)).ok_or(missing)?;
-        let upload = |id| art.uploads.get(&id).ok_or(missing);
-        let transfers = [
-            (SAMUS_TOP.first, strips.upper_first.map(upload).transpose()?),
-            (
-                SAMUS_TOP.second,
-                strips.upper_second.map(upload).transpose()?,
-            ),
-            (
-                SAMUS_BOTTOM.first,
-                strips.lower_first.map(upload).transpose()?,
-            ),
-            (
-                SAMUS_BOTTOM.second,
-                strips.lower_second.map(upload).transpose()?,
-            ),
-        ];
-        let selected = transfers
-            .into_iter()
-            .filter_map(|(to, strip)| strip.map(|active| (to, active)));
-        for (to, strip) in selected {
-            self.publish_samus_strip(to, strip);
+        let transfers = standing
+            .and_then(|art| strips.uploads(art))
+            .ok_or(missing)?;
+        self.publish_samus_strip(SAMUS_TOP.first, transfers.upper_first);
+        if let Some(strip) = transfers.upper_second {
+            self.publish_samus_strip(SAMUS_TOP.second, strip);
+        }
+        self.publish_samus_strip(SAMUS_BOTTOM.first, transfers.lower_first);
+        if let Some(strip) = transfers.lower_second {
+            self.publish_samus_strip(SAMUS_BOTTOM.second, strip);
         }
         Ok(strips)
     }

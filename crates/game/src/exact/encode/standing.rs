@@ -1,7 +1,10 @@
 use crate::intent::{Placing, SpriteDraw, SpritePiece};
 use crate::production::blackout::Fault;
 use crate::state::video::{NmiBatch, StandingStrips};
-use data::assets::samus::body::{Standing, StandingStripId};
+use data::assets::samus::{
+    TileStrip,
+    body::{Standing, StandingStripId},
+};
 use data::spritemap::{SpriteAttributes, SpriteSize};
 use player::appearance::{BodyRow, ElevatorBody, ObjectSize};
 use render::budget;
@@ -64,19 +67,27 @@ pub(crate) fn queue(
     Ok(())
 }
 
+pub(crate) struct StandingUploads<T> {
+    pub upper_first: T,
+    pub upper_second: Option<T>,
+    pub lower_first: T,
+    pub lower_second: Option<T>,
+}
+
 impl StandingStrips {
     pub(crate) fn matches(self, art: &Standing) -> bool {
-        let (Some(upper), Some(lower)) = (self.upper_first, self.lower_first) else {
-            return false;
-        };
-        [
-            Some(upper),
-            self.upper_second,
-            Some(lower),
-            self.lower_second,
-        ]
-        .into_iter()
-        .flatten()
-        .all(|strip| art.uploads.contains_key(&strip))
+        self.uploads(art).is_some()
+    }
+
+    pub(crate) fn uploads(self, art: &Standing) -> Option<StandingUploads<&TileStrip>> {
+        let upper_first = self.upper_first?;
+        let lower_first = self.lower_first?;
+        let upload = |id| art.uploads.get(&id).ok_or(());
+        Some(StandingUploads {
+            upper_first: upload(upper_first).ok()?,
+            upper_second: self.upper_second.map(upload).transpose().ok()?,
+            lower_first: upload(lower_first).ok()?,
+            lower_second: self.lower_second.map(upload).transpose().ok()?,
+        })
     }
 }
