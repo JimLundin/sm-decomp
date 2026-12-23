@@ -642,12 +642,16 @@ pub enum MusicCheckpointError {
 
 impl fmt::Display for MusicCheckpointError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Capacity => "a music queue holds at most eight changes",
-            Self::FullWaitingBeforeService => "eight waiting changes require an active change",
-            Self::LoadingWithoutCurrentSet => "a pending music load requires a current set",
-            Self::Selection(error) => return error.fmt(f),
-        })
+        match self {
+            Self::Capacity => f.write_str("a music queue holds at most eight changes"),
+            Self::FullWaitingBeforeService => {
+                f.write_str("eight waiting changes require an active change")
+            }
+            Self::LoadingWithoutCurrentSet => {
+                f.write_str("a pending music load requires a current set")
+            }
+            Self::Selection(error) => error.fmt(f),
+        }
     }
 }
 
@@ -687,13 +691,15 @@ impl MusicRequestCheckpoint {
         if playable.saturating_add(usize::from(self.left_behind.get())) > usize::from(CAPACITY) {
             return Err(MusicCheckpointError::Capacity);
         }
-        if playable == usize::from(CAPACITY) && self.active.is_none() {
-            return Err(MusicCheckpointError::FullWaitingBeforeService);
-        }
-        if matches!(self.active, Some(ActiveMusicChange::LoadingSet)) && self.set.is_none() {
-            Err(MusicCheckpointError::LoadingWithoutCurrentSet)
-        } else {
-            Ok(())
+
+        match (playable, &self.active, &self.set) {
+            (count, None, _) if count == usize::from(CAPACITY) => {
+                Err(MusicCheckpointError::FullWaitingBeforeService)
+            }
+            (_, Some(ActiveMusicChange::LoadingSet), None) => {
+                Err(MusicCheckpointError::LoadingWithoutCurrentSet)
+            }
+            _ => Ok(()),
         }
     }
 }
