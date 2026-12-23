@@ -21,11 +21,21 @@ const NO_MAP: u16 = 0x8000;
 
 pub(crate) fn expected(record: &FrameRecord) -> Result<Vec<Observation>, Outcome> {
     (0..18)
-        .map(|index| observation(index, decode_slot(record, index)?))
+        .map(|index| observation(index, decode_slot(record, index)?.as_ref()))
         .collect()
 }
 
-type ObservedEffect = (Burst, Option<(usize, u16)>);
+#[derive(serde::Serialize)]
+struct ObservedEffect {
+    burst: Burst,
+    shown: Option<ShownFrame>,
+}
+
+#[derive(serde::Serialize)]
+struct ShownFrame {
+    index: usize,
+    remaining: u16,
+}
 
 fn decode_slot(record: &FrameRecord, index: usize) -> Result<Option<ObservedEffect>, Outcome> {
     let read = |field: usize| word(record, field.saturating_add(index.saturating_mul(2)));
@@ -46,14 +56,14 @@ fn decode_slot(record: &FrameRecord, index: usize) -> Result<Option<ObservedEffe
     let remaining = NonZeroU16::new(read(SLOT_TIMER)?).ok_or_else(bad)?;
     let shown = match (offset, map_pending) {
         (0, true) if remaining == NonZeroU16::MIN => None,
-        (aligned, false) if aligned.is_multiple_of(4) => Some((
-            usize::from(aligned / 4).checked_sub(1).ok_or_else(bad)?,
-            remaining.get(),
-        )),
+        (aligned, false) if aligned.is_multiple_of(4) => Some(ShownFrame {
+            index: usize::from(aligned / 4).checked_sub(1).ok_or_else(bad)?,
+            remaining: remaining.get(),
+        }),
         _ => return Err(bad()),
     };
-    Ok(Some((
-        Burst {
+    Ok(Some(ObservedEffect {
+        burst: Burst {
             kind,
             centre: RoomPoint {
                 x: read(SLOT_X)?,
@@ -61,10 +71,10 @@ fn decode_slot(record: &FrameRecord, index: usize) -> Result<Option<ObservedEffe
             },
         },
         shown,
-    )))
+    }))
 }
 
-fn observation(index: usize, effect: Option<ObservedEffect>) -> Result<Observation, Outcome> {
+fn observation(index: usize, effect: Option<&ObservedEffect>) -> Result<Observation, Outcome> {
     Observation::encoded(&format!("shaft-effects.slot-{index}"), &effect)
 }
 
@@ -77,11 +87,17 @@ pub(crate) fn actual(pool: &EffectSlots) -> Result<Vec<Observation>, Outcome> {
             let projected = effect.map(|current| {
                 let shown = match current.cursor.at {
                     At::Before(_) => None,
-                    At::On(StepIndex(frame)) => Some((frame, current.cursor.hold.get())),
+                    At::On(StepIndex(frame)) => Some(ShownFrame {
+                        index: frame,
+                        remaining: current.cursor.hold.get(),
+                    }),
                 };
-                (current.burst, shown)
+                ObservedEffect {
+                    burst: current.burst,
+                    shown,
+                }
             });
-            observation(index, projected)
+            observation(index, projected.as_ref())
         })
         .collect()
 }
