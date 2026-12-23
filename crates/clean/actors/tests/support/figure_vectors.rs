@@ -41,7 +41,7 @@ fn admitted_picture_keys_select_their_authored_figures() {
     let point_figure = |index| {
         let x = i16::try_from(index).unwrap();
         let point = ContactBoxOffsets::new(x, 0, x, 0).unwrap();
-        SpriteFigure::new(Vec::new(), vec![point]).unwrap()
+        SpriteFigure::new(Vec::new(), ::std::vec::Vec::from([point])).unwrap()
     };
     let mut art = empty_art();
     art.tips = core::array::from_fn(point_figure);
@@ -767,8 +767,11 @@ impl ColourCase {
                 ));
             }
         }
-        let order =
-            SpriteFrameOrder::new(vec![SpriteLayer::ActorsDuringTurns, ACTOR_LAYER]).unwrap();
+        let order = SpriteFrameOrder::new(::std::vec::Vec::from([
+            SpriteLayer::ActorsDuringTurns,
+            ACTOR_LAYER,
+        ]))
+        .unwrap();
         let drawn = frame(BudgetRules::REFERENCE, &order, &requests);
         let [piece] = drawn.writes.as_slice() else {
             panic!("one painted piece");

@@ -648,7 +648,7 @@ impl DoorProgramVector {
         content: TurnContent<'_>,
     ) -> Vec<CeresDoor> {
         let mut door = *actors.doors().next().unwrap();
-        let mut states = vec![door];
+        let mut states = ::std::vec::Vec::from([door]);
         let default_her = self.her.unwrap();
         let contact_rules = self.radius.map(|_| content.rules);
         for step in steps {

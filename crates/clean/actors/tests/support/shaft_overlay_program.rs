@@ -396,10 +396,10 @@ fn place(
     programs: (&OverlayProgram, &DoorProgram),
 ) -> StationActors {
     let mut population = Population {
-        entries: vec![PopulationEntry {
+        entries: ::std::vec::Vec::from([PopulationEntry {
             family: ActorFamily::ShaftOverlay,
             place: anchor,
-        }],
+        }]),
         random: RandomNumber(0),
     };
     if let Some(door) = row.placed_door {

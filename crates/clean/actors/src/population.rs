@@ -206,7 +206,7 @@ fn head_turn(
                 },
                 colours: match warning.glow {
                     WarningGlowUpdate::Keep => Vec::new(),
-                    WarningGlowUpdate::Publish => vec![ShownColours::Glow],
+                    WarningGlowUpdate::Publish => ::std::vec::Vec::from([ShownColours::Glow]),
                 },
                 hit: None,
             }

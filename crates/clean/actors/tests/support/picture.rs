@@ -596,13 +596,13 @@ impl PictureVector {
             .chain(&late)
             .copied()
             .collect();
-        let order = SpriteFrameOrder::new(vec![
+        let order = SpriteFrameOrder::new(::std::vec::Vec::from([
             SpriteLayer::ActorsDuringTurns,
             SpriteLayer::Samus,
             SpriteLayer::SamusShots,
             BODY_LAYER,
             SpriteLayer::ActorsLast,
-        ])
+        ]))
         .unwrap();
         let frame = frame(BudgetRules::REFERENCE, &order, &requests);
         let late_start = early.len().strict_add(body.requests.len());

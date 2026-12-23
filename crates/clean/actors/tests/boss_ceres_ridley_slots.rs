@@ -270,7 +270,7 @@ fn the_family_refuses_an_unadmitted_population() {
         ),
         (
             "mounted vent in a calm shaft",
-            vec![OVERLAY_ENTRY, ActorFamily::Vent(VentMount::ShaftLeft)],
+            ::std::vec::Vec::from([OVERLAY_ENTRY, ActorFamily::Vent(VentMount::ShaftLeft)]),
         ),
         ("over capacity", doors(STATION_SLOTS + 1).collect()),
     ];
@@ -714,11 +714,11 @@ fn saved_cases() -> [SavedRoster; 5] {
         },
         SavedRoster {
             head: None,
-            rest: vec![door, RoomActor::Vent(VENT)],
+            rest: ::std::vec::Vec::from([door, RoomActor::Vent(VENT)]),
         },
         SavedRoster {
             head: Some(HeadActor::Ridley(ridley())),
-            rest: vec![door, RoomActor::Vent(VENT)],
+            rest: ::std::vec::Vec::from([door, RoomActor::Vent(VENT)]),
         },
         SavedRoster {
             head: Some(HeadActor::Warning {
@@ -775,7 +775,7 @@ fn a_saved_roster_the_slots_cannot_hold_is_refused() {
         },
         SavedRoster {
             head: Some(HeadActor::Lights),
-            rest: vec![RoomActor::MountedVent(MOUNTED)],
+            rest: ::std::vec::Vec::from([RoomActor::MountedVent(MOUNTED)]),
         },
         SavedRoster {
             head: Some(HeadActor::Warning {

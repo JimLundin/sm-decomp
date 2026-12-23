@@ -143,7 +143,7 @@ struct Frame<'a> {
 
 impl ProgramVector {
     pub(crate) fn check(&self) {
-        let mut names = vec!["Heading"];
+        let mut names = ::std::vec::Vec::from(["Heading"]);
         let english = self.english(&mut names);
         assert!(
             english.is_admissible(),

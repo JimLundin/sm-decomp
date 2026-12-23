@@ -240,7 +240,7 @@ struct CompactLettering<'a> {
 
 fn english_cells(rows: &[EnglishCellRow]) -> CompactLettering<'_> {
     let mut glyph_names = Vec::new();
-    let mut silent_after = vec![StrokeBeat::Silent];
+    let mut silent_after = ::std::vec::Vec::from([StrokeBeat::Silent]);
     let cells = rows
         .iter()
         .enumerate()
