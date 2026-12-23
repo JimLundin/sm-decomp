@@ -42,8 +42,11 @@ pub(super) fn draw(
         .iter()
         .flat_map(|part| art.of(part.figure).pieces())
         .map(|piece| {
-            let mut look = attributes(piece.look);
-            look.palette = layout.colours.number();
+            let original = attributes(piece.look);
+            let look = data::spritemap::SpriteAttributes {
+                palette: layout.colours.number(),
+                ..original
+            };
             TimerSprite(look.word())
         })
         .collect())
