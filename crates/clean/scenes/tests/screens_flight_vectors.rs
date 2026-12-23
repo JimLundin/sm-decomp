@@ -373,17 +373,6 @@ fn drifting(DrifterRow(x, xf, y, yf, drift, wrap): &DrifterRow) -> DriftingSprit
     }
 }
 
-fn by_kind<R, T>(
-    rows: [(Drifter, Option<&R>); 4],
-    each: fn(&R) -> T,
-) -> EnumMap<Drifter, Option<T>> {
-    let mut map = EnumMap::default();
-    for (kind, row) in rows {
-        map[kind] = row.map(each);
-    }
-    map
-}
-
 fn on_show(step: StepIndex, hold: Frames) -> Cursor {
     Cursor {
         at: At::On(step),
@@ -419,15 +408,15 @@ fn sprites(row: &SpritesRow, vortex_cursor: Option<Cursor>) -> FlightSprites {
                 },
                 speed: RushSpeed(*speed),
             }),
-        drifting: by_kind(
-            [
-                (Drifter::Station, row.station.as_ref()),
-                (Drifter::SmallAsteroids, row.small_asteroids.as_ref()),
-                (Drifter::LargeAsteroids, row.large_asteroids.as_ref()),
-                (Drifter::DistantStars, row.distant_stars.as_ref()),
-            ],
-            drifting,
-        ),
+        drifting: EnumMap::from_fn(|kind| {
+            let saved = match kind {
+                Drifter::Station => &row.station,
+                Drifter::SmallAsteroids => &row.small_asteroids,
+                Drifter::LargeAsteroids => &row.large_asteroids,
+                Drifter::DistantStars => &row.distant_stars,
+            };
+            saved.as_ref().map(drifting)
+        }),
         vortex: match (row.vortex.as_ref(), vortex_cursor) {
             (Some(vortex), Some(cursor)) => Some(VortexSprite {
                 motion: drifting(vortex),
@@ -475,15 +464,15 @@ fn turn(row: Option<&TurnRow>) -> SceneTurn {
     SceneTurn {
         angle: entry.angle,
         plane: whole(entry.plane),
-        sprites: by_kind(
-            [
-                (Drifter::Station, sprites.station.as_ref()),
-                (Drifter::SmallAsteroids, sprites.small_asteroids.as_ref()),
-                (Drifter::LargeAsteroids, sprites.large_asteroids.as_ref()),
-                (Drifter::DistantStars, sprites.distant_stars.as_ref()),
-            ],
-            placement,
-        ),
+        sprites: EnumMap::from_fn(|kind| {
+            let saved = match kind {
+                Drifter::Station => &sprites.station,
+                Drifter::SmallAsteroids => &sprites.small_asteroids,
+                Drifter::LargeAsteroids => &sprites.large_asteroids,
+                Drifter::DistantStars => &sprites.distant_stars,
+            };
+            saved.as_ref().map(placement)
+        }),
         vortex: sprites.vortex.as_ref().map(placement),
     }
 }
@@ -551,8 +540,8 @@ fn label_step(row: &StepRow) -> Step<Clip<Keystroke>> {
 }
 
 fn vortex_program(rows: Option<&[VortexRow; 3]>) -> VortexProgram {
-    let (first, second) = match rows {
-        None => (Frames::ONE, Frames::ONE),
+    let [first, second] = match rows {
+        None => [Frames::ONE; 2],
         Some(
             [
                 VortexRow::Show {
@@ -565,7 +554,7 @@ fn vortex_program(rows: Option<&[VortexRow; 3]>) -> VortexProgram {
                 },
                 VortexRow::Jump { goto: StepIndex(0) },
             ],
-        ) => (*first, *second),
+        ) => [*first, *second],
         Some(_) => panic!("a vortex shows First, then Second, then jumps to First"),
     };
     Program(Vec::from([
