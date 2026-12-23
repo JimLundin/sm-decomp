@@ -44,14 +44,15 @@ pub fn parse<Start: DeserializeOwned, Cut: DeserializeOwned>(
 impl<Start, Cut> Envelope<Start, Cut> {
     fn admit(self) -> Result<CutVector<Start, Cut>, String> {
         let id = self.id;
-        if matches!(self.source, Source::Recorded) && (self.row.is_none() || self.frame.is_none()) {
-            Err(format!("{id}: a recorded vector names its row and frame"))
-        } else {
-            Ok(CutVector {
+        match (self.source, self.row, self.frame) {
+            (Source::Constructed, _, _) | (Source::Recorded, Some(_), Some(_)) => Ok(CutVector {
                 id,
                 start: self.start,
                 cuts: self.cut,
-            })
+            }),
+            (Source::Recorded, Some(_), None) | (Source::Recorded, None, _) => {
+                Err(format!("{id}: a recorded vector names its row and frame"))
+            }
         }
     }
 }
