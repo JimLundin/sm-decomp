@@ -25,7 +25,14 @@ enum RoomRoute {
     Passage,
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone, Copy)]
+struct FrontScrollComparison {
+    seed: Scroll,
+    enabled: Scroll,
+    discarded: Scroll,
+}
+
+#[derive(Clone)]
 struct FrontScrollEvidence {
     scope: PictureScope,
     enabled: Scroll,
@@ -35,16 +42,31 @@ struct FrontScrollEvidence {
 }
 
 impl FrontScrollEvidence {
+    fn start(scope: PictureScope, enabled: Scroll) -> Self {
+        Self {
+            scope,
+            enabled,
+            ordinary: 0,
+            passage: 0,
+            resumed: None,
+        }
+    }
+
     fn compare(
         &mut self,
         cut: u64,
         route: RoomRoute,
-        (seed, enabled, disabled): (Scroll, Scroll, Scroll),
+        comparison: FrontScrollComparison,
     ) -> Result<(), Outcome> {
-        if seed != disabled {
+        let FrontScrollComparison {
+            seed,
+            enabled,
+            discarded,
+        } = comparison;
+        if seed != discarded {
             return Err(data_failure(Some(cut), "discarded front scroll changed"));
         }
-        if enabled != self.enabled && enabled != disabled {
+        if enabled != self.enabled && enabled != discarded {
             let count = match route {
                 RoomRoute::Ordinary => &mut self.ordinary,
                 RoomRoute::Passage => &mut self.passage,
@@ -135,11 +157,11 @@ impl Witness {
             front.compare(
                 cut,
                 route,
-                (
-                    before_scroll,
-                    left_video.video.batch.registers.scroll[0],
-                    video.video.batch.registers.scroll[0],
-                ),
+                FrontScrollComparison {
+                    seed: before_scroll,
+                    enabled: left_video.video.batch.registers.scroll[0],
+                    discarded: video.video.batch.registers.scroll[0],
+                },
             )?;
         }
         if matches!(&self.front, Some(front) if front.scope == PictureScope::ShaftActors)
@@ -234,6 +256,11 @@ fn compare(
     Ok(())
 }
 
+struct HallSeed {
+    video: Box<played::room_video::RoomVideo>,
+    station: played::station::State,
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
@@ -253,15 +280,15 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
             place: (&row, local),
         };
         let prior = if cut > 224 {
-            Some((
-                Box::new(run.view()?.video.clone()),
-                run.view()?.state.station.clone(),
-            ))
+            Some(HallSeed {
+                video: Box::new(run.view()?.video.clone()),
+                station: run.view()?.state.station.clone(),
+            })
         } else {
             None
         };
         let _ = turn.fields(&mut run)?;
-        if let Some((video, station)) = prior {
+        if let Some(HallSeed { video, station }) = prior {
             let selected = Selection::at(run.witnesses, &turn)?;
             check_hall_publication(
                 super::HeldHall {
@@ -287,11 +314,10 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
             checked_pictures = checked_pictures.saturating_add(physical.len());
         }
         if cut == 224 {
-            let front = FrontScrollEvidence {
-                scope: run.picture_scope,
-                enabled: run.view()?.video.video.batch.registers.scroll[0],
-                ..FrontScrollEvidence::default()
-            };
+            let front = FrontScrollEvidence::start(
+                run.picture_scope,
+                run.view()?.video.video.batch.registers.scroll[0],
+            );
             run.paired_gameplay = Some(Witness::new(&run, cut, Some(front))?);
         }
         controller = controller.read(&current);
@@ -323,10 +349,10 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
     let fixture = tests::RoomFixture::load()?;
     let (mut run, mut rows, mut previous) = fixture.start("chain-any-0009-DFD7", 0)?;
     let mut controller = seed_controller(&previous)?;
-    let front = FrontScrollEvidence {
-        enabled: run.view()?.video.video.batch.registers.scroll[0],
-        ..FrontScrollEvidence::default()
-    };
+    let front = FrontScrollEvidence::start(
+        PictureScope::default(),
+        run.view()?.video.video.batch.registers.scroll[0],
+    );
     run.paired_gameplay = Some(Witness::new(&run, 0, Some(front))?);
     let mut history_checks = 0_usize;
     for cut in 1..=331 {
@@ -383,9 +409,11 @@ fn restore_front_pair(run: &mut Run<'_>, cut: u64) -> Result<(), Outcome> {
         return Err(failure());
     }
     pair.right = restored;
-    let mut resumed = run.restore_room(cut)?;
-    resumed.paired_gameplay = Some(pair);
-    *run = resumed;
+    let resumed = run.restore_room(cut)?;
+    *run = Run {
+        paired_gameplay: Some(pair),
+        ..resumed
+    };
     Ok(())
 }
 
