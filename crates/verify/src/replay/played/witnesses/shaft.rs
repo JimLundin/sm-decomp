@@ -64,6 +64,35 @@ pub(crate) struct Fade {
     pub(crate) prepared: usize,
 }
 
+impl Background {
+    fn is_valid_for(&self, entry: &RowWindow) -> bool {
+        let transfer = self.effects_from..self.tiles_from;
+        entry.covers(&entry.row, self.effects_from, self.tiles_from)
+            && transfer.contains(&self.effects_transferred)
+            && self
+                .interrupted_shadow
+                .iter()
+                .all(|cut| transfer.contains(cut))
+            && self
+                .interrupted_shadow
+                .windows(2)
+                .all(|pair| matches!(pair, [a, b] if a < b))
+    }
+}
+
+impl Fade {
+    fn is_valid(&self) -> bool {
+        self.window.is_valid()
+            && self.window.first > 0
+            && self
+                .window
+                .covers(&self.window.row, self.timer_draw, self.first_palette)
+            && self.timer_draw < self.first_palette
+            && self.interrupted > 0
+            && self.prepared > 0
+    }
+}
+
 impl Shaft {
     fn permits(&self, trace: &Sound) -> bool {
         let w = &trace.window;
@@ -78,25 +107,8 @@ impl Shaft {
     }
 
     pub(crate) fn is_valid(&self) -> bool {
-        let fade = &self.return_fade;
         self.entry.is_valid()
-            && self.entry.covers(
-                &self.entry.row,
-                self.background.effects_from,
-                self.background.tiles_from,
-            )
-            && (self.background.effects_from..self.background.tiles_from)
-                .contains(&self.background.effects_transferred)
-            && self
-                .background
-                .interrupted_shadow
-                .iter()
-                .all(|cut| (self.background.effects_from..self.background.tiles_from).contains(cut))
-            && self
-                .background
-                .interrupted_shadow
-                .windows(2)
-                .all(|pair| matches!(pair, [a, b] if a < b))
+            && self.background.is_valid_for(&self.entry)
             && self.hall.is_valid()
             && self.elevator.is_valid()
             && !self.hall.overlaps(&self.elevator)
@@ -126,14 +138,7 @@ impl Shaft {
                         .windows(2)
                         .all(|pair| matches!(pair, [[_, last], [next, _]] if last < next))
             })
-            && fade.window.is_valid()
-            && fade.window.first > 0
-            && fade
-                .window
-                .covers(&fade.window.row, fade.timer_draw, fade.first_palette)
-            && fade.timer_draw < fade.first_palette
-            && fade.interrupted > 0
-            && fade.prepared > 0
+            && self.return_fade.is_valid()
     }
 
     pub(crate) fn actors(&self, place: (&str, u64)) -> bool {
