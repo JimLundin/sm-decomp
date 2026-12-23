@@ -39,7 +39,7 @@ fn pinned_rom_content_round_trips_through_the_runtime_codec() {
         )),
     );
     damaged.rooms.actors.species.swap(0, 1);
-    let strip = *damaged.standing_samus.uploads.keys().next().unwrap();
+    let &strip = damaged.standing_samus.uploads.keys().next().unwrap();
     let _ = damaged.standing_samus.uploads.remove(&strip);
     let damaged_bytes = canonical::try_to_bytes(&damaged).unwrap();
     assert_eq!(

@@ -67,7 +67,7 @@ fn takeoff(read: Reader<'_>) -> Result<Program<PictureFamily>, Refused> {
     let mut list = FrameList::new(read, Place::new(BANK, TAKEOFF_START), 0, BANK);
     list.expect_words([FACE, TAKEOFF_END])?;
     let first = show(read, &mut list, RoarPresence::Quiet)?;
-    let mut rows = vec![first];
+    let mut rows = Vec::from([first]);
     for _ in 0..2 {
         list.expect_words([HOP])?;
         let [x, y] = list.words::<2>()?.map(u16::cast_signed);
