@@ -37,12 +37,13 @@ impl<E> FlagSet<E> {
 
 impl<E: Flag> FromIterator<E> for FlagSet<E> {
     fn from_iter<T: IntoIterator<Item = E>>(members: T) -> Self {
-        members
-            .into_iter()
-            .fold(Self::default(), |mut flags, member| {
-                flags.insert(member);
-                flags
-            })
+        Self {
+            bits: members
+                .into_iter()
+                .map(E::bit)
+                .fold(0, std::ops::BitOr::bitor),
+            members: PhantomData,
+        }
     }
 }
 
