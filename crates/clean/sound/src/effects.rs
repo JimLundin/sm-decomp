@@ -257,7 +257,7 @@ impl PlayingPart<'_> {
         };
         live.instruction = live.instruction.wrapping_sub(1);
         if live.instruction != 0 {
-            motion(live);
+            live.advance_pitch();
             return;
         }
         if live.motion.is_none() && hold_release(live, &mut self.release) {
@@ -271,7 +271,7 @@ impl PlayingPart<'_> {
             self.graph.loop_start.unwrap_or(cursor)
         };
         match self.graph.spans.get(index) {
-            Some(span) => start_span(live, index, span),
+            Some(span) => live.start_span(index, span),
             None => self.state = PartState::Finished,
         }
     }
@@ -292,24 +292,26 @@ const fn hold_release(live: &mut LivePart, release: &mut ReleaseMemory) -> bool 
     *release = ReleaseMemory::Active(left);
     true
 }
-fn start_span(live: &mut LivePart, index: usize, span: &EffectSpan) {
-    live.cursor = index.saturating_add(1);
-    live.instruction = span.duration.0.get();
-    live.pitch = span.pitch;
-    live.fraction = 0;
-    live.motion.clone_from(&span.motion);
-    motion(live);
-}
-fn motion(live: &mut LivePart) {
-    let Some(slide) = &live.motion else {
-        return;
-    };
-    let sum = u16::from(live.fraction).saturating_add(u16::from(slide.speed.get()));
-    let [fraction, semitones] = sum.to_le_bytes();
-    live.fraction = fraction;
-    live.pitch = live.pitch.carry(semitones);
-    if live.pitch.get() >= slide.target.get() {
-        live.motion = None;
+impl LivePart {
+    fn start_span(&mut self, index: usize, span: &EffectSpan) {
+        self.cursor = index.saturating_add(1);
+        self.instruction = span.duration.0.get();
+        self.pitch = span.pitch;
+        self.fraction = 0;
+        self.motion.clone_from(&span.motion);
+        self.advance_pitch();
+    }
+    fn advance_pitch(&mut self) {
+        let Some(slide) = &self.motion else {
+            return;
+        };
+        let sum = u16::from(self.fraction).saturating_add(u16::from(slide.speed.get()));
+        let [fraction, semitones] = sum.to_le_bytes();
+        self.fraction = fraction;
+        self.pitch = self.pitch.carry(semitones);
+        if self.pitch.get() >= slide.target.get() {
+            self.motion = None;
+        }
     }
 }
 
