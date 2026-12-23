@@ -24,9 +24,21 @@ use types::program::{Cursor, Frames, Program, Step, StepIndex};
 
 const EIGHTH: i32 = 8_192;
 const DEFAULT_CENTRE: [i32; 2] = [180, 147];
-const SHELL_BREAK: (&str, EffectOffer) = ("ShellBreak", EffectOffer::usual(CueId::DiscoveryHatch));
-const BABY_CRY: (&str, EffectOffer) = ("BabyCry", EffectOffer::usual(CueId::DiscoveryCry));
-const SOUND_NAMES: [(&str, EffectOffer); 2] = [SHELL_BREAK, BABY_CRY];
+struct SoundName {
+    label: &'static str,
+    offer: EffectOffer,
+}
+
+const SOUND_NAMES: &[SoundName] = &[
+    SoundName {
+        label: "ShellBreak",
+        offer: EffectOffer::usual(CueId::DiscoveryHatch),
+    },
+    SoundName {
+        label: "BabyCry",
+        offer: EffectOffer::usual(CueId::DiscoveryCry),
+    },
+];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -271,17 +283,17 @@ impl Names {
 }
 
 fn named_offer(name: &str) -> EffectOffer {
-    let Some(&(_, offer)) = SOUND_NAMES.iter().find(|(known, _)| *known == name) else {
+    let Some(sound) = SOUND_NAMES.iter().find(|sound| sound.label == name) else {
         panic!("unknown sound {name}");
     };
-    offer
+    sound.offer
 }
 
 fn sound_name(offer: EffectOffer) -> String {
-    let Some(&(name, _)) = SOUND_NAMES.iter().find(|(_, known)| *known == offer) else {
+    let Some(sound) = SOUND_NAMES.iter().find(|sound| sound.offer == offer) else {
         panic!("unexpected offer {offer:?}");
     };
-    name.to_owned()
+    sound.label.to_owned()
 }
 
 fn index_of(names: &mut Vec<String>, name: &str) -> u16 {
