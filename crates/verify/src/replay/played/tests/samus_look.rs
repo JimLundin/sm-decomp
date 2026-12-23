@@ -141,8 +141,7 @@ pub(crate) fn check_receivers(
     active.switch_look(Some(&pack)).unwrap();
     assert_eq!(shown(&active), expected);
     assert_eq!(active.save().unwrap(), *saved);
-    let mut invalid = pack.clone();
-    invalid.replacements[0].hold = 11;
+    let invalid = changed_hold(&pack);
     assert_eq!(
         active.switch_look(Some(&invalid)),
         Err(Fault::ChangedHold(invalid.replacements[0].target.clone()))
@@ -158,6 +157,16 @@ pub(crate) fn check_receivers(
     Ok(active)
 }
 
+fn changed_hold(pack: &Pack) -> Pack {
+    let Pack {
+        name,
+        mut replacements,
+    } = pack.clone();
+    let first = &mut replacements[0];
+    first.hold = 11;
+    Pack { name, replacements }
+}
+
 fn check_station_picture(
     fixture: &RoomFixture,
     origin: &Production,
@@ -169,8 +178,7 @@ fn check_station_picture(
     let mut plain = origin.clone();
     let mut switched = origin.clone();
     switched.switch_look(Some(pack)).unwrap();
-    let mut invalid = pack.clone();
-    invalid.replacements[0].hold = 11;
+    let invalid = changed_hold(pack);
     assert!(switched.switch_look(Some(&invalid)).is_err());
     let mut restored = switched.restore_from(&plain.save().unwrap()).unwrap();
     rows.replay(
