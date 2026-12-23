@@ -15,15 +15,12 @@ impl MenuPace {
 
     #[must_use]
     pub const fn new(frames_per_level: u16) -> Option<Self> {
-        if frames_per_level > MENU_PACE_MOST {
-            return None;
-        }
-        match frames_per_level.checked_sub(1) {
-            Some(wait) => match FadeCount::new(wait) {
+        match frames_per_level {
+            1..=MENU_PACE_MOST => match FadeCount::new(frames_per_level.saturating_sub(1)) {
                 Some(restart) => Some(Self(restart)),
                 None => None,
             },
-            None => None,
+            _ => None,
         }
     }
 
@@ -58,14 +55,13 @@ pub struct FileSelectState {
 impl FileSelectStage {
     #[must_use]
     pub const fn way_out(self) -> Option<WayOut> {
-        if let Self::Menu(MenuState {
-            phase: MenuPhase::Out(way_out),
-            ..
-        }) = self
-        {
-            return Some(way_out);
+        match self {
+            Self::Menu(MenuState {
+                phase: MenuPhase::Out(way_out),
+                ..
+            }) => Some(way_out),
+            Self::Loading(_) | Self::Menu(_) => None,
         }
-        None
     }
 }
 
