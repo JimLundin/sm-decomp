@@ -111,14 +111,18 @@ pub(crate) fn waiting_room(
     wram: &[u8],
 ) -> Result<Option<game::production::played::intro_rooms::Start>, Outcome> {
     use game::production::played::intro_rooms::Start;
-    if intro_mode(wram)?.is_none() {
-        return Ok(None);
-    }
-    Ok(match script_stage(word(wram, source::CINEMATIC_ACTIVE)?) {
+    Ok(match active_script(wram)?.and_then(script_stage) {
         Some(IntroStage::PageOneWaits) => Some(Start::Fight),
         Some(IntroStage::PageTwoWaits) => Some(Start::Discovery),
         _ => None,
     })
+}
+
+fn active_script(wram: &[u8]) -> Result<Option<u16>, Outcome> {
+    match intro_mode(wram)? {
+        Some(_) => word(wram, source::CINEMATIC_ACTIVE).map(Some),
+        None => Ok(None),
+    }
 }
 
 const LANGUAGE: WramWord = wram("JAPANESE_TEXT", 0x09e2);
@@ -127,6 +131,20 @@ const TO_TEXT_COUNT: WramWord = wram("INTRO_CROSS_FADE_TIMER", 0x1a4b);
 struct FadeChannel {
     level: WramWord,
     step: WramWord,
+}
+
+struct FadingComponent {
+    level: u16,
+    step: u16,
+}
+
+impl FadeChannel {
+    fn read(&self, wram: &[u8], slot: u16) -> Result<FadingComponent, Outcome> {
+        Ok(FadingComponent {
+            level: table(wram, self.level, slot)?,
+            step: table(wram, self.step, slot)?,
+        })
+    }
 }
 
 const FADE_CHANNELS: [FadeChannel; 3] = [
@@ -197,13 +215,10 @@ pub(crate) enum Part {
 }
 
 pub(crate) fn starts(wram: &[u8]) -> Result<Option<Part>, Outcome> {
-    if intro_mode(wram)?.is_none() {
-        return Ok(None);
-    }
-    Ok(match word(wram, source::CINEMATIC_ACTIVE)? {
-        BEGINS => Some(Part::Opening),
-        TO_SCENE => Some(Part::LastPages),
-        _ => None,
+    Ok(match active_script(wram)? {
+        Some(BEGINS) => Some(Part::Opening),
+        Some(TO_SCENE) => Some(Part::LastPages),
+        Some(_) | None => None,
     })
 }
 
@@ -438,10 +453,7 @@ fn through(
     let mut began = seed;
     let &end = cuts.end();
     for cut in cuts {
-        let current = rows.record(cut)?;
-        if current.video_frame != previous.video_frame.wrapping_add(1) {
-            return Err(data_failure(Some(cut), "played rows join"));
-        }
+        let current = rows.joined(cut, &previous)?;
         if last_pages.is_some()
             && super::flight::start(&previous.wram)? == super::flight::Start::Begins
         {
@@ -1230,19 +1242,16 @@ fn table(wram: &[u8], table: WramWord, index: u16) -> Result<u16, Outcome> {
 
 fn colours(wram: &[u8]) -> Result<FadingColours, Outcome> {
     let mut colours = FadingColours::still_black();
+    let [red, green, blue] = &FADE_CHANNELS;
     for (slot, colour) in &mut colours.0 {
         let index = u16::from(slot);
-        let mut fading = FadingColour::STILL_BLACK;
-        for ((level, step), channel) in fading
-            .levels
-            .iter_mut()
-            .zip(&mut fading.steps)
-            .zip(FADE_CHANNELS)
-        {
-            *level = table(wram, channel.level, index)?;
-            *step = table(wram, channel.step, index)?;
-        }
-        *colour = fading;
+        let r = red.read(wram, index)?;
+        let g = green.read(wram, index)?;
+        let b = blue.read(wram, index)?;
+        *colour = FadingColour {
+            levels: [r.level, g.level, b.level],
+            steps: [r.step, g.step, b.step],
+        };
     }
     Ok(colours)
 }

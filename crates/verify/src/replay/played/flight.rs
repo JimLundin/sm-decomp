@@ -297,10 +297,7 @@ pub(super) fn fly(
     music_request::compare(&previous, entry_cut, music, &music.reply())?;
     let &end = cuts.end();
     for cut in cuts {
-        let current = rows.record(cut)?;
-        if current.video_frame != previous.video_frame.wrapping_add(1) {
-            return Err(data_failure(Some(cut), "played rows join"));
-        }
+        let current = rows.joined(cut, &previous)?;
         let observed = crate::replay::departure::ReceivingCut {
             previous: &previous,
             current: &current,
