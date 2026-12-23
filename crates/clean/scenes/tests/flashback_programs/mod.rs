@@ -347,28 +347,31 @@ fn picture_programs_run_and_restore() {
 #[test]
 fn active_brain_and_rings_require_shows_within_their_holds() {
     let content = vectors().picture_programs.content();
-    let mut state = EncounterState::before_encounter(RoomBackgroundY(0));
+    let state = EncounterState::before_encounter(RoomBackgroundY(0));
     assert!(admits(&state, &content));
     let admitted_brain: Vec<Cursor> = [cursor(0, 2), cursor(0, 3), cursor(2, 1), START]
         .into_iter()
         .filter(|&breath| {
-            state.brain = Some(Brain {
-                phase: BrainPhase::Endures {
-                    hits: PriorHits::NONE,
-                },
-                flash: FlashBeats::NONE,
-                breath,
-            });
-            admits(&state, &content)
+            let candidate = EncounterState {
+                brain: Some(Brain {
+                    phase: BrainPhase::Endures {
+                        hits: PriorHits::NONE,
+                    },
+                    flash: FlashBeats::NONE,
+                    breath,
+                }),
+                ..state
+            };
+            admits(&candidate, &content)
         })
         .collect();
     assert_eq!(admitted_brain, [cursor(0, 2)], "brain cursors");
 
-    state.brain = None;
     let admitted_ring: Vec<Cursor> = [cursor(1, 3), cursor(1, 4), cursor(4, 1), START]
         .into_iter()
         .filter(|&clip| {
-            state.rings[RingPath::FirstToward] = Some(Ring {
+            let mut rings = EnumMap::default();
+            rings[RingPath::FirstToward] = Some(Ring {
                 position: Pair {
                     x: Wrapping(0),
                     y: Wrapping(0),
@@ -376,7 +379,7 @@ fn active_brain_and_rings_require_shows_within_their_holds() {
                 clip,
                 rank: DrawRank::FOREMOST,
             });
-            admits(&state, &content)
+            admits(&EncounterState { rings, ..state }, &content)
         })
         .collect();
     assert_eq!(admitted_ring, [cursor(1, 3)], "ring cursors");
