@@ -340,7 +340,7 @@ impl<'a> IndexLines<'a> {
 
     fn field<T>(
         &mut self,
-        key: &'static str,
+        key: &str,
         value: impl Parser<&'a str, T, ContextError>,
     ) -> Result<T, CacheError> {
         let line = self.next().ok_or_else(|| self.malformed())?;
