@@ -1,7 +1,7 @@
 #![cfg(test)]
 
 use render::budget::{
-    Draw, Pieces, Placement, Rules, SlotsUsed, TableSize, begin_frame, draw, finish_frame,
+    Draw, Drawn, Pieces, Placement, Rules, SlotsUsed, TableSize, begin_frame, draw, finish_frame,
 };
 use serde::Deserialize;
 
@@ -118,15 +118,8 @@ fn named_draw(name: DrawName, pieces: Option<u16>) -> Draw {
     }
 }
 
-fn run_draw(
-    rules: Rules,
-    used: &mut SlotsUsed,
-    the_draw: Draw,
-    expected: (&[Run], u16),
-) -> Result<(), String> {
-    let drawn = draw(rules, used, the_draw).map_err(|_| format!("{the_draw:?}: refused"))?;
+fn check_draw(the_draw: Draw, drawn: Drawn, runs: &[Run], unshown: u16) -> Result<(), String> {
     let placed: Vec<Placed> = drawn.placements.into_iter().map(as_placed).collect();
-    let (runs, unshown) = expected;
     let placements = expected_placements(runs);
     if placed != placements {
         return Err(format!(
@@ -170,12 +163,13 @@ fn run_step(rules: Rules, used: &mut SlotsUsed, step: &Step) -> Result<(), Strin
             pieces,
             placed,
             unshown,
-        } => run_draw(
-            rules,
-            used,
-            named_draw(*name, *pieces),
-            (placed.as_deref().unwrap_or_default(), unshown.unwrap_or(0)),
-        ),
+        } => {
+            let request = named_draw(*name, *pieces);
+            let runs = placed.as_deref().unwrap_or_default();
+            let expected_unshown = unshown.unwrap_or(0);
+            let drawn = draw(rules, used, request).map_err(|_| format!("{request:?}: refused"))?;
+            check_draw(request, drawn, runs, expected_unshown)
+        }
         Step::RefusedDraw { draw: name, pieces } => {
             run_refused_draw(rules, used, named_draw(*name, *pieces))
         }
