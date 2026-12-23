@@ -363,13 +363,8 @@ impl Reader<'_> {
     fn seq16(&mut self, field: &'static str) -> Result<Box<[u16]>, CodecError> {
         let len = self.len(field)?;
         let bytes = len.checked_mul(2).ok_or(CodecError::TooLong(field))?;
-        let words = self.take(field, bytes)?;
-        Ok(words
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|&pair| u16::from_le_bytes(pair))
-            .collect())
+        let (words, _) = self.take(field, bytes)?.as_chunks::<2>();
+        Ok(words.iter().map(|&pair| u16::from_le_bytes(pair)).collect())
     }
 
     fn list<T>(

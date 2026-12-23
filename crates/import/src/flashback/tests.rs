@@ -33,7 +33,7 @@ fn each_picture_list_checks_its_own_shows_and_back_edge() {
         );
     }
     assert!(change_word(&rom, RING.end - 2, RING.start).is_err());
-    let rows = &scene.scene.ring.0;
+    let rows = scene.scene.ring.steps();
     let Step::Goto(first) = rows.last().unwrap() else {
         panic!("missing movement loop")
     };

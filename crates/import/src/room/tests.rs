@@ -272,7 +272,8 @@ fn the_morph_ball_room_decodes_as_the_bank_log_says() {
     assert_eq!(blocks.len(), room.size.blocks());
     assert_eq!(state.layers.layer2, None);
     let (words, attributes) = state.level.bytes[2..].split_at_checked(layer1).unwrap();
-    for ((block, word), attribute) in blocks.iter().zip(words.as_chunks::<2>().0).zip(attributes) {
+    let (pairs, _) = words.as_chunks::<2>();
+    for ((block, word), attribute) in blocks.iter().zip(pairs).zip(attributes) {
         assert_eq!(&block.word().to_le_bytes(), word);
         assert_eq!(block.kind.cartridge_bts(), Some(*attribute));
     }

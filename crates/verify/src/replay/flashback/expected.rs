@@ -143,7 +143,8 @@ impl Expectations {
 
     pub(crate) fn oam(&self, oam: &[u8]) -> Option<Vec<u8>> {
         let (low, high) = oam.split_at_checked(OAM_LOW_BYTES)?;
-        let bytes = oam_pieces(low.as_chunks::<4>().0.iter().copied(), high, |attrs| {
+        let (pieces, _) = low.as_chunks::<4>();
+        let bytes = oam_pieces(pieces.iter().copied(), high, |attrs| {
             self.encounter_tiles.contains(&attrs)
         });
         Some(bytes)
@@ -163,10 +164,9 @@ fn extend_picture(
     let entries = rom
         .read(at.advance(2).ok_or_else(bad)?, size)
         .map_err(|_| bad())?;
+    let (pieces, _) = entries.as_chunks::<5>();
     encounter_tiles.extend(
-        entries
-            .as_chunks::<5>()
-            .0
+        pieces
             .iter()
             .map(|&[_, _, _, lower, upper]| u16::from_le_bytes([lower, upper]) | (palette << 9)),
     );

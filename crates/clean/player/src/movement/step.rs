@@ -251,7 +251,7 @@ impl Samus {
         PoseChange {
             pose: Some(pose),
             handed_over: AnimationHandover::NoHandover,
-            placed: if lift.0 == 0 {
+            placed: if lift == num::Wrapping(0) {
                 None
             } else {
                 Some(self.position.y)

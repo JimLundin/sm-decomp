@@ -160,7 +160,7 @@ pub(crate) fn text_cells(rom: import::rom::Lorom<'_>) -> Option<Vec<TextCell>> {
         };
         let start = usize::from(u16::from_le_bytes([*low, *high]));
         for (position, byte) in (start..).zip(letters.get(..count)?) {
-            cells.push(match *byte {
+            cells.push(match byte {
                 b' ' => TextCell::Blank(position),
                 _ => TextCell::Letter(position),
             });

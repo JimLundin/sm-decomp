@@ -593,7 +593,8 @@ fn check_pictures(rom: Lorom<'_>, imported: &Imported) {
                 count.checked_mul(5).unwrap(),
             )
             .unwrap();
-        for (sprite, bytes) in picture.entries.iter().zip(source.as_chunks::<5>().0) {
+        let (rows, _) = source.as_chunks::<5>();
+        for (sprite, bytes) in picture.entries.iter().zip(rows) {
             let x = u16::from_le_bytes(sprite.x.to_le_bytes()) & 0x1ff;
             assert!(
                 x == (u16::from_le_bytes([bytes[0], bytes[1]]) & 0x1ff),

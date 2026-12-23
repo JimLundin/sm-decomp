@@ -343,9 +343,8 @@ fn decode_apu(bytes: &[u8], stream_length: usize) -> Result<Vec<ApuAccess>, RawE
     if !tail.is_empty() {
         return Err(RawError::TrailingStreams(tail.len()));
     }
-    accesses
-        .as_chunks::<3>()
-        .0
+    let (entries, _) = accesses.as_chunks::<3>();
+    entries
         .iter()
         .map(|&[kind, port, value]| {
             if port > 3 {

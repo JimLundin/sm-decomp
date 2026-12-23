@@ -532,7 +532,8 @@ pub(crate) fn check_caret(
     let native_high = crate::source::OAM_HIGH_TABLE
         .read(&native.wram)
         .map_err(|_| super::data_failure(Some(cut), "native discovery caret settings"))?;
-    let expected = caret_projection(native_low.as_chunks::<4>().0.iter().copied(), native_high)?;
+    let (entries, _) = native_low.as_chunks::<4>();
+    let expected = caret_projection(entries.iter().copied(), native_high)?;
     let written = batch
         .oam
         .low
