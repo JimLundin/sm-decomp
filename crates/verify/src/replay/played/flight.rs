@@ -74,11 +74,28 @@ const SPRITE_Y: usize = 0x1a9d;
 const SPRITE_Y_FRACTION: usize = 0x1afd;
 const SPRITE_SPEED: usize = 0x1b7d;
 const STARS_SLOT: usize = 15;
-const DRIFTING_SLOTS: [(Drifter, usize); 4] = [
-    (Drifter::LargeAsteroids, 15),
-    (Drifter::Station, 14),
-    (Drifter::SmallAsteroids, 13),
-    (Drifter::DistantStars, 11),
+struct DrifterSlot {
+    kind: Drifter,
+    slot: usize,
+}
+
+const DRIFTING_SLOTS: &[DrifterSlot; 4] = &[
+    DrifterSlot {
+        kind: Drifter::LargeAsteroids,
+        slot: 15,
+    },
+    DrifterSlot {
+        kind: Drifter::Station,
+        slot: 14,
+    },
+    DrifterSlot {
+        kind: Drifter::SmallAsteroids,
+        slot: 13,
+    },
+    DrifterSlot {
+        kind: Drifter::DistantStars,
+        slot: 11,
+    },
 ];
 
 const fn drifter_name(kind: Drifter) -> &'static str {
@@ -1149,13 +1166,22 @@ impl SpritePhase {
         }
     }
 
+    fn has_named_slot(self, at: usize) -> bool {
+        match self {
+            Self::Rushing => at == STARS_SLOT,
+            Self::Turned => {
+                at == VORTEX_SLOT || DRIFTING_SLOTS.iter().any(|entry| entry.slot == at)
+            }
+        }
+    }
+
     fn drawn_kind(self, at: usize, vortex: Option<VortexLook>) -> ViewKind {
         match (self, at, vortex) {
             (Self::Rushing, STARS_SLOT, _) => ViewKind::RushingStars,
             (Self::Turned, VORTEX_SLOT, Some(look)) => ViewKind::Vortex(look),
             (Self::Turned, VORTEX_SLOT, None) | (Self::Rushing, _, _) => ViewKind::Unrecognized,
-            (Self::Turned, _, _) => match DRIFTING_SLOTS.iter().find(|(_, of)| *of == at) {
-                Some(&(drifter, _)) => ViewKind::Drifting(drifter),
+            (Self::Turned, _, _) => match DRIFTING_SLOTS.iter().find(|entry| entry.slot == at) {
+                Some(entry) => ViewKind::Drifting(entry.kind),
                 None => ViewKind::Unrecognized,
             },
         }
@@ -1196,21 +1222,17 @@ fn sprite(wram: &[u8], at: usize, motion: SpriteMotion) -> Result<Option<Sprite>
 
 fn sprites(wram: &[u8], phase: SpritePhase) -> Result<Sprites, Outcome> {
     let slot = |table, at| slot_word(wram, table, at);
-    let mut used = Vec::new();
-    let mut stars = None;
-    let mut drifting: EnumMap<Drifter, Option<Sprite>> = EnumMap::default();
-    let mut vortex = None;
-    if phase == SpritePhase::Rushing {
-        used.push(STARS_SLOT);
-        stars = sprite(wram, STARS_SLOT, SpriteMotion::Rushing)?;
-    } else {
-        for (kind, at) in DRIFTING_SLOTS {
-            used.push(at);
-            drifting[kind] = sprite(wram, at, SpriteMotion::Placed)?;
+    let mut drifting = EnumMap::default();
+    let stars = match phase {
+        SpritePhase::Rushing => sprite(wram, STARS_SLOT, SpriteMotion::Rushing)?,
+        SpritePhase::Turned => {
+            for &DrifterSlot { kind, slot: at } in DRIFTING_SLOTS {
+                drifting[kind] = sprite(wram, at, SpriteMotion::Placed)?;
+            }
+            None
         }
-        used.push(VORTEX_SLOT);
-    }
-    if phase == SpritePhase::Turned
+    };
+    let vortex = if phase == SpritePhase::Turned
         && let Some(placed) = sprite(wram, VORTEX_SLOT, SpriteMotion::Placed)?
     {
         let list = slot(SPRITE_LIST, VORTEX_SLOT)?;
@@ -1219,11 +1241,13 @@ fn sprites(wram: &[u8], phase: SpritePhase) -> Result<Sprites, Outcome> {
             0xcc5f => Some(VortexLook::Second),
             _ => None,
         };
-        vortex = Some(Vortex {
+        Some(Vortex {
             sprite: placed,
             look,
-        });
-    }
+        })
+    } else {
+        None
+    };
     let mut drawn = Vec::new();
     for at in drawn_slots(wram)? {
         let y = slot(SPRITE_Y, at)?.cast_signed();
@@ -1232,7 +1256,7 @@ fn sprites(wram: &[u8], phase: SpritePhase) -> Result<Sprites, Outcome> {
         drawn.push(SpriteView { kind, x, y });
     }
     let mut others: i64 = 0;
-    for at in (0..SLOTS).filter(|at| !used.contains(at)) {
+    for at in (0..SLOTS).filter(|at| !phase.has_named_slot(*at)) {
         if slot(SPRITE_LIST, at)? != 0 {
             others = others.saturating_add(1);
         }
