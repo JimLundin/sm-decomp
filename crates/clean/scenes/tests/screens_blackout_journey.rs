@@ -317,10 +317,16 @@ fn a_refused_admission_names_its_fault_and_returns_the_entry() {
 
 #[test]
 fn a_pass_without_a_countdown_keeps_no_timer_sprites() {
-    let mut state = in_shaft();
+    let shaft = in_shaft();
     let counts = counts();
-    state.phase = BlackoutPhase::Hold(WaitPasses::new(7).unwrap());
-    state.timer.activity = TimerActivity::Retired;
+    let mut state = BlackoutState {
+        phase: BlackoutPhase::Hold(WaitPasses::new(7).unwrap()),
+        timer: BlackoutTimer {
+            time: shaft.timer.time,
+            activity: TimerActivity::Retired,
+        },
+        ..shaft
+    };
     let RoomOpportunity::Pass(grant) = offer(&mut state, counts, owners()) else {
         panic!("a finished wait pass grants a room pass");
     };
@@ -340,9 +346,12 @@ fn a_pass_without_a_countdown_keeps_no_timer_sprites() {
 
 #[test]
 fn a_prepared_wait_pass_survives_a_restore() {
-    let mut state = in_shaft();
+    let shaft = in_shaft();
     let mut counts = counts();
-    state.phase = BlackoutPhase::Hold(WaitPasses::new(2).unwrap());
+    let mut state = BlackoutState {
+        phase: BlackoutPhase::Hold(WaitPasses::new(2).unwrap()),
+        ..shaft
+    };
     let _ = advance(&mut state, &mut counts, begin(Reach::NotReached));
     let saved = toml::to_string(&state).unwrap();
     let mut restored: BlackoutState = toml::from_str(&saved).unwrap();
