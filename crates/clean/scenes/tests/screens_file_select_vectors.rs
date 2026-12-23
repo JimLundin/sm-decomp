@@ -156,6 +156,42 @@ fn screen((kind, level): &(String, u8)) -> ScreenLight {
     }
 }
 
+struct MenuPhaseObservation {
+    stage: String,
+    load_step: Option<u8>,
+    chosen: Option<String>,
+    turn_left: Option<u8>,
+}
+
+impl MenuPhaseObservation {
+    fn stage(stage: &str) -> Self {
+        Self {
+            stage: stage.to_owned(),
+            load_step: None,
+            chosen: None,
+            turn_left: None,
+        }
+    }
+
+    fn of(phase: MenuPhase) -> Self {
+        match phase {
+            MenuPhase::LoadEnding => Self {
+                load_step: Some(LOAD_ENDING_STEP),
+                ..Self::stage("loading")
+            },
+            MenuPhase::Brightening => Self::stage("brightening"),
+            MenuPhase::Choosing => Self::stage("choosing"),
+            MenuPhase::Confirming { chosen, turn_left } => Self {
+                chosen: Some(slot_name(chosen).to_owned()),
+                turn_left: Some(turn_left.get()),
+                ..Self::stage("confirming")
+            },
+            MenuPhase::Leaving => Self::stage("leaving"),
+            MenuPhase::Out(way) => Self::stage(way_out_name(way)),
+        }
+    }
+}
+
 fn screen_flat(screen: ScreenLight) -> (String, u8) {
     match screen {
         ScreenLight::Blank(level) => ("blank".to_owned(), level.get()),
@@ -286,21 +322,14 @@ fn flat(model: FileSelectState) -> Flat {
         }
         FileSelectStage::Menu(menu) => menu,
     };
-    let (stage, load_step, chosen, turn_left) = match menu.phase {
-        MenuPhase::LoadEnding => ("loading", Some(LOAD_ENDING_STEP), None, None),
-        MenuPhase::Brightening => ("brightening", None, None, None),
-        MenuPhase::Choosing => ("choosing", None, None, None),
-        MenuPhase::Confirming { chosen, turn_left } => (
-            "confirming",
-            None,
-            Some(slot_name(chosen).to_owned()),
-            Some(turn_left.get()),
-        ),
-        MenuPhase::Leaving => ("leaving", None, None, None),
-        MenuPhase::Out(way) => (way_out_name(way), None, None, None),
-    };
+    let MenuPhaseObservation {
+        stage,
+        load_step,
+        chosen,
+        turn_left,
+    } = MenuPhaseObservation::of(menu.phase);
     Flat {
-        stage: stage.to_owned(),
+        stage,
         load_step,
         screen,
         cursor: Some(item_name(menu.cursor).to_owned()),
