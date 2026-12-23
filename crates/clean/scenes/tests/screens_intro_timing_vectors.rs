@@ -67,23 +67,25 @@ enum Case<'v> {
 
 impl TimingVector {
     fn case(&self) -> Result<Case<'_>, String> {
-        let entry = self.entry.is_some() || self.expected_entry.is_some();
-        let scene = self.initial.is_some() || self.cuts.is_some();
         let refused = |why: &str| Err(format!("{}: {why}", self.id));
-        match (entry, scene) {
-            (true, false) => match (&self.entry, &self.expected_entry) {
-                (Some(opening), Some(expected)) => Ok(Case::Entry(opening, expected)),
-                _ => refused("an entry case supplies entry and expected_entry"),
-            },
-            (false, true) => match (&self.initial, self.cuts.as_deref()) {
-                (Some(initial), Some(cuts))
-                    if !cuts.is_empty()
-                        && cuts.iter().all(|cut| cut.expect != Expect::default()) =>
-                {
-                    Ok(Case::Scene(initial, cuts))
-                }
-                _ => refused("a scene case has an initial state and cuts that each assert"),
-            },
+        match (
+            &self.entry,
+            &self.expected_entry,
+            &self.initial,
+            self.cuts.as_deref(),
+        ) {
+            (Some(opening), Some(expected), None, None) => Ok(Case::Entry(opening, expected)),
+            (None, None, Some(initial), Some(cuts))
+                if !cuts.is_empty() && cuts.iter().all(|cut| cut.expect != Expect::default()) =>
+            {
+                Ok(Case::Scene(initial, cuts))
+            }
+            (Some(_), _, None, None) | (_, Some(_), None, None) => {
+                refused("an entry case supplies entry and expected_entry")
+            }
+            (None, None, Some(_), _) | (None, None, _, Some(_)) => {
+                refused("a scene case has an initial state and cuts that each assert")
+            }
             _ => refused("a case is exactly one of entry or scene"),
         }
     }
@@ -877,11 +879,13 @@ impl Run {
             music: music(self.track_waits),
             frame_count: self.frame_count,
         };
-        let events = take_cut(&mut self.state, &offered, script, &mut self.room);
-        let calls = core::mem::take(&mut self.room.calls);
-        check_calls(failures, &cut.expect, &events, &calls);
-        check_cut(failures, &cut.expect, &events, self);
-        CutTaken { events, calls }
+        let taken = CutTaken {
+            events: take_cut(&mut self.state, &offered, script, &mut self.room),
+            calls: core::mem::take(&mut self.room.calls),
+        };
+        taken.check_calls(failures, &cut.expect);
+        check_cut(failures, &cut.expect, &taken.events, self);
+        taken
     }
 }
 
@@ -905,35 +909,45 @@ fn run_cuts(
     taken
 }
 
-fn check_calls(failures: &mut Failures, expect: &Expect, events: &[Event], calls: &[Call]) {
-    let reported: Vec<(&str, IntroRoom)> = events.iter().filter_map(call_reported).collect();
-    let received: Vec<(&str, IntroRoom)> = calls
-        .iter()
-        .map(|call| (call.name(), call.room()))
-        .collect();
-    failures.check("calls reported", Some(received), &reported);
-    let names: Vec<String> = calls.iter().map(|call| call.name().to_owned()).collect();
-    let stated = expect.order.as_ref().map(|order| {
-        order
+impl CutTaken {
+    fn check_calls(&self, failures: &mut Failures, expect: &Expect) {
+        let reported: Vec<(&str, IntroRoom)> =
+            self.events.iter().filter_map(call_reported).collect();
+        let received: Vec<(&str, IntroRoom)> = self
+            .calls
             .iter()
-            .filter(|name| matches!(name.as_str(), "install" | "turn"))
-            .cloned()
-            .collect::<Vec<String>>()
-    });
-    failures.check("room call order", stated, &names);
-    let installs: Vec<&str> = calls
-        .iter()
-        .filter_map(|call| match call {
-            Call::Install(request) => Some(room_name(request.room())),
-            Call::Turn(_) => None,
-        })
-        .collect();
-    failures.check("room installs", expect.install.clone(), &installs.concat());
-    let turns = calls
-        .iter()
-        .filter(|call| matches!(call, Call::Turn(_)))
-        .count();
-    failures.check("room turns", expect.turn, &turns);
+            .map(|call| (call.name(), call.room()))
+            .collect();
+        failures.check("calls reported", Some(received), &reported);
+        let names: Vec<String> = self
+            .calls
+            .iter()
+            .map(|call| call.name().to_owned())
+            .collect();
+        let stated = expect.order.as_ref().map(|order| {
+            order
+                .iter()
+                .filter(|name| matches!(name.as_str(), "install" | "turn"))
+                .cloned()
+                .collect::<Vec<String>>()
+        });
+        failures.check("room call order", stated, &names);
+        let installs: Vec<&str> = self
+            .calls
+            .iter()
+            .filter_map(|call| match call {
+                Call::Install(request) => Some(room_name(request.room())),
+                Call::Turn(_) => None,
+            })
+            .collect();
+        failures.check("room installs", expect.install.clone(), &installs.concat());
+        let turns = self
+            .calls
+            .iter()
+            .filter(|call| matches!(call, Call::Turn(_)))
+            .count();
+        failures.check("room turns", expect.turn, &turns);
+    }
 }
 
 fn check_cut(failures: &mut Failures, expect: &Expect, events: &[Event], run: &mut Run) {
