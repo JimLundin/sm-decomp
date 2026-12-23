@@ -135,24 +135,25 @@ impl ScriptCut {
             new_work: Offer::Offered,
             ..CutPermissions::NONE
         }];
-        let (frames, intro) = match (self.turn, work) {
-            (ScriptTurn::Frame(end, _), IntroWork::AtRest) => (end, IntroCutTiming::Ordinary),
-            (ScriptTurn::Interrupted(_), IntroWork::AtRest) => {
-                (FrameEnd::NoneFinished, IntroCutTiming::Exceptional(START))
-            }
-            (ScriptTurn::Resume(_), IntroWork::AwaitingRoom { .. }) => (
-                FrameEnd::OneFinished(types::Set::default()),
-                IntroCutTiming::Ordinary,
-            ),
-            _ => return Err(Fault::IntroRoomTurn),
-        };
-        Ok(OpeningCut {
+        let cut = OpeningCut {
             recipient: OpeningRecipient::Intro(Publication::None),
-            frames,
-            intro,
+            frames: FrameEnd::NoneFinished,
+            intro: IntroCutTiming::Ordinary,
             work: OpeningWorkTiming::AtFrameEnd,
             load: self.load,
-        })
+        };
+        match (self.turn, work) {
+            (ScriptTurn::Frame(frames, _), IntroWork::AtRest) => Ok(OpeningCut { frames, ..cut }),
+            (ScriptTurn::Interrupted(_), IntroWork::AtRest) => Ok(OpeningCut {
+                intro: IntroCutTiming::Exceptional(START),
+                ..cut
+            }),
+            (ScriptTurn::Resume(_), IntroWork::AwaitingRoom { .. }) => Ok(OpeningCut {
+                frames: FrameEnd::OneFinished(types::Set::default()),
+                ..cut
+            }),
+            _ => Err(Fault::IntroRoomTurn),
+        }
     }
 }
 
@@ -222,22 +223,32 @@ impl IntroRoomPlay for FightInput {
 }
 
 fn receipt(events: Vec<IntroCutEvent<()>>, work: &mut IntroWork<()>) -> Result<IntroReport, Fault> {
-    for event in events {
-        if let IntroCutEvent::Published(frame) = event {
-            return Ok(frame.report);
-        }
-        if let IntroCutEvent::RoomRefused(room) = event {
-            return Err(match room {
-                IntroRoom::Fight => Fault::ZebesFightRoom,
-                IntroRoom::Discovery => Fault::DiscoveryRoom,
-            });
-        }
+    let terminal = events.into_iter().find_map(|event| match event {
+        IntroCutEvent::Published(frame) => Some(Ok(frame.report)),
+        IntroCutEvent::RoomRefused(room) => Some(Err(match room {
+            IntroRoom::Fight => Fault::ZebesFightRoom,
+            IntroRoom::Discovery => Fault::DiscoveryRoom,
+        })),
+        IntroCutEvent::Sampled { .. }
+        | IntroCutEvent::DrawAsked
+        | IntroCutEvent::Scene(_)
+        | IntroCutEvent::Music(_)
+        | IntroCutEvent::Installed(_)
+        | IntroCutEvent::InstallationRefused(_)
+        | IntroCutEvent::RoomTurned(_)
+        | IntroCutEvent::RoomSound(_)
+        | IntroCutEvent::WorkCompleted => None,
+    });
+    match terminal {
+        Some(result) => result,
+        None => match work {
+            IntroWork::AwaitingRoom { frame, .. } => Ok(std::mem::replace(
+                &mut frame.stage_step,
+                IntroReport::empty(),
+            )),
+            IntroWork::AtRest
+            | IntroWork::AwaitingSceneEnd { .. }
+            | IntroWork::AwaitingPublication(_) => Err(Fault::IntroRoomTurn),
+        },
     }
-    if let IntroWork::AwaitingRoom { frame, .. } = work {
-        return Ok(std::mem::replace(
-            &mut frame.stage_step,
-            IntroReport::empty(),
-        ));
-    }
-    Err(Fault::IntroRoomTurn)
 }
