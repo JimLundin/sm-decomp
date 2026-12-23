@@ -22,39 +22,48 @@ fn count(counter: &mut usize, amount: usize) -> Result<(), Outcome> {
     Ok(())
 }
 
-pub(crate) struct CutReader<'a> {
-    pub(crate) inputs: &'a mut InputReader,
-    pub(crate) expected: &'a mut ExpectedReader,
+#[cfg(test)]
+impl AdmittedCase {
+    pub(crate) fn execute(&mut self, cut: u64) -> Result<ExpectedCut, Outcome> {
+        let observed = observe_cut(
+            &mut self.inputs,
+            &mut self.production,
+            &mut self.actual,
+            cut,
+        )?;
+        compare_expected(&mut self.expected, &observed, cut)
+    }
 }
 
-impl CutReader<'_> {
-    pub(crate) fn execute(
-        &mut self,
-        production: &mut Production,
-        actual: &mut ActualReader,
-        cut: u64,
-    ) -> Result<ExpectedCut, Outcome> {
-        let output = self
-            .inputs
-            .advance(production, cut)
-            .map_err(|outcome| at(cut, outcome))?;
-        let observed = actual
-            .accept(
-                self.inputs,
-                Projection {
-                    production,
-                    outputs: output,
-                    cut,
-                },
-            )
-            .map_err(|outcome| at(cut, outcome))?;
-        let expected = self
-            .expected
-            .read(cut)
-            .map_err(|outcome| at(cut, outcome))?;
-        compared(cut, &expected.fields, &observed)?;
-        Ok(expected)
-    }
+fn observe_cut(
+    inputs: &mut InputReader,
+    production: &mut Production,
+    actual: &mut ActualReader,
+    cut: u64,
+) -> Result<Vec<Observation>, Outcome> {
+    let output = inputs
+        .advance(production, cut)
+        .map_err(|outcome| at(cut, outcome))?;
+    actual
+        .accept(
+            inputs,
+            Projection {
+                production,
+                outputs: output,
+                cut,
+            },
+        )
+        .map_err(|outcome| at(cut, outcome))
+}
+
+fn compare_expected(
+    expected: &mut ExpectedReader,
+    observed: &[Observation],
+    cut: u64,
+) -> Result<ExpectedCut, Outcome> {
+    let comparison = expected.read(cut).map_err(|outcome| at(cut, outcome))?;
+    compared(cut, &comparison.fields, observed)?;
+    Ok(comparison)
 }
 
 #[derive(Default)]
@@ -170,61 +179,69 @@ pub(crate) fn run(
     run_schedule(admitted, case.checkpoints, origin, result)
 }
 
+struct ScheduledReplay {
+    schedule: Vec<u64>,
+    expected: ExpectedReader,
+    inputs: InputReader,
+    actual: ActualReader,
+    production: Production,
+}
+
+impl ScheduledReplay {
+    fn from_admission(case: AdmittedCase) -> Self {
+        Self {
+            schedule: case.schedule,
+            expected: case.expected,
+            inputs: case.inputs,
+            actual: case.actual,
+            production: case.production,
+        }
+    }
+}
+
 pub(super) fn run_schedule(
     admitted: AdmittedCase,
     policy: Checkpoints,
     origin: Option<CutCheckpoint>,
     result: &mut Receipt,
 ) -> Result<(), Outcome> {
-    let AdmittedCase {
-        mut production,
-        mut actual,
-        mut inputs,
-        expected: mut expectation,
-        schedule,
-    } = admitted;
-    let mut reader = CutReader {
-        inputs: &mut inputs,
-        expected: &mut expectation,
-    };
+    let mut replay = ScheduledReplay::from_admission(admitted);
     let mut checkpoints = CheckpointCapture {
         origin,
         saved: Vec::new(),
-        limit: schedule.len(),
+        limit: replay.schedule.len(),
     };
-    if matches!(actual, ActualReader::StandingBody) {
+    if matches!(replay.actual, ActualReader::StandingBody) {
         checkpoints.saved.extend(checkpoints.origin.take());
     }
     let mut stop = None;
-    for cut in &schedule {
-        let null = actual
-            .held(&production)
-            .map_err(|outcome| at(*cut, outcome))?;
-        let expected = match reader.execute(&mut production, &mut actual, *cut) {
+    for &cut in &replay.schedule {
+        let null = replay
+            .actual
+            .held(&replay.production)
+            .map_err(|outcome| at(cut, outcome))?;
+        let expected = match observe_cut(
+            &mut replay.inputs,
+            &mut replay.production,
+            &mut replay.actual,
+            cut,
+        )
+        .and_then(|observed| compare_expected(&mut replay.expected, &observed, cut))
+        {
             Ok(compared) => compared,
             Err(outcome @ Outcome::Unsupported { .. }) if !checkpoints.saved.is_empty() => {
-                stop = Some(UnsupportedBoundary { cut: *cut, outcome });
+                stop = Some(UnsupportedBoundary { cut, outcome });
                 break;
             }
             Err(outcome) => return Err(outcome),
         };
-        result.record(&expected, &null, *cut)?;
+        result.record(&expected, &null, cut)?;
         if policy == Checkpoints::Required {
-            result.pending_capture(&production)?;
-            checkpoints.record(&production, &actual, *cut)?;
+            result.pending_capture(&replay.production)?;
+            checkpoints.record(&replay.production, &replay.actual, cut)?;
         }
     }
-    verify_checkpoints(
-        &mut CheckpointProof {
-            reader: &mut reader,
-            production: &production,
-            actual: &actual,
-            schedule: &schedule,
-        },
-        &checkpoints.saved,
-        stop.as_ref(),
-        result,
-    )?;
+    verify_checkpoints(&mut replay, &checkpoints.saved, stop.as_ref(), result)?;
     if let Some(boundary) = stop {
         return Err(boundary.outcome);
     }
@@ -262,13 +279,6 @@ impl CheckpointCapture {
     }
 }
 
-struct CheckpointProof<'a, 'r> {
-    reader: &'a mut CutReader<'r>,
-    production: &'a Production,
-    actual: &'a ActualReader,
-    schedule: &'a [u64],
-}
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum SaveWrite {
     Settled,
@@ -278,7 +288,7 @@ enum SaveWrite {
 type JoinedCheckpoints = BTreeMap<usize, SaveWrite>;
 
 fn verify_checkpoints(
-    proof: &mut CheckpointProof<'_, '_>,
+    proof: &mut ScheduledReplay,
     checkpoints: &[CutCheckpoint],
     stop: Option<&UnsupportedBoundary>,
     result: &mut Receipt,
@@ -316,7 +326,7 @@ struct Restored {
 }
 
 fn continue_checkpoint(
-    proof: &mut CheckpointProof<'_, '_>,
+    proof: &mut ScheduledReplay,
     joined: &mut JoinedCheckpoints,
     suffix: CheckpointSuffix<'_>,
     checkpoint: &CutCheckpoint,
@@ -348,7 +358,12 @@ fn continue_checkpoint(
         .peekable();
     let boundary_failure = suffix.stop.map(|_| &failed);
     for cut in compared_suffix {
-        compared_restoration(proof, &mut restored, *cut, boundary_failure)?;
+        compared_restoration(&mut proof.inputs, &mut proof.expected, &mut restored, *cut).map_err(
+            |failure| match boundary_failure {
+                Some(boundary) => boundary.clone(),
+                None => failure,
+            },
+        )?;
         if let Some((ordinal, next)) = later.next_if(|(_, next)| &next.cut == cut)
             && let Some(saved_write) = joined_checkpoint(&mut restored, next)
         {
@@ -357,7 +372,7 @@ fn continue_checkpoint(
     }
     check_boundary(proof, &mut restored, suffix.stop, &failed)?;
     if restored.production.state() != proof.production.state()
-        || !touchdown_outputs_hold(proof.reader.inputs, &restored.actual, proof.actual)
+        || !touchdown_outputs_hold(&proof.inputs, &restored.actual, &proof.actual)
     {
         Err(failed)
     } else {
@@ -366,18 +381,13 @@ fn continue_checkpoint(
 }
 
 fn compared_restoration(
-    proof: &mut CheckpointProof<'_, '_>,
+    inputs: &mut InputReader,
+    expected: &mut ExpectedReader,
     restored: &mut Restored,
     cut: u64,
-    boundary_failure: Option<&Outcome>,
 ) -> Result<(), Outcome> {
-    let _ = proof
-        .reader
-        .execute(&mut restored.production, &mut restored.actual, cut)
-        .map_err(|failure| match boundary_failure {
-            Some(boundary) => boundary.clone(),
-            None => failure,
-        })?;
+    let _ = observe_cut(inputs, &mut restored.production, &mut restored.actual, cut)
+        .and_then(|observed| compare_expected(expected, &observed, cut))?;
     Ok(())
 }
 
@@ -401,7 +411,7 @@ fn joined_checkpoint(restored: &mut Restored, checkpoint: &CutCheckpoint) -> Opt
 }
 
 fn check_boundary(
-    proof: &mut CheckpointProof<'_, '_>,
+    proof: &mut ScheduledReplay,
     restored: &mut Restored,
     stop: Option<&UnsupportedBoundary>,
     failed: &Outcome,
@@ -409,13 +419,16 @@ fn check_boundary(
     let Some(boundary) = stop else {
         return Ok(());
     };
-    let resumed =
-        proof
-            .reader
-            .execute(&mut restored.production, &mut restored.actual, boundary.cut);
+    let resumed = observe_cut(
+        &mut proof.inputs,
+        &mut restored.production,
+        &mut restored.actual,
+        boundary.cut,
+    )
+    .and_then(|observed| compare_expected(&mut proof.expected, &observed, boundary.cut));
     if resumed.as_ref().err() != Some(&boundary.outcome)
-        || &restored.production != proof.production
-        || !restored.actual.same_retained_outputs(proof.actual)
+        || restored.production != proof.production
+        || !restored.actual.same_retained_outputs(&proof.actual)
     {
         Err(failed.clone())
     } else {

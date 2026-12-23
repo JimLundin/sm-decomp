@@ -3,7 +3,7 @@ use crate::replay::{
     Sources, admission, compare,
     index::{Index, Start},
     readers::ActualReader,
-    runner, touched_cells,
+    touched_cells,
 };
 
 fn source() -> (PathBuf, PathBuf) {
@@ -98,16 +98,7 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
         ..Sources::default()
     };
     let mut baseline = admission::admit(&case, &sources).unwrap();
-    let _ = runner::CutReader {
-        inputs: &mut baseline.inputs,
-        expected: &mut baseline.expected,
-    }
-    .execute(
-        &mut baseline.production,
-        &mut baseline.actual,
-        case.end.cut_inclusive,
-    )
-    .unwrap();
+    let _ = baseline.execute(case.end.cut_inclusive).unwrap();
     for (id, fault) in [
         ("complete-missing", CompletionFault::Missing),
         ("complete-altered", CompletionFault::Malformed),
@@ -138,17 +129,7 @@ fn expected_failure(packet: &Path, rom: PathBuf, case_id: &str, complete_name: &
             CompletionFault::Malformed => std::fs::write(path, "format = 0\n").unwrap(),
         }
         let mut admitted = admission::admit(&named, &mutation_sources).unwrap();
-        let failure = runner::CutReader {
-            inputs: &mut admitted.inputs,
-            expected: &mut admitted.expected,
-        }
-        .execute(
-            &mut admitted.production,
-            &mut admitted.actual,
-            named.end.cut_inclusive,
-        )
-        .err()
-        .unwrap();
+        let failure = admitted.execute(named.end.cut_inclusive).err().unwrap();
         assert!(matches!(
             failure,
             Outcome::DataFailure {
@@ -281,16 +262,7 @@ fn native_search_null_and_one_cell_omission_are_distinct() {
         },
     )
     .unwrap();
-    let _ = runner::CutReader {
-        inputs: &mut admitted.inputs,
-        expected: &mut admitted.expected,
-    }
-    .execute(
-        &mut admitted.production,
-        &mut admitted.actual,
-        case.end.cut_inclusive,
-    )
-    .unwrap();
+    let _ = admitted.execute(case.end.cut_inclusive).unwrap();
     let expected = admitted
         .expected
         .read(case.end.cut_inclusive)
