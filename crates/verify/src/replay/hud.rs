@@ -240,7 +240,14 @@ pub(crate) fn stock_at_start(start: &[u8]) -> Result<StockAtStart, Outcome> {
 }
 
 #[cfg(test)]
-pub(crate) fn status(end: &[u8]) -> Result<(WholeEnergy, Supplies), Outcome> {
+#[derive(Clone, Copy)]
+pub(crate) struct HudStatus {
+    pub energy: WholeEnergy,
+    pub supplies: Supplies,
+}
+
+#[cfg(test)]
+pub(crate) fn status(end: &[u8]) -> Result<HudStatus, Outcome> {
     let whole = |at: usize| {
         WholeEnergy::new(word(end, at)?).ok_or_else(|| data_failure(None, "HUD energy range"))
     };
@@ -250,9 +257,9 @@ pub(crate) fn status(end: &[u8]) -> Result<(WholeEnergy, Supplies), Outcome> {
             capacity: word(end, at.saturating_add(2))?,
         })
     };
-    Ok((
-        whole(0x09c2)?,
-        Supplies {
+    Ok(HudStatus {
+        energy: whole(0x09c2)?,
+        supplies: Supplies {
             energy_capacity: whole(0x09c4)?,
             reserve: Reserve {
                 energy: whole(0x09d6)?,
@@ -270,7 +277,7 @@ pub(crate) fn status(end: &[u8]) -> Result<(WholeEnergy, Supplies), Outcome> {
                 Ammo::PowerBombs => stock(0x09ce)?,
             },
         },
-    ))
+    })
 }
 
 pub(crate) fn map_collection(wram: &[u8]) -> Result<hud::AreaMap, Outcome> {

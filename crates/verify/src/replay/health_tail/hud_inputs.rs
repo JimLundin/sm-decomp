@@ -163,7 +163,10 @@ fn inputs(
     observed: Opportunity,
     counts_at_start: EnumMap<Ammo, u16>,
     countdown: CountdownInputs,
-    (energy, origin): (WholeEnergy, Supplies),
+    hud::HudStatus {
+        energy,
+        supplies: origin,
+    }: hud::HudStatus,
 ) -> Result<FrameInputs, Outcome> {
     let Opportunity {
         end_cut,
