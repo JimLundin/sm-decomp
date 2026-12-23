@@ -167,14 +167,14 @@ impl Expected {
         frame: &FrameRecord,
     ) -> Result<Vec<crate::replay::compare::Observation>, Outcome> {
         let w = |at| word(frame, at);
-        let mut slots = Vec::new();
-        for offset in (0..10_usize).step_by(2) {
-            slots.push(self.slot(frame, offset)?);
-        }
-        let mut exhaust = Vec::new();
-        for offset in (0..36_usize).step_by(2) {
-            exhaust.push(self.puff(frame, offset)?);
-        }
+        let slots = (0..10_usize)
+            .step_by(2)
+            .map(|offset| self.slot(frame, offset))
+            .collect::<Result<Vec<Shot>, Outcome>>()?;
+        let exhaust = (0..36_usize)
+            .step_by(2)
+            .map(|offset| self.puff(frame, offset))
+            .collect::<Result<Vec<Exhaust>, Outcome>>()?;
         Ok(Vec::from([
             field(CLOCK, [w(0x0ccc)?, w(0x0cce)?]),
             Observation::encoded(SLOTS, &slots)?,

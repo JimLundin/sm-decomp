@@ -122,7 +122,7 @@ pub(crate) fn shots(weapons: &w1::State) -> Result<[Observation; 3], Outcome> {
                 puff.picture.map(|picture| picture.0),
             )),
         })
-        .collect::<Result<Vec<_>, Outcome>>()?;
+        .collect::<Result<Vec<Exhaust>, Outcome>>()?;
     Ok([
         field(CLOCK, [cooldown.0, count.0]),
         Observation::encoded(SLOTS, &shots)?,
@@ -213,7 +213,7 @@ pub(crate) fn actual_output(output: Option<&Output>) -> Result<Vec<Observation>,
         .and_then(|out| out.sprites.as_ref())
         .into_iter()
         .flat_map(actual_oam)
-        .collect::<Vec<_>>();
+        .collect::<Vec<OamPiece>>();
     Ok(Vec::from([
         field(DEBIT, [debit]),
         field(
