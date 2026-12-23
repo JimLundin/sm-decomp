@@ -114,11 +114,13 @@ impl Pad {
         }
     }
 
-    fn advance_picture(mut self, program: &PadProgram) -> Self {
-        self.cursor = clip::run(self.cursor, program.rows())
-            .after
-            .unwrap_or(clip::START);
-        self
+    fn advance_picture(self, program: &PadProgram) -> Self {
+        Self {
+            cursor: clip::run(self.cursor, program.rows())
+                .after
+                .unwrap_or(clip::START),
+            ..self
+        }
     }
 
     #[must_use]
@@ -195,15 +197,19 @@ impl PadAndCover {
 
     #[must_use]
     pub fn run(self, her_height: Fixed, rules: &Rules, program: &PadProgram) -> PadAndCoverStep {
-        let mut her_y = her_height.pixel();
-        let carried = self.pad.map(|pad| pad.run(her_y, rules.floor));
-        if let Some(run) = &carried {
-            her_y = run.her_y;
-        }
+        let starting_y = her_height.pixel();
+        let PadRun {
+            pad: carried_pad,
+            her_y,
+        } = match self.pad {
+            Some(pad) => pad.run(starting_y, rules.floor),
+            None => PadRun {
+                pad: None,
+                her_y: starting_y,
+            },
+        };
         let pad_and_cover = Self {
-            pad: carried
-                .and_then(|run| run.pad)
-                .map(|pad| pad.advance_picture(program)),
+            pad: carried_pad.map(|pad| pad.advance_picture(program)),
             cover: self.cover.and_then(|cover| cover.run(her_y, rules.floor)),
         };
         PadAndCoverStep {
