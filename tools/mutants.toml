@@ -33,9 +33,8 @@ case = "weapons-contact/M0-four-searches"
 name = "weapons-flying-picture-next-slot"
 responsibility = "weapons"
 file = "crates/game/src/production/weapons.rs"
-before = '''let first_sprite = batch.sprites.0;'''
-after = '''if !flying.is_empty() { batch.sprites.0 = batch.sprites.0.wrapping_add(1); }
-    let first_sprite = batch.sprites.0;'''
+before = '''let used = drawing.batch.sprites;'''
+after = '''let used = if flying.is_empty() { drawing.batch.sprites } else { render::budget::SlotsUsed(drawing.batch.sprites.0.wrapping_add(1)) };'''
 case = "weapons-contact/M0-power-shot-drawing"
 
 [[fault]]

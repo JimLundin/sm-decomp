@@ -358,8 +358,7 @@ fn draw_flying(
     let art = content
         .flying_art(&flying)
         .map_err(ProductionFault::Weapons)?;
-    let mut batch = drawing.batch.clone();
-    let first_sprite = batch.sprites.0;
+    let used = drawing.batch.sprites;
     let pieces = art
         .iter()
         .try_fold(0_u16, |count, (map, _)| {
@@ -367,10 +366,7 @@ fn draw_flying(
         })
         .map(Pieces)
         .ok_or_else(|| unsupported(Unsupported::BeamDrawing))?;
-    if SpriteRules::REFERENCE
-        .slots
-        .reaches_the_end(batch.sprites, pieces)
-    {
+    if SpriteRules::REFERENCE.slots.reaches_the_end(used, pieces) {
         return Err(unsupported(Unsupported::BeamDrawing));
     }
     let figures = art
@@ -392,7 +388,7 @@ fn draw_flying(
     let placed = sprite::contribution(
         SpriteRules::REFERENCE,
         &SpriteFrameOrder::only(layer),
-        batch.sprites,
+        used,
         &requests,
     )
     .map_err(|_| {
@@ -400,12 +396,13 @@ fn draw_flying(
             super::sprite_budget::Refusal::PastTheReach,
         ))
     })?;
+    let mut batch = drawing.batch.clone();
     batch
         .append_sprite_writes(&placed)
         .map_err(|refusal| unsupported(Unsupported::Sprites(refusal)))?;
     Ok(FlyingPicture {
         pictures: flying,
-        first_sprite,
+        first_sprite: used.0,
         batch,
     })
 }
