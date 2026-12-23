@@ -14,6 +14,7 @@ const TIMERS: usize = 0x1ecd;
 const PALETTE_BUFFER: usize = 0xc000;
 const PLACES: u16 = 8;
 
+#[derive(Clone, Copy)]
 struct Definition {
     id: u16,
     list: u16,
@@ -63,12 +64,24 @@ fn word(wram: &[u8], at: usize) -> Result<u16, Outcome> {
     }
 }
 
-const fn definitions(content: &Zebes) -> [(&'static Definition, ColourEffectRef); 4] {
+#[derive(Clone, Copy)]
+struct EffectDefinition {
+    recording: Definition,
+    played: ColourEffectRef,
+}
+
+impl EffectDefinition {
+    const fn new(recording: Definition, played: ColourEffectRef) -> Self {
+        Self { recording, played }
+    }
+}
+
+const fn definitions(content: &Zebes) -> [EffectDefinition; 4] {
     [
-        (&ENGINE_ACCENT, content.scene.engine_accent),
-        (&CAPTION_BRIGHTENING, content.scene.caption.brightening),
-        (&CAPTION_DIMMING, content.scene.caption.dimming),
-        (&NAVIGATION_LIGHT, content.art.navigation_light),
+        EffectDefinition::new(ENGINE_ACCENT, content.scene.engine_accent),
+        EffectDefinition::new(CAPTION_BRIGHTENING, content.scene.caption.brightening),
+        EffectDefinition::new(CAPTION_DIMMING, content.scene.caption.dimming),
+        EffectDefinition::new(NAVIGATION_LIGHT, content.art.navigation_light),
     ]
 }
 
@@ -80,13 +93,10 @@ pub(crate) fn station_places(
     wram: &[u8],
     light: ColourEffectRef,
 ) -> Result<ColourEffectsState, Outcome> {
-    places_of(wram, &[(&NAVIGATION_LIGHT, light)])
+    places_of(wram, &[EffectDefinition::new(NAVIGATION_LIGHT, light)])
 }
 
-fn places_of(
-    wram: &[u8],
-    definitions: &[(&Definition, ColourEffectRef)],
-) -> Result<ColourEffectsState, Outcome> {
+fn places_of(wram: &[u8], definitions: &[EffectDefinition]) -> Result<ColourEffectsState, Outcome> {
     let mut places = Vec::new();
     for index in (0..PLACES).rev() {
         let slot = usize::from(index).saturating_mul(2);
@@ -95,16 +105,16 @@ fn places_of(
             places.push(Place::Free);
             continue;
         }
-        let &(definition, effect) = definitions
+        let definition = definitions
             .iter()
-            .find(|(definition, _)| definition.id == id)
+            .find(|definition| definition.recording.id == id)
             .ok_or_else(|| data_failure(None, "recorded colour effect definition"))?;
         let pointer = word(wram, POINTERS.saturating_add(slot))?;
         let hold = Frames::new(word(wram, TIMERS.saturating_add(slot))?)
             .ok_or_else(|| data_failure(None, "recorded colour effect timer"))?;
-        let at = definition.shown(pointer, hold)?;
+        let at = definition.recording.shown(pointer, hold)?;
         places.push(Place::Running(RunningEffect {
-            effect,
+            effect: definition.played,
             cursor: Cursor {
                 at,
                 hold,
