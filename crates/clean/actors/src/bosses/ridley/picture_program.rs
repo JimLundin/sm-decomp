@@ -225,6 +225,12 @@ pub struct RidleyPictureProgram {
     lift_show: Option<StepIndex>,
 }
 
+struct HeldShow {
+    index: StepIndex,
+    show: RidleyPictureShow,
+    runs: Option<u16>,
+}
+
 impl RidleyPictureProgram {
     pub(super) fn before_lift(&self, progress: PictureProgress) -> bool {
         match (progress, self.lift_show) {
@@ -245,26 +251,23 @@ impl RidleyPictureProgram {
 
     #[must_use]
     pub fn showing(&self, progress: PictureProgress) -> Option<RidleyPictureShow> {
-        self.held_show(progress).map(|(_, show, _)| show)
+        self.held_show(progress).map(|held| held.show)
     }
 
     #[must_use]
     pub fn figure_runs(&self, progress: PictureProgress) -> Option<(usize, Option<u16>)> {
-        let (step, _, runs) = self.held_show(progress)?;
+        let held = self.held_show(progress)?;
         let number = self
             .rows
             .steps()
             .iter()
-            .take(step.next().0)
+            .take(held.index.next().0)
             .filter(|row| matches!(row, Step::Show { .. }))
             .count();
-        Some((number, runs))
+        Some((number, held.runs))
     }
 
-    fn held_show(
-        &self,
-        progress: PictureProgress,
-    ) -> Option<(StepIndex, RidleyPictureShow, Option<u16>)> {
+    fn held_show(&self, progress: PictureProgress) -> Option<HeldShow> {
         let (index, remaining) = match progress {
             PictureProgress::Timed(Cursor {
                 at: At::On(index),
@@ -274,7 +277,7 @@ impl RidleyPictureProgram {
             PictureProgress::Settled => (StepIndex(self.rows.steps().len().checked_sub(1)?), None),
             PictureProgress::Timed(_) => return None,
         };
-        let Step::Show { shows, hold } = self.rows.steps().get(index.0)? else {
+        let Step::Show { shows, hold } = self.rows.step(index)? else {
             return None;
         };
         let runs = match (*hold, remaining) {
@@ -287,7 +290,11 @@ impl RidleyPictureProgram {
             (PictureHold::Settled, None) => None,
             (PictureHold::Timed(_), None) | (PictureHold::Settled, Some(_)) => return None,
         };
-        Some((index, *shows, runs))
+        Some(HeldShow {
+            index,
+            show: *shows,
+            runs,
+        })
     }
 
     pub(super) fn start(&self) -> Option<PictureProgress> {

@@ -127,9 +127,9 @@ impl BabyProgram {
         [EVEN, ODD].into_iter().all(|random| {
             let ran = self.play(entrance(at), random);
             let next = ran.after.and_then(|cursor| self.rows().showing(cursor));
-            let (expected, arrival) = expected_entrance(from, random);
-            matches!(next, Some(show) if show.figure == expected)
-                && arrival.matches(signals(ran.handed))
+            let expected = expected_entrance(from, random);
+            matches!(next, Some(show) if show.figure == expected.figure)
+                && expected.arrival.matches(signals(ran.handed))
         })
     }
 
@@ -158,18 +158,33 @@ fn valid_rows(rows: &Program<BabyFamily>) -> bool {
     allowed && choices == 1 && shows == BABY_SHOWS
 }
 
-const fn expected_entrance(from: Option<BabyFigure>, random: u16) -> (BabyFigure, BabyArrival) {
+struct BabyEntrance {
+    figure: BabyFigure,
+    arrival: BabyArrival,
+}
+
+const fn expected_entrance(from: Option<BabyFigure>, random: u16) -> BabyEntrance {
     match from {
-        Some(BabyFigure::Fidget(LAST_FIDGET)) if random == EVEN => (FIRST_GLOW, BabyArrival::Cry),
-        None | Some(BabyFigure::Fidget(LAST_FIDGET)) => (FIRST_FIDGET, BabyArrival::Silent),
-        Some(BabyFigure::Fidget(index)) => (
-            BabyFigure::Fidget(index.saturating_add(1)),
-            BabyArrival::Silent,
-        ),
-        Some(BabyFigure::Glow(LAST_GLOW)) => (FIRST_FIDGET, BabyArrival::Rest),
-        Some(BabyFigure::Glow(index)) => {
-            (BabyFigure::Glow(index.saturating_add(1)), BabyArrival::Glow)
-        }
+        Some(BabyFigure::Fidget(LAST_FIDGET)) if random == EVEN => BabyEntrance {
+            figure: FIRST_GLOW,
+            arrival: BabyArrival::Cry,
+        },
+        None | Some(BabyFigure::Fidget(LAST_FIDGET)) => BabyEntrance {
+            figure: FIRST_FIDGET,
+            arrival: BabyArrival::Silent,
+        },
+        Some(BabyFigure::Fidget(index)) => BabyEntrance {
+            figure: BabyFigure::Fidget(index.saturating_add(1)),
+            arrival: BabyArrival::Silent,
+        },
+        Some(BabyFigure::Glow(LAST_GLOW)) => BabyEntrance {
+            figure: FIRST_FIDGET,
+            arrival: BabyArrival::Rest,
+        },
+        Some(BabyFigure::Glow(index)) => BabyEntrance {
+            figure: BabyFigure::Glow(index.saturating_add(1)),
+            arrival: BabyArrival::Glow,
+        },
     }
 }
 
@@ -236,6 +251,11 @@ pub struct Baby {
     pub position: Option<Pair<Px>>,
 }
 
+struct HeldBabyShow {
+    show: BabyShow,
+    authored: Frames,
+}
+
 impl Baby {
     pub const NEW: Self = Self {
         cursor: None,
@@ -253,20 +273,20 @@ impl Baby {
 
     #[must_use]
     pub fn showing(self, program: &BabyProgram) -> Option<BabyShow> {
-        Self::held_show(self.cursor?, program).map(|(show, _)| show)
+        Self::held_show(self.cursor?, program).map(|held| held.show)
     }
 
     #[must_use]
     pub fn runs_shown(self, program: &BabyProgram) -> Option<u16> {
         let cursor = self.cursor?;
-        let (_, authored) = Self::held_show(cursor, program)?;
-        authored
+        Self::held_show(cursor, program)?
+            .authored
             .get()
             .checked_sub(cursor.hold.get())?
             .checked_add(1)
     }
 
-    fn held_show(cursor: Cursor, program: &BabyProgram) -> Option<(BabyShow, Frames)> {
+    fn held_show(cursor: Cursor, program: &BabyProgram) -> Option<HeldBabyShow> {
         let At::On(step) = cursor.at else {
             return None;
         };
@@ -276,7 +296,10 @@ impl Baby {
         if cursor.counter.is_some() || cursor.hold > *hold {
             return None;
         }
-        Some((*shows, *hold))
+        Some(HeldBabyShow {
+            show: *shows,
+            authored: *hold,
+        })
     }
 
     pub(super) fn run<'a>(

@@ -186,13 +186,10 @@ pub fn step_warning<'a, T>(
         WarningPhase::Typing(WarningTypingProgress::Running(english)) => {
             effects.type_next(english, None, content)
         }
-        WarningPhase::Typing(WarningTypingProgress::EarlyEnd(rest)) => {
-            let Some(left) = rest.spend() else {
-                state.phase = WarningPhase::EscapeReady;
-                return effects;
-            };
-            WarningPhase::Typing(WarningTypingProgress::EarlyEnd(left))
-        }
+        WarningPhase::Typing(WarningTypingProgress::EarlyEnd(rest)) => match rest.spend() {
+            Some(left) => WarningPhase::Typing(WarningTypingProgress::EarlyEnd(left)),
+            None => WarningPhase::EscapeReady,
+        },
         WarningPhase::EscapeReady => {
             effects.activation = Some(START_ESCAPE);
             WarningPhase::Escape
@@ -226,15 +223,14 @@ const fn hold_heading(
     language: Language,
     subtitle: Option<&WarningSubtitle>,
 ) -> WarningPhase {
-    if let Some(remaining) = left.spend() {
-        return WarningPhase::Heading(remaining);
-    }
-    let english = clip::START;
-    match (language, subtitle) {
-        (Language::Japanese, Some(translated)) => WarningPhase::SubtitleWait {
-            subtitle: translated.start(),
-            english,
+    match left.spend() {
+        Some(remaining) => WarningPhase::Heading(remaining),
+        None => match (language, subtitle) {
+            (Language::Japanese, Some(translated)) => WarningPhase::SubtitleWait {
+                subtitle: translated.start(),
+                english: clip::START,
+            },
+            _ => WarningPhase::Typing(WarningTypingProgress::Running(clip::START)),
         },
-        _ => WarningPhase::Typing(WarningTypingProgress::Running(english)),
     }
 }
