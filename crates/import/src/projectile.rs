@@ -120,21 +120,26 @@ pub fn import(rom: Lorom<'_>) -> Result<Imported, Refused> {
 }
 
 pub fn validate(content: &Content) -> Result<(), Refused> {
+    content.validate().map_err(projectile_refusal)
+}
+
+fn projectile_refusal(error: data::assets::projectile::Invalid) -> Refused {
     use data::assets::projectile::Invalid;
-    content.validate().map_err(|error| {
-        let (id, why) = match error {
-            Invalid::ClipLayout(id) => (id, Why::Layout),
-            Invalid::ClipLink(id) => (id, Why::Unknown),
-            Invalid::RepeatedMuzzle(_) => return Refused::new("power beam muzzle", Why::Layout),
-            Invalid::UnknownMuzzle(_) | Invalid::MissingMuzzle(_) => {
-                return Refused::new("power beam muzzle", Why::Unknown);
-            }
-        };
-        match id {
-            ClipId::Flight(heading) => Refused::new(&format!("power beam flight {heading:?}"), why),
-            ClipId::Impact => Refused::new("power beam impact", why),
+    match error {
+        Invalid::ClipLayout(id) => clip_refusal(id, Why::Layout),
+        Invalid::ClipLink(id) => clip_refusal(id, Why::Unknown),
+        Invalid::RepeatedMuzzle(_) => Refused::new("power beam muzzle", Why::Layout),
+        Invalid::UnknownMuzzle(_) | Invalid::MissingMuzzle(_) => {
+            Refused::new("power beam muzzle", Why::Unknown)
         }
-    })
+    }
+}
+
+fn clip_refusal(id: ClipId, why: Why) -> Refused {
+    match id {
+        ClipId::Flight(heading) => Refused::new(&format!("power beam flight {heading:?}"), why),
+        ClipId::Impact => Refused::new("power beam impact", why),
+    }
 }
 
 fn headings<T>(
