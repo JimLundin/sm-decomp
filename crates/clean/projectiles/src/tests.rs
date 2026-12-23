@@ -927,11 +927,9 @@ fn invented_content(r: Pair<Radius>) -> PowerBeam {
     };
     PowerBeam {
         damage: Damage::new(TEST_DAMAGE).unwrap(),
-        flying_clips: EnumMap::from_fn(|_| POWER),
+        flying_clips: power_clips(),
         impact_clip: IMPACT,
-        clips: [(POWER, clip.clone()), (IMPACT, clip)]
-            .into_iter()
-            .collect(),
+        clips: BTreeMap::from([(POWER, clip.clone()), (IMPACT, clip)]),
     }
 }
 const MISSILE_DAMAGE: u16 = 37;
@@ -998,13 +996,11 @@ fn missile_content() -> MissileContent {
         damage: Damage::new(MISSILE_DAMAGE).unwrap(),
         flight_clip: ClipId::CinematicMissileFlight,
         impact_clip: ClipId::CinematicMissileImpact,
-        clips: [
+        clips: BTreeMap::from([
             (ClipId::CinematicMissileFlight, flight),
             (ClipId::CinematicMissileImpact, impact),
-        ]
-        .into_iter()
-        .collect(),
-        exhaust: std::iter::once((
+        ]),
+        exhaust: BTreeMap::from([(
             PLUME,
             ExhaustAppearance {
                 offset: offset(EXHAUST_OFFSET),
@@ -1013,8 +1009,7 @@ fn missile_content() -> MissileContent {
                     exhaust_frame(AIR2_HOLD, AIR2),
                 ]),
             },
-        ))
-        .collect(),
+        )]),
     }
 }
 fn arsenal(beam: PowerBeam) -> WeaponContent {
@@ -1410,13 +1405,18 @@ fn intro_presented(r: &IntroPresentationBefore) -> Result<IntroPresentationAfter
     })
 }
 fn batch_rows(p: IntroPictures) -> Vec<(PictureId, u16, u16)> {
-    let missiles = p.missiles.into_iter().map(|i| (i.picture, i.screen));
-    let exhaust = p.exhaust.into_iter().map(|i| (i.picture, i.screen));
-    missiles
-        .chain(exhaust)
-        .map(|(picture, screen)| (picture, screen.0.x, screen.0.y))
+    let row = |picture, ScreenCentre(Pair { x, y })| (picture, x, y);
+    p.missiles
+        .into_iter()
+        .map(|intent| row(intent.picture, intent.screen))
+        .chain(
+            p.exhaust
+                .into_iter()
+                .map(|intent| row(intent.picture, intent.screen)),
+        )
         .collect()
 }
+
 fn body(r: &BodyRecord) -> Result<ShotBody, String> {
     let position = match r.centre {
         Some(centre) => axes(centre.map(|v| FixedPosition::from_parts(v, PixelFraction(0)))),
