@@ -259,21 +259,24 @@ pub fn figure_of(id: PoseId) -> Option<Figure> {
     MAP.get(index).copied().map(Entry::figure)
 }
 
-pub struct NativeFigures(HashMap<Figure, usize>);
+pub struct NativeFigures {
+    by_figure: HashMap<Figure, usize>,
+}
 
 impl NativeFigures {
     pub fn from_map() -> Result<Self, Figure> {
-        super::super::positions(&MAP, |entry| entry.figure()).map(Self)
+        let by_figure = super::super::positions(&MAP, |entry| entry.figure())?;
+        Ok(Self { by_figure })
     }
 
     #[must_use]
     pub fn id_of(&self, figure: Figure) -> Option<PoseId> {
-        let index = self.0.get(&shown_figure(figure))?;
-        Some(MAP.get(*index)?.id)
+        let index = self.by_figure.get(&shown_figure(figure)).copied()?;
+        Some(MAP.get(index)?.id)
     }
 
     pub(super) fn contains(&self, figure: Figure) -> bool {
-        self.0.contains_key(&figure)
+        self.by_figure.contains_key(&figure)
     }
 }
 
