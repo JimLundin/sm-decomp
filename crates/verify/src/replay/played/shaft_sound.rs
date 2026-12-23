@@ -52,11 +52,23 @@ pub(crate) fn seed(wram: &[u8]) -> Result<SenderCheckpoint, Outcome> {
     }))
 }
 
+#[derive(serde::Serialize)]
+struct ShaftOffer {
+    cue: CueId,
+    allowance: CueAllowance,
+    permission: OfferPermission,
+}
+
+struct OfferLine {
+    offer: Option<ShaftOffer>,
+    request: Request,
+}
+
 fn observations(
     permission: Sounds,
     queue: &VecDeque<CueId>,
     progress: &SenderProgress,
-    (offer, request): (Option<(CueId, CueAllowance, OfferPermission)>, Request),
+    OfferLine { offer, request }: OfferLine,
 ) -> Result<ExpectedCut, Outcome> {
     let mut semantics = Vec::from([Observation::encoded("sender.permission", &permission)?]);
     semantics.extend(sender_offer::observations(queue, progress)?);
@@ -111,9 +123,13 @@ fn expected(wram: &[u8], visit: Visit, cut: u64) -> Result<ExpectedCut, Outcome>
             Sounds::Disabled => OfferPermission::Disabled,
             Sounds::Enabled => OfferPermission::Enabled,
         };
-        Some((CueId::ShaftExplosion, CueAllowance::Six, permission))
+        Some(ShaftOffer {
+            cue: CueId::ShaftExplosion,
+            allowance: CueAllowance::Six,
+            permission,
+        })
     };
-    observations(sounds, &queue, &progress, (offer, request))
+    observations(sounds, &queue, &progress, OfferLine { offer, request })
 }
 
 fn actual(state: &SenderCheckpoint, offers: &[EffectOfferResult]) -> Result<ExpectedCut, Outcome> {
@@ -121,12 +137,19 @@ fn actual(state: &SenderCheckpoint, offers: &[EffectOfferResult]) -> Result<Expe
     let offer = offers
         .iter()
         .find(|o| o.cue == CueId::ShaftExplosion && o.queue == SoundGroup::Ambient)
-        .map(|o| (o.cue, o.allowance, o.permission));
+        .map(|offered| ShaftOffer {
+            cue: offered.cue,
+            allowance: offered.allowance,
+            permission: offered.permission,
+        });
     observations(
         state.current.sounds,
         ambient.queue.cues(),
         &ambient.progress,
-        (offer, state.request_lines[SoundGroup::Ambient]),
+        OfferLine {
+            offer,
+            request: state.request_lines[SoundGroup::Ambient],
+        },
     )
 }
 
