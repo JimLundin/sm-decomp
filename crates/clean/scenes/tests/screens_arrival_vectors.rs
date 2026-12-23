@@ -333,13 +333,17 @@ fn colour_mismatches(row: &OutputRow, report: &ArrivalReport, goal: &Palette) ->
 }
 
 fn palette_mismatches(what: &str, expected: &Palette, got: &Palette) -> Vec<String> {
-    (0..PALETTE_SLOTS)
-        .filter(|&i| expected.0[i] != got.0[i])
-        .map(|i| {
+    expected
+        .0
+        .iter()
+        .zip(&got.0)
+        .enumerate()
+        .filter(|(_, (wanted, found))| wanted != found)
+        .map(|(i, (wanted, found))| {
             format!(
                 "{what} {i}: expected {:04X}, got {:04X}",
-                expected.0[i].bits(),
-                got.0[i].bits()
+                wanted.bits(),
+                found.bits()
             )
         })
         .collect()
