@@ -44,12 +44,12 @@ impl FightWings {
     #[must_use]
     pub fn ran(self, speed: Pair<num::Wrapping<i16>>) -> Self {
         let left = self.remaining.get().checked_sub(Self::pace(speed));
-        if let Some(remaining) = left.and_then(WingCount::new) {
-            return Self { remaining, ..self };
-        }
-        Self {
-            beat: self.beat.advance(),
-            remaining: WingCount(Bounded::HIGHEST),
+        match left.and_then(WingCount::new) {
+            Some(remaining) => Self { remaining, ..self },
+            None => Self {
+                beat: self.beat.advance(),
+                remaining: WingCount(Bounded::HIGHEST),
+            },
         }
     }
 
