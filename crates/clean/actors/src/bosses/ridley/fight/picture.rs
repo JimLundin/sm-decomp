@@ -209,11 +209,19 @@ pub struct FightPictureOrder {
 impl FightPictureStage {
     #[must_use]
     pub const fn order(self) -> FightPictureOrder {
-        let (opportunity, baby) = match self {
-            Self::BeforeOrdinaryAnimation => (RoomLayerOrder::Before, BabyPicture::WithRidley),
-            Self::Fighting => (RoomLayerOrder::After, BabyPicture::WithRidley),
-            Self::Getaway => (RoomLayerOrder::After, BabyPicture::Separate),
-        };
-        FightPictureOrder { opportunity, baby }
+        match self {
+            Self::BeforeOrdinaryAnimation => FightPictureOrder {
+                opportunity: RoomLayerOrder::Before,
+                baby: BabyPicture::WithRidley,
+            },
+            Self::Fighting => FightPictureOrder {
+                opportunity: RoomLayerOrder::After,
+                baby: BabyPicture::WithRidley,
+            },
+            Self::Getaway => FightPictureOrder {
+                opportunity: RoomLayerOrder::After,
+                baby: BabyPicture::Separate,
+            },
+        }
     }
 }
