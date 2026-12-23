@@ -10,27 +10,6 @@ pub(crate) struct Coordinates {
     pub source_completion_index: u64,
 }
 
-impl super::index::Start {
-    fn native_opportunity(&self) -> Option<(&Path, &str, Coordinates)> {
-        let Self::NativeOpportunity {
-            path,
-            sha256,
-            video_frame,
-            source_start_index,
-            source_completion_index,
-        } = self
-        else {
-            return None;
-        };
-        let coordinates = Coordinates {
-            video_frame: *video_frame,
-            source_start_index: *source_start_index,
-            source_completion_index: *source_completion_index,
-        };
-        Some((path, sha256, coordinates))
-    }
-}
-
 pub(crate) struct Packet<'a> {
     path: &'a Path,
     sha256: &'a str,
@@ -41,7 +20,21 @@ pub(crate) struct Packet<'a> {
 impl<'a> Packet<'a> {
     pub(crate) fn for_case(case: &'a super::index::Case) -> Option<Self> {
         use super::index::{fixture_component, pinned_directory};
-        let (path, sha256, coordinates) = case.start.native_opportunity()?;
+        let super::index::Start::NativeOpportunity {
+            path,
+            sha256,
+            video_frame,
+            source_start_index,
+            source_completion_index,
+        } = &case.start
+        else {
+            return None;
+        };
+        let coordinates = Coordinates {
+            video_frame: *video_frame,
+            source_start_index: *source_start_index,
+            source_completion_index: *source_completion_index,
+        };
         let projection = case.expectations.projection.as_ref()?;
         if !pinned_directory(&projection.directory, &projection.sha256)
             || !fixture_component(&projection.member)
