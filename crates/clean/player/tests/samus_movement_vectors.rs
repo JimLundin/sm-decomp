@@ -2752,25 +2752,103 @@ pad = ["right"]
 jump_pressed = "NotPressed"
 "#;
 
-const RULES_KEYS: [(&str, &str, &str); 18] = [
-    ("push_rise", "0x0005_0000", "0x0004_0000"),
-    ("push_gain", "0x0001_8000", "0x0001_0000"),
-    ("push_brake", "0x0000_8000", "0x0000_4000"),
-    ("push_top", "0x0005_0000", "0x0003_0000"),
-    ("leap_gain", "0x0000_C000", "0x0001_0000"),
-    ("leap_top", "0x0005_0000", "0x0003_0000"),
-    ("speed_cap", "\"Wordwise\"", "\"Exact\""),
-    ("dash_gain", "0x0000_1000", "0x0000_2000"),
-    ("aim_step", "0x0001_0000", "0x0003_0000"),
-    ("elevator_descent", "0x0001_0000", "0x0002_0000"),
-    ("jump_speed", "0x0004_E000", "0x0003_0000"),
-    ("ground_pull", "0x0001_0000", "0x0002_0000"),
-    ("crouch_lowers", "0x0005_0000", "0x0003_0000"),
-    ("gravity", "0x0000_1C00", "0x0000_4000"),
-    ("wall_reach", "0x0008_0000", "0x0010_0000"),
-    ("small_body", "8", "17"),
-    ("bounce_threshold", "3", "2"),
-    ("move_limit", "15", "8"),
+struct RuleEdit {
+    key: &'static str,
+    default: &'static str,
+    replacement: &'static str,
+}
+
+const RULES_KEYS: &[RuleEdit] = &[
+    RuleEdit {
+        key: "push_rise",
+        default: "0x0005_0000",
+        replacement: "0x0004_0000",
+    },
+    RuleEdit {
+        key: "push_gain",
+        default: "0x0001_8000",
+        replacement: "0x0001_0000",
+    },
+    RuleEdit {
+        key: "push_brake",
+        default: "0x0000_8000",
+        replacement: "0x0000_4000",
+    },
+    RuleEdit {
+        key: "push_top",
+        default: "0x0005_0000",
+        replacement: "0x0003_0000",
+    },
+    RuleEdit {
+        key: "leap_gain",
+        default: "0x0000_C000",
+        replacement: "0x0001_0000",
+    },
+    RuleEdit {
+        key: "leap_top",
+        default: "0x0005_0000",
+        replacement: "0x0003_0000",
+    },
+    RuleEdit {
+        key: "speed_cap",
+        default: "\"Wordwise\"",
+        replacement: "\"Exact\"",
+    },
+    RuleEdit {
+        key: "dash_gain",
+        default: "0x0000_1000",
+        replacement: "0x0000_2000",
+    },
+    RuleEdit {
+        key: "aim_step",
+        default: "0x0001_0000",
+        replacement: "0x0003_0000",
+    },
+    RuleEdit {
+        key: "elevator_descent",
+        default: "0x0001_0000",
+        replacement: "0x0002_0000",
+    },
+    RuleEdit {
+        key: "jump_speed",
+        default: "0x0004_E000",
+        replacement: "0x0003_0000",
+    },
+    RuleEdit {
+        key: "ground_pull",
+        default: "0x0001_0000",
+        replacement: "0x0002_0000",
+    },
+    RuleEdit {
+        key: "crouch_lowers",
+        default: "0x0005_0000",
+        replacement: "0x0003_0000",
+    },
+    RuleEdit {
+        key: "gravity",
+        default: "0x0000_1C00",
+        replacement: "0x0000_4000",
+    },
+    RuleEdit {
+        key: "wall_reach",
+        default: "0x0008_0000",
+        replacement: "0x0010_0000",
+    },
+    RuleEdit {
+        key: "small_body",
+        default: "8",
+        replacement: "17",
+    },
+    RuleEdit {
+        key: "bounce_threshold",
+        default: "3",
+        replacement: "2",
+    },
+    RuleEdit {
+        key: "move_limit",
+        default: "15",
+        replacement: "8",
+    },
 ];
 
 #[test]
@@ -2782,11 +2860,22 @@ fn every_rules_key_is_applied() {
     };
     let all = RULES_KEYS
         .iter()
-        .map(|(key, value, _)| format!("{key} = {value}"))
+        .map(
+            |RuleEdit {
+                 key,
+                 default: value,
+                 ..
+             }| format!("{key} = {value}"),
+        )
         .collect::<Vec<String>>()
         .join("\n");
     assert_eq!(read(&all), game, "the game's values");
-    for (key, _, other) in RULES_KEYS {
+    for RuleEdit {
+        key,
+        replacement: other,
+        ..
+    } in RULES_KEYS
+    {
         assert_ne!(
             read(&format!("{key} = {other}\n")),
             game,
@@ -2862,6 +2951,94 @@ fn refuses_every_unknown_key<T: serde::de::DeserializeOwned>(text: &str, marks: 
         && toml::from_str::<T>(&format!("{known}bogus = 1\n")).is_err()
 }
 
+struct TextEdit {
+    from: &'static str,
+    to: &'static str,
+}
+
+const REFUSED_NAME_EDITS: &[TextEdit] = &[
+    TextEdit {
+        from: "\"Wordwise\"",
+        to: "\"Word\"",
+    },
+    TextEdit {
+        from: "0x0000_1C00",
+        to: "\"0000.1C00\"",
+    },
+    TextEdit {
+        from: "0x0000_1C00",
+        to: "0x1_0000_0000",
+    },
+    TextEdit {
+        from: "sign = \"Positive\"",
+        to: "sign = \"Unknown\"",
+    },
+    TextEdit {
+        from: "sign = \"Positive\"",
+        to: "sign = \"Positive\", extra = 1",
+    },
+    TextEdit {
+        from: "small_body = 8",
+        to: "small_body = \"8\"",
+    },
+    TextEdit {
+        from: "\"MorphBall\"",
+        to: "\"Morph\"",
+    },
+    TextEdit {
+        from: "\"Spikes\"",
+        to: "\"Spike\"",
+    },
+    TextEdit {
+        from: "\"Upright\"",
+        to: "\"Standing\"",
+    },
+    TextEdit {
+        from: "\"Still\"",
+        to: "\"Rest\"",
+    },
+    TextEdit {
+        from: "\"Right\"",
+        to: "\"East\"",
+    },
+    TextEdit {
+        from: "\"Down\"",
+        to: "\"Downward\"",
+    },
+    TextEdit {
+        from: "0x0100_0000",
+        to: "\"100\"",
+    },
+    TextEdit {
+        from: "pad = []",
+        to: "pad = [\"select\"]",
+    },
+    TextEdit {
+        from: "jump_pressed = \"NotPressed\"\nafter",
+        to: "animation_ends = \"Ends\"\njump_pressed = \"NotPressed\"\nafter",
+    },
+    TextEdit {
+        from: "\"Follows\"",
+        to: "\"Follow\"",
+    },
+    TextEdit {
+        from: "push = \"None\"",
+        to: "push = \"Nothing\"",
+    },
+    TextEdit {
+        from: "side = \"Left\"",
+        to: "side = \"West\"",
+    },
+    TextEdit {
+        from: "time = 5",
+        to: "time = 46",
+    },
+    TextEdit {
+        from: "\"Still\", facing",
+        to: "\"Recoil\", facing",
+    },
+];
+
 #[test]
 fn an_unknown_key_or_name_is_refused() {
     assert!(
@@ -2880,32 +3057,11 @@ fn an_unknown_key_or_name_is_refused() {
         "the file's key"
     );
     let known = with_unknown_key_in(EVERY_TABLE, TABLES, None);
-    let names = [
-        ("\"Wordwise\"", "\"Word\""),
-        ("0x0000_1C00", "\"0000.1C00\""),
-        ("0x0000_1C00", "0x1_0000_0000"),
-        ("sign = \"Positive\"", "sign = \"Unknown\""),
-        ("sign = \"Positive\"", "sign = \"Positive\", extra = 1"),
-        ("small_body = 8", "small_body = \"8\""),
-        ("\"MorphBall\"", "\"Morph\""),
-        ("\"Spikes\"", "\"Spike\""),
-        ("\"Upright\"", "\"Standing\""),
-        ("\"Still\"", "\"Rest\""),
-        ("\"Right\"", "\"East\""),
-        ("\"Down\"", "\"Downward\""),
-        ("0x0100_0000", "\"100\""),
-        ("pad = []", "pad = [\"select\"]"),
-        (
-            "jump_pressed = \"NotPressed\"\nafter",
-            "animation_ends = \"Ends\"\njump_pressed = \"NotPressed\"\nafter",
-        ),
-        ("\"Follows\"", "\"Follow\""),
-        ("push = \"None\"", "push = \"Nothing\""),
-        ("side = \"Left\"", "side = \"West\""),
-        ("time = 5", "time = 46"),
-        ("\"Still\", facing", "\"Recoil\", facing"),
-    ];
-    for (name, unknown) in names {
+    for TextEdit {
+        from: name,
+        to: unknown,
+    } in REFUSED_NAME_EDITS
+    {
         let text = known.replacen(name, unknown, 1);
         assert_ne!(text, known, "{name} is in the vector");
         assert!(toml::from_str::<Vector>(&text).is_err(), "{unknown} read");
