@@ -291,6 +291,12 @@ impl OverlayRow {
     }
 }
 
+struct OverlayTrace {
+    door_program: DoorProgram,
+    program: OverlayProgram,
+    anchor: Pair<Px>,
+}
+
 impl OverlayProgramVector {
     pub(crate) fn check(&self) {
         let program = OverlayProgram::new(self.program.figure.into(), self.program.hold);
@@ -300,14 +306,22 @@ impl OverlayProgramVector {
             OverlayCase::Reject(rows) => return check_rejections(rows, &program, anchor),
         };
         let door_program = crate::door_fixture::reference();
-        let programs = (&program, &door_program);
+        let trace = OverlayTrace {
+            door_program,
+            program,
+            anchor,
+        };
         let mut actors = before.as_ref().map(|prior| {
             let saved = round_trip(&roster(prior.saved(anchor).unwrap()));
-            assert!(saved.overlay_admitted(&program), "{}: before", self.id);
+            assert!(
+                saved.overlay_admitted(&trace.program),
+                "{}: before",
+                self.id
+            );
             saved
         });
         for (index, row) in steps.iter().enumerate() {
-            let (turn, draws) = step(row, &mut actors, programs, anchor);
+            let (turn, draws) = step(row, &mut actors, &trace);
             let current = actors.as_ref().unwrap();
             let &overlay = current.overlay().unwrap();
             assert_eq!(
@@ -316,7 +330,7 @@ impl OverlayProgramVector {
                 "{}: cut {index}",
                 self.id
             );
-            row.check_figure(overlay.figure(&program));
+            row.check_figure(overlay.figure(&trace.program));
             row.check_turn(turn, draws);
             let doors: Vec<DoorVariant> = current.doors().map(|door| door.variant).collect();
             assert_eq!(
@@ -355,13 +369,12 @@ fn check_rejected(row: &OverlayRow, program: &OverlayProgram, anchor: Pair<Px>) 
 fn step(
     row: &OverlayRow,
     actors: &mut Option<StationActors>,
-    programs: (&OverlayProgram, &DoorProgram),
-    anchor: Pair<Px>,
+    trace: &OverlayTrace,
 ) -> (Option<OverlayTurn>, usize) {
     match row.op.unwrap() {
         Operation::Place => {
-            let placed = place(row, anchor, programs);
-            assert!(round_trip(&placed).overlay_admitted(programs.0));
+            let placed = place(row, trace);
+            assert!(round_trip(&placed).overlay_admitted(&trace.program));
             *actors = Some(placed);
             (None, 0)
         }
@@ -369,9 +382,9 @@ fn step(
         Operation::Turn => {
             let live = actors.as_mut().unwrap();
             let mut restored = round_trip(live);
-            assert!(restored.overlay_admitted(programs.0));
-            let actual = turn(row, live, programs, anchor);
-            let replay = turn(row, &mut restored, programs, anchor);
+            assert!(restored.overlay_admitted(&trace.program));
+            let actual = turn(row, live, trace);
+            let replay = turn(row, &mut restored, trace);
             assert_eq!(actual, replay);
             assert_eq!(*live, restored);
             (Some(actual.0), actual.1)
@@ -390,11 +403,8 @@ fn round_trip(actors: &StationActors) -> StationActors {
     toml::from_str(&toml::to_string(actors).unwrap()).unwrap()
 }
 
-fn place(
-    row: &OverlayRow,
-    anchor: Pair<Px>,
-    programs: (&OverlayProgram, &DoorProgram),
-) -> StationActors {
+fn place(row: &OverlayRow, trace: &OverlayTrace) -> StationActors {
+    let anchor = trace.anchor;
     let mut population = Population {
         entries: ::std::vec::Vec::from([PopulationEntry {
             family: ActorFamily::ShaftOverlay,
@@ -410,7 +420,7 @@ fn place(
     }
     let sets = colour_sets();
     let (placement, reply) =
-        answer_population(&population, progress(row), &sets, programs.1).unwrap();
+        answer_population(&population, progress(row), &sets, &trace.door_program).unwrap();
     let overlay = placement.shaft_placement;
     assert_eq!(
         overlay.map(|shown| shown.upload),
@@ -428,18 +438,13 @@ fn place(
         Some(HeadActor::Overlay(_))
     ));
     if row.placed_door.is_some() {
-        check_placed_door(&placement.actors, row, programs, anchor);
+        check_placed_door(&placement.actors, row, trace);
     }
     placement.actors
 }
 
-fn check_placed_door(
-    actors: &StationActors,
-    row: &OverlayRow,
-    programs: (&OverlayProgram, &DoorProgram),
-    anchor: Pair<Px>,
-) {
-    let (_, doors) = programs;
+fn check_placed_door(actors: &StationActors, row: &OverlayRow, trace: &OverlayTrace) {
+    let doors = &trace.door_program;
     let &placed = actors.doors().next().unwrap();
     let rules = Rules::default();
     assert_eq!(placed.presentation(doors).unwrap().phase, Phase::Placed);
@@ -448,7 +453,7 @@ fn check_placed_door(
         Some(DoorContact::WithoutFigure)
     );
     let mut initial_actors = actors.clone();
-    let _ = turn(row, &mut initial_actors, programs, anchor);
+    let _ = turn(row, &mut initial_actors, trace);
     let &door = initial_actors.doors().next().unwrap();
     let show = door.presentation(doors).unwrap();
     match row.placed_door.unwrap() {
@@ -484,9 +489,10 @@ fn progress(row: &OverlayRow) -> StationProgress {
 fn turn(
     row: &OverlayRow,
     actors: &mut StationActors,
-    (program, door_program): (&OverlayProgram, &DoorProgram),
-    anchor: Pair<Px>,
+    trace: &OverlayTrace,
 ) -> (OverlayTurn, usize) {
+    let anchor = trace.anchor;
+    let program = &trace.program;
     let progress = progress(row);
     let start = FrameStart {
         her: anchor,
@@ -499,7 +505,7 @@ fn turn(
     let inputs = TurnInputs {
         ridley: None,
         ridley_content: &ridley_content(&stand_in_content()),
-        door_program,
+        door_program: &trace.door_program,
         vent_content: &vent_content,
         overlay_program: program,
         owners: PALETTE_OWNERS,
