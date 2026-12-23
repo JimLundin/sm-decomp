@@ -26,7 +26,7 @@ use data::assets::shaft::PlatformTile;
 use game::production::played::room_video::ShaftOverlay;
 use game::state::video::Video;
 use picture::{
-    ArtBank, ShaftDraw, ShaftSprite, compare_arrival_hud, compare_borrowed_draw_art,
+    BorrowedArt, ShaftDraw, ShaftSprite, compare_arrival_hud, compare_borrowed_draw_art,
     compare_shaft_backdrop,
 };
 
@@ -248,25 +248,18 @@ pub(super) fn compare(
     }
     if room.standard_objects() == Some(StandardObjects::Published) {
         if trace.calm_sprites.contains(frame.place) {
-            let sheets = &[
-                ("room-video.arrival-beam-art", 0x6300..0x6380),
-                ("room-video.arrival-enemy-art", 0x6c00..0x7000),
-                ("room-video.arrival-overlay-art", 0x7000..0x7200),
-                ("room-video.arrival-enemy-art", 0x7200..0x8000),
-            ];
             compare_borrowed_draw_art(
                 &room.video,
                 frame.current,
                 frame.cut,
-                (sheets, ArtBank::Carried(room.video.committed.objects)),
+                BorrowedArt::Arrival(room.video.committed.objects),
             )?;
         } else if trace.ridley_sprites.contains(frame.place) {
-            let sheets = &[("room-video.ridley-doorway-art", 0x6d00..0x8000)];
             compare_borrowed_draw_art(
                 &room.video,
                 frame.current,
                 frame.cut,
-                (sheets, ArtBank::Recorded),
+                BorrowedArt::RidleyDoorway,
             )?;
         }
     }

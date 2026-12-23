@@ -1,5 +1,5 @@
 use super::super::background::{HEIGHT, TiledLayer, WIDTH};
-use super::{Layer, Registers, SpritePicture, art, lit, oam_bytes};
+use super::{Layer, Registers, SpritePicture, VideoWords, art, lit, oam_bytes};
 use crate::replay::{
     data_failure,
     result::Outcome,
@@ -37,13 +37,19 @@ pub(super) fn check(record: &FrameRecord, video: &Video, cut: u64) -> Result<(),
         let expected = picture(
             &native,
             &record.oam,
-            (&record.vram, &record.cgram),
+            VideoWords {
+                vram: &record.vram,
+                palette: &record.cgram,
+            },
             original,
         )?;
         let actual = picture(
             shown,
             &oam,
-            (video.memory.vram.as_slice(), &palette),
+            VideoWords {
+                vram: video.memory.vram.as_slice(),
+                palette: &palette,
+            },
             produced,
         )?;
         if expected != actual {
@@ -75,7 +81,10 @@ fn plain(view: &Registers) -> bool {
 fn picture(
     view: &Registers,
     oam: &[u8],
-    (vram, cgram): (&[u16], &[u16]),
+    VideoWords {
+        vram,
+        palette: cgram,
+    }: VideoWords<'_>,
     rows: SpriteRows,
 ) -> Result<Vec<[Colour; 2]>, Outcome> {
     let mut sprites = vec![[None; WIDTH]; HEIGHT];
@@ -92,10 +101,13 @@ fn picture(
     let mut output = Vec::with_capacity(WIDTH * HEIGHT);
     for (y, line) in sprites.into_iter().enumerate() {
         let row = art::sample_origin(y, step).strict_add(1);
-        let affine = art::PlaneRow::new(view, row)?;
+        let sampling = BackgroundSampling {
+            tiled,
+            affine: art::PlaneRow::new(view, row)?,
+        };
         for (x, object) in line.into_iter().enumerate() {
             let point = [art::sample_origin(x, step), row];
-            let plane = background(view, (tiled, &affine), point, vram)?;
+            let plane = background(view, &sampling, point, vram)?;
             let layers = Picture { plane, object };
             output.push(layers.colours(view, x.to_le_bytes()[0], cgram)?);
         }
@@ -109,22 +121,30 @@ struct BackgroundInk {
     slot: usize,
 }
 
+struct BackgroundSampling {
+    tiled: TiledLayer,
+    affine: art::PlaneRow,
+}
+
 fn background(
     view: &Registers,
-    (tiled, affine): (TiledLayer, &art::PlaneRow),
+    sampling: &BackgroundSampling,
     [x, y]: [usize; 2],
     page: &[u16],
 ) -> Result<Option<BackgroundInk>, Outcome> {
     if !view.mode.is_mode7() {
-        return Ok(tiled.sample([x, y], page)?.map(|sample| BackgroundInk {
-            priority: match sample.priority {
-                BackgroundPriority::Behind => 2,
-                BackgroundPriority::Front => 3,
-            },
-            slot: sample.slot,
-        }));
+        return Ok(sampling
+            .tiled
+            .sample([x, y], page)?
+            .map(|sample| BackgroundInk {
+                priority: match sample.priority {
+                    BackgroundPriority::Behind => 2,
+                    BackgroundPriority::Front => 3,
+                },
+                slot: sample.slot,
+            }));
     }
-    let Some(point) = affine.point(x) else {
+    let Some(point) = sampling.affine.point(x) else {
         return Ok(None);
     };
     match art::affine_index(page, point)? {

@@ -1,16 +1,10 @@
 use super::super::background::{HEIGHT, TiledLayer, WIDTH};
-use super::{Layer, Registers, SpritePicture, lit, oam_bytes};
+use super::{Layer, Registers, SpritePicture, VideoWords, lit, oam_bytes};
 use crate::replay::{data_failure, result::Outcome};
 use game::state::video::{OAM_SPRITES, Video};
 use oracle_record::FrameRecord;
 
 const RGB: u16 = 0x7fff;
-
-#[derive(Clone, Copy)]
-struct VideoWords<'a> {
-    vram: &'a [u16],
-    palette: &'a [u16],
-}
 
 #[derive(Clone, Copy)]
 struct ComparedVideoWords<'a> {
@@ -19,7 +13,8 @@ struct ComparedVideoWords<'a> {
 }
 
 pub(super) fn check(
-    (record, native): (&FrameRecord, &Registers),
+    record: &FrameRecord,
+    native: &Registers,
     video: &Video,
     cut: u64,
 ) -> Result<(), Outcome> {

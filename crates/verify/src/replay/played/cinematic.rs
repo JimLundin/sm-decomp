@@ -1,4 +1,10 @@
 pub(super) mod art;
+
+#[derive(Clone, Copy)]
+struct VideoWords<'a> {
+    vram: &'a [u16],
+    palette: &'a [u16],
+}
 mod visibility;
 
 use crate::replay::plane::{PlaneEdge, PublishedTransform};
@@ -37,7 +43,7 @@ pub(in crate::replay) fn departure(
     };
     observe(&mut lanes, record, &native, video)?;
     crate::replay::compared(cut, &lanes.expected, &lanes.actual)?;
-    art::check((record, &native), video, cut)
+    art::check(record, &native, video, cut)
 }
 
 pub(super) fn observe(

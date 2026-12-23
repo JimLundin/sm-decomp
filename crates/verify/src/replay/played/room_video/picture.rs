@@ -302,38 +302,83 @@ fn texel_address(art: &[u16], [x, y]: [usize; 2]) -> Option<usize> {
     Some(row.strict_mul(TILE_SIDE).strict_add(x % TILE_SIDE))
 }
 
-type Sheets<'a> = &'a [(&'a str, core::ops::Range<usize>)];
-
-fn sheet_field(sheets: Sheets<'_>, address: usize) -> Option<&str> {
-    sheets
-        .iter()
-        .find(|(_, span)| span.contains(&address))
-        .map(|&(field, _)| field)
+struct Sheet {
+    field: &'static str,
+    span: core::ops::Range<usize>,
 }
 
-pub(super) enum ArtBank {
-    Carried(ObjectSelect),
-    Recorded,
+const ARRIVAL_ART: &[Sheet] = &[
+    Sheet {
+        field: "room-video.arrival-beam-art",
+        span: 0x6300..0x6380,
+    },
+    Sheet {
+        field: "room-video.arrival-enemy-art",
+        span: 0x6c00..0x7000,
+    },
+    Sheet {
+        field: "room-video.arrival-overlay-art",
+        span: 0x7000..0x7200,
+    },
+    Sheet {
+        field: "room-video.arrival-enemy-art",
+        span: 0x7200..0x8000,
+    },
+];
+const RIDLEY_ART: &[Sheet] = &[Sheet {
+    field: "room-video.ridley-doorway-art",
+    span: 0x6d00..0x8000,
+}];
+
+fn sheet_field(sheets: &[Sheet], address: usize) -> Option<&str> {
+    sheets
+        .iter()
+        .find(|sheet| sheet.span.contains(&address))
+        .map(|sheet| sheet.field)
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum BorrowedArt {
+    Arrival(ObjectSelect),
+    RidleyDoorway,
+}
+
+impl BorrowedArt {
+    const fn sheets(&self) -> &[Sheet] {
+        match self {
+            Self::Arrival(_) => ARRIVAL_ART,
+            Self::RidleyDoorway => RIDLEY_ART,
+        }
+    }
 }
 
 pub(super) fn compare_borrowed_draw_art(
     video: &Video,
     record: &FrameRecord,
     cut: u64,
-    (sheets, bank): (Sheets<'_>, ArtBank),
+    art: BorrowedArt,
 ) -> Result<(), Outcome> {
     let view = crate::ppu::registers(&record.ppu);
     if !lit(&view) || !view.main_screen.contains(Layer::Objects) {
         return Ok(());
     }
     let draws = SpritePicture::published(&record.oam, &view)?;
-    if let ArtBank::Carried(carried) = bank
+    if let BorrowedArt::Arrival(carried) = art
         && small_tiled_room(view.mode)
     {
-        return compare_banked_art(record, video, (&view, &draws), (sheets, carried, cut));
+        return compare_banked_art(
+            NativeDraw {
+                record,
+                view: &view,
+                draws: &draws,
+            },
+            video,
+            carried,
+            cut,
+        );
     }
     for tile in draws.tiles(0..OAM_SPRITES) {
-        let Some(field) = sheet_field(sheets, tile.address) else {
+        let Some(field) = sheet_field(art.sheets(), tile.address) else {
             continue;
         };
         let native = read_tile(&record.vram, tile.address)?;
@@ -354,12 +399,23 @@ struct ComparedInk {
     played: Option<SpriteInk>,
 }
 
+struct NativeDraw<'a> {
+    record: &'a FrameRecord,
+    view: &'a Registers,
+    draws: &'a SpritePicture,
+}
+
 fn compare_banked_art(
-    record: &FrameRecord,
+    NativeDraw {
+        record,
+        view,
+        draws,
+    }: NativeDraw<'_>,
     video: &Video,
-    (view, draws): (&Registers, &SpritePicture),
-    (sheets, banks, cut): (Sheets<'_>, ObjectSelect, u64),
+    banks: ObjectSelect,
+    cut: u64,
 ) -> Result<(), Outcome> {
+    let sheets = ARRIVAL_ART;
     let mut shown = BTreeMap::<_, ComparedInk>::new();
     for ink in draws.ink(&record.vram)? {
         shown.entry([ink.x, ink.y]).or_default().native = Some(ink);
