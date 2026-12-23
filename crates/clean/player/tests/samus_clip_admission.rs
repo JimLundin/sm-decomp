@@ -126,13 +126,15 @@ fn redirects_and_marks_name_rows_with_the_required_shape() {
             "{control:?}"
         );
     }
-    let mut clip = clip([show(), show(), AGAIN]);
-    clip.marks = ClipMarks {
-        kick: Some(Step(2)),
-        fast_fall: Some(Step::SECOND),
-        rising: Some(Step::FIRST),
-        contacts: [Step::FIRST, Step::SECOND].into_iter().collect(),
-    };
+    let mut clip = Clip::new(
+        Program(Vec::from([show(), show(), AGAIN])),
+        ClipMarks {
+            kick: Some(Step(2)),
+            fast_fall: Some(Step::SECOND),
+            rising: Some(Step::FIRST),
+            contacts: [Step::FIRST, Step::SECOND].into_iter().collect(),
+        },
+    );
     assert!(clip.admits(BASE, &paces));
     let marks = clip.marks.clone();
     for invalid in [
@@ -277,9 +279,19 @@ fn reading_a_clip_keeps_marks_and_art_at_both_kinds_of_frame() {
             bottom: Some(player::appearance::TilesId(4)),
         }),
     };
-    let mut clip = clip([show(), Row::Family(Control::Rest), show(), AGAIN]);
-    let _ = clip.marks.contacts.insert(Step::FIRST);
-    clip.marks.rising = Some(Step(2));
+    let mut clip = Clip::new(
+        Program(Vec::from([
+            show(),
+            Row::Family(Control::Rest),
+            show(),
+            AGAIN,
+        ])),
+        ClipMarks {
+            rising: Some(Step(2)),
+            contacts: std::iter::once(Step::FIRST).collect(),
+            ..ClipMarks::default()
+        },
+    );
     clip.mount_frame(Step::FIRST, art.clone()).unwrap();
     clip.mount_frame(Step::SECOND, art).unwrap();
 
