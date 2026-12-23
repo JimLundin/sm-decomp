@@ -168,15 +168,22 @@ pub(crate) fn actual(
 }
 
 fn ordered_requests(source: &[SceneEvent]) -> Result<Observation, Outcome> {
-    let mut events = Vec::new();
-    for event in source {
-        events.push(match event {
-            SceneEvent::InstallArt(_) => Request::InstallArt,
-            SceneEvent::ReplaceSpacePalette(_) => Request::ReplaceSpacePalette,
+    let events = source
+        .iter()
+        .map(Request::from_scene_event)
+        .collect::<Result<Vec<Request>, Outcome>>()?;
+    Observation::encoded("explosion.requests", &events)
+}
+
+impl Request {
+    fn from_scene_event(event: &SceneEvent) -> Result<Self, Outcome> {
+        Ok(match event {
+            SceneEvent::InstallArt(_) => Self::InstallArt,
+            SceneEvent::ReplaceSpacePalette(_) => Self::ReplaceSpacePalette,
             SceneEvent::Music(request) => {
-                Request::music(super::super::music_request::words(request)?)?
+                Self::music(super::super::music_request::words(request)?)?
             }
-            SceneEvent::StartStationFlash { center, .. } => Request::Flash {
+            SceneEvent::StartStationFlash { center, .. } => Self::Flash {
                 x: u16::try_from(center.x.0 >> 16)
                     .map_err(|_| data_failure(None, "station flash x"))?,
                 y: u16::try_from(center.y.0 >> 16)
@@ -185,17 +192,16 @@ fn ordered_requests(source: &[SceneEvent]) -> Result<Observation, Outcome> {
             SceneEvent::InstallMapDrawing {
                 region: MapRegion::Upper,
                 ..
-            } => Request::UpperMap,
+            } => Self::UpperMap,
             SceneEvent::InstallMapDrawing {
                 region: MapRegion::Lower,
                 ..
-            } => Request::LowerMap,
-            SceneEvent::BeginZebesFlight => Request::BeginFlight,
-            SceneEvent::StopColourEffects => Request::StopColours,
-            SceneEvent::StartColourEffect(_) => Request::StartColours,
-        });
+            } => Self::LowerMap,
+            SceneEvent::BeginZebesFlight => Self::BeginFlight,
+            SceneEvent::StopColourEffects => Self::StopColours,
+            SceneEvent::StartColourEffect(_) => Self::StartColours,
+        })
     }
-    Observation::encoded("explosion.requests", &events)
 }
 
 fn burst_sample(burst: &Burst, track: &BurstTrack) -> Result<Option<u16>, Outcome> {
