@@ -265,12 +265,9 @@ impl Expected {
         frame: &FrameRecord,
         visible: &[OamPiece],
     ) -> Result<(), Outcome> {
-        let view = ImpactView {
-            visible,
-            camera: [word(frame, 0x0911)?, word(frame, 0x0915)?],
-        };
+        let camera = [word(frame, 0x0911)?, word(frame, 0x0915)?];
         for offset in (0..10_usize).step_by(2) {
-            self.require_omitted_impact(frame, offset, view)?;
+            self.require_omitted_impact(frame, visible, ImpactPosition { offset, camera })?;
         }
         Ok(())
     }
@@ -278,8 +275,8 @@ impl Expected {
     fn require_omitted_impact(
         &self,
         frame: &FrameRecord,
-        offset: usize,
-        view: ImpactView<'_>,
+        visible: &[OamPiece],
+        ImpactPosition { offset, camera }: ImpactPosition,
     ) -> Result<(), Outcome> {
         let w = |column: usize| word(frame, column.saturating_add(offset));
         if w(0x0c18)? != 0x8800 {
@@ -289,10 +286,10 @@ impl Expected {
         let map = slot_index(&self.shot_pictures, picture)
             .and_then(|index| self.shot_maps.get(usize::from(index)))
             .ok_or_else(|| data_failure(Some(frame.index), "live missile impact picture"))?;
-        let [camera_x, camera_y] = view.camera;
+        let [camera_x, camera_y] = camera;
         let x = w(0x0b64)?.wrapping_sub(camera_x);
         let y = w(0x0b78)?.wrapping_sub(camera_y);
-        if contains_impact(view.visible, map, x, y) {
+        if contains_impact(visible, map, x, y) {
             Err(data_failure(
                 Some(frame.index),
                 "cinematic impact appears in OAM",
@@ -304,8 +301,8 @@ impl Expected {
 }
 
 #[derive(Clone, Copy)]
-struct ImpactView<'a> {
-    visible: &'a [OamPiece],
+struct ImpactPosition {
+    offset: usize,
     camera: [u16; 2],
 }
 
