@@ -43,11 +43,16 @@ pub const fn write(registers: &mut Registers, transform: PlaneTransform, origin:
 }
 
 pub(crate) const fn room_affine(video: &mut Video, prepared: Mode7, displayed: Mode7) {
-    video.batch.registers.mode7.matrix = prepared.matrix;
-    video.batch.registers.mode7.centre = prepared.centre;
-    video.committed.mode7.matrix = displayed.matrix;
-    video.committed.mode7.centre = displayed.centre;
+    video.batch.registers.mode7.apply_affine(prepared);
+    video.committed.mode7.apply_affine(displayed);
 }
 
 #[cfg(test)]
 mod tests;
+
+impl Mode7 {
+    const fn apply_affine(&mut self, update: Self) {
+        self.matrix = update.matrix;
+        self.centre = update.centre;
+    }
+}
