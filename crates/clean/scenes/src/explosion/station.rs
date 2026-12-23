@@ -15,9 +15,10 @@ pub(crate) fn recede_or_break(
     plane::drift(&mut state.pose);
     if start_zoom < STATION_ZOOM_LIMIT {
         plane::recede(&mut state.pose);
-        return Vec::new();
+        Vec::new()
+    } else {
+        break_up(state, scene)
     }
-    break_up(state, scene)
 }
 
 fn break_up(state: &mut ExplosionState, scene: &ExplosionScene) -> Vec<SceneEvent> {
