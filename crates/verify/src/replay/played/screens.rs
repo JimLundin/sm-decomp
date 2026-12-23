@@ -50,28 +50,30 @@ const OPTIONS: u16 = 0x02;
 const FILE_SELECT: u16 = 0x04;
 const INTRO: u16 = 0x1E;
 
-const LIBRARY_ONE: Library = Library {
-    group: SoundGroup::Action,
-    end: 0x0646,
-    entries: 0x0656,
-};
-const LIBRARY_TWO: Library = Library {
-    group: SoundGroup::Ambient,
-    end: 0x0647,
-    entries: 0x0666,
-};
-const LIBRARY_THREE: Library = Library {
-    group: SoundGroup::Contact,
-    end: 0x0648,
-    entries: 0x0676,
-};
 const RING: usize = 16;
 
-#[derive(Clone, Copy)]
-struct Library {
-    group: SoundGroup,
+struct NativeQueue {
     end: usize,
     entries: usize,
+}
+
+impl NativeQueue {
+    const fn at(group: SoundGroup) -> Self {
+        match group {
+            SoundGroup::Action => Self {
+                end: 0x0646,
+                entries: 0x0656,
+            },
+            SoundGroup::Ambient => Self {
+                end: 0x0647,
+                entries: 0x0666,
+            },
+            SoundGroup::Contact => Self {
+                end: 0x0648,
+                entries: 0x0676,
+            },
+        }
+    }
 }
 
 pub(crate) fn pressed(controller: Controller) -> Set<ControllerButton> {
@@ -112,16 +114,24 @@ pub(crate) fn finished_frames(
 
 #[derive(Clone)]
 pub(super) struct Queues {
-    ends: [u8; 3],
+    action: u8,
+    ambient: u8,
+    contact: u8,
 }
 
 impl Queues {
     pub(crate) fn read(record: &FrameRecord) -> Result<Self, Outcome> {
         let bad = || data_failure(None, "played sound queues");
         let wram = &record.wram;
-        let end = |library: &Library| wram.get(library.end).copied().ok_or_else(bad);
+        let end = |group| {
+            wram.get(NativeQueue::at(group).end)
+                .copied()
+                .ok_or_else(bad)
+        };
         Ok(Self {
-            ends: [end(&LIBRARY_ONE)?, end(&LIBRARY_TWO)?, end(&LIBRARY_THREE)?],
+            action: end(SoundGroup::Action)?,
+            ambient: end(SoundGroup::Ambient)?,
+            contact: end(SoundGroup::Contact)?,
         })
     }
 
@@ -131,17 +141,21 @@ impl Queues {
         queues: SoundQueues,
     ) -> Result<Vec<QueuedSound>, Outcome> {
         let now = Self::read(record)?;
-        let effects = [LIBRARY_ONE, LIBRARY_TWO, LIBRARY_THREE]
+        let effects = [SoundGroup::Action, SoundGroup::Ambient, SoundGroup::Contact]
             .into_iter()
-            .zip(self.ends)
-            .zip(now.ends)
-            .filter(|((library, _), _)| {
-                library.group != SoundGroup::Ambient || queues == SoundQueues::All
-            })
-            .flat_map(|((library, before), after)| queue_entries(record, library, before, after));
+            .filter(|&group| group != SoundGroup::Ambient || queues == SoundQueues::All)
+            .flat_map(|group| queue_entries(record, group, self.end(group), now.end(group)));
         let mut added = effects.collect::<Result<Vec<_>, _>>()?;
         added.sort_unstable();
         Ok(added)
+    }
+
+    const fn end(&self, group: SoundGroup) -> u8 {
+        match group {
+            SoundGroup::Action => self.action,
+            SoundGroup::Ambient => self.ambient,
+            SoundGroup::Contact => self.contact,
+        }
     }
 }
 
@@ -153,20 +167,21 @@ pub(super) enum SoundQueues {
 
 fn queue_entries(
     record: &FrameRecord,
-    library: Library,
+    group: SoundGroup,
     before: u8,
     after: u8,
 ) -> impl Iterator<Item = Result<QueuedSound, Outcome>> {
+    let NativeQueue { entries, .. } = NativeQueue::at(group);
     let count = usize::from(after.wrapping_sub(before)) % RING;
     (0..count).map(move |step| {
         let slot = usize::from(before).wrapping_add(step) % RING;
         let entry = record
             .wram
-            .get(library.entries.wrapping_add(slot))
+            .get(entries.wrapping_add(slot))
             .copied()
             .ok_or_else(|| data_failure(None, "played sound queues"))?;
         Ok(QueuedSound {
-            group: library.group,
+            group,
             number: entry,
         })
     })
