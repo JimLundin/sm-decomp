@@ -258,7 +258,7 @@ impl DoorProgram {
         entries: EnumMap<DoorVariant, StepIndex>,
         rows: Program<DoorFamily>,
     ) -> Option<Self> {
-        let within = |at: StepIndex| at.0 < rows.steps().len();
+        let within = |at| rows.step(at).is_some();
         let rows_fit = rows
             .steps()
             .iter()
