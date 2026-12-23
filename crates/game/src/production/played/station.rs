@@ -394,14 +394,17 @@ impl super::State {
             y: view.y.pixel(),
         }
     }
+}
 
+impl Population<'_> {
     fn ridley_turn(
         &self,
-        (passage, contact, clock): (RidleyPassage, Option<&Her>, super::frame::State),
+        passage: RidleyPassage,
+        contact: Option<&Her>,
         random: shared_random::RandomSequence,
-        (content, rules): (&Content, &Rules),
     ) -> Result<Option<RidleyRun>, Fault> {
-        self.station
+        self.state
+            .station
             .actors
             .ridley_for_turn()
             .map(|&ridley| {
@@ -411,23 +414,23 @@ impl super::State {
                         random: random.number.0,
                         her: contact,
                         fight: actors::bosses::ridley::flight::Fight {
-                            her_energy: self.health.energy.whole.get(),
+                            her_energy: self.state.health.energy.whole.get(),
                             hits_taken: 0,
                         },
                         passage,
-                        finished: actors::population::inputs::GameFrames(clock.finished_frames),
+                        finished: actors::population::inputs::GameFrames(
+                            self.clock.finished_frames,
+                        ),
                         picture:
                             actors::bosses::ridley::fight::picture::FightPictureInputs::LEFT_UNHURT,
                     },
-                    content,
-                    rules,
+                    self.content,
+                    self.rules,
                 )
             })
             .transpose()
     }
-}
 
-impl Population<'_> {
     fn enemies(
         self,
         EnemyVisit {
@@ -452,11 +455,7 @@ impl Population<'_> {
             shake_frames_left: room.quake.remaining().0,
             random: random.number.0,
         };
-        let ridley = room.ridley_turn(
-            (ridley_passage, running.contact.as_ref(), clock),
-            *random,
-            (content, self.rules),
-        )?;
+        let ridley = self.ridley_turn(ridley_passage, running.contact.as_ref(), *random)?;
         let warning = station
             .actors
             .warning_for_turn()
@@ -523,12 +522,7 @@ impl Population<'_> {
                 content.shaft_burst_art.as_ref(),
             )?;
         }
-        show_colours(
-            frame,
-            (overlay.and_then(|turn| turn.lights), warning.as_ref()),
-            content,
-            palette,
-        )?;
+        show_colours(&population, warning.as_ref(), content, palette)?;
         Enemies {
             ridley,
             warning,
@@ -549,11 +543,13 @@ fn next_random(number: u16) -> u16 {
 }
 
 fn show_colours(
-    frame: &ActorsFrame,
-    (lights, warning): (Option<Lights>, Option<&warning::Output>),
+    receipt: &PopulationFrame,
+    warning: Option<&warning::Output>,
     content: &Content,
     palette: &mut Palettes,
 ) -> Result<(), Fault> {
+    let frame = &receipt.station;
+    let lights = receipt.overlay.and_then(|turn| turn.lights);
     for shown in frame.colours() {
         match shown {
             ShownColours::Ridley(_, run) => ridley::show(run, content, palette)?,
