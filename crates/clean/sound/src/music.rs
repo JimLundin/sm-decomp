@@ -50,7 +50,7 @@ fn restart(tracks: &mut [AdmittedTrack<'_>], mix: &mut SongMix) {
 }
 
 fn consume(track: &mut TrackState, graph: &TrackContent, mix: &mut SongMix) -> Pass {
-    while let Some(event) = event_at(graph, &track.position) {
+    while let Some(event) = graph.event_at(&track.position) {
         if let Some(end) = track.take(mix, event) {
             return end;
         }
@@ -58,12 +58,6 @@ fn consume(track: &mut TrackState, graph: &TrackContent, mix: &mut SongMix) -> P
     Pass::RootCompleted
 }
 
-fn event_at<'a>(graph: &'a TrackContent, position: &TrackPosition) -> Option<&'a MusicEvent> {
-    match *position {
-        TrackPosition::Root { cursor } => graph.event(0, cursor),
-        TrackPosition::Repeated { phrase, cursor, .. } => graph.event(phrase, cursor),
-    }
-}
 impl TrackPosition {
     const fn advance(&mut self) {
         match self {
@@ -109,8 +103,8 @@ pub(crate) fn fractional(whole: u8) -> u16 {
     u16::from(whole).saturating_mul(FRACTIONS)
 }
 #[must_use]
-pub fn ramp_from(loudness: Loudness, turns: NonZeroU8, target: u8) -> LoudnessRamp {
-    let [whole, _] = loudness.0.to_be_bytes();
+pub fn ramp_from(Loudness(loudness): Loudness, turns: NonZeroU8, target: u8) -> LoudnessRamp {
+    let [whole, _] = loudness.to_be_bytes();
     let step = i32::from(target)
         .saturating_sub(i32::from(whole))
         .saturating_mul(i32::from(FRACTIONS))
@@ -135,7 +129,8 @@ impl TrackState {
     }
 
     fn progress(&mut self, graph: &TrackContent, mix: &mut SongMix) -> Pass {
-        match count_down(self.note.0) {
+        let MusicTurns(note) = self.note;
+        match count_down(note) {
             Some(left) => {
                 self.note = MusicTurns(left);
                 self.release = self.release.saturating_sub(1);
@@ -146,9 +141,9 @@ impl TrackState {
     }
 
     fn take(&mut self, mix: &mut SongMix, event: &MusicEvent) -> Option<Pass> {
-        match event {
+        match *event {
             MusicEvent::Repeat { phrase, count } => {
-                self.position.enter_phrase(*phrase, *count);
+                self.position.enter_phrase(phrase, count);
                 None
             }
             MusicEvent::Complete => self.position.complete_phrase(),
@@ -176,7 +171,8 @@ impl TrackState {
 
     fn start_note(&mut self) {
         self.note = self.duration;
-        let scaled = u16::from(self.duration.0.get()).saturating_mul(u16::from(self.articulation));
+        let MusicTurns(duration) = self.duration;
+        let scaled = u16::from(duration.get()).saturating_mul(u16::from(self.articulation));
         let [release, _] = scaled.to_be_bytes();
         self.release = release.max(1);
     }
@@ -195,15 +191,15 @@ impl TrackState {
                 duration,
                 articulation,
             } => self.set_timing(*duration, articulation.as_ref()),
-            MusicEvent::Tone(pitch) => self.pitch = *pitch,
-            MusicEvent::Loudness(value) => self.loudness = Loudness(fractional(*value)),
-            MusicEvent::Ramp { turns, target } => {
-                self.ramp = Some(ramp_from(self.loudness, *turns, *target));
+            &MusicEvent::Tone(pitch) => self.pitch = pitch,
+            &MusicEvent::Loudness(value) => self.loudness = Loudness(fractional(value)),
+            &MusicEvent::Ramp { turns, target } => {
+                self.ramp = Some(ramp_from(self.loudness, turns, target));
             }
-            MusicEvent::Timbre(timbre) => self.timbre = *timbre,
-            MusicEvent::Offset(offset) => self.offset = *offset,
-            MusicEvent::MasterLoudness(value) => mix.master = Loudness(fractional(*value)),
-            MusicEvent::Percussion(set) => mix.percussion = *set,
+            &MusicEvent::Timbre(timbre) => self.timbre = timbre,
+            &MusicEvent::Offset(offset) => self.offset = offset,
+            &MusicEvent::MasterLoudness(value) => mix.master = Loudness(fractional(value)),
+            &MusicEvent::Percussion(set) => mix.percussion = set,
             MusicEvent::EchoMix {
                 voices,
                 left,
@@ -214,14 +210,14 @@ impl TrackState {
                 mix.echo_right = fractional(*right);
                 mix.echo_enabled = crate::audio::EchoWrites::Enabled;
             }
-            MusicEvent::EchoSpace {
+            &MusicEvent::EchoSpace {
                 delay,
                 feedback,
                 filter,
             } => {
-                mix.echo_delay = *delay;
-                mix.feedback = *feedback;
-                mix.filter = *filter;
+                mix.echo_delay = delay;
+                mix.feedback = feedback;
+                mix.filter = filter;
             }
             MusicEvent::Sustain | MusicEvent::Repeat { .. } | MusicEvent::Complete => {}
         }
@@ -233,7 +229,8 @@ impl TrackState {
         };
         if let Some(left) = count_down(ramp.remaining) {
             ramp.remaining = left;
-            self.loudness = Loudness(self.loudness.0.wrapping_add_signed(ramp.increment));
+            let Loudness(loudness) = self.loudness;
+            self.loudness = Loudness(loudness.wrapping_add_signed(ramp.increment));
         } else {
             self.loudness = Loudness(fractional(ramp.target));
             self.ramp = None;

@@ -242,18 +242,18 @@ const fn is_placed(
 }
 fn is_positioned(position: &TrackPosition, graph: &TrackContent) -> bool {
     match *position {
-        TrackPosition::Root { cursor } => graph.event(0, cursor).is_some(),
+        TrackPosition::Root { .. } => graph.event_at(position).is_some(),
         TrackPosition::Repeated {
             phrase,
-            cursor,
             continuation,
             remaining,
+            ..
         } => {
             let entered = continuation
                 .checked_sub(1)
                 .and_then(|before| graph.event(0, before));
             phrase > 0
-                && graph.event(phrase, cursor).is_some()
+                && graph.event_at(position).is_some()
                 && matches!(entered, Some(&MusicEvent::Repeat { phrase: target, count })
                     if target == phrase && remaining <= count)
                 && graph.event(0, continuation).is_some()

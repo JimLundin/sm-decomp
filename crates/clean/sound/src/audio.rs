@@ -98,6 +98,13 @@ pub struct TrackContent {
     pub phrases: Vec<Vec<MusicEvent>>,
 }
 impl TrackContent {
+    pub(crate) fn event_at(&self, position: &TrackPosition) -> Option<&MusicEvent> {
+        match *position {
+            TrackPosition::Root { cursor } => self.event(0, cursor),
+            TrackPosition::Repeated { phrase, cursor, .. } => self.event(phrase, cursor),
+        }
+    }
+
     pub(crate) fn event(&self, phrase: usize, cursor: usize) -> Option<&MusicEvent> {
         self.phrases.get(phrase)?.get(cursor)
     }
