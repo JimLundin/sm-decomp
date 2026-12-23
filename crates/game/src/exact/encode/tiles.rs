@@ -196,7 +196,7 @@ pub fn station_pages(
     {
         return None;
     }
-    let base = index(Station(StationTarget::UpperMap));
+    let base = place(Station(StationTarget::UpperMap));
     let map_cells = map.drawing.iter().chain(std::iter::repeat(&map.outside));
     let pixels = graphics
         .as_slice()
@@ -208,7 +208,7 @@ pub fn station_pages(
         .memory
         .vram
         .as_mut_slice()
-        .get_mut(base..base.checked_add(AFFINE_PAGE_CELLS)?)?;
+        .get_mut(base.checked_span(AFFINE_PAGE_CELLS)?)?;
     for ((word, &AffineTileIndex(tile)), pixel) in words.iter_mut().zip(map_cells).zip(pixels) {
         *word = u16::from_le_bytes([tile, pixel]);
     }

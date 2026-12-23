@@ -1,3 +1,4 @@
+use core::ops::Range;
 use data::assets::art::Cell;
 use data::assets::samus::TilesId;
 use data::assets::samus::body::StandingStripId;
@@ -18,6 +19,12 @@ pub struct CgramWord(pub u16);
 pub struct VramWord(pub u16);
 
 impl VramWord {
+    pub(crate) fn checked_span(self, words: usize) -> Option<Range<usize>> {
+        let Self(address) = self;
+        let start = usize::from(address);
+        Some(start..start.checked_add(words)?)
+    }
+
     pub(crate) const fn wrapping_offset(self, words: u16) -> Self {
         Self(self.0.wrapping_add(words))
     }

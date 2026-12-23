@@ -1,7 +1,5 @@
 use crate::exact::art::{cell_word, planar_2bpp, planar_words};
-use crate::exact::vram_map::{
-    RoomRegion, RoomTarget, VideoLayout::Room, index, place, room_region,
-};
+use crate::exact::vram_map::{RoomRegion, RoomTarget, VideoLayout::Room, place, room_region};
 use crate::state::video::{VRAM_WORDS, Video, VramWord};
 use data::assets::art::{Cell, TILE_SIDE, TileSheet};
 use data::assets::landing_site::{Graphics, OBJECT_TILES};
@@ -41,12 +39,15 @@ impl StandardBackground {
         super::tiles::word_bytes(sheet.as_slice().len().checked_mul(TILE_SIDE)?)
     }
 
-    pub(crate) fn prepare(sheet: &TileSheet, (to, bytes): (VramWord, Bytes)) -> Option<Self> {
+    pub(crate) fn prepare(
+        sheet: &TileSheet,
+        (to, Bytes(bytes)): (VramWord, Bytes),
+    ) -> Option<Self> {
         const WORD_BYTES: usize = size_of::<u16>();
         const TILE_BYTES: usize = TILE_SIDE * WORD_BYTES;
-        let length = usize::try_from(bytes.0).ok()?;
+        let length = usize::try_from(bytes).ok()?;
         if !length.is_multiple_of(TILE_BYTES)
-            || usize::from(to.0).checked_add(length / WORD_BYTES)? > VRAM_WORDS
+            || to.checked_span(length / WORD_BYTES)?.end > VRAM_WORDS
         {
             return None;
         }
@@ -68,12 +69,12 @@ pub(crate) fn tileset(
     (shaft_shadow, display): (&mut Option<Box<[u16]>>, super::display::RoomDisplay),
 ) -> Option<()> {
     let source: Vec<u16> = planar_words(sheet).collect();
-    let start = index(Room(RoomTarget::Tileset));
+    let start = place(Room(RoomTarget::Tileset));
     let vram = video
         .memory
         .vram
         .as_mut_slice()
-        .get_mut(start..start.checked_add(source.len())?)?;
+        .get_mut(start.checked_span(source.len())?)?;
     let shadow = source
         .get(room_region(RoomRegion::ShaftBg2Staging))
         .map(Box::from);
@@ -119,8 +120,7 @@ pub(crate) fn platform(video: &mut Video, start: VramWord, tiles: [PlatformTile;
         .memory
         .vram
         .as_mut_slice()
-        .get_mut(usize::from(start.0)..)
-        .and_then(<[u16]>::first_chunk_mut::<4>)?;
+        .get_mut(start.checked_span(tiles.len())?)?;
     for (word, PlatformTile(tile)) in words.iter_mut().zip(tiles) {
         *word = (*word & 0xff00) | u16::from(tile);
     }
