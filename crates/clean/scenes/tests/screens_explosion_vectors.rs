@@ -785,18 +785,15 @@ fn expected_events(output: &Output) -> Vec<SceneEvent> {
                 drawing: MapDrawing(drawing.clone()),
                 region: map_region(region),
             });
-    let effects = output.effects.iter().flatten().map(|request| {
-        match request
-            .iter()
-            .map(String::as_str)
-            .collect::<Vec<&str>>()
-            .as_slice()
-        {
-            ["stop"] => SceneEvent::StopColourEffects,
-            ["start", effect] => SceneEvent::StartColourEffect(effect_ref(effect)),
+    let effects = output
+        .effects
+        .iter()
+        .flatten()
+        .map(|request| match request.as_slice() {
+            [verb] if verb == "stop" => SceneEvent::StopColourEffects,
+            [verb, effect] if verb == "start" => SceneEvent::StartColourEffect(effect_ref(effect)),
             other => panic!("unknown colour effect request {other:?}"),
-        }
-    });
+        });
     let handoff = match output.handoff {
         Some(FlightHandoff::BeginZebesFlight) => Some(SceneEvent::BeginZebesFlight),
         Some(FlightHandoff::StayWithStation) | None => None,
