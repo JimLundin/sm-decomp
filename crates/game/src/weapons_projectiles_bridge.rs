@@ -57,10 +57,7 @@ impl PowerContent {
                 x: beam::Radius(0),
                 y: beam::Radius(0),
             },
-            |largest, frame| Pair {
-                x: beam::Radius(largest.x.0.max(frame.radius.x.0)),
-                y: beam::Radius(largest.y.0.max(frame.radius.y.0)),
-            },
+            |largest, frame| largest_radii(largest, frame.radius),
         );
         Ok(Self {
             assets,
@@ -180,11 +177,12 @@ pub(crate) fn projectile_clip(
         .frames
         .iter()
         .map(|frame| {
+            let SpriteId(picture) = frame.picture;
             let _ = sheet.sprite(frame.picture).ok_or(Fault::Picture)?;
             let trail_appearance = trail(frame.trail_appearance)?;
             Ok(beam::Frame {
                 hold: frame.hold,
-                picture: beam::PictureId(frame.picture.0),
+                picture: beam::PictureId(picture),
                 radius: frame.radius,
                 trail_appearance,
             })
@@ -204,7 +202,8 @@ fn power_appearance(
     trails: &[asset::TrailAppearance],
     id: asset::TrailAppearanceId,
 ) -> Result<Option<beam::TrailAppearanceId>, Fault> {
-    let trail = trails.get(usize::from(id.0)).ok_or(Fault::Trail)?;
+    let asset::TrailAppearanceId(index) = id;
+    let trail = trails.get(usize::from(index)).ok_or(Fault::Trail)?;
     Ok(match trail {
         asset::TrailAppearance::PowerBeam(_) => Some(beam::TrailAppearanceId::PowerBeam(id)),
         asset::TrailAppearance::Inactive => None,
@@ -222,14 +221,30 @@ pub(crate) fn draw_pictures(
     Ok(draw)
 }
 
-fn sprite(sheet: &SpriteSheet, id: beam::PictureId) -> Result<&Spritemap, Fault> {
-    sheet.sprite(SpriteId(id.0)).ok_or(Fault::Picture)
+fn sprite(sheet: &SpriteSheet, beam::PictureId(id): beam::PictureId) -> Result<&Spritemap, Fault> {
+    sheet.sprite(SpriteId(id)).ok_or(Fault::Picture)
 }
 
-pub(crate) fn screen_point(screen: beam::ScreenCentre) -> Pair<i32> {
+pub(crate) fn screen_point(beam::ScreenCentre(point): beam::ScreenCentre) -> Pair<i32> {
     Pair {
-        x: i32::from(screen.0.x.cast_signed()),
-        y: i32::from(screen.0.y.cast_signed()),
+        x: i32::from(point.x.cast_signed()),
+        y: i32::from(point.y.cast_signed()),
+    }
+}
+
+fn largest_radii(
+    Pair {
+        x: beam::Radius(widest),
+        y: beam::Radius(tallest),
+    }: Pair<beam::Radius>,
+    Pair {
+        x: beam::Radius(width),
+        y: beam::Radius(height),
+    }: Pair<beam::Radius>,
+) -> Pair<beam::Radius> {
+    Pair {
+        x: beam::Radius(widest.max(width)),
+        y: beam::Radius(tallest.max(height)),
     }
 }
 
