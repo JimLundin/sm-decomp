@@ -1,7 +1,7 @@
 use super::{native, played};
 use crate::replay::sprites::{SpritePicture, oam_bytes, packed_oam};
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
-use game::state::video::{Layer, OAM_SPRITES, Oam, OamEntry, Registers};
+use game::state::video::{CgramWord, Layer, OAM_SPRITES, Oam, OamEntry, Registers};
 use oracle_record::FrameRecord;
 
 const CLOCK_PALETTE: u8 = 5;
@@ -42,11 +42,10 @@ pub(super) fn fields(
     let context = ClockScene {
         display: &display,
         area,
-        graphics: (&record.vram, room_video.video.memory.vram.as_slice()),
-        palettes: (
-            &record.cgram,
-            room_video.video.memory.cgram.map(|word| word.0),
-        ),
+        native_vram: &record.vram,
+        played_vram: room_video.video.memory.vram.as_slice(),
+        native_cgram: &record.cgram,
+        played_cgram: room_video.video.memory.cgram.map(|CgramWord(bits)| bits),
     };
     let (mut expected, mut actual) =
         context.draws(Drawing::Published, &record.oam, &clock_picture.published)?;
@@ -63,8 +62,10 @@ pub(super) fn fields(
 struct ClockScene<'a> {
     display: &'a Registers,
     area: Bounds,
-    graphics: (&'a [u16], &'a [u16]),
-    palettes: (&'a [u16], [u16; render::PALETTE_SLOTS]),
+    native_vram: &'a [u16],
+    played_vram: &'a [u16],
+    native_cgram: &'a [u16],
+    played_cgram: [u16; render::PALETTE_SLOTS],
 }
 
 impl ClockScene<'_> {
@@ -80,14 +81,14 @@ impl ClockScene<'_> {
             phase,
             (image, &slots),
             self.display,
-            (self.graphics.0, self.palettes.0),
+            (self.native_vram, self.native_cgram),
         )?;
-        let (scene, selected) = compose(pieces, &slots, result)?;
+        let composed = compose(pieces, &slots, result)?;
         let actual = project(
             phase,
-            (&scene, &selected),
+            (&composed.image, &composed.slots),
             self.display,
-            (self.graphics.1, &self.palettes.1),
+            (self.played_vram, &self.played_cgram),
         )?;
         Ok((expected, actual))
     }
@@ -163,14 +164,20 @@ fn attributed(pieces: &[Piece], area: Bounds) -> Vec<usize> {
 fn packed(image: &[u8]) -> Result<Vec<Piece>, Outcome> {
     let bytes = packed_oam(image, 0..OAM_SPRITES)
         .ok_or_else(|| data_failure(None, "Ceres countdown object table"))?;
-    Ok(bytes.as_chunks::<5>().0.to_vec())
+    let (pieces, _) = bytes.as_chunks::<5>();
+    Ok(pieces.to_vec())
+}
+
+struct ComposedClock {
+    image: Vec<u8>,
+    slots: Vec<usize>,
 }
 
 fn compose(
     mut context: Vec<Piece>,
     original: &[usize],
     result: &[Piece],
-) -> Result<(Vec<u8>, Vec<usize>), Outcome> {
+) -> Result<ComposedClock, Outcome> {
     let bad = || data_failure(None, "Ceres countdown object slot");
     let mut selected = Vec::new();
     let mut pieces = result.iter().copied();
@@ -191,7 +198,10 @@ fn compose(
     let extra = pieces.len().min(OAM_SPRITES.saturating_sub(after));
     let _ = context.splice(after..after, pieces.take(extra));
     selected.extend(after..after.strict_add(extra));
-    Ok((encode(context)?, selected))
+    Ok(ComposedClock {
+        image: encode(context)?,
+        slots: selected,
+    })
 }
 
 fn encode(pieces: Vec<Piece>) -> Result<Vec<u8>, Outcome> {

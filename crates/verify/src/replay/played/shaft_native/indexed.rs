@@ -124,7 +124,6 @@ fn physical_sprites(video: &Video, display: &Registers) -> Result<SpritePicture,
 enum ElevatorCut {
     Ordinary,
     Locked,
-    Suspended,
     LockedAndSuspended,
 }
 
@@ -153,15 +152,15 @@ impl<'a> Selection<'a> {
             return Err(data_failure(Some(cut), "shaft picture actor trace"));
         }
         let writers = witnesses.room_video()?;
-        let locked = shaft.elevator.contains(place)
-            && matches!(word(previous, 0x0998)?, 32 | 33)
-            && matches!(word(current, 0x0998)?, 32 | 33);
-        let suspended = crate::replay::blackout::final_room_overrun(previous, current);
-        let elevator = match (locked, suspended) {
-            (false, false) => ElevatorCut::Ordinary,
-            (true, false) => ElevatorCut::Locked,
-            (false, true) => ElevatorCut::Suspended,
-            (true, true) => ElevatorCut::LockedAndSuspended,
+        let elevator = if !shaft.elevator.contains(place)
+            || !matches!(word(previous, 0x0998)?, 32 | 33)
+            || !matches!(word(current, 0x0998)?, 32 | 33)
+        {
+            ElevatorCut::Ordinary
+        } else if crate::replay::blackout::final_room_overrun(previous, current) {
+            ElevatorCut::LockedAndSuspended
+        } else {
+            ElevatorCut::Locked
         };
         Ok(Self {
             writer: writers.picture(place),

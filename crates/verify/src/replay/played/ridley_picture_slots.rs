@@ -30,6 +30,25 @@ const DOOR: [(u64, usize, usize); 6] = [
 const DOOR_PIECES: usize = 8;
 const LAST: u64 = 1264;
 
+struct CapturedPicture {
+    cut: u64,
+    prepared: Oam,
+    physical: Oam,
+}
+
+enum PicturePart {
+    Body,
+    Door,
+}
+
+struct SlotSpan {
+    cut: u64,
+    native_first: usize,
+    played_first: usize,
+    count: usize,
+    part: PicturePart,
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ridley_body_and_door_take_the_native_slots() {
@@ -41,8 +60,10 @@ fn ridley_body_and_door_take_the_native_slots() {
     let seed = rows.record(0).unwrap();
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
-    let wanted =
-        |cut| BODY.iter().any(|body| body.0 == cut) || DOOR.iter().any(|door| door.0 == cut);
+    let wanted = |cut| {
+        BODY.iter().any(|&(body_cut, _, _)| body_cut == cut)
+            || DOOR.iter().any(|&(door_cut, _, _)| door_cut == cut)
+    };
     let mut pictures = Vec::new();
     let (held, stop) = run
         .witness_through(
@@ -51,7 +72,11 @@ fn ridley_body_and_door_take_the_native_slots() {
             |current, cut, _| {
                 if wanted(cut) {
                     let video = &current.view().unwrap().video.video;
-                    pictures.push((cut, video.batch.oam, video.memory.oam));
+                    pictures.push(CapturedPicture {
+                        cut,
+                        prepared: video.batch.oam,
+                        physical: video.memory.oam,
+                    });
                 }
                 Ok(())
             },
@@ -60,40 +85,63 @@ fn ridley_body_and_door_take_the_native_slots() {
     assert_eq!((held, stop), (LAST, Stop::End));
     let slots = BODY
         .iter()
-        .map(|&(cut, first, count)| (cut, first, first, count, "body"))
+        .map(|&(cut, first, count)| SlotSpan {
+            cut,
+            native_first: first,
+            played_first: first,
+            count,
+            part: PicturePart::Body,
+        })
         .chain(
             DOOR.iter()
-                .map(|&(cut, native, ours)| (cut, native, ours, DOOR_PIECES, "door")),
+                .map(|&(cut, native_first, played_first)| SlotSpan {
+                    cut,
+                    native_first,
+                    played_first,
+                    count: DOOR_PIECES,
+                    part: PicturePart::Door,
+                }),
         );
     let mut wrong = Vec::new();
-    for (cut, first, ours, count, what) in slots {
-        let record = rows.record(cut).unwrap();
-        let (_, prepared, physical) = pictures.iter().find(|picture| picture.0 == cut).unwrap();
+    for span in slots {
+        let record = rows.record(span.cut).unwrap();
+        let picture = pictures
+            .iter()
+            .find(|picture| picture.cut == span.cut)
+            .unwrap();
         let native = landing_site::oam(&record).unwrap();
         let image = &record.wram[0x0370..0x0590];
-        wrong.extend(slot_differences(
-            (what, cut),
-            image,
-            (prepared, physical, &native),
-            (first..first + count).zip(ours..),
-        ));
+        wrong.extend(slot_differences(span, image, picture, &native));
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 fn slot_differences(
-    (what, cut): (&str, u64),
+    span: SlotSpan,
     image: &[u8],
-    (prepared, physical, native): (&Oam, &Oam, &Oam),
-    slots: impl IntoIterator<Item = (usize, usize)>,
+    picture: &CapturedPicture,
+    native: &Oam,
 ) -> Vec<String> {
+    let SlotSpan {
+        cut,
+        native_first,
+        played_first,
+        count,
+        part,
+    } = span;
+    let label = match part {
+        PicturePart::Body => "body",
+        PicturePart::Door => "door",
+    };
     let mut wrong = Vec::new();
-    for (slot, our) in slots {
-        if !prepared_matches(image, prepared, slot, our) {
-            wrong.push(format!("{what} prepared cut {cut} slot {slot}"));
+    for (slot, our) in (native_first..native_first.strict_add(count)).zip(played_first..) {
+        if !prepared_matches(image, &picture.prepared, slot, our) {
+            wrong.push(format!("{label} prepared cut {cut} slot {slot}"));
         }
-        if low(physical, our) != low(native, slot) || high(physical, our) != high(native, slot) {
-            wrong.push(format!("{what} physical cut {cut} slot {slot}"));
+        if low(&picture.physical, our) != low(native, slot)
+            || high(&picture.physical, our) != high(native, slot)
+        {
+            wrong.push(format!("{label} physical cut {cut} slot {slot}"));
         }
     }
     wrong
