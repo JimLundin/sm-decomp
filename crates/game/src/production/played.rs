@@ -578,7 +578,7 @@ impl State {
         ),
     ) {
         if let Some(update) = shaft_update {
-            update.apply(&mut self.passage.room.entry, timing);
+            self.passage.room.entry.apply_rotation(&update, timing);
         }
         self.station.ran(enemies);
         display.stage(|| {

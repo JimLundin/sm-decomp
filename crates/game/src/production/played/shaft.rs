@@ -12,6 +12,7 @@ use actors::shaft::rotation::{
     EarlierShaftPose, ElevatorLock, ShaftPlacement, ShaftRotation, ShaftRotationMode, TiltSample,
     TiltTrack, turn_shaft,
 };
+use rooms::shaft_entry::state::RoomView;
 use types::ceres_shaft::ShaftView;
 use types::{Pair, Parts as _, Side, VerticalSpeed};
 
@@ -64,7 +65,7 @@ impl EscapeShaft {
         &mut self,
         start: Option<StartShaftRotation>,
         track: &Track,
-        (samus, earlier): (&player::movement::Samus, player::pose::Pose),
+        player: &play::LateRoomReach,
     ) -> Option<ElevatorLock> {
         let tilt = TiltTrack::from_array(track);
         let standing = |side| {
@@ -75,6 +76,7 @@ impl EscapeShaft {
             .figure()
             .pose
         };
+        let earlier = player.carried_pose();
         let earlier_pose = if earlier == standing(Side::Left) {
             EarlierShaftPose::Standing(Side::Left)
         } else if earlier == standing(Side::Right) {
@@ -82,6 +84,7 @@ impl EscapeShaft {
         } else {
             EarlierShaftPose::Other
         };
+        let samus = player.current();
         let placement = self.locked.before_reach(|| ShaftPlacement {
             centre: Pair {
                 x: samus.position.x.pixel(),
@@ -140,12 +143,26 @@ pub(super) struct EntryUpdate {
     rotation: shaft_entry::Rotation,
 }
 
-impl EntryUpdate {
-    pub(super) fn apply(self, entry: &mut shaft_entry::State, timing: Timing) {
-        entry.view.room.transform.matrix = self.view.matrix;
-        entry.view.rotation = self.rotation;
+impl shaft_entry::State {
+    pub(super) fn apply_rotation(&mut self, update: &EntryUpdate, timing: Timing) {
+        let shaft_entry::View {
+            room, hud, select, ..
+        } = self.view;
+        let RoomView { transform, .. } = room;
+        self.view = shaft_entry::View {
+            hud,
+            select,
+            room: RoomView {
+                transform: ShaftView {
+                    matrix: update.view.matrix,
+                    ..transform
+                },
+                ..room
+            },
+            rotation: update.rotation,
+        };
         if matches!(timing.publishes, PassagePublication::Publishes) {
-            entry.displayed = entry.view.transform();
+            self.displayed = self.view.transform();
         }
     }
 }
@@ -214,10 +231,6 @@ impl play::LateReachReceiver for LateReach<'_> {
         &mut self,
         player: play::LateRoomReach,
     ) -> Result<Option<Self::Receipt>, Self::Refusal> {
-        Ok(self.shaft.late_turn(
-            self.start,
-            self.track,
-            (player.current(), player.carried_pose()),
-        ))
+        Ok(self.shaft.late_turn(self.start, self.track, &player))
     }
 }

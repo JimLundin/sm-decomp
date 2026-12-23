@@ -350,12 +350,15 @@ impl super::State {
     }
 }
 
-pub(super) fn show_affine(entry: &mut crate::production::shaft_entry::State) {
-    let view = entry.view;
-    if view.hud.is_mode7() || view.mode().is_mode7() {
-        let transform = view.transform();
-        entry.displayed.matrix = transform.matrix;
-        entry.displayed.centre = transform.centre;
+impl crate::production::shaft_entry::State {
+    pub(super) fn show_affine(&mut self) {
+        let view = self.view;
+        if view.hud.is_mode7() || view.mode().is_mode7() {
+            self.displayed = crate::state::video::Mode7 {
+                select: self.displayed.select,
+                ..view.transform()
+            };
+        }
     }
 }
 

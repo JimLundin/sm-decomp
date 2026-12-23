@@ -399,7 +399,7 @@ impl super::State {
             run: progress,
         };
         let here = &self.passage.room;
-        let mut ready = load(
+        let ready = load(
             &turn,
             (Some(&here.blocks.screens), here.entry.view),
             carry,
@@ -411,12 +411,8 @@ impl super::State {
         )?;
         let version = room_loading::version(&content.rooms.world, ready.arrival.destination)
             .ok_or(Fault::Load(LoadFault::Room(through)))?;
-        ready.room.entry.displayed = here.entry.displayed;
-        ready.room.entry.fetched().map_err(Fault::Load)?;
-        super::room_video::show_affine(&mut ready.room.entry);
-        ready.room.tileset = here.tileset;
         Ok(PassageArrival {
-            loaded: ready,
+            loaded: ready.carried_into(here).map_err(Fault::Load)?,
             enemy_tiles: version.door_enemy_tiles.clone(),
         })
     }
@@ -473,6 +469,30 @@ pub struct LoadedRoom {
     pub(super) map: hud::Room,
     pub(super) arrival: rooms::loader::RoomArrival,
     pub(super) placing: PopulationPlacement,
+}
+
+impl LoadedRoom {
+    fn carried_into(self, before: &Room) -> Result<Self, LoadFault> {
+        let Self { room, .. } = self;
+        let Room {
+            entry: original_entry,
+            ..
+        } = room;
+        let mut entry = shaft_entry::State {
+            displayed: before.entry.displayed,
+            ..original_entry
+        };
+        entry.fetched()?;
+        entry.show_affine();
+        Ok(Self {
+            room: Room {
+                entry,
+                tileset: before.tileset,
+                ..room
+            },
+            ..self
+        })
+    }
 }
 
 pub fn load(
