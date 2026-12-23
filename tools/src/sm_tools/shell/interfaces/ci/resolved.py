@@ -66,7 +66,7 @@ VISITOR: Final = (
     "::deserialize::__FieldVisitor as serde::de::Visitor<'de>>::visit_bool"
 )
 SERIALIZER: Final = (
-    "<&'e mut encode::Encoder<'o> as serde::Serializer>::serialize_bool"
+    "<&'e mut encode::Encoder as serde::Serializer>::serialize_bool"
 )
 
 
