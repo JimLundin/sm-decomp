@@ -25,27 +25,8 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
     let mut restored: Vec<((&str, u64), Run<'_>)> = Vec::new();
     let mut placement = Vec::new();
     let mut reach = Vec::new();
-    let checkpoints = [
-        (HALL, 222),
-        (HALL, 224),
-        (HALL, 225),
-        (HALL, 234),
-        (HALL, 235),
-        (HALL, 238),
-        (HALL, 239),
-        (HALL, 240),
-        (HALL, 241),
-        (HALL, 278),
-        (SHAFT, 0),
-        (SHAFT, 33),
-        (SHAFT, 34),
-        (SHAFT, 93),
-        (SHAFT, 94),
-        (SHAFT, 96),
-        (SHAFT, 162),
-        (SHAFT, 163),
-        (SHAFT, 164),
-    ];
+    let hall_checkpoints = [222, 224, 225, 234, 235, 238, 239, 240, 241, 278];
+    let shaft_checkpoints = [0, 33, 34, 93, 94, 96, 162, 163, 164];
 
     let mut suffix_cuts = 0_usize;
     for cut in start.saturating_add(1)..=SHAFT_START + 165 {
@@ -96,8 +77,13 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
         if place == (SHAFT, 163) {
             check_admission(&live);
         }
-        if let Some(&checkpoint) = checkpoints.iter().find(|&&checkpoint| checkpoint == place) {
-            restored.push((checkpoint, live.restore_room(cut)?));
+        let checkpoint_row = match row.as_str() {
+            HALL if hall_checkpoints.contains(&local) => Some(HALL),
+            SHAFT if shaft_checkpoints.contains(&local) => Some(SHAFT),
+            _ => None,
+        };
+        if let Some(origin) = checkpoint_row {
+            restored.push(((origin, local), live.restore_room(cut)?));
         }
         controller = controller.read(&current);
         previous = current;
@@ -105,7 +91,10 @@ fn shaft_actor_checkpoints_continue_from_the_live_return() -> Result<(), Outcome
 
     assert_eq!(placement, [HALL_START + 169]);
     assert_eq!(reach, [SHAFT_START + 164]);
-    assert_eq!(restored.len(), checkpoints.len());
+    assert_eq!(
+        restored.len(),
+        hall_checkpoints.len() + shaft_checkpoints.len()
+    );
     super::tests::diagnostic(format_args!(
         "SHAFT RESTORE {} checkpoints, {suffix_cuts} matching suffix cuts through shaft/165, placement hall/169, reach shaft/164",
         restored.len(),
