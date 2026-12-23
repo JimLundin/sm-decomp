@@ -717,8 +717,15 @@ fn check_constructed_release(run: &super::Run, cut: u64, input: super::front_end
     actor.carry.selection = selected;
     actor.samus.appearance.cannon = CannonDelay::new(2).unwrap();
     actor.shots.cooldown = ShotCooldown(2);
-    let mut expected = actor.samus.clone();
-    expected.appearance.cannon = CannonDelay::new(1).unwrap();
+    let base = actor.samus.clone();
+    let appearance = base.appearance;
+    let expected = player::State {
+        appearance: player::appearance::Appearance {
+            cannon: CannonDelay::new(1).unwrap(),
+            ..appearance
+        },
+        ..base
+    };
     let poses = actor.turns.poses;
     let stock = actors.entry.supplies.ammunition;
 

@@ -617,7 +617,7 @@ fn the_first_changed_boundary_precedes_a_later_stop() {
     };
     let listed = Listed::test_run(test_listing(0, stop), Vec::new());
     let run = listed.run.first().unwrap();
-    let mut played = Report {
+    let played = Report {
         row: run.row.clone(),
         start: 7,
         held: run.held,
@@ -629,17 +629,23 @@ fn the_first_changed_boundary_precedes_a_later_stop() {
     let same = review_run(&listed, run, Ok(played.clone()));
     assert_eq!(same.verdict, Verdict::Held);
     assert_eq!(same.first_deviation, None);
-    played.held = 1;
-    played.stop = Stop::At(Outcome::Unsupported {
-        cut: Some(9),
-        dependency: "wait".into(),
-    });
-    let later = review_run(&listed, run, Ok(played.clone()));
+    let stopped_later = Report {
+        held: 1,
+        stop: Stop::At(Outcome::Unsupported {
+            cut: Some(9),
+            dependency: "wait".into(),
+        }),
+        ..played
+    };
+    let later = review_run(&listed, run, Ok(stopped_later.clone()));
     assert_eq!(later.verdict, Verdict::Deviated);
     assert_eq!(later.first_deviation, Some(8));
-    played.held = 2;
-    played.stop = Stop::End;
-    let passed = review_run(&listed, run, Ok(played));
+    let reached_end = Report {
+        held: 2,
+        stop: Stop::End,
+        ..stopped_later
+    };
+    let passed = review_run(&listed, run, Ok(reached_end));
     assert_eq!(passed.verdict, Verdict::Deviated);
     assert_eq!(passed.first_deviation, Some(8));
 }
@@ -672,7 +678,7 @@ fn the_receipt_names_only_the_inputs_reported_by_this_run() {
         ]),
     );
     let run = listed.run.first().unwrap();
-    let mut played = Report {
+    let played = Report {
         row: run.row.clone(),
         start: run.start,
         held: run.held,
@@ -686,8 +692,11 @@ fn the_receipt_names_only_the_inputs_reported_by_this_run() {
     let wire = serialized_run(admitted);
     assert_eq!(wire.borrowed.unwrap(), ["reply"]);
     assert_eq!(wire.masked.unwrap(), ["palette"]);
-    played.borrowed = Vec::from(["unknown"]);
-    let other = review_run(&listed, run, Ok(played));
+    let unrelated = Report {
+        borrowed: Vec::from(["unknown"]),
+        ..played
+    };
+    let other = review_run(&listed, run, Ok(unrelated));
     assert_eq!(other.verdict, Verdict::Deviated);
     assert_eq!(other.unowned, ["unknown"]);
     assert_eq!(other.first_deviation, None);
@@ -968,9 +977,12 @@ pub(super) fn queued_audio(
             progress: SenderProgress::Ready,
         },
     );
-    let mut world = room.state().clone();
-    world.audio = Some(Box::new(audio));
-    let mut content = room.content().clone();
+    let starting_world = room.state().clone();
+    let world = game::State {
+        audio: Some(Box::new(audio)),
+        ..starting_world
+    };
+    let starting_content = room.content().clone();
     let bank = sound::EffectBank::new([sound::EffectBankRow::new(
         CueId::Land,
         SoundGroup::Contact,
@@ -978,7 +990,10 @@ pub(super) fn queued_audio(
         sound::CueAllowance::Six,
     )])
     .unwrap();
-    content.audio = Some(Box::new(game::production::audio::Content::silent(bank)));
+    let content = game::production::Content {
+        audio: Some(Box::new(game::production::audio::Content::silent(bank))),
+        ..starting_content
+    };
     (world, content)
 }
 
@@ -990,7 +1005,7 @@ pub(super) fn restored_shaft(
     use game::production::played::front_end::Cartridge;
     use game::production::{Production, SceneContent, ShaftAdmissionFault, System};
 
-    let (world, mut content, mut rules) = room_with_queue(run);
+    let (world, content, rules) = room_with_queue(run);
     let admit = |selection| {
         Production::admit_world(world.clone(), selection, content.clone(), rules.clone()).unwrap()
     };
@@ -1032,9 +1047,15 @@ pub(super) fn restored_shaft(
         panic!("missing shaft context at cut {cut}");
     };
     assert_eq!(&assets.departure, departure);
-    content.scene = Some(SceneContent::Escape(assets.clone()));
-    rules.played = None;
-    let resumed = Production::restore(&carried.save().unwrap(), content, rules)
+    let escape_content = game::production::Content {
+        scene: Some(SceneContent::Escape(assets.clone())),
+        ..content
+    };
+    let escape_rules = game::production::Rules {
+        played: None,
+        ..rules
+    };
+    let resumed = Production::restore(&carried.save().unwrap(), escape_content, escape_rules)
         .expect("shaft lost the expected audio content or camera rule");
     assert!(carried == resumed, "saved shaft changed at cut {cut}");
     resumed

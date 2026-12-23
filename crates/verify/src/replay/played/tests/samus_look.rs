@@ -355,12 +355,15 @@ fn check_oam(
     (base_span, mounted_span): (Range<usize>, Range<usize>),
 ) -> Result<(), Outcome> {
     let live = base.view()?;
-    let mut drawing = live
+    let current_drawing = live
         .state
         .samus
         .held()
         .body_drawing(live.state.camera.position(), None);
-    drawing.look = look(STANDING);
+    let drawing = player::appearance::BodyDrawing {
+        look: look(STANDING),
+        ..current_drawing
+    };
     let mut expected = NmiBatch {
         sprites: SlotsUsed::restore(Rules::REFERENCE, u16::try_from(base_span.start).unwrap())
             .unwrap(),
@@ -425,8 +428,15 @@ fn check_vram(
         "the held cut published Samus art"
     );
 
-    let mut expected = live_before.clone();
-    expected.batch.samus_tiles = expected_upload;
+    let before = live_before.clone();
+    let batch = before.batch;
+    let mut expected = Video {
+        batch: NmiBatch {
+            samus_tiles: expected_upload,
+            ..batch
+        },
+        ..before
+    };
     expected
         .transfer_samus_tiles(base.played.content().samus_uploads.as_ref().unwrap())
         .unwrap();
@@ -490,10 +500,9 @@ fn vram(video: &Video) -> &[u16] {
 }
 
 fn same_gameplay(base: &Run<'_>, other: &Run<'_>, cut: u64) {
-    let without_video = |run: &Run<'_>| {
-        let mut world = run.production.world().clone();
-        world.video = None;
-        world
+    let without_video = |run: &Run<'_>| game::State {
+        video: None,
+        ..run.production.world().clone()
     };
     assert!(
         without_video(base) == without_video(other),
