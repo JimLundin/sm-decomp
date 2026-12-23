@@ -78,6 +78,40 @@ fn the_parts_constructor_refuses_a_pointer_past_the_word_range() {
     assert_eq!(SamusTiles::new(Vec::new(), definitions), None);
 }
 
+struct TilePointers {
+    pose: u16,
+    frame: u16,
+    top: u16,
+    bottom: u16,
+}
+
+const EXPECTED_POINTERS: [TilePointers; 4] = [
+    TilePointers {
+        pose: 0x19,
+        frame: 0x0B,
+        top: 0xCD92,
+        bottom: 0xD270,
+    },
+    TilePointers {
+        pose: 0x1A,
+        frame: 0x0B,
+        top: 0xCD99,
+        bottom: 0xD277,
+    },
+    TilePointers {
+        pose: 0x81,
+        frame: 0x1B,
+        top: 0xCD92,
+        bottom: 0xD270,
+    },
+    TilePointers {
+        pose: 0x82,
+        frame: 0x1B,
+        top: 0xCD99,
+        bottom: 0xD277,
+    },
+];
+
 #[test]
 #[ignore = "requires the player's ROM"]
 fn the_tables_decode_as_the_bank_logs_say() {
@@ -123,13 +157,13 @@ fn the_tables_decode_as_the_bank_logs_say() {
             tile(0x9D, 0x8000, 0x80, 0x80)
         )
     );
-    let eligible = [
-        (0x19, 0x0B, 0xCD92, 0xD270),
-        (0x1A, 0x0B, 0xCD99, 0xD277),
-        (0x81, 0x1B, 0xCD92, 0xD270),
-        (0x82, 0x1B, 0xCD99, 0xD277),
-    ];
-    for (pose, frame, top, bottom) in eligible {
+    for TilePointers {
+        pose,
+        frame,
+        top,
+        bottom,
+    } in EXPECTED_POINTERS
+    {
         let listed = delays.of(PoseId(pose)).unwrap().len();
         assert!(usize::from(frame) < listed);
         let reached = tiles.frame(PoseId(pose), AnimationFrame(frame)).unwrap();
