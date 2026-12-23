@@ -41,9 +41,10 @@ pub(super) fn run(
         },
     );
     if matches!(run.ridley.phase, RidleyPhase::FakeRetreat) {
-        return Err(Fault::Actor(ActorFault::RIDLEY_GIVES_UP));
+        Err(Fault::Actor(ActorFault::RIDLEY_GIVES_UP))
+    } else {
+        Ok(run)
     }
-    Ok(run)
 }
 
 pub(super) fn show(

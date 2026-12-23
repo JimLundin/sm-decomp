@@ -99,13 +99,14 @@ impl QuietBeamWorld {
             || !dimensions.contains(&height)
             || expected != Some(cells.len())
         {
-            return Err(unsupported(Unsupported::BeamWorld));
+            Err(unsupported(Unsupported::BeamWorld))
+        } else {
+            Ok(Self {
+                width,
+                height,
+                cells: cells.to_vec(),
+            })
         }
-        Ok(Self {
-            width,
-            height,
-            cells: cells.to_vec(),
-        })
     }
 
     pub fn missile_point(
@@ -150,9 +151,10 @@ impl QuietBeamWorld {
         if room.0.x.checked_mul(BLOCKS_PER_SCREEN) != Some(self.width)
             || room.0.y.checked_mul(BLOCKS_PER_SCREEN) != Some(self.height)
         {
-            return Err(unsupported(Unsupported::BeamWorld));
+            Err(unsupported(Unsupported::BeamWorld))
+        } else {
+            Ok(())
         }
-        Ok(())
     }
 
     fn check_clearance(

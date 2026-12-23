@@ -172,9 +172,10 @@ impl State {
             || retired && !prepared && s.published.light != ScreenLight::BLACK
             || !Video::has_valid_image(video)
         {
-            return Err(Fault::State);
+            Err(Fault::State)
+        } else {
+            Ok(())
         }
-        Ok(())
     }
 
     pub fn advance(
@@ -314,7 +315,7 @@ impl Step<'_> {
     fn scene_cut(&mut self, part: Part) -> Vec<Request> {
         let mut counts = counts(*self.clock);
         let requests = scenes::blackout::advance(&mut self.state.owners.scene, &mut counts, part);
-        self.clock.finished_frames = counts.finished.0;
+        self.clock.finished_frames = counts.finished.completed();
         self.clock.count.0 = counts.status_bar_frames.0;
         requests
     }
@@ -436,7 +437,7 @@ impl Step<'_> {
         let inputs = CountdownInputs {
             runs: hud::runs(pass.countdown()),
             start: None,
-            finished: FinishedFrames(finished.0),
+            finished: FinishedFrames(finished.completed()),
         };
         Ok(o.countdown
             .play(inputs, hud::moved_by(mover))

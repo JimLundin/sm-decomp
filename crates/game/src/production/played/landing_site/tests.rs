@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    Area, AreaMaps, Bytes, Graphics, Loader, Phase, RandomSequence, ShadowTilemaps, State, Video,
+    Work,
+};
 use crate::state::video::{ColourWrite, FixedColour};
 use data::assets::art::{TILE_SIDE, Tile, TileSheet};
 use data::assets::landing_site::{BACKGROUND_TILES, OBJECT_TILES};
@@ -13,7 +16,7 @@ fn opening_landing_publishes_background_and_keeps_queued_colour_writes() {
         green: 3,
         blue: 4,
     };
-    video.committed.mode.0 = 0x17;
+    video.committed.mode = crate::state::video::BgMode(0x17);
     video
         .batch
         .registers

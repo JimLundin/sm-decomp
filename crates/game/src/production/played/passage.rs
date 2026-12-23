@@ -519,12 +519,13 @@ pub(crate) fn admit_blocks(
     if u16::from(blocks.cells.width()) != extent.blocks_across()
         || blocks.cells.cells().len() != extent.blocks()
     {
-        return Err(Fault::CameraTurn);
+        Err(Fault::CameraTurn)
+    } else {
+        blocks
+            .admit_scroll(content)
+            .map_err(tilemap::ScrollRefusal::Unsupported)
+            .map_err(Fault::Blocks)
     }
-    blocks
-        .admit_scroll(content)
-        .map_err(tilemap::ScrollRefusal::Unsupported)
-        .map_err(Fault::Blocks)
 }
 
 pub(super) struct Taken {

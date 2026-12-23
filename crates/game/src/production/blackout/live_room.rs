@@ -211,7 +211,9 @@ fn publish(
             return Err(Fault::Picture);
         }
     }
-    if (counts.finished.0, counts.status_bar_frames.0) != (clock.finished_frames, clock.count.0) {
+    if (counts.finished.completed(), counts.status_bar_frames.0)
+        != (clock.finished_frames, clock.count.0)
+    {
         return Err(Fault::State);
     }
     let publication = cut.publication;

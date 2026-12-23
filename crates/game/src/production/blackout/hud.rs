@@ -88,7 +88,7 @@ impl LockedHud {
             countdown: CountdownInputs {
                 runs: runs(bar.countdown),
                 start: None,
-                finished: FinishedFrames(bar.finished.0),
+                finished: FinishedFrames(bar.finished.completed()),
             },
         };
         let out = self

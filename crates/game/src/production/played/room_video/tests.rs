@@ -1,4 +1,8 @@
-use super::*;
+use super::{
+    BackScroll, BackgroundPicture, DoorEnemyTiles, EnemySheets, EnemyStaging, EnemyTilePatch,
+    Fault, PassagePublication, Platform, Room, RoomRegion, RoomTarget, RoomVideo, StandardGraphics,
+    StandardObjects, TileSheet, VramTransfer, place, room_region,
+};
 use crate::exact::enemy_tiles::{ENEMY_SHEET_BYTES, ENEMY_UPLOAD_BYTES};
 use crate::exact::vram_map::index;
 use crate::state::video::{Scroll, VramStep, VramWord};

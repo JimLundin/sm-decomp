@@ -48,9 +48,10 @@ impl MovementInputs {
 
 fn check_elevator(pose: Pose, elevator: ElevatorMotion) -> Result<(), ProductionFault> {
     if elevator.is_moving() && pose.facing == types::Facing::Screen {
-        return Err(ProductionFault::Unsupported(Unsupported::ElevatorBody));
+        Err(ProductionFault::Unsupported(Unsupported::ElevatorBody))
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 fn with_pose_content<R>(
