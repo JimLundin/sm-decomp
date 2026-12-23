@@ -39,6 +39,12 @@ macro_rules! held {
     };
 }
 
+#[derive(Clone, Copy)]
+struct PictureVideos<'a> {
+    produced: &'a RoomVideo,
+    held: &'a RoomVideo,
+}
+
 struct DrawComparison {
     native: SpritePicture,
     produced: SpritePicture,
@@ -47,7 +53,10 @@ struct DrawComparison {
 
 impl DrawComparison {
     fn at(
-        (room, prior): (&RoomVideo, &RoomVideo),
+        PictureVideos {
+            produced: room,
+            held: prior,
+        }: PictureVideos<'_>,
         turn: &Turn<'_>,
         lane: Lane,
     ) -> Result<Self, Outcome> {
@@ -71,20 +80,25 @@ impl DrawComparison {
         })
     }
 
-    fn compare(&self, cut: u64, field: &str, slots: Span) -> Result<OamPair, Outcome> {
+    fn compare(
+        &self,
+        cut: u64,
+        field: &str,
+        slots: Span,
+    ) -> Result<PictureRead<Observation>, Outcome> {
         let expected = selected_draws(&self.native, slots.clone())?;
         let actual = selected_draws(&self.produced, slots.clone())?;
         held!(cut, field, expected == actual)?;
-        Ok((
-            Observation {
+        Ok(PictureRead {
+            native: Observation {
                 field: field.into(),
                 bytes: expected,
             },
-            Observation {
+            held: Observation {
                 field: field.into(),
                 bytes: selected_draws(&self.held, slots)?,
             },
-        ))
+        })
     }
 }
 
@@ -173,21 +187,21 @@ impl<'a> Selection<'a> {
 }
 
 fn picture(
-    (room, prior): (&RoomVideo, &RoomVideo),
+    videos: PictureVideos<'_>,
     turn: &Turn<'_>,
     selected: &Selection<'_>,
     retained: usize,
-) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+) -> Result<PictureRead<Vec<Observation>>, Outcome> {
     let &Turn { current, cut, .. } = turn;
-    let video = &room.video;
+    let video = &videos.produced.video;
     let pending = |name: &str, slots: Span| {
-        DrawComparison::at((room, prior), turn, Lane::Prepared)?.compare(cut, name, slots)
+        DrawComparison::at(videos, turn, Lane::Prepared)?.compare(cut, name, slots)
     };
     let published = |name: &str, slots: Span| {
-        DrawComparison::at((room, prior), turn, Lane::Published)?.compare(cut, name, slots)
+        DrawComparison::at(videos, turn, Lane::Published)?.compare(cut, name, slots)
     };
     let prefix = usize::from(selected.prepared_prefix);
-    Ok(match selected.writer {
+    let observations = match selected.writer {
         Some(Picture::Prepare) => {
             held!(
                 cut,
@@ -237,20 +251,26 @@ fn picture(
             observations
         }
         _ => Vec::new(),
-    }
-    .into_iter()
-    .unzip())
+    };
+    let (native, held) = observations
+        .into_iter()
+        .map(|read| (read.native, read.held))
+        .unzip();
+    Ok(PictureRead { native, held })
 }
 
-type OamPair = (Observation, Observation);
+struct PictureRead<T> {
+    native: T,
+    held: T,
+}
 type Span = core::ops::Range<usize>;
 
 fn locked_picture(
     prefix: usize,
     retained: usize,
-    pending: impl Fn(&str, Span) -> Result<OamPair, Outcome>,
-    published: impl Fn(&str, Span) -> Result<OamPair, Outcome>,
-) -> Result<Vec<OamPair>, Outcome> {
+    pending: impl Fn(&str, Span) -> Result<PictureRead<Observation>, Outcome>,
+    published: impl Fn(&str, Span) -> Result<PictureRead<Observation>, Outcome>,
+) -> Result<Vec<PictureRead<Observation>>, Outcome> {
     let mut observations = Vec::from([
         pending("shaft-picture.pending-locked-prefix", 0..prefix)?,
         published("shaft-picture.published-locked-prefix", 0..prefix)?,
@@ -307,12 +327,25 @@ pub(in crate::replay::played) fn check_vent_offers(
     )
 }
 
+struct HeldHall<'a> {
+    video: &'a RoomVideo,
+    station: &'a station::State,
+}
+
 fn check_hall_publication(
-    (before, previous_station): (&RoomVideo, &station::State),
+    HeldHall {
+        video: before,
+        station: previous_station,
+    }: HeldHall<'_>,
     after: &Run<'_>,
-    (cut, record): (u64, &FrameRecord),
+    turn: &Turn<'_>,
     writer: Option<&Picture>,
 ) -> Result<(), Outcome> {
+    let &Turn {
+        current: record,
+        cut,
+        ..
+    } = turn;
     let previous = &before.video;
     let room = after.view()?.video;
     let video = &room.video;
@@ -432,9 +465,12 @@ pub(crate) fn run(
         }
         let selected = Selection::at(run.witnesses, &turn)?;
         check_hall_publication(
-            (restored.view()?.video, &restored.view()?.state.station),
+            HeldHall {
+                video: restored.view()?.video,
+                station: &restored.view()?.state.station,
+            },
             run,
-            (cut, current),
+            &turn,
             selected.writer,
         )?;
         if matches!(
@@ -452,8 +488,14 @@ pub(crate) fn run(
             &restored.played.content().overlay_program,
             None,
         )?);
-        let (mut outputs, held_picture) = picture(
-            (run.view()?.video, restored.view()?.video),
+        let PictureRead {
+            native: mut outputs,
+            held: held_picture,
+        } = picture(
+            PictureVideos {
+                produced: run.view()?.video,
+                held: restored.view()?.video,
+            },
             &turn,
             &selected,
             retained,

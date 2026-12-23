@@ -263,9 +263,27 @@ fn carried_shaft_gameplay_pairs_the_admitted_turns() -> Result<(), Outcome> {
         let _ = turn.fields(&mut run)?;
         if let Some((video, station)) = prior {
             let selected = Selection::at(run.witnesses, &turn)?;
-            check_hall_publication((&video, &station), &run, (cut, &current), selected.writer)?;
+            check_hall_publication(
+                super::HeldHall {
+                    video: &video,
+                    station: &station,
+                },
+                &run,
+                &turn,
+                selected.writer,
+            )?;
             let retained = usize::from(run.witnesses.shaft()?.locked_prefix);
-            let (physical, _) = picture((run.view()?.video, &video), &turn, &selected, retained)?;
+            let super::PictureRead {
+                native: physical, ..
+            } = picture(
+                super::PictureVideos {
+                    produced: run.view()?.video,
+                    held: &video,
+                },
+                &turn,
+                &selected,
+                retained,
+            )?;
             checked_pictures = checked_pictures.saturating_add(physical.len());
         }
         if cut == 224 {

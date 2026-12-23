@@ -41,11 +41,16 @@ fn locked_vent_picture_ignores_a_hidden_tail_but_checks_a_shown_piece() -> Resul
         .unwrap();
     let span = START..hidden.saturating_add(1);
     let compare = |candidate: &RoomVideo| {
-        DrawComparison::at((candidate, prior.view()?.video), &turn, Lane::Published)?.compare(
-            CUT,
-            FIELD,
-            span.clone(),
-        )
+        DrawComparison::at(
+            PictureVideos {
+                produced: candidate,
+                held: prior.view()?.video,
+            },
+            &turn,
+            Lane::Published,
+        )?
+        .compare(CUT, FIELD, span.clone())
+        .map(|read| (read.native, read.held))
     };
     let baseline = compare(video)?;
     let mut mutated = video.clone();
