@@ -1510,36 +1510,30 @@ fn plan_of(content: &LoaderContent, destination: RoomVersion) -> &VersionPlan {
         .unwrap()
 }
 
-fn glow_run(family: FamilyName) -> Option<ColourRun> {
-    let (over, name) = match family {
-        FamilyName::Vent => ("VentOwner", "VentGlow"),
-        FamilyName::Lamp => ("LampOwner", "LampGlow"),
-        FamilyName::Flare => (STRAY_OWNER, "FlareGlow"),
-        FamilyName::Drone | FamilyName::Hatch | FamilyName::Crawler | FamilyName::Wisp => {
-            return None;
-        }
-    };
-    Some(ColourRun {
-        over: owner(over),
-        colours: glow(name),
-    })
-}
-
 fn families_answer(population: &Population, music: Vec<MusicRequest>) -> Option<PopulationReply> {
     let mut draws = 0;
     let mut colours = Vec::new();
     for entry in &population.entries {
-        let family = FamilyName::of(entry.family);
-        match family {
+        let run = match FamilyName::of(entry.family) {
             FamilyName::Wisp => return None,
-            FamilyName::Vent => draws = u16::saturating_add(draws, 1),
-            FamilyName::Drone
-            | FamilyName::Hatch
-            | FamilyName::Lamp
-            | FamilyName::Crawler
-            | FamilyName::Flare => {}
-        }
-        colours.extend(glow_run(family));
+            FamilyName::Vent => {
+                draws = u16::saturating_add(draws, 1);
+                Some(ColourRun {
+                    over: owner("VentOwner"),
+                    colours: glow("VentGlow"),
+                })
+            }
+            FamilyName::Lamp => Some(ColourRun {
+                over: owner("LampOwner"),
+                colours: glow("LampGlow"),
+            }),
+            FamilyName::Flare => Some(ColourRun {
+                over: owner(STRAY_OWNER),
+                colours: glow("FlareGlow"),
+            }),
+            FamilyName::Drone | FamilyName::Hatch | FamilyName::Crawler => None,
+        };
+        colours.extend(run);
     }
     Some(PopulationReply {
         colours,
