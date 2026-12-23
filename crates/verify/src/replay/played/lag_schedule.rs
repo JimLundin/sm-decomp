@@ -3,7 +3,6 @@ use crate::source;
 use oracle_record::cache::CutKind;
 use oracle_record::{ApuAccessKind, Cut, FrameRecord, Nmi, NmiKind};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 pub const ROW: &str = "any-power-on";
 pub const LAST: u64 = 15_196;
@@ -273,9 +272,8 @@ fn ordered_cuts(frames: impl IntoIterator<Item = u64>) -> bool {
 
 pub fn census(sources: &Sources) -> Result<Schedule, Outcome> {
     let lock = read_lock(sources)?;
-    let mut work = BTreeMap::new();
     let mut played = super::open_rows(sources, &lock, ROW)?;
-    played.collect_lag_work(&mut work);
+    played.collect_lag_work();
     let report = super::power_on::play(&mut played, &sources.rom, ROW, 0..=LAST)?;
     if let super::Stop::At(outcome) = report.stop {
         return Err(outcome);
@@ -296,8 +294,8 @@ pub fn census(sources: &Sources) -> Result<Schedule, Outcome> {
                 phase: Phase::observed(&current, &row, frame)?,
                 wait,
                 observed_work: ObservedWork::read(&current),
-                model_work: work
-                    .remove(&frame)
+                model_work: played
+                    .take_lag_work(frame)
                     .ok_or_else(|| data_failure(Some(frame), "lag census production work"))?,
             });
         }

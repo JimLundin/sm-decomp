@@ -62,7 +62,9 @@ fn reach(lock: &Lock, seeds: &mut Seeds, row: &Row, wanted: u64) -> Result<u64, 
     let mut cuts = row.frames.count();
     let mut last = row;
     while cuts <= wanted
-        && let Some(next) = seeds.following(lock, last)?
+        && let Some(next) = seeds
+            .following(lock, last)?
+            .and_then(|index| lock.rows.get(index))
     {
         cuts = cuts.saturating_add(next.frames.count());
         last = next;

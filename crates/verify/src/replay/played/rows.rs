@@ -10,14 +10,14 @@ use std::{collections::BTreeMap, path::Path};
 use super::lag_schedule::{ModelWork, Schedule};
 
 #[derive(Clone, Copy)]
-struct ReachedRow<'a> {
+struct ReachedRow {
     first: u64,
-    row: &'a Row,
+    index: usize,
 }
 
-impl ReachedRow<'_> {
-    const fn end(self) -> u64 {
-        self.first.saturating_add(self.row.frames.count())
+impl ReachedRow {
+    const fn end(self, row: &Row) -> u64 {
+        self.first.saturating_add(row.frames.count())
     }
 }
 
@@ -31,23 +31,27 @@ struct Chain<'a> {
     lock: &'a Lock,
     root: &'a Path,
     seeds: seeds::Seeds<'a>,
-    reached: Vec<ReachedRow<'a>>,
+    reached: Vec<ReachedRow>,
 }
 
 impl<'a> Chain<'a> {
     fn new(lock: &'a Lock, root: &'a Path, row: &str) -> Result<Self, Outcome> {
-        let locked_row = lock
-            .row(&RowId(row.to_owned()))
+        let id = RowId(row.to_owned());
+        let index = lock
+            .rows
+            .iter()
+            .position(|candidate| candidate.id == id)
             .ok_or_else(|| data_failure(None, "played lock row"))?;
         Ok(Self {
             lock,
             root,
             seeds: seeds::Seeds::new(root),
-            reached: Vec::from([ReachedRow {
-                first: 0,
-                row: locked_row,
-            }]),
+            reached: Vec::from([ReachedRow { first: 0, index }]),
         })
+    }
+
+    fn locked(&self, reached: &ReachedRow) -> Option<&'a Row> {
+        self.lock.rows.get(reached.index)
     }
 
     fn place(&mut self, cut: u64) -> Result<RowPosition, Outcome> {
@@ -56,17 +60,23 @@ impl<'a> Chain<'a> {
             .last()
             .copied()
             .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
-        while cut >= current.end() {
+        let mut row = self
+            .locked(&current)
+            .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
+        while cut >= current.end(row) {
             let following = self
                 .seeds
-                .following(self.lock, current.row)
+                .following(self.lock, row)
                 .map_err(|_| data_failure(Some(cut), "played seed frames"))?
                 .ok_or_else(|| data_failure(Some(cut), "played row continuing the last row"))?;
             current = ReachedRow {
-                first: current.end(),
-                row: following,
+                first: current.end(row),
+                index: following,
             };
             self.reached.push(current);
+            row = self
+                .locked(&current)
+                .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
         }
         let own = cut
             .checked_sub(current.first)
@@ -87,7 +97,7 @@ pub(crate) struct Rows<'a> {
     masked: Vec<&'static str>,
     checkpoint_next: Option<u64>,
     lag_schedule: Option<&'a Schedule>,
-    lag_work: Option<&'a mut BTreeMap<u64, ModelWork>>,
+    lag_work: Option<BTreeMap<u64, ModelWork>>,
     #[cfg(test)]
     pub(crate) clock_cuts: Vec<u64>,
     #[cfg(test)]
@@ -300,8 +310,12 @@ impl<'a> Rows<'a> {
         self.lag_schedule = Some(schedule);
     }
 
-    pub(super) const fn collect_lag_work(&mut self, work: &'a mut BTreeMap<u64, ModelWork>) {
-        self.lag_work = Some(work);
+    pub(super) fn collect_lag_work(&mut self) {
+        self.lag_work = Some(BTreeMap::new());
+    }
+
+    pub(super) fn take_lag_work(&mut self, cut: u64) -> Option<ModelWork> {
+        self.lag_work.as_mut()?.remove(&cut)
     }
 
     pub(super) fn lag_work(&mut self, frame: u64, record: &FrameRecord, work: ModelWork) {
@@ -323,7 +337,13 @@ impl<'a> Rows<'a> {
             None => self
                 .witnesses()?
                 .front_end()?
-                .extra_finished(start.row.id.as_str())
+                .extra_finished(
+                    self.chain
+                        .locked(start)
+                        .ok_or_else(|| data_failure(None, "missing starting row"))?
+                        .id
+                        .as_str(),
+                )
                 .to_vec(),
         })
     }
@@ -346,7 +366,11 @@ impl<'a> Rows<'a> {
             .reached
             .get(place)
             .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
-        Ok((reached.row.id.as_str().to_owned(), own))
+        let row = self
+            .chain
+            .locked(reached)
+            .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
+        Ok((row.id.as_str().to_owned(), own))
     }
 
     pub(crate) fn joined(
@@ -385,12 +409,16 @@ impl<'a> Rows<'a> {
             local: own,
         } = self.chain.place(cut)?;
         for pending in self.opened.len()..=place {
-            let &ReachedRow { first, row } = self
+            let reached = self
                 .chain
                 .reached
                 .get(pending)
                 .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
-            let join = self.opened.last().map(|_| first);
+            let row = self
+                .chain
+                .locked(reached)
+                .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
+            let join = self.opened.last().map(|_| reached.first);
             self.opened
                 .push(Cache::open(self.cache, row).map_err(cache_failure(join))?);
         }

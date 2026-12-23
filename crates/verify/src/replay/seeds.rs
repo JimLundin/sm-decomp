@@ -50,34 +50,31 @@ impl<'a> Seeds<'a> {
         }
     }
 
-    pub(crate) fn following<'l>(
-        &mut self,
-        lock: &'l Lock,
-        row: &Row,
-    ) -> Result<Option<&'l Row>, String> {
+    pub(super) fn following(&mut self, lock: &Lock, row: &Row) -> Result<Option<usize>, String> {
         let played = row_movie(row);
         let next = self.first_frame(row)?.saturating_add(row.frames.count());
         let mut following = lock
             .rows
             .iter()
-            .filter_map(|candidate| seed_in_movie(candidate, played))
-            .filter_map(
-                |(candidate, capture, index)| match self.find_frame(capture, index) {
-                    Ok(Some(frame)) if frame == next => Some(Ok(candidate)),
+            .enumerate()
+            .filter_map(|(ordinal, candidate)| {
+                let (_, capture, index) = seed_in_movie(candidate, played)?;
+                match self.find_frame(capture, index) {
+                    Ok(Some(frame)) if frame == next => Some(Ok((ordinal, candidate))),
                     Ok(_) => None,
                     Err(fault) => Some(Err(fault)),
-                },
-            );
+                }
+            });
         let found = following.next().transpose()?;
-        if let Some(first) = found
-            && let Some(second) = following.next().transpose()?
+        if let Some((_, first)) = found
+            && let Some((_, second)) = following.next().transpose()?
         {
             return Err(format!(
                 "two rows follow {}: {} and {}",
                 row.id, first.id, second.id
             ));
         }
-        Ok(found)
+        Ok(found.map(|(ordinal, _)| ordinal))
     }
 }
 
