@@ -17,7 +17,7 @@ fn named_case(packet: &Path, id: &str) -> crate::replay::index::Case {
     let mut case = index
         .cases
         .into_iter()
-        .find(|case| case.id.0 == id)
+        .find(|case| case.id.as_str() == id)
         .unwrap();
     assert!(matches!(case.start, Start::NativeOpportunity { .. }));
     if let Start::NativeOpportunity { path, .. } = &mut case.start {

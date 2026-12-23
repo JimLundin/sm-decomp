@@ -74,7 +74,7 @@ pub(crate) fn opening_work(record: &FrameRecord) -> Result<Bytes, Outcome> {
 
 pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     let window = case.cache_window()?;
-    let first = *window.cuts.start();
+    let &first = window.cuts.start();
     let lock = super::read_lock(sources)?;
     let mut rows = open_rows(sources, &lock, window.row)?;
     let (world, last) = carry_flight(sources, &mut rows, window.origin)?;

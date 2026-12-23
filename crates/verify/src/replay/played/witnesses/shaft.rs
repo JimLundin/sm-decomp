@@ -77,9 +77,9 @@ impl Shaft {
         }
     }
 
-    pub(crate) fn valid(&self) -> bool {
+    pub(crate) fn is_valid(&self) -> bool {
         let fade = &self.return_fade;
-        self.entry.valid()
+        self.entry.is_valid()
             && self.entry.covers(
                 &self.entry.row,
                 self.background.effects_from,
@@ -97,8 +97,8 @@ impl Shaft {
                 .interrupted_shadow
                 .windows(2)
                 .all(|pair| matches!(pair, [a, b] if a < b))
-            && self.hall.valid()
-            && self.elevator.valid()
+            && self.hall.is_valid()
+            && self.elevator.is_valid()
             && !self.hall.overlaps(&self.elevator)
             && self
                 .elevator
@@ -110,7 +110,7 @@ impl Shaft {
             && !self.sound.is_empty()
             && self.sound.iter().enumerate().all(|(index, trace)| {
                 let w = &trace.window;
-                w.valid()
+                w.is_valid()
                     && self.permits(trace)
                     && self
                         .sound
@@ -126,7 +126,7 @@ impl Shaft {
                         .windows(2)
                         .all(|pair| matches!(pair, [[_, last], [next, _]] if last < next))
             })
-            && fade.window.valid()
+            && fade.window.is_valid()
             && fade.window.first > 0
             && fade
                 .window

@@ -38,7 +38,15 @@ fn shaft_bg2_scroll_reaches_the_station_and_flight() {
     shaft_video.batch.registers.scroll[1] = video.batch.registers.scroll[1];
     let mut movie = open_rows(&sources, &lock, "any-power-on").unwrap();
     assert_eq!(
-        super::through_shaft((shaft, assets), &mut movie, (prepared, 13_312..=15_196),).unwrap(),
+        super::through_shaft(
+            (shaft, assets),
+            &mut movie,
+            super::SeededCuts {
+                seed: prepared,
+                cuts: 13_312..=15_196
+            },
+        )
+        .unwrap(),
         (1885, Stop::End)
     );
     let mut flight = open_rows(&sources, &lock, "chain-any-0011-DF45").unwrap();
@@ -58,8 +66,15 @@ fn owned_shaft_uses_the_existing_movie_coordinates() {
     );
     let previous = rows.record(13_311).unwrap();
     let (shaft, assets) = super::shaft::seed(&sources.rom, &previous).unwrap();
-    let (held, stop) =
-        super::through_shaft((shaft, assets), &mut rows, (previous, 13_312..=15_197)).unwrap();
+    let (held, stop) = super::through_shaft(
+        (shaft, assets),
+        &mut rows,
+        super::SeededCuts {
+            seed: previous,
+            cuts: 13_312..=15_197,
+        },
+    )
+    .unwrap();
     assert_eq!(held, 1885);
     assert!(matches!(
         stop,

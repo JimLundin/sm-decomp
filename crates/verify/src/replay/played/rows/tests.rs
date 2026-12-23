@@ -111,7 +111,7 @@ fn a_broken_continuation_reports_the_run_cut_instead_of_the_local_frame() {
     let following = lock.row(&RowId("any-intro-0568".into())).unwrap();
     let cache = std::env::temp_dir().join(format!("played-continuation-{}", std::process::id()));
     std::fs::create_dir(&cache).unwrap();
-    let mut rows = Rows::open(&lock, root, &cache, &opening.id.0).unwrap();
+    let mut rows = Rows::open(&lock, root, &cache, opening.id.as_str()).unwrap();
     let join = opening.frames.count();
     let local_request = 2;
     let request = join.checked_add(local_request).unwrap();

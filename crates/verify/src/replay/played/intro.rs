@@ -324,8 +324,8 @@ pub(crate) fn play(
     part: Part,
     Origin { row, span, seed }: Origin<'_>,
 ) -> Result<Report, Outcome> {
-    let start = *span.start();
-    let end = *span.end();
+    let &start = span.start();
+    let &end = span.end();
     let Scenes {
         content,
         mut reading,
@@ -434,7 +434,7 @@ fn through(
     };
     let mut previous = seed.clone();
     let mut began = seed;
-    let end = *cuts.end();
+    let &end = cuts.end();
     for cut in cuts {
         let current = rows.record(cut)?;
         if current.video_frame != previous.video_frame.wrapping_add(1) {
@@ -491,8 +491,15 @@ fn through(
                 input: last_input,
             };
             let next = checkpoint.continue_flight(journey, cut)?;
-            let (more, stop) =
-                super::flight::through(next, rows, rom, (current, cut.saturating_add(1)..=end))?;
+            let (more, stop) = super::flight::through(
+                next,
+                rows,
+                rom,
+                super::rows::SeededCuts {
+                    seed: current,
+                    cuts: cut.saturating_add(1)..=end,
+                },
+            )?;
             return Ok((held.saturating_add(1).saturating_add(more), stop));
         }
         held = held.saturating_add(1);

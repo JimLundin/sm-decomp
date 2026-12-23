@@ -15,7 +15,7 @@ fn missing_native_data_fails_before_any_cut_is_credited() {
     let case = index
         .cases
         .iter()
-        .find(|case| case.id.0 == "audio/native-control")
+        .find(|case| case.id.as_str() == "audio/native-control")
         .unwrap();
     let result = run(case, &Sources::default());
     assert!(matches!(result.outcome, Outcome::DataFailure { .. }));
@@ -45,7 +45,7 @@ fn native_control_production_receipt() {
     let case = index
         .cases
         .iter()
-        .find(|case| case.id.0 == "audio/native-control")
+        .find(|case| case.id.as_str() == "audio/native-control")
         .unwrap();
     let native = std::env::var_os("SM_AUDIO_NATIVE")
         .map(std::path::PathBuf::from)
@@ -75,7 +75,11 @@ fn native_control_production_receipt() {
 fn indexed_recorded_case_receipt() {
     let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
     let id = std::env::var("SM_REPLAY_CASE").expect("set SM_REPLAY_CASE to an indexed capture");
-    let case = index.cases.iter().find(|case| case.id.0 == id).unwrap();
+    let case = index
+        .cases
+        .iter()
+        .find(|case| case.id.as_str() == id)
+        .unwrap();
     let path = |name| {
         std::env::var_os(name)
             .map(std::path::PathBuf::from)

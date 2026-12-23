@@ -29,7 +29,7 @@ pub(crate) struct ObservedCut {
 }
 
 impl ObservedCut {
-    fn valid(&self, case: &Case) -> bool {
+    fn is_valid(&self, case: &Case) -> bool {
         self.row == case.row
             && self.cut > 0
             && super::index::valid_hash(&self.preceding_wram_sha256)
@@ -65,18 +65,18 @@ impl Witness {
             Self::WallCells {
                 source, reached, ..
             } => {
-                source.valid(case)
+                source.is_valid(case)
                     && case.expectations.output_cut == Some(source.cut)
                     && !reached.is_empty()
                     && reached.iter().copied().all(projectable_cell)
             }
             Self::CameraFollow { source } => {
-                source.valid(case)
+                source.is_valid(case)
                     && case.end.cut_inclusive == source.cut
                     && case.first_cut() == Some(source.cut)
             }
             Self::DoorVisits { inputs, actors } => {
-                inputs.valid() && super::shot_drawing::valid_slots(actors)
+                inputs.is_valid() && super::shot_drawing::valid_slots(actors)
             }
         }
     }
@@ -230,7 +230,7 @@ fn weapons_recipe(
         )
     } else {
         let window = case.cache_window()?;
-        let first = *window.cuts.start();
+        let &first = window.cuts.start();
         let Some(Witness::DoorVisits { inputs, actors }) = case.ordinary_witness() else {
             return Err(data_failure(None, "ordinary door visit source"));
         };

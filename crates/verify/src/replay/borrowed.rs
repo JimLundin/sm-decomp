@@ -200,7 +200,7 @@ impl Operation {
     }
 }
 
-pub(crate) fn valid(case: &Case) -> bool {
+pub(crate) fn is_valid(case: &Case) -> bool {
     let origins = escape::Origin::candidates(case);
     if origins.is_empty() {
         valid_for(case, None)

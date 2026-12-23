@@ -782,7 +782,7 @@ pub(crate) fn expected(wram: &[u8], content: &RidleyContent) -> Result<Vec<Obser
     let slot = slot(wram)?;
     let placed = Placement::of(slot.as_ref()).observation()?;
     let Some(index) = slot else {
-        return Ok(vec![placed]);
+        return Ok(Vec::from([placed]));
     };
     let cut = Cut::read(wram, index)?;
     let seen = presentation(wram, index, cut.phase, content)?;
@@ -802,7 +802,7 @@ pub(crate) fn actual(
 ) -> Result<Vec<Observation>, Outcome> {
     let placed = Placement::of(ridley).observation()?;
     let Some(actor) = ridley else {
-        return Ok(vec![placed]);
+        return Ok(Vec::from([placed]));
     };
     let picture = actor.picture.and_then(|picture| {
         let (figure, runs) = content

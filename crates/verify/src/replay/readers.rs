@@ -446,7 +446,7 @@ fn read_audio_cut(tape: &audio::ExpectedTape, cut: u64) -> Result<ExpectedCut, O
 
 #[test]
 fn recorded_cuts_preserve_the_requested_position_on_both_sides_of_the_tape() {
-    let tape = CutTape::new(8, vec![23, 42]);
+    let tape = CutTape::new(8, Vec::from([23, 42]));
     for cut in [7, 10, u64::MAX] {
         assert_eq!(
             tape.at(cut),

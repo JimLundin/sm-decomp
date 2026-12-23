@@ -11,6 +11,12 @@ use std::ops::Range;
 use types::program::{At, Cursor, clip};
 
 mod clock;
+
+#[derive(Default)]
+pub(super) struct ClockObservations {
+    pub(super) expected: Vec<Observation>,
+    pub(super) actual: Vec<Observation>,
+}
 mod sign;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -148,20 +154,20 @@ impl Picture {
         &mut self,
         frame: &Frame<'_>,
         room_video: &played::room_video::RoomVideo,
-    ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+    ) -> Result<ClockObservations, Outcome> {
         let record = frame.current;
         let hud::Countdown::Begun(countdown) = crate::replay::hud::countdown_origin(&record.wram)?
         else {
             self.last_clock.clear();
-            return Ok((Vec::new(), Vec::new()));
+            return Ok(ClockObservations::default());
         };
-        let (expected, actual) = clock::fields(
+        let observations = clock::fields(
             record,
             room_video,
             (countdown, frame.passing.timing.publishes),
         )?;
-        self.last_clock.clone_from(&actual);
-        Ok((expected, actual))
+        self.last_clock.clone_from(&observations.actual);
+        Ok(observations)
     }
 }
 

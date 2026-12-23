@@ -72,7 +72,7 @@ pub(crate) enum Join {
 }
 
 impl Join {
-    pub(crate) fn valid(&self, case: &Case) -> bool {
+    pub(crate) fn is_valid(&self, case: &Case) -> bool {
         let Some(first) = case.first_cut() else {
             return false;
         };
@@ -115,7 +115,7 @@ pub(crate) fn origin<'a>(
     case: &Case,
     sources: &'a Sources,
     lock: &'a Lock,
-) -> Result<(Rows<'a>, FrameRecord), Outcome> {
+) -> Result<RecordedRun<'a>, Outcome> {
     let Start::CacheCut { frame } = case.start else {
         return Err(data_failure(None, "intro cache origin"));
     };
@@ -127,14 +127,14 @@ fn source<'a>(
     frame: u64,
     sources: &'a Sources,
     lock: &'a Lock,
-) -> Result<(Rows<'a>, FrameRecord), Outcome> {
+) -> Result<RecordedRun<'a>, Outcome> {
     let mut rows = super::played::open_rows(sources, lock, id)?;
     let (row, local) = rows.place(frame)?;
     if row != id || local != frame {
         return Err(data_failure(Some(frame), "intro seed row coordinate"));
     }
     let seed = rows.record(frame)?;
-    Ok((rows, seed))
+    Ok(RecordedRun { rows, seed })
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
@@ -150,17 +150,17 @@ impl RecordCut {
         first: SegmentStart<'_>,
         sources: &'a Sources,
         lock: &'a Lock,
-    ) -> Result<(Rows<'a>, FrameRecord), Outcome> {
-        let (mut rows, handoff) = source(&self.row, self.cut, sources, lock)?;
+    ) -> Result<RecordedRun<'a>, Outcome> {
+        let mut records = source(&self.row, self.cut, sources, lock)?;
         let successor = self
             .cut
             .checked_add(1)
             .ok_or_else(|| data_failure(Some(first.cut), "intro handoff successor"))?;
-        let (row, frame) = rows.place(successor)?;
+        let (row, frame) = records.rows.place(successor)?;
         if row != first.row || frame != first.cut {
             Err(data_failure(Some(first.cut), "intro handoff predecessor"))
         } else {
-            Ok((rows, handoff))
+            Ok(records)
         }
     }
 }

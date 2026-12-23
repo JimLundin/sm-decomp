@@ -359,7 +359,7 @@ impl SpriteTile {
         tile: &'a data::assets::art::Tile,
     ) -> impl Iterator<Item = ([u8; 2], u8)> + 'a {
         let [_, _, columns, rows] = self.coverage();
-        let (flip_x, flip_y) = (self.flip_x, self.flip_y);
+        let &Self { flip_x, flip_y, .. } = self;
         (0..TILE_PIXELS)
             .filter(move |y| rows & (1 << y) != 0)
             .flat_map(move |y| (0..TILE_PIXELS).map(move |x| [x, y]))

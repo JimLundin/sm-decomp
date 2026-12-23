@@ -19,7 +19,7 @@ pub(crate) struct PassageTiming {
 }
 
 impl PassageTiming {
-    pub(super) fn valid(&self) -> bool {
+    pub(super) fn is_valid(&self) -> bool {
         self.room_set > 0
             && self.room_set <= self.population
             && self.population <= self.ready

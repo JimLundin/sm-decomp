@@ -24,9 +24,10 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     let lock = super::read_lock(sources)?;
     let rom = super::cartridge::open(&sources.rom)?;
     let assets = super::cartridge::from_rom(&rom)?;
-    let (mut rows, prior) = intro_sources::origin(case, sources, &lock)?;
+    let mut records = intro_sources::origin(case, sources, &lock)?;
+    let prior = &records.seed;
     let window = case.cache_window()?;
-    let first = *window.cuts.start();
+    let &first = window.cuts.start();
     let origin = window.origin;
     if super::played::intro::intro_mode(&prior.wram)?.is_none()
         || Phase::native(&prior.wram)? != Phase::Off
@@ -45,12 +46,12 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
         .map_err(|_| data_failure(Some(origin), "playback timeline"))?;
     let production = admit_playback(playback)
         .map_err(|_| data_failure(Some(origin), "playback origin admission"))?;
-    rows.require_watch(SAMUS_POSE_UPDATE);
+    records.rows.require_watch(SAMUS_POSE_UPDATE);
     let native = NativeTimelines::read(rom.lorom())?;
     let mut inputs = Vec::new();
     let mut expected = Vec::new();
     intro_sources::visit(
-        intro_sources::RecordedRun { rows, seed: prior },
+        records,
         segments,
         window.cuts.clone(),
         |_, previous, current| {
@@ -510,9 +511,9 @@ fn holding_a_started_scene_keeps_its_phase_without_reissuing_the_handoff() {
     };
     let mut production = admit_playback(
         data::assets::playback::ScenePad {
-            battle: vec![walking],
-            approach: vec![walking],
-            watch: vec![walking],
+            battle: Vec::from([walking]),
+            approach: Vec::from([walking]),
+            watch: Vec::from([walking]),
         }
         .try_into()
         .unwrap(),
@@ -522,7 +523,7 @@ fn holding_a_started_scene_keeps_its_phase_without_reissuing_the_handoff() {
         start: Some(SceneStart::Battle),
         actor: None,
     };
-    let mut inputs = InputReader::Playback(CutTape::new(1, vec![cut]));
+    let mut inputs = InputReader::Playback(CutTape::new(1, Vec::from([cut])));
     let output = inputs.advance(&mut production, 1).unwrap();
     let mut reader = ActualReader::Playback;
     let started = reader

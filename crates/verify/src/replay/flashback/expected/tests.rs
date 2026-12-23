@@ -40,7 +40,7 @@ fn played_through(sources: &Sources, stop: u64) -> Vec<Observation> {
     let case = index
         .cases
         .iter()
-        .find(|case| case.id.0 == "flashback/zebes-encounter")
+        .find(|case| case.id.as_str() == "flashback/zebes-encounter")
         .unwrap();
     let mut scope = super::super::admit(case, sources).unwrap();
     let outputs = scope

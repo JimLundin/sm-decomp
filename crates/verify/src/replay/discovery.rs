@@ -71,18 +71,19 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         return Err(data_failure(None, "discovery sources"));
     };
     let window = case.cache_window()?;
-    let first = *window.cuts.start();
+    let &first = window.cuts.start();
     let lock = super::read_lock(sources)?;
     let content = super::cartridge::load(&sources.rom)?;
     let assets = content.scenes.discovery;
     let scene =
         Discovery::new(assets).map_err(|_| data_failure(None, "discovery scene admission"))?;
-    let (rows, seed) = intro_sources::origin(case, sources, &lock)?;
+    let records = intro_sources::origin(case, sources, &lock)?;
+    let seed = &records.seed;
     if seed.wram.len() != 0x2_0000
         || super::played::intro::waiting_room(&seed.wram)? != Some(Start::Discovery)
-        || word(&seed, 0x1a57) != 0
-        || word(&seed, 0x1b39) != 0
-        || word(&seed, 0x1b37) != 0
+        || word(seed, 0x1a57) != 0
+        || word(seed, 0x1b39) != 0
+        || word(seed, 0x1b37) != 0
     {
         return Err(data_failure(
             Some(window.origin),
@@ -93,7 +94,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let mut expected = Vec::new();
     let mut native = observations::Native::default();
     intro_sources::visit(
-        intro_sources::RecordedRun { rows, seed },
+        records,
         segments,
         window.cuts.clone(),
         |cut, previous, current| {
@@ -187,7 +188,7 @@ fn admit_cuts(
     inputs: Vec<Frame>,
     expected: Vec<ExpectedCut>,
 ) -> Result<readers::AdmittedCase, Outcome> {
-    let first = *cuts.start();
+    let &first = cuts.start();
     let production = Production::admit_scene(
         ModeState::Intro(IntroState::Discovery(Box::new(DiscoveryState::dormant()))),
         SceneContent::Discovery(Box::new(scene)),

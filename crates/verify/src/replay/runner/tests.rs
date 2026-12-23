@@ -39,7 +39,7 @@ fn an_early_difference_keeps_the_matching_prefix_digest() {
     let mut case = index
         .cases
         .iter()
-        .find(|case| case.id.0 == "sender-offer/ordered-pair")
+        .find(|case| case.id.as_str() == "sender-offer/ordered-pair")
         .unwrap()
         .clone();
     case.checkpoints = super::Checkpoints::Omitted;
@@ -75,7 +75,13 @@ fn a_divergent_checkpoint_runs_its_own_suffix_in_capture_order() {
     use crate::replay::result::Counts;
 
     let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
-    let find = |name| index.cases.iter().find(|case| case.id.0 == name).unwrap();
+    let find = |name| {
+        index
+            .cases
+            .iter()
+            .find(|case| case.id.as_str() == name)
+            .unwrap()
+    };
     let case = find("sender-offer/ordered-pair");
     let sources = Sources::default();
     let mut admitted = admission::admit(case, &sources).unwrap();
@@ -143,7 +149,7 @@ fn native_expected_mutation_cannot_change_carried_production() {
     let mut case = index
         .cases
         .iter()
-        .find(|case| case.id.0 == "audio/native-control")
+        .find(|case| case.id.as_str() == "audio/native-control")
         .unwrap()
         .clone();
     case.end.cut_inclusive = 1;

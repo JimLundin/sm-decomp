@@ -97,7 +97,7 @@ fn movie(capture: &str) -> Option<&str> {
 
 pub(crate) fn row_movie(row: &Row) -> Option<&str> {
     match &row.start {
-        Start::PowerOn => row.id.0.split('-').next(),
+        Start::PowerOn => row.id.as_str().split('-').next(),
         Start::Seed { capture, .. } => movie(capture),
     }
 }

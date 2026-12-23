@@ -99,7 +99,7 @@ pub(super) struct Preparation {
 }
 
 impl Preparation {
-    pub(super) fn valid(&self) -> bool {
+    pub(super) fn is_valid(&self) -> bool {
         const REQUIRED: [Readiness; 7] = [
             Readiness::StandardBackground,
             Readiness::StandardObjectsFinished,

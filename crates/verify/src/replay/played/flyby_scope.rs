@@ -19,7 +19,7 @@ impl Run<'_> {
         }: SeededCuts,
         mut record: impl FnMut(u64, Vec<Observation>, &[Observation]) -> Result<(), Outcome>,
     ) -> Result<(), Outcome> {
-        let first = *cuts.start();
+        let &first = cuts.start();
         let start = previous.index;
         let ready = first
             .checked_sub(1)

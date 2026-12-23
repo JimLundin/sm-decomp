@@ -6,7 +6,7 @@ pub(super) mod shaft;
 
 use super::{
     Report, Stop,
-    rows::{ReportSeed, Rows},
+    rows::{ReportSeed, Rows, SeededCuts},
 };
 use crate::replay::index::Checkpoints;
 use crate::replay::landing_site::opening_work;
@@ -33,17 +33,26 @@ pub(crate) fn play(
         let (held, stop) = through_shaft(
             (shaft, assets),
             rows,
-            (previous, start.saturating_add(1)..=end),
+            SeededCuts {
+                seed: previous,
+                cuts: start.saturating_add(1)..=end,
+            },
         )?;
         (held, stop, SHAFT_SEED)
     } else {
         let mut production = admit_seed(path, &previous)?;
         let (held, stop) = through(
-            (&mut production, Checkpoints::Omitted),
+            &mut production,
             rows,
-            (previous, start.saturating_add(1)..=end),
-            #[cfg(test)]
-            None,
+            DepartureRun {
+                window: SeededCuts {
+                    seed: previous,
+                    cuts: start.saturating_add(1)..=end,
+                },
+                checkpoints: Checkpoints::Omitted,
+                #[cfg(test)]
+                carried: None,
+            },
         )?;
         (held, stop, STATION_SEED)
     };
@@ -67,15 +76,18 @@ const SPRITE_LOAD: &str = "Landing Site sprite load progress";
 pub(crate) fn through_shaft(
     (shaft, assets): (game::State, game::production::escape_departure::Content),
     rows: &mut Rows<'_>,
-    window: (FrameRecord, core::ops::RangeInclusive<u64>),
+    window: SeededCuts,
 ) -> Result<(u64, Stop), Outcome> {
-    let mut production = shaft::admit_owned(shaft, assets, window.1.start().saturating_sub(1))?;
+    let mut production = shaft::admit_owned(shaft, assets, window.cuts.start().saturating_sub(1))?;
     through(
-        (&mut production, Checkpoints::Required),
+        &mut production,
         rows,
-        window,
-        #[cfg(test)]
-        None,
+        DepartureRun {
+            window,
+            checkpoints: Checkpoints::Required,
+            #[cfg(test)]
+            carried: None,
+        },
     )
 }
 
@@ -98,12 +110,24 @@ fn admit_departure(rows: &mut Rows<'_>, input: &Input) {
     }
 }
 
+pub(super) struct DepartureRun {
+    pub(super) window: SeededCuts,
+    pub(super) checkpoints: Checkpoints,
+    #[cfg(test)]
+    pub(super) carried: Option<Production>,
+}
+
 pub(super) fn through(
-    (production, checkpoints): (&mut Production, Checkpoints),
+    production: &mut Production,
     rows: &mut Rows<'_>,
-    (mut previous, cuts): (FrameRecord, core::ops::RangeInclusive<u64>),
-    #[cfg(test)] mut carried: Option<Production>,
+    run: DepartureRun,
 ) -> Result<(u64, Stop), Outcome> {
+    let SeededCuts {
+        seed: mut previous,
+        cuts,
+    } = run.window;
+    #[cfg(test)]
+    let mut carried = run.carried;
     let extra_finished = rows.extra_finished()?;
     let mut station = StationWitness::default();
     let mut held = 0_u64;
@@ -114,7 +138,7 @@ pub(super) fn through(
         }
         let input = departure_input(production, (&previous, &current), &extra_finished)?;
         admit_departure(rows, &input);
-        let restore = rows.proving_checkpoints() || checks_shaft_cut(checkpoints, &input);
+        let restore = rows.proving_checkpoints() || checks_shaft_cut(run.checkpoints, &input);
         let restored = if restore {
             Some(shaft_checkpoint(production, cut)?)
         } else {

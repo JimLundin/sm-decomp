@@ -437,6 +437,6 @@ fn warning_content_needs_timed_english_cells_before_end() {
         .ceres
         .warning;
     assert!(Content::new(art.clone(), Language::English).is_some());
-    art.english.cells.0 = vec![types::program::Step::End];
+    art.english.cells.0 = Vec::from([types::program::Step::End]);
     assert!(Content::new(art, Language::English).is_none());
 }

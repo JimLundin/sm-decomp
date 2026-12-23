@@ -262,7 +262,7 @@ fn baseline_failure(output: &str, fault: &BaselineFault) -> String {
     };
     let mut report = format!("{output}\nreplay baseline: {fault:?}");
     for id in ids {
-        let quoted = id.0.replace('\'', "'\\''");
+        let quoted = id.as_str().replace('\'', "'\\''");
         let _ = write!(
             report,
             "\nReproduce with uv run --locked --project tools run case '{quoted}'"
@@ -306,7 +306,7 @@ fn list(cases: &[&Case]) -> String {
         let _ = writeln!(
             output,
             "{} {:?} {} {}\t{}",
-            case.id.0,
+            case.id.as_str(),
             case.kind,
             case.row,
             case.rules.join(","),

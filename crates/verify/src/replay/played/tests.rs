@@ -676,15 +676,15 @@ fn the_receipt_names_only_the_inputs_reported_by_this_run() {
         held: run.held,
         stop: Stop::End,
         seed_held: &[],
-        borrowed: vec!["reply"],
-        masked: vec!["palette"],
+        borrowed: Vec::from(["reply"]),
+        masked: Vec::from(["palette"]),
     };
     let admitted = review_run(&listed, run, Ok(played.clone()));
     assert_eq!(admitted.verdict, Verdict::Held);
     let wire = serialized_run(admitted);
     assert_eq!(wire.borrowed.unwrap(), ["reply"]);
     assert_eq!(wire.masked.unwrap(), ["palette"]);
-    played.borrowed = vec!["unknown"];
+    played.borrowed = Vec::from(["unknown"]);
     let other = review_run(&listed, run, Ok(played));
     assert_eq!(other.verdict, Verdict::Deviated);
     assert_eq!(other.unowned, ["unknown"]);

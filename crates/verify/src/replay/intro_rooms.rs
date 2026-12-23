@@ -51,9 +51,10 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
     else {
         return Err(data_failure(None, "intro room sources"));
     };
-    let starting_room = *start;
+    let &starting_room = start;
     let lock = super::read_lock(sources)?;
-    let (mut rows, seed) = intro_sources::origin(case, sources, &lock)?;
+    let intro_sources::RecordedRun { mut rows, seed } =
+        intro_sources::origin(case, sources, &lock)?;
     let origin = seed.index;
     let first = origin
         .checked_add(1)

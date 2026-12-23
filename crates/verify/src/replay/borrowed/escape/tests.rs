@@ -4,11 +4,17 @@ use crate::replay::{borrowed, index::Index};
 #[test]
 fn checking_the_admitted_origin_rejects_the_other_valid_standing_contract() {
     let index = Index::parse(crate::replay::REPLAY_INDEX_TEXT).unwrap();
-    let find = |id| index.cases.iter().find(|case| case.id.0 == id).unwrap();
+    let find = |id| {
+        index
+            .cases
+            .iter()
+            .find(|case| case.id.as_str() == id)
+            .unwrap()
+    };
     let mut suspended = find("appearance/elevator-standing-suspended").clone();
     let locked = find("appearance/elevator-standing-picture");
     assert!(Origin::SuspendedStanding.check(&suspended, 0).is_ok());
     suspended.borrowed.clone_from(&locked.borrowed);
-    assert!(borrowed::valid(&suspended));
+    assert!(borrowed::is_valid(&suspended));
     assert!(Origin::SuspendedStanding.check(&suspended, 0).is_err());
 }

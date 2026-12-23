@@ -23,7 +23,7 @@ impl OneCaseIndex {
         let case = index
             .cases
             .into_iter()
-            .filter(|case| case.id.0 == id)
+            .filter(|case| case.id.as_str() == id)
             .map(|mut case| {
                 case.played_witnesses = None;
                 case

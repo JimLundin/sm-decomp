@@ -149,7 +149,7 @@ pub(crate) fn compare_opening(
         if reading.take() != Some(*owner) || offers.len() != written.len() {
             return Err(difference(cut, "music.sample"));
         }
-        compare_sample(previous, current, written.len(), (cut, sample))?;
+        compare_sample(records, written.len(), sample)?;
     }
     if offers.next().is_some() {
         return Err(difference(cut, "music.offer"));
@@ -161,11 +161,13 @@ pub(crate) fn compare_opening(
 }
 
 fn compare_sample(
-    previous: &[u8],
-    current: &[u8],
+    records: super::departure::ReceivingCut<'_>,
     appended: usize,
-    (cut, sample): (u64, &MusicReply),
+    sample: &MusicReply,
 ) -> Result<(), Outcome> {
+    let previous = &records.previous.wram;
+    let current = &records.current.wram;
+    let cut = records.cut;
     let mut expected = reply(current)?;
     let start = cursor(previous, NEXT)?;
     expected.waiting = sound::MusicWaiting::Ready;

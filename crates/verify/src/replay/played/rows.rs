@@ -326,7 +326,7 @@ impl<'a> Rows<'a> {
             None => self
                 .witnesses()?
                 .front_end()?
-                .extra_finished(&start.row.id.0)
+                .extra_finished(start.row.id.as_str())
                 .to_vec(),
         })
     }

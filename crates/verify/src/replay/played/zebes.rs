@@ -25,14 +25,14 @@ pub(crate) fn play(
         cuts,
     }: SeededCuts,
 ) -> Result<Report, Outcome> {
-    let start = *cuts.start();
+    let &start = cuts.start();
     let report_seed = ReportSeed {
         row,
         start,
         seed_held: SEED,
     };
 
-    let end = *cuts.end();
+    let &end = cuts.end();
     let mut production = zebes::admit_seed(rom, &previous)?;
     let mut held = 0u64;
     for cut in start.saturating_add(1)..=end {

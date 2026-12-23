@@ -106,7 +106,7 @@ fn check_selected_movie_preserves_the_reviewed_boundary() {
     let floor = baseline
         .cases
         .iter()
-        .find(|floor| floor.id.0 == id)
+        .find(|floor| floor.id.as_str() == id)
         .unwrap();
     assert_eq!(case.id, floor.id);
     assert!(matches!(case.outcome, Outcome::Unsupported { .. }));

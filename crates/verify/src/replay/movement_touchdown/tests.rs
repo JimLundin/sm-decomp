@@ -17,7 +17,11 @@ fn admitted_windows() -> [AdmittedCase; 2] {
 
     [57, 124].map(|cut| {
         let id = format!("movement/soft-touchdown-{cut}");
-        let case = cases.cases.iter().find(|case| case.id.0 == id).unwrap();
+        let case = cases
+            .cases
+            .iter()
+            .find(|case| case.id.as_str() == id)
+            .unwrap();
         admit(case, &sources).unwrap()
     })
 }

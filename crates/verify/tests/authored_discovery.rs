@@ -63,7 +63,7 @@ impl Hatches {
                 baby: self.baby.clone(),
                 fragments: vec![fragment; MOST_FRAGMENTS],
                 droplets: Vec::new(),
-                splash: Program(vec![Step::End]),
+                splash: Program(Vec::from([Step::End])),
                 hatch_sound: self.hatch_sound,
                 cry_sound: self.cry_sound,
             },
@@ -201,7 +201,7 @@ fn the_program_cannot_shorten_or_rewrite_the_expected_window() {
 fn an_unresolved_hatch_drawing_is_refused_at_admission() {
     let scenes = scenes().unwrap();
     let mut hatch = scenes.quick.clip.clone();
-    let Some(types::program::Step::Show { shows, .. }) = hatch.0.first_mut() else {
+    let Some(types::program::Step::Show { shows, .. }) = hatch.steps_mut().first_mut() else {
         panic!("quick hatch starts with a picture");
     };
     shows.drawing.0 = 1;

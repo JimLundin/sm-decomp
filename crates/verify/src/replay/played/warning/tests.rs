@@ -79,7 +79,7 @@ fn warning_clock_checks_visible_art_and_the_held_publication() -> Result<(), Out
     let pending = run.view()?.video.clock_picture.published.clone();
     let countdown = begun(&before)?;
     let check = |video| {
-        let (expected, actual) = clock::fields(
+        let super::ClockObservations { expected, actual } = clock::fields(
             &before,
             video,
             (countdown, rooms::doors::PassagePublication::Publishes),
@@ -120,7 +120,7 @@ fn warning_clock_checks_visible_art_and_the_held_publication() -> Result<(), Out
                 let current_countdown = begun(turn.current)?;
                 let mut stale = resumed.view()?.video.clone();
                 stale.clock_picture.published.clone_from(&pending);
-                let (expected, actual) = clock::fields(
+                let super::ClockObservations { expected, actual } = clock::fields(
                     turn.current,
                     &stale,
                     (
@@ -149,7 +149,8 @@ fn check_pending(
 
     let countdown = begun(record)?;
     let check = |sample, at| {
-        let (expected, actual) = clock::fields(record, sample, (countdown, at))?;
+        let super::ClockObservations { expected, actual } =
+            clock::fields(record, sample, (countdown, at))?;
         compared(record.index, &expected, &actual)
     };
     check(video, Held)?;
@@ -171,7 +172,7 @@ fn check_short_sheet(
 ) -> Result<(), Outcome> {
     let countdown = begun(record)?;
     let check = |sample| {
-        let (expected, actual) = clock::fields(
+        let super::ClockObservations { expected, actual } = clock::fields(
             record,
             sample,
             (countdown, rooms::doors::PassagePublication::Publishes),

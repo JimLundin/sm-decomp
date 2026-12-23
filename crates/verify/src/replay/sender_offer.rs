@@ -42,12 +42,12 @@ impl SenderPacket {
         &self.inputs.path
     }
 
-    pub(crate) fn valid(&self) -> bool {
+    pub(crate) fn is_valid(&self) -> bool {
         !self.row.is_empty()
             && valid_hash(&self.capture_sha256)
             && self.windows > 0
-            && self.inputs.valid()
-            && self.expected.valid()
+            && self.inputs.is_valid()
+            && self.expected.is_valid()
             && self.inputs.path != self.expected.path
             && self.inputs.sha256 != self.expected.sha256
             && self
@@ -100,7 +100,7 @@ impl Recording {
         Ok(rows)
     }
 
-    fn valid(&self, packet: &SenderPacket) -> bool {
+    fn is_valid(&self, packet: &SenderPacket) -> bool {
         self.schema == 1
             && self.source_row == packet.row
             && self.source_ciphertext_sha256 == packet.capture_sha256
@@ -113,7 +113,7 @@ impl Recording {
 impl SenderPacket {
     fn offers(&self, path: &Path) -> Result<Vec<NativeOffer>, Outcome> {
         let header: Recording = self.inputs.read(path)?;
-        if !header.valid(self) {
+        if !header.is_valid(self) {
             return Err(data_failure(None, "native Contact ingress header"));
         }
         let offers = header.offers()?;
@@ -338,7 +338,7 @@ fn native_records(
     } = selected;
     let offers = packet.offers(path)?;
     let header: Recording = packet.expected.read(path)?;
-    if !header.valid(packet) {
+    if !header.is_valid(packet) {
         return Err(data_failure(None, "sender offer source order or bracket"));
     }
     let fifos = header.fifos()?;

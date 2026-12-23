@@ -42,7 +42,7 @@ fn a_constructed_sender_uses_the_authored_group_for_its_bank() {
     let case = index
         .cases
         .iter()
-        .find(|case| case.id.0 == "sender-offer/ordered-pair")
+        .find(|case| case.id.as_str() == "sender-offer/ordered-pair")
         .unwrap();
     let mut alternate = case.clone();
     let super::Start::ConstructedSenderOffer { control } = &mut alternate.start else {
@@ -50,7 +50,7 @@ fn a_constructed_sender_uses_the_authored_group_for_its_bank() {
     };
     let mut invalid = control.clone();
     invalid.cues.clear();
-    assert!(!invalid.valid());
+    assert!(!invalid.has_cues());
     control.group = sound::SoundGroup::Action;
     assert!(alternate.validate().is_ok());
     assert!(crate::replay::run(&alternate, &crate::replay::Sources::default()).passed());
@@ -234,7 +234,7 @@ fn a_misspelled_flag_name_fails_the_reader_that_checks_it() {
         let mut case = index
             .cases
             .iter()
-            .find(|case| case.id.0 == id)
+            .find(|case| case.id.as_str() == id)
             .unwrap()
             .clone();
         assert!(case.checked_expectations(known).unwrap().declares(flag));

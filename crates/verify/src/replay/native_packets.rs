@@ -12,10 +12,10 @@ pub enum NativePacket {
 }
 
 impl NativePacket {
-    pub(crate) fn valid(&self) -> bool {
+    pub(crate) fn is_valid(&self) -> bool {
         match self {
-            Self::Sender(packet) => packet.valid(),
-            Self::Audio(packet) => packet.valid(),
+            Self::Sender(packet) => packet.is_valid(),
+            Self::Audio(packet) => packet.is_valid(),
         }
     }
 
@@ -34,7 +34,7 @@ impl Case {
     fn native_packet(&self) -> Result<&NativePacket, Outcome> {
         self.native_packet
             .as_ref()
-            .filter(|packet| packet.applies_to(self) && packet.valid())
+            .filter(|packet| packet.applies_to(self) && packet.is_valid())
             .ok_or_else(|| super::data_failure(None, "native packet declaration"))
     }
 

@@ -53,8 +53,8 @@ pub struct AudioPacket {
 }
 
 impl AudioPacket {
-    pub(crate) fn valid(&self) -> bool {
-        self.origin.valid()
+    pub(crate) fn is_valid(&self) -> bool {
+        self.origin.is_valid()
             && !self.seed_row.is_empty()
             && valid_hash(&self.roster_sha256)
             && valid_hash(&self.resources_sha256)

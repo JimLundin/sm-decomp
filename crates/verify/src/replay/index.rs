@@ -13,6 +13,13 @@ pub(crate) const CURRENT_FORMAT: u16 = 2;
 #[serde(transparent)]
 pub struct CaseId(#[doc = "Committed witness identity."] pub String);
 
+impl CaseId {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
+        self.0.as_str()
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum CaseKind {
@@ -91,7 +98,7 @@ pub struct SenderOfferControl {
 }
 
 impl SenderOfferControl {
-    const fn valid(&self) -> bool {
+    const fn has_cues(&self) -> bool {
         !self.cues.is_empty()
     }
 }
@@ -237,7 +244,7 @@ pub struct FixtureFile {
 }
 
 impl FixtureFile {
-    pub(crate) fn valid(&self) -> bool {
+    pub(crate) fn is_valid(&self) -> bool {
         let component = |part: &str| fixture_component(part) && !part.contains('\0');
         matches!(self.path.split_once('/'), Some((directory, name)) if component(directory) && component(name))
             && valid_hash(&self.sha256)
@@ -248,7 +255,7 @@ impl FixtureFile {
         root: &Path,
     ) -> Result<T, super::result::Outcome> {
         let failure = |reason| super::data_failure(None, &format!("{} {reason}", self.path));
-        if !self.valid() {
+        if !self.is_valid() {
             return Err(failure("fixture reference"));
         }
         let text =
@@ -275,7 +282,7 @@ impl FixturePair {
         self.door_slots.as_deref()
     }
 
-    fn valid(&self) -> bool {
+    fn is_valid(&self) -> bool {
         let slots_valid = if self.provider == InputProvider::ScopedShotDrawingInputs {
             matches!(self.door_slots(), Some(slots) if super::shot_drawing::valid_slots(slots))
         } else {
@@ -285,8 +292,8 @@ impl FixturePair {
             && slots_valid
             && self.inputs.path != self.expected.path
             && self.inputs.sha256 != self.expected.sha256
-            && self.inputs.valid()
-            && self.expected.valid()
+            && self.inputs.is_valid()
+            && self.expected.is_valid()
     }
 }
 
@@ -471,7 +478,7 @@ fn fixture_pairs(
 ) -> Result<BTreeMap<InputProvider, FixturePair>, &'static str> {
     let mut by_provider = BTreeMap::new();
     for pair in pairs {
-        if !pair.valid() || by_provider.insert(pair.provider, pair).is_some() {
+        if !pair.is_valid() || by_provider.insert(pair.provider, pair).is_some() {
             return Err("invalid or duplicate provider fixture");
         }
     }
@@ -481,7 +488,7 @@ fn fixture_pairs(
 fn validate_native_packets(packets: &[NativePacket]) -> Result<(), &'static str> {
     let mut kinds = HashSet::new();
     for packet in packets {
-        if !packet.valid() || !kinds.insert(std::mem::discriminant(packet)) {
+        if !packet.is_valid() || !kinds.insert(std::mem::discriminant(packet)) {
             return Err("invalid or duplicate native packet");
         }
     }
@@ -621,7 +628,9 @@ fn start_valid(case: &Case) -> bool {
             Ok(packet) if *source_id < packet.windows && packet.row == case.row
         ),
         Start::ConstructedSenderOffer { control } => {
-            control.valid() && case.row == "constructed-sender-queue" && case.end.cut_inclusive == 0
+            control.has_cues()
+                && case.row == "constructed-sender-queue"
+                && case.end.cut_inclusive == 0
         }
     }
 }
@@ -683,7 +692,7 @@ impl Case {
     pub(crate) fn fixture_pair(&self) -> Result<&FixturePair, super::result::Outcome> {
         self.fixture
             .as_ref()
-            .filter(|pair| pair.provider == self.inputs && pair.valid())
+            .filter(|pair| pair.provider == self.inputs && pair.is_valid())
             .ok_or_else(|| super::data_failure(None, "scoped provider fixture"))
     }
 
@@ -697,7 +706,7 @@ impl Case {
             .collect();
         let unique: BTreeSet<&String> = observations.iter().copied().collect();
         if case.inputs.uses_played_witnesses() != case.played_witnesses.is_some()
-            || matches!(case.played_witnesses.as_ref(), Some(data) if !data.valid())
+            || matches!(case.played_witnesses.as_ref(), Some(data) if !data.is_valid())
         {
             return Err(IndexFault::InvalidCase(case.id.clone()));
         }
@@ -708,20 +717,20 @@ impl Case {
         }
         if matches!(
             case.native_packet.as_ref(),
-            Some(packet) if !packet.applies_to(case) || !packet.valid()
+            Some(packet) if !packet.applies_to(case) || !packet.is_valid()
         ) {
             return Err(IndexFault::InvalidCase(case.id.clone()));
         }
         if case.inputs == InputProvider::NativeFrameInputs && case.audio_declaration().is_err() {
             return Err(IndexFault::InvalidCase(case.id.clone()));
         }
-        if matches!(case.intro_join.as_ref(), Some(join) if !join.valid(case)) {
+        if matches!(case.intro_join.as_ref(), Some(join) if !join.is_valid(case)) {
             return Err(IndexFault::InvalidCase(case.id.clone()));
         }
         if (case.expectations.projection.is_some()
             && case.inputs != InputProvider::NativeSearchInputs)
             || !played_window_valid(case)
-            || case.id.0.is_empty()
+            || case.id.as_str().is_empty()
             || case.description.trim().is_empty()
             || case.description.contains(['\r', '\n'])
             || case.row.is_empty()
@@ -732,7 +741,7 @@ impl Case {
             || unique.len() != observations.len()
             || !start_valid(case)
             || !scope_valid(case)
-            || !super::borrowed::valid(case)
+            || !super::borrowed::is_valid(case)
             || case.borrowed.iter().any(|borrowed| {
                 borrowed.fields.is_empty()
                     || [&borrowed.dependency, &borrowed.provider, &borrowed.phase]

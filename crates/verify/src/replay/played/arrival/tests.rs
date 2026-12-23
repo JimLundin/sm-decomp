@@ -50,7 +50,7 @@ fn preparation_requires_each_kind_of_work_on_ordered_distinct_cuts() {
             (9, Readiness::Ready),
         ],
     };
-    assert!(timing.valid());
+    assert!(timing.is_valid());
     assert_eq!(timing.at(("arrival", 6), 16), Ok(Readiness::NotYet));
     assert!(matches!(
         timing.at(("other", 7), 17),
@@ -58,14 +58,14 @@ fn preparation_requires_each_kind_of_work_on_ordered_distinct_cuts() {
     ));
     for index in 0..timing.work.len() {
         let saved = timing.work.remove(index);
-        assert!(!timing.valid());
+        assert!(!timing.is_valid());
         timing.work.insert(index, saved);
     }
     timing.work.swap(1, 2);
-    assert!(!timing.valid());
+    assert!(!timing.is_valid());
     timing.work.swap(1, 2);
     timing.work[1].0 = timing.work[0].0;
-    assert!(!timing.valid());
+    assert!(!timing.is_valid());
 }
 
 const ENEMY_SOURCE: usize = 0x0e7c;

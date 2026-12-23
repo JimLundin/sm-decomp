@@ -28,10 +28,10 @@ use picture::{
     compare_shaft_backdrop,
 };
 
-type Fields<'a> = (
-    &'a mut Vec<super::Observation>,
-    &'a mut Vec<super::Observation>,
-);
+pub(super) struct Fields<'a> {
+    pub(super) expected: &'a mut Vec<Observation>,
+    pub(super) actual: &'a mut Vec<Observation>,
+}
 
 const ENEMY_STAGING_WRAM: core::ops::Range<usize> = 0x7000..0x9800;
 
@@ -213,11 +213,11 @@ fn shaft_overlay_placement_publishes_its_complete_strip() {
     assert!(video.memory.cgram == before.memory.cgram && video.memory.oam == before.memory.oam);
 }
 
-pub(crate) fn compare(
+pub(super) fn compare(
     room: &RoomVideo,
     station: &game::production::played::station::State,
     frame: &super::Frame<'_>,
-    (expected, actual): Fields<'_>,
+    Fields { expected, actual }: Fields<'_>,
 ) -> Result<(), super::Outcome> {
     let trace = frame.witnesses.room_video()?;
     if trace.overlay_placement.contains(frame.place) && !station.shaft_overlay() {
@@ -226,7 +226,7 @@ pub(crate) fn compare(
             field: "room-video.shaft-overlay-placement".into(),
         });
     }
-    compare_shaft_picture(room, frame, trace, (expected, actual))?;
+    compare_shaft_picture(room, frame, trace, Fields { expected, actual })?;
     if trace.shaft_backdrop.contains(frame.place) {
         compare_shaft_backdrop(&room.video, frame.current, frame.cut)?;
     }
@@ -266,7 +266,7 @@ pub(crate) fn compare(
             )?;
         }
     }
-    compare_arrival(room, frame, (expected, actual))
+    compare_arrival(room, frame, Fields { expected, actual })
 }
 
 pub(crate) fn compare_shaft_bg2_scroll(
@@ -358,7 +358,7 @@ fn arrival_graphics(
 fn compare_arrival(
     room: &RoomVideo,
     frame: &super::Frame<'_>,
-    (expected, actual): Fields<'_>,
+    Fields { expected, actual }: Fields<'_>,
 ) -> Result<(), Outcome> {
     let &super::Frame {
         previous,
@@ -371,7 +371,7 @@ fn compare_arrival(
         ComparedField { cut, field }.record(
             &GraphicsProgress::Ready,
             &progress,
-            (expected, actual),
+            Fields { expected, actual },
         )?;
     }
     if let Some(words) = super::arrival::enemy_tiles_written(previous, current)? {
@@ -715,7 +715,7 @@ fn compare_shaft_picture(
     room: &RoomVideo,
     frame: &super::Frame<'_>,
     trace: &RoomVideoWitnesses,
-    (expected, actual): Fields<'_>,
+    Fields { expected, actual }: Fields<'_>,
 ) -> Result<(), super::Outcome> {
     let &super::Frame {
         current: record,
@@ -758,9 +758,9 @@ fn compare_shaft_picture(
                 ShaftSprite::Overlay
             },
         };
-        draw.compare(room, frame, (expected, actual))?;
+        draw.compare(room, frame, Fields { expected, actual })?;
         if matches!(picture, Picture::Prepare | Picture::Publish) {
-            platform_publication(cut, picture, room, (expected, actual))?;
+            platform_publication(cut, picture, room, Fields { expected, actual })?;
         }
     }
     if trace.platform.iter().any(|window| window.contains(place)) {
@@ -825,7 +825,7 @@ impl ComparedField {
         &self,
         native: Vec<u8>,
         played: Vec<u8>,
-        (expected, actual): Fields<'_>,
+        Fields { expected, actual }: Fields<'_>,
     ) -> Result<(), Outcome> {
         let &Self { cut, field } = self;
         if native != played {

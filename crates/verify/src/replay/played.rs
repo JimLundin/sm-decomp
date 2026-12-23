@@ -610,7 +610,7 @@ fn through_with<'a>(
     mut check: CutCheck<'_, 'a>,
 ) -> Result<(u64, Stop), Outcome> {
     let mut held: u64 = 0;
-    let end = *cuts.end();
+    let &end = cuts.end();
     for cut in cuts {
         let current = rows.joined(cut, &previous)?;
         let (row, local) = rows.place(cut)?;
@@ -631,7 +631,14 @@ fn through_with<'a>(
         rows.sample(cut, &run.production, run.outgoing.as_ref());
         held = held.saturating_add(1);
         if room_progress.is_some() && cut < end {
-            return run.finish_shaft(rows, (current, cut.saturating_add(1)..=end), held);
+            return run.finish_shaft(
+                rows,
+                rows::SeededCuts {
+                    seed: current,
+                    cuts: cut.saturating_add(1)..=end,
+                },
+                held,
+            );
         }
         controller = controller.read(&current);
         previous = current;
@@ -899,10 +906,10 @@ impl<'a> Run<'a> {
     fn finish_shaft(
         &mut self,
         rows: &mut rows::Rows<'_>,
-        window: (FrameRecord, core::ops::RangeInclusive<u64>),
+        window: rows::SeededCuts,
         held: u64,
     ) -> Result<(u64, Stop), Outcome> {
-        let next = *window.1.start();
+        let &next = window.cuts.start();
         #[cfg(test)]
         let carried = if rows.proving_checkpoints() {
             let departure = played::departure::Content::from_cartridge(&self.content.assets);
@@ -921,14 +928,14 @@ impl<'a> Run<'a> {
         }
         self.production = self.decode_room(next)?;
         let (more, stop) = explosion::through(
-            (
-                &mut self.production,
-                crate::replay::index::Checkpoints::Required,
-            ),
+            &mut self.production,
             rows,
-            window,
-            #[cfg(test)]
-            carried,
+            explosion::DepartureRun {
+                window,
+                checkpoints: crate::replay::index::Checkpoints::Required,
+                #[cfg(test)]
+                carried,
+            },
         )?;
         Ok((held.saturating_add(more), stop))
     }
@@ -1321,7 +1328,12 @@ impl<'a> Run<'a> {
             ),
             (expected, actual),
         )?;
-        room_video::compare(live.video, &live.state.station, frame, (expected, actual))?;
+        room_video::compare(
+            live.video,
+            &live.state.station,
+            frame,
+            room_video::Fields { expected, actual },
+        )?;
         if let Some(scene) = &live.state.blackout {
             super::blackout::observe::live_scene(
                 current,
@@ -1718,9 +1730,9 @@ impl<'a> Run<'a> {
             actual.extend(warning_actual);
         }
         if live.state.station.actors.warning().is_some() {
-            let (clock_expected, clock_actual) = self.warning_picture.clock(frame, live.video)?;
-            expected.extend(clock_expected);
-            actual.extend(clock_actual);
+            let clock = self.warning_picture.clock(frame, live.video)?;
+            expected.extend(clock.expected);
+            actual.extend(clock.actual);
         }
         Ok(())
     }

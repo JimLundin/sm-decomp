@@ -882,7 +882,10 @@ fn discovery_plays_from_page_two_and_resumes_across_interruptions() {
     let sources = crate::replay::played::tests::sources();
     let lock = super::super::read_lock(&sources).unwrap();
     let index = discovery_cases();
-    let named = |id: &str| index.cases.iter().find(|case| case.id.0 == id).unwrap();
+    let named = |id: &str| {
+        let cases = &index.cases;
+        cases.iter().find(|case| case.id.as_str() == id).unwrap()
+    };
     let window = named("discovery/egg-to-page-three").cache_window().unwrap();
     let caret_figure = discovery_caret(&sources);
     let cuts = window.cuts;
@@ -1049,7 +1052,7 @@ fn intro_required_cut_rejects_missing_and_conflicting_offers() {
     for (declarations, expected) in [
         (Vec::new(), UnsupportedCutCoverage::DeclarationMissing),
         (
-            vec![CutPermissions::ALL, CutPermissions::NONE],
+            Vec::from([CutPermissions::ALL, CutPermissions::NONE]),
             UnsupportedCutCoverage::DeclarationsConflict,
         ),
     ] {

@@ -207,7 +207,8 @@ fn first_difference<T: DeserializeOwned>(
             .ok()
             .map(|document| document.value)
     };
-    let (expected_value, actual_value) = (read(expected)?, read(actual)?);
+    let expected_value = read(expected)?;
+    let actual_value = read(actual)?;
     if expected_value.len() != actual_value.len() {
         return Some(String::from(".count"));
     }

@@ -1,4 +1,4 @@
-use super::{native, played};
+use super::{ClockObservations, native, played};
 use crate::replay::sprites::{SpritePicture, oam_bytes, packed_oam};
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use game::state::video::{CgramWord, Layer, OAM_SPRITES, Oam, OamEntry, Registers};
@@ -27,14 +27,14 @@ pub(super) fn fields(
     record: &FrameRecord,
     room_video: &played::room_video::RoomVideo,
     (clock, publication): (hud::BegunCountdown, rooms::doors::PassagePublication),
-) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+) -> Result<ClockObservations, Outcome> {
     let bad = || data_failure(Some(record.index), "Ceres countdown drawing");
     let display = crate::ppu::registers(&record.ppu);
     if display.is_forced_blank()
         || display.brightness.0 == 0
         || !display.main_screen.contains(Layer::Objects)
     {
-        return Ok((Vec::new(), Vec::new()));
+        return Ok(ClockObservations::default());
     }
 
     let area = Bounds::from_clock(clock);
@@ -47,16 +47,15 @@ pub(super) fn fields(
         native_cgram: &record.cgram,
         played_cgram: room_video.video.memory.cgram.map(|CgramWord(bits)| bits),
     };
-    let (mut expected, mut actual) =
+    let mut observations =
         context.draws(Drawing::Published, &record.oam, &clock_picture.published)?;
     if !publication.publishes() {
         let shadow = record.wram.get(native::SHADOW_OAM).ok_or_else(bad)?;
-        let (native, produced) =
-            context.draws(Drawing::Prepared, shadow, &clock_picture.prepared)?;
-        expected.extend(native);
-        actual.extend(produced);
+        let prepared = context.draws(Drawing::Prepared, shadow, &clock_picture.prepared)?;
+        observations.expected.extend(prepared.expected);
+        observations.actual.extend(prepared.actual);
     }
-    Ok((expected, actual))
+    Ok(observations)
 }
 
 struct ClockScene<'a> {
@@ -74,7 +73,7 @@ impl ClockScene<'_> {
         phase: Drawing,
         image: &[u8],
         result: &[Piece],
-    ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+    ) -> Result<ClockObservations, Outcome> {
         let pieces = packed(image)?;
         let slots = attributed(&pieces, self.area);
         let expected = project(
@@ -90,7 +89,7 @@ impl ClockScene<'_> {
             self.display,
             (self.played_vram, &self.played_cgram),
         )?;
-        Ok((expected, actual))
+        Ok(ClockObservations { expected, actual })
     }
 }
 

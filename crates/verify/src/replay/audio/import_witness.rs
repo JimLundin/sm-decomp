@@ -49,7 +49,7 @@ fn opening_ceres_rom_content_matches_resident_observations() {
     let case = index
         .cases
         .iter()
-        .find(|case| case.id.0 == "audio/native-control")
+        .find(|case| case.id.as_str() == "audio/native-control")
         .unwrap();
     let Start::NativeSeed { path, sha256 } = &case.start else {
         panic!("native control seed");

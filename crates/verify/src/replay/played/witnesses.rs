@@ -47,7 +47,7 @@ impl RowWindow {
         self.row == other.row && self.first.max(other.first) <= self.last.min(other.last)
     }
 
-    pub(crate) const fn valid(&self) -> bool {
+    pub(crate) const fn is_valid(&self) -> bool {
         !self.row.is_empty() && self.first <= self.last
     }
 }
@@ -75,9 +75,9 @@ impl HudPublication {
 }
 
 impl FrontEnd {
-    fn valid(&self) -> bool {
-        self.opening_hud.valid()
-            && self.intro_permissions.valid()
+    fn is_valid(&self) -> bool {
+        self.opening_hud.is_valid()
+            && self.intro_permissions.is_valid()
             && self
                 .extra_finished
                 .iter()
@@ -148,7 +148,7 @@ impl BodyTrace {
             .checked_add(u64::try_from(self.pieces.len().checked_sub(1)?).ok()?)
     }
 
-    fn valid(&self) -> bool {
+    fn is_valid(&self) -> bool {
         let slot = usize::from(self.slot);
         !self.row.is_empty()
             && self.last().is_some()
@@ -180,28 +180,28 @@ impl BodyTrace {
 impl Witnesses {
     pub(crate) fn resolve(declared: Option<Self>) -> Result<Self, &'static str> {
         declared
-            .filter(Self::valid)
+            .filter(Self::is_valid)
             .ok_or("missing or invalid played witnesses")
     }
 
-    pub(crate) fn valid(&self) -> bool {
-        matches!(&self.room_video, Some(witnesses) if witnesses.valid())
-            && matches!(&self.shaft, Some(witnesses) if witnesses.valid())
-            && matches!(&self.front_end, Some(witnesses) if witnesses.valid())
-            && self.preparation.valid()
+    pub(crate) fn is_valid(&self) -> bool {
+        matches!(&self.room_video, Some(witnesses) if witnesses.is_valid())
+            && matches!(&self.shaft, Some(witnesses) if witnesses.is_valid())
+            && matches!(&self.front_end, Some(witnesses) if witnesses.is_valid())
+            && self.preparation.is_valid()
             && !self.passages.is_empty()
             && self
                 .passages
                 .iter()
-                .all(|(row, timing)| !row.is_empty() && timing.valid())
-            && self.ribs.iter().all(RowWindow::valid)
-            && self.health_tail.valid()
+                .all(|(row, timing)| !row.is_empty() && timing.is_valid())
+            && self.ribs.iter().all(RowWindow::is_valid)
+            && self.health_tail.is_valid()
             && !self.ordinary.is_empty()
-            && self.ordinary.iter().all(RowWindow::valid)
-            && self.early_map.window.valid()
-            && self.early_map.expected.valid()
+            && self.ordinary.iter().all(RowWindow::is_valid)
+            && self.early_map.window.is_valid()
+            && self.early_map.expected.is_valid()
             && self.samus_body.iter().enumerate().all(|(index, trace)| {
-                trace.valid()
+                trace.is_valid()
                     && self
                         .samus_body
                         .iter()
@@ -315,7 +315,7 @@ impl IntroPermission {
 }
 
 impl IntroPermissions {
-    fn valid(&self) -> bool {
+    fn is_valid(&self) -> bool {
         !self.row.is_empty()
             && self.first_eligible > 0
             && self.first_eligible <= self.last_intro_work

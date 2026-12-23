@@ -183,7 +183,7 @@ fn ordinary_fight_image_reaches_both_native_door_cursors() {
     let case = index
         .cases
         .iter()
-        .find(|case| case.id.0 == "ridley/ordinary-picture")
+        .find(|case| case.id.as_str() == "ridley/ordinary-picture")
         .unwrap();
     let result = crate::replay::run(case, &super::tests::sources());
     assert_eq!(result.outcome, Outcome::Pass, "{result:#?}");

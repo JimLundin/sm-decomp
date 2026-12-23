@@ -6,7 +6,7 @@ fn a_played_window_belongs_to_its_provider() {
     let mut flyby = index
         .cases
         .iter()
-        .find(|case| case.id.0 == "ridley/alternate-flyby")
+        .find(|case| case.id.as_str() == "ridley/alternate-flyby")
         .unwrap()
         .clone();
     assert!(flyby.validate().is_ok());

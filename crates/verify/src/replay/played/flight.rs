@@ -3,7 +3,7 @@ use crate::replay::played::rows::Playback;
 use super::{
     Report, Stop, arrival, frame,
     lag_schedule::ModelWork,
-    rows::{ReportSeed, Rows},
+    rows::{ReportSeed, Rows, SeededCuts},
     word,
 };
 use crate::replay::compare::{CompareFault, Observation, compare};
@@ -160,7 +160,10 @@ pub(crate) fn play(
         next,
         rows,
         rom,
-        (seed.clone(), start.saturating_add(1)..=end),
+        SeededCuts {
+            seed: seed.clone(),
+            cuts: start.saturating_add(1)..=end,
+        },
     )?;
     Ok(rows.report(
         ReportSeed {
@@ -240,7 +243,10 @@ pub(crate) fn through(
     continuation: Continuation,
     rows: &mut Rows<'_>,
     rom: &Path,
-    (previous, cuts): (FrameRecord, core::ops::RangeInclusive<u64>),
+    SeededCuts {
+        seed: previous,
+        cuts,
+    }: SeededCuts,
 ) -> Result<(u64, Stop), Outcome> {
     let content = super::ordinary::Content::load(rom)?;
     let (run, controller) = admit(
@@ -275,7 +281,7 @@ pub(super) fn fly(
     let timing = witnesses.front_end()?;
     let music = run.owners()?.opening.music();
     music_request::compare(&previous, entry_cut, music, &music.reply())?;
-    let end = *cuts.end();
+    let &end = cuts.end();
     for cut in cuts {
         let current = rows.record(cut)?;
         if current.video_frame != previous.video_frame.wrapping_add(1) {

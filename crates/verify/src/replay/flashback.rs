@@ -26,7 +26,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         .ok_or_else(|| data_failure(None, "flashback first comparison"))?;
     let cuts = first..=case.end.cut_inclusive;
     let lock = super::read_lock(sources)?;
-    let (rows, press) = handoff.before(
+    let records = handoff.before(
         intro_sources::SegmentStart {
             row: &case.row,
             cut: first,
@@ -37,35 +37,30 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     let image = super::cartridge::open(&sources.rom)?;
     let rom = image.lorom();
     let art = super::cartridge::from_rom(&image)?.scenes.flashback;
-    let mut stimuli = Inputs::new(&press, first)?;
+    let mut stimuli = Inputs::new(&records.seed, first)?;
     let native = expected::Expectations::new(rom)?;
     let mut expected = Vec::new();
     let mut last_turn = None;
-    intro_sources::visit(
-        intro_sources::RecordedRun { rows, seed: press },
-        segments,
-        cuts.clone(),
-        |cut, prior, current| {
-            let phase = if cut == first {
-                inputs::CutPhase::Setup
-            } else {
-                inputs::CutPhase::Ongoing
-            };
-            let timing = inputs::timing(prior, current, cut, phase)?;
-            let previous = last_turn.as_ref().unwrap_or(prior);
-            let (observations, reached) = native.read_record(prior, current, cut)?;
-            stimuli.read(
-                inputs::ActorTurn { previous, current },
-                timing,
-                (cut, reached),
-            )?;
-            expected.push(observations);
-            if timing.takes_turn() {
-                last_turn = Some(current.clone());
-            }
-            Ok(())
-        },
-    )?;
+    intro_sources::visit(records, segments, cuts.clone(), |cut, prior, current| {
+        let phase = if cut == first {
+            inputs::CutPhase::Setup
+        } else {
+            inputs::CutPhase::Ongoing
+        };
+        let timing = inputs::timing(prior, current, cut, phase)?;
+        let previous = last_turn.as_ref().unwrap_or(prior);
+        let (observations, reached) = native.read_record(prior, current, cut)?;
+        stimuli.read(
+            inputs::ActorTurn { previous, current },
+            timing,
+            (cut, reached),
+        )?;
+        expected.push(observations);
+        if timing.takes_turn() {
+            last_turn = Some(current.clone());
+        }
+        Ok(())
+    })?;
 
     let production = Production::admit_scene(
         ModeState::Intro(IntroState::Flashback(Box::new(
@@ -183,9 +178,12 @@ fn an_observed_actor_turn_survives_a_held_input_clock() -> Result<(), Outcome> {
     let case = index
         .cases
         .iter()
-        .find(|case| case.id.0 == "flashback/zebes-encounter")
+        .find(|case| case.id.as_str() == "flashback/zebes-encounter")
         .unwrap();
-    let (mut rows, pending) = intro_sources::origin(case, &sources, &lock).unwrap();
+    let intro_sources::RecordedRun {
+        mut rows,
+        seed: pending,
+    } = intro_sources::origin(case, &sources, &lock).unwrap();
     let first_turn = pending.index.checked_add(1).unwrap();
     let mut current = rows.record(first_turn).unwrap();
     let clock = inputs::CINEMATIC_FRAME..inputs::CINEMATIC_FRAME + 2;

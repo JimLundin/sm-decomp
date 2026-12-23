@@ -15,8 +15,8 @@ pub(super) struct TailWitness {
 }
 
 impl TailWitness {
-    pub(super) fn valid(&self) -> bool {
-        self.window.valid() && self.expected.valid()
+    pub(super) fn is_valid(&self) -> bool {
+        self.window.is_valid() && self.expected.is_valid()
     }
 
     pub(super) fn load(

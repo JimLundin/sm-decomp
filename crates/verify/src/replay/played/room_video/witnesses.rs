@@ -47,7 +47,7 @@ impl RoomVideoWitnesses {
             .map(|point| &point.picture)
     }
 
-    pub(crate) fn valid(&self) -> bool {
+    pub(crate) fn is_valid(&self) -> bool {
         let count = usize::from(self.overlay_pieces);
         let mut positions = std::collections::BTreeSet::new();
         (1..=OAM_SPRITES).contains(&count)
@@ -63,7 +63,7 @@ impl RoomVideoWitnesses {
                     &self.calm_sprites,
                     &self.ridley_sprites,
                 ])
-                .all(RowWindow::valid)
+                .all(RowWindow::is_valid)
             && self.pictures.iter().all(|point| {
                 !point.row.is_empty()
                     && positions.insert((&point.row, point.cut))
