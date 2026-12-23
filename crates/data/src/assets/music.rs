@@ -75,6 +75,14 @@ impl LocalTrack {
     const fn new(set: MusicSet, track: MusicTrack, place: u16) -> Self {
         Self { set, track, place }
     }
+
+    fn bank_row(self) -> Option<MusicBankRow> {
+        Some(MusicBankRow::Local {
+            set: self.set,
+            place: MusicPlace::new(self.place)?,
+            track: Some(self.track),
+        })
+    }
 }
 
 const LOCAL: [LocalTrack; 9] = [
@@ -99,17 +107,12 @@ const LOCAL: [LocalTrack; 9] = [
 
 #[must_use]
 pub fn bank() -> Option<MusicBank> {
-    let mut rows: Vec<MusicBankRow> = SHARED
+    let admitted: Option<Vec<MusicBankRow>> = SHARED
         .into_iter()
-        .map(|row| MusicBankRow::Shared(row.track))
+        .map(|row| Some(MusicBankRow::Shared(row.track)))
+        .chain(LOCAL.into_iter().map(LocalTrack::bank_row))
         .collect();
-    for LocalTrack { set, track, place } in LOCAL {
-        rows.push(MusicBankRow::Local {
-            set,
-            place: MusicPlace::new(place)?,
-            track: Some(track),
-        });
-    }
+    let rows = admitted?;
     MusicBank::new(SETS.into_iter().map(|row| row.set).collect(), rows).ok()
 }
 
