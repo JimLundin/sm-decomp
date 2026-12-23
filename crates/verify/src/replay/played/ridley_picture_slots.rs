@@ -7,19 +7,19 @@ use crate::replay::landing_site;
 use game::state::video::Oam;
 
 const ROW: &str = "chain-any-0006-E0B5";
-const BODY: [(u64, usize, usize); 12] = [
-    (577, 22, 26),
-    (682, 25, 29),
-    (702, 24, 29),
-    (866, 21, 26),
-    (870, 15, 25),
-    (874, 15, 25),
-    (879, 13, 25),
-    (880, 14, 25),
-    (881, 10, 25),
-    (1027, 7, 26),
-    (1028, 17, 26),
-    (1083, 14, 12),
+const BODY: [SlotSpan; 12] = [
+    SlotSpan::body(577, 22..48),
+    SlotSpan::body(682, 25..54),
+    SlotSpan::body(702, 24..53),
+    SlotSpan::body(866, 21..47),
+    SlotSpan::body(870, 15..40),
+    SlotSpan::body(874, 15..40),
+    SlotSpan::body(879, 13..38),
+    SlotSpan::body(880, 14..39),
+    SlotSpan::body(881, 10..35),
+    SlotSpan::body(1027, 7..33),
+    SlotSpan::body(1028, 17..43),
+    SlotSpan::body(1083, 14..26),
 ];
 const DOOR: [(u64, usize, usize); 6] = [
     (7, 5, 5),
@@ -51,6 +51,18 @@ struct SlotSpan {
     part: PicturePart,
 }
 
+impl SlotSpan {
+    const fn body(cut: u64, slots: core::ops::Range<usize>) -> Self {
+        Self {
+            cut,
+            native_first: slots.start,
+            played_first: slots.start,
+            count: slots.end.strict_sub(slots.start),
+            part: PicturePart::Body,
+        }
+    }
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn ridley_body_and_door_take_the_native_slots() {
@@ -63,7 +75,7 @@ fn ridley_body_and_door_take_the_native_slots() {
     let mut run = Run::from_record(&seed, &content, &witnesses).unwrap();
     let controller = seed_controller(&seed).unwrap();
     let wanted = |cut| {
-        BODY.iter().any(|&(body_cut, _, _)| body_cut == cut)
+        BODY.iter().any(|span| span.cut == cut)
             || DOOR.iter().any(|&(door_cut, _, _)| door_cut == cut)
     };
     let mut pictures = Vec::new();
@@ -85,16 +97,8 @@ fn ridley_body_and_door_take_the_native_slots() {
         )
         .unwrap();
     assert_eq!(ReplayStop { held, stop }, ReplayStop::expected_end(LAST));
-    let slots = BODY
-        .iter()
-        .map(|&(cut, first, count)| SlotSpan {
-            cut,
-            native_first: first,
-            played_first: first,
-            count,
-            part: PicturePart::Body,
-        })
-        .chain(
+    let slots =
+        BODY.into_iter().chain(
             DOOR.iter()
                 .map(|&(cut, native_first, played_first)| SlotSpan {
                     cut,
