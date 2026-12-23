@@ -26,14 +26,25 @@ struct Tilemap {
     base: VramWord,
 }
 
+struct Screens {
+    current: VramWord,
+    adjacent: VramWord,
+}
+
 impl Tilemap {
-    const fn screens(self, column: u16) -> (VramWord, VramWord) {
+    const fn screens(self, column: u16) -> Screens {
         let left = self.base;
         let right = VramWord(self.base.0.wrapping_add(SCREEN_WORDS));
         if column & SCREEN_BLOCKS == 0 {
-            (left, right)
+            Screens {
+                current: left,
+                adjacent: right,
+            }
         } else {
-            (right, left)
+            Screens {
+                current: right,
+                adjacent: left,
+            }
         }
     }
 
@@ -103,7 +114,10 @@ impl Upload<'_> {
         at: BlockCell,
         looks: impl IntoIterator<Item = BlockLook>,
     ) {
-        let (screen, other) = tilemap.screens(at.x);
+        let Screens {
+            current: screen,
+            adjacent,
+        } = tilemap.screens(at.x);
         let (bytes, wrapped) = match self.line {
             LineAxis::Column => {
                 let bytes = (at.y % SCREEN_BLOCKS).wrapping_mul(BLOCK_BYTES);
@@ -123,7 +137,7 @@ impl Upload<'_> {
                 (
                     SCREEN_BLOCKS.wrapping_sub(column).wrapping_mul(BLOCK_BYTES),
                     TilemapPart {
-                        to: Tilemap::at(other, at.y, 0),
+                        to: Tilemap::at(adjacent, at.y, 0),
                         bytes: column.wrapping_add(1).wrapping_mul(BLOCK_BYTES),
                     },
                 )

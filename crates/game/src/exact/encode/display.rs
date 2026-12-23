@@ -232,37 +232,48 @@ pub(crate) fn setup_flight(video: &mut crate::state::video::Video) {
     video.committed.mode7 = video.batch.registers.mode7;
 }
 
+struct ZebesBackground {
+    mode: BgMode,
+    tilemap: TilemapBase,
+    tiles: TileBases,
+    overflow: Mode7Select,
+}
+
 pub(crate) fn select_zebes(registers: &mut Registers, view: ZebesView) {
-    let (mode, overflow, tilemap, tiles) = match view {
+    let background = match view {
         ZebesView::MosaicPage => {
             let [map, _] = place(VideoLayout::Zebes(ZebesTarget::FlatMap))
                 .0
                 .to_be_bytes();
             let [tiles, _] = (place(VideoLayout::Zebes(ZebesTarget::Tiles)).0 >> 12).to_le_bytes();
-            (
-                BgMode(1),
-                Mode7Select(0),
-                TilemapBase(map),
-                TileBases(tiles),
-            )
+            ZebesBackground {
+                mode: BgMode(1),
+                tilemap: TilemapBase(map),
+                tiles: TileBases(tiles),
+                overflow: Mode7Select(0),
+            }
         }
-        ZebesView::ShipAndSprites | ZebesView::SpritesOnly => (
-            BgMode::AFFINE,
-            Mode7Select(0x80),
-            TilemapBase(0),
-            TileBases(0),
-        ),
+        ZebesView::ShipAndSprites | ZebesView::SpritesOnly => ZebesBackground {
+            mode: BgMode::AFFINE,
+            tilemap: TilemapBase(0),
+            tiles: TileBases(0),
+            overflow: Mode7Select(0x80),
+        },
     };
-    registers.mode = mode;
-    registers.mode7.select = overflow;
-    registers.tilemaps = [tilemap, TilemapBase(0), TilemapBase(0), TilemapBase(0)];
-    registers.tile_bases = [tiles, TileBases(0)];
-    let mut main = Layers::default();
-    main.insert(Layer::Objects);
-    if view != ZebesView::SpritesOnly {
-        main.insert(Layer::Bg1);
-    }
-    registers.main_screen = main;
+    registers.mode = background.mode;
+    registers.mode7.select = background.overflow;
+    registers.tilemaps = [
+        background.tilemap,
+        TilemapBase(0),
+        TilemapBase(0),
+        TilemapBase(0),
+    ];
+    registers.tile_bases = [background.tiles, TileBases(0)];
+    registers.main_screen = if view == ZebesView::SpritesOnly {
+        Layers::from_iter([Layer::Objects])
+    } else {
+        Layers::from_iter([Layer::Bg1, Layer::Objects])
+    };
     registers.sub_screen = Layers::default();
 }
 
