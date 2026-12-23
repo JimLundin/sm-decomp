@@ -5,7 +5,7 @@ use super::{Sources, frame, movement};
 use crate::replay::result::Outcome;
 use game::state::video::CgramWord;
 use oracle_record::FrameRecord;
-use rooms::doors::{Activity, Doors, FadeTime, PassageWork, Phase};
+use rooms::doors::{Activity, Doors, FadeTime, PassagePublication, PassageWork, Phase};
 
 macro_rules! check {
     ($cut:expr, $field:expr, $same:expr $(,)?) => {
@@ -38,23 +38,23 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
     let controller = super::seed_controller(&seed)?;
     let mut run = super::Run::from_record(&seed, &content, &witnesses)?;
     let mut restored = None;
-    let mut early = 0_usize;
-    let mut prepared = 0_usize;
-    rows.replay(
+    let counts = rows.replay(
         Playback::new(seed, controller, 1..=window.last),
-        (),
-        |(), turn, _| {
+        FadeCounts {
+            interrupted: 0,
+            prepared: 0,
+        },
+        |counts, turn, _| {
             let timing = observed_timing(&run, &turn)?;
             let direct = turn.advance(&mut run)?;
             if turn.cut < window.first {
-                return Ok(());
+                return Ok(counts);
             }
             if let Some(mut saved) = restored.take() {
                 turn.check_continuation(&mut saved, &run, &direct)?;
             }
-            let publishes = timing.publishes.publishes();
-            let ready = timing.ready == PassageWork::Ready;
-            if ready && !publishes {
+            let work = FadeWork::from_timing(timing);
+            if work == FadeWork::Interrupted {
                 restored = Some(run.restore_room(turn.cut)?);
             }
             compare(&turn, &run, (&direct.outputs.doors, timing), fade)?;
@@ -67,16 +67,60 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
                     timing,
                 )?;
             }
-            prepared = prepared.saturating_add(usize::from(
-                turn.cut >= first_palette && (ready || publishes),
-            ));
-            early = early.saturating_add(usize::from(ready && !publishes));
-            Ok(())
+            Ok(counts.record(&work, first_palette.., turn.cut))
         },
     )?;
+    let FadeCounts {
+        interrupted: early,
+        prepared,
+    } = counts;
     assert_eq!(early, fade.interrupted);
     assert_eq!(prepared, fade.prepared);
     Ok(())
+}
+
+struct FadeCounts {
+    interrupted: usize,
+    prepared: usize,
+}
+
+impl FadeCounts {
+    fn record(self, work: &FadeWork, palette_window: core::ops::RangeFrom<u64>, cut: u64) -> Self {
+        let prepared = if palette_window.contains(&cut) && work.has_colours() {
+            self.prepared.saturating_add(1)
+        } else {
+            self.prepared
+        };
+        let interrupted = match work {
+            FadeWork::Interrupted => self.interrupted.saturating_add(1),
+            FadeWork::Pending | FadeWork::Published => self.interrupted,
+        };
+        Self {
+            interrupted,
+            prepared,
+        }
+    }
+}
+
+#[derive(PartialEq, Eq)]
+enum FadeWork {
+    Pending,
+    Interrupted,
+    Published,
+}
+
+impl FadeWork {
+    const fn from_timing(timing: CutTiming) -> Self {
+        match (timing.ready, timing.publishes) {
+            (_, PassagePublication::Publishes) => Self::Published,
+            (PassageWork::Ready, PassagePublication::Held) => Self::Interrupted,
+            (PassageWork::Pending, PassagePublication::Held) => Self::Pending,
+        }
+    }
+
+    const fn has_colours(&self) -> bool {
+        matches!(self, Self::Interrupted | Self::Published)
+    }
 }
 
 fn observed_timing(run: &super::Run<'_>, turn: &Turn<'_>) -> Result<CutTiming, Outcome> {
@@ -168,7 +212,7 @@ fn compare_colours(
             visible(&palette.target).eq(visible::rgb(&shown, native_colours(current, 0xc200)?)),
         )?;
     }
-    if timing.ready == PassageWork::Ready || timing.publishes.publishes() {
+    if FadeWork::from_timing(timing).has_colours() {
         check!(
             cut,
             "doors.colours.screen",
