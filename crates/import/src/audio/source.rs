@@ -201,34 +201,56 @@ impl<'rom, 'source> Resources<'rom, 'source> {
     }
 }
 
+struct SampleCursor {
+    frames: u32,
+    next: usize,
+    loop_frame: Option<u32>,
+}
+
+impl SampleCursor {
+    const fn start(at: usize) -> Self {
+        Self {
+            frames: 0,
+            next: at,
+            loop_frame: None,
+        }
+    }
+
+    const fn step(&mut self, loop_at: usize) {
+        if self.next == loop_at {
+            self.loop_frame = Some(self.frames);
+        }
+        self.frames = self.frames.saturating_add(FRAMES_PER_BLOCK);
+        self.next = self.next.saturating_add(BLOCK_BYTES);
+    }
+
+    fn loop_start(&self, ending: u8) -> Result<Option<u32>, Refused> {
+        if ending & 2 == 0 {
+            Ok(None)
+        } else {
+            self.loop_frame.map(Some).ok_or_else(resource_fault)
+        }
+    }
+}
+
 fn sample_bounds(
     resources: &Resources<'_, '_>,
     start: usize,
     loop_at: usize,
 ) -> Result<SampleSource, Refused> {
-    let mut frames = 0_u32;
-    let mut cursor = start;
-    let mut loop_from = None;
+    let mut cursor = SampleCursor::start(start);
     let ending = loop {
-        let [header, ..] = resources.read::<BLOCK_BYTES>(cursor)?;
-        if cursor == loop_at {
-            loop_from = Some(frames);
-        }
-        frames = frames.saturating_add(FRAMES_PER_BLOCK);
-        cursor = cursor.saturating_add(BLOCK_BYTES);
+        let [header, ..] = resources.read::<BLOCK_BYTES>(cursor.next)?;
+        cursor.step(loop_at);
         if header & 1 != 0 {
             break header;
         }
     };
-    let loop_start = if ending & 2 == 0 {
-        None
-    } else {
-        Some(loop_from.ok_or_else(resource_fault)?)
-    };
-    let bytes = resources.source(start..cursor)?.bytes;
+    let loop_from = cursor.loop_start(ending)?;
+    let bytes = resources.source(start..cursor.next)?.bytes;
     Ok(SampleSource {
-        frames,
-        loop_from: loop_start,
+        frames: cursor.frames,
+        loop_from,
         source_sha256: Sha256::digest(bytes).into(),
     })
 }
