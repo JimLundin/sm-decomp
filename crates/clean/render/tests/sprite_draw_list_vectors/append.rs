@@ -70,11 +70,8 @@ impl InputPiece {
     }
 }
 
-fn hidden_range(hidden: Option<HiddenSlots>) -> Vec<u16> {
-    let Some(slots) = hidden else {
-        return Vec::new();
-    };
-    vec![slots.first.get(), slots.last.get()]
+fn hidden_range(slots: HiddenSlots) -> [u16; 2] {
+    [slots.first.get(), slots.last.get()]
 }
 
 fn outcomes(rows: &[OutcomeRow]) -> Vec<SpriteRequestOutcome> {
@@ -151,8 +148,11 @@ fn every_append_plan_passes() {
         for group in &vector.groups {
             append_group(&order, &mut cursor, group, &vector.id);
         }
+        let hidden = finish_checked(Rules::REFERENCE, &mut cursor)
+            .unwrap()
+            .map(hidden_range);
         assert_eq!(
-            hidden_range(finish_checked(Rules::REFERENCE, &mut cursor).unwrap()),
+            hidden.as_slice().as_flattened(),
             vector.hide,
             "{}",
             vector.id
@@ -339,11 +339,14 @@ impl CursorRow {
         );
         let finished = finish_checked(rules, &mut next);
         match self.finish.refusal.as_deref() {
-            None => assert_eq!(
-                Some(hidden_range(finished.unwrap())),
-                self.finish.hidden,
-                "{id}"
-            ),
+            None => {
+                let hidden = finished.unwrap().map(hidden_range);
+                assert_eq!(
+                    Some(hidden.as_slice().as_flattened()),
+                    self.finish.hidden.as_deref(),
+                    "{id}"
+                );
+            }
             Some("InvalidCursor") => assert_eq!(finished, Err(InvalidCursor), "{id}"),
             Some(word) => panic!("{id}: unknown refusal {word}"),
         }
