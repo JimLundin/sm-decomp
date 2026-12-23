@@ -16,6 +16,47 @@ fn player_rom() -> Rom {
     Rom::new(image).expect("player ROM identity")
 }
 
+enum MissingArt {
+    ShaftOverlay,
+    ShaftEffects,
+    FlybyBaby,
+    FlybyWing,
+    FlashbackBrain,
+    ArrivalBeam,
+    ZebesPlanet,
+}
+
+impl MissingArt {
+    fn remove(self, content: &mut data::assets::Content) {
+        match self {
+            Self::ShaftOverlay => std::sync::Arc::make_mut(&mut content.ceres.graphics)
+                .shaft
+                .overlay
+                .0
+                .clear(),
+            Self::ShaftEffects => std::sync::Arc::make_mut(&mut content.ceres.graphics)
+                .shaft_effects
+                .clear(),
+            Self::FlybyBaby => content.ceres.flyby.art.baby[1].clear(),
+            Self::FlybyWing => content.ceres.flyby.art.wings[0][1].tiles.clear(),
+            Self::FlashbackBrain => content.scenes.flashback.art.brain.clear(),
+            Self::ArrivalBeam => std::sync::Arc::make_mut(&mut content.ceres.graphics)
+                .beam
+                .0
+                .clear(),
+            Self::ZebesPlanet => {
+                let planet = content.scenes.zebes.scene.planet.planet.picture;
+                content
+                    .scenes
+                    .zebes
+                    .art
+                    .pictures
+                    .retain(|(id, _)| *id != planet);
+            }
+        }
+    }
+}
+
 #[test]
 #[ignore = "requires the player's ROM"]
 fn the_pinned_cartridge_supplies_the_required_content() {
@@ -53,65 +94,27 @@ fn the_pinned_cartridge_supplies_the_required_content() {
         installed(&changed),
         Some(LoadFault::Base(Fault::Fingerprint))
     );
-    let mut reject = |edit: fn(&mut data::assets::Content), expected| {
+    let mut reject = |missing: MissingArt, expected| {
         let mut trial = content.clone();
-        edit(&mut trial);
+        missing.remove(&mut trial);
         assert_eq!(encode(&trial), Err(Fault::Content(expected)));
         assert_eq!(
             installed(&trial),
             Some(LoadFault::Base(Fault::Content(expected)))
         );
     };
+    reject(MissingArt::ShaftOverlay, InvalidContent::ShaftOverlayTiles);
+    reject(MissingArt::ShaftEffects, InvalidContent::ShaftEffects);
+    reject(MissingArt::FlybyBaby, InvalidContent::FlybyBaby(1));
+    reject(MissingArt::FlybyWing, InvalidContent::FlybyWings(0));
     reject(
-        |c| {
-            std::sync::Arc::make_mut(&mut c.ceres.graphics)
-                .shaft
-                .overlay
-                .0
-                .clear();
-        },
-        InvalidContent::ShaftOverlayTiles,
-    );
-    reject(
-        |c| {
-            std::sync::Arc::make_mut(&mut c.ceres.graphics)
-                .shaft_effects
-                .clear();
-        },
-        InvalidContent::ShaftEffects,
-    );
-    reject(
-        |c| c.ceres.flyby.art.baby[1].clear(),
-        InvalidContent::FlybyBaby(1),
-    );
-    reject(
-        |c| c.ceres.flyby.art.wings[0][1].tiles.clear(),
-        InvalidContent::FlybyWings(0),
-    );
-    reject(
-        |c| c.scenes.flashback.art.brain.clear(),
+        MissingArt::FlashbackBrain,
         InvalidContent::FlashbackBrain(scenes::flashback::ClipImage(1)),
     );
-    reject(
-        |c| {
-            std::sync::Arc::make_mut(&mut c.ceres.graphics)
-                .beam
-                .0
-                .clear();
-        },
-        InvalidContent::ArrivalBeam,
-    );
-
+    reject(MissingArt::ArrivalBeam, InvalidContent::ArrivalBeam);
     let planet = content.scenes.zebes.scene.planet.planet.picture;
     reject(
-        |c| {
-            let planet_picture = c.scenes.zebes.scene.planet.planet.picture;
-            c.scenes
-                .zebes
-                .art
-                .pictures
-                .retain(|(id, _)| *id != planet_picture);
-        },
+        MissingArt::ZebesPlanet,
         InvalidContent::ZebesPicture(planet),
     );
 }
