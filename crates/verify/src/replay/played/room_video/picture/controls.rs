@@ -5,7 +5,7 @@ use super::{
 use crate::replay::played::ReplayStop;
 use crate::replay::played::{rows::Playback, rows::Turn, seed_controller, tests::RoomFixture};
 use crate::replay::sprites::TILE_WORDS;
-use data::assets::art::Cell;
+use data::assets::art::{Cell, TileRef};
 
 fn change_tile(video: &mut Video, address: usize) {
     for word in &mut video.memory.vram.as_mut_slice()[address..address.strict_add(TILE_WORDS)] {
@@ -32,15 +32,12 @@ fn arrival_hud_reads_only_the_selected_glyphs() -> Result<(), Outcome> {
     let hud = TiledLayer::from_screen(&native, 2)?;
     let range = hud.map();
     let cells = &sample.vram[range.start..range.start.strict_add(128)];
-    let tiles = cells
-        .iter()
-        .map(|&cell| usize::from(Cell::from_tilemap_word(cell).tile.0));
+    let tiles = cells.iter().map(|&cell| Cell::from_tilemap_word(cell).tile);
     let used = tiles.clone().next().unwrap();
     let unused = (0..256)
-        .find(|tile| !tiles.clone().any(|occupied| occupied == *tile))
+        .map(TileRef)
+        .find(|&tile| !tiles.clone().any(|occupied| occupied == tile))
         .unwrap();
-    let pattern =
-        |tile: usize| hud.tile_address(data::assets::art::TileRef(u16::try_from(tile).unwrap()));
     let mut map = video.clone();
     map.committed.tilemaps[2] = game::state::video::TilemapBase(0);
     let mut bank = video.clone();
@@ -54,9 +51,9 @@ fn arrival_hud_reads_only_the_selected_glyphs() -> Result<(), Outcome> {
             })
         );
     }
-    video.memory.vram.as_mut_slice()[pattern(unused)] ^= u16::MAX;
+    video.memory.vram.as_mut_slice()[hud.tile_address(unused)] ^= u16::MAX;
     compare_arrival_hud(&video, &sample, cut)?;
-    video.memory.vram.as_mut_slice()[pattern(used)] ^= u16::MAX;
+    video.memory.vram.as_mut_slice()[hud.tile_address(used)] ^= u16::MAX;
     assert_eq!(
         compare_arrival_hud(&video, &sample, cut),
         Err(Outcome::Difference {
@@ -104,6 +101,11 @@ fn shaft_affine_picture_reads_only_the_sampled_texels() -> Result<(), Outcome> {
     Ok(())
 }
 
+struct VisibleTile {
+    address: usize,
+    colour: usize,
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
@@ -120,13 +122,19 @@ fn restored_shaft_draw_publishes_selected_overlay_art() -> Result<(), Outcome> {
     let trace = SpritePicture::published(&current.oam, &crate::ppu::registers(&current.ppu))?;
     let tiles = trace.tiles(0..12);
     let overlay = 0x7000..0x7200;
-    let (shown, colour) = tiles
+    let VisibleTile {
+        address: shown,
+        colour,
+    } = tiles
         .iter()
         .filter(|tile| overlay.contains(&tile.address))
         .find_map(|tile| {
             let art = read_tile(&current.vram, tile.address).unwrap();
             let index = tile.pixels(&art).find(|&index| index != 0)?;
-            Some((tile.address, tile.palette_start() + usize::from(index)))
+            Some(VisibleTile {
+                address: tile.address,
+                colour: tile.palette_start() + usize::from(index),
+            })
         })
         .unwrap();
     let unused = overlay
