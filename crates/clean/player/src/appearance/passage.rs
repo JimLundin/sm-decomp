@@ -57,16 +57,15 @@ pub fn passage_spin_restart(
         return Ok(None);
     }
     let cue = match (figure.pose.action, figure.sprite) {
-        (Action::Spinning, Sprite::SpaceJump) => CueId::SpaceJump,
-        (Action::Spinning, Sprite::ScrewAttack) => CueId::ScrewAttack,
-        (Action::Spinning, Sprite::Plain | Sprite::OtherSuit) => CueId::PlainSpin,
-        (Action::WallJumping, _) => spin_cue(wall_jump_spin(content.clip(&figure), progress)?),
-        _ => return Ok(None),
+        (Action::Spinning, Sprite::SpaceJump) => Some(CueId::SpaceJump),
+        (Action::Spinning, Sprite::ScrewAttack) => Some(CueId::ScrewAttack),
+        (Action::Spinning, Sprite::Plain | Sprite::OtherSuit) => Some(CueId::PlainSpin),
+        (Action::WallJumping, _) => {
+            Some(spin_cue(wall_jump_spin(content.clip(&figure), progress)?))
+        }
+        _ => None,
     };
-    Ok(Some(EffectOffer::new(
-        cue,
-        EffectOccasion::PassageSpinRestart,
-    )))
+    Ok(cue.map(|id| EffectOffer::new(id, EffectOccasion::PassageSpinRestart)))
 }
 
 fn wall_jump_spin(clip: Option<&Clip>, progress: ClipProgress) -> Result<Spin, PassageSpinRefusal> {
