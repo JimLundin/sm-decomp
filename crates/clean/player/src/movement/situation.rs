@@ -174,7 +174,7 @@ const UP_ELSE_DOWN: &[Aiming] = &[
         aim: Aim::DownForward,
     },
 ];
-const AIM_DOWN_ELSE_UP: &[Aiming] = &[
+const DOWN_FIRST: &[Aiming] = &[
     Aiming {
         when: &[Test::Held(AIM_DOWN)],
         aim: Aim::DownForward,
@@ -308,7 +308,7 @@ const MOON_AIM: &[Aiming] = &[
         aim: Aim::DownForward,
     },
 ];
-const TURN_IN_THE_AIR: &[Aiming] = &[Aiming {
+const AIR_TURN_AIM: &[Aiming] = &[Aiming {
     when: &[Test::Aimed(&[Aim::DownForward])],
     aim: Aim::Down,
 }];
@@ -317,14 +317,14 @@ const STANDS_FORWARD: &[Aiming] = &[Aiming {
     aim: Aim::Forward,
 }];
 
-const TO_TURNING_IN_A_JUMP: Next = Next {
+const TO_JUMP_TURN: Next = Next {
     action: Some(Action::Turning(Turn::Jump)),
-    aim: TURN_IN_THE_AIR,
+    aim: AIR_TURN_AIM,
     ..TO_TURNING
 };
-const TO_TURNING_IN_A_FALL: Next = Next {
+const TO_FALL_TURN: Next = Next {
     action: Some(Action::Turning(Turn::Fall)),
-    aim: TURN_IN_THE_AIR,
+    aim: AIR_TURN_AIM,
     ..TO_TURNING
 };
 const TO_MOONWALK_TURN: Next = Next {
@@ -410,7 +410,7 @@ static STANDING: Situation = Situation {
             needs: &[Test::Held(BACK), Test::Held(SHOOT), Test::Held(AIM)],
             next: Next {
                 facing: NextFacing::Back,
-                aim: AIM_DOWN_ELSE_UP,
+                aim: DOWN_FIRST,
                 ..TO_MOONWALKING
             },
             beats: &[RowId::BackAndBothAimButtonsHeld],
@@ -643,7 +643,7 @@ static TAKING_OFF: Situation = Situation {
         Row {
             id: RowId::JumpAndBackHeld,
             needs: &[Test::Held(key::JUMP), Test::Held(BACK)],
-            next: TO_TURNING_IN_A_JUMP,
+            next: TO_JUMP_TURN,
             effects: &[Effect::TurnRound],
             beats: &[
                 RowId::JumpWithUpDownOrAnAimButtonHeld,
@@ -750,7 +750,7 @@ static STRAIGHT_JUMP: Situation = Situation {
         Row {
             id: RowId::BackHeld,
             needs: &[Test::Held(BACK)],
-            next: TO_TURNING_IN_A_JUMP,
+            next: TO_JUMP_TURN,
             effects: &[Effect::TurnRound],
             beats: &[
                 RowId::ForwardHeld,
@@ -917,7 +917,7 @@ static FALLING: Situation = Situation {
         Row {
             id: RowId::BackHeld,
             needs: &[Test::Held(BACK)],
-            next: TO_TURNING_IN_A_FALL,
+            next: TO_FALL_TURN,
             effects: &[Effect::TurnRound],
             beats: &[RowId::ShootHeld, RowId::ForwardHeld],
             beats_unless: Some(Beat {
@@ -1088,7 +1088,7 @@ const BALL_ON_GROUND: &[Row] = &[
     },
 ];
 
-const BALL_IN_THE_AIR: &[Row] = &[
+const AIRBORNE_BALL_ROWS: &[Row] = &[
     UP_PRESSED_UNMORPHS,
     JUMP_PRESSED_UNMORPHS,
     Row {
@@ -1127,7 +1127,7 @@ const BALL_IN_THE_AIR: &[Row] = &[
     },
 ];
 
-const BALL_ON_THE_HOP: &[Row] = &[
+const HOP_ROWS: &[Row] = &[
     Row {
         beats: &[],
         ..UP_PRESSED_UNMORPHS
@@ -1155,7 +1155,7 @@ const BALL_ON_THE_HOP: &[Row] = &[
     },
 ];
 
-const BALL_COMES_TO_REST: Row = Row {
+const BALL_SETTLES: Row = Row {
     id: RowId::AnythingElseOnTheGround,
     next: Next {
         body: None,
@@ -1165,7 +1165,7 @@ const BALL_COMES_TO_REST: Row = Row {
     ..NO_CHANGE
 };
 
-const BALL_KEEPS_ITS_POSE: Row = Row {
+const AIRBORNE_BALL_FALLBACK: Row = Row {
     id: RowId::InTheAirWithoutTheSpringBall,
     effects: &[Effect::AsRunning],
     ..NO_CHANGE
@@ -1185,7 +1185,7 @@ static ROLLING: Situation = Situation {
     }),
     footing: Footing::Ball,
     rows: BALL_ON_GROUND,
-    last: BALL_COMES_TO_REST,
+    last: BALL_SETTLES,
 };
 
 static RESTING: Situation = Situation {
@@ -1193,7 +1193,7 @@ static RESTING: Situation = Situation {
     moves: Moves::Rest,
     footing: Footing::Ball,
     rows: BALL_ON_GROUND,
-    last: BALL_COMES_TO_REST,
+    last: BALL_SETTLES,
 };
 
 static BALL_IN_AIR: Situation = Situation {
@@ -1203,8 +1203,8 @@ static BALL_IN_AIR: Situation = Situation {
         drift: Drift::BallAir,
     }),
     footing: Footing::Ball,
-    rows: BALL_IN_THE_AIR,
-    last: BALL_KEEPS_ITS_POSE,
+    rows: AIRBORNE_BALL_ROWS,
+    last: AIRBORNE_BALL_FALLBACK,
 };
 
 static HOP: Situation = Situation {
@@ -1214,7 +1214,7 @@ static HOP: Situation = Situation {
         drift: Drift::BallAir,
     }),
     footing: Footing::Ball,
-    rows: BALL_ON_THE_HOP,
+    rows: HOP_ROWS,
     last: SPRING_BALL_HALTS,
 };
 
@@ -1478,7 +1478,7 @@ static AGAINST_WALL: Situation = Situation {
             needs: &[Test::Held(BACK), Test::Held(AIM)],
             next: Next {
                 facing: NextFacing::Back,
-                aim: AIM_DOWN_ELSE_UP,
+                aim: DOWN_FIRST,
                 ..TO_MOONWALKING
             },
             ..NO_CHANGE
@@ -1544,7 +1544,7 @@ const TO_LEAPING: Next = Next {
     ..TO_STILL
 };
 
-const BACK_AND_JUMP: &[Test] = &[Test::Held(BACK), Test::Held(key::JUMP)];
+const BACK_JUMP_HELD: &[Test] = &[Test::Held(BACK), Test::Held(key::JUMP)];
 
 static RECOILING: Situation = Situation {
     doing: Doing::Recoiling,
@@ -1552,7 +1552,7 @@ static RECOILING: Situation = Situation {
     footing: Footing::OnHerFeet,
     rows: &[Row {
         id: RowId::BackAndJumpHeld,
-        needs: BACK_AND_JUMP,
+        needs: BACK_JUMP_HELD,
         next: TO_LEAPING,
         ..NO_CHANGE
     }],
@@ -1570,7 +1570,7 @@ static LEAPING: Situation = Situation {
     rows: &[
         Row {
             id: RowId::BackAndJumpHeld,
-            needs: BACK_AND_JUMP,
+            needs: BACK_JUMP_HELD,
             beats_unless: Some(Beat {
                 row: RowId::ForwardAndJumpHeld,
                 unless: &[&[Test::Faces(Side::Left)]],
