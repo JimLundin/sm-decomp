@@ -3,8 +3,7 @@ use super::readers::{ActualReader, AdmittedCase, ExpectedReader, InputReader, re
 use super::result::Outcome;
 use super::{Sources, audio, data_failure, movement};
 use game::production::{
-    AdmissionFault, Content, MovementContent, Production, Selection, System,
-    audio::Content as AudioContent,
+    AdmissionFault, Content, MovementContent, Production, System, audio::Content as AudioContent,
 };
 
 pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
@@ -139,7 +138,7 @@ pub(crate) fn admit_audio(
             audio: Some(Box::new(state)),
             ..game::State::default()
         },
-        Selection::from_fn(|system| system == System::Audio),
+        types::set_of([System::Audio]),
         Content {
             audio: Some(Box::new(audio)),
             ..Content::default()
@@ -163,7 +162,7 @@ pub(crate) fn admit_movement(
                 movement: Some(state),
                 ..game::State::default()
             }),
-            Selection::from_fn(|system| system == System::Movement),
+            types::set_of([System::Movement]),
         ),
         content,
         rules,

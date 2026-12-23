@@ -115,7 +115,7 @@ struct Borrowed {
 
 impl Borrowed {
     fn read(path: &Path, file: &FixtureFile, selected: Selection<'_>) -> Result<Self, Outcome> {
-        Fixture::window(path, file, selected, |window: &Self| window.cut)
+        Fixture::<Self>::window(path, file, selected, |window| window.cut)
     }
 }
 
@@ -357,9 +357,7 @@ fn admit_world(
     };
     Production::admit_world(
         state,
-        game::production::Selection::from_fn(|system| {
-            matches!(system, System::Movement | System::Audio)
-        }),
+        types::set_of([System::Movement, System::Audio]),
         content,
         Rules::default(),
     )

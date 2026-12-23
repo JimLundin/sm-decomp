@@ -493,13 +493,12 @@ fn admit_room(
     })
 }
 
-type RecordedCheck<'a> = dyn FnMut(&FrameRecord, u64) -> Result<(), Outcome> + 'a;
 type ComparedCheck<'a, 'content> =
     dyn FnMut(&Run<'content>, u64, Vec<Observation>) -> Result<(), Outcome> + 'a;
 
 enum CutCheck<'a, 'content> {
     None,
-    Recorded(&'a mut RecordedCheck<'a>),
+    Recorded(&'a mut dyn FnMut(&FrameRecord, u64) -> Result<(), Outcome>),
     Compared(&'a mut ComparedCheck<'a, 'content>),
 }
 

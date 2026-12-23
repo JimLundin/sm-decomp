@@ -204,7 +204,7 @@ fn weapons_recipe(
             projectiles: Some(Box::new(weapons::seed(wram, &content)?)),
             ..game::State::default()
         }),
-        Selection::from_fn(|system| system == System::Projectiles),
+        types::set_of([System::Projectiles]),
     );
     let production_content = WorldContent {
         projectiles: Some(ProjectileContent::Ordinary(Box::new(
@@ -258,10 +258,7 @@ fn weapons_recipe(
 }
 
 fn scene_seed(seed: game::State) -> (Box<game::State>, Selection) {
-    (
-        Box::new(seed),
-        Selection::from_fn(|system| system == System::Scene),
-    )
+    (Box::new(seed), types::set_of([System::Scene]))
 }
 
 fn scene_content(scene: SceneContent) -> ProductionContent {
@@ -302,10 +299,7 @@ fn appearance_recipe(wram: &[u8], sources: &Sources) -> Result<Recipe, Outcome> 
     Ok(Recipe {
         source: Context::Appearance(content.clone()),
         actual: Actual::Appearance(content),
-        seed: (
-            Box::new(world),
-            Selection::from_fn(|system| system == System::Appearance),
-        ),
+        seed: (Box::new(world), types::set_of([System::Appearance])),
         content: clips,
         rules: ProductionRules::default(),
     })
@@ -330,10 +324,7 @@ fn recipe(
             (
                 Context::Camera,
                 Actual::Camera,
-                (
-                    Box::new(world),
-                    Selection::from_fn(|system| system == System::Camera),
-                ),
+                (Box::new(world), types::set_of([System::Camera])),
                 WorldContent::default(),
                 ProductionRules::default(),
             )
@@ -378,7 +369,7 @@ fn recipe(
                     progress: Some(progress::decode(wram)?),
                     ..game::State::default()
                 }),
-                Selection::from_fn(|system| system == System::Progress),
+                types::set_of([System::Progress]),
             ),
             WorldContent::default(),
             game::production::Rules {

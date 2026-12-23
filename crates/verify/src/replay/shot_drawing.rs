@@ -148,7 +148,7 @@ impl InputCut {
         file: &FixtureFile,
         slots: &[u8],
     ) -> Result<CutTape<Self>, Outcome> {
-        let tape = load(case, root, file, |input: &Self| input.cut)?;
+        let tape = load::<Self>(case, root, file, |input| input.cut)?;
         for cut in case.cache_window()?.cuts {
             tape.at(cut)?.require_slots(slots)?;
         }
@@ -298,7 +298,7 @@ impl ExpectedCut {
         root: &Path,
         file: &FixtureFile,
     ) -> Result<CutTape<Self>, Outcome> {
-        load(case, root, file, |record: &Self| record.number)
+        load::<Self>(case, root, file, |record| record.number)
     }
 
     pub(crate) fn read(

@@ -295,7 +295,7 @@ fn all_room_versions_decode() {
 #[test]
 #[ignore = "requires the player's ROM"]
 fn all_placed_items_count_a_hundred_percent() {
-    use game::production::{Content, Production, Selection, System};
+    use game::production::{Content, Production, System};
 
     use session::progress::{Progress, Report, Rules};
     let rom = player_rom();
@@ -331,7 +331,7 @@ fn all_placed_items_count_a_hundred_percent() {
             progress: Some(Progress::default()),
             ..game::State::default()
         },
-        Selection::from_fn(|system| system == System::Progress),
+        types::set_of([System::Progress]),
         Content::default(),
         game::production::Rules {
             progress: Rules::reference(),

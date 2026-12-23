@@ -8,7 +8,7 @@ use super::{
 };
 use game::{
     production::{
-        Bus, Production, ProjectileContent, ProjectileOutputs, Rules, Selection as Systems, System,
+        Bus, Production, ProjectileContent, ProjectileOutputs, Rules, System,
         intro_missile_scope::{Output, State},
         played::intro_missiles::{Content, ITEM},
     },
@@ -80,7 +80,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
     };
     let production = Production::admit_world(
         seed,
-        Systems::from_fn(|system| system == System::Projectiles),
+        types::set_of([System::Projectiles]),
         production_content,
         Rules::default(),
     )

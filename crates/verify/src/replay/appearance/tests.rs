@@ -26,7 +26,7 @@ fn admission_ignores_animation_owned_outputs_but_rejects_producer_changes() {
 
 use crate::replay::{cartridge, played, readers::record, row_cache};
 use data::assets::samus::looks::{FIGURES, Fault, NamedStep, Pack, Replacement};
-use game::production::{Borrowed, FrameInput, Production, Rules, Selection, System};
+use game::production::{Borrowed, FrameInput, Production, Rules, System};
 use player::appearance::Step;
 use player::appearance::{Ahead, AppearanceContent as _, BodyLook, Clip, Figure, MountedFrame};
 
@@ -40,10 +40,7 @@ fn standing_run(state: Appearance, clips: AppearanceContent) -> Production {
         ..Default::default()
     };
     Production::admit(
-        (
-            Box::new(world),
-            Selection::from_fn(|system| system == System::Appearance),
-        ),
+        (Box::new(world), types::set_of([System::Appearance])),
         content,
         Rules::default(),
     )
