@@ -37,7 +37,7 @@ impl ActorDrawVisit {
     ) -> Option<Self> {
         let visible = shown?;
         let centre = visible.anchor.into();
-        if participation == Participation::Skipped || !overlay_in_view(centre, radius, view) {
+        if participation == Participation::Skipped || !is_overlay_visible(centre, radius, view) {
             None
         } else {
             Some(Self {
@@ -61,7 +61,7 @@ impl ActorDrawVisit {
     }
 }
 
-fn overlay_in_view(centre: RoomPoint, radius: u16, view: PreScrollView) -> bool {
+fn is_overlay_visible(centre: RoomPoint, radius: u16, view: PreScrollView) -> bool {
     let relative = centre.relative_to(view.0);
     let extent = i32::from(radius);
     (extent.saturating_neg()..=OVERLAY_RIGHT.saturating_add(extent))
