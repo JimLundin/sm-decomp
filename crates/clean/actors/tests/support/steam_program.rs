@@ -137,17 +137,15 @@ impl SavedVent {
             .door;
             occupants.push(StationActor::Room(RoomActor::Door(door)));
         }
-        let actor = match (
-            self.mounted == VentPlacement::Shaft,
-            self.clock,
-            self.offset,
-        ) {
-            (true, Some(count), Some([x, y])) => RoomActor::MountedVent(MountedVent {
-                vent,
-                offset: VentDrawOffset(Pair { x, y }),
-                clock: ActorClock { count, shake: 0 },
-            }),
-            (false, None, None) => RoomActor::Vent(vent),
+        let actor = match (self.mounted, self.clock, self.offset) {
+            (VentPlacement::Shaft, Some(count), Some([x, y])) => {
+                RoomActor::MountedVent(MountedVent {
+                    vent,
+                    offset: VentDrawOffset(Pair { x, y }),
+                    clock: ActorClock { count, shake: 0 },
+                })
+            }
+            (VentPlacement::Floor, None, None) => RoomActor::Vent(vent),
             _ => panic!("a mounted restore names its clock and offset"),
         };
         occupants.push(StationActor::Room(actor));
