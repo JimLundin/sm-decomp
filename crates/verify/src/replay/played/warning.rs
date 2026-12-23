@@ -1,6 +1,6 @@
 use super::station::ObservedStage;
 use super::{Frame, played};
-use crate::replay::compare::Observation;
+use crate::replay::compare::{Observation, ObservationLanes};
 use crate::replay::ridley_warning_native as native;
 use crate::replay::{data_failure, result::Outcome};
 use actors::bosses::ridley::outcome::{CeresDefeat, RidleyOutcome};
@@ -84,7 +84,10 @@ impl Picture {
         let expected = native::state(current)?;
         self.footprint.check_writes(
             cut,
-            (before.phase, expected.phase),
+            PhaseChange {
+                previous: before.phase,
+                current: expected.phase,
+            },
             outputs.station.warning.as_ref(),
         )?;
         let defeat = match (before.ridley, expected.ridley) {
@@ -102,15 +105,10 @@ impl Picture {
         ]);
         let mut actual =
             self.produced((room, progress), state, outputs.station.warning.as_ref())?;
-        let (native, played) = sign::compare(
-            &self.footprint,
-            (self.plane, expected.phase),
-            current,
-            video,
-        )?;
-        self.last_sign.clone_from(&played);
-        fields.extend(native);
-        actual.extend(played);
+        let sign = sign::compare(self, expected.phase, current, video)?;
+        self.last_sign.clone_from(&sign.actual);
+        fields.extend(sign.expected);
+        actual.extend(sign.actual);
         Ok((fields, actual))
     }
 
@@ -169,6 +167,11 @@ impl Picture {
         self.last_clock.clone_from(&observations.actual);
         Ok(observations)
     }
+}
+
+struct PhaseChange {
+    previous: native::Phase,
+    current: native::Phase,
 }
 
 fn warning_activity(
@@ -299,7 +302,7 @@ impl Footprint {
     fn check_writes(
         &self,
         cut: u64,
-        (previous, current): (native::Phase, native::Phase),
+        PhaseChange { previous, current }: PhaseChange,
         output: Option<&played::warning::Output>,
     ) -> Result<(), Outcome> {
         let expected = self

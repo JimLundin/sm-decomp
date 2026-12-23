@@ -1,5 +1,5 @@
 use super::super::background::{Clip, TiledLayer};
-use super::{Footprint, WarningPlane, native};
+use super::{ObservationLanes, Picture, native};
 use crate::replay::{compare::Observation, data_failure, result::Outcome};
 use data::assets::art::{BackgroundPriority, Cell};
 use game::state::video::{Layer, Registers, Video};
@@ -20,14 +20,17 @@ struct LetterDraw {
 }
 
 pub(super) fn compare(
-    footprint: &Footprint,
-    (scope, phase): (WarningPlane, native::Phase),
+    picture: &Picture,
+    phase: native::Phase,
     record: &FrameRecord,
     video: &Video,
-) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+) -> Result<ObservationLanes<Vec<Observation>>, Outcome> {
     let display = crate::ppu::registers(&record.ppu);
     if display.is_forced_blank() || display.brightness.0 == 0 {
-        return Ok((Vec::new(), Vec::new()));
+        return Ok(ObservationLanes {
+            expected: Vec::new(),
+            actual: Vec::new(),
+        });
     }
 
     let colours = video.memory.cgram.map(|word| word.0);
@@ -39,7 +42,8 @@ pub(super) fn compare(
         vram: video.memory.vram.as_slice(),
         colours: &colours,
     };
-    let captions = footprint.captions(phase, scope);
+    let footprint = &picture.footprint;
+    let captions = footprint.captions(phase, picture.plane);
     let mut expected = Vec::new();
     let mut actual = Vec::new();
     if display.main_screen.contains(Layer::Bg1) {
@@ -51,7 +55,7 @@ pub(super) fn compare(
     let art = background_reads(&display, original, &captions, footprint.loaded_art(phase))?;
     expected.push(artwork(original, &art)?);
     actual.push(artwork(produced, &art)?);
-    Ok((expected, actual))
+    Ok(ObservationLanes { expected, actual })
 }
 
 #[derive(Clone, Copy)]

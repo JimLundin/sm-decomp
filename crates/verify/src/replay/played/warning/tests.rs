@@ -19,12 +19,8 @@ fn warning_sign_samples_the_ink_and_its_published_colours() -> Result<(), Outcom
     let picture = &run.warning_picture;
     let live = &run.view()?.video.video;
     let check = |video| {
-        let (expected, actual) = sign::compare(
-            &picture.footprint,
-            (picture.plane, native.phase),
-            &heading,
-            video,
-        )?;
+        let ObservationLanes { expected, actual } =
+            sign::compare(picture, native.phase, &heading, video)?;
         compared(1284, &expected, &actual)
     };
     check(live)?;
