@@ -36,13 +36,35 @@ pub(crate) fn seed(wram: &[u8]) -> Result<Samus, Outcome> {
     observed_state(wram)
 }
 
+struct HorizontalMotion {
+    carry: Carry,
+    way: Side,
+}
+
+impl HorizontalMotion {
+    const fn new(carry: Carry, way: Side) -> Self {
+        Self { carry, way }
+    }
+}
+
+struct VerticalMotion {
+    phase: Phase,
+    speed: Fixed,
+}
+
+impl VerticalMotion {
+    const fn new(phase: Phase, speed: Fixed) -> Self {
+        Self { phase, speed }
+    }
+}
+
 pub(crate) fn observed_state(wram: &[u8]) -> Result<Samus, Outcome> {
     let pose = map::key_of(PoseId(word(wram, source::SAMUS_POSE)?))
         .ok_or_else(|| unsupported("movement seed pose"))?;
-    let (carry, way) = match word(wram, source::SAMUS_X_ACCEL_MODE)? {
-        0 => (Carry::FollowsPad, Side::of(pose.facing)),
-        1 => (Carry::CarriesOn, Side::of(pose.facing.back())),
-        2 => (Carry::CarriesOn, Side::of(pose.facing)),
+    let HorizontalMotion { carry, way } = match word(wram, source::SAMUS_X_ACCEL_MODE)? {
+        0 => HorizontalMotion::new(Carry::FollowsPad, Side::of(pose.facing)),
+        1 => HorizontalMotion::new(Carry::CarriesOn, Side::of(pose.facing.back())),
+        2 => HorizontalMotion::new(Carry::CarriesOn, Side::of(pose.facing)),
         _ => return Err(data_failure(None, "movement speed mode")),
     };
     let magnitude = fixed(wram, source::SAMUS_Y_SPEED, source::SAMUS_Y_SUBSPEED)?;
@@ -55,13 +77,15 @@ pub(crate) fn observed_state(wram: &[u8]) -> Result<Samus, Outcome> {
             | Action::Leaping
     );
     let turning = matches!(pose.action, Action::Turning(Turn::Jump | Turn::Fall));
-    let (phase, speed) = match word(wram, source::SAMUS_Y_DIR)? {
-        0 if airborne || (turning && magnitude != ZERO) => (Phase::Moonfall, -magnitude),
-        0 => (Phase::Ground, -magnitude),
-        1 => (Phase::Rising, -magnitude),
-        2 if airborne || turning => (Phase::Falling, magnitude),
-        2 if magnitude == ZERO => (Phase::GroundFalling, ZERO),
-        2 => (Phase::Ground, magnitude),
+    let VerticalMotion { phase, speed } = match word(wram, source::SAMUS_Y_DIR)? {
+        0 if airborne || (turning && magnitude != ZERO) => {
+            VerticalMotion::new(Phase::Moonfall, -magnitude)
+        }
+        0 => VerticalMotion::new(Phase::Ground, -magnitude),
+        1 => VerticalMotion::new(Phase::Rising, -magnitude),
+        2 if airborne || turning => VerticalMotion::new(Phase::Falling, magnitude),
+        2 if magnitude == ZERO => VerticalMotion::new(Phase::GroundFalling, ZERO),
+        2 => VerticalMotion::new(Phase::Ground, magnitude),
         _ => return Err(data_failure(None, "movement vertical phase")),
     };
     let [bounce, _] = word(wram, source::SAMUS_BOUNCE_STATE)?.to_le_bytes();
