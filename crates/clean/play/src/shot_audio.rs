@@ -28,13 +28,10 @@ pub struct ShotWorkReport<ContactReceipt, DrawOutput> {
 }
 
 impl<Contacts: IntoIterator, Draw> ShotWork<Contacts, Draw> {
-    pub fn run<O>(
+    pub fn run<O: ShotOwner<Contact = Contacts::Item, Draw = Draw>>(
         self,
         owner: &mut O,
-    ) -> Result<ShotWorkReport<O::ContactReceipt, O::DrawOutput>, O::Refusal>
-    where
-        O: ShotOwner<Contact = Contacts::Item, Draw = Draw>,
-    {
+    ) -> Result<ShotWorkReport<O::ContactReceipt, O::DrawOutput>, O::Refusal> {
         let events = owner.update()?;
         let mut contacts = Vec::new();
         for contact in self.contacts {

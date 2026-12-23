@@ -472,9 +472,9 @@ struct Receivers<'a> {
     visits: Vec<super::Visit>,
 }
 
-impl<'a> Receivers<'a> {
-    fn new(installed: &'a Installed, previous: camera::Camera, run: Run) -> Self {
-        Self {
+impl Receivers<'_> {
+    fn new(installed: &Installed, previous: camera::Camera, run: Run) -> Receivers<'_> {
+        Receivers {
             installed,
             previous,
             run,
@@ -761,19 +761,14 @@ impl Expect {
         if let Some(expected) = self.touched {
             let InstalledScroll { cell, .. } =
                 installed.scroll.expect("a pending touch needs a scroll");
-            let actual = carried
-                .blocks
-                .places
-                .0
-                .iter()
-                .find_map(|place| match place {
-                    Place::Scroll(scroll) if scroll.cell == cell => Some(scroll.touched),
-                    Place::Free
-                    | Place::Running(_)
-                    | Place::Scroll(_)
-                    | Place::OtherPart
-                    | Place::HeldUntilRun => None,
-                });
+            let actual = carried.blocks.places.iter().find_map(|place| match place {
+                Place::Scroll(scroll) if scroll.cell == cell => Some(scroll.touched),
+                Place::Free
+                | Place::Running(_)
+                | Place::Scroll(_)
+                | Place::OtherPart
+                | Place::HeldUntilRun => None,
+            });
             assert_eq!(actual, Some(expected), "{label}: pending touch");
         }
         if let Some(kind) = self.changed_kind {
@@ -787,7 +782,6 @@ impl Expect {
         let reserved = carried
             .blocks
             .places
-            .0
             .iter()
             .filter(|place| **place == Place::HeldUntilRun)
             .count();

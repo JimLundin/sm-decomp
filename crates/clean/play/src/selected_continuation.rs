@@ -31,9 +31,10 @@ pub fn admit_scroll_player(
         return Err(ScrollPlayerUnsupported::Boosting);
     }
     if state.figure.sprite == Sprite::ScrewAttack {
-        return Err(ScrollPlayerUnsupported::ScrewAttackFigure);
+        Err(ScrollPlayerUnsupported::ScrewAttackFigure)
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 pub trait OrdinaryRoom {

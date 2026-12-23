@@ -313,9 +313,10 @@ fn opening_case(vector: &ClockVector, work: WorkStart) -> Result<(), String> {
         ));
     }
     if vector.retain_supplied_sequence == Some(SequenceRetention::Retained) && opening != SUPPLIED {
-        return Err(format!("{}: the supplied sequence was not kept", vector.id));
+        Err(format!("{}: the supplied sequence was not kept", vector.id))
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 const fn counts((finished, frame): (u16, u8)) -> RoomCounts {

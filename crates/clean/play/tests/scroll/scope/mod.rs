@@ -269,7 +269,6 @@ fn reserved_places(carried: &Carried) -> usize {
     carried
         .blocks
         .places
-        .0
         .iter()
         .filter(|place| **place == Place::HeldUntilRun)
         .count()
@@ -550,7 +549,6 @@ fn install_scroll_places(carried: &mut Carried, case: &PlacesCase, placement: &P
         let slot = carried
             .blocks
             .places
-            .0
             .iter()
             .rposition(|place| *place == Place::Free)
             .expect("each authored scroll needs a place");

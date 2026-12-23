@@ -58,11 +58,7 @@ pub struct PassageCut<'a, A, E> {
     pub export: E,
 }
 
-impl<A, E> PassageCut<'_, A, E>
-where
-    A: PopulationTurn,
-    E: DoorExport<Inputs = A::Inputs>,
-{
+impl<A: PopulationTurn, E: DoorExport<Inputs = A::Inputs>> PassageCut<'_, A, E> {
     pub fn run(self, mut inputs: A::Inputs) -> PassageOutcome<A, E> {
         let Self {
             doors,

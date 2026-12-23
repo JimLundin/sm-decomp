@@ -34,15 +34,13 @@ fn falling([x, y]: [u16; 2], action: Action, fall_fraction: u16, energy: WholeEn
     state
 }
 
-pub(crate) struct Floor(RoomCells);
+pub(crate) struct Floor {
+    cells: RoomCells,
+    content: RoomContent,
+}
 
 const COLUMNS: u8 = 16;
 const ROWS: u16 = 260;
-static CONTENT: RoomContent = RoomContent {
-    reactions: BTreeMap::new(),
-    doors: DoorExits::empty(),
-};
-
 impl Floor {
     pub(crate) fn new(solid_from_row: Option<u16>) -> Self {
         let cells = (0..ROWS).flat_map(|row| {
@@ -53,13 +51,19 @@ impl Floor {
             };
             repeat_n(cell, usize::from(COLUMNS))
         });
-        Self(RoomCells::new(COLUMNS, cells.collect()).unwrap())
+        Self {
+            cells: RoomCells::new(COLUMNS, cells.collect()).unwrap(),
+            content: RoomContent {
+                reactions: BTreeMap::new(),
+                doors: DoorExits::empty(),
+            },
+        }
     }
 
     pub(crate) const fn world(&self) -> RoomWorld<'_> {
         RoomWorld {
-            cells: &self.0,
-            content: &CONTENT,
+            cells: &self.cells,
+            content: &self.content,
             enemies: &[],
         }
     }
