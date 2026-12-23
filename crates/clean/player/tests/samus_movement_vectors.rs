@@ -3461,6 +3461,15 @@ impl GetawayTable {
 }
 
 impl GetawayVector {
+    fn movement_frame(&self, view_left: Px) -> MovementFrame<'static> {
+        MovementFrame {
+            view_left,
+            getaway_slowdown: player::movement::GetawaySlowdown::new(self.slowdown).unwrap(),
+            getaway_carry: self.carry.unwrap_or(STILL).value(),
+            ..getaway_frame()
+        }
+    }
+
     fn room(&self) -> Room {
         let mut world = room(&toml::from_str("").unwrap());
         for solid in &self.solid {
@@ -3655,12 +3664,7 @@ fn check_getaway(vector: &GetawayVector) {
             );
             px_pair([5, radius])
         };
-        let frame = MovementFrame {
-            view_left: Wrapping(vector.view_left),
-            getaway_slowdown: player::movement::GetawaySlowdown::new(vector.slowdown).unwrap(),
-            getaway_carry: vector.carry.unwrap_or(STILL).value(),
-            ..getaway_frame()
-        };
+        let frame = vector.movement_frame(Wrapping(vector.view_left));
         let outcome = ordinary_cut(&mut samus, &frame, &mut body, &vector.room());
         check_getaway_request(vector, &frame, &mut body);
         assert_eq!(
@@ -4086,11 +4090,27 @@ fn check_release_motion(samus: &Samus, out: &Outcome, base: &GetawayVector, name
     );
 }
 
-fn history_start(before: &GetawayTable, release: Option<&GetawayVector>) -> Samus {
-    let Some(base) = release else {
-        return before.samus();
+fn history_start(
+    vector: &GetawayHistory,
+    before: &GetawayTable,
+    release: Option<&GetawayVector>,
+) -> Samus {
+    let initial = match release {
+        Some(base) => base.before.samus(),
+        None => before.samus(),
     };
-    base.before.samus()
+    let pose = match vector.start_pose {
+        Some(pose) => pose.model().unwrap(),
+        None => initial.pose,
+    };
+    Samus {
+        pose,
+        choices: Choices {
+            latest: vector.prior.model().unwrap(),
+            before: vector.older.model(),
+        },
+        ..initial
+    }
 }
 
 fn check_getaway_history(vector: &GetawayHistory, release_drop: &GetawayVector) {
@@ -4112,26 +4132,18 @@ radius = 21
     } else {
         None
     };
-    let mut samus = history_start(&before, release);
-    if let Some(pose) = vector.start_pose {
-        samus.pose = pose.model().unwrap();
-    }
-    samus.choices = Choices {
-        latest: vector.prior.model().unwrap(),
-        before: vector.older.model(),
-    };
+    let mut samus = history_start(vector, &before, release);
     let mut body = |_| px_pair([5, 21]);
     let mut checkpoint = None;
     let mut comparison = vector.without_handoff.as_ref();
     for turn in &vector.turns {
         let world = turn.room(release);
-        let mut frame = getaway_frame();
         let label = turn.turn;
         let stop = release.filter(|_| label == GetawayTurn::Release);
-        if let Some(base) = stop {
-            frame.getaway_slowdown = player::movement::GetawaySlowdown::new(base.slowdown).unwrap();
-            frame.getaway_carry = base.carry.unwrap_or(STILL).value();
-        }
+        let frame = match stop {
+            Some(base) => base.movement_frame(Wrapping(0)),
+            None => getaway_frame(),
+        };
         let rules = MovementRules::default();
         let out = turn.play(
             &mut samus,
@@ -4216,11 +4228,7 @@ fn getaway_release_drops_the_command_when_fit_substitutes_a_pose() {
         (Body::Crouched, _) => px_pair([5, 16]),
         _ => px_pair([5, 21]),
     };
-    let frame = MovementFrame {
-        getaway_slowdown: player::movement::GetawaySlowdown::new(base.slowdown).unwrap(),
-        getaway_carry: base.carry.unwrap_or(STILL).value(),
-        ..getaway_frame()
-    };
+    let frame = base.movement_frame(Wrapping(0));
     let rules = MovementRules::default();
     let mut moves = samus
         .moves(player::movement::MovementTurn::new(
