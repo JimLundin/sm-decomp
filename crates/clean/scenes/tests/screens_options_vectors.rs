@@ -346,45 +346,69 @@ fn observed(state: OptionsState) -> After {
         ScreenLight::Lit(level) => ("lit", level),
     };
     let settings = state.settings;
-    let mut after = After {
+    let common = After {
         screen: Some((light.to_owned(), shown.get())),
         language: Some(settings.language),
         moonwalk: Some(settings.moonwalk),
         weapon_reset: Some(settings.weapon_reset),
         ..After::default()
     };
-    let (stage_name, cursor) = match state.stage {
-        OptionsStage::Loading(load_step) => {
-            after.load_step = Some(load_step);
-            ("loading", None)
+    match state.stage {
+        OptionsStage::Loading(load_step) => identified(
+            "loading",
+            None,
+            After {
+                load_step: Some(load_step),
+                ..common
+            },
+        ),
+        OptionsStage::Brightening(item) => {
+            identified("brightening", Some(options_item_name(item)), common)
         }
-        OptionsStage::Brightening(item) => ("brightening", Some(options_item_name(item))),
-        OptionsStage::Choosing(item) => ("choosing", Some(options_item_name(item))),
-        OptionsStage::Special(item) => ("special", Some(special_item_name(item))),
+        OptionsStage::Choosing(item) => {
+            identified("choosing", Some(options_item_name(item)), common)
+        }
+        OptionsStage::Special(item) => identified("special", Some(special_item_name(item)), common),
         OptionsStage::DissolvingOut(dissolving) => {
-            after.mosaic = Some(dissolving.blocks.get());
-            (
+            let mosaic = Some(dissolving.blocks.get());
+            identified(
                 "dissolving-out",
                 Some(dissolve_cursor_name(dissolving.cursor)),
+                After { mosaic, ..common },
             )
         }
         OptionsStage::DissolvingIn(dissolving) => {
-            after.mosaic = Some(dissolving.blocks.get());
-            (
+            let mosaic = Some(dissolving.blocks.get());
+            identified(
                 "dissolving-in",
                 Some(dissolve_cursor_name(dissolving.cursor)),
+                After { mosaic, ..common },
             )
         }
         OptionsStage::Leaving { cursor, begins } => {
-            after.begins = Some(file_begins_name(begins).to_owned());
-            ("leaving", Some(options_item_name(cursor)))
+            let named_begin = Some(file_begins_name(begins).to_owned());
+            identified(
+                "leaving",
+                Some(options_item_name(cursor)),
+                After {
+                    begins: named_begin,
+                    ..common
+                },
+            )
         }
-        OptionsStage::Returning(item) => ("returning", Some(options_item_name(item))),
-        OptionsStage::HandedOn(way_out) => (way_out_name(way_out), None),
-    };
-    after.stage = Some(stage_name.to_owned());
-    after.cursor = cursor.map(str::to_owned);
-    after
+        OptionsStage::Returning(item) => {
+            identified("returning", Some(options_item_name(item)), common)
+        }
+        OptionsStage::HandedOn(way_out) => identified(way_out_name(way_out), None, common),
+    }
+}
+
+fn identified(stage: &str, cursor: Option<&str>, common: After) -> After {
+    After {
+        stage: Some(stage.to_owned()),
+        cursor: cursor.map(str::to_owned),
+        ..common
+    }
 }
 
 fn differing_field<T: PartialEq + core::fmt::Debug>(
