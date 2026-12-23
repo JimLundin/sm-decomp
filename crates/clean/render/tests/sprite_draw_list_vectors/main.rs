@@ -164,6 +164,12 @@ enum PieceExpectation {
     Refused,
 }
 
+struct PieceContribution {
+    request: usize,
+    kind: PieceExpectation,
+    count: u16,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 enum OutcomeFault {
     UnknownRequest(usize),
@@ -515,30 +521,31 @@ impl WriteExpectations {
                 .ok_or(OutcomeFault::UnknownRequest(index))?;
             entry.reject(index, status)?;
         }
-        let pieces = writes
-            .iter()
-            .map(|row| {
-                (
-                    row.request,
-                    PieceExpectation::Written,
-                    row.count.unwrap_or(1),
-                )
-            })
-            .chain(
-                self.unshown
-                    .iter()
-                    .map(|row| (row.request, PieceExpectation::Capped, row.count)),
-            )
-            .chain(
-                self.refused
-                    .iter()
-                    .map(|&index| (index, PieceExpectation::Refused, 1)),
-            );
-        for (index, kind, count) in pieces {
+        let written = writes.iter().map(|row| PieceContribution {
+            request: row.request,
+            kind: PieceExpectation::Written,
+            count: row.count.unwrap_or(1),
+        });
+        let capped = self.unshown.iter().map(|row| PieceContribution {
+            request: row.request,
+            kind: PieceExpectation::Capped,
+            count: row.count,
+        });
+        let refused = self.refused.iter().map(|&request| PieceContribution {
+            request,
+            kind: PieceExpectation::Refused,
+            count: 1,
+        });
+        for PieceContribution {
+            request,
+            kind,
+            count,
+        } in written.chain(capped).chain(refused)
+        {
             entries
-                .get_mut(index)
-                .ok_or(OutcomeFault::UnknownRequest(index))?
-                .pieces(index, kind, count)?;
+                .get_mut(request)
+                .ok_or(OutcomeFault::UnknownRequest(request))?
+                .pieces(request, kind, count)?;
         }
         entries
             .into_iter()
