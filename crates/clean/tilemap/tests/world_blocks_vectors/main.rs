@@ -1508,15 +1508,25 @@ fn step_lines(frame: &DrawFrameRow) -> impl Iterator<Item = &LineRow> {
     in_order.chain(by_place)
 }
 
+impl DrawnRow {
+    fn lines(&self) -> Option<&[LineRow]> {
+        match self {
+            Self::Drawn(row) => Some(&row.drawn),
+            Self::Refused(DrawRefusal::Refused) => None,
+        }
+    }
+}
+
 fn labels(vector: &DrawingVector) -> Labels {
     let given = vector
         .frames
         .iter()
         .flat_map(|check| given_lines(&check.frame));
-    let expected = vector.frames.iter().flat_map(|check| match &check.after {
-        DrawnRow::Drawn(row) => row.drawn.as_slice(),
-        DrawnRow::Refused(DrawRefusal::Refused) => &[],
-    });
+    let expected = vector
+        .frames
+        .iter()
+        .filter_map(|check| check.after.lines())
+        .flatten();
     let mut labels = Labels::new();
     for label in given.chain(expected).flat_map(|row| &row.looks) {
         let next = u16::try_from(labels.len()).expect("few labels");
@@ -1725,10 +1735,7 @@ fn check_drawing(rules: &Rules, vector: &DrawingVector) -> Vec<String> {
     let mut out = Vec::new();
     for (number, DrawCheck { frame, after }) in vector.frames.iter().enumerate() {
         let drawn = run_drawing_frame(rules, &labels, frame);
-        let expected = match after {
-            DrawnRow::Drawn(row) => Some(lines(&labels, &row.drawn)),
-            DrawnRow::Refused(DrawRefusal::Refused) => None,
-        };
+        let expected = after.lines().map(|rows| lines(&labels, rows));
         differ(
             &format!("frame {number} drawn"),
             &drawn.ok(),
@@ -1881,7 +1888,7 @@ fn check(rules: &Rules, reactions: &Reactions, vector: &Vector) -> Vec<String> {
     } = after(reactions, vector);
     let mut out = Vec::new();
     differ_cells(&state.cells, &expected.cells, &mut out);
-    for (number, (got, want)) in state.places.iter().zip(&expected.places.0).enumerate() {
+    for (number, (got, want)) in state.places.iter().zip(expected.places.iter()).enumerate() {
         differ(&format!("place {number}"), got, want, &mut out);
     }
     differ("screens", &state.screens, &expected.screens, &mut out);
