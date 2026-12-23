@@ -8,7 +8,6 @@ use sound::{MusicReply, MusicRequest};
 
 use crate::fade_rhythm::Rules;
 use crate::flight::drawing::{DrawnSprite, FlightPicture, drawn};
-use crate::flight::sprites::{advance_vortex, drift, rush};
 use crate::flight::stages::StageEvents;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -90,16 +89,16 @@ pub struct Flight {
 impl Flight {
     pub fn step(&self, state: &mut State, music: &MusicReply) -> FlightReport {
         let random_draws = random_draws(state.stage);
-        advance_vortex(&mut state.sprites, &self.scene.vortex);
+        state.sprites.advance_vortex(&self.scene.vortex);
         let StageEvents {
             typed,
             music: requests,
             music_sample,
         } = state.advance_stage(&self.scene, music, self.rules);
         if state.stage == FlightStage::RushingIn {
-            rush(&mut state.sprites, &mut state.pose.scroll);
+            state.rush();
         }
-        drift(&mut state.sprites);
+        state.sprites.drift();
         let FlightPicture {
             sprites,
             sprite_frame,

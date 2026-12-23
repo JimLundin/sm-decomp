@@ -1,6 +1,10 @@
 use core::num::Wrapping;
 
-use crate::flight::state::{DriftingSprite, FlightSprites, SpriteWrap, VortexProgram};
+use crate::flight::state::{
+    Drift, DriftingSprite, FlightSprites, Place, RushSpeed, SpriteWrap, StarRush, State,
+    VortexProgram, VortexSprite,
+};
+use render::plane::PlanePose;
 use types::program::Cursor;
 use types::{Fixed, Pair, Parts, fixed};
 
@@ -10,47 +14,88 @@ const STAR_SPEED_RISE: i16 = 128;
 const SPEED_TO_FRACTION: i32 = 256;
 const DRIFT_WRAP_WIDTH: u16 = 512;
 
-pub(crate) fn rush(sprites: &mut FlightSprites, scroll: &mut Pair<Fixed>) {
-    let Some(stars) = sprites.rushing_stars.as_mut() else {
-        return;
-    };
-    stars.speed.0 = stars.speed.0.wrapping_add(STAR_SPEED_RISE);
-    let step: Fixed = Wrapping(
-        i32::from(stars.speed.0)
-            .wrapping_mul(SPEED_TO_FRACTION)
-            .cast_unsigned(),
-    );
-    for place in [&mut stars.place, scroll] {
-        place.x += step;
-        place.y += step;
+impl RushSpeed {
+    const fn accelerated(self) -> Self {
+        Self(self.0.wrapping_add(STAR_SPEED_RISE))
+    }
+
+    fn displacement(self) -> Fixed {
+        Wrapping(
+            i32::from(self.0)
+                .wrapping_mul(SPEED_TO_FRACTION)
+                .cast_unsigned(),
+        )
     }
 }
 
-pub(crate) fn drift(sprites: &mut FlightSprites) {
-    let vortex = sprites.vortex.as_mut().map(|vortex| &mut vortex.motion);
-    for sprite in sprites.drifting.values_mut().flatten().chain(vortex) {
-        drift_one(sprite);
+impl State {
+    pub(crate) fn rush(&mut self) {
+        if let Some(stars) = &mut self.sprites.rushing_stars {
+            let step = stars.advance();
+            let pose = self.pose;
+            self.pose = PlanePose {
+                scroll: shifted(pose.scroll, step),
+                ..pose
+            };
+        }
     }
 }
 
-fn drift_one(sprite: &mut DriftingSprite) {
-    let x = sprite.place.x + Wrapping(sprite.drift.0.cast_unsigned());
-    sprite.place.x = match sprite.wrap {
-        SpriteWrap::Wraps => wrap_drift(x),
-        SpriteWrap::RunsOn => x,
-    };
+impl StarRush {
+    fn advance(&mut self) -> Fixed {
+        self.speed = self.speed.accelerated();
+        let step = self.speed.displacement();
+        self.place = shifted(self.place, step);
+        step
+    }
+}
+
+fn shifted(place: Place, step: Fixed) -> Place {
+    Pair {
+        x: place.x + step,
+        y: place.y + step,
+    }
+}
+
+impl FlightSprites {
+    pub(crate) fn drift(&mut self) {
+        let vortex = self.vortex.as_mut().map(|vortex| &mut vortex.motion);
+        for sprite in self.drifting.values_mut().flatten().chain(vortex) {
+            sprite.advance();
+        }
+    }
+
+    pub(crate) fn advance_vortex(&mut self, program: &VortexProgram) {
+        self.vortex = self.vortex.map(|vortex| VortexSprite {
+            cursor: vortex
+                .cursor
+                .and_then(|cursor| vortex_turn(cursor, program)),
+            ..vortex
+        });
+    }
+}
+
+impl Drift {
+    const fn displacement(self) -> Fixed {
+        Wrapping(self.0.cast_unsigned())
+    }
+}
+
+impl DriftingSprite {
+    fn advance(&mut self) {
+        let x = self.place.x + self.drift.displacement();
+        self.place = Pair {
+            x: match self.wrap {
+                SpriteWrap::Wraps => wrap_drift(x),
+                SpriteWrap::RunsOn => x,
+            },
+            y: self.place.y,
+        };
+    }
 }
 
 fn wrap_drift(x: Fixed) -> Fixed {
     fixed(Wrapping(x.pixel().0 % DRIFT_WRAP_WIDTH), x.sub())
-}
-
-pub(crate) fn advance_vortex(sprites: &mut FlightSprites, program: &VortexProgram) {
-    if let Some(vortex) = sprites.vortex.as_mut()
-        && let Some(cursor) = vortex.cursor
-    {
-        vortex.cursor = vortex_turn(cursor, program);
-    }
 }
 
 pub(crate) fn vortex_turn(cursor: Cursor, program: &VortexProgram) -> Option<Cursor> {
