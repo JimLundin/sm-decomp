@@ -148,9 +148,8 @@ impl Expected {
             (_, 0) => Arming::NoMissile,
             (_, _) => Arming::OneShotOther,
         };
-        let mut fields = Vec::from([stock(count, arming, w(0x18ac)?)?]);
-        fields.extend(self.shots(frame)?);
-        Ok(fields)
+        let stock = stock(count, arming, w(0x18ac)?)?;
+        Ok(core::iter::once(stock).chain(self.shots(frame)?).collect())
     }
 
     fn shots(

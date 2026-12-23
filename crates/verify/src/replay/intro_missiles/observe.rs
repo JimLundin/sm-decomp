@@ -68,9 +68,8 @@ pub(crate) fn weapon_state(
         Selection::OneShot(_) => Arming::OneShotOther,
         Selection::None | Selection::Item(_) => Arming::NoMissile,
     };
-    let mut fields = Vec::from([stock(ammo.count, arming, protection)?]);
-    fields.extend(shots(weapons)?);
-    Ok(fields)
+    let stock = stock(ammo.count, arming, protection)?;
+    Ok(core::iter::once(stock).chain(shots(weapons)?).collect())
 }
 
 #[derive(serde::Serialize)]
