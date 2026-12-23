@@ -280,19 +280,21 @@ fn field(name: &str, bytes: Vec<u8>) -> Observation {
 }
 
 fn picture(slot: u8, id: beam::PictureId, [x, y]: [u16; 2]) -> Vec<u8> {
-    let mut bytes = Vec::from([slot]);
-    bytes.extend(x.to_le_bytes());
-    bytes.extend(y.to_le_bytes());
-    bytes.extend(game::exact::projectiles::archived_picture_name(id).as_bytes());
-    bytes.push(0);
-    bytes
+    core::iter::once(slot)
+        .chain(x.to_le_bytes())
+        .chain(y.to_le_bytes())
+        .chain(game::exact::projectiles::archived_picture_name(id).bytes())
+        .chain([0])
+        .collect()
 }
 
 fn entry(index: u16, low: [u8; 4], high_pair: u8) -> Vec<u8> {
-    let mut bytes = Vec::from(index.to_le_bytes());
-    bytes.extend(low);
-    bytes.push(high_pair);
-    bytes
+    index
+        .to_le_bytes()
+        .into_iter()
+        .chain(low)
+        .chain([high_pair])
+        .collect()
 }
 
 impl ExpectedCut {

@@ -273,8 +273,10 @@ fn scene(record: &FrameRecord, stage: Stage) -> Result<[Observation; 3], Outcome
             0
         },
     )?;
-    let mut sky = Vec::from(native_point(record, 30)?);
-    sky.extend(native_point(record, 2)?);
+    let sky = native_point(record, 30)?
+        .into_iter()
+        .chain(native_point(record, 2)?)
+        .collect();
     let frame = match word(record, 0x1a5d)? {
         0x8fe7 => BackdropFrame::Second,
         0x93d1 => BackdropFrame::First,
