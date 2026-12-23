@@ -589,20 +589,28 @@ fn turn(row: &OverlayRow, actors: &mut StationActors, trace: &OverlayTrace) -> T
 #[test]
 fn only_fresh_admission_requires_the_full_placement_clock() {
     let program = OverlayProgram::new(FigureId(7), Frames::ONE);
-    let mut overlay =
-        actors::shaft::overlay::place_shaft_overlay(Stage::Calm, point([17, 89])).overlay;
-    overlay.clock.shake = 1;
-    assert!(!round_trip(&roster(overlay)).overlay_admitted(&program));
-    overlay.clock = ActorClock {
-        count: u16::MAX,
-        shake: 0,
+    let placed = actors::shaft::overlay::place_shaft_overlay(Stage::Calm, point([17, 89])).overlay;
+    let overlay = ShaftOverlay {
+        clock: ActorClock {
+            count: placed.clock.count,
+            shake: 1,
+        },
+        ..placed
     };
-    overlay.picture = Some(Cursor {
-        at: At::On(StepIndex(0)),
-        hold: Frames::ONE,
-        counter: None,
-    });
-    let mut actors = round_trip(&roster(overlay));
+    assert!(!round_trip(&roster(overlay)).overlay_admitted(&program));
+    let continued = ShaftOverlay {
+        clock: ActorClock {
+            count: u16::MAX,
+            shake: 0,
+        },
+        picture: Some(Cursor {
+            at: At::On(StepIndex(0)),
+            hold: Frames::ONE,
+            counter: None,
+        }),
+        ..placed
+    };
+    let mut actors = round_trip(&roster(continued));
     assert!(actors.overlay_admitted(&program));
     let offer = actors::shaft::overlay::turn_shaft_overlay(
         actors.overlay_mut().unwrap(),
