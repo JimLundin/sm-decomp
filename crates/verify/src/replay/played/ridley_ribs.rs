@@ -40,19 +40,15 @@ pub(crate) fn decode_clock(wram: &[u8]) -> Result<FightRibs, Outcome> {
     Ok(FightRibs { beat, remaining })
 }
 
-fn clock(state: FightRibs) -> (Beat, u16) {
-    (state.beat, u16::from(state.remaining.get()))
-}
-
 fn span(start: u16) -> Range<usize> {
     let begin = usize::from(start);
     begin..begin + STRIP_WORDS
 }
 
-fn clock_fields((beat, wait): (Beat, u16)) -> Result<[Observation; 2], Outcome> {
+fn clock_fields(state: FightRibs) -> Result<[Observation; 2], Outcome> {
     Ok([
-        Observation::encoded(BEAT_FIELD, &beat)?,
-        Observation::quantity(WAIT_FIELD, i64::from(wait)),
+        Observation::encoded(BEAT_FIELD, &state.beat)?,
+        Observation::quantity(WAIT_FIELD, i64::from(state.remaining.get())),
     ])
 }
 
@@ -123,8 +119,8 @@ pub(crate) fn compare(
         .actors
         .last_ridley()
         .ok_or_else(|| data_failure(Some(frame.cut), BEAT_FIELD))?;
-    expected.extend(clock_fields(clock(decode_clock(&record.wram)?))?);
-    actual.extend(clock_fields(clock(ridley.ribs))?);
+    expected.extend(clock_fields(decode_clock(&record.wram)?)?);
+    actual.extend(clock_fields(ridley.ribs)?);
     let tiles = picture(record)?;
     for (field, start) in [UPPER_FIELD, LOWER_FIELD].into_iter().zip(STRIP_STARTS) {
         expected.push(strip(field, start, &tiles, &record.vram)?);

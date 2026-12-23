@@ -1,4 +1,4 @@
-use super::super::background::{HEIGHT, TiledLayer, WIDTH};
+use super::super::background::{BackgroundPixel, HEIGHT, TiledLayer, WIDTH};
 use super::{ComparedField, Fields, Lane, Outcome, RoomVideo};
 use crate::replay::played::cinematic::lit;
 use crate::replay::sprites::{SpriteInk, SpritePicture, SpriteTile, oam_bytes, read_tile};
@@ -214,10 +214,10 @@ pub(super) fn compare_arrival_hud(
     for point in shown {
         let expected = hud
             .pixel(point, (native.vram, native.cgram))?
-            .map(|(_, c)| c);
+            .map(|pixel| pixel.colour);
         let displayed = actual
             .pixel(point, (played.vram, played.cgram))?
-            .map(|(_, c)| c);
+            .map(|pixel| pixel.colour);
         if expected != displayed {
             return Err(Outcome::Difference {
                 cut,
@@ -403,8 +403,14 @@ fn compare_banked_art(
         let background = match (sample(front)?, sample(back)?) {
             (None, background)
             | (
-                Some((BackgroundPriority::Behind, _)),
-                background @ Some((BackgroundPriority::Front, _)),
+                Some(BackgroundPixel {
+                    priority: BackgroundPriority::Behind,
+                    ..
+                }),
+                background @ Some(BackgroundPixel {
+                    priority: BackgroundPriority::Front,
+                    ..
+                }),
             ) => background,
             (foreground, _) => foreground,
         };
@@ -438,7 +444,7 @@ impl ObjectOrder {
 
 fn tiled_object_colour(
     palette: &[u16],
-    background: Option<(BackgroundPriority, render::Colour)>,
+    background: Option<BackgroundPixel>,
     object: Option<SpriteInk>,
 ) -> Result<render::Colour, Outcome> {
     let slot = match (object, background) {
@@ -451,12 +457,14 @@ fn tiled_object_colour(
         {
             sprite.slot
         }
-        (Some(sprite), Some((BackgroundPriority::Behind, _)))
-            if matches!(ObjectOrder::from_ink(sprite), ObjectOrder::AheadOfLowTiles) =>
-        {
-            sprite.slot
-        }
-        (_, Some((_, colour))) => return Ok(colour),
+        (
+            Some(sprite),
+            Some(BackgroundPixel {
+                priority: BackgroundPriority::Behind,
+                ..
+            }),
+        ) if matches!(ObjectOrder::from_ink(sprite), ObjectOrder::AheadOfLowTiles) => sprite.slot,
+        (_, Some(BackgroundPixel { colour, .. })) => return Ok(colour),
         (None, None) => 0,
     };
     palette

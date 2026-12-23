@@ -1,4 +1,4 @@
-use super::background::TiledLayer;
+use super::background::{BackgroundPixel, TiledLayer};
 use super::word;
 use crate::replay::{data_failure, result::Outcome};
 use crate::source;
@@ -354,14 +354,22 @@ fn compare_shaft_hud_backdrop(
     Ok(())
 }
 
-type LayerPixel = Option<(BackgroundPriority, render::Colour)>;
-
-const fn visible_backdrop(back: LayerPixel, front: LayerPixel) -> Option<render::Colour> {
+const fn visible_backdrop(
+    back: Option<BackgroundPixel>,
+    front: Option<BackgroundPixel>,
+) -> Option<render::Colour> {
     match (back, front) {
-        (Some((_, colour)), None)
-        | (Some((BackgroundPriority::Front, colour)), Some((BackgroundPriority::Behind, _))) => {
-            Some(colour)
-        }
+        (Some(BackgroundPixel { colour, .. }), None)
+        | (
+            Some(BackgroundPixel {
+                priority: BackgroundPriority::Front,
+                colour,
+            }),
+            Some(BackgroundPixel {
+                priority: BackgroundPriority::Behind,
+                ..
+            }),
+        ) => Some(colour),
         _ => None,
     }
 }

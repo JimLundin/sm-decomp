@@ -116,15 +116,13 @@ fn background(
     page: &[u16],
 ) -> Result<Option<BackgroundInk>, Outcome> {
     if !view.mode.is_mode7() {
-        return Ok(tiled
-            .sample([x, y], page)?
-            .map(|(priority, slot)| BackgroundInk {
-                priority: match priority {
-                    BackgroundPriority::Behind => 2,
-                    BackgroundPriority::Front => 3,
-                },
-                slot,
-            }));
+        return Ok(tiled.sample([x, y], page)?.map(|sample| BackgroundInk {
+            priority: match sample.priority {
+                BackgroundPriority::Behind => 2,
+                BackgroundPriority::Front => 3,
+            },
+            slot: sample.slot,
+        }));
     }
     let Some(point) = affine.point(x) else {
         return Ok(None);

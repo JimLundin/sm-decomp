@@ -381,6 +381,11 @@ enum PictureScope {
     ShaftActors,
 }
 
+struct SeededRoom {
+    room: seed::Room,
+    snapshot: game::production::RoomSnapshot,
+}
+
 struct RoomEntry {
     production: Production,
     played: game::production::RoomAdmission,
@@ -445,8 +450,8 @@ fn admit_room(
                 .and_then(|place| types::Area::try_from(place.key.area).ok())
                 .ok_or_else(|| data_failure(None, "station start area"))?;
             let played = room_content(content, language, (area, game::content::OpeningHud::Load))?;
-            let (production, room) = arrival.admit(&played)?;
-            if room.map.1 != area {
+            let start::AdmittedArrival { production, room } = arrival.admit(&played)?;
+            if room.area != area {
                 return Err(data_failure(None, "station start map"));
             }
             let picture = warning::Picture::new(content, warning::WarningPlane::Unadmitted)?;
@@ -463,10 +468,12 @@ fn admit_room(
             let played = room_content(
                 content,
                 language,
-                (recorded.0.map.1, game::content::OpeningHud::Omit),
+                (recorded.held.area, game::content::OpeningHud::Omit),
             )?;
-            let (room, (mut state, mut video, cartridge, clock, progress)) =
-                Run::seeded(seed, content, recorded, &played)?;
+            let SeededRoom {
+                room,
+                snapshot: (mut state, mut video, cartridge, clock, progress),
+            } = Run::seeded(seed, content, recorded, &played)?;
             let picture = warning::Picture::at_entry(&origin, content, &mut video)?;
             if let Some(through) = room.seeded_inside_contents {
                 state
@@ -522,6 +529,12 @@ impl<'content> CutCheck<'_, 'content> {
             Self::Recorded(_) | Self::None => Ok(()),
         }
     }
+}
+
+#[derive(PartialEq, Eq)]
+struct TurnOutput {
+    fields: Vec<Observation>,
+    outputs: played::Outputs,
 }
 
 #[derive(PartialEq, Eq)]
@@ -756,13 +769,20 @@ impl<'a> Run<'a> {
     fn seeded(
         seed: &FrameRecord,
         content: &ordinary::Content,
-        (room, mut seeded, progress): (seed::Room, played::passage::Room, Progress),
+        seed::RecordedRoom {
+            held: room,
+            passage: mut seeded,
+            progress,
+        }: seed::RecordedRoom,
         admission: &game::production::RoomAdmission,
-    ) -> Result<(seed::Room, game::production::RoomSnapshot), Outcome> {
+    ) -> Result<SeededRoom, Outcome> {
         let rooms = &content.assets.rooms;
-        let (map_room, _) = room.map;
+        let map_room = room.map_location;
         let pending = seed::return_fetch(seed, &rooms.world)?;
-        let (ceres_doors, roster) = ceres_doors::seed_with_roster(
+        let ceres_doors::SeededDoors {
+            doors: ceres_doors,
+            roster,
+        } = ceres_doors::seed_with_roster(
             &seed.wram,
             &seeded.enemies,
             pending.as_ref(),
@@ -802,16 +822,16 @@ impl<'a> Run<'a> {
             quake: quake::seed(&seed.wram)?,
             arrival: arrival::seed(&seed.wram)?,
         };
-        Ok((
+        Ok(SeededRoom {
             room,
-            (
+            snapshot: (
                 state,
                 Box::new(room_video),
                 None,
                 frame::seed(&seed.wram)?,
                 progress,
             ),
-        ))
+        })
     }
 
     fn through(
@@ -1028,15 +1048,15 @@ impl<'a> Run<'a> {
     }
 
     fn step(&mut self, turn: &rows::Turn<'_>) -> Result<Vec<Observation>, Outcome> {
-        self.step_with_outputs(turn).map(|(fields, _)| fields)
+        self.step_with_outputs(turn).map(|output| output.fields)
     }
 
-    fn step_with_outputs(
-        &mut self,
-        turn: &rows::Turn<'_>,
-    ) -> Result<(Vec<Observation>, played::Outputs), Outcome> {
+    fn step_with_outputs(&mut self, turn: &rows::Turn<'_>) -> Result<TurnOutput, Outcome> {
         self.step_with_room_handoff(turn, None)
-            .map(|result| (result.fields, result.outputs))
+            .map(|result| TurnOutput {
+                fields: result.fields,
+                outputs: result.outputs,
+            })
     }
 
     #[cfg(test)]

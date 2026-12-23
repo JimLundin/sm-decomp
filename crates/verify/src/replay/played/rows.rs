@@ -21,6 +21,12 @@ impl ReachedRow<'_> {
     }
 }
 
+#[cfg_attr(test, derive(Debug, PartialEq, Eq))]
+struct RowPosition {
+    index: usize,
+    local: u64,
+}
+
 struct Chain<'a> {
     lock: &'a Lock,
     root: &'a Path,
@@ -44,7 +50,7 @@ impl<'a> Chain<'a> {
         })
     }
 
-    fn place(&mut self, cut: u64) -> Result<(usize, u64), Outcome> {
+    fn place(&mut self, cut: u64) -> Result<RowPosition, Outcome> {
         let mut current = self
             .reached
             .last()
@@ -65,7 +71,10 @@ impl<'a> Chain<'a> {
         let own = cut
             .checked_sub(current.first)
             .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
-        Ok((self.reached.len().saturating_sub(1), own))
+        Ok(RowPosition {
+            index: self.reached.len().saturating_sub(1),
+            local: own,
+        })
     }
 }
 
@@ -127,16 +136,7 @@ pub(crate) struct Turn<'a> {
 }
 
 impl Turn<'_> {
-    pub(crate) fn advance(
-        &self,
-        run: &mut super::Run<'_>,
-    ) -> Result<
-        (
-            Vec<crate::replay::compare::Observation>,
-            game::production::played::Outputs,
-        ),
-        Outcome,
-    > {
+    pub(super) fn advance(&self, run: &mut super::Run<'_>) -> Result<super::TurnOutput, Outcome> {
         run.step_with_outputs(self)
     }
 
@@ -148,17 +148,14 @@ impl Turn<'_> {
         let mut restored = run.restore_room(self.cut.saturating_sub(1))?;
         let direct = self.advance(run)?;
         self.check_continuation(&mut restored, run, &direct)?;
-        Ok(direct.1)
+        Ok(direct.outputs)
     }
 
-    pub(crate) fn check_continuation(
+    pub(super) fn check_continuation(
         &self,
         restored: &mut super::Run<'_>,
         live: &super::Run<'_>,
-        direct: &(
-            Vec<crate::replay::compare::Observation>,
-            game::production::played::Outputs,
-        ),
+        direct: &super::TurnOutput,
     ) -> Result<(), Outcome> {
         let replayed = self.advance(restored)?;
         if replayed == *direct && Self::same_room(restored, live) {
@@ -340,7 +337,10 @@ impl<'a> Rows<'a> {
     }
 
     pub(crate) fn place(&mut self, cut: u64) -> Result<(String, u64), Outcome> {
-        let (place, own) = self.chain.place(cut)?;
+        let RowPosition {
+            index: place,
+            local: own,
+        } = self.chain.place(cut)?;
         let reached = self
             .chain
             .reached
@@ -374,7 +374,10 @@ impl<'a> Rows<'a> {
     }
 
     pub(crate) fn record(&mut self, cut: u64) -> Result<FrameRecord, Outcome> {
-        let (place, own) = self.chain.place(cut)?;
+        let RowPosition {
+            index: place,
+            local: own,
+        } = self.chain.place(cut)?;
         while self.opened.len() <= place {
             let &ReachedRow { first, row } = self
                 .chain

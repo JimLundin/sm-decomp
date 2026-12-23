@@ -157,7 +157,11 @@ fn the_room_set_checkpoint_keeps_population_placement_pending() {
                         184 => &[Population][..],
                         _ => &[],
                     };
-                    assert_eq!(live_output.1.doors.contents, expected, "cut {}", turn.cut);
+                    assert_eq!(
+                        live_output.outputs.doors.contents, expected,
+                        "cut {}",
+                        turn.cut
+                    );
                 }
                 match turn.cut {
                     179 => {
@@ -222,7 +226,7 @@ fn check_vent(
             let output = if turn.cut == placement {
                 turn.advance_checked(&mut live)?
             } else {
-                turn.advance(&mut live)?.1
+                turn.advance(&mut live)?.outputs
             };
             let state = live.view()?;
             let pending = match &state.state.passage.doors {

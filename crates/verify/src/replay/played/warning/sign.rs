@@ -79,7 +79,14 @@ impl Drawing<'_> {
             .ok_or_else(|| data_failure(None, "warning colour"))
     }
 
-    fn pixels(self, (cell, plane): (Cell, TiledLayer), shown: &Clip) -> Result<Vec<Ink>, Outcome> {
+    fn pixels(
+        self,
+        &ArtRead {
+            cell,
+            plane,
+            ref shown,
+        }: &ArtRead,
+    ) -> Result<Vec<Ink>, Outcome> {
         shown
             .rows
             .clone()
@@ -100,7 +107,7 @@ fn letters(
             continue;
         };
         let cell = drawing.cell(position)?;
-        let pixels = drawing.pixels((cell, plane), &shown)?;
+        let pixels = drawing.pixels(&ArtRead { cell, plane, shown })?;
         let priority = if pixels.iter().any(|ink| matches!(ink, Ink::Colour(_))) {
             Some(cell.priority)
         } else {
@@ -158,7 +165,7 @@ fn background(
 fn artwork(drawing: Drawing<'_>, reads: &[ArtRead]) -> Result<Observation, Outcome> {
     let mut pixels = Vec::new();
     for read in reads {
-        pixels.extend(drawing.pixels((read.cell, read.plane), &read.shown)?);
+        pixels.extend(drawing.pixels(read)?);
     }
     Observation::encoded("ridley.warning.art", &pixels)
 }

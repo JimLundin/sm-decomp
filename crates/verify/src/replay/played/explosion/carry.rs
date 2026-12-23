@@ -11,10 +11,20 @@ use rooms::landing_load::MapAvailability;
 use scenes::explosion::state::ExplosionStage;
 use types::DoorwayId;
 
-pub(crate) fn room(
-    record: &FrameRecord,
-) -> Result<(Room, Option<DoorwayId>, Area, AreaMaps, ShadowTilemaps), Outcome> {
-    let (room, door, area, maps) = placement_and_maps(record)?;
+pub(super) struct RecordedRoom {
+    pub(super) placement: DeparturePlacement,
+    pub(super) shadow: ShadowTilemaps,
+}
+
+pub(super) struct DeparturePlacement {
+    pub(super) room: Room,
+    pub(super) door: Option<DoorwayId>,
+    pub(super) area: Area,
+    pub(super) maps: AreaMaps,
+}
+
+pub(super) fn room(record: &FrameRecord) -> Result<RecordedRoom, Outcome> {
+    let placement = placement_and_maps(record)?;
     let shadow = |at| {
         Ok(ram(record, at, 0x800)?
             .as_chunks::<2>()
@@ -24,21 +34,16 @@ pub(crate) fn room(
             .map(u16::from_le_bytes)
             .collect())
     };
-    Ok((
-        room,
-        door,
-        area,
-        maps,
-        ShadowTilemaps {
+    Ok(RecordedRoom {
+        placement,
+        shadow: ShadowTilemaps {
             bg1: shadow(0x4000)?,
             bg2: shadow(0x3000)?,
         },
-    ))
+    })
 }
 
-fn placement_and_maps(
-    record: &FrameRecord,
-) -> Result<(Room, Option<DoorwayId>, Area, AreaMaps), Outcome> {
+fn placement_and_maps(record: &FrameRecord) -> Result<DeparturePlacement, Outcome> {
     let w = |at| word(record, at);
     let cells = |at| {
         Ok(MapCells::from_bitmap(
@@ -52,14 +57,14 @@ fn placement_and_maps(
         .and_then(|id| Area::try_from(id).ok())
         .ok_or_else(|| data_failure(Some(record.index), "departure area"))?;
     let (placement, door) = crate::replay::landing_site::placement(record)?;
-    Ok((
-        Room {
+    Ok(DeparturePlacement {
+        room: Room {
             placement,
             station: w(0x078b)?,
         },
         door,
         area,
-        AreaMaps {
+        maps: AreaMaps {
             active: ExploredMap {
                 cells: cells(0x07f7)?,
                 available: if w(0x0789)? == 0 {
@@ -81,7 +86,7 @@ fn placement_and_maps(
                 },
             },
         },
-    ))
+    })
 }
 
 fn ram(record: &FrameRecord, at: usize, count: usize) -> Result<&[u8], Outcome> {
@@ -107,22 +112,22 @@ pub(crate) fn check_placement_and_maps(
                 cut: Some(cut),
                 dependency: "live departure room and exploration".into(),
             })?;
-    let (native_room, native_door, native_area, native_maps) = placement_and_maps(record)?;
-    let field = if room.placement.room != native_room.placement.room {
+    let native = placement_and_maps(record)?;
+    let field = if room.placement.room != native.room.placement.room {
         "room"
-    } else if door != native_door {
+    } else if door != native.door {
         "door"
-    } else if room.placement.camera != native_room.placement.camera {
+    } else if room.placement.camera != native.room.placement.camera {
         "camera"
-    } else if room.placement.samus != native_room.placement.samus {
+    } else if room.placement.samus != native.room.placement.samus {
         "samus"
-    } else if room.station != native_room.station {
+    } else if room.station != native.room.station {
         "station"
-    } else if area != native_area {
+    } else if area != native.area {
         "area"
-    } else if maps.active != native_maps.active {
+    } else if maps.active != native.maps.active {
         "active-map"
-    } else if maps.crateria != native_maps.crateria {
+    } else if maps.crateria != native.maps.crateria {
         "crateria-map"
     } else {
         return Ok(());
@@ -137,12 +142,12 @@ pub(super) fn origin(
     station: game::production::played::explosion::State,
     record: &FrameRecord,
 ) -> Result<game::State, Outcome> {
-    let (room, door, area, maps, shadow) = room(record)?;
+    let RecordedRoom { placement, shadow } = room(record)?;
     let sprites = station.model.carried.sprites;
     let cgram = game::exact::encode::colours::palette(&station.model.carried.palette);
     let carry = Carry {
-        room,
-        landing: landing_site::State::new(area, maps, shadow),
+        room: placement.room,
+        landing: landing_site::State::new(placement.area, placement.maps, shadow),
     };
     let video = game::state::video::Video::seeded(
         VideoMemory {
@@ -161,7 +166,7 @@ pub(super) fn origin(
             ..game::state::video::NmiBatch::default()
         },
     );
-    let departure = flow::modes::DepartureState::dispatched(door);
+    let departure = flow::modes::DepartureState::dispatched(placement.door);
     let run = Run::from_station(station, departure, carry);
     let escape = game::production::escape_departure::State::Departure(Box::new(run));
     Ok(game::State {
@@ -191,17 +196,17 @@ pub(crate) fn check(
     if clock.random.number.0 != word(record, 0x05e5)? {
         return Err(differs("random"));
     }
-    let (observed_room, door, area, maps, shadow) = room(record)?;
-    if run.departure.entry_door != door {
+    let RecordedRoom { placement, shadow } = room(record)?;
+    if run.departure.entry_door != placement.door {
         return Err(differs("entry-door"));
     }
     let mut actual_room = carry.room.clone();
     if carry.landing.entrance() == Entrance::LandingSite {
         actual_room.station = 0x12;
     }
-    if actual_room != observed_room
-        || area != carry.landing.area()
-        || Some(maps) != carry.landing.maps()
+    if actual_room != placement.room
+        || placement.area != carry.landing.area()
+        || Some(placement.maps) != carry.landing.maps()
         || shadow != carry.landing.shadow()
     {
         return Err(differs("room-map"));

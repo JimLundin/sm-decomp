@@ -49,6 +49,11 @@ pub(super) enum Arrival<'a> {
     },
 }
 
+pub(super) struct AdmittedArrival {
+    pub(super) production: game::production::Production,
+    pub(super) room: seed::Room,
+}
+
 impl Arrival<'_> {
     pub(super) fn language(&self) -> Result<types::options::Language, Outcome> {
         match self {
@@ -63,7 +68,7 @@ impl Arrival<'_> {
     pub(super) fn admit(
         self,
         rooms: &game::production::RoomAdmission,
-    ) -> Result<(game::production::Production, seed::Room), Outcome> {
+    ) -> Result<AdmittedArrival, Outcome> {
         let bad = |fault| data_failure(None, &crate::replay::failure_text(&fault));
         let (production, input) = match self {
             Self::Seed(record, brightness) => {
@@ -89,7 +94,7 @@ impl Arrival<'_> {
         };
         let current = super::room(&production)?;
         let room = entered(current.state, current.progress, input);
-        Ok((production, room))
+        Ok(AdmittedArrival { production, room })
     }
 }
 
@@ -107,7 +112,8 @@ fn entered(
         inputs,
         hud: super::hud::fresh(input.bindings),
         ceres: state.station.stage,
-        map: (state.passage.map_room, state.passage.room.area),
+        map_location: state.passage.map_room,
+        area: state.passage.room.area,
         seeded_inside_contents: None,
     }
 }

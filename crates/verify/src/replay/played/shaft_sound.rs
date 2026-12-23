@@ -1,4 +1,4 @@
-use super::{Run, rows::Turn, shaft_native::Visit, word};
+use super::{Run, TurnOutput, rows::Turn, shaft_native::Visit, word};
 use crate::replay::{
     compare::Observation,
     compared, data_failure,
@@ -190,12 +190,10 @@ pub(crate) fn run(
     })
 }
 
-type TurnOutput = (Vec<Observation>, super::played::Outputs);
-
 fn compare_sender<'content>(
     (live, restored): (&Run<'content>, &mut Run<'content>),
     turn: Turn<'_>,
-    (outputs, null): (&TurnOutput, &ExpectedCut),
+    (direct, null): (&TurnOutput, &ExpectedCut),
     result: &mut runner::Receipt,
 ) -> Result<Visit, Outcome> {
     let cut = turn.cut;
@@ -207,9 +205,9 @@ fn compare_sender<'content>(
     compared(
         cut,
         &observed.fields,
-        &actual(&live.view()?.state.sender, &outputs.1.effects)?.fields,
+        &actual(&live.view()?.state.sender, &direct.outputs.effects)?.fields,
     )?;
-    turn.check_continuation(restored, live, outputs)
+    turn.check_continuation(restored, live, direct)
         .map_err(|_| Outcome::CheckpointFailure { cut })?;
     result.restored(1)?;
     result.record(&observed, &null.fields, cut)?;

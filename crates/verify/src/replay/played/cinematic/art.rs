@@ -214,11 +214,11 @@ fn compare_tiles(
         };
         let expected = front
             .sample(point(expected_step), words.original.vram)?
-            .map(|(_, index)| index)
+            .map(|sample| sample.slot)
             .unwrap_or_default();
         let actual = game
             .sample(point(actual_step), words.produced.vram)?
-            .map(|(_, index)| index)
+            .map(|sample| sample.slot)
             .unwrap_or_default();
         if rgb(words.original.palette, expected)? != rgb(words.produced.palette, actual)? {
             return Err(background_difference(cut));

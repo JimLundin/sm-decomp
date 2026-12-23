@@ -147,15 +147,22 @@ pub(crate) struct Room {
     pub(crate) inputs: ordinary::HeldTurn,
     pub(crate) ceres: actors::population::stage::Stage,
     pub(crate) hud: super::hud::Held,
-    pub(crate) map: (hud::Room, types::Area),
+    pub(crate) map_location: hud::Room,
+    pub(crate) area: types::Area,
     pub(crate) seeded_inside_contents: Option<types::DoorwayId>,
 }
 
-pub(crate) fn room(
+pub(super) struct RecordedRoom {
+    pub(super) held: Room,
+    pub(super) passage: played::passage::Room,
+    pub(super) progress: session::progress::Progress,
+}
+
+pub(super) fn room(
     record: &oracle_record::FrameRecord,
     content: &ordinary::Content,
     world: &world::World,
-) -> Result<(Room, played::passage::Room, session::progress::Progress), Outcome> {
+) -> Result<RecordedRoom, Outcome> {
     let seed = &record.wram;
     let unsupported = word(seed, source::CINEMATIC_ACTIVE)? != 0
         || word(seed, source::ELEVATOR_STATUS)? != 0
@@ -178,7 +185,7 @@ pub(crate) fn room(
     let inputs = ordinary::HeldTurn::seed(seed, items)?;
     let area = types::Area::try_from(room.place.area)
         .map_err(|_| data_failure(None, "played room area"))?;
-    let map = (game::content::loader::room_map(room), area);
+    let map_location = game::content::loader::room_map(room);
     let progress = progress::decode(seed)?;
     let entrance = word(
         seed,
@@ -208,7 +215,8 @@ pub(crate) fn room(
     };
     let held = Room {
         inputs,
-        map,
+        map_location,
+        area,
         seeded_inside_contents: inside_contents.map(|inside| inside.passage.door.doorway),
         hud: super::hud::held(seed)?,
         ceres: match word(seed, source::CERES_STATUS)? {
@@ -223,7 +231,11 @@ pub(crate) fn room(
             }
         },
     };
-    Ok((held, played, progress))
+    Ok(RecordedRoom {
+        held,
+        passage: played,
+        progress,
+    })
 }
 
 fn imported_room<'a>(seed: &[u8], world: &'a world::World) -> Result<&'a world::Room, Outcome> {

@@ -24,6 +24,22 @@ pub(super) struct TiledLayer {
     scroll: Scroll,
 }
 
+pub(super) struct TilePosition {
+    pub(super) address: usize,
+    offset: [usize; 2],
+}
+
+pub(super) struct PaletteSample {
+    pub(super) priority: BackgroundPriority,
+    pub(super) slot: usize,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct BackgroundPixel {
+    pub(super) priority: BackgroundPriority,
+    pub(super) colour: render::Colour,
+}
+
 impl TiledLayer {
     pub(super) fn from_screen(view: &Registers, layer: usize) -> Result<Self, Outcome> {
         let scroll = view
@@ -61,7 +77,7 @@ impl TiledLayer {
         })
     }
 
-    pub(super) fn square(self, [x, y]: [usize; 2]) -> (usize, [usize; 2]) {
+    pub(super) fn square(self, [x, y]: [usize; 2]) -> TilePosition {
         let scrolled_x = x.strict_add(usize::from(self.scroll.x));
         let scrolled_y = y.strict_add(usize::from(self.scroll.y));
         let row = (scrolled_y / TILE_SIDE) & self.rows.strict_sub(1);
@@ -75,7 +91,10 @@ impl TiledLayer {
             .strict_add((row % PAGE_SIDE).strict_mul(PAGE_SIDE))
             .strict_add(column % PAGE_SIDE)
             & (VRAM_WORDS - 1);
-        (cell, [scrolled_x % TILE_SIDE, scrolled_y % TILE_SIDE])
+        TilePosition {
+            address: cell,
+            offset: [scrolled_x % TILE_SIDE, scrolled_y % TILE_SIDE],
+        }
     }
 
     pub(super) const fn map(self) -> Range<usize> {
@@ -142,31 +161,32 @@ impl TiledLayer {
         self,
         point: [usize; 2],
         vram: &[u16],
-    ) -> Result<Option<(BackgroundPriority, usize)>, Outcome> {
-        let (at, offset) = self.square(point);
+    ) -> Result<Option<PaletteSample>, Outcome> {
+        let TilePosition { address, offset } = self.square(point);
         let cell = Cell::from_tilemap_word(
-            vram.get(at)
+            vram.get(address)
                 .ok_or_else(|| data_failure(None, "tiled picture map"))
                 .copied()?,
         );
-        Ok(self
-            .ink(vram, cell, offset)?
-            .map(|slot| (cell.priority, slot)))
+        Ok(self.ink(vram, cell, offset)?.map(|slot| PaletteSample {
+            priority: cell.priority,
+            slot,
+        }))
     }
 
     pub(super) fn pixel(
         self,
         point: [usize; 2],
         (vram, colours): (&[u16], &[u16]),
-    ) -> Result<Option<(BackgroundPriority, render::Colour)>, Outcome> {
-        let Some((priority, slot)) = self.sample(point, vram)? else {
+    ) -> Result<Option<BackgroundPixel>, Outcome> {
+        let Some(PaletteSample { priority, slot }) = self.sample(point, vram)? else {
             return Ok(None);
         };
         let colour = colours
             .get(slot)
             .and_then(|rgb| render::Colour::new(rgb & 0x7fff))
             .ok_or_else(|| data_failure(None, "background colour"))?;
-        Ok(Some((priority, colour)))
+        Ok(Some(BackgroundPixel { priority, colour }))
     }
 }
 

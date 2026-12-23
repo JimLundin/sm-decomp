@@ -57,7 +57,7 @@ fn prove(sources: &Sources) -> Result<(), Outcome> {
             if ready && !publishes {
                 restored = Some(run.restore_room(turn.cut)?);
             }
-            compare(&turn, &run, (&direct.1.doors, timing), fade)?;
+            compare(&turn, &run, (&direct.outputs.doors, timing), fade)?;
             if turn.cut == 1618 {
                 let view = run.view()?;
                 colour_controls(

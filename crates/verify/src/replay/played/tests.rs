@@ -265,8 +265,9 @@ fn restore_stopped_station(sources: &super::Sources, row: &str) {
     );
     let carried = run.view().unwrap().state.clone();
     let boxes = movement::enemy_roster(&stopped.wram).unwrap();
-    let (doors, _) =
-        ceres_doors::seed_with_roster(&stopped.wram, &boxes, None, &run.played).unwrap();
+    let doors = ceres_doors::seed_with_roster(&stopped.wram, &boxes, None, &run.played)
+        .unwrap()
+        .doors;
     let station = station::seed(
         &stopped.wram,
         doors,
@@ -1124,7 +1125,7 @@ fn first_spin(
     let direct = turn.advance(run)?;
     turn.check_continuation(&mut restored, run, &direct)?;
     let after = run.view()?.state.samus.figure;
-    let outputs = &direct.1;
+    let outputs = &direct.outputs;
     if !after.pose.action.spins() {
         assert!(!outputs.sound_offers.offers().any(|cue| matches!(
             cue.cue,
@@ -1370,7 +1371,7 @@ fn check_passage_turn(
     turn: &super::rows::Turn<'_>,
     windows: &[std::ops::RangeInclusive<u64>],
 ) -> Result<(), super::Outcome> {
-    let (_, output) = turn.advance(run)?;
+    let output = turn.advance(run)?.outputs;
     if windows.iter().all(|window| !window.contains(&turn.cut)) {
         return Ok(());
     }

@@ -38,12 +38,17 @@ pub(crate) enum Roster {
     HeldBoxes,
 }
 
-pub(crate) fn seed_with_roster(
+pub(super) struct SeededDoors {
+    pub(super) doors: Vec<actors::door::CeresDoor>,
+    pub(super) roster: Roster,
+}
+
+pub(super) fn seed_with_roster(
     seed: &[u8],
     native_boxes: &[Hitbox],
     return_fetch: Option<&super::seed::ReturnFetch>,
     content: &game::production::RoomAdmission,
-) -> Result<(Vec<actors::door::CeresDoor>, Roster), Outcome> {
+) -> Result<SeededDoors, Outcome> {
     let rules = &content.rules().ceres;
     let program = &content.content().door_program;
     let slots = ceres::doors(seed)?;
@@ -91,7 +96,10 @@ pub(crate) fn seed_with_roster(
     } else {
         Roster::HeldBoxes
     };
-    Ok((doors, active_roster))
+    Ok(SeededDoors {
+        doors,
+        roster: active_roster,
+    })
 }
 
 pub(crate) fn expected(wram: &[u8]) -> Result<Vec<Observation>, Outcome> {

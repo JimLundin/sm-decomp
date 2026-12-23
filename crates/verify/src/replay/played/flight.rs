@@ -221,11 +221,21 @@ fn seeded(seed: &FrameRecord) -> Result<Continuation, Outcome> {
     })
 }
 
+struct AdmittedFlight {
+    run: Run,
+    controller: super::Controller,
+}
+
+struct FlightWork {
+    work: ModelWork,
+    save_work: save_files::FrameOfWork,
+}
+
 fn admit(
     continuation: Continuation,
     content: &data::assets::Content,
     cut: u64,
-) -> Result<(Run, super::Controller), Outcome> {
+) -> Result<AdmittedFlight, Outcome> {
     let Continuation {
         owners,
         frame,
@@ -236,7 +246,10 @@ fn admit(
         flight_admission::CheckpointContent::from_cartridge(content, music_request::bank()?);
     let production = Production::seed_flight(owners, frame, assets)
         .map_err(|_| Outcome::CheckpointFailure { cut })?;
-    Ok((Run::new(production, Arrival::Seed(input)), controller))
+    Ok(AdmittedFlight {
+        run: Run::new(production, Arrival::Seed(input)),
+        controller,
+    })
 }
 
 pub(crate) fn through(
@@ -249,7 +262,7 @@ pub(crate) fn through(
     }: SeededCuts,
 ) -> Result<(u64, Stop), Outcome> {
     let content = super::ordinary::Content::load(rom)?;
-    let (run, controller) = admit(
+    let AdmittedFlight { run, controller } = admit(
         continuation,
         &content.assets,
         cuts.start().saturating_sub(1),
@@ -303,10 +316,11 @@ pub(super) fn fly(
             end: super::screens::frame_end(&current, controller),
             load: timing.load(&row, local),
         };
-        let (work, save_work) = match run.step(input, observed, rows.checkpoint_before(cut)) {
-            Ok(result) => result,
-            Err(outcome) => return Ok((held, Stop::At(super::at(cut, outcome)))),
-        };
+        let FlightWork { work, save_work } =
+            match run.step(input, observed, rows.checkpoint_before(cut)) {
+                Ok(result) => result,
+                Err(outcome) => return Ok((held, Stop::At(super::at(cut, outcome)))),
+            };
         rows.lag_work(cut, &current, work);
         #[cfg(test)]
         if save_work == save_files::FrameOfWork::Flight(save_files::FlightFrame::HandsOn) {
@@ -333,7 +347,16 @@ pub(super) fn fly(
         if matches!(run.owners()?.journey.stage, flight::Stage::Arrival(_)) {
             #[cfg(test)]
             report_restores(entry_cut, cut, pending_arrival);
-            let (more, stop) = new_game((run, &current, controller), rows, content, cut..=end)?;
+            let (more, stop) = new_game(
+                ArrivalTurn {
+                    flight: run,
+                    current: &current,
+                    controller,
+                },
+                rows,
+                content,
+                cut..=end,
+            )?;
             return Ok((held.saturating_add(more), stop));
         }
         held = held.saturating_add(1);
@@ -352,8 +375,18 @@ fn report_restores(entry: u64, cut: u64, pending: Option<u64>) {
     ));
 }
 
+struct ArrivalTurn<'a> {
+    flight: Run,
+    current: &'a FrameRecord,
+    controller: super::Controller,
+}
+
 fn new_game(
-    (flight, current, controller): (Run, &FrameRecord, super::Controller),
+    ArrivalTurn {
+        flight,
+        current,
+        controller,
+    }: ArrivalTurn<'_>,
     rows: &mut Rows<'_>,
     content: &super::ordinary::Content,
     cuts: core::ops::RangeInclusive<u64>,
@@ -490,7 +523,7 @@ impl Run {
         input: flight_admission::Cut,
         observed: crate::replay::departure::ReceivingCut<'_>,
         checkpoint: Option<u64>,
-    ) -> Result<(ModelWork, save_files::FrameOfWork), Outcome> {
+    ) -> Result<FlightWork, Outcome> {
         let crate::replay::departure::ReceivingCut {
             previous,
             current,
@@ -590,7 +623,7 @@ impl Run {
         }
         flight_compared(&expected, &actual, cut)?;
         let save_work = self.check_handoff(prior_stage, observed)?;
-        Ok((work, save_work))
+        Ok(FlightWork { work, save_work })
     }
 
     fn check_handoff(

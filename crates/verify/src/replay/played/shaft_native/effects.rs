@@ -16,7 +16,12 @@ const PROJECTILE_CLIP: usize = 0x1b47;
 const DUST_OR_EXPLOSION: u16 = 0xe509;
 const SOUND_LIMIT: sound::CueAllowance = sound::CueAllowance::Six;
 
-fn fresh_particle(frame: &Frame<'_>) -> Result<Option<(RumbleParticle, Pair<Px>)>, Outcome> {
+struct ParticleSpawn {
+    kind: RumbleParticle,
+    centre: Pair<Px>,
+}
+
+fn fresh_particle(frame: &Frame<'_>) -> Result<Option<ParticleSpawn>, Outcome> {
     let mut particle = None;
     for slot in (0..36).step_by(2) {
         let header = PROJECTILE_HEADER.saturating_add(slot);
@@ -34,14 +39,14 @@ fn fresh_particle(frame: &Frame<'_>) -> Result<Option<(RumbleParticle, Pair<Px>)
             x: Wrapping(word(frame.current, PROJECTILE_X.saturating_add(slot))?),
             y: Wrapping(word(frame.current, PROJECTILE_Y.saturating_add(slot))?),
         };
-        if particle.replace((kind, centre)).is_some() {
+        if particle.replace(ParticleSpawn { kind, centre }).is_some() {
             return Err(data_failure(Some(frame.cut), "shaft burst multiplicity"));
         }
     }
     Ok(particle)
 }
 
-fn culled_particle(frame: &Frame<'_>) -> Result<(RumbleParticle, Pair<Px>), Outcome> {
+fn culled_particle(frame: &Frame<'_>) -> Result<ParticleSpawn, Outcome> {
     let x = word(frame.current, 0x0f7a)?.wrapping_sub(2);
     let y = word(frame.current, 0x0f7e)?.wrapping_add(22);
     let left = word(frame.previous, 0x0911)?;
@@ -52,18 +57,18 @@ fn culled_particle(frame: &Frame<'_>) -> Result<(RumbleParticle, Pair<Px>), Outc
             "missing shaft burst inside view",
         ));
     }
-    let particle = if word(frame.current, 0x05e5)? < 16_384 {
+    let kind = if word(frame.current, 0x05e5)? < 16_384 {
         RumbleParticle::Smoke
     } else {
         RumbleParticle::SmallExplosion
     };
-    Ok((
-        particle,
-        Pair {
+    Ok(ParticleSpawn {
+        kind,
+        centre: Pair {
             x: Wrapping(x),
             y: Wrapping(y),
         },
-    ))
+    })
 }
 
 fn burst(
@@ -72,7 +77,7 @@ fn burst(
     after: Overlay,
 ) -> Result<Option<RumbleBurst>, Outcome> {
     let visit = super::Visit::observed(before, after);
-    let (particle, centre) = match (visit, fresh_particle(frame)?) {
+    let spawn = match (visit, fresh_particle(frame)?) {
         (super::Visit::Burst | super::Visit::FinalBurst, Some(spawn)) => spawn,
         (super::Visit::FinalBurst, None)
             if matches!(
@@ -89,8 +94,8 @@ fn burst(
         _ => return Err(data_failure(Some(frame.cut), "shaft burst spawn cut")),
     };
     Ok(Some(RumbleBurst {
-        particle,
-        centre,
+        particle: spawn.kind,
+        centre: spawn.centre,
         sound: sound::EffectOffer::usual(sound::CueId::ShaftExplosion),
     }))
 }

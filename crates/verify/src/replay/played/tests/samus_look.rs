@@ -246,12 +246,11 @@ fn compare_look<'a>(
     );
     mounted.production = switched.restore_from(&saved).unwrap();
 
-    let (recorded, base_output) = turn.advance(base)?;
-    assert!(
-        recorded
-            .iter()
-            .any(|field| field.field == "samus-oam.prepared")
-    );
+    let recorded = turn.advance(base)?;
+    let is_prepared_field =
+        |field: &crate::replay::compare::Observation| field.field == "samus-oam.prepared";
+    assert!(recorded.fields.iter().any(is_prepared_field));
+    let base_output = &recorded.outputs;
     let base_span = base_output
         .samus_body
         .clone()
@@ -285,7 +284,7 @@ fn compare_look<'a>(
         .station
         .attached_ridley_door
         .clone_from(&base_output.station.attached_ridley_door);
-    assert!(base_output == published, "events at cut {LOOK_CUT}");
+    assert!(*base_output == published, "events at cut {LOOK_CUT}");
     same_gameplay(base, &mounted, LOOK_CUT);
 
     passing.timing.publishes = PassagePublication::Held;
@@ -322,8 +321,7 @@ fn compare_look<'a>(
 
     let mut returned = origin;
     returned.production = mounted_pending.production.restore_from(&saved).unwrap();
-    let (fields, output) = turn.advance(&mut returned)?;
-    assert!(fields == recorded && output == base_output);
+    assert!(turn.advance(&mut returned)? == recorded);
     assert!(
         Turn::same_room(&returned, base),
         "return to base at cut {LOOK_CUT}"

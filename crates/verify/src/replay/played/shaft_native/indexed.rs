@@ -388,17 +388,19 @@ fn platform_tiles(
     Ok(cells.map(|word| data::assets::shaft::PlatformTile(word.to_le_bytes()[0])))
 }
 
-fn live_picture(
-    video: &Video,
-    oam: &Oam,
-    display: &Registers,
-) -> Result<(Vec<u8>, Vec<u8>), Outcome> {
+#[derive(PartialEq, Eq)]
+struct LivePicture {
+    drawing: Vec<u8>,
+    colours: Vec<u8>,
+}
+
+fn live_picture(video: &Video, oam: &Oam, display: &Registers) -> Result<LivePicture, Outcome> {
     let picture = SpritePicture::published(&oam_bytes(oam), display)?;
     let colours = video.memory.cgram.map(|word| word.0);
-    Ok((
-        picture.drawing(0..OAM_SPRITES, video.memory.vram.as_slice())?,
-        picture.colours(0..OAM_SPRITES, video.memory.vram.as_slice(), &colours)?,
-    ))
+    Ok(LivePicture {
+        drawing: picture.drawing(0..OAM_SPRITES, video.memory.vram.as_slice())?,
+        colours: picture.colours(0..OAM_SPRITES, video.memory.vram.as_slice(), &colours)?,
+    })
 }
 
 pub(crate) fn run(
@@ -426,7 +428,7 @@ pub(crate) fn run(
             return Ok(());
         };
         if restored.view()?.state.station.escape_shaft.is_some() {
-            check_vent_offers(&turn, &direct.1.station)?;
+            check_vent_offers(&turn, &direct.outputs.station)?;
         }
         let selected = Selection::at(run.witnesses, &turn)?;
         check_hall_publication(
@@ -460,12 +462,12 @@ pub(crate) fn run(
         turn.check_continuation(restored, run, &direct)?;
         outputs.extend(
             direct
-                .0
+                .fields
                 .iter()
                 .filter(|field| field.field == overlay_picture::SHAFT_TURN)
                 .cloned(),
         );
-        let semantics: Vec<_> = direct.0.into_iter().filter(c1_field).collect();
+        let semantics: Vec<_> = direct.fields.into_iter().filter(c1_field).collect();
         let observed = ExpectedCut {
             semantic_count: semantics.len(),
             output_count: outputs.len(),

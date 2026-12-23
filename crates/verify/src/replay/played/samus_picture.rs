@@ -93,19 +93,31 @@ fn compare_picture(
     Ok(())
 }
 
-fn piece(oam: &Oam, slot: usize) -> Option<([u8; 4], u8)> {
-    let entry = oam.low.get(slot)?;
-    let bits = oam.high.get(slot / 4)? >> (slot % 4).wrapping_mul(2);
-    Some(([entry.x, entry.y, entry.tile, entry.attributes], bits & 3))
+#[derive(PartialEq, Eq)]
+struct PicturePiece {
+    low: [u8; 4],
+    high: u8,
 }
 
-fn native_piece(bytes: &[u8], slot: usize) -> Option<([u8; 4], u8)> {
+fn piece(oam: &Oam, slot: usize) -> Option<PicturePiece> {
+    let entry = oam.low.get(slot)?;
+    let bits = oam.high.get(slot / 4)? >> (slot % 4).wrapping_mul(2);
+    Some(PicturePiece {
+        low: [entry.x, entry.y, entry.tile, entry.attributes],
+        high: bits & 3,
+    })
+}
+
+fn native_piece(bytes: &[u8], slot: usize) -> Option<PicturePiece> {
     let low = bytes
         .get(slot.wrapping_mul(4)..)?
         .first_chunk::<4>()
         .copied()?;
     let bits = bytes.get(512_usize.wrapping_add(slot / 4))? >> (slot % 4).wrapping_mul(2);
-    Some((low, bits & 3))
+    Some(PicturePiece {
+        low,
+        high: bits & 3,
+    })
 }
 
 fn native_picture(record: &FrameRecord, slots: Range<usize>) -> Result<[Observation; 4], Outcome> {
@@ -143,7 +155,7 @@ fn native_picture(record: &FrameRecord, slots: Range<usize>) -> Result<[Observat
 fn oam_bytes(bytes: &[u8], slots: Range<usize>) -> Vec<u8> {
     slots
         .filter_map(|slot| native_piece(bytes, slot))
-        .flat_map(|(low, high)| low.into_iter().chain([high]))
+        .flat_map(|piece| piece.low.into_iter().chain([piece.high]))
         .collect()
 }
 

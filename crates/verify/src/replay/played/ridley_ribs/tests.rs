@@ -75,15 +75,16 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
     let mut first_held_clock_difference = None;
     for cut in 0..=LAST_FIGHT_CUT {
         let record = rows.record(cut).unwrap();
-        let clock = clock(decode_clock(&record.wram).unwrap());
-        if clock != (Beat::Closed, 1) {
+        let clock = decode_clock(&record.wram).unwrap();
+        let timing = (clock.beat, clock.remaining.get());
+        if timing != (Beat::Closed, 1) {
             let _ = first_held_clock_difference.get_or_insert(cut);
         }
         if cut == 1156 {
-            assert_eq!(clock, (Beat::Opening, 1));
+            assert_eq!(timing, (Beat::Opening, 1));
         }
         if cut >= 1157 {
-            assert_eq!(clock, (Beat::Wide, 20), "ribs clock at fight cut {cut}");
+            assert_eq!(timing, (Beat::Wide, 20), "ribs clock at fight cut {cut}");
         }
         let native = receipts(&record).unwrap();
         if let Some(previous) = &held {
@@ -105,7 +106,7 @@ fn ordinary_ribs_object_strips_match_native_reveals() {
                 "two native ribs descriptors at fight cut {cut}"
             );
             assert_eq!(VRAM_WRITE_QUEUE_TAIL.read(&record.wram).unwrap(), 0);
-            let revealed = match clock.0 {
+            let revealed = match clock.beat {
                 Beat::Opening => RibLook::Closed,
                 Beat::Wide | Beat::Closed => RibLook::PartlyOpen,
                 Beat::Closing => RibLook::Wide,
@@ -152,7 +153,7 @@ fn real_rib_reveals_publish_and_only_drawn_pixels_are_compared() -> Result<(), O
         Playback::new(seed, controller, FIRST_REVEAL..=1158),
         (),
         |(), turn, _| {
-            let (_, output) = turn.advance(&mut run)?;
+            let output = turn.advance(&mut run)?.outputs;
             if turn.cut == FIRST_REVEAL {
                 let writes: Vec<_> = output
                     .serviced_vram
@@ -203,7 +204,7 @@ fn check_drawn_pixels(record: &FrameRecord, vram: &[u16]) -> Result<(), Outcome>
     Ok(())
 }
 
-fn exact_strip_observations(clock: (Beat, u16), vram: &[u16]) -> Vec<Observation> {
+fn exact_strip_observations(clock: FightRibs, vram: &[u16]) -> Vec<Observation> {
     let mut fields = Vec::from(clock_fields(clock).unwrap());
     fields.extend(
         [UPPER_FIELD, LOWER_FIELD]

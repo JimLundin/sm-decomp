@@ -530,7 +530,7 @@ fn shaft_slide_latches_back_scroll_on_an_overrun() -> Result<(), super::Outcome>
         if let Some(mut resumed) = restored {
             turn.check_continuation(&mut resumed, &run, &direct)?;
             assert_eq!(current.nmi().unwrap().kind, oracle_record::NmiKind::Overrun);
-            assert_eq!(direct.1.serviced_vram.len(), 0);
+            assert_eq!(direct.outputs.serviced_vram.len(), 0);
 
             let mut wrapped = (*room.video).clone();
             let pending = &mut wrapped.batch.registers.scroll[1];

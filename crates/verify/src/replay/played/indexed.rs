@@ -265,7 +265,7 @@ fn room_outputs(
             .collect::<Result<Vec<_>, _>>()?;
         let actual = readers
             .iter()
-            .map(|reader| (reader.actual)(reader.field, live, &step.1))
+            .map(|reader| (reader.actual)(reader.field, live, &step.outputs))
             .collect::<Result<Vec<_>, _>>()?;
         compare(&recorded, &actual).map_err(|fault| super::comparison_failure(cut, fault))?;
         let expected = ExpectedCut::select(recorded, |_| Some(FieldRole::Output));

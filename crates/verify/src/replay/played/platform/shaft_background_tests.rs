@@ -153,7 +153,7 @@ fn shaft_backdrop_reads_the_published_upper_picture() -> Result<(), Outcome> {
             .is_some()
         })
         .unwrap();
-    let sampled = backdrop.square(point).0;
+    let sampled = backdrop.square(point).address;
     let cell = Cell::from_tilemap_word(sample.vram[sampled]);
     let pattern = backdrop.tile_address(cell.tile);
     compare_shaft_background(trace, (state, &room), &sample, cut)?;

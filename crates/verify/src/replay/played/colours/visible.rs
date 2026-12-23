@@ -74,9 +74,9 @@ fn background(
     let plane = TiledLayer::from_screen(display, layer)?;
     let coords = (1..=rows).flat_map(|line| (0..WIDTH).map(move |column| [column, line]));
     for point in coords {
-        if let Some((_, slot)) = plane.sample(point, &record.vram)? {
+        if let Some(sample) = plane.sample(point, &record.vram)? {
             *seen
-                .get_mut(slot)
+                .get_mut(sample.slot)
                 .ok_or_else(|| data_failure(Some(record.index), "room colour"))? = Sample::Fetched;
         }
     }

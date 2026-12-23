@@ -4,7 +4,7 @@ use crate::replay::result::Outcome;
 use game::production::{flight_admission, played::flight};
 use oracle_record::FrameRecord;
 
-use super::super::{Run, admit, seeded};
+use super::super::{AdmittedFlight, Run, admit, seeded};
 
 const VISIBLE_DRAWS: &str = "cinematic.sprites";
 
@@ -17,7 +17,10 @@ fn played_flight_compares_the_picture_on_its_publication_cut() {
     let witnesses = rows.witnesses().unwrap();
     let timing = witnesses.front_end().unwrap();
     let mut previous = rows.record(0).unwrap();
-    let (mut run, mut controller) = admit(
+    let AdmittedFlight {
+        mut run,
+        mut controller,
+    } = admit(
         seeded(&previous).unwrap(),
         &crate::replay::cartridge::load(&sources.rom).unwrap(),
         0,

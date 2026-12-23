@@ -101,7 +101,7 @@ fn roster_turn(run: &mut Run<'_>, turn: rows::Turn<'_>) -> Result<Outputs, Outco
     if let Some(mut restored_state) = restored {
         turn.check_continuation(&mut restored_state, run, &direct)?;
     }
-    Ok(direct.1)
+    Ok(direct.outputs)
 }
 
 #[test]
@@ -142,7 +142,7 @@ fn shutter_turn(run: &mut Run<'_>, turn: rows::Turn<'_>) -> Result<(), Outcome> 
         *run = resumed_state;
     }
     room_population(run, turn, 184)?;
-    check_shutter(run, &direct.1, turn.cut)
+    check_shutter(run, &direct.outputs, turn.cut)
 }
 
 fn check_shutter(run: &Run<'_>, output: &Outputs, cut: u64) -> Result<(), Outcome> {

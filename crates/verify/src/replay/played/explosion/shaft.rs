@@ -60,12 +60,12 @@ pub(crate) fn seed(path: &Path, record: &FrameRecord) -> Result<(game::State, Co
     video.batch.fixed_colour =
         crate::replay::landing_site::queued_colour(record)?.map(game::state::video::ColourWrite);
     setup_scroll(&mut video.batch.registers.scroll, record)?;
-    let (placement, entry_door, area, maps, shadow) = carry::room(record)?;
+    let carry::RecordedRoom { placement, shadow } = carry::room(record)?;
     let shaft = Shaft {
         blackout,
-        room: placement,
-        entry_door,
-        landing: landing_site::State::new(area, maps, shadow),
+        room: placement.room,
+        entry_door: placement.door,
+        landing: landing_site::State::new(placement.area, placement.maps, shadow),
     };
     let content = Content {
         shaft: owner::Content {
