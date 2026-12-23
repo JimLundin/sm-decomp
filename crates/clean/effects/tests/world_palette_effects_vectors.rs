@@ -146,12 +146,16 @@ impl Effects {
     }
 
     fn state(&self, snapshot: &Snapshot, rules: Rules) -> ColourEffectsState {
-        let mut places: Vec<Place> = snapshot.places.iter().map(|row| self.place(row)).collect();
         let count = usize::from(rules.places.get());
-        if places.len() < count {
-            places.resize(count, Place::Free);
+        let free = core::iter::repeat_n(Place::Free, count.saturating_sub(snapshot.places.len()));
+        ColourEffectsState {
+            places: snapshot
+                .places
+                .iter()
+                .map(|row| self.place(row))
+                .chain(free)
+                .collect(),
         }
-        ColourEffectsState { places }
     }
 
     fn request(&self, row: &RequestRow) -> Request {
@@ -194,10 +198,10 @@ struct CutOutput {
 }
 
 fn run(effects: &Effects, vector: &Vector) -> Result<(), String> {
-    let mut rules = Rules::REFERENCE;
-    if let Some(row) = &vector.rules {
-        rules.places = row.places;
-    }
+    let rules = match &vector.rules {
+        Some(row) => Rules { places: row.places },
+        None => Rules::REFERENCE,
+    };
     let requests: Vec<Request> = vector
         .requests
         .iter()
@@ -339,8 +343,12 @@ fn refused_cursor_leaves_the_whole_cut_as_supplied() {
         requests,
     } in CASES
     {
-        let mut state = ColourEffectsState::all_free(rules.places);
-        *state.places.first_mut().unwrap() = Place::Running(RunningEffect { effect, cursor });
+        let places = usize::from(rules.places.get());
+        let mut state = ColourEffectsState {
+            places: core::iter::once(Place::Running(RunningEffect { effect, cursor }))
+                .chain(core::iter::repeat_n(Place::Free, places.saturating_sub(1)))
+                .collect(),
+        };
         let before = state.clone();
         let mut palette = supplied_palette.clone();
         assert!(
