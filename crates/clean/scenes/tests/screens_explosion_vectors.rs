@@ -1096,7 +1096,12 @@ fn an_authored_blank_holds_while_drifting_then_ends() {
     };
 
     advance(&mut station);
-    let burst = station.scene.bursts[0];
+    let burst = station
+        .scene
+        .bursts
+        .first()
+        .copied()
+        .expect("first advance must start the blank burst");
     assert_eq!(
         burst.cursor,
         program::Cursor {
@@ -1108,8 +1113,13 @@ fn an_authored_blank_holds_while_drifting_then_ends() {
     assert_eq!(burst.position, point(47.25, 43.9375));
 
     advance(&mut station);
-    assert_eq!(station.scene.bursts[0].position, point(47.5, 43.875));
-    assert_eq!(station.scene.bursts[0].cursor.hold, program::Frames::ONE);
+    let held_burst = station
+        .scene
+        .bursts
+        .first()
+        .expect("second advance must retain the blank burst");
+    assert_eq!(held_burst.position, point(47.5, 43.875));
+    assert_eq!(held_burst.cursor.hold, program::Frames::ONE);
 
     advance(&mut station);
     assert!(!station.scene.bursts.iter().any(|live| live.id == burst.id));
