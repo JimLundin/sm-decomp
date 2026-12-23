@@ -40,42 +40,44 @@ impl FileAction {
     }
 }
 
-pub(crate) fn choose(
-    menu: &mut MenuState,
-    pressed: Set<MenuAction>,
-    turn: HelmetTurn,
-) -> FileSelectReport {
-    match FileAction::interpret(pressed) {
-        FileAction::Choose => press_item(menu, turn),
-        FileAction::Move(step) => move_cursor(menu, step),
-        FileAction::Back => go_out(menu, WayOut::TitleReturns, BACK_OFFERS),
-        FileAction::Idle => FileSelectReport::NOTHING,
+impl MenuState {
+    pub(crate) fn choose(
+        &mut self,
+        pressed: Set<MenuAction>,
+        turn: HelmetTurn,
+    ) -> FileSelectReport {
+        match FileAction::interpret(pressed) {
+            FileAction::Choose => self.press_item(turn),
+            FileAction::Move(step) => self.move_cursor(step),
+            FileAction::Back => self.go_out(WayOut::TitleReturns, BACK_OFFERS),
+            FileAction::Idle => FileSelectReport::NOTHING,
+        }
     }
-}
 
-fn press_item(menu: &mut MenuState, turn: HelmetTurn) -> FileSelectReport {
-    match menu.cursor {
-        MenuItem::File(slot) => choose_file(menu, slot, turn),
-        MenuItem::Copy => go_out(menu, WayOut::CopyBegins, &[CURSOR_OFFER]),
-        MenuItem::Clear => go_out(menu, WayOut::ClearBegins, &[CURSOR_OFFER]),
-        MenuItem::Exit => go_out(menu, WayOut::TitleReturns, &[]),
+    fn press_item(&mut self, turn: HelmetTurn) -> FileSelectReport {
+        match self.cursor {
+            MenuItem::File(slot) => self.choose_file(slot, turn),
+            MenuItem::Copy => self.go_out(WayOut::CopyBegins, &[CURSOR_OFFER]),
+            MenuItem::Clear => self.go_out(WayOut::ClearBegins, &[CURSOR_OFFER]),
+            MenuItem::Exit => self.go_out(WayOut::TitleReturns, &[]),
+        }
     }
-}
 
-fn choose_file(menu: &mut MenuState, slot: Slot, turn: HelmetTurn) -> FileSelectReport {
-    menu.phase = MenuPhase::Confirming {
-        chosen: slot,
-        turn_left: TurnLeft::whole(turn),
-    };
-    FileSelectReport::asking(&[EffectOffer::usual(CueId::FileChosen)])
-}
+    fn choose_file(&mut self, slot: Slot, turn: HelmetTurn) -> FileSelectReport {
+        self.phase = MenuPhase::Confirming {
+            chosen: slot,
+            turn_left: TurnLeft::whole(turn),
+        };
+        FileSelectReport::asking(&[EffectOffer::usual(CueId::FileChosen)])
+    }
 
-fn move_cursor(menu: &mut MenuState, step: CursorStep) -> FileSelectReport {
-    menu.cursor = cursor::stepped(menu.cursor, step, menu.copy_and_clear);
-    FileSelectReport::asking(&[CURSOR_OFFER])
-}
+    fn move_cursor(&mut self, step: CursorStep) -> FileSelectReport {
+        self.cursor = cursor::stepped(self.cursor, step, self.copy_and_clear);
+        FileSelectReport::asking(&[CURSOR_OFFER])
+    }
 
-fn go_out(menu: &mut MenuState, way: WayOut, sounds: &[EffectOffer]) -> FileSelectReport {
-    menu.phase = MenuPhase::Out(way);
-    FileSelectReport::asking(sounds)
+    fn go_out(&mut self, way: WayOut, sounds: &[EffectOffer]) -> FileSelectReport {
+        self.phase = MenuPhase::Out(way);
+        FileSelectReport::asking(sounds)
+    }
 }

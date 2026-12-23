@@ -1,12 +1,11 @@
 use crate::file_select::phase::{MenuPhase, WayOut};
-use crate::file_select::state::{FileSelectStage, FileSelectState};
+use crate::file_select::state::{FileSelectStage, FileSelectState, MenuState};
 use crate::menu::FrameEnd;
 use types::{ControllerButton, Set};
 
 use crate::file_select::input::SaveMemory;
 use crate::file_select::report::{FileSelectReport, UnsupportedWayOut};
 use crate::file_select::rules::Rules;
-use crate::file_select::{choosing, confirming, fade, load};
 use crate::menu;
 
 pub fn frame_end(
@@ -20,7 +19,7 @@ pub fn frame_end(
     let mut reports = Vec::new();
     for &pressed in menu::finished_frames(&end) {
         still_in(playing)?;
-        reports.push(finished_frame(&mut playing, pressed, save, *rules));
+        reports.push(playing.finished_frame(pressed, save, *rules));
     }
     *state = playing;
     Ok(reports)
@@ -33,44 +32,44 @@ const fn still_in(state: FileSelectState) -> Result<(), UnsupportedWayOut> {
     }
 }
 
-pub(crate) fn finished_frame(
-    state: &mut FileSelectState,
-    pressed: Set<ControllerButton>,
-    save: &impl SaveMemory,
-    rules: Rules,
-) -> FileSelectReport {
-    match state.stage {
-        FileSelectStage::Loading(step) => {
-            let (next_stage, report) =
-                load::load_frame(step, &mut state.screen, save, rules.menu_pace);
-            state.stage = next_stage;
-            report
+impl FileSelectState {
+    pub(crate) fn finished_frame(
+        &mut self,
+        pressed: Set<ControllerButton>,
+        save: &impl SaveMemory,
+        rules: Rules,
+    ) -> FileSelectReport {
+        match self.stage {
+            FileSelectStage::Loading(step) => self.load_frame(step, save, rules.menu_pace),
+            FileSelectStage::Menu(ref mut menu) => {
+                menu.menu_frame(pressed, &mut self.screen, rules)
+            }
         }
-        FileSelectStage::Menu(ref mut menu) => menu_frame(menu, pressed, &mut state.screen, rules),
     }
 }
 
-fn menu_frame(
-    menu: &mut crate::file_select::state::MenuState,
-    pressed: Set<ControllerButton>,
-    screen: &mut render::light::ScreenLight,
-    rules: Rules,
-) -> FileSelectReport {
-    match menu.phase {
-        MenuPhase::LoadEnding => load::end_load(menu),
-        MenuPhase::Brightening => {
-            fade::frame(menu, screen, rules.menu_brightens(), MenuPhase::Choosing)
+impl MenuState {
+    fn menu_frame(
+        &mut self,
+        pressed: Set<ControllerButton>,
+        screen: &mut render::light::ScreenLight,
+        rules: Rules,
+    ) -> FileSelectReport {
+        match self.phase {
+            MenuPhase::LoadEnding => self.end_load(),
+            MenuPhase::Brightening => {
+                self.fade(screen, rules.menu_brightens(), MenuPhase::Choosing)
+            }
+            MenuPhase::Choosing => self.choose(menu::actions(pressed), rules.helmet_turn),
+            MenuPhase::Confirming { chosen, turn_left } => {
+                self.turn(chosen, turn_left, menu::actions(pressed))
+            }
+            MenuPhase::Leaving => self.fade(
+                screen,
+                rules.menu_dims(),
+                MenuPhase::Out(WayOut::OptionsBegin),
+            ),
+            MenuPhase::Out(_) => FileSelectReport::NOTHING,
         }
-        MenuPhase::Choosing => choosing::choose(menu, menu::actions(pressed), rules.helmet_turn),
-        MenuPhase::Confirming { chosen, turn_left } => {
-            confirming::turn(menu, chosen, turn_left, menu::actions(pressed))
-        }
-        MenuPhase::Leaving => fade::frame(
-            menu,
-            screen,
-            rules.menu_dims(),
-            MenuPhase::Out(WayOut::OptionsBegin),
-        ),
-        MenuPhase::Out(_) => FileSelectReport::NOTHING,
     }
 }

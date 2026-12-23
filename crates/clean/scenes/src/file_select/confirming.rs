@@ -6,18 +6,20 @@ use types::file_select::Slot;
 use crate::file_select::report::FileSelectReport;
 use crate::menu::MenuAction;
 
-pub(crate) fn turn(
-    menu: &mut MenuState,
-    chosen: Slot,
-    turn_left: TurnLeft,
-    pressed: Set<MenuAction>,
-) -> FileSelectReport {
-    menu.phase = match turn_left.counted_down() {
-        Some(left) if !pressed.contains(MenuAction::Choose) => MenuPhase::Confirming {
-            chosen,
-            turn_left: left,
-        },
-        Some(_) | None => MenuPhase::Leaving,
-    };
-    FileSelectReport::NOTHING
+impl MenuState {
+    pub(crate) fn turn(
+        &mut self,
+        chosen: Slot,
+        turn_left: TurnLeft,
+        pressed: Set<MenuAction>,
+    ) -> FileSelectReport {
+        self.phase = match turn_left.counted_down() {
+            Some(left) if !pressed.contains(MenuAction::Choose) => MenuPhase::Confirming {
+                chosen,
+                turn_left: left,
+            },
+            Some(_) | None => MenuPhase::Leaving,
+        };
+        FileSelectReport::NOTHING
+    }
 }

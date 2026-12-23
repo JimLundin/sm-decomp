@@ -2,7 +2,6 @@ use crate::file_select::state::FileSelectState;
 use crate::menu::FrameEnd;
 use crate::title::{TitleStage, TitleState};
 
-use crate::file_select::frame;
 use crate::file_select::input::SaveMemory;
 use crate::file_select::report::FileSelectReport;
 use crate::file_select::rules::Rules;
@@ -40,7 +39,7 @@ pub fn begin_after_title(
     };
     let reports = menu::finished_frames(&end)
         .iter()
-        .map(|&pressed| frame::finished_frame(&mut state, pressed, save, *rules))
+        .map(|&pressed| state.finished_frame(pressed, save, *rules))
         .collect();
     Beginning::Begun { state, reports }
 }

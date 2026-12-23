@@ -1,5 +1,5 @@
 use crate::file_select::phase::MenuPhase;
-use crate::file_select::state::{FileSelectStage, MenuPace, MenuState};
+use crate::file_select::state::{FileSelectStage, FileSelectState, MenuPace, MenuState};
 use render::light::{Level, ScreenLight};
 use types::file_select::LoadStep;
 
@@ -50,33 +50,38 @@ const fn load_work(from: LoadStep) -> LoadWork {
     }
 }
 
-pub(crate) fn load_frame(
-    step: LoadStep,
-    screen: &mut ScreenLight,
-    save: &impl SaveMemory,
-    pace: MenuPace,
-) -> (FileSelectStage, FileSelectReport) {
-    let work = load_work(step);
-    if let Some(shown) = work.screen {
-        *screen = shown;
+impl FileSelectState {
+    pub(crate) fn load_frame(
+        &mut self,
+        step: LoadStep,
+        save: &impl SaveMemory,
+        pace: MenuPace,
+    ) -> FileSelectReport {
+        let work = load_work(step);
+        if let Some(shown) = work.screen {
+            self.screen = shown;
+        }
+        let stage = match work.next {
+            LoadNext::Step(next) => FileSelectStage::Loading(next),
+            LoadNext::MenuReady => FileSelectStage::Menu(MenuState {
+                phase: MenuPhase::LoadEnding,
+                cursor: cursor::starting_item(save),
+                copy_and_clear: cursor::offer(save),
+                fade_wait: pace.restart(),
+            }),
+        };
+        let report = FileSelectReport {
+            sounds: work.sound.into_iter().collect(),
+            frame: work.frame,
+        };
+        self.stage = stage;
+        report
     }
-    let stage = match work.next {
-        LoadNext::Step(next) => FileSelectStage::Loading(next),
-        LoadNext::MenuReady => FileSelectStage::Menu(MenuState {
-            phase: MenuPhase::LoadEnding,
-            cursor: cursor::starting_item(save),
-            copy_and_clear: cursor::offer(save),
-            fade_wait: pace.restart(),
-        }),
-    };
-    let report = FileSelectReport {
-        sounds: work.sound.into_iter().collect(),
-        frame: work.frame,
-    };
-    (stage, report)
 }
 
-pub(crate) const fn end_load(menu: &mut MenuState) -> FileSelectReport {
-    menu.phase = MenuPhase::Brightening;
-    FileSelectReport::NOTHING
+impl MenuState {
+    pub(crate) const fn end_load(&mut self) -> FileSelectReport {
+        self.phase = MenuPhase::Brightening;
+        FileSelectReport::NOTHING
+    }
 }
