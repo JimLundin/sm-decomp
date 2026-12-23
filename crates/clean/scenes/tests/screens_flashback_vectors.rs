@@ -405,6 +405,31 @@ fn brain_doc(brain: &Brain) -> BrainDoc {
     }
 }
 
+impl RingDoc {
+    fn observe(ring: Ring) -> Self {
+        Self {
+            x: ring.position.x.0,
+            y: ring.position.y.0,
+            step: step_of(ring.clip),
+            hold: ring.clip.hold.get(),
+            rank: ring.rank.0,
+        }
+    }
+}
+
+impl BurstDoc {
+    fn observe(burst: FlashbackBurst) -> Self {
+        let step = burst_step_of(burst.clip);
+        Self {
+            x: burst.at.x.0,
+            y: burst.at.y.0,
+            step,
+            hold: burst.clip.hold.get(),
+            rank: burst.rank.0,
+        }
+    }
+}
+
 fn doc_of(state: &EncounterState) -> StateDoc {
     let pair = state.next_pair.map(|schedule| PairDoc {
         which: match schedule.pair {
@@ -418,33 +443,17 @@ fn doc_of(state: &EncounterState) -> StateDoc {
         .rings
         .iter()
         .filter_map(|(path, ring)| {
-            ring.map(|current| {
-                let doc = RingDoc {
-                    x: current.position.x.0,
-                    y: current.position.y.0,
-                    step: step_of(current.clip),
-                    hold: current.clip.hold.get(),
-                    rank: current.rank.0,
-                };
-                (ring_name(path).to_owned(), doc)
-            })
+            ring.map(RingDoc::observe)
+                .map(|doc| (ring_name(path).to_owned(), doc))
         })
         .collect();
     let bursts = state
         .bursts
         .iter()
         .filter_map(|(place, burst)| {
-            burst.map(|current| {
-                let step = burst_step_of(current.clip);
-                let doc = BurstDoc {
-                    x: current.at.x.0,
-                    y: current.at.y.0,
-                    step,
-                    hold: current.clip.hold.get(),
-                    rank: current.rank.0,
-                };
-                (burst_name(place).to_owned(), doc)
-            })
+            burst
+                .map(BurstDoc::observe)
+                .map(|doc| (burst_name(place).to_owned(), doc))
         })
         .collect();
     StateDoc {
