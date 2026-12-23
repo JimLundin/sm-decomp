@@ -5,7 +5,6 @@ use crate::bosses::ridley::phase::{FlightPhase, RidleyPhase};
 const TURN: u16 = 256;
 const RIGHT: u16 = 64;
 const UP: u16 = 128;
-const LEFT: u16 = 192;
 const OCTANT_DIVISOR: u16 = 8;
 const DOWN_FROM_HER: u16 = 24;
 const REACH: u16 = 128;
@@ -69,15 +68,16 @@ fn bearing(dx: i16, dy: i16) -> u16 {
         .checked_div(x.max(y) % TURN)
         .unwrap_or(u16::MAX)
         / OCTANT_DIVISOR;
-    let raw = match (y >= x, dx >= 0, dy >= 0) {
-        (true, true, true) => u,
-        (true, true, false) => UP.wrapping_sub(u),
-        (true, false, true) => 0_u16.wrapping_sub(u),
-        (true, false, false) => UP.wrapping_add(u),
-        (false, true, true) => RIGHT.wrapping_sub(u),
-        (false, true, false) => RIGHT.wrapping_add(u),
-        (false, false, true) => LEFT.wrapping_add(u),
-        (false, false, false) => LEFT.wrapping_sub(u),
+    let first_quadrant = if y >= x { u } else { RIGHT.wrapping_sub(u) };
+    let reflected_across = if dx < 0 {
+        first_quadrant.wrapping_neg()
+    } else {
+        first_quadrant
     };
-    raw % TURN
+    let reflected_down = if dy < 0 {
+        UP.wrapping_sub(reflected_across)
+    } else {
+        reflected_across
+    };
+    reflected_down % TURN
 }
