@@ -127,24 +127,7 @@ impl Measurements {
         }
     }
 
-    pub fn report(&self, rom: &[u8]) -> String {
-        let mut text = String::new();
-        let frames = self.frames.len();
-        let overrun = self
-            .frames
-            .iter()
-            .filter(|frame| frame.overrun.is_some())
-            .count();
-        let _ = writeln!(
-            text,
-            "- frames {frames}, busy (overrun NMI) frames {overrun}"
-        );
-        for span in consecutive_frames(&self.frames, |frame| frame.overrun.is_some()) {
-            busy_report(&mut text, &self.frames, span);
-        }
-        for span in consecutive_frames(&self.frames, |frame| DOOR_STATES.contains(&frame.state)) {
-            door_report(&mut text, &self.frames, span);
-        }
+    fn report_decompressions(&self, text: &mut String, rom: &[u8]) {
         for call in &self.decompressions {
             let (output, commands) = decompressed_size(rom, call.source);
             let mix: Vec<String> = commands
@@ -164,6 +147,9 @@ impl Measurements {
                 mix.join(" ")
             );
         }
+    }
+
+    fn report_hdma(&self, text: &mut String) {
         let mut ends: Vec<u16> = self
             .frames
             .iter()
@@ -182,6 +168,28 @@ impl Measurements {
                 max
             );
         }
+    }
+
+    pub fn report(&self, rom: &[u8]) -> String {
+        let mut text = String::new();
+        let frames = self.frames.len();
+        let overrun = self
+            .frames
+            .iter()
+            .filter(|frame| frame.overrun.is_some())
+            .count();
+        let _ = writeln!(
+            text,
+            "- frames {frames}, busy (overrun NMI) frames {overrun}"
+        );
+        for span in consecutive_frames(&self.frames, |frame| frame.overrun.is_some()) {
+            busy_report(&mut text, &self.frames, span);
+        }
+        for span in consecutive_frames(&self.frames, |frame| DOOR_STATES.contains(&frame.state)) {
+            door_report(&mut text, &self.frames, span);
+        }
+        self.report_decompressions(&mut text, rom);
+        self.report_hdma(&mut text);
         let _ = writeln!(
             text,
             "- APU ports: CPU writes {:?}, CPU reads {:?} (ports 0-3)",
