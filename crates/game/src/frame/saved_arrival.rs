@@ -144,6 +144,8 @@ fn owners(begun: &SavedArrivalBegun) -> Option<ArrivalOwners> {
     let run = &begun.run.run;
     let profile = &run.profile;
     let stored = &run.progress;
+    let ::save_files::ContentFlags(items) = &stored.items;
+    let ::save_files::ContentFlags(doors) = &stored.doors;
     let ::save_files::Stored::Known(mode) = profile.reserve_mode else {
         return None;
     };
@@ -165,8 +167,8 @@ fn owners(begun: &SavedArrivalBegun) -> Option<ArrivalOwners> {
         },
         events: stored.events,
         defeated: stored.bosses,
-        emptied: Remembered(stored.items.0.iter().copied().map(LocationId).collect()),
-        opened: Remembered(stored.doors.0.iter().copied().map(DoorId).collect()),
+        emptied: Remembered(items.iter().copied().map(LocationId).collect()),
+        opened: Remembered(doors.iter().copied().map(DoorId).collect()),
         maps: enum_map::EnumMap::from_fn(|area| {
             if stored.maps_collected.contains(area) {
                 MapStatus::Downloaded
