@@ -128,11 +128,18 @@ fn default_is_exactly_fresh() {
 #[test]
 fn knockback_round_trips_within_its_range() {
     for (frames, push) in [(0, None), (1, Some(Push::Up)), (45, Some(Push::Down))] {
-        let mut saved = saved_movement();
-        saved.samus.knockback = Knockback {
-            time_left: PushFrames::new(frames).unwrap(),
-            side: Side::Right,
-            push,
+        let base = saved_movement();
+        let samus = base.samus;
+        let saved = SavedMovement {
+            samus: Samus {
+                knockback: Knockback {
+                    time_left: PushFrames::new(frames).unwrap(),
+                    side: Side::Right,
+                    push,
+                },
+                ..samus
+            },
+            ..base
         };
         let encoded = toml::to_string(&saved).expect("knockback serializes");
         let restored: SavedMovement = toml::from_str(&encoded).expect("knockback deserializes");
@@ -182,8 +189,12 @@ fn pose_payloads_round_trip() {
             ..upright
         },
     ] {
-        let mut saved = saved_movement();
-        saved.samus.pose = pose;
+        let base = saved_movement();
+        let samus = base.samus;
+        let saved = SavedMovement {
+            samus: Samus { pose, ..samus },
+            ..base
+        };
         let encoded = toml::to_string(&saved).expect("pose payload serializes");
         let restored: SavedMovement = toml::from_str(&encoded).expect("pose payload deserializes");
         assert_eq!(restored, saved);
