@@ -12,14 +12,26 @@ use crate::loader::request::{Entrance, RoomId, RoomLoadRefusal, RoomLoadRequest,
 pub(crate) struct RoomAndEntrance<'c> {
     pub room_id: RoomId,
     pub room: &'c RoomPlan,
-    pub doorway: Option<(DoorwayId, &'c DoorwayPlan)>,
+    pub doorway: Option<EnteredDoor<'c>>,
     pub place: Option<&'c StartPlacePlan>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct EnteredDoor<'c> {
+    id: DoorwayId,
+    pub plan: &'c DoorwayPlan,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct SpeciesColours<'c> {
+    pub owner: ColourOwner,
+    pub colours: &'c SeenColours,
 }
 
 #[derive(Clone, Debug)]
 pub(crate) struct ContentsColours<'c> {
     pub beam: &'c SeenColours,
-    pub species: Vec<(ColourOwner, &'c SeenColours)>,
+    pub species: Vec<SpeciesColours<'c>>,
 }
 
 #[derive(Clone, Debug)]
@@ -31,14 +43,11 @@ pub(crate) struct Chosen<'c> {
     pub colours: ContentsColours<'c>,
 }
 
-fn doorway(
-    content: &LoaderContent,
-    id: DoorwayId,
-) -> Result<(DoorwayId, &DoorwayPlan), RoomLoadRefusal> {
+fn doorway(content: &LoaderContent, id: DoorwayId) -> Result<EnteredDoor<'_>, RoomLoadRefusal> {
     content
         .doorways
         .get(&id)
-        .map(|plan| (id, plan))
+        .map(|plan| EnteredDoor { id, plan })
         .ok_or(RoomLoadRefusal::UnknownDoorway)
 }
 
@@ -60,7 +69,7 @@ fn species_colours<'c>(
     content: &'c LoaderContent,
     plan: &VersionPlan,
     sets: &OwnerSets,
-) -> Result<Vec<(ColourOwner, &'c SeenColours)>, RoomLoadRefusal> {
+) -> Result<Vec<SpeciesColours<'c>>, RoomLoadRefusal> {
     let species = plan
         .species
         .iter()
@@ -68,12 +77,15 @@ fn species_colours<'c>(
             content
                 .species
                 .get(&listed.species)
-                .map(|colours| (listed.owner, colours))
+                .map(|colours| SpeciesColours {
+                    owner: listed.owner,
+                    colours,
+                })
                 .ok_or(RoomLoadRefusal::UnknownSpecies)
         })
         .collect::<Result<Vec<_>, _>>()?;
-    for &(owner, _) in &species {
-        sets.holds(owner)
+    for row in &species {
+        sets.holds(row.owner)
             .map_err(RoomLoadRefusal::UnknownColourOwner)?;
     }
     Ok(species)
@@ -114,7 +126,7 @@ impl<'c> RoomAndEntrance<'c> {
         content: &'c LoaderContent,
     ) -> Result<Self, RoomLoadRefusal> {
         let entered = doorway(content, id)?;
-        let room_id = entered.1.room;
+        let room_id = entered.plan.room;
         Ok(Self {
             room_id,
             room: room(content, room_id)?,
@@ -145,7 +157,7 @@ impl<'c> RoomAndEntrance<'c> {
         };
         let entered = entered_by.map(|id| doorway(content, id)).transpose()?;
         let room_plan = room(content, room_id)?;
-        if matches!(entered, Some((_, leads)) if leads.room != room_id) {
+        if matches!(entered, Some(door) if door.plan.room != room_id) {
             return Err(RoomLoadRefusal::DoorwayIntoOtherRoom);
         }
         if matches!(entrance, Entrance::Place(_)) && place.is_none() {
@@ -163,7 +175,7 @@ impl<'c> RoomAndEntrance<'c> {
     fn version_the_run_chooses(&self, run: &Progress) -> Version {
         let entered = EnteredRoom {
             area: self.room.area,
-            entered_by: self.doorway.map(|(id, _)| id),
+            entered_by: self.doorway.map(|door| door.id),
         };
         entered.choose(
             run,

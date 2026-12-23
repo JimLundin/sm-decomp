@@ -272,7 +272,8 @@ fn view_after(setup: Setup, view: RoomView) -> RoomView {
 }
 
 fn run_view(vector: &Vector) {
-    let (before, after) = (vector.before.as_view(), vector.after.as_view());
+    let before = vector.before.as_view();
+    let after = vector.after.as_view();
     assert!(vector.input.door_top.is_none() && vector.input.then.is_none());
     let view = view_after(vector.input.setup, before.view());
     assert_eq!(view, after.view(), "{}", vector.id);
@@ -280,7 +281,8 @@ fn run_view(vector: &Vector) {
 }
 
 fn run_door(vector: &Vector) {
-    let (before, after) = (vector.before.as_door(), vector.after.as_door());
+    let before = vector.before.as_door();
+    let after = vector.after.as_door();
     let mut grid = grid_of(&before.cells);
     let mut placement = if before.placement == PlacementPresence::Pending {
         DoorPlacement::Pending(cell(before.cells[0].at))
@@ -404,7 +406,12 @@ impl ShaftInTheGetaway {
     }
 }
 
-fn enter_shaft(view: RoomView, grid: &mut RoomCells) -> (RoomView, DoorPlacement) {
+struct ShaftEntry {
+    view: RoomView,
+    placement: DoorPlacement,
+}
+
+fn enter_shaft(view: RoomView, grid: &mut RoomCells) -> ShaftEntry {
     let updated_view = after_door_setup(
         affine_off(split_ended(view)),
         DoorRule::ToCeresElevatorShaft,
@@ -413,7 +420,10 @@ fn enter_shaft(view: RoomView, grid: &mut RoomCells) -> (RoomView, DoorPlacement
     let Some(RoomSetup::Sealed(placement)) = setup else {
         panic!("the escape version seals the door");
     };
-    (updated_view, placement)
+    ShaftEntry {
+        view: updated_view,
+        placement,
+    }
 }
 
 #[test]
@@ -440,7 +450,7 @@ fn every_observation_holds() {
     let _ = vector_file::for_each_case(&file.observation, |record| {
         match record.id.as_str() {
             "R-entry-setup" => {
-                (view, placement) = enter_shaft(view, &mut shaft.grid);
+                ShaftEntry { view, placement } = enter_shaft(view, &mut shaft.grid);
                 haze = HazeRecord::Placed;
             }
             "R-placement-retired" => placement = block_script_turn(placement),

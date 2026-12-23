@@ -108,7 +108,7 @@ impl<'c> LoadTurn<'c> {
                 room: entering.room,
                 plan: chosen.plan,
                 geometry: chosen.built,
-                door: entering.doorway.map(|(_, door)| door.rule),
+                door: entering.doorway.map(|door| door.plan.rule),
                 arrival,
             },
             placed,
@@ -141,7 +141,7 @@ impl<'c> LoadTurn<'c> {
             .colours
             .species
             .iter()
-            .map(|&(owner, colours)| (owner, colours.0.as_slice()));
+            .map(|row| (row.owner, row.colours.0.as_slice()));
         Ok(Palettes {
             current: self.with_colours_laid(&palettes.current, [beam])?,
             target: self.with_colours_laid(&palettes.target, ahead.into_iter().chain(species))?,
