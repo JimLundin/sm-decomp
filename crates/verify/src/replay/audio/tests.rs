@@ -61,7 +61,7 @@ fn pinned_audio_tape_must_have_the_declared_extent() {
         let Start::NativeSeed { path, sha256 } = &case.start else {
             panic!("native audio seed");
         };
-        let (packet, _) = case.audio_declaration().unwrap();
+        let ReplayContract { packet, .. } = case.audio_declaration().unwrap();
         assert_eq!(
             load(
                 &sources.native.join(path),

@@ -1,4 +1,4 @@
-use super::audio::{AudioPacket, NativeAudioArm};
+use super::audio::{AudioPacket, NativeAudioArm, ReplayContract};
 use super::index::{Case, InputProvider, Start};
 use super::result::Outcome;
 use super::sender_offer::SenderPacket;
@@ -45,10 +45,13 @@ impl Case {
         Ok(packet)
     }
 
-    pub(crate) fn audio_declaration(&self) -> Result<(&AudioPacket, NativeAudioArm), Outcome> {
+    pub(crate) fn audio_declaration(&self) -> Result<ReplayContract<'_>, Outcome> {
         let NativePacket::Audio(packet) = self.native_packet()? else {
             return Err(super::data_failure(None, "native audio packet"));
         };
-        Ok((packet, self.row.as_str().parse::<NativeAudioArm>()?))
+        Ok(ReplayContract {
+            packet,
+            arm: self.row.as_str().parse::<NativeAudioArm>()?,
+        })
     }
 }

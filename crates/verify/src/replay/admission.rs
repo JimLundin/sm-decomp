@@ -104,18 +104,13 @@ fn audio(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outcome> {
     } else {
         sources.native.join(path)
     };
-    let (packet, arm) = case.audio_declaration()?;
+    let contract = case.audio_declaration()?;
+    let audio::ReplayContract { packet, arm } = contract;
     let origin = audio::room_load::Origin::load(sources, packet, arm, sha256)?;
     let audio::ReplayTapes {
         inputs: input_tape,
         expected: expected_tape,
-    } = audio::load(
-        &absolute,
-        sha256,
-        case.end.cut_inclusive,
-        audio::ReplayContract { packet, arm },
-    )
-    .map_err(audio_fault)?;
+    } = audio::load(&absolute, sha256, case.end.cut_inclusive, contract).map_err(audio_fault)?;
     let audio::room_load::Admitted {
         state: seed,
         content,
