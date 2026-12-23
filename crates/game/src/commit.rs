@@ -141,14 +141,11 @@ impl Video {
 
     pub fn transfer_samus_tiles(&mut self, uploads: &[TileUpload]) -> Result<(), TilesId> {
         let queued = self.batch.samus_tiles;
-        let lookup = |id: TilesId| uploads.get(usize::from(id.0)).ok_or(id);
-        let transfers = [
-            (queued.top.map(lookup).transpose()?, SAMUS_TOP),
-            (queued.bottom.map(lookup).transpose()?, SAMUS_BOTTOM),
-        ];
-        for (upload, to) in transfers {
-            self.publish_samus_half(&to, upload);
-        }
+        let lookup = |id @ TilesId(index)| uploads.get(usize::from(index)).ok_or(id);
+        let top = queued.top.map(lookup).transpose()?;
+        let bottom = queued.bottom.map(lookup).transpose()?;
+        self.publish_samus_half(&SAMUS_TOP, top);
+        self.publish_samus_half(&SAMUS_BOTTOM, bottom);
         Ok(())
     }
 
