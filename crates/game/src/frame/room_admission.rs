@@ -19,6 +19,27 @@ pub type RoomSnapshot = (
     Progress,
 );
 
+struct RoomState {
+    room: played::State,
+    video: Box<RoomVideo>,
+    cartridge: Option<Box<front_end::Cartridge>>,
+    clock: played::frame::State,
+    progress: Progress,
+}
+
+impl RoomState {
+    fn into_world(self) -> crate::State {
+        crate::State {
+            mode: Some(crate::ModeState::Played(Box::new(self.room))),
+            video: Some(crate::VideoState::Room(self.video)),
+            cartridge: self.cartridge,
+            frame_clock: Some(self.clock),
+            progress: Some(self.progress),
+            ..crate::State::default()
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct RoomCut<'a> {
     pub frame: played::Frame<'a>,
@@ -97,7 +118,18 @@ impl RoomAdmission {
     }
 
     pub fn admit(&self, snapshot: RoomSnapshot) -> Result<Production, AdmissionFault> {
-        Production::admit_known_scene(room_world(snapshot), self.context())
+        let (room, video, cartridge, clock, progress) = snapshot;
+        self.admit_room(RoomState {
+            room,
+            video,
+            cartridge,
+            clock,
+            progress,
+        })
+    }
+
+    fn admit_room(&self, room: RoomState) -> Result<Production, AdmissionFault> {
+        Production::admit_known_scene(room.into_world(), self.context())
     }
 
     pub fn seed_arrival(
@@ -118,7 +150,13 @@ impl RoomAdmission {
         crate::exact::light::write(&mut video.video.batch.registers, light);
         video.video.commit_registers();
         video.published_light = Some(light);
-        self.admit((room, Box::new(video), None, clock, Progress::default()))
+        self.admit_room(RoomState {
+            room,
+            video: Box::new(video),
+            cartridge: None,
+            clock,
+            progress: Progress::default(),
+        })
     }
 
     pub fn after_flight(&self, flight: &mut Production) -> Result<(), AdmissionFault> {
@@ -195,13 +233,14 @@ impl RoomAdmission {
         ),
     ) -> Result<SavedProduction, canonical::EncodeError> {
         SavedProduction::for_scene(
-            &room_world((
-                state.clone(),
-                Box::new(video.clone()),
-                cartridge.cloned().map(Box::new),
+            &RoomState {
+                room: state.clone(),
+                video: Box::new(video.clone()),
+                cartridge: cartridge.cloned().map(Box::new),
                 clock,
-                progress.clone(),
-            )),
+                progress: progress.clone(),
+            }
+            .into_world(),
             self.identity,
         )
     }
@@ -296,17 +335,6 @@ impl Production {
         *self = Self::admit_world(*world, self.selection, loaded_content, production_rules)
             .map_err(ShaftAdmissionFault::Admission)?;
         Ok(())
-    }
-}
-
-fn room_world((room, video, cartridge, frame_clock, progress): RoomSnapshot) -> crate::State {
-    crate::State {
-        mode: Some(crate::ModeState::Played(Box::new(room))),
-        video: Some(crate::VideoState::Room(video)),
-        cartridge,
-        frame_clock: Some(frame_clock),
-        progress: Some(progress),
-        ..crate::State::default()
     }
 }
 
