@@ -166,7 +166,7 @@ impl play::OrdinaryRoom for OrdinaryReceivers<'_, '_> {
     type Candidate = OrdinaryCandidate;
     type Camera = camera::Camera;
     type CameraSubject = camera::Samus;
-    type Body = super::OrdinaryBody;
+    type Body = super::RoomBody;
     type Quake = effects::quake::State;
     type DrawShake = Offset;
     type QuakeEffects = Effects;

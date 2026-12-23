@@ -295,8 +295,14 @@ struct PreparedCandidate {
     uploads: Option<crate::state::video::SamusTileUploads>,
 }
 
-struct OrdinaryBody {
-    drawn: Option<Vec<player::appearance::BodyDraw>>,
+#[derive(Default)]
+struct BodyPictures {
+    ordinary: Option<Vec<player::appearance::BodyDraw>>,
+    held: Option<Vec<player::appearance::BodyDraw>>,
+}
+
+struct RoomBody {
+    pictures: BodyPictures,
     shaft_picture: actors::shaft::picture::ShaftPictureOpportunity,
 }
 
@@ -454,7 +460,6 @@ impl State {
             refresh: shaken.actor_shake,
             timer: hud_outputs.countdown.picture,
             body,
-            held_body: None,
             samus_turn: Some(&mut her),
         };
         let sprites = self.assemble_play_picture(
