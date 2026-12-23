@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use super::body::body_piece;
 use data::assets::samus::body::{Standing, StandingStripId};
 use data::assets::samus::{Frame, SamusAssets, SpriteId, TileStrip, TilesId, map};
-use data::dma::{RomWords, StandingStripSources};
+use data::dma::RomWords;
 use player::appearance::{
     ArtDisplacement, BodyHalf, ElevatorArt, Figure, StandingLook, StandingPoseArt, StandingStepArt,
     Step,
@@ -11,9 +11,9 @@ use player::appearance::{
 use player::pose::Sprite;
 use types::Side;
 
-use super::Tables;
 use super::rom_tables::records::animation::DelayItem;
 use super::rom_tables::records::tiles::TileDefinitionId;
+use super::{StandingArt, Tables};
 use crate::reader::{Refused, Why};
 
 #[derive(Default)]
@@ -42,10 +42,7 @@ impl Strips {
     }
 }
 
-pub(super) fn from_tables(
-    tables: &Tables,
-    body: &SamusAssets,
-) -> Result<(Standing, StandingStripSources), Refused> {
+pub(super) fn from_tables(tables: &Tables, body: &SamusAssets) -> Result<StandingArt, Refused> {
     let bad = || Refused::new("Samus locked standing art", Why::Layout);
     let native = map::NativeFigures::from_map().map_err(|_| bad())?;
     let mut strips = Strips::default();
@@ -88,13 +85,18 @@ pub(super) fn from_tables(
         .into_iter()
         .map(|(source, id)| (id, source))
         .collect();
-    Ok((
-        Standing {
+    Ok(StandingArt {
+        standing: Standing {
             pictures,
             uploads: strips.art,
         },
         sources,
-    ))
+    })
+}
+
+struct HalfFrame {
+    sprite: SpriteId,
+    tiles: TilesId,
 }
 
 fn step_art(
@@ -105,20 +107,36 @@ fn step_art(
 ) -> Option<StandingStepArt<StandingStripId>> {
     let tiles = frame.tiles?;
     Some(StandingStepArt {
-        upper: half_art(tables, body, (frame.top?, tiles.top), strips)?,
-        lower: half_art(tables, body, (frame.bottom?, tiles.bottom?), strips)?,
+        upper: half_art(
+            tables,
+            body,
+            &HalfFrame {
+                sprite: frame.top?,
+                tiles: tiles.top,
+            },
+            strips,
+        )?,
+        lower: half_art(
+            tables,
+            body,
+            &HalfFrame {
+                sprite: frame.bottom?,
+                tiles: tiles.bottom?,
+            },
+            strips,
+        )?,
     })
 }
 
 fn half_art(
     tables: &Tables,
     body: &SamusAssets,
-    (sprite, tiles): (SpriteId, TilesId),
+    frame: &HalfFrame,
     strips: &mut Strips,
 ) -> Option<BodyHalf<StandingStripId>> {
-    let map = body.sheet.sprite(sprite)?;
-    let upload = body.sheet.upload(tiles)?;
-    let original = tables.tiles.definition(TileDefinitionId(tiles.0))?;
+    let map = body.sheet.sprite(frame.sprite)?;
+    let upload = body.sheet.upload(frame.tiles)?;
+    let original = tables.tiles.definition(TileDefinitionId(frame.tiles.0))?;
     let first_strip = strips.add(original.source, &upload.first)?;
     let second_strip = match &upload.second {
         Some(strip) => Some(strips.add(original.second_source(), strip)?),

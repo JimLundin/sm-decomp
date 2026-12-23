@@ -1,5 +1,5 @@
 use super::pose_fault;
-use super::{Tables, body};
+use super::{ProjectedClips, Tables, body};
 use crate::reader::{Refused, Why};
 use crate::samus::rom_tables::records::animation::{
     self, AnimationFrame, DelayItem, DelayList, FAST_FALL_FRAME, FAST_FALLS, RISING_FRAME, RISINGS,
@@ -66,13 +66,8 @@ pub(super) fn project(
     tables: &Tables,
     paces: &RunPaces,
     raw: &SamusAssets,
-) -> Result<(content::Clips, Clips), Refused> {
-    let [first, second, third, fourth, boosting] =
-        paces.boosted.each_ref().map(|holds| pace(holds));
-    let authored = Paces {
-        plain: pace(&paces.plain)?,
-        boosted: EnumMap::from_array([first?, second?, third?, fourth?, boosting?]),
-    };
+) -> Result<ProjectedClips, Refused> {
+    let authored = imported_paces(paces)?;
     let mut poses = Vec::with_capacity(map::MAP.len());
     let mut figures = Vec::with_capacity(map::MAP.len());
     for entry in map::MAP {
@@ -80,7 +75,7 @@ pub(super) fn project(
         let figure = entry.figure();
         let missing = || pose_fault(id, "clip", Why::Unknown);
         let list = tables.delays.of(id).ok_or_else(missing)?;
-        let (mut clip, frames) = imported(entry, list, tables.delays.contacts())?;
+        let ClipFrames { mut clip, frames } = imported(entry, list, tables.delays.contacts())?;
         if !clip.admits(figure, &authored) {
             return Err(pose_fault(id, "clip program", Why::Layout));
         }
@@ -99,18 +94,26 @@ pub(super) fn project(
     }
     let clips = content::Clips::new(figures, authored)
         .map_err(|_| Refused::new("duplicate Samus figure", Why::Layout))?;
-    Ok((clips, Clips { poses }))
+    Ok(ProjectedClips {
+        clips,
+        positions: Clips { poses },
+    })
 }
 
 fn hold(id: PoseId, delay: u8) -> Result<Hold, Refused> {
     Hold::new(delay).ok_or_else(|| pose_fault(id, "clip step", Why::Layout))
 }
 
+struct ClipFrames {
+    clip: Clip,
+    frames: Vec<AnimationFrame>,
+}
+
 fn imported(
     entry: map::Entry,
     list: &DelayList,
     contacts: &[AnimationFrame],
-) -> Result<(Clip, Vec<AnimationFrame>), Refused> {
+) -> Result<ClipFrames, Refused> {
     use animation::Instruction as I;
     let id = entry.id;
     let frames: Vec<AnimationFrame> = list.steps().map(|(frame, _)| frame).collect();
@@ -174,7 +177,8 @@ fn imported(
         rising: mark(rising)?,
         contacts: active_contacts,
     };
-    Ok((Clip::new(Program(rows), marks), frames))
+    let clip = Clip::new(Program(rows), marks);
+    Ok(ClipFrames { clip, frames })
 }
 
 struct FrameMarks {
@@ -196,6 +200,15 @@ fn marks(id: PoseId) -> FrameMarks {
         fast_fall: at(&FAST_FALLS, FAST_FALL_FRAME),
         rising: at(&RISINGS, RISING_FRAME),
     }
+}
+
+fn imported_paces(paces: &RunPaces) -> Result<Paces, Refused> {
+    let [first, second, third, fourth, boosting] =
+        paces.boosted.each_ref().map(|holds| pace(holds));
+    Ok(Paces {
+        plain: pace(&paces.plain)?,
+        boosted: EnumMap::from_array([first?, second?, third?, fourth?, boosting?]),
+    })
 }
 
 fn pace(delays: &[u8]) -> Result<Pace, Refused> {

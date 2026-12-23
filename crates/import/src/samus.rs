@@ -78,13 +78,26 @@ pub(crate) fn pose_content(poses: &Poses) -> Result<Vec<PoseContent>, Refused> {
         .collect()
 }
 
+struct StandingArt {
+    standing: Standing,
+    sources: StandingStripSources,
+}
+
+struct ProjectedClips {
+    clips: data::assets::samus::body::Clips,
+    positions: clips::Clips,
+}
+
 pub(crate) fn art_from_tables(
     tables: &Tables,
     paces: &rom_tables::records::animation::RunPaces,
 ) -> Result<ImportedArt, Refused> {
     let raw = from_tables(tables)?;
-    let (standing, standing_sources) = elevator::from_tables(tables, &raw)?;
-    let (clips, positions) = clips::project(tables, paces, &raw)?;
+    let StandingArt {
+        standing,
+        sources: standing_sources,
+    } = elevator::from_tables(tables, &raw)?;
+    let ProjectedClips { clips, positions } = clips::project(tables, paces, &raw)?;
     Ok(ImportedArt {
         body: Body {
             clips: clips.into(),
