@@ -76,21 +76,22 @@ impl Passage {
         } else {
             None
         };
-        if !turn_ready {
-            return Exports::of_step(Doors::Passing(self), scene, report, asked_load);
-        }
-        let Some(phase) = self.take_turn(
-            PassageChange {
-                scene: &mut scene,
-                report: &mut report,
-            },
-            inputs,
-            rules,
-        ) else {
-            return Exports::of_step(Doors::Play, scene, report, asked_load);
+        let doors = if turn_ready {
+            match self.take_turn(
+                PassageChange {
+                    scene: &mut scene,
+                    report: &mut report,
+                },
+                inputs,
+                rules,
+            ) {
+                Some(phase) => Doors::Passing(Self { phase, ..self }),
+                None => Doors::Play,
+            }
+        } else {
+            Doors::Passing(self)
         };
-        self.phase = phase;
-        Exports::of_step(Doors::Passing(self), scene, report, asked_load)
+        Exports::of_step(doors, scene, report, asked_load)
     }
 
     fn while_arriving(&mut self, scene: &mut Scene, report: &mut Report, rules: &Rules) {
