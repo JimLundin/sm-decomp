@@ -1504,9 +1504,10 @@ fn destination(outcome: &Outcome) -> Option<RoomVersion> {
     outcome.seen.destination
 }
 
-fn plan_of(content: &LoaderContent, destination: Option<RoomVersion>) -> &VersionPlan {
-    let target = destination.unwrap();
-    content.rooms[&target.room].version(target.version).unwrap()
+fn plan_of(content: &LoaderContent, destination: RoomVersion) -> &VersionPlan {
+    content.rooms[&destination.room]
+        .version(destination.version)
+        .unwrap()
 }
 
 fn glow_run(family: FamilyName) -> Option<ColourRun> {
@@ -1714,19 +1715,20 @@ fn placements_now(outcome: &Outcome) -> Vec<(PlacementKind, [u16; 2])> {
         };
         Some((PlacementKind::Scroll, [scroll.cell.x, scroll.cell.y]))
     });
-    let stand_ins = (0..blocks.cells.cells().len())
-        .filter_map(|count| blocks.cells.cell_at(count))
-        .filter(|&at| matches!(blocks.cells.get(at).unwrap().mark, Mark::Reach(_)))
-        .map(|at| (PlacementKind::StandIn, [at.x, at.y]));
+    let stand_ins = blocks
+        .cells
+        .iter_cells()
+        .filter(|(_, placed)| matches!(placed.mark, Mark::Reach(_)))
+        .map(|(at, _)| (PlacementKind::StandIn, [at.x, at.y]));
     scrolls.chain(stand_ins).collect()
 }
 
 fn sealed_now(outcome: &Outcome) -> Vec<[u16; 2]> {
     let blocks = &outcome.owners.blocks.cells;
-    (0..blocks.cells().len())
-        .filter_map(|count| blocks.cell_at(count))
-        .filter(|&at| blocks.get(at).unwrap().kind == CellKind::Solid)
-        .map(|at| [at.x, at.y])
+    blocks
+        .iter_cells()
+        .filter(|(_, placed)| placed.kind == CellKind::Solid)
+        .map(|(at, _)| [at.x, at.y])
         .collect()
 }
 
@@ -2026,7 +2028,7 @@ fn check_music(vector: &Vector, outcome: &Outcome, found: &mut Found) {
 }
 
 fn check_colours(after: &After, outcome: &Outcome, content: &LoaderContent, found: &mut Found) {
-    let chosen = destination(outcome).map(|built| plan_of(content, Some(built)));
+    let chosen = destination(outcome).map(|built| plan_of(content, built));
     let palettes = &outcome.owners.palettes;
     if let Some(heading) = &after.heading {
         check_palette(("heading", &palettes.target), heading, chosen, found);
