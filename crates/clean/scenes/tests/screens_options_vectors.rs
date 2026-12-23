@@ -387,16 +387,16 @@ fn observed(state: OptionsState) -> After {
     after
 }
 
-fn compare_named_field<T: PartialEq + core::fmt::Debug>(
-    differences: &mut Vec<String>,
+fn differing_field<T: PartialEq + core::fmt::Debug>(
     key: &str,
     expected: Option<&T>,
     actual: Option<&T>,
-) {
-    if let Some(wanted) = expected
-        && actual != Some(wanted)
-    {
-        differences.push(format!("{key}: expected {wanted:?}, got {actual:?}"));
+) -> Option<String> {
+    let wanted = expected?;
+    if actual == Some(wanted) {
+        None
+    } else {
+        Some(format!("{key}: expected {wanted:?}, got {actual:?}"))
     }
 }
 
@@ -454,48 +454,41 @@ fn differences(vector: &Vector) -> Vec<String> {
             )]);
         }
     };
-    let mut differences = Vec::new();
     let expected_sounds = menu_offers::expected(&after.requests);
-    if expected_sounds != sounds {
-        differences.push(format!(
+    let requests = if expected_sounds == sounds {
+        None
+    } else {
+        Some(format!(
             "requests: expected {expected_sounds:?}, got {sounds:?}"
-        ));
-    }
-    compare_state(state, after, &mut differences);
-    differences
+        ))
+    };
+    requests
+        .into_iter()
+        .chain(state_differences(state, after).into_iter().flatten())
+        .collect()
 }
 
-fn compare_state(state: OptionsState, after: &After, d: &mut Vec<String>) {
+fn state_differences(state: OptionsState, after: &After) -> [Option<String>; 9] {
     let seen = observed(state);
-    compare_named_field(d, "stage", after.stage.as_ref(), seen.stage.as_ref());
-    compare_named_field(
-        d,
-        "load_step",
-        after.load_step.as_ref(),
-        seen.load_step.as_ref(),
-    );
-    compare_named_field(d, "screen", after.screen.as_ref(), seen.screen.as_ref());
-    compare_named_field(d, "cursor", after.cursor.as_ref(), seen.cursor.as_ref());
-    compare_named_field(d, "mosaic", after.mosaic.as_ref(), seen.mosaic.as_ref());
-    compare_named_field(d, "begins", after.begins.as_ref(), seen.begins.as_ref());
-    compare_named_field(
-        d,
-        "japanese",
-        after.language.as_ref(),
-        seen.language.as_ref(),
-    );
-    compare_named_field(
-        d,
-        "moonwalk",
-        after.moonwalk.as_ref(),
-        seen.moonwalk.as_ref(),
-    );
-    compare_named_field(
-        d,
-        "weapon_reset",
-        after.weapon_reset.as_ref(),
-        seen.weapon_reset.as_ref(),
-    );
+    [
+        differing_field("stage", after.stage.as_ref(), seen.stage.as_ref()),
+        differing_field(
+            "load_step",
+            after.load_step.as_ref(),
+            seen.load_step.as_ref(),
+        ),
+        differing_field("screen", after.screen.as_ref(), seen.screen.as_ref()),
+        differing_field("cursor", after.cursor.as_ref(), seen.cursor.as_ref()),
+        differing_field("mosaic", after.mosaic.as_ref(), seen.mosaic.as_ref()),
+        differing_field("begins", after.begins.as_ref(), seen.begins.as_ref()),
+        differing_field("japanese", after.language.as_ref(), seen.language.as_ref()),
+        differing_field("moonwalk", after.moonwalk.as_ref(), seen.moonwalk.as_ref()),
+        differing_field(
+            "weapon_reset",
+            after.weapon_reset.as_ref(),
+            seen.weapon_reset.as_ref(),
+        ),
+    ]
 }
 
 #[test]
@@ -509,8 +502,10 @@ fn the_options_load_work_cuts_report_the_reached_end() {
                 LoadOpportunity::Holds => LoadWorkEnd::NoWork,
             };
             assert_eq!(report, cut.report, "{}", vector.id);
-            let mut differences = Vec::new();
-            compare_state(state, &cut.expect, &mut differences);
+            let differences: Vec<String> = state_differences(state, &cut.expect)
+                .into_iter()
+                .flatten()
+                .collect();
             assert!(differences.is_empty(), "{}: {differences:?}", vector.id);
         }
     })
