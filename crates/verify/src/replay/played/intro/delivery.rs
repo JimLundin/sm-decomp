@@ -163,14 +163,21 @@ const fn discovery_start() -> [IntroEvent; 3] {
     ]
 }
 
-fn events(before: (IntroStage, u16), stage: IntroStage) -> (Vec<IntroEvent>, PalettePublication) {
+struct Publications {
+    events: Vec<IntroEvent>,
+    palette: PalettePublication,
+}
+
+fn events(
+    super::FlashbackCut { stage: from, count }: super::FlashbackCut,
+    stage: IntroStage,
+) -> Publications {
     use IntroStage::{
         Delivery, Discovery, IntoDelivery, IntoDiscovery, OutOfDelivery, OutOfDiscovery,
         PageFourPending, PageFourWaits, PageThreePending, PageThreeWaits, PageTwoWaits, Text,
         ToScene,
     };
     use PictureLayout::{PlainScene, PlainText, SplitBlend};
-    let (from, count) = before;
     let step_colour = matches!(
         from,
         IntoDiscovery | IntoDelivery | OutOfDiscovery | OutOfDelivery
@@ -215,7 +222,10 @@ fn events(before: (IntroStage, u16), stage: IntroStage) -> (Vec<IntroEvent>, Pal
     } else {
         PalettePublication::Held
     };
-    (events, publication)
+    Publications {
+        events,
+        palette: publication,
+    }
 }
 
 fn confirm_publications(events: &[IntroEvent], wram: &[u8]) -> Result<(), Outcome> {
@@ -480,8 +490,14 @@ fn project(
         colours: &actual.colours,
     })?;
     let delivery_report = report.ok_or_else(|| data_failure(None, "delivery frame report"))?;
-    let (events, palette_published) = if admission == Admission::Restoring {
-        (Vec::new(), PalettePublication::Held)
+    let Publications {
+        events,
+        palette: palette_published,
+    } = if admission == Admission::Restoring {
+        Publications {
+            events: Vec::new(),
+            palette: PalettePublication::Held,
+        }
     } else {
         events(prior, expected.stage)
     };

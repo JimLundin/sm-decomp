@@ -96,32 +96,6 @@ const INTRO: u16 = 0x1e;
 const BEGINS: u16 = 0xa395;
 const TO_SCENE: u16 = 0xb2d2;
 const SHOWN: u16 = 0xa391;
-const STAGES: [(u16, IntroStage); 23] = [
-    (BEGINS, IntroStage::Begins),
-    (0xa5a7, IntroStage::OpeningLoads),
-    (0xa5bd, IntroStage::OpeningBrightens),
-    (0xa5f8, IntroStage::OpeningPause),
-    (0xa613, IntroStage::FirstTune),
-    (0xa639, IntroStage::SecondTuneLoads),
-    (0xa64c, IntroStage::SecondTune),
-    (0xa663, IntroStage::OpeningDarkens),
-    (0xa66f, IntroStage::PageOneMadeReady),
-    (0xa82b, IntroStage::PageOneLoads),
-    (0xa84a, IntroStage::PageOneBrightens),
-    (0xaeb8, IntroStage::PageOneWaits),
-    (0xb250, IntroStage::IntoFight),
-    (0xb35f, IntroStage::PageTwoPending),
-    (0xb3f4, IntroStage::OutOfFight),
-    (0xaf6c, IntroStage::PageTwoWaits),
-    (TO_SCENE, IntroStage::ToScene),
-    (0xb392, IntroStage::ToPageFive),
-    (0xb458, IntroStage::ToText),
-    (0xb1da, IntroStage::WaitingForPress),
-    (0xa390, IntroStage::Text),
-    (0xb72f, IntroStage::FadingOut),
-    (0xbca0, IntroStage::Done),
-];
-
 pub(crate) fn intro_mode(
     wram: &[u8],
 ) -> Result<Option<game::production::played::front_end::Mode>, Outcome> {
@@ -309,11 +283,33 @@ fn not_begun(
     Ok((expected, actual))
 }
 
-fn script_stage(function: u16) -> Option<IntroStage> {
-    STAGES
-        .iter()
-        .find(|(at, _)| *at == function)
-        .map(|&(_, stage)| stage)
+const fn script_stage(function: u16) -> Option<IntroStage> {
+    match function {
+        BEGINS => Some(IntroStage::Begins),
+        0xa5a7 => Some(IntroStage::OpeningLoads),
+        0xa5bd => Some(IntroStage::OpeningBrightens),
+        0xa5f8 => Some(IntroStage::OpeningPause),
+        0xa613 => Some(IntroStage::FirstTune),
+        0xa639 => Some(IntroStage::SecondTuneLoads),
+        0xa64c => Some(IntroStage::SecondTune),
+        0xa663 => Some(IntroStage::OpeningDarkens),
+        0xa66f => Some(IntroStage::PageOneMadeReady),
+        0xa82b => Some(IntroStage::PageOneLoads),
+        0xa84a => Some(IntroStage::PageOneBrightens),
+        0xaeb8 => Some(IntroStage::PageOneWaits),
+        0xb250 => Some(IntroStage::IntoFight),
+        0xb35f => Some(IntroStage::PageTwoPending),
+        0xb3f4 => Some(IntroStage::OutOfFight),
+        0xaf6c => Some(IntroStage::PageTwoWaits),
+        TO_SCENE => Some(IntroStage::ToScene),
+        0xb392 => Some(IntroStage::ToPageFive),
+        0xb458 => Some(IntroStage::ToText),
+        0xb1da => Some(IntroStage::WaitingForPress),
+        0xa390 => Some(IntroStage::Text),
+        0xb72f => Some(IntroStage::FadingOut),
+        0xbca0 => Some(IntroStage::Done),
+        _ => None,
+    }
 }
 
 pub(crate) struct Origin<'a> {
@@ -427,12 +423,12 @@ fn through(
     let part = run.reading.part;
     let mut held = 0;
     let mut last_pages = if part == Part::LastPages {
-        Some((
-            super::frame::seed(&seed.wram)?,
-            super::start::arrival(&seed.wram)?,
-            super::start::ArrivalInputs::last_pages(&seed.wram)?,
-            Box::new(super::colours::goal(&seed.wram)?),
-        ))
+        Some(LastPages {
+            frame: super::frame::seed(&seed.wram)?,
+            arrival: super::start::arrival(&seed.wram)?,
+            input: super::start::ArrivalInputs::last_pages(&seed.wram)?,
+            goal: Box::new(super::colours::goal(&seed.wram)?),
+        })
     } else {
         None
     };
@@ -469,7 +465,7 @@ fn through(
         controller = controller.read(&current);
         let fields = last_pages
             .as_mut()
-            .map(|(frame, ..)| advance_last_pages(frame, &current))
+            .map(|pages| advance_last_pages(&mut pages.frame, &current))
             .transpose()?;
         if let Some((expected, actual)) = fields
             && let Err(outcome) = crate::replay::compared(cut, &expected, &actual)
@@ -477,7 +473,12 @@ fn through(
             return Ok((held, Stop::At(outcome)));
         }
         if cut < end
-            && let Some((frame, arrival, last_input, ref goal)) = last_pages
+            && let Some(LastPages {
+                frame,
+                arrival,
+                input: last_input,
+                ref goal,
+            }) = last_pages
             && let Some(journey) =
                 game::production::played::flight::Journey::after_intro(&run.intro(cut)?.scene)
         {
@@ -501,6 +502,13 @@ fn through(
         previous = current;
     }
     Ok((held, Stop::End))
+}
+
+struct LastPages {
+    frame: game::production::played::frame::State,
+    arrival: game::production::flight_admission::ArrivalCarry,
+    input: super::start::ArrivalInputs,
+    goal: Box<render::Palette>,
 }
 
 fn advance_last_pages(
@@ -906,7 +914,7 @@ pub(crate) struct Reading {
     part: Part,
     page_five: PageFive,
     fight: Flashback,
-    previous_flashback: Option<(IntroStage, u16)>,
+    previous_flashback: Option<FlashbackCut>,
 }
 
 impl Reading {
@@ -1031,7 +1039,10 @@ impl Reading {
             },
         )?;
         if matches!(self.part, Part::Flashback | Part::Delivery) {
-            self.previous_flashback = Some((stage, dissolve));
+            self.previous_flashback = Some(FlashbackCut {
+                stage,
+                count: dissolve,
+            });
         }
         let wait = if holding(stage) {
             StageWait::new(dissolve).ok_or_else(|| data_failure(None, "played intro wait"))?
@@ -1332,15 +1343,25 @@ impl Reported {
     }
 }
 
+#[derive(Clone, Copy)]
+struct FlashbackCut {
+    stage: IntroStage,
+    count: u16,
+}
+
 fn flashback_outputs(
-    prior: Option<(IntroStage, u16)>,
+    prior: Option<FlashbackCut>,
     state: &IntroState,
     colours: &Palette,
     began: &FrameRecord,
 ) -> Result<Vec<Observation>, Outcome> {
     use IntroStage::{Fight, IntoFight, OutOfFight, PageOneWaits, PageTwoPending, Text};
     use PictureLayout::{PlainFight, PlainText, SplitBlend};
-    let Some((before, count)) = prior else {
+    let Some(FlashbackCut {
+        stage: before,
+        count,
+    }) = prior
+    else {
         return Err(data_failure(None, "flashback preceding finished stage"));
     };
     let events: &[IntroEvent] = match (before, state.stage) {
