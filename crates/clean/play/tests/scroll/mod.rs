@@ -195,7 +195,13 @@ struct Expect {
 #[derive(Clone)]
 struct Installed {
     room: camera::Room,
-    scroll: Option<(Cell, ScreenChange)>,
+    scroll: Option<InstalledScroll>,
+}
+
+#[derive(Clone, Copy)]
+struct InstalledScroll {
+    cell: Cell,
+    change: ScreenChange,
 }
 
 struct RoomInstallation {
@@ -285,7 +291,7 @@ impl RoomRow {
                     changes: vec![change],
                 }])
                 .unwrap();
-            (cell, change)
+            InstalledScroll { cell, change }
         });
         blocks.admit_scroll(&no_reactions()).unwrap();
         RoomInstallation {
@@ -635,8 +641,14 @@ fn complete(receivers: &mut Receivers<'_>, candidate: Candidate) -> Result<Carri
     })
 }
 
+struct InitialRoom {
+    installed: Installed,
+    carried: Carried,
+    body: BodySize,
+}
+
 impl Vector {
-    fn start(&self) -> (Installed, Carried, BodySize) {
+    fn start(&self) -> InitialRoom {
         let RoomInstallation { installed, blocks } = self.room.install(None);
         let before = &self.before;
         let carried = Carried {
@@ -648,16 +660,28 @@ impl Vector {
             ),
             camera: viewport(before.camera, before.remembered),
         };
+        let [radius_x, radius_y] = before.radius;
         let body = BodySize {
-            radius: xy(before.radius.map(Wrapping)),
-            jumping: before.radius[1],
+            radius: Pair {
+                x: Wrapping(radius_x),
+                y: Wrapping(radius_y),
+            },
+            jumping: radius_y,
         };
-        (installed, carried, body)
+        InitialRoom {
+            installed,
+            carried,
+            body,
+        }
     }
 }
 
 pub(super) fn check(vector: &Vector) {
-    let (mut installed, mut carried, body) = vector.start();
+    let InitialRoom {
+        mut installed,
+        mut carried,
+        body,
+    } = vector.start();
     let mut saved = BTreeMap::<CheckpointName, Checkpoint>::new();
     for (number, cut) in vector.cut.iter().enumerate() {
         let label = format!("{} cut {}", vector.id.0, number.saturating_add(1));
@@ -735,7 +759,8 @@ impl Expect {
         let kinds = &carried.blocks.screens.kinds;
         assert_eq!(kinds[2], self.third_kind, "{label}: third kind");
         if let Some(expected) = self.touched {
-            let (cell, _) = installed.scroll.expect("a pending touch needs a scroll");
+            let InstalledScroll { cell, .. } =
+                installed.scroll.expect("a pending touch needs a scroll");
             let actual = carried
                 .blocks
                 .places
@@ -752,7 +777,8 @@ impl Expect {
             assert_eq!(actual, Some(expected), "{label}: pending touch");
         }
         if let Some(kind) = self.changed_kind {
-            let (_, change) = installed.scroll.expect("a changed screen needs a scroll");
+            let InstalledScroll { change, .. } =
+                installed.scroll.expect("a changed screen needs a scroll");
             let index = usize::from(change.screen.y)
                 .saturating_mul(usize::from(carried.blocks.screens.size.across()))
                 .saturating_add(usize::from(change.screen.x));
@@ -852,8 +878,12 @@ fn a_floor_fit_look_reaches_the_scroll_owner_after_the_move() {
 #[test]
 fn a_stand_in_keeps_the_centre_point_at_the_scrolling_cell() {
     let vector = vector("C-scroll-contact-centre");
-    let (installed, mut carried, body) = vector.start();
-    let scroll = installed.scroll.unwrap().0;
+    let InitialRoom {
+        installed,
+        mut carried,
+        body,
+    } = vector.start();
+    let scroll = installed.scroll.unwrap().cell;
     let start = xy([9, 22]);
     carried
         .blocks
@@ -889,7 +919,11 @@ fn a_stand_in_keeps_the_centre_point_at_the_scrolling_cell() {
 fn a_scope_refusal_precedes_the_camera_on_admitted_and_held_player_visits() {
     use tilemap::{PlaceNumber, ScrollUnsupported};
     let vector = vector("C-scroll-contact-runs");
-    let (installed, mut carried, body) = vector.start();
+    let InitialRoom {
+        installed,
+        mut carried,
+        body,
+    } = vector.start();
     carried.blocks.places.0[0] = Place::OtherPart;
     for player in [PlayerVisit::Admitted(Parity::Even), PlayerVisit::Held] {
         let report = player_report(&carried, &body, player).unwrap();
@@ -912,7 +946,11 @@ fn a_scope_refusal_precedes_the_camera_on_admitted_and_held_player_visits() {
 #[test]
 fn an_outside_block_request_refuses_before_camera() {
     let vector = vector("C-scroll-contact-runs");
-    let (installed, carried, body) = vector.start();
+    let InitialRoom {
+        installed,
+        carried,
+        body,
+    } = vector.start();
     let mut report = player_report(&carried, &body, PlayerVisit::Admitted(Parity::Even)).unwrap();
     let outside = xy([u16::from(carried.blocks.cells.width()), 0]);
     report
@@ -945,8 +983,12 @@ fn a_touch_refusal_asks_the_answered_room_cell_and_reports_the_geometric_questio
         Inside, MarkMeaning, ReactingBody, ReactingKind, ReactingMark, ReactsTo,
     };
     let vector = vector("C-scroll-touch-across-wrap");
-    let (installed, mut carried, body) = vector.start();
-    let actual = installed.scroll.unwrap().0;
+    let InitialRoom {
+        installed,
+        mut carried,
+        body,
+    } = vector.start();
+    let actual = installed.scroll.unwrap().cell;
     let block = carried.blocks.cells.get_mut(actual).unwrap();
     *block = RoomCell {
         kind: CellKind::Reacting(ReactingKind {
@@ -975,7 +1017,11 @@ fn a_touch_refusal_asks_the_answered_room_cell_and_reports_the_geometric_questio
 #[test]
 fn a_pending_trigger_runs_while_both_player_and_camera_time_are_held() {
     let vector = vector("C-scroll-contact-held");
-    let (installed, carried, body) = vector.start();
+    let InitialRoom {
+        installed,
+        carried,
+        body,
+    } = vector.start();
     let report = player_report(&carried, &body, PlayerVisit::Admitted(Parity::Even)).unwrap();
     let mut first = Receivers::new(&installed, carried.camera, Run::Paused);
     let waiting = complete(&mut first, Candidate { carried, report }).unwrap();
@@ -1007,7 +1053,9 @@ fn an_outside_wrapped_move_keeps_its_span_question() {
     use types::{GridCell, Span, SpanLength, SpanWay};
 
     let vector = vector("C-scroll-contact-runs");
-    let (_, mut carried, body) = vector.start();
+    let InitialRoom {
+        mut carried, body, ..
+    } = vector.start();
     carried.player.movement.position.x = at(0, 355).x;
     let first = GridCell::new(4095, 23).unwrap();
     assert_eq!(
@@ -1034,7 +1082,11 @@ fn an_unsupported_reacting_cell_refuses_at_installation_and_dispatch() {
     };
 
     let vector = vector("C-scroll-contact-runs");
-    let (installed, mut carried, body) = vector.start();
+    let InitialRoom {
+        installed,
+        mut carried,
+        body,
+    } = vector.start();
     let elsewhere = xy([0, 0]);
     let at_centre = xy([8, 22]);
     let reacting = RoomCell {

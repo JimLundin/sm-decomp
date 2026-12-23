@@ -276,7 +276,7 @@ fn reserved_places(carried: &Carried) -> usize {
 }
 
 fn changed_kind(installed: &Installed, carried: &Carried) -> ScreenKind {
-    let change = installed.scroll.unwrap().1;
+    let change = installed.scroll.unwrap().change;
     let index = usize::from(change.screen.y)
         .saturating_mul(usize::from(carried.blocks.screens.size.across()))
         .saturating_add(usize::from(change.screen.x));
@@ -316,7 +316,11 @@ impl Expect {
 
 fn check_player(label: &str, default: &FixtureName, case: &PlayerCase) {
     let fixture = vector(&case.fixture.as_ref().unwrap_or(default).0);
-    let (installed, mut carried, body) = fixture.start();
+    let super::InitialRoom {
+        installed,
+        mut carried,
+        body,
+    } = fixture.start();
     if let Some(waiting) = &case.restore {
         carried = waiting_checkpoint(&fixture, carried, (&installed, &body), waiting);
     }
@@ -410,7 +414,11 @@ fn check_geometry(label: &str, default: &FixtureName, case: &GeometryCase) {
 }
 
 fn check_geometry_origin(label: &str, fixture: &ScrollVector, case: &GeometryCase, origin: Origin) {
-    let (installed, mut carried, body) = fixture.start();
+    let super::InitialRoom {
+        installed,
+        mut carried,
+        body,
+    } = fixture.start();
     let placements: Vec<_> = case
         .stand_ins
         .iter()
@@ -501,13 +509,20 @@ fn check_places_origin(
     case: &PlacesCase,
     (origin, placement): (Origin, &PlacementRow),
 ) {
-    let (mut installed, mut carried, body) = fixture.start();
+    let super::InitialRoom {
+        mut installed,
+        mut carried,
+        body,
+    } = fixture.start();
     install_scroll_places(&mut carried, case, placement);
     let change = tilemap::ScreenChange {
         screen: xy(placement.screen),
         becomes: placement.becomes,
     };
-    installed.scroll = Some((xy(placement.cell), change));
+    installed.scroll = Some(super::InstalledScroll {
+        cell: xy(placement.cell),
+        change,
+    });
     let restored_state = origin.carry(carried);
     let admitted = restored_state.blocks.admit_scroll(&no_reactions());
     if case.expect.result != ResultKind::Visits {
@@ -594,7 +609,11 @@ fn check_inside(label: &str, default: &FixtureName, case: &InsideCase) {
     if let Some(screen) = case.scroll_screen {
         fixture.room.scroll.as_mut().unwrap().screen = screen;
     }
-    let (installed, mut carried, body) = fixture.start();
+    let super::InitialRoom {
+        installed,
+        mut carried,
+        body,
+    } = fixture.start();
     let placements: Vec<_> = case
         .stand_ins
         .iter()
