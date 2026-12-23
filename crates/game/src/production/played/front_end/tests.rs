@@ -2,6 +2,7 @@ use super::{
     Answers, Content, Fault, FileStart, FrameClock, FrameInput, Options, Rules, Screen, Screens,
     Sound, State,
 };
+use ::save_files::{Destination, PlayerProfile, RestartPoint, RunSnapshot};
 use render::light::{Level, ScreenLight};
 use scenes::boot::{BEFORE_LOGO, DriverUpload, FinishedFrames, SETTLING, SOUND_LOADING};
 use scenes::intro::IntroContent;
@@ -33,42 +34,53 @@ impl Answers for Begins {
         Set::default()
     }
     fn file(&self) -> Option<FileStart> {
-        self.0.map(|begins| file_start(begins, selected_run()))
+        self.0
+            .map(|begins| file_start(begins, selected_run(Destination::Intro)))
     }
 }
 
-fn selected_run() -> Box<::save_files::RunSnapshot> {
-    use ::save_files::{EncodedRun, Gear, PlayerProfile, SaveFormat};
+fn selected_run(destination: Destination) -> RunSnapshot {
+    use ::save_files::{EncodedRun, Gear, SaveFormat};
     use types::supplies::Stock;
     let format = crate::exact::save_files::Format::test_format();
-    let mut run = format.decode(&EncodedRun::zeroed());
+    let run = format.decode(&EncodedRun::zeroed());
     let no_gear = Gear {
         items: Set::default(),
         beams: Set::default(),
         unnamed: ::save_files::UnnamedParts::NONE,
     };
-    run.profile = PlayerProfile {
-        energy: Stock {
-            count: 99,
-            capacity: 99,
+    let RunSnapshot {
+        profile, restart, ..
+    } = run;
+    RunSnapshot {
+        profile: PlayerProfile {
+            energy: Stock {
+                count: 99,
+                capacity: 99,
+            },
+            reserves: Stock::EMPTY,
+            owned: no_gear,
+            in_use: no_gear,
+            controls: types::save_files::default_controls(),
+            ammunition: enum_map::EnumMap::default(),
+            settings: Settings::default(),
+            ..profile
         },
-        reserves: Stock::EMPTY,
-        owned: no_gear,
-        in_use: no_gear,
-        controls: types::save_files::default_controls(),
-        ammunition: enum_map::EnumMap::default(),
-        settings: Settings::default(),
-        ..run.profile
-    };
-    Box::new(run)
+        restart: RestartPoint {
+            destination,
+            ..restart
+        },
+        ..run
+    }
 }
 
-fn file_start(begins: FileBegins, run: Box<::save_files::RunSnapshot>) -> FileStart {
+fn file_start(begins: FileBegins, run: RunSnapshot) -> FileStart {
+    let boxed = Box::new(run);
     FileStart {
         begins,
         entry: scenes::options::HandOn {
-            file: scenes::options::FileStart::Starts(run.profile.settings),
-            run,
+            file: scenes::options::FileStart::Starts(boxed.profile.settings),
+            run: boxed,
         },
     }
 }
@@ -207,10 +219,25 @@ fn the_options_hand_on_to_the_intro_which_begins_on_the_next_frame() {
         stage: OptionsStage::HandedOn(WayOut::IntroBegins),
         ..scenes::options::OptionsState::begin(settings)
     };
-    let mut run = selected_run();
-    run.profile.energy.count = 73;
-    run.profile.controls[Control::Shoot] = Binding::Button(ControllerButton::Y);
-    let controls = run.profile.controls;
+    let base = selected_run(Destination::Intro);
+    let PlayerProfile {
+        energy,
+        mut controls,
+        ..
+    } = base.profile;
+    controls[Control::Shoot] = Binding::Button(ControllerButton::Y);
+    let profile = base.profile;
+    let run = RunSnapshot {
+        profile: PlayerProfile {
+            energy: types::supplies::Stock {
+                count: 73,
+                ..energy
+            },
+            controls,
+            ..profile
+        },
+        ..base
+    };
     let mut clock = Some(fixture_clock());
     let mut state = options_with_selection(menu, file_start(FileBegins::Intro, run));
     let intro_stage = |current: &State| match current {
@@ -284,8 +311,8 @@ fn the_lend_creates_her_owners_and_the_return_reaches_the_weapons_count() {
     use types::ControllerButton;
     use types::save_files::{Binding, Control};
     use types::supplies::{Ammo, Stock};
-    let mut file = selected_run().profile;
-    file.controls = enum_map::enum_map! {
+    let base = selected_run(Destination::Intro).profile;
+    let controls = enum_map::enum_map! {
         Control::Shoot => Binding::Button(ControllerButton::Y),
         Control::Jump => Binding::Button(ControllerButton::B),
         Control::Run => Binding::Button(ControllerButton::A),
@@ -294,6 +321,7 @@ fn the_lend_creates_her_owners_and_the_return_reaches_the_weapons_count() {
         Control::AimDown => Binding::Button(ControllerButton::R),
         Control::AimUp => Binding::Button(ControllerButton::L),
     };
+    let file = PlayerProfile { controls, ..base };
     let mut actors = super::Actors::waiting(&file, Settings::default());
     assert_eq!(actors.energy(), Some(file.energy));
     assert!(actors.rooms.is_none());
@@ -586,11 +614,13 @@ fn options_with_selection(menu: scenes::options::OptionsState, selected: FileSta
 }
 
 fn in_options(menu: scenes::options::OptionsState) -> State {
-    options_with_selection(menu, file_start(FileBegins::Intro, selected_run()))
+    options_with_selection(
+        menu,
+        file_start(FileBegins::Intro, selected_run(Destination::Intro)),
+    )
 }
 
 fn in_saved_arrival_options() -> State {
-    use ::save_files::Destination;
     use scenes::options::{OptionsItem, OptionsStage, OptionsState};
 
     let menu = OptionsState {
@@ -598,8 +628,7 @@ fn in_saved_arrival_options() -> State {
         screen: ScreenLight::Lit(Level::new(15).unwrap()),
         settings: Settings::default(),
     };
-    let mut run = selected_run();
-    run.restart.destination = Destination::CeresArrival;
+    let run = selected_run(Destination::CeresArrival);
     options_with_selection(menu, file_start(FileBegins::CeresArrival, run))
 }
 
@@ -692,13 +721,19 @@ fn two_frames_finished_as_the_options_hand_on_are_refused_as_two() {
 #[test]
 fn a_file_saved_at_the_ceres_arrival_begins_there_as_save_memory_reports() {
     use crate::exact::save_files::Format;
-    use ::save_files::{BatteryImage, Destination, EncodedRun};
+    use ::save_files::{BatteryImage, EncodedRun};
     use save_files::SaveFormat;
     let format = Format::test_format();
     let mut cartridge = super::Cartridge::power_on(&format, &BatteryImage::zeroed());
-    let mut run = format.decode(&EncodedRun::zeroed());
-    run.restart.destination = Destination::CeresArrival;
-    cartridge.state.run = Some(run);
+    let decoded = format.decode(&EncodedRun::zeroed());
+    let restart = decoded.restart;
+    cartridge.state.run = Some(RunSnapshot {
+        restart: RestartPoint {
+            destination: Destination::CeresArrival,
+            ..restart
+        },
+        ..decoded
+    });
     assert_eq!(
         cartridge.file_start().map(|file| file.begins),
         Some(FileBegins::CeresArrival)
@@ -877,12 +912,11 @@ fn pending_arrival(
     destination: ::save_files::Destination,
     light: ScreenLight,
 ) -> scenes::arrival::SavedArrival {
-    let mut run = selected_run();
-    run.restart.destination = destination;
+    let run = selected_run(destination);
     scenes::arrival::SavedArrival {
         start: ::save_files::SavedStart {
             settings: run.profile.settings,
-            run,
+            run: Box::new(run),
         },
         light,
     }
@@ -976,7 +1010,6 @@ fn boot_checkpoints_require_a_reachable_timeline_position() {
 fn a_pending_checkpoint_requires_the_ceres_route_and_blank_level_zero() {
     use super::Continuation;
     use crate::production::AdmissionFault;
-    use ::save_files::Destination;
 
     let opening = power_on_production();
     let mut world = opening.world().clone();
