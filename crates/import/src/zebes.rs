@@ -191,17 +191,18 @@ fn picture(
     let drawing = sheet
         .get(sprite)
         .ok_or_else(|| record_reader.refused(Why::Unknown))?;
-    if drawing.entries.len() >= 128 {
-        return Err(record_reader.refused(Why::Layout));
+    if drawing.entries.len() < 128 {
+        Ok(DecodedDrawing {
+            placement: PlacedPicture {
+                picture: SpritePictureRef(id),
+                palette: PaletteRef(palette >> 9),
+                anchor,
+            },
+            map: drawing.clone(),
+        })
+    } else {
+        Err(record_reader.refused(Why::Layout))
     }
-    Ok(DecodedDrawing {
-        placement: PlacedPicture {
-            picture: SpritePictureRef(id),
-            palette: PaletteRef(palette >> 9),
-            anchor,
-        },
-        map: drawing.clone(),
-    })
 }
 
 #[derive(Clone, Copy)]
@@ -249,11 +250,11 @@ fn effect(
         Ending::StartsOver
             if read.word(cursor)? == 0xc61e && read.word(read.advance(cursor, 2)?)? == start =>
         {
-            Step::Goto(StepIndex(0))
+            Ok(Step::Goto(StepIndex(0)))
         }
-        Ending::Ends if read.word(cursor)? == 0xc5cf => Step::End,
-        Ending::StartsOver | Ending::Ends => return Err(read.refused(Why::Layout)),
-    };
+        Ending::Ends if read.word(cursor)? == 0xc5cf => Ok(Step::End),
+        Ending::StartsOver | Ending::Ends => Err(read.refused(Why::Layout)),
+    }?;
     rows.push(terminal);
     ColourEffect::new(first_colour, Program(rows)).map_err(|_| read.refused(Why::Range))
 }

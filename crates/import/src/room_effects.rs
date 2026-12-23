@@ -39,10 +39,10 @@ fn finite_clip<const N: usize>(
             Ok(Picture { hold, sprites })
         })
         .collect::<Result<Vec<_>, _>>()?;
-    if read.word(list.place())? != DELETE {
-        return Err(read.refused(Why::Layout));
+    match read.word(list.place())? {
+        DELETE => pictures.try_into().map_err(|_| read.refused(Why::Layout)),
+        _ => Err(read.refused(Why::Layout)),
     }
-    pictures.try_into().map_err(|_| read.refused(Why::Layout))
 }
 
 #[cfg(test)]
