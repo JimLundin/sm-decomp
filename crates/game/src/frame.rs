@@ -650,30 +650,26 @@ fn validate_escape(
     content: &SceneContent,
 ) -> Result<(), AdmissionFault> {
     let video = world.video.as_ref().and_then(VideoState::platform);
-    let progress = world.progress.as_ref();
+    let _ = world.progress.as_ref().ok_or(AdmissionFault::WrongScope)?;
     let cartridge = world.cartridge.as_deref();
-    let clock = world.frame_clock.as_ref();
+    let _ = world
+        .frame_clock
+        .as_ref()
+        .ok_or(AdmissionFault::WrongScope)?;
     match (state, content) {
-        (Escape::Shaft(_) | Escape::Cinematics(_), SceneContent::Escape(scenes))
-            if progress.is_some() && clock.is_some() =>
-        {
+        (Escape::Shaft(_) | Escape::Cinematics(_), SceneContent::Escape(scenes)) => {
             let mounted = cartridge.ok_or(AdmissionFault::WrongScope)?;
             state.validate((video, mounted), scenes)
         }
-        (Escape::Departure(run), SceneContent::Departure(departure))
-            if progress.is_some() && clock.is_some() =>
-        {
-            run.validate(video, departure)
-                .map_err(AdmissionFault::Departure)
-        }
+        (Escape::Departure(run), SceneContent::Departure(departure)) => run
+            .validate(video, departure)
+            .map_err(AdmissionFault::Departure),
         (Escape::Zebes(zebes), SceneContent::Zebes(zebes_content))
-            if progress.is_some() && clock.is_some() && Video::has_valid_image(video) =>
+            if Video::has_valid_image(video) =>
         {
             zebes.validate(zebes_content).map_err(AdmissionFault::Zebes)
         }
-        (Escape::LandingSite(_), SceneContent::LandingSite(_))
-            if progress.is_some() && clock.is_some() && Video::has_valid_image(video) =>
-        {
+        (Escape::LandingSite(_), SceneContent::LandingSite(_)) if Video::has_valid_image(video) => {
             Ok(())
         }
         _ => Err(AdmissionFault::WrongScope),
