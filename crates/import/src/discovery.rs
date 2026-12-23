@@ -18,7 +18,7 @@ const ART_BANK: u8 = 0x8c;
 
 #[derive(Clone, Copy)]
 struct Frame {
-    picture: u16,
+    picture: DrawingRef,
     hold: Frames,
 }
 
@@ -28,16 +28,13 @@ struct Clip {
 }
 
 struct Flight {
-    picture: u16,
+    picture: DrawingRef,
     drift: Offset,
     path: Vec<Offset>,
 }
 
-const fn sprite(picture: u16, palette: PaletteRef) -> SpriteRef {
-    SpriteRef {
-        drawing: DrawingRef(picture),
-        palette,
-    }
+const fn sprite(drawing: DrawingRef, palette: PaletteRef) -> SpriteRef {
+    SpriteRef { drawing, palette }
 }
 
 impl Flight {
@@ -81,9 +78,10 @@ impl<'a> SceneReader<'a> {
         self.read.word(Place::new(LIST_BANK, at))
     }
 
-    fn picture(&mut self, at: u16) -> Result<u16, Refused> {
+    fn picture(&mut self, at: u16) -> Result<DrawingRef, Refused> {
         let address = Place::new(ART_BANK, self.value(at)?);
-        Ok(self.drawings.drawing(address, self.read.name())?.0)
+        let data::assets::samus::SpriteId(id) = self.drawings.drawing(address, self.read.name())?;
+        Ok(DrawingRef(id))
     }
 
     fn frame(&mut self, at: u16) -> Result<Frame, Refused> {
@@ -99,8 +97,12 @@ impl<'a> SceneReader<'a> {
         let frame = list.frame()?;
         let hold = Frames::new(frame.duration(self.read)?.get())
             .ok_or_else(|| self.read.record("discovery hold").refused(Why::Range))?;
-        let picture = self.drawings.drawing(frame.picture, self.read.name())?.0;
-        Ok(Frame { picture, hold })
+        let data::assets::samus::SpriteId(id) =
+            self.drawings.drawing(frame.picture, self.read.name())?;
+        Ok(Frame {
+            picture: DrawingRef(id),
+            hold,
+        })
     }
 
     fn clip(&mut self, at: u16, count: u16) -> Result<Clip, Refused> {
@@ -230,8 +232,8 @@ fn duration(read: Reader<'_>, clip: &Clip) -> Result<u16, Refused> {
 }
 
 fn shifted(read: Reader<'_>, point: RoomPoint, offset: RoomPoint) -> Result<RoomPoint, Refused> {
-    let axis = |at: Coord, by: Coord| {
-        at.0.checked_add(by.0)
+    let axis = |Coord(at), Coord(by)| {
+        at.checked_add(by)
             .map(Coord)
             .ok_or_else(|| read.record("discovery anchor").refused(Why::Range))
     };
@@ -243,13 +245,14 @@ fn shifted(read: Reader<'_>, point: RoomPoint, offset: RoomPoint) -> Result<Room
 
 fn check_flight(read: Reader<'_>, start: RoomPoint, flight: &Flight) -> Result<(), Refused> {
     let mut at = start;
-    for step in &flight.path {
+    let Offset(drift) = flight.drift;
+    for &Offset(step) in &flight.path {
         at = shifted(
             read,
             at,
             Pair {
-                x: Coord(flight.drift.0),
-                y: Coord(step.0),
+                x: Coord(drift),
+                y: Coord(step),
             },
         )?;
     }
@@ -327,8 +330,9 @@ pub fn load(rom: Lorom<'_>) -> Result<Scene, Refused> {
         hatch_sound,
         cry_sound,
     };
+    let (sheet, _) = scene_reader.drawings.finish();
     Ok(Scene {
         scene: content,
-        art: scene_reader.drawings.finish().0.sprites,
+        art: sheet.sprites,
     })
 }
