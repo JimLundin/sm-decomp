@@ -1,5 +1,5 @@
 use crate::discovery::state::{
-    DiscoveryState, DropletStage, Hatchling, PieceId, Pulse, RoomPointParts,
+    DiscoveryState, DropletStage, Hatchling, PieceId, Pulse, RoomPointParts, SlimeDroplet,
 };
 use types::Pair;
 
@@ -77,23 +77,27 @@ pub(crate) fn drawings(state: &DiscoveryState, scene: &DiscoveryScene) -> Vec<Di
             anchor: fragment.place.whole(),
         })
     });
-    let droplets = state.droplets.as_slice().iter().filter_map(|droplet| {
-        let sprite = match droplet.stage {
-            DropletStage::Falling { .. } => {
-                scene.droplets.get(usize::from(droplet.identity.0))?.sprite
-            }
-            DropletStage::Splashing { show } => scene.splash.showing(show).copied()?,
-        };
-        Some(DiscoveryDrawing {
-            figure: Figure::Droplet(droplet.identity),
-            sprite,
-            anchor: droplet.place.whole(),
-        })
-    });
+    let droplets = state
+        .droplets
+        .as_slice()
+        .iter()
+        .filter_map(|droplet| droplet_drawing(droplet, scene));
     shell
         .into_iter()
         .chain(baby)
         .chain(fragments)
         .chain(droplets)
         .collect()
+}
+
+fn droplet_drawing(droplet: &SlimeDroplet, scene: &DiscoveryScene) -> Option<DiscoveryDrawing> {
+    let sprite = match droplet.stage {
+        DropletStage::Falling { .. } => scene.droplets.get(usize::from(droplet.identity.0))?.sprite,
+        DropletStage::Splashing { show } => scene.splash.showing(show).copied()?,
+    };
+    Some(DiscoveryDrawing {
+        figure: Figure::Droplet(droplet.identity),
+        sprite,
+        anchor: droplet.place.whole(),
+    })
 }

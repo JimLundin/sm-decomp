@@ -2077,7 +2077,7 @@ fn check_held_sample(
     finished: &mut FinishedPasses,
     id: BurstId,
 ) {
-    let [sample] = &station.scene.bursts[..] else {
+    let [sample] = station.scene.bursts.as_slice() else {
         panic!("expected one live {:?} burst", id.group);
     };
     let cursor = sample.cursor;

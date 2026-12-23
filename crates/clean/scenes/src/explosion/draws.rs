@@ -128,18 +128,8 @@ impl ExplosionScene {
             }
         };
         let backdrop = sky::backdrop_frame(state.age);
-        let shown_burst = |burst: &'scene Burst| {
-            let track = &self.tracks[burst.id.group];
-            Some(SceneDraw {
-                subject: DrawSubject::Burst(burst.id),
-                drawing: bursts::shown_drawing(track, burst.cursor)?,
-                place: Pair {
-                    x: whole_pixel(burst.position.x),
-                    y: whole_pixel(burst.position.y),
-                },
-                colours: &track.palette,
-            })
-        };
+
+        let shown_burst = |burst: &Burst| self.draw_burst(burst);
         let background = SceneDraw {
             subject: DrawSubject::Backdrop(backdrop),
             drawing: &sky.backdrop.drawings[backdrop],
@@ -158,6 +148,19 @@ impl ExplosionScene {
             fixed
                 .into_iter()
                 .chain(bursts.iter().filter_map(shown_burst))
+        })
+    }
+
+    fn draw_burst(&self, burst: &Burst) -> Option<SceneDraw<'_>> {
+        let track = &self.tracks[burst.id.group];
+        Some(SceneDraw {
+            subject: DrawSubject::Burst(burst.id),
+            drawing: bursts::shown_drawing(track, burst.cursor)?,
+            place: Pair {
+                x: whole_pixel(burst.position.x),
+                y: whole_pixel(burst.position.y),
+            },
+            colours: &track.palette,
         })
     }
 }
