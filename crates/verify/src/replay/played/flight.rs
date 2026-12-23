@@ -563,7 +563,14 @@ impl Run {
         let native = crate::ppu::registers(&current.ppu);
         let (mut expected, mut actual) = match journey {
             flight::Stage::Flight(state) => self
-                .compared(&state, scene_report, (previous, current, recorded_stage))
+                .compared(
+                    &state,
+                    scene_report,
+                    &NativeFlight {
+                        observed,
+                        stage: recorded_stage,
+                    },
+                )
                 .map_err(at)?,
             flight::Stage::Arrival(_) => (Vec::new(), Vec::new()),
         };
@@ -629,8 +636,11 @@ impl Run {
         &mut self,
         state: &State,
         report: Option<FlightReport>,
-        (previous, current, recorded_stage): (&FrameRecord, &FrameRecord, Option<Stage>),
+        native: &NativeFlight<'_>,
     ) -> Result<(Vec<Observation>, Vec<Observation>), Outcome> {
+        let crate::replay::departure::ReceivingCut {
+            previous, current, ..
+        } = native.observed;
         let (typed, music) = if let Some(work) = report {
             let observations = (work.typed, played_music(&work.music)?);
             self.report = Some(work);
@@ -644,7 +654,7 @@ impl Run {
         {
             self.label_steps = self.label_steps.saturating_add(1);
         }
-        let recorded = recorded(previous, current, recorded_stage, self.label_steps)?;
+        let recorded = native.fields(self.label_steps)?;
         let (mut expected, mut actual) = if let Some(scene_report) = &self.report {
             (
                 recorded.observations()?,
@@ -966,70 +976,76 @@ fn stage_of(function: u16) -> Option<Stage> {
         .map(|&(_, stage)| stage)
 }
 
-fn recorded(
-    previous: &FrameRecord,
-    current: &FrameRecord,
+struct NativeFlight<'a> {
+    observed: crate::replay::departure::ReceivingCut<'a>,
     stage: Option<Stage>,
-    label_steps: u64,
-) -> Result<Fields, Outcome> {
-    let wram = &current.wram;
-    let place = |[whole, fraction]: [WramWord; 2]| -> Result<i64, Outcome> {
-        Ok(fixed(types::fixed(
-            Wrapping(word(wram, whole)?),
-            word(wram, fraction)?,
-        )))
-    };
-    let byte = |at: usize| -> Result<u8, Outcome> {
-        wram.get(at)
-            .copied()
-            .ok_or_else(|| data_failure(None, "played flight work RAM"))
-    };
-    let Sprites {
-        stars,
-        drifting,
-        vortex,
-        others,
-        drawn,
-    } = sprites(wram, SpritePhase::at(stage))?;
-    let label = if stage == Some(Stage::Label) {
-        Some(Label {
-            step: LabelStep::Showing(label_steps.saturating_sub(1)),
-            hold: word(wram, LABEL_TIMER)?,
+}
+
+impl NativeFlight<'_> {
+    fn fields(&self, label_steps: u64) -> Result<Fields, Outcome> {
+        let crate::replay::departure::ReceivingCut {
+            previous, current, ..
+        } = self.observed;
+        let stage = self.stage;
+        let wram = &current.wram;
+        let place = |[whole, fraction]: [WramWord; 2]| -> Result<i64, Outcome> {
+            Ok(fixed(types::fixed(
+                Wrapping(word(wram, whole)?),
+                word(wram, fraction)?,
+            )))
+        };
+        let byte = |at: usize| -> Result<u8, Outcome> {
+            wram.get(at)
+                .copied()
+                .ok_or_else(|| data_failure(None, "played flight work RAM"))
+        };
+        let Sprites {
+            stars,
+            drifting,
+            vortex,
+            others,
+            drawn,
+        } = sprites(wram, SpritePhase::at(stage))?;
+        let label = if stage == Some(Stage::Label) {
+            Some(Label {
+                step: LabelStep::Showing(label_steps.saturating_sub(1)),
+                hold: word(wram, LABEL_TIMER)?,
+            })
+        } else {
+            None
+        };
+        let display = byte(usize::from(source::REG_INIDISP.offset))?;
+        Ok(Fields {
+            stage,
+            angle: i64::from(word(wram, ANGLE)?),
+            zoom: i64::from(word(wram, ZOOM)?),
+            position: [place(X)?, place(Y)?],
+            flash: [
+                i64::from(byte(FLASH[0])? & CHANNEL),
+                i64::from(byte(FLASH[1])? & CHANNEL),
+                i64::from(byte(FLASH[2])? & CHANNEL),
+            ],
+            level: i64::from(display & LEVEL),
+            display: if display & BLANK == 0 {
+                Display::Lit
+            } else {
+                Display::Blanked
+            },
+            fade_count: i64::from(word(wram, FADE_COUNT)?),
+            label,
+            stars,
+            drifting,
+            vortex,
+            others,
+            views: drawn,
+            end: if stage == Some(Stage::Done) {
+                FlightEnd::Done
+            } else {
+                FlightEnd::Continues
+            },
+            typed: typed(previous, current)?,
         })
-    } else {
-        None
-    };
-    let display = byte(usize::from(source::REG_INIDISP.offset))?;
-    Ok(Fields {
-        stage,
-        angle: i64::from(word(wram, ANGLE)?),
-        zoom: i64::from(word(wram, ZOOM)?),
-        position: [place(X)?, place(Y)?],
-        flash: [
-            i64::from(byte(FLASH[0])? & CHANNEL),
-            i64::from(byte(FLASH[1])? & CHANNEL),
-            i64::from(byte(FLASH[2])? & CHANNEL),
-        ],
-        level: i64::from(display & LEVEL),
-        display: if display & BLANK == 0 {
-            Display::Lit
-        } else {
-            Display::Blanked
-        },
-        fade_count: i64::from(word(wram, FADE_COUNT)?),
-        label,
-        stars,
-        drifting,
-        vortex,
-        others,
-        views: drawn,
-        end: if stage == Some(Stage::Done) {
-            FlightEnd::Done
-        } else {
-            FlightEnd::Continues
-        },
-        typed: typed(previous, current)?,
-    })
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]

@@ -368,12 +368,9 @@ fn compare_arrival(
         ..
     } = frame;
     if let Some((field, progress)) = arrival_graphics(room, passing.admitted.start) {
-        let expected_progress = crate::replay::compare::framed(field, &GraphicsProgress::Ready)?;
-        let actual_progress = crate::replay::compare::framed(field, &progress)?;
-        record_pair(
-            cut,
-            field,
-            (expected_progress, actual_progress),
+        ComparedField { cut, field }.record(
+            &GraphicsProgress::Ready,
+            &progress,
             (expected, actual),
         )?;
     }
@@ -802,32 +799,51 @@ fn platform_publication(
         None => PlatformPublication::Clear,
     };
     let field = "room-video.shaft-platform-pending";
-    let native = crate::replay::compare::framed(field, &queued)?;
-    let produced = crate::replay::compare::framed(field, &pending)?;
-    record_pair(cut, field, (native, produced), fields)
+    ComparedField { cut, field }.record(&queued, &pending, fields)
 }
 
-fn record_pair(
+struct ComparedField {
     cut: u64,
-    field: &str,
-    (native, played): (Vec<u8>, Vec<u8>),
-    (expected, actual): Fields<'_>,
-) -> Result<(), super::Outcome> {
-    if native != played {
-        return Err(super::Outcome::Difference {
-            cut,
-            field: field.into(),
-        });
+    field: &'static str,
+}
+
+impl ComparedField {
+    fn record<T: serde::Serialize>(
+        &self,
+        native: &T,
+        played: &T,
+        fields: Fields<'_>,
+    ) -> Result<(), Outcome> {
+        self.record_bytes(
+            crate::replay::compare::framed(self.field, native)?,
+            crate::replay::compare::framed(self.field, played)?,
+            fields,
+        )
     }
-    expected.push(super::Observation {
-        field: field.into(),
-        bytes: native,
-    });
-    actual.push(super::Observation {
-        field: field.into(),
-        bytes: played,
-    });
-    Ok(())
+
+    fn record_bytes(
+        &self,
+        native: Vec<u8>,
+        played: Vec<u8>,
+        (expected, actual): Fields<'_>,
+    ) -> Result<(), Outcome> {
+        let &Self { cut, field } = self;
+        if native != played {
+            return Err(Outcome::Difference {
+                cut,
+                field: field.into(),
+            });
+        }
+        expected.push(Observation {
+            field: field.into(),
+            bytes: native,
+        });
+        actual.push(Observation {
+            field: field.into(),
+            bytes: played,
+        });
+        Ok(())
+    }
 }
 
 #[test]

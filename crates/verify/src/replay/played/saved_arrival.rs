@@ -238,12 +238,15 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() {
     let content = Arc::new(borrowed.played.content().clone());
     let rules = Arc::new(borrowed.played.rules().clone());
     let battery = ::save_files::BatteryImage::new(native.sram.to_vec()).unwrap();
-    let (slot, original) = exercise(
-        (&native, &borrowed, standard_bg3),
-        (&content, &rules),
-        &opening_scenes,
-        (&battery, LanguageChoice::Change),
-    );
+    let arrival = SavedArrival {
+        native: &native,
+        borrowed: &borrowed,
+        standard_bg3,
+        content: &content,
+        rules: &rules,
+        opening_scenes: &opening_scenes,
+    };
+    let (slot, original) = arrival.exercise(&battery, LanguageChoice::Change);
     let mut invented = original;
     invented.profile.energy.count = 73;
     invented.profile.energy.capacity = 199;
@@ -272,54 +275,51 @@ fn saved_ceres_reaches_rooms_through_ordinary_production() {
         )
         .unwrap();
     let saved = writer.image(&content.cartridge_format);
-    let (_, loaded) = exercise(
-        (&native, &borrowed, standard_bg3),
-        (&content, &rules),
-        &opening_scenes,
-        (&saved, LanguageChoice::Keep),
-    );
+    let (_, loaded) = arrival.exercise(&saved, LanguageChoice::Keep);
     assert_eq!(loaded.profile.energy, invented.profile.energy);
     assert_eq!(loaded.profile.controls, invented.profile.controls);
     assert_eq!(loaded.progress.stations, invented.progress.stations);
 }
 
-fn exercise(
-    (native, borrowed, standard_bg3): (&oracle_record::FrameRecord, &Run<'_>, &[u16]),
-    (content, rules): (&Arc<played::Content>, &Arc<played::Rules>),
-    opening_scenes: &scenes::intro::IntroContent,
-    (battery, language): (&::save_files::BatteryImage, LanguageChoice),
-) -> (types::file_select::Slot, ::save_files::RunSnapshot) {
-    let mut production = boot(content, opening_scenes, battery);
-    let input = borrowed
-        .room
-        .as_ref()
-        .unwrap()
-        .inputs
-        .at_seed(&native.wram)
-        .unwrap();
-    let hud = super::hud::frame(
-        &borrowed.room.as_ref().unwrap().hud,
-        super::seed_controller(native).unwrap(),
-    );
-    let owners = (&input, &hud);
-    let first = passing(
-        Readiness::StandardBackground,
-        rooms::doors::PassageWork::Pending,
-    );
-    let first_cut = FirstCut {
-        content,
-        rules,
-        frame: played::Frame {
-            inputs: &input,
-            passing: &first,
-            hud: &hud,
-        },
-    };
-    opening(&mut production, language, first_cut);
-    let saved = selected(&production, content, (battery, language));
-    let restored = first_room(&mut production, first_cut, &saved, standard_bg3);
-    continue_in_rooms((&mut production, restored), owners, content, &saved);
-    (saved.slot, saved.original)
+struct SavedArrival<'a, 'run> {
+    native: &'a oracle_record::FrameRecord,
+    borrowed: &'a Run<'run>,
+    standard_bg3: &'a [u16],
+    content: &'a Arc<played::Content>,
+    rules: &'a Arc<played::Rules>,
+    opening_scenes: &'a scenes::intro::IntroContent,
+}
+
+impl SavedArrival<'_, '_> {
+    fn exercise(
+        &self,
+        battery: &::save_files::BatteryImage,
+        language: LanguageChoice,
+    ) -> (types::file_select::Slot, ::save_files::RunSnapshot) {
+        let mut production = boot(self.content, self.opening_scenes, battery);
+        let room = self.borrowed.room.as_ref().unwrap();
+        let input = room.inputs.at_seed(&self.native.wram).unwrap();
+        let hud = super::hud::frame(&room.hud, super::seed_controller(self.native).unwrap());
+        let owners = (&input, &hud);
+        let first = passing(
+            Readiness::StandardBackground,
+            rooms::doors::PassageWork::Pending,
+        );
+        let first_cut = FirstCut {
+            content: self.content,
+            rules: self.rules,
+            frame: played::Frame {
+                inputs: &input,
+                passing: &first,
+                hud: &hud,
+            },
+        };
+        opening(&mut production, language, first_cut);
+        let saved = selected(&production, self.content, (battery, language));
+        let restored = first_room(&mut production, first_cut, &saved, self.standard_bg3);
+        continue_in_rooms((&mut production, restored), owners, self.content, &saved);
+        (saved.slot, saved.original)
+    }
 }
 
 struct Selected {

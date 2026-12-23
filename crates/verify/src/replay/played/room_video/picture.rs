@@ -1,5 +1,5 @@
 use super::super::background::{HEIGHT, TiledLayer, WIDTH};
-use super::{Fields, Lane, Outcome, RoomVideo, record_pair};
+use super::{ComparedField, Fields, Lane, Outcome, RoomVideo};
 use crate::replay::played::cinematic::lit;
 use crate::replay::sprites::{SpriteInk, SpritePicture, SpriteTile, oam_bytes, read_tile};
 use crate::replay::{compare::encode, data_failure, shaft_entry::small_tiled_room};
@@ -82,13 +82,13 @@ impl ShaftDraw {
             vram: video.memory.vram.as_slice(),
             cgram: &produced.1,
         };
-        record_pair(
-            frame.cut,
-            self.field,
-            (
-                self.drawing(&view, (native.0, native.2), before)?,
-                self.drawing(&view, (&oam_bytes(produced.0), produced.2), after)?,
-            ),
+        ComparedField {
+            cut: frame.cut,
+            field: self.field,
+        }
+        .record_bytes(
+            self.drawing(&view, (native.0, native.2), before)?,
+            self.drawing(&view, (&oam_bytes(produced.0), produced.2), after)?,
             fields,
         )
     }
