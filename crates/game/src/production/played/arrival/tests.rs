@@ -21,11 +21,14 @@ fn arrival_clock() -> super::super::frame::State {
     }
 }
 
-fn preparing() -> crate::production::played::State {
+fn preparing(status_bar: StatusBarWait) -> crate::production::played::State {
     let start = state(Vec::new());
     crate::production::played::State {
         arrival: State {
-            arrival: ArrivalState::new_game(DARK),
+            arrival: ArrivalState {
+                status_bar,
+                ..ArrivalState::new_game(DARK)
+            },
             preparation: Begun::Not,
         },
         ..start
@@ -108,7 +111,7 @@ impl ArrivalCut {
 
 #[test]
 fn the_preparation_draws_the_random_number_once_and_its_own_waits_count_as_finished_frames() {
-    let mut dark = preparing();
+    let mut dark = preparing(StatusBarWait::NotBegun);
     let mut cut = ArrivalCut::new();
     let before = dark.clone();
     let initial_random = cut.clock.random;
@@ -139,7 +142,7 @@ fn the_preparation_draws_the_random_number_once_and_its_own_waits_count_as_finis
 
 #[test]
 fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing() {
-    let mut state = preparing();
+    let mut state = preparing(StatusBarWait::NotBegun);
     let mut room_video = RoomVideo::default();
     let progress = Progress::default();
     let mut clock = arrival_clock();
@@ -235,15 +238,24 @@ fn room_setup_publishes_once_and_leaves_state_when_the_hud_provider_is_missing()
 
 #[test]
 fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_fade_follows() {
-    let mut content = content();
-    let mut plans = content.loader.into_plans();
+    let base_content = content();
+    let mut plans = base_content.loader.into_plans();
     plans.her.suits[types::suit::Suit::Power] =
         render::SeenColours([render::Colour::new(0x0123).unwrap(); render::SEEN_COLOURS]);
-    content.loader = plans.prepare();
-    let mut arriving = preparing();
+    let content = Content {
+        loader: plans.prepare(),
+        ..base_content
+    };
+    let base = preparing(StatusBarWait::Up);
     let mut cut = ArrivalCut::new();
-    arriving.palette.target.0 = [render::Colour::new(0x7fff).unwrap(); render::PALETTE_SLOTS];
-    arriving.arrival.arrival.status_bar = StatusBarWait::Up;
+    let palette = base.palette;
+    let mut arriving = crate::production::played::State {
+        palette: crate::production::played::Palettes {
+            target: render::Palette([render::Colour::new(0x7fff).unwrap(); render::PALETTE_SLOTS]),
+            ..palette
+        },
+        ..base
+    };
     let passing = with_readiness(Readiness::Ready);
     let _ = cut
         .step(
@@ -305,11 +317,13 @@ fn as_the_start_is_ready_she_arrives_on_the_pad_with_her_suits_colours_and_the_f
 
 #[test]
 fn while_the_pad_holds_her_from_her_creation_no_body_of_hers_is_read() {
-    let mut content = content();
-    content.movement = crate::production::MovementContent::unread();
-    let mut arriving = preparing();
+    let base_content = content();
+    let content = Content {
+        movement: crate::production::MovementContent::unread(),
+        ..base_content
+    };
+    let mut arriving = preparing(StatusBarWait::Up);
     let mut cut = ArrivalCut::new();
-    arriving.arrival.arrival.status_bar = StatusBarWait::Up;
     let mut passing = with_readiness(Readiness::Ready);
     let mut step = |state: &mut crate::production::played::State, crossing: &Passing| {
         cut.step(
