@@ -345,6 +345,27 @@ impl<F: FnMut(Slot, &mut StationActor, u16, Option<FrameHit>) -> Option<ActorTur
     }
 }
 
+impl StationProgress {
+    const fn after_turn(self, turn: &ActorTurn) -> Self {
+        let ridley = if matches!(
+            turn.action,
+            ActorAction::Warning {
+                defeat: Some(_),
+                ..
+            }
+        ) {
+            RidleyOutcome::Defeated
+        } else {
+            self.ridley
+        };
+        let stage = match turn.stage() {
+            Some(reached) => reached,
+            None => self.stage,
+        };
+        Self { stage, ridley }
+    }
+}
+
 impl ActorsFrame {
     pub fn colours(&self) -> impl Iterator<Item = &ShownColours> + '_ {
         self.turns.iter().flat_map(|turn| turn.colours.iter())
@@ -429,22 +450,11 @@ impl ActorsFrame {
         if let Some(start) = turn.shake() {
             self.shake = Some(ShakeUnderWay { start, by: turn.at });
         }
-        turn.hit = turn
+        let hit = turn
             .hit
             .filter(|_| self.hit.is_none() && presence == HerPresence::InTheRoom);
-        self.hit = self.hit.or(turn.hit);
-        if matches!(
-            turn.action,
-            ActorAction::Warning {
-                defeat: Some(_),
-                ..
-            }
-        ) {
-            self.progress.ridley = RidleyOutcome::Defeated;
-        }
-        if let Some(stage) = turn.stage() {
-            self.progress.stage = stage;
-        }
+        self.hit = self.hit.or(hit);
+        self.progress = self.progress.after_turn(&turn);
         if let Some(random) = turn.drew() {
             self.random = random;
         }
@@ -454,7 +464,7 @@ impl ActorsFrame {
         } else {
             None
         };
-        self.turns.push(turn);
+        self.turns.push(ActorTurn { hit, ..turn });
         arrivals
     }
 }
