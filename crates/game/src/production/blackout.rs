@@ -296,7 +296,8 @@ impl Step<'_> {
             Request::DispatchExplosion(run) => {
                 return Ok(Some(Box::new(Dispatch {
                     run: (**run).clone(),
-                    colours: picture::colours(&self.video.memory.cgram)?,
+                    colours: crate::exact::encode::colours::read_palette(&self.video.memory.cgram)
+                        .ok_or(Fault::Picture)?,
                     health: o.health,
                     oam: self.video.memory.oam,
                 })));

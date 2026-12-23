@@ -162,13 +162,20 @@ fn a_restored_save_publishes_the_room_before_dispatching_once() {
             .dispatch
             .is_none()
     );
-    assert!(
-        state
-            .advance((&mut video, &mut cartridge, &mut clock), new, &content)
-            .unwrap()
-            .dispatch
-            .is_some()
+    let mut invalid = video.clone();
+    invalid.memory.cgram.last_mut().unwrap().0 = 0x8000;
+    assert_eq!(
+        state.advance((&mut invalid, &mut cartridge, &mut clock), new, &content),
+        Err(Fault::Picture)
     );
+    video.memory.cgram.last_mut().unwrap().0 = 0x4210;
+    video.batch.cgram.last_mut().unwrap().0 = 0x1234;
+    let dispatch = state
+        .advance((&mut video, &mut cartridge, &mut clock), new, &content)
+        .unwrap()
+        .dispatch
+        .unwrap();
+    assert_eq!(dispatch.colours.0.last().unwrap().bits(), 0x4210);
     assert!(
         state
             .advance((&mut video, &mut cartridge, &mut clock), new, &content)
