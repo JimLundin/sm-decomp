@@ -11,7 +11,7 @@ pub(crate) const TILE_WORDS: usize = 2 * TILE_SIDE;
 pub fn planar_2bpp(tiles: &[Tile]) -> Option<Vec<u16>> {
     tiles
         .iter()
-        .flat_map(|tile| &tile.0)
+        .flat_map(|Tile(rows)| rows)
         .map(|row| {
             if row.iter().any(|&pixel| pixel > 3) {
                 return None;
@@ -31,8 +31,8 @@ pub(crate) fn planar_words(sheet: &TileSheet) -> impl Iterator<Item = u16> {
     sheet.as_slice().iter().flat_map(planar_tile)
 }
 
-pub(crate) fn planar_tile(tile: &Tile) -> impl Iterator<Item = u16> {
-    let planes = tile.0.map(row_planes);
+pub(crate) fn planar_tile(Tile(rows): &Tile) -> impl Iterator<Item = u16> {
+    let planes = rows.map(row_planes);
     let low = planes.map(|[a, b, ..]| u16::from_le_bytes([a, b]));
     let high = planes.map(|[_, _, c, d]| u16::from_le_bytes([c, d]));
     low.into_iter().chain(high)

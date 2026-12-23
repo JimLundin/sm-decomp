@@ -6,7 +6,7 @@ use crate::exact::vram_map::{
 };
 use crate::state::video::{NmiBatch, VRAM_WORDS, Video, VramStep, VramTransfer, VramWord};
 use data::assets::art::{
-    AffineTileIndex, BackgroundPriority, Cell, PaletteRow, TileRef, TileSheet,
+    AffineTileIndex, BackgroundPriority, Cell, PaletteRow, Tile, TileRef, TileSheet,
 };
 use data::assets::explosion::{
     AFFINE_DRAWING_CELLS, AFFINE_PAGE_CELLS, SCENE_SHEET_TILES, StationMap,
@@ -198,14 +198,19 @@ pub fn station_pages(
     }
     let base = index(Station(StationTarget::UpperMap));
     let map_cells = map.drawing.iter().chain(std::iter::repeat(&map.outside));
-    let pixels = graphics.as_slice().iter().flat_map(|tile| tile.0).flatten();
+    let pixels = graphics
+        .as_slice()
+        .iter()
+        .flat_map(|Tile(rows)| rows)
+        .flatten()
+        .copied();
     let words = video
         .memory
         .vram
         .as_mut_slice()
         .get_mut(base..base.checked_add(AFFINE_PAGE_CELLS)?)?;
-    for ((word, cell), pixel) in words.iter_mut().zip(map_cells).zip(pixels) {
-        *word = u16::from_le_bytes([cell.0, pixel]);
+    for ((word, &AffineTileIndex(tile)), pixel) in words.iter_mut().zip(map_cells).zip(pixels) {
+        *word = u16::from_le_bytes([tile, pixel]);
     }
     crate::commit::write_words(
         video.memory.vram.as_mut_slice(),
