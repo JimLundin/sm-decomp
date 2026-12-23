@@ -5,58 +5,92 @@ use sound::{
     MusicBank, MusicBankRow, MusicHeard, MusicPlace, MusicSet, MusicTrack, MusicTrackSelection,
 };
 
-const SETS: [(MusicSet, u16); 24] = [
-    (MusicSet::TITLE, 0x03),
-    (set("empty_crateria"), 0x06),
-    (set("lower_crateria"), 0x09),
-    (set("upper_crateria"), 0x0c),
-    (set("green_brinstar"), 0x0f),
-    (set("red_brinstar"), 0x12),
-    (set("upper_norfair"), 0x15),
-    (set("lower_norfair"), 0x18),
-    (set("maridia"), 0x1b),
-    (set("tourian"), 0x1e),
-    (set("mother_brain"), 0x21),
-    (set("boss_fight_1"), 0x24),
-    (set("boss_fight_2"), 0x27),
-    (set("miniboss_fight"), 0x2a),
-    (MusicSet::CERES, 0x2d),
-    (set("wrecked_ship"), 0x30),
-    (set("zebes_explosion"), 0x33),
-    (MusicSet::INTRO_PAGES, 0x36),
-    (set("death"), 0x39),
-    (set("credits"), 0x3c),
-    (MusicSet::OPENING_FIRST, 0x3f),
-    (MusicSet::OPENING_SECOND, 0x42),
-    (set("baby_metroid"), 0x45),
-    (set("samus_theme"), 0x48),
+struct SetNumber {
+    set: MusicSet,
+    number: u16,
+}
+
+impl SetNumber {
+    const fn new(set: MusicSet, number: u16) -> Self {
+        Self { set, number }
+    }
+}
+
+const SETS: [SetNumber; 24] = [
+    SetNumber::new(MusicSet::TITLE, 0x03),
+    SetNumber::new(set("empty_crateria"), 0x06),
+    SetNumber::new(set("lower_crateria"), 0x09),
+    SetNumber::new(set("upper_crateria"), 0x0c),
+    SetNumber::new(set("green_brinstar"), 0x0f),
+    SetNumber::new(set("red_brinstar"), 0x12),
+    SetNumber::new(set("upper_norfair"), 0x15),
+    SetNumber::new(set("lower_norfair"), 0x18),
+    SetNumber::new(set("maridia"), 0x1b),
+    SetNumber::new(set("tourian"), 0x1e),
+    SetNumber::new(set("mother_brain"), 0x21),
+    SetNumber::new(set("boss_fight_1"), 0x24),
+    SetNumber::new(set("boss_fight_2"), 0x27),
+    SetNumber::new(set("miniboss_fight"), 0x2a),
+    SetNumber::new(MusicSet::CERES, 0x2d),
+    SetNumber::new(set("wrecked_ship"), 0x30),
+    SetNumber::new(set("zebes_explosion"), 0x33),
+    SetNumber::new(MusicSet::INTRO_PAGES, 0x36),
+    SetNumber::new(set("death"), 0x39),
+    SetNumber::new(set("credits"), 0x3c),
+    SetNumber::new(MusicSet::OPENING_FIRST, 0x3f),
+    SetNumber::new(MusicSet::OPENING_SECOND, 0x42),
+    SetNumber::new(set("baby_metroid"), 0x45),
+    SetNumber::new(set("samus_theme"), 0x48),
 ];
 
 const fn set(name: &'static str) -> MusicSet {
     MusicSet::new(Cow::Borrowed(name))
 }
 
-const SHARED: [(MusicTrack, u16); 4] = [
-    (MusicTrack::new(Cow::Borrowed("fanfare")), 1),
-    (MusicTrack::new(Cow::Borrowed("item_fanfare")), 2),
-    (MusicTrack::new(Cow::Borrowed("elevator")), 3),
-    (MusicTrack::new(Cow::Borrowed("before_the_statues")), 4),
+struct SharedTrack {
+    track: MusicTrack,
+    number: u16,
+}
+
+impl SharedTrack {
+    const fn new(track: MusicTrack, number: u16) -> Self {
+        Self { track, number }
+    }
+}
+
+const SHARED: [SharedTrack; 4] = [
+    SharedTrack::new(MusicTrack::new(Cow::Borrowed("fanfare")), 1),
+    SharedTrack::new(MusicTrack::new(Cow::Borrowed("item_fanfare")), 2),
+    SharedTrack::new(MusicTrack::new(Cow::Borrowed("elevator")), 3),
+    SharedTrack::new(MusicTrack::new(Cow::Borrowed("before_the_statues")), 4),
 ];
 
-const LOCAL: [(MusicSet, MusicTrack, u16); 9] = [
-    (MusicSet::TITLE, MusicTrack::OPENING_THEME, 1),
-    (MusicSet::TITLE, MusicTrack::TITLE_THEME, 2),
-    (MusicSet::OPENING_FIRST, MusicTrack::CAPTIVITY, 1),
-    (MusicSet::OPENING_SECOND, MusicTrack::GALAXY_AT_PEACE, 1),
-    (MusicSet::INTRO_PAGES, MusicTrack::PAGES_THEME, 1),
-    (MusicSet::CERES, MusicTrack::STATION_THEME, 1),
-    (
+struct LocalTrack {
+    set: MusicSet,
+    track: MusicTrack,
+    place: u16,
+}
+
+impl LocalTrack {
+    const fn new(set: MusicSet, track: MusicTrack, place: u16) -> Self {
+        Self { set, track, place }
+    }
+}
+
+const LOCAL: [LocalTrack; 9] = [
+    LocalTrack::new(MusicSet::TITLE, MusicTrack::OPENING_THEME, 1),
+    LocalTrack::new(MusicSet::TITLE, MusicTrack::TITLE_THEME, 2),
+    LocalTrack::new(MusicSet::OPENING_FIRST, MusicTrack::CAPTIVITY, 1),
+    LocalTrack::new(MusicSet::OPENING_SECOND, MusicTrack::GALAXY_AT_PEACE, 1),
+    LocalTrack::new(MusicSet::INTRO_PAGES, MusicTrack::PAGES_THEME, 1),
+    LocalTrack::new(MusicSet::CERES, MusicTrack::STATION_THEME, 1),
+    LocalTrack::new(
         MusicSet::CERES,
         MusicTrack::new(Cow::Borrowed("arrival")),
         2,
     ),
-    (MusicSet::CERES, MusicTrack::ESCAPE, 3),
-    (
+    LocalTrack::new(MusicSet::CERES, MusicTrack::ESCAPE, 3),
+    LocalTrack::new(
         MusicSet::CERES,
         MusicTrack::new(Cow::Borrowed("time_up")),
         4,
@@ -67,28 +101,30 @@ const LOCAL: [(MusicSet, MusicTrack, u16); 9] = [
 pub fn bank() -> Option<MusicBank> {
     let mut rows: Vec<MusicBankRow> = SHARED
         .into_iter()
-        .map(|(track, _)| MusicBankRow::Shared(track))
+        .map(|row| MusicBankRow::Shared(row.track))
         .collect();
-    for (set, track, place) in LOCAL {
+    for LocalTrack { set, track, place } in LOCAL {
         rows.push(MusicBankRow::Local {
             set,
             place: MusicPlace::new(place)?,
             track: Some(track),
         });
     }
-    MusicBank::new(SETS.into_iter().map(|(set, _)| set).collect(), rows).ok()
+    MusicBank::new(SETS.into_iter().map(|row| row.set).collect(), rows).ok()
 }
 
 #[must_use]
 pub fn set_at(number: u16) -> Option<MusicSet> {
     SETS.into_iter()
-        .find(|(_, id)| *id == number)
-        .map(|(set, _)| set)
+        .find(|row| row.number == number)
+        .map(|row| row.set)
 }
 
 #[must_use]
 pub fn set_number(set: &MusicSet) -> Option<u16> {
-    SETS.iter().find(|(name, _)| name == set).map(|(_, id)| *id)
+    SETS.iter()
+        .find(|row| &row.set == set)
+        .map(|row| row.number)
 }
 
 const LAST_SHARED: u16 = 4;
@@ -99,7 +135,7 @@ pub fn track_at(number: u16) -> Option<MusicHeard> {
     match number {
         0 => Some(MusicHeard::Silence),
         1..=LAST_SHARED => {
-            let (track, _) = SHARED.into_iter().find(|&(_, id)| id == number)?;
+            let SharedTrack { track, .. } = SHARED.into_iter().find(|row| row.number == number)?;
             Some(MusicHeard::Track(MusicTrackSelection::Shared(track)))
         }
         5..=LAST_TRACK => {
@@ -112,10 +148,10 @@ pub fn track_at(number: u16) -> Option<MusicHeard> {
 
 #[must_use]
 pub fn named_track_number(name: &MusicTrack) -> Option<u16> {
-    if let Some((_, id)) = SHARED.iter().find(|(track, _)| track == name) {
-        return Some(*id);
+    if let Some(row) = SHARED.iter().find(|row| &row.track == name) {
+        return Some(row.number);
     }
-    let (_, _, place) = LOCAL.into_iter().find(|(_, track, _)| track == name)?;
+    let LocalTrack { place, .. } = LOCAL.into_iter().find(|row| &row.track == name)?;
     place.checked_add(LAST_SHARED)
 }
 
@@ -124,8 +160,8 @@ pub fn track_number(selection: &MusicTrackSelection) -> Option<u16> {
     match selection {
         MusicTrackSelection::Shared(track) => SHARED
             .iter()
-            .find(|(name, _)| name == track)
-            .map(|(_, id)| *id),
+            .find(|row| &row.track == track)
+            .map(|row| row.number),
         MusicTrackSelection::Place(place) => place
             .get()
             .checked_add(LAST_SHARED)

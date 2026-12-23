@@ -10,11 +10,16 @@ fn read_back(id: u16) -> Option<u16> {
 #[test]
 fn native_music_round_trips_without_labels_for_local_places() {
     let bank = bank().unwrap();
-    for (set, id) in SETS {
-        assert_eq!(set_at(id).as_ref(), Some(&set));
-        assert_eq!(set_number(&set), Some(id));
+    for SetNumber { set, number } in SETS {
+        assert_eq!(set_at(number).as_ref(), Some(&set));
+        assert_eq!(set_number(&set), Some(number));
     }
-    for (set, name, place) in LOCAL {
+    for LocalTrack {
+        set,
+        track: name,
+        place,
+    } in LOCAL
+    {
         let track = bank.resolve_track(&name).unwrap();
         assert_eq!(named_track_number(&name), track_number(&track));
         assert_eq!(track_number(&track), Some(place + LAST_SHARED));
