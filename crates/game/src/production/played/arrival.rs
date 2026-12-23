@@ -227,8 +227,8 @@ impl super::State {
         (readiness, timing, display): (Readiness, Timing, super::RoomDisplay),
         content: &Content,
     ) -> Result<(), Fault> {
-        match readiness {
-            Readiness::StandardBackground => {
+        match (readiness, timing.work_done) {
+            (Readiness::StandardBackground, _) => {
                 let graphics = content
                     .graphics
                     .as_ref()
@@ -239,7 +239,7 @@ impl super::State {
                     .ok_or(Fault::ArrivalGraphics)?;
                 display.stage(|| reset_arrival_sprites(room_video));
             }
-            Readiness::StandardObjectsFinished => {
+            (Readiness::StandardObjectsFinished, _) => {
                 let graphics = content
                     .graphics
                     .as_ref()
@@ -249,7 +249,7 @@ impl super::State {
                     .finish_standard_objects_with_display(&graphics.sprites, display)
                     .ok_or(Fault::ArrivalGraphics)?;
             }
-            Readiness::BeamGraphics if timing.work_done.is_ready() => {
+            (Readiness::BeamGraphics, rooms::doors::PassageWork::Ready) => {
                 let beam = content
                     .graphics
                     .as_ref()
@@ -260,24 +260,27 @@ impl super::State {
                     .ok_or(Fault::ArrivalGraphics)?;
                 let _ = room_video.publish_room(None, display)?;
             }
-            Readiness::RoomEffects => {
+            (Readiness::RoomEffects, _) => {
                 room_video
                     .prepare_enemy_tiles(content.rooms.world.enemy_sheets())
                     .ok_or(Fault::ArrivalGraphics)?;
             }
-            Readiness::EnemyGraphics if timing.work_done.is_ready() => {
+            (Readiness::EnemyGraphics, rooms::doors::PassageWork::Ready) => {
                 room_video
                     .queue_enemy_tiles()
                     .ok_or(Fault::ArrivalGraphics)?;
                 let _ = room_video.publish_room(None, display)?;
             }
-            Readiness::EnemyActors if timing.work_done.is_ready() => {
+            (Readiness::EnemyActors, rooms::doors::PassageWork::Ready) => {
                 self.prepare_actor_graphics(room_video, content, display)?;
             }
-            Readiness::BeamGraphics | Readiness::EnemyGraphics | Readiness::EnemyActors => {
+            (
+                Readiness::BeamGraphics | Readiness::EnemyGraphics | Readiness::EnemyActors,
+                rooms::doors::PassageWork::Pending,
+            ) => {
                 return Err(Fault::ArrivalGraphics);
             }
-            Readiness::NotYet | Readiness::FinalMusicWait | Readiness::Ready => {}
+            (Readiness::NotYet | Readiness::FinalMusicWait | Readiness::Ready, _) => {}
         }
         Ok(())
     }
