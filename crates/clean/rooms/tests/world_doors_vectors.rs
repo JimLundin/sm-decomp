@@ -621,18 +621,17 @@ fn inputs<'a>(
 }
 
 fn runs(names: &[RunName]) -> Set<Activity> {
-    let mut set = Set::default();
-    for &name in names {
-        set.insert(match name {
+    names
+        .iter()
+        .map(|name| match name {
             RunName::Blocks => Activity::Blocks,
             RunName::Drawn => Activity::Drawn,
             RunName::Enemies => Activity::Enemies,
             RunName::Projectiles => Activity::Projectiles,
             RunName::Tiles => Activity::Tiles,
             RunName::Timer => Activity::Timer,
-        });
-    }
-    set
+        })
+        .collect()
 }
 
 struct SoundExpectations {
