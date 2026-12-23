@@ -102,9 +102,10 @@ fn every_part_and_family_taken(plan: &VersionPlan) -> Result<(), RoomLoadRefusal
         .iter()
         .any(|entry| matches!(entry.family, ActorFamily::Other { .. }));
     if family_not_taken {
-        return Err(RoomLoadRefusal::FamilyNotTaken);
+        Err(RoomLoadRefusal::FamilyNotTaken)
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 impl<'c> RoomAndEntrance<'c> {
@@ -148,14 +149,15 @@ impl<'c> RoomAndEntrance<'c> {
             return Err(RoomLoadRefusal::DoorwayIntoOtherRoom);
         }
         if matches!(entrance, Entrance::Place(_)) && place.is_none() {
-            return Err(RoomLoadRefusal::UnknownStartPlace);
+            Err(RoomLoadRefusal::UnknownStartPlace)
+        } else {
+            Ok(Self {
+                room_id,
+                room: room_plan,
+                doorway: entered,
+                place,
+            })
         }
-        Ok(Self {
-            room_id,
-            room: room_plan,
-            doorway: entered,
-            place,
-        })
     }
 
     fn version_the_run_chooses(&self, run: &Progress) -> Version {

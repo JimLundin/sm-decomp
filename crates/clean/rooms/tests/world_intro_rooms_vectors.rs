@@ -123,7 +123,10 @@ impl Actor {
 
 type RoomCase = Case<CollisionGrid, Option<Opening>, Show>;
 
-fn room_after(case: &RoomCase, show: fn(&mut CollisionGrid, RoomCue<'_>)) -> CollisionGrid {
+fn room_after(
+    case: &RoomCase,
+    show: impl FnOnce(&mut CollisionGrid, RoomCue<'_>),
+) -> CollisionGrid {
     let mut room = case.before.clone();
     let cue = match &case.input {
         Some(Opening { start, content }) => RoomCue::Opens {

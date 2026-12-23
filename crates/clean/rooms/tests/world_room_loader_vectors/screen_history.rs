@@ -463,7 +463,6 @@ impl Expected {
             };
             let reservations = blocks
                 .places
-                .0
                 .iter()
                 .filter(|place| matches!(place, Place::HeldUntilRun))
                 .count();
@@ -474,7 +473,7 @@ impl Expected {
 
 fn scroll_touched(room: &PlayableRoom) -> Option<Touched> {
     let cell = room.scroll_cell?;
-    let mut reactions = room.blocks.places.0.iter().filter_map(|place| {
+    let mut reactions = room.blocks.places.iter().filter_map(|place| {
         let Place::Scroll(reaction) = place else {
             return None;
         };
