@@ -30,6 +30,16 @@ impl ShotCount {
     pub fn end_shot(&mut self) {
         self.0 = self.0.wrapping_sub(1).cast_signed().max(0).cast_unsigned();
     }
+
+    #[must_use]
+    pub const fn active_shots(self) -> u16 {
+        self.0
+    }
+
+    #[must_use]
+    pub const fn is_empty(self) -> bool {
+        self.0 == 0
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,7 +92,7 @@ impl ContactConditions {
             || matches!(self.enemies_time, ContactTime::Stopped)
             || !matches!(self.processing_membership, ProcessingMembership::Present)
             || self.protection_remaining.0 != 0
-            || count.0 == 0
+            || count.is_empty()
         {
             return None;
         }
