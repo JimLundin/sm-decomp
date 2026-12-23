@@ -11,7 +11,9 @@ use crate::drawing::Drawing;
 use crate::frame::{Frame, Refused};
 use crate::inputs::{Meeting, Motion, Placement, Request, Run};
 use crate::motion::{ROWS_COUNTED, by_kind};
-use crate::places::{Place, PlaceNumber, Places, Room, Running, ScrollReaction, Touched};
+use crate::places::{
+    Place, PlaceNumber, Places, ReactingCell, Room, Running, ScrollReaction, Touched,
+};
 use crate::report::{Answer, Report};
 use crate::rules::{HoldUntilRun, ReactionContact, Rules};
 use crate::screens::{Screens, ScreensAtStart, ScreensSize};
@@ -378,12 +380,16 @@ fn answer_request(
         }
         (Meeting::Touch(_), MarkMeaning::Other(_)) => Answer::Other,
         (_, MarkMeaning::Reaction(name)) => {
-            let Some(entry @ (_, reaction)) = content.reactions.get_key_value(name) else {
+            let Some((key, reaction)) = content.reactions.get_key_value(name) else {
                 return Ok(Some(Answer::by_body(body)));
             };
             let row = &rules.families[reaction.family];
             row.response(contact, body).answer(body, |start| {
-                let running = Running::started(entry, start, cell, reacting);
+                let target = ReactingCell {
+                    at: cell,
+                    kind: reacting,
+                };
+                let running = Running::started(key, reaction, start, target);
                 let change = places.start_running(running, start.change);
                 change.apply(tile, body, reaction.whole_look);
                 Answer::by_motion(by_kind(tile.kind))

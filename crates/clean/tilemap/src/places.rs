@@ -209,12 +209,17 @@ impl Places {
 
 const REGROW_HOLD: Frames = Frames::ONE;
 
+pub(crate) struct ReactingCell {
+    pub at: Cell,
+    pub kind: ReactingKind,
+}
+
 impl Running {
     pub(crate) fn started(
-        (name, reaction): (&ReactionName, &Reaction),
+        name: &ReactionName,
+        reaction: &Reaction,
         start: Start,
-        cell: Cell,
-        kind: ReactingKind,
+        ReactingCell { at: cell, kind }: ReactingCell,
     ) -> Self {
         Self {
             reaction: name.clone(),
