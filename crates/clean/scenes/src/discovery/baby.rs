@@ -3,7 +3,7 @@ use crate::discovery::state::{
 };
 use types::Pair;
 
-use crate::discovery::rules::{ChaseStep, Rules};
+use crate::discovery::rules::Rules;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BabyCall {
@@ -18,57 +18,77 @@ pub(crate) enum HatchRelease {
     Released,
 }
 
-pub(crate) fn turn(
-    state: &mut DiscoveryState,
-    release: HatchRelease,
-    samus: Pair<i32>,
-    rules: &Rules,
-) -> BabyCall {
-    let Some(baby) = &mut state.baby else {
-        return BabyCall::Silent;
-    };
-    match baby.motion {
-        BabyMotion::Inside if release == HatchRelease::Released => {
-            baby.motion = BabyMotion::Rising {
-                vertical: Speed::STILL,
-                slime: Slime::Clinging,
-            };
-            BabyCall::Silent
+struct BabyTurn {
+    baby: Hatchling,
+    call: BabyCall,
+    new_order: Option<DiscoveryOrder>,
+}
+
+impl BabyTurn {
+    const fn quiet(baby: Hatchling) -> Self {
+        Self {
+            baby,
+            call: BabyCall::Silent,
+            new_order: None,
         }
-        BabyMotion::Inside => BabyCall::Silent,
-        BabyMotion::Rising { .. } => rise(baby, samus.y, rules),
-        BabyMotion::Hovering { left } => {
-            baby.motion = hover(left);
-            BabyCall::Silent
-        }
-        BabyMotion::Following { .. } => follow(baby, &mut state.order, samus, rules),
     }
 }
 
-fn rise(baby: &mut Hatchling, samus_y: i32, rules: &Rules) -> BabyCall {
+fn turn(baby: Hatchling, release: HatchRelease, samus: Pair<i32>, rules: &Rules) -> BabyTurn {
+    match baby.motion {
+        BabyMotion::Inside if release == HatchRelease::Released => BabyTurn::quiet(Hatchling {
+            motion: BabyMotion::Rising {
+                vertical: Speed::STILL,
+                slime: Slime::Clinging,
+            },
+            ..baby
+        }),
+        BabyMotion::Inside => BabyTurn::quiet(baby),
+        BabyMotion::Rising { .. } => rise(baby, samus.y, rules),
+        BabyMotion::Hovering { left } => BabyTurn::quiet(Hatchling {
+            motion: hover(left),
+            ..baby
+        }),
+        BabyMotion::Following { .. } => follow(baby, samus, rules),
+    }
+}
+
+fn rise(baby: Hatchling, samus_y: i32, rules: &Rules) -> BabyTurn {
     let BabyMotion::Rising { vertical, slime } = baby.motion else {
-        return BabyCall::Silent;
+        return BabyTurn::quiet(baby);
     };
-    let sheds = slime == Slime::Clinging && baby.place.y.whole() == rules.shed_y;
-    let call = if sheds {
+    let call = if slime == Slime::Clinging && baby.place.y.whole() == rules.shed_y {
         BabyCall::Sheds(baby.place.snapped())
     } else {
         BabyCall::Silent
     };
     let target = samus_y.saturating_sub(rules.rise_height);
     let step = rules.rise.toward(target, baby.place.y, vertical);
-    baby.place.y = step.place;
-    baby.motion = if step.speed.negative() {
+    let motion = if step.speed.negative() {
         BabyMotion::Rising {
             vertical: step.speed,
-            slime: if sheds { Slime::Shed } else { slime },
+            slime: match call {
+                BabyCall::Sheds(_) => Slime::Shed,
+                BabyCall::Silent | BabyCall::Cries => slime,
+            },
         }
     } else {
         BabyMotion::Hovering {
             left: rules.hover_frames,
         }
     };
-    call
+    BabyTurn {
+        baby: Hatchling {
+            place: Pair {
+                x: baby.place.x,
+                y: step.place,
+            },
+            motion,
+            ..baby
+        },
+        call,
+        new_order: None,
+    }
 }
 
 const fn hover(left: u8) -> BabyMotion {
@@ -86,26 +106,14 @@ const fn hover(left: u8) -> BabyMotion {
     }
 }
 
-fn follow(
-    baby: &mut Hatchling,
-    order: &mut DiscoveryOrder,
-    samus: Pair<i32>,
-    rules: &Rules,
-) -> BabyCall {
+fn follow(baby: Hatchling, samus: Pair<i32>, rules: &Rules) -> BabyTurn {
     let BabyMotion::Following { velocity, cry } = baby.motion else {
-        return BabyCall::Silent;
+        return BabyTurn::quiet(baby);
     };
     let goal_height = samus.y.saturating_sub(rules.follow_height);
-    let ChaseStep {
-        place: x,
-        speed: vx,
-    } = rules.follow.x.toward(samus.x, baby.place.x, velocity.x);
-    let ChaseStep {
-        place: y,
-        speed: vy,
-    } = rules.follow.y.toward(goal_height, baby.place.y, velocity.y);
-    baby.place = Pair { x, y };
-    *order = if vx.negative() {
+    let x = rules.follow.x.toward(samus.x, baby.place.x, velocity.x);
+    let y = rules.follow.y.toward(goal_height, baby.place.y, velocity.y);
+    let order = if x.speed.negative() {
         DiscoveryOrder::SceneFirst
     } else {
         DiscoveryOrder::SamusFirst
@@ -115,13 +123,49 @@ fn follow(
     } else {
         cry
     };
-    baby.motion = BabyMotion::Following {
-        velocity: Pair { x: vx, y: vy },
-        cry: cry_age,
-    };
-    if cry_age != cry && (cry_age == rules.first_cry || cry_age == rules.last_cry) {
+    BabyTurn {
+        baby: Hatchling {
+            place: Pair {
+                x: x.place,
+                y: y.place,
+            },
+            motion: BabyMotion::Following {
+                velocity: Pair {
+                    x: x.speed,
+                    y: y.speed,
+                },
+                cry: cry_age,
+            },
+            ..baby
+        },
+        call: cry_between(cry, cry_age, rules),
+        new_order: Some(order),
+    }
+}
+
+const fn cry_between(before: u8, after: u8, rules: &Rules) -> BabyCall {
+    if before != after && (after == rules.first_cry || after == rules.last_cry) {
         BabyCall::Cries
     } else {
         BabyCall::Silent
+    }
+}
+
+impl DiscoveryState {
+    pub(crate) fn advance_hatchling(
+        &mut self,
+        release: HatchRelease,
+        samus: Pair<i32>,
+        rules: &Rules,
+    ) -> BabyCall {
+        let Some(hatchling) = self.baby else {
+            return BabyCall::Silent;
+        };
+        let turn = turn(hatchling, release, samus, rules);
+        self.baby = Some(turn.baby);
+        if let Some(order) = turn.new_order {
+            self.order = order;
+        }
+        turn.call
     }
 }

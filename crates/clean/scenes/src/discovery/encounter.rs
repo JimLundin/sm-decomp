@@ -4,7 +4,7 @@ use crate::intro::{DiscoveryReply, DiscoveryRequest};
 use sound::EffectOffer;
 use types::Pair;
 
-use crate::discovery::baby::{self, BabyCall, HatchRelease};
+use crate::discovery::baby::{BabyCall, HatchRelease};
 use crate::discovery::drawing::{self, DiscoveryDrawing, PictureGroup, Publication};
 use crate::discovery::egg::{self, EggTurn};
 use crate::discovery::room::{DiscoveryRoom, RoomView};
@@ -74,13 +74,17 @@ impl Encounter {
         let Some(RoomView { centre, scroll }) = view else {
             return Ok(report);
         };
-        if request == Some(DiscoveryRequest::FinishDiscovery) {
+        let reply = if request == Some(DiscoveryRequest::FinishDiscovery) {
             *state = DiscoveryState::dormant();
+            DiscoveryReply::Playing
         } else {
-            self.finished_frame(state, centre, &mut report);
-        }
-        report.picture = self.publish(state, room, scroll);
-        Ok(report)
+            state.finished_frame(self, centre, &mut report.sounds)
+        };
+        Ok(DiscoveryReport {
+            reply,
+            picture: self.publish(state, room, scroll),
+            ..report
+        })
     }
 
     #[must_use]
@@ -129,44 +133,58 @@ impl Encounter {
             ..DiscoveryState::dormant()
         }
     }
+}
 
-    fn finished_frame<F>(
-        &self,
-        state: &mut DiscoveryState,
+impl DiscoveryState {
+    fn finished_frame(
+        &mut self,
+        encounter: &Encounter,
         samus: Pair<i32>,
-        report: &mut DiscoveryReport<F>,
-    ) {
-        let (scene, rules) = (&self.scene, &self.rules);
-        let turn = egg::advance(&mut state.egg, &scene.shell, rules, samus.x);
+        sounds: &mut Vec<EffectOffer>,
+    ) -> DiscoveryReply {
+        let Encounter { scene, rules } = encounter;
+        let turn = egg::advance(&mut self.egg, &scene.shell, rules, samus.x);
         let shown = match turn {
             EggTurn::Hatches(age) => Some(age),
             EggTurn::Unchanged | EggTurn::Opens => None,
         };
         if shown == Some(scene.shell.scatter_at) {
-            state.fragments = shell::scatter(&scene.fragments);
-            report.sounds.push(scene.hatch_sound);
+            self.fragments = shell::scatter(&scene.fragments);
+            sounds.push(scene.hatch_sound);
         }
-        shell::fly(&mut state.fragments, &scene.fragments, rules.floor_y);
+        shell::fly(&mut self.fragments, &scene.fragments, rules.floor_y);
         let release = if shown == Some(scene.shell.release_at) {
             HatchRelease::Released
         } else {
             HatchRelease::Inside
         };
-        let call = baby::turn(state, release, samus, rules);
+        let call = self.advance_hatchling(release, samus, rules);
+        self.finish_hatchling(call, encounter, sounds);
+        if turn == EggTurn::Opens {
+            DiscoveryReply::ReadyForPageThree
+        } else {
+            DiscoveryReply::Playing
+        }
+    }
+
+    fn finish_hatchling(
+        &mut self,
+        call: BabyCall,
+        Encounter { scene, rules }: &Encounter,
+        sounds: &mut Vec<EffectOffer>,
+    ) {
         match call {
             BabyCall::Silent => {}
-            BabyCall::Cries => report.sounds.push(scene.cry_sound),
+            BabyCall::Cries => sounds.push(scene.cry_sound),
             BabyCall::Sheds(anchor) => {
-                state.droplets = slime::shed(&scene.droplets, anchor);
-                report.sounds.push(scene.cry_sound);
+                self.droplets = slime::shed(&scene.droplets, anchor);
+                sounds.push(scene.cry_sound);
             }
         }
-        if let Some(hatchling) = &mut state.baby {
-            hatchling.pulse = pulse::advanced(hatchling.pulse, &scene.baby);
-        }
-        slime::fall(&mut state.droplets, scene, rules.floor_y);
-        if turn == EggTurn::Opens {
-            report.reply = DiscoveryReply::ReadyForPageThree;
-        }
+        self.baby = self.baby.map(|hatchling| Hatchling {
+            pulse: pulse::advanced(hatchling.pulse, &scene.baby),
+            ..hatchling
+        });
+        slime::fall(&mut self.droplets, scene, rules.floor_y);
     }
 }
