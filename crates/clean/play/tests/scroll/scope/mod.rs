@@ -329,15 +329,18 @@ fn check_player(label: &str, default: &FixtureName, case: &PlayerCase) {
     }
     carried.player.appearance.animation.stage = case.boost.unwrap_or(BoostStage::Stage0);
     carried.player.figure.sprite = case.figure.unwrap_or(Sprite::Plain);
-    let mut prepared_inputs = case.player.inputs(&carried);
-    if let Some(inputs) = &mut prepared_inputs {
-        inputs.held = Buttons(
-            case.pad
+    let prepared_inputs = case
+        .player
+        .inputs(&carried)
+        .map(|frame| player::PlayerFrame {
+            held: case
+                .pad
                 .iter()
-                .fold(0, |bits, pad| bits | pad_button(pad).0),
-        );
-        inputs.items = case.switched_on.iter().copied().collect::<Set<_>>().into();
-    }
+                .map(pad_button)
+                .fold(Buttons(0), Buttons::union),
+            items: case.switched_on.iter().copied().collect::<Set<_>>().into(),
+            ..frame
+        });
     let mut receivers =
         Receivers::new(&installed, carried.camera, case.blocks.unwrap_or(Run::Runs));
     let prepared = report(&carried, &body, prepared_inputs.as_ref());

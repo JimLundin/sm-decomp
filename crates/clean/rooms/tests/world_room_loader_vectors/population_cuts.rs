@@ -135,11 +135,17 @@ impl PhaseName {
 
 impl PopulationCuts {
     fn rules(&self) -> Rules {
-        let mut rules = Rules::default();
-        if let Some(record) = &self.rules {
-            rules.slide_length[Axis::Across] = record.slide.across;
+        let reference = Rules::default();
+        let Some(record) = &self.rules else {
+            return reference;
+        };
+        Rules {
+            slide_length: reference.slide_length.map(|axis, fallback| match axis {
+                Axis::Across => record.slide.across,
+                Axis::DownUp => fallback,
+            }),
+            ..reference
         }
-        rules
     }
 
     fn start(&self, vectors: &[Vector], content: &LoaderContent) -> LivePassage {

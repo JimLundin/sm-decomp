@@ -480,31 +480,32 @@ fn record_of(doors: &Doors) -> PassageRecord {
 }
 
 fn rules(record: Option<&RulesRecord>) -> Rules {
-    let mut rules = Rules::default();
+    let reference = Rules::default();
     let Some(recorded) = record else {
-        return rules;
+        return reference;
     };
-    if let Some(steps) = recorded.steps {
-        rules.fade_steps = steps;
-    }
     let slide = recorded.slide.as_ref();
-    if let Some(step) = slide.and_then(|motion| motion.step) {
-        rules.slide_step = Wrapping(step);
-    }
-    if let Some(across) = slide.and_then(|motion| motion.across) {
-        rules.slide_length[Axis::Across] = across;
-    }
-    if let Some(down_up) = slide.and_then(|motion| motion.down_up) {
-        rules.slide_length[Axis::DownUp] = down_up;
-    }
     let speeds = recorded.speeds.as_ref();
-    if let Some(across) = speeds.and_then(|speed| speed.across) {
-        rules.carry_speed[Axis::Across] = across;
+    let Rules {
+        fade_steps,
+        slide_step,
+        ..
+    } = reference;
+    Rules {
+        fade_steps: recorded.steps.unwrap_or(fade_steps),
+        slide_step: match slide.and_then(|motion| motion.step) {
+            Some(step) => Wrapping(step),
+            None => slide_step,
+        },
+        slide_length: reference.slide_length.map(|axis, fallback| match axis {
+            Axis::Across => slide.and_then(|motion| motion.across).unwrap_or(fallback),
+            Axis::DownUp => slide.and_then(|motion| motion.down_up).unwrap_or(fallback),
+        }),
+        carry_speed: reference.carry_speed.map(|axis, fallback| match axis {
+            Axis::Across => speeds.and_then(|speed| speed.across).unwrap_or(fallback),
+            Axis::DownUp => speeds.and_then(|speed| speed.down_up).unwrap_or(fallback),
+        }),
     }
-    if let Some(down_up) = speeds.and_then(|speed| speed.down_up) {
-        rules.carry_speed[Axis::DownUp] = down_up;
-    }
-    rules
 }
 
 const fn group(name: GroupName) -> ColourGroup {
@@ -1027,16 +1028,19 @@ fn independent_signals_preserve_the_slide_wait_and_restarts() {
             })
             .exports;
         let play = vector.play();
-        let mut input = vector.frame_inputs(&play);
-        for (signal, publishes) in signals {
-            input.turn_ready = signal;
-            input.publishes = publishes;
+        let base = vector.frame_inputs(&play);
+        for (turn_ready, publishes) in signals {
+            let input = Inputs {
+                turn_ready,
+                publishes,
+                ..base
+            };
             let result = doors
                 .clone()
                 .step(scene.clone(), &input, &rules(vector.rules.as_ref()));
             assert_eq!(
                 result, expected,
-                "{id}: ready={signal:?}, publishes={publishes:?}"
+                "{id}: ready={turn_ready:?}, publishes={publishes:?}"
             );
         }
     }
@@ -1222,8 +1226,10 @@ fn every_contents_step_offers_each_opportunity_once() {
         );
         let record = step.inputs_record();
         let play = PlayRecords::of(&record);
-        let mut input = inputs(&record, &play, [ColourGroup::Other; PALETTE_SLOTS]);
-        input.contents = step.observed;
+        let input = Inputs {
+            contents: step.observed,
+            ..inputs(&record, &play, [ColourGroup::Other; PALETTE_SLOTS])
+        };
         let exports = doors.step(contents_scene(), &input, &Rules::default());
         let result = vector_file::case_result(&step.id, &contents_differences(step, &exports));
         previous = Some(exports.into_parts().unwrap().0);
