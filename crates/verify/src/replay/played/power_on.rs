@@ -1026,12 +1026,15 @@ impl Compared {
     }
 
     fn observations(self, fields: &Fields) -> Result<Vec<Observation>, Outcome> {
-        let mut observed = Vec::from([match self.screen {
+        let screen = match self.screen {
             Screen::Blank => Observation::encoded("power-on.blank", &fields.screen.blanking())?,
             Screen::Whole => Observation::encoded("power-on.screen", &fields.screen)?,
-        }]);
-        observed.extend(self.counters.into_iter().flatten().filter_map(|counter| {
-            match counter {
+        };
+        let counters = self
+            .counters
+            .into_iter()
+            .flatten()
+            .filter_map(|counter| match counter {
                 Counter::FinishedFrames => Some(Observation::quantity(
                     "power-on.finished-frames",
                     i64::from(fields.finished_frames),
@@ -1039,9 +1042,8 @@ impl Compared {
                 Counter::Hold => fields
                     .hold
                     .map(|hold| Observation::quantity("power-on.hold", i64::from(hold))),
-            }
-        }));
-        Ok(observed)
+            });
+        Ok(core::iter::once(screen).chain(counters).collect())
     }
 }
 
