@@ -213,18 +213,18 @@ fn english_admission_requires_shows_followed_by_one_end() {
     for steps in [
         Vec::new(),
         Vec::from([Step::End]),
-        vec![show()],
-        vec![show(), Step::End, show()],
-        vec![show(), Step::End, Step::End],
-        vec![show(), Step::Goto(StepIndex(0)), Step::End],
-        vec![
+        Vec::from([show()]),
+        Vec::from([show(), Step::End, show()]),
+        Vec::from([show(), Step::End, Step::End]),
+        Vec::from([show(), Step::Goto(StepIndex(0)), Step::End]),
+        Vec::from([
             show(),
             Step::Repeat {
                 from: StepIndex(0),
                 times: Times::new(2).unwrap(),
             },
             Step::End,
-        ],
+        ]),
     ] {
         let program = WarningEnglishProgram {
             cells: Program(steps),
