@@ -66,14 +66,7 @@ impl<'c> LoadTurn<'c> {
             random: self.drawn_from(random),
         };
         let (placed, reply) = families(&population).ok_or(RoomLoadRefusal::FamilyUnsupported)?;
-        let suit = Suit::of(&self.run.inventory.items_switched_on);
-        let suit_colours = &self.content.her.suits[suit];
-        let families_then_suit = reply
-            .colours
-            .iter()
-            .map(|run| (run.over, run.colours.as_slice()))
-            .chain([(ColourOwner::Suit, suit_colours.0.as_slice())]);
-        let target = self.with_colours_laid(&before_families.target, families_then_suit)?;
+        let target = self.colours_after_families(&before_families.target, &reply)?;
 
         let completion = match self.load {
             RoomLoad::Passage { doorway, .. } => Some(RoomLoadCompletion {
@@ -130,34 +123,43 @@ impl<'c> LoadTurn<'c> {
     ) -> Result<Palettes, RoomLoadRefusal> {
         let her = &self.content.her;
         let tiles = chosen.tileset.colours.set_after_set();
-        let beam = (ColourOwner::Beam, chosen.colours.beam.0.as_slice());
-        let ahead = [
-            (ColourOwner::Tiles, tiles.as_slice()),
-            beam,
-            (ColourOwner::Flashing, her.flashing.0.as_slice()),
-            (ColourOwner::Common, her.common.0.as_slice()),
-        ];
-        let species = chosen
-            .colours
-            .species
-            .iter()
-            .map(|row| (row.owner, row.colours.0.as_slice()));
-        Ok(Palettes {
-            current: self.with_colours_laid(&palettes.current, [beam])?,
-            target: self.with_colours_laid(&palettes.target, ahead.into_iter().chain(species))?,
-        })
+        let render::SeenColours(beam) = chosen.colours.beam;
+        let mut current = palettes.current.clone();
+        self.lay_colours(&mut current, ColourOwner::Beam, beam)?;
+        let mut target = palettes.target.clone();
+        self.lay_colours(&mut target, ColourOwner::Tiles, &tiles)?;
+        self.lay_colours(&mut target, ColourOwner::Beam, beam)?;
+        self.lay_colours(&mut target, ColourOwner::Flashing, &her.flashing.0)?;
+        self.lay_colours(&mut target, ColourOwner::Common, &her.common.0)?;
+        for row in &chosen.colours.species {
+            self.lay_colours(&mut target, row.owner, &row.colours.0)?;
+        }
+        Ok(Palettes { current, target })
     }
 
-    fn with_colours_laid<'o>(
+    fn colours_after_families(
         &self,
-        palette: &Palette,
-        lays: impl IntoIterator<Item = (ColourOwner, &'o [Colour])>,
+        before: &Palette,
+        reply: &PopulationReply,
     ) -> Result<Palette, RoomLoadRefusal> {
-        let mut laid = palette.clone();
-        for (owner, colours) in lays {
-            laid.lay(self.owner_sets, owner, colours)
-                .map_err(RoomLoadRefusal::UnknownColourOwner)?;
+        let suit = Suit::of(&self.run.inventory.items_switched_on);
+        let suit_colours = &self.content.her.suits[suit];
+        let mut target = before.clone();
+        for run in &reply.colours {
+            self.lay_colours(&mut target, run.over, &run.colours)?;
         }
-        Ok(laid)
+        self.lay_colours(&mut target, ColourOwner::Suit, &suit_colours.0)?;
+        Ok(target)
+    }
+
+    fn lay_colours(
+        &self,
+        palette: &mut Palette,
+        owner: ColourOwner,
+        colours: &[Colour],
+    ) -> Result<(), RoomLoadRefusal> {
+        palette
+            .lay(self.owner_sets, owner, colours)
+            .map_err(RoomLoadRefusal::UnknownColourOwner)
     }
 }
