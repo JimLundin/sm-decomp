@@ -62,8 +62,8 @@ pub(crate) fn step(
     };
     match brain.phase {
         BrainPhase::Endures { hits } => {
-            let palette = flash(brain, content.normal_palette);
-            brain.breath = clip::advanced(brain.breath, &content.brain);
+            let palette = brain.flash(content.normal_palette);
+            brain.breathe(content);
             BrainBeat {
                 palette,
                 impact: endure(brain, hits, rules, turn.play),
@@ -71,13 +71,13 @@ pub(crate) fn step(
             }
         }
         BrainPhase::Shaking { elapsed } => BrainBeat {
-            palette: flash(brain, content.normal_palette),
+            palette: brain.flash(content.normal_palette),
             impact: None,
-            intro: shake(brain, elapsed, rules, content),
+            intro: brain.shake(elapsed, rules, content),
         },
         BrainPhase::Returning => match turn.dissolve {
             ReturnDissolve::Continuing => {
-                brain.breath = clip::advanced(brain.breath, &content.brain);
+                brain.breathe(content);
                 BrainBeat::QUIET
             }
             ReturnDissolve::ReachesZero => {
@@ -89,21 +89,6 @@ pub(crate) fn step(
             }
         },
     }
-}
-
-fn flash(brain: &mut Brain, normal_palette: RowColours) -> Option<FlashRow> {
-    if brain.flash == FlashBeats::NONE {
-        return None;
-    }
-    let colours = match brain.flash.parity() {
-        Parity::Even => FlashContents::Fill(WHITE),
-        Parity::Odd => FlashContents::Normal(normal_palette),
-    };
-    brain.flash = brain.flash.spent();
-    Some(FlashRow {
-        sprite: BOSS_PALETTE,
-        colours,
-    })
 }
 
 fn crosses(shot: ShotCandidate, rules: Rules) -> bool {
@@ -118,38 +103,63 @@ pub(crate) fn endure(
 ) -> Option<MissileImpact> {
     let shot = play.first_missile().filter(|&&shot| crosses(shot, rules))?;
     let counted = PriorHits(hits.0.saturating_add(1));
-    brain.flash = FlashBeats::FULL;
-    let toll = if counted.0 >= rules.contact.hits.get() {
-        brain.phase = BrainPhase::Shaking {
-            elapsed: ShakeBeats::NONE,
-        };
-        Toll::Decisive
-    } else {
-        brain.phase = BrainPhase::Endures { hits: counted };
-        Toll::Endured
-    };
+    let toll = brain.take_hit(counted, rules);
     Some(MissileImpact {
         shot: shot.id,
         toll,
     })
 }
 
-fn shake(
-    brain: &mut Brain,
-    elapsed: ShakeBeats,
-    rules: Rules,
-    content: &EncounterContent,
-) -> Option<FightCue> {
-    let next_elapsed = ShakeBeats(elapsed.0.saturating_add(1));
-    if next_elapsed.0 >= rules.shake_hold.get() {
-        brain.phase = BrainPhase::Returning;
-        brain.breath = clip::advanced(START, &content.brain);
-        Some(FightCue::CuePageTwo)
-    } else {
-        brain.phase = BrainPhase::Shaking {
-            elapsed: next_elapsed,
+impl Brain {
+    fn flash(&mut self, normal_palette: RowColours) -> Option<FlashRow> {
+        if self.flash == FlashBeats::NONE {
+            return None;
+        }
+        let colours = match self.flash.parity() {
+            Parity::Even => FlashContents::Fill(WHITE),
+            Parity::Odd => FlashContents::Normal(normal_palette),
         };
-        brain.breath = clip::advanced(brain.breath, &content.brain);
-        None
+        self.flash = self.flash.spent();
+        Some(FlashRow {
+            sprite: BOSS_PALETTE,
+            colours,
+        })
+    }
+
+    const fn take_hit(&mut self, counted: PriorHits, rules: Rules) -> Toll {
+        self.flash = FlashBeats::FULL;
+        if counted.0 >= rules.contact.hits.get() {
+            self.phase = BrainPhase::Shaking {
+                elapsed: ShakeBeats::NONE,
+            };
+            Toll::Decisive
+        } else {
+            self.phase = BrainPhase::Endures { hits: counted };
+            Toll::Endured
+        }
+    }
+
+    fn breathe(&mut self, content: &EncounterContent) {
+        self.breath = clip::advanced(self.breath, &content.brain);
+    }
+
+    fn shake(
+        &mut self,
+        elapsed: ShakeBeats,
+        rules: Rules,
+        content: &EncounterContent,
+    ) -> Option<FightCue> {
+        let next_elapsed = ShakeBeats(elapsed.0.saturating_add(1));
+        if next_elapsed.0 >= rules.shake_hold.get() {
+            self.phase = BrainPhase::Returning;
+            self.breath = clip::advanced(START, &content.brain);
+            Some(FightCue::CuePageTwo)
+        } else {
+            self.phase = BrainPhase::Shaking {
+                elapsed: next_elapsed,
+            };
+            self.breathe(content);
+            None
+        }
     }
 }
