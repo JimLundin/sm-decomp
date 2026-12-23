@@ -101,20 +101,14 @@ const fn projectable_cell(touch: types::Touch) -> bool {
     touch.cell.x.checked_mul(16).is_some() && touch.cell.y.checked_mul(16).is_some()
 }
 
-#[derive(Clone)]
-enum Context {
-    Weapons(Arc<weapons::Content>),
-    DoorInputs {
+enum InputContext {
+    DoorVisits {
         content: Arc<weapons::Content>,
-        tape: Arc<CutTape<weapons::Input>>,
+        tape: CutTape<weapons::Input>,
     },
-    ShotInputs {
+    ShotDrawing {
         content: Arc<weapons::Content>,
-        tape: Arc<CutTape<super::shot_drawing::InputCut>>,
-    },
-    ShotExpected {
-        content: Arc<weapons::Content>,
-        tape: Arc<CutTape<super::shot_drawing::ExpectedCut>>,
+        tape: CutTape<super::shot_drawing::InputCut>,
     },
     Camera,
     Appearance(Arc<appearance::Content>),
@@ -124,6 +118,44 @@ enum Context {
         requested: u16,
     },
     Departure,
+}
+
+enum ExpectedContext {
+    Weapons(Arc<weapons::Content>),
+    ShotDrawing {
+        content: Arc<weapons::Content>,
+        tape: CutTape<super::shot_drawing::ExpectedCut>,
+    },
+    Camera,
+    Appearance(Arc<appearance::Content>),
+    Progress,
+    ColourEffects(Arc<data::assets::zebes::Zebes>),
+    Explosion {
+        requested: u16,
+    },
+    Departure,
+}
+
+impl InputContext {
+    fn expected(&self, case: &Case, sources: &Sources) -> Result<ExpectedContext, Outcome> {
+        Ok(match self {
+            Self::DoorVisits { content, .. } => ExpectedContext::Weapons(content.clone()),
+            Self::ShotDrawing { content, .. } => ExpectedContext::ShotDrawing {
+                content: content.clone(),
+                tape: super::shot_drawing::ExpectedCut::load(
+                    case,
+                    &sources.native,
+                    &case.fixture_pair()?.expected,
+                )?,
+            },
+            Self::Camera => ExpectedContext::Camera,
+            Self::Appearance(content) => ExpectedContext::Appearance(content.clone()),
+            Self::Progress => ExpectedContext::Progress,
+            Self::ColourEffects(content) => ExpectedContext::ColourEffects(content.clone()),
+            &Self::Explosion { requested } => ExpectedContext::Explosion { requested },
+            Self::Departure => ExpectedContext::Departure,
+        })
+    }
 }
 
 struct Frames {
@@ -144,14 +176,14 @@ impl Frames {
 
 pub(crate) struct Inputs {
     frames: Frames,
-    recipe: Context,
+    recipe: InputContext,
 }
 
 pub(crate) struct Expected {
     semantic_count: usize,
     output_count: usize,
     frames: Frames,
-    recipe: Context,
+    recipe: ExpectedContext,
 }
 
 #[derive(Clone)]
@@ -188,7 +220,7 @@ impl PartialEq for Actual {
 impl Eq for Actual {}
 
 struct Recipe {
-    source: Context,
+    source: InputContext,
     actual: Actual,
     seed: (Box<game::State>, Selection),
     content: ProductionContent,
@@ -218,16 +250,16 @@ fn weapons_recipe(
     let (source, actual) = if case.inputs == InputProvider::ScopedShotDrawingInputs {
         let fixtures = case.fixture_pair()?;
         (
-            Context::ShotInputs {
+            InputContext::ShotDrawing {
                 content,
-                tape: Arc::new(super::shot_drawing::InputCut::load(
+                tape: super::shot_drawing::InputCut::load(
                     case,
                     &sources.native,
                     &fixtures.inputs,
                     fixtures
                         .door_slots()
                         .ok_or_else(|| data_failure(None, "shot door roster"))?,
-                )?),
+                )?,
             },
             Actual::ShotDrawing,
         )
@@ -247,9 +279,9 @@ fn weapons_recipe(
             })
             .collect::<Result<_, _>>()?;
         (
-            Context::DoorInputs {
+            InputContext::DoorVisits {
                 content,
-                tape: Arc::new(CutTape::new(first, visits)),
+                tape: CutTape::new(first, visits),
             },
             Actual::Weapons,
         )
@@ -284,7 +316,7 @@ fn departure_recipe(
     }
     let (seed, departure) = super::played::explosion::seed(&sources.rom, start)?;
     Ok(Recipe {
-        source: Context::Departure,
+        source: InputContext::Departure,
         actual: Actual::Departure,
         seed: scene_seed(seed),
         content: scene_content(SceneContent::Departure(Box::new(departure))),
@@ -303,7 +335,7 @@ fn appearance_recipe(wram: &[u8], sources: &Sources) -> Result<Recipe, Outcome> 
         ..WorldContent::default()
     };
     Ok(Recipe {
-        source: Context::Appearance(content.clone()),
+        source: InputContext::Appearance(content.clone()),
         actual: Actual::Appearance(content),
         seed: (Box::new(world), types::set_of([System::Appearance])),
         content: clips,
@@ -328,7 +360,7 @@ fn recipe(
                 ..game::State::default()
             };
             Recipe {
-                source: Context::Camera,
+                source: InputContext::Camera,
                 actual: Actual::Camera,
                 seed: (Box::new(world), types::set_of([System::Camera])),
                 content: WorldContent::default(),
@@ -343,7 +375,7 @@ fn recipe(
             let (state, flight) = super::zebes::seed_state(&sources.rom, start)?;
             let shared_flight = Arc::new(flight);
             Recipe {
-                source: Context::ColourEffects(shared_flight.clone()),
+                source: InputContext::ColourEffects(shared_flight.clone()),
                 actual: Actual::ColourEffects,
                 seed: scene_seed(state),
                 content: scene_content(SceneContent::Zebes(Box::new((*shared_flight).clone()))),
@@ -357,7 +389,7 @@ fn recipe(
             let (seed, departure) = super::played::explosion::seed(&sources.rom, start)?;
             let station = Arc::new(departure.station.clone());
             Recipe {
-                source: Context::Explosion {
+                source: InputContext::Explosion {
                     requested: super::explosion::scoped::requested(start)?,
                 },
                 actual: Actual::Explosion(station),
@@ -368,7 +400,7 @@ fn recipe(
         }
         [Responsibility::Departure] => return departure_recipe(case, sources, start),
         [Responsibility::Progress] => Recipe {
-            source: Context::Progress,
+            source: InputContext::Progress,
             actual: Actual::Progress,
             seed: (
                 Box::new(game::State {
@@ -422,48 +454,26 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<AdmittedCase, Outc
             .save()
             .map_err(|_| Outcome::CheckpointFailure { cut: frame })?;
     }
+    let input = Box::new(Inputs {
+        frames: Frames {
+            cache: inputs,
+            last: Some(seed_record),
+        },
+        recipe,
+    });
+    let expectation = Box::new(Expected {
+        semantic_count: case.expectations.fields.len(),
+        output_count: case.expectations.outputs.len(),
+        frames: Frames {
+            cache: expected,
+            last: None,
+        },
+        recipe: input.recipe.expected(case, sources)?,
+    });
     Ok(AdmittedCase {
         production,
-        inputs: InputReader::Recorded(Box::new(Inputs {
-            frames: Frames {
-                cache: inputs,
-                last: Some(seed_record),
-            },
-            recipe: recipe.clone(),
-        })),
-        expected: ExpectedReader::Recorded(Box::new(Expected {
-            semantic_count: case.expectations.fields.len(),
-            output_count: case.expectations.outputs.len(),
-            frames: Frames {
-                cache: expected,
-                last: None,
-            },
-            recipe: match recipe {
-                Context::DoorInputs {
-                    content: door_content,
-                    ..
-                } => Context::Weapons(door_content),
-                Context::ShotInputs {
-                    content: shot_content,
-                    ..
-                } => Context::ShotExpected {
-                    content: shot_content,
-                    tape: Arc::new(super::shot_drawing::ExpectedCut::load(
-                        case,
-                        &sources.native,
-                        &case.fixture_pair()?.expected,
-                    )?),
-                },
-                expected_recipe @ (Context::ShotExpected { .. }
-                | Context::Weapons(_)
-                | Context::Camera
-                | Context::Appearance(_)
-                | Context::Progress
-                | Context::ColourEffects(_)
-                | Context::Explosion { .. }
-                | Context::Departure) => expected_recipe,
-            },
-        })),
+        inputs: InputReader::Recorded(input),
+        expected: ExpectedReader::Recorded(expectation),
         actual: ActualReader::Recorded(actual),
         schedule: (frame
             .checked_add(1)
@@ -488,7 +498,7 @@ impl Inputs {
         cut: u64,
     ) -> Result<ProductionOutputs, Outcome> {
         let outputs = match &self.recipe {
-            Context::DoorInputs { tape, .. } => {
+            InputContext::DoorVisits { tape, .. } => {
                 let input = tape.at(cut)?;
                 production.advance(
                     game::production::weapons::Opportunity {
@@ -499,17 +509,11 @@ impl Inputs {
                     .into(),
                 )
             }
-            Context::Weapons(_) | Context::ShotExpected { .. } => {
-                return Err(data_failure(
-                    Some(cut),
-                    "expected reader cannot advance production",
-                ));
-            }
-            Context::ShotInputs { content, tape } => {
+            InputContext::ShotDrawing { content, tape } => {
                 let prior = preceding(&mut self.frames.cache, cut)?;
                 return tape.at(cut)?.advance(&prior.wram, content, production);
             }
-            Context::Camera => {
+            InputContext::Camera => {
                 let (prior, current) = self.frames.pair(cut)?;
                 camera::validate_step(&prior.wram, &current.wram)?;
                 let input = camera::input(&prior.wram)?;
@@ -520,7 +524,7 @@ impl Inputs {
                     },
                 })
             }
-            Context::Appearance(content) => {
+            InputContext::Appearance(content) => {
                 let (prior, current) = self.frames.pair(cut)?;
                 appearance::validate_step(&prior.wram, &current.wram)?;
                 let input = appearance::input(&prior.wram, content)?;
@@ -531,15 +535,15 @@ impl Inputs {
                     },
                 })
             }
-            Context::Progress => {
+            InputContext::Progress => {
                 let input = progress::input(&record(&mut self.frames.cache, cut)?);
                 production.advance(input.as_slice().into())
             }
-            Context::ColourEffects(_) => production.advance(
+            InputContext::ColourEffects(_) => production.advance(
                 SceneFrame::Zebes(super::zebes::cadence(&record(&mut self.frames.cache, cut)?))
                     .into(),
             ),
-            Context::Explosion { .. } | Context::Departure => {
+            InputContext::Explosion { .. } | InputContext::Departure => {
                 let (prior, current) = self.frames.pair(cut)?;
                 let timing = super::explosion::timing(&prior, current)?;
                 production.advance(
@@ -558,27 +562,23 @@ impl Expected {
     pub(crate) fn read(&mut self, cut: u64) -> Result<ExpectedCut, Outcome> {
         let mut current = || record(&mut self.frames.cache, cut);
         let fields = match &self.recipe {
-            Context::DoorInputs { .. } | Context::ShotInputs { .. } => {
-                return Err(data_failure(
-                    Some(cut),
-                    "input reader cannot read expectations",
-                ));
-            }
-            Context::ShotExpected { content, tape } => {
+            ExpectedContext::ShotDrawing { content, tape } => {
                 super::shot_drawing::ExpectedCut::read(tape, &current()?.wram, content, cut)?
             }
-            Context::Weapons(content) => weapons::expected(&current()?.wram, content)?,
-            Context::Camera => camera::expected(&current()?.wram)?,
-            Context::Appearance(content) => appearance::expected(&current()?.wram, content)?,
-            Context::Progress => progress::expected(&current()?.wram)?,
-            Context::ColourEffects(content) => {
+            ExpectedContext::Weapons(content) => weapons::expected(&current()?.wram, content)?,
+            ExpectedContext::Camera => camera::expected(&current()?.wram)?,
+            ExpectedContext::Appearance(content) => {
+                appearance::expected(&current()?.wram, content)?
+            }
+            ExpectedContext::Progress => progress::expected(&current()?.wram)?,
+            ExpectedContext::ColourEffects(content) => {
                 super::colour_effects::expected(&current()?.wram, content)?
             }
-            Context::Explosion { requested } => {
+            ExpectedContext::Explosion { requested } => {
                 let (prior, now) = self.frames.pair(cut)?;
                 super::explosion::scoped::expected(*requested, &prior, now)?
             }
-            Context::Departure => super::departure::scoped::expected(&current()?)?,
+            ExpectedContext::Departure => super::departure::scoped::expected(&current()?)?,
         };
         Ok(ExpectedCut {
             semantics: fields.iter().take(self.semantic_count).cloned().collect(),
