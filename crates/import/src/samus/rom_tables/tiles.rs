@@ -20,24 +20,25 @@ const DEFINITION_BYTES: usize = 7;
 const NO_BOTTOM: u8 = 0xFF;
 pub const GRAPHICS_BANKS: std::ops::RangeInclusive<u8> = 0x9B..=0x9F;
 
-fn readable_pointers(read: Reader<'_>, first: u16, frame: usize) -> Option<(u16, Option<u16>)> {
-    let (top, bottom) = frame_pointers(read, first, frame).ok()?;
+struct FramePointers {
+    top: u16,
+    bottom: Option<u16>,
+}
+
+fn readable_pointers(read: Reader<'_>, first: u16, frame: usize) -> Option<FramePointers> {
+    let pointers = frame_pointers(read, first, frame).ok()?;
     let _ = read
-        .bytes(RomAddress::new(BANK, top), DEFINITION_BYTES)
+        .bytes(RomAddress::new(BANK, pointers.top), DEFINITION_BYTES)
         .ok()?;
-    if let Some(lower) = bottom {
+    if let Some(lower) = pointers.bottom {
         let _ = read
             .bytes(RomAddress::new(BANK, lower), DEFINITION_BYTES)
             .ok()?;
     }
-    Some((top, bottom))
+    Some(pointers)
 }
 
-fn frame_pointers(
-    read: Reader<'_>,
-    first: u16,
-    frame: usize,
-) -> Result<(u16, Option<u16>), Refused> {
+fn frame_pointers(read: Reader<'_>, first: u16, frame: usize) -> Result<FramePointers, Refused> {
     let address = read.advance(
         RomAddress::new(BANK, first),
         frame.wrapping_mul(FRAME_BYTES),
@@ -54,7 +55,7 @@ fn frame_pointers(
     } else {
         Some(pointer(BOTTOM_LISTS, bottom_list, bottom_entry)?)
     };
-    Ok((top, bottom))
+    Ok(FramePointers { top, bottom })
 }
 
 #[must_use]
@@ -96,7 +97,7 @@ pub(in crate::samus) fn load(
                 .map(|frame| usize::from(frame.0).wrapping_add(1))
                 .unwrap_or_default(),
         );
-        let frames: Vec<(u16, Option<u16>)> = (0..count)
+        let frames: Vec<FramePointers> = (0..count)
             .map_while(|frame| readable_pointers(read, first, frame))
             .collect();
         by_pose.push(frames);
@@ -104,7 +105,7 @@ pub(in crate::samus) fn load(
     let mut pointers: Vec<u16> = by_pose
         .iter()
         .flatten()
-        .flat_map(|&(top, bottom)| std::iter::once(top).chain(bottom))
+        .flat_map(|frame| std::iter::once(frame.top).chain(frame.bottom))
         .collect();
     pointers.sort_unstable();
     pointers.dedup();
@@ -129,10 +130,10 @@ pub(in crate::samus) fn load(
         .map(|frames| {
             frames
                 .iter()
-                .map(|&(top, bottom)| {
+                .map(|frame| {
                     Ok(FrameTiles {
-                        top: id(top)?,
-                        bottom: bottom.map(id).transpose()?,
+                        top: id(frame.top)?,
+                        bottom: frame.bottom.map(id).transpose()?,
                     })
                 })
                 .collect::<Result<Vec<_>, Refused>>()
