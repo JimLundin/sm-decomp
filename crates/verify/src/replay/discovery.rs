@@ -113,7 +113,7 @@ pub(crate) fn admit(case: &Case, sources: &Sources) -> Result<readers::AdmittedC
         },
     )?;
     admit_cuts(
-        (scene, Projection::Full(content.sound.content.effect_bank)),
+        DiscoverySetup::full(scene, content.sound.content.effect_bank),
         window.cuts,
         inputs,
         expected,
@@ -149,7 +149,7 @@ pub fn replay_hatch(
         .map_err(|_| data_failure(None, "hatch comparison schedule length"))?
         .saturating_add(1);
     let admitted = admit_cuts(
-        (scene, Projection::Hatch),
+        DiscoverySetup::hatch(scene),
         1..=last.min(first_missing),
         inputs,
         expected
@@ -182,8 +182,29 @@ pub(crate) enum Projection {
     Full(sound::EffectBank),
 }
 
+struct DiscoverySetup {
+    scene: Discovery,
+    projection: Projection,
+}
+
+impl DiscoverySetup {
+    const fn full(scene: Discovery, effect_bank: sound::EffectBank) -> Self {
+        Self {
+            scene,
+            projection: Projection::Full(effect_bank),
+        }
+    }
+
+    const fn hatch(scene: Discovery) -> Self {
+        Self {
+            scene,
+            projection: Projection::Hatch,
+        }
+    }
+}
+
 fn admit_cuts(
-    (scene, projection): (Discovery, Projection),
+    DiscoverySetup { scene, projection }: DiscoverySetup,
     cuts: std::ops::RangeInclusive<u64>,
     inputs: Vec<Frame>,
     expected: Vec<ExpectedCut>,
