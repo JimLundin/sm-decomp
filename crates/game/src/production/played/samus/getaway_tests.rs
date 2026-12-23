@@ -17,46 +17,47 @@ const NO_PASS: GetawayInputs = GetawayInputs {
     carry: ZERO,
 };
 
-#[derive(Clone, Copy)]
-enum Geometry<'a> {
-    Empty,
-    Room(&'a MovementWorld),
+struct GetawayFixture {
+    content: Content,
+    rules: Rules,
+    room: Option<MovementWorld>,
 }
 
-struct GetawayTurn<'a> {
-    inputs: &'a Inputs,
-    geometry: Geometry<'a>,
-    content: &'a Content,
-    rules: &'a Rules,
-}
-
-impl GetawayTurn<'_> {
-    fn step(&self, state: &mut player::State, getaway: GetawayInputs) -> Result<Outcome, Fault> {
-        self.run(state, getaway, &self.content.appearance)
+impl GetawayFixture {
+    fn new() -> Self {
+        Self {
+            content: tests::content(),
+            rules: tests::rules(),
+            room: None,
+        }
     }
 
-    fn run(
+    fn turn_content(&self) -> TurnContent<'_> {
+        TurnContent {
+            movement: &self.content.movement,
+            appearance: &self.content.appearance,
+            movement_rules: &self.rules.movement,
+            appearance_rules: &self.rules.appearance,
+        }
+    }
+
+    fn step(
         &self,
         state: &mut player::State,
+        inputs: &Inputs,
         getaway: GetawayInputs,
-        appearance: &crate::production::AppearanceContent,
     ) -> Result<Outcome, Fault> {
-        let step = |samus, geometry| {
+        let run = |samus, world| {
             step_getaway(
                 samus,
-                (self.inputs, getaway, geometry),
+                (inputs, getaway, world),
                 (&[], &self.rules.ceres, &self.content.door_program),
-                TurnContent {
-                    movement: &self.content.movement,
-                    appearance,
-                    movement_rules: &self.rules.movement,
-                    appearance_rules: &self.rules.appearance,
-                },
+                self.turn_content(),
             )
         };
-        match self.geometry {
-            Geometry::Empty => step(state, &empty_world()),
-            Geometry::Room(room) => step(state, room),
+        match &self.room {
+            Some(room) => run(state, room),
+            None => run(state, &empty_world()),
         }
     }
 }
@@ -67,33 +68,23 @@ fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position
     her.movement.position.x = fixed(Wrapping(127), 0x8000);
     her.movement.run.speed = types::px(Wrapping(3));
     let inputs = tests::inputs(button::RIGHT);
-    let content = tests::content();
-    let rules = tests::rules();
-    let turn = GetawayTurn {
-        inputs: &inputs,
-        geometry: Geometry::Empty,
-        content: &content,
-        rules: &rules,
-    };
+    let fixture = GetawayFixture::new();
     let mut ordinary = her.clone();
-    let expected = turn.step(&mut ordinary, NO_PASS).unwrap();
+    let expected = fixture.step(&mut ordinary, &inputs, NO_PASS).unwrap();
     let arm = GetawayInputs {
         pass: Some(GetawayPass),
         ..NO_PASS
     };
-    let armed = turn.step(&mut her, arm).unwrap();
+    let armed = fixture.step(&mut her, &inputs, arm).unwrap();
     assert_eq!(armed, expected);
     assert_eq!(her.travelled.travels, armed.travelled);
     assert!(armed.travelled[Direction::Right].0 > ZERO);
     assert!(her.movement.position.x.pixel().0 >= 128);
     assert_eq!(her.movement.getaway, Getaway::Pending);
     let state = her.movement;
-    let start = GetawayTurn {
-        inputs: &tests::inputs(button::LEFT),
-        ..turn
-    }
-    .step(&mut her, NO_PASS)
-    .unwrap();
+    let start = fixture
+        .step(&mut her, &tests::inputs(button::LEFT), NO_PASS)
+        .unwrap();
     assert_eq!(her.movement.position.x, state.position.x);
     assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Right));
     assert_eq!(
@@ -108,7 +99,7 @@ fn the_pass_keeps_ordinary_travel_and_the_next_turn_reads_the_completed_position
         ..NO_PASS
     };
     ordinary.movement.request_getaway();
-    let _ = turn.step(&mut ordinary, adjusted_view).unwrap();
+    let _ = fixture.step(&mut ordinary, &inputs, adjusted_view).unwrap();
     assert_eq!(ordinary.movement.getaway, Getaway::Travelling(Side::Left));
 }
 
@@ -152,14 +143,14 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     let previous = her.movement.pose;
     let mut content = tests::content();
     content.movement = getaway_radii(previous);
-    let rules = tests::rules();
-    let turn = GetawayTurn {
-        inputs: &inputs,
-        geometry: Geometry::Room(&geometry),
-        content: &content,
-        rules: &rules,
+    let fixture = GetawayFixture {
+        content,
+        rules: tests::rules(),
+        room: Some(geometry),
     };
-    let advance = |current: &mut player::State| -> Outcome { turn.step(current, NO_PASS).unwrap() };
+    let advance = |current: &mut player::State| -> Outcome {
+        fixture.step(current, &inputs, NO_PASS).unwrap()
+    };
     let at_arm = crate::production::played::Inputs {
         held: types::Buttons::default(),
         pressed: types::Buttons::default(),
@@ -169,12 +160,7 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
         pass: Some(GetawayPass),
         ..NO_PASS
     };
-    let _ = GetawayTurn {
-        inputs: &at_arm,
-        ..turn
-    }
-    .step(&mut her, cue)
-    .unwrap();
+    let _ = fixture.step(&mut her, &at_arm, cue).unwrap();
     assert_eq!(her.movement.getaway, Getaway::Pending);
 
     let start = advance(&mut her);
@@ -207,13 +193,18 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     let mut resumed = canonical::from_bytes(&saved).unwrap();
 
     let mut adjusted = her.clone();
-    let mut adjusted_rules = rules.clone();
+    let mut adjusted_rules = fixture.rules.clone();
     adjusted_rules.movement.push.step = types::px(Wrapping(3));
-    let _ = GetawayTurn {
-        rules: &adjusted_rules,
-        ..turn
-    }
-    .step(&mut adjusted, NO_PASS)
+    let _ = step_getaway(
+        &mut adjusted,
+        (&inputs, NO_PASS, fixture.room.as_ref().unwrap()),
+        (&[], &adjusted_rules.ceres, &fixture.content.door_program),
+        TurnContent {
+            movement_rules: &adjusted_rules.movement,
+            appearance_rules: &adjusted_rules.appearance,
+            ..fixture.turn_content()
+        },
+    )
     .unwrap();
 
     let next = advance(&mut her);
@@ -250,13 +241,12 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
     her.movement.request_getaway();
     let saved = her.clone();
     let inputs = tests::inputs(button::LEFT);
-    let content = tests::content();
-    let rules = tests::rules();
+    let fixture = GetawayFixture::new();
     let figure = her.figure;
     let appearance = crate::production::AppearanceContent::new(
         vec![crate::production::FigureClip {
             figure,
-            clip: content.appearance.get(figure).unwrap().clone(),
+            clip: fixture.content.appearance.get(figure).unwrap().clone(),
         }],
         player::appearance::Paces {
             plain: player::appearance::Pace(Vec::new()),
@@ -265,18 +255,20 @@ fn a_missing_recoil_clip_leaves_the_pending_turn_and_its_appearance_intact() {
         crate::production::pulse_colours(&data::assets::samus::palettes::SamusPalettes::default()),
     )
     .unwrap();
-    let turn = GetawayTurn {
-        inputs: &inputs,
-        geometry: Geometry::Empty,
-        content: &content,
-        rules: &rules,
-    };
-    let fault = turn.run(&mut her, NO_PASS, &appearance);
+    let fault = step_getaway(
+        &mut her,
+        (&inputs, NO_PASS, &empty_world()),
+        (&[], &fixture.rules.ceres, &fixture.content.door_program),
+        TurnContent {
+            appearance: &appearance,
+            ..fixture.turn_content()
+        },
+    );
     assert!(
         matches!(fault, Err(Fault::Player(player::Unplayed::Clip(missing_figure))) if missing_figure.pose.action == Action::Recoiling)
     );
     assert_eq!(her, saved);
-    assert!(turn.step(&mut her, NO_PASS).is_ok());
+    assert!(fixture.step(&mut her, &inputs, NO_PASS).is_ok());
     assert_eq!(her.movement.getaway, Getaway::Travelling(Side::Left));
 }
 
@@ -286,15 +278,8 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
     her.movement.run.dash = fixed(Wrapping(0), 0x8000);
     her.movement.request_getaway();
     let inputs = tests::inputs(types::Buttons::default());
-    let content = tests::content();
-    let rules = tests::rules();
-    let turn = GetawayTurn {
-        inputs: &inputs,
-        geometry: Geometry::Empty,
-        content: &content,
-        rules: &rules,
-    };
-    let _ = turn.step(&mut her, NO_PASS).unwrap();
+    let fixture = GetawayFixture::new();
+    let _ = fixture.step(&mut her, &inputs, NO_PASS).unwrap();
     let x_before = her.movement.position.x;
     let mut at_block = her.clone();
     at_block.movement.position.x = fixed(Wrapping(107), 0x8000);
@@ -303,7 +288,7 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
         carry: fixed(Wrapping(2), 0x4000),
         ..NO_PASS
     };
-    let outcome = turn.step(&mut her, with_room_carry).unwrap();
+    let outcome = fixture.step(&mut her, &inputs, with_room_carry).unwrap();
 
     let right = fixed(Wrapping(1), 0x4000);
     assert_eq!(her.movement.position.x, x_before + right);
@@ -320,12 +305,13 @@ fn slowdown_precedes_signed_room_carry_and_the_move_can_reverse() {
         }
     });
     let blocked = crate::production::tests::terrain(width, cells);
-    let output = GetawayTurn {
-        geometry: Geometry::Room(&blocked),
-        ..turn
-    }
-    .step(&mut at_block, with_room_carry)
-    .unwrap();
+    let blocked_fixture = GetawayFixture {
+        room: Some(blocked),
+        ..fixture
+    };
+    let output = blocked_fixture
+        .step(&mut at_block, &inputs, with_room_carry)
+        .unwrap();
     assert_eq!(at_block.movement.position.x, fixed(Wrapping(107), u16::MAX));
     assert_eq!(at_block.movement.getaway, Getaway::Travelling(Side::Left));
     assert_eq!(output.travelled[Direction::Right].0, ZERO);
