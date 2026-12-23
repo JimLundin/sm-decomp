@@ -23,7 +23,6 @@ const TEST_RADIUS: [u8; 2] = [3, 2];
 const TEST_POSITION: [u32; 2] = [6_553_600, 13_107_200];
 const TEST_DAMAGE: u16 = 12;
 const TEST_ROOM: [u16; 2] = [4, 4];
-const TEST_SLOTS: usize = 5;
 const SUPPLIED_CASES: usize = 140;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1185,11 +1184,23 @@ fn intro_state(r: &IntroStateRecord, missile: &MissileContent) -> Result<State, 
         let IntroShot { slot, shot } = intro_shot(v)?;
         s.slots[slot] = shot;
     }
-    for v in r.puffs.iter().flatten() {
-        let IntroPuff { index, puff } = intro_puff(v, plume_frames(missile))?;
-        s.exhaust[index] = ExhaustSlot::Puff(puff);
-    }
+    restore_puffs(
+        &mut s.exhaust,
+        r.puffs.as_deref().unwrap_or_default(),
+        missile,
+    )?;
     Ok(s)
+}
+fn restore_puffs(
+    exhaust: &mut [ExhaustSlot; EXHAUST_POSITIONS],
+    records: &[PuffRecord],
+    missile: &MissileContent,
+) -> Result<(), String> {
+    for record in records {
+        let IntroPuff { index, puff } = intro_puff(record, plume_frames(missile))?;
+        exhaust[index] = ExhaustSlot::Puff(puff);
+    }
+    Ok(())
 }
 fn intro_input(r: &IntroInputRecord, mode: UpdateMode) -> UpdateInput {
     let drift = r.drift.unwrap_or(0).cast_unsigned();
@@ -1459,18 +1470,22 @@ fn shot(r: &ShotRecord) -> Result<ShotState, String> {
     }
 }
 fn state(r: &StateRecord) -> Result<State, String> {
-    let mut s = State {
+    let initial = State {
         cooldown: ShotCooldown(r.cooldown),
         count: ShotCount(r.count),
         ..empty_state()
     };
-    if r.slots.len() != TEST_SLOTS {
-        return Err("expected five slots".into());
-    }
-    for (i, v) in r.slots.iter().enumerate() {
-        s.slots[slot(i)?] = shot(v)?;
-    }
-    Ok(s)
+    let slots = match r.slots.as_slice() {
+        [slot0, slot1, slot2, slot3, slot4] => EnumMap::try_from_fn(|key| match key {
+            ShotSlot::Slot0 => shot(slot0),
+            ShotSlot::Slot1 => shot(slot1),
+            ShotSlot::Slot2 => shot(slot2),
+            ShotSlot::Slot3 => shot(slot3),
+            ShotSlot::Slot4 => shot(slot4),
+        })?,
+        _ => return Err("expected five slots".into()),
+    };
+    Ok(State { slots, ..initial })
 }
 fn empty_state() -> State {
     State::newly_created()
@@ -1501,10 +1516,7 @@ fn flying_alone(body: ShotBody) -> State {
 fn creation(r: &CreatedBefore) -> Result<CreatedAfter, String> {
     let missile = missile_content();
     let mut replaced = state(&r.state)?;
-    for v in &r.puffs {
-        let IntroPuff { index, puff } = intro_puff(v, plume_frames(&missile))?;
-        replaced.exhaust[index] = ExhaustSlot::Puff(puff);
-    }
+    restore_puffs(&mut replaced.exhaust, &r.puffs, &missile)?;
     let made = State::newly_created();
     Ok(CreatedAfter {
         state: state_value(&made),
@@ -1935,7 +1947,7 @@ fn complete(r: &UpdateBefore, rules: Rules) -> Result<UpdateAfter, String> {
 }
 fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
     let cinput = cannon(&r.cannon);
-    let mut state = State {
+    let initial = State {
         cooldown: ShotCooldown(r.cooldown),
         count: ShotCount(r.count),
         ..empty_state()
@@ -1945,17 +1957,29 @@ fn spawning(r: &SpawnBefore) -> Result<SpawnAfter, String> {
         damage: Damage::try_from(r.damage).map_err(|error| error.to_string())?,
         ..template
     };
-    for (i, d) in r.damages.into_iter().enumerate() {
-        if d != 0 {
-            state.slots[slot(i)?] = ShotState::Flying {
-                body: body(&BodyRecord {
-                    damage: Some(d),
-                    ..BodyRecord::default()
-                })?,
-                consumed: ShotConsumption::Available,
+    let [first, second, third, fourth, fifth] = r.damages;
+    let slots = initial
+        .slots
+        .try_map(|key, empty| -> Result<ShotState, String> {
+            let damage = match key {
+                ShotSlot::Slot0 => first,
+                ShotSlot::Slot1 => second,
+                ShotSlot::Slot2 => third,
+                ShotSlot::Slot3 => fourth,
+                ShotSlot::Slot4 => fifth,
             };
-        }
-    }
+            match damage {
+                0 => Ok(empty),
+                value => Ok(ShotState::Flying {
+                    body: body(&BodyRecord {
+                        damage: Some(value),
+                        ..BodyRecord::default()
+                    })?,
+                    consumed: ShotConsumption::Available,
+                }),
+            }
+        })?;
+    let mut state = State { slots, ..initial };
     update_spacing(
         &mut state.cooldown,
         UpdateMode::CannonAndShots,
