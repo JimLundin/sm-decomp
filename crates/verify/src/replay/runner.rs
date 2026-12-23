@@ -63,7 +63,12 @@ pub(crate) struct Receipt {
     digest: Vec<u8>,
 }
 
-pub(crate) struct Continuations<S>(Vec<(u64, S)>);
+struct Continuation<S> {
+    saved_cut: u64,
+    restored: S,
+}
+
+pub(crate) struct Continuations<S>(Vec<Continuation<S>>);
 
 impl<S> Continuations<S> {
     pub(crate) const fn new() -> Self {
@@ -76,9 +81,12 @@ impl<S> Continuations<S> {
         restored: S,
         mut compare: impl FnMut(u64, &mut S) -> Result<(), Outcome>,
     ) -> Result<(), Outcome> {
-        self.0.push((origin, restored));
-        for (saved_cut, continuation) in &mut self.0 {
-            compare(*saved_cut, continuation)?;
+        self.0.push(Continuation {
+            saved_cut: origin,
+            restored,
+        });
+        for continuation in &mut self.0 {
+            compare(continuation.saved_cut, &mut continuation.restored)?;
         }
         Ok(())
     }
@@ -188,7 +196,7 @@ pub(super) fn run_schedule(
         let expected = match reader.execute(&mut production, &mut actual, *cut) {
             Ok(compared) => compared,
             Err(outcome @ Outcome::Unsupported { .. }) if !checkpoints.saved.is_empty() => {
-                stop = Some((*cut, outcome));
+                stop = Some(UnsupportedBoundary { cut: *cut, outcome });
                 break;
             }
             Err(outcome) => return Err(outcome),
@@ -216,10 +224,15 @@ pub(super) fn run_schedule(
         stop.as_ref(),
         result,
     )?;
-    if let Some((_, outcome)) = stop {
-        return Err(outcome);
+    if let Some(boundary) = stop {
+        return Err(boundary.outcome);
     }
     Ok(())
+}
+
+struct UnsupportedBoundary {
+    cut: u64,
+    outcome: Outcome,
 }
 
 struct CheckpointCapture {
@@ -275,7 +288,7 @@ type JoinedCheckpoints = BTreeMap<usize, SaveWrite>;
 fn verify_checkpoints(
     proof: &mut CheckpointProof<'_, '_>,
     checkpoints: &[CutCheckpoint],
-    stop: Option<&(u64, Outcome)>,
+    stop: Option<&UnsupportedBoundary>,
     result: &mut Receipt,
 ) -> Result<(), Outcome> {
     let mut joined = JoinedCheckpoints::new();
@@ -295,7 +308,7 @@ fn verify_checkpoints(
 struct CheckpointSuffix<'a> {
     index: usize,
     checkpoints: &'a [CutCheckpoint],
-    stop: Option<&'a (u64, Outcome)>,
+    stop: Option<&'a UnsupportedBoundary>,
 }
 
 fn checkpoint_write(
@@ -335,7 +348,7 @@ fn continue_checkpoint(
         .schedule
         .iter()
         .filter(|cut| *cut > start)
-        .take_while(|cut| !matches!(suffix.stop, Some((end, _)) if *cut == end));
+        .take_while(|cut| !matches!(suffix.stop, Some(boundary) if *cut == &boundary.cut));
     let mut later = suffix
         .checkpoints
         .iter()
@@ -395,16 +408,17 @@ fn joined_checkpoint(restored: &mut Restored, checkpoint: &CutCheckpoint) -> Opt
 fn check_boundary(
     proof: &mut CheckpointProof<'_, '_>,
     restored: &mut Restored,
-    stop: Option<&(u64, Outcome)>,
+    stop: Option<&UnsupportedBoundary>,
     failed: &Outcome,
 ) -> Result<(), Outcome> {
-    let Some((cut, direct_outcome)) = stop else {
+    let Some(boundary) = stop else {
         return Ok(());
     };
-    let resumed = proof
-        .reader
-        .execute(&mut restored.production, &mut restored.actual, *cut);
-    if resumed.as_ref().err() != Some(direct_outcome)
+    let resumed =
+        proof
+            .reader
+            .execute(&mut restored.production, &mut restored.actual, boundary.cut);
+    if resumed.as_ref().err() != Some(&boundary.outcome)
         || &restored.production != proof.production
         || !restored.actual.same_retained_outputs(proof.actual)
     {
