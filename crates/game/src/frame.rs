@@ -34,7 +34,7 @@ pub(super) fn intro_press(
 }
 
 pub(super) fn scene_selection() -> Selection {
-    Selection::from_fn(|system| system == System::Scene)
+    types::set_of([System::Scene])
 }
 
 pub(super) fn check_scope(actual: Selection, expected: Selection) -> Result<(), AdmissionFault> {
@@ -827,10 +827,7 @@ impl<'a> FrameWork<'a> {
             camera: Some(frame),
             ..Borrowed::default()
         };
-        let _ = work.advance(
-            Selection::from_fn(|system| system == System::Camera),
-            borrowed,
-        )?;
+        let _ = work.advance(types::set_of([System::Camera]), borrowed)?;
         Ok(camera)
     }
 
@@ -847,12 +844,9 @@ impl<'a> FrameWork<'a> {
             progress: Some(reports),
             ..Borrowed::default()
         };
-        work.advance(
-            Selection::from_fn(|system| system == System::Progress),
-            borrowed,
-        )?
-        .progress
-        .ok_or(ProductionFault::WrongScope)
+        work.advance(types::set_of([System::Progress]), borrowed)?
+            .progress
+            .ok_or(ProductionFault::WrongScope)
     }
 
     pub(super) fn advance(

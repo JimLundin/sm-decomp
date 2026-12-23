@@ -205,7 +205,8 @@ fn opening_fault(reason: OpeningCutRefusal, recipient: OpeningRecipient, frame: 
         OpeningCutRefusal::SceneWayOut | OpeningCutRefusal::TimingCoverage
     ) && matches!(frame, FrameEnd::TwoFinished(_))
     {
-        return Fault::TwoFinished;
+        Fault::TwoFinished
+    } else {
+        Fault::Opening(reason)
     }
-    Fault::Opening(reason)
 }

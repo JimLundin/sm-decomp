@@ -332,7 +332,7 @@ fn copy_prefix(destination: &mut [u16], source: &[u16]) {
 
 fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unencodable> {
     let bindings = binding_words(profile)?;
-    copy_prefix(raw, &profile.retained.0);
+    copy_prefix(raw, profile.retained.words());
     for (offset, gear) in [(0, profile.in_use), (1, profile.owned)] {
         let [items, beams] = gear_pair(&gear);
         write(raw, offset, items);
@@ -469,7 +469,7 @@ fn decode_progress(raw: &[u8], item_count: u16, packed: &[u8]) -> Progress {
 }
 
 fn encode_progress(progress: &Progress, raw: &mut [u8]) {
-    for (out, &value) in raw.iter_mut().zip(&progress.pass_through.0) {
+    for (out, &value) in raw.iter_mut().zip(progress.pass_through.words()) {
         *out = value.to_le_bytes()[0];
     }
     for number in 0..64 {
@@ -643,7 +643,7 @@ impl Format {
         let mut old = run
             .progress
             .pass_through
-            .0
+            .words()
             .iter()
             .skip(PROGRESS.len())
             .copied()
@@ -662,7 +662,7 @@ impl Format {
             .get_mut(TAIL..)
             .unwrap_or_default()
             .iter_mut()
-            .zip(run.tail.0.iter().flat_map(|word| word.to_le_bytes()))
+            .zip(run.tail.words().iter().flat_map(|word| word.to_le_bytes()))
         {
             *out = value;
         }

@@ -266,9 +266,10 @@ impl CheckpointContent {
         if matches!(scene.stage, FlightStage::Label(cursor) if art.label.showing(cursor).is_none())
             || matches!(scene.sprites.vortex.and_then(|vortex| vortex.cursor), Some(cursor) if art.vortex.showing(cursor).is_none())
         {
-            return Err(AdmissionFault::Checkpoint(Refused));
+            Err(AdmissionFault::Checkpoint(Refused))
+        } else {
+            Ok(())
         }
-        Ok(())
     }
 }
 

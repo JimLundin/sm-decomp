@@ -217,11 +217,12 @@ fn appearance_name(appearance: beam::TrailAppearanceId) -> String {
 
 fn appearance_id<E: serde::de::Error>(name: &str) -> Result<beam::TrailAppearanceId, E> {
     if name == "cinematic-missile-exhaust" {
-        return Ok(beam::TrailAppearanceId::CinematicMissileExhaust);
+        Ok(beam::TrailAppearanceId::CinematicMissileExhaust)
+    } else {
+        name.parse::<u16>()
+            .map(|index| beam::TrailAppearanceId::PowerBeam(beam::PowerTrailId(index)))
+            .map_err(|_| E::custom("projectile trail appearance identifier"))
     }
-    name.parse::<u16>()
-        .map(|index| beam::TrailAppearanceId::PowerBeam(beam::PowerTrailId(index)))
-        .map_err(|_| E::custom("projectile trail appearance identifier"))
 }
 
 fn serialize_appearance<S: Serializer>(

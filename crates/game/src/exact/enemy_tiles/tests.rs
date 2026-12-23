@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    DoorEnemyTiles, ENEMY_SHEET_BYTES, EnemySheets, EnemyTilePatch, EnemyUploads, NmiBatch,
+    TileRef, TileSheet, VramTransfer, install_tiles,
+};
 use crate::exact::encode::display::RoomDisplay;
 use data::assets::actors::{CERES_DOOR, EnemyTileSource};
 use data::assets::art::Tile;

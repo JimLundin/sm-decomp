@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    BlockCell, BlockLook, Cell, ExposureTarget, LayerUploads, LevelUploads, LineAxis, PlacedLine,
+    TilemapPart, UploadRequests, Video, VramWord, commit_exposures, expose,
+};
 use crate::state::video::{ColumnUpload, RowUpload};
 
 fn entry(word: u16) -> Cell {

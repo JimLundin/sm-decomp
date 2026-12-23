@@ -7,9 +7,10 @@ const BEAM_WORDS: usize = data::assets::landing_site::BEAM_TILES * TILE_WORDS;
 
 fn object_words(sheet: &TileSheet, words: usize) -> Option<Vec<u16>> {
     if sheet.as_slice().len().checked_mul(TILE_WORDS)? != words || !sheet.fits_4bpp() {
-        return None;
+        None
+    } else {
+        Some(planar_words(sheet).collect())
     }
-    Some(planar_words(sheet).collect())
 }
 
 pub(crate) fn queue_beam(batch: &mut NmiBatch, sheet: &TileSheet) -> Option<()> {
