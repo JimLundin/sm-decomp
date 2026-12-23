@@ -62,28 +62,7 @@ pub fn import(rom: Lorom<'_>) -> Result<Shaft, Refused> {
         looks.map(|source| platform.array::<4>(source).map(|row| row.map(PlatformTile)));
     let platforms = [first?, second?];
 
-    let mut rotation = [RotationSample::default(); ROTATION_SAMPLES];
-    let samples = read
-        .record("shaft rotation track")
-        .records::<6>(ROTATION, ROTATION_SAMPLES)?;
-    for (
-        sample,
-        &[
-            hold_lo,
-            hold_hi,
-            cross_lo,
-            cross_hi,
-            diagonal_lo,
-            diagonal_hi,
-        ],
-    ) in rotation.iter_mut().zip(samples)
-    {
-        *sample = RotationSample {
-            hold: u16::from_le_bytes([hold_lo, hold_hi]),
-            cross: i16::from_le_bytes([cross_lo, cross_hi]),
-            diagonal: i16::from_le_bytes([diagonal_lo, diagonal_hi]),
-        };
-    }
+    let rotation = rotation(read.record("shaft rotation track"))?;
 
     Ok(Shaft {
         overlay,
@@ -92,6 +71,26 @@ pub fn import(rom: Lorom<'_>) -> Result<Shaft, Refused> {
         platform: platforms,
         rotation,
     })
+}
+
+fn rotation(read: Reader<'_>) -> Result<[RotationSample; ROTATION_SAMPLES], Refused> {
+    let records = read.records::<6>(ROTATION, ROTATION_SAMPLES)?;
+    let samples: &[[u8; 6]; ROTATION_SAMPLES] =
+        records.try_into().map_err(|_| read.refused(Why::Layout))?;
+    Ok(samples.map(
+        |[
+            hold_lo,
+            hold_hi,
+            cross_lo,
+            cross_hi,
+            diagonal_lo,
+            diagonal_hi,
+        ]| RotationSample {
+            hold: u16::from_le_bytes([hold_lo, hold_hi]),
+            cross: i16::from_le_bytes([cross_lo, cross_hi]),
+            diagonal: i16::from_le_bytes([diagonal_lo, diagonal_hi]),
+        },
+    ))
 }
 
 fn overlays(rom: Lorom<'_>) -> Result<[(FigureId, SpriteFigure); 2], Refused> {
