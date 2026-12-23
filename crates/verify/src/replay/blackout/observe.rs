@@ -43,15 +43,29 @@ impl SceneStage {
     }
 }
 
-fn phase_and_wait(phase: BlackoutPhase) -> (SceneStage, u16) {
-    match phase {
-        BlackoutPhase::Shaft => (SceneStage::Shaft, 0),
-        BlackoutPhase::Hold(left) => (SceneStage::Hold, u16::from(left.get())),
-        BlackoutPhase::Fade => (SceneStage::Fade, 0),
-        BlackoutPhase::AwaitBlank => (SceneStage::AwaitBlank, 0),
-        BlackoutPhase::Saving(_) => (SceneStage::Saving, 0),
-        BlackoutPhase::Explosion(_) => (SceneStage::Explosion, 0),
-        BlackoutPhase::Dispatched(_) => (SceneStage::Dispatched, 0),
+struct PhaseReading {
+    stage: SceneStage,
+    wait: u16,
+}
+
+impl PhaseReading {
+    fn carried(phase: BlackoutPhase) -> Self {
+        match phase {
+            BlackoutPhase::Shaft => Self::immediate(SceneStage::Shaft),
+            BlackoutPhase::Hold(left) => Self {
+                stage: SceneStage::Hold,
+                wait: u16::from(left.get()),
+            },
+            BlackoutPhase::Fade => Self::immediate(SceneStage::Fade),
+            BlackoutPhase::AwaitBlank => Self::immediate(SceneStage::AwaitBlank),
+            BlackoutPhase::Saving(_) => Self::immediate(SceneStage::Saving),
+            BlackoutPhase::Explosion(_) => Self::immediate(SceneStage::Explosion),
+            BlackoutPhase::Dispatched(_) => Self::immediate(SceneStage::Dispatched),
+        }
+    }
+
+    const fn immediate(stage: SceneStage) -> Self {
+        Self { stage, wait: 0 }
     }
 }
 
@@ -130,7 +144,10 @@ pub(crate) fn live_scene(
         33 => SceneStage::AwaitBlank,
         _ => return Err(data_failure(Some(r.index), "live blackout phase")),
     };
-    let (carried_phase, wait) = phase_and_wait(scene.phase);
+    let PhaseReading {
+        stage: carried_phase,
+        wait,
+    } = PhaseReading::carried(scene.phase);
     for (name, observed, carried) in [
         (
             "phase",
@@ -325,7 +342,7 @@ pub(crate) fn actual(
         .ok_or_else(|| data_failure(None, "blackout frame clock"))?;
     let o = &state.owners;
     let scene = &o.scene;
-    let (phase, wait) = phase_and_wait(scene.phase);
+    let PhaseReading { stage: phase, wait } = PhaseReading::carried(scene.phase);
     let regs = &video.committed;
     let shape = encode(
         "blackout.scene",
