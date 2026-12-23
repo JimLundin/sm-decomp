@@ -3,10 +3,10 @@ use player::pose::{Body, Pose};
 use sound::frame::{EffectCadence, FrameCadence, TurnCount};
 use sound::{
     Content, CueAllowance, CueId, EffectBank, EffectBankRow, EffectClip, EffectOccasion,
-    EffectPartContent, EffectPitch, EffectSpan, EffectTurns, GroupState, Loudness, MusicEvent,
-    MusicTurns, MusicalPitch, OfferCurrent, PitchOffset, Playback, ReleaseMemory, Request,
-    ResidentMusicReply, SenderCheckpoint, SongMix, SongState, SoundGroup, State, TimbreId,
-    TrackContent, TrackPosition, TrackState,
+    EffectPartContent, EffectPitch, EffectSpan, EffectTurns, EffectVoiceId, GroupState, LivePart,
+    Loudness, MusicEvent, MusicTurns, MusicalPitch, OfferCurrent, PartState, PitchOffset, Playback,
+    ReleaseMemory, Request, ResidentMusicReply, SenderCheckpoint, SongMix, SongState, SoundGroup,
+    State, TimbreId, TrackContent, TrackPosition, TrackState,
 };
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroU8;
@@ -171,6 +171,28 @@ pub(in crate::production) fn song(master: u16) -> SongState {
     }
 }
 
+fn saved_action(pitch: EffectPitch) -> GroupState {
+    let cue = CueId::Beam;
+    let request = Request::Cue(cue);
+    GroupState {
+        history: Vec::from([ReleaseMemory::Active(NonZeroU8::MIN)]),
+        handled: request,
+        staged: request,
+        reply: request,
+        playback: Playback::Active {
+            cue,
+            parts: Vec::from([PartState::Live(LivePart {
+                voice: EffectVoiceId::V7,
+                cursor: 1,
+                instruction: 1,
+                pitch,
+                fraction: 0,
+                motion: None,
+            })]),
+        },
+    }
+}
+
 fn group(parts: usize) -> GroupState {
     GroupState {
         history: vec![ReleaseMemory::Inactive; parts],
@@ -182,13 +204,24 @@ fn group(parts: usize) -> GroupState {
 }
 
 pub(in crate::production) fn transport() -> State {
+    transport_with_action(SenderCheckpoint::new(OfferCurrent::ENABLED), None)
+}
+
+pub(crate) fn transport_with_action(
+    sender: SenderCheckpoint,
+    action: Option<EffectPitch>,
+) -> State {
     let reply = ResidentMusicReply {
         identity: "invented arrangement".into(),
         original_byte: 42,
     };
     State {
-        sender: SenderCheckpoint::new(OfferCurrent::ENABLED),
-        groups: enum_map::enum_map! { SoundGroup::Action => group(1), SoundGroup::Ambient => group(1), SoundGroup::Contact => group(2) },
+        sender,
+        groups: enum_map::enum_map! {
+            SoundGroup::Action => match action { Some(pitch) => saved_action(pitch), None => group(1) },
+            SoundGroup::Ambient => group(1),
+            SoundGroup::Contact => group(2),
+        },
         song: song(1000),
         music_reply: reply.clone(),
         resident_music_reply: reply,

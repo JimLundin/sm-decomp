@@ -1,10 +1,9 @@
 use super::{AdmissionFault, Production, fixtures};
 use crate::production::audio::Content;
 use sound::{
-    CueId, EchoWrites, EffectPitch, EffectVoiceId, LivePart, MusicalPitch, PartState, Playback,
-    ReleaseMemory, Request, SoundGroup, State,
+    CueId, EchoWrites, EffectPitch, MusicalPitch, OfferCurrent, Request, SenderCheckpoint,
+    SoundGroup, State,
 };
-use std::num::NonZeroU8;
 
 fn music_history(pitch: u8) -> State {
     let mut state = fixtures::transport();
@@ -13,28 +12,11 @@ fn music_history(pitch: u8) -> State {
 }
 
 fn effect_history(pitch: u8) -> State {
-    let mut state = fixtures::transport();
-    let group = SoundGroup::Action;
     let cue = CueId::Beam;
     let request = Request::Cue(cue);
-    let saved = &mut state.groups[group];
-    saved.history[0] = ReleaseMemory::Active(NonZeroU8::MIN);
-    saved.handled = request;
-    saved.staged = request;
-    saved.reply = request;
-    saved.playback = Playback::Active {
-        cue,
-        parts: vec![PartState::Live(LivePart {
-            voice: EffectVoiceId::V7,
-            cursor: 1,
-            instruction: 1,
-            pitch: EffectPitch::new(pitch).unwrap(),
-            fraction: 0,
-            motion: None,
-        })],
-    };
-    state.sender.request_lines[group] = request;
-    state
+    let mut sender = SenderCheckpoint::new(OfferCurrent::ENABLED);
+    sender.request_lines[SoundGroup::Action] = request;
+    fixtures::transport_with_action(sender, Some(EffectPitch::new(pitch).unwrap()))
 }
 
 fn admit(state: State, content: Content) -> Production {
