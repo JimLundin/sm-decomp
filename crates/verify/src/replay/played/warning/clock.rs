@@ -101,7 +101,10 @@ fn project(
 ) -> Result<Vec<Observation>, Outcome> {
     let scene = SpritePicture::published(image, display)?;
     let mut art = Vec::new();
-    let mut colours = Vec::new();
+    let mut colours = match phase {
+        Drawing::Prepared => None,
+        Drawing::Published => Some(Vec::new()),
+    };
     for &at in slots {
         let slot = at..at.strict_add(1);
         let drawing = scene.drawing(slot.clone(), vram)?;
@@ -109,18 +112,18 @@ fn project(
             continue;
         }
         art.extend(drawing);
-        if matches!(phase, Drawing::Published) {
-            colours.extend(scene.colours(slot, vram, cgram)?);
+        if let Some(palette) = &mut colours {
+            palette.extend(scene.colours(slot, vram, cgram)?);
         }
     }
     let mut fields = vec![Observation {
         field: phase.field().into(),
         bytes: art,
     }];
-    if matches!(phase, Drawing::Published) {
+    if let Some(observed) = colours {
         fields.push(Observation {
             field: "ridley.warning.clock.colours".into(),
-            bytes: colours,
+            bytes: observed,
         });
     }
     Ok(fields)
