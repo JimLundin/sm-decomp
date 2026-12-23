@@ -57,7 +57,13 @@ fn position(wram: &[u8], slot: u16) -> Result<Pair<types::Px>, Outcome> {
     })
 }
 
-fn pad(wram: &[u8], slot: u16) -> Result<(Pad, Option<AlternatingLook>), Outcome> {
+#[derive(serde::Serialize)]
+struct RecordedPad {
+    pad: Pad,
+    look: Option<AlternatingLook>,
+}
+
+fn pad(wram: &[u8], slot: u16) -> Result<RecordedPad, Outcome> {
     let wait = PadWait::new(word(wram, TIMER.wrapping_add(slot))?)
         .ok_or_else(|| unsupported("Ceres pad's wait past the longest"))?;
     let at = match word(wram, INSTRUCTION.wrapping_add(slot))? {
@@ -77,8 +83,8 @@ fn pad(wram: &[u8], slot: u16) -> Result<(Pad, Option<AlternatingLook>), Outcome
     }
     let hold = Frames::new(word(wram, HOLD.wrapping_add(slot))?)
         .ok_or_else(|| unsupported("Ceres pad's picture hold"))?;
-    Ok((
-        Pad {
+    Ok(RecordedPad {
+        pad: Pad {
             wait,
             position: position(wram, slot)?,
             cursor: Cursor {
@@ -88,11 +94,11 @@ fn pad(wram: &[u8], slot: u16) -> Result<(Pad, Option<AlternatingLook>), Outcome
             },
         },
         look,
-    ))
+    })
 }
 
 pub(crate) fn pad_and_cover(wram: &[u8], program: &PadProgram) -> Result<PadAndCover, Outcome> {
-    let (state, look) = read(wram, ElevatorAtStart::Unlocked)?;
+    let ShaftReading { state, look } = read(wram, ElevatorAtStart::Unlocked)?;
     if !state.admitted_by(program) || shown(&state, program) != look {
         Err(unsupported("Ceres pad's imported picture"))
     } else {
@@ -100,21 +106,26 @@ pub(crate) fn pad_and_cover(wram: &[u8], program: &PadProgram) -> Result<PadAndC
     }
 }
 
-fn read(
-    wram: &[u8],
-    elevator: ElevatorAtStart,
-) -> Result<(PadAndCover, Option<AlternatingLook>), Outcome> {
-    let (pad, look) = slot(wram, PAD)?
-        .map(|slot| pad(wram, slot))
-        .transpose()?
-        .unzip();
+struct ShaftReading {
+    state: PadAndCover,
+    look: Option<AlternatingLook>,
+}
+
+fn read(wram: &[u8], elevator: ElevatorAtStart) -> Result<ShaftReading, Outcome> {
+    let recorded_pad = slot(wram, PAD)?.map(|slot| pad(wram, slot)).transpose()?;
     let cover = slot(wram, COVER)?
         .map(|slot| position(wram, slot).map(|position| Cover { position }))
         .transpose()?;
     if (word(wram, SAMUS_NEW_STATE_HANDLER)? == HELD_HANDLER)
-        == (pad.is_some() || elevator.is_locked())
+        == (recorded_pad.is_some() || elevator.is_locked())
     {
-        Ok((PadAndCover { pad, cover }, look.flatten()))
+        Ok(ShaftReading {
+            look: recorded_pad.as_ref().and_then(|reading| reading.look),
+            state: PadAndCover {
+                pad: recorded_pad.map(|reading| reading.pad),
+                cover,
+            },
+        })
     } else {
         Err(unsupported(
             "her lock without the Ceres pad, or the pad without her lock",
@@ -126,7 +137,7 @@ pub(crate) fn expected(
     wram: &[u8],
     elevator: ElevatorAtStart,
 ) -> Result<[Observation; 2], Outcome> {
-    let (state, look) = read(wram, elevator)?;
+    let ShaftReading { state, look } = read(wram, elevator)?;
     observations(&state, look)
 }
 
@@ -152,7 +163,7 @@ fn observations(
     state: &PadAndCover,
     look: Option<AlternatingLook>,
 ) -> Result<[Observation; 2], Outcome> {
-    let picture = state.pad.map(|pad| (pad, look));
+    let picture = state.pad.map(|pad| RecordedPad { pad, look });
     Ok([
         Observation::encoded("shaft.pad", &picture)?,
         Observation::encoded("shaft.cover", &state.cover)?,
