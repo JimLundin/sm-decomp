@@ -223,6 +223,48 @@ struct Observed {
     random: Option<u16>,
 }
 
+struct VentPosition {
+    phase: PhaseName,
+    hold: u16,
+    row: Option<usize>,
+    figure: Option<PuffFigure>,
+}
+
+impl VentPosition {
+    fn observing(vent: &Vent, programs: &VentPrograms) -> Self {
+        match vent.phase {
+            VentPhase::Placed(wait) => Self::waiting(PhaseName::Placed, u16::from(wait.runs())),
+            VentPhase::AwaitingFirstPuff(wait) => {
+                Self::waiting(PhaseName::Waiting, u16::from(wait.runs()))
+            }
+            VentPhase::Playing(cursor) => {
+                Self::drawing(programs[vent.facing].picture(cursor).unwrap())
+            }
+        }
+    }
+
+    const fn waiting(phase: PhaseName, hold: u16) -> Self {
+        Self {
+            phase,
+            hold,
+            row: None,
+            figure: None,
+        }
+    }
+
+    fn drawing(picture: VentPicture) -> Self {
+        match picture {
+            VentPicture::Puff { row, figure, hold } => Self {
+                phase: PhaseName::Puffing,
+                hold: hold.get(),
+                row: Some(row),
+                figure: Some(figure),
+            },
+            VentPicture::Rest { hold } => Self::waiting(PhaseName::Resting, hold.get()),
+        }
+    }
+}
+
 impl Observed {
     fn new(actor: &RoomActor, programs: &VentPrograms, participation: Opportunity) -> Self {
         let (vent, clock, offset) = match actor {
@@ -233,18 +275,12 @@ impl Observed {
             }
             RoomActor::Door(_) => panic!("the slot holds a vent"),
         };
-        let (phase, hold, row, figure) = match vent.phase {
-            VentPhase::Placed(wait) => (PhaseName::Placed, u16::from(wait.runs()), None, None),
-            VentPhase::AwaitingFirstPuff(wait) => {
-                (PhaseName::Waiting, u16::from(wait.runs()), None, None)
-            }
-            VentPhase::Playing(cursor) => match programs[vent.facing].picture(cursor).unwrap() {
-                VentPicture::Puff { row, figure, hold } => {
-                    (PhaseName::Puffing, hold.get(), Some(row), Some(figure))
-                }
-                VentPicture::Rest { hold } => (PhaseName::Resting, hold.get(), None, None),
-            },
-        };
+        let VentPosition {
+            phase,
+            hold,
+            row,
+            figure,
+        } = VentPosition::observing(vent, programs);
         Self {
             phase,
             hold,
@@ -296,6 +332,22 @@ struct Room {
     at: Slot,
     rotation: Option<ShaftRotation>,
     random: RandomNumber,
+}
+
+#[derive(Clone, Copy)]
+struct OfferedVent {
+    vent: Vent,
+    participation: Participation,
+}
+
+struct StationDraw<'a> {
+    frame: &'a ActorsFrame,
+    overlay: Option<OverlayTurn>,
+}
+
+struct VentDraw {
+    camera: Pair<Px>,
+    offered: OfferedVent,
 }
 
 impl Room {
@@ -395,9 +447,11 @@ impl Room {
                     && row.view.is_none()
             );
             self.replace(replacement);
-            let mut observed = Observed::new(self.vent(), &content.programs, Opportunity::Placed);
-            observed.random = Some(self.random.0);
-            return observed;
+            let placed = Observed::new(self.vent(), &content.programs, Opportunity::Placed);
+            return Observed {
+                random: Some(self.random.0),
+                ..placed
+            };
         }
         let camera = point(row.camera.unwrap());
         if row.advance == Some(ProgramAdvance::Skipped) {
@@ -462,42 +516,53 @@ impl Room {
             .iter()
             .find(|turn| turn.at == self.at)
             .unwrap();
-        let (vent, participation) = match *self.vent() {
-            RoomActor::Vent(vent) => (
+        let offered = match *self.vent() {
+            RoomActor::Vent(vent) => OfferedVent {
                 vent,
-                if vent.in_view(camera) {
+                participation: if vent.in_view(camera) {
                     Participation::Ran
                 } else {
                     Participation::Skipped
                 },
-            ),
-            RoomActor::MountedVent(mounted) => (
-                mounted.vent,
-                turn.vent().unwrap().mounted().unwrap().participation(),
-            ),
+            },
+            RoomActor::MountedVent(mounted) => OfferedVent {
+                vent: mounted.vent,
+                participation: turn.vent().unwrap().mounted().unwrap().participation(),
+            },
             RoomActor::Door(_) => panic!("the slot holds a vent"),
         };
-        let mut observed = Observed::new(
+        let before_draw = Observed::new(
             self.vent(),
             &content.programs,
-            match participation {
+            match offered.participation {
                 Participation::Ran => Opportunity::Ran,
                 Participation::Skipped => Opportunity::Skipped,
             },
         );
-        observed.hit = station.steam_hit(&self.actors).map(hit_row);
-        if let Some(request) =
-            self.draw((&station, overlay), (camera, vent, participation), content)
-        {
-            observed.add_draw(request, &vent, content);
+        let mut observed = Observed {
+            hit: station.steam_hit(&self.actors).map(hit_row),
+            ..before_draw
+        };
+        if let Some(request) = self.draw(
+            StationDraw {
+                frame: &station,
+                overlay,
+            },
+            VentDraw { camera, offered },
+            content,
+        ) {
+            observed.add_draw(request, &offered.vent, content);
         }
         observed
     }
 
     fn draw<'content>(
         &mut self,
-        (station, overlay): (&ActorsFrame, Option<OverlayTurn>),
-        (camera, vent, participation): (Pair<Px>, Vent, Participation),
+        StationDraw {
+            frame: station,
+            overlay,
+        }: StationDraw<'_>,
+        VentDraw { camera, offered }: VentDraw,
         content: &'content VentContent,
     ) -> Option<SpriteDrawRequest<'content>> {
         if let Some(shown) = overlay {
@@ -518,11 +583,11 @@ impl Room {
                 .into_iter()
                 .find(|(at, _)| *at == self.at)
                 .map(|(_, request)| request)
-        } else if participation == Participation::Ran {
-            let [x, y] =
-                crate::point_row(vent.position).map(|axis| i16::from_le_bytes(axis.to_le_bytes()));
+        } else if offered.participation == Participation::Ran {
+            let [x, y] = crate::point_row(offered.vent.position)
+                .map(|axis| i16::from_le_bytes(axis.to_le_bytes()));
             let origin = Pair { x, y };
-            vent.draw(content, origin, VENT_STYLE)
+            offered.vent.draw(content, origin, VENT_STYLE)
         } else {
             None
         }

@@ -184,7 +184,14 @@ struct OccupiedSlot {
     remaining: Option<Frames>,
 }
 
-type ProjectedSlot = (usize, BurstKind, RoomPoint, Option<usize>, Option<Frames>);
+#[derive(Debug, PartialEq, Eq)]
+struct ProjectedSlot {
+    slot: usize,
+    kind: BurstKind,
+    centre: RoomPoint,
+    frame: Option<usize>,
+    remaining: Option<Frames>,
+}
 
 fn projected(pool: &EffectSlots) -> Vec<ProjectedSlot> {
     pool.places()
@@ -192,17 +199,17 @@ fn projected(pool: &EffectSlots) -> Vec<ProjectedSlot> {
         .enumerate()
         .filter_map(|(slot, effect)| {
             let active_effect = (*effect)?;
-            let shown = match active_effect.cursor.at {
+            let frame = match active_effect.cursor.at {
                 At::Before(_) => None,
-                At::On(step) => Some((step.0, active_effect.cursor.hold)),
+                At::On(StepIndex(index)) => Some(index),
             };
-            Some((
+            Some(ProjectedSlot {
                 slot,
-                active_effect.burst.kind,
-                active_effect.burst.centre,
-                shown.map(|(frame, _)| frame),
-                shown.map(|(_, hold)| hold),
-            ))
+                kind: active_effect.burst.kind,
+                centre: active_effect.burst.centre,
+                frame,
+                remaining: frame.map(|_| active_effect.cursor.hold),
+            })
         })
         .collect()
 }
@@ -210,17 +217,15 @@ fn projected(pool: &EffectSlots) -> Vec<ProjectedSlot> {
 fn expected_slots(rows: &[OccupiedSlot]) -> Vec<ProjectedSlot> {
     let mut ordered_rows: Vec<_> = rows
         .iter()
-        .map(|row| {
-            (
-                row.slot,
-                row.kind.into(),
-                point(row.centre),
-                row.frame,
-                row.remaining,
-            )
+        .map(|row| ProjectedSlot {
+            slot: row.slot,
+            kind: row.kind.into(),
+            centre: point(row.centre),
+            frame: row.frame,
+            remaining: row.remaining,
         })
         .collect();
-    ordered_rows.sort_by_key(|row| row.0);
+    ordered_rows.sort_by_key(|row| row.slot);
     ordered_rows
 }
 
