@@ -1,6 +1,7 @@
 #![cfg(not(doctest))]
 
 use serde::{Deserialize, Serialize};
+use types::bounded::add_words;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RandomNumber(pub u16);
@@ -12,11 +13,10 @@ pub struct RandomSequence {
 }
 
 const POWER_ON_NUMBER: RandomNumber = RandomNumber(97);
-const DIGIT_BASE: u32 = 256;
-const MULTIPLIER: u32 = 5;
-const HIGH_DIGIT_BIAS: u32 = 1;
-const FINAL_BIAS: u32 = 17;
-const SEQUENCE_MODULUS: u32 = 65_536;
+const DIGIT_BASE: u16 = 256;
+const MULTIPLIER: u16 = 5;
+const HIGH_DIGIT_BIAS: u16 = DIGIT_BASE;
+const FINAL_BIAS: u16 = 17;
 
 #[must_use]
 pub const fn power_on_random_reset() -> RandomSequence {
@@ -28,17 +28,14 @@ pub const fn power_on_random_reset() -> RandomSequence {
 impl RandomNumber {
     fn next(self) -> Self {
         let [low, high] = self.0.to_le_bytes();
-        let low_product = u32::from(low).wrapping_mul(MULTIPLIER);
-        let high_product = u32::from(high).wrapping_mul(MULTIPLIER) % DIGIT_BASE;
-        let biased = low_product.wrapping_add(
-            high_product
-                .wrapping_add(HIGH_DIGIT_BIAS)
-                .wrapping_mul(DIGIT_BASE),
+        let low_product = u16::from(low).strict_mul(MULTIPLIER);
+        let high_product = u16::from(high).strict_mul(MULTIPLIER) % DIGIT_BASE;
+        let biased = add_words(
+            high_product.strict_mul(DIGIT_BASE),
+            low_product.strict_add(HIGH_DIGIT_BIAS),
         );
-        let carry = biased / SEQUENCE_MODULUS;
-        let drawn = biased.wrapping_add(FINAL_BIAS).wrapping_add(carry);
-        let [drawn_low, drawn_high, ..] = drawn.to_le_bytes();
-        Self(u16::from_le_bytes([drawn_low, drawn_high]))
+        let final_bias = FINAL_BIAS.strict_add(biased.carry.bit());
+        Self(add_words(biased.value.get(), final_bias).value.get())
     }
 }
 
