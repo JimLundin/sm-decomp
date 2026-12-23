@@ -97,17 +97,22 @@ pub(crate) fn fade(palettes: &mut Palettes, t: FadeTime, steps: u8) {
 const CHANNEL_SCALE: Wrapping<u16> = Wrapping(256);
 
 fn faded(now: Colour, goal: Colour, left: NonZeroU16) -> Colour {
-    let mut channels = now.channels();
-    for (channel, target) in channels.iter_mut().zip(goal.channels()) {
+    let blend = |channel: u16, target| {
         let share = Wrapping((Wrapping(channel.abs_diff(target)) * CHANNEL_SCALE).0 / left);
-        let scaled = Wrapping(*channel) * CHANNEL_SCALE;
-        let sum = if target < *channel {
+        let scaled = Wrapping(channel) * CHANNEL_SCALE;
+        let sum = if target < channel {
             scaled - share
         } else {
             scaled + share
         };
         let [high, _] = sum.0.to_be_bytes();
-        *channel = u16::from(high);
-    }
-    Colour::from_channels(channels)
+        u16::from(high)
+    };
+    let [red, green, blue] = now.channels();
+    let [goal_red, goal_green, goal_blue] = goal.channels();
+    Colour::from_channels([
+        blend(red, goal_red),
+        blend(green, goal_green),
+        blend(blue, goal_blue),
+    ])
 }
