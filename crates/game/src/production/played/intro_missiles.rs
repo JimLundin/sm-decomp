@@ -176,12 +176,19 @@ impl Prepared {
         state: &mut projectiles::State,
         owners: &mut Owners<'_>,
     ) -> Result<projectiles::IntroFightUpdate, Fault> {
-        let mut stock = *owners.stock;
-        let mut selection = *owners.selection;
-        let mut protection = *owners.protection;
+        let mut supplies = Supply {
+            stock: *owners.stock,
+            selection: *owners.selection,
+            protection: *owners.protection,
+        };
         for report in &self.output.events {
-            apply_supply(report, &mut stock, &mut selection, &mut protection)?;
+            supplies.apply(report)?;
         }
+        let Supply {
+            stock,
+            selection,
+            protection,
+        } = supplies;
         *owners.stock = stock;
         *owners.selection = selection;
         *owners.protection = protection;
@@ -190,25 +197,28 @@ impl Prepared {
     }
 }
 
-fn apply_supply(
-    report: &projectiles::Event,
-    stock: &mut Stock,
-    selection: &mut Selection,
-    protection: &mut u16,
-) -> Result<(), Fault> {
-    match report {
-        projectiles::Event::MissileDebit => {
-            *stock = stock.spent_one().ok_or(Fault::Applicability)?;
+struct Supply {
+    stock: Stock,
+    selection: Selection,
+    protection: u16,
+}
+
+impl Supply {
+    fn apply(&mut self, event: &projectiles::Event) -> Result<(), Fault> {
+        match event {
+            projectiles::Event::MissileDebit => {
+                self.stock = self.stock.spent_one().ok_or(Fault::Applicability)?;
+            }
+            projectiles::Event::ClearSelection => self.selection = Selection::None,
+            projectiles::Event::Protection(hold) => self.protection = hold.0,
+            projectiles::Event::PendingAimConsumed
+            | projectiles::Event::PuffRequest { .. }
+            | projectiles::Event::Trail { .. }
+            | projectiles::Event::FireSound { .. }
+            | projectiles::Event::ImpactSound { .. } => {}
         }
-        projectiles::Event::ClearSelection => *selection = Selection::None,
-        projectiles::Event::Protection(hold) => *protection = hold.0,
-        projectiles::Event::PendingAimConsumed
-        | projectiles::Event::PuffRequest { .. }
-        | projectiles::Event::Trail { .. }
-        | projectiles::Event::FireSound { .. }
-        | projectiles::Event::ImpactSound { .. } => {}
+        Ok(())
     }
-    Ok(())
 }
 
 pub fn hit(state: &mut projectiles::State, slot: projectiles::ShotSlot, content: &Content) -> bool {
