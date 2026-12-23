@@ -1,7 +1,7 @@
 use serde::de::IntoDeserializer;
 use serde::de::value::Error;
 
-use super::{Bounded, OutOfRange, byte_index, num, word_index};
+use super::{Bounded, Carry, OutOfRange, add_words, byte_index, num, word_index};
 
 type Byte = Bounded<u8, 0, 255>;
 type Word = Bounded<u16, 0, 65_535>;
@@ -29,6 +29,39 @@ fn a_word_holds_0_to_65535() {
     assert_eq!(Word::new(0).map(Word::get), Some(0));
     assert_eq!(Word::new(u16::MAX).map(Word::get), Some(u16::MAX));
     assert_eq!(Word::HIGHEST.get(), u16::MAX);
+}
+
+#[test]
+fn addition_carries_at_the_declared_limit() {
+    type Digit = Bounded<u16, 0, 9>;
+    let four = Digit::constant::<4>();
+    let five = Digit::constant::<5>();
+    let six = Digit::constant::<6>();
+    let last = four.add_with_overflow(five);
+    assert_eq!(last.value, Digit::HIGHEST);
+    assert_eq!(last.carry, Carry::Clear);
+    let next = four.add_with_overflow(six);
+    assert_eq!(next.value, Digit::LOWEST);
+    assert_eq!(next.carry, Carry::Set);
+    let twice = Digit::HIGHEST.add_with_overflow(Digit::HIGHEST);
+    assert_eq!(twice.value.get(), 8);
+    assert_eq!(twice.carry, Carry::Set);
+}
+
+#[test]
+fn word_addition_keeps_the_remainder_and_the_carry() {
+    let zero = add_words(0, 0);
+    assert_eq!(zero.value, Word::LOWEST);
+    assert_eq!(zero.carry, Carry::Clear);
+    for left in 1..=u16::MAX {
+        let last = u16::MAX.strict_sub(left);
+        for right in [0, last, last.strict_add(1), u16::MAX] {
+            let total = u32::from(left).strict_add(u32::from(right));
+            let actual = add_words(left, right);
+            assert_eq!(u32::from(actual.value.get()), total % 65_536);
+            assert_eq!(u32::from(actual.carry.bit()), total / 65_536);
+        }
+    }
 }
 
 #[test]

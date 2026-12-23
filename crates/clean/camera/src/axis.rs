@@ -1,5 +1,6 @@
 use core::num::Wrapping;
 
+use types::bounded::add_words;
 use types::{Fixed, Pair, Parts, Position, Px, ScreenKind, fixed};
 
 use crate::follow::{Going, Move, before, chase, exceeds, max_by_before, min_by_exceeds, speed};
@@ -156,9 +157,12 @@ impl<'a> Line<'a> {
         }
     }
 
-    fn push_ahead(&self, p: Px) -> Px {
-        let (sum, carried) = p.0.overflowing_add(self.whole.0);
-        Wrapping(sum) + Wrapping(u16::from(carried)) + self.rules.push
+    const fn push_ahead(&self, Wrapping(position): Px) -> Px {
+        let Wrapping(whole) = self.whole;
+        let Wrapping(push) = self.rules.push;
+        let moved = add_words(position, whole);
+        let advanced = add_words(moved.value.get(), moved.carry.bit());
+        Wrapping(add_words(advanced.value.get(), push).value.get())
     }
 
     fn push_back(&self, p: Px) -> Px {

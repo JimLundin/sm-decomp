@@ -3,7 +3,7 @@ use render::sprite::{
     SpriteActorDepth, SpriteClip, SpriteColourRow, SpriteColours, SpriteDrawRequest, SpriteFigure,
     SpriteLayer, SpriteSpan,
 };
-use types::bounded::Bounded;
+use types::bounded::{Bounded, add_words};
 use types::bounded_quantity;
 use types::{Pair, Px};
 
@@ -251,9 +251,10 @@ const fn shaken(place: Pair<i16>, shake: BodyShake) -> (Pair<i16>, BodyShakeFram
 
 fn part_origin(body: Pair<i16>, offset: Pair<i16>) -> Option<Pair<i16>> {
     fn admitted(body: i16, offset: i16) -> Option<i16> {
-        let (sum, carry) = body.cast_unsigned().overflowing_add(offset.cast_unsigned());
-        let origin = sum.cast_signed();
-        if PARTS_WINDOW.contains(&i32::from(origin).strict_add(i32::from(carry))) {
+        let sum = add_words(body.cast_unsigned(), offset.cast_unsigned());
+        let origin = sum.value.get().cast_signed();
+        let tested = i32::from(origin).strict_add(i32::from(sum.carry.bit()));
+        if PARTS_WINDOW.contains(&tested) {
             Some(origin)
         } else {
             None

@@ -259,7 +259,52 @@ impl<const MIN: u16, const MAX: u16> Bounded<u16, MIN, MAX> {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Carry {
+    Clear,
+    Set,
+}
+
+impl Carry {
+    #[must_use]
+    pub const fn bit(self) -> u16 {
+        match self {
+            Self::Clear => 0,
+            Self::Set => 1,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sum<const MAX: u16> {
+    pub value: Bounded<u16, 0, MAX>,
+    pub carry: Carry,
+}
+
+const WORD_MAX: u16 = u16::MAX;
+
+#[must_use]
+pub const fn add_words(left: u16, right: u16) -> Sum<WORD_MAX> {
+    Bounded(left).add_with_overflow(Bounded(right))
+}
+
 impl<const MAX: u16> Bounded<u16, 0, MAX> {
+    #[must_use]
+    pub const fn add_with_overflow(self, other: Self) -> Sum<MAX> {
+        let remaining = MAX.strict_sub(self.get());
+        if other.get() > remaining {
+            Sum {
+                value: Self(other.get().strict_sub(remaining).strict_sub(1)),
+                carry: Carry::Set,
+            }
+        } else {
+            Sum {
+                value: Self(self.get().strict_add(other.get())),
+                carry: Carry::Clear,
+            }
+        }
+    }
+
     #[must_use]
     pub fn from_byte(number: u8) -> Self {
         const { assert!(MAX >= u16::from_le_bytes([u8::MAX, 0])) };
