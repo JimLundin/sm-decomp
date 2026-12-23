@@ -7,7 +7,7 @@ use data::spritemap::SpriteAttributes;
 use hud::CountdownContribution;
 use player::appearance::BodyDraw;
 use render::budget::Placing as Budget;
-use render::budget::{Placement, Rules, SettingIndex, SlotIndex, SlotsUsed};
+use render::budget::{Draw, Placement, Rules, SettingIndex, SlotIndex, SlotsUsed};
 use render::sprite::{
     self, SpriteContribution, SpriteContributionRefused, SpriteDrawRequest, SpriteFigure,
     SpriteFrame, SpriteFrameOrder, SpriteLayer, SpritePlacedPiece,
@@ -43,6 +43,26 @@ fn clear_high_oam_slots(oam: &mut Oam, slots: Range<usize>) {
         if let Some(high) = oam.high.get_mut(index / 4) {
             *high &= !(3 << ((index % 4).wrapping_mul(2)));
         }
+    }
+}
+
+struct ArchivedFigure {
+    placing: Budget,
+    figure: SpriteFigure,
+}
+
+impl ArchivedFigure {
+    fn prepare(draw: Draw, pieces: &[SpritePiece]) -> Option<Self> {
+        let placing = draw.placing();
+        let figure = SpriteFigure::new(
+            pieces
+                .iter()
+                .copied()
+                .map(SpritePiece::wrapping_piece)
+                .collect::<Option<Vec<sprite::SpritePiece>>>()?,
+            Vec::new(),
+        )?;
+        Some(Self { placing, figure })
     }
 }
 
@@ -129,14 +149,13 @@ impl NmiBatch {
         let runs = picture.runs(mode).map_err(|_| Refusal::Pieces)?;
         let figures = runs
             .into_iter()
-            .map(|(draw, pieces)| Some((draw.placing(), archived_figure(pieces)?)))
+            .map(|(draw, pieces)| ArchivedFigure::prepare(draw, pieces))
             .collect::<Option<Vec<_>>>()
             .ok_or(Refusal::Pieces)?;
+        let origin = Pair { x: 0, y: 0 };
         let requests: Vec<_> = figures
             .iter()
-            .map(|(drawing_mode, figure)| {
-                SpriteDrawRequest::unclipped(layer, figure, Pair { x: 0, y: 0 }, *drawing_mode)
-            })
+            .map(|group| SpriteDrawRequest::unclipped(layer, &group.figure, origin, group.placing))
             .collect();
         let order = SpriteFrameOrder::only(layer);
         sprite::contribution(Rules::REFERENCE, &order, self.sprites, &requests)
@@ -177,17 +196,6 @@ pub(crate) const fn attributes(look: sprite::SpriteLook) -> SpriteAttributes {
         priority: look.priority.get(),
         flip: look.flip,
     }
-}
-
-fn archived_figure(pieces: &[SpritePiece]) -> Option<SpriteFigure> {
-    SpriteFigure::new(
-        pieces
-            .iter()
-            .copied()
-            .map(SpritePiece::wrapping_piece)
-            .collect::<Option<_>>()?,
-        Vec::new(),
-    )
 }
 
 fn check_placed(pieces: &[SpritePlacedPiece]) -> Result<(), Refusal> {
