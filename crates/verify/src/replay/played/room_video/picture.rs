@@ -32,7 +32,30 @@ pub(super) struct ShaftDraw {
 struct ObjectSource<O, C> {
     oam: O,
     cgram: C,
-    count: Option<usize>,
+    timing: DrawTiming,
+}
+
+enum DrawTiming {
+    Prepared { count: usize },
+    Published,
+}
+
+impl DrawTiming {
+    fn picture(&self, bytes: &[u8], registers: &Registers) -> Result<SpritePicture, Outcome> {
+        match self {
+            Self::Prepared { count } => {
+                let &sprites = count;
+                SpritePicture::prepared(bytes, sprites, registers)
+            }
+            Self::Published => SpritePicture::published(bytes, registers),
+        }
+    }
+}
+
+#[derive(serde::Serialize)]
+struct SpriteDrawing {
+    placements: Vec<u8>,
+    tiles: Vec<TilePicture>,
 }
 
 impl ShaftDraw {
@@ -51,12 +74,12 @@ impl ShaftDraw {
                 ObjectSource {
                     oam: record.oam.as_ref(),
                     cgram: record.cgram.as_ref(),
-                    count: None,
+                    timing: DrawTiming::Published,
                 },
                 ObjectSource {
                     oam: &video.memory.oam,
                     cgram: video.memory.cgram.map(|CgramWord(word)| word),
-                    count: None,
+                    timing: DrawTiming::Published,
                 },
             ),
             Lane::Prepared => {
@@ -78,12 +101,16 @@ impl ShaftDraw {
                     ObjectSource {
                         oam: shadow,
                         cgram: native_shadow.as_slice(),
-                        count: Some(prepared_sprite_count(record)?),
+                        timing: DrawTiming::Prepared {
+                            count: prepared_sprite_count(record)?,
+                        },
                     },
                     ObjectSource {
                         oam: &video.batch.oam,
                         cgram: video.batch.cgram.map(|CgramWord(word)| word),
-                        count: Some(usize::from(produced_count)),
+                        timing: DrawTiming::Prepared {
+                            count: usize::from(produced_count),
+                        },
                     },
                 )
             }
@@ -101,8 +128,8 @@ impl ShaftDraw {
             field: self.field,
         }
         .record_bytes(
-            self.drawing(&view, (native.oam, native.count), before)?,
-            self.drawing(&view, (&oam_bytes(produced.oam), produced.count), after)?,
+            self.drawing(&view, (native.oam, &native.timing), before)?,
+            self.drawing(&view, (&oam_bytes(produced.oam), &produced.timing), after)?,
             fields,
         )
     }
@@ -110,20 +137,17 @@ impl ShaftDraw {
     fn drawing(
         &self,
         view: &Registers,
-        (oam, count): (&[u8], Option<usize>),
+        (oam, timing): (&[u8], &DrawTiming),
         art: Art<'_>,
     ) -> Result<Vec<u8>, Outcome> {
-        let picture = match count {
-            Some(prepared_count) => SpritePicture::prepared(oam, prepared_count, view)?,
-            None => SpritePicture::published(oam, view)?,
-        };
+        let picture = timing.picture(oam, view)?;
         let placements = picture.placements(self.slots.clone());
         let tiles = picture
             .tiles(self.slots.clone())
             .iter()
             .map(|tile| self.tile(tile, art))
             .collect::<Result<Vec<_>, _>>()?;
-        encode(self.field, &(placements, tiles))
+        encode(self.field, &SpriteDrawing { placements, tiles })
     }
 
     fn tile(&self, tile: &SpriteTile, art: Art<'_>) -> Result<TilePicture, Outcome> {
