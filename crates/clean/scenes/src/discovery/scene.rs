@@ -57,7 +57,7 @@ impl Track {
         self.leading.len() < usize::from(u16::MAX)
     }
 
-    fn repeats_descent(&self) -> bool {
+    fn is_repeatable_descent(&self) -> bool {
         u16::try_from(self.leading.len()).is_ok() && self.last.0 > 0
     }
 }
@@ -119,7 +119,7 @@ impl DiscoveryScene {
         if self.fragments.len() != MOST_FRAGMENTS {
             return Err("discovery fragment count");
         }
-        if !self.shell.accepts_markers() {
+        if !self.shell.has_reachable_markers() {
             return Err("discovery hatch marker");
         }
         if self.fragments.iter().any(|part| !part.track.can_run_out()) {
@@ -128,7 +128,7 @@ impl DiscoveryScene {
         if self
             .droplets
             .iter()
-            .any(|part| !part.track.repeats_descent())
+            .any(|part| !part.track.is_repeatable_descent())
         {
             Err("discovery droplet descent")
         } else {
@@ -138,7 +138,7 @@ impl DiscoveryScene {
 }
 
 impl ShellPictures {
-    fn accepts_markers(&self) -> bool {
+    fn has_reachable_markers(&self) -> bool {
         let Some((Step::End, shows)) = self.hatch.steps().split_last() else {
             return false;
         };
