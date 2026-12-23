@@ -89,10 +89,20 @@ fn gives_way(end: ClipEnd, pad_chart: Pose) -> bool {
     end == ClipEnd::EndUnlessJump && jumps
 }
 
-#[derive(PartialEq, Eq, PartialOrd, Ord)]
 enum PadRank {
     HeldOnly(usize),
     FreshPress(usize),
+}
+
+impl PadRank {
+    fn compare(self, other: Self) -> Ordering {
+        match (self, other) {
+            (Self::HeldOnly(left), Self::HeldOnly(right))
+            | (Self::FreshPress(left), Self::FreshPress(right)) => left.cmp(&right),
+            (Self::HeldOnly(_), Self::FreshPress(_)) => Ordering::Less,
+            (Self::FreshPress(_), Self::HeldOnly(_)) => Ordering::Greater,
+        }
+    }
 }
 
 fn rank(row: &Row) -> PadRank {
@@ -167,7 +177,7 @@ impl Reading<'_> {
     fn beats(&self, a: &Row, b: &Row) -> bool {
         self.precedence(a, b)
             .then_with(|| self.precedence(b, a).reverse())
-            .then_with(|| rank(a).cmp(&rank(b)))
+            .then_with(|| rank(a).compare(rank(b)))
             .is_gt()
     }
 
