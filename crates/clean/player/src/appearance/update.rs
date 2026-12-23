@@ -5,8 +5,8 @@ use types::Set;
 use types::item_controls::ItemControlOutcome;
 
 use crate::appearance::colours::{
-    DryColourOutcome, HurtCount, PaletteObservations, PaletteOpportunity, PulseObservations,
-    Reading, ordinary_dry_colours,
+    ColourSequences, DryColourOutcome, HurtCount, PaletteObservations, PaletteOpportunity,
+    PulseObservations, Reading, ordinary_dry_colours,
 };
 use crate::appearance::hurt::{AppearanceDraw, Pulse, PulseOutcome, Pulsed, drawn, pulse, pushed};
 use crate::appearance::inputs::{AppearanceContent, Inputs, MissingClip, MoveEvent, clip_of};
@@ -157,30 +157,27 @@ fn finish_appearance<C: AppearanceContent>(
     let inputs = &frame.inputs;
     let parts = &frame.parts;
     let hurt_count = motion.hurt_count;
-    let mut sounds = motion.sounds;
-    let (colours, dry_colours) =
-        ordinary_dry_colours(prepared.colours, frame.palette, inputs, hurt_count);
+    let dry = ordinary_dry_colours(prepared.colours, frame.palette, inputs, hurt_count);
     let PalettePulse {
         pulse: pulsed,
         outcome: hurt_colours,
     } = palette_pulse(hurt_count, frame.palette, inputs, content);
-    sounds.palette = pulsed.sound;
     let passage_entry = if parts.contains(FramePart::PassageEntry) {
         at_the_door(inputs.figure_after, inputs.shoot_held, inputs.charge)
     } else {
         None
     };
-    let draw = post_movement_draw(&prepared, frame, pulsed.count, &mut sounds);
-    let after = Appearance {
-        animation: motion.animation,
-        colours,
-        hurt_count: draw.hurt_count,
-        drawn_energy: draw.energy,
-        ..prepared
+    let draw = post_movement_draw(&prepared, frame, pulsed.count);
+    let movement_sounds = motion.sounds;
+    let sounds = PlayerSoundOffers {
+        palette: pulsed.sound,
+        drawing: draw.sound,
+        ..movement_sounds
     };
+    let after = prepared.after_drawing(motion.animation, dry.sequences, &draw.appearance);
     let outputs = FrameOutputs {
         contact: motion.contact,
-        dry_colours,
+        dry_colours: dry.outcome,
         her_colours: pulsed.row,
         hurt_colours,
         sounds,
@@ -189,19 +186,45 @@ fn finish_appearance<C: AppearanceContent>(
     (after, outputs)
 }
 
+impl Appearance {
+    const fn after_drawing(
+        self,
+        animation: Animation,
+        colours: ColourSequences,
+        draw: &AppearanceDraw,
+    ) -> Self {
+        Self {
+            animation,
+            colours,
+            hurt_count: draw.hurt_count,
+            drawn_energy: draw.energy,
+            ..self
+        }
+    }
+}
+
+struct MovementDrawing {
+    sound: Option<EffectOffer>,
+    appearance: AppearanceDraw,
+}
+
 fn post_movement_draw(
     state: &Appearance,
     frame: &AppearanceFrame,
     count: HurtCount,
-    sounds: &mut PlayerSoundOffers,
-) -> AppearanceDraw {
+) -> MovementDrawing {
     if frame.parts.contains(FramePart::Drawing) {
-        sounds.drawing = spin_end(state.kept_action, frame.inputs.figure_after.pose.action);
-        drawn(count, state.drawn_energy, frame.inputs.energy)
+        MovementDrawing {
+            sound: spin_end(state.kept_action, frame.inputs.figure_after.pose.action),
+            appearance: drawn(count, state.drawn_energy, frame.inputs.energy),
+        }
     } else {
-        AppearanceDraw {
-            hurt_count: count,
-            energy: state.drawn_energy,
+        MovementDrawing {
+            sound: None,
+            appearance: AppearanceDraw {
+                hurt_count: count,
+                energy: state.drawn_energy,
+            },
         }
     }
 }

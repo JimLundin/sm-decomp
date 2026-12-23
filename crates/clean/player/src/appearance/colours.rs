@@ -209,15 +209,23 @@ pub struct Unrecognized;
 
 pub type DryColourOutcome = Result<DryColourReset, Unrecognized>;
 
+pub(super) struct DryColours {
+    pub(super) sequences: ColourSequences,
+    pub(super) outcome: Option<DryColourOutcome>,
+}
+
 #[must_use]
-pub(crate) fn ordinary_dry_colours(
+pub(super) fn ordinary_dry_colours(
     sequences: ColourSequences,
     opportunity: PaletteOpportunity,
     inputs: &Inputs,
     hurt: HurtCount,
-) -> (ColourSequences, Option<DryColourOutcome>) {
+) -> DryColours {
     let PaletteOpportunity::Observed(observed) = opportunity else {
-        return (sequences, None);
+        return DryColours {
+            sequences,
+            outcome: None,
+        };
     };
     let reset =
         observed.admit_ordinary_reset(inputs.figure_after, inputs.items.switched_on(), hurt);
@@ -226,5 +234,8 @@ pub(crate) fn ordinary_dry_colours(
     } else {
         sequences
     };
-    (next_sequences, Some(reset))
+    DryColours {
+        sequences: next_sequences,
+        outcome: Some(reset),
+    }
 }
