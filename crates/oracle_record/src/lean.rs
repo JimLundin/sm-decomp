@@ -223,22 +223,16 @@ fn read_memories(
 
 fn restore_image(
     record: &mut FrameRecord,
-    mut image: &[u8],
+    image: &[u8],
     lengths: [usize; 5],
 ) -> Result<(), CodecError> {
-    let mut part = |length: usize, field: &'static str| {
-        let (head, rest) = image
-            .split_at_checked(length)
-            .ok_or(CodecError::Truncated(field))?;
-        image = rest;
-        Ok::<_, CodecError>(head)
-    };
+    let mut reader = Reader { rest: image };
     let [wram, vram, cgram, oam, sram] = lengths;
-    record.wram = Box::from(part(wram, "wram")?);
-    record.vram = words(part(vram, "vram")?, "vram")?;
-    record.cgram = words(part(cgram, "cgram")?, "cgram")?;
-    record.oam = Box::from(part(oam, "oam")?);
-    record.sram = Box::from(part(sram, "sram")?);
+    record.wram = Box::from(reader.take("wram", wram)?);
+    record.vram = words(reader.take("vram", vram)?, "vram")?;
+    record.cgram = words(reader.take("cgram", cgram)?, "cgram")?;
+    record.oam = Box::from(reader.take("oam", oam)?);
+    record.sram = Box::from(reader.take("sram", sram)?);
     Ok(())
 }
 
