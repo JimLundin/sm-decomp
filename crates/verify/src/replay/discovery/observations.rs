@@ -275,21 +275,22 @@ fn collect_queue_sounds(
     queue: Queue,
     events: &mut Vec<Sound>,
 ) -> Option<()> {
-    let mut head = previous.wram.get(queue.end).copied()?;
+    let head = previous.wram.get(queue.end).copied()?;
     let stop = current.wram.get(queue.end).copied()?;
     if head >= 16 || stop >= 16 {
         return None;
     }
-    while head != stop {
+    let pending = stop.wrapping_sub(head) % 16;
+    for offset in 0..pending {
+        let slot = head.wrapping_add(offset) % 16;
         if current
             .wram
-            .get(queue.slots.checked_add(usize::from(head))?)
+            .get(queue.slots.checked_add(usize::from(slot))?)
             .copied()?
             == queue.code
         {
             events.push((queue.library, queue.code, sound::CueAllowance::Six));
         }
-        head = head.wrapping_add(1) % 16;
     }
     Some(())
 }

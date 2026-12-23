@@ -380,11 +380,11 @@ impl<'a> Rows<'a> {
             index: place,
             local: own,
         } = self.chain.place(cut)?;
-        while self.opened.len() <= place {
+        for pending in self.opened.len()..=place {
             let &ReachedRow { first, row } = self
                 .chain
                 .reached
-                .get(self.opened.len())
+                .get(pending)
                 .ok_or_else(|| data_failure(Some(cut), "played rows"))?;
             let join = self.opened.last().map(|_| first);
             self.opened
