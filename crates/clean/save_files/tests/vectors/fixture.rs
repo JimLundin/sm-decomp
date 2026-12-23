@@ -312,24 +312,27 @@ impl SaveFormat for Fixture {
 
     fn image(&self, cartridge: &Cartridge) -> BatteryImage {
         let mut bytes = cartridge.mark.0.to_vec();
-        let mut words = Vec::from([
-            cartridge.selection.slot_word,
-            cartridge.selection.check_word,
-        ]);
-        push_words(&mut bytes, &words);
+        push_words(
+            &mut bytes,
+            &[
+                cartridge.selection.slot_word,
+                cartridge.selection.check_word,
+            ],
+        );
         bytes.extend(cartridge.retained.bytes.as_slice());
         push_words(&mut bytes, &cartridge.retained.spare_words);
         for slot in SLOTS {
             let record = &cartridge.slots[slot];
-            words.clear();
-            words.extend(record.payload.as_slice());
-            words.extend([
-                record.primary.sum,
-                record.primary.complement,
-                record.mirror.sum,
-                record.mirror.complement,
-            ]);
-            push_words(&mut bytes, &words);
+            push_words(&mut bytes, record.payload.as_slice());
+            push_words(
+                &mut bytes,
+                &[
+                    record.primary.sum,
+                    record.primary.complement,
+                    record.mirror.sum,
+                    record.mirror.complement,
+                ],
+            );
         }
         BatteryImage::new(bytes).unwrap()
     }
