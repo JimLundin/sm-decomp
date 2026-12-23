@@ -331,62 +331,93 @@ fn entry(input: &mut &str) -> ModalResult<Entry> {
     })
 }
 
-struct IndexLines<'a> {
-    path: &'a Path,
-    lines: std::str::Lines<'a>,
-    number: usize,
+fn malformed(path: &Path, line: usize) -> CacheError {
+    CacheError::Malformed {
+        path: path.to_owned(),
+        line,
+    }
 }
 
-impl<'a> IndexLines<'a> {
-    fn malformed(&self) -> CacheError {
-        CacheError::Malformed {
-            path: self.path.to_owned(),
-            line: self.number,
+fn index_field<'a, T>(
+    path: &Path,
+    text: Option<&'a str>,
+    line: usize,
+    mut value: impl Parser<&'a str, T, ContextError>,
+) -> Result<T, CacheError> {
+    let content = text.ok_or_else(|| malformed(path, line))?;
+    value.parse(content).map_err(|_| malformed(path, line))
+}
+
+fn index_version(path: &Path, line: Option<&str>) -> Result<(), CacheError> {
+    match line {
+        Some(LEAN_HEAD) => Ok(()),
+        Some("# sm-decomp record cache lean 1" | "# sm-decomp record cache lean 2") => {
+            Err(CacheError::OlderFormat(path.to_owned()))
         }
+        _ => Err(malformed(path, 1)),
     }
+}
 
-    fn next(&mut self) -> Option<&'a str> {
-        self.number = self.number.saturating_add(1);
-        self.lines.next()
-    }
+fn parse_pin(text: &str) -> Option<Sha256> {
+    Sha256::try_from(text).ok()
+}
 
-    fn field<T>(
-        &mut self,
-        key: &str,
-        value: impl Parser<&'a str, T, ContextError>,
-    ) -> Result<T, CacheError> {
-        let line = self.next().ok_or_else(|| self.malformed())?;
-        preceded((key, ' '), value)
-            .parse(line)
-            .map_err(|_| self.malformed())
-    }
+fn index_header(path: &Path, lines: &mut std::str::Lines<'_>) -> Result<Header, CacheError> {
+    index_version(path, lines.next())?;
+    let optional = |text: &str| match text {
+        "-" => Some(None),
+        digits => parse_pin(digits).map(Some),
+    };
+    Ok(Header {
+        row: index_field(
+            path,
+            lines.next(),
+            2,
+            preceded("row ", rest.map(|name: &str| RowId(name.to_owned()))),
+        )?,
+        seed_record: index_field(
+            path,
+            lines.next(),
+            3,
+            preceded("seed_record ", rest.verify_map(optional)),
+        )?,
+        seed_words: index_field(
+            path,
+            lines.next(),
+            4,
+            preceded("seed_words ", rest.verify_map(optional)),
+        )?,
+        pads: index_field(
+            path,
+            lines.next(),
+            5,
+            preceded("pads ", rest.verify_map(parse_pin)),
+        )?,
+        frames: index_field(
+            path,
+            lines.next(),
+            6,
+            preceded("frames ", dec_uint.map(FrameCount)),
+        )?,
+        recorder: index_recorder(path, lines)?,
+    })
+}
 
-    fn header(&mut self) -> Result<Header, CacheError> {
-        let version = self.next().ok_or_else(|| self.malformed())?;
-        match version {
-            LEAN_HEAD => {}
-            "# sm-decomp record cache lean 1" | "# sm-decomp record cache lean 2" => {
-                return Err(CacheError::OlderFormat(self.path.to_owned()));
-            }
-            _ => return Err(self.malformed()),
-        }
-        let pin = |text: &str| Sha256::try_from(text).ok();
-        let optional = |text: &str| match text {
-            "-" => Some(None),
-            digits => pin(digits).map(Some),
-        };
-        Ok(Header {
-            row: self.field("row", rest.map(|name: &str| RowId(name.to_owned())))?,
-            seed_record: self.field("seed_record", rest.verify_map(optional))?,
-            seed_words: self.field("seed_words", rest.verify_map(optional))?,
-            pads: self.field("pads", rest.verify_map(pin))?,
-            frames: self.field("frames", dec_uint.map(FrameCount))?,
-            recorder: Recorder {
-                lsnes: self.field("lsnes", rest.verify_map(pin))?,
-                server: self.field("server", rest.verify_map(pin))?,
-            },
-        })
-    }
+fn index_recorder(path: &Path, lines: &mut std::str::Lines<'_>) -> Result<Recorder, CacheError> {
+    Ok(Recorder {
+        lsnes: index_field(
+            path,
+            lines.next(),
+            7,
+            preceded("lsnes ", rest.verify_map(parse_pin)),
+        )?,
+        server: index_field(
+            path,
+            lines.next(),
+            8,
+            preceded("server ", rest.verify_map(parse_pin)),
+        )?,
+    })
 }
 
 #[derive(Debug)]
@@ -413,32 +444,42 @@ fn read_index(path: &Path) -> Result<Index, CacheError> {
 }
 
 fn parse_index(path: &Path, text: &str) -> Result<Index, CacheError> {
-    let mut source = IndexLines {
-        path,
-        lines: text.lines(),
-        number: 0,
-    };
-    let header = source.header()?;
-    let mut entries = Vec::new();
-    let mut offset = 0;
-    while let Some(line) = source.next() {
-        if line.starts_with('#') {
-            continue;
-        }
-        let parsed = entry.parse(line).map_err(|_| source.malformed())?;
-        if usize::try_from(parsed.frame.0).ok() != Some(entries.len())
-            || parsed.offset != offset
-            || parsed.length == 0
-        {
-            return Err(source.malformed());
-        }
-        offset = parsed
-            .offset
-            .checked_add(parsed.length)
-            .ok_or_else(|| source.malformed())?;
-        entries.push(parsed);
+    let mut lines = text.lines();
+    let header = index_header(path, &mut lines)?;
+    let mut entries = IndexEntries::default();
+    for (index, line) in lines.enumerate().filter(|(_, line)| !line.starts_with('#')) {
+        entries.push(path, index.saturating_add(9), line)?;
     }
-    Ok(Index { header, entries })
+    Ok(Index {
+        header,
+        entries: entries.rows,
+    })
+}
+
+#[derive(Default)]
+struct IndexEntries {
+    rows: Vec<Entry>,
+    offset: usize,
+}
+
+impl IndexEntries {
+    fn push(&mut self, path: &Path, line: usize, text: &str) -> Result<(), CacheError> {
+        let parsed = entry.parse(text).map_err(|_| malformed(path, line))?;
+        let Frame(frame) = parsed.frame;
+        if usize::try_from(frame).ok() == Some(self.rows.len())
+            && parsed.offset == self.offset
+            && parsed.length != 0
+        {
+            self.offset = parsed
+                .offset
+                .checked_add(parsed.length)
+                .ok_or_else(|| malformed(path, line))?;
+            self.rows.push(parsed);
+            Ok(())
+        } else {
+            Err(malformed(path, line))
+        }
+    }
 }
 
 impl Cache {
