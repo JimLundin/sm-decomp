@@ -111,11 +111,29 @@ const fn binding(control: Control) -> usize {
     }
 }
 
-const fn ammo(kind: Ammo) -> usize {
-    match kind {
-        Ammo::Missiles => 18,
+struct StockWords {
+    current: usize,
+    maximum: usize,
+}
+
+const ENERGY: StockWords = StockWords {
+    current: 16,
+    maximum: 17,
+};
+const RESERVES: StockWords = StockWords {
+    current: 26,
+    maximum: 25,
+};
+
+const fn ammo(kind: Ammo) -> StockWords {
+    let current = match kind {
+        Ammo::Missiles => 18_usize,
         Ammo::SuperMissiles => 20,
         Ammo::PowerBombs => 22,
+    };
+    StockWords {
+        current,
+        maximum: current.wrapping_add(1),
     }
 }
 
@@ -148,19 +166,27 @@ fn unnamed_mask<K>(table: &[FlagWord<K>]) -> u16 {
     !table.iter().fold(0, |named, flag| named | flag.mask)
 }
 
-fn present_bits(mask: u16) -> impl Iterator<Item = u32> {
-    (0..u16::BITS).filter(move |&bit| mask.wrapping_shr(bit) & 1 != 0)
+struct BitPosition {
+    raw: u32,
+    packed: usize,
+}
+
+fn bit_positions(mask: u16) -> impl Iterator<Item = BitPosition> {
+    (0..u16::BITS)
+        .filter(move |&raw| mask.wrapping_shr(raw) & 1 != 0)
+        .enumerate()
+        .map(|(packed, raw)| BitPosition { raw, packed })
 }
 
 fn gather(raw: u16, mask: u16) -> u16 {
-    present_bits(mask).zip(0..).fold(0, |packed, (bit, next)| {
-        packed | (raw.wrapping_shr(bit) & 1).wrapping_shl(next)
+    bit_positions(mask).fold(0, |packed, position| {
+        packed | ((raw.wrapping_shr(position.raw) & 1) << position.packed)
     })
 }
 
 fn scatter(packed: u16, mask: u16) -> u16 {
-    present_bits(mask).zip(0..).fold(0, |raw, (bit, next)| {
-        raw | (packed.wrapping_shr(next) & 1).wrapping_shl(bit)
+    bit_positions(mask).fold(0, |raw, position| {
+        raw | ((packed >> position.packed) & 1).wrapping_shl(position.raw)
     })
 }
 
@@ -259,23 +285,28 @@ const fn special_setting(word: u16) -> SpecialSetting {
     }
 }
 
+fn read_gear(raw: &[u16], offset: usize) -> Gear {
+    let items = read(raw, offset);
+    let beams = read(raw, offset.wrapping_add(2));
+    Gear {
+        items: bits(items, &ITEMS),
+        beams: bits(beams, &BEAMS),
+        unnamed: unnamed_parts(items, beams),
+    }
+}
+
+fn read_stock(raw: &[u16], words: &StockWords) -> Stock {
+    Stock {
+        count: read(raw, words.current),
+        capacity: read(raw, words.maximum),
+    }
+}
+
 fn decode_profile(raw: &[u16]) -> PlayerProfile {
-    let gear = |offset: usize| {
-        let (items, beams) = (read(raw, offset), read(raw, offset.wrapping_add(2)));
-        Gear {
-            items: bits(items, &ITEMS),
-            beams: bits(beams, &BEAMS),
-            unnamed: unnamed_parts(items, beams),
-        }
-    };
-    let supply = |current, maximum| Stock {
-        count: read(raw, current),
-        capacity: read(raw, maximum),
-    };
     let weapon_word = read(raw, 24);
     PlayerProfile {
-        owned: gear(1),
-        in_use: gear(0),
+        owned: read_gear(raw, 1),
+        in_use: read_gear(raw, 0),
         controls: EnumMap::from_fn(|control| button(read(raw, binding(control)))),
         directions: EnumMap::from_fn(|way| button(read(raw, direction(way)))),
         settings: Settings {
@@ -287,11 +318,11 @@ fn decode_profile(raw: &[u16]) -> PlayerProfile {
             moonwalk: special_setting(read(raw, 33)),
             weapon_reset: special_setting(read(raw, 36)),
         },
-        energy: supply(16, 17),
-        reserves: supply(26, 25),
+        energy: read_stock(raw, &ENERGY),
+        reserves: read_stock(raw, &RESERVES),
         reserve_mode: reserve_mode(read(raw, RESERVE_MODE)),
         spare_supply_word: read(raw, SPARE_SUPPLY),
-        ammunition: EnumMap::from_fn(|kind| supply(ammo(kind), ammo(kind).wrapping_add(1))),
+        ammunition: EnumMap::from_fn(|kind| read_stock(raw, &ammo(kind))),
         weapon: match WEAPONS.get(usize::from(weapon_word)) {
             Some(&value) => Stored::Known(value),
             None => Stored::Unrecognized(OpaqueValue::Word(weapon_word)),
@@ -359,6 +390,11 @@ fn write_gear(raw: &mut [u16], offset: usize, gear: &Gear) {
     write(raw, offset.wrapping_add(2), beams);
 }
 
+fn write_stock(raw: &mut [u16], words: &StockWords, values: Stock) {
+    write(raw, words.current, values.count);
+    write(raw, words.maximum, values.capacity);
+}
+
 fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unencodable> {
     let bindings = binding_words(profile)?;
     copy_prefix(raw, profile.retained.words());
@@ -374,14 +410,10 @@ fn encode_profile(profile: &PlayerProfile, raw: &mut [u16]) -> Result<(), Unenco
     write(raw, RESERVE_MODE, reserve_mode);
     write(raw, SPARE_SUPPLY, profile.spare_supply_word);
     copy_prefix(raw.get_mut(8..).unwrap_or_default(), &bindings.controls);
-    let mut supply = |current, maximum, values: Stock| {
-        write(raw, current, values.count);
-        write(raw, maximum, values.capacity);
-    };
-    supply(16, 17, profile.energy);
-    supply(26, 25, profile.reserves);
+    write_stock(raw, &ENERGY, profile.energy);
+    write_stock(raw, &RESERVES, profile.reserves);
     for (kind, &values) in &profile.ammunition {
-        supply(ammo(kind), ammo(kind).wrapping_add(1), values);
+        write_stock(raw, &ammo(kind), values);
     }
     let weapon = match profile.weapon {
         Stored::Unrecognized(value) => word(value),
@@ -460,6 +492,29 @@ fn write_content(bytes: &mut [u8], flags: &ContentFlags) {
     }
 }
 
+struct AreaFlag {
+    area: Area,
+    slot: u16,
+}
+
+impl AreaFlag {
+    fn from_bit(flag: u16) -> Option<Self> {
+        let &area = AREAS.get(usize::from(flag / 8))?;
+        Some(Self {
+            area,
+            slot: flag % 8,
+        })
+    }
+}
+
+fn area_flag_bytes(ContentFlags(flags): &ContentFlags) -> EnumMap<Area, u8> {
+    let mut bytes = EnumMap::default();
+    for AreaFlag { area, slot } in flags.iter().copied().filter_map(AreaFlag::from_bit) {
+        bytes[area] |= 1 << slot;
+    }
+    bytes
+}
+
 fn decode_progress(raw: &[u8], item_count: u16, packed: &[u8]) -> Progress {
     let mut events = Set::default();
     for number in 0..64 {
@@ -505,15 +560,9 @@ fn encode_progress(progress: &Progress, raw: &mut [u8]) {
     for number in 0..64 {
         write_progress_event(progress, raw, number);
     }
-    let mut stations = [0; AREAS.len()];
-    let mut elevators = [0; AREAS.len()];
-    write_content(&mut stations, &progress.stations);
-    write_content(&mut elevators, &progress.elevators);
-    for ((index, area), (station, elevator)) in AREAS
-        .into_iter()
-        .enumerate()
-        .zip(stations.into_iter().zip(elevators))
-    {
+    let stations = area_flag_bytes(&progress.stations);
+    let elevators = area_flag_bytes(&progress.elevators);
+    for (index, area) in AREAS.into_iter().enumerate() {
         let boss = 8_usize.wrapping_add(index);
         write(
             raw,
@@ -522,8 +571,8 @@ fn encode_progress(progress: &Progress, raw: &mut [u8]) {
         );
         write_collected_map(progress, raw, index, area);
         let slot = index.wrapping_mul(2);
-        write(raw, 216_usize.wrapping_add(slot), station);
-        write(raw, 217_usize.wrapping_add(slot), elevator);
+        write(raw, 216_usize.wrapping_add(slot), stations[area]);
+        write(raw, 217_usize.wrapping_add(slot), elevators[area]);
     }
     for (span, flags) in [
         (16..80, &progress.changed_locations),
@@ -728,13 +777,11 @@ pub fn profile_bytes(profile: &PlayerProfile) -> Result<[u8; PROFILE_BYTES], Une
 }
 
 pub(crate) fn visited_stations(
-    flags: &ContentFlags,
+    ContentFlags(flags): &ContentFlags,
 ) -> EnumMap<Area, std::collections::BTreeSet<types::StationId>> {
     let mut visited = EnumMap::<Area, std::collections::BTreeSet<_>>::default();
-    for &flag in &flags.0 {
-        if let Some(&area) = AREAS.get(usize::from(flag / 8)) {
-            let _ = visited[area].insert(types::StationId(flag % 8));
-        }
+    for AreaFlag { area, slot } in flags.iter().copied().filter_map(AreaFlag::from_bit) {
+        let _ = visited[area].insert(types::StationId(slot));
     }
     visited
 }
