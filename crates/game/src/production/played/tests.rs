@@ -1391,9 +1391,9 @@ struct SupplementaryFixture {
 }
 
 fn supplementary_fixture(fixture: Option<actors::PopulationEntry>) -> SupplementaryFixture {
-    let mut content = content();
-    let mut room = grounded();
-    let mut plans = content.loader.into_plans();
+    let base_content = content();
+    let room = grounded();
+    let mut plans = base_content.loader.into_plans();
     plans
         .her
         .beams
@@ -1415,8 +1415,10 @@ fn supplementary_fixture(fixture: Option<actors::PopulationEntry>) -> Supplement
         .usual
         .population
         .extend(fixture);
-    content.loader = plans.prepare();
-    room.station.stage = Stage::Calm;
+    let content = Content {
+        loader: plans.prepare(),
+        ..base_content
+    };
     SupplementaryFixture {
         room,
         video: super::room_video::RoomVideo::default(),
