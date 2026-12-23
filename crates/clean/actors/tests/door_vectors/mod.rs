@@ -730,12 +730,15 @@ impl Opportunity {
 
 fn observe(turn: &Run, contact_rules: Option<&Rules>, program: &DoorProgram) -> After {
     let door = turn.door;
-    let mut actual = after(door, &turn.sounds, turn.shake, program);
-    if let Some(rules) = contact_rules {
-        actual.movement_contact = door.blocking(rules, program).map(Into::into);
-        actual.power_contact = door.shot_contact(rules, program).map(Into::into);
+    let presentation = after(door, &turn.sounds, turn.shake, program);
+    match contact_rules {
+        Some(rules) => After {
+            movement_contact: door.blocking(rules, program).map(Into::into),
+            power_contact: door.shot_contact(rules, program).map(Into::into),
+            ..presentation
+        },
+        None => presentation,
     }
-    actual
 }
 
 impl AuthoredShow {
