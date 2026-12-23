@@ -198,11 +198,14 @@ impl Summary {
                 observation_sha256: result.observation_sha256.clone(),
             });
         }
-        let count = match floor.claim {
-            Claim::Behaviour => &mut self.passed_cases,
-            Claim::Boundary => &mut self.held_boundary_cases,
-        };
-        *count = count.saturating_add(1);
+        match floor.claim {
+            Claim::Behaviour => {
+                self.passed_cases = self.passed_cases.saturating_add(1);
+            }
+            Claim::Boundary => {
+                self.held_boundary_cases = self.held_boundary_cases.saturating_add(1);
+            }
+        }
         if matches!(result.outcome, Outcome::Unsupported { .. }) {
             self.unsupported_cases = self.unsupported_cases.saturating_add(1);
         }
