@@ -369,11 +369,17 @@ fn clock_case(vector: &ClockVector) -> Result<(), String> {
     }
 }
 
+#[derive(Clone, Copy)]
+struct CarriedClock {
+    random: RandomSequence,
+    counts: RoomCounts,
+}
+
 fn passage_clock_case(
     vector: &ClockVector,
     phase: ClockPassagePhase,
-    continued: Option<(RandomSequence, RoomCounts)>,
-) -> (RandomSequence, RoomCounts) {
+    continued: Option<CarriedClock>,
+) -> CarriedClock {
     let id = &vector.id;
     assert_eq!(
         vector.room_turn.as_deref(),
@@ -386,7 +392,13 @@ fn passage_clock_case(
             .expect("the live number before the cut"),
     };
     let expected_counts = counts(vector.before.expect("the counts before the cut"));
-    let (before, before_counts) = continued.unwrap_or((expected_random, expected_counts));
+    let CarriedClock {
+        random: before,
+        counts: before_counts,
+    } = continued.unwrap_or(CarriedClock {
+        random: expected_random,
+        counts: expected_counts,
+    });
     assert_eq!(
         before, expected_random,
         "{id}: carried sequence before this cut"
@@ -422,7 +434,10 @@ fn passage_clock_case(
         "{id}: finish"
     );
     let after = counts_case(vector, before_counts, finishing).unwrap();
-    (opening, after)
+    CarriedClock {
+        random: opening,
+        counts: after,
+    }
 }
 
 #[test]

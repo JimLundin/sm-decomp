@@ -491,9 +491,14 @@ fn scheduled<T>(admission: Admission, turn: T) -> ScheduledTurn<T> {
     }
 }
 
+struct ObservedCut<R> {
+    transcript: Vec<Received>,
+    result: R,
+}
+
 type RunningResult = play::RunningOutcome<Actors, Movement>;
 
-fn run_running(row: &RunningVector) -> (Vec<Received>, RunningResult) {
+fn run_running(row: &RunningVector) -> ObservedCut<RunningResult> {
     let (log, transcript) = channel();
     let refused = row.refused.as_deref();
     let population = Actors {
@@ -525,7 +530,10 @@ fn run_running(row: &RunningVector) -> (Vec<Received>, RunningResult) {
     ));
     let result = cut.run(original.clone(), &mut sound);
     assert_eq!(original, carried(), "{}: the caller's owner inputs", row.id);
-    (transcript.try_iter().collect(), result)
+    ObservedCut {
+        transcript: transcript.try_iter().collect(),
+        result,
+    }
 }
 
 #[test]
@@ -537,7 +545,10 @@ fn each_running_cut_offers_the_population_before_the_player() {
 
 fn check_running(row: &RunningVector) {
     let id = &row.id;
-    let (log, result) = run_running(row);
+    let ObservedCut {
+        transcript: log,
+        result,
+    } = run_running(row);
     assert_transcript(id, &log, &row.trace);
     let view = PopulationView {
         start: start(),
@@ -593,22 +604,24 @@ fn assert_running_refusal(row: &RunningVector, refusal: RunningRefusal<Refused, 
     assert_nothing_returned(id, &row.returned, row.owner_inputs.as_deref());
 }
 
-fn doors_in(phase: &str) -> Doors {
-    let mut passage = Passage::through(Door {
-        doorway: DoorwayId(0),
-        items_dark: ItemVisibility::Visible,
-    });
-    passage.phase = match phase {
+fn doors_in(name: &str) -> Doors {
+    let phase = match name {
         "Brightening" => Phase::Brightening(FadeTime::START),
         "OtherPassage" => Phase::Darkening(FadeTime::START),
         other => panic!("unknown passage phase {other}"),
     };
-    Doors::Passing(passage)
+    Doors::Passing(Passage {
+        phase,
+        ..Passage::through(Door {
+            doorway: DoorwayId(0),
+            items_dark: ItemVisibility::Visible,
+        })
+    })
 }
 
 type PassageResult = play::PassageOutcome<Actors, Export>;
 
-fn run_passage(row: &PassageVector) -> (Vec<Received>, PassageResult) {
+fn run_passage(row: &PassageVector) -> ObservedCut<PassageResult> {
     let (log, transcript) = channel();
     let refused = row.refused.as_deref();
     let doors = doors_in(&row.phase);
@@ -631,7 +644,10 @@ fn run_passage(row: &PassageVector) -> (Vec<Received>, PassageResult) {
     let original = carried();
     let result = cut.run(original.clone());
     assert_eq!(original, carried(), "{}: the caller's owner inputs", row.id);
-    (transcript.try_iter().collect(), result)
+    ObservedCut {
+        transcript: transcript.try_iter().collect(),
+        result,
+    }
 }
 
 #[test]
@@ -643,7 +659,10 @@ fn each_passage_cut_offers_the_population_on_its_side_of_the_door_export() {
 
 fn check_passage(row: &PassageVector) {
     let id = &row.id;
-    let (log, result) = run_passage(row);
+    let ObservedCut {
+        transcript: log,
+        result,
+    } = run_passage(row);
     assert_transcript(id, &log, &row.trace);
     let view = PopulationView {
         start: start(),

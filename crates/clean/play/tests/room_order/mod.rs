@@ -236,43 +236,44 @@ struct PlayerFixture {
 }
 
 fn motion(row: &RoomOrderVector, energy: WholeEnergy) -> PlayerFixture {
-    let (mut state, held, pressed) = if row.drew_end_of_spin == super::PlayerPicture::EndOfSpin {
-        (
-            falling_spinner(energy),
-            types::button::SHOOT,
-            types::button::SHOOT,
-        )
+    let spin = row.drew_end_of_spin == super::PlayerPicture::EndOfSpin;
+    let mut state = if spin {
+        falling_spinner(energy)
     } else if row.boost.is_some() || row.touchdown.is_some() {
-        (
-            falling_runner(energy),
-            Buttons::default(),
-            Buttons::default(),
-        )
+        falling_runner(energy)
     } else {
-        (
-            State::appears(Pair { x: ZERO, y: ZERO }, Facing::Right, energy),
-            Buttons::default(),
-            Buttons::default(),
-        )
+        State::appears(Pair { x: ZERO, y: ZERO }, Facing::Right, energy)
     };
-    let mut current = held;
-    let mut items = types::Set::default();
+    let pressed = if spin {
+        types::button::SHOOT
+    } else {
+        Buttons::default()
+    };
     let floor = Floor::new(row.touchdown.map(|_| 10));
-    if row.boost.is_some() {
+    let boosting = row.boost.is_some();
+    if boosting {
         state.movement.run.dashing = Dashing::On;
-        state.appearance.animation.stage = BoostStage::Stage3;
-        state.appearance.animation.laps_left = LapsLeft::WithBooster(Laps::ONE);
-        state.appearance.animation.progress = ClipProgress::new(Step(1), Frames::LAST);
-        current = Buttons(types::button::RIGHT.0 | types::button::RUN.0);
-        items.insert(Item::SpeedBooster);
+        state.appearance.animation = player::appearance::Animation {
+            stage: BoostStage::Stage3,
+            laps_left: LapsLeft::WithBooster(Laps::ONE),
+            progress: ClipProgress::new(Step(1), Frames::LAST),
+        };
     }
     if row.hurt_palette == super::HurtPalette::Active {
         state.appearance.hurt_count = HurtCount::new(2).unwrap();
     }
     let inputs = PlayerFrame {
-        held: current,
+        held: if boosting {
+            Buttons(types::button::RIGHT.0 | types::button::RUN.0)
+        } else {
+            pressed
+        },
         pressed,
-        items: items.into(),
+        items: if boosting {
+            types::set_of([Item::SpeedBooster]).into()
+        } else {
+            types::Set::default().into()
+        },
         parity: Parity::Even,
         liquid: Liquid::NONE,
         activities: types::Set::default(),

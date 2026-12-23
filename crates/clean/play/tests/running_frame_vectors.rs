@@ -96,7 +96,12 @@ enum Candidate {
 const EARLY_FRACTION: u16 = 0x4000;
 const COMPLETED_FRACTION: u16 = 0xC000;
 
-fn vectors() -> (Vec<Recorded>, Vec<Constructed>) {
+struct FrameVectors {
+    recorded: Vec<Recorded>,
+    constructed: Vec<Constructed>,
+}
+
+fn vectors() -> FrameVectors {
     let text = vector_file::read("running-frame").expect("expected the running-frame vectors");
     let file: VectorFile = toml::from_str(&text).expect("expected the vectors to parse");
     let mut recorded = Vec::new();
@@ -108,12 +113,15 @@ fn vectors() -> (Vec<Recorded>, Vec<Constructed>) {
         }
     }
     assert_eq!((recorded.len(), constructed.len()), (4, 3), "the two forms");
-    (recorded, constructed)
+    FrameVectors {
+        recorded,
+        constructed,
+    }
 }
 
 #[test]
 fn recorded_windows_keep_their_roles_and_masks() {
-    let (recorded, _) = vectors();
+    let recorded = vectors().recorded;
     let shapes: Vec<_> = recorded
         .iter()
         .map(|row| {
@@ -386,7 +394,7 @@ fn reported(state: &State, early: Position, completed: Position) -> PlayerReport
 
 #[test]
 fn admitted_frames_route_the_exact_early_and_completed_samples() {
-    let (_, constructed) = vectors();
+    let constructed = vectors().constructed;
     for row in constructed
         .iter()
         .filter(|row| row.candidate == Candidate::Installs)
@@ -433,7 +441,7 @@ fn admitted_frames_route_the_exact_early_and_completed_samples() {
 
 #[test]
 fn a_refused_player_candidate_supplies_nothing() {
-    let (_, constructed) = vectors();
+    let constructed = vectors().constructed;
     for row in constructed
         .iter()
         .filter(|row| row.candidate == Candidate::Withheld)
