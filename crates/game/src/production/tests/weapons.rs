@@ -1,4 +1,7 @@
-use super::super::*;
+use super::super::{
+    Content, Production, ProductionContent, ProductionFault, ProductionRules, ProjectileContent,
+    ProjectileFrame, ProjectileOutputs, State, System, Unsupported,
+};
 use crate::production::weapons::ActorSlotIdentity;
 use crate::production::weapons::{ActorOccurrence, DoorOpportunity, Opportunity, QuietBeamWorld};
 
