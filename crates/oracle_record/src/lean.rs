@@ -66,6 +66,30 @@ fn encode_into(
         MemoryRecord::DeltaAllowed if memories.lengths == Some(lengths) => Encoding::Delta,
         MemoryRecord::Keyframe | MemoryRecord::DeltaAllowed => Encoding::Whole,
     };
+    write_header(record, &encoding, lengths, out)?;
+    let mut image = Vec::with_capacity(lengths.iter().sum());
+    image.extend_from_slice(&record.wram);
+    image.extend(record.vram.iter().flat_map(|word| word.to_le_bytes()));
+    image.extend(record.cgram.iter().flat_map(|colour| colour.to_le_bytes()));
+    image.extend_from_slice(&record.oam);
+    image.extend_from_slice(&record.sram);
+    match encoding {
+        Encoding::Delta => write_delta(&memories.image, &image, out)?,
+        Encoding::Whole => out.extend_from_slice(&image),
+    }
+    *memories = Memories {
+        image,
+        lengths: Some(lengths),
+    };
+    Ok(())
+}
+
+fn write_header(
+    record: &FrameRecord,
+    encoding: &Encoding,
+    lengths: [usize; 5],
+    out: &mut Vec<u8>,
+) -> Result<(), CodecError> {
     out.extend_from_slice(&MAGIC);
     out.push(VERSION);
     out.push(match encoding {
@@ -88,29 +112,19 @@ fn encode_into(
     for length in lengths {
         push_len(out, length, "lengths")?;
     }
-    let mut image = Vec::with_capacity(lengths.iter().sum());
-    image.extend_from_slice(&record.wram);
-    image.extend(record.vram.iter().flat_map(|word| word.to_le_bytes()));
-    image.extend(record.cgram.iter().flat_map(|colour| colour.to_le_bytes()));
-    image.extend_from_slice(&record.oam);
-    image.extend_from_slice(&record.sram);
-    if matches!(encoding, Encoding::Delta) {
-        let runs = runs(&memories.image, &image);
-        push_len(out, runs.len(), "runs")?;
-        let mut end = 0;
-        for run in runs {
-            push_len(out, run.start.saturating_sub(end), "run gap")?;
-            push_len(out, run.len(), "run length")?;
-            out.extend(image.iter().copied().skip(run.start).take(run.len()));
-            end = run.end;
-        }
-    } else {
-        out.extend_from_slice(&image);
+    Ok(())
+}
+
+fn write_delta(old: &[u8], image: &[u8], out: &mut Vec<u8>) -> Result<(), CodecError> {
+    let runs = runs(old, image);
+    push_len(out, runs.len(), "runs")?;
+    let mut end = 0;
+    for run in runs {
+        push_len(out, run.start.saturating_sub(end), "run gap")?;
+        push_len(out, run.len(), "run length")?;
+        out.extend(image.iter().copied().skip(run.start).take(run.len()));
+        end = run.end;
     }
-    *memories = Memories {
-        image,
-        lengths: Some(lengths),
-    };
     Ok(())
 }
 
@@ -165,6 +179,20 @@ fn decode_into(bytes: &[u8], memories: &mut Memories) -> Result<FrameRecord, Cod
     for length in &mut lengths {
         *length = r.len("lengths")?;
     }
+    read_memories(&mut r, memories, &encoding, lengths)?;
+    if !r.rest.is_empty() {
+        return Err(CodecError::Trailing(r.rest.len()));
+    }
+    restore_image(&mut record, &memories.image, lengths)?;
+    Ok(record)
+}
+
+fn read_memories(
+    r: &mut Reader<'_>,
+    memories: &mut Memories,
+    encoding: &Encoding,
+    lengths: [usize; 5],
+) -> Result<(), CodecError> {
     if matches!(encoding, Encoding::Delta) {
         if memories.lengths != Some(lengths) {
             return Err(CodecError::NoBase);
@@ -190,10 +218,14 @@ fn decode_into(bytes: &[u8], memories: &mut Memories) -> Result<FrameRecord, Cod
         memories.image.extend_from_slice(r.take("memories", total)?);
         memories.lengths = Some(lengths);
     }
-    if !r.rest.is_empty() {
-        return Err(CodecError::Trailing(r.rest.len()));
-    }
-    let mut image = memories.image.as_slice();
+    Ok(())
+}
+
+fn restore_image(
+    record: &mut FrameRecord,
+    mut image: &[u8],
+    lengths: [usize; 5],
+) -> Result<(), CodecError> {
     let mut part = |length: usize, field: &'static str| {
         let (head, rest) = image
             .split_at_checked(length)
@@ -207,7 +239,7 @@ fn decode_into(bytes: &[u8], memories: &mut Memories) -> Result<FrameRecord, Cod
     record.cgram = words(part(cgram, "cgram")?, "cgram")?;
     record.oam = Box::from(part(oam, "oam")?);
     record.sram = Box::from(part(sram, "sram")?);
-    Ok(record)
+    Ok(())
 }
 
 fn words(bytes: &[u8], field: &'static str) -> Result<Box<[u16]>, CodecError> {
