@@ -15,7 +15,8 @@ use winnow::{
     token::{any, rest},
 };
 
-const FILES: (&str, &str) = ("lean.txt", "lean.bin");
+const INDEX_FILE: &str = "lean.txt";
+const RECORDS_FILE: &str = "lean.bin";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CutKind {
@@ -431,10 +432,9 @@ fn parse_index(path: &Path, text: &str) -> Result<Index, CacheError> {
 impl Cache {
     pub fn open(root: &Path, row: &Row) -> Result<Self, CacheError> {
         let directory = root.join(row.id.as_str());
-        let (index_name, records_name) = FILES;
-        let Index { header, entries } = read_index(&directory.join(index_name))?;
+        let Index { header, entries } = read_index(&directory.join(INDEX_FILE))?;
         header.validate(row, entries.len())?;
-        let records_path = directory.join(records_name);
+        let records_path = directory.join(RECORDS_FILE);
         let io = |error| CacheError::Io {
             path: records_path.clone(),
             error,

@@ -56,8 +56,8 @@ fn lean_tier(root: &Path, row: &Row, frames: u64) -> std::io::Result<()> {
         let length = records.len().saturating_sub(offset);
         let _ = writeln!(index, "{number} {offset} {length} V");
     }
-    std::fs::write(directory.join(FILES.1), records)?;
-    std::fs::write(directory.join(FILES.0), index)
+    std::fs::write(directory.join(RECORDS_FILE), records)?;
+    std::fs::write(directory.join(INDEX_FILE), index)
 }
 
 fn check_frame(read: &FrameRecord, index: u64) {
@@ -416,7 +416,7 @@ fn unreadable_index_bytes_name_their_line() -> Result<(), String> {
     std::fs::create_dir_all(&directory).unwrap();
     let text = index("2");
     let broken = [text.as_bytes(), b"2 22 3 \xff\n"].concat();
-    std::fs::write(directory.join(FILES.0), broken).unwrap();
+    std::fs::write(directory.join(INDEX_FILE), broken).unwrap();
     let error = Cache::open(&root, &row).unwrap_err();
     std::fs::remove_dir_all(root).unwrap();
     malformed_line(&error, text.lines().count().saturating_add(1))
@@ -428,7 +428,7 @@ fn a_short_read_during_a_seek_names_the_first_unreadable_record() {
     let root = std::env::temp_dir().join(format!("cache-short-read-{}", std::process::id()));
     lean_tier(&root, &row, row.frames.count()).unwrap();
     let mut cache = Cache::open(&root, &row).unwrap();
-    let path = root.join(row.id.as_str()).join(FILES.1);
+    let path = root.join(row.id.as_str()).join(RECORDS_FILE);
     let bytes = std::fs::read(&path).unwrap();
     let first_end = cache.entries.first().unwrap().length;
     std::fs::write(&path, bytes.get(..first_end).unwrap()).unwrap();
