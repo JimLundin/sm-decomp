@@ -38,7 +38,7 @@ const STATION: (NamedStart, StartKey) = (
 
 #[test]
 fn a_named_start_is_the_place_its_key_names() {
-    let starts = Starts::new(places(), vec![LANDING, STATION]).unwrap();
+    let starts = Starts::new(places(), Vec::from([LANDING, STATION])).unwrap();
     assert_eq!(starts.validate(), Ok(()));
     assert_eq!(
         starts.named(NamedStart::LandingSite),
@@ -53,7 +53,7 @@ fn a_named_start_is_the_place_its_key_names() {
 
 #[test]
 fn invalid_start_places_and_names_are_refused() {
-    let missing = Starts::new(places(), vec![LANDING]).unwrap();
+    let missing = Starts::new(places(), Vec::from([LANDING])).unwrap();
     assert_eq!(missing.station_start(), None);
     assert_eq!(
         missing.validate(),
@@ -95,7 +95,7 @@ fn start_rows_round_trip_in_their_original_order() {
 
     let rows = StartRows {
         places: places(),
-        named: vec![STATION, LANDING],
+        named: Vec::from([STATION, LANDING]),
     };
     let starts = Starts::new(rows.places.clone(), rows.named.clone()).unwrap();
     let wire = canonical::try_to_bytes(&rows).unwrap();
@@ -105,7 +105,7 @@ fn start_rows_round_trip_in_their_original_order() {
 
 #[test]
 fn the_places_into_a_room_are_every_place_naming_it() {
-    let starts = Starts::new(places(), vec![LANDING, STATION]).unwrap();
+    let starts = Starts::new(places(), Vec::from([LANDING, STATION])).unwrap();
     let numbers: Vec<u16> = starts
         .entering(CERES_ELEVATOR_ROOM)
         .map(|place| place.key.number)
