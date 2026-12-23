@@ -135,12 +135,14 @@ impl TrackState {
     }
 
     fn progress(&mut self, graph: &TrackContent, mix: &mut SongMix) -> Pass {
-        let Some(left) = count_down(self.note.0) else {
-            return consume(self, graph, mix);
-        };
-        self.note = MusicTurns(left);
-        self.release = self.release.saturating_sub(1);
-        Pass::Sounding
+        match count_down(self.note.0) {
+            Some(left) => {
+                self.note = MusicTurns(left);
+                self.release = self.release.saturating_sub(1);
+                Pass::Sounding
+            }
+            None => consume(self, graph, mix),
+        }
     }
 
     fn take(&mut self, mix: &mut SongMix, event: &MusicEvent) -> Option<Pass> {

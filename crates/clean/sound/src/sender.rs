@@ -147,9 +147,7 @@ impl TryFrom<VecDeque<CueId>> for CueQueue {
     type Error = QueueOverfull;
 
     fn try_from(cues: VecDeque<CueId>) -> Result<Self, Self::Error> {
-        if waiting_count(cues.len()).is_none() {
-            return Err(QueueOverfull);
-        }
+        let _ = waiting_count(cues.len()).ok_or(QueueOverfull)?;
         Ok(Self(cues))
     }
 }

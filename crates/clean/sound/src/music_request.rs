@@ -763,10 +763,10 @@ impl MusicRequestState {
     }
 
     fn heard(&self) -> MusicHeard {
-        let Some(track) = &self.0.track else {
-            return MusicHeard::Silence;
-        };
-        MusicHeard::Track(track.named())
+        match &self.0.track {
+            Some(track) => MusicHeard::Track(track.named()),
+            None => MusicHeard::Silence,
+        }
     }
 
     fn offer(&mut self, request: PreparedMusicRequest, demo: DemoPlayback) -> MusicOfferResult {
@@ -817,15 +817,19 @@ impl MusicRequestState {
             self.start_oldest();
             return None;
         };
-        if let Some(next) = remaining.less_one() {
-            self.0.active = Some(ActiveMusicChange::Counting {
-                change,
-                remaining: next,
-            });
-            return None;
+        match remaining.less_one() {
+            Some(next) => {
+                self.0.active = Some(ActiveMusicChange::Counting {
+                    change,
+                    remaining: next,
+                });
+                None
+            }
+            None => {
+                self.select(&change);
+                Some(change.named())
+            }
         }
-        self.select(&change);
-        Some(change.named())
     }
 
     pub fn complete_set_load(&mut self) -> Result<(), NoMusicSetLoading> {

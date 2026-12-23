@@ -60,12 +60,10 @@ impl Admission {
         state: &State,
         resident: Option<&ResidentMusicReply>,
     ) -> Result<(), Inadmissible> {
-        if let Some(reply) = resident
-            && *reply != state.resident_music_reply
-        {
-            return Err(Inadmissible::ResidentReply);
+        match resident {
+            Some(reply) if *reply != state.resident_music_reply => Err(Inadmissible::ResidentReply),
+            _ => Ok(()),
         }
-        Ok(())
     }
 
     pub(crate) fn driver<'a>(
