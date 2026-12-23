@@ -7,6 +7,7 @@ use data::assets::audio::{
     EffectTurns, PitchMotion, SoundGroup, cue_name,
 };
 
+use super::DecodedEffects;
 use super::offers::native_alias;
 use super::source::{Reader, Region, Resources, Upload};
 use crate::reader::{Refused, Why};
@@ -65,7 +66,7 @@ pub(super) fn decode(
     common: &Upload<'_>,
     area: &Upload<'_>,
     resources: &mut Resources<'_, '_>,
-) -> Result<(BTreeMap<CueId, EffectClip>, CueAliases), Refused> {
+) -> Result<DecodedEffects, Refused> {
     let mut clips = BTreeMap::new();
     let mut aliases = CueAliases::new();
     let mut used = Vec::new();
@@ -84,7 +85,7 @@ pub(super) fn decode(
             library_clip((common, area), definition, resources, &mut used).map_err(in_cue)?;
         let _ = clips.insert(cue, clip);
     }
-    Ok((clips, aliases))
+    Ok(DecodedEffects { clips, aliases })
 }
 
 #[derive(Clone, Copy)]

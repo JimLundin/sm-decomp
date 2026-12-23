@@ -6,12 +6,16 @@ mod source;
 use crate::reader::{Reader, Refused, Why};
 use crate::rom::{Lorom, Rom, RomAddress};
 use crate::room::{self, Music};
-use data::assets::audio::{Content, EffectBank, ResidentAudio, ResidentMusicReply};
+use data::assets::audio::{
+    Content, CueAliases, CueId, EffectBank, EffectClip, ResidentAudio, ResidentMusicReply,
+    TrackContent,
+};
 use data::assets::world::rooms::{
     CERES_ELEVATOR_ROOM, DEAD_SCIENTIST_ROOM, FALLING_TILE_ROOM, MAGNET_STAIRS_ROOM,
 };
 use data::room::Area;
 use rooms::loader::RoomId;
+use std::collections::BTreeMap;
 
 use source::{Resources, Upload};
 
@@ -77,6 +81,18 @@ fn selection_fault(id: RoomId) -> Refused {
 
 const MUSIC_UPLOADS: RomAddress = RomAddress::new(0x8f, 0xe7e1);
 
+#[derive(Debug, PartialEq, Eq)]
+struct DecodedMusic {
+    tracks: Vec<TrackContent>,
+    echo_delay: u8,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct DecodedEffects {
+    clips: BTreeMap<CueId, EffectClip>,
+    aliases: CueAliases,
+}
+
 fn decode(rom: Lorom<'_>, selection: Music) -> Result<ResidentAudio, Refused> {
     let read = Reader::new(rom, "common audio upload");
     let common = Upload::read(read, MUSIC_UPLOADS)?;
@@ -84,8 +100,12 @@ fn decode(rom: Lorom<'_>, selection: Music) -> Result<ResidentAudio, Refused> {
     let song_pointer = upload_reader.advance(MUSIC_UPLOADS, usize::from(selection.data))?;
     let area = Upload::read(upload_reader, song_pointer)?;
     let mut resources = Resources::new(&common, &area);
-    let (tracks, echo_delay) = music::decode(&area, selection.track, &mut resources)?;
-    let (effects, aliases) = effect::decode(&common, &area, &mut resources)?;
+    let DecodedMusic { tracks, echo_delay } =
+        music::decode(&area, selection.track, &mut resources)?;
+    let DecodedEffects {
+        clips: effects,
+        aliases,
+    } = effect::decode(&common, &area, &mut resources)?;
     Ok(ResidentAudio {
         content: Content {
             effect_bank: offers::decode(rom)?,

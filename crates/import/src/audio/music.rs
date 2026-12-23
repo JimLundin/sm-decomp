@@ -5,6 +5,7 @@ use data::assets::audio::{
 use std::num::NonZeroU8;
 use std::ops::Range;
 
+use super::DecodedMusic;
 use super::source::{Reader, Region, Resources, Upload};
 use crate::reader::{Refused, Why};
 
@@ -27,7 +28,7 @@ pub(super) fn decode(
     area: &Upload<'_>,
     track: u8,
     resources: &mut Resources<'_, '_>,
-) -> Result<(Vec<TrackContent>, u8), Refused> {
+) -> Result<DecodedMusic, Refused> {
     let song = area.block(AREA_TRACKS)?;
     let tables = area.slice(ARTICULATION..ARTICULATION.saturating_add(24))?;
     let slot = usize::from(
@@ -37,6 +38,30 @@ pub(super) fn decode(
     );
     let directory = song.slice(AREA_TRACKS..AREA_DIRECTORY_END)?;
     let arrangement = directory.offset(AREA_TRACKS.saturating_add(slot.saturating_mul(2)))?;
+    let voices = read_voices(song, arrangement)?;
+    let mut decoder = Tracks {
+        song: song.slice(voices.events..song.end())?,
+        tables,
+        echo_delay: None,
+        used: Vec::new(),
+    };
+    let tracks = voices
+        .roots
+        .into_iter()
+        .map(|root| decoder.track(root, resources))
+        .collect::<Result<Vec<TrackContent>, Refused>>()?;
+    Ok(DecodedMusic {
+        tracks,
+        echo_delay: decoder.echo_delay.ok_or_else(track_fault)?,
+    })
+}
+
+struct Voices {
+    roots: [usize; 2],
+    events: usize,
+}
+
+fn read_voices(song: Region<'_>, arrangement: usize) -> Result<Voices, Refused> {
     let mut reader = Reader {
         region: song.slice(AREA_DIRECTORY_END..song.end())?,
         at: arrangement,
@@ -64,18 +89,10 @@ pub(super) fn decode(
     let [a_lo, a_hi, b_lo, b_hi, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] = song.get(table)? else {
         return Err(arrangement_fault());
     };
-    let event_start = table.saturating_add(16);
-    let mut decoder = Tracks {
-        song: song.slice(event_start..song.end())?,
-        tables,
-        echo_delay: None,
-        used: Vec::new(),
-    };
-    let tracks = [word(a_lo, a_hi), word(b_lo, b_hi)]
-        .into_iter()
-        .map(|root| decoder.track(root, resources))
-        .collect::<Result<_, _>>()?;
-    Ok((tracks, decoder.echo_delay.ok_or_else(track_fault)?))
+    Ok(Voices {
+        roots: [word(a_lo, a_hi), word(b_lo, b_hi)],
+        events: table.saturating_add(16),
+    })
 }
 
 struct Tracks<'rom> {
@@ -99,7 +116,7 @@ impl Tracks<'_> {
                     .into_iter()
                     .map(|target| self.phrase(target, None, resources)),
             )
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<Vec<Vec<MusicEvent>>, Refused>>()?;
         Ok(TrackContent { phrases })
     }
 

@@ -28,7 +28,10 @@ fn opening_song_refs_are_bounded_and_unsupported_controls_are_rejected() {
         decode(&song, 5, &mut Resources::new(&common, &song))
     };
 
-    let (tracks, delay) = import(&track).unwrap();
+    let super::DecodedMusic {
+        tracks,
+        echo_delay: delay,
+    } = import(&track).unwrap();
     assert_eq!(tracks.len(), 2);
     let second = tracks.last().expect("second opening track");
     assert_eq!(delay, 2);
