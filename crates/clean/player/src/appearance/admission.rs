@@ -15,12 +15,12 @@ impl Clip {
         (SHORTEST_CLIP..=LONGEST_CLIP).contains(&rows.len())
             && self.shows_at(Step::FIRST)
             && matches!(rows.last(), Some(program::Step::Family(_)))
-            && self.admits_starts(figure.pose)
-            && self.admits_marks()
-            && (0..rows.len()).all(|index| self.admits_step(index, figure.pose, paces))
+            && self.has_valid_starts(figure.pose)
+            && self.has_valid_marks()
+            && (0..rows.len()).all(|index| self.is_step_valid(index, figure.pose, paces))
     }
 
-    fn admits_step(&self, index: usize, pose: Pose, paces: &Paces) -> bool {
+    fn is_step_valid(&self, index: usize, pose: Pose, paces: &Paces) -> bool {
         let Ok(position) = u8::try_from(index) else {
             return false;
         };
@@ -43,14 +43,14 @@ impl Clip {
         self.hold(step).is_some()
     }
 
-    fn admits_starts(&self, pose: Pose) -> bool {
+    fn has_valid_starts(&self, pose: Pose) -> bool {
         possible_starts(pose).all(|start| match start {
             Start::At(step) => self.shows_at(step),
             Start::Kept => true,
         })
     }
 
-    fn admits_marks(&self) -> bool {
+    fn has_valid_marks(&self) -> bool {
         if let Some(step) = self.marks.kick
             && (step.before().is_none()
                 || !matches!(
