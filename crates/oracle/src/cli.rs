@@ -824,11 +824,12 @@ impl CorpusTotals {
             return Ok(pin.status());
         }
         if failed != 0 {
-            return Err(requests::RequestError::Invalid(format!(
+            Err(requests::RequestError::Invalid(format!(
                 "{failed} rows failed"
-            )));
+            )))
+        } else {
+            Ok(0)
         }
-        Ok(0)
     }
 }
 

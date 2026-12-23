@@ -47,12 +47,13 @@ impl Shard {
     fn new(index: usize, count: usize) -> Result<Self, RequestError> {
         let total = NonZeroUsize::new(count).ok_or(RequestError::Shard)?;
         if index >= total.get() {
-            return Err(RequestError::Shard);
+            Err(RequestError::Shard)
+        } else {
+            Ok(Self {
+                index,
+                count: total,
+            })
         }
-        Ok(Self {
-            index,
-            count: total,
-        })
     }
     pub(super) fn includes(&self, position: usize) -> bool {
         position % self.count == self.index
@@ -161,11 +162,12 @@ fn ladder_cut(options: &mut Options<'_>) -> Result<LadderCut, RequestError> {
     let every = number(options, "--ladder N DIR")?;
     let directory = required(options, "--ladder N DIR")?.into();
     if every == 0 {
-        return Err(RequestError::Invalid(
+        Err(RequestError::Invalid(
             "--ladder N DIR: N is at least 1".to_owned(),
-        ));
+        ))
+    } else {
+        Ok(LadderCut { every, directory })
     }
-    Ok(LadderCut { every, directory })
 }
 
 fn trace_cut(options: &mut Options<'_>) -> Result<MovieTrace, RequestError> {
@@ -211,9 +213,10 @@ impl MovieRequest {
         if request.from_ladder.is_some()
             && (request.native.is_empty() || matches!(request.start, MovieStart::InitialMovie(_)))
         {
-            return Err(RequestError::Compatibility);
+            Err(RequestError::Compatibility)
+        } else {
+            Ok(request)
         }
-        Ok(request)
     }
 
     fn option(&mut self, option: &str, options: &mut Options<'_>) -> Result<(), RequestError> {
@@ -292,9 +295,10 @@ pub fn watch_pc(address: &str) -> Option<u32> {
         return hex_pc(digits);
     };
     if bank.strip_prefix('+').unwrap_or(bank).len() != 2 || offset.len() != 4 {
-        return None;
+        None
+    } else {
+        hex_pc(&format!("{bank}{offset}"))
     }
-    hex_pc(&format!("{bank}{offset}"))
 }
 
 fn watched_pcs(list: &str, watched: &mut Vec<u32>) -> Result<(), RequestError> {
@@ -330,9 +334,10 @@ impl CorpusRequest {
         if request.capture == Capture::Registers
             && (request.cache.is_some() || !request.watched.is_empty())
         {
-            return Err(RequestError::Compatibility);
+            Err(RequestError::Compatibility)
+        } else {
+            Ok(request)
         }
-        Ok(request)
     }
 
     fn option(&mut self, option: &str, options: &mut Options<'_>) -> Result<(), RequestError> {

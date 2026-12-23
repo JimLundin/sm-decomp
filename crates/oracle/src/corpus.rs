@@ -79,11 +79,11 @@ impl Sources {
             std::str::from_utf8(&bytes).map_err(|error| format!("{}: {error}", path.display()))?;
         let pads = crate::inputs::parse(&path, text)?;
         let frames = pads.len().saturating_sub(1);
-        if pads.is_empty() || u64::try_from(frames).ok() != Some(row.frames.0) {
+        if pads.is_empty() || !row.frames.has_frames(frames) {
             return Err(format!(
                 "{}: expected {} frames and a preview pad, got {} pads",
                 path.display(),
-                row.frames.0,
+                row.frames.count(),
                 pads.len()
             )
             .into());

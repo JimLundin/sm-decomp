@@ -21,12 +21,13 @@ pub(super) enum FrameInput {
 
 pub(super) fn check_coverage(rows: usize, frames: std::ops::Range<usize>) -> Result<(), String> {
     if !frames.is_empty() && rows < frames.end {
-        return Err(format!(
+        Err(format!(
             "lag log ends at movie frame {rows}, need frame {}",
             frames.end
-        ));
+        ))
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 pub(super) fn parse(bytes: &[u8]) -> Result<Vec<LagFrame>, String> {
