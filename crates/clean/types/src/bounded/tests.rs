@@ -8,11 +8,11 @@ type Word = Bounded<u16, 0, 65_535>;
 type PositiveWord = Bounded<num::NonZeroU16, 1, 65_535>;
 type ThreeToNine = Bounded<u8, 3, 9>;
 
-fn load_byte<T: for<'de> Deserialize<'de>>(number: u8) -> Result<T, Error> {
+fn load_byte<T: serde::de::DeserializeOwned>(number: u8) -> Result<T, Error> {
     T::deserialize(number.into_deserializer())
 }
 
-fn load_word<T: for<'de> Deserialize<'de>>(number: u16) -> Result<T, Error> {
+fn load_word<T: serde::de::DeserializeOwned>(number: u16) -> Result<T, Error> {
     T::deserialize(number.into_deserializer())
 }
 

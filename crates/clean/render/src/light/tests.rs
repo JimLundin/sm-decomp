@@ -198,14 +198,14 @@ fn a_step_at_black_leaves_the_count_one_less() {
     );
 }
 
-fn load_byte<T: for<'de> Deserialize<'de>>(number: u8) -> Option<T> {
+fn load_byte<T: serde::de::DeserializeOwned>(number: u8) -> Option<T> {
     T::deserialize(
         serde::de::IntoDeserializer::<serde::de::value::Error>::into_deserializer(number),
     )
     .ok()
 }
 
-fn load_word<T: for<'de> Deserialize<'de>>(number: u16) -> Option<T> {
+fn load_word<T: serde::de::DeserializeOwned>(number: u16) -> Option<T> {
     T::deserialize(
         serde::de::IntoDeserializer::<serde::de::value::Error>::into_deserializer(number),
     )

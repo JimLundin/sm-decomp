@@ -75,7 +75,7 @@ mod table_rows {
         deserializer: D,
     ) -> Result<Vec<[T; 256]>, D::Error> {
         Vec::<Array<T, 256>>::deserialize(deserializer)
-            .map(|rows| rows.into_iter().map(|row| row.0).collect())
+            .map(|rows| rows.into_iter().map(|Array(row)| row).collect())
     }
 }
 
