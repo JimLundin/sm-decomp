@@ -154,7 +154,8 @@ fn finish_appearance<C: AppearanceContent>(
     frame: &AppearanceFrame,
     content: &C,
 ) -> (Appearance, FrameOutputs) {
-    let (inputs, parts) = (&frame.inputs, &frame.parts);
+    let inputs = &frame.inputs;
+    let parts = &frame.parts;
     let hurt_count = motion.hurt_count;
     let mut sounds = motion.sounds;
     let (colours, dry_colours) =

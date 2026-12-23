@@ -27,7 +27,8 @@ pub(crate) fn foot_contact(
     inputs: &Inputs,
     clip: &Clip,
 ) -> (Option<GraphicalContact>, Option<EffectOffer>) {
-    let (figure, progress) = (inputs.figure, at_start.progress);
+    let figure = inputs.figure;
+    let progress = at_start.progress;
     let contact = if figure.pose.action == Action::Running
         && progress.time_left() == Frames::LAST
         && clip.marks.contacts.contains(&progress.step())
@@ -48,7 +49,8 @@ pub(crate) fn foot_contact(
 
 #[must_use]
 pub(crate) fn spin_start(inputs: &Inputs) -> Option<EffectOffer> {
-    let (from, takes) = (inputs.figure, inputs.figure_after);
+    let from = inputs.figure;
+    let takes = inputs.figure_after;
     if from == takes
         || takes.pose.action != Action::Spinning
         || inputs.liquid.submerged == super::inputs::Submersion::Submerged

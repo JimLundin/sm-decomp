@@ -78,7 +78,8 @@ impl Samus {
         chosen: Pose,
         t: &mut MovementTurn<W>,
     ) -> Asked<Fitted, W> {
-        let (old, new) = (t.radius(self.pose), t.radius(chosen));
+        let old = t.radius(self.pose);
+        let new = t.radius(chosen);
         if new.y <= old.y {
             return Ok(Fitted::Taken);
         }
