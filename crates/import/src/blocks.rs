@@ -357,6 +357,46 @@ impl ImportedScript {
     };
 }
 
+enum Instruction {
+    Jump(u16),
+    Advance { step: Step<Blocks>, bytes: u16 },
+    End,
+}
+
+impl Instruction {
+    fn read(read: Reader<'_>, location: Place) -> Result<Self, Refused> {
+        let word = read.word(location)?;
+        if word == op::GO_TO {
+            read.word(Place::new(location.bank, location.offset.wrapping_add(2)))
+                .map(Self::Jump)
+        } else if let Some(offer) = crate::audio::block_offer(read, location, word)? {
+            Ok(Self::Advance {
+                step: Step::Signal(offer),
+                bytes: 3,
+            })
+        } else if op::REGROW.contains(&word) {
+            Ok(Self::Advance {
+                step: Step::Family(OwnStep::Regrow),
+                bytes: 2,
+            })
+        } else if word == op::END {
+            Ok(Self::End)
+        } else if word < INSTRUCTION {
+            let hold = content_frames(word).ok_or_else(|| read.refused(Why::Range))?;
+            let draw = read.word(Place::new(location.bank, location.offset.wrapping_add(2)))?;
+            Ok(Self::Advance {
+                step: Step::Show {
+                    shows: pattern(read, draw)?,
+                    hold,
+                },
+                bytes: 4,
+            })
+        } else {
+            Err(read.refused(Why::Unknown))
+        }
+    }
+}
+
 fn script(read: Reader<'_>, at: u16) -> Result<ImportedScript, Refused> {
     let mut steps = Vec::new();
     let mut positions = Vec::new();
@@ -369,38 +409,22 @@ fn script(read: Reader<'_>, at: u16) -> Result<ImportedScript, Refused> {
         }
         seen.push(cursor);
         leading.push(cursor);
-        let location = Place::new(PLM_BANK, cursor);
-        let instruction = read.word(location)?;
-        let (step, length) = if instruction == op::GO_TO {
-            cursor = read.word(Place::new(PLM_BANK, cursor.wrapping_add(2)))?;
-            continue;
-        } else if let Some(offer) = crate::audio::block_offer(read, location, instruction)? {
-            (Step::Signal(offer), 3)
-        } else if op::REGROW.contains(&instruction) {
-            (Step::Family(OwnStep::Regrow), 2)
-        } else if instruction == op::END {
-            (Step::End, 2)
-        } else if instruction < INSTRUCTION {
-            let hold = content_frames(instruction).ok_or_else(|| read.refused(Why::Range))?;
-            let draw = read.word(Place::new(PLM_BANK, cursor.wrapping_add(2)))?;
-            let step = Step::Show {
-                shows: pattern(read, draw)?,
-                hold,
-            };
-            (step, 4)
-        } else {
-            return Err(read.refused(Why::Unknown));
-        };
-        let end = step == Step::End;
-        steps.push(step);
-        positions.push(core::mem::take(&mut leading));
-        if end {
-            return Ok(ImportedScript {
-                program: Program(steps),
-                positions,
-            });
+        match Instruction::read(read, Place::new(PLM_BANK, cursor))? {
+            Instruction::Jump(destination) => cursor = destination,
+            Instruction::Advance { step, bytes } => {
+                steps.push(step);
+                positions.push(core::mem::take(&mut leading));
+                cursor = cursor.wrapping_add(bytes);
+            }
+            Instruction::End => {
+                steps.push(Step::End);
+                positions.push(leading);
+                return Ok(ImportedScript {
+                    program: Program(steps),
+                    positions,
+                });
+            }
         }
-        cursor = cursor.wrapping_add(length);
     }
 }
 
@@ -425,16 +449,21 @@ fn by_bts(
         COLLISION_BANK,
         areas.address.wrapping_add(area.wrapping_mul(2)),
     ))?;
+    let area_source = BtsTable {
+        address: area_table,
+        entries: areas.entries,
+    };
     for (bts, plm) in (0_u8..=255).zip(plms.iter_mut()) {
-        let (table, index, entries) = if bts & AREA_TABLE == 0 {
-            (common.address, bts, common.entries)
+        let table = if bts & AREA_TABLE == 0 {
+            common
         } else {
-            (area_table, bts & !AREA_TABLE, areas.entries)
+            area_source
         };
-        if index < entries {
+        let index = bts & !AREA_TABLE;
+        if index < table.entries {
             *plm = Some(read.word(Place::new(
                 COLLISION_BANK,
-                table.wrapping_add(u16::from(index).wrapping_mul(2)),
+                table.address.wrapping_add(u16::from(index).wrapping_mul(2)),
             ))?);
         }
     }
