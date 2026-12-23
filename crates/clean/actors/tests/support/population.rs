@@ -402,9 +402,10 @@ impl PopulationVector {
 
 fn difference(id: &str, what: &str, expected: &str, found: &str) -> Option<String> {
     if expected == found {
-        return None;
+        None
+    } else {
+        Some(format!("{id}: {what}: expected {expected}, found {found}"))
     }
-    Some(format!("{id}: {what}: expected {expected}, found {found}"))
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 enum RidleyEntry {

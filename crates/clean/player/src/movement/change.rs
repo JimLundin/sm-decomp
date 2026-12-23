@@ -89,9 +89,10 @@ impl Samus {
             && moves.start.pose.body == Body::SpringBall
             && t.frame.pad.any(types::button::JUMP)
         {
-            return Some(Contact::Hop);
+            Some(Contact::Hop)
+        } else {
+            self.vertical.contact(met, situation.footing, t)
         }
-        self.vertical.contact(met, situation.footing, t)
     }
 
     pub(crate) fn take_pose<W: World>(
@@ -326,9 +327,10 @@ pub(crate) fn transition_firing_aim(
             Action::Turning(Turn::Ground | Turn::MoonwalkJump)
         )
     {
-        return (frame.cannon_heading)(old);
+        (frame.cannon_heading)(old)
+    } else {
+        None
     }
-    None
 }
 
 impl Effect {

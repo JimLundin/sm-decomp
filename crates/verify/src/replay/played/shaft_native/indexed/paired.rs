@@ -158,12 +158,13 @@ impl Witness {
             && (left_video.pending_platform().is_none()
                 || left_video.video.batch.oam == video.video.batch.oam)
         {
-            return Err(data_failure(
+            Err(data_failure(
                 Some(cut),
                 "enabled shaft picture did not write the batch",
-            ));
+            ))
+        } else {
+            compare(cut, (left, right.state), (output, &right_output))
         }
-        compare(cut, (left, right.state), (output, &right_output))
     }
 
     fn advance_production(
@@ -342,12 +343,13 @@ fn carried_passage_jump_history_without_front_scroll_writes() -> Result<(), Outc
         foreground.ordinary, foreground.passage,
     ));
     if foreground.ordinary == 0 || foreground.passage == 0 || history_checks != 322 {
-        return Err(data_failure(
+        Err(data_failure(
             Some(331),
             "paired front-scroll or history coverage",
-        ));
+        ))
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 fn resumed_ordinary(run: &Run<'_>) -> Option<u64> {

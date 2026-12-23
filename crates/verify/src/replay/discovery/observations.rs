@@ -330,18 +330,19 @@ pub(crate) fn state(owner: &DiscoveryState, scene: Option<&DiscoveryScene>) -> O
         Egg::Hatching { age, .. } => EggStage::Hatching(age),
         Egg::Spent => EggStage::Spent,
     };
-    let baby = if let Some(hatchling) = owner.baby {
-        let pulse = match hatchling.pulse {
-            Pulse::Unseen => None,
-            Pulse::Showing(cursor) => Some(clip::age(cursor, &scene?.baby)?),
-        };
-        Some(Baby {
-            place: hatchling.place,
-            motion: hatchling.motion,
-            pulse,
-        })
-    } else {
-        None
+    let baby = match owner.baby {
+        Some(hatchling) => {
+            let pulse = match hatchling.pulse {
+                Pulse::Unseen => None,
+                Pulse::Showing(cursor) => Some(clip::age(cursor, &scene?.baby)?),
+            };
+            Some(Baby {
+                place: hatchling.place,
+                motion: hatchling.motion,
+                pulse,
+            })
+        }
+        None => None,
     };
     let fragments = owner
         .fragments

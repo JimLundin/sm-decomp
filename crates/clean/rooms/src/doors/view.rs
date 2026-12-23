@@ -33,7 +33,7 @@ pub(crate) fn squared(camera: Position, way: Heading) -> Option<Position> {
     let (along, across) = camera.along(way);
     let creep = match on_its_screen(across.pixel()) {
         0 => return None,
-        place if place >= SCREEN_MIDDLE => PIXEL,
+        SCREEN_MIDDLE.. => PIXEL,
         _ => -PIXEL,
     };
     Some(Pair::from_along(way, along, across + creep))

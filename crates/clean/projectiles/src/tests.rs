@@ -1726,9 +1726,10 @@ impl RefusingWorld {
         };
         assert!(index <= refuse_at, "query after refusal");
         if index == refuse_at {
-            return Err(RefusedAt(index));
+            Err(RefusedAt(index))
+        } else {
+            Ok(response)
         }
-        Ok(response)
     }
 }
 

@@ -276,9 +276,10 @@ fn admit_scroll_places(places: &Places) -> Result<(), ScrollUnsupported> {
         pending = pending.saturating_add(usize::from(scroll.touched == Touched::Yes));
     }
     if pending > reserved || pending == 0 && reserved != 0 {
-        return Err(ScrollUnsupported::PendingPlacement);
+        Err(ScrollUnsupported::PendingPlacement)
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 fn admit_scroll_stand_ins(cells: &RoomCells) -> Result<(), ScrollUnsupported> {

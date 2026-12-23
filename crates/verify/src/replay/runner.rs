@@ -386,10 +386,13 @@ fn compared_restoration(
     let resumed = proof
         .reader
         .execute(&mut restored.production, &mut restored.actual, cut);
-    if let Some(failed) = boundary_failure {
-        let _ = resumed.map_err(|_| failed.clone())?;
-    } else {
-        let _ = resumed?;
+    match boundary_failure {
+        Some(failed) => {
+            let _ = resumed.map_err(|_| failed.clone())?;
+        }
+        None => {
+            let _ = resumed?;
+        }
     }
     Ok(())
 }
@@ -430,9 +433,10 @@ fn check_boundary(
         || &restored.production != proof.production
         || !restored.actual.same_retained_outputs(proof.actual)
     {
-        return Err(failed.clone());
+        Err(failed.clone())
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 fn credit_restoration(result: &mut Receipt, write: SaveWrite) -> Result<(), Outcome> {

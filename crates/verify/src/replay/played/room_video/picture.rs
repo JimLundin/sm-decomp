@@ -256,9 +256,10 @@ fn picture_origin(view: &Registers) -> Option<[usize; 2]> {
     let [scroll, ..] = view.scroll;
     let Mode7Select(select) = view.mode7.select;
     if view.mode7.matrix != [256, 0, 0, 256] || select & 0x83 != 0 {
-        return None;
+        None
+    } else {
+        Some([usize::from(scroll.x), usize::from(scroll.y)])
     }
-    Some([usize::from(scroll.x), usize::from(scroll.y)])
 }
 
 fn compare_affine_plane(
@@ -375,9 +376,10 @@ fn compare_banked_art(
     }
     let plane = |index, layer| {
         if view.main_screen.contains(layer) {
-            return TiledLayer::from_screen(view, index).map(Some);
+            TiledLayer::from_screen(view, index).map(Some)
+        } else {
+            Ok(None)
         }
-        Ok(None)
     };
     let front = plane(0, Layer::Bg1)?;
     let back = plane(1, Layer::Bg2)?;

@@ -267,11 +267,12 @@ struct FrameCheck {
 fn frame_expectation<'de, D: Deserializer<'de>>(deserializer: D) -> Result<FrameFacts, D::Error> {
     let facts = FrameFacts::deserialize(deserializer)?;
     if facts.is_empty() {
-        return Err(D::Error::custom(
+        Err(D::Error::custom(
             "expected at least one fact after the frame",
-        ));
+        ))
+    } else {
+        Ok(facts)
     }
-    Ok(facts)
 }
 
 #[derive(Deserialize)]
@@ -1238,19 +1239,20 @@ fn observe_frame(owner: &SaveFiles<Fixture>, before: &Cartridge, done: &SaveWork
         | SaveWork::PayloadWritten
         | SaveWork::Saved => state_facts,
     };
-    if let Some(slot) = state.active {
-        let record = &after.slots[slot];
-        let saved = Fixture.decode(&record.payload).restart;
-        FrameFacts {
-            primary: Some(pair_words(record.primary)),
-            mirror: Some(pair_words(record.mirror)),
-            destination: Some(code_of_destination(saved.destination)),
-            area: Some(code_of_area(saved.area)),
-            station: Some(saved.station.0),
-            ..work_facts
+    match state.active {
+        Some(slot) => {
+            let record = &after.slots[slot];
+            let saved = Fixture.decode(&record.payload).restart;
+            FrameFacts {
+                primary: Some(pair_words(record.primary)),
+                mirror: Some(pair_words(record.mirror)),
+                destination: Some(code_of_destination(saved.destination)),
+                area: Some(code_of_area(saved.area)),
+                station: Some(saved.station.0),
+                ..work_facts
+            }
         }
-    } else {
-        work_facts
+        None => work_facts,
     }
 }
 

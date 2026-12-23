@@ -29,9 +29,10 @@ impl RoomMap {
             .enumerate()
             .all(|(index, key)| !keys.iter().take(index).any(|earlier| earlier == key));
         if !distinct || u16::try_from(keys.len()).is_err() {
-            return None;
+            None
+        } else {
+            Some(Self { keys })
         }
-        Some(Self { keys })
     }
 
     #[must_use]

@@ -412,16 +412,19 @@ impl Expected {
         if self.history == Some(History::Absent) {
             assert!(state.room.is_none(), "{at}: screen history");
         }
-        if let Some(room) = &state.room {
-            self.check_blocks(room, at);
-        } else {
-            assert!(
-                self.screens.is_none()
-                    && self.below.is_none()
-                    && self.touched.is_none()
-                    && self.held_place.is_none(),
-                "{at}: a playable room"
-            );
+        match &state.room {
+            Some(room) => {
+                self.check_blocks(room, at);
+            }
+            None => {
+                assert!(
+                    self.screens.is_none()
+                        && self.below.is_none()
+                        && self.touched.is_none()
+                        && self.held_place.is_none(),
+                    "{at}: a playable room"
+                );
+            }
         }
         if let Some(view) = self.view {
             assert_eq!(pixels(state.camera.unwrap().position()), view, "{at}: view");
@@ -478,9 +481,10 @@ fn scroll_touched(room: &PlayableRoom) -> Option<Touched> {
             return None;
         };
         if reaction.cell == cell {
-            return Some(reaction.touched);
+            Some(reaction.touched)
+        } else {
+            None
         }
-        None
     });
     let touched = reactions.next();
     assert_eq!(
@@ -561,10 +565,13 @@ fn apply_cut(
     if let Some(placement) = &cut.camera {
         state.camera = Some(placement.camera());
     }
-    if let Some(run) = cut.blocks {
-        state.blocks_turn(run, cut.touch);
-    } else {
-        assert!(cut.touch.is_none(), "{at}: touch needs a block turn");
+    match cut.blocks {
+        Some(run) => {
+            state.blocks_turn(run, cut.touch);
+        }
+        None => {
+            assert!(cut.touch.is_none(), "{at}: touch needs a block turn");
+        }
     }
     if let Some(centre) = cut.follow {
         state.follow(centre);

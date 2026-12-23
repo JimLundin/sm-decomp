@@ -484,9 +484,10 @@ fn admit(roster: &[StationActor]) -> Result<(), RosterRefused> {
             .iter()
             .any(|actor| matches!(actor, StationActor::Room(RoomActor::MountedVent(_))))
     {
-        return Err(RosterRefused::MountedVentWithoutOverlay);
+        Err(RosterRefused::MountedVentWithoutOverlay)
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 impl StationActors {

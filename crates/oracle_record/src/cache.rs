@@ -189,9 +189,10 @@ impl Records {
                 error,
             })?;
         if record.index != entry.frame.0 || CutKind::of(record.cut) != entry.cut {
-            return Err(CacheError::Mismatch(entry.frame));
+            Err(CacheError::Mismatch(entry.frame))
+        } else {
+            Ok(record)
         }
-        Ok(record)
     }
 }
 
@@ -263,9 +264,10 @@ impl Header {
             return Err(CacheError::Stale(Pin::Pads));
         }
         if self.frames != row.frames || !row.frames.has_frames(entries) {
-            return Err(CacheError::Stale(Pin::Frames));
+            Err(CacheError::Stale(Pin::Frames))
+        } else {
+            Ok(())
         }
-        Ok(())
     }
 }
 

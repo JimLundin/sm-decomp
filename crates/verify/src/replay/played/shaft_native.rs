@@ -126,13 +126,14 @@ fn rotation(record: &FrameRecord) -> Result<Rotation, Outcome> {
 
 fn reach(before: &FrameRecord, after: &FrameRecord) -> Result<Option<[u16; 3]>, Outcome> {
     if word(before, 0x0998)? == 8 && word(after, 0x0998)? == 32 {
-        return Ok(Some([
+        Ok(Some([
             word(after, 0x0aa0)?,
             word(after, 0x0723)?,
             word(after, 0x0725)?,
-        ]));
+        ]))
+    } else {
+        Ok(None)
     }
-    Ok(None)
 }
 
 pub(super) fn elevator_lock(frame: &Frame<'_>) -> Result<ElevatorLock, Outcome> {

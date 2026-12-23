@@ -134,9 +134,10 @@ fn figure(
     }
     let (offset, figure) = family.part(read, at, 0)?;
     if offset.x != 0 || offset.y != 0 {
-        return Err(read.refused(Why::Layout));
+        Err(read.refused(Why::Layout))
+    } else {
+        Ok(figure)
     }
-    Ok(figure)
 }
 
 #[cfg(test)]

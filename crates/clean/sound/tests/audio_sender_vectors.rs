@@ -375,15 +375,18 @@ fn work_step(step: &Step, work: &mut Vec<SenderWork>) {
     if let Some(explosion) = step.explosion {
         work.push(EffectWork::Explosion(explosion).into());
     }
-    if let Some(cue) = step.cue {
-        let offer = EffectOffer::new(cue, step.occasion.unwrap_or(EffectOccasion::Usual));
-        let effect = offer_work(offer, step.permission);
-        work.push(effect.into());
-    } else {
-        assert_eq!(
-            step.permission, None,
-            "a permission snapshot applies to an offer"
-        );
+    match step.cue {
+        Some(cue) => {
+            let offer = EffectOffer::new(cue, step.occasion.unwrap_or(EffectOccasion::Usual));
+            let effect = offer_work(offer, step.permission);
+            work.push(effect.into());
+        }
+        None => {
+            assert_eq!(
+                step.permission, None,
+                "a permission snapshot applies to an offer"
+            );
+        }
     }
     work.extend(
         step.composed_offers()

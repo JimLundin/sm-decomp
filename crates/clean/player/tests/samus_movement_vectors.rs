@@ -2143,9 +2143,10 @@ fn run_pose_step(step: &PoseStep) -> Option<String> {
         ));
     }
     if misses.is_empty() {
-        return None;
+        None
+    } else {
+        Some(misses.join("; "))
     }
-    Some(misses.join("; "))
 }
 
 fn proposed(c: player::movement::Choice) -> (Pose, Vec<Effect>, AimStep) {
@@ -4475,9 +4476,10 @@ fn failing(id: &str, source: &str, fields: Vec<Compared>) -> Option<String> {
         })
         .collect();
     if differ.is_empty() {
-        return None;
+        None
+    } else {
+        Some(format!("{id} ({source}): {}", differ.join("; ")))
     }
-    Some(format!("{id} ({source}): {}", differ.join("; ")))
 }
 
 #[test]

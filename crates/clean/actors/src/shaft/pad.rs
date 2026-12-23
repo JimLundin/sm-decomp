@@ -153,10 +153,7 @@ impl Cover {
     }
 
     fn run(self, her_y: Px, floor: Px) -> Option<Self> {
-        if her_y == floor {
-            return None;
-        }
-        Some(self)
+        if her_y == floor { None } else { Some(self) }
     }
 }
 

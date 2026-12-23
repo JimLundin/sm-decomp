@@ -163,9 +163,10 @@ impl Target {
     fn index(self, fixture: &FixtureRows) -> StepIndex {
         let phase = phase(self.phase, self.step);
         if phase == Phase::Placed {
-            return fixture.entries[self.variant];
+            fixture.entries[self.variant]
+        } else {
+            fixture.show_index(self.variant, phase)
         }
-        fixture.show_index(self.variant, phase)
     }
 }
 

@@ -305,10 +305,13 @@ fn tie(s: &'static Situation, pose: Pose, moment: &Moment) -> Option<Tie> {
         return None;
     }
     let mut tied = Vec::new();
-    if let Some(row) = mutual {
-        tied.push(row.id);
-    } else {
-        tied.extend(won.iter().map(|r| r.id));
+    match mutual {
+        Some(row) => {
+            tied.push(row.id);
+        }
+        None => {
+            tied.extend(won.iter().map(|r| r.id));
+        }
     }
     let line = format!(
         "{:?} rows {tied:?} are left, e.g. {pose:?} {moment:?}",

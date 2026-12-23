@@ -229,9 +229,7 @@ fn fade_wait(before: &Before) -> FadeCount {
 
 fn state(before: &Before) -> FileSelectState {
     let stage = match (before.stage.as_str(), before.load_step) {
-        ("loading", Some(step)) if step < LOAD_ENDING_STEP => {
-            FileSelectStage::Loading(load_step(step))
-        }
+        ("loading", Some(step @ ..LOAD_ENDING_STEP)) => FileSelectStage::Loading(load_step(step)),
         _ => FileSelectStage::Menu(MenuState {
             phase: phase(before),
             cursor: item(

@@ -262,9 +262,10 @@ fn upload_block<'rom>(
 fn entry(base: usize, end: usize, index: u8, width: usize) -> Result<usize, Refused> {
     let at = base.saturating_add(usize::from(index).saturating_mul(width));
     if at.saturating_add(width) > end {
-        return Err(resource_fault());
+        Err(resource_fault())
+    } else {
+        Ok(at)
     }
-    Ok(at)
 }
 
 #[cfg(test)]

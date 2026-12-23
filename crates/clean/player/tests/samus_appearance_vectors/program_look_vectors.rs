@@ -47,9 +47,10 @@ impl TryFrom<ArtRows> for ClipArt {
             .into_iter()
             .any(|row| art.insert(row.step, row.art).is_some())
         {
-            return Err("duplicate art for a clip step");
+            Err("duplicate art for a clip step")
+        } else {
+            Ok(Self(art))
         }
-        Ok(Self(art))
     }
 }
 type ArtTable = BTreeMap<String, ClipArt>;

@@ -240,7 +240,7 @@ impl PointLies {
     const fn of(p: Px, q: Px) -> Option<Self> {
         match p.0.wrapping_sub(q.0).cast_signed() {
             0 => None,
-            gap if gap < 0 => Some(Self::Ahead),
+            ..0 => Some(Self::Ahead),
             _ => Some(Self::Behind),
         }
     }

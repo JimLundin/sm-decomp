@@ -242,9 +242,10 @@ impl Expected {
             || w(0xd79c)? != y
             || w(0xd6a0)? != EXHAUST_START.wrapping_add(next.wrapping_mul(4))
         {
-            return Err(bad());
+            Err(bad())
+        } else {
+            Ok(Exhaust::Puff([x, y, next, hold], Some(art)))
         }
-        Ok(Exhaust::Puff([x, y, next, hold], Some(art)))
     }
 
     fn oam(&self, frame: &FrameRecord) -> Result<Vec<OamPiece>, Outcome> {
@@ -293,12 +294,13 @@ impl Expected {
         let x = w(0x0b64)?.wrapping_sub(camera_x);
         let y = w(0x0b78)?.wrapping_sub(camera_y);
         if contains_impact(view.visible, map, x, y) {
-            return Err(data_failure(
+            Err(data_failure(
                 Some(frame.index),
                 "cinematic impact appears in OAM",
-            ));
+            ))
+        } else {
+            Ok(())
         }
-        Ok(())
     }
 }
 

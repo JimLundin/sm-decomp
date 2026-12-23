@@ -153,13 +153,16 @@ pub(crate) fn actual(
     if let ExplosionStage::Pending(dark) = scene.stage {
         fields.push(quantity("dark", dark.get()));
     }
-    if let Some(observed) = output {
-        if !matches!(scene.stage, ExplosionStage::Pending(_)) {
-            fields.extend(drawn(state, hold, content)?);
+    match output {
+        Some(observed) => {
+            if !matches!(scene.stage, ExplosionStage::Pending(_)) {
+                fields.extend(drawn(state, hold, content)?);
+            }
+            fields.push(ordered_requests(&observed.scene.events)?);
         }
-        fields.push(ordered_requests(&observed.scene.events)?);
-    } else {
-        fields.push(ordered_requests(&[])?);
+        None => {
+            fields.push(ordered_requests(&[])?);
+        }
     }
     Ok(fields)
 }

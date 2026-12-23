@@ -496,9 +496,10 @@ fn burst_of(&(id, update, x, y, _): &BurstRow, scene: &ExplosionScene) -> Burst 
 
 fn start_of(vector: &Vector, scene: &ExplosionScene) -> ExplosionState {
     if vector.entry == Some(Entry::StationExplosionBegins) {
-        return ExplosionState::begun();
+        ExplosionState::begun()
+    } else {
+        state_of(&vector.before, scene)
     }
-    state_of(&vector.before, scene)
 }
 
 fn state_of(snapshot: &Snapshot, scene: &ExplosionScene) -> ExplosionState {

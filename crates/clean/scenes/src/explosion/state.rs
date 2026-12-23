@@ -185,9 +185,10 @@ impl BurstTrack {
                 .iter()
                 .any(|step| !matches!(step, program::Step::Show { .. }))
         {
-            return Err(INVALID_BURST_TRACK);
+            Err(INVALID_BURST_TRACK)
+        } else {
+            Ok(Self { program, palette })
         }
-        Ok(Self { program, palette })
     }
 
     #[must_use]

@@ -60,9 +60,10 @@ fn options(args: &[String]) -> Result<Options, String> {
     if options.selection == Selection::EntireIndex
         && (!options.ids.is_empty() || options.rule.is_some() || options.kind.is_some())
     {
-        return Err("--all conflicts with filters".to_owned());
+        Err("--all conflicts with filters".to_owned())
+    } else {
+        Ok(options)
     }
-    Ok(options)
 }
 
 fn select_all(options: &mut Options) -> Result<(), String> {
@@ -120,9 +121,10 @@ fn shard(value: &str) -> Result<(usize, usize), String> {
         .parse::<usize>()
         .map_err(|_| "shard count".to_owned())?;
     if parsed_count == 0 || parsed_index >= parsed_count {
-        return Err("shard outside partition".to_owned());
+        Err("shard outside partition".to_owned())
+    } else {
+        Ok((parsed_index, parsed_count))
     }
-    Ok((parsed_index, parsed_count))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -241,9 +243,10 @@ fn require_selection(command: Operation, options: &Options) -> Result<(), String
         && options.ids.is_empty()
         && options.rule.is_none()
     {
-        return Err("select --all, --case or --rule explicitly".to_owned());
+        Err("select --all, --case or --rule explicitly".to_owned())
+    } else {
+        Ok(())
     }
-    Ok(())
 }
 
 fn baseline_failure(output: &str, fault: &BaselineFault) -> String {

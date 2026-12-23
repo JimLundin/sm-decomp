@@ -382,16 +382,17 @@ impl NativeSeed {
         if matches!(pins, Some((_, pin)) if bytes.as_deref().map(Sha256::of) != pin) {
             return Err(RowError::Pin(InputPin::SeedWords));
         }
-        let words = if let Some(contents) = bytes {
-            let text = std::str::from_utf8(&contents)
-                .map_err(|error| format!("{}: {error}", words_path.display()))?;
-            text.lines()
-                .filter(|line| !line.is_empty())
-                .map(str::parse)
-                .collect::<Result<Vec<WramWord>, String>>()
-                .map_err(|error| format!("{}: {error}", words_path.display()))?
-        } else {
-            Vec::new()
+        let words = match bytes {
+            Some(contents) => {
+                let text = std::str::from_utf8(&contents)
+                    .map_err(|error| format!("{}: {error}", words_path.display()))?;
+                text.lines()
+                    .filter(|line| !line.is_empty())
+                    .map(str::parse)
+                    .collect::<Result<Vec<WramWord>, String>>()
+                    .map_err(|error| format!("{}: {error}", words_path.display()))?
+            }
+            None => Vec::new(),
         };
         Ok(Self { state, words })
     }

@@ -39,9 +39,10 @@ pub(in crate::samus) fn load(rom: Lorom<'_>) -> Result<SamusSpritemaps, Refused>
         .iter()
         .map(|&pointer| {
             if pointer == 0 {
-                return None;
+                None
+            } else {
+                targets.binary_search(&pointer).ok()
             }
-            targets.binary_search(&pointer).ok()
         })
         .collect();
     let offsets = PositionOffsets {

@@ -98,9 +98,10 @@ fn byte(wram: &[u8], at: usize) -> Result<u8, Outcome> {
 const fn decimal(value: u8) -> Option<u8> {
     let (tens, units) = (value >> 4, value & 0x0f);
     if tens > 9 || units > 9 {
-        return None;
+        None
+    } else {
+        Some(tens.saturating_mul(10).saturating_add(units))
     }
-    Some(tens.saturating_mul(10).saturating_add(units))
 }
 
 fn countdown_unsupported(what: &str) -> Outcome {
@@ -294,12 +295,13 @@ pub(crate) fn facing(start: &[u8]) -> Result<Facing, Outcome> {
 #[cfg(test)]
 pub(crate) fn countdown_runs(start: &[u8], end: &[u8]) -> Result<CountdownRuns, Outcome> {
     if word(start, 0x0998)? != 8 || word(end, 0x0998)? != 8 {
-        return Err(Outcome::Unsupported {
+        Err(Outcome::Unsupported {
             cut: None,
             dependency: "HUD countdown choice outside main gameplay".to_owned(),
-        });
+        })
+    } else {
+        Ok(MAIN_GAMEPLAY_COUNTDOWN)
     }
-    Ok(MAIN_GAMEPLAY_COUNTDOWN)
 }
 
 pub(crate) const MAIN_GAMEPLAY_COUNTDOWN: CountdownRuns = CountdownRuns::MaintainCountdown;

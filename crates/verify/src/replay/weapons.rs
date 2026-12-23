@@ -305,9 +305,10 @@ fn decode(wram: &[u8], content: &Content) -> Result<beam::State, Outcome> {
             .values()
             .any(|shot| matches!(shot, beam::ShotState::Flying { .. }))
     {
-        return Err(unsupported("zero-count flying observation"));
+        Err(unsupported("zero-count flying observation"))
+    } else {
+        Ok(state)
     }
-    Ok(state)
 }
 
 fn observed_slot(

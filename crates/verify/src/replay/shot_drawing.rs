@@ -48,9 +48,10 @@ fn load<T: serde::de::DeserializeOwned>(
         window.cuts == (first..=end)
     };
     if !covers || tape.row != window.row || !tape.cut.iter().map(number).eq(first..=end) {
-        return Err(data_failure(None, "scoped shot fixture"));
+        Err(data_failure(None, "scoped shot fixture"))
+    } else {
+        Ok(CutTape::new(first, tape.cut))
     }
-    Ok(CutTape::new(first, tape.cut))
 }
 
 #[derive(Deserialize)]
@@ -186,9 +187,10 @@ impl InputCut {
                 .zip(&self.actor)
                 .all(|(actual, seen)| seen.aligned(actual))
         {
-            return Err(data_failure(Some(self.cut), "scoped shot input alignment"));
+            Err(data_failure(Some(self.cut), "scoped shot input alignment"))
+        } else {
+            Ok(input)
         }
-        Ok(input)
     }
 
     pub(crate) fn advance(
@@ -313,17 +315,16 @@ impl ExpectedCut {
     }
 
     pub(crate) fn outputs(&self, content: &weapons::Content) -> Result<Vec<Observation>, Outcome> {
-        let (intent, sprite) = if let Some(sprite) = &self.sprite {
-            (
+        let (intent, sprite) = match &self.sprite {
+            Some(sprite) => (
                 picture(
                     sprite.shot_slot,
                     content.picture(sprite.picture)?,
                     sprite.screen_centre,
                 ),
                 entry(sprite.oam_index, sprite.low, sprite.high_pair),
-            )
-        } else {
-            (Vec::new(), Vec::new())
+            ),
+            None => (Vec::new(), Vec::new()),
         };
         Ok(Vec::from([
             updates(self.events.iter().filter_map(|event| match event {

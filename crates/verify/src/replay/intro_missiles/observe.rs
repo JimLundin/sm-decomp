@@ -284,16 +284,17 @@ pub(crate) fn expected_events(
     cut: u64,
 ) -> Result<Vec<Observation>, Outcome> {
     let mut events = ExpectedEvents::default();
-    let debit = if let Some(previous) = prior {
-        let debit = word(previous, 0x09c6)?
-            .checked_sub(word(current, 0x09c6)?)
-            .ok_or_else(|| data_failure(Some(cut), "missile stock transition"))?;
-        for id in (0..5_u16).rev() {
-            observe_slot(previous, current, id, &mut events)?;
+    let debit = match prior {
+        Some(previous) => {
+            let debit = word(previous, 0x09c6)?
+                .checked_sub(word(current, 0x09c6)?)
+                .ok_or_else(|| data_failure(Some(cut), "missile stock transition"))?;
+            for id in (0..5_u16).rev() {
+                observe_slot(previous, current, id, &mut events)?;
+            }
+            debit
         }
-        debit
-    } else {
-        0
+        None => 0,
     };
     let ExpectedEvents {
         impact,

@@ -144,12 +144,13 @@ impl<'a> SceneReader<'a> {
         let release = duration(self.read, &hatch)?;
         hatch.rest.extend(self.frames(0xcb75..0xcb91)?);
         if release >= duration(self.read, &hatch)? {
-            return Err(self
+            Err(self
                 .read
                 .record("discovery release outside hatch")
-                .refused(Why::Range));
+                .refused(Why::Range))
+        } else {
+            Ok((hatch, release))
         }
-        Ok((hatch, release))
     }
 
     fn frames(&mut self, addresses: core::ops::Range<u16>) -> Result<Vec<Frame>, Refused> {

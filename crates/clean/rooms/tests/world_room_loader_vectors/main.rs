@@ -1769,9 +1769,10 @@ fn check_palette(
 
 fn tiles_expected(name: &str) -> Vec<Colour> {
     if name == OLD {
-        return shown_by(&old_palette(), ColourOwner::Tiles);
+        shown_by(&old_palette(), ColourOwner::Tiles)
+    } else {
+        tile_colours(name).set_after_set()
     }
-    tile_colours(name).set_after_set()
 }
 
 fn species_owner(plan: Option<&VersionPlan>, name: &str) -> ColourOwner {

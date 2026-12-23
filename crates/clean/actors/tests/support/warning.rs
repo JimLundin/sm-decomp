@@ -288,9 +288,10 @@ fn english_cells(rows: &[EnglishCellRow]) -> CompactLettering<'_> {
 
 const fn alternating_stroke(printed: usize) -> Option<WarningStroke> {
     if printed.is_multiple_of(2) {
-        return None;
+        None
+    } else {
+        Some(WarningStroke)
     }
-    Some(WarningStroke)
 }
 
 #[derive(Deserialize)]
