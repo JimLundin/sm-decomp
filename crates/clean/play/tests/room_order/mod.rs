@@ -148,8 +148,8 @@ struct Motion<'a> {
     state: &'a State,
     floor: &'a Floor,
     clips: &'a Clips,
-    movement_rules: &'a MovementRules,
-    appearance_rules: &'a AppearanceRules,
+    movement_rules: MovementRules,
+    appearance_rules: AppearanceRules,
     inputs: PlayerFrame,
 }
 
@@ -169,8 +169,8 @@ impl EncounteredPlayerTurn for Motion<'_> {
                 content: PlayerContent {
                     movement: self.floor,
                     appearance: self.clips,
-                    movement_rules: self.movement_rules,
-                    appearance_rules: self.appearance_rules,
+                    movement_rules: &self.movement_rules,
+                    appearance_rules: &self.appearance_rules,
                 },
             },
             map: EarlyMiniMap::Present,
@@ -433,8 +433,8 @@ fn ordinary(
         state: &state,
         floor: &floor,
         clips: &clips,
-        movement_rules: &MovementRules::default(),
-        appearance_rules: &appearance_rules,
+        movement_rules: MovementRules::default(),
+        appearance_rules,
         inputs,
     };
     let ready = row.boost.is_some()
