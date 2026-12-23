@@ -38,10 +38,11 @@ pub(super) struct Fields<'a> {
 const ENEMY_STAGING_WRAM: core::ops::Range<usize> = 0x7000..0x9800;
 
 pub(crate) fn admit_enemy_staging(wram: &[u8]) -> Option<EnemyStaging> {
-    if wram.get(ENEMY_STAGING_WRAM)?.iter().any(|&byte| byte != 0) {
-        return None;
+    if wram.get(ENEMY_STAGING_WRAM)?.iter().all(|&byte| byte == 0) {
+        Some(EnemyStaging::Cleared)
+    } else {
+        None
     }
-    Some(EnemyStaging::Cleared)
 }
 
 #[cfg(test)]
@@ -326,39 +327,38 @@ fn arrival_graphics(
     start: Readiness,
 ) -> Option<(&'static str, GraphicsProgress)> {
     use GraphicsProgress::{Ready, Waiting};
-    let path = match start {
-        Readiness::StandardBackground => (
+    match start {
+        Readiness::StandardBackground => Some((
             "room-video.common-background-ready",
             if room.standard_objects() == Some(StandardObjects::Loading) {
                 Ready
             } else {
                 Waiting
             },
-        ),
-        Readiness::StandardObjectsFinished => (
+        )),
+        Readiness::StandardObjectsFinished => Some((
             "room-video.common-objects-ready",
             if room.standard_objects() == Some(StandardObjects::Published) {
                 Ready
             } else {
                 Waiting
             },
-        ),
-        Readiness::RoomEffects => (
+        )),
+        Readiness::RoomEffects => Some((
             "room-video.enemy-art-staged",
             if room.staged_enemy_tiles().is_some() {
                 Ready
             } else {
                 Waiting
             },
-        ),
+        )),
         Readiness::NotYet
         | Readiness::BeamGraphics
         | Readiness::EnemyGraphics
         | Readiness::EnemyActors
         | Readiness::FinalMusicWait
-        | Readiness::Ready => return None,
-    };
-    Some(path)
+        | Readiness::Ready => None,
+    }
 }
 
 fn compare_arrival(
