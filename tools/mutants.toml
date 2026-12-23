@@ -95,7 +95,7 @@ responsibility = "played"
 file = "crates/game/src/production/played/station.rs"
 before = "        let frame = &population.station;"
 after = '''        let population = take_population_turn(
-            (&population.actors, &station.supplementary), (&start, scope), inputs, &rules.ceres,
+            (&population.actors, &station.supplementary), (&start, scope), inputs, &self.rules.ceres,
         ).ok_or(Fault::Actor(ActorFault::STATION_STATE))?;
         let frame = &population.station;'''
 case = "chain-any-0003-DFD7/0-41"
@@ -2579,7 +2579,7 @@ responsibility = "audio-sender"
 file = "crates/game/src/production/played/station.rs"
 before = '''        let frame = &population.station;'''
 after = '''        let mut population = population;
-        let view = self.vent_camera();
+        let view = room.vent_camera();
         if let Some(burst) = population.overlay.and_then(|turn| turn.burst)
             && (burst.centre.x.0.wrapping_sub(view.x.0) >= 256
                 || burst.centre.y.0.wrapping_sub(view.y.0) >= 256)
