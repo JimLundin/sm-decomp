@@ -176,11 +176,11 @@ fn title_exit_projects_file_select_across_an_unfinished_cut() {
         recipient,
         OpeningRecipient::FileSelect(FileSelectStage::Loading(FileLoadStep::Step0))
     );
-    hold_before_menu_work(&mut flow, recipient);
+    assert_held_menu(&mut flow, recipient);
     let restored_title = restore(&title);
     let cut = ordinary(OpeningRecipient::from_title(restored_title), one());
     let report = play(&mut flow, cut, |work| {
-        Ok(first_file_select_work(restored_title, work))
+        Ok(file_select_entry(restored_title, work))
     })
     .unwrap();
     assert_eq!(report.active, Mode::FileSelect);
@@ -188,7 +188,7 @@ fn title_exit_projects_file_select_across_an_unfinished_cut() {
     assert_eq!(flow.pass(), OpeningMusicPass::Open);
 }
 
-fn first_file_select_work(title: TitleState, work: &OpeningSceneWork) -> OpeningWorkReport {
+fn file_select_entry(title: TitleState, work: &OpeningSceneWork) -> OpeningWorkReport {
     let OpeningSceneWork::FileSelect(pressed) = work else {
         panic!("expected File Select work");
     };
@@ -244,7 +244,7 @@ fn file_select_exit_projects_options_across_an_unfinished_cut() {
         recipient,
         OpeningRecipient::Options(OptionsStage::Loading(options::LoadStep::First))
     );
-    hold_before_menu_work(&mut flow, recipient);
+    assert_held_menu(&mut flow, recipient);
     let restored_files = restore(&files);
     let cut = ordinary(OpeningRecipient::from_file_select(restored_files), one());
     let report = play(&mut flow, cut, |work| {
@@ -276,7 +276,7 @@ fn first_options_work(files: FileSelectStage, work: &OpeningSceneWork) -> Openin
     OpeningWorkReport::Options(OptionsWork::Stepped(state.stage.way_out()))
 }
 
-fn hold_before_menu_work(flow: &mut OpeningMusicState, recipient: OpeningRecipient) {
+fn assert_held_menu(flow: &mut OpeningMusicState, recipient: OpeningRecipient) {
     let report = play(
         flow,
         ordinary(recipient, FrameEnd::NoneFinished),
@@ -379,7 +379,7 @@ fn assert_dispatch(way_out: WayOut, recipient: OpeningRecipient) {
         [OpeningEvent::Effects(_)]
     ));
     assert_eq!(retired_state.pass(), OpeningMusicPass::AwaitingPass);
-    assert_receiver_following_cut(retired_state, recipient);
+    assert_following_cut(retired_state, recipient);
 }
 
 fn assert_dispatch_events(
@@ -436,7 +436,7 @@ fn held_then_retired(mut state: OpeningMusicState, recipient: OpeningRecipient) 
     }
 }
 
-fn assert_receiver_following_cut(mut state: OpeningMusicState, recipient: OpeningRecipient) {
+fn assert_following_cut(mut state: OpeningMusicState, recipient: OpeningRecipient) {
     if recipient.mode() == Mode::Intro {
         let report =
             intro_cut(&mut state, &mut intro_fading(), one(), CutPermissions::ALL).unwrap();

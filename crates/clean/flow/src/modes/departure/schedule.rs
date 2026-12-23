@@ -1,5 +1,5 @@
 use crate::modes::departure::cut::{
-    SceneObservation, StationObservation, StationStage, flight_carries,
+    SceneObservation, StationObservation, StationStage, is_flight_goal,
 };
 use crate::modes::departure::display::StationDisplay;
 use crate::modes::departure::state::{DepartureScene, DepartureState, StationCuts};
@@ -79,7 +79,7 @@ fn station_observed<Health, Sprites>(
 ) -> Taker<Health, Sprites> {
     match station {
         StationObservation::Stage(stage) => Taker::Station { cuts, stage },
-        StationObservation::HandOnPending(hands_on) if flight_carries(hands_on.destination) => {
+        StationObservation::HandOnPending(hands_on) if is_flight_goal(hands_on.destination) => {
             Taker::FlightStarts(hands_on)
         }
         StationObservation::HandOnPending(_) => Taker::Refused,

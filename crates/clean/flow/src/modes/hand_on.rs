@@ -37,17 +37,17 @@ const SAME_CUT: WorkOpportunity = WorkOpportunity {
     first_work: FirstWork::ReportCut,
 };
 
-const ADMITTED_FOR_THE_FOLLOWING_CUT: WorkOpportunity = WorkOpportunity {
+const DEFER_FIRST_WORK: WorkOpportunity = WorkOpportunity {
     admission: Admission::ReportCut,
     first_work: FirstWork::FollowingCut,
 };
 
-const ON_THE_FOLLOWING_CUT: WorkOpportunity = WorkOpportunity {
+const FOLLOWING_CUT: WorkOpportunity = WorkOpportunity {
     admission: Admission::FollowingCut,
     first_work: FirstWork::FollowingCut,
 };
 
-const ADMITTED_FOR_NEW_WORK: WorkOpportunity = WorkOpportunity {
+const AWAIT_NEW_WORK: WorkOpportunity = WorkOpportunity {
     admission: Admission::ReportCut,
     first_work: FirstWork::NextNewWork,
 };
@@ -62,52 +62,52 @@ const fn exit(end: ModeEnd) -> ModeExit {
         ModeEnd::FileSelectReady => ModeExit {
             from: Mode::Title,
             to: Mode::FileSelect,
-            opportunity: ADMITTED_FOR_THE_FOLLOWING_CUT,
+            opportunity: DEFER_FIRST_WORK,
         },
         ModeEnd::OptionsReady => ModeExit {
             from: Mode::FileSelect,
             to: Mode::Options,
-            opportunity: ADMITTED_FOR_THE_FOLLOWING_CUT,
+            opportunity: DEFER_FIRST_WORK,
         },
         ModeEnd::NewFileReady => ModeExit {
             from: Mode::Options,
             to: Mode::Intro,
-            opportunity: ADMITTED_FOR_THE_FOLLOWING_CUT,
+            opportunity: DEFER_FIRST_WORK,
         },
         ModeEnd::SavedEscapeReady => ModeExit {
             from: Mode::Options,
             to: Mode::Station,
-            opportunity: ADMITTED_FOR_THE_FOLLOWING_CUT,
+            opportunity: DEFER_FIRST_WORK,
         },
         ModeEnd::SavedArrivalReady => ModeExit {
             from: Mode::Options,
             to: Mode::Arrival,
-            opportunity: ADMITTED_FOR_THE_FOLLOWING_CUT,
+            opportunity: DEFER_FIRST_WORK,
         },
         ModeEnd::SavedRoomReady => ModeExit {
             from: Mode::Options,
             to: Mode::Rooms,
-            opportunity: ADMITTED_FOR_THE_FOLLOWING_CUT,
+            opportunity: DEFER_FIRST_WORK,
         },
         ModeEnd::IntroFinished => ModeExit {
             from: Mode::Intro,
             to: Mode::FlightToCeres,
-            opportunity: ADMITTED_FOR_THE_FOLLOWING_CUT,
+            opportunity: DEFER_FIRST_WORK,
         },
         ModeEnd::CeresFlightFinished => ModeExit {
             from: Mode::FlightToCeres,
             to: Mode::Arrival,
-            opportunity: ON_THE_FOLLOWING_CUT,
+            opportunity: FOLLOWING_CUT,
         },
         ModeEnd::ArrivalFinished => ModeExit {
             from: Mode::Arrival,
             to: Mode::Rooms,
-            opportunity: ADMITTED_FOR_THE_FOLLOWING_CUT,
+            opportunity: DEFER_FIRST_WORK,
         },
         ModeEnd::ElevatorLocked => ModeExit {
             from: Mode::Rooms,
             to: Mode::Blackout,
-            opportunity: ADMITTED_FOR_THE_FOLLOWING_CUT,
+            opportunity: DEFER_FIRST_WORK,
         },
         ModeEnd::StationDispatched => ModeExit {
             from: Mode::Blackout,
@@ -117,12 +117,12 @@ const fn exit(end: ModeEnd) -> ModeExit {
         ModeEnd::ZebesFlightReady => ModeExit {
             from: Mode::Station,
             to: Mode::FlightToZebes,
-            opportunity: ON_THE_FOLLOWING_CUT,
+            opportunity: FOLLOWING_CUT,
         },
         ModeEnd::LandingLoadReady => ModeExit {
             from: Mode::FlightToZebes,
             to: Mode::LandingLoad,
-            opportunity: ADMITTED_FOR_NEW_WORK,
+            opportunity: AWAIT_NEW_WORK,
         },
     }
 }

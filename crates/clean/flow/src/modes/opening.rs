@@ -117,7 +117,7 @@ impl<E> CutRun<'_, E> {
         ) {
             return Ok(());
         }
-        if unscheduled(cut.recipient) {
+        if has_unscheduled_exit(cut.recipient) {
             return Err(OpeningCutRefusal::UnscheduledWayOut.into());
         }
         if let FrameEnd::TwoFinished([first, last]) = cut.frames {
@@ -535,7 +535,7 @@ const fn title_work(end: CutEnd, stage: TitleStage) -> WorkResult {
     }
 }
 
-const fn unscheduled(recipient: OpeningRecipient) -> bool {
+const fn has_unscheduled_exit(recipient: OpeningRecipient) -> bool {
     match recipient {
         OpeningRecipient::Title(stage) => matches!(
             title_work(CutEnd::Finished, stage),

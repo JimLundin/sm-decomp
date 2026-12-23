@@ -54,6 +54,6 @@ pub enum LoaderWork {
     Continue,
 }
 
-pub(crate) fn flight_carries(destination: NamedStart) -> bool {
+pub(crate) fn is_flight_goal(destination: NamedStart) -> bool {
     destination == CARRIED_DESTINATION
 }
