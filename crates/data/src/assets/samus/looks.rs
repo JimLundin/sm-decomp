@@ -86,11 +86,15 @@ impl NamedStep {
         let hold = clip
             .hold(self.step)
             .ok_or_else(|| Fault::ControlStep(self.clone()))?;
-        if !matches!(clips.frame(look), Some(frame) if frame.picture.is_some() && frame.tiles.is_some())
-        {
-            return Err(Fault::MissingPicture(self.clone()));
+
+        match clips.frame(look) {
+            Some(player::appearance::MountedFrame {
+                picture: Some(_),
+                tiles: Some(_),
+                ..
+            }) => Ok(ResolvedStep { look, hold }),
+            _ => Err(Fault::MissingPicture(self.clone())),
         }
-        Ok(ResolvedStep { look, hold })
     }
 }
 
