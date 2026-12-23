@@ -112,10 +112,11 @@ impl Envelope {
     }
 
     fn check_payload(&self) -> Result<(), Fault> {
-        if <[u8; 32]>::from(Sha256::digest(&self.payload)) != BASE_SHA256 {
-            return Err(Fault::Fingerprint);
+        if <[u8; 32]>::from(Sha256::digest(&self.payload)) == BASE_SHA256 {
+            Ok(())
+        } else {
+            Err(Fault::Fingerprint)
         }
-        Ok(())
     }
 }
 
