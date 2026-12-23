@@ -100,7 +100,7 @@ fn with_integer(checkpoint: &str, tables: &[&str], key: &str, value: i64) -> Opt
                     line.to_owned()
                 }
             })
-            .collect::<Vec<_>>()
+            .collect::<Vec<String>>()
             .join("\n"),
     )
 }

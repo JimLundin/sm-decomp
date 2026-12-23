@@ -439,14 +439,16 @@ pub(crate) enum AskFor {
 }
 
 #[derive(Deserialize, Default)]
-#[serde(default, deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct Asks {
     room_states: Option<Vec<When>>,
     pub entered_by: Option<u16>,
+    #[serde(default)]
     pub percentage: AskFor,
     emptied: Option<Vec<u16>>,
     opened: Option<Vec<u16>>,
     pub map_known: Option<Vec<Area>>,
+    #[serde(default)]
     pub zebetites: AskFor,
 }
 
@@ -492,7 +494,7 @@ pub(crate) enum MapKnowledge {
 }
 
 #[derive(Deserialize, Debug, Default, PartialEq, Eq)]
-#[serde(default, deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct Answers {
     pub room_state: Option<usize>,
     pub percentage: Option<u32>,
