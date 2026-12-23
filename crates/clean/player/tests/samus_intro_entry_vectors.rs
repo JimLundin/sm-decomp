@@ -200,20 +200,25 @@ const fn stock([count, capacity]: [u16; 2]) -> Stock {
     Stock { count, capacity }
 }
 
-fn set_others(supplies: &mut Supplies, [s, sc, p, pc, r, rc]: [u16; 6]) {
-    supplies.ammunition[Ammo::SuperMissiles] = stock([s, sc]);
-    supplies.ammunition[Ammo::PowerBombs] = stock([p, pc]);
-    supplies.reserves = stock([r, rc]);
+fn authored_supplies(energy_capacity: u16, missiles: Stock, others: [u16; 6]) -> Supplies {
+    let [s, sc, p, pc, r, rc] = others;
+    Supplies {
+        energy_capacity,
+        ammunition: EnumMap::default().map(|ammo, ()| match ammo {
+            Ammo::Missiles => missiles,
+            Ammo::SuperMissiles => stock([s, sc]),
+            Ammo::PowerBombs => stock([p, pc]),
+        }),
+        reserves: stock([r, rc]),
+    }
 }
 
 fn file(f: &FileRecord) -> IntroFile {
-    let mut supplies = Supplies {
-        energy_capacity: f.energy_capacity,
-        ammunition: EnumMap::default().map(|_, ()| stock([0, 0])),
-        reserves: stock([0, 0]),
-    };
-    supplies.ammunition[Ammo::Missiles] = stock([f.missiles, f.missile_capacity]);
-    set_others(&mut supplies, f.other_supplies);
+    let supplies = authored_supplies(
+        f.energy_capacity,
+        stock([f.missiles, f.missile_capacity]),
+        f.other_supplies,
+    );
     IntroFile {
         energy: f.energy,
         supplies,
@@ -236,11 +241,13 @@ const fn change(c: &ChangeRecord) -> EquipmentChange {
 }
 
 fn rules(vector: &Vector) -> IntroEntryRules {
-    let mut rules = IntroEntryRules::reference();
-    if let Some(default_map) = &vector.rules.default_map {
-        rules.default_map = map(default_map);
+    let reference = IntroEntryRules::reference();
+    IntroEntryRules {
+        default_map: match &vector.rules.default_map {
+            Some(default_map) => map(default_map),
+            None => reference.default_map,
+        },
     }
-    rules
 }
 
 fn continued_state(vector: &Vector, results: &HashMap<String, IntroEntryState>) -> IntroEntryState {
@@ -277,15 +284,15 @@ fn blank_state() -> IntroEntryState {
     state
 }
 
-fn waiting_energy(state: &mut IntroEntryState) -> &mut u16 {
-    match &mut state.samus {
+fn waiting_energy(samus: Presence) -> u16 {
+    match samus {
         Presence::Waiting { energy } => energy,
         Presence::Created { .. } => panic!("her energy isn't this domain's once she exists"),
     }
 }
 
-fn players_map(state: &mut IntroEntryState) -> &mut ControlBindings {
-    match &mut state.samus {
+fn players_map(samus: Presence) -> ControlBindings {
+    match samus {
         Presence::Created { players_map } => players_map,
         Presence::Waiting { .. } => panic!("no player's map is kept while she waits"),
     }
@@ -304,41 +311,76 @@ fn creation_value(creation: Option<Creation>) -> Created {
     })
 }
 
-fn restore(state: &mut IntroEntryState, before: &StateFields) {
-    assert!(before.created.is_none(), "a creation is not State to set");
-    match before.actor_started {
-        Some(ActorPresence::Created) => {
-            state.samus = Presence::Created {
-                players_map: state.controls,
-            };
+fn restored_presence(base: IntroEntryState, before: &StateFields) -> Presence {
+    let presence = match before.actor_started {
+        Some(ActorPresence::Created) => Presence::Created {
+            players_map: base.controls,
+        },
+        Some(ActorPresence::Waiting) => Presence::Waiting { energy: 0 },
+        None => base.samus,
+    };
+    match before.energy {
+        Some(energy) => {
+            let _ = waiting_energy(presence);
+            Presence::Waiting { energy }
         }
-        Some(ActorPresence::Waiting) => state.samus = Presence::Waiting { energy: 0 },
-        None => {}
+        None => presence,
     }
-    if let Some(energy) = before.energy {
-        *waiting_energy(state) = energy;
+}
+
+fn restored_supplies(base: Supplies, before: &StateFields) -> Supplies {
+    let Supplies {
+        energy_capacity,
+        ammunition,
+        ..
+    } = base;
+    let Stock { count, capacity } = ammunition[Ammo::Missiles];
+    let missiles = Stock {
+        count: before.missiles.unwrap_or(count),
+        capacity: before.missile_capacity.unwrap_or(capacity),
+    };
+    let capacity_after = before.energy_capacity.unwrap_or(energy_capacity);
+    match before.other_supplies {
+        Some(others) => authored_supplies(capacity_after, missiles, others),
+        None => Supplies {
+            energy_capacity: capacity_after,
+            ammunition: ammunition.map(|ammo, stock| match ammo {
+                Ammo::Missiles => missiles,
+                Ammo::SuperMissiles | Ammo::PowerBombs => stock,
+            }),
+            ..base
+        },
     }
-    if let Some(capacity) = before.energy_capacity {
-        state.supplies.energy_capacity = capacity;
-    }
-    let missiles = &mut state.supplies.ammunition[Ammo::Missiles];
-    if let Some(count) = before.missiles {
-        missiles.count = count;
-    }
-    if let Some(capacity) = before.missile_capacity {
-        missiles.capacity = capacity;
-    }
-    if let Some(other_supplies) = before.other_supplies {
-        set_others(&mut state.supplies, other_supplies);
-    }
-    if let Some(bindings) = &before.bindings {
-        state.controls = map(bindings);
-    }
-    if let Some(saved) = &before.saved_bindings {
-        *players_map(state) = map(saved);
-    }
-    if let Some(moonwalk) = before.moonwalk {
-        state.settings.moonwalk = moonwalk;
+}
+
+fn restored(base: IntroEntryState, before: &StateFields) -> IntroEntryState {
+    assert!(before.created.is_none(), "a creation is not State to set");
+    let presence = restored_presence(base, before);
+    let supplies = restored_supplies(base.supplies, before);
+    let controls = match &before.bindings {
+        Some(bindings) => map(bindings),
+        None => base.controls,
+    };
+    let samus = match &before.saved_bindings {
+        Some(saved) => {
+            let saved_map = map(saved);
+            let _ = players_map(presence);
+            Presence::Created {
+                players_map: saved_map,
+            }
+        }
+        None => presence,
+    };
+    let settings = base.settings;
+    let Settings { moonwalk, .. } = settings;
+    IntroEntryState {
+        supplies,
+        controls,
+        samus,
+        settings: Settings {
+            moonwalk: before.moonwalk.unwrap_or(moonwalk),
+            ..settings
+        },
     }
 }
 
@@ -348,8 +390,7 @@ struct EntryResult {
 }
 
 fn run(vector: &Vector, start: IntroEntryState) -> EntryResult {
-    let mut state = start;
-    restore(&mut state, &vector.before);
+    let mut state = restored(start, &vector.before);
     let rules = rules(vector);
     let creation = match (vector.event, &vector.input) {
         (Event::File, Some(Input::File(input))) => {
@@ -384,7 +425,7 @@ fn check_named_field<T: PartialEq + Debug>(
 }
 
 fn mismatches(
-    state: &mut IntroEntryState,
+    state: &IntroEntryState,
     creation: Option<Creation>,
     after: &StateFields,
 ) -> Vec<String> {
@@ -426,13 +467,13 @@ fn mismatches(
         creation_value(creation)
     });
     check_named_field(f, "energy", after.energy.as_ref(), || {
-        *waiting_energy(state)
+        waiting_energy(state.samus)
     });
     check_named_field(
         f,
         "saved_bindings",
         after.saved_bindings.as_ref().map(map).as_ref(),
-        || *players_map(state),
+        || players_map(state.samus),
     );
     found
 }
@@ -442,11 +483,8 @@ fn every_vector_passes() {
     let mut results: HashMap<String, IntroEntryState> = HashMap::new();
     let _ = vector_file::check_cases(vectors().into_iter().map(|vector| {
         let start = continued_state(&vector, &results);
-        let EntryResult {
-            mut state,
-            creation,
-        } = run(&vector, start);
-        let differences = mismatches(&mut state, creation, &vector.after);
+        let EntryResult { state, creation } = run(&vector, start);
+        let differences = mismatches(&state, creation, &vector.after);
         let result = vector_file::case_result(&vector.id, &differences);
         let _ = results.insert(vector.id, state);
         result
