@@ -195,33 +195,32 @@ pub(crate) fn pending_start(record: &FrameRecord) -> PendingStart {
     }
 }
 
-fn pending(mut state: EncounterState, word: impl Fn(usize) -> u16) -> Option<EncounterState> {
+fn has_pending_start(word: impl Fn(usize) -> u16) -> bool {
     const PAIR_SLOT: usize = 28;
-    if word(SCRIPT) != 0xcb05
-        || word(HOLD) != 1
-        || word(SCRIPT + PAIR_SLOT) != 0xce0d
-        || word(HOLD + PAIR_SLOT) != 1
-        || word(PICTURE) != 0
-        || word(PICTURE + PAIR_SLOT) != 0
-    {
-        return None;
-    }
-    state.start = PendingStart::Pending;
-    Some(state)
+    word(SCRIPT) == 0xcb05
+        && word(HOLD) == 1
+        && word(SCRIPT + PAIR_SLOT) == 0xce0d
+        && word(HOLD + PAIR_SLOT) == 1
+        && word(PICTURE) == 0
+        && word(PICTURE + PAIR_SLOT) == 0
 }
 
 pub(crate) fn decode(record: &FrameRecord, start: PendingStart) -> Option<EncounterState> {
     let w = |address| word(record, address);
+    let background_y = RoomBackgroundY(w(BACKGROUND_Y).cast_signed());
+    if start == PendingStart::Pending && !has_pending_start(w) {
+        return None;
+    }
     let mut state = EncounterState {
-        start: PendingStart::Clear,
-        background_y: RoomBackgroundY(w(BACKGROUND_Y).cast_signed()),
+        start,
+        background_y,
         brain: None,
         next_pair: None,
         rings: enum_map::EnumMap::default(),
         bursts: enum_map::EnumMap::default(),
     };
     if start == PendingStart::Pending {
-        return pending(state, w);
+        return Some(state);
     }
 
     for slot in 0..15_u8 {
