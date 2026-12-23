@@ -9,7 +9,7 @@ use crate::movement::run::{Dashing, RunButtonDash, Stride};
 use crate::movement::samus::{Samus, Seat, WallTest};
 use crate::movement::tick::MovementTurn;
 use crate::movement::touchdown::FloorResponse;
-use crate::movement::travel::{DirectionalTravels, TravelDistance, TravelledDistances};
+use crate::movement::travel::{DirectionalTravels, TravelDistance};
 use crate::movement::vertical::{Course, VerticalTravel};
 use crate::pose::{Action, Body};
 use types::button::{JUMP, LEFT};
@@ -27,24 +27,24 @@ pub(crate) struct MovesMade {
 
 impl MovesMade {
     pub(crate) fn still(her: Samus) -> Self {
+        Self::without_pose_contacts(her, her, DirectionalTravels::default())
+    }
+
+    const fn without_pose_contacts(
+        start: Samus,
+        left: Samus,
+        travelled: DirectionalTravels,
+    ) -> Self {
         Self {
-            start: her,
+            start,
             met: None,
             floor_stop: None,
             wall_test: WallTest::Neither,
-            travelled: TravelledDistances::fresh().travels,
+            travelled,
             run_button_dash: RunButtonDash::Unchanged,
-            left: her,
+            left,
         }
     }
-}
-
-#[derive(Clone, Copy)]
-struct Walking {
-    stride: Stride,
-    doing: Doing,
-    to: Side,
-    speed: Fixed,
 }
 
 #[derive(Clone, Copy)]
@@ -52,6 +52,17 @@ struct VerticalMove {
     footing: Footing,
     moves: Moves,
     pull_speed: Fixed,
+}
+
+struct HorizontalPlan {
+    moves: Moves,
+    doing: Doing,
+}
+
+struct HorizontalMovement {
+    stop: Option<Stop>,
+    speed: Fixed,
+    dash: RunButtonDash,
 }
 
 struct VerticalContact {
@@ -66,13 +77,30 @@ impl VerticalContact {
     };
 }
 
+struct PosedMovement {
+    contact: VerticalContact,
+    wall_test: WallTest,
+    horizontal_stop: Option<Stop>,
+    run_button_dash: RunButtonDash,
+}
+
+impl PosedMovement {
+    const STILL: Self = Self {
+        contact: VerticalContact::NONE,
+        wall_test: WallTest::Neither,
+        horizontal_stop: None,
+        run_button_dash: RunButtonDash::Unchanged,
+    };
+}
+
 impl Samus {
     pub(crate) fn getaway_moves<W: World>(
         &mut self,
         side: Side,
         t: &mut MovementTurn<W>,
     ) -> Asked<MovesMade, W> {
-        let mut made = MovesMade::still(*self);
+        let start = *self;
+        let mut travelled = DirectionalTravels::default();
         self.run.pushed(t.rules);
         self.run.way = side;
         let reduced = t
@@ -93,19 +121,22 @@ impl Samus {
         let enemy = from.axis(stored, by.size(), Probe::Move);
         let moved = t.shove_sideways(terrain, enemy)?;
         self.position = moved.to;
-        made.travelled[actual] = moved.accepted;
+        travelled[actual] = moved.accepted;
         self.slope_checks(t)?;
         if moved.stop == Some(Stop::Enemy) || moved.stop.is_some() && actual == stored {
-            self.getaway = Getaway::Idle;
-            self.getaway_release_speed = Some(reduced);
-            self.run.halt();
-            self.run.dashing = Dashing::Off;
-            self.vertical.stand();
+            self.stop_getaway(reduced);
         } else if let Some(down) = self.getaway.downward_speed() {
-            let _ = self.vertical_step(down, &mut made.travelled, t)?;
+            let _ = self.vertical_step(down, &mut travelled, t)?;
         }
-        made.left = *self;
-        Ok(made)
+        Ok(MovesMade::without_pose_contacts(start, *self, travelled))
+    }
+
+    const fn stop_getaway(&mut self, release_speed: Fixed) {
+        self.getaway = Getaway::Idle;
+        self.getaway_release_speed = Some(release_speed);
+        self.run.halt();
+        self.run.dashing = Dashing::Off;
+        self.vertical.stand();
     }
 
     pub(crate) fn make_moves<W: World>(
@@ -113,22 +144,33 @@ impl Samus {
         situation: &Situation,
         t: &mut MovementTurn<W>,
     ) -> Asked<MovesMade, W> {
-        let mut made = MovesMade::still(*self);
+        let start = *self;
+        let mut travelled = DirectionalTravels::default();
         self.vertical.end_rise(situation.doing, t.frame.pad);
-        let stop = if self.rides_the_elevator(t.frame) {
-            let _ = self.vertical_step(t.rules.elevator_descent, &mut made.travelled, t)?;
-            None
+        let posed = if self.rides_the_elevator(t.frame) {
+            let _ = self.vertical_step(t.rules.elevator_descent, &mut travelled, t)?;
+            PosedMovement::STILL
         } else if self.pose.facing == Facing::Screen {
-            None
+            PosedMovement::STILL
         } else {
-            self.move_as_posed(situation, &mut made, t)?
+            self.move_as_posed(situation, &mut travelled, t)?
         };
-        made.left = *self;
-        self.vertical.meet_in_moves(made.met);
-        if stop.is_some() && self.pose.action == Action::Running {
-            made.met = Some(Met::Wall);
-        }
-        Ok(made)
+        let left = *self;
+        self.vertical.meet_in_moves(posed.contact.met);
+        let met = if posed.horizontal_stop.is_some() && self.pose.action == Action::Running {
+            Some(Met::Wall)
+        } else {
+            posed.contact.met
+        };
+        Ok(MovesMade {
+            start,
+            met,
+            floor_stop: posed.contact.floor_stop,
+            wall_test: posed.wall_test,
+            travelled,
+            run_button_dash: posed.run_button_dash,
+            left,
+        })
     }
 
     fn motion(&self, s: &Situation) -> Moves {
@@ -155,48 +197,74 @@ impl Samus {
     fn move_as_posed<W: World>(
         &mut self,
         s: &Situation,
-        made: &mut MovesMade,
+        travelled: &mut DirectionalTravels,
         t: &mut MovementTurn<W>,
-    ) -> Asked<Option<Stop>, W> {
+    ) -> Asked<PosedMovement, W> {
         let moves = self.motion(s);
-        made.run_button_dash = self.run.dash_for_moves(moves, t.frame, t.rules);
+        let plan = HorizontalPlan {
+            moves,
+            doing: s.doing,
+        };
+        let horizontal = self.walk_as_posed(plan, travelled, t)?;
+        let wall_test = self.near_wall(t)?;
+        self.vertical.space_jump(s.doing, self.run.dash, t);
+        let contact = if wall_test == WallTest::Kicked {
+            VerticalContact {
+                met: Some(Met::WallKick),
+                floor_stop: None,
+            }
+        } else if s.doing != Doing::TakingOff {
+            self.vertical_move(
+                VerticalMove {
+                    footing: s.footing,
+                    moves,
+                    pull_speed: horizontal.speed,
+                },
+                travelled,
+                t,
+            )?
+        } else {
+            VerticalContact::NONE
+        };
+        Ok(PosedMovement {
+            contact,
+            wall_test,
+            horizontal_stop: horizontal.stop,
+            run_button_dash: horizontal.dash,
+        })
+    }
+
+    fn walk_as_posed<W: World>(
+        &mut self,
+        HorizontalPlan { moves, doing }: HorizontalPlan,
+        travelled: &mut DirectionalTravels,
+        t: &mut MovementTurn<W>,
+    ) -> Asked<HorizontalMovement, W> {
+        let dash = self.run.dash_for_moves(moves, t.frame, t.rules);
         let stride = self.run.stride(moves, (self.pose.facing, self.vertical), t);
         let speed = self.run.speed + self.run.dash;
-        let walk = Walking {
-            stride,
-            doing: s.doing,
-            to: self.moving_to(moves),
-            speed,
+        let heading = self.moving_to(moves).heading();
+        let by = if stride == Stride::SpeedAndDash {
+            speed
+        } else {
+            self.run.dash
         };
         let stop = if stride == Stride::Nothing {
             None
         } else {
-            self.walk(walk, &mut made.travelled, t)?
+            let from = self.bounds(t);
+            let probe = self.horizontal_probe();
+            let moved = t.sideways(from.axis(heading, by, probe))?;
+            self.position = moved.to;
+            travelled[heading] = moved.accepted;
+            self.finish_walk(moved.stop, stride, doing);
+            self.slope_checks(t)?;
+            moved.stop
         };
-        if matches!(
-            s.doing,
-            Doing::Standing | Doing::AgainstWall | Doing::Turning
-        ) {
+        if matches!(doing, Doing::Standing | Doing::AgainstWall | Doing::Turning) {
             self.run.dashing = Dashing::Off;
         }
-        made.wall_test = self.near_wall(t)?;
-        self.vertical.space_jump(s.doing, self.run.dash, t);
-        if made.wall_test == WallTest::Kicked {
-            made.met = Some(Met::WallKick);
-        } else if s.doing != Doing::TakingOff {
-            let VerticalContact { met, floor_stop } = self.vertical_move(
-                VerticalMove {
-                    footing: s.footing,
-                    moves,
-                    pull_speed: speed,
-                },
-                &mut made.travelled,
-                t,
-            )?;
-            made.met = met;
-            made.floor_stop = floor_stop;
-        }
-        Ok(stop)
+        Ok(HorizontalMovement { stop, speed, dash })
     }
 
     fn vertical_move<W: World>(
@@ -276,32 +344,15 @@ impl Samus {
         Ok(moved.stop)
     }
 
-    fn walk<W: World>(
-        &mut self,
-        walk: Walking,
-        travelled: &mut DirectionalTravels,
-        t: &mut MovementTurn<W>,
-    ) -> Asked<Option<Stop>, W> {
-        let by = if walk.stride == Stride::SpeedAndDash {
-            walk.speed
-        } else {
-            self.run.dash
-        };
-        let heading = walk.to.heading();
-        let (from, probe) = (self.bounds(t), self.horizontal_probe());
-        let moved = t.sideways(from.axis(heading, by, probe))?;
-        self.position = moved.to;
-        travelled[heading] = moved.accepted;
-        let stopped = moved.stop.is_some();
-        let halted = stopped || walk.stride == Stride::DashThenHalt;
+    fn finish_walk(&mut self, stop: Option<Stop>, stride: Stride, doing: Doing) {
+        let stopped = stop.is_some();
+        let halted = stopped || stride == Stride::DashThenHalt;
         if halted {
             self.run.halt();
         }
-        if stopped || walk.doing == Doing::Ball && halted {
+        if stopped || doing == Doing::Ball && halted {
             self.run.dashing = Dashing::Off;
         }
-        self.slope_checks(t)?;
-        Ok(moved.stop)
     }
 
     fn slope_checks<W: World>(&mut self, t: &mut MovementTurn<W>) -> Asked<(), W> {
@@ -320,17 +371,17 @@ impl Samus {
     }
 
     fn near_wall<W: World>(&mut self, t: &mut MovementTurn<W>) -> Asked<WallTest, W> {
-        let (pad, frame) = (t.frame.pad, t.frame);
-        if !self.choices.is_continuing_spin(self.pose) || !pad.any(SIDES) {
+        let frame = t.frame;
+        if !self.choices.is_continuing_spin(self.pose) || !frame.pad.any(SIDES) {
             return Ok(WallTest::Neither);
         }
-        let heading = if pad.any(LEFT) {
+        let heading = if frame.pad.any(LEFT) {
             Heading::Right
         } else {
             Heading::Left
         };
-        let (from, reach) = (self.bounds(t), t.rules.wall_reach);
-        let tested = t.sideways(from.axis(heading, reach, Probe::NearWall))?;
+        let from = self.bounds(t);
+        let tested = t.sideways(from.axis(heading, t.rules.wall_reach, Probe::NearWall))?;
         self.take_result(&tested);
         Ok(match tested.stop {
             Some(_) if frame.spin_turn == SpinTurn::NotFarEnough => WallTest::Readied,
