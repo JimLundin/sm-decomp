@@ -18,6 +18,140 @@ mod ridley_content;
 #[path = "../../../../clean/actors/tests/ridley_fixture/mod.rs"]
 mod ridley_fixture;
 
+const RIDLEY_SLOT: usize = 0x0F78 + 2 * 0x40;
+
+struct WordWrite {
+    offset: usize,
+    value: u16,
+}
+
+const TAKEOFF_WORDS: &[WordWrite] = &[
+    WordWrite {
+        offset: RIDLEY_SLOT,
+        value: 0xE13F,
+    },
+    WordWrite {
+        offset: RIDLEY_SLOT + 0x0E,
+        value: 0x0400,
+    },
+    WordWrite {
+        offset: 0x201E,
+        value: 16,
+    },
+    WordWrite {
+        offset: 0x7806,
+        value: 0xBF31,
+    },
+    WordWrite {
+        offset: 0x780a,
+        value: 0xda7d,
+    },
+    WordWrite {
+        offset: 0x780c,
+        value: 7,
+    },
+];
+
+const WAITING_WORDS: &[WordWrite] = &[
+    WordWrite {
+        offset: RIDLEY_SLOT,
+        value: 0xE13F,
+    },
+    WordWrite {
+        offset: RIDLEY_SLOT + 0x02,
+        value: 0x0100,
+    },
+    WordWrite {
+        offset: RIDLEY_SLOT + 0x06,
+        value: 0x0080,
+    },
+    WordWrite {
+        offset: RIDLEY_SLOT + 0x0E,
+        value: 0x0400,
+    },
+    WordWrite {
+        offset: RIDLEY_SLOT + 0x16,
+        value: 0xE983,
+    },
+    WordWrite {
+        offset: RIDLEY_SLOT + 0x30,
+        value: 0xA377,
+    },
+    WordWrite {
+        offset: RIDLEY_SLOT + 0x3A,
+        value: 7,
+    },
+    WordWrite {
+        offset: 0x7806,
+        value: 0xBF61 + 16,
+    },
+    WordWrite {
+        offset: 0x7808,
+        value: 3,
+    },
+    WordWrite {
+        offset: 0x780a,
+        value: 0xda71,
+    },
+    WordWrite {
+        offset: 0x780c,
+        value: 1,
+    },
+    WordWrite {
+        offset: 0x8804,
+        value: 0x00F0,
+    },
+    WordWrite {
+        offset: 0x8808,
+        value: 0x0096,
+    },
+    WordWrite {
+        offset: 0x201E,
+        value: 16,
+    },
+];
+
+const ROAR_WORDS: &[WordWrite] = &[
+    WordWrite {
+        offset: RIDLEY_SLOT.strict_add(0x0E),
+        value: 0,
+    },
+    WordWrite {
+        offset: RIDLEY_SLOT.strict_add(0x16),
+        value: 0xE9E9,
+    },
+    WordWrite {
+        offset: RIDLEY_SLOT.strict_add(0x1A),
+        value: 0xE6A2,
+    },
+    WordWrite {
+        offset: RIDLEY_SLOT.strict_add(0x1C),
+        value: 90,
+    },
+    WordWrite {
+        offset: RIDLEY_SLOT.strict_add(0x30),
+        value: 0xA478,
+    },
+    WordWrite {
+        offset: RIDLEY_SLOT.strict_add(0x3A),
+        value: 200,
+    },
+    WordWrite {
+        offset: 0x7804,
+        value: 1,
+    },
+    WordWrite {
+        offset: 0x781E,
+        value: 0x59,
+    },
+];
+
+fn write_words(wram: &mut [u8], words: &[WordWrite]) {
+    for word in words {
+        write_word(wram, word.offset, word.value);
+    }
+}
+
 fn content() -> RidleyContent {
     let position = Pair {
         x: Wrapping(0),
@@ -39,17 +173,8 @@ fn his_take_off_decodes_from_his_slot_and_his_hovers_word() {
         ..content()
     };
     let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x10000));
-    let slot = 0x0F78 + 2 * 0x40;
-    for (at, value) in [
-        (slot, 0xE13F),
-        (slot + 0x0E, 0x0400),
-        (0x201E, 16),
-        (0x7806, 0xBF31),
-        (0x780a, 0xda7d),
-        (0x780c, 7),
-    ] {
-        write_word(&mut wram, at, value);
-    }
+    let slot = RIDLEY_SLOT;
+    write_words(&mut wram, TAKEOFF_WORDS);
     write_word(&mut wram, slot + 0x30, 0xA354);
     write_word(&mut wram, slot + 0x1A, 0xE92F);
     write_word(&mut wram, slot + 0x1C, 299);
@@ -97,25 +222,8 @@ fn his_take_off_decodes_from_his_slot_and_his_hovers_word() {
 fn ridley_and_the_baby_decode_from_his_slot_and_its_words() {
     let content = content();
     let mut wram = Vec::from_iter(std::iter::repeat_n(0, 0x10000));
-    let slot = 0x0F78 + 2 * 0x40;
-    for (at, value) in [
-        (slot, 0xE13F),
-        (slot + 0x02, 0x0100),
-        (slot + 0x06, 0x0080),
-        (slot + 0x0E, 0x0400),
-        (slot + 0x16, 0xE983),
-        (slot + 0x30, 0xA377),
-        (slot + 0x3A, 7),
-        (0x7806, 0xBF61 + 16),
-        (0x7808, 3),
-        (0x780a, 0xda71),
-        (0x780c, 1),
-        (0x8804, 0x00F0),
-        (0x8808, 0x0096),
-        (0x201E, 16),
-    ] {
-        write_word(&mut wram, at, value);
-    }
+    let slot = RIDLEY_SLOT;
+    write_words(&mut wram, WAITING_WORDS);
     let ridley = seed(&wram, &content).unwrap().unwrap();
     let seen = presentation(&wram, 2, ridley.phase, &content).unwrap();
     assert_eq!(
@@ -147,22 +255,12 @@ fn ridley_and_the_baby_decode_from_his_slot_and_its_words() {
 
     check_fading_tail(&mut wram, slot, &content);
 
-    check_roar_and_removal(&mut wram, slot, &content);
+    check_roar_and_removal(&mut wram, &content);
 }
 
-fn check_roar_and_removal(wram: &mut [u8], slot: usize, content: &RidleyContent) {
-    for (at, value) in [
-        (slot.strict_add(0x0E), 0),
-        (slot.strict_add(0x16), 0xE9E9),
-        (slot.strict_add(0x1A), 0xE6A2),
-        (slot.strict_add(0x1C), 90),
-        (slot.strict_add(0x30), 0xA478),
-        (slot.strict_add(0x3A), 200),
-        (0x7804, 1),
-        (0x781E, 0x59),
-    ] {
-        write_word(wram, at, value);
-    }
+fn check_roar_and_removal(wram: &mut [u8], content: &RidleyContent) {
+    let slot = RIDLEY_SLOT;
+    write_words(wram, ROAR_WORDS);
     let ridley = seed(wram, content).unwrap().unwrap();
     let seen = presentation(wram, 2, ridley.phase, content).unwrap();
     assert_eq!(ridley.look(content), Some(RidleyLook::Wide));
