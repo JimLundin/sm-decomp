@@ -147,52 +147,81 @@ fn run(
     )
 }
 
-struct OutputReader {
-    field: &'static str,
-    recorded: fn(&str, super::rows::Turn<'_>) -> Result<Observation, Outcome>,
-    actual: fn(&str, &Run<'_>, &game::production::played::Outputs) -> Result<Observation, Outcome>,
-    quiet: fn(&str, &oracle_record::FrameRecord) -> Result<Observation, Outcome>,
+enum RoomOutputKind {
+    PassageMusic,
+    ShaftBg2Prepared,
+    ShaftBg2Scroll,
 }
 
-const ROOM_OUTPUTS: &[OutputReader] = &[
-    OutputReader {
+struct RoomOutput {
+    field: &'static str,
+    kind: RoomOutputKind,
+}
+
+const ROOM_OUTPUTS: &[RoomOutput] = &[
+    RoomOutput {
         field: "passage.music",
-        recorded: |field, turn| {
-            music_request::queued_since(&turn.previous.wram, &turn.current.wram)
-                .and_then(|requests| Observation::encoded(field, &requests))
-        },
-        actual: |field, _, outputs| {
-            Observation::encoded(
-                field,
+        kind: RoomOutputKind::PassageMusic,
+    },
+    RoomOutput {
+        field: "room-video.shaft-bg2-prepared",
+        kind: RoomOutputKind::ShaftBg2Prepared,
+    },
+    RoomOutput {
+        field: "room-video.shaft-bg2-scroll",
+        kind: RoomOutputKind::ShaftBg2Scroll,
+    },
+];
+
+impl RoomOutput {
+    fn recorded(&self, turn: super::rows::Turn<'_>) -> Result<Observation, Outcome> {
+        match self.kind {
+            RoomOutputKind::PassageMusic => {
+                let requests =
+                    music_request::queued_since(&turn.previous.wram, &turn.current.wram)?;
+                Observation::encoded(self.field, &requests)
+            }
+            RoomOutputKind::ShaftBg2Prepared => prepared_scroll(self.field, turn.current),
+            RoomOutputKind::ShaftBg2Scroll => latched_scroll(self.field, turn.current),
+        }
+    }
+
+    fn actual(
+        &self,
+        run: &Run<'_>,
+        outputs: &game::production::played::Outputs,
+    ) -> Result<Observation, Outcome> {
+        match self.kind {
+            RoomOutputKind::PassageMusic => Observation::encoded(
+                self.field,
                 &outputs
                     .doors
                     .music
                     .iter()
                     .map(music_request::room_words)
                     .collect::<Result<Vec<_>, _>>()?,
-            )
-        },
-        quiet: |field, _| Observation::encoded(field, &Vec::<[u16; 2]>::new()),
-    },
-    OutputReader {
-        field: "room-video.shaft-bg2-prepared",
-        recorded: |field, turn| prepared_scroll(field, turn.current),
-        actual: |field, run, _| {
-            let prepared = run.view()?.video.picture.prepared;
-            Observation::encoded(field, &shaft_back_offset([prepared.x.0, prepared.y.0]))
-        },
-        quiet: prepared_scroll,
-    },
-    OutputReader {
-        field: "room-video.shaft-bg2-scroll",
-        recorded: |field, turn| latched_scroll(field, turn.current),
-        actual: |field, run, _| {
-            let scroll = run.view()?.video.video.committed.scroll[1];
-            Observation::encoded(field, &shaft_back_offset([scroll.x, scroll.y]))
-        },
-        quiet: latched_scroll,
-    },
-];
+            ),
+            RoomOutputKind::ShaftBg2Prepared => {
+                let prepared = run.view()?.video.picture.prepared;
+                Observation::encoded(self.field, &shaft_back_offset([prepared.x.0, prepared.y.0]))
+            }
+            RoomOutputKind::ShaftBg2Scroll => {
+                let scroll = run.view()?.video.video.committed.scroll[1];
+                Observation::encoded(self.field, &shaft_back_offset([scroll.x, scroll.y]))
+            }
+        }
+    }
+
+    fn quiet(&self, record: &oracle_record::FrameRecord) -> Result<Observation, Outcome> {
+        match self.kind {
+            RoomOutputKind::PassageMusic => {
+                Observation::encoded(self.field, &Vec::<[u16; 2]>::new())
+            }
+            RoomOutputKind::ShaftBg2Prepared => prepared_scroll(self.field, record),
+            RoomOutputKind::ShaftBg2Scroll => latched_scroll(self.field, record),
+        }
+    }
+}
 
 fn prepared_scroll(
     field: &str,
@@ -234,10 +263,10 @@ fn room_outputs(
                 .find(|reader| reader.field == field)
                 .ok_or_else(|| data_failure(None, &format!("unknown played-room output {field}")))
         })
-        .collect::<Result<Vec<&OutputReader>, _>>()?;
+        .collect::<Result<Vec<&RoomOutput>, _>>()?;
     let quiet = readers
         .iter()
-        .map(|reader| (reader.quiet)(reader.field, &room.seed))
+        .map(|reader| reader.quiet(&room.seed))
         .collect::<Result<Vec<_>, _>>()?;
     let mut continuation = None;
     room.replay(case, |live, turn, _| {
@@ -261,11 +290,11 @@ fn room_outputs(
         }
         let recorded = readers
             .iter()
-            .map(|reader| (reader.recorded)(reader.field, turn))
+            .map(|reader| reader.recorded(turn))
             .collect::<Result<Vec<_>, _>>()?;
         let actual = readers
             .iter()
-            .map(|reader| (reader.actual)(reader.field, live, &step.outputs))
+            .map(|reader| reader.actual(live, &step.outputs))
             .collect::<Result<Vec<_>, _>>()?;
         compare(&recorded, &actual).map_err(|fault| super::comparison_failure(cut, fault))?;
         let expected = ExpectedCut::select(recorded, |_| Some(FieldRole::Output));
