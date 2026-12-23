@@ -104,18 +104,23 @@ impl SaveRam {
 
     #[must_use]
     pub fn to_bytes(&self) -> [u8; SAVE_RAM_BYTES] {
-        let words = self
-            .checks
+        let Self {
+            checks,
+            files,
+            unused: Unused(unused),
+            mirror,
+        } = self;
+        let words = checks
             .words()
-            .chain(self.files.iter().flat_map(|file| file.0))
-            .chain(self.unused.0)
-            .chain(self.mirror.words());
-        let mut bytes = [0; SAVE_RAM_BYTES];
-        let (pairs, _) = bytes.as_chunks_mut::<2>();
-        for (pair, word) in pairs.iter_mut().zip(words) {
-            *pair = word.to_le_bytes();
-        }
-        bytes
+            .chain(
+                files
+                    .iter()
+                    .flat_map(|SaveFile(words)| words.iter().copied()),
+            )
+            .chain(unused.iter().copied())
+            .chain(mirror.words());
+        let mut bytes = words.flat_map(u16::to_le_bytes);
+        core::array::from_fn(|_| bytes.next().unwrap_or_default())
     }
 }
 
