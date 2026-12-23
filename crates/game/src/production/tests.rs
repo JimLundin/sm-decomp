@@ -195,12 +195,15 @@ fn unknown_movement_pose_refuses_without_committing() {
 #[test]
 fn admitted_screen_pose_still_refuses_a_moving_elevator() {
     let (_, content, rules) = movement();
-    let mut samus = fixtures::samus();
-    samus.pose = data::assets::samus::map::MAP
-        .iter()
-        .find(|entry| entry.key.facing == types::Facing::Screen)
-        .unwrap()
-        .key;
+    let base = fixtures::samus();
+    let samus = player::movement::Samus {
+        pose: data::assets::samus::map::MAP
+            .iter()
+            .find(|entry| entry.key.facing == types::Facing::Screen)
+            .unwrap()
+            .key,
+        ..base
+    };
     let mut production = Production::admit(movement_seed(samus), content, rules).unwrap();
     let before = production.clone();
     assert_eq!(
@@ -313,10 +316,20 @@ fn systems_checkpoint_keeps_owner_bytes_and_selection() {
 #[test]
 fn falling_pad_chart_cancels_the_dash_only_on_the_fallback() {
     let (_, content, rules) = movement();
-    let mut seed = fixtures::samus();
-    seed.pose.aim = player::pose::Aim::Down;
-    seed.run.dash = Wrapping(65536);
-    seed.run.dashing = player::movement::Dashing::On;
+    let base = fixtures::samus();
+    let player::movement::Samus { pose, run, .. } = base;
+    let seed = player::movement::Samus {
+        pose: player::pose::Pose {
+            aim: player::pose::Aim::Down,
+            ..pose
+        },
+        run: player::movement::Run {
+            dash: Wrapping(65536),
+            dashing: player::movement::Dashing::On,
+            ..run
+        },
+        ..base
+    };
     let world = empty_world();
     let current_world = &world;
 

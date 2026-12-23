@@ -141,8 +141,11 @@ fn leftward_travel_survives_the_floor_and_restores_through_the_side_stop() {
     let inputs = tests::inputs(button::RIGHT);
     let geometry = floor_and_wall();
     let previous = her.movement.pose;
-    let mut content = tests::content();
-    content.movement = getaway_radii(previous);
+    let base_content = tests::content();
+    let content = Content {
+        movement: getaway_radii(previous),
+        ..base_content
+    };
     let fixture = GetawayFixture {
         content,
         rules: tests::rules(),
