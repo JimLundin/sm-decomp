@@ -81,7 +81,7 @@ impl Choice {
     }
 }
 
-fn gives_way(end: ClipEnd, pad_chart: Pose) -> bool {
+fn is_jump_override(end: ClipEnd, pad_chart: Pose) -> bool {
     let jumps = matches!(
         (pad_chart.action, pad_chart.aim),
         (Action::TakingOff, Aim::Forward)
@@ -174,19 +174,19 @@ impl Reading<'_> {
         }
     }
 
-    fn beats(&self, a: &Row, b: &Row) -> bool {
+    fn has_priority(&self, a: &Row, b: &Row) -> bool {
         self.precedence(a, b)
             .then_with(|| self.precedence(b, a).reverse())
             .then_with(|| rank(a).compare(rank(b)))
             .is_gt()
     }
 
-    fn passes(&self, test: &Test) -> bool {
+    fn is_test_met(&self, test: &Test) -> bool {
         let (p, m) = (self.pose, self.moment);
         match *test {
             Test::Held(b) => seen(m.pad, p.facing).any(b),
             Test::Pressed(b) => seen(m.pressed, p.facing).any(b),
-            Test::Not(t) => !self.passes(t),
+            Test::Not(t) => !self.is_test_met(t),
             Test::Aimed(aims) => aims.contains(&p.aim),
             Test::Gun(gun) => p.gun == gun,
             Test::Faces(side) => Side::of(p.facing) == side,
@@ -201,7 +201,7 @@ impl Reading<'_> {
     }
 
     fn fits(&self, tests: &[Test]) -> bool {
-        tests.iter().all(|t| self.passes(t))
+        tests.iter().all(|t| self.is_test_met(t))
     }
 
     fn choice(&self, row: &Row, decided_by: Decider) -> Choice {
@@ -228,7 +228,7 @@ impl Reading<'_> {
         let fit: Vec<&'static Row> = s.rows.iter().filter(|r| self.fits(r.needs)).collect();
         let won = fit
             .iter()
-            .find(|row| !fit.iter().any(|other| self.beats(other, row)));
+            .find(|row| !fit.iter().any(|other| self.has_priority(other, row)));
         match won {
             Some(row) if row.place == RowPlace::Pad => self.choice(row, Decider::PadRow),
             Some(row) => self.choice(row, Decider::LastRow),
@@ -251,7 +251,7 @@ impl Reading<'_> {
         let pad_chart = self.pad_chart();
         let by_moves = self.moves_choice(pad_chart);
         if let Some(end) = self.moment.animation_ends
-            && !gives_way(end, pad_chart.pose)
+            && !is_jump_override(end, pad_chart.pose)
             && let Some(row) = self.first(table::ANIMATION_ENDS)
         {
             return Choice {

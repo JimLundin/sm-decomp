@@ -212,7 +212,7 @@ fn pads(s: &Situation) -> Vec<PadProbe> {
 fn unbeaten<'a>(reading: &Reading, fit: &[&'a Row]) -> Vec<&'a Row> {
     fit.iter()
         .copied()
-        .filter(|a| !fit.iter().any(|b| reading.beats(b, a)))
+        .filter(|a| !fit.iter().any(|b| reading.has_priority(b, a)))
         .collect()
 }
 
@@ -324,7 +324,7 @@ fn tie(s: &'static Situation, pose: Pose, moment: &Moment) -> Option<Tie> {
     let won = unbeaten(&reading, &fit);
     let mutual = fit.iter().find(|a| {
         fit.iter()
-            .any(|b| reading.beats(a, b) && reading.beats(b, a))
+            .any(|b| reading.has_priority(a, b) && reading.has_priority(b, a))
     });
     if won.len() <= 1 && mutual.is_none() {
         return None;
