@@ -24,12 +24,12 @@ impl JumpHeld {
         before: FrameBefore::Other,
     };
 
-    fn presses(self, r: &MovementRules) -> bool {
-        self.before == FrameBefore::LandedOrEnded && counts(self.frames, r)
+    fn should_repeat_jump(self, r: &MovementRules) -> bool {
+        self.before == FrameBefore::LandedOrEnded && is_repeat_window(self.frames, r)
     }
 
     pub(crate) fn pressed(self, pressed: Buttons, r: &MovementRules) -> Buttons {
-        if self.presses(r) {
+        if self.should_repeat_jump(r) {
             pressed.union(JUMP)
         } else {
             pressed
@@ -42,7 +42,7 @@ impl JumpHeld {
         previous: JumpButton,
         before: FrameBefore,
     ) -> Self {
-        let held = if self.presses(t.rules) {
+        let held = if self.should_repeat_jump(t.rules) {
             Wrapping(0)
         } else {
             self.frames
@@ -96,7 +96,7 @@ impl DrawnJumpHistory {
     }
 }
 
-fn counts(frames: Wrapping<u16>, r: &MovementRules) -> bool {
+fn is_repeat_window(frames: Wrapping<u16>, r: &MovementRules) -> bool {
     r.held_through.contains(&frames.0) || r.held_long.contains(&frames.0)
 }
 
