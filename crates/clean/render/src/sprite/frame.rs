@@ -183,7 +183,7 @@ fn draw_request(
     index: SpriteRequestIndex,
     request: &SpriteDrawRequest<'_>,
 ) -> SpriteRequestOutcome {
-    if matches!(request.window, Some(window) if !window.keeps(request.place)) {
+    if matches!(request.window, Some(window) if !window.has_point(request.place)) {
         return SpriteRequestOutcome::OutsideWindow;
     }
     let mut clipped = 0_u16;

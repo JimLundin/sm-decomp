@@ -70,7 +70,7 @@ pub struct SpriteWindow {
 }
 
 impl SpriteWindow {
-    pub(super) fn keeps(self, place: Pair<i16>) -> bool {
+    pub(super) fn has_point(self, place: Pair<i16>) -> bool {
         self.rows.holds(place.y)
             && match self.columns {
                 Some(columns) => columns.holds(place.x),

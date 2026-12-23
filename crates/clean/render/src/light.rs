@@ -140,7 +140,7 @@ impl FadeRow {
         }
     }
 
-    const fn shows_end_light(self, light: ScreenLight) -> bool {
+    const fn is_target_light(self, light: ScreenLight) -> bool {
         match (self.way, light) {
             (Way::Brighten, ScreenLight::Lit(level)) => level.get() == Level::FULL.get(),
             (Way::Darken, ScreenLight::Blank(level)) => level.get() == Level::BLACK.get(),
@@ -173,7 +173,7 @@ impl FadeRow {
     }
 
     const fn awaiting_end_light(self, light: ScreenLight, count: FadeCount) -> Fading {
-        if self.shows_end_light(light) {
+        if self.is_target_light(light) {
             Fading {
                 light,
                 count: FadeCount::ZERO,
