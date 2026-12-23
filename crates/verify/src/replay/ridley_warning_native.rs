@@ -423,6 +423,14 @@ fn assert_clock_sprite(
     );
 }
 
+#[cfg(test)]
+struct ClockExpectation {
+    cut: u64,
+    age: u8,
+    hundredths: u8,
+    draws: ClockDraw,
+}
+
 #[test]
 #[ignore = "pinned record cache and player ROM"]
 fn warning_clock_holds_across_the_first_passage_steps() {
@@ -432,9 +440,15 @@ fn warning_clock_holds_across_the_first_passage_steps() {
         .unwrap()
         .looks
         .clock;
-    let witness = |row: &str, checks: &[(u64, u8, u8, ClockDraw)]| {
+    let witness = |row: &str, checks: &[ClockExpectation]| {
         let mut cache = super::row_cache(&sources, row, 1612).unwrap();
-        for &(cut, age, hundredths, draws) in checks {
+        for &ClockExpectation {
+            cut,
+            age,
+            hundredths,
+            draws,
+        } in checks
+        {
             let record = super::readers::record(&mut cache, cut).unwrap();
             let observed = state(&record).unwrap();
             assert_eq!(observed.phase, Phase::Escape, "{row} cut {cut}");
@@ -459,16 +473,41 @@ fn warning_clock_holds_across_the_first_passage_steps() {
     witness(
         "chain-any-0006-E0B5",
         &[
-            (1610, 24, 87, ClockDraw::Present),
-            (1611, 24, 87, ClockDraw::Absent),
-            (1612, 24, 87, ClockDraw::Present),
+            ClockExpectation {
+                cut: 1610,
+                age: 24,
+                hundredths: 87,
+                draws: ClockDraw::Present,
+            },
+            ClockExpectation {
+                cut: 1611,
+                age: 24,
+                hundredths: 87,
+                draws: ClockDraw::Absent,
+            },
+            ClockExpectation {
+                cut: 1612,
+                age: 24,
+                hundredths: 87,
+                draws: ClockDraw::Present,
+            },
         ],
     );
     witness(
         "samus-ceres-push",
         &[
-            (1610, 24, 87, ClockDraw::Present),
-            (1611, 25, 85, ClockDraw::Present),
+            ClockExpectation {
+                cut: 1610,
+                age: 24,
+                hundredths: 87,
+                draws: ClockDraw::Present,
+            },
+            ClockExpectation {
+                cut: 1611,
+                age: 25,
+                hundredths: 85,
+                draws: ClockDraw::Present,
+            },
         ],
     );
 }
