@@ -9,16 +9,12 @@ pub enum Supply {
     Ammo(Ammo),
 }
 
-pub(crate) trait Capacity {
-    fn capacity(&self, supply: Supply) -> u16;
-}
-
-impl Capacity for Supplies {
-    fn capacity(&self, supply: Supply) -> u16 {
-        match supply {
-            Supply::Energy => self.energy_capacity.get(),
-            Supply::Reserve => self.reserve.capacity.get(),
-            Supply::Ammo(ammo) => self.ammunition[ammo].capacity,
+impl Supply {
+    pub(crate) fn capacity(self, supplies: &Supplies) -> u16 {
+        match self {
+            Self::Energy => supplies.energy_capacity.get(),
+            Self::Reserve => supplies.reserve.capacity.get(),
+            Self::Ammo(ammo) => supplies.ammunition[ammo].capacity,
         }
     }
 }

@@ -1,6 +1,5 @@
 use crate::progress::inventory::Inventory;
 use crate::progress::rules::Rules;
-use crate::progress::supply::Capacity;
 
 impl Inventory {
     #[must_use]
@@ -8,7 +7,7 @@ impl Inventory {
         let tanks = rules
             .divisors
             .iter()
-            .map(|(supply, &divisor)| self.supplies.capacity(supply) / divisor);
+            .map(|(supply, &divisor)| supply.capacity(&self.supplies) / divisor);
         tanks
             .chain([self.items.count().0, self.beams.count().0])
             .map(u32::from)

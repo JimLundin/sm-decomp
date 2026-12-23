@@ -3,7 +3,7 @@ use types::supplies::Ammo;
 use types::{Area, BossKind, DoorwayId, Event, Item, Set};
 
 use crate::progress::state::Progress;
-use crate::progress::supply::{Capacity, Supply};
+use crate::progress::supply::Supply;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Condition {
@@ -24,7 +24,7 @@ pub struct EnteredRoom {
 impl Condition {
     fn holds(self, progress: &Progress, room: EnteredRoom) -> bool {
         let inventory = &progress.inventory;
-        let has_capacity = |ammo| inventory.supplies.capacity(Supply::Ammo(ammo)) != 0;
+        let has_capacity = |ammo| Supply::Ammo(ammo).capacity(&inventory.supplies) != 0;
         match self {
             Self::Happened(event) => progress.events.contains(event),
             Self::Defeated(kinds) => progress.defeated[room.area].intersects(&kinds),
