@@ -46,54 +46,61 @@ enum PieceRow {
     Coloured(u16, i8, String, u8),
 }
 
-struct PieceCells<'a> {
+#[derive(Clone, Copy)]
+struct PiecePlacement {
     word: u16,
     y: i8,
-    look: &'a str,
     palette: u8,
 }
 
 impl PieceRow {
-    fn cells(&self) -> PieceCells<'_> {
+    fn look(&self) -> &str {
         match self {
-            Self::Plain(word, y, look) => PieceCells {
-                word: *word,
-                y: *y,
-                look,
-                palette: 0,
-            },
-            Self::Coloured(word, y, look, palette) => PieceCells {
-                word: *word,
-                y: *y,
-                look,
-                palette: *palette,
-            },
+            Self::Plain(_, _, look) | Self::Coloured(_, _, look, _) => look,
         }
     }
 
     fn piece(&self, names: &[&str]) -> SpritePiece {
-        let PieceCells {
-            word,
-            y,
-            look,
-            palette,
-        } = self.cells();
-        let x = match word {
-            0..=255 => word.cast_signed(),
-            256..=511 => word.cast_signed().strict_sub(512),
-            _ => panic!("a fixture column is 0 to 511"),
-        };
-        let picture = names.iter().position(|&name| name == look).unwrap();
-        SpritePiece {
-            offset: PieceOffset::new(x, y).unwrap(),
-            look: SpriteLook {
-                picture: SpritePicture::new(u16::try_from(picture).unwrap()).unwrap(),
-                size: SpriteSize::Small,
-                colour_row: SpriteColourRow::new(palette).unwrap(),
-                priority: SpritePriority::BEHIND_ALL,
-                flip: Flip::None,
-            },
+        match self {
+            Self::Plain(word, y, look) => sprite_piece(
+                PiecePlacement {
+                    word: *word,
+                    y: *y,
+                    palette: 0,
+                },
+                look,
+                names,
+            ),
+            Self::Coloured(word, y, look, palette) => sprite_piece(
+                PiecePlacement {
+                    word: *word,
+                    y: *y,
+                    palette: *palette,
+                },
+                look,
+                names,
+            ),
         }
+    }
+}
+
+fn sprite_piece(placement: PiecePlacement, look: &str, names: &[&str]) -> SpritePiece {
+    let PiecePlacement { word, y, palette } = placement;
+    let x = match word {
+        0..=255 => word.cast_signed(),
+        256..=511 => word.cast_signed().strict_sub(512),
+        _ => panic!("a fixture column is 0 to 511"),
+    };
+    let picture = names.iter().position(|&name| name == look).unwrap();
+    SpritePiece {
+        offset: PieceOffset::new(x, y).unwrap(),
+        look: SpriteLook {
+            picture: SpritePicture::new(u16::try_from(picture).unwrap()).unwrap(),
+            size: SpriteSize::Small,
+            colour_row: SpriteColourRow::new(palette).unwrap(),
+            priority: SpritePriority::BEHIND_ALL,
+            flip: Flip::None,
+        },
     }
 }
 
@@ -527,7 +534,7 @@ impl PictureVector {
             .values()
             .flatten()
             .chain(self.bodies.values().flatten().flat_map(|part| &part.pieces))
-            .map(|piece| piece.cells().look)
+            .map(PieceRow::look)
             .collect();
         names.sort_unstable();
         names.dedup();
