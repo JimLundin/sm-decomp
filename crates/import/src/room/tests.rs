@@ -6,10 +6,6 @@ fn room_bank(offset: u16) -> usize {
     usize::from(offset & 0x7fff) | 0x78000
 }
 
-fn put(image: &mut [u8], at: usize, bytes: &[u8]) {
-    image[at..][..bytes.len()].copy_from_slice(bytes);
-}
-
 fn state_bytes(level: u16, tileset: u8) -> Vec<u8> {
     let [low, high] = level.to_le_bytes();
     let mut bytes = Vec::from([low, high, 0x8f, tileset, 0x06, 0x07]);
@@ -28,20 +24,20 @@ fn synthetic() -> Vec<u8> {
     let header = [
         0x13, 0x01, 0x2b, 0x02, 0x08, 0x03, 0x70, 0xa0, 0x00, 0x91, 0x9e,
     ];
-    put(&mut image, room_bank(0x8000), &header);
-    put(
+    crate::rom::write_test_bytes(&mut image, room_bank(0x8000), &header);
+    crate::rom::write_test_bytes(
         &mut image,
         room_bank(0x800b),
         &[0x12, 0xe6, 0x00, 0x00, 0x81, 0xe6, 0xe5],
     );
-    put(&mut image, room_bank(0x8012), &state_bytes(0x9000, 6));
-    put(&mut image, room_bank(0x8100), &state_bytes(0x9010, 7));
-    put(
+    crate::rom::write_test_bytes(&mut image, room_bank(0x8012), &state_bytes(0x9000, 6));
+    crate::rom::write_test_bytes(&mut image, room_bank(0x8100), &state_bytes(0x9010, 7));
+    crate::rom::write_test_bytes(
         &mut image,
         room_bank(0x9000),
         &[0x01, 0x04, 0x00, 0x25, 0x0a, 0xff],
     );
-    put(
+    crate::rom::write_test_bytes(
         &mut image,
         room_bank(0x9010),
         &[0x04, 0x02, 0x00, 0x11, 0x22, 0x33, 0xff],
@@ -127,14 +123,14 @@ fn door_bank(offset: u16) -> usize {
 #[test]
 fn the_door_list_holds_each_place_a_door_block_names() {
     let mut image = synthetic();
-    put(
+    crate::rom::write_test_bytes(
         &mut image,
         room_bank(0x9010),
         &[0x04, 0x02, 0x00, 0x11, 0x92, 0x81, 0xff],
     );
-    put(&mut image, room_bank(0x9e91), &[0x00, 0x88, 0x10, 0x88]);
-    put(&mut image, door_bank(0x8800), &[0x00, 0x00]);
-    put(&mut image, door_bank(0x8810), &[0xf8, 0x91]);
+    crate::rom::write_test_bytes(&mut image, room_bank(0x9e91), &[0x00, 0x88, 0x10, 0x88]);
+    crate::rom::write_test_bytes(&mut image, door_bank(0x8800), &[0x00, 0x00]);
+    crate::rom::write_test_bytes(&mut image, door_bank(0x8810), &[0xf8, 0x91]);
     let room = decode(Lorom::new(&image), SYNTHETIC).unwrap();
     assert_eq!(
         room.conditional[0].state.layers.layer1[0].kind,
@@ -182,7 +178,7 @@ fn unknown_areas_conditions_and_events_are_errors() {
         Err(Refused::new("header", Why::Unknown).in_record(&format!("room {SYNTHETIC:?}")))
     );
     let mut changed_image = synthetic();
-    put(&mut changed_image, room_bank(0x800b), &[0x34, 0x12]);
+    crate::rom::write_test_bytes(&mut changed_image, room_bank(0x800b), &[0x34, 0x12]);
     assert_eq!(
         decode(Lorom::new(&changed_image), SYNTHETIC),
         Err(Refused::new("state condition", Why::Unknown).in_record(&format!("room {SYNTHETIC:?}")))
@@ -305,7 +301,7 @@ fn the_morph_ball_room_decodes_as_the_bank_log_says() {
 
 fn source_word(rom: Lorom<'_>, address: RomAddress) -> u16 {
     let bytes = rom.read(address, 2).unwrap();
-    u16::from_le_bytes([bytes[0], bytes[1]])
+    u16::from_le_bytes(bytes.try_into().unwrap())
 }
 
 fn conditions(image: Lorom<'_>, pointer: u16) -> Result<(RomAddress, Vec<Condition>), Refused> {

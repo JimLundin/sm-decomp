@@ -13,7 +13,7 @@ fn file(bank: u8, offset: u16) -> usize {
 }
 
 fn put(image: &mut [u8], offset: u16, bytes: &[u8]) {
-    image[file(PLM_BANK, offset)..][..bytes.len()].copy_from_slice(bytes);
+    crate::rom::write_test_bytes(image, file(PLM_BANK, offset), bytes);
 }
 
 fn words(values: &[u16]) -> Vec<u8> {

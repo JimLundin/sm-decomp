@@ -7,10 +7,6 @@ fn file(bank: u8, offset: u16) -> usize {
     (usize::from(bank & 0x7f) << 15) | usize::from(offset & 0x7fff)
 }
 
-fn put(image: &mut [u8], at: usize, bytes: &[u8]) {
-    image[at..][..bytes.len()].copy_from_slice(bytes);
-}
-
 fn words(values: &[u16]) -> Vec<u8> {
     values.iter().flat_map(|word| word.to_le_bytes()).collect()
 }
@@ -19,7 +15,7 @@ fn words(values: &[u16]) -> Vec<u8> {
 fn a_population_decodes_to_its_terminator_and_quota() {
     let mut image = vec![0; 0x11_0000];
     let at = file(0xa1, 0x9000);
-    put(
+    crate::rom::write_test_bytes(
         &mut image,
         at,
         &words(&[
@@ -52,9 +48,9 @@ fn a_species_header_decodes_each_field_at_its_offset() {
         .map(|index| 0x8000 | index.wrapping_mul(2))
         .collect();
     let at = file(0xa0, 0xe6bf);
-    put(&mut image, at, &words(&header));
-    put(&mut image, file(0xa0, 0xe6cb), &[0xa8, 0x05]);
-    put(&mut image, file(0xa0, 0xe6f5), &[0x00, 0xb1, 0x9a]);
+    crate::rom::write_test_bytes(&mut image, at, &words(&header));
+    crate::rom::write_test_bytes(&mut image, file(0xa0, 0xe6cb), &[0xa8, 0x05]);
+    crate::rom::write_test_bytes(&mut image, file(0xa0, 0xe6f5), &[0x00, 0xb1, 0x9a]);
     image[file(0xa0, 0xe6f8)] = 0x02;
     let decoded = species(Lorom::new(&image), SpeciesKey::MORPH_BALL_EYE).unwrap();
     assert_eq!(decoded.tile_bytes, 0x8000);

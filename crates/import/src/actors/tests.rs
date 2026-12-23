@@ -1,11 +1,11 @@
 use super::*;
-use crate::rom::Rom;
+use crate::rom::{Rom, write_test_bytes};
 use data::assets::actors::SPECIES;
 
 fn image(at: RomAddress, bytes: &[u8]) -> Vec<u8> {
     let mut image = vec![0; 0x20_0000];
     let offset = Lorom::new(&image).file_offset(at).unwrap();
-    image[offset..][..bytes.len()].copy_from_slice(bytes);
+    write_test_bytes(&mut image, offset, bytes);
     image
 }
 
@@ -142,7 +142,7 @@ fn ridleys_eye_steps_hold_the_sets_they_name_and_his_body_its_sixteen_sets() {
     let mut image = image(EYE_STEPS, &[2, 0, 2, END_OF_STEPS]);
     for (at, bytes) in [(EYE_SETS, sets(3)), (BODY_SETS, sets(11))] {
         let offset = Lorom::new(&image).file_offset(at).unwrap();
-        image[offset..][..bytes.len()].copy_from_slice(&bytes);
+        write_test_bytes(&mut image, offset, &bytes);
     }
     let set = |set: u16, colours: u16| -> Vec<_> {
         (0..colours)
@@ -157,7 +157,7 @@ fn ridleys_eye_steps_hold_the_sets_they_name_and_his_body_its_sixteen_sets() {
 
     for script in [[16, END_OF_STEPS], [END_OF_STEPS, 0]] {
         let offset = Lorom::new(&image).file_offset(EYE_STEPS).unwrap();
-        image[offset..][..2].copy_from_slice(&script);
+        write_test_bytes(&mut image, offset, &script);
         assert_eq!(
             ceres_ridley_colours(Lorom::new(&image)),
             Err(Refused::new("Ceres Ridley eye steps", Why::Layout))

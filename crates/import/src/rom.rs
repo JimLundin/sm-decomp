@@ -22,6 +22,11 @@ pub(crate) fn test_image() -> Vec<u8> {
 }
 
 #[cfg(test)]
+pub(crate) fn write_test_bytes(image: &mut [u8], offset: usize, bytes: &[u8]) {
+    image[offset..][..bytes.len()].copy_from_slice(bytes);
+}
+
+#[cfg(test)]
 pub(crate) fn write_test_words(image: &mut [u8], address: RomAddress, words: &[u16]) {
     let start = Lorom::new(image).file_offset(address).unwrap();
     let mut bytes = &mut image[start..];

@@ -80,7 +80,7 @@ fn a_contact_list_cannot_finish_in_the_next_bank() {
     let mut bytes = vec![0; 0x1_0000];
     let row = [1, 0, 0, 0, 0, PLACED_TOUCH, PLACED_SHOT];
     let data: Vec<u8> = row.into_iter().flat_map(u16::to_le_bytes).collect();
-    bytes[0x7ff4..][..data.len()].copy_from_slice(&data);
+    crate::rom::write_test_bytes(&mut bytes, 0x7ff4, &data);
     let read = Reader::new(Lorom::new(&bytes), "contact overflow");
     assert_eq!(
         ContactFamily::default().boxes(read, Place::new(0x80, 0xfff4)),
