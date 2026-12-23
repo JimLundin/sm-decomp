@@ -183,10 +183,11 @@ impl Admission {
             self.check_track(state.borrow(), graph)?;
             accept(state, graph);
         }
-        if graph_iter.next().is_some() {
-            return Err(Inadmissible::SavedSong);
+
+        match graph_iter.next() {
+            None => Ok(()),
+            Some(_) => Err(Inadmissible::SavedSong),
         }
-        Ok(())
     }
     fn check_track(self, track: &TrackState, graph: &TrackContent) -> Result<(), Inadmissible> {
         if usize::from(track.timbre.0) >= self.timbres || !is_positioned(&track.position, graph) {
@@ -283,13 +284,14 @@ fn admit_requests(
             .require_group(group, *cue)
             .map_err(|_| Inadmissible::PreparedCue),
         Playback::Active { cue, .. } => {
-            if !content.effects.contains_key(cue) {
-                return Err(Inadmissible::LiveCue);
+            if content.effects.contains_key(cue) {
+                content
+                    .effect_bank
+                    .require_group(group, *cue)
+                    .map_err(|_| Inadmissible::LivePartShape)
+            } else {
+                Err(Inadmissible::LiveCue)
             }
-            content
-                .effect_bank
-                .require_group(group, *cue)
-                .map_err(|_| Inadmissible::LivePartShape)
         }
     }
 }
