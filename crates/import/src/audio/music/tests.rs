@@ -1,14 +1,26 @@
-use super::*;
+use super::{
+    Articulation, MusicEvent, MusicTurns, Refused, Resources, Upload, Why, arrangement_fault,
+    decode, track_fault,
+};
 use crate::audio::tests::blocks;
+use std::num::NonZeroU8;
 
 #[test]
 fn opening_song_refs_are_bounded_and_unsupported_controls_are_rejected() {
-    let mut track = [0; 46];
-    track[0..2].copy_from_slice(&0x5830_u16.to_le_bytes());
-    track[8..16].copy_from_slice(&[0x38, 0x58, 0xff, 0, 0x30, 0x58, 0, 0]);
-    track[16..20].copy_from_slice(&[0x48, 0x58, 0x4e, 0x58]);
-    track[32..38].copy_from_slice(&[0xf7, 2, 0, 0, 0x94, 0]);
-    track[38..42].copy_from_slice(&[4, 0x32, 0x96, 0]);
+    let first_phrase = [0xf7, 2, 0, 0, 0x94, 0];
+    let second_phrase = [4, 0x32, 0x96, 0];
+    let segments = [
+        0x5830_u16.to_le_bytes().as_slice(),
+        &[0; 6],
+        &[0x38, 0x58, 0xff, 0, 0x30, 0x58, 0, 0],
+        &[0x48, 0x58, 0x4e, 0x58],
+        &[0; 12],
+        &first_phrase,
+        &second_phrase,
+        &[0; 4],
+    ]
+    .concat();
+    let track: [u8; 46] = segments.try_into().expect("complete opening track");
     let import = |bytes: &[u8]| {
         let image = blocks(&[(0x5800, &[200; 24]), (0x5828, bytes)]);
         let song = Upload::parse(&image).unwrap();
@@ -18,11 +30,24 @@ fn opening_song_refs_are_bounded_and_unsupported_controls_are_rejected() {
 
     let (tracks, delay) = import(&track).unwrap();
     assert_eq!(tracks.len(), 2);
+    let second = tracks.last().expect("second opening track");
     assert_eq!(delay, 2);
-    assert!(matches!(tracks[1].phrases[0][0], MusicEvent::Timing {
-        duration: MusicTurns(length), articulation: Some(Articulation { ratio: 200, strength: 200 }),
-        ..
-    } if length.get() == 4));
+    let timing = second
+        .phrases
+        .first()
+        .and_then(|phrase| phrase.first())
+        .expect("the second track begins with timing");
+    assert_eq!(
+        timing,
+        &MusicEvent::Timing {
+            duration: MusicTurns(NonZeroU8::new(4).unwrap()),
+            articulation: Some(Articulation {
+                ratio: 200,
+                strength: 200
+            }),
+        },
+        "opening timing for the second track",
+    );
 
     let mut malformed = track;
     malformed[18..20].copy_from_slice(&0x6800_u16.to_le_bytes());
@@ -43,12 +68,16 @@ fn opening_song_refs_are_bounded_and_unsupported_controls_are_rejected() {
     finite[10] = 2;
     assert_eq!(import(&finite), Err(arrangement_fault()));
 
-    let mut aliased = [0; 40];
-    aliased[0..2].copy_from_slice(&0x582a_u16.to_le_bytes());
-    aliased[2..10].copy_from_slice(&[0x32, 0x58, 0xff, 0, 0x2a, 0x58, 0, 0]);
-    aliased[10..14].copy_from_slice(&[0x42, 0x58, 0x48, 0x58]);
-    aliased[26..32].copy_from_slice(&track[32..38]);
-    aliased[32..36].copy_from_slice(&track[38..42]);
+    let aliased = [
+        0x582a_u16.to_le_bytes().as_slice(),
+        &[0x32, 0x58, 0xff, 0, 0x2a, 0x58, 0, 0],
+        &[0x42, 0x58, 0x48, 0x58],
+        &[0; 12],
+        &first_phrase,
+        &second_phrase,
+        &[0; 4],
+    ]
+    .concat();
     assert_eq!(
         import(&aliased),
         Err(Refused::new("audio upload pointer", Why::Unknown))

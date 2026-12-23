@@ -1,4 +1,7 @@
-use super::*;
+use super::{
+    ClipSource, CueAlias, CueId, CueLibrary, Refused, Resources, SoundGroup, Upload, Why, clip,
+    cue_fault, decode, effect_fault, library, library_clip, native_alias,
+};
 use crate::audio::{MUSIC_UPLOADS, tests::blocks};
 use crate::reader::Reader as RomReader;
 
@@ -36,8 +39,21 @@ fn physical_parts_and_cue_aliases_belong_to_their_own_list() {
     };
     let content = clip(source_region, first, &mut resources, &mut used).unwrap();
     assert_eq!(content.parts.len(), 2);
-    assert_eq!(content.parts[0].spans[0].duration.0.get(), 5);
-    assert_eq!(content.parts[1].spans[0].duration.0.get(), 6);
+    let first_part = content.parts.first().expect("first physical effect part");
+    let second_part = content.parts.last().expect("second physical effect part");
+    let first_span = first_part
+        .spans
+        .first()
+        .expect("first part begins with a span");
+    let second_span = second_part
+        .spans
+        .first()
+        .expect("second part begins with a span");
+    assert_eq!(
+        [first_span.duration.0.get(), second_span.duration.0.get()],
+        [5, 6],
+        "physical effect durations in list order",
+    );
 
     let duplicate = definition(SoundGroup::Contact, 2, 2);
     assert_eq!(
@@ -127,8 +143,9 @@ fn the_shaft_clip_resolves_in_the_boss_resident_library() {
     assert_eq!(used.len(), 1);
     assert_eq!(used.first(), Some(&(0x3e20..0x3e41)));
     assert_eq!(clip.parts.len(), 1);
-    assert_eq!(clip.parts[0].loop_start, None);
-    assert_eq!(clip.parts[0].spans.len(), 6);
+    let part = clip.parts.first().expect("shaft effect part");
+    assert_eq!(part.loop_start, None);
+    assert_eq!(part.spans.len(), 6);
     assert_eq!(resources.instruments.len(), 2);
     assert_eq!(resources.samples.len(), 2);
 }

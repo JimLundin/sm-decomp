@@ -1,6 +1,10 @@
-use super::*;
+use super::{
+    EffectBankRow, EffectOffer, EnumMap, Lorom, Place, Reader, Refused, Why, block_offer,
+    cue_for_native, cue_source, decode, discovery_offers, native_alias,
+};
 use crate::audio;
 use data::assets::audio::{
+    CueAllowance::{Fifteen, Nine, One, Six, Three},
     CueId::{
         BackgroundSilence, Beam, BeamImpact, BlockBreaksOnContact, BlockCrumbles, Boosting,
         CeresBabyCry, ContactSilence, DiscoveryCry, DiscoveryHatch, Door, FileChosen, Footstep,
@@ -12,24 +16,46 @@ use data::assets::audio::{
         Blackout, BombBlock, HurtSpinRestart, PassageSpinRestart, ShutterOpening,
         SuperMissileBlock, Touchdown, Usual,
     },
-    SoundGroup::{Action, Ambient, Contact},
+    SoundGroup::{self, Action, Ambient, Contact},
 };
-use std::collections::BTreeMap;
 
 #[test]
 #[ignore = "player ROM"]
 fn cartridge_and_authored_occasions_import_as_one_complete_bank() {
     let rom = crate::rom::required_rom();
-    let bank = audio::effect_bank(&rom).unwrap();
-    let rows = Vec::from(bank)
-        .into_iter()
-        .map(|row| ((row.cue, row.occasion), (row.queue.unwrap(), row.allowance)))
-        .collect::<BTreeMap<_, _>>();
-    let usual: &[(_, _, &[CueId])] = &[
+    let mut rows = Vec::from(audio::effect_bank(&rom).unwrap());
+    let mut expected = usual_rows();
+    assert_eq!(expected.len(), 32);
+    for cue in [PlainSpin, SpaceJump, ScrewAttack] {
+        expected.push(EffectBankRow::new(cue, Action, PassageSpinRestart, Nine));
+        expected.push(EffectBankRow::new(cue, Action, HurtSpinRestart, Six));
+    }
+    expected.extend([
+        EffectBankRow::new(SpinEnded, Action, Touchdown, Six),
+        EffectBankRow::new(ContactSilence, Contact, Blackout, Fifteen),
+        EffectBankRow::new(BlockCrumbles, Ambient, BombBlock, Three),
+        EffectBankRow::new(BlockBreaksOnContact, Ambient, BombBlock, Three),
+        EffectBankRow::new(BlockCrumbles, Ambient, SuperMissileBlock, Six),
+        EffectBankRow::new(Door, Contact, ShutterOpening, One),
+    ]);
+
+    let order = |left: &EffectBankRow, right: &EffectBankRow| {
+        left.cue
+            .cmp(&right.cue)
+            .then(left.occasion.cmp(&right.occasion))
+    };
+    rows.sort_unstable_by(order);
+    expected.sort_unstable_by(order);
+    assert_eq!(rows, expected);
+}
+
+fn usual_rows() -> Vec<EffectBankRow> {
+    let mut rows = Vec::new();
+    for (queue, allowance, cues) in [
         (
             Action,
-            6,
-            &[
+            Six,
+            [
                 PlainSpin,
                 SpaceJump,
                 ScrewAttack,
@@ -39,14 +65,15 @@ fn cartridge_and_authored_occasions_import_as_one_complete_bank() {
                 FileChosen,
                 MenuSelected,
                 ItemSwitchClick,
-            ],
+            ]
+            .as_slice(),
         ),
-        (Action, 15, &[SpinEnded, Beam, SamusSilence]),
-        (Ambient, 1, &[BlockCrumbles, BlockBreaksOnContact]),
-        (Ambient, 3, &[WarningStroke]),
+        (Action, Fifteen, &[SpinEnded, Beam, SamusSilence]),
+        (Ambient, One, &[BlockCrumbles, BlockBreaksOnContact]),
+        (Ambient, Three, &[WarningStroke]),
         (
             Ambient,
-            6,
+            Six,
             &[
                 BeamImpact,
                 DiscoveryHatch,
@@ -55,10 +82,10 @@ fn cartridge_and_authored_occasions_import_as_one_complete_bank() {
                 ShaftExplosion,
             ],
         ),
-        (Ambient, 15, &[BackgroundSilence]),
+        (Ambient, Fifteen, &[BackgroundSilence]),
         (
             Contact,
-            6,
+            Six,
             &[
                 Footstep,
                 Boosting,
@@ -73,25 +100,13 @@ fn cartridge_and_authored_occasions_import_as_one_complete_bank() {
                 TailSwish,
             ],
         ),
-    ];
-    let mut expected = BTreeMap::new();
-    for &(queue, allowance, cues) in usual {
-        expected.extend(cues.iter().map(|&cue| ((cue, Usual), (queue, allowance))));
+    ] {
+        rows.extend(
+            cues.iter()
+                .map(|&cue| EffectBankRow::new(cue, queue, Usual, allowance)),
+        );
     }
-    assert_eq!(expected.len(), 32);
-    for cue in [PlainSpin, SpaceJump, ScrewAttack] {
-        let _ = expected.insert((cue, PassageSpinRestart), (Action, 9));
-        let _ = expected.insert((cue, HurtSpinRestart), (Action, 6));
-    }
-    expected.extend([
-        ((SpinEnded, Touchdown), (Action, 6)),
-        ((ContactSilence, Blackout), (Contact, 15)),
-        ((BlockCrumbles, BombBlock), (Ambient, 3)),
-        ((BlockBreaksOnContact, BombBlock), (Ambient, 3)),
-        ((BlockCrumbles, SuperMissileBlock), (Ambient, 6)),
-        ((Door, ShutterOpening), (Contact, 1)),
-    ]);
-    assert_eq!(rows, expected);
+    rows
 }
 
 #[test]
@@ -110,47 +125,59 @@ fn native_cue_codes_are_scoped_to_their_queue() {
     }
 }
 
-fn overwrite(image: &mut [u8], bank: u8, offset: u16, replacement: &[u8]) {
-    let at = Lorom::new(image)
-        .file_offset(Place::new(bank, offset))
-        .unwrap();
-    image[at..][..replacement.len()].copy_from_slice(replacement);
+fn overwrite(image: &mut [u8], place: Place, replacement: &[u8]) {
+    let start = Lorom::new(image).file_offset(place).unwrap();
+    let target = image
+        .get_mut(start..start.strict_add(replacement.len()))
+        .expect("replacement bytes fit at the test address");
+    target.copy_from_slice(replacement);
 }
 
 #[test]
 #[ignore = "player ROM"]
 fn bank_refuses_corrupt_calls_operands_and_script_bindings() {
     let image = crate::rom::test_image();
-    let faults: &[(_, _, &[_], _, _)] = &[
-        (0x90, 0xa41c, &[0x03], Footstep, Why::Unknown),
-        (0x90, 0xb8df, &0xc291_u16.to_le_bytes(), Beam, Why::Unknown),
+    for (place, replacement, cue, why) in [
         (
-            0x8b,
-            0xbb4e,
+            Place::new(0x90, 0xa41c),
+            [0x03].as_slice(),
+            Footstep,
+            Why::Unknown,
+        ),
+        (
+            Place::new(0x90, 0xb8df),
+            &0xc291_u16.to_le_bytes(),
+            Beam,
+            Why::Unknown,
+        ),
+        (
+            Place::new(0x8b, 0xbb4e),
             &0x90cb_u16.to_le_bytes(),
             DiscoveryCry,
             Why::Unknown,
         ),
-        (0x80, 0x90d2, &[2], ShaftExplosion, Why::Range),
+        (Place::new(0x80, 0x90d2), &[2], ShaftExplosion, Why::Range),
         (
-            0x82,
-            0x8405,
+            Place::new(0x82, 0x8405),
             &0x90cb_u16.to_le_bytes(),
             BackgroundSilence,
             Why::Layout,
         ),
-        (0x84, 0xcc22, &[0x06], BlockCrumbles, Why::Unknown),
         (
-            0x90,
-            0xf45a,
+            Place::new(0x84, 0xcc22),
+            &[0x06],
+            BlockCrumbles,
+            Why::Unknown,
+        ),
+        (
+            Place::new(0x90, 0xf45a),
             &0x9049_u16.to_le_bytes(),
             PlainSpin,
             Why::Layout,
         ),
-    ];
-    for &(bank, offset, replacement, cue, why) in faults {
+    ] {
         let mut changed = image.clone();
-        overwrite(&mut changed, bank, offset, replacement);
+        overwrite(&mut changed, place, replacement);
         assert_eq!(
             decode(Lorom::new(&changed)),
             Err(Refused::new(&format!("effect offers {cue:?}"), why))
@@ -185,7 +212,7 @@ fn scene_and_block_import_use_the_same_named_occasions() {
             Ok(Some(EffectOffer::new(cue, occasion)))
         );
     }
-    overwrite(&mut image, 0x84, 0xcb73, &[0x06]);
+    overwrite(&mut image, Place::new(0x84, 0xcb73), &[0x06]);
     let script = Reader::new(Lorom::new(&image), "block script");
     assert_eq!(
         block_offer(script, Place::new(0x84, 0xcb71), 0x8c10),
