@@ -177,26 +177,31 @@ const LOOK: BodyLook = BodyLook {
     step: Step(0),
 };
 
-struct Art(Option<(BodyLook, MountedFrame)>);
+struct MountedAt {
+    look: BodyLook,
+    frame: MountedFrame,
+}
+
+struct Art(Option<MountedAt>);
 
 impl Art {
     fn at(look: BodyLook, picture: StepPicture) -> Self {
-        Self(Some((
+        Self(Some(MountedAt {
             look,
-            MountedFrame {
+            frame: MountedFrame {
                 picture: Some(picture),
                 tiles: None,
             },
-        )))
+        }))
     }
 }
 
 impl BodyContent for Art {
     fn mounted_frame(&self, look: &BodyLook) -> Option<&MountedFrame> {
-        self.0
-            .as_ref()
-            .filter(|(given, _)| given == look)
-            .map(|(_, frame)| frame)
+        match &self.0 {
+            Some(mounted) if &mounted.look == look => Some(&mounted.frame),
+            _ => None,
+        }
     }
 
     fn half_height(&self, _: &Figure) -> Option<u16> {
@@ -308,24 +313,15 @@ fn appended(draws: &[BodyDraw], start: u16) -> SpriteContribution {
         .expect("expected the contribution to be placed")
 }
 
-struct Projected<'v> {
-    vector: &'v AppendVector,
-}
-
-impl Projected<'_> {
-    fn step(&self) -> StepPicture {
-        self.vector.picture.clone().unwrap()
-    }
-
-    fn drawing(&self) -> BodyDrawing {
-        let vector = self.vector;
-        let [diagonal, cross] = vector.view.unwrap();
+impl AppendVector {
+    fn projected_drawing(&self) -> BodyDrawing {
+        let [diagonal, cross] = self.view.unwrap();
         BodyDrawing {
             look: LOOK,
-            centre: point(vector.centre.unwrap()),
-            layer_origin: point(vector.layer_origin.unwrap()),
+            centre: point(self.centre.unwrap()),
+            layer_origin: point(self.layer_origin.unwrap()),
             rotating: Some(RotatingView {
-                pivot: point(vector.pivot.unwrap()),
+                pivot: point(self.pivot.unwrap()),
                 view: ShaftView { diagonal, cross },
             }),
         }
@@ -341,8 +337,7 @@ fn widened([x, y]: [u16; 2]) -> Pair<i64> {
 
 fn check_projected(vector: &AppendVector) {
     let id = &vector.id;
-    let projected = Projected { vector };
-    let drawing = projected.drawing();
+    let drawing = vector.projected_drawing();
     let rotating = drawing.rotating.unwrap();
     let [x, y] = vector.projected.unwrap();
     assert_eq!(
@@ -353,7 +348,7 @@ fn check_projected(vector: &AppendVector) {
         Pair { x, y },
         "{id}: the projected room centre"
     );
-    let step = projected.step();
+    let step = vector.picture.as_ref().unwrap();
     let draws = resolved(&drawing, step.clone());
     assert_eq!(
         shape(&draws),
@@ -376,8 +371,8 @@ fn check_projected(vector: &AppendVector) {
     );
     let [origin_x, origin_y] = vector.art_origin.unwrap();
     for (draw, parts) in [
-        (&draws[0], step.upper.unwrap()),
-        (&draws[2], step.lower.unwrap()),
+        (&draws[0], step.upper.as_ref().unwrap()),
+        (&draws[2], step.lower.as_ref().unwrap()),
     ] {
         let actual = draw
             .pieces
@@ -432,8 +427,7 @@ fn check_shape(vector: &AppendVector, step: StepPicture) -> Vec<BodyDraw> {
 }
 
 fn check_wrap(vector: &AppendVector, projected: &AppendVector) {
-    let fight = Projected { vector: projected };
-    let _ = check_shape(vector, fight.step());
+    let _ = check_shape(vector, projected.picture.clone().unwrap());
 }
 
 const fn hidden() -> OrdinaryBodyDraw {
